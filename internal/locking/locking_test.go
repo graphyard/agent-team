@@ -299,15 +299,21 @@ func TestNameMismatch(t *testing.T) {
 
 func TestNewerSchemaInLibrary(t *testing.T) {
 	t.Parallel()
-	url := newLib(t, libYAML("a", "", 2, nil))
-	p := proj(project.LibSpec{Name: "a", Git: url, Ref: branch})
+	good := newLib(t, libYAML("good", "", 0, nil))
+	bad := newLib(t, libYAML("bad", "", 2, nil))
+	p := proj(
+		project.LibSpec{Name: "good", Git: good, Ref: branch},
+		project.LibSpec{Name: "bad", Git: bad, Ref: branch},
+	)
 	_, err := locking.Lock(context.Background(), p, nil, t.TempDir())
-	if !errors.Is(err, schema.ErrUnsupportedSchema) {
+	var ve *schema.VersionError
+	if !errors.Is(err, schema.ErrUnsupportedSchema) || !errors.As(err, &ve) {
 		t.Fatalf("err = %v", err)
 	}
-	want := "library.yaml uses schema 2; this agent-team reads up to 1; upgrade agent-team"
-	if !strings.Contains(err.Error(), want) {
-		t.Fatalf("err = %q, want it to contain %q", err, want)
+	// The file name in the message is the absolute path in the cache.
+	const tail = "library.yaml uses schema 2; this agent-team reads up to 1; upgrade agent-team"
+	if !strings.HasPrefix(err.Error(), "bad: ") || !strings.HasSuffix(err.Error(), tail) {
+		t.Fatalf("err = %q", err)
 	}
 }
 

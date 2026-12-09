@@ -7,7 +7,6 @@ package locking
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -18,7 +17,6 @@ import (
 	"github.com/graphyard/agent-team/internal/gitcache"
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/project"
-	"github.com/graphyard/agent-team/internal/schema"
 	"github.com/graphyard/agent-team/internal/version"
 )
 
@@ -42,7 +40,7 @@ type Result struct {
 // name, the schema version and [CheckRequires]. A nil old is an empty lock. It
 // does not write the lock file. It returns an error when resolving, fetching
 // or a check fails; a schema error from a library matches
-// [schema.ErrUnsupportedSchema]. It is safe for concurrent use.
+// `schema.ErrUnsupportedSchema`. It is safe for concurrent use.
 func Lock(ctx context.Context, p *project.Project, old *project.Lock, cacheDir string) (*Result, error) {
 	return run(ctx, p, old, cacheDir, nil)
 }
@@ -130,9 +128,6 @@ func fetchAll(ctx context.Context, cacheDir string, lock *project.Lock) ([]*libr
 			return nil, fmt.Errorf("%s: %w", e.Name, err)
 		}
 		lib, err := library.Load(dir)
-		if errors.Is(err, schema.ErrUnsupportedSchema) {
-			return nil, err //nolint:wrapcheck // the message of the schema check stays exact
-		}
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", e.Name, err)
 		}
