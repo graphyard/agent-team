@@ -5,32 +5,34 @@
 package main
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"io"
 	"os"
-	"slices"
+	"os/signal"
+	"syscall"
 
 	"github.com/graphyard/agent-team/internal/version"
 )
 
-// usage lists the commands, one line each.
+// usage lists the commands and their flags, one line each.
 const usage = `usage: agent-team <command>
 
-  lock       resolve library refs and write agent-team.lock
-  update     re-resolve libraries, write the lock file and validate each team
-  fetch      make sure each locked commit is in the cache
-  validate   merge and check the schema without writing a session
-  build      fetch, write the session folder and print its path
-  explain    print the merged persona and the source of each value
-  version    print the version
+  lock                                              resolve library refs and write agent-team.lock
+  update [name...]                                  re-resolve libraries, write the lock file and validate each team
+  fetch                                             make sure each locked commit is in the cache
+  validate [--team T]                               merge and check the schema without writing a session
+  build [--team T] [--session-file F] [--id ID]     fetch, write the session folder and print its path
+  explain [--team T] --member M                     print the merged persona and the source of each value
+  version                                           print the version
 `
 
-// isCommand reports whether name is a command other than version.
-func isCommand(name string) bool {
-	return slices.Contains([]string{"lock", "update", "fetch", "validate", "build", "explain"}, name)
-}
-
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr, environment{})
+	stop()
+	os.Exit(code)
 }
 
 // Exit codes of run.
@@ -39,25 +41,67 @@ const (
 	exitUsage   = 2
 )
 
+// errReported marks a failure that the command has already written to stderr.
+var errReported = errors.New("reported")
+
+// environment holds the place a command works in. The zero value uses the
+// working folder and the user cache folder.
+type environment struct {
+	// dir is the folder where the search for the project starts.
+	dir string
+	// cacheDir is the library cache folder.
+	cacheDir string
+}
+
 // run executes the command in args and returns the exit code. A failed write
-// to stdout or stderr gives exit code 1.
-func run(args []string, stdout, stderr io.Writer) int {
-	var (
-		w    = stderr
-		text string
-		code int
-	)
-	switch {
-	case len(args) == 0 || (args[0] != "version" && !isCommand(args[0])):
-		text, code = usage, exitUsage
-	case args[0] == "version":
-		w, text, code = stdout, version.Version+"\n", 0
-	default:
-		text, code = "agent-team "+args[0]+": not implemented\n", exitFailure
+// to stdout or stderr gives exit code 1. Canceling ctx stops the command.
+func run(ctx context.Context, args []string, stdout, stderr io.Writer, e environment) int {
+	if len(args) == 0 {
+		return emit(stderr, exitUsage, usage)
 	}
-	_, err := io.WriteString(w, text)
+	name := args[0]
+	if name == nameVersion {
+		if len(args) > 1 {
+			return emit(stderr, exitUsage, "agent-team version: takes no arguments\n"+usage)
+		}
+		return emit(stdout, 0, version.Version+"\n")
+	}
+	s, ok := specs()[name]
+	if !ok {
+		return emit(stderr, exitUsage, fmt.Sprintf("agent-team: unknown command %q\n%s", name, usage))
+	}
+	c, err := s.parse(args[1:])
+	if err == nil {
+		c.ctx, c.stdout, c.stderr, c.env = ctx, stdout, stderr, e
+		err = s.run(c)
+	}
+	var ue *usageError
+	switch {
+	case err == nil:
+		return 0
+	case errors.As(err, &ue):
+		return emit(stderr, exitUsage, fmt.Sprintf("agent-team %s: %v\nusage: agent-team %s\n", name, err, s.synopsis))
+	case errors.Is(err, errReported):
+		return exitFailure
+	default:
+		return emit(stderr, exitFailure, fmt.Sprintf("agent-team: %v\n", err))
+	}
+}
+
+// emit writes text to w and returns code, or exitFailure when the write fails.
+func emit(w io.Writer, code int, text string) int {
+	err := put(w, text)
 	if err != nil {
 		return exitFailure
 	}
 	return code
+}
+
+// put writes text to w.
+func put(w io.Writer, text string) error {
+	_, err := io.WriteString(w, text)
+	if err != nil {
+		return fmt.Errorf("write: %w", err)
+	}
+	return nil
 }

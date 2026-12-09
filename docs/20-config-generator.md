@@ -1,17 +1,6 @@
 # agent-team configuration generator: design
 
-> **Status:** Partly implemented (S1).
-> Built: the `agent-team` command skeleton with `version`, the core library files,
-> the schema versions and the JSON Schemas of the input formats, the generic
-> layered merge (`internal/merge`), and library refs, library loading, include
-> paths and the core library cache (`internal/library`), and reading `project.yaml`
-> and reading, writing and checking `agent-team.lock` (`internal/project`),
-> git ref resolution and the library cache (`internal/gitcache`),
-> `lock`, `update` and the `requires:` check (`internal/locking`),
-> persona and team resolution (`internal/resolve`), and the Claude provider
-> mapping (`internal/claude`), the herdr outputs (`internal/herdr`), and the
-> session build with the launch script and `manifest.json` (`internal/session`).
-> Not yet: each other command.
+> **Status:** Implemented (S1).
 
 Date: 2026-12-09. Approved.
 Research: [herdr baseline](10-research/10-herdr-baseline.md).
@@ -491,7 +480,7 @@ already in the cache needs no network access. Builds never fetch a ref that
 is not in the lock file. Run `update` to move a locked library, or `lock`
 after changing `project.yaml`.
 
-The existing `bin/agent-team` Bash launcher (herdr v1) is removed.
+The `bin/agent-team` Bash launcher (herdr v1) was removed.
 
 ## 11. Performance
 
