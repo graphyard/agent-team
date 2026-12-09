@@ -372,7 +372,9 @@ Rules:
   and the broker's are the only servers that an `mcp__<server>__<tool>`
   rule can name.
 - Several project patches to the same persona or team apply in file-name
-  order. A patch whose target does not exist is an error.
+  order. A patch whose target does not exist is an error. A file in
+  `.agent-team/personas/` can patch only a persona, and a file in
+  `.agent-team/teams/` only a team.
 - A team without `machine` runs on `local`.
 - After merging, the result is checked against a JSON Schema embedded in
   the binary. Unknown keys are errors.

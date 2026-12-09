@@ -134,8 +134,18 @@ func TestTeamErrors(t *testing.T) {
 			want:  "project:teams/p.yaml: patches: core:teams/none not found",
 		},
 		{
+			name:  "persona patch targets a team",
+			files: map[string]string{patchFile: "patches: core:teams/default\nbudget_usd: 1\n"},
+			want:  patchRef + ": patches core:teams/default, which is not a persona",
+		},
+		{
+			name:  "team patch targets a persona",
+			files: map[string]string{teamPatchFile: "patches: core:personas/base\nherdr: null\n"},
+			want:  "project:teams/p.yaml: patches core:personas/base, which is not a team",
+		},
+		{
 			name: "patch file is not a team", ref: "project:teams/p",
-			files: map[string]string{teamPatchFile: "patches: core:teams/default\n"},
+			files: map[string]string{teamPatchFile: "patches: " + defaultTeam + "\n"},
 			want:  "project:teams/p not found",
 		},
 		{name: "bad include", session: with("{prompt: [{include: ./none.md}]}"), want: "./none.md"},
@@ -173,12 +183,43 @@ func TestTeamErrors(t *testing.T) {
 	}
 }
 
+func TestPatchKind(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, file, content string
+		want                resolve.PatchKindError
+	}{
+		{
+			"persona patch targets a team", patchFile, "patches: " + defaultTeam + "\n",
+			resolve.PatchKindError{File: patchRef, Target: defaultTeam, Kind: "persona"},
+		},
+		{
+			"team patch targets a persona", teamPatchFile, "patches: core:personas/base\n",
+			resolve.PatchKindError{File: "project:teams/p.yaml", Target: "core:personas/base", Kind: "team"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, map[string]string{tt.file: tt.content})
+			_, err := f.env.Team("", "", vars())
+			if !errors.Is(err, resolve.ErrPatchKind) {
+				t.Fatalf("err = %v, want ErrPatchKind", err)
+			}
+			pe, ok := errors.AsType[*resolve.PatchKindError](err)
+			if !ok || *pe != tt.want {
+				t.Errorf("PatchKindError = %+v, want %+v", pe, tt.want)
+			}
+		})
+	}
+}
+
 func TestTeamPatch(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, map[string]string{
 		teamPatchFile: "patches: core:teams/default\nherdr: {wait_timeout: 30}\n",
 	})
-	team := build(t, f, "core:teams/default", "")
+	team := build(t, f, defaultTeam, "")
 	want := map[string]any{"shell": []any{"/bin/bash"}, "wait_timeout": 30}
 	if !reflect.DeepEqual(team.Herdr, want) {
 		t.Errorf("Herdr = %v, want %v", team.Herdr, want)
@@ -201,7 +242,7 @@ func TestDefaultTeam(t *testing.T) {
 	tests := []struct {
 		name, def, want string
 	}{
-		{"core default", "", "core:teams/default"},
+		{"core default", "", defaultTeam},
 		{"project default", "t", teamT},
 		{"qualified default", pairTeam, pairTeam},
 	}
@@ -222,11 +263,44 @@ func TestDefaultTeam(t *testing.T) {
 	}
 }
 
+func TestSourcesWithSessionInProjectRoot(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, map[string]string{
+		patchFile:     "patches: core:personas/base\nprompt: [{include: " + extraFragment + "}]\n",
+		extraFragment: "Extra.\n",
+	})
+	sf := filepath.Join(f.root, "focus.yaml")
+	writeFile(t, sf, with("{prompt: [{include: ./notes.md}]}"))
+	writeFile(t, filepath.Join(f.root, "notes.md"), "Notes.\n")
+	team, err := f.env.Team("", sf, vars())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, s := range member(t, team, lead).Sources {
+		got[s.Abs] = s.Library + ":" + s.Path
+	}
+	tests := []struct{ abs, want string }{
+		{sf, ":focus.yaml"},
+		{filepath.Join(f.root, "notes.md"), ":notes.md"},
+		{filepath.Join(f.dir, extraFragment), "project:" + extraFragment},
+		{filepath.Join(f.dir, "personas", "p.yaml"), "project:" + patchFile},
+	}
+	for _, tt := range tests {
+		t.Run(filepath.Base(tt.abs), func(t *testing.T) {
+			t.Parallel()
+			if got[tt.abs] != tt.want {
+				t.Errorf("source = %q, want %q", got[tt.abs], tt.want)
+			}
+		})
+	}
+}
+
 func TestSourcesListed(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, map[string]string{
-		patchFile:            "patches: core:personas/base\nprompt: [{include: fragments/extra.md}]\n",
-		"fragments/extra.md": "Extra.\n",
+		patchFile:     "patches: core:personas/base\nprompt: [{include: " + extraFragment + "}]\n",
+		extraFragment: "Extra.\n",
 	})
 	sf := session(t, with("{capabilities: [review], prompt: [{include: ./focus.md}]}"))
 	writeFile(t, filepath.Join(filepath.Dir(sf), "focus.md"), "Focus.\n")
@@ -243,7 +317,7 @@ func TestSourcesListed(t *testing.T) {
 		{libCore, "teams/default.yaml", version.Version},
 		{"", "session.yaml", ""},
 		{libCore, "fragments/base.md", version.Version},
-		{libProject, "fragments/extra.md", ""},
+		{libProject, extraFragment, ""},
 		{libCore, "fragments/lead.md", version.Version},
 		{"", "focus.md", ""},
 		{libExt, "capabilities/review.yaml", extCommit},
@@ -272,10 +346,10 @@ func TestTeamsListsBuildableTeams(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, map[string]string{
 		teamTFile:     "name: t\nmembers:\n  solo: {persona: \"ext:personas/tester\"}\n",
-		teamPatchFile: "patches: core:teams/default\n",
+		teamPatchFile: "patches: " + defaultTeam + "\n",
 		"teams/x.txt": "not a team\n",
 	})
-	want := []string{"core:teams/default", "ext:teams/cycle", pairTeam, teamT}
+	want := []string{defaultTeam, "ext:teams/cycle", pairTeam, teamT}
 	if got := f.env.Teams(); !reflect.DeepEqual(got, want) {
 		t.Errorf("Teams = %v, want %v", got, want)
 	}
