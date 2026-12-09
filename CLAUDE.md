@@ -43,6 +43,7 @@ Write an ADR for each significant change. The criteria are in
 | `internal/version` | `docs/20-config-generator.md` |
 | `internal/merge` | `docs/20-config-generator.md` (section 8) |
 | `internal/library` | `docs/20-config-generator.md` (sections 7.1, 8) |
+| `internal/gitcache` | `docs/20-config-generator.md` (sections 7.2, 10) |
 | `internal/project` | `docs/20-config-generator.md` (section 7.2) |
 | `internal/schema` | `docs/20-config-generator.md` (section 7) |
 | `library` | `docs/20-config-generator.md` (sections 7.3, 7.4) |

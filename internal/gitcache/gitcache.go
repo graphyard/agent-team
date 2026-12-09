@@ -1,0 +1,323 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+// Package gitcache resolves git refs to commits and keeps a cache of library
+// trees, one folder for each commit.
+package gitcache
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"golang.org/x/sync/errgroup"
+)
+
+const (
+	// Kinds of ref that [Resolve] returns.
+	kindCommit = "commit"
+	kindTag    = "tag"
+	kindBranch = "branch"
+
+	dirPerm       = 0o750
+	localKeyBytes = 8 // 16 hex digits
+	tempPrefix    = ".tmp-"
+	tagPrefix     = "refs/tags/"
+	headPrefix    = "refs/heads/"
+	peeledSuffix  = "^{}"
+	sep           = "/"
+	hostGroup     = 1
+	pathGroup     = 2
+)
+
+// ErrRefNotFound matches a [RefNotFoundError].
+var ErrRefNotFound = errors.New("ref not found")
+
+// ErrInvalid matches an [InvalidError].
+var ErrInvalid = errors.New("invalid git URL or commit")
+
+// RefNotFoundError reports that a repository has no tag, branch or commit
+// named Ref. It matches [ErrRefNotFound]. It is safe for concurrent reads.
+type RefNotFoundError struct {
+	Ref, URL string
+}
+
+// Error returns the message of the error.
+func (e *RefNotFoundError) Error() string {
+	return "ref " + e.Ref + " not found in " + e.URL + " (use a tag, a branch, or a full 40-character commit)"
+}
+
+// Is reports whether target is [ErrRefNotFound].
+func (*RefNotFoundError) Is(target error) bool { return target == ErrRefNotFound }
+
+// InvalidError reports a git URL or a commit that cannot name a cache folder.
+// Value is the bad URL or commit. It matches [ErrInvalid]. It is safe for
+// concurrent reads.
+type InvalidError struct {
+	Value, Reason string
+}
+
+// Error returns the message of the error.
+func (e *InvalidError) Error() string {
+	return "gitcache: " + e.Reason + ": " + strconv.Quote(e.Value)
+}
+
+// Is reports whether target is [ErrInvalid].
+func (*InvalidError) Is(target error) bool { return target == ErrInvalid }
+
+var (
+	commitRE = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	scpRE    = regexp.MustCompile(`^(?:[^@/:]+@)?([^@/:]+):(.+)$`)
+)
+
+// Item is a library to put in the cache. Name is only for error messages. Git
+// is the URL of the repository and Commit is the full 40-character hash. The
+// zero value is not valid. It is safe for concurrent reads.
+type Item struct {
+	Name, Git, Commit string
+}
+
+// gitCommand makes a git command that never asks for a password on a terminal.
+func gitCommand(ctx context.Context, dir string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, "git", args...) //nolint:gosec // git is fixed; the caller gives the arguments
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+
+	return cmd
+}
+
+// runGit runs git and returns its standard output. A failure returns an error
+// that holds the standard error output of git.
+func runGit(ctx context.Context, dir string, args ...string) (string, error) {
+	cmd := gitCommand(ctx, dir, args...)
+
+	var stdout, stderr bytes.Buffer
+
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+
+	err := cmd.Run()
+	if err != nil {
+		return "", fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
+	}
+
+	return stdout.String(), nil
+}
+
+// Resolve turns ref into a commit. A full 40-character hash returns
+// (ref, "commit") without network access. Otherwise Resolve runs
+// git ls-remote on gitURL and returns the commit of the tag (kind "tag"; an
+// annotated tag gives the commit that it points to), or else of the branch
+// (kind "branch"). If nothing matches it returns a [*RefNotFoundError]. If git
+// fails it returns an error with the output of git. It is safe for concurrent
+// use.
+func Resolve(
+	ctx context.Context, gitURL, ref string,
+) (commit, kind string, err error) { //nolint:nonamedreturns // the names document the results
+	if commitRE.MatchString(ref) {
+		return ref, kindCommit, nil
+	}
+
+	out, err := runGit(ctx, "", "ls-remote", gitURL,
+		tagPrefix+ref, tagPrefix+ref+peeledSuffix, headPrefix+ref)
+	if err != nil {
+		return "", "", err
+	}
+
+	var tag, peeled, branch string
+
+	for line := range strings.SplitSeq(out, "\n") {
+		hash, name, ok := strings.Cut(strings.TrimSpace(line), "\t")
+		if !ok {
+			continue
+		}
+
+		switch name {
+		case tagPrefix + ref + peeledSuffix:
+			peeled = hash
+		case tagPrefix + ref:
+			tag = hash
+		case headPrefix + ref:
+			branch = hash
+		default:
+		}
+	}
+
+	switch {
+	case peeled != "":
+		return peeled, kindTag, nil
+	case tag != "":
+		return tag, kindTag, nil
+	case branch != "":
+		return branch, kindBranch, nil
+	}
+
+	return "", "", &RefNotFoundError{Ref: ref, URL: gitURL}
+}
+
+// Key returns the cache key of a repository URL. The forms git@host:o/r,
+// ssh://git@host/o/r and https://host/o/r, each with or without ".git", give
+// host/o/r. A file:// URL or a local path gives local/ and the first 16 hex
+// digits of the SHA-256 of its absolute path. An empty URL, or a URL whose key
+// would leave the cache folder, returns an [*InvalidError]. It is safe for
+// concurrent use.
+func Key(gitURL string) (string, error) {
+	if gitURL == "" {
+		return "", &InvalidError{Value: gitURL, Reason: "empty git URL"}
+	}
+
+	if strings.Contains(gitURL, "://") {
+		u, err := url.Parse(gitURL)
+		if err != nil {
+			return "", &InvalidError{Value: gitURL, Reason: err.Error()}
+		}
+
+		if u.Scheme == "file" {
+			return localKey(u.Path)
+		}
+
+		return remoteKey(gitURL, u.Hostname(), u.Path)
+	}
+
+	m := scpRE.FindStringSubmatch(gitURL)
+	if m != nil && !filepath.IsAbs(gitURL) {
+		return remoteKey(gitURL, m[hostGroup], m[pathGroup])
+	}
+
+	return localKey(gitURL)
+}
+
+func localKey(path string) (string, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", &InvalidError{Value: path, Reason: err.Error()}
+	}
+
+	sum := sha256.Sum256([]byte(abs))
+
+	return "local" + sep + hex.EncodeToString(sum[:localKeyBytes]), nil
+}
+
+func remoteKey(gitURL, host, path string) (string, error) {
+	key := host + sep + strings.TrimSuffix(strings.Trim(path, sep), ".git")
+
+	for part := range strings.SplitSeq(key, sep) {
+		if part == "" || part == "." || part == ".." {
+			return "", &InvalidError{Value: gitURL, Reason: "no cache key for URL"}
+		}
+	}
+
+	return key, nil
+}
+
+// Path returns the cache folder of a commit: <cacheDir>/libs/<key>/<commit>.
+// It returns the error of [Key], and an [*InvalidError] for a commit that is
+// not a full 40-character hash. It is safe for concurrent use.
+func Path(cacheDir, gitURL, commit string) (string, error) {
+	key, err := Key(gitURL)
+	if err != nil {
+		return "", err
+	}
+
+	if !commitRE.MatchString(commit) {
+		return "", &InvalidError{Value: commit, Reason: "not a full 40-character commit"}
+	}
+
+	return filepath.Join(cacheDir, "libs", filepath.Join(strings.Split(key, sep)...), commit), nil
+}
+
+// Fetch puts the tree of each item in the cache, in parallel. It skips an item
+// whose folder exists. Otherwise it clones the repository into a temporary
+// folder next to the target, checks out the commit, deletes .git and renames
+// the folder into place. If another process placed the folder first, Fetch
+// removes its own copy and succeeds. An error starts with the name of the item.
+// A failed item leaves no folder at its path. A nil or empty items does
+// nothing. It is safe for concurrent use.
+func Fetch(ctx context.Context, cacheDir string, items []Item) error {
+	g, ctx := errgroup.WithContext(ctx)
+
+	for _, item := range items {
+		g.Go(func() error {
+			err := fetchOne(ctx, cacheDir, item)
+			if err != nil {
+				return fmt.Errorf("%s: %w", item.Name, err)
+			}
+
+			return nil
+		})
+	}
+
+	err := g.Wait()
+	if err != nil {
+		return fmt.Errorf("%w", err)
+	}
+
+	return nil
+}
+
+// exists reports whether path exists.
+func exists(path string) bool {
+	_, err := os.Stat(path)
+
+	return err == nil
+}
+
+func fetchOne(ctx context.Context, cacheDir string, item Item) error {
+	target, err := Path(cacheDir, item.Git, item.Commit)
+	if err != nil {
+		return err
+	}
+
+	if exists(target) {
+		return nil
+	}
+
+	parent := filepath.Dir(target)
+
+	err = os.MkdirAll(parent, dirPerm)
+	if err != nil {
+		return fmt.Errorf("create cache folder: %w", err)
+	}
+
+	tmp, err := os.MkdirTemp(parent, tempPrefix)
+	if err != nil {
+		return fmt.Errorf("create temporary folder: %w", err)
+	}
+
+	defer os.RemoveAll(tmp) //nolint:errcheck // the folder is already gone when the rename worked
+
+	_, err = runGit(ctx, "", "clone", "--quiet", "--no-checkout", item.Git, tmp)
+	if err != nil {
+		return err
+	}
+
+	_, err = runGit(ctx, tmp, "checkout", "--quiet", "--detach", item.Commit)
+	if err != nil {
+		return err
+	}
+
+	err = os.RemoveAll(filepath.Join(tmp, ".git"))
+	if err != nil {
+		return fmt.Errorf("remove .git: %w", err)
+	}
+
+	err = os.Rename(tmp, target)
+	if err != nil {
+		if exists(target) {
+			return nil // another fetch placed the folder first
+		}
+
+		return fmt.Errorf("place tree: %w", err)
+	}
+
+	return nil
+}
