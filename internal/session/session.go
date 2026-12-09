@@ -137,7 +137,7 @@ func Build(ctx context.Context, e *resolve.Env, o Options) (string, error) {
 	final := filepath.Join(sessions, id)
 	team, err := e.Team(o.Team, o.SessionFile, resolve.Vars{SessionID: id, SessionDir: final})
 	if err != nil {
-		return "", err //nolint:wrapcheck // the resolve error names its file and member
+		return "", err
 	}
 	err = os.MkdirAll(sessions, dirPerm)
 	if err != nil {
@@ -167,7 +167,7 @@ func sessionID(e *resolve.Env, o Options, built time.Time) (string, error) {
 		// The default ID holds the team name, which needs a resolution.
 		t, err := e.Team(o.Team, o.SessionFile, resolve.Vars{})
 		if err != nil {
-			return "", err //nolint:wrapcheck // the resolve error names its file and member
+			return "", err
 		}
 		id = NewID(t.Name, built)
 	}
@@ -234,11 +234,11 @@ func (w *writer) session(ctx context.Context, e *resolve.Env, team *resolve.Team
 	core := filepath.Join("herdr", "config", "herdr-core")
 	cfg, err := herdr.ConfigTOML(team.Herdr)
 	if err != nil {
-		return err //nolint:wrapcheck // the herdr error names the key
+		return err
 	}
 	members, err := herdr.MembersJSON(team)
 	if err != nil {
-		return err //nolint:wrapcheck // the herdr error names the member
+		return err
 	}
 	_, err = w.file(filepath.Join(core, "config.toml"), cfg, filePerm)
 	if err == nil {
@@ -275,7 +275,7 @@ func (w *writer) member(team *resolve.Team, m *resolve.Member, core string) (map
 	dir := filepath.Join(w.final, rel)
 	out, err := claude.Map(m, dir)
 	if err != nil {
-		return nil, err //nolint:wrapcheck // the claude error names the member
+		return nil, err
 	}
 	launch, err := launchScript(w.id, m.Name, out)
 	if err != nil {
@@ -283,7 +283,7 @@ func (w *writer) member(team *resolve.Team, m *resolve.Member, core string) (map
 	}
 	tmpl, err := herdr.Template(team.Name, m, filepath.Join(dir, "launch"))
 	if err != nil {
-		return nil, err //nolint:wrapcheck // the herdr error names the member
+		return nil, err
 	}
 	hashes := map[string]string{}
 	cdir := filepath.Join(rel, "claude")

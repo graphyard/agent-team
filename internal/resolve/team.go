@@ -221,7 +221,7 @@ func checkTeam(ref string, doc map[string]any, members map[string]*memberState) 
 	check[keyMembers] = ms
 	err := schema.Validate(schema.Team, ref, check)
 	if err != nil {
-		return err //nolint:wrapcheck // the typed validation error names the team
+		return err
 	}
 	return nil
 }
@@ -272,7 +272,7 @@ func (r *resolver) member(t *Team, name string, st *memberState, v Vars) (*Membe
 	m.Persona = asMap(rendered)
 	err = schema.Validate(schema.Persona, m.PersonaRef, m.Persona)
 	if err != nil {
-		return nil, err //nolint:wrapcheck // the typed validation error names the persona
+		return nil, err
 	}
 	err = r.finish(m, re, vars)
 	if err != nil {

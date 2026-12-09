@@ -106,11 +106,11 @@ func Load(root string) (*Library, error) {
 	}
 	err = schema.CheckVersion(file, lf.Schema)
 	if err != nil {
-		return nil, err //nolint:wrapcheck // the typed version error is the result
+		return nil, err
 	}
 	err = schema.Validate(schema.Library, file, doc)
 	if err != nil {
-		return nil, err //nolint:wrapcheck // the typed validation error is the result
+		return nil, err
 	}
 	req := make(map[string]string, len(lf.Requires))
 	for k, v := range lf.Requires {

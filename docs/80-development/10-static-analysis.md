@@ -215,6 +215,9 @@ CI does not run it again for a commit that the hook tested.
   - `errcheck`: set `check-blank: true` and `check-type-assertions: true`. The
     linter then also reports errors that `_ =` discards and type assertions
     without the `ok` result.
+  - `wrapcheck`: skip errors from packages under
+    `github.com/graphyard/agent-team/internal/`. Those packages return
+    user-facing messages, so the command prints them as they are.
   - `gocritic`: enable the `diagnostic`, `performance`, and `style` tags. The
     default runs only a small stable set of checks.
   - `revive`: enable all rules. The default runs only about 23 rules.

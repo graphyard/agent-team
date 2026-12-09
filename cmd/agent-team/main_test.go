@@ -174,7 +174,7 @@ func TestCLIErrors(t *testing.T) {
 			t.Parallel()
 			f := newFixture(t, "v1")
 			r := f.exec(tt.args...)
-			if r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, tt.want) {
+			if r.code != 1 || r.stdout != "" || r.stderr != "agent-team: "+tt.want+"\n" {
 				t.Fatalf("%+v", r)
 			}
 		})
@@ -211,9 +211,10 @@ func TestCLIOutsideProject(t *testing.T) {
 		t.Run(c, func(t *testing.T) {
 			t.Parallel()
 			var out, errb bytes.Buffer
-			code := run(context.Background(), []string{c}, &out, &errb,
-				environment{dir: t.TempDir(), cacheDir: t.TempDir()})
-			if code != 1 || out.Len() != 0 || !strings.Contains(errb.String(), "no .agent-team/project.yaml found") {
+			dir := t.TempDir()
+			code := run(context.Background(), []string{c}, &out, &errb, environment{dir: dir, cacheDir: t.TempDir()})
+			want := "agent-team: no .agent-team/project.yaml found from " + dir + "\n"
+			if code != 1 || out.Len() != 0 || errb.String() != want {
 				t.Fatalf("code=%d stdout=%q stderr=%q", code, out.String(), errb.String())
 			}
 		})
