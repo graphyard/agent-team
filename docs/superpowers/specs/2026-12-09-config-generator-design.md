@@ -1,0 +1,492 @@
+# agent-team configuration generator: design
+
+Date: 2026-12-09. Status: draft for approval.
+Research: [herdr baseline](../../research/2026-12-09-herdr-baseline.md).
+
+## 1. Intent
+
+agent-team runs a team of coding agents under an orchestrator. Each team
+member is a **persona**: a fixed provider, model, tool set and base prompt.
+Agents may talk only in fixed patterns, whatever their provider.
+
+This document covers the first of three projects:
+
+1. **Configuration generator** (this document). Turns persona and team
+   definitions into the exact files and commands that start each agent and
+   the team's herdr core.
+2. **Orchestrator and message broker** (later). Starts the session, launches
+   personas, and enforces the communication rules.
+3. **Personas and workflows** (later, a step at a time).
+
+Why a generator: each session must get a known, reviewable configuration.
+Agents must not inherit the user's personal Claude setup or global herdr
+setup. When an agent misbehaves, we must be able to see exactly what it got.
+
+## 2. Decisions already made
+
+| Decision | By |
+|---|---|
+| Build on herdr v2 (herdr-core, `hc`), not the v1 `herdr` TUI | User |
+| One herdr core per team, with a private config and state folder | User (spike-verified) |
+| Per-session generated provider config, not the user's shared config | User |
+| Sources are YAML plus Markdown fragments, with includes and layering | User |
+| herdr config and templates are generated outputs, not hand-written templates | User |
+| Shared definitions live in a **core library** (in this repo) plus **extension libraries** (other repos), pinned by a lock file | User |
+| Implementation language: Go | User |
+| Approach A: build a session folder before launch (section 6) | User |
+| Single machine first; formats and paths ready for multiple machines | User |
+| First provider: Claude Code. Others later. | User |
+| Library versions: minimum-version `requires:`, core checked against the lock file, Go-style `lock`/`update`, one schema-version rule, tags preferred (section 7.2) | User |
+
+## 3. Goals, non-goals, anti-goals
+
+Goals:
+
+- Define personas and teams once, in a provider-neutral format, and reuse
+  them across projects and sessions.
+- Layer definitions: core library, then extension libraries, then the
+  project, then the session. Each session can tailor prompts.
+- Produce, for each session, a folder that holds everything needed to start
+  the team, and a manifest that records where each piece came from.
+- Make builds reproducible: the same lock file and inputs give the same output.
+- Build fast enough that session start stays at about 1 to 2 seconds.
+
+Non-goals (for this project):
+
+- Starting agents, running the herdr core, answering trust prompts, or
+  routing messages. The orchestrator does these.
+- Enforcing communication rules. The generator only writes the config that
+  the broker and providers need.
+- Providers other than Claude. The format must allow them; no second
+  provider is built now.
+- Running teams across several machines.
+
+Anti-goals (failure even if it works):
+
+- Any agent picks up the user's personal Claude settings, plugins, hooks,
+  skills, MCP servers or `CLAUDE.md`.
+- A build changes anything outside the session folder and the library cache
+  (for example the user's herdr config or Claude trust list).
+- Merge rules that people cannot predict without reading the code.
+- A persona format that names Claude-specific files or flags.
+
+## 4. Constraints (from research and spikes)
+
+- herdr v2 does no access control. Any process running as the user can
+  use any core. The generator gives no security by itself.
+- A team core reads `config.toml` and templates from
+  `$XDG_CONFIG_HOME/herdr-core/` when it is started with that variable.
+  `HC_SESSION` gives it its own socket. State goes to `$XDG_STATE_HOME`.
+  (Verified.)
+- Terminals inherit `XDG_CONFIG_HOME`, `XDG_STATE_HOME` and `HC_SESSION`
+  from the core. The persona launch wrapper must unset the two `XDG_*`
+  variables, or tools such as `gh` and `git` read the wrong config. (Verified.)
+- Claude Code reports its status to herdr itself (OSC 7501). Startup to
+  ready is 0.5 to 0.8 s. Three personas in parallel take about 0.55 s. (Measured.)
+- Claude asks to trust each new working folder, and records trust for exact
+  paths only. The prompt blocks startup. (Verified.)
+- Settings managed by your organization or synced from your account still
+  apply when user settings are excluded. (A test persona started in auto
+  permission mode.) The generator must set every behavior it depends on
+  explicitly. (Observed.)
+- Library fetch: about 0.5 s cold clone and 0.4 s fetch for each library.
+  (Measured.)
+
+## 5. Concepts
+
+| Term | Meaning |
+|---|---|
+| Library | A git repo (or a folder in this repo) that holds personas, teams, fragments and capabilities. The **core** library ships in `agent-team/library/`. **Extension** libraries are other repos. |
+| Project | A code repo where a team works. It holds `.agent-team/` with its own definitions and the lock file. |
+| Persona | One kind of team member: provider, model, tools, capabilities, prompt, herdr settings. |
+| Team | A named set of persona instances plus team-level settings (herdr core settings, broker connection). |
+| Fragment | A Markdown file of prompt text, included by path. |
+| Capability | A provider-neutral name (for example `code-review`) that each provider maps to its own mechanism. For Claude this is one or more plugins. |
+| Session | One run of a team. It has an ID and a generated folder. |
+
+## 6. Approaches considered
+
+| | Approach | Result |
+|---|---|---|
+| A | Build a session folder before launch. `agent-team build` writes the folder; the orchestrator later runs the same build and then starts the session. | **Chosen.** The output can be read, compared and tested, which is the reason for per-session config. |
+| B | Build only in memory inside the orchestrator | Rejected. No record of what each agent got. |
+| C | Thin pass-through of Claude's native formats | Rejected. Personas become Claude-specific. |
+
+## 7. Inputs
+
+### 7.1 Library layout
+
+```
+<library root>/
+  library.yaml            # name, schema version, requires
+  personas/<name>.yaml
+  teams/<name>.yaml
+  fragments/**/*.md
+  capabilities/<name>.yaml
+  plugins/<name>/...      # Claude plugin folders, referenced by capabilities
+```
+
+The library name is how other files refer to it: `core:personas/reviewer`.
+
+### 7.2 Project files
+
+```
+<project>/.agent-team/
+  project.yaml            # libraries to use, default team
+  agent-team.lock         # generated: exact commit for each library
+  personas/ teams/ fragments/ capabilities/ plugins/   # project layer, same layout as a library
+  sessions/               # generated output (git-ignored)
+```
+
+`project.yaml`:
+
+```yaml
+libraries:
+  - name: security
+    git: git@github.com:graphyard/personas-security.git
+    ref: v1.2.0                # tag, branch or commit; resolved into the lock file
+default_team: core:teams/default
+```
+
+**The core library** is always available and is not listed. It is embedded
+in the `agent-team` binary (`go:embed`) and written to the cache under
+`core/<agent-team version>-<content hash>/` on first use, so its plugin
+folders can be copied like any other library's. The lock file and manifest
+record core as `{name: core, version, content_hash}` instead of a git
+commit. *(Builder-check call.)*
+
+**Library names and dependencies.** The `name` in `project.yaml` must equal
+the `name` in the library's `library.yaml`. Two libraries with the same
+name are an error. A library declares the libraries it refers to in
+`library.yaml`. There is no transitive resolution in the first version:
+if a required library is not listed in `project.yaml`, the build fails
+and names the missing library. *(Builder-check call.)*
+
+**Library versions.** *(User decision.)*
+
+1. **Minimum versions in `requires:`.** Each entry names a library and an
+   optional minimum version:
+
+   ```yaml
+   # library.yaml
+   name: security
+   schema: 1
+   version: 1.2.0
+   requires:
+     core: ">=0.4"
+     foo: ">=1.2"
+   ```
+
+   A library's version is its `version` field. The core library's version
+   is the `agent-team` version. `lock`, `validate` and `build` check each
+   requirement and fail with a message naming the library, the version
+   required and the version locked. The tool never chooses versions: the
+   project picks every ref, and the check only says when they don't fit.
+
+2. **Core checked against the lock file.** If the core library embedded
+   in the binary has a different content hash from the one in
+   `agent-team.lock`, `build` fails with, for example, `core changed
+   (0.3.0 → 0.4.0); run agent-team lock to accept`. A binary upgrade is a
+   deliberate step, like moving any other library.
+
+3. **Locking like Go modules.** `lock` resolves only entries that are new
+   or changed in `project.yaml` (a different `ref` or `git`) and the core
+   library; locked entries that did not change keep their commit. To move
+   locked libraries, run `agent-team update [name...]`: it re-resolves the
+   named libraries (all of them if none are named), writes the lock file,
+   then runs `validate` for every team the project can build, so a broken
+   update shows before the next session starts.
+
+4. **Schema versions.** Each format (`library.yaml`, persona, team,
+   capability, session file, lock file) has one schema version, carried
+   in `library.yaml` for library files and in `project.yaml` and the lock
+   file for project files. A binary reads its own schema version and older
+   ones. A newer one fails with `<file> uses schema N; this agent-team
+   reads up to M; upgrade agent-team`. No migrations in the first version.
+
+5. **Tags preferred, branches allowed.** A branch ref is locked to a commit
+   like any other ref. `lock` and `update` print a warning for each branch
+   ref, because `update` will move it.
+
+Version ranges resolved by the tool, and transitive dependencies, are out
+of scope for the first version.
+
+### 7.3 Persona
+
+```yaml
+# security library: personas/reviewer.yaml
+extends: core:personas/reviewer
+provider: claude
+model: { name: opus, effort: high, fallback: sonnet }
+permission_mode: default        # required after merging; no provider default is trusted
+tools:
+  allow: [Read, Grep, Glob]
+  deny: [Bash, Agent]           # Agent = Claude's own subagents
+capabilities: [code-review, herdr-messaging]
+prompt:
+  - include: fragments/security-focus.md
+  - text: "Work only in {{repo.path}}."
+workdir: "{{repo.path}}"
+add_dirs: []
+budget_usd: 5                   # optional
+env: { }                        # extra variables for the agent process
+herdr:                          # per-terminal settings only (section 9)
+  ready: status
+  outlive_parent: false
+  labels: { tier: review }
+```
+
+Tool names are provider-neutral where possible. Each provider maps them.
+The first version uses Claude's names and rule syntax as the neutral
+vocabulary *(builder-check call)*:
+
+- A known tool name (`Read`, `Bash`, `Agent`, ...). The known list is fixed
+  in the binary. An unknown name is a build error.
+- A name with an argument pattern, in Claude's rule syntax: `Bash(git:*)`,
+  `Read(./src/**)`. Only the name part is checked.
+- An MCP tool: `mcp__<server>__<tool>`. Accepted only when `<server>` is
+  the team broker or a server a capability declares.
+
+A second provider adds a mapping table. Rules it cannot express are a
+build error for that provider, never silently dropped.
+
+### 7.4 Team
+
+```yaml
+# core library: teams/default.yaml
+name: default
+members:                        # a map keyed by instance name: [a-z][a-z0-9_-]{0,31}
+  lead:
+    persona: core:personas/lead
+  reviewer:
+    persona: security:personas/reviewer
+    with: { model: { name: sonnet } }   # member-specific changes to the persona
+herdr:                          # team core settings -> config.toml
+  shell: ["/bin/bash"]
+  draft_wait: 0
+  wait_timeout: 600
+broker: null                    # defined by the orchestrator project (below)
+machine: local                  # every member runs here in the first version
+```
+
+`members` is a map keyed by instance name, not a list, so it merges like
+any other map. A higher layer can change one member, add one, or remove
+one with `reviewer: null`. *(Builder-check call.)*
+
+**Broker.** Until the orchestrator project defines it, `broker` is `null`
+and every member's `claude/mcp.json` is `{"mcpServers": {}}`, still loaded
+with `--strict-mcp-config`, so agents get no MCP servers at all. The
+orchestrator project will define the `broker` schema (an HTTP URL with a
+token for each member, or a stdio command) and the generator output for it.
+The broker is a team setting, not a capability. A capability such as
+`herdr-messaging` may only add skills or instructions on how to use it.
+*(Builder-check call.)*
+
+### 7.5 Session overrides
+
+`agent-team build --session-file <file>` takes a YAML file with the same
+shape as a team, applied last. It may be partial: only the keys it sets
+change. It can change, add or remove members. The merged result must be a
+valid team. It is how a session tailors prompts, for example:
+
+```yaml
+members:
+  reviewer:
+    with:
+      prompt:
+        - include: ./notes/focus-auth.md
+```
+
+### 7.6 Capability
+
+```yaml
+# core library: capabilities/code-review.yaml
+description: Review code changes and report findings.
+claude:
+  plugins: [plugins/code-review]   # folders in this library
+```
+
+A persona that names a capability with no mapping for its provider fails
+the build.
+
+## 8. Merge rules
+
+A persona is resolved first, then the team. Layers apply in this order,
+lowest first *(builder-check call: more specific beats more general)*:
+
+1. The `extends` chain, base first. A persona extends at most one parent.
+   Cycles are an error.
+2. Project patches to personas. A file in `.agent-team/personas/` (any
+   name) with `patches: security:personas/reviewer` changes that persona
+   everywhere it is used in this project, including inside other personas'
+   `extends` chains. A project file without `patches:` is a new persona,
+   named `project:personas/<name>`.
+3. The library team's member `with:` changes.
+4. Project patches to teams: a file in `.agent-team/teams/` with
+   `patches: core:teams/default`.
+5. Session file.
+
+`explain` and the manifest list every file from every layer that
+contributed to a member.
+
+Rules:
+
+- Maps merge key by key.
+- Scalars: the higher layer wins.
+- Lists replace, except `prompt`, which appends in layer order.
+- `null` removes a key that a lower layer set.
+- To replace a whole prompt instead of appending, a layer sets
+  `prompt_mode: replace`.
+- `{{...}}` variables are filled in after merging. The set is fixed:
+  `session.id`, `team.name`, `persona.name` (the instance name),
+  `repo.path` (the project root: the folder that holds `.agent-team/`),
+  `member.workdir` (the member's resolved `workdir`, default `repo.path`),
+  `machine`, `session.dir`. An unknown variable is a build error.
+  Members may have different working folders. All of them go into
+  `trust_paths`. Creating git worktrees for members is the orchestrator's
+  job. *(Builder-check call.)*
+- `include:` paths are relative to the file that has them, or qualified
+  with a library name (`core:fragments/x.md`).
+- After merging, the result is checked against a JSON Schema embedded in
+  the binary. Unknown keys are errors.
+
+## 9. Outputs
+
+```
+.agent-team/sessions/<session-id>/
+  manifest.json
+  herdr/
+    config/herdr-core/config.toml           # from team.herdr
+    config/herdr-core/templates/<member>.md # one per member
+    state/                                  # the core's XDG_STATE_HOME (empty at build)
+    members.json                            # hc run arguments for each member
+  machines/<machine>/<member>/
+    launch                                  # executable wrapper
+    claude/settings.json
+    claude/mcp.json
+    claude/system-prompt.md
+    claude/plugins/<name>/                  # copied from the library cache
+```
+
+The `machines/<machine>/` level exists now so that multiple machines need
+no format change. In the first version it is always `local`.
+
+### 9.1 Claude provider mapping
+
+| Merged persona field | Claude Code output |
+|---|---|
+| `model.name`, `model.effort`, `model.fallback` | `--model`, `--effort`, `--fallback-model` |
+| `prompt` (rendered) | `claude/system-prompt.md`, passed with `--system-prompt-file` |
+| `tools.allow`, `tools.deny` | `--allowed-tools`, `--disallowed-tools`, and `permissions` in `settings.json` |
+| `permission_mode` | `--permission-mode` (always passed) |
+| `capabilities` | one `--plugin-dir` per resolved plugin folder |
+| broker connection | `claude/mcp.json`, with `--mcp-config` and `--strict-mcp-config` |
+| `add_dirs` | `--add-dir` |
+| `budget_usd` | `--max-budget-usd` |
+| isolation | `--setting-sources project,local` and `--settings claude/settings.json` |
+| instance name | `--name <member>` |
+
+**Behaviors always set explicitly** (never inherited) *(builder-check call)*:
+model and effort, permission mode, allowed and denied tools, MCP servers
+(`--strict-mcp-config`), setting sources, plugin folders, system prompt,
+and `DISABLE_AUTOUPDATER=1` in the launch environment. The build does not
+try to detect settings managed by your organization, because it cannot
+override them. The integration test checks the effective permission mode
+and the absence of user plugins, and fails if either is wrong.
+
+Open point for the builder to verify, then record in the code: whether
+excluding the `user` source also keeps out the user's `CLAUDE.md` and user
+skills. If it does not, use `--bare` (with the flags above passed
+explicitly). Do not use a separate Claude config folder for this, because
+that would drop the user's login. Either way, the anti-goal in section 3 holds.
+
+### 9.2 `launch`
+
+A POSIX shell script that:
+
+1. Unsets `XDG_CONFIG_HOME` and `XDG_STATE_HOME`.
+2. Sets `env` from the persona.
+3. `exec`s the provider command with every argument from 9.1, using
+   absolute paths.
+
+It takes no input and has the same effect every time it runs.
+
+### 9.3 herdr outputs
+
+- `config.toml`: only keys from `team.herdr`. The schema rejects unknown keys.
+- `templates/<member>.md`: header `command: <absolute path to launch>`,
+  `description`, `ready`, and `submit`, `stop` or `paste_gap_ms` when set.
+  The body is empty, because the prompt goes in through the provider.
+  The private config folder means names cannot collide with other teams.
+- `members.json`: for each member, the `hc run` arguments: `--name`,
+  `--cwd`, `--label team=<team>`, `--label role=<member>`, `herdr.labels`,
+  `--outlive-parent`, `--no-notify`, `--keep`, `--timeout`, and the template name.
+
+The persona `herdr` section accepts only per-terminal settings: `ready`,
+`submit`, `stop`, `paste_gap_ms`, `labels`, `outlive_parent`, `notify`,
+`keep`, `timeout`. Core-wide settings belong in `team.herdr`.
+
+### 9.4 `manifest.json`
+
+- Session ID, team, build time, agent-team version.
+- Each library: name, git URL, ref, resolved commit.
+- Each member: the merged persona as JSON, the source files that
+  contributed (library, path, commit, content hash), and the hash of each
+  output file.
+- `trust_paths`: the working folders each member needs trusted. The
+  orchestrator uses this to answer or pre-accept Claude's trust prompt.
+
+## 10. Commands
+
+| Command | What it does |
+|---|---|
+| `agent-team lock` | Resolves new or changed library refs (and a changed core) to commits, checks `requires:`, and writes `agent-team.lock`. Locked entries that did not change are kept. |
+| `agent-team update [name...]` | Re-resolves the named libraries (all if none), writes the lock file, then validates every team |
+| `agent-team fetch` | Makes sure each locked commit is in the cache. Fetches in parallel. |
+| `agent-team validate [--team T]` | Merges and checks the schema without writing a session |
+| `agent-team build --team T [--session-file F] [--id ID]` | `fetch`, then writes the session folder and prints its path |
+| `agent-team explain --team T --member M` | Prints the merged persona and the source of each value |
+
+Cache: `~/.cache/agent-team/libs/<host>/<owner>/<repo>/<commit>/`. A commit
+already in the cache needs no network access. Builds never fetch a ref that
+is not in the lock file. Run `update` to move a locked library, or `lock`
+after changing `project.yaml`.
+
+The existing `bin/agent-team` Bash launcher (herdr v1) is removed.
+
+## 11. Performance
+
+Target: `build` under 200 ms for a five-member team when the cache is warm.
+Cold fetches run in parallel. Measure both in tests.
+
+## 12. Testing
+
+- Golden tests: fixture libraries, projects and session files in; the
+  expected session folder out, compared file by file.
+- Merge rule tests: one per rule in section 8, including errors (cycles,
+  unknown variables, unknown keys, missing capability mappings).
+- Version tests: an unmet `requires:` minimum, a core hash that differs
+  from the lock file, `lock` keeping unchanged entries, `update` moving
+  only the named libraries, a newer schema version, and the branch-ref
+  warning.
+- An integration test, skipped when `hc` or `claude` is missing, that
+  builds a one-member team, starts a scratch core with the generated
+  config (`HC_SESSION` and scratch XDG folders, as in the spikes), runs the
+  member, and checks that it reports ready. It must never use the default core.
+
+## 13. Left to the builder
+
+- Go module layout, and the YAML and JSON Schema libraries.
+- Session ID format (must be valid inside `HC_SESSION` and file names).
+- Exact JSON Schema wording and error message format.
+- Whether `explain` shows the source of each value or only each file.
+
+## 14. Open questions for later projects (not blocking)
+
+- How strictly to stop agents from calling herdr directly: provider tool
+  settings, or OS or container isolation. (Orchestrator project.)
+- Broker deployment: one HTTP container for each team (preferred) or a
+  stdio container for each persona. (Orchestrator project.)
+- Who answers Claude's trust prompt, using `trust_paths`. (Orchestrator project.)
+- Whether the desktop app can show a team core (for example as a hidden
+  `hc machine`). Untested; it would change the user's default core.
