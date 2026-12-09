@@ -1,6 +1,6 @@
 provider: claude
 model: {name: sonnet, effort: medium}
-permission_mode: default
+permission_mode: manual
 tools:
   allow: [Read, Grep, Glob]
   deny: [Agent]
