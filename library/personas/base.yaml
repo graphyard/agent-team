@@ -1,0 +1,11 @@
+provider: claude
+model: {name: sonnet, effort: medium}
+permission_mode: default
+tools:
+  allow: [Read, Grep, Glob]
+  deny: [Agent]
+capabilities: []
+prompt:
+  - include: fragments/base.md
+workdir: "{{repo.path}}"
+herdr: {ready: status}

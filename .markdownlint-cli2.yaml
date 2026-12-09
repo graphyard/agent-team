@@ -7,3 +7,8 @@ config:
   # Table column style. The docs use compact delimiter rows (|---|---|) with
   # padded cells, which the rule reports as a mixed style.
   MD060: false
+
+# Prompt fragments of the core library are prompt text, not documents. They
+# have no heading.
+ignores:
+  - "library/fragments/**"
