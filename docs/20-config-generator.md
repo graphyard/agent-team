@@ -9,8 +9,9 @@
 > git ref resolution and the library cache (`internal/gitcache`),
 > `lock`, `update` and the `requires:` check (`internal/locking`),
 > persona and team resolution (`internal/resolve`), and the Claude provider
-> mapping (`internal/claude`), and the herdr outputs (`internal/herdr`).
-> Not yet: each other command, build.
+> mapping (`internal/claude`), the herdr outputs (`internal/herdr`), and the
+> session build with the launch script and `manifest.json` (`internal/session`).
+> Not yet: each other command.
 
 Date: 2026-12-09. Approved.
 Research: [herdr baseline](10-research/10-herdr-baseline.md).
@@ -397,6 +398,11 @@ Rules:
     claude/system-prompt.md
     claude/plugins/<name>/                  # copied from the library cache
 ```
+
+The build writes the folder as `sessions/.tmp-<session-id>-<random>/` and
+renames it at the end, so a failed build leaves nothing. A session ID is
+1 to 63 lowercase letters, digits and hyphens, not starting with a hyphen;
+the default is `<team name>-<YYYYMMDD-HHMMSS>-<4 hex>` in UTC.
 
 The `machines/<machine>/` level exists now so that multiple machines need
 no format change. In the first version it is always `local`.

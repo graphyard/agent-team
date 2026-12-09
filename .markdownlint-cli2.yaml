@@ -9,7 +9,9 @@ config:
   MD060: false
 
 # Prompt fragments of the core library and of the test fixture libraries are
-# prompt text, not documents. They have no heading.
+# prompt text, not documents. They have no heading. Golden files are the
+# generated output of a test, such as system prompts, not documents.
 ignores:
   - "library/fragments/**"
   - "internal/*/testdata/*/fragments/**"
+  - "internal/*/testdata/golden/**"

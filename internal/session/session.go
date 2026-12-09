@@ -1,0 +1,379 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+// Package session builds the session folder of a team: the herdr config,
+// templates and members.json, the launch script and Claude files of each
+// member, the plugin copies and manifest.json.
+package session
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/graphyard/agent-team/internal/claude"
+	"github.com/graphyard/agent-team/internal/herdr"
+	"github.com/graphyard/agent-team/internal/resolve"
+)
+
+const (
+	// maxIDLen is the longest session ID, in bytes.
+	maxIDLen = 63
+	// idRandomBytes is the number of random bytes at the end of a new ID.
+	idRandomBytes = 2
+	// idTimeLayout formats the build time in a new ID.
+	idTimeLayout = "20060102-150405"
+
+	dirPerm    = 0o750
+	filePerm   = 0o600
+	launchPerm = 0o755
+
+	// sep separates the parts of a new ID.
+	sep = "-"
+
+	// hashPrefix starts each content hash that the manifest records.
+	hashPrefix = "sha256:"
+)
+
+// ErrInvalidID matches the [*InvalidIDError] that [Build] returns.
+var ErrInvalidID = errors.New("invalid session id")
+
+// InvalidIDError reports a session ID that [ValidID] rejects. It matches
+// [ErrInvalidID]. An *InvalidIDError is safe for concurrent reads.
+type InvalidIDError struct {
+	ID string // ID is the session ID as given.
+}
+
+// Error returns "invalid session id <id>".
+func (e *InvalidIDError) Error() string { return "invalid session id " + e.ID }
+
+// Unwrap returns [ErrInvalidID].
+func (*InvalidIDError) Unwrap() error { return ErrInvalidID }
+
+// ErrExists matches the [*ExistsError] that [Build] returns.
+var ErrExists = errors.New("session already exists")
+
+// ExistsError reports a session folder that exists already. It matches
+// [ErrExists]. An *ExistsError is safe for concurrent reads.
+type ExistsError struct {
+	ID string // ID is the session ID.
+}
+
+// Error returns "session <id> already exists".
+func (e *ExistsError) Error() string { return "session " + e.ID + " already exists" }
+
+// Unwrap returns [ErrExists].
+func (*ExistsError) Unwrap() error { return ErrExists }
+
+// ErrPluginFile matches the [*PluginFileError] that [Build] returns.
+var ErrPluginFile = errors.New("plugin entry is not a regular file or a folder")
+
+// PluginFileError reports an entry of a plugin folder that is not a regular
+// file or a folder, such as a symbolic link. It matches [ErrPluginFile]. A
+// *PluginFileError is safe for concurrent reads.
+type PluginFileError struct {
+	Path string // Path is the absolute path of the entry.
+}
+
+// Error returns "<path> is not a regular file or a folder".
+func (e *PluginFileError) Error() string { return e.Path + " is not a regular file or a folder" }
+
+// Unwrap returns [ErrPluginFile].
+func (*PluginFileError) Unwrap() error { return ErrPluginFile }
+
+// Options are the inputs of [Build]. The zero value builds the default team
+// without a session file, with a new ID and the system clock. An Options is
+// safe for concurrent reads.
+type Options struct {
+	// Team is the team reference, as [resolve.Env.Team] takes it; empty for
+	// the default team.
+	Team string
+	// SessionFile is the path of the session file, or empty for none.
+	SessionFile string
+	// ID is the session ID; empty for a new ID from [NewID].
+	ID string
+	// Now returns the build time; nil means [time.Now].
+	Now func() time.Time
+}
+
+// Build resolves the team of o in e and writes its session folder
+// <project>/.agent-team/sessions/<id>. It writes the files into a temporary
+// folder next to it and renames that folder at the end, so the session folder
+// is complete or absent; on an error it removes the temporary folder. Each
+// path in the files names the final folder. Build returns the absolute path
+// of the session folder.
+//
+// A nil e, or an e without a project or lock, returns an error that matches
+// [resolve.ErrNilArgument]. An ID that [ValidID] rejects returns an
+// [*InvalidIDError] that matches [ErrInvalidID]. An existing session folder
+// returns an [*ExistsError] that matches [ErrExists]. A canceled ctx returns
+// its error. Build also returns the errors of [resolve.Env.Team],
+// [claude.Map] and the herdr package, a [*claude.ValueError] for an env key
+// that is not a shell variable name, and a [*PluginFileError] that matches
+// [ErrPluginFile] for a plugin entry that is not a regular file or a folder.
+// A nil ctx is never canceled. Safe for concurrent use with distinct session IDs.
+func Build(ctx context.Context, e *resolve.Env, o Options) (string, error) {
+	if e == nil || e.Project == nil || e.Lock == nil {
+		return "", fmt.Errorf("build: %w", resolve.ErrNilArgument)
+	}
+	now := time.Now
+	if o.Now != nil {
+		now = o.Now
+	}
+	built := now()
+	id, err := sessionID(e, o, built)
+	if err != nil {
+		return "", err
+	}
+	sessions := filepath.Join(e.Project.Dir, "sessions")
+	final := filepath.Join(sessions, id)
+	team, err := e.Team(o.Team, o.SessionFile, resolve.Vars{SessionID: id, SessionDir: final})
+	if err != nil {
+		return "", err //nolint:wrapcheck // the resolve error names its file and member
+	}
+	err = os.MkdirAll(sessions, dirPerm)
+	if err != nil {
+		return "", fmt.Errorf("sessions folder: %w", err)
+	}
+	tmp, err := os.MkdirTemp(sessions, ".tmp-"+id+sep)
+	if err != nil {
+		return "", fmt.Errorf("session folder: %w", err)
+	}
+	w := &writer{tmp: tmp, final: final, id: id}
+	err = w.session(ctx, e, team, built)
+	if err == nil {
+		err = rename(tmp, final, id)
+	}
+	if err != nil {
+		return "", errors.Join(err, os.RemoveAll(tmp))
+	}
+	return final, nil
+}
+
+// sessionID returns the ID of the session of o: o.ID or a new ID. It
+// returns an [*InvalidIDError] for an ID that is not valid and an
+// [*ExistsError] when the session folder exists.
+func sessionID(e *resolve.Env, o Options, built time.Time) (string, error) {
+	id := o.ID
+	if id == "" {
+		// The default ID holds the team name, which needs a resolution.
+		t, err := e.Team(o.Team, o.SessionFile, resolve.Vars{})
+		if err != nil {
+			return "", err //nolint:wrapcheck // the resolve error names its file and member
+		}
+		id = NewID(t.Name, built)
+	}
+	if !ValidID(id) {
+		return "", &InvalidIDError{ID: id}
+	}
+	_, err := os.Lstat(filepath.Join(e.Project.Dir, "sessions", id))
+	if err == nil {
+		return "", &ExistsError{ID: id}
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("session %s: %w", id, err)
+	}
+	return id, nil
+}
+
+// rename moves the finished folder tmp to final.
+func rename(tmp, final, id string) error {
+	err := os.Rename(tmp, final)
+	if errors.Is(err, fs.ErrExist) {
+		return &ExistsError{ID: id}
+	}
+	if err != nil {
+		return fmt.Errorf("session %s: %w", id, err)
+	}
+	return nil
+}
+
+// NewID returns a new session ID "<team>-<YYYYMMDD-HHMMSS>-<4 hex>", with the
+// time now in UTC, each underscore of team made a hyphen, and two random
+// bytes. A team name that is empty, too long or has other characters gives an
+// ID that [ValidID] rejects. Safe for concurrent use.
+func NewID(team string, now time.Time) string {
+	var b [idRandomBytes]byte
+	_, _ = rand.Read(b[:]) // crypto/rand.Read never returns an error
+	return strings.ReplaceAll(team, "_", sep) + sep + now.UTC().Format(idTimeLayout) + sep + hex.EncodeToString(b[:])
+}
+
+// ValidID reports whether id is a valid session ID: 1 to 63 lowercase
+// letters, digits and hyphens, not starting with a hyphen. An empty id is
+// not valid. Safe for concurrent use.
+func ValidID(id string) bool {
+	if id == "" || len(id) > maxIDLen {
+		return false
+	}
+	for i, c := range id {
+		ok := c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' && i > 0
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// writer writes the files of one session into its temporary folder.
+type writer struct {
+	tmp   string // temporary folder
+	final string // session folder after the rename
+	id    string // session ID
+}
+
+// session writes each file of team.
+func (w *writer) session(ctx context.Context, e *resolve.Env, team *resolve.Team, built time.Time) error {
+	core := filepath.Join("herdr", "config", "herdr-core")
+	cfg, err := herdr.ConfigTOML(team.Herdr)
+	if err != nil {
+		return err //nolint:wrapcheck // the herdr error names the key
+	}
+	members, err := herdr.MembersJSON(team)
+	if err != nil {
+		return err //nolint:wrapcheck // the herdr error names the member
+	}
+	_, err = w.file(filepath.Join(core, "config.toml"), cfg, filePerm)
+	if err == nil {
+		_, err = w.file(filepath.Join("herdr", "members.json"), members, filePerm)
+	}
+	if err == nil {
+		err = os.MkdirAll(filepath.Join(w.tmp, "herdr", "state"), dirPerm)
+	}
+	if err != nil {
+		return fmt.Errorf("herdr: %w", err)
+	}
+	outputs := make(map[string]map[string]string, len(team.Members))
+	for _, m := range team.Members {
+		if ctx != nil && ctx.Err() != nil {
+			return fmt.Errorf("build: %w", ctx.Err())
+		}
+		outputs[m.Name], err = w.member(team, m, core)
+		if err != nil {
+			return err
+		}
+	}
+	data, err := manifestJSON(w.id, e, team, built, outputs)
+	if err != nil {
+		return err
+	}
+	_, err = w.file("manifest.json", data, filePerm)
+	return err
+}
+
+// member writes the files of member m and its template, and returns the
+// hash of each, by path relative to the session folder.
+func (w *writer) member(team *resolve.Team, m *resolve.Member, core string) (map[string]string, error) {
+	rel := filepath.Join("machines", team.Machine, m.Name)
+	dir := filepath.Join(w.final, rel)
+	out, err := claude.Map(m, dir)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // the claude error names the member
+	}
+	launch, err := launchScript(w.id, m.Name, out)
+	if err != nil {
+		return nil, err
+	}
+	tmpl, err := herdr.Template(team.Name, m, filepath.Join(dir, "launch"))
+	if err != nil {
+		return nil, err //nolint:wrapcheck // the herdr error names the member
+	}
+	hashes := map[string]string{}
+	cdir := filepath.Join(rel, "claude")
+	for _, f := range []struct {
+		path string
+		data []byte
+		perm fs.FileMode
+	}{
+		{filepath.Join(rel, "launch"), launch, launchPerm},
+		{filepath.Join(cdir, "settings.json"), out.Settings, filePerm},
+		{filepath.Join(cdir, "mcp.json"), out.MCP, filePerm},
+		{filepath.Join(cdir, "system-prompt.md"), out.SystemPrompt, filePerm},
+		{filepath.Join(core, "templates", m.Name+".md"), tmpl, filePerm},
+	} {
+		err = w.record(hashes, f.path, f.data, f.perm)
+		if err != nil {
+			return nil, err
+		}
+	}
+	for name, src := range out.Plugins {
+		err = w.plugin(hashes, src, filepath.Join(cdir, "plugins", name))
+		if err != nil {
+			return nil, fmt.Errorf("member %s: plugin %s: %w", m.Name, name, err)
+		}
+	}
+	return hashes, nil
+}
+
+// plugin copies the plugin folder src to dst, relative to the session
+// folder, keeping the mode of each file, and records the hash of each file.
+func (w *writer) plugin(hashes map[string]string, src, dst string) error {
+	//nolint:wrapcheck // copyEntry wraps its errors
+	return fs.WalkDir(os.DirFS(src), ".", func(rel string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return fmt.Errorf("plugin folder %s: %w", src, err)
+		}
+		return w.copyEntry(hashes, filepath.Join(src, rel), filepath.Join(dst, rel), d)
+	})
+}
+
+// copyEntry copies the plugin entry d at path to target, relative to the
+// session folder.
+func (w *writer) copyEntry(hashes map[string]string, path, target string, d fs.DirEntry) error {
+	if d.IsDir() {
+		err := os.MkdirAll(filepath.Join(w.tmp, target), dirPerm)
+		if err != nil {
+			return fmt.Errorf("plugin folder: %w", err)
+		}
+		return nil
+	}
+	if !d.Type().IsRegular() {
+		return &PluginFileError{Path: path}
+	}
+	info, err := d.Info()
+	if err != nil {
+		return fmt.Errorf("plugin file: %w", err)
+	}
+	data, err := os.ReadFile(filepath.Clean(path))
+	if err != nil {
+		return fmt.Errorf("plugin file: %w", err)
+	}
+	return w.record(hashes, target, data, info.Mode().Perm())
+}
+
+// record writes data to rel and records its hash in hashes by the slash
+// form of rel.
+func (w *writer) record(hashes map[string]string, rel string, data []byte, perm fs.FileMode) error {
+	sum, err := w.file(rel, data, perm)
+	if err != nil {
+		return err
+	}
+	hashes[filepath.ToSlash(rel)] = sum
+	return nil
+}
+
+// file writes data to rel below the temporary folder with mode perm, and
+// returns its hash "sha256:<hex>".
+func (w *writer) file(rel string, data []byte, perm fs.FileMode) (string, error) {
+	path := filepath.Join(w.tmp, rel)
+	err := os.MkdirAll(filepath.Dir(path), dirPerm)
+	if err == nil {
+		err = os.WriteFile(path, data, perm) //nolint:gosec // G703: path is below the temporary session folder
+	}
+	if err == nil {
+		// Chmod sets perm exactly, without the umask.
+		err = os.Chmod(path, perm)
+	}
+	if err != nil {
+		return "", fmt.Errorf("write %s: %w", filepath.ToSlash(rel), err)
+	}
+	sum := sha256.Sum256(data)
+	return hashPrefix + hex.EncodeToString(sum[:]), nil
+}

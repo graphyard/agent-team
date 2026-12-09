@@ -1,0 +1,34 @@
+{
+  "members": [
+    {
+      "name": "lead",
+      "args": [
+        "--name",
+        "lead",
+        "--cwd",
+        "$ROOT",
+        "--label",
+        "team=default",
+        "--label",
+        "role=lead",
+        "lead"
+      ]
+    },
+    {
+      "name": "tester",
+      "args": [
+        "--name",
+        "tester",
+        "--cwd",
+        "$ROOT",
+        "--label",
+        "team=default",
+        "--label",
+        "role=tester",
+        "--label",
+        "tier=test",
+        "tester"
+      ]
+    }
+  ]
+}

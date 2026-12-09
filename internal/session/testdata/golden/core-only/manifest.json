@@ -1,0 +1,166 @@
+{
+  "schema": 1,
+  "session_id": "golden",
+  "team": "core:teams/default",
+  "team_name": "default",
+  "build_time": "2026-12-09T14:30:00Z",
+  "agent_team_version": "0.1.0",
+  "libraries": [
+    {
+      "name": "core",
+      "version": "0.1.0",
+      "content_hash": "sha256:2a303cf605c1983c037616ae114d1eca3d70f10f3765062d6ef8dd71c2ad4fbd"
+    }
+  ],
+  "members": {
+    "lead": {
+      "persona_ref": "core:personas/lead",
+      "persona": {
+        "capabilities": [],
+        "herdr": {
+          "ready": "status"
+        },
+        "model": {
+          "effort": "high",
+          "name": "opus"
+        },
+        "permission_mode": "manual",
+        "prompt": [
+          {
+            "include": "$CACHE/core/0.1.0-2a303cf605c1983c/fragments/base.md"
+          },
+          {
+            "include": "$CACHE/core/0.1.0-2a303cf605c1983c/fragments/lead.md"
+          }
+        ],
+        "provider": "claude",
+        "tools": {
+          "allow": [
+            "Read",
+            "Grep",
+            "Glob"
+          ],
+          "deny": [
+            "Agent"
+          ]
+        },
+        "workdir": "$ROOT"
+      },
+      "sources": [
+        {
+          "library": "core",
+          "path": "personas/base.yaml",
+          "version": "0.1.0",
+          "content_hash": "sha256:b014839ce5bd86d36978b0b339c3ea67ac0c8ba2a095023ef526d0ae1458eab4"
+        },
+        {
+          "library": "core",
+          "path": "personas/lead.yaml",
+          "version": "0.1.0",
+          "content_hash": "sha256:7c465a9e6fe5222f31644de1037be47e966c5e63e112a7efcb4e9f38d9955896"
+        },
+        {
+          "library": "core",
+          "path": "teams/default.yaml",
+          "version": "0.1.0",
+          "content_hash": "sha256:e61903af9812db28c2a2a242501e38505695835d38bf4f9e6ede3b891451a392"
+        },
+        {
+          "library": "core",
+          "path": "fragments/base.md",
+          "version": "0.1.0",
+          "content_hash": "sha256:bcbb8b8d88ebdf71700f70dc3ec9a2a2d4a28b834a580a3c424e8d00b0075531"
+        },
+        {
+          "library": "core",
+          "path": "fragments/lead.md",
+          "version": "0.1.0",
+          "content_hash": "sha256:41bfe73ae1782658043a5ca43849e78aa68765b5803be1894752d171e5815e09"
+        }
+      ],
+      "outputs": {
+        "herdr/config/herdr-core/templates/lead.md": "sha256:<varies>",
+        "machines/local/lead/claude/mcp.json": "sha256:e93fc8db2b1bd77107fe6c758bca9545fa864cf7cce8ab93a7b2b93a1d566a7b",
+        "machines/local/lead/claude/settings.json": "sha256:32ba41d15898d9b121bc80bd01bda0d7b9b3f25c4da271e000a86169b8b2b565",
+        "machines/local/lead/claude/system-prompt.md": "sha256:<varies>",
+        "machines/local/lead/launch": "sha256:<varies>"
+      }
+    },
+    "reviewer": {
+      "persona_ref": "core:personas/reviewer",
+      "persona": {
+        "capabilities": [],
+        "herdr": {
+          "ready": "status"
+        },
+        "model": {
+          "effort": "medium",
+          "name": "sonnet"
+        },
+        "permission_mode": "manual",
+        "prompt": [
+          {
+            "include": "$CACHE/core/0.1.0-2a303cf605c1983c/fragments/base.md"
+          },
+          {
+            "include": "$CACHE/core/0.1.0-2a303cf605c1983c/fragments/reviewer.md"
+          }
+        ],
+        "provider": "claude",
+        "tools": {
+          "allow": [
+            "Read",
+            "Grep",
+            "Glob"
+          ],
+          "deny": [
+            "Agent"
+          ]
+        },
+        "workdir": "$ROOT"
+      },
+      "sources": [
+        {
+          "library": "core",
+          "path": "personas/base.yaml",
+          "version": "0.1.0",
+          "content_hash": "sha256:b014839ce5bd86d36978b0b339c3ea67ac0c8ba2a095023ef526d0ae1458eab4"
+        },
+        {
+          "library": "core",
+          "path": "personas/reviewer.yaml",
+          "version": "0.1.0",
+          "content_hash": "sha256:8cdd2b7ff3ef60f982ef733a1e810ac569531f819be3bb57ec472c5edfd84739"
+        },
+        {
+          "library": "core",
+          "path": "teams/default.yaml",
+          "version": "0.1.0",
+          "content_hash": "sha256:e61903af9812db28c2a2a242501e38505695835d38bf4f9e6ede3b891451a392"
+        },
+        {
+          "library": "core",
+          "path": "fragments/base.md",
+          "version": "0.1.0",
+          "content_hash": "sha256:bcbb8b8d88ebdf71700f70dc3ec9a2a2d4a28b834a580a3c424e8d00b0075531"
+        },
+        {
+          "library": "core",
+          "path": "fragments/reviewer.md",
+          "version": "0.1.0",
+          "content_hash": "sha256:72881d91964c66a8bb95d33b6da567cb5d2fefaebdb32c3be1c2f67ba718021b"
+        }
+      ],
+      "outputs": {
+        "herdr/config/herdr-core/templates/reviewer.md": "sha256:<varies>",
+        "machines/local/reviewer/claude/mcp.json": "sha256:e93fc8db2b1bd77107fe6c758bca9545fa864cf7cce8ab93a7b2b93a1d566a7b",
+        "machines/local/reviewer/claude/settings.json": "sha256:32ba41d15898d9b121bc80bd01bda0d7b9b3f25c4da271e000a86169b8b2b565",
+        "machines/local/reviewer/claude/system-prompt.md": "sha256:<varies>",
+        "machines/local/reviewer/launch": "sha256:<varies>"
+      }
+    }
+  },
+  "trust_paths": [
+    "$ROOT"
+  ]
+}
