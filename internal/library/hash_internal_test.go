@@ -6,6 +6,9 @@ package library
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"io/fs"
+	"path/filepath"
 	"testing"
 	"testing/fstest"
 )
@@ -25,5 +28,27 @@ func TestHashFSSortedByFullPath(t *testing.T) {
 	got, err := hashFS(fsys)
 	if err != nil || got != want {
 		t.Fatalf("got %q, %v; want %q", got, err, want)
+	}
+}
+
+type failRead struct{ fstest.MapFS }
+
+func (failRead) ReadFile(string) ([]byte, error) { return nil, fs.ErrPermission }
+
+func TestHashFSReadError(t *testing.T) {
+	t.Parallel()
+	_, err := hashFS(failRead{fstest.MapFS{"a": {Data: []byte("1")}}})
+	if !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestResolvedWithinMissingRoot(t *testing.T) {
+	t.Parallel()
+	if resolvedWithin(filepath.Join(t.TempDir(), "none"), t.TempDir()) {
+		t.Fatal("missing root counted as containing")
+	}
+	if resolvedWithin(t.TempDir(), filepath.Join(t.TempDir(), "none")) {
+		t.Fatal("missing path counted as inside")
 	}
 }
