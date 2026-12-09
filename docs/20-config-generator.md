@@ -9,7 +9,7 @@
 > git ref resolution and the library cache (`internal/gitcache`),
 > `lock`, `update` and the `requires:` check (`internal/locking`),
 > persona and team resolution (`internal/resolve`), and the Claude provider
-> mapping (`internal/claude`).
+> mapping (`internal/claude`), and the herdr outputs (`internal/herdr`).
 > Not yet: each other command, build.
 
 Date: 2026-12-09. Approved.

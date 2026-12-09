@@ -1,11 +1,12 @@
 {
   "floor": 80,
   "tolerance": 0.1,
-  "total": 93.4,
+  "total": 93.5,
   "packages": {
     "cmd/agent-team": 81.8,
     "internal/claude": 94.5,
     "internal/gitcache": 93.7,
+    "internal/herdr": 94.1,
     "internal/library": 91.5,
     "internal/locking": 94.7,
     "internal/merge": 100,
