@@ -2,8 +2,9 @@
 
 > **Status:** Partly implemented (S1).
 > Built: the `agent-team` command skeleton with `version`, the core library files,
-> the schema versions and the JSON Schemas of the input formats, and the generic
-> layered merge (`internal/merge`).
+> the schema versions and the JSON Schemas of the input formats, the generic
+> layered merge (`internal/merge`), and library refs, library loading, include
+> paths and the core library cache (`internal/library`).
 > Not yet: each other command, persona and team resolution, the lock file, build.
 
 Date: 2026-12-09. Approved.
