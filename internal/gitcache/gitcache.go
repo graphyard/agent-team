@@ -29,15 +29,16 @@ const (
 	kindTag    = "tag"
 	kindBranch = "branch"
 
-	dirPerm       = 0o750
-	localKeyBytes = 8 // 16 hex digits
-	tempPrefix    = ".tmp-"
-	tagPrefix     = "refs/tags/"
-	headPrefix    = "refs/heads/"
-	peeledSuffix  = "^{}"
-	sep           = "/"
-	hostGroup     = 1
-	pathGroup     = 2
+	dirPerm          = 0o750
+	localKeyBytes    = 8 // 16 hex digits
+	tempPrefix       = ".tmp-"
+	tagPrefix        = "refs/tags/"
+	headPrefix       = "refs/heads/"
+	peeledSuffix     = "^{}"
+	sep              = "/"
+	allowedProtocols = "file:git:http:https:ssh"
+	hostGroup        = 1
+	pathGroup        = 2
 )
 
 // ErrRefNotFound matches a [RefNotFoundError].
@@ -87,11 +88,12 @@ type Item struct {
 	Name, Git, Commit string
 }
 
-// gitCommand makes a git command that never asks for a password on a terminal.
+// gitCommand makes a git command that never asks for a password on a terminal
+// and that does not run the helper of a protocol such as ext::.
 func gitCommand(ctx context.Context, dir string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, "git", args...) //nolint:gosec // git is fixed; the caller gives the arguments
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_ALLOW_PROTOCOL="+allowedProtocols)
 
 	return cmd
 }
@@ -117,7 +119,8 @@ func runGit(ctx context.Context, dir string, args ...string) (string, error) {
 // (ref, "commit") without network access. Otherwise Resolve runs
 // git ls-remote on gitURL and returns the commit of the tag (kind "tag"; an
 // annotated tag gives the commit that it points to), or else of the branch
-// (kind "branch"). If nothing matches it returns a [*RefNotFoundError]. If git
+// (kind "branch"). A URL that starts with "-" returns an
+// [*InvalidError]. If nothing matches it returns a [*RefNotFoundError]. If git
 // fails it returns an error with the output of git. It is safe for concurrent
 // use.
 func Resolve(
@@ -127,7 +130,12 @@ func Resolve(
 		return ref, kindCommit, nil
 	}
 
-	out, err := runGit(ctx, "", "ls-remote", gitURL,
+	err = checkURL(gitURL)
+	if err != nil {
+		return "", "", err
+	}
+
+	out, err := runGit(ctx, "", "ls-remote", "--", gitURL,
 		tagPrefix+ref, tagPrefix+ref+peeledSuffix, headPrefix+ref)
 	if err != nil {
 		return "", "", err
@@ -164,15 +172,28 @@ func Resolve(
 	return "", "", &RefNotFoundError{Ref: ref, URL: gitURL}
 }
 
+// checkURL rejects an empty URL and a URL that git would read as an option.
+func checkURL(gitURL string) error {
+	switch {
+	case gitURL == "":
+		return &InvalidError{Value: gitURL, Reason: "empty git URL"}
+	case strings.HasPrefix(gitURL, "-"):
+		return &InvalidError{Value: gitURL, Reason: "git URL starts with a dash"}
+	default:
+		return nil
+	}
+}
+
 // Key returns the cache key of a repository URL. The forms git@host:o/r,
 // ssh://git@host/o/r and https://host/o/r, each with or without ".git", give
 // host/o/r. A file:// URL or a local path gives local/ and the first 16 hex
 // digits of the SHA-256 of its absolute path. An empty URL, or a URL whose key
-// would leave the cache folder, returns an [*InvalidError]. It is safe for
+// would leave the cache folder, or a URL that starts with "-", returns an [*InvalidError]. It is safe for
 // concurrent use.
 func Key(gitURL string) (string, error) {
-	if gitURL == "" {
-		return "", &InvalidError{Value: gitURL, Reason: "empty git URL"}
+	err := checkURL(gitURL)
+	if err != nil {
+		return "", err
 	}
 
 	if strings.Contains(gitURL, "://") {
@@ -295,7 +316,7 @@ func fetchOne(ctx context.Context, cacheDir string, item Item) error {
 
 	defer os.RemoveAll(tmp) //nolint:errcheck // the folder is already gone when the rename worked
 
-	_, err = runGit(ctx, "", "clone", "--quiet", "--no-checkout", item.Git, tmp)
+	_, err = runGit(ctx, "", "clone", "--quiet", "--no-checkout", "--", item.Git, tmp)
 	if err != nil {
 		return err
 	}
