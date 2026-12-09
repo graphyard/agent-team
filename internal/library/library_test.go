@@ -1,0 +1,383 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package library_test
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/graphyard/agent-team/internal/library"
+	"github.com/graphyard/agent-team/internal/schema"
+	"github.com/graphyard/agent-team/internal/version"
+)
+
+func write(t *testing.T, p, content string) {
+	t.Helper()
+	err := os.MkdirAll(filepath.Dir(p), 0o750)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = os.WriteFile(p, []byte(content), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func mkLib(t *testing.T, name string, files ...string) *library.Library {
+	t.Helper()
+	root := t.TempDir()
+	write(t, filepath.Join(root, "library.yaml"), "name: "+name+"\nschema: 1\n")
+	for _, f := range files {
+		write(t, filepath.Join(root, f), "x\n")
+	}
+	l, err := library.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l
+}
+
+func mustSet(t *testing.T, libs ...*library.Library) *library.Set {
+	t.Helper()
+	s, err := library.NewSet(libs...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+const (
+	personaX = "personas/x"
+	secLib   = "sec"
+)
+
+func TestParseRef(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		in, def string
+		want    library.Ref
+		wantErr bool
+	}{
+		{"core:" + personaX, "", library.Ref{Lib: "core", Path: personaX}, false},
+		{personaX, secLib, library.Ref{Lib: secLib, Path: personaX}, false},
+		{"/abs", secLib, library.Ref{}, true},
+		{"a:../x", "", library.Ref{}, true},
+		{"a:x/../y", "", library.Ref{}, true},
+		{"a:", "", library.Ref{}, true},
+		{"a:x//y", "", library.Ref{}, true},
+		{"x", "", library.Ref{}, true},
+		{"", secLib, library.Ref{}, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.in, func(t *testing.T) {
+			t.Parallel()
+			got, err := library.ParseRef(tc.in, tc.def)
+			if tc.wantErr {
+				if !errors.Is(err, library.ErrInvalidRef) {
+					t.Fatalf("err = %v, want ErrInvalidRef", err)
+				}
+				return
+			}
+			if err != nil || got != tc.want {
+				t.Fatalf("got %v, %v; want %v", got, err, tc.want)
+			}
+			if got.Lib != "" && got.String() != got.Lib+":"+got.Path {
+				t.Fatalf("String = %q", got.String())
+			}
+		})
+	}
+}
+
+func TestIncludePathRules(t *testing.T) {
+	t.Parallel()
+	a := mkLib(t, "a", "personas/p.yaml", "fragments/x.md", "personas/loc.md")
+	b := mkLib(t, "b", "fragments/y.md")
+	set, err := library.NewSet(a, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pers := filepath.Join(a.Root, "personas")
+	tests := []struct{ name, spec, dir, want string }{
+		{"dot-relative", "./loc.md", filepath.Join(a.Root, "personas"), filepath.Join(a.Root, "personas", "loc.md")},
+		{"dotdot-relative", "../fragments/x.md", pers, filepath.Join(a.Root, "fragments", "x.md")},
+		{"bare", "fragments/x.md", filepath.Join(a.Root, "personas"), filepath.Join(a.Root, "fragments", "x.md")},
+		{"qualified", "b:fragments/y.md", pers, filepath.Join(b.Root, "fragments", "y.md")},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := library.IncludePath(tc.spec, tc.dir, a, set)
+			if err != nil || got != tc.want {
+				t.Fatalf("got %q, %v; want %q", got, err, tc.want)
+			}
+		})
+	}
+	t.Run("session", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		write(t, filepath.Join(dir, "notes", "n.md"), "n")
+		got, err := library.IncludePath("notes/n.md", dir, nil, set)
+		if err != nil || got != filepath.Join(dir, "notes", "n.md") {
+			t.Fatalf("got %q, %v", got, err)
+		}
+	})
+}
+
+func TestIncludeEscapeRejected(t *testing.T) {
+	t.Parallel()
+	a := mkLib(t, "a", "personas/p.yaml")
+	set := mustSet(t, a)
+	write(t, filepath.Join(filepath.Dir(a.Root), "outside.md"), "o")
+	for _, spec := range []string{"../../etc/passwd", "../../outside.md", "a:../x"} {
+		t.Run(spec, func(t *testing.T) {
+			t.Parallel()
+			_, err := library.IncludePath(spec, filepath.Join(a.Root, "personas"), a, set)
+			if err == nil {
+				t.Fatal("want error")
+			}
+			if strings.HasPrefix(spec, "a:") {
+				if !errors.Is(err, library.ErrInvalidRef) {
+					t.Fatalf("err = %v", err)
+				}
+				return
+			}
+			var oe *library.OutsideError
+			if !errors.As(err, &oe) || !errors.Is(err, library.ErrOutsideLibrary) ||
+				!strings.Contains(err.Error(), "outside library a") {
+				t.Fatalf("err = %v", err)
+			}
+		})
+	}
+}
+
+func TestIncludeMissingFile(t *testing.T) {
+	t.Parallel()
+	a := mkLib(t, "a")
+	set := mustSet(t, a)
+	for _, spec := range []string{"fragments/none.md", "./none.md", "a:fragments/none.md"} {
+		_, err := library.IncludePath(spec, a.Root, a, set)
+		if !errors.Is(err, library.ErrNotFound) || !strings.Contains(err.Error(), spec) {
+			t.Errorf("%s: err = %v", spec, err)
+		}
+	}
+	_, err := library.IncludePath("zz:x.md", a.Root, a, set)
+	if !errors.Is(err, library.ErrNotFound) {
+		t.Errorf("unknown library: err = %v", err)
+	}
+}
+
+func TestLoadChecksSchemaVersion(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	write(t, filepath.Join(root, "library.yaml"), "name: x\nschema: 2\n")
+	_, err := library.Load(root)
+	if !errors.Is(err, schema.ErrUnsupportedSchema) {
+		t.Fatalf("err = %v", err)
+	}
+	want := filepath.Join(root, "library.yaml") + " uses schema 2; this agent-team reads up to 1; upgrade agent-team"
+	if err.Error() != want {
+		t.Fatalf("message = %q, want %q", err.Error(), want)
+	}
+}
+
+func TestLoadFields(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	write(t, filepath.Join(root, "library.yaml"),
+		"name: sec\nschema: 1\nversion: 1.2.3\nrequires:\n  core: \">=0.1\"\n  other:\n")
+	l, err := library.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l.Name != "sec" || l.Version != "1.2.3" || l.Root != root ||
+		l.Requires["core"] != ">=0.1" || len(l.Requires) != 2 {
+		t.Fatalf("lib = %+v", l)
+	}
+	if _, ok := l.Requires["other"]; !ok {
+		t.Fatal("null requirement lost")
+	}
+	for name, content := range map[string]string{"invalid": "name: Bad\n", "missing": ""} {
+		d := t.TempDir()
+		if content != "" {
+			write(t, filepath.Join(d, "library.yaml"), content)
+		}
+		_, err := library.Load(d)
+		if err == nil {
+			t.Fatalf("%s: want error", name)
+		}
+		if name == "invalid" && !errors.Is(err, schema.ErrInvalid) {
+			t.Fatalf("%s: err = %v", name, err)
+		}
+	}
+}
+
+func TestSet(t *testing.T) {
+	t.Parallel()
+	a, b := mkLib(t, "a", "personas/p.yaml", "q.yaml"), mkLib(t, "b")
+	t.Run("duplicate", func(t *testing.T) {
+		t.Parallel()
+		_, err := library.NewSet(a, a)
+		if !errors.Is(err, library.ErrDuplicateName) {
+			t.Fatalf("err = %v", err)
+		}
+	})
+	set, err := library.NewSet(b, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(set.Names(), ","); got != "b,a" {
+		t.Fatalf("names = %s", got)
+	}
+	_, err = set.Get("zz")
+	if !errors.Is(err, library.ErrNotFound) {
+		t.Fatalf("err = %v", err)
+	}
+	abs, l, err := set.File(library.Ref{Lib: "a", Path: "personas/p"}, ".yaml")
+	if err != nil || l != a || abs != filepath.Join(a.Root, "personas", "p.yaml") {
+		t.Fatalf("File = %q, %v", abs, err)
+	}
+	_, _, err = set.File(library.Ref{Lib: "a", Path: "personas/none"}, ".yaml")
+	if !errors.Is(err, library.ErrNotFound) || err.Error() != "a:personas/none not found" {
+		t.Fatalf("err = %v", err)
+	}
+	gl, rel, ok := set.Attribute(abs)
+	if !ok || gl != a || rel != "personas/p.yaml" {
+		t.Fatalf("Attribute = %v %q %v", gl, rel, ok)
+	}
+	if _, _, ok := set.Attribute(t.TempDir()); ok {
+		t.Fatal("foreign path attributed")
+	}
+}
+
+func TestCoreHashStable(t *testing.T) {
+	t.Parallel()
+	h1, err := library.CoreHash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h2, err := library.CoreHash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h1 != h2 || !strings.HasPrefix(h1, "sha256:") || len(h1) != len("sha256:")+64 {
+		t.Fatalf("hashes %q %q", h1, h2)
+	}
+}
+
+func TestCoreMaterializedOnce(t *testing.T) {
+	t.Parallel()
+	cache := t.TempDir()
+	l1, err := library.Core(cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l1.Name != "core" || l1.Version != version.Version || !strings.HasPrefix(l1.ContentHash, "sha256:") {
+		t.Fatalf("lib = %+v", l1)
+	}
+	if !strings.HasPrefix(l1.Root, filepath.Join(cache, "core", version.Version+"-")) {
+		t.Fatalf("root = %s", l1.Root)
+	}
+	f := filepath.Join(l1.Root, "library.yaml")
+	st1, err := os.Stat(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = os.Stat(filepath.Join(l1.Root, "personas"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Mark the file so a rewrite would show.
+	old := st1.ModTime().Add(-3600e9)
+	err = os.Chtimes(f, old, old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l2, err := library.Core(cache)
+	if err != nil || l2.Root != l1.Root {
+		t.Fatalf("second call: %v %v", l2, err)
+	}
+	st2, err := os.Stat(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st2.ModTime().Equal(old) {
+		t.Fatal("second call rewrote files")
+	}
+	ents, err := os.ReadDir(filepath.Join(cache, "core"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ents) != 1 {
+		t.Fatalf("leftover entries: %v", ents)
+	}
+}
+
+func TestCacheDir(t *testing.T) {
+	// Not parallel: t.Setenv changes the environment.
+	t.Setenv("XDG_CACHE_HOME", "/x/cache")
+	got, err := library.CacheDir()
+	if err != nil || got != "/x/cache/agent-team" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+}
+
+func TestNilAndZeroValues(t *testing.T) {
+	t.Parallel()
+	var s *library.Set
+	if s.Names() != nil {
+		t.Error("nil set has names")
+	}
+	_, err := s.Get("a")
+	if !errors.Is(err, library.ErrNotFound) {
+		t.Errorf("Get err = %v", err)
+	}
+	_, _, ok := s.Attribute("/x")
+	if ok {
+		t.Error("nil set attributes a path")
+	}
+	_, _, err = s.File(library.Ref{Lib: "a", Path: "x"}, ".yaml")
+	if !errors.Is(err, library.ErrNotFound) {
+		t.Errorf("File err = %v", err)
+	}
+	_, err = library.NewSet(nil)
+	if !errors.Is(err, library.ErrNilLibrary) {
+		t.Errorf("NewSet err = %v", err)
+	}
+	var oe *library.OutsideError
+	if oe.Error() != library.ErrOutsideLibrary.Error() {
+		t.Errorf("nil OutsideError = %q", oe.Error())
+	}
+	zero := &library.Set{}
+	if len(zero.Names()) != 0 {
+		t.Error("zero set has names")
+	}
+}
+
+func TestFileOutsideAndRelative(t *testing.T) {
+	t.Parallel()
+	a := mkLib(t, "a", "x.yaml")
+	set := mustSet(t, a)
+	_, _, err := set.File(library.Ref{Lib: "a", Path: "../x"}, ".yaml")
+	if !errors.Is(err, library.ErrOutsideLibrary) {
+		t.Errorf("err = %v", err)
+	}
+	_, err = library.Load(filepath.Join(a.Root, "nope"))
+	if !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("Load err = %v", err)
+	}
+}
+
+func TestCoreCacheNotWritable(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	blocker := filepath.Join(dir, "file")
+	write(t, blocker, "x")
+	_, err := library.Core(blocker)
+	if err == nil {
+		t.Fatal("want error when the cache path is a file")
+	}
+}

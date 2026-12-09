@@ -1,0 +1,128 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package library
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+
+	corelib "github.com/graphyard/agent-team/library"
+
+	"github.com/graphyard/agent-team/internal/version"
+)
+
+const (
+	dirPerm   = 0o750
+	filePerm  = 0o600
+	hashChars = 16
+)
+
+// CacheDir returns the agent-team cache folder: the user cache folder plus
+// "agent-team". It reads the environment; no other function of this package
+// does. It returns an error when the system has no user cache folder. Safe for concurrent use.
+func CacheDir() (string, error) {
+	d, err := os.UserCacheDir()
+	if err != nil {
+		return "", fmt.Errorf("find cache folder: %w", err)
+	}
+	return filepath.Join(d, "agent-team"), nil
+}
+
+// CoreHash returns "sha256:" and the hex hash of the embedded core library.
+// The hash covers each file in path order as path, a zero byte, the content
+// and a zero byte. It returns an error when an embedded file cannot be read.
+// Safe for concurrent use.
+func CoreHash() (string, error) {
+	h := sha256.New()
+	err := fs.WalkDir(corelib.FS, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := corelib.FS.ReadFile(p)
+		if err != nil {
+			return err //nolint:wrapcheck // wrapped below
+		}
+		_, _ = h.Write([]byte(p + "\x00"))
+		_, _ = h.Write(b)
+		_, _ = h.Write([]byte{0})
+		return nil
+	})
+	if err != nil {
+		return "", fmt.Errorf("hash core library: %w", err)
+	}
+	return "sha256:" + hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// Core writes the embedded core library to
+// <cacheDir>/core/<version>-<hash prefix>/ unless that folder exists, and
+// returns it as a [Library] named "core" with the version of agent-team and
+// the content hash. An existing folder is not written again. It returns an
+// error when the folder cannot be written or [Load] fails. Safe for
+// concurrent use, also across processes.
+func Core(cacheDir string) (*Library, error) {
+	sum, err := CoreHash()
+	if err != nil {
+		return nil, err
+	}
+	const prefix = "sha256:"
+	parent := filepath.Join(cacheDir, "core")
+	dir := filepath.Join(parent, version.Version+"-"+sum[len(prefix):len(prefix)+hashChars])
+	_, err = os.Stat(dir)
+	if err != nil {
+		err = materialize(parent, dir)
+		if err != nil {
+			return nil, err
+		}
+	}
+	lib, err := Load(dir)
+	if err != nil {
+		return nil, err
+	}
+	lib.Version = version.Version
+	lib.ContentHash = sum
+	return lib, nil
+}
+
+func materialize(parent, dir string) error {
+	err := os.MkdirAll(parent, dirPerm)
+	if err != nil {
+		return fmt.Errorf("create core cache: %w", err)
+	}
+	tmp, err := os.MkdirTemp(parent, ".tmp-")
+	if err != nil {
+		return fmt.Errorf("create core cache: %w", err)
+	}
+	defer os.RemoveAll(tmp) //nolint:errcheck // best-effort cleanup of a temp folder
+	err = fs.WalkDir(corelib.FS, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		dst := filepath.Join(tmp, filepath.FromSlash(p))
+		if d.IsDir() {
+			return os.MkdirAll(dst, dirPerm)
+		}
+		b, err := corelib.FS.ReadFile(path.Clean(p))
+		if err != nil {
+			return err //nolint:wrapcheck // wrapped below
+		}
+		return os.WriteFile(dst, b, filePerm)
+	})
+	if err != nil {
+		return fmt.Errorf("write core library: %w", err)
+	}
+	err = os.Rename(tmp, dir)
+	if err != nil {
+		_, serr := os.Stat(dir)
+		if serr != nil {
+			return errors.Join(fmt.Errorf("install core library: %w", err), serr)
+		}
+	}
+	return nil
+}
