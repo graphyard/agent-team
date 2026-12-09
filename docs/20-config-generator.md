@@ -1,8 +1,9 @@
 # agent-team configuration generator: design
 
 > **Status:** Partly implemented (S1).
-> Built: the `agent-team` command skeleton with `version`, the core library files.
-> Not yet: each other command, the schema, merging, the lock file, build.
+> Built: the `agent-team` command skeleton with `version`, the core library files,
+> the schema versions and the JSON Schemas of the input formats.
+> Not yet: each other command, merging, the lock file, build.
 
 Date: 2026-12-09. Approved.
 Research: [herdr baseline](10-research/10-herdr-baseline.md).

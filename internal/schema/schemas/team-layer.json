@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-team.invalid/schemas/team-layer.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"type": "integer", "minimum": 1},
+    "name": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"},
+    "patches": {"type": ["string", "null"]},
+    "members": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[a-z][a-z0-9_-]{0,31}$"},
+      "additionalProperties": {
+        "type": ["object", "null"],
+        "additionalProperties": false,
+        "properties": {
+          "persona": {"type": "string", "minLength": 1},
+          "with": {
+            "$ref": "persona-layer.json",
+            "properties": {"extends": false, "patches": false}
+          }
+        }
+      }
+    },
+    "herdr": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "shell": {"type": ["array", "null"], "items": {"type": "string"}},
+        "draft_wait": {"type": ["integer", "null"], "minimum": 0},
+        "wait_timeout": {"type": ["integer", "null"], "minimum": 0},
+        "notes_quiet": {"type": ["integer", "null"], "minimum": 0},
+        "restore_screen": {"type": ["boolean", "null"]}
+      }
+    },
+    "broker": {"type": "null"},
+    "machine": {"enum": ["local", null]}
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-team.invalid/schemas/capability.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "description": {"type": "string"},
+    "mcp_servers": {"type": "array", "items": {"type": "string"}},
+    "claude": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "plugins": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}

@@ -1,0 +1,168 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package schema_test
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/graphyard/agent-team/internal/schema"
+)
+
+func decode(t *testing.T, src string) any {
+	t.Helper()
+
+	var doc any
+	err := yaml.Unmarshal([]byte(src), &doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return doc
+}
+
+func TestCheckVersion(t *testing.T) {
+	t.Parallel()
+
+	for _, v := range []int{0, 1} {
+		err := schema.CheckVersion("x.yaml", v)
+		if err != nil {
+			t.Fatalf("version %d: %v", v, err)
+		}
+	}
+	err := schema.CheckVersion("lib/library.yaml", 2)
+	want := "lib/library.yaml uses schema 2; this agent-team reads up to 1; upgrade agent-team"
+	if err == nil || err.Error() != want {
+		t.Fatalf("got %v", err)
+	}
+	var verr *schema.VersionError
+	if !errors.Is(err, schema.ErrUnsupportedSchema) || !errors.As(err, &verr) || verr.Version != 2 {
+		t.Fatalf("error does not match: %v", err)
+	}
+}
+
+func TestValidate(t *testing.T) {
+	t.Parallel()
+
+	const (
+		goodMember = `{a: {persona: p}}`
+		goodLib    = `{name: a, git: g, ref: v1}`
+		goodLock   = `{name: a, git: g, ref: v1, kind: tag, commit: "` +
+			`aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`
+	)
+	tests := []struct {
+		name    string
+		kind    schema.Kind
+		doc     string
+		wantErr string // empty means valid
+	}{
+		{"unknown key", schema.Persona, `{permission_mode: plan, mdl: 1}`, "mdl"},
+		{"missing permission_mode", schema.Persona, `{provider: claude}`, "permission_mode"},
+		{"valid persona", schema.Persona, `{permission_mode: plan, model: {name: opus}}`, ""},
+		{"bad permission_mode", schema.Persona, `{permission_mode: default}`, "permission_mode"},
+		{"layer allows null", schema.PersonaLayer, `{budget_usd: null}`, ""},
+		{"persona rejects null", schema.Persona, `{permission_mode: plan, budget_usd: null}`, "budget_usd"},
+		{"layer rejects zero budget", schema.PersonaLayer, `{budget_usd: 0}`, "budget_usd"},
+		{"prompt item both keys", schema.PersonaLayer, `{prompt: [{include: a, text: b}]}`, "prompt"},
+		{"prompt item no keys", schema.PersonaLayer, `{prompt: [{}]}`, "prompt"},
+		{"prompt item one key", schema.PersonaLayer, `{prompt: [{text: b}]}`, ""},
+		{"prompt_mode replace", schema.PersonaLayer, `{prompt_mode: replace}`, ""},
+		{"prompt_mode other", schema.PersonaLayer, `{prompt_mode: append}`, "prompt_mode"},
+		{"team broker value", schema.TeamLayer, `{broker: {url: x}}`, "broker"},
+		{"team broker null", schema.TeamLayer, `{broker: null}`, ""},
+		{"team machine", schema.TeamLayer, `{machine: remote}`, "machine"},
+		{"team member null", schema.TeamLayer, `{members: {lead: null}}`, ""},
+		{"member with extends", schema.TeamLayer, `{members: {lead: {persona: p, with: {extends: x}}}}`, "extends"},
+		{"team member bad name", schema.TeamLayer, `{members: {Lead: null}}`, "Lead"},
+		{"team without members", schema.Team, `{name: t, members: {}}`, "members"},
+		{"team with member", schema.Team, `{name: t, members: ` + goodMember + `}`, ""},
+		{"team rejects schema", schema.Team, `{name: t, schema: 1, members: ` + goodMember + `}`, "schema"},
+		{"requires ok", schema.Library, `{name: x, requires: {core: ">=0.4", o: null}}`, ""},
+		{"requires caret", schema.Library, `{name: x, requires: {core: "^0.4"}}`, "core"},
+		{"library without name", schema.Library, `{schema: 1}`, "name"},
+		{"project", schema.Project, `{libraries: [` + goodLib + `], default_team: "core:teams/default"}`, ""},
+		{"project library missing ref", schema.Project, `{libraries: [{name: a, git: g}]}`, "ref"},
+		{"lock", schema.Lock, `{core: {version: 0.1.0, content_hash: h}, libraries: [` + goodLock + `]}`, ""},
+		{"short commit", schema.Lock, `{libraries: [{name: a, git: g, ref: v1, kind: tag, commit: abc}]}`, "commit"},
+		{"capability", schema.Capability, `{description: d, mcp_servers: [s], claude: {plugins: [plugins/x]}}`, ""},
+		{"capability unknown", schema.Capability, `{claude: {skills: []}}`, "skills"},
+		{"unknown kind", schema.Kind("nope"), `{}`, "nope"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			err := schema.Validate(tt.kind, "dir/f.yaml", decode(t, tt.doc))
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatal("want an error, got nil")
+			}
+			if !strings.HasPrefix(err.Error(), "dir/f.yaml") || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("got %q, want prefix dir/f.yaml and %q", err, tt.wantErr)
+			}
+			var verr *schema.ValidationError
+			if !errors.Is(err, schema.ErrInvalid) || !errors.As(err, &verr) || verr.File != "dir/f.yaml" {
+				t.Fatalf("error does not match: %v", err)
+			}
+		})
+	}
+}
+
+func TestErrorNamesPath(t *testing.T) {
+	t.Parallel()
+
+	doc := decode(t, `{permission_mode: plan, model: {name: opus, effort: huge}}`)
+	err := schema.Validate(schema.Persona, "p.yaml", doc)
+	if err == nil || !strings.HasPrefix(err.Error(), "p.yaml: /model/effort: ") {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestYAMLIntsValidate(t *testing.T) {
+	t.Parallel()
+
+	doc := decode(t, `
+name: default
+members:
+  lead: {persona: personas/lead}
+herdr:
+  shell: ["/bin/bash"]
+  wait_timeout: 600
+broker: null
+machine: local
+`)
+	err := schema.Validate(schema.Team, "team.yaml", doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestNilReceiverErrors(t *testing.T) {
+	t.Parallel()
+
+	var verr *schema.VersionError
+	if !strings.Contains(verr.Error(), "unsupported") {
+		t.Fatalf("got %q", verr.Error())
+	}
+	var invalid *schema.ValidationError
+	if !strings.Contains(invalid.Error(), "invalid") {
+		t.Fatalf("got %q", invalid.Error())
+	}
+}
+
+func TestValidateUnencodableDocument(t *testing.T) {
+	t.Parallel()
+
+	err := schema.Validate(schema.Team, "t.yaml", make(chan int))
+	if err == nil || !strings.HasPrefix(err.Error(), "t.yaml: ") {
+		t.Fatalf("got %v", err)
+	}
+}
