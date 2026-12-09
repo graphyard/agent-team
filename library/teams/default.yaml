@@ -1,0 +1,9 @@
+name: default
+members:
+  lead: {persona: personas/lead}
+  reviewer: {persona: personas/reviewer}
+herdr:
+  shell: ["/bin/bash"]
+  wait_timeout: 600
+broker: null
+machine: local

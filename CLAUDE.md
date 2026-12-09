@@ -39,6 +39,9 @@ Write an ADR for each significant change. The criteria are in
 
 | Package | Docs |
 |---|---|
+| `cmd/agent-team` | `docs/20-config-generator.md` (section 10) |
+| `internal/version` | `docs/20-config-generator.md` |
+| `library` | `docs/20-config-generator.md` (sections 7.3, 7.4) |
 | `internal/testutil`, `internal/tools` | `docs/80-development/10-static-analysis.md` |
 
 ## Commands
