@@ -8,7 +8,8 @@ config:
   # padded cells, which the rule reports as a mixed style.
   MD060: false
 
-# Prompt fragments of the core library are prompt text, not documents. They
-# have no heading.
+# Prompt fragments of the core library and of the test fixture libraries are
+# prompt text, not documents. They have no heading.
 ignores:
   - "library/fragments/**"
+  - "internal/*/testdata/*/fragments/**"

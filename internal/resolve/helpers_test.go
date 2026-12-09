@@ -1,0 +1,166 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package resolve_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/graphyard/agent-team/internal/library"
+	"github.com/graphyard/agent-team/internal/project"
+	"github.com/graphyard/agent-team/internal/resolve"
+)
+
+// extCommit is the commit that the fixture library ext pretends to be at.
+const extCommit = "0123456789abcdef0123456789abcdef01234567"
+
+const (
+	baseText     = "You are %s on team %s. Work in %s."
+	leadText     = "You lead the team. Split the work, assign it to the other members, and check the results."
+	reviewerText = "You review the work of the other members. Report each defect with a reason and a fix."
+)
+
+// Names that the tests repeat.
+const (
+	lead          = "lead"
+	reviewer      = "reviewer"
+	libCore       = "core"
+	libExt        = "ext"
+	libProject    = "project"
+	teamT         = "project:teams/t"
+	teamTFile     = "teams/t.yaml"
+	teamPatchFile = "teams/p.yaml"
+	patchFile     = "personas/p.yaml"
+	patchRef      = "project:personas/p.yaml"
+	toolRead      = "Read"
+	toolAgent     = "Agent"
+	pairTeam      = "ext:teams/pair"
+	changed       = "changed"
+)
+
+// fixture is a project with the core library, the fixture library ext and
+// the project files that a test gives.
+type fixture struct {
+	env  *resolve.Env
+	root string // project root
+	dir  string // project folder .agent-team
+}
+
+// newFixture writes files (path below .agent-team to content) into a new
+// project and returns its environment.
+func newFixture(t *testing.T, files map[string]string) fixture {
+	t.Helper()
+	root := t.TempDir()
+	dir := filepath.Join(root, project.DirName)
+	err := os.MkdirAll(dir, 0o750)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range files {
+		writeFile(t, filepath.Join(dir, name), content)
+	}
+	core, err := library.Core(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ext, err := library.Load(filepath.Join("testdata", libExt))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ext.Commit = extCommit
+	set, err := library.NewSet(core, ext, &library.Library{Name: libProject, Root: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &project.Project{Root: root, Dir: dir, Libraries: []project.LibSpec{{Name: libExt}}}
+	return fixture{env: resolve.NewEnv(p, &project.Lock{}, set), root: root, dir: dir}
+}
+
+// session writes a session file into a new folder and returns its path.
+// An empty content means no session file.
+func session(t *testing.T, content string) string {
+	t.Helper()
+	if content == "" {
+		return ""
+	}
+	path := filepath.Join(t.TempDir(), "session.yaml")
+	writeFile(t, path, content)
+	return path
+}
+
+// with returns a session file body that gives the member lead the with:
+// layer body.
+func with(body string) string {
+	return "members:\n  lead:\n    with: " + body + "\n"
+}
+
+func writeFile(t *testing.T, path, content string) {
+	t.Helper()
+	err := os.MkdirAll(filepath.Dir(path), 0o750)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = os.WriteFile(path, []byte(content), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// vars are the session variables that the tests use.
+func vars() resolve.Vars {
+	return resolve.Vars{SessionID: "s1", SessionDir: "/sessions/s1"}
+}
+
+// member returns the member called name, or fails t.
+func member(t *testing.T, team *resolve.Team, name string) *resolve.Member {
+	t.Helper()
+	for _, m := range team.Members {
+		if m.Name == name {
+			return m
+		}
+	}
+	t.Fatalf("no member %s in team %s", name, team.Ref)
+	return nil
+}
+
+// sub returns m[key] as a map, or fails t.
+func sub(t *testing.T, m map[string]any, key string) map[string]any {
+	t.Helper()
+	v, ok := m[key].(map[string]any)
+	if !ok {
+		t.Fatalf("%s = %v, want a map", key, m[key])
+	}
+	return v
+}
+
+// model returns a model map.
+func model(name, effort string) map[string]any {
+	return map[string]any{"name": name, "effort": effort}
+}
+
+// build resolves ref with the session content and fails t on an error.
+func build(t *testing.T, f fixture, ref, sessionContent string) *resolve.Team {
+	t.Helper()
+	team, err := f.env.Team(ref, session(t, sessionContent), vars())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return team
+}
+
+// checkErr fails t unless err contains want, or is nil when want is empty.
+func checkErr(t *testing.T, err error, want string) {
+	t.Helper()
+	if want == "" {
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		return
+	}
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("err = %v, want %q", err, want)
+	}
+}

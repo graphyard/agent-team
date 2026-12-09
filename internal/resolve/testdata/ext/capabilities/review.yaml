@@ -1,0 +1,4 @@
+description: Review code.
+mcp_servers: [x]
+claude:
+  plugins: [plugins/review]

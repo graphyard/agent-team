@@ -1,0 +1,389 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package resolve
+
+import (
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/graphyard/agent-team/internal/library"
+	"github.com/graphyard/agent-team/internal/merge"
+	"github.com/graphyard/agent-team/internal/schema"
+)
+
+// defaultTeam is the team of a project without default_team.
+const defaultTeam = "core:teams/default"
+
+// keyMembers is the team key that holds the members.
+const keyMembers = "members"
+
+// defaultMachine is the machine of a team that names none.
+const defaultMachine = "local"
+
+// Member is one resolved member of a team. The zero value is a member
+// without a persona. A Member is safe for concurrent reads.
+type Member struct {
+	// Name is the instance name of the member.
+	Name string
+	// PersonaRef is the persona reference in "lib:path" form.
+	PersonaRef string
+	// Persona is the merged persona with each variable filled in and each
+	// include path made absolute. It matches the persona schema.
+	Persona map[string]any
+	// Prompt is the rendered system prompt: the prompt items in order, each
+	// without trailing newlines, joined by an empty line, ending with one
+	// newline. It is empty when the persona has no prompt items.
+	Prompt string
+	// Workdir is the rendered workdir; the project root when the persona
+	// sets none.
+	Workdir string
+	// Plugins holds the absolute plugin folders of the capabilities, without
+	// repeats.
+	Plugins []string
+	// MCPServers holds the MCP servers that the capabilities declare,
+	// without repeats.
+	MCPServers []string
+	// Sources lists each file that contributed, in contribution order,
+	// without repeats.
+	Sources []Source
+}
+
+// Team is a resolved team. The zero value is a team without members.
+// A Team is safe for concurrent reads.
+type Team struct {
+	// Ref is the team reference in "lib:path" form.
+	Ref string
+	// Name is the team name.
+	Name string
+	// Machine is the machine of the team; "local" when the team names none.
+	Machine string
+	// Herdr holds the merged team herdr settings, or nil.
+	Herdr map[string]any
+	// Members holds the members sorted by name.
+	Members []*Member
+	// Sources lists the team file, the project team patches and the session
+	// file.
+	Sources []Source
+}
+
+// memberState collects the layers of one member while the team merges.
+type memberState struct {
+	persona string       // persona reference as written
+	lib     string       // library that resolves an unqualified persona
+	files   []*layerFile // team layers that name the member
+	withs   []*layerFile // team layers with a with: for the member, in order
+}
+
+// Team resolves the team ref with the optional session file sessionFile
+// ("" for none) and the session variables v. An empty ref means the
+// default_team of the project, or "core:teams/default". An unqualified ref
+// is in the project library, and a ref without a slash names a file in
+// teams/. A nil environment, project or library set returns an error that
+// matches [ErrNilArgument]. Errors of a member start with "member <name>:".
+// The result shares no data with e or other results. Safe for concurrent
+// use.
+func (e *Env) Team(ref, sessionFile string, v Vars) (*Team, error) {
+	if e == nil || e.Project == nil || e.Libs == nil {
+		return nil, fmt.Errorf("team: %w", ErrNilArgument)
+	}
+	if ref == "" {
+		ref = e.Project.DefaultTeam
+	}
+	if ref == "" {
+		ref = defaultTeam
+	}
+	var sessionDir string
+	if sessionFile != "" {
+		abs, err := filepath.Abs(sessionFile)
+		if err != nil {
+			return nil, fmt.Errorf("session file: %w", err)
+		}
+		sessionFile, sessionDir = abs, filepath.Dir(abs)
+	}
+	r := newResolver(e, sessionDir)
+	err := r.scanProject()
+	if err != nil {
+		return nil, err
+	}
+	layers, tref, err := r.teamLayers(ref, sessionFile)
+	if err != nil {
+		return nil, err
+	}
+	return r.team(tref, layers, v)
+}
+
+// teamLayers returns the team file, its project patches and the session
+// file.
+func (r *resolver) teamLayers(ref, sessionFile string) ([]*layerFile, library.Ref, error) {
+	tref, err := parseRef(ref, projectLib, "teams")
+	if err != nil {
+		return nil, tref, err
+	}
+	abs, lib, err := r.file(tref)
+	if err != nil {
+		return nil, tref, err
+	}
+	base, err := r.read(abs, lib, schema.TeamLayer)
+	if err != nil {
+		return nil, tref, err
+	}
+	layers := append([]*layerFile{base}, r.patches[tref.String()]...)
+	if sessionFile != "" {
+		s, err := r.read(sessionFile, nil, schema.TeamLayer)
+		if err != nil {
+			return nil, tref, err
+		}
+		layers = append(layers, s)
+	}
+	return layers, tref, nil
+}
+
+// team merges the layers of a team and resolves each member.
+func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, error) {
+	t := &Team{Ref: tref.String()}
+	doc := map[string]any{}
+	members := map[string]*memberState{}
+	for _, l := range layers {
+		t.Sources = append(t.Sources, l.src)
+		rest := maps.Clone(l.doc)
+		delete(rest, keyMembers)
+		delete(rest, "patches")
+		delete(rest, "schema")
+		doc = merge.Merge(doc, rest)
+		mergeMembers(members, l)
+	}
+	err := checkTeam(t.Ref, doc, members)
+	if err != nil {
+		return nil, err
+	}
+	t.Name = asString(doc["name"])
+	t.Machine = asString(doc["machine"])
+	if t.Machine == "" {
+		t.Machine = defaultMachine
+	}
+	t.Herdr = asMap(doc["herdr"])
+	for _, name := range slices.Sorted(maps.Keys(members)) {
+		st, ok := members[name]
+		if !ok {
+			continue
+		}
+		m, err := r.member(t, name, st, v)
+		if err != nil {
+			return nil, fmt.Errorf("member %s: %w", name, err)
+		}
+		t.Members = append(t.Members, m)
+	}
+	return t, nil
+}
+
+// mergeMembers applies the members of layer l. A null member is removed with
+// its earlier layers.
+func mergeMembers(members map[string]*memberState, l *layerFile) {
+	for name, mv := range asMap(l.doc[keyMembers]) {
+		if mv == nil {
+			delete(members, name)
+			continue
+		}
+		st, ok := members[name]
+		if !ok {
+			st = &memberState{}
+			members[name] = st
+		}
+		st.files = append(st.files, l)
+		if p := asString(asMap(mv)["persona"]); p != "" {
+			st.persona, st.lib = p, libName(l)
+		}
+		if _, ok := asMap(mv)["with"]; ok {
+			st.withs = append(st.withs, l)
+		}
+	}
+}
+
+// checkTeam checks the merged team doc with its members against the team
+// schema.
+func checkTeam(ref string, doc map[string]any, members map[string]*memberState) error {
+	check := maps.Clone(doc)
+	ms := map[string]any{}
+	for name, st := range members {
+		m := map[string]any{}
+		if st.persona != "" {
+			m["persona"] = st.persona
+		}
+		ms[name] = m
+	}
+	check[keyMembers] = ms
+	err := schema.Validate(schema.Team, ref, check)
+	if err != nil {
+		return err //nolint:wrapcheck // the typed validation error names the team
+	}
+	return nil
+}
+
+// member resolves one member of t.
+func (r *resolver) member(t *Team, name string, st *memberState, v Vars) (*Member, error) {
+	ref, err := parseRef(st.persona, st.lib, "personas")
+	if err != nil {
+		return nil, err
+	}
+	p, err := r.persona(ref, st.persona, nil)
+	if err != nil {
+		return nil, err
+	}
+	m := &Member{Name: name, PersonaRef: ref.String(), Sources: slices.Clone(p.sources)}
+	doc := p.doc
+	for _, f := range st.files {
+		m.Sources = append(m.Sources, f.src)
+	}
+	for _, f := range st.withs {
+		with := asMap(asMap(asMap(f.doc[keyMembers])[name])["with"])
+		doc, err = r.apply(doc, with, f)
+		if err != nil {
+			return nil, err
+		}
+	}
+	re := regexp.MustCompile(variablePattern)
+	vars := map[string]string{
+		"session.id":   v.SessionID,
+		"session.dir":  v.SessionDir,
+		"team.name":    t.Name,
+		"persona.name": name,
+		"repo.path":    r.env.Project.Root,
+		"machine":      t.Machine,
+	}
+	m.Workdir = r.env.Project.Root
+	if w := asString(doc["workdir"]); w != "" {
+		m.Workdir, err = renderString(re, w, vars)
+		if err != nil {
+			return nil, fmt.Errorf("workdir: %w", err)
+		}
+	}
+	vars["member.workdir"] = m.Workdir
+	rendered, err := renderValue(re, doc, vars)
+	if err != nil {
+		return nil, err
+	}
+	m.Persona = asMap(rendered)
+	err = schema.Validate(schema.Persona, m.PersonaRef, m.Persona)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // the typed validation error names the persona
+	}
+	err = r.finish(m, re, vars)
+	if err != nil {
+		return nil, err
+	}
+	m.Sources = dedupe(m.Sources)
+	return m, nil
+}
+
+// finish renders the prompt of m, resolves its capabilities and checks its
+// tools.
+func (r *resolver) finish(m *Member, re *regexp.Regexp, vars map[string]string) error {
+	err := r.prompt(m, re, vars)
+	if err != nil {
+		return err
+	}
+	provider := asString(m.Persona["provider"])
+	if provider == "" {
+		provider = defaultProvider
+	}
+	err = r.capabilities(m, asList(m.Persona["capabilities"]), provider)
+	if err != nil {
+		return err
+	}
+	tools := asMap(m.Persona["tools"])
+	allow, deny := asList(tools["allow"]), asList(tools["deny"])
+	rules := make([]string, 0, len(allow)+len(deny))
+	for _, x := range append(allow, deny...) {
+		rules = append(rules, asString(x))
+	}
+	return CheckTools(rules, m.MCPServers)
+}
+
+// prompt renders the prompt items of m.
+func (r *resolver) prompt(m *Member, re *regexp.Regexp, vars map[string]string) error {
+	var parts []string
+	for _, it := range asList(m.Persona[keyPrompt]) {
+		text, ok := asMap(it)["text"].(string)
+		if !ok {
+			abs := asString(asMap(it)["include"])
+			content, src, err := r.readSource(abs)
+			if err != nil {
+				return err
+			}
+			m.Sources = append(m.Sources, src)
+			text, err = renderString(re, content, vars)
+			if err != nil {
+				return fmt.Errorf(errWrap, abs, err)
+			}
+		}
+		parts = append(parts, strings.TrimRight(text, "\n"))
+	}
+	if len(parts) > 0 {
+		m.Prompt = strings.Join(parts, "\n\n") + "\n"
+	}
+	return nil
+}
+
+func dedupe(srcs []Source) []Source {
+	seen := map[string]bool{}
+	out := srcs[:0]
+	for _, s := range srcs {
+		if !seen[s.Abs] {
+			seen[s.Abs] = true
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// Teams returns the reference of each team that the environment can build,
+// sorted: each file in teams/ of each library, and each project team file
+// without patches:. A project team file that cannot be read is listed, so
+// that a build of it reports the problem. A nil environment or library set
+// has no teams. Safe for concurrent use.
+func (e *Env) Teams() []string {
+	if e == nil || e.Libs == nil {
+		return nil
+	}
+	var out []string
+	for _, name := range e.Libs.Names() {
+		lib, err := e.Libs.Get(name)
+		if err != nil {
+			continue
+		}
+		files, err := yamlFiles(filepath.Join(lib.Root, "teams"))
+		if err != nil {
+			continue
+		}
+		for _, f := range files {
+			if name == projectLib && isPatch(filepath.Join(lib.Root, "teams", f)) {
+				continue
+			}
+			out = append(out, name+":teams/"+strings.TrimSuffix(f, ".yaml"))
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// isPatch reports whether the team file abs has a patches: key.
+func isPatch(abs string) bool {
+	data, err := os.ReadFile(abs) //nolint:gosec // the path is in the project folder
+	if err != nil {
+		return false
+	}
+	var doc map[string]any
+	if yaml.Unmarshal(data, &doc) != nil {
+		return false
+	}
+	_, ok := doc["patches"]
+	return ok
+}

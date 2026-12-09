@@ -7,8 +7,9 @@
 > paths and the core library cache (`internal/library`), and reading `project.yaml`
 > and reading, writing and checking `agent-team.lock` (`internal/project`),
 > git ref resolution and the library cache (`internal/gitcache`),
-> and `lock`, `update` and the `requires:` check (`internal/locking`).
-> Not yet: each other command, persona and team resolution, build.
+> `lock`, `update` and the `requires:` check (`internal/locking`),
+> and persona and team resolution (`internal/resolve`).
+> Not yet: each other command, build.
 
 Date: 2026-12-09. Approved.
 Research: [herdr baseline](10-research/10-herdr-baseline.md).
@@ -360,6 +361,19 @@ Rules:
   library root. A qualified path (`core:fragments/x.md`) is relative to the
   named library's root. Library files may not reach outside their library.
   A session file's root is its own folder.
+- A reference without a library (`persona:`, `extends:`) is in the library
+  of the file that has it. In a session file, and for a team named on the
+  command line or in `default_team`, it is in the project library. A
+  reference whose path has no `/` names a file in `personas/` or `teams/`,
+  so `extends: base` in the core library is `core:personas/base`.
+- A capability without a library is looked up in the project, then in the
+  extension libraries in `project.yaml` order, then in core. The first
+  match wins. A capability can declare `mcp_servers: [name]`. Those names
+  and the broker's are the only servers that an `mcp__<server>__<tool>`
+  rule can name.
+- Several project patches to the same persona or team apply in file-name
+  order. A patch whose target does not exist is an error.
+- A team without `machine` runs on `local`.
 - After merging, the result is checked against a JSON Schema embedded in
   the binary. Unknown keys are errors.
 
