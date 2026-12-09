@@ -1,9 +1,10 @@
 {
   "floor": 80,
   "tolerance": 0.1,
-  "total": 84.8,
+  "total": 90,
   "packages": {
     "cmd/agent-team": 81.8,
+    "internal/merge": 100,
     "internal/schema": 85.4
   }
 }
