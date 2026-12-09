@@ -316,3 +316,33 @@ func TestLeftoverTempIgnored(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestHostileURLsRunNothing(t *testing.T) {
+	t.Parallel()
+
+	marker := filepath.Join(t.TempDir(), "ran")
+	cmd := "touch " + marker
+	urls := []string{"--upload-pack=" + cmd, "ext::sh -c " + strings.ReplaceAll(cmd, " ", "\\ ")}
+
+	for _, u := range urls {
+		_, _, err := gitcache.Resolve(t.Context(), u, "v1")
+		if err == nil {
+			t.Errorf("Resolve(%q): want an error", u)
+		}
+
+		err = gitcache.Fetch(t.Context(), t.TempDir(), []gitcache.Item{{Name: "h", Git: u, Commit: fullCommit}})
+		if err == nil {
+			t.Errorf("Fetch(%q): want an error", u)
+		}
+	}
+
+	_, err := os.Stat(marker)
+	if !os.IsNotExist(err) {
+		t.Fatalf("a hostile URL ran a command: %v", err)
+	}
+
+	_, _, err = gitcache.Resolve(t.Context(), urls[0], "v1")
+	if !errors.Is(err, gitcache.ErrInvalid) {
+		t.Fatalf("dash URL: got %v; want ErrInvalid", err)
+	}
+}

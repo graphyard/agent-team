@@ -28,6 +28,10 @@ func write(t *testing.T, dir, rel, content string) {
 	}
 }
 
+// pinnedCommit is the hash of the fixture of TestGitRepoStableHash. It must not
+// depend on the environment of the caller.
+const pinnedCommit = "c05b26b324cad1d931c7262be9e1eaa377b86522"
+
 func TestGitRepoStableHash(t *testing.T) {
 	t.Parallel()
 
@@ -36,6 +40,10 @@ func TestGitRepoStableHash(t *testing.T) {
 
 	url1, c1 := testutil.GitRepo(t, src)
 	_, c2 := testutil.GitRepo(t, src)
+
+	if c1 != pinnedCommit {
+		t.Fatalf("fixture hash changed: got %s; want %s", c1, pinnedCommit)
+	}
 
 	if c1 != c2 || len(c1) != 40 || !strings.HasPrefix(url1, "file://") {
 		t.Fatalf("got %q %q %q", url1, c1, c2)
