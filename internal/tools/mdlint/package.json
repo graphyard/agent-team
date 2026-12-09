@@ -1,0 +1,7 @@
+{
+  "name": "agent-team-mdlint",
+  "private": true,
+  "devDependencies": {
+    "markdownlint-cli2": "0.24.2"
+  }
+}

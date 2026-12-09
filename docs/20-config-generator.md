@@ -1,6 +1,8 @@
 # agent-team configuration generator: design
 
-Date: 2026-12-09. Status: approved.
+> **Status:** Designed.
+
+Date: 2026-12-09. Approved.
 Research: [herdr baseline](10-research/10-herdr-baseline.md).
 
 ## 1. Intent
@@ -116,7 +118,7 @@ Anti-goals (failure even if it works):
 
 ### 7.1 Library layout
 
-```
+```text
 <library root>/
   library.yaml            # name, schema version, requires
   personas/<name>.yaml
@@ -130,7 +132,7 @@ The library name is how other files refer to it: `core:personas/reviewer`.
 
 ### 7.2 Project files
 
-```
+```text
 <project>/.agent-team/
   project.yaml            # libraries to use, default team
   agent-team.lock         # generated: exact commit for each library
@@ -355,7 +357,7 @@ Rules:
 
 ## 9. Outputs
 
-```
+```text
 .agent-team/sessions/<session-id>/
   manifest.json
   herdr/

@@ -1,0 +1,173 @@
+#!/bin/sh
+# Pre-push gate: format check, lint, Markdown lint, module checks, and the
+# tests with the coverage ratchet. It does not run govulncheck, because that
+# result depends on a remote database and not on the change. Turn the hook on
+# with `make hooks`.
+set -eu
+
+cd "$(git rev-parse --show-toplevel)"
+
+# Run make and go in a clean environment, so that the settings of the shell and
+# the values saved with go env -w cannot change the checks. Examples are
+# GOFLAGS, GNUMAKEFLAGS and AGENT_TEAM_UPDATE_GOLDEN. The kept variables find the
+# tools and the caches, or set how modules download, and do not change the
+# result. GOWORK=off runs the checks in module mode, as in CI.
+clean() {
+	env -i ${PATH:+"PATH=$PATH"} ${HOME:+"HOME=$HOME"} ${TMPDIR:+"TMPDIR=$TMPDIR"} \
+		${XDG_CACHE_HOME:+"XDG_CACHE_HOME=$XDG_CACHE_HOME"} \
+		${GOPATH:+"GOPATH=$GOPATH"} ${GOCACHE:+"GOCACHE=$GOCACHE"} \
+		${GOMODCACHE:+"GOMODCACHE=$GOMODCACHE"} ${GOTOOLCHAIN:+"GOTOOLCHAIN=$GOTOOLCHAIN"} \
+		${GOPROXY:+"GOPROXY=$GOPROXY"} ${GOPRIVATE:+"GOPRIVATE=$GOPRIVATE"} \
+		${GONOSUMDB:+"GONOSUMDB=$GONOSUMDB"} \
+		${HTTP_PROXY:+"HTTP_PROXY=$HTTP_PROXY"} ${HTTPS_PROXY:+"HTTPS_PROXY=$HTTPS_PROXY"} \
+		${NO_PROXY:+"NO_PROXY=$NO_PROXY"} ${http_proxy:+"http_proxy=$http_proxy"} \
+		${https_proxy:+"https_proxy=$https_proxy"} ${no_proxy:+"no_proxy=$no_proxy"} \
+		GOENV=off GOWORK=off "$@"
+}
+
+# The checks run on the working tree, so the working tree must match the
+# commits that are pushed. The paths are the inputs of the checks: the Go
+# files and modules, and the Markdown files with the markdownlint version and
+# configuration.
+dirty=$(git status --porcelain --untracked-files=all -- '*.go' go.mod '*/go.mod' go.sum '*/go.sum' \
+	'*.md' '.markdownlint*' '*/.markdownlint*' internal/tools/mdlint/package.json internal/tools/mdlint/package-lock.json)
+if [ -n "$dirty" ]; then
+	echo "pre-push: uncommitted changes to files that the checks read:" >&2
+	echo "$dirty" >&2
+	echo "pre-push: commit or stash these changes before you push" >&2
+	exit 1
+fi
+
+log=$(git rev-parse --git-path pre-push.log)
+# The commit that the checks test. The tested note goes on this commit.
+head=$(git rev-parse HEAD)
+# The remote of the push. It is empty in a manual run or a run by make push.
+remote=${1:-}
+stamp() {
+	echo "pre-push: $1 $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+	if [ -r /proc/loadavg ]; then echo "pre-push: load $(cat /proc/loadavg)"; fi
+}
+
+# The line of the tested note for this run: the tree of the tested commit, the
+# Go version and the platform. CI looks for the same line. None of the three
+# values is empty, so read finds three lines.
+v=$(clean go env GOVERSION GOOS GOARCH) || {
+	echo "pre-push: go env failed" >&2
+	exit 1
+}
+{
+	read -r gover
+	read -r goos
+	read -r goarch
+} <<EOF
+$v
+EOF
+line="tested $(git rev-parse "$head^{tree}") $gover $goos/$goarch"
+
+# Merge the notes of the remote first, so that the push of the notes is a
+# fast-forward. cat_sort_uniq keeps the notes of both sides. A remote without
+# the notes ref has nothing to merge, so the error of the fetch is not kept.
+# If the remote already has the same notes, there is nothing to push.
+push_notes() {
+	if git fetch --quiet --no-write-fetch-head "$1" \
+		+refs/notes/tested:refs/notes/tested-remote 2>/dev/null; then
+		git notes --ref=tested merge --quiet -s cat_sort_uniq refs/notes/tested-remote 2>>"$log" || return 1
+		same=$(git rev-parse refs/notes/tested refs/notes/tested-remote | uniq | wc -l)
+		git update-ref -d refs/notes/tested-remote
+		[ "$same" -ne 1 ] || return 0
+	fi
+	git push --quiet --no-verify "$1" refs/notes/tested 2>>"$log"
+}
+note_warning() {
+	echo "pre-push: warning: could not record or push the tested note; the branch push goes on, and CI runs make test; the cause is in $log" >&2
+}
+
+# A run with the same line already passed the checks on this commit, for
+# example a run by make push or a push that failed on the network. The tree,
+# the Go version and the platform are the same, so skip the checks. Push the
+# note, so that CI can skip make test too.
+if git notes --ref=tested show "$head" 2>/dev/null | grep -qxF "$line"; then
+	stamp "skipped the checks for HEAD $head: a tested note matches; at" | tee -a "$log"
+	if [ -n "$remote" ] && ! push_notes "$remote"; then
+		note_warning
+	fi
+	exit 0
+fi
+
+# Build the lint binary if it is missing or stale.
+if ! clean make --no-print-directory tools; then
+	echo "pre-push: run 'make tools' first" >&2
+	exit 1
+fi
+
+# Save the output of the checks, so that a failure can be diagnosed after the
+# push. The log is in the git directory: pre-push.log holds the last run, and
+# pre-push-failed.log holds the last failed run. The header gives the commit and
+# the load of the machine, because the time of the tests depends on the load.
+failed=$(git rev-parse --git-path pre-push-failed.log)
+# The tested note needs a clean working tree before and after the checks, so
+# that a change that is reverted during the checks gets no note.
+clean_before=yes
+if [ -n "$(git status --porcelain --untracked-files=all)" ] ||
+	git ls-files -v | grep -q '^[a-zS] '; then
+	clean_before=no
+fi
+rc_file=$(mktemp)
+trap 'rm -f "$rc_file"' EXIT
+{
+	stamp "HEAD $head at"
+	rc=0
+	clean make --no-print-directory fmt-check lint mdlint modcheck test 2>&1 || rc=$?
+	stamp "exit $rc at"
+	echo "$rc" >"$rc_file"
+} | tee "$log"
+rc=$(cat "$rc_file")
+if [ "$rc" -ne 0 ]; then
+	cp "$log" "$failed"
+	echo "pre-push: the checks failed; the output is in $failed" >&2
+	exit "$rc"
+fi
+
+# make test raises the coverage baseline when coverage went up. The raised
+# baseline is not in the pushed commits, so stop the push.
+if ! git diff --quiet HEAD -- .coverage-baseline.json; then
+	echo "pre-push: coverage baseline raised: commit .coverage-baseline.json and push again" >&2
+	exit 1
+fi
+
+# Record that the tested commit passed the checks, so that CI can skip make
+# test for it. The note is in refs/notes/tested. Its line gives one run on one
+# line, so that a merge of two notes keeps each run whole. Each run appends its
+# lines, so the note keeps the runs of other machines. The note only saves CI
+# time, so each reason to write no note, and each failure here, lets the push
+# continue. The errors of git go to the log. Without a remote, for example in
+# a run by make push, no note means that the push runs the checks again, so
+# the run fails.
+no_note() {
+	echo "pre-push: $1, so no tested note is written"
+	[ -n "$remote" ] || exit 1
+	exit 0
+}
+[ "$(git rev-parse HEAD)" = "$head" ] || no_note "HEAD changed during the checks"
+[ "$clean_before" = yes ] || no_note "the working tree had changes when the checks started"
+[ -z "$(git status --porcelain --untracked-files=all)" ] || no_note "the working tree has changes"
+# A lowercase tag is assume-unchanged, and S is skip-worktree. Git does not
+# show the changes of such files.
+if git ls-files -v | grep -q '^[a-zS] '; then
+	no_note "a file is marked assume-unchanged or skip-worktree"
+fi
+# Without a remote, the note stays in the local repository. The push that
+# follows finds it, skips the checks and pushes it.
+record_note() {
+	git notes --ref=tested append -m "$line
+time $(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$head" 2>>"$log" || return 1
+	[ -z "$remote" ] || push_notes "$remote"
+}
+if record_note; then
+	echo "pre-push: recorded the tested note for $head"
+elif [ -z "$remote" ]; then
+	echo "pre-push: could not write the tested note; the cause is in $log" >&2
+	exit 1
+else
+	note_warning
+fi

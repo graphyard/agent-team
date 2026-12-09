@@ -29,7 +29,7 @@ example `herdr agent prompt reviewer "Review the current diff" --wait`.
 
 A team file is in `teams/<name>.team`. Each line names one agent:
 
-```
+```text
 <name> <provider> [agent args...]
 ```
 

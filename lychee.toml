@@ -1,0 +1,4 @@
+# lychee link checker configuration. CI runs it with --offline (local links);
+# the weekly run also checks external links.
+# node_modules holds the files of the npm packages that make mdlint installs.
+exclude_path = ["internal/tools/testdata", "internal/tools/mdlint/node_modules"]

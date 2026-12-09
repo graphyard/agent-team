@@ -1,0 +1,519 @@
+# Static analysis and code quality
+
+> **Status:** Implemented (S1).
+
+This page is the design for the static analysis, test checks, and supply-chain
+checks of agent-team. The checks are in place before the code of the generator
+exists.
+
+## Intent
+
+The project wants good code quality from the first commit. The checks find
+common programming errors at build time, before a change is pushed or merged.
+Nil dereferences are a specific concern, because Go has no compile-time null
+safety.
+
+## Goals
+
+- Find nil dereferences and other common errors before a change is merged.
+- Turn on every lint rule that is a best practice. Turn a rule off only for a
+  documented reason.
+- Enforce the project rules mechanically where a tool can do it.
+- Run the same checks in three places: on demand, in a pre-push hook, and in CI.
+- Keep the dependencies of the core module to a closed list. A new dependency
+  needs an ADR.
+
+## Non-goals
+
+- Analysis that needs a paid service or a public repository.
+- A baseline of accepted findings. The code base is new, so every finding is fixed.
+
+## Constraints
+
+- Go 1.27. The root `go.mod` can require only these modules:
+  `gopkg.in/yaml.v3`, `github.com/santhosh-tekuri/jsonschema/v6`,
+  `github.com/BurntSushi/toml`, `golang.org/x/mod` and `golang.org/x/sync`.
+- All Go-based tools are pinned in a separate module, `internal/tools`, with its
+  own `go.mod`. The tools run with `go tool`.
+- Contributors need Go, git, `make`, and Node.js 22 or later with npm on their
+  computer.
+  Node.js runs `markdownlint-cli2`, which is pinned in
+  `internal/tools/mdlint/package-lock.json`. The other tools that are not
+  written in Go run only in CI.
+- The repository is private on GitHub, on the free plan. GitHub cannot enforce
+  required status checks on this plan, and Actions minutes have a monthly quota.
+
+## Approaches
+
+| Approach | Trade-off | Status |
+|---|---|---|
+| golangci-lint v2 with NilAway built in as a module plugin | One tool, one configuration, one report. A project-specific binary must be built and cached. | **Chosen** |
+| golangci-lint, with NilAway as a separate command | No custom binary. Two tools and two reports. | Rejected: the user wants nil checks in the same framework. |
+| The Python `pre-commit` framework for the hook | Good hook management. Every contributor must install Python. | Rejected: conflicts with the minimal-dependency rule. |
+
+## Where the checks run
+
+| Place | What runs | Blocks |
+|---|---|---|
+| `make check` (on demand) | All local checks | Nothing. It reports. |
+| Pre-push hook | Format check, lint, Markdown lint, module checks, tests with the coverage ratchet | The push. **The hook is the enforced gate.** |
+| CI on each push and pull request | Lint, module checks, tests, `govulncheck`, workflow checks, docs checks. CI skips the tests for a commit that has a matching tested note from the pre-push hook. | Nothing. CI is advisory on the free plan. A failed run shows on the commit. |
+| CI on pushes to `main` only | Fuzz runs | Nothing |
+| CI weekly schedule | `govulncheck`, external link check | Nothing. A failure shows as a failed run. |
+
+CI stays light to save Actions minutes. Fuzz runs only on pushes to `main`.
+The weekly jobs are small.
+
+### Tested notes
+
+`make test` takes several minutes, and the pre-push hook already runs it. So
+CI does not run it again for a commit that the hook tested.
+
+- Before the checks run, the pre-push hook saves the commit of `HEAD`. After
+  the checks pass, the hook writes a git note on that commit in the notes ref
+  `refs/notes/tested`.
+- The hook runs `make` and `go` in a clean environment. It keeps only `PATH`,
+  `HOME`, `TMPDIR`, `XDG_CACHE_HOME`, `GOPATH`, `GOCACHE`, `GOMODCACHE` and
+  `GOTOOLCHAIN`, the module download variables `GOPROXY`, `GOPRIVATE` and
+  `GONOSUMDB`, and the proxy variables `HTTP_PROXY`, `HTTPS_PROXY` and
+  `NO_PROXY` (also in lowercase). It keeps each one only when it is set and
+  not empty. It sets `GOENV=off` and `GOWORK=off`. The kept variables find the
+  tools and the caches, or set how modules download. `go.sum` still checks
+  each download, so they do not change the result of the checks. So the
+  settings of the shell, for example `GOFLAGS`, `GNUMAKEFLAGS` or
+  `MAKEFLAGS`, the values saved with `go env -w`, and a `go.work` file do not
+  change the checks. The checks run in module mode, as in CI.
+- As a result, a variable such as `AGENT_TEAM_UPDATE_GOLDEN` does not reach
+  the tests of the hook. To run the tests with such a variable, run `make test`
+  yourself.
+- The hook writes no note, and the push continues, in each of these cases:
+  - `HEAD` is not the same commit as before the checks, for example because
+    of a commit during the checks.
+  - The working tree has changes before or after the checks, untracked files
+    included.
+  - A file is marked assume-unchanged or skip-worktree. Git does not show
+    the changes of such a file.
+- Without a remote, for example in a manual run or a run by `make push`, the
+  hook writes the note only in the local repository. It does not fetch or push
+  the notes. If it writes no note in such a run, it fails, because the push
+  would run the checks again.
+- Before the checks, the hook looks for a `tested` line for `HEAD` with the
+  tree of `HEAD`, the Go version and the platform of the run, in the local
+  notes ref. That ref also holds the notes that earlier pushes fetched from
+  the remote, so a run on another machine with the same Go version and
+  platform also lets the hook skip. Like the checks, the skip looks at
+  `HEAD`, not at the pushed commits. If the line is there, the hook skips the
+  checks, because the same tree passed them with the same Go version on the
+  same platform. With a remote, it merges and pushes the notes, so that CI can
+  skip `make test` too. The skip applies to each push, also to a plain
+  `git push` and a manual run. So a push that failed on the network, after
+  the checks passed, needs no second run of the checks. To run the checks
+  again on such a commit, run `make check`.
+  The hook still refuses a push while a file that the checks read has
+  uncommitted changes. It adds a line to `pre-push.log` and keeps the log of
+  the run that passed. If the remote already has the same notes, the hook
+  does not push them.
+- The hook does not check git-ignored files. A git-ignored file can change
+  the result of the tests, and the note does not show it.
+- The hook checks the working tree before and after the checks. A change that
+  is made and reverted while the checks run is not seen.
+- The hook pushes the notes ref before the branch. So a push that also names
+  `refs/notes/tested`, for example `git push --mirror`, can fail for that ref
+  the first time. Push again.
+- Each run adds the lines `tested <tree> <Go version> <GOOS>/<GOARCH>` and
+  `time <UTC time>` to the note. When the note already has lines, a blank line
+  comes before the new lines. The tree is the tree of
+  the tested commit. The version is `go env GOVERSION`. The hook appends the
+  lines (`git notes append`), so the note keeps the runs of other machines on
+  the same commit. A second run on one machine adds a second copy of its
+  lines. This does no harm. A merge sorts the lines of the note, so a `time`
+  line can move away from its `tested` line. Nothing reads the `time`
+  lines.
+- One line holds the whole run, because a merge of two notes for one commit
+  keeps the lines of both notes. So each `tested` line is one real run.
+- The hook pushes the notes ref to the same remote, before the push of the
+  branch. After it writes the note, it fetches the notes of the remote and
+  merges them with the `cat_sort_uniq` strategy, so that the push of the notes
+  is a fast-forward.
+- The note only saves CI time. If the hook cannot write or push the note, it
+  prints a warning and the push of the branch continues. The errors of git
+  are in `pre-push.log`. If `go env` fails, the hook stops the push, because
+  the checks need Go too.
+- `git push --dry-run` also writes and pushes a note. Git does not tell the
+  hook that the push is a dry run. The note is true, because the checks passed.
+- The CI `go` job always runs the format check, the lint, the module checks and
+  `govulncheck`. `govulncheck` runs after the tests, also when the tests fail
+  or CI skips them. CI skips `make test` only when the note of the pushed commit
+  has a `tested` line with the tree of the checked-out commit, the exact Go
+  version of CI and the platform of CI. CI compares the whole line. A note in
+  an older format has no such line, so CI runs the tests. The log tells whether
+  CI ran or skipped the tests, and why. CI stops the workflow commands while
+  it prints the note, so that a line of the note cannot act as a command.
+- The tree of a commit never changes. So the tree check in CI finds only a note
+  that a person wrote or changed by hand.
+- For a pull request, CI checks out a merge commit. That commit has no note, so
+  CI runs the tests.
+- A skipped run, in CI or in the hook, does not add a new random sample of the
+  tests. So a test that fails only now and then is not run again for a tree
+  that passed once. `-shuffle=on` gives a new sample on each run, and a CI run
+  of the tests adds one more sample.
+- Anyone with push access can write a note, so the skip trusts the people who
+  push. CI is advisory, and the pre-push hook stays the gate.
+
+## Components
+
+### 1. Tools module
+
+- The path is `internal/tools/go.mod`, with the module path
+  `github.com/graphyard/agent-team/internal/tools`.
+- The module declares these tools with `tool` directives:
+  - `github.com/golangci/golangci-lint/v2/cmd/golangci-lint` at v2.15.0
+  - `golang.org/x/vuln/cmd/govulncheck` at v1.10.0
+  - `github.com/rhysd/actionlint/cmd/actionlint` at v1.7.12, in its own module
+    `internal/tools/actionlint`. actionlint and golangci-lint v2.15.0 need
+    different versions of a YAML library, so they cannot share one module.
+- The core module never imports the tools module.
+
+### 2. Custom golangci-lint binary with NilAway
+
+- `.custom-gcl.yml` at the repository root declares golangci-lint v2.15.0 and the
+  plugin module `go.uber.org/nilaway/cmd/gclplugin`. NilAway has no tagged
+  releases, so the plugin is pinned to a commit.
+- `golangci-lint custom` builds the binary to `bin/agent-team-lint`. The `bin/`
+  folder is in `.gitignore`.
+- The Makefile rebuilds the binary only when `.custom-gcl.yml` or
+  `internal/tools/go.sum` changes.
+- CI caches the binary. The cache key is a hash of those two files. After a
+  cache hit, CI touches the binary, so that make does not rebuild it.
+
+### 3. Lint configuration (`.golangci.yml`)
+
+- `version: "2"`. Linters start from `default: all`.
+- **Linters turned off.** This list is closed. Each entry has a documented reason:
+
+  | Linter | Reason |
+  |---|---|
+  | `exhaustruct`, `exhaustruct_v5` | It forces every struct field to be set. Zero values are a deliberate Go idiom. `exhaustruct_v5` is the new major version of the same linter. |
+  | `varnamelen` | Style only. Short names are idiomatic in small scopes. |
+  | `wsl`, `wsl_v5` | Whitespace style only. The formatters handle layout. |
+  | `nlreturn` | Whitespace style only. |
+  | `godox` | It flags TODO comments. Open work is tracked in the docs. |
+  | `gomodguard` | Deprecated upstream. `depguard` covers imports. `gomodguard_v2` stays on. |
+
+- `ireturn` stays on. A function returns a concrete type. Where an interface
+  result is necessary, suppress the line with a reason.
+- **No other linter is turned off.** If a linter reports a finding, fix the code.
+  If a fix is not correct for that line, suppress only that line with
+  `//nolint:<linter> // <reason>`. This rule also applies when a golangci-lint
+  upgrade adds new linters.
+- **Linter settings**:
+  - `govet`: enable all analyzers except `fieldalignment`. This includes `nilness`
+    and `shadow`.
+  - `nilaway`: include only packages under `github.com/graphyard/agent-team`.
+  - `staticcheck`: set `checks: ["all"]` explicitly, because the default leaves out
+    some checks. This includes SA5011 (nil dereference after a nil check).
+  - `errcheck`: set `check-blank: true` and `check-type-assertions: true`. The
+    linter then also reports errors that `_ =` discards and type assertions
+    without the `ok` result.
+  - `gocritic`: enable the `diagnostic`, `performance`, and `style` tags. The
+    default runs only a small stable set of checks.
+  - `revive`: enable all rules. The default runs only about 23 rules.
+    - This includes the `exported` rule, which requires a doc comment on each
+      exported identifier.
+    - A rule that duplicates a dedicated linter uses the same threshold as that
+      linter, so that the two never disagree. Examples are line length and
+      cognitive complexity.
+    - A rule that needs arguments gets them in the configuration. No rule is
+      turned off.
+  - `exhaustive`: check `switch` statements and map literals.
+  - `gochecksumtype`: report a type switch over a closed interface that does not
+    handle each implementation.
+    - Each closed interface has the `//sumtype:decl` comment.
+    - A closed interface is an interface that has an unexported method, so that
+      only its own package can implement it.
+    - This comment is a code-review rule. `CLAUDE.md` states it.
+  - `depguard`: two rules.
+    - In the core module, allow only standard-library imports, imports from
+      the module itself, and imports from the five modules of the
+      [constraints](#constraints). A new dependency needs an ADR and a change
+      of this list.
+    - Deny `encoding/json/v2` everywhere. The code uses `encoding/json`.
+  - `gochecknoglobals` and `gochecknoinits` stay on. They enforce the rule of
+    no package-level mutable state and no registration in `init()`.
+    Sentinel errors named `Err...` are allowed by the linter.
+  - `goheader`: every `.go` file starts with this header:
+
+    ```go
+    // Copyright {{ YEAR }} David Waltermire
+    // SPDX-License-Identifier: Apache-2.0
+    ```
+
+    The year is the year that the file was created. The linter accepts any
+    four-digit year.
+  - `tagliatelle`: JSON and YAML tags use `snake` case. This matches the file
+    formats of the [design](../20-config-generator.md).
+  - `nolintlint`: every `//nolint` directive must name the linter and give a reason.
+  - Complexity limits: `gocognit` 20, `cyclop` 15, `funlen` 80 lines and
+    50 statements, `nestif` 5.
+  - `lll`: maximum line length 120.
+  - `mnd`: off in `_test.go` files.
+  - `misspell`: American English.
+- **Formatters**: `gofumpt` and `goimports`. Imports of the module itself are in a
+  separate group.
+- **Output**: no limit on the number of issues for each linter. No baseline.
+
+### 4. Module checks
+
+- `go mod tidy` must produce no change, for the core module and the tools module.
+- `go mod verify` must pass.
+- The golangci-lint version that `internal/tools/go.mod` requires must be equal to
+  the `version:` in `.custom-gcl.yml`. The script `internal/tools/cmd/modcheck`
+  checks this. `depguard` checks the imports of the core module (see above). Dependabot
+  updates only `go.mod`, so a golangci-lint update must also change
+  `.custom-gcl.yml`. `.github/dependabot.yml` has a comment about this.
+
+### 5. Tests
+
+- Tests run with `go test -race -shuffle=on -count=1 ./...`.
+- A coverage ratchet keeps coverage high and stops it from dropping.
+  - A committed file, `.coverage-baseline.json`, holds a floor (80%), a tolerance
+    (0.1 percentage points), the total coverage of the core module, and the
+    coverage of each package.
+  - The totals exclude `internal/testutil`.
+  - A check fails if the total is less than the floor, or if the total or any
+    package drops by more than the tolerance. A gain in one package cannot hide a
+    drop in another package.
+  - A new package starts with its first measured value. A removed package leaves
+    the baseline. CI reports a removed package, so the commit that removes it
+    needs the `Coverage-Lower` trailer.
+  - If the module has no statements to cover, the check passes with a note.
+  - **`make test` raises the baseline.** After the check passes, `make test`
+    writes each higher number to the file. It never lowers a number. When the
+    environment variable `CI` is set, `make test` only checks and does not write
+    the file.
+  - The pre-push hook runs `make test`. If the baseline went up, the hook stops
+    the push. Commit `.coverage-baseline.json`, then push again.
+  - CI runs the same check, unless a tested note lets it skip `make test`
+    (see [Tested notes](#tested-notes)). CI never writes or commits the file.
+  - CI compares the baseline file at the head with the baseline file at the base.
+    For a push, the base is the commit before the push. If that commit is not
+    available (a new branch or a force-push), the base is the parent commit. For
+    a pull request, the base is the base branch.
+  - CI fails if the baseline file at the head weakens the ratchet: a lower floor,
+    a higher tolerance, a lower total, a lower package, or a removed package. To
+    allow this on purpose, put the trailer `Coverage-Lower: <reason>` in the
+    message of one of the pushed commits.
+- A small goroutine-leak checker in `internal/testutil` replaces `goleak`. The
+  `goleak` module is not on the dependency list of the core module.
+  - The checker is built with this work, with its own tests.
+  - The checker records the IDs of the goroutines that exist before the tests.
+    A goroutine with a new ID that still runs after the grace period is a leak.
+    The checker ignores goroutines whose top function is in the `testing` or
+    `runtime` packages.
+  - Each package that starts goroutines calls the checker from `TestMain`. This
+    rule is a documented convention. No tool enforces it.
+- `testutil.RunChild` runs a test again in a child process of the test binary,
+  with one environment variable set. A test of a check uses it: the child
+  gives the check a wrong input, and the test checks that the child fails.
+  - The child reads the variable with `testutil.ChildValue`. That function
+    ignores a value that the parent inherits from its own environment.
+  - The child gets the time that is left before the deadline of the parent as
+    its `-test.timeout`, so a hung child does not outlive the parent.
+- `testutil.AssertGolden` compares the output of a test with a golden file in
+  `testdata/`. A normal run only reads the file. With
+  `AGENT_TEAM_UPDATE_GOLDEN=1`, it writes the file first.
+- When fuzz targets exist, CI runs each target for 30 seconds.
+- Tests that run `hc` or `claude` have the `live` build tag. `make test` does
+  not run them.
+
+### 6. Security and supply chain
+
+- `govulncheck ./...` runs on each push and every week.
+- `gosec` runs as a golangci-lint linter.
+- Dependabot opens update requests for the root module, the tools module and
+  GitHub Actions, once a week.
+- Each GitHub Action is pinned to a full commit SHA, with the version in a comment.
+- Workflows request the minimum permissions: `contents: read`.
+- `actionlint` and `zizmor` check the workflow files. `zizmor` runs only in CI.
+
+### 7. Docs checks
+
+- The Go test `TestDocsConsistency` in `internal/tools` checks the docs. `make test`
+  runs it, so it runs in the pre-push hook and in CI. It fails in these cases:
+  - A file in `docs/90-decisions/` has no row in the ADR index, or a row of the
+    index names a file that does not exist.
+  - A content page has no `> **Status:**` line below its title. ADRs, research
+    notes, plans, reports and `README.md` index pages need no status line.
+  - A relative link or a `#anchor` in `docs/`, `CLAUDE.md`, `README.md` or
+    `.claude/rules/` does not resolve.
+  - A Go package of the core module is not in the package map of `CLAUDE.md`, or
+    the package map names a docs path that does not exist.
+- The Go test `TestDocComments` in `internal/tools` checks the doc comments of
+  the exported API. The standard and the rules of the check are in
+  [Doc comments](20-doc-comments.md).
+- `make mdlint` runs `markdownlint-cli2` on all Markdown files. The pre-push
+  hook and the CI `docs` job run the same target, so they use the same version.
+  - `internal/tools/mdlint/package.json` names the exact version, and
+    `package-lock.json` locks it and each of its dependencies by hash. `make`
+    installs them with `npm ci --ignore-scripts`. Dependabot updates them.
+  - `make mdlint` lints the files that `git ls-files` gives: the tracked files
+    and the untracked files that git does not ignore. So it skips
+    `.worktrees/`, `node_modules/` and each other ignored path.
+  - The CI `docs` job installs Node.js 22 with `actions/setup-node`.
+  - The configuration file is `.markdownlint-cli2.yaml`. All default rules
+    are on, except two rules that conflict with the docs style:
+
+  | Rule | Reason |
+  |---|---|
+  | MD013 (line length) | Many docs put a paragraph or a list item on one line. The docs style does not wrap lines at a fixed width. |
+  | MD060 (table column style) | The docs use compact delimiter rows (`\|---\|---\|`) with padded cells. The rule reports this as a mixed style. |
+
+- The checks below run only in CI.
+- `lychee` checks all links in Markdown files. It checks local links on each run.
+  It checks external links only in the weekly run, so that a slow site cannot
+  block a merge.
+
+### 8. Pre-push hook
+
+- The hook is `.githooks/pre-push`, a POSIX shell script.
+- `make hooks` turns on the hook with `git config core.hooksPath .githooks`.
+- The checks run on the working tree. The working tree must agree with the pushed
+  commits. If a file that the checks read has uncommitted changes, or such a
+  file is untracked, the hook lists the files and stops the push. These files
+  are the `.go`, `go.mod`, `go.sum` and `.md` files, the markdownlint
+  configuration files, and the `package.json` and `package-lock.json` of
+  `internal/tools/mdlint`.
+- The hook builds the lint binary and installs `markdownlint-cli2` with
+  `make tools`. If this fails, the hook stops the push.
+- The hook runs the format check, the lint, the Markdown lint, the module
+  checks, and the tests with the coverage ratchet
+  (`make fmt-check lint mdlint modcheck test`). A push that drops
+  coverage is refused.
+- If `make test` raised the baseline, the hook stops the push and tells you to
+  commit `.coverage-baseline.json`. The hook does not stage files.
+- The hook does not run `govulncheck`, because its result depends on a remote
+  database and not on the change.
+- If a check fails, the hook stops the push and shows the findings.
+- The hook saves the output of the checks in `pre-push.log` in the git
+  directory (`git rev-parse --git-path pre-push.log`). Each run replaces the
+  file. If a check fails, the hook also copies the file to
+  `pre-push-failed.log`, so that a failure can be diagnosed after later runs.
+- Each log starts and ends with the time, the commit and the load of the
+  machine, because the time of the tests depends on the load.
+- The hook runs `make` and `go` in a clean environment (see
+  [Tested notes](#tested-notes)). The settings of the shell and the values
+  saved with `go env -w` do not change the checks.
+- If a tested note matches, the hook skips the checks (see
+  [Tested notes](#tested-notes)).
+- After the checks pass, the hook writes a tested note on the commit that it
+  tested, and pushes `refs/notes/tested` to the remote (see
+  [Tested notes](#tested-notes)). It pushes the notes with `--no-verify`, so
+  the hook does not run again. If a condition for the note is not true, for
+  example the working tree has changes, the hook prints why it writes no note,
+  and the push continues.
+
+### 9. Makefile
+
+| Target | Purpose |
+|---|---|
+| `make tools` | Build the custom lint binary, and install `markdownlint-cli2` with `npm ci`. |
+| `make fmt` | Format the code. |
+| `make lint` | Run golangci-lint with NilAway. |
+| `make mdlint` | Run `markdownlint-cli2` on all Markdown files. |
+| `make modcheck` | Run the module checks. |
+| `make test` | Run the tests with race detection, shuffle, and coverage, then the coverage ratchet. |
+| `make vuln` | Run `govulncheck`. |
+| `make hooks` | Turn on the pre-push hook. |
+| `make check` | Run `fmt` in check mode, `lint`, `mdlint`, `modcheck`, `test`, and `vuln`. |
+| `make push` | Run the checks of the pre-push hook, then `git push`. |
+
+`make push` runs the hook without a remote before the push starts. A run that
+passes writes a local tested note. Then `git push` runs the hook again. The
+hook finds the note, skips the checks and pushes the note (see
+[Tested notes](#tested-notes)). So the connection to the remote is not open
+while the tests run, and a long run cannot make it time out. `make push` stops
+before the checks if the pre-push hook is not on, or if the working tree has
+changes, untracked files included, because such a tree gets no note.
+`make push` runs `git push` with no arguments, so a new branch needs an
+upstream. If the push fails for that reason, run `git push -u origin <branch>`.
+The hook skips the checks, because the note is already written.
+
+### 10. Editor integration
+
+- The repository has a committed `.vscode/settings.json`. It sets the Go extension
+  to use `bin/agent-team-lint` as the lint tool, with the repository
+  `.golangci.yml`.
+- The settings also turn on `gofumpt` formatting and the `staticcheck` analyzers in
+  `gopls`.
+- As a result, VS Code shows the same findings as the hook and CI while you type.
+- If the lint binary is not built yet, run `make tools` once.
+
+### 11. First package
+
+- The first Go package is `internal/testutil`, with the leak checker, the
+  child runner and the golden-file helper. It gives the tools a package to
+  analyze.
+
+## Decided by the user
+
+- The checks block in three places: on demand, in a pre-push hook, and in CI.
+- NilAway runs inside golangci-lint as a module plugin.
+- Every best-practice rule is on. A rule is off only for a documented reason.
+- The setup includes source hygiene, test hardening, security and supply chain,
+  and docs checks.
+- Every Go file has the short SPDX header with the copyright of David Waltermire.
+- The repository uses the free GitHub plan. CI is advisory, and the pre-push
+  hook is the enforced gate.
+- No more linters are turned off. Each finding is fixed, or suppressed on its
+  line with `//nolint` and a reason.
+- Coverage has a per-package ratchet. `make test` raises the baseline locally.
+  The pre-push hook stops the push until the raised file is committed. CI only
+  checks.
+- The checks run before a push, not before each commit.
+- CI skips `make test` for a commit that has a tested note from the pre-push
+  hook with the same tree, Go version and platform. The skip trusts the people
+  who push.
+- The clean environment of the hook sets `GOWORK=off`, so the checks of the
+  hook run in module mode, as in CI, also when a `go.work` file exists. Plain
+  `make` commands do not change.
+- CI skips `make test` only for the exact Go version of the note, not for
+  another patch release. Each `go.mod` (the root module, the tools module
+  and the actionlint module) has the same `toolchain` line, so the local Go
+  command (with the default `GOTOOLCHAIN=auto`) and `setup-go` in CI use the
+  same patch release for all the tests. Update the three lines together for
+  each new patch release.
+- The note gives the platform (`GOOS/GOARCH`). CI skips `make test` only when
+  the platform of the note is the platform of CI.
+- The hook runs `make` and `go` in a clean environment. It ignores the
+  settings of the shell and the values saved with `go env -w`. It keeps the
+  proxy and module download variables, because they do not change the
+  result.
+- CI runs `govulncheck` after the tests, also when the tests fail or CI skips
+  them.
+- The hook appends each run to the note, so the note keeps the runs of other
+  machines.
+- The pre-push hook skips its checks on each push when a tested note
+  matches, not only in `make push`.
+- The pre-push hook runs `make mdlint`, from a package that npm locks, so a
+  Markdown error stops the push. Without Node.js and npm, the hook stops the
+  push.
+- Four limits are accepted. `git push --dry-run` still pushes a true note. A
+  skipped run does not add a new random sample of the tests. The hook does not
+  check git-ignored files. The skip trusts the people who push.
+
+## Decided by the designer (reviewed)
+
+- The leak checker is built now. Its use is a convention.
+- The first package is `internal/testutil`.
+- The strict settings for `errcheck`, `gocritic`, `revive`, `exhaustive`, and
+  `staticcheck`. These settings follow the user decision to turn on every
+  best-practice rule.
+- `gochecksumtype` with a `//sumtype:decl` comment on each closed interface.
+- The committed VS Code settings for in-editor findings.
+
+## Left to the builder
+
+- The exact NilAway commit, and the SHA pins for each GitHub Action.
+- The exact `markdownlint` rule set. Start from the defaults and turn off a rule
+  only when the existing docs show that it conflicts with the docs style.
+- The CI job layout: separate jobs or one job with steps.

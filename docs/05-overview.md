@@ -1,0 +1,48 @@
+# Overview
+
+> **Status:** Designed.
+
+The license is Apache-2.0.
+
+## What agent-team is
+
+agent-team runs a team of coding agents under an orchestrator. Each team
+member is a **persona**: a fixed provider, model, tool set and base prompt.
+Agents talk only in fixed patterns, whatever their provider. The team runs on
+herdr v2: one herdr core (`hc`) for each team, with a private config and state
+folder.
+
+agent-team is a Go command. The module is `github.com/graphyard/agent-team`.
+
+## The three projects
+
+The work has three projects. Each project is a slice of the
+[roadmap](95-roadmap.md).
+
+1. **Configuration generator.** Turns persona and team definitions into the
+   exact files and commands that start each agent and the herdr core of the
+   team. Each session gets a known, reviewable configuration. The design is in
+   [Configuration generator](20-config-generator.md).
+2. **Orchestrator and message broker.** Starts the session, starts the
+   personas, and enforces the communication rules.
+3. **Personas and workflows.** The personas, teams and workflows that the
+   core library ships, added a step at a time.
+
+## Goals
+
+1. Define personas and teams once, in a provider-neutral format, and use them
+   again across projects and sessions.
+2. No agent picks up the personal Claude settings or the global herdr setup
+   of the user.
+3. Each session has a record of what each agent got, and where each piece
+   came from.
+4. The same lock file and inputs give the same output.
+
+## Document map
+
+1. [Overview](05-overview.md)
+2. [Research: herdr baseline](10-research/10-herdr-baseline.md)
+3. [Configuration generator](20-config-generator.md)
+4. [Development](80-development/README.md)
+5. [Decisions](90-decisions/README.md)
+6. [Roadmap](95-roadmap.md)

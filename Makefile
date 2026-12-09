@@ -1,0 +1,91 @@
+LINT := bin/agent-team-lint
+MDLINT_DIR := internal/tools/mdlint
+MDLINT := $(MDLINT_DIR)/node_modules/.bin/markdownlint-cli2
+# markdownlint-cli2 needs Node.js 22 or later, and npm installs it.
+NODE_CHECK := command -v npm >/dev/null && node -e 'process.exit(+(process.versions.node.split(".")[0] < 22))' 2>/dev/null || { echo "markdownlint-cli2 needs Node.js 22 or later and npm: install them first" >&2; exit 1; }
+
+.PHONY: tools lint mdlint fmt fmt-check modcheck test vuln hooks check push
+
+tools: $(LINT) $(MDLINT)
+
+# golangci-lint custom reads .custom-gcl.yml from the working directory, so it
+# runs at the root with the tools module given by -modfile.
+$(LINT): .custom-gcl.yml internal/tools/go.sum
+	go tool -modfile=internal/tools/go.mod golangci-lint custom
+
+# package-lock.json in $(MDLINT_DIR) locks markdownlint-cli2 and each of its
+# dependencies by hash. npm ci installs exactly that tree. touch marks the
+# install as newer than the package files.
+$(MDLINT): $(MDLINT_DIR)/package.json $(MDLINT_DIR)/package-lock.json
+	@$(NODE_CHECK)
+	npm ci --prefix $(MDLINT_DIR) --ignore-scripts --no-audit --no-fund
+	touch $@
+
+# Lint the Markdown files that git tracks, and the untracked ones that git
+# does not ignore. git ls-files applies each ignore rule of git, for example
+# .worktrees/, node_modules/ and .git/info/exclude. The names go through NUL
+# bytes, so a name with a space stays whole. The ":" prefix makes
+# markdownlint-cli2 read each name as a path, not as a glob.
+mdlint: $(MDLINT)
+	@$(NODE_CHECK)
+	git -c core.quotePath=false ls-files -z --cached --others --exclude-standard -- '*.md' | \
+		xargs -0 printf ':%s\0' | xargs -0 $(MDLINT)
+
+# ./... does not enter the nested tools module, so lint it separately.
+lint: $(LINT)
+	$(LINT) run ./...
+	cd internal/tools && ../../$(LINT) run --config ../../.golangci.yml ./...
+
+# fmt walks all directories, including the nested tools module.
+fmt: $(LINT)
+	$(LINT) fmt
+
+fmt-check: $(LINT)
+	$(LINT) fmt --diff
+
+# modcheck also fails when the golangci-lint version in the tools go.mod
+# differs from the version in .custom-gcl.yml.
+# go mod tidy -diff prints nothing and exits 0 when go.mod and go.sum are tidy.
+modcheck:
+	go mod tidy -diff
+	go -C internal/tools mod tidy -diff
+	go -C internal/tools/actionlint mod tidy -diff
+	go mod verify
+	go -C internal/tools mod verify
+	go -C internal/tools/actionlint mod verify
+	go -C internal/tools run ./cmd/modcheck -tools-mod go.mod -custom-gcl ../../.custom-gcl.yml
+
+COVER_EXCLUDE := internal/testutil/
+
+# The coverage ratchet fails if coverage drops. After a passing check, -write
+# raises the numbers in .coverage-baseline.json. It never lowers a number. CI
+# sets CI, so CI only checks and never writes the file. The lint-config test
+# in the tools module needs the lint binary.
+test: $(LINT)
+	go test -race -shuffle=on -count=1 -coverprofile=coverage.out ./...
+	go -C internal/tools test -race -shuffle=on -count=1 ./...
+	go -C internal/tools run ./cmd/covercheck -profile ../../coverage.out \
+		-baseline ../../.coverage-baseline.json -module github.com/graphyard/agent-team \
+		-exclude $(COVER_EXCLUDE) $(if $(CI),,-write)
+
+# The first run scans the core module, the second run the tools module.
+vuln:
+	go -C internal/tools tool govulncheck -C ../.. ./...
+	go -C internal/tools tool govulncheck ./...
+
+hooks:
+	git config core.hooksPath .githooks
+
+# The full local gate: the checks of the pre-push hook, plus vuln.
+check: fmt-check lint mdlint modcheck test vuln
+
+# Run the checks of the pre-push hook before the connection to the remote
+# opens, so that a long test run cannot make the connection time out. The run
+# records a local tested note. Then git push runs the hook, which finds the
+# note, skips the checks and pushes the note. Without a note the first run
+# fails. A working tree with changes gets no note, so stop before the checks.
+push:
+	@test "$$(git config core.hooksPath)" = .githooks || { echo "make push: run make hooks first" >&2; exit 1; }
+	@test -z "$$(git status --porcelain --untracked-files=all)" || { echo "make push: commit or remove the changes in the working tree first" >&2; exit 1; }
+	sh .githooks/pre-push
+	git push

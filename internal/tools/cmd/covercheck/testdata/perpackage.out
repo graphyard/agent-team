@@ -1,0 +1,10 @@
+mode: atomic
+example.com/m/m.go:1.1,2.2 1 4
+example.com/m/a/a.go:1.1,2.2 3 1
+example.com/m/a/a.go:3.1,4.2 1 0
+example.com/m/b/b.go:1.1,2.2 1 1
+example.com/m/b/b.go:3.1,4.2 1 0
+example.com/m/b/b.go:3.1,4.2 1 2
+example.com/m/b/b.go:5.1,6.2 1 0
+example.com/m/internal/testutil/t.go:1.1,2.2 10 0
+example.com/m/examples/e/e.go:1.1,2.2 5 0
