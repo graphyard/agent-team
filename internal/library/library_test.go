@@ -381,3 +381,36 @@ func TestCoreCacheNotWritable(t *testing.T) {
 		t.Fatal("want error when the cache path is a file")
 	}
 }
+
+func TestSymlinkEscape(t *testing.T) {
+	t.Parallel()
+	a := mkLib(t, "a", "fragments/real.md")
+	set := mustSet(t, a)
+	outside := filepath.Join(t.TempDir(), "secret.md")
+	write(t, outside, "s")
+	err := os.Symlink(outside, filepath.Join(a.Root, "fragments", "bad.md"))
+	if err != nil {
+		t.Skip("symlinks unavailable:", err)
+	}
+	err = os.Symlink("real.md", filepath.Join(a.Root, "fragments", "good.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(a.Root, "fragments")
+	_, err = library.IncludePath("fragments/bad.md", dir, a, set)
+	if !errors.Is(err, library.ErrOutsideLibrary) {
+		t.Errorf("IncludePath bad: err = %v", err)
+	}
+	_, _, err = set.File(library.Ref{Lib: "a", Path: "fragments/bad.md"}, ".md")
+	if !errors.Is(err, library.ErrOutsideLibrary) {
+		t.Errorf("File bad: err = %v", err)
+	}
+	got, err := library.IncludePath("./good.md", dir, a, set)
+	if err != nil || got != filepath.Join(dir, "good.md") {
+		t.Errorf("IncludePath good: %q, %v", got, err)
+	}
+	_, _, err = set.File(library.Ref{Lib: "a", Path: "fragments/good.md"}, ".md")
+	if err != nil {
+		t.Errorf("File good: %v", err)
+	}
+}

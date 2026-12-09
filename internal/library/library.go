@@ -194,6 +194,9 @@ func (s *Set) File(r Ref, ext string) (string, *Library, error) {
 	if err != nil {
 		return "", nil, fmt.Errorf("%s %w", r, ErrNotFound)
 	}
+	if !resolvedWithin(lib.Root, abs) {
+		return "", nil, &OutsideError{Spec: r.String(), Library: lib.Name}
+	}
 	return abs, lib, nil
 }
 
@@ -214,6 +217,20 @@ func (s *Set) Attribute(abs string) (*Library, string, bool) {
 		}
 	}
 	return nil, "", false
+}
+
+// resolvedWithin reports whether p, with symbolic links resolved, is inside
+// root, with symbolic links resolved. An unresolvable path is outside.
+func resolvedWithin(root, p string) bool {
+	r, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return false
+	}
+	q, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		return false
+	}
+	return within(r, q)
 }
 
 func within(root, p string) bool {
@@ -261,6 +278,9 @@ func IncludePath(spec, fileDir string, lib *Library, s *Set) (string, error) {
 	_, err := os.Stat(abs)
 	if err != nil {
 		return "", fmt.Errorf(errFmt, spec, ErrNotFound)
+	}
+	if target != nil && !resolvedWithin(target.Root, abs) {
+		return "", &OutsideError{Spec: spec, Library: target.Name}
 	}
 	return abs, nil
 }
