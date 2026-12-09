@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 
 	corelib "github.com/graphyard/agent-team/library"
 
@@ -40,22 +41,30 @@ func CacheDir() (string, error) {
 // and a zero byte. It returns an error when an embedded file cannot be read.
 // Safe for concurrent use.
 func CoreHash() (string, error) {
-	h := sha256.New()
-	err := fs.WalkDir(corelib.FS, ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
+	return hashFS(corelib.FS)
+}
+
+func hashFS(fsys fs.FS) (string, error) {
+	var paths []string
+	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			paths = append(paths, p)
 		}
-		b, err := corelib.FS.ReadFile(p)
+		return err
+	})
+	if err != nil {
+		return "", fmt.Errorf("hash core library: %w", err)
+	}
+	slices.Sort(paths)
+	h := sha256.New()
+	for _, p := range paths {
+		b, err := fs.ReadFile(fsys, p)
 		if err != nil {
-			return err //nolint:wrapcheck // wrapped below
+			return "", fmt.Errorf("hash core library: %w", err)
 		}
 		_, _ = h.Write([]byte(p + "\x00"))
 		_, _ = h.Write(b)
 		_, _ = h.Write([]byte{0})
-		return nil
-	})
-	if err != nil {
-		return "", fmt.Errorf("hash core library: %w", err)
 	}
 	return "sha256:" + hex.EncodeToString(h.Sum(nil)), nil
 }
