@@ -1,0 +1,351 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package project_test
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/graphyard/agent-team/internal/project"
+	"github.com/graphyard/agent-team/internal/schema"
+)
+
+func writeFile(t *testing.T, p, content string) {
+	t.Helper()
+	err := os.MkdirAll(filepath.Dir(p), 0o750)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = os.WriteFile(p, []byte(content), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// libs returns a project.yaml that lists one library for each name.
+func libs(names ...string) string {
+	var b strings.Builder
+	fmt.Fprint(&b, "libraries:\n")
+	for _, n := range names {
+		fmt.Fprintf(&b, "  - {name: %s, git: g, ref: r}\n", n)
+	}
+	return b.String()
+}
+
+func mkProject(t *testing.T, yaml string) *project.Project {
+	t.Helper()
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, ".agent-team", "project.yaml"), yaml)
+	p, err := project.Find(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+const (
+	v030    = "0.3.0"
+	secName = "security"
+)
+
+const sampleProject = `schema: 1
+libraries:
+  - name: security
+    git: git@example.com:x/sec.git
+    ref: v1
+default_team: core:teams/default
+`
+
+func TestFindWalksUp(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, ".agent-team", "project.yaml"), sampleProject)
+	deep := filepath.Join(root, "a", "b")
+	err := os.MkdirAll(deep, 0o750)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := project.Find(deep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Root != root || p.Dir != filepath.Join(root, ".agent-team") {
+		t.Errorf("Root=%q Dir=%q", p.Root, p.Dir)
+	}
+	want := []project.LibSpec{{Name: secName, Git: "git@example.com:x/sec.git", Ref: "v1"}}
+	if !reflect.DeepEqual(p.Libraries, want) || p.DefaultTeam != "core:teams/default" {
+		t.Errorf("got %+v", p)
+	}
+}
+
+func TestFindMissing(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	_, err := project.Find(dir)
+	want := "no .agent-team/project.yaml found from " + dir
+	if err == nil || err.Error() != want {
+		t.Errorf("err = %v, want %q", err, want)
+	}
+}
+
+func TestFindInvalid(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		yaml string
+		is   error
+		msg  string
+	}{
+		{"reserved core", libs("core"), project.ErrInvalidProject, "library name core is reserved"},
+		{"reserved project", libs("project"), project.ErrInvalidProject, "library name project is reserved"},
+		{"duplicate", libs("a", "a"), project.ErrInvalidProject, "library name a is duplicate"},
+		{"bad pattern", libs("Bad"), schema.ErrInvalid, "/libraries/0/name"},
+		{"unknown field", "extra: 1\n", schema.ErrInvalid, "project.yaml"},
+		{"newer schema", "schema: 99\n", schema.ErrUnsupportedSchema, "schema 99"},
+		{"not yaml", "a: [\n", nil, "project.yaml"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			root := t.TempDir()
+			writeFile(t, filepath.Join(root, ".agent-team", "project.yaml"), tc.yaml)
+			_, err := project.Find(root)
+			if err == nil {
+				t.Fatal("want error")
+			}
+			if tc.is != nil && !errors.Is(err, tc.is) {
+				t.Errorf("err = %v, want Is %v", err, tc.is)
+			}
+			if !strings.Contains(err.Error(), tc.msg) {
+				t.Errorf("err = %q, want it to contain %q", err, tc.msg)
+			}
+		})
+	}
+}
+
+func TestReservedLibraryName(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, ".agent-team", "project.yaml"), "libraries:\n  - {name: core, git: g, ref: r}\n")
+	_, err := project.Find(root)
+	var ne *project.LibraryNameError
+	if !errors.As(err, &ne) || ne.Name != "core" || ne.Reason != "reserved" {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestLockRoundTrip(t *testing.T) {
+	t.Parallel()
+	p := mkProject(t, sampleProject)
+	commit := strings.Repeat("a", 40)
+	in := &project.Lock{
+		Core: project.CoreLock{Version: v030, ContentHash: "abc"},
+		Libraries: []project.LockedLib{
+			{Name: "zeta", Git: "g2", Ref: "main", Kind: "branch", Commit: commit},
+			{Name: "alpha", Git: "g1", Ref: "v1", Kind: "tag", Commit: commit},
+		},
+	}
+	err := project.WriteLock(p, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if in.Libraries[0].Name != "zeta" {
+		t.Error("WriteLock changed its input")
+	}
+	data, err := os.ReadFile(filepath.Join(p.Dir, "agent-team.lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(data), "schema: 1\n") {
+		t.Errorf("file starts %q", data)
+	}
+	if bytes.Index(data, []byte("alpha")) > bytes.Index(data, []byte("zeta")) {
+		t.Error("libraries not sorted by name")
+	}
+	got, err := project.ReadLock(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := &project.Lock{Core: in.Core, Libraries: []project.LockedLib{in.Libraries[1], in.Libraries[0]}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+	entries, err := os.ReadDir(p.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if strings.Contains(e.Name(), ".tmp-") {
+			t.Errorf("temp file left: %s", e.Name())
+		}
+	}
+	e, ok := got.Entry("zeta")
+	if !ok || e.Ref != "main" {
+		t.Errorf("Entry = %+v, %v", e, ok)
+	}
+	_, ok = got.Entry("nope")
+	if ok {
+		t.Error("Entry found a missing library")
+	}
+}
+
+func TestReadLockMissing(t *testing.T) {
+	t.Parallel()
+	p := mkProject(t, sampleProject)
+	_, err := project.ReadLock(p)
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("err = %v, want Is ErrNotExist", err)
+	}
+	if err == nil || !strings.HasPrefix(err.Error(), "no agent-team.lock; run agent-team lock") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+const badCommit = `schema: 1
+core: {version: v, content_hash: h}
+libraries:
+  - {name: a, git: g, ref: r, kind: tag, commit: xyz}
+`
+
+func TestReadLockInvalid(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		yaml string
+		is   error
+	}{
+		{"bad commit", badCommit, schema.ErrInvalid},
+		{"newer schema", "schema: 2\n", schema.ErrUnsupportedSchema},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p := mkProject(t, sampleProject)
+			writeFile(t, filepath.Join(p.Dir, "agent-team.lock"), tc.yaml)
+			_, err := project.ReadLock(p)
+			if !errors.Is(err, tc.is) {
+				t.Errorf("err = %v, want Is %v", err, tc.is)
+			}
+		})
+	}
+}
+
+func TestNilArguments(t *testing.T) {
+	t.Parallel()
+	p := mkProject(t, sampleProject)
+	var l *project.Lock
+	_, rerr := project.ReadLock(nil)
+	errs := map[string]error{
+		"ReadLock nil":           rerr,
+		"WriteLock nil project":  project.WriteLock(nil, &project.Lock{}),
+		"WriteLock nil lock":     project.WriteLock(p, nil),
+		"CheckCurrent nil lock":  l.CheckCurrent(p, "v", "h"),
+		"CheckCurrent nil proj.": (&project.Lock{}).CheckCurrent(nil, "v", "h"),
+	}
+	for name, err := range errs {
+		if !errors.Is(err, project.ErrNilArgument) {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+	_, ok := l.Entry("a")
+	if ok {
+		t.Error("nil Entry")
+	}
+}
+
+func TestTypedErrors(t *testing.T) {
+	t.Parallel()
+	p := mkProject(t, sampleProject)
+	l := &project.Lock{Core: project.CoreLock{Version: v030, ContentHash: "old"}}
+	var ce *project.CoreChangedError
+	err := l.CheckCurrent(p, "0.4.0", "new")
+	if !errors.Is(err, project.ErrCoreChanged) || !errors.As(err, &ce) || ce.Locked != v030 || ce.Current != "0.4.0" {
+		t.Errorf("err = %v", err)
+	}
+	l.Core.ContentHash = "new"
+	var pe *project.StaleLockError
+	err = l.CheckCurrent(p, "0.4.0", "new")
+	if !errors.Is(err, project.ErrStaleLock) || !errors.As(err, &pe) || pe.Library != secName {
+		t.Errorf("err = %v", err)
+	}
+	_, err = project.Find(t.TempDir())
+	if !errors.Is(err, project.ErrNoProject) {
+		t.Errorf("err = %v", err)
+	}
+	_, err = project.ReadLock(p)
+	if !errors.Is(err, project.ErrNoLock) {
+		t.Errorf("err = %v", err)
+	}
+	var nilCE *project.CoreChangedError
+	var nilPE *project.StaleLockError
+	var nilLN *project.LibraryNameError
+	if nilCE.Error() == "" || nilPE.Error() == "" || nilLN.Error() == "" {
+		t.Error("nil receiver message is empty")
+	}
+}
+
+func TestWriteLockBadDir(t *testing.T) {
+	t.Parallel()
+	p := &project.Project{Dir: filepath.Join(t.TempDir(), "missing")}
+	err := project.WriteLock(p, &project.Lock{})
+	if err == nil {
+		t.Error("want error")
+	}
+}
+
+func TestCheckCurrentCoreChanged(t *testing.T) {
+	t.Parallel()
+	p := mkProject(t, sampleProject)
+	l := &project.Lock{Core: project.CoreLock{Version: v030, ContentHash: "old"}}
+	err := l.CheckCurrent(p, "0.4.0", "new")
+	want := "core changed (0.3.0 → 0.4.0); run agent-team lock to accept"
+	if err == nil || err.Error() != want {
+		t.Errorf("err = %v, want %q", err, want)
+	}
+}
+
+func TestCheckCurrentProjectChanged(t *testing.T) {
+	t.Parallel()
+	locked := project.LockedLib{
+		Name: secName, Git: "git@example.com:x/sec.git", Ref: "v1",
+		Kind: "tag", Commit: strings.Repeat("a", 40),
+	}
+	tests := []struct {
+		name string
+		yaml string
+		lock []project.LockedLib
+		ok   bool
+	}{
+		{"same", sampleProject, []project.LockedLib{locked}, true},
+		{"ref changed", strings.Replace(sampleProject, "ref: v1", "ref: v2", 1), []project.LockedLib{locked}, false},
+		{"git changed", strings.Replace(sampleProject, "sec.git", "other.git", 1), []project.LockedLib{locked}, false},
+		{"missing from lock", sampleProject, nil, false},
+		{"extra in lock is fine", "schema: 1\n", []project.LockedLib{locked}, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p := mkProject(t, tc.yaml)
+			l := &project.Lock{Core: project.CoreLock{Version: v030, ContentHash: "h"}, Libraries: tc.lock}
+			err := l.CheckCurrent(p, v030, "h")
+			if tc.ok {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want := "project.yaml changed since agent-team.lock was written (security); run agent-team lock"
+			if err == nil || err.Error() != want {
+				t.Errorf("err = %v, want %q", err, want)
+			}
+		})
+	}
+}
