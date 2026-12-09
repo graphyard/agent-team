@@ -109,11 +109,11 @@ func decode(kind schema.Kind, file string, data []byte, out any) error {
 	}
 	err = schema.CheckVersion(file, head.Schema)
 	if err != nil {
-		return err //nolint:wrapcheck // the version error already names the file
+		return err
 	}
 	err = schema.Validate(kind, file, raw)
 	if err != nil {
-		return err //nolint:wrapcheck // the validation error already names the file
+		return err
 	}
 	err = yaml.Unmarshal(data, out)
 	if err != nil {

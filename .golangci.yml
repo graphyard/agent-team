@@ -35,6 +35,10 @@ linters:
       check-blank: true
       check-type-assertions: true
 
+    wrapcheck:
+      ignore-package-globs:
+        - github.com/graphyard/agent-team/internal/*
+
     gocritic:
       enabled-tags:
         - diagnostic

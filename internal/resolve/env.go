@@ -100,7 +100,7 @@ func Open(ctx context.Context, p *project.Project, l *project.Lock, cacheDir str
 	}
 	err = l.CheckCurrent(p, version.Version, hash)
 	if err != nil {
-		return nil, err //nolint:wrapcheck // the typed lock error is the result
+		return nil, err
 	}
 	items := make([]gitcache.Item, len(p.Libraries))
 	entries := make([]project.LockedLib, len(p.Libraries))
@@ -127,7 +127,7 @@ func Open(ctx context.Context, p *project.Project, l *project.Lock, cacheDir str
 	}
 	err = locking.CheckRequires(libs)
 	if err != nil {
-		return nil, err //nolint:wrapcheck // the typed requires error is the result
+		return nil, err
 	}
 	set, err := library.NewSet(append(libs, &library.Library{Name: projectLib, Root: p.Dir})...)
 	if err != nil {
@@ -227,7 +227,7 @@ func libName(f *layerFile) string {
 func (r *resolver) file(ref library.Ref) (string, *library.Library, error) {
 	abs, lib, err := r.env.Libs.File(ref, ".yaml")
 	if err != nil {
-		return "", nil, err //nolint:wrapcheck // the library error names the reference
+		return "", nil, err
 	}
 	if r.patchFiles[abs] {
 		return "", nil, fmt.Errorf("%s %w", ref, library.ErrNotFound)
@@ -259,12 +259,12 @@ func (r *resolver) read(abs string, lib *library.Library, kind schema.Kind) (*la
 	if ok {
 		err = schema.CheckVersion(display, n)
 		if err != nil {
-			return nil, err //nolint:wrapcheck // the typed version error is the result
+			return nil, err
 		}
 	}
 	err = schema.Validate(kind, display, doc)
 	if err != nil {
-		return nil, err //nolint:wrapcheck // the typed validation error names the file
+		return nil, err
 	}
 	f := &layerFile{abs: abs, display: display, lib: lib, doc: asMap(doc), src: src}
 	r.files[abs] = f

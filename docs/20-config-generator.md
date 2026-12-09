@@ -1,6 +1,11 @@
 # agent-team configuration generator: design
 
-> **Status:** Implemented (S1).
+> **Status:** Partly implemented (S1).
+> Built: the `agent-team` commands `lock`, `update`, `fetch`, `validate`, `build`,
+> `explain` and `version`, the core library, the schemas, the merge, library
+> loading and the cache, the lock file, git resolution, persona and team
+> resolution, the Claude mapping, the herdr outputs and the session build.
+> Not yet: live hc and Claude tests.
 
 Date: 2026-12-09. Approved.
 Research: [herdr baseline](10-research/10-herdr-baseline.md).

@@ -123,13 +123,13 @@ func (e environment) findProject() (*project.Project, string, error) {
 	}
 	p, err := project.Find(dir)
 	if err != nil {
-		return nil, "", fmt.Errorf("project: %w", err)
+		return nil, "", err
 	}
 	cache := e.cacheDir
 	if cache == "" {
 		cache, err = library.CacheDir()
 		if err != nil {
-			return nil, "", fmt.Errorf("cache folder: %w", err)
+			return nil, "", err
 		}
 	}
 	return p, cache, nil
@@ -139,7 +139,7 @@ func (e environment) findProject() (*project.Project, string, error) {
 func readLock(p *project.Project) (*project.Lock, error) {
 	l, err := project.ReadLock(p)
 	if err != nil {
-		return nil, fmt.Errorf("lock: %w", err)
+		return nil, err
 	}
 	return l, nil
 }
@@ -156,7 +156,7 @@ func (e environment) open(ctx context.Context) (*resolve.Env, error) {
 	}
 	env, err := resolve.Open(ctx, p, l, cache)
 	if err != nil {
-		return nil, fmt.Errorf("open: %w", err)
+		return nil, err
 	}
 	return env, nil
 }
@@ -170,7 +170,7 @@ func sessionVars(p *project.Project, id string) resolve.Vars {
 func (c *call) writeLock(p *project.Project, res *locking.Result) error {
 	err := project.WriteLock(p, res.Lock)
 	if err != nil {
-		return fmt.Errorf("write lock: %w", err)
+		return err
 	}
 	for _, w := range res.Warnings {
 		emit(c.stderr, 0, w+"\n")
@@ -185,11 +185,11 @@ func cmdLock(c *call) error {
 	}
 	old, err := project.ReadLock(p)
 	if err != nil && !errors.Is(err, project.ErrNoLock) {
-		return fmt.Errorf("lock: %w", err)
+		return err
 	}
 	res, err := locking.Lock(c.ctx, p, old, cache)
 	if err != nil {
-		return fmt.Errorf("lock: %w", err)
+		return err
 	}
 	return c.writeLock(p, res)
 }
@@ -205,7 +205,7 @@ func cmdUpdate(c *call) error {
 	}
 	res, err := locking.Update(c.ctx, p, old, cache, c.rest)
 	if err != nil {
-		return fmt.Errorf("update: %w", err)
+		return err
 	}
 	err = c.writeLock(p, res)
 	if err != nil {
@@ -213,7 +213,7 @@ func cmdUpdate(c *call) error {
 	}
 	env, err := resolve.Open(c.ctx, p, res.Lock, cache)
 	if err != nil {
-		return fmt.Errorf("open: %w", err)
+		return err
 	}
 	failed := false
 	for _, ref := range env.Teams() {
@@ -244,7 +244,7 @@ func cmdFetch(c *call) error {
 	}
 	err = gitcache.Fetch(c.ctx, cache, items)
 	if err != nil {
-		return fmt.Errorf("fetch: %w", err)
+		return err
 	}
 	return nil
 }
@@ -256,7 +256,7 @@ func cmdValidate(c *call) error {
 	}
 	t, err := env.Team(c.team, "", sessionVars(env.Project, nameValidate))
 	if err != nil {
-		return fmt.Errorf("validate: %w", err)
+		return err
 	}
 	return put(c.stdout, "ok "+t.Ref+"\n")
 }
@@ -272,7 +272,7 @@ func cmdBuild(c *call) error {
 	}
 	dir, err := session.Build(c.ctx, env, session.Options{Team: c.team, SessionFile: file, ID: c.id})
 	if err != nil {
-		return fmt.Errorf("build: %w", err)
+		return err
 	}
 	return put(c.stdout, dir+"\n")
 }
@@ -287,7 +287,7 @@ func cmdExplain(c *call) error {
 	}
 	t, err := env.Team(c.team, "", sessionVars(env.Project, nameExplain))
 	if err != nil {
-		return fmt.Errorf("explain: %w", err)
+		return err
 	}
 	for _, m := range t.Members {
 		if m.Name != c.member {
@@ -295,7 +295,7 @@ func cmdExplain(c *call) error {
 		}
 		persona, err := yaml.Marshal(m.Persona)
 		if err != nil {
-			return fmt.Errorf("explain: %w", err)
+			return fmt.Errorf("encode persona: %w", err)
 		}
 		lines := []string{string(persona), "\nsources:\n"}
 		for _, s := range m.Sources {
