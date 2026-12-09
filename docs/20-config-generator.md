@@ -468,8 +468,10 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 - Session ID, team, build time, agent-team version.
 - Each library: name, git URL, ref, resolved commit.
 - Each member: the merged persona as JSON, the source files that
-  contributed (library, path, commit, content hash), and the hash of each
-  output file.
+  contributed, and the hash of each output file. Each source file records
+  its library, path, version and content hash. The version is the commit
+  for an extension library and the agent-team version for the core library.
+  It is empty for project and session files.
 - `trust_paths`: the working folders each member needs trusted. The
   orchestrator uses this to answer or pre-accept Claude's trust prompt.
 
