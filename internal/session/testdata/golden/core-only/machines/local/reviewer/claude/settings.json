@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Read",
+      "Grep",
+      "Glob"
+    ],
+    "defaultMode": "manual",
+    "deny": [
+      "Agent"
+    ]
+  }
+}

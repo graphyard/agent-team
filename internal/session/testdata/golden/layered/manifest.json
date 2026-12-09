@@ -1,0 +1,204 @@
+{
+  "schema": 1,
+  "session_id": "golden",
+  "team": "core:teams/default",
+  "team_name": "default",
+  "build_time": "2026-12-09T14:30:00Z",
+  "agent_team_version": "0.1.0",
+  "libraries": [
+    {
+      "name": "core",
+      "version": "0.1.0",
+      "content_hash": "sha256:2a303cf605c1983c037616ae114d1eca3d70f10f3765062d6ef8dd71c2ad4fbd"
+    },
+    {
+      "name": "ext",
+      "git": "file://$GIT",
+      "ref": "main",
+      "commit": "057ba4049b66b134d92e317aae49b25bea0865e2"
+    }
+  ],
+  "members": {
+    "lead": {
+      "persona_ref": "core:personas/lead",
+      "persona": {
+        "budget_usd": 3,
+        "capabilities": [],
+        "env": {
+          "GREETING": "it's here"
+        },
+        "herdr": {
+          "ready": "status"
+        },
+        "model": {
+          "effort": "high",
+          "name": "opus"
+        },
+        "permission_mode": "manual",
+        "prompt": [
+          {
+            "include": "$CACHE/core/0.1.0-2a303cf605c1983c/fragments/base.md"
+          },
+          {
+            "include": "$CACHE/core/0.1.0-2a303cf605c1983c/fragments/lead.md"
+          },
+          {
+            "include": "$ROOT/extra.md"
+          }
+        ],
+        "provider": "claude",
+        "tools": {
+          "allow": [
+            "Read",
+            "Grep",
+            "Glob"
+          ],
+          "deny": [
+            "Agent"
+          ]
+        },
+        "workdir": "$ROOT"
+      },
+      "sources": [
+        {
+          "library": "core",
+          "path": "personas/base.yaml",
+          "version": "0.1.0",
+          "content_hash": "sha256:b014839ce5bd86d36978b0b339c3ea67ac0c8ba2a095023ef526d0ae1458eab4"
+        },
+        {
+          "library": "core",
+          "path": "personas/lead.yaml",
+          "version": "0.1.0",
+          "content_hash": "sha256:7c465a9e6fe5222f31644de1037be47e966c5e63e112a7efcb4e9f38d9955896"
+        },
+        {
+          "library": "project",
+          "path": "personas/lead.yaml",
+          "content_hash": "sha256:107dde3ca3ec50325c1d4291292acac57bd07a73a22d3ff80209302a5391aa70"
+        },
+        {
+          "library": "core",
+          "path": "teams/default.yaml",
+          "version": "0.1.0",
+          "content_hash": "sha256:e61903af9812db28c2a2a242501e38505695835d38bf4f9e6ede3b891451a392"
+        },
+        {
+          "path": "session.yaml",
+          "content_hash": "sha256:500bb3f2c4b49c41cdaaf729a94ab3c991ad6eb3e928fb784645df8888b16914"
+        },
+        {
+          "library": "core",
+          "path": "fragments/base.md",
+          "version": "0.1.0",
+          "content_hash": "sha256:bcbb8b8d88ebdf71700f70dc3ec9a2a2d4a28b834a580a3c424e8d00b0075531"
+        },
+        {
+          "library": "core",
+          "path": "fragments/lead.md",
+          "version": "0.1.0",
+          "content_hash": "sha256:41bfe73ae1782658043a5ca43849e78aa68765b5803be1894752d171e5815e09"
+        },
+        {
+          "path": "extra.md",
+          "content_hash": "sha256:34525bc0ed58b755a48ae8c06a254ba08cde9f5c5beb947d1f9998fc7d23c836"
+        }
+      ],
+      "outputs": {
+        "herdr/config/herdr-core/templates/lead.md": "sha256:<varies>",
+        "machines/local/lead/claude/mcp.json": "sha256:e93fc8db2b1bd77107fe6c758bca9545fa864cf7cce8ab93a7b2b93a1d566a7b",
+        "machines/local/lead/claude/settings.json": "sha256:32ba41d15898d9b121bc80bd01bda0d7b9b3f25c4da271e000a86169b8b2b565",
+        "machines/local/lead/claude/system-prompt.md": "sha256:<varies>",
+        "machines/local/lead/launch": "sha256:<varies>"
+      }
+    },
+    "tester": {
+      "persona_ref": "ext:personas/tester",
+      "persona": {
+        "capabilities": [
+          "review"
+        ],
+        "herdr": {
+          "labels": {
+            "tier": "test"
+          },
+          "ready": "status"
+        },
+        "model": {
+          "effort": "medium",
+          "name": "sonnet"
+        },
+        "permission_mode": "manual",
+        "prompt": [
+          {
+            "include": "$CACHE/core/0.1.0-2a303cf605c1983c/fragments/base.md"
+          },
+          {
+            "include": "$CACHE/libs/$KEY/057ba4049b66b134d92e317aae49b25bea0865e2/fragments/tester.md"
+          }
+        ],
+        "provider": "claude",
+        "tools": {
+          "allow": [
+            "Read",
+            "Grep",
+            "Glob"
+          ],
+          "deny": [
+            "Agent"
+          ]
+        },
+        "workdir": "$ROOT"
+      },
+      "sources": [
+        {
+          "library": "core",
+          "path": "personas/base.yaml",
+          "version": "0.1.0",
+          "content_hash": "sha256:b014839ce5bd86d36978b0b339c3ea67ac0c8ba2a095023ef526d0ae1458eab4"
+        },
+        {
+          "library": "ext",
+          "path": "personas/tester.yaml",
+          "version": "057ba4049b66b134d92e317aae49b25bea0865e2",
+          "content_hash": "sha256:31e47501ef58790f67fd7ce14924d911f742b8802b26e27cecccca652b2470c5"
+        },
+        {
+          "library": "project",
+          "path": "teams/default.yaml",
+          "content_hash": "sha256:92b42b4866159ac6707358ac34008e82dc32749a52eb41ee16fface3ee3c0b46"
+        },
+        {
+          "library": "core",
+          "path": "fragments/base.md",
+          "version": "0.1.0",
+          "content_hash": "sha256:bcbb8b8d88ebdf71700f70dc3ec9a2a2d4a28b834a580a3c424e8d00b0075531"
+        },
+        {
+          "library": "ext",
+          "path": "fragments/tester.md",
+          "version": "057ba4049b66b134d92e317aae49b25bea0865e2",
+          "content_hash": "sha256:da52dc9e74c73369ad77ea440e0695ea91bc9d0fcc17acea4d6f81787f74337b"
+        },
+        {
+          "library": "ext",
+          "path": "capabilities/review.yaml",
+          "version": "057ba4049b66b134d92e317aae49b25bea0865e2",
+          "content_hash": "sha256:e21a2e104aa7d1f98ee3240904179e9b105386a87d371832ea3bc9733f9c7bcd"
+        }
+      ],
+      "outputs": {
+        "herdr/config/herdr-core/templates/tester.md": "sha256:<varies>",
+        "machines/local/tester/claude/mcp.json": "sha256:e93fc8db2b1bd77107fe6c758bca9545fa864cf7cce8ab93a7b2b93a1d566a7b",
+        "machines/local/tester/claude/plugins/review/plugin.json": "sha256:c705daa09cc78f9cff460ae26cca85a451b7e554ca9f3ea8239cf01e04787e86",
+        "machines/local/tester/claude/plugins/review/scripts/run.sh": "sha256:914c2af00a91392459c499b94b955b3334a860831f85bbf3c4cc644460f877b8",
+        "machines/local/tester/claude/settings.json": "sha256:32ba41d15898d9b121bc80bd01bda0d7b9b3f25c4da271e000a86169b8b2b565",
+        "machines/local/tester/claude/system-prompt.md": "sha256:<varies>",
+        "machines/local/tester/launch": "sha256:<varies>"
+      }
+    }
+  },
+  "trust_paths": [
+    "$ROOT"
+  ]
+}

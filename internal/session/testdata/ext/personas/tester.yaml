@@ -1,0 +1,6 @@
+extends: core:personas/base
+capabilities: [review]
+prompt:
+  - include: fragments/tester.md
+herdr:
+  labels: {tier: test}

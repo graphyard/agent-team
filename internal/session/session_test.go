@@ -1,0 +1,684 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package session_test
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/graphyard/agent-team/internal/claude"
+	"github.com/graphyard/agent-team/internal/gitcache"
+	"github.com/graphyard/agent-team/internal/locking"
+	"github.com/graphyard/agent-team/internal/project"
+	"github.com/graphyard/agent-team/internal/resolve"
+	"github.com/graphyard/agent-team/internal/session"
+	"github.com/graphyard/agent-team/internal/testutil"
+)
+
+const (
+	goldenID  = "golden"
+	extName   = "ext"
+	lead      = "lead"
+	tester    = "tester"
+	dirPerm   = 0o750
+	filePerm  = 0o600
+	execPerm  = 0o750
+	maxBuild  = 200 * time.Millisecond
+	fiveTeam  = "five"
+	pluginRun = "plugins/review/scripts/run.sh"
+	leadPatch = "personas/lead.yaml"
+	emptyJSON = "{}\n"
+)
+
+// fixedNow is the clock of the golden tests.
+func fixedNow() time.Time {
+	return time.Date(2026, time.December, 9, 15, 30, 0, 0, time.FixedZone("x", 3600))
+}
+
+// newProject writes project.yaml with the libraries libs and the files
+// (path below .agent-team to content) into a new project at root.
+func newProject(tb testing.TB, root string, libs []project.LibSpec, files map[string]string) *project.Project {
+	tb.Helper()
+	var b strings.Builder
+	fmt.Fprint(&b, "libraries:")
+	if len(libs) == 0 {
+		fmt.Fprint(&b, " []")
+	}
+	fmt.Fprint(&b, "\n")
+	for _, l := range libs {
+		fmt.Fprintf(&b, "  - {name: %s, git: %q, ref: %s}\n", l.Name, l.Git, l.Ref)
+	}
+	writeFile(tb, filepath.Join(root, project.DirName, "project.yaml"), b.String())
+	for name, content := range files {
+		writeFile(tb, filepath.Join(root, project.DirName, name), content)
+	}
+	p, err := project.Find(root)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return p
+}
+
+// open locks p and opens its environment with the cache cache.
+func open(tb testing.TB, p *project.Project, cache string) *resolve.Env {
+	tb.Helper()
+	ctx := context.Background()
+	res, err := locking.Lock(ctx, p, nil, cache)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	env, err := resolve.Open(ctx, p, res.Lock, cache)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return env
+}
+
+func writeFile(tb testing.TB, path, content string) {
+	tb.Helper()
+	err := os.MkdirAll(filepath.Dir(path), dirPerm)
+	if err == nil {
+		err = os.WriteFile(path, []byte(content), filePerm)
+	}
+	if err != nil {
+		tb.Fatal(err)
+	}
+}
+
+// build runs Build and fails t on an error.
+func build(tb testing.TB, env *resolve.Env, o session.Options) string {
+	tb.Helper()
+	dir, err := session.Build(context.Background(), env, o)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return dir
+}
+
+// sessionsDir returns the sessions folder of p.
+func sessionsDir(p *project.Project) string {
+	return filepath.Join(p.Dir, "sessions")
+}
+
+func TestGoldenCoreOnly(t *testing.T) {
+	t.Parallel()
+	root, cache := t.TempDir(), t.TempDir()
+	p := newProject(t, root, nil, nil)
+	dir := build(t, open(t, p, cache), session.Options{ID: goldenID, Now: fixedNow})
+	if want := filepath.Join(sessionsDir(p), goldenID); dir != want {
+		t.Fatalf("dir = %s, want %s", dir, want)
+	}
+	checkState(t, dir)
+	replace := map[string]string{root: "$ROOT", cache: "$CACHE"}
+	checkOutputs(t, dir, replace)
+	testutil.AssertGoldenTree(t, filepath.Join("testdata", "golden", "core-only"), dir, replace)
+}
+
+// checkState checks that the herdr state folder exists and is empty.
+func checkState(t *testing.T, dir string) {
+	t.Helper()
+	entries, err := os.ReadDir(filepath.Join(dir, "herdr", "state"))
+	if err != nil || len(entries) != 0 {
+		t.Errorf("herdr/state: %v, %d entries; want an empty folder", err, len(entries))
+	}
+}
+
+func TestGoldenLayered(t *testing.T) {
+	t.Parallel()
+	url, commit := testutil.GitRepo(t, filepath.Join("testdata", extName))
+	root, cache := t.TempDir(), t.TempDir()
+	p := newProject(t, root, []project.LibSpec{{Name: extName, Git: url, Ref: "main"}}, map[string]string{
+		leadPatch:            "patches: core:personas/lead\nenv: {GREETING: \"it's here\"}\nbudget_usd: 3\n",
+		"teams/default.yaml": "patches: core:teams/default\nmembers:\n  tester: {persona: \"ext:personas/tester\"}\n",
+	})
+	writeFile(t, filepath.Join(root, "extra.md"), "Focus on {{session.dir}}.\n")
+	writeFile(t, filepath.Join(root, "session.yaml"),
+		"members:\n  reviewer: null\n  lead:\n    with:\n      prompt:\n        - include: ./extra.md\n")
+	env := open(t, p, cache)
+
+	libDir, err := gitcache.Path(cache, url, commit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = os.Chmod(filepath.Join(libDir, filepath.FromSlash(pluginRun)), execPerm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := gitcache.Key(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dir := build(t, env, session.Options{
+		ID: goldenID, Now: fixedNow, SessionFile: filepath.Join(root, "session.yaml"),
+	})
+	info, err := os.Stat(filepath.Join(dir, "machines", "local", tester, "claude", filepath.FromSlash(pluginRun)))
+	if err != nil || info.Mode().Perm() != execPerm {
+		t.Errorf("copied plugin file: %v, %v; want mode %v", info, err, fs.FileMode(execPerm))
+	}
+	replace := map[string]string{
+		root:                               "$ROOT",
+		cache:                              "$CACHE",
+		strings.TrimPrefix(url, "file://"): "$GIT",
+		key:                                "$KEY",
+	}
+	checkOutputs(t, dir, replace)
+	testutil.AssertGoldenTree(t, filepath.Join("testdata", "golden", "layered"), dir, replace)
+}
+
+// checkOutputs checks that each output hash in manifest.json in dir is the
+// hash of its file, and that the outputs are exactly the files of the
+// session except manifest.json, herdr/config/herdr-core/config.toml and
+// herdr/members.json. The hash of a file that holds a key of replace
+// changes from run to run; checkOutputs adds it to replace, so that the
+// golden comparison masks it.
+func checkOutputs(t *testing.T, dir string, replace map[string]string) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Clean(filepath.Join(dir, "manifest.json")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		Members map[string]struct {
+			Outputs map[string]string `json:"outputs"`
+		} `json:"members"`
+	}
+	err = json.Unmarshal(data, &m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := []string{"herdr/config/herdr-core/config.toml", "herdr/members.json", "manifest.json"}
+	for _, mm := range m.Members {
+		for rel, hash := range mm.Outputs {
+			listed = append(listed, rel)
+			content, rerr := os.ReadFile(filepath.Clean(filepath.Join(dir, filepath.FromSlash(rel))))
+			if rerr != nil {
+				t.Fatal(rerr)
+			}
+			sum := sha256.Sum256(content)
+			if want := "sha256:" + hex.EncodeToString(sum[:]); hash != want {
+				t.Errorf("output %s: hash %s, want %s", rel, hash, want)
+			}
+			for k := range replace {
+				if strings.Contains(string(content), k) {
+					replace[hash] = "sha256:<varies>"
+				}
+			}
+		}
+	}
+	files := sessionFiles(t, dir)
+	slices.Sort(listed)
+	slices.Sort(files)
+	if !slices.Equal(listed, files) {
+		t.Errorf("manifest outputs and the fixed files\n%v\ndiffer from the session files\n%v", listed, files)
+	}
+}
+
+// sessionFiles returns the path of each file below dir, relative to dir,
+// in slash form.
+func sessionFiles(t *testing.T, dir string) []string {
+	t.Helper()
+	var files []string
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, werr error) error {
+		if werr != nil || d.IsDir() {
+			return werr
+		}
+		rel, rerr := filepath.Rel(dir, path)
+		if rerr != nil {
+			return fmt.Errorf("rel: %w", rerr)
+		}
+		files = append(files, filepath.ToSlash(rel))
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
+
+// stub writes a claude stub into a new folder and returns the folder. The
+// stub prints each argument on its own line, then the values of
+// XDG_CONFIG_HOME, XDG_STATE_HOME, DISABLE_AUTOUPDATER and GREETING.
+func stub(t *testing.T) string {
+	t.Helper()
+	bin := t.TempDir()
+	script := "#!/bin/sh\nprintf '%s\\n' \"$@\"\n" +
+		"printf 'XDG_CONFIG_HOME=%s\\n' \"${XDG_CONFIG_HOME-unset}\"\n" +
+		"printf 'XDG_STATE_HOME=%s\\n' \"${XDG_STATE_HOME-unset}\"\n" +
+		"printf 'DISABLE_AUTOUPDATER=%s\\n' \"$DISABLE_AUTOUPDATER\"\n" +
+		"printf 'GREETING=%s\\n' \"${GREETING-unset}\"\n"
+	err := os.WriteFile(filepath.Join(bin, "claude"), []byte(script), execPerm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bin
+}
+
+// runLaunch checks the launch script of member lead of the session in dir
+// with sh -n, runs it with the claude stub and the XDG variables set, and
+// checks that the stub sees the args of the member and the environment
+// want.
+func runLaunch(t *testing.T, env *resolve.Env, dir, sessionID, greeting string) {
+	t.Helper()
+	team, err := env.Team("", "", resolve.Vars{SessionID: sessionID, SessionDir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	memberDir := filepath.Join(dir, "machines", "local", lead)
+	idx := slices.IndexFunc(team.Members, func(m *resolve.Member) bool { return m.Name == lead })
+	out, err := claude.Map(team.Members[idx], memberDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	launch := filepath.Join(memberDir, "launch")
+	info, err := os.Stat(launch)
+	if err != nil || info.Mode().Perm() != 0o755 {
+		t.Fatalf("launch: %v, %v; want mode 0755", info, err)
+	}
+	check := exec.CommandContext(t.Context(), "sh", "-n", launch) //nolint:gosec // generated test script
+	syntax, err := check.CombinedOutput()
+	if err != nil {
+		t.Fatalf("sh -n launch: %v\n%s", err, syntax)
+	}
+	cmd := exec.CommandContext(t.Context(), launch) //nolint:gosec // generated test script
+	cmd.Env = []string{
+		"PATH=" + stub(t) + ":/usr/bin:/bin",
+		"XDG_CONFIG_HOME=/tmp/config", "XDG_STATE_HOME=/tmp/state",
+	}
+	got, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("launch: %v", err)
+	}
+	want := slices.Concat(out.Args, []string{
+		"XDG_CONFIG_HOME=unset", "XDG_STATE_HOME=unset", "DISABLE_AUTOUPDATER=1", "GREETING=" + greeting,
+	})
+	if g := strings.Split(strings.TrimSuffix(string(got), "\n"), "\n"); !slices.Equal(g, want) {
+		t.Errorf("stub saw\n%q\nwant\n%q", g, want)
+	}
+}
+
+func TestLaunchScriptRuns(t *testing.T) {
+	t.Parallel()
+	p := newProject(t, t.TempDir(), nil, nil)
+	env := open(t, p, t.TempDir())
+	dir := build(t, env, session.Options{ID: "run"})
+	runLaunch(t, env, dir, "run", "unset")
+}
+
+func TestPathWithSpacesAndQuotes(t *testing.T) {
+	t.Parallel()
+	root := filepath.Join(t.TempDir(), "my repo", "it's")
+	greeting := "it's \"$HOME\" `x` \\ here"
+	p := newProject(t, root, nil, map[string]string{
+		leadPatch: "patches: core:personas/lead\nenv: {GREETING: '" +
+			strings.ReplaceAll(greeting, "'", "''") + "'}\n",
+	})
+	env := open(t, p, t.TempDir())
+	dir := build(t, env, session.Options{ID: "quotes"})
+	runLaunch(t, env, dir, "quotes", greeting)
+}
+
+func TestExistingSessionRejected(t *testing.T) {
+	t.Parallel()
+	p := newProject(t, t.TempDir(), nil, nil)
+	env := open(t, p, t.TempDir())
+	dir := build(t, env, session.Options{ID: "s1", Now: fixedNow})
+	before, err := os.ReadFile(filepath.Clean(filepath.Join(dir, "manifest.json")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = session.Build(context.Background(), env, session.Options{ID: "s1"})
+	var ee *session.ExistsError
+	if !errors.Is(err, session.ErrExists) || !errors.As(err, &ee) || ee.ID != "s1" ||
+		err.Error() != "session s1 already exists" {
+		t.Fatalf("err = %v, want session s1 already exists", err)
+	}
+	after, err := os.ReadFile(filepath.Clean(filepath.Join(dir, "manifest.json")))
+	if err != nil || !bytes.Equal(after, before) {
+		t.Errorf("the existing session changed: %v", err)
+	}
+	checkOnly(t, p, "s1")
+}
+
+// checkOnly checks that the sessions folder of p holds exactly the entries
+// names.
+func checkOnly(t *testing.T, p *project.Project, names ...string) {
+	t.Helper()
+	entries, err := os.ReadDir(sessionsDir(p))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal(err)
+	}
+	got := make([]string, 0, len(entries))
+	for _, e := range entries {
+		got = append(got, e.Name())
+	}
+	if !slices.Equal(got, append([]string{}, names...)) {
+		t.Errorf("sessions = %v, want %v", got, names)
+	}
+}
+
+func TestInvalidID(t *testing.T) {
+	t.Parallel()
+	p := newProject(t, t.TempDir(), nil, nil)
+	env := open(t, p, t.TempDir())
+	for _, id := range []string{"Bad", "-x", "a_b", "../x", "a.b", "a b", strings.Repeat("a", 64)} {
+		t.Run(id, func(t *testing.T) {
+			t.Parallel()
+			_, err := session.Build(context.Background(), env, session.Options{ID: id})
+			var ie *session.InvalidIDError
+			if !errors.Is(err, session.ErrInvalidID) || !errors.As(err, &ie) || ie.ID != id ||
+				err.Error() != "invalid session id "+id {
+				t.Fatalf("err = %v, want invalid session id %s", err, id)
+			}
+		})
+	}
+	t.Cleanup(func() { checkOnly(t, p) })
+}
+
+func TestValidID(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		id   string
+		want bool
+	}{
+		{"a", true},
+		{"0", true},
+		{"default-20261209-153000-0a1b", true},
+		{strings.Repeat("a", 63), true},
+		{strings.Repeat("a", 64), false},
+		{"", false},
+		{"-a", false},
+		{"A", false},
+		{"a_b", false},
+		{"a/b", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.id, func(t *testing.T) {
+			t.Parallel()
+			if got := session.ValidID(tt.id); got != tt.want {
+				t.Errorf("ValidID(%q) = %v, want %v", tt.id, got, tt.want)
+			}
+		})
+	}
+}
+
+// failCase is a build that fails.
+type failCase struct {
+	name   string
+	files  map[string]string
+	setup  func(t *testing.T, dir string)
+	opts   session.Options // ID "f" when ID and Team are empty
+	cancel bool            // cancel the context before the build
+	is     error           // the error matches is, when set
+	want   string
+}
+
+// pluginFiles returns project files that give member lead the capability
+// c1 with the plugin folder plugins/one/p, and extra files.
+func pluginFiles(extra map[string]string) map[string]string {
+	files := map[string]string{
+		leadPatch:              "patches: core:personas/lead\ncapabilities: [c1]\n",
+		"capabilities/c1.yaml": "claude: {plugins: [plugins/one/p]}\n",
+		"plugins/one/p/a.json": emptyJSON,
+	}
+	maps.Copy(files, extra)
+	return files
+}
+
+// inPlugin returns a setup that calls f with the path of name in the plugin
+// folder plugins/one/p.
+func inPlugin(name string, f func(path string) error) func(t *testing.T, dir string) {
+	return func(t *testing.T, dir string) {
+		t.Helper()
+		err := f(filepath.Join(dir, "plugins", "one", "p", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func failCases() []failCase {
+	return []failCase{
+		{name: "unknown team with the default ID", opts: session.Options{Team: "none"}, want: "none"},
+		{name: "canceled", cancel: true, is: context.Canceled, want: "build: context canceled"},
+		{
+			name:  "unreadable plugin file",
+			files: pluginFiles(nil),
+			setup: inPlugin("a.json", func(path string) error { return os.Chmod(path, 0) }),
+			is:    fs.ErrPermission,
+			want:  "member lead: plugin p: plugin file: open ",
+		},
+		{
+			name: "missing fragment",
+			files: map[string]string{
+				leadPatch: "patches: core:personas/lead\nprompt:\n  - include: fragments/none.md\n",
+			},
+			want: "none.md",
+		},
+		{
+			name: "plugin collision",
+			files: pluginFiles(map[string]string{
+				leadPatch:              "patches: core:personas/lead\ncapabilities: [c1, c2]\n",
+				"capabilities/c2.yaml": "claude: {plugins: [plugins/two/p]}\n",
+				"plugins/two/p/a.json": emptyJSON,
+			}),
+			want: "both named p",
+		},
+		{
+			name:  "env key not a shell name",
+			files: map[string]string{leadPatch: "patches: core:personas/lead\nenv: {\"BAD KEY\": x}\n"},
+			want:  "member lead: persona env.BAD KEY must be named by a shell variable name",
+		},
+		{
+			name:  "unreadable plugin folder",
+			files: pluginFiles(nil),
+			setup: inPlugin("sub", func(path string) error { return os.Mkdir(path, 0) }),
+			is:    fs.ErrPermission,
+			want:  "member lead: plugin p: plugin folder ",
+		},
+		{
+			name:  "symlink in plugin",
+			files: pluginFiles(nil),
+			setup: inPlugin("link", func(path string) error { return os.Symlink("a.json", path) }),
+			is:    session.ErrPluginFile,
+			want:  "/plugins/one/p/link is not a regular file or a folder",
+		},
+	}
+}
+
+func TestFailedBuildLeavesNothing(t *testing.T) {
+	t.Parallel()
+	for _, tt := range failCases() {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			p := newProject(t, t.TempDir(), nil, tt.files)
+			if tt.setup != nil {
+				tt.setup(t, p.Dir)
+			}
+			env := open(t, p, t.TempDir())
+			ctx, cancel := context.WithCancel(t.Context())
+			if tt.cancel {
+				cancel()
+			}
+			defer cancel()
+			if tt.opts.ID == "" && tt.opts.Team == "" {
+				tt.opts.ID = "f"
+			}
+			_, err := session.Build(ctx, env, tt.opts)
+			if err == nil || !strings.Contains(err.Error(), tt.want) || tt.is != nil && !errors.Is(err, tt.is) {
+				t.Fatalf("err = %v, want %q matching %v", err, tt.want, tt.is)
+			}
+			checkOnly(t, p)
+		})
+	}
+}
+
+func TestSessionsFolderErrors(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		setup func(t *testing.T, p *project.Project)
+		is    error
+		want  string
+	}{
+		{
+			name:  "sessions is a file",
+			setup: func(t *testing.T, p *project.Project) { t.Helper(); writeFile(t, sessionsDir(p), "x\n") },
+			is:    syscall.ENOTDIR,
+			want:  "session f: ",
+		},
+		{
+			name:  "project folder read-only",
+			setup: func(t *testing.T, p *project.Project) { t.Helper(); chmod(t, p.Dir, 0o500) },
+			is:    fs.ErrPermission,
+			want:  "sessions folder: ",
+		},
+		{
+			name: "sessions folder read-only",
+			setup: func(t *testing.T, p *project.Project) {
+				t.Helper()
+				chmod(t, sessionsDir(p), 0o500)
+			},
+			is:   fs.ErrPermission,
+			want: "session folder: ",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			p := newProject(t, t.TempDir(), nil, nil)
+			env := open(t, p, t.TempDir())
+			tt.setup(t, p)
+			_, err := session.Build(context.Background(), env, session.Options{ID: "f"})
+			if !errors.Is(err, tt.is) || !strings.HasPrefix(err.Error(), tt.want) {
+				t.Fatalf("err = %v, want %q matching %v", err, tt.want, tt.is)
+			}
+		})
+	}
+}
+
+// chmod makes the folder dir with mode perm, and restores its mode at the
+// end of the test, so that the cleanup can remove it.
+func chmod(t *testing.T, dir string, perm fs.FileMode) {
+	t.Helper()
+	err := os.MkdirAll(dir, dirPerm)
+	if err == nil {
+		err = os.Chmod(dir, perm)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		cerr := os.Chmod(dir, dirPerm)
+		if cerr != nil {
+			t.Error(cerr)
+		}
+	})
+}
+
+func TestNilEnv(t *testing.T) {
+	t.Parallel()
+	for name, env := range map[string]*resolve.Env{"nil": nil, "zero": {}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := session.Build(context.Background(), env, session.Options{})
+			if !errors.Is(err, resolve.ErrNilArgument) {
+				t.Errorf("err = %v, want ErrNilArgument", err)
+			}
+		})
+	}
+}
+
+func TestNewIDValid(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, time.December, 9, 16, 30, 5, 0, time.FixedZone("x", 3600))
+	tests := []struct{ team, prefix string }{
+		{"default", "default-20261209-153005-"},
+		{"my_team", "my-team-20261209-153005-"},
+		{strings.Repeat("t", 32), strings.Repeat("t", 32) + "-20261209-153005-"},
+	}
+	suffix := regexp.MustCompile(`^[0-9a-f]{4}$`)
+	for _, tt := range tests {
+		t.Run(tt.team, func(t *testing.T) {
+			t.Parallel()
+			id := session.NewID(tt.team, now)
+			if !session.ValidID(id) || !strings.HasPrefix(id, tt.prefix) ||
+				!suffix.MatchString(strings.TrimPrefix(id, tt.prefix)) {
+				t.Errorf("NewID(%q) = %q, want a valid %s<4 hex>", tt.team, id, tt.prefix)
+			}
+		})
+	}
+}
+
+func TestBuildDefaultID(t *testing.T) {
+	t.Parallel()
+	p := newProject(t, t.TempDir(), nil, nil)
+	dir := build(t, open(t, p, t.TempDir()), session.Options{Now: fixedNow})
+	id := filepath.Base(dir)
+	if !strings.HasPrefix(id, "default-20261209-143000-") || !session.ValidID(id) {
+		t.Fatalf("id = %s, want default-20261209-143000-<4 hex>", id)
+	}
+	m, err := os.ReadFile(filepath.Clean(filepath.Join(dir, "manifest.json")))
+	if err != nil || !strings.Contains(string(m), `"session_id": "`+id+`"`) {
+		t.Errorf("manifest does not name session %s: %v", id, err)
+	}
+}
+
+// fiveMembers returns an environment with the five-member team "five" and a
+// warm cache.
+func fiveMembers(tb testing.TB) *resolve.Env {
+	tb.Helper()
+	var team strings.Builder
+	fmt.Fprint(&team, "name: five\nmembers:\n")
+	for _, n := range []string{"a", "b", "c", "d", "e"} {
+		fmt.Fprintf(&team, "  %s: {persona: core:personas/lead}\n", n)
+	}
+	p := newProject(tb, tb.TempDir(), nil, map[string]string{"teams/five.yaml": team.String()})
+	return open(tb, p, tb.TempDir())
+}
+
+func BenchmarkBuildFiveMembers(b *testing.B) {
+	env := fiveMembers(b)
+	i := 0
+	for b.Loop() {
+		i++
+		_, err := session.Build(context.Background(), env, session.Options{Team: fiveTeam, ID: fmt.Sprintf("b-%d", i)})
+		if err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func TestBuildUnder200ms(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("timing test; skipped with -short")
+	}
+	env := fiveMembers(t)
+	best := time.Duration(1<<63 - 1)
+	for i := range 5 {
+		start := time.Now()
+		build(t, env, session.Options{Team: fiveTeam, ID: fmt.Sprintf("t-%d", i)})
+		best = min(best, time.Since(start))
+	}
+	if best >= maxBuild {
+		t.Errorf("best build of five members took %v, want under %v", best, maxBuild)
+	}
+}
