@@ -4,8 +4,9 @@
 > Built: the `agent-team` command skeleton with `version`, the core library files,
 > the schema versions and the JSON Schemas of the input formats, the generic
 > layered merge (`internal/merge`), and library refs, library loading, include
-> paths and the core library cache (`internal/library`).
-> Not yet: each other command, persona and team resolution, the lock file, build.
+> paths and the core library cache (`internal/library`), and reading `project.yaml`
+> and reading, writing and checking `agent-team.lock` (`internal/project`).
+> Not yet: each other command, persona and team resolution, locking, build.
 
 Date: 2026-12-09. Approved.
 Research: [herdr baseline](10-research/10-herdr-baseline.md).
