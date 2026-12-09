@@ -65,8 +65,8 @@ rule, write an ADR first and get the approval of the owner.
 ## 6. Concurrency
 
 - The doc comment of each exported type states one contract: "safe for
-  concurrent use", "not safe for concurrent use", or "immutable after
-  construction".
+  concurrent use", "not safe for concurrent use", or, for a plain value,
+  "safe for concurrent reads". `TestDocComments` accepts these phrases.
 - Check: the reviewer finds each exported type without one of these phrases.
 
 ## 7. Docs and code

@@ -97,11 +97,16 @@ Each rule below is a recorded decision. Do not change a rule unless a new ADR in
   - If a test reports a total of its cases, collect the total after the
     subtests end. For example, put the subtests in a group
     `t.Run("cases", ...)`, and log the total after that call returns.
-  - A test that cannot run in parallel gets a `//nolint:paralleltest`
-    comment with the reason. Valid reasons: the test counts the
-    allocations or the goroutines of the whole process, it uses
-    `t.Setenv` or `t.Chdir`, or it changes other state of the process.
-    `TestMain` is not a test and needs no comment.
+  - A test that cannot run in parallel gives the reason in a comment.
+    Valid reasons: the test counts the allocations or the goroutines of
+    the whole process, it uses `t.Setenv` or `t.Chdir`, or it changes
+    other state of the process.
+    - A test that uses `t.Setenv` or `t.Chdir` gets a plain comment, for
+      example `// Not parallel: t.Setenv changes the environment.`
+      `paralleltest` already skips such a test, so a `//nolint` directive
+      on it is unused, and `nolintlint` reports it.
+    - Each other serial test gets `//nolint:paralleltest // <reason>`.
+    - `TestMain` is not a test and needs no comment.
   - If one test takes more than 30 seconds with `-race`, split its work into
     parallel subtests, or put the long part behind an environment variable.
   - Check: the linters `paralleltest` and `tparallel` check the calls of
