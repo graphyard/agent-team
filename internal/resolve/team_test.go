@@ -1,0 +1,389 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package resolve_test
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/graphyard/agent-team/internal/library"
+	"github.com/graphyard/agent-team/internal/project"
+	"github.com/graphyard/agent-team/internal/resolve"
+	"github.com/graphyard/agent-team/internal/testutil"
+	"github.com/graphyard/agent-team/internal/version"
+)
+
+func extDir(t *testing.T) string {
+	t.Helper()
+	abs, err := filepath.Abs(filepath.Join("testdata", libExt))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return abs
+}
+
+func memberNames(team *resolve.Team) []string {
+	out := make([]string, 0, len(team.Members))
+	for _, m := range team.Members {
+		out = append(out, m.Name)
+	}
+	return out
+}
+
+func TestSessionRemovesAndAddsMembers(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		files   map[string]string
+		session string
+		members []string
+		check   func(t *testing.T, team *resolve.Team)
+	}{
+		{
+			name:    "remove and add",
+			session: "members:\n  reviewer: null\n  tester: {persona: \"ext:personas/tester\"}\n",
+			members: []string{lead, "tester"},
+			check: func(t *testing.T, team *resolve.Team) {
+				t.Helper()
+				got := member(t, team, "tester").Prompt
+				if !strings.HasSuffix(got, "You test the work of default.\n") {
+					t.Errorf("tester Prompt = %q", got)
+				}
+			},
+		},
+		{
+			name: "null forgets earlier with layers",
+			files: map[string]string{
+				"teams/a.yaml": "patches: core:teams/default\nmembers:\n  reviewer:\n    with: {budget_usd: 2}\n",
+				"teams/b.yaml": "patches: core:teams/default\nmembers:\n  reviewer: null\n",
+			},
+			session: "members:\n  reviewer: {persona: core:personas/reviewer}\n",
+			members: []string{lead, reviewer},
+			check: func(t *testing.T, team *resolve.Team) {
+				t.Helper()
+				if v, ok := member(t, team, reviewer).Persona["budget_usd"]; ok {
+					t.Errorf("budget_usd = %v, want the with layer forgotten", v)
+				}
+			},
+		},
+		{
+			name: "patches apply in file-name order",
+			files: map[string]string{
+				"teams/a.yaml": "patches: core:teams/default\nmembers:\n  reviewer: null\n",
+				"teams/b.yaml": "patches: core:teams/default\nmembers:\n  reviewer: {persona: core:personas/lead}\n",
+			},
+			members: []string{lead, reviewer},
+			check: func(t *testing.T, team *resolve.Team) {
+				t.Helper()
+				if got := member(t, team, reviewer).PersonaRef; got != "core:personas/lead" {
+					t.Errorf("reviewer persona = %s", got)
+				}
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, tt.files)
+			team := build(t, f, "", tt.session)
+			if got := memberNames(team); !reflect.DeepEqual(got, tt.members) {
+				t.Fatalf("members = %v, want %v", got, tt.members)
+			}
+			tt.check(t, team)
+		})
+	}
+}
+
+func TestTeamErrors(t *testing.T) {
+	t.Parallel()
+	missing := filepath.Join(t.TempDir(), "none.yaml")
+	tests := []struct {
+		name, ref string
+		files     map[string]string
+		session   string // session file content
+		file      string // session file path, instead of session
+		want      string
+	}{
+		{name: "missing team", ref: "core:teams/none", want: "core:teams/none not found"},
+		{
+			name: "missing persona", session: "members:\n  x: {persona: \"core:personas/none\"}\n",
+			want: "member x: core:personas/none not found",
+		},
+		{
+			name: "member without persona", session: "members:\n  x: {with: {budget_usd: 1}}\n",
+			want: "core:teams/default: /members/x",
+		},
+		{name: "bad session key", session: "shade: blue\n", want: "shade"},
+		{name: "missing session file", file: missing, want: missing},
+		{
+			name:  "patch target missing",
+			files: map[string]string{patchFile: "patches: core:personas/none\n"},
+			want:  patchRef + ": patches: core:personas/none not found",
+		},
+		{
+			name:  "team patch target missing",
+			files: map[string]string{teamPatchFile: "patches: core:teams/none\n"},
+			want:  "project:teams/p.yaml: patches: core:teams/none not found",
+		},
+		{
+			name: "patch file is not a team", ref: "project:teams/p",
+			files: map[string]string{teamPatchFile: "patches: core:teams/default\n"},
+			want:  "project:teams/p not found",
+		},
+		{name: "bad include", session: with("{prompt: [{include: ./none.md}]}"), want: "./none.md"},
+		{name: "bad yaml", files: map[string]string{patchFile: "patches: [\n"}, want: patchRef},
+		{name: "bad ref", session: "members:\n  x: {persona: \"core:../x\"}\n", want: "core:../x"},
+		{name: "bad team ref", ref: "core:/x", want: "core:/x"},
+		{
+			name: "bad extends", session: "members:\n  x: {persona: y}\n",
+			files: map[string]string{"personas/y.yaml": "extends: \"core:\"\n"},
+			want:  "project:personas/y.yaml",
+		},
+		{
+			name: "bad patches", files: map[string]string{patchFile: "patches: \"core:\"\n"},
+			want: patchRef,
+		},
+		{
+			name: "new schema", ref: teamT,
+			files: map[string]string{
+				teamTFile: "schema: 99\nname: t\nmembers:\n  lead: {persona: core:personas/lead}\n",
+			},
+			want: "uses schema 99",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, tt.files)
+			sf := tt.file
+			if sf == "" {
+				sf = session(t, tt.session)
+			}
+			_, err := f.env.Team(tt.ref, sf, vars())
+			checkErr(t, err, tt.want)
+		})
+	}
+}
+
+func TestTeamPatch(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, map[string]string{
+		teamPatchFile: "patches: core:teams/default\nherdr: {wait_timeout: 30}\n",
+	})
+	team := build(t, f, "core:teams/default", "")
+	want := map[string]any{"shell": []any{"/bin/bash"}, "wait_timeout": 30}
+	if !reflect.DeepEqual(team.Herdr, want) {
+		t.Errorf("Herdr = %v, want %v", team.Herdr, want)
+	}
+	if team.Machine != "local" || team.Name != "default" {
+		t.Errorf("Machine, Name = %q, %q", team.Machine, team.Name)
+	}
+	paths := make([]string, 0, len(team.Sources))
+	for _, s := range team.Sources {
+		paths = append(paths, s.Library+":"+s.Path)
+	}
+	if !reflect.DeepEqual(paths, []string{"core:teams/default.yaml", "project:teams/p.yaml"}) {
+		t.Errorf("team sources = %v", paths)
+	}
+}
+
+func TestDefaultTeam(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, map[string]string{teamTFile: "name: t\nmembers:\n  solo: {persona: \"ext:personas/tester\"}\n"})
+	tests := []struct {
+		name, def, want string
+	}{
+		{"core default", "", "core:teams/default"},
+		{"project default", "t", teamT},
+		{"qualified default", pairTeam, pairTeam},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			p := *f.env.Project
+			p.DefaultTeam = tt.def
+			env := resolve.NewEnv(&p, f.env.Lock, f.env.Libs)
+			team, err := env.Team("", "", vars())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if team.Ref != tt.want {
+				t.Errorf("Ref = %q, want %q", team.Ref, tt.want)
+			}
+		})
+	}
+}
+
+func TestSourcesListed(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, map[string]string{
+		patchFile:            "patches: core:personas/base\nprompt: [{include: fragments/extra.md}]\n",
+		"fragments/extra.md": "Extra.\n",
+	})
+	sf := session(t, with("{capabilities: [review], prompt: [{include: ./focus.md}]}"))
+	writeFile(t, filepath.Join(filepath.Dir(sf), "focus.md"), "Focus.\n")
+	team, err := f.env.Team("", sf, vars())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := member(t, team, lead)
+	type src struct{ lib, path, version string }
+	want := []src{
+		{libCore, "personas/base.yaml", version.Version},
+		{libProject, patchFile, ""},
+		{libCore, "personas/lead.yaml", version.Version},
+		{libCore, "teams/default.yaml", version.Version},
+		{"", "session.yaml", ""},
+		{libCore, "fragments/base.md", version.Version},
+		{libProject, "fragments/extra.md", ""},
+		{libCore, "fragments/lead.md", version.Version},
+		{"", "focus.md", ""},
+		{libExt, "capabilities/review.yaml", extCommit},
+	}
+	got := make([]src, 0, len(m.Sources))
+	for _, s := range m.Sources {
+		got = append(got, src{s.Library, s.Path, s.Version})
+		data, err := os.ReadFile(s.Abs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(data)
+		if s.SHA256 != hex.EncodeToString(sum[:]) {
+			t.Errorf("%s: SHA256 = %s", s.Abs, s.SHA256)
+		}
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Sources =\n%v\nwant\n%v", got, want)
+	}
+	if n := len(team.Sources); n != 2 || team.Sources[1].Abs != sf {
+		t.Errorf("team Sources = %+v, want the team file and the session file", team.Sources)
+	}
+}
+
+func TestTeamsListsBuildableTeams(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, map[string]string{
+		teamTFile:     "name: t\nmembers:\n  solo: {persona: \"ext:personas/tester\"}\n",
+		teamPatchFile: "patches: core:teams/default\n",
+		"teams/x.txt": "not a team\n",
+	})
+	want := []string{"core:teams/default", "ext:teams/cycle", pairTeam, teamT}
+	if got := f.env.Teams(); !reflect.DeepEqual(got, want) {
+		t.Errorf("Teams = %v, want %v", got, want)
+	}
+}
+
+func TestResultIsNotShared(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, nil)
+	a := build(t, f, "", "")
+	sub(t, member(t, a, lead).Persona, "model")["name"] = changed
+	a.Herdr["shell"] = changed
+	b := build(t, f, "", "")
+	if sub(t, member(t, b, lead).Persona, "model")["name"] != "opus" || b.Herdr["shell"] == changed {
+		t.Error("a second Team call sees a change to the first result")
+	}
+}
+
+func TestNilAndZero(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, nil)
+	tests := []struct {
+		name string
+		env  *resolve.Env
+	}{
+		{"nil env", nil},
+		{"zero env", &resolve.Env{}},
+		{"no libs", resolve.NewEnv(f.env.Project, nil, nil)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := tt.env.Team("", "", vars())
+			if !errors.Is(err, resolve.ErrNilArgument) {
+				t.Errorf("Team err = %v, want ErrNilArgument", err)
+			}
+			if got := tt.env.Teams(); got != nil {
+				t.Errorf("Teams = %v, want nil", got)
+			}
+		})
+	}
+	_, err := resolve.Open(context.Background(), nil, nil, t.TempDir())
+	if !errors.Is(err, resolve.ErrNilArgument) {
+		t.Errorf("Open err = %v, want ErrNilArgument", err)
+	}
+}
+
+func TestOpen(t *testing.T) {
+	t.Parallel()
+	url, commit := testutil.GitRepo(t, filepath.Join("testdata", libExt))
+	hash, err := library.CoreHash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	core := project.CoreLock{Version: version.Version, ContentHash: hash}
+	locked := []project.LockedLib{{Name: libExt, Git: url, Ref: "main", Kind: "branch", Commit: commit}}
+	tests := []struct {
+		name string
+		lock *project.Lock
+		err  error
+	}{
+		{"locked", &project.Lock{Core: core, Libraries: locked}, nil},
+		{"stale", &project.Lock{Core: core}, project.ErrStaleLock},
+		{
+			"core changed",
+			&project.Lock{Core: project.CoreLock{Version: "0.0.0", ContentHash: "sha256:00"}, Libraries: locked},
+			project.ErrCoreChanged,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			root := t.TempDir()
+			dir := filepath.Join(root, project.DirName)
+			writeFile(t, filepath.Join(dir, "personas", "own.yaml"), "extends: \"ext:personas/tester\"\n")
+			p := &project.Project{
+				Root: root, Dir: dir,
+				Libraries: []project.LibSpec{{Name: libExt, Git: url, Ref: "main"}},
+			}
+			env, err := resolve.Open(context.Background(), p, tt.lock, t.TempDir())
+			if tt.err != nil {
+				if !errors.Is(err, tt.err) {
+					t.Fatalf("err = %v, want %v", err, tt.err)
+				}
+				return
+			}
+			checkOpened(t, env, commit)
+		})
+	}
+}
+
+// checkOpened checks an environment that Open returned for the ext fixture
+// at commit.
+func checkOpened(t *testing.T, env *resolve.Env, commit string) {
+	t.Helper()
+	if env == nil {
+		t.Fatal("Open returned no environment")
+	}
+	if got := env.Libs.Names(); !reflect.DeepEqual(got, []string{libCore, libExt, libProject}) {
+		t.Errorf("libraries = %v", got)
+	}
+	team, err := env.Team(pairTeam, session(t, "members:\n  own: {persona: own}\n"), vars())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := memberNames(team); !reflect.DeepEqual(got, []string{lead, "own", "tester"}) {
+		t.Errorf("members = %v", got)
+	}
+	if v := member(t, team, "tester").Sources[1]; v.Library != libExt || v.Version != commit {
+		t.Errorf("tester source = %+v, want ext at %s", v, commit)
+	}
+}

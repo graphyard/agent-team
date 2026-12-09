@@ -1,0 +1,3 @@
+extends: core:personas/base
+prompt:
+  - include: fragments/tester.md
