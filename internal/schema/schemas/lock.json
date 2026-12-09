@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-team.invalid/schemas/lock.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"type": "integer", "minimum": 1},
+    "core": {
+      "type": "object",
+      "required": ["version", "content_hash"],
+      "additionalProperties": false,
+      "properties": {
+        "version": {"type": "string", "minLength": 1},
+        "content_hash": {"type": "string", "minLength": 1}
+      }
+    },
+    "libraries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "git", "ref", "kind", "commit"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"},
+          "git": {"type": "string", "minLength": 1},
+          "ref": {"type": "string", "minLength": 1},
+          "kind": {"enum": ["tag", "branch", "commit"]},
+          "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
+        }
+      }
+    }
+  }
+}

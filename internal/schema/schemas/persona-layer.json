@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-team.invalid/schemas/persona-layer.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "extends": {"type": ["string", "null"]},
+    "patches": {"type": ["string", "null"]},
+    "prompt_mode": {"enum": ["replace", null]},
+    "provider": {"enum": ["claude", null]},
+    "model": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": ["string", "null"]},
+        "effort": {"enum": ["low", "medium", "high", "xhigh", "max", null]},
+        "fallback": {"type": ["string", "null"]}
+      }
+    },
+    "permission_mode": {"enum": ["acceptEdits", "auto", "bypassPermissions", "manual", "dontAsk", "plan", null]},
+    "tools": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "allow": {"type": ["array", "null"], "items": {"type": "string"}},
+        "deny": {"type": ["array", "null"], "items": {"type": "string"}}
+      }
+    },
+    "capabilities": {"type": ["array", "null"], "items": {"type": "string"}},
+    "prompt": {"type": ["array", "null"], "items": {"$ref": "#/$defs/promptItem"}},
+    "workdir": {"type": ["string", "null"]},
+    "add_dirs": {"type": ["array", "null"], "items": {"type": "string"}},
+    "budget_usd": {"type": ["number", "null"], "exclusiveMinimum": 0},
+    "env": {"type": ["object", "null"], "additionalProperties": {"type": ["string", "null"]}},
+    "herdr": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "ready": {"type": ["string", "null"]},
+        "submit": {"type": ["string", "null"]},
+        "stop": {"type": ["string", "null"]},
+        "paste_gap_ms": {"type": ["integer", "null"], "minimum": 0},
+        "labels": {"type": ["object", "null"], "additionalProperties": {"type": ["string", "null"]}},
+        "outlive_parent": {"type": ["boolean", "null"]},
+        "notify": {"type": ["boolean", "null"]},
+        "keep": {"type": ["boolean", "null"]},
+        "timeout": {"type": ["integer", "null"], "minimum": 0}
+      }
+    }
+  },
+  "$defs": {
+    "promptItem": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "include": {"type": "string"},
+        "text": {"type": "string"}
+      }
+    }
+  }
+}

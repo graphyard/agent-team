@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-team.invalid/schemas/persona.json",
+  "type": "object",
+  "required": ["permission_mode"],
+  "additionalProperties": false,
+  "properties": {
+    "provider": {"enum": ["claude"]},
+    "model": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "effort": {"enum": ["low", "medium", "high", "xhigh", "max"]},
+        "fallback": {"type": "string"}
+      }
+    },
+    "permission_mode": {"enum": ["acceptEdits", "auto", "bypassPermissions", "manual", "dontAsk", "plan"]},
+    "tools": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allow": {"type": "array", "items": {"type": "string"}},
+        "deny": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "capabilities": {"type": "array", "items": {"type": "string"}},
+    "prompt": {"type": "array", "items": {"$ref": "persona-layer.json#/$defs/promptItem"}},
+    "workdir": {"type": "string"},
+    "add_dirs": {"type": "array", "items": {"type": "string"}},
+    "budget_usd": {"type": "number", "exclusiveMinimum": 0},
+    "env": {"type": "object", "additionalProperties": {"type": "string"}},
+    "herdr": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ready": {"type": "string"},
+        "submit": {"type": "string"},
+        "stop": {"type": "string"},
+        "paste_gap_ms": {"type": "integer", "minimum": 0},
+        "labels": {"type": "object", "additionalProperties": {"type": "string"}},
+        "outlive_parent": {"type": "boolean"},
+        "notify": {"type": "boolean"},
+        "keep": {"type": "boolean"},
+        "timeout": {"type": "integer", "minimum": 0}
+      }
+    }
+  }
+}
