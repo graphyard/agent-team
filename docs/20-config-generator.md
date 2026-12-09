@@ -8,7 +8,8 @@
 > and reading, writing and checking `agent-team.lock` (`internal/project`),
 > git ref resolution and the library cache (`internal/gitcache`),
 > `lock`, `update` and the `requires:` check (`internal/locking`),
-> and persona and team resolution (`internal/resolve`).
+> persona and team resolution (`internal/resolve`), and the Claude provider
+> mapping (`internal/claude`).
 > Not yet: each other command, build.
 
 Date: 2026-12-09. Approved.
