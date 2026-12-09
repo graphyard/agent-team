@@ -41,6 +41,26 @@ func (e *PluginCollisionError) Error() string {
 // Unwrap returns [ErrPluginCollision].
 func (*PluginCollisionError) Unwrap() error { return ErrPluginCollision }
 
+// ErrBadValue matches the [*ValueError] that [Map] returns.
+var ErrBadValue = errors.New("bad persona value")
+
+// ValueError reports a persona value that has the wrong type or is missing
+// where Claude needs it. It matches [ErrBadValue]. A *ValueError is safe for
+// concurrent reads.
+type ValueError struct {
+	Member string // Member is the member name.
+	Key    string // Key is the dotted persona key, such as "tools.deny".
+	Want   string // Want describes the expected value.
+}
+
+// Error returns "member <member>: persona <key> must be <want>".
+func (e *ValueError) Error() string {
+	return fmt.Sprintf("member %s: persona %s must be %s", e.Member, e.Key, e.Want)
+}
+
+// Unwrap returns [ErrBadValue].
+func (*ValueError) Unwrap() error { return ErrBadValue }
+
 // Output is the Claude Code input of one member. Args excludes the program
 // name. Plugins maps a destination folder name to its source folder. An
 // Output is safe for concurrent reads.
@@ -56,17 +76,20 @@ type Output struct {
 // Map builds the [Output] of member m. memberDir is the absolute folder
 // machines/<machine>/<member>; the Args name files below it. A nil m is
 // treated as an empty member. Map returns a [*PluginCollisionError] when two
-// plugin folders share a base name, and an error when a persona value has
-// the wrong type. Safe for concurrent use if the caller does not change m.
+// plugin folders share a base name, and a [*ValueError] when a
+// persona value read here has the wrong type or permission_mode is missing
+// or empty. Safe for concurrent use if the caller does not change m.
 func Map(m *resolve.Member, memberDir string) (*Output, error) {
 	if m == nil {
 		m = &resolve.Member{}
 	}
-	p := m.Persona
-	model := as[map[string]any](p["model"])
-	tools := as[map[string]any](p["tools"])
-	allow, deny := strList(tools["allow"]), strList(tools["deny"])
-	mode := as[string](p["permission_mode"])
+	pv, err := readPersona(m)
+	if err != nil {
+		return nil, err
+	}
+	allow, deny, mode := pv.allow, pv.deny, pv.mode
+	modelName, effort, fallback := pv.modelName, pv.effort, pv.fallback
+	addDirs, budget, hasBudget, env := pv.addDirs, pv.budget, pv.hasBudget, pv.env
 
 	plugins := make(map[string]string, len(m.Plugins))
 	for _, src := range m.Plugins {
@@ -85,9 +108,9 @@ func Map(m *resolve.Member, memberDir string) (*Output, error) {
 		}
 	}
 	flag("--name", m.Name)
-	flag("--model", as[string](model["name"]))
-	flag("--effort", as[string](model["effort"]))
-	flag("--fallback-model", as[string](model["fallback"]))
+	flag("--model", modelName)
+	flag("--effort", effort)
+	flag("--fallback-model", fallback)
 	flag("--permission-mode", mode)
 	args = append(args, "--setting-sources", "project,local")
 	flag("--settings", filepath.Join(cdir, "settings.json"))
@@ -99,11 +122,11 @@ func Map(m *resolve.Member, memberDir string) (*Output, error) {
 	for _, name := range slices.Sorted(maps.Keys(plugins)) {
 		flag("--plugin-dir", filepath.Join(cdir, "plugins", name))
 	}
-	for _, d := range strList(p["add_dirs"]) {
+	for _, d := range addDirs {
 		flag("--add-dir", d)
 	}
-	if b, ok := number(p["budget_usd"]); ok {
-		flag("--max-budget-usd", strconv.FormatFloat(b, 'f', -1, bitSize))
+	if hasBudget {
+		flag("--max-budget-usd", strconv.FormatFloat(budget, 'f', -1, bitSize))
 	}
 
 	settings, err := json.MarshalIndent(map[string]any{"permissions": map[string]any{
@@ -115,14 +138,6 @@ func Map(m *resolve.Member, memberDir string) (*Output, error) {
 		return nil, fmt.Errorf("encode settings: %w", err)
 	}
 
-	env := map[string]string{}
-	if e, ok := p["env"].(map[string]any); ok {
-		for k, v := range e {
-			if s, ok := v.(string); ok {
-				env[k] = s
-			}
-		}
-	}
 	env["DISABLE_AUTOUPDATER"] = "1"
 
 	return &Output{
@@ -135,43 +150,117 @@ func Map(m *resolve.Member, memberDir string) (*Output, error) {
 	}, nil
 }
 
-// as returns v as a T, or the zero T when v has another type.
-//
-//nolint:ireturn // generic type assertion helper; T is a concrete type at each call.
-func as[T any](v any) T {
-	if t, ok := v.(T); ok {
-		return t
-	}
-	var zero T
-	return zero
+// persona holds the persona values that Map reads.
+type persona struct {
+	modelName, effort, fallback string
+	allow, deny                 []string
+	mode                        string
+	addDirs                     []string
+	budget                      float64
+	hasBudget                   bool
+	env                         map[string]string
 }
 
-func nonNil(s []string) []string {
-	if s == nil {
-		return []string{}
+// readPersona reads and type-checks the persona values of m.
+func readPersona(m *resolve.Member) (*persona, error) {
+	p := m.Persona
+	r := &reader{member: m.Name}
+	var v persona
+	model := r.obj(p, "", "model")
+	tools := r.obj(p, "", "tools")
+	v.allow, v.deny = r.list(tools, "tools.", "allow"), r.list(tools, "tools.", "deny")
+	v.mode = r.str(p, "", "permission_mode")
+	if v.mode == "" {
+		r.fail("permission_mode", "a non-empty string")
+	}
+	v.modelName = r.str(model, "model.", "name")
+	v.effort = r.str(model, "model.", "effort")
+	v.fallback = r.str(model, "model.", "fallback")
+	v.addDirs = r.list(p, "", "add_dirs")
+	v.budget, v.hasBudget = r.number(p, "", "budget_usd")
+	v.env = map[string]string{}
+	for k, e := range r.obj(p, "", "env") {
+		if e == nil {
+			continue
+		}
+		s, ok := e.(string)
+		if !ok {
+			r.fail("env."+k, "a string")
+		}
+		v.env[k] = s
+	}
+	if r.err != nil {
+		return nil, r.err
+	}
+	return &v, nil
+}
+
+// reader reads persona values and keeps the first type error.
+type reader struct {
+	member string
+	err    error
+}
+
+func (r *reader) fail(key, want string) {
+	if r.err == nil {
+		r.err = &ValueError{Member: r.member, Key: key, Want: want}
+	}
+}
+
+// obj returns the map at key in parent; nil when absent.
+func (r *reader) obj(parent map[string]any, path, key string) map[string]any {
+	v := parent[key]
+	if v == nil {
+		return nil
+	}
+	o, ok := v.(map[string]any)
+	if !ok {
+		r.fail(path+key, "a mapping")
+	}
+	return o
+}
+
+// str returns the string at key in parent; empty when absent.
+func (r *reader) str(parent map[string]any, path, key string) string {
+	v := parent[key]
+	if v == nil {
+		return ""
+	}
+	s, ok := v.(string)
+	if !ok {
+		r.fail(path+key, "a string")
 	}
 	return s
 }
 
-// strList reads a list of strings that decoded as []string or []any.
-func strList(v any) []string {
-	switch l := v.(type) {
+// list returns the list of strings at key in parent; nil when absent.
+func (r *reader) list(parent map[string]any, path, key string) []string {
+	switch l := parent[key].(type) {
+	case nil:
+		return nil
 	case []string:
 		return slices.Clone(l)
 	case []any:
 		out := make([]string, 0, len(l))
 		for _, e := range l {
-			if s, ok := e.(string); ok {
-				out = append(out, s)
+			s, ok := e.(string)
+			if !ok {
+				r.fail(path+key, "a list of strings")
+				return nil
 			}
+			out = append(out, s)
 		}
 		return out
 	}
+	r.fail(path+key, "a list of strings")
 	return nil
 }
 
-func number(v any) (float64, bool) {
-	switch n := v.(type) {
+// number returns the number at key in parent and whether it is set.
+func (r *reader) number(parent map[string]any, path, key string) (float64, bool) {
+	switch n := parent[key].(type) {
+	case nil:
+		return 0, false
 	case int:
 		return float64(n), true
 	case int64:
@@ -179,5 +268,13 @@ func number(v any) (float64, bool) {
 	case float64:
 		return n, true
 	}
+	r.fail(path+key, "a number")
 	return 0, false
+}
+
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
 }

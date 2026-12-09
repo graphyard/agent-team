@@ -6,6 +6,7 @@ package claude_test
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/claude"
@@ -13,6 +14,13 @@ import (
 )
 
 const (
+	keyAllow  = "allow"
+	keyModel  = "model"
+	keyName   = "name"
+	keyMode   = "permission_mode"
+	keyDirs   = "add_dirs"
+	toolRead  = "Read"
+	toolFetch = "WebFetch"
 	dir       = "/t/machines/local/dev"
 	memberID  = "dev"
 	modelOpus = "opus"
@@ -23,14 +31,14 @@ func full() *resolve.Member {
 		Name:   memberID,
 		Prompt: "be good\n",
 		Persona: map[string]any{
-			"provider":        "claude",
-			"model":           map[string]any{"name": modelOpus, "effort": "high", "fallback": "sonnet"},
-			"permission_mode": "acceptEdits",
+			"provider": "claude",
+			keyModel:   map[string]any{keyName: modelOpus, "effort": "high", "fallback": "sonnet"},
+			keyMode:    "acceptEdits",
 			"tools": map[string]any{
-				"allow": []any{"Read", "Bash(git:*)"},
-				"deny":  []any{"WebFetch"},
+				keyAllow: []any{toolRead, "Bash(git:*)"},
+				"deny":   []any{toolFetch},
 			},
-			"add_dirs":   []any{"/a", "/b"},
+			keyDirs:      []any{"/a", "/b"},
 			"budget_usd": 2.5,
 			"env":        map[string]any{"FOO": "bar"},
 		},
@@ -77,14 +85,14 @@ func TestArgsMinimalPersona(t *testing.T) {
 	t.Parallel()
 	m := &resolve.Member{Name: memberID, Persona: map[string]any{
 		"model":           map[string]any{"name": modelOpus},
-		"permission_mode": "default",
+		"permission_mode": "manual",
 	}}
 	out, err := claude.Map(m, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []string{
-		"--name", memberID, "--model", modelOpus, "--permission-mode", "default",
+		"--name", memberID, "--model", modelOpus, "--permission-mode", "manual",
 		"--setting-sources", "project,local",
 		"--settings", dir + "/claude/settings.json",
 		"--strict-mcp-config",
@@ -94,7 +102,7 @@ func TestArgsMinimalPersona(t *testing.T) {
 	if !slices.Equal(out.Args, want) {
 		t.Errorf("args\n got %q\nwant %q", out.Args, want)
 	}
-	const wantSettings = "{\n  \"permissions\": {\n    \"allow\": [],\n    \"defaultMode\": \"default\",\n" +
+	const wantSettings = "{\n  \"permissions\": {\n    \"allow\": [],\n    \"defaultMode\": \"manual\",\n" +
 		"    \"deny\": []\n  }\n}\n"
 	if string(out.Settings) != wantSettings {
 		t.Errorf("settings = %q", out.Settings)
@@ -197,5 +205,57 @@ func TestPluginNameCollision(t *testing.T) {
 	}
 	if err.Error() != "plugins /x/p and /y/p both named p" {
 		t.Errorf("msg = %q", err.Error())
+	}
+}
+
+func TestBadValues(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, key string
+		val       any
+	}{
+		{"deny element", "tools.deny", map[string]any{keyAllow: []any{toolRead}, "deny": []any{toolFetch, 3}}},
+		{"allow type", "tools.allow", map[string]any{keyAllow: toolRead}},
+		{"tools type", "tools", "x"},
+		{"model type", "model", 5},
+		{"model name", "model.name", map[string]any{keyName: 5}},
+		{"model effort", "model.effort", map[string]any{keyName: "o", "effort": true}},
+		{"model fallback", "model.fallback", map[string]any{keyName: "o", "fallback": 1}},
+		{keyDirs, keyDirs, []any{"/a", 1}},
+		{"budget", "budget_usd", "5"},
+		{"env type", "env", []any{"A"}},
+		{"env value", "env.A", map[string]any{"A": 1}},
+		{"mode type", keyMode, 4},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			m := full()
+			field := tc.key
+			if i := strings.IndexByte(field, '.'); i >= 0 {
+				field = field[:i]
+			}
+			m.Persona[field] = tc.val
+			checkBad(t, m, tc.key)
+		})
+	}
+	for _, mode := range []any{nil, ""} {
+		m := full()
+		m.Persona[keyMode] = mode
+		checkBad(t, m, keyMode)
+	}
+	m := full()
+	delete(m.Persona, keyMode)
+	checkBad(t, m, keyMode)
+}
+
+func checkBad(t *testing.T, m *resolve.Member, key string) {
+	t.Helper()
+	out, err := claude.Map(m, dir)
+	if out != nil || !errors.Is(err, claude.ErrBadValue) {
+		t.Fatalf("out = %v, err = %v", out, err)
+	}
+	var ve *claude.ValueError
+	if !errors.As(err, &ve) || ve.Key != key || ve.Member != memberID {
+		t.Fatalf("err = %v, want key %s", err, key)
 	}
 }
