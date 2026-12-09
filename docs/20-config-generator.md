@@ -223,7 +223,7 @@ of scope for the first version.
 extends: core:personas/reviewer
 provider: claude
 model: { name: opus, effort: high, fallback: sonnet }
-permission_mode: default        # required after merging; no provider default is trusted
+permission_mode: manual         # required after merging; no provider default is trusted
 tools:
   allow: [Read, Grep, Glob]
   deny: [Bash, Agent]           # Agent = Claude's own subagents

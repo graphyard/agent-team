@@ -5,12 +5,14 @@ package schema_test
 
 import (
 	"errors"
+	"io/fs"
 	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
 
 	"github.com/graphyard/agent-team/internal/schema"
+	corelib "github.com/graphyard/agent-team/library"
 )
 
 func decode(t *testing.T, src string) any {
@@ -164,5 +166,34 @@ func TestValidateUnencodableDocument(t *testing.T) {
 	err := schema.Validate(schema.Team, "t.yaml", make(chan int))
 	if err == nil || !strings.HasPrefix(err.Error(), "t.yaml: ") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestCoreLibraryValidates(t *testing.T) {
+	t.Parallel()
+
+	files := map[string]schema.Kind{"library.yaml": schema.Library}
+	for dir, kind := range map[string]schema.Kind{"personas": schema.PersonaLayer, "teams": schema.TeamLayer} {
+		entries, err := fs.ReadDir(corelib.FS, dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entries {
+			files[dir+"/"+e.Name()] = kind
+		}
+	}
+	for name, kind := range files {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			data, err := fs.ReadFile(corelib.FS, name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = schema.Validate(kind, name, decode(t, string(data)))
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }
