@@ -5,7 +5,8 @@
 > the schema versions and the JSON Schemas of the input formats, the generic
 > layered merge (`internal/merge`), and library refs, library loading, include
 > paths and the core library cache (`internal/library`), and reading `project.yaml`
-> and reading, writing and checking `agent-team.lock` (`internal/project`).
+> and reading, writing and checking `agent-team.lock` (`internal/project`),
+> and git ref resolution and the library cache (`internal/gitcache`).
 > Not yet: each other command, persona and team resolution, locking, build.
 
 Date: 2026-12-09. Approved.
