@@ -47,6 +47,7 @@ Write an ADR for each significant change. The criteria are in
 | `internal/locking` | `docs/20-config-generator.md` (sections 7.2, 10) |
 | `internal/project` | `docs/20-config-generator.md` (section 7.2) |
 | `internal/resolve` | `docs/20-config-generator.md` (sections 7.3–7.6, 8) |
+| `internal/claude` | `docs/20-config-generator.md` (section 9.1) |
 | `internal/schema` | `docs/20-config-generator.md` (section 7) |
 | `library` | `docs/20-config-generator.md` (sections 7.3, 7.4) |
 | `internal/testutil`, `internal/tools` | `docs/80-development/10-static-analysis.md` |
