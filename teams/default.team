@@ -1,6 +1,0 @@
-# One agent per line: <name> <provider> [agent args...]
-# name:     [a-z][a-z0-9_-]{0,31}, unique in the herdr server
-# provider: a file in providers/ (without .sh)
-# args:     extra arguments passed to the agent CLI
-lead     claude
-reviewer claude

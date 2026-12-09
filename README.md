@@ -1,59 +1,51 @@
 # agent-team
 
-Start a team of coding agents in [herdr](https://github.com/ogulcancelik/herdr).
-Each agent runs in its own pane in a new herdr workspace. Claude Code is the
-only provider today. The provider layer exists so that other agents (Codex,
-Gemini, OpenCode, ...) can be added later.
+agent-team generates the configuration for a team of coding agents that runs
+on [herdr](https://github.com/ogulcancelik/herdr) v2. A team is built from
+personas in libraries (git repositories), a project layer and an optional
+session file. `agent-team build` writes a session folder with the herdr
+config, one launch script for each member and `manifest.json`. Claude Code is
+the only provider today.
 
-## Requirements
+The design is in [docs/20-config-generator.md](docs/20-config-generator.md).
 
-- [herdr](https://herdr.dev/docs/install/) 0.9 or later
-- `jq`
-- The CLI for each provider in your team (for example `claude`)
-
-## Usage
-
-Run these commands from inside herdr, in the project the team works on:
+## Install
 
 ```bash
-bin/agent-team doctor          # check that the tools are installed
-bin/agent-team up              # start teams/default.team in $PWD
-bin/agent-team up --team mine --cwd ~/src/project --label project
+go install ./cmd/agent-team
 ```
 
-`up` creates a workspace, splits one pane for each agent, and starts each
-agent with `herdr agent start`. You can then talk to an agent by name, for
-example `herdr agent prompt reviewer "Review the current diff" --wait`.
+## Commands
 
-## Teams
+Run the commands from inside the project, or from a folder below it.
 
-A team file is in `teams/<name>.team`. Each line names one agent:
+| Command | What it does |
+|---|---|
+| `agent-team lock` | Resolves new or changed library refs (and a changed core) to commits, checks `requires:`, and writes `agent-team.lock`. Locked entries that did not change are kept. |
+| `agent-team update [name...]` | Re-resolves the named libraries (all if none), writes the lock file, then validates every team |
+| `agent-team fetch` | Makes sure each locked commit is in the cache |
+| `agent-team validate [--team T]` | Merges and checks the schema without writing a session |
+| `agent-team build [--team T] [--session-file F] [--id ID]` | Fetches, writes the session folder and prints its path |
+| `agent-team explain [--team T] --member M` | Prints the merged persona and the source of each value |
+| `agent-team version` | Prints the version |
+
+Libraries are cached in `~/.cache/agent-team/libs/`. A commit that is in the
+cache needs no network access. A build never fetches a ref that is not in the
+lock file. Run `update` to move a locked library, or `lock` after you change
+`project.yaml`.
+
+## Project layout
 
 ```text
-<name> <provider> [agent args...]
+<project>/.agent-team/
+  project.yaml            # libraries to use, default team
+  agent-team.lock         # generated: exact commit for each library
+  personas/ teams/ fragments/ capabilities/ plugins/   # project layer
+  sessions/               # generated output
 ```
 
-- `name` must match `[a-z][a-z0-9_-]{0,31}` and be unique in the herdr server.
-- `provider` is a file in `providers/`, without `.sh`.
-- Extra arguments go to the agent CLI, for example `reviewer claude --model opus`.
+Add `.agent-team/sessions/` to the `.gitignore` of the project.
 
-## Providers
+## Development
 
-A provider is a shell file in `providers/` that sets three variables:
-
-| Variable        | Meaning                                          |
-|-----------------|--------------------------------------------------|
-| `PROVIDER_KIND` | herdr agent kind for `herdr agent start --kind`  |
-| `PROVIDER_CLI`  | executable that must be on `PATH`                |
-| `PROVIDER_ARGS` | default arguments for the agent CLI (bash array) |
-
-To add a provider, copy `providers/claude.sh` and change the values. The
-herdr CLI reference lists the supported kinds.
-
-## Agent control of herdr
-
-To let agents start and prompt each other, install the herdr skill:
-
-```bash
-npx skills add herdrdev/herdr --skill herdr -g
-```
+See [CLAUDE.md](CLAUDE.md) for the build, lint and test commands.

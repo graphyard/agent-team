@@ -5,58 +5,397 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	corelib "github.com/graphyard/agent-team/library"
 
+	"github.com/graphyard/agent-team/internal/gitcache"
+	"github.com/graphyard/agent-team/internal/project"
+	"github.com/graphyard/agent-team/internal/testutil"
 	"github.com/graphyard/agent-team/internal/version"
 )
 
-func wantCommands() []string {
-	return []string{"lock", "update", "fetch", "validate", "build", "explain"}
+const (
+	memberFlag = "--member"
+	teamFlag   = "--team"
+	usageHead  = "usage: agent-team"
+	bogus      = "bogus"
+	extra      = "extra"
+	noLock     = "no agent-team.lock; run agent-team lock"
+)
+
+const (
+	dirPerm  = 0o750
+	filePerm = 0o600
+)
+
+const extLibrary = "name: ext\nschema: 1\nversion: 1.0.0\n"
+
+const extPersona = "extends: core:personas/base\nprompt: []\nmodel: {name: sonnet, effort: medium}\n"
+
+const projectTeam = "name: dev\nmembers:\n  tester: {persona: ext:personas/tester}\n"
+
+// fixture is a project with one extension library in a git repository.
+type fixture struct {
+	root, cache, url string
 }
 
-func TestRunNoArgsPrintsUsage(t *testing.T) {
-	t.Parallel()
-	var out, errb bytes.Buffer
-	if code := run(nil, &out, &errb); code != 2 {
-		t.Fatalf("code=%d", code)
+// newFixture creates a project that locks the library ext at ref.
+func newFixture(t *testing.T, ref string) fixture {
+	t.Helper()
+	src := t.TempDir()
+	write(t, filepath.Join(src, "library.yaml"), extLibrary)
+	write(t, filepath.Join(src, "personas", "tester.yaml"), extPersona)
+	url, _ := testutil.GitRepo(t, src)
+	if ref != "main" {
+		testutil.Tag(t, url, ref)
 	}
-	for _, c := range wantCommands() {
-		if !strings.Contains(errb.String(), c) {
-			t.Errorf("usage missing %q", c)
-		}
+	root := t.TempDir()
+	write(t, filepath.Join(root, project.DirName, "project.yaml"),
+		"libraries:\n  - {name: ext, git: \""+url+"\", ref: "+ref+"}\n")
+	write(t, filepath.Join(root, project.DirName, "teams", "dev.yaml"), projectTeam)
+	return fixture{root: root, cache: t.TempDir(), url: url}
+}
+
+func write(t *testing.T, path, content string) {
+	t.Helper()
+	err := os.MkdirAll(filepath.Dir(path), dirPerm)
+	if err == nil {
+		err = os.WriteFile(path, []byte(content), filePerm)
+	}
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 
-func TestRunUnknownCommandPrintsUsage(t *testing.T) {
+// result is the outcome of a command.
+type result struct {
+	code           int
+	stdout, stderr string
+}
+
+// exec runs args in the fixture.
+func (f fixture) exec(args ...string) result {
+	return f.execCtx(context.Background(), args...)
+}
+
+func (f fixture) execCtx(ctx context.Context, args ...string) result {
+	var out, errb bytes.Buffer
+	code := run(ctx, args, &out, &errb, environment{dir: f.root, cacheDir: f.cache})
+	return result{code, out.String(), errb.String()}
+}
+
+// mustOK runs args and fails t unless the command succeeds without stderr output.
+func (f fixture) mustOK(t *testing.T, args ...string) string {
+	t.Helper()
+	r := f.exec(args...)
+	if r.code != 0 || r.stderr != "" {
+		t.Fatalf("%v: code=%d stderr=%q", args, r.code, r.stderr)
+	}
+	return r.stdout
+}
+
+func TestUsage(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		args []string
+		want []string
+	}{
+		{"no arguments", nil, []string{
+			usageHead, nameLock, "update [name...]", nameFetch, "validate [--team T]",
+			"build [--team T] [--session-file F] [--id ID]", "explain [--team T] --member M", nameVersion,
+		}},
+		{"unknown command", []string{bogus}, []string{`unknown command "bogus"`, usageHead, nameBuild}},
+		{"version with argument", []string{nameVersion, extra}, []string{nameVersion, usageHead}},
+		{"lock with argument", []string{nameLock, extra}, []string{nameLock}},
+		{"fetch with argument", []string{nameFetch, extra}, []string{nameFetch}},
+		{"validate with argument", []string{nameValidate, extra}, []string{nameValidate}},
+		{"build with argument", []string{nameBuild, extra}, []string{nameBuild}},
+		{"unknown flag", []string{nameBuild, "--bogus"}, []string{bogus, "build [--team T]"}},
+		{"explain without member", []string{nameExplain}, []string{memberFlag}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var out, errb bytes.Buffer
+			code := run(context.Background(), tt.args, &out, &errb, environment{})
+			if code != 2 || out.Len() != 0 {
+				t.Fatalf("code=%d stdout=%q", code, out.String())
+			}
+			for _, w := range tt.want {
+				if !strings.Contains(errb.String(), w) {
+					t.Errorf("stderr %q lacks %q", errb.String(), w)
+				}
+			}
+		})
+	}
+}
+
+func TestUnknownCommandNamedBeforeUsage(t *testing.T) {
 	t.Parallel()
 	var out, errb bytes.Buffer
-	if code := run([]string{"bogus"}, &out, &errb); code != 2 || !strings.Contains(errb.String(), "build") {
-		t.Fatalf("code=%d err=%q", code, errb.String())
+	run(context.Background(), []string{bogus}, &out, &errb, environment{})
+	if !strings.HasPrefix(errb.String(), "agent-team: unknown command \"bogus\"\n") {
+		t.Fatalf("stderr %q", errb.String())
 	}
 }
 
 func TestRunVersion(t *testing.T) {
 	t.Parallel()
 	var out, errb bytes.Buffer
-	if code := run([]string{"version"}, &out, &errb); code != 0 || strings.TrimSpace(out.String()) != version.Version {
-		t.Fatalf("code=%d out=%q", code, out.String())
+	code := run(context.Background(), []string{nameVersion}, &out, &errb, environment{})
+	if code != 0 || strings.TrimSpace(out.String()) != version.Version || errb.Len() != 0 {
+		t.Fatalf("code=%d out=%q err=%q", code, out.String(), errb.String())
 	}
 }
 
-func TestRunKnownCommandsNotImplemented(t *testing.T) {
+func TestCLIErrors(t *testing.T) {
 	t.Parallel()
-	for _, c := range wantCommands() {
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"build without lock", []string{nameBuild}, noLock},
+		{"validate without lock", []string{nameValidate}, noLock},
+		{"update without lock", []string{nameUpdate}, noLock},
+		{"fetch without lock", []string{nameFetch}, noLock},
+		{"explain without lock", []string{nameExplain, memberFlag, "lead"}, noLock},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, "v1")
+			r := f.exec(tt.args...)
+			if r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, tt.want) {
+				t.Fatalf("%+v", r)
+			}
+		})
+	}
+}
+
+func TestCLILockedErrors(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"unknown team", []string{nameValidate, teamFlag, "project:teams/nope"}, "nope"},
+		{"unknown member", []string{nameExplain, teamFlag, "project:teams/dev", memberFlag, "ghost"}, "ghost"},
+		{"unknown library", []string{nameUpdate, "nolib"}, "nolib"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, "v1")
+			f.mustOK(t, nameLock)
+			r := f.exec(tt.args...)
+			if r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, tt.want) {
+				t.Fatalf("%+v", r)
+			}
+		})
+	}
+}
+
+func TestCLIOutsideProject(t *testing.T) {
+	t.Parallel()
+	for _, c := range []string{nameLock, nameUpdate, nameFetch, nameValidate, nameBuild} {
 		t.Run(c, func(t *testing.T) {
 			t.Parallel()
 			var out, errb bytes.Buffer
-			if code := run([]string{c}, &out, &errb); code != 1 || !strings.Contains(errb.String(), "not implemented") {
-				t.Fatalf("code=%d err=%q", code, errb.String())
+			code := run(context.Background(), []string{c}, &out, &errb,
+				environment{dir: t.TempDir(), cacheDir: t.TempDir()})
+			if code != 1 || out.Len() != 0 || !strings.Contains(errb.String(), "no .agent-team/project.yaml found") {
+				t.Fatalf("code=%d stdout=%q stderr=%q", code, out.String(), errb.String())
 			}
 		})
+	}
+}
+
+func TestCLILockThenBuild(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, "v1")
+	f.mustOK(t, nameLock)
+	_, err := os.Stat(filepath.Join(f.root, project.DirName, "agent-team.lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := f.mustOK(t, nameBuild, teamFlag, "project:teams/dev")
+	dir := strings.TrimSpace(out)
+	_, err = os.Stat(filepath.Join(dir, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCLIBuildID(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, "v1")
+	f.mustOK(t, nameLock)
+	out := f.mustOK(t, nameBuild, "--id", "mine")
+	want := filepath.Join(f.root, project.DirName, "sessions", "mine") + "\n"
+	if out != want {
+		t.Fatalf("stdout %q, want %q", out, want)
+	}
+}
+
+func TestCLIBuildSessionFile(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, "v1")
+	f.mustOK(t, nameLock)
+	write(t, filepath.Join(f.root, "s.yaml"), "schema: 1\n")
+	f.mustOK(t, nameBuild, "--id", "sf", "--session-file", "s.yaml")
+}
+
+func TestCLIBuildCanceledCleansUp(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, "v1")
+	f.mustOK(t, nameLock)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	r := f.execCtx(ctx, nameBuild, "--id", "x")
+	if r.code != 1 || r.stdout != "" || r.stderr == "" {
+		t.Fatalf("%+v", r)
+	}
+	entries, err := os.ReadDir(filepath.Join(f.root, project.DirName, "sessions"))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("left %v", entries)
+	}
+}
+
+func TestCLIValidate(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"default team", []string{nameValidate}, "ok core:teams/default\n"},
+		{"project team", []string{nameValidate, teamFlag, "project:teams/dev"}, "ok project:teams/dev\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, "v1")
+			f.mustOK(t, nameLock)
+			if out := f.mustOK(t, tt.args...); out != tt.want {
+				t.Fatalf("stdout %q, want %q", out, tt.want)
+			}
+		})
+	}
+}
+
+func TestCLIExplain(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, "v1")
+	f.mustOK(t, nameLock)
+	out := f.mustOK(t, nameExplain, teamFlag, "project:teams/dev", memberFlag, "tester")
+	persona, sources, ok := strings.Cut(out, "\n\nsources:\n")
+	if !ok || !strings.Contains(persona, "permission_mode:") {
+		t.Fatalf("stdout %q", out)
+	}
+	for _, w := range []string{"ext:personas/tester.yaml ", "core:personas/base.yaml "} {
+		if !strings.Contains(sources, w) {
+			t.Fatalf("sources %q lack %q", sources, w)
+		}
+	}
+}
+
+func TestCLIFetchRestoresCache(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, "v1")
+	f.mustOK(t, nameLock)
+	p, err := project.Find(f.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := project.ReadLock(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := gitcache.Path(f.cache, l.Libraries[0].Git, l.Libraries[0].Commit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = os.RemoveAll(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.mustOK(t, nameFetch)
+	_, err = os.Stat(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCLIBranchWarning(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{nameLock, []string{nameLock}},
+		{nameUpdate, []string{nameUpdate}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, "main")
+			if tt.name == nameUpdate {
+				f.mustOKIgnoringWarning(t, nameLock)
+			}
+			r := f.exec(tt.args...)
+			if r.code != 0 || r.stdout != "" || !strings.Contains(r.stderr, "branch") {
+				t.Fatalf("%+v", r)
+			}
+		})
+	}
+}
+
+// mustOKIgnoringWarning runs args and fails t unless the command exits 0.
+func (f fixture) mustOKIgnoringWarning(t *testing.T, args ...string) {
+	t.Helper()
+	r := f.exec(args...)
+	if r.code != 0 {
+		t.Fatalf("%v: code=%d stderr=%q", args, r.code, r.stderr)
+	}
+}
+
+func TestCLIUpdateValidatesTeams(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, "main")
+	f.mustOKIgnoringWarning(t, nameLock)
+	p, err := project.Find(f.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := project.ReadLock(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const broken = "extends: core:personas/base\nmodel: [broken\n"
+	testutil.Commit(t, f.url, map[string]string{"personas/tester.yaml": broken})
+	r := f.exec(nameUpdate)
+	if r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, "project:teams/dev: ") {
+		t.Fatalf("%+v", r)
+	}
+	after, err := project.ReadLock(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Libraries[0].Commit == before.Libraries[0].Commit {
+		t.Fatal("lock file not updated")
 	}
 }
 
@@ -74,6 +413,132 @@ func TestCoreLibraryEmbedded(t *testing.T) {
 			_, err := fs.Stat(corelib.FS, p)
 			if err != nil {
 				t.Error(err)
+			}
+		})
+	}
+}
+
+// failWriter fails each write.
+type failWriter struct{}
+
+var errWrite = errors.New("write failed")
+
+func (failWriter) Write([]byte) (int, error) { return 0, errWrite }
+
+func TestWriteFailureExitsOne(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, "v1")
+	f.mustOK(t, nameLock)
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{"version", []string{nameVersion}},
+		{"validate", []string{nameValidate}},
+		{"build", []string{nameBuild, "--id", "w"}},
+		{"explain", []string{nameExplain, memberFlag, "lead"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var errb bytes.Buffer
+			code := run(context.Background(), tt.args, failWriter{}, &errb, environment{dir: f.root, cacheDir: f.cache})
+			if code != 1 {
+				t.Fatalf("code=%d stderr=%q", code, errb.String())
+			}
+		})
+	}
+}
+
+func TestUsageErrorMatches(t *testing.T) {
+	t.Parallel()
+	_, err := specs()[nameFetch].parse([]string{extra})
+	var ue *usageError
+	if !errors.Is(err, errUnexpectedArg) || !errors.As(err, &ue) {
+		t.Fatalf("err=%v", err)
+	}
+}
+
+func TestCorruptLockFails(t *testing.T) {
+	t.Parallel()
+	for _, c := range []string{nameLock, nameUpdate, nameFetch, nameValidate} {
+		t.Run(c, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, "v1")
+			write(t, filepath.Join(f.root, project.DirName, "agent-team.lock"), "{: not yaml")
+			r := f.exec(c)
+			if r.code != 1 || r.stdout != "" || r.stderr == "" {
+				t.Fatalf("%+v", r)
+			}
+		})
+	}
+}
+
+func TestZeroEnvironment(t *testing.T) {
+	// Not parallel: t.Chdir and t.Setenv change the process; the zero environment reads both.
+	f := newFixture(t, "v1")
+	t.Chdir(f.root)
+	t.Setenv("XDG_CACHE_HOME", f.cache)
+	var out, errb bytes.Buffer
+	for _, c := range []string{nameLock, nameValidate} {
+		out.Reset()
+		errb.Reset()
+		code := run(context.Background(), []string{c}, &out, &errb, environment{})
+		if code != 0 || errb.Len() != 0 && c != nameLock {
+			t.Fatalf("%s: code=%d stderr=%q", c, code, errb.String())
+		}
+	}
+	if out.String() != "ok core:teams/default\n" {
+		t.Fatalf("stdout %q", out.String())
+	}
+}
+
+func TestFailureModes(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		setup func(t *testing.T, f fixture)
+		args  []string
+	}{
+		{"lock of unreachable library", func(t *testing.T, f fixture) {
+			t.Helper()
+			write(t, filepath.Join(f.root, project.DirName, "project.yaml"),
+				"libraries:\n  - {name: ext, git: \"file:///nonexistent/repo\", ref: v1}\n")
+		}, []string{nameLock}},
+		{"stale lock on validate", func(t *testing.T, f fixture) {
+			t.Helper()
+			write(t, filepath.Join(f.root, project.DirName, "project.yaml"),
+				"libraries:\n  - {name: ext, git: \""+f.url+"\", ref: v2}\n")
+		}, []string{nameValidate}},
+		{"fetch of removed library", func(t *testing.T, f fixture) {
+			t.Helper()
+			err := os.RemoveAll(strings.TrimPrefix(f.url, "file://"))
+			if err == nil {
+				err = os.RemoveAll(filepath.Join(f.cache, "libs"))
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+		}, []string{nameFetch}},
+		{"update with stale project", func(t *testing.T, f fixture) {
+			t.Helper()
+			err := os.RemoveAll(strings.TrimPrefix(f.url, "file://"))
+			if err != nil {
+				t.Fatal(err)
+			}
+		}, []string{nameUpdate}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, "v1")
+			if tt.name != "lock of unreachable library" {
+				f.mustOK(t, nameLock)
+			}
+			tt.setup(t, f)
+			r := f.exec(tt.args...)
+			if r.code != 1 || r.stdout != "" || r.stderr == "" {
+				t.Fatalf("%+v", r)
 			}
 		})
 	}
