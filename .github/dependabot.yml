@@ -1,0 +1,28 @@
+version: 2
+updates:
+  # When an update bumps golangci-lint in /internal/tools, bump version: in
+  # .custom-gcl.yml in the same change. make modcheck fails until they match.
+  - package-ecosystem: gomod
+    directories:
+      - /
+      - /internal/tools
+      - /internal/tools/actionlint
+    schedule:
+      interval: weekly
+    # Wait 7 days after a release, so that a compromised release can be pulled first.
+    cooldown:
+      default-days: 7
+  - package-ecosystem: npm
+    directory: /internal/tools/mdlint
+    schedule:
+      interval: weekly
+    # Wait 7 days after a release, so that a compromised release can be pulled first.
+    cooldown:
+      default-days: 7
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # Wait 7 days after a release, so that a compromised release can be pulled first.
+    cooldown:
+      default-days: 7

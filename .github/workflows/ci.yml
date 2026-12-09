@@ -1,0 +1,209 @@
+# Advisory CI. The pre-push hook is the enforced gate.
+# The design is in docs/80-development/10-static-analysis.md.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: internal/tools/go.sum
+      - name: Cache the lint binary
+        id: lintcache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: bin
+          key: agent-team-lint-${{ runner.os }}-${{ hashFiles('.custom-gcl.yml', 'internal/tools/go.sum') }}
+      # A restored file is older than the checked-out sources. Without this
+      # step, make rebuilds the binary on each run.
+      - name: Mark the cached lint binary as current
+        if: steps.lintcache.outputs.cache-hit == 'true'
+        run: touch bin/agent-team-lint
+      # lint builds the lint binary. make tools would also install the
+      # markdownlint packages, which only the docs job uses.
+      - run: make fmt-check lint modcheck
+      # The pre-push hook writes a note in refs/notes/tested on a commit that
+      # passed make test on a clean working tree. Each run that the note
+      # records is one line: "tested <tree> <Go version> <GOOS>/<GOARCH>".
+      # The checkout fails when the ref does not exist yet.
+      - name: Check out the tested notes
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/notes/tested
+          path: .tested-notes
+          persist-credentials: false
+      - name: Look for a tested note
+        id: tested
+        env:
+          SHA: ${{ github.sha }}
+          NOTES_DIR: .tested-notes
+        run: |
+          # A notes tree names each file by the commit, with or without a
+          # fan-out of directories, for example ab/cdef... So compare the path
+          # without slashes. Anyone with push access can write a note, so the
+          # skip trusts the pushers. CI is advisory: the hook is the gate.
+          skip=false
+          reason="no tested note for $SHA"
+          note=
+          if [ -d "$NOTES_DIR" ]; then
+            note=$(cd "$NOTES_DIR" && find . -path ./.git -prune -o -type f -print |
+              awk -v sha="$SHA" '{ p = substr($0, 3); gsub("/", "", p) } p == sha { print $0 }')
+          fi
+          if [ -n "$note" ]; then
+            note=$NOTES_DIR/$note
+            tree=$(git rev-parse 'HEAD^{tree}')
+            # One line each: the Go version, GOOS and GOARCH.
+            # shellcheck disable=SC2046 # split the three lines into $1 to $3
+            set -- $(go env GOVERSION GOOS GOARCH)
+            gover=$1
+            platform=$2/$3
+            # Match the whole line, so that the tree, the Go version and the
+            # platform come from one run.
+            if grep -qxF "tested $tree $gover $platform" "$note"; then
+              skip=true
+              reason="the tested note has a run with tree $tree, $gover and $platform"
+            else
+              reason="the tested note has no run with tree $tree, $gover and $platform"
+            fi
+            # Stop the workflow commands while the note prints, so that the
+            # runner cannot read a line of it as a command. An indent is not
+            # enough, because the runner trims leading spaces.
+            token=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+            echo "Note for $SHA:"
+            echo "::stop-commands::$token"
+            cat "$note"
+            # A note without a final newline must not hide the next line.
+            echo
+            echo "::$token::"
+          fi
+          if [ "$skip" = true ]; then
+            echo "make test is skipped: $reason"
+          else
+            echo "make test runs: $reason"
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+      - if: steps.tested.outputs.skip != 'true'
+        run: make test
+      # vuln runs also when make test fails or is skipped.
+      - if: ${{ !cancelled() }}
+        run: make vuln
+
+  # The go job runs make test, which checks the coverage against the committed
+  # baseline, unless a tested note shows that the pre-push hook ran it. This
+  # job fails if the pushed commits lower a number in the baseline file.
+  coverage-ratchet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The full history, so that the commit before a push is available.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: internal/tools/go.sum
+      - name: Compare the baseline with the base commit
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # For a pull request, HEAD is a merge commit: HEAD^1 is the base
+          # branch and HEAD^2 is the head. For a push, the base is the commit
+          # before the push. A new branch has an all-zero BEFORE, and after a
+          # force-push BEFORE can be missing. Then the base is HEAD^1, or
+          # nothing for a root commit.
+          if [ "$EVENT_NAME" = pull_request ]; then
+            base=HEAD^1
+            range=HEAD^1..HEAD^2
+          else
+            base=
+            case "$BEFORE" in
+              *[!0]*) if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then base=$BEFORE; fi ;;
+            esac
+            if [ -z "$base" ] && git rev-parse --verify --quiet HEAD^1 > /dev/null; then
+              base=HEAD^1
+            fi
+            if [ -z "$base" ]; then
+              echo "Root commit: no base to compare with."
+              exit 0
+            fi
+            range=$base..HEAD
+          fi
+          if ! git show "$base:.coverage-baseline.json" > "$RUNNER_TEMP/base-baseline.json"; then
+            echo "The base commit has no coverage baseline."
+            exit 0
+          fi
+          allow=
+          if [ -n "$(git log --format='%(trailers:key=Coverage-Lower,valueonly)' "$range")" ]; then
+            allow=-allow-lower
+          fi
+          go -C internal/tools run ./cmd/covercheck -baseline ../../.coverage-baseline.json \
+            -against "$RUNNER_TEMP/base-baseline.json" $allow
+
+  fuzz:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: internal/tools/go.sum
+      - name: Run each fuzz target for 30 seconds
+        run: |
+          for pkg in $(go list ./...); do
+            for name in $(go test -list '^Fuzz' "$pkg" | grep '^Fuzz' || true); do
+              go test -run '^$' -fuzz "^${name}\$" -fuzztime 30s "$pkg"
+            done
+          done
+
+  workflows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: internal/tools/actionlint/go.sum
+      - run: go tool -modfile=internal/tools/actionlint/go.mod actionlint
+      - uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
+        with:
+          version: 1.32.0
+          # SARIF upload needs code scanning, which the free plan does not
+          # give a private repository.
+          advanced-security: false
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # markdownlint-cli2 needs Node.js 22 or later.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # The same target as the pre-push hook.
+      - run: make mdlint
+      - name: Check local links
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --offline --no-progress --config lychee.toml './**/*.md'

@@ -1,2 +1,28 @@
+# Agent and git worktrees, and local Claude Code settings
+# (shared files such as .claude/rules/ and .claude/settings.json are committed)
+.claude/settings.local.json
 .worktrees/
+
+# Build and tool output
+bin/
+/agent-team
+node_modules/
+*.test
+__debug_bin*
+
+# Test and profile output
+coverage.out
+*.prof
+cpu.out
+mem.out
+
+# Local Go workspace (do not share; each module builds on its own)
+go.work
+go.work.sum
+
+# Run reports from plan executions stay local
+docs/80-development/plans/*-report.md
+
+# Tool scratch and caches
 .superpowers/
+.lycheecache

@@ -1,0 +1,153 @@
+# Lint configuration. The design is in docs/80-development/10-static-analysis.md.
+version: "2"
+
+linters:
+  default: all
+  # This list is closed. Fix each finding, or suppress one line with
+  # //nolint:<linter> // <reason>.
+  disable:
+    - exhaustruct # Zero values are a deliberate Go idiom.
+    - exhaustruct_v5 # The new major version of exhaustruct. Same reason.
+    - varnamelen # Style only. Short names are idiomatic in small scopes.
+    - wsl # Whitespace style only. The formatters handle layout.
+    - wsl_v5 # Whitespace style only. The formatters handle layout.
+    - nlreturn # Whitespace style only.
+    - godox # Open work is tracked in the docs.
+    - gomodguard # Deprecated upstream. depguard covers imports.
+
+  settings:
+    custom:
+      nilaway:
+        type: module
+        description: Static analysis for nil panics.
+        settings:
+          include-pkgs: github.com/graphyard/agent-team
+
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment
+
+    staticcheck:
+      checks: ["all"]
+
+    errcheck:
+      check-blank: true
+      check-type-assertions: true
+
+    gocritic:
+      enabled-tags:
+        - diagnostic
+        - performance
+        - style
+
+    revive:
+      enable-all-rules: true
+      rules:
+        # Rules that duplicate a dedicated linter use the same threshold.
+        - name: line-length-limit # lll
+          arguments: [120]
+        - name: cognitive-complexity # gocognit
+          arguments: [20]
+        - name: cyclomatic # cyclop
+          arguments: [15]
+        - name: function-length # funlen: statements, lines
+          arguments: [50, 80]
+        - name: max-control-nesting # nestif
+          arguments: [5]
+        - name: imports-blocklist # depguard
+          arguments: ["encoding/json/v2"]
+        - name: file-header # goheader
+          arguments: ["Copyright \\d{4} David Waltermire"]
+        - name: add-constant # mnd: 0 and 1 are not magic numbers.
+          arguments:
+            - max-lit-count: "3"
+              allow-strs: '""'
+              allow-ints: "0,1"
+              allow-floats: "0.0,0.,1.0,1."
+        - name: unhandled-error # errcheck: fmt print errors are not checked.
+          arguments: ['^fmt\.(Fp|P)rint(f|ln)?$']
+
+    exhaustive:
+      check:
+        - switch
+        - mapliteral
+
+    depguard:
+      rules:
+        core:
+          # The core module uses the standard library and these five
+          # modules only. A new dependency needs an ADR.
+          files:
+            - "$all"
+            - "!**/internal/tools/**"
+          allow:
+            - "$gostd"
+            - github.com/graphyard/agent-team
+            - gopkg.in/yaml.v3
+            - github.com/santhosh-tekuri/jsonschema/v6
+            - github.com/BurntSushi/toml
+            - golang.org/x/mod
+            - golang.org/x/sync
+        json-v2:
+          deny:
+            - pkg: encoding/json/v2
+              desc: Use encoding/json.
+
+    goheader:
+      values:
+        regexp:
+          YEAR: '\d{4}'
+      template: |-
+        Copyright {{ YEAR }} David Waltermire
+        SPDX-License-Identifier: Apache-2.0
+
+    tagliatelle:
+      case:
+        rules:
+          json: snake
+          yaml: snake
+
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+
+    gocognit:
+      min-complexity: 20
+    cyclop:
+      max-complexity: 15
+    funlen:
+      lines: 80
+      statements: 50
+    nestif:
+      min-complexity: 5
+    lll:
+      line-length: 120
+    misspell:
+      locale: US
+
+  exclusions:
+    rules:
+      # mnd and its revive duplicate are off in tests.
+      - path: _test\.go
+        linters:
+          - mnd
+      - path: _test\.go
+        linters:
+          - revive
+        text: "^add-constant:"
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/graphyard/agent-team
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  # Show each linter's finding, also when two linters report the same line.
+  uniq-by-line: false

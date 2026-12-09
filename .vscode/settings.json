@@ -1,0 +1,15 @@
+{
+  "go.lintTool": "golangci-lint-v2",
+  "go.alternateTools": {
+    "golangci-lint-v2": "${workspaceFolder}/bin/agent-team-lint"
+  },
+  "go.lintFlags": ["--config=${workspaceFolder}/.golangci.yml"],
+  "go.lintOnSave": "workspace",
+  "go.testFlags": ["-race", "-shuffle=on", "-count=1"],
+  "gopls": {
+    "formatting.gofumpt": true,
+    "formatting.local": "github.com/graphyard/agent-team",
+    "ui.diagnostic.staticcheck": true
+  },
+  "makefile.configureOnOpen": false
+}

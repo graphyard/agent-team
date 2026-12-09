@@ -57,7 +57,7 @@ These settle points the spec leaves open. Change them here before execution if w
 
 ## File Structure
 
-```
+```text
 go.mod
 cmd/agent-team/main.go          # CLI: run(args, stdout, stderr) int
 cmd/agent-team/main_test.go
@@ -99,10 +99,12 @@ that is about switchgraph's domain (graphs, execution policies `Steps`,
 seeds, `examples/`).
 
 **Files:**
+
 - Create: `go.mod` (`module github.com/graphyard/agent-team`, `go 1.27`, `toolchain go1.27.4`), `LICENSE` (copy), `.golangci.yml`, `.custom-gcl.yml`, `.markdownlint-cli2.yaml`, `lychee.toml`, `.coverage-baseline.json`, `Makefile`, `.githooks/pre-push`, `.github/workflows/{ci,weekly}.yml`, `.github/dependabot.yml`, `.vscode/{extensions,settings}.json`, `internal/tools/**` (the tools module, `cmd/modcheck`, `cmd/covercheck`, `mdlint/`, `actionlint/`, the doc, docs, comments and lint-config tests, `testdata/`), `internal/testutil/{leakcheck,child}.go` and their tests, `CLAUDE.md`, `.claude/rules/{workflow,go-code,docs,api-consistency,quality}.md`, `docs/05-overview.md`, `docs/95-roadmap.md`, `docs/80-development/{README,10-static-analysis,20-doc-comments,40-backlog}.md`, `docs/90-decisions/README.md`
 - Modify: `.gitignore` (switchgraph's list plus `/agent-team`), `docs/20-config-generator.md` (status line format), `docs/10-research/10-herdr-baseline.md` (status line or exemption, as the docs rules need)
 
 **Tailoring decisions (binding):**
+
 - Names: module `github.com/graphyard/agent-team`; lint binary `bin/agent-team-lint`; env vars `AGENT_TEAM_*` instead of `SWITCHGRAPH_*`; nilaway `include-pkgs: github.com/graphyard/agent-team`; goimports and gopls local prefix the module path.
 - License header unchanged: `Copyright <year> David Waltermire`, `SPDX-License-Identifier: Apache-2.0`.
 - **Dependencies:** agent-team is a command, not a library. The root `go.mod` may require exactly these: `gopkg.in/yaml.v3`, `github.com/santhosh-tekuri/jsonschema/v6`, `github.com/BurntSushi/toml`, `golang.org/x/mod`, `golang.org/x/sync`. depguard allows `$gostd`, the module, and those five. `cmd/modcheck` drops the "root go.mod has no require lines" check and keeps the rest. The go-code rule says: a new dependency needs an ADR. Dependabot also watches `/`.
@@ -125,32 +127,35 @@ seeds, `examples/`).
 ### Task 1: Module, version, core library
 
 **Files:**
+
 - Create: `internal/version/version.go`, `library/embed.go`, `library/library.yaml`, `library/personas/{base,lead,reviewer}.yaml`, `library/teams/default.yaml`, `library/fragments/{base,lead,reviewer}.md`, `cmd/agent-team/main.go`, `cmd/agent-team/main_test.go`, `.gitignore`
 
 **Interfaces:**
+
 - Produces: `version.Version string` (default `"0.1.0"`, overridable with `-ldflags -X`); `corelib.FS embed.FS` (package `corelib`, import `github.com/graphyard/agent-team/library`); `func run(args []string, stdout, stderr io.Writer) int` in `cmd/agent-team`.
 
 - [ ] **Step 1: Write failing tests**
 
 `cmd/agent-team/main_test.go`:
+
 ```go
 func TestRunNoArgsPrintsUsage(t *testing.T) {
-	var out, errb bytes.Buffer
-	if code := run(nil, &out, &errb); code != 2 { t.Fatalf("code=%d", code) }
-	for _, c := range []string{"lock", "update", "fetch", "validate", "build", "explain"} {
-		if !strings.Contains(errb.String(), c) { t.Errorf("usage missing %q", c) }
-	}
+ var out, errb bytes.Buffer
+ if code := run(nil, &out, &errb); code != 2 { t.Fatalf("code=%d", code) }
+ for _, c := range []string{"lock", "update", "fetch", "validate", "build", "explain"} {
+  if !strings.Contains(errb.String(), c) { t.Errorf("usage missing %q", c) }
+ }
 }
 func TestRunVersion(t *testing.T) {
-	var out, errb bytes.Buffer
-	if code := run([]string{"version"}, &out, &errb); code != 0 || strings.TrimSpace(out.String()) != version.Version {
-		t.Fatalf("code=%d out=%q", code, out.String())
-	}
+ var out, errb bytes.Buffer
+ if code := run([]string{"version"}, &out, &errb); code != 0 || strings.TrimSpace(out.String()) != version.Version {
+  t.Fatalf("code=%d out=%q", code, out.String())
+ }
 }
 func TestCoreLibraryEmbedded(t *testing.T) {
-	for _, p := range []string{"library.yaml", "personas/base.yaml", "personas/lead.yaml", "personas/reviewer.yaml", "teams/default.yaml", "fragments/base.md"} {
-		if _, err := fs.Stat(corelib.FS, p); err != nil { t.Error(p, err) }
-	}
+ for _, p := range []string{"library.yaml", "personas/base.yaml", "personas/lead.yaml", "personas/reviewer.yaml", "teams/default.yaml", "fragments/base.md"} {
+  if _, err := fs.Stat(corelib.FS, p); err != nil { t.Error(p, err) }
+ }
 }
 ```
 
@@ -159,6 +164,7 @@ func TestCoreLibraryEmbedded(t *testing.T) {
 - [ ] **Step 3: Implement**
 
 `library/embed.go`: `//go:embed library.yaml personas teams fragments`. Core content:
+
 - `library.yaml`: `name: core`, `schema: 1`, `requires: {}` (no `version:`; core's version is `version.Version`).
 - `personas/base.yaml`: `provider: claude`, `model: {name: sonnet, effort: medium}`, `permission_mode: default`, `tools: {allow: [Read, Grep, Glob], deny: [Agent]}`, `capabilities: []`, `prompt: [{include: fragments/base.md}]`, `workdir: "{{repo.path}}"`, `herdr: {ready: status}`.
 - `personas/lead.yaml`: `extends: base`, `model: {name: opus, effort: high}`, `prompt: [{include: fragments/lead.md}]`.
@@ -177,9 +183,11 @@ func TestCoreLibraryEmbedded(t *testing.T) {
 ### Task 2: Schemas and schema versions
 
 **Files:**
+
 - Create: `internal/schema/schema.go`, `internal/schema/schemas/{library,project,lock,persona-layer,persona,team-layer,team,capability}.json`, `internal/schema/schema_test.go`
 
 **Interfaces:**
+
 - Produces:
   - `const Current = 1`
   - `func CheckVersion(file string, v int) error` — `v == 0` means 1.
@@ -187,6 +195,7 @@ func TestCoreLibraryEmbedded(t *testing.T) {
   - `func Validate(k Kind, file string, doc any) error` — round-trips `doc` through `encoding/json` before validating; the error starts with `file` and names the JSON path.
 
 Schema content (all objects `additionalProperties: false`):
+
 - `library`: `name` (required, name pattern), `schema` int, `version` semver string, `requires` map name → `null` or string matching `^>=v?[0-9]+(\.[0-9]+){0,2}$`.
 - `project`: `schema`, `libraries` (array of `{name, git, ref}`, all required), `default_team` string.
 - `lock`: `schema`, `core {version, content_hash}`, `libraries` array of `{name, git, ref, kind (tag|branch|commit), commit (40 hex)}`.
@@ -200,11 +209,11 @@ Schema content (all objects `additionalProperties: false`):
 
 ```go
 func TestCheckVersion(t *testing.T) {
-	if err := CheckVersion("x.yaml", 0); err != nil { t.Fatal(err) }
-	if err := CheckVersion("x.yaml", 1); err != nil { t.Fatal(err) }
-	err := CheckVersion("lib/library.yaml", 2)
-	want := "lib/library.yaml uses schema 2; this agent-team reads up to 1; upgrade agent-team"
-	if err == nil || err.Error() != want { t.Fatalf("got %v", err) }
+ if err := CheckVersion("x.yaml", 0); err != nil { t.Fatal(err) }
+ if err := CheckVersion("x.yaml", 1); err != nil { t.Fatal(err) }
+ err := CheckVersion("lib/library.yaml", 2)
+ want := "lib/library.yaml uses schema 2; this agent-team reads up to 1; upgrade agent-team"
+ if err == nil || err.Error() != want { t.Fatalf("got %v", err) }
 }
 func TestUnknownKeyRejected(t *testing.T)       // Persona doc with "modle" key → error containing "modle"
 func TestMergedPersonaRequiresPermissionMode(t *testing.T) // missing permission_mode → error containing "permission_mode"
@@ -227,6 +236,7 @@ func TestYAMLIntsValidate(t *testing.T)          // doc decoded by yaml.v3 with 
 **Files:** Create `internal/merge/merge.go`, `internal/merge/merge_test.go`
 
 **Interfaces:**
+
 - Produces: `func Merge(lower, higher map[string]any, appendKeys ...string) map[string]any` — returns a new map; inputs are not changed. Maps merge key by key; scalars and lists from `higher` replace; a `nil` value in `higher` deletes the key (at any depth); nulls inside values copied from `higher` are dropped; a top-level key named in `appendKeys` whose both sides are lists is `lower ++ higher`.
 
 - [ ] **Step 1: Write failing tests**
@@ -253,6 +263,7 @@ func TestInputsUnchanged(t *testing.T)   // deep-compare inputs before and after
 **Files:** Create `internal/library/{ref.go,library.go,core.go}` and tests.
 
 **Interfaces:**
+
 - Consumes: `schema.CheckVersion`, `schema.Validate(schema.Library, ...)`, `corelib.FS`, `version.Version`.
 - Produces:
   - `type Ref struct{ Lib, Path string }`, `func (r Ref) String() string` (`lib:path`)
@@ -290,6 +301,7 @@ func TestCoreMaterializedOnce(t *testing.T) // Core(tmp) twice → same Root; fi
 **Files:** Create `internal/project/{project.go,lock.go}` and tests.
 
 **Interfaces:**
+
 - Consumes: `schema` (Project, Lock kinds, `CheckVersion`).
 - Produces:
   - `type LibSpec struct{ Name, Git, Ref string }`
@@ -323,6 +335,7 @@ func TestCheckCurrentProjectChanged(t *testing.T) // ref v1 locked, project says
 **Files:** Create `internal/gitcache/gitcache.go`, `internal/gitcache/gitcache_test.go`, `internal/testutil/testutil.go`
 
 **Interfaces:**
+
 - Produces:
   - `func Resolve(ctx context.Context, gitURL, ref string) (commit, kind string, err error)` — 40 hex → `(ref, "commit")` with no network. Otherwise one `git ls-remote <url> refs/tags/<ref> refs/tags/<ref>^{} refs/heads/<ref>`: the peeled tag, then the tag, then the branch. Nothing matches → `ref <ref> not found in <url> (use a tag, a branch, or a full 40-character commit)`.
   - `func Key(gitURL string) (string, error)` — `git@host:o/r(.git)`, `ssh://git@host/o/r(.git)`, `https://host/o/r(.git)` → `host/o/r`; `file://` URLs and local paths → `local/<first 16 hex of sha256(absolute path)>`.
@@ -357,6 +370,7 @@ func TestLeftoverTempIgnored(t *testing.T)     // a stale .tmp-x folder in libs/
 **Files:** Create `internal/locking/locking.go`, `internal/locking/locking_test.go`
 
 **Interfaces:**
+
 - Consumes: `project.*`, `gitcache.Resolve/Fetch/Path`, `library.Load/Core/CoreHash`, `version.Version`.
 - Produces:
   - `type Result struct{ Lock *project.Lock; Libs []*library.Library; Warnings []string }`
@@ -393,6 +407,7 @@ func TestBranchWarning(t *testing.T)             // exact warning text; tags giv
 **Files:** Create `internal/resolve/{env.go,persona.go,team.go,vars.go,tools.go}` and tests, with fixtures in `internal/resolve/testdata/`.
 
 **Interfaces:**
+
 - Consumes: `merge.Merge`, `library.*`, `project.*`, `schema.Validate`, `gitcache.Fetch/Path`, `locking.CheckRequires`.
 - Produces:
   - `type Env struct{ Project *project.Project; Lock *project.Lock; Libs *library.Set }`
@@ -409,6 +424,7 @@ func TestBranchWarning(t *testing.T)             // exact warning text; tags giv
   - `func CheckTools(rules []string, servers []string) error`
 
 Algorithm:
+
 - **Persona `R`** = `merge(persona(parent), file(R), patches(R)...)` where `parent` is `file(R).extends` resolved the same way (so patches apply inside chains). Detect cycles: `extends cycle: a -> b -> a`. Each file is checked as `PersonaLayer` when read. Before merging a layer: turn each `include` into an absolute path (`library.IncludePath`); when the layer has `prompt_mode: replace`, delete `prompt` from the lower side; strip `extends`, `patches`, `prompt_mode`. Merge with `appendKeys "prompt"`.
 - **Project persona files**: with `patches: <ref>` they patch `<ref>`; a patch target that does not exist is an error. Without `patches` they are `project:personas/<file name>`.
 - **Team**: library team file, then project team files with `patches: <ref>` (file-name order), then the session file, each checked as `TeamLayer`. Team-level keys merge with `merge.Merge`. `members` merge by key; `null` removes the member and forgets its earlier `with` layers. Each layer's `with` for a member is kept in order. The session file's `include` paths resolve from its own folder.
@@ -451,6 +467,7 @@ func TestTeamsListsBuildableTeams(t *testing.T)
 **Files:** Create `internal/claude/claude.go`, `internal/claude/claude_test.go`
 
 **Interfaces:**
+
 - Consumes: `resolve.Member`, `resolve.Team`.
 - Produces:
   - `type Output struct{ Args []string; Env map[string]string; Settings, MCP, SystemPrompt []byte; Plugins map[string]string }` — `Args` excludes the `claude` program name; `Plugins` maps a destination folder name to its source folder.
@@ -460,6 +477,7 @@ Args, in this order (omit a flag whose value is unset):
 `--name <member>`, `--model <name>`, `--effort <e>`, `--fallback-model <f>`, `--permission-mode <mode>`, `--setting-sources project,local`, `--settings <dir>/claude/settings.json`, `--strict-mcp-config`, `--mcp-config <dir>/claude/mcp.json`, `--system-prompt-file <dir>/claude/system-prompt.md`, `--allowed-tools <comma-joined allow>`, `--disallowed-tools <comma-joined deny>`, `--plugin-dir <dir>/claude/plugins/<name>` (one per plugin, sorted by name), `--add-dir <d>` (one each, in order), `--max-budget-usd <n>` (`strconv.FormatFloat(n, 'f', -1, 64)`).
 
 Files:
+
 - `settings.json`: `{"permissions":{"allow":[...],"defaultMode":"<mode>","deny":[...]}}` with two-space indent and a trailing newline.
 - `mcp.json`: `{"mcpServers":{}}` plus a newline (no broker yet).
 - `system-prompt.md`: `m.Prompt`.
@@ -488,6 +506,7 @@ func TestPluginNameCollision(t *testing.T)
 **Files:** Create `internal/herdr/herdr.go`, `internal/herdr/herdr_test.go`
 
 **Interfaces:**
+
 - Consumes: `resolve.Team`, `resolve.Member`.
 - Produces:
   - `func ConfigTOML(h map[string]any) ([]byte, error)` — only the team's `herdr` keys, sorted, via BurntSushi/toml.
@@ -517,6 +536,7 @@ func TestShellQuoteRoundTrip(t *testing.T) // for tricky strings, `sh -c 'printf
 **Files:** Create `internal/session/{session.go,launch.go,manifest.go}`, `internal/session/session_test.go`, `internal/session/testdata/golden/{core-only,layered}/...`
 
 **Interfaces:**
+
 - Consumes: `resolve.Env/Team`, `claude.Map`, `herdr.*`, `version.Version`.
 - Produces:
   - `type Options struct{ Team, SessionFile, ID string; Now func() time.Time }`
@@ -524,10 +544,12 @@ func TestShellQuoteRoundTrip(t *testing.T) // for tricky strings, `sh -c 'printf
   - `func NewID(team string, now time.Time) string`; `func ValidID(id string) bool`
 
 Behavior:
+
 - `ID` empty → `NewID`. Invalid → `invalid session id <id>`. `<project>/.agent-team/sessions/<id>` exists → `session <id> already exists`.
 - Writes everything to `sessions/.tmp-<id>-<random>/`, then renames to `sessions/<id>/`. On any error the temp folder is removed. All paths written into files use the final folder.
 - Layout exactly as spec section 9, with `machines/<team.Machine>/<member>/`. Plugin folders are copied with file modes kept.
 - `launch` (mode 0755):
+
   ```sh
   #!/bin/sh
   # Generated by agent-team for session <id>, member <member>. Do not edit.
@@ -536,6 +558,7 @@ Behavior:
   export <K>='<v>'            # remaining env, sorted by key
   exec claude '<arg>' '<arg>' ...
   ```
+
   Every value goes through `herdr.ShellQuote`.
 - `manifest.json` (indented, trailing newline): `schema` 1, `session_id`, `team` (ref), `team_name`, `build_time` (RFC 3339, UTC, from `Now`), `agent_team_version`, `libraries` (`[{name: core, version, content_hash}, {name, git, ref, commit}...]`), `members` (map: `persona_ref`, `persona` (merged), `sources`, `outputs` (path relative to the session folder → `sha256:<hex>`, for the member's files and its template)), `trust_paths` (sorted unique member workdirs).
 
@@ -565,10 +588,12 @@ func TestBuildUnder200ms(t *testing.T)   // five members, warm cache, best of 5 
 ### Task 12: CLI commands, README, remove the v1 launcher
 
 **Files:**
+
 - Modify: `cmd/agent-team/main.go`, `cmd/agent-team/main_test.go`, `README.md`
 - Delete: `bin/agent-team`, `providers/claude.sh`, `teams/default.team`
 
 **Interfaces:**
+
 - Consumes: everything above.
 - Commands (project found from the working folder with `project.Find`; warnings to stderr; errors to stderr with exit 1; usage errors exit 2):
   - `lock`: `ReadLock` (missing is fine) → `locking.Lock` → `WriteLock` → print warnings.

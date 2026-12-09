@@ -1,0 +1,9 @@
+# markdownlint-cli2 configuration. All default rules are on, except the rules
+# below. Each rule below conflicts with the style of the existing docs.
+config:
+  # Line length. Many docs put a paragraph or a list item on one line. The
+  # docs style does not wrap lines at a fixed width.
+  MD013: false
+  # Table column style. The docs use compact delimiter rows (|---|---|) with
+  # padded cells, which the rule reports as a mixed style.
+  MD060: false

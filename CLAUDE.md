@@ -1,0 +1,77 @@
+# CLAUDE.md
+
+This file gives instructions for work in this repository.
+
+## About the project
+
+agent-team is a Go command that generates the configuration for a team of
+coding agents that runs on herdr v2. The module path is
+`github.com/graphyard/agent-team`. The Go version is 1.27.
+
+The design and the knowledge about the implementation are in `docs/`. `docs/` is
+the source of truth.
+
+## Docs are the knowledge base
+
+Use `docs/` as the knowledge base for all development. Keep it correct.
+
+### Before you change code
+
+- Find the docs pages for the package in the package map below.
+- Read the status line at the top of each page. It tells you what exists in code.
+  The format is in `.claude/rules/docs.md`.
+- Read the ADRs that the page links to.
+
+### When you change code
+
+- Update the docs pages that the change affects, in the same commit as the code.
+- Update the status line of each page that the change affects.
+- If the code does not agree with the design, change the design page first, or
+  add an ADR. Do not let code differ from `docs/` without a record.
+- Update the package map below when you add or remove a package.
+
+### When to write an ADR
+
+Write an ADR for each significant change. The criteria are in
+`.claude/rules/workflow.md`.
+
+### Package map
+
+| Package | Docs |
+|---|---|
+| `internal/testutil`, `internal/tools` | `docs/80-development/10-static-analysis.md` |
+
+## Commands
+
+Run each command from the repository root. Before the first build, run
+`make tools` and then `make hooks`.
+
+| Command | Purpose |
+|---|---|
+| `make tools` | Build the lint binary `bin/agent-team-lint` (golangci-lint with NilAway). Make rebuilds it when `.custom-gcl.yml` or `internal/tools/go.sum` changes. Also install `markdownlint-cli2` with `npm ci` from `internal/tools/mdlint/package-lock.json`. Needs Node.js 22 or later and npm. |
+| `make hooks` | Turn on the pre-push hook. The hook refuses a push while a `.go`, `go.mod`, `go.sum`, or `.md` file, the markdownlint configuration, or a package file of `internal/tools/mdlint`, has uncommitted changes. Then it runs `fmt-check`, `lint`, `mdlint`, `modcheck`, and `test`. If `test` raised the coverage baseline, the hook stops the push: commit `.coverage-baseline.json` and push again. It does not run `vuln`. It runs `make` and `go` in a clean environment, so the settings of the shell, the values saved with `go env -w` and a `go.work` file do not change the checks. It saves its output in `pre-push.log` in the git directory, and a failed run also in `pre-push-failed.log`. After a pass on a clean working tree, it writes a git note on the tested commit in `refs/notes/tested` and pushes it, so that CI can skip `make test`. If that note already matches the tree, the Go version and the platform, the hook skips the checks and only pushes the note, if the remote does not have it yet. The conditions are in `docs/80-development/10-static-analysis.md`. |
+| `make fmt` | Format the code. |
+| `make fmt-check` | Show the format changes. Fail if a file is not formatted. |
+| `make lint` | Lint the core module and the tools module. |
+| `make mdlint` | Lint all Markdown files with `markdownlint-cli2`. CI's `docs` job runs the same target. |
+| `make modcheck` | Check that `go.mod` and `go.sum` are tidy and verified, and that `.custom-gcl.yml` names the golangci-lint version of the tools module. |
+| `make test` | Run the tests of both modules with `-race` and `-shuffle=on`. Then run the coverage ratchet against `.coverage-baseline.json`, and raise the baseline if coverage went up. When `CI` is set, only check. |
+| `make vuln` | Run `govulncheck` on both modules. |
+| `make check` | Run the checks of the pre-push hook, and then `vuln`. |
+| `make push` | Run the checks of the pre-push hook and write a local tested note, then `git push`. The hook of the push finds the note and skips the checks, so the connection to the remote is not open during the tests. Stops first if the hook is not on or the working tree has changes. |
+| `go test -tags live ./...` | Run the live tests. These tests run `hc` or `claude`, so both must be installed. |
+
+## Rule files
+
+More rules are in `.claude/rules/`. Claude Code loads them automatically.
+
+| File | Loads | Content |
+|---|---|---|
+| `.claude/rules/workflow.md` | Always | When to write an ADR, superpowers plan locations, worktrees, version control |
+| `.claude/rules/go-code.md` | When a `.go`, `go.mod`, or `go.sum` file is read or changed | Hard rules (dependencies, state, JSON), Go conventions, doc comments, test rules |
+| `.claude/rules/docs.md` | When a file in `docs/` is read or changed | Docs layout, status line format, ADR format, writing style |
+| `.claude/rules/api-consistency.md` | When a `.go` file is read or changed | Consistency of the API: errors, nil values, enums, names, aliasing, concurrency, docs and code |
+| `.claude/rules/quality.md` | Always | Checklists for acceptance criteria, tests, independent review, fixes, and merge |
+
+Do not import these files with `@` in this file. An import loads a rule at the
+start of each session and removes its path scope.
