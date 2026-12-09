@@ -1,7 +1,7 @@
 # agent-team configuration generator: design
 
-Date: 2026-12-09. Status: draft for approval.
-Research: [herdr baseline](../../research/2026-12-09-herdr-baseline.md).
+Date: 2026-12-09. Status: approved.
+Research: [herdr baseline](10-research/10-herdr-baseline.md).
 
 ## 1. Intent
 
@@ -345,8 +345,11 @@ Rules:
   Members may have different working folders. All of them go into
   `trust_paths`. Creating git worktrees for members is the orchestrator's
   job. *(Builder-check call.)*
-- `include:` paths are relative to the file that has them, or qualified
-  with a library name (`core:fragments/x.md`).
+- `include:` paths starting with `./` or `../` are relative to the file
+  that has them. A bare path (`fragments/x.md`) is relative to that file's
+  library root. A qualified path (`core:fragments/x.md`) is relative to the
+  named library's root. Library files may not reach outside their library.
+  A session file's root is its own folder.
 - After merging, the result is checked against a JSON Schema embedded in
   the binary. Unknown keys are errors.
 
@@ -396,9 +399,10 @@ and the absence of user plugins, and fails if either is wrong.
 
 Open point for the builder to verify, then record in the code: whether
 excluding the `user` source also keeps out the user's `CLAUDE.md` and user
-skills. If it does not, use `--bare` (with the flags above passed
-explicitly). Do not use a separate Claude config folder for this, because
-that would drop the user's login. Either way, the anti-goal in section 3 holds.
+skills. If it does not, stop and decide with the user. `--bare` is not a
+fallback: Claude Code 2.1.340 documents that it reads no OAuth login, only
+`ANTHROPIC_API_KEY` or an `apiKeyHelper`. A separate Claude config folder
+also drops the login. Either way, the anti-goal in section 3 holds.
 
 ### 9.2 `launch`
 
