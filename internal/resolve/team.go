@@ -100,15 +100,14 @@ func (e *Env) Team(ref, sessionFile string, v Vars) (*Team, error) {
 	if ref == "" {
 		ref = defaultTeam
 	}
-	var sessionDir string
 	if sessionFile != "" {
 		abs, err := filepath.Abs(sessionFile)
 		if err != nil {
 			return nil, fmt.Errorf("session file: %w", err)
 		}
-		sessionFile, sessionDir = abs, filepath.Dir(abs)
+		sessionFile = abs
 	}
-	r := newResolver(e, sessionDir)
+	r := newResolver(e, sessionFile)
 	err := r.scanProject()
 	if err != nil {
 		return nil, err

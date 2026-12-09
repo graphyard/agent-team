@@ -38,6 +38,28 @@ const errWrap = "%s: %w"
 // environment.
 var ErrNilArgument = errors.New("nil argument")
 
+// ErrPatchKind matches the [*PatchKindError] for a project patch whose
+// target is of another kind.
+var ErrPatchKind = errors.New("patch target of another kind")
+
+// PatchKindError reports a project patch file whose target is not of the
+// kind of its folder: a file in personas/ patches only a persona, and a file
+// in teams/ only a team. It matches [ErrPatchKind]. A *PatchKindError is
+// safe for concurrent reads.
+type PatchKindError struct {
+	File   string // File names the patch file, for example "project:personas/p.yaml".
+	Target string // Target is the patches: reference in "lib:path" form.
+	Kind   string // Kind is the kind that the folder holds: "persona" or "team".
+}
+
+// Error returns "<file>: patches <target>, which is not a <kind>".
+func (e *PatchKindError) Error() string {
+	return e.File + ": patches " + e.Target + ", which is not a " + e.Kind
+}
+
+// Unwrap returns [ErrPatchKind].
+func (*PatchKindError) Unwrap() error { return ErrPatchKind }
+
 // Env is the input of a resolution: the project, its lock and the loaded
 // libraries, which include the core library and the project pseudo-library
 // "project". An Env without a Project or Libs resolves nothing: its
@@ -131,9 +153,9 @@ func loadLocked(cacheDir string, e *project.LockedLib) (*library.Library, error)
 }
 
 // Source is one file that contributed to a team or a member. Library and
-// Path name it inside its library; a file outside every library (the
-// session file and the files it includes) has an empty Library and a Path
-// relative to the folder of the session file. Version is the commit of the
+// Path name it inside its library. The session file, and a file that no
+// library holds, has an empty Library and a Path relative to the folder of
+// the session file. Version is the commit of the
 // library, the version of the core library, or empty for project and session
 // files. SHA256 is the hex SHA-256 of the content and Abs the absolute path.
 // The zero value names no file. A Source is safe for concurrent reads.
@@ -152,22 +174,28 @@ type layerFile struct {
 
 // resolver holds the state of one Team call.
 type resolver struct {
-	env        *Env
-	sessionDir string
-	files      map[string]*layerFile   // by absolute path
-	patches    map[string][]*layerFile // project patches by target ref
-	patchFiles map[string]bool         // absolute paths of project patch files
-	personas   map[string]*persona     // resolved personas by ref
+	env         *Env
+	sessionFile string                  // absolute path, or empty
+	sessionDir  string                  // folder of the session file, or empty
+	files       map[string]*layerFile   // by absolute path
+	patches     map[string][]*layerFile // project patches by target ref
+	patchFiles  map[string]bool         // absolute paths of project patch files
+	personas    map[string]*persona     // resolved personas by ref
 }
 
-func newResolver(e *Env, sessionDir string) *resolver {
+func newResolver(e *Env, sessionFile string) *resolver {
+	var sessionDir string
+	if sessionFile != "" {
+		sessionDir = filepath.Dir(sessionFile)
+	}
 	return &resolver{
-		env:        e,
-		sessionDir: sessionDir,
-		files:      map[string]*layerFile{},
-		patches:    map[string][]*layerFile{},
-		patchFiles: map[string]bool{},
-		personas:   map[string]*persona{},
+		env:         e,
+		sessionFile: sessionFile,
+		sessionDir:  sessionDir,
+		files:       map[string]*layerFile{},
+		patches:     map[string][]*layerFile{},
+		patchFiles:  map[string]bool{},
+		personas:    map[string]*persona{},
 	}
 }
 
@@ -276,7 +304,7 @@ func (r *resolver) source(abs string, lib *library.Library, data []byte) Source 
 	sum := sha256.Sum256(data)
 	s := Source{Abs: abs, SHA256: hex.EncodeToString(sum[:])}
 	root := r.sessionDir
-	if lib == nil && !within(r.sessionDir, abs) {
+	if lib == nil && abs != r.sessionFile {
 		lib, _, _ = r.env.Libs.Attribute(abs)
 	}
 	if lib != nil {
@@ -333,8 +361,9 @@ func (r *resolver) scanProject() error {
 	var patches []patch
 	for _, kind := range []struct {
 		dir    string
+		noun   string
 		schema schema.Kind
-	}{{"personas", schema.PersonaLayer}, {"teams", schema.TeamLayer}} {
+	}{{"personas", "persona", schema.PersonaLayer}, {"teams", "team", schema.TeamLayer}} {
 		names, err := yamlFiles(filepath.Join(lib.Root, kind.dir))
 		if err != nil {
 			return err
@@ -344,13 +373,12 @@ func (r *resolver) scanProject() error {
 			if err != nil {
 				return err
 			}
-			target := asString(f.doc["patches"])
-			if target == "" {
-				continue
-			}
-			ref, err := parseRef(target, projectLib, kind.dir)
+			ref, ok, err := patchTarget(f, kind.dir, kind.noun)
 			if err != nil {
-				return fmt.Errorf(errWrap, f.display, err)
+				return err
+			}
+			if !ok {
+				continue
 			}
 			r.patchFiles[f.abs] = true
 			r.patches[ref.String()] = append(r.patches[ref.String()], f)
@@ -364,6 +392,23 @@ func (r *resolver) scanProject() error {
 		}
 	}
 	return nil
+}
+
+// patchTarget returns the target of the project file f in folder dir, whose
+// files are of the kind noun. ok is false when f patches nothing.
+func patchTarget(f *layerFile, dir, noun string) (library.Ref, bool, error) {
+	target := asString(f.doc["patches"])
+	if target == "" {
+		return library.Ref{}, false, nil
+	}
+	ref, err := parseRef(target, projectLib, dir)
+	if err != nil {
+		return library.Ref{}, false, fmt.Errorf(errWrap, f.display, err)
+	}
+	if !strings.HasPrefix(ref.Path, dir+"/") {
+		return library.Ref{}, false, &PatchKindError{File: f.display, Target: ref.String(), Kind: noun}
+	}
+	return ref, true, nil
 }
 
 // yamlFiles returns the names of the .yaml files in dir, sorted. A missing

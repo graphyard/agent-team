@@ -35,9 +35,11 @@ const (
 	teamPatchFile = "teams/p.yaml"
 	patchFile     = "personas/p.yaml"
 	patchRef      = "project:personas/p.yaml"
+	extraFragment = "fragments/extra.md"
 	toolRead      = "Read"
 	toolAgent     = "Agent"
 	pairTeam      = "ext:teams/pair"
+	defaultTeam   = "core:teams/default"
 	changed       = "changed"
 )
 
