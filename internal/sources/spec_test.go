@@ -84,7 +84,7 @@ func coreWant() map[string]sources.Spec {
 	return map[string]sources.Spec{
 		"plain-english": {
 			Name: "plain-english", Kind: sources.KindGit, URL: peURL, Track: sources.TrackReleases,
-			Min: "v0.6.1", Tested: "v0.6.1", Exclude: []string{".github/"},
+			Min: v061, Tested: v061, Exclude: []string{".github/"},
 		},
 		"tokeneconomizer": {
 			Name: "tokeneconomizer", Kind: sources.KindGit, URL: "https://github.com/microsoft/TokenEconomizer.git",
@@ -294,7 +294,7 @@ func TestParseSpecsFirstError(t *testing.T) {
 	t.Parallel()
 	doc := map[string]any{}
 	for _, n := range []string{"d", "b", "c", "a"} {
-		doc[n] = map[string]any{"git": "g", "min": "v2.0.0", "tested": "v1.0.0"}
+		doc[n] = map[string]any{"git": "g", "min": v200, "tested": v100}
 	}
 	for range 20 {
 		_, err := sources.ParseSpecs(doc)

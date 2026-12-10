@@ -431,3 +431,103 @@ func TestFetchIgnoresCallerRepository(t *testing.T) {
 		})
 	}
 }
+
+func TestListRefsAnnotatedTag(t *testing.T) {
+	t.Parallel()
+
+	dir := testutil.GitSource(t, map[string]string{"+head": ""}, "v1.0.0", "v1.1.0")
+	url := filePrefix + dir
+	testutil.Tag(t, url, "v2.0.0")
+
+	tags, head, err := gitcache.ListRefs(t.Context(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tagCommit, kind, err := gitcache.Resolve(t.Context(), dir, "v2.0.0")
+	if err != nil || kind != "tag" {
+		t.Fatal(err, kind)
+	}
+
+	if len(tags) != 3 {
+		t.Fatalf("tags %v, want 3", tags)
+	}
+
+	if tags["v2.0.0"] != tagCommit {
+		t.Errorf("annotated tag %s, want the peeled commit %s", tags["v2.0.0"], tagCommit)
+	}
+
+	headCommit, _, err := gitcache.Resolve(t.Context(), dir, "main")
+	if err != nil || head != headCommit || head == tags["v1.1.0"] {
+		t.Errorf("head %s, want %s (err %v)", head, headCommit, err)
+	}
+}
+
+func TestListRefsErrors(t *testing.T) {
+	t.Parallel()
+
+	_, _, err := gitcache.ListRefs(t.Context(), "-x")
+	if !errors.Is(err, gitcache.ErrInvalid) {
+		t.Errorf("dash URL: got %v", err)
+	}
+
+	_, _, err = gitcache.ListRefs(t.Context(), filepath.Join(t.TempDir(), "none"))
+	if err == nil {
+		t.Error("missing repository: want an error")
+	}
+}
+
+func TestIsAncestor(t *testing.T) {
+	t.Parallel()
+
+	dir := testutil.GitSource(t, map[string]string{"+head": ""}, "v1.0.0")
+	first, _, err := gitcache.Resolve(t.Context(), dir, "v1.0.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	second, _, err := gitcache.Resolve(t.Context(), dir, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, c := range []struct {
+		name     string
+		a, d     string
+		want, ok bool
+	}{
+		{"ancestor", first, second, true, true},
+		{"not ancestor", second, first, false, true},
+		{"unknown commit", fullCommit, second, false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := gitcache.IsAncestor(t.Context(), dir, c.a, c.d)
+			if (err == nil) != c.ok || got != c.want {
+				t.Errorf("got %v, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestIsAncestorBadInput(t *testing.T) {
+	t.Parallel()
+
+	dir := testutil.GitSource(t, nil)
+
+	_, err := gitcache.IsAncestor(t.Context(), "-x", fullCommit, fullCommit)
+	if !errors.Is(err, gitcache.ErrInvalid) {
+		t.Errorf("dash URL: got %v", err)
+	}
+
+	_, err = gitcache.IsAncestor(t.Context(), dir, "main", fullCommit)
+	if !errors.Is(err, gitcache.ErrInvalid) {
+		t.Errorf("short commit: got %v", err)
+	}
+
+	_, err = gitcache.IsAncestor(t.Context(), filepath.Join(t.TempDir(), "none"), fullCommit, fullCommit)
+	if err == nil {
+		t.Error("missing repository: want an error")
+	}
+}

@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"os"
 	"os/exec"
@@ -36,6 +37,7 @@ const (
 	headPrefix       = "refs/heads/"
 	peeledSuffix     = "^{}"
 	sep              = "/"
+	endOpts          = "--"
 	allowedProtocols = "file:git:http:https:ssh"
 	hostGroup        = 1
 	pathGroup        = 2
@@ -175,7 +177,7 @@ func Resolve(
 		return "", "", err
 	}
 
-	out, err := runGit(ctx, "", "ls-remote", "--", gitURL,
+	out, err := runGit(ctx, "", "ls-remote", endOpts, gitURL,
 		tagPrefix+ref, tagPrefix+ref+peeledSuffix, headPrefix+ref)
 	if err != nil {
 		return "", "", err
@@ -356,7 +358,7 @@ func fetchOne(ctx context.Context, cacheDir string, item Item) error {
 
 	defer os.RemoveAll(tmp) //nolint:errcheck // the folder is already gone when the rename worked
 
-	_, err = runGit(ctx, "", "clone", "--quiet", "--no-checkout", "--", item.Git, tmp)
+	_, err = runGit(ctx, "", "clone", "--quiet", "--no-checkout", endOpts, item.Git, tmp)
 	if err != nil {
 		return err
 	}
@@ -381,4 +383,98 @@ func fetchOne(ctx context.Context, cacheDir string, item Item) error {
 	}
 
 	return nil
+}
+
+// ListRefs reads the tags and the HEAD of the repository at gitURL with one
+// git ls-remote call. tags maps each tag name to the commit that it points to;
+// an annotated tag gives the commit that it peels to. head is the commit of
+// HEAD, or empty when the repository has none. A URL that starts with "-"
+// returns an [*InvalidError]. If git fails it returns an error with the output
+// of git. It is safe for concurrent use.
+func ListRefs(
+	ctx context.Context, gitURL string,
+) (tags map[string]string, head string, err error) { //nolint:nonamedreturns // the names document the results
+	err = checkURL(gitURL)
+	if err != nil {
+		return nil, "", err
+	}
+
+	out, err := runGit(ctx, "", "ls-remote", endOpts, gitURL, "HEAD", tagPrefix+"*")
+	if err != nil {
+		return nil, "", err
+	}
+
+	tags = map[string]string{}
+	peeled := map[string]string{}
+
+	for line := range strings.SplitSeq(out, "\n") {
+		hash, name, ok := strings.Cut(strings.TrimSpace(line), "\t")
+		if !ok {
+			continue
+		}
+
+		switch rest, isTag := strings.CutPrefix(name, tagPrefix); {
+		case name == "HEAD":
+			head = hash
+		case !isTag:
+		case strings.HasSuffix(rest, peeledSuffix):
+			peeled[strings.TrimSuffix(rest, peeledSuffix)] = hash
+		default:
+			tags[rest] = hash
+		}
+	}
+
+	maps.Copy(tags, peeled)
+
+	return tags, head, nil
+}
+
+// IsAncestor reports whether the commit ancestor is the same as, or an
+// ancestor of, the commit descendant in the repository at gitURL. Both are
+// full 40-character hashes. It clones the history without file contents into a
+// temporary folder and runs git merge-base --is-ancestor. A commit that is not
+// a full hash returns an [*InvalidError]. A commit that the repository does not
+// have returns an error with the output of git. It is safe for concurrent use.
+func IsAncestor(ctx context.Context, gitURL, ancestor, descendant string) (bool, error) {
+	err := checkURL(gitURL)
+	if err != nil {
+		return false, err
+	}
+
+	for _, c := range []string{ancestor, descendant} {
+		if !commitRE.MatchString(c) {
+			return false, &InvalidError{Value: c, Reason: "not a full 40-character commit"}
+		}
+	}
+
+	tmp, err := os.MkdirTemp("", "agent-team-ancestor-")
+	if err != nil {
+		return false, fmt.Errorf("create temporary folder: %w", err)
+	}
+
+	defer os.RemoveAll(tmp) //nolint:errcheck // a leftover temporary folder is harmless
+
+	_, err = runGit(ctx, "", "clone", "--quiet", "--bare", "--filter=blob:none", endOpts, gitURL, tmp)
+	if err != nil {
+		return false, err
+	}
+
+	cmd := gitCommand(ctx, tmp, "merge-base", "--is-ancestor", ancestor, descendant)
+
+	var stderr bytes.Buffer
+
+	cmd.Stderr = &stderr
+
+	err = cmd.Run()
+
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return false, nil
+	}
+
+	if err != nil {
+		return false, fmt.Errorf("git merge-base: %w: %s", err, strings.TrimSpace(stderr.String()))
+	}
+
+	return true, nil
 }
