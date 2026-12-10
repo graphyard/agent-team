@@ -5,6 +5,8 @@
 > Not yet: the time measurements of section 11. The test times the session
 > writing with the libraries already open, and no test times a cold fetch.
 > The live test expects no MCP server, not the servers of the capabilities.
+> The core library has no capability yet, so the core files in the examples
+> of section 7.6 do not exist.
 
 Date: 2026-12-09. Approved.
 Research: [herdr baseline](10-research/10-herdr-baseline.md).
@@ -344,8 +346,11 @@ tool rules:
 - `tools.allow` and `tools.deny` add tool rules to the lists of the persona
   (section 8).
 
-`{{...}}` variables (section 8) are filled in, in `env` and in the `args`
-and `env` of each MCP server.
+`{{...}}` variables (section 8) are filled in, in `env` and in the
+`command`, `args` and `env` of each MCP server. Each `env` key must be a
+shell variable name (a letter or `_`, then letters, digits or `_`). The
+same rule applies to the persona `env`. A file that breaks it fails the
+build with its file name.
 
 Two capabilities of one member that define the same server name with
 different settings fail the build. The error names both capabilities. The
@@ -382,7 +387,9 @@ lowest first *(builder-check call: more specific beats more general)*:
 5. Session file.
 
 `explain` and the manifest list every file from every layer that
-contributed to a member.
+contributed to a member. They also show the effective configuration of the
+member: the persona values together with the contributions of its
+capabilities (section 9.4).
 
 Rules:
 
@@ -500,8 +507,11 @@ capabilities.
 A POSIX shell script that:
 
 1. Unsets `XDG_CONFIG_HOME` and `XDG_STATE_HOME`.
-2. Sets `env` from the persona. Each `env` key must be a shell variable
-   name (a letter or `_`, then letters, digits or `_`), or the build fails.
+2. Exports `DISABLE_AUTOUPDATER=1`, then the other variables sorted by
+   name: `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` (section 9.1) and the `env` of
+   the capabilities and of the persona. Where both set a variable, the
+   persona value is used. Each `env` key must be a shell variable name (a
+   letter or `_`, then letters, digits or `_`), or the build fails.
 3. `exec`s the provider command with every argument from 9.1, using
    absolute paths.
 
@@ -528,14 +538,24 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 
 - Session ID, team, build time, agent-team version.
 - Each library: name, git URL, ref, resolved commit.
-- Each member: the merged persona as JSON, the source files that
-  contributed, and the hash of each file written for the member: `launch`,
+- Each member: the merged persona as JSON, the effective configuration,
+  the source files that contributed, and the hash of each file written for
+  the member: `launch`,
   the files in `claude/` other than the plugin copies, and its herdr
   template. The shared files `config.toml` and `members.json` and the
   plugin copies have no hash. Each source file records
   its library, path, version and content hash. The version is the commit
   for an extension library and the agent-team version for the core library.
   It is empty for project and session files.
+- The effective configuration of a member (`effective`) is what the member
+  gets from its persona and its capabilities together:
+  - `tools.allow` and `tools.deny`: the rules as passed to Claude, sorted,
+    without repeats;
+  - `env`: each variable that `launch` exports, including
+    `DISABLE_AUTOUPDATER` and `CLAUDE_CODE_DISABLE_AUTO_MEMORY` with their
+    fixed values;
+  - `mcp_servers`: the servers of `claude/mcp.json`, each with `command`,
+    `args` and `env`.
 - `trust_paths`: the working folders each member needs trusted. The
   orchestrator uses this to answer or pre-accept Claude's trust prompt.
 
@@ -548,7 +568,7 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 | `agent-team fetch` | Makes sure each locked commit is in the cache. Fetches in parallel. |
 | `agent-team validate [--team T]` | Merges and checks the schema without writing a session |
 | `agent-team build [--team T] [--session-file F] [--id ID]` | `fetch`, then writes the session folder and prints its path |
-| `agent-team explain [--team T] --member M` | Prints the merged persona, then the files that contributed to it |
+| `agent-team explain [--team T] --member M` | Prints the merged persona, then its effective configuration (section 9.4), then the files that contributed to it |
 | `agent-team version` | Prints the agent-team version |
 
 Without `--team`, a command uses `default_team` from `project.yaml`, or

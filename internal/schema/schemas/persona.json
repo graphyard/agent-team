@@ -30,7 +30,11 @@
     "workdir": {"type": "string"},
     "add_dirs": {"type": "array", "items": {"type": "string"}},
     "budget_usd": {"type": "number", "exclusiveMinimum": 0},
-    "env": {"type": "object", "additionalProperties": {"type": "string"}},
+    "env": {
+      "type": "object",
+      "patternProperties": {"^[A-Za-z_][A-Za-z0-9_]*$": {"type": "string"}},
+      "additionalProperties": false
+    },
     "herdr": {
       "type": "object",
       "additionalProperties": false,

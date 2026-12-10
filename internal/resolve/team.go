@@ -304,7 +304,7 @@ func (r *resolver) finish(m *Member, re *regexp.Regexp, vars map[string]string) 
 		return err
 	}
 	tools := asMap(m.Persona["tools"])
-	rules := slices.Concat(stringList(tools["allow"]), stringList(tools["deny"]), m.Allow, m.Deny)
+	rules := slices.Concat(stringList(tools["allow"]), stringList(tools["deny"]))
 	return CheckTools(rules, slices.Sorted(maps.Keys(m.MCPServers)))
 }
 

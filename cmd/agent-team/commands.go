@@ -15,6 +15,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/graphyard/agent-team/internal/claude"
 	"github.com/graphyard/agent-team/internal/gitcache"
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/locking"
@@ -293,11 +294,17 @@ func cmdExplain(c *call) error {
 		if m.Name != c.member {
 			continue
 		}
-		persona, err := yaml.Marshal(m.Persona)
+		out, err := claude.Map(m, "")
+		if err != nil {
+			return err
+		}
+		persona, perr := yaml.Marshal(m.Persona)
+		effective, eerr := yaml.Marshal(map[string]any{"effective": out.Effective})
+		err = errors.Join(perr, eerr)
 		if err != nil {
 			return fmt.Errorf("encode persona: %w", err)
 		}
-		lines := []string{string(persona), "\nsources:\n"}
+		lines := []string{fmt.Sprintf("%s\n%s\nsources:\n", persona, effective)}
 		for _, s := range m.Sources {
 			name := s.Path
 			if s.Library != "" {

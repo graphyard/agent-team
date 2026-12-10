@@ -116,8 +116,7 @@ type Options struct {
 // [*InvalidIDError] that matches [ErrInvalidID]. An existing session folder
 // returns an [*ExistsError] that matches [ErrExists]. A canceled ctx returns
 // its error. Build also returns the errors of [resolve.Env.Team],
-// [claude.Map] and the herdr package, a [*claude.ValueError] for an env key
-// that is not a shell variable name, and a [*PluginFileError] that matches
+// [claude.Map] and the herdr package, and a [*PluginFileError] that matches
 // [ErrPluginFile] for a plugin entry that is not a regular file or a folder.
 // A nil ctx is never canceled. Safe for concurrent use with distinct session IDs.
 func Build(ctx context.Context, e *resolve.Env, o Options) (string, error) {
@@ -250,7 +249,7 @@ func (w *writer) session(ctx context.Context, e *resolve.Env, team *resolve.Team
 	if err != nil {
 		return fmt.Errorf("herdr: %w", err)
 	}
-	outputs := make(map[string]map[string]string, len(team.Members))
+	outputs := make(map[string]memberOutput, len(team.Members))
 	for _, m := range team.Members {
 		if ctx != nil && ctx.Err() != nil {
 			return fmt.Errorf("build: %w", ctx.Err())
@@ -268,22 +267,25 @@ func (w *writer) session(ctx context.Context, e *resolve.Env, team *resolve.Team
 	return err
 }
 
+// memberOutput is what manifest.json records of the outputs of one member.
+type memberOutput struct {
+	hashes    map[string]string // hash of each file, by path relative to the session folder
+	effective claude.Effective
+}
+
 // member writes the files of member m and its template, and returns the
-// hash of each, by path relative to the session folder.
-func (w *writer) member(team *resolve.Team, m *resolve.Member, core string) (map[string]string, error) {
+// hash of each and the effective configuration of m.
+func (w *writer) member(team *resolve.Team, m *resolve.Member, core string) (memberOutput, error) {
 	rel := filepath.Join("machines", team.Machine, m.Name)
 	dir := filepath.Join(w.final, rel)
 	out, err := claude.Map(m, dir)
 	if err != nil {
-		return nil, err
+		return memberOutput{}, err
 	}
-	launch, err := launchScript(w.id, m.Name, out)
-	if err != nil {
-		return nil, err
-	}
+	launch := launchScript(w.id, m.Name, out)
 	tmpl, err := herdr.Template(team.Name, m, filepath.Join(dir, "launch"))
 	if err != nil {
-		return nil, err
+		return memberOutput{}, err
 	}
 	hashes := map[string]string{}
 	cdir := filepath.Join(rel, "claude")
@@ -300,16 +302,16 @@ func (w *writer) member(team *resolve.Team, m *resolve.Member, core string) (map
 	} {
 		err = w.record(hashes, f.path, f.data, f.perm)
 		if err != nil {
-			return nil, err
+			return memberOutput{}, err
 		}
 	}
 	for name, src := range out.Plugins {
 		err = w.plugin(hashes, src, filepath.Join(cdir, "plugins", name))
 		if err != nil {
-			return nil, fmt.Errorf("member %s: plugin %s: %w", m.Name, name, err)
+			return memberOutput{}, fmt.Errorf("member %s: plugin %s: %w", m.Name, name, err)
 		}
 	}
-	return hashes, nil
+	return memberOutput{hashes: hashes, effective: out.Effective}, nil
 }
 
 // plugin copies the plugin folder src to dst, relative to the session

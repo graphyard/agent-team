@@ -46,6 +46,23 @@
         },
         "workdir": "$ROOT"
       },
+      "effective": {
+        "tools": {
+          "allow": [
+            "Glob",
+            "Grep",
+            "Read"
+          ],
+          "deny": [
+            "Agent"
+          ]
+        },
+        "env": {
+          "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+          "DISABLE_AUTOUPDATER": "1"
+        },
+        "mcp_servers": {}
+      },
       "sources": [
         {
           "library": "core",
@@ -118,6 +135,23 @@
           ]
         },
         "workdir": "$ROOT"
+      },
+      "effective": {
+        "tools": {
+          "allow": [
+            "Glob",
+            "Grep",
+            "Read"
+          ],
+          "deny": [
+            "Agent"
+          ]
+        },
+        "env": {
+          "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+          "DISABLE_AUTOUPDATER": "1"
+        },
+        "mcp_servers": {}
       },
       "sources": [
         {
