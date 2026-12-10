@@ -34,6 +34,11 @@ cache needs no network access. A build never fetches a ref that is not in the
 lock file. Run `update` to move a locked library, or `lock` after you change
 `project.yaml`.
 
+`build` also prepares the tool sources of the lock in the same cache:
+`sources/` holds the prepared copies, `releases/` the unpacked release
+archives, and `downloads/` the downloaded archives. The first build
+downloads codegraph, so it needs network access.
+
 ## Project layout
 
 ```text

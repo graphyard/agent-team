@@ -86,11 +86,11 @@ func randomHex(t *testing.T, n int) string {
 	return hex.EncodeToString(b)
 }
 
-func writeFile(t *testing.T, path, content string) {
+func writeFile(t *testing.T, name, content string) {
 	t.Helper()
-	err := os.MkdirAll(filepath.Dir(path), dirPerm)
+	err := os.MkdirAll(filepath.Dir(name), dirPerm)
 	if err == nil {
-		err = os.WriteFile(path, []byte(content), filePerm)
+		err = os.WriteFile(name, []byte(content), filePerm)
 	}
 	if err != nil {
 		t.Fatal(err)

@@ -442,7 +442,7 @@ func TestCheckTools(t *testing.T) {
 func TestCheckPlugins(t *testing.T) {
 	t.Parallel()
 	own := plugin{probePlugin, "/s/plugins/project/probe"}
-	core := plugin{"tokeneconomizer", "/s/plugins/core/tokeneconomizer"}
+	core := plugin{"tokeneconomizer", "/s/machines/local/plugins/source/tokeneconomizer"}
 	cases := []struct {
 		name         string
 		loaded, want []plugin

@@ -18,6 +18,8 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"gopkg.in/yaml.v3"
+
 	corelib "github.com/graphyard/agent-team/library"
 )
 
@@ -26,6 +28,9 @@ const (
 	plainPerm = 0o644
 	// libraryFile is the file of a library that declares its sources.
 	libraryFile = "library.yaml"
+	// pair is the number of nodes of one entry of a YAML mapping: the key and
+	// the value.
+	pair = 2
 	// fixtureTag is the tag of each fixture source.
 	fixtureTag = "v1.0.0"
 )
@@ -207,18 +212,6 @@ func FixtureCore(tb testing.TB) fstest.MapFS {
 		tb.Fatalf(failFormat, err)
 	}
 
-	file := core[libraryFile]
-	if file == nil {
-		tb.Fatalf("testutil: the core has no %s", libraryFile)
-
-		return nil
-	}
-
-	head, _, ok := strings.Cut(string(file.Data), "\nsources:\n")
-	if !ok {
-		tb.Fatalf("testutil: the core library.yaml has no sources")
-	}
-
 	peURL := GitSource(tb, map[string]string{
 		".claude-plugin/plugin.json": "{\"name\": \"plain-english\"}\n",
 		"scripts/check.sh":           "#!/bin/sh\necho check\n",
@@ -239,17 +232,113 @@ func FixtureCore(tb testing.TB) fstest.MapFS {
 	for _, plat := range SourcePlatforms() {
 		name := "codegraph-" + strings.ReplaceAll(plat, "/", "-") + ".tar.gz"
 		assets[name] = archive
-		fmt.Fprintf(&decl, "      %s: %s\n", plat, name)
+		fmt.Fprintf(&decl, "    %s: %s\n", plat, name)
 	}
 
 	srv := ReleaseServer(tb, map[string]map[string][]byte{fixtureTag: assets})
 
-	core[libraryFile] = &fstest.MapFile{Data: []byte(head + "\nsources:\n" +
-		"  plain-english:\n    git: " + peURL + "\n    tested: v1.0.0\n    exclude: [.github/]\n" +
-		"  tokeneconomizer:\n    git: " + teURL + "\n    tested: v1.0.0\n" +
-		"    path: plugin\n    add: [LICENSE]\n    exclude: [slash-commands/toolprune.md]\n" +
-		"  codegraph:\n    release: " + srv + "\n    tested: v1.0.0\n    checksums: SHA256SUMS\n    strip: 1\n" +
-		"    assets:\n" + decl.String())}
+	editSources(tb, core, "plain-english:\n  git: "+peURL+"\n  tested: v1.0.0\n  exclude: [.github/]\n"+
+		"tokeneconomizer:\n  git: "+teURL+"\n  tested: v1.0.0\n"+
+		"  path: plugin\n  add: [LICENSE]\n  exclude: [slash-commands/toolprune.md]\n"+
+		"codegraph:\n  release: "+srv+"\n  tested: v1.0.0\n  checksums: SHA256SUMS\n  strip: 1\n"+
+		"  assets:\n"+decl.String(), func(sources, entries *yaml.Node) {
+		sources.Content = entries.Content
+	})
 
 	return core
+}
+
+// AddSources puts the sources of block, a YAML mapping of source names to
+// recipes, in the sources of the library.yaml of core. A source of block
+// replaces the source of core with the same name; the others are appended.
+// The other keys of library.yaml stay as they are, in any position. It fails
+// tb when core has no library.yaml with a sources mapping, or block is not a
+// mapping.
+func AddSources(tb testing.TB, core fstest.MapFS, block string) {
+	tb.Helper()
+	editSources(tb, core, block, func(sources, entries *yaml.Node) {
+		for i := 0; i+1 < len(entries.Content); i += pair {
+			name, recipe := entries.Content[i], entries.Content[i+1]
+			j := keyIndex(sources, name.Value)
+
+			if j >= 0 {
+				sources.Content[j+1] = recipe
+			} else {
+				sources.Content = append(sources.Content, name, recipe)
+			}
+		}
+	})
+}
+
+// editSources parses the library.yaml of core and block, calls edit with the
+// sources mapping of library.yaml and the mapping of block, and writes the
+// changed library.yaml back to core. It fails tb when one of the two mappings
+// is missing.
+func editSources(tb testing.TB, core fstest.MapFS, block string, edit func(sources, entries *yaml.Node)) {
+	tb.Helper()
+
+	file := core[libraryFile]
+	if file == nil {
+		tb.Fatalf("testutil: the core has no %s", libraryFile)
+
+		return
+	}
+
+	var doc, add yaml.Node
+
+	err := errors.Join(yaml.Unmarshal(file.Data, &doc), yaml.Unmarshal([]byte(block), &add))
+	if err != nil {
+		tb.Fatalf(failFormat, err)
+	}
+
+	sources := mappingValue(&doc, "sources")
+	entries := mappingValue(&add, "")
+
+	if sources == nil || entries == nil {
+		tb.Fatalf("testutil: the core %s or the block has no sources mapping", libraryFile)
+
+		return
+	}
+
+	edit(sources, entries)
+
+	data, err := yaml.Marshal(&doc)
+	if err != nil {
+		tb.Fatalf(failFormat, err)
+	}
+
+	core[libraryFile] = &fstest.MapFile{Data: data}
+}
+
+// keyIndex returns the index in m.Content of the key node key of the mapping
+// m, or -1.
+func keyIndex(m *yaml.Node, key string) int {
+	for i := 0; i+1 < len(m.Content); i += pair {
+		if k := m.Content[i]; k != nil && k.Value == key {
+			return i
+		}
+	}
+
+	return -1
+}
+
+// mappingValue returns the mapping node of the document doc with an empty
+// key, or else the value of key in that mapping when it is a mapping too. It
+// returns nil when there is no such mapping.
+func mappingValue(doc *yaml.Node, key string) *yaml.Node {
+	if len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
+		return nil
+	}
+
+	m := doc.Content[0]
+	if key == "" {
+		return m
+	}
+
+	i := keyIndex(m, key)
+	if i < 0 || m.Content[i+1].Kind != yaml.MappingNode {
+		return nil
+	}
+
+	return m.Content[i+1]
 }

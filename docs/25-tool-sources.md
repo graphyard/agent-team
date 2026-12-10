@@ -289,7 +289,12 @@ work on each `update`.
 prepared copy to `sources/<name>/<commit>-<prepare hash>/`. The prepare
 hash is the first 16 hex digits of the SHA-256 of `path`, `add`, `exclude`
 and the content of each patch. A changed recipe gives a new hash, so it
-writes a new copy and an older copy is not used. Steps:
+writes a new copy and an older copy is not used. The checkout of the
+cache reads no system or global git configuration, and it turns off the
+line-ending conversion (`core.autocrlf=false`, `core.eol=lf`). So a setting
+of the user does not change the bytes of the checkout. Only the
+`.gitattributes` of the repository applies. The clone keeps the
+configuration of the user, for credentials and `insteadOf`. Steps:
 
 1. Copy `path` and the `add` files out of the checkout.
 2. Follow symbolic links. A link whose target is outside the repository
