@@ -664,8 +664,7 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
   the source files that contributed, and the hash of each file written for
   the member: `launch`,
   the files in `claude/`, and its herdr template. The shared files
-  `config.toml` and `members.json` and the plugin copies of the machine
-  have no hash. Each source file records
+  `config.toml` and `members.json` have no hash. Each source file records
   its library, path, version and content hash. The version is the commit
   for an extension library and the agent-team version for the core library.
   It is empty for project and session files.
@@ -684,6 +683,11 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 - `explain` shows the same effective configuration. It writes no session,
   so a value that uses `{{session.id}}` or `{{session.dir}}` shows the
   placeholder, for example `{{session.dir}}/x`.
+- `plugins`: one hash for each plugin copy of the machine, by its path in
+  the session folder. The hash is the SHA-256 of the listing of the copy:
+  one line for each file, sorted, with its path relative to the copy, its
+  mode in octal and the SHA-256 of its content. It records the content of
+  each plugin, also of a project plugin, which has no version.
 - `trust_paths`: the working folders each member needs trusted. The
   orchestrator uses this to answer or pre-accept Claude's trust prompt.
 
@@ -734,7 +738,8 @@ its own `go test` run after the other tests. Tests that run at the same time
   expected session folder out, compared file by file. A golden tree shows
   each plugin folder as one listing file with the path, mode and SHA-256 of
   each file, not the files. A test shows that one changed byte or mode
-  changes the listing.
+  changes the listing. A test checks that the hash of each plugin copy in
+  `manifest.json` is the hash of its listing.
 - Merge rule tests: one per rule in section 8, including errors (cycles,
   unknown variables, unknown keys, missing capability mappings).
 - Version tests: an unmet `requires:` minimum, a core hash that differs

@@ -28,6 +28,7 @@ type manifest struct {
 	AgentTeamVersion string                    `json:"agent_team_version"`
 	Libraries        []manifestLibrary         `json:"libraries"`
 	Members          map[string]manifestMember `json:"members"`
+	Plugins          map[string]string         `json:"plugins"`
 	TrustPaths       []string                  `json:"trust_paths"`
 }
 
@@ -60,9 +61,11 @@ type manifestSource struct {
 }
 
 // manifestJSON returns manifest.json of session id. outputs holds the
-// output hashes and the effective configuration of each member by name.
+// output hashes and the effective configuration of each member by name;
+// plugins holds the listing hash of each plugin copy by slash path.
 func manifestJSON(
 	id string, e *resolve.Env, team *resolve.Team, built time.Time, outputs map[string]memberOutput,
+	plugins map[string]string,
 ) ([]byte, error) {
 	libs := make([]manifestLibrary, 0, 1+len(e.Project.Libraries))
 	core := e.Lock.Core
@@ -100,6 +103,7 @@ func manifestJSON(
 		AgentTeamVersion: version.Version,
 		Libraries:        libs,
 		Members:          members,
+		Plugins:          plugins,
 		TrustPaths:       slices.Compact(trust),
 	})
 	if err != nil {
