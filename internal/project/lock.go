@@ -60,23 +60,49 @@ func (e *CoreChangedError) Error() string {
 // Unwrap returns [ErrCoreChanged].
 func (*CoreChangedError) Unwrap() error { return ErrCoreChanged }
 
+// StaleKind says why a lock is stale.
+type StaleKind string
+
+// The kinds of a [StaleLockError]. The zero value means [StaleProject].
+const (
+	// StaleProject is a change in project.yaml: a library or a pin.
+	StaleProject StaleKind = ""
+	// StaleRecipe is a source whose declaration in the core changed.
+	StaleRecipe StaleKind = "recipe"
+	// StaleNotLocked is a source of the core that the lock lacks.
+	StaleNotLocked StaleKind = "not-locked"
+)
+
 // StaleLockError reports a project library that the lock lacks or that
 // has another git URL or ref, or a source whose pin or recipe differs from
-// the lock. It matches [ErrStaleLock]. A *StaleLockError is safe for
-// concurrent reads.
+// the lock, or that the lock lacks. It matches [ErrStaleLock]. A
+// *StaleLockError is safe for concurrent reads.
 type StaleLockError struct {
-	Library string // Library is the name of the library; empty for a source.
-	Source  string // Source is the name of the source; empty for a library.
+	Library string    // Library is the name of the library; empty for a source.
+	Source  string    // Source is the name of the source; empty for a library.
+	Kind    StaleKind // Kind tells why the lock is stale.
 }
 
 // Error returns "project.yaml changed since agent-team.lock was written
-// (<library or source>); run agent-team lock".
+// (<library or source>); run agent-team lock" for [StaleProject],
+// "<source>: the core declaration changed; run agent-team lock" for
+// [StaleRecipe] and "<source>: not in the lock file; run agent-team lock"
+// for [StaleNotLocked]. Another Kind gives the text of [ErrStaleLock].
 func (e *StaleLockError) Error() string {
 	if e == nil {
 		return ErrStaleLock.Error()
 	}
-	return fmt.Sprintf("project.yaml changed since %s was written (%s); run agent-team lock",
-		lockFile, cmp.Or(e.Library, e.Source))
+	switch e.Kind {
+	case StaleRecipe:
+		return e.Source + ": the core declaration changed; run agent-team lock"
+	case StaleNotLocked:
+		return e.Source + ": not in the lock file; run agent-team lock"
+	case StaleProject:
+		return fmt.Sprintf("project.yaml changed since %s was written (%s); run agent-team lock",
+			lockFile, cmp.Or(e.Library, e.Source))
+	default:
+		return ErrStaleLock.Error()
+	}
 }
 
 // Unwrap returns [ErrStaleLock].
@@ -264,8 +290,12 @@ func (l *Lock) CheckCurrent(p *Project, coreVersion, coreHash string, recipes ma
 func (l *Lock) checkSources(p *Project, recipes map[string]string) error {
 	for _, name := range slices.Sorted(maps.Keys(recipes)) {
 		s, ok := l.Source(name)
-		if !ok || s.Recipe != recipes[name] {
-			return &StaleLockError{Source: name}
+		switch {
+		case !ok:
+			return &StaleLockError{Source: name, Kind: StaleNotLocked}
+		case s.Recipe != recipes[name]:
+			return &StaleLockError{Source: name, Kind: StaleRecipe}
+		default:
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(p.Pins)) {

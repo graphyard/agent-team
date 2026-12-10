@@ -125,6 +125,12 @@ func run(
 	ctx context.Context, p *project.Project, old *project.Lock, o *Options,
 	core *library.Library, refresh map[string]bool, names []string,
 ) (*Result, error) {
+	// An unknown pin fails before any network access.
+	for _, name := range slices.Sorted(maps.Keys(p.Pins)) {
+		if _, ok := core.Sources[name]; !ok {
+			return nil, &sources.UnknownSourceError{Name: name}
+		}
+	}
 	lock := &project.Lock{Core: project.CoreLock{Version: version.Version, ContentHash: core.ContentHash}}
 	var warnings []string
 	for _, s := range p.Libraries {

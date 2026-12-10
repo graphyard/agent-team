@@ -228,8 +228,10 @@ and names the missing library. *(Builder-check call.)*
    goes to its pin, or else to its `tested` version, never to the newest.
    `update` moves each source that is not pinned to the newest version of
    its track, and never moves a source back. `lock` and `update` prepare
-   each source that they resolve, and write no lock file when a step
-   fails. The rules are in [tool sources](25-tool-sources.md#7-commands).
+   each source that they resolve. If a step before the write fails (resolve,
+   fetch or prepare), the lock file does not change. `update` validates the
+   teams after the write, as for libraries. The rules are in
+   [tool sources](25-tool-sources.md#7-commands).
 
 4. **Schema versions.** Each format (`library.yaml`, persona, team,
    capability, session file, lock file) has one schema version, carried
