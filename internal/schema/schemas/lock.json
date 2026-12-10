@@ -28,6 +28,30 @@
           "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
         }
       }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "additionalProperties": false,
+        "oneOf": [{"required": ["git"]}, {"required": ["release"]}],
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
+          "git": {"type": "string", "minLength": 1},
+          "release": {"type": "string", "minLength": 1},
+          "track": {"enum": ["releases", "branch"]},
+          "version": {"type": "string", "minLength": 1},
+          "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+          "assets": {
+            "type": "object",
+            "propertyNames": {"pattern": "^(linux|darwin)/(amd64|arm64)$"},
+            "additionalProperties": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+          },
+          "pinned": {"type": "boolean"},
+          "recipe": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+        }
+      }
     }
   }
 }

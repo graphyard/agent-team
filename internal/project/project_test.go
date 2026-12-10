@@ -16,6 +16,7 @@ import (
 
 	"github.com/graphyard/agent-team/internal/project"
 	"github.com/graphyard/agent-team/internal/schema"
+	"github.com/graphyard/agent-team/internal/sources"
 )
 
 func writeFile(t *testing.T, p, content string) {
@@ -164,7 +165,7 @@ func TestLockRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(string(data), "schema: 1\n") {
+	if !strings.HasPrefix(string(data), "schema: 2\n") {
 		t.Errorf("file starts %q", data)
 	}
 	if bytes.Index(data, []byte("alpha")) > bytes.Index(data, []byte("zeta")) {
@@ -223,7 +224,7 @@ func TestReadLockInvalid(t *testing.T) {
 		is   error
 	}{
 		{"bad commit", badCommit, schema.ErrInvalid},
-		{"newer schema", "schema: 2\n", schema.ErrUnsupportedSchema},
+		{"newer schema", "schema: 3\n", schema.ErrUnsupportedSchema},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -347,5 +348,87 @@ func TestCheckCurrentProjectChanged(t *testing.T) {
 				t.Errorf("err = %v, want %q", err, want)
 			}
 		})
+	}
+}
+
+func TestProjectPins(t *testing.T) {
+	t.Parallel()
+	p := mkProject(t, "schema: 2\nsources:\n  x: {ref: v1}\n  y: {ref: "+strings.Repeat("a", 40)+"}\n")
+	if p.Pins["x"] != "v1" || p.Pins["y"] != strings.Repeat("a", 40) || len(p.Pins) != 2 {
+		t.Errorf("pins %v", p.Pins)
+	}
+	if q := mkProject(t, sampleProject); q.Pins != nil {
+		t.Errorf("schema 1 pins %v", q.Pins)
+	}
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, ".agent-team", "project.yaml"), "schema: 2\nsources:\n  x: {}\n")
+	_, err := project.Find(root)
+	if !errors.Is(err, schema.ErrInvalid) {
+		t.Errorf("pin without ref: %v", err)
+	}
+}
+
+func TestLockSourcesRoundTrip(t *testing.T) {
+	t.Parallel()
+	p := mkProject(t, sampleProject)
+	te := project.LockedSource{
+		Name: "tokeneconomizer", Kind: sources.KindGit, URL: "u2", Track: sources.TrackBranch,
+		Commit: strings.Repeat("b", 40), Recipe: strings.Repeat("c", 64),
+	}
+	cg := project.LockedSource{
+		Name: "codegraph", Kind: sources.KindRelease, URL: "u1", Track: sources.TrackReleases,
+		Version: "v1.6.7", Pinned: true, Recipe: strings.Repeat("f", 64),
+		Assets: map[string]string{"linux/amd64": strings.Repeat("d", 64), "darwin/arm64": strings.Repeat("e", 64)},
+	}
+	pe := project.LockedSource{
+		Name: "plain-english", Kind: sources.KindGit, URL: "u3", Track: sources.TrackReleases,
+		Version: "v0.6.1", Commit: strings.Repeat("a", 40),
+	}
+	in := &project.Lock{
+		Core:    project.CoreLock{Version: v030, ContentHash: "h"},
+		Sources: []project.LockedSource{te, cg, pe},
+	}
+	err := project.WriteLock(p, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if in.Sources[0].Name != "tokeneconomizer" {
+		t.Error("WriteLock changed its input")
+	}
+	got, err := project.ReadLock(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []project.LockedSource{cg, pe, te}
+	if !reflect.DeepEqual(got.Sources, want) {
+		t.Errorf("got %+v\nwant %+v", got.Sources, want)
+	}
+	s, ok := got.Source("codegraph")
+	if !ok || !s.Pinned || s.Recipe != cg.Recipe {
+		t.Errorf("Source: %+v %v", s, ok)
+	}
+	if _, ok := got.Source("nope"); ok {
+		t.Error("found an unknown source")
+	}
+	var nilLock *project.Lock
+	if _, ok := nilLock.Source("x"); ok {
+		t.Error("nil lock has a source")
+	}
+}
+
+func TestLockSchema1(t *testing.T) {
+	t.Parallel()
+	p := mkProject(t, sampleProject)
+	writeFile(t, filepath.Join(p.Dir, "agent-team.lock"), `schema: 1
+core: {version: 0.3.0, content_hash: h}
+libraries:
+  - {name: security, git: g, ref: v1, kind: tag, commit: `+strings.Repeat("a", 40)+`}
+`)
+	l, err := project.ReadLock(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(l.Sources) != 0 || len(l.Libraries) != 1 {
+		t.Errorf("got %+v", l)
 	}
 }

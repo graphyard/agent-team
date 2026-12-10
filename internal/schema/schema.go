@@ -16,9 +16,10 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
-// Current is the schema version that this agent-team reads. A file with a
-// higher version is refused.
-const Current = 1
+// Current is the schema version that this agent-team writes and the highest
+// that it reads. It also reads version 1. A file with a higher version is
+// refused.
+const Current = 2
 
 // idPrefix is the base of the $id of each embedded schema.
 const idPrefix = "https://agent-team.invalid/schemas/"

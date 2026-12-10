@@ -29,19 +29,19 @@ func decode(t *testing.T, src string) any {
 func TestCheckVersion(t *testing.T) {
 	t.Parallel()
 
-	for _, v := range []int{0, 1} {
+	for _, v := range []int{0, 1, 2} {
 		err := schema.CheckVersion("x.yaml", v)
 		if err != nil {
 			t.Fatalf("version %d: %v", v, err)
 		}
 	}
-	err := schema.CheckVersion("lib/library.yaml", 2)
-	want := "lib/library.yaml uses schema 2; this agent-team reads up to 1; upgrade agent-team"
+	err := schema.CheckVersion("lib/library.yaml", 3)
+	want := "lib/library.yaml uses schema 3; this agent-team reads up to 2; upgrade agent-team"
 	if err == nil || err.Error() != want {
 		t.Fatalf("got %v", err)
 	}
 	var verr *schema.VersionError
-	if !errors.Is(err, schema.ErrUnsupportedSchema) || !errors.As(err, &verr) || verr.Version != 2 {
+	if !errors.Is(err, schema.ErrUnsupportedSchema) || !errors.As(err, &verr) || verr.Version != 3 {
 		t.Fatalf("error does not match: %v", err)
 	}
 }

@@ -1,0 +1,221 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+// Package sources defines the tool sources that the core library declares:
+// the format of a declaration and the hashes that detect a changed one.
+package sources
+
+import (
+	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"hash"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"golang.org/x/mod/semver"
+
+	"github.com/graphyard/agent-team/internal/schema"
+)
+
+// Track says which version of a source is the newest.
+type Track string
+
+// The tracks.
+const (
+	// TrackReleases follows the newest semver tag. It is the default.
+	TrackReleases Track = "releases"
+	// TrackBranch follows the newest commit of the default branch.
+	TrackBranch Track = "branch"
+)
+
+// Kind says where a source comes from.
+type Kind string
+
+// The kinds.
+const (
+	// KindGit is a git repository that agent-team checks out and prepares.
+	KindGit Kind = "git"
+	// KindRelease is a release with one archive for each platform.
+	KindRelease Kind = "release"
+)
+
+// Spec is the declaration of one source in the library.yaml of the core
+// library. The zero value is an empty declaration. A Spec is safe for
+// concurrent reads.
+type Spec struct {
+	// Name is the source name.
+	Name string
+	// Kind is [KindGit] or [KindRelease].
+	Kind Kind
+	// URL is the git URL of a git source, or the release URL of a release
+	// source.
+	URL string
+	// Track is [TrackReleases] or [TrackBranch].
+	Track Track
+	// Min is the lowest accepted version; empty for none.
+	Min string
+	// Tested is the version that this agent-team was tested with: a tag, or
+	// a full commit for a branch.
+	Tested string
+	// Path is the folder of the repository that is the tool; empty for the
+	// root. Git sources only.
+	Path string
+	// Add lists files of the repository root that the prepared copy also
+	// gets. Git sources only.
+	Add []string
+	// Exclude lists paths relative to Path that the prepared copy leaves
+	// out. Git sources only.
+	Exclude []string
+	// Patches lists patch files as slash paths relative to the root of the
+	// library that declares the source. Git sources only.
+	Patches []string
+	// Assets maps "<os>/<arch>" to the archive name. Release sources only.
+	Assets map[string]string
+	// Checksums is the name of the checksum file of the release. Release
+	// sources only.
+	Checksums string
+	// Strip is the number of leading folders to remove from each archive
+	// path. Release sources only.
+	Strip int
+}
+
+type specDoc struct {
+	Git       string            `json:"git"`
+	Release   string            `json:"release"`
+	Track     Track             `json:"track"`
+	Min       string            `json:"min"`
+	Tested    string            `json:"tested"`
+	Path      string            `json:"path"`
+	Add       []string          `json:"add"`
+	Exclude   []string          `json:"exclude"`
+	Patches   []string          `json:"patches"`
+	Assets    map[string]string `json:"assets"`
+	Checksums string            `json:"checksums"`
+	Strip     int               `json:"strip"`
+}
+
+// ParseSpecs reads the value of the "sources" key of a library.yaml that
+// passed schema validation. It sets Track to [TrackReleases] where the
+// declaration has none. A nil or empty doc gives a nil map. A tested version
+// below min returns a [*schema.ValidationError] that matches
+// [schema.ErrInvalid]. The result shares nothing with doc. Safe for
+// concurrent use.
+func ParseSpecs(doc map[string]any) (map[string]Spec, error) {
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		return nil, fmt.Errorf("sources: %w", err)
+	}
+	var docs map[string]specDoc
+	err = json.Unmarshal(raw, &docs)
+	if err != nil {
+		return nil, fmt.Errorf("sources: %w", err)
+	}
+	var out map[string]Spec
+	for name := range docs {
+		d := docs[name]
+		s := Spec{
+			Name: name, Kind: KindGit, URL: d.Git, Track: cmp.Or(d.Track, TrackReleases), Min: d.Min,
+			Tested: d.Tested, Path: d.Path, Add: d.Add, Exclude: d.Exclude, Patches: d.Patches,
+			Assets: d.Assets, Checksums: d.Checksums, Strip: d.Strip,
+		}
+		if d.Release != "" {
+			s.Kind, s.URL = KindRelease, d.Release
+		}
+		if s.Min != "" && s.Track == TrackReleases && semver.Compare(vPrefix(s.Tested), vPrefix(s.Min)) < 0 {
+			return nil, &schema.ValidationError{
+				File: "sources", Path: "/" + name + "/tested",
+				Message: fmt.Sprintf("tested %s is below min %s", s.Tested, s.Min),
+			}
+		}
+		if out == nil {
+			out = make(map[string]Spec, len(docs))
+		}
+		out[name] = s
+	}
+	return out, nil
+}
+
+func vPrefix(v string) string {
+	if strings.HasPrefix(v, "v") {
+		return v
+	}
+	return "v" + v
+}
+
+// PrepareHash returns the SHA-256 hex of the declaration that decides the
+// prepared copy: Path, Add, Exclude, and the bytes of each patch file under
+// root, in list order. root is the folder of the library that declares the
+// source. A patch path that is absolute or leaves root returns a
+// [*PatchPathError]; a patch file that cannot be read returns the read
+// error. Safe for concurrent use.
+//
+//nolint:gocritic // a value receiver keeps the call simple on a map element
+func (s Spec) PrepareHash(root string) (string, error) {
+	h := sha256.New()
+	putString(h, s.Path)
+	putStrings(h, s.Add)
+	putStrings(h, s.Exclude)
+	for _, p := range s.Patches {
+		if !fs.ValidPath(p) {
+			return "", &PatchPathError{Source: s.Name, Patch: p}
+		}
+		file := filepath.Join(root, filepath.FromSlash(p))
+		data, err := os.ReadFile(file) //nolint:gosec // p is checked by fs.ValidPath
+		if err != nil {
+			return "", fmt.Errorf("%s: patch %s: %w", s.Name, p, err)
+		}
+		putString(h, string(data))
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// DeclHash returns the SHA-256 hex of the prepare hash (see
+// [Spec.PrepareHash]) together with Kind, URL, Track, Min, Tested, Assets,
+// Checksums and Strip. The lock file stores it as the recipe. Errors are
+// those of PrepareHash. Safe for concurrent use.
+//
+//nolint:gocritic // a value receiver keeps the call simple on a map element
+func (s Spec) DeclHash(root string) (string, error) {
+	prep, err := s.PrepareHash(root)
+	if err != nil {
+		return "", err
+	}
+	h := sha256.New()
+	fields := []string{
+		prep, string(s.Kind), s.URL, string(s.Track), s.Min, s.Tested, s.Checksums, strconv.Itoa(s.Strip),
+	}
+	for _, f := range fields {
+		putString(h, f)
+	}
+	keys := make([]string, 0, len(s.Assets))
+	for k := range s.Assets {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	putString(h, strconv.Itoa(len(keys)))
+	for _, k := range keys {
+		putString(h, k)
+		putString(h, s.Assets[k])
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// putString writes s with its length, so that two lists of fields never
+// give the same bytes.
+func putString(h hash.Hash, s string) {
+	_, _ = fmt.Fprintf(h, "%d:%s", len(s), s) //nolint:errcheck // a hash write never fails
+}
+
+func putStrings(h hash.Hash, list []string) {
+	putString(h, strconv.Itoa(len(list)))
+	for _, s := range list {
+		putString(h, s)
+	}
+}

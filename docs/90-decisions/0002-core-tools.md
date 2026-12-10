@@ -1,6 +1,6 @@
 # ADR 0002: Core tools
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0003](0003-tool-sources.md) (plugin copies, updates)
 - Date: 2026-12-09
 - Amends: [ADR 0001](0001-claude-isolation-for-team-members.md) (MCP servers
   of capabilities)
