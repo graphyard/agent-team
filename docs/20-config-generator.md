@@ -222,7 +222,7 @@ of scope for the first version.
 # security library: personas/reviewer.yaml
 extends: core:personas/reviewer
 provider: claude
-model: { name: opus, effort: high, fallback: sonnet }
+model: { name: opus, effort: high, fallback: sonnet }  # name and effort required after merging
 permission_mode: manual         # required after merging; no provider default is trusted
 tools:
   allow: [Read, Grep, Glob]
@@ -403,7 +403,7 @@ no format change. In the first version it is always `local`.
 
 | Merged persona field | Claude Code output |
 |---|---|
-| `model.name`, `model.effort`, `model.fallback` | `--model`, `--effort`, `--fallback-model` |
+| `model.name`, `model.effort`, `model.fallback` | `--model`, `--effort` (both always passed), `--fallback-model` |
 | `prompt` (rendered) | `claude/system-prompt.md`, passed with `--system-prompt-file` |
 | `tools.allow`, `tools.deny` | `--allowed-tools`, `--disallowed-tools`, and `permissions` in `settings.json` |
 | `permission_mode` | `--permission-mode` (always passed) |

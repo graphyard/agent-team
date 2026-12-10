@@ -2,13 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://agent-team.invalid/schemas/persona.json",
   "type": "object",
-  "required": ["permission_mode"],
+  "required": ["permission_mode", "model"],
   "additionalProperties": false,
   "properties": {
     "provider": {"enum": ["claude"]},
     "model": {
       "type": "object",
-      "required": ["name"],
+      "required": ["name", "effort"],
       "additionalProperties": false,
       "properties": {
         "name": {"type": "string", "minLength": 1},

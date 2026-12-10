@@ -52,6 +52,7 @@ func TestValidate(t *testing.T) {
 	const (
 		goodMember = `{a: {persona: p}}`
 		goodLib    = `{name: a, git: g, ref: v1}`
+		goodModel  = `model: {name: opus, effort: high}`
 		goodLock   = `{name: a, git: g, ref: v1, kind: tag, commit: "` +
 			`aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`
 	)
@@ -61,12 +62,17 @@ func TestValidate(t *testing.T) {
 		doc     string
 		wantErr string // empty means valid
 	}{
-		{"unknown key", schema.Persona, `{permission_mode: plan, mdl: 1}`, "mdl"},
+		{"unknown key", schema.Persona, `{permission_mode: plan, ` + goodModel + `, mdl: 1}`, "mdl"},
 		{"missing permission_mode", schema.Persona, `{provider: claude}`, "permission_mode"},
-		{"valid persona", schema.Persona, `{permission_mode: plan, model: {name: opus}}`, ""},
-		{"bad permission_mode", schema.Persona, `{permission_mode: default}`, "permission_mode"},
+		{"valid persona", schema.Persona, `{permission_mode: plan, ` + goodModel + `}`, ""},
+		{"missing model", schema.Persona, `{permission_mode: plan}`, "model"},
+		{"missing effort", schema.Persona, `{permission_mode: plan, model: {name: opus}}`, "effort"},
+		{"bad permission_mode", schema.Persona, `{permission_mode: default, ` + goodModel + `}`, "permission_mode"},
 		{"layer allows null", schema.PersonaLayer, `{budget_usd: null}`, ""},
-		{"persona rejects null", schema.Persona, `{permission_mode: plan, budget_usd: null}`, "budget_usd"},
+		{
+			"persona rejects null",
+			schema.Persona, `{permission_mode: plan, ` + goodModel + `, budget_usd: null}`, "budget_usd",
+		},
 		{"layer rejects zero budget", schema.PersonaLayer, `{budget_usd: 0}`, "budget_usd"},
 		{"prompt item both keys", schema.PersonaLayer, `{prompt: [{include: a, text: b}]}`, "prompt"},
 		{"prompt item no keys", schema.PersonaLayer, `{prompt: [{}]}`, "prompt"},

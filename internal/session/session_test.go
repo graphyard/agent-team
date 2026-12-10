@@ -682,3 +682,31 @@ func TestBuildUnder200ms(t *testing.T) {
 		t.Errorf("best build of five members took %v, want under %v", best, maxBuild)
 	}
 }
+
+func TestModelRequiredAfterMerge(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, patch, want string
+	}{
+		{"model removed", "model: null\n", "missing property 'model'"},
+		{"effort removed", "model: {effort: null}\n", "missing property 'effort'"},
+		{"name removed", "model: {name: null}\n", "missing property 'name'"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			p := newProject(t, t.TempDir(), nil, map[string]string{
+				"personas/base.yaml": "patches: core:personas/base\n" + tt.patch,
+			})
+			env := open(t, p, t.TempDir())
+			_, err := session.Build(context.Background(), env, session.Options{ID: "nomodel", Now: fixedNow})
+			if err == nil {
+				t.Fatal("build without a model succeeded")
+			}
+			if !strings.Contains(err.Error(), "core:personas/") || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("err = %v, want the persona and %q", err, tt.want)
+			}
+			checkOnly(t, p)
+		})
+	}
+}

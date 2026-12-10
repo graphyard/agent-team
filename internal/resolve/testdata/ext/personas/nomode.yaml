@@ -1,2 +1,2 @@
 provider: claude
-model: {name: sonnet}
+model: {name: sonnet, effort: low}

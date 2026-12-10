@@ -24,6 +24,10 @@ const (
 	dir       = "/t/machines/local/dev"
 	memberID  = "dev"
 	modelOpus = "opus"
+	keyEffort = "effort"
+	keyMName  = "model.name"
+	keyMEff   = "model.effort"
+	effHigh   = "high"
 )
 
 func full() *resolve.Member {
@@ -32,7 +36,7 @@ func full() *resolve.Member {
 		Prompt: "be good\n",
 		Persona: map[string]any{
 			"provider": "claude",
-			keyModel:   map[string]any{keyName: modelOpus, "effort": "high", "fallback": "sonnet"},
+			keyModel:   map[string]any{keyName: modelOpus, keyEffort: effHigh, "fallback": "sonnet"},
 			keyMode:    "acceptEdits",
 			"tools": map[string]any{
 				keyAllow: []any{toolRead, "Bash(git:*)"},
@@ -53,7 +57,7 @@ func TestArgsFullPersona(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"--name", memberID, "--model", modelOpus, "--effort", "high",
+		"--name", memberID, "--model", modelOpus, "--effort", effHigh,
 		"--fallback-model", "sonnet", "--permission-mode", "acceptEdits",
 		"--setting-sources", "project,local",
 		"--settings", dir + "/claude/settings.json",
@@ -84,7 +88,7 @@ func TestArgsFullPersona(t *testing.T) {
 func TestArgsMinimalPersona(t *testing.T) {
 	t.Parallel()
 	m := &resolve.Member{Name: memberID, Persona: map[string]any{
-		"model":           map[string]any{"name": modelOpus},
+		"model":           map[string]any{"name": modelOpus, keyEffort: "low"},
 		"permission_mode": "manual",
 	}}
 	out, err := claude.Map(m, dir)
@@ -92,7 +96,7 @@ func TestArgsMinimalPersona(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"--name", memberID, "--model", modelOpus, "--permission-mode", "manual",
+		"--name", memberID, "--model", modelOpus, "--effort", "low", "--permission-mode", "manual",
 		"--setting-sources", "project,local",
 		"--settings", dir + "/claude/settings.json",
 		"--strict-mcp-config",
@@ -236,9 +240,9 @@ func TestBadValues(t *testing.T) {
 		{"allow type", "tools.allow", map[string]any{keyAllow: toolRead}},
 		{"tools type", "tools", "x"},
 		{"model type", "model", 5},
-		{"model name", "model.name", map[string]any{keyName: 5}},
-		{"model effort", "model.effort", map[string]any{keyName: "o", "effort": true}},
-		{"model fallback", "model.fallback", map[string]any{keyName: "o", "fallback": 1}},
+		{"model name", keyMName, map[string]any{keyName: 5}},
+		{"model effort", keyMEff, map[string]any{keyName: "o", keyEffort: true}},
+		{"model fallback", "model.fallback", map[string]any{keyName: "o", keyEffort: effHigh, "fallback": 1}},
 		{keyDirs, keyDirs, []any{"/a", 1}},
 		{"budget", "budget_usd", "5"},
 		{"env type", "env", []any{"A"}},
@@ -264,6 +268,20 @@ func TestBadValues(t *testing.T) {
 	m := full()
 	delete(m.Persona, keyMode)
 	checkBad(t, m, keyMode)
+	for _, tc := range []struct {
+		key   string
+		model any
+	}{
+		{keyMName, nil},
+		{keyMName, map[string]any{keyEffort: effHigh}},
+		{keyMName, map[string]any{keyName: "", keyEffort: effHigh}},
+		{keyMEff, map[string]any{keyName: modelOpus}},
+		{keyMEff, map[string]any{keyName: modelOpus, keyEffort: ""}},
+	} {
+		m := full()
+		m.Persona[keyModel] = tc.model
+		checkBad(t, m, tc.key)
+	}
 }
 
 func checkBad(t *testing.T, m *resolve.Member, key string) {
