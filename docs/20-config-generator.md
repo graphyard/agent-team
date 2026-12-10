@@ -1,7 +1,7 @@
 # agent-team configuration generator: design
 
 > **Status:** Partly implemented (S1).
-> Built: everything in this page except the items below.
+> Built: everything in this page except the item below.
 > Not yet: the time measurements of section 11. The test times the session
 > writing with the libraries already open, and no test times a cold fetch.
 
@@ -435,7 +435,9 @@ core_tools: [plain-english, tokeneconomizer, codegraph]
 - plain-english gives skills only. No output style is set.
 - codegraph needs the `codegraph` command and a `.codegraph/` index in the
   repository. The build checks neither (section 4). `always_load` keeps its
-  tools from being deferred.
+  tools from being deferred. codegraph writes its own state
+  (`~/.codegraph/update-check.json`) and keeps the repository's
+  `.codegraph/` index in sync; this is accepted.
 - The plugins are copied into `library/plugins/<name>/` at those commits,
   with their licence files. The TokenEconomizer plugin is the upstream
   `plugin/` folder with symbolic links followed, and the root `LICENSE`
@@ -445,14 +447,14 @@ core_tools: [plain-english, tokeneconomizer, codegraph]
   `cli.py` is patched so that `te toolprune apply` and `te toolprune
   restore` exit non-zero and write nothing when tool pruning is off; an
   agent can run `te` from Bash. A test runs both commands with the member
-  env and checks that the repository's settings file does not change. `library/plugins/SOURCES.md` records the
-  repository, version, commit and licence of each, each change to upstream,
-  the file count and the file list. A test checks that the file list of
-  each plugin is the list of its embedded files, and that `SOURCES.md`
-  records each embedded plugin. `SOURCES.md` is not embedded. To update
-  one, copy the new version and release agent-team. Windows launchers are
-  out of scope. The README of agent-team names the third-party code in the
-  binary.
+  env and checks that the repository's settings file does not change.
+  `library/plugins/SOURCES.md` records the repository, version, commit and
+  licence of each, each change to upstream, the file count and the file
+  list. A test checks that the file list of each plugin is the list of its
+  embedded files, and that `SOURCES.md` records each embedded plugin.
+  `SOURCES.md` is not embedded. To update one, copy the new version and
+  release agent-team. Windows launchers are out of scope. The README of
+  agent-team names the third-party code in the binary.
 - The files that are `100755` upstream (`scripts/te`, `scripts/te-hook`
   and the `scripts/*.sh` of plain-english) start with `#!`, so the core
   cache writes them as `0755` and the session copy keeps that mode. A test
@@ -766,6 +768,8 @@ its own `go test` run after the other tests. Tests that run at the same time
   one minute until no process has that `TOKENECONOMIZER_HOME`. If they do
   not end, the isolation test keeps its folder, and the team core test,
   whose state folder is in its temporary project, fails.
+- The live tests also need `codegraph` and `python3` on `PATH`. They do not
+  skip without them: a member without a working core tool fails the test.
 
 ## 13. Left to the builder
 
