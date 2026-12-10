@@ -107,7 +107,7 @@
       "outputs": {
         "herdr/config/herdr-core/templates/lead.md": "sha256:<varies>",
         "machines/local/lead/claude/mcp.json": "sha256:e93fc8db2b1bd77107fe6c758bca9545fa864cf7cce8ab93a7b2b93a1d566a7b",
-        "machines/local/lead/claude/settings.json": "sha256:32ba41d15898d9b121bc80bd01bda0d7b9b3f25c4da271e000a86169b8b2b565",
+        "machines/local/lead/claude/settings.json": "sha256:1cb12499672ec36a339af1b437b8958c140e47d6f7a659fd396637a168d82b51",
         "machines/local/lead/claude/system-prompt.md": "sha256:<varies>",
         "machines/local/lead/launch": "sha256:<varies>"
       }
@@ -192,7 +192,7 @@
         "machines/local/tester/claude/mcp.json": "sha256:e93fc8db2b1bd77107fe6c758bca9545fa864cf7cce8ab93a7b2b93a1d566a7b",
         "machines/local/tester/claude/plugins/review/plugin.json": "sha256:c705daa09cc78f9cff460ae26cca85a451b7e554ca9f3ea8239cf01e04787e86",
         "machines/local/tester/claude/plugins/review/scripts/run.sh": "sha256:914c2af00a91392459c499b94b955b3334a860831f85bbf3c4cc644460f877b8",
-        "machines/local/tester/claude/settings.json": "sha256:32ba41d15898d9b121bc80bd01bda0d7b9b3f25c4da271e000a86169b8b2b565",
+        "machines/local/tester/claude/settings.json": "sha256:1cb12499672ec36a339af1b437b8958c140e47d6f7a659fd396637a168d82b51",
         "machines/local/tester/claude/system-prompt.md": "sha256:<varies>",
         "machines/local/tester/launch": "sha256:<varies>"
       }

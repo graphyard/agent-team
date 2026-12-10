@@ -102,12 +102,26 @@ func TestArgsMinimalPersona(t *testing.T) {
 	if !slices.Equal(out.Args, want) {
 		t.Errorf("args\n got %q\nwant %q", out.Args, want)
 	}
-	const wantSettings = "{\n  \"permissions\": {\n    \"allow\": [],\n    \"defaultMode\": \"manual\",\n" +
+	const wantSettings = "{\n" + isolationSettings +
+		"  \"permissions\": {\n    \"allow\": [],\n    \"defaultMode\": \"manual\",\n" +
 		"    \"deny\": []\n  }\n}\n"
 	if string(out.Settings) != wantSettings {
 		t.Errorf("settings = %q", out.Settings)
 	}
 }
+
+// isolationSettings is the part of each settings.json that turns off auto
+// memory and the Claude Code built-in plugins.
+const isolationSettings = `  "autoMemoryEnabled": false,
+  "enabledPlugins": {
+    "cc-plugin-agents-md@builtin": false,
+    "cc-plugin-easel@builtin": false,
+    "cc-plugin-plugin-authoring@builtin": false,
+    "cc-plugin-privacy@builtin": false,
+    "cc-plugin-telemetry@builtin": false,
+    "cc-plugin-verbs@builtin": false
+  },
+`
 
 func TestSettingsJSON(t *testing.T) {
 	t.Parallel()
@@ -115,8 +129,7 @@ func TestSettingsJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{
-  "permissions": {
+	want := "{\n" + isolationSettings + `  "permissions": {
     "allow": [
       "Read",
       "Bash(git:*)"
@@ -144,24 +157,29 @@ func TestMCPEmpty(t *testing.T) {
 	}
 }
 
-func TestEnvAutoupdaterForced(t *testing.T) {
+func TestEnvForced(t *testing.T) {
 	t.Parallel()
-	m := full()
-	m.Persona["env"] = map[string]any{"DISABLE_AUTOUPDATER": "0", "X": "y"}
-	out, err := claude.Map(m, dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if out.Env["DISABLE_AUTOUPDATER"] != "1" || out.Env["X"] != "y" {
-		t.Errorf("env = %v", out.Env)
-	}
-	m.Persona["env"] = nil
-	out, err = claude.Map(m, dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if out.Env["DISABLE_AUTOUPDATER"] != "1" {
-		t.Errorf("env = %v", out.Env)
+	for _, key := range []string{"DISABLE_AUTOUPDATER", "CLAUDE_CODE_DISABLE_AUTO_MEMORY"} {
+		t.Run(key, func(t *testing.T) {
+			t.Parallel()
+			m := full()
+			m.Persona["env"] = map[string]any{key: "0", "X": "y"}
+			out, err := claude.Map(m, dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out.Env[key] != "1" || out.Env["X"] != "y" {
+				t.Errorf("env = %v", out.Env)
+			}
+			m.Persona["env"] = nil
+			out, err = claude.Map(m, dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out.Env[key] != "1" {
+				t.Errorf("env = %v", out.Env)
+			}
+		})
 	}
 }
 

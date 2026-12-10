@@ -42,11 +42,12 @@ const (
 	testPrefix  = "at-test-"
 	idleWait    = 20 * time.Second
 	pollEvery   = 250 * time.Millisecond
-	claudeLimit = 3 * time.Minute
+	claudeLimit = time.Minute
 	dirPerm     = 0o750
 	filePerm    = 0o600
-	question    = "Does your context contain any instructions about git commit messages or about CodeGraph? " +
-		"Answer only YES or NO."
+	// noModel is a model name that Claude rejects after it writes the init
+	// message and before it calls a model, so the probe costs nothing.
+	noModel = "no-such-model-xyz"
 )
 
 var errNoTestSession = errors.New("hc call without an " + testPrefix + " " + hcSession)
@@ -335,68 +336,58 @@ type initMessage struct {
 	MCPServers     []json.RawMessage `json:"mcp_servers"`
 	Plugins        []plugin          `json:"plugins"`
 	Tools          []string          `json:"tools"`
-	Skills         []string          `json:"skills"`
+	raw            []byte            // raw is the message as Claude wrote it.
 }
 
-// stream is the part of a stream-json output that the isolation test reads.
-type stream struct {
-	init   initMessage
-	raw    json.RawMessage // raw is the init message as Claude wrote it.
-	result string
-}
-
-// readStream reads the init message and the result text from the
-// stream-json output out.
-func readStream(t *testing.T, out []byte) stream {
+// readInit returns the system init message of the stream-json output out.
+func readInit(t *testing.T, out []byte) initMessage {
 	t.Helper()
-	var (
-		s               stream
-		gotInit, gotRes bool
-	)
 	sc := bufio.NewScanner(bytes.NewReader(out))
 	sc.Buffer(nil, 16<<20)
 	for sc.Scan() {
 		var head struct {
 			Type    string `json:"type"`
 			Subtype string `json:"subtype"`
-			Result  string `json:"result"`
 		}
-		if json.Unmarshal(sc.Bytes(), &head) != nil {
+		if json.Unmarshal(sc.Bytes(), &head) != nil || head.Type != "system" || head.Subtype != "init" {
 			continue
 		}
-		if head.Type == "system" && head.Subtype == "init" {
-			s.raw = slices.Clone(sc.Bytes())
-			err := json.Unmarshal(s.raw, &s.init)
-			if err != nil {
-				t.Fatalf("init message: %v", err)
-			}
-			gotInit = true
-		} else if head.Type == "result" {
-			s.result, gotRes = head.Result, true
+		var msg initMessage
+		err := json.Unmarshal(sc.Bytes(), &msg)
+		if err != nil {
+			t.Fatalf("init message: %v", err)
 		}
+		msg.raw = slices.Clone(sc.Bytes())
+		return msg
 	}
-	if !gotInit || !gotRes {
-		t.Fatalf("stream has init %v, result %v:\n%s", gotInit, gotRes, out)
-	}
-	return s
+	t.Fatalf("stream has no init message:\n%s", out)
+	return initMessage{}
 }
 
-func TestClaudeIsolation(t *testing.T) {
-	t.Parallel()
-	workdir := requireTools(t, "claude")
-	s := buildTeam(t, workdir)
-	memberDir := filepath.Join(s.dir, "machines", "local", member)
-	o, err := claude.Map(s.member, memberDir)
-	if err != nil {
-		t.Fatal(err)
+// probeArgs returns args with the value of --model replaced by noModel.
+func probeArgs(t *testing.T, args []string) []string {
+	t.Helper()
+	out := slices.Clone(args)
+	i := slices.Index(out, "--model")
+	if i < 0 || i+1 >= len(out) {
+		t.Fatalf("args have no --model: %q", args)
 	}
+	out[i+1] = noModel
+	return append(out, "-p", "--output-format", "stream-json", "--verbose")
+}
 
+// probe runs claude in workdir with the arguments and environment of o and
+// an unknown model, and returns the init message. Claude writes the init
+// message and then fails before any model call.
+func probe(t *testing.T, workdir string, o *claude.Output) initMessage {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), claudeLimit)
 	defer cancel()
-	args := append(slices.Clone(o.Args), "-p", "--output-format", "stream-json", "--verbose", question)
 	//nolint:gosec // G204: claude is fixed; the arguments are the generated ones.
-	cmd := exec.CommandContext(ctx, "claude", args...)
+	cmd := exec.CommandContext(ctx, "claude", probeArgs(t, o.Args)...)
 	cmd.Dir = workdir
+	// The prompt goes in on stdin: --mcp-config takes several values.
+	cmd.Stdin = strings.NewReader("hi")
 	extra := make([]string, 0, 1+len(o.Env))
 	extra = append(extra, "DISABLE_AUTOUPDATER=1")
 	for k, v := range o.Env {
@@ -406,37 +397,69 @@ func TestClaudeIsolation(t *testing.T) {
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("claude: %v\nstderr: %s\nstdout: %s", err, stderr.Bytes(), out)
+	if err == nil {
+		t.Fatalf("claude accepted model %s; the probe must fail before a model call:\n%s", noModel, out)
 	}
 
-	st := readStream(t, out)
-	msg, result := st.init, st.result
-	t.Logf("init message: %s", st.raw)
-	t.Logf("result: %q", result)
+	msg := readInit(t, out)
+	t.Logf("init message: %s", msg.raw)
+	return msg
+}
+
+// checkPlugins fails t unless the loaded plugins are exactly the plugin
+// folders of o below memberDir.
+func checkPlugins(t *testing.T, loaded []plugin, o *claude.Output, memberDir string) {
+	t.Helper()
+	wantPaths := make([]string, 0, len(o.Plugins))
+	for name := range o.Plugins {
+		wantPaths = append(wantPaths, filepath.Join(memberDir, "claude", "plugins", name))
+	}
+	gotPaths := make([]string, 0, len(loaded))
+	names := make([]string, 0, len(loaded))
+	for _, p := range loaded {
+		gotPaths = append(gotPaths, p.Path)
+		names = append(names, p.Name)
+	}
+	slices.Sort(wantPaths)
+	slices.Sort(gotPaths)
+	if !slices.Equal(gotPaths, wantPaths) {
+		t.Errorf("plugins %v at %v, want only the persona's plugins %v", names, gotPaths, wantPaths)
+	}
+}
+
+// TestClaudeIsolation checks the init message of a generated member: its
+// tools are known, its permission mode is the persona's, and it has no MCP
+// server and no plugin other than the persona's.
+func TestClaudeIsolation(t *testing.T) {
+	t.Parallel()
+	workdir := requireTools(t, "claude")
+	s := buildTeam(t, workdir)
+	memberDir := filepath.Join(s.dir, "machines", "local", member)
+	o, err := claude.Map(s.member, memberDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg := probe(t, workdir, o)
+
 	var unknown []string
 	for _, tool := range msg.Tools {
 		if !strings.HasPrefix(tool, "mcp__") && !slices.Contains(resolve.KnownTools(), tool) {
 			unknown = append(unknown, tool)
 		}
 	}
-	t.Logf("tools not in resolve.KnownTools: %v", unknown)
+	if len(unknown) > 0 {
+		t.Errorf("tools not in resolve.KnownTools: %v", unknown)
+	}
 
 	want, ok := s.member.Persona["permission_mode"].(string)
+	if want == "manual" {
+		want = "default" // Claude Code reports manual as default.
+	}
 	if !ok || want == "" || msg.PermissionMode != want {
-		t.Errorf("permissionMode = %q, want the persona's %q", msg.PermissionMode, want)
+		t.Errorf("permissionMode = %q, want %q for the persona", msg.PermissionMode, want)
 	}
 	if len(msg.MCPServers) != 0 {
 		t.Errorf("mcp_servers = %s, want none", msg.MCPServers)
 	}
-	for _, p := range msg.Plugins {
-		if o.Plugins[filepath.Base(p.Path)] == "" ||
-			filepath.Dir(p.Path) != filepath.Join(memberDir, "claude", "plugins") {
-			t.Errorf("plugin %s at %s is not a plugin of the persona", p.Name, p.Path)
-		}
-	}
-	answer := strings.TrimRight(strings.TrimSpace(result), ".")
-	if answer != "NO" {
-		t.Errorf("answer = %q, want NO: the context holds personal instructions", result)
-	}
+	checkPlugins(t, msg.Plugins, o, memberDir)
 }

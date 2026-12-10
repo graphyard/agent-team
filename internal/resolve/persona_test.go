@@ -405,6 +405,7 @@ func TestKnownTools(t *testing.T) {
 	brief := []string{
 		toolAgent, "Bash", "Edit", "Glob", "Grep", "NotebookEdit", toolRead,
 		"Skill", "TodoWrite", "WebFetch", "WebSearch", "Write",
+		"McpTaskCheck", "PushNotification", "RemoteTrigger",
 	}
 	for _, want := range brief {
 		if !slices.Contains(got, want) {
