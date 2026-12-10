@@ -1,0 +1,2 @@
+# Keep the bytes of the third-party plugin copies as upstream has them.
+library/plugins/** -text

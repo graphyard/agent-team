@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"os/exec"
 	"regexp"
 	"slices"
 	"strconv"
@@ -170,5 +171,32 @@ func TestPluginSources(t *testing.T) {
 				t.Errorf("embedded files\n%v\ndiffer from SOURCES.md\n%v", files, want)
 			}
 		})
+	}
+}
+
+// TestPluginBytesNotConverted checks that git converts no line ending in
+// any embedded plugin file: each has the attribute text unset, so that
+// core.autocrlf or a renormalize keeps the upstream bytes and the core
+// hash. It needs git on PATH.
+func TestPluginBytesNotConverted(t *testing.T) {
+	t.Parallel()
+	files := embeddedFiles(t, "plugins")
+	if len(files) == 0 {
+		t.Fatal("no embedded plugin file")
+	}
+	cmd := exec.CommandContext(t.Context(), "git", "check-attr", "--stdin", "text")
+	cmd.Stdin = strings.NewReader("plugins/" + strings.Join(files, "\nplugins/") + "\n")
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("git check-attr: %v", err)
+	}
+	lines := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
+	if len(lines) != len(files) {
+		t.Fatalf("git check-attr gave %d lines for %d files", len(lines), len(files))
+	}
+	for _, l := range lines {
+		if !strings.HasSuffix(l, ": text: unset") {
+			t.Errorf("%s; want text unset", l)
+		}
 	}
 }

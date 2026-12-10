@@ -97,7 +97,8 @@ capabilities, `plain-english`, `tokeneconomizer` and `codegraph`.
   and SHA-256, not the files. A test shows that the listing changes when a
   file changes.
 - `.gitignore` lists `__pycache__/`, `*.pyc` and `.DS_Store`. A test checks
-  that the embedded core holds none of them.
+  that the embedded core holds none of them. `.gitattributes` sets `-text`
+  on `library/plugins/**`, so that git does not change their line endings.
 
 This ADR amends ADR 0001 in one point. ADR 0001 says that the live test must
 show no MCP server. A member now has exactly the MCP servers of its
