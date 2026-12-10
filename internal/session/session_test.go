@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"syscall"
@@ -174,6 +175,48 @@ func TestGoldenSources(t *testing.T) {
 	checkPluginHashes(t, dir, plugins)
 	listPlugins(t, dir, plugins)
 	testutil.AssertGoldenTree(t, filepath.Join("testdata", "golden", "sources"), dir, replace)
+}
+
+// manifestToolSource is the part of a manifest.json source that the tests
+// read.
+type manifestToolSource struct {
+	Name        string `json:"name"`
+	AssetSHA256 string `json:"asset_sha256"`
+}
+
+// TestManifestPlatformDefault checks that an environment without a platform
+// records the checksum of the archive of the running platform.
+func TestManifestPlatformDefault(t *testing.T) {
+	t.Parallel()
+	root, cache := t.TempDir(), t.TempDir()
+	p := newProject(t, root, nil, nil)
+	o := locking.Options{Core: testutil.SourceCore(t, nil), Fetcher: sources.Fetcher{CacheDir: cache}}
+	res, err := locking.Lock(t.Context(), p, nil, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, err := resolve.Open(t.Context(), p, res.Lock, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env.Platform = ""
+	dir := build(t, env, session.Options{ID: goldenID, Now: fixedNow})
+	data, err := os.ReadFile(filepath.Clean(filepath.Join(dir, "manifest.json")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		Sources []manifestToolSource `json:"sources"`
+	}
+	err = json.Unmarshal(data, &m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel, _ := res.Lock.Source("rel")
+	want := rel.Assets[runtime.GOOS+"/"+runtime.GOARCH]
+	if len(m.Sources) != 2 || m.Sources[0].Name != "rel" || want == "" || m.Sources[0].AssetSHA256 != want {
+		t.Fatalf("sources = %+v, want rel with asset_sha256 %s", m.Sources, want)
+	}
 }
 
 // checkState checks that the herdr state folder exists and is empty.

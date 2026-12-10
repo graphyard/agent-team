@@ -13,7 +13,6 @@ import (
 
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/schema"
-	"github.com/graphyard/agent-team/internal/sources"
 )
 
 // MCPServer is an MCP server that a capability defines. The zero value is a
@@ -347,7 +346,8 @@ func (cs *capSet) add(c capRef, f *layerFile, vs *varSet) error {
 // file f to m. A capability without a mapping for provider fails, unless it
 // defines MCP servers, env or tools. A source:<name> plugin is the cache
 // folder of a source of the library of f; it records "source.<name>" in
-// used. Another name returns a [*sources.UnknownSourceError].
+// used. Another name returns a [*sources.UnknownSourceError], and a
+// release source a [*ReleasePluginError].
 func (r *resolver) plugins(m *Member, name string, f *layerFile, provider string, used map[string]bool) error {
 	mapping, ok := f.doc[provider]
 	if !ok {
@@ -379,22 +379,6 @@ func (r *resolver) plugins(m *Member, name string, f *layerFile, provider string
 			return fmt.Errorf("%s: plugin folder %s %w", f.display, dir, library.ErrNotFound)
 		}
 		m.Plugins = append(m.Plugins, Plugin{Library: lib.Name, Path: rel, Abs: dir})
-	}
-	return nil
-}
-
-// sourcePlugin adds the cache folder of the source src of the library of
-// capability file f to m as a plugin, and records "source.<src>" in used. A
-// source that the library does not declare returns a
-// [*sources.UnknownSourceError].
-func (r *resolver) sourcePlugin(m *Member, f *layerFile, src string, used map[string]bool) error {
-	dir, locked := r.env.Sources[src]
-	if _, own := f.lib.Sources[src]; !own || !locked {
-		return fmt.Errorf(errWrap, f.display, &sources.UnknownSourceError{Name: src})
-	}
-	used[sourcePrefix+src] = true
-	if !slices.ContainsFunc(m.Plugins, func(p Plugin) bool { return p.Abs == dir }) {
-		m.Plugins = append(m.Plugins, Plugin{Library: sourceLib, Path: src, Abs: dir})
 	}
 	return nil
 }

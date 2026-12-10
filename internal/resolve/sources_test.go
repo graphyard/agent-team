@@ -25,8 +25,9 @@ const (
 	srcPlatform = "linux/amd64"
 	srcTool     = "tool"
 	srcRel      = "rel"
-	srcSpare    = "spare"
+	srcSpare    = "spare-x"
 	leadFile    = "personas/lead.yaml"
+	toolCap     = "capabilities/tool.yaml"
 	defaultFile = "teams/default.yaml"
 	leadHead    = "model: {name: sonnet, effort: medium}\npermission_mode: manual\n"
 	// mineTeam gives the member lead the project capability mine.
@@ -124,7 +125,7 @@ func TestSourcePlugin(t *testing.T) {
 func TestSourceVariable(t *testing.T) {
 	t.Parallel()
 	sp := newSrcProject(t, map[string]string{
-		"capabilities/tool.yaml": "claude:\n  plugins: [source:tool]\nmcp_servers:\n" +
+		toolCap: "claude:\n  plugins: [source:tool]\nmcp_servers:\n" +
 			"  tool: {command: \"{{source.tool}}/bin/tool\"}\n",
 		leadFile: leadHead + "capabilities: [tool, rel]\nprompt:\n  - text: \"Tool at {{ source.tool }}.\"\n",
 	}, nil)
@@ -144,11 +145,15 @@ func TestSourceVariable(t *testing.T) {
 func TestSourceUsedByVariableOnly(t *testing.T) {
 	t.Parallel()
 	sp := newSrcProject(t, map[string]string{
-		leadFile: leadHead + "capabilities: [rel]\nprompt:\n  - text: \"Spare at {{source.spare}}.\"\n",
+		leadFile: leadHead + "capabilities: [rel]\nprompt:\n  - text: \"Spare at {{source.spare-x}}.\"\n",
 	}, nil)
 	env, _ := sp.open(t)
-	if got := leadOf(t, env).ToolSources; !reflect.DeepEqual(got, []string{srcRel, srcSpare}) {
-		t.Errorf("tool sources = %v, want [rel spare]", got)
+	m := leadOf(t, env)
+	if got := m.ToolSources; !reflect.DeepEqual(got, []string{srcRel, srcSpare}) {
+		t.Errorf("tool sources = %v, want [rel spare-x]", got)
+	}
+	if got, want := m.Prompt, "Spare at "+env.Sources[srcSpare]+".\n"; got != want {
+		t.Errorf("prompt = %q, want %q", got, want)
 	}
 }
 
@@ -161,7 +166,7 @@ func TestUnknownSourcePlugin(t *testing.T) {
 	}{
 		{
 			"core",
-			map[string]string{"capabilities/tool.yaml": "claude:\n  plugins: [source:nope]\n"},
+			map[string]string{toolCap: "claude:\n  plugins: [source:nope]\n"},
 			nil,
 			"member lead: core:capabilities/tool.yaml: unknown source nope",
 		},
@@ -185,6 +190,20 @@ func TestUnknownSourcePlugin(t *testing.T) {
 				t.Fatalf("err = %v, want %q", err, tt.want)
 			}
 		})
+	}
+}
+
+func TestReleaseSourcePlugin(t *testing.T) {
+	t.Parallel()
+	env, _ := newSrcProject(t, map[string]string{
+		toolCap: "claude:\n  plugins: [source:rel]\n",
+	}, nil).open(t)
+	_, err := env.Team("", "", vars())
+	var re *resolve.ReleasePluginError
+	want := "member lead: core:capabilities/tool.yaml: source rel is a release; use {{source.rel}}"
+	if !errors.Is(err, resolve.ErrReleasePlugin) || !errors.As(err, &re) || re.Source != srcRel ||
+		re.File != "core:capabilities/tool.yaml" || err.Error() != want {
+		t.Fatalf("err = %v, want %q", err, want)
 	}
 }
 

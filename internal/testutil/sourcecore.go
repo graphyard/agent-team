@@ -33,7 +33,7 @@ func SourcePlatforms() []string {
 //     plugin.json and bin/tool;
 //   - rel: a release source at v1.0.0 (tested v1.0.0) whose archive holds
 //     bin/rel, for each platform of [SourcePlatforms];
-//   - spare: the same repository as tool, which no capability uses.
+//   - spare-x: the same repository as tool, which no capability uses.
 //
 // The team core:teams/default has the member lead with the persona
 // personas/lead. Its capabilities are tool, which gives the plugin
@@ -65,7 +65,7 @@ func SourceCore(tb testing.TB, extra map[string]string) fstest.MapFS {
 	files := map[string]string{
 		"library.yaml": "name: core\nschema: 2\nsources:\n" +
 			"  tool:\n    git: " + toolURL + "\n    tested: v1.0.0\n" +
-			"  spare:\n    git: " + toolURL + "\n    tested: v1.0.0\n" +
+			"  spare-x:\n    git: " + toolURL + "\n    tested: v1.0.0\n" +
 			"  rel:\n    release: " + srv + "\n    tested: v1.0.0\n    checksums: SHA256SUMS\n" +
 			"    assets:\n" + decl.String(),
 		"teams/default.yaml": "name: default\nmembers:\n  lead: {persona: personas/lead}\n",

@@ -374,7 +374,10 @@ tool rules:
 - `claude.plugins` lists plugin folders in the library of the capability.
   `source:<name>` names the prepared copy of a git source of the library of
   the capability. An unknown name fails the build with
-  `unknown source <name>` and names the capability file. The build copies it
+  `unknown source <name>` and names the capability file. A release source
+  is not a plugin: `source:<name>` of a release source fails the build with
+  `<capability file>: source <name> is a release; use {{source.<name>}}`.
+  The build copies the prepared copy
   to `machines/<machine>/plugins/source/<name>/`
   ([tool sources](25-tool-sources.md#62-capabilities-refer-to-sources)).
 - `mcp_servers` maps a server name to `{command, args, env, always_load}`.
@@ -546,7 +549,11 @@ Rules:
   path of the source in the cache: the prepared copy of a git source, or
   the unpacked release of a release source
   ([tool sources](25-tool-sources.md#62-capabilities-refer-to-sources)).
-  A capability can use only the sources of its own library. An unknown
+  A capability can use only the sources of its own library. A persona and
+  its prompt can use every source of the core library. A variable name
+  starts with a lowercase letter and has only lowercase letters, digits,
+  `_`, `.` and `-`, for example `{{source.plain-english}}`. Other text in
+  double braces, such as `{{ .Foo }}`, stays as it is. An unknown
   variable is a build error. `explain` and `validate` write no session, so they show
   `{{session.id}}` and `{{session.dir}}` as these placeholders. They show
   `{{source.<name>}}` as its path in the cache, also when the source is not

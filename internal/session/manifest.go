@@ -130,15 +130,20 @@ func manifestJSON(
 }
 
 // toolSources returns the manifest record of each locked source of e whose
-// name is in names, sorted by name, without repeats.
+// name is in names, sorted by name, without repeats. An empty e.Platform
+// means the platform of the running program.
 func toolSources(e *resolve.Env, names []string) []manifestToolSource {
+	plat := e.Platform
+	if plat == "" {
+		plat = (&sources.Fetcher{}).InstallPlatform()
+	}
 	slices.Sort(names)
 	out := make([]manifestToolSource, 0, len(names))
 	for _, name := range slices.Compact(names) {
 		s, _ := e.Lock.Source(name) // resolve.Open checked that the lock has each source
 		r := manifestToolSource{Name: s.Name, Kind: s.Kind, Track: s.Track, Version: s.Version, Commit: s.Commit}
 		if s.Kind == sources.KindRelease {
-			r.AssetSHA256 = s.Assets[e.Platform]
+			r.AssetSHA256 = s.Assets[plat]
 		}
 		out = append(out, r)
 	}

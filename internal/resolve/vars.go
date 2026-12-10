@@ -82,8 +82,9 @@ func (vs *varSet) withSources(lib *library.Library) *varSet {
 	return &varSet{re: vs.re, vals: vals, used: vs.used}
 }
 
-// Render replaces each {{name}} in s with vars[name]. Only a lowercase
-// dotted name is a variable, so text such as "{{ .Foo }}" stays as it is.
+// Render replaces each {{name}} in s with vars[name]. A name is a variable
+// when it starts with a lowercase letter and holds only lowercase letters,
+// digits, "_", "." and "-", so text such as "{{ .Foo }}" stays as it is.
 // A name that vars lacks returns an [*UnknownVariableError] that matches
 // [ErrUnknownVariable]. A nil vars has no variables. Safe for concurrent use.
 func Render(s string, vars map[string]string) (string, error) {
