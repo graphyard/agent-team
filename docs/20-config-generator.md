@@ -4,10 +4,6 @@
 > Built: everything in this page except the items below.
 > Not yet: the time measurements of section 11. The test times the session
 > writing with the libraries already open, and no test times a cold fetch.
-> The live test expects no MCP server, not the servers of the capabilities.
-> The core library has one core tool, `codegraph`. The `plain-english` and
-> `tokeneconomizer` capabilities and their plugin copies (section 7.7) do not
-> exist yet.
 
 Date: 2026-12-09. Approved.
 Research: [herdr baseline](10-research/10-herdr-baseline.md).
@@ -447,8 +443,25 @@ core_tools: [plain-english, tokeneconomizer, codegraph]
   `te toolprune apply` writes the repository's `.claude/settings.local.json`
   whatever `TE_TOOLPRUNE` says. `library/plugins/SOURCES.md` records the
   repository, version, commit and licence of each, each change to upstream,
-  and the file count. To update one, copy the new version and release
-  agent-team. Windows launchers are out of scope.
+  the file count and the file list. A test checks that the file list of
+  each plugin is the list of its embedded files, and that `SOURCES.md`
+  records each embedded plugin. `SOURCES.md` is not embedded. To update
+  one, copy the new version and release agent-team. Windows launchers are
+  out of scope. The README of agent-team names the third-party code in the
+  binary.
+- The files that are `100755` upstream (`scripts/te`, `scripts/te-hook`
+  and the `scripts/*.sh` of plain-english) start with `#!`, so the core
+  cache writes them as `0755` and the session copy keeps that mode. A test
+  checks each of them in the core cache and in the session folder.
+- A test runs the SessionStart hook of TokenEconomizer from a session copy,
+  with the env of a member. It checks that the hook writes its state files
+  into `TOKENECONOMIZER_HOME` and nothing into the plugin folder. A hook
+  that cannot import its package also prints `{}` and exits 0, so only the
+  state files show that it works. The test fails when `python3` is
+  missing.
+- `make mdlint` and the link checker skip the plugin copies, but not
+  `SOURCES.md`. The doc tests and the licence header check do not reach
+  them.
 - `.gitignore` lists `__pycache__/`, `*.pyc` and `.DS_Store`, and a test
   checks that the embedded core holds none of them, so that one version of
   agent-team has one core hash.
@@ -544,9 +557,9 @@ The members of a machine share one copy of each plugin folder. `<name>` is
 the path of the plugin folder in its library, without a leading
 `plugins/`. Two plugin folders of one machine whose copies have the same
 path, or where one copy is inside the other but its source folder is not at
-the same place in the other source folder, fail the build. Each entry of a copied plugin folder must be a regular file or a
-folder. A symbolic link or another special file fails the build. The copy
-keeps the mode of each file.
+the same place in the other source folder, fail the build. Each entry of a
+copied plugin folder must be a regular file or a folder. A symbolic link or
+another special file fails the build. The copy keeps the mode of each file.
 
 The build writes the folder as `sessions/.tmp-<session-id>-<random>/` and
 renames it at the end, so a failed build leaves nothing. A session ID is
@@ -582,9 +595,16 @@ try to detect settings managed by your organization, because it cannot
 override them. The integration test checks the effective permission mode,
 the MCP servers, the loaded plugins, the auto memory and the skills, and
 fails if one is wrong. It expects the loaded plugins to be exactly the
-plugins of the persona, and the MCP servers to be exactly the servers of its
-capabilities. Claude
-Code reports the permission mode `manual` as `default`.
+plugins of the persona and of the core tools, by name and path, and the MCP
+servers to be exactly the servers of its capabilities, each from
+`--mcp-config` (source `dynamic`) and connected. Claude Code reports the
+permission mode `manual` as `default`.
+
+The core copies of plain-english and tokeneconomizer, and the core
+`codegraph` server, have the names of the user's own copies. A leak of a
+user copy is hidden by name, so the test needs a canary: another installed
+plugin or a skill of the user, which no core copy hides. The test fails
+when the user has no canary.
 
 Settled point, verified with Claude Code 2.1.341: `CLAUDE.md` files still
 load when the `user` source is excluded, and the user accepts this (section
@@ -716,9 +736,14 @@ target with the core plugins.
 - A Claude isolation test, skipped when `claude` is missing. It starts the
   generated member with an unknown model, so Claude writes its init message
   and stops before a model call. The member uses a test persona with the
-  permission mode `plan` and one plugin. The test checks the permission
-  mode, the tools, the MCP servers, the plugins, the auto memory and the
-  skills in the init message (section 9.1).
+  permission mode `plan` and one plugin, and gets the core tools. The test
+  checks the permission mode, the tools, the MCP servers, the plugins, the
+  auto memory and the skills in the init message (section 9.1). The hooks
+  of TokenEconomizer run in the probe. Its `TOKENECONOMIZER_HOME` is a
+  folder outside the test's temporary folder, and the test checks the state
+  files there. TokenEconomizer starts background processes that outlive
+  claude. Before the test removes a folder that they write, it waits up to
+  one minute until no process has that `TOKENECONOMIZER_HOME`.
 
 ## 13. Left to the builder
 

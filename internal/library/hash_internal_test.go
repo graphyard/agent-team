@@ -100,7 +100,8 @@ func TestCoreCacheFormat(t *testing.T) {
 	if err != nil || info.Mode().Perm() != 0o644 {
 		t.Errorf("library.yaml: %v, %v; want mode 0644", info, err)
 	}
-	if !slices.Equal(l.CoreTools, []string{"codegraph"}) {
-		t.Errorf("core tools = %v, want [codegraph]", l.CoreTools)
+	want := []string{"plain-english", "tokeneconomizer", "codegraph"}
+	if !slices.Equal(l.CoreTools, want) {
+		t.Errorf("core tools = %v, want %v", l.CoreTools, want)
 	}
 }

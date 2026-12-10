@@ -472,8 +472,16 @@ func TestCoreLibraryEmbedded(t *testing.T) {
 		"library.yaml",
 		"personas/base.yaml", "personas/lead.yaml", "personas/reviewer.yaml",
 		"teams/default.yaml",
-		"capabilities/codegraph.yaml",
+		"capabilities/codegraph.yaml", "capabilities/plain-english.yaml", "capabilities/tokeneconomizer.yaml",
 		"fragments/base.md", "fragments/lead.md", "fragments/reviewer.md",
+		"plugins/plain-english/.claude-plugin/plugin.json",
+		"plugins/plain-english/skills/plain-english/SKILL.md",
+		"plugins/plain-english/skills/simple-english/SKILL.md",
+		"plugins/plain-english/LICENSE", "plugins/plain-english/THIRD_PARTY_NOTICES.md",
+		"plugins/tokeneconomizer/.claude-plugin/plugin.json",
+		"plugins/tokeneconomizer/hooks/hooks.json",
+		"plugins/tokeneconomizer/lib/tokeneconomizer/plugin/hook.py",
+		"plugins/tokeneconomizer/LICENSE",
 	}
 	for _, p := range files {
 		t.Run(p, func(t *testing.T) {

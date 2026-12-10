@@ -13,6 +13,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -42,6 +43,10 @@ const (
 	// noModel is a model name that Claude rejects after it writes the init
 	// message and before it calls a model, so the probe costs nothing.
 	noModel = "no-such-model-xyz"
+	// teWait bounds the wait for the background processes of
+	// TokenEconomizer, which outlive the hooks that start them.
+	teWait    = time.Minute
+	teHomeVar = "TOKENECONOMIZER_HOME"
 )
 
 // built is a generated one-member session.
@@ -225,6 +230,14 @@ func TestTeamCoreStartsMember(t *testing.T) {
 	t.Parallel()
 	workdir := requireTools(t, "hc", "claude")
 	s := buildTeam(t, workdir)
+	o, err := claude.Map(s.member, filepath.Join(s.dir, "machines", "local", member))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The state of TokenEconomizer is in the project of the test. This
+	// cleanup runs after the one below stops the member, and before the
+	// temporary folders go.
+	t.Cleanup(func() { waitTokenEconomizer(t, o.Env[teHomeVar]) })
 	h := hcRunner{t: t, env: childEnv(os.Environ(),
 		hcSession+"="+testPrefix+randomHex(t, 4),
 		"XDG_CONFIG_HOME="+filepath.Join(s.dir, "herdr", "config"),
@@ -273,14 +286,14 @@ type statusRecord struct {
 // initMessage holds the fields of the system init message that the
 // isolation test reads.
 type initMessage struct {
-	Version        string            `json:"claude_code_version"`
-	PermissionMode string            `json:"permissionMode"` //nolint:tagliatelle // Claude's key.
-	MCPServers     []json.RawMessage `json:"mcp_servers"`
-	Plugins        []plugin          `json:"plugins"`
-	Tools          []string          `json:"tools"`
-	Skills         []string          `json:"skills"`
-	MemoryPaths    json.RawMessage   `json:"memory_paths"`
-	raw            []byte            // raw is the message as Claude wrote it.
+	Version        string          `json:"claude_code_version"`
+	PermissionMode string          `json:"permissionMode"` //nolint:tagliatelle // Claude's key.
+	MCPServers     []mcpServer     `json:"mcp_servers"`
+	Plugins        []plugin        `json:"plugins"`
+	Tools          []string        `json:"tools"`
+	Skills         []string        `json:"skills"`
+	MemoryPaths    json.RawMessage `json:"memory_paths"`
+	raw            []byte          // raw is the message as Claude wrote it.
 }
 
 // readInit returns the system init message of the stream-json output out.
@@ -350,10 +363,57 @@ func probe(t *testing.T, workdir string, o *claude.Output) initMessage {
 	return msg
 }
 
+// waitTokenEconomizer waits up to teWait until no process has teHome as
+// its TOKENECONOMIZER_HOME. It logs the processes that remain.
+func waitTokenEconomizer(t *testing.T, teHome string) bool {
+	t.Helper()
+	var pids []int
+	var err error
+	for deadline := time.Now().Add(teWait); time.Now().Before(deadline); time.Sleep(pollEvery) {
+		pids, err = procsWithEnv("/proc", teHomeVar+"="+teHome)
+		if err != nil || len(pids) == 0 {
+			break
+		}
+	}
+	if err != nil || len(pids) > 0 {
+		t.Logf("TokenEconomizer processes of %s: %v, %v", teHome, pids, err)
+		return false
+	}
+	return true
+}
+
+// tokenEconomizerHome returns a new folder outside t.TempDir() for the
+// state of TokenEconomizer. Its cleanup waits for the background processes
+// of TokenEconomizer and then removes it; it keeps the folder when they do
+// not end.
+func tokenEconomizerHome(t *testing.T) string {
+	t.Helper()
+	// Not t.TempDir(): its removal would race the processes of TokenEconomizer.
+	dir, err := os.MkdirTemp("", "agent-team-it-te-") //nolint:usetesting // see above
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if !waitTokenEconomizer(t, dir) {
+			t.Logf("kept %s", dir)
+			return
+		}
+		err := os.RemoveAll(dir)
+		if err != nil {
+			t.Error(err)
+		}
+	})
+	return dir
+}
+
 // TestClaudeIsolation checks the init message of a generated member: its
-// tools are known, its permission mode is the persona's, it has no MCP
-// server, no plugin other than the persona's, no auto memory and no skill of
-// the user.
+// tools are known, its permission mode is the persona's, its plugins are
+// exactly the persona's and the core tools', by name and path, its MCP
+// servers are exactly those of its capabilities, it has no auto memory and
+// no skill of the user. The core copies of plain-english and
+// tokeneconomizer, and the core codegraph server, hide a leak of the user's
+// own copies by name, so the test needs a canary: another plugin or a skill
+// of the user, which no core copy hides.
 func TestClaudeIsolation(t *testing.T) {
 	t.Parallel()
 	workdir := requireTools(t, "claude")
@@ -363,17 +423,25 @@ func TestClaudeIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	teHome := tokenEconomizerHome(t)
+	o.Env[teHomeVar] = teHome
 	msg := probe(t, workdir, o)
 
 	mode, ok := s.member.Persona["permission_mode"].(string)
 	if !ok {
 		t.Fatalf("persona permission_mode = %v", s.member.Persona["permission_mode"])
 	}
-	wantPlugins := make([]string, 0, len(o.Plugins))
+	wantPlugins := make([]plugin, 0, len(o.Plugins))
 	pluginNames := make([]string, 0, len(o.Plugins))
 	for rel := range o.Plugins {
-		wantPlugins = append(wantPlugins, filepath.Join(filepath.Dir(memberDir), filepath.FromSlash(rel)))
-		pluginNames = append(pluginNames, path.Base(rel))
+		name := path.Base(rel)
+		wantPlugins = append(wantPlugins, plugin{name, filepath.Join(filepath.Dir(memberDir), filepath.FromSlash(rel))})
+		pluginNames = append(pluginNames, name)
+	}
+	for _, name := range []string{probePlugin, "plain-english", "tokeneconomizer"} {
+		if !slices.Contains(pluginNames, name) {
+			t.Errorf("member plugins %v lack %s", pluginNames, name)
+		}
 	}
 	configDir := os.Getenv("CLAUDE_CONFIG_DIR")
 	if configDir == "" {
@@ -388,6 +456,15 @@ func TestClaudeIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("user skills compared: %v", user)
+	installed, err := userPlugins(configDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	canary := slices.DeleteFunc(slices.Clone(installed), func(n string) bool { return slices.Contains(pluginNames, n) })
+	t.Logf("user plugins: %v; canaries, which no member plugin hides: %v", installed, canary)
+	if len(canary)+len(user) == 0 {
+		t.Error("no leak canary: the user has no plugin or skill that the member plugins do not hide")
+	}
 
 	for _, err := range []error{
 		checkMode(mode, msg.PermissionMode),
@@ -395,12 +472,11 @@ func TestClaudeIsolation(t *testing.T) {
 		checkPlugins(msg.Plugins, wantPlugins),
 		checkMemory(msg.MemoryPaths),
 		checkSkills(msg.Skills, user, pluginNames),
+		checkMCP(msg.MCPServers, slices.Sorted(maps.Keys(o.Effective.MCPServers))),
+		checkTokenEconomizer(teHome),
 	} {
 		if err != nil {
 			t.Error(err)
 		}
-	}
-	if len(msg.MCPServers) != 0 {
-		t.Errorf("mcp_servers = %s, want none", msg.MCPServers)
 	}
 }

@@ -1,4 +1,4 @@
 name: core
 schema: 1
 requires: {}
-core_tools: [codegraph]
+core_tools: [plain-english, tokeneconomizer, codegraph]

@@ -7,7 +7,11 @@ package corelib //nolint:revive // the import name corelib is part of the interf
 import "embed"
 
 // FS holds the files of the core library: library.yaml, personas, teams,
-// fragments and capabilities. It is read-only and safe for concurrent use.
+// fragments, capabilities and the plugin copies. The all: prefix keeps the
+// files and folders of a plugin whose names start with "." or "_", such as
+// .claude-plugin and __init__.py. plugins/SOURCES.md is not part of it. FS
+// is read-only and safe for concurrent use.
 //
 //go:embed library.yaml personas teams fragments capabilities
+//go:embed all:plugins/plain-english all:plugins/tokeneconomizer
 var FS embed.FS

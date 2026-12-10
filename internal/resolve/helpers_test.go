@@ -49,6 +49,7 @@ type fixture struct {
 	env  *resolve.Env
 	root string // project root
 	dir  string // project folder .agent-team
+	core string // root of the core library
 }
 
 // newFixture writes files (path below .agent-team to content) into a new
@@ -78,7 +79,7 @@ func newFixture(t *testing.T, files map[string]string) fixture {
 		t.Fatal(err)
 	}
 	p := &project.Project{Root: root, Dir: dir, Libraries: []project.LibSpec{{Name: libExt}}}
-	return fixture{env: resolve.NewEnv(p, &project.Lock{}, set), root: root, dir: dir}
+	return fixture{env: resolve.NewEnv(p, &project.Lock{}, set), root: root, dir: dir, core: core.Root}
 }
 
 // session writes a session file into a new folder and returns its path.

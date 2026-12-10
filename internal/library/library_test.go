@@ -503,3 +503,60 @@ func TestJunk(t *testing.T) {
 		})
 	}
 }
+
+func TestCorePluginModes(t *testing.T) {
+	t.Parallel()
+	l, err := library.Core(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The files that are 100755 upstream are 0755; the others 0644.
+	want := map[string]fs.FileMode{
+		"plugins/tokeneconomizer/scripts/te":                         0o755,
+		"plugins/tokeneconomizer/scripts/te-hook":                    0o755,
+		"plugins/plain-english/scripts/build-plugin-archive.sh":      0o755,
+		"plugins/plain-english/scripts/check-output-style.sh":        0o755,
+		"plugins/plain-english/scripts/check-plugin-bundle.sh":       0o755,
+		"plugins/plain-english/scripts/sync-plugin-skill.sh":         0o755,
+		"plugins/tokeneconomizer/hooks/hooks.json":                   0o644,
+		"plugins/tokeneconomizer/lib/tokeneconomizer/plugin/hook.py": 0o644,
+		"plugins/plain-english/.claude-plugin/plugin.json":           0o644,
+	}
+	for p, mode := range want {
+		t.Run(p, func(t *testing.T) {
+			t.Parallel()
+			info, err := os.Stat(filepath.Join(l.Root, filepath.FromSlash(p)))
+			if err != nil || info.Mode().Perm() != mode {
+				t.Errorf("%v, %v; want mode %v", info, err, mode)
+			}
+		})
+	}
+}
+
+// TestTokenEconomizerToolpruneCommandsLeftOut checks that the core holds
+// no TokenEconomizer slash command that runs "te toolprune apply", which
+// writes the repository's .claude/settings.local.json whatever TE_TOOLPRUNE
+// says.
+func TestTokenEconomizerToolpruneCommandsLeftOut(t *testing.T) {
+	t.Parallel()
+	const dir = "plugins/tokeneconomizer/slash-commands"
+	entries, err := fs.ReadDir(corelib.FS, dir)
+	if err != nil || len(entries) == 0 {
+		t.Fatalf("%s: %d entries, %v", dir, len(entries), err)
+	}
+	for _, e := range entries {
+		data, err := fs.ReadFile(corelib.FS, dir+"/"+e.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(data), "toolprune apply") {
+			t.Errorf("%s/%s runs te toolprune apply", dir, e.Name())
+		}
+	}
+	for _, name := range []string{"toolprune.md", "untool.md"} {
+		_, err := fs.Stat(corelib.FS, dir+"/"+name)
+		if !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%s/%s: %v, want not embedded", dir, name, err)
+		}
+	}
+}

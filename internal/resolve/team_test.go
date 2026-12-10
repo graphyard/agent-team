@@ -321,6 +321,8 @@ func TestSourcesListed(t *testing.T) {
 		{libCore, "fragments/lead.md", version.Version},
 		{"", "focus.md", ""},
 		{libExt, "capabilities/review.yaml", extCommit},
+		{libCore, "capabilities/plain-english.yaml", version.Version},
+		{libCore, "capabilities/tokeneconomizer.yaml", version.Version},
 		{libCore, "capabilities/codegraph.yaml", version.Version},
 	}
 	got := make([]src, 0, len(m.Sources))
