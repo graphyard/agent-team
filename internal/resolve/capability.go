@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/schema"
@@ -27,12 +28,92 @@ type MCPServer struct {
 	// Env holds the variables of the server process, with each variable
 	// filled in; nil when the capability gives none.
 	Env map[string]string `json:"env,omitempty" yaml:"env,omitempty"`
+	// AlwaysLoad is true when Claude Code loads the tools of the server at
+	// the start instead of deferring them behind its tool search.
+	//nolint:tagliatelle // Claude Code's mcp.json names the key alwaysLoad.
+	AlwaysLoad bool `json:"alwaysLoad,omitempty" yaml:"always_load,omitempty"`
 }
 
 // equal reports whether s and o have the same settings. A nil list or map
 // equals an empty one.
 func (s MCPServer) equal(o MCPServer) bool {
-	return s.Command == o.Command && slices.Equal(s.Args, o.Args) && maps.Equal(s.Env, o.Env)
+	return s.Command == o.Command && slices.Equal(s.Args, o.Args) && maps.Equal(s.Env, o.Env) &&
+		s.AlwaysLoad == o.AlwaysLoad
+}
+
+// Plugin is a plugin folder that a capability gives. The zero value is a
+// folder without a library. A Plugin is safe for concurrent reads.
+type Plugin struct {
+	// Library is the name of the library that holds the folder.
+	Library string
+	// Path is the slash path of the folder relative to the library root.
+	Path string
+	// Abs is the absolute path of the folder.
+	Abs string
+}
+
+// ErrUnknownCoreTool matches the [*UnknownCoreToolError] for a core_tools
+// key that is not a core tool.
+var ErrUnknownCoreTool = errors.New("unknown core tool")
+
+// UnknownCoreToolError reports a core_tools key of a persona that the core
+// library does not list as a core tool. It matches [ErrUnknownCoreTool].
+// A *UnknownCoreToolError is safe for concurrent reads.
+type UnknownCoreToolError struct {
+	Name string // Name is the key as written.
+}
+
+// Error returns "unknown core tool <name>".
+func (e *UnknownCoreToolError) Error() string { return "unknown core tool " + e.Name }
+
+// Unwrap returns [ErrUnknownCoreTool].
+func (*UnknownCoreToolError) Unwrap() error { return ErrUnknownCoreTool }
+
+// keyCoreTools is the persona key that turns core tools off and on.
+const keyCoreTools = "core_tools"
+
+// capabilityNames returns the capabilities of persona: its capabilities
+// list as written, then "core:<name>" for each core tool of the core
+// library in s that the core_tools map of persona does not set to false
+// and that the list does not name already. A core_tools key that is not a core tool returns an
+// [*UnknownCoreToolError].
+func capabilityNames(persona map[string]any, s *library.Set) ([]string, error) {
+	tools := coreTools(s)
+	settings := asMap(persona[keyCoreTools])
+	for _, k := range slices.Sorted(maps.Keys(settings)) {
+		if !slices.Contains(tools, k) {
+			return nil, &UnknownCoreToolError{Name: k}
+		}
+	}
+	names := stringList(persona["capabilities"])
+	for _, t := range tools {
+		on, ok := settings[t].(bool)
+		if ok && !on || slices.Contains(names, corePrefix+t) {
+			continue
+		}
+		names = append(names, corePrefix+t)
+	}
+	return names, nil
+}
+
+// corePrefix starts the name of a core tool in a capability list.
+const corePrefix = "core:"
+
+// coreTools returns the core tools of the core library in s; nil when s
+// has no core library.
+func coreTools(s *library.Set) []string {
+	lib, err := s.Get("core")
+	if err != nil {
+		return nil
+	}
+	return lib.CoreTools
+}
+
+// isCoreTool reports whether the capability name, as capabilityNames gives
+// it, is one of the core tools tools.
+func isCoreTool(name string, tools []string) bool {
+	t, ok := strings.CutPrefix(name, corePrefix)
+	return ok && slices.Contains(tools, t)
 }
 
 // ConflictKind names what two capabilities of a member define differently.
@@ -114,19 +195,43 @@ type capSet struct {
 	m          *Member
 	serverFrom map[string]string
 	envFrom    map[string]string
+	env        map[string]string // env of all capabilities
+	coreKeys   map[string]bool   // env variables that a core tool sets
+	coreTools  []string          // core tools of the core library
 }
 
-// capabilities resolves the capabilities of m for provider and fills in its
-// plugin folders, MCP servers, env, tool rules and sources. re and vars fill
-// in the variables of the env and MCP server values. It checks the tool
-// rules of each capability against the servers of all of them.
-func (r *resolver) capabilities(
-	m *Member, names []any, provider string, re *regexp.Regexp, vars map[string]string,
-) error {
-	cs := &capSet{m: m, serverFrom: map[string]string{}, envFrom: map[string]string{}}
+// splitEnv puts each variable of cs.env into the member CoreEnv when a core
+// tool sets it, and into the member Env when not.
+func (cs *capSet) splitEnv() {
+	for k, v := range cs.env {
+		target := &cs.m.Env
+		if cs.coreKeys[k] {
+			target = &cs.m.CoreEnv
+		}
+		if *target == nil {
+			*target = map[string]string{}
+		}
+		(*target)[k] = v
+	}
+}
+
+// capabilities resolves the capabilities of m, as capabilityNames gives
+// them, for provider and fills in its capability names, plugin folders, MCP
+// servers, env, tool rules and sources. re and vars fill in the variables
+// of the env and MCP server values. It checks the tool rules of each
+// capability against the servers of all of them.
+func (r *resolver) capabilities(m *Member, provider string, re *regexp.Regexp, vars map[string]string) error {
+	names, err := capabilityNames(m.Persona, r.env.Libs)
+	if err != nil {
+		return err
+	}
+	m.Capabilities = names
+	cs := &capSet{
+		m: m, serverFrom: map[string]string{}, envFrom: map[string]string{},
+		env: map[string]string{}, coreKeys: map[string]bool{}, coreTools: coreTools(r.env.Libs),
+	}
 	var files []*layerFile
-	for _, n := range names {
-		name := asString(n)
+	for _, name := range names {
 		abs, lib, err := r.capability(name)
 		if err != nil {
 			return err
@@ -140,22 +245,10 @@ func (r *resolver) capabilities(
 		if err != nil {
 			return err
 		}
-		raw := map[string]any{keyMCPServers: f.doc[keyMCPServers], keyEnv: f.doc[keyEnv]}
-		rendered, err := renderValue(re, raw, vars)
-		if err != nil {
-			return fmt.Errorf(errWrap, f.display, err)
-		}
-		err = cs.addServers(name, asMap(asMap(rendered)[keyMCPServers]))
+		err = cs.add(name, f, re, vars)
 		if err != nil {
 			return err
 		}
-		err = cs.addEnv(name, asMap(asMap(rendered)[keyEnv]))
-		if err != nil {
-			return err
-		}
-		tools := asMap(f.doc[keyTools])
-		m.Allow = append(m.Allow, stringList(tools["allow"])...)
-		m.Deny = append(m.Deny, stringList(tools["deny"])...)
 		files = append(files, f)
 	}
 	servers := slices.Sorted(maps.Keys(m.MCPServers))
@@ -166,10 +259,40 @@ func (r *resolver) capabilities(
 			return fmt.Errorf(errWrap, f.display, err)
 		}
 	}
+	cs.splitEnv()
 	slices.Sort(m.Allow)
 	m.Allow = slices.Compact(m.Allow)
 	slices.Sort(m.Deny)
 	m.Deny = slices.Compact(m.Deny)
+	return nil
+}
+
+// add adds the MCP servers, env and tool rules of capability file f, called
+// name as written. re and vars fill in the variables of the env and MCP
+// server values.
+func (cs *capSet) add(name string, f *layerFile, re *regexp.Regexp, vars map[string]string) error {
+	raw := map[string]any{keyMCPServers: f.doc[keyMCPServers], keyEnv: f.doc[keyEnv]}
+	rendered, err := renderValue(re, raw, vars)
+	if err != nil {
+		return fmt.Errorf(errWrap, f.display, err)
+	}
+	err = cs.addServers(name, asMap(asMap(rendered)[keyMCPServers]))
+	if err != nil {
+		return err
+	}
+	env := asMap(asMap(rendered)[keyEnv])
+	err = cs.addEnv(name, env)
+	if err != nil {
+		return err
+	}
+	if isCoreTool(name, cs.coreTools) {
+		for k := range env {
+			cs.coreKeys[k] = true
+		}
+	}
+	tools := asMap(f.doc[keyTools])
+	cs.m.Allow = append(cs.m.Allow, stringList(tools["allow"])...)
+	cs.m.Deny = append(cs.m.Deny, stringList(tools["deny"])...)
 	return nil
 }
 
@@ -191,9 +314,15 @@ func (r *resolver) plugins(m *Member, name string, f *layerFile, provider string
 		if err != nil {
 			return fmt.Errorf(errWrap, f.display, err)
 		}
-		if !slices.Contains(m.Plugins, dir) {
-			m.Plugins = append(m.Plugins, dir)
+		if slices.ContainsFunc(m.Plugins, func(p Plugin) bool { return p.Abs == dir }) {
+			continue
 		}
+		lib, rel, ok := r.env.Libs.Attribute(dir)
+		if !ok {
+			// IncludePath returns only a folder in a library of the set.
+			return fmt.Errorf("%s: plugin folder %s %w", f.display, dir, library.ErrNotFound)
+		}
+		m.Plugins = append(m.Plugins, Plugin{Library: lib.Name, Path: rel, Abs: dir})
 	}
 	return nil
 }
@@ -203,7 +332,11 @@ func (r *resolver) plugins(m *Member, name string, f *layerFile, provider string
 func (cs *capSet) addServers(name string, servers map[string]any) error {
 	for _, sname := range slices.Sorted(maps.Keys(servers)) {
 		def := asMap(servers[sname])
-		s := MCPServer{Command: asString(def["command"]), Args: stringList(def["args"]), Env: stringMap(def["env"])}
+		load, ok := def["always_load"].(bool)
+		s := MCPServer{
+			Command: asString(def["command"]), Args: stringList(def["args"]), Env: stringMap(def["env"]),
+			AlwaysLoad: ok && load,
+		}
 		if prev, ok := cs.m.MCPServers[sname]; ok {
 			if !prev.equal(s) {
 				return &ConflictError{Kind: ConflictMCPServer, Name: sname, First: cs.serverFrom[sname], Second: name}
@@ -226,16 +359,13 @@ func (cs *capSet) addEnv(name string, env map[string]any) error {
 		if slices.Contains(reservedEnv(), k) {
 			return &ReservedEnvError{Capability: name, Name: k}
 		}
-		if prev, ok := cs.m.Env[k]; ok {
+		if prev, ok := cs.env[k]; ok {
 			if prev != v {
 				return &ConflictError{Kind: ConflictEnv, Name: k, First: cs.envFrom[k], Second: name}
 			}
 			continue
 		}
-		if cs.m.Env == nil {
-			cs.m.Env = map[string]string{}
-		}
-		cs.m.Env[k], cs.envFrom[k] = v, name
+		cs.env[k], cs.envFrom[k] = v, name
 	}
 	return nil
 }

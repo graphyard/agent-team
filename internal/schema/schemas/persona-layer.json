@@ -27,6 +27,7 @@
       }
     },
     "capabilities": {"type": ["array", "null"], "items": {"type": "string"}},
+    "core_tools": {"type": ["object", "null"], "additionalProperties": {"type": ["boolean", "null"]}},
     "prompt": {"type": ["array", "null"], "items": {"$ref": "#/$defs/promptItem"}},
     "workdir": {"type": ["string", "null"]},
     "add_dirs": {"type": ["array", "null"], "items": {"type": "string"}},

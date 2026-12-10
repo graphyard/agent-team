@@ -46,6 +46,7 @@ const (
 	pluginRun = "plugins/review/scripts/run.sh"
 	leadPatch = "personas/lead.yaml"
 	emptyJSON = "{}\n"
+	capC1     = "capabilities/c1.yaml"
 )
 
 // fixedNow is the clock of the golden tests.
@@ -122,13 +123,16 @@ func TestGoldenCoreOnly(t *testing.T) {
 	t.Parallel()
 	root, cache := t.TempDir(), t.TempDir()
 	p := newProject(t, root, nil, nil)
-	dir := build(t, open(t, p, cache), session.Options{ID: goldenID, Now: fixedNow})
+	env := open(t, p, cache)
+	dir := build(t, env, session.Options{ID: goldenID, Now: fixedNow})
 	if want := filepath.Join(sessionsDir(p), goldenID); dir != want {
 		t.Fatalf("dir = %s, want %s", dir, want)
 	}
 	checkState(t, dir)
 	replace := map[string]string{root: "$ROOT", cache: "$CACHE"}
-	checkOutputs(t, dir, replace)
+	plugins := pluginDirs(t, env, dir, "")
+	checkOutputs(t, dir, plugins, replace)
+	listPlugins(t, dir, plugins)
 	testutil.AssertGoldenTree(t, filepath.Join("testdata", "golden", "core-only"), dir, replace)
 }
 
@@ -158,7 +162,12 @@ func TestGoldenLayered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The modes of a git checkout follow the umask; fix them, since the
+	// plugin listing in the golden tree records them.
 	err = os.Chmod(filepath.Join(libDir, filepath.FromSlash(pluginRun)), execPerm)
+	if err == nil {
+		err = os.Chmod(filepath.Join(libDir, "plugins", "review", "plugin.json"), filePerm)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +179,7 @@ func TestGoldenLayered(t *testing.T) {
 	dir := build(t, env, session.Options{
 		ID: goldenID, Now: fixedNow, SessionFile: filepath.Join(root, "session.yaml"),
 	})
-	info, err := os.Stat(filepath.Join(dir, "machines", "local", tester, "claude", filepath.FromSlash(pluginRun)))
+	info, err := os.Stat(filepath.Join(dir, "machines", "local", "plugins", extName, "review", "scripts", "run.sh"))
 	if err != nil || info.Mode().Perm() != execPerm {
 		t.Errorf("copied plugin file: %v, %v; want mode %v", info, err, fs.FileMode(execPerm))
 	}
@@ -180,8 +189,10 @@ func TestGoldenLayered(t *testing.T) {
 		strings.TrimPrefix(url, "file://"): "$GIT",
 		key:                                "$KEY",
 	}
-	checkOutputs(t, dir, replace)
+	plugins := pluginDirs(t, env, dir, filepath.Join(root, "session.yaml"))
+	checkOutputs(t, dir, plugins, replace)
 	checkEffective(t, dir)
+	listPlugins(t, dir, plugins)
 	testutil.AssertGoldenTree(t, filepath.Join("testdata", "golden", "layered"), dir, replace)
 }
 
@@ -192,9 +203,10 @@ type effectiveMember struct {
 
 // effectiveRecord is the effective configuration of a manifest member.
 type effectiveRecord struct {
-	Tools      effectiveTools             `json:"tools"`
-	Env        map[string]string          `json:"env"`
-	MCPServers map[string]json.RawMessage `json:"mcp_servers"`
+	Capabilities []string                   `json:"capabilities"`
+	Tools        effectiveTools             `json:"tools"`
+	Env          map[string]string          `json:"env"`
+	MCPServers   map[string]json.RawMessage `json:"mcp_servers"`
 }
 
 // effectiveTools holds the allow rules of an effective configuration.
@@ -203,8 +215,9 @@ type effectiveTools struct {
 }
 
 // checkEffective checks that manifest.json in dir records the effective
-// configuration of the member tester: its tool rules as passed to Claude,
-// its launch env and the MCP servers of its capabilities.
+// configuration of the member tester: its capabilities with the core tool
+// codegraph last, its tool rules as passed to Claude, its launch env and the
+// MCP servers of its capabilities.
 func checkEffective(t *testing.T, dir string) {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Clean(filepath.Join(dir, "manifest.json")))
@@ -219,24 +232,29 @@ func checkEffective(t *testing.T, dir string) {
 		t.Fatal(err)
 	}
 	eff := m.Members[tester].Effective
-	if want := []string{"Glob", "Grep", "Read", "mcp__graph__explore"}; !slices.Equal(eff.Tools.Allow, want) {
+	if want := []string{"review", "core:codegraph"}; !slices.Equal(eff.Capabilities, want) {
+		t.Errorf("effective capabilities = %v, want %v", eff.Capabilities, want)
+	}
+	want := []string{"Glob", "Grep", "Read", "mcp__codegraph__codegraph_explore", "mcp__graph__explore"}
+	if !slices.Equal(eff.Tools.Allow, want) {
 		t.Errorf("effective allow = %v, want %v", eff.Tools.Allow, want)
 	}
 	if eff.Env["REVIEW_HOME"] != filepath.Join(dir, "review") || eff.Env["DISABLE_AUTOUPDATER"] != "1" {
 		t.Errorf("effective env = %v", eff.Env)
 	}
-	if _, ok := eff.MCPServers["graph"]; !ok || len(eff.MCPServers) != 1 {
+	_, graph := eff.MCPServers["graph"]
+	if _, core := eff.MCPServers["codegraph"]; !graph || !core || len(eff.MCPServers) != 2 {
 		t.Errorf("effective mcp_servers = %v", eff.MCPServers)
 	}
 }
 
 // checkOutputs checks that each output hash in manifest.json in dir is the
 // hash of its file, and that the outputs are exactly the files of the
-// session except manifest.json, herdr/config/herdr-core/config.toml and
-// herdr/members.json. The hash of a file that holds a key of replace
-// changes from run to run; checkOutputs adds it to replace, so that the
-// golden comparison masks it.
-func checkOutputs(t *testing.T, dir string, replace map[string]string) {
+// session except manifest.json, herdr/config/herdr-core/config.toml,
+// herdr/members.json and the files in the plugin folders plugins. The hash
+// of a file that holds a key of replace changes from run to run;
+// checkOutputs adds it to replace, so that the golden comparison masks it.
+func checkOutputs(t *testing.T, dir string, plugins []string, replace map[string]string) {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Clean(filepath.Join(dir, "manifest.json")))
 	if err != nil {
@@ -270,11 +288,175 @@ func checkOutputs(t *testing.T, dir string, replace map[string]string) {
 			}
 		}
 	}
-	files := sessionFiles(t, dir)
+	files := slices.DeleteFunc(sessionFiles(t, dir), func(f string) bool { return inPlugins(f, plugins) })
 	slices.Sort(listed)
 	slices.Sort(files)
 	if !slices.Equal(listed, files) {
 		t.Errorf("manifest outputs and the fixed files\n%v\ndiffer from the session files\n%v", listed, files)
+	}
+}
+
+// inPlugins reports whether the slash path rel is in one of the folders
+// dirs.
+func inPlugins(rel string, dirs []string) bool {
+	for _, d := range dirs {
+		if strings.HasPrefix(rel, d+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+func TestInPlugins(t *testing.T) {
+	t.Parallel()
+	dirs := []string{"machines/local/plugins/ext/review"}
+	tests := []struct {
+		rel  string
+		want bool
+	}{
+		{"machines/local/plugins/ext/review/plugin.json", true},
+		{"machines/local/plugins/ext/review/scripts/run.sh", true},
+		{"machines/local/plugins/ext/reviewer/plugin.json", false},
+		{"machines/local/plugins/ext/review", false},
+		{"machines/local/lead/launch", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.rel, func(t *testing.T) {
+			t.Parallel()
+			if got := inPlugins(tt.rel, dirs); got != tt.want {
+				t.Errorf("inPlugins(%q) = %v, want %v", tt.rel, got, tt.want)
+			}
+		})
+	}
+	if inPlugins("machines/local/plugins/ext/review/plugin.json", nil) {
+		t.Error("a file counts as a plugin file with no plugin folder")
+	}
+}
+
+// pluginDirs returns the plugin folders of the session in dir, relative to
+// dir in slash form, sorted, as claude.Map gives them for each member of the
+// default team of env with the session file sessionFile.
+func pluginDirs(t *testing.T, env *resolve.Env, dir, sessionFile string) []string {
+	t.Helper()
+	team, err := env.Team("", sessionFile, resolve.Vars{SessionID: goldenID, SessionDir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, m := range team.Members {
+		o, err := claude.Map(m, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for rel := range o.Plugins {
+			out = append(out, "machines/"+team.Machine+"/"+rel)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// listPlugins replaces each plugin folder of plugins in the session in dir
+// with the file <folder>.listing that holds its pluginListing, so that a
+// golden tree holds one listing for each plugin folder and not its files.
+func listPlugins(t *testing.T, dir string, plugins []string) {
+	t.Helper()
+	for _, rel := range plugins {
+		folder := filepath.Join(dir, filepath.FromSlash(rel))
+		listing, err := pluginListing(folder)
+		if err == nil {
+			err = os.RemoveAll(folder)
+		}
+		if err == nil {
+			err = os.WriteFile(folder+".listing", []byte(listing), filePerm)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// pluginListing returns one line for each file below dir, sorted by path:
+// the slash path relative to dir, the mode in octal and the SHA-256 of the
+// content in hex.
+func pluginListing(dir string) (string, error) {
+	fsys := os.DirFS(dir)
+	var lines []string
+	err := fs.WalkDir(fsys, ".", func(rel string, d fs.DirEntry, werr error) error {
+		if werr != nil || d.IsDir() {
+			return werr
+		}
+		info, err := d.Info()
+		if err != nil {
+			return fmt.Errorf("listing: %w", err)
+		}
+		data, err := fs.ReadFile(fsys, rel)
+		if err != nil {
+			return fmt.Errorf("listing: %w", err)
+		}
+		lines = append(lines, fmt.Sprintf("%s %04o %x\n", rel, info.Mode().Perm(), sha256.Sum256(data)))
+		return nil
+	})
+	if err != nil {
+		return "", fmt.Errorf("listing %s: %w", dir, err)
+	}
+	slices.Sort(lines)
+	return strings.Join(lines, ""), nil
+}
+
+func TestPluginListingChanges(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "plugin.json"), emptyJSON)
+	writeFile(t, filepath.Join(dir, "scripts", "run.sh"), "#!/bin/sh\n")
+	first, err := pluginListing(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(first, "\n"); n != 2 || !strings.Contains(first, "\nscripts/run.sh 0600 ") {
+		t.Fatalf("listing has %d lines, want 2:\n%s", n, first)
+	}
+	writeFile(t, filepath.Join(dir, "scripts", "run.sh"), "#!/bin/sx\n")
+	byte1, err := pluginListing(dir)
+	if err != nil || byte1 == first {
+		t.Fatalf("listing did not change with one byte of a file: %v\n%s", err, byte1)
+	}
+	err = os.Chmod(filepath.Join(dir, "scripts", "run.sh"), execPerm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mode, err := pluginListing(dir)
+	if err != nil || mode == byte1 {
+		t.Fatalf("listing did not change with the mode of a file: %v\n%s", err, mode)
+	}
+}
+
+func TestPluginFolderPerMachine(t *testing.T) {
+	t.Parallel()
+	p := newProject(t, t.TempDir(), nil, map[string]string{
+		"personas/base.yaml":   "patches: core:personas/base\ncapabilities: [c1]\n",
+		capC1:                  "claude: {plugins: [plugins/one/p]}\n",
+		"plugins/one/p/a.json": emptyJSON,
+	})
+	dir := build(t, open(t, p, t.TempDir()), session.Options{ID: "pm"})
+	shared := filepath.Join(dir, "machines", "local", "plugins", "project", "one", "p")
+	_, err := os.Stat(filepath.Join(shared, "a.json"))
+	if err != nil {
+		t.Fatalf("shared plugin folder: %v", err)
+	}
+	for _, m := range []string{lead, "reviewer"} {
+		_, err = os.Stat(filepath.Join(dir, "machines", "local", m, "claude", "plugins"))
+		if !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("member %s has its own plugin folder: %v", m, err)
+		}
+		launch, err := os.ReadFile(filepath.Clean(filepath.Join(dir, "machines", "local", m, "launch")))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := herdr.ShellQuote("--plugin-dir") + " " + herdr.ShellQuote(shared)
+		if !strings.Contains(string(launch), want) {
+			t.Errorf("launch of %s lacks %s:\n%s", m, want, launch)
+		}
 	}
 }
 
@@ -482,7 +664,7 @@ type failCase struct {
 func pluginFiles(extra map[string]string) map[string]string {
 	files := map[string]string{
 		leadPatch:              "patches: core:personas/lead\ncapabilities: [c1]\n",
-		"capabilities/c1.yaml": "claude: {plugins: [plugins/one/p]}\n",
+		capC1:                  "claude: {plugins: [plugins/one/p]}\n",
 		"plugins/one/p/a.json": emptyJSON,
 	}
 	maps.Copy(files, extra)
@@ -527,6 +709,19 @@ func failCases() []failCase {
 				"plugins/two/p/a.json": emptyJSON,
 			}),
 			want: "both named p",
+		},
+		{
+			name: "two plugin folders with one copy path on a machine",
+			files: map[string]string{
+				leadPatch:                "patches: core:personas/lead\ncapabilities: [c1]\n",
+				"personas/reviewer.yaml": "patches: core:personas/reviewer\ncapabilities: [c2]\n",
+				capC1:                    "claude: {plugins: [p]}\n",
+				"capabilities/c2.yaml":   "claude: {plugins: [plugins/p]}\n",
+				"p/a.json":               emptyJSON,
+				"plugins/p/a.json":       emptyJSON,
+			},
+			is:   claude.ErrPluginCollision,
+			want: " both named machines/local/plugins/project/p",
 		},
 		{
 			name: "team herdr value out of range",

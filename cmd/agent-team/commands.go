@@ -162,11 +162,6 @@ func (e environment) open(ctx context.Context) (*resolve.Env, error) {
 	return env, nil
 }
 
-// sessionVars returns the variables of a session that is not written.
-func sessionVars(p *project.Project, id string) resolve.Vars {
-	return resolve.Vars{SessionID: id, SessionDir: filepath.Join(p.Dir, "sessions", id)}
-}
-
 // writeLock writes the lock of res and then the warnings of res to stderr.
 func (c *call) writeLock(p *project.Project, res *locking.Result) error {
 	err := project.WriteLock(p, res.Lock)
@@ -218,7 +213,7 @@ func cmdUpdate(c *call) error {
 	}
 	failed := false
 	for _, ref := range env.Teams() {
-		_, err = env.Team(ref, "", sessionVars(p, nameValidate))
+		_, err = env.Team(ref, "", resolve.PlaceholderVars())
 		if err != nil {
 			failed = true
 			emit(c.stderr, 0, fmt.Sprintf("%s: %v\n", ref, err))
@@ -255,7 +250,7 @@ func cmdValidate(c *call) error {
 	if err != nil {
 		return err
 	}
-	t, err := env.Team(c.team, "", sessionVars(env.Project, nameValidate))
+	t, err := env.Team(c.team, "", resolve.PlaceholderVars())
 	if err != nil {
 		return err
 	}
@@ -286,7 +281,7 @@ func cmdExplain(c *call) error {
 	if err != nil {
 		return err
 	}
-	t, err := env.Team(c.team, "", sessionVars(env.Project, nameExplain))
+	t, err := env.Team(c.team, "", resolve.PlaceholderVars())
 	if err != nil {
 		return err
 	}

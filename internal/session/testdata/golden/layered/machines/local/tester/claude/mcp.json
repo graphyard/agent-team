@@ -1,1 +1,1 @@
-{"mcpServers":{"graph":{"command":"graph","args":["serve","--mcp"],"env":{"GRAPH_STATE":"$ROOT/.agent-team/sessions/golden/graph"}}}}
+{"mcpServers":{"codegraph":{"command":"codegraph","args":["serve","--mcp","--no-telemetry"],"alwaysLoad":true},"graph":{"command":"graph","args":["serve","--mcp"],"env":{"GRAPH_STATE":"$ROOT/.agent-team/sessions/golden/graph"}}}}

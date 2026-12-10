@@ -26,3 +26,8 @@ docs/80-development/plans/*-report.md
 # Tool scratch and caches
 .superpowers/
 .lycheecache
+
+# Python and Finder files, which go:embed would add to the core library
+__pycache__/
+*.pyc
+.DS_Store

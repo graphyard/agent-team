@@ -8,9 +8,14 @@ import (
 	"encoding/hex"
 	"errors"
 	"io/fs"
+	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"testing"
 	"testing/fstest"
+
+	"github.com/graphyard/agent-team/internal/version"
 )
 
 func TestHashFSSortedByFullPath(t *testing.T) {
@@ -50,5 +55,52 @@ func TestResolvedWithinMissingRoot(t *testing.T) {
 	}
 	if resolvedWithin(t.TempDir(), filepath.Join(t.TempDir(), "none")) {
 		t.Fatal("missing path counted as inside")
+	}
+}
+
+func TestMaterializeModes(t *testing.T) {
+	t.Parallel()
+	fsys := fstest.MapFS{
+		"library.yaml":           {Data: []byte("name: core\n")},
+		"plugins/p/scripts/hook": {Data: []byte("#!/bin/sh\necho hi\n")},
+		"plugins/p/lib/tool.py":  {Data: []byte("#!/usr/bin/env python3\n")},
+		"plugins/p/lib/mod.py":   {Data: []byte("# a comment\n")},
+		"plugins/p/empty":        {Data: []byte{}},
+		"plugins/p/one":          {Data: []byte("#")},
+	}
+	parent := filepath.Join(t.TempDir(), "core")
+	dir := filepath.Join(parent, "v-x")
+	err := materialize(fsys, parent, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]fs.FileMode{
+		"library.yaml": 0o644, "plugins/p/scripts/hook": 0o755, "plugins/p/lib/tool.py": 0o755,
+		"plugins/p/lib/mod.py": 0o644, "plugins/p/empty": 0o644, "plugins/p/one": 0o644,
+	}
+	for p, mode := range want {
+		info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(p)))
+		if err != nil || info.Mode().Perm() != mode {
+			t.Errorf("%s: %v, %v; want mode %v", p, info, err, mode)
+		}
+	}
+}
+
+func TestCoreCacheFormat(t *testing.T) {
+	t.Parallel()
+	l, err := Core(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	re := regexp.MustCompile(`^` + regexp.QuoteMeta(version.Version) + `-[0-9a-f]{16}-` + cacheFormat + `$`)
+	if !re.MatchString(filepath.Base(l.Root)) {
+		t.Errorf("core cache folder %s does not carry the format tag %s", filepath.Base(l.Root), cacheFormat)
+	}
+	info, err := os.Stat(filepath.Join(l.Root, "library.yaml"))
+	if err != nil || info.Mode().Perm() != 0o644 {
+		t.Errorf("library.yaml: %v, %v; want mode 0644", info, err)
+	}
+	if !slices.Equal(l.CoreTools, []string{"codegraph"}) {
+		t.Errorf("core tools = %v, want [codegraph]", l.CoreTools)
 	}
 }

@@ -3,7 +3,7 @@
 
 // Package session builds the session folder of a team: the herdr config,
 // templates and members.json, the launch script and Claude files of each
-// member, the plugin copies and manifest.json.
+// member, the plugin copies of each machine and manifest.json.
 package session
 
 import (
@@ -14,8 +14,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -147,7 +150,7 @@ func Build(ctx context.Context, e *resolve.Env, o Options) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("session folder: %w", err)
 	}
-	w := &writer{tmp: tmp, final: final, id: id}
+	w := &writer{tmp: tmp, final: final, id: id, plugins: map[string]string{}}
 	err = w.session(ctx, e, team, built)
 	if err == nil {
 		err = rename(tmp, final, id)
@@ -224,9 +227,10 @@ func ValidID(id string) bool {
 
 // writer writes the files of one session into its temporary folder.
 type writer struct {
-	tmp   string // temporary folder
-	final string // session folder after the rename
-	id    string // session ID
+	tmp     string            // temporary folder
+	final   string            // session folder after the rename
+	id      string            // session ID
+	plugins map[string]string // source folder of each plugin copy, by path relative to tmp
 }
 
 // session writes each file of team.
@@ -309,30 +313,39 @@ func (w *writer) member(team *resolve.Team, m *resolve.Member, core string) (mem
 			return memberOutput{}, err
 		}
 	}
-	for name, src := range out.Plugins {
-		err = w.plugin(hashes, src, filepath.Join(cdir, "plugins", name))
+	for _, rel := range slices.Sorted(maps.Keys(out.Plugins)) {
+		err = w.plugin(out.Plugins[rel], filepath.Join("machines", team.Machine, filepath.FromSlash(rel)))
 		if err != nil {
-			return memberOutput{}, fmt.Errorf("member %s: plugin %s: %w", m.Name, name, err)
+			return memberOutput{}, fmt.Errorf("member %s: plugin %s: %w", m.Name, path.Base(rel), err)
 		}
 	}
 	return memberOutput{hashes: hashes, effective: out.Effective}, nil
 }
 
 // plugin copies the plugin folder src to dst, relative to the session
-// folder, keeping the mode of each file, and records the hash of each file.
-func (w *writer) plugin(hashes map[string]string, src, dst string) error {
+// folder, keeping the mode of each file. The members of a machine share
+// dst: a dst that the session has from src already is not copied again,
+// and a dst from another source returns a [*claude.PluginCollisionError].
+func (w *writer) plugin(src, dst string) error {
+	if prev, ok := w.plugins[dst]; ok {
+		if prev != src {
+			return &claude.PluginCollisionError{Name: filepath.ToSlash(dst), A: prev, B: src}
+		}
+		return nil
+	}
+	w.plugins[dst] = src
 	//nolint:wrapcheck // copyEntry wraps its errors
 	return fs.WalkDir(os.DirFS(src), ".", func(rel string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return fmt.Errorf("plugin folder %s: %w", src, err)
 		}
-		return w.copyEntry(hashes, filepath.Join(src, rel), filepath.Join(dst, rel), d)
+		return w.copyEntry(filepath.Join(src, rel), filepath.Join(dst, rel), d)
 	})
 }
 
-// copyEntry copies the plugin entry d at path to target, relative to the
+// copyEntry copies the plugin entry d at src to target, relative to the
 // session folder.
-func (w *writer) copyEntry(hashes map[string]string, path, target string, d fs.DirEntry) error {
+func (w *writer) copyEntry(src, target string, d fs.DirEntry) error {
 	if d.IsDir() {
 		err := os.MkdirAll(filepath.Join(w.tmp, target), dirPerm)
 		if err != nil {
@@ -341,17 +354,17 @@ func (w *writer) copyEntry(hashes map[string]string, path, target string, d fs.D
 		return nil
 	}
 	if !d.Type().IsRegular() {
-		return &PluginFileError{Path: path}
+		return &PluginFileError{Path: src}
 	}
 	info, err := d.Info()
 	if err != nil {
 		return fmt.Errorf("plugin file: %w", err)
 	}
-	data, err := os.ReadFile(filepath.Clean(path))
+	data, err := os.ReadFile(filepath.Clean(src))
 	if err != nil {
 		return fmt.Errorf("plugin file: %w", err)
 	}
-	return w.record(hashes, target, data, info.Mode().Perm())
+	return w.write(target, data, info.Mode().Perm())
 }
 
 // record writes data to rel and records its hash in hashes by the slash
@@ -366,20 +379,25 @@ func (w *writer) record(hashes map[string]string, rel string, data []byte, perm 
 }
 
 // file writes data to rel below the temporary folder with mode perm, and
-// returns its hash "sha256:<hex>".
+// returns its hash "sha256:<hex>" and the error of the write.
 func (w *writer) file(rel string, data []byte, perm fs.FileMode) (string, error) {
-	path := filepath.Join(w.tmp, rel)
-	err := os.MkdirAll(filepath.Dir(path), dirPerm)
+	sum := sha256.Sum256(data)
+	return hashPrefix + hex.EncodeToString(sum[:]), w.write(rel, data, perm)
+}
+
+// write writes data to rel below the temporary folder with mode perm.
+func (w *writer) write(rel string, data []byte, perm fs.FileMode) error {
+	abs := filepath.Join(w.tmp, rel)
+	err := os.MkdirAll(filepath.Dir(abs), dirPerm)
 	if err == nil {
-		err = os.WriteFile(path, data, perm) //nolint:gosec // G703: path is below the temporary session folder
+		err = os.WriteFile(abs, data, perm) //nolint:gosec // G703: path is below the temporary session folder
 	}
 	if err == nil {
 		// Chmod sets perm exactly, without the umask.
-		err = os.Chmod(path, perm)
+		err = os.Chmod(abs, perm)
 	}
 	if err != nil {
-		return "", fmt.Errorf("write %s: %w", filepath.ToSlash(rel), err)
+		return fmt.Errorf("write %s: %w", filepath.ToSlash(rel), err)
 	}
-	sum := sha256.Sum256(data)
-	return hashPrefix + hex.EncodeToString(sum[:]), nil
+	return nil
 }

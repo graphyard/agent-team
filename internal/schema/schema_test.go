@@ -226,7 +226,9 @@ func TestCoreLibraryValidates(t *testing.T) {
 	t.Parallel()
 
 	files := map[string]schema.Kind{"library.yaml": schema.Library}
-	for dir, kind := range map[string]schema.Kind{"personas": schema.PersonaLayer, "teams": schema.TeamLayer} {
+	for dir, kind := range map[string]schema.Kind{
+		"personas": schema.PersonaLayer, "teams": schema.TeamLayer, "capabilities": schema.Capability,
+	} {
 		entries, err := fs.ReadDir(corelib.FS, dir)
 		if err != nil {
 			t.Fatal(err)

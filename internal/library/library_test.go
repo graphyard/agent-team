@@ -5,10 +5,15 @@ package library_test
 
 import (
 	"errors"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	corelib "github.com/graphyard/agent-team/library"
 
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/schema"
@@ -412,5 +417,89 @@ func TestSymlinkEscape(t *testing.T) {
 	_, _, err = set.File(library.Ref{Lib: "a", Path: "fragments/good.md"}, ".md")
 	if err != nil {
 		t.Errorf("File good: %v", err)
+	}
+}
+
+func TestLoadCoreTools(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, content string
+		want          []string
+		err           string
+	}{
+		{"core lists them", "name: core\nschema: 1\ncore_tools: [a, b-c]\n", []string{"a", "b-c"}, ""},
+		{"none", "name: core\nschema: 1\n", nil, ""},
+		{"other library", "name: ext\nschema: 1\ncore_tools: [a]\n", nil, "/name"},
+		{"bad name", "name: core\nschema: 1\ncore_tools: [\"../a\"]\n", nil, "/core_tools/0"},
+		{"repeated", "name: core\nschema: 1\ncore_tools: [a, a]\n", nil, "/core_tools"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			root := t.TempDir()
+			write(t, filepath.Join(root, "library.yaml"), tt.content)
+			l, err := library.Load(root)
+			if tt.err != "" {
+				if !errors.Is(err, schema.ErrInvalid) || !strings.Contains(err.Error(), tt.err) {
+					t.Fatalf("err = %v, want %q matching schema.ErrInvalid", err, tt.err)
+				}
+				return
+			}
+			if err != nil || !slices.Equal(l.CoreTools, tt.want) {
+				t.Fatalf("CoreTools = %v, %v; want %v", l, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestEmbeddedCoreHasNoJunk(t *testing.T) {
+	t.Parallel()
+	n := 0
+	err := fs.WalkDir(corelib.FS, ".", func(p string, _ fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		n++
+		if junk(p) {
+			t.Errorf("embedded core holds %s", p)
+		}
+		return nil
+	})
+	if err != nil || n < 2 {
+		t.Fatalf("walked %d entries: %v", n, err)
+	}
+}
+
+// junk reports whether the slash path p is a file that a tool writes next
+// to the files of a library: a __pycache__ folder or a file in it, a .pyc
+// file or a .DS_Store file.
+func junk(p string) bool {
+	base := path.Base(p)
+	return base == "__pycache__" || strings.Contains(p, "__pycache__/") ||
+		strings.HasSuffix(base, ".pyc") || base == ".DS_Store"
+}
+
+func TestJunk(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		p    string
+		want bool
+	}{
+		{"plugins/x/__pycache__", true},
+		{"plugins/x/__pycache__/a.cpython-314.pyc", true},
+		{"plugins/x/lib/a.pyc", true},
+		{".DS_Store", true},
+		{"plugins/x/.DS_Store", true},
+		{"plugins/x/lib/a.py", false},
+		{"plugins/x/.claude-plugin/plugin.json", false},
+		{"personas/base.yaml", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.p, func(t *testing.T) {
+			t.Parallel()
+			if got := junk(tt.p); got != tt.want {
+				t.Errorf("junk(%q) = %v, want %v", tt.p, got, tt.want)
+			}
+		})
 	}
 }

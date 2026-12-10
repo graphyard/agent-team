@@ -4,6 +4,7 @@
 package library
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -21,8 +22,13 @@ import (
 
 const (
 	dirPerm   = 0o750
-	filePerm  = 0o600
+	filePerm  = 0o644
+	execPerm  = 0o755
 	hashChars = 16
+	// cacheFormat ends the name of each core cache folder. It names the
+	// rule that writes the files, so that a folder that an older rule wrote
+	// is not used.
+	cacheFormat = "f2"
 )
 
 // CacheDir returns the agent-team cache folder: the user cache folder plus
@@ -70,9 +76,10 @@ func hashFS(fsys fs.FS) (string, error) {
 }
 
 // Core writes the embedded core library to
-// <cacheDir>/core/<version>-<hash prefix>/ unless that folder exists, and
+// <cacheDir>/core/<version>-<hash prefix>-f2/ unless that folder exists, and
 // returns it as a [Library] named "core" with the version of agent-team and
-// the content hash. An existing folder is not written again. It returns an
+// the content hash. A file that starts with "#!" gets the mode 0755, each
+// other file 0644. An existing folder is not written again. It returns an
 // error when the folder cannot be written or [Load] fails. Safe for
 // concurrent use, also across processes.
 func Core(cacheDir string) (*Library, error) {
@@ -82,10 +89,10 @@ func Core(cacheDir string) (*Library, error) {
 	}
 	const prefix = "sha256:"
 	parent := filepath.Join(cacheDir, "core")
-	dir := filepath.Join(parent, version.Version+"-"+sum[len(prefix):len(prefix)+hashChars])
+	dir := filepath.Join(parent, version.Version+"-"+sum[len(prefix):len(prefix)+hashChars]+"-"+cacheFormat)
 	_, err = os.Stat(dir)
 	if err != nil {
-		err = materialize(parent, dir)
+		err = materialize(corelib.FS, parent, dir)
 		if err != nil {
 			return nil, err
 		}
@@ -99,7 +106,10 @@ func Core(cacheDir string) (*Library, error) {
 	return lib, nil
 }
 
-func materialize(parent, dir string) error {
+// materialize writes the files of fsys into a new folder in parent and
+// renames it to dir. A file that starts with "#!" gets the mode 0755, each
+// other file 0644, since an embedded file has no mode.
+func materialize(fsys fs.FS, parent, dir string) error {
 	err := os.MkdirAll(parent, dirPerm)
 	if err != nil {
 		return fmt.Errorf("create core cache: %w", err)
@@ -109,7 +119,7 @@ func materialize(parent, dir string) error {
 		return fmt.Errorf("create core cache: %w", err)
 	}
 	defer os.RemoveAll(tmp) //nolint:errcheck // best-effort cleanup of a temp folder
-	err = fs.WalkDir(corelib.FS, ".", func(p string, d fs.DirEntry, err error) error {
+	err = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -117,11 +127,20 @@ func materialize(parent, dir string) error {
 		if d.IsDir() {
 			return os.MkdirAll(dst, dirPerm)
 		}
-		b, err := corelib.FS.ReadFile(path.Clean(p))
+		b, err := fs.ReadFile(fsys, path.Clean(p))
 		if err != nil {
 			return err //nolint:wrapcheck // wrapped below
 		}
-		return os.WriteFile(dst, b, filePerm)
+		perm := fs.FileMode(filePerm)
+		if bytes.HasPrefix(b, []byte("#!")) {
+			perm = execPerm
+		}
+		err = os.WriteFile(dst, b, perm)
+		if err == nil {
+			// Chmod sets perm exactly, without the umask.
+			err = os.Chmod(dst, perm)
+		}
+		return err //nolint:wrapcheck // wrapped below
 	})
 	if err != nil {
 		return fmt.Errorf("write core library: %w", err)

@@ -14,7 +14,8 @@
         "properties": {
           "command": {"type": "string", "minLength": 1},
           "args": {"type": "array", "items": {"type": "string"}},
-          "env": {"type": "object", "additionalProperties": {"type": "string"}}
+          "env": {"type": "object", "additionalProperties": {"type": "string"}},
+          "always_load": {"type": "boolean"}
         }
       }
     },

@@ -12,7 +12,8 @@
     "allow": [
       "Glob",
       "Grep",
-      "Read"
+      "Read",
+      "mcp__codegraph__codegraph_explore"
     ],
     "defaultMode": "manual",
     "deny": [

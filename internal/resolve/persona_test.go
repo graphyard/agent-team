@@ -430,7 +430,7 @@ func TestMCPToolNeedsDeclaredServer(t *testing.T) {
 	}{
 		{"undeclared", "{tools: {allow: [mcp__x__y]}}", "MCP server x is not declared", nil},
 		{
-			"declared", "{tools: {allow: [mcp__x__y]}, capabilities: [review]}", "",
+			"declared", "{tools: {allow: [mcp__x__y]}, capabilities: [review], " + noCodegraph + "}", "",
 			map[string]resolve.MCPServer{"x": {Command: "x"}},
 		},
 	}
@@ -472,12 +472,12 @@ func TestCapabilityLookupOrder(t *testing.T) {
 	ext := extDir(t)
 	tests := []struct {
 		name, caps, err string
-		plugins         []string
+		plugins         []resolve.Plugin
 	}{
-		{"project wins", "[shared]", "", []string{f.dir + "/plugins/shared"}},
-		{"qualified", "[\"ext:shared\"]", "", []string{ext + "/plugins/shared"}},
-		{"extension", "[review]", "", []string{ext + "/plugins/review"}},
-		{"repeated", "[review, review]", "", []string{ext + "/plugins/review"}},
+		{"project wins", "[shared]", "", []resolve.Plugin{{libProject, "plugins/shared", f.dir + "/plugins/shared"}}},
+		{"qualified", "[\"ext:shared\"]", "", []resolve.Plugin{{libExt, "plugins/shared", ext + "/plugins/shared"}}},
+		{"extension", "[review]", "", []resolve.Plugin{{libExt, "plugins/review", ext + "/plugins/review"}}},
+		{"repeated", "[review, review]", "", []resolve.Plugin{{libExt, "plugins/review", ext + "/plugins/review"}}},
 		{"missing", "[absent]", "capability absent not found", nil},
 		{"bad name", "[\"../x\"]", "capability ../x", nil},
 	}

@@ -5,8 +5,9 @@
 > Not yet: the time measurements of section 11. The test times the session
 > writing with the libraries already open, and no test times a cold fetch.
 > The live test expects no MCP server, not the servers of the capabilities.
-> The core library has no capability yet, so the core files in the examples
-> of section 7.6 do not exist.
+> The core library has one core tool, `codegraph`. The `plain-english` and
+> `tokeneconomizer` capabilities and their plugin copies (section 7.7) do not
+> exist yet.
 
 Date: 2026-12-09. Approved.
 Research: [herdr baseline](10-research/10-herdr-baseline.md).
@@ -129,7 +130,7 @@ decision, 2026-12-09, [ADR 0001](90-decisions/0001-claude-isolation-for-team-mem
 
 ```text
 <library root>/
-  library.yaml            # name, schema version, requires
+  library.yaml            # name, schema version, requires, core_tools (core only)
   personas/<name>.yaml
   teams/<name>.yaml
   fragments/**/*.md
@@ -147,7 +148,11 @@ The library name is how other files refer to it: `core:personas/reviewer`.
   agent-team.lock         # generated: exact commit for each library
   personas/ teams/ fragments/ capabilities/ plugins/   # project layer, same layout as a library
   sessions/               # generated output (git-ignored)
+  state/<team name>/      # state that core tools keep across sessions (git-ignored)
 ```
+
+The build does not create or write `state/`. A core tool writes there when
+it runs (section 7.7).
 
 `project.yaml`:
 
@@ -161,8 +166,11 @@ default_team: core:teams/default
 
 **The core library** is always available and is not listed. It is embedded
 in the `agent-team` binary (`go:embed`) and written to the cache under
-`core/<agent-team version>-<content hash>/` on first use, so its plugin
-folders can be copied like any other library's. The lock file and manifest
+`core/<agent-team version>-<content hash>-<format>/` on first use, so its plugin
+folders can be copied like any other library's. An embedded file has no
+mode, so the cache gives a file that starts with `#!` the mode `0755`, and
+each other file `0644`. `<format>` (now `f2`) names this rule, so that a
+cache folder that an older rule wrote is not used. The lock file and manifest
 record core as `{name: core, version, content_hash}` instead of a git
 commit. *(Builder-check call.)*
 
@@ -321,27 +329,35 @@ claude:
 # core library: capabilities/codegraph.yaml
 description: Code search over a codegraph index of the repository.
 mcp_servers:
-  codegraph: {command: codegraph, args: [serve, --mcp]}
+  codegraph:
+    command: codegraph
+    args: [serve, --mcp, --no-telemetry]
+    always_load: true
 tools:
   allow: [mcp__codegraph__codegraph_explore]
 ```
 
 ```yaml
 # core library: capabilities/tokeneconomizer.yaml
-description: Repository facts learned from earlier sessions, and a loop guard.
+description: Repository facts from the environment, and a loop guard.
 claude:
   plugins: [plugins/tokeneconomizer]
 env:
-  TOKENECONOMIZER_HOME: "{{session.dir}}/tokeneconomizer"
+  TOKENECONOMIZER_HOME: "{{team.state_dir}}/tokeneconomizer"
+  TE_MICROSKILLS: envfacts
   TE_TOOLPRUNE: "off"
+  PYTHONDONTWRITEBYTECODE: "1"
 ```
 
 A capability can give plugin folders, MCP servers, environment variables and
 tool rules:
 
 - `claude.plugins` lists plugin folders in the library of the capability.
-- `mcp_servers` maps a server name to `{command, args, env}`. `command` is
-  required. The servers go into `claude/mcp.json` (section 9.1).
+- `mcp_servers` maps a server name to `{command, args, env, always_load}`.
+  `command` is required. The servers go into `claude/mcp.json` (section
+  9.1). `always_load: true` is written as `"alwaysLoad": true`, so that
+  Claude Code loads the tools of the server at the start and does not defer
+  them behind its tool search.
 - `env` adds variables to the launch script.
 - `tools.allow` and `tools.deny` add tool rules to the lists of the persona
   (section 8).
@@ -357,7 +373,9 @@ different settings fail the build. The error names both capabilities. The
 same definition twice is not an error. Two capabilities that set the same
 `env` variable to different values also fail the build.
 
-A persona's `env` wins over a capability's. Neither can set the variables
+A persona's `env` wins over a capability's, but not over a core tool's
+(section 7.7): a persona value for a variable of a core tool is replaced by
+the value of the core tool. Neither can set the variables
 that section 9.1 fixes (`DISABLE_AUTOUPDATER`,
 `CLAUDE_CODE_DISABLE_AUTO_MEMORY`). A capability `env` that sets one of them
 fails the build. A persona `env` value for one of them is replaced by the
@@ -368,6 +386,66 @@ the build, unless the capability gives `mcp_servers`, `env` or `tools`.
 Those keys do not depend on the provider.
 
 The decision is [ADR 0002](90-decisions/0002-core-tools.md).
+
+### 7.7 Core tools
+
+Each member gets the core tools: capabilities of the core library that the
+core `library.yaml` lists in `core_tools`.
+
+```yaml
+# core library: library.yaml
+name: core
+schema: 1
+core_tools: [plain-english, tokeneconomizer, codegraph]
+```
+
+| Capability | What it is | Source |
+|---|---|---|
+| `plain-english` | Plugin with the `plain-english` and `simple-english` skills | `github.com/b1rdmania/claude-plain-english-skill` v0.6.1, commit `1e1501e0e4da21d63b6611e2f258cf28c356a86c`, MIT |
+| `tokeneconomizer` | Plugin of hooks: repository facts, a loop guard | `github.com/microsoft/TokenEconomizer` 0.1.0, commit `747b8016538c13da7ba9d455b89e5e6595bf5294`, MIT |
+| `codegraph` | MCP server `codegraph serve --mcp --no-telemetry` | the `codegraph` command on the machine |
+
+- Only a library named `core` can list `core_tools`. Each name is a
+  capability of the core library.
+- The core tools are always on. The generator adds them to each member,
+  after the capabilities of the persona, in the order of `core_tools`, as
+  `core:<name>`. A layer that sets its own `capabilities` list does not
+  remove them. A persona that names a core tool in its own list, for
+  example `core:codegraph`, gets it once, at that place. The `base` persona
+  does not list them.
+- A persona layer turns one off by name with a map, which merges like other
+  maps (section 8): `core_tools: {codegraph: false}`. A later layer can set
+  it to `true` again, or remove the key with `null`. A name in `core_tools`
+  that the core library does not list fails the build with
+  `unknown core tool <name>`.
+- The `env` of a core tool wins over the persona `env` (section 7.6). So a
+  persona cannot turn TokenEconomizer tool pruning back on.
+- TokenEconomizer keeps its state for each team, across sessions, in
+  `{{team.state_dir}}/tokeneconomizer`, that is
+  `<repo.path>/.agent-team/state/<team name>/tokeneconomizer`. It learns
+  facts from the environment (`TE_MICROSKILLS: envfacts`, no model call).
+  Its loop guard is on, as upstream sets it; the judge of the loop guard
+  makes small `claude -p --safe-mode` calls on `haiku`. Tool pruning is off
+  (`TE_TOOLPRUNE: "off"`), because it writes deny rules into the
+  repository's `.claude/settings.local.json`, which the user's own sessions
+  also read. `PYTHONDONTWRITEBYTECODE: "1"` keeps Python from writing
+  `__pycache__` into the plugin copy. It needs `python3`.
+- plain-english gives skills only. No output style is set.
+- codegraph needs the `codegraph` command and a `.codegraph/` index in the
+  repository. The build checks neither (section 4). `always_load` keeps its
+  tools from being deferred.
+- The plugins are copied into `library/plugins/<name>/` at those commits,
+  with their licence files. The TokenEconomizer plugin is the upstream
+  `plugin/` folder with symbolic links followed, and the root `LICENSE`
+  added. Its slash commands `toolprune` and `untool` are left out, because
+  `te toolprune apply` writes the repository's `.claude/settings.local.json`
+  whatever `TE_TOOLPRUNE` says. `library/plugins/SOURCES.md` records the
+  repository, version, commit and licence of each, each change to upstream,
+  and the file count. To update one, copy the new version and release
+  agent-team. Windows launchers are out of scope.
+- `.gitignore` lists `__pycache__/`, `*.pyc` and `.DS_Store`, and a test
+  checks that the embedded core holds none of them, so that one version of
+  agent-team has one core hash.
 
 ## 8. Merge rules
 
@@ -395,7 +473,8 @@ Rules:
 
 - Maps merge key by key.
 - Scalars: the higher layer wins.
-- Lists replace, except `prompt`, which appends in layer order.
+- Lists replace, except `prompt`, which appends in layer order. A
+  `capabilities` list does not remove the core tools (section 7.7).
 - `null` removes a key that a lower layer set.
 - To replace a whole prompt instead of appending, a layer sets
   `prompt_mode: replace`.
@@ -403,7 +482,10 @@ Rules:
   `session.id`, `team.name`, `persona.name` (the instance name),
   `repo.path` (the project root: the folder that holds `.agent-team/`),
   `member.workdir` (the member's resolved `workdir`, default `repo.path`),
-  `machine`, `session.dir`. An unknown variable is a build error.
+  `machine`, `session.dir`, `team.state_dir`
+  (`<repo.path>/.agent-team/state/<team name>`). An unknown variable is a
+  build error. `explain` and `validate` write no session, so they show
+  `{{session.id}}` and `{{session.dir}}` as these placeholders.
   Members may have different working folders. All of them go into
   `trust_paths`. Creating git worktrees for members is the orchestrator's
   job. *(Builder-check call.)*
@@ -443,16 +525,20 @@ Rules:
     config/herdr-core/templates/<member>.md # one per member
     state/                                  # the core's XDG_STATE_HOME (empty at build)
     members.json                            # hc run arguments for each member
-  machines/<machine>/<member>/
-    launch                                  # executable wrapper
-    claude/settings.json
-    claude/mcp.json
-    claude/system-prompt.md
-    claude/plugins/<name>/                  # copied from the library cache
+  machines/<machine>/
+    plugins/<library>/<name>/               # copied from the library cache, one copy for the machine
+    <member>/
+      launch                                # executable wrapper
+      claude/settings.json
+      claude/mcp.json
+      claude/system-prompt.md
 ```
 
-Each entry of a copied plugin folder must be a regular file or a folder. A
-symbolic link or another special file fails the build.
+The members of a machine share one copy of each plugin folder. `<name>` is
+the path of the plugin folder in its library, without a leading
+`plugins/`. Each entry of a copied plugin folder must be a regular file or a
+folder. A symbolic link or another special file fails the build. The copy
+keeps the mode of each file.
 
 The build writes the folder as `sessions/.tmp-<session-id>-<random>/` and
 renames it at the end, so a failed build leaves nothing. A session ID is
@@ -470,7 +556,7 @@ no format change. In the first version it is always `local`.
 | `prompt` (rendered) | `claude/system-prompt.md`, passed with `--system-prompt-file` |
 | `tools.allow`, `tools.deny` | `--allowed-tools`, `--disallowed-tools`, and `permissions` in `settings.json` |
 | `permission_mode` | `--permission-mode` (always passed) |
-| `capabilities` | one `--plugin-dir` for each plugin folder; MCP servers into `claude/mcp.json`; `env` into the launch script; `tools` into the allow and deny lists |
+| `capabilities` and the core tools (section 7.7) | one `--plugin-dir` for each plugin folder, which names the copy in `machines/<machine>/plugins/`; MCP servers into `claude/mcp.json`, `always_load` as `alwaysLoad`; `env` into the launch script; `tools` into the allow and deny lists |
 | broker and capability MCP servers | `claude/mcp.json`, with `--mcp-config` and `--strict-mcp-config` |
 | `add_dirs` | `--add-dir` |
 | `budget_usd` | `--max-budget-usd` |
@@ -510,7 +596,8 @@ A POSIX shell script that:
 2. Exports `DISABLE_AUTOUPDATER=1`, then the other variables sorted by
    name: `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` (section 9.1) and the `env` of
    the capabilities and of the persona. Where both set a variable, the
-   persona value is used. Each `env` key must be a shell variable name (a
+   persona value is used, except for a variable of a core tool (section
+   7.7). Each `env` key must be a shell variable name (a
    letter or `_`, then letters, digits or `_`), or the build fails.
 3. `exec`s the provider command with every argument from 9.1, using
    absolute paths.
@@ -541,21 +628,26 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 - Each member: the merged persona as JSON, the effective configuration,
   the source files that contributed, and the hash of each file written for
   the member: `launch`,
-  the files in `claude/` other than the plugin copies, and its herdr
-  template. The shared files `config.toml` and `members.json` and the
-  plugin copies have no hash. Each source file records
+  the files in `claude/`, and its herdr template. The shared files
+  `config.toml` and `members.json` and the plugin copies of the machine
+  have no hash. Each source file records
   its library, path, version and content hash. The version is the commit
   for an extension library and the agent-team version for the core library.
   It is empty for project and session files.
 - The effective configuration of a member (`effective`) is what the member
   gets from its persona and its capabilities together:
+  - `capabilities`: the capabilities in resolution order, the core tools
+    last as `core:<name>`;
   - `tools.allow` and `tools.deny`: the rules as passed to Claude, sorted,
     without repeats;
   - `env`: each variable that `launch` exports, including
     `DISABLE_AUTOUPDATER` and `CLAUDE_CODE_DISABLE_AUTO_MEMORY` with their
     fixed values;
   - `mcp_servers`: the servers of `claude/mcp.json`, each with `command`,
-    `args` and `env`.
+    `args`, `env` and `alwaysLoad` (`always_load` in `explain`).
+- `explain` shows the same effective configuration. It writes no session,
+  so a value that uses `{{session.id}}` or `{{session.dir}}` shows the
+  placeholder, for example `{{session.dir}}/x`.
 - `trust_paths`: the working folders each member needs trusted. The
   orchestrator uses this to answer or pre-accept Claude's trust prompt.
 
@@ -591,12 +683,17 @@ The `bin/agent-team` Bash launcher (herdr v1) was removed.
 ## 11. Performance
 
 Target: `build` under 200 ms for a five-member team when the cache is warm.
-Cold fetches run in parallel. Measure both in tests.
+Cold fetches run in parallel. Measure both in tests. The build copies each
+plugin folder once for each machine, not once for each member, to keep this
+target with the core plugins.
 
 ## 12. Testing
 
 - Golden tests: fixture libraries, projects and session files in; the
-  expected session folder out, compared file by file.
+  expected session folder out, compared file by file. A golden tree shows
+  each plugin folder as one listing file with the path, mode and SHA-256 of
+  each file, not the files. A test shows that one changed byte or mode
+  changes the listing.
 - Merge rule tests: one per rule in section 8, including errors (cycles,
   unknown variables, unknown keys, missing capability mappings).
 - Version tests: an unmet `requires:` minimum, a core hash that differs
