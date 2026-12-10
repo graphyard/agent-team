@@ -35,6 +35,14 @@ type Vars struct {
 	SessionDir string
 }
 
+// PlaceholderVars returns the variables of a resolution that writes no
+// session, as explain and validate do: the value of {{session.id}} and of
+// {{session.dir}} is the variable itself, so that the output shows the
+// placeholder. Safe for concurrent use.
+func PlaceholderVars() Vars {
+	return Vars{SessionID: "{{session.id}}", SessionDir: "{{session.dir}}"}
+}
+
 // variablePattern matches a variable: a lowercase dotted name in double
 // braces, with optional spaces inside the braces.
 const variablePattern = `\{\{\s*([a-z][a-z0-9_.]*)\s*\}\}`

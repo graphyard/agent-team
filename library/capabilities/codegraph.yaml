@@ -1,0 +1,8 @@
+description: Code search over a codegraph index of the repository.
+mcp_servers:
+  codegraph:
+    command: codegraph
+    args: [serve, --mcp, --no-telemetry]
+    always_load: true
+tools:
+  allow: [mcp__codegraph__codegraph_explore]

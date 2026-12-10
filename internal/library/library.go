@@ -70,16 +70,21 @@ type Library struct {
 	RefName string
 	// Requires maps a library name to its minimum version ("" for none).
 	Requires map[string]string
+	// CoreTools lists the core tools of the core library: the names of its
+	// capabilities that each member gets. It is nil for another library.
+	CoreTools []string
 }
 
 type libraryFile struct {
-	Name     string             `yaml:"name"`
-	Schema   int                `yaml:"schema"`
-	Version  string             `yaml:"version"`
-	Requires map[string]*string `yaml:"requires"`
+	Name      string             `yaml:"name"`
+	Schema    int                `yaml:"schema"`
+	Version   string             `yaml:"version"`
+	Requires  map[string]*string `yaml:"requires"`
+	CoreTools []string           `yaml:"core_tools"`
 }
 
-// Load reads and checks root/library.yaml. A schema newer than this build
+// Load reads and checks root/library.yaml. Only a library named "core" can
+// list core_tools. A schema newer than this build
 // returns an error that matches [schema.ErrUnsupportedSchema]; a file that
 // does not match the schema returns one that matches [schema.ErrInvalid].
 // A missing file returns an error that matches [os.ErrNotExist]. Root in the
@@ -120,7 +125,7 @@ func Load(root string) (*Library, error) {
 			req[k] = ""
 		}
 	}
-	return &Library{Name: lf.Name, Root: abs, Version: lf.Version, Requires: req}, nil
+	return &Library{Name: lf.Name, Root: abs, Version: lf.Version, Requires: req, CoreTools: lf.CoreTools}, nil
 }
 
 // Set is an ordered collection of libraries with unique names. Set is safe

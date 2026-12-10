@@ -3,4 +3,4 @@
 unset XDG_CONFIG_HOME XDG_STATE_HOME
 export DISABLE_AUTOUPDATER='1'
 export CLAUDE_CODE_DISABLE_AUTO_MEMORY='1'
-exec claude '--name' 'lead' '--model' 'opus' '--effort' 'high' '--permission-mode' 'manual' '--setting-sources' 'project,local' '--settings' '$ROOT/.agent-team/sessions/golden/machines/local/lead/claude/settings.json' '--strict-mcp-config' '--mcp-config' '$ROOT/.agent-team/sessions/golden/machines/local/lead/claude/mcp.json' '--system-prompt-file' '$ROOT/.agent-team/sessions/golden/machines/local/lead/claude/system-prompt.md' '--allowed-tools' 'Glob,Grep,Read' '--disallowed-tools' 'Agent'
+exec claude '--name' 'lead' '--model' 'opus' '--effort' 'high' '--permission-mode' 'manual' '--setting-sources' 'project,local' '--settings' '$ROOT/.agent-team/sessions/golden/machines/local/lead/claude/settings.json' '--strict-mcp-config' '--mcp-config' '$ROOT/.agent-team/sessions/golden/machines/local/lead/claude/mcp.json' '--system-prompt-file' '$ROOT/.agent-team/sessions/golden/machines/local/lead/claude/system-prompt.md' '--allowed-tools' 'Glob,Grep,Read,mcp__codegraph__codegraph_explore' '--disallowed-tools' 'Agent'

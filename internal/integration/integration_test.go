@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -370,9 +371,9 @@ func TestClaudeIsolation(t *testing.T) {
 	}
 	wantPlugins := make([]string, 0, len(o.Plugins))
 	pluginNames := make([]string, 0, len(o.Plugins))
-	for name := range o.Plugins {
-		wantPlugins = append(wantPlugins, filepath.Join(memberDir, "claude", "plugins", name))
-		pluginNames = append(pluginNames, name)
+	for rel := range o.Plugins {
+		wantPlugins = append(wantPlugins, filepath.Join(filepath.Dir(memberDir), filepath.FromSlash(rel)))
+		pluginNames = append(pluginNames, path.Base(rel))
 	}
 	configDir := os.Getenv("CLAUDE_CONFIG_DIR")
 	if configDir == "" {

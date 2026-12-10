@@ -37,6 +37,11 @@ const (
 	srvGraph  = "graph"
 	argServe  = "serve"
 	graphDir  = "/s/g"
+	persona   = "persona"
+	envUpdate = "DISABLE_AUTOUPDATER"
+	envMemory = "CLAUDE_CODE_DISABLE_AUTO_MEMORY"
+	envPrune  = "PRUNE"
+	pluginDir = "--plugin-dir"
 )
 
 func full() *resolve.Member {
@@ -55,7 +60,10 @@ func full() *resolve.Member {
 			"budget_usd": 2.5,
 			"env":        map[string]any{"FOO": "bar"},
 		},
-		Plugins: []string{"/lib/zeta", "/lib/alpha"},
+		Plugins: []resolve.Plugin{
+			{Library: "lib", Path: "plugins/zeta", Abs: "/lib/zeta"},
+			{Library: "lib", Path: "plugins/alpha", Abs: "/lib/alpha"},
+		},
 	}
 }
 
@@ -75,15 +83,16 @@ func TestArgsFullPersona(t *testing.T) {
 		"--system-prompt-file", dir + "/claude/system-prompt.md",
 		"--allowed-tools", "Bash(git:*),Read",
 		"--disallowed-tools", "WebFetch",
-		"--plugin-dir", dir + "/claude/plugins/alpha",
-		"--plugin-dir", dir + "/claude/plugins/zeta",
+		pluginDir, "/t/machines/local/plugins/lib/alpha",
+		pluginDir, "/t/machines/local/plugins/lib/zeta",
 		"--add-dir", "/a", "--add-dir", "/b",
 		"--max-budget-usd", "2.5",
 	}
 	if !slices.Equal(out.Args, want) {
 		t.Errorf("args\n got %q\nwant %q", out.Args, want)
 	}
-	if out.Plugins["alpha"] != "/lib/alpha" || out.Plugins["zeta"] != "/lib/zeta" || len(out.Plugins) != 2 {
+	if out.Plugins["plugins/lib/alpha"] != "/lib/alpha" || out.Plugins["plugins/lib/zeta"] != "/lib/zeta" ||
+		len(out.Plugins) != 2 {
 		t.Errorf("plugins = %v", out.Plugins)
 	}
 	if string(out.SystemPrompt) != "be good\n" {
@@ -162,23 +171,24 @@ func TestSettingsJSON(t *testing.T) {
 func TestCapabilityOutputs(t *testing.T) {
 	t.Parallel()
 	m := full()
-	m.Persona["env"] = map[string]any{"MINE": "p", envShared: "persona"}
+	m.Persona["env"] = map[string]any{"MINE": "p", envShared: persona}
 	m.MCPServers = testServers()
 	m.Env = map[string]string{envShared: "capability", "CAP": capPath}
 	m.Allow = []string{"mcp__graph__explore", toolRead}
 	m.Deny = []string{"Agent"}
+	m.Capabilities = []string{"graph", "core:facts"}
 	out, err := claude.Map(m, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	const wantMCP = `{"mcpServers":{"alpha":{"command":"alpha"},` +
-		`"graph":{"command":"graph","args":["serve","--mcp"],"env":{"G":"/s/g"}}}}` + "\n"
+		`"graph":{"command":"graph","args":["serve","--mcp"],"env":{"G":"/s/g"},"alwaysLoad":true}}}` + "\n"
 	if string(out.MCP) != wantMCP {
 		t.Errorf("mcp\n got %s\nwant %s", out.MCP, wantMCP)
 	}
 	wantEnv := map[string]string{
-		"MINE": "p", envShared: "persona", "CAP": capPath,
-		"DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+		"MINE": "p", envShared: persona, "CAP": capPath,
+		envUpdate: "1", envMemory: "1",
 	}
 	if !maps.Equal(out.Env, wantEnv) {
 		t.Errorf("env = %v, want %v", out.Env, wantEnv)
@@ -194,6 +204,7 @@ func TestCapabilityOutputs(t *testing.T) {
 		t.Errorf("settings = %s", out.Settings)
 	}
 	wantEff := claude.Effective{
+		Capabilities: []string{"graph", "core:facts"},
 		Tools: claude.Tools{
 			Allow: []string{"Bash(git:*)", toolRead, "mcp__graph__explore"},
 			Deny:  []string{"Agent", toolFetch},
@@ -207,6 +218,10 @@ func TestCapabilityOutputs(t *testing.T) {
 	m.Env["CAP"] = changed
 	m.MCPServers[srvGraph].Args[0] = changed
 	m.MCPServers[srvGraph].Env["G"] = changed
+	m.Capabilities[0] = changed
+	if out.Effective.Capabilities[0] != srvGraph {
+		t.Error("effective capabilities share the member list")
+	}
 	if out.Env["CAP"] != capPath || out.Effective.Env["CAP"] != capPath {
 		t.Error("output env shares the member env")
 	}
@@ -218,8 +233,11 @@ func TestCapabilityOutputs(t *testing.T) {
 // testServers returns two MCP servers, one with each setting.
 func testServers() map[string]resolve.MCPServer {
 	return map[string]resolve.MCPServer{
-		srvGraph: {Command: srvGraph, Args: []string{argServe, "--mcp"}, Env: map[string]string{"G": graphDir}},
-		"alpha":  {Command: "alpha"},
+		srvGraph: {
+			Command: srvGraph, Args: []string{argServe, "--mcp"}, Env: map[string]string{"G": graphDir},
+			AlwaysLoad: true,
+		},
+		"alpha": {Command: "alpha"},
 	}
 }
 
@@ -235,7 +253,7 @@ func TestEffectiveEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `{"tools":{"allow":[],"deny":[]},` +
+	const want = `{"capabilities":[],"tools":{"allow":[],"deny":[]},` +
 		`"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1","DISABLE_AUTOUPDATER":"1"},"mcp_servers":{}}`
 	if string(got) != want {
 		t.Errorf("effective = %s, want %s", got, want)
@@ -253,9 +271,62 @@ func TestMCPEmpty(t *testing.T) {
 	}
 }
 
+func TestCoreEnvWins(t *testing.T) {
+	t.Parallel()
+	m := full()
+	m.Persona["env"] = map[string]any{envShared: persona, envPrune: "on", envUpdate: "0"}
+	m.Env = map[string]string{envShared: "capability"}
+	m.CoreEnv = map[string]string{envPrune: "off", "HOME_DIR": "/state"}
+	out, err := claude.Map(m, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		envShared: persona, envPrune: "off", "HOME_DIR": "/state",
+		envUpdate: "1", envMemory: "1",
+	}
+	if !maps.Equal(out.Env, want) || !maps.Equal(out.Effective.Env, want) {
+		t.Errorf("env = %v, effective env = %v, want %v", out.Env, out.Effective.Env, want)
+	}
+}
+
+func TestPluginFolders(t *testing.T) {
+	t.Parallel()
+	m := full()
+	m.Plugins = []resolve.Plugin{
+		{Library: "core", Path: "plugins/te", Abs: "/c/plugins/te"},
+		{Library: "project", Path: "plugins/one/p", Abs: "/p/plugins/one/p"},
+		{Library: "ext", Path: "tools/q", Abs: "/e/tools/q"},
+	}
+	out, err := claude.Map(m, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"plugins/core/te": "/c/plugins/te", "plugins/project/one/p": "/p/plugins/one/p",
+		"plugins/ext/tools/q": "/e/tools/q",
+	}
+	if !maps.Equal(out.Plugins, want) {
+		t.Errorf("plugins = %v, want %v", out.Plugins, want)
+	}
+	var dirs []string
+	for i, a := range out.Args {
+		if a == pluginDir {
+			dirs = append(dirs, out.Args[i+1])
+		}
+	}
+	wantDirs := []string{
+		"/t/machines/local/plugins/core/te", "/t/machines/local/plugins/ext/tools/q",
+		"/t/machines/local/plugins/project/one/p",
+	}
+	if !slices.Equal(dirs, wantDirs) {
+		t.Errorf("plugin dirs = %q, want %q", dirs, wantDirs)
+	}
+}
+
 func TestEnvForced(t *testing.T) {
 	t.Parallel()
-	for _, key := range []string{"DISABLE_AUTOUPDATER", "CLAUDE_CODE_DISABLE_AUTO_MEMORY"} {
+	for _, key := range []string{envUpdate, envMemory} {
 		t.Run(key, func(t *testing.T) {
 			t.Parallel()
 			m := full()
@@ -308,7 +379,10 @@ func TestBudgetFormatting(t *testing.T) {
 func TestPluginNameCollision(t *testing.T) {
 	t.Parallel()
 	m := full()
-	m.Plugins = []string{"/x/p", "/y/p"}
+	m.Plugins = []resolve.Plugin{
+		{Library: "x", Path: "plugins/p", Abs: "/x/p"},
+		{Library: "y", Path: "plugins/p", Abs: "/y/p"},
+	}
 	_, err := claude.Map(m, dir)
 	if !errors.Is(err, claude.ErrPluginCollision) {
 		t.Fatalf("err = %v", err)

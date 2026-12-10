@@ -10,14 +10,15 @@
 Every generated agent gets the plain-english and TokenEconomizer plugins and
 the codegraph MCP server, from the core library. TokenEconomizer state is
 separate for each team. These are decisions of the owner, made on
-2026-12-09.
+2026-12-09. A review of the plan found defects, and the owner decided the
+points of the section "Core tools" below on 2026-12-10.
 
 The capability format grows so that a capability can give these tools:
 
 - `mcp_servers` changes from a list of names to a map of server name to
-  `{command, args, env}`. `command` is required. The servers go into
-  `claude/mcp.json`. The flags stay `--mcp-config` and
-  `--strict-mcp-config`.
+  `{command, args, env, always_load}`. `command` is required. The servers
+  go into `claude/mcp.json`, with `always_load` written as `alwaysLoad`.
+  The flags stay `--mcp-config` and `--strict-mcp-config`.
 - Two capabilities that define the same server name with different settings
   fail the build. The error names both capabilities.
 - `env` adds variables to the launch script. `{{...}}` variables are filled
@@ -38,15 +39,57 @@ The capability format grows so that a capability can give these tools:
   the provider. A capability with none of them and no mapping fails the
   build, as before.
 - `manifest.json` and `agent-team explain` show the effective configuration
-  of each member: the tool rules, env and MCP servers as the member gets
-  them from its persona and its capabilities together.
+  of each member: the capabilities, tool rules, env and MCP servers as the
+  member gets them from its persona and its capabilities together.
+- A new variable `{{team.state_dir}}` is
+  `<repo.path>/.agent-team/state/<team name>`. `state/` is git-ignored like
+  `sessions/`. The build does not create or write it.
+- `explain` and `validate` write no session. They show `{{session.id}}` and
+  `{{session.dir}}` as these placeholders, not as an empty or made-up path.
+
+### Core tools
 
 The core library copies the two plugins at fixed commits and ships three
-capabilities, `plain-english`, `tokeneconomizer` and `codegraph`. The core
-`base` persona lists all three. A project layer can remove one.
+capabilities, `plain-english`, `tokeneconomizer` and `codegraph`.
 
-TokenEconomizer keeps its state in the session folder. Its tool pruning is
-off.
+- The core tools are always on. The core `library.yaml` lists
+  `core_tools: [plain-english, tokeneconomizer, codegraph]`, and only a
+  library named `core` can list `core_tools`. The generator adds these
+  capabilities to each member as `core:<name>`, after the capabilities of
+  the persona, whatever list a layer sets. The `base` persona does not list
+  them.
+- A persona layer turns one off by name with a map:
+  `core_tools: {codegraph: false}`. The map merges like other maps. A name
+  that is not a core tool fails the build with `unknown core tool <name>`.
+- The `env` of a core tool wins over the persona `env`. A persona value for
+  such a variable is replaced, as for the two fixed variables.
+- TokenEconomizer keeps its state for each team in
+  `{{team.state_dir}}/tokeneconomizer`, so it builds up across sessions. It
+  sets `TE_MICROSKILLS: envfacts` (facts from the environment, no model
+  call), keeps the loop guard on (the upstream default; its judge makes
+  small `claude -p --safe-mode` calls on `haiku`), sets
+  `TE_TOOLPRUNE: "off"` and `PYTHONDONTWRITEBYTECODE: "1"`.
+- plain-english gives skills only. No output style is set.
+- codegraph runs as `codegraph serve --mcp --no-telemetry` with
+  `always_load: true`.
+- The TokenEconomizer plugin is the upstream `plugin/` folder, copied with
+  symbolic links followed, with the root `LICENSE` added. Its slash commands
+  `toolprune` and `untool` are left out. plain-english keeps `LICENSE` and
+  `THIRD_PARTY_NOTICES.md`. `library/plugins/SOURCES.md` records each change
+  to upstream and the file count. `README.md` gets a third-party section.
+  Windows launchers are out of scope.
+- The session folder has one copy of each plugin folder for each machine,
+  `machines/<machine>/plugins/<library>/<name>/`, which the members of the
+  machine share. A copy keeps the mode of each source file and has no hash
+  in `manifest.json`.
+- The core cache writes a file that starts with `#!` as `0755`, and each
+  other file as `0644`. The name of the core cache folder ends with a
+  format tag (`f2`), so that a folder that an older rule wrote is not used.
+- A golden tree shows each plugin folder as one listing file of path, mode
+  and SHA-256, not the files. A test shows that the listing changes when a
+  file changes.
+- `.gitignore` lists `__pycache__/`, `*.pyc` and `.DS_Store`. A test checks
+  that the embedded core holds none of them.
 
 This ADR amends ADR 0001 in one point. ADR 0001 says that the live test must
 show no MCP server. A member now has exactly the MCP servers of its
@@ -62,6 +105,22 @@ plugins and auto memory stay out.
 - Share the user's `~/.tokeneconomizer`: the owner chose separate state.
 - Load the user's installed plugins: breaks the isolation of section 3 of
   the design and ADR 0001.
+- The core `base` persona lists the three capabilities: a persona that sets
+  its own `capabilities` list replaces the list and silently loses all
+  three, because lists replace (section 8 of the design).
+- A union merge for `capabilities` with a removal form: it changes a merge
+  rule for one key, and a removal form is a new syntax. A map of core tools
+  merges with the rules that exist.
+- TokenEconomizer state in the session folder: each build starts with
+  empty state, so the loop guard and the facts never build up.
+- One plugin copy for each member: five members copy about 1.5 MB five
+  times, and the build of section 11 misses its 200 ms target with
+  `-race`. Hard links from the cache depend on the file system; a new
+  target needs a new measurement rule.
+- Golden trees with the full plugin files: about four copies of the plugins
+  in the goldens, and each plugin update changes all of them.
+- Let a persona turn tool pruning back on: pruning writes the repository's
+  `.claude/settings.local.json`.
 
 ## Rationale
 
@@ -87,11 +146,24 @@ rule, variable and server without reading `launch`, `settings.json` and
 
 TokenEconomizer tool pruning writes deny rules into the repository's
 `.claude/settings.local.json`, which the user's own sessions also read, so
-it is off.
+it is off, and a core tool env wins over the persona env so that a persona
+cannot turn it on.
+
+The core tools are a separate list, not part of the `capabilities` list, so
+that the ordinary way to add a capability does not remove them. The opt-out
+names the tool, and an unknown name fails, so a typing error does not keep a
+tool silently on.
+
+`go:embed` keeps no file modes, and a hook script that is not executable
+fails at each session start. The core cache sets the modes, and the format
+tag makes sure that a cache from an older rule is written again. `all:`
+embeds files that git ignores, such as `__pycache__`, so one version could
+have two core hashes and give a false "core changed" error; the ignore list
+and the test prevent this.
 
 ## Related
 
 - [Configuration generator design](../20-config-generator.md), sections
-  7.6, 8, 9.1, 9.2, 9.4 and 10
+  7.2, 7.6, 7.7, 8, 9, 9.1, 9.2, 9.4, 10, 11 and 12
 - [ADR 0001](0001-claude-isolation-for-team-members.md): Claude isolation for
   team members

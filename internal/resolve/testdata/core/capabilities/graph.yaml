@@ -1,0 +1,5 @@
+description: An MCP server core tool.
+mcp_servers:
+  graph: {command: graph, args: [serve], always_load: true}
+tools:
+  allow: [mcp__graph__explore]

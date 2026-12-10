@@ -1,0 +1,231 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package resolve_test
+
+import (
+	"errors"
+	"maps"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"testing"
+
+	"github.com/graphyard/agent-team/internal/library"
+	"github.com/graphyard/agent-team/internal/project"
+	"github.com/graphyard/agent-team/internal/resolve"
+)
+
+// Names that the core tool tests repeat.
+const (
+	coreTeam  = "project:teams/t"
+	capPlain  = "core:plain"
+	capFacts  = "core:facts"
+	capGraph  = "core:graph"
+	capOwn    = "x"
+	envPrune  = "FACTS_PRUNE"
+	toolsOff  = "core_tools: {graph: false}\n"
+	coreFiles = "testdata/core"
+	offFile   = "personas/off.yaml"
+	capXFile  = "capabilities/x.yaml"
+	valOff    = "off"
+)
+
+// coreFixture is a project whose core library is the test core library in
+// testdata/core, which lists the core tools plain, facts and graph.
+func coreFixture(t *testing.T, files map[string]string) fixture {
+	t.Helper()
+	root := t.TempDir()
+	dir := filepath.Join(root, project.DirName)
+	err := os.MkdirAll(dir, 0o750)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := map[string]string{
+		capXFile: "env: {OWN: \"1\"}\n",
+		patchFile: "extends: core:personas/base\ncapabilities: [x]\n" +
+			"env: {FACTS_PRUNE: \"on\", OWN: \"2\"}\n",
+		"teams/t.yaml": "name: t\nmembers:\n  lead: {persona: p}\n",
+	}
+	maps.Copy(all, files)
+	for name, content := range all {
+		writeFile(t, filepath.Join(dir, name), content)
+	}
+	core, err := library.Load(coreFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := library.NewSet(core, &library.Library{Name: libProject, Root: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &project.Project{Root: root, Dir: dir}
+	return fixture{env: resolve.NewEnv(p, &project.Lock{}, set), root: root, dir: dir}
+}
+
+func TestCoreToolsAlwaysOn(t *testing.T) {
+	t.Parallel()
+	all := []string{capOwn, capPlain, capFacts, capGraph}
+	tests := []struct {
+		name    string
+		files   map[string]string
+		session string
+		want    []string
+	}{
+		{name: "after the persona capabilities", want: all},
+		{
+			name:    "a with: list keeps them",
+			session: "members:\n  lead:\n    with: {capabilities: [x]}\n",
+			want:    all,
+		},
+		{
+			name:  "a patch turns one off",
+			files: map[string]string{offFile: "patches: core:personas/base\n" + toolsOff},
+			want:  []string{capOwn, capPlain, capFacts},
+		},
+		{
+			name:    "a persona that names a core tool gets it once",
+			session: "members:\n  lead:\n    with: {capabilities: [x, \"core:facts\"]}\n",
+			want:    []string{capOwn, capFacts, capPlain, capGraph},
+		},
+		{
+			name:    "a session file turns one off",
+			session: "members:\n  lead:\n    with: {" + "core_tools: {graph: false, facts: false}}\n",
+			want:    []string{capOwn, capPlain},
+		},
+		{
+			name:    "a later layer turns it on again",
+			files:   map[string]string{offFile: "patches: core:personas/base\n" + toolsOff},
+			session: "members:\n  lead:\n    with: {core_tools: {graph: true}}\n",
+			want:    all,
+		},
+		{
+			name:    "null removes the opt-out",
+			files:   map[string]string{offFile: "patches: core:personas/base\n" + toolsOff},
+			session: "members:\n  lead:\n    with: {core_tools: {graph: null}}\n",
+			want:    all,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := coreFixture(t, tt.files)
+			team := build(t, f, coreTeam, tt.session)
+			m := member(t, team, lead)
+			if !slices.Equal(m.Capabilities, tt.want) {
+				t.Errorf("Capabilities = %v, want %v", m.Capabilities, tt.want)
+			}
+			_, hasGraph := m.MCPServers["graph"]
+			if hasGraph != slices.Contains(tt.want, capGraph) {
+				t.Errorf("MCPServers = %v, want graph: %v", m.MCPServers, !hasGraph)
+			}
+		})
+	}
+}
+
+func TestCoreToolPluginAndServer(t *testing.T) {
+	t.Parallel()
+	f := coreFixture(t, nil)
+	m := member(t, build(t, f, coreTeam, ""), lead)
+	abs, err := filepath.Abs(filepath.Join(coreFiles, "plugins", "plain"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []resolve.Plugin{{Library: libCore, Path: "plugins/plain", Abs: abs}}
+	if !reflect.DeepEqual(m.Plugins, want) {
+		t.Errorf("Plugins = %+v, want %+v", m.Plugins, want)
+	}
+	graph := resolve.MCPServer{Command: srvGraph, Args: []string{argServe}, AlwaysLoad: true}
+	if !reflect.DeepEqual(m.MCPServers, map[string]resolve.MCPServer{"graph": graph}) {
+		t.Errorf("MCPServers = %+v", m.MCPServers)
+	}
+	if !slices.Equal(m.Allow, []string{toolExplore}) {
+		t.Errorf("Allow = %v", m.Allow)
+	}
+}
+
+func TestCoreToolEnv(t *testing.T) {
+	t.Parallel()
+	f := coreFixture(t, nil)
+	m := member(t, build(t, f, coreTeam, ""), lead)
+	state := filepath.Join(f.dir, "state", "t")
+	wantCore := map[string]string{"FACTS_HOME": state + "/facts", envPrune: valOff}
+	if !reflect.DeepEqual(m.CoreEnv, wantCore) {
+		t.Errorf("CoreEnv = %v, want %v", m.CoreEnv, wantCore)
+	}
+	if !reflect.DeepEqual(m.Env, map[string]string{"OWN": "1"}) {
+		t.Errorf("Env = %v, want only the variable of capability x", m.Env)
+	}
+	if got := sub(t, m.Persona, "env")[envPrune]; got != "on" {
+		t.Errorf("persona env %s = %v, want the persona value on", envPrune, got)
+	}
+}
+
+func TestCoreToolEnvConflict(t *testing.T) {
+	t.Parallel()
+	f := coreFixture(t, map[string]string{capXFile: "env: {FACTS_PRUNE: \"on\"}\n"})
+	_, err := f.env.Team(coreTeam, "", vars())
+	checkErr(t, err, "member lead: capabilities x and core:facts set env FACTS_PRUNE differently")
+	if !errors.Is(err, resolve.ErrConflict) {
+		t.Error("err does not match ErrConflict")
+	}
+}
+
+func TestCoreToolSameEnvValue(t *testing.T) {
+	t.Parallel()
+	f := coreFixture(t, map[string]string{capXFile: "env: {FACTS_PRUNE: \"off\"}\n"})
+	m := member(t, build(t, f, coreTeam, ""), lead)
+	if m.CoreEnv[envPrune] != valOff || len(m.Env) != 0 {
+		t.Errorf("Env = %v, CoreEnv = %v; want the shared variable in CoreEnv only", m.Env, m.CoreEnv)
+	}
+}
+
+func TestUnknownCoreTool(t *testing.T) {
+	t.Parallel()
+	f := coreFixture(t, nil)
+	_, err := f.env.Team(coreTeam, session(t, "members:\n  lead:\n    with: {core_tools: {nope: false}}\n"), vars())
+	checkErr(t, err, "member lead: unknown core tool nope")
+	if !errors.Is(err, resolve.ErrUnknownCoreTool) {
+		t.Error("err does not match ErrUnknownCoreTool")
+	}
+	ue, ok := errors.AsType[*resolve.UnknownCoreToolError](err)
+	if !ok || ue.Name != "nope" || ue.Error() != "unknown core tool nope" {
+		t.Errorf("UnknownCoreToolError = %+v", ue)
+	}
+}
+
+func TestCoreToolsBadValue(t *testing.T) {
+	t.Parallel()
+	f := coreFixture(t, nil)
+	_, err := f.env.Team(coreTeam, session(t, "members:\n  lead:\n    with: {core_tools: {graph: off}}\n"), vars())
+	checkErr(t, err, "core_tools")
+}
+
+func TestTeamStateDir(t *testing.T) {
+	t.Parallel()
+	f := coreFixture(t, map[string]string{
+		patchFile: "extends: core:personas/base\nprompt:\n  - text: \"State: {{team.state_dir}}\"\n",
+	})
+	m := member(t, build(t, f, coreTeam, ""), lead)
+	want := "State: " + filepath.Join(f.root, project.DirName, "state", "t") + "\n"
+	if m.Prompt != want {
+		t.Errorf("Prompt = %q, want %q", m.Prompt, want)
+	}
+}
+
+func TestPlaceholderVars(t *testing.T) {
+	t.Parallel()
+	f := coreFixture(t, map[string]string{
+		patchFile: "extends: core:personas/base\n" +
+			"prompt:\n  - text: \"{{session.id}} in {{ session.dir }}\"\nworkdir: \"{{session.dir}}/w\"\n",
+	})
+	team, err := f.env.Team(coreTeam, "", resolve.PlaceholderVars())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := member(t, team, lead)
+	if m.Prompt != "{{session.id}} in {{session.dir}}\n" || m.Workdir != "{{session.dir}}/w" {
+		t.Errorf("Prompt = %q, Workdir = %q; want the literal placeholders", m.Prompt, m.Workdir)
+	}
+}

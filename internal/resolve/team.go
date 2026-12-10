@@ -45,15 +45,24 @@ type Member struct {
 	// Workdir is the rendered workdir; the project root when the persona
 	// sets none.
 	Workdir string
-	// Plugins holds the absolute plugin folders of the capabilities, without
+	// Capabilities lists the capabilities of the member in resolution
+	// order: the persona list as written, then "core:<name>" for each core
+	// tool that the persona core_tools map does not turn off.
+	Capabilities []string
+	// Plugins holds the plugin folders of the capabilities, without
 	// repeats.
-	Plugins []string
+	Plugins []Plugin
 	// MCPServers maps the name of each MCP server that the capabilities
 	// define to its settings; nil when they define none.
 	MCPServers map[string]MCPServer
-	// Env holds the env variables of the capabilities, with each variable
-	// filled in; nil when they set none. The persona env is in Persona.
+	// Env holds the env variables of the capabilities that are not core
+	// tools, with each variable filled in; nil when they set none. The
+	// persona env is in Persona.
 	Env map[string]string
+	// CoreEnv holds the env variables of the core tools, with each variable
+	// filled in; nil when they set none. A core tool variable wins over the
+	// persona env.
+	CoreEnv map[string]string
 	// Allow and Deny hold the tool rules of the capabilities, sorted,
 	// without repeats. The persona rules are in Persona.
 	Allow, Deny []string
@@ -256,12 +265,13 @@ func (r *resolver) member(t *Team, name string, st *memberState, v Vars) (*Membe
 	}
 	re := regexp.MustCompile(variablePattern)
 	vars := map[string]string{
-		"session.id":   v.SessionID,
-		"session.dir":  v.SessionDir,
-		"team.name":    t.Name,
-		"persona.name": name,
-		"repo.path":    r.env.Project.Root,
-		"machine":      t.Machine,
+		"session.id":     v.SessionID,
+		"session.dir":    v.SessionDir,
+		"team.name":      t.Name,
+		"team.state_dir": filepath.Join(r.env.Project.Dir, "state", t.Name),
+		"persona.name":   name,
+		"repo.path":      r.env.Project.Root,
+		"machine":        t.Machine,
 	}
 	m.Workdir = r.env.Project.Root
 	if w := asString(doc["workdir"]); w != "" {
@@ -299,7 +309,7 @@ func (r *resolver) finish(m *Member, re *regexp.Regexp, vars map[string]string) 
 	if provider == "" {
 		provider = defaultProvider
 	}
-	err = r.capabilities(m, asList(m.Persona["capabilities"]), provider, re, vars)
+	err = r.capabilities(m, provider, re, vars)
 	if err != nil {
 		return err
 	}

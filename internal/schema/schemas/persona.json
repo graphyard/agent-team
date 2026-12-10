@@ -26,6 +26,7 @@
       }
     },
     "capabilities": {"type": "array", "items": {"type": "string"}},
+    "core_tools": {"type": "object", "additionalProperties": {"type": "boolean"}},
     "prompt": {"type": "array", "items": {"$ref": "persona-layer.json#/$defs/promptItem"}},
     "workdir": {"type": "string"},
     "add_dirs": {"type": "array", "items": {"type": "string"}},

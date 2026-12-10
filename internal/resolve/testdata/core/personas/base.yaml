@@ -1,0 +1,3 @@
+model: {name: sonnet, effort: medium}
+permission_mode: manual
+capabilities: []

@@ -14,9 +14,14 @@ import (
 
 // Names that the capability tests repeat.
 const (
-	srvGraph  = "graph"
-	toolBash  = "Bash"
-	toolFetch = "WebFetch"
+	// noCodegraph turns off the core tool codegraph, so that a test sees
+	// only the outputs of its own capabilities.
+	noCodegraph = "core_tools: {codegraph: false}"
+	srvGraph    = "graph"
+	argServe    = "serve"
+	toolExplore = "mcp__graph__explore"
+	toolBash    = "Bash"
+	toolFetch   = "WebFetch"
 )
 
 // capFiles are project capabilities with MCP servers, env and tools.
@@ -60,7 +65,7 @@ func TestCapabilityFormat(t *testing.T) {
 	f := newFixture(t, capFiles())
 	graph := resolve.MCPServer{
 		Command: srvGraph,
-		Args:    []string{"serve", "--state=/sessions/s1/graph"},
+		Args:    []string{argServe, "--state=/sessions/s1/graph"},
 		Env:     map[string]string{"GRAPH_HOME": "/sessions/s1/home"},
 	}
 	tests := []struct {
@@ -72,14 +77,14 @@ func TestCapabilityFormat(t *testing.T) {
 		{
 			name: "servers env tools", caps: "[graph, facts]",
 			servers: map[string]resolve.MCPServer{srvGraph: graph},
-			env:     map[string]string{"FACTS_HOME": "/sessions/s1/facts", "FACTS_PRUNE": "off"},
-			allow:   []string{toolBash, toolRead, "mcp__graph__explore"},
+			env:     map[string]string{"FACTS_HOME": "/sessions/s1/facts", "FACTS_PRUNE": valOff},
+			allow:   []string{toolBash, toolRead, toolExplore},
 			deny:    []string{toolFetch},
 		},
 		{
 			name: "same server twice", caps: "[graph, graph-again]",
 			servers: map[string]resolve.MCPServer{srvGraph: graph},
-			allow:   []string{toolRead, "mcp__graph__explore"},
+			allow:   []string{toolRead, toolExplore},
 			deny:    []string{toolFetch},
 		},
 		{name: "mapping not needed", caps: "[plain-env]", env: map[string]string{"PLAIN": "1"}},
@@ -88,7 +93,7 @@ func TestCapabilityFormat(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			team, err := f.env.Team("", session(t, with("{capabilities: "+tt.caps+"}")), vars())
+			team, err := f.env.Team("", session(t, with("{capabilities: "+tt.caps+", "+noCodegraph+"}")), vars())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -236,7 +241,7 @@ func TestCapabilityResultIsCopied(t *testing.T) {
 		t.Fatal(err)
 	}
 	n := member(t, b, lead)
-	if n.MCPServers[srvGraph].Args[0] != "serve" || n.Env["FACTS_PRUNE"] != "off" || n.Allow[0] != toolBash {
+	if n.MCPServers[srvGraph].Args[0] != argServe || n.Env["FACTS_PRUNE"] != valOff || n.Allow[0] != toolBash {
 		t.Errorf("second team shares data with the first: %+v", n)
 	}
 }

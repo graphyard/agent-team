@@ -61,10 +61,14 @@ func (e *ValueError) Error() string {
 // Unwrap returns [ErrBadValue].
 func (*ValueError) Unwrap() error { return ErrBadValue }
 
-// Output is the Claude Code input of one member. Effective records the tool
-// rules, env and MCP servers of the member for manifest.json and explain.
-// Args excludes the program name. Plugins maps a destination folder name to
-// its source folder. An Output is safe for concurrent reads.
+// Output is the Claude Code input of one member. Effective records the
+// capabilities, tool rules, env and MCP servers of the member for
+// manifest.json and explain. Args excludes the program name. Plugins maps
+// the slash path of each plugin copy, relative to the machine folder
+// machines/<machine>, to its source folder: plugins/<library>/<path>, where
+// <path> is the path of the source folder in its library without a leading
+// "plugins/". The members of one machine share these copies. An Output is
+// safe for concurrent reads.
 type Output struct {
 	Effective    Effective
 	Args         []string
@@ -80,6 +84,9 @@ type Output struct {
 // value is a member without tool rules, env or MCP servers. An Effective is
 // safe for concurrent reads.
 type Effective struct {
+	// Capabilities lists the capabilities of the member in resolution
+	// order, the core tools last.
+	Capabilities []string `json:"capabilities" yaml:"capabilities"`
 	// Tools holds the tool rules as passed to Claude Code.
 	Tools Tools `json:"tools" yaml:"tools"`
 	// Env holds each variable that the launch script exports, including
@@ -101,12 +108,14 @@ type Tools struct {
 // machines/<machine>/<member>; the Args name files below it. The allow and
 // deny lists are the persona lists joined with m.Allow and m.Deny, sorted,
 // without repeats. MCP is the JSON of m.MCPServers. Env is m.Env, then the
-// persona env, which wins over it, then DISABLE_AUTOUPDATER=1 and
-// CLAUDE_CODE_DISABLE_AUTO_MEMORY=1. A nil m is treated as an empty member.
-// Map returns a [*PluginCollisionError] when two plugin folders share a base
-// name, and a [*ValueError] when a persona value read here has the wrong
-// type, or when permission_mode, model.name or model.effort is missing or
-// empty. Safe for concurrent use if the caller does not change m.
+// persona env, which wins over it, then m.CoreEnv, which wins over both,
+// then DISABLE_AUTOUPDATER=1 and CLAUDE_CODE_DISABLE_AUTO_MEMORY=1. Each
+// --plugin-dir names a plugin copy in the machine folder, the parent of
+// memberDir. A nil m is treated as an empty member. Map returns a
+// [*PluginCollisionError] when two plugin folders of m share a base name,
+// and a [*ValueError] when a persona value read here has the wrong type, or
+// when permission_mode, model.name or model.effort is missing or empty.
+// Safe for concurrent use if the caller does not change m.
 func Map(m *resolve.Member, memberDir string) (*Output, error) {
 	if m == nil {
 		m = &resolve.Member{}
@@ -119,13 +128,9 @@ func Map(m *resolve.Member, memberDir string) (*Output, error) {
 	modelName, effort, fallback := pv.modelName, pv.effort, pv.fallback
 	addDirs, budget, hasBudget, env := pv.addDirs, pv.budget, pv.hasBudget, pv.env
 
-	plugins := make(map[string]string, len(m.Plugins))
-	for _, src := range m.Plugins {
-		name := filepath.Base(src)
-		if prev, ok := plugins[name]; ok {
-			return nil, &PluginCollisionError{Name: name, A: prev, B: src}
-		}
-		plugins[name] = src
+	plugins, err := pluginCopies(m.Plugins)
+	if err != nil {
+		return nil, err
 	}
 
 	cdir := filepath.Join(memberDir, "claude")
@@ -147,8 +152,8 @@ func Map(m *resolve.Member, memberDir string) (*Output, error) {
 	flag("--system-prompt-file", filepath.Join(cdir, "system-prompt.md"))
 	flag("--allowed-tools", strings.Join(allow, ","))
 	flag("--disallowed-tools", strings.Join(deny, ","))
-	for _, name := range slices.Sorted(maps.Keys(plugins)) {
-		flag("--plugin-dir", filepath.Join(cdir, "plugins", name))
+	for _, rel := range slices.Sorted(maps.Keys(plugins)) {
+		flag("--plugin-dir", filepath.Join(filepath.Dir(memberDir), filepath.FromSlash(rel)))
 	}
 	for _, d := range addDirs {
 		flag("--add-dir", d)
@@ -175,8 +180,10 @@ func Map(m *resolve.Member, memberDir string) (*Output, error) {
 	}
 
 	eff := Effective{
-		Tools: Tools{Allow: nonNil(allow), Deny: nonNil(deny)}, Env: launchEnv(m.Env, env),
-		MCPServers: cloneServers(m.MCPServers),
+		Capabilities: nonNil(slices.Clone(m.Capabilities)),
+		Tools:        Tools{Allow: nonNil(allow), Deny: nonNil(deny)},
+		Env:          launchEnv(m.Env, env, m.CoreEnv),
+		MCPServers:   cloneServers(m.MCPServers),
 	}
 	return &Output{
 		Effective:    eff,
@@ -189,14 +196,34 @@ func Map(m *resolve.Member, memberDir string) (*Output, error) {
 	}, nil
 }
 
+// pluginCopies returns the source folder of each plugin of plugins by the
+// slash path of its copy in the machine folder: plugins/<library>/<path
+// without a leading "plugins/">. Two folders with the same base name return
+// a [*PluginCollisionError].
+func pluginCopies(plugins []resolve.Plugin) (map[string]string, error) {
+	out := make(map[string]string, len(plugins))
+	names := make(map[string]string, len(plugins))
+	for _, p := range plugins {
+		name := filepath.Base(p.Abs)
+		if prev, ok := names[name]; ok {
+			return nil, &PluginCollisionError{Name: name, A: prev, B: p.Abs}
+		}
+		names[name] = p.Abs
+		out["plugins/"+p.Library+"/"+strings.TrimPrefix(p.Path, "plugins/")] = p.Abs
+	}
+	return out, nil
+}
+
 // launchEnv returns the launch variables: capEnv, then personaEnv, which
-// wins over it, then the two fixed variables.
-func launchEnv(capEnv, personaEnv map[string]string) map[string]string {
+// wins over it, then coreEnv, which wins over both, then the two fixed
+// variables.
+func launchEnv(capEnv, personaEnv, coreEnv map[string]string) map[string]string {
 	out := maps.Clone(capEnv)
 	if out == nil {
 		out = map[string]string{}
 	}
 	maps.Copy(out, personaEnv)
+	maps.Copy(out, coreEnv)
 	out["DISABLE_AUTOUPDATER"] = "1"
 	out["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
 	return out
@@ -213,7 +240,9 @@ func mcpJSON(servers map[string]resolve.MCPServer) []byte {
 func cloneServers(servers map[string]resolve.MCPServer) map[string]resolve.MCPServer {
 	out := make(map[string]resolve.MCPServer, len(servers))
 	for name, s := range servers {
-		out[name] = resolve.MCPServer{Command: s.Command, Args: slices.Clone(s.Args), Env: maps.Clone(s.Env)}
+		out[name] = resolve.MCPServer{
+			Command: s.Command, Args: slices.Clone(s.Args), Env: maps.Clone(s.Env), AlwaysLoad: s.AlwaysLoad,
+		}
 	}
 	return out
 }

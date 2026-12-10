@@ -341,6 +341,28 @@ func TestCLIExplainEffective(t *testing.T) {
 	}
 }
 
+func TestCLIExplainPlaceholders(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, "v1")
+	dir := filepath.Join(f.root, project.DirName)
+	write(t, filepath.Join(dir, "capabilities", "facts.yaml"),
+		"env: {FACTS_HOME: \"{{session.dir}}/facts\", FACTS_STATE: \"{{team.state_dir}}/facts\"}\n")
+	write(t, filepath.Join(dir, "personas", "tester.yaml"),
+		"patches: ext:personas/tester\ncapabilities: [facts]\nenv: {SESSION: \"{{session.id}}\"}\n")
+	f.mustOK(t, nameLock)
+	out := f.mustOK(t, nameExplain, teamFlag, "project:teams/dev", memberFlag, "tester")
+	for _, w := range []string{
+		"FACTS_HOME: '{{session.dir}}/facts'\n", "SESSION: '{{session.id}}'\n",
+		"FACTS_STATE: " + filepath.Join(dir, "state", "dev", "facts") + "\n",
+		"- facts\n", "- core:codegraph\n", "always_load: true\n",
+	} {
+		if !strings.Contains(out, w) {
+			t.Errorf("explain output lacks %q:\n%s", w, out)
+		}
+	}
+	f.mustOK(t, nameValidate, teamFlag, "project:teams/dev")
+}
+
 func TestCLIExplainMappingError(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, "v1")
@@ -450,6 +472,7 @@ func TestCoreLibraryEmbedded(t *testing.T) {
 		"library.yaml",
 		"personas/base.yaml", "personas/lead.yaml", "personas/reviewer.yaml",
 		"teams/default.yaml",
+		"capabilities/codegraph.yaml",
 		"fragments/base.md", "fragments/lead.md", "fragments/reviewer.md",
 	}
 	for _, p := range files {
