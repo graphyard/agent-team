@@ -168,7 +168,7 @@ func runGit(ctx context.Context, dir string, args ...string) (string, error) {
 func Resolve(
 	ctx context.Context, gitURL, ref string,
 ) (commit, kind string, err error) { //nolint:nonamedreturns // the names document the results
-	if commitRE.MatchString(ref) {
+	if IsCommit(ref) {
 		return ref, kindCommit, nil
 	}
 
@@ -213,6 +213,10 @@ func Resolve(
 
 	return "", "", &RefNotFoundError{Ref: ref, URL: gitURL}
 }
+
+// IsCommit reports whether ref is a full 40-character commit hash in lowercase
+// hex. It is safe for concurrent use.
+func IsCommit(ref string) bool { return commitRE.MatchString(ref) }
 
 // checkURL rejects an empty URL and a URL that git would read as an option.
 func checkURL(gitURL string) error {
@@ -291,7 +295,7 @@ func Path(cacheDir, gitURL, commit string) (string, error) {
 		return "", err
 	}
 
-	if !commitRE.MatchString(commit) {
+	if !IsCommit(commit) {
 		return "", &InvalidError{Value: commit, Reason: "not a full 40-character commit"}
 	}
 
@@ -442,7 +446,7 @@ func IsAncestor(ctx context.Context, gitURL, ancestor, descendant string) (bool,
 	}
 
 	for _, c := range []string{ancestor, descendant} {
-		if !commitRE.MatchString(c) {
+		if !IsCommit(c) {
 			return false, &InvalidError{Value: c, Reason: "not a full 40-character commit"}
 		}
 	}

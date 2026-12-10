@@ -63,3 +63,28 @@ func (e *HTTPError) Unwrap() []error {
 
 	return []error{ErrHTTP, e.Err}
 }
+
+// ErrChecksum matches a [*ChecksumError].
+var ErrChecksum = errors.New("checksum is not a SHA-256")
+
+// ChecksumError reports a checksum line whose hash is not 64 lowercase hex
+// characters. It matches [ErrChecksum]. A *ChecksumError is safe for
+// concurrent reads.
+type ChecksumError struct {
+	Source string // Source is the name of the source.
+	Asset  string // Asset is the archive name of the line.
+	URL    string // URL is the checksum file.
+}
+
+// Error returns "<source>: checksum of <asset> in <url> is not a SHA-256 in
+// hex".
+func (e *ChecksumError) Error() string {
+	if e == nil {
+		return ErrChecksum.Error()
+	}
+
+	return fmt.Sprintf("%s: checksum of %s in %s is not a SHA-256 in hex", e.Source, e.Asset, e.URL)
+}
+
+// Unwrap returns [ErrChecksum].
+func (*ChecksumError) Unwrap() error { return ErrChecksum }
