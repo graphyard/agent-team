@@ -47,9 +47,9 @@ func PlaceholderVars() Vars {
 }
 
 // variablePattern matches a variable: a lowercase dotted name in double
-// braces, with optional spaces inside the braces. A name can hold a hyphen,
-// as a source name can.
-const variablePattern = `\{\{\s*([a-z][a-z0-9_.-]*)\s*\}\}`
+// braces, with optional spaces inside the braces. Only the name of a source
+// after "source." can hold a hyphen, as a source name can.
+const variablePattern = `\{\{\s*(source\.[a-z][a-z0-9-]*|[a-z][a-z0-9_.]*)\s*\}\}`
 
 // sourcePrefix starts the name of the variable of a tool source.
 const sourcePrefix = "source."
@@ -84,7 +84,9 @@ func (vs *varSet) withSources(lib *library.Library) *varSet {
 
 // Render replaces each {{name}} in s with vars[name]. A name is a variable
 // when it starts with a lowercase letter and holds only lowercase letters,
-// digits, "_", "." and "-", so text such as "{{ .Foo }}" stays as it is.
+// digits, "_" and ".", or when it is "source." and a source name, which can
+// also hold "-". So text such as "{{ .Foo }}" or "{{issue-number}}" stays as
+// it is.
 // A name that vars lacks returns an [*UnknownVariableError] that matches
 // [ErrUnknownVariable]. A nil vars has no variables. Safe for concurrent use.
 func Render(s string, vars map[string]string) (string, error) {

@@ -16,6 +16,7 @@ import (
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/project"
 	"github.com/graphyard/agent-team/internal/sources"
+	"github.com/graphyard/agent-team/internal/version"
 )
 
 const shortCommit = 7
@@ -128,8 +129,9 @@ func (sl *sourceLocker) one(ctx context.Context, e *entry) error {
 // target returns the newest version of a source that [Update] moves, and
 // true. It returns false for a source that does not move: [Lock], a source
 // that Update does not name, a pinned source, and a source that keeps its
-// locked version because the newest is older or has no archive for the
-// platform.
+// locked version because the newest is older, the newest releases are not
+// complete, or the branch history no longer has the locked commit. It adds a
+// warning for each release tag that the newest version skipped.
 func (sl *sourceLocker) target(ctx context.Context, e *entry) (sources.Resolved, bool, error) {
 	if !sl.refresh[e.spec.Name] {
 		return sources.Resolved{}, false, nil
@@ -142,17 +144,26 @@ func (sl *sourceLocker) target(ctx context.Context, e *entry) (sources.Resolved,
 	}
 	n, err := sl.f.Newest(ctx, e.spec)
 	locked := label(e.cur.Version, e.cur.Commit)
-	switch {
-	case e.keep() && errors.Is(err, sources.ErrMissingAsset):
+	if e.keep() && errors.Is(err, sources.ErrIncompleteRelease) {
 		sl.warnings = append(sl.warnings, fmt.Sprintf("warning: %v; kept %s", err, locked))
 		return sources.Resolved{}, false, nil
-	case err != nil:
+	}
+	if err != nil {
 		return sources.Resolved{}, false, err
-	case !e.keep():
+	}
+	for _, skip := range n.Skipped {
+		sl.warnings = append(sl.warnings, fmt.Sprintf("warning: %v; skipped", skip))
+	}
+	if !e.keep() {
 		return n, true, nil
-	default:
 	}
 	older, err := sources.Older(ctx, e.spec, n, sources.Resolved{Version: e.cur.Version, Commit: e.cur.Commit})
+	nf, gone := errors.AsType[*gitcache.RefNotFoundError](err)
+	if gone && nf.Ref == e.cur.Commit {
+		sl.warnings = append(sl.warnings, fmt.Sprintf("warning: %s: the branch history changed; kept %s",
+			e.spec.Name, locked))
+		return sources.Resolved{}, false, nil
+	}
 	if err != nil {
 		return sources.Resolved{}, false, err
 	}
@@ -165,9 +176,9 @@ func (sl *sourceLocker) target(ctx context.Context, e *entry) (sources.Resolved,
 }
 
 // label returns the version, or else the first 7 hex digits of the commit.
-func label(version, commit string) string {
-	if version != "" || len(commit) < shortCommit {
-		return version
+func label(ver, commit string) string {
+	if ver != "" || len(commit) < shortCommit {
+		return ver
 	}
 	return commit[:shortCommit]
 }
@@ -267,18 +278,30 @@ func SourceDirs(l *project.Lock, core *library.Library, f *sources.Fetcher) (map
 	return out, nil
 }
 
-// Fetch fetches each locked library into the git cache of o and prepares each
-// locked source in the cache, in parallel. A nil l fetches nothing. A locked
-// source that the core library of o does not declare returns a
-// [*sources.UnknownSourceError]. It returns the errors of [gitcache.Fetch] and
-// [sources.Fetcher.Ensure]. It is safe for concurrent use.
-func Fetch(ctx context.Context, l *project.Lock, o Options) error {
+// Fetch checks that l is current for the project p and the core library of
+// o, as a build does, then fetches each locked library into the git cache of
+// o and prepares each locked source in the cache, in parallel. A nil l
+// fetches nothing. A stale lock returns the error of
+// [project.Lock.CheckCurrent] and fetches nothing; a nil p returns an error
+// that matches [project.ErrNilArgument]. A locked source that the core
+// library of o does not declare returns a [*sources.UnknownSourceError]. It
+// returns the errors of [gitcache.Fetch] and [sources.Fetcher.Ensure]. It is
+// safe for concurrent use.
+func Fetch(ctx context.Context, p *project.Project, l *project.Lock, o Options) error {
 	if l == nil {
 		return nil
 	}
 	core, err := library.CoreFrom(o.Core, o.Fetcher.CacheDir)
 	if err != nil {
 		return fmt.Errorf("core: %w", err)
+	}
+	recipes, err := core.Recipes()
+	if err != nil {
+		return fmt.Errorf("core: %w", err)
+	}
+	err = l.CheckCurrent(p, version.Version, core.ContentHash, recipes)
+	if err != nil {
+		return err
 	}
 	items := make([]gitcache.Item, len(l.Libraries))
 	for i, e := range l.Libraries {

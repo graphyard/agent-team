@@ -187,6 +187,43 @@ func TestSourcesFormatRules(t *testing.T) {
 	})
 }
 
+// TestSourcesFormatPaths gives path and add entries that are not relative
+// slash paths inside the repository. Each fails the parse with a validation
+// error that names the entry.
+func TestSourcesFormatPaths(t *testing.T) {
+	t.Parallel()
+	head := "name: core\nschema: 2\nsources:\n  " + srcName + ":\n    git: g\n    tested: v1.0.0\n"
+	const xPath = "/x/path"
+	msg := " is not a relative slash path inside the repository"
+	cases := []struct{ name, decl, path, msg string }{
+		{"path parent", "path: ../up", xPath, "path ../up" + msg},
+		{"path absolute", "path: /etc", xPath, "path /etc" + msg},
+		{"path backslash", `path: 'a\b'`, xPath, `path a\b` + msg},
+		{"path not clean", "path: a/./b", xPath, "path a/./b" + msg},
+		{"add parent", "add: [LICENSE, ../secret]", "/x/add/1", "add ../secret" + msg},
+		{"add absolute", "add: [/etc/passwd]", "/x/add/0", "add /etc/passwd" + msg},
+		{"add root", "add: [.]", "/x/add/0", "add ." + msg},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := parse(t, head+"    "+c.decl+"\n")
+			var verr *schema.ValidationError
+			if !errors.Is(err, schema.ErrInvalid) || !errors.As(err, &verr) ||
+				verr.Path != c.path || verr.Message != c.msg {
+				t.Fatalf("got %v, want %s: %s", err, c.path, c.msg)
+			}
+		})
+	}
+	t.Run("valid", func(t *testing.T) {
+		t.Parallel()
+		got, err := parse(t, head+"    path: plugin/sub\n    add: [LICENSE, docs/NOTICE]\n")
+		if err != nil || got[srcName].Path != "plugin/sub" || len(got[srcName].Add) != 2 {
+			t.Fatalf("got %+v, %v", got, err)
+		}
+	})
+}
+
 func newSpec() sources.Spec {
 	return sources.Spec{
 		Name: srcName, Kind: sources.KindGit, URL: "u", Track: sources.TrackReleases,

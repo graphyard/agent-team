@@ -14,6 +14,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -435,8 +437,9 @@ func TestOlderBranchMissingCommit(t *testing.T) {
 	head := sources.Resolved{Commit: commitOf(t, url, mainRef)}
 
 	_, err := sources.Older(t.Context(), s, sources.Resolved{Commit: badCommit}, head)
-	if err == nil || !strings.HasPrefix(err.Error(), "x: ") || !strings.Contains(err.Error(), badCommit) {
-		t.Fatalf("got %v, want an error that names the source and the commit", err)
+	if !errors.Is(err, gitcache.ErrRefNotFound) || !strings.HasPrefix(err.Error(), "x: ") ||
+		!strings.Contains(err.Error(), badCommit) {
+		t.Fatalf("got %v, want a ref-not-found error that names the source and the commit", err)
 	}
 }
 
@@ -744,5 +747,131 @@ func TestInstallPlatform(t *testing.T) {
 				t.Errorf("InstallPlatform() = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestNewestSkipsIncompleteRelease gives Newest release tags whose checksum
+// file is missing or lacks a platform. Newest goes down to the newest
+// complete release, tries at most 3 tags, and fails on another HTTP error.
+func TestNewestSkipsIncompleteRelease(t *testing.T) {
+	t.Parallel()
+
+	const v110, v130 = "v1.1.0", "v1.3.0"
+
+	url := testutil.GitSource(t, nil, v100, v110, v120, v130)
+	lx, da := []byte("l"), []byte("d")
+	full := sum(lx) + "  " + assetLX64 + "\n" + sum(da) + "  " + assetDA64 + "\n"
+	partial := sum(lx) + "  " + assetLX64 + "\n"
+	sumsURL := func(tag string) string { return url + "/releases/download/" + tag + "/SHA256SUMS" }
+	notFound := func(tag string) string { return "x: GET " + sumsURL(tag) + ": 404 Not Found" }
+
+	cases := []struct {
+		name    string
+		sums    map[string]string // the checksum file of each tag; a missing tag is a 404
+		want    string            // the version, or the error message
+		skipped []string
+		is      error // the sentinel of the error; nil for success
+	}{
+		{"newest complete", map[string]string{v130: full, v120: full}, v130, nil, nil},
+		{"no checksum file", map[string]string{v120: full}, v120, []string{notFound(v130)}, nil},
+		{
+			"no archive",
+			map[string]string{v130: partial, v120: full},
+			v120,
+			[]string{"x: v1.3.0 has no archive for darwin/arm64"},
+			nil,
+		},
+		{
+			"two skipped",
+			map[string]string{v120: partial, v110: full},
+			v110,
+			[]string{notFound(v130), "x: v1.2.0 has no archive for darwin/arm64"},
+			nil,
+		},
+		{
+			"three incomplete",
+			map[string]string{v100: full},
+			"x: no complete release in v1.3.0, v1.2.0, v1.1.0", nil, sources.ErrIncompleteRelease,
+		},
+		{
+			"server error",
+			map[string]string{v130: serverErr, v120: full},
+			"x: GET " + sumsURL(v130) + ": 500 Internal Server Error", nil, sources.ErrHTTP,
+		},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := (&sources.Fetcher{Client: sumsClient(c.sums)}).Newest(t.Context(), releaseSpec(url))
+			if c.is != nil {
+				if !errors.Is(err, c.is) || err.Error() != c.want {
+					t.Fatalf("got %+v, %v; want %q", got, err, c.want)
+				}
+
+				return
+			}
+
+			if err != nil || got.Version != c.want || got.Assets[platDA64] != sum(da) {
+				t.Fatalf("got %+v, %v; want %s", got, err, c.want)
+			}
+
+			msgs := make([]string, len(got.Skipped))
+			for i, s := range got.Skipped {
+				msgs[i] = s.Error()
+			}
+
+			if !slices.Equal(msgs, c.skipped) {
+				t.Errorf("skipped %q, want %q", msgs, c.skipped)
+			}
+		})
+	}
+}
+
+// serverErr is the checksum file that makes [sumsClient] answer with status
+// 500.
+const serverErr = "500"
+
+// sumsClient returns a client that answers a request for the checksum file
+// of a release tag with sums[tag]: status 404 for a tag that sums lacks, and
+// status 500 for [serverErr].
+func sumsClient(sums map[string]string) *http.Client {
+	return &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		_, rest, _ := strings.Cut(r.URL.Path, "/releases/download/")
+		tag, _, _ := strings.Cut(rest, "/")
+		body, ok := sums[tag]
+		code := http.StatusOK
+		if !ok {
+			code = http.StatusNotFound
+		}
+
+		if body == serverErr {
+			code = http.StatusInternalServerError
+		}
+
+		return &http.Response{
+			StatusCode: code, Status: strconv.Itoa(code) + " " + http.StatusText(code),
+			Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{}, Request: r,
+		}, nil
+	})}
+}
+
+func TestIncompleteReleaseError(t *testing.T) {
+	t.Parallel()
+
+	var (
+		ie  *sources.IncompleteReleaseError
+		err error = &sources.IncompleteReleaseError{Source: "a", Versions: []string{v120, v100}}
+	)
+
+	if !errors.Is(err, sources.ErrIncompleteRelease) || !errors.As(err, &ie) ||
+		err.Error() != "a: no complete release in v1.2.0, v1.0.0" {
+		t.Errorf("got %v", err)
+	}
+
+	var nilErr *sources.IncompleteReleaseError
+	if nilErr.Error() != sources.ErrIncompleteRelease.Error() {
+		t.Errorf("nil: %q", nilErr.Error())
 	}
 }

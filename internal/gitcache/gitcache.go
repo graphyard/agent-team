@@ -18,6 +18,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -466,8 +467,10 @@ func ListRefs(
 // ancestor of, the commit descendant in the repository at gitURL. Both are
 // full 40-character hashes. It clones the history without file contents into a
 // temporary folder and runs git merge-base --is-ancestor. A commit that is not
-// a full hash returns an [*InvalidError]. A commit that the repository does not
-// have returns an error with the output of git. It is safe for concurrent use.
+// a full hash returns an [*InvalidError]. A commit that no branch or tag of the
+// repository reaches, for example after a reset of the branch, returns a
+// [*RefNotFoundError] that matches [ErrRefNotFound], with Ref set to the
+// commit. It is safe for concurrent use.
 func IsAncestor(ctx context.Context, gitURL, ancestor, descendant string) (bool, error) {
 	err := checkURL(gitURL)
 	if err != nil {
@@ -490,6 +493,20 @@ func IsAncestor(ctx context.Context, gitURL, ancestor, descendant string) (bool,
 	_, err = runGit(ctx, "", "clone", "--quiet", "--bare", "--filter=blob:none", endOpts, gitURL, tmp)
 	if err != nil {
 		return false, err
+	}
+
+	// The clone has every commit that a ref reaches. A lookup of another
+	// commit would start a fetch from the remote, so list them instead.
+	out, err := runGit(ctx, tmp, "rev-list", "--all")
+	if err != nil {
+		return false, err
+	}
+
+	have := strings.Fields(out)
+	for _, c := range []string{ancestor, descendant} {
+		if !slices.Contains(have, c) {
+			return false, &RefNotFoundError{Ref: c, URL: gitURL}
+		}
 	}
 
 	cmd := gitCommand(ctx, tmp, "merge-base", "--is-ancestor", ancestor, descendant)

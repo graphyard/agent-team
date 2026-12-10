@@ -242,7 +242,7 @@ func cmdFetch(c *call) error {
 	if err != nil {
 		return err
 	}
-	return locking.Fetch(c.ctx, l, o)
+	return locking.Fetch(c.ctx, p, l, o)
 }
 
 func cmdValidate(c *call) error {

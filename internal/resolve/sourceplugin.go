@@ -26,6 +26,9 @@ type ReleasePluginError struct {
 
 // Error returns "<file>: source <source> is a release; use {{source.<source>}}".
 func (e *ReleasePluginError) Error() string {
+	if e == nil {
+		return ErrReleasePlugin.Error()
+	}
 	return e.File + ": source " + e.Source + " is a release; use {{source." + e.Source + "}}"
 }
 

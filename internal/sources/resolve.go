@@ -5,16 +5,20 @@ package sources
 
 import (
 	"bufio"
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
 	"runtime"
 	"slices"
 	"strings"
+	"time"
 
 	"golang.org/x/mod/semver"
 
@@ -26,7 +30,10 @@ var sha256RE = regexp.MustCompile(`^[0-9a-f]{64}$`)
 const (
 	kindBranch   = "branch"
 	maxSumsBytes = 1 << 20
-	platformSep  = "/"
+	// maxReleaseTries is the number of release tags that [Fetcher.Newest]
+	// tries before it gives up.
+	maxReleaseTries = 3
+	platformSep     = "/"
 )
 
 // Resolved is the version that a [Fetcher] chose for a source: the part of a
@@ -40,19 +47,26 @@ type Resolved struct {
 	// Assets maps "<os>/<arch>" to the SHA-256 hex of the archive. Release
 	// sources only.
 	Assets map[string]string
+	// Skipped holds, newest first, the error of each newer release tag that
+	// [Fetcher.Newest] left out because its release is not complete: a
+	// [*MissingAssetError], or an [*HTTPError] with status 404 for a missing
+	// checksum file. Only Newest sets it; the lock file does not record it.
+	Skipped []error
 }
 
 // Fetcher chooses versions of sources, reads the checksums of releases, and
 // writes prepared copies and unpacked releases to the cache. The zero value
-// uses [http.DefaultClient], the platform of the running program, and a cache
-// relative to the working folder. A Fetcher is safe for concurrent use as long
-// as its fields do not change.
+// uses a client with request timeouts (see Client), the platform of the
+// running program, and a cache relative to the working folder. A Fetcher is
+// safe for concurrent use as long as its fields do not change.
 type Fetcher struct {
 	// CacheDir is the cache folder of agent-team. [Fetcher.Dir] and
 	// [Fetcher.Ensure] read it; [Fetcher.Resolve] and [Fetcher.Newest] do
 	// not.
 	CacheDir string
-	// Client makes the HTTP requests; nil means [http.DefaultClient].
+	// Client makes the HTTP requests; nil means a client whose dial, TLS
+	// handshake and wait for the response headers time out after 30 seconds
+	// each, with no limit on the whole request.
 	Client *http.Client
 	// Platform is "<os>/<arch>" of the machine that installs releases; empty
 	// means runtime.GOOS + "/" + runtime.GOARCH. [Fetcher.Dir] and
@@ -110,9 +124,17 @@ func (f *Fetcher) Resolve(ctx context.Context, s Spec, ref string) (Resolved, er
 // Newest returns the newest version of the track of s. For the releases track
 // it is the tag with the highest semver version; a tag is read as a version
 // when it is semver with an optional "v", and a pre-release tag or another
-// tag is left out. A release source also gets its Assets, as [Fetcher.Resolve]
-// gives them. For the branch track it is the commit of HEAD. It returns a
-// [*NoVersionError] when no tag qualifies, and the errors of
+// tag is left out. For the branch track it is the commit of HEAD.
+//
+// A release source also gets its Assets, as [Fetcher.Resolve] gives them.
+// A release whose checksum file is missing (HTTP 404) or has no line for a
+// platform is not complete: Newest skips its tag, records the error in
+// Skipped, and tries the next lower tag. It tries at most 3 tags, and returns
+// an [*IncompleteReleaseError] that matches [ErrIncompleteRelease] when none
+// of them is complete. Another HTTP error stops the walk and returns its
+// [*HTTPError].
+//
+// It returns a [*NoVersionError] when no tag qualifies, and the other errors of
 // [Fetcher.Resolve] for the checksums. A nil f works as a zero Fetcher. It is
 // safe for concurrent use.
 //
@@ -127,44 +149,43 @@ func (f *Fetcher) Newest(ctx context.Context, s Spec) (Resolved, error) {
 		return Resolved{Commit: head}, nil
 	}
 
-	var best string
-
-	for tag := range tags {
-		v := vPrefix(tag)
-		if !isVersion(tag) || semver.Prerelease(v) != "" {
-			continue
-		}
-
-		if best == "" || semver.Compare(v, vPrefix(best)) > 0 ||
-			(semver.Compare(v, vPrefix(best)) == 0 && tag < best) {
-			best = tag
-		}
-	}
-
-	if best == "" {
+	versions := releaseTags(tags)
+	if len(versions) == 0 {
 		return Resolved{}, &NoVersionError{Source: s.Name, URL: s.URL}
 	}
 
-	got := Resolved{Version: best, Commit: tags[best]}
+	if s.Kind != KindRelease {
+		return Resolved{Version: versions[0], Commit: tags[versions[0]]}, nil
+	}
 
-	if s.Kind == KindRelease {
-		got.Commit = ""
+	return f.newestRelease(ctx, &s, versions[:min(len(versions), maxReleaseTries)])
+}
 
-		got.Assets, err = f.checksums(ctx, &s, best)
-		if err != nil {
-			return Resolved{}, err
+// releaseTags returns the tags that are versions and not pre-releases,
+// newest first. Two tags of the same version are in string order.
+func releaseTags(tags map[string]string) []string {
+	var versions []string
+
+	for tag := range tags {
+		if isVersion(tag) && semver.Prerelease(vPrefix(tag)) == "" {
+			versions = append(versions, tag)
 		}
 	}
 
-	return got, nil
+	slices.SortFunc(versions, func(a, b string) int {
+		return cmp.Or(semver.Compare(vPrefix(b), vPrefix(a)), strings.Compare(a, b))
+	})
+
+	return versions
 }
 
 // Older reports whether a is older than b for the source s. For the releases
 // track it compares the versions as semver, with a "v" added when missing.
 // For the branch track a is older when it differs from b and b is not an
 // ancestor of a. The test is git merge-base --is-ancestor, which needs the
-// history of the repository, so Older clones it from s.URL. It returns the
-// error of git when a commit is not in the repository, and an
+// history of the repository, so Older clones it from s.URL. It returns a
+// [*gitcache.RefNotFoundError] that matches [gitcache.ErrRefNotFound] when no
+// branch or tag of the repository reaches a commit, and an
 // [*InvalidVersionError] for a releases version that is empty or not semver.
 // It is safe for concurrent use.
 //
@@ -216,6 +237,28 @@ func (f *Fetcher) resolveRelease(ctx context.Context, s *Spec, ref string) (Reso
 	}
 
 	return Resolved{Version: ref, Assets: assets}, nil
+}
+
+// newestRelease returns the first complete release of tags, with the errors
+// of the tags before it in Skipped.
+func (f *Fetcher) newestRelease(ctx context.Context, s *Spec, tags []string) (Resolved, error) {
+	var skipped []error
+
+	for _, tag := range tags {
+		assets, err := f.checksums(ctx, s, tag)
+		if err == nil {
+			return Resolved{Version: tag, Assets: assets, Skipped: skipped}, nil
+		}
+
+		he, isHTTP := errors.AsType[*HTTPError](err)
+		if !errors.Is(err, ErrMissingAsset) && (!isHTTP || he.Status != http.StatusNotFound) {
+			return Resolved{}, err
+		}
+
+		skipped = append(skipped, err)
+	}
+
+	return Resolved{}, &IncompleteReleaseError{Source: s.Name, Versions: tags}
 }
 
 // isVersion reports whether tag is a full semver version (major, minor and
@@ -340,9 +383,29 @@ func (f *Fetcher) platform() string {
 	return f.Platform
 }
 
+// requestTimeout limits the dial, the TLS handshake and the wait for the
+// response headers of each request of the default client.
+const requestTimeout = 30 * time.Second
+
+// newClient returns a client whose transport limits the dial, the TLS
+// handshake and the wait for the response headers to timeout each. It sets no
+// overall timeout, because a large download takes long. It keeps no idle
+// connections, so that a new client for each request leaves nothing open.
+func newClient(timeout time.Duration) *http.Client {
+	return &http.Client{Transport: &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		DialContext:           (&net.Dialer{Timeout: timeout}).DialContext,
+		TLSHandshakeTimeout:   timeout,
+		ResponseHeaderTimeout: timeout,
+		DisableKeepAlives:     true,
+		ForceAttemptHTTP2:     true,
+	}}
+}
+
+// client returns Client, or else a new client with the default timeouts.
 func (f *Fetcher) client() *http.Client {
 	if f == nil || f.Client == nil {
-		return http.DefaultClient
+		return newClient(requestTimeout)
 	}
 
 	return f.Client

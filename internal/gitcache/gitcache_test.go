@@ -136,6 +136,7 @@ func TestKey(t *testing.T) {
 		{name: "path", url: "/tmp/a", wantLocal: true},
 		{name: "empty", url: "", wantErr: true},
 		{name: "traversal", url: "https://host/../../x", wantErr: true},
+		{name: "bad escape", url: "https://host/%zz", wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -292,6 +293,19 @@ func TestFetchInvalidItem(t *testing.T) {
 	err := gitcache.Fetch(t.Context(), t.TempDir(), []gitcache.Item{{Name: "bad", Git: "", Commit: fullCommit}})
 	if err == nil || !errors.Is(err, gitcache.ErrInvalid) || !strings.HasPrefix(err.Error(), "bad: ") {
 		t.Fatalf("got %v", err)
+	}
+
+	// A cache folder that is a file cannot hold the tree.
+	file := filepath.Join(t.TempDir(), "file")
+
+	err = os.WriteFile(file, nil, filePerm)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = gitcache.Fetch(t.Context(), file, []gitcache.Item{{Name: "x", Git: "https://h/o/r", Commit: fullCommit}})
+	if err == nil || !strings.Contains(err.Error(), "create cache folder") {
+		t.Fatalf("cache folder is a file: got %v", err)
 	}
 }
 
@@ -502,6 +516,7 @@ func TestIsAncestor(t *testing.T) {
 		{"ancestor", first, second, true, true},
 		{"not ancestor", second, first, false, true},
 		{"unknown commit", fullCommit, second, false, false},
+		{"unknown descendant", first, fullCommit, false, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -509,6 +524,12 @@ func TestIsAncestor(t *testing.T) {
 			got, err := gitcache.IsAncestor(t.Context(), dir, c.a, c.d)
 			if (err == nil) != c.ok || got != c.want {
 				t.Errorf("got %v, %v", got, err)
+			}
+
+			var nf *gitcache.RefNotFoundError
+			if !c.ok && (!errors.Is(err, gitcache.ErrRefNotFound) || !errors.As(err, &nf) ||
+				nf.Ref != fullCommit || nf.URL != dir) {
+				t.Errorf("got %v, want a *RefNotFoundError for %s in %s", err, fullCommit, dir)
 			}
 		})
 	}

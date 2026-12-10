@@ -60,7 +60,8 @@ func (e *CoreChangedError) Error() string {
 // Unwrap returns [ErrCoreChanged].
 func (*CoreChangedError) Unwrap() error { return ErrCoreChanged }
 
-// StaleKind says why a lock is stale.
+// StaleKind says why a lock is stale. A StaleKind is safe for concurrent
+// reads.
 type StaleKind string
 
 // The kinds of a [StaleLockError]. The zero value means [StaleProject].
@@ -73,9 +74,10 @@ const (
 	StaleNotLocked StaleKind = "not-locked"
 )
 
-// StaleLockError reports a project library that the lock lacks or that
-// has another git URL or ref, or a source whose pin or recipe differs from
-// the lock, or that the lock lacks. It matches [ErrStaleLock]. A
+// StaleLockError reports a lock that no longer fits the project or the
+// core. The cause is one of these: the lock lacks a project library, or locks
+// it with another git URL or ref; the lock lacks a source; or a source has
+// another pin or recipe than the lock. It matches [ErrStaleLock]. A
 // *StaleLockError is safe for concurrent reads.
 type StaleLockError struct {
 	Library string    // Library is the name of the library; empty for a source.
@@ -290,12 +292,11 @@ func (l *Lock) CheckCurrent(p *Project, coreVersion, coreHash string, recipes ma
 func (l *Lock) checkSources(p *Project, recipes map[string]string) error {
 	for _, name := range slices.Sorted(maps.Keys(recipes)) {
 		s, ok := l.Source(name)
-		switch {
-		case !ok:
+		if !ok {
 			return &StaleLockError{Source: name, Kind: StaleNotLocked}
-		case s.Recipe != recipes[name]:
+		}
+		if s.Recipe != recipes[name] {
 			return &StaleLockError{Source: name, Kind: StaleRecipe}
-		default:
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(p.Pins)) {
