@@ -191,6 +191,8 @@ CI does not run it again for a commit that the hook tested.
 ### 3. Lint configuration (`.golangci.yml`)
 
 - `version: "2"`. Linters start from `default: all`.
+- `run.build-tags: [live, sourcescheck]`, so the lint also checks the live
+  tests and the source checks.
 - **Linters turned off.** This list is closed. Each entry has a documented reason:
 
   | Linter | Reason |

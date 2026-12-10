@@ -152,7 +152,13 @@ func keepGitVar(name string) bool {
 // runGit runs git and returns its standard output. A failure returns an error
 // that holds the standard error output of git.
 func runGit(ctx context.Context, dir string, args ...string) (string, error) {
-	cmd := gitCommand(ctx, dir, args...)
+	return runCommand(gitCommand(ctx, dir, args...))
+}
+
+// runCommand runs the git command cmd and returns its standard output. A
+// failure returns an error that holds the standard error output of git.
+func runCommand(cmd *exec.Cmd) (string, error) {
+	args := cmd.Args[1:]
 
 	var stdout, stderr bytes.Buffer
 
@@ -323,7 +329,7 @@ func Fetch(ctx context.Context, cacheDir string, items []Item) error {
 
 	for _, item := range items {
 		g.Go(func() error {
-			err := fetchOne(ctx, cacheDir, item)
+			err := fetchOne(ctx, os.Environ(), cacheDir, item)
 			if err != nil {
 				return fmt.Errorf("%s: %w", item.Name, err)
 			}
@@ -347,7 +353,9 @@ func exists(path string) bool {
 	return err == nil
 }
 
-func fetchOne(ctx context.Context, cacheDir string, item Item) error {
+// fetchOne places the tree of item in the cache. environ is the environment
+// of the git processes, os.Environ() outside tests.
+func fetchOne(ctx context.Context, environ []string, cacheDir string, item Item) error {
 	target, err := Path(cacheDir, item.Git, item.Commit)
 	if err != nil {
 		return err
@@ -371,12 +379,24 @@ func fetchOne(ctx context.Context, cacheDir string, item Item) error {
 
 	defer os.RemoveAll(tmp) //nolint:errcheck // the folder is already gone when the rename worked
 
-	_, err = runGit(ctx, "", "clone", "--quiet", "--no-checkout", endOpts, item.Git, tmp)
+	// The clone uses the network and keeps the configuration of the user, for
+	// credentials and insteadOf. It writes no file of the work tree.
+	clone := gitCommand(ctx, "", "clone", "--quiet", "--no-checkout", endOpts, item.Git, tmp)
+	clone.Env = childEnv(environ)
+
+	_, err = runCommand(clone)
 	if err != nil {
 		return err
 	}
 
-	_, err = runGit(ctx, tmp, "checkout", "--quiet", "--detach", item.Commit)
+	// The checkout writes the files. It reads no system or global
+	// configuration, so that the bytes in the cache do not depend on the
+	// settings of the user, for example core.autocrlf.
+	checkout := gitCommand(ctx, tmp, "-c", "core.autocrlf=false", "-c", "core.eol=lf",
+		"checkout", "--quiet", "--detach", item.Commit)
+	checkout.Env = append(childEnv(environ), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull)
+
+	_, err = runCommand(checkout)
 	if err != nil {
 		return err
 	}

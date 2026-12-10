@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -502,22 +501,27 @@ func TestWriteFailureExitsOne(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, "v1")
 	f.mustOK(t, nameLock)
+	// version has no stderr message: a failed write of its one line exits 1.
 	tests := []struct {
 		name string
 		args []string
+		msg  string
 	}{
-		{"version", []string{nameVersion}},
-		{"validate", []string{nameValidate}},
-		{"build", []string{nameBuild, "--id", "w"}},
-		{"explain", []string{nameExplain, memberFlag, "lead"}},
+		{"version", []string{nameVersion}, ""},
+		{"validate", []string{nameValidate}, errWrite.Error()},
+		{"build", []string{nameBuild, "--id", "w"}, errWrite.Error()},
+		{"explain", []string{nameExplain, memberFlag, "lead"}, errWrite.Error()},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var errb bytes.Buffer
-			code := run(context.Background(), tt.args, failWriter{}, &errb, environment{dir: f.root, cacheDir: f.cache})
-			if code != 1 {
-				t.Fatalf("code=%d stderr=%q", code, errb.String())
+			e := environment{dir: f.root, cacheDir: f.cache, core: f.core}
+			code := run(context.Background(), tt.args, failWriter{}, &errb, e)
+			// The exit must come from the failed write, not from a stale lock.
+			if code != 1 || !strings.Contains(errb.String(), tt.msg) ||
+				strings.Contains(errb.String(), "core changed") {
+				t.Fatalf("code=%d stderr=%q; want 1 and the write failure", code, errb.String())
 			}
 		})
 	}
@@ -642,14 +646,9 @@ func newSourceFixture(t *testing.T) sourceFixture {
 	if !ok {
 		t.Fatal("fixture core is not a MapFS")
 	}
-	lib := core["library.yaml"]
-	if lib == nil {
-		t.Fatal("fixture core has no library.yaml")
-		return f
-	}
-	core["library.yaml"] = &fstest.MapFile{Data: append(slices.Clone(lib.Data), []byte(
-		"  tool:\n    git: "+f.toolURL+"\n    tested: v1.0.0\n    patches: [tool.patch]\n"+
-			"  te:\n    git: "+teURL+"\n    track: branch\n    tested: "+f.teFirst+"\n")...)}
+	testutil.AddSources(t, core,
+		"tool:\n  git: "+f.toolURL+"\n  tested: v1.0.0\n  patches: [tool.patch]\n"+
+			"te:\n  git: "+teURL+"\n  track: branch\n  tested: "+f.teFirst+"\n")
 	core["tool.patch"] = &fstest.MapFile{Data: []byte(toolPatch)}
 	return f
 }
