@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -550,5 +551,21 @@ func TestIsCommit(t *testing.T) {
 		if got := gitcache.IsCommit(ref); got != want {
 			t.Errorf("IsCommit(%q) = %v, want %v", ref, got, want)
 		}
+	}
+}
+
+func TestCommand(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	cmd := gitcache.Command(t.Context(), dir, "--version")
+
+	if cmd.Dir != dir || !slices.Contains(cmd.Env, "GIT_TERMINAL_PROMPT=0") {
+		t.Fatalf("dir %s, env %q", cmd.Dir, cmd.Env)
+	}
+
+	out, err := cmd.Output()
+	if err != nil || !strings.HasPrefix(string(out), "git version") {
+		t.Errorf("output %q (%v)", out, err)
 	}
 }

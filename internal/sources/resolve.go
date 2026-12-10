@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -41,17 +42,22 @@ type Resolved struct {
 	Assets map[string]string
 }
 
-// Fetcher chooses versions of sources and reads the checksums of releases.
-// The zero value uses [http.DefaultClient]. A Fetcher is safe for concurrent
-// use as long as its fields do not change.
+// Fetcher chooses versions of sources, reads the checksums of releases, and
+// writes prepared copies and unpacked releases to the cache. The zero value
+// uses [http.DefaultClient], the platform of the running program, and a cache
+// relative to the working folder. A Fetcher is safe for concurrent use as long
+// as its fields do not change.
 type Fetcher struct {
-	// CacheDir is the cache folder of agent-team. [Fetcher.Resolve] and
-	// [Fetcher.Newest] do not read it.
+	// CacheDir is the cache folder of agent-team. [Fetcher.Dir] and
+	// [Fetcher.Ensure] read it; [Fetcher.Resolve] and [Fetcher.Newest] do
+	// not.
 	CacheDir string
 	// Client makes the HTTP requests; nil means [http.DefaultClient].
 	Client *http.Client
-	// Platform is "<os>/<arch>" of the machine that installs releases.
-	// [Fetcher.Resolve] and [Fetcher.Newest] do not read it.
+	// Platform is "<os>/<arch>" of the machine that installs releases; empty
+	// means runtime.GOOS + "/" + runtime.GOARCH. [Fetcher.Dir] and
+	// [Fetcher.Ensure] read it; [Fetcher.Resolve] and [Fetcher.Newest] do
+	// not.
 	Platform string
 }
 
@@ -228,8 +234,7 @@ func checkMin(s *Spec, tag string) error {
 // checksums reads the checksum file of the release tag and returns the SHA-256
 // of the archive of each platform of s.Assets.
 func (f *Fetcher) checksums(ctx context.Context, s *Spec, tag string) (map[string]string, error) {
-	u := strings.TrimSuffix(s.URL, "/") + "/releases/download/" + url.PathEscape(tag) + "/" +
-		url.PathEscape(s.Checksums)
+	u := releaseURL(s, tag, s.Checksums)
 
 	body, err := f.get(ctx, s.Name, u)
 	if err != nil {
@@ -251,9 +256,7 @@ func (f *Fetcher) checksums(ctx context.Context, s *Spec, tag string) (map[strin
 	for _, plat := range slices.Sorted(maps.Keys(s.Assets)) {
 		sum, ok := sums[s.Assets[plat]]
 		if !ok {
-			osName, arch, _ := strings.Cut(plat, platformSep)
-
-			return nil, &MissingAssetError{Source: s.Name, Version: tag, OS: osName, Arch: arch}
+			return nil, missingAsset(s.Name, tag, plat)
 		}
 
 		if !sha256RE.MatchString(sum) {
@@ -266,35 +269,69 @@ func (f *Fetcher) checksums(ctx context.Context, s *Spec, tag string) (map[strin
 	return assets, nil
 }
 
-// get returns the body of a GET request. A transport error and a status other
-// than 200 return an [*HTTPError].
-func (f *Fetcher) get(ctx context.Context, name, u string) (string, error) {
+// releaseURL returns the URL of the file of the release tag of s.
+func releaseURL(s *Spec, tag, file string) string {
+	return strings.TrimSuffix(s.URL, "/") + "/releases/download/" + url.PathEscape(tag) + "/" + url.PathEscape(file)
+}
+
+// missingAsset returns the [*MissingAssetError] of the platform plat.
+func missingAsset(name, version, plat string) error {
+	osName, arch, _ := strings.Cut(plat, platformSep)
+
+	return &MissingAssetError{Source: name, Version: version, OS: osName, Arch: arch}
+}
+
+// open makes a GET request and returns the body of a 200 response. A
+// transport error and another status return an [*HTTPError].
+func (f *Fetcher) open(ctx context.Context, name, u string) (io.ReadCloser, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, http.NoBody)
 	if err != nil {
-		return "", &HTTPError{Source: name, URL: u, Text: err.Error(), Err: err}
+		return nil, &HTTPError{Source: name, URL: u, Text: err.Error(), Err: err}
 	}
 
 	resp, err := f.client().Do(req)
 	if err != nil {
-		return "", &HTTPError{Source: name, URL: u, Text: err.Error(), Err: err}
+		return nil, &HTTPError{Source: name, URL: u, Text: err.Error(), Err: err}
 	}
-
-	defer resp.Body.Close() //nolint:errcheck // the body was read or abandoned
 
 	if resp.StatusCode != http.StatusOK {
-		return "", &HTTPError{Source: name, URL: u, Status: resp.StatusCode, Text: resp.Status}
+		_ = resp.Body.Close() //nolint:errcheck // the body is abandoned
+
+		return nil, &HTTPError{Source: name, URL: u, Status: resp.StatusCode, Text: resp.Status}
 	}
 
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxSumsBytes+1))
+	return resp.Body, nil
+}
+
+// get returns the body of a GET request, at most 1 MiB. Errors are those of
+// [Fetcher.open], and an [*HTTPError] for a larger body.
+func (f *Fetcher) get(ctx context.Context, name, u string) (string, error) {
+	body, err := f.open(ctx, name, u)
+	if err != nil {
+		return "", err
+	}
+
+	defer body.Close() //nolint:errcheck // the body was read or abandoned
+
+	data, err := io.ReadAll(io.LimitReader(body, maxSumsBytes+1))
 	if err != nil {
 		return "", &HTTPError{Source: name, URL: u, Text: err.Error(), Err: err}
 	}
 
 	if len(data) > maxSumsBytes {
-		return "", &HTTPError{Source: name, URL: u, Status: resp.StatusCode, Text: "response is larger than 1 MiB"}
+		return "", &HTTPError{Source: name, URL: u, Status: http.StatusOK, Text: "response is larger than 1 MiB"}
 	}
 
 	return string(data), nil
+}
+
+// platform returns Platform, or the platform of the running program.
+func (f *Fetcher) platform() string {
+	if f == nil || f.Platform == "" {
+		return runtime.GOOS + platformSep + runtime.GOARCH
+	}
+
+	return f.Platform
 }
 
 func (f *Fetcher) client() *http.Client {

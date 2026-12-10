@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -19,11 +21,16 @@ const (
 	headKey      = "+head"
 	downloadPart = "/releases/download/"
 	checksumFile = "SHA256SUMS"
+	linkPrefix   = "-> "
+	scriptPrefix = "#!"
+	scriptPerm   = 0o755
 )
 
 // GitSource makes a local git repository on the branch main and returns its
 // path, which is a valid git URL. The first commit holds files; the key
-// "+head" is not a file and only asks for the last commit. It makes one more
+// "+head" is not a file and only asks for the last commit. A content that
+// starts with "-> " makes a symbolic link to the rest of the content. A content
+// that starts with "#!" makes an executable file. It makes one more
 // empty commit for each tag, in order, and tags it with a lightweight tag. The
 // first tag is on the first commit. When files holds "+head", one more empty
 // commit follows the last tag. The dates are fixed, so the hashes do not
@@ -39,7 +46,7 @@ func GitSource(tb testing.TB, files map[string]string, tags ...string) string {
 			continue
 		}
 
-		err := writeFile(dir+"/"+name, []byte(content))
+		err := writeEntry(filepath.Join(dir, filepath.FromSlash(name)), content)
 		if err != nil {
 			tb.Fatalf(failFormat, err)
 		}
@@ -96,6 +103,26 @@ func ReleaseServer(tb testing.TB, releases map[string]map[string][]byte) string 
 	tb.Cleanup(srv.Close)
 
 	return srv.URL
+}
+
+// writeEntry writes one file of [GitSource]: a symbolic link, an executable
+// script or a plain file.
+func writeEntry(path, content string) error {
+	if target, ok := strings.CutPrefix(content, linkPrefix); ok {
+		err := os.MkdirAll(filepath.Dir(path), goldenDirPerm)
+		if err != nil {
+			return fmt.Errorf("create folder: %w", err)
+		}
+
+		return os.Symlink(target, path) //nolint:wrapcheck // a test fixture
+	}
+
+	err := writeFile(path, []byte(content))
+	if err != nil || !strings.HasPrefix(content, scriptPrefix) {
+		return err
+	}
+
+	return os.Chmod(path, scriptPerm) //nolint:wrapcheck // a test fixture
 }
 
 func serveBytes(data []byte) http.HandlerFunc {
