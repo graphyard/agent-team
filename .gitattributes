@@ -1,2 +1,3 @@
-# Keep the bytes of the third-party plugin copies as upstream has them.
-library/plugins/** -text
+# Keep the bytes of the patches of the core sources: git apply needs them as
+# they are.
+library/patches/** -text

@@ -1,6 +1,6 @@
 description: Repository facts from the environment, and a loop guard.
 claude:
-  plugins: [plugins/tokeneconomizer]
+  plugins: [source:tokeneconomizer]
 env:
   TOKENECONOMIZER_HOME: "{{team.state_dir}}/tokeneconomizer"
   TE_MICROSKILLS: envfacts

@@ -4,7 +4,7 @@ MDLINT := $(MDLINT_DIR)/node_modules/.bin/markdownlint-cli2
 # markdownlint-cli2 needs Node.js 22 or later, and npm installs it.
 NODE_CHECK := command -v npm >/dev/null && node -e 'process.exit(+(process.versions.node.split(".")[0] < 22))' 2>/dev/null || { echo "markdownlint-cli2 needs Node.js 22 or later and npm: install them first" >&2; exit 1; }
 
-.PHONY: tools lint mdlint fmt fmt-check modcheck test vuln hooks check push
+.PHONY: tools lint mdlint fmt fmt-check modcheck test sources-check vuln hooks check push
 
 tools: $(LINT) $(MDLINT)
 
@@ -72,6 +72,14 @@ test: $(LINT)
 	go -C internal/tools run ./cmd/covercheck -profile ../../coverage.out \
 		-baseline ../../.coverage-baseline.json -module github.com/graphyard/agent-team \
 		-exclude $(COVER_EXCLUDE) $(if $(CI),,-write)
+
+# Fetch and prepare each real source of the core library at its tested
+# version and at the newest version of its track, and run its tools. A
+# failure at the tested version fails the target; a failure at the newest
+# version prints a "warning:" line. -v prints those lines. It needs the
+# network, git and python3. CI runs it once a day.
+sources-check:
+	go test -tags sourcescheck -count=1 -v ./internal/sourcescheck/
 
 # The first run scans the core module, the second run the tools module.
 vuln:

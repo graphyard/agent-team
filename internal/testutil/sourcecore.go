@@ -9,6 +9,7 @@ import (
 	"compress/gzip"
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -16,10 +17,18 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	corelib "github.com/graphyard/agent-team/library"
 )
 
-// plainPerm is the mode of a file of [TarGz] that is not a script.
-const plainPerm = 0o644
+const (
+	// plainPerm is the mode of a file of [TarGz] that is not a script.
+	plainPerm = 0o644
+	// libraryFile is the file of a library that declares its sources.
+	libraryFile = "library.yaml"
+	// fixtureTag is the tag of each fixture source.
+	fixtureTag = "v1.0.0"
+)
 
 // SourcePlatforms lists the platforms that the release source of
 // [SourceCore] has an archive for.
@@ -46,7 +55,7 @@ func SourceCore(tb testing.TB, extra map[string]string) fstest.MapFS {
 	toolURL := GitSource(tb, map[string]string{
 		"plugin.json": "{\"name\": \"tool\"}\n",
 		"bin/tool":    "#!/bin/sh\necho tool\n",
-	}, "v1.0.0")
+	}, fixtureTag)
 
 	archive := TarGz(tb, map[string]string{"bin/rel": "#!/bin/sh\necho rel\n"})
 	assets := map[string][]byte{}
@@ -59,11 +68,11 @@ func SourceCore(tb testing.TB, extra map[string]string) fstest.MapFS {
 		fmt.Fprintf(&decl, "      %s: %s\n", plat, name)
 	}
 
-	srv := ReleaseServer(tb, map[string]map[string][]byte{"v1.0.0": assets})
+	srv := ReleaseServer(tb, map[string]map[string][]byte{fixtureTag: assets})
 
 	core := fstest.MapFS{}
 	files := map[string]string{
-		"library.yaml": "name: core\nschema: 2\nsources:\n" +
+		libraryFile: "name: core\nschema: 2\nsources:\n" +
 			"  tool:\n    git: " + toolURL + "\n    tested: v1.0.0\n" +
 			"  spare-x:\n    git: " + toolURL + "\n    tested: v1.0.0\n" +
 			"  rel:\n    release: " + srv + "\n    tested: v1.0.0\n    checksums: SHA256SUMS\n" +
@@ -132,7 +141,7 @@ func MoveSource(tb testing.TB, core fstest.MapFS, name, url string) {
 
 	head := "  " + name + ":\n    git: "
 
-	file := core["library.yaml"]
+	file := core[libraryFile]
 	if file == nil {
 		tb.Fatalf("testutil: core has no library.yaml")
 
@@ -145,7 +154,7 @@ func MoveSource(tb testing.TB, core fstest.MapFS, name, url string) {
 	}
 
 	_, after, _ := strings.Cut(rest, "\n")
-	core["library.yaml"] = &fstest.MapFile{Data: []byte(before + head + url + "\n" + after)}
+	core[libraryFile] = &fstest.MapFile{Data: []byte(before + head + url + "\n" + after)}
 }
 
 // CheckNoSources fails tb when the cache folder cache holds a prepared
@@ -159,4 +168,88 @@ func CheckNoSources(tb testing.TB, cache string) {
 			tb.Errorf("testutil: cache has %s: %v", d, err)
 		}
 	}
+}
+
+// FixtureCore returns the embedded core library with the sources of its
+// library.yaml replaced by local fixtures of the same names, so that a test
+// can lock and build the core team without the network:
+//
+//   - plain-english: a git source at tag v1.0.0 with .claude-plugin/plugin.json
+//     and the script scripts/check.sh; it leaves out .github/;
+//   - tokeneconomizer: a git source at tag v1.0.0 whose folder plugin/ is the
+//     tool, with LICENSE added from the root and slash-commands/toolprune.md
+//     left out. The real one has track branch; the fixture has track releases,
+//     so that a lock prints no warning;
+//   - codegraph: a release source at v1.0.0 whose archive holds
+//     codegraph/bin/codegraph, with strip 1, for each platform of
+//     [SourcePlatforms].
+//
+// The personas, teams, fragments and capabilities are those of the embedded
+// core. The URLs change from run to run, so the content hash of the core
+// does too. The release server closes when the test ends. It fails tb on an
+// error.
+func FixtureCore(tb testing.TB) fstest.MapFS {
+	tb.Helper()
+
+	core := fstest.MapFS{}
+
+	err := fs.WalkDir(corelib.FS, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+
+		data, err := fs.ReadFile(corelib.FS, p)
+		core[p] = &fstest.MapFile{Data: data}
+
+		return err //nolint:wrapcheck // a test fixture
+	})
+	if err != nil {
+		tb.Fatalf(failFormat, err)
+	}
+
+	file := core[libraryFile]
+	if file == nil {
+		tb.Fatalf("testutil: the core has no %s", libraryFile)
+
+		return nil
+	}
+
+	head, _, ok := strings.Cut(string(file.Data), "\nsources:\n")
+	if !ok {
+		tb.Fatalf("testutil: the core library.yaml has no sources")
+	}
+
+	peURL := GitSource(tb, map[string]string{
+		".claude-plugin/plugin.json": "{\"name\": \"plain-english\"}\n",
+		"scripts/check.sh":           "#!/bin/sh\necho check\n",
+		".github/ci.yml":             "on: push\n",
+	}, fixtureTag)
+	teURL := GitSource(tb, map[string]string{
+		"plugin/.claude-plugin/plugin.json":  "{\"name\": \"tokeneconomizer\"}\n",
+		"plugin/scripts/te":                  "#!/bin/sh\necho te\n",
+		"plugin/slash-commands/toolprune.md": "te toolprune apply\n",
+		"LICENSE":                            "MIT\n",
+	}, fixtureTag)
+
+	archive := TarGz(tb, map[string]string{"codegraph/bin/codegraph": "#!/bin/sh\necho 1.0.0\n"})
+	assets := map[string][]byte{}
+
+	var decl strings.Builder
+
+	for _, plat := range SourcePlatforms() {
+		name := "codegraph-" + strings.ReplaceAll(plat, "/", "-") + ".tar.gz"
+		assets[name] = archive
+		fmt.Fprintf(&decl, "      %s: %s\n", plat, name)
+	}
+
+	srv := ReleaseServer(tb, map[string]map[string][]byte{fixtureTag: assets})
+
+	core[libraryFile] = &fstest.MapFile{Data: []byte(head + "\nsources:\n" +
+		"  plain-english:\n    git: " + peURL + "\n    tested: v1.0.0\n    exclude: [.github/]\n" +
+		"  tokeneconomizer:\n    git: " + teURL + "\n    tested: v1.0.0\n" +
+		"    path: plugin\n    add: [LICENSE]\n    exclude: [slash-commands/toolprune.md]\n" +
+		"  codegraph:\n    release: " + srv + "\n    tested: v1.0.0\n    checksums: SHA256SUMS\n    strip: 1\n" +
+		"    assets:\n" + decl.String())}
+
+	return core
 }

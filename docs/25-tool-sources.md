@@ -1,14 +1,6 @@
 # Tool sources: design
 
-> **Status:** Partly implemented (S1).
-> Built: the formats (`sources` in `library.yaml`, pins in `project.yaml`,
-> `sources` in `agent-team.lock`, schema version 2), the hashes of a
-> declaration, the choice of a version, fetching and preparing (git
-> sources) and download and unpacking (release sources) in the cache,
-> `lock`, `update` and `fetch` of sources, `build` of sources, `source:`
-> plugins and `{{source.<name>}}`, `manifest.json` `sources`.
-> Not yet: the core declarations, the removal of `library/plugins/`, the
-> README section "Third-party code", and `make sources-check`.
+> **Status:** Implemented (S1).
 
 Date: 2026-12-10. Draft for owner review.
 Changes: [configuration generator design](20-config-generator.md), sections
@@ -346,9 +338,9 @@ today. The patch is the guard: when upstream changes the code around it,
 The owner may also send the change upstream, so that the patch can go. That
 is not part of this design.
 
-A live test runs both commands from the prepared copy with the member env,
-and checks that the settings file of the repository does not change
-(section 12).
+`make sources-check` runs both commands from the prepared copy with the
+member env, and checks that they refuse and that the settings file of the
+repository does not change (section 12).
 
 ## 10. codegraph
 
@@ -405,9 +397,10 @@ and checks that the settings file of the repository does not change
 - Golden session folders keep the listing of each plugin copy. The fixture
   sources are small local repositories.
 - Live tests (`-tags live`) fetch the real sources of the lock file of a
-  test project, and run the TokenEconomizer hook test and the `te
-  toolprune` test that today run on the embedded copy, and the isolation
-  test with codegraph from the cache.
+  test project. The isolation test runs the TokenEconomizer hooks through
+  Claude, and checks that the codegraph MCP server runs from the cache. The
+  hook test and the `te toolprune` test run in `make sources-check`, on the
+  prepared copy, with the env of the core capability.
 
 ## 13. Left to the builder
 

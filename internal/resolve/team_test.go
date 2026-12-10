@@ -254,6 +254,7 @@ func TestDefaultTeam(t *testing.T) {
 			p := *f.env.Project
 			p.DefaultTeam = tt.def
 			env := resolve.NewEnv(&p, f.env.Lock, f.env.Libs)
+			env.Sources = f.env.Sources
 			team, err := env.Team("", "", vars())
 			if err != nil {
 				t.Fatal(err)
@@ -395,7 +396,7 @@ func TestNilAndZero(t *testing.T) {
 			}
 		})
 	}
-	_, err := resolve.Open(context.Background(), nil, nil, cacheOpts(t.TempDir()))
+	_, err := resolve.Open(context.Background(), nil, nil, cacheOpts(t, t.TempDir()))
 	if !errors.Is(err, resolve.ErrNilArgument) {
 		t.Errorf("Open err = %v, want ErrNilArgument", err)
 	}
@@ -404,7 +405,13 @@ func TestNilAndZero(t *testing.T) {
 func TestOpen(t *testing.T) {
 	t.Parallel()
 	url, commit := testutil.GitRepo(t, filepath.Join("testdata", libExt))
-	hash, err := library.CoreHash()
+	o := cacheOpts(t, t.TempDir())
+	hash, err := library.HashOf(o.Core)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The sources part of the lock comes from a lock of the fixture core.
+	res, err := locking.Lock(t.Context(), &project.Project{Root: t.TempDir()}, nil, o)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -415,7 +422,7 @@ func TestOpen(t *testing.T) {
 		lock *project.Lock
 		err  error
 	}{
-		{"locked", &project.Lock{Core: core, Libraries: locked}, nil},
+		{"locked", &project.Lock{Core: core, Libraries: locked, Sources: res.Lock.Sources}, nil},
 		{"stale", &project.Lock{Core: core}, project.ErrStaleLock},
 		{
 			"core changed",
@@ -433,7 +440,7 @@ func TestOpen(t *testing.T) {
 				Root: root, Dir: dir,
 				Libraries: []project.LibSpec{{Name: libExt, Git: url, Ref: "main"}},
 			}
-			env, err := resolve.Open(context.Background(), p, tt.lock, cacheOpts(t.TempDir()))
+			env, err := resolve.Open(context.Background(), p, tt.lock, o)
 			if tt.err != nil {
 				if !errors.Is(err, tt.err) {
 					t.Fatalf("err = %v, want %v", err, tt.err)
@@ -467,6 +474,9 @@ func checkOpened(t *testing.T, env *resolve.Env, commit string) {
 	}
 }
 
-func cacheOpts(cache string) locking.Options {
-	return locking.Options{Fetcher: sources.Fetcher{CacheDir: cache}}
+// cacheOpts returns the options with the cache folder in cache and the core
+// of [testutil.FixtureCore], whose sources are local.
+func cacheOpts(tb testing.TB, cache string) locking.Options {
+	tb.Helper()
+	return locking.Options{Core: testutil.FixtureCore(tb), Fetcher: sources.Fetcher{CacheDir: cache}}
 }

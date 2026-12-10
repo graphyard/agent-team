@@ -51,6 +51,7 @@ var (
 	errSkills      = errors.New("unexpected skills")
 	errMCP         = errors.New("unexpected MCP servers")
 	errTE          = errors.New("tokeneconomizer did not work")
+	errCodegraph   = errors.New("codegraph does not run from the cache")
 )
 
 // childEnv returns base without the variables that tie a child to a herdr
@@ -181,6 +182,22 @@ func checkMCP(loaded []mcpServer, want []string) error {
 	if !slices.Equal(names, w) || len(bad) > 0 {
 		return fmt.Errorf("%w: loaded %v, want only %v, each dynamic and connected; not so: %+v",
 			errMCP, names, w, bad)
+	}
+	return nil
+}
+
+// checkCodegraphFromCache returns an error that matches errCodegraph unless
+// command is the program of an unpacked codegraph release in the cache
+// folder cache, <cache>/releases/codegraph/<version>-<os>-<arch>/bin/codegraph,
+// and env sets CODEGRAPH_NO_UPDATE_CHECK to "1".
+func checkCodegraphFromCache(command string, env map[string]string, cache string) error {
+	rel, err := filepath.Rel(filepath.Join(cache, "releases", codegraph), command)
+	parts := strings.Split(filepath.ToSlash(rel), "/")
+	if err != nil || len(parts) != 3 || parts[0] == ".." || parts[1] != "bin" || parts[2] != codegraph {
+		return fmt.Errorf("%w: command %s is not in %s", errCodegraph, command, cache)
+	}
+	if env["CODEGRAPH_NO_UPDATE_CHECK"] != "1" {
+		return fmt.Errorf("%w: CODEGRAPH_NO_UPDATE_CHECK is %q, want 1", errCodegraph, env["CODEGRAPH_NO_UPDATE_CHECK"])
 	}
 	return nil
 }
@@ -473,6 +490,32 @@ func TestCheckMCP(t *testing.T) {
 			err := checkMCP(c.loaded, c.want)
 			if c.ok != (err == nil) || (err != nil && !errors.Is(err, errMCP)) {
 				t.Errorf("checkMCP = %v, want ok %v", err, c.ok)
+			}
+		})
+	}
+}
+
+func TestCheckCodegraphFromCache(t *testing.T) {
+	t.Parallel()
+	const cache = "/c"
+	good := map[string]string{"CODEGRAPH_NO_UPDATE_CHECK": "1"}
+	cases := []struct {
+		name, command string
+		env           map[string]string
+		ok            bool
+	}{
+		{"cache", "/c/releases/codegraph/v1.6.7-linux-amd64/bin/codegraph", good, true},
+		{"path", codegraph, good, false},
+		{"other cache", "/d/releases/codegraph/v1.6.7-linux-amd64/bin/codegraph", good, false},
+		{"other program", "/c/releases/codegraph/v1.6.7-linux-amd64/bin/node", good, false},
+		{"no update check missing", "/c/releases/codegraph/v1.6.7-linux-amd64/bin/codegraph", nil, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			err := checkCodegraphFromCache(c.command, c.env, cache)
+			if c.ok != (err == nil) || (err != nil && !errors.Is(err, errCodegraph)) {
+				t.Errorf("checkCodegraphFromCache = %v, want ok %v", err, c.ok)
 			}
 		})
 	}

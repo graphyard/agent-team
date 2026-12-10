@@ -53,6 +53,7 @@ Write an ADR for each significant change. The criteria are in
 | `internal/session` | `docs/20-config-generator.md` (sections 9, 11) |
 | `internal/schema` | `docs/20-config-generator.md` (section 7) |
 | `internal/integration` | `docs/20-config-generator.md` (sections 9.1, 12) |
+| `internal/sourcescheck` | `docs/25-tool-sources.md` (section 12) |
 | `library` | `docs/20-config-generator.md` (sections 7.3, 7.4, 7.6, 7.7) |
 | `internal/testutil`, `internal/tools` | `docs/80-development/10-static-analysis.md` |
 
@@ -70,11 +71,12 @@ Run each command from the repository root. Before the first build, run
 | `make lint` | Lint the core module and the tools module. |
 | `make mdlint` | Lint all Markdown files with `markdownlint-cli2`. CI's `docs` job runs the same target. |
 | `make modcheck` | Check that `go.mod` and `go.sum` are tidy and verified, and that `.custom-gcl.yml` names the golangci-lint version of the tools module. |
-| `make test` | Run the tests of both modules with `-race` and `-shuffle=on`. Then run the coverage ratchet against `.coverage-baseline.json`, and raise the baseline if coverage went up. When `CI` is set, only check. Needs `python3` 3.10 or later on `PATH`: a test runs the hooks of the TokenEconomizer plugin in the core library. |
+| `make test` | Run the tests of both modules with `-race` and `-shuffle=on`. Then run the coverage ratchet against `.coverage-baseline.json`, and raise the baseline if coverage went up. When `CI` is set, only check. Uses no network: the tests that lock the core use a fixture core with local sources. |
+| `make sources-check` | Fetch and prepare each real source of the core library at its `tested` version and at the newest version of its track, then run its checks: the TokenEconomizer hook and `te toolprune` refusal, the file modes, and `codegraph --version`. A failure at `tested` fails the target; a failure at the newest version prints a `warning:` line. Needs the network, git and `python3` 3.10 or later. CI runs it once a day. |
 | `make vuln` | Run `govulncheck` on both modules. |
 | `make check` | Run the checks of the pre-push hook, and then `vuln`. |
 | `make push` | Run the checks of the pre-push hook and write a local tested note, then `git push`. The hook of the push finds the note and skips the checks, so the connection to the remote is not open during the tests. Stops first if the hook is not on or the working tree has changes. |
-| `go test -tags live ./...` | Run the live tests. These tests run `hc` or `claude`, so both must be installed. |
+| `go test -tags live ./...` | Run the live tests. These tests run `hc` or `claude`, so both must be installed. They lock the real core sources, so they need the network and `python3`. |
 
 ## Rule files
 

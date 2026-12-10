@@ -7,11 +7,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -47,7 +47,7 @@ const projectTeam = "name: dev\nmembers:\n  tester: {persona: ext:personas/teste
 // fixture is a project with one extension library in a git repository.
 type fixture struct {
 	root, cache, url string
-	core             fs.FS // core is nil for the embedded core library.
+	core             fs.FS // core is the core library; nil is the embedded one.
 }
 
 // newFixture creates a project that locks the library ext at ref.
@@ -64,7 +64,7 @@ func newFixture(t *testing.T, ref string) fixture {
 	write(t, filepath.Join(root, project.DirName, "project.yaml"),
 		"libraries:\n  - {name: ext, git: \""+url+"\", ref: "+ref+"}\n")
 	write(t, filepath.Join(root, project.DirName, "teams", "dev.yaml"), projectTeam)
-	return fixture{root: root, cache: t.TempDir(), url: url}
+	return fixture{root: root, cache: t.TempDir(), url: url, core: testutil.FixtureCore(t)}
 }
 
 func write(t *testing.T, path, content string) {
@@ -478,14 +478,7 @@ func TestCoreLibraryEmbedded(t *testing.T) {
 		"teams/default.yaml",
 		"capabilities/codegraph.yaml", "capabilities/plain-english.yaml", "capabilities/tokeneconomizer.yaml",
 		"fragments/base.md", "fragments/lead.md", "fragments/reviewer.md",
-		"plugins/plain-english/.claude-plugin/plugin.json",
-		"plugins/plain-english/skills/plain-english/SKILL.md",
-		"plugins/plain-english/skills/simple-english/SKILL.md",
-		"plugins/plain-english/LICENSE", "plugins/plain-english/THIRD_PARTY_NOTICES.md",
-		"plugins/tokeneconomizer/.claude-plugin/plugin.json",
-		"plugins/tokeneconomizer/hooks/hooks.json",
-		"plugins/tokeneconomizer/lib/tokeneconomizer/plugin/hook.py",
-		"plugins/tokeneconomizer/LICENSE",
+		"patches/tokeneconomizer/toolprune-off.patch",
 	}
 	for _, p := range files {
 		t.Run(p, func(t *testing.T) {
@@ -554,6 +547,9 @@ func TestCorruptLockFails(t *testing.T) {
 	}
 }
 
+// TestZeroEnvironment checks that an environment without a folder and a
+// cache reads the working folder and XDG_CACHE_HOME. It sets the fixture
+// core, since the embedded core needs the network to lock its sources.
 func TestZeroEnvironment(t *testing.T) {
 	// Not parallel: t.Chdir and t.Setenv change the process; the zero environment reads both.
 	f := newFixture(t, "v1")
@@ -563,7 +559,7 @@ func TestZeroEnvironment(t *testing.T) {
 	for _, c := range []string{nameLock, nameValidate} {
 		out.Reset()
 		errb.Reset()
-		code := run(context.Background(), []string{c}, &out, &errb, environment{})
+		code := run(context.Background(), []string{c}, &out, &errb, environment{core: f.core})
 		if code != 0 || errb.Len() != 0 && c != nameLock {
 			t.Fatalf("%s: code=%d stderr=%q", c, code, errb.String())
 		}
@@ -624,10 +620,10 @@ func TestFailureModes(t *testing.T) {
 	}
 }
 
-// sourceFixture is a project whose core library is the embedded one with two
-// git sources: tool (track releases, tags v1.0.0 and v1.1.0, tested v1.0.0,
-// with a patch that changes a.txt) and te (track branch, tested the first
-// commit, HEAD one commit later).
+// sourceFixture is a project whose core library is the one of
+// [testutil.FixtureCore] with two more git sources: tool (track releases,
+// tags v1.0.0 and v1.1.0, tested v1.0.0, with a patch that changes a.txt)
+// and te (track branch, tested the first commit, HEAD one commit later).
 type sourceFixture struct {
 	fixture
 
@@ -642,27 +638,19 @@ func newSourceFixture(t *testing.T) sourceFixture {
 	f.toolURL = testutil.GitSource(t, map[string]string{"a.txt": "a\n"}, "v1.0.0", "v1.1.0")
 	teURL := testutil.GitSource(t, map[string]string{"b.txt": "b\n", "+head": ""}, "v1.0.0")
 	f.teFirst, f.teHead = resolveRef(t, teURL, "v1.0.0"), resolveRef(t, teURL, "main")
-	core := fstest.MapFS{}
-	err := fs.WalkDir(corelib.FS, ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		data, err := fs.ReadFile(corelib.FS, p)
-		if err != nil {
-			return fmt.Errorf("read core: %w", err)
-		}
-		core[p] = &fstest.MapFile{Data: data}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
+	core, ok := f.core.(fstest.MapFS)
+	if !ok {
+		t.Fatal("fixture core is not a MapFS")
 	}
-	core["library.yaml"] = &fstest.MapFile{Data: []byte("name: core\nschema: 2\n" +
-		"core_tools: [plain-english, tokeneconomizer, codegraph]\nsources:\n" +
-		"  tool:\n    git: " + f.toolURL + "\n    tested: v1.0.0\n    patches: [tool.patch]\n" +
-		"  te:\n    git: " + teURL + "\n    track: branch\n    tested: " + f.teFirst + "\n")}
+	lib := core["library.yaml"]
+	if lib == nil {
+		t.Fatal("fixture core has no library.yaml")
+		return f
+	}
+	core["library.yaml"] = &fstest.MapFile{Data: append(slices.Clone(lib.Data), []byte(
+		"  tool:\n    git: "+f.toolURL+"\n    tested: v1.0.0\n    patches: [tool.patch]\n"+
+			"  te:\n    git: "+teURL+"\n    track: branch\n    tested: "+f.teFirst+"\n")...)}
 	core["tool.patch"] = &fstest.MapFile{Data: []byte(toolPatch)}
-	f.core = core
 	return f
 }
 
@@ -778,7 +766,8 @@ func TestCLILockSchema1AddsSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	l, err := project.ReadLock(p)
-	if err != nil || len(l.Sources) != 2 {
+	// The three sources of the fixture core, then tool and te.
+	if err != nil || len(l.Sources) != 5 {
 		t.Fatalf("lock: %+v, %v", l, err)
 	}
 }

@@ -574,12 +574,15 @@ func TestFetchEnsuresSources(t *testing.T) {
 
 func TestOptionsZero(t *testing.T) {
 	t.Parallel()
-	// A zero Core is the embedded core library, which declares no tool
-	// source: the lock gets none.
-	res, err := locking.Lock(context.Background(), &project.Project{}, nil,
-		locking.Options{Fetcher: sources.Fetcher{CacheDir: t.TempDir()}})
-	if err != nil || len(res.Lock.Sources) != 0 {
-		t.Fatalf("got %+v, %v", res, err)
+	// A zero Core is the embedded core library. Its first source in name
+	// order is codegraph, a release source. The canceled context stops the
+	// lock before it reaches the network.
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	o := locking.Options{Fetcher: sources.Fetcher{CacheDir: t.TempDir()}}
+	_, err := locking.Lock(ctx, &project.Project{}, nil, o)
+	if !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), "codegraph") {
+		t.Fatalf("err = %v, want the canceled lock of the embedded source codegraph", err)
 	}
 }
 

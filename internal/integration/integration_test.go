@@ -25,6 +25,7 @@ import (
 
 	"github.com/graphyard/agent-team/internal/claude"
 	"github.com/graphyard/agent-team/internal/herdr"
+	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/locking"
 	"github.com/graphyard/agent-team/internal/project"
 	"github.com/graphyard/agent-team/internal/resolve"
@@ -53,6 +54,7 @@ const (
 // built is a generated one-member session.
 type built struct {
 	dir    string // dir is the session folder.
+	cache  string // cache is the cache folder of the build.
 	member *resolve.Member
 }
 
@@ -96,7 +98,8 @@ func writeFile(t *testing.T, path, content string) {
 }
 
 // buildTeam builds a one-member team through the code path of agent-team
-// lock and agent-team build --session-file. The member is a project persona
+// lock and agent-team build --session-file, with the embedded core: the lock
+// fetches its real sources at their tested versions. The member is a project persona
 // that extends the core reviewer with the permission mode plan and a project
 // capability with one plugin, the model haiku and the work folder workdir.
 // The mode is not Claude's default and the plugin list is not empty, so that
@@ -152,7 +155,7 @@ func buildTeam(t *testing.T, workdir string) built {
 	if len(team.Members) != 1 || team.Members[0].Name != member {
 		t.Fatalf("team members = %v, want only %s", team.Members, member)
 	}
-	return built{dir: dir, member: team.Members[0]}
+	return built{dir: dir, cache: cache, member: team.Members[0]}
 }
 
 // hcRunner runs hc against one private core. Each call checks its
@@ -416,10 +419,11 @@ func tokenEconomizerHome(t *testing.T) string {
 // tools are known, its permission mode is the persona's, its plugins are
 // exactly the persona's and the core tools', by name and path, its MCP
 // servers are exactly those of its capabilities, it has no auto memory and
-// no skill of the user. The core copies of plain-english and
-// tokeneconomizer, and the core codegraph server, hide a leak of the user's
-// own copies by name, so the test needs a canary: another plugin or a skill
-// of the user, which no core copy hides.
+// no skill of the user, and its codegraph server runs from the cache with
+// no update check. The plain-english and tokeneconomizer plugins and the
+// codegraph server of the core hide a leak of the user's own copies by name,
+// so the test needs a canary: another plugin or a skill of the user, which no
+// core tool hides.
 func TestClaudeIsolation(t *testing.T) {
 	t.Parallel()
 	workdir := requireTools(t, "claude")
@@ -479,10 +483,101 @@ func TestClaudeIsolation(t *testing.T) {
 		checkMemory(msg.MemoryPaths),
 		checkSkills(msg.Skills, user, pluginNames),
 		checkMCP(msg.MCPServers, slices.Sorted(maps.Keys(o.Effective.MCPServers))),
+		checkCodegraphFromCache(o.Effective.MCPServers[codegraph].Command, o.Env, s.cache),
 		checkTokenEconomizer(teHome),
 	} {
 		if err != nil {
 			t.Error(err)
 		}
 	}
+}
+
+// TestCodegraphSharedIndex runs the codegraph of the core, from the cache,
+// on a repository that the codegraph on PATH indexed, and logs what each
+// program wrote. Both run in a new repository with a new HOME, so that the
+// test reads and writes no state of the user, and with no update check and
+// no telemetry. It fails when the codegraph of the cache cannot read the
+// index. It runs no MCP server, since a server starts a daemon that outlives
+// it.
+func TestCodegraphSharedIndex(t *testing.T) {
+	t.Parallel()
+	_, err := exec.LookPath(codegraph)
+	if err != nil {
+		t.Skipf("%s is not on PATH", codegraph)
+	}
+	cache := t.TempDir()
+	lib, err := library.Core(cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &sources.Fetcher{CacheDir: cache}
+	r, err := f.Resolve(t.Context(), lib.Sources[codegraph], "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := f.Ensure(t.Context(), lib.Sources[codegraph], r, lib.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo, home := t.TempDir(), t.TempDir()
+	writeFile(t, filepath.Join(repo, "go.mod"), "module x\n\ngo 1.22\n")
+	writeFile(t, filepath.Join(repo, "main.go"),
+		"package main\n\nfunc helper() int { return 1 }\n\nfunc main() { _ = helper() }\n")
+	run := func(prog string, args ...string) string {
+		t.Helper()
+		//nolint:gosec // G204: the codegraph programs of the test
+		cmd := exec.CommandContext(t.Context(), prog, args...)
+		cmd.Dir = repo
+		cmd.Env = []string{
+			"PATH=" + os.Getenv("PATH"), "HOME=" + home,
+			"CODEGRAPH_NO_UPDATE_CHECK=1", "CODEGRAPH_TELEMETRY=0",
+		}
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s %v: %v\n%s", prog, args, err, out)
+		}
+		return string(out)
+	}
+	own := filepath.Join(dir, "bin", codegraph)
+	pathVersion := strings.TrimSpace(run(codegraph, "--version"))
+	cacheVersion := strings.TrimSpace(run(own, "--version"))
+	t.Logf("codegraph on PATH %s, codegraph of the cache %s", pathVersion, cacheVersion)
+	if pathVersion != cacheVersion {
+		t.Log("the versions differ: the index format can differ")
+	}
+	run(codegraph, "init", "-y", repo)
+	t.Logf("after init with the codegraph on PATH:\n%s", listFiles(t, home, repo))
+	got := run(own, "query", "helper")
+	t.Logf("query with the codegraph of the cache:\n%s", got)
+	t.Logf("status with the codegraph of the cache:\n%s", run(own, "status", repo))
+	t.Logf("after the codegraph of the cache:\n%s", listFiles(t, home, repo))
+	if !strings.Contains(got, "main.go:3") {
+		t.Errorf("the codegraph of the cache did not find helper in the index of the codegraph on PATH:\n%s", got)
+	}
+}
+
+// listFiles returns the files below each folder of dirs, one for each line,
+// with its size.
+func listFiles(t *testing.T, dirs ...string) string {
+	t.Helper()
+	var b strings.Builder
+	for _, d := range dirs {
+		err := filepath.WalkDir(d, func(p string, e os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			info, err := e.Info()
+			if err != nil {
+				return fmt.Errorf("list %s: %w", p, err)
+			}
+			if !e.IsDir() {
+				fmt.Fprintf(&b, "%s %d\n", p, info.Size())
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	return b.String()
 }

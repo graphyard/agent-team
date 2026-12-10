@@ -6,11 +6,14 @@ package library_test
 import (
 	"errors"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	corelib "github.com/graphyard/agent-team/library"
 
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/schema"
@@ -138,8 +141,76 @@ func TestCoreFromNil(t *testing.T) {
 		t.Fatalf("nil Recipes = %v, %v", r, err)
 	}
 	r, err = want.Recipes()
-	if len(r) != 0 || err != nil {
-		t.Fatalf("core without sources: %v, %v", r, err)
+	if len(r) != len(want.Sources) || len(r) == 0 || err != nil {
+		t.Fatalf("core recipes = %v, %v; want one for each of %d sources", r, err, len(want.Sources))
+	}
+}
+
+// The names of the core sources.
+const (
+	srcPlainEnglish = "plain-english"
+	srcTE           = "tokeneconomizer"
+	srcCodegraph    = "codegraph"
+)
+
+// TestCoreSources checks the sources that the embedded core declares, and
+// that each core tool capability takes its tool from its source.
+func TestCoreSources(t *testing.T) {
+	t.Parallel()
+	l, err := library.Core(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]sources.Spec{
+		srcPlainEnglish: {
+			Name: srcPlainEnglish, Kind: sources.KindGit, Track: sources.TrackReleases,
+			URL: "https://github.com/b1rdmania/claude-plain-english-skill.git",
+			Min: "v0.6.1", Tested: "v0.6.1", Exclude: []string{".github/"},
+		},
+		srcTE: {
+			Name: srcTE, Kind: sources.KindGit, Track: sources.TrackBranch,
+			URL:    "https://github.com/microsoft/TokenEconomizer.git",
+			Tested: "747b8016538c13da7ba9d455b89e5e6595bf5294", Path: "plugin", Add: []string{"LICENSE"},
+			Exclude: []string{"slash-commands/toolprune.md", "slash-commands/untool.md"},
+			Patches: []string{"patches/tokeneconomizer/toolprune-off.patch"},
+		},
+		srcCodegraph: {
+			Name: srcCodegraph, Kind: sources.KindRelease, Track: sources.TrackReleases,
+			URL: "https://github.com/colbymchenry/codegraph", Min: "v1.6.7", Tested: "v1.6.7",
+			Assets: map[string]string{
+				"linux/amd64":  "codegraph-linux-x64.tar.gz",
+				"linux/arm64":  "codegraph-linux-arm64.tar.gz",
+				"darwin/amd64": "codegraph-darwin-x64.tar.gz",
+				"darwin/arm64": "codegraph-darwin-arm64.tar.gz",
+			},
+			Checksums: "SHA256SUMS", Strip: 1,
+		},
+	}
+	if !reflect.DeepEqual(l.Sources, want) {
+		t.Errorf("core sources\n%+v\nwant\n%+v", l.Sources, want)
+	}
+	_, err = os.Stat(filepath.Join(l.Root, "patches", "tokeneconomizer", "toolprune-off.patch"))
+	if err != nil {
+		t.Errorf("patch file: %v", err)
+	}
+	_, err = fs.Stat(corelib.FS, "plugins")
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("embedded core holds plugins/: %v", err)
+	}
+	tests := []struct{ name, file, want string }{
+		{"plain-english plugin", srcPlainEnglish, "claude:\n  plugins: [source:plain-english]\n"},
+		{"tokeneconomizer plugin", srcTE, "claude:\n  plugins: [source:tokeneconomizer]\n"},
+		{"codegraph command", srcCodegraph, "    command: \"{{source.codegraph}}/bin/codegraph\"\n"},
+		{"codegraph env", srcCodegraph, "env:\n  CODEGRAPH_NO_UPDATE_CHECK: \"1\"\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			data, err := fs.ReadFile(corelib.FS, "capabilities/"+tt.file+".yaml")
+			if err != nil || !strings.Contains(string(data), tt.want) {
+				t.Errorf("capabilities/%s.yaml: %v; want it to hold\n%s\ngot\n%s", tt.file, err, tt.want, data)
+			}
+		})
 	}
 }
 

@@ -50,15 +50,24 @@ the project.
 
 ## Third-party code
 
-The core library, and so the `agent-team` binary, holds copies of two
-plugins under the MIT licence. Each copy keeps its licence files.
-[library/plugins/SOURCES.md](library/plugins/SOURCES.md) records the
-repository, commit and changes of each.
+The `agent-team` binary holds no third-party code. The core tools come from
+tool sources, which the core library declares in `library/library.yaml`.
+`agent-team lock` records the version of each source in `agent-team.lock`,
+and `agent-team fetch` and `agent-team build` put it in the cache. The
+design is in [docs/25-tool-sources.md](docs/25-tool-sources.md).
 
-| Plugin | Source | Licence |
-|---|---|---|
-| plain-english | `github.com/b1rdmania/claude-plain-english-skill` 0.6.1 | MIT, Copyright (c) 2025-2026 b1rdmania; it includes `AminBlg/SimpleEnglish`, MIT, Copyright (c) 2026 AminBlg |
-| tokeneconomizer | `github.com/microsoft/TokenEconomizer` 0.1.0 | MIT, Copyright (c) 2026 Microsoft |
+| Source | Repository | Kind | Licence |
+|---|---|---|---|
+| plain-english | `github.com/b1rdmania/claude-plain-english-skill` | git, tagged releases | MIT, Copyright (c) 2025-2026 b1rdmania; it includes `AminBlg/SimpleEnglish`, MIT, Copyright (c) 2026 AminBlg |
+| tokeneconomizer | `github.com/microsoft/TokenEconomizer` | git, default branch | MIT, Copyright (c) 2026 Microsoft |
+| codegraph | `github.com/colbymchenry/codegraph` | release archive for each platform | MIT. The archive also holds a Node.js runtime and npm packages, each with its own licence. |
+
+agent-team changes the TokenEconomizer copy with one patch,
+[library/patches/tokeneconomizer/toolprune-off.patch](library/patches/tokeneconomizer/toolprune-off.patch):
+`te toolprune apply` and `te toolprune restore` refuse when tool pruning is
+off. It also leaves out the `toolprune` and `untool` slash commands of
+TokenEconomizer, and the `.github/` folder of plain-english. Each prepared
+copy keeps the licence files of its repository.
 
 ## Development
 
