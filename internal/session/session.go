@@ -116,7 +116,8 @@ type Options struct {
 // [*InvalidIDError] that matches [ErrInvalidID]. An existing session folder
 // returns an [*ExistsError] that matches [ErrExists]. A canceled ctx returns
 // its error. Build also returns the errors of [resolve.Env.Team],
-// [claude.Map] and the herdr package, and a [*PluginFileError] that matches
+// [claude.Map] and the herdr package, a [*claude.ValueError] for an env key
+// that is not a shell variable name, and a [*PluginFileError] that matches
 // [ErrPluginFile] for a plugin entry that is not a regular file or a folder.
 // A nil ctx is never canceled. Safe for concurrent use with distinct session IDs.
 func Build(ctx context.Context, e *resolve.Env, o Options) (string, error) {
@@ -282,7 +283,10 @@ func (w *writer) member(team *resolve.Team, m *resolve.Member, core string) (mem
 	if err != nil {
 		return memberOutput{}, err
 	}
-	launch := launchScript(w.id, m.Name, out)
+	launch, err := launchScript(w.id, m.Name, out)
+	if err != nil {
+		return memberOutput{}, err
+	}
 	tmpl, err := herdr.Template(team.Name, m, filepath.Join(dir, "launch"))
 	if err != nil {
 		return memberOutput{}, err

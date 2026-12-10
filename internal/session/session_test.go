@@ -529,6 +529,14 @@ func failCases() []failCase {
 			want: "both named p",
 		},
 		{
+			name: "team herdr value out of range",
+			files: map[string]string{
+				"teams/default.yaml": "patches: core:teams/default\nherdr: {draft_wait: 10000000000.0}\n",
+			},
+			is:   herdr.ErrBadValue,
+			want: "team herdr draft_wait must be ",
+		},
+		{
 			name:  "herdr ready on two lines",
 			files: map[string]string{leadPatch: "patches: core:personas/lead\nherdr: {ready: \"a\\nb\"}\n"},
 			is:    herdr.ErrBadValue,
