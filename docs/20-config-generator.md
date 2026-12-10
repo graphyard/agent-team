@@ -73,7 +73,7 @@ Anti-goals (failure even if it works):
 - A persona format that names Claude-specific files or flags.
 
 Agents may read `CLAUDE.md` files, the user's and the repository's (user
-decision, 2026-12-09).
+decision, 2026-12-09, [ADR 0001](90-decisions/0001-claude-isolation-for-team-members.md)).
 
 ## 4. Constraints (from research and spikes)
 
@@ -422,7 +422,8 @@ built-in plugins, auto memory, and `DISABLE_AUTOUPDATER=1` and
 `env` cannot change these two variables. The build does not
 try to detect settings managed by your organization, because it cannot
 override them. The integration test checks the effective permission mode,
-the MCP servers and the loaded plugins, and fails if one is wrong. Claude
+the MCP servers, the loaded plugins, the auto memory and the skills, and
+fails if one is wrong. Claude
 Code reports the permission mode `manual` as `default`.
 
 Settled point, verified with Claude Code 2.1.341: `CLAUDE.md` files still
@@ -430,7 +431,8 @@ load when the `user` source is excluded, and the user accepts this (section
 3). User plugins and user skills stay out. The built-in plugins and auto
 memory load unless the settings above turn them off. `--bare` is not a
 fallback: it reads no OAuth login, only `ANTHROPIC_API_KEY` or an
-`apiKeyHelper`. A separate Claude config folder also drops the login.
+`apiKeyHelper`. A separate Claude config folder also drops the login. The
+decision is [ADR 0001](90-decisions/0001-claude-isolation-for-team-members.md).
 
 ### 9.2 `launch`
 
@@ -507,6 +509,12 @@ Cold fetches run in parallel. Measure both in tests.
   builds a one-member team, starts a scratch core with the generated
   config (`HC_SESSION` and scratch XDG folders, as in the spikes), runs the
   member, and checks that it reports ready. It must never use the default core.
+- A Claude isolation test, skipped when `claude` is missing. It starts the
+  generated member with an unknown model, so Claude writes its init message
+  and stops before a model call. The member uses a test persona with the
+  permission mode `plan` and one plugin. The test checks the permission
+  mode, the tools, the MCP servers, the plugins, the auto memory and the
+  skills in the init message (section 9.1).
 
 ## 13. Left to the builder
 
