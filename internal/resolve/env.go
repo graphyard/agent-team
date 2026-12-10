@@ -77,7 +77,7 @@ type Env struct {
 	// folder in the cache; nil means no sources.
 	Sources map[string]string
 	// Platform is the "<os>/<arch>" that the release folders of Sources are
-	// for.
+	// for; empty means the platform of the running program.
 	Platform string
 }
 
