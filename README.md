@@ -26,7 +26,7 @@ Run the commands from inside the project, or from a folder below it.
 | `agent-team fetch` | Makes sure each locked commit is in the cache |
 | `agent-team validate [--team T]` | Merges and checks the schema without writing a session |
 | `agent-team build [--team T] [--session-file F] [--id ID]` | Fetches, writes the session folder and prints its path |
-| `agent-team explain [--team T] --member M` | Prints the merged persona and the source of each value |
+| `agent-team explain [--team T] --member M` | Prints the merged persona, then the files that contributed to it |
 | `agent-team version` | Prints the version |
 
 Libraries are cached in `~/.cache/agent-team/libs/`. A commit that is in the

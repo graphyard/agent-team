@@ -1,6 +1,9 @@
 # agent-team configuration generator: design
 
-> **Status:** Implemented (S1).
+> **Status:** Partly implemented (S1).
+> Built: everything in this page except the item below.
+> Not yet: the time measurements of section 11. The test times the session
+> writing with the libraries already open, and no test times a cold fetch.
 
 Date: 2026-12-09. Approved.
 Research: [herdr baseline](10-research/10-herdr-baseline.md).
@@ -358,8 +361,9 @@ Rules:
 - A reference without a library (`persona:`, `extends:`) is in the library
   of the file that has it. In a session file, and for a team named on the
   command line or in `default_team`, it is in the project library. A
-  reference whose path has no `/` names a file in `personas/` or `teams/`,
-  so `extends: base` in the core library is `core:personas/base`.
+  reference whose path has no `/` names a file in `personas/`, `teams/` or
+  `capabilities/`, as the field expects, so `extends: base` in the core
+  library is `core:personas/base`.
 - A capability without a library is looked up in the project, then in the
   extension libraries in `project.yaml` order, then in core. The first
   match wins. A capability can declare `mcp_servers: [name]`. Those names
@@ -390,6 +394,9 @@ Rules:
     claude/system-prompt.md
     claude/plugins/<name>/                  # copied from the library cache
 ```
+
+Each entry of a copied plugin folder must be a regular file or a folder. A
+symbolic link or another special file fails the build.
 
 The build writes the folder as `sessions/.tmp-<session-id>-<random>/` and
 renames it at the end, so a failed build leaves nothing. A session ID is
@@ -439,7 +446,8 @@ decision is [ADR 0001](90-decisions/0001-claude-isolation-for-team-members.md).
 A POSIX shell script that:
 
 1. Unsets `XDG_CONFIG_HOME` and `XDG_STATE_HOME`.
-2. Sets `env` from the persona.
+2. Sets `env` from the persona. Each `env` key must be a shell variable
+   name (a letter or `_`, then letters, digits or `_`), or the build fails.
 3. `exec`s the provider command with every argument from 9.1, using
    absolute paths.
 
@@ -448,8 +456,10 @@ It takes no input and has the same effect every time it runs.
 ### 9.3 herdr outputs
 
 - `config.toml`: only keys from `team.herdr`. The schema rejects unknown keys.
-- `templates/<member>.md`: header `command: <absolute path to launch>`,
-  `description`, `ready`, and `submit`, `stop` or `paste_gap_ms` when set.
+- `templates/<member>.md`: header `description`,
+  `command: <absolute path to launch>`, and `ready`, `submit`, `stop` or
+  `paste_gap_ms` when the persona sets them. The core `base` persona sets
+  `ready`.
   The body is empty, because the prompt goes in through the provider.
   The private config folder means names cannot collide with other teams.
 - `members.json`: for each member, the `hc run` arguments: `--name`,
@@ -465,7 +475,10 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 - Session ID, team, build time, agent-team version.
 - Each library: name, git URL, ref, resolved commit.
 - Each member: the merged persona as JSON, the source files that
-  contributed, and the hash of each output file. Each source file records
+  contributed, and the hash of each file written for the member: `launch`,
+  the files in `claude/` other than the plugin copies, and its herdr
+  template. The shared files `config.toml` and `members.json` and the
+  plugin copies have no hash. Each source file records
   its library, path, version and content hash. The version is the commit
   for an extension library and the agent-team version for the core library.
   It is empty for project and session files.
@@ -480,8 +493,12 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 | `agent-team update [name...]` | Re-resolves the named libraries (all if none), writes the lock file, then validates every team |
 | `agent-team fetch` | Makes sure each locked commit is in the cache. Fetches in parallel. |
 | `agent-team validate [--team T]` | Merges and checks the schema without writing a session |
-| `agent-team build --team T [--session-file F] [--id ID]` | `fetch`, then writes the session folder and prints its path |
-| `agent-team explain --team T --member M` | Prints the merged persona and the source of each value |
+| `agent-team build [--team T] [--session-file F] [--id ID]` | `fetch`, then writes the session folder and prints its path |
+| `agent-team explain [--team T] --member M` | Prints the merged persona, then the files that contributed to it |
+| `agent-team version` | Prints the agent-team version |
+
+Without `--team`, a command uses `default_team` from `project.yaml`, or
+else `core:teams/default`.
 
 Cache: `~/.cache/agent-team/libs/<host>/<owner>/<repo>/<commit>/`. A commit
 already in the cache needs no network access. Builds never fetch a ref that
