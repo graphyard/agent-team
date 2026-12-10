@@ -303,8 +303,11 @@ writes a new copy and an older copy is not used. Steps:
    fails the preparation. (Upstream, the TokenEconomizer
    `plugin/lib/tokeneconomizer` is a link to the package folder of the
    repository.)
-3. Remove the `exclude` paths. An entry that matches nothing fails.
-4. Apply the patches with `git apply`, in a scratch folder. A patch that
+3. Remove the `exclude` paths. An entry that matches nothing fails. An
+   entry that is not a path inside the copy, such as `.` or `../x`, fails.
+4. Apply the patches with `git apply`, in a scratch folder. `git apply`
+   reads no system or global git configuration, so a setting of the user
+   such as `apply.whitespace` does not change the copy. A patch that
    does not apply fails, with a message that names the source, the patch
    file and the version, and says how to pin the source to the locked
    version.
@@ -317,7 +320,11 @@ against the lock file. A download over HTTPS with the Go standard library;
 no new dependency. The archive is unpacked to
 `releases/<name>/<version>-<platform>/`. An entry with an absolute path, a
 `..` part, or a link that points outside the folder fails the unpacking.
-Modes are kept. The folder is moved into place in one rename.
+A PAX global header entry, as `git archive` writes it, is skipped. A file
+gets the mode 0755 when the archive gives it an executable bit, else 0644.
+Setuid and setgid bits are removed. Each folder gets 0755. A download larger
+than 1 GiB fails, and an archive whose files are larger than 4 GiB in total
+fails the unpacking. The folder is moved into place in one rename.
 
 At `lock` and `update`, `SHA256SUMS` of the release is downloaded to get
 the checksums for the lock file. If a release has no archive for one of the

@@ -49,19 +49,38 @@ func (e *PatchError) Unwrap() []error {
 // ErrExclude matches an [*ExcludeError].
 var ErrExclude = errors.New("exclude matches nothing")
 
+// ExcludeKind says why an exclude path fails.
+type ExcludeKind string
+
+// The exclude kinds. The zero value means [ExcludeNoMatch].
+const (
+	// ExcludeNoMatch is a path that matches nothing in the prepared copy.
+	ExcludeNoMatch ExcludeKind = ""
+	// ExcludeNotInside is a path that is not a path inside the prepared
+	// copy, for example ".", "a/.." or "../x".
+	ExcludeNotInside ExcludeKind = "not-inside"
+)
+
 // ExcludeError reports an exclude path that matches nothing in the prepared
-// copy. It matches [ErrExclude]. An *ExcludeError is safe for concurrent
-// reads.
+// copy, or that is not a path inside it. It matches [ErrExclude]. An
+// *ExcludeError is safe for concurrent reads.
 type ExcludeError struct {
-	Source  string // Source is the name of the source.
-	Path    string // Path is the exclude path as declared.
-	Version string // Version is the tag, or the commit when there is no tag.
+	Source  string      // Source is the name of the source.
+	Path    string      // Path is the exclude path as declared.
+	Version string      // Version is the tag, or the commit when there is no tag.
+	Kind    ExcludeKind // Kind is [ExcludeNotInside], or the zero value for no match.
 }
 
-// Error returns "<source>: exclude <path> matches nothing in <version>".
+// Error returns "<source>: exclude <path> matches nothing in <version>", or
+// for [ExcludeNotInside] "<source>: exclude <path> is not a path inside the
+// copy".
 func (e *ExcludeError) Error() string {
 	if e == nil {
 		return ErrExclude.Error()
+	}
+
+	if e.Kind == ExcludeNotInside {
+		return fmt.Sprintf("%s: exclude %s is not a path inside the copy", e.Source, e.Path)
 	}
 
 	return fmt.Sprintf("%s: exclude %s matches nothing in %s", e.Source, e.Path, e.Version)
