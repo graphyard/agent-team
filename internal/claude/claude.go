@@ -74,11 +74,15 @@ type Output struct {
 }
 
 // Map builds the [Output] of member m. memberDir is the absolute folder
-// machines/<machine>/<member>; the Args name files below it. A nil m is
-// treated as an empty member. Map returns a [*PluginCollisionError] when two
-// plugin folders share a base name, and a [*ValueError] when a
-// persona value read here has the wrong type, or when permission_mode,
-// model.name or model.effort is missing or empty. Safe for concurrent use if the caller does not change m.
+// machines/<machine>/<member>; the Args name files below it. The allow and
+// deny lists are the persona lists joined with m.Allow and m.Deny, sorted,
+// without repeats. MCP is the JSON of m.MCPServers. Env is m.Env, then the
+// persona env, which wins over it, then DISABLE_AUTOUPDATER=1 and
+// CLAUDE_CODE_DISABLE_AUTO_MEMORY=1. A nil m is treated as an empty member.
+// Map returns a [*PluginCollisionError] when two plugin folders share a base
+// name, and a [*ValueError] when a persona value read here has the wrong
+// type, or when permission_mode, model.name or model.effort is missing or
+// empty. Safe for concurrent use if the caller does not change m.
 func Map(m *resolve.Member, memberDir string) (*Output, error) {
 	if m == nil {
 		m = &resolve.Member{}
@@ -87,7 +91,7 @@ func Map(m *resolve.Member, memberDir string) (*Output, error) {
 	if err != nil {
 		return nil, err
 	}
-	allow, deny, mode := pv.allow, pv.deny, pv.mode
+	allow, deny, mode := sortedUnion(pv.allow, m.Allow), sortedUnion(pv.deny, m.Deny), pv.mode
 	modelName, effort, fallback := pv.modelName, pv.effort, pv.fallback
 	addDirs, budget, hasBudget, env := pv.addDirs, pv.budget, pv.hasBudget, pv.env
 
@@ -146,17 +150,52 @@ func Map(m *resolve.Member, memberDir string) (*Output, error) {
 		return nil, fmt.Errorf("encode settings: %w", err)
 	}
 
-	env["DISABLE_AUTOUPDATER"] = "1"
-	env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
-
 	return &Output{
 		Args:         args,
-		Env:          env,
+		Env:          launchEnv(m.Env, env),
 		Settings:     append(settings, '\n'),
-		MCP:          []byte("{\"mcpServers\":{}}\n"),
+		MCP:          mcpJSON(m.MCPServers),
 		SystemPrompt: []byte(m.Prompt),
 		Plugins:      plugins,
 	}, nil
+}
+
+// mcpServer is one server entry of claude/mcp.json.
+type mcpServer struct {
+	Command string            `json:"command"`
+	Args    []string          `json:"args,omitempty"`
+	Env     map[string]string `json:"env,omitempty"`
+}
+
+// launchEnv returns the launch variables: capEnv, then personaEnv, which
+// wins over it, then the two fixed variables.
+func launchEnv(capEnv, personaEnv map[string]string) map[string]string {
+	out := maps.Clone(capEnv)
+	if out == nil {
+		out = map[string]string{}
+	}
+	maps.Copy(out, personaEnv)
+	out["DISABLE_AUTOUPDATER"] = "1"
+	out["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
+	return out
+}
+
+// mcpJSON returns the content of claude/mcp.json for servers.
+func mcpJSON(servers map[string]resolve.MCPServer) []byte {
+	out := make(map[string]mcpServer, len(servers))
+	for name, s := range servers {
+		out[name] = mcpServer{Command: s.Command, Args: s.Args, Env: s.Env}
+	}
+	//nolint:errcheck,errchkjson // strings, lists of strings and maps of strings always encode.
+	data, _ := json.Marshal(map[string]any{"mcpServers": out})
+	return append(data, '\n')
+}
+
+// sortedUnion returns the elements of a and b, sorted, without repeats.
+func sortedUnion(a, b []string) []string {
+	out := slices.Concat(a, b)
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // builtinPlugins returns the plugins that Claude Code 2.1.341 ships built

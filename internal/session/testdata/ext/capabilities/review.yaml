@@ -1,3 +1,12 @@
 description: Review code.
+mcp_servers:
+  graph:
+    command: graph
+    args: [serve, --mcp]
+    env: {GRAPH_STATE: "{{session.dir}}/graph"}
+env:
+  REVIEW_HOME: "{{session.dir}}/review"
+tools:
+  allow: [mcp__graph__explore]
 claude:
   plugins: [plugins/review]

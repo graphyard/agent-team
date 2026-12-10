@@ -95,32 +95,70 @@ func TestValidate(t *testing.T) {
 		{"project library missing ref", schema.Project, `{libraries: [{name: a, git: g}]}`, "ref"},
 		{"lock", schema.Lock, `{core: {version: 0.1.0, content_hash: h}, libraries: [` + goodLock + `]}`, ""},
 		{"short commit", schema.Lock, `{libraries: [{name: a, git: g, ref: v1, kind: tag, commit: abc}]}`, "commit"},
-		{"capability", schema.Capability, `{description: d, mcp_servers: [s], claude: {plugins: [plugins/x]}}`, ""},
-		{"capability unknown", schema.Capability, `{claude: {skills: []}}`, "skills"},
 		{"unknown kind", schema.Kind("nope"), `{}`, "nope"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-
-			err := schema.Validate(tt.kind, "dir/f.yaml", decode(t, tt.doc))
-			if tt.wantErr == "" {
-				if err != nil {
-					t.Fatalf("unexpected error: %v", err)
-				}
-				return
-			}
-			if err == nil {
-				t.Fatal("want an error, got nil")
-			}
-			if !strings.HasPrefix(err.Error(), "dir/f.yaml") || !strings.Contains(err.Error(), tt.wantErr) {
-				t.Fatalf("got %q, want prefix dir/f.yaml and %q", err, tt.wantErr)
-			}
-			var verr *schema.ValidationError
-			if !errors.Is(err, schema.ErrInvalid) || !errors.As(err, &verr) || verr.File != "dir/f.yaml" {
-				t.Fatalf("error does not match: %v", err)
-			}
+			checkValidate(t, tt.kind, tt.doc, tt.wantErr)
 		})
+	}
+}
+
+func TestValidateCapability(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		kind    schema.Kind
+		doc     string
+		wantErr string // empty means valid
+	}{
+		{
+			"capability", schema.Capability,
+			`{description: d, mcp_servers: {s: {command: c}}, claude: {plugins: [plugins/x]}}`, "",
+		},
+		{
+			"capability full", schema.Capability,
+			`{mcp_servers: {s: {command: c, args: [a], env: {K: v}}}, env: {K: v}, ` +
+				`tools: {allow: [Read], deny: [Bash]}}`, "",
+		},
+		{"capability server list", schema.Capability, `{mcp_servers: [s]}`, "mcp_servers"},
+		{"capability server without command", schema.Capability, `{mcp_servers: {s: {args: [a]}}}`, "command"},
+		{"capability server empty command", schema.Capability, `{mcp_servers: {s: {command: ""}}}`, "command"},
+		{"capability server unknown key", schema.Capability, `{mcp_servers: {s: {command: c, cwd: d}}}`, "cwd"},
+		{"capability env not string", schema.Capability, `{env: {K: [v]}}`, "env"},
+		{"capability tools unknown key", schema.Capability, `{tools: {ask: [Read]}}`, "ask"},
+		{"capability unknown", schema.Capability, `{claude: {skills: []}}`, "skills"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			checkValidate(t, tt.kind, tt.doc, tt.wantErr)
+		})
+	}
+}
+
+// checkValidate validates the YAML doc as kind. An empty wantErr means
+// valid; otherwise the error must name the file and contain wantErr.
+func checkValidate(t *testing.T, kind schema.Kind, doc, wantErr string) {
+	t.Helper()
+	err := schema.Validate(kind, "dir/f.yaml", decode(t, doc))
+	if wantErr == "" {
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		return
+	}
+	if err == nil {
+		t.Fatal("want an error, got nil")
+	}
+	if !strings.HasPrefix(err.Error(), "dir/f.yaml") || !strings.Contains(err.Error(), wantErr) {
+		t.Fatalf("got %q, want prefix dir/f.yaml and %q", err, wantErr)
+	}
+	var verr *schema.ValidationError
+	if !errors.Is(err, schema.ErrInvalid) || !errors.As(err, &verr) || verr.File != "dir/f.yaml" {
+		t.Fatalf("error does not match: %v", err)
 	}
 }
 

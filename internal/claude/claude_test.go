@@ -5,6 +5,7 @@ package claude_test
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -28,6 +29,9 @@ const (
 	keyMName  = "model.name"
 	keyMEff   = "model.effort"
 	effHigh   = "high"
+	changed   = "changed"
+	envShared = "SHARED"
+	capPath   = "/s/cap"
 )
 
 func full() *resolve.Member {
@@ -64,7 +68,7 @@ func TestArgsFullPersona(t *testing.T) {
 		"--strict-mcp-config",
 		"--mcp-config", dir + "/claude/mcp.json",
 		"--system-prompt-file", dir + "/claude/system-prompt.md",
-		"--allowed-tools", "Read,Bash(git:*)",
+		"--allowed-tools", "Bash(git:*),Read",
 		"--disallowed-tools", "WebFetch",
 		"--plugin-dir", dir + "/claude/plugins/alpha",
 		"--plugin-dir", dir + "/claude/plugins/zeta",
@@ -135,8 +139,8 @@ func TestSettingsJSON(t *testing.T) {
 	}
 	want := "{\n" + isolationSettings + `  "permissions": {
     "allow": [
-      "Read",
-      "Bash(git:*)"
+      "Bash(git:*)",
+      "Read"
     ],
     "defaultMode": "acceptEdits",
     "deny": [
@@ -147,6 +151,50 @@ func TestSettingsJSON(t *testing.T) {
 `
 	if string(out.Settings) != want {
 		t.Errorf("settings = %q", out.Settings)
+	}
+}
+
+func TestCapabilityOutputs(t *testing.T) {
+	t.Parallel()
+	m := full()
+	m.Persona["env"] = map[string]any{"MINE": "p", envShared: "persona"}
+	m.MCPServers = map[string]resolve.MCPServer{
+		"graph": {Command: "graph", Args: []string{"serve", "--mcp"}, Env: map[string]string{"G": "/s/g"}},
+		"alpha": {Command: "alpha"},
+	}
+	m.Env = map[string]string{envShared: "capability", "CAP": capPath}
+	m.Allow = []string{"mcp__graph__explore", toolRead}
+	m.Deny = []string{"Agent"}
+	out, err := claude.Map(m, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const wantMCP = `{"mcpServers":{"alpha":{"command":"alpha"},` +
+		`"graph":{"command":"graph","args":["serve","--mcp"],"env":{"G":"/s/g"}}}}` + "\n"
+	if string(out.MCP) != wantMCP {
+		t.Errorf("mcp\n got %s\nwant %s", out.MCP, wantMCP)
+	}
+	wantEnv := map[string]string{
+		"MINE": "p", envShared: "persona", "CAP": capPath,
+		"DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+	}
+	if !maps.Equal(out.Env, wantEnv) {
+		t.Errorf("env = %v, want %v", out.Env, wantEnv)
+	}
+	i := slices.Index(out.Args, "--allowed-tools")
+	if i < 0 || out.Args[i+1] != "Bash(git:*),Read,mcp__graph__explore" || out.Args[i+3] != "Agent,WebFetch" {
+		t.Errorf("args = %q", out.Args)
+	}
+	if !strings.Contains(string(out.Settings), `"deny": [
+      "Agent",
+      "WebFetch"
+    ]`) {
+		t.Errorf("settings = %s", out.Settings)
+	}
+	m.Env["CAP"] = changed
+	m.MCPServers["graph"].Args[0] = changed
+	if out.Env["CAP"] != capPath {
+		t.Error("output env shares the member env")
 	}
 }
 

@@ -48,9 +48,15 @@ type Member struct {
 	// Plugins holds the absolute plugin folders of the capabilities, without
 	// repeats.
 	Plugins []string
-	// MCPServers holds the MCP servers that the capabilities declare,
-	// without repeats.
-	MCPServers []string
+	// MCPServers maps the name of each MCP server that the capabilities
+	// define to its settings; nil when they define none.
+	MCPServers map[string]MCPServer
+	// Env holds the env variables of the capabilities, with each variable
+	// filled in; nil when they set none. The persona env is in Persona.
+	Env map[string]string
+	// Allow and Deny hold the tool rules of the capabilities, sorted,
+	// without repeats. The persona rules are in Persona.
+	Allow, Deny []string
 	// Sources lists each file that contributed, in contribution order,
 	// without repeats.
 	Sources []Source
@@ -293,17 +299,13 @@ func (r *resolver) finish(m *Member, re *regexp.Regexp, vars map[string]string) 
 	if provider == "" {
 		provider = defaultProvider
 	}
-	err = r.capabilities(m, asList(m.Persona["capabilities"]), provider)
+	err = r.capabilities(m, asList(m.Persona["capabilities"]), provider, re, vars)
 	if err != nil {
 		return err
 	}
 	tools := asMap(m.Persona["tools"])
-	allow, deny := asList(tools["allow"]), asList(tools["deny"])
-	rules := make([]string, 0, len(allow)+len(deny))
-	for _, x := range append(allow, deny...) {
-		rules = append(rules, asString(x))
-	}
-	return CheckTools(rules, m.MCPServers)
+	rules := slices.Concat(stringList(tools["allow"]), stringList(tools["deny"]), m.Allow, m.Deny)
+	return CheckTools(rules, slices.Sorted(maps.Keys(m.MCPServers)))
 }
 
 // prompt renders the prompt items of m.

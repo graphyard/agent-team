@@ -5,7 +5,28 @@
   "additionalProperties": false,
   "properties": {
     "description": {"type": "string"},
-    "mcp_servers": {"type": "array", "items": {"type": "string"}},
+    "mcp_servers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["command"],
+        "additionalProperties": false,
+        "properties": {
+          "command": {"type": "string", "minLength": 1},
+          "args": {"type": "array", "items": {"type": "string"}},
+          "env": {"type": "object", "additionalProperties": {"type": "string"}}
+        }
+      }
+    },
+    "env": {"type": "object", "additionalProperties": {"type": "string"}},
+    "tools": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allow": {"type": "array", "items": {"type": "string"}},
+        "deny": {"type": "array", "items": {"type": "string"}}
+      }
+    },
     "claude": {
       "type": "object",
       "additionalProperties": false,

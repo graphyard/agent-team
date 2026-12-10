@@ -15,7 +15,7 @@
       "name": "ext",
       "git": "file://$GIT",
       "ref": "main",
-      "commit": "057ba4049b66b134d92e317aae49b25bea0865e2"
+      "commit": "3fe544f4b82253ceb7a36b226ab2eb013f41c3a2"
     }
   ],
   "members": {
@@ -107,7 +107,7 @@
       "outputs": {
         "herdr/config/herdr-core/templates/lead.md": "sha256:<varies>",
         "machines/local/lead/claude/mcp.json": "sha256:e93fc8db2b1bd77107fe6c758bca9545fa864cf7cce8ab93a7b2b93a1d566a7b",
-        "machines/local/lead/claude/settings.json": "sha256:1cb12499672ec36a339af1b437b8958c140e47d6f7a659fd396637a168d82b51",
+        "machines/local/lead/claude/settings.json": "sha256:6282d2a4eea62f87fcd2a019fd377ed964c3994e8b5f556742e483d6af00a05a",
         "machines/local/lead/claude/system-prompt.md": "sha256:<varies>",
         "machines/local/lead/launch": "sha256:<varies>"
       }
@@ -134,7 +134,7 @@
             "include": "$CACHE/core/0.1.0-2a303cf605c1983c/fragments/base.md"
           },
           {
-            "include": "$CACHE/libs/$KEY/057ba4049b66b134d92e317aae49b25bea0865e2/fragments/tester.md"
+            "include": "$CACHE/libs/$KEY/3fe544f4b82253ceb7a36b226ab2eb013f41c3a2/fragments/tester.md"
           }
         ],
         "provider": "claude",
@@ -160,7 +160,7 @@
         {
           "library": "ext",
           "path": "personas/tester.yaml",
-          "version": "057ba4049b66b134d92e317aae49b25bea0865e2",
+          "version": "3fe544f4b82253ceb7a36b226ab2eb013f41c3a2",
           "content_hash": "sha256:31e47501ef58790f67fd7ce14924d911f742b8802b26e27cecccca652b2470c5"
         },
         {
@@ -177,22 +177,22 @@
         {
           "library": "ext",
           "path": "fragments/tester.md",
-          "version": "057ba4049b66b134d92e317aae49b25bea0865e2",
+          "version": "3fe544f4b82253ceb7a36b226ab2eb013f41c3a2",
           "content_hash": "sha256:da52dc9e74c73369ad77ea440e0695ea91bc9d0fcc17acea4d6f81787f74337b"
         },
         {
           "library": "ext",
           "path": "capabilities/review.yaml",
-          "version": "057ba4049b66b134d92e317aae49b25bea0865e2",
-          "content_hash": "sha256:e21a2e104aa7d1f98ee3240904179e9b105386a87d371832ea3bc9733f9c7bcd"
+          "version": "3fe544f4b82253ceb7a36b226ab2eb013f41c3a2",
+          "content_hash": "sha256:00f34ad73617c28c330f0cd5cb475f835f1c301fa6b703ad8391e3bb92adff7b"
         }
       ],
       "outputs": {
         "herdr/config/herdr-core/templates/tester.md": "sha256:<varies>",
-        "machines/local/tester/claude/mcp.json": "sha256:e93fc8db2b1bd77107fe6c758bca9545fa864cf7cce8ab93a7b2b93a1d566a7b",
+        "machines/local/tester/claude/mcp.json": "sha256:<varies>",
         "machines/local/tester/claude/plugins/review/plugin.json": "sha256:c705daa09cc78f9cff460ae26cca85a451b7e554ca9f3ea8239cf01e04787e86",
         "machines/local/tester/claude/plugins/review/scripts/run.sh": "sha256:914c2af00a91392459c499b94b955b3334a860831f85bbf3c4cc644460f877b8",
-        "machines/local/tester/claude/settings.json": "sha256:1cb12499672ec36a339af1b437b8958c140e47d6f7a659fd396637a168d82b51",
+        "machines/local/tester/claude/settings.json": "sha256:763dc205f20e87d60e3b2b7cb1637c279e724e7155dfe637d4974231f810b5e8",
         "machines/local/tester/claude/system-prompt.md": "sha256:<varies>",
         "machines/local/tester/launch": "sha256:<varies>"
       }
