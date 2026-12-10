@@ -9,7 +9,7 @@
     {
       "name": "core",
       "version": "0.1.0",
-      "content_hash": "sha256:07bfd61ab0af183a8ced86ef00d57a6921c41c263a97325963b32d0d49181734"
+      "content_hash": "sha256:<core>"
     },
     {
       "name": "ext",
@@ -37,10 +37,10 @@
         "permission_mode": "manual",
         "prompt": [
           {
-            "include": "$CACHE/core/0.1.0-07bfd61ab0af183a-f2/fragments/base.md"
+            "include": "$CACHE/core/<core>/fragments/base.md"
           },
           {
-            "include": "$CACHE/core/0.1.0-07bfd61ab0af183a-f2/fragments/lead.md"
+            "include": "$CACHE/core/<core>/fragments/lead.md"
           },
           {
             "include": "$ROOT/extra.md"
@@ -78,6 +78,7 @@
         },
         "env": {
           "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+          "CODEGRAPH_NO_UPDATE_CHECK": "1",
           "DISABLE_AUTOUPDATER": "1",
           "GREETING": "it's here",
           "PYTHONDONTWRITEBYTECODE": "1",
@@ -87,7 +88,7 @@
         },
         "mcp_servers": {
           "codegraph": {
-            "command": "codegraph",
+            "command": "$CACHE/releases/codegraph/v1.0.0-linux-amd64/bin/codegraph",
             "args": [
               "serve",
               "--mcp",
@@ -145,24 +146,24 @@
           "library": "core",
           "path": "capabilities/plain-english.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:011bb4669eb454f3fae45bab1c0fe391d7338e51368069c3f77df0e5053efaff"
+          "content_hash": "sha256:4677f99f5d08012f5541fbce7bab4946878b3cdc6b010bb26d73e3f5a8d39ebc"
         },
         {
           "library": "core",
           "path": "capabilities/tokeneconomizer.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:5ad1e7857348d0e1436ed60dc7ad6895497024eef43af68110b3120a8284cb27"
+          "content_hash": "sha256:3d67c4fbad4e474fc469d95b8cb4b14979e2711ef6c3c914783e29ec5a32a167"
         },
         {
           "library": "core",
           "path": "capabilities/codegraph.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:04375df62132d606ec5141d9d557c6e1595c9b031cfcfe5ee046f1670768978e"
+          "content_hash": "sha256:dd8a0e06b9e6eddb32acfb38f691347a6a3fbe7aa8cae5fcf490f3f8e94ad5f9"
         }
       ],
       "outputs": {
         "herdr/config/herdr-core/templates/lead.md": "sha256:<varies>",
-        "machines/local/lead/claude/mcp.json": "sha256:c717aad82495e890d39541a42eae42e5d4932253b27434aa3bf82d0f70c9b69f",
+        "machines/local/lead/claude/mcp.json": "sha256:<varies>",
         "machines/local/lead/claude/settings.json": "sha256:db0e7e05220c5c3275386c631b6869a3041aa38bd25c21f370772403101a6f22",
         "machines/local/lead/claude/system-prompt.md": "sha256:<varies>",
         "machines/local/lead/launch": "sha256:<varies>"
@@ -187,7 +188,7 @@
         "permission_mode": "manual",
         "prompt": [
           {
-            "include": "$CACHE/core/0.1.0-07bfd61ab0af183a-f2/fragments/base.md"
+            "include": "$CACHE/core/<core>/fragments/base.md"
           },
           {
             "include": "$CACHE/libs/$KEY/3fe544f4b82253ceb7a36b226ab2eb013f41c3a2/fragments/tester.md"
@@ -227,6 +228,7 @@
         },
         "env": {
           "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+          "CODEGRAPH_NO_UPDATE_CHECK": "1",
           "DISABLE_AUTOUPDATER": "1",
           "PYTHONDONTWRITEBYTECODE": "1",
           "REVIEW_HOME": "$ROOT/.agent-team/sessions/golden/review",
@@ -236,7 +238,7 @@
         },
         "mcp_servers": {
           "codegraph": {
-            "command": "codegraph",
+            "command": "$CACHE/releases/codegraph/v1.0.0-linux-amd64/bin/codegraph",
             "args": [
               "serve",
               "--mcp",
@@ -296,19 +298,19 @@
           "library": "core",
           "path": "capabilities/plain-english.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:011bb4669eb454f3fae45bab1c0fe391d7338e51368069c3f77df0e5053efaff"
+          "content_hash": "sha256:4677f99f5d08012f5541fbce7bab4946878b3cdc6b010bb26d73e3f5a8d39ebc"
         },
         {
           "library": "core",
           "path": "capabilities/tokeneconomizer.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:5ad1e7857348d0e1436ed60dc7ad6895497024eef43af68110b3120a8284cb27"
+          "content_hash": "sha256:3d67c4fbad4e474fc469d95b8cb4b14979e2711ef6c3c914783e29ec5a32a167"
         },
         {
           "library": "core",
           "path": "capabilities/codegraph.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:04375df62132d606ec5141d9d557c6e1595c9b031cfcfe5ee046f1670768978e"
+          "content_hash": "sha256:dd8a0e06b9e6eddb32acfb38f691347a6a3fbe7aa8cae5fcf490f3f8e94ad5f9"
         }
       ],
       "outputs": {
@@ -320,11 +322,33 @@
       }
     }
   },
-  "sources": [],
+  "sources": [
+    {
+      "name": "codegraph",
+      "kind": "release",
+      "track": "releases",
+      "version": "v1.0.0",
+      "asset_sha256": "f4c286e2c0c2b67d4749232004c773cca30f421ed43d6e3af73ddeca833558b2"
+    },
+    {
+      "name": "plain-english",
+      "kind": "git",
+      "track": "releases",
+      "version": "v1.0.0",
+      "commit": "be0582261310208a594ed1b5662cb392a4b3399f"
+    },
+    {
+      "name": "tokeneconomizer",
+      "kind": "git",
+      "track": "releases",
+      "version": "v1.0.0",
+      "commit": "97e496321e25a3c06cfde15e84a63f00ca776857"
+    }
+  ],
   "plugins": {
-    "machines/local/plugins/core/plain-english": "sha256:10ee4e351c9c47f2f1f7fea3c4726c00a2c7c6f3194fdd090c60479c5c14cc10",
-    "machines/local/plugins/core/tokeneconomizer": "sha256:a609673225e2115f422894b43f3531ed723fe1c7b41456a0c8754aeff92d7aa1",
-    "machines/local/plugins/ext/review": "sha256:a663df9a4acf6ca5a18e67f2d8dc16123a75c395188d5b02595c3abfa2124eac"
+    "machines/local/plugins/ext/review": "sha256:a663df9a4acf6ca5a18e67f2d8dc16123a75c395188d5b02595c3abfa2124eac",
+    "machines/local/plugins/source/plain-english": "sha256:49e2c6dc85bfec503682073e9fda4da782528f3054e406ff953bad53ef22cac3",
+    "machines/local/plugins/source/tokeneconomizer": "sha256:5326b83d88867395085bd5c7b80720d882d0c55a1ab7e4aa21854c0e2ff9519c"
   },
   "trust_paths": [
     "$ROOT"

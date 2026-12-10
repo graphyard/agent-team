@@ -4,9 +4,11 @@
 package testutil
 
 import (
+	"crypto/sha1" //nolint:gosec // G505: git names objects by SHA-1
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -73,11 +75,23 @@ func GitSource(tb testing.TB, files map[string]string, tags ...string) string {
 // ReleaseServer starts an HTTP server for tests and returns its URL. It serves
 // releases[tag][asset] at /releases/download/<tag>/<asset>. It also serves, for
 // each tag, a file SHA256SUMS in the format of sha256sum, with one line for
-// each asset. Anything else gives 404. The server closes when the test ends.
+// each asset. It serves /info/refs with one line for each tag, as the dumb
+// HTTP protocol of git gives the refs, so that git ls-remote lists the tags;
+// the hash of a tag is the SHA-1 of its name. Anything else gives 404. The
+// server closes when the test ends.
 func ReleaseServer(tb testing.TB, releases map[string]map[string][]byte) string {
 	tb.Helper()
 
 	mux := http.NewServeMux()
+
+	var refs strings.Builder
+
+	for _, tag := range slices.Sorted(maps.Keys(releases)) {
+		sum := sha1.Sum([]byte(tag)) //nolint:gosec // G401: a name, not a secret
+		fmt.Fprintf(&refs, "%x\trefs/tags/%s\n", sum, tag)
+	}
+
+	mux.HandleFunc("/info/refs", serveBytes([]byte(refs.String())))
 
 	for tag, assets := range releases {
 		var sums strings.Builder

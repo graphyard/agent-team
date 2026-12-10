@@ -1,4 +1,31 @@
 name: core
-schema: 1
+schema: 2
 requires: {}
 core_tools: [plain-english, tokeneconomizer, codegraph]
+sources:
+  plain-english:
+    git: https://github.com/b1rdmania/claude-plain-english-skill.git
+    track: releases
+    min: v0.6.1
+    tested: v0.6.1
+    exclude: [.github/]
+  tokeneconomizer:
+    git: https://github.com/microsoft/TokenEconomizer.git
+    track: branch
+    tested: 747b8016538c13da7ba9d455b89e5e6595bf5294
+    path: plugin
+    add: [LICENSE]
+    exclude: [slash-commands/toolprune.md, slash-commands/untool.md]
+    patches: [patches/tokeneconomizer/toolprune-off.patch]
+  codegraph:
+    release: https://github.com/colbymchenry/codegraph
+    track: releases
+    min: v1.6.7
+    tested: v1.6.7
+    assets:
+      linux/amd64: codegraph-linux-x64.tar.gz
+      linux/arm64: codegraph-linux-arm64.tar.gz
+      darwin/amd64: codegraph-darwin-x64.tar.gz
+      darwin/arm64: codegraph-darwin-arm64.tar.gz
+    checksums: SHA256SUMS
+    strip: 1

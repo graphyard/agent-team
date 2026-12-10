@@ -3,7 +3,8 @@
 > **Status:** Partly implemented (S1).
 > Built: everything in this page except the items below.
 > Not yet: the time measurements of section 11. The test times the session
-> writing with the libraries already open, and no test times a cold fetch.
+> writing with the libraries already open. No test times a cold fetch of a
+> library or a source.
 
 Date: 2026-12-09. Approved.
 Research: [herdr baseline](10-research/10-herdr-baseline.md).
@@ -126,13 +127,17 @@ decision, 2026-12-09, [ADR 0001](90-decisions/0001-claude-isolation-for-team-mem
 
 ```text
 <library root>/
-  library.yaml            # name, schema version, requires, core_tools (core only)
+  library.yaml            # name, schema version, requires; core only: core_tools, sources
   personas/<name>.yaml
   teams/<name>.yaml
   fragments/**/*.md
   capabilities/<name>.yaml
   plugins/<name>/...      # Claude plugin folders, referenced by capabilities
+  patches/<source>/*.patch  # core only: the patches of the tool sources
 ```
+
+The core library holds no plugin folder. Its tools come from the
+[tool sources](25-tool-sources.md) that its `library.yaml` declares.
 
 The library name is how other files refer to it: `core:personas/reviewer`.
 
@@ -349,9 +354,11 @@ claude:
 description: Code search over a codegraph index of the repository.
 mcp_servers:
   codegraph:
-    command: codegraph
+    command: "{{source.codegraph}}/bin/codegraph"
     args: [serve, --mcp, --no-telemetry]
     always_load: true
+env:
+  CODEGRAPH_NO_UPDATE_CHECK: "1"
 tools:
   allow: [mcp__codegraph__codegraph_explore]
 ```
@@ -360,7 +367,7 @@ tools:
 # core library: capabilities/tokeneconomizer.yaml
 description: Repository facts from the environment, and a loop guard.
 claude:
-  plugins: [plugins/tokeneconomizer]
+  plugins: [source:tokeneconomizer]
 env:
   TOKENECONOMIZER_HOME: "{{team.state_dir}}/tokeneconomizer"
   TE_MICROSKILLS: envfacts
@@ -422,15 +429,20 @@ core `library.yaml` lists in `core_tools`.
 ```yaml
 # core library: library.yaml
 name: core
-schema: 1
+schema: 2
 core_tools: [plain-english, tokeneconomizer, codegraph]
+sources: { ... }   # see the tool sources design, section 6.1
 ```
 
-| Capability | What it is | Source |
+| Capability | What it is | Source (`tested` version) |
 |---|---|---|
-| `plain-english` | Plugin with the `plain-english` and `simple-english` skills | `github.com/b1rdmania/claude-plain-english-skill` v0.6.1, commit `1e1501e0e4da21d63b6611e2f258cf28c356a86c`, MIT |
-| `tokeneconomizer` | Plugin of hooks: repository facts, a loop guard | `github.com/microsoft/TokenEconomizer` 0.1.0, commit `747b8016538c13da7ba9d455b89e5e6595bf5294`, MIT |
-| `codegraph` | MCP server `codegraph serve --mcp --no-telemetry` | the `codegraph` command on the machine |
+| `plain-english` | Plugin with the `plain-english` and `simple-english` skills | git source `github.com/b1rdmania/claude-plain-english-skill`, tag `v0.6.1`, MIT |
+| `tokeneconomizer` | Plugin of hooks: repository facts, a loop guard | git source `github.com/microsoft/TokenEconomizer`, branch, commit `747b8016538c13da7ba9d455b89e5e6595bf5294`, MIT |
+| `codegraph` | MCP server `codegraph serve --mcp --no-telemetry` | release source `github.com/colbymchenry/codegraph`, `v1.6.7`, MIT |
+
+The [tool sources](25-tool-sources.md) design gives the format of the
+sources, how `lock` and `update` choose their versions, and how the cache
+prepares them.
 
 - Only a library named `core` can list `core_tools`. Each name is a
   capability of the core library.
@@ -463,47 +475,39 @@ core_tools: [plain-english, tokeneconomizer, codegraph]
   also read. `PYTHONDONTWRITEBYTECODE: "1"` keeps Python from writing
   `__pycache__` into the plugin copy. It needs `python3`.
 - plain-english gives skills only. No output style is set.
-- codegraph needs the `codegraph` command and a `.codegraph/` index in the
-  repository. The build checks neither (section 4). `always_load` keeps its
-  tools from being deferred. codegraph writes its own state
-  (`~/.codegraph/update-check.json`) and keeps the repository's
-  `.codegraph/` index in sync; this is accepted.
-- The plugins are copied into `library/plugins/<name>/` at those commits,
-  with their licence files. The TokenEconomizer plugin is the upstream
-  `plugin/` folder with symbolic links followed, and the root `LICENSE`
-  added. Its slash commands `toolprune` and `untool` are left out, because
-  upstream `te toolprune apply` writes the repository's
-  `.claude/settings.local.json` whatever `TE_TOOLPRUNE` says. The copy of
-  `cli.py` is patched so that `te toolprune apply` and `te toolprune
-  restore` exit non-zero and write nothing when tool pruning is off; an
-  agent can run `te` from Bash. A test runs both commands with the member
-  env and checks that the repository's settings file does not change.
-  `library/plugins/SOURCES.md` records the repository, version, commit and
-  licence of each, each change to upstream, the file count and the file
-  list. A test checks that the file list of each plugin is the list of its
-  embedded files, and that `SOURCES.md` records each embedded plugin.
-  `SOURCES.md` is not embedded. To update one, copy the new version and
-  release agent-team. Windows launchers are out of scope. The README of
-  agent-team names the third-party code in the binary.
-- The files that are `100755` upstream (`scripts/te`, `scripts/te-hook`
-  and the `scripts/*.sh` of plain-english) start with `#!`, so the core
-  cache writes them as `0755` and the session copy keeps that mode. A test
-  checks each of them in the core cache and in the session folder. The
-  rule also makes `lib/tokeneconomizer/pricing.py` and
-  `lib/tokeneconomizer/plugin/repomap_gen.py` executable, which are `0644`
-  upstream. They start with `#!`, and the extra mode does no harm.
-- A test runs the SessionStart hook of TokenEconomizer from a session copy,
-  with the env of a member. It checks that the hook writes its state files
-  into `TOKENECONOMIZER_HOME` and nothing into the plugin folder. A hook
-  that cannot import its package also prints `{}` and exits 0, so only the
-  state files show that it works. The test fails when `python3` is
-  missing.
-- `make mdlint` and the link checker skip the plugin copies, but not
-  `SOURCES.md`. The doc tests and the licence header check do not reach
-  them.
-- `.gitattributes` sets `-text` on `library/plugins/**`, so that git
-  converts no line ending in a plugin copy, and a test checks the attribute
-  of each embedded plugin file.
+- codegraph needs a `.codegraph/` index in the repository. The build does
+  not check it (section 4). Members run the codegraph of the locked release
+  from the cache, `{{source.codegraph}}/bin/codegraph`, not a `codegraph`
+  on the `PATH`. `always_load` keeps its tools from being deferred.
+  `CODEGRAPH_NO_UPDATE_CHECK: "1"` stops its update check and its advice
+  to run `codegraph upgrade`. codegraph keeps the repository's `.codegraph/`
+  index in sync and writes shared state in `~/.codegraph/`; this is
+  accepted. A user's own codegraph uses the same index and state (tool
+  sources design, section 10).
+- The TokenEconomizer plugin is the upstream `plugin/` folder with symbolic
+  links followed, and the root `LICENSE` added. Its slash commands
+  `toolprune` and `untool` are left out, because upstream `te toolprune
+  apply` writes the repository's `.claude/settings.local.json` whatever
+  `TE_TOOLPRUNE` says. The patch
+  `patches/tokeneconomizer/toolprune-off.patch` changes `cli.py` so that `te
+  toolprune apply` and `te toolprune restore` exit non-zero and write
+  nothing when tool pruning is off; an agent can run `te` from Bash.
+  plain-english leaves out the `.github/` folder of its repository. Windows
+  launchers are out of scope. The README of agent-team names the sources,
+  their licences and the patch. The binary holds no third-party code.
+- The prepared copy of a git source gives each file the mode of git
+  (`0755` or `0644`), and the session copy keeps that mode.
+- `make sources-check` checks the real sources (section 12). It runs the
+  SessionStart hook of TokenEconomizer with the env of a member, and checks
+  that the hook writes its state files into `TOKENECONOMIZER_HOME` and
+  nothing into the plugin folder or `HOME`. A hook that cannot import its
+  package also prints `{}` and exits 0, so only the state files show that
+  it works. It runs `te toolprune apply` and `te toolprune restore` with
+  the member env, and checks that they refuse and that the repository's
+  settings file does not change. It checks the modes of the scripts, that
+  no slash command runs `te toolprune apply`, and `codegraph --version`.
+- `.gitattributes` sets `-text` on `library/patches/**`, so that git
+  converts no line ending in a patch file.
 - `.gitignore` lists `__pycache__/`, `*.pyc` and `.DS_Store`, and a test
   checks that the embedded core holds none of them, so that one version of
   agent-team has one core hash.
@@ -778,7 +782,9 @@ The `bin/agent-team` Bash launcher (herdr v1) was removed.
 ## 11. Performance
 
 Target: `build` under 200 ms for a five-member team when the cache is warm.
-Cold fetches run in parallel. Measure both in tests. The build copies each
+Cold fetches run in parallel. Measure both in tests. A cold cache also
+downloads the codegraph release (about 300 MB unpacked, once for each
+version). The build copies each
 plugin folder once for each machine, not once for each member, to keep this
 target with the core plugins.
 
@@ -801,6 +807,15 @@ its own `go test` run after the other tests. Tests that run at the same time
   from the lock file, `lock` keeping unchanged entries, `update` moving
   only the named libraries, a newer schema version, and the branch-ref
   warning.
+- No test of `make test` uses the network. The tests that lock or build
+  the core team use a fixture core: the files of the embedded core, with
+  each source replaced by a local git repository or a local release server
+  of the same name.
+- `make sources-check` (build tag `sourcescheck`) fetches and prepares each
+  real source of the core at its `tested` version and at the newest version
+  of its track, and runs the checks of section 7.7. A failure at `tested`
+  fails the target; a failure at the newest version is a `warning:` line.
+  It needs the network, git and `python3`. CI runs it once a day.
 - An integration test, skipped when `hc` or `claude` is missing, that
   builds a one-member team, starts a scratch core with the generated
   config (`HC_SESSION` and scratch XDG folders, as in the spikes), runs the
@@ -818,8 +833,16 @@ its own `go test` run after the other tests. Tests that run at the same time
   one minute until no process has that `TOKENECONOMIZER_HOME`. If they do
   not end, the isolation test keeps its folder, and the team core test,
   whose state folder is in its temporary project, fails.
-- The live tests also need `codegraph` and `python3` on `PATH`. They do not
-  skip without them: a member without a working core tool fails the test.
+- The live tests lock the embedded core, so they fetch the real sources at
+  their `tested` versions and need the network. The isolation test checks
+  that the codegraph MCP server is connected, runs from the cache, and gets
+  `CODEGRAPH_NO_UPDATE_CHECK=1`. The live tests also need `python3` on
+  `PATH`. They do not skip without it: a member without a working core tool
+  fails the test.
+- A live test, skipped when `codegraph` is not on `PATH`, indexes a new
+  repository with that codegraph and reads the index with the codegraph of
+  the cache. Both run with a new `HOME`. It logs what each one wrote (tool
+  sources design, section 10).
 
 ## 13. Left to the builder
 

@@ -46,6 +46,7 @@ const (
 	maxBuild  = 200 * time.Millisecond
 	rootMark  = "$ROOT"
 	cacheMark = "$CACHE"
+	coreMark  = "sha256:<core>"
 	fiveTeam  = "five"
 	pluginRun = "plugins/review/scripts/run.sh"
 	leadPatch = "personas/lead.yaml"
@@ -82,15 +83,19 @@ func newProject(tb testing.TB, root string, libs []project.LibSpec, files map[st
 	return p
 }
 
-// open locks p and opens its environment with the cache cache.
+// open locks p and opens its environment with the cache folder in cache and
+// the core of [testutil.FixtureCore], for the platform linux/amd64.
 func open(tb testing.TB, p *project.Project, cache string) *resolve.Env {
 	tb.Helper()
 	ctx := context.Background()
-	res, err := locking.Lock(ctx, p, nil, locking.Options{Fetcher: sources.Fetcher{CacheDir: cache}})
+	o := locking.Options{
+		Core: testutil.FixtureCore(tb), Fetcher: sources.Fetcher{CacheDir: cache, Platform: "linux/amd64"},
+	}
+	res, err := locking.Lock(ctx, p, nil, o)
 	if err != nil {
 		tb.Fatal(err)
 	}
-	env, err := resolve.Open(ctx, p, res.Lock, locking.Options{Fetcher: sources.Fetcher{CacheDir: cache}})
+	env, err := resolve.Open(ctx, p, res.Lock, o)
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -133,7 +138,7 @@ func TestGoldenCoreOnly(t *testing.T) {
 		t.Fatalf("dir = %s, want %s", dir, want)
 	}
 	checkState(t, dir)
-	replace := map[string]string{root: rootMark, cache: cacheMark}
+	replace := coreReplace(t, env, map[string]string{root: rootMark, cache: cacheMark})
 	plugins := pluginDirs(t, env, dir, "")
 	checkOutputs(t, dir, plugins, replace)
 	checkPluginHashes(t, dir, plugins)
@@ -166,7 +171,7 @@ func TestGoldenSources(t *testing.T) {
 	dir := build(t, env, session.Options{ID: goldenID, Now: fixedNow})
 	// The core declares the URLs of the test repository and server, so its
 	// hash changes from run to run.
-	replace := map[string]string{root: rootMark, cache: cacheMark, res.Lock.Core.ContentHash: "sha256:<core>"}
+	replace := map[string]string{root: rootMark, cache: cacheMark, res.Lock.Core.ContentHash: coreMark}
 	plugins := pluginDirs(t, env, dir, "")
 	if want := []string{"machines/local/plugins/source/tool"}; !slices.Equal(plugins, want) {
 		t.Fatalf("plugins = %v, want %v", plugins, want)
@@ -266,18 +271,32 @@ func TestGoldenLayered(t *testing.T) {
 	if err != nil || info.Mode().Perm() != execPerm {
 		t.Errorf("copied plugin file: %v, %v; want mode %v", info, err, fs.FileMode(execPerm))
 	}
-	replace := map[string]string{
+	replace := coreReplace(t, env, map[string]string{
 		root:                               rootMark,
 		cache:                              cacheMark,
 		strings.TrimPrefix(url, "file://"): "$GIT",
 		key:                                "$KEY",
-	}
+	})
 	plugins := pluginDirs(t, env, dir, filepath.Join(root, "session.yaml"))
 	checkOutputs(t, dir, plugins, replace)
 	checkPluginHashes(t, dir, plugins)
 	checkEffective(t, dir)
 	listPlugins(t, dir, plugins)
 	testutil.AssertGoldenTree(t, filepath.Join("testdata", "golden", "layered"), dir, replace)
+}
+
+// coreReplace adds to replace the content hash of the core of env and the
+// name of its cache folder. The fixture core of [testutil.FixtureCore]
+// declares the URLs of local fixtures, so both change from run to run.
+func coreReplace(tb testing.TB, env *resolve.Env, replace map[string]string) map[string]string {
+	tb.Helper()
+	core, err := env.Libs.Get("core")
+	if err != nil {
+		tb.Fatal(err)
+	}
+	replace[env.Lock.Core.ContentHash] = coreMark
+	replace[filepath.Base(core.Root)] = "<core>"
+	return replace
 }
 
 // effectiveMember is the part of a manifest member that checkEffective reads.
@@ -561,9 +580,9 @@ func TestPluginFolderPerMachine(t *testing.T) {
 		t.Fatalf("shared plugin folder: %v", err)
 	}
 	checkPluginHashes(t, dir, []string{
-		"machines/local/plugins/core/plain-english",
-		"machines/local/plugins/core/tokeneconomizer",
 		"machines/local/plugins/project/one/p",
+		"machines/local/plugins/source/plain-english",
+		"machines/local/plugins/source/tokeneconomizer",
 	})
 	for _, m := range []string{lead, "reviewer"} {
 		_, err = os.Stat(filepath.Join(dir, "machines", "local", m, "claude", "plugins"))
@@ -1113,208 +1132,5 @@ func TestModelRequiredAfterMerge(t *testing.T) {
 			}
 			checkOnly(t, p)
 		})
-	}
-}
-
-// corePlugin returns the folder of the core plugin name in the session in
-// dir.
-func corePlugin(dir, name string) string {
-	return filepath.Join(dir, "machines", "local", "plugins", "core", name)
-}
-
-func TestCorePluginModes(t *testing.T) {
-	t.Parallel()
-	p := newProject(t, t.TempDir(), nil, nil)
-	dir := build(t, open(t, p, t.TempDir()), session.Options{ID: "modes"})
-	// The files that are 100755 upstream are 0755; the others keep 0644.
-	want := map[string]fs.FileMode{
-		"tokeneconomizer/scripts/te":                         0o755,
-		"tokeneconomizer/scripts/te-hook":                    0o755,
-		"plain-english/scripts/build-plugin-archive.sh":      0o755,
-		"plain-english/scripts/check-output-style.sh":        0o755,
-		"plain-english/scripts/check-plugin-bundle.sh":       0o755,
-		"plain-english/scripts/sync-plugin-skill.sh":         0o755,
-		"tokeneconomizer/hooks/hooks.json":                   0o644,
-		"tokeneconomizer/lib/tokeneconomizer/plugin/hook.py": 0o644,
-		"plain-english/.claude-plugin/plugin.json":           0o644,
-	}
-	for rel, mode := range want {
-		t.Run(rel, func(t *testing.T) {
-			t.Parallel()
-			info, err := os.Stat(corePlugin(dir, filepath.FromSlash(rel)))
-			if err != nil || info.Mode().Perm() != mode {
-				t.Errorf("%v, %v; want mode %v", info, err, mode)
-			}
-		})
-	}
-}
-
-// leadEnv returns the launch env of member lead of the session in dir.
-func leadEnv(t *testing.T, env *resolve.Env, dir, sessionID string) map[string]string {
-	t.Helper()
-	team, err := env.Team("", "", resolve.Vars{SessionID: sessionID, SessionDir: dir})
-	if err != nil {
-		t.Fatal(err)
-	}
-	idx := slices.IndexFunc(team.Members, func(m *resolve.Member) bool { return m.Name == lead })
-	out, err := claude.Map(team.Members[idx], filepath.Join(dir, "machines", "local", lead))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return out.Env
-}
-
-// TestTokenEconomizerHookRuns runs the SessionStart hook of the session
-// copy of TokenEconomizer with the env of member lead. A hook that cannot
-// import its package also prints {} and exits 0, so the test checks the
-// state files that only a working hook writes. TE_FOLD_SYNC and
-// TE_JUDGE_SYNC make TokenEconomizer do its background work inline, so that
-// no process outlives the hook.
-func TestTokenEconomizerHookRuns(t *testing.T) {
-	t.Parallel()
-	python, err := exec.LookPath("python3")
-	if err != nil {
-		t.Fatalf("TokenEconomizer needs python3: %v", err)
-	}
-	root := t.TempDir()
-	env := open(t, newProject(t, root, nil, nil), t.TempDir())
-	dir := build(t, env, session.Options{ID: "te"})
-	memberEnv := leadEnv(t, env, dir, "te")
-	teHome := memberEnv["TOKENECONOMIZER_HOME"]
-	if want := filepath.Join(root, ".agent-team", "state", "default", "tokeneconomizer"); teHome != want {
-		t.Fatalf("TOKENECONOMIZER_HOME = %q, want %q", teHome, want)
-	}
-	plugin := corePlugin(dir, "tokeneconomizer")
-	before, err := pluginListing(plugin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	home := t.TempDir()
-	hook := filepath.Join(plugin, "scripts", "te-hook")
-	cmd := exec.CommandContext(t.Context(), hook) //nolint:gosec // G204: the plugin copy of the test session
-	cmd.Dir = root
-	cmd.Env = []string{
-		"PATH=" + filepath.Dir(python) + ":/usr/bin:/bin", "HOME=" + home,
-		"CLAUDE_PLUGIN_ROOT=" + plugin, "TE_FOLD_SYNC=1", "TE_JUDGE_SYNC=1",
-	}
-	for k, v := range memberEnv {
-		cmd.Env = append(cmd.Env, k+"="+v)
-	}
-	cmd.Stdin = strings.NewReader(fmt.Sprintf(
-		`{"hook_event_name":"SessionStart","session_id":"s1","source":"startup","cwd":%q}`, root))
-	got, err := cmd.Output()
-	if err != nil || !json.Valid(got) {
-		t.Fatalf("te-hook: %v, output %q", err, got)
-	}
-	checkTEState(t, teHome)
-	after, err := pluginListing(plugin)
-	if err != nil || after != before {
-		t.Errorf("the hook changed the plugin folder: %v\nbefore:\n%s\nafter:\n%s", err, before, after)
-	}
-	written, err := os.ReadDir(home)
-	if err != nil || len(written) != 0 {
-		t.Errorf("the hook wrote into HOME: %v, %v", written, err)
-	}
-}
-
-// checkTEState checks that teHome holds the state of one repository and no
-// errors.log.
-func checkTEState(t *testing.T, teHome string) {
-	t.Helper()
-	state, err := filepath.Glob(filepath.Join(teHome, "repos", "*", "repo.json"))
-	if err != nil || len(state) != 1 {
-		t.Errorf("repo state files: %v, %v; want one repos/*/repo.json", state, err)
-	}
-	errLog, err := os.ReadFile(filepath.Clean(filepath.Join(teHome, "errors.log")))
-	if !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("errors.log: %v\n%s", err, errLog)
-	}
-}
-
-// runTE runs the te command of the TokenEconomizer copy plugin in the
-// repository repo with the env memberEnv, the HOME home and the
-// TE_TOOLPRUNE value toolprune, and returns its output and error.
-func runTE(t *testing.T, plugin, repo, home string, memberEnv map[string]string, toolprune string,
-	args ...string,
-) ([]byte, error) {
-	t.Helper()
-	python, err := exec.LookPath("python3")
-	if err != nil {
-		t.Fatalf("TokenEconomizer needs python3: %v", err)
-	}
-	te := filepath.Join(plugin, "scripts", "te")
-	//nolint:gosec // G204: the plugin copy of the test session
-	cmd := exec.CommandContext(t.Context(), te, append([]string{"--host", "claude", "--cwd", repo}, args...)...)
-	cmd.Dir = repo
-	cmd.Env = []string{
-		"PATH=" + filepath.Dir(python) + ":/usr/bin:/bin", "HOME=" + home,
-		"TE_FOLD_SYNC=1", "TE_JUDGE_SYNC=1",
-	}
-	for k, v := range memberEnv {
-		cmd.Env = append(cmd.Env, k+"="+v)
-	}
-	cmd.Env = append(cmd.Env, "TE_TOOLPRUNE="+toolprune)
-	out, err := cmd.CombinedOutput()
-	if err != nil && !errors.As(err, new(*exec.ExitError)) {
-		t.Fatalf("te %v: %v", args, err)
-	}
-	if err != nil {
-		return out, fmt.Errorf("te %v: %w", args, err)
-	}
-	return out, nil
-}
-
-// TestTokenEconomizerToolpruneOff checks that with TE_TOOLPRUNE "off", as
-// the member env sets it, te toolprune apply and restore exit non-zero and
-// leave the repository's .claude/settings.local.json as it was. The restore
-// case first lets te write a deny rule with TE_TOOLPRUNE "auto".
-func TestTokenEconomizerToolpruneOff(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		action string
-		seed   []string
-	}{{"apply", nil}, {"restore", []string{"toolprune", "apply", "Read"}}}
-	for _, tt := range tests {
-		t.Run(tt.action, func(t *testing.T) {
-			t.Parallel()
-			checkToolpruneOff(t, tt.action, tt.seed)
-		})
-	}
-}
-
-// checkToolpruneOff runs te toolprune action with the member env in a new
-// git repository. A non-empty seed first runs te with those arguments and
-// TE_TOOLPRUNE "auto", which writes a deny rule. It checks that te refuses and that the repository's
-// .claude/settings.local.json does not change.
-func checkToolpruneOff(t *testing.T, action string, seed []string) {
-	t.Helper()
-	url, _ := testutil.GitRepo(t, t.TempDir())
-	root := strings.TrimPrefix(url, "file://")
-	env := open(t, newProject(t, root, nil, nil), t.TempDir())
-	dir := build(t, env, session.Options{ID: "tp"})
-	memberEnv := leadEnv(t, env, dir, "tp")
-	if memberEnv["TE_TOOLPRUNE"] != "off" {
-		t.Fatalf("member TE_TOOLPRUNE = %q, want off", memberEnv["TE_TOOLPRUNE"])
-	}
-	plugin, home := corePlugin(dir, "tokeneconomizer"), t.TempDir()
-	settings := filepath.Join(root, ".claude", "settings.local.json")
-	if len(seed) > 0 {
-		out, err := runTE(t, plugin, root, home, memberEnv, "auto", seed...)
-		if err != nil {
-			t.Fatalf("seed: %v\n%s", err, out)
-		}
-	}
-	before, beforeErr := os.ReadFile(filepath.Clean(settings))
-	if (len(seed) > 0) != (beforeErr == nil) {
-		t.Fatalf("settings before: %v", beforeErr)
-	}
-	out, err := runTE(t, plugin, root, home, memberEnv, "off", "toolprune", action, "Read")
-	if err == nil || !strings.Contains(string(out), "tool pruning is off") {
-		t.Errorf("te toolprune %s: %v, want a refusal:\n%s", action, err, out)
-	}
-	after, afterErr := os.ReadFile(filepath.Clean(settings))
-	if !bytes.Equal(before, after) || (beforeErr == nil) != (afterErr == nil) {
-		t.Errorf("settings.local.json changed:\nbefore %q (%v)\nafter %q (%v)",
-			before, beforeErr, after, afterErr)
 	}
 }

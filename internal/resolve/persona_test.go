@@ -496,8 +496,8 @@ func TestCapabilityLookupOrder(t *testing.T) {
 			}
 			// The plugins of the core tools come after those of the persona.
 			want := slices.Clone(tt.plugins)
-			for _, p := range []string{"plugins/plain-english", "plugins/tokeneconomizer"} {
-				want = append(want, resolve.Plugin{Library: libCore, Path: p, Abs: f.core + "/" + p})
+			for _, name := range []string{"plain-english", "tokeneconomizer"} {
+				want = append(want, resolve.Plugin{Library: "source", Path: name, Abs: f.env.Sources[name]})
 			}
 			if got := member(t, team, lead).Plugins; !reflect.DeepEqual(got, want) {
 				t.Errorf("Plugins = %v, want %v", got, want)
