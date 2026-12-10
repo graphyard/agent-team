@@ -1,19 +1,19 @@
 {
   "floor": 80,
   "tolerance": 0.1,
-  "total": 95.3,
+  "total": 95.4,
   "packages": {
     "cmd/agent-team": 94.7,
     "internal/claude": 95.7,
-    "internal/gitcache": 95.9,
+    "internal/gitcache": 96,
     "internal/herdr": 94.1,
     "internal/library": 92.8,
-    "internal/locking": 98.7,
+    "internal/locking": 98.8,
     "internal/merge": 100,
     "internal/project": 95.2,
     "internal/resolve": 95.3,
     "internal/schema": 85.4,
     "internal/session": 94.7,
-    "internal/sources": 96.1
+    "internal/sources": 96.5
   }
 }

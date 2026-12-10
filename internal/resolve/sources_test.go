@@ -207,6 +207,14 @@ func TestReleaseSourcePlugin(t *testing.T) {
 	}
 }
 
+func TestReleasePluginErrorNil(t *testing.T) {
+	t.Parallel()
+	var e *resolve.ReleasePluginError
+	if got := e.Error(); got != resolve.ErrReleasePlugin.Error() {
+		t.Fatalf("nil Error() = %q, want %q", got, resolve.ErrReleasePlugin.Error())
+	}
+}
+
 func TestUnknownSourceVariable(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

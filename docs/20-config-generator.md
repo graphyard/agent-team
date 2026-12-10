@@ -556,8 +556,9 @@ Rules:
   A capability can use only the sources of its own library. A persona and
   its prompt can use every source of the core library. A variable name
   starts with a lowercase letter and has only lowercase letters, digits,
-  `_`, `.` and `-`, for example `{{source.plain-english}}`. Other text in
-  double braces, such as `{{ .Foo }}`, stays as it is. An unknown
+  `_` and `.`. Only the source name in `source.<name>` can also have `-`,
+  for example `{{source.plain-english}}`. Other text in double braces,
+  such as `{{ .Foo }}` or `{{issue-number}}`, stays as it is. An unknown
   variable is a build error. `explain` and `validate` write no session, so they show
   `{{session.id}}` and `{{session.dir}}` as these placeholders. They show
   `{{source.<name>}}` as its path in the cache, also when the source is not
@@ -755,7 +756,7 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 |---|---|
 | `agent-team lock` | Resolves new or changed library refs (and a changed core) to commits, checks `requires:`, resolves and prepares new or changed tool sources, and writes `agent-team.lock`. Locked entries that did not change are kept. |
 | `agent-team update [name...]` | A name is a library or a tool source. Re-resolves the named libraries and moves the named sources that are not pinned to their newest version (all if none), prepares each moved source, writes the lock file, prints one line for each moved source, then validates every team. If a step fails before the write, it writes no lock file. |
-| `agent-team fetch` | Makes sure each locked commit is in the cache, and prepares each locked tool source. Fetches in parallel. |
+| `agent-team fetch` | Checks that the lock file is current, as `build` does, then makes sure each locked commit is in the cache, and prepares each locked tool source. Fetches in parallel. A stale lock file fails, and nothing is fetched. |
 | `agent-team validate [--team T]` | Merges and checks the schema without writing a session |
 | `agent-team build [--team T] [--session-file F] [--id ID]` | `fetch`, then writes the session folder and prints its path |
 | `agent-team explain [--team T] --member M` | Prints the merged persona, then its effective configuration (section 9.4), then the files that contributed to it |

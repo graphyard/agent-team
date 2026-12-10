@@ -6,6 +6,7 @@ package sources
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // ErrPatchPath matches the [*PatchPathError] that [Spec.PrepareHash] returns.
@@ -29,3 +30,28 @@ func (e *PatchPathError) Error() string {
 
 // Unwrap returns [ErrPatchPath].
 func (*PatchPathError) Unwrap() error { return ErrPatchPath }
+
+// ErrIncompleteRelease matches an [*IncompleteReleaseError].
+var ErrIncompleteRelease = errors.New("no complete release")
+
+// IncompleteReleaseError reports that [Fetcher.Newest] found no complete
+// release in the newest release tags that it tried. A release is not complete
+// when its checksum file is missing or has no line for a platform. It matches
+// [ErrIncompleteRelease]. An *IncompleteReleaseError is safe for concurrent
+// reads.
+type IncompleteReleaseError struct {
+	Source   string   // Source is the name of the source.
+	Versions []string // Versions lists the tags that were tried, newest first.
+}
+
+// Error returns "<source>: no complete release in <version>, <version>, ...".
+func (e *IncompleteReleaseError) Error() string {
+	if e == nil {
+		return ErrIncompleteRelease.Error()
+	}
+
+	return fmt.Sprintf("%s: no complete release in %s", e.Source, strings.Join(e.Versions, ", "))
+}
+
+// Unwrap returns [ErrIncompleteRelease].
+func (*IncompleteReleaseError) Unwrap() error { return ErrIncompleteRelease }

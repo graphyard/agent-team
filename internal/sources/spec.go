@@ -106,10 +106,13 @@ type specDoc struct {
 // ParseSpecs reads the value of the "sources" key of a library.yaml that
 // passed schema validation. It sets Track to [TrackReleases] where the
 // declaration has none. A nil or empty doc gives a nil map. A tested version
-// below min returns a [*schema.ValidationError] that matches
+// below min, and a path or an add entry that is not a relative slash path
+// inside the repository (see [fs.ValidPath]; a backslash and an add entry "."
+// also fail), return a [*schema.ValidationError] that matches
 // [schema.ErrInvalid]. Its File is empty and its Path is "/<name>/tested",
-// relative to the sources map; the caller adds the file and the prefix. The
-// first error is the one of the first name in sorted order. The result shares nothing with doc. Safe for
+// "/<name>/path" or "/<name>/add/<index>", relative to the sources map; the
+// caller adds the file and the prefix. The first error is the one of the
+// first name in sorted order. The result shares nothing with doc. Safe for
 // concurrent use.
 func ParseSpecs(doc map[string]any) (map[string]Spec, error) {
 	raw, err := json.Marshal(doc)
@@ -138,12 +141,38 @@ func ParseSpecs(doc map[string]any) (map[string]Spec, error) {
 				Message: fmt.Sprintf("tested %s is below min %s", s.Tested, s.Min),
 			}
 		}
+		err = checkPaths(&s)
+		if err != nil {
+			return nil, err
+		}
 		if out == nil {
 			out = make(map[string]Spec, len(docs))
 		}
 		out[name] = s
 	}
 	return out, nil
+}
+
+// checkPaths returns a [*schema.ValidationError] for the first path or add
+// entry of s that is not a relative slash path inside the repository.
+func checkPaths(s *Spec) error {
+	bad := func(p string) bool { return !fs.ValidPath(p) || strings.Contains(p, `\`) }
+	if s.Path != "" && bad(s.Path) {
+		return pathError("/"+s.Name+"/path", "path", s.Path)
+	}
+	for i, a := range s.Add {
+		if a == "." || bad(a) {
+			return pathError("/"+s.Name+"/add/"+strconv.Itoa(i), "add", a)
+		}
+	}
+	return nil
+}
+
+// pathError returns the [*schema.ValidationError] of the bad entry p of the
+// field key at the JSON pointer ptr.
+func pathError(ptr, key, p string) error {
+	msg := key + " " + p + " is not a relative slash path inside the repository"
+	return &schema.ValidationError{Path: ptr, Message: msg}
 }
 
 func vPrefix(v string) string {

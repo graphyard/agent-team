@@ -622,18 +622,15 @@ func sessionFiles(t *testing.T, dir string) []string {
 	return files
 }
 
-// stub writes a claude stub into a new folder and returns the folder. The
-// stub prints each argument on its own line, then the values of
-// XDG_CONFIG_HOME, XDG_STATE_HOME, DISABLE_AUTOUPDATER and GREETING.
+// stub returns the folder of the claude stub testdata/stub/claude. The stub
+// prints each argument on its own line, then the values of XDG_CONFIG_HOME,
+// XDG_STATE_HOME, DISABLE_AUTOUPDATER and GREETING. It is a committed file,
+// not one that the test writes: a test that writes an executable and runs it
+// races with the forks of parallel tests, which can hold the file open for
+// writing, and the run then fails with ETXTBSY.
 func stub(t *testing.T) string {
 	t.Helper()
-	bin := t.TempDir()
-	script := "#!/bin/sh\nprintf '%s\\n' \"$@\"\n" +
-		"printf 'XDG_CONFIG_HOME=%s\\n' \"${XDG_CONFIG_HOME-unset}\"\n" +
-		"printf 'XDG_STATE_HOME=%s\\n' \"${XDG_STATE_HOME-unset}\"\n" +
-		"printf 'DISABLE_AUTOUPDATER=%s\\n' \"$DISABLE_AUTOUPDATER\"\n" +
-		"printf 'GREETING=%s\\n' \"${GREETING-unset}\"\n"
-	err := os.WriteFile(filepath.Join(bin, "claude"), []byte(script), execPerm)
+	bin, err := filepath.Abs(filepath.Join("testdata", "stub"))
 	if err != nil {
 		t.Fatal(err)
 	}

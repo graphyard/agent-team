@@ -18,6 +18,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -43,6 +44,9 @@ const (
 	patchFile = "patches/tool.patch"
 	mainRef   = "main"
 	libFile   = "library.yaml"
+	moveRel   = "rel v1.0.0 → v1.1.0"
+	moveTool  = "tool v1.0.0 → v1.2.0"
+	warnTE    = "warning: te: track branch; agent-team update will move it"
 )
 
 // addPatch is a patch that adds the file NEW with the given line. It applies
@@ -387,9 +391,9 @@ func TestUpdateSources(t *testing.T) {
 	old := f.lock(t, pins(), nil).Lock
 	res := f.update(t, pins(), old)
 	want := []string{
-		"rel v1.0.0 → v1.1.0",
+		moveRel,
 		"te " + f.teFirst[:7] + " → " + f.teHead[:7] + " (branch)",
-		"tool v1.0.0 → v1.2.0",
+		moveTool,
 	}
 	if !reflect.DeepEqual(res.Moves, want) {
 		t.Fatalf("moves\n got %q\nwant %q", res.Moves, want)
@@ -416,7 +420,7 @@ func TestUpdateSources(t *testing.T) {
 		t.Parallel()
 		p := pins(srcTool, v110)
 		got := f.update(t, p, f.lock(t, p, nil).Lock)
-		want := []string{"rel v1.0.0 → v1.1.0", "te " + f.teFirst[:7] + " → " + f.teHead[:7] + " (branch)"}
+		want := []string{moveRel, "te " + f.teFirst[:7] + " → " + f.teHead[:7] + " (branch)"}
 		if !reflect.DeepEqual(got.Moves, want) || source(t, got.Lock, srcTool).Version != v110 {
 			t.Fatalf("moves %q, tool %+v", got.Moves, source(t, got.Lock, srcTool))
 		}
@@ -452,12 +456,88 @@ func TestUpdateMissingAsset(t *testing.T) {
 	old := f.lock(t, pins(), nil).Lock
 	gitIn(t, f.relURL, "tag", v120)
 	res := f.update(t, pins(), old, srcRel)
-	if rel := source(t, res.Lock, srcRel); rel.Version != v100 || len(res.Moves) != 0 {
-		t.Fatalf("rel %+v, moves %q", rel, res.Moves)
+	if rel := source(t, res.Lock, srcRel); rel.Version != v110 || rel.Assets[platform] != sha(tarGz(t, "2")) {
+		t.Fatalf("rel %+v", rel)
 	}
-	w := "warning: rel: v1.2.0 has no archive for linux/amd64; kept v1.0.0"
-	if !strings.Contains(strings.Join(res.Warnings, "\n"), w) {
-		t.Fatalf("warnings %q", res.Warnings)
+	want := []string{
+		"warning: rel: v1.2.0 has no archive for linux/amd64; skipped",
+		warnTE,
+	}
+	if !reflect.DeepEqual(res.Warnings, want) || !reflect.DeepEqual(res.Moves, []string{moveRel}) {
+		t.Fatalf("warnings %q, moves %q", res.Warnings, res.Moves)
+	}
+}
+
+// TestUpdateIncompleteRelease pushes release tags whose release files are not
+// uploaded yet. update goes down to the newest complete release, at most 3
+// tags; when it finds none, it keeps the locked version.
+func TestUpdateIncompleteRelease(t *testing.T) {
+	t.Parallel()
+	const v130, v140 = "v1.3.0", "v1.4.0"
+	te := func(f *srcFixture) string { return "te " + f.teFirst[:7] + " → " + f.teHead[:7] + " (branch)" }
+	notFound := func(f *srcFixture, tag string) string {
+		return "warning: rel: GET " + f.relURL + "/releases/download/" + tag + "/SHA256SUMS: 404 Not Found; skipped"
+	}
+	cases := []struct {
+		name     string
+		tags     []string
+		version  string
+		warnings func(f *srcFixture) []string
+		moves    func(f *srcFixture) []string
+	}{
+		{
+			"no checksum file",
+			[]string{v130},
+			v110,
+			func(f *srcFixture) []string { return []string{notFound(f, v130)} },
+			func(f *srcFixture) []string {
+				return []string{moveRel, te(f), moveTool}
+			},
+		},
+		{
+			"two skipped",
+			[]string{v120, v130},
+			v110,
+			func(f *srcFixture) []string {
+				return []string{notFound(f, v130), "warning: rel: v1.2.0 has no archive for linux/amd64; skipped"}
+			},
+			func(f *srcFixture) []string {
+				return []string{moveRel, te(f), moveTool}
+			},
+		},
+		{
+			"three incomplete",
+			[]string{v120, v130, v140},
+			v100,
+			func(*srcFixture) []string {
+				return []string{"warning: rel: no complete release in v1.4.0, v1.3.0, v1.2.0; kept v1.0.0"}
+			},
+			func(f *srcFixture) []string { return []string{te(f), moveTool} },
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			f := newSources(t)
+			old := f.lock(t, pins(), nil).Lock
+			for _, tag := range c.tags {
+				gitIn(t, f.relURL, "tag", tag)
+			}
+			res, err := locking.Update(t.Context(), pins(), old, f.o, nil)
+			if err != nil {
+				t.Fatalf("update of all sources: %v", err)
+			}
+			if rel := source(t, res.Lock, srcRel); rel.Version != c.version {
+				t.Errorf("rel %+v, want %s", rel, c.version)
+			}
+			want := append(c.warnings(f), warnTE)
+			if !reflect.DeepEqual(res.Warnings, want) {
+				t.Errorf("warnings\n got %q\nwant %q", res.Warnings, want)
+			}
+			if !reflect.DeepEqual(res.Moves, c.moves(f)) {
+				t.Errorf("moves\n got %q\nwant %q", res.Moves, c.moves(f))
+			}
+		})
 	}
 }
 
@@ -517,7 +597,7 @@ func TestUpdateNamesSource(t *testing.T) {
 func TestBranchTrackWarning(t *testing.T) {
 	t.Parallel()
 	f := newSources(t)
-	w := "warning: te: track branch; agent-team update will move it"
+	w := warnTE
 	cases := []struct {
 		name string
 		p    *project.Project
@@ -552,7 +632,7 @@ func TestFetchEnsuresSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = locking.Fetch(t.Context(), res.Lock, f.o)
+	err = locking.Fetch(t.Context(), pins(), res.Lock, f.o)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -561,14 +641,53 @@ func TestFetchEnsuresSources(t *testing.T) {
 			t.Errorf("%s not prepared", n)
 		}
 	}
-	err = locking.Fetch(t.Context(), nil, f.o)
+	err = locking.Fetch(t.Context(), pins(), nil, f.o)
 	if err != nil {
 		t.Errorf("nil lock: %v", err)
 	}
-	gone := &project.Lock{Sources: []project.LockedSource{{Name: "gone"}}}
-	err = locking.Fetch(t.Context(), gone, f.o)
+	gone := *res.Lock
+	gone.Sources = append(slices.Clone(gone.Sources), project.LockedSource{Name: "gone"})
+	err = locking.Fetch(t.Context(), pins(), &gone, f.o)
 	if !errors.Is(err, sources.ErrUnknownSource) {
 		t.Errorf("unknown source: %v", err)
+	}
+}
+
+// TestFetchChecksLock gives fetch a lock that is stale for the core or for
+// project.yaml. fetch reports it, as build does, and prepares nothing.
+func TestFetchChecksLock(t *testing.T) {
+	t.Parallel()
+	bad := "diff --git a/zzz b/zzz\n--- a/zzz\n+++ b/zzz\n@@ -1 +1 @@\n-x\n+y\n"
+	cases := []struct {
+		name  string
+		p     *project.Project
+		patch string
+		is    error
+	}{
+		{"core changed", pins(), bad, project.ErrCoreChanged},
+		{"pin changed", pins(srcTool, v110), "", project.ErrStaleLock},
+		{"nil project", nil, "", project.ErrNilArgument},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			f := newSources(t)
+			res := f.lock(t, pins(), nil)
+			err := os.RemoveAll(filepath.Join(f.o.Fetcher.CacheDir, "sources"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.patch != "" {
+				f.core[patchFile] = &fstest.MapFile{Data: []byte(c.patch)}
+			}
+			err = locking.Fetch(t.Context(), c.p, res.Lock, f.o)
+			if !errors.Is(err, c.is) {
+				t.Fatalf("got %v, want %v", err, c.is)
+			}
+			if f.prepared(t, res, srcTool) {
+				t.Error("fetch prepared tool from a stale lock")
+			}
+		})
 	}
 }
 
@@ -599,18 +718,75 @@ func TestUpdateAfterPinRemoved(t *testing.T) {
 	}
 }
 
+// TestUpdateBranchReset resets the branch of te, so that the locked commit is
+// gone from the remote. update keeps the locked commit and warns.
+func TestUpdateBranchReset(t *testing.T) {
+	t.Parallel()
+	f := newSources(t)
+	old := f.update(t, pins(), f.lock(t, pins(), nil).Lock, srcTE).Lock
+	if s := source(t, old, srcTE); s.Commit != f.teHead {
+		t.Fatalf("setup: te %+v", s)
+	}
+	gitIn(t, f.teURL, "reset", "--hard", f.teFirst)
+	gitIn(t, f.teURL, "reflog", "expire", "--expire=now", "--all")
+	gitIn(t, f.teURL, "gc", "--prune=now", "--quiet")
+	res, err := locking.Update(t.Context(), pins(), old, f.o, nil)
+	if err != nil {
+		t.Fatalf("update after a branch reset: %v", err)
+	}
+	if te := source(t, res.Lock, srcTE); te.Commit != f.teHead {
+		t.Errorf("te %+v, want the locked commit %s", te, f.teHead)
+	}
+	want := []string{
+		warnTE,
+		"warning: te: the branch history changed; kept " + f.teHead[:7],
+	}
+	if !reflect.DeepEqual(res.Warnings, want) {
+		t.Errorf("warnings %q, want %q", res.Warnings, want)
+	}
+	if moves := []string{moveRel, moveTool}; !reflect.DeepEqual(res.Moves, moves) {
+		t.Errorf("moves %q, want %q", res.Moves, moves)
+	}
+}
+
 func TestUpdateLockedCommitUnknown(t *testing.T) {
 	t.Parallel()
 	f := newSources(t)
 	old := f.lock(t, pins(), nil).Lock
+	unknown := strings.Repeat("0", 40)
 	for i := range old.Sources {
 		if old.Sources[i].Name == srcTE {
-			old.Sources[i].Commit = strings.Repeat("0", 40)
+			old.Sources[i].Commit = unknown
 		}
 	}
-	_, err := locking.Update(t.Context(), pins(), old, f.o, []string{srcTE})
-	if err == nil || !strings.HasPrefix(err.Error(), "te: ") {
-		t.Fatalf("got %v", err)
+	res, err := locking.Update(t.Context(), pins(), old, f.o, []string{srcTE})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if te := source(t, res.Lock, srcTE); te.Commit != unknown || len(res.Moves) != 0 {
+		t.Fatalf("te %+v, moves %q", te, res.Moves)
+	}
+	w := "warning: te: the branch history changed; kept 0000000"
+	if !slices.Contains(res.Warnings, w) {
+		t.Fatalf("warnings %q, want %q", res.Warnings, w)
+	}
+}
+
+// TestUpdateLockedVersionInvalid gives update a locked release version that
+// is not semver. The comparison with the newest version fails, and so does
+// update.
+func TestUpdateLockedVersionInvalid(t *testing.T) {
+	t.Parallel()
+	f := newSources(t)
+	old := f.lock(t, pins(), nil).Lock
+	for i := range old.Sources {
+		if old.Sources[i].Name == srcTool {
+			old.Sources[i].Version = "junk"
+		}
+	}
+	_, err := locking.Update(t.Context(), pins(), old, f.o, []string{srcTool})
+	if !errors.Is(err, sources.ErrInvalidVersion) {
+		t.Fatalf("got %v, want ErrInvalidVersion", err)
 	}
 }
 
@@ -621,9 +797,10 @@ func TestSourceErrors(t *testing.T) {
 	missingPatch := f.o
 	missingPatch.Core = fstest.MapFS{libFile: {Data: []byte("name: core\nschema: 2\nsources:\n" +
 		"  tool:\n    git: " + f.toolURL + "\n    tested: v1.0.0\n    patches: [none.patch]\n")}}
-	badLib := &project.Lock{Libraries: []project.LockedLib{
+	badLib := *f.lock(t, pins(), nil).Lock
+	badLib.Libraries = []project.LockedLib{
 		{Name: "a", Git: filepath.Join(t.TempDir(), "none"), Commit: strings.Repeat("a", 40)},
-	}}
+	}
 	cases := map[string]func() error{
 		"lock core": func() error {
 			_, err := locking.Lock(t.Context(), pins(), nil, badCore)
@@ -633,11 +810,14 @@ func TestSourceErrors(t *testing.T) {
 			_, err := locking.Update(t.Context(), pins(), nil, badCore, nil)
 			return err
 		},
-		"fetch core":    func() error { return locking.Fetch(t.Context(), &project.Lock{}, badCore) },
-		"fetch library": func() error { return locking.Fetch(t.Context(), badLib, f.o) },
+		"fetch core":    func() error { return locking.Fetch(t.Context(), pins(), &project.Lock{}, badCore) },
+		"fetch library": func() error { return locking.Fetch(t.Context(), pins(), &badLib, f.o) },
 		"missing patch": func() error {
 			_, err := locking.Lock(t.Context(), pins(), nil, missingPatch)
 			return err
+		},
+		"missing patch fetch": func() error {
+			return locking.Fetch(t.Context(), pins(), &project.Lock{}, missingPatch)
 		},
 	}
 	for name, call := range cases {
@@ -647,7 +827,7 @@ func TestSourceErrors(t *testing.T) {
 			if err == nil {
 				t.Fatal("want error")
 			}
-			if name == "missing patch" && !errors.Is(err, os.ErrNotExist) {
+			if strings.HasPrefix(name, "missing patch") && !errors.Is(err, os.ErrNotExist) {
 				t.Fatalf("got %v", err)
 			}
 		})

@@ -300,8 +300,11 @@ func TestRender(t *testing.T) {
 		{"upper case", "{{A}}", "{{A}}", "", v},
 		{"unknown", "{{ d }}", "", "unknown variable {{d}}", v},
 		{"nil vars", "{{x}}", "", "unknown variable {{x}}", nil},
-		{"hyphen", "{{x-y.z}}", "Z", "", map[string]string{"x-y.z": "Z"}},
-		{"unknown hyphen", "{{a-b}}", "", "unknown variable {{a-b}}", v},
+		{"source hyphen", "{{source.x-y}}", "Z", "", map[string]string{"source.x-y": "Z"}},
+		{"unknown source hyphen", "{{ source.a-b }}", "", "unknown variable {{source.a-b}}", v},
+		{"text hyphen", "Use {{issue-number}} here.", "Use {{issue-number}} here.", "", v},
+		{"dotted hyphen", "{{x-y.z}}", "{{x-y.z}}", "", map[string]string{"x-y.z": "Z"}},
+		{"hyphen after dot", "{{a.b-c}}", "{{a.b-c}}", "", map[string]string{"a.b-c": "Z"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

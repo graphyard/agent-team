@@ -21,9 +21,9 @@ Run the commands from inside the project, or from a folder below it.
 
 | Command | What it does |
 |---|---|
-| `agent-team lock` | Resolves new or changed library refs (and a changed core) to commits, checks `requires:`, and writes `agent-team.lock`. Locked entries that did not change are kept. |
-| `agent-team update [name...]` | Re-resolves the named libraries (all if none), writes the lock file, then validates every team |
-| `agent-team fetch` | Makes sure each locked commit is in the cache |
+| `agent-team lock` | Resolves new or changed library refs (and a changed core) to commits, checks `requires:`, and writes `agent-team.lock`. It also pins each new or changed tool source to its version in `project.yaml`, or else to the version that agent-team was tested with. Locked entries that did not change are kept. |
+| `agent-team update [name...]` | Moves the named libraries and tool sources (all if none) to their newest versions, writes the lock file, then validates every team. Prints one line for each tool source that moved, for example `codegraph v1.6.7 → v1.6.8`. |
+| `agent-team fetch` | Checks that the lock file is current, puts each locked commit in the cache, and prepares each locked tool source |
 | `agent-team validate [--team T]` | Merges and checks the schema without writing a session |
 | `agent-team build [--team T] [--session-file F] [--id ID]` | Fetches, writes the session folder and prints its path |
 | `agent-team explain [--team T] --member M` | Prints the merged persona, then the files that contributed to it |

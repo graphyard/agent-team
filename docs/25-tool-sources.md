@@ -2,7 +2,7 @@
 
 > **Status:** Implemented (S1).
 
-Date: 2026-12-10. Draft for owner review.
+Date: 2026-12-10.
 Changes: [configuration generator design](20-config-generator.md), sections
 7.2, 7.7, 9.4, 10, 11 and 12, and [ADR 0002](90-decisions/0002-core-tools.md).
 
@@ -151,6 +151,10 @@ Rules:
   default is the root.
 - `add` (git sources): files of the repository root that the prepared copy
   also gets, at the same path. For licence files outside `path`.
+- A `path` or an `add` entry is a relative slash path inside the
+  repository, such as `plugin` or `docs/NOTICE`. An absolute path, a path
+  with a `..` part or a `\`, a path that is not clean, and the `add` entry
+  `.` fail the validation of `library.yaml`.
 - `exclude` (git sources): paths relative to `path`. A path that ends with
   `/` is a folder. `.git/` is always left out. An `exclude` entry that
   matches nothing fails the preparation, so that a renamed upstream file
@@ -269,14 +273,19 @@ sources:
 |---|---|
 | `lock` | Also resolves each source that is new, whose pin changed, or whose declaration in the core changed (its `recipe` in the lock file differs, for example after an upgrade of agent-team). Such a source goes to its pin, or else to its `tested` version, never to the newest. Locked sources that did not change keep their version, as libraries do. Checks `min`, and prepares each source that it resolves, so that a pin that the recipe does not fit fails here. An upgrade of agent-team is a deliberate step (section 7.2 of the generator design), so `lock` after it can move a source to the `tested` version of the new release. |
 | `update [name...]` | A name is a library or a source. Without names, it moves all libraries and all sources that are not pinned. A source goes to the newest version of its track. Then it fetches and prepares each moved source (section 8). If one of these steps fails, the lock file does not change. Then it writes the lock file and validates every team, as before. It prints one line for each source that moved: `tokeneconomizer 747b801 → 7993da5 (branch)`, `codegraph v1.6.7 → v1.6.8`. A named pinned source prints `pinned` and does not move. |
-| `fetch` | Also fetches each locked source: a git source into the git cache, a release archive into the download cache. Then it prepares each git source and unpacks each release. Fetches in parallel. |
+| `fetch` | First checks that the lock file is current, as `build` does. A stale lock file fails with the message of `build`, and nothing is fetched. Also fetches each locked source: a git source into the git cache, a release archive into the download cache. Then it prepares each git source and unpacks each release. Fetches in parallel. |
 | `build` | Runs `fetch` as before, so a build after a fresh clone of a project needs the network once. It never resolves a version that is not in the lock file. |
 | `validate`, `explain` | Show `{{source.<name>}}` as its cache path, also when the source is not in the cache yet. |
 
 `update` never moves a source to an older version. If the newest version
 of the track is older than the locked one (for example, an upstream tag was
 deleted, or the branch was reset), `update` keeps the locked version and
-prints a warning. *(Builder call.)*
+prints a warning. *(Builder call.)* The warnings are:
+
+- `warning: <name>: newest <v> is older than the locked <locked>; kept <locked>`
+- `warning: <name>: the branch history changed; kept <locked>`, when the
+  history of the branch no longer has the locked commit, for example after
+  a force-push. `<locked>` is the first 7 hex digits of the commit.
 
 `lock` and `update` print a warning for each source with `track: branch`,
 as they do for a branch ref of a library: the source moves to unreleased
@@ -330,7 +339,20 @@ platforms of `assets`, `lock` fails for that version. *(Builder call:
 `update` then keeps the locked version and prints a warning, so that a
 release whose archives are still being uploaded does not break `update`.)*
 
+A release is not complete when its `SHA256SUMS` is missing (HTTP 404) or has
+no line for a platform. `update` skips such a tag and tries the next lower
+tag, so it moves to the newest complete release. It prints
+`warning: <error>; skipped` for each tag that it skips, for example
+`warning: codegraph: v1.6.9 has no archive for linux/arm64; skipped`. It
+tries at most 3 tags. If none of them is complete, it keeps the locked
+version and prints
+`warning: <name>: no complete release in <v>, <v>, <v>; kept <locked>`.
+Another HTTP error, such as a 500 or a network failure, stops `update`.
+
 Network failures and HTTP errors name the source, the URL and the status.
+Each request times out when the connection, the TLS handshake or the
+response headers take more than 30 seconds. A download has no overall time
+limit, because an archive can be large.
 
 ## 9. The TokenEconomizer patch
 

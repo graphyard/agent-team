@@ -2,7 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-10
-- Amends: [ADR 0002](0002-core-tools.md) (plugin copies, updates)
+- Amends: [ADR 0002](0002-core-tools.md) (plugin copies, updates, the
+  codegraph command)
 
 ## Decision
 
@@ -26,7 +27,9 @@ in [tool sources](../25-tool-sources.md).
 - A project can pin a source to a tag or a full commit in `project.yaml`. A
   pin is never a branch.
 - agent-team installs codegraph. It locks a release, downloads the archive for
-  the platform into its cache, and the members run that copy.
+  the platform into its cache, and the members run that copy, not the
+  codegraph on the `PATH` of the machine. They run it with
+  `CODEGRAPH_NO_UPDATE_CHECK=1`.
 - A source is the whole upstream tool, not the part that one provider uses,
   because agent-team will support more providers than Claude.
 - Only the core library can declare sources.
