@@ -101,6 +101,15 @@ func gitCommand(ctx context.Context, dir string, args ...string) *exec.Cmd {
 	return cmd
 }
 
+// Command makes a git command that runs in dir with the environment of the
+// cache: it keeps only the GIT_ variables for authentication and transport,
+// never asks for a password on a terminal, and allows only the protocols file,
+// git, http, https and ssh. An empty dir runs git in the working folder. The
+// caller adds to Env and runs the command. It is safe for concurrent use.
+func Command(ctx context.Context, dir string, args ...string) *exec.Cmd {
+	return gitCommand(ctx, dir, args...)
+}
+
 // childEnv returns the environment of a git child process. It keeps each
 // variable whose name does not start with GIT_, for example HOME,
 // SSH_AUTH_SOCK and the proxy variables. Of the GIT_ variables it keeps only
