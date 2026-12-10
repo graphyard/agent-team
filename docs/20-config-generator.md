@@ -488,6 +488,13 @@ already in the cache needs no network access. Builds never fetch a ref that
 is not in the lock file. Run `update` to move a locked library, or `lock`
 after changing `project.yaml`.
 
+Git runs without the `GIT_` variables of the caller that select a
+repository or a configuration, for example `GIT_DIR`, `GIT_WORK_TREE`,
+`GIT_INDEX_FILE` and `GIT_CONFIG*`. It keeps only `GIT_ASKPASS` and the
+`GIT_SSH*`, `GIT_SSL_*`, `GIT_PROXY_*` and `GIT_HTTP_*` variables for
+authentication and transport. A fetch so works only in the cache, also
+when the caller runs inside another git repository.
+
 The `bin/agent-team` Bash launcher (herdr v1) was removed.
 
 ## 11. Performance
