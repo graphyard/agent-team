@@ -86,8 +86,10 @@ capabilities, `plain-english`, `tokeneconomizer` and `codegraph`.
   Windows launchers are out of scope.
 - The session folder has one copy of each plugin folder for each machine,
   `machines/<machine>/plugins/<library>/<name>/`, which the members of the
-  machine share. A copy keeps the mode of each source file and has no hash
-  in `manifest.json`.
+  machine share. A copy keeps the mode of each source file. `manifest.json`
+  records one hash for each copy, under `plugins`: the SHA-256 of its
+  listing (path, mode and SHA-256 of each file, sorted). So a project
+  plugin, which has no version, is recorded too.
 - The core cache writes a file that starts with `#!` as `0755`, and each
   other file as `0644`. The name of the core cache folder ends with a
   format tag (`f2`), so that a folder that an older rule wrote is not used.

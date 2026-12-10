@@ -150,7 +150,7 @@ func Build(ctx context.Context, e *resolve.Env, o Options) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("session folder: %w", err)
 	}
-	w := &writer{tmp: tmp, final: final, id: id, plugins: map[string]string{}}
+	w := &writer{tmp: tmp, final: final, id: id, plugins: map[string]string{}, pluginHashes: map[string]string{}}
 	err = w.session(ctx, e, team, built)
 	if err == nil {
 		err = rename(tmp, final, id)
@@ -231,6 +231,10 @@ type writer struct {
 	final   string            // session folder after the rename
 	id      string            // session ID
 	plugins map[string]string // source folder of each plugin copy, by path relative to tmp
+
+	// pluginHashes holds the hash of the listing of each plugin copy, by
+	// slash path relative to tmp.
+	pluginHashes map[string]string
 }
 
 // session writes each file of team.
@@ -264,7 +268,7 @@ func (w *writer) session(ctx context.Context, e *resolve.Env, team *resolve.Team
 			return err
 		}
 	}
-	data, err := manifestJSON(w.id, e, team, built, outputs)
+	data, err := manifestJSON(w.id, e, team, built, outputs, w.pluginHashes)
 	if err != nil {
 		return err
 	}
@@ -323,7 +327,10 @@ func (w *writer) member(team *resolve.Team, m *resolve.Member, core string) (mem
 }
 
 // plugin copies the plugin folder src to dst, relative to the session
-// folder, keeping the mode of each file. The members of a machine share
+// folder, keeping the mode of each file, and records the hash of the
+// listing of the copy in w.pluginHashes. The listing has one line for each
+// file, sorted: its slash path relative to dst, its mode in octal and the
+// SHA-256 of its content in hex. The members of a machine share
 // dst: a dst that the session has from src already is not copied again. A
 // dst from another source, or a dst inside or around the copy of a folder
 // that does not hold src at the same place, returns a
@@ -342,13 +349,24 @@ func (w *writer) plugin(src, dst string) error {
 		}
 	}
 	w.plugins[dst] = src
-	//nolint:wrapcheck // copyEntry wraps its errors
-	return fs.WalkDir(os.DirFS(src), ".", func(rel string, d fs.DirEntry, err error) error {
+	var lines []string
+	err := fs.WalkDir(os.DirFS(src), ".", func(rel string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return fmt.Errorf("plugin folder %s: %w", src, err)
 		}
-		return w.copyEntry(filepath.Join(src, rel), filepath.Join(dst, rel), d)
+		line, err := w.copyEntry(filepath.Join(src, rel), filepath.Join(dst, rel), rel, d)
+		if line != "" {
+			lines = append(lines, line)
+		}
+		return err
 	})
+	if err != nil {
+		return err //nolint:wrapcheck // the walk function wraps its errors
+	}
+	slices.Sort(lines)
+	sum := sha256.Sum256([]byte(strings.Join(lines, "")))
+	w.pluginHashes[filepath.ToSlash(dst)] = hashPrefix + hex.EncodeToString(sum[:])
+	return nil
 }
 
 // nestedApart reports whether the copy inner is inside the copy outer while
@@ -362,27 +380,29 @@ func nestedApart(outer, outerSrc, inner, innerSrc string) bool {
 }
 
 // copyEntry copies the plugin entry d at src to target, relative to the
-// session folder.
-func (w *writer) copyEntry(src, target string, d fs.DirEntry) error {
+// session folder. For a file it returns its listing line, with rel as its
+// path; for a folder it returns "".
+func (w *writer) copyEntry(src, target, rel string, d fs.DirEntry) (string, error) {
 	if d.IsDir() {
 		err := os.MkdirAll(filepath.Join(w.tmp, target), dirPerm)
 		if err != nil {
-			return fmt.Errorf("plugin folder: %w", err)
+			return "", fmt.Errorf("plugin folder: %w", err)
 		}
-		return nil
+		return "", nil
 	}
 	if !d.Type().IsRegular() {
-		return &PluginFileError{Path: src}
+		return "", &PluginFileError{Path: src}
 	}
 	info, err := d.Info()
 	if err != nil {
-		return fmt.Errorf("plugin file: %w", err)
+		return "", fmt.Errorf("plugin file: %w", err)
 	}
 	data, err := os.ReadFile(filepath.Clean(src))
 	if err != nil {
-		return fmt.Errorf("plugin file: %w", err)
+		return "", fmt.Errorf("plugin file: %w", err)
 	}
-	return w.write(target, data, info.Mode().Perm())
+	perm := info.Mode().Perm()
+	return fmt.Sprintf("%s %04o %x\n", rel, perm, sha256.Sum256(data)), w.write(target, data, perm)
 }
 
 // record writes data to rel and records its hash in hashes by the slash

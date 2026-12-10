@@ -132,6 +132,7 @@ func TestGoldenCoreOnly(t *testing.T) {
 	replace := map[string]string{root: "$ROOT", cache: "$CACHE"}
 	plugins := pluginDirs(t, env, dir, "")
 	checkOutputs(t, dir, plugins, replace)
+	checkPluginHashes(t, dir, plugins)
 	listPlugins(t, dir, plugins)
 	testutil.AssertGoldenTree(t, filepath.Join("testdata", "golden", "core-only"), dir, replace)
 }
@@ -191,6 +192,7 @@ func TestGoldenLayered(t *testing.T) {
 	}
 	plugins := pluginDirs(t, env, dir, filepath.Join(root, "session.yaml"))
 	checkOutputs(t, dir, plugins, replace)
+	checkPluginHashes(t, dir, plugins)
 	checkEffective(t, dir)
 	listPlugins(t, dir, plugins)
 	testutil.AssertGoldenTree(t, filepath.Join("testdata", "golden", "layered"), dir, replace)
@@ -294,6 +296,37 @@ func checkOutputs(t *testing.T, dir string, plugins []string, replace map[string
 	slices.Sort(files)
 	if !slices.Equal(listed, files) {
 		t.Errorf("manifest outputs and the fixed files\n%v\ndiffer from the session files\n%v", listed, files)
+	}
+}
+
+// checkPluginHashes checks that manifest.json in dir records one hash for
+// each plugin folder of plugins, and no other: the SHA-256 of its
+// pluginListing.
+func checkPluginHashes(t *testing.T, dir string, plugins []string) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Clean(filepath.Join(dir, "manifest.json")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		Plugins map[string]string `json:"plugins"`
+	}
+	err = json.Unmarshal(data, &m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := slices.Sorted(maps.Keys(m.Plugins)); len(plugins) == 0 || !slices.Equal(got, plugins) {
+		t.Fatalf("manifest plugins %v, want %v", got, plugins)
+	}
+	for _, rel := range plugins {
+		listing, err := pluginListing(filepath.Join(dir, filepath.FromSlash(rel)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256([]byte(listing))
+		if want := "sha256:" + hex.EncodeToString(sum[:]); m.Plugins[rel] != want {
+			t.Errorf("plugin %s: hash %s, want %s", rel, m.Plugins[rel], want)
+		}
 	}
 }
 
@@ -445,6 +478,11 @@ func TestPluginFolderPerMachine(t *testing.T) {
 	if err != nil {
 		t.Fatalf("shared plugin folder: %v", err)
 	}
+	checkPluginHashes(t, dir, []string{
+		"machines/local/plugins/core/plain-english",
+		"machines/local/plugins/core/tokeneconomizer",
+		"machines/local/plugins/project/one/p",
+	})
 	for _, m := range []string{lead, "reviewer"} {
 		_, err = os.Stat(filepath.Join(dir, "machines", "local", m, "claude", "plugins"))
 		if !errors.Is(err, fs.ErrNotExist) {
