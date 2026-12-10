@@ -277,7 +277,10 @@ CI does not run it again for a commit that the hook tested.
 
 ### 5. Tests
 
-- Tests run with `go test -race -shuffle=on -count=1 ./...`.
+- Tests run with `go test -race -shuffle=on -count=1 ./...`. `make test`
+  skips the timing test `TestBuildUnder200ms` in that run, and runs it alone
+  after it, because tests of other packages that run at the same time
+  distort its measurement.
 - The tests need `python3` 3.10 or later on `PATH`. A test of `internal/session`
   runs the hooks and the `te` command of the TokenEconomizer plugin copy in
   the core library, and fails when `python3` is missing. The tests only run

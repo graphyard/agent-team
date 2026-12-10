@@ -60,9 +60,14 @@ COVER_EXCLUDE := internal/testutil/
 # The coverage ratchet fails if coverage drops. After a passing check, -write
 # raises the numbers in .coverage-baseline.json. It never lowers a number. CI
 # sets CI, so CI only checks and never writes the file. The lint-config test
-# in the tools module needs the lint binary.
+# in the tools module needs the lint binary. The timing test runs alone,
+# after the other tests, because tests of other packages that run at the
+# same time distort its measurement.
+TIMING_TEST := ^TestBuildUnder200ms$$
+
 test: $(LINT)
-	go test -race -shuffle=on -count=1 -coverprofile=coverage.out ./...
+	go test -race -shuffle=on -count=1 -coverprofile=coverage.out -skip '$(TIMING_TEST)' ./...
+	go test -race -count=1 -run '$(TIMING_TEST)' ./internal/session/
 	go -C internal/tools test -race -shuffle=on -count=1 ./...
 	go -C internal/tools run ./cmd/covercheck -profile ../../coverage.out \
 		-baseline ../../.coverage-baseline.json -module github.com/graphyard/agent-team \

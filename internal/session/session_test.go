@@ -950,18 +950,19 @@ func BenchmarkBuildFiveMembers(b *testing.B) {
 	}
 }
 
+//nolint:paralleltest // timing test: parallel siblings (python subprocesses, builds) distort the measurement
 func TestBuildUnder200ms(t *testing.T) {
-	t.Parallel()
 	if testing.Short() {
 		t.Skip("timing test; skipped with -short")
 	}
 	env := fiveMembers(t)
 	best := time.Duration(1<<63 - 1)
-	for i := range 5 {
+	for i := range 3 {
 		start := time.Now()
 		build(t, env, session.Options{Team: fiveTeam, ID: fmt.Sprintf("t-%d", i)})
 		best = min(best, time.Since(start))
 	}
+	t.Logf("best build of five members: %v", best)
 	if best >= maxBuild {
 		t.Errorf("best build of five members took %v, want under %v", best, maxBuild)
 	}
