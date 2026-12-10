@@ -469,6 +469,9 @@ core_tools: [plain-english, tokeneconomizer, codegraph]
 - `make mdlint` and the link checker skip the plugin copies, but not
   `SOURCES.md`. The doc tests and the licence header check do not reach
   them.
+- `.gitattributes` sets `-text` on `library/plugins/**`, so that git
+  converts no line ending in a plugin copy, and a test checks the attribute
+  of each embedded plugin file.
 - `.gitignore` lists `__pycache__/`, `*.pyc` and `.DS_Store`, and a test
   checks that the embedded core holds none of them, so that one version of
   agent-team has one core hash.
