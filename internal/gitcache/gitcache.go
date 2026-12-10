@@ -89,13 +89,53 @@ type Item struct {
 }
 
 // gitCommand makes a git command that never asks for a password on a terminal
-// and that does not run the helper of a protocol such as ext::.
+// and that does not run the helper of a protocol such as ext::. Its
+// environment comes from [childEnv].
 func gitCommand(ctx context.Context, dir string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, "git", args...) //nolint:gosec // git is fixed; the caller gives the arguments
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_ALLOW_PROTOCOL="+allowedProtocols)
+	cmd.Env = childEnv(os.Environ())
 
 	return cmd
+}
+
+// childEnv returns the environment of a git child process. It keeps each
+// variable whose name does not start with GIT_, for example HOME,
+// SSH_AUTH_SOCK and the proxy variables. Of the GIT_ variables it keeps only
+// those for authentication and transport: GIT_ASKPASS, and the names that
+// start with GIT_SSH, GIT_SSL_, GIT_PROXY_ or GIT_HTTP_. It drops every other
+// GIT_ variable, for example GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE,
+// GIT_OBJECT_DIRECTORY, GIT_COMMON_DIR, GIT_NAMESPACE, GIT_TEMPLATE_DIR and
+// GIT_CONFIG*, so that git works only in the folder that the cache gives it.
+// Then it appends GIT_TERMINAL_PROMPT=0 and GIT_ALLOW_PROTOCOL. A nil environ
+// gives only these two variables.
+func childEnv(environ []string) []string {
+	var env []string
+
+	for _, kv := range environ {
+		name, _, _ := strings.Cut(kv, "=")
+		if !strings.HasPrefix(name, "GIT_") || keepGitVar(name) {
+			env = append(env, kv)
+		}
+	}
+
+	return append(env, "GIT_TERMINAL_PROMPT=0", "GIT_ALLOW_PROTOCOL="+allowedProtocols)
+}
+
+// keepGitVar reports whether the GIT_ variable name is for authentication or
+// transport.
+func keepGitVar(name string) bool {
+	if name == "GIT_ASKPASS" {
+		return true
+	}
+
+	for _, prefix := range []string{"GIT_SSH", "GIT_SSL_", "GIT_PROXY_", "GIT_HTTP_"} {
+		if strings.HasPrefix(name, prefix) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // runGit runs git and returns its standard output. A failure returns an error

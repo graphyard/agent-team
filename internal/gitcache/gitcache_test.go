@@ -6,6 +6,7 @@ package gitcache_test
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -344,5 +345,89 @@ func TestHostileURLsRunNothing(t *testing.T) {
 	_, _, err = gitcache.Resolve(t.Context(), urls[0], "v1")
 	if !errors.Is(err, gitcache.ErrInvalid) {
 		t.Fatalf("dash URL: got %v; want ErrInvalid", err)
+	}
+}
+
+// victimState returns the HEAD commit and the short status of the repository
+// in dir. It strips GIT_* variables, so that it reads dir and nothing else.
+func victimState(t *testing.T, dir string) string {
+	t.Helper()
+
+	var env []string
+
+	for _, kv := range os.Environ() {
+		if !strings.HasPrefix(kv, "GIT_") {
+			env = append(env, kv)
+		}
+	}
+
+	out := make([]string, 0, 2)
+
+	for _, args := range [][]string{{"rev-parse", "HEAD"}, {"status", "--porcelain"}} {
+		cmd := exec.CommandContext(t.Context(), "git", args...) //nolint:gosec // fixed git, test arguments
+		cmd.Dir = dir
+		cmd.Env = env
+
+		b, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, b)
+		}
+
+		out = append(out, strings.TrimSpace(string(b)))
+	}
+
+	return strings.Join(out, "\n")
+}
+
+// Not parallel: t.Setenv changes the environment.
+func TestFetchIgnoresCallerRepository(t *testing.T) {
+	const gitDir, dotGit = "GIT_DIR", ".git"
+
+	for _, tc := range []struct {
+		name string
+		env  map[string]string
+	}{
+		{"git dir", map[string]string{gitDir: dotGit}},
+		{"git dir and work tree", map[string]string{gitDir: dotGit, "GIT_WORK_TREE": "."}},
+		{"index file", map[string]string{gitDir: dotGit, "GIT_INDEX_FILE": dotGit + "/index"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			url, commit := newRepo(t)
+
+			// The victim shares history with the library and has one more
+			// commit, so a checkout of the library commit would succeed in it.
+			victim := filepath.Join(t.TempDir(), "victim")
+
+			out, err := exec.CommandContext(t.Context(), "git", "clone", "-q", //nolint:gosec // test arguments
+				strings.TrimPrefix(url, filePrefix), victim).CombinedOutput()
+			if err != nil {
+				t.Fatalf("clone: %v\n%s", err, out)
+			}
+
+			testutil.Commit(t, filePrefix+victim, map[string]string{"v.txt": "victim\n"})
+
+			before := victimState(t, victim)
+
+			for k, v := range tc.env {
+				t.Setenv(k, filepath.Join(victim, v))
+			}
+
+			cache := t.TempDir()
+
+			err = gitcache.Fetch(t.Context(), cache, []gitcache.Item{{Name: "x", Git: url, Commit: commit}})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			after := victimState(t, victim)
+			if after != before {
+				t.Errorf("victim repository changed\nbefore:\n%s\nafter:\n%s", before, after)
+			}
+
+			_, err = os.Stat(filepath.Join(mustPath(t, cache, url, commit), "library.yaml"))
+			if err != nil {
+				t.Errorf("cache tree: %v", err)
+			}
+		})
 	}
 }
