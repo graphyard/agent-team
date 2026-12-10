@@ -178,12 +178,12 @@ func TestIncludeMissingFile(t *testing.T) {
 func TestLoadChecksSchemaVersion(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	write(t, filepath.Join(root, "library.yaml"), "name: x\nschema: 2\n")
+	write(t, filepath.Join(root, "library.yaml"), "name: x\nschema: 3\n")
 	_, err := library.Load(root)
 	if !errors.Is(err, schema.ErrUnsupportedSchema) {
 		t.Fatalf("err = %v", err)
 	}
-	want := filepath.Join(root, "library.yaml") + " uses schema 2; this agent-team reads up to 1; upgrade agent-team"
+	want := filepath.Join(root, "library.yaml") + " uses schema 3; this agent-team reads up to 2; upgrade agent-team"
 	if err.Error() != want {
 		t.Fatalf("message = %q, want %q", err.Error(), want)
 	}

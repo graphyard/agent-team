@@ -13,6 +13,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/graphyard/agent-team/internal/schema"
+	"github.com/graphyard/agent-team/internal/sources"
 )
 
 // ErrNotFound matches the error for a library or file that does not exist.
@@ -27,6 +28,9 @@ var ErrDuplicateName = errors.New("duplicate library name")
 
 // ErrNilLibrary matches the error that [NewSet] returns for a nil library.
 var ErrNilLibrary = errors.New("nil library")
+
+// ErrSourcesNotCore matches the [*SourcesNotCoreError] that [Load] returns.
+var ErrSourcesNotCore = errors.New("only the core library can declare sources")
 
 const errFmt = "%s: %w"
 
@@ -47,6 +51,24 @@ func (e *OutsideError) Error() string {
 
 // Unwrap returns [ErrOutsideLibrary].
 func (*OutsideError) Unwrap() error { return ErrOutsideLibrary }
+
+// SourcesNotCoreError reports a library other than core that declares
+// sources. It matches [ErrSourcesNotCore]. A *SourcesNotCoreError is safe for
+// concurrent reads.
+type SourcesNotCoreError struct {
+	Library string // Library is the library name.
+}
+
+// Error returns "library <name>: only the core library can declare sources".
+func (e *SourcesNotCoreError) Error() string {
+	if e == nil {
+		return ErrSourcesNotCore.Error()
+	}
+	return fmt.Sprintf("library %s: %s", e.Library, ErrSourcesNotCore)
+}
+
+// Unwrap returns [ErrSourcesNotCore].
+func (*SourcesNotCoreError) Unwrap() error { return ErrSourcesNotCore }
 
 // Library is a loaded library. Name, Root and Requires come from the folder;
 // Version also comes from library.yaml. The other fields are set by the
@@ -73,6 +95,9 @@ type Library struct {
 	// CoreTools lists the core tools of the core library: the names of its
 	// capabilities that each member gets. It is nil for another library.
 	CoreTools []string
+	// Sources maps a source name to its declaration. It is nil for a library
+	// without sources.
+	Sources map[string]sources.Spec
 }
 
 type libraryFile struct {
@@ -81,11 +106,13 @@ type libraryFile struct {
 	Version   string             `yaml:"version"`
 	Requires  map[string]*string `yaml:"requires"`
 	CoreTools []string           `yaml:"core_tools"`
+	Sources   map[string]any     `yaml:"sources"`
 }
 
 // Load reads and checks root/library.yaml. Only a library named "core" can
-// list core_tools. A schema newer than this build
-// returns an error that matches [schema.ErrUnsupportedSchema]; a file that
+// list core_tools or declare sources; another library that declares sources
+// returns a [*SourcesNotCoreError] that matches [ErrSourcesNotCore]. A schema
+// newer than this build returns an error that matches [schema.ErrUnsupportedSchema]; a file that
 // does not match the schema returns one that matches [schema.ErrInvalid].
 // A missing file returns an error that matches [os.ErrNotExist]. Root in the
 // result is the absolute form of root. Safe for concurrent use.
@@ -117,6 +144,16 @@ func Load(root string) (*Library, error) {
 	if err != nil {
 		return nil, err
 	}
+	var specs map[string]sources.Spec
+	if lf.Sources != nil {
+		if lf.Name != "core" {
+			return nil, &SourcesNotCoreError{Library: lf.Name}
+		}
+		specs, err = sources.ParseSpecs(lf.Sources)
+		if err != nil {
+			return nil, err
+		}
+	}
 	req := make(map[string]string, len(lf.Requires))
 	for k, v := range lf.Requires {
 		if v != nil {
@@ -125,7 +162,9 @@ func Load(root string) (*Library, error) {
 			req[k] = ""
 		}
 	}
-	return &Library{Name: lf.Name, Root: abs, Version: lf.Version, Requires: req, CoreTools: lf.CoreTools}, nil
+	return &Library{
+		Name: lf.Name, Root: abs, Version: lf.Version, Requires: req, CoreTools: lf.CoreTools, Sources: specs,
+	}, nil
 }
 
 // Set is an ordered collection of libraries with unique names. Set is safe

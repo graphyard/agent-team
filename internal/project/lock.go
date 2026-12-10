@@ -110,6 +110,8 @@ type Lock struct {
 	Core CoreLock
 	// Libraries lists the locked extension libraries.
 	Libraries []LockedLib
+	// Sources lists the locked tool sources.
+	Sources []LockedSource
 }
 
 type lockCoreDoc struct {
@@ -118,9 +120,10 @@ type lockCoreDoc struct {
 }
 
 type lockDoc struct {
-	Schema    int          `yaml:"schema"`
-	Core      lockCoreDoc  `yaml:"core"`
-	Libraries []lockLibDoc `yaml:"libraries"`
+	Schema    int             `yaml:"schema"`
+	Core      lockCoreDoc     `yaml:"core"`
+	Libraries []lockLibDoc    `yaml:"libraries"`
+	Sources   []lockSourceDoc `yaml:"sources,omitempty"`
 }
 
 type lockLibDoc struct {
@@ -159,11 +162,14 @@ func ReadLock(p *Project) (*Lock, error) {
 	for _, d := range doc.Libraries {
 		l.Libraries = append(l.Libraries, LockedLib(d))
 	}
+	for i := range doc.Sources {
+		l.Sources = append(l.Sources, doc.Sources[i].locked())
+	}
 	return l, nil
 }
 
 // WriteLock writes l to agent-team.lock in the project folder with
-// "schema: 1" and the libraries sorted by name. It writes a temporary file in
+// the current schema version, and the libraries and sources sorted by name. It writes a temporary file in
 // the same folder and renames it, so a reader never sees a partial file. A
 // nil p or l gives an error. l is not changed. Safe for concurrent use with
 // distinct projects.
@@ -178,6 +184,10 @@ func WriteLock(p *Project, l *Lock) error {
 		doc.Libraries = append(doc.Libraries, lockLibDoc(e))
 	}
 	slices.SortStableFunc(doc.Libraries, func(a, b lockLibDoc) int { return cmp.Compare(a.Name, b.Name) })
+	for i := range l.Sources {
+		doc.Sources = append(doc.Sources, l.Sources[i].doc())
+	}
+	slices.SortStableFunc(doc.Sources, func(a, b lockSourceDoc) int { return cmp.Compare(a.Name, b.Name) })
 	data, err := yaml.Marshal(doc)
 	if err != nil {
 		return fmt.Errorf("encode %s: %w", lockFile, err)

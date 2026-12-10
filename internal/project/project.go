@@ -78,6 +78,9 @@ type Project struct {
 	Libraries []LibSpec
 	// DefaultTeam is the default team reference, or empty.
 	DefaultTeam string
+	// Pins maps a source name to the tag or commit that project.yaml pins it
+	// to; nil when there are no pins.
+	Pins map[string]string
 }
 
 type libDoc struct {
@@ -89,6 +92,9 @@ type libDoc struct {
 type projectDoc struct {
 	Libraries   []libDoc `yaml:"libraries"`
 	DefaultTeam string   `yaml:"default_team"`
+	Sources     map[string]struct {
+		Ref string `yaml:"ref"`
+	} `yaml:"sources"`
 }
 
 // decode checks the schema version and the schema of the YAML in data, then
@@ -158,6 +164,12 @@ func parse(root, file string, data []byte) (*Project, error) {
 		return nil, err
 	}
 	p := &Project{Root: root, Dir: filepath.Join(root, DirName), DefaultTeam: doc.DefaultTeam}
+	for name, pin := range doc.Sources {
+		if p.Pins == nil {
+			p.Pins = map[string]string{}
+		}
+		p.Pins[name] = pin.Ref
+	}
 	seen := map[string]bool{}
 	for _, l := range doc.Libraries {
 		reason := ""

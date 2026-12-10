@@ -300,7 +300,7 @@ func TestNameMismatch(t *testing.T) {
 func TestNewerSchemaInLibrary(t *testing.T) {
 	t.Parallel()
 	good := newLib(t, libYAML("good", "", 0, nil))
-	bad := newLib(t, libYAML("bad", "", 2, nil))
+	bad := newLib(t, libYAML("bad", "", 3, nil))
 	p := proj(
 		project.LibSpec{Name: "good", Git: good, Ref: branch},
 		project.LibSpec{Name: "bad", Git: bad, Ref: branch},
@@ -311,7 +311,7 @@ func TestNewerSchemaInLibrary(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 	// The file name in the message is the absolute path in the cache.
-	const tail = "library.yaml uses schema 2; this agent-team reads up to 1; upgrade agent-team"
+	const tail = "library.yaml uses schema 3; this agent-team reads up to 2; upgrade agent-team"
 	if !strings.HasPrefix(err.Error(), "bad: ") || !strings.HasSuffix(err.Error(), tail) {
 		t.Fatalf("err = %q", err)
 	}
