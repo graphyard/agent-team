@@ -53,4 +53,6 @@ does not need an ADR.
 - After each code change, run `/simplify` before you commit.
 - Apply the fixes from `/simplify`, then run the checks again.
 - Do not commit or push unless the user asks.
+- Keep the history of `main` linear. Bring a branch in with a rebase and a
+  fast-forward. Do not create merge commits.
 - Write commit messages and PR descriptions as the work of the developer.
