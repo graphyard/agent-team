@@ -85,7 +85,7 @@ type Output struct {
 // safe for concurrent reads.
 type Effective struct {
 	// Capabilities lists the capabilities of the member in resolution
-	// order, the core tools last.
+	// order: the persona list, then the core tools that it does not name.
 	Capabilities []string `json:"capabilities" yaml:"capabilities"`
 	// Tools holds the tool rules as passed to Claude Code.
 	Tools Tools `json:"tools" yaml:"tools"`

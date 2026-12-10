@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strings"
 
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/schema"
@@ -72,48 +71,94 @@ func (*UnknownCoreToolError) Unwrap() error { return ErrUnknownCoreTool }
 // keyCoreTools is the persona key that turns core tools off and on.
 const keyCoreTools = "core_tools"
 
-// capabilityNames returns the capabilities of persona: its capabilities
-// list as written, then "core:<name>" for each core tool of the core
-// library in s that the core_tools map of persona does not set to false
-// and that the list does not name already. A core_tools key that is not a core tool returns an
-// [*UnknownCoreToolError].
-func capabilityNames(persona map[string]any, s *library.Set) ([]string, error) {
-	tools := coreTools(s)
+// capRef is one capability of a member: its name as the member lists it,
+// its file and library, and whether it is a core tool.
+type capRef struct {
+	name string
+	abs  string
+	lib  *library.Library
+	core bool
+}
+
+// coreLib is the name of the core library.
+const coreLib = "core"
+
+// corePrefix starts the name of a core tool in a capability list.
+const corePrefix = coreLib + ":"
+
+// capabilityList resolves the capabilities of persona: its capabilities
+// list in order, then each core tool of the core library that the list
+// does not name. A capability whose file is the file of a core tool is that
+// core tool, however the list names it; it is named "core:<tool>" and is
+// in the result once. A core tool that the core_tools map of persona sets
+// to false is left out, also where the list names it. A core_tools key
+// that is not a core tool returns an [*UnknownCoreToolError].
+func (r *resolver) capabilityList(persona map[string]any) ([]capRef, error) {
+	tools := coreTools(r.env.Libs)
 	settings := asMap(persona[keyCoreTools])
 	for _, k := range slices.Sorted(maps.Keys(settings)) {
 		if !slices.Contains(tools, k) {
 			return nil, &UnknownCoreToolError{Name: k}
 		}
 	}
-	names := stringList(persona["capabilities"])
-	for _, t := range tools {
-		on, ok := settings[t].(bool)
-		if ok && !on || slices.Contains(names, corePrefix+t) {
-			continue
+	var out []capRef
+	seen := map[string]bool{}
+	add := func(name string) error {
+		abs, lib, err := r.capability(name)
+		if err != nil {
+			return err
 		}
-		names = append(names, corePrefix+t)
+		t := coreToolOf(lib, abs, tools)
+		if t == "" {
+			out = append(out, capRef{name: name, abs: abs, lib: lib})
+			return nil
+		}
+		on, ok := settings[t].(bool)
+		if seen[t] || ok && !on {
+			return nil
+		}
+		seen[t] = true
+		out = append(out, capRef{name: corePrefix + t, abs: abs, lib: lib, core: true})
+		return nil
 	}
-	return names, nil
+	for _, name := range stringList(persona["capabilities"]) {
+		err := add(name)
+		if err != nil {
+			return nil, err
+		}
+	}
+	for _, t := range tools {
+		err := add(corePrefix + t)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
-
-// corePrefix starts the name of a core tool in a capability list.
-const corePrefix = "core:"
 
 // coreTools returns the core tools of the core library in s; nil when s
 // has no core library.
 func coreTools(s *library.Set) []string {
-	lib, err := s.Get("core")
+	lib, err := s.Get(coreLib)
 	if err != nil {
 		return nil
 	}
 	return lib.CoreTools
 }
 
-// isCoreTool reports whether the capability name, as capabilityNames gives
-// it, is one of the core tools tools.
-func isCoreTool(name string, tools []string) bool {
-	t, ok := strings.CutPrefix(name, corePrefix)
-	return ok && slices.Contains(tools, t)
+// coreToolOf returns the core tool of tools whose file is abs in lib: the
+// tool t when lib is the core library and abs is its capabilities/<t>.yaml.
+// It returns "" for another file.
+func coreToolOf(lib *library.Library, abs string, tools []string) string {
+	if lib.Name != coreLib {
+		return ""
+	}
+	for _, t := range tools {
+		if abs == filepath.Join(lib.Root, "capabilities", t+".yaml") {
+			return t
+		}
+	}
+	return ""
 }
 
 // ConflictKind names what two capabilities of a member define differently.
@@ -197,7 +242,6 @@ type capSet struct {
 	envFrom    map[string]string
 	env        map[string]string // env of all capabilities
 	coreKeys   map[string]bool   // env variables that a core tool sets
-	coreTools  []string          // core tools of the core library
 }
 
 // splitEnv puts each variable of cs.env into the member CoreEnv when a core
@@ -215,37 +259,33 @@ func (cs *capSet) splitEnv() {
 	}
 }
 
-// capabilities resolves the capabilities of m, as capabilityNames gives
+// capabilities resolves the capabilities of m, as capabilityList gives
 // them, for provider and fills in its capability names, plugin folders, MCP
 // servers, env, tool rules and sources. re and vars fill in the variables
 // of the env and MCP server values. It checks the tool rules of each
 // capability against the servers of all of them.
 func (r *resolver) capabilities(m *Member, provider string, re *regexp.Regexp, vars map[string]string) error {
-	names, err := capabilityNames(m.Persona, r.env.Libs)
+	caps, err := r.capabilityList(m.Persona)
 	if err != nil {
 		return err
 	}
-	m.Capabilities = names
 	cs := &capSet{
 		m: m, serverFrom: map[string]string{}, envFrom: map[string]string{},
-		env: map[string]string{}, coreKeys: map[string]bool{}, coreTools: coreTools(r.env.Libs),
+		env: map[string]string{}, coreKeys: map[string]bool{},
 	}
 	var files []*layerFile
-	for _, name := range names {
-		abs, lib, err := r.capability(name)
-		if err != nil {
-			return err
-		}
-		f, err := r.read(abs, lib, schema.Capability)
+	for _, c := range caps {
+		m.Capabilities = append(m.Capabilities, c.name)
+		f, err := r.read(c.abs, c.lib, schema.Capability)
 		if err != nil {
 			return err
 		}
 		m.Sources = append(m.Sources, f.src)
-		err = r.plugins(m, name, f, provider)
+		err = r.plugins(m, c.name, f, provider)
 		if err != nil {
 			return err
 		}
-		err = cs.add(name, f, re, vars)
+		err = cs.add(c, f, re, vars)
 		if err != nil {
 			return err
 		}
@@ -267,10 +307,10 @@ func (r *resolver) capabilities(m *Member, provider string, re *regexp.Regexp, v
 	return nil
 }
 
-// add adds the MCP servers, env and tool rules of capability file f, called
-// name as written. re and vars fill in the variables of the env and MCP
-// server values.
-func (cs *capSet) add(name string, f *layerFile, re *regexp.Regexp, vars map[string]string) error {
+// add adds the MCP servers, env and tool rules of the file f of capability
+// c. re and vars fill in the variables of the env and MCP server values.
+func (cs *capSet) add(c capRef, f *layerFile, re *regexp.Regexp, vars map[string]string) error {
+	name := c.name
 	raw := map[string]any{keyMCPServers: f.doc[keyMCPServers], keyEnv: f.doc[keyEnv]}
 	rendered, err := renderValue(re, raw, vars)
 	if err != nil {
@@ -285,7 +325,7 @@ func (cs *capSet) add(name string, f *layerFile, re *regexp.Regexp, vars map[str
 	if err != nil {
 		return err
 	}
-	if isCoreTool(name, cs.coreTools) {
+	if c.core {
 		for k := range env {
 			cs.coreKeys[k] = true
 		}

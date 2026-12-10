@@ -683,8 +683,48 @@ func inPlugin(name string, f func(path string) error) func(t *testing.T, dir str
 	}
 }
 
-func failCases() []failCase {
+// twoMembers returns project files that give member lead the capability
+// c1 and member reviewer c2, with the given plugin folders and files.
+func twoMembers(c1Plugin, c2Plugin string, files map[string]string) map[string]string {
+	out := map[string]string{
+		leadPatch:                "patches: core:personas/lead\ncapabilities: [c1]\n",
+		"personas/reviewer.yaml": "patches: core:personas/reviewer\ncapabilities: [c2]\n",
+		capC1:                    "claude: {plugins: [" + c1Plugin + "]}\n",
+		"capabilities/c2.yaml":   "claude: {plugins: [" + c2Plugin + "]}\n",
+	}
+	maps.Copy(out, files)
+	return out
+}
+
+// copyClashCases are builds whose plugin copies on one machine clash.
+func copyClashCases() []failCase {
 	return []failCase{
+		{
+			name: "two plugin folders with one copy path on a machine",
+			files: twoMembers("p", "plugins/p",
+				map[string]string{"p/a.json": emptyJSON, "plugins/p/a.json": emptyJSON}),
+			is:   claude.ErrPluginCollision,
+			want: " both named machines/local/plugins/project/p",
+		},
+		{
+			name: "a plugin copy inside the copy of another source folder",
+			files: twoMembers("a", "plugins/a/b",
+				map[string]string{"a/own.json": emptyJSON, "plugins/a/b/other.json": emptyJSON}),
+			is:   claude.ErrPluginCollision,
+			want: " both named machines/local/plugins/project/a/b",
+		},
+		{
+			name: "a plugin copy around the copy of another source folder",
+			files: twoMembers("plugins/a/b", "a",
+				map[string]string{"a/own.json": emptyJSON, "plugins/a/b/other.json": emptyJSON}),
+			is:   claude.ErrPluginCollision,
+			want: " both named machines/local/plugins/project/a/b",
+		},
+	}
+}
+
+func failCases() []failCase {
+	return append(copyClashCases(), []failCase{
 		{name: "unknown team with the default ID", opts: session.Options{Team: "none"}, want: "none"},
 		{name: "canceled", cancel: true, is: context.Canceled, want: "build: context canceled"},
 		{
@@ -709,19 +749,6 @@ func failCases() []failCase {
 				"plugins/two/p/a.json": emptyJSON,
 			}),
 			want: "both named p",
-		},
-		{
-			name: "two plugin folders with one copy path on a machine",
-			files: map[string]string{
-				leadPatch:                "patches: core:personas/lead\ncapabilities: [c1]\n",
-				"personas/reviewer.yaml": "patches: core:personas/reviewer\ncapabilities: [c2]\n",
-				capC1:                    "claude: {plugins: [p]}\n",
-				"capabilities/c2.yaml":   "claude: {plugins: [plugins/p]}\n",
-				"p/a.json":               emptyJSON,
-				"plugins/p/a.json":       emptyJSON,
-			},
-			is:   claude.ErrPluginCollision,
-			want: " both named machines/local/plugins/project/p",
 		},
 		{
 			name: "team herdr value out of range",
@@ -756,7 +783,7 @@ func failCases() []failCase {
 			is:    session.ErrPluginFile,
 			want:  "/plugins/one/p/link is not a regular file or a folder",
 		},
-	}
+	}...)
 }
 
 func TestFailedBuildLeavesNothing(t *testing.T) {

@@ -61,6 +61,12 @@ capabilities, `plain-english`, `tokeneconomizer` and `codegraph`.
 - A persona layer turns one off by name with a map:
   `core_tools: {codegraph: false}`. The map merges like other maps. A name
   that is not a core tool fails the build with `unknown core tool <name>`.
+- A core tool is known by its file in the core library, not by the name
+  that a list uses. A persona that lists a core tool itself, as
+  `codegraph` or `core:codegraph`, gets it once, as a core tool. The
+  opt-out removes it also from such a list, so `core_tools` is the only way
+  to drop a core tool, and a persona can never load one without the env
+  precedence of a core tool.
 - The `env` of a core tool wins over the persona `env`. A persona value for
   such a variable is replaced, as for the two fixed variables.
 - TokenEconomizer keeps its state for each team in

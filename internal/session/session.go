@@ -324,14 +324,22 @@ func (w *writer) member(team *resolve.Team, m *resolve.Member, core string) (mem
 
 // plugin copies the plugin folder src to dst, relative to the session
 // folder, keeping the mode of each file. The members of a machine share
-// dst: a dst that the session has from src already is not copied again,
-// and a dst from another source returns a [*claude.PluginCollisionError].
+// dst: a dst that the session has from src already is not copied again. A
+// dst from another source, or a dst inside or around the copy of a folder
+// that does not hold src at the same place, returns a
+// [*claude.PluginCollisionError] that names the inner copy.
 func (w *writer) plugin(src, dst string) error {
 	if prev, ok := w.plugins[dst]; ok {
 		if prev != src {
 			return &claude.PluginCollisionError{Name: filepath.ToSlash(dst), A: prev, B: src}
 		}
 		return nil
+	}
+	for _, d := range slices.Sorted(maps.Keys(w.plugins)) {
+		if nestedApart(d, w.plugins[d], dst, src) || nestedApart(dst, src, d, w.plugins[d]) {
+			inner := max(d, dst) // the outer path is a prefix of the inner one, so it sorts first
+			return &claude.PluginCollisionError{Name: filepath.ToSlash(inner), A: w.plugins[d], B: src}
+		}
 	}
 	w.plugins[dst] = src
 	//nolint:wrapcheck // copyEntry wraps its errors
@@ -341,6 +349,16 @@ func (w *writer) plugin(src, dst string) error {
 		}
 		return w.copyEntry(filepath.Join(src, rel), filepath.Join(dst, rel), d)
 	})
+}
+
+// nestedApart reports whether the copy inner is inside the copy outer while
+// its source innerSrc is not at the same place inside outerSrc.
+func nestedApart(outer, outerSrc, inner, innerSrc string) bool {
+	rel, err := filepath.Rel(outer, inner)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return false
+	}
+	return filepath.Join(outerSrc, rel) != innerSrc
 }
 
 // copyEntry copies the plugin entry d at src to target, relative to the

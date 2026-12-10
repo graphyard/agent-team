@@ -30,6 +30,7 @@ const (
 	offFile   = "personas/off.yaml"
 	capXFile  = "capabilities/x.yaml"
 	valOff    = "off"
+	factsFile = "capabilities/facts.yaml"
 )
 
 // coreFixture is a project whose core library is the test core library in
@@ -64,15 +65,18 @@ func coreFixture(t *testing.T, files map[string]string) fixture {
 	return fixture{env: resolve.NewEnv(p, &project.Lock{}, set), root: root, dir: dir}
 }
 
-func TestCoreToolsAlwaysOn(t *testing.T) {
-	t.Parallel()
+// coreToolCase is a team build and the capabilities that member lead gets.
+type coreToolCase struct {
+	name    string
+	files   map[string]string
+	session string
+	want    []string
+}
+
+// coreToolCases are the cases of TestCoreToolsAlwaysOn.
+func coreToolCases() []coreToolCase {
 	all := []string{capOwn, capPlain, capFacts, capGraph}
-	tests := []struct {
-		name    string
-		files   map[string]string
-		session string
-		want    []string
-	}{
+	return []coreToolCase{
 		{name: "after the persona capabilities", want: all},
 		{
 			name:    "a with: list keeps them",
@@ -88,6 +92,27 @@ func TestCoreToolsAlwaysOn(t *testing.T) {
 			name:    "a persona that names a core tool gets it once",
 			session: "members:\n  lead:\n    with: {capabilities: [x, \"core:facts\"]}\n",
 			want:    []string{capOwn, capFacts, capPlain, capGraph},
+		},
+		{
+			name:    "a bare name of a core tool file gets it once, as a core tool",
+			session: "members:\n  lead:\n    with: {capabilities: [facts, x]}\n",
+			want:    []string{capFacts, capOwn, capPlain, capGraph},
+		},
+		{
+			name:    "the opt-out removes a bare listing",
+			session: "members:\n  lead:\n    with: {capabilities: [x, facts], core_tools: {facts: false}}\n",
+			want:    []string{capOwn, capPlain, capGraph},
+		},
+		{
+			name:    "the opt-out removes a qualified listing",
+			session: "members:\n  lead:\n    with: {capabilities: [\"core:facts\"], core_tools: {facts: false}}\n",
+			want:    []string{capPlain, capGraph},
+		},
+		{
+			name:    "a project capability with a core tool name is not the core tool",
+			files:   map[string]string{factsFile: "env: {OTHER: \"1\"}\n"},
+			session: "members:\n  lead:\n    with: {capabilities: [facts]}\n",
+			want:    []string{"facts", capPlain, capFacts, capGraph},
 		},
 		{
 			name:    "a session file turns one off",
@@ -107,7 +132,11 @@ func TestCoreToolsAlwaysOn(t *testing.T) {
 			want:    all,
 		},
 	}
-	for _, tt := range tests {
+}
+
+func TestCoreToolsAlwaysOn(t *testing.T) {
+	t.Parallel()
+	for _, tt := range coreToolCases() {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			f := coreFixture(t, tt.files)
@@ -115,6 +144,10 @@ func TestCoreToolsAlwaysOn(t *testing.T) {
 			m := member(t, team, lead)
 			if !slices.Equal(m.Capabilities, tt.want) {
 				t.Errorf("Capabilities = %v, want %v", m.Capabilities, tt.want)
+			}
+			_, coreVar := m.CoreEnv[envPrune]
+			if _, capVar := m.Env[envPrune]; capVar || coreVar != slices.Contains(tt.want, capFacts) {
+				t.Errorf("Env = %v, CoreEnv = %v; want %s only from core:facts", m.Env, m.CoreEnv, envPrune)
 			}
 			_, hasGraph := m.MCPServers["graph"]
 			if hasGraph != slices.Contains(tt.want, capGraph) {
@@ -159,6 +192,22 @@ func TestCoreToolEnv(t *testing.T) {
 	}
 	if got := sub(t, m.Persona, "env")[envPrune]; got != "on" {
 		t.Errorf("persona env %s = %v, want the persona value on", envPrune, got)
+	}
+}
+
+func TestBareCoreToolEnvWins(t *testing.T) {
+	t.Parallel()
+	f := coreFixture(t, nil)
+	m := member(t, build(t, f, coreTeam, "members:\n  lead:\n    with: {capabilities: [facts]}\n"), lead)
+	if m.CoreEnv[envPrune] != valOff {
+		t.Errorf("CoreEnv = %v, want %s=%s", m.CoreEnv, envPrune, valOff)
+	}
+	if _, ok := m.Env[envPrune]; ok {
+		t.Errorf("Env = %v, want no core tool variable", m.Env)
+	}
+	facts := slices.DeleteFunc(slices.Clone(m.Sources), func(s resolve.Source) bool { return s.Path != factsFile })
+	if n := len(facts); n != 1 {
+		t.Errorf("the core file facts.yaml is a source %d times, want 1", n)
 	}
 }
 
@@ -228,4 +277,24 @@ func TestPlaceholderVars(t *testing.T) {
 	if m.Prompt != "{{session.id}} in {{session.dir}}\n" || m.Workdir != "{{session.dir}}/w" {
 		t.Errorf("Prompt = %q, Workdir = %q; want the literal placeholders", m.Prompt, m.Workdir)
 	}
+}
+
+func TestCoreToolWithoutFile(t *testing.T) {
+	t.Parallel()
+	core := t.TempDir()
+	writeFile(t, filepath.Join(core, "library.yaml"), "name: core\nschema: 1\ncore_tools: [missing]\n")
+	writeFile(t, filepath.Join(core, "personas", "base.yaml"),
+		"model: {name: sonnet, effort: medium}\npermission_mode: manual\n")
+	lib, err := library.Load(core)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := coreFixture(t, nil)
+	set, err := library.NewSet(lib, &library.Library{Name: libProject, Root: f.dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := resolve.NewEnv(f.env.Project, f.env.Lock, set)
+	_, err = env.Team(coreTeam, session(t, "members:\n  lead:\n    with: {capabilities: []}\n"), vars())
+	checkErr(t, err, "member lead: capability core:missing not found")
 }
