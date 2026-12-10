@@ -440,8 +440,12 @@ core_tools: [plain-english, tokeneconomizer, codegraph]
   with their licence files. The TokenEconomizer plugin is the upstream
   `plugin/` folder with symbolic links followed, and the root `LICENSE`
   added. Its slash commands `toolprune` and `untool` are left out, because
-  `te toolprune apply` writes the repository's `.claude/settings.local.json`
-  whatever `TE_TOOLPRUNE` says. `library/plugins/SOURCES.md` records the
+  upstream `te toolprune apply` writes the repository's
+  `.claude/settings.local.json` whatever `TE_TOOLPRUNE` says. The copy of
+  `cli.py` is patched so that `te toolprune apply` and `te toolprune
+  restore` exit non-zero and write nothing when tool pruning is off; an
+  agent can run `te` from Bash. A test runs both commands with the member
+  env and checks that the repository's settings file does not change. `library/plugins/SOURCES.md` records the
   repository, version, commit and licence of each, each change to upstream,
   the file count and the file list. A test checks that the file list of
   each plugin is the list of its embedded files, and that `SOURCES.md`
@@ -452,7 +456,10 @@ core_tools: [plain-english, tokeneconomizer, codegraph]
 - The files that are `100755` upstream (`scripts/te`, `scripts/te-hook`
   and the `scripts/*.sh` of plain-english) start with `#!`, so the core
   cache writes them as `0755` and the session copy keeps that mode. A test
-  checks each of them in the core cache and in the session folder.
+  checks each of them in the core cache and in the session folder. The
+  rule also makes `lib/tokeneconomizer/pricing.py` and
+  `lib/tokeneconomizer/plugin/repomap_gen.py` executable, which are `0644`
+  upstream. They start with `#!`, and the extra mode does no harm.
 - A test runs the SessionStart hook of TokenEconomizer from a session copy,
   with the env of a member. It checks that the hook writes its state files
   into `TOKENECONOMIZER_HOME` and nothing into the plugin folder. A hook
@@ -743,7 +750,9 @@ target with the core plugins.
   folder outside the test's temporary folder, and the test checks the state
   files there. TokenEconomizer starts background processes that outlive
   claude. Before the test removes a folder that they write, it waits up to
-  one minute until no process has that `TOKENECONOMIZER_HOME`.
+  one minute until no process has that `TOKENECONOMIZER_HOME`. If they do
+  not end, the isolation test keeps its folder, and the team core test,
+  whose state folder is in its temporary project, fails.
 
 ## 13. Left to the builder
 

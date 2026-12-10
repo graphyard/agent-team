@@ -80,11 +80,20 @@ Changes to upstream:
   `slash-commands/untool.md` are left out. They run `te toolprune apply`,
   which writes deny rules into the repository's `.claude/settings.local.json`
   whatever `TE_TOOLPRUNE` says.
+- `lib/tokeneconomizer/plugin/cli.py` is patched: in `cmd_toolprune`,
+  `te toolprune apply` and `te toolprune restore` print "not applied: tool
+  pruning is off" (or "not restored: ...") and exit 1 when the effective
+  `toolprune` setting is `off`. Upstream, these two commands write the
+  repository's `.claude/settings.local.json` whatever `TE_TOOLPRUNE` says,
+  and an agent can run `scripts/te` from Bash. The patch is four lines
+  after the `_refuse_unwritable` check, marked with an `agent-team:`
+  comment.
 - The Windows launchers `scripts/te.cmd` and `scripts/te-hook.cmd` stay in
   the copy, but Windows is out of scope: they have no shebang, so the core
   cache does not make them executable. They have CRLF line ends, as the
   upstream `.gitattributes` checks them out, so their bytes differ from the
-  upstream git objects. Each other file is byte for byte the upstream file.
+  upstream git objects. Each other file, except the patched `cli.py`, is
+  byte for byte the upstream file.
 - The `README.md` of the plugin has relative links to files of the
   upstream repository that are not in the copy.
 

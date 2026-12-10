@@ -495,6 +495,10 @@ def cmd_toolprune(args):
         return _toolprune_show(ctx, unt)
     if action in ("apply", "restore") and _refuse_unwritable(ctx.store.base):
         return 1
+    # agent-team: with tool pruning off, never write the repository's settings.
+    if action in ("apply", "restore") and ctx.config.toolprune == "off":
+        print(f"not {'applied' if action == 'apply' else 'restored'}: tool pruning is off")
+        return 1
     if action == "apply":
         tools = args.tools or _proposal(ctx, unt)
         if not tools:

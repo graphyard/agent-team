@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -219,29 +220,42 @@ func checkSkills(skills, user, plugins []string) error {
 	return nil
 }
 
-// userPlugins returns the names of the plugins in
-// <configDir>/plugins/installed_plugins.json, the installed plugins of the
-// user, sorted. A missing file gives none.
+// userPlugins returns the names of the plugins that the user installed,
+// in <configDir>/plugins/installed_plugins.json, and turned on, in
+// enabledPlugins of <configDir>/settings.json, sorted. Only these can leak
+// into a session. A missing file gives none.
 func userPlugins(configDir string) ([]string, error) {
-	//nolint:gosec // G703: configDir is the Claude config folder of the user that runs the test.
-	data, err := os.ReadFile(filepath.Join(configDir, "plugins", "installed_plugins.json"))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("user plugins: %w", err)
-	}
-	var doc struct {
+	var installed struct {
 		Plugins map[string]json.RawMessage `json:"plugins"`
 	}
-	err = json.Unmarshal(data, &doc)
-	if err != nil {
-		return nil, fmt.Errorf("user plugins: %w", err)
+	var settings struct {
+		EnabledPlugins map[string]bool `json:"enabledPlugins"` //nolint:tagliatelle // Claude's key.
 	}
-	names := make([]string, 0, len(doc.Plugins))
-	for id := range doc.Plugins {
-		name, _, _ := strings.Cut(id, "@")
-		names = append(names, name)
+	for _, f := range []struct {
+		name string
+		doc  any
+	}{
+		{filepath.Join("plugins", "installed_plugins.json"), &installed},
+		{"settings.json", &settings},
+	} {
+		//nolint:gosec // G703: configDir is the Claude config folder of the user that runs the test.
+		data, err := os.ReadFile(filepath.Join(configDir, f.name))
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, nil
+		}
+		if err == nil {
+			err = json.Unmarshal(data, f.doc)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("user plugins: %w", err)
+		}
+	}
+	var names []string
+	for id := range installed.Plugins {
+		if settings.EnabledPlugins[id] {
+			name, _, _ := strings.Cut(id, "@")
+			names = append(names, name)
+		}
 	}
 	slices.Sort(names)
 	return slices.Compact(names), nil
@@ -289,8 +303,9 @@ func checkTokenEconomizer(teHome string) error {
 	return nil
 }
 
-// userSkills returns the names of the folders in <configDir>/skills, the
-// user skills of Claude Code. A missing folder gives none.
+// userSkills returns the names of the folders in <configDir>/skills that
+// hold a SKILL.md, the user skills of Claude Code. A missing folder gives
+// none.
 func userSkills(configDir string) ([]string, error) {
 	entries, err := os.ReadDir(filepath.Join(configDir, "skills"))
 	if errors.Is(err, os.ErrNotExist) {
@@ -301,7 +316,8 @@ func userSkills(configDir string) ([]string, error) {
 	}
 	var names []string
 	for _, e := range entries {
-		if e.IsDir() {
+		_, err := fs.Stat(os.DirFS(filepath.Join(configDir, "skills")), e.Name()+"/SKILL.md")
+		if e.IsDir() && err == nil {
 			names = append(names, e.Name())
 		}
 	}
@@ -462,32 +478,58 @@ func TestCheckMCP(t *testing.T) {
 	}
 }
 
+// writeFiles writes each file of files (path below dir to content) that
+// has content.
+func writeFiles(t *testing.T, dir string, files map[string]string) {
+	t.Helper()
+	for file, content := range files {
+		if content == "" {
+			continue
+		}
+		p := filepath.Join(dir, file)
+		err := os.MkdirAll(filepath.Dir(p), 0o750)
+		if err == nil {
+			err = os.WriteFile(p, []byte(content), 0o600)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestUserPlugins(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
-	got, err := userPlugins(dir)
-	if err != nil || got != nil {
-		t.Errorf("missing file: %v, %v", got, err)
+	const installed = `{"version":2,"plugins":{"sp@m1":[],"te@m2":[],"te@m3":[],"off@m1":[]}}`
+	cases := []struct {
+		name, installed, settings string
+		want                      []string
+		ok                        bool
+	}{
+		{
+			"installed and on", installed,
+			`{"enabledPlugins":{"sp@m1":true,"te@m2":true,"te@m3":true,"off@m1":false}}`,
+			[]string{"sp", "te"},
+			true,
+		},
+		{"on but not installed", installed, `{"enabledPlugins":{"gone@m1":true}}`, nil, true},
+		{"no enabledPlugins", installed, `{}`, nil, true},
+		{"no settings", installed, "", nil, true},
+		{"no installed file", "", `{"enabledPlugins":{"sp@m1":true}}`, nil, true},
+		{"bad installed file", "{", `{}`, nil, false},
+		{"bad settings", installed, "{", nil, false},
 	}
-	file := filepath.Join(dir, "plugins", "installed_plugins.json")
-	err = os.MkdirAll(filepath.Dir(file), 0o750)
-	if err == nil {
-		err = os.WriteFile(file, []byte(`{"version":2,"plugins":{"sp@m1":[],"te@m2":[],"te@m3":[]}}`), 0o600)
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err = userPlugins(dir)
-	if err != nil || !slices.Equal(got, []string{"sp", "te"}) {
-		t.Errorf("userPlugins = %v, %v; want [sp te]", got, err)
-	}
-	err = os.WriteFile(file, []byte("{"), 0o600)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = userPlugins(dir)
-	if err == nil {
-		t.Error("bad JSON: no error")
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			writeFiles(t, dir, map[string]string{
+				filepath.Join("plugins", "installed_plugins.json"): c.installed, "settings.json": c.settings,
+			})
+			got, err := userPlugins(dir)
+			if c.ok != (err == nil) || !slices.Equal(got, c.want) {
+				t.Errorf("userPlugins = %v, %v; want %v, ok %v", got, err, c.want, c.ok)
+			}
+		})
 	}
 }
 
@@ -613,11 +655,21 @@ func TestUserSkills(t *testing.T) {
 	if err != nil || got != nil {
 		t.Errorf("missing folder: %v, %v", got, err)
 	}
-	for _, d := range []string{"skills/a", "skills/b"} {
-		err = os.MkdirAll(filepath.Join(dir, d), 0o750)
+	// synced holds skills one level down, and empty holds none: neither is
+	// a skill.
+	for _, f := range []string{"skills/a/SKILL.md", "skills/b/SKILL.md", "skills/synced/u1/c/SKILL.md"} {
+		p := filepath.Join(dir, filepath.FromSlash(f))
+		err = os.MkdirAll(filepath.Dir(p), 0o750)
+		if err == nil {
+			err = os.WriteFile(p, nil, 0o600)
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
+	}
+	err = os.MkdirAll(filepath.Join(dir, "skills", "empty"), 0o750)
+	if err != nil {
+		t.Fatal(err)
 	}
 	err = os.WriteFile(filepath.Join(dir, "skills", "file.md"), nil, 0o600)
 	if err != nil {
