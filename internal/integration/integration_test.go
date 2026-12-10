@@ -3,10 +3,6 @@
 
 //go:build live
 
-// Package integration_test runs a generated team member on a private herdr
-// core and checks that a generated Claude persona is isolated from the
-// personal Claude setup of the user. The tests run hc and claude, so they
-// build only with the live tag.
 package integration_test
 
 import (
@@ -16,7 +12,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -38,8 +33,6 @@ const (
 	// workdirVar names a folder that Claude already trusts.
 	workdirVar  = "AGENT_TEAM_IT_WORKDIR"
 	member      = "reviewer"
-	hcSession   = "HC_SESSION"
-	testPrefix  = "at-test-"
 	idleWait    = 20 * time.Second
 	pollEvery   = 250 * time.Millisecond
 	claudeLimit = time.Minute
@@ -49,8 +42,6 @@ const (
 	// message and before it calls a model, so the probe costs nothing.
 	noModel = "no-such-model-xyz"
 )
-
-var errNoTestSession = errors.New("hc call without an " + testPrefix + " " + hcSession)
 
 // built is a generated one-member session.
 type built struct {
@@ -97,18 +88,30 @@ func writeFile(t *testing.T, path, content string) {
 	}
 }
 
-// buildTeam builds a one-member team, the core reviewer with the model
-// haiku and the work folder workdir, through the code path of
-// agent-team lock and agent-team build --session-file.
+// buildTeam builds a one-member team through the code path of agent-team
+// lock and agent-team build --session-file. The member is a project persona
+// that extends the core reviewer with the permission mode plan and a project
+// capability with one plugin, the model haiku and the work folder workdir.
+// The mode is not Claude's default and the plugin list is not empty, so that
+// a dropped flag shows in the init message.
 func buildTeam(t *testing.T, workdir string) built {
 	t.Helper()
 	ctx := context.Background()
 	root, cache := t.TempDir(), t.TempDir()
-	writeFile(t, filepath.Join(root, project.DirName, "project.yaml"), "libraries: []\n")
+	files := map[string]string{
+		"project.yaml": "libraries: []\n",
+		"personas/prober.yaml": fmt.Sprintf(
+			"extends: core:personas/reviewer\npermission_mode: %s\ncapabilities: [%s]\n", probeMode, probePlugin),
+		"capabilities/" + probePlugin + ".yaml": fmt.Sprintf(
+			"description: Probe plugin.\nclaude:\n  plugins: [plugins/%s]\n", probePlugin),
+		"plugins/" + probePlugin + "/.claude-plugin/plugin.json": fmt.Sprintf("{\"name\": %q}\n", probePlugin),
+	}
+	for name, content := range files {
+		writeFile(t, filepath.Join(root, project.DirName, filepath.FromSlash(name)), content)
+	}
 	sessionFile := filepath.Join(root, "session.yaml")
-	writeFile(t, sessionFile, fmt.Sprintf(
-		"members:\n  lead: null\n  %s:\n    with:\n      model: {name: haiku}\n      workdir: %q\n",
-		member, workdir))
+	writeFile(t, sessionFile, fmt.Sprintf("members:\n  lead: null\n  %s:\n    persona: personas/prober\n"+
+		"    with:\n      model: {name: haiku}\n      workdir: %q\n", member, workdir))
 
 	p, err := project.Find(root)
 	if err != nil {
@@ -143,64 +146,6 @@ func buildTeam(t *testing.T, workdir string) built {
 		t.Fatalf("team members = %v, want only %s", team.Members, member)
 	}
 	return built{dir: dir, member: team.Members[0]}
-}
-
-// childEnv returns the environment of the process without the variables
-// that tie a child to the calling herdr core or Claude session, and with
-// extra appended. CLAUDE_CONFIG_DIR stays: it names the personal setup that
-// the isolation test must keep out.
-func childEnv(extra ...string) []string {
-	var env []string
-	for _, kv := range os.Environ() {
-		k, _, _ := strings.Cut(kv, "=")
-		drop := k == hcSession || k == "XDG_CONFIG_HOME" || k == "XDG_STATE_HOME" || k == "AI_AGENT" ||
-			(strings.HasPrefix(k, "CLAUDE") && k != "CLAUDE_CONFIG_DIR")
-		if !drop {
-			env = append(env, kv)
-		}
-	}
-	return append(env, extra...)
-}
-
-// checkHCEnv returns an error that matches errNoTestSession unless env sets
-// HC_SESSION to a name that starts with "at-test-". The last value counts,
-// as in exec.Cmd.
-func checkHCEnv(env []string) error {
-	name := ""
-	for _, kv := range env {
-		if v, ok := strings.CutPrefix(kv, hcSession+"="); ok {
-			name = v
-		}
-	}
-	if !strings.HasPrefix(name, testPrefix) || name == testPrefix {
-		return fmt.Errorf("%w: %q", errNoTestSession, name)
-	}
-	return nil
-}
-
-func TestCheckHCEnv(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name string
-		env  []string
-		ok   bool
-	}{
-		{"none", []string{"PATH=/bin"}, false},
-		{"default core", []string{hcSession + "=default"}, false},
-		{"empty", []string{hcSession + "="}, false},
-		{"prefix only", []string{hcSession + "=" + testPrefix}, false},
-		{"last wins", []string{hcSession + "=at-test-x", hcSession + "=default"}, false},
-		{"test core", []string{"PATH=/bin", hcSession + "=at-test-ab12"}, true},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			err := checkHCEnv(c.env)
-			if c.ok != (err == nil) || (err != nil && !errors.Is(err, errNoTestSession)) {
-				t.Errorf("checkHCEnv(%q) = %v, want ok %v", c.env, err, c.ok)
-			}
-		})
-	}
 }
 
 // hcRunner runs hc against one private core. Each call checks its
@@ -279,7 +224,7 @@ func TestTeamCoreStartsMember(t *testing.T) {
 	t.Parallel()
 	workdir := requireTools(t, "hc", "claude")
 	s := buildTeam(t, workdir)
-	h := hcRunner{t: t, env: childEnv(
+	h := hcRunner{t: t, env: childEnv(os.Environ(),
 		hcSession+"="+testPrefix+randomHex(t, 4),
 		"XDG_CONFIG_HOME="+filepath.Join(s.dir, "herdr", "config"),
 		"XDG_STATE_HOME="+filepath.Join(s.dir, "herdr", "state"),
@@ -322,12 +267,6 @@ type statusRecord struct {
 	State string `json:"state"` // State is idle, working, done, blocked or error.
 }
 
-// plugin is a loaded plugin in the Claude init message.
-type plugin struct {
-	Name string `json:"name"`
-	Path string `json:"path"`
-}
-
 // initMessage holds the fields of the system init message that the
 // isolation test reads.
 type initMessage struct {
@@ -336,6 +275,8 @@ type initMessage struct {
 	MCPServers     []json.RawMessage `json:"mcp_servers"`
 	Plugins        []plugin          `json:"plugins"`
 	Tools          []string          `json:"tools"`
+	Skills         []string          `json:"skills"`
+	MemoryPaths    json.RawMessage   `json:"memory_paths"`
 	raw            []byte            // raw is the message as Claude wrote it.
 }
 
@@ -393,7 +334,7 @@ func probe(t *testing.T, workdir string, o *claude.Output) initMessage {
 	for k, v := range o.Env {
 		extra = append(extra, k+"="+v)
 	}
-	cmd.Env = childEnv(extra...)
+	cmd.Env = childEnv(os.Environ(), extra...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -406,30 +347,10 @@ func probe(t *testing.T, workdir string, o *claude.Output) initMessage {
 	return msg
 }
 
-// checkPlugins fails t unless the loaded plugins are exactly the plugin
-// folders of o below memberDir.
-func checkPlugins(t *testing.T, loaded []plugin, o *claude.Output, memberDir string) {
-	t.Helper()
-	wantPaths := make([]string, 0, len(o.Plugins))
-	for name := range o.Plugins {
-		wantPaths = append(wantPaths, filepath.Join(memberDir, "claude", "plugins", name))
-	}
-	gotPaths := make([]string, 0, len(loaded))
-	names := make([]string, 0, len(loaded))
-	for _, p := range loaded {
-		gotPaths = append(gotPaths, p.Path)
-		names = append(names, p.Name)
-	}
-	slices.Sort(wantPaths)
-	slices.Sort(gotPaths)
-	if !slices.Equal(gotPaths, wantPaths) {
-		t.Errorf("plugins %v at %v, want only the persona's plugins %v", names, gotPaths, wantPaths)
-	}
-}
-
 // TestClaudeIsolation checks the init message of a generated member: its
-// tools are known, its permission mode is the persona's, and it has no MCP
-// server and no plugin other than the persona's.
+// tools are known, its permission mode is the persona's, it has no MCP
+// server, no plugin other than the persona's, no auto memory and no skill of
+// the user.
 func TestClaudeIsolation(t *testing.T) {
 	t.Parallel()
 	workdir := requireTools(t, "claude")
@@ -441,25 +362,42 @@ func TestClaudeIsolation(t *testing.T) {
 	}
 	msg := probe(t, workdir, o)
 
-	var unknown []string
-	for _, tool := range msg.Tools {
-		if !strings.HasPrefix(tool, "mcp__") && !slices.Contains(resolve.KnownTools(), tool) {
-			unknown = append(unknown, tool)
+	mode, ok := s.member.Persona["permission_mode"].(string)
+	if !ok {
+		t.Fatalf("persona permission_mode = %v", s.member.Persona["permission_mode"])
+	}
+	wantPlugins := make([]string, 0, len(o.Plugins))
+	pluginNames := make([]string, 0, len(o.Plugins))
+	for name := range o.Plugins {
+		wantPlugins = append(wantPlugins, filepath.Join(memberDir, "claude", "plugins", name))
+		pluginNames = append(pluginNames, name)
+	}
+	configDir := os.Getenv("CLAUDE_CONFIG_DIR")
+	if configDir == "" {
+		home, herr := os.UserHomeDir()
+		if herr != nil {
+			t.Fatal(herr)
 		}
+		configDir = filepath.Join(home, ".claude")
 	}
-	if len(unknown) > 0 {
-		t.Errorf("tools not in resolve.KnownTools: %v", unknown)
+	user, err := userSkills(configDir)
+	if err != nil {
+		t.Fatal(err)
 	}
+	t.Logf("user skills compared: %v", user)
 
-	want, ok := s.member.Persona["permission_mode"].(string)
-	if want == "manual" {
-		want = "default" // Claude Code reports manual as default.
-	}
-	if !ok || want == "" || msg.PermissionMode != want {
-		t.Errorf("permissionMode = %q, want %q for the persona", msg.PermissionMode, want)
+	for _, err := range []error{
+		checkMode(mode, msg.PermissionMode),
+		checkTools(msg.Tools, resolve.KnownTools()),
+		checkPlugins(msg.Plugins, wantPlugins),
+		checkMemory(msg.MemoryPaths),
+		checkSkills(msg.Skills, user, pluginNames),
+	} {
+		if err != nil {
+			t.Error(err)
+		}
 	}
 	if len(msg.MCPServers) != 0 {
 		t.Errorf("mcp_servers = %s, want none", msg.MCPServers)
 	}
-	checkPlugins(t, msg.Plugins, o, memberDir)
 }
