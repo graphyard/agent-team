@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -723,4 +724,25 @@ func TestShorthandIsNotAVersion(t *testing.T) {
 			t.Errorf("got %+v, %v; want v1.2.0+build.5", got, err)
 		}
 	})
+}
+
+func TestInstallPlatform(t *testing.T) {
+	t.Parallel()
+	here := runtime.GOOS + "/" + runtime.GOARCH
+	for _, tt := range []struct {
+		name string
+		f    *sources.Fetcher
+		want string
+	}{
+		{"nil", nil, here},
+		{"zero", &sources.Fetcher{}, here},
+		{"set", &sources.Fetcher{Platform: platDA64}, platDA64},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := tt.f.InstallPlatform(); got != tt.want {
+				t.Errorf("InstallPlatform() = %q, want %q", got, tt.want)
+			}
+		})
+	}
 }

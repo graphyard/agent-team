@@ -146,8 +146,13 @@ func readLock(p *project.Project) (*project.Lock, error) {
 	return l, nil
 }
 
-// open finds the project, reads its required lock and opens the environment.
-func (e environment) open(ctx context.Context) (*resolve.Env, error) {
+// opener opens the environment of a project: [resolve.Open] or
+// [resolve.OpenNoFetch].
+type opener func(context.Context, *project.Project, *project.Lock, locking.Options) (*resolve.Env, error)
+
+// open finds the project, reads its required lock and opens the environment
+// with openEnv.
+func (e environment) open(ctx context.Context, openEnv opener) (*resolve.Env, error) {
 	p, o, err := e.findProject()
 	if err != nil {
 		return nil, err
@@ -156,11 +161,7 @@ func (e environment) open(ctx context.Context) (*resolve.Env, error) {
 	if err != nil {
 		return nil, err
 	}
-	env, err := resolve.Open(ctx, p, l, o)
-	if err != nil {
-		return nil, err
-	}
-	return env, nil
+	return openEnv(ctx, p, l, o)
 }
 
 // writeLock writes the lock of res and then the warnings of res to stderr.
@@ -214,7 +215,7 @@ func cmdUpdate(c *call) error {
 			return err
 		}
 	}
-	env, err := resolve.Open(c.ctx, p, res.Lock, o)
+	env, err := resolve.OpenNoFetch(c.ctx, p, res.Lock, o)
 	if err != nil {
 		return err
 	}
@@ -245,7 +246,7 @@ func cmdFetch(c *call) error {
 }
 
 func cmdValidate(c *call) error {
-	env, err := c.env.open(c.ctx)
+	env, err := c.env.open(c.ctx, resolve.OpenNoFetch)
 	if err != nil {
 		return err
 	}
@@ -257,7 +258,7 @@ func cmdValidate(c *call) error {
 }
 
 func cmdBuild(c *call) error {
-	env, err := c.env.open(c.ctx)
+	env, err := c.env.open(c.ctx, resolve.Open)
 	if err != nil {
 		return err
 	}
@@ -276,7 +277,7 @@ func cmdExplain(c *call) error {
 	if c.member == "" {
 		return &usageError{errMemberNeeded}
 	}
-	env, err := c.env.open(c.ctx)
+	env, err := c.env.open(c.ctx, resolve.OpenNoFetch)
 	if err != nil {
 		return err
 	}

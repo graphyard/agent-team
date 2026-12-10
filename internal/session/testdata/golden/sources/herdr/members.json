@@ -1,0 +1,18 @@
+{
+  "members": [
+    {
+      "name": "lead",
+      "args": [
+        "--name",
+        "lead",
+        "--cwd",
+        "$ROOT",
+        "--label",
+        "team=default",
+        "--label",
+        "role=lead",
+        "lead"
+      ]
+    }
+  ]
+}

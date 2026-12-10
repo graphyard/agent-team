@@ -8,7 +8,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -69,6 +68,10 @@ type Member struct {
 	// Sources lists each file that contributed, in contribution order,
 	// without repeats.
 	Sources []Source
+	// ToolSources lists the names of the tool sources that the member uses,
+	// sorted: each source of a source:<name> plugin and of a
+	// {{source.<name>}} variable. It is nil when the member uses none.
+	ToolSources []string
 }
 
 // Team is a resolved team. The zero value is a team without members.
@@ -263,8 +266,7 @@ func (r *resolver) member(t *Team, name string, st *memberState, v Vars) (*Membe
 			return nil, err
 		}
 	}
-	re := regexp.MustCompile(variablePattern)
-	vars := map[string]string{
+	vals := map[string]string{
 		"session.id":     v.SessionID,
 		"session.dir":    v.SessionDir,
 		"team.name":      t.Name,
@@ -273,15 +275,19 @@ func (r *resolver) member(t *Team, name string, st *memberState, v Vars) (*Membe
 		"repo.path":      r.env.Project.Root,
 		"machine":        t.Machine,
 	}
+	for name, dir := range r.env.Sources {
+		vals[sourcePrefix+name] = dir
+	}
+	vs := newVarSet(vals)
 	m.Workdir = r.env.Project.Root
 	if w := asString(doc["workdir"]); w != "" {
-		m.Workdir, err = renderString(re, w, vars)
+		m.Workdir, err = renderString(vs, w)
 		if err != nil {
 			return nil, fmt.Errorf("workdir: %w", err)
 		}
 	}
-	vars["member.workdir"] = m.Workdir
-	rendered, err := renderValue(re, doc, vars)
+	vals["member.workdir"] = m.Workdir
+	rendered, err := renderValue(vs, doc)
 	if err != nil {
 		return nil, err
 	}
@@ -290,18 +296,24 @@ func (r *resolver) member(t *Team, name string, st *memberState, v Vars) (*Membe
 	if err != nil {
 		return nil, err
 	}
-	err = r.finish(m, re, vars)
+	err = r.finish(m, vs)
 	if err != nil {
 		return nil, err
 	}
 	m.Sources = dedupe(m.Sources)
+	for name := range vs.used {
+		if s, ok := strings.CutPrefix(name, sourcePrefix); ok {
+			m.ToolSources = append(m.ToolSources, s)
+		}
+	}
+	slices.Sort(m.ToolSources)
 	return m, nil
 }
 
 // finish renders the prompt of m, resolves its capabilities and checks its
 // tools.
-func (r *resolver) finish(m *Member, re *regexp.Regexp, vars map[string]string) error {
-	err := r.prompt(m, re, vars)
+func (r *resolver) finish(m *Member, vs *varSet) error {
+	err := r.prompt(m, vs)
 	if err != nil {
 		return err
 	}
@@ -309,7 +321,7 @@ func (r *resolver) finish(m *Member, re *regexp.Regexp, vars map[string]string) 
 	if provider == "" {
 		provider = defaultProvider
 	}
-	err = r.capabilities(m, provider, re, vars)
+	err = r.capabilities(m, provider, vs)
 	if err != nil {
 		return err
 	}
@@ -319,7 +331,7 @@ func (r *resolver) finish(m *Member, re *regexp.Regexp, vars map[string]string) 
 }
 
 // prompt renders the prompt items of m.
-func (r *resolver) prompt(m *Member, re *regexp.Regexp, vars map[string]string) error {
+func (r *resolver) prompt(m *Member, vs *varSet) error {
 	var parts []string
 	for _, it := range asList(m.Persona[keyPrompt]) {
 		text, ok := asMap(it)["text"].(string)
@@ -330,7 +342,7 @@ func (r *resolver) prompt(m *Member, re *regexp.Regexp, vars map[string]string) 
 				return err
 			}
 			m.Sources = append(m.Sources, src)
-			text, err = renderString(re, content, vars)
+			text, err = renderString(vs, content)
 			if err != nil {
 				return fmt.Errorf(errWrap, abs, err)
 			}

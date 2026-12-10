@@ -77,7 +77,8 @@ func (sl *sourceLocker) run(ctx context.Context) error {
 			return err
 		}
 	}
-	return ensureAll(ctx, sl.f, sl.core.Root, sl.jobs)
+	_, err = ensureAll(ctx, sl.f, sl.core.Root, sl.jobs)
+	return err
 }
 
 // one adds the lock record of e, and a job when the source needs to be
@@ -171,22 +172,99 @@ func label(version, commit string) string {
 	return commit[:shortCommit]
 }
 
-// ensureAll prepares the jobs in parallel. A [*sources.PatchError] of a job
-// that moved gets the locked version, so that its message tells how to keep
-// it.
-func ensureAll(ctx context.Context, f *sources.Fetcher, root string, jobs []job) error {
+// ensureAll prepares the jobs in parallel and returns the folder of each job,
+// in the order of jobs. A [*sources.PatchError] of a job that moved gets the
+// locked version, so that its message tells how to keep it.
+func ensureAll(ctx context.Context, f *sources.Fetcher, root string, jobs []job) ([]string, error) {
+	dirs := make([]string, len(jobs))
 	g, gctx := errgroup.WithContext(ctx)
 	for i := range jobs {
 		j := &jobs[i]
 		g.Go(func() error {
-			_, err := f.Ensure(gctx, j.spec, j.r, root)
+			dir, err := f.Ensure(gctx, j.spec, j.r, root)
 			if pe, ok := errors.AsType[*sources.PatchError](err); ok {
 				pe.Locked = j.locked
 			}
+			dirs[i] = dir
 			return err
 		})
 	}
-	return g.Wait() //nolint:wrapcheck // the error of each job names its source
+	err := g.Wait()
+	if err != nil {
+		return nil, err //nolint:wrapcheck // the error of each job names its source
+	}
+	return dirs, nil
+}
+
+// lockedJobs returns a job for each locked source of l, in lock order. A
+// locked source that core does not declare returns a
+// [*sources.UnknownSourceError].
+func lockedJobs(l *project.Lock, core *library.Library) ([]job, error) {
+	jobs := make([]job, 0, len(l.Sources))
+	for i := range l.Sources {
+		s := &l.Sources[i]
+		spec, ok := core.Sources[s.Name]
+		if !ok {
+			return nil, &sources.UnknownSourceError{Name: s.Name}
+		}
+		r := sources.Resolved{Version: s.Version, Commit: s.Commit, Assets: s.Assets}
+		jobs = append(jobs, job{spec: spec, r: r})
+	}
+	return jobs, nil
+}
+
+// EnsureSources prepares each locked source of l in the cache of f, in
+// parallel, and maps the name of each to its folder. core is the core
+// library that declares the sources. A nil l or core gives an empty map. A
+// locked source that core does not declare returns a
+// [*sources.UnknownSourceError]; it returns the errors of
+// [sources.Fetcher.Ensure]. A nil f works as a zero Fetcher. It is safe for
+// concurrent use.
+func EnsureSources(
+	ctx context.Context, l *project.Lock, core *library.Library, f *sources.Fetcher,
+) (map[string]string, error) {
+	if l == nil || core == nil {
+		return map[string]string{}, nil
+	}
+	jobs, err := lockedJobs(l, core)
+	if err != nil {
+		return nil, err
+	}
+	dirs, err := ensureAll(ctx, f, core.Root, jobs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(jobs))
+	for i := range jobs {
+		out[jobs[i].spec.Name] = dirs[i]
+	}
+	return out, nil
+}
+
+// SourceDirs maps the name of each locked source of l to its folder in the
+// cache of f, as [sources.Fetcher.Dir] gives it, without network access and
+// without writes. core is the core library that declares the sources. A nil
+// l or core gives an empty map. A locked source that core does not declare
+// returns a [*sources.UnknownSourceError]; it returns the errors of
+// [sources.Fetcher.Dir]. A nil f works as a zero Fetcher. It is safe for
+// concurrent use.
+func SourceDirs(l *project.Lock, core *library.Library, f *sources.Fetcher) (map[string]string, error) {
+	if l == nil || core == nil {
+		return map[string]string{}, nil
+	}
+	jobs, err := lockedJobs(l, core)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(jobs))
+	for i := range jobs {
+		dir, err := f.Dir(jobs[i].spec, jobs[i].r, core.Root)
+		if err != nil {
+			return nil, err
+		}
+		out[jobs[i].spec.Name] = dir
+	}
+	return out, nil
 }
 
 // Fetch fetches each locked library into the git cache of o and prepares each
@@ -210,15 +288,6 @@ func Fetch(ctx context.Context, l *project.Lock, o Options) error {
 	if err != nil {
 		return err
 	}
-	jobs := make([]job, 0, len(l.Sources))
-	for i := range l.Sources {
-		s := &l.Sources[i]
-		spec, ok := core.Sources[s.Name]
-		if !ok {
-			return &sources.UnknownSourceError{Name: s.Name}
-		}
-		r := sources.Resolved{Version: s.Version, Commit: s.Commit, Assets: s.Assets}
-		jobs = append(jobs, job{spec: spec, r: r})
-	}
-	return ensureAll(ctx, &o.Fetcher, core.Root, jobs)
+	_, err = EnsureSources(ctx, l, core, &o.Fetcher)
+	return err
 }

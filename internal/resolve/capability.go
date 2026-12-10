@@ -8,11 +8,12 @@ import (
 	"fmt"
 	"maps"
 	"path/filepath"
-	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/schema"
+	"github.com/graphyard/agent-team/internal/sources"
 )
 
 // MCPServer is an MCP server that a capability defines. The zero value is a
@@ -40,8 +41,10 @@ func (s MCPServer) equal(o MCPServer) bool {
 		s.AlwaysLoad == o.AlwaysLoad
 }
 
-// Plugin is a plugin folder that a capability gives. The zero value is a
-// folder without a library. A Plugin is safe for concurrent reads.
+// Plugin is a plugin folder that a capability gives. For a source:<name>
+// plugin, Library is "source", Path is the source name and Abs is the folder
+// of the source in the cache. The zero value is a folder without a library.
+// A Plugin is safe for concurrent reads.
 type Plugin struct {
 	// Library is the name of the library that holds the folder.
 	Library string
@@ -82,6 +85,9 @@ type capRef struct {
 
 // coreLib is the name of the core library.
 const coreLib = "core"
+
+// sourceLib is the library name of a source:<name> plugin.
+const sourceLib = "source"
 
 // corePrefix starts the name of a core tool in a capability list.
 const corePrefix = coreLib + ":"
@@ -261,10 +267,11 @@ func (cs *capSet) splitEnv() {
 
 // capabilities resolves the capabilities of m, as capabilityList gives
 // them, for provider and fills in its capability names, plugin folders, MCP
-// servers, env, tool rules and sources. re and vars fill in the variables
-// of the env and MCP server values. It checks the tool rules of each
-// capability against the servers of all of them.
-func (r *resolver) capabilities(m *Member, provider string, re *regexp.Regexp, vars map[string]string) error {
+// servers, env, tool rules and sources. vs fills in the variables of the env
+// and MCP server values; a capability sees only the source variables of its
+// own library. It checks the tool rules of each capability against the
+// servers of all of them.
+func (r *resolver) capabilities(m *Member, provider string, vs *varSet) error {
 	caps, err := r.capabilityList(m.Persona)
 	if err != nil {
 		return err
@@ -281,11 +288,11 @@ func (r *resolver) capabilities(m *Member, provider string, re *regexp.Regexp, v
 			return err
 		}
 		m.Sources = append(m.Sources, f.src)
-		err = r.plugins(m, c.name, f, provider)
+		err = r.plugins(m, c.name, f, provider, vs.used)
 		if err != nil {
 			return err
 		}
-		err = cs.add(c, f, re, vars)
+		err = cs.add(c, f, vs.withSources(f.lib))
 		if err != nil {
 			return err
 		}
@@ -308,11 +315,11 @@ func (r *resolver) capabilities(m *Member, provider string, re *regexp.Regexp, v
 }
 
 // add adds the MCP servers, env and tool rules of the file f of capability
-// c. re and vars fill in the variables of the env and MCP server values.
-func (cs *capSet) add(c capRef, f *layerFile, re *regexp.Regexp, vars map[string]string) error {
+// c. vs fills in the variables of the env and MCP server values.
+func (cs *capSet) add(c capRef, f *layerFile, vs *varSet) error {
 	name := c.name
 	raw := map[string]any{keyMCPServers: f.doc[keyMCPServers], keyEnv: f.doc[keyEnv]}
-	rendered, err := renderValue(re, raw, vars)
+	rendered, err := renderValue(vs, raw)
 	if err != nil {
 		return fmt.Errorf(errWrap, f.display, err)
 	}
@@ -338,8 +345,10 @@ func (cs *capSet) add(c capRef, f *layerFile, re *regexp.Regexp, vars map[string
 
 // plugins adds the plugin folders of the provider mapping of capability
 // file f to m. A capability without a mapping for provider fails, unless it
-// defines MCP servers, env or tools.
-func (r *resolver) plugins(m *Member, name string, f *layerFile, provider string) error {
+// defines MCP servers, env or tools. A source:<name> plugin is the cache
+// folder of a source of the library of f; it records "source.<name>" in
+// used. Another name returns a [*sources.UnknownSourceError].
+func (r *resolver) plugins(m *Member, name string, f *layerFile, provider string, used map[string]bool) error {
 	mapping, ok := f.doc[provider]
 	if !ok {
 		for _, key := range []string{keyMCPServers, keyEnv, keyTools} {
@@ -350,6 +359,13 @@ func (r *resolver) plugins(m *Member, name string, f *layerFile, provider string
 		return &MappingError{Capability: name, Provider: provider}
 	}
 	for _, p := range asList(asMap(mapping)["plugins"]) {
+		if src, ok := strings.CutPrefix(asString(p), sourceLib+":"); ok {
+			err := r.sourcePlugin(m, f, src, used)
+			if err != nil {
+				return err
+			}
+			continue
+		}
 		dir, err := library.IncludePath(asString(p), filepath.Dir(f.abs), f.lib, r.env.Libs)
 		if err != nil {
 			return fmt.Errorf(errWrap, f.display, err)
@@ -363,6 +379,22 @@ func (r *resolver) plugins(m *Member, name string, f *layerFile, provider string
 			return fmt.Errorf("%s: plugin folder %s %w", f.display, dir, library.ErrNotFound)
 		}
 		m.Plugins = append(m.Plugins, Plugin{Library: lib.Name, Path: rel, Abs: dir})
+	}
+	return nil
+}
+
+// sourcePlugin adds the cache folder of the source src of the library of
+// capability file f to m as a plugin, and records "source.<src>" in used. A
+// source that the library does not declare returns a
+// [*sources.UnknownSourceError].
+func (r *resolver) sourcePlugin(m *Member, f *layerFile, src string, used map[string]bool) error {
+	dir, locked := r.env.Sources[src]
+	if _, own := f.lib.Sources[src]; !own || !locked {
+		return fmt.Errorf(errWrap, f.display, &sources.UnknownSourceError{Name: src})
+	}
+	used[sourcePrefix+src] = true
+	if !slices.ContainsFunc(m.Plugins, func(p Plugin) bool { return p.Abs == dir }) {
+		m.Plugins = append(m.Plugins, Plugin{Library: sourceLib, Path: src, Abs: dir})
 	}
 	return nil
 }

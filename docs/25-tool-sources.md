@@ -5,10 +5,10 @@
 > `sources` in `agent-team.lock`, schema version 2), the hashes of a
 > declaration, the choice of a version, fetching and preparing (git
 > sources) and download and unpacking (release sources) in the cache,
-> `lock`, `update` and `fetch` of sources.
-> Not yet: `build` of sources,
-> `source:` plugins and `{{source.<name>}}`, the core declarations,
-> `manifest.json` `sources`.
+> `lock`, `update` and `fetch` of sources, `build` of sources, `source:`
+> plugins and `{{source.<name>}}`, `manifest.json` `sources`.
+> Not yet: the core declarations, the removal of `library/plugins/`, the
+> README section "Third-party code", and `make sources-check`.
 
 Date: 2026-12-10. Draft for owner review.
 Changes: [configuration generator design](20-config-generator.md), sections

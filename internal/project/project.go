@@ -131,7 +131,7 @@ func decode(kind schema.Kind, file string, data []byte, out any) error {
 // Find looks for .agent-team/project.yaml in start and each parent folder,
 // and reads the first one it finds. A relative start is made absolute. The
 // file must match the project schema, and the library names must not be
-// "core" or "project" and must be unique. A missing file gives the error
+// "core", "project" or "source" and must be unique. A missing file gives the error
 // "no .agent-team/project.yaml found from <start>"; a schema problem gives a
 // [*schema.ValidationError] or [*schema.VersionError]; a bad name gives a
 // [*LibraryNameError]. Safe for concurrent use.
@@ -173,7 +173,7 @@ func parse(root, file string, data []byte) (*Project, error) {
 	seen := map[string]bool{}
 	for _, l := range doc.Libraries {
 		reason := ""
-		if l.Name == "core" || l.Name == "project" {
+		if l.Name == "core" || l.Name == "project" || l.Name == "source" {
 			reason = "reserved"
 		} else if seen[l.Name] {
 			reason = "duplicate"
