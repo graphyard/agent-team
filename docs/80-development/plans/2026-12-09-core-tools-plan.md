@@ -191,6 +191,8 @@ Done (commits `4c7cd3d..7ae3d07`).
 
 ### Task 2: Core tool mechanism
 
+Done (commits `e2d25ca..324ef21`).
+
 **Files:** `internal/schema` (library and persona schemas), `internal/library`
 (core cache: modes, format tag), `internal/resolve` (`core_tools`,
 `team.state_dir`, placeholders, core env precedence), `internal/claude`
@@ -217,6 +219,8 @@ listing), `library/library.yaml`, `library/capabilities/codegraph.yaml`,
       all three"). `make check` passes. Commit.
 
 ### Task 3: Copy the plugins
+
+Done (commits `324ef21..072417d`).
 
 **Files:** `library/plugins/plain-english/`, `library/plugins/tokeneconomizer/`,
 `library/plugins/SOURCES.md`, `library/capabilities/{plain-english,tokeneconomizer}.yaml`,
