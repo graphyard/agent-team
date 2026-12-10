@@ -1,0 +1,12 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package session
+
+import "github.com/graphyard/agent-team/internal/claude"
+
+// WriteLaunch calls launchScript for the tests, so that they can give it
+// env keys that the schemas reject first.
+func WriteLaunch(id, member string, out *claude.Output) ([]byte, error) {
+	return launchScript(id, member, out)
+}
