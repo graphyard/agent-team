@@ -4,8 +4,10 @@
 package claude_test
 
 import (
+	"encoding/json"
 	"errors"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -32,6 +34,9 @@ const (
 	changed   = "changed"
 	envShared = "SHARED"
 	capPath   = "/s/cap"
+	srvGraph  = "graph"
+	argServe  = "serve"
+	graphDir  = "/s/g"
 )
 
 func full() *resolve.Member {
@@ -158,10 +163,7 @@ func TestCapabilityOutputs(t *testing.T) {
 	t.Parallel()
 	m := full()
 	m.Persona["env"] = map[string]any{"MINE": "p", envShared: "persona"}
-	m.MCPServers = map[string]resolve.MCPServer{
-		"graph": {Command: "graph", Args: []string{"serve", "--mcp"}, Env: map[string]string{"G": "/s/g"}},
-		"alpha": {Command: "alpha"},
-	}
+	m.MCPServers = testServers()
 	m.Env = map[string]string{envShared: "capability", "CAP": capPath}
 	m.Allow = []string{"mcp__graph__explore", toolRead}
 	m.Deny = []string{"Agent"}
@@ -191,10 +193,52 @@ func TestCapabilityOutputs(t *testing.T) {
     ]`) {
 		t.Errorf("settings = %s", out.Settings)
 	}
+	wantEff := claude.Effective{
+		Tools: claude.Tools{
+			Allow: []string{"Bash(git:*)", toolRead, "mcp__graph__explore"},
+			Deny:  []string{"Agent", toolFetch},
+		},
+		Env:        wantEnv,
+		MCPServers: testServers(),
+	}
+	if !reflect.DeepEqual(out.Effective, wantEff) {
+		t.Errorf("effective\n got %+v\nwant %+v", out.Effective, wantEff)
+	}
 	m.Env["CAP"] = changed
-	m.MCPServers["graph"].Args[0] = changed
-	if out.Env["CAP"] != capPath {
+	m.MCPServers[srvGraph].Args[0] = changed
+	m.MCPServers[srvGraph].Env["G"] = changed
+	if out.Env["CAP"] != capPath || out.Effective.Env["CAP"] != capPath {
 		t.Error("output env shares the member env")
+	}
+	if g := out.Effective.MCPServers[srvGraph]; g.Args[0] != argServe || g.Env["G"] != graphDir {
+		t.Errorf("effective MCP servers share the member servers: %+v", g)
+	}
+}
+
+// testServers returns two MCP servers, one with each setting.
+func testServers() map[string]resolve.MCPServer {
+	return map[string]resolve.MCPServer{
+		srvGraph: {Command: srvGraph, Args: []string{argServe, "--mcp"}, Env: map[string]string{"G": graphDir}},
+		"alpha":  {Command: "alpha"},
+	}
+}
+
+func TestEffectiveEmpty(t *testing.T) {
+	t.Parallel()
+	m := full()
+	m.Persona = map[string]any{keyModel: full().Persona[keyModel], keyMode: "plan"}
+	out, err := claude.Map(m, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := json.Marshal(out.Effective)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = `{"tools":{"allow":[],"deny":[]},` +
+		`"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1","DISABLE_AUTOUPDATER":"1"},"mcp_servers":{}}`
+	if string(got) != want {
+		t.Errorf("effective = %s, want %s", got, want)
 	}
 }
 

@@ -59,6 +59,24 @@
         },
         "workdir": "$ROOT"
       },
+      "effective": {
+        "tools": {
+          "allow": [
+            "Glob",
+            "Grep",
+            "Read"
+          ],
+          "deny": [
+            "Agent"
+          ]
+        },
+        "env": {
+          "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+          "DISABLE_AUTOUPDATER": "1",
+          "GREETING": "it's here"
+        },
+        "mcp_servers": {}
+      },
       "sources": [
         {
           "library": "core",
@@ -149,6 +167,36 @@
           ]
         },
         "workdir": "$ROOT"
+      },
+      "effective": {
+        "tools": {
+          "allow": [
+            "Glob",
+            "Grep",
+            "Read",
+            "mcp__graph__explore"
+          ],
+          "deny": [
+            "Agent"
+          ]
+        },
+        "env": {
+          "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+          "DISABLE_AUTOUPDATER": "1",
+          "REVIEW_HOME": "$ROOT/.agent-team/sessions/golden/review"
+        },
+        "mcp_servers": {
+          "graph": {
+            "command": "graph",
+            "args": [
+              "serve",
+              "--mcp"
+            ],
+            "env": {
+              "GRAPH_STATE": "$ROOT/.agent-team/sessions/golden/graph"
+            }
+          }
+        }
       },
       "sources": [
         {

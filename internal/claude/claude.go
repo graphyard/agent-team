@@ -61,16 +61,40 @@ func (e *ValueError) Error() string {
 // Unwrap returns [ErrBadValue].
 func (*ValueError) Unwrap() error { return ErrBadValue }
 
-// Output is the Claude Code input of one member. Args excludes the program
-// name. Plugins maps a destination folder name to its source folder. An
-// Output is safe for concurrent reads.
+// Output is the Claude Code input of one member. Effective records the tool
+// rules, env and MCP servers of the member for manifest.json and explain.
+// Args excludes the program name. Plugins maps a destination folder name to
+// its source folder. An Output is safe for concurrent reads.
 type Output struct {
+	Effective    Effective
 	Args         []string
 	Env          map[string]string
 	Settings     []byte
 	MCP          []byte
 	SystemPrompt []byte
 	Plugins      map[string]string
+}
+
+// Effective is the configuration that a member gets from its persona and
+// its capabilities together, as [Map] passes it to Claude Code. The zero
+// value is a member without tool rules, env or MCP servers. An Effective is
+// safe for concurrent reads.
+type Effective struct {
+	// Tools holds the tool rules as passed to Claude Code.
+	Tools Tools `json:"tools" yaml:"tools"`
+	// Env holds each variable that the launch script exports, including
+	// DISABLE_AUTOUPDATER and CLAUDE_CODE_DISABLE_AUTO_MEMORY.
+	Env map[string]string `json:"env" yaml:"env"`
+	// MCPServers holds the MCP servers of claude/mcp.json by name.
+	MCPServers map[string]resolve.MCPServer `json:"mcp_servers" yaml:"mcp_servers"`
+}
+
+// Tools holds the allow and deny rules of a member: the persona rules and
+// the capability rules, sorted, without repeats. The zero value has no
+// rules. A Tools is safe for concurrent reads.
+type Tools struct {
+	Allow []string `json:"allow" yaml:"allow"`
+	Deny  []string `json:"deny"  yaml:"deny"`
 }
 
 // Map builds the [Output] of member m. memberDir is the absolute folder
@@ -150,21 +174,19 @@ func Map(m *resolve.Member, memberDir string) (*Output, error) {
 		return nil, fmt.Errorf("encode settings: %w", err)
 	}
 
+	eff := Effective{
+		Tools: Tools{Allow: nonNil(allow), Deny: nonNil(deny)}, Env: launchEnv(m.Env, env),
+		MCPServers: cloneServers(m.MCPServers),
+	}
 	return &Output{
+		Effective:    eff,
 		Args:         args,
-		Env:          launchEnv(m.Env, env),
+		Env:          maps.Clone(eff.Env),
 		Settings:     append(settings, '\n'),
-		MCP:          mcpJSON(m.MCPServers),
+		MCP:          mcpJSON(eff.MCPServers),
 		SystemPrompt: []byte(m.Prompt),
 		Plugins:      plugins,
 	}, nil
-}
-
-// mcpServer is one server entry of claude/mcp.json.
-type mcpServer struct {
-	Command string            `json:"command"`
-	Args    []string          `json:"args,omitempty"`
-	Env     map[string]string `json:"env,omitempty"`
 }
 
 // launchEnv returns the launch variables: capEnv, then personaEnv, which
@@ -182,13 +204,18 @@ func launchEnv(capEnv, personaEnv map[string]string) map[string]string {
 
 // mcpJSON returns the content of claude/mcp.json for servers.
 func mcpJSON(servers map[string]resolve.MCPServer) []byte {
-	out := make(map[string]mcpServer, len(servers))
-	for name, s := range servers {
-		out[name] = mcpServer{Command: s.Command, Args: s.Args, Env: s.Env}
-	}
 	//nolint:errcheck,errchkjson // strings, lists of strings and maps of strings always encode.
-	data, _ := json.Marshal(map[string]any{"mcpServers": out})
+	data, _ := json.Marshal(map[string]any{"mcpServers": servers})
 	return append(data, '\n')
+}
+
+// cloneServers returns a deep copy of servers; an empty map for nil.
+func cloneServers(servers map[string]resolve.MCPServer) map[string]resolve.MCPServer {
+	out := make(map[string]resolve.MCPServer, len(servers))
+	for name, s := range servers {
+		out[name] = resolve.MCPServer{Command: s.Command, Args: slices.Clone(s.Args), Env: maps.Clone(s.Env)}
+	}
+	return out
 }
 
 // sortedUnion returns the elements of a and b, sorted, without repeats.

@@ -128,6 +128,15 @@ func TestValidateCapability(t *testing.T) {
 		{"capability server empty command", schema.Capability, `{mcp_servers: {s: {command: ""}}}`, "command"},
 		{"capability server unknown key", schema.Capability, `{mcp_servers: {s: {command: c, cwd: d}}}`, "cwd"},
 		{"capability env not string", schema.Capability, `{env: {K: [v]}}`, "env"},
+		{"capability env bad key", schema.Capability, `{env: {"BAD KEY": v}}`, "BAD KEY"},
+		{"capability env digit first", schema.Capability, `{env: {1X: v}}`, "1X"},
+		{"capability env good key", schema.Capability, `{env: {_a1: v}}`, ""},
+		{"persona layer env bad key", schema.PersonaLayer, `{env: {"BAD KEY": v}}`, "BAD KEY"},
+		{"persona layer env null value", schema.PersonaLayer, `{env: {GOOD: null}}`, ""},
+		{
+			"persona env bad key", schema.Persona,
+			`{permission_mode: plan, model: {name: o, effort: high}, env: {"A-B": v}}`, "A-B",
+		},
 		{"capability tools unknown key", schema.Capability, `{tools: {ask: [Read]}}`, "ask"},
 		{"capability unknown", schema.Capability, `{claude: {skills: []}}`, "skills"},
 	}

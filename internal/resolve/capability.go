@@ -18,14 +18,15 @@ import (
 // MCPServer is an MCP server that a capability defines. The zero value is a
 // server without a command. An MCPServer is safe for concurrent reads.
 type MCPServer struct {
-	// Command is the program that starts the server.
-	Command string
+	// Command is the program that starts the server, with each variable
+	// filled in.
+	Command string `json:"command" yaml:"command"`
 	// Args holds the arguments of Command, with each variable filled in; nil
 	// when the capability gives none.
-	Args []string
+	Args []string `json:"args,omitempty" yaml:"args,omitempty"`
 	// Env holds the variables of the server process, with each variable
 	// filled in; nil when the capability gives none.
-	Env map[string]string
+	Env map[string]string `json:"env,omitempty" yaml:"env,omitempty"`
 }
 
 // equal reports whether s and o have the same settings. A nil list or map
@@ -117,11 +118,13 @@ type capSet struct {
 
 // capabilities resolves the capabilities of m for provider and fills in its
 // plugin folders, MCP servers, env, tool rules and sources. re and vars fill
-// in the variables of the env and MCP server values.
+// in the variables of the env and MCP server values. It checks the tool
+// rules of each capability against the servers of all of them.
 func (r *resolver) capabilities(
 	m *Member, names []any, provider string, re *regexp.Regexp, vars map[string]string,
 ) error {
 	cs := &capSet{m: m, serverFrom: map[string]string{}, envFrom: map[string]string{}}
+	var files []*layerFile
 	for _, n := range names {
 		name := asString(n)
 		abs, lib, err := r.capability(name)
@@ -153,6 +156,15 @@ func (r *resolver) capabilities(
 		tools := asMap(f.doc[keyTools])
 		m.Allow = append(m.Allow, stringList(tools["allow"])...)
 		m.Deny = append(m.Deny, stringList(tools["deny"])...)
+		files = append(files, f)
+	}
+	servers := slices.Sorted(maps.Keys(m.MCPServers))
+	for _, f := range files {
+		tools := asMap(f.doc[keyTools])
+		err := CheckTools(slices.Concat(stringList(tools["allow"]), stringList(tools["deny"])), servers)
+		if err != nil {
+			return fmt.Errorf(errWrap, f.display, err)
+		}
 	}
 	slices.Sort(m.Allow)
 	m.Allow = slices.Compact(m.Allow)

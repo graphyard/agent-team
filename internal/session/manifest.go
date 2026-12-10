@@ -10,6 +10,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/graphyard/agent-team/internal/claude"
 	"github.com/graphyard/agent-team/internal/resolve"
 	"github.com/graphyard/agent-team/internal/version"
 )
@@ -45,6 +46,7 @@ type manifestLibrary struct {
 type manifestMember struct {
 	PersonaRef string            `json:"persona_ref"`
 	Persona    map[string]any    `json:"persona"`
+	Effective  claude.Effective  `json:"effective"`
 	Sources    []manifestSource  `json:"sources"`
 	Outputs    map[string]string `json:"outputs"`
 }
@@ -58,9 +60,9 @@ type manifestSource struct {
 }
 
 // manifestJSON returns manifest.json of session id. outputs holds the
-// output hashes of each member by name.
+// output hashes and the effective configuration of each member by name.
 func manifestJSON(
-	id string, e *resolve.Env, team *resolve.Team, built time.Time, outputs map[string]map[string]string,
+	id string, e *resolve.Env, team *resolve.Team, built time.Time, outputs map[string]memberOutput,
 ) ([]byte, error) {
 	libs := make([]manifestLibrary, 0, 1+len(e.Project.Libraries))
 	core := e.Lock.Core
@@ -79,7 +81,8 @@ func manifestJSON(
 			})
 		}
 		members[m.Name] = manifestMember{
-			PersonaRef: m.PersonaRef, Persona: m.Persona, Sources: sources, Outputs: outputs[m.Name],
+			PersonaRef: m.PersonaRef, Persona: m.Persona, Effective: outputs[m.Name].effective,
+			Sources: sources, Outputs: outputs[m.Name].hashes,
 		}
 		trust = append(trust, m.Workdir)
 	}

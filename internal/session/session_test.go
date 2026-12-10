@@ -25,6 +25,7 @@ import (
 
 	"github.com/graphyard/agent-team/internal/claude"
 	"github.com/graphyard/agent-team/internal/gitcache"
+	"github.com/graphyard/agent-team/internal/herdr"
 	"github.com/graphyard/agent-team/internal/locking"
 	"github.com/graphyard/agent-team/internal/project"
 	"github.com/graphyard/agent-team/internal/resolve"
@@ -180,7 +181,53 @@ func TestGoldenLayered(t *testing.T) {
 		key:                                "$KEY",
 	}
 	checkOutputs(t, dir, replace)
+	checkEffective(t, dir)
 	testutil.AssertGoldenTree(t, filepath.Join("testdata", "golden", "layered"), dir, replace)
+}
+
+// effectiveMember is the part of a manifest member that checkEffective reads.
+type effectiveMember struct {
+	Effective effectiveRecord `json:"effective"`
+}
+
+// effectiveRecord is the effective configuration of a manifest member.
+type effectiveRecord struct {
+	Tools      effectiveTools             `json:"tools"`
+	Env        map[string]string          `json:"env"`
+	MCPServers map[string]json.RawMessage `json:"mcp_servers"`
+}
+
+// effectiveTools holds the allow rules of an effective configuration.
+type effectiveTools struct {
+	Allow []string `json:"allow"`
+}
+
+// checkEffective checks that manifest.json in dir records the effective
+// configuration of the member tester: its tool rules as passed to Claude,
+// its launch env and the MCP servers of its capabilities.
+func checkEffective(t *testing.T, dir string) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Clean(filepath.Join(dir, "manifest.json")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		Members map[string]effectiveMember `json:"members"`
+	}
+	err = json.Unmarshal(data, &m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eff := m.Members[tester].Effective
+	if want := []string{"Glob", "Grep", "Read", "mcp__graph__explore"}; !slices.Equal(eff.Tools.Allow, want) {
+		t.Errorf("effective allow = %v, want %v", eff.Tools.Allow, want)
+	}
+	if eff.Env["REVIEW_HOME"] != filepath.Join(dir, "review") || eff.Env["DISABLE_AUTOUPDATER"] != "1" {
+		t.Errorf("effective env = %v", eff.Env)
+	}
+	if _, ok := eff.MCPServers["graph"]; !ok || len(eff.MCPServers) != 1 {
+		t.Errorf("effective mcp_servers = %v", eff.MCPServers)
+	}
 }
 
 // checkOutputs checks that each output hash in manifest.json in dir is the
@@ -482,9 +529,15 @@ func failCases() []failCase {
 			want: "both named p",
 		},
 		{
+			name:  "herdr ready on two lines",
+			files: map[string]string{leadPatch: "patches: core:personas/lead\nherdr: {ready: \"a\\nb\"}\n"},
+			is:    herdr.ErrBadValue,
+			want:  "member lead: persona herdr.ready must be ",
+		},
+		{
 			name:  "env key not a shell name",
 			files: map[string]string{leadPatch: "patches: core:personas/lead\nenv: {\"BAD KEY\": x}\n"},
-			want:  "member lead: persona env.BAD KEY must be named by a shell variable name",
+			want:  "project:personas/lead.yaml: /env: additional properties 'BAD KEY' not allowed",
 		},
 		{
 			name:  "unreadable plugin folder",

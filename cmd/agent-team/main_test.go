@@ -313,6 +313,50 @@ func TestCLIExplain(t *testing.T) {
 	}
 }
 
+func TestCLIExplainEffective(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, "v1")
+	dir := filepath.Join(f.root, project.DirName)
+	write(t, filepath.Join(dir, "capabilities", "graph.yaml"),
+		"mcp_servers:\n  graph: {command: graph, args: [serve]}\n"+
+			"env: {GRAPH: \"1\"}\ntools: {allow: [mcp__graph__explore]}\n")
+	write(t, filepath.Join(dir, "personas", "tester.yaml"), "patches: ext:personas/tester\ncapabilities: [graph]\n")
+	f.mustOK(t, nameLock)
+	out := f.mustOK(t, nameExplain, teamFlag, "project:teams/dev", memberFlag, "tester")
+	_, rest, ok := strings.Cut(out, "\neffective:\n")
+	if !ok {
+		t.Fatalf("stdout %q has no effective section", out)
+	}
+	effective, _, ok := strings.Cut(rest, "\n\nsources:\n")
+	if !ok {
+		t.Fatalf("stdout %q", out)
+	}
+	for _, w := range []string{
+		"- Glob\n", "- mcp__graph__explore\n", "GRAPH: \"1\"\n", "DISABLE_AUTOUPDATER: \"1\"\n",
+		"graph:\n", "command: graph\n",
+	} {
+		if !strings.Contains(effective, w) {
+			t.Errorf("effective section lacks %q:\n%s", w, effective)
+		}
+	}
+}
+
+func TestCLIExplainMappingError(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, "v1")
+	dir := filepath.Join(f.root, project.DirName)
+	for _, n := range []string{"one", "two"} {
+		write(t, filepath.Join(dir, "capabilities", n+".yaml"), "claude: {plugins: [plugins/"+n+"/p]}\n")
+		write(t, filepath.Join(dir, "plugins", n, "p", "plugin.json"), "{}\n")
+	}
+	write(t, filepath.Join(dir, "personas", "tester.yaml"), "patches: ext:personas/tester\ncapabilities: [one, two]\n")
+	f.mustOK(t, nameLock)
+	r := f.exec(nameExplain, teamFlag, "project:teams/dev", memberFlag, "tester")
+	if r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, "both named p") {
+		t.Fatalf("%+v", r)
+	}
+}
+
 func TestCLIFetchRestoresCache(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, "v1")

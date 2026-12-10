@@ -45,12 +45,13 @@ tools:
 tools:
   allow: [Bash]
 `,
-		"capabilities/facts-on.yaml":  "env: {FACTS_PRUNE: \"on\"}\n",
-		"capabilities/updater.yaml":   "env: {DISABLE_AUTOUPDATER: \"0\"}\n",
-		"capabilities/memory.yaml":    "env: {CLAUDE_CODE_DISABLE_AUTO_MEMORY: \"0\"}\n",
-		"capabilities/bad-var.yaml":   "env: {X: \"{{nope}}\"}\n",
-		"capabilities/bad-tool.yaml":  "tools: {allow: [mcp__absent__y]}\n",
-		"capabilities/plain-env.yaml": "env: {PLAIN: \"1\"}\n",
+		"capabilities/facts-on.yaml":   "env: {FACTS_PRUNE: \"on\"}\n",
+		"capabilities/updater.yaml":    "env: {DISABLE_AUTOUPDATER: \"0\"}\n",
+		"capabilities/memory.yaml":     "env: {CLAUDE_CODE_DISABLE_AUTO_MEMORY: \"0\"}\n",
+		"capabilities/bad-var.yaml":    "env: {X: \"{{nope}}\"}\n",
+		"capabilities/bad-tool.yaml":   "tools: {allow: [mcp__absent__y]}\n",
+		"capabilities/plain-env.yaml":  "env: {PLAIN: \"1\"}\n",
+		"capabilities/uses-graph.yaml": "tools: {deny: [mcp__graph__explore]}\n",
 	}
 }
 
@@ -195,13 +196,15 @@ func TestCapabilityRuleErrors(t *testing.T) {
 	}{
 		{
 			"capability rule undeclared", "{capabilities: [bad-tool]}",
-			"MCP server absent is not declared", resolve.ErrUnknownTool,
+			"member lead: project:capabilities/bad-tool.yaml: tool mcp__absent__y: MCP server absent is not declared",
+			resolve.ErrUnknownTool,
 		},
 		{
 			"persona rule needs capability", "{tools: {allow: [mcp__graph__explore]}}",
 			"MCP server graph is not declared", resolve.ErrUnknownTool,
 		},
 		{"persona rule with capability", "{tools: {allow: [mcp__graph__explore]}, capabilities: [graph]}", "", nil},
+		{"capability rule for a later capability", "{capabilities: [uses-graph, graph]}", "", nil},
 		{"unknown variable", "{capabilities: [bad-var]}", "unknown variable {{nope}}", resolve.ErrUnknownVariable},
 	}
 	for _, tt := range tests {
