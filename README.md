@@ -42,9 +42,23 @@ lock file. Run `update` to move a locked library, or `lock` after you change
   agent-team.lock         # generated: exact commit for each library
   personas/ teams/ fragments/ capabilities/ plugins/   # project layer
   sessions/               # generated output
+  state/                  # generated: tool state for each team
 ```
 
-Add `.agent-team/sessions/` to the `.gitignore` of the project.
+Add `.agent-team/sessions/` and `.agent-team/state/` to the `.gitignore` of
+the project.
+
+## Third-party code
+
+The core library, and so the `agent-team` binary, holds copies of two
+plugins under the MIT licence. Each copy keeps its licence files.
+[library/plugins/SOURCES.md](library/plugins/SOURCES.md) records the
+repository, commit and changes of each.
+
+| Plugin | Source | Licence |
+|---|---|---|
+| plain-english | `github.com/b1rdmania/claude-plain-english-skill` 0.6.1 | MIT, Copyright (c) 2025-2026 b1rdmania; it includes `AminBlg/SimpleEnglish`, MIT, Copyright (c) 2026 AminBlg |
+| tokeneconomizer | `github.com/microsoft/TokenEconomizer` 0.1.0 | MIT, Copyright (c) 2026 Microsoft |
 
 ## Development
 

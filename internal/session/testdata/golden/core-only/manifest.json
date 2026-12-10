@@ -9,7 +9,7 @@
     {
       "name": "core",
       "version": "0.1.0",
-      "content_hash": "sha256:f2964c79adfc3065509d2cdf37c141835185d6d66d2a6d47ded16acf71b987b0"
+      "content_hash": "sha256:3d380635e0ebbc31b7a281ed86607ad7acccce41dbdcabdb64ad7ea6b9e7d4a1"
     }
   ],
   "members": {
@@ -27,10 +27,10 @@
         "permission_mode": "manual",
         "prompt": [
           {
-            "include": "$CACHE/core/0.1.0-f2964c79adfc3065-f2/fragments/base.md"
+            "include": "$CACHE/core/0.1.0-3d380635e0ebbc31-f2/fragments/base.md"
           },
           {
-            "include": "$CACHE/core/0.1.0-f2964c79adfc3065-f2/fragments/lead.md"
+            "include": "$CACHE/core/0.1.0-3d380635e0ebbc31-f2/fragments/lead.md"
           }
         ],
         "provider": "claude",
@@ -48,6 +48,8 @@
       },
       "effective": {
         "capabilities": [
+          "core:plain-english",
+          "core:tokeneconomizer",
           "core:codegraph"
         ],
         "tools": {
@@ -63,7 +65,11 @@
         },
         "env": {
           "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
-          "DISABLE_AUTOUPDATER": "1"
+          "DISABLE_AUTOUPDATER": "1",
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "TE_MICROSKILLS": "envfacts",
+          "TE_TOOLPRUNE": "off",
+          "TOKENECONOMIZER_HOME": "$ROOT/.agent-team/state/default/tokeneconomizer"
         },
         "mcp_servers": {
           "codegraph": {
@@ -110,6 +116,18 @@
         },
         {
           "library": "core",
+          "path": "capabilities/plain-english.yaml",
+          "version": "0.1.0",
+          "content_hash": "sha256:011bb4669eb454f3fae45bab1c0fe391d7338e51368069c3f77df0e5053efaff"
+        },
+        {
+          "library": "core",
+          "path": "capabilities/tokeneconomizer.yaml",
+          "version": "0.1.0",
+          "content_hash": "sha256:5ad1e7857348d0e1436ed60dc7ad6895497024eef43af68110b3120a8284cb27"
+        },
+        {
+          "library": "core",
           "path": "capabilities/codegraph.yaml",
           "version": "0.1.0",
           "content_hash": "sha256:04375df62132d606ec5141d9d557c6e1595c9b031cfcfe5ee046f1670768978e"
@@ -137,10 +155,10 @@
         "permission_mode": "manual",
         "prompt": [
           {
-            "include": "$CACHE/core/0.1.0-f2964c79adfc3065-f2/fragments/base.md"
+            "include": "$CACHE/core/0.1.0-3d380635e0ebbc31-f2/fragments/base.md"
           },
           {
-            "include": "$CACHE/core/0.1.0-f2964c79adfc3065-f2/fragments/reviewer.md"
+            "include": "$CACHE/core/0.1.0-3d380635e0ebbc31-f2/fragments/reviewer.md"
           }
         ],
         "provider": "claude",
@@ -158,6 +176,8 @@
       },
       "effective": {
         "capabilities": [
+          "core:plain-english",
+          "core:tokeneconomizer",
           "core:codegraph"
         ],
         "tools": {
@@ -173,7 +193,11 @@
         },
         "env": {
           "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
-          "DISABLE_AUTOUPDATER": "1"
+          "DISABLE_AUTOUPDATER": "1",
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "TE_MICROSKILLS": "envfacts",
+          "TE_TOOLPRUNE": "off",
+          "TOKENECONOMIZER_HOME": "$ROOT/.agent-team/state/default/tokeneconomizer"
         },
         "mcp_servers": {
           "codegraph": {
@@ -217,6 +241,18 @@
           "path": "fragments/reviewer.md",
           "version": "0.1.0",
           "content_hash": "sha256:72881d91964c66a8bb95d33b6da567cb5d2fefaebdb32c3be1c2f67ba718021b"
+        },
+        {
+          "library": "core",
+          "path": "capabilities/plain-english.yaml",
+          "version": "0.1.0",
+          "content_hash": "sha256:011bb4669eb454f3fae45bab1c0fe391d7338e51368069c3f77df0e5053efaff"
+        },
+        {
+          "library": "core",
+          "path": "capabilities/tokeneconomizer.yaml",
+          "version": "0.1.0",
+          "content_hash": "sha256:5ad1e7857348d0e1436ed60dc7ad6895497024eef43af68110b3120a8284cb27"
         },
         {
           "library": "core",

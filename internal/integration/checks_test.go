@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -33,6 +34,10 @@ const (
 	caseEmpty   = "empty"
 	toolRead    = "Read"
 	skillDebug  = "debug"
+	// sourceDynamic is the source of an MCP server from --mcp-config.
+	sourceDynamic   = "dynamic"
+	statusConnected = "connected"
+	codegraph       = "codegraph"
 )
 
 // Errors of the checks.
@@ -43,6 +48,8 @@ var (
 	errPlugins     = errors.New("unexpected plugins")
 	errMemory      = errors.New("auto memory is on")
 	errSkills      = errors.New("unexpected skills")
+	errMCP         = errors.New("unexpected MCP servers")
+	errTE          = errors.New("tokeneconomizer did not work")
 )
 
 // childEnv returns base without the variables that tie a child to a herdr
@@ -122,23 +129,57 @@ type plugin struct {
 	Path string `json:"path"`
 }
 
-// checkPlugins returns an error that matches errPlugins unless the paths of
-// loaded are exactly want, in any order. An empty want is an error, so that
-// the check always compares a plugin.
-func checkPlugins(loaded []plugin, want []string) error {
+// checkPlugins returns an error that matches errPlugins unless loaded is
+// exactly want, by name and path, in any order. An empty want is an error,
+// so that the check always compares a plugin.
+func checkPlugins(loaded, want []plugin) error {
 	if len(want) == 0 {
 		return fmt.Errorf("%w: no expected plugin to compare", errPlugins)
 	}
-	got := make([]string, 0, len(loaded))
-	names := make([]string, 0, len(loaded))
+	key := func(p plugin) string { return p.Name + " at " + p.Path }
+	got, w := make([]string, 0, len(loaded)), make([]string, 0, len(want))
 	for _, p := range loaded {
-		got = append(got, p.Path)
-		names = append(names, p.Name)
+		got = append(got, key(p))
 	}
-	w := slices.Sorted(slices.Values(want))
+	for _, p := range want {
+		w = append(w, key(p))
+	}
 	slices.Sort(got)
+	slices.Sort(w)
 	if !slices.Equal(got, w) {
-		return fmt.Errorf("%w: loaded %v at %v, want only %v", errPlugins, names, got, w)
+		return fmt.Errorf("%w: loaded %q, want only %q", errPlugins, got, w)
+	}
+	return nil
+}
+
+// mcpServer is an MCP server in the Claude init message.
+type mcpServer struct {
+	Name   string `json:"name"`
+	Status string `json:"status"`
+	Source string `json:"source"`
+}
+
+// checkMCP returns an error that matches errMCP unless the servers of
+// loaded are exactly the names want, in any order, and each came from
+// --mcp-config (source "dynamic") and is connected. An empty want is an
+// error, so that the check always compares a server.
+func checkMCP(loaded []mcpServer, want []string) error {
+	if len(want) == 0 {
+		return fmt.Errorf("%w: no expected server to compare", errMCP)
+	}
+	names := make([]string, 0, len(loaded))
+	var bad []mcpServer
+	for _, m := range loaded {
+		names = append(names, m.Name)
+		if m.Source != sourceDynamic || m.Status != statusConnected {
+			bad = append(bad, m)
+		}
+	}
+	slices.Sort(names)
+	w := slices.Sorted(slices.Values(want))
+	if !slices.Equal(names, w) || len(bad) > 0 {
+		return fmt.Errorf("%w: loaded %v, want only %v, each dynamic and connected; not so: %+v",
+			errMCP, names, w, bad)
 	}
 	return nil
 }
@@ -174,6 +215,76 @@ func checkSkills(skills, user, plugins []string) error {
 	}
 	if len(bad) > 0 {
 		return fmt.Errorf("%w: from the user: %v (all: %v)", errSkills, bad, skills)
+	}
+	return nil
+}
+
+// userPlugins returns the names of the plugins in
+// <configDir>/plugins/installed_plugins.json, the installed plugins of the
+// user, sorted. A missing file gives none.
+func userPlugins(configDir string) ([]string, error) {
+	//nolint:gosec // G703: configDir is the Claude config folder of the user that runs the test.
+	data, err := os.ReadFile(filepath.Join(configDir, "plugins", "installed_plugins.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("user plugins: %w", err)
+	}
+	var doc struct {
+		Plugins map[string]json.RawMessage `json:"plugins"`
+	}
+	err = json.Unmarshal(data, &doc)
+	if err != nil {
+		return nil, fmt.Errorf("user plugins: %w", err)
+	}
+	names := make([]string, 0, len(doc.Plugins))
+	for id := range doc.Plugins {
+		name, _, _ := strings.Cut(id, "@")
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	return slices.Compact(names), nil
+}
+
+// procsWithEnv returns the IDs of the processes below the proc folder
+// procRoot whose environment holds the entry kv ("NAME=value"), sorted. A
+// process that it cannot read, such as one that ended, does not count.
+func procsWithEnv(procRoot, kv string) ([]int, error) {
+	entries, err := os.ReadDir(procRoot)
+	if err != nil {
+		return nil, fmt.Errorf("processes: %w", err)
+	}
+	var pids []int
+	for _, e := range entries {
+		pid, err := strconv.Atoi(e.Name())
+		if err != nil {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(procRoot, e.Name(), "environ")) //nolint:gosec // G304: a proc file
+		if err != nil {
+			continue
+		}
+		if slices.Contains(strings.Split(string(data), "\x00"), kv) {
+			pids = append(pids, pid)
+		}
+	}
+	slices.Sort(pids)
+	return pids, nil
+}
+
+// checkTokenEconomizer returns an error that matches errTE unless teHome
+// holds the state of a repository and no errors.log. A hook that cannot
+// import its package also exits 0 and prints {}, so only the state files
+// show that it works.
+func checkTokenEconomizer(teHome string) error {
+	state, err := filepath.Glob(filepath.Join(teHome, "repos", "*", "repo.json"))
+	if err != nil || len(state) == 0 {
+		return fmt.Errorf("%w: no repos/*/repo.json in %s (%w)", errTE, teHome, err)
+	}
+	errLog, err := os.ReadFile(filepath.Clean(filepath.Join(teHome, "errors.log")))
+	if err == nil {
+		return fmt.Errorf("%w: errors.log: %s", errTE, errLog)
 	}
 	return nil
 }
@@ -297,18 +408,21 @@ func TestCheckTools(t *testing.T) {
 
 func TestCheckPlugins(t *testing.T) {
 	t.Parallel()
-	const own = "/s/claude/plugins/probe"
+	own := plugin{probePlugin, "/s/plugins/project/probe"}
+	core := plugin{"tokeneconomizer", "/s/plugins/core/tokeneconomizer"}
 	cases := []struct {
-		name   string
-		loaded []plugin
-		want   []string
-		ok     bool
+		name         string
+		loaded, want []plugin
+		ok           bool
 	}{
-		{"exact", []plugin{{probePlugin, own}}, []string{own}, true},
+		{"exact", []plugin{own}, []plugin{own}, true},
+		{"two in another order", []plugin{core, own}, []plugin{own, core}, true},
 		{"no expected plugin", nil, nil, false},
-		{"missing", nil, []string{own}, false},
-		{"built-in extra", []plugin{{probePlugin, own}, {"cc-plugin-verbs", "builtin"}}, []string{own}, false},
-		{"other path", []plugin{{probePlugin, "/home/u/plugins/probe"}}, []string{own}, false},
+		{"missing", nil, []plugin{own}, false},
+		{"one of two missing", []plugin{own}, []plugin{own, core}, false},
+		{"built-in extra", []plugin{own, {"cc-plugin-verbs", "builtin"}}, []plugin{own}, false},
+		{"other path", []plugin{{probePlugin, "/home/u/plugins/probe"}}, []plugin{own}, false},
+		{"other name", []plugin{{"user-probe", own.Path}}, []plugin{own}, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -318,6 +432,129 @@ func TestCheckPlugins(t *testing.T) {
 				t.Errorf("checkPlugins = %v, want ok %v", err, c.ok)
 			}
 		})
+	}
+}
+
+func TestCheckMCP(t *testing.T) {
+	t.Parallel()
+	cg := mcpServer{codegraph, statusConnected, sourceDynamic}
+	cases := []struct {
+		name   string
+		loaded []mcpServer
+		want   []string
+		ok     bool
+	}{
+		{"exact", []mcpServer{cg}, []string{codegraph}, true},
+		{"no expected server", nil, nil, false},
+		{"missing", nil, []string{codegraph}, false},
+		{"connector extra", []mcpServer{cg, {"claude.ai Gmail", "needs-auth", "claudeai"}}, []string{codegraph}, false},
+		{"user server", []mcpServer{{codegraph, statusConnected, "user"}}, []string{codegraph}, false},
+		{"failed", []mcpServer{{codegraph, "failed", sourceDynamic}}, []string{codegraph}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			err := checkMCP(c.loaded, c.want)
+			if c.ok != (err == nil) || (err != nil && !errors.Is(err, errMCP)) {
+				t.Errorf("checkMCP = %v, want ok %v", err, c.ok)
+			}
+		})
+	}
+}
+
+func TestUserPlugins(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	got, err := userPlugins(dir)
+	if err != nil || got != nil {
+		t.Errorf("missing file: %v, %v", got, err)
+	}
+	file := filepath.Join(dir, "plugins", "installed_plugins.json")
+	err = os.MkdirAll(filepath.Dir(file), 0o750)
+	if err == nil {
+		err = os.WriteFile(file, []byte(`{"version":2,"plugins":{"sp@m1":[],"te@m2":[],"te@m3":[]}}`), 0o600)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err = userPlugins(dir)
+	if err != nil || !slices.Equal(got, []string{"sp", "te"}) {
+		t.Errorf("userPlugins = %v, %v; want [sp te]", got, err)
+	}
+	err = os.WriteFile(file, []byte("{"), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = userPlugins(dir)
+	if err == nil {
+		t.Error("bad JSON: no error")
+	}
+}
+
+func TestCheckTokenEconomizer(t *testing.T) {
+	t.Parallel()
+	const repoJSON = "repos/r-1/repo.json"
+	cases := []struct {
+		name  string
+		files []string
+		ok    bool
+	}{
+		{"state", []string{repoJSON, "index.json"}, true},
+		{caseEmpty, nil, false},
+		{"index only", []string{"index.json"}, false},
+		{"errors.log", []string{repoJSON, "errors.log"}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			for _, f := range c.files {
+				p := filepath.Join(dir, filepath.FromSlash(f))
+				err := os.MkdirAll(filepath.Dir(p), 0o750)
+				if err == nil {
+					err = os.WriteFile(p, []byte("{}"), 0o600)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := checkTokenEconomizer(dir)
+			if c.ok != (err == nil) || (err != nil && !errors.Is(err, errTE)) {
+				t.Errorf("checkTokenEconomizer = %v, want ok %v", err, c.ok)
+			}
+		})
+	}
+}
+
+func TestProcsWithEnv(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	const kv = "TOKENECONOMIZER_HOME=/tmp/te"
+	for pid, environ := range map[string]string{
+		"12":   "PATH=/bin\x00" + kv + "\x00",
+		"7":    kv,
+		"30":   "PATH=/bin\x00" + kv + "x\x00",
+		"self": kv,
+	} {
+		err := os.MkdirAll(filepath.Join(root, pid), 0o750)
+		if err == nil {
+			err = os.WriteFile(filepath.Join(root, pid, "environ"), []byte(environ), 0o600)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	err := os.MkdirAll(filepath.Join(root, "40"), 0o750)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := procsWithEnv(root, kv)
+	if err != nil || !slices.Equal(got, []int{7, 12}) {
+		t.Errorf("procsWithEnv = %v, %v; want [7 12]", got, err)
+	}
+	_, err = procsWithEnv(filepath.Join(root, "none"), kv)
+	if err == nil {
+		t.Error("missing proc folder: no error")
 	}
 }
 

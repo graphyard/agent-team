@@ -489,8 +489,13 @@ func TestCapabilityLookupOrder(t *testing.T) {
 			if err != nil {
 				return
 			}
-			if got := member(t, team, lead).Plugins; !reflect.DeepEqual(got, tt.plugins) {
-				t.Errorf("Plugins = %v, want %v", got, tt.plugins)
+			// The plugins of the core tools come after those of the persona.
+			want := slices.Clone(tt.plugins)
+			for _, p := range []string{"plugins/plain-english", "plugins/tokeneconomizer"} {
+				want = append(want, resolve.Plugin{Library: libCore, Path: p, Abs: f.core + "/" + p})
+			}
+			if got := member(t, team, lead).Plugins; !reflect.DeepEqual(got, want) {
+				t.Errorf("Plugins = %v, want %v", got, want)
 			}
 		})
 	}

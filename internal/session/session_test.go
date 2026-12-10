@@ -215,8 +215,8 @@ type effectiveTools struct {
 }
 
 // checkEffective checks that manifest.json in dir records the effective
-// configuration of the member tester: its capabilities with the core tool
-// codegraph last, its tool rules as passed to Claude, its launch env and the
+// configuration of the member tester: its capabilities with the core tools
+// last, its tool rules as passed to Claude, its launch env and the
 // MCP servers of its capabilities.
 func checkEffective(t *testing.T, dir string) {
 	t.Helper()
@@ -232,10 +232,11 @@ func checkEffective(t *testing.T, dir string) {
 		t.Fatal(err)
 	}
 	eff := m.Members[tester].Effective
-	if want := []string{"review", "core:codegraph"}; !slices.Equal(eff.Capabilities, want) {
+	want := []string{"review", "core:plain-english", "core:tokeneconomizer", "core:codegraph"}
+	if !slices.Equal(eff.Capabilities, want) {
 		t.Errorf("effective capabilities = %v, want %v", eff.Capabilities, want)
 	}
-	want := []string{"Glob", "Grep", "Read", "mcp__codegraph__codegraph_explore", "mcp__graph__explore"}
+	want = []string{"Glob", "Grep", "Read", "mcp__codegraph__codegraph_explore", "mcp__graph__explore"}
 	if !slices.Equal(eff.Tools.Allow, want) {
 		t.Errorf("effective allow = %v, want %v", eff.Tools.Allow, want)
 	}
@@ -991,5 +992,120 @@ func TestModelRequiredAfterMerge(t *testing.T) {
 			}
 			checkOnly(t, p)
 		})
+	}
+}
+
+// corePlugin returns the folder of the core plugin name in the session in
+// dir.
+func corePlugin(dir, name string) string {
+	return filepath.Join(dir, "machines", "local", "plugins", "core", name)
+}
+
+func TestCorePluginModes(t *testing.T) {
+	t.Parallel()
+	p := newProject(t, t.TempDir(), nil, nil)
+	dir := build(t, open(t, p, t.TempDir()), session.Options{ID: "modes"})
+	// The files that are 100755 upstream are 0755; the others keep 0644.
+	want := map[string]fs.FileMode{
+		"tokeneconomizer/scripts/te":                         0o755,
+		"tokeneconomizer/scripts/te-hook":                    0o755,
+		"plain-english/scripts/build-plugin-archive.sh":      0o755,
+		"plain-english/scripts/check-output-style.sh":        0o755,
+		"plain-english/scripts/check-plugin-bundle.sh":       0o755,
+		"plain-english/scripts/sync-plugin-skill.sh":         0o755,
+		"tokeneconomizer/hooks/hooks.json":                   0o644,
+		"tokeneconomizer/lib/tokeneconomizer/plugin/hook.py": 0o644,
+		"plain-english/.claude-plugin/plugin.json":           0o644,
+	}
+	for rel, mode := range want {
+		t.Run(rel, func(t *testing.T) {
+			t.Parallel()
+			info, err := os.Stat(corePlugin(dir, filepath.FromSlash(rel)))
+			if err != nil || info.Mode().Perm() != mode {
+				t.Errorf("%v, %v; want mode %v", info, err, mode)
+			}
+		})
+	}
+}
+
+// leadEnv returns the launch env of member lead of the session in dir.
+func leadEnv(t *testing.T, env *resolve.Env, dir, sessionID string) map[string]string {
+	t.Helper()
+	team, err := env.Team("", "", resolve.Vars{SessionID: sessionID, SessionDir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	idx := slices.IndexFunc(team.Members, func(m *resolve.Member) bool { return m.Name == lead })
+	out, err := claude.Map(team.Members[idx], filepath.Join(dir, "machines", "local", lead))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out.Env
+}
+
+// TestTokenEconomizerHookRuns runs the SessionStart hook of the session
+// copy of TokenEconomizer with the env of member lead. A hook that cannot
+// import its package also prints {} and exits 0, so the test checks the
+// state files that only a working hook writes. TE_FOLD_SYNC and
+// TE_JUDGE_SYNC make TokenEconomizer do its background work inline, so that
+// no process outlives the hook.
+func TestTokenEconomizerHookRuns(t *testing.T) {
+	t.Parallel()
+	python, err := exec.LookPath("python3")
+	if err != nil {
+		t.Fatalf("TokenEconomizer needs python3: %v", err)
+	}
+	root := t.TempDir()
+	env := open(t, newProject(t, root, nil, nil), t.TempDir())
+	dir := build(t, env, session.Options{ID: "te"})
+	memberEnv := leadEnv(t, env, dir, "te")
+	teHome := memberEnv["TOKENECONOMIZER_HOME"]
+	if want := filepath.Join(root, ".agent-team", "state", "default", "tokeneconomizer"); teHome != want {
+		t.Fatalf("TOKENECONOMIZER_HOME = %q, want %q", teHome, want)
+	}
+	plugin := corePlugin(dir, "tokeneconomizer")
+	before, err := pluginListing(plugin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := t.TempDir()
+	hook := filepath.Join(plugin, "scripts", "te-hook")
+	cmd := exec.CommandContext(t.Context(), hook) //nolint:gosec // G204: the plugin copy of the test session
+	cmd.Dir = root
+	cmd.Env = []string{
+		"PATH=" + filepath.Dir(python) + ":/usr/bin:/bin", "HOME=" + home,
+		"CLAUDE_PLUGIN_ROOT=" + plugin, "TE_FOLD_SYNC=1", "TE_JUDGE_SYNC=1",
+	}
+	for k, v := range memberEnv {
+		cmd.Env = append(cmd.Env, k+"="+v)
+	}
+	cmd.Stdin = strings.NewReader(fmt.Sprintf(
+		`{"hook_event_name":"SessionStart","session_id":"s1","source":"startup","cwd":%q}`, root))
+	got, err := cmd.Output()
+	if err != nil || !json.Valid(got) {
+		t.Fatalf("te-hook: %v, output %q", err, got)
+	}
+	checkTEState(t, teHome)
+	after, err := pluginListing(plugin)
+	if err != nil || after != before {
+		t.Errorf("the hook changed the plugin folder: %v\nbefore:\n%s\nafter:\n%s", err, before, after)
+	}
+	written, err := os.ReadDir(home)
+	if err != nil || len(written) != 0 {
+		t.Errorf("the hook wrote into HOME: %v, %v", written, err)
+	}
+}
+
+// checkTEState checks that teHome holds the state of one repository and no
+// errors.log.
+func checkTEState(t *testing.T, teHome string) {
+	t.Helper()
+	state, err := filepath.Glob(filepath.Join(teHome, "repos", "*", "repo.json"))
+	if err != nil || len(state) != 1 {
+		t.Errorf("repo state files: %v, %v; want one repos/*/repo.json", state, err)
+	}
+	errLog, err := os.ReadFile(filepath.Clean(filepath.Join(teHome, "errors.log")))
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("errors.log: %v\n%s", err, errLog)
 	}
 }
