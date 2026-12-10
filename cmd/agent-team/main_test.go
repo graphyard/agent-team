@@ -7,11 +7,13 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	corelib "github.com/graphyard/agent-team/library"
 
@@ -44,6 +46,7 @@ const projectTeam = "name: dev\nmembers:\n  tester: {persona: ext:personas/teste
 // fixture is a project with one extension library in a git repository.
 type fixture struct {
 	root, cache, url string
+	core             fs.FS // core is nil for the embedded core library.
 }
 
 // newFixture creates a project that locks the library ext at ref.
@@ -87,7 +90,7 @@ func (f fixture) exec(args ...string) result {
 
 func (f fixture) execCtx(ctx context.Context, args ...string) result {
 	var out, errb bytes.Buffer
-	code := run(ctx, args, &out, &errb, environment{dir: f.root, cacheDir: f.cache})
+	code := run(ctx, args, &out, &errb, environment{dir: f.root, cacheDir: f.cache, core: f.core})
 	return result{code, out.String(), errb.String()}
 }
 
@@ -618,4 +621,200 @@ func TestFailureModes(t *testing.T) {
 			}
 		})
 	}
+}
+
+// sourceFixture is a project whose core library is the embedded one with two
+// git sources: tool (track releases, tags v1.0.0 and v1.1.0, tested v1.0.0,
+// with a patch that changes a.txt) and te (track branch, tested the first
+// commit, HEAD one commit later).
+type sourceFixture struct {
+	fixture
+
+	toolURL, teFirst, teHead string
+}
+
+const toolPatch = "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-a\n+b\n"
+
+func newSourceFixture(t *testing.T) sourceFixture {
+	t.Helper()
+	f := sourceFixture{fixture: newFixture(t, "v1")}
+	f.toolURL = testutil.GitSource(t, map[string]string{"a.txt": "a\n"}, "v1.0.0", "v1.1.0")
+	teURL := testutil.GitSource(t, map[string]string{"b.txt": "b\n", "+head": ""}, "v1.0.0")
+	f.teFirst, f.teHead = resolveRef(t, teURL, "v1.0.0"), resolveRef(t, teURL, "main")
+	core := fstest.MapFS{}
+	err := fs.WalkDir(corelib.FS, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := fs.ReadFile(corelib.FS, p)
+		if err != nil {
+			return fmt.Errorf("read core: %w", err)
+		}
+		core[p] = &fstest.MapFile{Data: data}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	core["library.yaml"] = &fstest.MapFile{Data: []byte("name: core\nschema: 2\n" +
+		"core_tools: [plain-english, tokeneconomizer, codegraph]\nsources:\n" +
+		"  tool:\n    git: " + f.toolURL + "\n    tested: v1.0.0\n    patches: [tool.patch]\n" +
+		"  te:\n    git: " + teURL + "\n    track: branch\n    tested: " + f.teFirst + "\n")}
+	core["tool.patch"] = &fstest.MapFile{Data: []byte(toolPatch)}
+	f.core = core
+	return f
+}
+
+func resolveRef(t *testing.T, url, ref string) string {
+	t.Helper()
+	c, _, err := gitcache.Resolve(t.Context(), url, ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+const teWarning = "warning: te: track branch; agent-team update will move it\n"
+
+func TestCLIUpdateSources(t *testing.T) {
+	t.Parallel()
+	f := newSourceFixture(t)
+	r := f.exec(nameLock)
+	if r.code != 0 || r.stdout != "" || r.stderr != teWarning {
+		t.Fatalf("lock: %+v", r)
+	}
+	r = f.exec(nameUpdate)
+	want := "te " + f.teFirst[:7] + " → " + f.teHead[:7] + " (branch)\ntool v1.0.0 → v1.1.0\n"
+	if r.code != 0 || r.stdout != want || r.stderr != teWarning {
+		t.Fatalf("update: %+v, want stdout %q", r, want)
+	}
+	p, err := project.Find(f.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := project.ReadLock(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tool, ok := l.Source("tool"); !ok || tool.Version != "v1.1.0" {
+		t.Fatalf("lock file: %+v", l.Sources)
+	}
+
+	// fetch prepares each locked source again.
+	err = os.RemoveAll(filepath.Join(f.cache, "sources"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.mustOK(t, nameFetch)
+	for _, n := range []string{"te", "tool"} {
+		ents, err := os.ReadDir(filepath.Join(f.cache, "sources", n))
+		if err != nil || len(ents) != 1 {
+			t.Errorf("%s: %v, %v", n, ents, err)
+		}
+	}
+}
+
+func TestCLIUpdateFailsKeepsLock(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		setup func(t *testing.T, f sourceFixture)
+		want  string
+	}{
+		{"patch fails", func(t *testing.T, f sourceFixture) {
+			t.Helper()
+			testutil.Commit(t, "file://"+f.toolURL, map[string]string{"a.txt": "changed\n"})
+			testutil.Tag(t, "file://"+f.toolURL, "v2.0.0")
+		}, "agent-team: tool: patch tool.patch does not apply to v2.0.0; " +
+			"pin the source in project.yaml to keep v1.0.0\n"},
+		{"unreachable", func(t *testing.T, f sourceFixture) {
+			t.Helper()
+			err := os.RemoveAll(f.toolURL)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}, "agent-team: tool: git ls-remote -- " + "URL"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newSourceFixture(t)
+			f.exec(nameLock)
+			file := filepath.Join(f.root, project.DirName, "agent-team.lock")
+			before, err := os.ReadFile(file) //nolint:gosec // a path in the test project
+			if err != nil {
+				t.Fatal(err)
+			}
+			tt.setup(t, f)
+			r := f.exec(nameUpdate, "tool")
+			want := strings.Replace(tt.want, "URL", f.toolURL, 1)
+			if r.code != 1 || r.stdout != "" || !strings.HasPrefix(r.stderr, want) {
+				t.Fatalf("%+v, want stderr %q", r, want)
+			}
+			after, err := os.ReadFile(file) //nolint:gosec // a path in the test project
+			if err != nil || !bytes.Equal(after, before) {
+				t.Fatalf("lock file changed: %v\n%s", err, after)
+			}
+		})
+	}
+}
+
+func TestCLILockSchema1AddsSources(t *testing.T) {
+	t.Parallel()
+	f := newSourceFixture(t)
+	write(t, filepath.Join(f.root, project.DirName, "agent-team.lock"),
+		"schema: 1\ncore: {version: 0.1.0, content_hash: old}\nlibraries: []\n")
+	r := f.exec(nameLock)
+	if r.code != 0 || r.stderr != teWarning {
+		t.Fatalf("lock: %+v", r)
+	}
+	r = f.exec(nameBuild, teamFlag, "project:teams/dev")
+	if r.code != 0 || r.stderr != "" {
+		t.Fatalf("build: %+v", r)
+	}
+	p, err := project.Find(f.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := project.ReadLock(p)
+	if err != nil || len(l.Sources) != 2 {
+		t.Fatalf("lock: %+v, %v", l, err)
+	}
+}
+
+func TestCLIUpdateWriteFailures(t *testing.T) {
+	t.Parallel()
+	t.Run("stdout", func(t *testing.T) {
+		t.Parallel()
+		f := newSourceFixture(t)
+		f.exec(nameLock)
+		var errb bytes.Buffer
+		code := run(t.Context(), []string{nameUpdate}, failWriter{}, &errb,
+			environment{dir: f.root, cacheDir: f.cache, core: f.core})
+		if code != 1 {
+			t.Fatalf("code=%d stderr=%q", code, errb.String())
+		}
+	})
+	t.Run("lock file", func(t *testing.T) {
+		t.Parallel()
+		f := newSourceFixture(t)
+		f.exec(nameLock)
+		dir := filepath.Join(f.root, project.DirName)
+		// The folder can be read but not written, so that the lock file
+		// cannot be replaced.
+		err := os.Chmod(dir, 0o500) //nolint:gosec // a folder needs the x bit
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			err := os.Chmod(dir, dirPerm)
+			if err != nil {
+				t.Error(err)
+			}
+		})
+		r := f.exec(nameUpdate)
+		if r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, "agent-team.lock") {
+			t.Fatalf("%+v", r)
+		}
+	})
 }

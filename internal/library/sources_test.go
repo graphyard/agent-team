@@ -5,9 +5,12 @@ package library_test
 
 import (
 	"errors"
+	"io/fs"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/schema"
@@ -18,7 +21,7 @@ func TestSourcesOnlyInCore(t *testing.T) {
 	t.Parallel()
 	const decl = "sources:\n  x:\n    git: g\n    tested: v1.0.0\n"
 
-	t.Run("core", func(t *testing.T) {
+	t.Run(coreLib, func(t *testing.T) {
 		t.Parallel()
 		root := t.TempDir()
 		write(t, filepath.Join(root, "library.yaml"), "name: core\nschema: 2\n"+decl)
@@ -34,7 +37,7 @@ func TestSourcesOnlyInCore(t *testing.T) {
 
 	t.Run("none", func(t *testing.T) {
 		t.Parallel()
-		if l := mkLib(t, "core"); l.Sources != nil {
+		if l := mkLib(t, coreLib); l.Sources != nil {
 			t.Errorf("got %v", l.Sources)
 		}
 	})
@@ -72,4 +75,81 @@ func TestSourcesOnlyInCore(t *testing.T) {
 			t.Errorf("message %q, want %q", err, want)
 		}
 	})
+}
+
+func TestCoreFromFS(t *testing.T) {
+	t.Parallel()
+	fsys := fstest.MapFS{
+		"library.yaml": {Data: []byte("name: core\nschema: 2\n" +
+			"sources:\n  x:\n    git: g\n    tested: v1.0.0\n    patches: [p.patch]\n")},
+		"p.patch": {Data: []byte("one\n")},
+	}
+	cache := t.TempDir()
+	l, err := library.CoreFrom(fsys, cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash, err := library.HashOf(fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l.Name != coreLib || l.ContentHash != hash || !strings.HasPrefix(l.Root, filepath.Join(cache, "core")) {
+		t.Fatalf("lib = %+v", l)
+	}
+	recipes, err := l.Recipes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := l.Sources["x"].DeclHash(l.Root)
+	if err != nil || len(recipes) != 1 || recipes["x"] != want {
+		t.Fatalf("recipes = %v, want x: %s (%v)", recipes, want, err)
+	}
+
+	// A changed patch file gives another folder and another recipe.
+	fsys["p.patch"] = &fstest.MapFile{Data: []byte("two\n")}
+	l2, err := library.CoreFrom(fsys, cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recipes2, err := l2.Recipes()
+	if err != nil || l2.Root == l.Root || recipes2["x"] == recipes["x"] {
+		t.Fatalf("root %s, recipes %v, %v", l2.Root, recipes2, err)
+	}
+}
+
+func TestCoreFromNil(t *testing.T) {
+	t.Parallel()
+	cache := t.TempDir()
+	got, err := library.CoreFrom(nil, cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := library.Core(cache)
+	if err != nil || got.Root != want.Root || got.ContentHash != want.ContentHash {
+		t.Fatalf("got %+v, want %+v (%v)", got, want, err)
+	}
+	h, err := library.HashOf(nil)
+	if err != nil || h != want.ContentHash {
+		t.Fatalf("HashOf(nil) = %q, %v", h, err)
+	}
+	var nilLib *library.Library
+	r, err := nilLib.Recipes()
+	if len(r) != 0 || err != nil {
+		t.Fatalf("nil Recipes = %v, %v", r, err)
+	}
+	r, err = want.Recipes()
+	if len(r) != 0 || err != nil {
+		t.Fatalf("core without sources: %v, %v", r, err)
+	}
+}
+
+func TestRecipesPatchError(t *testing.T) {
+	t.Parallel()
+	l := &library.Library{Root: t.TempDir(), Sources: map[string]sources.Spec{
+		"x": {Name: "x", Patches: []string{"missing.patch"}},
+	}}
+	_, err := l.Recipes()
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("err = %v", err)
+	}
 }

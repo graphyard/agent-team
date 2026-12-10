@@ -30,6 +30,7 @@ import (
 	"github.com/graphyard/agent-team/internal/project"
 	"github.com/graphyard/agent-team/internal/resolve"
 	"github.com/graphyard/agent-team/internal/session"
+	"github.com/graphyard/agent-team/internal/sources"
 	"github.com/graphyard/agent-team/internal/testutil"
 )
 
@@ -82,11 +83,11 @@ func newProject(tb testing.TB, root string, libs []project.LibSpec, files map[st
 func open(tb testing.TB, p *project.Project, cache string) *resolve.Env {
 	tb.Helper()
 	ctx := context.Background()
-	res, err := locking.Lock(ctx, p, nil, cache)
+	res, err := locking.Lock(ctx, p, nil, locking.Options{Fetcher: sources.Fetcher{CacheDir: cache}})
 	if err != nil {
 		tb.Fatal(err)
 	}
-	env, err := resolve.Open(ctx, p, res.Lock, cache)
+	env, err := resolve.Open(ctx, p, res.Lock, locking.Options{Fetcher: sources.Fetcher{CacheDir: cache}})
 	if err != nil {
 		tb.Fatal(err)
 	}

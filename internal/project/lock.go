@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -60,19 +61,22 @@ func (e *CoreChangedError) Error() string {
 func (*CoreChangedError) Unwrap() error { return ErrCoreChanged }
 
 // StaleLockError reports a project library that the lock lacks or that
-// has another git URL or ref. It matches [ErrStaleLock]. A
-// *StaleLockError is safe for concurrent reads.
+// has another git URL or ref, or a source whose pin or recipe differs from
+// the lock. It matches [ErrStaleLock]. A *StaleLockError is safe for
+// concurrent reads.
 type StaleLockError struct {
-	Library string // Library is the name of the library.
+	Library string // Library is the name of the library; empty for a source.
+	Source  string // Source is the name of the source; empty for a library.
 }
 
 // Error returns "project.yaml changed since agent-team.lock was written
-// (<library>); run agent-team lock".
+// (<library or source>); run agent-team lock".
 func (e *StaleLockError) Error() string {
 	if e == nil {
 		return ErrStaleLock.Error()
 	}
-	return fmt.Sprintf("project.yaml changed since %s was written (%s); run agent-team lock", lockFile, e.Library)
+	return fmt.Sprintf("project.yaml changed since %s was written (%s); run agent-team lock",
+		lockFile, cmp.Or(e.Library, e.Source))
 }
 
 // Unwrap returns [ErrStaleLock].
@@ -231,11 +235,16 @@ func (l *Lock) Entry(name string) (LockedLib, bool) {
 }
 
 // CheckCurrent reports whether the lock still matches the core library and
-// the project. A different core hash gives a [*CoreChangedError]. A project
-// library that the lock lacks, or that has another git or ref, gives a
-// [*StaleLockError]. A nil l or p gives an error that matches
-// [ErrNilArgument]. Safe for concurrent reads.
-func (l *Lock) CheckCurrent(p *Project, coreVersion, coreHash string) error {
+// the project. recipes maps each source of the core library to its recipe; a
+// nil map means none. A different core hash gives a [*CoreChangedError]. A
+// project library that the lock lacks, or that has another git or ref, gives
+// a [*StaleLockError] with Library set. A source of recipes that the lock
+// lacks or locks with another recipe, a pin of a source that the lock lacks,
+// a pin that differs from the locked version and commit, and a locked pin
+// that project.yaml no longer has give a [*StaleLockError] with Source set.
+// A nil l or p gives an error that matches [ErrNilArgument]. Safe for
+// concurrent reads.
+func (l *Lock) CheckCurrent(p *Project, coreVersion, coreHash string, recipes map[string]string) error {
 	if l == nil || p == nil {
 		return fmt.Errorf("check lock: nil lock or project: %w", ErrNilArgument)
 	}
@@ -246,6 +255,28 @@ func (l *Lock) CheckCurrent(p *Project, coreVersion, coreHash string) error {
 		e, ok := l.Entry(spec.Name)
 		if !ok || e.Git != spec.Git || e.Ref != spec.Ref {
 			return &StaleLockError{Library: spec.Name}
+		}
+	}
+	return l.checkSources(p, recipes)
+}
+
+// checkSources is the part of [Lock.CheckCurrent] for the sources.
+func (l *Lock) checkSources(p *Project, recipes map[string]string) error {
+	for _, name := range slices.Sorted(maps.Keys(recipes)) {
+		s, ok := l.Source(name)
+		if !ok || s.Recipe != recipes[name] {
+			return &StaleLockError{Source: name}
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(p.Pins)) {
+		s, ok := l.Source(name)
+		if !ok || !s.Pinned || p.Pins[name] != s.Version && p.Pins[name] != s.Commit {
+			return &StaleLockError{Source: name}
+		}
+	}
+	for i := range l.Sources {
+		if _, ok := p.Pins[l.Sources[i].Name]; l.Sources[i].Pinned && !ok {
+			return &StaleLockError{Source: l.Sources[i].Name}
 		}
 	}
 	return nil

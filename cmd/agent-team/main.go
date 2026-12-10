@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/signal"
 	"syscall"
@@ -19,9 +20,9 @@ import (
 // usage lists the commands and their flags, one line each.
 const usage = `usage: agent-team <command>
 
-  lock                                              resolve library refs and write agent-team.lock
-  update [name...]                                  re-resolve libraries, write the lock file and validate each team
-  fetch                                             make sure each locked commit is in the cache
+  lock                                              resolve library refs and tool sources and write agent-team.lock
+  update [name...]                                  move libraries and sources, write the lock and validate each team
+  fetch                                             make sure each locked commit and source is in the cache
   validate [--team T]                               merge and check the schema without writing a session
   build [--team T] [--session-file F] [--id ID]     fetch, write the session folder and print its path
   explain [--team T] --member M                     print the merged persona and the files that contributed to it
@@ -51,6 +52,9 @@ type environment struct {
 	dir string
 	// cacheDir is the library cache folder.
 	cacheDir string
+	// core holds the files of the core library; nil is the embedded core
+	// library. Tests set a fixture core here.
+	core fs.FS
 }
 
 // run executes the command in args and returns the exit code. A failed write
