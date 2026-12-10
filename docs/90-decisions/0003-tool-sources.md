@@ -21,6 +21,9 @@ in [tool sources](../25-tool-sources.md).
   newest version.
 - Only `agent-team update` moves a source to its newest version. It never
   moves a source back.
+- `fetch` checks that the lock file is current, as `build` does. A stale lock
+  file fails `fetch`, for libraries and sources alike, and nothing is
+  fetched.
 - A source tracks `releases` (the newest semver tag, the default) or `branch`
   (the newest commit of the default branch). TokenEconomizer tracks its
   branch, because its only tag is far behind the commit that agent-team uses.

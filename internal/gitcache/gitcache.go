@@ -54,11 +54,19 @@ var ErrInvalid = errors.New("invalid git URL or commit")
 // named Ref. It matches [ErrRefNotFound]. It is safe for concurrent reads.
 type RefNotFoundError struct {
 	Ref, URL string
+	// Commit is true when Ref is a full commit that no branch or tag of the
+	// repository reaches, as [IsAncestor] reports it.
+	Commit bool
 }
 
-// Error returns the message of the error.
+// Error returns "ref <ref> not found in <url>". When Commit is false it adds
+// " (use a tag, a branch, or a full 40-character commit)".
 func (e *RefNotFoundError) Error() string {
-	return "ref " + e.Ref + " not found in " + e.URL + " (use a tag, a branch, or a full 40-character commit)"
+	msg := "ref " + e.Ref + " not found in " + e.URL
+	if e.Commit {
+		return msg
+	}
+	return msg + " (use a tag, a branch, or a full 40-character commit)"
 }
 
 // Is reports whether target is [ErrRefNotFound].
@@ -470,7 +478,7 @@ func ListRefs(
 // a full hash returns an [*InvalidError]. A commit that no branch or tag of the
 // repository reaches, for example after a reset of the branch, returns a
 // [*RefNotFoundError] that matches [ErrRefNotFound], with Ref set to the
-// commit. It is safe for concurrent use.
+// commit and Commit set to true. It is safe for concurrent use.
 func IsAncestor(ctx context.Context, gitURL, ancestor, descendant string) (bool, error) {
 	err := checkURL(gitURL)
 	if err != nil {
@@ -505,7 +513,7 @@ func IsAncestor(ctx context.Context, gitURL, ancestor, descendant string) (bool,
 	have := strings.Fields(out)
 	for _, c := range []string{ancestor, descendant} {
 		if !slices.Contains(have, c) {
-			return false, &RefNotFoundError{Ref: c, URL: gitURL}
+			return false, &RefNotFoundError{Ref: c, URL: gitURL, Commit: true}
 		}
 	}
 
