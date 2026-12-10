@@ -471,9 +471,11 @@ func TestListRefsErrors(t *testing.T) {
 		t.Errorf("dash URL: got %v", err)
 	}
 
-	_, _, err = gitcache.ListRefs(t.Context(), filepath.Join(t.TempDir(), "none"))
-	if err == nil {
-		t.Error("missing repository: want an error")
+	none := filepath.Join(t.TempDir(), "none")
+
+	_, _, err = gitcache.ListRefs(t.Context(), none)
+	if err == nil || !strings.Contains(err.Error(), none) {
+		t.Errorf("missing repository: got %v, want an error that names %s", err, none)
 	}
 }
 
@@ -526,8 +528,27 @@ func TestIsAncestorBadInput(t *testing.T) {
 		t.Errorf("short commit: got %v", err)
 	}
 
-	_, err = gitcache.IsAncestor(t.Context(), filepath.Join(t.TempDir(), "none"), fullCommit, fullCommit)
-	if err == nil {
-		t.Error("missing repository: want an error")
+	none := filepath.Join(t.TempDir(), "none")
+
+	_, err = gitcache.IsAncestor(t.Context(), none, fullCommit, fullCommit)
+	if err == nil || !strings.Contains(err.Error(), none) {
+		t.Errorf("missing repository: got %v, want an error that names %s", err, none)
+	}
+}
+
+func TestIsCommit(t *testing.T) {
+	t.Parallel()
+
+	for ref, want := range map[string]bool{
+		fullCommit:                  true,
+		"main":                      false,
+		"":                          false,
+		fullCommit[:39]:             false,
+		strings.ToUpper(fullCommit): false,
+		fullCommit[:39] + "g":       false,
+	} {
+		if got := gitcache.IsCommit(ref); got != want {
+			t.Errorf("IsCommit(%q) = %v, want %v", ref, got, want)
+		}
 	}
 }

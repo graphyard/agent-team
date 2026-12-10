@@ -8,10 +8,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/gitcache"
@@ -24,6 +26,9 @@ func TestMain(m *testing.M) {
 }
 
 const (
+	mainRef   = "main"
+	okStatus  = "200 OK"
+	latestTag = "latest"
 	v100      = "v1.0.0"
 	v200      = "v2.0.0"
 	v120      = "v1.2.0"
@@ -54,7 +59,7 @@ func newFetcher(t *testing.T) *sources.Fetcher {
 func TestNewestVersion(t *testing.T) {
 	t.Parallel()
 
-	url := testutil.GitSource(t, nil, "v0.5.0", "0.6.1", "v0.7.0-rc.1", "latest", "v0.6.0")
+	url := testutil.GitSource(t, nil, "v0.5.0", "0.6.1", "v0.7.0-rc.1", latestTag, "v0.6.0")
 	s := sources.Spec{Name: srcName, Kind: sources.KindGit, URL: url, Track: sources.TrackReleases}
 
 	got, err := newFetcher(t).Newest(t.Context(), s)
@@ -70,7 +75,7 @@ func TestNewestVersion(t *testing.T) {
 func TestNewestNoVersion(t *testing.T) {
 	t.Parallel()
 
-	url := testutil.GitSource(t, nil, "latest", "v1.0.0-rc.1")
+	url := testutil.GitSource(t, nil, latestTag, "v1.0.0-rc.1")
 	s := sources.Spec{Name: srcName, Kind: sources.KindGit, URL: url, Track: sources.TrackReleases}
 
 	_, err := newFetcher(t).Newest(t.Context(), s)
@@ -96,8 +101,8 @@ func TestNewestBranch(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got.Version != "" || got.Commit != commitOf(t, url, "main") || got.Commit == commitOf(t, url, v100) {
-		t.Errorf("got %+v, want the head commit %s", got, commitOf(t, url, "main"))
+	if got.Version != "" || got.Commit != commitOf(t, url, mainRef) || got.Commit == commitOf(t, url, v100) {
+		t.Errorf("got %+v, want the head commit %s", got, commitOf(t, url, mainRef))
 	}
 }
 
@@ -123,7 +128,7 @@ func TestMinimum(t *testing.T) {
 	}
 
 	got, err := f.Resolve(t.Context(), s, "")
-	if err != nil || got.Version != v120 {
+	if err != nil || got.Version != v120 || got.Commit != commitOf(t, url, v120) {
 		t.Errorf("tested: got %+v, %v", got, err)
 	}
 
@@ -158,10 +163,10 @@ func TestPinIsBranch(t *testing.T) {
 	url := testutil.GitSource(t, nil, v100)
 	s := sources.Spec{Name: srcName, Kind: sources.KindGit, URL: url, Tested: v100}
 
-	_, err := newFetcher(t).Resolve(t.Context(), s, "main")
+	_, err := newFetcher(t).Resolve(t.Context(), s, mainRef)
 
 	var pe *sources.PinError
-	if !errors.Is(err, sources.ErrPin) || !errors.As(err, &pe) || pe.Ref != "main" {
+	if !errors.Is(err, sources.ErrPin) || !errors.As(err, &pe) || pe.Ref != mainRef {
 		t.Fatalf("got %v, want PinError", err)
 	}
 
@@ -332,15 +337,36 @@ func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f
 func TestNewestRelease(t *testing.T) {
 	t.Parallel()
 
-	// The release URL is also the git URL of the repository that holds the tags.
-	url := testutil.GitSource(t, nil, v100, "v1.1.0")
-	s := sources.Spec{Name: srcName, Kind: sources.KindRelease, URL: url, Assets: map[string]string{}}
+	// The URL is the git repository of the tags. A transport answers the
+	// checksum request, so no network is used.
+	url := testutil.GitSource(t, nil, v100, "v1.1.0", "v1.2.0-rc.1")
+	lx, da := []byte("l"), []byte("d")
+	var asked string
 
-	// No server: the checksum read fails, so the error is an HTTPError, which
-	// proves that Newest picked the tag and went on to read the checksums.
-	_, err := newFetcher(t).Newest(t.Context(), s)
-	if !errors.Is(err, sources.ErrHTTP) {
-		t.Fatalf("got %v", err)
+	client := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		asked = r.URL.Path
+		body := sum(lx) + "  " + assetLX64 + "\n" + sum(da) + "  " + assetDA64 + "\n"
+
+		return &http.Response{
+			StatusCode: http.StatusOK, Status: okStatus, Body: io.NopCloser(strings.NewReader(body)),
+			Header: http.Header{}, Request: r,
+		}, nil
+	})}
+	s := releaseSpec(url)
+	f := &sources.Fetcher{Client: client}
+
+	got, err := f.Newest(t.Context(), s)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got.Version != "v1.1.0" || got.Commit != "" ||
+		got.Assets[platLX64] != sum(lx) || got.Assets[platDA64] != sum(da) || len(got.Assets) != 2 {
+		t.Errorf("got %+v", got)
+	}
+
+	if asked != url+"/releases/download/v1.1.0/SHA256SUMS" {
+		t.Errorf("asked %q", asked)
 	}
 }
 
@@ -375,7 +401,7 @@ func TestOlderBranch(t *testing.T) {
 	t.Parallel()
 
 	url := testutil.GitSource(t, map[string]string{"+head": ""}, v100)
-	first, second := commitOf(t, url, v100), commitOf(t, url, "main")
+	first, second := commitOf(t, url, v100), commitOf(t, url, mainRef)
 	s := sources.Spec{Name: srcName, Kind: sources.KindGit, URL: url, Track: sources.TrackBranch}
 	cases := []struct {
 		name string
@@ -405,11 +431,11 @@ func TestOlderBranchMissingCommit(t *testing.T) {
 	url := testutil.GitSource(t, nil)
 	s := sources.Spec{Name: srcName, Kind: sources.KindGit, URL: url, Track: sources.TrackBranch}
 
-	head := sources.Resolved{Commit: commitOf(t, url, "main")}
+	head := sources.Resolved{Commit: commitOf(t, url, mainRef)}
 
 	_, err := sources.Older(t.Context(), s, sources.Resolved{Commit: badCommit}, head)
-	if err == nil {
-		t.Fatal("want an error for a commit that the repository does not have")
+	if err == nil || !strings.HasPrefix(err.Error(), "x: ") || !strings.Contains(err.Error(), badCommit) {
+		t.Fatalf("got %v, want an error that names the source and the commit", err)
 	}
 }
 
@@ -435,7 +461,7 @@ func TestSourceErrors(t *testing.T) {
 			"a: version v1 is below the minimum v2",
 		},
 		{
-			"pin", &sources.PinError{Source: "a", Ref: "main"}, sources.ErrPin, &pe,
+			"pin", &sources.PinError{Source: "a", Ref: mainRef}, sources.ErrPin, &pe,
 			"a: pin main is a branch; pin a tag or a commit",
 		},
 		{
@@ -464,7 +490,165 @@ func TestFetcherCancelled(t *testing.T) {
 	cancel()
 
 	_, err := newFetcher(t).Newest(ctx, sources.Spec{Name: srcName, Kind: sources.KindGit, URL: url})
-	if err == nil {
-		t.Fatal("want an error")
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v, want context.Canceled", err)
+	}
+}
+
+func TestPinIsBranchWithMin(t *testing.T) {
+	t.Parallel()
+
+	url := testutil.GitSource(t, nil, "v0.6.1", "v0.7.0")
+	s := sources.Spec{
+		Name: srcName, Kind: sources.KindGit, URL: url, Track: sources.TrackReleases, Min: "v0.6.1", Tested: "v0.7.0",
+	}
+
+	_, err := newFetcher(t).Resolve(t.Context(), s, mainRef)
+	if !errors.Is(err, sources.ErrPin) || errors.Is(err, sources.ErrBelowMin) {
+		t.Fatalf("got %v, want PinError", err)
+	}
+
+	if err.Error() != "x: pin main is a branch; pin a tag or a commit" {
+		t.Errorf("message %q", err)
+	}
+}
+
+func TestReleasePinNotTag(t *testing.T) {
+	t.Parallel()
+
+	for _, ref := range []string{badCommit, mainRef, latestTag} {
+		t.Run(ref, func(t *testing.T) {
+			t.Parallel()
+
+			s := releaseSpec("http://127.0.0.1:1")
+			s.Min = "v0.1.0"
+
+			_, err := newFetcher(t).Resolve(t.Context(), s, ref)
+			if !errors.Is(err, sources.ErrPin) {
+				t.Fatalf("got %v, want PinError", err)
+			}
+
+			want := "x: pin " + ref + " is not a release tag; pin a tag"
+			if err.Error() != want {
+				t.Errorf("message %q, want %q", err, want)
+			}
+		})
+	}
+}
+
+func TestChecksumsTooLarge(t *testing.T) {
+	t.Parallel()
+
+	big := strings.Repeat("# padding\n", 120000)
+	client := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		body := big + sum([]byte("l")) + "  " + assetLX64 + "\n"
+
+		return &http.Response{
+			StatusCode: http.StatusOK, Status: okStatus, Body: io.NopCloser(strings.NewReader(body)),
+			Header: http.Header{}, Request: r,
+		}, nil
+	})}
+	s := releaseSpec("http://example.invalid")
+	s.Assets = map[string]string{platLX64: assetLX64}
+
+	_, err := (&sources.Fetcher{Client: client}).Resolve(t.Context(), s, v100)
+	if !errors.Is(err, sources.ErrHTTP) {
+		t.Fatalf("got %v, want HTTPError for an oversize body", err)
+	}
+}
+
+func TestChecksumMalformed(t *testing.T) {
+	t.Parallel()
+
+	for name, line := range map[string]string{
+		"short":     "abc  " + assetLX64,
+		"uppercase": strings.ToUpper(sum([]byte("l"))) + "  " + assetLX64,
+		"not hex":   strings.Repeat("g", 64) + "  " + assetLX64,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			client := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: http.StatusOK, Status: okStatus, Body: io.NopCloser(strings.NewReader(line + "\n")),
+					Header: http.Header{}, Request: r,
+				}, nil
+			})}
+			s := releaseSpec("http://example.invalid")
+			s.Assets = map[string]string{platLX64: assetLX64}
+
+			got, err := (&sources.Fetcher{Client: client}).Resolve(t.Context(), s, v100)
+			if err == nil {
+				t.Fatalf("got %+v, want an error", got)
+			}
+		})
+	}
+}
+
+func TestOlderInvalidVersion(t *testing.T) {
+	t.Parallel()
+
+	s := sources.Spec{Name: srcName, Track: sources.TrackReleases}
+
+	for _, c := range []struct{ a, b string }{{"", v100}, {v100, latestTag}} {
+		_, err := sources.Older(t.Context(), s, sources.Resolved{Version: c.a}, sources.Resolved{Version: c.b})
+
+		var ve *sources.InvalidVersionError
+		if !errors.Is(err, sources.ErrInvalidVersion) || !errors.As(err, &ve) {
+			t.Fatalf("%q, %q: got %v, want InvalidVersionError", c.a, c.b, err)
+		}
+	}
+
+	_, err := sources.Older(t.Context(), s, sources.Resolved{Version: latestTag}, sources.Resolved{Version: v100})
+	if err == nil || err.Error() != "x: version latest is not a semver version" {
+		t.Errorf("message %v", err)
+	}
+}
+
+func TestChecksumErrorType(t *testing.T) {
+	t.Parallel()
+
+	var err error = &sources.ChecksumError{Source: "a", Asset: "f.tar.gz", URL: "u"}
+
+	var ce *sources.ChecksumError
+	if !errors.Is(err, sources.ErrChecksum) || !errors.As(err, &ce) ||
+		err.Error() != "a: checksum of f.tar.gz in u is not a SHA-256 in hex" {
+		t.Errorf("got %v", err)
+	}
+
+	err = &sources.PinError{Source: "a", Ref: "x", Kind: sources.KindRelease}
+	if !errors.Is(err, sources.ErrPin) || err.Error() != "a: pin x is not a release tag; pin a tag" {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestNilErrorsDoNotPanic(t *testing.T) {
+	t.Parallel()
+
+	for _, c := range []struct {
+		err      error
+		sentinel error
+	}{
+		{(*sources.BelowMinError)(nil), sources.ErrBelowMin},
+		{(*sources.PinError)(nil), sources.ErrPin},
+		{(*sources.MissingAssetError)(nil), sources.ErrMissingAsset},
+		{(*sources.UnknownSourceError)(nil), sources.ErrUnknownSource},
+		{(*sources.NoVersionError)(nil), sources.ErrNoVersion},
+		{(*sources.HTTPError)(nil), sources.ErrHTTP},
+		{(*sources.InvalidVersionError)(nil), sources.ErrInvalidVersion},
+		{(*sources.ChecksumError)(nil), sources.ErrChecksum},
+	} {
+		if c.err.Error() != c.sentinel.Error() || !errors.Is(c.err, c.sentinel) {
+			t.Errorf("%T: message %q", c.err, c.err)
+		}
+	}
+}
+
+func TestPinErrorBranchKind(t *testing.T) {
+	t.Parallel()
+
+	err := &sources.PinError{Source: "a", Ref: "main", Kind: sources.KindGit}
+	if err.Error() != "a: pin main is a branch; pin a tag or a commit" {
+		t.Errorf("message %q", err)
 	}
 }

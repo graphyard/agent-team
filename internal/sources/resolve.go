@@ -11,6 +11,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -19,8 +20,9 @@ import (
 	"github.com/graphyard/agent-team/internal/gitcache"
 )
 
+var sha256RE = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
 const (
-	commitLen    = 40
 	kindBranch   = "branch"
 	maxSumsBytes = 1 << 20
 	platformSep  = "/"
@@ -40,28 +42,29 @@ type Resolved struct {
 }
 
 // Fetcher chooses versions of sources and reads the checksums of releases.
-// The zero value uses [http.DefaultClient] and the platform of the running
-// process. A Fetcher is safe for concurrent use as long as its fields do not
+// The zero value uses [http.DefaultClient]. A Fetcher is safe for concurrent use as long as its fields do not
 // change.
 type Fetcher struct {
-	// CacheDir is the cache folder of agent-team.
+	// CacheDir is the cache folder of agent-team. [Fetcher.Resolve] and
+	// [Fetcher.Newest] do not read it.
 	CacheDir string
 	// Client makes the HTTP requests; nil means [http.DefaultClient].
 	Client *http.Client
-	// Platform is "<os>/<arch>" of the machine that installs releases; empty
-	// means the platform of the running process.
+	// Platform is "<os>/<arch>" of the machine that installs releases.
+	// [Fetcher.Resolve] and [Fetcher.Newest] do not read it.
 	Platform string
 }
 
 // Resolve turns ref into the exact version of the source s. ref is a tag or a
-// full 40-character commit; an empty ref means s.Tested. A commit makes no
-// network call and skips the minimum. A tag must not be below s.Min; a
-// tag without a "v" is compared as if it had one. A git source reads the
-// commit of the tag with git ls-remote. A release source reads
-// <URL>/releases/download/<tag>/<Checksums> and sets Assets to the checksum of
-// the archive of each platform of s.Assets.
+// full 40-character commit; an empty ref means s.Tested. For a git source a
+// commit makes no network call and skips the minimum, and a tag must not be
+// below s.Min; a tag without a "v" is compared as if it had one. A git source
+// reads the commit of the tag with git ls-remote. A release source takes only
+// a semver tag, uses no git, reads <URL>/releases/download/<tag>/<Checksums>
+// and sets Assets to the checksum of the archive of each platform of s.Assets.
 //
-// It returns a [*PinError] for a branch name, a [*BelowMinError] for a tag
+// It returns a [*PinError] for a branch name on a git source and for a ref
+// that is not a semver tag on a release source, a [*BelowMinError] for a tag
 // below the minimum, a [*MissingAssetError] when the checksum file has no line
 // for a platform, an [*HTTPError] when the request fails, and a
 // [*gitcache.RefNotFoundError] when the tag does not exist. A nil f works as a
@@ -73,19 +76,12 @@ func (f *Fetcher) Resolve(ctx context.Context, s Spec, ref string) (Resolved, er
 		ref = s.Tested
 	}
 
-	if len(ref) == commitLen && isHex(ref) {
-		return Resolved{Commit: ref}, nil
-	}
-
-	err := checkMin(&s, ref)
-	if err != nil {
-		return Resolved{}, err
-	}
-
 	if s.Kind == KindRelease {
-		assets, aerr := f.checksums(ctx, &s, ref)
+		return f.resolveRelease(ctx, &s, ref)
+	}
 
-		return Resolved{Version: ref, Assets: assets}, aerr
+	if gitcache.IsCommit(ref) {
+		return Resolved{Commit: ref}, nil
 	}
 
 	commit, kind, err := gitcache.Resolve(ctx, s.URL, ref)
@@ -95,6 +91,11 @@ func (f *Fetcher) Resolve(ctx context.Context, s Spec, ref string) (Resolved, er
 
 	if kind == kindBranch {
 		return Resolved{}, &PinError{Source: s.Name, Ref: ref}
+	}
+
+	err = checkMin(&s, ref)
+	if err != nil {
+		return Resolved{}, err
 	}
 
 	return Resolved{Version: ref, Commit: commit}, nil
@@ -157,12 +158,19 @@ func (f *Fetcher) Newest(ctx context.Context, s Spec) (Resolved, error) {
 // For the branch track a is older when it differs from b and b is not an
 // ancestor of a. The test is git merge-base --is-ancestor, which needs the
 // history of the repository, so Older clones it from s.URL. It returns the
-// error of git when a commit is not in the repository. It is
-// safe for concurrent use.
+// error of git when a commit is not in the repository, and an
+// [*InvalidVersionError] for a releases version that is empty or not semver.
+// It is safe for concurrent use.
 //
 //nolint:gocritic // a value parameter keeps the call simple on a map element
 func Older(ctx context.Context, s Spec, a, b Resolved) (bool, error) {
 	if s.Track != TrackBranch {
+		for _, v := range []string{a.Version, b.Version} {
+			if !semver.IsValid(vPrefix(v)) {
+				return false, &InvalidVersionError{Source: s.Name, Version: v}
+			}
+		}
+
 		return semver.Compare(vPrefix(a.Version), vPrefix(b.Version)) < 0, nil
 	}
 
@@ -178,19 +186,34 @@ func Older(ctx context.Context, s Spec, a, b Resolved) (bool, error) {
 	return !newer, nil
 }
 
-// checkMin returns a [*BelowMinError] when tag is below s.Min.
+// resolveRelease checks that ref is a release tag and reads its checksums. A
+// release source uses no git.
+func (f *Fetcher) resolveRelease(ctx context.Context, s *Spec, ref string) (Resolved, error) {
+	if !semver.IsValid(vPrefix(ref)) || gitcache.IsCommit(ref) {
+		return Resolved{}, &PinError{Source: s.Name, Ref: ref, Kind: KindRelease}
+	}
+
+	err := checkMin(s, ref)
+	if err != nil {
+		return Resolved{}, err
+	}
+
+	assets, err := f.checksums(ctx, s, ref)
+	if err != nil {
+		return Resolved{}, err
+	}
+
+	return Resolved{Version: ref, Assets: assets}, nil
+}
+
+// checkMin returns a [*BelowMinError] when tag is a semver version below
+// s.Min.
 func checkMin(s *Spec, tag string) error {
-	if s.Min == "" || semver.Compare(vPrefix(tag), vPrefix(s.Min)) >= 0 {
+	if s.Min == "" || !semver.IsValid(vPrefix(tag)) || semver.Compare(vPrefix(tag), vPrefix(s.Min)) >= 0 {
 		return nil
 	}
 
 	return &BelowMinError{Source: s.Name, Version: tag, Min: s.Min}
-}
-
-func isHex(s string) bool {
-	return !strings.ContainsFunc(s, func(r rune) bool {
-		return (r < '0' || r > '9') && (r < 'a' || r > 'f')
-	})
 }
 
 // checksums reads the checksum file of the release tag and returns the SHA-256
@@ -224,6 +247,10 @@ func (f *Fetcher) checksums(ctx context.Context, s *Spec, tag string) (map[strin
 			return nil, &MissingAssetError{Source: s.Name, Version: tag, OS: osName, Arch: arch}
 		}
 
+		if !sha256RE.MatchString(sum) {
+			return nil, &ChecksumError{Source: s.Name, Asset: s.Assets[plat], URL: u}
+		}
+
 		assets[plat] = sum
 	}
 
@@ -249,9 +276,13 @@ func (f *Fetcher) get(ctx context.Context, name, u string) (string, error) {
 		return "", &HTTPError{Source: name, URL: u, Status: resp.StatusCode, Text: resp.Status}
 	}
 
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxSumsBytes))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxSumsBytes+1))
 	if err != nil {
 		return "", &HTTPError{Source: name, URL: u, Text: err.Error(), Err: err}
+	}
+
+	if len(data) > maxSumsBytes {
+		return "", &HTTPError{Source: name, URL: u, Status: resp.StatusCode, Text: "response is larger than 1 MiB"}
 	}
 
 	return string(data), nil
