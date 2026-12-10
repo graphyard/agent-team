@@ -5,6 +5,7 @@ package project
 
 import (
 	"cmp"
+	"maps"
 
 	"github.com/graphyard/agent-team/internal/sources"
 )
@@ -58,8 +59,11 @@ func (d *lockSourceDoc) locked() LockedSource {
 
 func (s *LockedSource) doc() lockSourceDoc {
 	d := lockSourceDoc{
-		Name: s.Name, Track: s.Track, Version: s.Version, Commit: s.Commit, Assets: s.Assets,
+		Name: s.Name, Version: s.Version, Commit: s.Commit, Assets: s.Assets,
 		Pinned: s.Pinned, Recipe: s.Recipe,
+	}
+	if s.Track == sources.TrackBranch {
+		d.Track = s.Track
 	}
 	if s.Kind == sources.KindRelease {
 		d.Release = s.URL
@@ -70,15 +74,17 @@ func (s *LockedSource) doc() lockSourceDoc {
 }
 
 // Source returns the locked source with the given name. The second result is
-// false when the lock has no such source. A nil l has no sources. Safe for
-// concurrent reads.
+// false when the lock has no such source. The Assets map of the result is a
+// copy. A nil l has no sources. Safe for concurrent reads.
 func (l *Lock) Source(name string) (LockedSource, bool) {
 	if l == nil {
 		return LockedSource{}, false
 	}
 	for i := range l.Sources {
 		if l.Sources[i].Name == name {
-			return l.Sources[i], true
+			s := l.Sources[i]
+			s.Assets = maps.Clone(s.Assets)
+			return s, true
 		}
 	}
 	return LockedSource{}, false

@@ -263,9 +263,10 @@ sources:
 - The lock records the checksums of all platforms, so that a lock file
   written on Linux builds on macOS without a new `lock`.
 - `pinned: true` marks a source that a pin set.
-- `recipe` is the recipe hash of the source (section 8) together with its
-  `track`, `min` and `tested`. `lock` compares it with the core, to find a
-  source whose declaration changed.
+- `recipe` is a hash that `lock` compares with the core, to find a source
+  whose declaration changed. It is the SHA-256 of the prepare hash
+  (section 8), `kind`, the URL, `track`, `min`, `tested`, `assets`,
+  `checksums` and `strip`.
 - The lock file goes to the next schema version.
 
 ## 7. Commands
@@ -291,10 +292,10 @@ work on each `update`.
 
 **Git sources.** The fetch uses the git cache of libraries
 (`libs/<host>/<owner>/<repo>/<commit>/`). The preparation writes the
-prepared copy to `sources/<name>/<commit>-<recipe hash>/`. The recipe hash
-is the SHA-256 of the declaration of the source (`path`, `add`, `exclude`)
-and the content of each patch, so that a changed recipe writes a new copy
-and an older copy is not used. Steps:
+prepared copy to `sources/<name>/<commit>-<prepare hash>/`. The prepare
+hash is the first 16 hex digits of the SHA-256 of `path`, `add`, `exclude`
+and the content of each patch. A changed recipe gives a new hash, so it
+writes a new copy and an older copy is not used. Steps:
 
 1. Copy `path` and the `add` files out of the checkout.
 2. Follow symbolic links. A link whose target is outside the repository

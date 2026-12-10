@@ -6,6 +6,7 @@ package library_test
 import (
 	"errors"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/library"
@@ -26,8 +27,8 @@ func TestSourcesOnlyInCore(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := sources.Spec{Name: "x", Kind: sources.KindGit, URL: "g", Track: sources.TrackReleases, Tested: "v1.0.0"}
-		if len(l.Sources) != 1 || l.Sources["x"].URL != want.URL || l.Sources["x"].Tested != want.Tested {
-			t.Errorf("got %+v", l.Sources)
+		if !reflect.DeepEqual(l.Sources, map[string]sources.Spec{"x": want}) {
+			t.Errorf("got %+v, want %+v", l.Sources, want)
 		}
 	})
 
@@ -62,8 +63,13 @@ func TestSourcesOnlyInCore(t *testing.T) {
 		write(t, filepath.Join(root, "library.yaml"),
 			"name: core\nschema: 2\nsources:\n  x:\n    git: g\n    min: v2.0.0\n    tested: v1.0.0\n")
 		_, err := library.Load(root)
-		if !errors.Is(err, schema.ErrInvalid) {
+		var verr *schema.ValidationError
+		if !errors.Is(err, schema.ErrInvalid) || !errors.As(err, &verr) {
 			t.Fatalf("got %v", err)
+		}
+		want := filepath.Join(root, "library.yaml") + ": /sources/x/tested: tested v1.0.0 is below min v2.0.0"
+		if err.Error() != want {
+			t.Errorf("message %q, want %q", err, want)
 		}
 	})
 }

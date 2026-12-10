@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"hash"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -105,7 +106,9 @@ type specDoc struct {
 // passed schema validation. It sets Track to [TrackReleases] where the
 // declaration has none. A nil or empty doc gives a nil map. A tested version
 // below min returns a [*schema.ValidationError] that matches
-// [schema.ErrInvalid]. The result shares nothing with doc. Safe for
+// [schema.ErrInvalid]. Its File is empty and its Path is "/<name>/tested",
+// relative to the sources map; the caller adds the file and the prefix. The
+// first error is the one of the first name in sorted order. The result shares nothing with doc. Safe for
 // concurrent use.
 func ParseSpecs(doc map[string]any) (map[string]Spec, error) {
 	raw, err := json.Marshal(doc)
@@ -118,7 +121,7 @@ func ParseSpecs(doc map[string]any) (map[string]Spec, error) {
 		return nil, fmt.Errorf("sources: %w", err)
 	}
 	var out map[string]Spec
-	for name := range docs {
+	for _, name := range slices.Sorted(maps.Keys(docs)) {
 		d := docs[name]
 		s := Spec{
 			Name: name, Kind: KindGit, URL: d.Git, Track: cmp.Or(d.Track, TrackReleases), Min: d.Min,
@@ -130,7 +133,7 @@ func ParseSpecs(doc map[string]any) (map[string]Spec, error) {
 		}
 		if s.Min != "" && s.Track == TrackReleases && semver.Compare(vPrefix(s.Tested), vPrefix(s.Min)) < 0 {
 			return nil, &schema.ValidationError{
-				File: "sources", Path: "/" + name + "/tested",
+				Path:    "/" + name + "/tested",
 				Message: fmt.Sprintf("tested %s is below min %s", s.Tested, s.Min),
 			}
 		}
