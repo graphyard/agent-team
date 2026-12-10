@@ -723,6 +723,11 @@ Cold fetches run in parallel. Measure both in tests. The build copies each
 plugin folder once for each machine, not once for each member, to keep this
 target with the core plugins.
 
+The test measures the best of three builds with `-race`, and does not run in
+parallel with the other tests of its package. `make test` runs it alone, in
+its own `go test` run after the other tests. Tests that run at the same time
+(Python subprocesses, other builds) distort the measurement.
+
 ## 12. Testing
 
 - Golden tests: fixture libraries, projects and session files in; the
