@@ -10,9 +10,9 @@
   },
   "permissions": {
     "allow": [
-      "Read",
+      "Glob",
       "Grep",
-      "Glob"
+      "Read"
     ],
     "defaultMode": "manual",
     "deny": [

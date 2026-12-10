@@ -426,10 +426,13 @@ func TestMCPToolNeedsDeclaredServer(t *testing.T) {
 	f := newFixture(t, nil)
 	tests := []struct {
 		name, with, err string
-		servers         []string
+		servers         map[string]resolve.MCPServer
 	}{
 		{"undeclared", "{tools: {allow: [mcp__x__y]}}", "MCP server x is not declared", nil},
-		{"declared", "{tools: {allow: [mcp__x__y]}, capabilities: [review]}", "", []string{"x"}},
+		{
+			"declared", "{tools: {allow: [mcp__x__y]}, capabilities: [review]}", "",
+			map[string]resolve.MCPServer{"x": {Command: "x"}},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

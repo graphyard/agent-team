@@ -1,6 +1,6 @@
 # ADR 0001: Claude isolation for team members
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0002](0002-core-tools.md) (MCP servers of capabilities)
 - Date: 2026-12-09
 
 ## Decision

@@ -10,9 +10,10 @@
   },
   "permissions": {
     "allow": [
-      "Read",
+      "Glob",
       "Grep",
-      "Glob"
+      "Read",
+      "mcp__graph__explore"
     ],
     "defaultMode": "manual",
     "deny": [

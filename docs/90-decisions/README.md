@@ -10,4 +10,5 @@ The decisions made before the first ADR are in the decision table of the [config
 
 | ADR | Title | Link | Status |
 |---|---|---|---|
-| 0001 | Claude isolation for team members | [ADR 0001](0001-claude-isolation-for-team-members.md) | Accepted |
+| 0001 | Claude isolation for team members | [ADR 0001](0001-claude-isolation-for-team-members.md) | Accepted; amended by [ADR 0002](0002-core-tools.md) |
+| 0002 | Core tools | [ADR 0002](0002-core-tools.md) | Accepted |

@@ -1,9 +1,10 @@
 # agent-team configuration generator: design
 
 > **Status:** Partly implemented (S1).
-> Built: everything in this page except the item below.
+> Built: everything in this page except the items below.
 > Not yet: the time measurements of section 11. The test times the session
 > writing with the libraries already open, and no test times a cold fetch.
+> The live test expects no MCP server, not the servers of the capabilities.
 
 Date: 2026-12-09. Approved.
 Research: [herdr baseline](10-research/10-herdr-baseline.md).
@@ -314,8 +315,54 @@ claude:
   plugins: [plugins/code-review]   # folders in this library
 ```
 
+```yaml
+# core library: capabilities/codegraph.yaml
+description: Code search over a codegraph index of the repository.
+mcp_servers:
+  codegraph: {command: codegraph, args: [serve, --mcp]}
+tools:
+  allow: [mcp__codegraph__codegraph_explore]
+```
+
+```yaml
+# core library: capabilities/tokeneconomizer.yaml
+description: Repository facts learned from earlier sessions, and a loop guard.
+claude:
+  plugins: [plugins/tokeneconomizer]
+env:
+  TOKENECONOMIZER_HOME: "{{session.dir}}/tokeneconomizer"
+  TE_TOOLPRUNE: "off"
+```
+
+A capability can give plugin folders, MCP servers, environment variables and
+tool rules:
+
+- `claude.plugins` lists plugin folders in the library of the capability.
+- `mcp_servers` maps a server name to `{command, args, env}`. `command` is
+  required. The servers go into `claude/mcp.json` (section 9.1).
+- `env` adds variables to the launch script.
+- `tools.allow` and `tools.deny` add tool rules to the lists of the persona
+  (section 8).
+
+`{{...}}` variables (section 8) are filled in, in `env` and in the `args`
+and `env` of each MCP server.
+
+Two capabilities of one member that define the same server name with
+different settings fail the build. The error names both capabilities. The
+same definition twice is not an error. Two capabilities that set the same
+`env` variable to different values also fail the build.
+
+A persona's `env` wins over a capability's. Neither can set the variables
+that section 9.1 fixes (`DISABLE_AUTOUPDATER`,
+`CLAUDE_CODE_DISABLE_AUTO_MEMORY`). A capability `env` that sets one of them
+fails the build. A persona `env` value for one of them is replaced by the
+fixed value.
+
 A persona that names a capability with no mapping for its provider fails
-the build.
+the build, unless the capability gives `mcp_servers`, `env` or `tools`.
+Those keys do not depend on the provider.
+
+The decision is [ADR 0002](90-decisions/0002-core-tools.md).
 
 ## 8. Merge rules
 
@@ -366,9 +413,11 @@ Rules:
   library is `core:personas/base`.
 - A capability without a library is looked up in the project, then in the
   extension libraries in `project.yaml` order, then in core. The first
-  match wins. A capability can declare `mcp_servers: [name]`. Those names
-  and the broker's are the only servers that an `mcp__<server>__<tool>`
-  rule can name.
+  match wins. A capability can define MCP servers (section 7.6). An
+  `mcp__<server>__<tool>` rule is valid when a capability of the persona
+  defines `<server>` or the broker does.
+- The `tools.allow` and `tools.deny` lists of the capabilities merge into
+  the lists of the persona: the union, sorted, without repeats.
 - Several project patches to the same persona or team apply in file-name
   order. A patch whose target does not exist is an error. A file in
   `.agent-team/personas/` can patch only a persona, and a file in
@@ -414,8 +463,8 @@ no format change. In the first version it is always `local`.
 | `prompt` (rendered) | `claude/system-prompt.md`, passed with `--system-prompt-file` |
 | `tools.allow`, `tools.deny` | `--allowed-tools`, `--disallowed-tools`, and `permissions` in `settings.json` |
 | `permission_mode` | `--permission-mode` (always passed) |
-| `capabilities` | one `--plugin-dir` per resolved plugin folder |
-| broker connection | `claude/mcp.json`, with `--mcp-config` and `--strict-mcp-config` |
+| `capabilities` | one `--plugin-dir` for each plugin folder; MCP servers into `claude/mcp.json`; `env` into the launch script; `tools` into the allow and deny lists |
+| broker and capability MCP servers | `claude/mcp.json`, with `--mcp-config` and `--strict-mcp-config` |
 | `add_dirs` | `--add-dir` |
 | `budget_usd` | `--max-budget-usd` |
 | isolation | `--setting-sources project,local`, `--settings claude/settings.json` with `autoMemoryEnabled: false` and each Claude Code built-in plugin off in `enabledPlugins` |
@@ -426,11 +475,14 @@ model and effort, permission mode, allowed and denied tools, MCP servers
 (`--strict-mcp-config`), setting sources, plugin folders, system prompt,
 built-in plugins, auto memory, and `DISABLE_AUTOUPDATER=1` and
 `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in the launch environment. The persona
-`env` cannot change these two variables. The build does not
+`env` cannot change these two variables, and a capability `env` that sets
+one of them fails the build. The build does not
 try to detect settings managed by your organization, because it cannot
 override them. The integration test checks the effective permission mode,
 the MCP servers, the loaded plugins, the auto memory and the skills, and
-fails if one is wrong. Claude
+fails if one is wrong. It expects the loaded plugins to be exactly the
+plugins of the persona, and the MCP servers to be exactly the servers of its
+capabilities. Claude
 Code reports the permission mode `manual` as `default`.
 
 Settled point, verified with Claude Code 2.1.341: `CLAUDE.md` files still
@@ -439,7 +491,9 @@ load when the `user` source is excluded, and the user accepts this (section
 memory load unless the settings above turn them off. `--bare` is not a
 fallback: it reads no OAuth login, only `ANTHROPIC_API_KEY` or an
 `apiKeyHelper`. A separate Claude config folder also drops the login. The
-decision is [ADR 0001](90-decisions/0001-claude-isolation-for-team-members.md).
+decision is [ADR 0001](90-decisions/0001-claude-isolation-for-team-members.md),
+amended by [ADR 0002](90-decisions/0002-core-tools.md) for the MCP servers of
+capabilities.
 
 ### 9.2 `launch`
 
