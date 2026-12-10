@@ -42,8 +42,8 @@ type Resolved struct {
 }
 
 // Fetcher chooses versions of sources and reads the checksums of releases.
-// The zero value uses [http.DefaultClient]. A Fetcher is safe for concurrent use as long as its fields do not
-// change.
+// The zero value uses [http.DefaultClient]. A Fetcher is safe for concurrent
+// use as long as its fields do not change.
 type Fetcher struct {
 	// CacheDir is the cache folder of agent-team. [Fetcher.Resolve] and
 	// [Fetcher.Newest] do not read it.
@@ -125,7 +125,7 @@ func (f *Fetcher) Newest(ctx context.Context, s Spec) (Resolved, error) {
 
 	for tag := range tags {
 		v := vPrefix(tag)
-		if !semver.IsValid(v) || semver.Prerelease(v) != "" {
+		if !isVersion(tag) || semver.Prerelease(v) != "" {
 			continue
 		}
 
@@ -166,7 +166,7 @@ func (f *Fetcher) Newest(ctx context.Context, s Spec) (Resolved, error) {
 func Older(ctx context.Context, s Spec, a, b Resolved) (bool, error) {
 	if s.Track != TrackBranch {
 		for _, v := range []string{a.Version, b.Version} {
-			if !semver.IsValid(vPrefix(v)) {
+			if !isVersion(v) {
 				return false, &InvalidVersionError{Source: s.Name, Version: v}
 			}
 		}
@@ -189,7 +189,7 @@ func Older(ctx context.Context, s Spec, a, b Resolved) (bool, error) {
 // resolveRelease checks that ref is a release tag and reads its checksums. A
 // release source uses no git.
 func (f *Fetcher) resolveRelease(ctx context.Context, s *Spec, ref string) (Resolved, error) {
-	if !semver.IsValid(vPrefix(ref)) || gitcache.IsCommit(ref) {
+	if !isVersion(ref) || gitcache.IsCommit(ref) {
 		return Resolved{}, &PinError{Source: s.Name, Ref: ref, Kind: KindRelease}
 	}
 
@@ -206,10 +206,19 @@ func (f *Fetcher) resolveRelease(ctx context.Context, s *Spec, ref string) (Reso
 	return Resolved{Version: ref, Assets: assets}, nil
 }
 
-// checkMin returns a [*BelowMinError] when tag is a semver version below
-// s.Min.
+// isVersion reports whether tag is a full semver version (major, minor and
+// patch), with an optional "v" and optional build metadata. Shorthand such as
+// "v1" or "1.2" is not a version.
+func isVersion(tag string) bool {
+	v := vPrefix(tag)
+
+	return semver.Canonical(v)+semver.Build(v) == v
+}
+
+// checkMin returns a [*BelowMinError] when tag is not a full semver version or
+// is below s.Min.
 func checkMin(s *Spec, tag string) error {
-	if s.Min == "" || !semver.IsValid(vPrefix(tag)) || semver.Compare(vPrefix(tag), vPrefix(s.Min)) >= 0 {
+	if s.Min == "" || isVersion(tag) && semver.Compare(vPrefix(tag), vPrefix(s.Min)) >= 0 {
 		return nil
 	}
 
@@ -248,7 +257,7 @@ func (f *Fetcher) checksums(ctx context.Context, s *Spec, tag string) (map[strin
 		}
 
 		if !sha256RE.MatchString(sum) {
-			return nil, &ChecksumError{Source: s.Name, Asset: s.Assets[plat], URL: u}
+			return nil, &MalformedChecksumError{Source: s.Name, Asset: s.Assets[plat], URL: u}
 		}
 
 		assets[plat] = sum

@@ -577,9 +577,18 @@ func TestChecksumMalformed(t *testing.T) {
 			s := releaseSpec("http://example.invalid")
 			s.Assets = map[string]string{platLX64: assetLX64}
 
-			got, err := (&sources.Fetcher{Client: client}).Resolve(t.Context(), s, v100)
-			if err == nil {
-				t.Fatalf("got %+v, want an error", got)
+			_, err := (&sources.Fetcher{Client: client}).Resolve(t.Context(), s, v100)
+
+			var me *sources.MalformedChecksumError
+			if !errors.Is(err, sources.ErrMalformedChecksum) || !errors.As(err, &me) ||
+				me.Source != srcName || me.Asset != assetLX64 {
+				t.Fatalf("got %v, want MalformedChecksumError", err)
+			}
+
+			want := "x: checksum of " + assetLX64 + " in http://example.invalid/releases/download/v1.0.0/SHA256SUMS" +
+				" is not a SHA-256 in hex"
+			if err.Error() != want {
+				t.Errorf("message %q, want %q", err, want)
 			}
 		})
 	}
@@ -605,13 +614,13 @@ func TestOlderInvalidVersion(t *testing.T) {
 	}
 }
 
-func TestChecksumErrorType(t *testing.T) {
+func TestMalformedChecksumErrorType(t *testing.T) {
 	t.Parallel()
 
-	var err error = &sources.ChecksumError{Source: "a", Asset: "f.tar.gz", URL: "u"}
+	var err error = &sources.MalformedChecksumError{Source: "a", Asset: "f.tar.gz", URL: "u"}
 
-	var ce *sources.ChecksumError
-	if !errors.Is(err, sources.ErrChecksum) || !errors.As(err, &ce) ||
+	var ce *sources.MalformedChecksumError
+	if !errors.Is(err, sources.ErrMalformedChecksum) || !errors.As(err, &ce) ||
 		err.Error() != "a: checksum of f.tar.gz in u is not a SHA-256 in hex" {
 		t.Errorf("got %v", err)
 	}
@@ -636,7 +645,7 @@ func TestNilErrorsDoNotPanic(t *testing.T) {
 		{(*sources.NoVersionError)(nil), sources.ErrNoVersion},
 		{(*sources.HTTPError)(nil), sources.ErrHTTP},
 		{(*sources.InvalidVersionError)(nil), sources.ErrInvalidVersion},
-		{(*sources.ChecksumError)(nil), sources.ErrChecksum},
+		{(*sources.MalformedChecksumError)(nil), sources.ErrMalformedChecksum},
 	} {
 		if c.err.Error() != c.sentinel.Error() || !errors.Is(c.err, c.sentinel) {
 			t.Errorf("%T: message %q", c.err, c.err)
@@ -651,4 +660,67 @@ func TestPinErrorBranchKind(t *testing.T) {
 	if err.Error() != "a: pin main is a branch; pin a tag or a commit" {
 		t.Errorf("message %q", err)
 	}
+}
+
+func TestMinimumNonSemverTag(t *testing.T) {
+	t.Parallel()
+
+	url := testutil.GitSource(t, nil, "v0.6.1", latestTag)
+	s := sources.Spec{Name: srcName, Kind: sources.KindGit, URL: url, Min: "v0.6.1"}
+
+	_, err := newFetcher(t).Resolve(t.Context(), s, latestTag)
+
+	var be *sources.BelowMinError
+	if !errors.Is(err, sources.ErrBelowMin) || !errors.As(err, &be) {
+		t.Fatalf("got %v, want BelowMinError", err)
+	}
+
+	if err.Error() != "x: version latest is below the minimum v0.6.1" {
+		t.Errorf("message %q", err)
+	}
+
+	s.Min = ""
+
+	_, err = newFetcher(t).Resolve(t.Context(), s, latestTag)
+	if err != nil {
+		t.Errorf("no min: got %v", err)
+	}
+}
+
+func TestShorthandIsNotAVersion(t *testing.T) {
+	t.Parallel()
+
+	for _, tag := range []string{"v1", "1.2", "v1.2"} {
+		t.Run("release "+tag, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := newFetcher(t).Resolve(t.Context(), releaseSpec("http://127.0.0.1:1"), tag)
+			if !errors.Is(err, sources.ErrPin) {
+				t.Errorf("got %v, want PinError", err)
+			}
+		})
+
+		t.Run("older "+tag, func(t *testing.T) {
+			t.Parallel()
+
+			s := sources.Spec{Name: srcName, Track: sources.TrackReleases}
+
+			_, err := sources.Older(t.Context(), s, sources.Resolved{Version: tag}, sources.Resolved{Version: v100})
+			if !errors.Is(err, sources.ErrInvalidVersion) {
+				t.Errorf("got %v, want InvalidVersionError", err)
+			}
+		})
+	}
+
+	t.Run("newest", func(t *testing.T) {
+		t.Parallel()
+
+		url := testutil.GitSource(t, nil, "v1.0.0", "v2", "1.5", "v1.2.0+build.5")
+		s := sources.Spec{Name: srcName, Kind: sources.KindGit, URL: url, Track: sources.TrackReleases}
+
+		got, err := newFetcher(t).Newest(t.Context(), s)
+		if err != nil || got.Version != "v1.2.0+build.5" {
+			t.Errorf("got %+v, %v; want v1.2.0+build.5", got, err)
+		}
+	})
 }
