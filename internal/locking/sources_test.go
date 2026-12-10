@@ -667,3 +667,65 @@ func TestUnknownPinBeforeFetch(t *testing.T) {
 		t.Fatalf("update: got %v", err)
 	}
 }
+
+func TestSourceDirs(t *testing.T) {
+	t.Parallel()
+	f := newSources(t)
+	res := f.lock(t, pins(), nil)
+	core := res.Libs[0]
+	dirs, err := locking.SourceDirs(res.Lock, core, &f.o.Fetcher)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ensured, err := locking.EnsureSources(t.Context(), res.Lock, core, &f.o.Fetcher)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(dirs, ensured) || len(dirs) != 3 {
+		t.Fatalf("SourceDirs = %v, EnsureSources = %v", dirs, ensured)
+	}
+	for name, dir := range ensured {
+		_, err := os.Stat(dir)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if want := filepath.Join(f.o.Fetcher.CacheDir, "releases", srcRel, "v1.0.0-linux-amd64"); dirs[srcRel] != want {
+		t.Errorf("rel = %s, want %s", dirs[srcRel], want)
+	}
+}
+
+func TestSourceDirsEdges(t *testing.T) {
+	t.Parallel()
+	f := newSources(t)
+	res := f.lock(t, pins(), nil)
+	core := res.Libs[0]
+	unknown := &project.Lock{Sources: []project.LockedSource{{Name: "nope"}}}
+	badCommit := &project.Lock{Sources: []project.LockedSource{{Name: srcTool, Version: v100, Commit: "short"}}}
+	for _, tt := range []struct {
+		name string
+		l    *project.Lock
+		core *library.Library
+		is   error
+	}{
+		{"nil lock", nil, core, nil},
+		{"nil core", res.Lock, nil, nil},
+		{"unknown", unknown, core, sources.ErrUnknownSource},
+		{"bad commit", badCommit, core, gitcache.ErrInvalid},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			dirs, err := locking.SourceDirs(tt.l, tt.core, &f.o.Fetcher)
+			ensured, eerr := locking.EnsureSources(t.Context(), tt.l, tt.core, &f.o.Fetcher)
+			if tt.is == nil {
+				if err != nil || eerr != nil || len(dirs) != 0 || len(ensured) != 0 {
+					t.Fatalf("SourceDirs = %v, %v; EnsureSources = %v, %v", dirs, err, ensured, eerr)
+				}
+				return
+			}
+			if !errors.Is(err, tt.is) || !errors.Is(eerr, tt.is) {
+				t.Fatalf("errors %v and %v, want %v", err, eerr, tt.is)
+			}
+		})
+	}
+}

@@ -43,6 +43,8 @@ const (
 	filePerm  = 0o600
 	execPerm  = 0o750
 	maxBuild  = 200 * time.Millisecond
+	rootMark  = "$ROOT"
+	cacheMark = "$CACHE"
 	fiveTeam  = "five"
 	pluginRun = "plugins/review/scripts/run.sh"
 	leadPatch = "personas/lead.yaml"
@@ -130,12 +132,48 @@ func TestGoldenCoreOnly(t *testing.T) {
 		t.Fatalf("dir = %s, want %s", dir, want)
 	}
 	checkState(t, dir)
-	replace := map[string]string{root: "$ROOT", cache: "$CACHE"}
+	replace := map[string]string{root: rootMark, cache: cacheMark}
 	plugins := pluginDirs(t, env, dir, "")
 	checkOutputs(t, dir, plugins, replace)
 	checkPluginHashes(t, dir, plugins)
 	listPlugins(t, dir, plugins)
 	testutil.AssertGoldenTree(t, filepath.Join("testdata", "golden", "core-only"), dir, replace)
+}
+
+// TestGoldenSources builds the default team of the fixture core of
+// [testutil.SourceCore]: a plugin from a git source, an MCP server from a
+// release source, and a source that no member uses.
+func TestGoldenSources(t *testing.T) {
+	t.Parallel()
+	root, cache := t.TempDir(), t.TempDir()
+	p := newProject(t, root, nil, nil)
+	core := testutil.SourceCore(t, nil)
+	o := locking.Options{Core: core, Fetcher: sources.Fetcher{CacheDir: cache, Platform: "linux/amd64"}}
+	res, err := locking.Lock(t.Context(), p, nil, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Build prepares the sources again in an empty cache.
+	err = os.RemoveAll(cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, err := resolve.Open(t.Context(), p, res.Lock, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := build(t, env, session.Options{ID: goldenID, Now: fixedNow})
+	// The core declares the URLs of the test repository and server, so its
+	// hash changes from run to run.
+	replace := map[string]string{root: rootMark, cache: cacheMark, res.Lock.Core.ContentHash: "sha256:<core>"}
+	plugins := pluginDirs(t, env, dir, "")
+	if want := []string{"machines/local/plugins/source/tool"}; !slices.Equal(plugins, want) {
+		t.Fatalf("plugins = %v, want %v", plugins, want)
+	}
+	checkOutputs(t, dir, plugins, replace)
+	checkPluginHashes(t, dir, plugins)
+	listPlugins(t, dir, plugins)
+	testutil.AssertGoldenTree(t, filepath.Join("testdata", "golden", "sources"), dir, replace)
 }
 
 // checkState checks that the herdr state folder exists and is empty.
@@ -186,8 +224,8 @@ func TestGoldenLayered(t *testing.T) {
 		t.Errorf("copied plugin file: %v, %v; want mode %v", info, err, fs.FileMode(execPerm))
 	}
 	replace := map[string]string{
-		root:                               "$ROOT",
-		cache:                              "$CACHE",
+		root:                               rootMark,
+		cache:                              cacheMark,
 		strings.TrimPrefix(url, "file://"): "$GIT",
 		key:                                "$KEY",
 	}

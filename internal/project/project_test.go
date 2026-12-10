@@ -143,6 +143,18 @@ func TestReservedLibraryName(t *testing.T) {
 	}
 }
 
+func TestReservedSourceName(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, ".agent-team", "project.yaml"), "libraries:\n  - {name: source, git: g, ref: r}\n")
+	_, err := project.Find(root)
+	var ne *project.LibraryNameError
+	if !errors.Is(err, project.ErrInvalidProject) || !errors.As(err, &ne) || ne.Name != "source" ||
+		ne.Reason != "reserved" || !strings.HasSuffix(err.Error(), "project.yaml: library name source is reserved") {
+		t.Errorf("err = %v", err)
+	}
+}
+
 func TestLockRoundTrip(t *testing.T) {
 	t.Parallel()
 	p := mkProject(t, sampleProject)

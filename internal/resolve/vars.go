@@ -6,6 +6,9 @@ package resolve
 import (
 	"errors"
 	"regexp"
+	"strings"
+
+	"github.com/graphyard/agent-team/internal/library"
 )
 
 // ErrUnknownVariable matches the [*UnknownVariableError] that [Render]
@@ -44,24 +47,59 @@ func PlaceholderVars() Vars {
 }
 
 // variablePattern matches a variable: a lowercase dotted name in double
-// braces, with optional spaces inside the braces.
-const variablePattern = `\{\{\s*([a-z][a-z0-9_.]*)\s*\}\}`
+// braces, with optional spaces inside the braces. A name can hold a hyphen,
+// as a source name can.
+const variablePattern = `\{\{\s*([a-z][a-z0-9_.-]*)\s*\}\}`
+
+// sourcePrefix starts the name of the variable of a tool source.
+const sourcePrefix = "source."
+
+// varSet holds the values of the variables of one member and records the
+// names of the variables that a render filled in.
+type varSet struct {
+	re   *regexp.Regexp
+	vals map[string]string
+	used map[string]bool // nil records nothing
+}
+
+// newVarSet returns a set with the values vals that records the names it
+// fills in.
+func newVarSet(vals map[string]string) *varSet {
+	return &varSet{re: regexp.MustCompile(variablePattern), vals: vals, used: map[string]bool{}}
+}
+
+// withSources returns a set with the values of vs, where the source
+// variables are only those of the sources of lib. It records into vs.
+func (vs *varSet) withSources(lib *library.Library) *varSet {
+	vals := make(map[string]string, len(vs.vals))
+	for k, v := range vs.vals {
+		name, ok := strings.CutPrefix(k, sourcePrefix)
+		if _, declared := lib.Sources[name]; ok && !declared {
+			continue
+		}
+		vals[k] = v
+	}
+	return &varSet{re: vs.re, vals: vals, used: vs.used}
+}
 
 // Render replaces each {{name}} in s with vars[name]. Only a lowercase
 // dotted name is a variable, so text such as "{{ .Foo }}" stays as it is.
 // A name that vars lacks returns an [*UnknownVariableError] that matches
 // [ErrUnknownVariable]. A nil vars has no variables. Safe for concurrent use.
 func Render(s string, vars map[string]string) (string, error) {
-	return renderString(regexp.MustCompile(variablePattern), s, vars)
+	return renderString(&varSet{re: regexp.MustCompile(variablePattern), vals: vars}, s)
 }
 
-func renderString(re *regexp.Regexp, s string, vars map[string]string) (string, error) {
+func renderString(vs *varSet, s string) (string, error) {
 	var err error
-	out := re.ReplaceAllStringFunc(s, func(m string) string {
-		name := re.FindStringSubmatch(m)[1]
-		v, ok := vars[name]
+	out := vs.re.ReplaceAllStringFunc(s, func(m string) string {
+		name := vs.re.FindStringSubmatch(m)[1]
+		v, ok := vs.vals[name]
 		if !ok && err == nil {
 			err = &UnknownVariableError{Name: name}
+		}
+		if ok && vs.used != nil {
+			vs.used[name] = true
 		}
 		return v
 	})
@@ -72,14 +110,14 @@ func renderString(re *regexp.Regexp, s string, vars map[string]string) (string, 
 }
 
 // renderValue returns a copy of v with each string rendered.
-func renderValue(re *regexp.Regexp, v any, vars map[string]string) (any, error) {
+func renderValue(vs *varSet, v any) (any, error) {
 	switch x := v.(type) {
 	case string:
-		return renderString(re, x, vars)
+		return renderString(vs, x)
 	case map[string]any:
 		out := make(map[string]any, len(x))
 		for k, e := range x {
-			r, err := renderValue(re, e, vars)
+			r, err := renderValue(vs, e)
 			if err != nil {
 				return nil, err
 			}
@@ -89,7 +127,7 @@ func renderValue(re *regexp.Regexp, v any, vars map[string]string) (any, error) 
 	case []any:
 		out := make([]any, len(x))
 		for i, e := range x {
-			r, err := renderValue(re, e, vars)
+			r, err := renderValue(vs, e)
 			if err != nil {
 				return nil, err
 			}

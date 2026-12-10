@@ -73,6 +73,12 @@ type Env struct {
 	// Libs holds the core library, the extension libraries and the project
 	// pseudo-library.
 	Libs *library.Set
+	// Sources maps the name of each locked tool source to its absolute
+	// folder in the cache; nil means no sources.
+	Sources map[string]string
+	// Platform is the "<os>/<arch>" that the release folders of Sources are
+	// for.
+	Platform string
 }
 
 // NewEnv returns an environment with the given parts. It keeps the pointers;
@@ -85,27 +91,64 @@ func NewEnv(p *project.Project, l *project.Lock, libs *library.Set) *Env {
 // Open loads the core library of o, checks that l is current for p, fetches
 // the locked libraries into the cache of o and loads them with the core
 // library and the project pseudo-library rooted at p.Dir, then checks the
-// requires: entries of each library. A nil p or l returns an error that
-// matches [ErrNilArgument]. A stale lock returns the error of
-// [project.Lock.CheckCurrent]; a library whose name differs from
-// project.yaml returns a [*locking.NameMismatchError]; an unmet requirement
-// returns a [*locking.RequiresError]. Safe for concurrent use.
+// requires: entries of each library. Then it prepares each locked source in
+// the cache ([locking.EnsureSources]) and records its folder in Sources. The
+// check of the lock comes first, so a stale lock prepares nothing.
+//
+// A nil p or l returns an error that matches [ErrNilArgument]. A stale lock
+// returns the error of [project.Lock.CheckCurrent]; a library whose name
+// differs from project.yaml returns a [*locking.NameMismatchError]; an unmet
+// requirement returns a [*locking.RequiresError]; it returns the errors of
+// [locking.EnsureSources]. Safe for concurrent use.
 func Open(ctx context.Context, p *project.Project, l *project.Lock, o locking.Options) (*Env, error) {
+	env, core, err := openLibs(ctx, p, l, &o)
+	if err != nil {
+		return nil, err
+	}
+	env.Sources, err = locking.EnsureSources(ctx, l, core, &o.Fetcher)
+	if err != nil {
+		return nil, err
+	}
+	return env, nil
+}
+
+// OpenNoFetch works as [Open], but it does not prepare the sources: Sources
+// holds the folder of each locked source as [locking.SourceDirs] gives it,
+// also when the folder does not exist. It never writes a source to the cache.
+// It returns the errors of Open, with those of [locking.SourceDirs] in place
+// of those of [locking.EnsureSources]. Safe for concurrent use.
+func OpenNoFetch(ctx context.Context, p *project.Project, l *project.Lock, o locking.Options) (*Env, error) {
+	env, core, err := openLibs(ctx, p, l, &o)
+	if err != nil {
+		return nil, err
+	}
+	env.Sources, err = locking.SourceDirs(l, core, &o.Fetcher)
+	if err != nil {
+		return nil, err
+	}
+	return env, nil
+}
+
+// openLibs is the part of [Open] before the sources. It returns the
+// environment without Sources, and the core library.
+func openLibs(
+	ctx context.Context, p *project.Project, l *project.Lock, o *locking.Options,
+) (*Env, *library.Library, error) {
 	if p == nil || l == nil {
-		return nil, fmt.Errorf("open: %w", ErrNilArgument)
+		return nil, nil, fmt.Errorf("open: %w", ErrNilArgument)
 	}
 	cacheDir := o.Fetcher.CacheDir
 	core, err := library.CoreFrom(o.Core, cacheDir)
 	if err != nil {
-		return nil, fmt.Errorf("core: %w", err)
+		return nil, nil, fmt.Errorf("core: %w", err)
 	}
 	recipes, err := core.Recipes()
 	if err != nil {
-		return nil, fmt.Errorf("core: %w", err)
+		return nil, nil, fmt.Errorf("core: %w", err)
 	}
 	err = l.CheckCurrent(p, version.Version, core.ContentHash, recipes)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	items := make([]gitcache.Item, len(p.Libraries))
 	entries := make([]project.LockedLib, len(p.Libraries))
@@ -116,25 +159,27 @@ func Open(ctx context.Context, p *project.Project, l *project.Lock, o locking.Op
 	}
 	err = gitcache.Fetch(ctx, cacheDir, items)
 	if err != nil {
-		return nil, fmt.Errorf("fetch libraries: %w", err)
+		return nil, nil, fmt.Errorf("fetch libraries: %w", err)
 	}
 	libs := []*library.Library{core}
 	for i := range entries {
 		lib, lerr := loadLocked(cacheDir, &entries[i])
 		if lerr != nil {
-			return nil, lerr
+			return nil, nil, lerr
 		}
 		libs = append(libs, lib)
 	}
 	err = locking.CheckRequires(libs)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	set, err := library.NewSet(append(libs, &library.Library{Name: projectLib, Root: p.Dir})...)
 	if err != nil {
-		return nil, fmt.Errorf("libraries: %w", err)
+		return nil, nil, fmt.Errorf("libraries: %w", err)
 	}
-	return NewEnv(p, l, set), nil
+	env := NewEnv(p, l, set)
+	env.Platform = o.Fetcher.InstallPlatform()
+	return env, core, nil
 }
 
 func loadLocked(cacheDir string, e *project.LockedLib) (*library.Library, error) {

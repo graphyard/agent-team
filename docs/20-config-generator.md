@@ -4,8 +4,6 @@
 > Built: everything in this page except the items below.
 > Not yet: the time measurements of section 11. The test times the session
 > writing with the libraries already open, and no test times a cold fetch.
-> The use of tool sources by `build`, `validate` and `explain`
-> ([tool sources](25-tool-sources.md)).
 
 Date: 2026-12-09. Approved.
 Research: [herdr baseline](10-research/10-herdr-baseline.md).
@@ -181,7 +179,9 @@ commit. *(Builder-check call.)*
 
 **Library names and dependencies.** The `name` in `project.yaml` must equal
 the `name` in the library's `library.yaml`. Two libraries with the same
-name are an error. A library declares the libraries it refers to in
+name are an error. The names `core`, `project` and `source` are reserved:
+`project` names the project files, and `source` names the
+`source:<name>` plugins (section 7.6). A library declares the libraries it refers to in
 `library.yaml`. There is no transitive resolution in the first version:
 if a required library is not listed in `project.yaml`, the build fails
 and names the missing library. *(Builder-check call.)*
@@ -372,6 +372,11 @@ A capability can give plugin folders, MCP servers, environment variables and
 tool rules:
 
 - `claude.plugins` lists plugin folders in the library of the capability.
+  `source:<name>` names the prepared copy of a git source of the library of
+  the capability. An unknown name fails the build with
+  `unknown source <name>` and names the capability file. The build copies it
+  to `machines/<machine>/plugins/source/<name>/`
+  ([tool sources](25-tool-sources.md#62-capabilities-refer-to-sources)).
 - `mcp_servers` maps a server name to `{command, args, env, always_load}`.
   `command` is required. The servers go into `claude/mcp.json` (section
   9.1). `always_load: true` is written as `"alwaysLoad": true`, so that
@@ -536,9 +541,16 @@ Rules:
   `repo.path` (the project root: the folder that holds `.agent-team/`),
   `member.workdir` (the member's resolved `workdir`, default `repo.path`),
   `machine`, `session.dir`, `team.state_dir`
-  (`<repo.path>/.agent-team/state/<team name>`). An unknown variable is a
-  build error. `explain` and `validate` write no session, so they show
-  `{{session.id}}` and `{{session.dir}}` as these placeholders.
+  (`<repo.path>/.agent-team/state/<team name>`), and `source.<name>` for
+  each tool source of the core library. `source.<name>` is the absolute
+  path of the source in the cache: the prepared copy of a git source, or
+  the unpacked release of a release source
+  ([tool sources](25-tool-sources.md#62-capabilities-refer-to-sources)).
+  A capability can use only the sources of its own library. An unknown
+  variable is a build error. `explain` and `validate` write no session, so they show
+  `{{session.id}}` and `{{session.dir}}` as these placeholders. They show
+  `{{source.<name>}}` as its path in the cache, also when the source is not
+  in the cache yet. They do not fetch or prepare a source.
   Members may have different working folders. All of them go into
   `trust_paths`. Creating git worktrees for members is the orchestrator's
   job. *(Builder-check call.)*
@@ -580,6 +592,7 @@ Rules:
     members.json                            # hc run arguments for each member
   machines/<machine>/
     plugins/<library>/<name>/               # copied from the library cache, one copy for the machine
+    plugins/source/<name>/                  # copied from the prepared copy of a git source
     <member>/
       launch                                # executable wrapper
       claude/settings.json
@@ -715,6 +728,13 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
   one line for each file, sorted, with its path relative to the copy, its
   mode in octal and the SHA-256 of its content. It records the content of
   each plugin, also of a project plugin, which has no version.
+- `sources`: the tool sources that the members of the team use, sorted by
+  name. A member uses a source through a `source:<name>` plugin or a
+  `{{source.<name>}}` variable. Each entry has `name`, `kind` (`git` or
+  `release`), `track` (`releases` or `branch`), `version` (the tag, if there
+  is one) and `commit` (for a git source). A release source also has
+  `asset_sha256`: the SHA-256 of the archive of the platform of the build.
+  The list is empty when no member uses a source.
 - `trust_paths`: the working folders each member needs trusted. The
   orchestrator uses this to answer or pre-accept Claude's trust prompt.
 

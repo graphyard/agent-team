@@ -12,6 +12,7 @@ import (
 
 	"github.com/graphyard/agent-team/internal/claude"
 	"github.com/graphyard/agent-team/internal/resolve"
+	"github.com/graphyard/agent-team/internal/sources"
 	"github.com/graphyard/agent-team/internal/version"
 )
 
@@ -28,8 +29,21 @@ type manifest struct {
 	AgentTeamVersion string                    `json:"agent_team_version"`
 	Libraries        []manifestLibrary         `json:"libraries"`
 	Members          map[string]manifestMember `json:"members"`
+	Sources          []manifestToolSource      `json:"sources"`
 	Plugins          map[string]string         `json:"plugins"`
 	TrustPaths       []string                  `json:"trust_paths"`
+}
+
+// manifestToolSource records one tool source that a member of the team
+// uses. AssetSHA256 is the checksum of the archive of the build platform,
+// for a release source only.
+type manifestToolSource struct {
+	Name        string        `json:"name"`
+	Kind        sources.Kind  `json:"kind"`
+	Track       sources.Track `json:"track"`
+	Version     string        `json:"version,omitempty"`
+	Commit      string        `json:"commit,omitempty"`
+	AssetSHA256 string        `json:"asset_sha256,omitempty"`
 }
 
 // manifestLibrary records the core library (version and content hash) or
@@ -76,16 +90,18 @@ func manifestJSON(
 	}
 	members := make(map[string]manifestMember, len(team.Members))
 	trust := make([]string, 0, len(team.Members))
+	var used []string
 	for _, m := range team.Members {
-		sources := make([]manifestSource, 0, len(m.Sources))
+		used = append(used, m.ToolSources...)
+		files := make([]manifestSource, 0, len(m.Sources))
 		for _, s := range m.Sources {
-			sources = append(sources, manifestSource{
+			files = append(files, manifestSource{
 				Library: s.Library, Path: s.Path, Version: s.Version, ContentHash: hashPrefix + s.SHA256,
 			})
 		}
 		members[m.Name] = manifestMember{
 			PersonaRef: m.PersonaRef, Persona: m.Persona, Effective: outputs[m.Name].effective,
-			Sources: sources, Outputs: outputs[m.Name].hashes,
+			Sources: files, Outputs: outputs[m.Name].hashes,
 		}
 		trust = append(trust, m.Workdir)
 	}
@@ -103,6 +119,7 @@ func manifestJSON(
 		AgentTeamVersion: version.Version,
 		Libraries:        libs,
 		Members:          members,
+		Sources:          toolSources(e, used),
 		Plugins:          plugins,
 		TrustPaths:       slices.Compact(trust),
 	})
@@ -110,4 +127,20 @@ func manifestJSON(
 		return nil, fmt.Errorf("encode manifest.json: %w", err)
 	}
 	return b.Bytes(), nil
+}
+
+// toolSources returns the manifest record of each locked source of e whose
+// name is in names, sorted by name, without repeats.
+func toolSources(e *resolve.Env, names []string) []manifestToolSource {
+	slices.Sort(names)
+	out := make([]manifestToolSource, 0, len(names))
+	for _, name := range slices.Compact(names) {
+		s, _ := e.Lock.Source(name) // resolve.Open checked that the lock has each source
+		r := manifestToolSource{Name: s.Name, Kind: s.Kind, Track: s.Track, Version: s.Version, Commit: s.Commit}
+		if s.Kind == sources.KindRelease {
+			r.AssetSHA256 = s.Assets[e.Platform]
+		}
+		out = append(out, r)
+	}
+	return out
 }

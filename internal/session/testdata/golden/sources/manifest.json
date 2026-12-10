@@ -1,0 +1,108 @@
+{
+  "schema": 1,
+  "session_id": "golden",
+  "team": "core:teams/default",
+  "team_name": "default",
+  "build_time": "2026-12-09T14:30:00Z",
+  "agent_team_version": "0.1.0",
+  "libraries": [
+    {
+      "name": "core",
+      "version": "0.1.0",
+      "content_hash": "sha256:<core>"
+    }
+  ],
+  "members": {
+    "lead": {
+      "persona_ref": "core:personas/lead",
+      "persona": {
+        "capabilities": [
+          "tool",
+          "rel"
+        ],
+        "model": {
+          "effort": "medium",
+          "name": "sonnet"
+        },
+        "permission_mode": "manual"
+      },
+      "effective": {
+        "capabilities": [
+          "tool",
+          "rel"
+        ],
+        "tools": {
+          "allow": [],
+          "deny": []
+        },
+        "env": {
+          "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+          "DISABLE_AUTOUPDATER": "1"
+        },
+        "mcp_servers": {
+          "rel": {
+            "command": "$CACHE/releases/rel/v1.0.0-linux-amd64/bin/rel",
+            "args": [
+              "serve"
+            ]
+          }
+        }
+      },
+      "sources": [
+        {
+          "library": "core",
+          "path": "personas/lead.yaml",
+          "version": "0.1.0",
+          "content_hash": "sha256:aa4feb137408763279e687feffd79eb765945fca563da6ef6b48daf965bd79c0"
+        },
+        {
+          "library": "core",
+          "path": "teams/default.yaml",
+          "version": "0.1.0",
+          "content_hash": "sha256:83e957fed9b883110d71e99cdd8e2f6642be6eeddee57cf0659846a0baaaa2aa"
+        },
+        {
+          "library": "core",
+          "path": "capabilities/tool.yaml",
+          "version": "0.1.0",
+          "content_hash": "sha256:4598152520e90dc8c9ded44b173ed406ce8f765a184ba30190a18133f53dcbc1"
+        },
+        {
+          "library": "core",
+          "path": "capabilities/rel.yaml",
+          "version": "0.1.0",
+          "content_hash": "sha256:029c3e6a497fb9b8c9e9d24000365c7f09b70fe4f037746d3032548d45e526d8"
+        }
+      ],
+      "outputs": {
+        "herdr/config/herdr-core/templates/lead.md": "sha256:<varies>",
+        "machines/local/lead/claude/mcp.json": "sha256:<varies>",
+        "machines/local/lead/claude/settings.json": "sha256:a0e5ec0c97a82dd859092a0645161cdbe00c96932d835f935e41a066d1efa38c",
+        "machines/local/lead/claude/system-prompt.md": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "machines/local/lead/launch": "sha256:<varies>"
+      }
+    }
+  },
+  "sources": [
+    {
+      "name": "rel",
+      "kind": "release",
+      "track": "releases",
+      "version": "v1.0.0",
+      "asset_sha256": "301e392e6480f1e8c9a69fdf19c1afc6bb88b1cc4fd2ebfc4049b51e70eaf009"
+    },
+    {
+      "name": "tool",
+      "kind": "git",
+      "track": "releases",
+      "version": "v1.0.0",
+      "commit": "6f4fb246d91f4156e31c88d2d69b49897b74dfed"
+    }
+  ],
+  "plugins": {
+    "machines/local/plugins/source/tool": "sha256:0481c35ca1d3b519b8d31305c0b94313d1fb05d769547c8dd7f2eda60fad893b"
+  },
+  "trust_paths": [
+    "$ROOT"
+  ]
+}

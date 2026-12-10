@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -820,4 +821,69 @@ func TestCLIUpdateWriteFailures(t *testing.T) {
 			t.Fatalf("%+v", r)
 		}
 	})
+}
+
+// newCoreSourceFixture returns a project without libraries on the fixture
+// core of [testutil.SourceCore].
+func newCoreSourceFixture(t *testing.T) fixture {
+	t.Helper()
+	root := t.TempDir()
+	write(t, filepath.Join(root, project.DirName, "project.yaml"), "libraries: []\n")
+	return fixture{root: root, cache: t.TempDir(), core: testutil.SourceCore(t, nil)}
+}
+
+// relCommand is the command of the MCP server rel in cache, for the platform
+// of the running program.
+func relCommand(cache string) string {
+	return filepath.Join(cache, "releases", "rel", "v1.0.0-"+runtime.GOOS+"-"+runtime.GOARCH, "bin", "rel")
+}
+
+func TestExplainSourceNotFetched(t *testing.T) {
+	t.Parallel()
+	f := newCoreSourceFixture(t)
+	f.mustOK(t, nameLock)
+	// A new, empty cache: explain and validate show the paths, and fetch and
+	// prepare nothing.
+	f.cache = t.TempDir()
+	out := f.mustOK(t, nameExplain, memberFlag, "lead")
+	if !strings.Contains(out, "command: "+relCommand(f.cache)+"\n") {
+		t.Errorf("explain output lacks the cache path %s:\n%s", relCommand(f.cache), out)
+	}
+	f.mustOK(t, nameValidate)
+	testutil.CheckNoSources(t, f.cache)
+}
+
+func TestCLIBuildPreparesSources(t *testing.T) {
+	t.Parallel()
+	f := newCoreSourceFixture(t)
+	f.mustOK(t, nameLock)
+	f.cache = t.TempDir()
+	dir := strings.TrimSpace(f.mustOK(t, nameBuild))
+	for _, p := range []string{
+		relCommand(f.cache),
+		filepath.Join(dir, "machines", "local", "plugins", "source", "tool", "plugin.json"),
+	} {
+		_, err := os.Stat(p)
+		if err != nil {
+			t.Errorf("build did not write %s: %v", p, err)
+		}
+	}
+}
+
+func TestCLIBuildStaleSourceLock(t *testing.T) {
+	t.Parallel()
+	f := newCoreSourceFixture(t)
+	f.mustOK(t, nameLock)
+	// The core now declares tool at another URL.
+	core, ok := f.core.(fstest.MapFS)
+	if !ok {
+		t.Fatal("fixture core is not a MapFS")
+	}
+	testutil.MoveSource(t, core, "tool", testutil.GitSource(t, map[string]string{"x": "x\n"}, "v1.0.0"))
+	f.cache = t.TempDir()
+	r := f.exec(nameBuild)
+	if r.code != 1 || !strings.Contains(r.stderr, "run agent-team lock") {
+		t.Fatalf("%+v", r)
+	}
+	testutil.CheckNoSources(t, f.cache)
 }

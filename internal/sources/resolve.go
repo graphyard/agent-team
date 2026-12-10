@@ -192,6 +192,12 @@ func Older(ctx context.Context, s Spec, a, b Resolved) (bool, error) {
 	return !newer, nil
 }
 
+// InstallPlatform returns the platform "<os>/<arch>" that [Fetcher.Dir] and
+// [Fetcher.Ensure] use for a release source: Platform, or the platform of the
+// running program when Platform is empty. A nil f works as a zero Fetcher.
+// It is safe for concurrent use.
+func (f *Fetcher) InstallPlatform() string { return f.platform() }
+
 // resolveRelease checks that ref is a release tag and reads its checksums. A
 // release source uses no git.
 func (f *Fetcher) resolveRelease(ctx context.Context, s *Spec, ref string) (Resolved, error) {
