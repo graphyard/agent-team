@@ -1,6 +1,8 @@
 # Roadmap
 
-> **Status:** Designed.
+> **Status:** Partly implemented (S1).
+> Built: S1, the configuration generator.
+> Not yet: S2 and S3.
 
 ## Slices
 

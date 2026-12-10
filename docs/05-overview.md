@@ -1,8 +1,8 @@
 # Overview
 
-> **Status:** Designed.
-
-The license is Apache-2.0.
+> **Status:** Partly implemented (S1).
+> Built: the configuration generator.
+> Not yet: the orchestrator and message broker, the personas and workflows.
 
 ## What agent-team is
 
@@ -13,6 +13,7 @@ herdr v2: one herdr core (`hc`) for each team, with a private config and state
 folder.
 
 agent-team is a Go command. The module is `github.com/graphyard/agent-team`.
+The license is Apache-2.0.
 
 ## The three projects
 
@@ -33,7 +34,9 @@ The work has three projects. Each project is a slice of the
 1. Define personas and teams once, in a provider-neutral format, and use them
    again across projects and sessions.
 2. No agent picks up the personal Claude settings or the global herdr setup
-   of the user.
+   of the user. The one exception is the user's `CLAUDE.md` files, which
+   Claude Code still loads
+   ([ADR 0001](90-decisions/0001-claude-isolation-for-team-members.md)).
 3. Each session has a record of what each agent got, and where each piece
    came from.
 4. The same lock file and inputs give the same output.
