@@ -127,18 +127,21 @@ func TestSourcesFormat(t *testing.T) {
 	})
 
 	assets := "    assets: {linux/amd64: a.tar.gz}\n"
-	head := "name: core\nsources:\n  " + srcName + ":\n"
+	rel := assets + "    checksums: SHA256SUMS\n"
+	head := "name: core\nschema: 2\nsources:\n  " + srcName + ":\n"
 	failures := []struct{ name, body string }{
 		{"git and release", "    git: g\n    release: r\n    tested: v1.0.0\n" + assets},
 		{"neither", "    tested: v1.0.0\n"},
 		{"min with branch", "    git: g\n    track: branch\n    min: v1.0.0\n    tested: " + teCommit + "\n"},
 		{"unknown track", "    git: g\n    track: nightly\n    tested: v1.0.0\n"},
 		{"assets on git", "    git: g\n    tested: v1.0.0\n" + assets},
-		{"patches on release", "    release: r\n    tested: v1.0.0\n    patches: [a.patch]\n" + assets},
-		{"negative strip", "    release: r\n    tested: v1.0.0\n    strip: -1\n" + assets},
+		{"patches on release", "    release: r\n    tested: v1.0.0\n    patches: [a.patch]\n" + rel},
+		{"negative strip", "    release: r\n    tested: v1.0.0\n    strip: -1\n" + rel},
 		{"release without assets", "    release: r\n    tested: v1.0.0\n"},
 		{"no tested", "    git: g\n"},
 		{"branch tested is a tag", "    git: g\n    track: branch\n    tested: v1.0.0\n"},
+		{"release on a branch", "    release: r\n    track: branch\n    tested: " + teCommit + "\n" + rel},
+		{"release without checksums", "    release: r\n    tested: v1.0.0\n" + assets},
 		{"unknown platform", "    release: r\n    tested: v1.0.0\n    assets: {windows/amd64: a.tar.gz}\n"},
 	}
 	for _, c := range failures {
@@ -151,10 +154,22 @@ func TestSourcesFormat(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSourcesFormatRules(t *testing.T) {
+	t.Parallel()
+	head := "name: core\nschema: 2\nsources:\n  " + srcName + ":\n"
+	t.Run("schema 1", func(t *testing.T) {
+		t.Parallel()
+		_, err := parse(t, "name: core\nschema: 1\nsources:\n  x:\n    git: g\n    tested: v1.0.0\n")
+		if !errors.Is(err, schema.ErrInvalid) {
+			t.Errorf("got %v", err)
+		}
+	})
 
 	t.Run("bad name", func(t *testing.T) {
 		t.Parallel()
-		_, err := parse(t, "name: core\nsources:\n  Bad_Name:\n    git: g\n    tested: v1.0.0\n")
+		_, err := parse(t, "name: core\nschema: 2\nsources:\n  Bad_Name:\n    git: g\n    tested: v1.0.0\n")
 		if !errors.Is(err, schema.ErrInvalid) {
 			t.Errorf("got %v", err)
 		}
@@ -164,7 +179,8 @@ func TestSourcesFormat(t *testing.T) {
 		t.Parallel()
 		for _, decl := range []string{"min: v1.2.0\n    tested: v1.1.0", "min: 1.2.0\n    tested: 1.1.0"} {
 			_, err := parse(t, head+"    git: g\n    "+decl+"\n")
-			if !errors.Is(err, schema.ErrInvalid) {
+			var verr *schema.ValidationError
+			if !errors.Is(err, schema.ErrInvalid) || !errors.As(err, &verr) || verr.Path != "/x/tested" {
 				t.Errorf("%s: got %v", decl, err)
 			}
 		}
@@ -271,5 +287,20 @@ func TestPrepareHashErrors(t *testing.T) {
 	var nilErr *sources.PatchPathError
 	if nilErr.Error() != sources.ErrPatchPath.Error() {
 		t.Errorf("nil receiver: %q", nilErr.Error())
+	}
+}
+
+func TestParseSpecsFirstError(t *testing.T) {
+	t.Parallel()
+	doc := map[string]any{}
+	for _, n := range []string{"d", "b", "c", "a"} {
+		doc[n] = map[string]any{"git": "g", "min": "v2.0.0", "tested": "v1.0.0"}
+	}
+	for range 20 {
+		_, err := sources.ParseSpecs(doc)
+		verr, ok := errors.AsType[*schema.ValidationError](err)
+		if !ok || verr.Path != "/a/tested" {
+			t.Fatalf("got %v, want the error of source a", err)
+		}
 	}
 }

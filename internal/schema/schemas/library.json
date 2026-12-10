@@ -5,6 +5,7 @@
   "required": ["name"],
   "if": {"required": ["core_tools"]},
   "then": {"properties": {"name": {"const": "core"}}},
+  "dependentSchemas": {"sources": {"required": ["schema"], "properties": {"schema": {"minimum": 2}}}},
   "additionalProperties": false,
   "properties": {
     "name": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"},
@@ -68,7 +69,8 @@
           "if": {"required": ["git"]},
           "then": {"not": {"anyOf": [{"required": ["assets"]}, {"required": ["checksums"]}, {"required": ["strip"]}]}},
           "else": {
-            "required": ["assets"],
+            "required": ["assets", "checksums"],
+            "properties": {"track": {"const": "releases"}},
             "not": {"anyOf": [{"required": ["path"]}, {"required": ["add"]}, {"required": ["exclude"]}, {"required": ["patches"]}]}
           }
         }

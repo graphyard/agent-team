@@ -360,11 +360,17 @@ func TestProjectPins(t *testing.T) {
 	if q := mkProject(t, sampleProject); q.Pins != nil {
 		t.Errorf("schema 1 pins %v", q.Pins)
 	}
-	root := t.TempDir()
-	writeFile(t, filepath.Join(root, ".agent-team", "project.yaml"), "schema: 2\nsources:\n  x: {}\n")
-	_, err := project.Find(root)
-	if !errors.Is(err, schema.ErrInvalid) {
-		t.Errorf("pin without ref: %v", err)
+	for name, yaml := range map[string]string{
+		"pin without ref": "schema: 2\nsources:\n  x: {}\n",
+		"schema 1":        "schema: 1\nsources:\n  x: {ref: v1}\n",
+		"no schema":       "sources:\n  x: {ref: v1}\n",
+	} {
+		root := t.TempDir()
+		writeFile(t, filepath.Join(root, ".agent-team", "project.yaml"), yaml)
+		_, err := project.Find(root)
+		if !errors.Is(err, schema.ErrInvalid) {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }
 
@@ -410,6 +416,17 @@ func TestLockSourcesRoundTrip(t *testing.T) {
 	if _, ok := got.Source("nope"); ok {
 		t.Error("found an unknown source")
 	}
+	s.Assets["linux/amd64"] = "changed"
+	if again, _ := got.Source("codegraph"); again.Assets["linux/amd64"] != cg.Assets["linux/amd64"] {
+		t.Error("Source returned the map of the lock")
+	}
+	data, err := os.ReadFile(filepath.Join(p.Dir, "agent-team.lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(data), "track:"); n != 1 || !strings.Contains(string(data), "track: branch") {
+		t.Errorf("want track written once, for the branch source:\n%s", data)
+	}
 	var nilLock *project.Lock
 	if _, ok := nilLock.Source("x"); ok {
 		t.Error("nil lock has a source")
@@ -431,4 +448,50 @@ libraries:
 	if len(l.Sources) != 0 || len(l.Libraries) != 1 {
 		t.Errorf("got %+v", l)
 	}
+}
+
+func TestLockSourcesInvalid(t *testing.T) {
+	t.Parallel()
+	const lockHead = "schema: 2\ncore: {version: 0.3.0, content_hash: h}\nsources:\n"
+	c40, h64 := strings.Repeat("a", 40), strings.Repeat("b", 64)
+	assets := "    assets: {linux/amd64: " + h64 + "}\n"
+	cases := map[string]string{
+		"git without commit":           "  - name: x\n    git: g\n    version: v1.0.0\n",
+		"releases git without version": "  - name: x\n    git: g\n    commit: " + c40 + "\n",
+		"release without version":      "  - name: x\n    release: r\n" + assets,
+		"release without assets":       "  - name: x\n    release: r\n    version: v1.0.0\n",
+		"release on branch w/o assets": "  - name: x\n    release: r\n    track: branch\n    commit: " + c40 + "\n",
+	}
+	for name, src := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p := mkProject(t, sampleProject)
+			writeFile(t, filepath.Join(p.Dir, "agent-team.lock"), lockHead+src)
+			_, err := project.ReadLock(p)
+			if !errors.Is(err, schema.ErrInvalid) {
+				t.Errorf("got %v", err)
+			}
+		})
+	}
+	t.Run("schema 1", func(t *testing.T) {
+		t.Parallel()
+		p := mkProject(t, sampleProject)
+		writeFile(t, filepath.Join(p.Dir, "agent-team.lock"),
+			strings.Replace(lockHead, "schema: 2", "schema: 1", 1)+
+				"  - name: x\n    git: g\n    version: v1.0.0\n    commit: "+c40+"\n")
+		_, err := project.ReadLock(p)
+		if !errors.Is(err, schema.ErrInvalid) {
+			t.Errorf("got %v", err)
+		}
+	})
+	t.Run("branch git needs only a commit", func(t *testing.T) {
+		t.Parallel()
+		p := mkProject(t, sampleProject)
+		writeFile(t, filepath.Join(p.Dir, "agent-team.lock"),
+			lockHead+"  - name: x\n    git: g\n    track: branch\n    commit: "+c40+"\n")
+		_, err := project.ReadLock(p)
+		if err != nil {
+			t.Errorf("got %v", err)
+		}
+	})
 }

@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://agent-team.invalid/schemas/lock.json",
   "type": "object",
+  "dependentSchemas": {"sources": {"required": ["schema"], "properties": {"schema": {"minimum": 2}}}},
   "additionalProperties": false,
   "properties": {
     "schema": {"type": "integer", "minimum": 1},
@@ -36,6 +37,13 @@
         "required": ["name"],
         "additionalProperties": false,
         "oneOf": [{"required": ["git"]}, {"required": ["release"]}],
+        "allOf": [
+          {"if": {"required": ["git"]}, "then": {"required": ["commit"]}, "else": {"required": ["assets"]}},
+          {
+            "if": {"required": ["track"], "properties": {"track": {"const": "branch"}}},
+            "else": {"required": ["version"]}
+          }
+        ],
         "properties": {
           "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
           "git": {"type": "string", "minLength": 1},

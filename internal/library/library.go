@@ -150,6 +150,9 @@ func Load(root string) (*Library, error) {
 			return nil, &SourcesNotCoreError{Library: lf.Name}
 		}
 		specs, err = sources.ParseSpecs(lf.Sources)
+		if verr, ok := errors.AsType[*schema.ValidationError](err); ok {
+			verr.File, verr.Path = file, "/sources"+verr.Path
+		}
 		if err != nil {
 			return nil, err
 		}
