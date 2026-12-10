@@ -242,6 +242,7 @@ tools:
   allow: [Read, Grep, Glob]
   deny: [Bash, Agent]           # Agent = Claude's own subagents
 capabilities: [code-review, herdr-messaging]
+core_tools: { codegraph: false }  # turn off a core tool (section 7.7)
 prompt:
   - include: fragments/security-focus.md
   - text: "Work only in {{repo.path}}."
@@ -410,14 +411,19 @@ core_tools: [plain-english, tokeneconomizer, codegraph]
 - The core tools are always on. The generator adds them to each member,
   after the capabilities of the persona, in the order of `core_tools`, as
   `core:<name>`. A layer that sets its own `capabilities` list does not
-  remove them. A persona that names a core tool in its own list, for
-  example `core:codegraph`, gets it once, at that place. The `base` persona
-  does not list them.
+  remove them. The `base` persona does not list them.
+- A core tool is known by its file, `capabilities/<name>.yaml` of the core
+  library, not by how a list names it. A persona that names a core tool in
+  its own list, as `codegraph` (when no project or extension library has a
+  capability of that name) or as `core:codegraph`, gets it once, at that
+  place, as `core:codegraph`, with the env precedence of a core tool.
 - A persona layer turns one off by name with a map, which merges like other
   maps (section 8): `core_tools: {codegraph: false}`. A later layer can set
-  it to `true` again, or remove the key with `null`. A name in `core_tools`
-  that the core library does not list fails the build with
-  `unknown core tool <name>`.
+  it to `true` again, or remove the key with `null`. The opt-out also
+  removes a core tool that the `capabilities` list names: `core_tools` is
+  the only way to drop a core tool, and a persona cannot load a core tool
+  without its env precedence. A name in `core_tools` that the core library
+  does not list fails the build with `unknown core tool <name>`.
 - The `env` of a core tool wins over the persona `env` (section 7.6). So a
   persona cannot turn TokenEconomizer tool pruning back on.
 - TokenEconomizer keeps its state for each team, across sessions, in
@@ -536,7 +542,9 @@ Rules:
 
 The members of a machine share one copy of each plugin folder. `<name>` is
 the path of the plugin folder in its library, without a leading
-`plugins/`. Each entry of a copied plugin folder must be a regular file or a
+`plugins/`. Two plugin folders of one machine whose copies have the same
+path, or where one copy is inside the other but its source folder is not at
+the same place in the other source folder, fail the build. Each entry of a copied plugin folder must be a regular file or a
 folder. A symbolic link or another special file fails the build. The copy
 keeps the mode of each file.
 
@@ -636,8 +644,9 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
   It is empty for project and session files.
 - The effective configuration of a member (`effective`) is what the member
   gets from its persona and its capabilities together:
-  - `capabilities`: the capabilities in resolution order, the core tools
-    last as `core:<name>`;
+  - `capabilities`: the capabilities in resolution order: the persona list,
+    then the core tools that it does not name; each core tool as
+    `core:<name>`;
   - `tools.allow` and `tools.deny`: the rules as passed to Claude, sorted,
     without repeats;
   - `env`: each variable that `launch` exports, including
