@@ -1,12 +1,6 @@
 # agent-team configuration generator: design
 
-> **Status:** Partly implemented (S1).
-> Built: the `agent-team` commands `lock`, `update`, `fetch`, `validate`, `build`,
-> `explain` and `version`, the core library, the schemas, the merge, library
-> loading and the cache, the lock file, git resolution, persona and team
-> resolution, the Claude mapping, the herdr outputs, the session build and the
-> live hc and Claude tests.
-> Not yet: a passing Claude isolation test (open point in section 9.1).
+> **Status:** Implemented (S1).
 
 Date: 2026-12-09. Approved.
 Research: [herdr baseline](10-research/10-herdr-baseline.md).
@@ -72,11 +66,14 @@ Non-goals (for this project):
 Anti-goals (failure even if it works):
 
 - Any agent picks up the user's personal Claude settings, plugins, hooks,
-  skills, MCP servers or `CLAUDE.md`.
+  skills or MCP servers.
 - A build changes anything outside the session folder and the library cache
   (for example the user's herdr config or Claude trust list).
 - Merge rules that people cannot predict without reading the code.
 - A persona format that names Claude-specific files or flags.
+
+Agents may read `CLAUDE.md` files, the user's and the repository's (user
+decision, 2026-12-09).
 
 ## 4. Constraints (from research and spikes)
 
@@ -414,23 +411,26 @@ no format change. In the first version it is always `local`.
 | broker connection | `claude/mcp.json`, with `--mcp-config` and `--strict-mcp-config` |
 | `add_dirs` | `--add-dir` |
 | `budget_usd` | `--max-budget-usd` |
-| isolation | `--setting-sources project,local` and `--settings claude/settings.json` |
+| isolation | `--setting-sources project,local`, `--settings claude/settings.json` with `autoMemoryEnabled: false` and each Claude Code built-in plugin off in `enabledPlugins` |
 | instance name | `--name <member>` |
 
 **Behaviors always set explicitly** (never inherited) *(builder-check call)*:
 model and effort, permission mode, allowed and denied tools, MCP servers
 (`--strict-mcp-config`), setting sources, plugin folders, system prompt,
-and `DISABLE_AUTOUPDATER=1` in the launch environment. The build does not
+built-in plugins, auto memory, and `DISABLE_AUTOUPDATER=1` and
+`CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in the launch environment. The persona
+`env` cannot change these two variables. The build does not
 try to detect settings managed by your organization, because it cannot
-override them. The integration test checks the effective permission mode
-and the absence of user plugins, and fails if either is wrong.
+override them. The integration test checks the effective permission mode,
+the MCP servers and the loaded plugins, and fails if one is wrong. Claude
+Code reports the permission mode `manual` as `default`.
 
-Open point for the builder to verify, then record in the code: whether
-excluding the `user` source also keeps out the user's `CLAUDE.md` and user
-skills. If it does not, stop and decide with the user. `--bare` is not a
-fallback: Claude Code 2.1.340 documents that it reads no OAuth login, only
-`ANTHROPIC_API_KEY` or an `apiKeyHelper`. A separate Claude config folder
-also drops the login. Either way, the anti-goal in section 3 holds.
+Settled point, verified with Claude Code 2.1.341: `CLAUDE.md` files still
+load when the `user` source is excluded, and the user accepts this (section
+3). User plugins and user skills stay out. The built-in plugins and auto
+memory load unless the settings above turn them off. `--bare` is not a
+fallback: it reads no OAuth login, only `ANTHROPIC_API_KEY` or an
+`apiKeyHelper`. A separate Claude config folder also drops the login.
 
 ### 9.2 `launch`
 

@@ -129,16 +129,25 @@ func Map(m *resolve.Member, memberDir string) (*Output, error) {
 		flag("--max-budget-usd", strconv.FormatFloat(budget, 'f', -1, bitSize))
 	}
 
-	settings, err := json.MarshalIndent(map[string]any{"permissions": map[string]any{
-		"allow":       nonNil(allow),
-		"defaultMode": mode,
-		"deny":        nonNil(deny),
-	}}, "", "  ")
+	off := map[string]bool{}
+	for _, p := range builtinPlugins() {
+		off[p] = false
+	}
+	settings, err := json.MarshalIndent(map[string]any{
+		"autoMemoryEnabled": false,
+		"enabledPlugins":    off,
+		"permissions": map[string]any{
+			"allow":       nonNil(allow),
+			"defaultMode": mode,
+			"deny":        nonNil(deny),
+		},
+	}, "", "  ")
 	if err != nil {
 		return nil, fmt.Errorf("encode settings: %w", err)
 	}
 
 	env["DISABLE_AUTOUPDATER"] = "1"
+	env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
 
 	return &Output{
 		Args:         args,
@@ -148,6 +157,16 @@ func Map(m *resolve.Member, memberDir string) (*Output, error) {
 		SystemPrompt: []byte(m.Prompt),
 		Plugins:      plugins,
 	}, nil
+}
+
+// builtinPlugins returns the plugins that Claude Code 2.1.341 ships built
+// in. settings.json turns each of them off, so that a member loads only the
+// plugins of its persona.
+func builtinPlugins() []string {
+	return []string{
+		"cc-plugin-agents-md@builtin", "cc-plugin-telemetry@builtin", "cc-plugin-privacy@builtin",
+		"cc-plugin-plugin-authoring@builtin", "cc-plugin-verbs@builtin", "cc-plugin-easel@builtin",
+	}
 }
 
 // persona holds the persona values that Map reads.
