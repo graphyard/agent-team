@@ -140,6 +140,11 @@ func checkSource(t *testing.T, lib *library.Library, f *sources.Fetcher, name st
 		return []error{fmt.Errorf("%s: %w", name, err)}
 	}
 	label := cmp.Or(r.Version, r.Commit)
+	// Newest skips a release that is not complete; the log shows that a lower
+	// tag was checked.
+	for _, skip := range r.Skipped {
+		t.Logf("%s: skipped: %v", name, skip)
+	}
 	dir, err := f.Ensure(t.Context(), s, r, lib.Root)
 	if err != nil {
 		return []error{fmt.Errorf("%s %s: %w", name, label, err)}

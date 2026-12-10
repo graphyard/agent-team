@@ -528,7 +528,8 @@ func TestIsAncestor(t *testing.T) {
 
 			var nf *gitcache.RefNotFoundError
 			if !c.ok && (!errors.Is(err, gitcache.ErrRefNotFound) || !errors.As(err, &nf) ||
-				nf.Ref != fullCommit || nf.URL != dir) {
+				nf.Ref != fullCommit || nf.URL != dir || !nf.Commit ||
+				err.Error() != "ref "+fullCommit+" not found in "+dir) {
 				t.Errorf("got %v, want a *RefNotFoundError for %s in %s", err, fullCommit, dir)
 			}
 		})
