@@ -230,12 +230,14 @@ func TestTeamCoreStartsMember(t *testing.T) {
 		"XDG_STATE_HOME="+filepath.Join(s.dir, "herdr", "state"),
 	)}
 
-	h.run("server", "start")
 	// Stop is the last hc call: status and get start a stopped core again.
+	// The cleanup comes before the start, so that a start that fails after
+	// the core came up still stops that core.
 	t.Cleanup(func() {
 		h.try("kill", member)
 		h.try("server", "stop")
 	})
+	h.run("server", "start")
 	h.run(append([]string{"run", "--bg"}, runSpec(t, s.dir, member)...)...)
 
 	var last []byte
