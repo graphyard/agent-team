@@ -120,9 +120,9 @@ var ErrArchive = errors.New("unsafe archive entry")
 
 // ArchiveError reports an archive entry that unpacking refuses: an absolute
 // path, a ".." part, a link that points outside the folder, an entry with
-// fewer folders than strip, or a type other than a file, a folder or a
-// symbolic link. It matches [ErrArchive]. An *ArchiveError is safe for
-// concurrent reads.
+// fewer folders than strip, a type other than a file, a folder or a
+// symbolic link, or a file that makes the unpacked size too large. It
+// matches [ErrArchive]. An *ArchiveError is safe for concurrent reads.
 type ArchiveError struct {
 	Source string // Source is the name of the source.
 	Asset  string // Asset is the archive name.

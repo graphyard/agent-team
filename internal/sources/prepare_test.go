@@ -218,11 +218,6 @@ func TestPrepareFailures(t *testing.T) {
 			msg: "x: exclude drop.md/ matches nothing in v1.0.0",
 		},
 		{
-			name: "exclude outside", edit: func(s *sources.Spec) { s.Exclude = []string{"../LICENSE"} },
-			sentinel: sources.ErrExclude, as: isAs[*sources.ExcludeError],
-			msg: "x: exclude ../LICENSE matches nothing in v1.0.0",
-		},
-		{
 			name: "patch does not apply", patch: strings.Replace(patchBody, "-old", "-other", 1),
 			sentinel: sources.ErrPatch, as: isAs[*sources.PatchError],
 			msg: "x: patch patches/fix.patch does not apply to v1.0.0",
@@ -279,6 +274,30 @@ func isAs[T error](err error) bool {
 	var target T
 
 	return errors.As(err, &target)
+}
+
+// TestPrepareExcludeNotInside gives exclude paths that would remove the
+// whole copy or a path outside it.
+func TestPrepareExcludeNotInside(t *testing.T) {
+	t.Parallel()
+
+	for _, e := range []string{"../LICENSE", ".", "./", "/", "dropdir/.."} {
+		t.Run(e, func(t *testing.T) {
+			t.Parallel()
+
+			url := pluginRepo(t, nil)
+			s := pluginSpec(url)
+			s.Exclude = []string{e}
+
+			_, err := newFetcher(t).Ensure(t.Context(), s, lockedAt(t, url), libRoot(t, patchBody))
+
+			ee, ok := errors.AsType[*sources.ExcludeError](err)
+			if !ok || !errors.Is(err, sources.ErrExclude) || ee.Kind != sources.ExcludeNotInside ||
+				ee.Error() != "x: exclude "+e+" is not a path inside the copy" {
+				t.Fatalf("got %v, want a not-inside ExcludeError", err)
+			}
+		})
+	}
 }
 
 func cmpOr(a, b string) string {

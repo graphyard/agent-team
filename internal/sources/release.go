@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path"
 	"path/filepath"
@@ -19,8 +20,15 @@ import (
 	"strings"
 )
 
-// lockFile names the file that holds a locked checksum, for messages.
-const lockFile = "agent-team.lock"
+const (
+	// lockFile names the file that holds a locked checksum, for messages.
+	lockFile = "agent-team.lock"
+	// maxDownload is the largest archive that a download accepts, in bytes.
+	maxDownload int64 = 1 << 30
+	// maxUnpacked is the largest total size of the files of an archive, in
+	// bytes.
+	maxUnpacked int64 = 4 << 30
+)
 
 // install downloads, checks and unpacks the archive of the platform of f to
 // the folder dir.
@@ -32,18 +40,18 @@ func (f *Fetcher) install(ctx context.Context, s *Spec, r Resolved, dir string) 
 		return &MalformedChecksumError{Source: s.Name, Asset: asset, URL: lockFile}
 	}
 
-	archive, err := f.download(ctx, s, r.Version, asset, want)
+	archive, err := f.download(ctx, s, r.Version, asset, want, maxDownload)
 	if err != nil {
 		return err
 	}
 
-	return build(dir, func(tmp string) error { return unpack(s, asset, archive, tmp) })
+	return build(dir, func(tmp string) error { return unpack(s, asset, archive, tmp, maxUnpacked) })
 }
 
 // download returns the file <CacheDir>/downloads/<want>.tar.gz. When it does
 // not exist, download fetches the asset into a temporary file, checks its
 // SHA-256 and renames it into place.
-func (f *Fetcher) download(ctx context.Context, s *Spec, version, asset, want string) (string, error) {
+func (f *Fetcher) download(ctx context.Context, s *Spec, version, asset, want string, limit int64) (string, error) {
 	dir := filepath.Join(f.cacheDir(), "downloads")
 	target := filepath.Join(dir, want+".tar.gz")
 
@@ -51,7 +59,9 @@ func (f *Fetcher) download(ctx context.Context, s *Spec, version, asset, want st
 		return target, nil
 	}
 
-	body, err := f.open(ctx, s.Name, releaseURL(s, version, asset))
+	u := releaseURL(s, version, asset)
+
+	body, err := f.open(ctx, s.Name, u)
 	if err != nil {
 		return "", err
 	}
@@ -71,10 +81,16 @@ func (f *Fetcher) download(ctx context.Context, s *Spec, version, asset, want st
 	defer os.Remove(tmp.Name()) //nolint:errcheck // the file is already gone when the rename worked
 
 	h := sha256.New()
-	_, err = io.Copy(io.MultiWriter(tmp, h), body)
+	n, err := io.Copy(io.MultiWriter(tmp, h), io.LimitReader(body, limit+1))
 	err = errors.Join(err, tmp.Close())
 	if err != nil {
 		return "", fmt.Errorf("%s: download %s: %w", s.Name, asset, err)
+	}
+
+	if n > limit {
+		return "", &HTTPError{
+			Source: s.Name, URL: u, Status: http.StatusOK, Text: fmt.Sprintf("response is larger than %d bytes", limit),
+		}
 	}
 
 	if got := hex.EncodeToString(h.Sum(nil)); got != want {
@@ -97,7 +113,7 @@ func (f *Fetcher) download(ctx context.Context, s *Spec, version, asset, want st
 // s.Strip leading folders removed. Each write goes through an [os.Root], so
 // no entry and no link writes outside tmp. Each link must resolve inside tmp
 // when all entries are written.
-func unpack(s *Spec, asset, archive, tmp string) error {
+func unpack(s *Spec, asset, archive, tmp string, limit int64) error {
 	file, err := os.Open(archive) //nolint:gosec // the path is in the cache
 	if err != nil {
 		return fmt.Errorf(wrapName, s.Name, err)
@@ -117,7 +133,7 @@ func unpack(s *Spec, asset, archive, tmp string) error {
 
 	defer root.Close() //nolint:errcheck // the files are closed
 
-	u := unpacker{spec: s, asset: asset, root: root}
+	u := unpacker{spec: s, asset: asset, root: root, limit: limit}
 	tr := tar.NewReader(gz)
 
 	for {
@@ -151,6 +167,8 @@ type unpacker struct {
 	asset string
 	root  *os.Root
 	links []link
+	limit int64 // limit is the largest total size of the files, in bytes
+	size  int64 // size is the total size of the files so far, in bytes
 }
 
 // link is a symbolic link that unpacking wrote: its path in the folder and
@@ -159,6 +177,10 @@ type link struct{ rel, name string }
 
 // entry writes one archive entry.
 func (u *unpacker) entry(h *tar.Header, r io.Reader) error {
+	if h.Typeflag == tar.TypeXGlobalHeader {
+		return nil // PAX records for the whole archive, as git archive writes them
+	}
+
 	rel, err := u.strip(h)
 	if err != nil || rel == "" {
 		return err
@@ -168,6 +190,11 @@ func (u *unpacker) entry(h *tar.Header, r io.Reader) error {
 	case tar.TypeDir:
 		return u.root.MkdirAll(rel, dirPerm) //nolint:wrapcheck // wrapped by the caller
 	case tar.TypeReg:
+		u.size += h.Size
+		if u.size > u.limit {
+			return u.refuse(h.Name, fmt.Sprintf("makes the unpacked size larger than %d bytes", u.limit))
+		}
+
 		err = u.root.MkdirAll(path.Dir(rel), dirPerm)
 		if err != nil {
 			return err //nolint:wrapcheck // wrapped by the caller

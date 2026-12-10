@@ -11,6 +11,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
@@ -97,8 +98,9 @@ func (f *Fetcher) Dir(s Spec, r Resolved, root string) (string, error) {
 // [*ExcludeError] that matches [ErrExclude], and a [*PatchError] that matches
 // [ErrPatch] with an empty Locked; for a release source a
 // [*MalformedChecksumError] for a locked checksum that is not a SHA-256 in
-// hex, an [*HTTPError], a [*ChecksumError] that matches [ErrChecksum], and an
-// [*ArchiveError] that matches [ErrArchive]. A nil f works as a zero Fetcher.
+// hex, an [*HTTPError] (also for a download larger than 1 GiB), a
+// [*ChecksumError] that matches [ErrChecksum], and an [*ArchiveError] that
+// matches [ErrArchive] (also for files larger than 4 GiB in total). A nil f works as a zero Fetcher.
 // It is safe for concurrent use, also across processes.
 //
 //nolint:gocritic // a value parameter keeps the call simple on a map element
@@ -249,7 +251,9 @@ func exclude(s *Spec, r Resolved, tmp string) error {
 		rel := strings.TrimSuffix(e, "/")
 		bad := &ExcludeError{Source: s.Name, Path: e, Version: r.label()}
 
-		if !filepath.IsLocal(rel) {
+		if !filepath.IsLocal(rel) || path.Clean(rel) == "." {
+			bad.Kind = ExcludeNotInside
+
 			return bad
 		}
 
@@ -283,8 +287,7 @@ func patch(ctx context.Context, s *Spec, r Resolved, root, tmp string) error {
 	}
 
 	for _, p := range s.Patches {
-		cmd := gitcache.Command(ctx, tmp, "apply", "-p1", filepath.Join(absRoot, filepath.FromSlash(p)))
-		cmd.Env = append(cmd.Env, "GIT_CEILING_DIRECTORIES="+ceiling)
+		cmd := applyCommand(ctx, tmp, ceiling, filepath.Join(absRoot, filepath.FromSlash(p)))
 
 		out, err := cmd.CombinedOutput()
 		if err != nil {
@@ -296,6 +299,18 @@ func patch(ctx context.Context, s *Spec, r Resolved, root, tmp string) error {
 	}
 
 	return nil
+}
+
+// applyCommand makes the git apply command for the patch file in dir. It
+// reads no system and no global git configuration, so that a setting such as
+// apply.whitespace of the user does not change the prepared copy. The fetch
+// keeps that configuration: it can hold credentials and URL rewrites.
+func applyCommand(ctx context.Context, dir, ceiling, file string) *exec.Cmd {
+	cmd := gitcache.Command(ctx, dir, "apply", "-p1", file)
+	cmd.Env = append(cmd.Env, "GIT_CEILING_DIRECTORIES="+ceiling,
+		"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull)
+
+	return cmd
 }
 
 // build makes the folder target: fill writes into a temporary folder next to

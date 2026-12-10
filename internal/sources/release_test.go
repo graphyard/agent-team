@@ -20,6 +20,8 @@ import (
 	"github.com/graphyard/agent-team/internal/testutil"
 )
 
+const scriptBody = "#!/bin/sh\n"
+
 const zeroSum = "0000000000000000000000000000000000000000000000000000000000000000"
 
 // entry is one entry of a test archive. A non-empty link makes a symbolic
@@ -56,6 +58,10 @@ func tarGz(t *testing.T, entries ...entry) []byte {
 			h.Mode = filePerm
 		}
 
+		if e.typ == tar.TypeXGlobalHeader {
+			h = &tar.Header{Typeflag: e.typ, Name: e.name, PAXRecords: map[string]string{"comment": "test"}}
+		}
+
 		err := tw.WriteHeader(h)
 		if err == nil {
 			_, err = tw.Write([]byte(e.body))
@@ -79,7 +85,7 @@ func goodArchive(t *testing.T) []byte {
 
 	return tarGz(t,
 		entry{name: "tool/", mode: execPerm},
-		entry{name: "tool/bin/x", body: "#!/bin/sh\n", mode: execPerm},
+		entry{name: "tool/bin/x", body: scriptBody, mode: execPerm},
 		entry{name: "tool/README", body: "read me\n", mode: 0o600},
 		entry{name: "tool/bin/y", link: "x"},
 		entry{name: "tool/setuid", body: "s", mode: 0o4755},
@@ -118,7 +124,7 @@ func TestInstall(t *testing.T) {
 	}
 
 	cases := []pathWant{
-		{"executable", "bin/x", "#!/bin/sh\n", execPerm},
+		{"executable", "bin/x", scriptBody, execPerm},
 		{"plain file", "README", "read me\n", filePerm},
 		{"no setuid", "setuid", "s", execPerm},
 		{"folder", "share", "", os.ModeDir | execPerm},
@@ -435,5 +441,75 @@ func TestReleaseCutChecksums(t *testing.T) {
 	_, err := newFetcher(t).Resolve(t.Context(), releaseSpec(srv.URL), v100)
 	if !errors.Is(err, sources.ErrHTTP) {
 		t.Fatalf("got %v, want ErrHTTP", err)
+	}
+}
+
+// TestInstallPAXGlobalHeader unpacks an archive that starts with the PAX
+// global header that git archive writes.
+func TestInstallPAXGlobalHeader(t *testing.T) {
+	t.Parallel()
+
+	archive := tarGz(t,
+		entry{name: "pax_global_header", typ: tar.TypeXGlobalHeader},
+		entry{name: "tool/bin/x", body: scriptBody, mode: execPerm},
+	)
+	url := testutil.ReleaseServer(t, map[string]map[string][]byte{v100: {assetLX64: archive}})
+	r := sources.Resolved{Version: v100, Assets: map[string]string{platLX64: sum(archive)}}
+
+	dir, err := installFetcher(t).Ensure(t.Context(), installSpec(url), r, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	checkPath(t, dir, pathWant{path: "bin/x", body: scriptBody, mode: execPerm})
+	checkPath(t, dir, pathWant{path: "pax_global_header"})
+}
+
+func TestInstallConcurrent(t *testing.T) {
+	t.Parallel()
+
+	const workers = 8
+
+	archive := goodArchive(t)
+	url := testutil.ReleaseServer(t, map[string]map[string][]byte{v100: {assetLX64: archive}})
+	f := installFetcher(t)
+	s := installSpec(url)
+	r := sources.Resolved{Version: v100, Assets: map[string]string{platLX64: sum(archive)}}
+
+	want, err := f.Dir(s, r, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	start := make(chan struct{})
+	errs := make(chan error, workers)
+
+	for range workers {
+		go func() {
+			<-start
+
+			dir, err := f.Ensure(t.Context(), s, r, "")
+			if err == nil && dir != want {
+				err = errors.New("dir " + dir + ", want " + want) //nolint:err113 // a test message
+			}
+
+			errs <- err
+		}()
+	}
+
+	close(start)
+
+	for range workers {
+		err := <-errs
+		if err != nil {
+			t.Error(err)
+		}
+	}
+
+	for _, folder := range []string{filepath.Dir(want), filepath.Join(f.CacheDir, "downloads")} {
+		entries, err := os.ReadDir(folder)
+		if err != nil || len(entries) != 1 {
+			t.Errorf("%s holds %v (%v), want one entry", folder, entries, err)
+		}
 	}
 }
