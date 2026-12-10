@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package sources defines the tool sources that the core library declares:
-// the format of a declaration and the hashes that detect a changed one.
+// the format of a declaration, the hashes that detect a changed one, and the
+// choice of a version with the checksums of a release.
 package sources
 
 import (

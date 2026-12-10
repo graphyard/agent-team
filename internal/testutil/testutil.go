@@ -40,20 +40,20 @@ func gitEnv() []string {
 
 // git runs git with args in dir and returns its trimmed standard output. It
 // fails t if git fails.
-func git(t *testing.T, dir string, args ...string) string {
-	t.Helper()
+func git(tb testing.TB, dir string, args ...string) string {
+	tb.Helper()
 
 	full := append([]string{
 		cFlag, "user.name=Test", cFlag, "user.email=test@example.invalid",
 		cFlag, "commit.gpgsign=false", cFlag, "tag.gpgsign=false",
 	}, args...)
-	cmd := exec.CommandContext(t.Context(), "git", full...) //nolint:gosec // git is fixed; the tests give the arguments
+	cmd := exec.CommandContext(tb.Context(), "git", full...) //nolint:gosec // git is fixed; the tests give args
 	cmd.Dir = dir
 	cmd.Env = gitEnv()
 
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		t.Fatalf("testutil: git %s: %v\n%s", strings.Join(args, " "), err, out)
+		tb.Fatalf("testutil: git %s: %v\n%s", strings.Join(args, " "), err, out)
 	}
 
 	return strings.TrimSpace(string(out))
