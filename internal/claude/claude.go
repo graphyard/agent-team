@@ -77,8 +77,8 @@ type Output struct {
 // machines/<machine>/<member>; the Args name files below it. A nil m is
 // treated as an empty member. Map returns a [*PluginCollisionError] when two
 // plugin folders share a base name, and a [*ValueError] when a
-// persona value read here has the wrong type or permission_mode is missing
-// or empty. Safe for concurrent use if the caller does not change m.
+// persona value read here has the wrong type, or when permission_mode,
+// model.name or model.effort is missing or empty. Safe for concurrent use if the caller does not change m.
 func Map(m *resolve.Member, memberDir string) (*Output, error) {
 	if m == nil {
 		m = &resolve.Member{}
@@ -193,7 +193,13 @@ func readPersona(m *resolve.Member) (*persona, error) {
 		r.fail("permission_mode", "a non-empty string")
 	}
 	v.modelName = r.str(model, "model.", "name")
+	if v.modelName == "" {
+		r.fail("model.name", "a non-empty string")
+	}
 	v.effort = r.str(model, "model.", "effort")
+	if v.effort == "" {
+		r.fail("model.effort", "a non-empty string")
+	}
 	v.fallback = r.str(model, "model.", "fallback")
 	v.addDirs = r.list(p, "", "add_dirs")
 	v.budget, v.hasBudget = r.number(p, "", "budget_usd")
