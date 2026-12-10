@@ -56,6 +56,7 @@ func mustSet(t *testing.T, libs ...*library.Library) *library.Set {
 }
 
 const (
+	coreLib  = "core"
 	personaX = "personas/x"
 	secLib   = "sec"
 )

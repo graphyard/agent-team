@@ -82,23 +82,28 @@ func NewEnv(p *project.Project, l *project.Lock, libs *library.Set) *Env {
 	return &Env{Project: p, Lock: l, Libs: libs}
 }
 
-// Open checks that l is current for p, fetches the locked libraries into
-// cacheDir and loads them with the core library and the project
-// pseudo-library rooted at p.Dir, then checks the requires: entries of each
-// library. A nil p or l returns an error that matches [ErrNilArgument].
-// A stale lock returns the error of [project.Lock.CheckCurrent]; a library
-// whose name differs from project.yaml returns a
-// [*locking.NameMismatchError]; an unmet requirement returns a
-// [*locking.RequiresError]. Safe for concurrent use.
-func Open(ctx context.Context, p *project.Project, l *project.Lock, cacheDir string) (*Env, error) {
+// Open loads the core library of o, checks that l is current for p, fetches
+// the locked libraries into the cache of o and loads them with the core
+// library and the project pseudo-library rooted at p.Dir, then checks the
+// requires: entries of each library. A nil p or l returns an error that
+// matches [ErrNilArgument]. A stale lock returns the error of
+// [project.Lock.CheckCurrent]; a library whose name differs from
+// project.yaml returns a [*locking.NameMismatchError]; an unmet requirement
+// returns a [*locking.RequiresError]. Safe for concurrent use.
+func Open(ctx context.Context, p *project.Project, l *project.Lock, o locking.Options) (*Env, error) {
 	if p == nil || l == nil {
 		return nil, fmt.Errorf("open: %w", ErrNilArgument)
 	}
-	hash, err := library.CoreHash()
+	cacheDir := o.Fetcher.CacheDir
+	core, err := library.CoreFrom(o.Core, cacheDir)
 	if err != nil {
 		return nil, fmt.Errorf("core: %w", err)
 	}
-	err = l.CheckCurrent(p, version.Version, hash)
+	recipes, err := core.Recipes()
+	if err != nil {
+		return nil, fmt.Errorf("core: %w", err)
+	}
+	err = l.CheckCurrent(p, version.Version, core.ContentHash, recipes)
 	if err != nil {
 		return nil, err
 	}
@@ -112,10 +117,6 @@ func Open(ctx context.Context, p *project.Project, l *project.Lock, cacheDir str
 	err = gitcache.Fetch(ctx, cacheDir, items)
 	if err != nil {
 		return nil, fmt.Errorf("fetch libraries: %w", err)
-	}
-	core, err := library.Core(cacheDir)
-	if err != nil {
-		return nil, fmt.Errorf("core: %w", err)
 	}
 	libs := []*library.Library{core}
 	for i := range entries {

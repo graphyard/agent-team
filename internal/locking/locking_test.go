@@ -17,6 +17,7 @@ import (
 	"github.com/graphyard/agent-team/internal/locking"
 	"github.com/graphyard/agent-team/internal/project"
 	"github.com/graphyard/agent-team/internal/schema"
+	"github.com/graphyard/agent-team/internal/sources"
 	"github.com/graphyard/agent-team/internal/testutil"
 	"github.com/graphyard/agent-team/internal/version"
 )
@@ -66,7 +67,7 @@ func proj(specs ...project.LibSpec) *project.Project {
 
 func mustLock(t *testing.T, p *project.Project, old *project.Lock, cache string) *locking.Result {
 	t.Helper()
-	res, err := locking.Lock(context.Background(), p, old, cache)
+	res, err := locking.Lock(context.Background(), p, old, opts(cache))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +175,7 @@ func TestUpdateMovesOnlyNamed(t *testing.T) {
 	t.Parallel()
 	f := twoBranches(t)
 	p, old, cache := f.p, f.old, f.cache
-	res, err := locking.Update(context.Background(), p, old, cache, []string{"a"})
+	res, err := locking.Update(context.Background(), p, old, opts(cache), []string{"a"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +192,7 @@ func TestUpdateAllWhenNoNames(t *testing.T) {
 	t.Parallel()
 	f := twoBranches(t)
 	p, old, cache := f.p, f.old, f.cache
-	res, err := locking.Update(context.Background(), p, old, cache, nil)
+	res, err := locking.Update(context.Background(), p, old, opts(cache), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,8 +209,8 @@ func TestUpdateUnknownName(t *testing.T) {
 	t.Parallel()
 	f := twoBranches(t)
 	p, old, cache := f.p, f.old, f.cache
-	_, err := locking.Update(context.Background(), p, old, cache, []string{"zzz"})
-	if !errors.Is(err, locking.ErrUnknownLibrary) || err.Error() != "zzz is not in project.yaml" {
+	_, err := locking.Update(context.Background(), p, old, opts(cache), []string{"zzz"})
+	if !errors.Is(err, locking.ErrUnknownLibrary) || err.Error() != "unknown library or source zzz" {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -274,12 +275,12 @@ func TestRequiresThroughLock(t *testing.T) {
 	ua := newLib(t, libYAML("a", "1.1.0", 0, nil))
 	ub := newLib(t, libYAML("b", "", 0, map[string]string{"a": minOneTwo}))
 	p := proj(project.LibSpec{Name: "a", Git: ua, Ref: branch}, project.LibSpec{Name: "b", Git: ub, Ref: branch})
-	_, err := locking.Lock(context.Background(), p, nil, t.TempDir())
+	_, err := locking.Lock(context.Background(), p, nil, opts(t.TempDir()))
 	if err == nil || err.Error() != "b requires a >=1.2; locked a is 1.1.0" {
 		t.Fatalf("err = %v", err)
 	}
 	p = proj(project.LibSpec{Name: "b", Git: ub, Ref: branch})
-	_, err = locking.Lock(context.Background(), p, nil, t.TempDir())
+	_, err = locking.Lock(context.Background(), p, nil, opts(t.TempDir()))
 	if err == nil || err.Error() != "b requires a, which is not in project.yaml" {
 		t.Fatalf("err = %v", err)
 	}
@@ -289,7 +290,7 @@ func TestNameMismatch(t *testing.T) {
 	t.Parallel()
 	url := newLib(t, libYAML("x", "", 0, nil))
 	p := proj(project.LibSpec{Name: "y", Git: url, Ref: branch})
-	_, err := locking.Lock(context.Background(), p, nil, t.TempDir())
+	_, err := locking.Lock(context.Background(), p, nil, opts(t.TempDir()))
 	want := url + " is library x, but project.yaml calls it y"
 	var nm *locking.NameMismatchError
 	if !errors.Is(err, locking.ErrNameMismatch) || !errors.As(err, &nm) || err.Error() != want {
@@ -305,7 +306,7 @@ func TestNewerSchemaInLibrary(t *testing.T) {
 		project.LibSpec{Name: "good", Git: good, Ref: branch},
 		project.LibSpec{Name: "bad", Git: bad, Ref: branch},
 	)
-	_, err := locking.Lock(context.Background(), p, nil, t.TempDir())
+	_, err := locking.Lock(context.Background(), p, nil, opts(t.TempDir()))
 	var ve *schema.VersionError
 	if !errors.Is(err, schema.ErrUnsupportedSchema) || !errors.As(err, &ve) {
 		t.Fatalf("err = %v", err)
@@ -335,11 +336,11 @@ func TestBranchWarning(t *testing.T) {
 func TestNilAndErrors(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	_, err := locking.Lock(ctx, nil, nil, t.TempDir())
+	_, err := locking.Lock(ctx, nil, nil, opts(t.TempDir()))
 	if !errors.Is(err, locking.ErrNilProject) {
 		t.Fatalf("Lock(nil) = %v", err)
 	}
-	_, err = locking.Update(ctx, nil, nil, t.TempDir(), nil)
+	_, err = locking.Update(ctx, nil, nil, opts(t.TempDir()), nil)
 	if !errors.Is(err, locking.ErrNilProject) {
 		t.Fatalf("Update(nil) = %v", err)
 	}
@@ -361,7 +362,7 @@ func TestLockUnknownRef(t *testing.T) {
 	t.Parallel()
 	url := newLib(t, libYAML("a", "", 0, nil))
 	p := proj(project.LibSpec{Name: "a", Git: url, Ref: "nope"})
-	_, err := locking.Lock(context.Background(), p, nil, t.TempDir())
+	_, err := locking.Lock(context.Background(), p, nil, opts(t.TempDir()))
 	if !errors.Is(err, gitcache.ErrRefNotFound) {
 		t.Fatalf("err = %v", err)
 	}
@@ -369,4 +370,8 @@ func TestLockUnknownRef(t *testing.T) {
 
 func TestMain(m *testing.M) {
 	os.Exit(testutil.VerifyTestMain(m))
+}
+
+func opts(cache string) locking.Options {
+	return locking.Options{Fetcher: sources.Fetcher{CacheDir: cache}}
 }

@@ -170,6 +170,25 @@ func Load(root string) (*Library, error) {
 	}, nil
 }
 
+// Recipes maps the name of each source of l to its recipe, the
+// [sources.Spec.DeclHash] with l.Root as the root. A nil l or a library
+// without sources gives an empty map. It returns the errors of DeclHash. Safe
+// for concurrent use.
+func (l *Library) Recipes() (map[string]string, error) {
+	out := map[string]string{}
+	if l == nil {
+		return out, nil
+	}
+	for name := range l.Sources {
+		r, err := l.Sources[name].DeclHash(l.Root)
+		if err != nil {
+			return nil, err
+		}
+		out[name] = r
+	}
+	return out, nil
+}
+
 // Set is an ordered collection of libraries with unique names. Set is safe
 // for concurrent reads. The zero value is an empty set.
 type Set struct {

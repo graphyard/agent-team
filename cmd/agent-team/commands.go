@@ -16,12 +16,12 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/graphyard/agent-team/internal/claude"
-	"github.com/graphyard/agent-team/internal/gitcache"
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/locking"
 	"github.com/graphyard/agent-team/internal/project"
 	"github.com/graphyard/agent-team/internal/resolve"
 	"github.com/graphyard/agent-team/internal/session"
+	"github.com/graphyard/agent-team/internal/sources"
 )
 
 // Command and flag names.
@@ -112,28 +112,29 @@ func (s spec) parse(args []string) (*call, error) {
 	return c, nil
 }
 
-// findProject finds the project and the cache folder.
-func (e environment) findProject() (*project.Project, string, error) {
+// findProject finds the project and returns it with the options of
+// locking: the core library and the cache folder.
+func (e environment) findProject() (*project.Project, locking.Options, error) {
 	dir := e.dir
 	if dir == "" {
 		wd, err := os.Getwd()
 		if err != nil {
-			return nil, "", fmt.Errorf("working folder: %w", err)
+			return nil, locking.Options{}, fmt.Errorf("working folder: %w", err)
 		}
 		dir = wd
 	}
 	p, err := project.Find(dir)
 	if err != nil {
-		return nil, "", err
+		return nil, locking.Options{}, err
 	}
 	cache := e.cacheDir
 	if cache == "" {
 		cache, err = library.CacheDir()
 		if err != nil {
-			return nil, "", err
+			return nil, locking.Options{}, err
 		}
 	}
-	return p, cache, nil
+	return p, locking.Options{Core: e.core, Fetcher: sources.Fetcher{CacheDir: cache}}, nil
 }
 
 // readLock reads the lock file of p.
@@ -147,7 +148,7 @@ func readLock(p *project.Project) (*project.Lock, error) {
 
 // open finds the project, reads its required lock and opens the environment.
 func (e environment) open(ctx context.Context) (*resolve.Env, error) {
-	p, cache, err := e.findProject()
+	p, o, err := e.findProject()
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +156,7 @@ func (e environment) open(ctx context.Context) (*resolve.Env, error) {
 	if err != nil {
 		return nil, err
 	}
-	env, err := resolve.Open(ctx, p, l, cache)
+	env, err := resolve.Open(ctx, p, l, o)
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +176,7 @@ func (c *call) writeLock(p *project.Project, res *locking.Result) error {
 }
 
 func cmdLock(c *call) error {
-	p, cache, err := c.env.findProject()
+	p, o, err := c.env.findProject()
 	if err != nil {
 		return err
 	}
@@ -183,7 +184,7 @@ func cmdLock(c *call) error {
 	if err != nil && !errors.Is(err, project.ErrNoLock) {
 		return err
 	}
-	res, err := locking.Lock(c.ctx, p, old, cache)
+	res, err := locking.Lock(c.ctx, p, old, o)
 	if err != nil {
 		return err
 	}
@@ -191,7 +192,7 @@ func cmdLock(c *call) error {
 }
 
 func cmdUpdate(c *call) error {
-	p, cache, err := c.env.findProject()
+	p, o, err := c.env.findProject()
 	if err != nil {
 		return err
 	}
@@ -199,7 +200,7 @@ func cmdUpdate(c *call) error {
 	if err != nil {
 		return err
 	}
-	res, err := locking.Update(c.ctx, p, old, cache, c.rest)
+	res, err := locking.Update(c.ctx, p, old, o, c.rest)
 	if err != nil {
 		return err
 	}
@@ -207,7 +208,13 @@ func cmdUpdate(c *call) error {
 	if err != nil {
 		return err
 	}
-	env, err := resolve.Open(c.ctx, p, res.Lock, cache)
+	for _, m := range res.Moves {
+		err = put(c.stdout, fmt.Sprintln(m))
+		if err != nil {
+			return err
+		}
+	}
+	env, err := resolve.Open(c.ctx, p, res.Lock, o)
 	if err != nil {
 		return err
 	}
@@ -226,7 +233,7 @@ func cmdUpdate(c *call) error {
 }
 
 func cmdFetch(c *call) error {
-	p, cache, err := c.env.findProject()
+	p, o, err := c.env.findProject()
 	if err != nil {
 		return err
 	}
@@ -234,15 +241,7 @@ func cmdFetch(c *call) error {
 	if err != nil {
 		return err
 	}
-	items := make([]gitcache.Item, 0, len(l.Libraries))
-	for _, lib := range l.Libraries {
-		items = append(items, gitcache.Item{Name: lib.Name, Git: lib.Git, Commit: lib.Commit})
-	}
-	err = gitcache.Fetch(c.ctx, cache, items)
-	if err != nil {
-		return err
-	}
-	return nil
+	return locking.Fetch(c.ctx, l, o)
 }
 
 func cmdValidate(c *call) error {

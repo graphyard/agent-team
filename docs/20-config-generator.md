@@ -1,9 +1,11 @@
 # agent-team configuration generator: design
 
 > **Status:** Partly implemented (S1).
-> Built: everything in this page except the item below.
+> Built: everything in this page except the items below.
 > Not yet: the time measurements of section 11. The test times the session
 > writing with the libraries already open, and no test times a cold fetch.
+> The use of tool sources by `build`, `validate` and `explain`
+> ([tool sources](25-tool-sources.md)).
 
 Date: 2026-12-09. Approved.
 Research: [herdr baseline](10-research/10-herdr-baseline.md).
@@ -141,7 +143,7 @@ The library name is how other files refer to it: `core:personas/reviewer`.
 ```text
 <project>/.agent-team/
   project.yaml            # libraries to use, default team
-  agent-team.lock         # generated: exact commit for each library
+  agent-team.lock         # generated: exact commit for each library, exact version of each tool source
   personas/ teams/ fragments/ capabilities/ plugins/   # project layer, same layout as a library
   sessions/               # generated output (git-ignored)
   state/<team name>/      # state that core tools keep across sessions (git-ignored)
@@ -158,7 +160,14 @@ libraries:
     git: git@github.com:graphyard/personas-security.git
     ref: v1.2.0                # tag, branch or commit; resolved into the lock file
 default_team: core:teams/default
+sources:                       # optional pins of tool sources (schema 2)
+  codegraph: { ref: v1.6.7 }   # tag or full commit, never a branch
 ```
+
+A pin keeps a tool source of the core library at one version. A pin of a
+name that the core does not declare, a branch pin and a pin below the
+`min` of the source fail `lock`. The format is in
+[tool sources](25-tool-sources.md#63-pins-in-the-project).
 
 **The core library** is always available and is not listed. It is embedded
 in the `agent-team` binary (`go:embed`) and written to the cache under
@@ -212,6 +221,16 @@ and names the missing library. *(Builder-check call.)*
    then runs `validate` for every team the project can build, so a broken
    update shows before the next session starts.
 
+   Tool sources follow the same rule. The lock file has a `sources` list
+   with the exact version of each source of the core library. `lock`
+   resolves a source only when it is new, its pin changed, or its
+   declaration in the core changed (its `recipe` differs). Such a source
+   goes to its pin, or else to its `tested` version, never to the newest.
+   `update` moves each source that is not pinned to the newest version of
+   its track, and never moves a source back. `lock` and `update` prepare
+   each source that they resolve, and write no lock file when a step
+   fails. The rules are in [tool sources](25-tool-sources.md#7-commands).
+
 4. **Schema versions.** Each format (`library.yaml`, persona, team,
    capability, session file, lock file) has one schema version, carried
    in `library.yaml` for library files and in `project.yaml` and the lock
@@ -221,7 +240,8 @@ and names the missing library. *(Builder-check call.)*
 
 5. **Tags preferred, branches allowed.** A branch ref is locked to a commit
    like any other ref. `lock` and `update` print a warning for each branch
-   ref, because `update` will move it.
+   ref, because `update` will move it. They also print a warning for each
+   tool source with `track: branch` that is not pinned.
 
 Version ranges resolved by the tool, and transitive dependencies, are out
 of scope for the first version.
@@ -700,9 +720,9 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 
 | Command | What it does |
 |---|---|
-| `agent-team lock` | Resolves new or changed library refs (and a changed core) to commits, checks `requires:`, and writes `agent-team.lock`. Locked entries that did not change are kept. |
-| `agent-team update [name...]` | Re-resolves the named libraries (all if none), writes the lock file, then validates every team |
-| `agent-team fetch` | Makes sure each locked commit is in the cache. Fetches in parallel. |
+| `agent-team lock` | Resolves new or changed library refs (and a changed core) to commits, checks `requires:`, resolves and prepares new or changed tool sources, and writes `agent-team.lock`. Locked entries that did not change are kept. |
+| `agent-team update [name...]` | A name is a library or a tool source. Re-resolves the named libraries and moves the named sources that are not pinned to their newest version (all if none), prepares each moved source, writes the lock file, prints one line for each moved source, then validates every team. If a step fails before the write, it writes no lock file. |
+| `agent-team fetch` | Makes sure each locked commit is in the cache, and prepares each locked tool source. Fetches in parallel. |
 | `agent-team validate [--team T]` | Merges and checks the schema without writing a session |
 | `agent-team build [--team T] [--session-file F] [--id ID]` | `fetch`, then writes the session folder and prints its path |
 | `agent-team explain [--team T] --member M` | Prints the merged persona, then its effective configuration (section 9.4), then the files that contributed to it |
@@ -712,9 +732,10 @@ Without `--team`, a command uses `default_team` from `project.yaml`, or
 else `core:teams/default`.
 
 Cache: `~/.cache/agent-team/libs/<host>/<owner>/<repo>/<commit>/`. A commit
-already in the cache needs no network access. Builds never fetch a ref that
-is not in the lock file. Run `update` to move a locked library, or `lock`
-after changing `project.yaml`.
+already in the cache needs no network access. The folders of tool sources
+are in [tool sources](25-tool-sources.md#8-fetching-and-preparing). Builds
+never fetch a ref that is not in the lock file. Run `update` to move a
+locked library, or `lock` after changing `project.yaml`.
 
 Git runs without the `GIT_` variables of the caller that select a
 repository or a configuration, for example `GIT_DIR`, `GIT_WORK_TREE`,

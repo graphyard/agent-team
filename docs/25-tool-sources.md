@@ -4,8 +4,9 @@
 > Built: the formats (`sources` in `library.yaml`, pins in `project.yaml`,
 > `sources` in `agent-team.lock`, schema version 2), the hashes of a
 > declaration, the choice of a version, fetching and preparing (git
-> sources) and download and unpacking (release sources) in the cache.
-> Not yet: `lock` and `update` of sources,
+> sources) and download and unpacking (release sources) in the cache,
+> `lock`, `update` and `fetch` of sources.
+> Not yet: `build` of sources,
 > `source:` plugins and `{{source.<name>}}`, the core declarations,
 > `manifest.json` `sources`.
 

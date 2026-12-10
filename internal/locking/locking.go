@@ -1,13 +1,14 @@
 // Copyright 2026 David Waltermire
 // SPDX-License-Identifier: Apache-2.0
 
-// Package locking resolves the libraries of a project into a lock, fetches
-// them, and checks that they fit together.
+// Package locking resolves the libraries and the tool sources of a project
+// into a lock, fetches them, and checks that they fit together.
 package locking
 
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"maps"
 	"slices"
 	"strings"
@@ -17,73 +18,118 @@ import (
 	"github.com/graphyard/agent-team/internal/gitcache"
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/project"
+	"github.com/graphyard/agent-team/internal/sources"
 	"github.com/graphyard/agent-team/internal/version"
 )
 
 const coreName = "core"
 
+// Options holds what [Lock], [Update] and [Fetch] work with. The zero value
+// uses the embedded core library, the running platform, the default HTTP
+// client and a cache relative to the working folder. An Options is safe for
+// concurrent use if its fields do not change.
+type Options struct {
+	// Core holds the files of the core library; nil is the embedded core
+	// library. Tests set a fixture core here.
+	Core fs.FS
+	// Fetcher chooses the versions of the sources and writes the cache.
+	// Fetcher.CacheDir is the cache folder for libraries and sources.
+	Fetcher sources.Fetcher
+}
+
 // Result is the outcome of [Lock] and [Update]. Lock is the lock to write.
 // Libs holds the core library first, then each extension library in
-// project.yaml order. Warnings holds one text for each branch entry. The zero
-// value is empty. A Result is not safe for concurrent use if a caller changes
-// it; read-only use is safe.
+// project.yaml order. Warnings holds one text for each branch entry, each
+// unpinned source with track branch, and each source that [Update] kept at
+// its locked version. Moves holds one line for each locked source that
+// [Update] moved, "<name> <old> → <new>" with " (branch)" added for track
+// branch, and "<name> pinned" for each named pinned source, in name order.
+// The zero value is empty. A Result is not safe for concurrent use if a caller
+// changes it; read-only use is safe.
 type Result struct {
 	Lock     *project.Lock
 	Libs     []*library.Library
 	Warnings []string
+	Moves    []string
 }
 
-// Lock resolves the libraries of p. An entry of old whose name, git and ref
-// match p keeps its commit. Other entries are resolved. An entry of old that p
-// does not list is dropped. The result always records the current core
-// library. Lock then fetches and loads each library, and checks the library
-// name, the schema version and [CheckRequires]. A nil old is an empty lock. It
-// does not write the lock file. It returns an error when resolving, fetching
-// or a check fails; a schema error from a library matches
-// `schema.ErrUnsupportedSchema`. It is safe for concurrent use.
-func Lock(ctx context.Context, p *project.Project, old *project.Lock, cacheDir string) (*Result, error) {
-	return run(ctx, p, old, cacheDir, nil)
+// Lock resolves the libraries and the sources of p. An entry of old whose
+// name, git and ref match p keeps its commit. Other entries are resolved. An
+// entry of old that p does not list is dropped. The result always records the
+// current core library of o. Lock then fetches and loads each library, and
+// checks the library name, the schema version and [CheckRequires].
+//
+// A source keeps its locked version unless it is new, its pin changed, or its
+// recipe differs from the lock; such a source goes to its pin, or else to its
+// tested version, and is prepared in the cache. A source that the core no
+// longer declares is dropped. A pin of a name that the core does not declare
+// returns a [*sources.UnknownSourceError]; the other errors of
+// [sources.Fetcher.Resolve] and [sources.Fetcher.Ensure] are returned as they
+// are.
+//
+// A nil old is an empty lock. It does not write the lock file. It returns an
+// error when resolving, fetching or a check fails; a schema error from a
+// library matches `schema.ErrUnsupportedSchema`. It is safe for concurrent
+// use.
+func Lock(ctx context.Context, p *project.Project, old *project.Lock, o Options) (*Result, error) {
+	if p == nil {
+		return nil, ErrNilProject
+	}
+	core, err := openCore(&o)
+	if err != nil {
+		return nil, err
+	}
+	return run(ctx, p, old, &o, core, nil, nil)
 }
 
-// Update is like [Lock], but it resolves the entries that names lists again,
-// and all entries when names is empty. A name that p does not list returns
-// a [*UnknownLibraryError] that matches [ErrUnknownLibrary]. It is safe for
-// concurrent use.
+// Update is like [Lock], but it resolves the libraries and the sources that
+// names lists again, and all of them when names is empty. A name is a library
+// of p or a source of the core. A library goes to the commit of its ref. A
+// source that p does not pin goes to the newest version of its track
+// ([sources.Fetcher.Newest]) and is prepared; a named pinned source does not
+// move and gets the line "<name> pinned". Update never moves a source back:
+// when the newest version is older than the locked one, or has no archive
+// for the platform, it keeps the locked version and adds a warning. A patch
+// that does not apply returns a [*sources.PatchError] whose Locked is the
+// locked version. A name that is neither returns a [*UnknownLibraryError]
+// that matches [ErrUnknownLibrary]. It is safe for concurrent use.
 func Update(
-	ctx context.Context, p *project.Project, old *project.Lock, cacheDir string, names []string,
+	ctx context.Context, p *project.Project, old *project.Lock, o Options, names []string,
 ) (*Result, error) {
 	if p == nil {
 		return nil, ErrNilProject
 	}
-	for _, n := range names {
-		if !slices.ContainsFunc(p.Libraries, func(s project.LibSpec) bool { return s.Name == n }) {
-			return nil, &UnknownLibraryError{Name: n}
-		}
+	core, err := openCore(&o)
+	if err != nil {
+		return nil, err
 	}
-	if len(names) == 0 {
-		names = make([]string, len(p.Libraries))
-		for i, s := range p.Libraries {
-			names[i] = s.Name
-		}
+	refresh, err := refreshed(p, core, names)
+	if err != nil {
+		return nil, err
 	}
-	return run(ctx, p, old, cacheDir, names)
+	return run(ctx, p, old, &o, core, refresh, names)
 }
 
-func run(
-	ctx context.Context, p *project.Project, old *project.Lock, cacheDir string, refresh []string,
-) (*Result, error) {
-	if p == nil {
-		return nil, ErrNilProject
-	}
-	hash, err := library.CoreHash()
+// openCore loads the core library of o.
+func openCore(o *Options) (*library.Library, error) {
+	core, err := library.CoreFrom(o.Core, o.Fetcher.CacheDir)
 	if err != nil {
 		return nil, fmt.Errorf("core: %w", err)
 	}
-	lock := &project.Lock{Core: project.CoreLock{Version: version.Version, ContentHash: hash}}
+	return core, nil
+}
+
+// run locks p. refresh holds the libraries and sources that Update resolves
+// again; names holds the names that Update got.
+func run(
+	ctx context.Context, p *project.Project, old *project.Lock, o *Options,
+	core *library.Library, refresh map[string]bool, names []string,
+) (*Result, error) {
+	lock := &project.Lock{Core: project.CoreLock{Version: version.Version, ContentHash: core.ContentHash}}
 	var warnings []string
 	for _, s := range p.Libraries {
 		e, ok := old.Entry(s.Name)
-		if !ok || e.Git != s.Git || e.Ref != s.Ref || slices.Contains(refresh, s.Name) {
+		if !ok || e.Git != s.Git || e.Ref != s.Ref || refresh[s.Name] {
 			commit, kind, rerr := gitcache.Resolve(ctx, s.Git, s.Ref)
 			if rerr != nil {
 				return nil, fmt.Errorf("%s: %w", s.Name, rerr)
@@ -96,7 +142,7 @@ func run(
 				fmt.Sprintf("warning: %s: ref %s is a branch; agent-team update will move it", e.Name, e.Ref))
 		}
 	}
-	libs, err := fetchAll(ctx, cacheDir, lock)
+	libs, err := fetchAll(ctx, o.Fetcher.CacheDir, core, lock)
 	if err != nil {
 		return nil, err
 	}
@@ -104,11 +150,43 @@ func run(
 	if err != nil {
 		return nil, err
 	}
-	return &Result{Lock: lock, Libs: libs, Warnings: warnings}, nil
+	sl := sourceLocker{f: &o.Fetcher, core: core, p: p, old: old, refresh: refresh, named: len(names) > 0}
+	err = sl.run(ctx)
+	if err != nil {
+		return nil, err
+	}
+	lock.Sources = sl.locked
+	return &Result{Lock: lock, Libs: libs, Warnings: append(warnings, sl.warnings...), Moves: sl.moves}, nil
+}
+
+// refreshed returns the names of the libraries and sources that [Update]
+// resolves again: names, or all of them when names is empty.
+func refreshed(p *project.Project, core *library.Library, names []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	isLib := func(n string) bool {
+		return slices.ContainsFunc(p.Libraries, func(s project.LibSpec) bool { return s.Name == n })
+	}
+	for _, n := range names {
+		if _, ok := core.Sources[n]; !ok && !isLib(n) {
+			return nil, &UnknownLibraryError{Name: n}
+		}
+		out[n] = true
+	}
+	if len(names) == 0 {
+		for _, s := range p.Libraries {
+			out[s.Name] = true
+		}
+		for n := range core.Sources {
+			out[n] = true
+		}
+	}
+	return out, nil
 }
 
 // fetchAll fetches the locked libraries and loads them, core first.
-func fetchAll(ctx context.Context, cacheDir string, lock *project.Lock) ([]*library.Library, error) {
+func fetchAll(
+	ctx context.Context, cacheDir string, core *library.Library, lock *project.Lock,
+) ([]*library.Library, error) {
 	items := make([]gitcache.Item, len(lock.Libraries))
 	for i, e := range lock.Libraries {
 		items[i] = gitcache.Item{Name: e.Name, Git: e.Git, Commit: e.Commit}
@@ -116,10 +194,6 @@ func fetchAll(ctx context.Context, cacheDir string, lock *project.Lock) ([]*libr
 	err := gitcache.Fetch(ctx, cacheDir, items)
 	if err != nil {
 		return nil, fmt.Errorf("fetch libraries: %w", err)
-	}
-	core, err := library.Core(cacheDir)
-	if err != nil {
-		return nil, fmt.Errorf("core: %w", err)
 	}
 	libs := []*library.Library{core}
 	for _, e := range lock.Libraries {

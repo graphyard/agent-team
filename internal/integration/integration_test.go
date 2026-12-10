@@ -29,6 +29,7 @@ import (
 	"github.com/graphyard/agent-team/internal/project"
 	"github.com/graphyard/agent-team/internal/resolve"
 	"github.com/graphyard/agent-team/internal/session"
+	"github.com/graphyard/agent-team/internal/sources"
 )
 
 const (
@@ -123,7 +124,7 @@ func buildTeam(t *testing.T, workdir string) built {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := locking.Lock(ctx, p, nil, cache)
+	res, err := locking.Lock(ctx, p, nil, locking.Options{Fetcher: sources.Fetcher{CacheDir: cache}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +136,7 @@ func buildTeam(t *testing.T, workdir string) built {
 	if err != nil {
 		t.Fatal(err)
 	}
-	env, err := resolve.Open(ctx, p, l, cache)
+	env, err := resolve.Open(ctx, p, l, locking.Options{Fetcher: sources.Fetcher{CacheDir: cache}})
 	if err != nil {
 		t.Fatal(err)
 	}

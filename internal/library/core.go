@@ -42,15 +42,20 @@ func CacheDir() (string, error) {
 	return filepath.Join(d, "agent-team"), nil
 }
 
-// CoreHash returns "sha256:" and the hex hash of the embedded core library.
-// The hash covers each file in path order as path, a zero byte, the content
-// and a zero byte. It returns an error when an embedded file cannot be read.
-// Safe for concurrent use.
+// CoreHash returns [HashOf] of the embedded core library. It returns an error
+// when an embedded file cannot be read. Safe for concurrent use.
 func CoreHash() (string, error) {
-	return hashFS(corelib.FS)
+	return HashOf(corelib.FS)
 }
 
-func hashFS(fsys fs.FS) (string, error) {
+// HashOf returns "sha256:" and the hex hash of the files of fsys. The hash
+// covers each file in path order as path, a zero byte, the content and a
+// zero byte. A nil fsys is the embedded core library. It returns an error
+// when a file cannot be read. Safe for concurrent use.
+func HashOf(fsys fs.FS) (string, error) {
+	if fsys == nil {
+		fsys = corelib.FS
+	}
 	var paths []string
 	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
@@ -75,15 +80,25 @@ func hashFS(fsys fs.FS) (string, error) {
 	return "sha256:" + hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// Core writes the embedded core library to
-// <cacheDir>/core/<version>-<hash prefix>-f2/ unless that folder exists, and
-// returns it as a [Library] named "core" with the version of agent-team and
-// the content hash. A file that starts with "#!" gets the mode 0755, each
-// other file 0644. An existing folder is not written again. It returns an
-// error when the folder cannot be written or [Load] fails. Safe for
-// concurrent use, also across processes.
+// Core returns [CoreFrom] of the embedded core library. It returns the errors
+// of CoreFrom. Safe for concurrent use, also across processes.
 func Core(cacheDir string) (*Library, error) {
-	sum, err := CoreHash()
+	return CoreFrom(corelib.FS, cacheDir)
+}
+
+// CoreFrom writes the files of fsys to
+// <cacheDir>/core/<version>-<hash prefix>-f2/ unless that folder exists, and
+// returns it as a [Library] with the version of agent-team and the content
+// hash of [HashOf]. The folder is the Root of the library, so the patch files
+// of its sources are on disk. A nil fsys is the embedded core library. A file
+// that starts with "#!" gets the mode 0755, each other file 0644. An existing
+// folder is not written again. It returns an error when the folder cannot be
+// written or [Load] fails. Safe for concurrent use, also across processes.
+func CoreFrom(fsys fs.FS, cacheDir string) (*Library, error) {
+	if fsys == nil {
+		fsys = corelib.FS
+	}
+	sum, err := HashOf(fsys)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +107,7 @@ func Core(cacheDir string) (*Library, error) {
 	dir := filepath.Join(parent, version.Version+"-"+sum[len(prefix):len(prefix)+hashChars]+"-"+cacheFormat)
 	_, err = os.Stat(dir)
 	if err != nil {
-		err = materialize(corelib.FS, parent, dir)
+		err = materialize(fsys, parent, dir)
 		if err != nil {
 			return nil, err
 		}

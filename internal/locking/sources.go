@@ -1,0 +1,229 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package locking
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+
+	"golang.org/x/sync/errgroup"
+
+	"github.com/graphyard/agent-team/internal/gitcache"
+	"github.com/graphyard/agent-team/internal/library"
+	"github.com/graphyard/agent-team/internal/project"
+	"github.com/graphyard/agent-team/internal/sources"
+)
+
+const shortCommit = 7
+
+// sourceLocker locks the sources of the core library for one run of [Lock]
+// or [Update].
+type sourceLocker struct {
+	f       *sources.Fetcher
+	core    *library.Library
+	p       *project.Project
+	old     *project.Lock
+	refresh map[string]bool // refresh holds the sources that Update moves.
+	named   bool            // named is true when Update got names.
+
+	locked   []project.LockedSource
+	jobs     []job
+	warnings []string
+	moves    []string
+}
+
+// job is a source to prepare in the cache. locked is the label of the locked
+// version that the source moved from, or empty.
+type job struct {
+	spec   sources.Spec
+	r      sources.Resolved
+	locked string
+}
+
+// entry is one source of the core with its pin and its lock record.
+type entry struct {
+	spec   sources.Spec
+	recipe string
+	pin    string
+	pinned bool
+	cur    project.LockedSource // cur is the record of the old lock.
+	had    bool                 // had is true when the old lock has cur.
+}
+
+// keep reports whether the locked record still fits the declaration and the
+// pin.
+func (e *entry) keep() bool {
+	return e.had && e.cur.Recipe == e.recipe && e.cur.Pinned == e.pinned &&
+		(!e.pinned || e.pin == e.cur.Version || e.pin == e.cur.Commit)
+}
+
+// run locks each source in name order and then prepares the sources that it
+// resolved.
+func (sl *sourceLocker) run(ctx context.Context) error {
+	for _, name := range slices.Sorted(maps.Keys(sl.p.Pins)) {
+		if _, ok := sl.core.Sources[name]; !ok {
+			return &sources.UnknownSourceError{Name: name}
+		}
+	}
+	recipes, err := sl.core.Recipes()
+	if err != nil {
+		return err
+	}
+	for _, name := range slices.Sorted(maps.Keys(sl.core.Sources)) {
+		e := &entry{spec: sl.core.Sources[name], recipe: recipes[name]}
+		e.pin, e.pinned = sl.p.Pins[name]
+		e.cur, e.had = sl.old.Source(name)
+		err = sl.one(ctx, e)
+		if err != nil {
+			return err
+		}
+	}
+	return ensureAll(ctx, sl.f, sl.core.Root, sl.jobs)
+}
+
+// one adds the lock record of e, and a job when the source needs to be
+// prepared.
+func (sl *sourceLocker) one(ctx context.Context, e *entry) error {
+	if e.spec.Track == sources.TrackBranch && !e.pinned {
+		sl.warnings = append(sl.warnings,
+			fmt.Sprintf("warning: %s: track branch; agent-team update will move it", e.spec.Name))
+	}
+	r, moved, err := sl.target(ctx, e)
+	if err != nil {
+		return err
+	}
+	if !moved {
+		if e.keep() {
+			sl.locked = append(sl.locked, e.cur)
+			return nil
+		}
+		r, err = sl.f.Resolve(ctx, e.spec, e.pin)
+		if err != nil {
+			return err
+		}
+	}
+	from, to := label(e.cur.Version, e.cur.Commit), label(r.Version, r.Commit)
+	if e.keep() && from == to {
+		sl.locked = append(sl.locked, e.cur)
+		return nil
+	}
+	s := &e.spec
+	sl.locked = append(sl.locked, project.LockedSource{
+		Name: s.Name, Kind: s.Kind, URL: s.URL, Track: s.Track, Version: r.Version, Commit: r.Commit,
+		Assets: r.Assets, Pinned: e.pinned, Recipe: e.recipe,
+	})
+	j := job{spec: *s, r: r}
+	if e.had && moved && from != to {
+		line := s.Name + " " + from + " → " + to
+		if s.Track == sources.TrackBranch {
+			line += " (branch)"
+		}
+		sl.moves = append(sl.moves, line)
+		j.locked = from
+	}
+	sl.jobs = append(sl.jobs, j)
+	return nil
+}
+
+// target returns the newest version of a source that [Update] moves, and
+// true. It returns false for a source that does not move: [Lock], a source
+// that Update does not name, a pinned source, and a source that keeps its
+// locked version because the newest is older or has no archive for the
+// platform.
+func (sl *sourceLocker) target(ctx context.Context, e *entry) (sources.Resolved, bool, error) {
+	if !sl.refresh[e.spec.Name] {
+		return sources.Resolved{}, false, nil
+	}
+	if e.pinned {
+		if sl.named {
+			sl.moves = append(sl.moves, e.spec.Name+" pinned")
+		}
+		return sources.Resolved{}, false, nil
+	}
+	n, err := sl.f.Newest(ctx, e.spec)
+	locked := label(e.cur.Version, e.cur.Commit)
+	switch {
+	case e.keep() && errors.Is(err, sources.ErrMissingAsset):
+		sl.warnings = append(sl.warnings, fmt.Sprintf("warning: %v; kept %s", err, locked))
+		return sources.Resolved{}, false, nil
+	case err != nil:
+		return sources.Resolved{}, false, err
+	case !e.keep():
+		return n, true, nil
+	default:
+	}
+	older, err := sources.Older(ctx, e.spec, n, sources.Resolved{Version: e.cur.Version, Commit: e.cur.Commit})
+	if err != nil {
+		return sources.Resolved{}, false, err
+	}
+	if older {
+		sl.warnings = append(sl.warnings, fmt.Sprintf("warning: %s: newest %s is older than the locked %s; kept %s",
+			e.spec.Name, label(n.Version, n.Commit), locked, locked))
+		return sources.Resolved{}, false, nil
+	}
+	return n, true, nil
+}
+
+// label returns the version, or else the first 7 hex digits of the commit.
+func label(version, commit string) string {
+	if version != "" || len(commit) < shortCommit {
+		return version
+	}
+	return commit[:shortCommit]
+}
+
+// ensureAll prepares the jobs in parallel. A [*sources.PatchError] of a job
+// that moved gets the locked version, so that its message tells how to keep
+// it.
+func ensureAll(ctx context.Context, f *sources.Fetcher, root string, jobs []job) error {
+	g, gctx := errgroup.WithContext(ctx)
+	for i := range jobs {
+		j := &jobs[i]
+		g.Go(func() error {
+			_, err := f.Ensure(gctx, j.spec, j.r, root)
+			if pe, ok := errors.AsType[*sources.PatchError](err); ok {
+				pe.Locked = j.locked
+			}
+			return err
+		})
+	}
+	return g.Wait() //nolint:wrapcheck // the error of each job names its source
+}
+
+// Fetch fetches each locked library into the git cache of o and prepares each
+// locked source in the cache, in parallel. A nil l fetches nothing. A locked
+// source that the core library of o does not declare returns a
+// [*sources.UnknownSourceError]. It returns the errors of [gitcache.Fetch] and
+// [sources.Fetcher.Ensure]. It is safe for concurrent use.
+func Fetch(ctx context.Context, l *project.Lock, o Options) error {
+	if l == nil {
+		return nil
+	}
+	core, err := library.CoreFrom(o.Core, o.Fetcher.CacheDir)
+	if err != nil {
+		return fmt.Errorf("core: %w", err)
+	}
+	items := make([]gitcache.Item, len(l.Libraries))
+	for i, e := range l.Libraries {
+		items[i] = gitcache.Item{Name: e.Name, Git: e.Git, Commit: e.Commit}
+	}
+	err = gitcache.Fetch(ctx, o.Fetcher.CacheDir, items)
+	if err != nil {
+		return err
+	}
+	jobs := make([]job, 0, len(l.Sources))
+	for i := range l.Sources {
+		s := &l.Sources[i]
+		spec, ok := core.Sources[s.Name]
+		if !ok {
+			return &sources.UnknownSourceError{Name: s.Name}
+		}
+		r := sources.Resolved{Version: s.Version, Commit: s.Commit, Assets: s.Assets}
+		jobs = append(jobs, job{spec: spec, r: r})
+	}
+	return ensureAll(ctx, &o.Fetcher, core.Root, jobs)
+}

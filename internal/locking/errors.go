@@ -12,7 +12,7 @@ import (
 var ErrNilProject = errors.New("nil project")
 
 // ErrUnknownLibrary matches the [*UnknownLibraryError] that [Update] returns.
-var ErrUnknownLibrary = errors.New("library is not in project.yaml")
+var ErrUnknownLibrary = errors.New("unknown library or source")
 
 // ErrNameMismatch matches the [*NameMismatchError] that [Lock] and [Update]
 // return.
@@ -21,19 +21,19 @@ var ErrNameMismatch = errors.New("library name differs from project.yaml")
 // ErrRequires matches the [*RequiresError] that [CheckRequires] returns.
 var ErrRequires = errors.New("library requirement not met")
 
-// UnknownLibraryError reports a name that project.yaml does not list. It
-// matches [ErrUnknownLibrary]. A *UnknownLibraryError is safe for concurrent
-// reads.
+// UnknownLibraryError reports a name that is neither a library of
+// project.yaml nor a source of the core library. It matches
+// [ErrUnknownLibrary]. A *UnknownLibraryError is safe for concurrent reads.
 type UnknownLibraryError struct {
-	Name string // Name is the name that project.yaml lacks.
+	Name string // Name is the unknown name.
 }
 
-// Error returns "<name> is not in project.yaml".
+// Error returns "unknown library or source <name>".
 func (e *UnknownLibraryError) Error() string {
 	if e == nil {
 		return ErrUnknownLibrary.Error()
 	}
-	return e.Name + " is not in project.yaml"
+	return "unknown library or source " + e.Name
 }
 
 // Unwrap returns [ErrUnknownLibrary].

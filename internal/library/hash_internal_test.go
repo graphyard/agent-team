@@ -30,7 +30,7 @@ func TestHashFSSortedByFullPath(t *testing.T) {
 	h := sha256.New()
 	_, _ = h.Write([]byte("a.md\x002\x00a/z\x001\x00b\x003\x00"))
 	want := "sha256:" + hex.EncodeToString(h.Sum(nil))
-	got, err := hashFS(fsys)
+	got, err := HashOf(fsys)
 	if err != nil || got != want {
 		t.Fatalf("got %q, %v; want %q", got, err, want)
 	}
@@ -42,7 +42,7 @@ func (failRead) ReadFile(string) ([]byte, error) { return nil, fs.ErrPermission 
 
 func TestHashFSReadError(t *testing.T) {
 	t.Parallel()
-	_, err := hashFS(failRead{fstest.MapFS{"a": {Data: []byte("1")}}})
+	_, err := HashOf(failRead{fstest.MapFS{"a": {Data: []byte("1")}}})
 	if !errors.Is(err, fs.ErrPermission) {
 		t.Fatalf("err = %v", err)
 	}

@@ -15,8 +15,10 @@ import (
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/library"
+	"github.com/graphyard/agent-team/internal/locking"
 	"github.com/graphyard/agent-team/internal/project"
 	"github.com/graphyard/agent-team/internal/resolve"
+	"github.com/graphyard/agent-team/internal/sources"
 	"github.com/graphyard/agent-team/internal/testutil"
 	"github.com/graphyard/agent-team/internal/version"
 )
@@ -393,7 +395,7 @@ func TestNilAndZero(t *testing.T) {
 			}
 		})
 	}
-	_, err := resolve.Open(context.Background(), nil, nil, t.TempDir())
+	_, err := resolve.Open(context.Background(), nil, nil, cacheOpts(t.TempDir()))
 	if !errors.Is(err, resolve.ErrNilArgument) {
 		t.Errorf("Open err = %v, want ErrNilArgument", err)
 	}
@@ -431,7 +433,7 @@ func TestOpen(t *testing.T) {
 				Root: root, Dir: dir,
 				Libraries: []project.LibSpec{{Name: libExt, Git: url, Ref: "main"}},
 			}
-			env, err := resolve.Open(context.Background(), p, tt.lock, t.TempDir())
+			env, err := resolve.Open(context.Background(), p, tt.lock, cacheOpts(t.TempDir()))
 			if tt.err != nil {
 				if !errors.Is(err, tt.err) {
 					t.Fatalf("err = %v, want %v", err, tt.err)
@@ -463,4 +465,8 @@ func checkOpened(t *testing.T, env *resolve.Env, commit string) {
 	if v := member(t, team, "tester").Sources[1]; v.Library != libExt || v.Version != commit {
 		t.Errorf("tester source = %+v, want ext at %s", v, commit)
 	}
+}
+
+func cacheOpts(cache string) locking.Options {
+	return locking.Options{Fetcher: sources.Fetcher{CacheDir: cache}}
 }

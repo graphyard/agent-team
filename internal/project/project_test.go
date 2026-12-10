@@ -248,8 +248,8 @@ func TestNilArguments(t *testing.T) {
 		"ReadLock nil":           rerr,
 		"WriteLock nil project":  project.WriteLock(nil, &project.Lock{}),
 		"WriteLock nil lock":     project.WriteLock(p, nil),
-		"CheckCurrent nil lock":  l.CheckCurrent(p, "v", "h"),
-		"CheckCurrent nil proj.": (&project.Lock{}).CheckCurrent(nil, "v", "h"),
+		"CheckCurrent nil lock":  l.CheckCurrent(p, "v", "h", nil),
+		"CheckCurrent nil proj.": (&project.Lock{}).CheckCurrent(nil, "v", "h", nil),
 	}
 	for name, err := range errs {
 		if !errors.Is(err, project.ErrNilArgument) {
@@ -267,13 +267,13 @@ func TestTypedErrors(t *testing.T) {
 	p := mkProject(t, sampleProject)
 	l := &project.Lock{Core: project.CoreLock{Version: v030, ContentHash: "old"}}
 	var ce *project.CoreChangedError
-	err := l.CheckCurrent(p, "0.4.0", "new")
+	err := l.CheckCurrent(p, "0.4.0", "new", nil)
 	if !errors.Is(err, project.ErrCoreChanged) || !errors.As(err, &ce) || ce.Locked != v030 || ce.Current != "0.4.0" {
 		t.Errorf("err = %v", err)
 	}
 	l.Core.ContentHash = "new"
 	var pe *project.StaleLockError
-	err = l.CheckCurrent(p, "0.4.0", "new")
+	err = l.CheckCurrent(p, "0.4.0", "new", nil)
 	if !errors.Is(err, project.ErrStaleLock) || !errors.As(err, &pe) || pe.Library != secName {
 		t.Errorf("err = %v", err)
 	}
@@ -306,7 +306,7 @@ func TestCheckCurrentCoreChanged(t *testing.T) {
 	t.Parallel()
 	p := mkProject(t, sampleProject)
 	l := &project.Lock{Core: project.CoreLock{Version: v030, ContentHash: "old"}}
-	err := l.CheckCurrent(p, "0.4.0", "new")
+	err := l.CheckCurrent(p, "0.4.0", "new", nil)
 	want := "core changed (0.3.0 → 0.4.0); run agent-team lock to accept"
 	if err == nil || err.Error() != want {
 		t.Errorf("err = %v, want %q", err, want)
@@ -336,7 +336,7 @@ func TestCheckCurrentProjectChanged(t *testing.T) {
 			t.Parallel()
 			p := mkProject(t, tc.yaml)
 			l := &project.Lock{Core: project.CoreLock{Version: v030, ContentHash: "h"}, Libraries: tc.lock}
-			err := l.CheckCurrent(p, v030, "h")
+			err := l.CheckCurrent(p, v030, "h", nil)
 			if tc.ok {
 				if err != nil {
 					t.Fatal(err)
@@ -494,4 +494,68 @@ func TestLockSourcesInvalid(t *testing.T) {
 			t.Errorf("got %v", err)
 		}
 	})
+}
+
+const (
+	srcTool = "tool"
+	schema2 = "schema: 2\n"
+)
+
+func TestCheckCurrentSources(t *testing.T) {
+	t.Parallel()
+	commit := strings.Repeat("c", 40)
+	tool := project.LockedSource{Name: srcTool, Version: "v1.0.0", Commit: commit, Recipe: "r1"}
+	pinned := tool
+	pinned.Pinned = true
+	const pin = "schema: 2\nsources:\n  tool: {ref: v1.0.0}\n"
+	tests := []struct {
+		name    string
+		yaml    string
+		lock    []project.LockedSource
+		recipes map[string]string
+		stale   string
+	}{
+		{"same", schema2, []project.LockedSource{tool}, map[string]string{srcTool: "r1"}, ""},
+		{"same pin", pin, []project.LockedSource{pinned}, map[string]string{srcTool: "r1"}, ""},
+		{
+			"commit pin", "schema: 2\nsources:\n  tool: {ref: " + commit + "}\n",
+			[]project.LockedSource{pinned},
+			map[string]string{srcTool: "r1"},
+			"",
+		},
+		{"recipe differs", schema2, []project.LockedSource{tool}, map[string]string{srcTool: "r2"}, srcTool},
+		{"source not locked", schema2, nil, map[string]string{srcTool: "r1"}, srcTool},
+		{"pin added", pin, []project.LockedSource{tool}, map[string]string{srcTool: "r1"}, srcTool},
+		{
+			"pin changed", "schema: 2\nsources:\n  tool: {ref: v1.1.0}\n",
+			[]project.LockedSource{pinned},
+			map[string]string{srcTool: "r1"},
+			srcTool,
+		},
+		{"pin removed", schema2, []project.LockedSource{pinned}, map[string]string{srcTool: "r1"}, srcTool},
+		{"pin of a source not locked", "schema: 2\nsources:\n  other: {ref: v1.0.0}\n", nil, nil, "other"},
+		{"extra in lock is fine", schema2, []project.LockedSource{tool}, nil, ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p := mkProject(t, tc.yaml)
+			l := &project.Lock{Core: project.CoreLock{Version: v030, ContentHash: "h"}, Sources: tc.lock}
+			err := l.CheckCurrent(p, v030, "h", tc.recipes)
+			if tc.stale == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			var se *project.StaleLockError
+			if !errors.Is(err, project.ErrStaleLock) || !errors.As(err, &se) || se.Source != tc.stale {
+				t.Fatalf("err = %v", err)
+			}
+			want := "project.yaml changed since agent-team.lock was written (" + tc.stale + "); run agent-team lock"
+			if err.Error() != want {
+				t.Errorf("message %q, want %q", err, want)
+			}
+		})
+	}
 }
