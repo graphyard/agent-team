@@ -288,6 +288,9 @@ func TestTypedErrors(t *testing.T) {
 	var nilCE *project.CoreChangedError
 	var nilPE *project.StaleLockError
 	var nilLN *project.LibraryNameError
+	if (&project.StaleLockError{Source: "x", Kind: "bogus"}).Error() != project.ErrStaleLock.Error() {
+		t.Error("unknown kind")
+	}
 	if nilCE.Error() == "" || nilPE.Error() == "" || nilLN.Error() == "" {
 		t.Error("nil receiver message is empty")
 	}
@@ -508,33 +511,57 @@ func TestCheckCurrentSources(t *testing.T) {
 	pinned := tool
 	pinned.Pinned = true
 	const pin = "schema: 2\nsources:\n  tool: {ref: v1.0.0}\n"
+	const (
+		changed   = "project.yaml changed since agent-team.lock was written (tool); run agent-team lock"
+		declared  = "tool: the core declaration changed; run agent-team lock"
+		notLocked = "tool: not in the lock file; run agent-team lock"
+	)
 	tests := []struct {
 		name    string
 		yaml    string
 		lock    []project.LockedSource
 		recipes map[string]string
 		stale   string
+		kind    project.StaleKind
+		msg     string
 	}{
-		{"same", schema2, []project.LockedSource{tool}, map[string]string{srcTool: "r1"}, ""},
-		{"same pin", pin, []project.LockedSource{pinned}, map[string]string{srcTool: "r1"}, ""},
+		{"same", schema2, []project.LockedSource{tool}, map[string]string{srcTool: "r1"}, "", "", ""},
+		{"same pin", pin, []project.LockedSource{pinned}, map[string]string{srcTool: "r1"}, "", "", ""},
 		{
 			"commit pin", "schema: 2\nsources:\n  tool: {ref: " + commit + "}\n",
 			[]project.LockedSource{pinned},
 			map[string]string{srcTool: "r1"},
-			"",
+			"", "", "",
 		},
-		{"recipe differs", schema2, []project.LockedSource{tool}, map[string]string{srcTool: "r2"}, srcTool},
-		{"source not locked", schema2, nil, map[string]string{srcTool: "r1"}, srcTool},
-		{"pin added", pin, []project.LockedSource{tool}, map[string]string{srcTool: "r1"}, srcTool},
+		{
+			"recipe differs", schema2,
+			[]project.LockedSource{tool},
+			map[string]string{srcTool: "r2"},
+			srcTool, project.StaleRecipe, declared,
+		},
+		{
+			"source not locked", schema2, nil,
+			map[string]string{srcTool: "r1"},
+			srcTool, project.StaleNotLocked, notLocked,
+		},
+		{"pin added", pin, []project.LockedSource{tool}, map[string]string{srcTool: "r1"}, srcTool, "", changed},
 		{
 			"pin changed", "schema: 2\nsources:\n  tool: {ref: v1.1.0}\n",
 			[]project.LockedSource{pinned},
 			map[string]string{srcTool: "r1"},
-			srcTool,
+			srcTool, "", changed,
 		},
-		{"pin removed", schema2, []project.LockedSource{pinned}, map[string]string{srcTool: "r1"}, srcTool},
-		{"pin of a source not locked", "schema: 2\nsources:\n  other: {ref: v1.0.0}\n", nil, nil, "other"},
-		{"extra in lock is fine", schema2, []project.LockedSource{tool}, nil, ""},
+		{
+			"pin removed", schema2,
+			[]project.LockedSource{pinned},
+			map[string]string{srcTool: "r1"},
+			srcTool, "", changed,
+		},
+		{
+			"pin of a source not locked", "schema: 2\nsources:\n  other: {ref: v1.0.0}\n", nil, nil, "other", "",
+			"project.yaml changed since agent-team.lock was written (other); run agent-team lock",
+		},
+		{"extra in lock is fine", schema2, []project.LockedSource{tool}, nil, "", "", ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -549,12 +576,12 @@ func TestCheckCurrentSources(t *testing.T) {
 				return
 			}
 			var se *project.StaleLockError
-			if !errors.Is(err, project.ErrStaleLock) || !errors.As(err, &se) || se.Source != tc.stale {
+			if !errors.Is(err, project.ErrStaleLock) || !errors.As(err, &se) || se.Source != tc.stale ||
+				se.Kind != tc.kind {
 				t.Fatalf("err = %v", err)
 			}
-			want := "project.yaml changed since agent-team.lock was written (" + tc.stale + "); run agent-team lock"
-			if err.Error() != want {
-				t.Errorf("message %q, want %q", err, want)
+			if err.Error() != tc.msg {
+				t.Errorf("message %q, want %q", err, tc.msg)
 			}
 		})
 	}

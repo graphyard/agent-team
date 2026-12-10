@@ -64,11 +64,6 @@ func (e *entry) keep() bool {
 // run locks each source in name order and then prepares the sources that it
 // resolved.
 func (sl *sourceLocker) run(ctx context.Context) error {
-	for _, name := range slices.Sorted(maps.Keys(sl.p.Pins)) {
-		if _, ok := sl.core.Sources[name]; !ok {
-			return &sources.UnknownSourceError{Name: name}
-		}
-	}
 	recipes, err := sl.core.Recipes()
 	if err != nil {
 		return err

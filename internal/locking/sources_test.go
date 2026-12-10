@@ -416,7 +416,8 @@ func TestUpdateSources(t *testing.T) {
 		t.Parallel()
 		p := pins(srcTool, v110)
 		got := f.update(t, p, f.lock(t, p, nil).Lock)
-		if len(got.Moves) != 2 || source(t, got.Lock, srcTool).Version != v110 {
+		want := []string{"rel v1.0.0 → v1.1.0", "te " + f.teFirst[:7] + " → " + f.teHead[:7] + " (branch)"}
+		if !reflect.DeepEqual(got.Moves, want) || source(t, got.Lock, srcTool).Version != v110 {
 			t.Fatalf("moves %q, tool %+v", got.Moves, source(t, got.Lock, srcTool))
 		}
 	})
@@ -647,5 +648,22 @@ func TestSourceErrors(t *testing.T) {
 				t.Fatalf("got %v", err)
 			}
 		})
+	}
+}
+
+func TestUnknownPinBeforeFetch(t *testing.T) {
+	t.Parallel()
+	f := newSources(t)
+	// Resolving or fetching this library fails, so the pin check must come
+	// first.
+	p := pins("nope", v100)
+	p.Libraries = []project.LibSpec{{Name: "a", Git: filepath.Join(t.TempDir(), "none"), Ref: v100}}
+	_, err := locking.Lock(t.Context(), p, nil, f.o)
+	if !errors.Is(err, sources.ErrUnknownSource) || err.Error() != "unknown source nope" {
+		t.Fatalf("got %v", err)
+	}
+	_, err = locking.Update(t.Context(), p, nil, f.o, nil)
+	if !errors.Is(err, sources.ErrUnknownSource) {
+		t.Fatalf("update: got %v", err)
 	}
 }

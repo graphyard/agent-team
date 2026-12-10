@@ -797,6 +797,9 @@ func TestCLIUpdateWriteFailures(t *testing.T) {
 	})
 	t.Run("lock file", func(t *testing.T) {
 		t.Parallel()
+		if os.Geteuid() == 0 {
+			t.Skip("root can write in a folder with mode 0500, so the lock file write does not fail")
+		}
 		f := newSourceFixture(t)
 		f.exec(nameLock)
 		dir := filepath.Join(f.root, project.DirName)
