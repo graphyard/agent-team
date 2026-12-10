@@ -236,8 +236,13 @@ func TestTeamCoreStartsMember(t *testing.T) {
 	}
 	// The state of TokenEconomizer is in the project of the test. This
 	// cleanup runs after the one below stops the member, and before the
-	// temporary folders go.
-	t.Cleanup(func() { waitTokenEconomizer(t, o.Env[teHomeVar]) })
+	// temporary folders go. If its processes do not end, the removal of the
+	// folders races them, so the test fails.
+	t.Cleanup(func() {
+		if !waitTokenEconomizer(t, o.Env[teHomeVar]) {
+			t.Error("TokenEconomizer processes did not end before the temporary folders go")
+		}
+	})
 	h := hcRunner{t: t, env: childEnv(os.Environ(),
 		hcSession+"="+testPrefix+randomHex(t, 4),
 		"XDG_CONFIG_HOME="+filepath.Join(s.dir, "herdr", "config"),

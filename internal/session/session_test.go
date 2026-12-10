@@ -1109,3 +1109,91 @@ func checkTEState(t *testing.T, teHome string) {
 		t.Errorf("errors.log: %v\n%s", err, errLog)
 	}
 }
+
+// runTE runs the te command of the TokenEconomizer copy plugin in the
+// repository repo with the env memberEnv, the HOME home and the
+// TE_TOOLPRUNE value toolprune, and returns its output and error.
+func runTE(t *testing.T, plugin, repo, home string, memberEnv map[string]string, toolprune string,
+	args ...string,
+) ([]byte, error) {
+	t.Helper()
+	python, err := exec.LookPath("python3")
+	if err != nil {
+		t.Fatalf("TokenEconomizer needs python3: %v", err)
+	}
+	te := filepath.Join(plugin, "scripts", "te")
+	//nolint:gosec // G204: the plugin copy of the test session
+	cmd := exec.CommandContext(t.Context(), te, append([]string{"--host", "claude", "--cwd", repo}, args...)...)
+	cmd.Dir = repo
+	cmd.Env = []string{
+		"PATH=" + filepath.Dir(python) + ":/usr/bin:/bin", "HOME=" + home,
+		"TE_FOLD_SYNC=1", "TE_JUDGE_SYNC=1",
+	}
+	for k, v := range memberEnv {
+		cmd.Env = append(cmd.Env, k+"="+v)
+	}
+	cmd.Env = append(cmd.Env, "TE_TOOLPRUNE="+toolprune)
+	out, err := cmd.CombinedOutput()
+	if err != nil && !errors.As(err, new(*exec.ExitError)) {
+		t.Fatalf("te %v: %v", args, err)
+	}
+	if err != nil {
+		return out, fmt.Errorf("te %v: %w", args, err)
+	}
+	return out, nil
+}
+
+// TestTokenEconomizerToolpruneOff checks that with TE_TOOLPRUNE "off", as
+// the member env sets it, te toolprune apply and restore exit non-zero and
+// leave the repository's .claude/settings.local.json as it was. The restore
+// case first lets te write a deny rule with TE_TOOLPRUNE "auto".
+func TestTokenEconomizerToolpruneOff(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		action string
+		seed   []string
+	}{{"apply", nil}, {"restore", []string{"toolprune", "apply", "Read"}}}
+	for _, tt := range tests {
+		t.Run(tt.action, func(t *testing.T) {
+			t.Parallel()
+			checkToolpruneOff(t, tt.action, tt.seed)
+		})
+	}
+}
+
+// checkToolpruneOff runs te toolprune action with the member env in a new
+// git repository. A non-empty seed first runs te with those arguments and
+// TE_TOOLPRUNE "auto", which writes a deny rule. It checks that te refuses and that the repository's
+// .claude/settings.local.json does not change.
+func checkToolpruneOff(t *testing.T, action string, seed []string) {
+	t.Helper()
+	url, _ := testutil.GitRepo(t, t.TempDir())
+	root := strings.TrimPrefix(url, "file://")
+	env := open(t, newProject(t, root, nil, nil), t.TempDir())
+	dir := build(t, env, session.Options{ID: "tp"})
+	memberEnv := leadEnv(t, env, dir, "tp")
+	if memberEnv["TE_TOOLPRUNE"] != "off" {
+		t.Fatalf("member TE_TOOLPRUNE = %q, want off", memberEnv["TE_TOOLPRUNE"])
+	}
+	plugin, home := corePlugin(dir, "tokeneconomizer"), t.TempDir()
+	settings := filepath.Join(root, ".claude", "settings.local.json")
+	if len(seed) > 0 {
+		out, err := runTE(t, plugin, root, home, memberEnv, "auto", seed...)
+		if err != nil {
+			t.Fatalf("seed: %v\n%s", err, out)
+		}
+	}
+	before, beforeErr := os.ReadFile(filepath.Clean(settings))
+	if (len(seed) > 0) != (beforeErr == nil) {
+		t.Fatalf("settings before: %v", beforeErr)
+	}
+	out, err := runTE(t, plugin, root, home, memberEnv, "off", "toolprune", action, "Read")
+	if err == nil || !strings.Contains(string(out), "tool pruning is off") {
+		t.Errorf("te toolprune %s: %v, want a refusal:\n%s", action, err, out)
+	}
+	after, afterErr := os.ReadFile(filepath.Clean(settings))
+	if !bytes.Equal(before, after) || (beforeErr == nil) != (afterErr == nil) {
+		t.Errorf("settings.local.json changed:\nbefore %q (%v)\nafter %q (%v)",
+			before, beforeErr, after, afterErr)
+	}
+}

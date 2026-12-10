@@ -278,6 +278,10 @@ CI does not run it again for a commit that the hook tested.
 ### 5. Tests
 
 - Tests run with `go test -race -shuffle=on -count=1 ./...`.
+- The tests need `python3` 3.10 or later on `PATH`. A test of `internal/session`
+  runs the hooks and the `te` command of the TokenEconomizer plugin copy in
+  the core library, and fails when `python3` is missing. The tests only run
+  Python; contributors install no Python package or tool.
 - A coverage ratchet keeps coverage high and stops it from dropping.
   - A committed file, `.coverage-baseline.json`, holds a floor (80%), a tolerance
     (0.1 percentage points), the total coverage of the core module, and the

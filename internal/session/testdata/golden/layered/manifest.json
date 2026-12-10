@@ -9,7 +9,7 @@
     {
       "name": "core",
       "version": "0.1.0",
-      "content_hash": "sha256:3d380635e0ebbc31b7a281ed86607ad7acccce41dbdcabdb64ad7ea6b9e7d4a1"
+      "content_hash": "sha256:07bfd61ab0af183a8ced86ef00d57a6921c41c263a97325963b32d0d49181734"
     },
     {
       "name": "ext",
@@ -37,10 +37,10 @@
         "permission_mode": "manual",
         "prompt": [
           {
-            "include": "$CACHE/core/0.1.0-3d380635e0ebbc31-f2/fragments/base.md"
+            "include": "$CACHE/core/0.1.0-07bfd61ab0af183a-f2/fragments/base.md"
           },
           {
-            "include": "$CACHE/core/0.1.0-3d380635e0ebbc31-f2/fragments/lead.md"
+            "include": "$CACHE/core/0.1.0-07bfd61ab0af183a-f2/fragments/lead.md"
           },
           {
             "include": "$ROOT/extra.md"
@@ -187,7 +187,7 @@
         "permission_mode": "manual",
         "prompt": [
           {
-            "include": "$CACHE/core/0.1.0-3d380635e0ebbc31-f2/fragments/base.md"
+            "include": "$CACHE/core/0.1.0-07bfd61ab0af183a-f2/fragments/base.md"
           },
           {
             "include": "$CACHE/libs/$KEY/3fe544f4b82253ceb7a36b226ab2eb013f41c3a2/fragments/tester.md"
