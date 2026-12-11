@@ -31,13 +31,13 @@ Goals:
 
 Non-goals:
 
-- Messages between members. Until the broker exists (S2), the user or herdr
-  passes each brief. The files in the work folder do not depend on how a
+- Messages between members. Until members can send messages to each
+  other, the user or herdr passes each brief. The files in the work folder do not depend on how a
   brief arrives.
 - A command that creates tasks or worktrees. The lead does this with `git`.
 - Two runs of the same team at the same time, in one project or in two.
   The name of the herdr core (`HC_SESSION`) and the separation of the work
-  root are a matter of `agent-team start` (S2).
+  root are a matter of `agent-team start`.
 
 Anti-goals:
 
@@ -67,8 +67,8 @@ the owner chose A:
   worktrees in it (section 7). One rule is enough because Claude Code matches
   file writes against `Edit` rules only, and an `Edit` rule covers `Write`
   ([permissions](https://code.claude.com/docs/en/permissions#read-and-edit)).
-- B. Keep the deny; the lead puts each brief in a message. Rejected: no
-  messages before S2.
+- B. Keep the deny; the lead puts each brief in a message. Rejected:
+  members cannot send messages to each other.
 - C. Keep the deny; the lead writes files with `Bash`. Rejected: the user
   approves each brief.
 
@@ -79,8 +79,8 @@ Work on more than one project:
 - Reading 2, one run of a team works on several repos together. Chosen.
 
 Who creates the worktrees: the lead, when it writes the briefs. A command
-of agent-team is rejected for now, because it is new CLI work that belongs
-with S2.
+of agent-team is rejected, because it is new CLI work that belongs with
+`agent-team start`.
 
 [ADR 0010](90-decisions/0010-team-workflow.md) records these decisions.
 
@@ -107,7 +107,11 @@ The work root of a team is:
 - `<home id>` is the name of the home project folder, then `-`, then the
   first 8 hex digits of the SHA-256 of the absolute path of the home
   project. Two home projects with a team of the same name get different
-  work roots. *(Builder call.)*
+  work roots. *(Builder call.)* In the name, each character outside
+  `[A-Za-z0-9._-]` becomes `_`, so that the id is safe in a path and in
+  the glob of the `Edit` rule (section 7). For example, the folder
+  `proj[1]` gives `proj_1_-<hash>`. The hash keeps the ids of two such
+  names apart.
 - A new variable `{{team.work_dir}}` is the absolute path of the work root.
   It can be used in prompts, in tool rules and in `add_dirs`.
 - The work root is outside each repo, so no repo must ignore it, and a task
@@ -176,9 +180,11 @@ provider-neutral.
   across repos, the lead lands the repos in the order of their dependencies
   and writes the order in `log.md`. Nobody force-pushes unless the user
   asks.
-- **Review.** The reviewer reviews `git diff <default>...task/<task id>` in
-  each worktree and writes the commits it reviewed in `review.md`. It does
-  not commit.
+- **Review.** In each worktree, the reviewer runs `git fetch` and reviews
+  `git diff <remote>/<default branch>...task/<task id>`. It does not use the
+  local default branch as the base, because that branch can be behind its
+  remote and then the diff shows commits of other work. It writes the
+  commits it reviewed in `review.md`. It does not commit.
 - **Cleanup.** Cleanup is a step of each task, not a later job. See
   section 6.2.
 - **Repo rules first.** The rules of a repo win over this fragment (rule
@@ -225,20 +231,21 @@ Cleanup is a step of the workflow of the lead (section 7). It runs when a
 task ends: after the work is landed, or when the user stops the task.
 
 1. In each repo of the task, the lead checks the worktree: `git status`
-   shows no change, and each commit of `task/<task id>` is in the default
-   branch (or the user said to drop them). If not, it stops and asks the
+   shows no change, and each commit of `task/<task id>` is in
+   `<remote>/<default branch>` after a `git fetch` (or the user said to
+   drop them). If not, it stops and asks the
    user.
 2. It removes the worktree with `git worktree remove <path>`. The index in
-   `.codegraph/` is an ignored file, so it does not stop the removal. If a
-   codegraph process holds the worktree, the lead stops it first or asks
-   the user.
+   `.codegraph/` is an ignored file, so it does not stop the removal. The
+   lead does not stop a process that it did not start (the code search
+   fragment). If the removal fails, the lead asks the user.
 3. It deletes the branch with `git branch -d task/<task id>`. `-d` refuses
    a branch that is not merged; the lead does not use `-D` unless the user
    asks.
 4. It runs `git worktree prune` in the repo.
-5. It removes the files of the task folder by their names (`rm -f` on
-   `brief-*.md`, `report-*.md`, `review.md`, `log.md`), then the empty
-   folders with `rmdir`. Never `rm -rf` (rule 1). If `rmdir` fails, a file
+5. It lists the task folder with `ls`, removes each file by its name with
+   `rm -f` (operating rule 1 allows `rm -f` on literal file names, not a
+   glob), then the empty folders with `rmdir`. Never `rm -rf` (rule 1). If `rmdir` fails, a file
    is left: the lead reports it and asks the user.
 
 At the start of each new task, the lead lists the task folders in the work
@@ -265,7 +272,7 @@ user says so.
      member: the goal, the acceptance criteria, the limits and the
      worktrees.
   2. Give each brief to `developer` or `reviewer`. Until members can send
-     messages (S2), the lead tells the user the path of each brief and the
+     messages to each other, the lead tells the user the path of each brief and the
      member it is for, and the user passes it on. *(Builder call.)*
   3. Check each report against its brief. Give a new brief until
      `review.md` has no open defect.

@@ -23,7 +23,7 @@ import (
 const extCommit = "0123456789abcdef0123456789abcdef01234567"
 
 const (
-	baseText      = "You are %s on team %s. Work in %s."
+	baseText      = "You are %s on team %s. You start in %s, the main checkout of the home project."
 	developerText = "You write the code for the tasks that the lead gives you."
 	claudeText    = "Use the `plain-english:simple-english` skill while you draft durable text."
 )

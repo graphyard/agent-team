@@ -366,6 +366,31 @@ func TestCLIExplainPlaceholders(t *testing.T) {
 	f.mustOK(t, nameValidate, teamFlag, "project:teams/dev")
 }
 
+// TestCLIExplainOwnAddDirs makes sure that explain shows the add_dirs of a
+// persona that sets its own list: the list replaces the work root of base.
+func TestCLIExplainOwnAddDirs(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, "v1")
+	f.mustOK(t, nameLock)
+	// addDirs returns the add_dirs list of the persona section of explain.
+	addDirs := func(out string) string {
+		_, rest, _ := strings.Cut(out, "add_dirs:\n")
+		list, _, _ := strings.Cut(rest, "\ncapabilities:")
+		return list
+	}
+	workRoot := string(filepath.Separator) + filepath.Join("agent-team", "work") + string(filepath.Separator)
+	out := f.mustOK(t, nameExplain, teamFlag, "project:teams/dev", memberFlag, "tester")
+	if got := addDirs(out); !strings.Contains(got, workRoot) {
+		t.Fatalf("add_dirs of base = %q, want the work root", got)
+	}
+	write(t, filepath.Join(f.root, project.DirName, "personas", "tester.yaml"),
+		"patches: ext:personas/tester\nadd_dirs: [/x/extra]\n")
+	out = f.mustOK(t, nameExplain, teamFlag, "project:teams/dev", memberFlag, "tester")
+	if got := addDirs(out); got != "    - /x/extra" {
+		t.Errorf("add_dirs = %q, want only /x/extra", got)
+	}
+}
+
 func TestCLIExplainMappingError(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, "v1")
