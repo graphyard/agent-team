@@ -214,6 +214,13 @@ func gitWorkflowPhrases() []string {
 		"Put each path in single quotes", "If git refuses, do not use `-D`; ask the user",
 		"If the folder `worktrees/` exists, remove it:\n   `rmdir '{{team.work_dir}}/<task id>/worktrees'`",
 		"`rmdir '{{team.work_dir}}/<task id>'`",
+		"These iron git rules hold whatever the rules of a repository\nsay", "Nobody force-pushes.",
+		"Nobody runs `git stash`", "A member other than the lead never pushes",
+		"The lead pushes only to land a task, and only when the user asks",
+		"opens a pull request\nonly when the user asks",
+		"`git -C <worktree> push <remote> task/<task id>:<default branch>`",
+		"If the push is refused, stop and ask the user", "Never force the push",
+		"The lead never switches branches, merges or fast-forwards in the main\n  checkout",
 	}
 }
 
@@ -238,6 +245,7 @@ func TestCorePromptText(t *testing.T) {
 				"Do not write code", "brief-<member>.md", "`developer`", "`reviewer`",
 				reviewFile, "only when the user asks", "Clean up",
 				"tell it to commit its work on `task/<task id>`",
+				"`task/<task id>:<default branch>`", "Do not merge or fast-forward in the main\n   checkout",
 				"This rule is about the `Edit` and `Write` tools\nand changes to code",
 				"The git and code search steps of the workflow are\nallowed",
 			},
@@ -262,7 +270,10 @@ func TestCorePromptText(t *testing.T) {
 		{
 			"git workflow", fragment(t, gitFragment), nil,
 			gitWorkflowPhrases(),
-			[]string{"<default>...", "stop the process first", "brief-*.md", "(rule 8)"},
+			[]string{
+				"<default>...", "stop the process first", "brief-*.md", "(rule 8)", "force-pushes unless",
+				"The lead merges", "Bring work in with a fast-forward", "and to land the work",
+			},
 		},
 		{
 			"code search", fragment(t, searchFragment), nil,
