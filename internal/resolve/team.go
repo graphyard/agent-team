@@ -34,8 +34,9 @@ type Member struct {
 	Name string
 	// PersonaRef is the persona reference in "lib:path" form.
 	PersonaRef string
-	// Persona is the merged persona with each variable filled in and each
-	// include path made absolute. It matches the persona schema.
+	// Persona is the merged persona with each variable filled in. Its prompt
+	// is the merged text, with the includes expanded. It matches the persona
+	// schema.
 	Persona map[string]any
 	// Prompt is the rendered system prompt: the prompt text of the merged
 	// persona without trailing newlines, ending with one newline. It is

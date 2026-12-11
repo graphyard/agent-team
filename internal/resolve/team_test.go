@@ -314,7 +314,7 @@ func TestSourcesListed(t *testing.T) {
 	m := member(t, team, lead)
 	type src struct{ lib, path, version string }
 	want := []src{
-		{libCore, "personas/base.yaml", version.Version},
+		{libCore, basePersona, version.Version},
 		{libProject, patchFile, ""},
 		{libCore, "personas/lead.yaml", version.Version},
 		{libCore, "teams/default.yaml", version.Version},
