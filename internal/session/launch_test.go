@@ -121,7 +121,10 @@ func checkQuotedMkdir(t *testing.T, out *claude.Output) {
 		t.Fatalf("sh: %v: %s", err, msg)
 	}
 	info, err := os.Stat(work)
-	if err != nil || !info.IsDir() {
-		t.Errorf("stat %q: %v, %v", work, info, err)
+	if err != nil {
+		t.Fatalf("stat %q: %v", work, err)
+	}
+	if !info.IsDir() {
+		t.Errorf("%q is not a folder", work)
 	}
 }

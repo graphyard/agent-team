@@ -8,14 +8,19 @@ repository can use pull requests or merge commits.
 - The lead creates one worktree for each repository of a task, in
   `worktrees/<repo name>/` of the task folder:
   1. Run `git fetch` in the main checkout of the repository.
-  2. Run `git worktree add -b task/<task id> <task folder>/worktrees/<repo name> <remote>/<default branch>`.
+  2. Run `git worktree add --no-track -b task/<task id> <task folder>/worktrees/<repo name> <remote>/<default branch>`.
   3. Copy the code search index into the worktree (see "Code search").
   4. Write the path of each worktree in the brief.
+- `<repo name>` is the name of the folder of the repository. If two
+  repositories of a task have the same folder name, add `-2`, `-3` to the
+  later names, in the order that you add them.
 - A task across repositories uses the same branch name, `task/<task id>`,
   in each repository.
 - Members do not create or remove worktrees. Only the lead does.
-- Work only in the worktrees of your brief. Do not write in the main
-  checkout of a repository.
+- Members other than the lead work only in the worktrees of their brief.
+  They do not write in the main checkout of a repository.
+- The lead works in the main checkout only to fetch, to add and remove
+  worktrees, and to land the work.
 - One member at a time writes in a worktree.
 
 ### Repository rules
@@ -39,14 +44,16 @@ To put work aside, make a WIP commit.
 
 ### History
 
-- Keep the history linear. Rebase onto the default branch, and bring work
-  in with a fast-forward. Do not make a merge commit.
+- Keep the history linear. Run `git fetch`, then rebase onto `<remote>/<default branch>`.
+  Bring work in with a fast-forward. Do not make a merge commit.
 - If a rebase has a conflict inside the scope of your brief, resolve it.
   If the conflict is outside that scope, stop and report.
 
 ### Push and merge
 
-- A member commits only when its brief says so. A member must never push.
+- `developer` commits its work on `task/<task id>` in its worktree. Each
+  brief for `developer` says so. Other members commit only when their brief
+  says so. A member must never push.
 - The lead merges and pushes only when the user asks.
 - For a task across repositories, the lead lands the repositories in the
   order of their dependencies. The lead writes this order in `log.md`.

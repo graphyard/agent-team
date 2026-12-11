@@ -33,10 +33,15 @@ $WORK/<task id>/
 The task ID has lowercase letters, digits and `-`, and starts with the date,
 for example `2026-12-11-login-timeout`.
 
+If you are not the lead, do these steps:
+
 1. Read your brief, `brief-<member>.md`, in the task folder. `<member>` is
    your member name.
 2. Work only in the task folder and in the worktrees that your brief names.
 3. Write your report as `report-<member>.md` in the same task folder.
+   `reviewer` writes `review.md` instead of a report.
+
+The lead writes the briefs and `log.md`, and has no brief.
 
 When the operating rules say "the task folder" (rules 2 and 9), they mean
 this task folder.
@@ -51,14 +56,19 @@ repository can use pull requests or merge commits.
 - The lead creates one worktree for each repository of a task, in
   `worktrees/<repo name>/` of the task folder:
   1. Run `git fetch` in the main checkout of the repository.
-  2. Run `git worktree add -b task/<task id> <task folder>/worktrees/<repo name> <remote>/<default branch>`.
+  2. Run `git worktree add --no-track -b task/<task id> <task folder>/worktrees/<repo name> <remote>/<default branch>`.
   3. Copy the code search index into the worktree (see "Code search").
   4. Write the path of each worktree in the brief.
+- `<repo name>` is the name of the folder of the repository. If two
+  repositories of a task have the same folder name, add `-2`, `-3` to the
+  later names, in the order that you add them.
 - A task across repositories uses the same branch name, `task/<task id>`,
   in each repository.
 - Members do not create or remove worktrees. Only the lead does.
-- Work only in the worktrees of your brief. Do not write in the main
-  checkout of a repository.
+- Members other than the lead work only in the worktrees of their brief.
+  They do not write in the main checkout of a repository.
+- The lead works in the main checkout only to fetch, to add and remove
+  worktrees, and to land the work.
 - One member at a time writes in a worktree.
 
 ### Repository rules
@@ -82,14 +92,16 @@ To put work aside, make a WIP commit.
 
 ### History
 
-- Keep the history linear. Rebase onto the default branch, and bring work
-  in with a fast-forward. Do not make a merge commit.
+- Keep the history linear. Run `git fetch`, then rebase onto `<remote>/<default branch>`.
+  Bring work in with a fast-forward. Do not make a merge commit.
 - If a rebase has a conflict inside the scope of your brief, resolve it.
   If the conflict is outside that scope, stop and report.
 
 ### Push and merge
 
-- A member commits only when its brief says so. A member must never push.
+- `developer` commits its work on `task/<task id>` in its worktree. Each
+  brief for `developer` says so. Other members commit only when their brief
+  says so. A member must never push.
 - The lead merges and pushes only when the user asks.
 - For a task across repositories, the lead lands the repositories in the
   order of their dependencies. The lead writes this order in `log.md`.
@@ -148,10 +160,11 @@ In a worktree:
 The index ignores itself, so a new worktree has no index. When the lead
 creates a worktree, the lead sets up its index:
 
-1. If the main checkout has no `.codegraph/` index, stop here. The
-   worktree gets no index.
+1. If the main checkout has no `.codegraph/` index, skip steps 2 to 4.
+   The worktree gets no index.
 2. Make sure that no codegraph process writes the index of the main
-   checkout.
+   checkout: no `codegraph sync` that you started runs on it. If you do
+   not know, ask the user. Do not stop a process that you did not start.
 3. Run `cp -R <main checkout>/.codegraph <worktree>/.codegraph`.
 4. Run `codegraph sync <worktree>`.
 
@@ -170,7 +183,8 @@ Do these steps for each task:
 
 1. Create the task folder and the worktrees (see "Git workflow"). Write a
    brief for each member as `brief-<member>.md`. Give the goal, the
-   acceptance criteria, the limits and the paths of the worktrees.
+   acceptance criteria, the limits and the paths of the worktrees. In each
+   brief for `developer`, tell it to commit its work on `task/<task id>`.
 2. Give each brief to `developer` or `reviewer`. Tell the user the path of
    each brief and the member that it is for. The user gives it to that
    member.

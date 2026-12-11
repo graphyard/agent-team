@@ -17,7 +17,8 @@ prompt: |
 
   1. Create the task folder and the worktrees (see "Git workflow"). Write a
      brief for each member as `brief-<member>.md`. Give the goal, the
-     acceptance criteria, the limits and the paths of the worktrees.
+     acceptance criteria, the limits and the paths of the worktrees. In each
+     brief for `developer`, tell it to commit its work on `task/<task id>`.
   2. Give each brief to `developer` or `reviewer`. Tell the user the path of
      each brief and the member that it is for. The user gives it to that
      member.

@@ -24,7 +24,7 @@ func TestWorkRoot(t *testing.T) {
 		{"plain", "/a/proj", "t1", filepath.Join(data, "work", homeID("proj", "/a/proj"), "t1")},
 		{"other root", "/b/proj", "t1", filepath.Join(data, "work", homeID("proj", "/b/proj"), "t1")},
 		{"empty team", "/a/proj", "", filepath.Join(data, "work", homeID("proj", "/a/proj"))},
-		{"slash root", "/", "t1", filepath.Join(data, "work", homeID("", "/"), "t1")},
+		{"slash root", "/", "t1", data + "/work/-" + homeID("", "/")[1:] + "/t1"},
 		{"space", "/a/my proj", "t", filepath.Join(data, "work", homeID("my proj", "/a/my proj"), "t")},
 	}
 	for _, tt := range tests {
