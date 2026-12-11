@@ -47,6 +47,9 @@ does not need an ADR.
   path as its working directory.
 - `.worktrees/` is in `.gitignore`. Do not commit its contents.
 - Remove a worktree with `git worktree remove` when its work is merged.
+- The worktrees of a team task are in the team work folder (see
+  `docs/30-team-workflow.md`). The `.worktrees/` rule is for work outside a
+  team run.
 
 ## Version control
 

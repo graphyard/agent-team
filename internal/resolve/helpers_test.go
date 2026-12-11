@@ -23,7 +23,7 @@ import (
 const extCommit = "0123456789abcdef0123456789abcdef01234567"
 
 const (
-	baseText      = "You are %s on team %s. You start in %s, the main checkout of the home project."
+	baseText      = "You are %s on team %s. You start in %s."
 	developerText = "You write the code for the tasks that the lead gives you."
 	claudeText    = "Use the `plain-english:simple-english` skill while you draft durable text."
 )
@@ -71,8 +71,9 @@ func claudeOf(t *testing.T, f fixture, name, team string) string {
 }
 
 // withWorkRoot returns text with each {{team.work_dir}} replaced by the work
-// root of team in the fixture f.
+// root of team in the fixture f, and each {{repo.path}} by the project root.
 func withWorkRoot(f fixture, team, text string) string {
+	text = strings.ReplaceAll(text, "{{repo.path}}", f.root)
 	return strings.ReplaceAll(text, "{{team.work_dir}}", resolve.WorkRoot(f.env.DataDir, f.root, team))
 }
 
