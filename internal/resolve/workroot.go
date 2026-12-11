@@ -16,8 +16,9 @@ import (
 const homeIDHexChars = 8
 
 // workRootBadChars are the characters that a data folder cannot have: glob
-// characters of a tool rule, and the comma that joins --allowed-tools.
-const workRootBadChars = "*?[]\\,"
+// characters of a tool rule, the comma that joins --allowed-tools, and the
+// single quote that quotes the paths of the cleanup commands.
+const workRootBadChars = "*?[]\\,'"
 
 // WorkRoot returns the work root of team: "<dataDir>/work/<home id>/<team>".
 // The home id is the base name of root, "-", and the first 8 hex digits of
@@ -54,7 +55,8 @@ var ErrWorkRootChar = errors.New("bad character in data folder")
 // WorkRootCharError is the error when the data folder Dir has the
 // character Char. The work root goes into the glob of an Edit rule and
 // into the comma-joined --allowed-tools, so "*", "?", "[", "]", "\" and
-// "," change the meaning of the rule. It matches [ErrWorkRootChar].
+// "," change the meaning of the rule. A "'" breaks the quoted paths of the
+// cleanup commands of the prompt. It matches [ErrWorkRootChar].
 // A *WorkRootCharError is safe for concurrent reads.
 type WorkRootCharError struct {
 	// Dir is the data folder.

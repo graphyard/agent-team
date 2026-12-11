@@ -52,8 +52,18 @@ this task folder.
 
 ## Git workflow
 
-The rules of a repository win over this workflow. For example, a
-repository can use pull requests or merge commits.
+The rules of a repository win over this workflow, except for the iron git
+rules below. These iron git rules hold whatever the rules of a repository
+say:
+
+- A member other than the lead never pushes.
+- Nobody force-pushes.
+- Nobody runs `git stash`.
+- The lead pushes only to land a task, and only when the user asks.
+
+For example, a repository can use pull requests or merge commits. If a
+repository lands work through pull requests, the lead opens a pull request
+only when the user asks.
 
 ### Worktrees
 
@@ -72,7 +82,7 @@ repository can use pull requests or merge commits.
 - Members other than the lead work only in the worktrees of their brief.
   They do not write in the main checkout of a repository.
 - The lead works in the main checkout only to fetch, to add and remove
-  worktrees, and to land the work.
+  worktrees, and to clean up.
 - One member at a time writes in a worktree.
 - Run each command of the task in its worktree, not in the main checkout
   where you start: run `cd <worktree>` first, or use `git -C <worktree>`.
@@ -100,7 +110,8 @@ To put work aside, make a WIP commit.
 ### History
 
 - Keep the history linear. Run `git fetch`, then rebase onto `<remote>/<default branch>`.
-  Bring work in with a fast-forward. Do not make a merge commit.
+  Do not make a merge commit. The lead lands a task with a push that is a
+  fast-forward (see "Push and merge").
 - If a rebase has a conflict inside the scope of your brief, resolve it.
   If the conflict is outside that scope, stop and report.
 
@@ -108,11 +119,17 @@ To put work aside, make a WIP commit.
 
 - `developer` commits its work on `task/<task id>` in its worktree. Each
   brief for `developer` says so. Other members commit only when their brief
-  says so. A member must never push.
-- The lead merges and pushes only when the user asks.
+  says so. A member other than the lead must never push.
+- The lead lands a task only when the user asks. In each repository of the
+  task:
+  1. Run `git -C <worktree> fetch`.
+  2. Run `git -C <worktree> push <remote> task/<task id>:<default branch>`.
+     The remote accepts this push only as a fast-forward.
+  3. If the push is refused, stop and ask the user. Never force the push.
+- The lead never switches branches, merges or fast-forwards in the main
+  checkout. The local default branch can stay behind its remote.
 - For a task across repositories, the lead lands the repositories in the
   order of their dependencies. The lead writes this order in `log.md`.
-- Nobody force-pushes unless the user asks.
 
 ### Review
 
@@ -215,7 +232,10 @@ Do these steps for each task:
 3. Read each report and compare it with its brief. If a report does not
    meet its brief, or `review.md` has an open defect, write a new brief.
    Do this until `review.md` has no open defect.
-4. Report the result to the user. Land the work only when the user asks.
+4. Report the result to the user. Land the work only when the user asks:
+   push `task/<task id>:<default branch>` to the remote (see "Push and
+   merge" in "Git workflow"). Do not merge or fast-forward in the main
+   checkout.
 5. Clean up the task (see "Cleanup" in "Git workflow").
 
 Write your decisions, the status and the order of landing in `log.md`.

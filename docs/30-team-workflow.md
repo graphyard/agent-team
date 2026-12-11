@@ -82,6 +82,27 @@ Who creates the worktrees: the lead, when it writes the briefs. A command
 of agent-team is rejected, because it is new CLI work that belongs with
 `agent-team start`.
 
+The owner decided these questions on 2026-12-11:
+
+- **Landing is a push only.** When the user asks the lead to land a task,
+  the lead runs `git fetch`, then
+  `git push <remote> task/<task id>:<default branch>`. The remote accepts
+  only a fast-forward. If the push is refused, the lead asks the user, and
+  never forces it. The lead never switches branches, merges or
+  fast-forwards in the main checkout, so the local default branch can stay
+  behind its remote (section 6).
+- **Iron git rules.** Whatever the rules of a repo say: a member other than
+  the lead never pushes, nobody force-pushes, and nobody runs `git stash`.
+  The lead pushes only to land a task, and only when the user asks. The
+  rules of a repo win over the rest of the git workflow. For example, in a
+  repo that lands work through pull requests, the lead opens a pull request
+  only when the user asks.
+- **Each team has a work folder.** The launch wrapper creates the work root
+  and the manifest trusts it for each team, also when no member uses
+  `{{team.work_dir}}` (section 5).
+- **A project reached through a symlink** gets a different work root from
+  the same project at its real path. This stays a backlog row.
+
 [ADR 0010](90-decisions/0010-team-workflow.md) records these decisions.
 
 ## 4. The home project
@@ -113,8 +134,9 @@ The work root of a team is:
   `proj[1]` gives `proj_1_-<hash>`. The hash keeps the ids of two such
   names apart.
 - The data folder (`<data home>/agent-team`) must not have the characters
-  `*`, `?`, `[`, `]`, `\` or `,`. The first four and `\` change the glob of
-  the `Edit` rule, and `,` splits the list of `--allowed-tools`. The
+  `*`, `?`, `[`, `]`, `\`, `,` or `'`. The first four and `\` change the
+  glob of the `Edit` rule, `,` splits the list of `--allowed-tools`, and
+  `'` breaks the quoted paths of the cleanup commands (section 6.2). The
   build fails with an error that names the data folder and the character,
   for example `data folder /x/a*b/agent-team has the character "*", which
   a tool rule cannot hold`.
@@ -185,14 +207,18 @@ provider-neutral.
 - **Commits.** One logical change in each commit, in plain English. Check
   the staged diff for secrets (rule 2). Do not use `--no-verify`. Do not
   amend or rebase a commit that is pushed.
-- **History.** Rebase onto the default branch, and bring work in with a
-  fast-forward. Do not make merge commits. Resolve a rebase conflict only
-  inside the scope of the brief; else stop and report.
-- **Push and merge.** A member commits when its brief says so, and never
-  pushes. The lead merges and pushes only when the user asks. For a task
-  across repos, the lead lands the repos in the order of their dependencies
-  and writes the order in `log.md`. Nobody force-pushes unless the user
-  asks.
+- **History.** Rebase onto `<remote>/<default branch>`. Do not make merge
+  commits. Resolve a rebase conflict only inside the scope of the brief;
+  else stop and report.
+- **Push and merge.** A member commits when its brief says so. A member
+  other than the lead never pushes. The lead lands a task only when the
+  user asks: in each repo, `git -C <worktree> fetch`, then
+  `git -C <worktree> push <remote> task/<task id>:<default branch>`, a
+  fast-forward only. If the push is refused, the lead asks the user and
+  never forces it. The lead never switches branches, merges or
+  fast-forwards in the main checkout. For a task across repos, the lead
+  lands the repos in the order of their dependencies and writes the order
+  in `log.md`. Nobody force-pushes.
 - **Review.** In each worktree, the reviewer runs `git fetch` and reviews
   `git diff <remote>/<default branch>...task/<task id>`. It does not use the
   local default branch as the base, because that branch can be behind its
@@ -201,7 +227,11 @@ provider-neutral.
 - **Cleanup.** Cleanup is a step of each task, not a later job. See
   section 6.2.
 - **Repo rules first.** The rules of a repo win over this fragment, for
-  example a repo that uses pull requests or merge commits.
+  example a repo that uses pull requests or merge commits, with these
+  exceptions, the iron git rules (section 3): a member other than the lead
+  never pushes, nobody force-pushes, nobody runs `git stash`, and the lead
+  pushes only to land a task, when the user asks. In a repo that uses pull
+  requests, the lead opens one only when the user asks.
 
 Step 6 of `fragments/claude-coding.md` (commits, pushes and linear history)
 moves into this fragment, so that the rule is in one place.
@@ -254,7 +284,9 @@ task ends: after the work is landed, or when the user stops the task.
    fragment). If the removal fails, the lead asks the user.
 3. It deletes the branch with `git branch -d task/<task id>`. `-d` refuses
    a branch that is not merged; the lead does not use `-D` unless the user
-   asks. If git refuses, the lead asks the user.
+   asks. If git refuses, the lead asks the user. `-d` can refuse while the
+   local default branch is behind its remote, because the lead does not
+   update the main checkout when it lands a task.
 4. It runs `git worktree prune` in the repo.
 5. It lists the task folder with `ls`, removes each file by its name with
    `rm -f` (operating rule 1 allows `rm -f` on literal file names, not a
@@ -297,7 +329,9 @@ user says so.
      *(Builder call.)*
   3. Check each report against its brief. Give a new brief until
      `review.md` has no open defect.
-  4. Report to the user, and land the work only when the user asks.
+  4. Report to the user, and land the work only when the user asks: push
+     `task/<task id>` to `<default branch>` of the remote (section 6). Do
+     not merge or fast-forward in the main checkout.
   5. Clean up the task (section 6.2).
 
   The prompt also says: do not write code, and do not accept an edit
@@ -307,8 +341,8 @@ user says so.
   allowed.
 - `reviewer` adds the same one `Edit` rule and the same deny rules as the
   lead, so that it can write `review.md` but not change a worktree. Its
-  other lists stay as in `claude`. Neither persona lists a bare `Write`, because it has no path
-  limit.
+  other lists stay as in `claude`. Neither persona lists a bare `Write`,
+  because it has no path limit.
 - `developer` does not change: it allows `Write` and `Edit` already.
 - The deny rules `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
   `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)` keep the lead and the

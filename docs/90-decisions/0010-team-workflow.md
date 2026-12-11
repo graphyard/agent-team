@@ -39,16 +39,31 @@ together on a task. The design is in the
   name of the project folder, with each character outside `[A-Za-z0-9._-]`
   replaced by `_`, then `-` and 8 hex digits of the SHA-256 of the project
   path. The replacement keeps glob characters such as `[`, `*` and `?` out
-  of the `Edit` rule. A data folder with `*`, `?`, `[`, `]`, `\` or `,`
-  fails the build, because these characters change the glob or split
-  `--allowed-tools`. The new persona variable `{{team.work_dir}}` is its
-  absolute path. Each task has a
-  folder in the work root with its briefs, reports, review, log and
+  of the `Edit` rule. A data folder with `*`, `?`, `[`, `]`, `\`, `,` or
+  `'` fails the build, because these characters change the glob, split
+  `--allowed-tools` or break the quoted paths of the cleanup commands. The
+  new persona variable `{{team.work_dir}}` is its absolute path. Each task
+  has a folder in the work root with its briefs, reports, review, log and
   `worktrees/<repo name>/`. One run of a team can work on several
   repositories: each repository of a task gets a worktree on the branch
   `task/<task id>`.
 - The lead creates the worktrees with `git`. agent-team has no command for
   this.
+- Each team has a work folder. The launch script creates it and the
+  manifest trusts it, also when no member uses `{{team.work_dir}}`.
+- The lead lands a task only with a push, and only when the user asks: it
+  runs `git fetch`, then `git push <remote> task/<task id>:<default branch>`.
+  The remote accepts only a fast-forward. If the push is refused, the lead
+  asks the user and never forces it. The lead never switches branches,
+  merges or fast-forwards in the main checkout. So cleanup checks the
+  commits against `<remote>/<default branch>`, and if `git branch -d`
+  refuses because the local default branch is behind, the lead asks the
+  user.
+- Iron git rules hold whatever the rules of a repository say: a member
+  other than the lead never pushes, nobody force-pushes, and nobody runs
+  `git stash`. The lead pushes only to land a task, and only when the user
+  asks. The rules of a repository win over the rest of the git workflow;
+  for example, the lead opens a pull request only when the user asks.
 - `base` sets `add_dirs: ["{{team.work_dir}}"]`, and it includes two new
   fragments after the operating rules and before the code search text:
   `fragments/work-folder.md` and `fragments/git-workflow.md`. The git rules

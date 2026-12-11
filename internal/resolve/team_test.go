@@ -524,7 +524,7 @@ func TestTeamWorkRootVariable(t *testing.T) {
 
 func TestTeamWorkRootBadChar(t *testing.T) {
 	t.Parallel()
-	for _, c := range []string{"*", "?", "[", "]", "\\", ","} {
+	for _, c := range []string{"*", "?", "[", "]", "\\", ",", "'"} {
 		t.Run(c, func(t *testing.T) {
 			t.Parallel()
 			f := coreFixture(t, nil)

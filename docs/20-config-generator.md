@@ -599,7 +599,7 @@ Rules:
   (`<repo.path>/.agent-team/state/<team name>`), `team.work_dir`
   (the work root of the team, outside the project:
   `<data home>/agent-team/work/<home id>/<team name>`; a data folder with
-  `*`, `?`, `[`, `]`, `\` or `,` fails the build; see
+  `*`, `?`, `[`, `]`, `\`, `,` or `'` fails the build; see
   [the work folder](30-team-workflow.md#5-the-work-folder)), and `source.<name>` for
   each tool source of the core library. `source.<name>` is the absolute
   path of the source in the cache: the prepared copy of a git source, or
