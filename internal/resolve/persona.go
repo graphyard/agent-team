@@ -66,6 +66,9 @@ type PromptListError struct {
 // Error returns "<file>: prompt is a list; write one text, for example:" and
 // an example with an include.
 func (e *PromptListError) Error() string {
+	if e == nil {
+		return ErrPromptList.Error()
+	}
 	return e.File + ": prompt is a list; write one text, for example:\n" +
 		"prompt: |\n  {{include \"fragments/base.md\"}}"
 }
@@ -157,10 +160,7 @@ func (r *resolver) apply(lower, doc map[string]any, f *layerFile) (map[string]an
 	if text, ok := doc[keyPrompt].(string); ok {
 		body, srcs, err := r.expand(text, filepath.Dir(f.abs), f.lib, []string{f.abs})
 		if err != nil {
-			if errors.Is(err, ErrIncludeCycle) || errors.Is(err, ErrIncludeSyntax) {
-				return nil, nil, err
-			}
-			return nil, nil, fmt.Errorf(errWrap, f.display, err)
+			return nil, nil, err
 		}
 		layer[keyPrompt], frags = joinPrompts(asString(lower[keyPrompt]), body), srcs
 	}
@@ -170,7 +170,7 @@ func (r *resolver) apply(lower, doc map[string]any, f *layerFile) (map[string]an
 // joinPrompts puts upper after lower with one empty line between them. Each
 // text loses its trailing newlines; an empty text adds nothing.
 func joinPrompts(lower, upper string) string {
-	lower, upper = strings.TrimRight(lower, "\n"), strings.TrimRight(upper, "\n")
+	lower, upper = strings.TrimRight(lower, "\r\n"), strings.TrimRight(upper, "\r\n")
 	if lower == "" || upper == "" {
 		return lower + upper
 	}

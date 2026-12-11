@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -107,6 +108,10 @@ func TestExpandIncludes(t *testing.T) {
 		{"unterminated-line", expandUnterminatedLine},
 		{"qualified-nested", expandQualifiedNested},
 		{"self-include", expandSelfInclude},
+		{"nested-path-error", expandNestedPathError},
+		{"diamond", expandDiamond},
+		{"symlink-loop", expandSymlinkLoop},
+		{"nil-errors", expandNilErrors},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -335,5 +340,87 @@ func expandSelfInclude(t *testing.T) {
 	want := []string{"lib:" + fragA, "lib:" + fragA}
 	if !ok || !reflect.DeepEqual(ce.Chain, want) {
 		t.Fatalf("err = %v, want chain %v", err, want)
+	}
+}
+
+// A path error of a nested include names the fragment that has the include.
+func expandNestedPathError(t *testing.T) {
+	t.Helper()
+	e := newIncludeEnv(t, map[string]string{
+		fragA: "A " + includeOf("./missing.md") + "\n",
+		fragB: "B " + includeOf("../../../outside.md") + "\n",
+	}, nil)
+	tests := []struct{ name, frag, want string }{
+		{"missing", fragA, "lib:" + fragA + ": ./missing.md"},
+		{"outside", fragB, "lib:" + fragB + ": "},
+	}
+	for _, tt := range tests {
+		_, _, err := e.expand(includeOf("lib:" + tt.frag))
+		if err == nil || !strings.HasPrefix(err.Error(), tt.want) {
+			t.Errorf("%s: err = %v, want the prefix %q", tt.name, err, tt.want)
+		}
+	}
+	_, _, err := e.expand(includeOf("./none.md"))
+	if err == nil || !strings.HasPrefix(err.Error(), layerName+": ./none.md") {
+		t.Errorf("layer: err = %v, want the prefix %q", err, layerName)
+	}
+}
+
+// Each level includes the next twice: the expansion reads each fragment once.
+func expandDiamond(t *testing.T) {
+	t.Helper()
+	const depth = 25
+	files := map[string]string{}
+	for i := range depth {
+		next := includeOf("./l" + strconv.Itoa(i+1) + ".md")
+		files["fragments/l"+strconv.Itoa(i)+".md"] = next + next
+	}
+	files["fragments/l"+strconv.Itoa(depth)+".md"] = "x"
+	e := newIncludeEnv(t, files, nil)
+	got, srcs, err := e.expand(includeOf("fragments/l0.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1<<depth || len(srcs) != depth+1 {
+		t.Fatalf("len = %d, sources = %d; want %d and %d", len(got), len(srcs), 1<<depth, depth+1)
+	}
+}
+
+// A folder that links to its parent makes an include cycle, not a missing file.
+func expandSymlinkLoop(t *testing.T) {
+	t.Helper()
+	e := newIncludeEnv(t, map[string]string{fragA: "A " + includeOf("./d/a.md") + "\n"}, nil)
+	err := os.Symlink(".", filepath.Join(e.lib.Root, "fragments", "d"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = e.expand(includeOf("fragments/a.md"))
+	ce, ok := errors.AsType[*resolve.IncludeCycleError](err)
+	if !ok || !errors.Is(err, resolve.ErrIncludeCycle) {
+		t.Fatalf("err = %v, want an include cycle", err)
+	}
+	if want := "lib:fragments/d/a.md"; ce.Chain[len(ce.Chain)-1] != want {
+		t.Errorf("chain = %v, want it to end with the unresolved path %s", ce.Chain, want)
+	}
+}
+
+// The Error methods of the include errors accept a nil receiver.
+func expandNilErrors(t *testing.T) {
+	t.Helper()
+	tests := []struct {
+		err  error
+		want string
+	}{
+		{(*resolve.IncludeCycleError)(nil), "include cycle"},
+		{(*resolve.IncludeSyntaxError)(nil), "malformed include"},
+		{(*resolve.PromptListError)(nil), "prompt is a list"},
+	}
+	for _, tt := range tests {
+		if got := tt.err.Error(); got != tt.want {
+			t.Errorf("Error() = %q, want %q", got, tt.want)
+		}
+		if !errors.Is(tt.err, errors.Unwrap(tt.err)) {
+			t.Errorf("%T does not match its sentinel", tt.err)
+		}
 	}
 }
