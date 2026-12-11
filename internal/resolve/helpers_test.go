@@ -4,6 +4,8 @@
 package resolve_test
 
 import (
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +14,7 @@ import (
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/project"
 	"github.com/graphyard/agent-team/internal/resolve"
+	corelib "github.com/graphyard/agent-team/library"
 )
 
 // extCommit is the commit that the fixture library ext pretends to be at.
@@ -22,6 +25,18 @@ const (
 	leadText     = "You lead the team. Split the work, assign it to the other members, and check the results."
 	reviewerText = "You review the work of the other members. Report each defect with a reason and a fix."
 )
+
+// baseOf returns the prompt text of the core base persona for the member
+// name of team in root: the base text and the operating rules of the core
+// library, without the trailing newline.
+func baseOf(t *testing.T, name, team, root string) string {
+	t.Helper()
+	rules, err := fs.ReadFile(corelib.FS, rulesFragment)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fmt.Sprintf(baseText, name, team, root) + "\n\n" + strings.TrimRight(string(rules), "\n")
+}
 
 // Names that the tests repeat.
 const (
@@ -36,6 +51,7 @@ const (
 	patchFile     = "personas/p.yaml"
 	patchRef      = "project:personas/p.yaml"
 	extraFragment = "fragments/extra.md"
+	rulesFragment = "fragments/operating-rules.md"
 	toolRead      = "Read"
 	toolAgent     = "Agent"
 	pairTeam      = "ext:teams/pair"

@@ -5,7 +5,6 @@ package resolve_test
 
 import (
 	"errors"
-	"fmt"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -26,11 +25,11 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 	}{
 		{
 			lead, "core:personas/lead", model("opus", "high"),
-			fmt.Sprintf(baseText, lead, "default", f.root) + "\n\n" + leadText + "\n",
+			baseOf(t, lead, "default", f.root) + "\n\n" + leadText + "\n",
 		},
 		{
 			reviewer, "core:personas/reviewer", model("sonnet", "medium"),
-			fmt.Sprintf(baseText, reviewer, "default", f.root) + "\n\n" + reviewerText + "\n",
+			baseOf(t, reviewer, "default", f.root) + "\n\n" + reviewerText + "\n",
 		},
 	}
 	for _, tt := range tests {
@@ -128,12 +127,12 @@ func TestPromptLayers(t *testing.T) {
 			"    with: {prompt: WITH}\n",
 	})
 	team := build(t, f, teamT, with("{prompt: SESSION}"))
-	want := fmt.Sprintf(baseText, lead, "t", f.root) + "\n\n" + leadText +
+	want := baseOf(t, lead, "t", f.root) + "\n\n" + leadText +
 		"\n\nPATCH\n\nWITH\n\nSESSION\n"
 	if got := member(t, team, lead).Prompt; got != want {
 		t.Errorf("Prompt = %q, want %q", got, want)
 	}
-	lower := fmt.Sprintf(baseText, lead, "default", f.root) + "\n\n" + leadText + "\n\nPATCH"
+	lower := baseOf(t, lead, "default", f.root) + "\n\n" + leadText + "\n\nPATCH"
 	tests := []struct {
 		name, session, want string
 	}{
@@ -704,7 +703,7 @@ func TestPromptSourcesTwoMembersOnePersona(t *testing.T) {
 	team := build(t, f, teamT, "")
 	want := []string{
 		libCore + ":" + basePersona, libCore + ":personas/lead.yaml", libProject + ":" + teamTFile,
-		libCore + ":fragments/base.md", libCore + ":fragments/lead.md",
+		libCore + ":" + rulesFragment,
 		libCore + ":capabilities/plain-english.yaml", libCore + ":capabilities/tokeneconomizer.yaml",
 		libCore + ":capabilities/codegraph.yaml", // the core tools
 	}
