@@ -162,8 +162,7 @@ result that changes the design stops the plan for the owner.
   root), `internal/session/session.go:294`
 - Modify: `internal/claude/claude.go:228` (fixed variable from Task 1
   step 1.2)
-- Modify, only if Task 1 step 1.1 says trust is needed:
-  `internal/session/manifest.go:124` (the work root in `trust_paths`)
+- Modify: `internal/session/manifest.go:124` (the work root in `trust_paths`)
 - Test: `internal/session/launch_test.go` or `session_test.go`,
   `internal/claude/claude_test.go`
 - Goldens: `internal/session/testdata/golden/**`
