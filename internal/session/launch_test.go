@@ -5,6 +5,10 @@ package session_test
 
 import (
 	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/claude"
@@ -24,7 +28,7 @@ func TestLaunchScriptRejectsBadEnvKey(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			out := &claude.Output{Env: map[string]string{"GOOD": "1", tc.key: "v"}}
-			got, err := session.WriteLaunch("s1", "dev", out)
+			got, err := session.WriteLaunch("s1", "dev", "", out)
 			if got != nil || !errors.Is(err, claude.ErrBadValue) {
 				t.Fatalf("script = %q, err = %v", got, err)
 			}
@@ -39,7 +43,7 @@ func TestLaunchScriptRejectsBadEnvKey(t *testing.T) {
 func TestLaunchScriptAcceptsShellNames(t *testing.T) {
 	t.Parallel()
 	out := &claude.Output{Env: map[string]string{"_a1": "x", "B": "y"}, Args: []string{"--name", "dev"}}
-	got, err := session.WriteLaunch("s1", "dev", out)
+	got, err := session.WriteLaunch("s1", "dev", "", out)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,4 +53,53 @@ func TestLaunchScriptAcceptsShellNames(t *testing.T) {
 	if string(got) != want {
 		t.Errorf("script\n got %q\nwant %q", got, want)
 	}
+}
+
+// TestLaunchMakesWorkRoot checks the mkdir line of the launch script.
+func TestLaunchMakesWorkRoot(t *testing.T) {
+	t.Parallel()
+	out := &claude.Output{Env: map[string]string{"B": "y"}}
+	t.Run("plain", func(t *testing.T) {
+		t.Parallel()
+		got, err := session.WriteLaunch("s1", "dev", "/d/work/p-1/default", out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const want = "unset XDG_CONFIG_HOME XDG_STATE_HOME\nmkdir -p -- '/d/work/p-1/default'\n" +
+			"export DISABLE_AUTOUPDATER='1'\n"
+		if !strings.Contains(string(got), want) {
+			t.Errorf("script %q lacks %q", got, want)
+		}
+	})
+	t.Run("quote and space", func(t *testing.T) {
+		t.Parallel()
+		work := filepath.Join(t.TempDir(), "it's a dir", "x")
+		got, err := session.WriteLaunch("s1", "dev", work, out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		script := filepath.Join(t.TempDir(), "launch")
+		err = os.WriteFile(script, got, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = exec.CommandContext(t.Context(), "sh", "-n", script).Run() //nolint:gosec // script is a test file.
+		if err != nil {
+			t.Fatalf("sh -n: %v", err)
+		}
+		quoted := "'" + strings.ReplaceAll(work, "'", `'\''`) + "'"
+		if want := "mkdir -p -- " + quoted; strings.Split(string(got), "\n")[3] != want {
+			t.Errorf("script %q, want line %q", got, want)
+		}
+	})
+	t.Run("empty", func(t *testing.T) {
+		t.Parallel()
+		got, err := session.WriteLaunch("s1", "dev", "", out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(got), "mkdir") {
+			t.Errorf("script has mkdir: %q", got)
+		}
+	})
 }

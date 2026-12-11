@@ -105,6 +105,9 @@ func manifestJSON(
 		}
 		trust = append(trust, m.Workdir)
 	}
+	if team.WorkRoot != "" {
+		trust = append(trust, team.WorkRoot)
+	}
 	slices.Sort(trust)
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)

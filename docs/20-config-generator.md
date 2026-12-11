@@ -438,7 +438,8 @@ A persona's `env` wins over a capability's, but not over a core tool's
 (section 7.7): a persona value for a variable of a core tool is replaced by
 the value of the core tool. Neither can set the variables
 that section 9.1 fixes (`DISABLE_AUTOUPDATER`,
-`CLAUDE_CODE_DISABLE_AUTO_MEMORY`). A capability `env` that sets one of them
+`CLAUDE_CODE_DISABLE_AUTO_MEMORY`,
+`CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD`). A capability `env` that sets one of them
 fails the build. A persona `env` value for one of them is replaced by the
 fixed value.
 
@@ -707,9 +708,12 @@ no format change. In the first version it is always `local`.
 **Behaviors always set explicitly** (never inherited) *(builder-check call)*:
 model and effort, permission mode, allowed and denied tools, MCP servers
 (`--strict-mcp-config`), setting sources, plugin folders, system prompt,
-built-in plugins, auto memory, and `DISABLE_AUTOUPDATER=1` and
-`CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in the launch environment. The persona
-`env` cannot change these two variables, and a capability `env` that sets
+built-in plugins, auto memory, and `DISABLE_AUTOUPDATER=1`,
+`CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` and
+`CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` in the launch environment.
+The last one makes Claude load the `CLAUDE.md` of each `--add-dir` folder,
+such as the work folder of the team. The persona
+`env` cannot change these three variables, and a capability `env` that sets
 one of them fails the build. The build does not
 try to detect settings managed by your organization, because it cannot
 override them. The integration test checks the effective permission mode,
@@ -741,8 +745,12 @@ capabilities.
 A POSIX shell script that:
 
 1. Unsets `XDG_CONFIG_HOME` and `XDG_STATE_HOME`.
+   Then, when the team has a work folder (`Team.WorkRoot`, not empty), runs
+   `mkdir -p -- <work root>` with the path shell-quoted, so that the folder
+   exists before Claude starts. A team without a work folder has no such line.
 2. Exports `DISABLE_AUTOUPDATER=1`, then the other variables sorted by
-   name: `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` (section 9.1) and the `env` of
+   name: `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` and
+   `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` (section 9.1) and the `env` of
    the capabilities and of the persona. Where both set a variable, the
    persona value is used, except for a variable of a core tool (section
    7.7). Each `env` key must be a shell variable name (a
@@ -791,8 +799,8 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
   - `tools.allow` and `tools.deny`: the rules as passed to Claude, sorted,
     without repeats;
   - `env`: each variable that `launch` exports, including
-    `DISABLE_AUTOUPDATER` and `CLAUDE_CODE_DISABLE_AUTO_MEMORY` with their
-    fixed values;
+    `DISABLE_AUTOUPDATER`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY` and
+    `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD` with their fixed values;
   - `mcp_servers`: the servers of `claude/mcp.json`, each with `command`,
     `args`, `env` and `alwaysLoad` (`always_load` in `explain`).
 - `explain` shows the same effective configuration. It writes no session,
@@ -810,8 +818,11 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
   is one) and `commit` (for a git source). A release source also has
   `asset_sha256`: the SHA-256 of the archive of the platform of the build.
   The list is empty when no member uses a source.
-- `trust_paths`: the working folders each member needs trusted. The
-  orchestrator uses this to answer or pre-accept Claude's trust prompt.
+- `trust_paths`: the working folders each member needs trusted, and the work
+  root of the team when it is not empty, because `--add-dir` asks for trust
+  for a folder outside the workspace trust. The list is sorted, without
+  repeats. The orchestrator uses this to answer or pre-accept Claude's trust
+  prompt.
 
 ## 10. Commands
 
