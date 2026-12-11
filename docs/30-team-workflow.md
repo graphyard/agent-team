@@ -1,6 +1,9 @@
 # Team workflow
 
-> **Status:** Designed.
+> **Status:** Partly implemented (S3).
+> Built: the work folder and its variable, the launch steps, the fragments
+> and the core personas of this page.
+> Not yet: the hand-over of briefs by message (S2).
 
 This page describes how the members of a core team work together on a task:
 the lead delegates, the members share a work folder, and each task has its
@@ -78,6 +81,8 @@ Work on more than one project:
 Who creates the worktrees: the lead, when it writes the briefs. A command
 of agent-team is rejected for now, because it is new CLI work that belongs
 with S2.
+
+[ADR 0010](90-decisions/0010-team-workflow.md) records these decisions.
 
 ## 4. The home project
 

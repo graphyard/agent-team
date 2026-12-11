@@ -1,0 +1,126 @@
+# ADR 0010: Team workflow
+
+- Status: Accepted
+- Date: 2026-12-11
+- Amends: [ADR 0001](0001-claude-isolation-for-team-members.md) (the
+  launch environment: the `CLAUDE.md` files of added folders),
+  [ADR 0002](0002-core-tools.md) (the reserved env variables),
+  [ADR 0007](0007-core-developer-persona.md) (the git step of the coding
+  workflow, the tool lists of `lead` and `reviewer`),
+  [ADR 0008](0008-provider-neutral-base-persona.md) (the content of
+  `base`, the tool lists of `lead` and `reviewer`)
+
+## Decision
+
+The owner decided on 2026-12-11 how the members of a core team work
+together on a task. The design is in the
+[team workflow](../30-team-workflow.md).
+
+- The lead delegates and does not write code. Its prompt gives the
+  workflow: create the task folder and the worktrees and write the briefs,
+  give each brief to `developer` or `reviewer`, check each report against
+  its brief until `review.md` has no open defect, report to the user and
+  land the work only when the user asks, and clean up the task.
+- The lead keeps `Bash`, which asks the user, so that it can run the tests
+  and `git`. It denies `Agent`. It allows `Read`, `Grep`, `Glob`, `Skill`
+  and one rule, `Edit(/{{team.work_dir}}/*/*.md)`. It denies neither
+  `Write` nor `Edit`, so each other edit asks the user.
+- `reviewer` allows the tools of `claude` and the same one rule, so that it
+  writes `review.md` but no file in a worktree. Neither persona lists a
+  bare `Write` or `Edit`. `developer` does not change.
+- A team has one work root outside each repository:
+  `<data home>/agent-team/work/<home id>/<team name>/`. The new persona
+  variable `{{team.work_dir}}` is its absolute path. Each task has a
+  folder in the work root with its briefs, reports, review, log and
+  `worktrees/<repo name>/`. One run of a team can work on several
+  repositories: each repository of a task gets a worktree on the branch
+  `task/<task id>`.
+- The lead creates the worktrees with `git`. agent-team has no command for
+  this.
+- `base` sets `add_dirs: ["{{team.work_dir}}"]`, and it includes two new
+  fragments after the operating rules and before the code search text:
+  `fragments/work-folder.md` and `fragments/git-workflow.md`. The git rules
+  of the team (worktrees, stash, commits, history, push, review and
+  cleanup) are in `git-workflow.md` only. Step 6 of
+  `fragments/claude-coding.md` (commits, pushes and linear history) moves
+  there.
+- `fragments/codegraph.md` gets the rules for worktrees: `projectPath` is
+  the worktree, the lead copies `.codegraph/` of the main checkout into a
+  new worktree and runs `codegraph sync <worktree>`, and a member runs
+  `codegraph sync <worktree>` after it changes files.
+
+These are the changes of the generated output:
+
+- The launch script runs `mkdir -p -- <work root>` before it starts the
+  agent.
+- The fixed launch environment exports
+  `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`, so that Claude Code
+  loads the `CLAUDE.md` files of the `--add-dir` folders. A capability
+  `env` that sets this variable fails the build, as for
+  `DISABLE_AUTOUPDATER` and `CLAUDE_CODE_DISABLE_AUTO_MEMORY`.
+- `trust_paths` in `manifest.json` holds the work root.
+- Each core member gets `--add-dir <work root>`, the new prompt text, and
+  for `lead` and `reviewer` the `Edit(//<work root>/*/*.md)` rule in
+  `--allowed-tools` and in `settings.json`.
+
+## Rejected alternatives
+
+- The lead denies `Edit`, `Write` and `NotebookEdit`, and writes its briefs
+  some other way. A deny rule wins over each allow rule, so the lead
+  cannot write a brief. With a brief in a message, there is no message
+  before S2. With a brief written by `Bash`, the user approves each brief.
+- The lead also denies `Bash`. Then it cannot run the tests or `git` to
+  check the work.
+- A prompt only, with no tool limit for the lead.
+- The same team in several projects at the same time. This is a matter of
+  `agent-team start` (S2).
+- A command of agent-team that creates the tasks and the worktrees. It is
+  new CLI work that belongs with S2.
+- A work folder in the repository. Each repository then has to ignore it,
+  and a task across repositories has no one place.
+
+## Rationale
+
+The checks of Claude Code on 2026-12-11 (Claude Code 2.1.345 and its
+[permissions](https://code.claude.com/docs/en/permissions) and
+[memory](https://code.claude.com/docs/en/memory) docs) gave these facts:
+
+- Claude Code asks to trust a folder of `--add-dir` that the workspace
+  trust does not cover (2.1.326 or later). The work root is outside each
+  repository, so it goes into `trust_paths`, and the launch script creates
+  it first.
+- Claude Code matches file writes against `Edit(...)` rules only. An
+  `Edit` rule covers `Write` and `NotebookEdit`, and a `Write(path)` rule
+  does not match. So one `Edit` rule is enough.
+- An absolute path in a rule starts with `//`. `{{team.work_dir}}` starts
+  with `/`, so the rule is written `Edit(/{{team.work_dir}}/*/*.md)`. `*`
+  stays in one path segment, so the rule does not cover a file in
+  `worktrees/`.
+- `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` loads the `CLAUDE.md`
+  files of the added folders. The `.claude/rules/` files of a worktree do
+  not load from an added folder, so the git workflow tells each member to
+  read them.
+- A copy of a codegraph index fits a worktree of the same repository,
+  because the index stores no absolute path. `codegraph sync` then updates
+  it (codegraph 1.6.7). `codegraph serve` has a file watcher, but its help
+  does not say whether it covers a worktree that a call names with
+  `projectPath`, so the sync step stays.
+
+A lead that does not write code checks the work of others, and the user
+sees each edit outside the work folder. One work folder outside the
+repositories gives a task across repositories one place, and separate
+worktrees keep two tasks out of one checkout. The git rules in one fragment
+keep each member on the same workflow.
+
+## Related
+
+- [Team workflow](../30-team-workflow.md): the design.
+- [ADR 0001](0001-claude-isolation-for-team-members.md): the isolation of
+  each member and its launch environment.
+- [ADR 0002](0002-core-tools.md): the env of capabilities.
+- [ADR 0007](0007-core-developer-persona.md): the developer persona and the
+  coding workflow.
+- [ADR 0008](0008-provider-neutral-base-persona.md): the provider-neutral
+  `base` and the tool lists of the core personas.
+- [Configuration generator design](../20-config-generator.md), sections
+  7.2, 7.3, 9.1, 9.2 and 9.4.

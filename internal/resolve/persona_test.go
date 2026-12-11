@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -18,11 +19,6 @@ import (
 	"github.com/graphyard/agent-team/internal/schema"
 	corelib "github.com/graphyard/agent-team/library"
 )
-
-// claudeTools returns the tools value of the core claude persona.
-func claudeTools() map[string]any {
-	return map[string]any{"allow": []any{toolRead, toolGrep, toolGlob, toolSkill}, "deny": []any{toolAgent}}
-}
 
 func TestExtendsChainBaseFirst(t *testing.T) {
 	t.Parallel()
@@ -35,18 +31,23 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 		prompt      string
 	}{
 		{
-			lead, "core:personas/lead", model("opus", "high"), claudeTools(),
-			claudeOf(t, lead, "default", f.root) + "\n\n" + leadText + "\n",
+			lead, "core:personas/lead", model("opus", "high"),
+			workTools(team),
+			claudeOf(t, f, lead, "default") + "\n\n" + withWorkRoot(f, "default", personaText(t, leadPersona)) + "\n",
 		},
 		{
 			developer, "core:personas/developer", model("sonnet", "medium"),
-			map[string]any{"allow": []any{toolRead, toolGrep, toolGlob, toolSkill, "Edit", "Write"}, "deny": []any{}},
-			claudeOf(t, developer, "default", f.root) + "\n\n" + developerText + "\n\n" +
+			map[string]any{
+				keyAllow: []any{toolRead, toolGrep, toolGlob, toolSkill, toolEdit, toolWrite},
+				keyDeny:  []any{},
+			},
+			claudeOf(t, f, developer, "default") + "\n\n" + developerText + "\n\n" +
 				fragment(t, codingFragment) + "\n",
 		},
 		{
-			reviewer, "core:personas/reviewer", model("sonnet", "medium"), claudeTools(),
-			claudeOf(t, reviewer, "default", f.root) + "\n\n" + reviewerText + "\n",
+			reviewer, "core:personas/reviewer", model("sonnet", "medium"),
+			workTools(team),
+			claudeOf(t, f, reviewer, "default") + "\n\n" + personaText(t, reviewPersona) + "\n",
 		},
 	}
 	for _, tt := range tests {
@@ -70,6 +71,234 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 			}
 			if got := m.Sources[0].Path; got != basePersona {
 				t.Errorf("first source = %q, want the base persona", got)
+			}
+		})
+	}
+}
+
+// workRule returns the Edit rule of the core lead and reviewer for the work
+// root of team: the Markdown files at the top of each task folder.
+func workRule(team *resolve.Team) string {
+	return "Edit(/" + team.WorkRoot + "/*/*.md)"
+}
+
+// workTools returns the tools value of the core lead and reviewer personas:
+// the lists of the core claude persona plus [workRule].
+func workTools(team *resolve.Team) map[string]any {
+	return map[string]any{
+		keyAllow: []any{toolRead, toolGrep, toolGlob, toolSkill, workRule(team)},
+		keyDeny:  []any{toolAgent},
+	}
+}
+
+func TestCorePersonaTools(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, nil)
+	team := build(t, f, defaultTeam, "")
+	if !strings.HasPrefix(workRule(team), "Edit(//") {
+		t.Fatalf("rule %q does not start with Edit(//", workRule(team))
+	}
+	const explore = "mcp__codegraph__codegraph_explore"
+	tests := []struct {
+		member      string
+		allow, deny []string
+	}{
+		{lead, []string{workRule(team), toolGlob, toolGrep, toolRead, toolSkill, explore}, []string{toolAgent}},
+		{reviewer, []string{workRule(team), toolGlob, toolGrep, toolRead, toolSkill, explore}, []string{toolAgent}},
+		{developer, []string{toolEdit, toolGlob, toolGrep, toolRead, toolSkill, toolWrite, explore}, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.member, func(t *testing.T) {
+			t.Parallel()
+			m := member(t, team, tt.member)
+			tools := sub(t, m.Persona, "tools")
+			if got := effective(t, tools[keyAllow], m.Allow); !slices.Equal(got, tt.allow) {
+				t.Errorf("allow = %v, want %v", got, tt.allow)
+			}
+			if got := effective(t, tools[keyDeny], m.Deny); !slices.Equal(got, tt.deny) {
+				t.Errorf("deny = %v, want %v", got, tt.deny)
+			}
+		})
+	}
+}
+
+// effective returns the sorted union of the persona rules list and the
+// capability rules caps, as the Claude settings get them.
+func effective(t *testing.T, list any, caps []string) []string {
+	t.Helper()
+	items, ok := list.([]any)
+	if !ok {
+		t.Fatalf("rules = %v, want a list", list)
+	}
+	out := make([]string, 0, len(items)+len(caps))
+	for _, v := range items {
+		r, ok := v.(string)
+		if !ok {
+			t.Fatalf("rule = %v, want a string", v)
+		}
+		out = append(out, r)
+	}
+	out = append(out, caps...)
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+func TestBaseAddDirs(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, nil)
+	team := build(t, f, defaultTeam, "")
+	if team.WorkRoot == "" {
+		t.Fatal("WorkRoot is empty")
+	}
+	for _, name := range []string{developer, lead, reviewer} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got := member(t, team, name).Persona["add_dirs"]
+			if !reflect.DeepEqual(got, []any{team.WorkRoot}) {
+				t.Errorf("add_dirs = %v, want [%s]", got, team.WorkRoot)
+			}
+		})
+	}
+}
+
+// steps returns the numbers of the numbered list items of text, in order.
+func steps(text string) []string {
+	var out []string
+	for line := range strings.Lines(text) {
+		n, _, ok := strings.Cut(line, ". ")
+		if ok && n != "" && strings.Trim(n, "0123456789") == "" {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+func TestCorePromptText(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, text string
+		steps      []string // numbered steps, or nil for no check
+		contains   []string
+		absent     []string
+	}{
+		{
+			"coding workflow", fragment(t, codingFragment),
+			[]string{"1", "2", "3", "4", "5"},
+			[]string{"/simplify"},
+			[]string{"Commit", "push", "rebase"},
+		},
+		{
+			"lead", personaText(t, leadPersona),
+			[]string{"1", "2", "3", "4", "5"},
+			[]string{
+				"Do not write code", "brief-<member>.md", "`developer`", "`reviewer`",
+				reviewFile, "only when the user asks", "Clean up",
+			},
+			nil,
+		},
+		{
+			"reviewer", personaText(t, reviewPersona), nil,
+			[]string{reviewFile, "Do not change"},
+			nil,
+		},
+		{
+			"work folder", fragment(t, workFragment), nil,
+			[]string{
+				"{{team.work_dir}}", "brief-<member>.md", "report-<member>.md", reviewFile,
+				"log.md", "<repo name>/", "rules 2 and 9",
+			},
+			nil,
+		},
+		{
+			"git workflow", fragment(t, gitFragment), nil,
+			[]string{
+				"task/<task id>", "git fetch", "do not create or remove worktrees",
+				"main checkout", "One member at a time", "CLAUDE.md", ".claude/rules/",
+				"Do not use `git stash`", "WIP commit", "--no-verify", "secrets",
+				"amend", "fast-forward", "merge commit", "conflict", "never push",
+				"order", "log.md", "force-push", "git diff <default>...task/<task id>",
+				reviewFile, "git status", "git worktree remove", "git branch -d",
+				"git worktree prune", "rm -f", "rmdir", "git worktree list", "rule 8",
+			},
+			nil,
+		},
+		{
+			"code search", fragment(t, searchFragment), nil,
+			[]string{"projectPath", "cp -R", "codegraph sync <worktree>", "lock", "Read", "Grep"},
+			nil,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if tt.steps != nil && !slices.Equal(steps(tt.text), tt.steps) {
+				t.Errorf("steps = %v, want %v", steps(tt.text), tt.steps)
+			}
+			for _, w := range tt.contains {
+				if !strings.Contains(tt.text, w) {
+					t.Errorf("text has no %q", w)
+				}
+			}
+			for _, w := range tt.absent {
+				if strings.Contains(tt.text, w) {
+					t.Errorf("text has %q", w)
+				}
+			}
+		})
+	}
+}
+
+// TestCorePromptsForbidOnly makes sure that each core prompt names a
+// dangerous command only in a line that forbids it.
+func TestCorePromptsForbidOnly(t *testing.T) {
+	t.Parallel()
+	texts := map[string]string{
+		codingFragment: fragment(t, codingFragment), workFragment: fragment(t, workFragment),
+		gitFragment: fragment(t, gitFragment), searchFragment: fragment(t, searchFragment),
+		leadPersona: personaText(t, leadPersona), reviewPersona: personaText(t, reviewPersona),
+	}
+	danger := []string{"rm -rf", "git stash", "codegraph init", "codegraph unlock", "git branch -D", "--force"}
+	found := 0
+	for name, text := range texts {
+		for line := range strings.Lines(text) {
+			for _, d := range danger {
+				if !strings.Contains(line, d) {
+					continue
+				}
+				found++
+				if !forbids(line) {
+					t.Errorf("%s: %q names %q but does not forbid it", name, strings.TrimSpace(line), d)
+				}
+			}
+		}
+	}
+	if found == 0 {
+		t.Error("no line names a dangerous command; the check compared nothing")
+	}
+}
+
+// forbids reports whether line forbids what it names.
+func forbids(line string) bool {
+	l := strings.ToLower(line)
+	return strings.Contains(l, "not ") || strings.Contains(l, "never") || strings.Contains(l, "nobody")
+}
+
+func TestForbids(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		line string
+		want bool
+	}{
+		{"Run `rm -rf` on the folder.", false},
+		{"Never write `rm -rf`.", true},
+		{"Do not use `git stash`.", true},
+		{"Nobody runs `codegraph init`.", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.line, func(t *testing.T) {
+			t.Parallel()
+			if got := forbids(tt.line); got != tt.want {
+				t.Errorf("forbids(%q) = %v, want %v", tt.line, got, tt.want)
 			}
 		})
 	}
@@ -143,12 +372,13 @@ func TestPromptLayers(t *testing.T) {
 			"    with: {prompt: WITH}\n",
 	})
 	team := build(t, f, teamT, with("{prompt: SESSION}"))
-	want := claudeOf(t, lead, "t", f.root) + "\n\n" + leadText +
+	want := claudeOf(t, f, lead, "t") + "\n\n" + withWorkRoot(f, "t", personaText(t, leadPersona)) +
 		"\n\nPATCH\n\nWITH\n\nSESSION\n"
 	if got := member(t, team, lead).Prompt; got != want {
 		t.Errorf("Prompt = %q, want %q", got, want)
 	}
-	lower := claudeOf(t, lead, "default", f.root) + "\n\n" + leadText + "\n\nPATCH"
+	lower := claudeOf(t, f, lead, "default") + "\n\n" +
+		withWorkRoot(f, "default", personaText(t, leadPersona)) + "\n\nPATCH"
 	tests := []struct {
 		name, session, want string
 	}{
@@ -720,7 +950,8 @@ func TestPromptSourcesTwoMembersOnePersona(t *testing.T) {
 	want := []string{
 		libCore + ":" + basePersona, libCore + ":" + claudePersona,
 		libCore + ":personas/lead.yaml", libProject + ":" + teamTFile,
-		libCore + ":" + rulesFragment, libCore + ":" + searchFragment,
+		libCore + ":" + rulesFragment, libCore + ":" + workFragment,
+		libCore + ":" + gitFragment, libCore + ":" + searchFragment,
 		libCore + ":capabilities/plain-english.yaml", libCore + ":capabilities/tokeneconomizer.yaml",
 		libCore + ":capabilities/codegraph.yaml", // the core tools
 	}
@@ -762,7 +993,7 @@ func TestBasePersonaProviderNeutral(t *testing.T) {
 			t.Fatal(err)
 		}
 		keys := slices.Sorted(maps.Keys(doc))
-		if want := []string{"capabilities", "herdr", "prompt", "workdir"}; !slices.Equal(keys, want) {
+		if want := []string{"add_dirs", "capabilities", "herdr", "prompt", "workdir"}; !slices.Equal(keys, want) {
 			t.Errorf("base keys = %v, want %v", keys, want)
 		}
 	})

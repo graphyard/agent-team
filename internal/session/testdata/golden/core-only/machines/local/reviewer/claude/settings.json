@@ -10,6 +10,7 @@
   },
   "permissions": {
     "allow": [
+      "Edit(/$WORK/*/*.md)",
       "Glob",
       "Grep",
       "Read",

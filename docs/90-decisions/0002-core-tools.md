@@ -1,6 +1,6 @@
 # ADR 0002: Core tools
 
-- Status: Accepted; amended by [ADR 0003](0003-tool-sources.md) (plugin copies, updates, the codegraph command), [ADR 0008](0008-provider-neutral-base-persona.md) (the tool rules of capabilities)
+- Status: Accepted; amended by [ADR 0003](0003-tool-sources.md) (plugin copies, updates, the codegraph command), [ADR 0008](0008-provider-neutral-base-persona.md) (the tool rules of capabilities), [ADR 0010](0010-team-workflow.md) (the reserved env variables)
 - Date: 2026-12-09
 - Amends: [ADR 0001](0001-claude-isolation-for-team-members.md) (MCP servers
   of capabilities)

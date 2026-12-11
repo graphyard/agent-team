@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/project"
 	"github.com/graphyard/agent-team/internal/resolve"
@@ -22,8 +24,6 @@ const extCommit = "0123456789abcdef0123456789abcdef01234567"
 
 const (
 	baseText      = "You are %s on team %s. Work in %s."
-	leadText      = "You lead the team. Split the work, assign it to the other members, and check the results."
-	reviewerText  = "You review the work of the other members. Report each defect with a reason and a fix."
 	developerText = "You write the code for the tasks that the lead gives you."
 	claudeText    = "Use the `plain-english:simple-english` skill while you draft durable text."
 )
@@ -39,14 +39,41 @@ func fragment(t *testing.T, path string) string {
 	return strings.TrimRight(string(b), "\n")
 }
 
-// claudeOf returns the prompt text of the core claude persona for the member
-// name of team in root: the base text, the operating rules and the code
-// search text of the core base persona, then the text of the claude
-// persona, without the trailing newline.
-func claudeOf(t *testing.T, name, team, root string) string {
+// personaText returns the prompt text of the core persona file path, as
+// written, without the trailing newlines.
+func personaText(t *testing.T, path string) string {
 	t.Helper()
-	return fmt.Sprintf(baseText, name, team, root) + "\n\n" + fragment(t, rulesFragment) +
+	b, err := fs.ReadFile(corelib.FS, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var p struct {
+		Prompt string `yaml:"prompt"`
+	}
+	err = yaml.Unmarshal(b, &p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.TrimRight(p.Prompt, "\n")
+}
+
+// claudeOf returns the prompt text of the core claude persona for the member
+// name of team in the fixture f: the base text, the operating rules, the
+// work folder text, the git workflow and the code search text of the core
+// base persona, then the text of the claude persona, with the work root
+// filled in and without the trailing newline.
+func claudeOf(t *testing.T, f fixture, name, team string) string {
+	t.Helper()
+	text := fmt.Sprintf(baseText, name, team, f.root) + "\n\n" + fragment(t, rulesFragment) +
+		"\n\n" + fragment(t, workFragment) + "\n\n" + fragment(t, gitFragment) +
 		"\n\n" + fragment(t, searchFragment) + "\n\n" + claudeText
+	return withWorkRoot(f, team, text)
+}
+
+// withWorkRoot returns text with each {{team.work_dir}} replaced by the work
+// root of team in the fixture f.
+func withWorkRoot(f fixture, team, text string) string {
+	return strings.ReplaceAll(text, "{{team.work_dir}}", resolve.WorkRoot(f.env.DataDir, f.root, team))
 }
 
 // Names that the tests repeat.
@@ -65,12 +92,21 @@ const (
 	rulesFragment  = "fragments/operating-rules.md"
 	codingFragment = "fragments/claude-coding.md"
 	searchFragment = "fragments/codegraph.md"
+	workFragment   = "fragments/work-folder.md"
+	gitFragment    = "fragments/git-workflow.md"
+	leadPersona    = "personas/lead.yaml"
+	reviewPersona  = "personas/reviewer.yaml"
 	developer      = "developer"
 	toolRead       = "Read"
 	toolAgent      = "Agent"
 	toolGrep       = "Grep"
 	toolGlob       = "Glob"
 	toolSkill      = "Skill"
+	toolEdit       = "Edit"
+	toolWrite      = "Write"
+	keyAllow       = "allow"
+	keyDeny        = "deny"
+	reviewFile     = "review.md"
 	pairTeam       = "ext:teams/pair"
 	defaultTeam    = "core:teams/default"
 	changed        = "changed"

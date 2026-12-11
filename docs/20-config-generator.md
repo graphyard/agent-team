@@ -309,13 +309,22 @@ The core library has the personas `base`, `claude`, `lead`, `developer` and
 `reviewer`, and the default team has a member for each of the last three.
 Each core persona writes its prompt text in its own file. `base` is
 provider-neutral: it includes the operating rules
-(`fragments/operating-rules.md`) and the code search text
-(`fragments/codegraph.md`), and it sets no provider, model, permission mode
+(`fragments/operating-rules.md`), the work folder text
+(`fragments/work-folder.md`), the git workflow
+(`fragments/git-workflow.md`) and the code search text
+(`fragments/codegraph.md`), in this order. It sets
+`add_dirs: ["{{team.work_dir}}"]` and no provider, model, permission mode
 or tools. `claude` extends `base` and adds the Claude settings and tool
 lists ([ADR 0008](90-decisions/0008-provider-neutral-base-persona.md)).
 `lead`, `developer` and `reviewer` extend `claude`. `developer` also
 includes the coding workflow (`fragments/claude-coding.md`) and has its own
 tool lists ([ADR 0007](90-decisions/0007-core-developer-persona.md)).
+`lead` and `reviewer` allow the `claude` tools and one more rule,
+`Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
+each task folder. The lead prompt gives the delegation workflow, and the
+lead does not write code
+([team workflow](30-team-workflow.md#7-personas),
+[ADR 0010](90-decisions/0010-team-workflow.md)).
 A persona of another library that extends `core:personas/base` gets no
 provider, model, permission mode or tool lists from it. Extend
 `core:personas/claude` instead, or set these keys in the persona.
@@ -604,8 +613,9 @@ Rules:
   `{{source.<name>}}` as its path in the cache, also when the source is not
   in the cache yet. They do not fetch or prepare a source.
   Members may have different working folders. All of them go into
-  `trust_paths`. Creating git worktrees for members is the orchestrator's
-  job. *(Builder-check call.)*
+  `trust_paths`. The build creates no git worktree: the lead of a core team
+  creates the worktrees of each task with `git`
+  ([team workflow](30-team-workflow.md#6-fragments)). *(Builder-check call.)*
 - `{{include "path"}}` in a prompt expands before the variables are filled
   in, so a fragment can use variables. The included text loses its trailing
   newlines. The final prompt ends with one newline. A path starting with

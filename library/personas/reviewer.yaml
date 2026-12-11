@@ -1,3 +1,7 @@
 extends: claude
+tools:
+  allow: [Read, Grep, Glob, Skill, "Edit(/{{team.work_dir}}/*/*.md)"]
+  deny: [Agent]
 prompt: |
   You review the work of the other members. Report each defect with a reason and a fix.
+  Write your findings in `review.md` in the task folder. Do not change the files in a worktree.
