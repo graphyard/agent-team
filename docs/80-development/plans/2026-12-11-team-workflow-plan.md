@@ -27,10 +27,11 @@ sections 7.2, 7.3, 7.5, 9.1, 9.2.
   8 hex digits of the SHA-256 of the absolute path of the home project root.
 - The build does not create the work root; the launch script does
   (`mkdir -p`) before `exec claude`.
-- `lead` and `reviewer` allow `Write` and `Edit` only on
-  `{{team.work_dir}}/*/*.md`; a file under `worktrees/` is not covered.
-- `lead`: allow `Read`, `Grep`, `Glob`, `Skill` plus the two rules; deny
-  `Agent`. `reviewer`: the `claude` lists plus the two rules.
+- `lead` and `reviewer` get one rule, `Edit(/{{team.work_dir}}/*/*.md)`
+  (an `Edit` rule covers `Write`; no bare `Write`); a file under
+  `worktrees/` is not covered.
+- `lead`: allow `Read`, `Grep`, `Glob`, `Skill` plus the one rule; deny
+  `Agent`. `reviewer`: the `claude` lists plus the one rule.
 - `base` sets `add_dirs: ["{{team.work_dir}}"]`.
 - Task folder files: `brief-<member>.md`, `report-<member>.md`,
   `review.md`, `log.md`, `worktrees/<repo name>/`. Branch:
@@ -140,7 +141,7 @@ result that changes the design stops the plan for the owner.
     a different `<home id>`; a root with a space keeps the space.
   - `TestTeamWorkRootVariable`: a persona with
     `add_dirs: ["{{team.work_dir}}"]` and a tool rule
-    `Write({{team.work_dir}}/*/*.md)` resolves both to the value of
+    `Edit(/{{team.work_dir}}/*/*.md)` resolves both to the value of
     `WorkRoot`; `Team.WorkRoot` equals it; with `Env.DataDir == ""` the
     build fails and the error names `team.work_dir`.
 - [ ] **Step 2: Run them and see them fail** (`go test ./internal/library
@@ -220,11 +221,10 @@ result that changes the design stops the plan for the owner.
 
 - [ ] **Step 1: Write the failing tests.**
   - `TestCorePersonaTools` rows: `lead` allow
-    `[Edit(<rule path>), Glob, Grep, Read, Skill, Write(<rule path>),
+    `[Edit(<rule path>), Glob, Grep, Read, Skill,
     mcp__codegraph__codegraph_explore]`, deny `[Agent]`; `reviewer` the
-    `claude` lists plus the two rules; `developer` unchanged. `<rule path>`
-    is `{{team.work_dir}}/*/*.md` in the syntax from Task 1, after the
-    variable is filled.
+    `claude` lists plus the one rule; `developer` unchanged. `<rule path>`
+    is `/{{team.work_dir}}/*/*.md`, which fills to `//home/...`.
   - `TestBaseAddDirs`: each core member has the work root in `add_dirs`.
   - The prompt tests: `base` includes `work-folder.md` and
     `git-workflow.md` after the operating rules and before the code search
