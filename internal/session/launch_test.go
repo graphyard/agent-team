@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -73,24 +74,7 @@ func TestLaunchMakesWorkRoot(t *testing.T) {
 	})
 	t.Run("quote and space", func(t *testing.T) {
 		t.Parallel()
-		work := filepath.Join(t.TempDir(), "it's a dir", "x")
-		got, err := session.WriteLaunch("s1", "dev", work, out)
-		if err != nil {
-			t.Fatal(err)
-		}
-		script := filepath.Join(t.TempDir(), "launch")
-		err = os.WriteFile(script, got, 0o600)
-		if err != nil {
-			t.Fatal(err)
-		}
-		err = exec.CommandContext(t.Context(), "sh", "-n", script).Run() //nolint:gosec // script is a test file.
-		if err != nil {
-			t.Fatalf("sh -n: %v", err)
-		}
-		quoted := "'" + strings.ReplaceAll(work, "'", `'\''`) + "'"
-		if want := "mkdir -p -- " + quoted; strings.Split(string(got), "\n")[3] != want {
-			t.Errorf("script %q, want line %q", got, want)
-		}
+		checkQuotedMkdir(t, out)
 	})
 	t.Run("empty", func(t *testing.T) {
 		t.Parallel()
@@ -102,4 +86,42 @@ func TestLaunchMakesWorkRoot(t *testing.T) {
 			t.Errorf("script has mkdir: %q", got)
 		}
 	})
+}
+
+// checkQuotedMkdir checks that the mkdir line for a path with a quote and a
+// space is in order, is one word for sh, and creates that exact folder.
+func checkQuotedMkdir(t *testing.T, out *claude.Output) {
+	t.Helper()
+	work := filepath.Join(t.TempDir(), "it's a dir", "x")
+	got, err := session.WriteLaunch("s1", "dev", work, out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(t.TempDir(), "launch")
+	err = os.WriteFile(script, got, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = exec.CommandContext(t.Context(), "sh", "-n", script).Run() //nolint:gosec // script is a test file.
+	if err != nil {
+		t.Fatalf("sh -n: %v", err)
+	}
+	quoted := "'" + strings.ReplaceAll(work, "'", `'\''`) + "'"
+	want := "mkdir -p -- " + quoted
+	lines := strings.Split(string(got), "\n")
+	at := slices.Index(lines, want)
+	unset := slices.Index(lines, "unset XDG_CONFIG_HOME XDG_STATE_HOME")
+	export := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, "export ") })
+	if at < 0 || unset < 0 || export < 0 || unset > at || at > export {
+		t.Fatalf("script %q: want %q after unset and before the first export", got, want)
+	}
+	run := exec.CommandContext(t.Context(), "sh", "-c", want) //nolint:gosec // want quotes a test folder.
+	msg, err := run.CombinedOutput()
+	if err != nil {
+		t.Fatalf("sh: %v: %s", err, msg)
+	}
+	info, err := os.Stat(work)
+	if err != nil || !info.IsDir() {
+		t.Errorf("stat %q: %v, %v", work, info, err)
+	}
 }

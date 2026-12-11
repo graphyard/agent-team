@@ -211,7 +211,8 @@ func (*ConflictError) Unwrap() error { return ErrConflict }
 var ErrReservedEnv = errors.New("reserved env variable")
 
 // ReservedEnvError reports a capability env that sets DISABLE_AUTOUPDATER,
-// CLAUDE_CODE_DISABLE_AUTO_MEMORY or CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD. It matches [ErrReservedEnv].
+// CLAUDE_CODE_DISABLE_AUTO_MEMORY or
+// CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD. It matches [ErrReservedEnv].
 // A *ReservedEnvError is safe for concurrent reads.
 type ReservedEnvError struct {
 	Capability string // Capability is the capability name as written.
