@@ -114,7 +114,8 @@ func TestExpandIncludes(t *testing.T) {
 	}
 }
 
-func expandInline(t *testing.T) { //nolint:thelper // a subtest body, not a helper
+func expandInline(t *testing.T) {
+	t.Helper()
 	e := newIncludeEnv(t, map[string]string{fragX: "X\n"}, nil)
 	got, srcs, err := e.expand("A\n" + includeOf(fragX) + "\nB")
 	if err != nil || got != "A\nX\nB" {
@@ -125,7 +126,8 @@ func expandInline(t *testing.T) { //nolint:thelper // a subtest body, not a help
 	}
 }
 
-func expandPaths(t *testing.T) { //nolint:thelper // a subtest body, not a helper
+func expandPaths(t *testing.T) {
+	t.Helper()
 	e := newIncludeEnv(t, map[string]string{
 		"personas/loc.md": "loc", fragX: bareText, "../outside.md": "out",
 	}, map[string]string{"fragments/c.md": libCore})
@@ -160,7 +162,8 @@ func expandPaths(t *testing.T) { //nolint:thelper // a subtest body, not a helpe
 	})
 }
 
-func expandNested(t *testing.T) { //nolint:thelper // a subtest body, not a helper
+func expandNested(t *testing.T) {
+	t.Helper()
 	e := newIncludeEnv(t, map[string]string{
 		fragA:                "a[" + includeOf("./sub/b.md") + "]\n",
 		"fragments/sub/b.md": "b[" + includeOf("./c.md") + "]\n",
@@ -176,7 +179,8 @@ func expandNested(t *testing.T) { //nolint:thelper // a subtest body, not a help
 	}
 }
 
-func expandCycle(t *testing.T) { //nolint:thelper // a subtest body, not a helper
+func expandCycle(t *testing.T) {
+	t.Helper()
 	e := newIncludeEnv(t, map[string]string{
 		fragA: includeOf("./b.md"),
 		fragB: includeOf("./a.md"),
@@ -196,7 +200,8 @@ func expandCycle(t *testing.T) { //nolint:thelper // a subtest body, not a helpe
 	}
 }
 
-func expandMalformed(t *testing.T) { //nolint:thelper // a subtest body, not a helper
+func expandMalformed(t *testing.T) {
+	t.Helper()
 	e := newIncludeEnv(t, map[string]string{"a.md": "a"}, nil)
 	for _, text := range []string{`{{include x}}`, `{{include "a.md"`, `{{ include 'a.md' }}`} {
 		t.Run(text, func(t *testing.T) {
@@ -226,7 +231,8 @@ func expandMalformed(t *testing.T) { //nolint:thelper // a subtest body, not a h
 	}
 }
 
-func expandMalformedInFragment(t *testing.T) { //nolint:thelper // a subtest body, not a helper
+func expandMalformedInFragment(t *testing.T) {
+	t.Helper()
 	e := newIncludeEnv(t, map[string]string{"fragments/bad.md": "{{include x}}"}, nil)
 	_, _, err := e.expand(includeOf("fragments/bad.md"))
 	se, ok := errors.AsType[*resolve.IncludeSyntaxError](err)
@@ -235,7 +241,8 @@ func expandMalformedInFragment(t *testing.T) { //nolint:thelper // a subtest bod
 	}
 }
 
-func expandNewlines(t *testing.T) { //nolint:thelper // a subtest body, not a helper
+func expandNewlines(t *testing.T) {
+	t.Helper()
 	for _, frag := range []string{"", "\n", "\n\n\n", "\r\n", "\r\n\r\n"} {
 		t.Run(strings.NewReplacer("\r", "r", "\n", "n").Replace(frag), func(t *testing.T) {
 			t.Parallel()
@@ -248,7 +255,8 @@ func expandNewlines(t *testing.T) { //nolint:thelper // a subtest body, not a he
 	}
 }
 
-func expandRepeat(t *testing.T) { //nolint:thelper // a subtest body, not a helper
+func expandRepeat(t *testing.T) {
+	t.Helper()
 	e := newIncludeEnv(t, map[string]string{"f.md": "F\n"}, nil)
 	got, srcs, err := e.expand(includeOf("f.md") + "-" + includeOf("f.md"))
 	if err != nil || got != "F-F" || len(srcs) != 1 {
@@ -256,7 +264,8 @@ func expandRepeat(t *testing.T) { //nolint:thelper // a subtest body, not a help
 	}
 }
 
-func expandSession(t *testing.T) { //nolint:thelper // a subtest body, not a helper
+func expandSession(t *testing.T) {
+	t.Helper()
 	dir := t.TempDir()
 	writeInc(t, filepath.Join(dir, "notes", "x.md"), "x["+includeOf("y.md")+"]\n")
 	writeInc(t, filepath.Join(dir, "notes", "y.md"), "y\n")
@@ -269,7 +278,8 @@ func expandSession(t *testing.T) { //nolint:thelper // a subtest body, not a hel
 }
 
 // A file that no library holds is named by its absolute path.
-func expandOutsideName(t *testing.T) { //nolint:thelper // a subtest body, not a helper
+func expandOutsideName(t *testing.T) {
+	t.Helper()
 	dir := t.TempDir()
 	writeInc(t, filepath.Join(dir, "bad.md"), "{{include x}}")
 	e := newIncludeEnv(t, nil, nil)
@@ -282,7 +292,8 @@ func expandOutsideName(t *testing.T) { //nolint:thelper // a subtest body, not a
 }
 
 // An unterminated include ends at the end of its line.
-func expandUnterminatedLine(t *testing.T) { //nolint:thelper // a subtest body, not a helper
+func expandUnterminatedLine(t *testing.T) {
+	t.Helper()
 	e := newIncludeEnv(t, nil, nil)
 	_, _, err := e.expand("{{include \"a.md\"\nsecond line\n")
 	se, ok := errors.AsType[*resolve.IncludeSyntaxError](err)
@@ -292,7 +303,8 @@ func expandUnterminatedLine(t *testing.T) { //nolint:thelper // a subtest body, 
 }
 
 // The library of a fragment is the library that the qualified path names.
-func expandQualifiedNested(t *testing.T) { //nolint:thelper // a subtest body, not a helper
+func expandQualifiedNested(t *testing.T) {
+	t.Helper()
 	e := newIncludeEnv(t, nil, map[string]string{
 		fragX:            "x[" + includeOf("fragments/y.md") + "]\n",
 		"fragments/y.md": "core-y\n",
@@ -308,7 +320,8 @@ func expandQualifiedNested(t *testing.T) { //nolint:thelper // a subtest body, n
 	}
 }
 
-func expandSelfInclude(t *testing.T) { //nolint:thelper // a subtest body, not a helper
+func expandSelfInclude(t *testing.T) {
+	t.Helper()
 	e := newIncludeEnv(t, map[string]string{fragA: includeOf("./a.md")}, nil)
 	_, _, err := e.expandIn(e.lib, fragA, includeOf("./a.md"))
 	ce, ok := errors.AsType[*resolve.IncludeCycleError](err)
