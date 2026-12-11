@@ -82,12 +82,18 @@ func workRule(team *resolve.Team) string {
 	return "Edit(/" + team.WorkRoot + "/*/*.md)"
 }
 
+// claudeRule returns the deny rule of the core lead and reviewer for the
+// work root of team: each CLAUDE.md file in the work folder.
+func claudeRule(team *resolve.Team) string {
+	return "Edit(/" + team.WorkRoot + "/**/CLAUDE.md)"
+}
+
 // workTools returns the tools value of the core lead and reviewer personas:
-// the lists of the core claude persona plus [workRule].
+// the lists of the core claude persona plus [workRule] and [claudeRule].
 func workTools(team *resolve.Team) map[string]any {
 	return map[string]any{
 		keyAllow: []any{toolRead, toolGrep, toolGlob, toolSkill, workRule(team)},
-		keyDeny:  []any{toolAgent},
+		keyDeny:  []any{toolAgent, claudeRule(team)},
 	}
 }
 
@@ -103,8 +109,16 @@ func TestCorePersonaTools(t *testing.T) {
 		member      string
 		allow, deny []string
 	}{
-		{lead, []string{workRule(team), toolGlob, toolGrep, toolRead, toolSkill, explore}, []string{toolAgent}},
-		{reviewer, []string{workRule(team), toolGlob, toolGrep, toolRead, toolSkill, explore}, []string{toolAgent}},
+		{
+			lead,
+			[]string{workRule(team), toolGlob, toolGrep, toolRead, toolSkill, explore},
+			[]string{toolAgent, claudeRule(team)},
+		},
+		{
+			reviewer,
+			[]string{workRule(team), toolGlob, toolGrep, toolRead, toolSkill, explore},
+			[]string{toolAgent, claudeRule(team)},
+		},
 		{developer, []string{toolEdit, toolGlob, toolGrep, toolRead, toolSkill, toolWrite, explore}, nil},
 	}
 	for _, tt := range tests {
@@ -173,6 +187,27 @@ func steps(text string) []string {
 	return out
 }
 
+// gitWorkflowPhrases returns the phrases that the git workflow fragment
+// must contain.
+func gitWorkflowPhrases() []string {
+	return []string{
+		"task/<task id>", "The lead creates one worktree", "One member at a time", "CLAUDE.md", ".claude/rules/",
+		"Do not use `git stash`", "WIP commit", "--no-verify", "secrets", "amend", "fast-forward",
+		"merge commit", "conflict", "never push", "order", "log.md", "force-push", "`-2`", "--no-track",
+		"Members do not create or remove worktrees", "If the removal fails, ask the user",
+		"the reviewer runs `git fetch`, then\n`git diff <remote>/<default branch>...task/<task id>`",
+		"Run `git fetch`, then", "Use absolute paths",
+		"Do not stop a process that you\n   did not start", "run `rm -f` on each file by its absolute path",
+		reviewFile, "git status", "git worktree remove", "git branch -d", "git worktree prune", "rmdir",
+		"git worktree list", "rule 8", "commits its work on `task/<task id>`",
+		"rebase onto `<remote>/<default branch>`", "The lead works in the main checkout only",
+		"Run each command of the task in its worktree", "`git -C <worktree>`",
+		"`git log --oneline <remote>/<default branch>..task/<task id>`", "must print nothing",
+		"`ls {{team.work_dir}}/<task id>`", "`rm -f {{team.work_dir}}/<task id>/",
+		"`rmdir {{team.work_dir}}/<task id>/worktrees {{team.work_dir}}/<task id>`",
+	}
+}
+
 func TestCorePromptText(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -194,6 +229,8 @@ func TestCorePromptText(t *testing.T) {
 				"Do not write code", "brief-<member>.md", "`developer`", "`reviewer`",
 				reviewFile, "only when the user asks", "Clean up",
 				"tell it to commit its work on `task/<task id>`",
+				"This rule is about the `Edit` and `Write` tools\nand changes to code",
+				"The git and code search steps of the workflow are\nallowed",
 			},
 			nil,
 		},
@@ -208,23 +245,13 @@ func TestCorePromptText(t *testing.T) {
 				"{{team.work_dir}}", "brief-<member>.md", "report-<member>.md", reviewFile,
 				"log.md", "<repo name>/", "rules 2 and 9",
 				"If you are not the lead", "`reviewer` writes `review.md` instead",
+				"No member writes a `CLAUDE.md` file in the work folder",
 			},
 			nil,
 		},
 		{
 			"git workflow", fragment(t, gitFragment), nil,
-			[]string{
-				"task/<task id>", "The lead creates one worktree", "One member at a time", "CLAUDE.md", "rules/",
-				"Do not use `git stash`", "WIP commit", "--no-verify", "secrets", "amend", "fast-forward",
-				"merge commit", "conflict", "never push", "order", "log.md", "force-push", "`-2`", "--no-track",
-				"Members do not create or remove worktrees", "If the removal fails, ask the user",
-				"the reviewer runs `git fetch`, then\n`git diff <remote>/<default branch>...task/<task id>`",
-				"in `<remote>/<default branch>`\n   after a `git fetch`", "Run `ls` in the task folder",
-				"Do not stop a process that you\n   did not start", "run `rm -f` on each file by its name",
-				reviewFile, "git status", "git worktree remove", "git branch -d", "git worktree prune", "rmdir",
-				"git worktree list", "rule 8", "commits its work on `task/<task id>`",
-				"rebase onto `<remote>/<default branch>`", "The lead works in the main checkout only",
-			},
+			gitWorkflowPhrases(),
 			[]string{"<default>...", "stop the process first", "brief-*.md"},
 		},
 		{

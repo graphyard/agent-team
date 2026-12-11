@@ -19,7 +19,8 @@
     ],
     "defaultMode": "manual",
     "deny": [
-      "Agent"
+      "Agent",
+      "Edit(/$WORK/**/CLAUDE.md)"
     ]
   }
 }

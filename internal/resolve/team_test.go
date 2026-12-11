@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -518,6 +519,29 @@ func TestTeamWorkRootVariable(t *testing.T) {
 	checkErr(t, err, "team.work_dir")
 	if !errors.Is(err, resolve.ErrUnknownVariable) {
 		t.Errorf("err = %v, want ErrUnknownVariable", err)
+	}
+}
+
+func TestTeamWorkRootBadChar(t *testing.T) {
+	t.Parallel()
+	for _, c := range []string{"*", "?", "[", "]", "\\", ","} {
+		t.Run(c, func(t *testing.T) {
+			t.Parallel()
+			f := coreFixture(t, nil)
+			f.env.DataDir = "/d/a" + c + "b/agent-team"
+			_, err := f.env.Team(coreTeam, "", vars())
+			if !errors.Is(err, resolve.ErrWorkRootChar) {
+				t.Fatalf("err = %v, want ErrWorkRootChar", err)
+			}
+			var we *resolve.WorkRootCharError
+			if !errors.As(err, &we) || we.Dir != f.env.DataDir || we.Char != rune(c[0]) {
+				t.Fatalf("err = %#v, want a WorkRootCharError for %q", err, c)
+			}
+			want := fmt.Sprintf("data folder %s has the character %q, which a tool rule cannot hold", f.env.DataDir, c)
+			if err.Error() != want {
+				t.Errorf("err = %q, want %q", err, want)
+			}
+		})
 	}
 }
 

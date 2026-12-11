@@ -109,7 +109,9 @@ type memberState struct {
 // default_team of the project, or "core:teams/default". An unqualified ref
 // is in the project library, and a ref without a slash names a file in
 // teams/. A nil environment, project or library set returns an error that
-// matches [ErrNilArgument]. Errors of a member start with "member <name>:".
+// matches [ErrNilArgument]. A DataDir with a character that a tool rule
+// cannot hold returns a [*WorkRootCharError] that matches
+// [ErrWorkRootChar]. Errors of a member start with "member <name>:".
 // The result shares no data with e or other results. Safe for concurrent
 // use.
 func (e *Env) Team(ref, sessionFile string, v Vars) (*Team, error) {
@@ -191,6 +193,9 @@ func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, e
 		t.Machine = defaultMachine
 	}
 	if r.env.DataDir != "" {
+		if i := strings.IndexAny(r.env.DataDir, workRootBadChars); i >= 0 {
+			return nil, &WorkRootCharError{Dir: r.env.DataDir, Char: rune(r.env.DataDir[i])}
+		}
 		t.WorkRoot = WorkRoot(r.env.DataDir, r.env.Project.Root, t.Name)
 	}
 	t.Herdr = asMap(doc["herdr"])

@@ -6,12 +6,18 @@ package resolve
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 )
 
 // homeIDHexChars is the number of hex digits of the hash in a home id.
 const homeIDHexChars = 8
+
+// workRootBadChars are the characters that a data folder cannot have: glob
+// characters of a tool rule, and the comma that joins --allowed-tools.
+const workRootBadChars = "*?[]\\,"
 
 // WorkRoot returns the work root of team: "<dataDir>/work/<home id>/<team>".
 // The home id is the base name of root, "-", and the first 8 hex digits of
@@ -40,3 +46,28 @@ func safeName(name string) string {
 		return '_'
 	}, name)
 }
+
+// ErrWorkRootChar is the error when the data folder has a character that
+// a tool rule cannot hold. [*WorkRootCharError] matches it.
+var ErrWorkRootChar = errors.New("bad character in data folder")
+
+// WorkRootCharError is the error when the data folder Dir has the
+// character Char. The work root goes into the glob of an Edit rule and
+// into the comma-joined --allowed-tools, so "*", "?", "[", "]", "\" and
+// "," change the meaning of the rule. It matches [ErrWorkRootChar].
+// A *WorkRootCharError is safe for concurrent reads.
+type WorkRootCharError struct {
+	// Dir is the data folder.
+	Dir string
+	// Char is the first bad character of Dir.
+	Char rune
+}
+
+// Error returns "data folder <dir> has the character <char>, which a tool
+// rule cannot hold".
+func (e *WorkRootCharError) Error() string {
+	return fmt.Sprintf("data folder %s has the character %q, which a tool rule cannot hold", e.Dir, string(e.Char))
+}
+
+// Unwrap returns [ErrWorkRootChar].
+func (*WorkRootCharError) Unwrap() error { return ErrWorkRootChar }
