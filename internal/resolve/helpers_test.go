@@ -117,6 +117,7 @@ func newFixture(t *testing.T, files map[string]string) fixture {
 	}
 	p := &project.Project{Root: root, Dir: dir, Libraries: []project.LibSpec{{Name: libExt}}}
 	env := resolve.NewEnv(p, &project.Lock{}, set)
+	env.DataDir = filepath.Join(t.TempDir(), "agent-team")
 	// The folders of the core sources; resolution does not read them.
 	env.Sources = map[string]string{ //nolint:gosec // G101: source names and paths, not credentials
 		"plain-english": "/cache/sources/plain-english", "tokeneconomizer": "/cache/sources/tokeneconomizer",

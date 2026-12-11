@@ -84,6 +84,9 @@ type Team struct {
 	Name string
 	// Machine is the machine of the team; "local" when the team names none.
 	Machine string
+	// WorkRoot is the work folder of the team ([WorkRoot]); empty when
+	// Env.DataDir is empty.
+	WorkRoot string
 	// Herdr holds the merged team herdr settings, or nil.
 	Herdr map[string]any
 	// Members holds the members sorted by name.
@@ -187,6 +190,9 @@ func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, e
 	if t.Machine == "" {
 		t.Machine = defaultMachine
 	}
+	if r.env.DataDir != "" {
+		t.WorkRoot = WorkRoot(r.env.DataDir, r.env.Project.Root, t.Name)
+	}
 	t.Herdr = asMap(doc["herdr"])
 	for _, name := range slices.Sorted(maps.Keys(members)) {
 		st, ok := members[name]
@@ -278,6 +284,9 @@ func (r *resolver) member(t *Team, name string, st *memberState, v Vars) (*Membe
 		"persona.name":   name,
 		"repo.path":      r.env.Project.Root,
 		"machine":        t.Machine,
+	}
+	if r.env.DataDir != "" {
+		vals["team.work_dir"] = t.WorkRoot
 	}
 	for name, dir := range r.env.Sources {
 		vals[sourcePrefix+name] = dir

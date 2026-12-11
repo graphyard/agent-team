@@ -42,6 +42,23 @@ func CacheDir() (string, error) {
 	return filepath.Join(d, "agent-team"), nil
 }
 
+// DataDir returns the agent-team data folder: $XDG_DATA_HOME plus
+// "agent-team". It uses "<home>/.local/share" when XDG_DATA_HOME is empty or
+// not absolute. It reads the environment; no other function of this package
+// does. It returns an error when the system has no home folder. Safe for
+// concurrent use.
+func DataDir() (string, error) {
+	d := os.Getenv("XDG_DATA_HOME")
+	if d == "" || !filepath.IsAbs(d) {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", fmt.Errorf("find data folder: %w", err)
+		}
+		d = filepath.Join(home, ".local", "share")
+	}
+	return filepath.Join(d, "agent-team"), nil
+}
+
 // CoreHash returns [HashOf] of the embedded core library. It returns an error
 // when an embedded file cannot be read. Safe for concurrent use.
 func CoreHash() (string, error) {
