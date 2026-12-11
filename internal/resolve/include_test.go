@@ -102,6 +102,9 @@ func TestExpandIncludes(t *testing.T) {
 		{"repeat", expandRepeat},
 		{"session", expandSession},
 		{"outside-name", expandOutsideName},
+		{"unterminated-line", expandUnterminatedLine},
+		{"qualified-nested", expandQualifiedNested},
+		{"self-include", expandSelfInclude},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -111,8 +114,7 @@ func TestExpandIncludes(t *testing.T) {
 	}
 }
 
-func expandInline(t *testing.T) {
-	t.Helper()
+func expandInline(t *testing.T) { //nolint:thelper // a subtest body, not a helper
 	e := newIncludeEnv(t, map[string]string{fragX: "X\n"}, nil)
 	got, srcs, err := e.expand("A\n" + includeOf(fragX) + "\nB")
 	if err != nil || got != "A\nX\nB" {
@@ -123,8 +125,7 @@ func expandInline(t *testing.T) {
 	}
 }
 
-func expandPaths(t *testing.T) {
-	t.Helper()
+func expandPaths(t *testing.T) { //nolint:thelper // a subtest body, not a helper
 	e := newIncludeEnv(t, map[string]string{
 		"personas/loc.md": "loc", fragX: bareText, "../outside.md": "out",
 	}, map[string]string{"fragments/c.md": libCore})
@@ -159,8 +160,7 @@ func expandPaths(t *testing.T) {
 	})
 }
 
-func expandNested(t *testing.T) {
-	t.Helper()
+func expandNested(t *testing.T) { //nolint:thelper // a subtest body, not a helper
 	e := newIncludeEnv(t, map[string]string{
 		fragA:                "a[" + includeOf("./sub/b.md") + "]\n",
 		"fragments/sub/b.md": "b[" + includeOf("./c.md") + "]\n",
@@ -176,8 +176,7 @@ func expandNested(t *testing.T) {
 	}
 }
 
-func expandCycle(t *testing.T) {
-	t.Helper()
+func expandCycle(t *testing.T) { //nolint:thelper // a subtest body, not a helper
 	e := newIncludeEnv(t, map[string]string{
 		fragA: includeOf("./b.md"),
 		fragB: includeOf("./a.md"),
@@ -197,8 +196,7 @@ func expandCycle(t *testing.T) {
 	}
 }
 
-func expandMalformed(t *testing.T) {
-	t.Helper()
+func expandMalformed(t *testing.T) { //nolint:thelper // a subtest body, not a helper
 	e := newIncludeEnv(t, map[string]string{"a.md": "a"}, nil)
 	for _, text := range []string{`{{include x}}`, `{{include "a.md"`, `{{ include 'a.md' }}`} {
 		t.Run(text, func(t *testing.T) {
@@ -228,8 +226,7 @@ func expandMalformed(t *testing.T) {
 	}
 }
 
-func expandMalformedInFragment(t *testing.T) {
-	t.Helper()
+func expandMalformedInFragment(t *testing.T) { //nolint:thelper // a subtest body, not a helper
 	e := newIncludeEnv(t, map[string]string{"fragments/bad.md": "{{include x}}"}, nil)
 	_, _, err := e.expand(includeOf("fragments/bad.md"))
 	se, ok := errors.AsType[*resolve.IncludeSyntaxError](err)
@@ -238,10 +235,9 @@ func expandMalformedInFragment(t *testing.T) {
 	}
 }
 
-func expandNewlines(t *testing.T) {
-	t.Helper()
-	for _, frag := range []string{"", "\n", "\n\n\n"} {
-		t.Run(strings.ReplaceAll(frag, "\n", "n"), func(t *testing.T) {
+func expandNewlines(t *testing.T) { //nolint:thelper // a subtest body, not a helper
+	for _, frag := range []string{"", "\n", "\n\n\n", "\r\n", "\r\n\r\n"} {
+		t.Run(strings.NewReplacer("\r", "r", "\n", "n").Replace(frag), func(t *testing.T) {
 			t.Parallel()
 			e := newIncludeEnv(t, map[string]string{"f.md": "F" + frag}, nil)
 			got, _, err := e.expand("A\n\n" + includeOf("f.md") + "\n\nB")
@@ -252,8 +248,7 @@ func expandNewlines(t *testing.T) {
 	}
 }
 
-func expandRepeat(t *testing.T) {
-	t.Helper()
+func expandRepeat(t *testing.T) { //nolint:thelper // a subtest body, not a helper
 	e := newIncludeEnv(t, map[string]string{"f.md": "F\n"}, nil)
 	got, srcs, err := e.expand(includeOf("f.md") + "-" + includeOf("f.md"))
 	if err != nil || got != "F-F" || len(srcs) != 1 {
@@ -261,8 +256,7 @@ func expandRepeat(t *testing.T) {
 	}
 }
 
-func expandSession(t *testing.T) {
-	t.Helper()
+func expandSession(t *testing.T) { //nolint:thelper // a subtest body, not a helper
 	dir := t.TempDir()
 	writeInc(t, filepath.Join(dir, "notes", "x.md"), "x["+includeOf("y.md")+"]\n")
 	writeInc(t, filepath.Join(dir, "notes", "y.md"), "y\n")
@@ -275,8 +269,7 @@ func expandSession(t *testing.T) {
 }
 
 // A file that no library holds is named by its absolute path.
-func expandOutsideName(t *testing.T) {
-	t.Helper()
+func expandOutsideName(t *testing.T) { //nolint:thelper // a subtest body, not a helper
 	dir := t.TempDir()
 	writeInc(t, filepath.Join(dir, "bad.md"), "{{include x}}")
 	e := newIncludeEnv(t, nil, nil)
@@ -285,5 +278,42 @@ func expandOutsideName(t *testing.T) {
 	se, ok := errors.AsType[*resolve.IncludeSyntaxError](err)
 	if !ok || se.File != filepath.Join(dir, "bad.md") {
 		t.Fatalf("err = %v, want the absolute file name", err)
+	}
+}
+
+// An unterminated include ends at the end of its line.
+func expandUnterminatedLine(t *testing.T) { //nolint:thelper // a subtest body, not a helper
+	e := newIncludeEnv(t, nil, nil)
+	_, _, err := e.expand("{{include \"a.md\"\nsecond line\n")
+	se, ok := errors.AsType[*resolve.IncludeSyntaxError](err)
+	if !ok || se.Text != `{{include "a.md"` {
+		t.Fatalf("err = %v, want a syntax error with the first-line text", err)
+	}
+}
+
+// The library of a fragment is the library that the qualified path names.
+func expandQualifiedNested(t *testing.T) { //nolint:thelper // a subtest body, not a helper
+	e := newIncludeEnv(t, nil, map[string]string{
+		fragX:            "x[" + includeOf("fragments/y.md") + "]\n",
+		"fragments/y.md": "core-y\n",
+	})
+	e.lib.Root = t.TempDir() // a library without fragments/y.md
+	writeInc(t, filepath.Join(e.lib.Root, "fragments", "y.md"), "lib-y\n")
+	got, srcs, err := e.expand(includeOf(libCore + ":" + fragX))
+	if err != nil || got != "x[core-y]" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	if len(srcs) != 2 || srcs[1].Library != libCore {
+		t.Fatalf("sources = %+v", srcs)
+	}
+}
+
+func expandSelfInclude(t *testing.T) { //nolint:thelper // a subtest body, not a helper
+	e := newIncludeEnv(t, map[string]string{fragA: includeOf("./a.md")}, nil)
+	_, _, err := e.expandIn(e.lib, fragA, includeOf("./a.md"))
+	ce, ok := errors.AsType[*resolve.IncludeCycleError](err)
+	want := []string{"lib:" + fragA, "lib:" + fragA}
+	if !ok || !reflect.DeepEqual(ce.Chain, want) {
+		t.Fatalf("err = %v, want chain %v", err, want)
 	}
 }

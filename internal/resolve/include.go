@@ -58,13 +58,13 @@ func (*IncludeSyntaxError) Unwrap() error { return ErrIncludeSyntax }
 
 var (
 	// includeCandidate finds each text that starts like an include.
-	includeCandidate = regexp.MustCompile(`\{\{\s*include\b[^}]*\}?\}?`)
+	includeCandidate = regexp.MustCompile(`\{\{\s*include\b[^}\n]*\}?\}?`)
 	// includeStrict matches a valid include and captures its path.
 	includeStrict = regexp.MustCompile(`^\{\{\s*include\s+"([^"\n]+)"\s*\}\}$`)
 )
 
 // expand replaces each {{include "path"}} in text with the content of the
-// fragment, expanded in turn, without its trailing newlines. dir is the
+// fragment, expanded in turn, without its trailing newlines ("\n" and "\r"). dir is the
 // folder of the file that holds text and lib is the library of that file; a
 // nil lib marks a file outside the libraries. chain holds the absolute paths
 // of the files that are being expanded, the file that holds text last. It
@@ -105,7 +105,7 @@ func (r *resolver) expand(text, dir string, lib *library.Library, chain []string
 		if err != nil {
 			return "", nil, err
 		}
-		out = append(out, text[last:loc[0]], strings.TrimRight(body, "\n"))
+		out = append(out, text[last:loc[0]], strings.TrimRight(body, "\r\n"))
 		last = loc[1]
 		srcs = append(srcs, src)
 		srcs = append(srcs, sub...)

@@ -162,6 +162,13 @@ func TestIncludeFile(t *testing.T) {
 			}
 		})
 	}
+	t.Run("outside", func(t *testing.T) {
+		t.Parallel()
+		got, lib, err := library.IncludeFile("../../x.md", pers, a, set)
+		if _, ok := errors.AsType[*library.OutsideError](err); !ok || got != "" || lib != nil {
+			t.Fatalf("got %q, %v, %v", got, lib, err)
+		}
+	})
 	t.Run("error", func(t *testing.T) {
 		t.Parallel()
 		got, lib, err := library.IncludeFile("./none.md", pers, a, set)
