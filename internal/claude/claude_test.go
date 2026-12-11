@@ -40,6 +40,7 @@ const (
 	persona   = "persona"
 	envUpdate = "DISABLE_AUTOUPDATER"
 	envMemory = "CLAUDE_CODE_DISABLE_AUTO_MEMORY"
+	envAddDir = "CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD"
 	envPrune  = "PRUNE"
 	pluginDir = "--plugin-dir"
 )
@@ -188,7 +189,7 @@ func TestCapabilityOutputs(t *testing.T) {
 	}
 	wantEnv := map[string]string{
 		"MINE": "p", envShared: persona, "CAP": capPath,
-		envUpdate: "1", envMemory: "1",
+		envUpdate: "1", envMemory: "1", envAddDir: "1",
 	}
 	if !maps.Equal(out.Env, wantEnv) {
 		t.Errorf("env = %v, want %v", out.Env, wantEnv)
@@ -254,7 +255,8 @@ func TestEffectiveEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 	const want = `{"capabilities":[],"tools":{"allow":[],"deny":[]},` +
-		`"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1","DISABLE_AUTOUPDATER":"1"},"mcp_servers":{}}`
+		`"env":{"CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD":"1","CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1",` +
+		`"DISABLE_AUTOUPDATER":"1"},"mcp_servers":{}}`
 	if string(got) != want {
 		t.Errorf("effective = %s, want %s", got, want)
 	}
@@ -283,7 +285,7 @@ func TestCoreEnvWins(t *testing.T) {
 	}
 	want := map[string]string{
 		envShared: persona, envPrune: "off", "HOME_DIR": "/state",
-		envUpdate: "1", envMemory: "1",
+		envUpdate: "1", envMemory: "1", envAddDir: "1",
 	}
 	if !maps.Equal(out.Env, want) || !maps.Equal(out.Effective.Env, want) {
 		t.Errorf("env = %v, effective env = %v, want %v", out.Env, out.Effective.Env, want)
@@ -326,7 +328,7 @@ func TestPluginFolders(t *testing.T) {
 
 func TestEnvForced(t *testing.T) {
 	t.Parallel()
-	for _, key := range []string{envUpdate, envMemory} {
+	for _, key := range []string{envUpdate, envMemory, envAddDir} {
 		t.Run(key, func(t *testing.T) {
 			t.Parallel()
 			m := full()

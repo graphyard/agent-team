@@ -46,6 +46,7 @@ const (
 	maxBuild  = 200 * time.Millisecond
 	rootMark  = "$ROOT"
 	cacheMark = "$CACHE"
+	workMark  = "$WORK"
 	coreMark  = "sha256:<core>"
 	fiveTeam  = "five"
 	pluginRun = "plugins/review/scripts/run.sh"
@@ -99,7 +100,15 @@ func open(tb testing.TB, p *project.Project, cache string) *resolve.Env {
 	if err != nil {
 		tb.Fatal(err)
 	}
+	// A known data folder keeps the work root off the real one.
+	env.DataDir = tb.TempDir()
 	return env
+}
+
+// workReplace maps the work root of the default team of env to workMark.
+func workReplace(env *resolve.Env, replace map[string]string) map[string]string {
+	replace[resolve.WorkRoot(env.DataDir, env.Project.Root, "default")] = workMark
+	return replace
 }
 
 func writeFile(tb testing.TB, path, content string) {
@@ -138,7 +147,7 @@ func TestGoldenCoreOnly(t *testing.T) {
 		t.Fatalf("dir = %s, want %s", dir, want)
 	}
 	checkState(t, dir)
-	replace := coreReplace(t, env, map[string]string{root: rootMark, cache: cacheMark})
+	replace := workReplace(env, coreReplace(t, env, map[string]string{root: rootMark, cache: cacheMark}))
 	plugins := pluginDirs(t, env, dir, "")
 	checkOutputs(t, dir, plugins, replace)
 	checkPluginHashes(t, dir, plugins)
@@ -168,10 +177,13 @@ func TestGoldenSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	env.DataDir = t.TempDir()
 	dir := build(t, env, session.Options{ID: goldenID, Now: fixedNow})
 	// The core declares the URLs of the test repository and server, so its
 	// hash changes from run to run.
-	replace := map[string]string{root: rootMark, cache: cacheMark, res.Lock.Core.ContentHash: coreMark}
+	replace := workReplace(env, map[string]string{
+		root: rootMark, cache: cacheMark, res.Lock.Core.ContentHash: coreMark,
+	})
 	plugins := pluginDirs(t, env, dir, "")
 	if want := []string{"machines/local/plugins/source/tool"}; !slices.Equal(plugins, want) {
 		t.Fatalf("plugins = %v, want %v", plugins, want)
@@ -271,12 +283,12 @@ func TestGoldenLayered(t *testing.T) {
 	if err != nil || info.Mode().Perm() != execPerm {
 		t.Errorf("copied plugin file: %v, %v; want mode %v", info, err, fs.FileMode(execPerm))
 	}
-	replace := coreReplace(t, env, map[string]string{
+	replace := workReplace(env, coreReplace(t, env, map[string]string{
 		root:                               rootMark,
 		cache:                              cacheMark,
 		strings.TrimPrefix(url, "file://"): "$GIT",
 		key:                                "$KEY",
-	})
+	}))
 	plugins := pluginDirs(t, env, dir, filepath.Join(root, "session.yaml"))
 	checkOutputs(t, dir, plugins, replace)
 	checkPluginHashes(t, dir, plugins)
@@ -1128,6 +1140,46 @@ func TestModelRequiredAfterMerge(t *testing.T) {
 				t.Errorf("err = %v, want the persona and %q", err, tt.want)
 			}
 			checkOnly(t, p)
+		})
+	}
+}
+
+// manifestTrust is the part of manifest.json that TestTrustPathsHoldWorkRoot
+// reads.
+type manifestTrust struct {
+	TrustPaths []string `json:"trust_paths"`
+}
+
+// TestTrustPathsHoldWorkRoot checks that trust_paths holds the work root of
+// the team, and holds none when the data folder is unknown.
+func TestTrustPathsHoldWorkRoot(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		empty bool
+	}{{"data folder", false}, {"no data folder", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			root := t.TempDir()
+			p := newProject(t, root, nil, nil)
+			env := open(t, p, t.TempDir())
+			work := resolve.WorkRoot(env.DataDir, env.Project.Root, "default")
+			if tc.empty {
+				env.DataDir = ""
+			}
+			dir := build(t, env, session.Options{ID: "trust", Now: fixedNow})
+			data, err := os.ReadFile(filepath.Join(dir, "manifest.json")) //nolint:gosec // dir is a test folder.
+			if err != nil {
+				t.Fatal(err)
+			}
+			var m manifestTrust
+			err = json.Unmarshal(data, &m)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := slices.Contains(m.TrustPaths, work); got == tc.empty {
+				t.Errorf("trust_paths = %q, holds %q: %v", m.TrustPaths, work, got)
+			}
 		})
 	}
 }

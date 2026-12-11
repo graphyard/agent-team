@@ -215,7 +215,7 @@ func pluginCopies(plugins []resolve.Plugin) (map[string]string, error) {
 }
 
 // launchEnv returns the launch variables: capEnv, then personaEnv, which
-// wins over it, then coreEnv, which wins over both, then the two fixed
+// wins over it, then coreEnv, which wins over both, then the three fixed
 // variables.
 func launchEnv(capEnv, personaEnv, coreEnv map[string]string) map[string]string {
 	out := maps.Clone(capEnv)
@@ -226,6 +226,7 @@ func launchEnv(capEnv, personaEnv, coreEnv map[string]string) map[string]string 
 	maps.Copy(out, coreEnv)
 	out["DISABLE_AUTOUPDATER"] = "1"
 	out["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
+	out["CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD"] = "1"
 	return out
 }
 

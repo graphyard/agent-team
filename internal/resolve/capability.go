@@ -210,8 +210,8 @@ func (*ConflictError) Unwrap() error { return ErrConflict }
 // sets a variable that the build fixes.
 var ErrReservedEnv = errors.New("reserved env variable")
 
-// ReservedEnvError reports a capability env that sets DISABLE_AUTOUPDATER or
-// CLAUDE_CODE_DISABLE_AUTO_MEMORY. It matches [ErrReservedEnv].
+// ReservedEnvError reports a capability env that sets DISABLE_AUTOUPDATER,
+// CLAUDE_CODE_DISABLE_AUTO_MEMORY or CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD. It matches [ErrReservedEnv].
 // A *ReservedEnvError is safe for concurrent reads.
 type ReservedEnvError struct {
 	Capability string // Capability is the capability name as written.
@@ -229,7 +229,9 @@ func (*ReservedEnvError) Unwrap() error { return ErrReservedEnv }
 // reservedEnv returns the launch variables that the build fixes (design
 // section 9.1).
 func reservedEnv() []string {
-	return []string{"DISABLE_AUTOUPDATER", "CLAUDE_CODE_DISABLE_AUTO_MEMORY"}
+	return []string{
+		"DISABLE_AUTOUPDATER", "CLAUDE_CODE_DISABLE_AUTO_MEMORY", "CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD",
+	}
 }
 
 // The capability keys that make a capability valid without a mapping for the
