@@ -21,45 +21,59 @@ import (
 const extCommit = "0123456789abcdef0123456789abcdef01234567"
 
 const (
-	baseText     = "You are %s on team %s. Work in %s."
-	leadText     = "You lead the team. Split the work, assign it to the other members, and check the results."
-	reviewerText = "You review the work of the other members. Report each defect with a reason and a fix."
+	baseText      = "You are %s on team %s. Work in %s."
+	leadText      = "You lead the team. Split the work, assign it to the other members, and check the results."
+	reviewerText  = "You review the work of the other members. Report each defect with a reason and a fix."
+	developerText = "You write the code for the tasks that the lead gives you."
 )
 
-// baseOf returns the prompt text of the core base persona for the member
-// name of team in root: the base text and the operating rules of the core
-// library, without the trailing newline.
-func baseOf(t *testing.T, name, team, root string) string {
+// fragment returns the content of the core fragment path, without the
+// trailing newlines.
+func fragment(t *testing.T, path string) string {
 	t.Helper()
-	rules, err := fs.ReadFile(corelib.FS, rulesFragment)
+	b, err := fs.ReadFile(corelib.FS, path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return fmt.Sprintf(baseText, name, team, root) + "\n\n" + strings.TrimRight(string(rules), "\n")
+	return strings.TrimRight(string(b), "\n")
+}
+
+// baseOf returns the prompt text of the core base persona for the member
+// name of team in root: the base text, the operating rules and the code
+// search text of the core library, without the trailing newline.
+func baseOf(t *testing.T, name, team, root string) string {
+	t.Helper()
+	return fmt.Sprintf(baseText, name, team, root) + "\n\n" + fragment(t, rulesFragment) +
+		"\n\n" + fragment(t, searchFragment)
 }
 
 // Names that the tests repeat.
 const (
-	lead          = "lead"
-	reviewer      = "reviewer"
-	libCore       = "core"
-	libExt        = "ext"
-	libProject    = "project"
-	teamT         = "project:teams/t"
-	teamTFile     = "teams/t.yaml"
-	teamPatchFile = "teams/p.yaml"
-	patchFile     = "personas/p.yaml"
-	patchRef      = "project:personas/p.yaml"
-	extraFragment = "fragments/extra.md"
-	rulesFragment = "fragments/operating-rules.md"
-	toolRead      = "Read"
-	toolAgent     = "Agent"
-	pairTeam      = "ext:teams/pair"
-	defaultTeam   = "core:teams/default"
-	changed       = "changed"
-	soloPersona   = "personas/x.yaml"
-	basePersona   = "personas/base.yaml"
-	soloTeamBody  = "name: t\nmembers:\n  solo: {persona: x}\n"
+	lead           = "lead"
+	reviewer       = "reviewer"
+	libCore        = "core"
+	libExt         = "ext"
+	libProject     = "project"
+	teamT          = "project:teams/t"
+	teamTFile      = "teams/t.yaml"
+	teamPatchFile  = "teams/p.yaml"
+	patchFile      = "personas/p.yaml"
+	patchRef       = "project:personas/p.yaml"
+	extraFragment  = "fragments/extra.md"
+	rulesFragment  = "fragments/operating-rules.md"
+	codingFragment = "fragments/claude-coding.md"
+	searchFragment = "fragments/codegraph.md"
+	developer      = "developer"
+	toolRead       = "Read"
+	toolAgent      = "Agent"
+	toolGrep       = "Grep"
+	toolGlob       = "Glob"
+	pairTeam       = "ext:teams/pair"
+	defaultTeam    = "core:teams/default"
+	changed        = "changed"
+	soloPersona    = "personas/x.yaml"
+	basePersona    = "personas/base.yaml"
+	soloTeamBody   = "name: t\nmembers:\n  solo: {persona: x}\n"
 )
 
 // fixture is a project with the core library, the fixture library ext and

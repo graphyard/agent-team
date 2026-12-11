@@ -299,11 +299,15 @@ vocabulary *(builder-check call)*:
 A second provider adds a mapping table. Rules it cannot express are a
 build error for that provider, never silently dropped.
 
-The core library has the personas `base`, `lead` and `reviewer`. Each core
-persona writes its prompt text in its own file. `base` includes the
-operating rules, `fragments/operating-rules.md`, so each persona that
-extends `base` gives them to its member. A core persona that does not
-extend `base` has no operating rules. *(Owner, 2026-12-11.)*
+The core library has the personas `base`, `lead`, `developer` and
+`reviewer`, and the default team has a member for each of the last three.
+Each core persona writes its prompt text in its own file. `base` includes
+the operating rules (`fragments/operating-rules.md`) and the code search
+text (`fragments/codegraph.md`), so each persona that extends `base` gives
+them to its member. A core persona that does not extend `base` has neither.
+`developer` also includes the coding workflow
+(`fragments/claude-coding.md`) and has its own tool lists
+([ADR 0007](90-decisions/0007-core-developer-persona.md)).
 
 ### 7.4 Team
 

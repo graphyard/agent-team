@@ -1,6 +1,20 @@
 {
   "members": [
     {
+      "name": "developer",
+      "args": [
+        "--name",
+        "developer",
+        "--cwd",
+        "$ROOT",
+        "--label",
+        "team=default",
+        "--label",
+        "role=developer",
+        "developer"
+      ]
+    },
+    {
       "name": "lead",
       "args": [
         "--name",
