@@ -52,7 +52,8 @@ How the lead is kept from writing code:
    check the work.
 3. Prompt only. Rejected: no limit outside the prompt.
 
-A deny rule of Claude Code wins over each allow rule *(from memory)*, so the
+A deny rule of Claude Code wins over each allow rule (the order is deny, ask, allow, and the first match decides;
+[permissions](https://code.claude.com/docs/en/permissions)), so the
 lead could not write its briefs with option 1 as is. Of the three ways out,
 the owner chose A:
 
@@ -105,7 +106,8 @@ The work root of a team is:
   across repos has one place.
 - The build does not create the work root. The launch wrapper of each
   member creates it (`mkdir -p`) before it starts the agent, because
-  `--add-dir` needs a folder that exists *(to be verified)*.
+  a folder that `--add-dir` gives should exist (the Claude Code docs do not say
+  what happens when it does not).
 
 Each task has a folder in the work root:
 
@@ -195,8 +197,10 @@ updates it to the files of the worktree.
   worktree, so that the search sees the task branch, not the main
   checkout.
 - After a member changes files, it runs `codegraph sync <worktree>` before
-  its next search. *(To be verified: whether the codegraph server keeps a
-  worktree index current by itself; then this step goes away.)*
+  its next search. `codegraph serve --help` lists a file watcher that
+  syncs the index by itself, and `--no-watch` turns it off. The help does not say
+  whether the watcher covers a worktree that a call names with `projectPath`.
+  So the step stays; it costs little (checked with codegraph 1.6.7).
 - The copy is made while no codegraph process writes the index of the main
   checkout. If `sync` reports a lock, the member stops and reports; it does
   not run `codegraph unlock`.
@@ -236,10 +240,10 @@ user says so.
 ## 7. Personas
 
 - `base` sets `add_dirs: ["{{team.work_dir}}"]`, so each member can reach
-  every task folder and worktree without a new trust prompt. Claude asks to
-  trust only the working folder of the start (section 4 of the
-  [configuration generator](20-config-generator.md)) *(to be verified for
-  folders that `--add-dir` gives)*. Lists replace, so a persona that sets
+  every task folder and worktree and `trust_paths` lists the same folder (section 7). In an interactive
+  session, `--add-dir` asks to trust a folder that the workspace trust does not
+  cover ([permissions](https://code.claude.com/docs/en/permissions#working-directories), Claude Code 2.1.326 or
+  later). The work root is outside each repo, so it is not covered. Lists replace, so a persona that sets
   its own `add_dirs` must keep this entry.
 - `lead` gives its own tool lists: allow `Read`, `Grep`, `Glob`, `Skill`,
   and `Write` and `Edit` limited to `{{team.work_dir}}/*/*.md`, the
@@ -265,17 +269,24 @@ user says so.
 - `developer` does not change: it allows `Write` and `Edit` already.
 
 The launch wrapper of each member sets the Claude setting that loads the
-`CLAUDE.md` files of the `--add-dir` folders *(from memory; to be verified,
-with its name)*. The fragment rule to read the rules of the repo stays,
+`CLAUDE.md` files of the `--add-dir` folders: it exports
+`CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`
+([permissions](https://code.claude.com/docs/en/permissions#additional-directories-grant-file-access-not-configuration),
+[memory](https://code.claude.com/docs/en/memory)). The fragment rule to read the rules of the repo stays,
 because the `.claude/rules/` of a worktree do not load from an added folder.
 
-If a folder that `--add-dir` gives needs trust, the work root goes into the
+A folder that `--add-dir` gives needs trust, so the work root goes into the
 `trust_paths` of the manifest. The launch wrapper creates the work root
 before the agent starts, so it exists when the trust is given.
 *(Builder call.)*
 
-The exact rule syntax for a path outside the project (for example a `//`
-prefix for an absolute path) is to be verified *(from memory)*. The build fills
+An absolute path in a `Write` or `Edit` rule starts with `//`, for example
+`Edit(//tmp/scratch.txt)`; a single `/` anchors at the settings source. Claude
+Code matches file writes against `Edit(...)` rules, and an `Edit` rule covers
+`Write` and `NotebookEdit` ([permissions](https://code.claude.com/docs/en/permissions#read-and-edit)). The rules use
+gitignore patterns: `*` stays inside one path segment and `**` crosses
+directories, so `//<work root>/*/*.md` does not cover a file in a worktree. An allow rule with a path pre-approves a tool only in the working folders,
+so the work root must come in with `--add-dir`. The build fills
 variables in the whole persona, tool rules and `add_dirs` included, and
 checks only the name part of a tool rule. Only the variable
 `team.work_dir` is new; a test proves it in a tool rule and in `add_dirs`.
