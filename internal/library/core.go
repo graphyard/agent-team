@@ -32,8 +32,9 @@ const (
 )
 
 // CacheDir returns the agent-team cache folder: the user cache folder plus
-// "agent-team". It reads the environment; no other function of this package
-// does. It returns an error when the system has no user cache folder. Safe for concurrent use.
+// "agent-team". It reads the environment, as [DataDir] does; no other
+// function of this package does. It returns an error when the system has no
+// user cache folder. Safe for concurrent use.
 func CacheDir() (string, error) {
 	d, err := os.UserCacheDir()
 	if err != nil {
@@ -44,9 +45,9 @@ func CacheDir() (string, error) {
 
 // DataDir returns the agent-team data folder: $XDG_DATA_HOME plus
 // "agent-team". It uses "<home>/.local/share" when XDG_DATA_HOME is empty or
-// not absolute. It reads the environment; no other function of this package
-// does. It returns an error when the system has no home folder. Safe for
-// concurrent use.
+// not absolute. It reads the environment, as [CacheDir] does; no other
+// function of this package does. It returns an error when the system has no
+// home folder. Safe for concurrent use.
 func DataDir() (string, error) {
 	d := os.Getenv("XDG_DATA_HOME")
 	if d == "" || !filepath.IsAbs(d) {

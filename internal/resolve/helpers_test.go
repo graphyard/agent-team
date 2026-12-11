@@ -153,7 +153,7 @@ func newFixture(t *testing.T, files map[string]string) fixture {
 	}
 	p := &project.Project{Root: root, Dir: dir, Libraries: []project.LibSpec{{Name: libExt}}}
 	env := resolve.NewEnv(p, &project.Lock{}, set)
-	env.DataDir = filepath.Join(t.TempDir(), "agent-team")
+	env.DataDir = tempDataDir(t)
 	// The folders of the core sources; resolution does not read them.
 	env.Sources = map[string]string{ //nolint:gosec // G101: source names and paths, not credentials
 		"plain-english": "/cache/sources/plain-english", "tokeneconomizer": "/cache/sources/tokeneconomizer",
@@ -251,4 +251,11 @@ func checkErr(t *testing.T, err error, want string) {
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("err = %v, want %q", err, want)
 	}
+}
+
+// tempDataDir returns a new data folder, which keeps the work root off the
+// real one.
+func tempDataDir(tb testing.TB) string {
+	tb.Helper()
+	return filepath.Join(tb.TempDir(), "agent-team")
 }

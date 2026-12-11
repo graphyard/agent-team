@@ -16,7 +16,6 @@ repository can use pull requests or merge commits.
   later names, in the order that you add them.
 - A task across repositories uses the same branch name, `task/<task id>`,
   in each repository.
-- Members do not create or remove worktrees. Only the lead does.
 - Members other than the lead work only in the worktrees of their brief.
   They do not write in the main checkout of a repository.
 - The lead works in the main checkout only to fetch, to add and remove

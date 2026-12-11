@@ -90,7 +90,7 @@ type Effective struct {
 	// Tools holds the tool rules as passed to Claude Code.
 	Tools Tools `json:"tools" yaml:"tools"`
 	// Env holds each variable that the launch script exports, including
-	// DISABLE_AUTOUPDATER and CLAUDE_CODE_DISABLE_AUTO_MEMORY.
+	// the variables that [resolve.FixedEnv] returns.
 	Env map[string]string `json:"env" yaml:"env"`
 	// MCPServers holds the MCP servers of claude/mcp.json by name.
 	MCPServers map[string]resolve.MCPServer `json:"mcp_servers" yaml:"mcp_servers"`
@@ -109,7 +109,7 @@ type Tools struct {
 // deny lists are the persona lists joined with m.Allow and m.Deny, sorted,
 // without repeats. MCP is the JSON of m.MCPServers. Env is m.Env, then the
 // persona env, which wins over it, then m.CoreEnv, which wins over both,
-// then DISABLE_AUTOUPDATER=1 and CLAUDE_CODE_DISABLE_AUTO_MEMORY=1. Each
+// then the variables that [resolve.FixedEnv] returns. Each
 // --plugin-dir names a plugin copy in the machine folder, the parent of
 // memberDir. A nil m is treated as an empty member. Map returns a
 // [*PluginCollisionError] when two plugin folders of m share a base name,
@@ -215,8 +215,8 @@ func pluginCopies(plugins []resolve.Plugin) (map[string]string, error) {
 }
 
 // launchEnv returns the launch variables: capEnv, then personaEnv, which
-// wins over it, then coreEnv, which wins over both, then the three fixed
-// variables.
+// wins over it, then coreEnv, which wins over both, then the variables that
+// [resolve.FixedEnv] returns.
 func launchEnv(capEnv, personaEnv, coreEnv map[string]string) map[string]string {
 	out := maps.Clone(capEnv)
 	if out == nil {
@@ -224,9 +224,7 @@ func launchEnv(capEnv, personaEnv, coreEnv map[string]string) map[string]string 
 	}
 	maps.Copy(out, personaEnv)
 	maps.Copy(out, coreEnv)
-	out["DISABLE_AUTOUPDATER"] = "1"
-	out["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
-	out["CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD"] = "1"
+	maps.Copy(out, resolve.FixedEnv())
 	return out
 }
 

@@ -100,15 +100,15 @@ func open(tb testing.TB, p *project.Project, cache string) *resolve.Env {
 	if err != nil {
 		tb.Fatal(err)
 	}
-	// A known data folder keeps the work root off the real one.
-	env.DataDir = tb.TempDir()
+	useTempData(tb, env)
 	return env
 }
 
-// workReplace maps the work root of the default team of env to workMark.
-func workReplace(env *resolve.Env, replace map[string]string) map[string]string {
-	replace[resolve.WorkRoot(env.DataDir, env.Project.Root, "default")] = workMark
-	return replace
+// useTempData gives env a known data folder, which keeps the work root off
+// the real one.
+func useTempData(tb testing.TB, env *resolve.Env) {
+	tb.Helper()
+	env.DataDir = tb.TempDir()
 }
 
 func writeFile(tb testing.TB, path, content string) {
@@ -147,7 +147,7 @@ func TestGoldenCoreOnly(t *testing.T) {
 		t.Fatalf("dir = %s, want %s", dir, want)
 	}
 	checkState(t, dir)
-	replace := workReplace(env, coreReplace(t, env, map[string]string{root: rootMark, cache: cacheMark}))
+	replace := coreReplace(t, env, map[string]string{root: rootMark, cache: cacheMark})
 	plugins := pluginDirs(t, env, dir, "")
 	checkOutputs(t, dir, plugins, replace)
 	checkPluginHashes(t, dir, plugins)
@@ -177,13 +177,11 @@ func TestGoldenSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	env.DataDir = t.TempDir()
+	useTempData(t, env)
 	dir := build(t, env, session.Options{ID: goldenID, Now: fixedNow})
 	// The core declares the URLs of the test repository and server, so its
 	// hash changes from run to run.
-	replace := workReplace(env, map[string]string{
-		root: rootMark, cache: cacheMark, res.Lock.Core.ContentHash: coreMark,
-	})
+	replace := coreReplace(t, env, map[string]string{root: rootMark, cache: cacheMark})
 	plugins := pluginDirs(t, env, dir, "")
 	if want := []string{"machines/local/plugins/source/tool"}; !slices.Equal(plugins, want) {
 		t.Fatalf("plugins = %v, want %v", plugins, want)
@@ -283,12 +281,12 @@ func TestGoldenLayered(t *testing.T) {
 	if err != nil || info.Mode().Perm() != execPerm {
 		t.Errorf("copied plugin file: %v, %v; want mode %v", info, err, fs.FileMode(execPerm))
 	}
-	replace := workReplace(env, coreReplace(t, env, map[string]string{
+	replace := coreReplace(t, env, map[string]string{
 		root:                               rootMark,
 		cache:                              cacheMark,
 		strings.TrimPrefix(url, "file://"): "$GIT",
 		key:                                "$KEY",
-	}))
+	})
 	plugins := pluginDirs(t, env, dir, filepath.Join(root, "session.yaml"))
 	checkOutputs(t, dir, plugins, replace)
 	checkPluginHashes(t, dir, plugins)
@@ -297,9 +295,11 @@ func TestGoldenLayered(t *testing.T) {
 	testutil.AssertGoldenTree(t, filepath.Join("testdata", "golden", "layered"), dir, replace)
 }
 
-// coreReplace adds to replace the content hash of the core of env and the
-// name of its cache folder. The fixture core of [testutil.FixtureCore]
-// declares the URLs of local fixtures, so both change from run to run.
+// coreReplace adds to replace the content hash of the core of env, the
+// name of its cache folder and the work root of the default team. The
+// fixture core of [testutil.FixtureCore] declares the URLs of local
+// fixtures, and the data folder is new for each test, so all three change
+// from run to run.
 func coreReplace(tb testing.TB, env *resolve.Env, replace map[string]string) map[string]string {
 	tb.Helper()
 	core, err := env.Libs.Get("core")
@@ -308,6 +308,7 @@ func coreReplace(tb testing.TB, env *resolve.Env, replace map[string]string) map
 	}
 	replace[env.Lock.Core.ContentHash] = coreMark
 	replace[filepath.Base(core.Root)] = "<core>"
+	replace[resolve.WorkRoot(env.DataDir, env.Project.Root, "default")] = workMark
 	return replace
 }
 

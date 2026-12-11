@@ -315,8 +315,8 @@ provider-neutral: it includes the operating rules
 (`fragments/codegraph.md`), in this order. It sets
 `add_dirs: ["{{team.work_dir}}"]` and no provider, model, permission mode
 or tools. Lists replace, so a persona that sets its own `add_dirs` replaces
-this list and must keep `{{team.work_dir}}` in it. `claude` extends `base` and adds the Claude settings and tool
-lists ([ADR 0008](90-decisions/0008-provider-neutral-base-persona.md)).
+this list and must keep `{{team.work_dir}}` in it. `claude` extends `base`
+and adds the Claude settings and tool lists ([ADR 0008](90-decisions/0008-provider-neutral-base-persona.md)).
 `lead`, `developer` and `reviewer` extend `claude`. `developer` also
 includes the coding workflow (`fragments/claude-coding.md`) and has its own
 tool lists ([ADR 0007](90-decisions/0007-core-developer-persona.md)).

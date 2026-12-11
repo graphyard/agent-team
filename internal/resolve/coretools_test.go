@@ -63,7 +63,7 @@ func coreFixture(t *testing.T, files map[string]string) fixture {
 	}
 	p := &project.Project{Root: root, Dir: dir}
 	env := resolve.NewEnv(p, &project.Lock{}, set)
-	env.DataDir = filepath.Join(t.TempDir(), "agent-team")
+	env.DataDir = tempDataDir(t)
 	return fixture{env: env, root: root, dir: dir}
 }
 

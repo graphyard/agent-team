@@ -285,7 +285,7 @@ func (r *resolver) member(t *Team, name string, st *memberState, v Vars) (*Membe
 		"repo.path":      r.env.Project.Root,
 		"machine":        t.Machine,
 	}
-	if r.env.DataDir != "" {
+	if t.WorkRoot != "" {
 		vals["team.work_dir"] = t.WorkRoot
 	}
 	for name, dir := range r.env.Sources {
