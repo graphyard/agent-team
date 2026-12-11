@@ -13,4 +13,5 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0001 | Claude isolation for team members | [ADR 0001](0001-claude-isolation-for-team-members.md) | Accepted; amended by [ADR 0002](0002-core-tools.md) |
 | 0002 | Core tools | [ADR 0002](0002-core-tools.md) | Accepted; amended by [ADR 0003](0003-tool-sources.md) |
 | 0003 | Tool sources | [ADR 0003](0003-tool-sources.md) | Accepted |
-| 0004 | Inline prompts | [ADR 0004](0004-inline-prompts.md) | Accepted |
+| 0004 | Inline prompts | [ADR 0004](0004-inline-prompts.md) | Accepted; amended by [ADR 0005](0005-inline-prompt-follow-ups.md) |
+| 0005 | Inline prompt follow-ups | [ADR 0005](0005-inline-prompt-follow-ups.md) | Accepted |

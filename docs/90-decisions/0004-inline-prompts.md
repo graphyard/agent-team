@@ -1,6 +1,6 @@
 # ADR 0004: Inline prompts
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0005](0005-inline-prompt-follow-ups.md) (the error for a list prompt)
 - Date: 2026-12-10
 
 ## Decision

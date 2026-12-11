@@ -309,7 +309,7 @@ func (r *resolver) read(abs string, lib *library.Library, kind schema.Kind) (*la
 		}
 	}
 	if hasPromptList(kind, doc) {
-		return nil, &PromptListError{File: display}
+		return nil, &PromptListError{File: display, Library: extensionName(lib)}
 	}
 	err = schema.Validate(kind, display, doc)
 	if err != nil {
@@ -318,6 +318,15 @@ func (r *resolver) read(abs string, lib *library.Library, kind schema.Kind) (*la
 	f := &layerFile{abs: abs, display: display, lib: lib, doc: asMap(doc), src: src}
 	r.files[abs] = f
 	return f, nil
+}
+
+// extensionName returns the name of lib when it is an extension library,
+// else "". A nil lib marks the session file.
+func extensionName(lib *library.Library) string {
+	if lib == nil || lib.Name == projectLib || lib.Name == coreLib {
+		return ""
+	}
+	return lib.Name
 }
 
 // hasPromptList reports whether doc, which is of kind, has a prompt that is
@@ -380,7 +389,7 @@ func (r *resolver) source(abs string, lib *library.Library, data []byte) Source 
 		switch {
 		case lib.Commit != "":
 			s.Version = lib.Commit
-		case lib.Name == "core":
+		case lib.Name == coreLib:
 			s.Version = lib.Version
 		default: // project files have no version
 		}

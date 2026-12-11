@@ -546,7 +546,10 @@ Rules:
   a layer sets `prompt_mode: replace`. `prompt: ""` adds nothing. A layer
   cannot insert text in the middle of a lower prompt. A `prompt:` list is a
   build error: `<file>: prompt is a list; write one text, for example:`
-  followed by an example with an include.
+  followed by an example with an include. In a file of an extension
+  library, the error says instead that the library uses the old list form,
+  and to run `update` or to ask its owner to convert it
+  ([ADR 0005](90-decisions/0005-inline-prompt-follow-ups.md)).
 - `{{...}}` variables are filled in after merging. The set is fixed:
   `session.id`, `team.name`, `persona.name` (the instance name),
   `repo.path` (the project root: the folder that holds `.agent-team/`),

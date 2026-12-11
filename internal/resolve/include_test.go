@@ -350,17 +350,16 @@ func expandNestedPathError(t *testing.T) {
 		fragA: "A " + includeOf("./missing.md") + "\n",
 		fragB: "B " + includeOf("../../../outside.md") + "\n",
 	}, nil)
-	tests := []struct{ name, frag, want string }{
-		{"missing", fragA, "lib:" + fragA + ": ./missing.md"},
-		{"outside", fragB, "lib:" + fragB + ": "},
+	_, _, err := e.expand(includeOf("lib:" + fragA))
+	if err == nil || !strings.HasPrefix(err.Error(), "lib:"+fragA+": ./missing.md") {
+		t.Errorf("missing: err = %v, want the prefix %q", err, "lib:"+fragA+": ./missing.md")
 	}
-	for _, tt := range tests {
-		_, _, err := e.expand(includeOf("lib:" + tt.frag))
-		if err == nil || !strings.HasPrefix(err.Error(), tt.want) {
-			t.Errorf("%s: err = %v, want the prefix %q", tt.name, err, tt.want)
-		}
+	_, _, err = e.expand(includeOf("lib:" + fragB))
+	want := "lib:" + fragB + ": ../../../outside.md: outside library lib"
+	if !errors.Is(err, library.ErrOutsideLibrary) || err.Error() != want {
+		t.Errorf("outside: err = %v, want %q", err, want)
 	}
-	_, _, err := e.expand(includeOf("./none.md"))
+	_, _, err = e.expand(includeOf("./none.md"))
 	if err == nil || !strings.HasPrefix(err.Error(), layerName+": ./none.md") {
 		t.Errorf("layer: err = %v, want the prefix %q", err, layerName)
 	}

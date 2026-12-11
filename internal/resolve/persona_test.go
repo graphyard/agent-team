@@ -168,16 +168,22 @@ func TestPromptListRejected(t *testing.T) {
 		teamTFile: "name: t\nmembers:\n  lead:\n    persona: core:personas/lead\n    with: {" + list + "}\n",
 	})
 	sf := session(t, with("{"+list+"}"))
+	extFile := "ext:personas/oldlist.yaml"
+	extSF := session(t, "members:\n  old: {persona: \"ext:personas/oldlist\"}\n")
+	extMsg := extFile + ": prompt is a list; library ext uses the old list form." +
+		" Run update to move it to a newer version, or ask its owner to convert it"
 	tests := []struct {
 		name string
 		f    fixture
 		ref  string
 		sf   string
 		file string
+		lib  string
 	}{
-		{"project patch", patched, "", "", patchRef},
-		{"team with", teamWith, teamT, "", "project:" + teamTFile},
-		{"session with", f, teamT, sf, sf},
+		{"project patch", patched, "", "", patchRef, ""},
+		{"team with", teamWith, teamT, "", "project:" + teamTFile, ""},
+		{"session with", f, teamT, sf, sf, ""},
+		{"extension library", f, "", extSF, extFile, libExt},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -187,13 +193,17 @@ func TestPromptListRejected(t *testing.T) {
 				t.Fatalf("err = %v, want ErrPromptList", err)
 			}
 			pe, ok := errors.AsType[*resolve.PromptListError](err)
-			if !ok || pe.File != tt.file {
-				t.Fatalf("PromptListError = %+v, want file %q", pe, tt.file)
+			if !ok || pe.File != tt.file || pe.Library != tt.lib {
+				t.Fatalf("PromptListError = %+v, want file %q, library %q", pe, tt.file, tt.lib)
 			}
-			if got := pe.Error(); got != msg(tt.file) {
-				t.Errorf("message = %q, want %q", got, msg(tt.file))
+			want := msg(tt.file)
+			if tt.lib != "" {
+				want = extMsg
 			}
-			checkErr(t, err, msg(tt.file))
+			if got := pe.Error(); got != want {
+				t.Errorf("message = %q, want %q", got, want)
+			}
+			checkErr(t, err, want)
 		})
 	}
 }
