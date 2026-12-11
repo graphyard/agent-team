@@ -29,8 +29,12 @@ together on a task. The design is in the
   writes `review.md` but no file in a worktree. Neither persona lists a
   bare `Write` or `Edit`. `developer` does not change.
 - A team has one work root outside each repository:
-  `<data home>/agent-team/work/<home id>/<team name>/`. The new persona
-  variable `{{team.work_dir}}` is its absolute path. Each task has a
+  `<data home>/agent-team/work/<home id>/<team name>/`. The home id is the
+  name of the project folder, with each character outside `[A-Za-z0-9._-]`
+  replaced by `_`, then `-` and 8 hex digits of the SHA-256 of the project
+  path. The replacement keeps glob characters such as `[`, `*` and `?` out
+  of the `Edit` rule. The new persona variable `{{team.work_dir}}` is its
+  absolute path. Each task has a
   folder in the work root with its briefs, reports, review, log and
   `worktrees/<repo name>/`. One run of a team can work on several
   repositories: each repository of a task gets a worktree on the branch

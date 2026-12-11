@@ -384,13 +384,24 @@ func TestDataDir(t *testing.T) {
 		t.Skip("no home folder")
 	}
 	fallback := filepath.Join(home, ".local", "share", "agent-team")
-	for _, tt := range []struct{ name, xdg, want string }{
-		{"set", "/x", "/x/agent-team"},
-		{"unset", "", fallback},
-		{"relative", "rel/path", fallback},
+	for _, tt := range []struct {
+		name, xdg, want string
+		unset           bool
+	}{
+		{"set", "/x", "/x/agent-team", false},
+		{"empty", "", fallback, false},
+		{"unset", "", fallback, true},
+		{"relative", "rel/path", fallback, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
+			// t.Setenv first, so that the test restores the variable.
 			t.Setenv("XDG_DATA_HOME", tt.xdg)
+			if tt.unset {
+				err := os.Unsetenv("XDG_DATA_HOME")
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
 			got, err := library.DataDir()
 			if err != nil || got != tt.want {
 				t.Fatalf("got %q, %v; want %q", got, err, tt.want)

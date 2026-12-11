@@ -1,4 +1,4 @@
-You are developer on team default. Work in $ROOT.
+You are developer on team default. You start in $ROOT, the main checkout of the home project.
 
 ## Iron Operating Rules
 
@@ -64,6 +64,7 @@ repository can use pull requests or merge commits.
   later names, in the order that you add them.
 - A task across repositories uses the same branch name, `task/<task id>`,
   in each repository.
+- Members do not create or remove worktrees.
 - Members other than the lead work only in the worktrees of their brief.
   They do not write in the main checkout of a repository.
 - The lead works in the main checkout only to fetch, to add and remove
@@ -108,9 +109,11 @@ To put work aside, make a WIP commit.
 
 ### Review
 
-The reviewer runs `git diff <default>...task/<task id>` in each worktree.
-It writes its findings, its verdict and the commits that it reviewed in
-`review.md`. The reviewer does not commit.
+In each worktree, the reviewer runs `git fetch`, then
+`git diff <remote>/<default branch>...task/<task id>`. Do not use the local
+default branch as the base, because it can be behind its remote. The
+reviewer writes its findings, its verdict and the commits that it
+reviewed in `review.md`. The reviewer does not commit.
 
 ### Cleanup
 
@@ -119,17 +122,19 @@ task ends: after the work is landed, or when the user stops the task. Do
 steps 1 to 4 in each repository of the task. Then do step 5 one time.
 
 1. Make sure that the worktree is clean. `git status` must show no change.
-   Each commit of `task/<task id>` must be in the default branch, or the
-   user said to drop them. If not, stop and ask the user.
+   Each commit of `task/<task id>` must be in `<remote>/<default branch>`
+   after a `git fetch`, or the user said to drop them. If not, stop and
+   ask the user.
 2. Run `git worktree remove <path>`. The `.codegraph/` index is an ignored
-   file, so it does not stop the removal. If a codegraph process holds the
-   worktree, stop the process first, or ask the user.
+   file, so it does not stop the removal. Do not stop a process that you
+   did not start. If the removal fails, ask the user.
 3. Run `git branch -d task/<task id>`. This command refuses a branch that
    is not merged. Do not use `git branch -D` unless the user asks.
 4. Run `git worktree prune` in the repository.
-5. In the task folder, run `rm -f` on the file names: `brief-*.md`,
-   `report-*.md`, `review.md` and `log.md`. Then remove the empty folders
-   with `rmdir`: first `worktrees/`, then the task folder.
+5. Run `ls` in the task folder. Then run `rm -f` on each file by its name,
+   for example `rm -f brief-developer.md report-developer.md review.md log.md`.
+   Then remove the empty folders with `rmdir`: first `worktrees/`, then the
+   task folder.
    Never use `rm -rf` (rule 1). If `rmdir` fails, a file is left.
    Report it and ask the user.
 
