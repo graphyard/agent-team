@@ -574,13 +574,14 @@ Rules:
   in, so a fragment can use variables. The included text loses its trailing
   newlines. The final prompt ends with one newline. A path starting with
   `./` or `../` is relative to the file that has the include. A bare path
-  (`fragments/x.md`) is relative to that file's library root. A qualified path (`core:fragments/x.md`) is relative to the
-  named library's root. Library files may not reach outside their library.
-  A session file's root is its own folder. An include in a fragment follows
-  the same rules, relative to the fragment, in the library of the fragment
-  (or the named library for a qualified path). An include cycle is a build
-  error that names the chain: `include cycle: <a> -> <b> -> <a>`. Text that
-  starts like an include and is not one is a build error:
+  (`fragments/x.md`) is relative to that file's library root. A qualified
+  path (`core:fragments/x.md`) is relative to the named library's root.
+  Library files may not reach outside their library. A session file's root
+  is its own folder. An include in a fragment follows the same rules,
+  relative to the fragment, in the library of the fragment (or the named
+  library for a qualified path). An include cycle is a build error that
+  names the chain: `include cycle: <a> -> <b> -> <a>`. Text that starts like
+  an include and is not one is a build error:
   `<file>: malformed include <text>; write {{include "path"}}`. See
   [ADR 0004](90-decisions/0004-inline-prompts.md).
 - A reference without a library (`persona:`, `extends:`) is in the library
