@@ -20,6 +20,7 @@
     "defaultMode": "manual",
     "deny": [
       "Agent",
+      "Edit(/$WORK/**/CLAUDE.local.md)",
       "Edit(/$WORK/**/CLAUDE.md)"
     ]
   }

@@ -322,8 +322,9 @@ includes the coding workflow (`fragments/claude-coding.md`) and has its own
 tool lists ([ADR 0007](90-decisions/0007-core-developer-persona.md)).
 `lead` and `reviewer` allow the `claude` tools and one more rule,
 `Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
-each task folder, and deny `Edit(/{{team.work_dir}}/**/CLAUDE.md)`. The
-lead prompt gives the delegation workflow, and the lead does not write code
+each task folder, and deny `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
+`Edit(/{{team.work_dir}}/**/CLAUDE.local.md)`. The lead prompt gives the
+delegation workflow, and the lead does not write code
 ([team workflow](30-team-workflow.md#7-personas),
 [ADR 0010](90-decisions/0010-team-workflow.md)).
 A persona of another library that extends `core:personas/base` gets no

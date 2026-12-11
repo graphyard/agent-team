@@ -25,10 +25,13 @@ together on a task. The design is in the
   and `git`. It denies `Agent`. It allows `Read`, `Grep`, `Glob`, `Skill`
   and one rule, `Edit(/{{team.work_dir}}/*/*.md)`. It denies neither a
   bare `Write` nor a bare `Edit`, so each other edit asks the user. It
-  denies `Edit(/{{team.work_dir}}/**/CLAUDE.md)`, because a `CLAUDE.md` in
-  the work root loads into each member.
+  denies `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
+  `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)`, because these files in
+  the work root load into each member. The prompt forbids these files
+  only outside `worktrees/`: a `CLAUDE.md` of a repository in a worktree
+  is part of the code, and `developer` can change it.
 - `reviewer` allows the tools of `claude` and the same one rule, and
-  denies the same `CLAUDE.md` rule, so that it writes `review.md` but no
+  denies the same two rules, so that it writes `review.md` but no
   file in a worktree. Neither persona lists a bare `Write` or `Edit`.
   `developer` does not change.
 - A team has one work root outside each repository:
@@ -71,7 +74,8 @@ These are the changes of the generated output:
 - Each core member gets `--add-dir <work root>`, the new prompt text, and
   for `lead` and `reviewer` the `Edit(//<work root>/*/*.md)` rule in
   `--allowed-tools` and in `settings.json`, and the
-  `Edit(//<work root>/**/CLAUDE.md)` deny rule.
+  `Edit(//<work root>/**/CLAUDE.md)` and
+  `Edit(//<work root>/**/CLAUDE.local.md)` deny rules.
 
 ## Rejected alternatives
 

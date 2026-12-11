@@ -2,7 +2,10 @@ extends: claude
 model: {name: opus, effort: high}
 tools:
   allow: [Read, Grep, Glob, Skill, "Edit(/{{team.work_dir}}/*/*.md)"]
-  deny: [Agent, "Edit(/{{team.work_dir}}/**/CLAUDE.md)"]
+  deny:
+    - Agent
+    - "Edit(/{{team.work_dir}}/**/CLAUDE.md)"
+    - "Edit(/{{team.work_dir}}/**/CLAUDE.local.md)"
 prompt: |
   You lead the team. You split the work into briefs, give the briefs to the
   other members, check the results and report to the user.
