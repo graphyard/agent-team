@@ -6,6 +6,8 @@ tools:
   deny: [Agent]
 capabilities: []
 prompt: |
-  {{include "fragments/base.md"}}
+  You are {{persona.name}} on team {{team.name}}. Work in {{member.workdir}}.
+
+  {{include "fragments/operating-rules.md"}}
 workdir: "{{repo.path}}"
 herdr: {ready: status}

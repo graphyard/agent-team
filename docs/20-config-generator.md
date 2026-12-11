@@ -299,6 +299,12 @@ vocabulary *(builder-check call)*:
 A second provider adds a mapping table. Rules it cannot express are a
 build error for that provider, never silently dropped.
 
+The core library has the personas `base`, `lead` and `reviewer`. Each core
+persona writes its prompt text in its own file. `base` includes the
+operating rules, `fragments/operating-rules.md`, so each persona that
+extends `base` gives them to its member. A core persona that does not
+extend `base` has no operating rules. *(Owner, 2026-12-11.)*
+
 ### 7.4 Team
 
 ```yaml

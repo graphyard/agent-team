@@ -472,7 +472,7 @@ func TestCoreLibraryEmbedded(t *testing.T) {
 		"personas/base.yaml", "personas/lead.yaml", "personas/reviewer.yaml",
 		"teams/default.yaml",
 		"capabilities/codegraph.yaml", "capabilities/plain-english.yaml", "capabilities/tokeneconomizer.yaml",
-		"fragments/base.md", "fragments/lead.md", "fragments/reviewer.md",
+		"fragments/operating-rules.md",
 		"patches/tokeneconomizer/toolprune-off.patch",
 	}
 	for _, p := range files {
