@@ -1,6 +1,6 @@
 ## Git workflow
 
-The rules of a repository win over this workflow (rule 8). For example, a
+The rules of a repository win over this workflow. For example, a
 repository can use pull requests or merge commits.
 
 ### Worktrees
@@ -87,13 +87,17 @@ steps 1 to 4 in each repository of the task. Then do step 5 one time.
    did not start. If the removal fails, ask the user.
 3. Run `git branch -d task/<task id>`. This command refuses a branch that
    is not merged. Do not use `git branch -D` unless the user asks.
+   If git refuses, do not use `-D`; ask the user.
 4. Run `git worktree prune` in the repository.
 5. Use absolute paths, because you start in the main checkout, which can
-   have files with the same names. Run `ls {{team.work_dir}}/<task id>`.
+   have files with the same names. Put each path in single quotes, because
+   the path of the work folder can have spaces.
+   Run `ls '{{team.work_dir}}/<task id>'`.
    Then run `rm -f` on each file by its absolute path, for example
-   `rm -f {{team.work_dir}}/<task id>/brief-developer.md {{team.work_dir}}/<task id>/log.md`.
-   Then remove the empty folders:
-   `rmdir {{team.work_dir}}/<task id>/worktrees {{team.work_dir}}/<task id>`.
+   `rm -f '{{team.work_dir}}/<task id>/brief-developer.md' '{{team.work_dir}}/<task id>/log.md'`.
+   If the folder `worktrees/` exists, remove it:
+   `rmdir '{{team.work_dir}}/<task id>/worktrees'`.
+   Then remove the task folder: `rmdir '{{team.work_dir}}/<task id>'`.
    Never use `rm -rf` (rule 1). If `rmdir` fails, a file is left.
    Report it and ask the user.
 

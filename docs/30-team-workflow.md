@@ -160,8 +160,10 @@ provider-neutral.
   same folder;
 - that rules 2 and 9 of the operating rules mean this task folder when they
   say "the task folder";
-- that no member writes a `CLAUDE.md` file in the work folder, because
-  such a file can load into the other members (section 7).
+- that no member writes a `CLAUDE.md` or `CLAUDE.local.md` in the work
+  folder outside `worktrees/`, because such a file can load into the other
+  members (section 7). A `CLAUDE.md` of a repo in a worktree is part of
+  the code, and `developer` can change it.
 
 `fragments/git-workflow.md` gives the git rules of the team:
 
@@ -198,8 +200,8 @@ provider-neutral.
   commits it reviewed in `review.md`. It does not commit.
 - **Cleanup.** Cleanup is a step of each task, not a later job. See
   section 6.2.
-- **Repo rules first.** The rules of a repo win over this fragment (rule
-  8), for example a repo that uses pull requests or merge commits.
+- **Repo rules first.** The rules of a repo win over this fragment, for
+  example a repo that uses pull requests or merge commits.
 
 Step 6 of `fragments/claude-coding.md` (commits, pushes and linear history)
 moves into this fragment, so that the rule is in one place.
@@ -252,13 +254,15 @@ task ends: after the work is landed, or when the user stops the task.
    fragment). If the removal fails, the lead asks the user.
 3. It deletes the branch with `git branch -d task/<task id>`. `-d` refuses
    a branch that is not merged; the lead does not use `-D` unless the user
-   asks.
+   asks. If git refuses, the lead asks the user.
 4. It runs `git worktree prune` in the repo.
 5. It lists the task folder with `ls`, removes each file by its name with
    `rm -f` (operating rule 1 allows `rm -f` on literal file names, not a
-   glob), then the empty folders with `rmdir`. Each path is absolute and
-   starts with `{{team.work_dir}}/<task id>`, because the lead starts in
-   the main checkout, which can have files with the same names. Never
+   glob), then the empty folders with `rmdir`: `worktrees/` if it exists,
+   then the task folder. Each path is absolute and starts with
+   `{{team.work_dir}}/<task id>`, because the lead starts in the main
+   checkout, which can have files with the same names. Each path is in
+   single quotes, because the work root can have spaces. Never
    `rm -rf` (rule 1). If `rmdir` fails, a file is left: the lead reports
    it and asks the user.
 
@@ -278,8 +282,9 @@ user says so.
   must keep this entry.
 - `lead` gives its own tool lists: allow `Read`, `Grep`, `Glob`, `Skill`,
   and the one rule `Edit(/{{team.work_dir}}/*/*.md)`, for the
-  Markdown files at the top of each task folder; deny `Agent` and
-  `Edit(/{{team.work_dir}}/**/CLAUDE.md)`. A file in
+  Markdown files at the top of each task folder; deny `Agent`,
+  `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
+  `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)`. A file in
   `worktrees/` is not covered, so an edit there asks the user. Each other
   edit and each `Bash` command asks the user. Its prompt gives the
   delegation workflow:
@@ -300,16 +305,21 @@ user says so.
   and changes to code; the git and code search steps of the workflow
   (`git worktree add`, the copy of `.codegraph/`, `codegraph sync`) are
   allowed.
-- `reviewer` adds the same one `Edit` rule and the same deny rule as the
-  lead, so that it can write `review.md` but not change a worktree. Its other lists stay as in
-  `claude`. Neither persona lists a bare `Write`, because it has no path
+- `reviewer` adds the same one `Edit` rule and the same deny rules as the
+  lead, so that it can write `review.md` but not change a worktree. Its
+  other lists stay as in `claude`. Neither persona lists a bare `Write`, because it has no path
   limit.
 - `developer` does not change: it allows `Write` and `Edit` already.
-- The deny rule `Edit(/{{team.work_dir}}/**/CLAUDE.md)` keeps the lead and
-  the reviewer from writing a `CLAUDE.md` in a task folder: the allow rule
+- The deny rules `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
+  `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)` keep the lead and the
+  reviewer from writing these files in a task folder: the allow rule
   `*/*.md` matches `<task>/CLAUDE.md`, and the launch wrapper loads the
-  `CLAUDE.md` files of the work root into each member (below). A deny
-  wins over an allow.
+  `CLAUDE.md` and `CLAUDE.local.md` files of the work root into each
+  member (below). A deny wins over an allow. The rules use `**`, so they
+  also cover the worktrees. This is wider than the prompt rule of the
+  work folder (section 6), which lets `developer` change a `CLAUDE.md` of
+  a repo in a worktree. The two do not conflict: the lead and the
+  reviewer never change a worktree, and `developer` has no deny rule.
 
 The launch wrapper of each member sets the Claude setting that loads the
 `CLAUDE.md` files of the `--add-dir` folders: it exports
@@ -332,7 +342,8 @@ Claude Code matches file writes against `Edit(...)` rules only, and an
 `Edit` rule covers `Write` and `NotebookEdit`; a `Write(path)` rule does not
 match ([permissions](https://code.claude.com/docs/en/permissions#read-and-edit)).
 The rules use gitignore patterns: `*` stays inside one path segment and
-`**` crosses directories, so the rule does not cover a file in a worktree.
+`**` crosses directories, so the allow rule does not cover a file in a
+worktree.
 The docs say that an `Edit(*)` allow rule pre-approves the tool only in the
 working folders; they do not say the same for a rule with a longer path. The
 work root comes in with `--add-dir` in any case. The build fills variables

@@ -88,12 +88,19 @@ func claudeRule(team *resolve.Team) string {
 	return "Edit(/" + team.WorkRoot + "/**/CLAUDE.md)"
 }
 
+// claudeLocalRule returns the deny rule of the core lead and reviewer for
+// each CLAUDE.local.md file in the work folder of team.
+func claudeLocalRule(team *resolve.Team) string {
+	return "Edit(/" + team.WorkRoot + "/**/CLAUDE.local.md)"
+}
+
 // workTools returns the tools value of the core lead and reviewer personas:
-// the lists of the core claude persona plus [workRule] and [claudeRule].
+// the lists of the core claude persona plus [workRule], [claudeRule] and
+// [claudeLocalRule].
 func workTools(team *resolve.Team) map[string]any {
 	return map[string]any{
 		keyAllow: []any{toolRead, toolGrep, toolGlob, toolSkill, workRule(team)},
-		keyDeny:  []any{toolAgent, claudeRule(team)},
+		keyDeny:  []any{toolAgent, claudeRule(team), claudeLocalRule(team)},
 	}
 }
 
@@ -112,12 +119,12 @@ func TestCorePersonaTools(t *testing.T) {
 		{
 			lead,
 			[]string{workRule(team), toolGlob, toolGrep, toolRead, toolSkill, explore},
-			[]string{toolAgent, claudeRule(team)},
+			[]string{toolAgent, claudeLocalRule(team), claudeRule(team)},
 		},
 		{
 			reviewer,
 			[]string{workRule(team), toolGlob, toolGrep, toolRead, toolSkill, explore},
-			[]string{toolAgent, claudeRule(team)},
+			[]string{toolAgent, claudeLocalRule(team), claudeRule(team)},
 		},
 		{developer, []string{toolEdit, toolGlob, toolGrep, toolRead, toolSkill, toolWrite, explore}, nil},
 	}
@@ -199,12 +206,14 @@ func gitWorkflowPhrases() []string {
 		"Run `git fetch`, then", "Use absolute paths",
 		"Do not stop a process that you\n   did not start", "run `rm -f` on each file by its absolute path",
 		reviewFile, "git status", "git worktree remove", "git branch -d", "git worktree prune", "rmdir",
-		"git worktree list", "rule 8", "commits its work on `task/<task id>`",
+		"git worktree list", "commits its work on `task/<task id>`",
 		"rebase onto `<remote>/<default branch>`", "The lead works in the main checkout only",
 		"Run each command of the task in its worktree", "`git -C <worktree>`",
 		"`git log --oneline <remote>/<default branch>..task/<task id>`", "must print nothing",
-		"`ls {{team.work_dir}}/<task id>`", "`rm -f {{team.work_dir}}/<task id>/",
-		"`rmdir {{team.work_dir}}/<task id>/worktrees {{team.work_dir}}/<task id>`",
+		"`ls '{{team.work_dir}}/<task id>'`", "`rm -f '{{team.work_dir}}/<task id>/",
+		"Put each path in single quotes", "If git refuses, do not use `-D`; ask the user",
+		"If the folder `worktrees/` exists, remove it:\n   `rmdir '{{team.work_dir}}/<task id>/worktrees'`",
+		"`rmdir '{{team.work_dir}}/<task id>'`",
 	}
 }
 
@@ -245,14 +254,15 @@ func TestCorePromptText(t *testing.T) {
 				"{{team.work_dir}}", "brief-<member>.md", "report-<member>.md", reviewFile,
 				"log.md", "<repo name>/", "rules 2 and 9",
 				"If you are not the lead", "`reviewer` writes `review.md` instead",
-				"No member writes a `CLAUDE.md` file in the work folder",
+				"No member writes a `CLAUDE.md` or `CLAUDE.local.md` in the work\nfolder outside `worktrees/`",
+				"A `CLAUDE.md` of a repository in a worktree is part of the code",
 			},
 			nil,
 		},
 		{
 			"git workflow", fragment(t, gitFragment), nil,
 			gitWorkflowPhrases(),
-			[]string{"<default>...", "stop the process first", "brief-*.md"},
+			[]string{"<default>...", "stop the process first", "brief-*.md", "(rule 8)"},
 		},
 		{
 			"code search", fragment(t, searchFragment), nil,
