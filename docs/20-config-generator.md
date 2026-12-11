@@ -436,12 +436,11 @@ same definition twice is not an error. Two capabilities that set the same
 
 A persona's `env` wins over a capability's, but not over a core tool's
 (section 7.7): a persona value for a variable of a core tool is replaced by
-the value of the core tool. Neither can set the variables
-that section 9.1 fixes (`DISABLE_AUTOUPDATER`,
-`CLAUDE_CODE_DISABLE_AUTO_MEMORY`,
-`CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD`). A capability `env` that sets one of them
-fails the build. A persona `env` value for one of them is replaced by the
-fixed value.
+the value of the core tool. Neither can set the variables that section 9.1
+fixes (`DISABLE_AUTOUPDATER`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY`,
+`CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD`). A capability `env` that sets
+one of them fails the build. A persona `env` value for one of them is
+replaced by the fixed value.
 
 A persona that names a capability with no mapping for its provider fails
 the build, unless the capability gives `mcp_servers`, `env` or `tools`.
