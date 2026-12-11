@@ -42,6 +42,7 @@ const (
 	defaultTeam   = "core:teams/default"
 	changed       = "changed"
 	soloPersona   = "personas/x.yaml"
+	basePersona   = "personas/base.yaml"
 	soloTeamBody  = "name: t\nmembers:\n  solo: {persona: x}\n"
 )
 

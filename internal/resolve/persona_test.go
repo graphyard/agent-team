@@ -53,7 +53,7 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 			if m.Workdir != f.root {
 				t.Errorf("Workdir = %q, want %q", m.Workdir, f.root)
 			}
-			if got := m.Sources[0].Path; got != "personas/base.yaml" {
+			if got := m.Sources[0].Path; got != basePersona {
 				t.Errorf("first source = %q, want the base persona", got)
 			}
 		})
@@ -618,5 +618,34 @@ func TestMissingPermissionModeAfterMerge(t *testing.T) {
 				t.Error("err does not match schema.ErrInvalid")
 			}
 		})
+	}
+}
+
+func TestPromptSourcesTwoMembersOnePersona(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, map[string]string{
+		teamTFile: "name: t\nmembers:\n  one: {persona: core:personas/lead}\n  two: {persona: core:personas/lead}\n",
+	})
+	team := build(t, f, teamT, "")
+	var first []string
+	for _, name := range []string{"one", "two"} {
+		n := map[string]int{}
+		var paths []string
+		for _, s := range member(t, team, name).Sources {
+			n[s.Path]++
+			paths = append(paths, s.Path)
+		}
+		for _, p := range []string{
+			basePersona, "personas/lead.yaml", teamTFile, "fragments/base.md", "fragments/lead.md",
+		} {
+			if n[p] != 1 {
+				t.Errorf("member %s: source %s appears %d times, want 1; sources %v", name, p, n[p], paths)
+			}
+		}
+		if first == nil {
+			first = paths
+		} else if !slices.Equal(first, paths) {
+			t.Errorf("sources differ between members:\n%v\n%v", first, paths)
+		}
 	}
 }
