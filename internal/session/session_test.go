@@ -1161,13 +1161,19 @@ func TestTrustPathsHoldWorkRoot(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			root := t.TempDir()
-			p := newProject(t, root, nil, nil)
+			// The persona does not use {{team.work_dir}}, so the team also
+			// builds without a data folder.
+			p := newProject(t, root, nil, map[string]string{
+				"teams/solo.yaml": "name: solo\nmembers:\n  solo: {persona: solo}\n",
+				"personas/solo.yaml": "provider: claude\nmodel: {name: sonnet, effort: low}\n" +
+					"permission_mode: manual\nprompt: Solo.\n",
+			})
 			env := open(t, p, t.TempDir())
-			work := resolve.WorkRoot(env.DataDir, env.Project.Root, "default")
+			work := resolve.WorkRoot(env.DataDir, env.Project.Root, "solo")
 			if tc.empty {
 				env.DataDir = ""
 			}
-			dir := build(t, env, session.Options{ID: "trust", Now: fixedNow})
+			dir := build(t, env, session.Options{ID: "trust", Team: "solo", Now: fixedNow})
 			data, err := os.ReadFile(filepath.Join(dir, "manifest.json")) //nolint:gosec // dir is a test folder.
 			if err != nil {
 				t.Fatal(err)

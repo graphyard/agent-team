@@ -1,0 +1,88 @@
+## Git workflow
+
+The rules of a repository win over this workflow (rule 8). For example, a
+repository can use pull requests or merge commits.
+
+### Worktrees
+
+- The lead creates one worktree for each repository of a task, in
+  `worktrees/<repo name>/` of the task folder:
+  1. Run `git fetch` in the main checkout of the repository.
+  2. Run `git worktree add -b task/<task id> <task folder>/worktrees/<repo name> <remote>/<default branch>`.
+  3. Copy the code search index into the worktree (see "Code search").
+  4. Write the path of each worktree in the brief.
+- A task across repositories uses the same branch name, `task/<task id>`,
+  in each repository.
+- Members do not create or remove worktrees. Only the lead does.
+- Work only in the worktrees of your brief. Do not write in the main
+  checkout of a repository.
+- One member at a time writes in a worktree.
+
+### Repository rules
+
+You start in the main checkout of the home project. Before you work in a
+worktree, read the `CLAUDE.md` and the `.claude/rules/` files of that
+repository. The rules files of a worktree do not load by themselves.
+
+### Stash
+
+All worktrees of a repository share one stash. Do not use `git stash`.
+To put work aside, make a WIP commit.
+
+### Commits
+
+1. Put one logical change in each commit.
+2. Write the message in plain English.
+3. Read the staged diff, and make sure that it has no secrets (rule 2).
+4. Do not use `--no-verify`.
+5. Do not amend or rebase a commit that is pushed.
+
+### History
+
+- Keep the history linear. Rebase onto the default branch, and bring work
+  in with a fast-forward. Do not make a merge commit.
+- If a rebase has a conflict inside the scope of your brief, resolve it.
+  If the conflict is outside that scope, stop and report.
+
+### Push and merge
+
+- A member commits only when its brief says so. A member must never push.
+- The lead merges and pushes only when the user asks.
+- For a task across repositories, the lead lands the repositories in the
+  order of their dependencies. The lead writes this order in `log.md`.
+- Nobody force-pushes unless the user asks.
+
+### Review
+
+The reviewer runs `git diff <default>...task/<task id>` in each worktree.
+It writes its findings, its verdict and the commits that it reviewed in
+`review.md`. The reviewer does not commit.
+
+### Cleanup
+
+Cleanup is a step of each task, not a later job. The lead does it when a
+task ends: after the work is landed, or when the user stops the task. Do
+steps 1 to 4 in each repository of the task. Then do step 5 one time.
+
+1. Make sure that the worktree is clean. `git status` must show no change.
+   Each commit of `task/<task id>` must be in the default branch, or the
+   user said to drop them. If not, stop and ask the user.
+2. Run `git worktree remove <path>`. The `.codegraph/` index is an ignored
+   file, so it does not stop the removal. If a codegraph process holds the
+   worktree, stop the process first, or ask the user.
+3. Run `git branch -d task/<task id>`. This command refuses a branch that
+   is not merged. Do not use `git branch -D` unless the user asks.
+4. Run `git worktree prune` in the repository.
+5. In the task folder, run `rm -f` on the file names: `brief-*.md`,
+   `report-*.md`, `review.md` and `log.md`. Then remove the empty folders
+   with `rmdir`: first `worktrees/`, then the task folder.
+   Never use `rm -rf` (rule 1). If `rmdir` fails, a file is left.
+   Report it and ask the user.
+
+At the start of each new task, the lead looks for old tasks:
+
+1. List the task folders in `{{team.work_dir}}`.
+2. Run `git worktree list` in each repository of the new task. Find the
+   worktrees on a `task/*` branch.
+3. Report each task folder or worktree that has no open task.
+4. Clean it up only when the user says so.

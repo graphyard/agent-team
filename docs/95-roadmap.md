@@ -1,8 +1,9 @@
 # Roadmap
 
-> **Status:** Partly implemented (S1).
-> Built: S1, the configuration generator.
-> Not yet: S2 and S3.
+> **Status:** Partly implemented (S1, S3).
+> Built: S1, the configuration generator. Of S3, the
+> [team workflow](30-team-workflow.md).
+> Not yet: S2, and the other personas and workflows of S3.
 
 ## Slices
 
@@ -17,4 +18,4 @@ The slices run in order: S1 → S2 → S3.
 |---|---|---|
 | **S1: Configuration generator** | The build setup, lint and docs checks; the persona, team and library formats; the lock file; the merge rules; the Claude and herdr outputs; the session folder and `manifest.json`; the commands of the [design](20-config-generator.md). The legacy Bash launcher goes away. | `agent-team build` writes a session folder from the core library, an extension library and a project. The same inputs give the same bytes. `make check` passes. |
 | **S2: Orchestrator and message broker** | Start the herdr core of a team and its personas from a session folder; the broker that enforces the communication rules. | To be planned when the slice starts. |
-| **S3: Personas and workflows** | The personas, teams and workflows of the core library, added a step at a time. | To be planned when the slice starts. |
+| **S3: Personas and workflows** | The personas, teams and workflows of the core library, added a step at a time. The first step is the [team workflow](30-team-workflow.md): the lead delegates and does not write code, the members share a work folder, and each task has its own git worktrees. | Each step has its own plan. The team workflow is in ([ADR 0010](90-decisions/0010-team-workflow.md)). Its hand-over of briefs by message waits for S2. |

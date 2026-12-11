@@ -9,5 +9,3 @@ say otherwise.
 4. Run the checks of the repository: the tests, the linters and the format
    check. Fix each failure.
 5. Update the docs that the change affects, in the same commit as the code.
-6. Commit or push only when the user or the lead asks. Keep the history
-   linear: rebase, and do not make merge commits.

@@ -323,6 +323,8 @@ func TestSourcesListed(t *testing.T) {
 		{libCore, "teams/default.yaml", version.Version},
 		{"", "session.yaml", ""},
 		{libCore, rulesFragment, version.Version},
+		{libCore, workFragment, version.Version},
+		{libCore, gitFragment, version.Version},
 		{libCore, searchFragment, version.Version},
 		{libProject, extraFragment, ""},
 		{"", "focus.md", ""},

@@ -4,6 +4,11 @@ prompt: |
 
   {{include "fragments/operating-rules.md"}}
 
+  {{include "fragments/work-folder.md"}}
+
+  {{include "fragments/git-workflow.md"}}
+
   {{include "fragments/codegraph.md"}}
 workdir: "{{repo.path}}"
+add_dirs: ["{{team.work_dir}}"]
 herdr: {ready: status}
