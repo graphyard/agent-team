@@ -2,7 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-10
-- Amends: [ADR 0004](0004-inline-prompts.md) (the error for a list prompt)
+- Amends: [ADR 0004](0004-inline-prompts.md) (the error for a list prompt,
+  repeated includes)
 
 ## Decision
 
@@ -24,8 +25,26 @@ The owner decided the open questions of the inline prompts review on
   fragment. The variables are filled in once, on the merged text.
 - `{{include "path"}}` expands only in `prompt`. In another field, the text
   stays as it is, with no error.
-- A prompt has no size limit. Each fragment expands once in a build, so
-  repeated nested includes do not make the text grow without end.
+- A fragment that one prompt text already includes cannot be included
+  again: not by the same text, not through other fragments, and not
+  through a symbolic link to the same file. A second include is a build
+  error:
+
+  ```text
+  <second>: repeated include of <fragment>; <first> includes it first
+  ```
+
+  `<first>` and `<second>` are the files that have the two includes. When
+  the second include names the fragment by another path, for example a
+  symbolic link, `(the same file as <path of the first include>)` follows
+  `<fragment>`. The
+  rule holds for the prompt text of one layer. Two layers, for example a
+  persona and the persona it extends, can include the same fragment.
+  Without this rule, a fragment that includes the next fragment twice, over
+  many levels, doubles the text at each level, and the build runs out of
+  memory.
+- A prompt has no size limit. The rule above keeps the text of each layer
+  no longer than its own text and the fragments that it includes together.
 - The `prompt` of a persona in `manifest.json` is the full rendered text,
   without a trailing newline.
 
@@ -37,8 +56,16 @@ The owner decided the open questions of the inline prompts review on
 - Reject an include outside `prompt`, or expand includes in each field. The
   first adds a scan of each field. The second makes the feature larger than
   the design.
-- A hard size limit, or a warning above a size. Real prompts are a few KiB,
-  and the generator has no channel for warnings.
+- A hard size limit, or a warning above a size, in place of the rule for
+  repeated includes. A limit stops the growth only at its value, and needs a
+  number to choose. A warning needs a channel that the generator does not
+  have.
+- A limit on the depth of nested includes. Text can still double at each
+  level below the limit.
+- One rule for all the layers of a persona. A persona and the persona it
+  extends could not include the same fragment. The merged persona is shared
+  by each persona that extends it, so the check would need state across
+  that cache.
 - A hash of the prompt in `manifest.json` in place of the text. The full
   text shows what each member is told, and a diff of two manifests shows
   how a prompt changed.

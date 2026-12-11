@@ -239,13 +239,13 @@ func TestPromptSources(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, map[string]string{
 		soloPersona: "extends: core:personas/base\nprompt_mode: replace\n" +
-			"prompt: |\n  {{include \"project:fragments/a.md\"}}\n  {{include \"project:fragments/a.md\"}}\n",
+			"prompt: |\n  {{include \"project:fragments/a.md\"}}\n",
 		"fragments/a.md": "A {{include \"./b.md\"}}\n",
 		"fragments/b.md": "B\n",
 		teamTFile:        soloTeamBody,
 	})
 	m := member(t, build(t, f, teamT, ""), "solo")
-	if want := "A B\nA B\n"; m.Prompt != want {
+	if want := "A B\n"; m.Prompt != want {
 		t.Errorf("Prompt = %q, want %q", m.Prompt, want)
 	}
 	n := map[string]int{}
@@ -256,6 +256,70 @@ func TestPromptSources(t *testing.T) {
 		if n[p] != 1 {
 			t.Errorf("source %s appears %d times, want 1", p, n[p])
 		}
+	}
+}
+
+// A repeated include in one layer is a build error. Two layers can include
+// the same fragment: each layer adds its text once.
+func TestPromptRepeatedInclude(t *testing.T) {
+	t.Parallel()
+	frag := includeOf("project:" + fragA)
+	tests := []struct {
+		name, prompt, want string
+		wantErr            bool
+	}{
+		{"one layer", frag + frag, "", true},
+		{"two layers", "Child " + frag, "Rule.\n\nChild Rule.\n", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, map[string]string{
+				"personas/parent.yaml": "extends: core:personas/base\nprompt_mode: replace\n" +
+					"prompt: " + includeText("project:"+fragA) + "\n",
+				soloPersona: "extends: parent\nprompt: '" + tt.prompt + "'\n",
+				fragA:       "Rule.\n",
+				teamTFile:   soloTeamBody,
+			})
+			team, err := f.env.Team(teamT, "", vars())
+			if tt.wantErr {
+				if !errors.Is(err, resolve.ErrIncludeRepeat) {
+					t.Fatalf("err = %v, want ErrIncludeRepeat", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := member(t, team, "solo").Prompt; got != tt.want {
+				t.Errorf("Prompt = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// An include expands only in prompt: in env it stays as text. The merged
+// prompt of the persona has no trailing newline; the member prompt ends
+// with one.
+func TestIncludeOnlyInPrompt(t *testing.T) {
+	t.Parallel()
+	inc := includeText("project:" + fragA)
+	f := newFixture(t, map[string]string{
+		soloPersona: "extends: core:personas/base\nprompt_mode: replace\n" +
+			"prompt: " + inc + "\nenv: {NOTE: " + inc + "}\n",
+		fragA:     "A\n\n",
+		teamTFile: soloTeamBody,
+	})
+	m := member(t, build(t, f, teamT, ""), "solo")
+	env, ok := m.Persona["env"].(map[string]any)
+	if got, want := env["NOTE"], `{{include "project:fragments/a.md"}}`; !ok || got != want {
+		t.Errorf("env NOTE = %v, want %q", got, want)
+	}
+	if got := m.Persona["prompt"]; got != "A" {
+		t.Errorf("Persona prompt = %q, want %q", got, "A")
+	}
+	if m.Prompt != "A\n" {
+		t.Errorf("Prompt = %q, want %q", m.Prompt, "A\n")
 	}
 }
 

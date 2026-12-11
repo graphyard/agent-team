@@ -63,6 +63,41 @@ func (e *IncludeSyntaxError) Error() string {
 // Unwrap returns [ErrIncludeSyntax].
 func (*IncludeSyntaxError) Unwrap() error { return ErrIncludeSyntax }
 
+// ErrIncludeRepeat matches the [*IncludeRepeatError] for a fragment that one
+// prompt text includes more than once.
+var ErrIncludeRepeat = errors.New("repeated include")
+
+// IncludeRepeatError reports a fragment that the includes of one prompt text
+// reach twice, directly or through other fragments. It matches
+// [ErrIncludeRepeat]. The zero value names no file. A *IncludeRepeatError is
+// safe for concurrent reads.
+type IncludeRepeatError struct {
+	Fragment string // Fragment is the display name of the fragment, as the second include names it.
+	// FirstFragment is the display name of the fragment as the first include
+	// names it, when it differs from Fragment, for example through a symbolic
+	// link. It is empty when both includes name the fragment the same way.
+	FirstFragment string
+	First         string // First is the display name of the file that has the first include.
+	Second        string // Second is the display name of the file that has the second include.
+}
+
+// Error returns "<second>: repeated include of <fragment>; <first> includes
+// it first". When FirstFragment is set, "(the same file as
+// <first fragment>)" follows <fragment>.
+func (e *IncludeRepeatError) Error() string {
+	if e == nil {
+		return ErrIncludeRepeat.Error()
+	}
+	same := ""
+	if e.FirstFragment != "" {
+		same = " (the same file as " + e.FirstFragment + ")"
+	}
+	return e.Second + ": repeated include of " + e.Fragment + same + "; " + e.First + " includes it first"
+}
+
+// Unwrap returns [ErrIncludeRepeat].
+func (*IncludeRepeatError) Unwrap() error { return ErrIncludeRepeat }
+
 var (
 	// includeCandidate finds each text that starts like an include.
 	includeCandidate = regexp.MustCompile(`\{\{\s*include\b[^}\r\n]*\}?\}?`)
@@ -70,36 +105,34 @@ var (
 	includeStrict = regexp.MustCompile(`^\{\{\s*include\s+"([^"\n]+)"\s*\}\}$`)
 )
 
-// expandMemo holds the expansion of each fragment that one call of
-// [resolver.expand] has finished, by absolute path and library.
-type expandMemo map[memoKey]memoEntry
+// includers maps the path of each fragment that one call of
+// [resolver.expand] includes, with its symbolic links resolved, to its first
+// include.
+type includers map[string]firstInclude
 
-type memoKey struct{ abs, lib string }
-
-type memoEntry struct {
-	body string
-	srcs []Source
-}
+// firstInclude holds the display names of a fragment, as its first include
+// names it, and of the file that has that include.
+type firstInclude struct{ fragment, file string }
 
 // expand replaces each {{include "path"}} in text with the content of the
 // fragment, expanded in turn, without its trailing newlines ("\n" and "\r").
 // dir is the folder of the file that holds text and lib is the library of
 // that file; a nil lib marks a file outside the libraries. chain holds the
 // absolute paths of the files that are being expanded, the file that holds
-// text last. It returns each fragment that it read, in reading order, once.
-// A fragment that several includes reach is read and expanded once.
+// text last. It returns each fragment that it read, in reading order.
 //
 // A path error of [library.IncludeFile], and a read error, is prefixed with
 // the display name of the file that has the include. An include of a file in
-// chain, also through a symbolic link, is an [*IncludeCycleError]. Text that
-// starts like an include and is not one is an [*IncludeSyntaxError]. These
-// two errors name their files.
+// chain, also through a symbolic link, is an [*IncludeCycleError]. A second
+// include of a fragment, also through other fragments or a symbolic link, is
+// an [*IncludeRepeatError]. Text that starts like an include and is not one
+// is an [*IncludeSyntaxError]. These three errors name their files.
 func (r *resolver) expand(text, dir string, lib *library.Library, chain []string) (string, []Source, error) {
-	return r.expandMemo(expandMemo{}, text, dir, lib, chain)
+	return r.expandIn(includers{}, text, dir, lib, chain)
 }
 
-func (r *resolver) expandMemo(
-	memo expandMemo, text, dir string, lib *library.Library, chain []string,
+func (r *resolver) expandIn(
+	seen includers, text, dir string, lib *library.Library, chain []string,
 ) (string, []Source, error) {
 	var (
 		out  []string
@@ -117,7 +150,8 @@ func (r *resolver) expandMemo(
 		if err != nil {
 			return "", nil, fmt.Errorf(errWrap, self, err)
 		}
-		if i := indexResolved(chain, abs); i >= 0 {
+		key := resolved(abs)
+		if i := indexResolved(chain, abs, key); i >= 0 {
 			names := make([]string, 0, len(chain)-i+1)
 			for _, p := range chain[i:] {
 				names = append(names, r.displayName(p))
@@ -125,48 +159,49 @@ func (r *resolver) expandMemo(
 			names = append(names, r.displayName(abs))
 			return "", nil, &IncludeCycleError{Chain: names}
 		}
-		e, err := r.fragment(memo, abs, flib, chain, self)
+		name := r.displayName(abs)
+		if first, ok := seen[key]; ok {
+			e := &IncludeRepeatError{Fragment: name, First: first.file, Second: self}
+			if first.fragment != name {
+				e.FirstFragment = first.fragment
+			}
+			return "", nil, e
+		}
+		seen[key] = firstInclude{fragment: name, file: self}
+		body, sub, err := r.fragment(seen, abs, flib, chain, self)
 		if err != nil {
 			return "", nil, err
 		}
-		out = append(out, text[last:loc[0]], e.body)
+		out = append(out, text[last:loc[0]], body)
 		last = loc[1]
-		srcs = append(srcs, e.srcs...)
+		srcs = append(srcs, sub...)
 	}
 	out = append(out, text[last:])
-	return strings.Join(out, ""), dedupe(srcs), nil
+	return strings.Join(out, ""), srcs, nil
 }
 
-// fragment returns the expansion of the fragment abs of library lib. It
-// reads and expands the fragment once for each memo. self is the display name
-// of the file that has the include.
+// fragment reads the fragment abs of library lib and expands its includes.
+// It returns the text without its trailing newlines, and the fragment and
+// the fragments that it includes. self is the display name of the file that
+// has the include.
 func (r *resolver) fragment(
-	memo expandMemo, abs string, lib *library.Library, chain []string, self string,
-) (memoEntry, error) {
-	key := memoKey{abs: abs}
-	if lib != nil {
-		key.lib = lib.Name
-	}
-	if e, ok := memo[key]; ok {
-		return e, nil
-	}
+	seen includers, abs string, lib *library.Library, chain []string, self string,
+) (string, []Source, error) {
 	content, src, err := r.readSource(abs)
 	if err != nil {
-		return memoEntry{}, fmt.Errorf(errWrap, self, err)
+		return "", nil, fmt.Errorf(errWrap, self, err)
 	}
-	body, sub, err := r.expandMemo(memo, content, filepath.Dir(abs), lib, append(slices.Clip(chain), abs))
+	body, sub, err := r.expandIn(seen, content, filepath.Dir(abs), lib, append(slices.Clip(chain), abs))
 	if err != nil {
-		return memoEntry{}, err
+		return "", nil, err
 	}
-	e := memoEntry{body: strings.TrimRight(body, "\r\n"), srcs: append([]Source{src}, sub...)}
-	memo[key] = e
-	return e, nil
+	return strings.TrimRight(body, "\r\n"), append([]Source{src}, sub...), nil
 }
 
 // indexResolved returns the index of the first path of chain that is the same
-// file as abs, after the symbolic links of both are resolved, or -1.
-func indexResolved(chain []string, abs string) int {
-	want := resolved(abs)
+// file as abs, after the symbolic links of both are resolved, or -1. want is
+// abs with its symbolic links resolved.
+func indexResolved(chain []string, abs, want string) int {
 	return slices.IndexFunc(chain, func(p string) bool { return p == abs || resolved(p) == want })
 }
 
