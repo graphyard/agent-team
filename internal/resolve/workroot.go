@@ -16,7 +16,9 @@ const homeIDHexChars = 8
 // The home id is the base name of root, "-", and the first 8 hex digits of
 // the SHA-256 of root, so two projects with a team of one name get different
 // roots. root is the absolute project root and is hashed as given. It does
-// not touch the file system. Safe for concurrent use.
+// not touch the file system. An empty team gives the folder of the home id
+// itself. The root "/" has the base name "/", so its home id is "/-" and the
+// hash, and the result is "<dataDir>/work/-<hash>/<team>". Safe for concurrent use.
 func WorkRoot(dataDir, root, team string) string {
 	sum := sha256.Sum256([]byte(root))
 	id := filepath.Base(root) + "-" + hex.EncodeToString(sum[:])[:homeIDHexChars]

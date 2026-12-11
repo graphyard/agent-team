@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -515,5 +516,36 @@ func TestTeamWorkRootVariable(t *testing.T) {
 	checkErr(t, err, "team.work_dir")
 	if !errors.Is(err, resolve.ErrUnknownVariable) {
 		t.Errorf("err = %v, want ErrUnknownVariable", err)
+	}
+}
+
+func TestOpenDataDirError(t *testing.T) {
+	// Not parallel: t.Setenv changes the environment.
+	if runtime.GOOS != "linux" {
+		t.Skip("an empty HOME is an error on Linux only")
+	}
+	o := cacheOpts(t, t.TempDir())
+	hash, err := library.HashOf(o.Core)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	p := &project.Project{Root: root, Dir: filepath.Join(root, project.DirName)}
+	res, err := locking.Lock(t.Context(), p, nil, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lock := &project.Lock{
+		Core:    project.CoreLock{Version: version.Version, ContentHash: hash},
+		Sources: res.Lock.Sources,
+	}
+	t.Setenv("XDG_DATA_HOME", "")
+	t.Setenv("HOME", "")
+	type openFunc func(context.Context, *project.Project, *project.Lock, locking.Options) (*resolve.Env, error)
+	for name, open := range map[string]openFunc{"Open": resolve.Open, "OpenNoFetch": resolve.OpenNoFetch} {
+		env, err := open(t.Context(), p, lock, o)
+		if err == nil || !strings.Contains(err.Error(), "find data folder") || env != nil {
+			t.Errorf("%s = %v, %v; want a data folder error and no env", name, env, err)
+		}
 	}
 }
