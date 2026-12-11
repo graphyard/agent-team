@@ -318,11 +318,8 @@ func (r *resolver) member(t *Team, name string, st *memberState, v Vars) (*Membe
 // tools.
 func (r *resolver) finish(m *Member, vs *varSet) error {
 	setPrompt(m)
-	provider := asString(m.Persona["provider"])
-	if provider == "" {
-		provider = defaultProvider
-	}
-	err := r.capabilities(m, provider, vs)
+	// The schema requires a provider, and the validation runs first.
+	err := r.capabilities(m, asString(m.Persona["provider"]), vs)
 	if err != nil {
 		return err
 	}

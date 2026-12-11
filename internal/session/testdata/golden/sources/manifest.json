@@ -24,7 +24,8 @@
           "effort": "medium",
           "name": "sonnet"
         },
-        "permission_mode": "manual"
+        "permission_mode": "manual",
+        "provider": "claude"
       },
       "effective": {
         "capabilities": [
@@ -53,7 +54,7 @@
           "library": "core",
           "path": "personas/lead.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:aa4feb137408763279e687feffd79eb765945fca563da6ef6b48daf965bd79c0"
+          "content_hash": "sha256:ab5eb6952b12d971aa40122ffdeeeaeb78818926279892e1663d2ff2c672ebe8"
         },
         {
           "library": "core",

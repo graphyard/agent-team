@@ -1,9 +1,3 @@
-provider: claude
-model: {name: sonnet, effort: medium}
-permission_mode: manual
-tools:
-  allow: [Read, Grep, Glob]
-  deny: [Agent]
 capabilities: []
 prompt: |
   You are {{persona.name}} on team {{team.name}}. Work in {{member.workdir}}.

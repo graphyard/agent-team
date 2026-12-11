@@ -1,4 +1,4 @@
-extends: core:personas/base
+extends: core:personas/claude
 capabilities: [review]
 prompt: |
   {{include "fragments/tester.md"}}

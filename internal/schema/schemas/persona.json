@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://agent-team.invalid/schemas/persona.json",
   "type": "object",
-  "required": ["permission_mode", "model"],
+  "required": ["provider", "permission_mode", "model"],
   "additionalProperties": false,
   "properties": {
     "provider": {"enum": ["claude"]},

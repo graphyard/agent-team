@@ -29,7 +29,7 @@ const (
 	leadFile    = "personas/lead.yaml"
 	toolCap     = "capabilities/tool.yaml"
 	defaultFile = "teams/default.yaml"
-	leadHead    = "model: {name: sonnet, effort: medium}\npermission_mode: manual\n"
+	leadHead    = "provider: claude\nmodel: {name: sonnet, effort: medium}\npermission_mode: manual\n"
 	// mineTeam gives the member lead the project capability mine.
 	mineTeam = "patches: core:teams/default\nmembers:\n  lead: {with: {capabilities: [mine]}}\n"
 )

@@ -13,6 +13,7 @@
       "Glob",
       "Grep",
       "Read",
+      "Skill",
       "mcp__codegraph__codegraph_explore"
     ],
     "defaultMode": "manual",

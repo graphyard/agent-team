@@ -11,9 +11,10 @@ The decisions made before the first ADR are in the decision table of the [config
 | ADR | Title | Link | Status |
 |---|---|---|---|
 | 0001 | Claude isolation for team members | [ADR 0001](0001-claude-isolation-for-team-members.md) | Accepted; amended by [ADR 0002](0002-core-tools.md) |
-| 0002 | Core tools | [ADR 0002](0002-core-tools.md) | Accepted; amended by [ADR 0003](0003-tool-sources.md) |
+| 0002 | Core tools | [ADR 0002](0002-core-tools.md) | Accepted; amended by [ADR 0003](0003-tool-sources.md), [ADR 0008](0008-provider-neutral-base-persona.md) |
 | 0003 | Tool sources | [ADR 0003](0003-tool-sources.md) | Accepted; amended by [ADR 0006](0006-tool-source-follow-ups.md) |
 | 0004 | Inline prompts | [ADR 0004](0004-inline-prompts.md) | Accepted; amended by [ADR 0005](0005-inline-prompt-follow-ups.md) |
 | 0005 | Inline prompt follow-ups | [ADR 0005](0005-inline-prompt-follow-ups.md) | Accepted |
 | 0006 | Tool source follow-ups | [ADR 0006](0006-tool-source-follow-ups.md) | Accepted |
-| 0007 | Core developer persona and prompt fragments | [ADR 0007](0007-core-developer-persona.md) | Accepted |
+| 0007 | Core developer persona and prompt fragments | [ADR 0007](0007-core-developer-persona.md) | Accepted; amended by [ADR 0008](0008-provider-neutral-base-persona.md) |
+| 0008 | Provider-neutral base persona | [ADR 0008](0008-provider-neutral-base-persona.md) | Accepted |

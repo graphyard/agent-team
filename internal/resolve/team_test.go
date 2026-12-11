@@ -316,6 +316,7 @@ func TestSourcesListed(t *testing.T) {
 	want := []src{
 		{libCore, basePersona, version.Version},
 		{libProject, patchFile, ""},
+		{libCore, claudePersona, version.Version},
 		{libCore, "personas/lead.yaml", version.Version},
 		{libCore, "teams/default.yaml", version.Version},
 		{"", "session.yaml", ""},
@@ -469,7 +470,7 @@ func checkOpened(t *testing.T, env *resolve.Env, commit string) {
 	if got := memberNames(team); !reflect.DeepEqual(got, []string{lead, "own", "tester"}) {
 		t.Errorf("members = %v", got)
 	}
-	if v := member(t, team, "tester").Sources[1]; v.Library != libExt || v.Version != commit {
+	if v := member(t, team, "tester").Sources[2]; v.Library != libExt || v.Version != commit {
 		t.Errorf("tester source = %+v, want ext at %s", v, commit)
 	}
 }

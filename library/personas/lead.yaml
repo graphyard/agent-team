@@ -1,4 +1,4 @@
-extends: base
+extends: claude
 model: {name: opus, effort: high}
 prompt: |
   You lead the team. Split the work, assign it to the other members, and check the results.

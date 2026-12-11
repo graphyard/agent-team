@@ -232,7 +232,8 @@ func reservedEnv() []string {
 	return []string{"DISABLE_AUTOUPDATER", "CLAUDE_CODE_DISABLE_AUTO_MEMORY"}
 }
 
-// The capability keys that do not depend on the provider.
+// The capability keys that make a capability valid without a mapping for the
+// provider of the persona.
 const (
 	keyMCPServers = "mcp_servers"
 	keyEnv        = "env"

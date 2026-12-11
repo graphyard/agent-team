@@ -5,18 +5,23 @@ package resolve_test
 
 import (
 	"errors"
+	"io/fs"
+	"maps"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/graphyard/agent-team/internal/resolve"
 	"github.com/graphyard/agent-team/internal/schema"
+	corelib "github.com/graphyard/agent-team/library"
 )
 
-// baseTools returns the tools value of the core base persona.
-func baseTools() map[string]any {
-	return map[string]any{"allow": []any{toolRead, toolGrep, toolGlob}, "deny": []any{toolAgent}}
+// claudeTools returns the tools value of the core claude persona.
+func claudeTools() map[string]any {
+	return map[string]any{"allow": []any{toolRead, toolGrep, toolGlob, toolSkill}, "deny": []any{toolAgent}}
 }
 
 func TestExtendsChainBaseFirst(t *testing.T) {
@@ -30,18 +35,18 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 		prompt      string
 	}{
 		{
-			lead, "core:personas/lead", model("opus", "high"), baseTools(),
-			baseOf(t, lead, "default", f.root) + "\n\n" + leadText + "\n",
+			lead, "core:personas/lead", model("opus", "high"), claudeTools(),
+			claudeOf(t, lead, "default", f.root) + "\n\n" + leadText + "\n",
 		},
 		{
 			developer, "core:personas/developer", model("sonnet", "medium"),
-			map[string]any{"allow": []any{toolRead, toolGrep, toolGlob, "Edit", "Write"}, "deny": []any{}},
-			baseOf(t, developer, "default", f.root) + "\n\n" + developerText + "\n\n" +
+			map[string]any{"allow": []any{toolRead, toolGrep, toolGlob, toolSkill, "Edit", "Write"}, "deny": []any{}},
+			claudeOf(t, developer, "default", f.root) + "\n\n" + developerText + "\n\n" +
 				fragment(t, codingFragment) + "\n",
 		},
 		{
-			reviewer, "core:personas/reviewer", model("sonnet", "medium"), baseTools(),
-			baseOf(t, reviewer, "default", f.root) + "\n\n" + reviewerText + "\n",
+			reviewer, "core:personas/reviewer", model("sonnet", "medium"), claudeTools(),
+			claudeOf(t, reviewer, "default", f.root) + "\n\n" + reviewerText + "\n",
 		},
 	}
 	for _, tt := range tests {
@@ -87,7 +92,7 @@ func TestExtendsCycle(t *testing.T) {
 func TestProjectPatchAppliesInsideChain(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, map[string]string{
-		"personas/zz-base.yaml": "patches: core:personas/base\nbudget_usd: 3\nmodel: {effort: low}\n",
+		"personas/zz-claude.yaml": "patches: " + claudeRef + "\nbudget_usd: 3\nmodel: {effort: low}\n",
 	})
 	team := build(t, f, "core:teams/default", "")
 	tests := []struct {
@@ -114,7 +119,7 @@ func TestProjectPatchAppliesInsideChain(t *testing.T) {
 func TestProjectPersonaWithoutPatches(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, map[string]string{
-		soloPersona: "extends: core:personas/base\nmodel: {name: haiku}\n",
+		soloPersona: "extends: " + claudeRef + "\nmodel: {name: haiku}\n",
 		teamTFile:   soloTeamBody,
 	})
 	team := build(t, f, teamT, "")
@@ -138,12 +143,12 @@ func TestPromptLayers(t *testing.T) {
 			"    with: {prompt: WITH}\n",
 	})
 	team := build(t, f, teamT, with("{prompt: SESSION}"))
-	want := baseOf(t, lead, "t", f.root) + "\n\n" + leadText +
+	want := claudeOf(t, lead, "t", f.root) + "\n\n" + leadText +
 		"\n\nPATCH\n\nWITH\n\nSESSION\n"
 	if got := member(t, team, lead).Prompt; got != want {
 		t.Errorf("Prompt = %q, want %q", got, want)
 	}
-	lower := baseOf(t, lead, "default", f.root) + "\n\n" + leadText + "\n\nPATCH"
+	lower := claudeOf(t, lead, "default", f.root) + "\n\n" + leadText + "\n\nPATCH"
 	tests := []struct {
 		name, session, want string
 	}{
@@ -221,7 +226,7 @@ func TestPromptListRejected(t *testing.T) {
 func TestPromptVariablesInFragment(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, map[string]string{
-		soloPersona: "extends: core:personas/base\nprompt_mode: replace\n" +
+		soloPersona: "extends: " + claudeRef + "\nprompt_mode: replace\n" +
 			"prompt: |\n  Before {{include \"project:fragments/v.md\"}} after.\n",
 		"fragments/v.md": "repo {{repo.path}} and {{ persona.name }}\n\n",
 		teamTFile:        soloTeamBody,
@@ -233,7 +238,7 @@ func TestPromptVariablesInFragment(t *testing.T) {
 	t.Run("value that looks like an include", func(t *testing.T) {
 		t.Parallel()
 		weird := newFixture(t, map[string]string{
-			soloPersona: "extends: core:personas/base\nprompt_mode: replace\nprompt: \"Root: {{repo.path}}\"\n",
+			soloPersona: "extends: " + claudeRef + "\nprompt_mode: replace\nprompt: \"Root: {{repo.path}}\"\n",
 			teamTFile:   soloTeamBody,
 		})
 		const name = `a{{include "x.md"}}b`
@@ -248,7 +253,7 @@ func TestPromptVariablesInFragment(t *testing.T) {
 func TestPromptSources(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, map[string]string{
-		soloPersona: "extends: core:personas/base\nprompt_mode: replace\n" +
+		soloPersona: "extends: " + claudeRef + "\nprompt_mode: replace\n" +
 			"prompt: |\n  {{include \"project:fragments/a.md\"}}\n",
 		"fragments/a.md": "A {{include \"./b.md\"}}\n",
 		"fragments/b.md": "B\n",
@@ -285,7 +290,7 @@ func TestPromptRepeatedInclude(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			f := newFixture(t, map[string]string{
-				"personas/parent.yaml": "extends: core:personas/base\nprompt_mode: replace\n" +
+				"personas/parent.yaml": "extends: " + claudeRef + "\nprompt_mode: replace\n" +
 					"prompt: " + includeText("project:"+fragA) + "\n",
 				soloPersona: "extends: parent\nprompt: '" + tt.prompt + "'\n",
 				fragA:       "Rule.\n",
@@ -315,7 +320,7 @@ func TestIncludeOnlyInPrompt(t *testing.T) {
 	t.Parallel()
 	inc := includeText("project:" + fragA)
 	f := newFixture(t, map[string]string{
-		soloPersona: "extends: core:personas/base\nprompt_mode: replace\n" +
+		soloPersona: "extends: " + claudeRef + "\nprompt_mode: replace\n" +
 			"prompt: " + inc + "\nenv: {NOTE: " + inc + "}\n",
 		fragA:     "A\n\n",
 		teamTFile: soloTeamBody,
@@ -389,7 +394,7 @@ func TestVariables(t *testing.T) {
 	const all = "{{session.id}}|{{ session.dir }}|{{team.name}}|{{persona.name}}|" +
 		"{{repo.path}}|{{machine}}|{{member.workdir}}"
 	f := newFixture(t, map[string]string{
-		soloPersona: "extends: core:personas/base\nworkdir: \"{{repo.path}}/sub\"\n" +
+		soloPersona: "extends: " + claudeRef + "\nworkdir: \"{{repo.path}}/sub\"\n" +
 			"env: {ALL: \"" + all + "\"}\n" +
 			"prompt_mode: replace\nprompt: |\n  " + all + "\n\n  {{include \"project:fragments/v.md\"}}\n",
 		"fragments/v.md": "fragment " + all + "\n\n\n",
@@ -508,7 +513,7 @@ func TestUnknownKeyInPersonaFile(t *testing.T) {
 		{"library", nil, "members:\n  bad: {persona: \"ext:personas/bad\"}\n", "ext:personas/bad.yaml"},
 		{
 			"project",
-			map[string]string{"personas/odd.yaml": "extends: core:personas/base\nshade: blue\n"},
+			map[string]string{"personas/odd.yaml": "extends: " + claudeRef + "\nshade: blue\n"},
 			"members:\n  odd: {persona: odd}\n", "project:personas/odd.yaml",
 		},
 		{
@@ -713,7 +718,8 @@ func TestPromptSourcesTwoMembersOnePersona(t *testing.T) {
 	})
 	team := build(t, f, teamT, "")
 	want := []string{
-		libCore + ":" + basePersona, libCore + ":personas/lead.yaml", libProject + ":" + teamTFile,
+		libCore + ":" + basePersona, libCore + ":" + claudePersona,
+		libCore + ":personas/lead.yaml", libProject + ":" + teamTFile,
 		libCore + ":" + rulesFragment, libCore + ":" + searchFragment,
 		libCore + ":capabilities/plain-english.yaml", libCore + ":capabilities/tokeneconomizer.yaml",
 		libCore + ":capabilities/codegraph.yaml", // the core tools
@@ -732,10 +738,54 @@ func TestPromptSourcesTwoMembersOnePersona(t *testing.T) {
 func TestPromptCRLFLayers(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, map[string]string{
-		soloPersona: "extends: core:personas/base\nprompt_mode: replace\nprompt: \"A\\r\\n\"\n",
+		soloPersona: "extends: " + claudeRef + "\nprompt_mode: replace\nprompt: \"A\\r\\n\"\n",
 		teamTFile:   "name: t\nmembers:\n  solo: {persona: x, with: {prompt: \"B\\r\\n\"}}\n",
 	})
 	if got, want := member(t, build(t, f, teamT, ""), "solo").Prompt, "A\n\nB\n"; got != want {
 		t.Errorf("Prompt = %q, want %q", got, want)
+	}
+}
+
+// TestBasePersonaProviderNeutral pins ADR 0008: the core base persona sets
+// no provider key, so a persona that extends it without a provider fails.
+func TestBasePersonaProviderNeutral(t *testing.T) {
+	t.Parallel()
+	t.Run("keys", func(t *testing.T) {
+		t.Parallel()
+		raw, err := fs.ReadFile(corelib.FS, basePersona)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var doc map[string]any
+		err = yaml.Unmarshal(raw, &doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		keys := slices.Sorted(maps.Keys(doc))
+		if want := []string{"capabilities", "herdr", "prompt", "workdir"}; !slices.Equal(keys, want) {
+			t.Errorf("base keys = %v, want %v", keys, want)
+		}
+	})
+	for _, tt := range []struct{ name, persona, want string }{
+		{
+			"extends base alone", "extends: core:personas/base\n",
+			"missing properties 'provider', 'permission_mode', 'model'",
+		},
+		{
+			"extends base with model and mode",
+			"extends: core:personas/base\npermission_mode: manual\nmodel: {name: sonnet, effort: medium}\n",
+			"missing property 'provider'",
+		},
+		{"provider null", "extends: " + claudeRef + "\nprovider: null\n", "missing property 'provider'"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, map[string]string{soloPersona: tt.persona})
+			_, err := f.env.Team("", session(t, "members:\n  solo: {persona: x}\n"), vars())
+			checkErr(t, err, tt.want)
+			if !errors.Is(err, schema.ErrInvalid) {
+				t.Error("err does not match schema.ErrInvalid")
+			}
+		})
 	}
 }

@@ -83,7 +83,7 @@ func SourceCore(tb testing.TB, extra map[string]string) fstest.MapFS {
 			"  rel:\n    release: " + srv + "\n    tested: v1.0.0\n    checksums: SHA256SUMS\n" +
 			"    assets:\n" + decl.String(),
 		"teams/default.yaml": "name: default\nmembers:\n  lead: {persona: personas/lead}\n",
-		"personas/lead.yaml": "model: {name: sonnet, effort: medium}\npermission_mode: manual\n" +
+		"personas/lead.yaml": "provider: claude\nmodel: {name: sonnet, effort: medium}\npermission_mode: manual\n" +
 			"capabilities: [tool, rel]\n",
 		"capabilities/tool.yaml": "description: A plugin from a git source.\nclaude:\n  plugins: [source:tool]\n",
 		"capabilities/rel.yaml": "description: An MCP server from a release source.\nmcp_servers:\n" +

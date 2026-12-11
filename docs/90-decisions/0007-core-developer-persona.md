@@ -1,6 +1,6 @@
 # ADR 0007: Core developer persona and prompt fragments
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0008](0008-provider-neutral-base-persona.md) (the parent and the tool lists of the core personas)
 - Date: 2026-12-11
 
 ## Decision

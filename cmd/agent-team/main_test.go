@@ -39,7 +39,7 @@ const (
 
 const extLibrary = "name: ext\nschema: 1\nversion: 1.0.0\n"
 
-const extPersona = "extends: core:personas/base\nprompt: \"\"\nmodel: {name: sonnet, effort: medium}\n"
+const extPersona = "extends: core:personas/claude\nprompt: \"\"\nmodel: {name: sonnet, effort: medium}\n"
 
 const projectTeam = "name: dev\nmembers:\n  tester: {persona: ext:personas/tester}\n"
 
@@ -469,7 +469,8 @@ func TestCoreLibraryEmbedded(t *testing.T) {
 	t.Parallel()
 	files := []string{
 		"library.yaml",
-		"personas/base.yaml", "personas/developer.yaml", "personas/lead.yaml", "personas/reviewer.yaml",
+		"personas/base.yaml", "personas/claude.yaml", "personas/developer.yaml",
+		"personas/lead.yaml", "personas/reviewer.yaml",
 		"teams/default.yaml",
 		"capabilities/codegraph.yaml", "capabilities/plain-english.yaml", "capabilities/tokeneconomizer.yaml",
 		"fragments/claude-coding.md", "fragments/codegraph.md", "fragments/operating-rules.md",
