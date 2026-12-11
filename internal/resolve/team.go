@@ -333,7 +333,7 @@ func (r *resolver) finish(m *Member, vs *varSet) error {
 
 // setPrompt sets the prompt of m from the merged persona text.
 func setPrompt(m *Member) {
-	text := strings.TrimRight(asString(m.Persona[keyPrompt]), "\n")
+	text := strings.TrimRight(asString(m.Persona[keyPrompt]), "\r\n")
 	if text != "" {
 		m.Prompt = text + "\n"
 	}

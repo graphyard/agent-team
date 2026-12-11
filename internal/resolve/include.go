@@ -5,6 +5,7 @@ package resolve
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -29,6 +30,9 @@ type IncludeCycleError struct {
 
 // Error returns "include cycle: " and the chain, joined with " -> ".
 func (e *IncludeCycleError) Error() string {
+	if e == nil {
+		return ErrIncludeCycle.Error()
+	}
 	return "include cycle: " + strings.Join(e.Chain, " -> ")
 }
 
@@ -50,6 +54,9 @@ type IncludeSyntaxError struct {
 
 // Error returns `<file>: malformed include <text>; write {{include "path"}}`.
 func (e *IncludeSyntaxError) Error() string {
+	if e == nil {
+		return ErrIncludeSyntax.Error()
+	}
 	return e.File + ": malformed include " + e.Text + `; write {{include "path"}}`
 }
 
@@ -63,33 +70,54 @@ var (
 	includeStrict = regexp.MustCompile(`^\{\{\s*include\s+"([^"\n]+)"\s*\}\}$`)
 )
 
+// expandMemo holds the expansion of each fragment that one call of
+// [resolver.expand] has finished, by absolute path and library.
+type expandMemo map[memoKey]memoEntry
+
+type memoKey struct{ abs, lib string }
+
+type memoEntry struct {
+	body string
+	srcs []Source
+}
+
 // expand replaces each {{include "path"}} in text with the content of the
-// fragment, expanded in turn, without its trailing newlines ("\n" and "\r"). dir is the
-// folder of the file that holds text and lib is the library of that file; a
-// nil lib marks a file outside the libraries. chain holds the absolute paths
-// of the files that are being expanded, the file that holds text last. It
-// returns each fragment that it read, in reading order, once.
+// fragment, expanded in turn, without its trailing newlines ("\n" and "\r").
+// dir is the folder of the file that holds text and lib is the library of
+// that file; a nil lib marks a file outside the libraries. chain holds the
+// absolute paths of the files that are being expanded, the file that holds
+// text last. It returns each fragment that it read, in reading order, once.
+// A fragment that several includes reach is read and expanded once.
 //
-// A path error of [library.IncludeFile] is returned as it is. An include of
-// a file in chain is an [*IncludeCycleError]. Text that starts like an
-// include and is not one is an [*IncludeSyntaxError].
+// A path error of [library.IncludeFile], and a read error, is prefixed with
+// the display name of the file that has the include. An include of a file in
+// chain, also through a symbolic link, is an [*IncludeCycleError]. Text that
+// starts like an include and is not one is an [*IncludeSyntaxError]. These
+// two errors name their files.
 func (r *resolver) expand(text, dir string, lib *library.Library, chain []string) (string, []Source, error) {
+	return r.expandMemo(expandMemo{}, text, dir, lib, chain)
+}
+
+func (r *resolver) expandMemo(
+	memo expandMemo, text, dir string, lib *library.Library, chain []string,
+) (string, []Source, error) {
 	var (
 		out  []string
 		srcs []Source
 		last int
 	)
+	self := r.displayName(chain[len(chain)-1])
 	for _, loc := range includeCandidate.FindAllStringIndex(text, -1) {
 		match := text[loc[0]:loc[1]]
 		m := includeStrict.FindStringSubmatch(match)
 		if m == nil {
-			return "", nil, &IncludeSyntaxError{File: r.displayName(chain[len(chain)-1]), Text: match}
+			return "", nil, &IncludeSyntaxError{File: self, Text: match}
 		}
 		abs, flib, err := library.IncludeFile(m[1], dir, lib, r.env.Libs)
 		if err != nil {
-			return "", nil, err
+			return "", nil, fmt.Errorf(errWrap, self, err)
 		}
-		if i := slices.Index(chain, abs); i >= 0 {
+		if i := indexResolved(chain, abs); i >= 0 {
 			names := make([]string, 0, len(chain)-i+1)
 			for _, p := range chain[i:] {
 				names = append(names, r.displayName(p))
@@ -97,21 +125,58 @@ func (r *resolver) expand(text, dir string, lib *library.Library, chain []string
 			names = append(names, r.displayName(abs))
 			return "", nil, &IncludeCycleError{Chain: names}
 		}
-		content, src, err := r.readSource(abs)
+		e, err := r.fragment(memo, abs, flib, chain, self)
 		if err != nil {
 			return "", nil, err
 		}
-		body, sub, err := r.expand(content, filepath.Dir(abs), flib, append(slices.Clip(chain), abs))
-		if err != nil {
-			return "", nil, err
-		}
-		out = append(out, text[last:loc[0]], strings.TrimRight(body, "\r\n"))
+		out = append(out, text[last:loc[0]], e.body)
 		last = loc[1]
-		srcs = append(srcs, src)
-		srcs = append(srcs, sub...)
+		srcs = append(srcs, e.srcs...)
 	}
 	out = append(out, text[last:])
 	return strings.Join(out, ""), dedupe(srcs), nil
+}
+
+// fragment returns the expansion of the fragment abs of library lib. It
+// reads and expands the fragment once for each memo. self is the display name
+// of the file that has the include.
+func (r *resolver) fragment(
+	memo expandMemo, abs string, lib *library.Library, chain []string, self string,
+) (memoEntry, error) {
+	key := memoKey{abs: abs}
+	if lib != nil {
+		key.lib = lib.Name
+	}
+	if e, ok := memo[key]; ok {
+		return e, nil
+	}
+	content, src, err := r.readSource(abs)
+	if err != nil {
+		return memoEntry{}, fmt.Errorf(errWrap, self, err)
+	}
+	body, sub, err := r.expandMemo(memo, content, filepath.Dir(abs), lib, append(slices.Clip(chain), abs))
+	if err != nil {
+		return memoEntry{}, err
+	}
+	e := memoEntry{body: strings.TrimRight(body, "\r\n"), srcs: append([]Source{src}, sub...)}
+	memo[key] = e
+	return e, nil
+}
+
+// indexResolved returns the index of the first path of chain that is the same
+// file as abs, after the symbolic links of both are resolved, or -1.
+func indexResolved(chain []string, abs string) int {
+	want := resolved(abs)
+	return slices.IndexFunc(chain, func(p string) bool { return p == abs || resolved(p) == want })
+}
+
+// resolved returns p with its symbolic links resolved, or p when it cannot.
+func resolved(p string) string {
+	q, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		return p
+	}
+	return q
 }
 
 // displayName returns the name of the file abs in error messages: "lib:path"

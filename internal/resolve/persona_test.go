@@ -142,6 +142,7 @@ func TestPromptLayers(t *testing.T) {
 		{"replace with empty", with("{prompt_mode: replace, prompt: \"\"}"), ""},
 		{"empty adds nothing", with("{prompt: \"\"}"), lower + "\n"},
 		{"null removes", with("{prompt: null}"), ""},
+		{"crlf lower", with("{prompt_mode: replace, prompt: \"A\\r\\n\"}"), "A\n"},
 		{"block text", with("{prompt: \"MORE\\n\\n\\n\"}"), lower + "\n\nMORE\n"},
 	}
 	for _, tt := range tests {
@@ -641,5 +642,16 @@ func TestPromptSourcesTwoMembersOnePersona(t *testing.T) {
 		if !slices.Equal(got, want) {
 			t.Errorf("member %s: sources =\n%v\nwant\n%v", name, got, want)
 		}
+	}
+}
+
+func TestPromptCRLFLayers(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, map[string]string{
+		soloPersona: "extends: core:personas/base\nprompt_mode: replace\nprompt: \"A\\r\\n\"\n",
+		teamTFile:   "name: t\nmembers:\n  solo: {persona: x, with: {prompt: \"B\\r\\n\"}}\n",
+	})
+	if got, want := member(t, build(t, f, teamT, ""), "solo").Prompt, "A\n\nB\n"; got != want {
+		t.Errorf("Prompt = %q, want %q", got, want)
 	}
 }
