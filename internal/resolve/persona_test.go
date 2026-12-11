@@ -627,25 +627,19 @@ func TestPromptSourcesTwoMembersOnePersona(t *testing.T) {
 		teamTFile: "name: t\nmembers:\n  one: {persona: core:personas/lead}\n  two: {persona: core:personas/lead}\n",
 	})
 	team := build(t, f, teamT, "")
-	var first []string
+	want := []string{
+		libCore + ":" + basePersona, libCore + ":personas/lead.yaml", libProject + ":" + teamTFile,
+		libCore + ":fragments/base.md", libCore + ":fragments/lead.md",
+		libCore + ":capabilities/plain-english.yaml", libCore + ":capabilities/tokeneconomizer.yaml",
+		libCore + ":capabilities/codegraph.yaml", // the core tools
+	}
 	for _, name := range []string{"one", "two"} {
-		n := map[string]int{}
-		var paths []string
+		var got []string
 		for _, s := range member(t, team, name).Sources {
-			n[s.Path]++
-			paths = append(paths, s.Path)
+			got = append(got, s.Library+":"+s.Path)
 		}
-		for _, p := range []string{
-			basePersona, "personas/lead.yaml", teamTFile, "fragments/base.md", "fragments/lead.md",
-		} {
-			if n[p] != 1 {
-				t.Errorf("member %s: source %s appears %d times, want 1; sources %v", name, p, n[p], paths)
-			}
-		}
-		if first == nil {
-			first = paths
-		} else if !slices.Equal(first, paths) {
-			t.Errorf("sources differ between members:\n%v\n%v", first, paths)
+		if !slices.Equal(got, want) {
+			t.Errorf("member %s: sources =\n%v\nwant\n%v", name, got, want)
 		}
 	}
 }
