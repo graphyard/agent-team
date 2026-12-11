@@ -42,7 +42,7 @@ setup. When an agent misbehaves, we must be able to see exactly what it got.
 | Approach A: build a session folder before launch (section 6) | User |
 | Single machine first; formats and paths ready for multiple machines | User |
 | First provider: Claude Code. Others later. | User |
-| Library versions: minimum-version `requires:`, core checked against the lock file, Go-style `lock`/`update`, one schema-version rule, tags preferred (section 7.2) | User |
+| Library versions: minimum-version `requires:`, core checked against the lock file, Go-style `lock`/`update` (`update` checks the teams before it writes, [ADR 0006](90-decisions/0006-tool-source-follow-ups.md)), one schema-version rule, tags preferred (section 7.2) | User |
 
 ## 3. Goals, non-goals, anti-goals
 
@@ -222,9 +222,11 @@ and names the missing library. *(Builder-check call.)*
    or changed in `project.yaml` (a different `ref` or `git`) and the core
    library; locked entries that did not change keep their commit. To move
    locked libraries, run `agent-team update [name...]`: it re-resolves the
-   named libraries (all of them if none are named), writes the lock file,
-   then runs `validate` for every team the project can build, so a broken
-   update shows before the next session starts.
+   named libraries (all of them if none are named), runs `validate` for
+   every team the project can build against the new lock, and writes the
+   lock file only when every team passes. So a broken update shows at once
+   and does not change the lock file
+   ([ADR 0006](90-decisions/0006-tool-source-follow-ups.md)).
 
    Tool sources follow the same rule. The lock file has a `sources` list
    with the exact version of each source of the core library. `lock`
@@ -233,9 +235,12 @@ and names the missing library. *(Builder-check call.)*
    goes to its pin, or else to its `tested` version, never to the newest.
    `update` moves each source that is not pinned to the newest version of
    its track, and never moves a source back. `lock` and `update` prepare
-   each source that they resolve. If a step before the write fails (resolve,
-   fetch or prepare), the lock file does not change. `update` validates the
-   teams after the write, as for libraries. The rules are in
+   each source that they resolve. If a step fails (resolve, fetch, prepare,
+   or the check of a team by `update`), the lock file does not change.
+   When a changed declaration or a removed pin takes an unpinned source to a
+   version that is not newer than the locked one, `lock` and `update` print
+   a line for it.
+   The rules are in
    [tool sources](25-tool-sources.md#7-commands).
 
 4. **Schema versions.** Each format (`library.yaml`, persona, team,
@@ -784,8 +789,8 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 
 | Command | What it does |
 |---|---|
-| `agent-team lock` | Resolves new or changed library refs (and a changed core) to commits, checks `requires:`, resolves and prepares new or changed tool sources, and writes `agent-team.lock`. Locked entries that did not change are kept. |
-| `agent-team update [name...]` | A name is a library or a tool source. Re-resolves the named libraries and moves the named sources that are not pinned to their newest version (all if none), prepares each moved source, writes the lock file, prints one line for each moved source, then validates every team. If a step fails before the write, it writes no lock file. |
+| `agent-team lock` | Resolves new or changed library refs (and a changed core) to commits, checks `requires:`, resolves and prepares new or changed tool sources, and writes `agent-team.lock`. Locked entries that did not change are kept. Prints a line for each unpinned source that goes back to an older version. |
+| `agent-team update [name...]` | A name is a library or a tool source. Re-resolves the named libraries and moves the named sources that are not pinned to their newest version (all if none), prepares each moved source, validates every team, then writes the lock file and prints one line for each moved source. If a step fails, including the check of a team, it writes no lock file. |
 | `agent-team fetch` | Checks that the lock file is current, as `build` does, then makes sure each locked commit is in the cache, and prepares each locked tool source. Fetches in parallel. A stale lock file fails, and nothing is fetched. |
 | `agent-team validate [--team T]` | Merges and checks the schema without writing a session |
 | `agent-team build [--team T] [--session-file F] [--id ID]` | `fetch`, then writes the session folder and prints its path |
@@ -846,7 +851,8 @@ its own `go test` run after the other tests. Tests that run at the same time
   real source of the core at its `tested` version and at the newest version
   of its track, and runs the checks of section 7.7. A failure at `tested`
   fails the target; a failure at the newest version is a `warning:` line.
-  It needs the network, git and `python3`. CI runs it once a day.
+  It needs the network, git and `python3`. CI runs it once a day, on Linux
+  and on macOS.
 - An integration test, skipped when `hc` or `claude` is missing, that
   builds a one-member team, starts a scratch core with the generated
   config (`HC_SESSION` and scratch XDG folders, as in the spikes), runs the

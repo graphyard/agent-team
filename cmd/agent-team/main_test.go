@@ -446,26 +446,22 @@ func TestCLIUpdateValidatesTeams(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, "main")
 	f.mustOKIgnoringWarning(t, nameLock)
-	p, err := project.Find(f.root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	before, err := project.ReadLock(p)
+	file := filepath.Join(f.root, project.DirName, "agent-team.lock")
+	before, err := os.ReadFile(file) //nolint:gosec // a path in the test project
 	if err != nil {
 		t.Fatal(err)
 	}
 	const broken = "extends: core:personas/base\nmodel: [broken\n"
 	testutil.Commit(t, f.url, map[string]string{"personas/tester.yaml": broken})
 	r := f.exec(nameUpdate)
-	if r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, "project:teams/dev: ") {
+	if r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, "project:teams/dev: ") ||
+		!strings.HasSuffix(r.stderr, "agent-team: lock file not changed\n") {
 		t.Fatalf("%+v", r)
 	}
-	after, err := project.ReadLock(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if after.Libraries[0].Commit == before.Libraries[0].Commit {
-		t.Fatal("lock file not updated")
+	// A team that fails keeps the old lock file.
+	after, err := os.ReadFile(file) //nolint:gosec // a path in the test project
+	if err != nil || !bytes.Equal(after, before) {
+		t.Fatalf("lock file changed: %v\n%s", err, after)
 	}
 }
 
@@ -744,6 +740,27 @@ func TestCLIUpdateFailsKeepsLock(t *testing.T) {
 				t.Fatalf("lock file changed: %v\n%s", err, after)
 			}
 		})
+	}
+}
+
+// After update moves a source, a changed declaration makes lock move it
+// back to the tested version, and lock prints that move.
+func TestCLILockPrintsMoveBack(t *testing.T) {
+	t.Parallel()
+	f := newSourceFixture(t)
+	f.exec(nameLock)
+	r := f.exec(nameUpdate, "tool")
+	if r.code != 0 || r.stdout != "tool v1.0.0 → v1.1.0\n" {
+		t.Fatalf("update: %+v", r)
+	}
+	core, ok := f.core.(fstest.MapFS)
+	if !ok {
+		t.Fatal("fixture core is not a MapFS")
+	}
+	core["tool.patch"] = &fstest.MapFile{Data: []byte(strings.Replace(toolPatch, "+b", "+c", 1))}
+	r = f.exec(nameLock)
+	if r.code != 0 || r.stdout != "tool v1.1.0 → v1.0.0 (tested version)\n" || r.stderr != teWarning {
+		t.Fatalf("lock: %+v", r)
 	}
 }
 

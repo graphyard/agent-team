@@ -59,7 +59,7 @@ safety.
 | Pre-push hook | Format check, lint, Markdown lint, module checks, tests with the coverage ratchet | The push. **The hook is the enforced gate.** |
 | CI on each push and pull request | Lint, module checks, tests, `govulncheck`, workflow checks, docs checks. CI skips the tests for a commit that has a matching tested note from the pre-push hook. | Nothing. CI is advisory on the free plan. A failed run shows on the commit. |
 | CI on pushes to `main` only | Fuzz runs | Nothing |
-| CI daily schedule | `make sources-check`: the real sources of the core library at their tested and newest versions | Nothing. A failure shows as a failed run. |
+| CI daily schedule | `make sources-check`: the real sources of the core library at their tested and newest versions, on Linux and on macOS. On macOS also the tests of the root module, without the coverage ratchet | Nothing. A failure shows as a failed run. |
 | CI weekly schedule | `govulncheck`, external link check | Nothing. A failure shows as a failed run. |
 
 CI stays light to save Actions minutes. Fuzz runs only on pushes to `main`.

@@ -114,16 +114,56 @@ func (sl *sourceLocker) one(ctx context.Context, e *entry) error {
 		Assets: r.Assets, Pinned: e.pinned, Recipe: e.recipe,
 	})
 	j := job{spec: *s, r: r}
+	// A move of Update, or else a move back without one.
 	if e.had && moved && from != to {
-		line := s.Name + " " + from + " → " + to
-		if s.Track == sources.TrackBranch {
-			line += " (branch)"
-		}
-		sl.moves = append(sl.moves, line)
+		sl.moves = append(sl.moves, moveLine(s.Name, from, to, updateSuffix(ctx, e, r)))
 		j.locked = from
+	} else if movedBack(ctx, e, from, to, r) {
+		sl.moves = append(sl.moves, moveLine(s.Name, from, to, " (tested version)"))
 	}
 	sl.jobs = append(sl.jobs, j)
 	return nil
+}
+
+// updateSuffix returns the end of the line for a source e that [Update]
+// moved to r: " (branch)" for track branch, and " (older than locked)" when
+// e no longer fits its lock record and r is older than its locked version. A
+// source that fits its lock record never moves back (see target). A failed
+// comparison adds nothing: the text is only a notice.
+func updateSuffix(ctx context.Context, e *entry, r sources.Resolved) string {
+	suffix := ""
+	if e.spec.Track == sources.TrackBranch {
+		suffix = " (branch)"
+	}
+	if !e.keep() {
+		older, err := sources.Older(ctx, e.spec, r, e.locked())
+		if err == nil && older {
+			suffix += " (older than locked)"
+		}
+	}
+	return suffix
+}
+
+// moveLine returns "<name> <from> → <to>" and then suffix.
+func moveLine(name, from, to, suffix string) string {
+	return name + " " + from + " → " + to + suffix
+}
+
+// movedBack reports whether the locked source e goes from the version from
+// back to an older version to, which is r, while it is not pinned. A failed
+// comparison of the versions reports false: the line it decides is only a
+// notice.
+func movedBack(ctx context.Context, e *entry, from, to string, r sources.Resolved) bool {
+	if !e.had || e.pinned || from == to {
+		return false
+	}
+	older, err := sources.Older(ctx, e.spec, r, e.locked())
+	return err == nil && older
+}
+
+// locked returns the locked version of e.
+func (e *entry) locked() sources.Resolved {
+	return sources.Resolved{Version: e.cur.Version, Commit: e.cur.Commit}
 }
 
 // target returns the newest version of a source that [Update] moves, and
@@ -157,7 +197,7 @@ func (sl *sourceLocker) target(ctx context.Context, e *entry) (sources.Resolved,
 	if !e.keep() {
 		return n, true, nil
 	}
-	older, err := sources.Older(ctx, e.spec, n, sources.Resolved{Version: e.cur.Version, Commit: e.cur.Commit})
+	older, err := sources.Older(ctx, e.spec, n, e.locked())
 	nf, gone := errors.AsType[*gitcache.RefNotFoundError](err)
 	if gone && nf.Ref == e.cur.Commit {
 		sl.warnings = append(sl.warnings, fmt.Sprintf("warning: %s: the branch history changed; kept %s",

@@ -320,9 +320,29 @@ func TestLockRecipeChanged(t *testing.T) {
 	if !f.prepared(t, second, srcTool) {
 		t.Error("tool not prepared")
 	}
+	// The move back to the tested version is reported.
+	if want := []string{"tool v1.2.0 → v1.0.0 (tested version)"}; !reflect.DeepEqual(second.Moves, want) {
+		t.Errorf("moves %q, want %q", second.Moves, want)
+	}
 	// The other sources keep their versions.
 	if rel := source(t, second.Lock, srcRel); rel.Version != v110 {
 		t.Fatalf("rel %+v", rel)
+	}
+}
+
+// A new tested version that is newer than the locked one moves the source
+// forward, with no line: only a move back is reported.
+func TestLockForwardNoLine(t *testing.T) {
+	t.Parallel()
+	f := newSources(t)
+	first := f.lock(t, pins(), nil)
+	f.setDecl("", v110)
+	second := f.lock(t, pins(), first.Lock)
+	if tool := source(t, second.Lock, srcTool); tool.Version != v110 {
+		t.Fatalf("tool %+v", tool)
+	}
+	if len(second.Moves) != 0 {
+		t.Errorf("moves %q, want none", second.Moves)
 	}
 }
 
@@ -337,6 +357,16 @@ func TestLockPinChanged(t *testing.T) {
 	third := f.lock(t, pins(), second.Lock)
 	if tool := source(t, third.Lock, srcTool); tool.Version != v100 || tool.Pinned {
 		t.Fatalf("pin removed: %+v", tool)
+	}
+	// A pin is the user's choice: lock reports no move for it.
+	for i, res := range []*locking.Result{first, second} {
+		if len(res.Moves) != 0 {
+			t.Errorf("lock %d: moves %q, want none", i+1, res.Moves)
+		}
+	}
+	// Removing the pin goes back to the tested version, and that is reported.
+	if want := []string{"tool v1.2.0 → v1.0.0 (tested version)"}; !reflect.DeepEqual(third.Moves, want) {
+		t.Errorf("pin removed: moves %q, want %q", third.Moves, want)
 	}
 }
 
@@ -447,6 +477,23 @@ func TestUpdateNeverBack(t *testing.T) {
 	w := "warning: tool: newest v1.1.0 is older than the locked v1.2.0; kept v1.2.0"
 	if !strings.Contains(strings.Join(res.Warnings, "\n"), w) || len(res.Moves) != 0 {
 		t.Fatalf("warnings %q, moves %q", res.Warnings, res.Moves)
+	}
+}
+
+// When the declaration changed, update goes to the newest version even when
+// it is older than the locked one, and the move line says so.
+func TestUpdateOlderAfterDeclChange(t *testing.T) {
+	t.Parallel()
+	f := newSources(t)
+	old := f.update(t, pins(), f.lock(t, pins(), nil).Lock).Lock
+	gitIn(t, f.toolURL, "tag", "-d", v120)
+	f.core[patchFile] = &fstest.MapFile{Data: []byte(addPatch("two"))}
+	res := f.update(t, pins(), old)
+	if tool := source(t, res.Lock, srcTool); tool.Version != v110 {
+		t.Fatalf("tool %+v", tool)
+	}
+	if want := "tool v1.2.0 → v1.1.0 (older than locked)"; !slices.Contains(res.Moves, want) {
+		t.Errorf("moves %q, want %q", res.Moves, want)
 	}
 }
 

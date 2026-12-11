@@ -164,14 +164,30 @@ func (e environment) open(ctx context.Context, openEnv opener) (*resolve.Env, er
 	return openEnv(ctx, p, l, o)
 }
 
-// writeLock writes the lock of res and then the warnings of res to stderr.
+// warn writes the warnings of res to stderr.
+func (c *call) warn(res *locking.Result) {
+	for _, w := range res.Warnings {
+		emit(c.stderr, 0, w+"\n")
+	}
+}
+
+// writeLock writes the lock of res and then prints the moves of res to
+// stdout.
 func (c *call) writeLock(p *project.Project, res *locking.Result) error {
 	err := project.WriteLock(p, res.Lock)
 	if err != nil {
 		return err
 	}
-	for _, w := range res.Warnings {
-		emit(c.stderr, 0, w+"\n")
+	return c.printMoves(res)
+}
+
+// printMoves writes each move of res to stdout, one line each.
+func (c *call) printMoves(res *locking.Result) error {
+	for _, m := range res.Moves {
+		err := put(c.stdout, fmt.Sprintln(m))
+		if err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -189,6 +205,7 @@ func cmdLock(c *call) error {
 	if err != nil {
 		return err
 	}
+	c.warn(res)
 	return c.writeLock(p, res)
 }
 
@@ -205,16 +222,9 @@ func cmdUpdate(c *call) error {
 	if err != nil {
 		return err
 	}
-	err = c.writeLock(p, res)
-	if err != nil {
-		return err
-	}
-	for _, m := range res.Moves {
-		err = put(c.stdout, fmt.Sprintln(m))
-		if err != nil {
-			return err
-		}
-	}
+	c.warn(res)
+	// Each team is checked against the new lock before it is written, so a
+	// team that fails keeps the old lock file.
 	env, err := resolve.OpenNoFetch(c.ctx, p, res.Lock, o)
 	if err != nil {
 		return err
@@ -228,9 +238,10 @@ func cmdUpdate(c *call) error {
 		}
 	}
 	if failed {
+		emit(c.stderr, 0, "agent-team: lock file not changed\n")
 		return errReported
 	}
-	return nil
+	return c.writeLock(p, res)
 }
 
 func cmdFetch(c *call) error {

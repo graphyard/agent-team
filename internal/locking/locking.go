@@ -43,7 +43,14 @@ type Options struct {
 // unpinned source with track branch, and each source that [Update] kept at
 // its locked version. Moves holds one line for each locked source that
 // [Update] moved, "<name> <old> → <new>" with " (branch)" added for track
-// branch, and "<name> pinned" for each named pinned source, in name order.
+// branch and " (older than locked)" added when a changed declaration or a
+// removed pin took the source to a newest version that is older than the
+// locked one, and
+// "<name> pinned" for each named pinned source, in name order.
+// For an unpinned locked source that goes, without a move of Update, to a
+// version that is not newer than the locked one ([sources.Older]), for
+// example to its tested version after its declaration changed, Moves holds
+// "<name> <old> → <new> (tested version)". [Lock] and Update both add it.
 // The zero value is empty. A Result is not safe for concurrent use if a caller
 // changes it; read-only use is safe.
 type Result struct {
@@ -87,7 +94,10 @@ func Lock(ctx context.Context, p *project.Project, old *project.Lock, o Options)
 // of p or a source of the core. A library goes to the commit of its ref. A
 // source that p does not pin goes to the newest version of its track
 // ([sources.Fetcher.Newest]) and is prepared; a named pinned source does not
-// move and gets the line "<name> pinned". Update never moves a source back:
+// move and gets the line "<name> pinned". A source that Update re-resolves
+// only because its declaration changed goes to its pin or its tested version,
+// as with [Lock], and can get the "(tested version)" line of [Result]. A
+// source whose locked record still fits its declaration never moves back:
 // when the newest version is older than the locked one, or has no archive
 // for the platform, it keeps the locked version and adds a warning. A patch
 // that does not apply returns a [*sources.PatchError] whose Locked is the
