@@ -284,7 +284,7 @@ func TestCoreToolWithoutFile(t *testing.T) {
 	core := t.TempDir()
 	writeFile(t, filepath.Join(core, "library.yaml"), "name: core\nschema: 1\ncore_tools: [missing]\n")
 	writeFile(t, filepath.Join(core, "personas", "base.yaml"),
-		"model: {name: sonnet, effort: medium}\npermission_mode: manual\n")
+		"provider: claude\nmodel: {name: sonnet, effort: medium}\npermission_mode: manual\n")
 	lib, err := library.Load(core)
 	if err != nil {
 		t.Fatal(err)

@@ -88,9 +88,6 @@ func (*PromptListError) Unwrap() error { return ErrPromptList }
 // keyPrompt is the persona key that holds the prompt text.
 const keyPrompt = "prompt"
 
-// defaultProvider is the provider of a persona that names none.
-const defaultProvider = "claude"
-
 // persona is a merged persona before the team layers.
 type persona struct {
 	doc     map[string]any

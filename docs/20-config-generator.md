@@ -263,7 +263,7 @@ of scope for the first version.
 ```yaml
 # security library: personas/reviewer.yaml
 extends: core:personas/reviewer
-provider: claude
+provider: claude                # required after merging
 model: { name: opus, effort: high, fallback: sonnet }  # name and effort required after merging
 permission_mode: manual         # required after merging; no provider default is trusted
 tools:
@@ -285,9 +285,11 @@ herdr:                          # per-terminal settings only (section 9)
   labels: { tier: review }
 ```
 
-Tool names are provider-neutral where possible. Each provider maps them.
-The first version uses Claude's names and rule syntax as the neutral
-vocabulary *(builder-check call)*:
+Tool rules use the names and the rule syntax of the provider of the
+persona. A persona chain sets `provider` in one layer, and the tool lists
+belong in that layer or above it: the core keeps them in `claude`
+([ADR 0008](90-decisions/0008-provider-neutral-base-persona.md)). For Claude
+a tool rule is:
 
 - A known tool name (`Read`, `Bash`, `Agent`, ...). The known list is fixed
   in the binary. An unknown name is a build error.
@@ -296,18 +298,24 @@ vocabulary *(builder-check call)*:
 - An MCP tool: `mcp__<server>__<tool>`. Accepted only when `<server>` is
   the team broker or a server a capability declares.
 
-A second provider adds a mapping table. Rules it cannot express are a
-build error for that provider, never silently dropped.
+A second provider adds its own provider layer with its own tool names, and
+its own list of known names. A rule that the provider does not know is a
+build error, never silently dropped.
 
-The core library has the personas `base`, `lead`, `developer` and
+The core library has the personas `base`, `claude`, `lead`, `developer` and
 `reviewer`, and the default team has a member for each of the last three.
-Each core persona writes its prompt text in its own file. `base` includes
-the operating rules (`fragments/operating-rules.md`) and the code search
-text (`fragments/codegraph.md`), so each persona that extends `base` gives
-them to its member. A core persona that does not extend `base` has neither.
-`developer` also includes the coding workflow
-(`fragments/claude-coding.md`) and has its own tool lists
-([ADR 0007](90-decisions/0007-core-developer-persona.md)).
+Each core persona writes its prompt text in its own file. `base` is
+provider-neutral: it includes the operating rules
+(`fragments/operating-rules.md`) and the code search text
+(`fragments/codegraph.md`), and it sets no provider, model, permission mode
+or tools. `claude` extends `base` and adds the Claude settings and tool
+lists ([ADR 0008](90-decisions/0008-provider-neutral-base-persona.md)).
+`lead`, `developer` and `reviewer` extend `claude`. `developer` also
+includes the coding workflow (`fragments/claude-coding.md`) and has its own
+tool lists ([ADR 0007](90-decisions/0007-core-developer-persona.md)).
+A persona of another library that extends `core:personas/base` gets no
+provider, model, permission mode or tool lists from it. Extend
+`core:personas/claude` instead, or set these keys in the persona.
 
 ### 7.4 Team
 
@@ -433,7 +441,11 @@ fixed value.
 
 A persona that names a capability with no mapping for its provider fails
 the build, unless the capability gives `mcp_servers`, `env` or `tools`.
-Those keys do not depend on the provider.
+`mcp_servers` and `env` do not depend on the provider. The `tools` rules use
+the names of the provider, like the tool lists of a persona (section 7.3).
+Claude is the only provider, so they are Claude rules. A later provider
+gives its tool rules in its own mapping of the capability
+([ADR 0008](90-decisions/0008-provider-neutral-base-persona.md)).
 
 The decision is [ADR 0002](90-decisions/0002-core-tools.md).
 

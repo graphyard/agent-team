@@ -56,6 +56,7 @@ func TestValidate(t *testing.T) {
 		goodMember = `{a: {persona: p}}`
 		goodLib    = `{name: a, git: g, ref: v1}`
 		goodModel  = `model: {name: opus, effort: high}`
+		planHead   = `{provider: claude, permission_mode: plan, `
 		goodLock   = `{name: a, git: g, ref: v1, kind: tag, commit: "` +
 			`aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`
 	)
@@ -65,24 +66,28 @@ func TestValidate(t *testing.T) {
 		doc     string
 		wantErr string // empty means valid
 	}{
-		{"unknown key", schema.Persona, `{permission_mode: plan, ` + goodModel + `, mdl: 1}`, "mdl"},
+		{"unknown key", schema.Persona, planHead + goodModel + `, mdl: 1}`, "mdl"},
 		{"missing permission_mode", schema.Persona, `{provider: claude}`, "permission_mode"},
-		{"valid persona", schema.Persona, `{permission_mode: plan, ` + goodModel + `}`, ""},
-		{"missing model", schema.Persona, `{permission_mode: plan}`, "model"},
-		{"missing effort", schema.Persona, `{permission_mode: plan, model: {name: opus}}`, "effort"},
-		{"bad permission_mode", schema.Persona, `{permission_mode: default, ` + goodModel + `}`, "permission_mode"},
+		{"missing provider", schema.Persona, `{permission_mode: plan, ` + goodModel + `}`, "provider"},
+		{"valid persona", schema.Persona, planHead + goodModel + `}`, ""},
+		{"missing model", schema.Persona, `{provider: claude, permission_mode: plan}`, "model"},
+		{"missing effort", schema.Persona, planHead + `model: {name: opus}}`, "effort"},
+		{
+			"bad permission_mode", schema.Persona,
+			`{provider: claude, permission_mode: default, ` + goodModel + `}`, "permission_mode",
+		},
 		{"layer allows null", schema.PersonaLayer, `{budget_usd: null}`, ""},
 		{
 			"persona rejects null",
-			schema.Persona, `{permission_mode: plan, ` + goodModel + `, budget_usd: null}`, "budget_usd",
+			schema.Persona, planHead + goodModel + `, budget_usd: null}`, "budget_usd",
 		},
 		{"layer rejects zero budget", schema.PersonaLayer, `{budget_usd: 0}`, "budget_usd"},
 		{"prompt text", schema.PersonaLayer, `{prompt: b}`, ""},
 		{"prompt null", schema.PersonaLayer, `{prompt: null}`, ""},
 		{"prompt list", schema.PersonaLayer, `{prompt: [{text: b}]}`, keyPrompt},
-		{"persona prompt text", schema.Persona, `{permission_mode: plan, ` + goodModel + `, prompt: b}`, ""},
-		{"persona prompt list", schema.Persona, `{permission_mode: plan, ` + goodModel + `, prompt: [b]}`, keyPrompt},
-		{"persona prompt null", schema.Persona, `{permission_mode: plan, ` + goodModel + `, prompt: null}`, keyPrompt},
+		{"persona prompt text", schema.Persona, planHead + goodModel + `, prompt: b}`, ""},
+		{"persona prompt list", schema.Persona, planHead + goodModel + `, prompt: [b]}`, keyPrompt},
+		{"persona prompt null", schema.Persona, planHead + goodModel + `, prompt: null}`, keyPrompt},
 		{"prompt_mode replace", schema.PersonaLayer, `{prompt_mode: replace}`, ""},
 		{"prompt_mode other", schema.PersonaLayer, `{prompt_mode: append}`, "prompt_mode"},
 		{"team broker value", schema.TeamLayer, `{broker: {url: x}}`, "broker"},
@@ -141,7 +146,7 @@ func TestValidateCapability(t *testing.T) {
 		{"persona layer env null value", schema.PersonaLayer, `{env: {GOOD: null}}`, ""},
 		{
 			"persona env bad key", schema.Persona,
-			`{permission_mode: plan, model: {name: o, effort: high}, env: {"A-B": v}}`, "A-B",
+			`{provider: claude, permission_mode: plan, model: {name: o, effort: high}, env: {"A-B": v}}`, "A-B",
 		},
 		{"capability tools unknown key", schema.Capability, `{tools: {ask: [Read]}}`, "ask"},
 		{"capability unknown", schema.Capability, `{claude: {skills: []}}`, "skills"},
@@ -180,7 +185,7 @@ func checkValidate(t *testing.T, kind schema.Kind, doc, wantErr string) {
 func TestErrorNamesPath(t *testing.T) {
 	t.Parallel()
 
-	doc := decode(t, `{permission_mode: plan, model: {name: opus, effort: huge}}`)
+	doc := decode(t, `{provider: claude, permission_mode: plan, model: {name: opus, effort: huge}}`)
 	err := schema.Validate(schema.Persona, "p.yaml", doc)
 	if err == nil || !strings.HasPrefix(err.Error(), "p.yaml: /model/effort: ") {
 		t.Fatalf("got %v", err)

@@ -25,6 +25,7 @@ const (
 	leadText      = "You lead the team. Split the work, assign it to the other members, and check the results."
 	reviewerText  = "You review the work of the other members. Report each defect with a reason and a fix."
 	developerText = "You write the code for the tasks that the lead gives you."
+	claudeText    = "Use the `plain-english:simple-english` skill while you draft durable text."
 )
 
 // fragment returns the content of the core fragment path, without the
@@ -38,13 +39,14 @@ func fragment(t *testing.T, path string) string {
 	return strings.TrimRight(string(b), "\n")
 }
 
-// baseOf returns the prompt text of the core base persona for the member
+// claudeOf returns the prompt text of the core claude persona for the member
 // name of team in root: the base text, the operating rules and the code
-// search text of the core library, without the trailing newline.
-func baseOf(t *testing.T, name, team, root string) string {
+// search text of the core base persona, then the text of the claude
+// persona, without the trailing newline.
+func claudeOf(t *testing.T, name, team, root string) string {
 	t.Helper()
 	return fmt.Sprintf(baseText, name, team, root) + "\n\n" + fragment(t, rulesFragment) +
-		"\n\n" + fragment(t, searchFragment)
+		"\n\n" + fragment(t, searchFragment) + "\n\n" + claudeText
 }
 
 // Names that the tests repeat.
@@ -68,11 +70,14 @@ const (
 	toolAgent      = "Agent"
 	toolGrep       = "Grep"
 	toolGlob       = "Glob"
+	toolSkill      = "Skill"
 	pairTeam       = "ext:teams/pair"
 	defaultTeam    = "core:teams/default"
 	changed        = "changed"
 	soloPersona    = "personas/x.yaml"
 	basePersona    = "personas/base.yaml"
+	claudePersona  = "personas/claude.yaml"
+	claudeRef      = "core:personas/claude"
 	soloTeamBody   = "name: t\nmembers:\n  solo: {persona: x}\n"
 )
 

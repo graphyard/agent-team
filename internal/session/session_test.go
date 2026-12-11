@@ -339,7 +339,7 @@ func checkEffective(t *testing.T, dir string) {
 	if !slices.Equal(eff.Capabilities, want) {
 		t.Errorf("effective capabilities = %v, want %v", eff.Capabilities, want)
 	}
-	want = []string{"Glob", "Grep", "Read", "mcp__codegraph__codegraph_explore", "mcp__graph__explore"}
+	want = []string{"Glob", "Grep", "Read", "Skill", "mcp__codegraph__codegraph_explore", "mcp__graph__explore"}
 	if !slices.Equal(eff.Tools.Allow, want) {
 		t.Errorf("effective allow = %v, want %v", eff.Tools.Allow, want)
 	}
@@ -1117,7 +1117,7 @@ func TestModelRequiredAfterMerge(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			p := newProject(t, t.TempDir(), nil, map[string]string{
-				"personas/base.yaml": "patches: core:personas/base\n" + tt.patch,
+				"personas/claude.yaml": "patches: core:personas/claude\n" + tt.patch,
 			})
 			env := open(t, p, t.TempDir())
 			_, err := session.Build(context.Background(), env, session.Options{ID: "nomodel", Now: fixedNow})

@@ -1,6 +1,6 @@
-extends: base
+extends: claude
 tools:
-  allow: [Read, Grep, Glob, Edit, Write]
+  allow: [Read, Grep, Glob, Skill, Edit, Write]
   deny: []
 prompt: |
   You write the code for the tasks that the lead gives you.

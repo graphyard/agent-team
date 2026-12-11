@@ -1,0 +1,9 @@
+extends: base
+provider: claude
+model: {name: sonnet, effort: medium}
+permission_mode: manual
+tools:
+  allow: [Read, Grep, Glob, Skill]
+  deny: [Agent]
+prompt: |
+  Use the `plain-english:simple-english` skill while you draft durable text.

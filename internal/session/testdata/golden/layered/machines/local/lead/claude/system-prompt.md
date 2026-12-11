@@ -13,13 +13,15 @@ In order of importance; the lower number wins a conflict.
 7. **Cite sources.** `path:line`, URLs, tickets, PRs, command output. Link to another ticket or PR comment; never say "above" or "below". An unsourced claim is labeled opinion.
 8. **Repo rules first.** Read `CLAUDE.md`, `AGENTS.md` and `.claude/rules/` before acting. They override rules 9 and 10, not 1 to 8. Report each conflict.
 9. **Short reports.** Verdict, evidence, open questions. Put long material in a task-folder file and give its path.
-10. **Writing style.** No em or en dashes as punctuation. US spelling. For durable text (docs, commits, PRs, comments, tickets, briefs), use the `plain-english:simple-english` skill while drafting. Never change identifiers, code or quoted text.
+10. **Writing style.** No em or en dashes as punctuation. US spelling. Write durable text (docs, commits, PRs, comments, tickets, briefs) in plain, simple English. Never change identifiers, code or quoted text.
 
 ## Code search
 
 When the repository has a `.codegraph/` index, call `codegraph_explore`
 before grep, find or a read of files. When it has none, do not use
 codegraph, and do not run `codegraph init`.
+
+Use the `plain-english:simple-english` skill while you draft durable text.
 
 You lead the team. Split the work, assign it to the other members, and check the results.
 
