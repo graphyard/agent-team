@@ -150,7 +150,7 @@ func TestTeamErrors(t *testing.T) {
 			files: map[string]string{teamPatchFile: "patches: " + defaultTeam + "\n"},
 			want:  "project:teams/p not found",
 		},
-		{name: "bad include", session: with("{prompt: [{include: ./none.md}]}"), want: "./none.md"},
+		{name: "bad include", session: with("{prompt: \"{{include \\\"./none.md\\\"}}\"}"), want: "./none.md"},
 		{name: "bad yaml", files: map[string]string{patchFile: "patches: [\n"}, want: patchRef},
 		{name: "bad ref", session: "members:\n  x: {persona: \"core:../x\"}\n", want: "core:../x"},
 		{name: "bad team ref", ref: "core:/x", want: "core:/x"},
@@ -269,11 +269,11 @@ func TestDefaultTeam(t *testing.T) {
 func TestSourcesWithSessionInProjectRoot(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, map[string]string{
-		patchFile:     "patches: core:personas/base\nprompt: [{include: " + extraFragment + "}]\n",
+		patchFile:     "patches: core:personas/base\nprompt: " + includeText(extraFragment) + "\n",
 		extraFragment: "Extra.\n",
 	})
 	sf := filepath.Join(f.root, "focus.yaml")
-	writeFile(t, sf, with("{prompt: [{include: ./notes.md}]}"))
+	writeFile(t, sf, with("{prompt: "+includeText("./notes.md")+"}"))
 	writeFile(t, filepath.Join(f.root, "notes.md"), "Notes.\n")
 	team, err := f.env.Team("", sf, vars())
 	if err != nil {
@@ -302,10 +302,10 @@ func TestSourcesWithSessionInProjectRoot(t *testing.T) {
 func TestSourcesListed(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, map[string]string{
-		patchFile:     "patches: core:personas/base\nprompt: [{include: " + extraFragment + "}]\n",
+		patchFile:     "patches: core:personas/base\nprompt: " + includeText(extraFragment) + "\n",
 		extraFragment: "Extra.\n",
 	})
-	sf := session(t, with("{capabilities: [review], prompt: [{include: ./focus.md}]}"))
+	sf := session(t, with("{capabilities: [review], prompt: "+includeText("./focus.md")+"}"))
 	writeFile(t, filepath.Join(filepath.Dir(sf), "focus.md"), "Focus.\n")
 	team, err := f.env.Team("", sf, vars())
 	if err != nil {

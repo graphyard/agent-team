@@ -28,7 +28,7 @@
     },
     "capabilities": {"type": ["array", "null"], "items": {"type": "string"}},
     "core_tools": {"type": ["object", "null"], "additionalProperties": {"type": ["boolean", "null"]}},
-    "prompt": {"type": ["array", "null"], "items": {"$ref": "#/$defs/promptItem"}},
+    "prompt": {"type": ["string", "null"]},
     "workdir": {"type": ["string", "null"]},
     "add_dirs": {"type": ["array", "null"], "items": {"type": "string"}},
     "budget_usd": {"type": ["number", "null"], "exclusiveMinimum": 0},
@@ -50,18 +50,6 @@
         "notify": {"type": ["boolean", "null"]},
         "keep": {"type": ["boolean", "null"]},
         "timeout": {"type": ["integer", "null"], "minimum": 0}
-      }
-    }
-  },
-  "$defs": {
-    "promptItem": {
-      "type": "object",
-      "minProperties": 1,
-      "maxProperties": 1,
-      "additionalProperties": false,
-      "properties": {
-        "include": {"type": "string"},
-        "text": {"type": "string"}
       }
     }
   }

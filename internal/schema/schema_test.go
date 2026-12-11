@@ -15,6 +15,9 @@ import (
 	corelib "github.com/graphyard/agent-team/library"
 )
 
+// keyPrompt is the persona key of the prompt.
+const keyPrompt = "prompt"
+
 func decode(t *testing.T, src string) any {
 	t.Helper()
 
@@ -74,9 +77,12 @@ func TestValidate(t *testing.T) {
 			schema.Persona, `{permission_mode: plan, ` + goodModel + `, budget_usd: null}`, "budget_usd",
 		},
 		{"layer rejects zero budget", schema.PersonaLayer, `{budget_usd: 0}`, "budget_usd"},
-		{"prompt item both keys", schema.PersonaLayer, `{prompt: [{include: a, text: b}]}`, "prompt"},
-		{"prompt item no keys", schema.PersonaLayer, `{prompt: [{}]}`, "prompt"},
-		{"prompt item one key", schema.PersonaLayer, `{prompt: [{text: b}]}`, ""},
+		{"prompt text", schema.PersonaLayer, `{prompt: b}`, ""},
+		{"prompt null", schema.PersonaLayer, `{prompt: null}`, ""},
+		{"prompt list", schema.PersonaLayer, `{prompt: [{text: b}]}`, keyPrompt},
+		{"persona prompt text", schema.Persona, `{permission_mode: plan, ` + goodModel + `, prompt: b}`, ""},
+		{"persona prompt list", schema.Persona, `{permission_mode: plan, ` + goodModel + `, prompt: [b]}`, keyPrompt},
+		{"persona prompt null", schema.Persona, `{permission_mode: plan, ` + goodModel + `, prompt: null}`, keyPrompt},
 		{"prompt_mode replace", schema.PersonaLayer, `{prompt_mode: replace}`, ""},
 		{"prompt_mode other", schema.PersonaLayer, `{prompt_mode: append}`, "prompt_mode"},
 		{"team broker value", schema.TeamLayer, `{broker: {url: x}}`, "broker"},

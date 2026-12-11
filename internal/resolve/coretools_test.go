@@ -254,7 +254,7 @@ func TestCoreToolsBadValue(t *testing.T) {
 func TestTeamStateDir(t *testing.T) {
 	t.Parallel()
 	f := coreFixture(t, map[string]string{
-		patchFile: "extends: core:personas/base\nprompt:\n  - text: \"State: {{team.state_dir}}\"\n",
+		patchFile: "extends: core:personas/base\nprompt: \"State: {{team.state_dir}}\"\n",
 	})
 	m := member(t, build(t, f, coreTeam, ""), lead)
 	want := "State: " + filepath.Join(f.root, project.DirName, "state", "t") + "\n"
@@ -267,7 +267,7 @@ func TestPlaceholderVars(t *testing.T) {
 	t.Parallel()
 	f := coreFixture(t, map[string]string{
 		patchFile: "extends: core:personas/base\n" +
-			"prompt:\n  - text: \"{{session.id}} in {{ session.dir }}\"\nworkdir: \"{{session.dir}}/w\"\n",
+			"prompt: \"{{session.id}} in {{ session.dir }}\"\nworkdir: \"{{session.dir}}/w\"\n",
 	})
 	team, err := f.env.Team(coreTeam, "", resolve.PlaceholderVars())
 	if err != nil {

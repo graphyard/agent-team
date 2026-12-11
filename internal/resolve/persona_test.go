@@ -6,6 +6,7 @@ package resolve_test
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
@@ -103,8 +104,8 @@ func TestProjectPatchAppliesInsideChain(t *testing.T) {
 func TestProjectPersonaWithoutPatches(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, map[string]string{
-		"personas/x.yaml": "extends: core:personas/base\nmodel: {name: haiku}\n",
-		teamTFile:         "name: t\nmembers:\n  solo: {persona: x}\n",
+		soloPersona: "extends: core:personas/base\nmodel: {name: haiku}\n",
+		teamTFile:   soloTeamBody,
 	})
 	team := build(t, f, teamT, "")
 	m := member(t, team, "solo")
@@ -119,33 +120,29 @@ func TestProjectPersonaWithoutPatches(t *testing.T) {
 	}
 }
 
-func TestPromptAppendsInLayerOrder(t *testing.T) {
+func TestPromptLayers(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, map[string]string{
-		patchFile: "patches: core:personas/lead\nprompt: [{text: PATCH}]\n",
+		patchFile: "patches: core:personas/lead\nprompt: PATCH\n",
 		teamTFile: "name: t\nmembers:\n  lead:\n    persona: core:personas/lead\n" +
-			"    with: {prompt: [{text: WITH}]}\n",
+			"    with: {prompt: WITH}\n",
 	})
-	team := build(t, f, teamT, with("{prompt: [{text: SESSION}]}"))
+	team := build(t, f, teamT, with("{prompt: SESSION}"))
 	want := fmt.Sprintf(baseText, lead, "t", f.root) + "\n\n" + leadText +
 		"\n\nPATCH\n\nWITH\n\nSESSION\n"
 	if got := member(t, team, lead).Prompt; got != want {
 		t.Errorf("Prompt = %q, want %q", got, want)
 	}
-}
-
-func TestPromptModeReplace(t *testing.T) {
-	t.Parallel()
-	f := newFixture(t, nil)
+	lower := fmt.Sprintf(baseText, lead, "default", f.root) + "\n\n" + leadText + "\n\nPATCH"
 	tests := []struct {
 		name, session, want string
 	}{
-		{"replace", with("{prompt_mode: replace, prompt: [{text: ONLY}]}"), "ONLY\n"},
-		{
-			"append", with("{prompt: [{text: MORE}]}"),
-			fmt.Sprintf(baseText, lead, "default", f.root) + "\n\n" + leadText + "\n\nMORE\n",
-		},
-		{"no items", with("{prompt_mode: replace, prompt: []}"), ""},
+		{"replace", with("{prompt_mode: replace, prompt: ONLY}"), "ONLY\n"},
+		{"append", with("{prompt: MORE}"), lower + "\n\nMORE\n"},
+		{"replace with empty", with("{prompt_mode: replace, prompt: \"\"}"), ""},
+		{"empty adds nothing", with("{prompt: \"\"}"), lower + "\n"},
+		{"null removes", with("{prompt: null}"), ""},
+		{"block text", with("{prompt: \"MORE\\n\\n\\n\"}"), lower + "\n\nMORE\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -154,6 +151,100 @@ func TestPromptModeReplace(t *testing.T) {
 				t.Errorf("Prompt = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestPromptListRejected(t *testing.T) {
+	t.Parallel()
+	const list = "prompt: [{text: X}]"
+	msg := func(file string) string {
+		return file + ": prompt is a list; write one text, for example:\n" +
+			"prompt: |\n  {{include \"fragments/base.md\"}}"
+	}
+	f := newFixture(t, map[string]string{teamTFile: "name: t\nmembers:\n  lead:\n    persona: core:personas/lead\n"})
+	patched := newFixture(t, map[string]string{patchFile: "patches: core:personas/lead\n" + list + "\n"})
+	teamWith := newFixture(t, map[string]string{
+		teamTFile: "name: t\nmembers:\n  lead:\n    persona: core:personas/lead\n    with: {" + list + "}\n",
+	})
+	sf := session(t, with("{"+list+"}"))
+	tests := []struct {
+		name string
+		f    fixture
+		ref  string
+		sf   string
+		file string
+	}{
+		{"project patch", patched, "", "", patchRef},
+		{"team with", teamWith, teamT, "", "project:" + teamTFile},
+		{"session with", f, teamT, sf, sf},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := tt.f.env.Team(tt.ref, tt.sf, vars())
+			if !errors.Is(err, resolve.ErrPromptList) {
+				t.Fatalf("err = %v, want ErrPromptList", err)
+			}
+			pe, ok := errors.AsType[*resolve.PromptListError](err)
+			if !ok || pe.File != tt.file {
+				t.Fatalf("PromptListError = %+v, want file %q", pe, tt.file)
+			}
+			if got := pe.Error(); got != msg(tt.file) {
+				t.Errorf("message = %q, want %q", got, msg(tt.file))
+			}
+			checkErr(t, err, msg(tt.file))
+		})
+	}
+}
+
+func TestPromptVariablesInFragment(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, map[string]string{
+		soloPersona: "extends: core:personas/base\nprompt_mode: replace\n" +
+			"prompt: |\n  Before {{include \"project:fragments/v.md\"}} after.\n",
+		"fragments/v.md": "repo {{repo.path}} and {{ persona.name }}\n\n",
+		teamTFile:        soloTeamBody,
+	})
+	m := member(t, build(t, f, teamT, ""), "solo")
+	if want := "Before repo " + f.root + " and solo after.\n"; m.Prompt != want {
+		t.Errorf("Prompt = %q, want %q", m.Prompt, want)
+	}
+	t.Run("value that looks like an include", func(t *testing.T) {
+		t.Parallel()
+		weird := newFixture(t, map[string]string{
+			soloPersona: "extends: core:personas/base\nprompt_mode: replace\nprompt: \"Root: {{repo.path}}\"\n",
+			teamTFile:   soloTeamBody,
+		})
+		const name = `a{{include "x.md"}}b`
+		weird.env.Project.Root = filepath.Join(weird.root, name)
+		got := member(t, build(t, weird, teamT, ""), "solo").Prompt
+		if want := "Root: " + weird.env.Project.Root + "\n"; got != want {
+			t.Errorf("Prompt = %q, want %q", got, want)
+		}
+	})
+}
+
+func TestPromptSources(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, map[string]string{
+		soloPersona: "extends: core:personas/base\nprompt_mode: replace\n" +
+			"prompt: |\n  {{include \"project:fragments/a.md\"}}\n  {{include \"project:fragments/a.md\"}}\n",
+		"fragments/a.md": "A {{include \"./b.md\"}}\n",
+		"fragments/b.md": "B\n",
+		teamTFile:        soloTeamBody,
+	})
+	m := member(t, build(t, f, teamT, ""), "solo")
+	if want := "A B\nA B\n"; m.Prompt != want {
+		t.Errorf("Prompt = %q, want %q", m.Prompt, want)
+	}
+	n := map[string]int{}
+	for _, s := range m.Sources {
+		n[s.Path]++
+	}
+	for _, p := range []string{"fragments/a.md", "fragments/b.md"} {
+		if n[p] != 1 {
+			t.Errorf("source %s appears %d times, want 1", p, n[p])
+		}
 	}
 }
 
@@ -213,11 +304,11 @@ func TestVariables(t *testing.T) {
 	const all = "{{session.id}}|{{ session.dir }}|{{team.name}}|{{persona.name}}|" +
 		"{{repo.path}}|{{machine}}|{{member.workdir}}"
 	f := newFixture(t, map[string]string{
-		"personas/x.yaml": "extends: core:personas/base\nworkdir: \"{{repo.path}}/sub\"\n" +
+		soloPersona: "extends: core:personas/base\nworkdir: \"{{repo.path}}/sub\"\n" +
 			"env: {ALL: \"" + all + "\"}\n" +
-			"prompt_mode: replace\nprompt:\n  - text: \"" + all + "\"\n  - include: fragments/v.md\n",
+			"prompt_mode: replace\nprompt: |\n  " + all + "\n\n  {{include \"project:fragments/v.md\"}}\n",
 		"fragments/v.md": "fragment " + all + "\n\n\n",
-		teamTFile:        "name: t\nmembers:\n  solo: {persona: x}\n",
+		teamTFile:        soloTeamBody,
 	})
 	m := member(t, build(t, f, teamT, ""), "solo")
 	want := "s1|/sessions/s1|t|solo|" + f.root + "|local|" + f.root + "/sub"
@@ -253,7 +344,7 @@ func TestUnknownVariable(t *testing.T) {
 		{
 			"fragment",
 			map[string]string{"fragments/f.md": "{{ also.nope }}\n"},
-			with("{prompt: [{include: \"project:fragments/f.md\"}]}"), "unknown variable {{also.nope}}",
+			with("{prompt: \"{{include \\\"project:fragments/f.md\\\"}}\"}"), "unknown variable {{also.nope}}",
 		},
 		{
 			"workdir uses member.workdir", nil,
@@ -280,7 +371,7 @@ func TestUnknownVariable(t *testing.T) {
 func TestLiteralBracesKept(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, nil)
-	team := build(t, f, "", with("{prompt_mode: replace, prompt: [{text: \"{{ .Foo }} {{Bar}}\"}]}"))
+	team := build(t, f, "", with("{prompt_mode: replace, prompt: \"{{ .Foo }} {{Bar}}\"}"))
 	if got := member(t, team, lead).Prompt; got != "{{ .Foo }} {{Bar}}\n" {
 		t.Errorf("Prompt = %q", got)
 	}

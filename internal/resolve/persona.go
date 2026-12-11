@@ -53,7 +53,27 @@ func (e *MappingError) Error() string {
 // Unwrap returns [ErrNoMapping].
 func (*MappingError) Unwrap() error { return ErrNoMapping }
 
-// keyPrompt is the persona key whose lists append.
+// ErrPromptList matches the [*PromptListError] for a prompt that is a list.
+var ErrPromptList = errors.New("prompt is a list")
+
+// PromptListError reports a persona layer, or a member with: layer, whose
+// prompt is a list. A prompt is one text. It matches [ErrPromptList]. The
+// zero value names no file. A *PromptListError is safe for concurrent reads.
+type PromptListError struct {
+	File string // File is the display name of the file with the list.
+}
+
+// Error returns "<file>: prompt is a list; write one text, for example:" and
+// an example with an include.
+func (e *PromptListError) Error() string {
+	return e.File + ": prompt is a list; write one text, for example:\n" +
+		"prompt: |\n  {{include \"fragments/base.md\"}}"
+}
+
+// Unwrap returns [ErrPromptList].
+func (*PromptListError) Unwrap() error { return ErrPromptList }
+
+// keyPrompt is the persona key that holds the prompt text.
 const keyPrompt = "prompt"
 
 // defaultProvider is the provider of a persona that names none.
@@ -63,6 +83,8 @@ const defaultProvider = "claude"
 type persona struct {
 	doc     map[string]any
 	sources []Source
+	// fragments holds the fragments that the prompts of the layers include.
+	fragments []Source
 }
 
 // frame is one persona on the extends stack.
@@ -102,48 +124,57 @@ func (r *resolver) persona(ref library.Ref, written string, stack []frame) (*per
 		if perr != nil {
 			return nil, perr
 		}
-		p.doc, p.sources = pp.doc, slices.Clone(pp.sources)
+		p.doc, p.sources, p.fragments = pp.doc, slices.Clone(pp.sources), slices.Clone(pp.fragments)
 	}
 	for _, l := range append([]*layerFile{f}, r.patches[key]...) {
-		p.doc, err = r.apply(p.doc, l.doc, l)
+		var frags []Source
+		p.doc, frags, err = r.apply(p.doc, l.doc, l)
 		if err != nil {
 			return nil, err
 		}
 		p.sources = append(p.sources, l.src)
+		p.fragments = append(p.fragments, frags...)
 	}
 	r.personas[key] = p
 	return p, nil
 }
 
-// apply merges the persona layer doc of file f over lower. It resolves each
-// include of doc to an absolute path, drops the prompt of lower when doc has
-// prompt_mode: replace, and drops the keys extends, patches and prompt_mode.
-func (r *resolver) apply(lower, doc map[string]any, f *layerFile) (map[string]any, error) {
+// apply merges the persona layer doc of file f over lower. It expands the
+// includes of the prompt of doc and appends the text to the prompt of lower,
+// or drops the prompt of lower when doc has prompt_mode: replace. It drops
+// the keys extends, patches and prompt_mode. It returns the fragments that
+// the prompt includes.
+func (r *resolver) apply(lower, doc map[string]any, f *layerFile) (map[string]any, []Source, error) {
 	layer := maps.Clone(doc)
 	delete(layer, "extends")
 	delete(layer, "patches")
 	delete(layer, "prompt_mode")
-	if items := asList(doc[keyPrompt]); items != nil {
-		out := make([]any, len(items))
-		for i, it := range items {
-			out[i] = it
-			inc := asString(asMap(it)["include"])
-			if inc == "" {
-				continue
-			}
-			abs, err := library.IncludePath(inc, filepath.Dir(f.abs), f.lib, r.env.Libs)
-			if err != nil {
-				return nil, fmt.Errorf(errWrap, f.display, err)
-			}
-			out[i] = map[string]any{"include": abs}
-		}
-		layer[keyPrompt] = out
-	}
 	if doc["prompt_mode"] == "replace" {
 		lower = maps.Clone(lower)
 		delete(lower, keyPrompt)
 	}
-	return merge.Merge(lower, layer, keyPrompt), nil
+	var frags []Source
+	if text, ok := doc[keyPrompt].(string); ok {
+		body, srcs, err := r.expand(text, filepath.Dir(f.abs), f.lib, []string{f.abs})
+		if err != nil {
+			if errors.Is(err, ErrIncludeCycle) || errors.Is(err, ErrIncludeSyntax) {
+				return nil, nil, err
+			}
+			return nil, nil, fmt.Errorf(errWrap, f.display, err)
+		}
+		layer[keyPrompt], frags = joinPrompts(asString(lower[keyPrompt]), body), srcs
+	}
+	return merge.Merge(lower, layer), frags, nil
+}
+
+// joinPrompts puts upper after lower with one empty line between them. Each
+// text loses its trailing newlines; an empty text adds nothing.
+func joinPrompts(lower, upper string) string {
+	lower, upper = strings.TrimRight(lower, "\n"), strings.TrimRight(upper, "\n")
+	if lower == "" || upper == "" {
+		return lower + upper
+	}
+	return lower + "\n\n" + upper
 }
 
 // capability finds the capability name. A qualified name is looked up in its

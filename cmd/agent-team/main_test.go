@@ -39,7 +39,7 @@ const (
 
 const extLibrary = "name: ext\nschema: 1\nversion: 1.0.0\n"
 
-const extPersona = "extends: core:personas/base\nprompt: []\nmodel: {name: sonnet, effort: medium}\n"
+const extPersona = "extends: core:personas/base\nprompt: \"\"\nmodel: {name: sonnet, effort: medium}\n"
 
 const projectTeam = "name: dev\nmembers:\n  tester: {persona: ext:personas/tester}\n"
 

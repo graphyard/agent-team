@@ -5,7 +5,7 @@ tools:
   allow: [Read, Grep, Glob]
   deny: [Agent]
 capabilities: []
-prompt:
-  - include: fragments/base.md
+prompt: |
+  {{include "fragments/base.md"}}
 workdir: "{{repo.path}}"
 herdr: {ready: status}

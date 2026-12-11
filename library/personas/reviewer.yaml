@@ -1,3 +1,3 @@
 extends: base
-prompt:
-  - include: fragments/reviewer.md
+prompt: |
+  {{include "fragments/reviewer.md"}}

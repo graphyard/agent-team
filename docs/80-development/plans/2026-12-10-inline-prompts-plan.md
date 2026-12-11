@@ -281,7 +281,7 @@ are in `docs/20-config-generator.md` §7.3, §7.5 and §8.
   - `docs/90-decisions/README.md`: add the row for 0004.
   - `docs/20-config-generator.md`:
     - §2: the row "Sources are YAML plus Markdown fragments, with includes
-      and layering" gets `"; prompt format in [ADR 0004](90-decisions/0004-inline-prompts.md)"`
+      and layering" gets "; prompt format in [ADR 0004](../../90-decisions/0004-inline-prompts.md)"
       in its text.
     - §5 Fragment: "included by path" becomes "included in a prompt with
       `{{include "path"}}`".

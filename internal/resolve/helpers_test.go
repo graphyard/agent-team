@@ -41,6 +41,8 @@ const (
 	pairTeam      = "ext:teams/pair"
 	defaultTeam   = "core:teams/default"
 	changed       = "changed"
+	soloPersona   = "personas/x.yaml"
+	soloTeamBody  = "name: t\nmembers:\n  solo: {persona: x}\n"
 )
 
 // fixture is a project with the core library, the fixture library ext and
@@ -85,6 +87,11 @@ func newFixture(t *testing.T, files map[string]string) fixture {
 		"codegraph": "/cache/releases/codegraph",
 	}
 	return fixture{env: env, root: root, dir: dir}
+}
+
+// includeText returns a YAML flow scalar for a prompt that includes path.
+func includeText(path string) string {
+	return `"{{include \"` + path + `\"}}"`
 }
 
 // session writes a session file into a new folder and returns its path.
