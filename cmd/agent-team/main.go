@@ -21,7 +21,7 @@ import (
 const usage = `usage: agent-team <command>
 
   lock                                              resolve library refs and tool sources and write agent-team.lock
-  update [name...]                                  move libraries and sources, write the lock and validate each team
+  update [name...]                                  move libraries and sources, validate each team, then write the lock
   fetch                                             make sure each locked commit and source is in the cache
   validate [--team T]                               merge and check the schema without writing a session
   build [--team T] [--session-file F] [--id ID]     fetch, write the session folder and print its path
