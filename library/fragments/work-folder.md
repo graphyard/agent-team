@@ -16,10 +16,15 @@ The team shares one work folder outside each repository:
 The task ID has lowercase letters, digits and `-`, and starts with the date,
 for example `2026-12-11-login-timeout`.
 
+If you are not the lead, do these steps:
+
 1. Read your brief, `brief-<member>.md`, in the task folder. `<member>` is
    your member name.
 2. Work only in the task folder and in the worktrees that your brief names.
 3. Write your report as `report-<member>.md` in the same task folder.
+   `reviewer` writes `review.md` instead of a report.
+
+The lead writes the briefs and `log.md`, and has no brief.
 
 When the operating rules say "the task folder" (rules 2 and 9), they mean
 this task folder.

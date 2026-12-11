@@ -193,6 +193,7 @@ func TestCorePromptText(t *testing.T) {
 			[]string{
 				"Do not write code", "brief-<member>.md", "`developer`", "`reviewer`",
 				reviewFile, "only when the user asks", "Clean up",
+				"tell it to commit its work on `task/<task id>`",
 			},
 			nil,
 		},
@@ -206,6 +207,7 @@ func TestCorePromptText(t *testing.T) {
 			[]string{
 				"{{team.work_dir}}", "brief-<member>.md", "report-<member>.md", reviewFile,
 				"log.md", "<repo name>/", "rules 2 and 9",
+				"If you are not the lead", "`reviewer` writes `review.md` instead",
 			},
 			nil,
 		},
@@ -219,13 +221,18 @@ func TestCorePromptText(t *testing.T) {
 				"order", "log.md", "force-push", "git diff <default>...task/<task id>",
 				reviewFile, "git status", "git worktree remove", "git branch -d",
 				"git worktree prune", "rm -f", "rmdir", "git worktree list", "rule 8",
+				"--no-track", "`-2`", "commits its work on `task/<task id>`",
+				"rebase onto `<remote>/<default branch>`", "The lead works in the main checkout only",
 			},
 			nil,
 		},
 		{
 			"code search", fragment(t, searchFragment), nil,
-			[]string{"projectPath", "cp -R", "codegraph sync <worktree>", "lock", "Read", "Grep"},
-			nil,
+			[]string{
+				"projectPath", "cp -R", "codegraph sync <worktree>", "lock", "Read", "Grep",
+				"skip steps 2 to 4", "Do not stop a process that you did not start",
+			},
+			[]string{"stop here"},
 		},
 	}
 	for _, tt := range tests {
@@ -257,7 +264,7 @@ func TestCorePromptsForbidOnly(t *testing.T) {
 		gitFragment: fragment(t, gitFragment), searchFragment: fragment(t, searchFragment),
 		leadPersona: personaText(t, leadPersona), reviewPersona: personaText(t, reviewPersona),
 	}
-	danger := []string{"rm -rf", "git stash", "codegraph init", "codegraph unlock", "git branch -D", "--force"}
+	danger := []string{rmRF, "git stash", "codegraph init", "codegraph unlock", "git branch -D", "--force"}
 	found := 0
 	for name, text := range texts {
 		for line := range strings.Lines(text) {
@@ -266,7 +273,7 @@ func TestCorePromptsForbidOnly(t *testing.T) {
 					continue
 				}
 				found++
-				if !forbids(line) {
+				if !forbids(line, d) {
 					t.Errorf("%s: %q names %q but does not forbid it", name, strings.TrimSpace(line), d)
 				}
 			}
@@ -277,30 +284,54 @@ func TestCorePromptsForbidOnly(t *testing.T) {
 	}
 }
 
-// forbids reports whether line forbids what it names.
-func forbids(line string) bool {
-	l := strings.ToLower(line)
+// rmRF is the recursive delete that the core prompts only forbid.
+const rmRF = "rm -rf"
+
+// forbids reports whether line forbids the command cmd: a word that forbids
+// comes before the first cmd in line.
+func forbids(line, cmd string) bool {
+	before, _, ok := strings.Cut(line, cmd)
+	if !ok {
+		return false
+	}
+	l := strings.ToLower(before)
 	return strings.Contains(l, "not ") || strings.Contains(l, "never") || strings.Contains(l, "nobody")
 }
 
 func TestForbids(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		line string
-		want bool
+		line, cmd string
+		want      bool
 	}{
-		{"Run `rm -rf` on the folder.", false},
-		{"Never write `rm -rf`.", true},
-		{"Do not use `git stash`.", true},
-		{"Nobody runs `codegraph init`.", true},
+		{"Run `rm -rf` on the folder.", rmRF, false},
+		{"Run `rm -rf x`, not `rm -f`.", rmRF, false},
+		{"Never write `rm -rf`.", rmRF, true},
+		{"Do not use `git stash`.", "git stash", true},
+		{"Nobody runs `codegraph init`.", "codegraph init", true},
+		{"Do not use `git stash`.", rmRF, false},
 	}
 	for _, tt := range tests {
-		t.Run(tt.line, func(t *testing.T) {
+		t.Run(tt.line+" "+tt.cmd, func(t *testing.T) {
 			t.Parallel()
-			if got := forbids(tt.line); got != tt.want {
+			if got := forbids(tt.line, tt.cmd); got != tt.want {
 				t.Errorf("forbids(%q) = %v, want %v", tt.line, got, tt.want)
 			}
 		})
+	}
+}
+
+// TestOwnAddDirsReplaceWorkRoot pins the list rule for add_dirs: a persona
+// that sets its own list replaces the list of base and loses the work root.
+func TestOwnAddDirsReplaceWorkRoot(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, map[string]string{
+		soloPersona: "extends: core:personas/developer\nadd_dirs: [/x]\n",
+		teamTFile:   soloTeamBody,
+	})
+	team := build(t, f, teamT, "")
+	if got := member(t, team, "solo").Persona["add_dirs"]; !reflect.DeepEqual(got, []any{"/x"}) {
+		t.Errorf("add_dirs = %v, want [/x] without the work root %s", got, team.WorkRoot)
 	}
 }
 

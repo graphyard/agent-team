@@ -16,9 +16,10 @@ In a worktree:
 The index ignores itself, so a new worktree has no index. When the lead
 creates a worktree, the lead sets up its index:
 
-1. If the main checkout has no `.codegraph/` index, stop here. The
-   worktree gets no index.
+1. If the main checkout has no `.codegraph/` index, skip steps 2 to 4.
+   The worktree gets no index.
 2. Make sure that no codegraph process writes the index of the main
-   checkout.
+   checkout: no `codegraph sync` that you started runs on it. If you do
+   not know, ask the user. Do not stop a process that you did not start.
 3. Run `cp -R <main checkout>/.codegraph <worktree>/.codegraph`.
 4. Run `codegraph sync <worktree>`.
