@@ -110,6 +110,8 @@ func TestExpandIncludes(t *testing.T) {
 		{"self-include", expandSelfInclude},
 		{"nested-path-error", expandNestedPathError},
 		{"diamond", expandDiamond},
+		{"two-includers", expandTwoIncluders},
+		{"symlink-repeat", expandSymlinkRepeat},
 		{"symlink-loop", expandSymlinkLoop},
 		{"nil-errors", expandNilErrors},
 	}
@@ -262,13 +264,55 @@ func expandNewlines(t *testing.T) {
 	}
 }
 
+// checkRepeat fails t unless err is an [*resolve.IncludeRepeatError] with
+// the fragment, first and second files want.
+func checkRepeat(t *testing.T, err error, want resolve.IncludeRepeatError) {
+	t.Helper()
+	re, ok := errors.AsType[*resolve.IncludeRepeatError](err)
+	if !ok || !errors.Is(err, resolve.ErrIncludeRepeat) || *re != want {
+		t.Fatalf("err = %v, want %+v", err, want)
+	}
+	same := ""
+	if want.FirstFragment != "" {
+		same = " (the same file as " + want.FirstFragment + ")"
+	}
+	msg := want.Second + ": repeated include of " + want.Fragment + same + "; " + want.First + " includes it first"
+	if err.Error() != msg {
+		t.Errorf("message = %q, want %q", err.Error(), msg)
+	}
+}
+
 func expandRepeat(t *testing.T) {
 	t.Helper()
 	e := newIncludeEnv(t, map[string]string{"f.md": "F\n"}, nil)
-	got, srcs, err := e.expand(includeOf("f.md") + "-" + includeOf("f.md"))
-	if err != nil || got != "F-F" || len(srcs) != 1 {
-		t.Fatalf("got %q, %d sources, %v", got, len(srcs), err)
+	_, _, err := e.expand(includeOf("f.md") + "-" + includeOf("f.md"))
+	checkRepeat(t, err, resolve.IncludeRepeatError{Fragment: "lib:f.md", First: layerName, Second: layerName})
+}
+
+// Two fragments that include one third fragment repeat it.
+func expandTwoIncluders(t *testing.T) {
+	t.Helper()
+	e := newIncludeEnv(t, map[string]string{
+		fragA: includeOf("./x.md"), fragB: includeOf("./x.md"), fragX: "X",
+	}, nil)
+	_, _, err := e.expand(includeOf(fragA) + includeOf(fragB))
+	checkRepeat(t, err, resolve.IncludeRepeatError{
+		Fragment: "lib:" + fragX, First: "lib:" + fragA, Second: "lib:" + fragB,
+	})
+}
+
+// A symbolic link to a fragment that the text already includes repeats it.
+func expandSymlinkRepeat(t *testing.T) {
+	t.Helper()
+	e := newIncludeEnv(t, map[string]string{fragA: "A"}, nil)
+	err := os.Symlink("a.md", filepath.Join(e.lib.Root, "fragments", "link.md"))
+	if err != nil {
+		t.Fatal(err)
 	}
+	_, _, err = e.expand(includeOf(fragA) + includeOf("fragments/link.md"))
+	checkRepeat(t, err, resolve.IncludeRepeatError{
+		Fragment: "lib:fragments/link.md", FirstFragment: "lib:" + fragA, First: layerName, Second: layerName,
+	})
 }
 
 func expandSession(t *testing.T) {
@@ -350,22 +394,32 @@ func expandNestedPathError(t *testing.T) {
 		fragA: "A " + includeOf("./missing.md") + "\n",
 		fragB: "B " + includeOf("../../../outside.md") + "\n",
 	}, nil)
-	_, _, err := e.expand(includeOf("lib:" + fragA))
-	if err == nil || !strings.HasPrefix(err.Error(), "lib:"+fragA+": ./missing.md") {
-		t.Errorf("missing: err = %v, want the prefix %q", err, "lib:"+fragA+": ./missing.md")
+	tests := []struct {
+		name, text, want string
+		exact            bool  // want is the whole message, not a prefix
+		is               error // a sentinel that the error matches, if any
+	}{
+		{"missing", includeOf("lib:" + fragA), "lib:" + fragA + ": ./missing.md", false, nil},
+		{
+			"outside", includeOf("lib:" + fragB),
+			"lib:" + fragB + ": ../../../outside.md: outside library lib", true, library.ErrOutsideLibrary,
+		},
+		{"layer", includeOf("./none.md"), layerName + ": ./none.md", false, nil},
 	}
-	_, _, err = e.expand(includeOf("lib:" + fragB))
-	want := "lib:" + fragB + ": ../../../outside.md: outside library lib"
-	if !errors.Is(err, library.ErrOutsideLibrary) || err.Error() != want {
-		t.Errorf("outside: err = %v, want %q", err, want)
-	}
-	_, _, err = e.expand(includeOf("./none.md"))
-	if err == nil || !strings.HasPrefix(err.Error(), layerName+": ./none.md") {
-		t.Errorf("layer: err = %v, want the prefix %q", err, layerName)
+	for _, tt := range tests {
+		_, _, err := e.expand(tt.text)
+		if err == nil || tt.is != nil && !errors.Is(err, tt.is) {
+			t.Errorf("%s: err = %v, want an error that matches %v", tt.name, err, tt.is)
+			continue
+		}
+		if got := err.Error(); tt.exact && got != tt.want || !strings.HasPrefix(got, tt.want) {
+			t.Errorf("%s: err = %q, want %q (exact %v)", tt.name, got, tt.want, tt.exact)
+		}
 	}
 }
 
-// Each level includes the next twice: the expansion reads each fragment once.
+// Each level includes the next twice: the first level that does so stops
+// the expansion, so the text cannot double at each level.
 func expandDiamond(t *testing.T) {
 	t.Helper()
 	const depth = 25
@@ -376,13 +430,11 @@ func expandDiamond(t *testing.T) {
 	}
 	files["fragments/l"+strconv.Itoa(depth)+".md"] = "x"
 	e := newIncludeEnv(t, files, nil)
-	got, srcs, err := e.expand(includeOf("fragments/l0.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 1<<depth || len(srcs) != depth+1 {
-		t.Fatalf("len = %d, sources = %d; want %d and %d", len(got), len(srcs), 1<<depth, depth+1)
-	}
+	_, _, err := e.expand(includeOf("fragments/l0.md"))
+	last := "lib:fragments/l" + strconv.Itoa(depth-1) + ".md"
+	checkRepeat(t, err, resolve.IncludeRepeatError{
+		Fragment: "lib:fragments/l" + strconv.Itoa(depth) + ".md", First: last, Second: last,
+	})
 }
 
 // A folder that links to its parent makes an include cycle, not a missing file.
@@ -413,6 +465,7 @@ func expandNilErrors(t *testing.T) {
 		{(*resolve.IncludeCycleError)(nil), "include cycle"},
 		{(*resolve.IncludeSyntaxError)(nil), "malformed include"},
 		{(*resolve.PromptListError)(nil), "prompt is a list"},
+		{(*resolve.IncludeRepeatError)(nil), "repeated include"},
 	}
 	for _, tt := range tests {
 		if got := tt.err.Error(); got != tt.want {

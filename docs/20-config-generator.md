@@ -583,10 +583,22 @@ Rules:
   is its own folder. An include in a fragment follows the same rules,
   relative to the fragment, in the library of the fragment (or the named
   library for a qualified path). An include cycle is a build error that
-  names the chain: `include cycle: <a> -> <b> -> <a>`. Text that starts like
-  an include and is not one is a build error:
-  `<file>: malformed include <text>; write {{include "path"}}`. See
-  [ADR 0004](90-decisions/0004-inline-prompts.md).
+  names the chain: `include cycle: <a> -> <b> -> <a>`. The includes of one
+  layer's prompt reach each fragment at most once, also through other
+  fragments or a symbolic link. A second include is a build error:
+  `<second>: repeated include of <fragment>; <first> includes it first`,
+  with `(the same file as <path>)` after `<fragment>` when the first
+  include named it by another path.
+  Two layers can include the same fragment. So the text of each layer adds
+  at most its own text and the fragments that it includes, and a prompt has
+  no other size limit.
+  Text that starts like an include and is not one is a build error:
+  `<file>: malformed include <text>; write {{include "path"}}`. An include
+  expands only in `prompt`; in another field it stays as text. An unknown
+  variable in a fragment gives `member <name>: unknown variable {{x}}`,
+  without the fragment name. See
+  [ADR 0004](90-decisions/0004-inline-prompts.md) and
+  [ADR 0005](90-decisions/0005-inline-prompt-follow-ups.md).
 - A reference without a library (`persona:`, `extends:`) is in the library
   of the file that has it. In a session file, and for a team named on the
   command line or in `default_team`, it is in the project library. A
@@ -729,7 +741,8 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 - Session ID, team, build time, agent-team version.
 - Each library: name, git URL, ref, resolved commit.
 - Each member: the merged persona as JSON (its `prompt` is the rendered
-  text, with the includes expanded), the effective configuration,
+  text, with the includes expanded and without a trailing newline), the
+  effective configuration,
   the source files that contributed, and the hash of each file written for
   the member: `launch`,
   the files in `claude/`, and its herdr template. The shared files
