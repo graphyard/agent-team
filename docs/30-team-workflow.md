@@ -1,0 +1,294 @@
+# Team workflow
+
+> **Status:** Designed.
+
+This page describes how the members of a core team work together on a task:
+the lead delegates, the members share a work folder, and each task has its
+own git worktrees, also across repos. One run of a team can handle several
+tasks, one after another or in turns.
+
+## 1. Intent
+
+The lead runs the work and does not write code. The other members need one
+place to hand briefs, reports and reviews to each other. A team can work on
+more than one repo in one task, and more than one task can run at a time,
+without two tasks sharing a checkout.
+
+## 2. Goals, non-goals and anti-goals
+
+Goals:
+
+- The lead splits a task into briefs, gives them to the members, checks the
+  results and reports to the user. It does not change code.
+- Each task has one folder that holds its briefs, reports, review, log and
+  worktrees.
+- One task can change several repos. Each repo of the task has its own
+  worktree in the task folder.
+- The git rules of the team are written once, in a shared fragment.
+
+Non-goals:
+
+- Messages between members. Until the broker exists (S2), the user or herdr
+  passes each brief. The files in the work folder do not depend on how a
+  brief arrives.
+- A command that creates tasks or worktrees. The lead does this with `git`.
+- Two runs of the same team at the same time, in one project or in two.
+  The name of the herdr core (`HC_SESSION`) and the separation of the work
+  root are a matter of `agent-team start` (S2).
+
+Anti-goals:
+
+- The lead changes code without the approval of the user.
+- Two tasks write in the same checkout.
+- A member deletes a worktree or a task folder that has work in it.
+
+## 3. Approaches that were considered
+
+How the lead is kept from writing code:
+
+1. Prompt and a deny of `Edit`, `Write` and `NotebookEdit`, with `Bash` that
+   asks the user. Chosen in principle.
+2. Also deny `Bash`. Rejected: the lead cannot run the tests or `git` to
+   check the work.
+3. Prompt only. Rejected: no limit outside the prompt.
+
+A deny rule of Claude Code wins over each allow rule *(from memory)*, so the
+lead could not write its briefs with option 1 as is. Of the three ways out,
+the owner chose A:
+
+- A. The lead allows `Write` and `Edit` only in the work folder, and denies
+  neither. Each other edit asks the user. Chosen. The allow covers only the
+  Markdown files at the top of a task folder, not the worktrees in it
+  (section 7).
+- B. Keep the deny; the lead puts each brief in a message. Rejected: no
+  messages before S2.
+- C. Keep the deny; the lead writes files with `Bash`. Rejected: the user
+  approves each brief.
+
+Work on more than one project:
+
+- Reading 1, the same team in several projects at once: out of scope (see
+  section 2).
+- Reading 2, one run of a team works on several repos together. Chosen.
+
+Who creates the worktrees: the lead, when it writes the briefs. A command
+of agent-team is rejected for now, because it is new CLI work that belongs
+with S2.
+
+## 4. The home project
+
+A team run has one home project: the project where the team is built and
+started. Its `.agent-team/` gives the libraries, the lock file and the
+patches, as before. `repo.path` is the root of the home project.
+
+Other repos enter a run only through a task. The lead creates a worktree of
+each repo of the task in the task folder. A repo can be any local git
+repository. Its own `.agent-team/` folder, if it has one, is not used.
+
+## 5. The work folder
+
+The work root of a team is:
+
+```text
+<data home>/agent-team/work/<home id>/<team name>/
+```
+
+- `<data home>` is `$XDG_DATA_HOME`, or `~/.local/share` when it is not set,
+  as the build sees it.
+- `<home id>` is the name of the home project folder, then `-`, then the
+  first 8 hex digits of the SHA-256 of the absolute path of the home
+  project. Two home projects with a team of the same name get different
+  work roots. *(Builder call.)*
+- A new variable `{{team.work_dir}}` is the absolute path of the work root.
+  It can be used in prompts, in tool rules and in `add_dirs`.
+- The work root is outside each repo, so no repo must ignore it, and a task
+  across repos has one place.
+- The build does not create the work root. The launch wrapper of each
+  member creates it (`mkdir -p`) before it starts the agent, because
+  `--add-dir` needs a folder that exists *(to be verified)*.
+
+Each task has a folder in the work root:
+
+```text
+<work root>/<task id>/
+  brief-<member>.md     # the lead: goal, acceptance criteria, limits, worktrees
+  report-<member>.md    # the member: result, evidence, open questions
+  review.md             # the reviewer: findings, verdict, the commits reviewed
+  log.md                # the lead: decisions, status, the order of landing
+  worktrees/
+    <repo name>/        # git worktree of the repo, on the branch task/<task id>
+```
+
+- The lead chooses the task ID: lowercase letters, digits and `-`, starting
+  with the date, for example `2026-12-11-login-timeout`. The ID is also part
+  of a branch name, so it must be a valid git ref part.
+- `<repo name>` is the name of the folder of the repo. Two repos with the
+  same folder name get a suffix `-2`, `-3` in the order the lead adds them.
+- Each member works only in the task folder and in the worktrees that its
+  brief names.
+
+## 6. Fragments
+
+`base` includes two new fragments, after the operating rules. Both are
+provider-neutral.
+
+`fragments/work-folder.md` tells each member:
+
+- where the work root is (`{{team.work_dir}}`) and the layout of a task
+  folder;
+- to read its brief, and to write its report as `report-<member>.md` in the
+  same folder;
+- that rules 2 and 9 of the operating rules mean this task folder when they
+  say "the task folder".
+
+`fragments/git-workflow.md` gives the git rules of the team:
+
+- **Worktrees.** The lead creates one worktree for each repo of a task,
+  from the default branch after a fetch, on the branch `task/<task id>`,
+  and names each worktree in the brief. A task across repos uses the same
+  branch name in each repo. Members do not create or remove worktrees. A
+  member works only in the worktrees of its brief, never in the main
+  checkout of a repo. One member at a time writes in a worktree.
+- **Repo context.** Each member starts in the main checkout of the home
+  project. Before it works in a worktree, it reads the `CLAUDE.md` and the
+  `.claude/rules/` of that repo.
+- **Code search in a worktree.** See section 6.1.
+- **Stash.** All worktrees of a repo share one stash. Do not use
+  `git stash`. Make a WIP commit to put work aside.
+- **Commits.** One logical change in each commit, in plain English. Check
+  the staged diff for secrets (rule 2). Do not use `--no-verify`. Do not
+  amend or rebase a commit that is pushed.
+- **History.** Rebase onto the default branch, and bring work in with a
+  fast-forward. Do not make merge commits. Resolve a rebase conflict only
+  inside the scope of the brief; else stop and report.
+- **Push and merge.** A member commits when its brief says so, and never
+  pushes. The lead merges and pushes only when the user asks. For a task
+  across repos, the lead lands the repos in the order of their dependencies
+  and writes the order in `log.md`. Nobody force-pushes unless the user
+  asks.
+- **Review.** The reviewer reviews `git diff <default>...task/<task id>` in
+  each worktree and writes the commits it reviewed in `review.md`. It does
+  not commit.
+- **Cleanup.** Cleanup is a step of each task, not a later job. See
+  section 6.2.
+- **Repo rules first.** The rules of a repo win over this fragment (rule
+  8), for example a repo that uses pull requests or merge commits.
+
+Step 6 of `fragments/claude-coding.md` (commits, pushes and linear history)
+moves into this fragment, so that the rule is in one place.
+
+### 6.1 Code search in a worktree
+
+A codegraph index is the folder `.codegraph/` at the root of a repo. It
+ignores itself (it holds a `.gitignore` of `*`), so a new worktree has no
+index. The index stores file paths relative to the root, a content hash of
+each file, and the commit it was made at; it stores no absolute path
+*(read from an index of codegraph 1.6.7)*. So a copy of the index of the
+main checkout fits a worktree of the same repo, and `codegraph sync`
+updates it to the files of the worktree.
+
+- When the lead creates a worktree, and the main checkout of the repo has a
+  complete index, the lead copies `.codegraph/` into the worktree and runs
+  `codegraph sync <worktree>`. A repo without an index gets none: nobody
+  runs `codegraph init` (the code search fragment).
+- A member calls `codegraph_explore` with `projectPath` set to its
+  worktree, so that the search sees the task branch, not the main
+  checkout.
+- After a member changes files, it runs `codegraph sync <worktree>` before
+  its next search. *(To be verified: whether the codegraph server keeps a
+  worktree index current by itself; then this step goes away.)*
+- The copy is made while no codegraph process writes the index of the main
+  checkout. If `sync` reports a lock, the member stops and reports; it does
+  not run `codegraph unlock`.
+- When the main checkout has no index, code search shows nothing for the
+  worktree: use `Read` and `Grep` there.
+
+The code search fragment (`fragments/codegraph.md`) gets these rules for
+worktrees.
+
+### 6.2 Cleanup
+
+Cleanup is a step of the workflow of the lead (section 7). It runs when a
+task ends: after the work is landed, or when the user stops the task.
+
+1. In each repo of the task, the lead checks the worktree: `git status`
+   shows no change, and each commit of `task/<task id>` is in the default
+   branch (or the user said to drop them). If not, it stops and asks the
+   user.
+2. It removes the worktree with `git worktree remove <path>`. The index in
+   `.codegraph/` is an ignored file, so it does not stop the removal. If a
+   codegraph process holds the worktree, the lead stops it first or asks
+   the user.
+3. It deletes the branch with `git branch -d task/<task id>`. `-d` refuses
+   a branch that is not merged; the lead does not use `-D` unless the user
+   asks.
+4. It runs `git worktree prune` in the repo.
+5. It removes the files of the task folder by their names (`rm -f` on
+   `brief-*.md`, `report-*.md`, `review.md`, `log.md`), then the empty
+   folders with `rmdir`. Never `rm -rf` (rule 1). If `rmdir` fails, a file
+   is left: the lead reports it and asks the user.
+
+At the start of each new task, the lead lists the task folders in the work
+root and the `task/*` worktrees of each repo it uses (`git worktree list`).
+It reports each one that has no open task, and cleans it up only when the
+user says so.
+
+## 7. Personas
+
+- `base` sets `add_dirs: ["{{team.work_dir}}"]`, so each member can reach
+  every task folder and worktree without a new trust prompt. Claude asks to
+  trust only the working folder of the start (section 4 of the
+  [configuration generator](20-config-generator.md)) *(to be verified for
+  folders that `--add-dir` gives)*. Lists replace, so a persona that sets
+  its own `add_dirs` must keep this entry.
+- `lead` gives its own tool lists: allow `Read`, `Grep`, `Glob`, `Skill`,
+  and `Write` and `Edit` limited to `{{team.work_dir}}/*/*.md`, the
+  Markdown files at the top of each task folder; deny `Agent`. A file in
+  `worktrees/` is not covered, so an edit there asks the user. Each other
+  edit and each `Bash` command asks the user. Its prompt gives the
+  delegation workflow:
+  1. Create the task folder and the worktrees, and write a brief for each
+     member: the goal, the acceptance criteria, the limits and the
+     worktrees.
+  2. Give each brief to `developer` or `reviewer`. Until members can send
+     messages (S2), the lead tells the user the path of each brief and the
+     member it is for, and the user passes it on. *(Builder call.)*
+  3. Check each report against its brief. Give a new brief until
+     `review.md` has no open defect.
+  4. Report to the user, and land the work only when the user asks.
+  5. Clean up the task (section 6.2).
+
+  The prompt also says: do not write code, and do not accept an edit
+  outside the work root.
+- `reviewer` adds the same `Write` and `Edit` rules as the lead, so that it
+  can write `review.md` but not change a worktree. Its other lists stay as in `claude`.
+- `developer` does not change: it allows `Write` and `Edit` already.
+
+The launch wrapper of each member sets the Claude setting that loads the
+`CLAUDE.md` files of the `--add-dir` folders *(from memory; to be verified,
+with its name)*. The fragment rule to read the rules of the repo stays,
+because the `.claude/rules/` of a worktree do not load from an added folder.
+
+If a folder that `--add-dir` gives needs trust, the work root goes into the
+`trust_paths` of the manifest. The launch wrapper creates the work root
+before the agent starts, so it exists when the trust is given.
+*(Builder call.)*
+
+The exact rule syntax for a path outside the project (for example a `//`
+prefix for an absolute path) is to be verified *(from memory)*. The build fills
+variables in the whole persona, tool rules and `add_dirs` included, and
+checks only the name part of a tool rule. Only the variable
+`team.work_dir` is new; a test proves it in a tool rule and in `add_dirs`.
+
+## 8. Left to the builder
+
+- The text of the two fragments and of the lead prompt, within section 6
+  and section 7.
+- The tests: the variable, the work root path, the tool rules with a path,
+  `add_dirs`, the launch wrapper, and the golden sessions.
+- A check, before the fragments are final, that a copied index plus
+  `codegraph sync` gives the same search results in a worktree as a new
+  index, and whether the codegraph server syncs a worktree by itself.
+- The ADR that records these decisions, and the changes to the
+  [configuration generator](20-config-generator.md) design (sections 7.2,
+  7.3, 7.5 and 9).
