@@ -21,7 +21,7 @@ func TestWorkRoot(t *testing.T) {
 	t.Parallel()
 	const data = "/d/agent-team"
 	tests := []struct{ name, root, team, want string }{
-		{"plain", "/a/proj", "t1", filepath.Join(data, "work", homeID("proj", "/a/proj"), "t1")},
+		{"plain", "/a/proj", "t1", data + "/work/proj-fae85d11/t1"},
 		{"other root", "/b/proj", "t1", filepath.Join(data, "work", homeID("proj", "/b/proj"), "t1")},
 		{"empty team", "/a/proj", "", filepath.Join(data, "work", homeID("proj", "/a/proj"))},
 		{"slash root", "/", "t1", data + "/work/-" + homeID("", "/")[1:] + "/t1"},

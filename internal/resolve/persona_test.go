@@ -214,7 +214,7 @@ func TestCorePromptText(t *testing.T) {
 		{
 			"git workflow", fragment(t, gitFragment), nil,
 			[]string{
-				"task/<task id>", "git fetch", "do not create or remove worktrees",
+				"task/<task id>", "git fetch", "The lead creates one worktree",
 				"main checkout", "One member at a time", "CLAUDE.md", ".claude/rules/",
 				"Do not use `git stash`", "WIP commit", "--no-verify", "secrets",
 				"amend", "fast-forward", "merge commit", "conflict", "never push",
@@ -230,7 +230,7 @@ func TestCorePromptText(t *testing.T) {
 			"code search", fragment(t, searchFragment), nil,
 			[]string{
 				"projectPath", "cp -R", "codegraph sync <worktree>", "lock", "Read", "Grep",
-				"skip steps 2 to 4", "Do not stop a process that you did not start",
+				"skip steps 2 to 4", "Never stop a process that you did not start", "codegraph serve",
 			},
 			[]string{"stop here"},
 		},

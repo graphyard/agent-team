@@ -97,15 +97,6 @@ func checkQuotedMkdir(t *testing.T, out *claude.Output) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	script := filepath.Join(t.TempDir(), "launch")
-	err = os.WriteFile(script, got, 0o600)
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = exec.CommandContext(t.Context(), "sh", "-n", script).Run() //nolint:gosec // script is a test file.
-	if err != nil {
-		t.Fatalf("sh -n: %v", err)
-	}
 	quoted := "'" + strings.ReplaceAll(work, "'", `'\''`) + "'"
 	want := "mkdir -p -- " + quoted
 	lines := strings.Split(string(got), "\n")

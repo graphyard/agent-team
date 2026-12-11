@@ -64,7 +64,6 @@ repository can use pull requests or merge commits.
   later names, in the order that you add them.
 - A task across repositories uses the same branch name, `task/<task id>`,
   in each repository.
-- Members do not create or remove worktrees. Only the lead does.
 - Members other than the lead work only in the worktrees of their brief.
   They do not write in the main checkout of a repository.
 - The lead works in the main checkout only to fetch, to add and remove
@@ -162,9 +161,11 @@ creates a worktree, the lead sets up its index:
 
 1. If the main checkout has no `.codegraph/` index, skip steps 2 to 4.
    The worktree gets no index.
-2. Make sure that no codegraph process writes the index of the main
-   checkout: no `codegraph sync` that you started runs on it. If you do
-   not know, ask the user. Do not stop a process that you did not start.
+2. Do not copy while a `codegraph sync` or `codegraph index` that you
+   started runs on the main checkout. A running `codegraph serve` (the MCP
+   server) can write the index, because it may watch the main checkout. Copy
+   only when the last change to the main checkout is synced. If you are not
+   sure, ask the user. Never stop a process that you did not start.
 3. Run `cp -R <main checkout>/.codegraph <worktree>/.codegraph`.
 4. Run `codegraph sync <worktree>`.
 
