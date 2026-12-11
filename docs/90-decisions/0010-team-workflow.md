@@ -56,14 +56,28 @@ together on a task. The design is in the
   The remote accepts only a fast-forward. If the push is refused, the lead
   asks the user and never forces it. The lead never switches branches,
   merges or fast-forwards in the main checkout. So cleanup checks the
-  commits against `<remote>/<default branch>`, and if `git branch -d`
-  refuses because the local default branch is behind, the lead asks the
-  user.
+  commits against `<remote>/<default branch>`. Then it detaches the
+  worktree at `<remote>/<default branch>` and runs `git branch -d` there,
+  so that `-d` checks the merge against the remote branch and not against
+  the local default branch. If `-d` refuses, the lead asks the user and
+  never uses `-D`.
+- Before it lands a task, the lead checks that
+  `git rev-parse task/<task id>` prints the last commit that `review.md`
+  names as reviewed. If not, it gives `reviewer` a new brief first. The
+  reviewer writes the full commit id of the tip that it reviewed.
 - Iron git rules hold whatever the rules of a repository say: a member
   other than the lead never pushes, nobody force-pushes, and nobody runs
   `git stash`. The lead pushes only to land a task, and only when the user
-  asks. The rules of a repository win over the rest of the git workflow;
-  for example, the lead opens a pull request only when the user asks.
+  asks. A brief from the lead that tells a member to commit on
+  `task/<task id>` is the request of the user to commit there, not a
+  request to push. The worktrees of a task are in
+  `<task folder>/worktrees/<repo name>/`, also when a rule of the
+  repository puts worktrees in another place. The rules of a repository
+  win over the rest of the git workflow; for example, the lead opens a
+  pull request only when the user asks. In a worktree of another
+  repository, a member follows the rules of that repository too, and
+  where they conflict with the rules of the home project, the rules of
+  the repository that it changes win.
 - `base` sets `add_dirs: ["{{team.work_dir}}"]`, and it includes two new
   fragments after the operating rules and before the code search text:
   `fragments/work-folder.md` and `fragments/git-workflow.md`. The git rules

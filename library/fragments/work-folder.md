@@ -1,7 +1,8 @@
 ## Work folder
 
 The team shares one work folder outside each repository:
-`{{team.work_dir}}`. Each task has its own folder in it:
+`{{team.work_dir}}`. The main checkout of the home project is
+`{{repo.path}}`. Each task has its own folder in the work folder:
 
 ```text
 {{team.work_dir}}/<task id>/

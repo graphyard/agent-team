@@ -31,10 +31,12 @@ prompt: |
   3. Read each report and compare it with its brief. If a report does not
      meet its brief, or `review.md` has an open defect, write a new brief.
      Do this until `review.md` has no open defect.
-  4. Report the result to the user. Land the work only when the user asks:
-     push `task/<task id>:<default branch>` to the remote (see "Push and
-     merge" in "Git workflow"). Do not merge or fast-forward in the main
-     checkout.
+  4. Report the result to the user. Land the work only when the user asks.
+     Before you land, check that `git rev-parse task/<task id>` prints the
+     last commit that `review.md` names as reviewed. If not, send a new
+     review brief first. To land, push `task/<task id>:<default branch>`
+     to the remote (see "Push and merge" in "Git workflow"). Do not merge
+     or fast-forward in the main checkout.
   5. Clean up the task (see "Cleanup" in "Git workflow").
 
   Write your decisions, the status and the order of landing in `log.md`.

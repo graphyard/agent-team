@@ -103,6 +103,25 @@ The owner decided these questions on 2026-12-11:
 - **A project reached through a symlink** gets a different work root from
   the same project at its real path. This stays a backlog row.
 
+The owner decided these questions later on 2026-12-11:
+
+- **A brief requests commits.** A brief from the lead that tells a member
+  to commit on `task/<task id>` is the request of the user to commit
+  there. It meets a repo rule such as "commit only when the user asks".
+  It is not a request to push. This is an iron git rule.
+- **The worktree location wins.** The worktrees of a task are in
+  `<task folder>/worktrees/<repo name>/`, also when a rule of the repo puts
+  worktrees in another place. This is an iron git rule.
+- **Cleanup deletes the branch without `-D`.** Before the lead removes a
+  worktree, it detaches the worktree at `<remote>/<default branch>` and
+  runs `git branch -d` there, so `-d` checks the merge against the remote
+  branch and not against the local default branch (section 6.2).
+- **Land only the reviewed commit.** Before it lands a task, the lead
+  checks that `git rev-parse task/<task id>` prints the last commit that
+  `review.md` names as reviewed. If not, it gives `reviewer` a new brief
+  first. The reviewer writes the full commit id of the tip that it
+  reviewed.
+
 [ADR 0010](90-decisions/0010-team-workflow.md) records these decisions.
 
 ## 4. The home project
@@ -178,6 +197,7 @@ provider-neutral.
 
 - where the work root is (`{{team.work_dir}}`) and the layout of a task
   folder;
+- where the main checkout of the home project is (`{{repo.path}}`);
 - to read its brief, and to write its report as `report-<member>.md` in the
   same folder;
 - that rules 2 and 9 of the operating rules mean this task folder when they
@@ -197,10 +217,13 @@ provider-neutral.
   checkout of a repo. One member at a time writes in a worktree. A member
   runs each command of the task in its worktree (`cd <worktree>` first,
   or `git -C <worktree>`), because tests, `/simplify` and `git commit` act
-  on the current folder, and each member starts in the main checkout.
-- **Repo context.** Each member starts in the main checkout of the home
-  project. Before it works in a worktree, it reads the `CLAUDE.md` and the
-  `.claude/rules/` of that repo.
+  on the current folder, and each member starts in its `workdir`.
+- **Repo context.** The rules of the home project load for each member.
+  Before it works in a worktree, a member reads the `CLAUDE.md` and the
+  `.claude/rules/` of that worktree, because they do not load by
+  themselves. In a worktree of another repo, it follows the rules of that
+  repo too. Where the two conflict, the rules of the repo that it changes
+  win, except for the iron git rules.
 - **Code search in a worktree.** See section 6.1.
 - **Stash.** All worktrees of a repo share one stash. Do not use
   `git stash`. Make a WIP commit to put work aside.
@@ -212,7 +235,10 @@ provider-neutral.
   else stop and report.
 - **Push and merge.** A member commits when its brief says so. A member
   other than the lead never pushes. The lead lands a task only when the
-  user asks: in each repo, `git -C <worktree> fetch`, then
+  user asks: in each repo, it checks that
+  `git -C <worktree> rev-parse task/<task id>` prints the last commit that
+  `review.md` names as reviewed (else a new review brief first), then runs
+  `git -C <worktree> fetch`, then
   `git -C <worktree> push <remote> task/<task id>:<default branch>`, a
   fast-forward only. If the push is refused, the lead asks the user and
   never forces it. The lead never switches branches, merges or
@@ -223,14 +249,17 @@ provider-neutral.
   `git diff <remote>/<default branch>...task/<task id>`. It does not use the
   local default branch as the base, because that branch can be behind its
   remote and then the diff shows commits of other work. It writes the
-  commits it reviewed in `review.md`. It does not commit.
+  commits it reviewed in `review.md`, with the full commit id of the tip
+  that it reviewed (`git rev-parse task/<task id>`). It does not commit.
 - **Cleanup.** Cleanup is a step of each task, not a later job. See
   section 6.2.
 - **Repo rules first.** The rules of a repo win over this fragment, for
   example a repo that uses pull requests or merge commits, with these
   exceptions, the iron git rules (section 3): a member other than the lead
-  never pushes, nobody force-pushes, nobody runs `git stash`, and the lead
-  pushes only to land a task, when the user asks. In a repo that uses pull
+  never pushes, nobody force-pushes, nobody runs `git stash`, the lead
+  pushes only to land a task, when the user asks, a brief that tells a
+  member to commit is the request of the user to commit, and the
+  worktrees of a task are in the task folder. In a repo that uses pull
   requests, the lead opens one only when the user asks.
 
 Step 6 of `fragments/claude-coding.md` (commits, pushes and linear history)
@@ -278,22 +307,26 @@ task ends: after the work is landed, or when the user stops the task.
    `git log --oneline <remote>/<default branch>..task/<task id>` prints
    nothing. If it prints commits, the lead stops and asks the user, unless
    the user said to drop them.
-2. It removes the worktree with `git worktree remove <path>`. The index in
-   `.codegraph/` is an ignored file, so it does not stop the removal. The
-   lead does not stop a process that it did not start (the code search
-   fragment). If the removal fails, the lead asks the user.
-3. It deletes the branch with `git branch -d task/<task id>`. `-d` refuses
-   a branch that is not merged; the lead does not use `-D` unless the user
-   asks. If git refuses, the lead asks the user. `-d` can refuse while the
-   local default branch is behind its remote, because the lead does not
-   update the main checkout when it lands a task.
+2. It deletes the branch from inside the worktree:
+   `git -C '<worktree>' switch --detach <remote>/<default branch>`, then
+   `git -C '<worktree>' branch -d task/<task id>`. The branch has no
+   upstream (`--no-track`), so `-d` checks the merge against `HEAD`, which
+   is now `<remote>/<default branch>`. The local default branch, which the
+   lead does not update when it lands, does not matter. `-d` refuses a
+   branch that is not merged; then the lead stops and asks the user. It
+   never uses `-D`.
+3. It removes the worktree with `git worktree remove '<worktree>'`. The
+   index in `.codegraph/` is an ignored file, so it does not stop the
+   removal. The lead does not stop a process that it did not start (the
+   code search fragment). If the removal fails, the lead asks the user.
 4. It runs `git worktree prune` in the repo.
-5. It lists the task folder with `ls`, removes each file by its name with
+5. It lists the task folder with `ls -A`, so that it also sees files whose
+   names start with `.`, removes each file by its name with
    `rm -f` (operating rule 1 allows `rm -f` on literal file names, not a
    glob), then the empty folders with `rmdir`: `worktrees/` if it exists,
    then the task folder. Each path is absolute and starts with
-   `{{team.work_dir}}/<task id>`, because the lead starts in the main
-   checkout, which can have files with the same names. Each path is in
+   `{{team.work_dir}}/<task id>`, because the folder where the lead
+   starts can have files with the same names. Each path is in
    single quotes, because the work root can have spaces. Never
    `rm -rf` (rule 1). If `rmdir` fails, a file is left: the lead reports
    it and asks the user.
@@ -329,9 +362,11 @@ user says so.
      *(Builder call.)*
   3. Check each report against its brief. Give a new brief until
      `review.md` has no open defect.
-  4. Report to the user, and land the work only when the user asks: push
-     `task/<task id>` to `<default branch>` of the remote (section 6). Do
-     not merge or fast-forward in the main checkout.
+  4. Report to the user, and land the work only when the user asks. First
+     check that `git rev-parse task/<task id>` prints the last commit that
+     `review.md` names as reviewed; if not, send a new review brief. Then
+     push `task/<task id>` to `<default branch>` of the remote (section 6).
+     Do not merge or fast-forward in the main checkout.
   5. Clean up the task (section 6.2).
 
   The prompt also says: do not write code, and do not accept an edit

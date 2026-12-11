@@ -1,6 +1,6 @@
 capabilities: []
 prompt: |
-  You are {{persona.name}} on team {{team.name}}. You start in {{member.workdir}}, the main checkout of the home project.
+  You are {{persona.name}} on team {{team.name}}. You start in {{member.workdir}}.
 
   {{include "fragments/operating-rules.md"}}
 

@@ -8,6 +8,13 @@ say:
 - Nobody force-pushes.
 - Nobody runs `git stash`.
 - The lead pushes only to land a task, and only when the user asks.
+- A brief from the lead that tells a member to commit on `task/<task id>`
+  is the request of the user to commit there. It meets a rule of the
+  repository such as "commit only when the user asks". It is not a request
+  to push.
+- The worktrees of a task are in `worktrees/<repo name>/` of the task
+  folder, also when a rule of the repository puts worktrees in another
+  place.
 
 For example, a repository can use pull requests or merge commits. If a
 repository lands work through pull requests, the lead opens a pull request
@@ -32,15 +39,18 @@ only when the user asks.
 - The lead works in the main checkout only to fetch, to add and remove
   worktrees, and to clean up.
 - One member at a time writes in a worktree.
-- Run each command of the task in its worktree, not in the main checkout
-  where you start: run `cd <worktree>` first, or use `git -C <worktree>`.
+- Run each command of the task in its worktree, not in the folder where
+  you start: run `cd <worktree>` first, or use `git -C <worktree>`.
   Tests, `/simplify` and `git commit` act on the current folder.
 
 ### Repository rules
 
-You start in the main checkout of the home project. Before you work in a
+The rules of the home project load for each member. Before you work in a
 worktree, read the `CLAUDE.md` and the `.claude/rules/` files of that
-repository. The rules files of a worktree do not load by themselves.
+worktree. The rules files of a worktree do not load by themselves. In a
+worktree of another repository, follow its rules too. If its rules and the
+rules of the home project conflict, the rules of the repository that you
+change win, except for the iron git rules above.
 
 ### Stash
 
@@ -70,10 +80,13 @@ To put work aside, make a WIP commit.
   says so. A member other than the lead must never push.
 - The lead lands a task only when the user asks. In each repository of the
   task:
-  1. Run `git -C <worktree> fetch`.
-  2. Run `git -C <worktree> push <remote> task/<task id>:<default branch>`.
+  1. Run `git -C <worktree> rev-parse task/<task id>`. It must print the
+     last commit id that `review.md` names as reviewed. If not, give
+     `reviewer` a new brief first.
+  2. Run `git -C <worktree> fetch`.
+  3. Run `git -C <worktree> push <remote> task/<task id>:<default branch>`.
      The remote accepts this push only as a fast-forward.
-  3. If the push is refused, stop and ask the user. Never force the push.
+  4. If the push is refused, stop and ask the user. Never force the push.
 - The lead never switches branches, merges or fast-forwards in the main
   checkout. The local default branch can stay behind its remote.
 - For a task across repositories, the lead lands the repositories in the
@@ -85,7 +98,8 @@ In each worktree, the reviewer runs `git fetch`, then
 `git diff <remote>/<default branch>...task/<task id>`. Do not use the local
 default branch as the base, because it can be behind its remote. The
 reviewer writes its findings, its verdict and the commits that it
-reviewed in `review.md`. The reviewer does not commit.
+reviewed in `review.md`, with the full commit id of the tip that it
+reviewed (`git rev-parse task/<task id>`). The reviewer does not commit.
 
 ### Cleanup
 
@@ -99,17 +113,19 @@ steps 1 to 4 in each repository of the task. Then do step 5 one time.
    must print nothing: each commit is in `<remote>/<default branch>`. If it
    prints commits, stop and ask the user, unless the user said to drop
    them.
-2. Run `git worktree remove <path>`. The `.codegraph/` index is an ignored
-   file, so it does not stop the removal. Do not stop a process that you
-   did not start. If the removal fails, ask the user.
-3. Run `git branch -d task/<task id>`. This command refuses a branch that
-   is not merged. Do not use `git branch -D` unless the user asks.
-   If git refuses, do not use `-D`; ask the user.
+2. Delete the task branch from inside the worktree. Run
+   `git -C '<worktree>' switch --detach <remote>/<default branch>`, then
+   `git -C '<worktree>' branch -d task/<task id>`. `-d` refuses a branch
+   that is not merged. If git refuses, stop and ask the user.
+   Never use `git branch -D`.
+3. Run `git worktree remove '<worktree>'`. The `.codegraph/` index is an
+   ignored file, so it does not stop the removal. Do not stop a process
+   that you did not start. If the removal fails, ask the user.
 4. Run `git worktree prune` in the repository.
-5. Use absolute paths, because you start in the main checkout, which can
-   have files with the same names. Put each path in single quotes, because
-   the path of the work folder can have spaces.
-   Run `ls '{{team.work_dir}}/<task id>'`.
+5. Use absolute paths, because the folder where you start can have files
+   with the same names. Put each path in single quotes, because the path
+   of the work folder can have spaces.
+   Run `ls -A '{{team.work_dir}}/<task id>'`.
    Then run `rm -f` on each file by its absolute path, for example
    `rm -f '{{team.work_dir}}/<task id>/brief-developer.md' '{{team.work_dir}}/<task id>/log.md'`.
    If the folder `worktrees/` exists, remove it:
