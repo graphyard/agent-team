@@ -23,17 +23,22 @@ together on a task. The design is in the
   land the work only when the user asks, and clean up the task.
 - The lead keeps `Bash`, which asks the user, so that it can run the tests
   and `git`. It denies `Agent`. It allows `Read`, `Grep`, `Glob`, `Skill`
-  and one rule, `Edit(/{{team.work_dir}}/*/*.md)`. It denies neither
-  `Write` nor `Edit`, so each other edit asks the user.
-- `reviewer` allows the tools of `claude` and the same one rule, so that it
-  writes `review.md` but no file in a worktree. Neither persona lists a
-  bare `Write` or `Edit`. `developer` does not change.
+  and one rule, `Edit(/{{team.work_dir}}/*/*.md)`. It denies neither a
+  bare `Write` nor a bare `Edit`, so each other edit asks the user. It
+  denies `Edit(/{{team.work_dir}}/**/CLAUDE.md)`, because a `CLAUDE.md` in
+  the work root loads into each member.
+- `reviewer` allows the tools of `claude` and the same one rule, and
+  denies the same `CLAUDE.md` rule, so that it writes `review.md` but no
+  file in a worktree. Neither persona lists a bare `Write` or `Edit`.
+  `developer` does not change.
 - A team has one work root outside each repository:
   `<data home>/agent-team/work/<home id>/<team name>/`. The home id is the
   name of the project folder, with each character outside `[A-Za-z0-9._-]`
   replaced by `_`, then `-` and 8 hex digits of the SHA-256 of the project
   path. The replacement keeps glob characters such as `[`, `*` and `?` out
-  of the `Edit` rule. The new persona variable `{{team.work_dir}}` is its
+  of the `Edit` rule. A data folder with `*`, `?`, `[`, `]`, `\` or `,`
+  fails the build, because these characters change the glob or split
+  `--allowed-tools`. The new persona variable `{{team.work_dir}}` is its
   absolute path. Each task has a
   folder in the work root with its briefs, reports, review, log and
   `worktrees/<repo name>/`. One run of a team can work on several
@@ -65,7 +70,8 @@ These are the changes of the generated output:
 - `trust_paths` in `manifest.json` holds the work root.
 - Each core member gets `--add-dir <work root>`, the new prompt text, and
   for `lead` and `reviewer` the `Edit(//<work root>/*/*.md)` rule in
-  `--allowed-tools` and in `settings.json`.
+  `--allowed-tools` and in `settings.json`, and the
+  `Edit(//<work root>/**/CLAUDE.md)` deny rule.
 
 ## Rejected alternatives
 

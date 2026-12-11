@@ -322,8 +322,8 @@ includes the coding workflow (`fragments/claude-coding.md`) and has its own
 tool lists ([ADR 0007](90-decisions/0007-core-developer-persona.md)).
 `lead` and `reviewer` allow the `claude` tools and one more rule,
 `Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
-each task folder. The lead prompt gives the delegation workflow, and the
-lead does not write code
+each task folder, and deny `Edit(/{{team.work_dir}}/**/CLAUDE.md)`. The
+lead prompt gives the delegation workflow, and the lead does not write code
 ([team workflow](30-team-workflow.md#7-personas),
 [ADR 0010](90-decisions/0010-team-workflow.md)).
 A persona of another library that extends `core:personas/base` gets no
@@ -597,7 +597,8 @@ Rules:
   `machine`, `session.dir`, `team.state_dir`
   (`<repo.path>/.agent-team/state/<team name>`), `team.work_dir`
   (the work root of the team, outside the project:
-  `<data home>/agent-team/work/<home id>/<team name>`; see
+  `<data home>/agent-team/work/<home id>/<team name>`; a data folder with
+  `*`, `?`, `[`, `]`, `\` or `,` fails the build; see
   [the work folder](30-team-workflow.md#5-the-work-folder)), and `source.<name>` for
   each tool source of the core library. `source.<name>` is the absolute
   path of the source in the cache: the prepared copy of a git source, or

@@ -22,6 +22,9 @@ repository can use pull requests or merge commits.
 - The lead works in the main checkout only to fetch, to add and remove
   worktrees, and to land the work.
 - One member at a time writes in a worktree.
+- Run each command of the task in its worktree, not in the main checkout
+  where you start: run `cd <worktree>` first, or use `git -C <worktree>`.
+  Tests, `/simplify` and `git commit` act on the current folder.
 
 ### Repository rules
 
@@ -74,19 +77,23 @@ task ends: after the work is landed, or when the user stops the task. Do
 steps 1 to 4 in each repository of the task. Then do step 5 one time.
 
 1. Make sure that the worktree is clean. `git status` must show no change.
-   Each commit of `task/<task id>` must be in `<remote>/<default branch>`
-   after a `git fetch`, or the user said to drop them. If not, stop and
-   ask the user.
+   Run `git fetch`, then
+   `git log --oneline <remote>/<default branch>..task/<task id>`. It
+   must print nothing: each commit is in `<remote>/<default branch>`. If it
+   prints commits, stop and ask the user, unless the user said to drop
+   them.
 2. Run `git worktree remove <path>`. The `.codegraph/` index is an ignored
    file, so it does not stop the removal. Do not stop a process that you
    did not start. If the removal fails, ask the user.
 3. Run `git branch -d task/<task id>`. This command refuses a branch that
    is not merged. Do not use `git branch -D` unless the user asks.
 4. Run `git worktree prune` in the repository.
-5. Run `ls` in the task folder. Then run `rm -f` on each file by its name,
-   for example `rm -f brief-developer.md report-developer.md review.md log.md`.
-   Then remove the empty folders with `rmdir`: first `worktrees/`, then the
-   task folder.
+5. Use absolute paths, because you start in the main checkout, which can
+   have files with the same names. Run `ls {{team.work_dir}}/<task id>`.
+   Then run `rm -f` on each file by its absolute path, for example
+   `rm -f {{team.work_dir}}/<task id>/brief-developer.md {{team.work_dir}}/<task id>/log.md`.
+   Then remove the empty folders:
+   `rmdir {{team.work_dir}}/<task id>/worktrees {{team.work_dir}}/<task id>`.
    Never use `rm -rf` (rule 1). If `rmdir` fails, a file is left.
    Report it and ask the user.
 

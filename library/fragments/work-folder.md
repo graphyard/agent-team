@@ -26,5 +26,8 @@ If you are not the lead, do these steps:
 
 The lead writes the briefs and `log.md`, and has no brief.
 
+No member writes a `CLAUDE.md` file in the work folder. Such a file can
+load into the other members.
+
 When the operating rules say "the task folder" (rules 2 and 9), they mean
 this task folder.
