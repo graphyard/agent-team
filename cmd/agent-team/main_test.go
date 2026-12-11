@@ -469,10 +469,10 @@ func TestCoreLibraryEmbedded(t *testing.T) {
 	t.Parallel()
 	files := []string{
 		"library.yaml",
-		"personas/base.yaml", "personas/lead.yaml", "personas/reviewer.yaml",
+		"personas/base.yaml", "personas/developer.yaml", "personas/lead.yaml", "personas/reviewer.yaml",
 		"teams/default.yaml",
 		"capabilities/codegraph.yaml", "capabilities/plain-english.yaml", "capabilities/tokeneconomizer.yaml",
-		"fragments/operating-rules.md",
+		"fragments/claude-coding.md", "fragments/codegraph.md", "fragments/operating-rules.md",
 		"patches/tokeneconomizer/toolprune-off.patch",
 	}
 	for _, p := range files {

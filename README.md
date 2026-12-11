@@ -93,6 +93,7 @@ default core or your herdr config.
 
    ```bash
    team kill lead
+   team kill developer
    team kill reviewer
    team server stop
    ```

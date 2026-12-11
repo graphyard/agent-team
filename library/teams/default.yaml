@@ -1,6 +1,7 @@
 name: default
 members:
   lead: {persona: personas/lead}
+  developer: {persona: personas/developer}
   reviewer: {persona: personas/reviewer}
 herdr:
   shell: ["/bin/bash"]

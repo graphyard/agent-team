@@ -16,3 +16,4 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0004 | Inline prompts | [ADR 0004](0004-inline-prompts.md) | Accepted; amended by [ADR 0005](0005-inline-prompt-follow-ups.md) |
 | 0005 | Inline prompt follow-ups | [ADR 0005](0005-inline-prompt-follow-ups.md) | Accepted |
 | 0006 | Tool source follow-ups | [ADR 0006](0006-tool-source-follow-ups.md) | Accepted |
+| 0007 | Core developer persona and prompt fragments | [ADR 0007](0007-core-developer-persona.md) | Accepted |

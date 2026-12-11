@@ -9,5 +9,7 @@ prompt: |
   You are {{persona.name}} on team {{team.name}}. Work in {{member.workdir}}.
 
   {{include "fragments/operating-rules.md"}}
+
+  {{include "fragments/codegraph.md"}}
 workdir: "{{repo.path}}"
 herdr: {ready: status}

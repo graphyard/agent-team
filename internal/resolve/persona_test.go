@@ -14,6 +14,11 @@ import (
 	"github.com/graphyard/agent-team/internal/schema"
 )
 
+// baseTools returns the tools value of the core base persona.
+func baseTools() map[string]any {
+	return map[string]any{"allow": []any{toolRead, toolGrep, toolGlob}, "deny": []any{toolAgent}}
+}
+
 func TestExtendsChainBaseFirst(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, nil)
@@ -21,14 +26,21 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 	tests := []struct {
 		member, ref string
 		model       map[string]any
+		tools       map[string]any
 		prompt      string
 	}{
 		{
-			lead, "core:personas/lead", model("opus", "high"),
+			lead, "core:personas/lead", model("opus", "high"), baseTools(),
 			baseOf(t, lead, "default", f.root) + "\n\n" + leadText + "\n",
 		},
 		{
-			reviewer, "core:personas/reviewer", model("sonnet", "medium"),
+			developer, "core:personas/developer", model("sonnet", "medium"),
+			map[string]any{"allow": []any{toolRead, toolGrep, toolGlob, "Edit", "Write"}, "deny": []any{}},
+			baseOf(t, developer, "default", f.root) + "\n\n" + developerText + "\n\n" +
+				fragment(t, codingFragment) + "\n",
+		},
+		{
+			reviewer, "core:personas/reviewer", model("sonnet", "medium"), baseTools(),
 			baseOf(t, reviewer, "default", f.root) + "\n\n" + reviewerText + "\n",
 		},
 	}
@@ -42,9 +54,8 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 			if !reflect.DeepEqual(m.Persona["model"], tt.model) {
 				t.Errorf("model = %v, want %v", m.Persona["model"], tt.model)
 			}
-			want := map[string]any{"allow": []any{toolRead, "Grep", "Glob"}, "deny": []any{toolAgent}}
-			if got := sub(t, m.Persona, "tools"); !reflect.DeepEqual(got, want) {
-				t.Errorf("tools = %v, want the base value %v", got, want)
+			if got := sub(t, m.Persona, "tools"); !reflect.DeepEqual(got, tt.tools) {
+				t.Errorf("tools = %v, want %v", got, tt.tools)
 			}
 			if m.Prompt != tt.prompt {
 				t.Errorf("Prompt = %q, want %q", m.Prompt, tt.prompt)
@@ -703,7 +714,7 @@ func TestPromptSourcesTwoMembersOnePersona(t *testing.T) {
 	team := build(t, f, teamT, "")
 	want := []string{
 		libCore + ":" + basePersona, libCore + ":personas/lead.yaml", libProject + ":" + teamTFile,
-		libCore + ":" + rulesFragment,
+		libCore + ":" + rulesFragment, libCore + ":" + searchFragment,
 		libCore + ":capabilities/plain-english.yaml", libCore + ":capabilities/tokeneconomizer.yaml",
 		libCore + ":capabilities/codegraph.yaml", // the core tools
 	}

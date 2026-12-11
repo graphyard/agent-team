@@ -1,0 +1,23 @@
+{
+  "autoMemoryEnabled": false,
+  "enabledPlugins": {
+    "cc-plugin-agents-md@builtin": false,
+    "cc-plugin-easel@builtin": false,
+    "cc-plugin-plugin-authoring@builtin": false,
+    "cc-plugin-privacy@builtin": false,
+    "cc-plugin-telemetry@builtin": false,
+    "cc-plugin-verbs@builtin": false
+  },
+  "permissions": {
+    "allow": [
+      "Edit",
+      "Glob",
+      "Grep",
+      "Read",
+      "Write",
+      "mcp__codegraph__codegraph_explore"
+    ],
+    "defaultMode": "manual",
+    "deny": []
+  }
+}
