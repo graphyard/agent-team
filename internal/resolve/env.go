@@ -308,6 +308,9 @@ func (r *resolver) read(abs string, lib *library.Library, kind schema.Kind) (*la
 			return nil, err
 		}
 	}
+	if hasPromptList(kind, doc) {
+		return nil, &PromptListError{File: display}
+	}
 	err = schema.Validate(kind, display, doc)
 	if err != nil {
 		return nil, err
@@ -315,6 +318,24 @@ func (r *resolver) read(abs string, lib *library.Library, kind schema.Kind) (*la
 	f := &layerFile{abs: abs, display: display, lib: lib, doc: asMap(doc), src: src}
 	r.files[abs] = f
 	return f, nil
+}
+
+// hasPromptList reports whether doc, which is of kind, has a prompt that is
+// a list: the prompt of a persona layer, or the with: prompt of a member of
+// a team layer.
+func hasPromptList(kind schema.Kind, doc any) bool {
+	if kind == schema.PersonaLayer {
+		return asList(asMap(doc)[keyPrompt]) != nil
+	}
+	if kind != schema.TeamLayer {
+		return false
+	}
+	for _, mv := range asMap(asMap(doc)[keyMembers]) {
+		if asList(asMap(asMap(mv)["with"])[keyPrompt]) != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // asMap returns v as a map, or nil.

@@ -37,9 +37,9 @@ type Member struct {
 	// Persona is the merged persona with each variable filled in and each
 	// include path made absolute. It matches the persona schema.
 	Persona map[string]any
-	// Prompt is the rendered system prompt: the prompt items in order, each
-	// without trailing newlines, joined by an empty line, ending with one
-	// newline. It is empty when the persona has no prompt items.
+	// Prompt is the rendered system prompt: the prompt text of the merged
+	// persona without trailing newlines, ending with one newline. It is
+	// empty when the persona has no prompt text.
 	Prompt string
 	// Workdir is the rendered workdir; the project root when the persona
 	// sets none.
@@ -259,12 +259,15 @@ func (r *resolver) member(t *Team, name string, st *memberState, v Vars) (*Membe
 	for _, f := range st.files {
 		m.Sources = append(m.Sources, f.src)
 	}
+	m.Sources = append(m.Sources, p.fragments...)
 	for _, f := range st.withs {
 		with := asMap(asMap(asMap(f.doc[keyMembers])[name])["with"])
-		doc, err = r.apply(doc, with, f)
+		var frags []Source
+		doc, frags, err = r.apply(doc, with, f)
 		if err != nil {
 			return nil, err
 		}
+		m.Sources = append(m.Sources, frags...)
 	}
 	vals := map[string]string{
 		"session.id":     v.SessionID,
@@ -313,15 +316,12 @@ func (r *resolver) member(t *Team, name string, st *memberState, v Vars) (*Membe
 // finish renders the prompt of m, resolves its capabilities and checks its
 // tools.
 func (r *resolver) finish(m *Member, vs *varSet) error {
-	err := r.prompt(m, vs)
-	if err != nil {
-		return err
-	}
+	setPrompt(m)
 	provider := asString(m.Persona["provider"])
 	if provider == "" {
 		provider = defaultProvider
 	}
-	err = r.capabilities(m, provider, vs)
+	err := r.capabilities(m, provider, vs)
 	if err != nil {
 		return err
 	}
@@ -330,29 +330,12 @@ func (r *resolver) finish(m *Member, vs *varSet) error {
 	return CheckTools(rules, slices.Sorted(maps.Keys(m.MCPServers)))
 }
 
-// prompt renders the prompt items of m.
-func (r *resolver) prompt(m *Member, vs *varSet) error {
-	var parts []string
-	for _, it := range asList(m.Persona[keyPrompt]) {
-		text, ok := asMap(it)["text"].(string)
-		if !ok {
-			abs := asString(asMap(it)["include"])
-			content, src, err := r.readSource(abs)
-			if err != nil {
-				return err
-			}
-			m.Sources = append(m.Sources, src)
-			text, err = renderString(vs, content)
-			if err != nil {
-				return fmt.Errorf(errWrap, abs, err)
-			}
-		}
-		parts = append(parts, strings.TrimRight(text, "\n"))
+// setPrompt sets the prompt of m from the merged persona text.
+func setPrompt(m *Member) {
+	text := strings.TrimRight(asString(m.Persona[keyPrompt]), "\n")
+	if text != "" {
+		m.Prompt = text + "\n"
 	}
-	if len(parts) > 0 {
-		m.Prompt = strings.Join(parts, "\n\n") + "\n"
-	}
-	return nil
 }
 
 func dedupe(srcs []Source) []Source {

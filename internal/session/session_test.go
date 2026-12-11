@@ -243,7 +243,7 @@ func TestGoldenLayered(t *testing.T) {
 	})
 	writeFile(t, filepath.Join(root, "extra.md"), "Focus on {{session.dir}}.\n")
 	writeFile(t, filepath.Join(root, "session.yaml"),
-		"members:\n  reviewer: null\n  lead:\n    with:\n      prompt:\n        - include: ./extra.md\n")
+		"members:\n  reviewer: null\n  lead:\n    with:\n      prompt: |\n        {{include \"./extra.md\"}}\n")
 	env := open(t, p, cache)
 
 	libDir, err := gitcache.Path(cache, url, commit)
@@ -874,7 +874,7 @@ func failCases() []failCase {
 		{
 			name: "missing fragment",
 			files: map[string]string{
-				leadPatch: "patches: core:personas/lead\nprompt:\n  - include: fragments/none.md\n",
+				leadPatch: "patches: core:personas/lead\nprompt: |\n  {{include \"fragments/none.md\"}}\n",
 			},
 			want: "none.md",
 		},

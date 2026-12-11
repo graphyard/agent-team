@@ -25,14 +25,7 @@
           "name": "opus"
         },
         "permission_mode": "manual",
-        "prompt": [
-          {
-            "include": "$CACHE/core/<core>/fragments/base.md"
-          },
-          {
-            "include": "$CACHE/core/<core>/fragments/lead.md"
-          }
-        ],
+        "prompt": "You are lead on team default. Work in $ROOT.\n\nYou lead the team. Split the work, assign it to the other members, and check the results.",
         "provider": "claude",
         "tools": {
           "allow": [
@@ -89,13 +82,13 @@
           "library": "core",
           "path": "personas/base.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:b014839ce5bd86d36978b0b339c3ea67ac0c8ba2a095023ef526d0ae1458eab4"
+          "content_hash": "sha256:c6066bf95a570a0762d012fe22974593969fa4bcd225414bb95ec0d854b0c651"
         },
         {
           "library": "core",
           "path": "personas/lead.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:7c465a9e6fe5222f31644de1037be47e966c5e63e112a7efcb4e9f38d9955896"
+          "content_hash": "sha256:dc2fa675142b347e0f534270a573ced8cd5c3b9b5f64a9ed212e8e1bfab109ba"
         },
         {
           "library": "core",
@@ -154,14 +147,7 @@
           "name": "sonnet"
         },
         "permission_mode": "manual",
-        "prompt": [
-          {
-            "include": "$CACHE/core/<core>/fragments/base.md"
-          },
-          {
-            "include": "$CACHE/core/<core>/fragments/reviewer.md"
-          }
-        ],
+        "prompt": "You are reviewer on team default. Work in $ROOT.\n\nYou review the work of the other members. Report each defect with a reason and a fix.",
         "provider": "claude",
         "tools": {
           "allow": [
@@ -218,13 +204,13 @@
           "library": "core",
           "path": "personas/base.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:b014839ce5bd86d36978b0b339c3ea67ac0c8ba2a095023ef526d0ae1458eab4"
+          "content_hash": "sha256:c6066bf95a570a0762d012fe22974593969fa4bcd225414bb95ec0d854b0c651"
         },
         {
           "library": "core",
           "path": "personas/reviewer.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:8cdd2b7ff3ef60f982ef733a1e810ac569531f819be3bb57ec472c5edfd84739"
+          "content_hash": "sha256:a45bdb44565759f7c664b4891206ece55a42255d6c68e3a2df8f4c3a89427494"
         },
         {
           "library": "core",

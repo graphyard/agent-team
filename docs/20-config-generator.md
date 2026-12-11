@@ -35,7 +35,7 @@ setup. When an agent misbehaves, we must be able to see exactly what it got.
 | Build on herdr v2 (herdr-core, `hc`), not the v1 `herdr` TUI | User |
 | One herdr core per team, with a private config and state folder | User (spike-verified) |
 | Per-session generated provider config, not the user's shared config | User |
-| Sources are YAML plus Markdown fragments, with includes and layering | User |
+| Sources are YAML plus Markdown fragments, with includes and layering; prompt format in [ADR 0004](90-decisions/0004-inline-prompts.md) | User |
 | herdr config and templates are generated outputs, not hand-written templates | User |
 | Shared definitions live in a **core library** (in this repo) plus **extension libraries** (other repos), pinned by a lock file | User |
 | Implementation language: Go | User |
@@ -109,7 +109,7 @@ decision, 2026-12-09, [ADR 0001](90-decisions/0001-claude-isolation-for-team-mem
 | Project | A code repo where a team works. It holds `.agent-team/` with its own definitions and the lock file. |
 | Persona | One kind of team member: provider, model, tools, capabilities, prompt, herdr settings. |
 | Team | A named set of persona instances plus team-level settings (herdr core settings, broker connection). |
-| Fragment | A Markdown file of prompt text, included by path. |
+| Fragment | A Markdown file of prompt text, included in a prompt with `{{include "path"}}`. |
 | Capability | A provider-neutral name (for example `code-review`) that each provider maps to its own mechanism. For Claude this is one or more plugins. |
 | Session | One run of a team. It has an ID and a generated folder. |
 
@@ -266,9 +266,10 @@ tools:
   deny: [Bash, Agent]           # Agent = Claude's own subagents
 capabilities: [code-review, herdr-messaging]
 core_tools: { codegraph: false }  # turn off a core tool (section 7.7)
-prompt:
-  - include: fragments/security-focus.md
-  - text: "Work only in {{repo.path}}."
+prompt: |                       # one text; an include expands in place
+  {{include "fragments/security-focus.md"}}
+
+  Work only in {{repo.path}}.
 workdir: "{{repo.path}}"
 add_dirs: []
 budget_usd: 5                   # optional
@@ -336,8 +337,8 @@ valid team. It is how a session tailors prompts, for example:
 members:
   reviewer:
     with:
-      prompt:
-        - include: ./notes/focus-auth.md
+      prompt: |
+        {{include "./notes/focus-auth.md"}}
 ```
 
 ### 7.6 Capability
@@ -538,11 +539,14 @@ Rules:
 
 - Maps merge key by key.
 - Scalars: the higher layer wins.
-- Lists replace, except `prompt`, which appends in layer order. A
-  `capabilities` list does not remove the core tools (section 7.7).
+- Lists replace. A `capabilities` list does not remove the core tools (section 7.7).
 - `null` removes a key that a lower layer set.
-- To replace a whole prompt instead of appending, a layer sets
-  `prompt_mode: replace`.
+- The `prompt` is one text. The text of each layer goes after the text of
+  the lower layer, with one empty line between them. To drop the lower text,
+  a layer sets `prompt_mode: replace`. `prompt: ""` adds nothing. A layer
+  cannot insert text in the middle of a lower prompt. A `prompt:` list is a
+  build error: `<file>: prompt is a list; write one text, for example:`
+  followed by an example with an include.
 - `{{...}}` variables are filled in after merging. The set is fixed:
   `session.id`, `team.name`, `persona.name` (the instance name),
   `repo.path` (the project root: the folder that holds `.agent-team/`),
@@ -566,11 +570,19 @@ Rules:
   Members may have different working folders. All of them go into
   `trust_paths`. Creating git worktrees for members is the orchestrator's
   job. *(Builder-check call.)*
-- `include:` paths starting with `./` or `../` are relative to the file
-  that has them. A bare path (`fragments/x.md`) is relative to that file's
+- `{{include "path"}}` in a prompt expands before the variables are filled
+  in, so a fragment can use variables. The included text loses its trailing
+  newlines. The final prompt ends with one newline. A path starting with
+  `./` or `../` is relative to the file that has the include. A bare path (`fragments/x.md`) is relative to that file's
   library root. A qualified path (`core:fragments/x.md`) is relative to the
   named library's root. Library files may not reach outside their library.
-  A session file's root is its own folder.
+  A session file's root is its own folder. An include in a fragment follows
+  the same rules, relative to the fragment, in the library of the fragment
+  (or the named library for a qualified path). An include cycle is a build
+  error that names the chain: `include cycle: <a> -> <b> -> <a>`. Text that
+  starts like an include and is not one is a build error:
+  `<file>: malformed include <text>; write {{include "path"}}`. See
+  [ADR 0004](90-decisions/0004-inline-prompts.md).
 - A reference without a library (`persona:`, `extends:`) is in the library
   of the file that has it. In a session file, and for a team named on the
   command line or in `default_team`, it is in the project library. A
@@ -712,7 +724,8 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 
 - Session ID, team, build time, agent-team version.
 - Each library: name, git URL, ref, resolved commit.
-- Each member: the merged persona as JSON, the effective configuration,
+- Each member: the merged persona as JSON (its `prompt` is the rendered
+  text, with the includes expanded), the effective configuration,
   the source files that contributed, and the hash of each file written for
   the member: `launch`,
   the files in `claude/`, and its herdr template. The shared files

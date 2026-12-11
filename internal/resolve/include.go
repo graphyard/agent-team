@@ -58,7 +58,7 @@ func (*IncludeSyntaxError) Unwrap() error { return ErrIncludeSyntax }
 
 var (
 	// includeCandidate finds each text that starts like an include.
-	includeCandidate = regexp.MustCompile(`\{\{\s*include\b[^}\n]*\}?\}?`)
+	includeCandidate = regexp.MustCompile(`\{\{\s*include\b[^}\r\n]*\}?\}?`)
 	// includeStrict matches a valid include and captures its path.
 	includeStrict = regexp.MustCompile(`^\{\{\s*include\s+"([^"\n]+)"\s*\}\}$`)
 )

@@ -15,7 +15,7 @@
       "name": "ext",
       "git": "file://$GIT",
       "ref": "main",
-      "commit": "3fe544f4b82253ceb7a36b226ab2eb013f41c3a2"
+      "commit": "2edc16d851cc22ce54c4a01eef2ac783e2bbfe40"
     }
   ],
   "members": {
@@ -35,17 +35,7 @@
           "name": "opus"
         },
         "permission_mode": "manual",
-        "prompt": [
-          {
-            "include": "$CACHE/core/<core>/fragments/base.md"
-          },
-          {
-            "include": "$CACHE/core/<core>/fragments/lead.md"
-          },
-          {
-            "include": "$ROOT/extra.md"
-          }
-        ],
+        "prompt": "You are lead on team default. Work in $ROOT.\n\nYou lead the team. Split the work, assign it to the other members, and check the results.\n\nFocus on $ROOT/.agent-team/sessions/golden.",
         "provider": "claude",
         "tools": {
           "allow": [
@@ -103,13 +93,13 @@
           "library": "core",
           "path": "personas/base.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:b014839ce5bd86d36978b0b339c3ea67ac0c8ba2a095023ef526d0ae1458eab4"
+          "content_hash": "sha256:c6066bf95a570a0762d012fe22974593969fa4bcd225414bb95ec0d854b0c651"
         },
         {
           "library": "core",
           "path": "personas/lead.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:7c465a9e6fe5222f31644de1037be47e966c5e63e112a7efcb4e9f38d9955896"
+          "content_hash": "sha256:dc2fa675142b347e0f534270a573ced8cd5c3b9b5f64a9ed212e8e1bfab109ba"
         },
         {
           "library": "project",
@@ -124,7 +114,7 @@
         },
         {
           "path": "session.yaml",
-          "content_hash": "sha256:500bb3f2c4b49c41cdaaf729a94ab3c991ad6eb3e928fb784645df8888b16914"
+          "content_hash": "sha256:a75beb0a4d52fab48e1e5a04f2a4b653a3f0188e230082dbf5214c7ad5ee3d24"
         },
         {
           "library": "core",
@@ -186,14 +176,7 @@
           "name": "sonnet"
         },
         "permission_mode": "manual",
-        "prompt": [
-          {
-            "include": "$CACHE/core/<core>/fragments/base.md"
-          },
-          {
-            "include": "$CACHE/libs/$KEY/3fe544f4b82253ceb7a36b226ab2eb013f41c3a2/fragments/tester.md"
-          }
-        ],
+        "prompt": "You are tester on team default. Work in $ROOT.\n\nYou test the work of team default in session golden.",
         "provider": "claude",
         "tools": {
           "allow": [
@@ -263,13 +246,13 @@
           "library": "core",
           "path": "personas/base.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:b014839ce5bd86d36978b0b339c3ea67ac0c8ba2a095023ef526d0ae1458eab4"
+          "content_hash": "sha256:c6066bf95a570a0762d012fe22974593969fa4bcd225414bb95ec0d854b0c651"
         },
         {
           "library": "ext",
           "path": "personas/tester.yaml",
-          "version": "3fe544f4b82253ceb7a36b226ab2eb013f41c3a2",
-          "content_hash": "sha256:31e47501ef58790f67fd7ce14924d911f742b8802b26e27cecccca652b2470c5"
+          "version": "2edc16d851cc22ce54c4a01eef2ac783e2bbfe40",
+          "content_hash": "sha256:603e76ea227b83e69a2572ed925c0b57adbecdd7af664ff823bcc34c60b8ae15"
         },
         {
           "library": "project",
@@ -285,13 +268,13 @@
         {
           "library": "ext",
           "path": "fragments/tester.md",
-          "version": "3fe544f4b82253ceb7a36b226ab2eb013f41c3a2",
+          "version": "2edc16d851cc22ce54c4a01eef2ac783e2bbfe40",
           "content_hash": "sha256:da52dc9e74c73369ad77ea440e0695ea91bc9d0fcc17acea4d6f81787f74337b"
         },
         {
           "library": "ext",
           "path": "capabilities/review.yaml",
-          "version": "3fe544f4b82253ceb7a36b226ab2eb013f41c3a2",
+          "version": "2edc16d851cc22ce54c4a01eef2ac783e2bbfe40",
           "content_hash": "sha256:00f34ad73617c28c330f0cd5cb475f835f1c301fa6b703ad8391e3bb92adff7b"
         },
         {

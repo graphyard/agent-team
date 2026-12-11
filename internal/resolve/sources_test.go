@@ -127,7 +127,7 @@ func TestSourceVariable(t *testing.T) {
 	sp := newSrcProject(t, map[string]string{
 		toolCap: "claude:\n  plugins: [source:tool]\nmcp_servers:\n" +
 			"  tool: {command: \"{{source.tool}}/bin/tool\"}\n",
-		leadFile: leadHead + "capabilities: [tool, rel]\nprompt:\n  - text: \"Tool at {{ source.tool }}.\"\n",
+		leadFile: leadHead + "capabilities: [tool, rel]\nprompt: \"Tool at {{ source.tool }}.\"\n",
 	}, nil)
 	env, cache := sp.open(t)
 	m := leadOf(t, env)
@@ -145,7 +145,7 @@ func TestSourceVariable(t *testing.T) {
 func TestSourceUsedByVariableOnly(t *testing.T) {
 	t.Parallel()
 	sp := newSrcProject(t, map[string]string{
-		leadFile: leadHead + "capabilities: [rel]\nprompt:\n  - text: \"Spare at {{source.spare-x}}.\"\n",
+		leadFile: leadHead + "capabilities: [rel]\nprompt: \"Spare at {{source.spare-x}}.\"\n",
 	}, nil)
 	env, _ := sp.open(t)
 	m := leadOf(t, env)

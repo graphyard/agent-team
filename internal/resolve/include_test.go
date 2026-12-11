@@ -23,6 +23,8 @@ const (
 	fragB     = "fragments/b.md"
 	bareText  = "bare"
 	layerName = "lib:" + layerPath
+	// unterminated is an include without its closing braces.
+	unterminated = `{{include "a.md"`
 )
 
 // includeEnv is an environment of two temp libraries: lib, which holds the
@@ -203,7 +205,7 @@ func expandCycle(t *testing.T) {
 func expandMalformed(t *testing.T) {
 	t.Helper()
 	e := newIncludeEnv(t, map[string]string{"a.md": "a"}, nil)
-	for _, text := range []string{`{{include x}}`, `{{include "a.md"`, `{{ include 'a.md' }}`} {
+	for _, text := range []string{`{{include x}}`, unterminated, `{{ include 'a.md' }}`} {
 		t.Run(text, func(t *testing.T) {
 			t.Parallel()
 			_, _, err := e.expand("before " + text)
@@ -297,8 +299,13 @@ func expandUnterminatedLine(t *testing.T) {
 	e := newIncludeEnv(t, nil, nil)
 	_, _, err := e.expand("{{include \"a.md\"\nsecond line\n")
 	se, ok := errors.AsType[*resolve.IncludeSyntaxError](err)
-	if !ok || se.Text != `{{include "a.md"` {
+	if !ok || se.Text != unterminated {
 		t.Fatalf("err = %v, want a syntax error with the first-line text", err)
+	}
+	_, _, err = e.expand("{{include \"a.md\"\r\nsecond line\r\n")
+	se, ok = errors.AsType[*resolve.IncludeSyntaxError](err)
+	if !ok || se.Text != unterminated {
+		t.Fatalf("CRLF: err = %v, want a syntax error without the carriage return", err)
 	}
 }
 
@@ -309,7 +316,7 @@ func expandQualifiedNested(t *testing.T) {
 		fragX:            "x[" + includeOf("fragments/y.md") + "]\n",
 		"fragments/y.md": "core-y\n",
 	})
-	e.lib.Root = t.TempDir() // a library without fragments/y.md
+	e.lib.Root = t.TempDir() // the named library, whose fragments/y.md holds lib-y
 	writeInc(t, filepath.Join(e.lib.Root, "fragments", "y.md"), "lib-y\n")
 	got, srcs, err := e.expand(includeOf(libCore + ":" + fragX))
 	if err != nil || got != "x[core-y]" {
