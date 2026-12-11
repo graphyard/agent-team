@@ -61,13 +61,22 @@ var ErrPromptList = errors.New("prompt is a list")
 // zero value names no file. A *PromptListError is safe for concurrent reads.
 type PromptListError struct {
 	File string // File is the display name of the file with the list.
+	// Library names the extension library that holds the file. It is empty
+	// for a file of the project, of core, or the session file.
+	Library string
 }
 
-// Error returns "<file>: prompt is a list; write one text, for example:" and
-// an example with an include.
+// Error returns "<file>: prompt is a list; " and then a fix. For a file of
+// an extension library, the fix is to update the library or to ask its
+// owner to convert it. For another file, it is an example with an include.
 func (e *PromptListError) Error() string {
 	if e == nil {
 		return ErrPromptList.Error()
+	}
+	if e.Library != "" {
+		return e.File + ": prompt is a list; library " + e.Library +
+			" uses the old list form. Run update to move it to a newer version," +
+			" or ask its owner to convert it"
 	}
 	return e.File + ": prompt is a list; write one text, for example:\n" +
 		"prompt: |\n  {{include \"fragments/base.md\"}}"
@@ -187,7 +196,7 @@ func (r *resolver) capability(name string) (string, *library.Library, error) {
 		for i, l := range r.env.Project.Libraries {
 			ext[i] = l.Name
 		}
-		order = slices.Concat([]string{projectLib}, ext, []string{"core"})
+		order = slices.Concat([]string{projectLib}, ext, []string{coreLib})
 	}
 	for _, lib := range order {
 		if lib != "" {
