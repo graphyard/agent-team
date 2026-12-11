@@ -297,8 +297,9 @@ Claude Code matches file writes against `Edit(...)` rules only, and an
 match ([permissions](https://code.claude.com/docs/en/permissions#read-and-edit)).
 The rules use gitignore patterns: `*` stays inside one path segment and
 `**` crosses directories, so the rule does not cover a file in a worktree.
-An allow rule with a path pre-approves a tool only in the working folders,
-so the work root must come in with `--add-dir`. The build fills variables
+The docs say that an `Edit(*)` allow rule pre-approves the tool only in the
+working folders; they do not say the same for a rule with a longer path. The
+work root comes in with `--add-dir` in any case. The build fills variables
 in the whole persona, tool rules and `add_dirs` included, and
 checks only the name part of a tool rule. Only the variable
 `team.work_dir` is new; a test proves it in a tool rule and in `add_dirs`.
