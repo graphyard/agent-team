@@ -1,0 +1,289 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package resolve_test
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/graphyard/agent-team/internal/library"
+	"github.com/graphyard/agent-team/internal/project"
+	"github.com/graphyard/agent-team/internal/resolve"
+)
+
+const (
+	layerPath = "personas/p.yaml" // the file that holds the text, in lib
+	fragX     = "fragments/x.md"
+	fragA     = "fragments/a.md"
+	fragB     = "fragments/b.md"
+	bareText  = "bare"
+	layerName = "lib:" + layerPath
+)
+
+// includeEnv is an environment of two temp libraries: lib, which holds the
+// text, and core.
+type includeEnv struct {
+	env  *resolve.Env
+	lib  *library.Library
+	core *library.Library
+}
+
+func writeInc(t *testing.T, path, content string) {
+	t.Helper()
+	err := os.MkdirAll(filepath.Dir(path), 0o750)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = os.WriteFile(path, []byte(content), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// newIncludeEnv writes files (path in library lib to content) and
+// coreFiles (path in library core to content).
+func newIncludeEnv(t *testing.T, files, coreFiles map[string]string) includeEnv {
+	t.Helper()
+	mk := func(name string, files map[string]string) *library.Library {
+		root := t.TempDir()
+		for p, c := range files {
+			writeInc(t, filepath.Join(root, filepath.FromSlash(p)), c)
+		}
+		return &library.Library{Name: name, Root: root}
+	}
+	lib, core := mk("lib", files), mk(libCore, coreFiles)
+	set, err := library.NewSet(lib, core)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := resolve.NewEnv(&project.Project{}, &project.Lock{}, set)
+	return includeEnv{env: env, lib: lib, core: core}
+}
+
+// expand expands text as the text of the file layerPath of lib.
+func (e includeEnv) expand(text string) (string, []resolve.Source, error) {
+	return e.expandIn(e.lib, layerPath, text)
+}
+
+// expandIn expands text as the text of the file path of lib.
+func (e includeEnv) expandIn(lib *library.Library, path, text string) (string, []resolve.Source, error) {
+	abs := filepath.Join(lib.Root, filepath.FromSlash(path))
+	return resolve.Expand(e.env, "", text, filepath.Dir(abs), lib, []string{abs})
+}
+
+func includeOf(spec string) string { return `{{include "` + spec + `"}}` }
+
+func sourcePaths(srcs []resolve.Source) []string {
+	paths := make([]string, len(srcs))
+	for i, s := range srcs {
+		paths[i] = s.Path
+	}
+	return paths
+}
+
+func TestExpandIncludes(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		run  func(t *testing.T)
+	}{
+		{"inline", expandInline},
+		{"paths", expandPaths},
+		{"nested", expandNested},
+		{"cycle", expandCycle},
+		{"malformed", expandMalformed},
+		{"malformed-in-fragment", expandMalformedInFragment},
+		{"newlines", expandNewlines},
+		{"repeat", expandRepeat},
+		{"session", expandSession},
+		{"outside-name", expandOutsideName},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			tc.run(t)
+		})
+	}
+}
+
+func expandInline(t *testing.T) {
+	t.Helper()
+	e := newIncludeEnv(t, map[string]string{fragX: "X\n"}, nil)
+	got, srcs, err := e.expand("A\n" + includeOf(fragX) + "\nB")
+	if err != nil || got != "A\nX\nB" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	if len(srcs) != 1 || srcs[0].Path != fragX || srcs[0].Library != "lib" {
+		t.Fatalf("sources = %+v", srcs)
+	}
+}
+
+func expandPaths(t *testing.T) {
+	t.Helper()
+	e := newIncludeEnv(t, map[string]string{
+		"personas/loc.md": "loc", fragX: bareText, "../outside.md": "out",
+	}, map[string]string{"fragments/c.md": libCore})
+	tests := []struct{ name, spec, want string }{
+		{"dot", "./loc.md", "loc"},
+		{"dotdot", "../" + fragX, bareText},
+		{"bare", fragX, bareText},
+		{"qualified", libCore + ":fragments/c.md", libCore},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, _, err := e.expand(includeOf(tc.spec))
+			if err != nil || got != tc.want {
+				t.Fatalf("got %q, %v; want %q", got, err, tc.want)
+			}
+		})
+	}
+	t.Run("outside", func(t *testing.T) {
+		t.Parallel()
+		_, _, err := e.expand(includeOf("../../outside.md"))
+		if _, ok := errors.AsType[*library.OutsideError](err); !ok {
+			t.Fatalf("err = %v, want *library.OutsideError", err)
+		}
+	})
+	t.Run("missing", func(t *testing.T) {
+		t.Parallel()
+		_, _, err := e.expand(includeOf("./none.md"))
+		if !errors.Is(err, library.ErrNotFound) {
+			t.Fatalf("err = %v, want ErrNotFound", err)
+		}
+	})
+}
+
+func expandNested(t *testing.T) {
+	t.Helper()
+	e := newIncludeEnv(t, map[string]string{
+		fragA:                "a[" + includeOf("./sub/b.md") + "]\n",
+		"fragments/sub/b.md": "b[" + includeOf("./c.md") + "]\n",
+		"fragments/sub/c.md": "c\n",
+	}, nil)
+	got, srcs, err := e.expand(includeOf(fragA))
+	if err != nil || got != "a[b[c]]" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	want := []string{fragA, "fragments/sub/b.md", "fragments/sub/c.md"}
+	if paths := sourcePaths(srcs); !reflect.DeepEqual(paths, want) {
+		t.Fatalf("sources = %v, want %v", paths, want)
+	}
+}
+
+func expandCycle(t *testing.T) {
+	t.Helper()
+	e := newIncludeEnv(t, map[string]string{
+		fragA: includeOf("./b.md"),
+		fragB: includeOf("./a.md"),
+	}, nil)
+	_, _, err := e.expandIn(e.lib, fragA, includeOf("./b.md"))
+	ce, ok := errors.AsType[*resolve.IncludeCycleError](err)
+	if !ok || !errors.Is(err, resolve.ErrIncludeCycle) {
+		t.Fatalf("err = %v, want an include cycle", err)
+	}
+	want := []string{"lib:" + fragA, "lib:" + fragB, "lib:" + fragA}
+	if !reflect.DeepEqual(ce.Chain, want) {
+		t.Fatalf("Chain = %v, want %v", ce.Chain, want)
+	}
+	wantMsg := "include cycle: lib:" + fragA + " -> lib:" + fragB + " -> lib:" + fragA
+	if err.Error() != wantMsg {
+		t.Fatalf("message = %q, want %q", err.Error(), wantMsg)
+	}
+}
+
+func expandMalformed(t *testing.T) {
+	t.Helper()
+	e := newIncludeEnv(t, map[string]string{"a.md": "a"}, nil)
+	for _, text := range []string{`{{include x}}`, `{{include "a.md"`, `{{ include 'a.md' }}`} {
+		t.Run(text, func(t *testing.T) {
+			t.Parallel()
+			_, _, err := e.expand("before " + text)
+			se, ok := errors.AsType[*resolve.IncludeSyntaxError](err)
+			if !ok || !errors.Is(err, resolve.ErrIncludeSyntax) {
+				t.Fatalf("err = %v, want a syntax error", err)
+			}
+			if se.Text != text || se.File != layerName {
+				t.Errorf("File, Text = %q, %q; want %q, %q", se.File, se.Text, layerName, text)
+			}
+			want := layerName + ": malformed include " + text + `; write {{include "path"}}`
+			if err.Error() != want {
+				t.Errorf("message = %q, want %q", err.Error(), want)
+			}
+		})
+	}
+	for _, text := range []string{"{{includes}}", "{{ .Include }}"} {
+		t.Run("not "+text, func(t *testing.T) {
+			t.Parallel()
+			got, srcs, err := e.expand(text)
+			if err != nil || got != text || len(srcs) != 0 {
+				t.Fatalf("got %q, %v, %v", got, srcs, err)
+			}
+		})
+	}
+}
+
+func expandMalformedInFragment(t *testing.T) {
+	t.Helper()
+	e := newIncludeEnv(t, map[string]string{"fragments/bad.md": "{{include x}}"}, nil)
+	_, _, err := e.expand(includeOf("fragments/bad.md"))
+	se, ok := errors.AsType[*resolve.IncludeSyntaxError](err)
+	if !ok || se.File != "lib:fragments/bad.md" {
+		t.Fatalf("err = %v, want a syntax error in lib:fragments/bad.md", err)
+	}
+}
+
+func expandNewlines(t *testing.T) {
+	t.Helper()
+	for _, frag := range []string{"", "\n", "\n\n\n"} {
+		t.Run(strings.ReplaceAll(frag, "\n", "n"), func(t *testing.T) {
+			t.Parallel()
+			e := newIncludeEnv(t, map[string]string{"f.md": "F" + frag}, nil)
+			got, _, err := e.expand("A\n\n" + includeOf("f.md") + "\n\nB")
+			if err != nil || got != "A\n\nF\n\nB" {
+				t.Fatalf("got %q, %v", got, err)
+			}
+		})
+	}
+}
+
+func expandRepeat(t *testing.T) {
+	t.Helper()
+	e := newIncludeEnv(t, map[string]string{"f.md": "F\n"}, nil)
+	got, srcs, err := e.expand(includeOf("f.md") + "-" + includeOf("f.md"))
+	if err != nil || got != "F-F" || len(srcs) != 1 {
+		t.Fatalf("got %q, %d sources, %v", got, len(srcs), err)
+	}
+}
+
+func expandSession(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	writeInc(t, filepath.Join(dir, "notes", "x.md"), "x["+includeOf("y.md")+"]\n")
+	writeInc(t, filepath.Join(dir, "notes", "y.md"), "y\n")
+	e := newIncludeEnv(t, nil, nil)
+	session := filepath.Join(dir, "session.yaml")
+	got, _, err := resolve.Expand(e.env, session, includeOf("./notes/x.md"), dir, nil, []string{session})
+	if err != nil || got != "x[y]" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+}
+
+// A file that no library holds is named by its absolute path.
+func expandOutsideName(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	writeInc(t, filepath.Join(dir, "bad.md"), "{{include x}}")
+	e := newIncludeEnv(t, nil, nil)
+	session := filepath.Join(dir, "session.yaml")
+	_, _, err := resolve.Expand(e.env, session, includeOf("./bad.md"), dir, nil, []string{session})
+	se, ok := errors.AsType[*resolve.IncludeSyntaxError](err)
+	if !ok || se.File != filepath.Join(dir, "bad.md") {
+		t.Fatalf("err = %v, want the absolute file name", err)
+	}
+}

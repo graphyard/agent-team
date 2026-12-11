@@ -111,7 +111,7 @@ func TestIncludePathRules(t *testing.T) {
 		{"dot-relative", "./loc.md", filepath.Join(a.Root, "personas"), filepath.Join(a.Root, "personas", "loc.md")},
 		{"dotdot-relative", "../fragments/x.md", pers, filepath.Join(a.Root, "fragments", "x.md")},
 		{"bare", "fragments/x.md", filepath.Join(a.Root, "personas"), filepath.Join(a.Root, "fragments", "x.md")},
-		{"qualified", "b:fragments/y.md", pers, filepath.Join(b.Root, "fragments", "y.md")},
+		{"qualified", qualifiedSpec, pers, filepath.Join(b.Root, "fragments", "y.md")},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -129,6 +129,44 @@ func TestIncludePathRules(t *testing.T) {
 		got, err := library.IncludePath("notes/n.md", dir, nil, set)
 		if err != nil || got != filepath.Join(dir, "notes", "n.md") {
 			t.Fatalf("got %q, %v", got, err)
+		}
+	})
+}
+
+const qualifiedSpec = "b:fragments/y.md"
+
+func TestIncludeFile(t *testing.T) {
+	t.Parallel()
+	a := mkLib(t, "a", "personas/p.yaml", "fragments/x.md")
+	b := mkLib(t, "b", "fragments/y.md")
+	set := mustSet(t, a, b)
+	pers := filepath.Join(a.Root, "personas")
+	tests := []struct {
+		name, spec string
+		lib        *library.Library
+		want       *library.Library
+		wantPath   string
+	}{
+		{"bare", "fragments/x.md", a, a, filepath.Join(a.Root, "fragments", "x.md")},
+		{"dot", "./p.yaml", a, a, filepath.Join(pers, "p.yaml")},
+		{"qualified", qualifiedSpec, a, b, filepath.Join(b.Root, "fragments", "y.md")},
+		{"qualified-nil-lib", qualifiedSpec, nil, b, filepath.Join(b.Root, "fragments", "y.md")},
+		{"dot-nil-lib", "./p.yaml", nil, nil, filepath.Join(pers, "p.yaml")},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, lib, err := library.IncludeFile(tc.spec, pers, tc.lib, set)
+			if err != nil || got != tc.wantPath || lib != tc.want {
+				t.Fatalf("got %q, %v, %v; want %q, %v", got, lib, err, tc.wantPath, tc.want)
+			}
+		})
+	}
+	t.Run("error", func(t *testing.T) {
+		t.Parallel()
+		got, lib, err := library.IncludeFile("./none.md", pers, a, set)
+		if !errors.Is(err, library.ErrNotFound) || got != "" || lib != nil {
+			t.Fatalf("got %q, %v, %v", got, lib, err)
 		}
 	})
 }

@@ -307,14 +307,28 @@ func within(root, p string) bool {
 	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-// IncludePath resolves the include path spec of a file in fileDir. A spec
+// IncludePath resolves the include path spec of a file in fileDir. It
+// returns the path that [IncludeFile] returns, and it takes the same inputs
+// and returns the same errors: an [*OutsideError] that matches
+// [ErrOutsideLibrary], or an error that matches [ErrNotFound] or
+// [ErrInvalidRef].
+func IncludePath(spec, fileDir string, lib *Library, s *Set) (string, error) {
+	abs, _, err := IncludeFile(spec, fileDir, lib, s)
+	return abs, err
+}
+
+// IncludeFile resolves the include path spec of a file in fileDir. A spec
 // that starts with "./" or "../" is relative to fileDir. A "lib:path" spec is
 // relative to the root of the named library in s. Any other spec is relative
 // to the root of lib. A nil lib marks a session file: its root is fileDir and
 // nothing is checked against a library root. A file of a library may not
 // resolve outside that library: the error is an [*OutsideError]. The result
 // must exist, or the error matches [ErrNotFound] and names spec.
-func IncludePath(spec, fileDir string, lib *Library, s *Set) (string, error) {
+//
+// The returned library bounds the result: the named library for a qualified
+// spec, otherwise lib. It is nil for a session file that has no library, and
+// on an error.
+func IncludeFile(spec, fileDir string, lib *Library, s *Set) (string, *Library, error) {
 	var abs string
 	target := lib // library whose root bounds the result
 	switch {
@@ -323,11 +337,11 @@ func IncludePath(spec, fileDir string, lib *Library, s *Set) (string, error) {
 	case isQualified(spec):
 		r, err := ParseRef(spec, "")
 		if err != nil {
-			return "", err
+			return "", nil, err
 		}
 		l, err := s.Get(r.Lib)
 		if err != nil {
-			return "", fmt.Errorf(errFmt, spec, err)
+			return "", nil, fmt.Errorf(errFmt, spec, err)
 		}
 		target = l
 		abs = filepath.Join(l.Root, filepath.FromSlash(r.Path))
@@ -339,16 +353,16 @@ func IncludePath(spec, fileDir string, lib *Library, s *Set) (string, error) {
 		abs = filepath.Join(root, filepath.FromSlash(spec))
 	}
 	if target != nil && !within(target.Root, abs) {
-		return "", &OutsideError{Spec: spec, Library: target.Name}
+		return "", nil, &OutsideError{Spec: spec, Library: target.Name}
 	}
 	_, err := os.Stat(abs)
 	if err != nil {
-		return "", fmt.Errorf(errFmt, spec, ErrNotFound)
+		return "", nil, fmt.Errorf(errFmt, spec, ErrNotFound)
 	}
 	if target != nil && !resolvedWithin(target.Root, abs) {
-		return "", &OutsideError{Spec: spec, Library: target.Name}
+		return "", nil, &OutsideError{Spec: spec, Library: target.Name}
 	}
-	return abs, nil
+	return abs, target, nil
 }
 
 func isQualified(spec string) bool {
