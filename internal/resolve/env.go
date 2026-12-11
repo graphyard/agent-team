@@ -79,6 +79,10 @@ type Env struct {
 	// Platform is the "<os>/<arch>" that the release folders of Sources are
 	// for; empty means the platform of the running program.
 	Platform string
+	// DataDir is the agent-team data folder. [Open] and [OpenNoFetch] set it
+	// from [library.DataDir]. Empty means that a persona that uses
+	// {{team.work_dir}} fails with an unknown variable error.
+	DataDir string
 }
 
 // NewEnv returns an environment with the given parts. It keeps the pointers;
@@ -179,6 +183,10 @@ func openLibs(
 	}
 	env := NewEnv(p, l, set)
 	env.Platform = o.Fetcher.InstallPlatform()
+	env.DataDir, err = library.DataDir()
+	if err != nil {
+		return nil, nil, err
+	}
 	return env, core, nil
 }
 

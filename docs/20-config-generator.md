@@ -152,6 +152,9 @@ The library name is how other files refer to it: `core:personas/reviewer`.
   state/<team name>/      # state that core tools keep across sessions (git-ignored)
 ```
 
+The work root of a team (`{{team.work_dir}}`) is not in the project. It is
+in the user data folder, so no repo needs to ignore it.
+
 The build does not create or write `state/`. A core tool writes there when
 it runs (section 7.7).
 
@@ -582,7 +585,10 @@ Rules:
   `repo.path` (the project root: the folder that holds `.agent-team/`),
   `member.workdir` (the member's resolved `workdir`, default `repo.path`),
   `machine`, `session.dir`, `team.state_dir`
-  (`<repo.path>/.agent-team/state/<team name>`), and `source.<name>` for
+  (`<repo.path>/.agent-team/state/<team name>`), `team.work_dir`
+  (the work root of the team, outside the project:
+  `<data home>/agent-team/work/<home id>/<team name>`; see
+  [the work folder](30-team-workflow.md#5-the-work-folder)), and `source.<name>` for
   each tool source of the core library. `source.<name>` is the absolute
   path of the source in the cache: the prepared copy of a git source, or
   the unpacked release of a release source

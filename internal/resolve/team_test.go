@@ -255,6 +255,7 @@ func TestDefaultTeam(t *testing.T) {
 			p.DefaultTeam = tt.def
 			env := resolve.NewEnv(&p, f.env.Lock, f.env.Libs)
 			env.Sources = f.env.Sources
+			env.DataDir = f.env.DataDir
 			team, err := env.Team("", "", vars())
 			if err != nil {
 				t.Fatal(err)
@@ -480,4 +481,39 @@ func checkOpened(t *testing.T, env *resolve.Env, commit string) {
 func cacheOpts(tb testing.TB, cache string) locking.Options {
 	tb.Helper()
 	return locking.Options{Core: testutil.FixtureCore(tb), Fetcher: sources.Fetcher{CacheDir: cache}}
+}
+
+func TestTeamWorkRootVariable(t *testing.T) {
+	t.Parallel()
+	f := coreFixture(t, map[string]string{
+		patchFile: "extends: core:personas/base\nadd_dirs: [\"{{team.work_dir}}\"]\n" +
+			"tools:\n  allow: [\"Edit(/{{team.work_dir}}/*/*.md)\"]\nprompt: \"W: {{team.work_dir}}\"\n",
+	})
+	f.env.DataDir = "/d/agent-team"
+	team := build(t, f, coreTeam, "")
+	want := resolve.WorkRoot("/d/agent-team", f.root, "t")
+	if team.WorkRoot != want {
+		t.Errorf("WorkRoot = %q, want %q", team.WorkRoot, want)
+	}
+	m := member(t, team, lead)
+	if got := m.Persona["add_dirs"]; !reflect.DeepEqual(got, []any{want}) {
+		t.Errorf("add_dirs = %v, want [%s]", got, want)
+	}
+	rule := "Edit(/" + want + "/*/*.md)"
+	tools, ok := m.Persona["tools"].(map[string]any)
+	if !ok {
+		t.Fatalf("tools = %v", m.Persona["tools"])
+	}
+	if got := tools["allow"]; !reflect.DeepEqual(got, []any{rule}) {
+		t.Errorf("tools.allow = %v, want [%s]", got, rule)
+	}
+	if m.Prompt != "W: "+want+"\n" {
+		t.Errorf("Prompt = %q", m.Prompt)
+	}
+	f.env.DataDir = ""
+	_, err := f.env.Team(coreTeam, "", vars())
+	checkErr(t, err, "team.work_dir")
+	if !errors.Is(err, resolve.ErrUnknownVariable) {
+		t.Errorf("err = %v, want ErrUnknownVariable", err)
+	}
 }

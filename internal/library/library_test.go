@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -373,6 +374,41 @@ func TestCacheDir(t *testing.T) {
 	got, err := library.CacheDir()
 	if err != nil || got != "/x/cache/agent-team" {
 		t.Fatalf("got %q, %v", got, err)
+	}
+}
+
+func TestDataDir(t *testing.T) {
+	// Not parallel: t.Setenv changes the environment.
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Skip("no home folder")
+	}
+	fallback := filepath.Join(home, ".local", "share", "agent-team")
+	for _, tt := range []struct{ name, xdg, want string }{
+		{"set", "/x", "/x/agent-team"},
+		{"unset", "", fallback},
+		{"relative", "rel/path", fallback},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("XDG_DATA_HOME", tt.xdg)
+			got, err := library.DataDir()
+			if err != nil || got != tt.want {
+				t.Fatalf("got %q, %v; want %q", got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestDataDirNoHome(t *testing.T) {
+	// Not parallel: t.Setenv changes the environment.
+	if runtime.GOOS != "linux" {
+		t.Skip("an empty HOME is an error on Linux only")
+	}
+	t.Setenv("XDG_DATA_HOME", "")
+	t.Setenv("HOME", "")
+	_, err := library.DataDir()
+	if err == nil || !strings.Contains(err.Error(), "find data folder") {
+		t.Fatalf("err = %v", err)
 	}
 }
 

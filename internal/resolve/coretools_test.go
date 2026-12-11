@@ -62,7 +62,9 @@ func coreFixture(t *testing.T, files map[string]string) fixture {
 		t.Fatal(err)
 	}
 	p := &project.Project{Root: root, Dir: dir}
-	return fixture{env: resolve.NewEnv(p, &project.Lock{}, set), root: root, dir: dir}
+	env := resolve.NewEnv(p, &project.Lock{}, set)
+	env.DataDir = filepath.Join(t.TempDir(), "agent-team")
+	return fixture{env: env, root: root, dir: dir}
 }
 
 // coreToolCase is a team build and the capabilities that member lead gets.
