@@ -39,6 +39,68 @@ lock file. Run `update` to move a locked library, or `lock` after you change
 archives, and `downloads/` the downloaded archives. The first build
 downloads codegraph, so it needs network access.
 
+## Run a team under herdr
+
+agent-team does not start the team. Start it with `hc`, the herdr v2
+command. Each team runs in its own herdr core, so it does not touch your
+default core or your herdr config.
+
+1. Build the session and keep its path:
+
+   ```bash
+   dir=$(agent-team build --team core:teams/default)
+   ```
+
+2. Define a shell function that runs `hc` against a private core and the
+   herdr config of the session. Use a new `HC_SESSION` value for each team
+   that runs at the same time:
+
+   ```bash
+   team() {
+     HC_SESSION=agent-team-default \
+     XDG_CONFIG_HOME="$dir/herdr/config" \
+     XDG_STATE_HOME="$dir/herdr/state" \
+     hc "$@"
+   }
+   ```
+
+   Do not export these variables in your shell: `git` and `gh` then read the
+   wrong config. Plain `hc` keeps using your default core.
+
+3. Start the core, then start each member with its arguments from
+   `herdr/members.json`:
+
+   ```bash
+   team server start
+   while read -r args; do
+     mapfile -t a < <(jq -r '.[]' <<<"$args")
+     team run --bg "${a[@]}"
+   done < <(jq -c '.members[].args' "$dir/herdr/members.json")
+   ```
+
+4. The first time Claude starts in a folder, it asks whether you trust the
+   folder, and the member waits until you answer. Attach to each member and
+   accept the prompt. Then watch or talk to a member:
+
+   ```bash
+   team ls
+   team attach lead      # ctrl+\ detaches
+   team send lead "Review the open changes."
+   ```
+
+5. Stop the team. Run `team server stop` last, because `team get` and
+   `team server status` start a stopped core again.
+
+   ```bash
+   team kill lead
+   team kill reviewer
+   team server stop
+   ```
+
+Each member needs `claude` on `PATH`. The core tools also need `python3`.
+codegraph comes from the cache, and it needs a `.codegraph/` index in the
+project (`codegraph init`).
+
 ## Project layout
 
 ```text
