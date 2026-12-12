@@ -12,7 +12,7 @@ The process steward keeps this file.
 | `proposed` | From a run record. Waits for the user. |
 | `trial` | In `.agent-team/` and used in runs. |
 | `adopted` | Kept for this project only. Never backported. |
-| `core candidate` | The user approved a backport. A backlog row tracks it. |
+| `core candidate` | The user approved a core change: a backport, a defect or a missing feature. A backlog row tracks it. |
 | `backported` | In the core library. The project copy is removed. |
 | `retired` | It did not help or was replaced. The project copy is removed. |
 
