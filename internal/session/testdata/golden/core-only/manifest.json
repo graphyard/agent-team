@@ -51,7 +51,13 @@
             "Edit(**/.git)",
             "Edit(**/.git/**)",
             "Edit(~/.gitconfig)",
-            "Edit(~/.config/git/**)"
+            "Edit(~/.config/git/**)",
+            "Edit(/$WORK/CLAUDE.md)",
+            "Edit(/$WORK/CLAUDE.local.md)",
+            "Edit(/$WORK/*/CLAUDE.md)",
+            "Edit(/$WORK/*/CLAUDE.local.md)",
+            "Edit(/$WORK/*/worktrees/CLAUDE.md)",
+            "Edit(/$WORK/*/worktrees/CLAUDE.local.md)"
           ]
         },
         "workdir": "$ROOT"
@@ -81,6 +87,12 @@
           "deny": [
             "Edit(**/.git)",
             "Edit(**/.git/**)",
+            "Edit(/$WORK/*/CLAUDE.local.md)",
+            "Edit(/$WORK/*/CLAUDE.md)",
+            "Edit(/$WORK/*/worktrees/CLAUDE.local.md)",
+            "Edit(/$WORK/*/worktrees/CLAUDE.md)",
+            "Edit(/$WORK/CLAUDE.local.md)",
+            "Edit(/$WORK/CLAUDE.md)",
             "Edit(~/.config/git/**)",
             "Edit(~/.gitconfig)",
             "ListAgents",
@@ -126,7 +138,7 @@
           "library": "core",
           "path": "personas/developer.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:b96ad5bfadd8fdbc3079a8d70aeefb195060266134bdd34ff842af6a97825efc"
+          "content_hash": "sha256:4587fe0411ec53b828f41431583adfb1f2acd7e7b65b24022e4a5fec5196ce11"
         },
         {
           "library": "core",
