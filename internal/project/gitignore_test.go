@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -39,7 +40,8 @@ func TestWriteGitignore(t *testing.T) {
 		{"tab does not count as a space", "sessions/\t\n/state/\n", "sessions/\t\n/state/\n/sessions/\n"},
 		{"has both", bothLines, bothLines},
 		{"has both without anchors", "state/\nsessions/", "state/\nsessions/"},
-		{"has both with spaces", "  sessions/  \n /state/ \n", "  sessions/  \n /state/ \n"},
+		{"has both with trailing spaces", "sessions/   \n/state/ \n", "sessions/   \n/state/ \n"},
+		{"leading spaces do not count", "  sessions/\n/state/\n", "  sessions/\n/state/\n/sessions/\n"},
 		{"has both with CRLF", "sessions/\r\n/state/\r\n", "sessions/\r\n/state/\r\n"},
 	}
 	for _, tt := range tests {
@@ -223,12 +225,11 @@ func wantOnly(t *testing.T, dir string, names ...string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ents) != len(names) {
-		t.Fatalf("entries %v, want %v", ents, names)
+	got := make([]string, 0, len(ents))
+	for _, e := range ents {
+		got = append(got, e.Name())
 	}
-	for i, e := range ents {
-		if e.Name() != names[i] {
-			t.Fatalf("entries %v, want %v", ents, names)
-		}
+	if !slices.Equal(got, names) {
+		t.Fatalf("entries %v, want %v", got, names)
 	}
 }

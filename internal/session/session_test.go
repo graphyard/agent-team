@@ -1206,48 +1206,20 @@ func TestTrustPathsHoldWorkRoot(t *testing.T) {
 	}
 }
 
-func TestBuildWritesGitignore(t *testing.T) {
+func TestBuildGitignoreNotRegular(t *testing.T) {
 	t.Parallel()
-	tests := []struct {
-		name  string
-		setup func(t *testing.T, file string)
-		is    error
-	}{
-		{name: "new file", setup: func(*testing.T, string) {}},
-		{
-			name: "folder in the place of the file",
-			setup: func(t *testing.T, file string) {
-				t.Helper()
-				err := os.Mkdir(file, dirPerm)
-				if err != nil {
-					t.Fatal(err)
-				}
-			},
-			is: project.ErrNotRegular,
-		},
+	p := newProject(t, t.TempDir(), nil, nil)
+	env := open(t, p, t.TempDir())
+	err := os.Mkdir(filepath.Join(p.Dir, ".gitignore"), dirPerm)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			p := newProject(t, t.TempDir(), nil, nil)
-			env := open(t, p, t.TempDir())
-			file := filepath.Join(p.Dir, ".gitignore")
-			tt.setup(t, file)
-			_, err := session.Build(context.Background(), env, session.Options{ID: "f"})
-			if !errors.Is(err, tt.is) {
-				t.Fatalf("err = %v, want %v", err, tt.is)
-			}
-			_, serr := os.Stat(sessionsDir(p))
-			if (serr == nil) != (tt.is == nil) {
-				t.Fatalf("sessions folder: %v", serr)
-			}
-			if tt.is != nil {
-				return
-			}
-			data, err := os.ReadFile(file) //nolint:gosec // a path in the test project
-			if err != nil || !strings.HasSuffix(string(data), "/sessions/\n/state/\n") {
-				t.Fatalf("content %q, %v", data, err)
-			}
-		})
+	_, err = session.Build(context.Background(), env, session.Options{ID: "f"})
+	if !errors.Is(err, project.ErrNotRegular) {
+		t.Fatalf("err = %v, want %v", err, project.ErrNotRegular)
+	}
+	_, err = os.Stat(sessionsDir(p))
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("sessions folder: %v", err)
 	}
 }

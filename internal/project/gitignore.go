@@ -46,7 +46,7 @@ func (*NotRegularError) Unwrap() error { return ErrNotRegular }
 // comment line and the lines "/sessions/" and "/state/". An existing file
 // keeps its bytes and its permissions, and gets only the lines that it lacks,
 // after a line break when it does not end with one. A folder is ignored when
-// a line, without the spaces around it and its line ending, is "<name>/" or
+// a line, without its line ending and trailing spaces, is "<name>/" or
 // "/<name>/". A file that ignores both folders is not written.
 //
 // It writes a temporary file in the same folder and renames it, so a reader
@@ -94,7 +94,7 @@ func WriteGitignore(p *Project) error {
 func missingIgnores(content string) []string {
 	var lines []string
 	for line := range strings.Lines(content) {
-		line = strings.Trim(strings.TrimRight(line, "\r\n"), " ")
+		line = strings.TrimRight(strings.TrimRight(line, "\r\n"), " ")
 		lines = append(lines, strings.TrimPrefix(line, "/"))
 	}
 	return slices.DeleteFunc([]string{SessionsDir, StateDir}, func(name string) bool {
