@@ -1,0 +1,87 @@
+# Run record: <task id>
+
+- Date: <date the task landed or stopped>
+- Steward task: <task id>-process
+- Archive: {{team.work_dir}}/archive/<task id>/
+
+## 1. Task
+
+- Goal: <one sentence, from the first developer brief>
+- Outcome: <landed | stopped by the user>
+- Commits: <first commit>..<last commit> (<count>), landed as <commit on
+  the default branch>
+- Members: <each member, with its model>
+- First brief: <date and time, from log.md>
+- Landing: <date and time, from log.md>
+
+## 2. Measures
+
+| Measure | Value | Source |
+|---|---|---|
+| Fix briefs | <n> | brief-developer.md |
+| Review rounds | <n> | review.md |
+| Verdicts | <n> (<merge or no merge for each>) | verdict-<n>.md |
+| P0 findings | <n> (review <n>, verdict <n>) | findings.md |
+| P1 findings | <n> (review <n>, verdict <n>) | findings.md |
+| Findings that a developer check should have found | <n>: <IDs, each with its check> | verdicts, reviews |
+| Owner questions before the first brief | <n> | log.md |
+| Owner questions after the first brief | <n>: <the subjects> | log.md |
+| Exceptions to the limits that the user allowed | <n>: <which> | log.md |
+| Time from the first brief to the landing | <hours and minutes> | log.md |
+| Tokens of each member | <member: n> or "not measured: <reason>" | herdr |
+
+## 3. Process notes
+
+Each note as its member wrote it, with no change.
+
+### lead
+
+> <note, quoted, with its observation, evidence, suggested change and
+> destination>
+
+### developer
+
+> <note>
+
+### reviewer
+
+> <note>
+
+### adversarial-reviewer
+
+> <note>
+
+### process-steward
+
+> <note>
+
+## 4. Analysis
+
+<The causes that the steward finds across the notes and the measures.
+For each cause: what happened, the evidence (note, measure or file and
+line), and the step of the workflow where it started.>
+
+## 5. Proposals
+
+| Register ID | Change | Destination | From note | Recommendation |
+|---|---|---|---|---|
+| I-<n> | <one sentence> | <project, core or unsure> | <member, note> | <why, with the measures> |
+
+## 6. Trial evidence
+
+| Register ID | Used in this task | What this task showed | Runs that count |
+|---|---|---|---|
+| I-<n> | <yes or "not used"> | <evidence, with the measures> | <n> |
+
+For each row with at least two runs that count:
+
+- I-<n>: <backport | adopt | continue the trial | retire>, because
+  <measures and evidence>.
+
+## 7. Decisions
+
+Added after the decisions of the user.
+
+| Item | Decision | Date | Action |
+|---|---|---|---|
+| I-<n> | <approved, declined, backport, adopt, continue, retire> | <date> | <files changed, or backlog row added> |
