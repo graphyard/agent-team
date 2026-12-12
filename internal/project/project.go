@@ -19,6 +19,10 @@ import (
 const (
 	// DirName is the name of the project folder inside the project root.
 	DirName = ".agent-team"
+	// SessionsDir is the name of the folder of built sessions inside DirName.
+	SessionsDir = "sessions"
+	// StateDir is the name of the folder of tool state inside DirName.
+	StateDir = "state"
 
 	projectFile = "project.yaml"
 	errFmt      = "%s: %w"

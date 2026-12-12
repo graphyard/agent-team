@@ -171,10 +171,14 @@ func (c *call) warn(res *locking.Result) {
 	}
 }
 
-// writeLock writes the lock of res and then prints the moves of res to
-// stdout.
+// writeLock writes .gitignore in the project folder and the lock of res, and
+// then prints the moves of res to stdout.
 func (c *call) writeLock(p *project.Project, res *locking.Result) error {
-	err := project.WriteLock(p, res.Lock)
+	err := project.WriteGitignore(p)
+	if err != nil {
+		return err
+	}
+	err = project.WriteLock(p, res.Lock)
 	if err != nil {
 		return err
 	}

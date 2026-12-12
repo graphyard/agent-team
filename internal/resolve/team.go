@@ -15,6 +15,7 @@ import (
 
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/merge"
+	"github.com/graphyard/agent-team/internal/project"
 	"github.com/graphyard/agent-team/internal/schema"
 )
 
@@ -285,7 +286,7 @@ func (r *resolver) member(t *Team, name string, st *memberState, v Vars) (*Membe
 		"session.id":     v.SessionID,
 		"session.dir":    v.SessionDir,
 		"team.name":      t.Name,
-		"team.state_dir": filepath.Join(r.env.Project.Dir, "state", t.Name),
+		"team.state_dir": filepath.Join(r.env.Project.Dir, project.StateDir, t.Name),
 		"persona.name":   name,
 		"repo.path":      r.env.Project.Root,
 		"machine":        t.Machine,

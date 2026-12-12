@@ -1,0 +1,56 @@
+# ADR 0011: agent-team writes `.agent-team/.gitignore`
+
+- Status: Accepted
+- Date: 2026-12-12
+- Amends: [ADR 0002](0002-core-tools.md) (how git ignores `state/`)
+
+## Decision
+
+agent-team writes `.agent-team/.gitignore`, so that git ignores the session
+folders and the tool state without a step of the user. The owner decided
+these points on 2026-12-12:
+
+- `lock`, `update` and `build` write the file. These commands write into
+  `.agent-team/`. `validate`, `explain`, `fetch` and `version` do not write
+  it.
+- If the file exists, the command keeps the lines of the user. It appends
+  only the entries that are missing. A second run changes nothing.
+- If the write fails, the command fails with an error that names the file.
+- A new file has a first comment line, `# Written by agent-team.`, then
+  `/sessions/` and `/state/`. The paths are relative to `.agent-team/`.
+
+The lead of the task added these rulings:
+
+- An entry is present when a line, without the spaces at its start and end,
+  is `sessions/` or `/sessions/`. The same rule applies to `state/`. A
+  carriage return at the end of a line is part of the line ending. Other
+  forms, for example `sessions` or `!sessions/`, do not count.
+- The command does not add the comment line to an existing file. If the file
+  does not end with a newline, the command adds one before the new lines.
+- If `.agent-team/.gitignore` is not a regular file, for example a symbolic
+  link or a folder, the command fails. It does not follow the link.
+- The command does the checks that can fail without a write first. Then it
+  writes `.gitignore`, before the lock file or the `sessions/` folder. So a
+  failure leaves the lock file and `sessions/` as they were.
+
+The command replaces the file with a rename, like the lock file. An existing
+file keeps its permissions. A file that has both entries is not written.
+
+## Rejected alternatives
+
+- Tell the user to add the folders to the `.gitignore` of the project. A
+  user who does not do this can commit session folders and tool state.
+- Change the `.gitignore` at the root of the project. That file belongs to
+  the user.
+- Write the file only when it does not exist. An existing file without the
+  entries does not protect the folders.
+
+## Rationale
+
+The folders are in `.agent-team/`, which agent-team owns. A `.gitignore`
+there covers them and changes no other file of the project.
+
+## Related
+
+- [Configuration generator, section 7.2](../20-config-generator.md#72-project-files)
+- [ADR 0002](0002-core-tools.md)

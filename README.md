@@ -134,12 +134,14 @@ project (`codegraph init`).
   project.yaml            # libraries to use, default team
   agent-team.lock         # generated: exact commit for each library
   personas/ teams/ fragments/ capabilities/ plugins/   # project layer
+  .gitignore              # generated: ignores sessions/ and state/
   sessions/               # generated output
   state/                  # generated: tool state for each team
 ```
 
-Add `.agent-team/sessions/` and `.agent-team/state/` to the `.gitignore` of
-the project.
+`agent-team lock`, `update` and `build` write `.agent-team/.gitignore`, so
+that git ignores `sessions/` and `state/`. If the file exists, agent-team
+adds only the entries that are missing.
 
 ## Third-party code
 

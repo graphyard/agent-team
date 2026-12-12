@@ -148,6 +148,7 @@ The library name is how other files refer to it: `core:personas/reviewer`.
   project.yaml            # libraries to use, default team
   agent-team.lock         # generated: exact commit for each library, exact version of each tool source
   personas/ teams/ fragments/ capabilities/ plugins/   # project layer, same layout as a library
+  .gitignore              # generated: ignores sessions/ and state/
   sessions/               # generated output (git-ignored)
   state/<team name>/      # state that core tools keep across sessions (git-ignored)
 ```
@@ -157,6 +158,31 @@ in the user data folder, so no repo needs to ignore it.
 
 The build does not create or write `state/`. A core tool writes there when
 it runs (section 7.7).
+
+`lock`, `update` and `build` write `.agent-team/.gitignore`, so that git
+ignores `sessions/` and `state/`
+([ADR 0011](90-decisions/0011-generated-gitignore.md)). `validate`,
+`explain`, `fetch` and `version` do not write it. A new file holds these
+lines:
+
+```gitignore
+# Written by agent-team.
+/sessions/
+/state/
+```
+
+- If the file exists, the command keeps its bytes and its permissions. It
+  appends only the entries that are missing, without the comment line. If the
+  file does not end with a newline, the command adds one first.
+- An entry is present when a line, without the spaces at its start and end,
+  is `sessions/` or `/sessions/` (the same for `state/`). A carriage return
+  at the end of a line is part of the line ending.
+- If both entries are present, the command does not write the file.
+- If the path is not a regular file, for example a symbolic link or a folder,
+  or if the write fails, the command fails with an error that names the file.
+- The command writes this file after the checks that can fail without a
+  write, and before it writes the lock file or a session. So a failure leaves
+  the lock file and `sessions/` as they were.
 
 `project.yaml`:
 
@@ -873,6 +899,9 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 | `agent-team build [--team T] [--session-file F] [--id ID]` | `fetch`, then writes the session folder and prints its path |
 | `agent-team explain [--team T] --member M` | Prints the merged persona, then its effective configuration (section 9.4), then the files that contributed to it |
 | `agent-team version` | Prints the agent-team version |
+
+`lock`, `update` and `build` also write `.agent-team/.gitignore`
+(section 7.2).
 
 Without `--team`, a command uses `default_team` from `project.yaml`, or
 else `core:teams/default`.
