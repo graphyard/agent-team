@@ -190,6 +190,10 @@ lines:
     `sessions/` does not count.
 - A test compares this rule with `git check-ignore` for many variants of each
   entry.
+- A later line that negates an entry, for example `!sessions/`, does not make
+  the entry missing. The command counts the entry as present and adds
+  nothing, and git does not ignore the folder. The owner accepted this on
+  2026-12-12.
 - If both entries are present, the command does not write the file. The
   file can then be read-only.
 - If an entry is missing and the process cannot open the file for writing,
