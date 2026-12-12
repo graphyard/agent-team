@@ -44,6 +44,11 @@ func TestWriteGitignore(t *testing.T) {
 		{"has both without anchors", "state/\nsessions/", "state/\nsessions/"},
 		{"has both with trailing spaces", "sessions/   \n/state/ \n", "sessions/   \n/state/ \n"},
 		{"leading spaces do not count", "  sessions/\n/state/\n", "  sessions/\n/state/\n" + header + "/sessions/\n"},
+		{
+			"two carriage returns do not count", "sessions/\r\r\n/state/\n",
+			"sessions/\r\r\n/state/\n" + header + "/sessions/\n",
+		},
+		{"has both after a byte order mark", "\ufeffsessions/\n/state/\n", "\ufeffsessions/\n/state/\n"},
 		{"has both with CRLF", "sessions/\r\n/state/\r\n", "sessions/\r\n/state/\r\n"},
 	}
 	for _, tt := range tests {

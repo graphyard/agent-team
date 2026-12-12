@@ -47,10 +47,13 @@ func (*NotRegularError) Unwrap() error { return ErrNotRegular }
 // keeps its bytes and its mode bits, and gets a comment line and then only
 // the lines that it lacks, after a line break when it does not end with one.
 // A folder is ignored when a line, without its line ending and trailing
-// spaces, is "<name>/" or "/<name>/". A file that ignores both folders is not
-// written, so it can be read-only. A file that lacks a line and that the
-// process cannot open for writing does not change. It returns an error that
-// names the file and wraps the error of the open. That error matches
+// spaces, is "<name>/" or "/<name>/". The line ending is an LF and at most one
+// CR before it; a CR at the end of the file is a line ending too. A byte order
+// mark at the start of the file is not part of the first line. A file that
+// ignores both folders is not written, so it can be read-only. A file that
+// lacks a line and that the process cannot open for writing does not change.
+// It returns an error that names the file and wraps the error of the open.
+// That error matches
 // [fs.ErrPermission] when the open fails with EACCES or EPERM, and not, for
 // example, with EROFS.
 //
@@ -115,11 +118,14 @@ func checkWritable(file string) error {
 }
 
 // missingIgnores returns the generated folders that no line of content
-// ignores.
+// ignores. It reads a line as git does: it skips a byte order mark at the
+// start of content, then removes one LF, one CR before it and the trailing
+// spaces. TestMissingIgnoresAgreesWithGit checks this against git.
 func missingIgnores(content string) []string {
 	var lines []string
-	for line := range strings.Lines(content) {
-		line = strings.TrimRight(strings.TrimRight(line, "\r\n"), " ")
+	for line := range strings.Lines(strings.TrimPrefix(content, "\ufeff")) {
+		line = strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r")
+		line = strings.TrimRight(line, " ")
 		lines = append(lines, strings.TrimPrefix(line, "/"))
 	}
 	return slices.DeleteFunc([]string{SessionsDir, StateDir}, func(name string) bool {
