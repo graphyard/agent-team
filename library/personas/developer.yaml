@@ -6,8 +6,7 @@ tools:
     - Glob
     - "Skill(plain-english:simple-english)"
     - "Skill(simplify)"
-    - Edit
-    - Write
+    - "Edit(/{{team.work_dir}}/**)"
     - "Bash(git status:*)"
     - "Bash(git log:*)"
     - "Bash(git diff:*)"

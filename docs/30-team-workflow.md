@@ -432,17 +432,22 @@ user says so.
   lead, so that it can write `review.md` but not change a worktree. Its
   other lists stay as in `claude`. Neither persona lists a bare `Write`,
   because it has no path limit.
-- `developer` allows `Write` and `Edit` already. It gets the git, message
-  and skill rules above. It also denies `Edit(**/.git)` and
+- `developer` allows one `Edit` rule, `Edit(/{{team.work_dir}}/**)`, for
+  each file in the work folder, where the task worktrees are. It does not
+  allow a bare `Edit` or `Write`, because these reach each file of the user,
+  for example a shell start file, with no question (owner decision of
+  2026-12-12). An edit outside the work folder, also in the main checkout,
+  asks the user. An `Edit` rule also covers `Write`. It gets the git,
+  message and skill rules above. It also denies `Edit(**/.git)` and
   `Edit(**/.git/**)`, so it cannot write the git config, a hook or the
   `.git` file of a worktree. Without these rules, it could set
   `core.fsmonitor` or `diff.external`, and the allowed `git status` or
   `git diff` would run that command with no question. The rules have no
   `/` at the start, so they match a `.git` path anywhere, also the main
-  checkout outside the work root. An `Edit` rule also covers `Write`.
-  The bare `Edit` allow also reaches files outside the work folders with
-  no question, so `developer` also denies `Edit(~/.gitconfig)` and
-  `Edit(~/.config/git/**)`, the user git config files.
+  checkout outside the work root. A deny wins over the allow rule, also
+  in the work folder. `developer` also denies `Edit(~/.gitconfig)` and
+  `Edit(~/.config/git/**)`, the user git config files, so that a later
+  wider allow rule cannot reach them.
   `claude` has the same four deny rules, so a persona or patch that adds
   `Edit` or `Write` to `claude` and keeps its deny list keeps them.
 - The deny rules `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and

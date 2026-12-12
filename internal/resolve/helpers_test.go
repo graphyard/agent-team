@@ -118,8 +118,6 @@ const (
 	toolGlob          = "Glob"
 	toolSimpleEnglish = "Skill(plain-english:simple-english)"
 	toolSimplify      = "Skill(simplify)"
-	toolEdit          = "Edit"
-	toolWrite         = "Write"
 	denyGitPath       = "Edit(**/.git)"
 	denyGitFiles      = "Edit(**/.git/**)"
 	denyUserGit       = "Edit(~/.gitconfig)"

@@ -40,7 +40,7 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 			developer, "core:personas/developer", model("sonnet", "medium"),
 			map[string]any{
 				keyAllow: anys(slices.Concat(
-					[]string{toolRead, toolGrep, toolGlob, toolSimpleEnglish, toolSimplify, toolEdit, toolWrite},
+					[]string{toolRead, toolGrep, toolGlob, toolSimpleEnglish, toolSimplify, devRule(team)},
 					readGit())...),
 				keyDeny: anys(toolSendMessage, toolListAgents, denyGitPath, denyGitFiles, denyUserGit, denyUserGitDir),
 			},
@@ -83,6 +83,12 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 // root of team: the Markdown files at the top of each task folder.
 func workRule(team *resolve.Team) string {
 	return "Edit(/" + team.WorkRoot + "/*/*.md)"
+}
+
+// devRule returns the edit rule of the core developer for the work root of
+// team: each file in the work folder.
+func devRule(team *resolve.Team) string {
+	return "Edit(/" + team.WorkRoot + "/**)"
 }
 
 // claudeRule returns the deny rule of the core lead and reviewer for the
@@ -161,7 +167,7 @@ func TestCorePersonaTools(t *testing.T) {
 		},
 		{
 			developer, team,
-			sorted(toolEdit, toolGlob, toolGrep, toolRead, toolSimpleEnglish, toolSimplify, toolWrite, explore),
+			sorted(devRule(team), toolGlob, toolGrep, toolRead, toolSimpleEnglish, toolSimplify, explore),
 			[]string{denyGitPath, denyGitFiles, denyUserGitDir, denyUserGit, toolListAgents, toolSendMessage},
 		},
 		{
