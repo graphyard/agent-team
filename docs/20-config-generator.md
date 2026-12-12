@@ -179,10 +179,17 @@ lines:
   file owner, the group, the ACLs and the extended attributes of the old file
   can be lost.
 - An entry is present when a line, with its line ending and its trailing
-  spaces removed, is `sessions/` or `/sessions/` (the same for `state/`). A
-  carriage return at the end of a line is part of the line ending. Leading
-  spaces are part of the line, so a line with spaces before `sessions/` does
-  not count.
+  spaces removed, is `sessions/` or `/sessions/` (the same for `state/`). The
+  command reads a line as git does:
+  - A line ends at a line feed. One carriage return before the line feed, or
+    at the end of the file, is part of the line ending. A second carriage
+    return is part of the line.
+  - A UTF-8 byte order mark at the start of the file is not part of the first
+    line.
+  - Leading spaces are part of the line, so a line with spaces before
+    `sessions/` does not count.
+- A test compares this rule with `git check-ignore` for many variants of each
+  entry.
 - If both entries are present, the command does not write the file. The
   file can then be read-only.
 - If an entry is missing and the process cannot open the file for writing,

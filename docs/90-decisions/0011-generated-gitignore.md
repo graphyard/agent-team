@@ -27,10 +27,18 @@ The lead of the task added these rulings:
 
 - An entry is present when a line, with its line ending and its trailing
   spaces removed, is `sessions/` or `/sessions/`. The same rule applies to
-  `state/`. A carriage return at the end of a line is part of the line
-  ending. Leading spaces are part of the line, as they are for git, so a
-  line with spaces before `sessions/` does not count. Other forms, for
-  example `sessions` or `!sessions/`, do not count.
+  `state/`. Other forms, for example `sessions` or `!sessions/`, do not
+  count.
+- The command reads a line as git does. A line ends at a line feed. One
+  carriage return before the line feed, or at the end of the file, is part
+  of the line ending. A second carriage return is part of the line. A UTF-8
+  byte order mark at the start of the file is not part of the first line.
+  Leading spaces are part of the line, so a line with spaces before
+  `sessions/` does not count.
+- The match differed from git two times, for leading spaces and for two
+  carriage returns. So the owner decided on 2026-12-12 to fix the match and
+  to add a test that compares it with `git check-ignore`. The test makes
+  many variants of each entry, and the match must agree with git.
 - If the file does not end with a newline, the command adds one before the
   new lines. It does not look for an earlier comment line, so each append
   adds one comment line.
