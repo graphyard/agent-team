@@ -42,7 +42,7 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 				keyAllow: anys(slices.Concat(
 					[]string{toolRead, toolGrep, toolGlob, toolSimpleEnglish, toolSimplify, toolEdit, toolWrite},
 					readGit())...),
-				keyDeny: anys(toolSendMessage, toolListAgents),
+				keyDeny: anys(toolSendMessage, toolListAgents, denyGitPath, denyGitFiles, denyUserGit, denyUserGitDir),
 			},
 			claudeOf(t, f, developer, "default") + "\n\n" + developerText + "\n\n" +
 				fragment(t, codingFragment) + "\n",
@@ -162,12 +162,14 @@ func TestCorePersonaTools(t *testing.T) {
 		{
 			developer, team,
 			sorted(toolEdit, toolGlob, toolGrep, toolRead, toolSimpleEnglish, toolSimplify, toolWrite, explore),
-			[]string{toolListAgents, toolSendMessage},
+			[]string{denyGitPath, denyGitFiles, denyUserGitDir, denyUserGit, toolListAgents, toolSendMessage},
 		},
 		{
 			"solo", solo,
 			sorted(toolGlob, toolGrep, toolRead, toolSimpleEnglish, explore),
-			[]string{toolAgent, toolListAgents, toolSendMessage},
+			[]string{
+				toolAgent, denyGitPath, denyGitFiles, denyUserGitDir, denyUserGit, toolListAgents, toolSendMessage,
+			},
 		},
 	}
 	for _, tt := range tests {

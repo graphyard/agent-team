@@ -26,6 +26,10 @@
     "defaultMode": "manual",
     "deny": [
       "Agent",
+      "Edit(**/.git)",
+      "Edit(**/.git/**)",
+      "Edit(~/.config/git/**)",
+      "Edit(~/.gitconfig)",
       "ListAgents",
       "SendMessage"
     ]

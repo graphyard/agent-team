@@ -54,7 +54,11 @@
           ],
           "deny": [
             "SendMessage",
-            "ListAgents"
+            "ListAgents",
+            "Edit(**/.git)",
+            "Edit(**/.git/**)",
+            "Edit(~/.gitconfig)",
+            "Edit(~/.config/git/**)"
           ]
         },
         "workdir": "$ROOT"
@@ -83,6 +87,10 @@
             "mcp__codegraph__codegraph_explore"
           ],
           "deny": [
+            "Edit(**/.git)",
+            "Edit(**/.git/**)",
+            "Edit(~/.config/git/**)",
+            "Edit(~/.gitconfig)",
             "ListAgents",
             "SendMessage"
           ]
@@ -120,13 +128,13 @@
           "library": "core",
           "path": "personas/claude.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:3ab81b42189003229c4fbb2eac08a5e6fa668190031b37fcea93572bf7ca9313"
+          "content_hash": "sha256:504db00cd1cd9ce9f3c1754264921d076a7db494baad9cc4ae0dc5898147080a"
         },
         {
           "library": "core",
           "path": "personas/developer.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:04d744a489e75266b3c938ac0239ac406240e74757de7494f4f257794318253d"
+          "content_hash": "sha256:5c65f3b19f24b2440d0a0e109fb0a277633a3700d392df06346b3e1a41ef66a7"
         },
         {
           "library": "core",
@@ -186,7 +194,7 @@
       "outputs": {
         "herdr/config/herdr-core/templates/developer.md": "sha256:<varies>",
         "machines/local/developer/claude/mcp.json": "sha256:<varies>",
-        "machines/local/developer/claude/settings.json": "sha256:ea12f7618f61ca6beebc8ca6b39d98999574ada55a73c245415bc442eea61c3f",
+        "machines/local/developer/claude/settings.json": "sha256:cc4e70c10bd67c15468fa6a536165852d73f5855b675fd053b404f88d3e434b2",
         "machines/local/developer/claude/system-prompt.md": "sha256:<varies>",
         "machines/local/developer/launch": "sha256:<varies>"
       }
@@ -299,7 +307,7 @@
           "library": "core",
           "path": "personas/claude.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:3ab81b42189003229c4fbb2eac08a5e6fa668190031b37fcea93572bf7ca9313"
+          "content_hash": "sha256:504db00cd1cd9ce9f3c1754264921d076a7db494baad9cc4ae0dc5898147080a"
         },
         {
           "library": "core",
@@ -415,7 +423,11 @@
           "deny": [
             "Agent",
             "SendMessage",
-            "ListAgents"
+            "ListAgents",
+            "Edit(**/.git)",
+            "Edit(**/.git/**)",
+            "Edit(~/.gitconfig)",
+            "Edit(~/.config/git/**)"
           ]
         },
         "workdir": "$ROOT"
@@ -444,6 +456,10 @@
           ],
           "deny": [
             "Agent",
+            "Edit(**/.git)",
+            "Edit(**/.git/**)",
+            "Edit(~/.config/git/**)",
+            "Edit(~/.gitconfig)",
             "ListAgents",
             "SendMessage"
           ]
@@ -492,7 +508,7 @@
           "library": "core",
           "path": "personas/claude.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:3ab81b42189003229c4fbb2eac08a5e6fa668190031b37fcea93572bf7ca9313"
+          "content_hash": "sha256:504db00cd1cd9ce9f3c1754264921d076a7db494baad9cc4ae0dc5898147080a"
         },
         {
           "library": "ext",
@@ -563,7 +579,7 @@
       "outputs": {
         "herdr/config/herdr-core/templates/tester.md": "sha256:<varies>",
         "machines/local/tester/claude/mcp.json": "sha256:<varies>",
-        "machines/local/tester/claude/settings.json": "sha256:d46796d2e2d80f4b6e5f333f786edcae72b90828add523d67f7808b0be4349e5",
+        "machines/local/tester/claude/settings.json": "sha256:4a1bcb2309afaa8820ff232fcccd48959fff1c8a05b5d34d2cf102b01dab5b1a",
         "machines/local/tester/claude/system-prompt.md": "sha256:<varies>",
         "machines/local/tester/launch": "sha256:<varies>"
       }
