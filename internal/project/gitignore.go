@@ -41,24 +41,23 @@ func (e *NotRegularError) Error() string {
 // Unwrap returns [ErrNotRegular].
 func (*NotRegularError) Unwrap() error { return ErrNotRegular }
 
-// WriteGitignore makes .gitignore in the project folder ignore the folders
-// that agent-team generates there: sessions and state. A missing file gets a
-// comment line and the lines "/sessions/" and "/state/". An existing file
-// keeps its bytes and its mode bits, and gets a comment line and then only
-// the lines that it lacks, after a line break when it does not end with one.
-// A folder is ignored when a line, without its line ending and trailing
-// spaces, is "<name>/" or "/<name>/". The line ending is an LF and at most one
-// CR before it; a CR at the end of the file is a line ending too. A byte order
-// mark at the start of the file is not part of the first line. A file that
-// ignores both folders is not written, so it can be read-only. A file that
-// lacks a line and that the process cannot open for writing does not change.
-// It returns an error that names the file and wraps the error of the open.
-// That error matches
-// [fs.ErrPermission] when the open fails with EACCES or EPERM, and not, for
-// example, with EROFS.
+// WriteGitignore gives .gitignore in the project folder an entry for each
+// folder that agent-team generates there: sessions and state. A missing file
+// gets a comment line and the entries "/sessions/" and "/state/". An existing
+// file keeps its bytes and its mode bits, and gets a comment line and then
+// only the entries that are missing, after a line break when it does not end
+// with one. An entry is present when a line, with its line ending and its
+// trailing spaces removed, is "<name>/" or "/<name>/". The line ending is an
+// LF and at most one CR before it; a CR at the end of the file is a line ending
+// too. A byte order mark at the start of the file is not part of the first
+// line. A file that has both entries is not written, so it can be read-only. A
+// file with a missing entry that the process cannot open for writing does not
+// change. It returns an error that names the file and wraps the error of the
+// open. That error matches [fs.ErrPermission] when the open fails with EACCES
+// or EPERM, and not, for example, with EROFS.
 //
 // It writes a temporary file in the same folder and renames it, so a reader
-// never sees a partial file. An entry that is not a regular file, such as a
+// never sees a partial file. A path that is not a regular file, such as a
 // symbolic link, returns a [*NotRegularError] that matches [ErrNotRegular].
 // A nil p, or a p without Dir, returns an error that matches
 // [ErrNilArgument]. Safe for concurrent use.
@@ -117,10 +116,10 @@ func checkWritable(file string) error {
 	return nil
 }
 
-// missingIgnores returns the generated folders that no line of content
-// ignores. It reads a line as git does: it skips a byte order mark at the
-// start of content, then removes one LF, one CR before it and the trailing
-// spaces. TestMissingIgnoresAgreesWithGit checks this against git.
+// missingIgnores returns the generated folders that have no entry in content.
+// It reads a line as git does: it skips a byte order mark at the start of
+// content, then removes one LF, one CR before it and the trailing spaces.
+// TestMissingIgnoresAgreesWithGit checks this against git.
 func missingIgnores(content string) []string {
 	var lines []string
 	for line := range strings.Lines(strings.TrimPrefix(content, "\ufeff")) {
