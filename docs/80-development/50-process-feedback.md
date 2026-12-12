@@ -176,9 +176,9 @@ each `I-<number>` is unique.
    second commit:
    - a project change: it edits the files in `.agent-team/` and sets the
      row to `trial`;
-   - a framework defect or a backport: it adds a backlog row to
-     `docs/80-development/40-backlog.md` and sets the row to
-     `core candidate`;
+   - a framework defect, a missing feature or a backport: it adds a
+     backlog row to `docs/80-development/40-backlog.md` and sets the row
+     to `core candidate`;
    - a retirement: it removes the project files of the change and sets the
      row to `retired`.
 
@@ -367,7 +367,7 @@ Status values:
 | `proposed` | From a run record. Waits for the user. |
 | `trial` | In `.agent-team/` and used in runs. |
 | `adopted` | Kept for this project only. Never backported. |
-| `core candidate` | The user approved a backport. A backlog row tracks it. |
+| `core candidate` | The user approved a core change: a backport, a defect or a missing feature. A backlog row tracks it. |
 | `backported` | In the core library. The project copy is removed. |
 | `retired` | It did not help or was replaced. The project copy is removed. |
 

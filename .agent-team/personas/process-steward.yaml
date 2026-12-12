@@ -70,7 +70,7 @@ prompt: |
      approved items, in a second commit:
      - a project change: edit the files in `.agent-team/` and set the row
        to `trial`;
-     - a framework defect or a backport: add a row to
+     - a framework defect, a missing feature or a backport: add a row to
        `docs/80-development/40-backlog.md` and set the row to
        `core candidate`;
      - a retirement: remove the project files of the change and set the
