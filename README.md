@@ -141,7 +141,7 @@ project (`codegraph init`).
 
 `agent-team lock`, `update` and `build` write `.agent-team/.gitignore`, so
 that git ignores `sessions/` and `state/`. If the file exists, agent-team
-adds only the entries that are missing.
+adds only the entries that are missing, after a comment line.
 
 ## Third-party code
 

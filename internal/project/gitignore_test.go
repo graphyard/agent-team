@@ -18,6 +18,7 @@ import (
 
 const (
 	ignoreName = ".gitignore"
+	header     = "# Written by agent-team.\n"
 	bothLines  = "/sessions/\n/state/\n"
 )
 
@@ -26,54 +27,69 @@ func TestWriteGitignore(t *testing.T) {
 	tests := []struct {
 		name, old, want string
 	}{
-		{"empty file", "", bothLines},
-		{"other lines", "# mine\n\n*.tmp\n", "# mine\n\n*.tmp\n" + bothLines},
-		{"no final newline", "*.tmp", "*.tmp\n" + bothLines},
-		{"CRLF and other bytes kept", "a\r\n\xff\t \r\n", "a\r\n\xff\t \r\n" + bothLines},
-		{"has sessions", "/sessions/\n", "/sessions/\n/state/\n"},
-		{"has state", "state/\nx\n", "state/\nx\n/sessions/\n"},
-		{"has one without final newline", "/state/", "/state/\n/sessions/\n"},
+		{"empty file", "", header + bothLines},
+		{"other lines", "# mine\n\n*.tmp\n", "# mine\n\n*.tmp\n" + header + bothLines},
+		{"no final newline", "*.tmp", "*.tmp\n" + header + bothLines},
+		{"CRLF and other bytes kept", "a\r\n\xff\t \r\n", "a\r\n\xff\t \r\n" + header + bothLines},
+		{"has sessions", "/sessions/\n", "/sessions/\n" + header + "/state/\n"},
+		{"has state", "state/\nx\n", "state/\nx\n" + header + "/sessions/\n"},
+		{"has one without final newline", "/state/", "/state/\n" + header + "/sessions/\n"},
+		{"earlier comment line", header + "/sessions/\n", header + "/sessions/\n" + header + "/state/\n"},
 		{
 			"other forms do not count", "sessions\n!state/\n/sessions/*\n**/state/\n#/state/\n",
-			"sessions\n!state/\n/sessions/*\n**/state/\n#/state/\n" + bothLines,
+			"sessions\n!state/\n/sessions/*\n**/state/\n#/state/\n" + header + bothLines,
 		},
-		{"tab does not count as a space", "sessions/\t\n/state/\n", "sessions/\t\n/state/\n/sessions/\n"},
+		{"tab does not count as a space", "sessions/\t\n/state/\n", "sessions/\t\n/state/\n" + header + "/sessions/\n"},
 		{"has both", bothLines, bothLines},
 		{"has both without anchors", "state/\nsessions/", "state/\nsessions/"},
 		{"has both with trailing spaces", "sessions/   \n/state/ \n", "sessions/   \n/state/ \n"},
-		{"leading spaces do not count", "  sessions/\n/state/\n", "  sessions/\n/state/\n/sessions/\n"},
+		{"leading spaces do not count", "  sessions/\n/state/\n", "  sessions/\n/state/\n" + header + "/sessions/\n"},
 		{"has both with CRLF", "sessions/\r\n/state/\r\n", "sessions/\r\n/state/\r\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			p := mkProject(t, "schema: 1\n")
-			file := filepath.Join(p.Dir, ignoreName)
-			writeFile(t, file, tt.old)
-			past := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
-			err := os.Chtimes(file, past, past)
-			if err != nil {
-				t.Fatal(err)
-			}
-			before := stat(t, file)
-			// The second call shows that a repeated call changes nothing.
-			for range 2 {
-				err = project.WriteGitignore(p)
-				if err != nil {
-					t.Fatal(err)
-				}
-				wantContent(t, file, tt.want)
-			}
-			after := stat(t, file)
-			if after.Mode() != before.Mode() {
-				t.Errorf("mode %v, want %v", after.Mode(), before.Mode())
-			}
-			if tt.old == tt.want && (!os.SameFile(before, after) || !after.ModTime().Equal(past)) {
-				t.Error("file was written again")
-			}
-			wantOnly(t, p.Dir, ignoreName, "project.yaml")
+			checkAppend(t, tt.old, tt.want)
 		})
 	}
+}
+
+// checkAppend calls WriteGitignore two times on a project whose .gitignore
+// holds old, and checks that the file then holds want.
+func checkAppend(t *testing.T, old, want string) {
+	t.Helper()
+	p := mkProject(t, "schema: 1\n")
+	file := filepath.Join(p.Dir, ignoreName)
+	writeFile(t, file, old)
+	past := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	err := os.Chtimes(file, past, past)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A file that needs no change can be read-only.
+	if old == want {
+		err = os.Chmod(file, 0o400)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := stat(t, file)
+	// The second call shows that a repeated call changes nothing.
+	for range 2 {
+		err = project.WriteGitignore(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantContent(t, file, want)
+	}
+	after := stat(t, file)
+	if after.Mode() != before.Mode() {
+		t.Errorf("mode %v, want %v", after.Mode(), before.Mode())
+	}
+	if old == want && (!os.SameFile(before, after) || !after.ModTime().Equal(past)) {
+		t.Error("file was written again")
+	}
+	wantOnly(t, p.Dir, ignoreName, "project.yaml")
 }
 
 func TestWriteGitignoreNewFile(t *testing.T) {
@@ -84,7 +100,7 @@ func TestWriteGitignoreNewFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantContent(t, file, "# Written by agent-team.\n"+bothLines)
+	wantContent(t, file, header+bothLines)
 	if mode := stat(t, file).Mode(); mode != 0o644 {
 		t.Errorf("mode %v, want 0644", mode)
 	}
@@ -154,6 +170,16 @@ func TestWriteGitignoreAccessFailures(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+		}},
+		{"read-only file with a missing entry", func(t *testing.T, dir string) {
+			t.Helper()
+			file := filepath.Join(dir, ignoreName)
+			writeFile(t, file, "/state/\n")
+			err := os.Chmod(file, 0o400)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { wantContent(t, file, "/state/\n") })
 		}},
 		{"read-only folder", func(t *testing.T, dir string) {
 			t.Helper()

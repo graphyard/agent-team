@@ -44,10 +44,13 @@ func (*NotRegularError) Unwrap() error { return ErrNotRegular }
 // WriteGitignore makes .gitignore in the project folder ignore the folders
 // that agent-team generates there: sessions and state. A missing file gets a
 // comment line and the lines "/sessions/" and "/state/". An existing file
-// keeps its bytes and its permissions, and gets only the lines that it lacks,
-// after a line break when it does not end with one. A folder is ignored when
-// a line, without its line ending and trailing spaces, is "<name>/" or
-// "/<name>/". A file that ignores both folders is not written.
+// keeps its bytes and its permissions, and gets a comment line and then only
+// the lines that it lacks, after a line break when it does not end with one.
+// A folder is ignored when a line, without its line ending and trailing
+// spaces, is "<name>/" or "/<name>/". A file that ignores both folders is not
+// written, so it can be read-only. A file that lacks a line and that the
+// process cannot open for writing returns an error that matches
+// [fs.ErrPermission], and does not change.
 //
 // It writes a temporary file in the same folder and renames it, so a reader
 // never sees a partial file. An entry that is not a regular file, such as a
@@ -64,7 +67,6 @@ func WriteGitignore(p *Project) error {
 	mode := fs.FileMode(ignoreMode)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		data = []byte(ignoreHeader)
 	case err != nil:
 		return fmt.Errorf(errFmt, file, err)
 	case !info.Mode().IsRegular():
@@ -80,13 +82,34 @@ func WriteGitignore(p *Project) error {
 	if len(missing) == 0 {
 		return nil
 	}
+	if info != nil {
+		// The rename below would replace a read-only file.
+		err = checkWritable(file)
+		if err != nil {
+			return err
+		}
+	}
 	if len(data) > 0 && !bytes.HasSuffix(data, []byte("\n")) {
 		data = append(data, '\n')
 	}
+	data = append(data, ignoreHeader...)
 	for _, name := range missing {
 		data = fmt.Appendf(data, "/%s/\n", name)
 	}
 	return writeFile(file, data, mode)
+}
+
+// checkWritable returns an error when the process cannot open file for
+// writing. It does not change the file.
+func checkWritable(file string) error {
+	f, err := os.OpenFile(file, os.O_WRONLY, 0) //nolint:gosec // path built from the project folder
+	if err == nil {
+		err = f.Close()
+	}
+	if err != nil {
+		return fmt.Errorf(errFmt, file, err)
+	}
+	return nil
 }
 
 // missingIgnores returns the generated folders that no line of content
