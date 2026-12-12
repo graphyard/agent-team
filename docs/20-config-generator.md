@@ -192,9 +192,11 @@ lines:
   command replaces the file and does not refuse it.
 - If the path is not a regular file, for example a symbolic link or a folder,
   or if the write fails, the command fails with an error that names the file.
-- The command writes this file after the checks that can fail without a
-  write, and before it writes the lock file or a session. So a failure leaves
-  the lock file and `sessions/` as they were.
+- The command writes this file after the checks that run before its first
+  write. For `build`, these checks include the session ID and the team. The
+  command writes this file before the lock file and `sessions/`. So if this
+  write fails, both stay as they were. A check that fails after this write can
+  leave `.gitignore` and `sessions/`.
 
 `project.yaml`:
 
