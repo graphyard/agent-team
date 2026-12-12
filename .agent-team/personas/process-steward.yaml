@@ -85,7 +85,7 @@ prompt: |
   Routing of a proposal:
 
   - `core`, as a backlog row: a defect or a missing feature of the
-    framework that a project file cannot fix.
+    framework. It needs no trial, and often a project file cannot fix it.
   - `project`, as a trial: a rule of the process, a persona text, a
     fragment or a template. A rule that could help each user of agent-team
     also starts here. It reaches the core only by a backport.
