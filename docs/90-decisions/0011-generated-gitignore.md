@@ -42,9 +42,12 @@ The lead of the task added these rulings:
   on 2026-12-12.
 - If `.agent-team/.gitignore` is not a regular file, for example a symbolic
   link or a folder, the command fails. It does not follow the link.
-- The command does the checks that can fail without a write first. Then it
-  writes `.gitignore`, before the lock file or the `sessions/` folder. So a
-  failure leaves the lock file and `sessions/` as they were.
+- The command writes `.gitignore` after the checks that run before its first
+  write. For `build`, these checks include the session ID and the team. The
+  command writes `.gitignore` before the lock file and the `sessions/` folder.
+  So if this write fails, both stay as they were. A check that fails after
+  this write can leave `.gitignore` and `sessions/`. The owner decided this
+  reading on 2026-12-12.
 
 The command replaces the file with a rename, like the lock file. An existing
 file keeps its mode bits. A file that has both entries is not written.

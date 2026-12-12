@@ -176,10 +176,10 @@ func checkGitignoreFailure(t *testing.T, name string, setup func(t *testing.T, f
 	}
 }
 
-// A command that fails a check before its first write writes no .gitignore.
-// Each check runs after the command parses its arguments. Without --id, build
-// resolves the team early to make the session ID, so most build cases give
-// one.
+// A check that runs before the first write of a command writes no .gitignore
+// when it fails. A check that fails after that write can leave the file.
+// Without --id, build resolves the team early to make the session ID, so most
+// build cases give one.
 func TestCLIFailedCheckWritesNoGitignore(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

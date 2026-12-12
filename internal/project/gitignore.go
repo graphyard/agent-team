@@ -49,8 +49,10 @@ func (*NotRegularError) Unwrap() error { return ErrNotRegular }
 // A folder is ignored when a line, without its line ending and trailing
 // spaces, is "<name>/" or "/<name>/". A file that ignores both folders is not
 // written, so it can be read-only. A file that lacks a line and that the
-// process cannot open for writing returns an error that matches
-// [fs.ErrPermission], and does not change.
+// process cannot open for writing does not change. It returns an error that
+// names the file and wraps the error of the open. That error matches
+// [fs.ErrPermission] when the open fails with EACCES or EPERM, and not, for
+// example, with EROFS.
 //
 // It writes a temporary file in the same folder and renames it, so a reader
 // never sees a partial file. An entry that is not a regular file, such as a
