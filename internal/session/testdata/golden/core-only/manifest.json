@@ -35,7 +35,8 @@
             "Read",
             "Grep",
             "Glob",
-            "Skill",
+            "Skill(plain-english:simple-english)",
+            "Skill(simplify)",
             "Edit",
             "Write",
             "Bash(git status:*)",
@@ -72,7 +73,8 @@
             "Glob",
             "Grep",
             "Read",
-            "Skill",
+            "Skill(plain-english:simple-english)",
+            "Skill(simplify)",
             "Write",
             "mcp__codegraph__codegraph_explore"
           ],
@@ -114,13 +116,13 @@
           "library": "core",
           "path": "personas/claude.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:7a1c77b5b2da88ad86e802fd7aa58d193fce8f83fe09cc97951b20e822eccf08"
+          "content_hash": "sha256:148f2211eac3758b98efd1147a39a6c9b7b795a72fdea6f569fda950cb815596"
         },
         {
           "library": "core",
           "path": "personas/developer.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:e4b06239c50ec086ce5efcc04f19d55378489e0358fc17d5546829e35e20a1d4"
+          "content_hash": "sha256:49c0bbbe9444ea9e931de0161efa573e831c7a1004523f4e2eb14ffd3307e4be"
         },
         {
           "library": "core",
@@ -180,7 +182,7 @@
       "outputs": {
         "herdr/config/herdr-core/templates/developer.md": "sha256:<varies>",
         "machines/local/developer/claude/mcp.json": "sha256:<varies>",
-        "machines/local/developer/claude/settings.json": "sha256:20c3ab886bf3202c7d1bad11ac05d27d6b822defae67375509484928a97306a7",
+        "machines/local/developer/claude/settings.json": "sha256:88a530722774cccb907149be22c3bb1ecf8c0793c2dd0c0126752412f46c2a4e",
         "machines/local/developer/claude/system-prompt.md": "sha256:<varies>",
         "machines/local/developer/launch": "sha256:<varies>"
       }
@@ -207,7 +209,7 @@
             "Read",
             "Grep",
             "Glob",
-            "Skill",
+            "Skill(plain-english:simple-english)",
             "Edit(/$WORK/*/*.md)",
             "Bash(git status:*)",
             "Bash(git log:*)",
@@ -246,7 +248,7 @@
             "Glob",
             "Grep",
             "Read",
-            "Skill",
+            "Skill(plain-english:simple-english)",
             "mcp__codegraph__codegraph_explore"
           ],
           "deny": [
@@ -290,13 +292,13 @@
           "library": "core",
           "path": "personas/claude.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:7a1c77b5b2da88ad86e802fd7aa58d193fce8f83fe09cc97951b20e822eccf08"
+          "content_hash": "sha256:148f2211eac3758b98efd1147a39a6c9b7b795a72fdea6f569fda950cb815596"
         },
         {
           "library": "core",
           "path": "personas/lead.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:fe282e993d10c60591d1acad73a1298147c48f4f15304fef7cc33d74e3f5da95"
+          "content_hash": "sha256:6f02cc018b5ec59553fc91a2c4f9c335972df0c097be23c7497fb7a84e6e19a6"
         },
         {
           "library": "core",
@@ -377,7 +379,7 @@
             "Read",
             "Grep",
             "Glob",
-            "Skill",
+            "Skill(plain-english:simple-english)",
             "Edit(/$WORK/*/*.md)",
             "Bash(git status:*)",
             "Bash(git log:*)",
@@ -416,7 +418,7 @@
             "Glob",
             "Grep",
             "Read",
-            "Skill",
+            "Skill(plain-english:simple-english)",
             "mcp__codegraph__codegraph_explore"
           ],
           "deny": [
@@ -460,13 +462,13 @@
           "library": "core",
           "path": "personas/claude.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:7a1c77b5b2da88ad86e802fd7aa58d193fce8f83fe09cc97951b20e822eccf08"
+          "content_hash": "sha256:148f2211eac3758b98efd1147a39a6c9b7b795a72fdea6f569fda950cb815596"
         },
         {
           "library": "core",
           "path": "personas/reviewer.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:0a3daad3308d43e2708ec5ce80f27204a28080f0f58b897847c2af65ae9fbcdd"
+          "content_hash": "sha256:c9add683dc7b98dc19a5be684e8963dbea3a3ad04521564ef9e8c2585b54b00a"
         },
         {
           "library": "core",

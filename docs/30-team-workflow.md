@@ -383,8 +383,14 @@ user says so.
   `SendMessage` and `ListAgents` and can send a message to any Claude
   session on the machine (checked with Claude Code 2.1.345); the deny
   stays until the broker sends the messages.
-- `lead` gives its own tool lists: allow `Read`, `Grep`, `Glob`, `Skill`,
-  the read-only git rules above, and one `Edit` rule,
+- No core member allows a bare `Skill`. Each allows the skill that its
+  prompt names, `Skill(plain-english:simple-english)`, and `developer`
+  also allows `Skill(simplify)`. The checks of these rules are in
+  [ADR 0010](90-decisions/0010-team-workflow.md): both skills also run
+  without an allow rule, so no question goes away or comes back.
+- `lead` gives its own tool lists: allow `Read`, `Grep`, `Glob`,
+  `Skill(plain-english:simple-english)`, the read-only git rules above,
+  and one `Edit` rule,
   `Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
   each task folder; deny `Agent`, `SendMessage`, `ListAgents`,
   `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
@@ -419,8 +425,8 @@ user says so.
   lead, so that it can write `review.md` but not change a worktree. Its
   other lists stay as in `claude`. Neither persona lists a bare `Write`,
   because it has no path limit.
-- `developer` allows `Write` and `Edit` already. It gets only the git and
-  message rules above.
+- `developer` allows `Write` and `Edit` already. It gets the git, message
+  and skill rules above.
 - The deny rules `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
   `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)` keep the lead and the
   reviewer from writing these files in a task folder: the allow rule

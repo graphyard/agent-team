@@ -5,7 +5,7 @@ tools:
     - Read
     - Grep
     - Glob
-    - Skill
+    - "Skill(plain-english:simple-english)"
     - "Edit(/{{team.work_dir}}/*/*.md)"
     - "Bash(git status:*)"
     - "Bash(git log:*)"

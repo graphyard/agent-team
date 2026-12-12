@@ -21,7 +21,7 @@
       "Glob",
       "Grep",
       "Read",
-      "Skill",
+      "Skill(plain-english:simple-english)",
       "mcp__codegraph__codegraph_explore"
     ],
     "defaultMode": "manual",

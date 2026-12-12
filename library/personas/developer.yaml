@@ -4,7 +4,8 @@ tools:
     - Read
     - Grep
     - Glob
-    - Skill
+    - "Skill(plain-english:simple-english)"
+    - "Skill(simplify)"
     - Edit
     - Write
     - "Bash(git status:*)"

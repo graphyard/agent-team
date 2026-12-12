@@ -355,7 +355,8 @@ func checkEffective(t *testing.T, dir string) {
 	want = []string{
 		"Bash(git diff:*)", "Bash(git fetch:*)", "Bash(git log:*)", "Bash(git rev-parse:*)", "Bash(git show:*)",
 		"Bash(git status:*)", "Bash(git worktree list:*)",
-		"Glob", "Grep", "Read", "Skill", "mcp__codegraph__codegraph_explore", "mcp__graph__explore",
+		"Glob", "Grep", "Read", "Skill(plain-english:simple-english)", "mcp__codegraph__codegraph_explore",
+		"mcp__graph__explore",
 	}
 	if !slices.Equal(eff.Tools.Allow, want) {
 		t.Errorf("effective allow = %v, want %v", eff.Tools.Allow, want)
