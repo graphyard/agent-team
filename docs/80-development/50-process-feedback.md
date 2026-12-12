@@ -1,0 +1,464 @@
+# Process feedback
+
+> **Status:** Designed.
+
+This page describes how the team that develops agent-team captures feedback
+about its own way of working, and how that feedback becomes improvements:
+changes to the project layer of this repository, and backports of proven
+changes to the core library.
+
+## 1. Intent
+
+The first dogfood run (2026-12-12) used agent-team to develop agent-team.
+The run found 28 problems in the process itself: briefs that were too
+narrow, rules that caused many fix cycles, a permission gap of auto mode,
+and steps that a person did by hand. A session outside the team found and
+wrote them down by hand. Most of them were saved only in a git-ignored
+report.
+
+This page makes that loop a part of the way that we develop agent-team:
+
+1. Each member records what it observes about the process.
+2. A `process-steward` member collects the notes of each task, measures
+   the task, and routes each improvement to its destination.
+3. The owner approves each change.
+4. Each change is tried in runs. A change that proves itself in at least
+   two runs can be backported to the core library, when the owner decides.
+
+## 2. Goals, non-goals and anti-goals
+
+Goals:
+
+- Each process observation of a run is saved in a committed file, with its
+  evidence.
+- Each observation goes to the right destination: the project layer of
+  this repository, or the core library through the backlog.
+- Each change has a status, and the evidence of each run in which it was
+  used.
+- The backport of a change to the core is an explicit step with a decision
+  of the owner, not a side effect.
+- Each recommendation uses measured outcomes where the files of the run
+  give them.
+
+Non-goals:
+
+- A feature of the core library. The loop is a feature of the project
+  layer of this repository. Users of agent-team do not get it, and the core
+  personas do not change for it.
+- New Go code. The loop uses personas, fragments and files that the
+  project layer supports today.
+- Product findings. The findings register of a task (`findings.md`) keeps
+  them, as before.
+
+Anti-goals:
+
+- A change of the process that the owner did not approve.
+- A change that reaches the core because it worked in one run.
+- A run record that only the lead writes. The lead takes part in the
+  process that the record judges, so the record quotes each member.
+- A process change that stays in the project layer after its backport, so
+  that the rule applies two times or hides a gap of the core version.
+
+## 3. Approaches
+
+| Approach | Description | Result |
+|---|---|---|
+| A. Notes in each output, retrospective by the lead | Each member writes process notes in its own output file. The lead collects them at cleanup. | No new member. But the lead judges a process in which it took part, and in the first run it reported its own slips only after it landed them. |
+| B. One shared `process.md` for each task | Members append notes while they work. | Fresh notes in one file. Each persona needs a new allow rule and new deny rules, because auto mode does not enforce allow rules. |
+| C. A separate `process-steward` member | One member collects, measures and routes the feedback of each task. | Independent of the lead. Costs one member and one launch for each task. |
+
+The owner chose a hybrid of A and C: each member writes its notes in its
+own output file (A), and a `process-steward` member collects them, measures
+the task, routes each improvement and acts on the approved ones (C).
+
+## 4. The project layer of this repository
+
+The repository commits its project layer in `.agent-team/`:
+
+- `project.yaml`, `teams/` and `personas/`, `fragments/` and the files of
+  this page (section 8).
+- `.agent-team/.gitignore` keeps `sessions/` and `state/` out of git (ADR
+  0011).
+
+The project personas are patches of the core personas, and new personas
+such as `adversarial-reviewer` and `process-steward`. The first content is
+the set of personas that the first dogfood run tried (section 10).
+
+A change of a file in `.agent-team/` reaches a member only when the team
+starts again from a new build. A running member keeps its prompt.
+
+The committed layer runs each member in the permission mode of the core
+personas, so the allow rules bind: a member asks the user before a tool
+call that its allow rules do not cover. The layer has no patch that sets
+auto mode. A person who wants auto mode for a run adds an uncommitted
+local patch, and knows that only deny rules bind then (owner decision,
+2026-12-12).
+
+## 5. Process notes of each persona
+
+Each member ends its own output file with a section `## Process notes`:
+
+| Persona | Output file | Notes about |
+|---|---|---|
+| `lead` | `log.md` | Owner questions that came late, rulings that changed, briefs that were too narrow or unclear, hand-offs that stalled, and its own slips. |
+| `developer` | `report-developer.md` | Parts of the brief that were unclear or wrong, the causes of rework, the checks of its definition of done that found a problem, and friction of tools and permissions. |
+| `reviewer` | `review.md`, for each round | What the brief left out, rules that were unclear, and findings that the checks of the developer should have found. |
+| `adversarial-reviewer` | `verdict-<n>.md` | For each finding, the earlier step that should have found it (the developer checks, a review round, the brief), and rules that slowed the verdict. |
+| `process-steward` | the run record (section 7) | Gaps in the notes of the others, and friction in its own step. |
+
+Each member also notes each permission prompt, refused tool and open
+dialog that stopped it.
+
+Each note has four parts:
+
+- **Observation:** what happened.
+- **Evidence:** a file and line, a quote, or a command and its output.
+- **Suggested change:** what would prevent it.
+- **Destination:** `project`, `core` or `unsure` (section 8).
+
+A member with no notes writes "None." Process notes are not product
+findings: they do not go in `findings.md`, and they do not block a merge.
+
+A fragment, `fragments/process-notes.md`, gives these rules to each member.
+Each persona patch names what its member notes about.
+
+## 6. The process steward
+
+`process-steward` is a project persona. It runs on opus with high effort,
+because it judges and routes. It does not write product code. It is a
+member of the default team of this repository (a project team patch adds
+it), so it shares the work root of the team and finds the archive.
+
+### 6.1 When it runs
+
+The steward runs once for each task, after the task lands or the user
+stops it:
+
+1. At cleanup, before the lead deletes the task folder, the lead copies
+   each Markdown file of the task folder to
+   `{{team.work_dir}}/archive/<task id>/`. This replaces the copy of
+   `findings.md` alone.
+2. The lead creates the task `<task id>-process`: its task folder, and a
+   worktree on the branch `task/<task id>-process` from the default
+   branch. It writes `brief-process-steward.md` with the task ID, the path
+   of the archive and the paths of the register and the earlier run
+   records.
+3. The lead tells the user (after S2, the orchestrator) that the brief is
+   ready.
+4. The steward reads the archive, the improvements register and the
+   earlier run records. It does not need the worktree of the task.
+
+The steward runs after each task, also after a backport task. It does not
+run after a `-process` task of its own. Steward tasks run one at a time, so
+each `I-<number>` is unique.
+
+### 6.2 What it does
+
+1. It writes the run record (section 7): the measures, each process note
+   quoted as its member wrote it, and its own analysis.
+2. It updates the improvements register (section 8): a new `proposed` row
+   for each suggested change, and the evidence of this run for each row in
+   `trial`.
+3. For each row in `trial` with at least two runs, it writes a
+   recommendation: backport, adopt for the project only, continue the
+   trial, or retire. Each recommendation names the measures that support
+   it, where the files give them.
+4. It commits the run record and the register with the new `proposed`
+   rows and the trial evidence. These are records, not changes of the
+   process, so they need no approval (section 9).
+5. It brings the proposals and recommendations to the user in one batch,
+   through the lead (after S2, the orchestrator). It never asks the user
+   directly.
+6. After the decisions of the user, it acts on each approved item, in a
+   second commit:
+   - a project change: it edits the files in `.agent-team/` and sets the
+     row to `trial`;
+   - a framework defect or a backport: it adds a backlog row to
+     `docs/80-development/40-backlog.md` and sets the row to
+     `core candidate`;
+   - a retirement: it removes the project files of the change and sets the
+     row to `retired`.
+
+   It adds the section "Decisions" to the run record in the same commit.
+7. It reports to the lead, which checks the branch and lands both commits
+   at one time. Then the lead cleans up the `-process` task.
+
+The steward works on its own task branch and worktree, as the other
+writers do: `task/<task id>-process`. The lead checks the diff and lands
+it (the light check for a change of docs and project files, section 9).
+The steward does not change files outside `.agent-team/` and the backlog
+page.
+
+### 6.3 Its tools
+
+The steward reads the work folder and the repository. It edits only these
+paths:
+
+- the files of section 8 and the other files in `.agent-team/` of its
+  worktree;
+- `docs/80-development/40-backlog.md` in its worktree.
+
+Its allow rules give it no other write path, and the committed layer
+does not use auto mode (section 4), so these limits bind. Deny rules also
+keep it out of the briefs, reports, reviews and verdicts of the archive,
+for a run in auto mode.
+
+## 7. The run record
+
+The steward writes one committed run record for each task:
+`.agent-team/feedback/runs/<date>-<task id>.md`. It has these sections:
+
+1. **Task:** the task ID, the commits that landed, and the dates.
+2. **Measures:** the measures that the files give (section 7.1).
+3. **Process notes:** each note of each member, quoted with its evidence.
+4. **Analysis:** the causes that the steward finds across the notes, for
+   example a rule that caused several fix cycles.
+5. **Proposals:** the new rows of the register, each with its destination.
+6. **Trial evidence:** for each row in `trial`, whether this task used it,
+   what it showed, and a recommendation for each row with at least two runs
+   that count.
+7. **Decisions:** the decision of the user on each proposal and
+   recommendation, with the date. The steward adds this section after the
+   decisions.
+
+Run records are not reports of a plan execution. They are committed,
+because they are the evidence for the decisions.
+
+### 7.1 Measures
+
+The steward counts these from the files of the archive. It does not
+estimate them.
+
+| Measure | Source |
+|---|---|
+| Fix briefs | the fix sections of `brief-developer.md` |
+| Review rounds and verdicts | `review.md` and `verdict-<n>.md` |
+| P0 and P1 findings, by source (review round or verdict) | `findings.md` |
+| Findings that a check of the developer's definition of done should have found | the verdicts and the reviews, against the checks |
+| Owner questions before the first brief and after it | `log.md` |
+| Time from the first brief to the landing | `log.md` |
+| Tokens of each member | herdr, when it gives them; else "not measured" |
+
+When a measure cannot be counted, the record says so and why.
+
+### 7.2 Template
+
+The template is in `.agent-team/feedback/templates/run-record.md`. The
+steward copies it for each run record and fills each part in `<...>`. It
+keeps each heading, also when a section is empty: then it writes "None."
+
+```markdown
+# Run record: <task id>
+
+- Date: <date the task landed or stopped>
+- Steward task: <task id>-process
+- Archive: {{team.work_dir}}/archive/<task id>/
+
+## 1. Task
+
+- Goal: <one sentence, from the first developer brief>
+- Outcome: <landed | stopped by the user>
+- Commits: <first commit>..<last commit> (<count>), landed as <commit on
+  the default branch>
+- Members: <each member, with its model>
+- First brief: <date and time, from log.md>
+- Landing: <date and time, from log.md>
+
+## 2. Measures
+
+| Measure | Value | Source |
+|---|---|---|
+| Fix briefs | <n> | brief-developer.md |
+| Review rounds | <n> | review.md |
+| Verdicts | <n> (<merge or no merge for each>) | verdict-<n>.md |
+| P0 findings | <n> (review <n>, verdict <n>) | findings.md |
+| P1 findings | <n> (review <n>, verdict <n>) | findings.md |
+| Findings that a developer check should have found | <n>: <IDs, each with its check> | verdicts, reviews |
+| Owner questions before the first brief | <n> | log.md |
+| Owner questions after the first brief | <n>: <the subjects> | log.md |
+| Exceptions to the limits that the user allowed | <n>: <which> | log.md |
+| Time from the first brief to the landing | <hours and minutes> | log.md |
+| Tokens of each member | <member: n> or "not measured: <reason>" | herdr |
+
+## 3. Process notes
+
+Each note as its member wrote it, with no change.
+
+### lead
+
+> <note, quoted, with its observation, evidence, suggested change and
+> destination>
+
+### developer
+
+> <note>
+
+### reviewer
+
+> <note>
+
+### adversarial-reviewer
+
+> <note>
+
+### process-steward
+
+> <note>
+
+## 4. Analysis
+
+<The causes that the steward finds across the notes and the measures.
+For each cause: what happened, the evidence (note, measure or file and
+line), and the step of the workflow where it started.>
+
+## 5. Proposals
+
+| Register ID | Change | Destination | From note | Recommendation |
+|---|---|---|---|---|
+| I-<n> | <one sentence> | <project, core or unsure> | <member, note> | <why, with the measures> |
+
+## 6. Trial evidence
+
+| Register ID | Used in this task | What this task showed | Runs that count |
+|---|---|---|---|
+| I-<n> | <yes or "not used"> | <evidence, with the measures> | <n> |
+
+For each row with at least two runs that count:
+
+- I-<n>: <backport | adopt | continue the trial | retire>, because
+  <measures and evidence>.
+
+## 7. Decisions
+
+Added after the decisions of the user.
+
+| Item | Decision | Date | Action |
+|---|---|---|---|
+| I-<n> | <approved, declined, backport, adopt, continue, retire> | <date> | <files changed, or backlog row added> |
+```
+
+## 8. The improvements register
+
+`.agent-team/feedback/improvements.md` has one row for each change:
+
+| Column | Content |
+|---|---|
+| ID | `I-<number>`, never reused |
+| Change | what changes, in one sentence |
+| Origin | the run record and the note that proposed it |
+| Destination | `project` or `core` |
+| Files | the files in `.agent-team/` that hold it, or the backlog row |
+| Status | see below |
+| Runs | for each run: the run record and what it showed |
+| Recommendation | the latest one of the steward, with its measures |
+| Decided | the date and the decision of the user |
+
+Status values:
+
+| Status | Meaning |
+|---|---|
+| `proposed` | From a run record. Waits for the user. |
+| `trial` | In `.agent-team/` and used in runs. |
+| `adopted` | Kept for this project only. Never backported. |
+| `core candidate` | The user approved a backport. A backlog row tracks it. |
+| `backported` | In the core library. The project copy is removed. |
+| `retired` | It did not help or was replaced. The project copy is removed. |
+
+### 8.1 Routing
+
+The steward sets the destination of each proposal:
+
+- **`core`, as a backlog row at once:** a defect or a missing feature of
+  the framework, for example the auto mode gap of the allow rules, or the
+  `hc` path between members. It does not need a trial in the project
+  layer, and often a project file cannot fix it.
+- **`project`, as a trial:** a rule of the process, a persona text, a
+  fragment or a template. This includes a rule that could help each user
+  of agent-team: it starts as a trial here, and it can reach the core only
+  by a backport (section 8.2).
+- **`unsure`:** the steward asks the user.
+
+### 8.2 Backports
+
+1. A row in `trial` has at least two runs with evidence in the register.
+   A run is one task with its own run record in which the change was
+   used: for example, a task with a fix cycle for the rule "stop on the
+   same kind". When a task did not use the change, its run record says
+   "not used", and the task does not count (owner decision, 2026-12-12).
+2. The steward recommends a backport, with the measures.
+3. The user decides. A backport needs the decision of the user, also when
+   the measures are good.
+4. The steward adds a backlog row "Backport `I-<number>`: …" with target
+   "Team workflow follow-up" and sets the row to `core candidate`.
+5. The backport is a normal change of the core: a design update, an ADR
+   when `.claude/rules/workflow.md` asks for one, goldens, a review and a
+   verdict.
+6. The same change removes the project copy from `.agent-team/`. The next
+   run uses the core version alone, and its run record checks that the
+   core version works.
+7. The steward sets the row to `backported`, with the commit.
+
+## 9. Approvals and the light check
+
+- The steward changes no persona, fragment, team or template in
+  `.agent-team/`, and no backlog row, before the user approves the item.
+  The run record and the register are records: the steward writes them
+  before the decisions (section 6.2).
+- A change of the steward touches only Markdown and YAML files of
+  `.agent-team/` and the backlog page. The lead checks it with the light
+  check, and lands it only when each item is true:
+  1. The diff touches only those paths.
+  2. Each change of a persona, fragment, team, template or backlog row
+     matches an item that the user approved, as the section "Decisions" of
+     the run record names it.
+  3. Each code name and path in the changed text exists.
+  4. `make mdlint` and `agent-team validate` pass.
+  5. The lead knows of no error in the diff. If it finds one, it briefs a
+     fix before it lands.
+
+  No review round and no verdict. The same light check applies to other
+  changes of only docs or backlog rows, when the user says so.
+- A backport is not a change of the steward. It is a normal task.
+
+## 10. The first content
+
+The first run record is `.agent-team/feedback/runs/2026-12-12-agent-team-gitignore.md`.
+It is written once, by hand, from the git-ignored report of the first
+dogfood run: the measures of the gitignore task (11 fix briefs, 3 review
+rounds, 6 verdicts) and each observation D1 to D28 with its evidence. Each
+observation that is not a backlog row and not one of the items below
+becomes a `proposed` row.
+
+The register starts with the changes of that run, each in `trial` with one
+run:
+
+- the `adversarial-reviewer` persona;
+- the ranking rubric and the review rounds;
+- the lead rules: the findings register, the limits, the stop on the same
+  kind, the edge cases up front, fixes of the whole kind, scoped verdicts;
+- the definition of done of the developer;
+- the commit message fragment;
+- the cleanup from the team work folder: before the lead removes a task
+  folder, it runs `cd '{{team.work_dir}}'` as its own command, because a
+  `rmdir` of the folder of its shell stops at a prompt of Claude Code,
+  also in auto mode;
+- the light check for small changes.
+
+The framework findings of that run are backlog rows already, with the
+target S2, S3 or a follow-up. The backlog row "Move the review rules of the
+first dogfood run into the core library" becomes the backport of the
+matching register rows, after their second run.
+
+## 11. Relation to S2
+
+Until S2, the lead and the user do the hand-offs: the lead tells the user
+that a task is ready for the steward, and the steward brings its batch to
+the user through the lead. After S2, the orchestrator starts the steward
+after each task and brings its batch to the user.
+
+## 12. Left to the builder
+
+- The exact text of each persona and of `fragments/process-notes.md`.
+- The format of the register, within section 8. The run record follows
+  the template of section 7.2.
+- How the steward finds the tokens of each member in herdr.
