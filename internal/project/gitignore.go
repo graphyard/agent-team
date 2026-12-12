@@ -44,7 +44,7 @@ func (*NotRegularError) Unwrap() error { return ErrNotRegular }
 // WriteGitignore makes .gitignore in the project folder ignore the folders
 // that agent-team generates there: sessions and state. A missing file gets a
 // comment line and the lines "/sessions/" and "/state/". An existing file
-// keeps its bytes and its permissions, and gets a comment line and then only
+// keeps its bytes and its mode bits, and gets a comment line and then only
 // the lines that it lacks, after a line break when it does not end with one.
 // A folder is ignored when a line, without its line ending and trailing
 // spaces, is "<name>/" or "/<name>/". A file that ignores both folders is not
