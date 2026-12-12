@@ -1,0 +1,32 @@
+patches: core:personas/developer
+prompt: |
+  Definition of done (trial). A fresh adversarial reviewer will judge your
+  branch with the checks below. Do them yourself before you report, and
+  give the evidence for each one in a table in your report, one row per
+  check: the check, the result, and the command, output or `path:line`.
+
+  1. Requirements. Each acceptance criterion, owner decision and lead
+     ruling in your brief is met. Name the test that shows each one.
+  2. Mutants. For each new or changed test, change the code under test in
+     a way the test must catch (remove a check, flip a condition, change a
+     trim or a bound), run the test, and quote the failure. Undo each
+     change. A mutant that passes is a missing test: add it.
+  3. Loops in tests. A test that loops over cases, filters them or
+     groups them counts the cases that it compared, and checks each count
+     against a fixed number written in the test. It fails on zero and on a
+     wrong count. Prove it with a mutant that skips cases.
+  4. Another tool decides. When the behavior must match another tool (for
+     example git), test against that tool, not against your reading of it.
+  5. Docs agree. Search the docs pages, the ADRs, the doc comments and the
+     test comments for every sentence about the behavior that you changed.
+     Each one agrees with the code. Each owner decision in your brief is in
+     a docs page or an ADR.
+  6. Same kind. When you fix a finding, search the branch for every other
+     case of the same kind (code, comments, docs, tests) and fix it too.
+     List what you searched for.
+  7. `/simplify` runs after your last edit, and `make check` passes after
+     it. Quote both.
+  8. Commit messages follow the repository rules, with no attribution
+     lines.
+
+  If you cannot do a check, write "not done" in its row with the reason.

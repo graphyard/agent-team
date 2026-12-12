@@ -8,10 +8,11 @@ config:
   # padded cells, which the rule reports as a mixed style.
   MD060: false
 
-# Prompt fragments of the core library and of the test fixture libraries are
-# prompt text, not documents. They have no heading. Golden files are the
+# Prompt fragments of the core library, of the project layer of this
+# repository and of the test fixture libraries are prompt text, not documents. They have no heading. Golden files are the
 # generated output of a test, such as system prompts, not documents.
 ignores:
   - "library/fragments/**"
+  - ".agent-team/fragments/**"
   - "internal/*/testdata/*/fragments/**"
   - "internal/*/testdata/golden/**"

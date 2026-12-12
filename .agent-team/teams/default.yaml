@@ -1,0 +1,3 @@
+patches: core:teams/default
+members:
+  adversarial-reviewer: {persona: project:personas/adversarial-reviewer}

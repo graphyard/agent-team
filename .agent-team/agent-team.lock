@@ -1,0 +1,25 @@
+schema: 2
+core:
+    version: 0.1.0
+    content_hash: sha256:42b2d1b1b9e23d4aef178841edc26ecf9936324a7dd1c205e9f8b07e79c7d8b9
+libraries: []
+sources:
+    - name: codegraph
+      release: https://github.com/colbymchenry/codegraph
+      version: v1.6.7
+      assets:
+        darwin/amd64: 7948dfea4a74d63bfb68c700091de89dbd372e76c47ba9ce56fecb021afa430e
+        darwin/arm64: 76ed0835ec605ee7c3542325c33af358e53f75db9280eae1eea6636f62f7542e
+        linux/amd64: 55910bef8053997c5ffd0224e87d6543a498f0ad7ac320458fb33df662217a16
+        linux/arm64: bc1628a1c1aed58db08976fcbf7f297c9a166b6a112c09ca08c588549c4e4dec
+      recipe: 746de42d13230a5ccab2ca28822996c53a9357768843b799bb8514698f6545c7
+    - name: plain-english
+      git: https://github.com/b1rdmania/claude-plain-english-skill.git
+      version: v0.6.1
+      commit: 1e1501e0e4da21d63b6611e2f258cf28c356a86c
+      recipe: ca2dcfc4ad7ab69d13845dcd6ddab32d96c023e43ff1ffe890a5d5ea4bb29fa2
+    - name: tokeneconomizer
+      git: https://github.com/microsoft/TokenEconomizer.git
+      track: branch
+      commit: 747b8016538c13da7ba9d455b89e5e6595bf5294
+      recipe: cb4e682fff8cc8bdaeda5f9ad987855fc0a10dc5b913befe49b29daf963bc01b
