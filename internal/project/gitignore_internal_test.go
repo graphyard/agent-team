@@ -287,7 +287,12 @@ func TestMissingIgnoresAgreesWithGit(t *testing.T) {
 		for n, key := range keys {
 			t.Run(key, func(t *testing.T) {
 				t.Parallel()
-				tallies[n] = compareIgnores(t, cases, ignored, groups[key])
+				tally := compareIgnores(t, cases, ignored, groups[key])
+				// The totals can hide a form that git never ignores.
+				if tally.bothWays > 0 && tally.bothWaysIgnored == 0 {
+					t.Errorf("git ignores none of the %d cases of this counted form", tally.bothWays)
+				}
+				tallies[n] = tally
 			})
 		}
 	})
