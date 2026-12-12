@@ -96,7 +96,9 @@ local patch, and knows that only deny rules bind then (owner decision,
 
 ## 5. Process notes of each persona
 
-Each member ends its own output file with a section `## Process notes`:
+Each member ends its own output file with a section `## Process notes`.
+The reviewer writes a round in each `## Round <n>` of `review.md`, so it
+uses `### Process notes` at the end of each round:
 
 | Persona | Output file | Notes about |
 |---|---|---|

@@ -330,14 +330,14 @@ or need no change (D7).
 |---|---|---|---|
 | I-1 | yes, verdicts 1 to 6 | Each verdict found what three review rounds missed, with probes (D11, D16) | 1 |
 | I-2 | yes | Rounds and IDs worked; ranking test gaps as P1 kept the loop going (D20) | 1 |
-| I-3 | yes, rules 1 to 8 | The register and the stop on the same kind worked; the limits needed exceptions (D13) | 1 |
+| I-3 | yes, rules 1 to 7, and the archive of `findings.md` | The register and the stop on the same kind worked; the limits needed exceptions (D13) | 1 |
 | I-9 | not used | Lead rules 9 to 12 were added after this task (D24) | 0 |
 | I-4 | not used | Added after this task (D24) | 0 |
 | I-5 | not used | Added after the developer added a trailer (D4) | 0 |
-| I-6 | yes, at the cleanups of the two later tasks | The first `rmdir` hit the prompt (D26). Then the user told the lead to run `cd` first. At the cleanup of the third task, the lead reported: "I ran cd to the team work folder first." No prompt came. | 1 |
-| I-7 | yes, two docs tasks | A lead check landed two rows with errors, then a fix (D27, D28). Item e (no known error lands) was not used: it came from D28. | 1 |
+| I-6 | not used | This task made the change: its `rmdir` hit the prompt (D26). A later docs task used it (the lead reported: "I ran cd to the team work folder first."), but that task has no run record, so it does not count. | 0 |
+| I-7 | not used | This task made the change: the gitignore task had no light check (D27). Two later docs tasks used a lead check and landed rows with errors, then a fix (D28), but they have no run record, so they do not count. | 0 |
 
-No row has two runs that count.
+No row has two runs that count. Only I-1, I-2 and I-3 have one.
 
 ## 7. Decisions
 
