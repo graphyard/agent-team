@@ -21,9 +21,38 @@ import (
 // ignoreCase is one .gitignore for the oracle test.
 type ignoreCase struct {
 	name    string // name is the folder: SessionsDir or StateDir.
+	base    string // base is the base form, or "" for a file of filler lines.
 	control bool   // control marks a base form that L1 does not count.
 	line    string // line is the line under test, with its line ending.
 	content string // content is the whole file.
+}
+
+// bothWays reports whether c counts for direction (b): agent-team counts the
+// entry exactly when git ignores the folder. Only the variants of a base form
+// that L1 counts do. A file of filler lines has no entry to compare.
+func (c ignoreCase) bothWays() bool { return c.base != "" && !c.control }
+
+// A file of filler lines and a control form do not count for direction (b), so
+// that they cannot hide a run that compares no variant of a counted form.
+func TestIgnoreCaseBothWays(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		c    ignoreCase
+		want bool
+	}{
+		{"counted form", ignoreCase{base: "sessions/"}, true},
+		{"control form", ignoreCase{base: "sessions", control: true}, false},
+		{"filler lines only", ignoreCase{}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := tt.c.bothWays(); got != tt.want {
+				t.Fatalf("bothWays() = %t, want %t", got, tt.want)
+			}
+		})
+	}
 }
 
 // decorations returns the empty string, each part and each pair of parts,
@@ -76,7 +105,8 @@ func ignoreCases(name string) []ignoreCase {
 				for _, p := range places {
 					for _, end := range p.endings {
 						line := pre + f.base + suf + end
-						cases = append(cases, ignoreCase{name, f.control, line, p.before + line + p.after})
+						content := p.before + line + p.after
+						cases = append(cases, ignoreCase{name, f.base, f.control, line, content})
 					}
 				}
 			}
@@ -197,36 +227,84 @@ func gitIgnores(t *testing.T, cases []ignoreCase) []bool {
 	return ignored
 }
 
-// missingIgnores agrees with git check-ignore on each variant of an entry.
-func TestMissingIgnoresAgreesWithGit(t *testing.T) {
-	t.Parallel()
-	cases := slices.Concat(ignoreCases(SessionsDir), ignoreCases(StateDir))
-	ignored := gitIgnores(t, cases)
+// ignoreTally counts the cases of one base form.
+type ignoreTally struct {
+	compared        int // compared is the number of cases.
+	ignored         int // ignored is the number that git ignores.
+	bothWays        int // bothWays is the number compared in direction (b).
+	bothWaysIgnored int // bothWaysIgnored is how many of those git ignores.
+}
 
-	var compared, exact, ignoredCount int
+// compareIgnores compares missingIgnores with what git says about each case
+// that index selects. It reports the lines that differ.
+func compareIgnores(t *testing.T, cases []ignoreCase, ignored []bool, index []int) ignoreTally {
+	t.Helper()
+	var tally ignoreTally
 	wrong := map[string]bool{}
-	for i, c := range cases {
+	for _, i := range index {
+		c := cases[i]
 		present := !slices.Contains(missingIgnores(c.content), c.name)
-		compared++
-		if !c.control {
-			exact++
-		}
+		tally.compared++
 		if ignored[i] {
-			ignoredCount++
+			tally.ignored++
+		}
+		if c.bothWays() {
+			tally.bothWays++
+			if ignored[i] {
+				tally.bothWaysIgnored++
+			}
 		}
 		reason := ignoreResult{control: c.control, present: present, ignored: ignored[i]}.mismatch()
 		if reason != "" {
 			wrong[fmt.Sprintf("line %q: %s", c.line, reason)] = true
 		}
 	}
-	t.Logf("compared %d cases, %d of them in both directions; git ignored %d", compared, exact, ignoredCount)
-	// A run that compares nothing, or an oracle that ignores all or nothing,
-	// proves nothing.
-	if compared == 0 || exact == 0 || ignoredCount == 0 || ignoredCount == compared {
-		t.Fatalf("compared %d, exact %d, ignored %d", compared, exact, ignoredCount)
-	}
 	if len(wrong) > 0 {
 		lines := slices.Sorted(maps.Keys(wrong))
 		t.Errorf("%d lines differ from git:\n%s", len(lines), strings.Join(lines, "\n"))
+	}
+	return tally
+}
+
+// missingIgnores agrees with git check-ignore on each variant of an entry.
+//
+//nolint:tparallel // The group "cases" is not parallel: the counts are read after it returns.
+func TestMissingIgnoresAgreesWithGit(t *testing.T) {
+	t.Parallel()
+	cases := slices.Concat(ignoreCases(SessionsDir), ignoreCases(StateDir))
+	ignored := gitIgnores(t, cases)
+
+	// Each name and base form is one subtest.
+	groups := map[string][]int{}
+	for i, c := range cases {
+		key := fmt.Sprintf("%s %q", c.name, c.base)
+		groups[key] = append(groups[key], i)
+	}
+	keys := slices.Sorted(maps.Keys(groups))
+	tallies := make([]ignoreTally, len(keys))
+	// The group returns after its parallel subtests end.
+	t.Run("cases", func(t *testing.T) {
+		for n, key := range keys {
+			t.Run(key, func(t *testing.T) {
+				t.Parallel()
+				tallies[n] = compareIgnores(t, cases, ignored, groups[key])
+			})
+		}
+	})
+
+	var total ignoreTally
+	for _, tally := range tallies {
+		total.compared += tally.compared
+		total.ignored += tally.ignored
+		total.bothWays += tally.bothWays
+		total.bothWaysIgnored += tally.bothWaysIgnored
+	}
+	t.Logf("compared %d cases, %d of them in both directions, %d of those ignored by git; git ignored %d",
+		total.compared, total.bothWays, total.bothWaysIgnored, total.ignored)
+	// A run that compares nothing, or an oracle that ignores all or nothing,
+	// proves nothing.
+	if total.compared == 0 || total.ignored == 0 || total.ignored == total.compared ||
+		total.bothWays == 0 || total.bothWaysIgnored == 0 {
+		t.Fatalf("guard: %+v", total)
 	}
 }
