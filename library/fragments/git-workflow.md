@@ -24,8 +24,8 @@ only when the user asks.
 
 - The lead creates one worktree for each repository of a task, in
   `worktrees/<repo name>/` of the task folder:
-  1. Run `git fetch` in the main checkout of the repository.
-  2. Run `git worktree add --no-track -b task/<task id> <task folder>/worktrees/<repo name> <remote>/<default branch>`.
+  1. Run `git -C '<main checkout>' fetch`.
+  2. Run `git -C '<main checkout>' worktree add --no-track -b task/<task id> '<task folder>/worktrees/<repo name>' <remote>/<default branch>`.
   3. Copy the code search index into the worktree (see "Code search").
   4. Write the path of each worktree in the brief.
 - `<repo name>` is the name of the folder of the repository. If two
@@ -39,9 +39,17 @@ only when the user asks.
 - The lead works in the main checkout only to fetch, to add and remove
   worktrees, and to clean up.
 - One member at a time writes in a worktree.
-- Run each command of the task in its worktree, not in the folder where
-  you start: run `cd <worktree>` first, or use `git -C <worktree>`.
-  Tests, `/simplify` and `git commit` act on the current folder.
+- Members other than the lead run each command of the task in its
+  worktree, not in the folder where they start. Run `cd '<worktree>'` as a
+  command of its own first. Then run git without `cd` and without `-C`.
+  Tests, `/simplify` and `git commit` act on the current folder. The
+  read-only git commands `git status`, `git log`, `git diff`, `git show`,
+  `git fetch`, `git rev-parse` and `git worktree list` run without a
+  question only in this form. A command that joins `cd` and git with
+  `&&` asks the user.
+- The lead does not `cd` into a worktree, because the lead removes the
+  worktree at cleanup. The lead names the folder in each git command with
+  `git -C '<folder>'`.
 
 ### Repository rules
 
@@ -64,6 +72,10 @@ To put work aside, make a WIP commit.
 3. Read the staged diff, and make sure that it has no secrets (rule 2).
 4. Do not use `--no-verify`.
 5. Do not amend or rebase a commit that is pushed.
+6. Commit only after the checks of the repository pass (step 4 of the
+   coding workflow), and quote their output in your report.
+7. A brief does not set commit trailers or attribution lines. Each member
+   follows the rules of the repository for them.
 
 ### History
 
@@ -80,11 +92,11 @@ To put work aside, make a WIP commit.
   says so. A member other than the lead must never push.
 - The lead lands a task only when the user asks. In each repository of the
   task:
-  1. Run `git -C <worktree> rev-parse task/<task id>`. It must print the
+  1. Run `git -C '<worktree>' rev-parse task/<task id>`. It must print the
      last commit id that `review.md` names as reviewed. If not, give
      `reviewer` a new brief first.
-  2. Run `git -C <worktree> fetch`.
-  3. Run `git -C <worktree> push <remote> task/<task id>:<default branch>`.
+  2. Run `git -C '<worktree>' fetch`.
+  3. Run `git -C '<worktree>' push <remote> task/<task id>:<default branch>`.
      The remote accepts this push only as a fast-forward.
   4. If the push is refused, stop and ask the user. Never force the push.
 - The lead never switches branches, merges or fast-forwards in the main
@@ -107,10 +119,11 @@ Cleanup is a step of each task, not a later job. The lead does it when a
 task ends: after the work is landed, or when the user stops the task. Do
 steps 1 to 4 in each repository of the task. Then do step 5 one time.
 
-1. Make sure that the worktree is clean. `git status` must show no change.
-   Run `git fetch`, then
-   `git log --oneline <remote>/<default branch>..task/<task id>`. It
-   must print nothing: each commit is in `<remote>/<default branch>`. If it
+1. Make sure that the worktree is clean.
+   `git -C '<worktree>' status --porcelain` must print nothing. Run
+   `git -C '<worktree>' fetch`, then
+   `git -C '<worktree>' log --oneline <remote>/<default branch>..task/<task id>`.
+   It must print nothing: each commit is in `<remote>/<default branch>`. If it
    prints commits, stop and ask the user, unless the user said to drop
    them.
 2. Delete the task branch from inside the worktree. Run
@@ -118,10 +131,12 @@ steps 1 to 4 in each repository of the task. Then do step 5 one time.
    `git -C '<worktree>' branch -d task/<task id>`. `-d` refuses a branch
    that is not merged. If git refuses, stop and ask the user.
    Never use `git branch -D`.
-3. Run `git worktree remove '<worktree>'`. The `.codegraph/` index is an
-   ignored file, so it does not stop the removal. Do not stop a process
-   that you did not start. If the removal fails, ask the user.
-4. Run `git worktree prune` in the repository.
+3. If your shell is in the worktree, run `cd '<main checkout>'` first.
+   Then run `git -C '<main checkout>' worktree remove '<worktree>'`. The
+   `.codegraph/` index is an ignored file, so it does not stop the
+   removal. Do not stop a process that you did not start. If the removal
+   fails, ask the user.
+4. Run `git -C '<main checkout>' worktree prune`.
 5. Use absolute paths, because the folder where you start can have files
    with the same names. Put each path in single quotes, because the path
    of the work folder can have spaces.
@@ -137,7 +152,7 @@ steps 1 to 4 in each repository of the task. Then do step 5 one time.
 At the start of each new task, the lead looks for old tasks:
 
 1. List the task folders in `{{team.work_dir}}`.
-2. Run `git worktree list` in each repository of the new task. Find the
-   worktrees on a `task/*` branch.
+2. Run `git -C '<main checkout>' worktree list` for each repository of
+   the new task. Find the worktrees on a `task/*` branch.
 3. Report each task folder or worktree that has no open task.
 4. Clean it up only when the user says so.

@@ -10,6 +10,13 @@
   },
   "permissions": {
     "allow": [
+      "Bash(git diff:*)",
+      "Bash(git fetch:*)",
+      "Bash(git log:*)",
+      "Bash(git rev-parse:*)",
+      "Bash(git show:*)",
+      "Bash(git status:*)",
+      "Bash(git worktree list:*)",
       "Edit(/$WORK/*/*.md)",
       "Glob",
       "Grep",
@@ -21,7 +28,9 @@
     "deny": [
       "Agent",
       "Edit(/$WORK/**/CLAUDE.local.md)",
-      "Edit(/$WORK/**/CLAUDE.md)"
+      "Edit(/$WORK/**/CLAUDE.md)",
+      "ListAgents",
+      "SendMessage"
     ]
   }
 }

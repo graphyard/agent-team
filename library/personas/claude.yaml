@@ -3,7 +3,18 @@ provider: claude
 model: {name: sonnet, effort: medium}
 permission_mode: manual
 tools:
-  allow: [Read, Grep, Glob, Skill]
-  deny: [Agent]
+  allow:
+    - Read
+    - Grep
+    - Glob
+    - Skill
+    - "Bash(git status:*)"
+    - "Bash(git log:*)"
+    - "Bash(git diff:*)"
+    - "Bash(git show:*)"
+    - "Bash(git fetch:*)"
+    - "Bash(git rev-parse:*)"
+    - "Bash(git worktree list:*)"
+  deny: [Agent, SendMessage, ListAgents]
 prompt: |
   Use the `plain-english:simple-english` skill while you draft durable text.

@@ -1,7 +1,20 @@
 extends: claude
 tools:
-  allow: [Read, Grep, Glob, Skill, Edit, Write]
-  deny: []
+  allow:
+    - Read
+    - Grep
+    - Glob
+    - Skill
+    - Edit
+    - Write
+    - "Bash(git status:*)"
+    - "Bash(git log:*)"
+    - "Bash(git diff:*)"
+    - "Bash(git show:*)"
+    - "Bash(git fetch:*)"
+    - "Bash(git rev-parse:*)"
+    - "Bash(git worktree list:*)"
+  deny: [SendMessage, ListAgents]
 prompt: |
   You write the code for the tasks that the lead gives you.
 

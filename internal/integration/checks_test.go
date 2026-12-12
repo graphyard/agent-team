@@ -52,6 +52,7 @@ var (
 	errMCP         = errors.New("unexpected MCP servers")
 	errTE          = errors.New("tokeneconomizer did not work")
 	errCodegraph   = errors.New("codegraph does not run from the cache")
+	errClaudeMD    = errors.New("unexpected CLAUDE.md files")
 )
 
 // childEnv returns base without the variables that tie a child to a herdr
@@ -213,6 +214,24 @@ func checkMemory(raw json.RawMessage) error {
 	err := json.Unmarshal(raw, &paths)
 	if err != nil || len(paths) > 0 {
 		return fmt.Errorf("%w: memory_paths %s", errMemory, raw)
+	}
+	return nil
+}
+
+// checkClaudeMD returns an error that matches errClaudeMD when the answer of
+// a member, one path on each line, does not name the project file or names
+// the user file. A line counts when it equals the path after trimming
+// spaces and backticks.
+func checkClaudeMD(answer, project, user string) error {
+	var paths []string
+	for line := range strings.Lines(answer) {
+		paths = append(paths, strings.Trim(line, " \t\r\n`"))
+	}
+	if !slices.Contains(paths, project) {
+		return fmt.Errorf("%w: %s is not loaded; answer %q", errClaudeMD, project, answer)
+	}
+	if slices.Contains(paths, user) {
+		return fmt.Errorf("%w: the user file %s is loaded; update ADR 0010 and the README", errClaudeMD, user)
 	}
 	return nil
 }
@@ -721,5 +740,30 @@ func TestUserSkills(t *testing.T) {
 	got, err = userSkills(dir)
 	if err != nil || !slices.Equal(got, []string{"a", "b"}) {
 		t.Errorf("userSkills = %v, %v; want [a b]", got, err)
+	}
+}
+
+func TestCheckClaudeMD(t *testing.T) {
+	t.Parallel()
+	const project, user = "/p/CLAUDE.md", "/u/CLAUDE.md"
+	cases := []struct {
+		name, answer string
+		ok           bool
+	}{
+		{"project only", "/p/CLAUDE.md\n", true},
+		{"quoted", " `/p/CLAUDE.md` \r\n", true},
+		{"both", "/p/CLAUDE.md\n/u/CLAUDE.md\n", false},
+		{"user only", "/u/CLAUDE.md", false},
+		{caseEmpty, "", false},
+		{"prefix only", "/p/CLAUDE.md.bak\n", false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			err := checkClaudeMD(c.answer, project, user)
+			if c.ok != (err == nil) || (err != nil && !errors.Is(err, errClaudeMD)) {
+				t.Errorf("checkClaudeMD(%q) = %v, want ok %v", c.answer, err, c.ok)
+			}
+		})
 	}
 }
