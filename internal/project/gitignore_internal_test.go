@@ -227,7 +227,44 @@ func gitIgnores(t *testing.T, cases []ignoreCase) []bool {
 	return ignored
 }
 
-// ignoreTally counts the cases of one base form.
+// ignoreKey names one group of the oracle test.
+type ignoreKey struct{ name, base string }
+
+func (k ignoreKey) String() string { return fmt.Sprintf("%s %q", k.name, k.base) }
+
+// ignoreGroup is one group of cases that the oracle test must compare.
+type ignoreGroup struct {
+	key      ignoreKey
+	bothWays bool // bothWays tells that the group counts for direction (b).
+	cases    int
+}
+
+// ignoreGroups returns each group that the oracle test must compare. The list is
+// fixed and is not made from ignoreCases, so that a group that ignoreCases does
+// not build fails the test. A change of the forms or the decorations changes
+// this list too.
+func ignoreGroups() []ignoreGroup {
+	return []ignoreGroup{
+		{ignoreKey{SessionsDir, ""}, false, 1},
+		{ignoreKey{SessionsDir, "sessions/"}, true, 5200},
+		{ignoreKey{SessionsDir, "/sessions/"}, true, 5200},
+		{ignoreKey{SessionsDir, "sessions"}, false, 5200},
+		{ignoreKey{SessionsDir, "/sessions"}, false, 5200},
+		{ignoreKey{SessionsDir, "!sessions/"}, false, 5200},
+		{ignoreKey{SessionsDir, "**/sessions/"}, false, 5200},
+		{ignoreKey{SessionsDir, "sessions/*"}, false, 5200},
+		{ignoreKey{StateDir, ""}, false, 1},
+		{ignoreKey{StateDir, "state/"}, true, 5200},
+		{ignoreKey{StateDir, "/state/"}, true, 5200},
+		{ignoreKey{StateDir, "state"}, false, 5200},
+		{ignoreKey{StateDir, "/state"}, false, 5200},
+		{ignoreKey{StateDir, "!state/"}, false, 5200},
+		{ignoreKey{StateDir, "**/state/"}, false, 5200},
+		{ignoreKey{StateDir, "state/*"}, false, 5200},
+	}
+}
+
+// ignoreTally counts the cases of one group.
 type ignoreTally struct {
 	compared        int // compared is the number of cases.
 	ignored         int // ignored is the number that git ignores.
@@ -268,29 +305,44 @@ func compareIgnores(t *testing.T, cases []ignoreCase, ignored []bool, index []in
 
 // missingIgnores agrees with git check-ignore on each variant of an entry.
 //
+// Each group of ignoreGroups is one parallel subtest, with its cases in a loop.
+// The owner accepted this on 2026-12-12 as an exception to the rule that each
+// case is a subtest.
+//
 //nolint:tparallel // The group "cases" is not parallel: the counts are read after it returns.
 func TestMissingIgnoresAgreesWithGit(t *testing.T) {
 	t.Parallel()
 	cases := slices.Concat(ignoreCases(SessionsDir), ignoreCases(StateDir))
 	ignored := gitIgnores(t, cases)
 
-	// Each name and base form is one subtest.
-	groups := map[string][]int{}
+	groups := map[ignoreKey][]int{}
 	for i, c := range cases {
-		key := fmt.Sprintf("%s %q", c.name, c.base)
+		key := ignoreKey{c.name, c.base}
 		groups[key] = append(groups[key], i)
 	}
-	keys := slices.Sorted(maps.Keys(groups))
-	tallies := make([]ignoreTally, len(keys))
+	want := ignoreGroups()
+	extra := maps.Clone(groups)
+	for _, g := range want {
+		delete(extra, g.key)
+		if got := len(groups[g.key]); got != g.cases {
+			t.Errorf("group %s: %d cases, want %d", g.key, got, g.cases)
+		}
+	}
+	for key, index := range extra {
+		t.Errorf("group %s: %d cases, but the group is not in ignoreGroups", key, len(index))
+	}
+
+	tallies := make([]ignoreTally, len(want))
 	// The group returns after its parallel subtests end.
 	t.Run("cases", func(t *testing.T) {
-		for n, key := range keys {
-			t.Run(key, func(t *testing.T) {
+		for n, g := range want {
+			t.Run(g.key.String(), func(t *testing.T) {
 				t.Parallel()
-				tally := compareIgnores(t, cases, ignored, groups[key])
-				// The totals can hide a form that git never ignores.
-				if tally.bothWays > 0 && tally.bothWaysIgnored == 0 {
-					t.Errorf("git ignores none of the %d cases of this counted form", tally.bothWays)
+				tally := compareIgnores(t, cases, ignored, groups[g.key])
+				// The totals can hide a form that git never ignores. The count
+				// is also 0 when no case was compared in direction (b).
+				if g.bothWays && tally.bothWaysIgnored == 0 {
+					t.Errorf("group %s: %d cases in direction (b), git ignores none", g.key, tally.bothWays)
 				}
 				tallies[n] = tally
 			})
