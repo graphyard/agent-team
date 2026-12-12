@@ -329,7 +329,7 @@ or need no change (D7).
 | Register ID | Rules or files | Used in this task | Evidence: a quote, or why not used | Backlog row and part | Runs that count |
 |---|---|---|---|---|---|
 | I-1 | `personas/adversarial-reviewer.yaml` | yes, verdicts 1 to 6 | `findings.md`: "V2-1 \| `verdict-2.md`, tip `d488784` (verdict: no merge)" | part (1) of "Move the review rules of the first dogfood run into the core library" | 1 |
-| I-2 | `personas/reviewer-rubric.yaml`: the rubric and the rounds | yes, review rounds 1 to 3 | `findings.md`: "R1-1 \| `review.md` round 1, tip `25e55cf`" | part (2) of the same row | 1 |
+| I-2 | `personas/reviewer-rubric.yaml` and `personas/adversarial-reviewer.yaml`: the rubric and the rounds | yes, review rounds 1 to 3 | `findings.md`: "R1-1 \| `review.md` round 1, tip `25e55cf`" | part (2) of the same row | 1 |
 | I-3 | lead rules 1 to 7 | yes | `findings.md`: "IDs `O-<n>` are owner decisions" and the columns "ID, Source, Rank, Requirement, Evidence, Change needed, Status, Closed by" | part (3) of the same row | 1 |
 | I-4 | `personas/developer-done.yaml` | not used | Added after this task (D24) | part (4) of the same row | 0 |
 | I-5 | `fragments/commit-messages.md`, `personas/claude-commits.yaml` | not used | Added after the developer added a trailer (D4, O-6) | part (5) of the same row | 0 |

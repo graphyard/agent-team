@@ -353,7 +353,7 @@ Added after the decisions of the user.
 | ID | `I-<number>`, never reused |
 | Change | what changes, in one sentence |
 | Origin | the run record and the note that proposed it |
-| Destination | `project` or `core` |
+| Destination | `project`, `core` or `unsure` (section 8.1) |
 | Files | the files in `.agent-team/` that hold it, or the backlog row |
 | Status | see below |
 | Runs | for each run: the run record and what it showed |

@@ -92,7 +92,8 @@ prompt: |
      d. `make mdlint` and `agent-team validate` pass.
      e. You know of no error in the diff. If you find one, brief a fix
         before you land.
-     For a branch of `process-steward`, items a and b are these instead:
+     For a branch of `process-steward`, items a and b are these instead,
+     and item f is added:
      a. The diff touches only Markdown and YAML files in `.agent-team/` and
         `docs/80-development/40-backlog.md`.
      b. Each change of a persona, fragment, team, template or backlog row
