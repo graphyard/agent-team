@@ -206,7 +206,8 @@ for a run in auto mode.
 ## 7. The run record
 
 The steward writes one committed run record for each task:
-`.agent-team/feedback/runs/<date>-<task id>.md`. It has these sections:
+`.agent-team/feedback/runs/<task id>.md`. Task IDs start with the date. It
+has these sections:
 
 1. **Task:** the task ID, the commits that landed, and the dates.
 2. **Measures:** the measures that the files give (section 7.1).
@@ -429,8 +430,8 @@ rounds, 6 verdicts) and each observation D1 to D28 with its evidence. Each
 observation that is not a backlog row and not one of the items below
 becomes a `proposed` row.
 
-The register starts with the changes of that run, each in `trial` with one
-run:
+The register starts with the changes of that run, each in `trial`. A row
+counts this run only when the run used it (section 8.2):
 
 - the `adversarial-reviewer` persona;
 - the ranking rubric and the review rounds;

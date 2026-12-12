@@ -27,7 +27,7 @@
 |---|---|---|
 | Fix briefs | 11 | the run report |
 | Review rounds | 3 | the run report |
-| Verdicts | 6 (1 merge, 2 no merge, 3 merge, 4 to 6 no merge) | the run report |
+| Verdicts | 6: verdict 1 merge, verdict 2 no merge, verdict 3 merge, verdicts 4 to 6 no merge | the run report |
 | P0 findings | 0 | findings.md |
 | P1 findings | 7: review 3 (R1-1, R2-1, R2-2), verdict 3 (V2-1, V4-1, V5-1), owner 1 (O-6). V6-1: P1 by the verdict, P2 by the owner. | findings.md |
 | Findings that a developer check should have found | not counted: the run had no definition of done. The run report maps them in D24. | the run report |
@@ -317,11 +317,12 @@ error lands" as its pass condition.
 
 | Register ID | Change | Destination | From note | Recommendation |
 |---|---|---|---|---|
-| I-1 to I-7 | The changes of the first content (design section 10) | project | D4, D11, D14, D17, D20, D24, D26 to D28 | In trial since this run. |
+| I-1 to I-7, I-9 | The changes of the first content (design section 10); I-9 splits the lead rules 9 to 12 from I-3 | project | D4, D11, D14, D20, D24, D26 to D28 | In trial since this run. |
 | I-8 | In a fix round, run `/simplify` on the diff of the fix only, not on the whole branch | project | D19 | Try it in the next run that has a fix round. |
+| I-10 | Keep the probes of the adversarial reviewer out of the task folder, or add a cleanup step for `probes-*/`: the cleanup removes files one by one and cannot remove a subfolder | project | D12 | Decide before the next run with a verdict. |
 
 The other observations are backlog rows already (S2, S3 and follow-ups),
-or need no change (D7, D12).
+or need no change (D7).
 
 ## 6. Trial evidence
 
@@ -330,10 +331,11 @@ or need no change (D7, D12).
 | I-1 | yes, verdicts 1 to 6 | Each verdict found what three review rounds missed, with probes (D11, D16) | 1 |
 | I-2 | yes | Rounds and IDs worked; ranking test gaps as P1 kept the loop going (D20) | 1 |
 | I-3 | yes, rules 1 to 8 | The register and the stop on the same kind worked; the limits needed exceptions (D13) | 1 |
-| I-4 | no | Added after this task (D24) | 0 |
-| I-5 | no | Added after the developer added a trailer (D4) | 0 |
-| I-6 | yes, at the last cleanup | `cd` to the work folder first avoided the prompt (D26) | 1 |
-| I-7 | yes, two docs tasks | A lead check landed two rows with errors, then a fix (D27, D28) | 1 |
+| I-9 | not used | Lead rules 9 to 12 were added after this task (D24) | 0 |
+| I-4 | not used | Added after this task (D24) | 0 |
+| I-5 | not used | Added after the developer added a trailer (D4) | 0 |
+| I-6 | yes, at the cleanups of the two later tasks | The first `rmdir` hit the prompt (D26). Then the user told the lead to run `cd` first. At the cleanup of the third task, the lead reported: "I ran cd to the team work folder first." No prompt came. | 1 |
+| I-7 | yes, two docs tasks | A lead check landed two rows with errors, then a fix (D27, D28). Item e (no known error lands) was not used: it came from D28. | 1 |
 
 No row has two runs that count.
 
@@ -341,5 +343,6 @@ No row has two runs that count.
 
 | Item | Decision | Date | Action |
 |---|---|---|---|
-| I-1 to I-7 | trial (design section 10, approved) | 2026-12-12 | committed in `.agent-team/` |
+| I-1 to I-7, I-9 | trial (design section 10, approved) | 2026-12-12 | committed in `.agent-team/` |
 | I-8 | proposed: waits for the user | — | — |
+| I-10 | proposed: waits for the user | — | — |
