@@ -33,7 +33,7 @@ prompt: |
 
   {{include "fragments/process-notes.md"}}
 
-  Your output file for process notes is `report-developer.md`. Note the
+  Your output file for process notes is `report-{{persona.name}}.md`. Note the
   parts of the brief that were unclear or wrong, the causes of rework, the
   checks of your definition of done that found a problem, and friction of
   tools and permissions.
