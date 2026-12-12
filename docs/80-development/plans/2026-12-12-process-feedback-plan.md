@@ -358,3 +358,17 @@ of `proposed` rows of step 2.
 git add .agent-team docs/80-development/40-backlog.md docs/80-development/50-process-feedback.md
 git commit -m "Add the first run record and the improvements register"
 ```
+
+## Deviations
+
+The result differs from this plan in these points.
+
+- The register has rows I-1 to I-12. Rows I-1 to I-7, I-9 and I-11 are
+  `trial`. Rows I-8, I-10 and I-12 are `proposed`. I-3 covers lead rules
+  1 to 7 only; rules 9 to 12 are I-9, and the test scaffolding rule is
+  I-11.
+- The deny list of `process-steward` has no `AskUserQuestion` rule. The
+  build refuses it as an unknown tool. A backlog row tracks the fix, and
+  the owner approved the interim on 2026-12-12.
+- Section 6 of each run record has a trace table, and item f of lead
+  rule 14 checks it.

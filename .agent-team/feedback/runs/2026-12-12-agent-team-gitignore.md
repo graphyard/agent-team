@@ -11,9 +11,9 @@
 - Goal: write `.agent-team/.gitignore` for `sessions/` and `state/` from
   `lock`, `update` and `build`.
 - Outcome: landed
-- Commits: 16 commits on `task/2026-12-12-agent-team-gitignore`, landed
-  in the scratch clone as `522e0df`, and on `main` as `5f7fc44` after a
-  rebase. Two follow-up tasks added and corrected four backlog rows
+- Commits: `e7f0f83`..`522e0df` (14) on
+  `task/2026-12-12-agent-team-gitignore`, landed on the dogfood origin as
+  `522e0df`, and on `main` as `5e05e04`..`5f7fc44` after a rebase. Two follow-up tasks added and corrected four backlog rows
   (`a6895f1`, `6f75cc1` on `main`).
 - Members: lead (opus), developer (sonnet), reviewer (sonnet),
   adversarial-reviewer (opus, project persona). Auto mode, by a project
