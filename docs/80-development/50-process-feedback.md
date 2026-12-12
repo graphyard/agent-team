@@ -1,6 +1,6 @@
 # Process feedback
 
-> **Status:** Designed.
+> **Status:** Implemented.
 
 This page describes how the team that develops agent-team captures feedback
 about its own way of working, and how that feedback becomes improvements:
