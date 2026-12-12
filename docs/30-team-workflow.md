@@ -32,8 +32,10 @@ Goals:
 Non-goals:
 
 - Messages between members. Until members can send messages to each
-  other, the user or herdr passes each brief. The files in the work folder do not depend on how a
-  brief arrives.
+  other, the user or herdr passes each brief. Each core member denies
+  `SendMessage` and `ListAgents`, so a member cannot send a message to
+  another Claude session (section 7). The files in the work folder do not
+  depend on how a brief arrives.
 - A command that creates tasks or worktrees. The lead does this with `git`.
 - Two runs of the same team at the same time, in one project or in two.
   The name of the herdr core (`HC_SESSION`) and the separation of the work
@@ -68,7 +70,8 @@ the owner chose A:
   file writes against `Edit` rules only, and an `Edit` rule covers `Write`
   ([permissions](https://code.claude.com/docs/en/permissions#read-and-edit)).
 - B. Keep the deny; the lead puts each brief in a message. Rejected:
-  members cannot send messages to each other.
+  members cannot send messages to each other. The deny rules of section 7
+  enforce this.
 - C. Keep the deny; the lead writes files with `Bash`. Rejected: the user
   approves each brief.
 
@@ -215,10 +218,19 @@ provider-neutral.
   branch name in each repo. Members do not create or remove worktrees. A
   member works only in the worktrees of its brief, never in the main
   checkout of a repo. One member at a time writes in a worktree. A member
-  runs each command of the task in its worktree (`cd <worktree>` first,
-  or `git -C <worktree>`), because tests, `/simplify` and `git commit` act
-  on the current folder, and each member starts in its `workdir`.
+  other than the lead runs each command of the task in its worktree: it
+  runs `cd '<worktree>'` as a command of its own, then git without `-C`.
+  Tests, `/simplify` and `git commit` act on the current folder, each
+  member starts in its `workdir`, and the allow rules of the read-only git
+  commands match only this form (section 7). The lead does not `cd` into a
+  worktree, because it removes the worktree at cleanup; it names the folder
+  in each git command with `git -C '<folder>'`. Each path in a command is
+  in single quotes, because the work root can have spaces.
 - **Repo context.** The rules of the home project load for each member.
+  The user `CLAUDE.md` does not load (Claude Code 2.1.345 with
+  `--setting-sources project,local`,
+  [ADR 0010](90-decisions/0010-team-workflow.md)), so a rule that the team
+  must follow goes in the `CLAUDE.md` of the project.
   Before it works in a worktree, a member reads the `CLAUDE.md` and the
   `.claude/rules/` of that worktree, because they do not load by
   themselves. In a worktree of another repo, it follows the rules of that
@@ -229,17 +241,20 @@ provider-neutral.
   `git stash`. Make a WIP commit to put work aside.
 - **Commits.** One logical change in each commit, in plain English. Check
   the staged diff for secrets (rule 2). Do not use `--no-verify`. Do not
-  amend or rebase a commit that is pushed.
+  amend or rebase a commit that is pushed. Commit only after the checks of
+  the repo pass, and quote their output in the report. A brief does not set
+  commit trailers or attribution lines; each member follows the rules of
+  the repo for them.
 - **History.** Rebase onto `<remote>/<default branch>`. Do not make merge
   commits. Resolve a rebase conflict only inside the scope of the brief;
   else stop and report.
 - **Push and merge.** A member commits when its brief says so. A member
   other than the lead never pushes. The lead lands a task only when the
   user asks: in each repo, it checks that
-  `git -C <worktree> rev-parse task/<task id>` prints the last commit that
-  `review.md` names as reviewed (else a new review brief first), then runs
-  `git -C <worktree> fetch`, then
-  `git -C <worktree> push <remote> task/<task id>:<default branch>`, a
+  `git -C '<worktree>' rev-parse task/<task id>` prints the last commit
+  that `review.md` names as reviewed (else a new review brief first), then
+  runs `git -C '<worktree>' fetch`, then
+  `git -C '<worktree>' push <remote> task/<task id>:<default branch>`, a
   fast-forward only. If the push is refused, the lead asks the user and
   never forces it. The lead never switches branches, merges or
   fast-forwards in the main checkout. For a task across repos, the lead
@@ -302,11 +317,16 @@ worktrees.
 Cleanup is a step of the workflow of the lead (section 7). It runs when a
 task ends: after the work is landed, or when the user stops the task.
 
-1. In each repo of the task, the lead checks the worktree: `git status`
-   shows no change, and after a `git fetch`,
-   `git log --oneline <remote>/<default branch>..task/<task id>` prints
-   nothing. If it prints commits, the lead stops and asks the user, unless
-   the user said to drop them.
+Each command names its folder with `git -C`, because the lead does not
+`cd` into a worktree: a shell whose folder is removed fails the next
+command (checked with git on 2026-12-11).
+
+1. In each repo of the task, the lead checks the worktree:
+   `git -C '<worktree>' status --porcelain` prints nothing, and after
+   `git -C '<worktree>' fetch`,
+   `git -C '<worktree>' log --oneline <remote>/<default branch>..task/<task id>`
+   prints nothing. If it prints commits, the lead stops and asks the user,
+   unless the user said to drop them.
 2. It deletes the branch from inside the worktree:
    `git -C '<worktree>' switch --detach <remote>/<default branch>`, then
    `git -C '<worktree>' branch -d task/<task id>`. The branch has no
@@ -315,11 +335,13 @@ task ends: after the work is landed, or when the user stops the task.
    lead does not update when it lands, does not matter. `-d` refuses a
    branch that is not merged; then the lead stops and asks the user. It
    never uses `-D`.
-3. It removes the worktree with `git worktree remove '<worktree>'`. The
+3. If its shell is in the worktree, it runs `cd '<main checkout>'`
+   first. It removes the worktree with
+   `git -C '<main checkout>' worktree remove '<worktree>'`. The
    index in `.codegraph/` is an ignored file, so it does not stop the
    removal. The lead does not stop a process that it did not start (the
    code search fragment). If the removal fails, the lead asks the user.
-4. It runs `git worktree prune` in the repo.
+4. It runs `git -C '<main checkout>' worktree prune`.
 5. It lists the task folder with `ls -A`, so that it also sees files whose
    names start with `.`, removes each file by its name with
    `rm -f` (operating rule 1 allows `rm -f` on literal file names, not a
@@ -332,7 +354,8 @@ task ends: after the work is landed, or when the user stops the task.
    it and asks the user.
 
 At the start of each new task, the lead lists the task folders in the work
-root and the `task/*` worktrees of each repo it uses (`git worktree list`).
+root and the `task/*` worktrees of each repo it uses
+(`git -C '<main checkout>' worktree list`).
 It reports each one that has no open task, and cleans it up only when the
 user says so.
 
@@ -345,32 +368,50 @@ user says so.
   Claude Code 2.1.326 or later). The work root is outside each repo, so it
   is not covered. Lists replace, so a persona that sets its own `add_dirs`
   must keep this entry.
+- Each core member allows the read-only git commands
+  `Bash(git status:*)`, `Bash(git log:*)`, `Bash(git diff:*)`,
+  `Bash(git show:*)`, `Bash(git fetch:*)`, `Bash(git rev-parse:*)` and
+  `Bash(git worktree list:*)`, and denies `SendMessage` and `ListAgents`.
+  `claude`, `lead`, `developer` and `reviewer` each list these rules,
+  because lists replace. Each other `Bash` command asks the user in the
+  `manual` mode of `claude`. A prefix rule does not match
+  `git -C '<folder>' status` or `cd '<folder>' && git status`, so these
+  forms ask too; a `git status` after a separate `cd` into an added folder
+  does not (Claude Code 2.1.345, checked on 2026-12-11). A rule such as
+  `Bash(git -C * status:*)` is not used, because `*` also matches
+  `git -C x push origin status`. Without the deny, each member has
+  `SendMessage` and `ListAgents` and can send a message to any Claude
+  session on the machine (checked with Claude Code 2.1.345); the deny
+  stays until the broker sends the messages.
 - `lead` gives its own tool lists: allow `Read`, `Grep`, `Glob`, `Skill`,
   and the one rule `Edit(/{{team.work_dir}}/*/*.md)`, for the
   Markdown files at the top of each task folder; deny `Agent`,
   `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
   `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)`. A file in
   `worktrees/` is not covered, so an edit there asks the user. Each other
-  edit and each `Bash` command asks the user. Its prompt gives the
+  edit and each `Bash` command other than the read-only git commands asks
+  the user. Its prompt gives the
   delegation workflow:
   1. Create the task folder and the worktrees, and write a brief for each
      member: the goal, the acceptance criteria, the limits and the
      worktrees.
   2. Give each brief to `developer` or `reviewer`. Until members can send
      messages to each other, the lead tells the user the path of each
-     brief and the member it is for, and the user passes it on.
-     *(Builder call.)*
+     brief and the member it is for, and the user passes it on. The deny
+     of `SendMessage` and `ListAgents` enforces this. *(Builder call.)*
   3. Check each report against its brief. Give a new brief until
      `review.md` has no open defect.
   4. Report to the user, and land the work only when the user asks. First
-     check that `git rev-parse task/<task id>` prints the last commit that
-     `review.md` names as reviewed; if not, send a new review brief. Then
+     check that `git -C '<worktree>' rev-parse task/<task id>` prints the
+     last commit that `review.md` names as reviewed; if not, send a new review brief. Then
      push `task/<task id>` to `<default branch>` of the remote (section 6).
      Do not merge or fast-forward in the main checkout.
   5. Clean up the task (section 6.2).
 
-  The prompt also says: do not write code, and do not accept an edit
-  outside the work root. This rule is about the `Edit` and `Write` tools
+  The prompt also says: do not write code, do not accept an edit
+  outside the work root, and write literal paths in commands, not shell
+  variables, because Claude Code asks the user for a command with a
+  variable. This rule is about the `Edit` and `Write` tools
   and changes to code; the git and code search steps of the workflow
   (`git worktree add`, the copy of `.codegraph/`, `codegraph sync`) are
   allowed.
@@ -378,7 +419,8 @@ user says so.
   lead, so that it can write `review.md` but not change a worktree. Its
   other lists stay as in `claude`. Neither persona lists a bare `Write`,
   because it has no path limit.
-- `developer` does not change: it allows `Write` and `Edit` already.
+- `developer` allows `Write` and `Edit` already. It gets only the git and
+  message rules above.
 - The deny rules `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
   `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)` keep the lead and the
   reviewer from writing these files in a task folder: the allow rule
@@ -401,7 +443,12 @@ not load from an added folder.
 A folder that `--add-dir` gives needs trust, so the work root goes into the
 `trust_paths` of the manifest. The launch wrapper creates the work root
 before the agent starts, so it exists when the trust is given.
-*(Builder call.)*
+*(Builder call.)* Claude Code saves the answer to the trust prompt of the
+project folder, but not the answer to the prompt of an `--add-dir` folder:
+that answer holds for the session only, so each member asks again at each
+launch (Claude Code 2.1.345, live run of 2026-12-11). So the work root in
+`trust_paths` cannot be accepted ahead of time; the user, or later the
+orchestrator, answers the prompt at each launch.
 
 An absolute path in an `Edit` rule starts with `//`, for example
 `Edit(//tmp/scratch.txt)`; a single `/` anchors at the settings source.
@@ -415,7 +462,11 @@ The rules use gitignore patterns: `*` stays inside one path segment and
 worktree.
 The docs say that an `Edit(*)` allow rule pre-approves the tool only in the
 working folders; they do not say the same for a rule with a longer path. The
-work root comes in with `--add-dir` in any case. The build fills variables
+work root comes in with `--add-dir` in any case. A check with Claude Code
+2.1.345 (`-p`, in the `default` and the `manual` mode, 2026-12-11) shows
+that the rule lets `Write` create a Markdown file at the top of a task
+folder in an `--add-dir` folder without a question, also with a space or
+`)` in the path, and that it does not cover a file in `worktrees/`. The build fills variables
 in the whole persona, tool rules and `add_dirs` included, and
 checks only the name part of a tool rule. Only the variable
 `team.work_dir` is new; a test proves it in a tool rule and in `add_dirs`.

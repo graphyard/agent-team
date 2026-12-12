@@ -3,12 +3,13 @@
 - Status: Accepted
 - Date: 2026-12-11
 - Amends: [ADR 0001](0001-claude-isolation-for-team-members.md) (the
-  launch environment: the `CLAUDE.md` files of added folders),
+  launch environment: the `CLAUDE.md` files of added folders, the user
+  `CLAUDE.md`),
   [ADR 0002](0002-core-tools.md) (the reserved env variables),
   [ADR 0007](0007-core-developer-persona.md) (the git step of the coding
-  workflow, the tool lists of `lead` and `reviewer`),
+  workflow, the tool lists of the core personas),
   [ADR 0008](0008-provider-neutral-base-persona.md) (the content of
-  `base`, the tool lists of `lead` and `reviewer`)
+  `base`, the tool lists of the core personas)
 
 ## Decision
 
@@ -85,6 +86,27 @@ together on a task. The design is in the
   cleanup) are in `git-workflow.md` only. Step 6 of
   `fragments/claude-coding.md` (commits, pushes and linear history) moves
   there.
+- Each core member (`claude`, `lead`, `developer`, `reviewer`) denies
+  `SendMessage` and `ListAgents` until the broker sends the messages, so
+  a member cannot send a message to another Claude session. Each core
+  member allows the read-only git commands `Bash(git status:*)`,
+  `Bash(git log:*)`, `Bash(git diff:*)`, `Bash(git show:*)`,
+  `Bash(git fetch:*)`, `Bash(git rev-parse:*)` and
+  `Bash(git worktree list:*)`. Each other `Bash` command asks the user in
+  the `manual` mode. A member other than the lead runs `cd '<worktree>'`
+  as a command of its own and then git without `-C`, the form that these
+  rules match. The lead does not `cd` into a worktree and uses
+  `git -C '<folder>'` in each git command, which asks the user. The lead
+  writes literal paths in commands, not shell variables.
+- A brief does not set commit trailers or attribution lines; each member
+  follows the rules of the repository for them. A member commits only
+  after the checks of the repository pass, and quotes their output in its
+  report.
+- Members do not load the user `CLAUDE.md`. ADR 0001 says that they do,
+  but Claude Code 2.1.345 with `--setting-sources project,local` does not
+  load it. The owner accepted this on 2026-12-11: a rule that the team
+  must follow goes in the `CLAUDE.md` of the project. A live test checks
+  which `CLAUDE.md` files a member loads.
 - `fragments/codegraph.md` gets the rules for worktrees: `projectPath` is
   the worktree, the lead copies `.codegraph/` of the main checkout into a
   new worktree and runs `codegraph sync <worktree>`, and a member runs
@@ -100,9 +122,10 @@ These are the changes of the generated output:
   `env` that sets this variable fails the build, as for
   `DISABLE_AUTOUPDATER` and `CLAUDE_CODE_DISABLE_AUTO_MEMORY`.
 - `trust_paths` in `manifest.json` holds the work root.
-- Each core member gets `--add-dir <work root>`, the new prompt text, and
-  for `lead` and `reviewer` the `Edit(//<work root>/*/*.md)` rule in
-  `--allowed-tools` and in `settings.json`, and the
+- Each core member gets `--add-dir <work root>`, the new prompt text, the
+  seven read-only git rules in `--allowed-tools` and in `settings.json`,
+  and the `SendMessage` and `ListAgents` deny rules. `lead` and `reviewer`
+  also get the `Edit(//<work root>/*/*.md)` rule, and the
   `Edit(//<work root>/**/CLAUDE.md)` and
   `Edit(//<work root>/**/CLAUDE.local.md)` deny rules.
 
@@ -121,6 +144,12 @@ These are the changes of the generated output:
   new CLI work that belongs with S2.
 - A work folder in the repository. Each repository then has to ignore it,
   and a task across repositories has no one place.
+- Members keep `SendMessage` with a prompt rule that limits the messages
+  to the team. A prompt rule has no limit outside the prompt, and the
+  target can be any Claude session on the machine.
+- Restore the user `CLAUDE.md`, for example with
+  `--setting-sources user,project,local`. That loads the user settings,
+  plugins and skills too, which ADR 0001 excludes.
 
 ## Rationale
 
@@ -131,7 +160,26 @@ The checks of Claude Code on 2026-12-11 (Claude Code 2.1.345 and its
 - Claude Code asks to trust a folder of `--add-dir` that the workspace
   trust does not cover (2.1.326 or later). The work root is outside each
   repository, so it goes into `trust_paths`, and the launch script creates
-  it first.
+  it first. The live run of 2026-12-11 showed that the answer holds for
+  the session only: Claude Code saves the answer for the project folder,
+  but each member asks again about the work root at each launch. So the
+  prompt cannot be accepted ahead of time; it is answered at each launch.
+- An `Edit(//<work root>/*/*.md)` allow rule lets `Write` create a brief in
+  an `--add-dir` folder without a question, in the `default` and the
+  `manual` mode, also with a space in the path, and it does not cover a
+  file in `worktrees/` (`-p` check).
+- Without a deny, a member has `SendMessage` and `ListAgents`, and in the
+  live run the reviewer sent its findings to the lead by message. The
+  deny removes the tools.
+- With `--setting-sources project,local`, a member does not load the user
+  `CLAUDE.md`; without the flag it does.
+- A `Bash(git status:*)` rule matches `git status` in the current folder,
+  also after a separate `cd` into an added folder. It does not match
+  `git -C '<folder>' status`, and Claude Code asks for
+  `cd '<folder>' && git status`. `Bash(git -C * status:*)` is rejected, because `*` also
+  matches `git -C x push origin status`.
+- A shell whose folder is removed fails the next command, so the lead
+  does not `cd` into a worktree that it removes.
 - Claude Code matches file writes against `Edit(...)` rules only. An
   `Edit` rule covers `Write` and `NotebookEdit`, and a `Write(path)` rule
   does not match. So one `Edit` rule is enough.

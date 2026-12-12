@@ -320,6 +320,9 @@ and adds the Claude settings and tool lists ([ADR 0008](90-decisions/0008-provid
 `lead`, `developer` and `reviewer` extend `claude`. `developer` also
 includes the coding workflow (`fragments/claude-coding.md`) and has its own
 tool lists ([ADR 0007](90-decisions/0007-core-developer-persona.md)).
+Each core persona allows the read-only git commands (`Bash(git status:*)`
+and six more) and denies `SendMessage` and `ListAgents`; each lists these
+rules, because lists replace.
 `lead` and `reviewer` allow the `claude` tools and one more rule,
 `Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
 each task folder, and deny `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
@@ -833,8 +836,11 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 - `trust_paths`: the working folders each member needs trusted, and the work
   root of the team when it is not empty, because `--add-dir` asks for trust
   for a folder outside the workspace trust. The list is sorted, without
-  repeats. The orchestrator uses this to answer or pre-accept Claude's trust
-  prompt.
+  repeats. The orchestrator uses this to answer Claude's trust prompt.
+  Claude Code saves the answer for the project folder, but the answer for
+  an `--add-dir` folder holds for the session only, so the prompt for the
+  work root comes back at each launch and cannot be accepted ahead of time
+  (Claude Code 2.1.345, 2026-12-11).
 
 ## 10. Commands
 
@@ -921,6 +927,12 @@ its own `go test` run after the other tests. Tests that run at the same time
   one minute until no process has that `TOKENECONOMIZER_HOME`. If they do
   not end, the isolation test keeps its folder, and the team core test,
   whose state folder is in its temporary project, fails.
+- A `CLAUDE.md` test, skipped when `claude` is missing or the user has no
+  `CLAUDE.md` in the Claude config folder. It starts the same member with
+  the model haiku in a new folder that holds a `CLAUDE.md`, and asks it for
+  the path of each `CLAUDE.md` file in its context. The answer must name
+  the file of the folder and must not name the user `CLAUDE.md`
+  ([ADR 0010](90-decisions/0010-team-workflow.md)). It costs one model call.
 - The live tests lock the embedded core, so they fetch the real sources at
   their `tested` versions and need the network. The isolation test checks
   that the codegraph MCP server is connected, runs from the cache, and gets

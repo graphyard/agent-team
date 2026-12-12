@@ -352,7 +352,11 @@ func checkEffective(t *testing.T, dir string) {
 	if !slices.Equal(eff.Capabilities, want) {
 		t.Errorf("effective capabilities = %v, want %v", eff.Capabilities, want)
 	}
-	want = []string{"Glob", "Grep", "Read", "Skill", "mcp__codegraph__codegraph_explore", "mcp__graph__explore"}
+	want = []string{
+		"Bash(git diff:*)", "Bash(git fetch:*)", "Bash(git log:*)", "Bash(git rev-parse:*)", "Bash(git show:*)",
+		"Bash(git status:*)", "Bash(git worktree list:*)",
+		"Glob", "Grep", "Read", "Skill", "mcp__codegraph__codegraph_explore", "mcp__graph__explore",
+	}
 	if !slices.Equal(eff.Tools.Allow, want) {
 		t.Errorf("effective allow = %v, want %v", eff.Tools.Allow, want)
 	}

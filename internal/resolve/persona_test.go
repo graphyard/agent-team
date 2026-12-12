@@ -38,8 +38,9 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 		{
 			developer, "core:personas/developer", model("sonnet", "medium"),
 			map[string]any{
-				keyAllow: []any{toolRead, toolGrep, toolGlob, toolSkill, toolEdit, toolWrite},
-				keyDeny:  []any{},
+				keyAllow: anys(slices.Concat(
+					[]string{toolRead, toolGrep, toolGlob, toolSkill, toolEdit, toolWrite}, readGit())...),
+				keyDeny: anys(toolSendMessage, toolListAgents),
 			},
 			claudeOf(t, f, developer, "default") + "\n\n" + developerText + "\n\n" +
 				fragment(t, codingFragment) + "\n",
@@ -99,9 +100,27 @@ func claudeLocalRule(team *resolve.Team) string {
 // [claudeLocalRule].
 func workTools(team *resolve.Team) map[string]any {
 	return map[string]any{
-		keyAllow: []any{toolRead, toolGrep, toolGlob, toolSkill, workRule(team)},
-		keyDeny:  []any{toolAgent, claudeRule(team), claudeLocalRule(team)},
+		keyAllow: anys(slices.Concat([]string{toolRead, toolGrep, toolGlob, toolSkill, workRule(team)}, readGit())...),
+		keyDeny:  anys(toolAgent, toolSendMessage, toolListAgents, claudeRule(team), claudeLocalRule(team)),
 	}
+}
+
+// readGit returns the read-only git rules that each core member allows, in
+// the order of the persona files.
+func readGit() []string {
+	return []string{
+		"Bash(git status:*)", "Bash(git log:*)", "Bash(git diff:*)", "Bash(git show:*)",
+		"Bash(git fetch:*)", "Bash(git rev-parse:*)", "Bash(git worktree list:*)",
+	}
+}
+
+// anys returns rules as a list of the persona format.
+func anys(rules ...string) []any {
+	out := make([]any, 0, len(rules))
+	for _, r := range rules {
+		out = append(out, r)
+	}
+	return out
 }
 
 func TestCorePersonaTools(t *testing.T) {
@@ -112,26 +131,46 @@ func TestCorePersonaTools(t *testing.T) {
 		t.Fatalf("rule %q does not start with Edit(//", workRule(team))
 	}
 	const explore = "mcp__codegraph__codegraph_explore"
+	// Each core member reads git without a question and cannot message
+	// another session.
+	sorted := func(rules ...string) []string {
+		out := slices.Concat(rules, readGit())
+		slices.Sort(out)
+		return out
+	}
+	solo := build(t, newFixture(t, map[string]string{
+		soloPersona: "extends: core:personas/claude\n", teamTFile: soloTeamBody,
+	}), teamT, "")
 	tests := []struct {
 		member      string
+		team        *resolve.Team
 		allow, deny []string
 	}{
 		{
-			lead,
-			[]string{workRule(team), toolGlob, toolGrep, toolRead, toolSkill, explore},
-			[]string{toolAgent, claudeLocalRule(team), claudeRule(team)},
+			lead, team,
+			sorted(workRule(team), toolGlob, toolGrep, toolRead, toolSkill, explore),
+			[]string{toolAgent, claudeLocalRule(team), claudeRule(team), toolListAgents, toolSendMessage},
 		},
 		{
-			reviewer,
-			[]string{workRule(team), toolGlob, toolGrep, toolRead, toolSkill, explore},
-			[]string{toolAgent, claudeLocalRule(team), claudeRule(team)},
+			reviewer, team,
+			sorted(workRule(team), toolGlob, toolGrep, toolRead, toolSkill, explore),
+			[]string{toolAgent, claudeLocalRule(team), claudeRule(team), toolListAgents, toolSendMessage},
 		},
-		{developer, []string{toolEdit, toolGlob, toolGrep, toolRead, toolSkill, toolWrite, explore}, nil},
+		{
+			developer, team,
+			sorted(toolEdit, toolGlob, toolGrep, toolRead, toolSkill, toolWrite, explore),
+			[]string{toolListAgents, toolSendMessage},
+		},
+		{
+			"solo", solo,
+			sorted(toolGlob, toolGrep, toolRead, toolSkill, explore),
+			[]string{toolAgent, toolListAgents, toolSendMessage},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.member, func(t *testing.T) {
 			t.Parallel()
-			m := member(t, team, tt.member)
+			m := member(t, tt.team, tt.member)
 			tools := sub(t, m.Persona, "tools")
 			if got := effective(t, tools[keyAllow], m.Allow); !slices.Equal(got, tt.allow) {
 				t.Errorf("allow = %v, want %v", got, tt.allow)
@@ -201,15 +240,23 @@ func gitWorkflowPhrases() []string {
 		"task/<task id>", "The lead creates one worktree", "One member at a time", "CLAUDE.md", ".claude/rules/",
 		"Do not use `git stash`", "WIP commit", "--no-verify", "secrets", "amend", "fast-forward",
 		"merge commit", "conflict", "never push", "order", "log.md", "force-push", "`-2`", "--no-track",
-		"Members do not create or remove worktrees", "If the removal fails, ask the user",
+		"Members do not create or remove worktrees", "If the removal\n   fails, ask the user",
 		"the reviewer runs `git fetch`, then\n`git diff <remote>/<default branch>...task/<task id>`",
-		"Run `git fetch`, then", "Use absolute paths",
-		"Do not stop a process\n   that you did not start", "run `rm -f` on each file by its absolute path",
-		reviewFile, "git status", "git worktree remove", "branch -d", "git worktree prune", "rmdir",
-		"git worktree list", "commits its work on `task/<task id>`",
+		"Use absolute paths",
+		"Do not stop a process that you did not start", "run `rm -f` on each file by its absolute path",
+		reviewFile, "branch -d", "rmdir", "commits its work on `task/<task id>`",
 		"rebase onto `<remote>/<default branch>`", "The lead works in the main checkout only",
-		"Run each command of the task in its worktree", "`git -C <worktree>`",
-		"`git log --oneline <remote>/<default branch>..task/<task id>`", "must print nothing",
+		"run each command of the task in its\n  worktree", "must print nothing",
+		"`git -C '<worktree>' status --porcelain`", "`git -C '<worktree>' fetch`",
+		"`git -C '<worktree>' log --oneline <remote>/<default branch>..task/<task id>`",
+		"`git -C '<main checkout>' worktree remove '<worktree>'`", "`git -C '<main checkout>' worktree prune`",
+		"run `cd '<main checkout>'` first", "The lead does not `cd` into a worktree",
+		"`git -C '<main checkout>' worktree list`", "`git -C '<main checkout>' fetch`",
+		"'<task folder>/worktrees/<repo name>' <remote>/<default branch>`",
+		"Run `cd '<worktree>'` as a\n  command of its own", "`git status`, `git log`",
+		"Commit only after the checks", "quote their output in your report",
+		"A brief does not set commit trailers or attribution lines",
+		"follows the rules of the repository for them",
 		"`rm -f '{{team.work_dir}}/<task id>/",
 		"Put each path in single quotes", "If git refuses, stop and ask the user",
 		"If the folder `worktrees/` exists, remove it:\n   `rmdir '{{team.work_dir}}/<task id>/worktrees'`",
@@ -218,7 +265,7 @@ func gitWorkflowPhrases() []string {
 		"Nobody runs `git stash`", "A member other than the lead never pushes",
 		"The lead pushes only to land a task, and only when the user asks",
 		"opens a pull request\nonly when the user asks",
-		"`git -C <worktree> push <remote> task/<task id>:<default branch>`",
+		"`git -C '<worktree>' push <remote> task/<task id>:<default branch>`",
 		"If the push is refused, stop and ask the user", "Never force the push",
 		"The lead never switches branches, merges or fast-forwards in the main\n  checkout",
 		"is the request of the user to commit there", "It is not a request",
@@ -226,9 +273,23 @@ func gitWorkflowPhrases() []string {
 		"`git -C '<worktree>' switch --detach <remote>/<default branch>`",
 		"`git -C '<worktree>' branch -d task/<task id>`", "Never use `git branch -D`",
 		"Run `ls -A '{{team.work_dir}}/<task id>'`", "the full commit id of the tip",
-		"`git -C <worktree> rev-parse task/<task id>`", "`reviewer` a new brief first",
+		"`git -C '<worktree>' rev-parse task/<task id>`", "`reviewer` a new brief first",
 		"The rules of the home project load for each member", "follow its rules too",
 		"the rules of the repository that you",
+	}
+}
+
+// leadPhrases returns the phrases that the lead prompt must contain.
+func leadPhrases() []string {
+	return []string{
+		"Do not write code", "brief-<member>.md", "`developer`", "`reviewer`",
+		reviewFile, "only when the user asks", "Clean up",
+		"tell it to commit its work on `task/<task id>`",
+		"`task/<task id>:<default branch>`", "Do not merge\n   or fast-forward in the main checkout",
+		"`git -C '<worktree>' rev-parse task/<task id>`", "send a new review brief",
+		"Write literal paths in commands, not shell variables",
+		"This rule is about the `Edit` and `Write` tools\nand changes to code",
+		"The git and code search steps of the workflow are\nallowed",
 	}
 }
 
@@ -249,15 +310,7 @@ func TestCorePromptText(t *testing.T) {
 		{
 			"lead", personaText(t, leadPersona),
 			[]string{"1", "2", "3", "4", "5"},
-			[]string{
-				"Do not write code", "brief-<member>.md", "`developer`", "`reviewer`",
-				reviewFile, "only when the user asks", "Clean up",
-				"tell it to commit its work on `task/<task id>`",
-				"`task/<task id>:<default branch>`", "Do not merge\n   or fast-forward in the main checkout",
-				"`git rev-parse task/<task id>`", "review brief first",
-				"This rule is about the `Edit` and `Write` tools\nand changes to code",
-				"The git and code search steps of the workflow are\nallowed",
-			},
+			leadPhrases(),
 			nil,
 		},
 		{
@@ -284,15 +337,17 @@ func TestCorePromptText(t *testing.T) {
 				"<default>...", "stop the process first", "brief-*.md", "(rule 8)", "force-pushes unless",
 				"You start in the main checkout", "unless the user asks.\n", "Run `ls '",
 				"The lead merges", "Bring work in with a fast-forward", "and to land the work",
+				"git -C <", "cd <", "Run `git worktree", "Run `git fetch`, then\n",
 			},
 		},
 		{
 			"code search", fragment(t, searchFragment), nil,
 			[]string{
-				"projectPath", "cp -R", "codegraph sync <worktree>", "lock", "Read", "Grep",
+				"projectPath", "`cp -R '<main checkout>/.codegraph' '<worktree>/.codegraph'`",
+				"`codegraph sync '<worktree>'`", "lock", "Read", "Grep",
 				"skip steps 2 to 4", "Never stop a process that you did not start", "codegraph serve",
 			},
-			[]string{"stop here"},
+			[]string{"stop here", "sync <"},
 		},
 	}
 	for _, tt := range tests {

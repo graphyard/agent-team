@@ -120,7 +120,8 @@ func buildTeam(t *testing.T, workdir string) built {
 		writeFile(t, filepath.Join(root, project.DirName, filepath.FromSlash(name)), content)
 	}
 	sessionFile := filepath.Join(root, "session.yaml")
-	writeFile(t, sessionFile, fmt.Sprintf("members:\n  lead: null\n  %s:\n    persona: personas/prober\n"+
+	writeFile(t, sessionFile, fmt.Sprintf("members:\n  lead: null\n  developer: null\n"+
+		"  %s:\n    persona: personas/prober\n"+
 		"    with:\n      model: {name: haiku}\n      workdir: %q\n", member, workdir))
 
 	p, err := project.Find(root)
@@ -347,22 +348,7 @@ func probeArgs(t *testing.T, args []string) []string {
 // message and then fails before any model call.
 func probe(t *testing.T, workdir string, o *claude.Output) initMessage {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), claudeLimit)
-	defer cancel()
-	//nolint:gosec // G204: claude is fixed; the arguments are the generated ones.
-	cmd := exec.CommandContext(ctx, "claude", probeArgs(t, o.Args)...)
-	cmd.Dir = workdir
-	// The prompt goes in on stdin: --mcp-config takes several values.
-	cmd.Stdin = strings.NewReader("hi")
-	extra := make([]string, 0, 1+len(o.Env))
-	extra = append(extra, "DISABLE_AUTOUPDATER=1")
-	for k, v := range o.Env {
-		extra = append(extra, k+"="+v)
-	}
-	cmd.Env = childEnv(os.Environ(), extra...)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
+	out, err := runClaude(workdir, o, probeArgs(t, o.Args), "hi")
 	if err == nil {
 		t.Fatalf("claude accepted model %s; the probe must fail before a model call:\n%s", noModel, out)
 	}
@@ -370,6 +356,32 @@ func probe(t *testing.T, workdir string, o *claude.Output) initMessage {
 	msg := readInit(t, out)
 	t.Logf("init message: %s", msg.raw)
 	return msg
+}
+
+// runClaude runs claude in workdir with args and the environment of o, with
+// prompt on stdin, and returns its stdout. The error of a failed run holds
+// its stderr. The prompt goes in on stdin, because --mcp-config takes
+// several values.
+func runClaude(workdir string, o *claude.Output, args []string, prompt string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), claudeLimit)
+	defer cancel()
+	//nolint:gosec // G204: claude is fixed; the arguments are the generated ones.
+	cmd := exec.CommandContext(ctx, "claude", args...)
+	cmd.Dir = workdir
+	cmd.Stdin = strings.NewReader(prompt)
+	extra := make([]string, 0, 1+len(o.Env))
+	extra = append(extra, "DISABLE_AUTOUPDATER=1")
+	for k, v := range o.Env {
+		extra = append(extra, k+"="+v)
+	}
+	cmd.Env = childEnv(os.Environ(), extra...)
+	var errBuf bytes.Buffer
+	cmd.Stderr = &errBuf
+	out, err := cmd.Output()
+	if err != nil {
+		return out, fmt.Errorf("%w\n%s", err, errBuf.Bytes())
+	}
+	return out, nil
 }
 
 // waitTokenEconomizer waits up to teWait until no process has teHome as
@@ -453,14 +465,7 @@ func TestClaudeIsolation(t *testing.T) {
 			t.Errorf("member plugins %v lack %s", pluginNames, name)
 		}
 	}
-	configDir := os.Getenv("CLAUDE_CONFIG_DIR")
-	if configDir == "" {
-		home, herr := os.UserHomeDir()
-		if herr != nil {
-			t.Fatal(herr)
-		}
-		configDir = filepath.Join(home, ".claude")
-	}
+	configDir := userConfigDir(t)
 	user, err := userSkills(configDir)
 	if err != nil {
 		t.Fatal(err)
@@ -489,6 +494,58 @@ func TestClaudeIsolation(t *testing.T) {
 		if err != nil {
 			t.Error(err)
 		}
+	}
+}
+
+// userConfigDir returns the Claude config folder of the user:
+// CLAUDE_CONFIG_DIR, or ~/.claude when it is not set.
+func userConfigDir(t *testing.T) string {
+	t.Helper()
+	if dir := os.Getenv("CLAUDE_CONFIG_DIR"); dir != "" {
+		return dir
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Join(home, ".claude")
+}
+
+// TestMemberClaudeMD asks a generated member, with the model haiku, which
+// CLAUDE.md files are in its context. The member must name the CLAUDE.md of
+// its working folder and must not name the user CLAUDE.md: ADR 0010 records
+// that Claude Code 2.1.345 does not load the user file with
+// --setting-sources project,local, and a change of Claude Code shows here.
+// It needs a user CLAUDE.md, and it costs one model call. The working folder
+// is a new folder, because claude -p does not ask for trust.
+func TestMemberClaudeMD(t *testing.T) {
+	t.Parallel()
+	requireTools(t, "claude")
+	userFile := filepath.Join(userConfigDir(t), "CLAUDE.md")
+	_, err := os.Stat(userFile)
+	if err != nil {
+		t.Skipf("no user CLAUDE.md: %v", err)
+	}
+	workdir := t.TempDir()
+	projectFile := filepath.Join(workdir, "CLAUDE.md")
+	writeFile(t, projectFile, "# Project rules\n\nAnswer in plain text.\n")
+	s := buildTeam(t, workdir)
+	o, err := claude.Map(s.member, filepath.Join(s.dir, "machines", "local", member))
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.Env[teHomeVar] = tokenEconomizerHome(t)
+
+	out, err := runClaude(workdir, o, append(slices.Clone(o.Args), "-p", "--output-format", "text"),
+		"List the absolute path of each CLAUDE.md file whose contents are in your context: user, "+
+			"project and other instruction files. Write one path on each line and nothing else. Use no tool.")
+	if err != nil {
+		t.Fatalf("claude: %v", err)
+	}
+	t.Logf("answer:\n%s", out)
+	err = checkClaudeMD(string(out), projectFile, userFile)
+	if err != nil {
+		t.Error(err)
 	}
 }
 

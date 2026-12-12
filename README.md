@@ -78,15 +78,34 @@ default core or your herdr config.
    done < <(jq -c '.members[].args' "$dir/herdr/members.json")
    ```
 
-4. The first time Claude starts in a folder, it asks whether you trust the
-   folder, and the member waits until you answer. Attach to each member and
-   accept the prompt. Then watch or talk to a member:
+4. At each launch, each member asks whether you trust the team work folder
+   (`--add-dir`), and waits until you answer. Claude Code saves your answer
+   for the project folder, but the answer for the work folder holds for
+   that session only. Attach to each member and accept each prompt before
+   you `send` to it: a `send` into a prompt presses keys there. Then watch
+   or talk to a member:
 
    ```bash
    team ls
    team attach lead      # ctrl+\ detaches
    team send lead "Review the open changes."
    ```
+
+   Do not press ctrl+c twice in a member: it ends Claude. If your terminal
+   takes ctrl+\, close the terminal tab or window to detach; the member
+   keeps running in the core. `team read lead` shows the screen of a
+   member without an attach.
+
+   Each member runs in the `manual` permission mode. It asks you before
+   each edit outside its allow rules and before each shell command, except
+   the read-only git commands (`git status`, `git log`, `git diff`,
+   `git show`, `git fetch`, `git rev-parse`, `git worktree list`). To
+   change the mode of each member, add a project patch, for example
+   `.agent-team/personas/claude.yaml` with the two lines
+   `patches: core:personas/claude` and `permission_mode: auto`.
+
+   Members do not load your user `CLAUDE.md`. Put rules that the team must
+   follow in the project `CLAUDE.md`.
 
 5. Stop the team. Run `team server stop` last, because `team get` and
    `team server status` start a stopped core again.

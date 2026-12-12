@@ -10,6 +10,13 @@
   },
   "permissions": {
     "allow": [
+      "Bash(git diff:*)",
+      "Bash(git fetch:*)",
+      "Bash(git log:*)",
+      "Bash(git rev-parse:*)",
+      "Bash(git show:*)",
+      "Bash(git status:*)",
+      "Bash(git worktree list:*)",
       "Edit",
       "Glob",
       "Grep",
@@ -19,6 +26,9 @@
       "mcp__codegraph__codegraph_explore"
     ],
     "defaultMode": "manual",
-    "deny": []
+    "deny": [
+      "ListAgents",
+      "SendMessage"
+    ]
   }
 }

@@ -10,6 +10,13 @@
   },
   "permissions": {
     "allow": [
+      "Bash(git diff:*)",
+      "Bash(git fetch:*)",
+      "Bash(git log:*)",
+      "Bash(git rev-parse:*)",
+      "Bash(git show:*)",
+      "Bash(git status:*)",
+      "Bash(git worktree list:*)",
       "Glob",
       "Grep",
       "Read",
@@ -19,7 +26,9 @@
     ],
     "defaultMode": "manual",
     "deny": [
-      "Agent"
+      "Agent",
+      "ListAgents",
+      "SendMessage"
     ]
   }
 }

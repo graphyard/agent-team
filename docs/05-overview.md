@@ -34,9 +34,10 @@ The work has three projects. Each project is a slice of the
 1. Define personas and teams once, in a provider-neutral format, and use them
    again across projects and sessions.
 2. No agent picks up the personal Claude settings or the global herdr setup
-   of the user. The one exception is the user's `CLAUDE.md` files, which
-   Claude Code still loads
-   ([ADR 0001](90-decisions/0001-claude-isolation-for-team-members.md)).
+   of the user. Agents may read `CLAUDE.md` files
+   ([ADR 0001](90-decisions/0001-claude-isolation-for-team-members.md)), but
+   Claude Code 2.1.345 does not load the user `CLAUDE.md` for them
+   ([ADR 0010](90-decisions/0010-team-workflow.md)).
 3. Each session has a record of what each agent got, and where each piece
    came from.
 4. The same lock file and inputs give the same output.
