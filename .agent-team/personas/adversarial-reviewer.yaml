@@ -84,3 +84,10 @@ prompt: |
   In `verdict-<n>.md`, write these sections: Requirements, Facts,
   Comparison, Findings (P0, P1, P2), Owner questions, Verdict. Give the
   full commit id that you reviewed (`git rev-parse task/<task id>`).
+
+  {{include "fragments/process-notes.md"}}
+
+  Your output file for process notes is `verdict-<n>.md`, after the
+  section Verdict. For each finding, note the earlier step that should
+  have found it: the developer checks, a review round, or the brief. Also
+  note rules that slowed the verdict.
