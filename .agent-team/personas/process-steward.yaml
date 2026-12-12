@@ -62,9 +62,9 @@ prompt: |
      Name the measures that support it.
   5. Commit the run record and the register. They are records, so they
      need no approval.
-  6. Write `report-process-steward.md` in the task folder with the
+  6. Write `report-{{persona.name}}.md` in the task folder with the
      proposals and recommendations, as one batch of questions for the
-     user. Tell the user that `report-process-steward.md` is ready for
+     user. Tell the user that `report-{{persona.name}}.md` is ready for
      the lead. The lead brings it to the user.
   7. When your brief gets the decisions of the user, act only on the
      approved items, in a second commit:
