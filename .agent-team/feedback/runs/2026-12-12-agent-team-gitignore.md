@@ -317,8 +317,8 @@ error lands" as its pass condition.
 
 | Register ID | Change | Destination | From note | Recommendation |
 |---|---|---|---|---|
-| I-1 to I-7, I-9 | The changes of the first content (design section 10); I-9 splits the lead rules 9 to 12 from I-3 | project | D4, D11, D14, D20, D24, D26 to D28 | In trial since this run. |
-| I-8 | In a fix round, run `/simplify` on the diff of the fix only, not on the whole branch | project | D19 | Try it in the next run that has a fix round. |
+| I-1 to I-7, I-9, I-11 | The changes of the first content (design section 10). I-9 (lead rules 9 to 12) and I-11 (the test scaffolding rule) were added after this task, so they are rows of their own | project | D4, D11, D14, D20, D24, D26 to D28 | In trial since this run. |
+| I-8 | In a fix round, run `/simplify` on the diff of the fix only, not on the whole branch. It conflicts with the `/simplify` rule of `.claude/rules/workflow.md` | unsure | D19 | Try it in the next run that has a fix round. |
 | I-10 | Keep the probes of the adversarial reviewer out of the task folder, or add a cleanup step for `probes-*/`: the cleanup removes files one by one and cannot remove a subfolder | project | D12 | Decide before the next run with a verdict. |
 
 The other observations are backlog rows already (S2, S3 and follow-ups),
@@ -326,16 +326,17 @@ or need no change (D7).
 
 ## 6. Trial evidence
 
-| Register ID | Used in this task | What this task showed | Runs that count |
-|---|---|---|---|
-| I-1 | yes, verdicts 1 to 6 | Each verdict found what three review rounds missed, with probes (D11, D16) | 1 |
-| I-2 | yes | Rounds and IDs worked; ranking test gaps as P1 kept the loop going (D20) | 1 |
-| I-3 | yes, rules 1 to 7, and the archive of `findings.md` | The register and the stop on the same kind worked; the limits needed exceptions (D13) | 1 |
-| I-9 | not used | Lead rules 9 to 12 were added after this task (D24) | 0 |
-| I-4 | not used | Added after this task (D24) | 0 |
-| I-5 | not used | Added after the developer added a trailer (D4) | 0 |
-| I-6 | not used | This task made the change: its `rmdir` hit the prompt (D26). A later docs task used it (the lead reported: "I ran cd to the team work folder first."), but that task has no run record, so it does not count. | 0 |
-| I-7 | not used | This task made the change: the gitignore task had no light check (D27). Two later docs tasks used a lead check and landed rows with errors, then a fix (D28), but they have no run record, so they do not count. | 0 |
+| Register ID | Rules or files | Used in this task | Evidence: a quote, or why not used | Backlog row and part | Runs that count |
+|---|---|---|---|---|---|
+| I-1 | `personas/adversarial-reviewer.yaml` | yes, verdicts 1 to 6 | `findings.md`: "V2-1 \| `verdict-2.md`, tip `d488784` (verdict: no merge)" | part (1) of "Move the review rules of the first dogfood run into the core library" | 1 |
+| I-2 | `personas/reviewer-rubric.yaml`: the rubric and the rounds | yes, review rounds 1 to 3 | `findings.md`: "R1-1 \| `review.md` round 1, tip `25e55cf`" | part (2) of the same row | 1 |
+| I-3 | lead rules 1 to 7 | yes | `findings.md`: "IDs `O-<n>` are owner decisions" and the columns "ID, Source, Rank, Requirement, Evidence, Change needed, Status, Closed by" | part (3) of the same row | 1 |
+| I-4 | `personas/developer-done.yaml` | not used | Added after this task (D24) | part (4) of the same row | 0 |
+| I-5 | `fragments/commit-messages.md`, `personas/claude-commits.yaml` | not used | Added after the developer added a trailer (D4, O-6) | part (5) of the same row | 0 |
+| I-6 | lead rule 13 | not used | This task made the change: its `rmdir` hit the prompt (D26). A later docs task used it, but that task has no run record. | part (3) of "Member lifecycle in a team run" | 0 |
+| I-7 | lead rule 14 | not used | This task had no light check (D27). Two later docs tasks used a lead check (D28), but they have no run record. | "Lighter paths for small changes in the team workflow" | 0 |
+| I-9 | lead rules 9 to 12 | not used | Added after this task (D24) | part (3) of "Move the review rules of the first dogfood run into the core library" | 0 |
+| I-11 | the "Test scaffolding" rule of `personas/reviewer-rubric.yaml` and `personas/adversarial-reviewer.yaml` | not used | Added after verdict 6. The owner applied it once to V6-1 (D25); no reviewer used it. | part (2) of the same row | 0 |
 
 No row has two runs that count. Only I-1, I-2 and I-3 have one.
 
@@ -343,6 +344,6 @@ No row has two runs that count. Only I-1, I-2 and I-3 have one.
 
 | Item | Decision | Date | Action |
 |---|---|---|---|
-| I-1 to I-7, I-9 | trial (design section 10, approved) | 2026-12-12 | committed in `.agent-team/` |
+| I-1 to I-7, I-9, I-11 | trial (design section 10, approved) | 2026-12-12 | committed in `.agent-team/` |
 | I-8 | proposed: waits for the user | — | — |
 | I-10 | proposed: waits for the user | — | — |

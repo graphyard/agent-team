@@ -151,7 +151,8 @@ stops it:
    earlier run records. It does not need the worktree of the task.
 
 The steward runs after each task, also after a backport task. It does not
-run after a `-process` task of its own. Steward tasks run one at a time, so
+run after a `-process` task of its own: the lead archives the files of a
+`-process` task, but creates no new steward task. Steward tasks run one at a time, so
 each `I-<number>` is unique.
 
 ### 6.2 What it does
@@ -198,7 +199,8 @@ paths:
 
 - the files of section 8 and the other files in `.agent-team/` of its
   worktree;
-- `docs/80-development/40-backlog.md` in its worktree.
+- `docs/80-development/40-backlog.md` in its worktree;
+- its report `report-process-steward.md` in the folder of its task.
 
 Its allow rules give it no other write path, and the committed layer
 does not use auto mode (section 4), so these limits bind. Deny rules also
@@ -217,9 +219,11 @@ has these sections:
 4. **Analysis:** the causes that the steward finds across the notes, for
    example a rule that caused several fix cycles.
 5. **Proposals:** the new rows of the register, each with its destination.
-6. **Trial evidence:** for each row in `trial`, whether this task used it,
-   what it showed, and a recommendation for each row with at least two runs
-   that count.
+6. **Trial evidence:** a trace table with one line for each row in
+   `trial`: its rules or files, whether this task used it, a quote from
+   the archive that shows the use or the reason why it was not used, its
+   backlog row and part, and the runs that count. Then a recommendation
+   for each row with at least two runs that count.
 7. **Decisions:** the decision of the user on each proposal and
    recommendation, with the date. The steward adds this section after the
    decisions.
@@ -322,9 +326,9 @@ line), and the step of the workflow where it started.>
 
 ## 6. Trial evidence
 
-| Register ID | Used in this task | What this task showed | Runs that count |
-|---|---|---|---|
-| I-<n> | <yes or "not used"> | <evidence, with the measures> | <n> |
+| Register ID | Rules or files | Used in this task | Evidence: a quote, or why not used | Backlog row and part | Runs that count |
+|---|---|---|---|---|---|
+| I-<n> | <the rule numbers or files of the row> | <yes or "not used"> | <a quote from the archive, or the reason> | <the backlog row and its part, or "none"> | <n> |
 
 For each row with at least two runs that count:
 
@@ -418,6 +422,9 @@ The steward sets the destination of each proposal:
   4. `make mdlint` and `agent-team validate` pass.
   5. The lead knows of no error in the diff. If it finds one, it briefs a
      fix before it lands.
+  6. Each row of the trial evidence of the run record names its rules or
+     files and its backlog row, and has a quote from the archive or "not
+     used" with a reason.
 
   No review round and no verdict. The same light check applies to other
   changes of only docs or backlog rows, when the user says so.
@@ -438,7 +445,10 @@ counts this run only when the run used it (section 8.2):
 - the `adversarial-reviewer` persona;
 - the ranking rubric and the review rounds;
 - the lead rules: the findings register, the limits, the stop on the same
-  kind, the edge cases up front, fixes of the whole kind, scoped verdicts;
+  kind (rules 1 to 7);
+- the later lead rules: the edge cases up front, fixes of the whole kind,
+  scoped verdicts (rules 9 to 12);
+- the test scaffolding rule of both reviewers;
 - the definition of done of the developer;
 - the commit message fragment;
 - the cleanup from the team work folder: before the lead removes a task

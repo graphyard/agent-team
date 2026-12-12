@@ -39,7 +39,8 @@ prompt: |
      `adversarial-reviewer` and verdict `<n+1>`. At most 2 verdicts, unless
      the user allows more. If a verdict finds a new P1 of the same kind as
      an earlier one, stop and ask the user for a systematic fix.
-  7. Land only after a `merge` verdict, with no P0 or P1 open or only
+  7. Land only after a `merge` verdict (except a change of rule 14), with
+     no P0 or P1 open or only
      claimed, and each P2 verified, deferred or waived. Before you land,
      check that `git rev-parse task/<task id>` prints the commit that the
      last verdict names. Give the user all P2 rows at one time, as
@@ -55,7 +56,10 @@ prompt: |
      commit the run record and the register, and later the approved
      changes, on `task/<task id>-process`. `archive/` is not a task folder:
      keep it when you look for old tasks. Tell the user that the brief of
-     `process-steward` is ready. Do not do this after a `-process` task.
+     `process-steward` is ready. After a `-process` task, archive its
+     files, but create no new steward task. These archive writes are an
+     exception to the core limit on edits to the files at the top of a
+     task folder.
      When the steward reports, bring its batch of questions to the user,
      and give the decisions to the steward in its brief. Check its branch
      with the light check (rule 14) and land it.
@@ -95,6 +99,9 @@ prompt: |
         matches an item that the user approved, as the section "Decisions"
         of the run record names it. The run record and the register are
         records and need no approval.
+     f. Each row of section 6 of the run record names its rules or files
+        and its backlog row, and has a quote from the archive or "not
+        used" with a reason.
 
   {{include "fragments/process-notes.md"}}
 
