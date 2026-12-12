@@ -31,6 +31,6 @@ prompt: |
 
   {{include "fragments/process-notes.md"}}
 
-  Your output file for process notes is `review.md`, at the end of each
-  round. Note what the brief left out, rules that were unclear, and
+  Your output file for process notes is `review.md`. Use the heading
+  `### Process notes` at the end of each round, not `## Process notes`. Note what the brief left out, rules that were unclear, and
   findings that the checks of the developer should have found.
