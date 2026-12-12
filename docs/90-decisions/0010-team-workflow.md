@@ -35,19 +35,15 @@ together on a task. The design is in the
 - `reviewer` allows the tools of `claude` and the same one rule, and
   denies the same two rules, so that it writes `review.md` but no
   file in a worktree. Neither persona lists a bare `Write` or `Edit`.
-  `developer` replaces its bare `Edit` and `Write` allow rules with one
-  rule, `Edit(/{{team.work_dir}}/**)`, for each file in the work folder
-  (owner decision of 2026-12-12). An edit outside the work folder, also
-  in the main checkout, asks the user. It denies
-  `Edit(/{{team.work_dir}}/CLAUDE.md)`,
-  `Edit(/{{team.work_dir}}/CLAUDE.local.md)`,
-  `Edit(/{{team.work_dir}}/*/CLAUDE.md)`,
-  `Edit(/{{team.work_dir}}/*/CLAUDE.local.md)`,
-  `Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.md)` and
-  `Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.local.md)`, the files that
-  load into each member, but not a `CLAUDE.md` in a worktree, which is part of the
-  code (decision of 2026-12-12). Its git, message, skill and `.git`
-  rules change as below.
+  `developer` replaces its bare `Edit` and `Write` allow rules with two
+  rules, `Edit(/{{team.work_dir}}/*/report-{{persona.name}}.md)` and
+  `Edit(/{{team.work_dir}}/*/worktrees/*/**/*)`: its report and each file
+  in a worktree, also the `CLAUDE.md` of the repo, which is part of the
+  code (owner decisions of 2026-12-12). Each other edit asks the user,
+  also a `CLAUDE.md`, `CLAUDE.local.md` or `.claude/` file in the work
+  folder outside a worktree, which would load into the members. So
+  `developer` needs no deny rule for these files. Its git, message, skill
+  and `.git` rules change as below.
 - A team has one work root outside each repository:
   `<data home>/agent-team/work/<home id>/<team name>/`. The home id is the
   name of the project folder, with each character outside `[A-Za-z0-9._-]`
@@ -162,12 +158,9 @@ These are the changes of the generated output:
   also get the `Edit(//<work root>/*/*.md)` rule, and the
   `Edit(//<work root>/**/CLAUDE.md)` and
   `Edit(//<work root>/**/CLAUDE.local.md)` deny rules. `developer` gets
-  `Edit(//<work root>/**)` in place of `Edit` and `Write`, and the
-  `Edit(//<work root>/CLAUDE.md)`, `Edit(//<work root>/CLAUDE.local.md)`,
-  `Edit(//<work root>/*/CLAUDE.md)`,
-  `Edit(//<work root>/*/CLAUDE.local.md)`,
-  `Edit(//<work root>/*/worktrees/CLAUDE.md)` and
-  `Edit(//<work root>/*/worktrees/CLAUDE.local.md)` deny rules.
+  `Edit(//<work root>/*/report-<member>.md)` and
+  `Edit(//<work root>/*/worktrees/*/**/*)` in place of `Edit` and
+  `Write`.
 
 ## Rejected alternatives
 
@@ -257,13 +250,26 @@ The checks of Claude Code on 2026-12-11 (Claude Code 2.1.345 and its
   paths under the work root and in the main checkout were refused. A rule
   with one `/`, `Edit(/<work root>/**)`, is relative to the settings file
   and did not match: a `Write` in the worktree asked. `/{{team.work_dir}}`
-  gives the `//` form. With the `CLAUDE.md` deny rules of
-  `developer` added, an `Edit` or a `Write` of `CLAUDE.md` and
-  `CLAUDE.local.md` at the top of the work root, of a task folder and of
-  its `worktrees/` folder was refused; an `Edit` and a `Write` of `<task>/worktrees/<repo>/CLAUDE.md`
-  and a `Write` of `<task>/log.md` and `<task>/report-developer.md` ran
-  with no question. The `simplify` skill applied its fix with `Edit` in
-  the worktree with no question (2026-12-12).
+  gives the `//` form (2026-12-12).
+- The rules of `developer` are `Edit(//<work root>/*/report-<member>.md)`
+  and `Edit(//<work root>/*/worktrees/*/**/*)`. A check of 19 paths, with
+  the session in the main checkout, gave the expected result for each
+  (2026-12-12). With no question: an `Edit` of a source file and of the
+  repo `CLAUDE.md` in the worktree, a `Write` of a new test file there,
+  and a `Write` of `<task>/report-developer.md`. Asked, not written:
+  `CLAUDE.md` at the top of the work root, of a task folder, of
+  `<task>/worktrees/` and of `<task>/sub/`; `<work root>/.claude/settings.json`;
+  `<task>/.claude/skills/x/SKILL.md`; `<task>/log.md`,
+  `<task>/brief-developer.md` and `<task>/review.md`; a stand-in for
+  `~/.bashrc`; a file in the main checkout. Refused: the main checkout's
+  `.git/config`, `.git/hooks/pre-commit` and
+  `.git/worktrees/<name>/config.worktree`, and the `.git` file of the
+  worktree. The `simplify` skill applied its fix with `Edit` in the
+  worktree with no question. The rule `Edit(//<work root>/*/worktrees/*/**)`
+  is rejected: it also wrote `<task>/worktrees/CLAUDE.md`, a file directly
+  in `worktrees/`. With the trailing `/*`, an `Edit` of that file and of
+  `<task>/worktrees/notes.txt` asked, and a file two folders deep in the
+  worktree was still written.
 - With the session started in the worktree instead, and the main
   checkout not an `--add-dir` folder, an `Edit` of the main checkout's
   `.git/config` asked as a sensitive file instead of being refused. A

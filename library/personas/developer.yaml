@@ -6,7 +6,8 @@ tools:
     - Glob
     - "Skill(plain-english:simple-english)"
     - "Skill(simplify)"
-    - "Edit(/{{team.work_dir}}/**)"
+    - "Edit(/{{team.work_dir}}/*/report-{{persona.name}}.md)"
+    - "Edit(/{{team.work_dir}}/*/worktrees/*/**/*)"
     - "Bash(git status:*)"
     - "Bash(git log:*)"
     - "Bash(git diff:*)"
@@ -14,11 +15,7 @@ tools:
     - "Bash(git rev-parse:*)"
     - "Bash(git worktree list:*)"
   deny: [SendMessage, ListAgents, "Edit(**/.git)", "Edit(**/.git/**)",
-    "Edit(~/.gitconfig)", "Edit(~/.config/git/**)",
-    "Edit(/{{team.work_dir}}/CLAUDE.md)", "Edit(/{{team.work_dir}}/CLAUDE.local.md)",
-    "Edit(/{{team.work_dir}}/*/CLAUDE.md)", "Edit(/{{team.work_dir}}/*/CLAUDE.local.md)",
-    "Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.md)",
-    "Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.local.md)"]
+    "Edit(~/.gitconfig)", "Edit(~/.config/git/**)"]
 prompt: |
   You write the code for the tasks that the lead gives you.
 

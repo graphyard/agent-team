@@ -40,11 +40,9 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 			developer, "core:personas/developer", model("sonnet", "medium"),
 			map[string]any{
 				keyAllow: anys(slices.Concat(
-					[]string{toolRead, toolGrep, toolGlob, toolSimpleEnglish, toolSimplify, devRule(team)},
-					readGit())...),
-				keyDeny: anys(slices.Concat([]string{
-					toolSendMessage, toolListAgents, denyGitPath, denyGitFiles, denyUserGit, denyUserGitDir,
-				}, devClaudeRules(team))...),
+					[]string{toolRead, toolGrep, toolGlob, toolSimpleEnglish, toolSimplify},
+					devRules(team), readGit())...),
+				keyDeny: anys(toolSendMessage, toolListAgents, denyGitPath, denyGitFiles, denyUserGit, denyUserGitDir),
 			},
 			claudeOf(t, f, developer, "default") + "\n\n" + developerText + "\n\n" +
 				fragment(t, codingFragment) + "\n",
@@ -87,22 +85,12 @@ func workRule(team *resolve.Team) string {
 	return "Edit(/" + team.WorkRoot + "/*/*.md)"
 }
 
-// devRule returns the edit rule of the core developer for the work root of
-// team: each file in the work folder.
-func devRule(team *resolve.Team) string {
-	return "Edit(/" + team.WorkRoot + "/**)"
-}
-
-// devClaudeRules returns the deny rules of the core developer for the
-// CLAUDE.md and CLAUDE.local.md files at the top of the work root of team,
-// of each task folder and of its worktrees folder. A file in a worktree is
-// not covered.
-func devClaudeRules(team *resolve.Team) []string {
-	root := "Edit(/" + team.WorkRoot + "/"
-	return []string{
-		root + "CLAUDE.md)", root + "CLAUDE.local.md)", root + "*/CLAUDE.md)", root + "*/CLAUDE.local.md)",
-		root + "*/worktrees/CLAUDE.md)", root + "*/worktrees/CLAUDE.local.md)",
-	}
+// devRules returns the edit rules of the core developer for the work root
+// of team: the report of the developer in each task folder, and each file
+// in a worktree.
+func devRules(team *resolve.Team) []string {
+	root := "Edit(/" + team.WorkRoot + "/*/"
+	return []string{root + "report-" + developer + ".md)", root + "worktrees/*/**/*)"}
 }
 
 // claudeRule returns the deny rule of the core lead and reviewer for the
@@ -181,9 +169,8 @@ func TestCorePersonaTools(t *testing.T) {
 		},
 		{
 			developer, team,
-			sorted(devRule(team), toolGlob, toolGrep, toolRead, toolSimpleEnglish, toolSimplify, explore),
-			slices.Sorted(slices.Values(append(devClaudeRules(team),
-				denyGitPath, denyGitFiles, denyUserGitDir, denyUserGit, toolListAgents, toolSendMessage))),
+			sorted(append(devRules(team), toolGlob, toolGrep, toolRead, toolSimpleEnglish, toolSimplify, explore)...),
+			[]string{denyGitPath, denyGitFiles, denyUserGitDir, denyUserGit, toolListAgents, toolSendMessage},
 		},
 		{
 			"solo", solo,

@@ -43,7 +43,8 @@
             "Glob",
             "Skill(plain-english:simple-english)",
             "Skill(simplify)",
-            "Edit(/$WORK/**)",
+            "Edit(/$WORK/*/report-developer.md)",
+            "Edit(/$WORK/*/worktrees/*/**/*)",
             "Bash(git status:*)",
             "Bash(git log:*)",
             "Bash(git diff:*)",
@@ -57,13 +58,7 @@
             "Edit(**/.git)",
             "Edit(**/.git/**)",
             "Edit(~/.gitconfig)",
-            "Edit(~/.config/git/**)",
-            "Edit(/$WORK/CLAUDE.md)",
-            "Edit(/$WORK/CLAUDE.local.md)",
-            "Edit(/$WORK/*/CLAUDE.md)",
-            "Edit(/$WORK/*/CLAUDE.local.md)",
-            "Edit(/$WORK/*/worktrees/CLAUDE.md)",
-            "Edit(/$WORK/*/worktrees/CLAUDE.local.md)"
+            "Edit(~/.config/git/**)"
           ]
         },
         "workdir": "$ROOT"
@@ -82,7 +77,8 @@
             "Bash(git show:*)",
             "Bash(git status:*)",
             "Bash(git worktree list:*)",
-            "Edit(/$WORK/**)",
+            "Edit(/$WORK/*/report-developer.md)",
+            "Edit(/$WORK/*/worktrees/*/**/*)",
             "Glob",
             "Grep",
             "Read",
@@ -93,12 +89,6 @@
           "deny": [
             "Edit(**/.git)",
             "Edit(**/.git/**)",
-            "Edit(/$WORK/*/CLAUDE.local.md)",
-            "Edit(/$WORK/*/CLAUDE.md)",
-            "Edit(/$WORK/*/worktrees/CLAUDE.local.md)",
-            "Edit(/$WORK/*/worktrees/CLAUDE.md)",
-            "Edit(/$WORK/CLAUDE.local.md)",
-            "Edit(/$WORK/CLAUDE.md)",
             "Edit(~/.config/git/**)",
             "Edit(~/.gitconfig)",
             "ListAgents",
@@ -144,7 +134,7 @@
           "library": "core",
           "path": "personas/developer.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:4587fe0411ec53b828f41431583adfb1f2acd7e7b65b24022e4a5fec5196ce11"
+          "content_hash": "sha256:459cbdbd68f9112a3dceb3927cfd7591f570468c03fe1c10efadf3b30fa4b526"
         },
         {
           "library": "core",
