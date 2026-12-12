@@ -915,7 +915,11 @@ its own `go test` run after the other tests. Tests that run at the same time
 - An integration test, skipped when `hc` or `claude` is missing, that
   builds a one-member team, starts a scratch core with the generated
   config (`HC_SESSION` and scratch XDG folders, as in the spikes), runs the
-  member, and checks that it reports ready. It must never use the default core.
+  member, and checks that it reports ready: Claude is idle, or it waits at
+  the trust prompt of the work folder, which nothing answers. A member that
+  ends fails the test. It must never use the default core. The live tests
+  build with a temporary data folder, so the launch script writes no work
+  root into the data folder of the user.
 - A Claude isolation test, skipped when `claude` is missing. It starts the
   generated member with an unknown model, so Claude writes its init message
   and stops before a model call. The member uses a test persona with the

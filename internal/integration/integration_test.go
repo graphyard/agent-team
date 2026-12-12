@@ -144,6 +144,9 @@ func buildTeam(t *testing.T, workdir string) built {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A temporary data folder, so that the launch script writes no work
+	// root into the data folder of the user.
+	env.DataDir = filepath.Join(t.TempDir(), "agent-team")
 	id := session.NewID("it", time.Now())
 	dir, err := session.Build(ctx, env, session.Options{SessionFile: sessionFile, ID: id})
 	if err != nil {
@@ -231,6 +234,10 @@ func runSpec(t *testing.T, dir, name string) []string {
 	return nil
 }
 
+// TestTeamCoreStartsMember starts the generated member in a private core and
+// waits until Claude is idle or shows the trust prompt of the work folder,
+// which Claude Code asks at each launch for an --add-dir folder. Nothing
+// answers the prompt. A member that ends fails the test.
 func TestTeamCoreStartsMember(t *testing.T) {
 	t.Parallel()
 	workdir := requireTools(t, "hc", "claude")
@@ -271,26 +278,16 @@ func TestTeamCoreStartsMember(t *testing.T) {
 		if json.Unmarshal(last, &term) != nil {
 			continue
 		}
-		if term.State != "live" {
-			t.Fatalf("member ended before it was idle: %s", last)
+		done, err := memberStarted(term)
+		if err != nil {
+			t.Fatalf("%v: %s", err, last)
 		}
-		if term.Status != nil && term.Status.State == "idle" {
-			t.Logf("member idle: %s", last)
+		if done {
+			t.Logf("member started: %s", last)
 			return
 		}
 	}
-	t.Fatalf("member not idle after %v; last hc get: %s", idleWait, last)
-}
-
-// terminal holds the fields of hc get --json that the test reads.
-type terminal struct {
-	State  string        `json:"state"`  // State is "live" or "finished".
-	Status *statusRecord `json:"status"` // Status is the program's own report, or nil.
-}
-
-// statusRecord is an OSC 7501 status record.
-type statusRecord struct {
-	State string `json:"state"` // State is idle, working, done, blocked or error.
+	t.Fatalf("member not idle and not at the trust prompt after %v; last hc get: %s", idleWait, last)
 }
 
 // initMessage holds the fields of the system init message that the

@@ -53,6 +53,7 @@ var (
 	errTE          = errors.New("tokeneconomizer did not work")
 	errCodegraph   = errors.New("codegraph does not run from the cache")
 	errClaudeMD    = errors.New("unexpected CLAUDE.md files")
+	errMemberEnded = errors.New("member ended before it started")
 )
 
 // childEnv returns base without the variables that tie a child to a herdr
@@ -216,6 +217,43 @@ func checkMemory(raw json.RawMessage) error {
 		return fmt.Errorf("%w: memory_paths %s", errMemory, raw)
 	}
 	return nil
+}
+
+// Values of hc get --json that memberStarted reads.
+const (
+	stateLive      = "live"
+	stateIdle      = "idle"
+	stateBlocked   = "blocked"
+	kindPermission = "permission"
+	// trustMsg is the status message of the trust prompt of Claude Code.
+	trustMsg = "trust this folder"
+)
+
+// terminal holds the fields of hc get --json that the test reads.
+type terminal struct {
+	State  string        `json:"state"`  // State is "live" or "finished".
+	Status *statusRecord `json:"status"` // Status is the program's own report, or nil.
+}
+
+// statusRecord is an OSC 7501 status record.
+type statusRecord struct {
+	State string `json:"state"` // State is idle, working, done, blocked or error.
+	Kind  string `json:"kind"`  // Kind is the kind of a blocked state, for example permission.
+	Msg   string `json:"msg"`   // Msg is the message of the state.
+}
+
+// memberStarted reports whether the member of term started: Claude is idle,
+// or it is blocked on the trust prompt of a folder. It returns an error that
+// matches errMemberEnded when the terminal is not live.
+func memberStarted(term terminal) (bool, error) {
+	if term.State != stateLive {
+		return false, fmt.Errorf("%w: state %q", errMemberEnded, term.State)
+	}
+	s := term.Status
+	if s == nil {
+		return false, nil
+	}
+	return s.State == stateIdle || (s.State == stateBlocked && s.Kind == kindPermission && s.Msg == trustMsg), nil
 }
 
 // checkClaudeMD returns an error that matches errClaudeMD when the answer of
@@ -763,6 +801,39 @@ func TestCheckClaudeMD(t *testing.T) {
 			err := checkClaudeMD(c.answer, project, user)
 			if c.ok != (err == nil) || (err != nil && !errors.Is(err, errClaudeMD)) {
 				t.Errorf("checkClaudeMD(%q) = %v, want ok %v", c.answer, err, c.ok)
+			}
+		})
+	}
+}
+
+func TestMemberStarted(t *testing.T) {
+	t.Parallel()
+	trust := &statusRecord{State: stateBlocked, Kind: kindPermission, Msg: trustMsg}
+	cases := []struct {
+		name string
+		term terminal
+		done bool
+		fail bool
+	}{
+		{"idle", terminal{State: stateLive, Status: &statusRecord{State: stateIdle}}, true, false},
+		{"trust prompt", terminal{State: stateLive, Status: trust}, true, false},
+		{"no status", terminal{State: stateLive}, false, false},
+		{"working", terminal{State: stateLive, Status: &statusRecord{State: "working"}}, false, false},
+		{"other permission", terminal{State: stateLive, Status: &statusRecord{
+			State: stateBlocked, Kind: kindPermission, Msg: "run this command",
+		}}, false, false},
+		{"other blocked kind", terminal{State: stateLive, Status: &statusRecord{
+			State: stateBlocked, Kind: "question", Msg: trustMsg,
+		}}, false, false},
+		{"finished", terminal{State: "finished", Status: trust}, false, true},
+		{caseEmpty, terminal{}, false, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			done, err := memberStarted(c.term)
+			if done != c.done || (err != nil) != c.fail || (err != nil && !errors.Is(err, errMemberEnded)) {
+				t.Errorf("memberStarted(%+v) = %v, %v; want %v, fail %v", c.term, done, err, c.done, c.fail)
 			}
 		})
 	}

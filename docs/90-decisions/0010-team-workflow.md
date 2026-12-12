@@ -35,7 +35,9 @@ together on a task. The design is in the
 - `reviewer` allows the tools of `claude` and the same one rule, and
   denies the same two rules, so that it writes `review.md` but no
   file in a worktree. Neither persona lists a bare `Write` or `Edit`.
-  `developer` does not change.
+  `developer` keeps its bare `Edit` and `Write` allow rules and gets no
+  rule of the work folder. Its git, message and skill rules change as
+  below.
 - A team has one work root outside each repository:
   `<data home>/agent-team/work/<home id>/<team name>/`. The home id is the
   name of the project folder, with each character outside `[A-Za-z0-9._-]`
