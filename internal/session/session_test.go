@@ -353,7 +353,7 @@ func checkEffective(t *testing.T, dir string) {
 		t.Errorf("effective capabilities = %v, want %v", eff.Capabilities, want)
 	}
 	want = []string{
-		"Bash(git diff:*)", "Bash(git fetch:*)", "Bash(git log:*)", "Bash(git rev-parse:*)", "Bash(git show:*)",
+		"Bash(git diff:*)", "Bash(git log:*)", "Bash(git rev-parse:*)", "Bash(git show:*)",
 		"Bash(git status:*)", "Bash(git worktree list:*)",
 		"Glob", "Grep", "Read", "Skill(plain-english:simple-english)", "mcp__codegraph__codegraph_explore",
 		"mcp__graph__explore",

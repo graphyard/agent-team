@@ -113,7 +113,7 @@ func workTools(team *resolve.Team) map[string]any {
 func readGit() []string {
 	return []string{
 		"Bash(git status:*)", "Bash(git log:*)", "Bash(git diff:*)", "Bash(git show:*)",
-		"Bash(git fetch:*)", "Bash(git rev-parse:*)", "Bash(git worktree list:*)",
+		"Bash(git rev-parse:*)", "Bash(git worktree list:*)",
 	}
 }
 
