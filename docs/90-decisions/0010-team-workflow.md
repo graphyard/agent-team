@@ -36,8 +36,8 @@ together on a task. The design is in the
   denies the same two rules, so that it writes `review.md` but no
   file in a worktree. Neither persona lists a bare `Write` or `Edit`.
   `developer` keeps its bare `Edit` and `Write` allow rules and gets no
-  rule of the work folder. Its git, message and skill rules change as
-  below.
+  rule of the work folder. Its git, message, skill and `.git` rules change
+  as below.
 - A team has one work root outside each repository:
   `<data home>/agent-team/work/<home id>/<team name>/`. The home id is the
   name of the project folder, with each character outside `[A-Za-z0-9._-]`
@@ -106,6 +106,19 @@ together on a task. The design is in the
   allow `Skill(plain-english:simple-english)`; `developer` allows it and
   `Skill(simplify)`. These are the skills that the prompts name. This is a
   decision of the owner, made on 2026-12-11.
+- `claude` and `developer` deny `Edit(**/.git)` and `Edit(**/.git/**)`
+  (owner decision of 2026-12-12). With `Edit` and `Write`, `developer`
+  could write the git config, for example `core.fsmonitor` or
+  `diff.external`, and the allowed `git status` or `git diff` would then
+  run that command with no question. The rules cover the `.git` folder of
+  the main checkout (`config`, `hooks/`,
+  `worktrees/<name>/config.worktree`), which is outside the work root, a
+  `.git` folder anywhere, and the `.git` file of a worktree. They also
+  deny `Edit(~/.gitconfig)` and `Edit(~/.config/git/**)`, the user git
+  config files, because the bare `Edit` allow of `developer` reaches a
+  file outside the work folders with no question. `lead` and
+  `reviewer` do not get them: their one `Edit` rule cannot reach a `.git`
+  path.
 - A brief does not set commit trailers or attribution lines; each member
   follows the rules of the repository for them. A member commits only
   after the checks of the repository pass, and quotes their output in its
@@ -132,7 +145,9 @@ These are the changes of the generated output:
 - `trust_paths` in `manifest.json` holds the work root.
 - Each core member gets `--add-dir <work root>`, the new prompt text, the
   read-only git rules in `--allowed-tools` and in `settings.json`,
-  and the `SendMessage` and `ListAgents` deny rules. `lead` and `reviewer`
+  and the `SendMessage` and `ListAgents` deny rules. `claude` and
+  `developer` also get the `Edit(**/.git)`, `Edit(**/.git/**)`,
+  `Edit(~/.gitconfig)` and `Edit(~/.config/git/**)` deny rules. `lead` and `reviewer`
   also get the `Edit(//<work root>/*/*.md)` rule, and the
   `Edit(//<work root>/**/CLAUDE.md)` and
   `Edit(//<work root>/**/CLAUDE.local.md)` deny rules.
@@ -192,9 +207,30 @@ The checks of Claude Code on 2026-12-11 (Claude Code 2.1.345 and its
   `git worktree list` runs a command by itself: `--ext-diff` and
   `--textconv` run only a command that the git config or the environment
   sets, and the prefix rules do not match a command that sets either
-  (`git -c ...`, `GIT_EXTERNAL_DIFF=... git diff`). `--output=<file>` of
+  (`git -c ...`, `GIT_EXTERNAL_DIFF=... git diff`). The git config also
+  runs commands by itself: `core.fsmonitor` for `git status` and
+  `diff.external` for `git diff` (git 2.53). No allowed command sets
+  config, but the `Edit` and `Write` tools of `developer` can write the
+  config file; the `.git` deny rules close this. `--output=<file>` of
   `git diff`, `git log` and `git show` writes a file; a backlog row
   covers it.
+- `Edit(**/.git)` and `Edit(**/.git/**)` refuse each `Edit` and `Write`
+  of the main checkout's `.git/config`, `.git/hooks/pre-commit` and
+  `.git/worktrees/<name>/config.worktree`, of the `.git` file of a
+  worktree and of `.git/config` of another repo under the work root. They
+  do this from a shell in the main checkout and from one in the worktree,
+  so a pattern without `/` matches outside the session folder. A file in
+  the worktree is still written (Claude Code 2.1.345, `--settings` file in
+  another folder, `manual` mode, 2026-12-12). Without the rules, Claude
+  Code asks the user for these paths, because it treats them as
+  sensitive; the rules change the question into a refusal. Each rule
+  alone also covered both forms in a check, but the two rules state the
+  intent and do not depend on that.
+- With only `Edit` and `Write` allowed, an `Edit` and a `Write` of a git
+  config file in a folder outside the session folder and each `--add-dir`
+  folder ran with no question. `Edit(~/<file>)` and `Edit(~/<folder>/**)`
+  deny rules refused both, checked on a test file under `~/.cache`, not on
+  the real git config (2026-12-12).
 - A `Skill(<name>)` rule matches a call of that skill, with or without
   arguments, for the plugin skill `plain-english:simple-english` and the
   bundled skill `simplify` (checked with deny rules). Both skills also ran
