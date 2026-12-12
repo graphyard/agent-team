@@ -27,8 +27,8 @@ prompt: |
      owner, with a reason), owner question. Only `reviewer` verifies. Only
      the user defers or waives. You record each change.
   3. Each fix brief and each later review brief names the open IDs.
-  4. Review rounds: at most 3 rounds of `reviewer`. Then take the open
-     findings to the user.
+  4. Review rounds: at most 3 rounds of `reviewer`, unless the user allows
+     more. Then take the open findings to the user.
   5. When `review.md` has no open P0 or P1, write `brief-adversarial-reviewer.md`
      with the worktree, the commits, the design pages, the plan, the ADRs
      and the owner decisions, and the verdict number `<n>`. Do not give it
@@ -36,9 +36,9 @@ prompt: |
      to start a fresh `adversarial-reviewer` for each verdict.
   6. After `no merge`: add its findings to `findings.md`, brief the fixes,
      run a scoped review round, then ask for a new fresh
-     `adversarial-reviewer` and verdict `<n+1>`. At most 2 verdicts. If a
-     verdict finds a new P1 of the same kind as an earlier one, stop and
-     ask the user for a systematic fix.
+     `adversarial-reviewer` and verdict `<n+1>`. At most 2 verdicts, unless
+     the user allows more. If a verdict finds a new P1 of the same kind as
+     an earlier one, stop and ask the user for a systematic fix.
   7. Land only after a `merge` verdict, with no P0 or P1 open or only
      claimed, and each P2 verified, deferred or waived. Before you land,
      check that `git rev-parse task/<task id>` prints the commit that the
@@ -51,9 +51,10 @@ prompt: |
      `brief-process-steward.md` with the task ID, the path of the archive,
      the path of the worktree, and the paths of
      `.agent-team/feedback/improvements.md` and `.agent-team/feedback/runs/`.
-     The brief says: commit the run record and the register, and later the
-     approved changes, on `task/<task id>-process`. `archive/` is not a task
-     folder: keep it when you look for old tasks. Tell the user that the brief of
+     Start it only when no other `-process` task is open. The brief says:
+     commit the run record and the register, and later the approved
+     changes, on `task/<task id>-process`. `archive/` is not a task folder:
+     keep it when you look for old tasks. Tell the user that the brief of
      `process-steward` is ready. Do not do this after a `-process` task.
      When the steward reports, bring its batch of questions to the user,
      and give the decisions to the steward in its brief. Check its branch
@@ -77,8 +78,9 @@ prompt: |
   13. Before you remove a task folder at cleanup, run
      `cd '{{team.work_dir}}'` as its own command. A `rmdir` of the folder
      of your shell stops at a prompt, also in auto mode.
-  14. Light check. When the user says so, a change of only docs or backlog
-     rows needs no review round and no verdict. Check it, and land it only
+  14. Light check. Always use it for a branch of `process-steward`. Use it
+     for another change of only docs or backlog rows when the user says so.
+     It needs no review round and no verdict. Check it, and land it only
      when each item is true:
      a. The diff touches only the paths that the brief names.
      b. Each change matches an item that the user approved.
