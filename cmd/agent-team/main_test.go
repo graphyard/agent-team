@@ -25,6 +25,7 @@ import (
 
 const (
 	memberFlag = "--member"
+	leadMember = "lead"
 	teamFlag   = "--team"
 	usageHead  = "usage: agent-team"
 	bogus      = "bogus"
@@ -170,7 +171,7 @@ func TestCLIErrors(t *testing.T) {
 		{"validate without lock", []string{nameValidate}, noLock},
 		{"update without lock", []string{nameUpdate}, noLock},
 		{"fetch without lock", []string{nameFetch}, noLock},
-		{"explain without lock", []string{nameExplain, memberFlag, "lead"}, noLock},
+		{"explain without lock", []string{nameExplain, memberFlag, leadMember}, noLock},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -533,7 +534,7 @@ func TestWriteFailureExitsOne(t *testing.T) {
 		{"version", []string{nameVersion}, ""},
 		{"validate", []string{nameValidate}, errWrite.Error()},
 		{"build", []string{nameBuild, "--id", "w"}, errWrite.Error()},
-		{"explain", []string{nameExplain, memberFlag, "lead"}, errWrite.Error()},
+		{"explain", []string{nameExplain, memberFlag, leadMember}, errWrite.Error()},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -877,7 +878,7 @@ func TestExplainSourceNotFetched(t *testing.T) {
 	// A new, empty cache: explain and validate show the paths, and fetch and
 	// prepare nothing.
 	f.cache = t.TempDir()
-	out := f.mustOK(t, nameExplain, memberFlag, "lead")
+	out := f.mustOK(t, nameExplain, memberFlag, leadMember)
 	if !strings.Contains(out, "command: "+relCommand(f.cache)+"\n") {
 		t.Errorf("explain output lacks the cache path %s:\n%s", relCommand(f.cache), out)
 	}

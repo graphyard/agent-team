@@ -1,0 +1,103 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package project
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+const (
+	ignoreFile   = ".gitignore"
+	ignoreHeader = "# Written by agent-team.\n"
+	ignoreMode   = 0o644
+)
+
+// ErrNotRegular matches the [*NotRegularError] that [WriteGitignore] returns.
+var ErrNotRegular = errors.New("not a regular file")
+
+// NotRegularError reports a path that must be a regular file and is not one,
+// such as a folder or a symbolic link. It matches [ErrNotRegular]. A
+// *NotRegularError is safe for concurrent reads.
+type NotRegularError struct {
+	Path string // Path is the path of the entry.
+}
+
+// Error returns "<path> is not a regular file".
+func (e *NotRegularError) Error() string {
+	if e == nil {
+		return ErrNotRegular.Error()
+	}
+	return e.Path + " is not a regular file"
+}
+
+// Unwrap returns [ErrNotRegular].
+func (*NotRegularError) Unwrap() error { return ErrNotRegular }
+
+// WriteGitignore makes .gitignore in the project folder ignore the folders
+// that agent-team generates there: sessions and state. A missing file gets a
+// comment line and the lines "/sessions/" and "/state/". An existing file
+// keeps its bytes and its permissions, and gets only the lines that it lacks,
+// after a line break when it does not end with one. A folder is ignored when
+// a line, without the spaces around it and its line ending, is "<name>/" or
+// "/<name>/". A file that ignores both folders is not written.
+//
+// It writes a temporary file in the same folder and renames it, so a reader
+// never sees a partial file. An entry that is not a regular file, such as a
+// symbolic link, returns a [*NotRegularError] that matches [ErrNotRegular].
+// A nil p, or a p without Dir, returns an error that matches
+// [ErrNilArgument]. Safe for concurrent use.
+func WriteGitignore(p *Project) error {
+	if p == nil || p.Dir == "" {
+		return fmt.Errorf("write %s: no project folder: %w", ignoreFile, ErrNilArgument)
+	}
+	file := filepath.Join(p.Dir, ignoreFile)
+	info, err := os.Lstat(file)
+	var data []byte
+	mode := fs.FileMode(ignoreMode)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		data = []byte(ignoreHeader)
+	case err != nil:
+		return fmt.Errorf(errFmt, file, err)
+	case !info.Mode().IsRegular():
+		return &NotRegularError{Path: file}
+	default:
+		mode = info.Mode().Perm()
+		data, err = os.ReadFile(file) //nolint:gosec // path built from the project folder
+		if err != nil {
+			return fmt.Errorf(errFmt, file, err)
+		}
+	}
+	missing := missingIgnores(string(data))
+	if len(missing) == 0 {
+		return nil
+	}
+	if len(data) > 0 && !bytes.HasSuffix(data, []byte("\n")) {
+		data = append(data, '\n')
+	}
+	for _, name := range missing {
+		data = fmt.Appendf(data, "/%s/\n", name)
+	}
+	return writeFile(file, data, mode)
+}
+
+// missingIgnores returns the generated folders that no line of content
+// ignores.
+func missingIgnores(content string) []string {
+	var lines []string
+	for line := range strings.Lines(content) {
+		line = strings.Trim(strings.TrimRight(line, "\r\n"), " ")
+		lines = append(lines, strings.TrimPrefix(line, "/"))
+	}
+	return slices.DeleteFunc([]string{SessionsDir, StateDir}, func(name string) bool {
+		return slices.Contains(lines, name+"/")
+	})
+}

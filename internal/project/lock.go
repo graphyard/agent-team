@@ -224,8 +224,13 @@ func WriteLock(p *Project, l *Lock) error {
 	if err != nil {
 		return fmt.Errorf("encode %s: %w", lockFile, err)
 	}
-	file := lockPath(p)
-	tmp, err := os.CreateTemp(p.Dir, lockFile+".tmp-*")
+	return writeFile(lockPath(p), data, lockMode)
+}
+
+// writeFile replaces file with data and mode. It writes a temporary file in
+// the same folder and renames it.
+func writeFile(file string, data []byte, mode fs.FileMode) error {
+	tmp, err := os.CreateTemp(filepath.Dir(file), filepath.Base(file)+".tmp-*")
 	if err != nil {
 		return fmt.Errorf(errFmt, file, err)
 	}
@@ -235,7 +240,7 @@ func WriteLock(p *Project, l *Lock) error {
 		err = cerr
 	}
 	if err == nil {
-		err = os.Chmod(name, lockMode)
+		err = os.Chmod(name, mode)
 	}
 	if err == nil {
 		err = os.Rename(name, file)

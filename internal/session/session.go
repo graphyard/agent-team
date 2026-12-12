@@ -24,6 +24,7 @@ import (
 
 	"github.com/graphyard/agent-team/internal/claude"
 	"github.com/graphyard/agent-team/internal/herdr"
+	"github.com/graphyard/agent-team/internal/project"
 	"github.com/graphyard/agent-team/internal/resolve"
 )
 
@@ -112,16 +113,18 @@ type Options struct {
 // folder next to it and renames that folder at the end, so the session folder
 // is complete or absent; on an error it removes the temporary folder. Each
 // path in the files names the final folder. Build returns the absolute path
-// of the session folder.
+// of the session folder. Before it creates a folder, Build calls
+// [project.WriteGitignore], so that git ignores the sessions.
 //
 // A nil e, or an e without a project or lock, returns an error that matches
 // [resolve.ErrNilArgument]. An ID that [ValidID] rejects returns an
 // [*InvalidIDError] that matches [ErrInvalidID]. An existing session folder
 // returns an [*ExistsError] that matches [ErrExists]. A canceled ctx returns
 // its error. Build also returns the errors of [resolve.Env.Team],
-// [claude.Map] and the herdr package, a [*claude.ValueError] for an env key
-// that is not a shell variable name, and a [*PluginFileError] that matches
-// [ErrPluginFile] for a plugin entry that is not a regular file or a folder.
+// [project.WriteGitignore], [claude.Map] and the herdr package, a
+// [*claude.ValueError] for an env key that is not a shell variable name, and
+// a [*PluginFileError] that matches [ErrPluginFile] for a plugin entry that
+// is not a regular file or a folder.
 // A nil ctx is never canceled. Safe for concurrent use with distinct session IDs.
 func Build(ctx context.Context, e *resolve.Env, o Options) (string, error) {
 	if e == nil || e.Project == nil || e.Lock == nil {
@@ -136,9 +139,13 @@ func Build(ctx context.Context, e *resolve.Env, o Options) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	sessions := filepath.Join(e.Project.Dir, "sessions")
+	sessions := filepath.Join(e.Project.Dir, project.SessionsDir)
 	final := filepath.Join(sessions, id)
 	team, err := e.Team(o.Team, o.SessionFile, resolve.Vars{SessionID: id, SessionDir: final})
+	if err != nil {
+		return "", err
+	}
+	err = project.WriteGitignore(e.Project)
 	if err != nil {
 		return "", err
 	}
@@ -177,7 +184,7 @@ func sessionID(e *resolve.Env, o Options, built time.Time) (string, error) {
 	if !ValidID(id) {
 		return "", &InvalidIDError{ID: id}
 	}
-	_, err := os.Lstat(filepath.Join(e.Project.Dir, "sessions", id))
+	_, err := os.Lstat(filepath.Join(e.Project.Dir, project.SessionsDir, id))
 	if err == nil {
 		return "", &ExistsError{ID: id}
 	}

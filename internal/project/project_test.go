@@ -260,6 +260,8 @@ func TestNilArguments(t *testing.T) {
 		"ReadLock nil":           rerr,
 		"WriteLock nil project":  project.WriteLock(nil, &project.Lock{}),
 		"WriteLock nil lock":     project.WriteLock(p, nil),
+		"WriteGitignore nil":     project.WriteGitignore(nil),
+		"WriteGitignore zero":    project.WriteGitignore(&project.Project{}),
 		"CheckCurrent nil lock":  l.CheckCurrent(p, "v", "h", nil),
 		"CheckCurrent nil proj.": (&project.Lock{}).CheckCurrent(nil, "v", "h", nil),
 	}
@@ -300,10 +302,11 @@ func TestTypedErrors(t *testing.T) {
 	var nilCE *project.CoreChangedError
 	var nilPE *project.StaleLockError
 	var nilLN *project.LibraryNameError
+	var nilNR *project.NotRegularError
 	if (&project.StaleLockError{Source: "x", Kind: "bogus"}).Error() != project.ErrStaleLock.Error() {
 		t.Error("unknown kind")
 	}
-	if nilCE.Error() == "" || nilPE.Error() == "" || nilLN.Error() == "" {
+	if nilCE.Error() == "" || nilPE.Error() == "" || nilLN.Error() == "" || nilNR.Error() == "" {
 		t.Error("nil receiver message is empty")
 	}
 }
