@@ -66,7 +66,7 @@ func TestLaunchMakesWorkRoot(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		const want = "unset XDG_CONFIG_HOME XDG_STATE_HOME\nmkdir -p -- '/d/work/p-1/default'\n" +
+		const want = "unset XDG_CONFIG_HOME XDG_STATE_HOME\nmkdir -p -- '/d/work/p-1/default' || exit 1\n" +
 			"export DISABLE_AUTOUPDATER='1'\n"
 		if !strings.Contains(string(got), want) {
 			t.Errorf("script %q lacks %q", got, want)
@@ -75,6 +75,10 @@ func TestLaunchMakesWorkRoot(t *testing.T) {
 	t.Run("quote and space", func(t *testing.T) {
 		t.Parallel()
 		checkQuotedMkdir(t, out)
+	})
+	t.Run("mkdir fails", func(t *testing.T) {
+		t.Parallel()
+		checkMkdirStops(t)
 	})
 	t.Run("empty", func(t *testing.T) {
 		t.Parallel()
@@ -98,7 +102,7 @@ func checkQuotedMkdir(t *testing.T, out *claude.Output) {
 		t.Fatal(err)
 	}
 	quoted := "'" + strings.ReplaceAll(work, "'", `'\''`) + "'"
-	want := "mkdir -p -- " + quoted
+	want := "mkdir -p -- " + quoted + " || exit 1"
 	lines := strings.Split(string(got), "\n")
 	at := slices.Index(lines, want)
 	unset := slices.Index(lines, "unset XDG_CONFIG_HOME XDG_STATE_HOME")
@@ -117,5 +121,30 @@ func checkQuotedMkdir(t *testing.T, out *claude.Output) {
 	}
 	if !info.IsDir() {
 		t.Errorf("%q is not a folder", work)
+	}
+}
+
+// checkMkdirStops runs a launch script whose work root is below a file, so
+// that mkdir fails, with the claude stub on PATH. The script must exit with
+// an error and must not start claude, which would print its environment.
+func checkMkdirStops(t *testing.T) {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "file")
+	err := os.WriteFile(file, []byte("x"), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script, err := session.WriteLaunch("s1", "solo", filepath.Join(file, "work"), &claude.Output{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := exec.CommandContext(t.Context(), "sh", "-c", string(script)) //nolint:gosec // a script of the test.
+	run.Env = []string{"PATH=" + stub(t) + ":/usr/bin:/bin"}
+	msg, err := run.CombinedOutput()
+	if err == nil {
+		t.Errorf("script exited 0 after mkdir failed: %s", msg)
+	}
+	if strings.Contains(string(msg), "DISABLE_AUTOUPDATER=") {
+		t.Errorf("script started claude after mkdir failed: %s", msg)
 	}
 }

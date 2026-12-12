@@ -97,8 +97,8 @@ only when the user asks.
   command of its own first. Then run git without `cd` and without `-C`.
   Tests, `/simplify` and `git commit` act on the current folder. The
   read-only git commands `git status`, `git log`, `git diff`, `git show`,
-  `git fetch`, `git rev-parse` and `git worktree list` run without a
-  question only in this form. A command that joins `cd` and git with
+  `git rev-parse` and `git worktree list` run without a question only in
+  this form. `git fetch` asks. A command that joins `cd` and git with
   `&&` asks the user.
 - The lead does not `cd` into a worktree, because the lead removes the
   worktree at cleanup. The lead names the folder in each git command with
@@ -182,7 +182,8 @@ steps 1 to 4 in each repository of the task. Then do step 5 one time.
 2. Delete the task branch from inside the worktree. Run
    `git -C '<worktree>' switch --detach <remote>/<default branch>`, then
    `git -C '<worktree>' branch -d task/<task id>`. `-d` refuses a branch
-   that is not merged. If git refuses, stop and ask the user.
+   that is not merged. If git refuses, stop and ask the user. If the user
+   said to drop the commits, ask the user to delete the branch.
    Never use `git branch -D`.
 3. If your shell is in the worktree, run `cd '<main checkout>'` first.
    Then run `git -C '<main checkout>' worktree remove '<worktree>'`. The

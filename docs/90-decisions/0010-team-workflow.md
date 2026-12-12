@@ -94,9 +94,10 @@ together on a task. The design is in the
   a member cannot send a message to another Claude session. Each core
   member allows the read-only git commands `Bash(git status:*)`,
   `Bash(git log:*)`, `Bash(git diff:*)`, `Bash(git show:*)`,
-  `Bash(git fetch:*)`, `Bash(git rev-parse:*)` and
-  `Bash(git worktree list:*)`. Each other `Bash` command asks the user in
-  the `manual` mode. A member other than the lead runs `cd '<worktree>'`
+  `Bash(git rev-parse:*)` and `Bash(git worktree list:*)`. Each other
+  `Bash` command asks the user in the `manual` mode. `git fetch` is not
+  allowed, because `--upload-pack=<command>` runs a command (owner
+  decision of 2026-12-12). A member other than the lead runs `cd '<worktree>'`
   as a command of its own and then git without `-C`, the form that these
   rules match. The lead does not `cd` into a worktree and uses
   `git -C '<folder>'` in each git command, which asks the user. The lead
@@ -121,8 +122,8 @@ together on a task. The design is in the
 
 These are the changes of the generated output:
 
-- The launch script runs `mkdir -p -- <work root>` before it starts the
-  agent.
+- The launch script runs `mkdir -p -- <work root> || exit 1` before it
+  starts the agent.
 - The fixed launch environment exports
   `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`, so that Claude Code
   loads the `CLAUDE.md` files of the `--add-dir` folders. A capability
@@ -130,7 +131,7 @@ These are the changes of the generated output:
   `DISABLE_AUTOUPDATER` and `CLAUDE_CODE_DISABLE_AUTO_MEMORY`.
 - `trust_paths` in `manifest.json` holds the work root.
 - Each core member gets `--add-dir <work root>`, the new prompt text, the
-  seven read-only git rules in `--allowed-tools` and in `settings.json`,
+  read-only git rules in `--allowed-tools` and in `settings.json`,
   and the `SendMessage` and `ListAgents` deny rules. `lead` and `reviewer`
   also get the `Edit(//<work root>/*/*.md)` rule, and the
   `Edit(//<work root>/**/CLAUDE.md)` and
@@ -185,6 +186,15 @@ The checks of Claude Code on 2026-12-11 (Claude Code 2.1.345 and its
   `git -C '<folder>' status`, and Claude Code asks for
   `cd '<folder>' && git status`. `Bash(git -C * status:*)` is rejected, because `*` also
   matches `git -C x push origin status`.
+- `git fetch --upload-pack=<command>`, and the abbreviation `--upl=`, run
+  the command for a local remote (git 2.53, 2026-12-12). No option of
+  `git status`, `git log`, `git diff`, `git show`, `git rev-parse` or
+  `git worktree list` runs a command by itself: `--ext-diff` and
+  `--textconv` run only a command that the git config or the environment
+  sets, and the prefix rules do not match a command that sets either
+  (`git -c ...`, `GIT_EXTERNAL_DIFF=... git diff`). `--output=<file>` of
+  `git diff`, `git log` and `git show` writes a file; a backlog row
+  covers it.
 - A `Skill(<name>)` rule matches a call of that skill, with or without
   arguments, for the plugin skill `plain-english:simple-english` and the
   bundled skill `simplify` (checked with deny rules). Both skills also ran

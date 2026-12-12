@@ -99,7 +99,7 @@ default core or your herdr config.
    Each member runs in the `manual` permission mode. It asks you before
    each edit outside its allow rules and before each shell command, except
    the read-only git commands (`git status`, `git log`, `git diff`,
-   `git show`, `git fetch`, `git rev-parse`, `git worktree list`). The
+   `git show`, `git rev-parse`, `git worktree list`). The
    lead names each folder with `git -C`, which these rules do not match,
    so each git command of the lead asks too. To change the mode of each
    member, add a project patch, for example

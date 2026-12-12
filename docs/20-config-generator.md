@@ -321,7 +321,7 @@ and adds the Claude settings and tool lists ([ADR 0008](90-decisions/0008-provid
 includes the coding workflow (`fragments/claude-coding.md`) and has its own
 tool lists ([ADR 0007](90-decisions/0007-core-developer-persona.md)).
 Each core persona allows the read-only git commands (`Bash(git status:*)`
-and six more) and denies `SendMessage` and `ListAgents`; each lists these
+and others) and denies `SendMessage` and `ListAgents`; each lists these
 rules, because lists replace. No core persona allows a bare `Skill`: each
 allows `Skill(plain-english:simple-english)`, and `developer` also allows
 `Skill(simplify)`.
@@ -763,8 +763,9 @@ A POSIX shell script that:
 
 1. Unsets `XDG_CONFIG_HOME` and `XDG_STATE_HOME`.
    Then, when the team has a work folder (`Team.WorkRoot`, not empty), runs
-   `mkdir -p -- <work root>` with the path shell-quoted, so that the folder
-   exists before Claude starts. A team without a work folder has no such line.
+   `mkdir -p -- <work root> || exit 1` with the path shell-quoted, so that
+   the folder exists before Claude starts, and the script stops when
+   `mkdir` fails. A team without a work folder has no such line.
 2. Exports `DISABLE_AUTOUPDATER=1`, then the other variables sorted by
    name: `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` and
    `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` (section 9.1) and the `env` of

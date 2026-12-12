@@ -167,7 +167,8 @@ The work root of a team is:
 - The work root is outside each repo, so no repo must ignore it, and a task
   across repos has one place.
 - The build does not create the work root. The launch wrapper of each
-  member creates it (`mkdir -p`) before it starts the agent, because
+  member creates it (`mkdir -p`) before it starts the agent, and stops
+  when `mkdir` fails, because
   a folder that `--add-dir` gives should exist (the Claude Code docs do not say
   what happens when it does not).
 
@@ -333,8 +334,9 @@ command (checked with git on 2026-12-11).
    upstream (`--no-track`), so `-d` checks the merge against `HEAD`, which
    is now `<remote>/<default branch>`. The local default branch, which the
    lead does not update when it lands, does not matter. `-d` refuses a
-   branch that is not merged; then the lead stops and asks the user. It
-   never uses `-D`.
+   branch that is not merged; then the lead stops and asks the user. If the
+   user said to drop the commits, the lead asks the user to delete the
+   branch. It never uses `-D`.
 3. If its shell is in the worktree, it runs `cd '<main checkout>'`
    first. It removes the worktree with
    `git -C '<main checkout>' worktree remove '<worktree>'`. The
@@ -370,8 +372,13 @@ user says so.
   must keep this entry.
 - Each core member allows the read-only git commands
   `Bash(git status:*)`, `Bash(git log:*)`, `Bash(git diff:*)`,
-  `Bash(git show:*)`, `Bash(git fetch:*)`, `Bash(git rev-parse:*)` and
+  `Bash(git show:*)`, `Bash(git rev-parse:*)` and
   `Bash(git worktree list:*)`, and denies `SendMessage` and `ListAgents`.
+  `git fetch` is not allowed, because `--upload-pack=<command>` makes git
+  run a command; it asks the user. The audit of the options of the
+  allowed commands is in [ADR 0010](90-decisions/0010-team-workflow.md);
+  `--output=<file>` of `git diff`, `git log` and `git show` writes a file
+  (backlog).
   `claude`, `lead`, `developer` and `reviewer` each list these rules,
   because lists replace. Each other `Bash` command asks the user in the
   `manual` mode of `claude`. A prefix rule does not match
