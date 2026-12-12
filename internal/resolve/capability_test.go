@@ -54,6 +54,9 @@ tools:
 		"capabilities/updater.yaml":    "env: {DISABLE_AUTOUPDATER: \"0\"}\n",
 		"capabilities/memory.yaml":     "env: {CLAUDE_CODE_DISABLE_AUTO_MEMORY: \"0\"}\n",
 		"capabilities/adddir.yaml":     "env: {CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD: \"0\"}\n",
+		"capabilities/gitcount.yaml":   "env: {GIT_CONFIG_COUNT: \"0\"}\n",
+		"capabilities/gitbare.yaml":    "env: {GIT_CONFIG_VALUE_0: all}\n",
+		"capabilities/gitparams.yaml":  "env: {GIT_CONFIG_PARAMETERS: \"'safe.bareRepository'='all'\"}\n",
 		"capabilities/bad-var.yaml":    "env: {X: \"{{nope}}\"}\n",
 		"capabilities/bad-tool.yaml":   "tools: {allow: [mcp__absent__y]}\n",
 		"capabilities/plain-env.yaml":  "env: {PLAIN: \"1\"}\n",
@@ -174,6 +177,9 @@ func TestCapabilityReservedEnv(t *testing.T) {
 		{"updater", "DISABLE_AUTOUPDATER"},
 		{"memory", "CLAUDE_CODE_DISABLE_AUTO_MEMORY"},
 		{"adddir", "CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD"},
+		{"gitcount", "GIT_CONFIG_COUNT"},
+		{"gitbare", "GIT_CONFIG_VALUE_0"},
+		{"gitparams", "GIT_CONFIG_PARAMETERS"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.caps, func(t *testing.T) {

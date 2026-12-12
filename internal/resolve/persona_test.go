@@ -49,7 +49,11 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 		},
 		{
 			reviewer, "core:personas/reviewer", model("sonnet", "medium"),
-			workTools(team),
+			map[string]any{
+				keyAllow: anys(slices.Concat(
+					[]string{toolRead, toolGrep, toolGlob, toolSimpleEnglish, reviewRule(team)}, readGit())...),
+				keyDeny: anys(toolAgent, toolSendMessage, toolListAgents),
+			},
 			claudeOf(t, f, reviewer, "default") + "\n\n" + personaText(t, reviewPersona) + "\n",
 		},
 	}
@@ -79,8 +83,8 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 	}
 }
 
-// workRule returns the Edit rule of the core lead and reviewer for the work
-// root of team: the Markdown files at the top of each task folder.
+// workRule returns the Edit rule of the core lead for the work root of
+// team: the Markdown files at the top of each task folder.
 func workRule(team *resolve.Team) string {
 	return "Edit(/" + team.WorkRoot + "/*/*.md)"
 }
@@ -93,20 +97,26 @@ func devRules(team *resolve.Team) []string {
 	return []string{root + "report-" + developer + ".md)", root + "worktrees/*/**/*)"}
 }
 
-// claudeRule returns the deny rule of the core lead and reviewer for the
+// claudeRule returns the deny rule of the core lead for the
 // work root of team: each CLAUDE.md file in the work folder.
 func claudeRule(team *resolve.Team) string {
 	return "Edit(/" + team.WorkRoot + "/**/CLAUDE.md)"
 }
 
-// claudeLocalRule returns the deny rule of the core lead and reviewer for
+// claudeLocalRule returns the deny rule of the core lead for
 // each CLAUDE.local.md file in the work folder of team.
 func claudeLocalRule(team *resolve.Team) string {
 	return "Edit(/" + team.WorkRoot + "/**/CLAUDE.local.md)"
 }
 
-// workTools returns the tools value of the core lead and reviewer personas:
-// the lists of the core claude persona plus [workRule], [claudeRule] and
+// reviewRule returns the edit rule of the core reviewer for the work root
+// of team: review.md in each task folder.
+func reviewRule(team *resolve.Team) string {
+	return "Edit(/" + team.WorkRoot + "/*/" + reviewFile + ")"
+}
+
+// workTools returns the tools value of the core lead persona: the lists of
+// the core claude persona plus [workRule], [claudeRule] and
 // [claudeLocalRule].
 func workTools(team *resolve.Team) map[string]any {
 	return map[string]any{
@@ -164,8 +174,8 @@ func TestCorePersonaTools(t *testing.T) {
 		},
 		{
 			reviewer, team,
-			sorted(workRule(team), toolGlob, toolGrep, toolRead, toolSimpleEnglish, explore),
-			[]string{toolAgent, claudeLocalRule(team), claudeRule(team), toolListAgents, toolSendMessage},
+			sorted(reviewRule(team), toolGlob, toolGrep, toolRead, toolSimpleEnglish, explore),
+			[]string{toolAgent, toolListAgents, toolSendMessage},
 		},
 		{
 			developer, team,

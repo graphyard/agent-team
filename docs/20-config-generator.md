@@ -324,16 +324,17 @@ Each core persona allows the read-only git commands (`Bash(git status:*)`
 and others) and denies `SendMessage` and `ListAgents`; each lists these
 rules, because lists replace. No core persona allows a bare `Skill`: each
 allows `Skill(plain-english:simple-english)`, and `developer` also allows
-`Skill(simplify)`. `developer` allows
+`Skill(simplify)`. `reviewer` allows `Edit(/{{team.work_dir}}/*/review.md)`
+only. `developer` allows
 `Edit(/{{team.work_dir}}/*/report-{{persona.name}}.md)` and
 `Edit(/{{team.work_dir}}/*/worktrees/*/**/*)`, its report and each file in
 a worktree, and no bare `Edit` or `Write`. `claude` and
 `developer` deny `Edit(**/.git)`,
 `Edit(**/.git/**)`, `Edit(~/.gitconfig)` and `Edit(~/.config/git/**)`, so
 that `developer` cannot write the git config or a hook.
-`lead` and `reviewer` allow the `claude` tools and one more rule,
+`lead` allows the `claude` tools and one more rule,
 `Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
-each task folder, and deny `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
+each task folder, and denies `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
 `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)`. The lead prompt gives the
 delegation workflow, and the lead does not write code
 ([team workflow](30-team-workflow.md#7-personas),
@@ -460,7 +461,8 @@ A persona's `env` wins over a capability's, but not over a core tool's
 (section 7.7): a persona value for a variable of a core tool is replaced by
 the value of the core tool. Neither can set the variables that section 9.1
 fixes (`DISABLE_AUTOUPDATER`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY`,
-`CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD`). A capability `env` that sets
+`CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD`, `GIT_CONFIG_COUNT`,
+`GIT_CONFIG_KEY_0`, `GIT_CONFIG_VALUE_0`, `GIT_CONFIG_PARAMETERS`). A capability `env` that sets
 one of them fails the build. A persona `env` value for one of them is
 replaced by the fixed value.
 
@@ -735,8 +737,15 @@ built-in plugins, auto memory, and `DISABLE_AUTOUPDATER=1`,
 `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` and
 `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` in the launch environment.
 The last one makes Claude load the `CLAUDE.md` of each `--add-dir` folder,
-such as the work folder of the team. The persona
-`env` cannot change these three variables, and a capability `env` that sets
+such as the work folder of the team. The launch environment also sets
+`GIT_CONFIG_COUNT=1`, `GIT_CONFIG_KEY_0=safe.bareRepository` and
+`GIT_CONFIG_VALUE_0=explicit`: git then does not use a bare repository
+that it finds in a folder, so a `core.fsmonitor` in a planted repository
+does not run (git 2.38 or later; older git ignores the key). It sets
+`GIT_CONFIG_PARAMETERS` (the variable of `git -c`) to empty, because a
+value there wins over `GIT_CONFIG_COUNT`. A `GIT_CONFIG_COUNT` of the
+user is replaced, not extended: its entries do not reach the members.
+The persona `env` cannot change these seven variables, and a capability `env` that sets
 one of them fails the build. The build does not
 try to detect settings managed by your organization, because it cannot
 override them. The integration test checks the effective permission mode,
@@ -773,8 +782,9 @@ A POSIX shell script that:
    the folder exists before Claude starts, and the script stops when
    `mkdir` fails. A team without a work folder has no such line.
 2. Exports `DISABLE_AUTOUPDATER=1`, then the other variables sorted by
-   name: `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` and
-   `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` (section 9.1) and the `env` of
+   name: `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`,
+   `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` and the four `GIT_CONFIG_*`
+   variables (section 9.1) and the `env` of
    the capabilities and of the persona. Where both set a variable, the
    persona value is used, except for a variable of a core tool (section
    7.7). Each `env` key must be a shell variable name (a
@@ -823,8 +833,9 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
   - `tools.allow` and `tools.deny`: the rules as passed to Claude, sorted,
     without repeats;
   - `env`: each variable that `launch` exports, including
-    `DISABLE_AUTOUPDATER`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY` and
-    `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD` with their fixed values;
+    `DISABLE_AUTOUPDATER`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY`,
+    `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD` and the four
+    `GIT_CONFIG_*` variables with their fixed values;
   - `mcp_servers`: the servers of `claude/mcp.json`, each with `command`,
     `args`, `env` and `alwaysLoad` (`always_load` in `explain`).
 - `explain` shows the same effective configuration. It writes no session,

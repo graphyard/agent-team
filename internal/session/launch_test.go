@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/claude"
+	"github.com/graphyard/agent-team/internal/resolve"
 	"github.com/graphyard/agent-team/internal/session"
 )
 
@@ -66,7 +67,8 @@ func TestLaunchMakesWorkRoot(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		const want = "unset XDG_CONFIG_HOME XDG_STATE_HOME\nmkdir -p -- '/d/work/p-1/default' || exit 1\n" +
+		const want = "unset XDG_CONFIG_HOME XDG_STATE_HOME\n" +
+			"mkdir -p -- '/d/work/p-1/default' || exit 1\n" +
 			"export DISABLE_AUTOUPDATER='1'\n"
 		if !strings.Contains(string(got), want) {
 			t.Errorf("script %q lacks %q", got, want)
@@ -146,5 +148,41 @@ func checkMkdirStops(t *testing.T) {
 	}
 	if strings.Contains(string(msg), "DISABLE_AUTOUPDATER=") {
 		t.Errorf("script started claude after mkdir failed: %s", msg)
+	}
+}
+
+// TestBareRepoGuard checks that the git variables of [resolve.FixedEnv]
+// stop git from using a bare repository that it finds in a worktree
+// folder: core.fsmonitor of that repository does not run. It needs git
+// 2.38 or later, which knows safe.bareRepository.
+func TestBareRepoGuard(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	marker := filepath.Join(dir, "ran")
+	sub := filepath.Join(dir, "sub")
+	writeFile(t, filepath.Join(sub, "HEAD"), "ref: refs/heads/main\n")
+	writeFile(t, filepath.Join(sub, "config"), "[core]\n\trepositoryformatversion = 0\n\tbare = false\n"+
+		"\tworktree = ..\n\tfsmonitor = touch '"+marker+"'; false\n")
+	for _, d := range []string{"objects", "refs"} {
+		err := os.MkdirAll(filepath.Join(sub, d), dirPerm)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	env := []string{"PATH=/usr/bin:/bin", "HOME=" + dir, "GIT_CONFIG_NOSYSTEM=1"}
+	for k, v := range resolve.FixedEnv() {
+		if strings.HasPrefix(k, "GIT_") {
+			env = append(env, k+"="+v)
+		}
+	}
+	git := exec.CommandContext(t.Context(), "git", "status")
+	git.Dir, git.Env = sub, env
+	msg, err := git.CombinedOutput()
+	if err == nil || !strings.Contains(string(msg), "safe.bareRepository") {
+		t.Errorf("git status in a bare repository: %v: %s", err, msg)
+	}
+	_, err = os.Stat(marker)
+	if err == nil {
+		t.Error("core.fsmonitor of the bare repository ran")
 	}
 }

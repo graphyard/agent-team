@@ -428,10 +428,13 @@ user says so.
   and changes to code; the git and code search steps of the workflow
   (`git worktree add`, the copy of `.codegraph/`, `codegraph sync`) are
   allowed.
-- `reviewer` adds the same one `Edit` rule and the same deny rules as the
-  lead, so that it can write `review.md` but not change a worktree. Its
-  other lists stay as in `claude`. Neither persona lists a bare `Write`,
-  because it has no path limit.
+- `reviewer` allows one `Edit` rule, `Edit(/{{team.work_dir}}/*/review.md)`,
+  so that it can write `review.md` and nothing else without a question
+  (owner decision of 2026-12-12). It reads the diff of the developer,
+  which can hold injected text, so it must not change a brief, a report
+  or `log.md` without a question. Its other lists stay as in `claude`.
+  Neither `lead` nor `reviewer` lists a bare `Write`, because it has no
+  path limit.
 - `developer` allows two `Edit` rules:
   `Edit(/{{team.work_dir}}/*/report-{{persona.name}}.md)` for its report
   (`persona.name` is the member name), and
@@ -455,20 +458,28 @@ user says so.
   in a worktree. `developer` also denies `Edit(~/.gitconfig)` and
   `Edit(~/.config/git/**)`, the user git config files, so that a later
   wider allow rule cannot reach them.
+  The `.git` rules do not close the whole git config path. Git also uses
+  a folder with `HEAD`, `config`, `objects/` and `refs/` as a repository,
+  and these names match the worktree rule. Two guards close this. The
+  launch script sets `safe.bareRepository=explicit` (section 9.2 of the
+  [generator design](20-config-generator.md)), so git does not use such a
+  folder that it finds, and its `core.fsmonitor` does not run (git 2.38
+  or later). Claude Code 2.1.345 also asks before it writes a file named
+  `HEAD` that can make git treat its folder as a repository.
   `claude` has the same four deny rules, so a persona or patch that adds
   `Edit` or `Write` to `claude` and keeps its deny list keeps them.
 - The deny rules `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
-  `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)` keep the lead and the
-  reviewer from writing these files in a task folder: the allow rule
-  `*/*.md` matches `<task>/CLAUDE.md`, and the launch wrapper loads the
-  `CLAUDE.md` and `CLAUDE.local.md` files of the work root into each
-  member (below). A deny wins over an allow. The rules use `**`, so they
+  `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)` keep the lead from
+  writing these files in a task folder: the allow rule `*/*.md` matches
+  `<task>/CLAUDE.md`, and the launch wrapper loads the `CLAUDE.md` and
+  `CLAUDE.local.md` files of the work root into each member (below). A
+  deny wins over an allow. The allow rules of `reviewer` and `developer`
+  do not cover such a file, so an edit of one asks, and they have no such
+  deny rule. The rules use `**`, so they
   also cover the worktrees. This is wider than the prompt rule of the
   work folder (section 6), which lets `developer` change a `CLAUDE.md` of
-  a repo in a worktree. The two do not conflict: the lead and the
-  reviewer never change a worktree. `developer` needs no such deny rule:
-  its allow rules do not cover a `CLAUDE.md` outside a worktree, so an
-  edit of one asks the user.
+  a repo in a worktree. The two do not conflict: the lead never changes a
+  worktree.
 
 The launch wrapper of each member sets the Claude setting that loads the
 `CLAUDE.md` files of the `--add-dir` folders: it exports

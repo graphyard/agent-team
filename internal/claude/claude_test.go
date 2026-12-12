@@ -41,6 +41,10 @@ const (
 	envUpdate = "DISABLE_AUTOUPDATER"
 	envMemory = "CLAUDE_CODE_DISABLE_AUTO_MEMORY"
 	envAddDir = "CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD"
+	envGitN   = "GIT_CONFIG_COUNT"
+	envGitKey = "GIT_CONFIG_KEY_0"
+	envGitVal = "GIT_CONFIG_VALUE_0"
+	envGitArg = "GIT_CONFIG_PARAMETERS"
 	envPrune  = "PRUNE"
 	pluginDir = "--plugin-dir"
 )
@@ -190,6 +194,7 @@ func TestCapabilityOutputs(t *testing.T) {
 	wantEnv := map[string]string{
 		"MINE": "p", envShared: persona, "CAP": capPath,
 		envUpdate: "1", envMemory: "1", envAddDir: "1",
+		envGitN: "1", envGitKey: "safe.bareRepository", envGitVal: "explicit", envGitArg: "",
 	}
 	if !maps.Equal(out.Env, wantEnv) {
 		t.Errorf("env = %v, want %v", out.Env, wantEnv)
@@ -256,7 +261,8 @@ func TestEffectiveEmpty(t *testing.T) {
 	}
 	const want = `{"capabilities":[],"tools":{"allow":[],"deny":[]},` +
 		`"env":{"CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD":"1","CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1",` +
-		`"DISABLE_AUTOUPDATER":"1"},"mcp_servers":{}}`
+		`"DISABLE_AUTOUPDATER":"1","GIT_CONFIG_COUNT":"1","GIT_CONFIG_KEY_0":"safe.bareRepository",` +
+		`"GIT_CONFIG_PARAMETERS":"","GIT_CONFIG_VALUE_0":"explicit"},"mcp_servers":{}}`
 	if string(got) != want {
 		t.Errorf("effective = %s, want %s", got, want)
 	}
@@ -286,6 +292,7 @@ func TestCoreEnvWins(t *testing.T) {
 	want := map[string]string{
 		envShared: persona, envPrune: "off", "HOME_DIR": "/state",
 		envUpdate: "1", envMemory: "1", envAddDir: "1",
+		envGitN: "1", envGitKey: "safe.bareRepository", envGitVal: "explicit", envGitArg: "",
 	}
 	if !maps.Equal(out.Env, want) || !maps.Equal(out.Effective.Env, want) {
 		t.Errorf("env = %v, effective env = %v, want %v", out.Env, out.Effective.Env, want)

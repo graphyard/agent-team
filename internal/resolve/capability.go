@@ -228,12 +228,21 @@ func (*ReservedEnvError) Unwrap() error { return ErrReservedEnv }
 
 // FixedEnv returns the launch variables that the build fixes, with their
 // values (design section 9.1). A capability may not set them. Each call
-// returns a new map that the caller may change.
+// returns a new map that the caller may change. The GIT_CONFIG variables
+// set safe.bareRepository=explicit, so that git does not use a bare
+// repository that it finds in a folder (git 2.38 or later).
+// GIT_CONFIG_PARAMETERS, the variable of git -c, is empty, because a value
+// in it wins over GIT_CONFIG_COUNT.
 func FixedEnv() map[string]string {
+	const on = "1"
 	return map[string]string{
-		"DISABLE_AUTOUPDATER":                          "1",
-		"CLAUDE_CODE_DISABLE_AUTO_MEMORY":              "1",
-		"CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD": "1",
+		"DISABLE_AUTOUPDATER":                          on,
+		"CLAUDE_CODE_DISABLE_AUTO_MEMORY":              on,
+		"CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD": on,
+		"GIT_CONFIG_COUNT":                             "1",
+		"GIT_CONFIG_KEY_0":                             "safe.bareRepository",
+		"GIT_CONFIG_VALUE_0":                           "explicit",
+		"GIT_CONFIG_PARAMETERS":                        "",
 	}
 }
 

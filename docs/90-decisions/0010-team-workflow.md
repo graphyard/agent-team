@@ -32,9 +32,12 @@ together on a task. The design is in the
   the work root load into each member. The prompt forbids these files
   only outside `worktrees/`: a `CLAUDE.md` of a repository in a worktree
   is part of the code, and `developer` can change it.
-- `reviewer` allows the tools of `claude` and the same one rule, and
-  denies the same two rules, so that it writes `review.md` but no
-  file in a worktree. Neither persona lists a bare `Write` or `Edit`.
+- `reviewer` allows the tools of `claude` and one rule,
+  `Edit(/{{team.work_dir}}/*/review.md)`, so that it writes `review.md`
+  and each other edit asks (owner decision of 2026-12-12). It reads the
+  diff of the developer, so it must not change a brief, a report or
+  `log.md` without a question. It needs no `CLAUDE.md` deny rule. Neither
+  persona lists a bare `Write` or `Edit`.
   `developer` replaces its bare `Edit` and `Write` allow rules with two
   rules, `Edit(/{{team.work_dir}}/*/report-{{persona.name}}.md)` and
   `Edit(/{{team.work_dir}}/*/worktrees/*/**/*)`: its report and each file
@@ -154,10 +157,19 @@ These are the changes of the generated output:
   read-only git rules in `--allowed-tools` and in `settings.json`,
   and the `SendMessage` and `ListAgents` deny rules. `claude` and
   `developer` also get the `Edit(**/.git)`, `Edit(**/.git/**)`,
-  `Edit(~/.gitconfig)` and `Edit(~/.config/git/**)` deny rules. `lead` and `reviewer`
-  also get the `Edit(//<work root>/*/*.md)` rule, and the
+  `Edit(~/.gitconfig)` and `Edit(~/.config/git/**)` deny rules. `lead`
+  also gets the `Edit(//<work root>/*/*.md)` rule, and the
   `Edit(//<work root>/**/CLAUDE.md)` and
-  `Edit(//<work root>/**/CLAUDE.local.md)` deny rules. `developer` gets
+  `Edit(//<work root>/**/CLAUDE.local.md)` deny rules. `reviewer` gets
+  `Edit(//<work root>/*/review.md)`.
+- The fixed launch environment also exports `GIT_CONFIG_COUNT=1`,
+  `GIT_CONFIG_KEY_0=safe.bareRepository` and
+  `GIT_CONFIG_VALUE_0=explicit`, and an empty `GIT_CONFIG_PARAMETERS`,
+  because a value there (the variable of `git -c`) wins over them
+  (decision of 2026-12-12). Git then does not use a bare repository that
+  it finds in a folder. A capability `env` that sets one of the four
+  fails the build, and a persona `env` value is replaced.
+  Members need git 2.38 or later; older git ignores the key. `developer` gets
   `Edit(//<work root>/*/report-<member>.md)` and
   `Edit(//<work root>/*/worktrees/*/**/*)` in place of `Edit` and
   `Write`.
@@ -221,8 +233,19 @@ The checks of Claude Code on 2026-12-11 (Claude Code 2.1.345 and its
   runs commands by itself: `core.fsmonitor` for `git status` and
   `diff.external` for `git diff` (git 2.53). No allowed command sets
   config, but the bare `Edit` and `Write` allow rules of `developer` could
-  write the config file; the work folder rule and the `.git` deny rules
-  close this. `--output=<file>` of
+  write the config file. The `.git` deny rules close the `.git` paths. They
+  do not close all of it: git also uses a folder with `HEAD`, `config`,
+  `objects/` and `refs/` as a repository, with `core.worktree` and
+  `core.fsmonitor` in its `config`, and these names match the worktree
+  rule of `developer`. A check with git 2.53 ran the `core.fsmonitor` of
+  such a folder on `git status` and `git diff` from inside it. Two guards
+  close this now. `safe.bareRepository=explicit` in the launch
+  environment makes git refuse such a folder ("cannot use bare
+  repository"), and no command runs; `git status`, `git diff` and
+  `git commit` in the worktree still work. Claude Code 2.1.345 also asks
+  before it writes a file named `HEAD` that can make git treat its folder
+  as a repository (built-in check, seen in the final review; not checked
+  for `head` on a case-insensitive file system). `--output=<file>` of
   `git diff`, `git log` and `git show` writes a file; a backlog row
   covers it.
 - `Edit(**/.git)` and `Edit(**/.git/**)` refuse each `Edit` and `Write`

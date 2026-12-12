@@ -5,7 +5,7 @@ tools:
     - Grep
     - Glob
     - "Skill(plain-english:simple-english)"
-    - "Edit(/{{team.work_dir}}/*/*.md)"
+    - "Edit(/{{team.work_dir}}/*/review.md)"
     - "Bash(git status:*)"
     - "Bash(git log:*)"
     - "Bash(git diff:*)"
@@ -16,8 +16,6 @@ tools:
     - Agent
     - SendMessage
     - ListAgents
-    - "Edit(/{{team.work_dir}}/**/CLAUDE.md)"
-    - "Edit(/{{team.work_dir}}/**/CLAUDE.local.md)"
 prompt: |
   You review the work of the other members. Report each defect with a reason and a fix.
   Write your findings in `review.md` in the task folder. Do not change the files in a worktree.
