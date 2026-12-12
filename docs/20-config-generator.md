@@ -175,6 +175,9 @@ lines:
   appends the comment line, then only the entries that are missing. If the
   file does not end with a newline, the command adds one first. It does not
   look for an earlier comment line, so each append adds one.
+- If the command replaces an existing file, it keeps only the mode bits. The
+  file owner, the group, the ACLs and the extended attributes of the old file
+  can be lost.
 - An entry is present when a line, with its line ending and its trailing
   spaces removed, is `sessions/` or `/sessions/` (the same for `state/`). A
   carriage return at the end of a line is part of the line ending. Leading
@@ -185,6 +188,8 @@ lines:
 - If an entry is missing and the process cannot open the file for writing,
   the command fails with an error that names the file. It does not replace
   the file.
+- A process that runs as root can open a read-only file for writing. So the
+  command replaces the file and does not refuse it.
 - If the path is not a regular file, for example a symbolic link or a folder,
   or if the write fails, the command fails with an error that names the file.
 - The command writes this file after the checks that can fail without a

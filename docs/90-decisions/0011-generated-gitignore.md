@@ -37,6 +37,9 @@ The lead of the task added these rulings:
 - The read-only check applies only when the command must change the file. A
   read-only file with both entries is not an error. Read-only means that the
   process cannot open the file for writing.
+- A process that runs as root can open a read-only file for writing. So the
+  command replaces the file and does not refuse it. The owner accepted this
+  on 2026-12-12.
 - If `.agent-team/.gitignore` is not a regular file, for example a symbolic
   link or a folder, the command fails. It does not follow the link.
 - The command does the checks that can fail without a write first. Then it
@@ -45,6 +48,10 @@ The lead of the task added these rulings:
 
 The command replaces the file with a rename, like the lock file. An existing
 file keeps its mode bits. A file that has both entries is not written.
+
+If the command replaces an existing file, it keeps only the mode bits. The
+file owner, the group, the ACLs and the extended attributes of the old file
+can be lost. The owner accepted this on 2026-12-12.
 
 ## Rejected alternatives
 
