@@ -172,14 +172,19 @@ lines:
 ```
 
 - If the file exists, the command keeps its bytes and its permissions. It
-  appends only the entries that are missing, without the comment line. If the
-  file does not end with a newline, the command adds one first.
+  appends the comment line, then only the entries that are missing. If the
+  file does not end with a newline, the command adds one first. It does not
+  look for an earlier comment line, so each append adds one.
 - An entry is present when a line, with its line ending and its trailing
   spaces removed, is `sessions/` or `/sessions/` (the same for `state/`). A
   carriage return at the end of a line is part of the line ending. Leading
   spaces are part of the line, so a line with spaces before `sessions/` does
   not count.
-- If both entries are present, the command does not write the file.
+- If both entries are present, the command does not write the file. The
+  file can then be read-only.
+- If an entry is missing and the process cannot open the file for writing,
+  the command fails with an error that names the file. It does not replace
+  the file.
 - If the path is not a regular file, for example a symbolic link or a folder,
   or if the write fails, the command fails with an error that names the file.
 - The command writes this file after the checks that can fail without a

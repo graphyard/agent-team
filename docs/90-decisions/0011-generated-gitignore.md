@@ -16,6 +16,10 @@ these points on 2026-12-12:
 - If the file exists, the command keeps the lines of the user. It appends
   only the entries that are missing. A second run changes nothing.
 - If the write fails, the command fails with an error that names the file.
+- A read-only `.agent-team/.gitignore` is refused with an error that names
+  the file. It is not replaced.
+- If the command appends to an existing file, it writes the comment line
+  once, before the new entries.
 - A new file has a first comment line, `# Written by agent-team.`, then
   `/sessions/` and `/state/`. The paths are relative to `.agent-team/`.
 
@@ -27,8 +31,12 @@ The lead of the task added these rulings:
   ending. Leading spaces are part of the line, as they are for git, so a
   line with spaces before `sessions/` does not count. Other forms, for
   example `sessions` or `!sessions/`, do not count.
-- The command does not add the comment line to an existing file. If the file
-  does not end with a newline, the command adds one before the new lines.
+- If the file does not end with a newline, the command adds one before the
+  new lines. It does not look for an earlier comment line, so each append
+  adds one comment line.
+- The read-only check applies only when the command must change the file. A
+  read-only file with both entries is not an error. Read-only means that the
+  process cannot open the file for writing.
 - If `.agent-team/.gitignore` is not a regular file, for example a symbolic
   link or a folder, the command fails. It does not follow the link.
 - The command does the checks that can fail without a write first. Then it

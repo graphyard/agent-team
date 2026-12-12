@@ -64,7 +64,9 @@ func TestCLIWritesGitignore(t *testing.T) {
 			if got := readFile(t, file); got != newIgnore {
 				t.Fatalf("content %q, want %q", got, newIgnore)
 			}
-			// A second run changes nothing.
+			// A second run changes nothing. It needs no write, so the file
+			// can be read-only.
+			chmod(t, file, 0o400, filePerm)
 			f.mustOK(t, name)
 			if got := readFile(t, file); got != newIgnore {
 				t.Fatalf("content after the second run %q", got)
@@ -109,6 +111,17 @@ func TestCLIGitignoreFailures(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+		}},
+		{"read-only file", func(t *testing.T, file string) {
+			t.Helper()
+			skipRoot(t)
+			write(t, file, "keep\n")
+			chmod(t, file, 0o400, filePerm)
+			t.Cleanup(func() {
+				if got := readFile(t, file); got != "keep\n" {
+					t.Errorf("read-only file changed: %q", got)
+				}
+			})
 		}},
 		{"read-only project folder", func(t *testing.T, file string) {
 			t.Helper()
