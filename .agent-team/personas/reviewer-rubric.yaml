@@ -28,3 +28,9 @@ prompt: |
   finding IDs. Check each listed fix. On the changed code, report only P0
   and P1 findings that the fix caused. Put other new problems under
   "P2 found in passing".
+
+  {{include "fragments/process-notes.md"}}
+
+  Your output file for process notes is `review.md`, at the end of each
+  round. Note what the brief left out, rules that were unclear, and
+  findings that the checks of the developer should have found.

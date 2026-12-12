@@ -30,3 +30,10 @@ prompt: |
      lines.
 
   If you cannot do a check, write "not done" in its row with the reason.
+
+  {{include "fragments/process-notes.md"}}
+
+  Your output file for process notes is `report-developer.md`. Note the
+  parts of the brief that were unclear or wrong, the causes of rework, the
+  checks of your definition of done that found a problem, and friction of
+  tools and permissions.

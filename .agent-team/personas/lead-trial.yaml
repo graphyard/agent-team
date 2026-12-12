@@ -60,3 +60,9 @@ prompt: |
      d. `make mdlint` and `agent-team validate` pass.
      e. You know of no error in the diff. If you find one, brief a fix
         before you land.
+
+  {{include "fragments/process-notes.md"}}
+
+  Your output file for process notes is `log.md` of the task. Note owner
+  questions that came late, rulings that changed, briefs that were too
+  narrow or unclear, hand-offs that stalled, and your own slips.
