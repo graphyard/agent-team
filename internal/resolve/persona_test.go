@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io/fs"
 	"maps"
+	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -1164,5 +1165,47 @@ func TestBasePersonaProviderNeutral(t *testing.T) {
 				t.Error("err does not match schema.ErrInvalid")
 			}
 		})
+	}
+}
+
+// personaRules returns the allow and deny rules of the core persona file
+// path, as written.
+func personaRules(t *testing.T, path string) []string {
+	t.Helper()
+	tools := readPersona(t, path).Tools
+	return slices.Concat(tools[keyAllow], tools[keyDeny])
+}
+
+// TestDesignNamesPersonaRules checks that section 7 of the team workflow
+// design names each tool rule of each core persona, and that the tool
+// lists of the `lead` bullet name each of its rules other than the shared
+// git rules.
+func TestDesignNamesPersonaRules(t *testing.T) {
+	t.Parallel()
+	b, err := os.ReadFile(filepath.Join("..", "..", "docs", "30-team-workflow.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, section, _ := strings.Cut(string(b), "\n## 7. Personas\n")
+	section, _, _ = strings.Cut(section, "\n## 8.")
+	_, leadBullet, _ := strings.Cut(section, "\n- `lead` gives its own tool lists")
+	leadBullet, _, _ = strings.Cut(leadBullet, "Its prompt gives")
+	if section == "" || leadBullet == "" {
+		t.Fatal("section 7 or its lead bullet not found")
+	}
+	compared := 0
+	for _, p := range []string{claudePersona, devPersona, leadPersona, reviewPersona} {
+		for _, rule := range personaRules(t, p) {
+			compared++
+			if !strings.Contains(section, "`"+rule+"`") {
+				t.Errorf("section 7 does not name %s rule %q", p, rule)
+			}
+			if p == leadPersona && !slices.Contains(readGit(), rule) && !strings.Contains(leadBullet, "`"+rule+"`") {
+				t.Errorf("the lead bullet does not name %q", rule)
+			}
+		}
+	}
+	if compared == 0 {
+		t.Error("no rule compared")
 	}
 }
