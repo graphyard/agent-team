@@ -102,8 +102,8 @@ default core or your herdr config.
    `git show`, `git rev-parse`, `git worktree list`). The
    lead names each folder with `git -C`, which these rules do not match,
    so each git command of the lead asks too. The developer edits files in
-   the work folder of the team (the task worktrees) without a question;
-   an edit of another file, also in the main checkout, asks. To change the mode of each
+   the task worktrees and writes its report without a question; an edit
+   of another file, also in the main checkout, asks. To change the mode of each
    member, add a project patch, for example
    `.agent-team/personas/claude.yaml` with the two lines
    `patches: core:personas/claude` and `permission_mode: auto`.

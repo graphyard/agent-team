@@ -324,8 +324,10 @@ Each core persona allows the read-only git commands (`Bash(git status:*)`
 and others) and denies `SendMessage` and `ListAgents`; each lists these
 rules, because lists replace. No core persona allows a bare `Skill`: each
 allows `Skill(plain-english:simple-english)`, and `developer` also allows
-`Skill(simplify)`. `developer` allows `Edit(/{{team.work_dir}}/**)`, for
-each file in the work folder, and no bare `Edit` or `Write`. `claude` and
+`Skill(simplify)`. `developer` allows
+`Edit(/{{team.work_dir}}/*/report-{{persona.name}}.md)` and
+`Edit(/{{team.work_dir}}/*/worktrees/*/**/*)`, its report and each file in
+a worktree, and no bare `Edit` or `Write`. `claude` and
 `developer` deny `Edit(**/.git)`,
 `Edit(**/.git/**)`, `Edit(~/.gitconfig)` and `Edit(~/.config/git/**)`, so
 that `developer` cannot write the git config or a hook.

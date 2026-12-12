@@ -432,12 +432,19 @@ user says so.
   lead, so that it can write `review.md` but not change a worktree. Its
   other lists stay as in `claude`. Neither persona lists a bare `Write`,
   because it has no path limit.
-- `developer` allows one `Edit` rule, `Edit(/{{team.work_dir}}/**)`, for
-  each file in the work folder, where the task worktrees are. It does not
-  allow a bare `Edit` or `Write`, because these reach each file of the user,
-  for example a shell start file, with no question (owner decision of
-  2026-12-12). An edit outside the work folder, also in the main checkout,
-  asks the user. An `Edit` rule also covers `Write`. It gets the git,
+- `developer` allows two `Edit` rules:
+  `Edit(/{{team.work_dir}}/*/report-{{persona.name}}.md)` for its report
+  (`persona.name` is the member name), and
+  `Edit(/{{team.work_dir}}/*/worktrees/*/**/*)` for each file in a
+  worktree, also the `CLAUDE.md` of the repo, which is part of the code.
+  The last `/*` makes the rule skip a file directly in `worktrees/`, which
+  `*/worktrees/*/**` matched in a check. Each other edit asks the user:
+  a file in the work folder outside a worktree (a brief, `log.md`,
+  `review.md`, a `CLAUDE.md` or a `.claude/` file that would load into the
+  members), a file in the main checkout and a file of the user, for
+  example a shell start file. It does not allow a bare `Edit` or `Write`,
+  because these reach each file of the user with no question (owner
+  decisions of 2026-12-12). An `Edit` rule also covers `Write`. It gets the git,
   message and skill rules above. It also denies `Edit(**/.git)` and
   `Edit(**/.git/**)`, so it cannot write the git config, a hook or the
   `.git` file of a worktree. Without these rules, it could set
@@ -445,7 +452,7 @@ user says so.
   `git diff` would run that command with no question. The rules have no
   `/` at the start, so they match a `.git` path anywhere, also the main
   checkout outside the work root. A deny wins over the allow rule, also
-  in the work folder. `developer` also denies `Edit(~/.gitconfig)` and
+  in a worktree. `developer` also denies `Edit(~/.gitconfig)` and
   `Edit(~/.config/git/**)`, the user git config files, so that a later
   wider allow rule cannot reach them.
   `claude` has the same four deny rules, so a persona or patch that adds
@@ -459,18 +466,9 @@ user says so.
   also cover the worktrees. This is wider than the prompt rule of the
   work folder (section 6), which lets `developer` change a `CLAUDE.md` of
   a repo in a worktree. The two do not conflict: the lead and the
-  reviewer never change a worktree. `developer` denies these files only at
-  the top of the work root, of each task folder and of its `worktrees/`
-  folder: `Edit(/{{team.work_dir}}/CLAUDE.md)`,
-  `Edit(/{{team.work_dir}}/CLAUDE.local.md)`,
-  `Edit(/{{team.work_dir}}/*/CLAUDE.md)`,
-  `Edit(/{{team.work_dir}}/*/CLAUDE.local.md)`,
-  `Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.md)` and
-  `Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.local.md)`. A file in
-  `<task>/worktrees/` is outside each repo, but it loads into each member
-  that works in a worktree below it. `*` stays in one path
-  segment, so `developer` can still change the `CLAUDE.md` of a repo in
-  `<task>/worktrees/<repo>/`, which is part of the code.
+  reviewer never change a worktree. `developer` needs no such deny rule:
+  its allow rules do not cover a `CLAUDE.md` outside a worktree, so an
+  edit of one asks the user.
 
 The launch wrapper of each member sets the Claude setting that loads the
 `CLAUDE.md` files of the `--add-dir` folders: it exports
