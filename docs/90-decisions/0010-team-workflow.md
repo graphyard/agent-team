@@ -35,9 +35,11 @@ together on a task. The design is in the
 - `reviewer` allows the tools of `claude` and the same one rule, and
   denies the same two rules, so that it writes `review.md` but no
   file in a worktree. Neither persona lists a bare `Write` or `Edit`.
-  `developer` keeps its bare `Edit` and `Write` allow rules and gets no
-  rule of the work folder. Its git, message, skill and `.git` rules change
-  as below.
+  `developer` replaces its bare `Edit` and `Write` allow rules with one
+  rule, `Edit(/{{team.work_dir}}/**)`, for each file in the work folder
+  (owner decision of 2026-12-12). An edit outside the work folder, also
+  in the main checkout, asks the user. Its git, message, skill and `.git`
+  rules change as below.
 - A team has one work root outside each repository:
   `<data home>/agent-team/work/<home id>/<team name>/`. The home id is the
   name of the project folder, with each character outside `[A-Za-z0-9._-]`
@@ -115,8 +117,9 @@ together on a task. The design is in the
   `worktrees/<name>/config.worktree`), which is outside the work root, a
   `.git` folder anywhere, and the `.git` file of a worktree. They also
   deny `Edit(~/.gitconfig)` and `Edit(~/.config/git/**)`, the user git
-  config files, because the bare `Edit` allow of `developer` reaches a
-  file outside the work folders with no question. `lead` and
+  config files. Before the work folder rule, the bare `Edit` allow of
+  `developer` reached these files with no question; the deny rules stay,
+  so that a later wider allow rule cannot reach them. `lead` and
   `reviewer` do not get them: their one `Edit` rule cannot reach a `.git`
   path.
 - A brief does not set commit trailers or attribution lines; each member
@@ -210,8 +213,9 @@ The checks of Claude Code on 2026-12-11 (Claude Code 2.1.345 and its
   (`git -c ...`, `GIT_EXTERNAL_DIFF=... git diff`). The git config also
   runs commands by itself: `core.fsmonitor` for `git status` and
   `diff.external` for `git diff` (git 2.53). No allowed command sets
-  config, but the `Edit` and `Write` tools of `developer` can write the
-  config file; the `.git` deny rules close this. `--output=<file>` of
+  config, but the bare `Edit` and `Write` allow rules of `developer` could
+  write the config file; the work folder rule and the `.git` deny rules
+  close this. `--output=<file>` of
   `git diff`, `git log` and `git show` writes a file; a backlog row
   covers it.
 - `Edit(**/.git)` and `Edit(**/.git/**)` refuse each `Edit` and `Write`
@@ -231,6 +235,20 @@ The checks of Claude Code on 2026-12-11 (Claude Code 2.1.345 and its
   folder ran with no question. `Edit(~/<file>)` and `Edit(~/<folder>/**)`
   deny rules refused both, checked on a test file under `~/.cache`, not on
   the real git config (2026-12-12).
+- With `Edit(//<work root>/**)` in a `--settings` file in another folder
+  and in `--allowed-tools`, and the session started in the main checkout
+  (as `workdir: "{{repo.path}}"` does): an `Edit` and a `Write` of a file
+  in a worktree ran with no question; an `Edit` and a `Write` of a file in
+  the main checkout and of a stand-in for `~/.bashrc` asked; the `.git`
+  paths under the work root and in the main checkout were refused. A rule
+  with one `/`, `Edit(/<work root>/**)`, is relative to the settings file
+  and did not match: a `Write` in the worktree asked. `/{{team.work_dir}}`
+  gives the `//` form. The `simplify` skill applied its fix with `Edit` in
+  the worktree with no question (2026-12-12).
+- With the session started in the worktree instead, and the main
+  checkout not an `--add-dir` folder, an `Edit` of the main checkout's
+  `.git/config` asked as a sensitive file instead of being refused. A
+  member starts in the main checkout, so this case does not occur.
 - A `Skill(<name>)` rule matches a call of that skill, with or without
   arguments, for the plugin skill `plain-english:simple-english` and the
   bundled skill `simplify` (checked with deny rules). Both skills also ran
