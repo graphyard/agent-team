@@ -239,6 +239,14 @@ type ignoreGroup struct {
 	cases    int
 }
 
+// bothWaysCases is the number of cases of g that count for direction (b).
+func (g ignoreGroup) bothWaysCases() int {
+	if g.bothWays {
+		return g.cases
+	}
+	return 0
+}
+
 // ignoreGroups returns each group that the oracle test must compare. The list is
 // fixed and is not made from ignoreCases, so that a group that ignoreCases does
 // not build fails the test. A change of the forms or the decorations changes
@@ -303,6 +311,49 @@ func compareIgnores(t *testing.T, cases []ignoreCase, ignored []bool, index []in
 	return tally
 }
 
+// checkGroupTally checks the counts of one group against its row of
+// ignoreGroups: what the group compared, not only what it built.
+func checkGroupTally(t *testing.T, g ignoreGroup, tally ignoreTally) {
+	t.Helper()
+	if tally.compared != g.cases {
+		t.Errorf("group %s: compared %d cases, want %d", g.key, tally.compared, g.cases)
+	}
+	if tally.bothWays != g.bothWaysCases() {
+		t.Errorf("group %s: %d cases in direction (b), want %d", g.key, tally.bothWays, g.bothWaysCases())
+	}
+	// The totals can hide a form that git never ignores.
+	if g.bothWays && tally.bothWaysIgnored == 0 {
+		t.Errorf("group %s: git ignores none of its cases in direction (b)", g.key)
+	}
+}
+
+// checkTotalTally adds up the tallies and checks the totals against the sums of
+// ignoreGroups. git decides the two ignored counts, so for them it checks only
+// that neither is 0 and that git ignores fewer than all the cases.
+func checkTotalTally(t *testing.T, groups []ignoreGroup, tallies []ignoreTally) {
+	t.Helper()
+	var total ignoreTally
+	for _, tally := range tallies {
+		total.compared += tally.compared
+		total.ignored += tally.ignored
+		total.bothWays += tally.bothWays
+		total.bothWaysIgnored += tally.bothWaysIgnored
+	}
+	t.Logf("compared %d cases, %d of them in both directions, %d of those ignored by git; git ignored %d",
+		total.compared, total.bothWays, total.bothWaysIgnored, total.ignored)
+	var listed, listedBothWays int
+	for _, g := range groups {
+		listed += g.cases
+		listedBothWays += g.bothWaysCases()
+	}
+	if total.compared != listed || total.bothWays != listedBothWays {
+		t.Errorf("total: %+v, want %d compared and %d in direction (b)", total, listed, listedBothWays)
+	}
+	if total.ignored == 0 || total.ignored == total.compared || total.bothWaysIgnored == 0 {
+		t.Errorf("total: %+v, the ignored counts of git prove nothing", total)
+	}
+}
+
 // missingIgnores agrees with git check-ignore on each variant of an entry.
 //
 // Each group of ignoreGroups is one parallel subtest, with its cases in a loop.
@@ -339,29 +390,11 @@ func TestMissingIgnoresAgreesWithGit(t *testing.T) {
 			t.Run(g.key.String(), func(t *testing.T) {
 				t.Parallel()
 				tally := compareIgnores(t, cases, ignored, groups[g.key])
-				// The totals can hide a form that git never ignores. The count
-				// is also 0 when no case was compared in direction (b).
-				if g.bothWays && tally.bothWaysIgnored == 0 {
-					t.Errorf("group %s: %d cases in direction (b), git ignores none", g.key, tally.bothWays)
-				}
+				checkGroupTally(t, g, tally)
 				tallies[n] = tally
 			})
 		}
 	})
 
-	var total ignoreTally
-	for _, tally := range tallies {
-		total.compared += tally.compared
-		total.ignored += tally.ignored
-		total.bothWays += tally.bothWays
-		total.bothWaysIgnored += tally.bothWaysIgnored
-	}
-	t.Logf("compared %d cases, %d of them in both directions, %d of those ignored by git; git ignored %d",
-		total.compared, total.bothWays, total.bothWaysIgnored, total.ignored)
-	// A run that compares nothing, or an oracle that ignores all or nothing,
-	// proves nothing.
-	if total.compared == 0 || total.ignored == 0 || total.ignored == total.compared ||
-		total.bothWays == 0 || total.bothWaysIgnored == 0 {
-		t.Fatalf("guard: %+v", total)
-	}
+	checkTotalTally(t, want, tallies)
 }
