@@ -459,7 +459,18 @@ user says so.
   also cover the worktrees. This is wider than the prompt rule of the
   work folder (section 6), which lets `developer` change a `CLAUDE.md` of
   a repo in a worktree. The two do not conflict: the lead and the
-  reviewer never change a worktree, and `developer` has no deny rule.
+  reviewer never change a worktree. `developer` denies these files only at
+  the top of the work root, of each task folder and of its `worktrees/`
+  folder: `Edit(/{{team.work_dir}}/CLAUDE.md)`,
+  `Edit(/{{team.work_dir}}/CLAUDE.local.md)`,
+  `Edit(/{{team.work_dir}}/*/CLAUDE.md)`,
+  `Edit(/{{team.work_dir}}/*/CLAUDE.local.md)`,
+  `Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.md)` and
+  `Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.local.md)`. A file in
+  `<task>/worktrees/` is outside each repo, but it loads into each member
+  that works in a worktree below it. `*` stays in one path
+  segment, so `developer` can still change the `CLAUDE.md` of a repo in
+  `<task>/worktrees/<repo>/`, which is part of the code.
 
 The launch wrapper of each member sets the Claude setting that loads the
 `CLAUDE.md` files of the `--add-dir` folders: it exports

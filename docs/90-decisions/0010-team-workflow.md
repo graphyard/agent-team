@@ -38,7 +38,15 @@ together on a task. The design is in the
   `developer` replaces its bare `Edit` and `Write` allow rules with one
   rule, `Edit(/{{team.work_dir}}/**)`, for each file in the work folder
   (owner decision of 2026-12-12). An edit outside the work folder, also
-  in the main checkout, asks the user. Its git, message, skill and `.git`
+  in the main checkout, asks the user. It denies
+  `Edit(/{{team.work_dir}}/CLAUDE.md)`,
+  `Edit(/{{team.work_dir}}/CLAUDE.local.md)`,
+  `Edit(/{{team.work_dir}}/*/CLAUDE.md)`,
+  `Edit(/{{team.work_dir}}/*/CLAUDE.local.md)`,
+  `Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.md)` and
+  `Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.local.md)`, the files that
+  load into each member, but not a `CLAUDE.md` in a worktree, which is part of the
+  code (decision of 2026-12-12). Its git, message, skill and `.git`
   rules change as below.
 - A team has one work root outside each repository:
   `<data home>/agent-team/work/<home id>/<team name>/`. The home id is the
@@ -153,7 +161,13 @@ These are the changes of the generated output:
   `Edit(~/.gitconfig)` and `Edit(~/.config/git/**)` deny rules. `lead` and `reviewer`
   also get the `Edit(//<work root>/*/*.md)` rule, and the
   `Edit(//<work root>/**/CLAUDE.md)` and
-  `Edit(//<work root>/**/CLAUDE.local.md)` deny rules.
+  `Edit(//<work root>/**/CLAUDE.local.md)` deny rules. `developer` gets
+  `Edit(//<work root>/**)` in place of `Edit` and `Write`, and the
+  `Edit(//<work root>/CLAUDE.md)`, `Edit(//<work root>/CLAUDE.local.md)`,
+  `Edit(//<work root>/*/CLAUDE.md)`,
+  `Edit(//<work root>/*/CLAUDE.local.md)`,
+  `Edit(//<work root>/*/worktrees/CLAUDE.md)` and
+  `Edit(//<work root>/*/worktrees/CLAUDE.local.md)` deny rules.
 
 ## Rejected alternatives
 
@@ -243,7 +257,12 @@ The checks of Claude Code on 2026-12-11 (Claude Code 2.1.345 and its
   paths under the work root and in the main checkout were refused. A rule
   with one `/`, `Edit(/<work root>/**)`, is relative to the settings file
   and did not match: a `Write` in the worktree asked. `/{{team.work_dir}}`
-  gives the `//` form. The `simplify` skill applied its fix with `Edit` in
+  gives the `//` form. With the `CLAUDE.md` deny rules of
+  `developer` added, an `Edit` or a `Write` of `CLAUDE.md` and
+  `CLAUDE.local.md` at the top of the work root, of a task folder and of
+  its `worktrees/` folder was refused; an `Edit` and a `Write` of `<task>/worktrees/<repo>/CLAUDE.md`
+  and a `Write` of `<task>/log.md` and `<task>/report-developer.md` ran
+  with no question. The `simplify` skill applied its fix with `Edit` in
   the worktree with no question (2026-12-12).
 - With the session started in the worktree instead, and the main
   checkout not an `--add-dir` folder, an `Edit` of the main checkout's

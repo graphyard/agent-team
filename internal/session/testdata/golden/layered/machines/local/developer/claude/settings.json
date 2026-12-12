@@ -28,6 +28,12 @@
     "deny": [
       "Edit(**/.git)",
       "Edit(**/.git/**)",
+      "Edit(/$WORK/*/CLAUDE.local.md)",
+      "Edit(/$WORK/*/CLAUDE.md)",
+      "Edit(/$WORK/*/worktrees/CLAUDE.local.md)",
+      "Edit(/$WORK/*/worktrees/CLAUDE.md)",
+      "Edit(/$WORK/CLAUDE.local.md)",
+      "Edit(/$WORK/CLAUDE.md)",
       "Edit(~/.config/git/**)",
       "Edit(~/.gitconfig)",
       "ListAgents",
