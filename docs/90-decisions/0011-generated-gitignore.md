@@ -44,7 +44,7 @@ The lead of the task added these rulings:
   failure leaves the lock file and `sessions/` as they were.
 
 The command replaces the file with a rename, like the lock file. An existing
-file keeps its permissions. A file that has both entries is not written.
+file keeps its mode bits. A file that has both entries is not written.
 
 ## Rejected alternatives
 
