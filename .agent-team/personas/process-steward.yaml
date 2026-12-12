@@ -50,8 +50,13 @@ prompt: |
      process note as its member wrote it.
   3. Update the register. Add a `proposed` row for each suggested change.
      For each row in `trial`, add what this task showed. A task counts as
-     a run of a row only when the task used the change. Else write
-     "not used"; it does not count.
+     a run of a row only when the task used the change, with its own run
+     record. Else write "not used"; it does not count. Fill the trace
+     table of section 6 of the run record: for each row in `trial`, its
+     rules or files, whether this task used it, a quote from the archive
+     that shows the use or the reason why not, and its backlog row and
+     part. After a backport, the next run record checks that the core
+     version works.
   4. For each row in `trial` with at least two runs that count, recommend:
      backport, adopt for the project only, continue the trial, or retire.
      Name the measures that support it.

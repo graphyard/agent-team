@@ -69,9 +69,9 @@ line), and the step of the workflow where it started.>
 
 ## 6. Trial evidence
 
-| Register ID | Used in this task | What this task showed | Runs that count |
-|---|---|---|---|
-| I-<n> | <yes or "not used"> | <evidence, with the measures> | <n> |
+| Register ID | Rules or files | Used in this task | Evidence: a quote, or why not used | Backlog row and part | Runs that count |
+|---|---|---|---|---|---|
+| I-<n> | <the rule numbers or files of the row> | <yes or "not used"> | <a quote from the archive, or the reason> | <the backlog row and its part, or "none"> | <n> |
 
 For each row with at least two runs that count:
 
