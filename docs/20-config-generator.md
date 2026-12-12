@@ -322,7 +322,9 @@ includes the coding workflow (`fragments/claude-coding.md`) and has its own
 tool lists ([ADR 0007](90-decisions/0007-core-developer-persona.md)).
 Each core persona allows the read-only git commands (`Bash(git status:*)`
 and six more) and denies `SendMessage` and `ListAgents`; each lists these
-rules, because lists replace.
+rules, because lists replace. No core persona allows a bare `Skill`: each
+allows `Skill(plain-english:simple-english)`, and `developer` also allows
+`Skill(simplify)`.
 `lead` and `reviewer` allow the `claude` tools and one more rule,
 `Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
 each task folder, and deny `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and

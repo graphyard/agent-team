@@ -23,8 +23,9 @@ together on a task. The design is in the
   its brief until `review.md` has no open defect, report to the user and
   land the work only when the user asks, and clean up the task.
 - The lead keeps `Bash`, which asks the user, so that it can run the tests
-  and `git`. It denies `Agent`. It allows `Read`, `Grep`, `Glob`, `Skill`
-  and one rule, `Edit(/{{team.work_dir}}/*/*.md)`. It denies neither a
+  and `git`. It denies `Agent`. It allows `Read`, `Grep`, `Glob`,
+  `Skill(plain-english:simple-english)` and one rule,
+  `Edit(/{{team.work_dir}}/*/*.md)`. It denies neither a
   bare `Write` nor a bare `Edit`, so each other edit asks the user. It
   denies `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
   `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)`, because these files in
@@ -98,6 +99,10 @@ together on a task. The design is in the
   rules match. The lead does not `cd` into a worktree and uses
   `git -C '<folder>'` in each git command, which asks the user. The lead
   writes literal paths in commands, not shell variables.
+- No core member allows a bare `Skill`. `claude`, `lead` and `reviewer`
+  allow `Skill(plain-english:simple-english)`; `developer` allows it and
+  `Skill(simplify)`. These are the skills that the prompts name. This is a
+  decision of the owner, made on 2026-12-11.
 - A brief does not set commit trailers or attribution lines; each member
   follows the rules of the repository for them. A member commits only
   after the checks of the repository pass, and quotes their output in its
@@ -178,6 +183,11 @@ The checks of Claude Code on 2026-12-11 (Claude Code 2.1.345 and its
   `git -C '<folder>' status`, and Claude Code asks for
   `cd '<folder>' && git status`. `Bash(git -C * status:*)` is rejected, because `*` also
   matches `git -C x push origin status`.
+- A `Skill(<name>)` rule matches a call of that skill, with or without
+  arguments, for the plugin skill `plain-english:simple-english` and the
+  bundled skill `simplify` (checked with deny rules). Both skills also ran
+  without an allow rule in the `manual` mode (`-p`), so an allow rule for
+  them does not change what asks.
 - A shell whose folder is removed fails the next command, so the lead
   does not `cd` into a worktree that it removes.
 - Claude Code matches file writes against `Edit(...)` rules only. An

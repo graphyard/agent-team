@@ -40,7 +40,8 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 			developer, "core:personas/developer", model("sonnet", "medium"),
 			map[string]any{
 				keyAllow: anys(slices.Concat(
-					[]string{toolRead, toolGrep, toolGlob, toolSkill, toolEdit, toolWrite}, readGit())...),
+					[]string{toolRead, toolGrep, toolGlob, toolSimpleEnglish, toolSimplify, toolEdit, toolWrite},
+					readGit())...),
 				keyDeny: anys(toolSendMessage, toolListAgents),
 			},
 			claudeOf(t, f, developer, "default") + "\n\n" + developerText + "\n\n" +
@@ -101,8 +102,9 @@ func claudeLocalRule(team *resolve.Team) string {
 // [claudeLocalRule].
 func workTools(team *resolve.Team) map[string]any {
 	return map[string]any{
-		keyAllow: anys(slices.Concat([]string{toolRead, toolGrep, toolGlob, toolSkill, workRule(team)}, readGit())...),
-		keyDeny:  anys(toolAgent, toolSendMessage, toolListAgents, claudeRule(team), claudeLocalRule(team)),
+		keyAllow: anys(slices.Concat(
+			[]string{toolRead, toolGrep, toolGlob, toolSimpleEnglish, workRule(team)}, readGit())...),
+		keyDeny: anys(toolAgent, toolSendMessage, toolListAgents, claudeRule(team), claudeLocalRule(team)),
 	}
 }
 
@@ -149,22 +151,22 @@ func TestCorePersonaTools(t *testing.T) {
 	}{
 		{
 			lead, team,
-			sorted(workRule(team), toolGlob, toolGrep, toolRead, toolSkill, explore),
+			sorted(workRule(team), toolGlob, toolGrep, toolRead, toolSimpleEnglish, explore),
 			[]string{toolAgent, claudeLocalRule(team), claudeRule(team), toolListAgents, toolSendMessage},
 		},
 		{
 			reviewer, team,
-			sorted(workRule(team), toolGlob, toolGrep, toolRead, toolSkill, explore),
+			sorted(workRule(team), toolGlob, toolGrep, toolRead, toolSimpleEnglish, explore),
 			[]string{toolAgent, claudeLocalRule(team), claudeRule(team), toolListAgents, toolSendMessage},
 		},
 		{
 			developer, team,
-			sorted(toolEdit, toolGlob, toolGrep, toolRead, toolSkill, toolWrite, explore),
+			sorted(toolEdit, toolGlob, toolGrep, toolRead, toolSimpleEnglish, toolSimplify, toolWrite, explore),
 			[]string{toolListAgents, toolSendMessage},
 		},
 		{
 			"solo", solo,
-			sorted(toolGlob, toolGrep, toolRead, toolSkill, explore),
+			sorted(toolGlob, toolGrep, toolRead, toolSimpleEnglish, explore),
 			[]string{toolAgent, toolListAgents, toolSendMessage},
 		},
 	}
