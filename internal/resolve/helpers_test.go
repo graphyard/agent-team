@@ -39,22 +39,33 @@ func fragment(t *testing.T, path string) string {
 	return strings.TrimRight(string(b), "\n")
 }
 
-// personaText returns the prompt text of the core persona file path, as
-// written, without the trailing newlines.
-func personaText(t *testing.T, path string) string {
+// corePersona is the prompt and the tool lists of a core persona file, as
+// written.
+type corePersona struct {
+	Prompt string              `yaml:"prompt"`
+	Tools  map[string][]string `yaml:"tools"`
+}
+
+// readPersona returns the core persona file path.
+func readPersona(t *testing.T, path string) corePersona {
 	t.Helper()
 	b, err := fs.ReadFile(corelib.FS, path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var p struct {
-		Prompt string `yaml:"prompt"`
-	}
+	var p corePersona
 	err = yaml.Unmarshal(b, &p)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return strings.TrimRight(p.Prompt, "\n")
+	return p
+}
+
+// personaText returns the prompt text of the core persona file path, as
+// written, without the trailing newlines.
+func personaText(t *testing.T, path string) string {
+	t.Helper()
+	return strings.TrimRight(readPersona(t, path).Prompt, "\n")
 }
 
 // claudeOf returns the prompt text of the core claude persona for the member
@@ -97,6 +108,7 @@ const (
 	gitFragment     = "fragments/git-workflow.md"
 	leadPersona     = "personas/lead.yaml"
 	reviewPersona   = "personas/reviewer.yaml"
+	devPersona      = "personas/developer.yaml"
 	developer       = "developer"
 	toolRead        = "Read"
 	toolAgent       = "Agent"

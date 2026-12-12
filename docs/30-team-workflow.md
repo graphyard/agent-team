@@ -384,14 +384,14 @@ user says so.
   session on the machine (checked with Claude Code 2.1.345); the deny
   stays until the broker sends the messages.
 - `lead` gives its own tool lists: allow `Read`, `Grep`, `Glob`, `Skill`,
-  and the one rule `Edit(/{{team.work_dir}}/*/*.md)`, for the
-  Markdown files at the top of each task folder; deny `Agent`,
+  the read-only git rules above, and one `Edit` rule,
+  `Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
+  each task folder; deny `Agent`, `SendMessage`, `ListAgents`,
   `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
   `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)`. A file in
   `worktrees/` is not covered, so an edit there asks the user. Each other
   edit and each `Bash` command other than the read-only git commands asks
-  the user. Its prompt gives the
-  delegation workflow:
+  the user. Its prompt gives the delegation workflow:
   1. Create the task folder and the worktrees, and write a brief for each
      member: the goal, the acceptance criteria, the limits and the
      worktrees.
