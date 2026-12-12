@@ -5,4 +5,8 @@ mkdir -p -- '$WORK' || exit 1
 export DISABLE_AUTOUPDATER='1'
 export CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD='1'
 export CLAUDE_CODE_DISABLE_AUTO_MEMORY='1'
+export GIT_CONFIG_COUNT='1'
+export GIT_CONFIG_KEY_0='safe.bareRepository'
+export GIT_CONFIG_PARAMETERS=''
+export GIT_CONFIG_VALUE_0='explicit'
 exec claude '--name' 'lead' '--model' 'sonnet' '--effort' 'medium' '--permission-mode' 'manual' '--setting-sources' 'project,local' '--settings' '$ROOT/.agent-team/sessions/golden/machines/local/lead/claude/settings.json' '--strict-mcp-config' '--mcp-config' '$ROOT/.agent-team/sessions/golden/machines/local/lead/claude/mcp.json' '--system-prompt-file' '$ROOT/.agent-team/sessions/golden/machines/local/lead/claude/system-prompt.md' '--plugin-dir' '$ROOT/.agent-team/sessions/golden/machines/local/plugins/source/tool'

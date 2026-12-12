@@ -656,7 +656,8 @@ func stub(t *testing.T) string {
 }
 
 // runLaunch checks the launch script of member lead of the session in dir
-// with sh -n, runs it with the claude stub and the XDG variables set, and
+// with sh -n, runs it with the claude stub and the XDG and git config
+// variables set, and
 // checks that the stub sees the args of the member and the environment
 // want.
 func runLaunch(t *testing.T, env *resolve.Env, dir, sessionID, greeting string) {
@@ -685,6 +686,8 @@ func runLaunch(t *testing.T, env *resolve.Env, dir, sessionID, greeting string) 
 	cmd.Env = []string{
 		"PATH=" + stub(t) + ":/usr/bin:/bin",
 		"XDG_CONFIG_HOME=/tmp/config", "XDG_STATE_HOME=/tmp/state",
+		"GIT_CONFIG_PARAMETERS='safe.bareRepository'='all'",
+		"GIT_CONFIG_COUNT=2", "GIT_CONFIG_KEY_0=safe.bareRepository", "GIT_CONFIG_VALUE_0=all",
 	}
 	got, err := cmd.Output()
 	if err != nil {
@@ -692,6 +695,8 @@ func runLaunch(t *testing.T, env *resolve.Env, dir, sessionID, greeting string) 
 	}
 	want := slices.Concat(out.Args, []string{
 		"XDG_CONFIG_HOME=unset", "XDG_STATE_HOME=unset", "DISABLE_AUTOUPDATER=1", "GREETING=" + greeting,
+		"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=safe.bareRepository", "GIT_CONFIG_VALUE_0=explicit",
+		"GIT_CONFIG_PARAMETERS=",
 	})
 	if g := strings.Split(strings.TrimSuffix(string(got), "\n"), "\n"); !slices.Equal(g, want) {
 		t.Errorf("stub saw\n%q\nwant\n%q", g, want)

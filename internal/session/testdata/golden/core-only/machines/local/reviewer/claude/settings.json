@@ -16,7 +16,7 @@
       "Bash(git show:*)",
       "Bash(git status:*)",
       "Bash(git worktree list:*)",
-      "Edit(/$WORK/*/*.md)",
+      "Edit(/$WORK/*/review.md)",
       "Glob",
       "Grep",
       "Read",
@@ -26,8 +26,6 @@
     "defaultMode": "manual",
     "deny": [
       "Agent",
-      "Edit(/$WORK/**/CLAUDE.local.md)",
-      "Edit(/$WORK/**/CLAUDE.md)",
       "ListAgents",
       "SendMessage"
     ]

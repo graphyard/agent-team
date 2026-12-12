@@ -94,6 +94,10 @@
           "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
           "CODEGRAPH_NO_UPDATE_CHECK": "1",
           "DISABLE_AUTOUPDATER": "1",
+          "GIT_CONFIG_COUNT": "1",
+          "GIT_CONFIG_KEY_0": "safe.bareRepository",
+          "GIT_CONFIG_PARAMETERS": "",
+          "GIT_CONFIG_VALUE_0": "explicit",
           "PYTHONDONTWRITEBYTECODE": "1",
           "TE_MICROSKILLS": "envfacts",
           "TE_TOOLPRUNE": "off",
@@ -268,6 +272,10 @@
           "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
           "CODEGRAPH_NO_UPDATE_CHECK": "1",
           "DISABLE_AUTOUPDATER": "1",
+          "GIT_CONFIG_COUNT": "1",
+          "GIT_CONFIG_KEY_0": "safe.bareRepository",
+          "GIT_CONFIG_PARAMETERS": "",
+          "GIT_CONFIG_VALUE_0": "explicit",
           "PYTHONDONTWRITEBYTECODE": "1",
           "TE_MICROSKILLS": "envfacts",
           "TE_TOOLPRUNE": "off",
@@ -384,7 +392,7 @@
             "Grep",
             "Glob",
             "Skill(plain-english:simple-english)",
-            "Edit(/$WORK/*/*.md)",
+            "Edit(/$WORK/*/review.md)",
             "Bash(git status:*)",
             "Bash(git log:*)",
             "Bash(git diff:*)",
@@ -395,9 +403,7 @@
           "deny": [
             "Agent",
             "SendMessage",
-            "ListAgents",
-            "Edit(/$WORK/**/CLAUDE.md)",
-            "Edit(/$WORK/**/CLAUDE.local.md)"
+            "ListAgents"
           ]
         },
         "workdir": "$ROOT"
@@ -416,7 +422,7 @@
             "Bash(git show:*)",
             "Bash(git status:*)",
             "Bash(git worktree list:*)",
-            "Edit(/$WORK/*/*.md)",
+            "Edit(/$WORK/*/review.md)",
             "Glob",
             "Grep",
             "Read",
@@ -425,8 +431,6 @@
           ],
           "deny": [
             "Agent",
-            "Edit(/$WORK/**/CLAUDE.local.md)",
-            "Edit(/$WORK/**/CLAUDE.md)",
             "ListAgents",
             "SendMessage"
           ]
@@ -436,6 +440,10 @@
           "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
           "CODEGRAPH_NO_UPDATE_CHECK": "1",
           "DISABLE_AUTOUPDATER": "1",
+          "GIT_CONFIG_COUNT": "1",
+          "GIT_CONFIG_KEY_0": "safe.bareRepository",
+          "GIT_CONFIG_PARAMETERS": "",
+          "GIT_CONFIG_VALUE_0": "explicit",
           "PYTHONDONTWRITEBYTECODE": "1",
           "TE_MICROSKILLS": "envfacts",
           "TE_TOOLPRUNE": "off",
@@ -470,7 +478,7 @@
           "library": "core",
           "path": "personas/reviewer.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:f0d164459a5943d05559f797129203495725f9dd0e49243c230fd2398dd12a75"
+          "content_hash": "sha256:eb12cbd10d1940f44ffc2751399968e16a5dab80d48bda91a736fbaab40d28a6"
         },
         {
           "library": "core",

@@ -39,7 +39,11 @@
         "env": {
           "CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD": "1",
           "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
-          "DISABLE_AUTOUPDATER": "1"
+          "DISABLE_AUTOUPDATER": "1",
+          "GIT_CONFIG_COUNT": "1",
+          "GIT_CONFIG_KEY_0": "safe.bareRepository",
+          "GIT_CONFIG_PARAMETERS": "",
+          "GIT_CONFIG_VALUE_0": "explicit"
         },
         "mcp_servers": {
           "rel": {

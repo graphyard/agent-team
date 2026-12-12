@@ -122,6 +122,8 @@ default core or your herdr config.
    ```
 
 Each member needs `claude` on `PATH`. The core tools also need `python3`.
+Use git 2.38 or later: the launch script sets `safe.bareRepository=explicit`,
+which older git ignores.
 codegraph comes from the cache, and it needs a `.codegraph/` index in the
 project (`codegraph init`).
 
