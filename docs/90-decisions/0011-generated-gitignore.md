@@ -21,10 +21,12 @@ these points on 2026-12-12:
 
 The lead of the task added these rulings:
 
-- An entry is present when a line, without the spaces at its start and end,
-  is `sessions/` or `/sessions/`. The same rule applies to `state/`. A
-  carriage return at the end of a line is part of the line ending. Other
-  forms, for example `sessions` or `!sessions/`, do not count.
+- An entry is present when a line, with its line ending and its trailing
+  spaces removed, is `sessions/` or `/sessions/`. The same rule applies to
+  `state/`. A carriage return at the end of a line is part of the line
+  ending. Leading spaces are part of the line, as they are for git, so a
+  line with spaces before `sessions/` does not count. Other forms, for
+  example `sessions` or `!sessions/`, do not count.
 - The command does not add the comment line to an existing file. If the file
   does not end with a newline, the command adds one before the new lines.
 - If `.agent-team/.gitignore` is not a regular file, for example a symbolic

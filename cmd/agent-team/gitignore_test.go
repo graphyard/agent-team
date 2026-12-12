@@ -95,7 +95,8 @@ func TestCLIReadingCommandsWriteNoGitignore(t *testing.T) {
 }
 
 // A command that cannot write .gitignore fails before it writes the lock
-// file or the sessions folder.
+// file or the sessions folder. The tests of the project package cover each
+// kind of failure.
 func TestCLIGitignoreFailures(t *testing.T) {
 	t.Parallel()
 	setups := []struct {
@@ -108,26 +109,6 @@ func TestCLIGitignoreFailures(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-		}},
-		{"symlink", func(t *testing.T, file string) {
-			t.Helper()
-			target := filepath.Join(t.TempDir(), "target")
-			write(t, target, "keep\n")
-			err := os.Symlink(target, file)
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() {
-				if got := readFile(t, target); got != "keep\n" {
-					t.Errorf("symlink target changed: %q", got)
-				}
-			})
-		}},
-		{"unreadable file", func(t *testing.T, file string) {
-			t.Helper()
-			skipRoot(t)
-			write(t, file, "keep\n")
-			chmod(t, file, 0, filePerm)
 		}},
 		{"read-only project folder", func(t *testing.T, file string) {
 			t.Helper()
