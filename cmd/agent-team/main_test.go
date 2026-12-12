@@ -24,6 +24,7 @@ import (
 )
 
 const (
+	idFlag     = "--id"
 	memberFlag = "--member"
 	leadMember = "lead"
 	teamFlag   = "--team"
@@ -245,7 +246,7 @@ func TestCLIBuildID(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, "v1")
 	f.mustOK(t, nameLock)
-	out := f.mustOK(t, nameBuild, "--id", "mine")
+	out := f.mustOK(t, nameBuild, idFlag, "mine")
 	want := filepath.Join(f.root, project.DirName, "sessions", "mine") + "\n"
 	if out != want {
 		t.Fatalf("stdout %q, want %q", out, want)
@@ -257,7 +258,7 @@ func TestCLIBuildSessionFile(t *testing.T) {
 	f := newFixture(t, "v1")
 	f.mustOK(t, nameLock)
 	write(t, filepath.Join(f.root, "s.yaml"), "schema: 1\n")
-	f.mustOK(t, nameBuild, "--id", "sf", "--session-file", "s.yaml")
+	f.mustOK(t, nameBuild, idFlag, "sf", "--session-file", "s.yaml")
 }
 
 func TestCLIBuildCanceledCleansUp(t *testing.T) {
@@ -266,7 +267,7 @@ func TestCLIBuildCanceledCleansUp(t *testing.T) {
 	f.mustOK(t, nameLock)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	r := f.execCtx(ctx, nameBuild, "--id", "x")
+	r := f.execCtx(ctx, nameBuild, idFlag, "x")
 	if r.code != 1 || r.stdout != "" || r.stderr == "" {
 		t.Fatalf("%+v", r)
 	}
@@ -533,7 +534,7 @@ func TestWriteFailureExitsOne(t *testing.T) {
 	}{
 		{"version", []string{nameVersion}, ""},
 		{"validate", []string{nameValidate}, errWrite.Error()},
-		{"build", []string{nameBuild, "--id", "w"}, errWrite.Error()},
+		{"build", []string{nameBuild, idFlag, "w"}, errWrite.Error()},
 		{"explain", []string{nameExplain, memberFlag, leadMember}, errWrite.Error()},
 	}
 	for _, tt := range tests {

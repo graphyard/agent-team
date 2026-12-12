@@ -171,7 +171,7 @@ lines:
 /state/
 ```
 
-- If the file exists, the command keeps its bytes and its permissions. It
+- If the file exists, the command keeps its bytes and its mode bits. It
   appends the comment line, then only the entries that are missing. If the
   file does not end with a newline, the command adds one first. It does not
   look for an earlier comment line, so each append adds one.

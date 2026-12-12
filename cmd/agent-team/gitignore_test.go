@@ -176,18 +176,50 @@ func checkGitignoreFailure(t *testing.T, name string, setup func(t *testing.T, f
 	}
 }
 
-// A build that fails a check writes no .gitignore.
-func TestCLIBuildFailedCheckWritesNoGitignore(t *testing.T) {
+// A command that fails a check before its first write writes no .gitignore.
+// Each check runs after the command parses its arguments. Without --id, build
+// resolves the team early to make the session ID, so most build cases give
+// one.
+func TestCLIFailedCheckWritesNoGitignore(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t, "v1")
-	f.mustOK(t, nameLock)
-	file := f.inProject(".gitignore")
-	remove(t, file)
-	r := f.exec(nameBuild, "--id", ".bad")
-	if r.code != 1 {
-		t.Fatalf("%+v", r)
+	tests := []struct {
+		name  string
+		setup func(t *testing.T, f fixture)
+		args  []string
+		want  string // want is a part of stderr that names the failed check.
+	}{
+		{"lock of a missing ref", func(t *testing.T, f fixture) {
+			t.Helper()
+			write(t, f.inProject("project.yaml"), "libraries:\n  - {name: ext, git: \""+f.url+"\", ref: nope}\n")
+		}, []string{nameLock}, "nope"},
+		{"update of a broken team", func(t *testing.T, f fixture) {
+			t.Helper()
+			write(t, f.inProject("teams/dev.yaml"), "schema: 1\nbogus: true\n")
+		}, []string{nameUpdate}, "lock file not changed"},
+		{
+			"build without its session file", nil,
+			[]string{nameBuild, idFlag, "p", "--session-file", "missing.yaml"},
+			"missing.yaml",
+		},
+		{"build with a bad ID", nil, []string{nameBuild, idFlag, ".bad"}, ".bad"},
 	}
-	wantAbsent(t, file)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, "v1")
+			f.mustOK(t, nameLock)
+			file := f.inProject(".gitignore")
+			remove(t, file)
+			if tt.setup != nil {
+				tt.setup(t, f)
+			}
+			r := f.exec(tt.args...)
+			if r.code != 1 || !strings.Contains(r.stderr, tt.want) {
+				t.Fatalf("%+v, want stderr with %q", r, tt.want)
+			}
+			wantAbsent(t, file)
+		})
+	}
 }
 
 func skipRoot(t *testing.T) {
