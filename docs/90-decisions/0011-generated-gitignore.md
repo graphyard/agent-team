@@ -33,12 +33,17 @@ The lead of the task added these rulings:
   carriage return before the line feed, or at the end of the file, is part
   of the line ending. A second carriage return is part of the line. A UTF-8
   byte order mark at the start of the file is not part of the first line.
+  The owner confirmed the byte order mark rule on 2026-12-12.
   Leading spaces are part of the line, so a line with spaces before
   `sessions/` does not count.
 - The match differed from git two times, for leading spaces and for two
   carriage returns. So the owner decided on 2026-12-12 to fix the match and
   to add a test that compares it with `git check-ignore`. The test makes
   many variants of each entry, and the match must agree with git.
+- A later line that negates an entry, for example `!sessions/`, does not
+  make the entry missing. The command counts the entry as present and adds
+  nothing, and git does not ignore the folder. The lines of the user win.
+  The owner accepted this on 2026-12-12.
 - If the file does not end with a newline, the command adds one before the
   new lines. It does not look for an earlier comment line, so each append
   adds one comment line.
