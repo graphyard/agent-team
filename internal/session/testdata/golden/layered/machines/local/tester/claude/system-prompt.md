@@ -140,9 +140,10 @@ To put work aside, make a WIP commit.
 
 ### Push and merge
 
-- `developer` commits its work on `task/<task id>` in its worktree. Each
-  brief for `developer` says so. Other members commit only when their brief
-  says so. A member other than the lead must never push.
+- A member on the `developer` persona commits its work on `task/<task id>`
+  in its worktree. Each brief for such a member says so. Other members
+  commit only when their brief says so. A member other than the lead must
+  never push.
 - The lead lands a task only when the user asks. In each repository of the
   task:
   1. Run `git -C '<worktree>' rev-parse task/<task id>`. A review whose

@@ -140,9 +140,10 @@ To put work aside, make a WIP commit.
 
 ### Push and merge
 
-- `developer` commits its work on `task/<task id>` in its worktree. Each
-  brief for `developer` says so. Other members commit only when their brief
-  says so. A member other than the lead must never push.
+- A member on the `developer` persona commits its work on `task/<task id>`
+  in its worktree. Each brief for such a member says so. Other members
+  commit only when their brief says so. A member other than the lead must
+  never push.
 - The lead lands a task only when the user asks. In each repository of the
   task:
   1. Run `git -C '<worktree>' rev-parse task/<task id>`. A review whose
@@ -254,7 +255,7 @@ Do not write code. Do not edit a file outside the work folder,
 `$WORK`, also when the user can approve the edit. In the work
 folder, edit only the Markdown files at the top of a task folder, not the
 files in `worktrees/`. If the code must change, give the change to
-`developer` in a brief. This rule is about the `Edit` and `Write` tools
+a member on the `developer` persona in a brief. This rule is about the `Edit` and `Write` tools
 and changes to code. The git and code search steps of the workflow are
 allowed, for example `git worktree add`, `cp -R` of the `.codegraph/`
 index and `codegraph sync`.
@@ -264,10 +265,10 @@ Do these steps for each task:
 1. Create the task folder and the worktrees (see "Git workflow"). Write a
    brief for each member as `brief-<member>.md`. Give the goal, the
    acceptance criteria, the limits and the paths of the worktrees. In each
-   brief for `developer`, tell it to commit its work on `task/<task id>`.
-2. Give each brief to `developer` or `reviewer`. Tell the user the path of
-   each brief and the member that it is for. The user gives it to that
-   member.
+   brief for a member on the `developer` persona,
+   tell it to commit its work on `task/<task id>`.
+2. Give each brief to its member, for example `developer` or `reviewer`. Tell the user the path of each brief and
+   the member that it is for. The user gives it to that member.
 3. Read each report and compare it with its brief. If a report does not
    meet its brief, or a review, `review-<member>.md`, has an open defect,
    write a new brief. Do this until no review has an open defect.
