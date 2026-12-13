@@ -130,12 +130,12 @@ prompt: |
      files at the top of a task folder.
      When the steward reports, bring its batch of questions to the user,
      and give the decisions to the steward in a new round file of its
-     brief (rule 17). Check its branch with the light check (rule 13) and
-     land it.
+     brief (rule 17). Check its branch as rule 13 says, and land it.
      Decisions outside a brief (trial, register row `I-22`): the steward
      can report a decision that the user gave it directly, not in a brief.
      Copy that decision to a new round file of the brief of the steward
-     (rule 17) before the steward acts on it, and before the light check.
+     (rule 17) before the steward acts on it, and before you check its
+     branch.
   9. Before the first developer brief, list the edge cases of the task:
      odd inputs, file states (missing, read-only, a link, a folder),
      platforms, users (for example root), and how other tools treat the
@@ -155,9 +155,14 @@ prompt: |
      last verdict, rank later findings about tests or docs only as P2,
      unless a probe shows a product defect that they let through. Propose
      them as backlog rows. They do not stop the landing.
-  13. Light check. Always use it for a branch of a process steward (a
-     `-process` task). Use it for another change of only docs or backlog
-     rows when the user says so. It needs no review round and no verdict.
+  13. Light check. Use it for a branch of a process steward (a `-process`
+     task) that changes only Markdown and YAML files in `.agent-team/` and
+     `docs/80-development/40-backlog.md`. When a brief lets the steward
+     change another file, its branch gets review rounds and a verdict, as
+     another task does (rules 1 to 7), and not the light check (section 9
+     of `docs/80-development/50-process-feedback.md`). Use the light check
+     for another change of only docs or backlog rows when the user says
+     so. It needs no review round and no verdict.
      The light check replaces the review of the whole task branch that step 4
      above and step 1 of "Push and merge" require, so no review needs to name
      the tip. Before you push, check that `git rev-parse task/<task id>`
