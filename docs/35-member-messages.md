@@ -159,14 +159,17 @@ messages:
 - No `messages` key, or `messages: null`: no member can send a message.
   The build adds `SendMessage` and `ListAgents` to the deny list of each
   member (section 7).
-- The hub must be a member of the team. A name that is not a member is an
-  error of the build that names the name and the file that last set
+- The hub must be a member of the merged team, and `messages: {}`
+  without a `hub` is an error. The build returns a `*HubError` that
+  matches `ErrHub`. The error names the hub and the file that last set
   `hub` (the team file, a project patch or the session file), for
   example `project:teams/t.yaml: messages: hub nobody is not a member`.
-  When no layer sets `hub`, the error names the file that set `messages`.
+  When no layer sets `hub`, the error names the file that set `messages`,
+  for example `project:teams/t.yaml: messages: no hub`.
 - The core team `default` sets `messages: {hub: lead}`.
 - `messages` merges like other team keys. A higher layer can change the
-  hub, or turn messages off with `messages: null`.
+  hub, or turn messages off with `messages: null`. A later
+  `messages: {}` merges into the map and keeps the hub below it.
 
 In S2, the hub is the orchestrator: only the orchestrator talks to the
 other members, and it coordinates them (owner note of 2026-12-13). The hub

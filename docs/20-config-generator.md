@@ -419,16 +419,9 @@ machine: local                  # every member runs here in the first version
 any other map. A higher layer can change one member, add one, or remove
 one with `reviewer: null`. *(Builder-check call.)*
 
-`messages` sets who can send a message to whom (see
-[Messages between members](35-member-messages.md)). `hub` must name a member
-of the merged team, and `messages: {}` without a `hub` is an error: the
-build returns a `*HubError` that matches `ErrHub`. The error names the
-team file, patch or session file that last set `hub`, for example
-`core:teams/default.yaml`. A later `messages: {}` merges into the map and
-keeps that hub. When no layer sets `hub`, the error names the file that set
-`messages`. A higher layer can change the hub, or turn
-messages off with `messages: null`. The core team `default` sets
-`hub: lead`.
+`messages` sets who can send a message to whom. Its rules, its merge and
+its errors are in
+[Messages between members](35-member-messages.md#6-the-team-setting).
 
 **Broker.** Until the orchestrator project defines it, `broker` is `null`
 and every member's `claude/mcp.json` is `{"mcpServers": {}}`, still loaded
