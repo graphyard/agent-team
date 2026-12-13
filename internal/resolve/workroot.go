@@ -22,11 +22,8 @@ const homeIDHexChars = 8
 const ruleBadChars = "*?[]\\"
 
 // workRootBadChars are the characters that a data folder cannot have:
-// ruleBadChars, the comma, and the single quote that quotes the paths of
-// the cleanup commands. The work root goes into --allowed-tools, which
-// joins its rules with commas; a comma inside a rule was checked to stay in
-// one rule only in --disallowed-tools and in settings.json, so the comma
-// stays banned.
+// ruleBadChars, the comma and the single quote. [WorkRootCharError] gives
+// the reasons.
 const workRootBadChars = ruleBadChars + ",'"
 
 // WorkRoot returns the work root of team: "<dataDir>/work/<home id>/<team>".
@@ -40,9 +37,14 @@ const workRootBadChars = ruleBadChars + ",'"
 // name "/", which becomes "_". It does not touch the file system. Safe for
 // concurrent use.
 func WorkRoot(dataDir, root, team string) string {
-	sum := sha256.Sum256([]byte(root))
-	id := safeName(filepath.Base(root)) + "-" + hex.EncodeToString(sum[:])[:homeIDHexChars]
+	id := safeName(filepath.Base(root)) + "-" + shortHash(root, homeIDHexChars)
 	return filepath.Join(dataDir, "work", id, team)
+}
+
+// shortHash returns the first n hex digits of the SHA-256 of s.
+func shortHash(s string, n int) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:])[:n]
 }
 
 // safeName returns name with each character outside [A-Za-z0-9._-]

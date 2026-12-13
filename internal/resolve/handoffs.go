@@ -4,8 +4,6 @@
 package resolve
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"slices"
 	"strings"
 )
@@ -43,8 +41,7 @@ const sendHandoffs = "`SendMessage` is a deferred tool: load it with the tool se
 // sessionName returns the Claude session name of a member of a team in the
 // session sessionID.
 func sessionName(teamName, memberName, sessionID string) string {
-	sum := sha256.Sum256([]byte(sessionID))
-	return teamName + "-" + memberName + "-" + hex.EncodeToString(sum[:])[:runDigits]
+	return teamName + "-" + memberName + "-" + shortHash(sessionID, runDigits)
 }
 
 // recipients returns the sorted session names that m can send to in t, or

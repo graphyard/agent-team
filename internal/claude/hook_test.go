@@ -156,7 +156,6 @@ func TestHookScript(t *testing.T) {
 	t.Parallel()
 	const reason = developer + " can send messages only to " + leadName
 	script := writeHook(t, developer, []string{leadName})
-	py := python(t)
 	const lead, reviewer = `"` + leadName + `"`, `"t-reviewer-RUN"`
 	const toLead = `"to": ` + lead + `, "recipient": ` + lead
 	cases := []struct {
@@ -186,14 +185,7 @@ func TestHookScript(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			cmd := exec.CommandContext(t.Context(), py, "-I", script) //nolint:gosec // G204: python3 on the test hook
-			got := runHook(t, cmd, c.stdin)
-			if got["permissionDecision"] != c.want {
-				t.Errorf("decision = %q, want %q", got["permissionDecision"], c.want)
-			}
-			if c.want == deny && got["permissionDecisionReason"] != reason {
-				t.Errorf("reason = %q, want %q", got["permissionDecisionReason"], reason)
-			}
+			checkDecision(t, script, c.stdin, c.want, reason)
 		})
 	}
 }
@@ -201,21 +193,27 @@ func TestHookScript(t *testing.T) {
 func TestHookScriptRecipients(t *testing.T) {
 	t.Parallel()
 	script := writeHook(t, leadName, []string{memberA, memberB})
-	py := python(t)
+	const reason = leadName + " can send messages only to t-a-RUN, t-b-RUN"
 	for _, c := range []struct{ to, want string }{{memberA, allow}, {memberB, allow}, {"t-c-RUN", deny}} {
 		t.Run(c.to, func(t *testing.T) {
 			t.Parallel()
 			to := `"` + c.to + `"`
-			cmd := exec.CommandContext(t.Context(), py, "-I", script) //nolint:gosec // G204: python3 on the test hook
-			got := runHook(t, cmd, sendInput(to, to))
-			if got["permissionDecision"] != c.want {
-				t.Errorf("decision = %q, want %q", got["permissionDecision"], c.want)
-			}
-			const reason = leadName + " can send messages only to t-a-RUN, t-b-RUN"
-			if c.want == deny && got["permissionDecisionReason"] != reason {
-				t.Errorf("reason = %q, want %q", got["permissionDecisionReason"], reason)
-			}
+			checkDecision(t, script, sendInput(to, to), c.want, reason)
 		})
+	}
+}
+
+// checkDecision runs the hook script with stdin and checks that it decides
+// want and, for a denial, gives reason.
+func checkDecision(t *testing.T, script, stdin, want, reason string) {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), python(t), "-I", script) //nolint:gosec // G204: python3 on the test hook
+	got := runHook(t, cmd, stdin)
+	if got["permissionDecision"] != want {
+		t.Errorf("decision = %q, want %q", got["permissionDecision"], want)
+	}
+	if want == deny && got["permissionDecisionReason"] != reason {
+		t.Errorf("reason = %q, want %q", got["permissionDecisionReason"], reason)
 	}
 }
 
@@ -356,7 +354,7 @@ func TestHookCommandQuoting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(memberDir, "claude", "hooks", "send-message.py")
+	path := filepath.Join(memberDir, "claude", filepath.FromSlash(claude.HookFile))
 	err = os.MkdirAll(filepath.Dir(path), 0o750)
 	if err == nil {
 		err = os.WriteFile(path, out.Hook, 0o600)
