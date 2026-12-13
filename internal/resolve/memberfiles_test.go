@@ -16,6 +16,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/graphyard/agent-team/internal/resolve"
 	corelib "github.com/graphyard/agent-team/library"
 )
 
@@ -179,6 +180,25 @@ func personaRefs(t *testing.T, files map[string]string) []string {
 	return refs
 }
 
+// wantMembers is the number of members of the team of twoMembersEach.
+const wantMembers = 12
+
+// twoMembersEach builds a team with two members for each persona of
+// personaRefs: one named as the persona and one with the suffix -2.
+func twoMembersEach(t *testing.T) *resolve.Team {
+	t.Helper()
+	files := layerFiles(t)
+	teamLines := []string{"name: t", "members:"}
+	for _, ref := range personaRefs(t, files) {
+		persona := path.Base(ref)
+		for _, name := range []string{persona, persona + "-2"} {
+			teamLines = append(teamLines, "  "+name+": {persona: "+ref+"}")
+		}
+	}
+	files[teamTFile] = strings.Join(teamLines, "\n") + "\n"
+	return build(t, newFixture(t, files), teamT, "")
+}
+
 // TestMembersNameOwnTaskFiles gives each persona two members and checks that
 // the prompt and the allow rules of each member name only the task files of
 // that member, and that they name each kind that the persona writes or reads.
@@ -193,23 +213,12 @@ func TestMembersNameOwnTaskFiles(t *testing.T) {
 		"adversarial-reviewer": {kindProbes, kindVerdict},
 		"process-steward":      {kindBrief, kindReport},
 	}
-	files := layerFiles(t)
-	members := map[string]string{} // member name to persona name
-	teamLines := []string{"name: t", "members:"}
-	for _, ref := range personaRefs(t, files) {
-		persona := path.Base(ref)
-		for _, name := range []string{persona, persona + "-2"} {
-			members[name] = persona
-			teamLines = append(teamLines, "  "+name+": {persona: "+ref+"}")
-		}
-	}
-	files[teamTFile] = strings.Join(teamLines, "\n") + "\n"
-	team := build(t, newFixture(t, files), teamT, "")
+	team := twoMembersEach(t)
 
 	personas := map[string]bool{}
 	compared := 0
 	for _, m := range team.Members {
-		persona := members[m.Name]
+		persona := strings.TrimSuffix(m.Name, "-2")
 		personas[persona] = true
 		compared++
 		rules := effective(t, sub(t, m.Persona, "tools")[keyAllow], m.Allow)
@@ -231,9 +240,74 @@ func TestMembersNameOwnTaskFiles(t *testing.T) {
 			t.Errorf("member %s names own files of the kinds %q, want %q", m.Name, gotKinds, want)
 		}
 	}
-	const wantPersonas, wantMembers = 6, 12
+	const wantPersonas = 6
 	if len(personas) != wantPersonas || compared != wantMembers {
 		t.Errorf("compared %d personas and %d members, want %d and %d",
 			len(personas), compared, wantPersonas, wantMembers)
+	}
+}
+
+// codeSpan matches the text of a Markdown code span.
+var codeSpan = regexp.MustCompile("`([^`\n]+)`")
+
+// askingGit matches a git command in a form that Claude Code does not run
+// without a question: an option that names another repository or sets a
+// configuration value, or git joined to a cd.
+var askingGit = regexp.MustCompile(
+	`\bgit\s+(?:-C|-c|--git-dir|--work-tree)\b|\bcd\b.*(?:&&|;|\|\|).*\bgit\b`)
+
+// askingGitSpans returns each code span of text with a git command that
+// matches askingGit.
+func askingGitSpans(text string) []string {
+	var spans []string
+	for _, m := range codeSpan.FindAllStringSubmatch(text, -1) {
+		if askingGit.MatchString(m[1]) {
+			spans = append(spans, m[1])
+		}
+	}
+	return spans
+}
+
+func TestAskingGitSpans(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		text string
+		want []string
+	}{
+		{"run `git -C '<w>' status`", []string{"git -C '<w>' status"}},
+		{"run `git -c core.fsmonitor=x status`", []string{"git -c core.fsmonitor=x status"}},
+		{"run `git --git-dir=x log`", []string{"git --git-dir=x log"}},
+		{"run `git --work-tree x status`", []string{"git --work-tree x status"}},
+		{"run `cd '<w>' && git status`", []string{"cd '<w>' && git status"}},
+		{"run `cd x; git log`", []string{"cd x; git log"}},
+		{"run `git status`, then `cd '<w>'`", nil},
+		{"Git with the `-C` option asks, and so does `cd` with `&&`.", nil},
+		{"run `git log --oneline a..b`", nil},
+		{"git -C outside a code span", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.text, func(t *testing.T) {
+			t.Parallel()
+			if got := askingGitSpans(tt.text); !slices.Equal(got, tt.want) {
+				t.Errorf("askingGitSpans(%q) = %q, want %q", tt.text, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestMembersRunPlainGit checks that no member prompt tells the member to run
+// git in a form that asks the user. Claude Code runs the read-only git
+// commands without a question only in their plain form, in the current
+// folder.
+func TestMembersRunPlainGit(t *testing.T) {
+	t.Parallel()
+	team := twoMembersEach(t)
+	for _, m := range team.Members {
+		for _, span := range askingGitSpans(m.Prompt) {
+			t.Errorf("member %s: prompt runs `%s`", m.Name, span)
+		}
+	}
+	if len(team.Members) != wantMembers {
+		t.Errorf("compared %d members, want %d", len(team.Members), wantMembers)
 	}
 }
