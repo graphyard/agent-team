@@ -369,8 +369,7 @@ is the new row `I-49`, with note 1 of verdict 2 (section 5).
 
 Note 21 of the same section, as the lead wrote it after verdict 3.
 Cutoff (rule `I-24`): the section as it stood at the start of Fix round
-13, with 21 notes. Notes that the lead writes in this `log.md` later are
-only in the archive of the `-process` task.
+13, with 21 notes.
 
 > - **Observation:** Both P1 findings of verdict 3 were rows I held as P2
 >   for the landing batch: R4-P2d (review round 4) and V1-4 (verdict 1,
@@ -386,6 +385,24 @@ only in the archive of the `-process` task.
 >   - **Destination:** project
 
 Note 21 is the new row `I-53` (section 5).
+
+Note 22 of the same section, as the lead wrote it after its check of Fix
+round 13. Cutoff (rule `I-24`): the section as it stood at the start of
+Fix round 14, with 22 notes. Notes that the lead writes in this `log.md`
+later are only in the archive of the `-process` task.
+
+> - **Observation:** After the steward lost `make mdlint` (V2-1), the first
+>   lint of its commit is the lead's check, so a lint error now costs a
+>   whole fix round. Fix round 13 left an MD033 error in a quote.
+>   - **Evidence:** lead check of `fe509ef`: `:885:61 error MD033/no-inline-html`.
+>   - **Suggested change:** Give the steward a lint that runs no config
+>     code from writable paths (for example a lead-run `make mdlint` on
+>     request before the commit, or a fixed-config lint command), or have
+>     the lead run `make mdlint` on each steward commit before the next
+>     brief.
+>   - **Destination:** project
+
+Note 22 is the new row `I-55` (section 5).
 
 ### developer (of the task 2026-12-12-developer-report-name-process)
 
@@ -882,7 +899,7 @@ Verdict 3, from `verdict-3-adversarial-reviewer.md`:
 >   name the brief that it builds on, and the hand-off message did not
 >   name the start tip. Lead rule 17 asks for both (I-23, I-27).
 >   - **Evidence:** `brief-adversarial-reviewer-fix-2.md` names no earlier
->     brief; the message was "The lead has a brief for you: <path>". The
+>     brief; the message was "The lead has a brief for you: `<path>`". The
 >     start tip was in the brief only.
 >   - **Suggested change:** add the two items to the round file and to the
 >     hand-off message, as rule 17 says. Count this as trial evidence of
@@ -1209,6 +1226,15 @@ Rows for these notes:
   - **Suggested change:** None beyond `I-48`: a cutoff text that a later
     round moves needs the same sentence check.
   - **Destination:** project
+- **Observation:** Fix round 13 quoted verdict 3 with `<path>` outside a
+  code span, and the lint of the lead found it (MD033). I no longer run
+  `make mdlint`, and no check of mine looked for this form. In Fix round
+  14 a scan of each paragraph for a `<` outside a code span found only
+  this one.
+  - **Evidence:** `findings.md` row L13-1 of the `-process` task;
+    `report-process-steward.md`, "Fix round 14".
+  - **Suggested change:** Register row `I-55`.
+  - **Destination:** project
 
 ## 4. Analysis
 
@@ -1288,6 +1314,7 @@ Rows for these notes:
 | I-52 | Widen `I-36`: when a change adds or changes a count rule in the table of task files, the writer and the review check it against each other count rule of the same measure. | project | adversarial reviewer of the `-process` task, verdict 3 note 1 | Approve as a trial. A3-1 (P1): one review or verdict round counted twice. |
 | I-53 | Before a whole-branch verdict, the lead checks each open P2 row of the branch against the owner standard; a conflict or a loss of data that the branch adds is P1, so the lead briefs its fix first or asks the user to defer it with a reason. | project | lead of the `-process` task, note 21 | Approve as a trial. Verdict 3 re-ranked two held P2 rows as P1 (A3-1, A3-2). |
 | I-54 | Give the lead an allow rule for the copy of the probe files below `archive/<task id>/probes-<member>/`, or name in rule 8 the commands of the copy that ask the user. | project | process-steward, the note of Fix round 13 | The user decides. Not probed: the `Edit` rule of the lead names only `archive/*/*.md`. |
+| I-55 | Give the steward a lint that runs no config code from a path that it may write (for example a lint with a fixed config, or a `make mdlint` that the lead runs on request before the commit), or the lead runs `make mdlint` on each commit of the steward before the next brief. | project | lead of the `-process` task, note 22; process-steward, the note of Fix round 14 | Approve as a trial. After V2-1, an MD033 error in a quote cost Fix round 14 (L13-1). |
 
 In the first batch, `I-8` and `I-10` stayed `proposed`. Section 7 has
 the later decisions of the user. This task again put probes in
@@ -1349,12 +1376,12 @@ of the lead, the user confirmed each decision of the rows from `I-1` to
 `V3-2` (2026-12-13, `log.md` of the `-process` task). The decisions of
 the rows from `I-13` (fix) to the end came later, each in its own row,
 through the lead, in `brief-process-steward-fix-3.md` to
-`brief-process-steward-fix-13.md` of the `-process` task. The user decided
+`brief-process-steward-fix-14.md` of the `-process` task. The user decided
 (2026-12-13, in `brief-process-steward-fix-7.md`) that the new rows of
 this task stay `proposed` and go to the next run: `I-29` to `I-35`,
 `I-37` to `I-41`, and `I-43` to `I-48`. The rows `I-49` to `I-51` of
-Fix round 12 and `I-52` to `I-54` of Fix round 13 also stay `proposed`
-for the next run, as those briefs say.
+Fix round 12, `I-52` to `I-54` of Fix round 13 and `I-55` of Fix round
+14 also stay `proposed` for the next run, as those briefs say.
 Two rows are exceptions: the user
 approved `I-36` as a trial in `brief-process-steward-fix-8.md`, and
 decided to fix `I-42` in this task in `brief-process-steward-fix-9.md`
@@ -1410,3 +1437,4 @@ decided to fix `I-42` in this task in `brief-process-steward-fix-9.md`
 | V2-2 | add the rule of design 6.2 to the steward persona | 2026-12-13 | `personas/process-steward.yaml`, first paragraph: "In your worktree, edit and commit no file outside `.agent-team/` and `docs/80-development/40-backlog.md`, unless your brief names the file". Design 6.2 says "In its worktree" in the same sentence. |
 | V2-3 (`I-25`) | correct the known write paths of 6.3 | 2026-12-13 | Design section 6.3: the git index, objects and refs are outside the worktree, in the `.git` folder of the main checkout; new item for the temporary folder of the go command and of the tests (`GOTMPDIR`, else the temporary folder of the system). |
 | A3-2 (`I-13`) | OQ1, option 1: keep the folder layout of the probe files in the archive | 2026-12-13 | `personas/lead-trial.yaml` rule 8: `find '<base>' -type f -name '*.md'` after step a and the `test -L` check of step b; each file is copied to `archive/<task id>/probes-<member>/<path below the base>`; `cmp` on each pair, with the result in `log.md`, before the cleanup. The archive check runs `ls -A` on the task folder and the archive only. `-type f` keeps out a link (dry run of Fix round 13). Design 6.1 item 1 names the copy. Register row `I-13`. |
+| L13-1 | fix in this task: write `<path>` in the quote of verdict 3 as a code span | 2026-12-13 | Section 3, the quote of note 2 of verdict 3: "The lead has a brief for you: `<path>`". No other word changed. A scan of this record and the register found no other `<` outside a code span. |
