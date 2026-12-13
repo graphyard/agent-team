@@ -345,5 +345,5 @@ No row has two runs that count. Only I-1, I-2 and I-3 have one.
 | Item | Decision | Date | Action |
 |---|---|---|---|
 | I-1 to I-7, I-9, I-11 | trial (design section 10, approved) | 2026-12-12 | committed in `.agent-team/` |
-| I-8 | proposed: waits for the user | — | — |
-| I-10 | proposed: waits for the user | — | — |
+| I-8 | proposed at this run. Decided later: declined | 2026-12-13 | see section 7 of [run record 2026-12-12-developer-report-name](2026-12-12-developer-report-name.md#7-decisions) |
+| I-10 | proposed at this run. Decided later: trial | 2026-12-13 | see section 7 of [run record 2026-12-12-developer-report-name](2026-12-12-developer-report-name.md#7-decisions) |

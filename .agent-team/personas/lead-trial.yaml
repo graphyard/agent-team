@@ -82,7 +82,11 @@ prompt: |
         Read the output. Make sure that each path starts with the base
         directory, and write the count in `log.md`.
      c. Run `find '<base>' -mindepth 1 -depth -delete`. Do not add `-L`
-        or `-follow`: `find` then removes a link, not its target.
+        or `-follow`: `find` then removes a link, not its target. The
+        user approved this step with the `I-10` trial (2026-12-13). That
+        approval is the "ask" of rule 1 of the operating rules, only for
+        a `probes-<member>/` folder that passed the checks of steps a and
+        b.
      d. Run `rmdir '<base>'`. If it fails, stop and ask the user.
      Use this only for a `probes-*/` folder of the task folder. For each
      other path, rule 1 of the operating rules holds.
