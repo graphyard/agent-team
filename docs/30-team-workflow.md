@@ -202,11 +202,6 @@ Each task has a folder in the work root:
 - A file that one member writes has its member name, so that two members on
   one persona do not share a file
   ([ADR 0012](90-decisions/0012-review-files-by-member.md)).
-- Two member names can still make one rule match the file of the other
-  member: the rule `verdict-*-reviewer.md` matches
-  `verdict-1-adversarial-reviewer.md`. `agent-team validate` refuses such a
-  team with an error that names both members
-  ([generator design](20-config-generator.md), section 7.4).
 
 ## 6. Fragments
 
