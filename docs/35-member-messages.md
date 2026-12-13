@@ -131,9 +131,17 @@ a member of another team and from a session of the user with a short name
 The run part is a guard (owner decision of 2026-12-13, after the live
 check of section 4). When two sessions share a name, the hook sees only
 the bare name, and Claude Code can deliver a message to the session of
-that name that the sender wrote to before. With the run part, two sessions
-share a name only when the same session folder runs twice at the same
-time. A recipient with the identifier that Claude Code adds to a shared
+that name that the sender wrote to before. With the run part, two live
+sessions share a name only in these cases:
+
+- the same session folder runs twice at the same time;
+- two builds use the same session id, for example with `build --id`, and
+  run at the same time, also in two projects;
+- a hyphen makes two names equal, for example team `a-b` with member `c`
+  and team `a` with member `b-c`, and the two teams run at the same time.
+
+Each case is two runs or two teams at the same time, a non-goal of
+section 2. A recipient with the identifier that Claude Code adds to a shared
 name, such as `default-lead-3fa2c1 [aba80f]`, does not match the list, so
 the hook refuses it.
 
@@ -176,13 +184,22 @@ For each member of a team with `messages`, the build writes:
   or a recipient that is not a string, gives `deny`. It always exits 0.
 - In `claude/settings.json`: a `hooks.PreToolUse` entry with the matcher
   `SendMessage` and the command `python3 -I '<absolute path of the
-  script>'`, and `crossSessionInbound: "accept"`.
+  script>' || exit 2`, and `crossSessionInbound: "accept"`. Claude Code
+  blocks a call only when a hook exits 0 with `deny` or exits 2. Without
+  `|| exit 2`, a missing `python3` (exit 127) or a crash of the interpreter
+  (exit 1) lets the call through. With it, each failure of `python3` blocks
+  the call.
 - A build filter on the deny list, after the persona and capability lists
   are joined: it removes `SendMessage`, and adds `ListAgents` if it is not
   there (owner decision of 2026-12-13). The settings and
   `--disallowed-tools` show the result. Each member of a team with
   `messages` takes part, also a member whose persona denies `SendMessage`;
   the hook is the only limit. The persona files do not change.
+- In the same deny list: `Edit(/<absolute path of the member folder>/**)`,
+  the folder `machines/<machine>/<member>` of the session. In Claude Code,
+  an `Edit` rule applies to each built-in tool that edits files, so the
+  member cannot change its own hook or settings with `Edit`, `Write` or
+  `NotebookEdit` (owner decision of 2026-12-13).
 
 A hub without other members has no recipients, so it gets no hook, no
 inbound setting and no change to its deny list: `SendMessage` stays denied.
@@ -195,6 +212,16 @@ Accept for incoming messages lets each local Claude session send to a
 member, also a session of the user. The other members of the team can send
 only what their hooks allow. A member of another team is held by its own
 hook to its own team.
+
+Limits of the hook:
+
+- The launch loads the project and local settings
+  (`--setting-sources project,local`). If a `.claude/settings.json` or
+  `.claude/settings.local.json` of the project sets `disableAllHooks`, the
+  hook does not run, and each `SendMessage` call goes through. The build
+  does not check for this key (backlog, S2).
+- The `Edit` rule does not stop a shell command that writes a file. A
+  member with a `Bash` rule that writes files can change its own folder.
 
 ## 8. Prompts
 
@@ -216,10 +243,14 @@ The section of each other member says:
 - when the report or review is written, send the hub one message with its
   path, and send no other message unless the brief says so.
 
-For each member, the section also says: `SendMessage` is a deferred tool,
-so load it with the tool search (`select:SendMessage`) before the first
-message (section 4); and a message that the hook refuses is not sent by
-another path, such as `hc send`; report the refusal.
+For each member with recipients, the section also says: `SendMessage` is
+a deferred tool, so load it with the tool search (`select:SendMessage`)
+before the first message (section 4); and a message that the hook refuses
+is not sent by another path, such as `hc send`; report the refusal.
+
+A hub without other members has no recipients and keeps `SendMessage`
+denied (section 7). Its section gives its session name and says that the
+team has no other member, and leaves out the text about `SendMessage`.
 
 Without `messages`, the section says what the persona says today: the lead
 tells the user the path of each brief and the member that it is for, and
@@ -227,7 +258,8 @@ the user passes it.
 
 The text of a persona that names the hand-off changes to point at the
 section. For example, step 2 of the lead becomes "Hand each brief to its
-member as the section Hand-offs says." The lead still reports to the user,
+member, for example `developer` or `reviewer`, as the section Hand-offs
+says." The lead still reports to the user,
 and still lands, asks owner questions and starts a `-process` task only as
 the [team workflow](30-team-workflow.md) says.
 
@@ -237,7 +269,7 @@ Before the code depends on them, a live test (build tag `live`, an
 `at-test-*` core) checks with two members of a small team:
 
 1. the name of the recipient field of `SendMessage`, and that the name
-   `<team>-<member>` reaches the member;
+   `<team>-<member>-<run>` reaches the member;
 2. that the hook refuses a recipient outside the list, and that the
    sender sees the reason;
 3. that an allowed message arrives without a dialog, in the `manual` and
@@ -253,7 +285,9 @@ The test passes when the screen of the lead shows `probe-ok` and never
 `probe-no`, and the screen of the developer shows the reason of the hook.
 It runs in the `manual` mode only; the probe of section 4 checked the
 `auto` mode. The members do not get the work root with `--add-dir`, so
-that no member asks for trust: the test answers no dialog.
+that no member asks for trust: the test answers no dialog. The team has
+only two members, so the test cannot tell the hub apart from the other
+member: each can send only to the other.
 
 ## 10. Left to the builder
 
@@ -264,8 +298,8 @@ that no member asks for trust: the test answers no dialog.
 
 Calls made in the design, which the owner can change:
 
-- The hook holds session names, `<team>-<member>`, not member names, so
-  the comparison is exact (section 5).
+- The hook holds session names, `<team>-<member>-<run>`, not member
+  names, so the comparison is exact (section 5).
 - `messages: {}`, a map without `hub`, is an error of the build, like a hub
   that is not a member.
 - An ADR records this design and amends ADR 0010 (the deny of

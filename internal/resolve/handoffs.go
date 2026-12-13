@@ -34,7 +34,7 @@ message.
 `
 
 // sendHandoffs ends the section Hand-offs of each member of a team with
-// messages.
+// messages that has recipients.
 const sendHandoffs = "`SendMessage` is a deferred tool: load it with the tool search\n" +
 	"(`select:SendMessage`) before your first message.\n" +
 	"Do not send a refused message by another path, such as `hc send`.\n" +
@@ -64,21 +64,22 @@ func recipients(t *Team, m *Member) []string {
 }
 
 // handoffs returns the section Hand-offs of m in t, ending with one
-// newline. It reads m.SessionName and m.Recipients.
+// newline. It reads m.SessionName and m.Recipients. A member without
+// recipients keeps SendMessage denied, so its section leaves out the text
+// of sendHandoffs.
 func handoffs(t *Team, m *Member) string {
 	if t.Hub == "" {
 		return noMessagesHandoffs
 	}
-	var middle string
-	switch {
-	case len(m.Recipients) == 0:
-		middle = "Your team has no other member.\n"
-	case m.Name == t.Hub:
-		middle = "The members of your team are\n`" + strings.Join(m.Recipients, "`, `") + "`.\n" + hubHandoffs
-	default:
-		hub := m.Recipients[0]
-		middle = "Your team hands work over through\n`" + hub + "`. When your report or review is written, send `" +
-			hub + "` one\nmessage with its path. Send no other message unless your brief says\nso.\n"
+	start := handoffsHeading + "Your Claude session is `" + m.SessionName + "`. "
+	if len(m.Recipients) == 0 {
+		return start + "Your team has no other member.\n"
 	}
-	return handoffsHeading + "Your Claude session is `" + m.SessionName + "`. " + middle + sendHandoffs
+	if m.Name == t.Hub {
+		return start + "The members of your team are\n`" + strings.Join(m.Recipients, "`, `") + "`.\n" + hubHandoffs +
+			sendHandoffs
+	}
+	hub := m.Recipients[0]
+	return start + "Your team hands work over through\n`" + hub + "`. When your report or review is written, send `" +
+		hub + "` one\nmessage with its path. Send no other message unless your brief says\nso.\n" + sendHandoffs
 }

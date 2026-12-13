@@ -68,9 +68,10 @@ the owner chose A:
   worktrees in it (section 7). One rule is enough because Claude Code matches
   file writes against `Edit` rules only, and an `Edit` rule covers `Write`
   ([permissions](https://code.claude.com/docs/en/permissions#read-and-edit)).
-- B. Keep the deny; the lead puts each brief in a message. Rejected:
-  members cannot send messages to each other. The deny rules of section 7
-  enforce this.
+- B. Keep the deny; the lead puts each brief in a message. Rejected when
+  this workflow was designed, because members could not send messages to
+  each other then. [Messages between members](35-member-messages.md)
+  describes how a member hands over a brief by message.
 - C. Keep the deny; the lead writes files with `Bash`. Rejected: the user
   approves each brief.
 
@@ -436,10 +437,10 @@ user says so.
   each task folder; deny `Agent`, `SendMessage`, `ListAgents`,
   `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
   `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)`. In a team with
-  `messages`, the build removes `SendMessage` from this list, as above. A file in
-  `worktrees/` is not covered, so an edit there asks the user. Each other
-  edit and each `Bash` command other than the read-only git commands asks
-  the user. Its prompt gives the delegation workflow:
+  `messages`, the build removes `SendMessage` from this list when the lead
+  has recipients, as above. A file in `worktrees/` is not covered, so an
+  edit there asks the user. Each other edit and each `Bash` command other
+  than the read-only git commands asks the user. Its prompt gives the delegation workflow:
   1. Create the task folder and the worktrees, and write a brief for each
      member: the goal, the acceptance criteria, the limits and the
      worktrees.

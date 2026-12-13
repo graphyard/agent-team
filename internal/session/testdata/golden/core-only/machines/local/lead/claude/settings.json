@@ -14,7 +14,7 @@
       {
         "hooks": [
           {
-            "command": "python3 -I '$ROOT/.agent-team/sessions/golden/machines/local/lead/claude/hooks/send-message.py'",
+            "command": "python3 -I '$ROOT/.agent-team/sessions/golden/machines/local/lead/claude/hooks/send-message.py' || exit 2",
             "type": "command"
           }
         ],
@@ -40,6 +40,7 @@
     "defaultMode": "manual",
     "deny": [
       "Agent",
+      "Edit(/$ROOT/.agent-team/sessions/golden/machines/local/lead/**)",
       "Edit(/$WORK/**/CLAUDE.local.md)",
       "Edit(/$WORK/**/CLAUDE.md)",
       "ListAgents"

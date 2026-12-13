@@ -2,6 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-13
+- Amends: [ADR 0001](0001-claude-isolation-for-team-members.md) (inbound
+  messages)
 - Amends: [ADR 0010](0010-team-workflow.md) (the deny of `SendMessage` and
   `ListAgents`, and the relay by the user)
 
@@ -32,9 +34,13 @@ to whom. The design is in [Messages between members](../35-member-messages.md).
   session names, and says how to hand work over. The persona text points at
   the section.
 - A build filter on the deny list of each member of a team with `messages`
-  removes `SendMessage` and adds `ListAgents`. The persona files do not
-  change.
-- The settings of such a member have `crossSessionInbound: "accept"`.
+  that has recipients removes `SendMessage`, and adds `ListAgents` and an
+  `Edit` rule for the folder of the member, so that the member cannot
+  change its own hook or settings. The persona files do not change.
+- The settings of such a member have `crossSessionInbound: "accept"`. This
+  lets each local Claude session of the user send into the member.
+- The hook command is `python3 -I '<path>' || exit 2`, so that a failure
+  of `python3` blocks the call.
 
 ## Rejected alternatives
 
@@ -55,6 +61,7 @@ session name makes the hook comparison exact.
 
 ## Related
 
+- [ADR 0001](0001-claude-isolation-for-team-members.md)
 - [ADR 0010](0010-team-workflow.md)
 - [Messages between members](../35-member-messages.md)
 - [Configuration generator, section 7.4](../20-config-generator.md#74-team)

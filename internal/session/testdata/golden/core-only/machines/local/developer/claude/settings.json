@@ -14,7 +14,7 @@
       {
         "hooks": [
           {
-            "command": "python3 -I '$ROOT/.agent-team/sessions/golden/machines/local/developer/claude/hooks/send-message.py'",
+            "command": "python3 -I '$ROOT/.agent-team/sessions/golden/machines/local/developer/claude/hooks/send-message.py' || exit 2",
             "type": "command"
           }
         ],
@@ -43,6 +43,7 @@
     "deny": [
       "Edit(**/.git)",
       "Edit(**/.git/**)",
+      "Edit(/$ROOT/.agent-team/sessions/golden/machines/local/developer/**)",
       "Edit(~/.config/git/**)",
       "Edit(~/.gitconfig)",
       "ListAgents"

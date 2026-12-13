@@ -5,6 +5,7 @@ package claude_test
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,12 +20,16 @@ import (
 const (
 	allow     = "allow"
 	deny      = "deny"
+	keyDeny   = "deny"
 	toolSend  = "SendMessage"
 	toolList  = "ListAgents"
 	developer = "t-developer-RUN"
 	leadName  = "t-lead-RUN"
 	memberA   = "t-a-RUN"
 	memberB   = "t-b-RUN"
+	// editOwn is the deny rule for the folder dir of a member with
+	// recipients.
+	editOwn = "Edit(/" + dir + "/**)"
 )
 
 // hookEntry is one entry of hooks.PreToolUse in settings.json.
@@ -187,10 +192,12 @@ func TestMapMessages(t *testing.T) {
 		recipients []string
 		wantDeny   []string
 	}{
-		{"persona denies send", []any{toolSend, toolFetch}, []string{leadName}, []string{toolList, toolFetch}},
-		{"persona denies both", []any{toolList, toolSend}, []string{leadName}, []string{toolList}},
-		{"persona denies neither", []any{}, []string{memberA, memberB}, []string{toolList}},
+		{"persona denies send", []any{toolSend, toolFetch}, []string{leadName}, []string{editOwn, toolList, toolFetch}},
+		{"persona denies both", []any{toolList, toolSend}, []string{leadName}, []string{editOwn, toolList}},
+		{"persona denies neither", []any{}, []string{memberA, memberB}, []string{editOwn, toolList}},
+		{"persona denies own folder", []any{editOwn}, []string{leadName}, []string{editOwn, toolList}},
 		{"no recipients", []any{toolSend, toolFetch}, nil, []string{toolSend, toolFetch}},
+		{"empty recipients", []any{toolSend, toolFetch}, []string{}, []string{toolSend, toolFetch}},
 		{"no recipients, no deny", []any{}, nil, []string{}},
 	}
 	for _, c := range cases {
@@ -199,7 +206,7 @@ func TestMapMessages(t *testing.T) {
 			m := full()
 			m.SessionName = developer
 			m.Recipients = c.recipients
-			m.Persona["tools"] = map[string]any{deny: c.deny}
+			m.Persona["tools"] = map[string]any{keyDeny: c.deny}
 			out, err := claude.Map(m, dir)
 			if err != nil {
 				t.Fatal(err)
@@ -217,11 +224,14 @@ func TestMapMessages(t *testing.T) {
 // deny list wantDeny.
 func checkMessageArgs(t *testing.T, args, wantDeny []string) {
 	t.Helper()
-	if i := slices.Index(args, "--name"); i < 0 || args[i+1] != developer {
+	if i := slices.Index(args, "--name"); i < 0 || i+1 >= len(args) || args[i+1] != developer {
 		t.Errorf("args = %q, want --name %s", args, developer)
 	}
 	got := ""
 	if i := slices.Index(args, "--disallowed-tools"); i >= 0 {
+		if i+1 >= len(args) {
+			t.Fatalf("args = %q end with --disallowed-tools", args)
+		}
 		got = args[i+1]
 	}
 	if got != strings.Join(wantDeny, ",") {
@@ -230,7 +240,7 @@ func checkMessageArgs(t *testing.T, args, wantDeny []string) {
 }
 
 // checkMessageSettings checks the settings.json and the hook of out: with
-// recipients, the inbound setting, the hook entry and the script; with nil
+// recipients, the inbound setting, the hook entry and the script; with no
 // recipients, none of them. The settings deny list must be wantDeny.
 func checkMessageSettings(t *testing.T, out *claude.Output, recipients, wantDeny []string) {
 	t.Helper()
@@ -238,7 +248,7 @@ func checkMessageSettings(t *testing.T, out *claude.Output, recipients, wantDeny
 	if !slices.Equal(s.Permissions.Deny, wantDeny) {
 		t.Errorf("settings deny = %q, want %q", s.Permissions.Deny, wantDeny)
 	}
-	if recipients == nil {
+	if len(recipients) == 0 {
 		if s.CrossSessionInbound != nil || s.Hooks != nil || out.Hook != nil {
 			t.Errorf("no recipients: settings %s, hook %q", out.Settings, out.Hook)
 		}
@@ -247,7 +257,7 @@ func checkMessageSettings(t *testing.T, out *claude.Output, recipients, wantDeny
 	if s.CrossSessionInbound == nil || *s.CrossSessionInbound != "accept" {
 		t.Errorf("crossSessionInbound = %v", s.CrossSessionInbound)
 	}
-	const want = "python3 -I '" + dir + "/claude/hooks/send-message.py'"
+	const want = "python3 -I '" + dir + "/claude/hooks/send-message.py' || exit 2"
 	if got := hookCommand(s); got != want {
 		t.Errorf("hook command = %q, want %q in %s", got, want, out.Settings)
 	}
@@ -256,16 +266,20 @@ func checkMessageSettings(t *testing.T, out *claude.Output, recipients, wantDeny
 	}
 }
 
+// hookMember returns the member dev that can send messages to the lead.
+func hookMember() *resolve.Member {
+	return &resolve.Member{
+		Name: "dev", SessionName: developer, Recipients: []string{leadName},
+		Persona: map[string]any{keyModel: map[string]any{keyName: modelOpus, keyEffort: effHigh}, keyMode: "auto"},
+	}
+}
+
 // TestHookCommandQuoting runs the settings command of a member whose folder
 // has a space and a single quote with sh -c, as Claude Code runs a hook.
 func TestHookCommandQuoting(t *testing.T) {
 	t.Parallel()
 	memberDir := filepath.Join(t.TempDir(), "it's a dir", "dev")
-	m := &resolve.Member{
-		Name: "dev", SessionName: developer, Recipients: []string{leadName},
-		Persona: map[string]any{keyModel: map[string]any{keyName: modelOpus, keyEffort: effHigh}, keyMode: "auto"},
-	}
-	out, err := claude.Map(m, memberDir)
+	out, err := claude.Map(hookMember(), memberDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,5 +297,24 @@ func TestHookCommandQuoting(t *testing.T) {
 	got := runHook(t, cmd, sendInput(`"`+leadName+`"`, `"`+leadName+`"`))
 	if got["permissionDecision"] != allow {
 		t.Errorf("command %q: decision %v", command, got)
+	}
+}
+
+// TestHookCommandNoPython runs the settings command with sh -c and a PATH
+// without python3. The command exits 2, so Claude Code blocks the call.
+func TestHookCommandNoPython(t *testing.T) {
+	t.Parallel()
+	out, err := claude.Map(hookMember(), filepath.Join(t.TempDir(), "dev"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := hookCommand(readSettings(t, out.Settings))
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", command) //nolint:gosec // G204: the generated hook command
+	cmd.Env = []string{"PATH=" + t.TempDir()}
+	cmd.Stdin = strings.NewReader(sendInput(`"`+leadName+`"`, `"`+leadName+`"`))
+	err = cmd.Run()
+	exit, ok := errors.AsType[*exec.ExitError](err)
+	if !ok || exit.ExitCode() != 2 {
+		t.Errorf("command %q without python3: err = %v, want exit status 2", command, err)
 	}
 }
