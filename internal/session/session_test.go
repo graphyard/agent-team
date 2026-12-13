@@ -787,7 +787,8 @@ func runHookCommand(t *testing.T, env *resolve.Env, dir, sessionID string) {
 		//nolint:gosec // G204: the generated hook command of the test session
 		cmd := exec.CommandContext(t.Context(), "sh", "-c", hooks[0]["command"])
 		cmd.Env = []string{"PATH=" + filepath.Dir(python) + ":/usr/bin:/bin"}
-		cmd.Stdin = strings.NewReader(`{"tool_input": {"to": "` + to + `", "recipient": "` + to + `"}}`)
+		cmd.Stdin = strings.NewReader(`{"tool_input": {"type": "message", "recipient_kind": "name", ` +
+			`"to": "` + to + `", "recipient": "` + to + `"}}`)
 		got, err := cmd.Output()
 		if err != nil || !strings.Contains(string(got), `"permissionDecision": "`+want+`"`) {
 			t.Errorf("hook to %s: %s, %v; want %s", to, got, err, want)

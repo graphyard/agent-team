@@ -26,8 +26,10 @@ to whom. The design is in [Messages between members](../35-member-messages.md).
   SHA-256 of the session id. The run part keeps two runs of a team apart:
   when two sessions share a name, Claude Code can deliver a message to the
   session that the sender wrote to before. The hook sees only the bare name.
-- The hook reads both `to` and `recipient` from `tool_input`. Both must be
-  strings and equal, and the value must be in the list of allowed names. A
+- The hook reads `type`, `recipient_kind`, `to` and `recipient` from
+  `tool_input`. `type` must be `"message"` and `recipient_kind` must be
+  `"name"`. `to` and `recipient` must be strings and equal, and the value
+  must be in the list of allowed names. Each other input is denied. A
   name that Claude Code extends with an identifier, such as
   `default-lead-3fa2c1 [aba80f]`, does not match, so the hook refuses it.
 - A section "Hand-offs" in the prompt of each member of each team names the

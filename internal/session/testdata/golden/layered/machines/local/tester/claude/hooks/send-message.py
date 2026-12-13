@@ -9,6 +9,8 @@ REASON = "default-tester-dd56de can send messages only to default-lead-dd56de"
 def allowed():
     try:
         tool_input = json.load(sys.stdin)["tool_input"]
+        if tool_input["type"] != "message" or tool_input["recipient_kind"] != "name":
+            return False
         to, recipient = tool_input["to"], tool_input["recipient"]
         return isinstance(to, str) and to == recipient and to in RECIPIENTS
     except Exception:
