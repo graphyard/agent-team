@@ -213,6 +213,15 @@ section 6.1), so they are quoted here as written, from
     `fragments/commit-messages.md`.
   - **Suggested change:** None. This is evidence for `I-5`.
   - **Destination:** project
+- **Observation:** No permission prompt, refused tool or dialog stopped
+  me. This session ran in auto mode, so `git add`, `git commit` and a
+  `python3` edit of the register ran with no question, although my allow
+  list has none of them.
+  - **Evidence:** commit `5343c18`; my persona,
+    `.agent-team/personas/process-steward.yaml:4-17` at `ad8a3d8`.
+  - **Suggested change:** Register row `I-14` for the commits. I used the
+    Edit tool for the second commit.
+  - **Destination:** project
 
 ## 4. Analysis
 
@@ -310,9 +319,22 @@ For each row with at least two runs that count:
 
 Added after the decisions of the user.
 
+The user approved each recommendation of this record, and routed `I-15`
+and `I-16` to `project`. The user gave no decision on `I-8` and `I-10`.
+For them this record made no recommendation of a choice, so they stay
+`proposed`.
+
 | Item | Decision | Date | Action |
 |---|---|---|---|
-| I-1 | backport recommended: waits for the user | — | — |
-| I-2, I-3 | continue the trial recommended: waits for the user | — | — |
-| I-10 | proposed: waits for the user | — | — |
-| I-13 to I-19 | proposed: waits for the user | — | — |
+| I-1 | backport, after `I-10` is decided | 2026-12-13 | backlog row "Backport `I-1`: ..." added to `docs/80-development/40-backlog.md`; row set to `core candidate`. The project persona stays until the backport lands. |
+| I-2 | continue the trial | 2026-12-13 | none |
+| I-3 | continue the trial | 2026-12-13 | none |
+| I-8 | no decision: stays `proposed` | — | — |
+| I-10 | no decision: stays `proposed`. The backport of `I-1` waits for it. | — | — |
+| I-13 | approved, trial | 2026-12-13 | `personas/lead-trial.yaml` rule 8: copy the Markdown files of `probes-*/`, then the archive check |
+| I-14 | approved, trial | 2026-12-13 | `personas/process-steward.yaml`: allow `Bash(git add:*)` and `Bash(git commit:*)` |
+| I-15 | approved, trial, routed to `project` | 2026-12-13 | new `fragments/cd-in-sequence.md` and `personas/claude-cd-in-sequence.yaml` (a patch of `core:personas/claude`). `agent-team explain` shows the text once in the prompt of each of the 5 members. |
+| I-16 | approved, trial, routed to `project` | 2026-12-13 | `personas/lead-trial.yaml` new rule 14 |
+| I-17 | approved, trial | 2026-12-13 | `personas/process-steward.yaml`: the paragraph "Notes of your own task". The template is unchanged, because section 7.2 of `docs/80-development/50-process-feedback.md` holds a copy of it, and that page is outside the paths of the steward. |
+| I-18 | approved, trial | 2026-12-13 | `personas/lead-trial.yaml` new rule 15, not rule 7 as section 5 says, so that the row stays apart from `I-3` |
+| I-19 | approved, trial | 2026-12-13 | `personas/lead-trial.yaml` new rule 16, and the allow rule `Bash(date:*)` so that the lead can read the time |

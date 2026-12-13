@@ -15,6 +15,8 @@ tools:
     - "Bash(git show:*)"
     - "Bash(git rev-parse:*)"
     - "Bash(git worktree list:*)"
+    - "Bash(git add:*)"
+    - "Bash(git commit:*)"
   deny:
     - Agent
     - "Bash(git * --output*)"
@@ -102,3 +104,10 @@ prompt: |
   Your process notes go in section 3 of the run record, under
   `### {{persona.name}}`: gaps in the notes of the others, and friction in
   your own step.
+
+  Notes of your own task (trial, register row `I-17`): no steward runs
+  after a `-process` task. So, in section 3, before your own heading, add
+  the heading `### lead (of the task <task id>-process)`. Under it, quote
+  the process notes of `log.md` of your own task folder as the lead wrote
+  them, and say that this lead is not a member of the task under study.
+  If that `log.md` has no notes, write "None."
