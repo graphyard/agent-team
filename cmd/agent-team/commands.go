@@ -307,8 +307,8 @@ func cmdExplain(c *call) error {
 		}
 		// The placeholder session folder, so that a rule for the session
 		// folder shows {{session.dir}}. explain prints no Args, so it gives
-		// no member folder.
-		out, err := claude.Map(m, vars.SessionDir, "", env.Project.Root, t.WorkRoot)
+		// no Member.
+		out, err := claude.Map(m, claude.Paths{Session: vars.SessionDir, Root: env.Project.Root, WorkRoot: t.WorkRoot})
 		if err != nil {
 			return err
 		}

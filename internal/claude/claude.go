@@ -8,7 +8,6 @@ package claude
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -28,45 +27,6 @@ const (
 	toolListAgents  = "ListAgents"
 	toolSendMessage = "SendMessage"
 )
-
-// ErrPluginCollision matches the [*PluginCollisionError] that [Map] returns.
-var ErrPluginCollision = errors.New("plugin name collision")
-
-// PluginCollisionError reports two plugin folders with the same base name.
-// It matches [ErrPluginCollision]. A *PluginCollisionError is safe for
-// concurrent reads.
-type PluginCollisionError struct {
-	Name string // Name is the shared base name.
-	A, B string // A and B are the two source folders.
-}
-
-// Error returns "plugins <a> and <b> both named <name>".
-func (e *PluginCollisionError) Error() string {
-	return fmt.Sprintf("plugins %s and %s both named %s", e.A, e.B, e.Name)
-}
-
-// Unwrap returns [ErrPluginCollision].
-func (*PluginCollisionError) Unwrap() error { return ErrPluginCollision }
-
-// ErrBadValue matches the [*ValueError] that [Map] returns.
-var ErrBadValue = errors.New("bad persona value")
-
-// ValueError reports a persona value that has the wrong type or is missing
-// where Claude needs it. It matches [ErrBadValue]. A *ValueError is safe for
-// concurrent reads.
-type ValueError struct {
-	Member string // Member is the member name.
-	Key    string // Key is the dotted persona key, such as "tools.deny".
-	Want   string // Want describes the expected value.
-}
-
-// Error returns "member <member>: persona <key> must be <want>".
-func (e *ValueError) Error() string {
-	return fmt.Sprintf("member %s: persona %s must be %s", e.Member, e.Key, e.Want)
-}
-
-// Unwrap returns [ErrBadValue].
-func (*ValueError) Unwrap() error { return ErrBadValue }
 
 // Output is the Claude Code input of one member. Effective records the
 // capabilities, tool rules, env and MCP servers of the member for
@@ -114,26 +74,39 @@ type Tools struct {
 	Deny  []string `json:"deny"  yaml:"deny"`
 }
 
-// Map builds the [Output] of member m. sessionDir is the absolute session
-// folder and memberDir the absolute member folder in it,
-// machines/<machine>/<member>; the Args name files below memberDir, and an
-// empty memberDir gives relative Args paths. root is the
-// absolute project root and workRoot the work root of the team
-// ([resolve.WorkRoot]); each is empty when it is not known, and then gives
-// no rule. The allow and deny lists are the persona lists joined with
-// m.Allow and m.Deny, sorted, without repeats. --name passes m.SessionName
-// and is left out when it is empty.
+// Paths holds the folders that [Map] writes into the Args and the deny
+// rules of a member. Each is absolute, or empty when it is not known. The
+// zero value has no folder. A Paths is safe for concurrent reads.
+type Paths struct {
+	// Session is the session folder. An empty Session gives the rule
+	// Edit(//**) to a member with recipients, which denies each edit.
+	Session string
+	// Member is the member folder in Session, machines/<machine>/<member>.
+	// The Args name files below it; an empty Member gives relative paths.
+	Member string
+	// Root is the project root. An empty Root gives no settings rule for
+	// it.
+	Root string
+	// WorkRoot is the work root of the team ([resolve.WorkRoot]). An empty
+	// WorkRoot gives no settings rule for its worktrees.
+	WorkRoot string
+}
+
+// Map builds the [Output] of member m with the folders p. The allow and
+// deny lists are the persona lists joined with m.Allow and m.Deny, sorted,
+// without repeats. --name passes m.SessionName and is left out when it is
+// empty.
 //
 // When [resolve.Member.HasRecipients] reports true for m, the member can
-// send messages. The deny list loses SendMessage and gains ListAgents and the Edit rules
-// that keep the member from changing the files that limit its messages:
-// Edit(/<sessionDir>/**), so the member cannot change the settings or the
+// send messages. The deny list loses SendMessage and gains ListAgents and
+// the Edit rules that keep the member from changing the files that limit
+// its messages: Edit(/<p.Session>/**), so the member cannot change the settings or the
 // hook of any member of the session; and an Edit rule for
-// .claude/settings.json and .claude/settings.local.json in root and in
-// each worktree <workRoot>/*/worktrees/*, so it cannot turn off the hook
+// .claude/settings.json and .claude/settings.local.json in p.Root and in
+// each worktree <p.WorkRoot>/*/worktrees/*, so it cannot turn off the hook
 // with disableAllHooks. settings.json gets crossSessionInbound "accept" and
 // a PreToolUse hook for SendMessage that runs
-// memberDir/claude/hooks/send-message.py with python3 -I and exits 2 when
+// <p.Member>/claude/hooks/send-message.py with python3 -I and exits 2 when
 // python3 fails. Hook holds that script, which allows a message only to a
 // name of m.Recipients. A nil or empty m.Recipients gives no hook, and the
 // deny list always gains SendMessage and ListAgents.
@@ -141,13 +114,13 @@ type Tools struct {
 // MCP is the JSON of m.MCPServers. Env is m.Env, then the persona env,
 // which wins over it, then m.CoreEnv, which wins over both, then the
 // variables that [resolve.FixedEnv] returns. Each --plugin-dir names a
-// plugin copy in the machine folder, the parent of memberDir. A nil m is
+// plugin copy in the machine folder, the parent of p.Member. A nil m is
 // treated as an empty member. Map returns a [*PluginCollisionError] when
 // two plugin folders of m share a base name, and a [*ValueError] when a
 // persona value read here has the wrong type, or when permission_mode,
 // model.name or model.effort is missing or empty. Safe for concurrent use
 // if the caller does not change m.
-func Map(m *resolve.Member, sessionDir, memberDir, root, workRoot string) (*Output, error) {
+func Map(m *resolve.Member, p Paths) (*Output, error) {
 	if m == nil {
 		m = &resolve.Member{}
 	}
@@ -158,7 +131,7 @@ func Map(m *resolve.Member, sessionDir, memberDir, root, workRoot string) (*Outp
 	allow, deny, mode := sortedUnion(pv.allow, m.Allow), sortedUnion(pv.deny, m.Deny), pv.mode
 	var hook []byte
 	if m.HasRecipients() {
-		deny = messageDeny(deny, sessionDir, root, workRoot)
+		deny = messageDeny(deny, p)
 		hook = hookScript(m.SessionName, m.Recipients)
 	} else {
 		deny = sortedUnion(deny, []string{toolListAgents, toolSendMessage})
@@ -171,7 +144,7 @@ func Map(m *resolve.Member, sessionDir, memberDir, root, workRoot string) (*Outp
 		return nil, err
 	}
 
-	cdir := filepath.Join(memberDir, "claude")
+	cdir := filepath.Join(p.Member, "claude")
 	var args []string
 	flag := func(name, value string) {
 		if value != "" {
@@ -191,7 +164,7 @@ func Map(m *resolve.Member, sessionDir, memberDir, root, workRoot string) (*Outp
 	flag("--allowed-tools", strings.Join(allow, ","))
 	flag("--disallowed-tools", strings.Join(deny, ","))
 	for _, rel := range slices.Sorted(maps.Keys(plugins)) {
-		flag("--plugin-dir", filepath.Join(filepath.Dir(memberDir), filepath.FromSlash(rel)))
+		flag("--plugin-dir", filepath.Join(filepath.Dir(p.Member), filepath.FromSlash(rel)))
 	}
 	for _, d := range addDirs {
 		flag("--add-dir", d)
@@ -265,18 +238,18 @@ func settingsJSON(allow, deny []string, mode, hookPath string) ([]byte, error) {
 // messageDeny returns the deny list deny of a member that can send
 // messages: without SendMessage, which the send-message hook limits, and
 // with ListAgents, an Edit rule for each file of the session folder
-// sessionDir and an Edit rule for each Claude settings file of root and of
-// the worktrees of workRoot, sorted. A rule writes an absolute path with a
-// leading "/", the form of an absolute path in a Claude Code rule. An empty
-// root or workRoot gives no settings rule for it.
-func messageDeny(deny []string, sessionDir, root, workRoot string) []string {
+// p.Session and an Edit rule for each Claude settings file of p.Root and of
+// the worktrees of p.WorkRoot, sorted. A rule writes an absolute path with
+// a leading "/", the form of an absolute path in a Claude Code rule. An
+// empty p.Root or p.WorkRoot gives no settings rule for it.
+func messageDeny(deny []string, p Paths) []string {
 	deny = slices.DeleteFunc(deny, func(tool string) bool { return tool == toolSendMessage })
-	rules := []string{toolListAgents, editRule(sessionDir, "**")}
-	if root != "" {
-		rules = append(rules, settingsRules(root)...)
+	rules := []string{toolListAgents, editRule(p.Session, "**")}
+	if p.Root != "" {
+		rules = append(rules, settingsRules(p.Root)...)
 	}
-	if workRoot != "" {
-		rules = append(rules, settingsRules(filepath.Join(workRoot, "*", "worktrees", "*"))...)
+	if p.WorkRoot != "" {
+		rules = append(rules, settingsRules(filepath.Join(p.WorkRoot, "*", "worktrees", "*"))...)
 	}
 	return sortedUnion(deny, rules)
 }

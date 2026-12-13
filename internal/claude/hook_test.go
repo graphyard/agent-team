@@ -238,7 +238,8 @@ func TestMapMessages(t *testing.T) {
 			m.SessionName = developer
 			m.Recipients = c.recipients
 			m.Persona["tools"] = map[string]any{keyDeny: c.deny}
-			out, err := claude.Map(m, sessionDir, dir, projectRoot, workRoot)
+			paths := claude.Paths{Session: sessionDir, Member: dir, Root: projectRoot, WorkRoot: workRoot}
+			out, err := claude.Map(m, paths)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -267,7 +268,8 @@ func TestMapMessagesNoRoots(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			out, err := claude.Map(hookMember(), sessionDir, dir, c.root, c.work)
+			paths := claude.Paths{Session: sessionDir, Member: dir, Root: c.root, WorkRoot: c.work}
+			out, err := claude.Map(hookMember(), paths)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -339,7 +341,7 @@ func hookMember() *resolve.Member {
 func TestHookCommandQuoting(t *testing.T) {
 	t.Parallel()
 	memberDir := filepath.Join(t.TempDir(), "it's a dir", "dev")
-	out, err := claude.Map(hookMember(), filepath.Dir(memberDir), memberDir, "", "")
+	out, err := claude.Map(hookMember(), claude.Paths{Session: filepath.Dir(memberDir), Member: memberDir})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -365,7 +367,7 @@ func TestHookCommandQuoting(t *testing.T) {
 func TestHookCommandNoPython(t *testing.T) {
 	t.Parallel()
 	session := t.TempDir()
-	out, err := claude.Map(hookMember(), session, filepath.Join(session, "dev"), "", "")
+	out, err := claude.Map(hookMember(), claude.Paths{Session: session, Member: filepath.Join(session, "dev")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -382,16 +384,25 @@ func TestHookCommandNoPython(t *testing.T) {
 
 // TestMapMessagesSessionDir checks that the Edit deny rule of a member with
 // recipients names the session folder that Map gets, not a folder that Map
-// finds from the member folder.
+// finds from the member folder. An empty session folder denies each edit.
 func TestMapMessagesSessionDir(t *testing.T) {
 	t.Parallel()
-	out, err := claude.Map(hookMember(), "/s", dir, "", "")
-	if err != nil {
-		t.Fatal(err)
+	cases := []struct{ name, session, rule string }{
+		{"session folder", "/s", "Edit(//s/**)"},
+		{"no session folder", "", "Edit(//**)"},
 	}
-	want := []string{"Edit(//s/**)", toolList}
-	if !slices.Equal(out.Effective.Tools.Deny, want) {
-		t.Errorf("deny = %q, want %q", out.Effective.Tools.Deny, want)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			out, err := claude.Map(hookMember(), claude.Paths{Session: c.session, Member: dir})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := []string{c.rule, toolList}
+			if !slices.Equal(out.Effective.Tools.Deny, want) {
+				t.Errorf("deny = %q, want %q", out.Effective.Tools.Deny, want)
+			}
+		})
 	}
 }
 
@@ -400,7 +411,7 @@ func TestMapMessagesSessionDir(t *testing.T) {
 // session, also of another member.
 func TestMapMessagesSessionFolder(t *testing.T) {
 	t.Parallel()
-	out, err := claude.Map(hookMember(), sessionDir, dir, "", "")
+	out, err := claude.Map(hookMember(), claude.Paths{Session: sessionDir, Member: dir})
 	if err != nil {
 		t.Fatal(err)
 	}
