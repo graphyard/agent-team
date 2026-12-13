@@ -258,7 +258,7 @@ func TestTeamCoreStartsMember(t *testing.T) {
 	workdir := requireTools(t, "hc", "claude")
 	s := buildTeam(t, workdir)
 	memberDir := filepath.Join(s.dir, "machines", "local", member)
-	o, err := claude.Map(s.member, claude.Paths{Session: s.dir, Member: memberDir})
+	o, err := claude.Map(s.member, claude.Paths{SessionDir: s.dir, MemberDir: memberDir})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -333,7 +333,8 @@ func TestMembersSendMessages(t *testing.T) {
 	for _, m := range team.Members {
 		names[m.Name] = m.SessionName
 		paths := claude.Paths{
-			Session: dir, Member: filepath.Join(dir, "machines", "local", m.Name), Root: root, WorkRoot: team.WorkRoot,
+			SessionDir: dir, MemberDir: filepath.Join(dir, "machines", "local", m.Name),
+			Root: root, WorkRoot: team.WorkRoot,
 		}
 		o, err := claude.Map(m, paths)
 		if err != nil {
@@ -575,7 +576,7 @@ func TestClaudeIsolation(t *testing.T) {
 	workdir := requireTools(t, "claude")
 	s := buildTeam(t, workdir)
 	memberDir := filepath.Join(s.dir, "machines", "local", member)
-	o, err := claude.Map(s.member, claude.Paths{Session: s.dir, Member: memberDir})
+	o, err := claude.Map(s.member, claude.Paths{SessionDir: s.dir, MemberDir: memberDir})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -665,7 +666,7 @@ func TestMemberClaudeMD(t *testing.T) {
 	writeFile(t, projectFile, "# Project rules\n\nAnswer in plain text.\n")
 	s := buildTeam(t, workdir)
 	memberDir := filepath.Join(s.dir, "machines", "local", member)
-	o, err := claude.Map(s.member, claude.Paths{Session: s.dir, Member: memberDir})
+	o, err := claude.Map(s.member, claude.Paths{SessionDir: s.dir, MemberDir: memberDir})
 	if err != nil {
 		t.Fatal(err)
 	}

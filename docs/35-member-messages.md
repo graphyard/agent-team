@@ -8,13 +8,11 @@ message, and how a hook limits who can send a message to whom.
 ## 1. Intent
 
 The lead writes a brief for each member, and each member writes a report
-or a review (see [Team workflow](30-team-workflow.md)). Before this
-design, each member denied `SendMessage` and `ListAgents`
-([ADR 0010](90-decisions/0010-team-workflow.md)), so the user passed the
-path of each brief and each report between the lead and the members. In
-the dogfood runs this relay was most of the work of the user. The owner
-decided on 2026-12-13 that members send these hand-offs by message, and
-that a hook, not the prompt, enforces who can send a message to whom.
+or a review (see [Team workflow](30-team-workflow.md)). The members send
+the path of each brief and each report by message, so the user does not
+pass them between the lead and the members. A hook, not the prompt,
+enforces who can send a message to whom (owner decision of 2026-12-13,
+[ADR 0014](90-decisions/0014-member-messages.md)).
 
 ## 2. Goals, non-goals and anti-goals
 
@@ -39,6 +37,10 @@ Non-goals:
 - Messages between members of two teams.
 - Two runs of the same team at the same time (ADR 0010). They have the same
   member names (section 5).
+- Two different teams in one project at the same time (owner decision of
+  2026-12-13). The `Edit` rules of a member cover only its own session
+  folder, so a member of the other team has no `Edit` rule that keeps it
+  from changing the hook or the settings of this team (backlog, S2).
 - A message as the record of a hand-off. The files in the task folder stay
   the record.
 
@@ -179,7 +181,7 @@ is a map for that reason.
 
 ## 7. Generated output
 
-For each member of a team with `messages`, the build writes:
+For each member with recipients, the build writes:
 
 - `claude/hooks/send-message.py`: the hook. It holds the member name and
   the sorted list of names that it can send to. It reads the hook input
@@ -201,9 +203,9 @@ For each member of a team with `messages`, the build writes:
 - A build filter on the deny list, after the persona and capability lists
   are joined: it removes `SendMessage`, and adds `ListAgents` if it is not
   there (owner decision of 2026-12-13). The settings and
-  `--disallowed-tools` show the result. Each member of a team with
-  `messages` takes part, also a member whose persona denies `SendMessage`;
-  the hook is the only limit. The persona files do not change.
+  `--disallowed-tools` show the result. Each member with recipients takes
+  part, also a member whose persona denies `SendMessage`; the hook is the
+  only limit. The persona files do not change.
 - In the same deny list: `Edit(/<absolute path of the session folder>/**)`,
   the folder `.agent-team/sessions/<id>` that holds the files of each
   member. An absolute path starts with `/`, so the rule starts with `//`,
@@ -234,10 +236,8 @@ build adds `SendMessage` and `ListAgents` to its deny list. This holds for
 each member of a team without `messages` and for a hub without other
 members. A persona deny list replaces the list of a lower layer, so a
 project patch such as `tools: {deny: [Agent]}` drops the deny of these
-tools; the build adds them back (owner decision of 2026-12-13). Apart from
-this, its session name (section 5) and its hand-off text (section 8), the
-output of a member of a team without `messages` is the same as before this
-design.
+tools; the build adds them back (owner decision of 2026-12-13). A member
+without recipients gets no `Edit` rule of this section either.
 
 Accept for incoming messages lets each local Claude session send to a
 member, also a session of the user. The other members of the team can send
@@ -249,9 +249,11 @@ Limits of the hook:
 - If a settings file of the project sets `disableAllHooks` before the
   launch, the hook does not run, and each `SendMessage` call goes through.
   The build does not check for this key (backlog, S2).
-- The `Edit` rules do not stop a shell command that writes a file. A
-  member with a `Bash` rule that writes files can change the files of the
-  session folder and the settings files (backlog, S2).
+- The `Edit` rules hold only against the built-in file tools of Claude
+  Code. Each other way that a member runs code can change the files of
+  the session folder and the settings files: a `Bash` command, a git hook,
+  a hook script of the project, or the cache that an MCP server runs from
+  (backlog, S2).
 - The `Edit` rules cover the settings files of the project root and of the
   worktrees of the work root only. A settings file in another folder, such
   as the working folder of a persona with its own `workdir`, is not
@@ -300,9 +302,9 @@ A hub without other members has no recipients and keeps `SendMessage`
 denied (section 7). Its section gives its session name and says that the
 team has no other member, and leaves out the text about `SendMessage`.
 
-Without `messages`, the section says what the persona says today: the lead
-tells the user the path of each brief and the member that it is for, and
-the user passes it.
+Without `messages`, the section says that members do not send messages:
+the lead tells the user the path of each brief and the member that it is
+for, and the user passes it.
 
 The text of a persona that names the hand-off changes to point at the
 section. For example, step 2 of the lead becomes "Hand each brief to its

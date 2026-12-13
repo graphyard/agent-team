@@ -668,7 +668,7 @@ func runLaunch(t *testing.T, env *resolve.Env, dir, sessionID, greeting string) 
 	}
 	memberDir := filepath.Join(dir, "machines", "local", lead)
 	idx := slices.IndexFunc(team.Members, func(m *resolve.Member) bool { return m.Name == lead })
-	paths := claude.Paths{Session: dir, Member: memberDir, Root: env.Project.Root, WorkRoot: team.WorkRoot}
+	paths := claude.Paths{SessionDir: dir, MemberDir: memberDir, Root: env.Project.Root, WorkRoot: team.WorkRoot}
 	out, err := claude.Map(team.Members[idx], paths)
 	if err != nil {
 		t.Fatal(err)
