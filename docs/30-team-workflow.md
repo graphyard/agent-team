@@ -428,9 +428,10 @@ user says so.
   1. Create the task folder and the worktrees, and write a brief for each
      member: the goal, the acceptance criteria, the limits and the
      worktrees.
-  2. Give each brief to `developer` or `reviewer`. Until members can send
-     messages to each other, the lead tells the user the path of each
-     brief and the member it is for, and the user passes it on. The deny
+  2. Give each brief to its member, for example `developer` or `reviewer`.
+     Until members can send messages to each other, the lead tells the user
+     the path of each brief and the member it is for, and the user passes it
+     on. The deny
      of `SendMessage` and `ListAgents` enforces this. *(Builder call.)*
   3. Check each report against its brief. Give a new brief until
      no review has an open defect.
