@@ -27,9 +27,9 @@ const (
 	leadName  = "t-lead-RUN"
 	memberA   = "t-a-RUN"
 	memberB   = "t-b-RUN"
-	// editOwn is the deny rule for the folder dir of a member with
-	// recipients.
-	editOwn = "Edit(/" + dir + "/**)"
+	// editSession is the deny rule for the session folder of dir, for a
+	// member with recipients.
+	editSession = "Edit(//t/**)"
 )
 
 // hookEntry is one entry of hooks.PreToolUse in settings.json.
@@ -192,10 +192,15 @@ func TestMapMessages(t *testing.T) {
 		recipients []string
 		wantDeny   []string
 	}{
-		{"persona denies send", []any{toolSend, toolFetch}, []string{leadName}, []string{editOwn, toolList, toolFetch}},
-		{"persona denies both", []any{toolList, toolSend}, []string{leadName}, []string{editOwn, toolList}},
-		{"persona denies neither", []any{}, []string{memberA, memberB}, []string{editOwn, toolList}},
-		{"persona denies own folder", []any{editOwn}, []string{leadName}, []string{editOwn, toolList}},
+		{
+			"persona denies send",
+			[]any{toolSend, toolFetch},
+			[]string{leadName},
+			[]string{editSession, toolList, toolFetch},
+		},
+		{"persona denies both", []any{toolList, toolSend}, []string{leadName}, []string{editSession, toolList}},
+		{"persona denies neither", []any{}, []string{memberA, memberB}, []string{editSession, toolList}},
+		{"persona denies session folder", []any{editSession}, []string{leadName}, []string{editSession, toolList}},
 		{"no recipients", []any{toolSend, toolFetch}, nil, []string{toolSend, toolFetch}},
 		{"empty recipients", []any{toolSend, toolFetch}, []string{}, []string{toolSend, toolFetch}},
 		{"no recipients, no deny", []any{}, nil, []string{}},
@@ -316,5 +321,36 @@ func TestHookCommandNoPython(t *testing.T) {
 	exit, ok := errors.AsType[*exec.ExitError](err)
 	if !ok || exit.ExitCode() != 2 {
 		t.Errorf("command %q without python3: err = %v, want exit status 2", command, err)
+	}
+}
+
+// TestMapMessagesSessionFolder checks that the Edit deny rule of a member
+// with recipients covers the hook and the settings of each member of the
+// session, also of another member.
+func TestMapMessagesSessionFolder(t *testing.T) {
+	t.Parallel()
+	out, err := claude.Map(hookMember(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var folders []string
+	for _, rule := range out.Effective.Tools.Deny {
+		if f, ok := strings.CutPrefix(rule, "Edit(/"); ok && strings.HasSuffix(f, "/**)") {
+			folders = append(folders, strings.TrimSuffix(f, "**)"))
+		}
+	}
+	for _, path := range []string{
+		dir + "/claude/" + claude.HookFile,
+		dir + "/claude/settings.json",
+		"/t/machines/local/lead/claude/" + claude.HookFile,
+		"/t/machines/local/lead/claude/settings.json",
+		"/t/machines/other/reviewer/claude/settings.json",
+	} {
+		t.Run(path, func(t *testing.T) {
+			t.Parallel()
+			if !slices.ContainsFunc(folders, func(f string) bool { return strings.HasPrefix(path, f) }) {
+				t.Errorf("no Edit deny rule of %q covers %s", out.Effective.Tools.Deny, path)
+			}
+		})
 	}
 }

@@ -42,7 +42,7 @@
       "Agent",
       "Edit(**/.git)",
       "Edit(**/.git/**)",
-      "Edit(/$ROOT/.agent-team/sessions/golden/machines/local/tester/**)",
+      "Edit(/$ROOT/.agent-team/sessions/golden/**)",
       "Edit(~/.config/git/**)",
       "Edit(~/.gitconfig)",
       "ListAgents"

@@ -790,7 +790,7 @@ no format change. In the first version it is always `local`.
 | `budget_usd` | `--max-budget-usd` |
 | isolation | `--setting-sources project,local`, `--settings claude/settings.json` with `autoMemoryEnabled: false` and each Claude Code built-in plugin off in `enabledPlugins` |
 | instance name | `--name <team>-<member>-<run>`, the session name of the member ([Messages between members](35-member-messages.md#5-names)) |
-| team `messages` ([Messages between members](35-member-messages.md#7-generated-output)) | for each member that can send a message: `claude/hooks/send-message.py`; in `settings.json`, `crossSessionInbound: "accept"` and a `hooks.PreToolUse` entry with the matcher `SendMessage` and the command `python3 -I '<absolute path of the hook>' \|\| exit 2`; the deny list without `SendMessage` and with `ListAgents` and `Edit(/<absolute path of the member folder>/**)` |
+| team `messages` ([Messages between members](35-member-messages.md#7-generated-output)) | for each member that can send a message: `claude/hooks/send-message.py`; in `settings.json`, `crossSessionInbound: "accept"` and a `hooks.PreToolUse` entry with the matcher `SendMessage` and the command `python3 -I '<absolute path of the hook>' \|\| exit 2`; the deny list without `SendMessage` and with `ListAgents` and `Edit(/<absolute path of the session folder>/**)` |
 
 **Behaviors always set explicitly** (never inherited) *(builder-check call)*:
 model and effort, permission mode, allowed and denied tools, MCP servers
