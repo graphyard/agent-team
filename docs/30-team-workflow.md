@@ -410,9 +410,8 @@ user says so.
   with no question, also the hook of a member, so the deny rule
   `Bash(git * --output*)` refuses each git command with `--output`. The
   plain commands still run with no question
-  ([live check](35-member-messages.md#4-facts-from-claude-code)). The rule
-  also refuses a git command that has `--output` in an argument, for
-  example `git log --grep=--output` ([backlog](80-development/40-backlog.md)).
+  ([live check](35-member-messages.md#4-facts-from-claude-code), which also
+  names the commands that the rule refuses by mistake).
   `claude`, `lead`, `developer` and `reviewer` each list these rules,
   because lists replace. Each other `Bash` command asks the user in the
   `manual` mode of `claude`. A prefix rule does not match

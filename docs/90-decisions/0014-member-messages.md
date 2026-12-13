@@ -66,10 +66,8 @@ to whom. The design is in [Messages between members](../35-member-messages.md).
 - Each core persona that allows `Bash(git log:*)`, `Bash(git show:*)` and
   `Bash(git diff:*)` also denies `Bash(git * --output*)`. Without it, a
   member writes any file with `--output=<file>`, also the hook, with no
-  question. A live check with Claude Code 2.1.346 showed that the rule
-  refuses each form of the option and keeps the plain commands. It also
-  refuses a git command with `--output` in an argument, for example
-  `git log --grep=--output`.
+  question. The live check is in
+  [Messages between members](../35-member-messages.md#4-facts-from-claude-code).
 
 ## Rejected alternatives
 
@@ -91,6 +89,7 @@ session name makes the hook comparison exact.
 ## Related
 
 - [ADR 0001](0001-claude-isolation-for-team-members.md)
+- [ADR 0002](0002-core-tools.md)
 - [ADR 0004](0004-inline-prompts.md)
 - [ADR 0010](0010-team-workflow.md)
 - [Messages between members](../35-member-messages.md)

@@ -127,6 +127,9 @@ Checked live on 2026-12-13 with Claude Code 2.1.346 and git 2.53.0, with
   `--no-pager` before the command. Claude Code matches the rule after it
   splits the shell words. The plain commands still run with no question.
   git refuses an abbreviation, such as `--outp=<file>`, and writes no file.
+  The rule also refuses each git command that has `--output` in an
+  argument, for example `git log --grep=--output`
+  ([backlog](80-development/40-backlog.md)).
 - An `Edit(//<absolute path>)` deny rule refuses exactly the named file or
   folder also when the path has parentheses or braces, such as
   `proj (old)` or `proj {a,b}`.
@@ -167,7 +170,8 @@ commands write a file or run code:
   run the program.
 - In both modes, when the `.git/config` of the repository sets
   `diff.external`, a plain `git diff` and `git log -p --ext-diff` run that
-  program with no question.
+  program with no question. When it sets `core.fsmonitor`, a plain
+  `git status` and `git diff` run that program with no question.
 - The pager forms (`GIT_PAGER`, `PAGER`, `git -c core.pager`, `git -p`)
   run nothing: the `Bash` tool has no terminal, so git starts no pager.
   An interactive session was not checked.
@@ -312,11 +316,12 @@ Limits of the hook:
 - If a settings file of the project sets `disableAllHooks` before the
   launch, the hook does not run, and each `SendMessage` call goes through.
   The build does not check for this key ([backlog](80-development/40-backlog.md)).
-- The `Edit` rules hold only against the built-in file tools of Claude
-  Code. Each other way that a member runs code can change the files of
-  the session folder and the settings files: a `Bash` command, a git hook,
-  a hook script of the project, or the cache that an MCP server runs from
-  ([backlog](80-development/40-backlog.md)).
+- The `Edit` rules hold against the built-in file tools of Claude Code and
+  against a redirection (`>`, `>>`) or `tee` to a named path (section 4).
+  Each other way that a member runs code can change the files of the
+  session folder and the settings files: a `Bash` command that writes the
+  file itself, a git hook, a hook script of the project, or the cache that
+  an MCP server runs from ([backlog](80-development/40-backlog.md)).
 - The read-only git commands that each core member allows are held so
   (section 4):
   - Each core persona denies `Bash(git * --output*)`
@@ -325,16 +330,15 @@ Limits of the hook:
   - In the `manual` mode, Claude Code asks before a redirection to a file
     and before an env prefix, `git -c`, `--config-env` or `export` form.
   - In the `auto` mode, these forms run. The `Edit` rules still refuse a
-    redirection (`>`, `>>`, `tee`) to the session folder and to the
-    settings files, because Claude Code checks the target of a redirection
-    against the `Edit` deny rules. No `Bash(...)` rule can match a
-    redirection.
+    redirection to the session folder and to the settings files (see the
+    limit above).
   - In the `auto` mode, a git env prefix such as `GIT_EXTERNAL_DIFF`, and
     `git -c diff.external=...` or `git -c core.fsmonitor=...`, run code. In
-    both modes, a plain `git diff` runs the `diff.external` program of the
-    `.git/config` of the repository. This is the limit above: a member that
-    runs code can change these files. A stricter boundary for the `auto`
-    mode is open ([backlog](80-development/40-backlog.md)).
+    both modes, the `.git/config` of the repository can run code under a
+    plain `git status` or `git diff` (section 4). This is the limit above:
+    a member that runs code can change these files. The owner accepted
+    that a team in the `auto` mode relies on this limit. A stricter
+    boundary is open ([backlog](80-development/40-backlog.md)).
   - A pager form runs nothing: the `Bash` tool has no terminal.
 - A subagent of the `Agent` tool gets the deny rules and the hook of its
   member (section 4). A teammate of a Claude Code agent team was not

@@ -22,7 +22,8 @@ import (
 // bitSize is the float width that budget values format with.
 const bitSize = 64
 
-// The tools that a member without recipients always denies.
+// The tools that the build denies: SendMessage for a member without
+// recipients, and ListAgents for each member.
 const (
 	toolListAgents  = "ListAgents"
 	toolSendMessage = "SendMessage"
