@@ -239,7 +239,7 @@ estimate them.
 
 | Measure | Source |
 |---|---|
-| Fix briefs, for each member | the fix sections of each `brief-<member>.md` |
+| Fix briefs, for each member | each `brief-<member>-fix-<n>.md`, and the fix sections of each `brief-<member>.md` |
 | Review rounds and verdicts, for each member | each `review-<member>.md` and `verdict-<n>-<member>.md` |
 | P0 and P1 findings, by source (review round or verdict) | `findings.md` |
 | Findings that a check of the developer's definition of done should have found | the verdicts and the reviews, against the checks |
