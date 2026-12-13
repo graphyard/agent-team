@@ -43,7 +43,11 @@ of the first brief. The member did not see it, and the hand-off stalled. A new
 file for each round is a clear hand-off, because the message to the user names
 it.
 
-The owner accepted the known limit, and no further reason is recorded.
+The owner accepted the known limit. No member of the default team has a name
+with that ending. Only the lead writes briefs, and its allow rule covers each
+Markdown file of a task folder. So no allow rule depends on the name of a brief
+file. A `validate` refusal is a product change, and a trial of this repository
+does not justify it.
 
 ## Related
 
