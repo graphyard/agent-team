@@ -40,6 +40,7 @@
     "defaultMode": "manual",
     "deny": [
       "Agent",
+      "Bash(git * --output*)",
       "Edit(/$ROOT/.agent-team/sessions/golden/**)",
       "Edit(/$ROOT/.claude/settings.json)",
       "Edit(/$ROOT/.claude/settings.local.json)",

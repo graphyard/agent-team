@@ -7,7 +7,7 @@
 - Amends: [ADR 0004](0004-inline-prompts.md) (the empty final prompt: each
   prompt ends with the generated section Hand-offs)
 - Amends: [ADR 0010](0010-team-workflow.md) (the deny of `SendMessage` and
-  `ListAgents`, and the relay by the user)
+  `ListAgents`, the relay by the user, and the git `--output` deny)
 
 ## Decision
 
@@ -58,6 +58,13 @@ to whom. The design is in [Messages between members](../35-member-messages.md).
   the user send into the member.
 - The hook command is `python3 -I '<path>' || exit 2`, so that a failure
   of `python3` blocks the call.
+- Each core persona that allows `Bash(git log:*)`, `Bash(git show:*)` and
+  `Bash(git diff:*)` also denies `Bash(git * --output*)`. Without it, a
+  member writes any file with `--output=<file>`, also the hook, with no
+  question. A live check with Claude Code 2.1.346 showed that the rule
+  refuses each form of the option and keeps the plain commands. It also
+  refuses a git command with `--output` in an argument, for example
+  `git log --grep=--output`.
 
 ## Rejected alternatives
 

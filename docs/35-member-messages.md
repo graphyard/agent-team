@@ -115,6 +115,34 @@ Checked live on 2026-12-13 with Claude Code 2.1.345 (steps 2 and 3) and
 - `SendMessage` is a deferred tool. The model loads its schema with
   `ToolSearch` before the first call.
 
+Checked live on 2026-12-13 with Claude Code 2.1.346 and git 2.53.0, with
+`claude -p`, for the permission rules of the members:
+
+- With `Bash(git log:*)`, `Bash(git show:*)` and `Bash(git diff:*)`
+  allowed, `--output=<file>` and `--output <file>` of these commands write
+  a file with no question, in the `manual` and the `auto` mode. The deny
+  rule `Bash(git * --output*)` refuses each of these forms, also with
+  the option first or last, with quotes, a backslash, extra spaces or
+  tabs, a line continuation, an env prefix, `&& true`, or `-c` or
+  `--no-pager` before the command. Claude Code matches the rule after it
+  splits the shell words. The plain commands still run with no question.
+  git refuses an abbreviation, such as `--outp=<file>`, and writes no file.
+- An `Edit(//<absolute path>)` deny rule refuses exactly the named file or
+  folder also when the path has parentheses or braces, such as
+  `proj (old)` or `proj {a,b}`.
+- A comma inside `Edit(...)` stays part of one rule, in `settings.json`
+  and in `--disallowed-tools`, also with parentheses in the path.
+  `--allowed-tools` was not checked
+  ([backlog](80-development/40-backlog.md)).
+- A subagent of the `Agent` tool obeys the deny rules of the session (an
+  `Edit` rule, and a deny of `SendMessage`, which removes the tool) and
+  runs the `PreToolUse` hooks of the session, the `SendMessage` hook
+  included. Its hook input has the extra keys `agent_id` and
+  `agent_type`. A deny rule decides before the hook: the hook does not see
+  a call that a deny rule refuses.
+- A teammate of an agent team was not checked: headless Claude Code
+  2.1.346 has no tool that starts one.
+
 The live check of section 9 confirms the facts that the code depends on
 before the code depends on them.
 
@@ -182,16 +210,18 @@ other shapes, such as a list of pairs, can join the hub.
 
 For each member with recipients, the build writes:
 
-- `claude/hooks/send-message.py`: the hook. It holds the member name and
-  the sorted list of names that it can send to. It reads the hook input
-  from stdin and checks the keys of `tool_input` that Claude Code sets
-  (section 4): `type` must be `"message"`, `recipient_kind` must be
-  `"name"`, and `to` and `recipient` must both be strings and equal. It
-  prints a `PreToolUse` decision: `allow` when these hold and the
-  recipient is in the list, else `deny` with the reason
-  `<member> can send messages only to <names>`. Input that it cannot read,
-  a missing key, or a recipient that is not a string, gives `deny`. It
-  always exits 0.
+- `claude/hooks/send-message.py`: the hook. It holds the sorted list of
+  session names that the member can send to, and the session name of the
+  member in its reason text. It reads the hook input from stdin and checks
+  the keys of `tool_input` that Claude Code sets (section 4): `type` must
+  be `"message"`, `recipient_kind` must be `"name"`, and `to` and
+  `recipient` must both be strings and equal. It prints a `PreToolUse`
+  decision: `allow` when these hold and the recipient is in the list, else
+  `deny` with the reason
+  `<session name> can send messages only to <session names>`, for example
+  `default-developer-3fa2c1 can send messages only to default-lead-3fa2c1`.
+  Input that it cannot read, a missing key, or a recipient that is not a
+  string, gives `deny`. It always exits 0.
 - In `claude/settings.json`: a `hooks.PreToolUse` entry with the matcher
   `SendMessage` and the command `python3 -I '<absolute path of the
   script>' || exit 2`, and `crossSessionInbound: "accept"`. Claude Code
@@ -223,12 +253,12 @@ For each member with recipients, the build writes:
   turn off the hook with a built-in edit tool (owner decision of
   2026-12-13).
 - A project root with a character that a rule cannot hold, `*`, `?`, `[`,
-  `]` or `\`, is an error of `build`, `validate` and `explain`
+  `]` or `\`, is an error of `build`, `validate`, `explain` and `update`
   (`ErrRootChar`, `*RootCharError`) when a member has recipients. These
   glob characters change the meaning of the `Edit` rules. The work root
-  cannot hold them either ([team workflow](30-team-workflow.md)). A comma
-  is allowed: inside `Edit(...)` it stays one rule, in `--disallowed-tools`
-  and in `settings.json` (checked with Claude Code 2.1.346).
+  cannot hold them either ([team workflow](30-team-workflow.md)). A comma,
+  parentheses and braces are allowed: the `Edit` rules hold with them
+  (section 4).
 
 A member without recipients gets no hook and no inbound setting, and the
 build adds `SendMessage` and `ListAgents` to its deny list. This holds for
@@ -252,7 +282,16 @@ Limits of the hook:
   Code. Each other way that a member runs code can change the files of
   the session folder and the settings files: a `Bash` command, a git hook,
   a hook script of the project, or the cache that an MCP server runs from
-  ([backlog](80-development/40-backlog.md)).
+  ([backlog](80-development/40-backlog.md)). The read-only git commands
+  that each core member allows cannot write a file: each core persona
+  denies `Bash(git * --output*)` (section 4, [team workflow](30-team-workflow.md#7-personas)).
+- A subagent of the `Agent` tool gets the deny rules and the hook of its
+  member (section 4). A teammate of a Claude Code agent team was not
+  checked ([backlog](80-development/40-backlog.md)).
+- The hook ignores each key of `tool_input` that it does not check.
+  Claude Code adds keys between versions, so a hook that refuses an
+  unknown key would refuse each message after an update. If Claude Code
+  routes a message by a new key, the live test of section 9 shows it.
 - The `Edit` rules cover the settings files of the project root and of the
   worktrees of the work root only. A settings file in another folder, such
   as the working folder of a persona with its own `workdir`, is not
@@ -351,4 +390,5 @@ Calls made in the design, which the owner can change:
   that is not a member.
 - [ADR 0014](90-decisions/0014-member-messages.md) records this design.
   It amends ADR 0001 (inbound messages), ADR 0004 (the empty final prompt)
-  and ADR 0010 (the deny of `SendMessage` and the relay by the user).
+  and ADR 0010 (the deny of `SendMessage`, the relay by the user, and the
+  git `--output` deny).

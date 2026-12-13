@@ -75,8 +75,9 @@ type Tools struct {
 }
 
 // Paths holds the folders that [Map] writes into the Args and the deny
-// rules of a member. Each is absolute, or empty when it is not known. The
-// zero value has no folder. A Paths is safe for concurrent reads.
+// rules of a member. Each is absolute, or empty when it is not known;
+// agent-team explain passes the placeholder "{{session.dir}}" as
+// SessionDir. The zero value has no folder. A Paths is safe for concurrent reads.
 type Paths struct {
 	// SessionDir is the session folder. An empty SessionDir gives the rule
 	// Edit(//**) to a member with recipients, which denies each edit.

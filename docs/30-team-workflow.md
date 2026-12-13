@@ -161,8 +161,12 @@ The work root of a team is:
   names apart.
 - The data folder (`<data home>/agent-team`) must not have the characters
   `*`, `?`, `[`, `]`, `\`, `,` or `'`. The first four and `\` change the
-  glob of the `Edit` rule, `,` splits the list of `--allowed-tools`, and
-  `'` breaks the quoted paths of the cleanup commands (section 6.2). The
+  glob of the `Edit` rule. A comma inside `Edit(...)` stays one rule in
+  `settings.json` and in `--disallowed-tools`, but `--allowed-tools`,
+  which gets the work root, was not checked
+  ([live check](35-member-messages.md#4-facts-from-claude-code),
+  [backlog](80-development/40-backlog.md)), so `,` stays banned. `'`
+  breaks the quoted paths of the cleanup commands (section 6.2). The
   build fails with an error that names the data folder and the character,
   for example `data folder /x/a*b/agent-team has the character "*", which
   a tool rule cannot hold`.
@@ -394,15 +398,21 @@ user says so.
 - Each core member allows the read-only git commands
   `Bash(git status:*)`, `Bash(git log:*)`, `Bash(git diff:*)`,
   `Bash(git show:*)`, `Bash(git rev-parse:*)` and
-  `Bash(git worktree list:*)`, and denies `SendMessage` and `ListAgents`.
-  The build changes this deny list, and a generated hook limits the
-  recipients of each member that can send a message
+  `Bash(git worktree list:*)`, and denies `SendMessage`, `ListAgents` and
+  `Bash(git * --output*)`. The build changes the `SendMessage` and
+  `ListAgents` rules, and a generated hook limits the recipients of each
+  member that can send a message
   ([Messages between members](35-member-messages.md#7-generated-output)).
   `git fetch` is not allowed, because `--upload-pack=<command>` makes git
   run a command; it asks the user. The audit of the options of the
-  allowed commands is in [ADR 0010](90-decisions/0010-team-workflow.md);
+  allowed commands is in [ADR 0010](90-decisions/0010-team-workflow.md).
   `--output=<file>` of `git diff`, `git log` and `git show` writes a file
-  (backlog).
+  with no question, also the hook of a member, so the deny rule
+  `Bash(git * --output*)` refuses each git command with `--output`. The
+  plain commands still run with no question
+  ([live check](35-member-messages.md#4-facts-from-claude-code)). The rule
+  also refuses a git command that has `--output` in an argument, for
+  example `git log --grep=--output` ([backlog](80-development/40-backlog.md)).
   `claude`, `lead`, `developer` and `reviewer` each list these rules,
   because lists replace. Each other `Bash` command asks the user in the
   `manual` mode of `claude`. A prefix rule does not match
@@ -422,6 +432,7 @@ user says so.
   and one `Edit` rule,
   `Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
   each task folder; deny `Agent`, `SendMessage`, `ListAgents`,
+  `Bash(git * --output*)`,
   `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
   `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)`. In a team with
   `messages`, the build removes `SendMessage` from this list when the lead

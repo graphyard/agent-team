@@ -22,8 +22,11 @@ const homeIDHexChars = 8
 const ruleBadChars = "*?[]\\"
 
 // workRootBadChars are the characters that a data folder cannot have:
-// ruleBadChars, the comma that joins --allowed-tools, and the single quote
-// that quotes the paths of the cleanup commands.
+// ruleBadChars, the comma, and the single quote that quotes the paths of
+// the cleanup commands. The work root goes into --allowed-tools, which
+// joins its rules with commas; a comma inside a rule was checked to stay in
+// one rule only in --disallowed-tools and in settings.json, so the comma
+// stays banned.
 const workRootBadChars = ruleBadChars + ",'"
 
 // WorkRoot returns the work root of team: "<dataDir>/work/<home id>/<team>".
@@ -59,9 +62,10 @@ func safeName(name string) string {
 var ErrWorkRootChar = errors.New("bad character in data folder")
 
 // WorkRootCharError is the error when the data folder Dir has the
-// character Char. The work root goes into the glob of an Edit rule and
-// into the comma-joined --allowed-tools, so "*", "?", "[", "]", "\" and
-// "," change the meaning of the rule. A "'" breaks the quoted paths of the
+// character Char. The work root goes into the glob of an Edit rule, so
+// "*", "?", "[", "]" and "\" change the meaning of the rule. It also goes
+// into the comma-joined --allowed-tools, where a comma inside a rule is
+// not known to stay in one rule. A "'" breaks the quoted paths of the
 // cleanup commands of the prompt. It matches [ErrWorkRootChar].
 // A *WorkRootCharError is safe for concurrent reads.
 type WorkRootCharError struct {

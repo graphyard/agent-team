@@ -127,6 +127,7 @@ const (
 	denyGitFiles      = "Edit(**/.git/**)"
 	denyUserGit       = "Edit(~/.gitconfig)"
 	denyUserGitDir    = "Edit(~/.config/git/**)"
+	denyGitOutput     = "Bash(git * --output*)"
 	keyAllow          = "allow"
 	keyDeny           = "deny"
 	reviewFile        = "review-{{persona.name}}.md"

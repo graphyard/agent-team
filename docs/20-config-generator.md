@@ -21,7 +21,7 @@ This document covers the first of three projects:
    definitions into the exact files and commands that start each agent and
    the team's herdr core.
 2. **Orchestrator and message broker** (later). Starts the session, launches
-   personas, and enforces the communication rules.
+   personas, and closes the second path between members through `hc`.
 3. **Personas and workflows** (later, a step at a time).
 
 Why a generator: each session must get a known, reviewable configuration.
@@ -61,8 +61,10 @@ Non-goals (for this project):
 
 - Starting agents, running the herdr core, answering trust prompts, or
   routing messages. The orchestrator does these.
-- Enforcing communication rules. The generator only writes the config that
-  the broker and providers need.
+- Enforcing communication rules at run time. The generator writes the hook
+  and the deny rules that Claude Code enforces
+  ([Messages between members](35-member-messages.md)), and the broker
+  closes the path through `hc` ([roadmap](95-roadmap.md)).
 - Providers other than Claude. The format must allow them; no second
   provider is built now.
 - Running teams across several machines.
@@ -372,9 +374,12 @@ and adds the Claude settings and tool lists ([ADR 0008](90-decisions/0008-provid
 includes the coding workflow (`fragments/claude-coding.md`) and has its own
 tool lists ([ADR 0007](90-decisions/0007-core-developer-persona.md)).
 Each core persona allows the read-only git commands (`Bash(git status:*)`
-and others) and denies `SendMessage` and `ListAgents`; each lists these
-rules, because lists replace. No core persona allows a bare `Skill`: each
-allows `Skill(plain-english:simple-english)`, and `developer` also allows
+and others) and denies `SendMessage`, `ListAgents` and
+`Bash(git * --output*)`; each lists these rules, because lists replace.
+The build changes the `SendMessage` and `ListAgents` rules of each member
+([Messages between members](35-member-messages.md#7-generated-output)).
+No core persona allows a bare `Skill`: each allows
+`Skill(plain-english:simple-english)`, and `developer` also allows
 `Skill(simplify)`. `reviewer` allows
 `Edit(/{{team.work_dir}}/*/review-{{persona.name}}.md)` only. `developer` allows
 `Edit(/{{team.work_dir}}/*/report-{{persona.name}}.md)` and

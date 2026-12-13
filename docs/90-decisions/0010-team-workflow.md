@@ -1,6 +1,6 @@
 # ADR 0010: Team workflow
 
-- Status: Accepted; amended by [ADR 0012](0012-review-files-by-member.md) (the review file, the `Edit` rule of the core `reviewer`, and the landing check), [ADR 0013](0013-lead-runs-plain-git.md) (the git form of the lead), [ADR 0014](0014-member-messages.md) (the deny of `SendMessage` and `ListAgents`, and the relay by the user)
+- Status: Accepted; amended by [ADR 0012](0012-review-files-by-member.md) (the review file, the `Edit` rule of the core `reviewer`, and the landing check), [ADR 0013](0013-lead-runs-plain-git.md) (the git form of the lead), [ADR 0014](0014-member-messages.md) (the deny of `SendMessage` and `ListAgents`, the relay by the user, and the git `--output` deny)
 - Date: 2026-12-11
 - Amends: [ADR 0001](0001-claude-isolation-for-team-members.md) (the
   launch environment: the `CLAUDE.md` files of added folders, the user

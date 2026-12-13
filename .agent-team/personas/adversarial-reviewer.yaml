@@ -18,6 +18,7 @@ tools:
     - Agent
     - SendMessage
     - ListAgents
+    - "Bash(git * --output*)"
     - "Edit(**/.git)"
     - "Edit(**/.git/**)"
     - "Edit(~/.gitconfig)"
