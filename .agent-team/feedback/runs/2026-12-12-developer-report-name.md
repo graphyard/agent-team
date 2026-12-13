@@ -301,6 +301,18 @@ row `I-10`). Notes 5, 7 and 8 are register rows `I-22`, `I-23` and `I-24`
     the user and the time, and ask the lead to copy it to the brief
     before the light check.
   - **Destination:** project
+- **Observation:** My commit `1867eee` broke `TestMembersNameOwnTaskFiles`.
+  The `I-13` text of lead rule 8 named `report-*.md`, `verdict-*.md` and
+  `review-*.md`. Neither my steps nor rule 13 ran the Go tests, but the
+  tests read the personas and fragments of `.agent-team/`. I found it at
+  the start of Fix round 3 and fixed it in Fix round 4.
+  - **Evidence:** `go test -count=1 ./...` on `72be6ba`: "member lead
+    names report-*.md", the same for `verdict-*.md` and `review-*.md`, and
+    the same for `lead-2`; "FAIL github.com/graphyard/agent-team/internal/resolve".
+  - **Suggested change:** Register row `I-25`. The steward and item d of
+    rule 13 run `make test` when a persona or fragment of `.agent-team/`
+    changes.
+  - **Destination:** project
 
 ## 4. Analysis
 
@@ -406,7 +418,9 @@ and `I-16` to `project`. This record made no recommendation of a choice
 for `I-8` and `I-10`, so the user decided them in a second step, on the
 same day: `I-8` declined, `I-10` in trial. After the light check of the
 lead, the user confirmed each decision of this section (2026-12-13,
-`log.md` of the `-process` task).
+`log.md` of the `-process` task). The decisions of the last five rows
+came through the lead, in `brief-process-steward-fix-3.md` and
+`brief-process-steward-fix-4.md` of the `-process` task.
 
 | Item | Decision | Date | Action |
 |---|---|---|---|
@@ -426,3 +440,8 @@ lead, the user confirmed each decision of this section (2026-12-13,
 | I-21 | new, from the user after the light check: core candidate | 2026-12-13 | backlog row "Add a guard against the destructive commands of operating rule 1 on a built path", and register row `I-21` |
 | V3-1 | the user asked to add the deferred row | 2026-12-13 | backlog row "Make `TestMembersNameOwnTaskFiles` find a probes folder name ...", with the text of the archived `log.md:316-321`. The row names the variable `taskFile` in place of the lines `24-25`, which were off by one (light check LC1-2). |
 | V3-2 | the user asked to add the deferred row | 2026-12-13 | backlog row "Section 9 of `docs/80-development/50-process-feedback.md` names both checks ...", with the text of the archived `log.md:322-328`. "rule 14" became "rule 13", because `a6c97e1` renumbered the light check. |
+| I-13 (fix) | the text of `I-13` broke `TestMembersNameOwnTaskFiles`; fix it in Fix round 4 | 2026-12-13 | `personas/lead-trial.yaml` rule 8: the archive check names `report-<member>.md`, `verdict-<n>-<member>.md` and `review-<member>.md`, and `probes-*/` became `probes-<member>/` in two places |
+| I-22 | approved, trial, option A: decisions only through the brief | 2026-12-13 | `personas/lead-trial.yaml` rule 8 and `personas/process-steward.yaml`: the paragraphs "Decisions outside a brief" |
+| I-23 | approved, trial with both options: the hand-off message names the round, and each later round of a member goes in a new brief file of its own | 2026-12-13 | none yet. The name of that file fails `TestMembersNameOwnTaskFiles`, so a developer round on this branch changes the test, the docs and ADR 0012 first. The steward applies the row in Fix round 5. |
+| I-24 | approved, trial: the cutoff at the start of the last round of the steward | 2026-12-13 | `personas/process-steward.yaml`: the "Cutoff" text in the paragraph of `I-17`. This record takes the cutoff in Fix round 5, the last round of the steward on this branch. Until then, section 3 quotes 8 notes of the lead of the `-process` task. |
+| I-25 | new, from the user after Fix round 3: approved, trial | 2026-12-13 | `personas/lead-trial.yaml` rule 13 item d, and `personas/process-steward.yaml`: the paragraph "Tests before a commit". Register row `I-25`. |

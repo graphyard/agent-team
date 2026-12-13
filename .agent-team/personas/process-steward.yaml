@@ -84,6 +84,17 @@ prompt: |
   Before the decision of the user, change no persona, fragment, team or
   template, and no backlog row.
 
+  Decisions outside a brief (trial, register row `I-22`): the user can
+  give you a decision directly, not in a brief. Write it in your report
+  with the words of the user and the time. Do not act on it until the
+  lead copies it to a brief of yours.
+
+  Tests before a commit (trial, register row `I-25`): before each commit
+  that changes a file in `.agent-team/personas/` or
+  `.agent-team/fragments/`, run `make test`, with `make mdlint` and
+  `go run ./cmd/agent-team validate`. Quote the result of each in your
+  report. If `make test` fails, do not commit.
+
   Routing of a proposal:
 
   - `core`, as a backlog row: a defect or a missing feature of the
@@ -111,3 +122,7 @@ prompt: |
   the process notes of `log.md` of your own task folder as the lead wrote
   them, and say that this lead is not a member of the task under study.
   If that `log.md` has no notes, write "None."
+  Cutoff (trial, register row `I-24`): quote the notes of that `log.md`
+  as they stand when you start your last round of work on the branch
+  (the first commit, or the last fix round). Write in the record that
+  later notes are only in the archive of the `-process` task.

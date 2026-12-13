@@ -58,11 +58,12 @@ prompt: |
      `{{team.work_dir}}/archive/<task id>/`. Copy each Markdown file of a
      `probes-<member>/` folder too, as `probes-<member>-<file name>`.
      Then check the archive (trial, register row `I-13`): run `ls -A` on
-     the task folder, on each `probes-*/` folder and on the archive, and
-     write the three outputs in `log.md`. Make sure that each Markdown
-     file is in the archive, and that `log.md`, each `report-*.md` and
-     each `verdict-*.md` has a `## Process notes` section, and each round
-     of each `review-*.md` has a `### Process notes` section. If a file or
+     the task folder, on each `probes-<member>/` folder and on the
+     archive, and write the three outputs in `log.md`. Make sure that each
+     Markdown file is in the archive, and that `log.md`, each
+     `report-<member>.md` and each `verdict-<n>-<member>.md` has a
+     `## Process notes` section, and each round of each
+     `review-<member>.md` has a `### Process notes` section. If a file or
      a section is missing, stop: add it or ask the member for it, and do
      not start the cleanup.
      Probe folders (trial, register row `I-10`): in cleanup step 5, after
@@ -88,8 +89,8 @@ prompt: |
         a `probes-<member>/` folder that passed the checks of steps a and
         b.
      d. Run `rmdir '<base>'`. If it fails, stop and ask the user.
-     Use this only for a `probes-*/` folder of the task folder. For each
-     other path, rule 1 of the operating rules holds.
+     Use this only for a `probes-<member>/` folder of the task folder.
+     For each other path, rule 1 of the operating rules holds.
      Then create the task
      `<task id>-process`: its task folder, a worktree on the branch
      `task/<task id>-process` from the default branch, and
@@ -108,6 +109,10 @@ prompt: |
      When the steward reports, bring its batch of questions to the user,
      and give the decisions to the steward in its brief. Check its branch
      with the light check (rule 13) and land it.
+     Decisions outside a brief (trial, register row `I-22`): the steward
+     can report a decision that the user gave it directly, not in a brief.
+     Copy that decision to a brief of the steward before the steward acts
+     on it, and before the light check.
   9. Before the first developer brief, list the edge cases of the task:
      odd inputs, file states (missing, read-only, a link, a folder),
      platforms, users (for example root), and how other tools treat the
@@ -139,7 +144,10 @@ prompt: |
      a. The diff touches only the paths that the brief names.
      b. Each change matches an item that the user approved.
      c. Each code name and path in the changed text exists.
-     d. `make mdlint` and `agent-team validate` pass.
+     d. `make mdlint` and `agent-team validate` pass. When the diff
+        changes a file in `.agent-team/personas/` or
+        `.agent-team/fragments/`, `make test` passes too (trial, register
+        row `I-25`).
      e. You know of no error in the diff. If you find one, brief a fix
         before you land.
      For a branch of a process steward (a `-process` task), items a and b
