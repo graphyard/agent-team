@@ -212,7 +212,7 @@ func TestMemberFiles(t *testing.T) {
 			nil,
 		},
 		{"generic only", lead, "`brief-<member>-fix-<n>.md`, `brief-<member>-fix-*.md`", nil, nil},
-		// A known limit (ADR 0012): a member name can end in "-fix-" and
+		// A known limit (ADR 0015): a member name can end in "-fix-" and
 		// digits. Then one file name is both the first brief of that member and
 		// a round file of another member. The test reads it only as the first
 		// brief, so do not give a member such a name.
