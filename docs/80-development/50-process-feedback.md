@@ -171,8 +171,9 @@ each `I-<number>` is unique.
    rows and the trial evidence. These are records, not changes of the
    process, so they need no approval (section 9).
 5. It brings the proposals and recommendations to the user in one batch,
-   through the lead (after S2, the orchestrator). It never asks the user
-   directly.
+   through the lead (after S2, the orchestrator). It does not ask the user
+   directly. Only its prompt holds this rule: a persona cannot deny
+   `AskUserQuestion` yet, and a [backlog](40-backlog.md) row tracks it.
 6. After the decisions of the user, it acts on each approved item, in a
    second commit:
    - a project change: it edits the files in `.agent-team/` and sets the
@@ -190,8 +191,9 @@ each `I-<number>` is unique.
 The steward works on its own task branch and worktree, as the other
 writers do: `task/<task id>-process`. The lead checks the diff and lands
 it (the light check for a change of docs and project files, section 9).
-The steward does not change files outside `.agent-team/` and the backlog
-page.
+The steward edits and commits no file outside `.agent-team/` and the
+backlog page, unless its brief names the file. Its commands also write
+other paths ([section 6.3](#63-its-tools)).
 
 ### 6.3 Its tools
 
@@ -245,10 +247,11 @@ shows the variable in place of the recipe line. So
 `Bash(make mdlint:*)` would allow any command. That Claude Code matches a
 rule with no `:*` only exactly is not probed yet (register row `I-37`).
 
-The committed layer does not use auto mode (section 4), so these limits
-bind. Deny rules also
-keep it out of the briefs, reports, reviews and verdicts of the archive,
-for a run in auto mode.
+The committed layer does not use auto mode (section 4), so its allow
+rules bind: each other command asks the user. Deny rules also keep its
+`Edit` and `Write` tools out of the briefs, reports, reviews and
+verdicts of the archive, for a run in auto mode; the `--output` gap
+above still reaches them.
 
 ## 7. The run record
 

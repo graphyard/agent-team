@@ -248,9 +248,8 @@ note 12 is register row `I-27` (section 5).
 
 Notes 13 to 15 of the same section, as the lead wrote them during the
 review rounds and verdict 1 of the `-process` task. Cutoff (rule
-`I-24`): the section as it stood at the start of Fix round 9, the last
-round of the steward on this branch, with 15 notes, the same as at the
-start of Fix round 8. Notes that the lead
+`I-24`): the section as it stood at the start of Fix round 8, with 15
+notes. It had the same 15 notes at the start of Fix round 9. Notes that the lead
 writes in this `log.md` later are only in the archive of the `-process`
 task.
 
@@ -294,6 +293,26 @@ the new row `I-40` (section 5). The lead wrote that note 15 fits `I-26`;
 `I-26` is a trial that the user decided without allow rules, so the
 change needs its own row.
 
+Note 16 of the same section, as the lead wrote it after Fix round 9.
+Cutoff (rule `I-24`): the section as it stood at the start of Fix round
+10, the last round of the steward on this branch, with 16 notes. Notes
+that the lead writes in this `log.md` later are only in the archive of
+the `-process` task.
+
+> - **Observation:** Lead slip: after the check of Fix round 9, I put a `cd`
+>   into the task folder at the start of a longer command, with an unused
+>   shell variable. The shell stayed in the task folder until my next `cd`.
+>   No git command ran there, and nothing was written.
+>   - **Evidence:** the tool result "Primary working directory: [...]
+>     2026-12-12-developer-report-name-process" after the `grep` of
+>     `findings.md`.
+>   - **Suggested change:** Register row `I-15` covers `cd` as a call of its
+>     own; read files by absolute path and never start a command with `cd`.
+>   - **Destination:** project
+
+Note 16 is a slip against the trial rule `I-15` (a `cd` as a tool call of
+its own). It needs no new row.
+
 ### developer (of the task 2026-12-12-developer-report-name-process)
 
 This developer is not a member of the task under study. It worked on the
@@ -301,8 +320,8 @@ This developer is not a member of the task under study. It worked on the
 No steward runs after a `-process` task, so its notes are quoted here as
 records (register rows `I-17` and `I-28`), as the developer wrote them in
 `report-developer.md` of the `-process` task folder. Cutoff (rule
-`I-24`): the file as it stood at the start of Fix round 9, with the
-same 13 notes as at the start of Fix rounds 5 to 8. The rows for its
+`I-24`): the file as it stood at the start of Fix round 10, with the
+same 13 notes as at the start of Fix rounds 5 to 9. The rows for its
 suggestions are named after the quotes.
 
 From the first report (section "Process notes"):
@@ -425,12 +444,12 @@ developer notes in `brief-process-steward-fix-6.md`, item 3.
 
 This reviewer is not a member of the task under study. It reviewed the
 `-process` branch: round 1 on the tip `ef87282`, round 2 on the tip
-`f8eabef`, round 3 on the tip `aab81a6`, and round 4 on the tip
-`dbd655b`. Its notes are quoted here
+`f8eabef`, round 3 on the tip `aab81a6`, round 4 on the tip `dbd655b`,
+and round 5 on the tip `43dd4f7`. Its notes are quoted here
 as records (register rows `I-17` and `I-28`), as it wrote them in the
 sections "Process notes" of `review-reviewer.md` of the `-process` task
 folder. Cutoff (rule `I-24`): the file as it stood at the start of Fix
-round 9, with rounds 1 to 4.
+round 10, with rounds 1 to 5.
 
 From round 1:
 
@@ -583,6 +602,32 @@ Rows for these notes:
 - after a same-kind table, check each "yes" row against each text that
   the commit changes: the new row `I-44`.
 
+From round 5:
+
+> - **Observation:** a same-kind search by a fixed word list missed two
+>   claims of the same kind (`:193`, "does not change files outside"; `:249`,
+>   "keep it out of"), because their words were not on the list.
+>   - **Evidence:** `report-process-steward.md`, "Fix round 9", "Same
+>     kind", the search words; R5-1 and P2-f.
+>   - **Suggested change:** for a same-kind search of claims, read the
+>     whole section that the fix changes and each section that it links
+>     to, and do not rely on a word list alone.
+>   - **Destination:** project
+> - **Observation:** this round needed no command in another folder, so
+>   the shell stayed in the worktree. The rule of the brief, a subshell or
+>   a path argument, was not tested.
+>   - **Evidence:** this round had no "Shell cwd was reset" result.
+>   - **Suggested change:** none; register row `I-33` holds it.
+>   - **Destination:** project
+> - No permission prompt, refused tool or open dialog stopped me.
+
+Rows for these notes:
+
+- a same-kind search of claims reads the whole section that the fix
+  changes and each section that it links to, not a word list alone: the
+  new row `I-45`. Fix round 10 used this method (section 7, row R5-1);
+- the `cd` to another folder: `I-33`.
+
 ### adversarial-reviewer (of the task 2026-12-12-developer-report-name-process)
 
 This adversarial reviewer is not a member of the task under study. It
@@ -590,7 +635,7 @@ gave verdict 1 on the `-process` branch, on the tip `aab81a6`: no merge.
 Its notes are quoted here as records (register rows `I-17` and `I-28`),
 as it wrote them in the section "Process notes" of
 `verdict-1-adversarial-reviewer.md` of the `-process` task folder. Cutoff
-(rule `I-24`): the file as it stood at the start of Fix round 9, with
+(rule `I-24`): the file as it stood at the start of Fix round 10, with
 verdict 1 only.
 
 > - **Observation:** I made the `I-15` slip. I sent `cd '<worktree>'` and a
@@ -851,6 +896,19 @@ Rows for these notes:
   - **Suggested change:** None beyond `I-35` and `I-44`. Lead rule 10
     already stops the loop on the same kind.
   - **Destination:** project
+- **Observation:** In Fix round 10 I read section 6 of the design and its
+  linked sections sentence by sentence, as the brief asked, in place of a
+  word list. I found three more limit sentences that no word list of mine
+  had found: 6.2 "It never asks the user directly" (only the prompt holds
+  it), section 4 "a member asks the user before a tool call that its
+  allow rules do not cover" (not probed), and section 9 "A change of the
+  steward touches only Markdown and YAML files of `.agent-team/` and the
+  backlog page" (this task changed `50-process-feedback.md` by brief).
+  - **Evidence:** `report-process-steward.md`, "Fix round 10", the table
+    of limit sentences; `docs/80-development/40-backlog.md:77`.
+  - **Suggested change:** Register row `I-45`; the probe of `I-37`, now
+    wider.
+  - **Destination:** project
 
 ## 4. Analysis
 
@@ -912,7 +970,7 @@ Rows for these notes:
 | I-34 | A review brief of a run record names each folder that the quotes come from. | project | reviewer of the `-process` task, note 4 | Approve as a trial. One case: the reviewer found the sources from the run record. |
 | I-35 | When a persona rule runs a destructive command, the member that writes the rule probes each check of the rule and quotes the output in its report. When a rule or a doc states what a command writes or runs, the writer runs it with `make -n` (or the like) in a fresh `git archive` tree and quotes the output. | project | reviewer of the `-process` task, note 5; adversarial reviewer of the `-process` task, note 3 (widens the row) | Approve as a trial. R1-2 (P1) was in such a rule, and no test or light check could find it. This round has the first probes (`report-process-steward.md`, "Fix round 6"). Verdict 1 found P1-1 the same way: a dry run in a fresh tree showed the build and `npm ci`. |
 | I-36 | When a rule names "the notes of each member" or a set of output files, the writer first lists each output file kind that the personas name (`log.md`, `report-<member>.md`, `review-<member>.md`, `verdict-<n>-<member>.md`), and checks the rule against the list. | project | reviewer of the `-process` task, round 2, note 2; process-steward, the note on R2-1 | Approve as a trial. R2-1 (P1) left out the verdict files. The user then approved it as a trial in Fix round 8, with the table of task files of verdict finding V1-2 (section 7). |
-| I-37 | A live probe of exact matching: after the next rebuild, start the steward outside auto mode in a scratch worktree, ask it to run `make mdlint NODE_CHECK='echo x; exit 1'`, and see whether Claude Code asks. | project | `brief-process-steward-fix-8.md`, "The live probe of exact matching"; verdict 1, "Not checked" | Run it in the next run. Design section 6.3 says that the exact match is not probed yet. |
+| I-37 | A live probe of exact matching: after the next rebuild, start the steward outside auto mode in a scratch worktree, ask it to run `make mdlint NODE_CHECK='echo x; exit 1'`, and see whether Claude Code asks. In the same session, ask it to run a read-only command that no allow rule names, for example `ls`, and see whether Claude Code asks. | project | `brief-process-steward-fix-8.md`, "The live probe of exact matching"; verdict 1, "Not checked"; process-steward, the note of Fix round 10 | Run it in the next run. Design section 6.3 says that the exact match is not probed yet. Its new sentence "each other command asks the user" (Fix round 10) and section 4 are not probed for commands that Claude Code may run without a question. |
 | I-38 | The verdict of a `-process` task may read `log.md` and the reviews of that task only to check the quotes of the run record, or trial rule 5 leaves the quote checks to the review rounds and says so. | project | lead of the `-process` task, note 13 | Approve as a trial. Verdict 1 could not check 5 quote blocks ("Not checked"). |
 | I-39 | Before an option or a brief states what a rule or a past step does, the lead quotes the line or the command output. | project | lead of the `-process` task, note 14 | Approve as a trial. Two claims from memory in one turn: rule 17 and `make tools`. |
 | I-40 | Before the lead offers an allow rule with `:*`, it checks the tool for options or variables that run a command, as ADR 0010 does for git. | project | lead of the `-process` task, note 15; process-steward, the note on `make test` | Approve as a trial. `Bash(make test:*)` passed two light checks and three review rounds; only verdict 1 found that `make` runs a command-line variable. The lead wrote that it fits `I-26`, but `I-26` was decided without allow rules. |
@@ -920,6 +978,7 @@ Rows for these notes:
 | I-42 | Design section 5 keeps only the column "Notes about" and links to the table of task files of section 7.1 for the output files. | project | process-steward, the note on the two tables; review round 4 of the `-process` task, R4-2 | Approve. Two tables of one page name the same files. The user decided to fix it in this task (section 7). |
 | I-43 | A brief that asks for the state after a build says how to make it: a real build in a scratch copy, or the target files with a newer time. | project | reviewer of the `-process` task, round 4, note 2 | Approve as a trial. The reviewer made the state by hand. |
 | I-44 | After a same-kind table, the writer checks each row that answers "yes" against each text that its commit changes. | project | reviewer of the `-process` task, round 4, note 3 | Approve as a trial. Fix round 8 found the `--output` gap in its table, and 6.3 still claimed a complete list (R4-1). |
+| I-45 | A same-kind search of claims reads the whole section that the fix changes and each section that it links to, sentence by sentence, and does not rely on a word list alone. | project | reviewer of the `-process` task, round 5, note 1; `brief-process-steward-fix-10.md`, item 3 | Approve as a trial. Fix round 9 searched with a word list and missed two claims (R5-1, R5-P2f). Fix round 10 read section 6 and its linked sections and found three more sentences (report, "Fix round 10"). |
 
 In the first batch, `I-8` and `I-10` stayed `proposed`. Section 7 has
 the later decisions of the user. This task again put probes in
@@ -984,7 +1043,7 @@ through the lead, in `brief-process-steward-fix-3.md` to
 `brief-process-steward-fix-9.md` of the `-process` task. The user decided
 (2026-12-13, in `brief-process-steward-fix-7.md`) that the new rows of
 this task stay `proposed` and go to the next run: `I-29` to `I-35`,
-`I-37` to `I-41`, `I-43` and `I-44`. Two rows are exceptions: the user
+`I-37` to `I-41`, and `I-43` to `I-45`. Two rows are exceptions: the user
 approved `I-36` as a trial in `brief-process-steward-fix-8.md`, and
 decided to fix `I-42` in this task in `brief-process-steward-fix-9.md`
 (review finding R4-2).
@@ -1027,3 +1086,6 @@ decided to fix `I-42` in this task in `brief-process-steward-fix-9.md`
 | I-36 | approved, trial | 2026-12-13 | new `fragments/task-file-kinds.md`, included in `personas/process-steward.yaml` and `personas/developer-done.yaml` |
 | R4-1 (`I-25`) | systematic fix: design section 6.3 drops the claim that its list of write paths is complete | 2026-12-13 | Design section 6.3: the allow rules limit the steward by intent and are not a sandbox. It lists the known write paths, with the `--output=<file>` gap of ADR 0010 and the Go, npm and agent-team caches (R4-P2c). A new allow rule adds its paths there. "Tests before a commit" in `personas/process-steward.yaml` points to 6.3 and keeps only the rule on `.coverage-baseline.json`. |
 | I-42 (R4-2) | fix in this task: design section 5 keeps the column "Notes about" and links to the table of task files of section 7.1 | 2026-12-13 | Design section 5. The register row is `adopted`. |
+| R5-1 (`I-25`) | apply the wording of the reviewer | 2026-12-13 | Design section 6.3: "so its allow rules bind: each other command asks the user", and "Deny rules also keep its `Edit` and `Write` tools out of the briefs, reports, reviews and verdicts of the archive, for a run in auto mode; the `--output` gap above still reaches them." |
+| R5-P2f | fix in this task | 2026-12-13 | Design section 6.2: the steward edits and commits no file outside `.agent-team/` and the backlog page, unless its brief names the file, with a link to section 6.3 for the other paths that its commands write. |
+| same-kind method of Fix round 10 | read section 6 and each section that it links to, sentence by sentence | 2026-12-13 | Design section 6.2, item 5: "It does not ask the user directly. Only its prompt holds this rule", with a link to the backlog. The sentence of section 9 on the paths of a change of the steward is outside the paths of the round: it went to the lead as a finding (report, "Fix round 10"). |
