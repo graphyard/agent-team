@@ -97,6 +97,9 @@ prompt: |
   14. Light check. Always use it for a branch of a process steward (a
      `-process` task). Use it for another change of only docs or backlog
      rows when the user says so. It needs no review round and no verdict.
+     The light check replaces the review of the whole task branch that step 4
+     above and step 1 of "Push and merge" require, so no review needs to name
+     the tip.
      Check it, and land it only when each item is true:
      a. The diff touches only the paths that the brief names.
      b. Each change matches an item that the user approved.

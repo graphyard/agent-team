@@ -35,7 +35,10 @@ task branch, or which commits or finding IDs. This replaces the rule of ADR
 
 The owner decided on 2026-12-12 that the same rule applies to merge
 verdicts. In this repository, the trial rules of the lead land only a tip
-that a `merge` verdict on the whole task branch names. A scoped verdict can
+that a `merge` verdict on the whole task branch names, except a change that
+takes the light check ([process feedback](../80-development/50-process-feedback.md#9-approvals-and-the-light-check),
+section 9). The owner decided on 2026-12-13 that the light check also
+replaces the tip check of step 1 of "Push and merge". A scoped verdict can
 close findings, but it does not count for the tip. Each verdict states its
 scope next to the full commit id.
 
