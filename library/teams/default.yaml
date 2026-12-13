@@ -3,6 +3,7 @@ members:
   lead: {persona: personas/lead}
   developer: {persona: personas/developer}
   reviewer: {persona: personas/reviewer}
+messages: {hub: lead}
 herdr:
   shell: ["/bin/bash"]
   wait_timeout: 600

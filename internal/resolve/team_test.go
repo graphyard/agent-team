@@ -575,3 +575,96 @@ func TestOpenDataDirError(t *testing.T) {
 		}
 	}
 }
+
+// messagesTeam returns the source of the team t with the members lead and
+// developer and the extra team lines.
+func messagesTeam(extra string) string {
+	return "name: t\nmembers:\n" +
+		"  lead: {persona: \"ext:personas/tester\"}\n" +
+		"  developer: {persona: \"ext:personas/tester\"}\n" + extra
+}
+
+func TestTeamMessages(t *testing.T) {
+	t.Parallel()
+	hubLead := messagesTeam("messages: {hub: lead}\n")
+	tests := []struct {
+		name  string
+		files map[string]string
+		hub   string
+	}{
+		{name: "hub", files: map[string]string{teamTFile: hubLead}, hub: lead},
+		{name: "no messages", files: map[string]string{teamTFile: messagesTeam("")}},
+		{
+			name: "patch turns messages off",
+			files: map[string]string{
+				teamTFile:     hubLead,
+				teamPatchFile: "patches: " + teamT + "\nmessages: null\n",
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			team, err := newFixture(t, tt.files).env.Team(teamT, "", vars())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if team.Hub != tt.hub {
+				t.Errorf("Hub = %q, want %q", team.Hub, tt.hub)
+			}
+		})
+	}
+}
+
+func TestTeamMessagesHubError(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		files map[string]string
+		hub   string
+		want  string
+	}{
+		{
+			name: "hub removed",
+			files: map[string]string{
+				teamTFile:     messagesTeam("messages: {hub: lead}\n"),
+				teamPatchFile: "patches: " + teamT + "\nmembers: {lead: null}\n",
+			},
+			hub: lead, want: "team project:teams/t: messages: hub lead is not a member",
+		},
+		{
+			name:  "hub not a member",
+			files: map[string]string{teamTFile: messagesTeam("messages: {hub: nobody}\n")},
+			hub:   "nobody", want: "team project:teams/t: messages: hub nobody is not a member",
+		},
+		{
+			name:  "no hub",
+			files: map[string]string{teamTFile: messagesTeam("messages: {}\n")},
+			want:  "team project:teams/t: messages: no hub",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := newFixture(t, tt.files).env.Team(teamT, "", vars())
+			if !errors.Is(err, resolve.ErrHub) {
+				t.Fatalf("err = %v, want ErrHub", err)
+			}
+			var he *resolve.HubError
+			if !errors.As(err, &he) || he.Hub != tt.hub {
+				t.Fatalf("err = %#v, want a HubError with Hub %q", err, tt.hub)
+			}
+			if err.Error() != tt.want {
+				t.Errorf("err = %q, want %q", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestCoreTeamHasHub(t *testing.T) {
+	t.Parallel()
+	team := build(t, newFixture(t, nil), defaultTeam, "")
+	if team.Hub != lead {
+		t.Errorf("Hub = %q, want %q", team.Hub, lead)
+	}
+}

@@ -34,6 +34,16 @@
         "restore_screen": {"type": "boolean"}
       }
     },
+    "messages": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"hub": {"type": "string"}}
+        }
+      ]
+    },
     "broker": {"type": "null"},
     "machine": {"enum": ["local"]}
   }
