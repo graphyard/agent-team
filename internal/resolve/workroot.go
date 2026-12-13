@@ -16,14 +16,14 @@ import (
 const homeIDHexChars = 8
 
 // ruleBadChars are the characters that a path in a tool rule cannot have:
-// the glob characters of a rule and the comma that joins --allowed-tools
-// and --disallowed-tools.
-const ruleBadChars = "*?[]\\,"
+// the glob characters of a rule. A comma inside Edit(...) stays one rule,
+// in --disallowed-tools and in settings.json (Claude Code 2.1.346).
+const ruleBadChars = "*?[]\\"
 
 // workRootBadChars are the characters that a data folder cannot have:
-// ruleBadChars and the single quote that quotes the paths of the cleanup
-// commands.
-const workRootBadChars = ruleBadChars + "'"
+// ruleBadChars, the comma that joins --allowed-tools, and the single quote
+// that quotes the paths of the cleanup commands.
+const workRootBadChars = ruleBadChars + ",'"
 
 // WorkRoot returns the work root of team: "<dataDir>/work/<home id>/<team>".
 // The home id is the base name of root, "-", and the first 8 hex digits of
@@ -86,11 +86,11 @@ var ErrRootChar = errors.New("bad character in project root")
 // RootCharError is the error when the project root Root has the character
 // Char, and a member of the team has recipients. The Edit rules of such a
 // member hold the project root and the session folder below it, so "*",
-// "?", "[", "]" and "\" change the meaning of the glob, and "," splits the
-// comma-joined --disallowed-tools. A "'" is allowed: no rule gives it a
-// meaning, and the hook command quotes it. It matches [ErrRootChar]. The zero
-// value reports an empty root and the character 0. A *RootCharError is
-// safe for concurrent reads.
+// "?", "[", "]" and "\" change the meaning of the glob. A "," is allowed:
+// a comma inside Edit(...) stays one rule (Claude Code 2.1.346). A "'" is
+// allowed: no rule gives it a meaning, and the hook command quotes it. It
+// matches [ErrRootChar]. The zero value reports an empty root and the
+// character 0. A *RootCharError is safe for concurrent reads.
 type RootCharError struct {
 	// Root is the project root.
 	Root string

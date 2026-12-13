@@ -726,19 +726,19 @@ func TestPathWithSpacesAndQuotes(t *testing.T) {
 }
 
 // TestBuildRootBadChar checks that the build of a team with messages
-// refuses a project root with a comma, which would split the Edit rules of
-// --disallowed-tools, and writes no session.
+// refuses a project root with a "[", a glob character of the Edit rules,
+// and writes no session.
 func TestBuildRootBadChar(t *testing.T) {
 	t.Parallel()
-	root := filepath.Join(t.TempDir(), "a,b")
+	root := filepath.Join(t.TempDir(), "a[b")
 	p := newProject(t, root, nil, nil)
 	env := open(t, p, t.TempDir())
-	_, err := session.Build(t.Context(), env, session.Options{ID: "comma"})
+	_, err := session.Build(t.Context(), env, session.Options{ID: "bracket"})
 	var re *resolve.RootCharError
-	if !errors.As(err, &re) || re.Root != root || re.Char != ',' {
+	if !errors.As(err, &re) || re.Root != root || re.Char != '[' {
 		t.Fatalf("err = %v, want a RootCharError for %s", err, root)
 	}
-	_, err = os.Stat(filepath.Join(sessionsDir(p), "comma"))
+	_, err = os.Stat(filepath.Join(sessionsDir(p), "bracket"))
 	if !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("session folder: %v, want none", err)
 	}

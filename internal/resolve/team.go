@@ -129,7 +129,7 @@ type memberState struct {
 // matches [ErrNilArgument]. A DataDir with a character that a tool rule
 // cannot hold returns a [*WorkRootCharError] that matches
 // [ErrWorkRootChar]. When a member has recipients, a project root with a
-// "*", "?", "[", "]", "\" or "," returns a [*RootCharError] that matches
+// "*", "?", "[", "]" or "\" returns a [*RootCharError] that matches
 // [ErrRootChar]. Errors of a member start with "member <name>:". The result
 // shares no data with e or other results. Safe for concurrent use.
 func (e *Env) Team(ref, sessionFile string, v Vars) (*Team, error) {
@@ -192,9 +192,9 @@ func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, e
 	t := &Team{Ref: tref.String()}
 	doc := map[string]any{}
 	members := map[string]*memberState{}
-	file := "" // display name of the team file, the first layer
+	file := "" // display name of the last layer that sets messages
 	for _, l := range layers {
-		if file == "" {
+		if _, ok := l.doc["messages"]; ok {
 			file = l.display
 		}
 		t.Sources = append(t.Sources, l.src)
@@ -312,7 +312,9 @@ var ErrHub = errors.New("bad messages hub")
 // [ErrHub]. The zero value reports an empty file name and no hub. A
 // *HubError is safe for concurrent reads.
 type HubError struct {
-	// File names the team file, for example "core:teams/default.yaml".
+	// File names the last file that sets messages: the team file, a
+	// project patch or the session file, for example
+	// "core:teams/default.yaml".
 	File string
 	// Hub is the hub name that is not a member; empty when messages names
 	// no hub.
@@ -335,8 +337,8 @@ func (e *HubError) Error() string {
 func (*HubError) Unwrap() error { return ErrHub }
 
 // hub returns the hub of the messages key of doc, or "" when it has none. It
-// returns a [*HubError] that names the team file when the key has no hub
-// or the hub is not a member.
+// returns a [*HubError] that names file, the last file that sets the key,
+// when the key has no hub or the hub is not a member.
 func hub(file string, doc map[string]any, members map[string]*memberState) (string, error) {
 	msgs, ok := doc["messages"].(map[string]any)
 	if !ok {

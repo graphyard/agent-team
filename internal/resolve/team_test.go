@@ -548,7 +548,8 @@ func TestTeamWorkRootBadChar(t *testing.T) {
 // TestTeamRootBadChar checks that a team where a member has recipients
 // refuses a project root with a character that a tool rule cannot hold, and
 // that a team without messages or with a hub alone accepts it. Each team
-// accepts a "'", which the data folder cannot hold.
+// accepts a "," and a "'", which the data folder cannot hold: a comma
+// inside Edit(...) stays one rule (Claude Code 2.1.346).
 func TestTeamRootBadChar(t *testing.T) {
 	t.Parallel()
 	hubAlone := "name: t\nmessages: {hub: lead}\nmembers:\n  lead: {persona: \"ext:personas/tester\"}\n"
@@ -566,7 +567,7 @@ func TestTeamRootBadChar(t *testing.T) {
 				f := newFixture(t, map[string]string{teamTFile: body})
 				f.env.Project.Root = "/p/a" + c + "b"
 				_, err := f.env.Team(teamT, "", vars())
-				if name != "with hub" || c == "'" {
+				if name != "with hub" || c == "," || c == "'" {
 					if err != nil {
 						t.Fatalf("err = %v, want none", err)
 					}
@@ -691,13 +692,18 @@ func TestTeamMessages(t *testing.T) {
 	}
 }
 
+// TestTeamMessagesHubError checks the HubError of a bad hub. The error
+// names the file of the layer that last set messages: the team file, a
+// project patch or the session file.
 func TestTeamMessagesHubError(t *testing.T) {
 	t.Parallel()
+	const teamFile, patchFile, nobody = "project:teams/t.yaml", "project:teams/p.yaml", "nobody"
 	tests := []struct {
-		name  string
-		files map[string]string
-		hub   string
-		want  string
+		name    string
+		files   map[string]string
+		session string // session file content; "" for none
+		hub     string
+		file    string // wanted File; "" for the session file
 	}{
 		{
 			name: "hub removed",
@@ -705,32 +711,55 @@ func TestTeamMessagesHubError(t *testing.T) {
 				teamTFile:     messagesTeam("messages: {hub: lead}\n"),
 				teamPatchFile: "patches: " + teamT + "\nmembers: {lead: null}\n",
 			},
-			hub: lead, want: "project:teams/t.yaml: messages: hub lead is not a member",
+			hub: lead, file: teamFile,
 		},
 		{
 			name:  "hub not a member",
 			files: map[string]string{teamTFile: messagesTeam("messages: {hub: nobody}\n")},
-			hub:   "nobody", want: "project:teams/t.yaml: messages: hub nobody is not a member",
+			hub:   nobody, file: teamFile,
 		},
 		{
 			name:  "no hub",
 			files: map[string]string{teamTFile: messagesTeam("messages: {}\n")},
-			want:  "project:teams/t.yaml: messages: no hub",
+			file:  teamFile,
+		},
+		{
+			name: "patch sets the hub",
+			files: map[string]string{
+				teamTFile:     messagesTeam("messages: {hub: lead}\n"),
+				teamPatchFile: "patches: " + teamT + "\nmessages: {hub: nobody}\n",
+			},
+			hub: nobody, file: patchFile,
+		},
+		{
+			name:    "session file sets the hub",
+			files:   map[string]string{teamTFile: messagesTeam("messages: {hub: lead}\n")},
+			session: "messages: {hub: nobody}\n",
+			hub:     nobody,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := newFixture(t, tt.files).env.Team(teamT, "", vars())
+			sessionFile := session(t, tt.session)
+			file := tt.file
+			if file == "" {
+				file = sessionFile
+			}
+			_, err := newFixture(t, tt.files).env.Team(teamT, sessionFile, vars())
 			if !errors.Is(err, resolve.ErrHub) {
 				t.Fatalf("err = %v, want ErrHub", err)
 			}
 			var he *resolve.HubError
-			if !errors.As(err, &he) || he.Hub != tt.hub || he.File != "project:teams/t.yaml" {
-				t.Fatalf("err = %#v, want a HubError with File project:teams/t.yaml and Hub %q", err, tt.hub)
+			if !errors.As(err, &he) || he.Hub != tt.hub || he.File != file {
+				t.Fatalf("err = %#v, want a HubError with File %s and Hub %q", err, file, tt.hub)
 			}
-			if err.Error() != tt.want {
-				t.Errorf("err = %q, want %q", err, tt.want)
+			want := file + ": messages: hub " + tt.hub + " is not a member"
+			if tt.hub == "" {
+				want = file + ": messages: no hub"
+			}
+			if err.Error() != want {
+				t.Errorf("err = %q, want %q", err, want)
 			}
 		})
 	}
