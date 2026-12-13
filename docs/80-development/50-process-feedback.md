@@ -96,17 +96,18 @@ local patch, and knows that only deny rules bind then (owner decision,
 
 ## 5. Process notes of each persona
 
-Each member ends its own output file with a section `## Process notes`.
-The reviewer writes a round in each `## Round <n>` of `review-<member>.md`, so it
-uses `### Process notes` at the end of each round:
+Each member writes process notes in its own output file. The
+[table of task files](#71-measures) gives the output file of each member
+and the heading of its process notes section. Each persona notes these
+things:
 
-| Persona | Output file | Notes about |
-|---|---|---|
-| `lead` | `log.md` | Owner questions that came late, rulings that changed, briefs that were too narrow or unclear, hand-offs that stalled, and its own slips. |
-| `developer` | `report-<member>.md` | Parts of the brief that were unclear or wrong, the causes of rework, the checks of its definition of done that found a problem, and friction of tools and permissions. |
-| `reviewer` | `review-<member>.md`, for each round | What the brief left out, rules that were unclear, and findings that the checks of the developer should have found. |
-| `adversarial-reviewer` | `verdict-<n>-<member>.md` | For each finding, the earlier step that should have found it (the developer checks, a review round, the brief), and rules that slowed the verdict. |
-| `process-steward` | the run record (section 7) | Gaps in the notes of the others, and friction in its own step. |
+| Persona | Notes about |
+|---|---|
+| `lead` | Owner questions that came late, rulings that changed, briefs that were too narrow or unclear, hand-offs that stalled, and its own slips. |
+| `developer` | Parts of the brief that were unclear or wrong, the causes of rework, the checks of its definition of done that found a problem, and friction of tools and permissions. |
+| `reviewer` | What the brief left out, rules that were unclear, and findings that the checks of the developer should have found. |
+| `adversarial-reviewer` | For each finding, the earlier step that should have found it (the developer checks, a review round, the brief), and rules that slowed the verdict. |
+| `process-steward` | Gaps in the notes of the others, and friction in its own step. |
 
 Each member also notes each permission prompt, refused tool and open
 dialog that stopped it.
@@ -194,8 +195,8 @@ page.
 
 ### 6.3 Its tools
 
-The steward reads the work folder and the repository. It edits only these
-paths:
+The steward reads the work folder and the repository. Its `Edit` allow
+rules name these paths:
 
 - the files of section 8 and the other files in `.agent-team/` of its
   worktree;
@@ -203,24 +204,36 @@ paths:
 - its report `report-<member>.md`, with its member name, in the folder
   of its task.
 
-Its allow rules give it no other write path in its worktree, except the
-git files that `git add` and `git commit` write, and the paths that
-`make test` and `make mdlint` write:
+The allow rules limit the steward by intent. They are not a sandbox: the
+commands that they allow also write other paths. The known write paths
+of these commands are:
 
-- `coverage.out` (ignored), from `make test`;
-- `.coverage-baseline.json`, from `make test` outside CI when the coverage
-  goes up. The steward does not commit it;
-- `bin/agent-team-lint` and `internal/tools/mdlint/node_modules/` (both
-  ignored), only when the `make tools` of the lead is missing or stale:
-  then `make test` builds the lint binary, and `make mdlint` runs
-  `npm ci`. The lead runs `make tools` in each new worktree.
+- in its worktree:
+  - the git index and the commits, from `git add` and `git commit`;
+  - `coverage.out` (ignored), from `make test`;
+  - `.coverage-baseline.json`, from `make test` outside CI when the
+    coverage goes up. The steward does not commit it;
+  - `bin/agent-team-lint` and `internal/tools/mdlint/node_modules/` (both
+    ignored), only when the `make tools` of the lead is missing or stale:
+    then `make test` builds the lint binary, and `make mdlint` runs
+    `npm ci`. The lead runs `make tools` in each new worktree;
+- any file that `--output=<file>` of `git diff`, `git log` or `git show`
+  names, in or outside the worktree. This is a known gap of the
+  read-only git rules of each core member
+  ([ADR 0010](../90-decisions/0010-team-workflow.md)), with a row in the
+  [backlog](40-backlog.md);
+- caches outside the worktree:
+  - the Go build cache and the Go module cache, from the `go` commands,
+    and from `golangci-lint custom` when the lint binary is built;
+  - the npm cache, from `npm ci`;
+  - the cache of agent-team, from `agent-team validate` and
+    `agent-team explain`, when the core library or a locked library is
+    not in it yet (`library.CoreFrom` and `gitcache.Fetch`, through
+    `resolve.OpenNoFetch`). No argument adds to this: both commands
+    refuse each argument other than `--team` and `--member`.
 
-Outside the worktree, these commands also write caches. `go` writes its
-build cache. `agent-team validate` and `agent-team explain` write the
-cache of agent-team when the core library or a locked library is not in
-it yet (`library.CoreFrom` and `gitcache.Fetch`, through
-`resolve.OpenNoFetch`). No argument adds to this: both commands refuse
-each argument other than `--team` and `--member`.
+A change that adds an allow rule to the steward adds the write paths of
+that rule to this list.
 
 The allow rules name these two commands only in their bare form,
 `Bash(make test)` and `Bash(make mdlint)`, with no `:*`. `make` runs a
