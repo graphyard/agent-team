@@ -222,6 +222,17 @@ section 6.1), so they are quoted here as written, from
   - **Suggested change:** Register row `I-14` for the commits. I used the
     Edit tool for the second commit.
   - **Destination:** project
+- **Observation:** I broke rule 1 of the operating rules. To test the
+  `find` steps of `I-10`, I ran `find -delete` on a path built from a
+  shell variable (`$D`, from `mktemp -d`). It removed only the test files
+  that the same command made. Auto mode did not stop it.
+  - **Evidence:** the command `find "$D/t/probes-a" -mindepth 1 -depth
+    -delete`; its output `probes-a removed` and `keep` (the file outside
+    the test folder stayed).
+  - **Suggested change:** None for the project. Write each path of a
+    destructive test as a literal, also in a `mktemp -d` folder. Register
+    row `I-20` (a hook) is the kind of guard that would catch it.
+  - **Destination:** project
 
 ## 4. Analysis
 
@@ -329,8 +340,8 @@ For them this record made no recommendation of a choice, so they stay
 | I-1 | backport, after `I-10` is decided | 2026-12-13 | backlog row "Backport `I-1`: ..." added to `docs/80-development/40-backlog.md`; row set to `core candidate`. The project persona stays until the backport lands. |
 | I-2 | continue the trial | 2026-12-13 | none |
 | I-3 | continue the trial | 2026-12-13 | none |
-| I-8 | no decision: stays `proposed` | — | — |
-| I-10 | no decision: stays `proposed`. The backport of `I-1` waits for it. | — | — |
+| I-8 | declined for now: no measure of the cost of `/simplify` | 2026-12-13 | row set to `retired`. No files changed. |
+| I-10 | approved, trial: keep the probes in `probes-<member>/`, and add a cleanup step that removes the folder with `find` from a literal base directory | 2026-12-13 | `personas/lead-trial.yaml` rule 8, "Probe folders". The "Why it waits" text of the backlog row "Backport `I-1`: ..." now states the decision. Ruling: `find -delete` on a literal absolute path does not break rule 1 of the operating rules, which forbids it on an interpolated path. |
 | I-13 | approved, trial | 2026-12-13 | `personas/lead-trial.yaml` rule 8: copy the Markdown files of `probes-*/`, then the archive check |
 | I-14 | approved, trial | 2026-12-13 | `personas/process-steward.yaml`: allow `Bash(git add:*)` and `Bash(git commit:*)` |
 | I-15 | approved, trial, routed to `project` | 2026-12-13 | new `fragments/cd-in-sequence.md` and `personas/claude-cd-in-sequence.yaml` (a patch of `core:personas/claude`). `agent-team explain` shows the text once in the prompt of each of the 5 members. |
