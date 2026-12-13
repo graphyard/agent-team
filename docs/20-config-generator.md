@@ -994,7 +994,8 @@ its own `go test` run after the other tests. Tests that run at the same time
   `<member>` names. A later round of a brief is a file of its own,
   `brief-<member>-fix-<n>.md`. A prompt can write `*` in place of `<n>`.
   The test counts the personas and members that it compared
-  ([ADR 0012](90-decisions/0012-review-files-by-member.md)).
+  ([ADR 0012](90-decisions/0012-review-files-by-member.md),
+  [ADR 0015](90-decisions/0015-brief-file-per-fix-round.md)).
   Known limit: a member name can end in `-fix-` and digits, and `validate`
   does not refuse it. Then `brief-developer-fix-1.md` can be a round file
   of `developer` or the first brief of `developer-fix-1`. Do not give a
