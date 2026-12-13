@@ -10,6 +10,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -227,15 +228,24 @@ func TestRepositoryTeamHasNoFileOverlap(t *testing.T) {
 		"  reviewer-2: {persona: core:personas/reviewer}\n" +
 		"  adversarial-reviewer-2: {persona: project:personas/adversarial-reviewer}\n" +
 		"  process-steward-2: {persona: project:personas/process-steward}\n"
+	defaults := []string{lead, "developer", reviewer, adversarial, "process-steward"}
+	added := []string{"developer-2", "reviewer-2", "adversarial-reviewer-2", "process-steward-2"}
 	for _, tt := range []struct {
 		name, session string
-		members       int
-	}{{"default", "", 5}, {"second members", second, 9}} {
+		members       []string
+		compared      int
+	}{{"default", "", defaults, 5}, {"second members", second, slices.Concat(defaults, added), 9}} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			team := build(t, newFixture(t, maps.Clone(files)), defaultTeam, tt.session)
-			if len(team.Members) != tt.members {
-				t.Errorf("%d members, want %d", len(team.Members), tt.members)
+			// The team file of the repository may have more members.
+			compared := 0
+			for _, name := range tt.members {
+				member(t, team, name)
+				compared++
+			}
+			if compared == 0 || compared != tt.compared {
+				t.Errorf("compared %d members, want %d", compared, tt.compared)
 			}
 		})
 	}
