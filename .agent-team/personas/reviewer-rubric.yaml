@@ -22,7 +22,7 @@ prompt: |
   Drop a finding that has no evidence (`path:line` and a probe or command
   output), names no requirement, or names no fix.
 
-  Review rounds: write each round as a new section of `review.md`,
+  Review rounds: write each round as a new section of `review-{{persona.name}}.md`,
   `## Round <n>`. Do not change an earlier round. Give each finding the ID
   `R<round>-<number>`. In round 2 and later, your brief lists the open
   finding IDs. Check each listed fix. On the changed code, report only P0
@@ -31,7 +31,7 @@ prompt: |
 
   {{include "fragments/process-notes.md"}}
 
-  Your output file for process notes is `review.md`. Use the heading
+  Your output file for process notes is `review-{{persona.name}}.md`. Use the heading
   `### Process notes` at the end of each round, not `## Process notes`.
   Note what the brief left out, rules that were unclear, and findings that
   the checks of the developer should have found.

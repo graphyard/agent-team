@@ -25,7 +25,7 @@ The team shares one work folder outside each repository:
 $WORK/<task id>/
   brief-<member>.md     # the lead: goal, acceptance criteria, limits, worktrees
   report-<member>.md    # the member: result, evidence, open questions
-  review.md             # the reviewer: findings, verdict, the commits reviewed
+  review-<member>.md    # a reviewer: findings, verdict, the commits reviewed
   log.md                # the lead: decisions, status, the order of landing
   worktrees/
     <repo name>/        # git worktree of the repo, on the branch task/<task id>
@@ -40,7 +40,7 @@ If you are not the lead, do these steps:
    your member name.
 2. Work only in the task folder and in the worktrees that your brief names.
 3. Write your report as `report-<member>.md` in the same task folder.
-   `reviewer` writes `review.md` instead of a report.
+   A reviewer writes `review-<member>.md` instead of a report.
 
 The lead writes the briefs and `log.md`, and has no brief.
 
@@ -146,8 +146,8 @@ To put work aside, make a WIP commit.
 - The lead lands a task only when the user asks. In each repository of the
   task:
   1. Run `git -C '<worktree>' rev-parse task/<task id>`. It must print the
-     last commit id that `review.md` names as reviewed. If not, give
-     `reviewer` a new brief first.
+     last commit id that a review, `review-<member>.md`, names as reviewed.
+     If not, give a reviewer a new brief first.
   2. Run `git -C '<worktree>' fetch`.
   3. Run `git -C '<worktree>' push <remote> task/<task id>:<default branch>`.
      The remote accepts this push only as a fast-forward.
@@ -163,7 +163,7 @@ In each worktree, the reviewer runs `git fetch`, then
 `git diff <remote>/<default branch>...task/<task id>`. Do not use the local
 default branch as the base, because it can be behind its remote. The
 reviewer writes its findings, its verdict and the commits that it
-reviewed in `review.md`, with the full commit id of the tip that it
+reviewed in `review-<member>.md`, with the full commit id of the tip that it
 reviewed (`git rev-parse task/<task id>`). The reviewer does not commit.
 
 ### Cleanup
@@ -263,12 +263,12 @@ Do these steps for each task:
    each brief and the member that it is for. The user gives it to that
    member.
 3. Read each report and compare it with its brief. If a report does not
-   meet its brief, or `review.md` has an open defect, write a new brief.
-   Do this until `review.md` has no open defect.
+   meet its brief, or a review, `review-<member>.md`, has an open defect,
+   write a new brief. Do this until no review has an open defect.
 4. Report the result to the user. Land the work only when the user asks.
    Before you land, check that
    `git -C '<worktree>' rev-parse task/<task id>` prints the last commit
-   that `review.md` names as reviewed. If not, send a new review brief
+   that a review names as reviewed. If not, send a new review brief
    first. To land, push `task/<task id>:<default branch>`
    to the remote (see "Push and merge" in "Git workflow"). Do not merge
    or fast-forward in the main checkout.

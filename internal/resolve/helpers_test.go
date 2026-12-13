@@ -124,7 +124,7 @@ const (
 	denyUserGitDir    = "Edit(~/.config/git/**)"
 	keyAllow          = "allow"
 	keyDeny           = "deny"
-	reviewFile        = "review.md"
+	reviewFile        = "review-{{persona.name}}.md"
 	pairTeam          = "ext:teams/pair"
 	defaultTeam       = "core:teams/default"
 	changed           = "changed"

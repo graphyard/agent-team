@@ -54,7 +54,8 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 					[]string{toolRead, toolGrep, toolGlob, toolSimpleEnglish, reviewRule(team)}, readGit())...),
 				keyDeny: anys(toolAgent, toolSendMessage, toolListAgents),
 			},
-			claudeOf(t, f, reviewer, "default") + "\n\n" + personaText(t, reviewPersona) + "\n",
+			claudeOf(t, f, reviewer, "default") + "\n\n" +
+				strings.ReplaceAll(personaText(t, reviewPersona), "{{persona.name}}", reviewer) + "\n",
 		},
 	}
 	for _, tt := range tests {
@@ -110,9 +111,9 @@ func claudeLocalRule(team *resolve.Team) string {
 }
 
 // reviewRule returns the edit rule of the core reviewer for the work root
-// of team: review.md in each task folder.
+// of team: the review file of the member reviewer in each task folder.
 func reviewRule(team *resolve.Team) string {
-	return "Edit(/" + team.WorkRoot + "/*/" + reviewFile + ")"
+	return "Edit(/" + team.WorkRoot + "/*/review-" + reviewer + ".md)"
 }
 
 // workTools returns the tools value of the core lead persona: the lists of
@@ -267,7 +268,7 @@ func gitWorkflowPhrases() []string {
 		"the reviewer runs `git fetch`, then\n`git diff <remote>/<default branch>...task/<task id>`",
 		"Use absolute paths",
 		"Do not stop a process that you did not start", "run `rm -f` on each file by its absolute path",
-		reviewFile, "branch -d", "rmdir", "commits its work on `task/<task id>`",
+		"`review-<member>.md`", "branch -d", "rmdir", "commits its work on `task/<task id>`",
 		"rebase onto `<remote>/<default branch>`", "The lead works in the main checkout only",
 		"run each command of the task in its\n  worktree", "must print nothing",
 		"`git -C '<worktree>' status --porcelain`", "`git -C '<worktree>' fetch`",
@@ -296,7 +297,7 @@ func gitWorkflowPhrases() []string {
 		"`git -C '<worktree>' switch --detach <remote>/<default branch>`",
 		"`git -C '<worktree>' branch -d task/<task id>`", "Never use `git branch -D`",
 		"Run `ls -A '{{team.work_dir}}/<task id>'`", "the full commit id of the tip",
-		"`git -C '<worktree>' rev-parse task/<task id>`", "`reviewer` a new brief first",
+		"`git -C '<worktree>' rev-parse task/<task id>`", "give a reviewer a new brief first",
 		"The rules of the home project load for each member", "follow its rules too",
 		"the rules of the repository that you",
 	}
@@ -306,7 +307,7 @@ func gitWorkflowPhrases() []string {
 func leadPhrases() []string {
 	return []string{
 		"Do not write code", "brief-<member>.md", "`developer`", "`reviewer`",
-		reviewFile, "only when the user asks", "Clean up",
+		"`review-<member>.md`", "only when the user asks", "Clean up",
 		"tell it to commit its work on `task/<task id>`",
 		"`task/<task id>:<default branch>`", "Do not merge\n   or fast-forward in the main checkout",
 		"`git -C '<worktree>' rev-parse task/<task id>`", "send a new review brief",
@@ -344,9 +345,9 @@ func TestCorePromptText(t *testing.T) {
 		{
 			"work folder", fragment(t, workFragment), nil,
 			[]string{
-				"{{team.work_dir}}", "brief-<member>.md", "report-<member>.md", reviewFile,
+				"{{team.work_dir}}", "brief-<member>.md", "report-<member>.md", "review-<member>.md",
 				"log.md", "<repo name>/", "rules 2 and 9",
-				"If you are not the lead", "`reviewer` writes `review.md` instead",
+				"If you are not the lead", "A reviewer writes `review-<member>.md` instead",
 				"No member writes a `CLAUDE.md` or `CLAUDE.local.md` in the work\nfolder outside `worktrees/`",
 				"A `CLAUDE.md` of a repository in a worktree is part of the code",
 				"The main checkout of the home project is\n`{{repo.path}}`",

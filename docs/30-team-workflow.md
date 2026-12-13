@@ -121,9 +121,9 @@ The owner decided these questions later on 2026-12-11:
   branch and not against the local default branch (section 6.2).
 - **Land only the reviewed commit.** Before it lands a task, the lead
   checks that `git rev-parse task/<task id>` prints the last commit that
-  `review.md` names as reviewed. If not, it gives `reviewer` a new brief
-  first. The reviewer writes the full commit id of the tip that it
-  reviewed.
+  review, `review-<member>.md`, names as reviewed. If not, it gives a
+  reviewer a new brief first. The reviewer writes the full commit id of the
+  tip that it reviewed.
 
 [ADR 0010](90-decisions/0010-team-workflow.md) records these decisions.
 
@@ -178,7 +178,7 @@ Each task has a folder in the work root:
 <work root>/<task id>/
   brief-<member>.md     # the lead: goal, acceptance criteria, limits, worktrees
   report-<member>.md    # the member: result, evidence, open questions
-  review.md             # the reviewer: findings, verdict, the commits reviewed
+  review-<member>.md    # a reviewer: findings, verdict, the commits reviewed
   log.md                # the lead: decisions, status, the order of landing
   worktrees/
     <repo name>/        # git worktree of the repo, on the branch task/<task id>
@@ -191,6 +191,9 @@ Each task has a folder in the work root:
   same folder name get a suffix `-2`, `-3` in the order the lead adds them.
 - Each member works only in the task folder and in the worktrees that its
   brief names.
+- A file that one member writes has its member name, so that two members on
+  one persona do not share a file
+  ([ADR 0012](90-decisions/0012-review-files-by-member.md)).
 
 ## 6. Fragments
 
@@ -253,7 +256,8 @@ provider-neutral.
   other than the lead never pushes. The lead lands a task only when the
   user asks: in each repo, it checks that
   `git -C '<worktree>' rev-parse task/<task id>` prints the last commit
-  that `review.md` names as reviewed (else a new review brief first), then
+  that a review, `review-<member>.md`, names as reviewed (else a new review
+  brief first), then
   runs `git -C '<worktree>' fetch`, then
   `git -C '<worktree>' push <remote> task/<task id>:<default branch>`, a
   fast-forward only. If the push is refused, the lead asks the user and
@@ -265,7 +269,8 @@ provider-neutral.
   `git diff <remote>/<default branch>...task/<task id>`. It does not use the
   local default branch as the base, because that branch can be behind its
   remote and then the diff shows commits of other work. It writes the
-  commits it reviewed in `review.md`, with the full commit id of the tip
+  commits it reviewed in `review-<member>.md`, with the full commit id of
+  the tip
   that it reviewed (`git rev-parse task/<task id>`). It does not commit.
 - **Cleanup.** Cleanup is a step of each task, not a later job. See
   section 6.2.
@@ -413,10 +418,11 @@ user says so.
      brief and the member it is for, and the user passes it on. The deny
      of `SendMessage` and `ListAgents` enforces this. *(Builder call.)*
   3. Check each report against its brief. Give a new brief until
-     `review.md` has no open defect.
+     no review has an open defect.
   4. Report to the user, and land the work only when the user asks. First
      check that `git -C '<worktree>' rev-parse task/<task id>` prints the
-     last commit that `review.md` names as reviewed; if not, send a new review brief. Then
+     last commit that a review names as reviewed; if not, send a new review
+     brief. Then
      push `task/<task id>` to `<default branch>` of the remote (section 6).
      Do not merge or fast-forward in the main checkout.
   5. Clean up the task (section 6.2).
@@ -428,9 +434,10 @@ user says so.
   and changes to code; the git and code search steps of the workflow
   (`git worktree add`, the copy of `.codegraph/`, `codegraph sync`) are
   allowed.
-- `reviewer` allows one `Edit` rule, `Edit(/{{team.work_dir}}/*/review.md)`,
-  so that it can write `review.md` and nothing else without a question
-  (owner decision of 2026-12-12). It reads the diff of the developer,
+- `reviewer` allows one `Edit` rule,
+  `Edit(/{{team.work_dir}}/*/review-{{persona.name}}.md)`, so that it can
+  write its own review and nothing else without a question (owner decisions
+  of 2026-12-12). It reads the diff of the developer,
   which can hold injected text, so it must not change a brief, a report
   or `log.md` without a question. Its other lists stay as in `claude`.
   Neither `lead` nor `reviewer` lists a bare `Write`, because it has no
@@ -443,7 +450,7 @@ user says so.
   The last `/*` makes the rule skip a file directly in `worktrees/`, which
   `*/worktrees/*/**` matched in a check. Each other edit asks the user:
   a file in the work folder outside a worktree (a brief, `log.md`,
-  `review.md`, a `CLAUDE.md` or a `.claude/` file that would load into the
+  a review, a `CLAUDE.md` or a `.claude/` file that would load into the
   members), a file in the main checkout and a file of the user, for
   example a shell start file. It does not allow a bare `Edit` or `Write`,
   because these reach each file of the user with no question (owner
