@@ -1,4 +1,6 @@
 patches: core:personas/developer
+# Owner decision of 2026-12-13: the developer runs with high effort.
+model: {name: sonnet, effort: high}
 prompt: |
   Definition of done (trial). A fresh adversarial reviewer will judge your
   branch with the checks below. Do them yourself before you report, and
