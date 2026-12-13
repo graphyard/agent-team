@@ -20,9 +20,10 @@ Goals:
 
 - The lead sends a member the path of its brief. The member sends the lead
   the path of its report or review. The user does not pass them.
-- A hook in each member checks each `SendMessage` call. It allows a call
-  only to a recipient that the rules of the team give that member, and
-  refuses every other call with a reason that the member sees.
+- A hook in each member with recipients checks each `SendMessage` call. It
+  allows a call only to a recipient that the rules of the team give that
+  member, and refuses every other call with a reason that the member sees.
+  Each other member has `SendMessage` denied.
 - The rules of the team are a setting of the team. The default is a hub:
   the lead sends to each member, and each other member sends only to the
   lead.
@@ -127,9 +128,9 @@ Checked live on 2026-12-13 with Claude Code 2.1.346 and git 2.53.0, with
   `--no-pager` before the command. Claude Code matches the rule after it
   splits the shell words. The plain commands still run with no question.
   git refuses an abbreviation, such as `--outp=<file>`, and writes no file.
-  The rule also refuses each git command that has `--output` in an
-  argument, for example `git log --grep=--output`
-  ([backlog](80-development/40-backlog.md)).
+  The rule may also refuse a git command that has `--output` in the text of
+  an argument, for example `git log --grep=--output`. This was not
+  checked live ([backlog](80-development/40-backlog.md)).
 - An `Edit(//<absolute path>)` deny rule refuses exactly the named file or
   folder also when the path has parentheses or braces, such as
   `proj (old)` or `proj {a,b}`.

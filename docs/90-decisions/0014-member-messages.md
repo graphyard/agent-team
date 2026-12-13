@@ -4,8 +4,8 @@
 - Date: 2026-12-13
 - Amends: [ADR 0001](0001-claude-isolation-for-team-members.md) (inbound
   messages)
-- Amends: [ADR 0002](0002-core-tools.md) (the deny list of a team with
-  messages)
+- Amends: [ADR 0002](0002-core-tools.md) (the deny list of each
+  member: the build adds `SendMessage`, `ListAgents` and the `Edit` rules)
 - Amends: [ADR 0004](0004-inline-prompts.md) (the empty final prompt: each
   prompt ends with the generated section Hand-offs)
 - Amends: [ADR 0010](0010-team-workflow.md) (the deny of `SendMessage` and
