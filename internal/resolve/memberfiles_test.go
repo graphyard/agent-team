@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -47,9 +48,12 @@ func taskFiles(text string) []string {
 }
 
 // namesOf returns the task file names of the member called member, by kind.
+// A later round of a brief is a file of its own, "brief-<member>-fix-<n>.md".
 func namesOf(member string) map[string][]string {
 	return map[string][]string{
-		kindBrief:   {"brief-" + member + ".md"},
+		kindBrief: {
+			"brief-" + member + ".md", "brief-" + member + "-fix-<n>.md", "brief-" + member + "-fix-*.md",
+		},
 		kindReport:  {"report-" + member + ".md"},
 		kindReview:  {"review-" + member + ".md"},
 		kindVerdict: {"verdict-<n>-" + member + ".md", "verdict-*-" + member + ".md"},
@@ -68,21 +72,57 @@ func ownKind(name, member string) (string, bool) {
 	return kind, slices.Contains(namesOf(member)[kind], name)
 }
 
+// named is what a text names for one member.
+type named struct {
+	// kinds holds the kinds of the own files of the member, sorted.
+	kinds []string
+	// foreign holds each task file name that is neither an own name nor a
+	// generic name.
+	foreign []string
+}
+
+// memberFiles returns what text names for the member called member.
+func memberFiles(text, member string) named {
+	own := map[string]bool{}
+	var foreign []string
+	for _, name := range taskFiles(text) {
+		kind, ok := ownKind(name, member)
+		if !ok {
+			foreign = append(foreign, name)
+		} else if kind != "" {
+			own[kind] = true
+		}
+	}
+	return named{kinds: slices.Sorted(maps.Keys(own)), foreign: foreign}
+}
+
 func TestTaskFiles(t *testing.T) {
 	t.Parallel()
 	text := "`review.md`, `verdict-<n>.md`, verdict-*.md, `brief-developer.md`,\n" +
-		"`probes-{x}/`, probes-a-2/**, rm '/w/<task id>/brief-developer.md' and code-review/merge"
-	want := []string{"review.md", "verdict-<n>.md", "verdict-*.md", "brief-developer.md", "probes-a-2/"}
+		"`probes-{x}/`, probes-a-2/**, rm '/w/<task id>/brief-developer.md' and code-review/merge, " +
+		"`brief-a-fix-<n>.md`, brief-a-2-fix-*.md, `brief-<member>-fix-<n>.md`"
+	want := []string{
+		"review.md", "verdict-<n>.md", "verdict-*.md", "brief-developer.md", "probes-a-2/",
+		"brief-a-fix-<n>.md", "brief-a-2-fix-*.md", "brief-<member>-fix-<n>.md",
+	}
 	if got := taskFiles(text); !slices.Equal(got, want) {
 		t.Errorf("taskFiles = %q, want %q", got, want)
 	}
 	// The cleanup example excuses only its own text.
-	for _, s := range []string{
+	texts := []string{
 		"write `brief-developer.md`", "'/w/<task id>/brief-reviewer.md'", "/<task id>/report-developer.md'",
-	} {
+		"'/w/<task id>/brief-developer-fix-<n>.md'",
+	}
+	compared := 0
+	for _, s := range texts {
+		compared++
 		if len(taskFiles(s)) != 1 {
 			t.Errorf("taskFiles(%q) = %q, want 1 name", s, taskFiles(s))
 		}
+	}
+	const wantTexts = 4
+	if compared != wantTexts {
+		t.Errorf("compared %d texts, want %d", compared, wantTexts)
 	}
 }
 
@@ -99,7 +139,14 @@ func TestOwnKind(t *testing.T) {
 		{"verdict-<n>-a-2.md", kindVerdict, true},
 		{"verdict-*-a-2.md", kindVerdict, true},
 		{"probes-a-2/", kindProbes, true},
+		{"brief-a-2-fix-<n>.md", kindBrief, true},
+		{"brief-a-2-fix-*.md", kindBrief, true},
 		{genericBrief, "", true},
+		{"brief-<member>-fix-<n>.md", "", true},
+		{"brief-<member>-fix-*.md", "", true},
+		{"brief-a-fix-<n>.md", kindBrief, false},
+		{"brief-a-fix-*.md", kindBrief, false},
+		{"brief-a-2-fix-1.md", kindBrief, false},
 		{"verdict-<n>-<member>.md", "", true},
 		{"brief-a.md", kindBrief, false},
 		{"report-a.md", kindReport, false},
@@ -109,11 +156,92 @@ func TestOwnKind(t *testing.T) {
 		{"verdict-*.md", kindVerdict, false},
 		{"probes-a/", kindProbes, false},
 	}
+	var compared atomic.Int32
+	// Cleanup runs after the parallel subtests end.
+	t.Cleanup(func() {
+		const wantCases = 22
+		if n := compared.Load(); n != wantCases {
+			t.Errorf("compared %d cases, want %d", n, wantCases)
+		}
+	})
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
+			compared.Add(1)
 			if kind, ok := ownKind(tt.name, "a-2"); kind != tt.kind || ok != tt.ok {
 				t.Errorf("ownKind = %q, %t, want %q, %t", kind, ok, tt.kind, tt.ok)
+			}
+		})
+	}
+}
+
+// TestMemberFiles checks the text of a prompt as TestMembersNameOwnTaskFiles
+// does. It covers the round files of a brief, `brief-<member>-fix-<n>.md`.
+func TestMemberFiles(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		member  string
+		text    string
+		kinds   []string
+		foreign []string
+	}{
+		{
+			"own round file", "lead-2", "`brief-lead-2-fix-<n>.md`, brief-lead-2-fix-*.md",
+			[]string{kindBrief},
+			nil,
+		},
+		{
+			"round file of a longer name", lead, "`brief-lead-2-fix-<n>.md`",
+			nil,
+			[]string{"brief-lead-2-fix-<n>.md"},
+		},
+		{
+			"round file of a shorter name", "lead-2", "`brief-lead-fix-*.md`",
+			nil,
+			[]string{"brief-lead-fix-*.md"},
+		},
+		{
+			"fixed name of another member", lead, "`brief-developer-fix-<n>.md`",
+			nil,
+			[]string{"brief-developer-fix-<n>.md"},
+		},
+		{
+			"generic next to own", lead, "`brief-<member>-fix-<n>.md`, `brief-lead-fix-<n>.md`",
+			[]string{kindBrief},
+			nil,
+		},
+		{"generic only", lead, "`brief-<member>-fix-<n>.md`, `brief-<member>-fix-*.md`", nil, nil},
+		// A known limit (ADR 0012): a member name can end in "-fix-" and
+		// digits. Then one file name is both the first brief of that member and
+		// a round file of another member. The test reads it only as the first
+		// brief, so do not give a member such a name.
+		{
+			"clash, read as a round file", developer, "`brief-developer-fix-1.md`",
+			nil,
+			[]string{"brief-developer-fix-1.md"},
+		},
+		{
+			"clash, read as a first brief", "developer-fix-1", "`brief-developer-fix-1.md`",
+			[]string{kindBrief},
+			nil,
+		},
+	}
+	var compared atomic.Int32
+	// Cleanup runs after the parallel subtests end.
+	t.Cleanup(func() {
+		const wantCases = 8
+		if n := compared.Load(); n != wantCases {
+			t.Errorf("compared %d cases, want %d", n, wantCases)
+		}
+	})
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			compared.Add(1)
+			got := memberFiles(tt.text, tt.member)
+			if !slices.Equal(got.kinds, tt.kinds) || !slices.Equal(got.foreign, tt.foreign) {
+				t.Errorf("memberFiles = %q, %q, want %q, %q", got.kinds, got.foreign, tt.kinds, tt.foreign)
 			}
 		})
 	}
@@ -222,22 +350,16 @@ func TestMembersNameOwnTaskFiles(t *testing.T) {
 		personas[persona] = true
 		compared++
 		rules := effective(t, sub(t, m.Persona, "tools")[keyAllow], m.Allow)
-		text := m.Prompt + strings.Join(rules, "\n")
-		got := map[string]bool{}
-		for _, name := range taskFiles(text) {
-			kind, ok := ownKind(name, m.Name)
-			if !ok {
-				t.Errorf("member %s names %s", m.Name, name)
-			} else if kind != "" {
-				got[kind] = true
-			}
+		got := memberFiles(m.Prompt+strings.Join(rules, "\n"), m.Name)
+		for _, name := range got.foreign {
+			t.Errorf("member %s names %s", m.Name, name)
 		}
 		want, known := kinds[persona]
 		if !known {
 			t.Errorf("persona %s has no expected kinds", persona)
 		}
-		if gotKinds := slices.Sorted(maps.Keys(got)); !slices.Equal(gotKinds, want) {
-			t.Errorf("member %s names own files of the kinds %q, want %q", m.Name, gotKinds, want)
+		if !slices.Equal(got.kinds, want) {
+			t.Errorf("member %s names own files of the kinds %q, want %q", m.Name, got.kinds, want)
 		}
 	}
 	const wantPersonas = 6

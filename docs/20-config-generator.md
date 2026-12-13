@@ -991,9 +991,14 @@ its own `go test` run after the other tests. Tests that run at the same time
 - Task file test: each persona of the core and of this repository gets two
   members. The prompt and the allow rules of a member name only its own
   brief, report, review, verdict and probes files, or the generic
-  `<member>` names. The test counts the personas and members that it
-  compared
+  `<member>` names. A later round of a brief is a file of its own,
+  `brief-<member>-fix-<n>.md`. A prompt can write `*` in place of `<n>`.
+  The test counts the personas and members that it compared
   ([ADR 0012](90-decisions/0012-review-files-by-member.md)).
+  Known limit: a member name can end in `-fix-` and digits, and `validate`
+  does not refuse it. Then `brief-developer-fix-1.md` can be a round file
+  of `developer` or the first brief of `developer-fix-1`. Do not give a
+  member such a name.
 - Version tests: an unmet `requires:` minimum, a core hash that differs
   from the lock file, `lock` keeping unchanged entries, `update` moving
   only the named libraries, a newer schema version, and the branch-ref

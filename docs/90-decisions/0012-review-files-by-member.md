@@ -1,6 +1,7 @@
 # ADR 0012: Review and verdict files by member
 
-- Status: Accepted
+- Status: Accepted; amended on 2026-12-13 (a file for each later round of a
+  brief, [amendment](#amendment-2026-12-13))
 - Date: 2026-12-12
 - Amends: [ADR 0010](0010-team-workflow.md) (the review file, the `Edit`
   rule of the core `reviewer`, and the landing check)
@@ -79,3 +80,18 @@ unique.
 - [Team workflow](../30-team-workflow.md): the design.
 - [ADR 0010](0010-team-workflow.md): the team workflow and its `Edit`
   rules.
+
+## Amendment 2026-12-13
+
+The owner decided on 2026-12-13 that each later round of a brief for a
+member can be a file of its own, `brief-<member>-fix-<n>.md`. It is a file
+of the kind "brief". The test of the Decision section treats it as it
+treats the other task files. A prompt names only the round files of its own
+member, or the generic `brief-<member>-fix-<n>.md`, with `<n>` or `*` for
+the round. The core [team workflow](../30-team-workflow.md) does not use
+this name.
+
+Known limit, which the owner accepted: a member name can end in `-fix-` and
+digits. Then the file name is not unique. `brief-developer-fix-1.md` can be
+round 1 for `developer` or the first brief of `developer-fix-1`. Do not give
+a member such a name. `validate` does not refuse it.
