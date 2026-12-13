@@ -28,11 +28,13 @@ Goals:
 
 Non-goals:
 
-- Messages between members. Until members can send messages to each
-  other, the user or herdr passes each brief. Each core member denies
-  `SendMessage` and `ListAgents`, so a member cannot send a message to
-  another Claude session (section 7). The files in the work folder do not
-  depend on how a brief arrives.
+- The rules for messages between members. They are on
+  [Messages between members](35-member-messages.md). In a team with
+  `messages`, such as the core team `default`, the members send the path
+  of each brief, report and review through the hub with `SendMessage`, and
+  a generated hook limits the recipients. In a team without `messages`,
+  each member denies `SendMessage`, and the user passes each brief. The
+  files in the work folder do not depend on how a brief arrives.
 - A command that creates tasks or worktrees. The lead does this with `git`.
 - Two runs of the same team at the same time, in one project or in two.
   The name of the herdr core (`HC_SESSION`) and the separation of the work
@@ -396,6 +398,9 @@ user says so.
   `Bash(git status:*)`, `Bash(git log:*)`, `Bash(git diff:*)`,
   `Bash(git show:*)`, `Bash(git rev-parse:*)` and
   `Bash(git worktree list:*)`, and denies `SendMessage` and `ListAgents`.
+  In a team with `messages`, the build removes `SendMessage` from this deny
+  list for each member that has a recipient, and a generated hook limits
+  the recipients ([Messages between members](35-member-messages.md#7-generated-output)).
   `git fetch` is not allowed, because `--upload-pack=<command>` makes git
   run a command; it asks the user. The audit of the options of the
   allowed commands is in [ADR 0010](90-decisions/0010-team-workflow.md);
@@ -409,10 +414,16 @@ user says so.
   does not (Claude Code 2.1.345, checked on 2026-12-11). So no member,
   also not the lead, runs git with `-C`. A rule such as
   `Bash(git -C * status:*)` is not used, because `*` also matches
-  `git -C x push origin status`. Without the deny, each member has
-  `SendMessage` and `ListAgents` and can send a message to any Claude
-  session on the machine (checked with Claude Code 2.1.345); the deny
-  stays until the broker sends the messages.
+  `git -C x push origin status`. Without the deny and without the hook,
+  each member has `SendMessage` and `ListAgents` and can send a message to
+  any Claude session on the machine (checked with Claude Code 2.1.345). So
+  a member without recipients keeps the deny of `SendMessage`: a member of
+  a team without `messages`, and a hub without other members. Each member
+  keeps the deny of `ListAgents`. The hook does not close the second path
+  between members, `hc send` through the `HC_*` variables of the team
+  core. A member does not send a refused message by that path. The broker
+  of the team closes it (see the
+  [backlog](80-development/40-backlog.md)).
 - No core member allows a bare `Skill`. Each allows the skill that its
   prompt names, `Skill(plain-english:simple-english)`, and `developer`
   also allows `Skill(simplify)`. The checks of these rules are in
@@ -424,7 +435,8 @@ user says so.
   `Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
   each task folder; deny `Agent`, `SendMessage`, `ListAgents`,
   `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
-  `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)`. A file in
+  `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)`. In a team with
+  `messages`, the build removes `SendMessage` from this list, as above. A file in
   `worktrees/` is not covered, so an edit there asks the user. Each other
   edit and each `Bash` command other than the read-only git commands asks
   the user. Its prompt gives the delegation workflow:
