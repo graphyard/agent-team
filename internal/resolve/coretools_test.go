@@ -260,8 +260,8 @@ func TestTeamStateDir(t *testing.T) {
 	})
 	m := member(t, build(t, f, coreTeam, ""), lead)
 	want := "State: " + filepath.Join(f.root, project.DirName, "state", "t") + "\n"
-	if m.Prompt != want {
-		t.Errorf("Prompt = %q, want %q", m.Prompt, want)
+	if personaPrompt(t, m) != want {
+		t.Errorf("Prompt = %q, want %q", personaPrompt(t, m), want)
 	}
 }
 
@@ -276,8 +276,8 @@ func TestPlaceholderVars(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := member(t, team, lead)
-	if m.Prompt != "{{session.id}} in {{session.dir}}\n" || m.Workdir != "{{session.dir}}/w" {
-		t.Errorf("Prompt = %q, Workdir = %q; want the literal placeholders", m.Prompt, m.Workdir)
+	if personaPrompt(t, m) != "{{session.id}} in {{session.dir}}\n" || m.Workdir != "{{session.dir}}/w" {
+		t.Errorf("Prompt = %q, Workdir = %q; want the literal placeholders", personaPrompt(t, m), m.Workdir)
 	}
 }
 

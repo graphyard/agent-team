@@ -137,7 +137,7 @@ func TestSourceVariable(t *testing.T) {
 	if got, want := m.MCPServers[srcRel].Command, relDir(cache)+"/bin/rel"; got != want {
 		t.Errorf("rel command = %q, want %q", got, want)
 	}
-	if got, want := m.Prompt, "Tool at "+env.Sources[srcTool]+".\n"; got != want {
+	if got, want := personaPrompt(t, m), "Tool at "+env.Sources[srcTool]+".\n"; got != want {
 		t.Errorf("prompt = %q, want %q", got, want)
 	}
 }
@@ -152,7 +152,7 @@ func TestSourceUsedByVariableOnly(t *testing.T) {
 	if got := m.ToolSources; !reflect.DeepEqual(got, []string{srcRel, srcSpare}) {
 		t.Errorf("tool sources = %v, want [rel spare-x]", got)
 	}
-	if got, want := m.Prompt, "Spare at "+env.Sources[srcSpare]+".\n"; got != want {
+	if got, want := personaPrompt(t, m), "Spare at "+env.Sources[srcSpare]+".\n"; got != want {
 		t.Errorf("prompt = %q, want %q", got, want)
 	}
 }

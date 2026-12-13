@@ -41,9 +41,20 @@ type Member struct {
 	// schema.
 	Persona map[string]any
 	// Prompt is the rendered system prompt: the prompt text of the merged
-	// persona without trailing newlines, ending with one newline. It is
-	// empty when the persona has no prompt text.
+	// persona without trailing newlines, then one blank line and the
+	// generated section "## Hand-offs", which ends with one newline. It is
+	// the section alone when the persona has no prompt text.
 	Prompt string
+	// SessionName is the name of the Claude session of the member,
+	// "<team>-<member>-<run>": <run> is the first 6 hex digits of the
+	// SHA-256 of [Vars].SessionID. It is always set; an empty session id
+	// gives the run of the empty string.
+	SessionName string
+	// Recipients lists the session names that the member can send a
+	// message to, sorted. It is nil when the team has no hub. The hub gets
+	// each other member, and each other member gets the hub; it is nil for
+	// a hub without other members.
+	Recipients []string
 	// Workdir is the rendered workdir; the project root when the persona
 	// sets none.
 	Workdir string
@@ -220,6 +231,10 @@ func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, e
 		}
 		t.Members = append(t.Members, m)
 	}
+	for _, m := range t.Members {
+		m.Recipients = recipients(t, m)
+		setPrompt(t, m)
+	}
 	return t, nil
 }
 
@@ -317,7 +332,10 @@ func (r *resolver) member(t *Team, name string, st *memberState, v Vars) (*Membe
 	if err != nil {
 		return nil, err
 	}
-	m := &Member{Name: name, PersonaRef: ref.String(), Sources: slices.Clone(p.sources)}
+	m := &Member{
+		Name: name, PersonaRef: ref.String(), SessionName: sessionName(t.Name, name, v.SessionID),
+		Sources: slices.Clone(p.sources),
+	}
 	doc := p.doc
 	for _, f := range st.files {
 		m.Sources = append(m.Sources, f.src)
@@ -379,10 +397,8 @@ func (r *resolver) member(t *Team, name string, st *memberState, v Vars) (*Membe
 	return m, nil
 }
 
-// finish renders the prompt of m, resolves its capabilities and checks its
-// tools.
+// finish resolves the capabilities of m and checks its tools.
 func (r *resolver) finish(m *Member, vs *varSet) error {
-	setPrompt(m)
 	// The schema requires a provider, and the validation runs first.
 	err := r.capabilities(m, asString(m.Persona["provider"]), vs)
 	if err != nil {
@@ -393,11 +409,12 @@ func (r *resolver) finish(m *Member, vs *varSet) error {
 	return CheckTools(rules, slices.Sorted(maps.Keys(m.MCPServers)))
 }
 
-// setPrompt sets the prompt of m from the merged persona text.
-func setPrompt(m *Member) {
-	text := strings.TrimRight(asString(m.Persona[keyPrompt]), "\r\n")
-	if text != "" {
-		m.Prompt = text + "\n"
+// setPrompt sets the prompt of m in t from the merged persona text and the
+// section Hand-offs.
+func setPrompt(t *Team, m *Member) {
+	m.Prompt = handoffs(t, m)
+	if text := strings.TrimRight(asString(m.Persona[keyPrompt]), "\r\n"); text != "" {
+		m.Prompt = text + "\n\n" + m.Prompt
 	}
 }
 

@@ -70,8 +70,8 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 			if got := sub(t, m.Persona, "tools"); !reflect.DeepEqual(got, tt.tools) {
 				t.Errorf("tools = %v, want %v", got, tt.tools)
 			}
-			if m.Prompt != tt.prompt {
-				t.Errorf("Prompt = %q, want %q", m.Prompt, tt.prompt)
+			if personaPrompt(t, m) != tt.prompt {
+				t.Errorf("Prompt = %q, want %q", personaPrompt(t, m), tt.prompt)
 			}
 			if m.Workdir != f.root {
 				t.Errorf("Workdir = %q, want %q", m.Workdir, f.root)
@@ -324,6 +324,7 @@ func leadPhrases() []string {
 		"Write literal paths in commands, not shell variables",
 		"This rule is about the `Edit` and `Write` tools\nand changes to code",
 		"The git and code search steps of the workflow are\nallowed",
+		"Hand each brief to its member as the section Hand-offs says.",
 	}
 }
 
@@ -345,7 +346,7 @@ func TestCorePromptText(t *testing.T) {
 			"lead", personaText(t, leadPersona),
 			[]string{"1", "2", "3", "4", "5"},
 			leadPhrases(),
-			nil,
+			[]string{"The user gives it to that member"},
 		},
 		{
 			"reviewer", personaText(t, reviewPersona), nil,
@@ -554,7 +555,7 @@ func TestPromptLayers(t *testing.T) {
 	team := build(t, f, teamT, with("{prompt: SESSION}"))
 	want := claudeOf(t, f, lead, "t") + "\n\n" + withWorkRoot(f, "t", personaText(t, leadPersona)) +
 		"\n\nPATCH\n\nWITH\n\nSESSION\n"
-	if got := member(t, team, lead).Prompt; got != want {
+	if got := personaPrompt(t, member(t, team, lead)); got != want {
 		t.Errorf("Prompt = %q, want %q", got, want)
 	}
 	lower := claudeOf(t, f, lead, "default") + "\n\n" +
@@ -573,7 +574,7 @@ func TestPromptLayers(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			if got := member(t, build(t, f, "", tt.session), lead).Prompt; got != tt.want {
+			if got := personaPrompt(t, member(t, build(t, f, "", tt.session), lead)); got != tt.want {
 				t.Errorf("Prompt = %q, want %q", got, tt.want)
 			}
 		})
@@ -642,8 +643,8 @@ func TestPromptVariablesInFragment(t *testing.T) {
 		teamTFile:        soloTeamBody,
 	})
 	m := member(t, build(t, f, teamT, ""), "solo")
-	if want := "Before repo " + f.root + " and solo after.\n"; m.Prompt != want {
-		t.Errorf("Prompt = %q, want %q", m.Prompt, want)
+	if want := "Before repo " + f.root + " and solo after.\n"; personaPrompt(t, m) != want {
+		t.Errorf("Prompt = %q, want %q", personaPrompt(t, m), want)
 	}
 	t.Run("value that looks like an include", func(t *testing.T) {
 		t.Parallel()
@@ -653,7 +654,7 @@ func TestPromptVariablesInFragment(t *testing.T) {
 		})
 		const name = `a{{include "x.md"}}b`
 		weird.env.Project.Root = filepath.Join(weird.root, name)
-		got := member(t, build(t, weird, teamT, ""), "solo").Prompt
+		got := personaPrompt(t, member(t, build(t, weird, teamT, ""), "solo"))
 		if want := "Root: " + weird.env.Project.Root + "\n"; got != want {
 			t.Errorf("Prompt = %q, want %q", got, want)
 		}
@@ -670,8 +671,8 @@ func TestPromptSources(t *testing.T) {
 		teamTFile:        soloTeamBody,
 	})
 	m := member(t, build(t, f, teamT, ""), "solo")
-	if want := "A B\n"; m.Prompt != want {
-		t.Errorf("Prompt = %q, want %q", m.Prompt, want)
+	if want := "A B\n"; personaPrompt(t, m) != want {
+		t.Errorf("Prompt = %q, want %q", personaPrompt(t, m), want)
 	}
 	n := map[string]int{}
 	for _, s := range m.Sources {
@@ -716,7 +717,7 @@ func TestPromptRepeatedInclude(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := member(t, team, "solo").Prompt; got != tt.want {
+			if got := personaPrompt(t, member(t, team, "solo")); got != tt.want {
 				t.Errorf("Prompt = %q, want %q", got, tt.want)
 			}
 		})
@@ -743,8 +744,8 @@ func TestIncludeOnlyInPrompt(t *testing.T) {
 	if got := m.Persona["prompt"]; got != "A" {
 		t.Errorf("Persona prompt = %q, want %q", got, "A")
 	}
-	if m.Prompt != "A\n" {
-		t.Errorf("Prompt = %q, want %q", m.Prompt, "A\n")
+	if personaPrompt(t, m) != "A\n" {
+		t.Errorf("Prompt = %q, want %q", personaPrompt(t, m), "A\n")
 	}
 }
 
@@ -820,7 +821,7 @@ func TestVariables(t *testing.T) {
 		{"env", sub(t, m.Persona, "env")["ALL"], want},
 		{"workdir", m.Persona["workdir"], f.root + "/sub"},
 		{"Workdir", m.Workdir, f.root + "/sub"},
-		{"prompt", m.Prompt, want + "\n\nfragment " + want + "\n"},
+		{"prompt", personaPrompt(t, m), want + "\n\nfragment " + want + "\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -872,7 +873,7 @@ func TestLiteralBracesKept(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, nil)
 	team := build(t, f, "", with("{prompt_mode: replace, prompt: \"{{ .Foo }} {{Bar}}\"}"))
-	if got := member(t, team, lead).Prompt; got != "{{ .Foo }} {{Bar}}\n" {
+	if got := personaPrompt(t, member(t, team, lead)); got != "{{ .Foo }} {{Bar}}\n" {
 		t.Errorf("Prompt = %q", got)
 	}
 }
@@ -1152,7 +1153,7 @@ func TestPromptCRLFLayers(t *testing.T) {
 		soloPersona: "extends: " + claudeRef + "\nprompt_mode: replace\nprompt: \"A\\r\\n\"\n",
 		teamTFile:   "name: t\nmembers:\n  solo: {persona: x, with: {prompt: \"B\\r\\n\"}}\n",
 	})
-	if got, want := member(t, build(t, f, teamT, ""), "solo").Prompt, "A\n\nB\n"; got != want {
+	if got, want := personaPrompt(t, member(t, build(t, f, teamT, ""), "solo")), "A\n\nB\n"; got != want {
 		t.Errorf("Prompt = %q, want %q", got, want)
 	}
 }

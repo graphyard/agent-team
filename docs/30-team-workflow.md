@@ -3,7 +3,8 @@
 > **Status:** Partly implemented (S3).
 > Built: the work folder and its variable, the launch steps, the fragments
 > and the core personas of this page.
-> Not yet: the hand-over of briefs by message (S2).
+> Not yet: the hand-over of briefs by message: the hook and the deny filter
+> of [Messages between members](35-member-messages.md).
 
 This page describes how the members of a core team work together on a task:
 the lead delegates, the members share a work folder, and each task has its
@@ -434,11 +435,13 @@ user says so.
   1. Create the task folder and the worktrees, and write a brief for each
      member: the goal, the acceptance criteria, the limits and the
      worktrees.
-  2. Give each brief to its member, for example `developer` or `reviewer`.
-     Until members can send messages to each other, the lead tells the user
-     the path of each brief and the member it is for, and the user passes it
-     on. The deny
-     of `SendMessage` and `ListAgents` enforces this. *(Builder call.)*
+  2. Give each brief to its member, for example `developer` or `reviewer`,
+     as the generated section Hand-offs of the prompt says
+     ([Messages between members](35-member-messages.md#8-prompts)). In a
+     team with `messages`, the lead sends each member the path of its brief
+     by message. In a team without `messages`, the lead tells the user the
+     path of each brief and the member it is for, and the user passes it
+     on.
   3. Check each report against its brief. Give a new brief until
      no review has an open defect.
   4. Report to the user, and land the work only when the user asks. First

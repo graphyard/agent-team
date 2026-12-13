@@ -57,7 +57,7 @@ func TestSessionRemovesAndAddsMembers(t *testing.T) {
 			members: []string{developer, lead, "tester"},
 			check: func(t *testing.T, team *resolve.Team) {
 				t.Helper()
-				got := member(t, team, "tester").Prompt
+				got := personaPrompt(t, member(t, team, "tester"))
 				if !strings.HasSuffix(got, "You test the work of default.\n") {
 					t.Errorf("tester Prompt = %q", got)
 				}
@@ -511,8 +511,8 @@ func TestTeamWorkRootVariable(t *testing.T) {
 	if got := tools["allow"]; !reflect.DeepEqual(got, []any{rule}) {
 		t.Errorf("tools.allow = %v, want [%s]", got, rule)
 	}
-	if m.Prompt != "W: "+want+"\n" {
-		t.Errorf("Prompt = %q", m.Prompt)
+	if personaPrompt(t, m) != "W: "+want+"\n" {
+		t.Errorf("Prompt = %q", personaPrompt(t, m))
 	}
 	f.env.DataDir = ""
 	_, err := f.env.Team(coreTeam, "", vars())
