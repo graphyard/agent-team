@@ -147,6 +147,61 @@ folder, as the lead wrote them before the batch of questions:
 >     old-task scan already lists the folders; add "same ID" as a case.
 >   - **Destination:** core
 
+Notes 5 to 8 of the same section, as the lead wrote them after the batch
+of questions, during the light checks and fix rounds (rule `I-17`, Fix
+round 2). Cutoff: the section as it stood at the start of Fix round 2, with
+8 notes. Notes that the lead writes in this `log.md` later are only in
+the archive of the `-process` task. In note 7, the angle brackets of
+"&lt;brief path&gt;" are written as Markdown entities, so that the page
+shows the text of the lead.
+
+> - **Observation:** The decisions of the user went to the steward directly,
+>   not through the lead. Rule 8 says the lead brings the questions to the user
+>   and gives the decisions to the steward in its brief. The lead learned of
+>   the decisions only from the report, and cannot confirm them.
+>   - **Evidence:** `report-process-steward.md`, section "Decisions applied":
+>     "The user approved each recommendation and routed `I-15` and `I-16` to
+>     `project` (2026-12-13)." `brief-process-steward.md` had no decisions.
+>   - **Suggested change:** Either let the user answer the steward directly
+>     and drop that step from rule 8, or have the steward refuse decisions
+>     that are not in its brief.
+>   - **Destination:** project
+> - **Observation:** The `I-10` rule lets the lead run `find -delete` on a
+>   literal path without a question. Operating rule 1 forbids it on an
+>   interpolated path, and says "Anything else: ask." A persona rule cannot
+>   win over operating rule 1, so the two texts can be read to conflict.
+>   - **Evidence:** `.agent-team/personas/lead-trial.yaml` rule 8, "Probe
+>     folders", step c, on `d9d2996`; run record section 7, row `I-10`,
+>     "Ruling: `find -delete` on a literal absolute path does not break rule
+>     1".
+>   - **Suggested change:** The user rules on it. If the rule stays, say in
+>     rule 8 that the user's approval of `I-10` is the "ask" of rule 1.
+>   - **Destination:** project
+> - **Observation:** A hand-off stalled. I added "Fix round 1" to the end of
+>   the existing `brief-process-steward.md`. The user told me the fix was done,
+>   but the steward had not seen the new section: no commit, and the report
+>   was older than the section.
+>   - **Evidence:** `report-process-steward.md` changed at 02:10:06; "Fix
+>     round 1" added to the brief at 02:15:36; tip still `d9d2996` at 02:17.
+>   - **Suggested change:** Name each fix round in the hand-off message to the
+>     user ("read section Fix round N of &lt;brief path&gt;"), or put each fix round
+>     in a new file, for example `brief-<member>-fix-<n>.md`.
+>   - **Destination:** core
+> - **Observation:** Rule `I-17` has no cutoff. The lead of a `-process` task
+>   keeps writing notes in `log.md` until cleanup, after the steward wrote the
+>   run record, so each later note asks for one more fix round.
+>   - **Evidence:** the steward's report, "Open item for the lead": "The run
+>     record quotes only the first four notes [...] Tell me whether to add
+>     them in a new fix round."
+>   - **Suggested change:** Set a cutoff in `I-17`: the steward quotes the
+>     notes as they stand at the light check, and the archive of the
+>     `-process` task keeps the rest.
+>   - **Destination:** project
+
+Note 6 needs no new row: the user decided it in Fix round 1 (section 7,
+row `I-10`). Notes 5, 7 and 8 are register rows `I-22`, `I-23` and `I-24`
+(section 5).
+
 ### process-steward
 
 - **Observation:** I made the same slip as the lead of the `-process`
@@ -235,6 +290,17 @@ folder, as the lead wrote them before the batch of questions:
     destructive test as a literal, also in a `mktemp -d` folder. Register
     row `I-20` (a hook) is the kind of guard that would catch it.
   - **Destination:** project
+- **Observation:** The user gave me decisions directly, not through my
+  brief, and I acted on them. The lead could not confirm them, and the
+  light check needed a question to the user.
+  - **Evidence:** `log.md` of the `-process` task, note 5 of its section
+    "Process notes" (quoted above); the sections "Decisions applied" and
+    "I-10 and I-8" of `report-process-steward.md`.
+  - **Suggested change:** Register row `I-22`. When the user gives me a
+    decision outside my brief, I write it in my report with the words of
+    the user and the time, and ask the lead to copy it to the brief
+    before the light check.
+  - **Destination:** project
 
 ## 4. Analysis
 
@@ -282,6 +348,9 @@ folder, as the lead wrote them before the batch of questions:
 | I-17 | The steward quotes the process notes of the lead of its own `-process` task in section 3 of the run record, under a heading of its own. | project | process-steward, note 4 | Approve. Else the notes of each `-process` task are lost. This record does it once already. |
 | I-18 | When the user is asked to fix a P2 finding or an owner question in the task, the lead states the cost: new criteria, a new design or ADR, and new code. A fix that needs a new design, an ADR or a new `validate` refusal goes to a task of its own by default. | project | none (analysis, section 4) | Approve as a trial. This task grew from A1-A4 to A1-A72. 6 of 17 findings rows and 4 of 20 commits were about a check that did not land. No member note proposed it, because the notes are lost. |
 | I-19 | The lead writes the time with each status entry of `log.md`, and at the start the commit of the team build and the model of each member. | project | process-steward, note 5 | Approve. Two run records could not count the time from the first brief to the landing. |
+| I-22 | Set one path for a decision of the user to the steward. Option A: only through its brief; the steward writes a decision that it gets directly in its report, with the words of the user and the time, and acts on it only after the lead copies it to the brief. Option B: directly; rule 8 drops that step, and at the light check the lead asks the user to confirm section 7. | project | lead of the `-process` task, note 5; process-steward, note 10 (Fix round 2) | The user chooses A or B. I recommend A: rule 8 and design section 6.2 step 5 already say it, and item b of the light check needs decisions that the lead saw. In this run the lead had to ask the user to confirm section 7 (`log.md` of the `-process` task). |
+| I-23 | The lead names each fix round in the hand-off message to the user: the path of the brief and the heading "Fix round `<n>`". The other option of the note, a new file `brief-<member>-fix-<n>.md` for each fix round, is not in this row. | project | lead of the `-process` task, note 7 (destination `core`) | Approve as a trial. The suggested change is a rule of the process, so section 8.1 routes it to `project`. The lead wrote `core`. The delivery of hand-offs by an orchestrator is S2 work. Evidence: Fix round 1 stalled before any message about it reached the steward (lead note 7). The two messages that reached the steward named the section ("read the section \"Fix round 1\" [...] (items 1 to 5)", "read the section \"Fix round 2\""), and the steward did each round. |
+| I-24 | A cutoff for `I-17`: the steward quotes the notes of `log.md` of its own `-process` task as they stand when it starts its last round of work (the first commit, or the last fix round). Later notes stay only in the archive of the `-process` task. | project | lead of the `-process` task, note 8 | Approve. The note proposes the cutoff "at the light check". The light check comes after the commit of the steward, so the steward cannot quote notes that the lead writes then. The cutoff of Fix round 2 (the start of the round) works. |
 
 `I-8` and `I-10` stay `proposed`. This task again put probes in
 `probes-adversarial-reviewer/` of the task folder (`findings.md:19`), and
