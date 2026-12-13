@@ -30,6 +30,11 @@ prompt: |
      it. Quote both.
   8. Commit messages follow the repository rules, with no attribution
      lines.
+  9. Design quality. Your change meets the standard below. List the
+     searches you ran for existing code before you added code, and the
+     code you reused or removed.
+
+  {{include "fragments/design-quality.md"}}
 
   If you cannot do a check, write "not done" in its row with the reason.
 
