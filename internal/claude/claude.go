@@ -112,13 +112,15 @@ type Tools struct {
 // machines/<machine>/<member>; the Args name files below it. The allow and
 // deny lists are the persona lists joined with m.Allow and m.Deny, sorted,
 // without repeats. --name passes m.SessionName and is left out when it is
-// empty. When m.Recipients is not nil, the member can send messages: the
-// deny list loses SendMessage and gains ListAgents, settings.json gets
-// crossSessionInbound "accept" and a PreToolUse hook for SendMessage that
-// runs memberDir/claude/hooks/send-message.py with python3 -I, and Hook
-// holds that script, which allows a message only to a name of
-// m.Recipients. A nil m.Recipients leaves the deny list as it is and gives
-// no hook. MCP is the JSON of m.MCPServers. Env is m.Env, then the
+// empty. When m.Recipients has at least one name, the member can send
+// messages: the deny list loses SendMessage and gains ListAgents and
+// Edit(/<memberDir>/**), so that the member cannot change its own
+// settings or hook; settings.json gets crossSessionInbound "accept" and a
+// PreToolUse hook for SendMessage that runs
+// memberDir/claude/hooks/send-message.py with python3 -I and exits 2 when
+// python3 fails; and Hook holds that script, which allows a message only
+// to a name of m.Recipients. A nil or empty m.Recipients leaves the deny
+// list as it is and gives no hook. MCP is the JSON of m.MCPServers. Env is m.Env, then the
 // persona env, which wins over it, then m.CoreEnv, which wins over both,
 // then the variables that [resolve.FixedEnv] returns. Each
 // --plugin-dir names a plugin copy in the machine folder, the parent of
@@ -137,8 +139,8 @@ func Map(m *resolve.Member, memberDir string) (*Output, error) {
 	}
 	allow, deny, mode := sortedUnion(pv.allow, m.Allow), sortedUnion(pv.deny, m.Deny), pv.mode
 	var hook []byte
-	if m.Recipients != nil {
-		deny = messageDeny(deny)
+	if len(m.Recipients) > 0 {
+		deny = messageDeny(deny, memberDir)
 		hook = hookScript(m.SessionName, m.Recipients)
 	}
 	modelName, effort, fallback := pv.modelName, pv.effort, pv.fallback
@@ -208,7 +210,9 @@ func Map(m *resolve.Member, memberDir string) (*Output, error) {
 // settingsJSON returns the content of claude/settings.json: auto memory
 // and the built-in plugins off, and the permissions allow, mode and deny.
 // A hookPath that is not empty adds crossSessionInbound "accept" and a
-// PreToolUse hook for SendMessage that runs hookPath with python3 -I.
+// PreToolUse hook for SendMessage that runs hookPath with python3 -I. The
+// hook command exits 2 when python3 fails, such as when it is not on the
+// PATH, so that Claude Code blocks the call.
 func settingsJSON(allow, deny []string, mode, hookPath string) ([]byte, error) {
 	off := map[string]bool{}
 	for _, p := range builtinPlugins() {
@@ -225,9 +229,10 @@ func settingsJSON(allow, deny []string, mode, hookPath string) ([]byte, error) {
 	}
 	if hookPath != "" {
 		keys["crossSessionInbound"] = "accept"
+		command := "python3 -I " + herdr.ShellQuote(hookPath) + " || exit 2"
 		keys["hooks"] = map[string]any{"PreToolUse": []any{map[string]any{
 			"matcher": "SendMessage",
-			"hooks":   []any{map[string]any{"type": "command", "command": "python3 -I " + herdr.ShellQuote(hookPath)}},
+			"hooks":   []any{map[string]any{"type": "command", "command": command}},
 		}}}
 	}
 	settings, err := json.MarshalIndent(keys, "", "  ")
@@ -239,10 +244,12 @@ func settingsJSON(allow, deny []string, mode, hookPath string) ([]byte, error) {
 
 // messageDeny returns the deny list deny of a member that can send
 // messages: without SendMessage, which the send-message hook limits, and
-// with ListAgents, sorted.
-func messageDeny(deny []string) []string {
+// with ListAgents and an Edit rule for each file below memberDir, sorted.
+// The rule writes the absolute path memberDir with a leading "/", the form
+// of an absolute path in a Claude Code rule.
+func messageDeny(deny []string, memberDir string) []string {
 	deny = slices.DeleteFunc(deny, func(tool string) bool { return tool == "SendMessage" })
-	return sortedUnion(deny, []string{"ListAgents"})
+	return sortedUnion(deny, []string{"ListAgents", "Edit(/" + filepath.ToSlash(memberDir) + "/**)"})
 }
 
 // pluginCopies returns the source folder of each plugin of plugins by the

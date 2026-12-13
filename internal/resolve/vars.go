@@ -41,7 +41,8 @@ type Vars struct {
 // PlaceholderVars returns the variables of a resolution that writes no
 // session, as explain and validate do: the value of {{session.id}} and of
 // {{session.dir}} is the variable itself, so that the output shows the
-// placeholder. Safe for concurrent use.
+// placeholder. The run part of each session name is then the hash of the
+// literal text {{session.id}}. Safe for concurrent use.
 func PlaceholderVars() Vars {
 	return Vars{SessionID: "{{session.id}}", SessionDir: "{{session.dir}}"}
 }

@@ -240,7 +240,7 @@ func TestHandoffsHubAlone(t *testing.T) {
 		t.Errorf("Recipients = %#v, want nil", m.Recipients)
 	}
 	want := handoffsHeading + "\nYour Claude session is `t-lead-" + run("s1") +
-		"`. Your team has no other member.\n" + sendTool
+		"`. Your team has no other member.\n"
 	if got := handoffsSection(m); got != want {
 		t.Errorf("section = %q, want %q", got, want)
 	}

@@ -324,7 +324,7 @@ func leadPhrases() []string {
 		"Write literal paths in commands, not shell variables",
 		"This rule is about the `Edit` and `Write` tools\nand changes to code",
 		"The git and code search steps of the workflow are\nallowed",
-		"Hand each brief to its member as the section Hand-offs says.",
+		"Hand each brief to its member, for example `developer` or `reviewer`,\n   as the section Hand-offs says.",
 	}
 }
 
@@ -346,7 +346,7 @@ func TestCorePromptText(t *testing.T) {
 			"lead", personaText(t, leadPersona),
 			[]string{"1", "2", "3", "4", "5"},
 			leadPhrases(),
-			[]string{"The user gives it to that member"},
+			[]string{"The user gives it to that member", "Give each brief to its member"},
 		},
 		{
 			"reviewer", personaText(t, reviewPersona), nil,

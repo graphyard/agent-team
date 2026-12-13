@@ -661,6 +661,30 @@ func TestTeamMessagesHubError(t *testing.T) {
 	}
 }
 
+// The Error method of HubError accepts a nil receiver and a zero value.
+func TestHubErrorNil(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		err  *resolve.HubError
+		want string
+	}{
+		{"nil", nil, "bad messages hub"},
+		{"zero", &resolve.HubError{}, "team : messages: no hub"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := tt.err.Error(); got != tt.want {
+				t.Errorf("Error() = %q, want %q", got, tt.want)
+			}
+			if !errors.Is(tt.err, resolve.ErrHub) {
+				t.Errorf("%#v does not match ErrHub", tt.err)
+			}
+		})
+	}
+}
+
 func TestCoreTeamHasHub(t *testing.T) {
 	t.Parallel()
 	team := build(t, newFixture(t, nil), defaultTeam, "")

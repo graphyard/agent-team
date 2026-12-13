@@ -287,7 +287,8 @@ var ErrHub = errors.New("bad messages hub")
 
 // HubError is the error when the messages key of the team Team has no hub
 // (Hub is empty), or has a hub that is not a member of the team. It matches
-// [ErrHub]. A *HubError is safe for concurrent reads.
+// [ErrHub]. The zero value reports a team with an empty reference and no
+// hub. A *HubError is safe for concurrent reads.
 type HubError struct {
 	// Team is the reference of the team.
 	Team string
@@ -297,8 +298,11 @@ type HubError struct {
 }
 
 // Error returns "team <ref>: messages: no hub" or "team <ref>: messages:
-// hub <name> is not a member".
+// hub <name> is not a member". A nil e returns the text of [ErrHub].
 func (e *HubError) Error() string {
+	if e == nil {
+		return ErrHub.Error()
+	}
 	if e.Hub == "" {
 		return fmt.Sprintf("team %s: messages: no hub", e.Team)
 	}

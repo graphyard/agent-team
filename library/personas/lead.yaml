@@ -39,8 +39,8 @@ prompt: |
      acceptance criteria, the limits and the paths of the worktrees. In each
      brief for a member on the `developer` persona,
      tell it to commit its work on `task/<task id>`.
-  2. Give each brief to its member, for example `developer` or `reviewer`.
-     Hand each brief to its member as the section Hand-offs says.
+  2. Hand each brief to its member, for example `developer` or `reviewer`,
+     as the section Hand-offs says.
   3. Read each report and compare it with its brief. If a report does not
      meet its brief, or a review, `review-<member>.md`, has an open defect,
      write a new brief. Do this until no review has an open defect.
