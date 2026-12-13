@@ -131,14 +131,19 @@ func Map(m *resolve.Member, p Paths) (*Output, error) {
 	if err != nil {
 		return nil, err
 	}
-	allow, deny, mode := sortedUnion(pv.allow, m.Allow), sortedUnion(pv.deny, m.Deny), pv.mode
+	allow, deny, mode := sortedUnion(pv.allow, m.Allow), slices.Concat(pv.deny, m.Deny), pv.mode
+	cdir := filepath.Join(p.MemberDir, "claude")
 	var hook []byte
+	hookPath := ""
 	if m.HasRecipients() {
-		deny = messageDeny(deny, p)
+		deny = slices.DeleteFunc(deny, func(tool string) bool { return tool == toolSendMessage })
+		deny = append(deny, messageRules(p)...)
 		hook = hookScript(m.SessionName, m.Recipients)
+		hookPath = filepath.Join(cdir, filepath.FromSlash(HookFile))
 	} else {
-		deny = sortedUnion(deny, []string{toolListAgents, toolSendMessage})
+		deny = append(deny, toolSendMessage)
 	}
+	deny = sortedUnion(deny, []string{toolListAgents})
 	modelName, effort, fallback := pv.modelName, pv.effort, pv.fallback
 	addDirs, budget, hasBudget, env := pv.addDirs, pv.budget, pv.hasBudget, pv.env
 
@@ -147,7 +152,6 @@ func Map(m *resolve.Member, p Paths) (*Output, error) {
 		return nil, err
 	}
 
-	cdir := filepath.Join(p.MemberDir, "claude")
 	var args []string
 	flag := func(name, value string) {
 		if value != "" {
@@ -176,10 +180,6 @@ func Map(m *resolve.Member, p Paths) (*Output, error) {
 		flag("--max-budget-usd", strconv.FormatFloat(budget, 'f', -1, bitSize))
 	}
 
-	hookPath := ""
-	if hook != nil {
-		hookPath = filepath.Join(cdir, filepath.FromSlash(HookFile))
-	}
 	settings, err := settingsJSON(allow, deny, mode, hookPath)
 	if err != nil {
 		return nil, err
@@ -238,23 +238,21 @@ func settingsJSON(allow, deny []string, mode, hookPath string) ([]byte, error) {
 	return append(settings, '\n'), nil
 }
 
-// messageDeny returns the deny list deny of a member that can send
-// messages: without SendMessage, which the send-message hook limits, and
-// with ListAgents, an Edit rule for each file of the session folder
-// p.SessionDir and an Edit rule for each Claude settings file of p.Root and
-// of the worktrees of p.WorkRoot, sorted. A rule writes an absolute path
-// with a leading "/", the form of an absolute path in a Claude Code rule.
-// An empty p.Root or p.WorkRoot gives no settings rule for it.
-func messageDeny(deny []string, p Paths) []string {
-	deny = slices.DeleteFunc(deny, func(tool string) bool { return tool == toolSendMessage })
-	rules := []string{toolListAgents, editRule(p.SessionDir, "**")}
+// messageRules returns the deny rules that a member that can send messages
+// gains besides ListAgents: an Edit rule for each file of the session folder
+// p.SessionDir, and an Edit rule for each Claude settings file of p.Root and
+// of the worktrees of p.WorkRoot, as [Paths] describes. A rule writes an
+// absolute path with a leading "/", the form of an absolute path in a Claude
+// Code rule.
+func messageRules(p Paths) []string {
+	rules := []string{editRule(p.SessionDir, "**")}
 	if p.Root != "" {
 		rules = append(rules, settingsRules(p.Root)...)
 	}
 	if p.WorkRoot != "" {
 		rules = append(rules, settingsRules(filepath.Join(p.WorkRoot, "*", "worktrees", "*"))...)
 	}
-	return sortedUnion(deny, rules)
+	return rules
 }
 
 // settingsRules returns the Edit rules for the Claude settings files

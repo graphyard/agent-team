@@ -194,7 +194,7 @@ func checkHandoffs(t *testing.T, m *resolve.Member, session string, recipients [
 	if !slices.Equal(m.Recipients, recipients) || (recipients == nil) != (m.Recipients == nil) {
 		t.Errorf("%s: Recipients = %#v, want %#v", m.Name, m.Recipients, recipients)
 	}
-	if got := handoffsSection(m); got != section {
+	if got := handoffsSection(t, m); got != section {
 		t.Errorf("%s: section = %q, want %q", m.Name, got, section)
 	}
 	for _, p := range phrases {
@@ -205,10 +205,10 @@ func checkHandoffs(t *testing.T, m *resolve.Member, session string, recipients [
 }
 
 // handoffsSection returns the section Hand-offs after the persona text of
-// the prompt of m, or the heading alone when the prompt has none.
-func handoffsSection(m *resolve.Member) string {
-	_, section, _ := strings.Cut(m.Prompt, "\n\n"+handoffsHeading)
-	return handoffsHeading + section
+// the prompt of m, as personaPrompt splits it.
+func handoffsSection(t *testing.T, m *resolve.Member) string {
+	t.Helper()
+	return strings.TrimPrefix(m.Prompt, personaPrompt(t, m)+"\n")
 }
 
 // A member whose persona has no prompt text gets only the section
@@ -240,7 +240,7 @@ func TestHandoffsHubAlone(t *testing.T) {
 	}
 	want := handoffsHeading + "\nYour Claude session is `t-lead-" + run("s1") +
 		"`. Your team has no other member.\n"
-	if got := handoffsSection(m); got != want {
+	if got := handoffsSection(t, m); got != want {
 		t.Errorf("section = %q, want %q", got, want)
 	}
 }
