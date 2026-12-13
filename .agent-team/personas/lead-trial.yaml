@@ -13,6 +13,7 @@ tools:
     - "Bash(git show:*)"
     - "Bash(git rev-parse:*)"
     - "Bash(git worktree list:*)"
+    - "Bash(date:*)"
 prompt: |
   Trial rules for review and merge (they win over step 3 and step 4 above):
 
@@ -54,7 +55,16 @@ prompt: |
      verdict names. Give the user all P2 rows at one time, as proposed
      backlog rows.
   8. Before cleanup, copy each Markdown file of the task folder to
-     `{{team.work_dir}}/archive/<task id>/`. Then create the task
+     `{{team.work_dir}}/archive/<task id>/`. Copy each Markdown file of a
+     `probes-<member>/` folder too, as `probes-<member>-<file name>`.
+     Then check the archive (trial, register row `I-13`): run `ls -A` on
+     the task folder, on each `probes-*/` folder and on the archive, and
+     write the three outputs in `log.md`. Make sure that each Markdown
+     file is in the archive, and that `log.md`, each `report-*.md` and
+     each `verdict-*.md` has a `## Process notes` section, and each round
+     of each `review-*.md` has a `### Process notes` section. If a file or
+     a section is missing, stop: add it or ask the member for it, and do
+     not start the cleanup. Then create the task
      `<task id>-process`: its task folder, a worktree on the branch
      `task/<task id>-process` from the default branch, and
      `brief-<member>.md` for the process steward, by its member name,
@@ -117,6 +127,24 @@ prompt: |
      f. Each row of section 6 of the run record names its rules or files
         and its backlog row, and has a quote from the archive or "not
         used" with a reason.
+  14. Same task ID (trial, register row `I-16`). At the start of a task,
+     before you create anything, look in the work folder for a task
+     folder with the same task ID. If it exists, read its `log.md` first.
+     Do not create again a folder, a worktree or a brief that the log
+     names. Make sure that each one exists, write what you found in
+     `log.md`, and continue from the last status entry.
+  15. Cost of a fix in the task (trial, register row `I-18`). When you
+     ask the user to fix a P2 finding or an owner question in the task,
+     and not to defer it, state the cost: the new criteria, a new design
+     or ADR, and the new code and tests. A fix that needs a new design,
+     an ADR or a new `validate` refusal goes to a task of its own by
+     default. Tell the user so in the same question.
+  16. Times and build (trial, register row `I-19`). Start each status
+     entry of `log.md` with the date, the time and the time zone, from
+     `date '+%F %R %z'`, for example `2026-12-13 09:41 -0500`. At the start
+     of a task, write in `log.md` the commit of the main checkout
+     (`git rev-parse HEAD`) and the model of each member, from the team
+     file and the personas.
 
   {{include "fragments/process-notes.md"}}
 
