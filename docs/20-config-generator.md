@@ -757,6 +757,7 @@ Rules:
       claude/settings.json
       claude/mcp.json
       claude/system-prompt.md
+      claude/hooks/send-message.py          # only in a team with messages
 ```
 
 The members of a machine share one copy of each plugin folder. `<name>` is
@@ -788,7 +789,8 @@ no format change. In the first version it is always `local`.
 | `add_dirs` | `--add-dir` |
 | `budget_usd` | `--max-budget-usd` |
 | isolation | `--setting-sources project,local`, `--settings claude/settings.json` with `autoMemoryEnabled: false` and each Claude Code built-in plugin off in `enabledPlugins` |
-| instance name | `--name <member>` |
+| instance name | `--name <team>-<member>-<run>`, the session name of the member ([Messages between members](35-member-messages.md#5-names)) |
+| team `messages` ([Messages between members](35-member-messages.md#7-generated-output)) | for each member that can send a message: `claude/hooks/send-message.py`; in `settings.json`, `crossSessionInbound: "accept"` and a `hooks.PreToolUse` entry with the matcher `SendMessage` and the command `python3 -I '<absolute path of the hook>'`; the deny list without `SendMessage` and with `ListAgents` |
 
 **Behaviors always set explicitly** (never inherited) *(builder-check call)*:
 model and effort, permission mode, allowed and denied tools, MCP servers

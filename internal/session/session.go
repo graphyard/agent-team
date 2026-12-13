@@ -308,17 +308,23 @@ func (w *writer) member(team *resolve.Team, m *resolve.Member, core string) (mem
 	}
 	hashes := map[string]string{}
 	cdir := filepath.Join(rel, "claude")
-	for _, f := range []struct {
+	type file struct {
 		path string
 		data []byte
 		perm fs.FileMode
-	}{
+	}
+	files := []file{
 		{filepath.Join(rel, "launch"), launch, launchPerm},
 		{filepath.Join(cdir, "settings.json"), out.Settings, filePerm},
 		{filepath.Join(cdir, "mcp.json"), out.MCP, filePerm},
 		{filepath.Join(cdir, "system-prompt.md"), out.SystemPrompt, filePerm},
 		{filepath.Join(core, "templates", m.Name+".md"), tmpl, filePerm},
-	} {
+	}
+	if out.Hook != nil {
+		// python3 -I runs the hook, so it needs no execute bit.
+		files = append(files, file{filepath.Join(cdir, filepath.FromSlash(claude.HookFile)), out.Hook, filePerm})
+	}
+	for _, f := range files {
 		err = w.record(hashes, f.path, f.data, f.perm)
 		if err != nil {
 			return memberOutput{}, err

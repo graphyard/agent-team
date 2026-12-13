@@ -1,0 +1,287 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package claude_test
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/graphyard/agent-team/internal/claude"
+	"github.com/graphyard/agent-team/internal/resolve"
+)
+
+const (
+	allow     = "allow"
+	deny      = "deny"
+	toolSend  = "SendMessage"
+	toolList  = "ListAgents"
+	developer = "t-developer-RUN"
+	leadName  = "t-lead-RUN"
+	memberA   = "t-a-RUN"
+	memberB   = "t-b-RUN"
+)
+
+// hookEntry is one entry of hooks.PreToolUse in settings.json.
+type hookEntry struct {
+	Matcher string              `json:"matcher"`
+	Hooks   []map[string]string `json:"hooks"`
+}
+
+// permissions holds the deny list of settings.json.
+type permissions struct {
+	Deny []string `json:"deny"`
+}
+
+// messageSettings holds the keys of settings.json that messages change.
+type messageSettings struct {
+	CrossSessionInbound *string                `json:"crossSessionInbound"` //nolint:tagliatelle // Claude's key.
+	Hooks               map[string][]hookEntry `json:"hooks"`
+	Permissions         permissions            `json:"permissions"`
+}
+
+// readSettings decodes the settings.json data and fails t on an error.
+func readSettings(t *testing.T, data []byte) messageSettings {
+	t.Helper()
+	var s messageSettings
+	err := json.Unmarshal(data, &s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// hookCommand returns the command of the one SendMessage hook of s, or ""
+// when s does not have exactly one such hook.
+func hookCommand(s messageSettings) string {
+	pre := s.Hooks["PreToolUse"]
+	if len(s.Hooks) != 1 || len(pre) != 1 || pre[0].Matcher != toolSend || len(pre[0].Hooks) != 1 ||
+		pre[0].Hooks[0]["type"] != "command" {
+		return ""
+	}
+	return pre[0].Hooks[0]["command"]
+}
+
+// runHook runs cmd with stdin and returns the hookSpecificOutput of its
+// decision. It fails t when the command exits with a status other than 0
+// or prints no PreToolUse decision.
+func runHook(t *testing.T, cmd *exec.Cmd, stdin string) map[string]string {
+	t.Helper()
+	cmd.Stdin = strings.NewReader(stdin)
+	stdout, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("hook with input %q: %v", stdin, err)
+	}
+	var d map[string]map[string]string
+	err = json.Unmarshal(stdout, &d)
+	if err != nil {
+		t.Fatalf("hook with input %q printed %q: %v", stdin, stdout, err)
+	}
+	out := d["hookSpecificOutput"]
+	if out["hookEventName"] != "PreToolUse" {
+		t.Errorf("hook with input %q printed %q", stdin, stdout)
+	}
+	return out
+}
+
+// python returns the path of python3. It fails t when python3 is missing.
+func python(t *testing.T) string {
+	t.Helper()
+	p, err := exec.LookPath("python3")
+	if err != nil {
+		t.Fatalf("the hook needs python3: %v", err)
+	}
+	return p
+}
+
+// writeHook writes the hook of member with recipients to a temporary file
+// and returns its path.
+func writeHook(t *testing.T, member string, recipients []string) string {
+	t.Helper()
+	script := filepath.Join(t.TempDir(), "send-message.py")
+	err := os.WriteFile(script, claude.SendMessageHook(member, recipients), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return script
+}
+
+// sendInput returns the hook input of a SendMessage call with the values
+// to and recipient, each as JSON.
+func sendInput(to, recipient string) string {
+	return `{"tool_input": {"to": ` + to + `, "recipient": ` + recipient + `}}`
+}
+
+func TestHookScript(t *testing.T) {
+	t.Parallel()
+	const reason = developer + " can send messages only to " + leadName
+	script := writeHook(t, developer, []string{leadName})
+	py := python(t)
+	const lead, reviewer = `"` + leadName + `"`, `"t-reviewer-RUN"`
+	cases := []struct {
+		name, stdin, want string
+	}{
+		{"recipient in list", sendInput(lead, lead), allow},
+		{"recipient not in list", sendInput(reviewer, reviewer), deny},
+		{"shared name identifier", sendInput(`"t-lead-RUN [a1b2]"`, `"t-lead-RUN [a1b2]"`), deny},
+		{"own name", sendInput(`"`+developer+`"`, `"`+developer+`"`), deny},
+		{"empty input", "", deny},
+		{"not json", "not json", deny},
+		{"empty object", "{}", deny},
+		{"json list", "[]", deny},
+		{"tool input not an object", `{"tool_input": "t-lead-RUN"}`, deny},
+		{"number recipient", sendInput("3", "3"), deny},
+		{"number recipient key", sendInput(lead, "3"), deny},
+		{"list recipient", sendInput("["+lead+"]", "["+lead+"]"), deny},
+		{"keys differ", sendInput(lead, reviewer), deny},
+		{"keys differ other way", sendInput(reviewer, lead), deny},
+		{"only to", `{"tool_input": {"to": "t-lead-RUN"}}`, deny},
+		{"only recipient", `{"tool_input": {"recipient": "t-lead-RUN"}}`, deny},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			cmd := exec.CommandContext(t.Context(), py, "-I", script) //nolint:gosec // G204: python3 on the test hook
+			got := runHook(t, cmd, c.stdin)
+			if got["permissionDecision"] != c.want {
+				t.Errorf("decision = %q, want %q", got["permissionDecision"], c.want)
+			}
+			if c.want == deny && got["permissionDecisionReason"] != reason {
+				t.Errorf("reason = %q, want %q", got["permissionDecisionReason"], reason)
+			}
+		})
+	}
+}
+
+func TestHookScriptRecipients(t *testing.T) {
+	t.Parallel()
+	script := writeHook(t, leadName, []string{memberA, memberB})
+	py := python(t)
+	for _, c := range []struct{ to, want string }{{memberA, allow}, {memberB, allow}, {"t-c-RUN", deny}} {
+		t.Run(c.to, func(t *testing.T) {
+			t.Parallel()
+			to := `"` + c.to + `"`
+			cmd := exec.CommandContext(t.Context(), py, "-I", script) //nolint:gosec // G204: python3 on the test hook
+			got := runHook(t, cmd, sendInput(to, to))
+			if got["permissionDecision"] != c.want {
+				t.Errorf("decision = %q, want %q", got["permissionDecision"], c.want)
+			}
+			const reason = leadName + " can send messages only to t-a-RUN, t-b-RUN"
+			if c.want == deny && got["permissionDecisionReason"] != reason {
+				t.Errorf("reason = %q, want %q", got["permissionDecisionReason"], reason)
+			}
+		})
+	}
+}
+
+func TestMapMessages(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name       string
+		deny       []any
+		recipients []string
+		wantDeny   []string
+	}{
+		{"persona denies send", []any{toolSend, toolFetch}, []string{leadName}, []string{toolList, toolFetch}},
+		{"persona denies both", []any{toolList, toolSend}, []string{leadName}, []string{toolList}},
+		{"persona denies neither", []any{}, []string{memberA, memberB}, []string{toolList}},
+		{"no recipients", []any{toolSend, toolFetch}, nil, []string{toolSend, toolFetch}},
+		{"no recipients, no deny", []any{}, nil, []string{}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			m := full()
+			m.SessionName = developer
+			m.Recipients = c.recipients
+			m.Persona["tools"] = map[string]any{deny: c.deny}
+			out, err := claude.Map(m, dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkMessageArgs(t, out.Args, c.wantDeny)
+			if !slices.Equal(out.Effective.Tools.Deny, c.wantDeny) {
+				t.Errorf("effective deny = %q, want %q", out.Effective.Tools.Deny, c.wantDeny)
+			}
+			checkMessageSettings(t, out, c.recipients, c.wantDeny)
+		})
+	}
+}
+
+// checkMessageArgs checks that args pass --name t-developer-RUN and the
+// deny list wantDeny.
+func checkMessageArgs(t *testing.T, args, wantDeny []string) {
+	t.Helper()
+	if i := slices.Index(args, "--name"); i < 0 || args[i+1] != developer {
+		t.Errorf("args = %q, want --name %s", args, developer)
+	}
+	got := ""
+	if i := slices.Index(args, "--disallowed-tools"); i >= 0 {
+		got = args[i+1]
+	}
+	if got != strings.Join(wantDeny, ",") {
+		t.Errorf("--disallowed-tools = %q, want %q", got, wantDeny)
+	}
+}
+
+// checkMessageSettings checks the settings.json and the hook of out: with
+// recipients, the inbound setting, the hook entry and the script; with nil
+// recipients, none of them. The settings deny list must be wantDeny.
+func checkMessageSettings(t *testing.T, out *claude.Output, recipients, wantDeny []string) {
+	t.Helper()
+	s := readSettings(t, out.Settings)
+	if !slices.Equal(s.Permissions.Deny, wantDeny) {
+		t.Errorf("settings deny = %q, want %q", s.Permissions.Deny, wantDeny)
+	}
+	if recipients == nil {
+		if s.CrossSessionInbound != nil || s.Hooks != nil || out.Hook != nil {
+			t.Errorf("no recipients: settings %s, hook %q", out.Settings, out.Hook)
+		}
+		return
+	}
+	if s.CrossSessionInbound == nil || *s.CrossSessionInbound != "accept" {
+		t.Errorf("crossSessionInbound = %v", s.CrossSessionInbound)
+	}
+	const want = "python3 -I '" + dir + "/claude/hooks/send-message.py'"
+	if got := hookCommand(s); got != want {
+		t.Errorf("hook command = %q, want %q in %s", got, want, out.Settings)
+	}
+	if out.Hook == nil {
+		t.Error("hook script is nil")
+	}
+}
+
+// TestHookCommandQuoting runs the settings command of a member whose folder
+// has a space and a single quote with sh -c, as Claude Code runs a hook.
+func TestHookCommandQuoting(t *testing.T) {
+	t.Parallel()
+	memberDir := filepath.Join(t.TempDir(), "it's a dir", "dev")
+	m := &resolve.Member{
+		Name: "dev", SessionName: developer, Recipients: []string{leadName},
+		Persona: map[string]any{keyModel: map[string]any{keyName: modelOpus, keyEffort: effHigh}, keyMode: "auto"},
+	}
+	out, err := claude.Map(m, memberDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(memberDir, "claude", "hooks", "send-message.py")
+	err = os.MkdirAll(filepath.Dir(path), 0o750)
+	if err == nil {
+		err = os.WriteFile(path, out.Hook, 0o600)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := hookCommand(readSettings(t, out.Settings))
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", command) //nolint:gosec // G204: the generated hook command
+	cmd.Env = []string{"PATH=" + filepath.Dir(python(t)) + ":/usr/bin:/bin"}
+	got := runHook(t, cmd, sendInput(`"`+leadName+`"`, `"`+leadName+`"`))
+	if got["permissionDecision"] != allow {
+		t.Errorf("command %q: decision %v", command, got)
+	}
+}

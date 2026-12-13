@@ -1,5 +1,6 @@
 {
   "autoMemoryEnabled": false,
+  "crossSessionInbound": "accept",
   "enabledPlugins": {
     "cc-plugin-agents-md@builtin": false,
     "cc-plugin-easel@builtin": false,
@@ -7,6 +8,19 @@
     "cc-plugin-privacy@builtin": false,
     "cc-plugin-telemetry@builtin": false,
     "cc-plugin-verbs@builtin": false
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "python3 -I '$ROOT/.agent-team/sessions/golden/machines/local/reviewer/claude/hooks/send-message.py'",
+            "type": "command"
+          }
+        ],
+        "matcher": "SendMessage"
+      }
+    ]
   },
   "permissions": {
     "allow": [
@@ -26,8 +40,7 @@
     "defaultMode": "manual",
     "deny": [
       "Agent",
-      "ListAgents",
-      "SendMessage"
+      "ListAgents"
     ]
   }
 }
