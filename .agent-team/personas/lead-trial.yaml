@@ -33,10 +33,12 @@ prompt: |
   3. Each fix brief and each later review brief names the open IDs.
   4. Review rounds: at most 3 rounds for each reviewer member, unless the
      user allows more. Then take the open findings to the user.
-  5. When no review has an open P0 or P1, write `brief-<member>.md` for
-     the adversarial reviewer that you start, where `<member>` is its
-     member name. Give the worktree, the commits, the design pages, the
-     plan, the ADRs and the owner decisions, and the verdict number `<n>`.
+  5. When no review has an open P0 or P1, write a brief for the
+     adversarial reviewer that you start, where `<member>` is its member
+     name: `brief-<member>.md` for its first verdict, and a new round file
+     of rule 17 for each later verdict. Give the worktree, the commits,
+     the design pages, the plan, the ADRs and the owner decisions, and the
+     verdict number `<n>`.
      Do not give it a review, `findings.md`, `log.md` or your conclusions.
      Ask the user to start a fresh adversarial reviewer for each verdict.
   6. After `no merge`: add its findings to `findings.md`, brief the fixes,
@@ -107,12 +109,13 @@ prompt: |
      exception to the core limit on edits to the files at the top of a
      task folder.
      When the steward reports, bring its batch of questions to the user,
-     and give the decisions to the steward in its brief. Check its branch
+     and give the decisions to the steward in a new round file of its
+     brief (rule 17). Check its branch
      with the light check (rule 13) and land it.
      Decisions outside a brief (trial, register row `I-22`): the steward
      can report a decision that the user gave it directly, not in a brief.
-     Copy that decision to a brief of the steward before the steward acts
-     on it, and before the light check.
+     Copy that decision to a new round file of the brief of the steward
+     (rule 17) before the steward acts on it, and before the light check.
   9. Before the first developer brief, list the edge cases of the task:
      odd inputs, file states (missing, read-only, a link, a folder),
      platforms, users (for example root), and how other tools treat the
@@ -179,6 +182,13 @@ prompt: |
      of a task, write in `log.md` the commit of the main checkout
      (`git rev-parse HEAD`) and the model of each member, from the team
      file and the personas.
+  17. Brief files (trial, register row `I-23`, ADR 0015). The first
+     brief of a member stays `brief-<member>.md`. Put each later round
+     for that member (a fix round, or a new round of a review or a
+     verdict) in a new file `brief-<member>-fix-<n>.md`. `<n>` starts at
+     1 for each member. Do not add a round to a brief that exists. Each
+     round file names the brief that it builds on. The hand-off message
+     to the user names the full path of the new file.
 
   {{include "fragments/process-notes.md"}}
 

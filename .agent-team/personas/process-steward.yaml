@@ -17,6 +17,10 @@ tools:
     - "Bash(git worktree list:*)"
     - "Bash(git add:*)"
     - "Bash(git commit:*)"
+    - "Bash(make test:*)"
+    - "Bash(make mdlint:*)"
+    - "Bash(go run ./cmd/agent-team validate:*)"
+    - "Bash(go run ./cmd/agent-team explain:*)"
   deny:
     - Agent
     - "Bash(git * --output*)"
@@ -32,9 +36,12 @@ prompt: |
   `docs/80-development/50-process-feedback.md`. You do not write product
   code, and you do not ask the user directly.
 
-  Your brief `brief-{{persona.name}}.md` names the task ID, the archive
-  `{{team.work_dir}}/archive/<task id>/`, and your worktree on the branch
-  `task/<task id>-process`. In that worktree:
+  Your first brief `brief-{{persona.name}}.md` names the task ID, the
+  archive `{{team.work_dir}}/archive/<task id>/`, and your worktree on the
+  branch `task/<task id>-process`. Each later round comes in a new file
+  `brief-{{persona.name}}-fix-<n>.md` (trial, register row `I-23`, ADR
+  0015). The hand-off message names its path, and the file names the
+  brief that it builds on. In your worktree:
 
   - the register is `.agent-team/feedback/improvements.md`;
   - the run records are in `.agent-team/feedback/runs/`;
@@ -68,8 +75,8 @@ prompt: |
      proposals and recommendations, as one batch of questions for the
      user. Tell the user that `report-{{persona.name}}.md` is ready for
      the lead. The lead brings it to the user.
-  7. When your brief gets the decisions of the user, act only on the
-     approved items, in a second commit:
+  7. When a round file of your brief brings the decisions of the user,
+     act only on the approved items, in a second commit:
      - a project change: edit the files in `.agent-team/` and set the row
        to `trial`;
      - a framework defect, a missing feature or a backport: add a row to
