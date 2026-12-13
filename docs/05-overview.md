@@ -1,8 +1,11 @@
 # Overview
 
-> **Status:** Partly implemented (S1).
-> Built: the configuration generator.
-> Not yet: the orchestrator and message broker, the personas and workflows.
+> **Status:** Partly implemented (S1, S3).
+> Built: the configuration generator. Of the personas and workflows, the
+> [team workflow](30-team-workflow.md) and the
+> [messages between members](35-member-messages.md).
+> Not yet: the orchestrator and message broker, the other personas and
+> workflows.
 
 ## What agent-team is
 

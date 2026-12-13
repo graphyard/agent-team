@@ -143,6 +143,35 @@ Checked live on 2026-12-13 with Claude Code 2.1.346 and git 2.53.0, with
 - A teammate of an agent team was not checked: headless Claude Code
   2.1.346 has no tool that starts one.
 
+Checked live on 2026-12-13 with Claude Code 2.1.346 and git 2.53.0, with
+`claude -p`, `Bash(git log:*)`, `Bash(git show:*)` and `Bash(git diff:*)`
+allowed and `Bash(git * --output*)` denied, for the other ways that these
+commands write a file or run code:
+
+- In the `manual` mode, Claude Code asks before each redirection of a
+  command to a file (`>`, `>>`, `1>`, `2>`, `&>`, `>|`, `| tee <file>`).
+  The allow rule does not cover the redirection. `> /dev/null` runs with
+  no question.
+- In the `auto` mode, each of these redirections runs and writes the
+  file. A `Bash(...)` deny rule cannot match a redirection: Claude Code
+  takes the redirection off the command before it matches `Bash` rules.
+  Claude Code checks the target of a redirection, and the file of `tee`,
+  against the `Edit` deny rules: an `Edit(//<path>)` deny rule refuses a
+  redirection to the path that it names.
+- In the `manual` mode, Claude Code asks before each env prefix
+  (`VAR=... git ...`, `env VAR=... git ...`, `export VAR=...; git ...`),
+  each `git -c <key>=<value>` and each `git --config-env` form. In the
+  `auto` mode, each of these forms runs. `GIT_EXTERNAL_DIFF=<program>`,
+  `GIT_CONFIG_COUNT` with `GIT_CONFIG_KEY_0` and `GIT_CONFIG_VALUE_0`,
+  `git -c diff.external=<program>` and `git -c core.fsmonitor=<program>`
+  run the program.
+- In both modes, when the `.git/config` of the repository sets
+  `diff.external`, a plain `git diff` and `git log -p --ext-diff` run that
+  program with no question.
+- The pager forms (`GIT_PAGER`, `PAGER`, `git -c core.pager`, `git -p`)
+  run nothing: the `Bash` tool has no terminal, so git starts no pager.
+  An interactive session was not checked.
+
 The live check of section 9 confirms the facts that the code depends on
 before the code depends on them.
 
@@ -194,6 +223,9 @@ messages:
   matches `ErrHub`. The error names the hub and the file that last set
   `hub` (the team file, a project patch or the session file), for
   example `project:teams/t.yaml: messages: hub nobody is not a member`.
+  When a later layer removed the hub member with `<name>: null`, the
+  error also names that layer (`Removed`), for example
+  `core:teams/default.yaml: messages: hub lead is not a member (removed by project:teams/default.yaml)`.
   When no layer sets `hub`, the error names the file that set `messages`,
   for example `project:teams/t.yaml: messages: no hub`.
 - The core team `default` sets `messages: {hub: lead}`.
@@ -282,9 +314,26 @@ Limits of the hook:
   Code. Each other way that a member runs code can change the files of
   the session folder and the settings files: a `Bash` command, a git hook,
   a hook script of the project, or the cache that an MCP server runs from
-  ([backlog](80-development/40-backlog.md)). The read-only git commands
-  that each core member allows cannot write a file: each core persona
-  denies `Bash(git * --output*)` (section 4, [team workflow](30-team-workflow.md#7-personas)).
+  ([backlog](80-development/40-backlog.md)).
+- The read-only git commands that each core member allows are held so
+  (section 4):
+  - Each core persona denies `Bash(git * --output*)`
+    ([team workflow](30-team-workflow.md#7-personas)), so `--output`
+    writes no file in either mode.
+  - In the `manual` mode, Claude Code asks before a redirection to a file
+    and before an env prefix, `git -c`, `--config-env` or `export` form.
+  - In the `auto` mode, these forms run. The `Edit` rules still refuse a
+    redirection (`>`, `>>`, `tee`) to the session folder and to the
+    settings files, because Claude Code checks the target of a redirection
+    against the `Edit` deny rules. No `Bash(...)` rule can match a
+    redirection.
+  - In the `auto` mode, a git env prefix such as `GIT_EXTERNAL_DIFF`, and
+    `git -c diff.external=...` or `git -c core.fsmonitor=...`, run code. In
+    both modes, a plain `git diff` runs the `diff.external` program of the
+    `.git/config` of the repository. This is the limit above: a member that
+    runs code can change these files. A stricter boundary for the `auto`
+    mode is open ([backlog](80-development/40-backlog.md)).
+  - A pager form runs nothing: the `Bash` tool has no terminal.
 - A subagent of the `Agent` tool gets the deny rules and the hook of its
   member (section 4). A teammate of a Claude Code agent team was not
   checked ([backlog](80-development/40-backlog.md)).
@@ -309,6 +358,18 @@ Limits of the hook:
 - If the hook does not end before the hook timeout of Claude Code, Claude
   Code can treat the timeout as an error that does not block, and the call
   goes through ([backlog](80-development/40-backlog.md)).
+- Managed settings can drop the hook: `allowManagedHooksOnly` runs only the
+  hooks of the managed settings, and a managed `disableAllHooks` turns off
+  each hook. The hook comes from the `--settings` file of the launch, so
+  each `SendMessage` call then goes through, because the deny list of a
+  member with recipients does not hold `SendMessage`
+  ([backlog](80-development/40-backlog.md)).
+- The deny rules and the hook name the tool `SendMessage`. If a new version
+  of Claude Code renames it, or adds another tool that sends a message,
+  that tool is neither denied nor hooked. Two things reduce the risk:
+  `DISABLE_AUTOUPDATER` keeps the version of a running member, and the
+  live test of section 9 fails when `SendMessage` no longer sends a
+  message. The live test does not find a new tool that sends messages.
 
 ## 8. Prompts
 
@@ -389,6 +450,7 @@ Calls made in the design, which the owner can change:
 - `messages: {}`, a map without `hub`, is an error of the build, like a hub
   that is not a member.
 - [ADR 0014](90-decisions/0014-member-messages.md) records this design.
-  It amends ADR 0001 (inbound messages), ADR 0004 (the empty final prompt)
-  and ADR 0010 (the deny of `SendMessage`, the relay by the user, and the
-  git `--output` deny).
+  It amends ADR 0001 (inbound messages), ADR 0002 (the deny list of a
+  team with messages), ADR 0004 (the empty final prompt) and ADR 0010 (the
+  deny of `SendMessage`, the relay by the user, and the git `--output`
+  deny).

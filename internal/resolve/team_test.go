@@ -723,6 +723,24 @@ type hubErrorCase struct {
 	session string // session file content; "" for none
 	hub     string
 	file    string // wanted File; "" for the session file
+	removed string // wanted Removed; "" when the hub was never a member, sessionLayer for the session file
+}
+
+// sessionLayer stands for the session file in the removed field of a
+// hubErrorCase, whose path is known only in the test.
+const sessionLayer = "(session file)"
+
+// hubMessage returns the wanted message of a HubError with the file, hub
+// and removed values.
+func hubMessage(file, hub, removed string) string {
+	if hub == "" {
+		return file + ": messages: no hub"
+	}
+	want := file + ": messages: hub " + hub + " is not a member"
+	if removed != "" {
+		want += " (removed by " + removed + ")"
+	}
+	return want
 }
 
 // hubErrorCases returns the cases of TestTeamMessagesHubError.
@@ -735,7 +753,21 @@ func hubErrorCases() []hubErrorCase {
 				teamTFile:     messagesTeam("messages: {hub: lead}\n"),
 				teamPatchFile: "patches: " + teamT + "\nmembers: {lead: null}\n",
 			},
-			hub: lead, file: teamFile,
+			hub: lead, file: teamFile, removed: patchFile,
+		},
+		{
+			name:    "session file removes the hub",
+			files:   map[string]string{teamTFile: messagesTeam("messages: {hub: lead}\n")},
+			session: "members: {lead: null}\n",
+			hub:     lead, file: teamFile, removed: sessionLayer,
+		},
+		{
+			name: "null of a member that never was",
+			files: map[string]string{
+				teamTFile:     messagesTeam("messages: {hub: nobody}\n"),
+				teamPatchFile: "patches: " + teamT + "\nmembers: {nobody: null}\n",
+			},
+			hub: nobody, file: teamFile,
 		},
 		{
 			name:  "hub not a member",
@@ -797,7 +829,8 @@ func hubErrorCases() []hubErrorCase {
 // TestTeamMessagesHubError checks the HubError of a bad hub. The error
 // names the file of the layer that last set the hub: the team file, a
 // project patch or the session file. When no layer sets the hub, it names
-// the layer that set messages.
+// the layer that set messages. When a layer removed the hub member, the
+// error also names that layer.
 func TestTeamMessagesHubError(t *testing.T) {
 	t.Parallel()
 	for _, tt := range hubErrorCases() {
@@ -808,19 +841,19 @@ func TestTeamMessagesHubError(t *testing.T) {
 			if file == "" {
 				file = sessionFile
 			}
+			removed := tt.removed
+			if removed == sessionLayer {
+				removed = sessionFile
+			}
 			_, err := newFixture(t, tt.files).env.Team(teamT, sessionFile, vars())
 			if !errors.Is(err, resolve.ErrHub) {
 				t.Fatalf("err = %v, want ErrHub", err)
 			}
 			var he *resolve.HubError
-			if !errors.As(err, &he) || he.Hub != tt.hub || he.File != file {
-				t.Fatalf("err = %#v, want a HubError with File %s and Hub %q", err, file, tt.hub)
+			if !errors.As(err, &he) || he.Hub != tt.hub || he.File != file || he.Removed != removed {
+				t.Fatalf("err = %#v, want a HubError with File %s, Hub %q and Removed %q", err, file, tt.hub, removed)
 			}
-			want := file + ": messages: hub " + tt.hub + " is not a member"
-			if tt.hub == "" {
-				want = file + ": messages: no hub"
-			}
-			if err.Error() != want {
+			if want := hubMessage(file, tt.hub, removed); err.Error() != want {
 				t.Errorf("err = %q, want %q", err, want)
 			}
 		})
