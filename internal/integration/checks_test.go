@@ -54,6 +54,7 @@ var (
 	errCodegraph   = errors.New("codegraph does not run from the cache")
 	errClaudeMD    = errors.New("unexpected CLAUDE.md files")
 	errMemberEnded = errors.New("member ended before it started")
+	errDialog      = errors.New("member shows a dialog")
 )
 
 // childEnv returns base without the variables that tie a child to a herdr
@@ -224,6 +225,9 @@ const (
 	stateLive      = "live"
 	stateIdle      = "idle"
 	stateBlocked   = "blocked"
+	stateWorking   = "working"
+	stateFinished  = "finished"
+	kindQuestion   = "question"
 	kindPermission = "permission"
 	// trustMsg is the status message of the trust prompt of Claude Code.
 	trustMsg = "trust this folder"
@@ -254,6 +258,30 @@ func memberStarted(term terminal) (bool, error) {
 		return false, nil
 	}
 	return s.State == stateIdle || (s.State == stateBlocked && s.Kind == kindPermission && s.Msg == trustMsg), nil
+}
+
+// memberIdle reports whether the member of term is idle. It returns an
+// error that matches errMemberEnded when the terminal is not live, and one
+// that matches errDialog when the member is blocked: the test answers no
+// dialog.
+func memberIdle(term terminal) (bool, error) {
+	if term.State != stateLive {
+		return false, fmt.Errorf("%w: state %q", errMemberEnded, term.State)
+	}
+	s := term.Status
+	if s == nil {
+		return false, nil
+	}
+	if s.State == stateBlocked {
+		return false, fmt.Errorf("%w: %s %q", errDialog, s.Kind, s.Msg)
+	}
+	return s.State == stateIdle, nil
+}
+
+// screenHas reports whether screen holds text when both have no white
+// space, so that a line that the terminal wraps still matches.
+func screenHas(screen, text string) bool {
+	return strings.Contains(strings.Join(strings.Fields(screen), ""), strings.Join(strings.Fields(text), ""))
 }
 
 // checkClaudeMD returns an error that matches errClaudeMD when the answer of
@@ -818,14 +846,14 @@ func TestMemberStarted(t *testing.T) {
 		{"idle", terminal{State: stateLive, Status: &statusRecord{State: stateIdle}}, true, false},
 		{"trust prompt", terminal{State: stateLive, Status: trust}, true, false},
 		{"no status", terminal{State: stateLive}, false, false},
-		{"working", terminal{State: stateLive, Status: &statusRecord{State: "working"}}, false, false},
+		{"working", terminal{State: stateLive, Status: &statusRecord{State: stateWorking}}, false, false},
 		{"other permission", terminal{State: stateLive, Status: &statusRecord{
 			State: stateBlocked, Kind: kindPermission, Msg: "run this command",
 		}}, false, false},
 		{"other blocked kind", terminal{State: stateLive, Status: &statusRecord{
-			State: stateBlocked, Kind: "question", Msg: trustMsg,
+			State: stateBlocked, Kind: kindQuestion, Msg: trustMsg,
 		}}, false, false},
-		{"finished", terminal{State: "finished", Status: trust}, false, true},
+		{"finished", terminal{State: stateFinished, Status: trust}, false, true},
 		{caseEmpty, terminal{}, false, true},
 	}
 	for _, c := range cases {
@@ -834,6 +862,61 @@ func TestMemberStarted(t *testing.T) {
 			done, err := memberStarted(c.term)
 			if done != c.done || (err != nil) != c.fail || (err != nil && !errors.Is(err, errMemberEnded)) {
 				t.Errorf("memberStarted(%+v) = %v, %v; want %v, fail %v", c.term, done, err, c.done, c.fail)
+			}
+		})
+	}
+}
+
+func TestMemberIdle(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		term terminal
+		idle bool
+		err  error
+	}{
+		{"idle", terminal{State: stateLive, Status: &statusRecord{State: stateIdle}}, true, nil},
+		{"no status", terminal{State: stateLive}, false, nil},
+		{"working", terminal{State: stateLive, Status: &statusRecord{State: stateWorking}}, false, nil},
+		{"trust prompt", terminal{State: stateLive, Status: &statusRecord{
+			State: stateBlocked, Kind: kindPermission, Msg: trustMsg,
+		}}, false, errDialog},
+		{"question", terminal{State: stateLive, Status: &statusRecord{
+			State: stateBlocked, Kind: kindQuestion,
+		}}, false, errDialog},
+		{"finished", terminal{State: stateFinished, Status: &statusRecord{State: stateIdle}}, false, errMemberEnded},
+		{caseEmpty, terminal{}, false, errMemberEnded},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			idle, err := memberIdle(c.term)
+			if idle != c.idle || (err == nil) != (c.err == nil) || (c.err != nil && !errors.Is(err, c.err)) {
+				t.Errorf("memberIdle(%+v) = %v, %v; want %v, %v", c.term, idle, err, c.idle, c.err)
+			}
+		})
+	}
+}
+
+func TestScreenHas(t *testing.T) {
+	t.Parallel()
+	const reason = "t-developer-abc123 can send messages only to t-lead-abc123"
+	cases := []struct {
+		name   string
+		screen string
+		want   bool
+	}{
+		{"one line", "  ⎿  Error: " + reason + "\n", true},
+		{"wrapped", "  ⎿  Error: t-developer-abc123 can send messages\n     only to t-lead-abc123\n", true},
+		{"other recipient", "  ⎿  Error: t-developer-abc123 can send messages only to t-other-abc123\n", false},
+		{"cut", "  ⎿  Error: t-developer-abc123 can send messages only to\n", false},
+		{caseEmpty, "", false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			if got := screenHas(c.screen, reason); got != c.want {
+				t.Errorf("screenHas(%q) = %v, want %v", c.screen, got, c.want)
 			}
 		})
 	}

@@ -91,6 +91,12 @@ default core or your herdr config.
    team send lead "Review the open changes."
    ```
 
+   In a team with `messages`, such as the core team `default`, the members
+   hand off briefs, reports and reviews to each other by message
+   ([Messages between members](docs/35-member-messages.md)). You talk to
+   the lead. You do not pass a brief or a report from one member to
+   another.
+
    Do not press ctrl+c twice in a member: it ends Claude. If your terminal
    takes ctrl+\, close the terminal tab or window to detach; the member
    keeps running in the core. `team read lead` shows the screen of a
