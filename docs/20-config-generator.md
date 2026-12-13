@@ -1,7 +1,8 @@
 # agent-team configuration generator: design
 
-> **Status:** Partly implemented (S1).
-> Built: everything in this page except the items below.
+> **Status:** Partly implemented (S1, S3).
+> Built: everything in this page except the items below, including the
+> parts of S3 that it holds: the [messages between members](35-member-messages.md).
 > Not yet: the time measurements of section 11. The test times the session
 > writing with the libraries already open. No test times a cold fetch of a
 > library or a source.
