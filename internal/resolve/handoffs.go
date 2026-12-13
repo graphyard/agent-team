@@ -72,7 +72,7 @@ func handoffs(t *Team, m *Member) string {
 		return noMessagesHandoffs
 	}
 	start := handoffsHeading + "Your Claude session is `" + m.SessionName + "`. "
-	if len(m.Recipients) == 0 {
+	if !m.HasRecipients() {
 		return start + "Your team has no other member.\n"
 	}
 	if m.Name == t.Hub {

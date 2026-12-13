@@ -46,8 +46,9 @@ to whom. The design is in [Messages between members](../35-member-messages.md).
 - The build adds `SendMessage` and `ListAgents` to the deny list of each
   member without recipients, also when its persona deny list does not
   name them.
-- The settings of such a member have `crossSessionInbound: "accept"`. This
-  lets each local Claude session of the user send into the member.
+- The settings of each member with recipients have
+  `crossSessionInbound: "accept"`. This lets each local Claude session of
+  the user send into the member.
 - The hook command is `python3 -I '<path>' || exit 2`, so that a failure
   of `python3` blocks the call.
 

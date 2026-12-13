@@ -26,6 +26,13 @@ const defaultTeam = "core:teams/default"
 // keyMembers is the team key that holds the members.
 const keyMembers = "members"
 
+// keyMessages is the team key that holds the messages setting, and keyHub
+// its key that names the hub.
+const (
+	keyMessages = "messages"
+	keyHub      = "hub"
+)
+
 // defaultMachine is the machine of a team that names none.
 const defaultMachine = "local"
 
@@ -86,6 +93,12 @@ type Member struct {
 	// sorted: each source of a source:<name> plugin and of a
 	// {{source.<name>}} variable. It is nil when the member uses none.
 	ToolSources []string
+}
+
+// HasRecipients reports whether m can send a message: whether
+// m.Recipients has at least one name. A nil m returns false.
+func (m *Member) HasRecipients() bool {
+	return m != nil && len(m.Recipients) > 0
 }
 
 // Team is a resolved team. The zero value is a team without members.
@@ -192,11 +205,9 @@ func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, e
 	t := &Team{Ref: tref.String()}
 	doc := map[string]any{}
 	members := map[string]*memberState{}
-	file := "" // display name of the last layer that sets messages
+	file := "" // display name of the layer that a HubError names
 	for _, l := range layers {
-		if _, ok := l.doc["messages"]; ok {
-			file = l.display
-		}
+		file = hubFile(file, l)
 		t.Sources = append(t.Sources, l.src)
 		rest := maps.Clone(l.doc)
 		delete(rest, keyMembers)
@@ -251,7 +262,7 @@ func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, e
 // and root has a character of ruleBadChars: the Edit rules that the claude
 // package gives that member hold root.
 func checkRoot(t *Team, root string) error {
-	if !slices.ContainsFunc(t.Members, func(m *Member) bool { return len(m.Recipients) > 0 }) {
+	if !slices.ContainsFunc(t.Members, (*Member).HasRecipients) {
 		return nil
 	}
 	if i := strings.IndexAny(root, ruleBadChars); i >= 0 {
@@ -259,6 +270,37 @@ func checkRoot(t *Team, root string) error {
 	}
 	return nil
 }
+
+// ErrRootChar is the error when the project root has a character that a
+// tool rule cannot hold. [*RootCharError] matches it.
+var ErrRootChar = errors.New("bad character in project root")
+
+// RootCharError is the error when the project root Root has the character
+// Char, and a member of the team has recipients. The Edit rules of such a
+// member hold the project root and the session folder below it, so "*",
+// "?", "[", "]" and "\" change the meaning of the glob. A "," is allowed:
+// a comma inside Edit(...) stays one rule (Claude Code 2.1.346). A "'" is
+// allowed: no rule gives it a meaning, and the hook command quotes it. It
+// matches [ErrRootChar]. The zero value reports an empty root and the
+// character 0. A *RootCharError is safe for concurrent reads.
+type RootCharError struct {
+	// Root is the project root.
+	Root string
+	// Char is the first bad character of Root.
+	Char rune
+}
+
+// Error returns "project root <root> has the character <char>, which a tool
+// rule cannot hold". A nil e returns the text of [ErrRootChar].
+func (e *RootCharError) Error() string {
+	if e == nil {
+		return ErrRootChar.Error()
+	}
+	return fmt.Sprintf("project root %s has the character %q, which a tool rule cannot hold", e.Root, string(e.Char))
+}
+
+// Unwrap returns [ErrRootChar].
+func (*RootCharError) Unwrap() error { return ErrRootChar }
 
 // mergeMembers applies the members of layer l. A null member is removed with
 // its earlier layers.
@@ -312,9 +354,9 @@ var ErrHub = errors.New("bad messages hub")
 // [ErrHub]. The zero value reports an empty file name and no hub. A
 // *HubError is safe for concurrent reads.
 type HubError struct {
-	// File names the last file that sets messages: the team file, a
-	// project patch or the session file, for example
-	// "core:teams/default.yaml".
+	// File names the team file, project patch or session file of the last
+	// layer that sets the hub, for example "core:teams/default.yaml". When
+	// no layer sets the hub, it names the layer that sets messages.
 	File string
 	// Hub is the hub name that is not a member; empty when messages names
 	// no hub.
@@ -336,15 +378,33 @@ func (e *HubError) Error() string {
 // Unwrap returns [ErrHub].
 func (*HubError) Unwrap() error { return ErrHub }
 
+// hubFile returns the display name of the layer that a [*HubError] names
+// after layer l, given file, the name after the layers below l: the last
+// layer whose messages map sets hub, or, while no layer sets hub, the first
+// layer that sets messages. A null messages clears it.
+func hubFile(file string, l *layerFile) string {
+	v, ok := l.doc[keyMessages]
+	switch {
+	case !ok:
+		return file
+	case v == nil:
+		return ""
+	}
+	if _, ok := asMap(v)[keyHub]; ok || file == "" {
+		return l.display
+	}
+	return file
+}
+
 // hub returns the hub of the messages key of doc, or "" when it has none. It
-// returns a [*HubError] that names file, the last file that sets the key,
-// when the key has no hub or the hub is not a member.
+// returns a [*HubError] that names file, the file of hubFile, when the key
+// has no hub or the hub is not a member.
 func hub(file string, doc map[string]any, members map[string]*memberState) (string, error) {
-	msgs, ok := doc["messages"].(map[string]any)
+	msgs, ok := doc[keyMessages].(map[string]any)
 	if !ok {
 		return "", nil
 	}
-	name := asString(msgs["hub"])
+	name := asString(msgs[keyHub])
 	if _, ok := members[name]; !ok || name == "" {
 		return "", &HubError{File: file, Hub: name}
 	}

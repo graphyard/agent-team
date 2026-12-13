@@ -238,7 +238,7 @@ func TestMapMessages(t *testing.T) {
 			m.SessionName = developer
 			m.Recipients = c.recipients
 			m.Persona["tools"] = map[string]any{keyDeny: c.deny}
-			out, err := claude.Map(m, dir, projectRoot, workRoot)
+			out, err := claude.Map(m, sessionDir, dir, projectRoot, workRoot)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -267,7 +267,7 @@ func TestMapMessagesNoRoots(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			out, err := claude.Map(hookMember(), dir, c.root, c.work)
+			out, err := claude.Map(hookMember(), sessionDir, dir, c.root, c.work)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -339,7 +339,7 @@ func hookMember() *resolve.Member {
 func TestHookCommandQuoting(t *testing.T) {
 	t.Parallel()
 	memberDir := filepath.Join(t.TempDir(), "it's a dir", "dev")
-	out, err := claude.Map(hookMember(), memberDir, "", "")
+	out, err := claude.Map(hookMember(), filepath.Dir(memberDir), memberDir, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -364,7 +364,8 @@ func TestHookCommandQuoting(t *testing.T) {
 // without python3. The command exits 2, so Claude Code blocks the call.
 func TestHookCommandNoPython(t *testing.T) {
 	t.Parallel()
-	out, err := claude.Map(hookMember(), filepath.Join(t.TempDir(), "dev"), "", "")
+	session := t.TempDir()
+	out, err := claude.Map(hookMember(), session, filepath.Join(session, "dev"), "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -379,12 +380,27 @@ func TestHookCommandNoPython(t *testing.T) {
 	}
 }
 
+// TestMapMessagesSessionDir checks that the Edit deny rule of a member with
+// recipients names the session folder that Map gets, not a folder that Map
+// finds from the member folder.
+func TestMapMessagesSessionDir(t *testing.T) {
+	t.Parallel()
+	out, err := claude.Map(hookMember(), "/s", dir, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"Edit(//s/**)", toolList}
+	if !slices.Equal(out.Effective.Tools.Deny, want) {
+		t.Errorf("deny = %q, want %q", out.Effective.Tools.Deny, want)
+	}
+}
+
 // TestMapMessagesSessionFolder checks that the Edit deny rule of a member
 // with recipients covers the hook and the settings of each member of the
 // session, also of another member.
 func TestMapMessagesSessionFolder(t *testing.T) {
 	t.Parallel()
-	out, err := claude.Map(hookMember(), dir, "", "")
+	out, err := claude.Map(hookMember(), sessionDir, dir, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}

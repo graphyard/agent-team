@@ -26,29 +26,31 @@ const (
 	toolFetch = "WebFetch"
 	toolAgent = "Agent"
 	dir       = "/t/machines/local/dev"
-	memberID  = "dev"
-	modelOpus = "opus"
-	keyEffort = "effort"
-	keyMName  = "model.name"
-	keyMEff   = "model.effort"
-	effHigh   = "high"
-	changed   = "changed"
-	envShared = "SHARED"
-	capPath   = "/s/cap"
-	srvGraph  = "graph"
-	argServe  = "serve"
-	graphDir  = "/s/g"
-	persona   = "persona"
-	envUpdate = "DISABLE_AUTOUPDATER"
-	envMemory = "CLAUDE_CODE_DISABLE_AUTO_MEMORY"
-	envAddDir = "CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD"
-	envGitN   = "GIT_CONFIG_COUNT"
-	envGitKey = "GIT_CONFIG_KEY_0"
-	envGitVal = "GIT_CONFIG_VALUE_0"
-	envGitArg = "GIT_CONFIG_PARAMETERS"
-	envPrune  = "PRUNE"
-	pluginDir = "--plugin-dir"
-	session   = "t-dev-a1b2c3"
+	// sessionDir is the session folder of dir.
+	sessionDir = "/t"
+	memberID   = "dev"
+	modelOpus  = "opus"
+	keyEffort  = "effort"
+	keyMName   = "model.name"
+	keyMEff    = "model.effort"
+	effHigh    = "high"
+	changed    = "changed"
+	envShared  = "SHARED"
+	capPath    = "/s/cap"
+	srvGraph   = "graph"
+	argServe   = "serve"
+	graphDir   = "/s/g"
+	persona    = "persona"
+	envUpdate  = "DISABLE_AUTOUPDATER"
+	envMemory  = "CLAUDE_CODE_DISABLE_AUTO_MEMORY"
+	envAddDir  = "CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD"
+	envGitN    = "GIT_CONFIG_COUNT"
+	envGitKey  = "GIT_CONFIG_KEY_0"
+	envGitVal  = "GIT_CONFIG_VALUE_0"
+	envGitArg  = "GIT_CONFIG_PARAMETERS"
+	envPrune   = "PRUNE"
+	pluginDir  = "--plugin-dir"
+	session    = "t-dev-a1b2c3"
 )
 
 func full() *resolve.Member {
@@ -77,7 +79,7 @@ func full() *resolve.Member {
 
 func TestArgsFullPersona(t *testing.T) {
 	t.Parallel()
-	out, err := claude.Map(full(), dir, "", "")
+	out, err := claude.Map(full(), sessionDir, dir, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +119,7 @@ func TestArgsMinimalPersona(t *testing.T) {
 		"model":           map[string]any{"name": modelOpus, keyEffort: "low"},
 		"permission_mode": "manual",
 	}}
-	out, err := claude.Map(m, dir, "", "")
+	out, err := claude.Map(m, sessionDir, dir, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +158,7 @@ const isolationSettings = `  "autoMemoryEnabled": false,
 
 func TestSettingsJSON(t *testing.T) {
 	t.Parallel()
-	out, err := claude.Map(full(), dir, "", "")
+	out, err := claude.Map(full(), sessionDir, dir, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +190,7 @@ func TestCapabilityOutputs(t *testing.T) {
 	m.Allow = []string{"mcp__graph__explore", toolRead}
 	m.Deny = []string{toolAgent}
 	m.Capabilities = []string{"graph", "core:facts"}
-	out, err := claude.Map(m, dir, "", "")
+	out, err := claude.Map(m, sessionDir, dir, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,7 +262,7 @@ func TestEffectiveEmpty(t *testing.T) {
 	t.Parallel()
 	m := full()
 	m.Persona = map[string]any{keyModel: full().Persona[keyModel], keyMode: "plan"}
-	out, err := claude.Map(m, dir, "", "")
+	out, err := claude.Map(m, sessionDir, dir, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +281,7 @@ func TestEffectiveEmpty(t *testing.T) {
 
 func TestMCPEmpty(t *testing.T) {
 	t.Parallel()
-	out, err := claude.Map(full(), dir, "", "")
+	out, err := claude.Map(full(), sessionDir, dir, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,7 +296,7 @@ func TestCoreEnvWins(t *testing.T) {
 	m.Persona["env"] = map[string]any{envShared: persona, envPrune: "on", envUpdate: "0"}
 	m.Env = map[string]string{envShared: "capability"}
 	m.CoreEnv = map[string]string{envPrune: "off", "HOME_DIR": "/state"}
-	out, err := claude.Map(m, dir, "", "")
+	out, err := claude.Map(m, sessionDir, dir, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,7 +318,7 @@ func TestPluginFolders(t *testing.T) {
 		{Library: "project", Path: "plugins/one/p", Abs: "/p/plugins/one/p"},
 		{Library: "ext", Path: "tools/q", Abs: "/e/tools/q"},
 	}
-	out, err := claude.Map(m, dir, "", "")
+	out, err := claude.Map(m, sessionDir, dir, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -349,7 +351,7 @@ func TestEnvForced(t *testing.T) {
 			t.Parallel()
 			m := full()
 			m.Persona["env"] = map[string]any{key: "0", "X": "y"}
-			out, err := claude.Map(m, dir, "", "")
+			out, err := claude.Map(m, sessionDir, dir, "", "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -357,7 +359,7 @@ func TestEnvForced(t *testing.T) {
 				t.Errorf("env = %v", out.Env)
 			}
 			m.Persona["env"] = nil
-			out, err = claude.Map(m, dir, "", "")
+			out, err = claude.Map(m, sessionDir, dir, "", "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -383,7 +385,7 @@ func TestBudgetFormatting(t *testing.T) {
 			t.Parallel()
 			m := full()
 			m.Persona["budget_usd"] = tc.in
-			out, err := claude.Map(m, dir, "", "")
+			out, err := claude.Map(m, sessionDir, dir, "", "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -401,7 +403,7 @@ func TestPluginNameCollision(t *testing.T) {
 		{Library: "x", Path: "plugins/p", Abs: "/x/p"},
 		{Library: "y", Path: "plugins/p", Abs: "/y/p"},
 	}
-	_, err := claude.Map(m, dir, "", "")
+	_, err := claude.Map(m, sessionDir, dir, "", "")
 	if !errors.Is(err, claude.ErrPluginCollision) {
 		t.Fatalf("err = %v", err)
 	}
@@ -470,7 +472,7 @@ func TestBadValues(t *testing.T) {
 
 func checkBad(t *testing.T, m *resolve.Member, key string) {
 	t.Helper()
-	out, err := claude.Map(m, dir, "", "")
+	out, err := claude.Map(m, sessionDir, dir, "", "")
 	if out != nil || !errors.Is(err, claude.ErrBadValue) {
 		t.Fatalf("out = %v, err = %v", out, err)
 	}

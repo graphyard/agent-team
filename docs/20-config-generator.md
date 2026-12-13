@@ -422,9 +422,11 @@ one with `reviewer: null`. *(Builder-check call.)*
 `messages` sets who can send a message to whom (see
 [Messages between members](35-member-messages.md)). `hub` must name a member
 of the merged team, and `messages: {}` without a `hub` is an error: the
-build returns a `*HubError` that matches `ErrHub`, and the error names the
-team file, patch or session file that last set `messages`, for example
-`core:teams/default.yaml`. A higher layer can change the hub, or turn
+build returns a `*HubError` that matches `ErrHub`. The error names the
+team file, patch or session file that last set `hub`, for example
+`core:teams/default.yaml`. A later `messages: {}` merges into the map and
+keeps that hub. When no layer sets `hub`, the error names the file that set
+`messages`. A higher layer can change the hub, or turn
 messages off with `messages: null`. The core team `default` sets
 `hub: lead`.
 

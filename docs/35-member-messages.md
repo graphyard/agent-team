@@ -161,8 +161,9 @@ messages:
   member (section 7).
 - The hub must be a member of the team. A name that is not a member is an
   error of the build that names the name and the file that last set
-  `messages` (the team file, a project patch or the session file), for
+  `hub` (the team file, a project patch or the session file), for
   example `project:teams/t.yaml: messages: hub nobody is not a member`.
+  When no layer sets `hub`, the error names the file that set `messages`.
 - The core team `default` sets `messages: {hub: lead}`.
 - `messages` merges like other team keys. A higher layer can change the
   hub, or turn messages off with `messages: null`.
@@ -250,6 +251,20 @@ Limits of the hook:
   worktrees of the work root only. A settings file in another folder, such
   as the working folder of a persona with its own `workdir`, is not
   covered.
+- The rules hold the project root as `filepath.Abs` gives it, without
+  symlinks resolved. If the project is opened through a symlink, and Claude
+  Code matches a rule against the real path, the settings rules do not
+  match (backlog, S2 follow-up).
+- The `Edit` rules compare paths with case. On a file system that ignores
+  case, such as the default of macOS, an edit of `.Claude/Settings.json`
+  can change the settings file and not match the rule (backlog, S2
+  follow-up).
+- The hook command runs the first `python3` on the `PATH` of the member.
+  Another `python3` earlier on that `PATH` runs instead of the system one
+  (backlog, S3 follow-up).
+- If the hook does not end before the hook timeout of Claude Code, Claude
+  Code can treat the timeout as an error that does not block, and the call
+  goes through (backlog, S2 follow-up).
 
 ## 8. Prompts
 
