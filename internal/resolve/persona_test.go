@@ -42,10 +42,7 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 				keyAllow: anys(slices.Concat(
 					[]string{toolRead, toolGrep, toolGlob, toolSimpleEnglish, toolSimplify},
 					devRules(team), readGit())...),
-				keyDeny: anys(
-					toolSendMessage, toolListAgents, denyGitOutput,
-					denyGitPath, denyGitFiles, denyUserGit, denyUserGitDir,
-				),
+				keyDeny: anys(denyGitOutput, denyGitPath, denyGitFiles, denyUserGit, denyUserGitDir),
 			},
 			claudeOf(t, f, developer, "default") + "\n\n" + developerText + "\n\n" +
 				fragment(t, codingFragment) + "\n",
@@ -55,7 +52,7 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 			map[string]any{
 				keyAllow: anys(slices.Concat(
 					[]string{toolRead, toolGrep, toolGlob, toolSimpleEnglish, reviewRule(team)}, readGit())...),
-				keyDeny: anys(toolAgent, toolSendMessage, toolListAgents, denyGitOutput),
+				keyDeny: anys(toolAgent, denyGitOutput),
 			},
 			claudeOf(t, f, reviewer, "default") + "\n\n" + asMember(personaText(t, reviewPersona), reviewer) + "\n",
 		},
@@ -125,9 +122,7 @@ func workTools(team *resolve.Team) map[string]any {
 	return map[string]any{
 		keyAllow: anys(slices.Concat(
 			[]string{toolRead, toolGrep, toolGlob, toolSimpleEnglish, workRule(team)}, readGit())...),
-		keyDeny: anys(
-			toolAgent, toolSendMessage, toolListAgents, denyGitOutput, claudeRule(team), claudeLocalRule(team),
-		),
+		keyDeny: anys(toolAgent, denyGitOutput, claudeRule(team), claudeLocalRule(team)),
 	}
 }
 
@@ -157,8 +152,9 @@ func TestCorePersonaTools(t *testing.T) {
 		t.Fatalf("rule %q does not start with Edit(//", workRule(team))
 	}
 	const explore = "mcp__codegraph__codegraph_explore"
-	// Each core member reads git without a question, cannot write a file
-	// with git --output and cannot message another session.
+	// Each core member reads git without a question and cannot write a
+	// file with git --output. The persona lists do not name SendMessage and
+	// ListAgents: claude.Map sets them.
 	sorted := func(rules ...string) []string {
 		out := slices.Concat(rules, readGit())
 		slices.Sort(out)
@@ -175,29 +171,22 @@ func TestCorePersonaTools(t *testing.T) {
 		{
 			lead, team,
 			sorted(workRule(team), toolGlob, toolGrep, toolRead, toolSimpleEnglish, explore),
-			[]string{
-				toolAgent, denyGitOutput, claudeLocalRule(team), claudeRule(team), toolListAgents, toolSendMessage,
-			},
+			[]string{toolAgent, denyGitOutput, claudeLocalRule(team), claudeRule(team)},
 		},
 		{
 			reviewer, team,
 			sorted(reviewRule(team), toolGlob, toolGrep, toolRead, toolSimpleEnglish, explore),
-			[]string{toolAgent, denyGitOutput, toolListAgents, toolSendMessage},
+			[]string{toolAgent, denyGitOutput},
 		},
 		{
 			developer, team,
 			sorted(append(devRules(team), toolGlob, toolGrep, toolRead, toolSimpleEnglish, toolSimplify, explore)...),
-			[]string{
-				denyGitOutput, denyGitPath, denyGitFiles, denyUserGitDir, denyUserGit, toolListAgents, toolSendMessage,
-			},
+			[]string{denyGitOutput, denyGitPath, denyGitFiles, denyUserGitDir, denyUserGit},
 		},
 		{
 			"solo", solo,
 			sorted(toolGlob, toolGrep, toolRead, toolSimpleEnglish, explore),
-			[]string{
-				toolAgent, denyGitOutput, denyGitPath, denyGitFiles, denyUserGitDir, denyUserGit,
-				toolListAgents, toolSendMessage,
-			},
+			[]string{toolAgent, denyGitOutput, denyGitPath, denyGitFiles, denyUserGitDir, denyUserGit},
 		},
 	}
 	for _, tt := range tests {

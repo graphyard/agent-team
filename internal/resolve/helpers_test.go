@@ -117,8 +117,6 @@ const (
 	developer         = "developer"
 	toolRead          = "Read"
 	toolAgent         = "Agent"
-	toolSendMessage   = "SendMessage"
-	toolListAgents    = "ListAgents"
 	toolGrep          = "Grep"
 	toolGlob          = "Glob"
 	toolSimpleEnglish = "Skill(plain-english:simple-english)"

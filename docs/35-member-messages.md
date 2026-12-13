@@ -266,7 +266,8 @@ For each member with recipients, the build writes:
   there (owner decision of 2026-12-13). The settings and
   `--disallowed-tools` show the result. Each member with recipients takes
   part, also a member whose persona denies `SendMessage`; the hook is the
-  only limit. The persona files do not change.
+  only limit. No core persona names `SendMessage` or `ListAgents`, because
+  the build sets both for each member (owner decision of 2026-12-13).
 - In the same deny list: `Edit(/<absolute path of the session folder>/**)`,
   the folder `.agent-team/sessions/<id>` that holds the files of each
   member. An absolute path starts with `/`, so the rule starts with `//`,
@@ -296,8 +297,9 @@ A member without recipients gets no hook and no inbound setting, and the
 build adds `SendMessage` and `ListAgents` to its deny list. This holds for
 each member of a team without `messages` and for a hub without other
 members. A persona deny list replaces the list of a lower layer, so a
-project patch such as `tools: {deny: [Agent]}` drops the deny of these
-tools; the build adds them back (owner decision of 2026-12-13). A member
+persona or a project patch that names neither tool, such as
+`tools: {deny: [Agent]}`, still gets both denies from the build (owner
+decision of 2026-12-13). A member
 without recipients gets no `Edit` rule of this section either.
 
 Accept for incoming messages lets each local Claude session send to a
