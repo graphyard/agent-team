@@ -141,9 +141,10 @@ type memberState struct {
 // teams/. A nil environment, project or library set returns an error that
 // matches [ErrNilArgument]. A DataDir with a character that a tool rule
 // cannot hold returns a [*WorkRootCharError] that matches
-// [ErrWorkRootChar]. When a member has recipients, a project root with a
-// "*", "?", "[", "]" or "\" returns a [*RootCharError] that matches
-// [ErrRootChar]. Errors of a member start with "member <name>:". The result
+// [ErrWorkRootChar]. A messages key without a hub, or with a hub that is
+// not a member, returns a [*HubError] that matches [ErrHub]. When a member
+// has recipients, a project root with a "*", "?", "[", "]" or "\" returns
+// a [*RootCharError] that matches [ErrRootChar]. Errors of a member start with "member <name>:". The result
 // shares no data with e or other results. Safe for concurrent use.
 func (e *Env) Team(ref, sessionFile string, v Vars) (*Team, error) {
 	if e == nil || e.Project == nil || e.Libs == nil {
@@ -205,7 +206,8 @@ func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, e
 	t := &Team{Ref: tref.String()}
 	doc := map[string]any{}
 	members := map[string]*memberState{}
-	file := "" // display name of the layer that a HubError names
+	removed := map[string]string{} // member name -> layer that last removed it
+	file := ""                     // display name of the layer that a HubError names
 	for _, l := range layers {
 		file = hubFile(file, l)
 		t.Sources = append(t.Sources, l.src)
@@ -214,13 +216,13 @@ func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, e
 		delete(rest, "patches")
 		delete(rest, "schema")
 		doc = merge.Merge(doc, rest)
-		mergeMembers(members, l)
+		mergeMembers(members, removed, l)
 	}
 	err := checkTeam(t.Ref, doc, members)
 	if err != nil {
 		return nil, err
 	}
-	t.Hub, err = hub(file, doc, members)
+	t.Hub, err = hub(file, doc, members, removed)
 	if err != nil {
 		return nil, err
 	}
@@ -259,11 +261,14 @@ func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, e
 }
 
 // mergeMembers applies the members of layer l. A null member is removed with
-// its earlier layers.
-func mergeMembers(members map[string]*memberState, l *layerFile) {
+// its earlier layers, and removed records l as the layer that removed it.
+func mergeMembers(members map[string]*memberState, removed map[string]string, l *layerFile) {
 	for name, mv := range asMap(l.doc[keyMembers]) {
 		if mv == nil {
-			delete(members, name)
+			if _, ok := members[name]; ok {
+				delete(members, name)
+				removed[name] = l.display
+			}
 			continue
 		}
 		st, ok := members[name]
@@ -307,8 +312,8 @@ var ErrHub = errors.New("bad messages hub")
 
 // HubError is the error when the messages key of a team has no hub (Hub is
 // empty), or has a hub that is not a member of the team. It matches
-// [ErrHub]. The zero value reports an empty file name and no hub. A
-// *HubError is safe for concurrent reads.
+// [ErrHub]. The zero value reports an empty file name and no hub, and
+// names no removing layer. A *HubError is safe for concurrent reads.
 type HubError struct {
 	// File names the team file, project patch or session file of the last
 	// layer that sets the hub, for example "core:teams/default.yaml". When
@@ -317,10 +322,15 @@ type HubError struct {
 	// Hub is the hub name that is not a member; empty when messages names
 	// no hub.
 	Hub string
+	// Removed names the last layer that removed the member Hub with
+	// "<name>: null", in the form of File; empty when Hub was never a
+	// member.
+	Removed string
 }
 
 // Error returns "<file>: messages: no hub" or "<file>: messages: hub <name>
-// is not a member". A nil e returns the text of [ErrHub].
+// is not a member", followed by " (removed by <removed>)" when Removed is
+// set. A nil e returns the text of [ErrHub].
 func (e *HubError) Error() string {
 	if e == nil {
 		return ErrHub.Error()
@@ -328,7 +338,11 @@ func (e *HubError) Error() string {
 	if e.Hub == "" {
 		return e.File + ": messages: no hub"
 	}
-	return fmt.Sprintf("%s: messages: hub %s is not a member", e.File, e.Hub)
+	msg := fmt.Sprintf("%s: messages: hub %s is not a member", e.File, e.Hub)
+	if e.Removed != "" {
+		msg += " (removed by " + e.Removed + ")"
+	}
+	return msg
 }
 
 // Unwrap returns [ErrHub].
@@ -354,15 +368,16 @@ func hubFile(file string, l *layerFile) string {
 
 // hub returns the hub of the messages key of doc, or "" when it has none. It
 // returns a [*HubError] that names file, the file of hubFile, when the key
-// has no hub or the hub is not a member.
-func hub(file string, doc map[string]any, members map[string]*memberState) (string, error) {
+// has no hub or the hub is not a member, and the layer of removed that
+// removed the hub member.
+func hub(file string, doc map[string]any, members map[string]*memberState, removed map[string]string) (string, error) {
 	msgs, ok := doc[keyMessages].(map[string]any)
 	if !ok {
 		return "", nil
 	}
 	name := asString(msgs[keyHub])
 	if _, ok := members[name]; !ok || name == "" {
-		return "", &HubError{File: file, Hub: name}
+		return "", &HubError{File: file, Hub: name, Removed: removed[name]}
 	}
 	return name, nil
 }

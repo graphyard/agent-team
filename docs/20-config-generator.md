@@ -890,7 +890,9 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
   for an extension library and the agent-team version for the core library.
   It is empty for project and session files.
 - The effective configuration of a member (`effective`) is what the member
-  gets from its persona and its capabilities together:
+  gets from its persona and its capabilities together, with the deny list
+  changed for the `messages` key of its team
+  ([Messages between members](35-member-messages.md#7-generated-output)):
   - `capabilities`: the capabilities in resolution order: the persona list,
     then the core tools that it does not name; each core tool as
     `core:<name>`;

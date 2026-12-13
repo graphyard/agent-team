@@ -49,10 +49,10 @@ type Output struct {
 	Hook         []byte
 }
 
-// Effective is the configuration that a member gets from its persona and
-// its capabilities together, as [Map] passes it to Claude Code. The zero
-// value is a member without tool rules, env or MCP servers. An Effective is
-// safe for concurrent reads.
+// Effective is the configuration that a member gets from its persona, its
+// capabilities and the messages key of its team, as [Map] passes it to
+// Claude Code. The zero value is a member without tool rules, env or MCP
+// servers. An Effective is safe for concurrent reads.
 type Effective struct {
 	// Capabilities lists the capabilities of the member in resolution
 	// order: the persona list, then the core tools that it does not name.
@@ -67,8 +67,9 @@ type Effective struct {
 }
 
 // Tools holds the allow and deny rules of a member: the persona rules and
-// the capability rules, sorted, without repeats. The zero value has no
-// rules. A Tools is safe for concurrent reads.
+// the capability rules, with the deny list changed for the messages key of
+// the team as [Map] describes, sorted, without repeats. The zero value has
+// no rules. A Tools is safe for concurrent reads.
 type Tools struct {
 	Allow []string `json:"allow" yaml:"allow"`
 	Deny  []string `json:"deny"  yaml:"deny"`
