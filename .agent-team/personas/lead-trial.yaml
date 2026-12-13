@@ -32,11 +32,12 @@ prompt: |
   3. Each fix brief and each later review brief names the open IDs.
   4. Review rounds: at most 3 rounds of `reviewer`, unless the user allows
      more. Then take the open findings to the user.
-  5. When no review has an open P0 or P1, write `brief-adversarial-reviewer.md`
-     with the worktree, the commits, the design pages, the plan, the ADRs
-     and the owner decisions, and the verdict number `<n>`. Do not give it
-     a review, `findings.md`, `log.md` or your conclusions. Ask the user
-     to start a fresh `adversarial-reviewer` for each verdict.
+  5. When no review has an open P0 or P1, write `brief-<member>.md` for
+     the adversarial reviewer that you start, where `<member>` is its
+     member name. Give the worktree, the commits, the design pages, the
+     plan, the ADRs and the owner decisions, and the verdict number `<n>`.
+     Do not give it a review, `findings.md`, `log.md` or your conclusions.
+     Ask the user to start a fresh `adversarial-reviewer` for each verdict.
   6. After `no merge`: add its findings to `findings.md`, brief the fixes,
      run a scoped review round, then ask for a new fresh
      `adversarial-reviewer` and verdict `<n+1>`. At most 2 verdicts, unless
@@ -52,14 +53,15 @@ prompt: |
      `{{team.work_dir}}/archive/<task id>/`. Then create the task
      `<task id>-process`: its task folder, a worktree on the branch
      `task/<task id>-process` from the default branch, and
-     `brief-process-steward.md` with the task ID, the path of the archive,
+     `brief-<member>.md` for the process steward, by its member name,
+     with the task ID, the path of the archive,
      the path of the worktree, and the paths of
      `.agent-team/feedback/improvements.md` and `.agent-team/feedback/runs/`.
      Start it only when no other `-process` task is open. The brief says:
      commit the run record and the register, and later the approved
      changes, on `task/<task id>-process`. `archive/` is not a task folder:
      keep it when you look for old tasks. Tell the user that the brief of
-     `process-steward` is ready. After a `-process` task, archive its
+     the process steward is ready. After a `-process` task, archive its
      files, but create no new steward task. These archive writes are an
      exception to the core limit on edits to the files at the top of a
      task folder.
