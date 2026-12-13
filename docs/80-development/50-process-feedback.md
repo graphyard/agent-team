@@ -87,12 +87,12 @@ the set of personas that the first dogfood run tried (section 10).
 A change of a file in `.agent-team/` reaches a member only when the team
 starts again from a new build. A running member keeps its prompt.
 
-The committed layer runs each member in the permission mode of the core
-personas, so the allow rules bind: a member asks the user before a tool
-call that its allow rules do not cover. The layer has no patch that sets
-auto mode. A person who wants auto mode for a run adds an uncommitted
-local patch, and knows that only deny rules bind then (owner decision,
-2026-12-12).
+The committed layer runs each member in the `auto` permission mode:
+[`personas/claude-auto.yaml`](../../.agent-team/personas/claude-auto.yaml)
+patches `core:personas/claude` (owner decision, 2026-12-13). In this
+mode, Claude Code enforces the deny rules of each persona, not its allow
+rules. So of the rules of a persona, only its deny rules limit its
+member ([section 6.3](#63-its-tools) gives the rules of the steward).
 
 ## 5. Process notes of each persona
 
@@ -214,39 +214,49 @@ Its `Bash` allow rules name the git commands that read and commit,
 `explain`. The steward does not run `make mdlint`: the lead runs it in
 its check (section 9).
 
-The allow rules reduce the questions to the user. Outside auto mode, a
-command that no allow rule names asks the user (section 4; register row
-`I-37` holds the probe). The allow rules are not a security boundary: a
-command that they allow can do more than its rule says. These are
-examples of the known ways around them, not a complete list:
+The steward runs in the `auto` mode (section 4), so its allow rules do
+not bind: they name the tools that its work needs. Its deny rules bind.
+`go run ./cmd/agent-team explain --member process-steward` lists them:
 
+- `Agent`, and `ListAgents`, which the build adds;
+- `Bash(git * --output*)`, as in each core persona
+  ([team workflow](../30-team-workflow.md#7-personas)). It refuses the
+  `--output` option of `git diff`, `git log` and `git show`;
+- `Edit` rules for each `.git` folder, for the git config files of the
+  user and for the archive;
+- the `Edit` rules that the build adds for a member with recipients:
+  the session folder, and `.claude/settings.json` and
+  `.claude/settings.local.json` of the project and of each worktree
+  ([Messages between members](../35-member-messages.md#7-generated-output)).
+  The steward has a recipient, the hub `lead`.
+
+The deny rules are not a security boundary. These are examples of the
+known ways around them, not a complete list:
+
+- In the `auto` mode, the built-in file tools can write each file that
+  no `Edit` deny rule names, also outside the `Edit` allow rules. Only
+  the prompt of the steward holds the paths of section 6.2.
+- In the `auto` mode, a redirection (`>`, `>>`, `tee`) writes a file, and
+  an env prefix or `git -c` can make git run a program. The
+  `.git/config` of a repository can make a plain `git status` or
+  `git diff` run a program. An `Edit` deny rule refuses a redirection to
+  the path that it names, but not a program that writes the file itself.
+  The home of these facts is
+  [Messages between members](../35-member-messages.md#4-facts-from-claude-code),
+  and its section 7 gives the limits of the `Edit` rules.
 - `make` runs a variable from its command line as a shell command:
   `make mdlint NODE_CHECK='echo INJECTED-BY-VARIABLE; exit 7'` printed
   `INJECTED-BY-VARIABLE` (verdict 1 of the task
-  `2026-12-12-developer-report-name-process`, 2026-12-13). This is why
-  the allow rule names `make test` only in its bare form, with no `:*`. No
-  probe shows that Claude Code matches a rule with no `:*` only exactly
-  (register row `I-37`).
+  `2026-12-12-developer-report-name-process`, 2026-12-13). No deny rule
+  names `make`. The allow rule names `make test` only in its bare form,
+  but in the `auto` mode an allow rule limits no command.
 - markdownlint-cli2 reads a config file in each folder that it lints,
   and some of these files run as code. A `.markdownlint.cjs` in
   `.agent-team/` ran as code in `make mdlint` (verdict 2 of the same
   task). A `.markdownlint-cli2.yaml` can name a module in `customRules`,
-  which markdownlint-cli2 imports (its README; not probed). The `Edit`
-  rule of `.agent-team/` can allow such a file (not probed for a name
-  that starts with a dot: register row `I-37`), so the steward does not
-  run `make mdlint`.
-- `--output=<file>` of `git diff`, `git log` or `git show` writes any
-  file, in or outside the worktree. This is a known gap of the read-only
-  git rules of each core member
-  ([ADR 0010](../90-decisions/0010-team-workflow.md)), with a row in the
-  [backlog](40-backlog.md). With `--format`, `git log` writes text that
-  the caller chooses (a probe of the same task, git 2.53.0), so the file
-  can be a Go test or a `Makefile` that a later `make test` runs (not
-  probed).
-
-The `Edit` deny rules of the steward name the archive, `.git` and the
-git config files of the user. They do not stop the commands above: the
-`--output` gap reaches these paths too.
+  which markdownlint-cli2 imports (its README; not probed). The steward
+  can write such a file in `.agent-team/`, so it does not run
+  `make mdlint`.
 
 The boundary is the check before the lead lands a branch of the steward
 (section 9). In the light check, the lead checks item 1 first: the diff
@@ -279,10 +289,10 @@ The known write paths of the commands of the steward are:
     missing from it (`library.CoreFrom` and `gitcache.Fetch`, through
     `resolve.OpenNoFetch`). No argument adds to this: both commands
     refuse each argument other than `--team` and `--member`;
-- any file that `--output=<file>` names (the gap above).
+- any file that one of the ways around the deny rules above writes.
 
-A change that adds an allow rule to the steward adds the write paths of
-that rule to this list.
+A change that gives the steward a new command adds the write paths of
+that command to this list.
 
 ## 7. The run record
 
