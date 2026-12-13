@@ -295,9 +295,7 @@ change needs its own row.
 
 Note 16 of the same section, as the lead wrote it after Fix round 9.
 Cutoff (rule `I-24`): the section as it stood at the start of Fix round
-10, the last round of the steward on this branch, with 16 notes. Notes
-that the lead writes in this `log.md` later are only in the archive of
-the `-process` task.
+10, with 16 notes.
 
 > - **Observation:** Lead slip: after the check of Fix round 9, I put a `cd`
 >   into the task folder at the start of a longer command, with an unused
@@ -313,6 +311,35 @@ the `-process` task.
 Note 16 is a slip against the trial rule `I-15` (a `cd` as a tool call of
 its own). It needs no new row.
 
+Notes 17 and 18 of the same section, as the lead wrote them after review
+round 6. Cutoff (rule `I-24`): the section as it stood at the start of
+Fix round 11, the last round of the steward on this branch, with 18
+notes. Notes that the lead writes in this `log.md` later are only in the
+archive of the `-process` task.
+
+> - **Observation:** Lead slip: the owner decision text for R5-P2f, which I
+>   drafted, limited the fix to sections 6.2 and 6.3, and its new wording
+>   ("unless its brief names the file") created R6-1 against section 9 and
+>   lead rule 13. R3-2 had named the same conflict in round 3, and I held it
+>   as a P2 for the landing batch instead of joining it to the fix.
+>   - **Evidence:** `brief-process-steward-fix-10.md`, decision 2 and
+>     "Paths this round may change"; `findings.md` rows R3-2, F10-1, R6-1.
+>   - **Suggested change:** When a fix brief limits the paths, the lead
+>     first searches for each other place that states the same rule and
+>     either widens the paths or links the open row to the fix.
+>   - **Destination:** project
+> - **Observation:** Review rounds 4, 5 and 6 each found one new sentence of
+>   the same kind (a limit or scope claim that disagrees with another
+>   place), and the user stopped the review rounds after round 6.
+>   - **Evidence:** `findings.md` rows R4-1, R5-1, R6-1.
+>   - **Suggested change:** After a second same-kind finding, the lead
+>     briefs the whole-document sentence check (the method of Fix round 10)
+>     at once, instead of one fix per round.
+>   - **Destination:** project
+
+Note 17 is the new row `I-47`, with note 3 of review round 6. Note 18 is
+the new row `I-48` (section 5).
+
 ### developer (of the task 2026-12-12-developer-report-name-process)
 
 This developer is not a member of the task under study. It worked on the
@@ -320,8 +347,8 @@ This developer is not a member of the task under study. It worked on the
 No steward runs after a `-process` task, so its notes are quoted here as
 records (register rows `I-17` and `I-28`), as the developer wrote them in
 `report-developer.md` of the `-process` task folder. Cutoff (rule
-`I-24`): the file as it stood at the start of Fix round 10, with the
-same 13 notes as at the start of Fix rounds 5 to 9. The rows for its
+`I-24`): the file as it stood at the start of Fix round 11, with the
+same 13 notes as at the start of Fix rounds 5 to 10. The rows for its
 suggestions are named after the quotes.
 
 From the first report (section "Process notes"):
@@ -445,11 +472,12 @@ developer notes in `brief-process-steward-fix-6.md`, item 3.
 This reviewer is not a member of the task under study. It reviewed the
 `-process` branch: round 1 on the tip `ef87282`, round 2 on the tip
 `f8eabef`, round 3 on the tip `aab81a6`, round 4 on the tip `dbd655b`,
-and round 5 on the tip `43dd4f7`. Its notes are quoted here
+round 5 on the tip `43dd4f7`, and round 6 on the tip `d80d29a`. Its
+notes are quoted here
 as records (register rows `I-17` and `I-28`), as it wrote them in the
 sections "Process notes" of `review-reviewer.md` of the `-process` task
 folder. Cutoff (rule `I-24`): the file as it stood at the start of Fix
-round 10, with rounds 1 to 5.
+round 11, with rounds 1 to 6.
 
 From round 1:
 
@@ -628,6 +656,43 @@ Rows for these notes:
   new row `I-45`. Fix round 10 used this method (section 7, row R5-1);
 - the `cd` to another folder: `I-33`.
 
+From round 6:
+
+> - **Observation:** the owner applied my wording of R5-1 as written, and
+>   its first half carries a claim that no probe supports. I took it from
+>   section 4 and did not mark it as unprobed in round 5.
+>   - **Evidence:** round 5, R5-1, "Fix"; `50-process-feedback.md:90-92`
+>     and `:250-251`.
+>   - **Suggested change:** a reviewer marks each fact in a proposed
+>     wording that has no probe or source, the same as in a finding.
+>   - **Destination:** project
+> - **Observation:** the sentence-by-sentence table of the steward made
+>   the sample quick: each row had a `path:line` that I could open.
+>   - **Evidence:** `report-process-steward.md`, "Fix round 10".
+>   - **Suggested change:** none beyond register row `I-45`.
+>   - **Destination:** project
+> - **Observation:** a fix that is limited to some sections of a page
+>   (6.2, 6.3) can create a conflict with a section outside the limit
+>   (section 9). The steward saw it and reported it as F10-1, but could not
+>   fix it.
+>   - **Evidence:** `report-process-steward.md`, "Fix round 10", F10-1;
+>     R6-1.
+>   - **Suggested change:** a brief that limits a fix to some sections lets
+>     the writer also change each sentence elsewhere that states the same
+>     rule, and list it in the report.
+>   - **Destination:** project
+> - No permission prompt, refused tool or open dialog stopped me.
+
+Rows for these notes:
+
+- a reviewer marks each fact in a proposed wording that has no probe or
+  source: the new row `I-46`;
+- the table of the steward made the sample quick: `I-45`, as the note
+  says;
+- a brief that limits a fix to some sections lets the writer change each
+  sentence elsewhere that states the same rule: the new row `I-47`, with
+  lead note 17. Fix round 11 used it (section 7, row R6-1).
+
 ### adversarial-reviewer (of the task 2026-12-12-developer-report-name-process)
 
 This adversarial reviewer is not a member of the task under study. It
@@ -635,7 +700,7 @@ gave verdict 1 on the `-process` branch, on the tip `aab81a6`: no merge.
 Its notes are quoted here as records (register rows `I-17` and `I-28`),
 as it wrote them in the section "Process notes" of
 `verdict-1-adversarial-reviewer.md` of the `-process` task folder. Cutoff
-(rule `I-24`): the file as it stood at the start of Fix round 10, with
+(rule `I-24`): the file as it stood at the start of Fix round 11, with
 verdict 1 only.
 
 > - **Observation:** I made the `I-15` slip. I sent `cd '<worktree>'` and a
@@ -909,6 +974,15 @@ Rows for these notes:
   - **Suggested change:** Register row `I-45`; the probe of `I-37`, now
     wider.
   - **Destination:** project
+- **Observation:** In Fix round 11 the brief let me change each sentence
+  of the same rule in sections 6 and 9 and in lead rules 8 and 13. The
+  sentence check found one more conflict of the same kind: section 9 item
+  4 of the light check asked only for `make mdlint` and `validate`, and
+  lead rule 13 item d also asks for `make test` (`I-25`).
+  - **Evidence:** `50-process-feedback.md` section 9 item 4 at `d80d29a`;
+    `lead-trial.yaml` rule 13 item d.
+  - **Suggested change:** Register row `I-47`.
+  - **Destination:** project
 
 ## 4. Analysis
 
@@ -979,6 +1053,9 @@ Rows for these notes:
 | I-43 | A brief that asks for the state after a build says how to make it: a real build in a scratch copy, or the target files with a newer time. | project | reviewer of the `-process` task, round 4, note 2 | Approve as a trial. The reviewer made the state by hand. |
 | I-44 | After a same-kind table, the writer checks each row that answers "yes" against each text that its commit changes. | project | reviewer of the `-process` task, round 4, note 3 | Approve as a trial. Fix round 8 found the `--output` gap in its table, and 6.3 still claimed a complete list (R4-1). |
 | I-45 | A same-kind search of claims reads the whole section that the fix changes and each section that it links to, sentence by sentence, and does not rely on a word list alone. | project | reviewer of the `-process` task, round 5, note 1; `brief-process-steward-fix-10.md`, item 3 | Approve as a trial. Fix round 9 searched with a word list and missed two claims (R5-1, R5-P2f). Fix round 10 read section 6 and its linked sections and found three more sentences (report, "Fix round 10"). |
+| I-46 | A reviewer marks each fact in a wording that it proposes when the fact has no probe or source, the same as in a finding. | project | reviewer of the `-process` task, round 6, note 1 | Approve as a trial. The owner applied the wording of R5-1 as written, with a claim that no probe supports (R6-D3). |
+| I-47 | When a fix brief limits the paths, the lead first searches each other place that states the same rule, and either widens the paths or joins the open row to the fix; the writer may change each such sentence and lists it in the report. | project | lead of the `-process` task, note 17; reviewer of the `-process` task, round 6, note 3 | Approve as a trial. The paths of Fix round 10 made R6-1. Fix round 11 used the wider form (section 7). |
+| I-48 | After a second finding of the same kind, the lead briefs the sentence check of the whole document at once, with the method of Fix round 10, in place of one fix for each round. | project | lead of the `-process` task, note 18 | Approve as a trial. Review rounds 4, 5 and 6 each found one more sentence of the same kind. |
 
 In the first batch, `I-8` and `I-10` stayed `proposed`. Section 7 has
 the later decisions of the user. This task again put probes in
@@ -1043,7 +1120,7 @@ through the lead, in `brief-process-steward-fix-3.md` to
 `brief-process-steward-fix-9.md` of the `-process` task. The user decided
 (2026-12-13, in `brief-process-steward-fix-7.md`) that the new rows of
 this task stay `proposed` and go to the next run: `I-29` to `I-35`,
-`I-37` to `I-41`, and `I-43` to `I-45`. Two rows are exceptions: the user
+`I-37` to `I-41`, and `I-43` to `I-48`. Two rows are exceptions: the user
 approved `I-36` as a trial in `brief-process-steward-fix-8.md`, and
 decided to fix `I-42` in this task in `brief-process-steward-fix-9.md`
 (review finding R4-2).
@@ -1089,3 +1166,6 @@ decided to fix `I-42` in this task in `brief-process-steward-fix-9.md`
 | R5-1 (`I-25`) | apply the wording of the reviewer | 2026-12-13 | Design section 6.3: "so its allow rules bind: each other command asks the user", and "Deny rules also keep its `Edit` and `Write` tools out of the briefs, reports, reviews and verdicts of the archive, for a run in auto mode; the `--output` gap above still reaches them." |
 | R5-P2f | fix in this task | 2026-12-13 | Design section 6.2: the steward edits and commits no file outside `.agent-team/` and the backlog page, unless its brief names the file, with a link to section 6.3 for the other paths that its commands write. |
 | same-kind method of Fix round 10 | read section 6 and each section that it links to, sentence by sentence | 2026-12-13 | Design section 6.2, item 5: "It does not ask the user directly. Only its prompt holds this rule", with a link to the backlog. The sentence of section 9 on the paths of a change of the steward is outside the paths of the round: it went to the lead as a finding (report, "Fix round 10"). |
+| R6-1, R3-2 and F10-1 | option (a): a branch of the steward that changes a file outside `.agent-team/` and the backlog page gets review rounds and a verdict, not the light check | 2026-12-13 | Design 6.2: item 7 says that the lead checks the branch as section 9 says, and the paragraph keeps only the paths. Design section 9: the rule, and the light check only for a branch of `.agent-team/` and the backlog page. Lead rule 13: the same rule; lead rule 8: "Check its branch as rule 13 says". Steward persona step 8: "ready for the check of the lead", with a link to section 9. Same kind: section 9 item 4 now also asks for `make test`, as lead rule 13 item d does. |
+| R6-D3 | write the claim of 6.3 with its probe | 2026-12-13 | Design 6.3: "so its allow rules bind: a command that no allow rule names asks the user (section 4; register row `I-37` holds the probe)". |
+| R6-P2g | remove "yet" from the body of 6.2 and 6.3 | 2026-12-13 | Design 6.2 item 5: "the build does not let a persona deny `AskUserQuestion`, and a backlog row tracks the change". Design 6.3: "No probe shows that Claude Code matches a rule with no `:*` only exactly: register row `I-37` holds the probe." Same kind: the cache sentence of 6.3 says "missing from it" in place of "not in it yet". |

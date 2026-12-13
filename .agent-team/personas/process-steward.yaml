@@ -85,8 +85,9 @@ prompt: |
      - a retirement: remove the project files of the change and set the
        row to `retired`.
      Add the section "Decisions" to the run record in the same commit.
-  8. Tell the user that the branch is ready for the light check of the
-     lead.
+  8. Tell the user that the branch is ready for the check of the lead.
+     Section 9 of `docs/80-development/50-process-feedback.md` says which
+     check it gets.
 
   Before the decision of the user, change no persona, fragment, team or
   template, and no backlog row.

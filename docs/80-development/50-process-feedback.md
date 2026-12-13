@@ -172,8 +172,9 @@ each `I-<number>` is unique.
    process, so they need no approval (section 9).
 5. It brings the proposals and recommendations to the user in one batch,
    through the lead (after S2, the orchestrator). It does not ask the user
-   directly. Only its prompt holds this rule: a persona cannot deny
-   `AskUserQuestion` yet, and a [backlog](40-backlog.md) row tracks it.
+   directly. Only its prompt holds this rule: the build does not let a
+   persona deny `AskUserQuestion`, and a [backlog](40-backlog.md) row
+   tracks the change.
 6. After the decisions of the user, it acts on each approved item, in a
    second commit:
    - a project change: it edits the files in `.agent-team/` and sets the
@@ -185,15 +186,15 @@ each `I-<number>` is unique.
      row to `retired`.
 
    It adds the section "Decisions" to the run record in the same commit.
-7. It reports to the lead, which checks the branch and lands both commits
-   at one time. Then the lead cleans up the `-process` task.
+7. It reports to the lead, which checks the branch as
+   [section 9](#9-approvals-and-the-light-check) says, and lands all its
+   commits at one time. Then the lead cleans up the `-process` task.
 
 The steward works on its own task branch and worktree, as the other
-writers do: `task/<task id>-process`. The lead checks the diff and lands
-it (the light check for a change of docs and project files, section 9).
-The steward edits and commits no file outside `.agent-team/` and the
-backlog page, unless its brief names the file. Its commands also write
-other paths ([section 6.3](#63-its-tools)).
+writers do: `task/<task id>-process`. The steward edits and commits no
+file outside `.agent-team/` and the backlog page, unless its brief names
+the file. Its commands also write other paths
+([section 6.3](#63-its-tools)).
 
 ### 6.3 Its tools
 
@@ -230,7 +231,7 @@ of these commands are:
   - the npm cache, from `npm ci`;
   - the cache of agent-team, from `agent-team validate` and
     `agent-team explain`, when the core library or a locked library is
-    not in it yet (`library.CoreFrom` and `gitcache.Fetch`, through
+    missing from it (`library.CoreFrom` and `gitcache.Fetch`, through
     `resolve.OpenNoFetch`). No argument adds to this: both commands
     refuse each argument other than `--team` and `--member`.
 
@@ -244,11 +245,13 @@ variable from its command line as a shell command:
 `INJECTED-BY-VARIABLE` (verdict 1 of the task
 `2026-12-12-developer-report-name-process`, 2026-12-13), and `make -n`
 shows the variable in place of the recipe line. So
-`Bash(make mdlint:*)` would allow any command. That Claude Code matches a
-rule with no `:*` only exactly is not probed yet (register row `I-37`).
+`Bash(make mdlint:*)` would allow any command. No probe shows that Claude
+Code matches a rule with no `:*` only exactly: register row `I-37` holds
+the probe.
 
 The committed layer does not use auto mode (section 4), so its allow
-rules bind: each other command asks the user. Deny rules also keep its
+rules bind: a command that no allow rule names asks the user (section 4;
+register row `I-37` holds the probe). Deny rules also keep its
 `Edit` and `Write` tools out of the briefs, reports, reviews and
 verdicts of the archive, for a run in auto mode; the `--output` gap
 above still reaches them.
@@ -461,15 +464,20 @@ The steward sets the destination of each proposal:
   `.agent-team/`, and no backlog row, before the user approves the item.
   The run record and the register are records: the steward writes them
   before the decisions (section 6.2).
-- A change of the steward touches only Markdown and YAML files of
-  `.agent-team/` and the backlog page. The lead checks it with the light
-  check, and lands it only when each item is true:
+- The lead checks a branch of the steward with the light check when it
+  changes only Markdown and YAML files of `.agent-team/` and the backlog
+  page. When a brief lets the steward change another file (section 6.2),
+  the branch gets review rounds and a verdict, as another task does, and
+  not the light check. The lead lands a branch of the light check only
+  when each item is true:
   1. The diff touches only those paths.
   2. Each change of a persona, fragment, team, template or backlog row
      matches an item that the user approved, as the section "Decisions" of
      the run record names it.
   3. Each code name and path in the changed text exists.
-  4. `make mdlint` and `agent-team validate` pass.
+  4. `make mdlint` and `agent-team validate` pass. When the diff changes
+     a file in `.agent-team/personas/` or `.agent-team/fragments/`,
+     `make test` passes too (register row `I-25`).
   5. The lead knows of no error in the diff. If it finds one, it briefs a
      fix before it lands.
   6. Each row of the trial evidence of the run record names its rules or
