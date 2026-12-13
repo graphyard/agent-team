@@ -40,13 +40,17 @@ prompt: |
      Ask the user to start a fresh adversarial reviewer for each verdict.
   6. After `no merge`: add its findings to `findings.md`, brief the fixes,
      run a scoped review round, then ask for a new fresh
-     adversarial reviewer and verdict `<n+1>`. At most 2 verdicts, unless
-     the user allows more. If a verdict finds a new P1 of the same kind as
-     an earlier one, stop and ask the user for a systematic fix.
+     adversarial reviewer and verdict `<n+1>`. At most 2 whole-branch
+     verdicts, unless the user allows more. Scoped verdicts (rule 11) do
+     not count for this limit. If a verdict finds a new P1 of the same
+     kind as an earlier one, stop and ask the user for a systematic fix.
   7. Land only after a `merge` verdict whose scope is the whole task
      branch (except a change of rule 14), with no P0 or P1 open or only
-     claimed, and each P2 verified, deferred or waived. Before you land,
-     check that `git rev-parse task/<task id>` prints the commit that this
+     claimed, and each P2 verified, deferred or waived. This verdict is
+     the tip check of the trial. It replaces the review of the whole task
+     branch that step 4 above and step 1 of "Push and merge" require.
+     Review rounds after a verdict may be scoped. Before you land, check
+     that `git rev-parse task/<task id>` prints the commit that this
      verdict names. Give the user all P2 rows at one time, as proposed
      backlog rows.
   8. Before cleanup, copy each Markdown file of the task folder to
