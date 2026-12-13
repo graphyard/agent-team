@@ -19,7 +19,7 @@ enforces who can send a message to whom (owner decision of 2026-12-13,
 Goals:
 
 - The lead sends a member the path of its brief. The member sends the lead
-  the path of its report or review. The user no longer passes them.
+  the path of its report or review. The user does not pass them.
 - A hook in each member checks each `SendMessage` call. It allows a call
   only to a recipient that the rules of the team give that member, and
   refuses every other call with a reason that the member sees.
@@ -32,15 +32,15 @@ Goals:
 Non-goals:
 
 - The second path between members: `hc send`, `hc keys` and `hc kill`
-  through the `HC_*` variables of the team core (backlog). The hook does
-  not close it. The S2 broker does.
+  through the `HC_*` variables of the team core. The hook does not close
+  it. The broker of the team closes it ([backlog](80-development/40-backlog.md)).
 - Messages between members of two teams.
 - Two runs of the same team at the same time (ADR 0010). They have the same
   member names (section 5).
 - Two different teams in one project at the same time (owner decision of
   2026-12-13). The `Edit` rules of a member cover only its own session
   folder, so a member of the other team has no `Edit` rule that keeps it
-  from changing the hook or the settings of this team (backlog, S2).
+  from changing the hook or the settings of this team ([backlog](80-development/40-backlog.md)).
 - A message as the record of a hand-off. The files in the task folder stay
   the record.
 
@@ -54,17 +54,17 @@ Anti-goals:
 ## 3. Approaches that were considered
 
 1. **A generated hook script for each member (chosen).** `agent-team build`
-   writes a small script into the folder of each member. The script holds
-   the names that the member can send to. It needs only `python3`, which
-   the core tools already need. The session folder stays the whole
-   contract: each run keeps the rules that it was built with.
+   writes a small script into the folder of each member with recipients.
+   The script holds the names that the member can send to. It needs only
+   `python3`, which the core tools already need. The session folder stays
+   the whole contract: each run keeps the rules that it was built with.
 2. **An `agent-team hook` command.** The hook runs the agent-team binary,
    which reads `manifest.json`. All logic is in Go, but each member then
    depends on the binary at run time, so a rebuilt or moved binary changes
    a running team. It also adds a CLI command.
-3. **A fixed hub with no team setting.** The smallest change, but the S2
-   orchestrator and product-manager personas need another shape, so the
-   work is done again in S2.
+3. **A fixed hub with no team setting.** The smallest change, but an
+   orchestrator or a product-manager persona needs another shape, so the
+   work is done again for them.
 
 The owner chose approach 1 on 2026-12-13.
 
@@ -125,8 +125,8 @@ Each member of each team runs as the Claude session
 script passes `--name` with this name. `<run>` is the first 6 hex digits
 of the SHA-256 of the session id, so each build has its own names, and the
 same session id always gives the same names. This holds also for a team
-without `messages`, so the launch scripts of each team change. The herdr
-terminal keeps the member name. The team prefix keeps a member apart from
+without `messages`: the launch script of each member passes `--name`. The
+herdr terminal keeps the member name. The team prefix keeps a member apart from
 a member of another team and from a session of the user with a short name
 (owner decision of 2026-12-13).
 
@@ -173,11 +173,10 @@ messages:
   hub, or turn messages off with `messages: null`. A later
   `messages: {}` merges into the map and keeps the hub below it.
 
-In S2, the hub is the orchestrator: only the orchestrator talks to the
-other members, and it coordinates them (owner note of 2026-12-13). The hub
-shape covers this, so the generated text names the hub member, not "the
-lead". Other shapes, such as a list of pairs, can be added later; the key
-is a map for that reason.
+The hub shape also fits an orchestrator that alone talks to the other
+members and coordinates them (owner note of 2026-12-13), so the generated
+text names the hub member, not "the lead". The key is a map, so that
+other shapes, such as a list of pairs, can join the hub.
 
 ## 7. Generated output
 
@@ -248,12 +247,12 @@ Limits of the hook:
 
 - If a settings file of the project sets `disableAllHooks` before the
   launch, the hook does not run, and each `SendMessage` call goes through.
-  The build does not check for this key (backlog, S2).
+  The build does not check for this key ([backlog](80-development/40-backlog.md)).
 - The `Edit` rules hold only against the built-in file tools of Claude
   Code. Each other way that a member runs code can change the files of
   the session folder and the settings files: a `Bash` command, a git hook,
   a hook script of the project, or the cache that an MCP server runs from
-  (backlog, S2).
+  ([backlog](80-development/40-backlog.md)).
 - The `Edit` rules cover the settings files of the project root and of the
   worktrees of the work root only. A settings file in another folder, such
   as the working folder of a persona with its own `workdir`, is not
@@ -261,17 +260,16 @@ Limits of the hook:
 - The rules hold the project root as `filepath.Abs` gives it, without
   symlinks resolved. If the project is opened through a symlink, and Claude
   Code matches a rule against the real path, the settings rules do not
-  match (backlog, S2 follow-up).
+  match ([backlog](80-development/40-backlog.md)).
 - The `Edit` rules compare paths with case. On a file system that ignores
   case, such as the default of macOS, an edit of `.Claude/Settings.json`
-  can change the settings file and not match the rule (backlog, S2
-  follow-up).
+  can change the settings file and not match the rule ([backlog](80-development/40-backlog.md)).
 - The hook command runs the first `python3` on the `PATH` of the member.
   Another `python3` earlier on that `PATH` runs instead of the system one
-  (backlog, S3 follow-up).
+  ([backlog](80-development/40-backlog.md)).
 - If the hook does not end before the hook timeout of Claude Code, Claude
   Code can treat the timeout as an error that does not block, and the call
-  goes through (backlog, S2 follow-up).
+  goes through ([backlog](80-development/40-backlog.md)).
 
 ## 8. Prompts
 
@@ -306,12 +304,11 @@ Without `messages`, the section says that members do not send messages:
 the lead tells the user the path of each brief and the member that it is
 for, and the user passes it.
 
-The text of a persona that names the hand-off changes to point at the
-section. For example, step 2 of the lead becomes "Hand each brief to its
-member, for example `developer` or `reviewer`, as the section Hand-offs
-says." The lead still reports to the user,
-and still lands, asks owner questions and starts a `-process` task only as
-the [team workflow](30-team-workflow.md) says.
+The text of a persona that names the hand-off points at the section. For
+example, step 2 of the lead is "Hand each brief to its member, for example
+`developer` or `reviewer`, as the section Hand-offs says." The lead reports
+to the user, and lands, asks owner questions and starts a `-process` task
+only as the [team workflow](30-team-workflow.md) says.
 
 ## 9. Live check
 
@@ -322,8 +319,8 @@ Before the code depends on them, a live test (build tag `live`, an
    `<team>-<member>-<run>` reaches the member;
 2. that the hook refuses a recipient outside the list, and that the
    sender sees the reason;
-3. that an allowed message arrives without a dialog, in the `manual` and
-   the `auto` mode, and starts a turn of an idle member.
+3. that an allowed message arrives without a dialog and starts a turn of
+   an idle member.
 
 The test records the Claude Code version. If a fact differs from section 4,
 the design changes first.
@@ -352,7 +349,6 @@ Calls made in the design, which the owner can change:
   names, so the comparison is exact (section 5).
 - `messages: {}`, a map without `hub`, is an error of the build, like a hub
   that is not a member.
-- An ADR records this design and amends ADR 0010 (the deny of
-  `SendMessage` and the relay by the user). Backlog row "Hand the briefs …
-  by message" moves out of S2 and closes with this work. The second path
-  through `hc` stays in S2.
+- [ADR 0014](90-decisions/0014-member-messages.md) records this design.
+  It amends ADR 0001 (inbound messages), ADR 0004 (the empty final prompt)
+  and ADR 0010 (the deny of `SendMessage` and the relay by the user).

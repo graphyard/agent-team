@@ -29,12 +29,8 @@ Goals:
 Non-goals:
 
 - The rules for messages between members. They are on
-  [Messages between members](35-member-messages.md). In a team with
-  `messages`, such as the core team `default`, the members send the path
-  of each brief, report and review through the hub with `SendMessage`, and
-  a generated hook limits the recipients. In a team without `messages`,
-  each member denies `SendMessage`, and the user passes each brief. The
-  files in the work folder do not depend on how a brief arrives.
+  [Messages between members](35-member-messages.md). The files in the work
+  folder do not depend on how a brief arrives.
 - A command that creates tasks or worktrees. The lead does this with `git`.
 - Two runs of the same team at the same time, in one project or in two.
   The name of the herdr core (`HC_SESSION`) and the separation of the work
@@ -68,10 +64,10 @@ the owner chose A:
   worktrees in it (section 7). One rule is enough because Claude Code matches
   file writes against `Edit` rules only, and an `Edit` rule covers `Write`
   ([permissions](https://code.claude.com/docs/en/permissions#read-and-edit)).
-- B. Keep the deny; the lead puts each brief in a message. Rejected when
-  this workflow was designed, because members could not send messages to
-  each other then. [Messages between members](35-member-messages.md)
-  describes how a member hands over a brief by message.
+- B. Keep the deny; the lead puts each brief in a message. Rejected: a
+  hand-off that only a message carries is an anti-goal of
+  [Messages between members](35-member-messages.md#2-goals-non-goals-and-anti-goals).
+  A message carries the path of the brief file.
 - C. Keep the deny; the lead writes files with `Bash`. Rejected: the user
   approves each brief.
 

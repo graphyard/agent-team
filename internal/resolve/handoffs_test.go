@@ -94,8 +94,7 @@ func memberHandoffs(name, r string) string {
 		hub + " one\nmessage with its path. Send no other message unless your brief says\nso.\n" + sendTool
 }
 
-// sendTool ends the section Hand-offs of each member of a team with
-// messages.
+// sendTool ends the section Hand-offs of each member with recipients.
 const sendTool = "`SendMessage` is a deferred tool: load it with the tool search\n" +
 	"(`select:SendMessage`) before your first message.\n" +
 	"Do not send a refused message by another path, such as `hc send`.\n" +
