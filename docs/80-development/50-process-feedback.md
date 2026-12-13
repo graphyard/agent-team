@@ -142,9 +142,9 @@ stops it:
    `findings.md` alone.
 2. The lead creates the task `<task id>-process`: its task folder, and a
    worktree on the branch `task/<task id>-process` from the default
-   branch. It writes `brief-process-steward.md` with the task ID, the path
-   of the archive and the paths of the register and the earlier run
-   records.
+   branch. It writes `brief-<member>.md`, with the member name of the
+   steward, with the task ID, the path of the archive and the paths of the
+   register and the earlier run records.
 3. The lead tells the user (after S2, the orchestrator) that the brief is
    ready.
 4. The steward reads the archive, the improvements register and the
