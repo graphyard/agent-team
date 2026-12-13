@@ -25,6 +25,20 @@ own files in a task folder, also when two members share one persona.
   members write them, the lead adds the member name, for example
   `reviewer-2:R1-1`.
 
+`agent-team validate`, and each other command that merges a team, refuses a
+team where an `Edit` allow rule of one member also matches a task file of
+another member. It reads only the rules that name their member with
+`{{persona.name}}`. The task files of a member are its brief, its report and
+each path that these rules name. The error is a `*resolve.FileOverlapError`
+that matches `resolve.ErrFileOverlap`:
+
+```text
+members <member> and <other>: the allow rule "<rule>" of <member> also matches <file>, a task file of <other>, so <member> can change it without a question; rename one of the two members
+```
+
+The [generator design](../20-config-generator.md) (section 7.4) gives the
+details of the check.
+
 A test in `make test` gives each persona two members. It fails when the
 prompt or an allow rule of a member names a brief, report, review, verdict
 or probes file of another member, or a fixed name.
@@ -37,6 +51,15 @@ or probes file of another member, or a fixed name.
 - Keep one `review.md` with a section for each reviewer. Two members then
   write one file and can overwrite each other.
 
+- Put a mark between the `*` and the member name in the verdict file name,
+  so that one name cannot end another. The owner kept the names.
+- Refuse only two members on one persona. The rule of a member can also
+  match the file of a member on another persona.
+- Read each `Edit` allow rule. The `*/*.md` rule of the core lead matches
+  the report of each member, so this refuses the default team.
+- Compare the rules of two members with each other. That cannot tell which
+  member can change the file of the other.
+
 ## Rationale
 
 With one name for each persona, a second reviewer wrote the same file as
@@ -47,5 +70,7 @@ unique.
 ## Related
 
 - [Team workflow](../30-team-workflow.md): the design.
+- [Configuration generator](../20-config-generator.md), section 7.4: the
+  check of overlapping task files.
 - [ADR 0010](0010-team-workflow.md): the team workflow and its `Edit`
   rules.

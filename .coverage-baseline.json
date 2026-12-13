@@ -1,7 +1,7 @@
 {
   "floor": 80,
   "tolerance": 0.1,
-  "total": 95.7,
+  "total": 95.8,
   "packages": {
     "cmd/agent-team": 94.7,
     "internal/claude": 95.7,
@@ -11,7 +11,7 @@
     "internal/locking": 98.8,
     "internal/merge": 100,
     "internal/project": 96.2,
-    "internal/resolve": 96.1,
+    "internal/resolve": 96.3,
     "internal/schema": 85.4,
     "internal/session": 94.8,
     "internal/sources": 96.5
