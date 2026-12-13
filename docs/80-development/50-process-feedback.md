@@ -139,8 +139,10 @@ stops it:
 
 1. At cleanup, before the lead deletes the task folder, the lead copies
    each Markdown file of the task folder to
-   `{{team.work_dir}}/archive/<task id>/`. This replaces the copy of
-   `findings.md` alone.
+   `{{team.work_dir}}/archive/<task id>/`, also each one below a
+   `probes-<member>/` folder, with its path below that folder, and checks
+   the copy (lead rule 8 of `.agent-team/personas/lead-trial.yaml`). This
+   replaces the copy of `findings.md` alone.
 2. The lead creates the task `<task id>-process`: its task folder, and a
    worktree on the branch `task/<task id>-process` from the default
    branch. It writes `brief-<member>.md`, with the member name of the
@@ -333,7 +335,7 @@ accepts ([ADR 0012](../90-decisions/0012-review-files-by-member.md),
 | Task file | Written by | Round | Process notes | Counts in |
 |---|---|---|---|---|
 | `brief-<member>.md` | lead | the first brief of a member | none | "Fix briefs": each fix section in it, for a run before round files existed (register row `I-23`) |
-| `brief-<member>-fix-<n>.md` | lead | a later round of the member. Its title names the kind: "Fix round", "Review round" or "Verdict" (lead rule 17) | none | "Fix briefs", only when its title is "Fix round". A review or verdict round counts in "Review rounds" or "Verdicts" |
+| `brief-<member>-fix-<n>.md` | lead | a later round of the member. Its title names the kind: "Fix round", "Review round" or "Verdict" (lead rule 17) | none | "Fix briefs", only when its title is "Fix round". A round file of a review or a verdict counts in no measure: its round counts through its review section or its verdict file |
 | `report-<member>.md` | developer, process steward | one report; a later round adds a section | `## Process notes`. The steward writes its own notes in section 3 of the run record | none |
 | `review-<member>.md` | reviewer | one section for each review round | `### Process notes` at the end of each round | "Review rounds": one for each round section |
 | `verdict-<n>-<member>.md` | adversarial reviewer | one file for each verdict | `## Process notes`, after the section Verdict | "Verdicts": one for each file |
