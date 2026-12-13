@@ -4,6 +4,8 @@
 - Date: 2026-12-13
 - Amends: [ADR 0001](0001-claude-isolation-for-team-members.md) (inbound
   messages)
+- Amends: [ADR 0004](0004-inline-prompts.md) (the empty final prompt: each
+  prompt ends with the generated section Hand-offs)
 - Amends: [ADR 0010](0010-team-workflow.md) (the deny of `SendMessage` and
   `ListAgents`, and the relay by the user)
 
@@ -13,9 +15,10 @@ The owner decided on 2026-12-13 that members hand work to each other by
 message, and that a hook, not the prompt, enforces who can send a message
 to whom. The design is in [Messages between members](../35-member-messages.md).
 
-- Approach 1: `agent-team build` writes a hook script for each member of a
-  team with `messages`. The script holds the names that the member can send
-  to. It needs only `python3`. The session folder stays the whole contract.
+- Approach 1: `agent-team build` writes a hook script for each member with
+  recipients in a team with `messages`. The script holds the names that the
+  member can send to. It needs only `python3`. The session folder stays the
+  whole contract.
 - The hub rule: a team key `messages: {hub: <member>}`. The hub can send to
   each member, and each other member can send only to the hub. A hub that is
   not a member, or a `messages` key without a hub, is an error of the build
@@ -32,9 +35,9 @@ to whom. The design is in [Messages between members](../35-member-messages.md).
   must be in the list of allowed names. Each other input is denied. A
   name that Claude Code extends with an identifier, such as
   `default-lead-3fa2c1 [aba80f]`, does not match, so the hook refuses it.
-- A section "Hand-offs" in the prompt of each member of each team names the
-  session names, and says how to hand work over. The persona text points at
-  the section.
+- A section "Hand-offs" ends the prompt of each member of each team and
+  says how to hand work over. In a team with `messages`, it names the
+  session names. The persona text points at the section.
 - A build filter on the deny list of each member of a team with `messages`
   that has recipients removes `SendMessage`, and adds `ListAgents` and an
   `Edit` rule for the session folder, so that the member cannot change the
@@ -74,6 +77,7 @@ session name makes the hook comparison exact.
 ## Related
 
 - [ADR 0001](0001-claude-isolation-for-team-members.md)
+- [ADR 0004](0004-inline-prompts.md)
 - [ADR 0010](0010-team-workflow.md)
 - [Messages between members](../35-member-messages.md)
 - [Configuration generator, section 7.4](../20-config-generator.md#74-team)

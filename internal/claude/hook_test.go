@@ -249,7 +249,7 @@ func TestMapMessages(t *testing.T) {
 			m.SessionName = developer
 			m.Recipients = c.recipients
 			m.Persona["tools"] = map[string]any{keyDeny: c.deny}
-			paths := claude.Paths{Session: sessionDir, Member: dir, Root: projectRoot, WorkRoot: workRoot}
+			paths := claude.Paths{SessionDir: sessionDir, MemberDir: dir, Root: projectRoot, WorkRoot: workRoot}
 			out, err := claude.Map(m, paths)
 			if err != nil {
 				t.Fatal(err)
@@ -279,7 +279,7 @@ func TestMapMessagesNoRoots(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			paths := claude.Paths{Session: sessionDir, Member: dir, Root: c.root, WorkRoot: c.work}
+			paths := claude.Paths{SessionDir: sessionDir, MemberDir: dir, Root: c.root, WorkRoot: c.work}
 			out, err := claude.Map(hookMember(), paths)
 			if err != nil {
 				t.Fatal(err)
@@ -352,7 +352,7 @@ func hookMember() *resolve.Member {
 func TestHookCommandQuoting(t *testing.T) {
 	t.Parallel()
 	memberDir := filepath.Join(t.TempDir(), "it's a dir", "dev")
-	out, err := claude.Map(hookMember(), claude.Paths{Session: filepath.Dir(memberDir), Member: memberDir})
+	out, err := claude.Map(hookMember(), claude.Paths{SessionDir: filepath.Dir(memberDir), MemberDir: memberDir})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -378,7 +378,7 @@ func TestHookCommandQuoting(t *testing.T) {
 func TestHookCommandNoPython(t *testing.T) {
 	t.Parallel()
 	session := t.TempDir()
-	out, err := claude.Map(hookMember(), claude.Paths{Session: session, Member: filepath.Join(session, "dev")})
+	out, err := claude.Map(hookMember(), claude.Paths{SessionDir: session, MemberDir: filepath.Join(session, "dev")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -405,7 +405,7 @@ func TestMapMessagesSessionDir(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			out, err := claude.Map(hookMember(), claude.Paths{Session: c.session, Member: dir})
+			out, err := claude.Map(hookMember(), claude.Paths{SessionDir: c.session, MemberDir: dir})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -422,7 +422,7 @@ func TestMapMessagesSessionDir(t *testing.T) {
 // session, also of another member.
 func TestMapMessagesSessionFolder(t *testing.T) {
 	t.Parallel()
-	out, err := claude.Map(hookMember(), claude.Paths{Session: sessionDir, Member: dir})
+	out, err := claude.Map(hookMember(), claude.Paths{SessionDir: sessionDir, MemberDir: dir})
 	if err != nil {
 		t.Fatal(err)
 	}

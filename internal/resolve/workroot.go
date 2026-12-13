@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -78,3 +79,47 @@ func (e *WorkRootCharError) Error() string {
 
 // Unwrap returns [ErrWorkRootChar].
 func (*WorkRootCharError) Unwrap() error { return ErrWorkRootChar }
+
+// checkRoot returns a [*RootCharError] when a member of t has recipients
+// and root has a character of ruleBadChars: the Edit rules that the claude
+// package gives that member hold root.
+func checkRoot(t *Team, root string) error {
+	if !slices.ContainsFunc(t.Members, (*Member).HasRecipients) {
+		return nil
+	}
+	if i := strings.IndexAny(root, ruleBadChars); i >= 0 {
+		return &RootCharError{Root: root, Char: rune(root[i])}
+	}
+	return nil
+}
+
+// ErrRootChar is the error when the project root has a character that a
+// tool rule cannot hold. [*RootCharError] matches it.
+var ErrRootChar = errors.New("bad character in project root")
+
+// RootCharError is the error when the project root Root has the character
+// Char, and a member of the team has recipients. The Edit rules of such a
+// member hold the project root and the session folder below it, so "*",
+// "?", "[", "]" and "\" change the meaning of the glob. A "," is allowed:
+// a comma inside Edit(...) stays one rule (Claude Code 2.1.346). A "'" is
+// allowed: no rule gives it a meaning, and the hook command quotes it. It
+// matches [ErrRootChar]. The zero value reports an empty root and the
+// character 0. A *RootCharError is safe for concurrent reads.
+type RootCharError struct {
+	// Root is the project root.
+	Root string
+	// Char is the first bad character of Root.
+	Char rune
+}
+
+// Error returns "project root <root> has the character <char>, which a tool
+// rule cannot hold". A nil e returns the text of [ErrRootChar].
+func (e *RootCharError) Error() string {
+	if e == nil {
+		return ErrRootChar.Error()
+	}
+	return fmt.Sprintf("project root %s has the character %q, which a tool rule cannot hold", e.Root, string(e.Char))
+}
+
+// Unwrap returns [ErrRootChar].
+func (*RootCharError) Unwrap() error { return ErrRootChar }

@@ -399,9 +399,9 @@ user says so.
   `Bash(git status:*)`, `Bash(git log:*)`, `Bash(git diff:*)`,
   `Bash(git show:*)`, `Bash(git rev-parse:*)` and
   `Bash(git worktree list:*)`, and denies `SendMessage` and `ListAgents`.
-  In a team with `messages`, the build removes `SendMessage` from this deny
-  list for each member that has a recipient, and a generated hook limits
-  the recipients ([Messages between members](35-member-messages.md#7-generated-output)).
+  The build changes this deny list, and a generated hook limits the
+  recipients of each member that can send a message
+  ([Messages between members](35-member-messages.md#7-generated-output)).
   `git fetch` is not allowed, because `--upload-pack=<command>` makes git
   run a command; it asks the user. The audit of the options of the
   allowed commands is in [ADR 0010](90-decisions/0010-team-workflow.md);
@@ -415,18 +415,7 @@ user says so.
   does not (Claude Code 2.1.345, checked on 2026-12-11). So no member,
   also not the lead, runs git with `-C`. A rule such as
   `Bash(git -C * status:*)` is not used, because `*` also matches
-  `git -C x push origin status`. Without the deny and without the hook,
-  each member has `SendMessage` and `ListAgents` and can send a message to
-  any Claude session on the machine (checked with Claude Code 2.1.345). So
-  the build adds `SendMessage` and `ListAgents` to the deny list of each
-  member without recipients: a member of a team without `messages`, and a
-  hub without other members. It adds them also when a persona deny list,
-  which replaces the list of a lower layer, does not name them. Each member
-  keeps the deny of `ListAgents`. The hook does not close the second path
-  between members, `hc send` through the `HC_*` variables of the team
-  core. A member does not send a refused message by that path. The broker
-  of the team closes it (see the
-  [backlog](80-development/40-backlog.md)).
+  `git -C x push origin status`.
 - No core member allows a bare `Skill`. Each allows the skill that its
   prompt names, `Skill(plain-english:simple-english)`, and `developer`
   also allows `Skill(simplify)`. The checks of these rules are in
@@ -449,11 +438,7 @@ user says so.
      worktrees.
   2. Give each brief to its member, for example `developer` or `reviewer`,
      as the generated section Hand-offs of the prompt says
-     ([Messages between members](35-member-messages.md#8-prompts)). In a
-     team with `messages`, the lead sends each member the path of its brief
-     by message. In a team without `messages`, the lead tells the user the
-     path of each brief and the member it is for, and the user passes it
-     on.
+     ([Messages between members](35-member-messages.md#8-prompts)).
   3. Check each report against its brief. Give a new brief until
      no review has an open defect.
   4. Report to the user, and land the work only when the user asks. First

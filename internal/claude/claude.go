@@ -78,12 +78,13 @@ type Tools struct {
 // rules of a member. Each is absolute, or empty when it is not known. The
 // zero value has no folder. A Paths is safe for concurrent reads.
 type Paths struct {
-	// Session is the session folder. An empty Session gives the rule
+	// SessionDir is the session folder. An empty SessionDir gives the rule
 	// Edit(//**) to a member with recipients, which denies each edit.
-	Session string
-	// Member is the member folder in Session, machines/<machine>/<member>.
-	// The Args name files below it; an empty Member gives relative paths.
-	Member string
+	SessionDir string
+	// MemberDir is the member folder in SessionDir,
+	// machines/<machine>/<member>. The Args name files below it; an empty
+	// MemberDir gives relative paths.
+	MemberDir string
 	// Root is the project root. An empty Root gives no settings rule for
 	// it.
 	Root string
@@ -100,13 +101,13 @@ type Paths struct {
 // When [resolve.Member.HasRecipients] reports true for m, the member can
 // send messages. The deny list loses SendMessage and gains ListAgents and
 // the Edit rules that keep the member from changing the files that limit
-// its messages: Edit(/<p.Session>/**), so the member cannot change the settings or the
-// hook of any member of the session; and an Edit rule for
+// its messages: Edit(/<p.SessionDir>/**), so the member cannot change the
+// settings or the hook of any member of the session; and an Edit rule for
 // .claude/settings.json and .claude/settings.local.json in p.Root and in
 // each worktree <p.WorkRoot>/*/worktrees/*, so it cannot turn off the hook
 // with disableAllHooks. settings.json gets crossSessionInbound "accept" and
 // a PreToolUse hook for SendMessage that runs
-// <p.Member>/claude/hooks/send-message.py with python3 -I and exits 2 when
+// <p.MemberDir>/claude/hooks/send-message.py with python3 -I and exits 2 when
 // python3 fails. Hook holds that script, which allows a message only to a
 // name of m.Recipients. A nil or empty m.Recipients gives no hook, and the
 // deny list always gains SendMessage and ListAgents.
@@ -114,7 +115,7 @@ type Paths struct {
 // MCP is the JSON of m.MCPServers. Env is m.Env, then the persona env,
 // which wins over it, then m.CoreEnv, which wins over both, then the
 // variables that [resolve.FixedEnv] returns. Each --plugin-dir names a
-// plugin copy in the machine folder, the parent of p.Member. A nil m is
+// plugin copy in the machine folder, the parent of p.MemberDir. A nil m is
 // treated as an empty member. Map returns a [*PluginCollisionError] when
 // two plugin folders of m share a base name, and a [*ValueError] when a
 // persona value read here has the wrong type, or when permission_mode,
@@ -144,7 +145,7 @@ func Map(m *resolve.Member, p Paths) (*Output, error) {
 		return nil, err
 	}
 
-	cdir := filepath.Join(p.Member, "claude")
+	cdir := filepath.Join(p.MemberDir, "claude")
 	var args []string
 	flag := func(name, value string) {
 		if value != "" {
@@ -164,7 +165,7 @@ func Map(m *resolve.Member, p Paths) (*Output, error) {
 	flag("--allowed-tools", strings.Join(allow, ","))
 	flag("--disallowed-tools", strings.Join(deny, ","))
 	for _, rel := range slices.Sorted(maps.Keys(plugins)) {
-		flag("--plugin-dir", filepath.Join(filepath.Dir(p.Member), filepath.FromSlash(rel)))
+		flag("--plugin-dir", filepath.Join(filepath.Dir(p.MemberDir), filepath.FromSlash(rel)))
 	}
 	for _, d := range addDirs {
 		flag("--add-dir", d)
@@ -238,13 +239,13 @@ func settingsJSON(allow, deny []string, mode, hookPath string) ([]byte, error) {
 // messageDeny returns the deny list deny of a member that can send
 // messages: without SendMessage, which the send-message hook limits, and
 // with ListAgents, an Edit rule for each file of the session folder
-// p.Session and an Edit rule for each Claude settings file of p.Root and of
-// the worktrees of p.WorkRoot, sorted. A rule writes an absolute path with
-// a leading "/", the form of an absolute path in a Claude Code rule. An
-// empty p.Root or p.WorkRoot gives no settings rule for it.
+// p.SessionDir and an Edit rule for each Claude settings file of p.Root and
+// of the worktrees of p.WorkRoot, sorted. A rule writes an absolute path
+// with a leading "/", the form of an absolute path in a Claude Code rule.
+// An empty p.Root or p.WorkRoot gives no settings rule for it.
 func messageDeny(deny []string, p Paths) []string {
 	deny = slices.DeleteFunc(deny, func(tool string) bool { return tool == toolSendMessage })
-	rules := []string{toolListAgents, editRule(p.Session, "**")}
+	rules := []string{toolListAgents, editRule(p.SessionDir, "**")}
 	if p.Root != "" {
 		rules = append(rules, settingsRules(p.Root)...)
 	}
