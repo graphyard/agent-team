@@ -168,7 +168,9 @@ prompt: |
      the tip. Before you push, check that `git rev-parse task/<task id>`
      prints the commit that you checked. If it does not, do the light check
      again on the new tip.
-     Check it, and land it only when each item is true:
+     Check it, and land it only when each item is true. Check item a
+     first, and run no command of item d on the branch before item a is
+     true:
      a. The diff touches only the paths that the brief names.
      b. Each change matches an item that the user approved.
      c. Each code name and path in the changed text exists.

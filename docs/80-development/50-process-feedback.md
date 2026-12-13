@@ -191,9 +191,9 @@ each `I-<number>` is unique.
    commits at one time. Then the lead cleans up the `-process` task.
 
 The steward works on its own task branch and worktree, as the other
-writers do: `task/<task id>-process`. The steward edits and commits no
-file outside `.agent-team/` and the backlog page, unless its brief names
-the file. Its commands also write other paths
+writers do: `task/<task id>-process`. In its worktree, the steward
+edits and commits no file outside `.agent-team/` and the backlog page,
+unless its brief names the file. Its commands also write other paths
 ([section 6.3](#63-its-tools)).
 
 ### 6.3 Its tools
@@ -207,54 +207,80 @@ rules name these paths:
 - its report `report-<member>.md`, with its member name, in the folder
   of its task.
 
-The allow rules limit the steward by intent. They are not a sandbox: the
-commands that they allow also write other paths. The known write paths
-of these commands are:
+Its `Bash` allow rules name the git commands that read and commit,
+`make test` in its bare form, and `go run ./cmd/agent-team validate` and
+`explain`. The steward does not run `make mdlint`: the lead runs it in
+its check (section 9).
+
+The allow rules reduce the questions to the user. Outside auto mode, a
+command that no allow rule names asks the user (section 4; register row
+`I-37` holds the probe). The allow rules are not a security boundary: a
+command that they allow can do more than its rule says. These are
+examples of the known ways around them, not a complete list:
+
+- `make` runs a variable from its command line as a shell command:
+  `make mdlint NODE_CHECK='echo INJECTED-BY-VARIABLE; exit 7'` printed
+  `INJECTED-BY-VARIABLE` (verdict 1 of the task
+  `2026-12-12-developer-report-name-process`, 2026-12-13). This is why
+  the allow rule names `make test` only in its bare form, with no `:*`. No
+  probe shows that Claude Code matches a rule with no `:*` only exactly
+  (register row `I-37`).
+- markdownlint-cli2 reads a config file in each folder that it lints,
+  and some of these files run as code. A `.markdownlint.cjs` in
+  `.agent-team/` ran as code in `make mdlint` (verdict 2 of the same
+  task). A `.markdownlint-cli2.yaml` can name a module in `customRules`,
+  which markdownlint-cli2 imports (its README; not probed). The `Edit`
+  rule of `.agent-team/` can allow such a file (not probed for a name
+  that starts with a dot: register row `I-37`), so the steward does not
+  run `make mdlint`.
+- `--output=<file>` of `git diff`, `git log` or `git show` writes any
+  file, in or outside the worktree. This is a known gap of the read-only
+  git rules of each core member
+  ([ADR 0010](../90-decisions/0010-team-workflow.md)), with a row in the
+  [backlog](40-backlog.md). With `--format`, `git log` writes text that
+  the caller chooses (a probe of the same task, git 2.53.0), so the file
+  can be a Go test or a `Makefile` that a later `make test` runs (not
+  probed).
+
+The `Edit` deny rules of the steward name the archive, `.git` and the
+git config files of the user. They do not stop the commands above: the
+`--output` gap reaches these paths too.
+
+The boundary is the check before the lead lands a branch of the steward
+(section 9). In the light check, the lead checks item 1 first: the diff
+touches only Markdown and YAML files of `.agent-team/` and the backlog
+page. Item 1 lets a `.markdownlint-cli2.yaml` pass, so the `make mdlint`
+of item 4 can still import a module that such a file names (register
+row `I-50`).
+
+The known write paths of the commands of the steward are:
 
 - in its worktree:
-  - the git index and the commits, from `git add` and `git commit`;
   - `coverage.out` (ignored), from `make test`;
   - `.coverage-baseline.json`, from `make test` outside CI when the
     coverage goes up. The steward does not commit it;
-  - `bin/agent-team-lint` and `internal/tools/mdlint/node_modules/` (both
-    ignored), only when the `make tools` of the lead is missing or stale:
-    then `make test` builds the lint binary, and `make mdlint` runs
-    `npm ci`. The lead runs `make tools` in each new worktree;
-- any file that `--output=<file>` of `git diff`, `git log` or `git show`
-  names, in or outside the worktree. This is a known gap of the
-  read-only git rules of each core member
-  ([ADR 0010](../90-decisions/0010-team-workflow.md)), with a row in the
-  [backlog](40-backlog.md);
-- caches outside the worktree:
+  - `bin/agent-team-lint` (ignored), only when the `make tools` of the
+    lead is missing or stale: then `make test` builds the lint binary.
+    The lead runs `make tools` in each new worktree, so there `make test`
+    does not build the lint binary and `make mdlint` does not run
+    `npm ci`;
+- outside its worktree:
+  - the git index, objects and refs, from `git add` and `git commit`.
+    They are in the `.git` folder of the main checkout;
+  - the temporary folder of the go command and of the tests:
+    `GOTMPDIR`, else the temporary folder of the system, such as `/tmp`
+    (`go help environment`). `go run` builds its binary there;
   - the Go build cache and the Go module cache, from the `go` commands,
     and from `golangci-lint custom` when the lint binary is built;
-  - the npm cache, from `npm ci`;
   - the cache of agent-team, from `agent-team validate` and
     `agent-team explain`, when the core library or a locked library is
     missing from it (`library.CoreFrom` and `gitcache.Fetch`, through
     `resolve.OpenNoFetch`). No argument adds to this: both commands
-    refuse each argument other than `--team` and `--member`.
+    refuse each argument other than `--team` and `--member`;
+- any file that `--output=<file>` names (the gap above).
 
 A change that adds an allow rule to the steward adds the write paths of
 that rule to this list.
-
-The allow rules name these two commands only in their bare form,
-`Bash(make test)` and `Bash(make mdlint)`, with no `:*`. `make` runs a
-variable from its command line as a shell command:
-`make mdlint NODE_CHECK='echo INJECTED-BY-VARIABLE; exit 7'` printed
-`INJECTED-BY-VARIABLE` (verdict 1 of the task
-`2026-12-12-developer-report-name-process`, 2026-12-13), and `make -n`
-shows the variable in place of the recipe line. So
-`Bash(make mdlint:*)` would allow any command. No probe shows that Claude
-Code matches a rule with no `:*` only exactly: register row `I-37` holds
-the probe.
-
-The committed layer does not use auto mode (section 4), so its allow
-rules bind: a command that no allow rule names asks the user (section 4;
-register row `I-37` holds the probe). Deny rules also keep its
-`Edit` and `Write` tools out of the briefs, reports, reviews and
-verdicts of the archive, for a run in auto mode; the `--output` gap
-above still reaches them.
 
 ## 7. The run record
 
@@ -306,7 +332,7 @@ accepts ([ADR 0012](../90-decisions/0012-review-files-by-member.md),
 
 | Task file | Written by | Round | Process notes | Counts in |
 |---|---|---|---|---|
-| `brief-<member>.md` | lead | the first brief of a member | none | "Fix briefs": each fix section in it, if any |
+| `brief-<member>.md` | lead | the first brief of a member | none | "Fix briefs": each fix section in it, for a run before round files existed (register row `I-23`) |
 | `brief-<member>-fix-<n>.md` | lead | a later round of the member. Its title names the kind: "Fix round", "Review round" or "Verdict" (lead rule 17) | none | "Fix briefs", only when its title is "Fix round". A review or verdict round counts in "Review rounds" or "Verdicts" |
 | `report-<member>.md` | developer, process steward | one report; a later round adds a section | `## Process notes`. The steward writes its own notes in section 3 of the run record | none |
 | `review-<member>.md` | reviewer | one section for each review round | `### Process notes` at the end of each round | "Review rounds": one for each round section |
@@ -469,7 +495,8 @@ The steward sets the destination of each proposal:
   page. When a brief lets the steward change another file (section 6.2),
   the branch gets review rounds and a verdict, as another task does, and
   not the light check. The lead lands a branch of the light check only
-  when each item is true:
+  when each item is true. It checks item 1 first, and runs no command of
+  item 4 on the branch before item 1 is true:
   1. The diff touches only those paths.
   2. Each change of a persona, fragment, team, template or backlog row
      matches an item that the user approved, as the section "Decisions" of

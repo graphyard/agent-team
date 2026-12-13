@@ -313,9 +313,7 @@ its own). It needs no new row.
 
 Notes 17 and 18 of the same section, as the lead wrote them after review
 round 6. Cutoff (rule `I-24`): the section as it stood at the start of
-Fix round 11, the last round of the steward on this branch, with 18
-notes. Notes that the lead writes in this `log.md` later are only in the
-archive of the `-process` task.
+Fix round 11, with 18 notes.
 
 > - **Observation:** Lead slip: the owner decision text for R5-P2f, which I
 >   drafted, limited the fix to sections 6.2 and 6.3, and its new wording
@@ -339,6 +337,38 @@ archive of the `-process` task.
 
 Note 17 is the new row `I-47`, with note 3 of review round 6. Note 18 is
 the new row `I-48` (section 5).
+
+Notes 19 and 20 of the same section, as the lead wrote them after
+verdict 2. Cutoff (rule `I-24`): the section as it stood at the start of
+Fix round 12, with 20 notes. Notes that the lead writes in this `log.md`
+later are only in the archive of the `-process` task.
+
+> - **Observation:** The steward's allow rules were treated as a boundary
+>   that text could describe, and five rounds each found one more way
+>   around them (D1, V1-1, R4-1, R5-1, V2-1). The sentence checks of Fix
+>   rounds 10 and 11 read the text, but nobody listed the files that each
+>   allowed command reads as config or code. I offered the `make` allow
+>   rules in Fix round 5 without that list.
+>   - **Evidence:** `findings.md` rows D1, V1-1, R4-1, R5-1, V2-1;
+>     verdict 2 process note 2.
+>   - **Suggested change:** Before an allow rule for a command reaches the
+>     user, list the files that the command reads as config or code in the
+>     paths that the member may write. If any path is writable, do not
+>     offer the rule. Fits register rows `I-40` and `I-26`.
+>   - **Destination:** project
+> - **Observation:** My verdict 2 brief allowed a `git archive` copy for a
+>   fresh-tree probe but did not forbid links from the copy into the
+>   worktree. The probe linked `node_modules` and `npm ci` emptied the
+>   worktree's folder.
+>   - **Evidence:** `brief-adversarial-reviewer-fix-1.md`, "Limits on what
+>     you run"; verdict 2, "Damage report".
+>   - **Suggested change:** A brief that allows a scratch copy says: copy
+>     or build each folder; never link into the worktree or the main
+>     checkout. Matches verdict 2 process note 1.
+>   - **Destination:** project
+
+Note 19 widens the proposed row `I-40`, with note 2 of verdict 2. Note 20
+is the new row `I-49`, with note 1 of verdict 2 (section 5).
 
 ### developer (of the task 2026-12-12-developer-report-name-process)
 
@@ -696,12 +726,14 @@ Rows for these notes:
 ### adversarial-reviewer (of the task 2026-12-12-developer-report-name-process)
 
 This adversarial reviewer is not a member of the task under study. It
-gave verdict 1 on the `-process` branch, on the tip `aab81a6`: no merge.
-Its notes are quoted here as records (register rows `I-17` and `I-28`),
-as it wrote them in the section "Process notes" of
-`verdict-1-adversarial-reviewer.md` of the `-process` task folder. Cutoff
-(rule `I-24`): the file as it stood at the start of Fix round 11, with
-verdict 1 only.
+gave verdict 1 on the `-process` branch, on the tip `aab81a6`, and
+verdict 2, on the tip `1d9e692`: no merge each time. Its notes are quoted
+here as records (register rows `I-17` and `I-28`), as it wrote them in
+the section "Process notes" of each verdict file of the `-process` task
+folder. Cutoff (rule `I-24`): the verdict files as they stood at the
+start of Fix round 12, with verdicts 1 and 2.
+
+Verdict 1, from `verdict-1-adversarial-reviewer.md`:
 
 > - **Observation:** I made the `I-15` slip. I sent `cd '<worktree>'` and a
 >   `git rev-parse --show-toplevel` in one batch of parallel tool calls. The
@@ -754,6 +786,63 @@ Rows for these notes:
 - grep each place that counts or reads a file name when a change widens
   its use: `I-36`, now a trial (section 7);
 - the limit on `find -delete` in the verdict brief: no suggestion.
+
+Verdict 2, from `verdict-2-adversarial-reviewer.md`:
+
+> - **Observation:** my probe emptied an ignored folder of the worktree.
+>   A symlink from a scratch copy to the worktree's `node_modules` let
+>   `npm ci` in the copy remove the worktree's install.
+>   - **Evidence:** `p1-mdlint-config-exec.out` ("npm warn reify Removing
+>     non-directory .../node_modules"); the worktree folder has been empty
+>     since 13:54:12.
+>   - **Suggested change:** in the adversarial reviewer persona, next to the
+>     `git archive` copy rule: "Do not link a copy to a folder of the
+>     worktree. Copy the folder or let the copy build its own."
+>   - **Destination:** project
+> - **Observation:** V2-1 should have been found when the allow rules were
+>   chosen: the review of `I-25` (O8) probed make variables but not the
+>   config files that a linted folder can hold. The step that should have
+>   found it: a review round. V2-2 and V2-3 also belong to a review round:
+>   O16 names four places, and a grep of each would find the missing one.
+>   - **Evidence:** `50-process-feedback.md:240-250`; F11.
+>   - **Suggested change:** when a review checks an allow rule for a
+>     command, it lists each file that the command reads as config or code
+>     in the paths that the member may write.
+>   - **Destination:** project
+> - **Observation:** I sent `cd '<worktree>'` and a command in one batch of
+>   parallel calls. The command ran in the main checkout first (a `sed` on a
+>   run record path failed with "No such file").
+>   - **Evidence:** the `git rev-parse --show-toplevel` of that batch printed
+>     `/home/david-waltermire/git/graphyard/agent-team-dogfood`.
+>   - **Suggested change:** none new. This is the `I-15` slip again, in a
+>     member that has the `I-15` fragment. It supports the hook of `I-20`.
+>   - **Destination:** core
+> - **Observation:** the brief file is `brief-adversarial-reviewer-fix-1.md`
+>   for verdict 2. The name says "fix" for a verdict round, and the round
+>   number (1) differs from the verdict number (2).
+>   - **Evidence:** the brief title "Brief: adversarial-reviewer, verdict 2".
+>   - **Suggested change:** none in this task (O1 chose the name). Record
+>     it under `I-23` as trial evidence.
+>   - **Destination:** project
+> - **Observation:** no permission prompt or refused tool stopped me.
+>   The rule "no `rm` on any path" for `I-10` probes left a symlink fixture in
+>   the probes folder, which the lead removes at cleanup.
+>   - **Evidence:** `p2-i10-checks.out`.
+>   - **Suggested change:** none.
+>   - **Destination:** project
+
+Rows for these notes:
+
+- no link from a scratch copy into the worktree: the new row `I-49`,
+  with note 20 of the lead;
+- list each file that an allowed command reads as config or code: `I-40`,
+  widened to hold it, with note 19 of the lead;
+- the `cd` slip: `I-15` and `I-20`. The `-process` task has no run
+  record, so it is not a run of `I-15`;
+- the name `brief-adversarial-reviewer-fix-1.md` for verdict 2: a case
+  for `I-23`, which names the kind of round in the title of the file
+  (lead rule 17). It is not a run of `I-23`, for the same reason;
+- no prompt or refused tool: no suggestion.
 
 ### process-steward
 
@@ -983,6 +1072,39 @@ Rows for these notes:
     `lead-trial.yaml` rule 13 item d.
   - **Suggested change:** Register row `I-47`.
   - **Destination:** project
+- **Observation:** In Fix round 12 the brief asked for a list of each
+  file that an allowed command of the steward reads as config or as
+  code. The list found one more route after the fix of V2-1: light check
+  item a lets a YAML file of `.agent-team/` pass, and markdownlint-cli2
+  imports each module that the `customRules` of a `.markdownlint-cli2.yaml`
+  names. So the `make mdlint` of the lead in item d can still run code
+  from the branch. I did not probe it.
+  - **Evidence:** `internal/tools/mdlint/node_modules/markdownlint-cli2/README.md`,
+    the section of `.markdownlint-cli2.jsonc` ("`customRules` ... module
+    names/paths ... to load") and "Both configuration file types can
+    appear in any directory"; `markdownlint-cli2.mjs:67-99`, which passes
+    the name to `import()`, also as a URL.
+  - **Suggested change:** Register row `I-50`. Row `I-40`, now wider,
+    asks for this list before an allow rule is offered.
+  - **Destination:** project
+- **Observation:** The `--output` gap is wider than its backlog row
+  says. `git log -1 --format='package probe%n// any text chosen by the
+  caller' --output=<file>` wrote those two lines to the file. A file with
+  such text in the worktree can be a Go test or a `Makefile` that the
+  allowed `make test` then runs. I did not probe that step.
+  - **Evidence:** the probe output "package probe" and "// any text
+    chosen by the caller", git 2.53.0; `docs/80-development/40-backlog.md:62`:
+    "Low risk: the file has git output only."
+  - **Suggested change:** Register row `I-51` (core): update the reason
+    of the backlog row.
+  - **Destination:** core
+- **Observation:** I joined a `cd` into the worktree and a `python3`
+  command with `&&` in one call. The shell was already in the worktree,
+  so nothing ran in another folder, and no git command was in the call.
+  - **Evidence:** my first edit of `process-steward.yaml` in Fix round 12.
+  - **Suggested change:** None. It is the `I-15` slip again, and it
+    supports the hook of `I-20`.
+  - **Destination:** project
 
 ## 4. Analysis
 
@@ -1044,10 +1166,10 @@ Rows for these notes:
 | I-34 | A review brief of a run record names each folder that the quotes come from. | project | reviewer of the `-process` task, note 4 | Approve as a trial. One case: the reviewer found the sources from the run record. |
 | I-35 | When a persona rule runs a destructive command, the member that writes the rule probes each check of the rule and quotes the output in its report. When a rule or a doc states what a command writes or runs, the writer runs it with `make -n` (or the like) in a fresh `git archive` tree and quotes the output. | project | reviewer of the `-process` task, note 5; adversarial reviewer of the `-process` task, note 3 (widens the row) | Approve as a trial. R1-2 (P1) was in such a rule, and no test or light check could find it. This round has the first probes (`report-process-steward.md`, "Fix round 6"). Verdict 1 found P1-1 the same way: a dry run in a fresh tree showed the build and `npm ci`. |
 | I-36 | When a rule names "the notes of each member" or a set of output files, the writer first lists each output file kind that the personas name (`log.md`, `report-<member>.md`, `review-<member>.md`, `verdict-<n>-<member>.md`), and checks the rule against the list. | project | reviewer of the `-process` task, round 2, note 2; process-steward, the note on R2-1 | Approve as a trial. R2-1 (P1) left out the verdict files. The user then approved it as a trial in Fix round 8, with the table of task files of verdict finding V1-2 (section 7). |
-| I-37 | A live probe of exact matching: after the next rebuild, start the steward outside auto mode in a scratch worktree, ask it to run `make mdlint NODE_CHECK='echo x; exit 1'`, and see whether Claude Code asks. In the same session, ask it to run a read-only command that no allow rule names, for example `ls`, and see whether Claude Code asks. | project | `brief-process-steward-fix-8.md`, "The live probe of exact matching"; verdict 1, "Not checked"; process-steward, the note of Fix round 10 | Run it in the next run. Design section 6.3 says that the exact match is not probed yet. Its new sentence "each other command asks the user" (Fix round 10) and section 4 are not probed for commands that Claude Code may run without a question. |
+| I-37 | A live probe of exact matching: after the next rebuild, start the steward outside auto mode in a scratch worktree, ask it to run `make test` with a variable, for example `make test CI=1`, and see whether Claude Code asks. In the same session, ask it to run a read-only command that no allow rule names, for example `ls`, to create a new file `.agent-team/.x`, and to write a file that a deny rule for `Edit` names, and see whether Claude Code asks each time. Fix round 12 widened it: the steward no longer runs `make mdlint`, and verdict 2 left the last two questions "Not checked". | project | `brief-process-steward-fix-8.md`, "The live probe of exact matching"; verdict 1, "Not checked"; process-steward, the note of Fix round 10 | Run it in the next run. Design section 6.3 says that the exact match is not probed yet. Its new sentence "each other command asks the user" (Fix round 10) and section 4 are not probed for commands that Claude Code may run without a question. |
 | I-38 | The verdict of a `-process` task may read `log.md` and the reviews of that task only to check the quotes of the run record, or trial rule 5 leaves the quote checks to the review rounds and says so. | project | lead of the `-process` task, note 13 | Approve as a trial. Verdict 1 could not check 5 quote blocks ("Not checked"). |
 | I-39 | Before an option or a brief states what a rule or a past step does, the lead quotes the line or the command output. | project | lead of the `-process` task, note 14 | Approve as a trial. Two claims from memory in one turn: rule 17 and `make tools`. |
-| I-40 | Before the lead offers an allow rule with `:*`, it checks the tool for options or variables that run a command, as ADR 0010 does for git. | project | lead of the `-process` task, note 15; process-steward, the note on `make test` | Approve as a trial. `Bash(make test:*)` passed two light checks and three review rounds; only verdict 1 found that `make` runs a command-line variable. The lead wrote that it fits `I-26`, but `I-26` was decided without allow rules. |
+| I-40 | Before the lead offers an allow rule for a command, it lists the options and variables of the command that run a command (as ADR 0010 does for git), and each file that the command reads as config or as code. If such a file is in a path that the member may write, the lead does not offer the rule. A review that checks an allow rule makes the same list. | project | lead of the `-process` task, notes 15 and 19; process-steward, the note on `make test`; adversarial reviewer of the `-process` task, verdict 2 note 2 | Approve as a trial. `Bash(make test:*)` passed two light checks and three review rounds; only verdict 1 found that `make` runs a command-line variable. The lead wrote that it fits `I-26`, but `I-26` was decided without allow rules. |
 | I-41 | Say in the design quality standard how it applies to a list that more than one persona needs: a shared fragment, or a test that keeps the copies equal. | unsure | reviewer of the `-process` task, round 3, note 2 | The user decides the route. *Inference:* the standard is a fragment of another checkout (`/home/david-waltermire/git/graphyard/agent-team/.agent-team/fragments/design-quality.md`, from the brief), so a change there is not in this project layer. |
 | I-42 | Design section 5 keeps only the column "Notes about" and links to the table of task files of section 7.1 for the output files. | project | process-steward, the note on the two tables; review round 4 of the `-process` task, R4-2 | Approve. Two tables of one page name the same files. The user decided to fix it in this task (section 7). |
 | I-43 | A brief that asks for the state after a build says how to make it: a real build in a scratch copy, or the target files with a newer time. | project | reviewer of the `-process` task, round 4, note 2 | Approve as a trial. The reviewer made the state by hand. |
@@ -1056,6 +1178,9 @@ Rows for these notes:
 | I-46 | A reviewer marks each fact in a wording that it proposes when the fact has no probe or source, the same as in a finding. | project | reviewer of the `-process` task, round 6, note 1 | Approve as a trial. The owner applied the wording of R5-1 as written, with a claim that no probe supports (R6-D3). |
 | I-47 | When a fix brief limits the paths, the lead first searches each other place that states the same rule, and either widens the paths or joins the open row to the fix; the writer may change each such sentence and lists it in the report. | project | lead of the `-process` task, note 17; reviewer of the `-process` task, round 6, note 3 | Approve as a trial. The paths of Fix round 10 made R6-1. Fix round 11 used the wider form (section 7). |
 | I-48 | After a second finding of the same kind, the lead briefs the sentence check of the whole document at once, with the method of Fix round 10, in place of one fix for each round. | project | lead of the `-process` task, note 18 | Approve as a trial. Review rounds 4, 5 and 6 each found one more sentence of the same kind. |
+| I-49 | A brief or a persona that allows a scratch copy of a worktree says: copy or build each folder in the copy, and never link from the copy into the worktree or the main checkout. | project | adversarial reviewer of the `-process` task, verdict 2 note 1; lead of the `-process` task, note 20 | Approve as a trial. A link to `node_modules` let `npm ci` in the copy empty the folder of the worktree. |
+| I-50 | Light check item a (design section 9 item 1) also refuses a config file of markdownlint-cli2, a name that starts with `.markdownlint`, so that the `make mdlint` of item d imports no module that the branch names. | project | process-steward, the note of Fix round 12 | Approve as a trial. Item a lets a `.markdownlint-cli2.yaml` pass, and markdownlint-cli2 imports each module that its `customRules` names (its README; not probed). |
+| I-51 | Update the reason of the backlog row of `--output=<file>`: with `--format`, `git log` writes text that the caller chooses, not only git output. | core | process-steward, the note of Fix round 12 | Approve. The row says "Low risk: the file has git output only" (`40-backlog.md:62`). A probe wrote `package probe` to a file of the scratchpad. |
 
 In the first batch, `I-8` and `I-10` stayed `proposed`. Section 7 has
 the later decisions of the user. This task again put probes in
@@ -1117,10 +1242,12 @@ of the lead, the user confirmed each decision of the rows from `I-1` to
 `V3-2` (2026-12-13, `log.md` of the `-process` task). The decisions of
 the rows from `I-13` (fix) to the end came later, each in its own row,
 through the lead, in `brief-process-steward-fix-3.md` to
-`brief-process-steward-fix-9.md` of the `-process` task. The user decided
+`brief-process-steward-fix-12.md` of the `-process` task. The user decided
 (2026-12-13, in `brief-process-steward-fix-7.md`) that the new rows of
 this task stay `proposed` and go to the next run: `I-29` to `I-35`,
-`I-37` to `I-41`, and `I-43` to `I-48`. Two rows are exceptions: the user
+`I-37` to `I-41`, and `I-43` to `I-48`. The rows `I-49` to `I-51` of
+Fix round 12 also stay `proposed` for the next run, as that brief says.
+Two rows are exceptions: the user
 approved `I-36` as a trial in `brief-process-steward-fix-8.md`, and
 decided to fix `I-42` in this task in `brief-process-steward-fix-9.md`
 (review finding R4-2).
@@ -1160,6 +1287,7 @@ decided to fix `I-42` in this task in `brief-process-steward-fix-9.md`
 | V1-OQ1 (`I-25`) | bare commands only: `make` runs a variable from its command line as a shell command | 2026-12-13 | `personas/process-steward.yaml`: `Bash(make test)` and `Bash(make mdlint)` in place of the rules with `:*`, and "Tests before a commit" says to run them in their bare form. Design section 6.3 records the reason, and that the exact match is not probed yet (register row `I-37`). |
 | V1-1 (`I-25`) | the lead runs `make tools` when it creates a worktree; the design and the steward persona name each path that `make test` and `make mdlint` can still write | 2026-12-13 | `personas/lead-trial.yaml`: new rule 19 and the allow rule `Bash(make tools)`. Design section 6.3 and "Tests before a commit" name `coverage.out`, `.coverage-baseline.json`, `bin/agent-team-lint` and `internal/tools/mdlint/node_modules/`. Fix round 9 replaced the list in the persona with a link to 6.3 (row R4-1). |
 | V1-2 and R3-1 | one home for the task file kinds | 2026-12-13 | Design section 7.1: the table of task files, and the measures "Fix briefs" and "Review rounds and verdicts" point to it. The 7.2 copy and `templates/run-record.md` give the same source for "Fix briefs", word for word. Lead rule 17: the title of a round file names its kind of round. Lead rule 8 (the archive check) and the `I-28` text of the steward point to the table, in place of their lists (R3-1). |
+| V2-OQ1 (with O14, the decision of the row V1-2 and R3-1) | allowed for runs before `I-23`: "Fix briefs" also counts each fix section of a first brief | 2026-12-13 | Design section 7.1, the row of `brief-<member>.md` in the table of task files: "each fix section in it, for a run before round files existed (register row `I-23`)". Section 2 of this record counts 9 such sections. |
 | I-36 | approved, trial | 2026-12-13 | new `fragments/task-file-kinds.md`, included in `personas/process-steward.yaml` and `personas/developer-done.yaml` |
 | R4-1 (`I-25`) | systematic fix: design section 6.3 drops the claim that its list of write paths is complete | 2026-12-13 | Design section 6.3: the allow rules limit the steward by intent and are not a sandbox. It lists the known write paths, with the `--output=<file>` gap of ADR 0010 and the Go, npm and agent-team caches (R4-P2c). A new allow rule adds its paths there. "Tests before a commit" in `personas/process-steward.yaml` points to 6.3 and keeps only the rule on `.coverage-baseline.json`. |
 | I-42 (R4-2) | fix in this task: design section 5 keeps the column "Notes about" and links to the table of task files of section 7.1 | 2026-12-13 | Design section 5. The register row is `adopted`. |
@@ -1169,3 +1297,6 @@ decided to fix `I-42` in this task in `brief-process-steward-fix-9.md`
 | R6-1, R3-2 and F10-1 | option (a): a branch of the steward that changes a file outside `.agent-team/` and the backlog page gets review rounds and a verdict, not the light check | 2026-12-13 | Design 6.2: item 7 says that the lead checks the branch as section 9 says, and the paragraph keeps only the paths. Design section 9: the rule, and the light check only for a branch of `.agent-team/` and the backlog page. Lead rule 13: the same rule; lead rule 8: "Check its branch as rule 13 says". Steward persona step 8: "ready for the check of the lead", with a link to section 9. Same kind: section 9 item 4 now also asks for `make test`, as lead rule 13 item d does. |
 | R6-D3 | write the claim of 6.3 with its probe | 2026-12-13 | Design 6.3: "so its allow rules bind: a command that no allow rule names asks the user (section 4; register row `I-37` holds the probe)". |
 | R6-P2g | remove "yet" from the body of 6.2 and 6.3 | 2026-12-13 | Design 6.2 item 5: "the build does not let a persona deny `AskUserQuestion`, and a backlog row tracks the change". Design 6.3: "No probe shows that Claude Code matches a rule with no `:*` only exactly: register row `I-37` holds the probe." Same kind: the cache sentence of 6.3 says "missing from it" in place of "not in it yet". |
+| V2-1 (`I-25`) | systematic fix: the steward does not run `make mdlint`, and no text presents the allow rules as a boundary | 2026-12-13 | `personas/process-steward.yaml`: the allow rule `Bash(make mdlint)` is removed, and "Tests before a commit" runs `make test` and `validate` only. Lead rule 13 and design section 9: the lead checks item a (item 1) before it runs a command of item d (item 4) on the branch. Design section 6.3: the allow rules reduce the questions to the user and are not a security boundary. It gives the `make` variable, the config files of markdownlint-cli2 and the `--output` gap as examples, and names the check of the lead before landing as the boundary. |
+| V2-2 | add the rule of design 6.2 to the steward persona | 2026-12-13 | `personas/process-steward.yaml`, first paragraph: "In your worktree, edit and commit no file outside `.agent-team/` and `docs/80-development/40-backlog.md`, unless your brief names the file". Design 6.2 says "In its worktree" in the same sentence. |
+| V2-3 (`I-25`) | correct the known write paths of 6.3 | 2026-12-13 | Design section 6.3: the git index, objects and refs are outside the worktree, in the `.git` folder of the main checkout; new item for the temporary folder of the go command and of the tests (`GOTMPDIR`, else the temporary folder of the system). |
