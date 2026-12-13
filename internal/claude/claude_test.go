@@ -47,12 +47,14 @@ const (
 	envGitArg = "GIT_CONFIG_PARAMETERS"
 	envPrune  = "PRUNE"
 	pluginDir = "--plugin-dir"
+	session   = "t-dev-a1b2c3"
 )
 
 func full() *resolve.Member {
 	return &resolve.Member{
-		Name:   memberID,
-		Prompt: "be good\n",
+		Name:        memberID,
+		SessionName: session,
+		Prompt:      "be good\n",
 		Persona: map[string]any{
 			"provider": "claude",
 			keyModel:   map[string]any{keyName: modelOpus, keyEffort: effHigh, "fallback": "sonnet"},
@@ -79,7 +81,7 @@ func TestArgsFullPersona(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"--name", memberID, "--model", modelOpus, "--effort", effHigh,
+		"--name", session, "--model", modelOpus, "--effort", effHigh,
 		"--fallback-model", "sonnet", "--permission-mode", "acceptEdits",
 		"--setting-sources", "project,local",
 		"--settings", dir + "/claude/settings.json",
@@ -110,7 +112,7 @@ func TestArgsFullPersona(t *testing.T) {
 
 func TestArgsMinimalPersona(t *testing.T) {
 	t.Parallel()
-	m := &resolve.Member{Name: memberID, Persona: map[string]any{
+	m := &resolve.Member{Name: memberID, SessionName: session, Persona: map[string]any{
 		"model":           map[string]any{"name": modelOpus, keyEffort: "low"},
 		"permission_mode": "manual",
 	}}
@@ -119,7 +121,7 @@ func TestArgsMinimalPersona(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"--name", memberID, "--model", modelOpus, "--effort", "low", "--permission-mode", "manual",
+		"--name", session, "--model", modelOpus, "--effort", "low", "--permission-mode", "manual",
 		"--setting-sources", "project,local",
 		"--settings", dir + "/claude/settings.json",
 		"--strict-mcp-config",

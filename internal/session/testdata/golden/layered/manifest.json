@@ -91,8 +91,7 @@
             "Edit(**/.git/**)",
             "Edit(~/.config/git/**)",
             "Edit(~/.gitconfig)",
-            "ListAgents",
-            "SendMessage"
+            "ListAgents"
           ]
         },
         "env": {
@@ -197,6 +196,7 @@
       ],
       "outputs": {
         "herdr/config/herdr-core/templates/developer.md": "sha256:<varies>",
+        "machines/local/developer/claude/hooks/send-message.py": "sha256:11dcacbbddb1c9dab6bc69135d58bf2d736ba4950b72e32814d9c6d4122e6798",
         "machines/local/developer/claude/mcp.json": "sha256:<varies>",
         "machines/local/developer/claude/settings.json": "sha256:<varies>",
         "machines/local/developer/claude/system-prompt.md": "sha256:<varies>",
@@ -273,8 +273,7 @@
             "Agent",
             "Edit(/$WORK/**/CLAUDE.local.md)",
             "Edit(/$WORK/**/CLAUDE.md)",
-            "ListAgents",
-            "SendMessage"
+            "ListAgents"
           ]
         },
         "env": {
@@ -387,6 +386,7 @@
       ],
       "outputs": {
         "herdr/config/herdr-core/templates/lead.md": "sha256:<varies>",
+        "machines/local/lead/claude/hooks/send-message.py": "sha256:1f3b019afad86d3adbab5dda7466da1ceb1d00e34888d962098c13165a13bf1c",
         "machines/local/lead/claude/mcp.json": "sha256:<varies>",
         "machines/local/lead/claude/settings.json": "sha256:<varies>",
         "machines/local/lead/claude/system-prompt.md": "sha256:<varies>",
@@ -468,8 +468,7 @@
             "Edit(**/.git/**)",
             "Edit(~/.config/git/**)",
             "Edit(~/.gitconfig)",
-            "ListAgents",
-            "SendMessage"
+            "ListAgents"
           ]
         },
         "env": {
@@ -590,8 +589,9 @@
       ],
       "outputs": {
         "herdr/config/herdr-core/templates/tester.md": "sha256:<varies>",
+        "machines/local/tester/claude/hooks/send-message.py": "sha256:f98fabafa96206b7408f6ce659ad66a15112a92784861c9a5aff8aded2d27117",
         "machines/local/tester/claude/mcp.json": "sha256:<varies>",
-        "machines/local/tester/claude/settings.json": "sha256:4a1bcb2309afaa8820ff232fcccd48959fff1c8a05b5d34d2cf102b01dab5b1a",
+        "machines/local/tester/claude/settings.json": "sha256:<varies>",
         "machines/local/tester/claude/system-prompt.md": "sha256:<varies>",
         "machines/local/tester/launch": "sha256:<varies>"
       }

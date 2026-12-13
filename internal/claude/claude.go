@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/graphyard/agent-team/internal/herdr"
 	"github.com/graphyard/agent-team/internal/resolve"
 )
 
@@ -67,8 +68,10 @@ func (*ValueError) Unwrap() error { return ErrBadValue }
 // the slash path of each plugin copy, relative to the machine folder
 // machines/<machine>, to its source folder: plugins/<library>/<path>, where
 // <path> is the path of the source folder in its library without a leading
-// "plugins/". The members of one machine share these copies. An Output is
-// safe for concurrent reads.
+// "plugins/". The members of one machine share these copies. Hook is the
+// content of claude/hooks/send-message.py, the PreToolUse hook that limits
+// the recipients of SendMessage; it is nil for a member that cannot send
+// messages. An Output is safe for concurrent reads.
 type Output struct {
 	Effective    Effective
 	Args         []string
@@ -77,6 +80,7 @@ type Output struct {
 	MCP          []byte
 	SystemPrompt []byte
 	Plugins      map[string]string
+	Hook         []byte
 }
 
 // Effective is the configuration that a member gets from its persona and
@@ -107,7 +111,14 @@ type Tools struct {
 // Map builds the [Output] of member m. memberDir is the absolute folder
 // machines/<machine>/<member>; the Args name files below it. The allow and
 // deny lists are the persona lists joined with m.Allow and m.Deny, sorted,
-// without repeats. MCP is the JSON of m.MCPServers. Env is m.Env, then the
+// without repeats. --name passes m.SessionName and is left out when it is
+// empty. When m.Recipients is not nil, the member can send messages: the
+// deny list loses SendMessage and gains ListAgents, settings.json gets
+// crossSessionInbound "accept" and a PreToolUse hook for SendMessage that
+// runs memberDir/claude/hooks/send-message.py with python3 -I, and Hook
+// holds that script, which allows a message only to a name of
+// m.Recipients. A nil m.Recipients leaves the deny list as it is and gives
+// no hook. MCP is the JSON of m.MCPServers. Env is m.Env, then the
 // persona env, which wins over it, then m.CoreEnv, which wins over both,
 // then the variables that [resolve.FixedEnv] returns. Each
 // --plugin-dir names a plugin copy in the machine folder, the parent of
@@ -125,6 +136,11 @@ func Map(m *resolve.Member, memberDir string) (*Output, error) {
 		return nil, err
 	}
 	allow, deny, mode := sortedUnion(pv.allow, m.Allow), sortedUnion(pv.deny, m.Deny), pv.mode
+	var hook []byte
+	if m.Recipients != nil {
+		deny = messageDeny(deny)
+		hook = hookScript(m.SessionName, m.Recipients)
+	}
 	modelName, effort, fallback := pv.modelName, pv.effort, pv.fallback
 	addDirs, budget, hasBudget, env := pv.addDirs, pv.budget, pv.hasBudget, pv.env
 
@@ -140,7 +156,7 @@ func Map(m *resolve.Member, memberDir string) (*Output, error) {
 			args = append(args, name, value)
 		}
 	}
-	flag("--name", m.Name)
+	flag("--name", m.SessionName)
 	flag("--model", modelName)
 	flag("--effort", effort)
 	flag("--fallback-model", fallback)
@@ -162,21 +178,13 @@ func Map(m *resolve.Member, memberDir string) (*Output, error) {
 		flag("--max-budget-usd", strconv.FormatFloat(budget, 'f', -1, bitSize))
 	}
 
-	off := map[string]bool{}
-	for _, p := range builtinPlugins() {
-		off[p] = false
+	hookPath := ""
+	if hook != nil {
+		hookPath = filepath.Join(cdir, filepath.FromSlash(HookFile))
 	}
-	settings, err := json.MarshalIndent(map[string]any{
-		"autoMemoryEnabled": false,
-		"enabledPlugins":    off,
-		"permissions": map[string]any{
-			"allow":       nonNil(allow),
-			"defaultMode": mode,
-			"deny":        nonNil(deny),
-		},
-	}, "", "  ")
+	settings, err := settingsJSON(allow, deny, mode, hookPath)
 	if err != nil {
-		return nil, fmt.Errorf("encode settings: %w", err)
+		return nil, err
 	}
 
 	eff := Effective{
@@ -189,11 +197,52 @@ func Map(m *resolve.Member, memberDir string) (*Output, error) {
 		Effective:    eff,
 		Args:         args,
 		Env:          maps.Clone(eff.Env),
-		Settings:     append(settings, '\n'),
+		Settings:     settings,
 		MCP:          mcpJSON(eff.MCPServers),
 		SystemPrompt: []byte(m.Prompt),
 		Plugins:      plugins,
+		Hook:         hook,
 	}, nil
+}
+
+// settingsJSON returns the content of claude/settings.json: auto memory
+// and the built-in plugins off, and the permissions allow, mode and deny.
+// A hookPath that is not empty adds crossSessionInbound "accept" and a
+// PreToolUse hook for SendMessage that runs hookPath with python3 -I.
+func settingsJSON(allow, deny []string, mode, hookPath string) ([]byte, error) {
+	off := map[string]bool{}
+	for _, p := range builtinPlugins() {
+		off[p] = false
+	}
+	keys := map[string]any{
+		"autoMemoryEnabled": false,
+		"enabledPlugins":    off,
+		"permissions": map[string]any{
+			"allow":       nonNil(allow),
+			"defaultMode": mode,
+			"deny":        nonNil(deny),
+		},
+	}
+	if hookPath != "" {
+		keys["crossSessionInbound"] = "accept"
+		keys["hooks"] = map[string]any{"PreToolUse": []any{map[string]any{
+			"matcher": "SendMessage",
+			"hooks":   []any{map[string]any{"type": "command", "command": "python3 -I " + herdr.ShellQuote(hookPath)}},
+		}}}
+	}
+	settings, err := json.MarshalIndent(keys, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("encode settings: %w", err)
+	}
+	return append(settings, '\n'), nil
+}
+
+// messageDeny returns the deny list deny of a member that can send
+// messages: without SendMessage, which the send-message hook limits, and
+// with ListAgents, sorted.
+func messageDeny(deny []string) []string {
+	deny = slices.DeleteFunc(deny, func(tool string) bool { return tool == "SendMessage" })
+	return sortedUnion(deny, []string{"ListAgents"})
 }
 
 // pluginCopies returns the source folder of each plugin of plugins by the

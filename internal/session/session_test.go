@@ -722,6 +722,57 @@ func TestPathWithSpacesAndQuotes(t *testing.T) {
 	env := open(t, p, t.TempDir())
 	dir := build(t, env, session.Options{ID: "quotes"})
 	runLaunch(t, env, dir, "quotes", greeting)
+	runHookCommand(t, env, dir, "quotes")
+}
+
+// runHookCommand runs the SendMessage hook command of the settings.json of
+// member lead of the session in dir with sh -c, as Claude Code runs it, and
+// checks that the hook file has mode 0600 and allows a message to the
+// first recipient of lead and denies one to lead itself.
+func runHookCommand(t *testing.T, env *resolve.Env, dir, sessionID string) {
+	t.Helper()
+	team, err := env.Team("", "", resolve.Vars{SessionID: sessionID, SessionDir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := team.Members[slices.IndexFunc(team.Members, func(m *resolve.Member) bool { return m.Name == lead })]
+	if len(m.Recipients) == 0 {
+		t.Fatal("lead has no recipients")
+	}
+	claudeDir := filepath.Join(dir, "machines", "local", lead, "claude")
+	info, err := os.Stat(filepath.Join(claudeDir, "hooks", "send-message.py"))
+	if err != nil || info.Mode().Perm() != filePerm {
+		t.Fatalf("hook: %v, %v; want mode 0600", info, err)
+	}
+	data, err := os.ReadFile(filepath.Clean(filepath.Join(claudeDir, "settings.json")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s struct {
+		Hooks map[string][]map[string]json.RawMessage `json:"hooks"`
+	}
+	err = json.Unmarshal(data, &s)
+	var hooks []map[string]string
+	if err == nil && len(s.Hooks["PreToolUse"]) == 1 {
+		err = json.Unmarshal(s.Hooks["PreToolUse"][0]["hooks"], &hooks)
+	}
+	if err != nil || len(hooks) != 1 {
+		t.Fatalf("settings %s: %v", data, err)
+	}
+	python, err := exec.LookPath("python3")
+	if err != nil {
+		t.Fatalf("the hook needs python3: %v", err)
+	}
+	for to, want := range map[string]string{m.Recipients[0]: "allow", m.SessionName: "deny"} {
+		//nolint:gosec // G204: the generated hook command of the test session
+		cmd := exec.CommandContext(t.Context(), "sh", "-c", hooks[0]["command"])
+		cmd.Env = []string{"PATH=" + filepath.Dir(python) + ":/usr/bin:/bin"}
+		cmd.Stdin = strings.NewReader(`{"tool_input": {"to": "` + to + `", "recipient": "` + to + `"}}`)
+		got, err := cmd.Output()
+		if err != nil || !strings.Contains(string(got), `"permissionDecision": "`+want+`"`) {
+			t.Errorf("hook to %s: %s, %v; want %s", to, got, err, want)
+		}
+	}
 }
 
 func TestExistingSessionRejected(t *testing.T) {

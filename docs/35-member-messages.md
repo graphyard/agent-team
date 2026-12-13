@@ -2,9 +2,9 @@
 
 > **Status:** Partly implemented (S3).
 > Built: the team key `messages`, the session names and recipients of the
-> members, and the section Hand-offs of each prompt.
-> Not yet: the `--name` flag, the hook, the inbound setting, the deny
-> filter and the live check.
+> members, the section Hand-offs of each prompt, the `--name` flag, the
+> hook, the inbound setting and the deny filter.
+> Not yet: the live check.
 
 This page describes how the members of a team hand work to each other by
 message, and how a hook limits who can send a message to whom.
