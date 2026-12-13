@@ -218,7 +218,7 @@ func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, e
 		t.Members = append(t.Members, m)
 		rules = append(rules, memberRules{name: name, rules: own})
 	}
-	_, overlap := checkOverlap(t.WorkRoot, rules)
+	_, overlap := checkOverlap(r.env.HomeDir, t.WorkRoot, rules)
 	if overlap != nil {
 		return nil, overlap
 	}

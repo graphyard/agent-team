@@ -4,6 +4,7 @@
 package resolve_test
 
 import (
+	"cmp"
 	"errors"
 	"io/fs"
 	"maps"
@@ -19,6 +20,9 @@ import (
 const (
 	adversarial    = "adversarial-reviewer"
 	adversarialRef = "project:personas/adversarial-reviewer"
+	// dashed is a name that ends with "-a", the name of another member.
+	dashed      = "b-a"
+	dashedBrief = "/*/brief-" + dashed + ".md"
 )
 
 // soloPatch is a persona that allows one Edit rule.
@@ -37,7 +41,15 @@ type overlapCase struct {
 	member, other string
 	// file is the end of the file of the error.
 	file string
+	// homeDir and dataDir replace testHome and testData when they are not "".
+	homeDir, dataDir string
 }
+
+// The home folder of the overlap cases, and the data folder in it.
+const (
+	testHome = "/home/u"
+	testData = testHome + "/.local/share/agent-team"
+)
 
 func overlapCases() []overlapCase {
 	const work = "/{{team.work_dir}}/*/"
@@ -54,8 +66,8 @@ func overlapCases() []overlapCase {
 		{
 			name:    "the report of a member",
 			rule:    work + "*-{{persona.name}}.md",
-			members: map[string]string{"a": "x", "b-a": claudeRef},
-			member:  "a", other: "b-a", file: "/*/brief-b-a.md",
+			members: map[string]string{"a": "x", dashed: claudeRef},
+			member:  "a", other: dashed, file: dashedBrief,
 		},
 		{
 			name:    "a rule at any depth",
@@ -93,11 +105,59 @@ func overlapCases() []overlapCase {
 	}
 }
 
+// homeOverlapCases are the teams with a rule in the home folder, and with a
+// rule of the project, which the check does not read.
+func homeOverlapCases() []overlapCase {
+	return []overlapCase{
+		{
+			name:    "a home rule at any depth",
+			rule:    "~/**/verdict-*-{{persona.name}}.md",
+			members: map[string]string{reviewer: "x", adversarial: "x"},
+			member:  reviewer, other: adversarial, file: "/**/verdict-1-adversarial-reviewer.md",
+		},
+		{
+			name:    "a home rule with the path of the work folder",
+			rule:    "~/.local/share/agent-team/work/**/verdict-*-{{persona.name}}.md",
+			members: map[string]string{reviewer: "x", adversarial: "x"},
+			member:  reviewer, other: adversarial, file: "/work/**/verdict-1-adversarial-reviewer.md",
+		},
+		{
+			name:    "a home rule that reaches a brief",
+			rule:    "~/**/*-{{persona.name}}.md",
+			members: map[string]string{"a": "x", dashed: claudeRef},
+			member:  "a", other: dashed, file: dashedBrief,
+		},
+		{
+			name:    "a home rule with a wildcard above the work folder",
+			rule:    "~/.local/*/agent-team/work/*/*/*/*-{{persona.name}}.md",
+			members: map[string]string{"a": "x", dashed: claudeRef},
+			member:  "a", other: dashed, file: dashedBrief,
+		},
+		{
+			name:    "a home rule and a work folder outside the home folder",
+			rule:    "~/**/*-{{persona.name}}.md",
+			members: map[string]string{"a": "x", dashed: claudeRef},
+			dataDir: "/srv/data/agent-team",
+		},
+		{
+			name:    "a home rule and a home folder that is not absolute",
+			rule:    "~/**/verdict-*-{{persona.name}}.md",
+			members: map[string]string{reviewer: "x", adversarial: "x"},
+			homeDir: "u",
+		},
+		{
+			name:    "a rule of the project",
+			rule:    "/**/*-{{persona.name}}.md",
+			members: map[string]string{"a": "x", dashed: claudeRef},
+		},
+	}
+}
+
 // TestTeamFileOverlap checks that a team is refused when an allow rule that
 // names its own member also matches a task file of another member.
 func TestTeamFileOverlap(t *testing.T) {
 	t.Parallel()
-	for _, tt := range overlapCases() {
+	for _, tt := range append(overlapCases(), homeOverlapCases()...) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			team, err := overlapTeam(t, &tt)
@@ -127,7 +187,10 @@ func overlapTeam(t *testing.T, tt *overlapCase) (*resolve.Team, error) {
 		lines = append(lines, "  "+name+": {persona: "+ref+"}")
 	}
 	files[teamTFile] = "name: t\nmembers:\n" + strings.Join(lines, "\n") + "\n"
-	return newFixture(t, files).env.Team(teamT, "", vars())
+	f := newFixture(t, files)
+	f.env.HomeDir = cmp.Or(tt.homeDir, testHome)
+	f.env.DataDir = cmp.Or(tt.dataDir, testData)
+	return f.env.Team(teamT, "", vars())
 }
 
 // checkOverlapError checks that err is the error of tt.

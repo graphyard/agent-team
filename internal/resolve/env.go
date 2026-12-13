@@ -83,6 +83,11 @@ type Env struct {
 	// from [library.DataDir]. Empty means that a persona that uses
 	// {{team.work_dir}} fails with an unknown variable error.
 	DataDir string
+	// HomeDir is the home folder of the user, which "~/" stands for in a tool
+	// rule. [Open] and [OpenNoFetch] set it from the environment. Empty, or a
+	// path that is not absolute, means that the check of overlapping task
+	// files does not read "~/" rules.
+	HomeDir string
 }
 
 // NewEnv returns an environment with the given parts. It keeps the pointers;
@@ -186,6 +191,12 @@ func openLibs(
 	env.DataDir, err = library.DataDir()
 	if err != nil {
 		return nil, nil, err
+	}
+	// No home folder is not an error here: [library.DataDir] needs one only
+	// without an absolute XDG_DATA_HOME.
+	home, herr := os.UserHomeDir()
+	if herr == nil {
+		env.HomeDir = home
 	}
 	return env, core, nil
 }
