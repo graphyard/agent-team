@@ -1,0 +1,227 @@
+# Messages between members
+
+> **Status:** Designed.
+
+This page describes how the members of a team hand work to each other by
+message, and how a hook limits who can send a message to whom.
+
+## 1. Intent
+
+The lead writes a brief for each member, and each member writes a report
+or a review (see [Team workflow](30-team-workflow.md)). Today each member
+denies `SendMessage` and `ListAgents`
+([ADR 0010](90-decisions/0010-team-workflow.md)), so the user passes the
+path of each brief and each report between the lead and the members. In
+the dogfood runs this relay is most of the work of the user. The owner
+decided on 2026-12-13 that members send these hand-offs by message, and
+that a hook, not the prompt, enforces who can send a message to whom.
+
+## 2. Goals, non-goals and anti-goals
+
+Goals:
+
+- The lead sends a member the path of its brief. The member sends the lead
+  the path of its report or review. The user no longer passes them.
+- A hook in each member checks each `SendMessage` call. It allows a call
+  only to a recipient that the rules of the team give that member, and
+  refuses every other call with a reason that the member sees.
+- The rules of the team are a setting of the team. The default is a hub:
+  the lead sends to each member, and each other member sends only to the
+  lead.
+- No member sends a message outside its team, for example to a Claude
+  session of the user.
+
+Non-goals:
+
+- The second path between members: `hc send`, `hc keys` and `hc kill`
+  through the `HC_*` variables of the team core (backlog). The hook does
+  not close it. The S2 broker does.
+- Messages between members of two teams.
+- Two runs of the same team at the same time (ADR 0010). They have the same
+  member names (section 5).
+- A message as the record of a hand-off. The files in the task folder stay
+  the record.
+
+Anti-goals:
+
+- A rule that only the prompt enforces. ADR 0010 rejects it.
+- A hand-off that only a message carries. If a message is lost, the lead
+  sends it again; no work is lost.
+- `ListAgents` for members. It would show each Claude session of the user.
+
+## 3. Approaches that were considered
+
+1. **A generated hook script for each member (chosen).** `agent-team build`
+   writes a small script into the folder of each member. The script holds
+   the names that the member can send to. It needs only `python3`, which
+   the core tools already need. The session folder stays the whole
+   contract: each run keeps the rules that it was built with.
+2. **An `agent-team hook` command.** The hook runs the agent-team binary,
+   which reads `manifest.json`. All logic is in Go, but each member then
+   depends on the binary at run time, so a rebuilt or moved binary changes
+   a running team. It also adds a CLI command.
+3. **A fixed hub with no team setting.** The smallest change, but the S2
+   orchestrator and product-manager personas need another shape, so the
+   work is done again in S2.
+
+The owner chose approach 1 on 2026-12-13.
+
+## 4. Facts from Claude Code
+
+From the Claude Code documentation, checked on 2026-12-13 (cross-session
+messaging, hooks, permissions):
+
+- `SendMessage` reaches subagents, teammates and the other local Claude
+  sessions of the user. Its recipient field and values are not documented.
+- `claude --name <name>` sets the name of a session. When one session has
+  the name, a message goes to it by the name alone. When several sessions
+  share a name, Claude Code adds a short identifier to the address.
+- A received message arrives as text, marked as from another session. An
+  idle session starts a new turn with it.
+- `crossSessionInbound` (`accept`, `hold` or `refuse`) sets what a session
+  does with an incoming message. With `hold`, the message waits for the
+  user in a dialog and is dropped after `dialogExpiry`.
+- A `PreToolUse` hook that returns `permissionDecision: "deny"` with a
+  `permissionDecisionReason` stops the call, and the model sees the reason.
+  A hook that returns `allow` lets a message skip the review of auto mode.
+- No permission rule limits the recipients of `SendMessage`.
+
+The live check of section 9 confirms the facts that the code depends on
+before the code depends on them.
+
+## 5. Names
+
+Each member of each team runs as the Claude session `<team>-<member>`,
+for example `default-lead`: the launch script passes
+`--name '<team>-<member>'` (owner decision of 2026-12-13). This holds also
+for a team without `messages`, so the launch scripts of each team change.
+The herdr terminal keeps the member name. The
+prefix keeps a member of the team apart from a member of another team and
+from a session of the user with a short name.
+
+Two runs of a team with the same name at the same time have the same
+session names. This is a known limit (section 2). The hook compares the
+recipient with the exact name, so a recipient with the identifier that
+Claude Code adds to a shared name is refused, not sent to the wrong
+session.
+
+## 6. The team setting
+
+A team gets the key `messages`:
+
+```yaml
+messages:
+  hub: lead        # a member name of this team
+```
+
+- `hub: <member>`: that member can send to each member of the team, and
+  each other member can send only to it.
+- No `messages` key, or `messages: null`: no member can send a message.
+  Each member keeps the deny of `SendMessage`, as today.
+- The hub must be a member of the team. A name that is not a member is an
+  error of the build that names the team file and the name.
+- The core team `default` sets `messages: {hub: lead}`.
+- `messages` merges like other team keys. A higher layer can change the
+  hub, or turn messages off with `messages: null`.
+
+In S2, the hub is the orchestrator: only the orchestrator talks to the
+other members, and it coordinates them (owner note of 2026-12-13). The hub
+shape covers this, so the generated text names the hub member, not "the
+lead". Other shapes, such as a list of pairs, can be added later; the key
+is a map for that reason.
+
+## 7. Generated output
+
+For each member of a team with `messages`, the build writes:
+
+- `claude/hooks/send-message.py`: the hook. It holds the member name and
+  the sorted list of names that it can send to. It reads the hook input
+  from stdin, takes the recipient from `tool_input`, and prints a
+  `PreToolUse` decision: `allow` when the recipient is in the list,
+  else `deny` with the reason
+  `<member> can send messages only to <names>`. Input that it cannot read,
+  or a recipient that is not a string, gives `deny`. It always exits 0.
+- In `claude/settings.json`: a `hooks.PreToolUse` entry with the matcher
+  `SendMessage` and the command `python3 -I '<absolute path of the
+  script>'`, and `crossSessionInbound: "accept"`.
+- A build filter on the deny list, after the persona and capability lists
+  are joined: it removes `SendMessage`, and adds `ListAgents` if it is not
+  there (owner decision of 2026-12-13). The settings and
+  `--disallowed-tools` show the result. Each member of a team with
+  `messages` takes part, also a member whose persona denies `SendMessage`;
+  the hook is the only limit. The persona files do not change.
+
+A member of a team without `messages` gets no hook, no inbound setting and
+no filter. Apart from its session name (section 5) and its hand-off text
+(section 8), its output is the same as today.
+
+Accept for incoming messages lets each local Claude session send to a
+member, also a session of the user. The other members of the team can send
+only what their hooks allow. A member of another team is held by its own
+hook to its own team.
+
+## 8. Prompts
+
+The build adds a generated section "Hand-offs" to the prompt of each
+member of each team, after the text of its persona (owner decision of
+2026-12-13). The persona text says how to hand work over only through this
+section. So each persona gets the rules, also a persona of a project or of
+an extension library, and the persona format does not change.
+
+With `messages`, the section of the hub says:
+
+- the session name of each member of the team;
+- send each member the path of its brief by message, for example "Your
+  brief is `<path>`", and do not ask the user to pass a brief or a report.
+
+The section of each other member says:
+
+- the session name of the hub, by name, not as "the lead";
+- when the report or review is written, send the hub one message with its
+  path, and send no other message unless the brief says so.
+
+For each member, the section also says: a message that the hook refuses is
+not sent by another path, such as `hc send`; report the refusal.
+
+Without `messages`, the section says what the persona says today: the lead
+tells the user the path of each brief and the member that it is for, and
+the user passes it.
+
+The text of a persona that names the hand-off changes to point at the
+section. For example, step 2 of the lead becomes "Hand each brief to its
+member as the section Hand-offs says." The lead still reports to the user,
+and still lands, asks owner questions and starts a `-process` task only as
+the [team workflow](30-team-workflow.md) says.
+
+## 9. Live check
+
+Before the code depends on them, a live test (build tag `live`, an
+`at-test-*` core) checks with two members of a small team:
+
+1. the name of the recipient field of `SendMessage`, and that the name
+   `<team>-<member>` reaches the member;
+2. that the hook refuses a recipient outside the list, and that the
+   sender sees the reason;
+3. that an allowed message arrives without a dialog, in the `manual` and
+   the `auto` mode, and starts a turn of an idle member.
+
+The test records the Claude Code version. If a fact differs from section 4,
+the design changes first.
+
+## 10. Left to the builder
+
+- The names of the Go types and functions, and where the build generates
+  the section Hand-offs.
+- The test layout: golden files for a team with and without `messages`,
+  and a test that runs the script on sample inputs.
+
+Calls made in the design, which the owner can change:
+
+- The hook holds session names, `<team>-<member>`, not member names, so
+  the comparison is exact (section 5).
+- `messages: {}`, a map without `hub`, is an error of the build, like a hub
+  that is not a member.
+- An ADR records this design and amends ADR 0010 (the deny of
+  `SendMessage` and the relay by the user). Backlog row "Hand the briefs …
+  by message" moves out of S2 and closes with this work. The second path
+  through `hc` stays in S2.
