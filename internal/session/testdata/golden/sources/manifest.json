@@ -34,7 +34,10 @@
         ],
         "tools": {
           "allow": [],
-          "deny": []
+          "deny": [
+            "ListAgents",
+            "SendMessage"
+          ]
         },
         "env": {
           "CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD": "1",
@@ -83,7 +86,7 @@
       "outputs": {
         "herdr/config/herdr-core/templates/lead.md": "sha256:<varies>",
         "machines/local/lead/claude/mcp.json": "sha256:<varies>",
-        "machines/local/lead/claude/settings.json": "sha256:a0e5ec0c97a82dd859092a0645161cdbe00c96932d835f935e41a066d1efa38c",
+        "machines/local/lead/claude/settings.json": "sha256:b1296bb8ee8228a7e4c91610305b5aba107e84e1f1da5822c11814cf8034327b",
         "machines/local/lead/claude/system-prompt.md": "sha256:6abdcf5e3001a3ef3cbdb16e73d1958d291f46f812b2d8ad6edf033d8bcca3fc",
         "machines/local/lead/launch": "sha256:<varies>"
       }

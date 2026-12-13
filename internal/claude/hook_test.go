@@ -30,7 +30,31 @@ const (
 	// editSession is the deny rule for the session folder of dir, for a
 	// member with recipients.
 	editSession = "Edit(//t/**)"
+	// projectRoot and workRoot are the project root and the work root that
+	// TestMapMessages passes to Map.
+	projectRoot = "/p"
+	workRoot    = "/w"
 )
+
+// editSettings returns the deny rules for the Claude settings files of the
+// project root /p and of each worktree of the work root /w, for a member
+// with recipients, sorted.
+func editSettings() []string {
+	return []string{
+		"Edit(//p/.claude/settings.json)",
+		"Edit(//p/.claude/settings.local.json)",
+		"Edit(//w/*/worktrees/*/.claude/settings.json)",
+		"Edit(//w/*/worktrees/*/.claude/settings.local.json)",
+	}
+}
+
+// withSettings returns the sorted deny list of a member with recipients:
+// rules, editSession and editSettings.
+func withSettings(rules ...string) []string {
+	out := slices.Concat(rules, []string{editSession}, editSettings())
+	slices.Sort(out)
+	return out
+}
 
 // hookEntry is one entry of hooks.PreToolUse in settings.json.
 type hookEntry struct {
@@ -196,14 +220,16 @@ func TestMapMessages(t *testing.T) {
 			"persona denies send",
 			[]any{toolSend, toolFetch},
 			[]string{leadName},
-			[]string{editSession, toolList, toolFetch},
+			withSettings(toolList, toolFetch),
 		},
-		{"persona denies both", []any{toolList, toolSend}, []string{leadName}, []string{editSession, toolList}},
-		{"persona denies neither", []any{}, []string{memberA, memberB}, []string{editSession, toolList}},
-		{"persona denies session folder", []any{editSession}, []string{leadName}, []string{editSession, toolList}},
-		{"no recipients", []any{toolSend, toolFetch}, nil, []string{toolSend, toolFetch}},
-		{"empty recipients", []any{toolSend, toolFetch}, []string{}, []string{toolSend, toolFetch}},
-		{"no recipients, no deny", []any{}, nil, []string{}},
+		{"persona denies both", []any{toolList, toolSend}, []string{leadName}, withSettings(toolList)},
+		{"persona denies neither", []any{}, []string{memberA, memberB}, withSettings(toolList)},
+		{"persona denies session folder", []any{editSession}, []string{leadName}, withSettings(toolList)},
+		{"persona denies a settings file", []any{editSettings()[0]}, []string{leadName}, withSettings(toolList)},
+		{"no recipients", []any{toolSend, toolFetch}, nil, []string{toolList, toolSend, toolFetch}},
+		{"empty recipients", []any{toolSend, toolFetch}, []string{}, []string{toolList, toolSend, toolFetch}},
+		{"no recipients, no deny", []any{}, nil, []string{toolList, toolSend}},
+		{"no recipients, persona denies neither", []any{toolAgent}, nil, []string{toolAgent, toolList, toolSend}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -212,7 +238,7 @@ func TestMapMessages(t *testing.T) {
 			m.SessionName = developer
 			m.Recipients = c.recipients
 			m.Persona["tools"] = map[string]any{keyDeny: c.deny}
-			out, err := claude.Map(m, dir)
+			out, err := claude.Map(m, dir, projectRoot, workRoot)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -221,6 +247,35 @@ func TestMapMessages(t *testing.T) {
 				t.Errorf("effective deny = %q, want %q", out.Effective.Tools.Deny, c.wantDeny)
 			}
 			checkMessageSettings(t, out, c.recipients, c.wantDeny)
+		})
+	}
+}
+
+// TestMapMessagesNoRoots checks that a member with recipients gets no deny
+// rule for the settings files of the project or of the worktrees when Map
+// has no project root or no work root.
+func TestMapMessagesNoRoots(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name, root, work string
+		want             []string
+	}{
+		{"neither", "", "", []string{editSession, toolList}},
+		{"no work root", projectRoot, "", slices.Concat([]string{editSession, toolList}, editSettings()[:2])},
+		{"no root", "", workRoot, slices.Concat([]string{editSession, toolList}, editSettings()[2:])},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			out, err := claude.Map(hookMember(), dir, c.root, c.work)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := slices.Clone(out.Effective.Tools.Deny)
+			slices.Sort(c.want)
+			if !slices.Equal(got, c.want) {
+				t.Errorf("deny = %q, want %q", got, c.want)
+			}
 		})
 	}
 }
@@ -284,7 +339,7 @@ func hookMember() *resolve.Member {
 func TestHookCommandQuoting(t *testing.T) {
 	t.Parallel()
 	memberDir := filepath.Join(t.TempDir(), "it's a dir", "dev")
-	out, err := claude.Map(hookMember(), memberDir)
+	out, err := claude.Map(hookMember(), memberDir, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +364,7 @@ func TestHookCommandQuoting(t *testing.T) {
 // without python3. The command exits 2, so Claude Code blocks the call.
 func TestHookCommandNoPython(t *testing.T) {
 	t.Parallel()
-	out, err := claude.Map(hookMember(), filepath.Join(t.TempDir(), "dev"))
+	out, err := claude.Map(hookMember(), filepath.Join(t.TempDir(), "dev"), "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -329,7 +384,7 @@ func TestHookCommandNoPython(t *testing.T) {
 // session, also of another member.
 func TestMapMessagesSessionFolder(t *testing.T) {
 	t.Parallel()
-	out, err := claude.Map(hookMember(), dir)
+	out, err := claude.Map(hookMember(), dir, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}

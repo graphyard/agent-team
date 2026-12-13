@@ -423,7 +423,7 @@ one with `reviewer: null`. *(Builder-check call.)*
 [Messages between members](35-member-messages.md)). `hub` must name a member
 of the merged team, and `messages: {}` without a `hub` is an error: the
 build returns a `*HubError` that matches `ErrHub`, and the error names the
-team. A higher layer can change the hub, or turn messages off with
+team file, for example `core:teams/default.yaml`. A higher layer can change the hub, or turn messages off with
 `messages: null`. The core team `default` sets `hub: lead`.
 
 **Broker.** Until the orchestrator project defines it, `broker` is `null`
@@ -790,7 +790,7 @@ no format change. In the first version it is always `local`.
 | `budget_usd` | `--max-budget-usd` |
 | isolation | `--setting-sources project,local`, `--settings claude/settings.json` with `autoMemoryEnabled: false` and each Claude Code built-in plugin off in `enabledPlugins` |
 | instance name | `--name <team>-<member>-<run>`, the session name of the member ([Messages between members](35-member-messages.md#5-names)) |
-| team `messages` ([Messages between members](35-member-messages.md#7-generated-output)) | for each member that can send a message: `claude/hooks/send-message.py`; in `settings.json`, `crossSessionInbound: "accept"` and a `hooks.PreToolUse` entry with the matcher `SendMessage` and the command `python3 -I '<absolute path of the hook>' \|\| exit 2`; the deny list without `SendMessage` and with `ListAgents` and `Edit(/<absolute path of the session folder>/**)` |
+| team `messages` ([Messages between members](35-member-messages.md#7-generated-output)) | for each member that can send a message: `claude/hooks/send-message.py`; in `settings.json`, `crossSessionInbound: "accept"` and a `hooks.PreToolUse` entry with the matcher `SendMessage` and the command `python3 -I '<absolute path of the hook>' \|\| exit 2`; the deny list without `SendMessage` and with `ListAgents`, `Edit(/<absolute path of the session folder>/**)`, and an `Edit` rule for `.claude/settings.json` and `.claude/settings.local.json` in the project root and in `<work root>/*/worktrees/*`. An absolute path starts with `/`, so each rule starts with `//`, for example `Edit(//home/u/proj/.agent-team/sessions/<id>/**)`. A project root with `*`, `?`, `[`, `]`, `\` or `,` is then an error (`*RootCharError`, `ErrRootChar`). For each member that cannot send a message: `SendMessage` and `ListAgents` in the deny list, also when the persona deny list does not name them |
 
 **Behaviors always set explicitly** (never inherited) *(builder-check call)*:
 model and effort, permission mode, allowed and denied tools, MCP servers
@@ -902,7 +902,9 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
     `args`, `env` and `alwaysLoad` (`always_load` in `explain`).
 - `explain` shows the same effective configuration. It writes no session,
   so a value that uses `{{session.id}}` or `{{session.dir}}` shows the
-  placeholder, for example `{{session.dir}}/x`.
+  placeholder, for example `{{session.dir}}/x`. The deny rule for the
+  session folder of a member that can send a message shows as
+  `Edit(/{{session.dir}}/**)`.
 - `plugins`: one hash for each plugin copy of the machine, by its path in
   the session folder. The hash is the SHA-256 of the listing of the copy:
   one line for each file, sorted, with its path relative to the copy, its

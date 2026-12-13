@@ -157,7 +157,10 @@ func Build(ctx context.Context, e *resolve.Env, o Options) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("session folder: %w", err)
 	}
-	w := &writer{tmp: tmp, final: final, id: id, plugins: map[string]string{}, pluginHashes: map[string]string{}}
+	w := &writer{
+		tmp: tmp, final: final, id: id, root: e.Project.Root,
+		plugins: map[string]string{}, pluginHashes: map[string]string{},
+	}
 	err = w.session(ctx, e, team, built)
 	if err == nil {
 		err = rename(tmp, final, id)
@@ -237,6 +240,7 @@ type writer struct {
 	tmp     string            // temporary folder
 	final   string            // session folder after the rename
 	id      string            // session ID
+	root    string            // project root
 	plugins map[string]string // source folder of each plugin copy, by path relative to tmp
 
 	// pluginHashes holds the hash of the listing of each plugin copy, by
@@ -294,7 +298,7 @@ type memberOutput struct {
 func (w *writer) member(team *resolve.Team, m *resolve.Member, core string) (memberOutput, error) {
 	rel := filepath.Join("machines", team.Machine, m.Name)
 	dir := filepath.Join(w.final, rel)
-	out, err := claude.Map(m, dir)
+	out, err := claude.Map(m, dir, w.root, team.WorkRoot)
 	if err != nil {
 		return memberOutput{}, err
 	}

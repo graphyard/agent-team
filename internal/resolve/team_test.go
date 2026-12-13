@@ -545,6 +545,81 @@ func TestTeamWorkRootBadChar(t *testing.T) {
 	}
 }
 
+// TestTeamRootBadChar checks that a team where a member has recipients
+// refuses a project root with a character that a tool rule cannot hold, and
+// that a team without messages or with a hub alone accepts it. Each team
+// accepts a "'", which the data folder cannot hold.
+func TestTeamRootBadChar(t *testing.T) {
+	t.Parallel()
+	hubAlone := "name: t\nmessages: {hub: lead}\nmembers:\n  lead: {persona: \"ext:personas/tester\"}\n"
+	teams := map[string]string{
+		"with hub":         messagesTeam("messages: {hub: lead}\n"),
+		"without messages": messagesTeam(""),
+		"hub alone":        hubAlone,
+	}
+	for _, c := range []string{"*", "?", "[", "]", "\\", ",", "'"} {
+		for name, body := range teams {
+			// The name holds the code of c, not c, which would go into the
+			// temporary data folder of the test.
+			t.Run(fmt.Sprintf("%s %U", name, rune(c[0])), func(t *testing.T) {
+				t.Parallel()
+				f := newFixture(t, map[string]string{teamTFile: body})
+				f.env.Project.Root = "/p/a" + c + "b"
+				_, err := f.env.Team(teamT, "", vars())
+				if name != "with hub" || c == "'" {
+					if err != nil {
+						t.Fatalf("err = %v, want none", err)
+					}
+					return
+				}
+				checkRootCharError(t, err, f.env.Project.Root, rune(c[0]))
+			})
+		}
+	}
+}
+
+// checkRootCharError checks that err is a [*resolve.RootCharError] for root
+// and c that matches [resolve.ErrRootChar], with its message.
+func checkRootCharError(t *testing.T, err error, root string, c rune) {
+	t.Helper()
+	if !errors.Is(err, resolve.ErrRootChar) {
+		t.Fatalf("err = %v, want ErrRootChar", err)
+	}
+	var re *resolve.RootCharError
+	if !errors.As(err, &re) || re.Root != root || re.Char != c {
+		t.Fatalf("err = %#v, want a RootCharError for %q", err, c)
+	}
+	want := fmt.Sprintf("project root %s has the character %q, which a tool rule cannot hold", root, string(c))
+	if err.Error() != want {
+		t.Errorf("err = %q, want %q", err, want)
+	}
+}
+
+// The Error method of RootCharError accepts a nil receiver and a zero
+// value.
+func TestRootCharErrorNil(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		err  *resolve.RootCharError
+		want string
+	}{
+		{"nil", nil, "bad character in project root"},
+		{"zero", &resolve.RootCharError{}, `project root  has the character "\x00", which a tool rule cannot hold`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := tt.err.Error(); got != tt.want {
+				t.Errorf("Error() = %q, want %q", got, tt.want)
+			}
+			if !errors.Is(tt.err, resolve.ErrRootChar) {
+				t.Errorf("%#v does not match ErrRootChar", tt.err)
+			}
+		})
+	}
+}
+
 func TestOpenDataDirError(t *testing.T) {
 	// Not parallel: t.Setenv changes the environment.
 	if runtime.GOOS != "linux" {
@@ -630,17 +705,17 @@ func TestTeamMessagesHubError(t *testing.T) {
 				teamTFile:     messagesTeam("messages: {hub: lead}\n"),
 				teamPatchFile: "patches: " + teamT + "\nmembers: {lead: null}\n",
 			},
-			hub: lead, want: "team project:teams/t: messages: hub lead is not a member",
+			hub: lead, want: "project:teams/t.yaml: messages: hub lead is not a member",
 		},
 		{
 			name:  "hub not a member",
 			files: map[string]string{teamTFile: messagesTeam("messages: {hub: nobody}\n")},
-			hub:   "nobody", want: "team project:teams/t: messages: hub nobody is not a member",
+			hub:   "nobody", want: "project:teams/t.yaml: messages: hub nobody is not a member",
 		},
 		{
 			name:  "no hub",
 			files: map[string]string{teamTFile: messagesTeam("messages: {}\n")},
-			want:  "team project:teams/t: messages: no hub",
+			want:  "project:teams/t.yaml: messages: no hub",
 		},
 	}
 	for _, tt := range tests {
@@ -651,8 +726,8 @@ func TestTeamMessagesHubError(t *testing.T) {
 				t.Fatalf("err = %v, want ErrHub", err)
 			}
 			var he *resolve.HubError
-			if !errors.As(err, &he) || he.Hub != tt.hub {
-				t.Fatalf("err = %#v, want a HubError with Hub %q", err, tt.hub)
+			if !errors.As(err, &he) || he.Hub != tt.hub || he.File != "project:teams/t.yaml" {
+				t.Fatalf("err = %#v, want a HubError with File project:teams/t.yaml and Hub %q", err, tt.hub)
 			}
 			if err.Error() != tt.want {
 				t.Errorf("err = %q, want %q", err, tt.want)
@@ -670,7 +745,7 @@ func TestHubErrorNil(t *testing.T) {
 		want string
 	}{
 		{"nil", nil, "bad messages hub"},
-		{"zero", &resolve.HubError{}, "team : messages: no hub"},
+		{"zero", &resolve.HubError{}, ": messages: no hub"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

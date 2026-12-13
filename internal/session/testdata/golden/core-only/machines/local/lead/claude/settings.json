@@ -41,8 +41,12 @@
     "deny": [
       "Agent",
       "Edit(/$ROOT/.agent-team/sessions/golden/**)",
+      "Edit(/$ROOT/.claude/settings.json)",
+      "Edit(/$ROOT/.claude/settings.local.json)",
       "Edit(/$WORK/**/CLAUDE.local.md)",
       "Edit(/$WORK/**/CLAUDE.md)",
+      "Edit(/$WORK/*/worktrees/*/.claude/settings.json)",
+      "Edit(/$WORK/*/worktrees/*/.claude/settings.local.json)",
       "ListAgents"
     ]
   }

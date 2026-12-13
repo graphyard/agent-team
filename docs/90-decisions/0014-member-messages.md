@@ -36,7 +36,16 @@ to whom. The design is in [Messages between members](../35-member-messages.md).
 - A build filter on the deny list of each member of a team with `messages`
   that has recipients removes `SendMessage`, and adds `ListAgents` and an
   `Edit` rule for the session folder, so that the member cannot change the
-  hook or the settings of any member. The persona files do not change.
+  hook or the settings of any member. It also adds an `Edit` rule for
+  `.claude/settings.json` and `.claude/settings.local.json` in the project
+  root and in each worktree of the work root, so that the member cannot
+  turn off the hook with `disableAllHooks`. A project root with a
+  character that changes these rules (`*`, `?`, `[`, `]`, `\`, `,`) is
+  then an error (`ErrRootChar`, `*RootCharError`). The persona files do
+  not change.
+- The build adds `SendMessage` and `ListAgents` to the deny list of each
+  member without recipients, also when its persona deny list does not
+  name them.
 - The settings of such a member have `crossSessionInbound: "accept"`. This
   lets each local Claude session of the user send into the member.
 - The hook command is `python3 -I '<path>' || exit 2`, so that a failure

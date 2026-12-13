@@ -11,6 +11,9 @@
   "permissions": {
     "allow": [],
     "defaultMode": "manual",
-    "deny": []
+    "deny": [
+      "ListAgents",
+      "SendMessage"
+    ]
   }
 }

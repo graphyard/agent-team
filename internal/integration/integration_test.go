@@ -257,7 +257,7 @@ func TestTeamCoreStartsMember(t *testing.T) {
 	t.Parallel()
 	workdir := requireTools(t, "hc", "claude")
 	s := buildTeam(t, workdir)
-	o, err := claude.Map(s.member, filepath.Join(s.dir, "machines", "local", member))
+	o, err := claude.Map(s.member, filepath.Join(s.dir, "machines", "local", member), "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +331,7 @@ func TestMembersSendMessages(t *testing.T) {
 	names := make(map[string]string, len(team.Members))
 	for _, m := range team.Members {
 		names[m.Name] = m.SessionName
-		o, err := claude.Map(m, filepath.Join(dir, "machines", "local", m.Name))
+		o, err := claude.Map(m, filepath.Join(dir, "machines", "local", m.Name), root, team.WorkRoot)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -571,7 +571,7 @@ func TestClaudeIsolation(t *testing.T) {
 	workdir := requireTools(t, "claude")
 	s := buildTeam(t, workdir)
 	memberDir := filepath.Join(s.dir, "machines", "local", member)
-	o, err := claude.Map(s.member, memberDir)
+	o, err := claude.Map(s.member, memberDir, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -660,7 +660,7 @@ func TestMemberClaudeMD(t *testing.T) {
 	projectFile := filepath.Join(workdir, "CLAUDE.md")
 	writeFile(t, projectFile, "# Project rules\n\nAnswer in plain text.\n")
 	s := buildTeam(t, workdir)
-	o, err := claude.Map(s.member, filepath.Join(s.dir, "machines", "local", member))
+	o, err := claude.Map(s.member, filepath.Join(s.dir, "machines", "local", member), "", "")
 	if err != nil {
 		t.Fatal(err)
 	}

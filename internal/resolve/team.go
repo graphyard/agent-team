@@ -128,9 +128,10 @@ type memberState struct {
 // teams/. A nil environment, project or library set returns an error that
 // matches [ErrNilArgument]. A DataDir with a character that a tool rule
 // cannot hold returns a [*WorkRootCharError] that matches
-// [ErrWorkRootChar]. Errors of a member start with "member <name>:".
-// The result shares no data with e or other results. Safe for concurrent
-// use.
+// [ErrWorkRootChar]. When a member has recipients, a project root with a
+// "*", "?", "[", "]", "\" or "," returns a [*RootCharError] that matches
+// [ErrRootChar]. Errors of a member start with "member <name>:". The result
+// shares no data with e or other results. Safe for concurrent use.
 func (e *Env) Team(ref, sessionFile string, v Vars) (*Team, error) {
 	if e == nil || e.Project == nil || e.Libs == nil {
 		return nil, fmt.Errorf("team: %w", ErrNilArgument)
@@ -191,7 +192,11 @@ func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, e
 	t := &Team{Ref: tref.String()}
 	doc := map[string]any{}
 	members := map[string]*memberState{}
+	file := "" // display name of the team file, the first layer
 	for _, l := range layers {
+		if file == "" {
+			file = l.display
+		}
 		t.Sources = append(t.Sources, l.src)
 		rest := maps.Clone(l.doc)
 		delete(rest, keyMembers)
@@ -204,7 +209,7 @@ func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, e
 	if err != nil {
 		return nil, err
 	}
-	t.Hub, err = hub(t.Ref, doc, members)
+	t.Hub, err = hub(file, doc, members)
 	if err != nil {
 		return nil, err
 	}
@@ -235,7 +240,24 @@ func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, e
 		m.Recipients = recipients(t, m)
 		setPrompt(t, m)
 	}
+	rootErr := checkRoot(t, r.env.Project.Root)
+	if rootErr != nil {
+		return nil, rootErr
+	}
 	return t, nil
+}
+
+// checkRoot returns a [*RootCharError] when a member of t has recipients
+// and root has a character of ruleBadChars: the Edit rules that the claude
+// package gives that member hold root.
+func checkRoot(t *Team, root string) error {
+	if !slices.ContainsFunc(t.Members, func(m *Member) bool { return len(m.Recipients) > 0 }) {
+		return nil
+	}
+	if i := strings.IndexAny(root, ruleBadChars); i >= 0 {
+		return &RootCharError{Root: root, Char: rune(root[i])}
+	}
+	return nil
 }
 
 // mergeMembers applies the members of layer l. A null member is removed with
@@ -285,43 +307,44 @@ func checkTeam(ref string, doc map[string]any, members map[string]*memberState) 
 // a hub that is not a member. [*HubError] matches it.
 var ErrHub = errors.New("bad messages hub")
 
-// HubError is the error when the messages key of the team Team has no hub
-// (Hub is empty), or has a hub that is not a member of the team. It matches
-// [ErrHub]. The zero value reports a team with an empty reference and no
-// hub. A *HubError is safe for concurrent reads.
+// HubError is the error when the messages key of a team has no hub (Hub is
+// empty), or has a hub that is not a member of the team. It matches
+// [ErrHub]. The zero value reports an empty file name and no hub. A
+// *HubError is safe for concurrent reads.
 type HubError struct {
-	// Team is the reference of the team.
-	Team string
+	// File names the team file, for example "core:teams/default.yaml".
+	File string
 	// Hub is the hub name that is not a member; empty when messages names
 	// no hub.
 	Hub string
 }
 
-// Error returns "team <ref>: messages: no hub" or "team <ref>: messages:
-// hub <name> is not a member". A nil e returns the text of [ErrHub].
+// Error returns "<file>: messages: no hub" or "<file>: messages: hub <name>
+// is not a member". A nil e returns the text of [ErrHub].
 func (e *HubError) Error() string {
 	if e == nil {
 		return ErrHub.Error()
 	}
 	if e.Hub == "" {
-		return fmt.Sprintf("team %s: messages: no hub", e.Team)
+		return e.File + ": messages: no hub"
 	}
-	return fmt.Sprintf("team %s: messages: hub %s is not a member", e.Team, e.Hub)
+	return fmt.Sprintf("%s: messages: hub %s is not a member", e.File, e.Hub)
 }
 
 // Unwrap returns [ErrHub].
 func (*HubError) Unwrap() error { return ErrHub }
 
 // hub returns the hub of the messages key of doc, or "" when it has none. It
-// returns a [*HubError] when the key has no hub or the hub is not a member.
-func hub(ref string, doc map[string]any, members map[string]*memberState) (string, error) {
+// returns a [*HubError] that names the team file when the key has no hub
+// or the hub is not a member.
+func hub(file string, doc map[string]any, members map[string]*memberState) (string, error) {
 	msgs, ok := doc["messages"].(map[string]any)
 	if !ok {
 		return "", nil
 	}
 	name := asString(msgs["hub"])
 	if _, ok := members[name]; !ok || name == "" {
-		return "", &HubError{Team: ref, Hub: name}
+		return "", &HubError{File: file, Hub: name}
 	}
 	return name, nil
 }

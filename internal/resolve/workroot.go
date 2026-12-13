@@ -15,10 +15,15 @@ import (
 // homeIDHexChars is the number of hex digits of the hash in a home id.
 const homeIDHexChars = 8
 
-// workRootBadChars are the characters that a data folder cannot have: glob
-// characters of a tool rule, the comma that joins --allowed-tools, and the
-// single quote that quotes the paths of the cleanup commands.
-const workRootBadChars = "*?[]\\,'"
+// ruleBadChars are the characters that a path in a tool rule cannot have:
+// the glob characters of a rule and the comma that joins --allowed-tools
+// and --disallowed-tools.
+const ruleBadChars = "*?[]\\,"
+
+// workRootBadChars are the characters that a data folder cannot have:
+// ruleBadChars and the single quote that quotes the paths of the cleanup
+// commands.
+const workRootBadChars = ruleBadChars + "'"
 
 // WorkRoot returns the work root of team: "<dataDir>/work/<home id>/<team>".
 // The home id is the base name of root, "-", and the first 8 hex digits of
@@ -73,3 +78,34 @@ func (e *WorkRootCharError) Error() string {
 
 // Unwrap returns [ErrWorkRootChar].
 func (*WorkRootCharError) Unwrap() error { return ErrWorkRootChar }
+
+// ErrRootChar is the error when the project root has a character that a
+// tool rule cannot hold. [*RootCharError] matches it.
+var ErrRootChar = errors.New("bad character in project root")
+
+// RootCharError is the error when the project root Root has the character
+// Char, and a member of the team has recipients. The Edit rules of such a
+// member hold the project root and the session folder below it, so "*",
+// "?", "[", "]" and "\" change the meaning of the glob, and "," splits the
+// comma-joined --disallowed-tools. A "'" is allowed: no rule gives it a
+// meaning, and the hook command quotes it. It matches [ErrRootChar]. The zero
+// value reports an empty root and the character 0. A *RootCharError is
+// safe for concurrent reads.
+type RootCharError struct {
+	// Root is the project root.
+	Root string
+	// Char is the first bad character of Root.
+	Char rune
+}
+
+// Error returns "project root <root> has the character <char>, which a tool
+// rule cannot hold". A nil e returns the text of [ErrRootChar].
+func (e *RootCharError) Error() string {
+	if e == nil {
+		return ErrRootChar.Error()
+	}
+	return fmt.Sprintf("project root %s has the character %q, which a tool rule cannot hold", e.Root, string(e.Char))
+}
+
+// Unwrap returns [ErrRootChar].
+func (*RootCharError) Unwrap() error { return ErrRootChar }

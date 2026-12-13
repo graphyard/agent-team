@@ -418,8 +418,10 @@ user says so.
   `git -C x push origin status`. Without the deny and without the hook,
   each member has `SendMessage` and `ListAgents` and can send a message to
   any Claude session on the machine (checked with Claude Code 2.1.345). So
-  a member without recipients keeps the deny of `SendMessage`: a member of
-  a team without `messages`, and a hub without other members. Each member
+  the build adds `SendMessage` and `ListAgents` to the deny list of each
+  member without recipients: a member of a team without `messages`, and a
+  hub without other members. It adds them also when a persona deny list,
+  which replaces the list of a lower layer, does not name them. Each member
   keeps the deny of `ListAgents`. The hook does not close the second path
   between members, `hc send` through the `HC_*` variables of the team
   core. A member does not send a refused message by that path. The broker
@@ -440,7 +442,8 @@ user says so.
   `messages`, the build removes `SendMessage` from this list when the lead
   has recipients, as above. A file in `worktrees/` is not covered, so an
   edit there asks the user. Each other edit and each `Bash` command other
-  than the read-only git commands asks the user. Its prompt gives the delegation workflow:
+  than the read-only git commands asks the user. Its prompt gives the
+  delegation workflow:
   1. Create the task folder and the worktrees, and write a brief for each
      member: the goal, the acceptance criteria, the limits and the
      worktrees.
