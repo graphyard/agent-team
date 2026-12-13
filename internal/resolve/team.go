@@ -25,9 +25,6 @@ const defaultTeam = "core:teams/default"
 // keyMembers is the team key that holds the members.
 const keyMembers = "members"
 
-// varPersonaName is the variable of the member name.
-const varPersonaName = "persona.name"
-
 // defaultMachine is the machine of a team that names none.
 const defaultMachine = "local"
 
@@ -113,9 +110,7 @@ type memberState struct {
 // default_team of the project, or "core:teams/default". An unqualified ref
 // is in the project library, and a ref without a slash names a file in
 // teams/. A nil environment, project or library set returns an error that
-// matches [ErrNilArgument]. An Edit allow rule of a member that names its
-// member and also matches a task file of another member returns a
-// [*FileOverlapError] that matches [ErrFileOverlap]. A DataDir with a character that a tool rule
+// matches [ErrNilArgument]. A DataDir with a character that a tool rule
 // cannot hold returns a [*WorkRootCharError] that matches
 // [ErrWorkRootChar]. Errors of a member start with "member <name>:".
 // The result shares no data with e or other results. Safe for concurrent
@@ -205,22 +200,16 @@ func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, e
 		t.WorkRoot = WorkRoot(r.env.DataDir, r.env.Project.Root, t.Name)
 	}
 	t.Herdr = asMap(doc["herdr"])
-	var rules []memberRules
 	for _, name := range slices.Sorted(maps.Keys(members)) {
 		st, ok := members[name]
 		if !ok {
 			continue
 		}
-		m, own, err := r.member(t, name, st, v)
+		m, err := r.member(t, name, st, v)
 		if err != nil {
 			return nil, fmt.Errorf("member %s: %w", name, err)
 		}
 		t.Members = append(t.Members, m)
-		rules = append(rules, memberRules{name: name, rules: own})
-	}
-	_, overlap := checkOverlap(r.env.HomeDir, t.WorkRoot, rules)
-	if overlap != nil {
-		return nil, overlap
 	}
 	return t, nil
 }
@@ -268,16 +257,15 @@ func checkTeam(ref string, doc map[string]any, members map[string]*memberState) 
 	return nil
 }
 
-// member resolves one member of t. It also returns the allow rules that name
-// the member.
-func (r *resolver) member(t *Team, name string, st *memberState, v Vars) (*Member, []string, error) {
+// member resolves one member of t.
+func (r *resolver) member(t *Team, name string, st *memberState, v Vars) (*Member, error) {
 	ref, err := parseRef(st.persona, st.lib, "personas")
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	p, err := r.persona(ref, st.persona, nil)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	m := &Member{Name: name, PersonaRef: ref.String(), Sources: slices.Clone(p.sources)}
 	doc := p.doc
@@ -290,7 +278,7 @@ func (r *resolver) member(t *Team, name string, st *memberState, v Vars) (*Membe
 		var frags []Source
 		doc, frags, err = r.apply(doc, with, f)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		m.Sources = append(m.Sources, frags...)
 	}
@@ -299,7 +287,7 @@ func (r *resolver) member(t *Team, name string, st *memberState, v Vars) (*Membe
 		"session.dir":    v.SessionDir,
 		"team.name":      t.Name,
 		"team.state_dir": filepath.Join(r.env.Project.Dir, project.StateDir, t.Name),
-		varPersonaName:   name,
+		"persona.name":   name,
 		"repo.path":      r.env.Project.Root,
 		"machine":        t.Machine,
 	}
@@ -314,22 +302,22 @@ func (r *resolver) member(t *Team, name string, st *memberState, v Vars) (*Membe
 	if w := asString(doc["workdir"]); w != "" {
 		m.Workdir, err = renderString(vs, w)
 		if err != nil {
-			return nil, nil, fmt.Errorf("workdir: %w", err)
+			return nil, fmt.Errorf("workdir: %w", err)
 		}
 	}
 	vals["member.workdir"] = m.Workdir
 	rendered, err := renderValue(vs, doc)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	m.Persona = asMap(rendered)
 	err = schema.Validate(schema.Persona, m.PersonaRef, m.Persona)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	err = r.finish(m, vs)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	m.Sources = dedupe(m.Sources)
 	for name := range vs.used {
@@ -338,7 +326,7 @@ func (r *resolver) member(t *Team, name string, st *memberState, v Vars) (*Membe
 		}
 	}
 	slices.Sort(m.ToolSources)
-	return m, ownRules(vs.re, doc, m.Persona), nil
+	return m, nil
 }
 
 // finish renders the prompt of m, resolves its capabilities and checks its
