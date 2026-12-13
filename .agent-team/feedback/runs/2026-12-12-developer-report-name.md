@@ -102,8 +102,9 @@ Not available: the notes were in `verdict-1.md`, `verdict-2.md` and
 
 This lead is not a member of the task under study. Its notes are about
 this run record, and no steward runs after a `-process` task (design
-section 6.1), so they are quoted here as written, from
-`log.md:34-73` of the `-process` task folder:
+section 6.1), so they are quoted here as written. They are the first four
+notes of the section "Process notes" of `log.md` of the `-process` task
+folder, as the lead wrote them before the batch of questions:
 
 > - **Observation:** The persona of the process steward has no permission for
 >   `git add` or `git commit`, but its prompt and its brief tell it to commit.
@@ -182,7 +183,8 @@ section 6.1), so they are quoted here as written, from
 - **Observation:** No steward runs after a `-process` task, so the process
   notes of its lead and of its steward reach no run record.
   - **Evidence:** `docs/80-development/50-process-feedback.md:153-156`. The
-    lead of this `-process` task wrote 4 notes in its `log.md:32-73`.
+    lead of this `-process` task wrote 4 notes in the section "Process
+    notes" of its `log.md` before the batch of questions.
   - **Suggested change:** Register row `I-17`: the steward quotes the notes
     of the lead of its own `-process` task in section 3, as this record
     does.
@@ -331,9 +333,11 @@ For each row with at least two runs that count:
 Added after the decisions of the user.
 
 The user approved each recommendation of this record, and routed `I-15`
-and `I-16` to `project`. The user gave no decision on `I-8` and `I-10`.
-For them this record made no recommendation of a choice, so they stay
-`proposed`.
+and `I-16` to `project`. This record made no recommendation of a choice
+for `I-8` and `I-10`, so the user decided them in a second step, on the
+same day: `I-8` declined, `I-10` in trial. After the light check of the
+lead, the user confirmed each decision of this section (2026-12-13,
+`log.md` of the `-process` task).
 
 | Item | Decision | Date | Action |
 |---|---|---|---|
@@ -341,7 +345,7 @@ For them this record made no recommendation of a choice, so they stay
 | I-2 | continue the trial | 2026-12-13 | none |
 | I-3 | continue the trial | 2026-12-13 | none |
 | I-8 | declined for now: no measure of the cost of `/simplify` | 2026-12-13 | row set to `retired`. No files changed. |
-| I-10 | approved, trial: keep the probes in `probes-<member>/`, and add a cleanup step that removes the folder with `find` from a literal base directory | 2026-12-13 | `personas/lead-trial.yaml` rule 8, "Probe folders". The "Why it waits" text of the backlog row "Backport `I-1`: ..." now states the decision. Ruling: `find -delete` on a literal absolute path does not break rule 1 of the operating rules, which forbids it on an interpolated path. |
+| I-10 | approved, trial: keep the probes in `probes-<member>/`, and add a cleanup step that removes the folder with `find` from a literal base directory | 2026-12-13 | `personas/lead-trial.yaml` rule 8, "Probe folders". The "Why it waits" text of the backlog row "Backport `I-1`: ..." now states the decision. Decision of the user, 2026-12-13: the approval of the `I-10` trial counts as the "ask" of rule 1 of the operating rules for the `find -delete` step, only for a `probes-<member>/` folder that passed the checks of steps a and b. Rule 8 says so. |
 | I-13 | approved, trial | 2026-12-13 | `personas/lead-trial.yaml` rule 8: copy the Markdown files of `probes-*/`, then the archive check |
 | I-14 | approved, trial | 2026-12-13 | `personas/process-steward.yaml`: allow `Bash(git add:*)` and `Bash(git commit:*)` |
 | I-15 | approved, trial, routed to `project` | 2026-12-13 | new `fragments/cd-in-sequence.md` and `personas/claude-cd-in-sequence.yaml` (a patch of `core:personas/claude`). `agent-team explain` shows the text once in the prompt of each of the 5 members. |
@@ -350,5 +354,6 @@ For them this record made no recommendation of a choice, so they stay
 | I-18 | approved, trial | 2026-12-13 | `personas/lead-trial.yaml` new rule 15, not rule 7 as section 5 says, so that the row stays apart from `I-3` |
 | I-19 | approved, trial | 2026-12-13 | `personas/lead-trial.yaml` new rule 16, and the allow rule `Bash(date:*)` so that the lead can read the time |
 | I-20 | new, from the user after the batch: core candidate | 2026-12-13 | backlog row "Add a guard for the folder of each git command of a member" (a `PreToolUse` hook), and register row `I-20` |
-| V3-1 | the user asked to add the deferred row | 2026-12-13 | backlog row "Make `TestMembersNameOwnTaskFiles` find a probes folder name ...", with the text of the archived `log.md:316-321` |
+| I-21 | new, from the user after the light check: core candidate | 2026-12-13 | backlog row "Add a guard against the destructive commands of operating rule 1 on a built path", and register row `I-21` |
+| V3-1 | the user asked to add the deferred row | 2026-12-13 | backlog row "Make `TestMembersNameOwnTaskFiles` find a probes folder name ...", with the text of the archived `log.md:316-321`. The row names the variable `taskFile` in place of the lines `24-25`, which were off by one (light check LC1-2). |
 | V3-2 | the user asked to add the deferred row | 2026-12-13 | backlog row "Section 9 of `docs/80-development/50-process-feedback.md` names both checks ...", with the text of the archived `log.md:322-328`. "rule 14" became "rule 13", because `a6c97e1` renumbered the light check. |
