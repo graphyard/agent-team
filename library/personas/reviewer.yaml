@@ -16,6 +16,7 @@ tools:
     - Agent
     - SendMessage
     - ListAgents
+    - "Bash(git * --output*)"
 prompt: |
   You review the work of the other members. Report each defect with a reason and a fix.
   Write your findings in `review-{{persona.name}}.md` in the task folder. Do not change the files in a worktree.

@@ -49,6 +49,7 @@
           "deny": [
             "SendMessage",
             "ListAgents",
+            "Bash(git * --output*)",
             "Edit(**/.git)",
             "Edit(**/.git/**)",
             "Edit(~/.gitconfig)",
@@ -81,6 +82,7 @@
             "mcp__codegraph__codegraph_explore"
           ],
           "deny": [
+            "Bash(git * --output*)",
             "Edit(**/.git)",
             "Edit(**/.git/**)",
             "Edit(/$ROOT/.agent-team/sessions/golden/**)",
@@ -130,13 +132,13 @@
           "library": "core",
           "path": "personas/claude.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:504db00cd1cd9ce9f3c1754264921d076a7db494baad9cc4ae0dc5898147080a"
+          "content_hash": "sha256:caad500cd42a3afdc29e86f2e249cfcb3f1d17ebdb7659d84536ca3eebb0bf99"
         },
         {
           "library": "core",
           "path": "personas/developer.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:459cbdbd68f9112a3dceb3927cfd7591f570468c03fe1c10efadf3b30fa4b526"
+          "content_hash": "sha256:769fdb78a5f711e55f9719825e742c5f89328b1307e0a0b3f155dc3854a5e8e8"
         },
         {
           "library": "core",
@@ -237,6 +239,7 @@
             "Agent",
             "SendMessage",
             "ListAgents",
+            "Bash(git * --output*)",
             "Edit(/$WORK/**/CLAUDE.md)",
             "Edit(/$WORK/**/CLAUDE.local.md)"
           ]
@@ -266,6 +269,7 @@
           ],
           "deny": [
             "Agent",
+            "Bash(git * --output*)",
             "Edit(/$ROOT/.agent-team/sessions/golden/**)",
             "Edit(/$ROOT/.claude/settings.json)",
             "Edit(/$ROOT/.claude/settings.local.json)",
@@ -313,13 +317,13 @@
           "library": "core",
           "path": "personas/claude.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:504db00cd1cd9ce9f3c1754264921d076a7db494baad9cc4ae0dc5898147080a"
+          "content_hash": "sha256:caad500cd42a3afdc29e86f2e249cfcb3f1d17ebdb7659d84536ca3eebb0bf99"
         },
         {
           "library": "core",
           "path": "personas/lead.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:c33b4edc7dff0b88f4a63b4d5e52f40e48b95fb5d575321e5d25592f5aceed6f"
+          "content_hash": "sha256:4acd9063649a6c1c6cfa7c2c2929778902526c1a33c70c2346497abcac974894"
         },
         {
           "library": "core",
@@ -413,7 +417,8 @@
           "deny": [
             "Agent",
             "SendMessage",
-            "ListAgents"
+            "ListAgents",
+            "Bash(git * --output*)"
           ]
         },
         "workdir": "$ROOT"
@@ -441,6 +446,7 @@
           ],
           "deny": [
             "Agent",
+            "Bash(git * --output*)",
             "Edit(/$ROOT/.agent-team/sessions/golden/**)",
             "Edit(/$ROOT/.claude/settings.json)",
             "Edit(/$ROOT/.claude/settings.local.json)",
@@ -486,13 +492,13 @@
           "library": "core",
           "path": "personas/claude.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:504db00cd1cd9ce9f3c1754264921d076a7db494baad9cc4ae0dc5898147080a"
+          "content_hash": "sha256:caad500cd42a3afdc29e86f2e249cfcb3f1d17ebdb7659d84536ca3eebb0bf99"
         },
         {
           "library": "core",
           "path": "personas/reviewer.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:a47fba3b368665ed05a0e592bc89042a897e3f8b45669152e2f1ca48bccc3860"
+          "content_hash": "sha256:9aab7c6c501affb4f9506aa2575496d06b6b33c086a7efeaac104336ee8d3d9c"
         },
         {
           "library": "core",

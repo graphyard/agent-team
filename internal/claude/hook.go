@@ -38,10 +38,10 @@ if allowed():
 print(json.dumps({"hookSpecificOutput": decision}))
 `
 
-// hookScript returns the send-message hook of the session member: a
-// python3 script that allows SendMessage only to a name of recipients. Its
-// deny reason is "<member> can send messages only to <recipients>", with
-// the names joined by ", " in the order of recipients. Callers pass
+// hookScript returns the send-message hook of the member with the session
+// name member: a python3 script that allows SendMessage only to a name of
+// recipients. Its deny reason is "<member> can send messages only to
+// <recipients>", with the names joined by ", " in the order of recipients. Callers pass
 // recipients sorted, as resolve.Member.Recipients is.
 func hookScript(member string, recipients []string) []byte {
 	//nolint:errcheck,errchkjson // a list of strings and a string always encode.

@@ -25,7 +25,10 @@ The work has three projects. Each project is a slice of the
    team. Each session gets a known, reviewable configuration. The design is in
    [Configuration generator](20-config-generator.md).
 2. **Orchestrator and message broker.** Starts the session, starts the
-   personas, and enforces the communication rules.
+   personas, and closes the second path between members through `hc`. The
+   rules of who can send a message to whom are a hook that the
+   configuration generator writes and Claude Code enforces
+   ([Messages between members](35-member-messages.md)).
 3. **Personas and workflows.** The personas, teams and workflows that the
    core library ships, added a step at a time.
 

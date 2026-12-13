@@ -17,6 +17,7 @@ tools:
     - Agent
     - SendMessage
     - ListAgents
+    - "Bash(git * --output*)"
     - "Edit(/{{team.work_dir}}/**/CLAUDE.md)"
     - "Edit(/{{team.work_dir}}/**/CLAUDE.local.md)"
 prompt: |

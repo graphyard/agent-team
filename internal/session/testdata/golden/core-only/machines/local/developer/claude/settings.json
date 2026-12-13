@@ -41,6 +41,7 @@
     ],
     "defaultMode": "manual",
     "deny": [
+      "Bash(git * --output*)",
       "Edit(**/.git)",
       "Edit(**/.git/**)",
       "Edit(/$ROOT/.agent-team/sessions/golden/**)",
