@@ -106,8 +106,12 @@ only when the user asks.
   branches, so `git rev-parse task/<task id>` and `git log` of a task
   branch work in the main checkout. The lead runs `cd '<worktree>'` only
   for a command that must run in the worktree, such as `git status`. It
-  runs `cd '<main checkout>'` again before it removes the worktree, and
-  before it works in another repository.
+  runs `cd '<main checkout>'` again before it removes the worktree.
+- In a repository other than the home repository, the lead does not `cd`,
+  because that folder is outside the folders of the lead. It writes
+  `git -C '<folder>'` in place of `git`, where `<folder>` is the main
+  checkout or the worktree that the step names. Each such command asks
+  the user.
 
 ### Repository rules
 
@@ -191,12 +195,13 @@ steps 1 to 4 in each repository of the task. Then do step 5 one time.
    prints commits, stop and ask the user, unless the user said to drop
    them.
 2. Delete the task branch. In the worktree, run
-   `git switch --detach <remote>/<default branch>`. Then run
-   `cd '<main checkout>'`, and `git branch -d task/<task id>`. `-d` refuses a branch
+   `git switch --detach <remote>/<default branch>`, then
+   `git branch -d task/<task id>`. `-d` refuses a branch
    that is not merged. If git refuses, stop and ask the user. If the user
    said to drop the commits, ask the user to delete the branch.
    Never use `git branch -D`.
-3. In the main checkout, run `git worktree remove '<worktree>'`. The
+3. Run `cd '<main checkout>'`. Then run
+   `git worktree remove '<worktree>'`. The
    `.codegraph/` index is an ignored file, so it does not stop the
    removal. Do not stop a process that you did not start. If the removal
    fails, ask the user.

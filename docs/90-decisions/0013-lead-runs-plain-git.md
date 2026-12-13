@@ -12,27 +12,38 @@ the other members do.
 - The lead starts in the main checkout of the home repository and runs
   the git commands of the main checkout there: `git fetch`,
   `git worktree add`, `git rev-parse task/<task id>`, `git log` of a task
-  branch, `git push`, `git branch -d`, `git worktree remove`,
-  `git worktree prune` and `git worktree list`. The worktrees of a
-  repository share its branches, so these commands need no worktree.
-- For a command that must run in a worktree, such as `git status` or
-  `git switch --detach`, the lead runs `cd '<worktree>'` as a command of
-  its own, then git. It runs `cd '<main checkout>'` again before it
-  removes the worktree, because a shell whose folder is removed fails its
-  next command.
-- For another repository, the lead runs `cd '<main checkout>'` of that
-  repository first.
-- No member prompt tells a member to run git with `-C`. The test
-  `TestMembersRunPlainGit` in `internal/resolve` checks each prompt of the
-  core personas and of the project layer of this repository.
+  branch, `git push`, `git worktree remove`, `git worktree prune` and
+  `git worktree list`. The worktrees of a repository share its branches,
+  so these commands need no worktree.
+- For a command that must run in a worktree, the lead runs
+  `cd '<worktree>'` as a command of its own, then git: `git status`, and
+  at cleanup `git switch --detach <remote>/<default branch>` and then
+  `git branch -d task/<task id>`. After the detach, `-d` checks the merge
+  against `<remote>/<default branch>`; in the main checkout it would check
+  against the local default branch, which the lead does not update, and
+  refuse each landed branch. The lead runs `cd '<main checkout>'` again
+  before it removes the worktree, because a shell whose folder is removed
+  fails its next command.
+- In a repository other than the home repository, the lead does not `cd`
+  and runs `git -C '<folder>'`, where `<folder>` is the main checkout or
+  the worktree of that repository. Each such command asks the user (owner
+  decision of 2026-12-13). The folders of another repository are outside
+  the folders of the lead. If the shell does not keep a `cd` to such a
+  folder, plain git runs in the home repository, where the branch
+  `task/<task id>` exists too, and gives no error.
+- No member prompt tells a member to run git with `-C`, other than the
+  rule for another repository. The test `TestMembersRunPlainGit` in
+  `internal/resolve` checks each prompt of the core personas and of the
+  project layer of this repository.
 
 Where ADR 0010 says that the lead uses `git -C '<folder>'` in each git
-command, read this decision.
+command, read this decision: the lead does so only in a repository other
+than the home repository.
 
 ## Rejected alternatives
 
 - Keep `git -C` and accept a question for each git command of the lead
-  (ADR 0010). In the `manual` mode, the lead then asks the user before
+  (ADR 0010), also in the home repository. In the `manual` mode, the lead then asks the user before
   each read-only check, also before it lists the worktrees at the start of
   a task (dogfood run, 2026-12-13).
 - Allow rules with a wildcard, such as `Bash(git -C * status)`. Claude
