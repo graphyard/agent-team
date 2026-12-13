@@ -120,12 +120,20 @@ The owner decided these questions later on 2026-12-11:
   runs `git branch -d` there, so `-d` checks the merge against the remote
   branch and not against the local default branch (section 6.2).
 - **Land only the reviewed commit.** Before it lands a task, the lead
-  checks that `git rev-parse task/<task id>` prints the last commit that
-  review, `review-<member>.md`, names as reviewed. If not, it gives a
-  reviewer a new brief first. The reviewer writes the full commit id of the
-  tip that it reviewed.
+  checks that a review names the commit of
+  `git rev-parse task/<task id>` as reviewed. If not, it gives a reviewer a
+  new brief first. The reviewer writes the full commit id of the tip that
+  it reviewed.
 
 [ADR 0010](90-decisions/0010-team-workflow.md) records these decisions.
+
+The owner decided on 2026-12-12 which review counts for the landing check
+([ADR 0012](90-decisions/0012-review-files-by-member.md)). A review whose
+scope is the whole task branch must name the tip of the branch as reviewed,
+and no review may have an open defect. A review of a slice, or another
+partial review, does not count for the tip. So that the lead can apply the
+rule, each review round states its scope next to the commit id: the whole
+task branch, or which commits or finding IDs.
 
 ## 4. The home project
 
@@ -259,10 +267,11 @@ provider-neutral.
   else stop and report.
 - **Push and merge.** A member commits when its brief says so. A member
   other than the lead never pushes. The lead lands a task only when the
-  user asks: in each repo, it checks that
-  `git -C '<worktree>' rev-parse task/<task id>` prints the last commit
-  that a review, `review-<member>.md`, names as reviewed (else a new review
-  brief first), then
+  user asks: in each repo, it checks that a review of the whole task
+  branch names the commit of
+  `git -C '<worktree>' rev-parse task/<task id>` as reviewed and that no
+  review has an open defect (else a new review brief first, section 3),
+  then
   runs `git -C '<worktree>' fetch`, then
   `git -C '<worktree>' push <remote> task/<task id>:<default branch>`, a
   fast-forward only. If the push is refused, the lead asks the user and
@@ -275,8 +284,9 @@ provider-neutral.
   local default branch as the base, because that branch can be behind its
   remote and then the diff shows commits of other work. It writes the
   commits it reviewed in `review-<member>.md`, with the full commit id of
-  the tip
-  that it reviewed (`git rev-parse task/<task id>`). It does not commit.
+  the tip that it reviewed (`git rev-parse task/<task id>`) and, next to
+  it, the scope of the round: the whole task branch, or which commits or
+  finding IDs. It does not commit.
 - **Cleanup.** Cleanup is a step of each task, not a later job. See
   section 6.2.
 - **Repo rules first.** The rules of a repo win over this fragment, for
@@ -425,9 +435,9 @@ user says so.
   3. Check each report against its brief. Give a new brief until
      no review has an open defect.
   4. Report to the user, and land the work only when the user asks. First
-     check that `git -C '<worktree>' rev-parse task/<task id>` prints the
-     last commit that a review names as reviewed; if not, send a new review
-     brief. Then
+     check that a review of the whole task branch names the commit of
+     `git -C '<worktree>' rev-parse task/<task id>` as reviewed, and that no
+     review has an open defect; if not, send a new review brief. Then
      push `task/<task id>` to `<default branch>` of the remote (section 6).
      Do not merge or fast-forward in the main checkout.
   5. Clean up the task (section 6.2).
