@@ -39,10 +39,10 @@ to whom. The design is in [Messages between members](../35-member-messages.md).
   hook or the settings of any member. It also adds an `Edit` rule for
   `.claude/settings.json` and `.claude/settings.local.json` in the project
   root and in each worktree of the work root, so that the member cannot
-  turn off the hook with `disableAllHooks`. A project root with a
-  character that changes these rules (`*`, `?`, `[`, `]`, `\`, `,`) is
-  then an error (`ErrRootChar`, `*RootCharError`). The persona files do
-  not change.
+  turn off the hook with `disableAllHooks`. A project root with a glob
+  character that changes these rules (`*`, `?`, `[`, `]`, `\`) is then an
+  error (`ErrRootChar`, `*RootCharError`). A comma stays allowed: inside
+  `Edit(...)` it does not split the rule. The persona files do not change.
 - The build adds `SendMessage` and `ListAgents` to the deny list of each
   member without recipients, also when its persona deny list does not
   name them.

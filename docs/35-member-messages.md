@@ -160,8 +160,9 @@ messages:
   The build adds `SendMessage` and `ListAgents` to the deny list of each
   member (section 7).
 - The hub must be a member of the team. A name that is not a member is an
-  error of the build that names the team file and the name, for example
-  `project:teams/t.yaml: messages: hub nobody is not a member`.
+  error of the build that names the name and the file that last set
+  `messages` (the team file, a project patch or the session file), for
+  example `project:teams/t.yaml: messages: hub nobody is not a member`.
 - The core team `default` sets `messages: {hub: lead}`.
 - `messages` merges like other team keys. A higher layer can change the
   hub, or turn messages off with `messages: null`.
@@ -215,11 +216,12 @@ For each member of a team with `messages`, the build writes:
   turn off the hook with a built-in edit tool (owner decision of
   2026-12-13).
 - A project root with a character that a rule cannot hold, `*`, `?`, `[`,
-  `]`, `\` or `,`, is an error of `build`, `validate` and `explain`
-  (`ErrRootChar`, `*RootCharError`) when a member has recipients. The glob
-  characters change the meaning of the `Edit` rules, and a comma splits
-  `--disallowed-tools`. The work root cannot hold them either
-  ([team workflow](30-team-workflow.md)).
+  `]` or `\`, is an error of `build`, `validate` and `explain`
+  (`ErrRootChar`, `*RootCharError`) when a member has recipients. These
+  glob characters change the meaning of the `Edit` rules. The work root
+  cannot hold them either ([team workflow](30-team-workflow.md)). A comma
+  is allowed: inside `Edit(...)` it stays one rule, in `--disallowed-tools`
+  and in `settings.json` (checked with Claude Code 2.1.346).
 
 A member without recipients gets no hook and no inbound setting, and the
 build adds `SendMessage` and `ListAgents` to its deny list. This holds for
