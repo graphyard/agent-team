@@ -1,0 +1,5 @@
+# Each member of the team of this project runs in the auto permission mode
+# (owner decision of 2026-12-13). Auto mode enforces the deny rules of each
+# persona, not its allow rules.
+patches: core:personas/claude
+permission_mode: auto
