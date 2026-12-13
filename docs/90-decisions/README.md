@@ -20,6 +20,7 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0008 | Provider-neutral base persona | [ADR 0008](0008-provider-neutral-base-persona.md) | Accepted; amended by [ADR 0010](0010-team-workflow.md) |
 | 0010 | Team workflow | [ADR 0010](0010-team-workflow.md) | Accepted; amended by [ADR 0012](0012-review-files-by-member.md), [ADR 0013](0013-lead-runs-plain-git.md), [ADR 0014](0014-member-messages.md) |
 | 0011 | agent-team writes `.agent-team/.gitignore` | [ADR 0011](0011-generated-gitignore.md) | Accepted |
-| 0012 | Review and verdict files by member | [ADR 0012](0012-review-files-by-member.md) | Accepted; amended on 2026-12-13 ([`brief-<member>-fix-<n>.md`](0012-review-files-by-member.md#amendment-2026-12-13); known limit: no member name that ends in `-fix-` and digits) |
+| 0012 | Review and verdict files by member | [ADR 0012](0012-review-files-by-member.md) | Accepted; amended by [ADR 0015](0015-brief-file-per-fix-round.md) |
 | 0013 | The lead runs plain git | [ADR 0013](0013-lead-runs-plain-git.md) | Accepted |
 | 0014 | Messages between members | [ADR 0014](0014-member-messages.md) | Accepted |
+| 0015 | A brief file for each fix round | [ADR 0015](0015-brief-file-per-fix-round.md) | Accepted |
