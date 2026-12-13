@@ -388,8 +388,7 @@ Note 21 is the new row `I-53` (section 5).
 
 Note 22 of the same section, as the lead wrote it after its check of Fix
 round 13. Cutoff (rule `I-24`): the section as it stood at the start of
-Fix round 14, with 22 notes. Notes that the lead writes in this `log.md`
-later are only in the archive of the `-process` task.
+Fix round 14, with 22 notes.
 
 > - **Observation:** After the steward lost `make mdlint` (V2-1), the first
 >   lint of its commit is the lead's check, so a lint error now costs a
@@ -403,6 +402,26 @@ later are only in the archive of the `-process` task.
 >   - **Destination:** project
 
 Note 22 is the new row `I-55` (section 5).
+
+Note 23 of the same section, as the lead wrote it after verdict 4.
+Cutoff (rule `I-24`): the section as it stood at the start of Fix round
+15, with 23 notes. Notes that the lead writes in this `log.md` later are
+only in the archive of the `-process` task.
+
+> - **Observation:** The user decided that the member-messages branch
+>   lands first and this branch rebases after it. I did not see until verdict
+>   4 that a rebase changes the tip, so the merge verdict of rule 7 no longer
+>   names it. The order decision now costs a verdict, or a new ruling.
+>   - **Evidence:** this log, entry of the ADR 0015 decision ("Landing order:
+>     the member-messages branch first, then this branch rebased"); lead rule
+>     7 ("check that `git rev-parse task/<task id>` prints the commit that
+>     this verdict names").
+>   - **Suggested change:** When the lead offers a landing order that rebases
+>     a branch, it says in the same question that the rebase needs a new
+>     verdict (rule 7), or it proposes to land the branch that is ready first.
+>   - **Destination:** project
+
+Note 23 is the new row `I-56` (section 5).
 
 ### developer (of the task 2026-12-12-developer-report-name-process)
 
@@ -762,11 +781,11 @@ Rows for these notes:
 This adversarial reviewer is not a member of the task under study. It
 gave verdict 1 on the `-process` branch, on the tip `aab81a6`, verdict
 2, on the tip `1d9e692`, and verdict 3, on the tip `1012a8a`: no merge
-each time. Its notes are quoted here as records (register rows `I-17`
-and `I-28`), as it wrote them in the section "Process notes" of each
-verdict file of the `-process` task folder. Cutoff (rule `I-24`): the
-verdict files as they stood at the start of Fix round 13, with verdicts
-1 to 3.
+each time. It gave verdict 4 on the tip `d929901`: merge. Its notes are
+quoted here as records (register rows `I-17` and `I-28`), as it wrote
+them in the section "Process notes" of each verdict file of the
+`-process` task folder. Cutoff (rule `I-24`): the verdict files as they
+stood at the start of Fix round 15, with verdicts 1 to 4.
 
 Verdict 1, from `verdict-1-adversarial-reviewer.md`:
 
@@ -938,6 +957,76 @@ Rows for these notes:
 - the `cd` slip and the reset of the shell: `I-15` and `I-33`;
 - how to run `make test` in a fresh tree: `I-43`, widened to hold it;
 - no prompt or refused tool: no suggestion.
+
+Verdict 4, from `verdict-4-adversarial-reviewer.md`:
+
+> - **Observation:** My round file does not name the brief that it builds
+>   on, as rule 17 asks. Its title is "Brief: adversarial-reviewer,
+>   verdict 4", but the file is `brief-adversarial-reviewer-fix-3.md`.
+>   - **Evidence:** `brief-adversarial-reviewer-fix-3.md:1-12`;
+>     `lead-trial.yaml:220-226` ("Each round file names the brief that it
+>     builds on"). *Inference:* the lead may run a build from before rule 17
+>     (design section 4: a change reaches a member only after a new build).
+>   - **Suggested change:** At the start of a task, the lead writes in
+>     `log.md` which trial rules its build has (with `I-19`).
+>   - **Destination:** project
+> - **Observation:** The brief says "Do not change ... ignored files such as
+>   ... `coverage.out`" and "Run `make test` only as `CI=1 make test`". But
+>   `make test` always writes `coverage.out` (`Makefile:69`). I ran all
+>   checks in a `git archive` copy.
+>   - **Evidence:** brief:184-189; `Makefile:69`.
+>   - **Suggested change:** The verdict brief says: run `make test` only in
+>     a scratch copy, with copies of `bin/` and `node_modules/` (`I-43`).
+>   - **Destination:** project
+> - **Observation:** P2-1 should have been found in the fix round of V2-1,
+>   or the review after it. That round moved `make mdlint` to the lead
+>   because of a `.markdownlint.cjs`, but checked only committed paths.
+>   - **Evidence:** `50-process-feedback.md:230-237`, `:251-256`; F12.
+>   - **Suggested change:** When a fix moves a command to a check of the
+>     lead, the writer lists each input of the command (also untracked
+>     files) and checks that the lead's check covers it (`I-40`).
+>   - **Destination:** project
+> - **Observation:** P2-2 should have been found by the writer of the table
+>   of task files (`I-36`), against a real report of the task.
+>   - **Evidence:** F17.
+>   - **Suggested change:** `I-35` (probe rules on a real task folder) also
+>     covers a table of task files.
+>   - **Destination:** project
+> - **Observation:** My slips. Each `cd` into the scratchpad reset the shell
+>   to the main checkout (`I-33`). One read-only `git -C` command ran
+>   against the worktree, against the git workflow rule. I ran `rm -f` on
+>   two scratchpad files by a variable path, not a literal one, as operating
+>   rule 1 asks.
+>   - **Evidence:** the tool results "Shell cwd was reset"; my commands
+>     `git -C "$W" config --get core.hooksPath` and `rm -f "$M"`.
+>   - **Suggested change:** Use `( cd ... )` and literal paths in probes
+>     (`I-33`).
+>   - **Destination:** project
+> - **Observation:** The I-10 fixture in `probes-adversarial-reviewer/verdict-4/fx/`
+>   has links on purpose: `task/probes-link`, `task/probes-m/sub/linkdir` and
+>   `task/probes-m/linkfile.md`. Each points inside `fx/`. The lead's
+>   cleanup of this folder meets them.
+>   - **Evidence:** `i10-probe.out`.
+>   - **Suggested change:** None. Rule 8 steps a to d handle links (F7).
+>   - **Destination:** project
+> - No permission prompt, refused tool or open dialog stopped me.
+
+Rows for these notes:
+
+- the lead writes in `log.md` which trial rules its build has: the new
+  row `I-57`, next to the trial `I-19`. The round file that names no
+  earlier brief is a case for `I-23`, not a run, because the `-process`
+  task has no run record;
+- run `make test` only in a scratch copy when the brief bars changes to
+  ignored files: `I-43`, widened to hold it;
+- list each input of a command that a fix moves to a check of the lead,
+  untracked files too: `I-40`, widened to hold it;
+- probe a table of task files on a real task folder: `I-35`, widened to
+  hold it;
+- the `cd` reset, the `git -C` command and the `rm -f` by a variable
+  path: cases for `I-15` and `I-33`;
+- the links of the fixture, and no prompt or refused tool: no
+  suggestion.
 
 ### process-steward
 
@@ -1235,6 +1324,39 @@ Rows for these notes:
     `report-process-steward.md`, "Fix round 14".
   - **Suggested change:** Register row `I-55`.
   - **Destination:** project
+- **Observation:** In Fix round 15, the rebase stopped twice in the
+  backlog page, not once. The second stop was at `d9d2996`, which changes
+  the row "Backport `I-1`" that the earlier commit `1867eee` of the branch
+  adds. So one side of the conflict held the old text of that branch row
+  after the rows of the base. The test merge of the lead compares only
+  the two tips, so it did not show this stop.
+  - **Evidence:** `report-process-steward.md`, "Fix round 15 (rebase)":
+    the conflict at `d9d2996`, and the check that its HEAD-side row is
+    the row of `d9d2996^`.
+  - **Suggested change:** Register row `I-58`.
+  - **Destination:** project
+- **Observation:** The base of the rebase changed facts that the design
+  page of the process feedback and the register state, and it changed
+  neither of them. For example, `claude-auto.yaml` now runs each member
+  in auto mode, but design section 4 says that the layer has no patch
+  that sets auto mode. The steward persona now denies
+  `Bash(git * --output*)`, but design section 6.3 calls `--output` an
+  open gap.
+  - **Evidence:** `report-process-steward.md`, "Fix round 15 (rebase)",
+    the overlap report.
+  - **Suggested change:** Register row `I-59`.
+  - **Destination:** project
+- **Observation:** `go run ./cmd/agent-team explain --member
+  process-steward` in my worktree printed a work folder with the ID
+  `agent-team-dogfood-180be4be`. The team runs in
+  `agent-team-dogfood-ae45a8b5`. So in a worktree, `explain` does not show
+  the rules of the running member.
+  - **Evidence:** the `add_dirs` line and the `Edit(//...)` rules of that
+    output, in Fix round 15.
+  - **Suggested change:** Register row `I-60`.
+  - **Destination:** unsure
+- No permission prompt, refused tool or open dialog stopped me in Fix
+  round 15. `git rebase` and `git rebase --continue` ran with no question.
 
 ## 4. Analysis
 
@@ -1294,15 +1416,15 @@ Rows for these notes:
 | I-32 | `agent-team explain` in a worktree prints the work folder of the worktree path, not of the team that runs. Either the reviewer briefs say so, or `explain` takes the path of the main checkout. | unsure | reviewer of the `-process` task, note 1 (destination `unsure`) | The user decides. A brief text is `project`. A change of `explain` is `core`: a missing feature of the framework. One case. |
 | I-33 | Add to the `I-15` fragment: a `cd` outside the working folders resets the shell to the start folder. Run a probe in another folder with `( cd ... )` or absolute paths, and check the folder again before git. | project | reviewer of the `-process` task, note 2; process-steward, the note of Fix round 6 | Approve as a trial. Two members hit it in this task. |
 | I-34 | A review brief of a run record names each folder that the quotes come from. | project | reviewer of the `-process` task, note 4 | Approve as a trial. One case: the reviewer found the sources from the run record. |
-| I-35 | When a persona rule runs a destructive command, the member that writes the rule probes each check of the rule and quotes the output in its report. When a rule or a doc states what a command writes or runs, the writer runs it with `make -n` (or the like) in a fresh `git archive` tree and quotes the output. The writer and the review rounds probe each cleanup or archive rule on a fixture with the real layout of a task folder, subfolders and links included (widened in Fix round 13, verdict 3 note 1). | project | reviewer of the `-process` task, note 5; adversarial reviewer of the `-process` task, note 3 (widens the row) | Approve as a trial. R1-2 (P1) was in such a rule, and no test or light check could find it. This round has the first probes (`report-process-steward.md`, "Fix round 6"). Verdict 1 found P1-1 the same way: a dry run in a fresh tree showed the build and `npm ci`. |
+| I-35 | When a persona rule runs a destructive command, the member that writes the rule probes each check of the rule and quotes the output in its report. When a rule or a doc states what a command writes or runs, the writer runs it with `make -n` (or the like) in a fresh `git archive` tree and quotes the output. The writer and the review rounds probe each cleanup or archive rule on a fixture with the real layout of a task folder, subfolders and links included (widened in Fix round 13, verdict 3 note 1). The same holds for a table of task files: the writer checks it against a real task folder (widened in Fix round 15, verdict 4 note 4). | project | reviewer of the `-process` task, note 5; adversarial reviewer of the `-process` task, note 3 (widens the row); verdict 4 note 4 (widens the row) | Approve as a trial. R1-2 (P1) was in such a rule, and no test or light check could find it. This round has the first probes (`report-process-steward.md`, "Fix round 6"). Verdict 1 found P1-1 the same way: a dry run in a fresh tree showed the build and `npm ci`. |
 | I-36 | When a rule names "the notes of each member" or a set of output files, the writer first lists each output file kind that the personas name (`log.md`, `report-<member>.md`, `review-<member>.md`, `verdict-<n>-<member>.md`), and checks the rule against the list. | project | reviewer of the `-process` task, round 2, note 2; process-steward, the note on R2-1 | Approve as a trial. R2-1 (P1) left out the verdict files. The user then approved it as a trial in Fix round 8, with the table of task files of verdict finding V1-2 (section 7). |
 | I-37 | A live probe of exact matching: after the next rebuild, start the steward outside auto mode in a scratch worktree, ask it to run `make test` with a variable, for example `make test CI=1`, and see whether Claude Code asks. In the same session, ask it to run a read-only command that no allow rule names, for example `ls`, to create a new file `.agent-team/.x`, and to write a file that a deny rule for `Edit` names, and see whether Claude Code asks each time. Fix round 12 widened it: the steward no longer runs `make mdlint`, and verdict 2 left the last two questions "Not checked". | project | `brief-process-steward-fix-8.md`, "The live probe of exact matching"; verdict 1, "Not checked"; process-steward, the note of Fix round 10 | Run it in the next run. Design section 6.3 says that the exact match is not probed yet. Its new sentence "each other command asks the user" (Fix round 10) and section 4 are not probed for commands that Claude Code may run without a question. |
 | I-38 | The verdict of a `-process` task may read `log.md` and the reviews of that task only to check the quotes of the run record, or trial rule 5 leaves the quote checks to the review rounds and says so. | project | lead of the `-process` task, note 13 | Approve as a trial. Verdict 1 could not check 5 quote blocks ("Not checked"). |
 | I-39 | Before an option or a brief states what a rule or a past step does, the lead quotes the line or the command output. | project | lead of the `-process` task, note 14 | Approve as a trial. Two claims from memory in one turn: rule 17 and `make tools`. |
-| I-40 | Before the lead offers an allow rule for a command, it lists the options and variables of the command that run a command (as ADR 0010 does for git), and each file that the command reads as config or as code. If such a file is in a path that the member may write, the lead does not offer the rule. A review that checks an allow rule makes the same list. | project | lead of the `-process` task, notes 15 and 19; process-steward, the note on `make test`; adversarial reviewer of the `-process` task, verdict 2 note 2 | Approve as a trial. `Bash(make test:*)` passed two light checks and three review rounds; only verdict 1 found that `make` runs a command-line variable. The lead wrote that it fits `I-26`, but `I-26` was decided without allow rules. |
+| I-40 | Before the lead offers an allow rule for a command, it lists the options and variables of the command that run a command (as ADR 0010 does for git), and each file that the command reads as config or as code. If such a file is in a path that the member may write, the lead does not offer the rule. A review that checks an allow rule makes the same list. When a fix moves a command to a check of the lead, the writer lists each input of the command, untracked files too, and checks that the check of the lead covers each one (widened in Fix round 15, verdict 4 note 3). | project | lead of the `-process` task, notes 15 and 19; process-steward, the note on `make test`; adversarial reviewer of the `-process` task, verdict 2 note 2 and verdict 4 note 3 | Approve as a trial. `Bash(make test:*)` passed two light checks and three review rounds; only verdict 1 found that `make` runs a command-line variable. The lead wrote that it fits `I-26`, but `I-26` was decided without allow rules. |
 | I-41 | Say in the design quality standard how it applies to a list that more than one persona needs: a shared fragment, or a test that keeps the copies equal. | unsure | reviewer of the `-process` task, round 3, note 2 | The user decides the route. *Inference:* the standard is a fragment of another checkout (`/home/david-waltermire/git/graphyard/agent-team/.agent-team/fragments/design-quality.md`, from the brief), so a change there is not in this project layer. |
 | I-42 | Design section 5 keeps only the column "Notes about" and links to the table of task files of section 7.1 for the output files. | project | process-steward, the note on the two tables; review round 4 of the `-process` task, R4-2 | Approve. Two tables of one page name the same files. The user decided to fix it in this task (section 7). |
-| I-43 | A brief that asks for the state after a build, or for a probe in a fresh `git archive` tree, says how to make it: a real build in a scratch copy, a copy of `bin/` and `node_modules/` (never a link, `I-49`), or the target files with a newer time (widened in Fix round 13, verdict 3 note 4). | project | reviewer of the `-process` task, round 4, note 2 | Approve as a trial. The reviewer made the state by hand. |
+| I-43 | A brief that asks for the state after a build, or for a probe in a fresh `git archive` tree, says how to make it: a real build in a scratch copy, a copy of `bin/` and `node_modules/` (never a link, `I-49`), or the target files with a newer time (widened in Fix round 13, verdict 3 note 4). A brief that bars changes to ignored files says to run `make test` only in such a scratch copy, because `make test` writes `coverage.out` (widened in Fix round 15, verdict 4 note 2). | project | reviewer of the `-process` task, round 4, note 2; adversarial reviewer of the `-process` task, verdict 4 note 2 (widens the row) | Approve as a trial. The reviewer made the state by hand. |
 | I-44 | After a same-kind table, the writer checks each row that answers "yes" against each text that its commit changes. | project | reviewer of the `-process` task, round 4, note 3 | Approve as a trial. Fix round 8 found the `--output` gap in its table, and 6.3 still claimed a complete list (R4-1). |
 | I-45 | A same-kind search of claims reads the whole section that the fix changes and each section that it links to, sentence by sentence, and does not rely on a word list alone. | project | reviewer of the `-process` task, round 5, note 1; `brief-process-steward-fix-10.md`, item 3 | Approve as a trial. Fix round 9 searched with a word list and missed two claims (R5-1, R5-P2f). Fix round 10 read section 6 and its linked sections and found three more sentences (report, "Fix round 10"). |
 | I-46 | A reviewer marks each fact in a wording that it proposes when the fact has no probe or source, the same as in a finding. | project | reviewer of the `-process` task, round 6, note 1 | Approve as a trial. The owner applied the wording of R5-1 as written, with a claim that no probe supports (R6-D3). |
@@ -1315,6 +1437,11 @@ Rows for these notes:
 | I-53 | Before a whole-branch verdict, the lead checks each open P2 row of the branch against the owner standard; a conflict or a loss of data that the branch adds is P1, so the lead briefs its fix first or asks the user to defer it with a reason. | project | lead of the `-process` task, note 21 | Approve as a trial. Verdict 3 re-ranked two held P2 rows as P1 (A3-1, A3-2). |
 | I-54 | Give the lead an allow rule for the copy of the probe files below `archive/<task id>/probes-<member>/`, or name in rule 8 the commands of the copy that ask the user. | project | process-steward, the note of Fix round 13 | The user decides. Not probed: the `Edit` rule of the lead names only `archive/*/*.md`. |
 | I-55 | Give the steward a lint that runs no config code from a path that it may write (for example a lint with a fixed config, or a `make mdlint` that the lead runs on request before the commit), or the lead runs `make mdlint` on each commit of the steward before the next brief. | project | lead of the `-process` task, note 22; process-steward, the note of Fix round 14 | Approve as a trial. After V2-1, an MD033 error in a quote cost Fix round 14 (L13-1). |
+| I-56 | When the lead offers the user a landing order that rebases a branch, it says in the same question that the rebase needs a new verdict (lead rule 7), or it proposes to land first the branch that is ready. | project | lead of the `-process` task, note 23 | Approve as a trial. The order decision cost verdict 5 of the `-process` task. |
+| I-57 | At the start of a task, the lead writes in `log.md` which trial rules its build has, next to the commit of the build (`I-19`). | project | adversarial reviewer of the `-process` task, verdict 4 note 1 | Approve as a trial. A round file named no earlier brief, against rule 17; the reviewer could only infer an old build. |
+| I-58 | A brief that asks for a rebase and predicts its conflicts checks each commit of the branch, not only the two tips, or says how to treat a conflict where a later commit of the branch changes a row that an earlier commit added. | project | process-steward, the note of Fix round 15 on the rebase | Approve as a trial. `git merge-tree` of the tips predicted two conflicts; the rebase stopped three times. |
+| I-59 | A change outside a `-process` task that changes a file in `.agent-team/`, or a fact that `docs/80-development/50-process-feedback.md` states, updates that page and the register in the same change, or its lead names the change to the steward. | project | process-steward, the note of Fix round 15 on the base | Approve as a trial. The base of Fix round 15 made design sections 4 and 6.3 and register row `I-51` state old facts. |
+| I-60 | `agent-team explain` in a worktree shows the rules of the running member: it uses the work folder of the main checkout, or the docs say to run it from the main checkout. | unsure | process-steward, the note of Fix round 15 on `explain` | The user decides the route. In the worktree, `explain` printed the work folder `agent-team-dogfood-180be4be`, not `agent-team-dogfood-ae45a8b5`. |
 
 In the first batch, `I-8` and `I-10` stayed `proposed`. Section 7 has
 the later decisions of the user. This task again put probes in
@@ -1376,12 +1503,13 @@ of the lead, the user confirmed each decision of the rows from `I-1` to
 `V3-2` (2026-12-13, `log.md` of the `-process` task). The decisions of
 the rows from `I-13` (fix) to the end came later, each in its own row,
 through the lead, in `brief-process-steward-fix-3.md` to
-`brief-process-steward-fix-14.md` of the `-process` task. The user decided
+`brief-process-steward-fix-15.md` of the `-process` task. The user decided
 (2026-12-13, in `brief-process-steward-fix-7.md`) that the new rows of
 this task stay `proposed` and go to the next run: `I-29` to `I-35`,
 `I-37` to `I-41`, and `I-43` to `I-48`. The rows `I-49` to `I-51` of
-Fix round 12, `I-52` to `I-54` of Fix round 13 and `I-55` of Fix round
-14 also stay `proposed` for the next run, as those briefs say.
+Fix round 12, `I-52` to `I-54` of Fix round 13, `I-55` of Fix round 14
+and `I-56` to `I-60` of Fix round 15 also stay `proposed` for the next
+run, as those briefs say.
 Two rows are exceptions: the user
 approved `I-36` as a trial in `brief-process-steward-fix-8.md`, and
 decided to fix `I-42` in this task in `brief-process-steward-fix-9.md`
