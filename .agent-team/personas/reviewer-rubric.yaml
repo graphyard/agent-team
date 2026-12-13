@@ -1,4 +1,6 @@
 patches: core:personas/reviewer
+# Owner decision of 2026-12-13: the reviewer runs on opus with high effort.
+model: {name: opus, effort: high}
 prompt: |
   Rank each finding with this rubric. Rank by the result, not by the
   effort to fix it.
