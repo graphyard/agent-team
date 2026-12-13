@@ -54,8 +54,7 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 					[]string{toolRead, toolGrep, toolGlob, toolSimpleEnglish, reviewRule(team)}, readGit())...),
 				keyDeny: anys(toolAgent, toolSendMessage, toolListAgents),
 			},
-			claudeOf(t, f, reviewer, "default") + "\n\n" +
-				strings.ReplaceAll(personaText(t, reviewPersona), "{{persona.name}}", reviewer) + "\n",
+			claudeOf(t, f, reviewer, "default") + "\n\n" + asMember(personaText(t, reviewPersona), reviewer) + "\n",
 		},
 	}
 	for _, tt := range tests {
@@ -113,7 +112,7 @@ func claudeLocalRule(team *resolve.Team) string {
 // reviewRule returns the edit rule of the core reviewer for the work root
 // of team: the review file of the member reviewer in each task folder.
 func reviewRule(team *resolve.Team) string {
-	return "Edit(/" + team.WorkRoot + "/*/review-" + reviewer + ".md)"
+	return "Edit(/" + team.WorkRoot + "/*/" + asMember(reviewFile, reviewer) + ")"
 }
 
 // workTools returns the tools value of the core lead persona: the lists of
@@ -306,7 +305,7 @@ func gitWorkflowPhrases() []string {
 // leadPhrases returns the phrases that the lead prompt must contain.
 func leadPhrases() []string {
 	return []string{
-		"Do not write code", "brief-<member>.md", "`developer`", "`reviewer`",
+		"Do not write code", genericBrief, "`developer`", "`reviewer`",
 		"`review-<member>.md`", "only when the user asks", "Clean up",
 		"tell it to commit its work on `task/<task id>`",
 		"`task/<task id>:<default branch>`", "Do not merge\n   or fast-forward in the main checkout",
@@ -345,7 +344,7 @@ func TestCorePromptText(t *testing.T) {
 		{
 			"work folder", fragment(t, workFragment), nil,
 			[]string{
-				"{{team.work_dir}}", "brief-<member>.md", "report-<member>.md", "review-<member>.md",
+				"{{team.work_dir}}", genericBrief, "report-<member>.md", "review-<member>.md",
 				"log.md", "<repo name>/", "rules 2 and 9",
 				"If you are not the lead", "A reviewer writes `review-<member>.md` instead",
 				"No member writes a `CLAUDE.md` or `CLAUDE.local.md` in the work\nfolder outside `worktrees/`",
