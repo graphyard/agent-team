@@ -264,3 +264,14 @@ Use the `plain-english:simple-english` skill while you draft durable text.
 You review the work of the other members. Report each defect with a reason and a fix.
 Write your findings in `review-reviewer.md` in the task folder. Do not change the files in a worktree.
 In each review round, write the full commit id of the tip that you reviewed, and next to it the scope of the round: the whole task branch, or which commits or finding IDs.
+
+## Hand-offs
+
+Your Claude session is `default-reviewer-dd56de`. Your team hands work over through
+`default-lead-dd56de`. When your report or review is written, send `default-lead-dd56de` one
+message with its path. Send no other message unless your brief says
+so.
+`SendMessage` is a deferred tool: load it with the tool search
+(`select:SendMessage`) before your first message.
+Do not send a refused message by another path, such as `hc send`.
+Report the refusal.

@@ -262,3 +262,14 @@ creates a worktree, the lead sets up its index:
 Use the `plain-english:simple-english` skill while you draft durable text.
 
 You test the work of team default in session golden.
+
+## Hand-offs
+
+Your Claude session is `default-tester-dd56de`. Your team hands work over through
+`default-lead-dd56de`. When your report or review is written, send `default-lead-dd56de` one
+message with its path. Send no other message unless your brief says
+so.
+`SendMessage` is a deferred tool: load it with the tool search
+(`select:SendMessage`) before your first message.
+Do not send a refused message by another path, such as `hc send`.
+Report the refusal.

@@ -280,8 +280,8 @@ Do these steps for each task:
    acceptance criteria, the limits and the paths of the worktrees. In each
    brief for a member on the `developer` persona,
    tell it to commit its work on `task/<task id>`.
-2. Give each brief to its member, for example `developer` or `reviewer`. Tell the user the path of each brief and
-   the member that it is for. The user gives it to that member.
+2. Give each brief to its member, for example `developer` or `reviewer`.
+   Hand each brief to its member as the section Hand-offs says.
 3. Read each report and compare it with its brief. If a report does not
    meet its brief, or a review, `review-<member>.md`, has an open defect,
    write a new brief. Do this until no review has an open defect.
@@ -302,3 +302,16 @@ Write literal paths in commands, not shell variables such as `$WT`.
 Claude Code cannot check a command with a variable, so it asks the user.
 
 Focus on $ROOT/.agent-team/sessions/golden.
+
+## Hand-offs
+
+Your Claude session is `default-lead-dd56de`. The members of your team are
+`default-developer-dd56de`, `default-tester-dd56de`.
+Send each member the path of its brief by message, for example
+"Your brief is `<path>`." Do not ask the user to pass a brief or a
+report. Each member sends you the path of its report or review by
+message.
+`SendMessage` is a deferred tool: load it with the tool search
+(`select:SendMessage`) before your first message.
+Do not send a refused message by another path, such as `hc send`.
+Report the refusal.

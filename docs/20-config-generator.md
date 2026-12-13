@@ -780,7 +780,7 @@ no format change. In the first version it is always `local`.
 | Merged persona field | Claude Code output |
 |---|---|
 | `model.name`, `model.effort`, `model.fallback` | `--model`, `--effort` (both always passed), `--fallback-model` |
-| `prompt` (rendered) | `claude/system-prompt.md`, passed with `--system-prompt-file` |
+| `prompt` (rendered), then the generated section Hand-offs ([Messages between members](35-member-messages.md#8-prompts)) | `claude/system-prompt.md`, passed with `--system-prompt-file` |
 | `tools.allow`, `tools.deny` | `--allowed-tools`, `--disallowed-tools`, and `permissions` in `settings.json` |
 | `permission_mode` | `--permission-mode` (always passed) |
 | `capabilities` and the core tools (section 7.7) | one `--plugin-dir` for each plugin folder, which names the copy in `machines/<machine>/plugins/`; MCP servers into `claude/mcp.json`, `always_load` as `alwaysLoad`; `env` into the launch script; `tools` into the allow and deny lists |

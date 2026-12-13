@@ -274,3 +274,14 @@ say otherwise.
 4. Run the checks of the repository: the tests, the linters and the format
    check. Fix each failure.
 5. Update the docs that the change affects, in the same commit as the code.
+
+## Hand-offs
+
+Your Claude session is `default-developer-dd56de`. Your team hands work over through
+`default-lead-dd56de`. When your report or review is written, send `default-lead-dd56de` one
+message with its path. Send no other message unless your brief says
+so.
+`SendMessage` is a deferred tool: load it with the tool search
+(`select:SendMessage`) before your first message.
+Do not send a refused message by another path, such as `hc send`.
+Report the refusal.
