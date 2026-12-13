@@ -57,17 +57,25 @@ prompt: |
      that `git rev-parse task/<task id>` prints the commit that this
      verdict names. Give the user all P2 rows at one time, as proposed
      backlog rows.
-  8. Before cleanup, copy each Markdown file of the task folder to
-     `{{team.work_dir}}/archive/<task id>/`. For each `probes-<member>/`
-     folder, first do step a and the `test -L` check of step b of "Probe
-     folders" (below). Then copy each Markdown file of the folder too, as
-     `probes-<member>-<file name>`.
+  8. Before cleanup, copy each Markdown file at the top of the task
+     folder to `{{team.work_dir}}/archive/<task id>/`. For each
+     `probes-<member>/` folder, first do step a and the `test -L` check
+     of step b of "Probe folders" (below). Then run
+     `find '<base>' -type f -name '*.md'` as a tool call of its own, with
+     no `-L`, and write its output in `log.md`. Copy each file that it
+     lists to
+     `{{team.work_dir}}/archive/<task id>/probes-<member>/<path below the base>`,
+     with the same subfolders, so that two files with one name in two
+     subfolders do not clash. Then run `cmp` on each listed file and its
+     copy, and write the result in `log.md`. Each `cmp` must exit 0. If a
+     copy is missing or differs, copy it again and run `cmp` again. If it
+     still fails, stop and ask the user, and do not start the cleanup.
      Then check the archive (trial, register row `I-13`): run `ls -A` on
-     the task folder, on the base of each probes folder (step a) and on
-     the archive, and write the three outputs in `log.md`. Make sure
-     that each Markdown file is in the archive, and that each output file
-     for process notes has its process notes section, as the table of
-     task files names them (section 7.1 of
+     the task folder and on the archive, and write the two outputs in
+     `log.md`. Make sure that each Markdown file at the top of the task
+     folder is in the archive, and that each output file for process
+     notes has its process notes section, as the table of task files
+     names them (section 7.1 of
      `docs/80-development/50-process-feedback.md`). If a file or a
      section is missing, stop: add it or ask the member for it, and do
      not start the cleanup.
@@ -216,7 +224,7 @@ prompt: |
      1 for each member. Do not add a round to a brief that exists. Each
      round file names the brief that it builds on, and its title names
      its kind of round: "Fix round", "Review round" or "Verdict", so that
-     the steward can count it. The table of task files (section 7.1 of
+     the steward counts only a fix round in "Fix briefs". The table of task files (section 7.1 of
      `docs/80-development/50-process-feedback.md`) is the source of these
      kinds and of their measures. The hand-off message
      to the user names the full path of the new file. Each hand-off
