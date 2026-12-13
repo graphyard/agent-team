@@ -130,9 +130,10 @@ prompt: |
   steward runs after a `-process` task. So, in section 3, before your own
   heading, add a heading for each other member of your own task, for
   example `### lead (of the task <task id>-process)`. Under each, quote
-  the process notes of that member as it wrote them: for the lead, the
-  notes of `log.md` of your own task folder; for each other member, the
-  notes of its report or review in that folder. Say that this member is
+  the process notes of that member as it wrote them, from its output
+  files for process notes in your own task folder: `log.md` for the lead,
+  and `report-<member>.md`, each round of `review-<member>.md`, or each
+  `verdict-<n>-<member>.md` for each other member. Say that this member is
   not a member of the task under study. If a member has no notes, write
   "None."
   Cutoff (trial, register row `I-24`): quote the notes of these files

@@ -198,9 +198,9 @@ shows the text of the lead.
 
 Notes 9 to 12 of the same section, as the lead wrote them during Fix
 rounds 3 and 4 and the developer rounds of the `-process` task. Cutoff
-(rule `I-24`): the section as it stood at the start of Fix round 6, the
+(rule `I-24`): the section as it stood at the start of Fix round 7, the
 last round of the steward on this branch. It had 12 notes, the same as
-at the start of Fix round 5. Notes that the lead writes in this `log.md`
+at the start of Fix rounds 5 and 6. Notes that the lead writes in this `log.md`
 later are only in the archive of the `-process` task. In note 10, the
 angle brackets of
 "brief-&lt;member&gt;-fix-&lt;n&gt;.md" are written as Markdown entities,
@@ -257,8 +257,8 @@ This developer is not a member of the task under study. It worked on the
 No steward runs after a `-process` task, so its notes are quoted here as
 records (register rows `I-17` and `I-28`), as the developer wrote them in
 `report-developer.md` of the `-process` task folder. Cutoff (rule
-`I-24`): the file as it stood at the start of Fix round 6, with the
-same 13 notes as at the start of Fix round 5. The rows for its
+`I-24`): the file as it stood at the start of Fix round 7, with the
+same 13 notes as at the start of Fix rounds 5 and 6. The rows for its
 suggestions are named after the quotes.
 
 From the first report (section "Process notes"):
@@ -380,11 +380,14 @@ developer notes in `brief-process-steward-fix-6.md`, item 3.
 ### reviewer (of the task 2026-12-12-developer-report-name-process)
 
 This reviewer is not a member of the task under study. It reviewed the
-`-process` branch, round 1, on the tip `ef87282`. Its notes are quoted
-here as records (register rows `I-17` and `I-28`), as it wrote them in
-the section "Process notes" of round 1 of `review-reviewer.md` of the
-`-process` task folder. Cutoff (rule `I-24`): the file as it stood at
-the start of Fix round 6, with round 1 only.
+`-process` branch: round 1 on the tip `ef87282`, and round 2 on the tip
+`f8eabef`. Its notes are quoted here as records (register rows `I-17`
+and `I-28`), as it wrote them in the sections "Process notes" of
+`review-reviewer.md` of the `-process` task folder. Cutoff (rule
+`I-24`): the file as it stood at the start of Fix round 7, with rounds 1
+and 2.
+
+From round 1:
 
 > - **Observation:** `agent-team explain` in a worktree prints the paths of
 >   another work folder. The prompt says
@@ -446,6 +449,33 @@ Rows for these notes:
   `I-34`;
 - a probe of each check of a persona rule that runs a destructive
   command: `I-35`.
+
+From round 2:
+
+> - **Observation:** the brief of this round named the sources of the
+>   quotes only through the steward report. The check was quick because I
+>   kept my quote script from round 1.
+>   - **Evidence:** `brief-reviewer-fix-1.md`, section "Open IDs"; my
+>     script `quotes.py` in my scratchpad.
+>   - **Suggested change:** none beyond register row `I-34`.
+>   - **Destination:** project
+> - **Observation:** the steward's same-kind search for R1-1 and R1-2
+>   listed each command and each write of rule 8, and it was complete by my
+>   read. The new trial text of `I-28` had no such search for the file
+>   kinds that a member of a `-process` task writes.
+>   - **Evidence:** `report-process-steward.md`, "Fix round 6", the lists
+>     under R1-1 and R1-2; R2-1.
+>   - **Suggested change:** when a rule names "the notes of each member",
+>     the writer lists each output file kind of the personas (report,
+>     review, verdict, log) and checks the rule against the list.
+>   - **Destination:** project
+> - No permission prompt, refused tool or open dialog stopped me.
+
+Rows for these notes:
+
+- the sources of the quotes in a review brief: `I-34`, as the note says;
+- a list of the output file kinds when a rule names "the notes of each
+  member": `I-36`.
 
 ### process-steward
 
@@ -594,6 +624,24 @@ Rows for these notes:
   - **Suggested change:** None. Without auto mode, the edit asks the
     user, which is right for a path outside the persona.
   - **Destination:** project
+- **Observation:** I wrote the `I-28` text in Fix round 6 with "its
+  report or review", and left out the verdict files (review finding
+  R2-1). I did not list the output file kinds of the personas first.
+  - **Evidence:** `review-reviewer.md`, round 2, R2-1; the persona text at
+    `f8eabef`.
+  - **Suggested change:** Register row `I-36`.
+  - **Destination:** project
+- **Observation:** My same-kind search for R1-3 in Fix round 6 covered
+  only the run record, but the brief named the personas, the run record
+  and the register. The register row `I-24` still said that the cutoff was
+  at the start of Fix round 5, "the last round of the steward". I found it
+  in Fix round 7 and fixed it.
+  - **Evidence:** the search command of Fix round 6 in
+    `report-process-steward.md` ran on the run record only;
+    `improvements.md`, row `I-24`, Decided, at `f8eabef`.
+  - **Suggested change:** None. The brief named the files, and lead rule
+    10 already asks for the same-kind search. It was my slip.
+  - **Destination:** project
 
 ## 4. Analysis
 
@@ -654,6 +702,7 @@ Rows for these notes:
 | I-33 | Add to the `I-15` fragment: a `cd` outside the working folders resets the shell to the start folder. Run a probe in another folder with `( cd ... )` or absolute paths, and check the folder again before git. | project | reviewer of the `-process` task, note 2; process-steward, the note of Fix round 6 | Approve as a trial. Two members hit it in this task. |
 | I-34 | A review brief of a run record names each folder that the quotes come from. | project | reviewer of the `-process` task, note 4 | Approve as a trial. One case: the reviewer found the sources from the run record. |
 | I-35 | When a persona rule runs a destructive command, the member that writes the rule probes each check of the rule and quotes the output in its report. | project | reviewer of the `-process` task, note 5 | Approve as a trial. R1-2 (P1) was in such a rule, and no test or light check could find it. This round has the first probes (`report-process-steward.md`, "Fix round 6"). |
+| I-36 | When a rule names "the notes of each member" or a set of output files, the writer first lists each output file kind that the personas name (`log.md`, `report-<member>.md`, `review-<member>.md`, `verdict-<n>-<member>.md`), and checks the rule against the list. | project | reviewer of the `-process` task, round 2, note 2; process-steward, the note on R2-1 | Approve as a trial. R2-1 (P1) left out the verdict files. The user decided that the new rows of this task stay `proposed` and go to the next run. |
 
 In the first batch, `I-8` and `I-10` stayed `proposed`. Section 7 has
 the later decisions of the user. This task again put probes in
@@ -715,8 +764,10 @@ of the lead, the user confirmed each decision of the rows from `I-1` to
 `V3-2` (2026-12-13, `log.md` of the `-process` task). The decisions of
 the rows from `I-13` (fix) to the end came later, each in its own row,
 through the lead, in `brief-process-steward-fix-3.md` to
-`brief-process-steward-fix-6.md` of the `-process` task. `I-29` to
-`I-35` are `proposed` and wait for the user.
+`brief-process-steward-fix-7.md` of the `-process` task. `I-29` to
+`I-36` are `proposed`. The user decided (2026-12-13, in
+`brief-process-steward-fix-7.md`) that the new rows of this task stay
+`proposed` and go to the next run.
 
 | Item | Decision | Date | Action |
 |---|---|---|---|
@@ -740,7 +791,7 @@ through the lead, in `brief-process-steward-fix-3.md` to
 | I-22 | approved, trial, option A: decisions only through the brief | 2026-12-13 | `personas/lead-trial.yaml` rule 8 and `personas/process-steward.yaml`: the paragraphs "Decisions outside a brief" |
 | I-23 | approved, trial with both options: the hand-off message names the round, and each later round of a member goes in a new brief file of its own | 2026-12-13 | Applied in Fix round 5, after the developer round (`20d045a`, `bb4e28f`, `d881c1c`) that taught `TestMembersNameOwnTaskFiles` the name and added ADR 0015. `personas/lead-trial.yaml`: new rule 17 "Brief files"; rule 5 (a round file for each later verdict); rule 8 (the decisions of the user, and the decisions outside a brief of `I-22`, go in a new round file of the brief of the steward). `personas/process-steward.yaml`: the first paragraph (the round files of the steward) and step 7. The core library places stay as they are; ADR 0015 says that the core team workflow does not use the name. |
 | I-25 (allow rules) | approved, narrow allow rules for the commands of `I-25`, nothing that writes files | 2026-12-13 | `personas/process-steward.yaml`, `tools.allow`: `Bash(make test:*)`, `Bash(make mdlint:*)`, `Bash(go run ./cmd/agent-team validate:*)` and `Bash(go run ./cmd/agent-team explain:*)` |
-| I-24 | approved, trial: the cutoff at the start of the last round of the steward | 2026-12-13 | `personas/process-steward.yaml`: the "Cutoff" text in the paragraph of `I-17`. This record took the cutoff at the start of Fix round 5, and moved it to the start of Fix round 6, when a review gave the steward one more round: section 3 quotes 12 notes of the lead of the `-process` task. |
+| I-24 | approved, trial: the cutoff at the start of the last round of the steward | 2026-12-13 | `personas/process-steward.yaml`: the "Cutoff" text in the paragraph of `I-17`. This record took the cutoff at the start of Fix round 5, and moved it to the start of Fix round 6 and then of Fix round 7, when reviews gave the steward more rounds: section 3 quotes 12 notes of the lead of the `-process` task. |
 | I-25 | new, from the user after Fix round 3: approved, trial | 2026-12-13 | `personas/lead-trial.yaml` rule 13 item d, and `personas/process-steward.yaml`: the paragraph "Tests before a commit". Register row `I-25`. |
 | I-13 (R1-1) | fix of review finding R1-1 (P1): the archive check and the probe count were lost at cleanup | 2026-12-13 | `personas/lead-trial.yaml` rule 8, new text "Last copy": copy `log.md` to the archive again before the `rm -f` of cleanup step 5, run `cmp` on each Markdown file at the top of the task folder and its copy, and write nothing in the task folder after it. The archive of a `-process` task uses the same steps. |
 | I-10 (R1-2) | fix of review finding R1-2 (P1): a `/` at the end of the base defeated the link check | 2026-12-13 | `personas/lead-trial.yaml` rule 8: step a writes the base with no `/` at the end, and says why; step b adds `test -L '<base>'`, which must exit 1; the archive copy of a probes folder runs step a and that check first. |
@@ -749,3 +800,4 @@ through the lead, in `brief-process-steward-fix-3.md` to
 | I-26 | approved, trial | 2026-12-13 | `personas/lead-trial.yaml` new rule 18 "Options for a record" |
 | I-27 | approved, trial, joined to rule 17 | 2026-12-13 | `personas/lead-trial.yaml` rule 17: each hand-off message, also for a first brief, names the start tip |
 | I-28 | approved, trial | 2026-12-13 | `personas/process-steward.yaml`, the paragraph of `I-17`: a heading and the quoted notes for each other member of the `-process` task, with the `I-24` cutoff |
+| I-28 (R2-1) | fix of review finding R2-1 (P1): the `I-28` text left out the notes of a verdict | 2026-12-13 | `personas/process-steward.yaml`, the paragraph of `I-17`: the notes come from the output files for process notes: `log.md` for the lead, and `report-<member>.md`, each round of `review-<member>.md` or each `verdict-<n>-<member>.md` for the others. Same kind: register rows `I-17`, `I-24` and `I-28` now name the files of each member; the `I-24` Decided text no longer says that Fix round 5 is the last round. |
