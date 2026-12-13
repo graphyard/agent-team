@@ -2,8 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-12
-- Amends: [ADR 0010](0010-team-workflow.md) (the review file and the
-  `Edit` rule of the core `reviewer`)
+- Amends: [ADR 0010](0010-team-workflow.md) (the review file, the `Edit`
+  rule of the core `reviewer`, and the landing check)
 
 ## Decision
 
@@ -24,6 +24,14 @@ own files in a task folder, also when two members share one persona.
   member writes the reviews or the verdicts of a task. When two or more
   members write them, the lead adds the member name, for example
   `reviewer-2:R1-1`.
+
+The owner also decided which review counts before the lead lands a task.
+A review whose scope is the whole task branch must name the tip of the
+branch as reviewed, and no review may have an open defect. A review of a
+slice, or another partial review, does not count for the tip. Each review
+round states its scope next to the full commit id of the tip: the whole
+task branch, or which commits or finding IDs. This replaces the rule of ADR
+0010 that the tip is the last commit that `review.md` names.
 
 `agent-team validate`, and each other command that merges a team, refuses a
 team where an `Edit` allow rule of one member also matches a task file of
@@ -48,6 +56,9 @@ or probes file of another member, or a fixed name.
 - Keep `review.md` for the first reviewer and add a suffix only for more
   reviewers. A persona has one text for all its members, so it cannot name
   the first member in another way.
+- Let each review that names the tip count for the landing check. With
+  more than one reviewer, a review of one slice can name the tip while no
+  review read the rest of the branch.
 - Keep one `review.md` with a section for each reviewer. Two members then
   write one file and can overwrite each other.
 
