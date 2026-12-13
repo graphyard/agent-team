@@ -970,6 +970,12 @@ its own `go test` run after the other tests. Tests that run at the same time
   `manifest.json` is the hash of its listing.
 - Merge rule tests: one per rule in section 8, including errors (cycles,
   unknown variables, unknown keys, missing capability mappings).
+- Task file test: each persona of the core and of this repository gets two
+  members. The prompt and the allow rules of a member name only its own
+  brief, report, review, verdict and probes files, or the generic
+  `<member>` names. The test counts the personas and members that it
+  compared
+  ([ADR 0012](90-decisions/0012-review-files-by-member.md)).
 - Version tests: an unmet `requires:` minimum, a core hash that differs
   from the lock file, `lock` keeping unchanged entries, `update` moving
   only the named libraries, a newer schema version, and the branch-ref

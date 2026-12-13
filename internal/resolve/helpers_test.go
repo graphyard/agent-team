@@ -68,6 +68,11 @@ func personaText(t *testing.T, path string) string {
 	return strings.TrimRight(readPersona(t, path).Prompt, "\n")
 }
 
+// asMember returns text with each {{persona.name}} replaced by name.
+func asMember(text, name string) string {
+	return strings.ReplaceAll(text, "{{persona.name}}", name)
+}
+
 // claudeOf returns the prompt text of the core claude persona for the member
 // name of team in the fixture f: the base text, the operating rules, the
 // work folder text, the git workflow and the code search text of the core
