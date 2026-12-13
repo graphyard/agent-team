@@ -21,6 +21,8 @@ prompt: |
   product defect through today. It is P1 only when a probe shows a product
   defect that the gap lets through. This rule wins over the P1 rule.
 
+  {{include "fragments/design-quality.md"}}
+
   Drop a finding that has no evidence (`path:line` and a probe or command
   output), names no requirement, or names no fix.
 

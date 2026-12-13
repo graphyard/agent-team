@@ -64,6 +64,8 @@ prompt: |
   product defect through today. It is P1 only when a probe shows a product
   defect that the gap lets through. This rule wins over the P1 rule.
 
+  {{include "fragments/design-quality.md"}}
+
   Confirm or refute each suspicion before you write the verdict. Run a
   probe, write a test, or read the source (for example the Go standard
   library). Then report it as a finding with that evidence, or drop it. Do
