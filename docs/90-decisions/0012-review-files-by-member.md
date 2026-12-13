@@ -39,6 +39,14 @@ that a `merge` verdict on the whole task branch names. A scoped verdict can
 close findings, but it does not count for the tip. Each verdict states its
 scope next to the full commit id.
 
+The owner also decided these two trial rules on 2026-12-12:
+
+- The `merge` verdict on the whole task branch is the tip check of the trial.
+  It replaces the review of the whole task branch that the rule for reviews
+  requires, so review rounds after a verdict may be scoped.
+- The trial allows at most 2 verdicts on the whole task branch, unless the
+  user allows more. Scoped verdicts do not count for this limit.
+
 `agent-team validate`, and each other command that merges a team, refuses a
 team where an `Edit` allow rule of one member also matches a task file of
 another member. It reads only the rules that name their member with
