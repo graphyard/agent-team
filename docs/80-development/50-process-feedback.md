@@ -103,7 +103,7 @@ uses `### Process notes` at the end of each round:
 | Persona | Output file | Notes about |
 |---|---|---|
 | `lead` | `log.md` | Owner questions that came late, rulings that changed, briefs that were too narrow or unclear, hand-offs that stalled, and its own slips. |
-| `developer` | `report-developer.md` | Parts of the brief that were unclear or wrong, the causes of rework, the checks of its definition of done that found a problem, and friction of tools and permissions. |
+| `developer` | `report-<member>.md` | Parts of the brief that were unclear or wrong, the causes of rework, the checks of its definition of done that found a problem, and friction of tools and permissions. |
 | `reviewer` | `review-<member>.md`, for each round | What the brief left out, rules that were unclear, and findings that the checks of the developer should have found. |
 | `adversarial-reviewer` | `verdict-<n>-<member>.md` | For each finding, the earlier step that should have found it (the developer checks, a review round, the brief), and rules that slowed the verdict. |
 | `process-steward` | the run record (section 7) | Gaps in the notes of the others, and friction in its own step. |
@@ -200,7 +200,8 @@ paths:
 - the files of section 8 and the other files in `.agent-team/` of its
   worktree;
 - `docs/80-development/40-backlog.md` in its worktree;
-- its report `report-process-steward.md` in the folder of its task.
+- its report `report-<member>.md`, with its member name, in the folder
+  of its task.
 
 Its allow rules give it no other write path, and the committed layer
 does not use auto mode (section 4), so these limits bind. Deny rules also
@@ -238,8 +239,8 @@ estimate them.
 
 | Measure | Source |
 |---|---|
-| Fix briefs | the fix sections of `brief-developer.md` |
-| Review rounds and verdicts | each `review-<member>.md` and `verdict-<n>-<member>.md` |
+| Fix briefs, for each member | the fix sections of each `brief-<member>.md` |
+| Review rounds and verdicts, for each member | each `review-<member>.md` and `verdict-<n>-<member>.md` |
 | P0 and P1 findings, by source (review round or verdict) | `findings.md` |
 | Findings that a check of the developer's definition of done should have found | the verdicts and the reviews, against the checks |
 | Owner questions before the first brief and after it | `log.md` |
@@ -275,9 +276,9 @@ keeps each heading, also when a section is empty: then it writes "None."
 
 | Measure | Value | Source |
 |---|---|---|
-| Fix briefs | <n> | brief-developer.md |
-| Review rounds | <n> | review.md |
-| Verdicts | <n> (<merge or no merge for each>) | verdict-<n>.md |
+| Fix briefs | <member: n, for each member that got one> | brief-<member>.md |
+| Review rounds | <member: n, for each reviewer> | review-<member>.md |
+| Verdicts | <member: n (merge or no merge for each), for each adversarial reviewer> | verdict-<n>-<member>.md |
 | P0 findings | <n> (review <n>, verdict <n>) | findings.md |
 | P1 findings | <n> (review <n>, verdict <n>) | findings.md |
 | Findings that a developer check should have found | <n>: <IDs, each with its check> | verdicts, reviews |
@@ -289,28 +290,14 @@ keeps each heading, also when a section is empty: then it writes "None."
 
 ## 3. Process notes
 
-Each note as its member wrote it, with no change.
+Each note as its member wrote it, with no change. Write one heading for
+each member of the task, with its member name, also when two members share
+a persona. The process steward is the last one.
 
-### lead
+### <member>
 
 > <note, quoted, with its observation, evidence, suggested change and
 > destination>
-
-### developer
-
-> <note>
-
-### reviewer
-
-> <note>
-
-### adversarial-reviewer
-
-> <note>
-
-### process-steward
-
-> <note>
 
 ## 4. Analysis
 
