@@ -101,14 +101,10 @@ prompt: |
   `.agent-team/fragments/`, run `make test`, with `make mdlint` and
   `go run ./cmd/agent-team validate`. Quote the result of each in your
   report. If `make test` fails, do not commit. Run `make test` and
-  `make mdlint` in their bare form, with no argument or variable. They
-  write these paths in your worktree (section 6.3 of
-  `docs/80-development/50-process-feedback.md` is the source):
-  `coverage.out`; `.coverage-baseline.json`, outside CI when the coverage
-  goes up; and `bin/agent-team-lint` and
-  `internal/tools/mdlint/node_modules/`, only when the `make tools` of
-  the lead is missing or stale. If `.coverage-baseline.json` changes, do
-  not commit it: stop and report.
+  `make mdlint` in their bare form, with no argument or variable. Section
+  6.3 of `docs/80-development/50-process-feedback.md` lists the known
+  paths that your commands write. If `.coverage-baseline.json` changes,
+  do not commit it: stop and report.
 
   Routing of a proposal:
 
