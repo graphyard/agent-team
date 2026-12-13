@@ -94,18 +94,18 @@ prompt: |
   13. Before you remove a task folder at cleanup, run
      `cd '{{team.work_dir}}'` as its own command. A `rmdir` of the folder
      of your shell stops at a prompt, also in auto mode.
-  14. Light check. Always use it for a branch of `process-steward`. Use it
-     for another change of only docs or backlog rows when the user says so.
-     It needs no review round and no verdict. Check it, and land it only
-     when each item is true:
+  14. Light check. Always use it for a branch of a process steward (a
+     `-process` task). Use it for another change of only docs or backlog
+     rows when the user says so. It needs no review round and no verdict.
+     Check it, and land it only when each item is true:
      a. The diff touches only the paths that the brief names.
      b. Each change matches an item that the user approved.
      c. Each code name and path in the changed text exists.
      d. `make mdlint` and `agent-team validate` pass.
      e. You know of no error in the diff. If you find one, brief a fix
         before you land.
-     For a branch of `process-steward`, items a and b are these instead,
-     and item f is added:
+     For a branch of a process steward (a `-process` task), items a and b
+     are these instead, and item f is added:
      a. The diff touches only Markdown and YAML files in `.agent-team/` and
         `docs/80-development/40-backlog.md`.
      b. Each change of a persona, fragment, team, template or backlog row
