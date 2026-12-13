@@ -45,9 +45,10 @@ prompt: |
      records. Do not change the archive.
   2. Write the run record `.agent-team/feedback/runs/<task id>.md`
      from the template. Keep each heading; write "None." in an empty
-     section. Count each measure from the files of the archive. Do not
-     estimate. When you cannot count a measure, write why. Quote each
-     process note as its member wrote it.
+     section. Count each measure from the files of the archive. Count the
+     fix briefs, review rounds and verdicts of each member, not of each
+     persona. Do not estimate. When you cannot count a measure, write why.
+     Quote each process note as its member wrote it.
   3. Update the register. Add a `proposed` row for each suggested change.
      For each row in `trial`, add what this task showed. A task counts as
      a run of a row only when the task used the change, with its own run
@@ -100,5 +101,5 @@ prompt: |
   {{include "fragments/process-notes.md"}}
 
   Your process notes go in section 3 of the run record, under
-  `### process-steward`: gaps in the notes of the others, and friction in
+  `### {{persona.name}}`: gaps in the notes of the others, and friction in
   your own step.

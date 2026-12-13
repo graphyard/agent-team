@@ -18,9 +18,9 @@
 
 | Measure | Value | Source |
 |---|---|---|
-| Fix briefs | <n> | brief-developer.md |
-| Review rounds | <n> | review.md |
-| Verdicts | <n> (<merge or no merge for each>) | verdict-<n>.md |
+| Fix briefs | <member: n, for each member that got one> | brief-<member>.md |
+| Review rounds | <member: n, for each reviewer> | review-<member>.md |
+| Verdicts | <member: n (merge or no merge for each), for each adversarial reviewer> | verdict-<n>-<member>.md |
 | P0 findings | <n> (review <n>, verdict <n>) | findings.md |
 | P1 findings | <n> (review <n>, verdict <n>) | findings.md |
 | Findings that a developer check should have found | <n>: <IDs, each with its check> | verdicts, reviews |
@@ -32,28 +32,14 @@
 
 ## 3. Process notes
 
-Each note as its member wrote it, with no change.
+Each note as its member wrote it, with no change. Write one heading for
+each member of the task, with its member name, also when two members share
+a persona. The process steward is the last one.
 
-### lead
+### <member>
 
 > <note, quoted, with its observation, evidence, suggested change and
 > destination>
-
-### developer
-
-> <note>
-
-### reviewer
-
-> <note>
-
-### adversarial-reviewer
-
-> <note>
-
-### process-steward
-
-> <note>
 
 ## 4. Analysis
 
