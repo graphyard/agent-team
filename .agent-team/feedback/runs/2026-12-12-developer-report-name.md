@@ -1,0 +1,318 @@
+# Run record: 2026-12-12-developer-report-name
+
+- Date: 2026-12-13 (landed, `log.md:332`)
+- Steward task: 2026-12-12-developer-report-name-process
+- Archive: `{{team.work_dir}}/archive/2026-12-12-developer-report-name/`
+
+The archive is not complete. It has only `findings.md`, `log.md` and
+`probes.md`. These files of the task folder are missing: each version of
+`brief-developer.md` (the first brief and Fix 1 to Fix 9),
+`brief-reviewer.md`, `brief-adversarial-reviewer.md`,
+`report-developer.md`, `review.md` (rounds 1 to 3), `verdict-1.md`,
+`verdict-2.md` and `verdict-3.md`, and the other files of
+`probes-adversarial-reviewer/`. The names come from `log.md` and
+`findings.md`. Rule 8 of the lead at the base commit `0fb1f20` said "copy
+each Markdown file of the task folder" to the archive. The last status
+entry of the lead says "Next: archive `findings.md` and this log, then
+cleanup." (`log.md:339`).
+
+## 1. Task
+
+- Goal: change `.agent-team/personas/developer-done.yaml:36` to name
+  `report-{{persona.name}}.md` (`log.md:5-8`). The first developer brief is
+  not archived, so this sentence comes from the owner decision in
+  `log.md`. The scope grew to criteria A1 to A72 (`log.md:289-290`).
+- Outcome: landed
+- Commits: `e9ff323`..`8db6224` (20), landed as `8db6224` on `main` by a
+  fast-forward push from `0fb1f20` (`log.md:332-338`; `git log --oneline
+  0fb1f20..8db6224` prints 20 lines). The whole diff:
+  `31 files changed, 683 insertions(+), 272 deletions(-)` (`git diff
+  --stat 0fb1f20 8db6224`).
+- Members: lead (opus, high), developer (sonnet, medium), reviewer
+  (sonnet, medium), adversarial-reviewer (opus, high). The member names
+  come from `log.md` and `.agent-team/teams/default.yaml` at `0fb1f20`.
+  The models come from the personas at `0fb1f20`
+  (`library/personas/lead.yaml`, `library/personas/claude.yaml`,
+  `.agent-team/personas/adversarial-reviewer.yaml`). *Inference:* the
+  team ran that build. `log.md:133-135` says that "the members of this
+  session run the old configuration". The session folder is not archived.
+- First brief: 2026-12-12, no time (`log.md:49`: "`brief-developer.md`
+  written.")
+- Landing: 2026-12-13, no time (`log.md:332-336`)
+
+## 2. Measures
+
+| Measure | Value | Source |
+|---|---|---|
+| Fix briefs | developer: 9 (Fix 1 to Fix 9), after the first brief. The brief files are not archived. `log.md` states each one. | `log.md:81`, `:131`, `:155`, `:171`, `:186`, `:212`, `:260`, `:278`, `:289` |
+| Review rounds | reviewer: 3. Round 1 whole branch at `8bb064e`, round 2 whole branch at `a512cbc`, round 3 scoped to R2-1 to R2-3 at `f532b03`. `review.md` is not archived. `log.md` states each round. | `log.md:89-95`, `:197-205`, `:220-225` |
+| Verdicts | adversarial-reviewer: 3, each a fresh start and each on the whole task branch. Verdict 1 merge (`8bb064e`), verdict 2 no merge (`f532b03`), verdict 3 merge (`8db6224`). The verdict files are not archived. `log.md` states each verdict. | `log.md:102-106`, `:231-237`, `:304-309` |
+| P0 findings | 0 | `findings.md` |
+| P1 findings | 6 (review 3: R2-1, R2-2, R2-3; verdict 3: V2-1, V2-2, V2-3). The owner question V2-O1 has the rank "P1 (with V2-1)" and is not counted again. | `findings.md:14-16`, `:19-21`, `:23` |
+| Findings that a developer check should have found | not measured: `review.md`, `verdict-1.md` to `verdict-3.md` and `report-developer.md` not archived. `findings.md` and `log.md` do not map a finding to a check of the definition of done. | — |
+| Owner questions before the first brief | 1 round, 2 subjects: the hard-coded report names of the steward, and the `reviewer` round. The lead wrote the first brief before the answers and updated it before the hand-off (`log.md:49-51`). The 4 owner decisions at `log.md:5-12` have no recorded question and are not counted. | `log.md:27-28`, `:37-45`, `:49-51` |
+| Owner questions after the first brief | 10 rounds with an answer: (1) the brief name in the steward prompt and the A2 ruling, `:73-76`; (2) defer or fix the P2 findings of round 1 and verdict 1, `:107-120`; (3) the names of the review and verdict files and of the finding IDs, `:121-125`; (4) the verdict glob overlap, the landing rule and backlog rows `:61` and `:75`, `:145-152`; (5) the whole-branch rule for verdicts, the rounds for each reviewer member and backlog row `:51`, `:167-170`; (6) the verdict limit and the tip check, `:178-181`; (7) after verdict 2: a systematic fix, O1 and the limits, `:238-256`; (8) the backlog row of the overlap check, R2-4 and the P2 rows against `docs.md:21-23`, `:271-277`; (9) the developer question OQ-F8-1, `:287-288`; (10) after verdict 3: verify, defer, land, `:310-313`. One more item went to the owner with no question: `.git/info/exclude:7`, `:194-196`. | `log.md` |
+| Exceptions to the limits that the user allowed | 1 over a limit: a third whole-branch verdict over the limit of 2 of rule 6 (`log.md:255-256`, `:300-301`). 2 other exceptions: no review round after the fixes of verdict 2, against rule 6, and verdict 3 verifies V2-2, V2-3 and R2-4 (`log.md:255-256`, `:310-311`); the P2 rows of verdict 3 go to a later docs task, against `.claude/rules/docs.md:21-23` (`log.md:276-277`). The reviewer used 3 of 3 rounds, with no exception (`log.md:209`, `:220-221`). | `log.md` |
+| Time from the first brief to the landing | not measured: `log.md` gives dates only (2026-12-12 to 2026-12-13). For scale only, not this measure: git gives `e9ff323` at 2026-12-12 18:49:31 -0500 and `8db6224` at 2026-12-13 00:35:36 -0500, 5 h 46 min between the first and the last commit. | `log.md:49`, `:332`; `git log --date=iso` |
+| Tokens of each member | not measured: the archive has no token count, and herdr gave none to the steward | — |
+
+More counts from `findings.md`, for the analysis: 17 rows. P2: 9 (review
+4: R1-1, R1-2, R2-4, R3-1; verdict 5: V1-1, V1-2, V2-4, V3-1, V3-2) and the
+owner question V1-O1. 6 of the 17 rows are about the overlap check of task
+files, which the task added and then removed: R2-1, R2-2, R3-1, V2-1,
+V2-4, V2-O1 (`findings.md:14-15`, `:18-19`, `:22-23`). 4 of the 20 commits
+are about that check: `3ef40bc`, `68682e9` and `21327bf` add it, and
+`6a54d5c` removes it.
+
+## 3. Process notes
+
+Each note as its member wrote it, with no change. Write one heading for
+each member of the task, with its member name, also when two members share
+a persona. The process steward is the last one.
+
+### lead
+
+None in a `## Process notes` section. The archived `log.md` has the
+sections "Owner decisions", "Lead rulings", "Owner answers", "Status" and
+"Order of landing", and no "Process notes" section. The persona asked for
+one: `.agent-team/personas/lead-trial.yaml` at `0fb1f20`, lines 107-109.
+One status entry states a slip of the lead, quoted here as written
+(`log.md:206-208`):
+
+> R2-3 comes from my Fix 3 limit ("only the names in rows
+> `:61` and `:75`"). My slip: the limit kept the row in conflict with A37
+> and A41. The owner allowed changes to row `:61`, so the fix is in scope.
+
+### developer
+
+Not available: the notes were in `report-developer.md`, which is not
+archived.
+
+### reviewer
+
+Not available: the notes were in `review.md` (rounds 1 to 3), which is
+not archived.
+
+### adversarial-reviewer
+
+Not available: the notes were in `verdict-1.md`, `verdict-2.md` and
+`verdict-3.md`, which are not archived. `probes.md` has no process notes.
+
+### lead (of the task 2026-12-12-developer-report-name-process)
+
+This lead is not a member of the task under study. Its notes are about
+this run record, and no steward runs after a `-process` task (design
+section 6.1), so they are quoted here as written, from
+`log.md:34-73` of the `-process` task folder:
+
+> - **Observation:** The persona of the process steward has no permission for
+>   `git add` or `git commit`, but its prompt and its brief tell it to commit.
+>   - **Evidence:** `.agent-team/personas/process-steward.yaml:12-17` allows only
+>     `git status`, `git log`, `git diff`, `git show`, `git rev-parse` and
+>     `git worktree list`. Step 5 at line 64 says "Commit the run record and the
+>     register."
+>   - **Suggested change:** Add `Bash(git add:*)` and `Bash(git commit:*)` to the
+>     allow list of the persona, or say in the persona that the user approves
+>     each commit.
+>   - **Destination:** project
+> - **Observation:** The previous team did not archive the briefs, reports,
+>   reviews and verdicts of `2026-12-12-developer-report-name` before cleanup.
+>   The run record cannot count most of its measures.
+>   - **Evidence:** `ls -A` of the archive shows only `findings.md`, `log.md` and
+>     `probes.md`.
+>   - **Suggested change:** Before cleanup step 5, compare the files of the
+>     archive with `ls -A` of the task folder, and stop if a Markdown file is
+>     missing.
+>   - **Destination:** unsure
+> - **Observation:** Lead slip. I sent `cd '<worktree>'` and
+>   `git rev-parse --show-toplevel` as parallel tool calls. The check ran in
+>   the main checkout, not after the `cd`, and printed the main checkout path.
+>   A `git status --porcelain` in the same batch also ran in the main checkout.
+>   All were read-only. I ran the `cd` and the check again in order, and the
+>   check printed the worktree path.
+>   - **Evidence:** The first check printed
+>     `/home/david-waltermire/git/graphyard/agent-team-dogfood`; the second
+>     printed the worktree path.
+>   - **Suggested change:** Say in the lead rules that the `cd` and its check
+>     are separate calls in sequence, never in one parallel batch.
+>   - **Destination:** core
+> - **Observation:** The user asked to start a task that a previous lead
+>   session had already created. There is no record outside the task folder
+>   that tells a new lead session which steps are done.
+>   - **Evidence:** `brief-process-steward.md` and `log.md` were dated
+>     `Dec 13 01:45` before this session started.
+>   - **Suggested change:** At the start of each task, the lead checks for an
+>     existing task folder with the same ID and reads its `log.md` first. The
+>     old-task scan already lists the folders; add "same ID" as a case.
+>   - **Destination:** core
+
+### process-steward
+
+- **Observation:** I made the same slip as the lead of the `-process`
+  task. I sent `cd '<worktree>'` and a batch of read-only git commands as
+  parallel calls. The commands ran in the main checkout.
+  - **Evidence:** The first `git rev-parse --show-toplevel` printed
+    `/home/david-waltermire/git/graphyard/agent-team-dogfood`, and
+    `git status --porcelain` printed the untracked file
+    `.agent-team/personas/zz-local-auto.yaml` of the main checkout. After a
+    second call in sequence, `git rev-parse --show-toplevel` printed the
+    worktree path and `git status --porcelain` printed nothing.
+  - **Suggested change:** Register row `I-15`: each member runs a `cd` and
+    its check as separate calls in sequence.
+  - **Destination:** project
+- **Observation:** The lead of the task did not archive each Markdown file
+  of the task folder, although rule 8 of its persona asked for it. Five
+  measures and all process notes of three members are lost.
+  - **Evidence:** `lead-trial.yaml` at `0fb1f20`, rule 8: "Before cleanup,
+    copy each Markdown file of the task folder to
+    `{{team.work_dir}}/archive/<task id>/`." `log.md:339`: "Next: archive
+    `findings.md` and this log, then cleanup." The archive has 3 files.
+  - **Suggested change:** Register row `I-13`: the lead compares the
+    archive with the task folder before cleanup, and writes both listings
+    in `log.md`.
+  - **Destination:** project
+- **Observation:** The lead wrote no `## Process notes` section in
+  `log.md`, and no check caught it before the archive.
+  - **Evidence:** the section list of `log.md` in this record, under
+    "lead"; `lead-trial.yaml` at `0fb1f20`, lines 107-109.
+  - **Suggested change:** Part of register row `I-13`: the archive check
+    also makes sure that each output file ends with a process notes
+    section.
+  - **Destination:** project
+- **Observation:** No steward runs after a `-process` task, so the process
+  notes of its lead and of its steward reach no run record.
+  - **Evidence:** `docs/80-development/50-process-feedback.md:153-156`. The
+    lead of this `-process` task wrote 4 notes in its `log.md:32-73`.
+  - **Suggested change:** Register row `I-17`: the steward quotes the notes
+    of the lead of its own `-process` task in section 3, as this record
+    does.
+  - **Destination:** project
+- **Observation:** I could not count the time from the first brief to the
+  landing, and the models of the members came from the library, not from
+  a record of the run. The first run record had the same gap for the time.
+  - **Evidence:** `log.md` gives dates only (`log.md:49`, `:332`).
+    `runs/2026-12-12-agent-team-gitignore.md:21-22` and `:37`.
+  - **Suggested change:** Register row `I-19`: the lead writes the time on
+    each status entry, and at the start the commit of the build and the
+    model of each member.
+  - **Destination:** project
+- **Observation:** The rule numbers in the archive are out of date. The
+  archive calls the light check "rule 14". Since `3dd744b` it is rule 13 of
+  `lead-trial.yaml`.
+  - **Evidence:** `findings.md:17` ("Trial rule 14 and core \"Push and
+    merge\" step 1 agree"), `log.md:204`, `:285`, `:287`, `:294`, `:324`;
+    `.agent-team/personas/lead-trial.yaml:94` ("13. Light check.").
+  - **Suggested change:** None. Section 6 gives the rule number of today
+    and names the rule.
+  - **Destination:** project
+- **Observation:** My harness told me to end each commit message with a
+  `Co-Authored-By` line. The commit message rule of my prompt forbids it,
+  and I followed that rule.
+  - **Evidence:** the system reminder of this session about attribution;
+    the section "Commit messages" of my prompt, from
+    `fragments/commit-messages.md`.
+  - **Suggested change:** None. This is evidence for `I-5`.
+  - **Destination:** project
+
+## 4. Analysis
+
+- **Scope growth through P2 findings.** The task started as a change of
+  one line (`log.md:5-8`, A1 to A4). It ended with criteria A1 to A72, 9
+  fix briefs, 20 commits and 31 files. The owner chose to fix the P2
+  findings of round 1 and verdict 1 in the task (`log.md:111-120`). Each fix
+  report then brought new open questions, and the owner added scope 4 more
+  times (`log.md:145-152`, `:167-170`, `:178-181`, `:274-277`). It started
+  at the P2 step of rule 7: the lead asked "defer or fix", and gave no cost
+  for "fix".
+- **A new check that did not land.** The owner added a `validate` refusal
+  for overlapping task files after Fix 2 (`log.md:145-146`). 6 of the 17
+  findings rows and 4 of the 20 commits are about that check. Verdict 2
+  found a P1 of the same kind as R2-1. Rule 6 stopped the task, and the
+  owner removed the check and made it a backlog row (`log.md:238-256`).
+  Rule 6 worked as designed. The cause started when a new design went into
+  a fix brief of an unrelated task, with no design step of its own.
+- **Review rounds that verified incomplete fixes.** Round 3 was scoped and
+  verified R2-1 and R2-3 (`log.md:222-225`). Verdict 2 then found V2-1 of
+  the same kind as R2-1, and V2-2 and V2-3 of the same kind as R2-3
+  (`log.md:238-242`). *Inference:* a scoped round checks the fix of the
+  named finding, not the class. The notes of the reviewer would show
+  this, but `review.md` is not archived.
+- **The lead made a fix too narrow.** The lead limited Fix 3 to "only the
+  names in rows `:61` and `:75`", and R2-3 came from that limit
+  (`log.md:206-208`). Rule 10 says "Do not limit a fix [...] unless the
+  user decided that". The lead found it and wrote it down.
+- **Lost evidence at cleanup.** The lead archived 3 files, not each
+  Markdown file (section 3, "process-steward"). 5 measures and the notes of
+  3 members cannot be counted. It started at rule 8 of the lead, which has
+  no check of its own result.
+- **Limits.** The verdict limit of 2 was too low in both runs with a run
+  record (6 verdicts in the first run, 3 in this run). The round limit of
+  3 was reached in both runs with no exception.
+
+## 5. Proposals
+
+| Register ID | Change | Destination | From note | Recommendation |
+|---|---|---|---|---|
+| I-13 | Before cleanup, the lead compares `ls -A` of the task folder (with its `probes-*/` folders) and of the archive, and stops if a Markdown file is missing or an output file has no process notes section. It writes both listings in `log.md`. | project | lead of the `-process` task, note 2 (destination `unsure`); process-steward, notes 2 and 3 | Approve. This task lost 5 measures and the notes of 3 members, although rule 8 asked for the copy. The archive is a part of the project loop (design section 2), so the change goes to rule 8 of `lead-trial.yaml`. |
+| I-14 | The process steward can run `git add` and `git commit` in its worktree: add `Bash(git add:*)` and `Bash(git commit:*)` to its allow list. | project | lead of the `-process` task, note 1 | Approve. Its prompt and its brief tell it to commit (`process-steward.yaml:64-65`), and each commit now needs a permission prompt. |
+| I-15 | Each member runs `cd` and its check (`git rev-parse --show-toplevel`) as separate tool calls in sequence, never in one parallel batch. | project | lead of the `-process` task, note 3 (destination `core`); process-steward, note 1 | Approve as a trial in the project layer. The lead and the steward made the same slip in one task. The text is a rule of the process, so it starts as a trial (design section 8.1). The lead proposed `core`: the user decides. |
+| I-16 | At the start of a task, the lead looks for a task folder with the same task ID, and reads its `log.md` before it creates anything. | project | lead of the `-process` task, note 4 (destination `core`) | Approve as a trial. One case in one task. The text is a rule of the process. The lead proposed `core`: the user decides. |
+| I-17 | The steward quotes the process notes of the lead of its own `-process` task in section 3 of the run record, under a heading of its own. | project | process-steward, note 4 | Approve. Else the notes of each `-process` task are lost. This record does it once already. |
+| I-18 | When the user is asked to fix a P2 finding or an owner question in the task, the lead states the cost: new criteria, a new design or ADR, and new code. A fix that needs a new design, an ADR or a new `validate` refusal goes to a task of its own by default. | project | none (analysis, section 4) | Approve as a trial. This task grew from A1-A4 to A1-A72. 6 of 17 findings rows and 4 of 20 commits were about a check that did not land. No member note proposed it, because the notes are lost. |
+| I-19 | The lead writes the time with each status entry of `log.md`, and at the start the commit of the team build and the model of each member. | project | process-steward, note 5 | Approve. Two run records could not count the time from the first brief to the landing. |
+
+`I-8` and `I-10` stay `proposed`. This task again put probes in
+`probes-adversarial-reviewer/` of the task folder (`findings.md:19`), and
+the lead archived `probes.md` from it. The archive gives no evidence for
+`I-8`: `report-developer.md` is not archived.
+
+## 6. Trial evidence
+
+| Register ID | Rules or files | Used in this task | Evidence: a quote, or why not used | Backlog row and part | Runs that count |
+|---|---|---|---|---|---|
+| I-1 | `personas/adversarial-reviewer.yaml` | yes, verdicts 1 to 3 | `log.md:231-233`: "`verdict-2.md` read: **no merge**, scope whole task branch, tip `f532b037aa932d4a5406d392c07827068ce45c9e` (matches `git rev-parse`)." | part (1) of "Move the review rules of the first dogfood run into the core library" | 2 |
+| I-2 | `personas/reviewer-rubric.yaml` and `personas/adversarial-reviewer.yaml`: the rubric and the rounds | yes, review rounds 1 to 3 | `findings.md:16`: "R2-3 \| `review.md` round 2, tip `a512cbc` \| P1"; `log.md:209`: "Review rounds used: 2 of 3 for `reviewer`." | part (2) of the same row | 2 |
+| I-3 | lead rules 1 to 7 of `personas/lead-trial.yaml` | yes | `log.md:238-242`: "Stop conditions of the trial: (a) verdict limit reached (2 whole-branch verdicts); (b) rule 6: new P1s of the same kind as earlier ones"; `log.md:329-331`: "Trial rule 7 check before landing: `merge` verdict on the whole branch" | part (3) of the same row | 2 |
+| I-4 | `personas/developer-done.yaml` | not used (not shown) | The table of the definition of done is in `report-developer.md`, which is not archived. `findings.md` and `log.md` do not quote it. | part (4) of the same row | 0 |
+| I-5 | `fragments/commit-messages.md`, `personas/claude-commits.yaml` | yes | `log.md:56-57`: "the commit message has no attribution line", and the same check after each fix. `git log --format=%B 0fb1f20..8db6224` has 0 lines with "Co-Authored-By" or "Generated with". | part (5) of the same row | 1 |
+| I-7 | lead rule 13 (the light check; "rule 14" in the archive) | not used | The task landed on a whole-branch `merge` verdict, not on a light check (`log.md:329-336`). The task changed the text of the rule (`findings.md:17`, R2-4). | "Lighter paths for small changes in the team workflow" | 0 |
+| I-9 | lead rules 9 to 12 | yes, rules 9 and 10 only | Rule 9: `log.md:31-33`: "A3 adds `process-steward-2`, because a check of `process-steward` alone gives the same name before and after the fix, so it cannot fail." Rule 10: `findings.md:20`: "same-kind search of backticked persona names in `lead-trial.yaml`". No verdict gave a tested fix (rule 11), and the lead did not use rule 12. | part (3) of "Move the review rules of the first dogfood run into the core library" | 1 |
+| I-11 | the "Test scaffolding" rule of `personas/reviewer-rubric.yaml` and `personas/adversarial-reviewer.yaml` | yes, verdicts 1 and 3 | `findings.md:11`: "V1-1 \| `verdict-1.md` P2 1 (F14) [...] \| P2 \| Test gap; product text correct by probes (owner rule on test gaps)" | part (2) of the same row | 1 |
+
+For each row with at least two runs that count:
+
+- I-1: backport, because in both runs a fresh verdict found P1 findings
+  that 3 review rounds missed: the first run, V2-1 (P1, run record D16)
+  and V1-1 (P2, D11); this run, V2-1, V2-2 and V2-3 after 3 rounds
+  (`findings.md:19-21`). Each verdict of this run named its tip and scope,
+  and the tip matched `git rev-parse` (`log.md:102-103`, `:231-233`,
+  `:304-305`). Verdict 3 found the gap V3-1 with a mutant (`findings.md:24`).
+  Conditions: this task changed the file names of the persona
+  (`1bfd0c5`, `cbd758c`), and no run used the new names yet. Part (1) of
+  the backlog row names `I-10`, which is still `proposed`. Decide `I-10`
+  first.
+- I-2: continue the trial, because part (2) of the backlog row holds `I-2`
+  and `I-11` together, and `I-11` has 1 run. Measures: 3 of 3 review rounds
+  in both runs; 3 P1 from reviews in both runs (first run: R1-1, R2-1,
+  R2-2; this run: R2-1, R2-2, R2-3). In this run, a scoped round 3
+  verified fixes that verdict 2 then found incomplete (V2-1 like R2-1,
+  V2-3 like R2-3, `log.md:238-242`). The notes of the reviewer are not
+  archived, so the cause is not known.
+- I-3: continue the trial, because this task changed rules 1, 4, 5, 6 and
+  7 (commits `1bfd0c5`, `a7e30b9`, `e22bca6`, `cbd758c`, `a512cbc`,
+  `47c8224`, `8db6224`), and the task ran on the old text (`log.md:133-135`).
+  The current text has 0 runs. Measures: the findings register held 17 rows
+  with a status for each; rule 6 stopped the task on the same kind in both
+  runs; the verdict limit of 2 needed an exception in both runs (6 and 3
+  verdicts); rule 7 gave the landing check (`log.md:329-331`).
+
+## 7. Decisions
+
+Added after the decisions of the user.
+
+| Item | Decision | Date | Action |
+|---|---|---|---|
+| I-1 | backport recommended: waits for the user | — | — |
+| I-2, I-3 | continue the trial recommended: waits for the user | — | — |
+| I-10 | proposed: waits for the user | — | — |
+| I-13 to I-19 | proposed: waits for the user | — | — |
