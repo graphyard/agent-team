@@ -33,7 +33,8 @@ for the hook script (run with `python3 -I`).
 - Run `/simplify` before each commit, then `make check`. Coverage must not
   drop.
 - Commit messages have no attribution lines.
-- Session name: `<team>-<member>`, for each team (spec section 5).
+- Session name: `<team>-<member>-<run>`, `<run>` = first 6 hex digits of
+  SHA-256 of the session id, for each team (spec section 5).
 - Team key: `messages: {hub: <member>}`; null or absent turns messages off;
   a map without `hub`, or a hub that is not a member, is a build error.
 - Hook decision JSON: `{"hookSpecificOutput": {"hookEventName":
@@ -49,7 +50,7 @@ for the hook script (run with `python3 -I`).
    `messages`: the build must fail with the hub error, not build a team
    whose members send to nobody. Test in Task 2.
 2. A recipient with the identifier that Claude Code adds to a shared name,
-   such as `default-lead [a1b2]`, must be refused. Test in Task 4.
+   such as `default-lead-3fa2c1 [a1b2]`, must be refused. Test in Task 4.
 3. Empty or broken hook input, or a recipient that is not a string, must
    give `deny`, never a crash or an exit code other than 0. Test in Task 4.
 4. A session folder path with a space or a single quote must still give a
@@ -164,7 +165,8 @@ git commit -m "Record the live facts of SendMessage for member messages"
 **Interfaces:**
 
 - Consumes: `Team.Hub` (Task 2).
-- Produces: `Member.SessionName string` (`<team>-<member>`, always set);
+- Produces: `Member.SessionName string` (`<team>-<member>-<run>`, always
+  set; `<run>` = `hex(sha256(v.SessionID))[:6]`);
   `Member.Recipients []string` (sorted session names that the member can
   send to; nil when the team has no messages; the hub gets each other
   member, every other member gets the hub). `handoffs(t *Team, m *Member)
@@ -172,14 +174,15 @@ git commit -m "Record the live facts of SendMessage for member messages"
 
 - [ ] **Step 1: Write the failing tests.** `TestHandoffs` (table):
   - team `t` with hub `lead`, members `lead`, `developer`, `reviewer`:
-    `lead.Recipients == ["t-developer", "t-reviewer"]`,
-    `developer.Recipients == ["t-lead"]`, and each `SessionName` is
-    `t-<member>`;
+    `lead.Recipients == ["t-developer-RUN", "t-reviewer-RUN"]`,
+    `developer.Recipients == ["t-lead-RUN"]`, and each `SessionName` is
+    `t-<member>-RUN`, where RUN is the first 6 hex digits of the SHA-256 of
+    the session id of the test; two session ids give two RUN values;
   - the same team without messages: `Recipients == nil`, `SessionName`
     still set;
-  - the hub section contains `` `t-developer` `` and "send each member the
+  - the hub section contains `` `t-developer-RUN` `` and "send each member the
     path of its brief by message"; the developer section contains
-    "send `t-lead` one message"; each section with
+    "send `t-lead-RUN` one message"; each section with
     messages contains "Do not send a refused message by another path";
   - without messages, the section contains "Tell the user the path of each
     brief and the member that it is for";
@@ -202,6 +205,8 @@ git commit -m "Record the live facts of SendMessage for member messages"
   "Your brief is `<path>`." Do not ask the user to pass a brief or a
   report. Each member sends you the path of its report or review by
   message.
+  `SendMessage` is a deferred tool: load it with the tool search
+  (`select:SendMessage`) before your first message.
   Do not send a refused message by another path, such as `hc send`.
   Report the refusal.
   ```
@@ -215,6 +220,8 @@ git commit -m "Record the live facts of SendMessage for member messages"
   `<hub>`. When your report or review is written, send `<hub>` one
   message with its path. Send no other message unless your brief says
   so.
+  `SendMessage` is a deferred tool: load it with the tool search
+  (`select:SendMessage`) before your first message.
   Do not send a refused message by another path, such as `hc send`.
   Report the refusal.
   ```
@@ -263,7 +270,7 @@ git commit -m "Record the live facts of SendMessage for member messages"
 
 - [ ] **Step 1: Write the failing tests.**
   - `TestMapMessages` in `claude_test.go`: with recipients, `Args`
-    contain `--name t-developer`; `--disallowed-tools` and the settings
+    contain `--name t-developer-RUN`; `--disallowed-tools` and the settings
     deny contain `ListAgents` and not `SendMessage`, also when the persona
     denies `SendMessage` and not `ListAgents`; the settings have
     `crossSessionInbound: "accept"` and one `hooks.PreToolUse` entry with
@@ -275,13 +282,15 @@ git commit -m "Record the live facts of SendMessage for member messages"
     the command quotes it so that `sh -c` gets the exact path (Review
     Focus 4).
   - `TestHookScript` in `hook_test.go` runs `python3 -I` on the script
-    from `hookScript("t-developer", []string{"t-lead"})` with these stdin
+    from `hookScript("t-developer-RUN", []string{"t-lead-RUN"})` with these stdin
     values and checks the decision JSON and exit code 0:
-    `{"tool_input": {"<key>": "t-lead"}}` gives `allow`;
-    `"t-reviewer"` gives `deny` with `t-developer can send messages only
-    to t-lead`; `"t-lead [a1b2]"` gives `deny` (Review Focus 2); `""`,
+    `{"tool_input": {"to": "t-lead-RUN", "recipient": "t-lead-RUN"}}` gives
+    `allow`;
+    `"t-reviewer-RUN"` gives `deny` with `t-developer-RUN can send messages only
+    to t-lead-RUN`; `"t-lead-RUN [a1b2]"` gives `deny` (Review Focus 2); `""`,
     `not json`, `{}` and a recipient of `3` give `deny` (Review Focus 3).
-    `<key>` is the recipient key from Task 1. Look for an existing test
+    Also: `to` and `recipient` that differ give `deny`; only one of the two
+    keys gives `deny`. The keys come from spec section 4. Look for an existing test
     that runs `python3` and follow how it finds the program.
 - [ ] **Step 2: Run them.** Expected: FAIL.
 - [ ] **Step 3: Implement.** `--name` takes `m.SessionName`. When
@@ -313,7 +322,7 @@ git commit -m "Record the live facts of SendMessage for member messages"
 - [ ] **Step 1: Write `TestMembersSendMessages`** (build tag `live`,
   an `at-test-*` core, like `TestTeamCoreStartsMember`): build a fixture
   team `t` with members `lead` (hub) and `developer`; start both; tell
-  `developer` to send `t-lead` the text `probe-ok`, and to send `t-other`
+  `developer` (RUN from the session id of the test) to send `t-lead-RUN` the text `probe-ok`, and to send `t-other-RUN`
   the text `probe-no`. Expected: the screen of `lead` shows `probe-ok`;
   the developer's screen shows the deny reason; nothing with `probe-no`
   reaches `lead`. Record the Claude Code version in the test log.

@@ -118,19 +118,24 @@ before the code depends on them.
 
 ## 5. Names
 
-Each member of each team runs as the Claude session `<team>-<member>`,
-for example `default-lead`: the launch script passes
-`--name '<team>-<member>'` (owner decision of 2026-12-13). This holds also
-for a team without `messages`, so the launch scripts of each team change.
-The herdr terminal keeps the member name. The
-prefix keeps a member of the team apart from a member of another team and
-from a session of the user with a short name.
+Each member of each team runs as the Claude session
+`<team>-<member>-<run>`, for example `default-lead-3fa2c1`: the launch
+script passes `--name` with this name. `<run>` is the first 6 hex digits
+of the SHA-256 of the session id, so each build has its own names, and the
+same session id always gives the same names. This holds also for a team
+without `messages`, so the launch scripts of each team change. The herdr
+terminal keeps the member name. The team prefix keeps a member apart from
+a member of another team and from a session of the user with a short name
+(owner decision of 2026-12-13).
 
-Two runs of a team with the same name at the same time have the same
-session names. This is a known limit (section 2). The hook compares the
-recipient with the exact name, so a recipient with the identifier that
-Claude Code adds to a shared name is refused, not sent to the wrong
-session.
+The run part is a guard (owner decision of 2026-12-13, after the live
+check of section 4). When two sessions share a name, the hook sees only
+the bare name, and Claude Code can deliver a message to the session of
+that name that the sender wrote to before. With the run part, two sessions
+share a name only when the same session folder runs twice at the same
+time. A recipient with the identifier that Claude Code adds to a shared
+name, such as `default-lead-3fa2c1 [aba80f]`, does not match the list, so
+the hook refuses it.
 
 ## 6. The team setting
 
@@ -163,7 +168,8 @@ For each member of a team with `messages`, the build writes:
 
 - `claude/hooks/send-message.py`: the hook. It holds the member name and
   the sorted list of names that it can send to. It reads the hook input
-  from stdin, takes the recipient from `tool_input`, and prints a
+  from stdin and takes the recipient from `tool_input`: the keys `to` and
+  `recipient` must both be strings and equal (section 4). It prints a
   `PreToolUse` decision: `allow` when the recipient is in the list,
   else `deny` with the reason
   `<member> can send messages only to <names>`. Input that it cannot read,
@@ -207,8 +213,10 @@ The section of each other member says:
 - when the report or review is written, send the hub one message with its
   path, and send no other message unless the brief says so.
 
-For each member, the section also says: a message that the hook refuses is
-not sent by another path, such as `hc send`; report the refusal.
+For each member, the section also says: `SendMessage` is a deferred tool,
+so load it with the tool search (`select:SendMessage`) before the first
+message (section 4); and a message that the hook refuses is not sent by
+another path, such as `hc send`; report the refusal.
 
 Without `messages`, the section says what the persona says today: the lead
 tells the user the path of each brief and the member that it is for, and
