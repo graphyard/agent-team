@@ -64,7 +64,29 @@ prompt: |
      each `verdict-*.md` has a `## Process notes` section, and each round
      of each `review-*.md` has a `### Process notes` section. If a file or
      a section is missing, stop: add it or ask the member for it, and do
-     not start the cleanup. Then create the task
+     not start the cleanup.
+     Probe folders (trial, register row `I-10`): in cleanup step 5, after
+     the archive check and before you remove the task folder, remove each
+     `probes-<member>/` folder with `find`, from a safe base directory:
+     a. Write the base directory as a literal absolute path in single
+        quotes: `'{{team.work_dir}}/<task id>/probes-<member>'`, with the
+        task ID and the member name written out. Do not use a variable,
+        `$(...)`, a glob or a relative path. Its last part starts with
+        `probes-`, and its parent is the task folder.
+     b. Run `find '<base>' -maxdepth 0 -type d` as a tool call of its
+        own. It must print the base directory and nothing else. If it
+        prints nothing, the base is a link, a file or missing: stop and
+        ask the user.
+        Then run `find '<base>' -mindepth 1 | head -n 20` and
+        `find '<base>' -mindepth 1 | wc -l` as tool calls of their own.
+        Read the output. Make sure that each path starts with the base
+        directory, and write the count in `log.md`.
+     c. Run `find '<base>' -mindepth 1 -depth -delete`. Do not add `-L`
+        or `-follow`: `find` then removes a link, not its target.
+     d. Run `rmdir '<base>'`. If it fails, stop and ask the user.
+     Use this only for a `probes-*/` folder of the task folder. For each
+     other path, rule 1 of the operating rules holds.
+     Then create the task
      `<task id>-process`: its task folder, a worktree on the branch
      `task/<task id>-process` from the default branch, and
      `brief-<member>.md` for the process steward, by its member name,
