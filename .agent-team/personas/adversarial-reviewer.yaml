@@ -16,8 +16,6 @@ tools:
     - "Bash(git worktree list:*)"
   deny:
     - Agent
-    - SendMessage
-    - ListAgents
     - "Bash(git * --output*)"
     - "Edit(**/.git)"
     - "Edit(**/.git/**)"

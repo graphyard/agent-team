@@ -374,9 +374,9 @@ and adds the Claude settings and tool lists ([ADR 0008](90-decisions/0008-provid
 includes the coding workflow (`fragments/claude-coding.md`) and has its own
 tool lists ([ADR 0007](90-decisions/0007-core-developer-persona.md)).
 Each core persona allows the read-only git commands (`Bash(git status:*)`
-and others) and denies `SendMessage`, `ListAgents` and
-`Bash(git * --output*)`; each lists these rules, because lists replace.
-The build changes the `SendMessage` and `ListAgents` rules of each member
+and others) and denies `Bash(git * --output*)`; each lists these rules,
+because lists replace. No persona names `SendMessage` or `ListAgents`: the
+build sets the rules for these tools for each member
 ([Messages between members](35-member-messages.md#7-generated-output)).
 No core persona allows a bare `Skill`: each allows
 `Skill(plain-english:simple-english)`, and `developer` also allows

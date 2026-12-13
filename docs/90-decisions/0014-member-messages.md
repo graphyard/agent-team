@@ -51,7 +51,10 @@ to whom. The design is in [Messages between members](../35-member-messages.md).
   code, such as `Bash`, can still change these files. A project root with a
   glob character that changes these rules (`*`, `?`, `[`, `]`, `\`) is then
   an error (`ErrRootChar`, `*RootCharError`). A comma stays allowed: inside
-  `Edit(...)` it does not split the rule. The persona files do not change.
+  `Edit(...)` it does not split the rule. No persona names `SendMessage`
+  or `ListAgents`: the build sets both for each member, so the core
+  personas and the project personas do not list them (owner decision of
+  2026-12-13, after the simplify review).
 - The build adds `SendMessage` and `ListAgents` to the deny list of each
   member without recipients, also when its persona deny list does not
   name them.

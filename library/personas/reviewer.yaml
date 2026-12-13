@@ -14,8 +14,6 @@ tools:
     - "Bash(git worktree list:*)"
   deny:
     - Agent
-    - SendMessage
-    - ListAgents
     - "Bash(git * --output*)"
 prompt: |
   You review the work of the other members. Report each defect with a reason and a fix.

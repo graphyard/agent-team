@@ -398,10 +398,10 @@ user says so.
 - Each core member allows the read-only git commands
   `Bash(git status:*)`, `Bash(git log:*)`, `Bash(git diff:*)`,
   `Bash(git show:*)`, `Bash(git rev-parse:*)` and
-  `Bash(git worktree list:*)`, and denies `SendMessage`, `ListAgents` and
-  `Bash(git * --output*)`. The build changes the `SendMessage` and
-  `ListAgents` rules, and a generated hook limits the recipients of each
-  member that can send a message
+  `Bash(git worktree list:*)`, and denies `Bash(git * --output*)`. No
+  persona names `SendMessage` or `ListAgents`: the build sets the rules for
+  these tools, and a generated hook limits the recipients of each member
+  that can send a message
   ([Messages between members](35-member-messages.md#7-generated-output)).
   `git fetch` is not allowed, because `--upload-pack=<command>` makes git
   run a command; it asks the user. The audit of the options of the
@@ -431,14 +431,12 @@ user says so.
   `Skill(plain-english:simple-english)`, the read-only git rules above,
   and one `Edit` rule,
   `Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
-  each task folder; deny `Agent`, `SendMessage`, `ListAgents`,
-  `Bash(git * --output*)`,
+  each task folder; deny `Agent`, `Bash(git * --output*)`,
   `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
-  `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)`. In a team with
-  `messages`, the build removes `SendMessage` from this list when the lead
-  has recipients, as above. A file in `worktrees/` is not covered, so an
-  edit there asks the user. Each other edit and each `Bash` command other
-  than the read-only git commands asks the user. Its prompt gives the
+  `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)`. The build adds the rules
+  for `SendMessage` and `ListAgents`, as above. A file in `worktrees/` is
+  not covered, so an edit there asks the user. Each other edit and each
+  `Bash` command other than the read-only git commands asks the user. Its prompt gives the
   delegation workflow:
   1. Create the task folder and the worktrees, and write a brief for each
      member: the goal, the acceptance criteria, the limits and the

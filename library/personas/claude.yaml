@@ -14,7 +14,7 @@ tools:
     - "Bash(git show:*)"
     - "Bash(git rev-parse:*)"
     - "Bash(git worktree list:*)"
-  deny: [Agent, SendMessage, ListAgents, "Bash(git * --output*)", "Edit(**/.git)",
+  deny: [Agent, "Bash(git * --output*)", "Edit(**/.git)",
     "Edit(**/.git/**)", "Edit(~/.gitconfig)", "Edit(~/.config/git/**)"]
 prompt: |
   Use the `plain-english:simple-english` skill while you draft durable text.
