@@ -43,7 +43,7 @@
     "deny": [
       "Edit(**/.git)",
       "Edit(**/.git/**)",
-      "Edit(/$ROOT/.agent-team/sessions/golden/machines/local/developer/**)",
+      "Edit(/$ROOT/.agent-team/sessions/golden/**)",
       "Edit(~/.config/git/**)",
       "Edit(~/.gitconfig)",
       "ListAgents"

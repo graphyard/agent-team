@@ -195,10 +195,11 @@ For each member of a team with `messages`, the build writes:
   `--disallowed-tools` show the result. Each member of a team with
   `messages` takes part, also a member whose persona denies `SendMessage`;
   the hook is the only limit. The persona files do not change.
-- In the same deny list: `Edit(/<absolute path of the member folder>/**)`,
-  the folder `machines/<machine>/<member>` of the session. In Claude Code,
-  an `Edit` rule applies to each built-in tool that edits files, so the
-  member cannot change its own hook or settings with `Edit`, `Write` or
+- In the same deny list: `Edit(/<absolute path of the session folder>/**)`,
+  the folder `.agent-team/sessions/<id>` that holds the files of each
+  member. In Claude Code, an `Edit` rule applies to each built-in tool that
+  edits files. So the member cannot change the hook or the settings of any
+  member of the session, its own or the hub's, with `Edit`, `Write` or
   `NotebookEdit` (owner decision of 2026-12-13).
 
 A hub without other members has no recipients, so it gets no hook, no
@@ -221,7 +222,8 @@ Limits of the hook:
   hook does not run, and each `SendMessage` call goes through. The build
   does not check for this key (backlog, S2).
 - The `Edit` rule does not stop a shell command that writes a file. A
-  member with a `Bash` rule that writes files can change its own folder.
+  member with a `Bash` rule that writes files can change the files of the
+  session folder.
 
 ## 8. Prompts
 

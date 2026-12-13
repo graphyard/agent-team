@@ -40,7 +40,7 @@
     "defaultMode": "manual",
     "deny": [
       "Agent",
-      "Edit(/$ROOT/.agent-team/sessions/golden/machines/local/lead/**)",
+      "Edit(/$ROOT/.agent-team/sessions/golden/**)",
       "Edit(/$WORK/**/CLAUDE.local.md)",
       "Edit(/$WORK/**/CLAUDE.md)",
       "ListAgents"

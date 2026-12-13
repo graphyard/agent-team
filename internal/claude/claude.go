@@ -114,8 +114,9 @@ type Tools struct {
 // without repeats. --name passes m.SessionName and is left out when it is
 // empty. When m.Recipients has at least one name, the member can send
 // messages: the deny list loses SendMessage and gains ListAgents and
-// Edit(/<memberDir>/**), so that the member cannot change its own
-// settings or hook; settings.json gets crossSessionInbound "accept" and a
+// Edit(/<session folder>/**), where the session folder is the folder
+// three levels above memberDir, so that the member cannot change the
+// settings or the hook of any member of the session; settings.json gets crossSessionInbound "accept" and a
 // PreToolUse hook for SendMessage that runs
 // memberDir/claude/hooks/send-message.py with python3 -I and exits 2 when
 // python3 fails; and Hook holds that script, which allows a message only
@@ -244,12 +245,14 @@ func settingsJSON(allow, deny []string, mode, hookPath string) ([]byte, error) {
 
 // messageDeny returns the deny list deny of a member that can send
 // messages: without SendMessage, which the send-message hook limits, and
-// with ListAgents and an Edit rule for each file below memberDir, sorted.
-// The rule writes the absolute path memberDir with a leading "/", the form
+// with ListAgents and an Edit rule for each file of the session folder,
+// sorted. The session folder holds machines/<machine>/<member>, the folder
+// memberDir. The rule writes its absolute path with a leading "/", the form
 // of an absolute path in a Claude Code rule.
 func messageDeny(deny []string, memberDir string) []string {
 	deny = slices.DeleteFunc(deny, func(tool string) bool { return tool == "SendMessage" })
-	return sortedUnion(deny, []string{"ListAgents", "Edit(/" + filepath.ToSlash(memberDir) + "/**)"})
+	session := filepath.Dir(filepath.Dir(filepath.Dir(memberDir)))
+	return sortedUnion(deny, []string{"ListAgents", "Edit(/" + filepath.ToSlash(session) + "/**)"})
 }
 
 // pluginCopies returns the source folder of each plugin of plugins by the

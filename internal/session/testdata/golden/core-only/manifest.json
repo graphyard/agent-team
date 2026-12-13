@@ -83,7 +83,7 @@
           "deny": [
             "Edit(**/.git)",
             "Edit(**/.git/**)",
-            "Edit(/$ROOT/.agent-team/sessions/golden/machines/local/developer/**)",
+            "Edit(/$ROOT/.agent-team/sessions/golden/**)",
             "Edit(~/.config/git/**)",
             "Edit(~/.gitconfig)",
             "ListAgents"
@@ -262,7 +262,7 @@
           ],
           "deny": [
             "Agent",
-            "Edit(/$ROOT/.agent-team/sessions/golden/machines/local/lead/**)",
+            "Edit(/$ROOT/.agent-team/sessions/golden/**)",
             "Edit(/$WORK/**/CLAUDE.local.md)",
             "Edit(/$WORK/**/CLAUDE.md)",
             "ListAgents"
@@ -433,7 +433,7 @@
           ],
           "deny": [
             "Agent",
-            "Edit(/$ROOT/.agent-team/sessions/golden/machines/local/reviewer/**)",
+            "Edit(/$ROOT/.agent-team/sessions/golden/**)",
             "ListAgents"
           ]
         },

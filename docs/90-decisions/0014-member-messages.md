@@ -35,8 +35,8 @@ to whom. The design is in [Messages between members](../35-member-messages.md).
   the section.
 - A build filter on the deny list of each member of a team with `messages`
   that has recipients removes `SendMessage`, and adds `ListAgents` and an
-  `Edit` rule for the folder of the member, so that the member cannot
-  change its own hook or settings. The persona files do not change.
+  `Edit` rule for the session folder, so that the member cannot change the
+  hook or the settings of any member. The persona files do not change.
 - The settings of such a member have `crossSessionInbound: "accept"`. This
   lets each local Claude session of the user send into the member.
 - The hook command is `python3 -I '<path>' || exit 2`, so that a failure
