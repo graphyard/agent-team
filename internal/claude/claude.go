@@ -114,19 +114,20 @@ type Tools struct {
 	Deny  []string `json:"deny"  yaml:"deny"`
 }
 
-// Map builds the [Output] of member m. memberDir is the absolute folder
-// machines/<machine>/<member>; the Args name files below it. root is the
+// Map builds the [Output] of member m. sessionDir is the absolute session
+// folder and memberDir the absolute member folder in it,
+// machines/<machine>/<member>; the Args name files below memberDir, and an
+// empty memberDir gives relative Args paths. root is the
 // absolute project root and workRoot the work root of the team
 // ([resolve.WorkRoot]); each is empty when it is not known, and then gives
 // no rule. The allow and deny lists are the persona lists joined with
 // m.Allow and m.Deny, sorted, without repeats. --name passes m.SessionName
 // and is left out when it is empty.
 //
-// When m.Recipients has at least one name, the member can send messages.
-// The deny list loses SendMessage and gains ListAgents and the Edit rules
+// When [resolve.Member.HasRecipients] reports true for m, the member can
+// send messages. The deny list loses SendMessage and gains ListAgents and the Edit rules
 // that keep the member from changing the files that limit its messages:
-// Edit(/<session folder>/**), where the session folder is the folder three
-// levels above memberDir, so the member cannot change the settings or the
+// Edit(/<sessionDir>/**), so the member cannot change the settings or the
 // hook of any member of the session; and an Edit rule for
 // .claude/settings.json and .claude/settings.local.json in root and in
 // each worktree <workRoot>/*/worktrees/*, so it cannot turn off the hook
@@ -146,7 +147,7 @@ type Tools struct {
 // persona value read here has the wrong type, or when permission_mode,
 // model.name or model.effort is missing or empty. Safe for concurrent use
 // if the caller does not change m.
-func Map(m *resolve.Member, memberDir, root, workRoot string) (*Output, error) {
+func Map(m *resolve.Member, sessionDir, memberDir, root, workRoot string) (*Output, error) {
 	if m == nil {
 		m = &resolve.Member{}
 	}
@@ -156,8 +157,8 @@ func Map(m *resolve.Member, memberDir, root, workRoot string) (*Output, error) {
 	}
 	allow, deny, mode := sortedUnion(pv.allow, m.Allow), sortedUnion(pv.deny, m.Deny), pv.mode
 	var hook []byte
-	if len(m.Recipients) > 0 {
-		deny = messageDeny(deny, memberDir, root, workRoot)
+	if m.HasRecipients() {
+		deny = messageDeny(deny, sessionDir, root, workRoot)
 		hook = hookScript(m.SessionName, m.Recipients)
 	} else {
 		deny = sortedUnion(deny, []string{toolListAgents, toolSendMessage})
@@ -250,7 +251,7 @@ func settingsJSON(allow, deny []string, mode, hookPath string) ([]byte, error) {
 		keys["crossSessionInbound"] = "accept"
 		command := "python3 -I " + herdr.ShellQuote(hookPath) + " || exit 2"
 		keys["hooks"] = map[string]any{"PreToolUse": []any{map[string]any{
-			"matcher": "SendMessage",
+			"matcher": toolSendMessage,
 			"hooks":   []any{map[string]any{"type": "command", "command": command}},
 		}}}
 	}
@@ -263,16 +264,14 @@ func settingsJSON(allow, deny []string, mode, hookPath string) ([]byte, error) {
 
 // messageDeny returns the deny list deny of a member that can send
 // messages: without SendMessage, which the send-message hook limits, and
-// with ListAgents, an Edit rule for each file of the session folder and an
-// Edit rule for each Claude settings file of root and of the worktrees of
-// workRoot, sorted. The session folder holds machines/<machine>/<member>,
-// the folder memberDir. A rule writes an absolute path with a leading "/",
-// the form of an absolute path in a Claude Code rule. An empty root or
-// workRoot gives no settings rule for it.
-func messageDeny(deny []string, memberDir, root, workRoot string) []string {
+// with ListAgents, an Edit rule for each file of the session folder
+// sessionDir and an Edit rule for each Claude settings file of root and of
+// the worktrees of workRoot, sorted. A rule writes an absolute path with a
+// leading "/", the form of an absolute path in a Claude Code rule. An empty
+// root or workRoot gives no settings rule for it.
+func messageDeny(deny []string, sessionDir, root, workRoot string) []string {
 	deny = slices.DeleteFunc(deny, func(tool string) bool { return tool == toolSendMessage })
-	session := filepath.Dir(filepath.Dir(filepath.Dir(memberDir)))
-	rules := []string{toolListAgents, editRule(session, "**")}
+	rules := []string{toolListAgents, editRule(sessionDir, "**")}
 	if root != "" {
 		rules = append(rules, settingsRules(root)...)
 	}

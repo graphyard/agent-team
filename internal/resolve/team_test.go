@@ -596,6 +596,30 @@ func checkRootCharError(t *testing.T, err error, root string, c rune) {
 	}
 }
 
+// TestMemberHasRecipients checks HasRecipients with a nil member, nil and
+// empty recipients, and one recipient.
+func TestMemberHasRecipients(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		m    *resolve.Member
+		want bool
+	}{
+		{"nil member", nil, false},
+		{"nil recipients", &resolve.Member{}, false},
+		{"empty recipients", &resolve.Member{Recipients: []string{}}, false},
+		{"one recipient", &resolve.Member{Recipients: []string{"t-lead-RUN"}}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := tt.m.HasRecipients(); got != tt.want {
+				t.Errorf("HasRecipients() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 // The Error method of RootCharError accepts a nil receiver and a zero
 // value.
 func TestRootCharErrorNil(t *testing.T) {
@@ -692,19 +716,19 @@ func TestTeamMessages(t *testing.T) {
 	}
 }
 
-// TestTeamMessagesHubError checks the HubError of a bad hub. The error
-// names the file of the layer that last set messages: the team file, a
-// project patch or the session file.
-func TestTeamMessagesHubError(t *testing.T) {
-	t.Parallel()
+// hubErrorCase is a case of TestTeamMessagesHubError.
+type hubErrorCase struct {
+	name    string
+	files   map[string]string
+	session string // session file content; "" for none
+	hub     string
+	file    string // wanted File; "" for the session file
+}
+
+// hubErrorCases returns the cases of TestTeamMessagesHubError.
+func hubErrorCases() []hubErrorCase {
 	const teamFile, patchFile, nobody = "project:teams/t.yaml", "project:teams/p.yaml", "nobody"
-	tests := []struct {
-		name    string
-		files   map[string]string
-		session string // session file content; "" for none
-		hub     string
-		file    string // wanted File; "" for the session file
-	}{
+	return []hubErrorCase{
 		{
 			name: "hub removed",
 			files: map[string]string{
@@ -737,8 +761,46 @@ func TestTeamMessagesHubError(t *testing.T) {
 			session: "messages: {hub: nobody}\n",
 			hub:     nobody,
 		},
+		{
+			name: "patch without a hub keeps the hub",
+			files: map[string]string{
+				teamTFile:     messagesTeam("messages: {hub: nobody}\n"),
+				teamPatchFile: "patches: " + teamT + "\nmessages: {}\n",
+			},
+			hub: nobody, file: teamFile,
+		},
+		{
+			name:    "session file without a hub keeps the hub",
+			files:   map[string]string{teamTFile: messagesTeam("messages: {hub: nobody}\n")},
+			session: "messages: {}\n",
+			hub:     nobody, file: teamFile,
+		},
+		{
+			name: "patch sets messages without a hub",
+			files: map[string]string{
+				teamTFile:     messagesTeam(""),
+				teamPatchFile: "patches: " + teamT + "\nmessages: {}\n",
+			},
+			file: patchFile,
+		},
+		{
+			name: "null then messages without a hub",
+			files: map[string]string{
+				teamTFile:     messagesTeam("messages: {hub: lead}\n"),
+				teamPatchFile: "patches: " + teamT + "\nmessages: null\n",
+			},
+			session: "messages: {}\n",
+		},
 	}
-	for _, tt := range tests {
+}
+
+// TestTeamMessagesHubError checks the HubError of a bad hub. The error
+// names the file of the layer that last set the hub: the team file, a
+// project patch or the session file. When no layer sets the hub, it names
+// the layer that set messages.
+func TestTeamMessagesHubError(t *testing.T) {
+	t.Parallel()
+	for _, tt := range hubErrorCases() {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			sessionFile := session(t, tt.session)

@@ -305,10 +305,10 @@ func cmdExplain(c *call) error {
 		if m.Name != c.member {
 			continue
 		}
-		// The member folder in the placeholder session folder, so that a
-		// rule for the session folder shows {{session.dir}}.
-		memberDir := filepath.Join(vars.SessionDir, "machines", t.Machine, m.Name)
-		out, err := claude.Map(m, memberDir, env.Project.Root, t.WorkRoot)
+		// The placeholder session folder, so that a rule for the session
+		// folder shows {{session.dir}}. explain prints no Args, so it gives
+		// no member folder.
+		out, err := claude.Map(m, vars.SessionDir, "", env.Project.Root, t.WorkRoot)
 		if err != nil {
 			return err
 		}

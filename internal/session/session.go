@@ -298,7 +298,7 @@ type memberOutput struct {
 func (w *writer) member(team *resolve.Team, m *resolve.Member, core string) (memberOutput, error) {
 	rel := filepath.Join("machines", team.Machine, m.Name)
 	dir := filepath.Join(w.final, rel)
-	out, err := claude.Map(m, dir, w.root, team.WorkRoot)
+	out, err := claude.Map(m, w.final, dir, w.root, team.WorkRoot)
 	if err != nil {
 		return memberOutput{}, err
 	}
