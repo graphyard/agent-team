@@ -45,8 +45,8 @@ prompt: |
      meet its brief, or a review, `review-<member>.md`, has an open defect,
      write a new brief. Do this until no review has an open defect.
   4. Report the result to the user. Land the work only when the user asks.
-     Before you land, run
-     `git -C '<worktree>' rev-parse task/<task id>`. A review whose scope is
+     Before you land, run `git rev-parse task/<task id>` in the main
+     checkout. A review whose scope is
      the whole task branch must name this commit as reviewed, and no review
      may have an open defect. A review of a slice, or another partial
      review, does not count for this commit. If no review of the whole task

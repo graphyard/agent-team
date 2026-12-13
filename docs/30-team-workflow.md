@@ -234,9 +234,14 @@ provider-neutral.
   runs `cd '<worktree>'` as a command of its own, then git without `-C`.
   Tests, `/simplify` and `git commit` act on the current folder, each
   member starts in its `workdir`, and the allow rules of the read-only git
-  commands match only this form (section 7). The lead does not `cd` into a
-  worktree, because it removes the worktree at cleanup; it names the folder
-  in each git command with `git -C '<folder>'`. Each path in a command is
+  commands match only this form (section 7). The lead runs git the same
+  way: it starts in the main checkout of the home repo and runs the git
+  commands of the main checkout there. The worktrees of a repo share its
+  branches, so `git rev-parse task/<task id>` and `git log` of a task
+  branch work in the main checkout. The lead runs `cd '<worktree>'` only
+  for a command that must run in the worktree, such as `git status`, and
+  runs `cd '<main checkout>'` again before it removes the worktree
+  ([ADR 0013](90-decisions/0013-lead-runs-plain-git.md)). Each path in a command is
   in single quotes, because the work root can have spaces.
 - **Repo context.** The rules of the home project load for each member.
   The user `CLAUDE.md` does not load (Claude Code 2.1.345 with
@@ -263,12 +268,10 @@ provider-neutral.
 - **Push and merge.** A member commits when its brief says so. A member
   other than the lead never pushes. The lead lands a task only when the
   user asks: in each repo, it checks that a review of the whole task
-  branch names the commit of
-  `git -C '<worktree>' rev-parse task/<task id>` as reviewed and that no
-  review has an open defect (else a new review brief first, section 3),
-  then
-  runs `git -C '<worktree>' fetch`, then
-  `git -C '<worktree>' push <remote> task/<task id>:<default branch>`, a
+  branch names the commit of `git rev-parse task/<task id>` in the main
+  checkout as reviewed and that no review has an open defect (else a new
+  review brief first, section 3), then runs `git fetch`, then
+  `git push <remote> task/<task id>:<default branch>`, a
   fast-forward only. If the push is refused, the lead asks the user and
   never forces it. The lead never switches branches, merges or
   fast-forwards in the main checkout. For a task across repos, the lead
@@ -333,32 +336,31 @@ worktrees.
 Cleanup is a step of the workflow of the lead (section 7). It runs when a
 task ends: after the work is landed, or when the user stops the task.
 
-Each command names its folder with `git -C`, because the lead does not
-`cd` into a worktree: a shell whose folder is removed fails the next
-command (checked with git on 2026-12-11).
+A shell whose folder is removed fails the next command (checked with git
+on 2026-12-11), so the lead runs `cd '<main checkout>'` before it removes
+a worktree (section 6).
 
-1. In each repo of the task, the lead checks the worktree:
-   `git -C '<worktree>' status --porcelain` prints nothing, and after
-   `git -C '<worktree>' fetch`,
-   `git -C '<worktree>' log --oneline <remote>/<default branch>..task/<task id>`
+1. In each repo of the task, the lead checks the worktree: after
+   `cd '<worktree>'`, `git status --porcelain` prints nothing, and after
+   `git fetch`,
+   `git log --oneline <remote>/<default branch>..task/<task id>`
    prints nothing. If it prints commits, the lead stops and asks the user,
    unless the user said to drop them.
-2. It deletes the branch from inside the worktree:
-   `git -C '<worktree>' switch --detach <remote>/<default branch>`, then
-   `git -C '<worktree>' branch -d task/<task id>`. The branch has no
-   upstream (`--no-track`), so `-d` checks the merge against `HEAD`, which
-   is now `<remote>/<default branch>`. The local default branch, which the
+2. It deletes the branch: in the worktree,
+   `git switch --detach <remote>/<default branch>`; then, after
+   `cd '<main checkout>'`, `git branch -d task/<task id>`. The branch has no
+   upstream (`--no-track`), so `-d` checks the merge against `HEAD` of the
+   main checkout. The local default branch, which the
    lead does not update when it lands, does not matter. `-d` refuses a
    branch that is not merged; then the lead stops and asks the user. If the
    user said to drop the commits, the lead asks the user to delete the
    branch. It never uses `-D`.
-3. If its shell is in the worktree, it runs `cd '<main checkout>'`
-   first. It removes the worktree with
-   `git -C '<main checkout>' worktree remove '<worktree>'`. The
+3. In the main checkout, it removes the worktree with
+   `git worktree remove '<worktree>'`. The
    index in `.codegraph/` is an ignored file, so it does not stop the
    removal. The lead does not stop a process that it did not start (the
    code search fragment). If the removal fails, the lead asks the user.
-4. It runs `git -C '<main checkout>' worktree prune`.
+4. It runs `git worktree prune`.
 5. It lists the task folder with `ls -A`, so that it also sees files whose
    names start with `.`, removes each file by its name with
    `rm -f` (operating rule 1 allows `rm -f` on literal file names, not a
@@ -372,7 +374,7 @@ command (checked with git on 2026-12-11).
 
 At the start of each new task, the lead lists the task folders in the work
 root and the `task/*` worktrees of each repo it uses
-(`git -C '<main checkout>' worktree list`).
+(`git worktree list` in the main checkout of each repo).
 It reports each one that has no open task, and cleans it up only when the
 user says so.
 
@@ -399,7 +401,8 @@ user says so.
   `manual` mode of `claude`. A prefix rule does not match
   `git -C '<folder>' status` or `cd '<folder>' && git status`, so these
   forms ask too; a `git status` after a separate `cd` into an added folder
-  does not (Claude Code 2.1.345, checked on 2026-12-11). A rule such as
+  does not (Claude Code 2.1.345, checked on 2026-12-11). So no member,
+  also not the lead, runs git with `-C`. A rule such as
   `Bash(git -C * status:*)` is not used, because `*` also matches
   `git -C x push origin status`. Without the deny, each member has
   `SendMessage` and `ListAgents` and can send a message to any Claude
@@ -432,7 +435,7 @@ user says so.
      no review has an open defect.
   4. Report to the user, and land the work only when the user asks. First
      check that a review of the whole task branch names the commit of
-     `git -C '<worktree>' rev-parse task/<task id>` as reviewed, and that no
+     `git rev-parse task/<task id>` in the main checkout as reviewed, and that no
      review has an open defect; if not, send a new review brief. Then
      push `task/<task id>` to `<default branch>` of the remote (section 6).
      Do not merge or fast-forward in the main checkout.

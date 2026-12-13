@@ -18,6 +18,7 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0006 | Tool source follow-ups | [ADR 0006](0006-tool-source-follow-ups.md) | Accepted |
 | 0007 | Core developer persona and prompt fragments | [ADR 0007](0007-core-developer-persona.md) | Accepted; amended by [ADR 0008](0008-provider-neutral-base-persona.md), [ADR 0010](0010-team-workflow.md) |
 | 0008 | Provider-neutral base persona | [ADR 0008](0008-provider-neutral-base-persona.md) | Accepted; amended by [ADR 0010](0010-team-workflow.md) |
-| 0010 | Team workflow | [ADR 0010](0010-team-workflow.md) | Accepted; amended by [ADR 0012](0012-review-files-by-member.md) |
+| 0010 | Team workflow | [ADR 0010](0010-team-workflow.md) | Accepted; amended by [ADR 0012](0012-review-files-by-member.md), [ADR 0013](0013-lead-runs-plain-git.md) |
 | 0011 | agent-team writes `.agent-team/.gitignore` | [ADR 0011](0011-generated-gitignore.md) | Accepted |
 | 0012 | Review and verdict files by member | [ADR 0012](0012-review-files-by-member.md) | Accepted |
+| 0013 | The lead runs plain git | [ADR 0013](0013-lead-runs-plain-git.md) | Accepted |

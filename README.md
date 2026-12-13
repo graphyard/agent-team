@@ -98,10 +98,13 @@ default core or your herdr config.
 
    Each member runs in the `manual` permission mode. It asks you before
    each edit outside its allow rules and before each shell command, except
-   the read-only git commands (`git status`, `git log`, `git diff`,
-   `git show`, `git rev-parse`, `git worktree list`). The
-   lead names each folder with `git -C`, which these rules do not match,
-   so each git command of the lead asks too. The developer edits files in
+   the read-only commands that Claude Code knows, such as `ls` and `cd`,
+   and the read-only git commands (`git status`, `git log`, `git diff`,
+   `git show`, `git rev-parse`, `git worktree list`), in the member's
+   working folders. These run without a question only in their plain
+   form, so each member, also the lead, runs git without `-C`. Commands
+   that change something, such as `git fetch`, `git worktree add` and
+   `git push`, ask. The developer edits files in
    the task worktrees and writes its report without a question; an edit
    of another file, also in the main checkout, asks. To change the mode of each
    member, add a project patch, for example
