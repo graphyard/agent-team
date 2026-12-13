@@ -414,7 +414,9 @@ The steward sets the destination of each proposal:
      used" with a reason.
 
   No review round and no verdict. The same light check applies to other
-  changes of only docs or backlog rows, when the user says so.
+  changes of only docs or backlog rows, when the user says so. The light
+  check replaces the tip check of step 1 of "Push and merge" in the [team
+  workflow](../30-team-workflow.md), so no review needs to name the tip.
 - A backport is not a change of the steward. It is a normal task.
 
 ## 10. The first content
