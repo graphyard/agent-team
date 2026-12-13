@@ -140,10 +140,16 @@ func writeHook(t *testing.T, member string, recipients []string) string {
 	return script
 }
 
-// sendInput returns the hook input of a SendMessage call with the values
-// to and recipient, each as JSON.
+// sendInput returns the hook input of a SendMessage call to a name, as
+// Claude Code sends it, with the values to and recipient, each as JSON.
 func sendInput(to, recipient string) string {
-	return `{"tool_input": {"to": ` + to + `, "recipient": ` + recipient + `}}`
+	return toolInput(`"type": "message", "recipient_kind": "name", "to": ` + to + `, "recipient": ` + recipient)
+}
+
+// toolInput returns the hook input whose tool_input object holds keys, a
+// list of JSON object members.
+func toolInput(keys string) string {
+	return `{"tool_input": {` + keys + `}}`
 }
 
 func TestHookScript(t *testing.T) {
@@ -152,6 +158,7 @@ func TestHookScript(t *testing.T) {
 	script := writeHook(t, developer, []string{leadName})
 	py := python(t)
 	const lead, reviewer = `"` + leadName + `"`, `"t-reviewer-RUN"`
+	const toLead = `"to": ` + lead + `, "recipient": ` + lead
 	cases := []struct {
 		name, stdin, want string
 	}{
@@ -171,6 +178,10 @@ func TestHookScript(t *testing.T) {
 		{"keys differ other way", sendInput(reviewer, lead), deny},
 		{"only to", `{"tool_input": {"to": "t-lead-RUN"}}`, deny},
 		{"only recipient", `{"tool_input": {"recipient": "t-lead-RUN"}}`, deny},
+		{"missing type", toolInput(`"recipient_kind": "name", ` + toLead), deny},
+		{"type broadcast", toolInput(`"type": "broadcast", "recipient_kind": "name", ` + toLead), deny},
+		{"missing recipient kind", toolInput(`"type": "message", ` + toLead), deny},
+		{"recipient kind id", toolInput(`"type": "message", "recipient_kind": "id", ` + toLead), deny},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

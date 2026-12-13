@@ -183,12 +183,14 @@ For each member of a team with `messages`, the build writes:
 
 - `claude/hooks/send-message.py`: the hook. It holds the member name and
   the sorted list of names that it can send to. It reads the hook input
-  from stdin and takes the recipient from `tool_input`: the keys `to` and
-  `recipient` must both be strings and equal (section 4). It prints a
-  `PreToolUse` decision: `allow` when the recipient is in the list,
-  else `deny` with the reason
+  from stdin and checks the keys of `tool_input` that Claude Code sets
+  (section 4): `type` must be `"message"`, `recipient_kind` must be
+  `"name"`, and `to` and `recipient` must both be strings and equal. It
+  prints a `PreToolUse` decision: `allow` when these hold and the
+  recipient is in the list, else `deny` with the reason
   `<member> can send messages only to <names>`. Input that it cannot read,
-  or a recipient that is not a string, gives `deny`. It always exits 0.
+  a missing key, or a recipient that is not a string, gives `deny`. It
+  always exits 0.
 - In `claude/settings.json`: a `hooks.PreToolUse` entry with the matcher
   `SendMessage` and the command `python3 -I '<absolute path of the
   script>' || exit 2`, and `crossSessionInbound: "accept"`. Claude Code

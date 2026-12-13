@@ -14,8 +14,9 @@ const HookFile = "hooks/send-message.py"
 
 // hookBody is the part of the send-message hook after its two constants.
 // It reads the PreToolUse input from stdin, allows the call when
-// tool_input.to and tool_input.recipient are the same string and that
-// string is in RECIPIENTS, and denies each other call. It always prints one
+// tool_input.type is "message", tool_input.recipient_kind is "name", and
+// tool_input.to and tool_input.recipient are the same string that is in
+// RECIPIENTS, and denies each other call. It always prints one
 // decision and exits 0.
 const hookBody = `
 
@@ -23,6 +24,8 @@ const hookBody = `
 def allowed():
     try:
         tool_input = json.load(sys.stdin)["tool_input"]
+        if tool_input["type"] != "message" or tool_input["recipient_kind"] != "name":
+            return False
         to, recipient = tool_input["to"], tool_input["recipient"]
         return isinstance(to, str) and to == recipient and to in RECIPIENTS
     except Exception:
