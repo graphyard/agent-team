@@ -247,14 +247,15 @@ func TestMembersNameOwnTaskFiles(t *testing.T) {
 	}
 }
 
-// codeSpan matches the text of a Markdown code span.
-var codeSpan = regexp.MustCompile("`([^`\n]+)`")
+// codeSpan matches the text of a Markdown code span, or of one line of a
+// fenced code block.
+var codeSpan = regexp.MustCompile("(?m)`([^`\n]+)`|^```[^\n]*\n((?:[^`\n][^\n]*\n)+)```")
 
 // askingGit matches a git command in a form that Claude Code does not run
 // without a question: an option that names another repository or sets a
 // configuration value, or git joined to a cd.
 var askingGit = regexp.MustCompile(
-	`\bgit(?:\s+-[-\w]+)*?\s+(?:-C|-c|--git-dir|--work-tree)\b|\b(?:cd|pushd)\b.*(?:&&|;|\|\|).*\bgit\b`)
+	`\bgit(?:\s+-[-\w]+(?:=\S+)?)*?\s+(?:-C|-c|--git-dir|--work-tree)\b|\b(?:cd|pushd)\b.*(?:&&|;|\|\|).*\bgit\b`)
 
 // otherRepoGit is the one code span of the git workflow fragment that asks
 // the user on purpose: the lead runs git with -C in a repository other than
@@ -266,8 +267,14 @@ const otherRepoGit = "git -C '<folder>'"
 func askingGitSpans(text string) []string {
 	var spans []string
 	for _, m := range codeSpan.FindAllStringSubmatch(text, -1) {
-		if m[1] != otherRepoGit && askingGit.MatchString(m[1]) {
-			spans = append(spans, m[1])
+		lines := []string{m[1]}
+		if m[2] != "" {
+			lines = strings.Split(strings.TrimSuffix(m[2], "\n"), "\n")
+		}
+		for _, line := range lines {
+			if line != otherRepoGit && askingGit.MatchString(line) {
+				spans = append(spans, line)
+			}
 		}
 	}
 	return spans
@@ -289,6 +296,8 @@ func TestAskingGitSpans(t *testing.T) {
 		{"run `git --no-pager -C x log`", []string{"git --no-pager -C x log"}, 0},
 		{"run `git -P -C x log`", []string{"git -P -C x log"}, 0},
 		{"run `pushd x && git log`", []string{"pushd x && git log"}, 0},
+		{"run `git --exec-path=/x -C y log`", []string{"git --exec-path=/x -C y log"}, 0},
+		{"run:\n\n```sh\ngit -C y log\n```\n", []string{"git -C y log"}, 0},
 		{"write `git -C '<folder>'` in place of `git`", nil, 1},
 		{"`git -C '<folder>'` and `git -C '<folder>' status`", []string{"git -C '<folder>' status"}, 1},
 		{"run `git -c core.fsmonitor=x status`", []string{"git -c core.fsmonitor=x status"}, 0},

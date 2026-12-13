@@ -240,11 +240,14 @@ provider-neutral.
   branches, so `git rev-parse task/<task id>` and `git log` of a task
   branch work in the main checkout. The lead runs `cd '<worktree>'` only
   for a command that must run in the worktree, such as `git status`, and
-  runs `cd '<main checkout>'` again before it removes the worktree. In
-  another repo, whose folders are outside the folders of the lead, the
-  lead does not `cd`: it runs `git -C '<folder>'`, and each such command
-  asks the user, because a `cd` that the shell does not keep would run git
-  in the home repo without an error
+  runs `cd '<main checkout>'` again before it removes the worktree. After
+  each `cd '<worktree>'`, it checks with `git rev-parse --show-toplevel`
+  that the shell is in the worktree, and else stops and asks the user,
+  because a failed `cd` leaves the shell in the main checkout. In another
+  repo the lead does not `cd`: it runs `git -C '<folder>'`, and each such
+  command asks the user. The main checkout of that repo is outside the
+  folders of the lead, and a `cd` that the shell does not keep would run
+  git in the home repo without an error
   ([ADR 0013](90-decisions/0013-lead-runs-plain-git.md)). Each path in a command is
   in single quotes, because the work root can have spaces.
 - **Repo context.** The rules of the home project load for each member.
@@ -345,7 +348,8 @@ on 2026-12-11), so the lead runs `cd '<main checkout>'` before it removes
 a worktree (section 6).
 
 1. In each repo of the task, the lead checks the worktree: after
-   `cd '<worktree>'`, `git status --porcelain` prints nothing, and after
+   `cd '<worktree>'`, `git rev-parse --show-toplevel` prints the path of
+   the worktree, `git status --porcelain` prints nothing, and after
    `git fetch`,
    `git log --oneline <remote>/<default branch>..task/<task id>`
    prints nothing. If it prints commits, the lead stops and asks the user,

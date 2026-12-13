@@ -24,13 +24,26 @@ the other members do.
   refuse each landed branch. The lead runs `cd '<main checkout>'` again
   before it removes the worktree, because a shell whose folder is removed
   fails its next command.
+- After each `cd '<worktree>'`, the lead runs
+  `git rev-parse --show-toplevel`. If it does not print the path of the
+  worktree, the lead stops and asks the user (owner decision of
+  2026-12-13). A `cd` that fails, for example to a worktree whose folder
+  is gone, leaves the shell in the main checkout, where the next git
+  command would act without an error.
 - In a repository other than the home repository, the lead does not `cd`
   and runs `git -C '<folder>'`, where `<folder>` is the main checkout or
   the worktree of that repository. Each such command asks the user (owner
-  decision of 2026-12-13). The folders of another repository are outside
-  the folders of the lead. If the shell does not keep a `cd` to such a
-  folder, plain git runs in the home repository, where the branch
-  `task/<task id>` exists too, and gives no error.
+  decision of 2026-12-13). The main checkout of another repository is
+  outside the folders of the lead. If the shell does not keep a `cd` to
+  it, plain git runs in the home repository, where the branch
+  `task/<task id>` exists too, and gives no error. The worktree of that
+  repository is in the work root, but one rule for all folders of the
+  repository is simpler, and tasks across repositories are rare (owner
+  decision of 2026-12-13).
+- The project rule of the trial lead to run `cd` to the work root before
+  it removes a task folder is removed: after cleanup step 3 the shell of
+  the lead is in the main checkout, and a shell in the work root fails
+  each later git command.
 - No member prompt tells a member to run git with `-C`, other than the
   rule for another repository. The test `TestMembersRunPlainGit` in
   `internal/resolve` checks each prompt of the core personas and of the
