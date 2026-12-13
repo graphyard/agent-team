@@ -240,7 +240,11 @@ provider-neutral.
   branches, so `git rev-parse task/<task id>` and `git log` of a task
   branch work in the main checkout. The lead runs `cd '<worktree>'` only
   for a command that must run in the worktree, such as `git status`, and
-  runs `cd '<main checkout>'` again before it removes the worktree
+  runs `cd '<main checkout>'` again before it removes the worktree. In
+  another repo, whose folders are outside the folders of the lead, the
+  lead does not `cd`: it runs `git -C '<folder>'`, and each such command
+  asks the user, because a `cd` that the shell does not keep would run git
+  in the home repo without an error
   ([ADR 0013](90-decisions/0013-lead-runs-plain-git.md)). Each path in a command is
   in single quotes, because the work root can have spaces.
 - **Repo context.** The rules of the home project load for each member.
@@ -346,16 +350,16 @@ a worktree (section 6).
    `git log --oneline <remote>/<default branch>..task/<task id>`
    prints nothing. If it prints commits, the lead stops and asks the user,
    unless the user said to drop them.
-2. It deletes the branch: in the worktree,
-   `git switch --detach <remote>/<default branch>`; then, after
-   `cd '<main checkout>'`, `git branch -d task/<task id>`. The branch has no
-   upstream (`--no-track`), so `-d` checks the merge against `HEAD` of the
-   main checkout. The local default branch, which the
+2. It deletes the branch from inside the worktree:
+   `git switch --detach <remote>/<default branch>`, then
+   `git branch -d task/<task id>`. The branch has no
+   upstream (`--no-track`), so `-d` checks the merge against `HEAD`, which
+   is now `<remote>/<default branch>`. The local default branch, which the
    lead does not update when it lands, does not matter. `-d` refuses a
    branch that is not merged; then the lead stops and asks the user. If the
    user said to drop the commits, the lead asks the user to delete the
    branch. It never uses `-D`.
-3. In the main checkout, it removes the worktree with
+3. It runs `cd '<main checkout>'`, then removes the worktree with
    `git worktree remove '<worktree>'`. The
    index in `.codegraph/` is an ignored file, so it does not stop the
    removal. The lead does not stop a process that it did not start (the

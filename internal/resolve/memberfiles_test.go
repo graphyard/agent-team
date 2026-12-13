@@ -254,57 +254,77 @@ var codeSpan = regexp.MustCompile("`([^`\n]+)`")
 // without a question: an option that names another repository or sets a
 // configuration value, or git joined to a cd.
 var askingGit = regexp.MustCompile(
-	`\bgit\s+(?:-C|-c|--git-dir|--work-tree)\b|\bcd\b.*(?:&&|;|\|\|).*\bgit\b`)
+	`\bgit(?:\s+-[-\w]+)*?\s+(?:-C|-c|--git-dir|--work-tree)\b|\b(?:cd|pushd)\b.*(?:&&|;|\|\|).*\bgit\b`)
+
+// otherRepoGit is the one code span of the git workflow fragment that asks
+// the user on purpose: the lead runs git with -C in a repository other than
+// the home repository (ADR 0013).
+const otherRepoGit = "git -C '<folder>'"
 
 // askingGitSpans returns each code span of text with a git command that
-// matches askingGit.
+// matches askingGit, other than otherRepoGit.
 func askingGitSpans(text string) []string {
 	var spans []string
 	for _, m := range codeSpan.FindAllStringSubmatch(text, -1) {
-		if askingGit.MatchString(m[1]) {
+		if m[1] != otherRepoGit && askingGit.MatchString(m[1]) {
 			spans = append(spans, m[1])
 		}
 	}
 	return spans
 }
 
+// otherRepoRules returns the number of otherRepoGit code spans in text.
+func otherRepoRules(text string) int {
+	return strings.Count(text, "`"+otherRepoGit+"`")
+}
+
 func TestAskingGitSpans(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		text string
-		want []string
+		text    string
+		want    []string
+		excused int
 	}{
-		{"run `git -C '<w>' status`", []string{"git -C '<w>' status"}},
-		{"run `git -c core.fsmonitor=x status`", []string{"git -c core.fsmonitor=x status"}},
-		{"run `git --git-dir=x log`", []string{"git --git-dir=x log"}},
-		{"run `git --work-tree x status`", []string{"git --work-tree x status"}},
-		{"run `cd '<w>' && git status`", []string{"cd '<w>' && git status"}},
-		{"run `cd x; git log`", []string{"cd x; git log"}},
-		{"run `git status`, then `cd '<w>'`", nil},
-		{"Git with the `-C` option asks, and so does `cd` with `&&`.", nil},
-		{"run `git log --oneline a..b`", nil},
-		{"git -C outside a code span", nil},
+		{"run `git -C '<w>' status`", []string{"git -C '<w>' status"}, 0},
+		{"run `git --no-pager -C x log`", []string{"git --no-pager -C x log"}, 0},
+		{"run `git -P -C x log`", []string{"git -P -C x log"}, 0},
+		{"run `pushd x && git log`", []string{"pushd x && git log"}, 0},
+		{"write `git -C '<folder>'` in place of `git`", nil, 1},
+		{"`git -C '<folder>'` and `git -C '<folder>' status`", []string{"git -C '<folder>' status"}, 1},
+		{"run `git -c core.fsmonitor=x status`", []string{"git -c core.fsmonitor=x status"}, 0},
+		{"run `git --git-dir=x log`", []string{"git --git-dir=x log"}, 0},
+		{"run `git --work-tree x status`", []string{"git --work-tree x status"}, 0},
+		{"run `cd '<w>' && git status`", []string{"cd '<w>' && git status"}, 0},
+		{"run `cd x; git log`", []string{"cd x; git log"}, 0},
+		{"run `git status`, then `cd '<w>'`", nil, 0},
+		{"Git with the `-C` option asks, and so does `cd` with `&&`.", nil, 0},
+		{"run `git log --oneline a..b`", nil, 0},
+		{"git -C outside a code span", nil, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.text, func(t *testing.T) {
 			t.Parallel()
-			if got := askingGitSpans(tt.text); !slices.Equal(got, tt.want) {
-				t.Errorf("askingGitSpans(%q) = %q, want %q", tt.text, got, tt.want)
+			got, excused := askingGitSpans(tt.text), otherRepoRules(tt.text)
+			if !slices.Equal(got, tt.want) || excused != tt.excused {
+				t.Errorf("askingGitSpans(%q) = %q, %d, want %q, %d", tt.text, got, excused, tt.want, tt.excused)
 			}
 		})
 	}
 }
 
 // TestMembersRunPlainGit checks that no member prompt tells the member to run
-// git in a form that asks the user. Claude Code runs the read-only git
-// commands without a question only in their plain form, in the current
-// folder.
+// git in a form that asks the user, other than the one rule for a repository
+// other than the home repository. Claude Code runs the read-only git commands
+// without a question only in their plain form, in the current folder.
 func TestMembersRunPlainGit(t *testing.T) {
 	t.Parallel()
 	team := twoMembersEach(t)
 	for _, m := range team.Members {
 		for _, span := range askingGitSpans(m.Prompt) {
 			t.Errorf("member %s: prompt runs `%s`", m.Name, span)
+		}
+		if excused := otherRepoRules(m.Prompt); excused != 1 {
+			t.Errorf("member %s: prompt has %d rules for another repository, want 1", m.Name, excused)
 		}
 	}
 	if len(team.Members) != wantMembers {
