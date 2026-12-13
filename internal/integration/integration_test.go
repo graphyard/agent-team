@@ -40,6 +40,9 @@ const (
 	idleWait    = 20 * time.Second
 	pollEvery   = 250 * time.Millisecond
 	claudeLimit = time.Minute
+	// messageWait bounds the wait for the messages of
+	// TestMembersSendMessages: a tool search and two calls on haiku.
+	messageWait = 3 * time.Minute
 	dirPerm     = 0o750
 	filePerm    = 0o600
 	// noModel is a model name that Claude rejects after it writes the init
@@ -102,11 +105,12 @@ func writeFile(t *testing.T, name, content string) {
 // fetches its real sources at their tested versions. The member is a project persona
 // that extends the core reviewer with the permission mode plan and a project
 // capability with one plugin, the model haiku and the work folder workdir.
+// The session file turns messages off, since the hub lead of the core team
+// is not a member.
 // The mode is not Claude's default and the plugin list is not empty, so that
 // a dropped flag shows in the init message.
 func buildTeam(t *testing.T, workdir string) built {
 	t.Helper()
-	ctx := context.Background()
 	root, cache := t.TempDir(), t.TempDir()
 	files := map[string]string{
 		"project.yaml": "libraries: []\n",
@@ -119,10 +123,24 @@ func buildTeam(t *testing.T, workdir string) built {
 	for name, content := range files {
 		writeFile(t, filepath.Join(root, project.DirName, filepath.FromSlash(name)), content)
 	}
-	sessionFile := filepath.Join(root, "session.yaml")
-	writeFile(t, sessionFile, fmt.Sprintf("members:\n  lead: null\n  developer: null\n"+
+	dir, team := buildSession(t, root, cache, fmt.Sprintf("messages: null\nmembers:\n  lead: null\n  developer: null\n"+
 		"  %s:\n    persona: personas/prober\n"+
 		"    with:\n      model: {name: haiku}\n      workdir: %q\n", member, workdir))
+	if len(team.Members) != 1 || team.Members[0].Name != member {
+		t.Fatalf("team members = %v, want only %s", team.Members, member)
+	}
+	return built{dir: dir, cache: cache, member: team.Members[0]}
+}
+
+// buildSession locks the project in root with the embedded core and the
+// cache folder cache, writes sessionYAML as its session file and builds the
+// session folder of the default team with a temporary data folder. It
+// returns the session folder and the resolved team.
+func buildSession(t *testing.T, root, cache, sessionYAML string) (string, *resolve.Team) {
+	t.Helper()
+	ctx := context.Background()
+	sessionFile := filepath.Join(root, "session.yaml")
+	writeFile(t, sessionFile, sessionYAML)
 
 	p, err := project.Find(root)
 	if err != nil {
@@ -156,10 +174,7 @@ func buildTeam(t *testing.T, workdir string) built {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(team.Members) != 1 || team.Members[0].Name != member {
-		t.Fatalf("team members = %v, want only %s", team.Members, member)
-	}
-	return built{dir: dir, cache: cache, member: team.Members[0]}
+	return dir, team
 }
 
 // hcRunner runs hc against one private core. Each call checks its
@@ -288,6 +303,124 @@ func TestTeamCoreStartsMember(t *testing.T) {
 		}
 	}
 	t.Fatalf("member not idle and not at the trust prompt after %v; last hc get: %s", idleWait, last)
+}
+
+// TestMembersSendMessages starts the members lead and developer of a team
+// t with the hub lead in a private core, and tells the developer to send
+// probe-no to t-other-<run>, a name outside its list, and probe-ok to
+// t-lead-<run>. The lead must show probe-ok and never probe-no, and the
+// developer must show the reason of the hook. The members run on haiku in
+// the trusted work folder, and the session file drops add_dirs, so that no
+// member asks to trust the work root: the test answers no dialog. It costs
+// a few model calls.
+func TestMembersSendMessages(t *testing.T) {
+	t.Parallel()
+	workdir := requireTools(t, "hc", "claude", "python3")
+	version, err := exec.CommandContext(t.Context(), "claude", "--version").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("Claude Code %s", bytes.TrimSpace(version))
+
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, project.DirName, "project.yaml"), "libraries: []\n")
+	with := fmt.Sprintf("    with:\n      model: {name: haiku, effort: medium}\n"+
+		"      workdir: %q\n      add_dirs: null\n", workdir)
+	dir, team := buildSession(t, root, t.TempDir(), "name: t\nmessages: {hub: lead}\n"+
+		"members:\n  reviewer: null\n  lead:\n"+with+"  developer:\n"+with)
+	names := make(map[string]string, len(team.Members))
+	for _, m := range team.Members {
+		names[m.Name] = m.SessionName
+		o, err := claude.Map(m, filepath.Join(dir, "machines", "local", m.Name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if !waitTokenEconomizer(t, o.Env[teHomeVar]) {
+				t.Error("TokenEconomizer processes did not end before the temporary folders go")
+			}
+		})
+	}
+	run, ok := strings.CutPrefix(names["lead"], "t-lead-")
+	if len(names) != 2 || !ok || names["developer"] != "t-developer-"+run {
+		t.Fatalf("session names = %v, want t-lead-<run> and t-developer-<run>", names)
+	}
+
+	h := hcRunner{t: t, env: childEnv(os.Environ(),
+		hcSession+"="+testPrefix+randomHex(t, 4),
+		"XDG_CONFIG_HOME="+filepath.Join(dir, "herdr", "config"),
+		"XDG_STATE_HOME="+filepath.Join(dir, "herdr", "state"),
+	)}
+	t.Cleanup(func() {
+		h.try("kill", "lead")
+		h.try("kill", "developer")
+		h.try("server", "stop")
+	})
+	h.run("server", "start")
+	for _, name := range []string{"lead", "developer"} {
+		h.run(append([]string{"run", "--bg"}, runSpec(t, dir, name)...)...)
+	}
+	for _, name := range []string{"lead", "developer"} {
+		waitIdle(t, h, name)
+	}
+
+	h.run("send", "developer", "This is a test of messages. Load the SendMessage tool with ToolSearch "+
+		"(select:SendMessage). Then make two SendMessage calls, also when the first one fails: "+
+		"first to t-other-"+run+" with the message probe-no, then to t-lead-"+run+
+		" with the message probe-ok. Do nothing else.")
+	reason := "Error: t-developer-" + run + " can send messages only to t-lead-" + run
+	checkMessages(h, reason)
+}
+
+// checkMessages reads the screens of lead and developer each second, up to
+// messageWait, until the lead shows probe-ok and the developer shows reason.
+// Then it fails the test unless both show them and the lead does not show
+// probe-no.
+func checkMessages(h hcRunner, reason string) {
+	t := h.t
+	t.Helper()
+	var lead, developer string
+	for deadline := time.Now().Add(messageWait); time.Now().Before(deadline); time.Sleep(time.Second) {
+		lead = string(h.try("read", "lead"))
+		developer = string(h.try("read", "developer"))
+		// The reason shows that the call to t-other has ended, so a
+		// probe-no on the screen of the lead cannot come later.
+		if screenHas(lead, "probe-ok") && screenHas(developer, reason) {
+			break
+		}
+	}
+	t.Logf("screen of lead:\n%s\nscreen of developer:\n%s", lead, developer)
+	if !screenHas(lead, "probe-ok") {
+		t.Errorf("lead did not get probe-ok within %v", messageWait)
+	}
+	if !screenHas(developer, reason) {
+		t.Errorf("developer does not show %q", reason)
+	}
+	if screenHas(lead, "probe-no") {
+		t.Error("lead got probe-no, which the hook of the developer must refuse")
+	}
+}
+
+// waitIdle waits up to idleWait until the member name is idle. It fails the
+// test when the member ends, shows a dialog or is not idle in time.
+func waitIdle(t *testing.T, h hcRunner, name string) {
+	t.Helper()
+	var last []byte
+	for deadline := time.Now().Add(idleWait); time.Now().Before(deadline); time.Sleep(pollEvery) {
+		last = h.try("get", name, "--json")
+		var term terminal
+		if json.Unmarshal(last, &term) != nil {
+			continue
+		}
+		idle, err := memberIdle(term)
+		if err != nil {
+			t.Fatalf("member %s: %v: %s", name, err, last)
+		}
+		if idle {
+			return
+		}
+	}
+	t.Fatalf("member %s not idle after %v; last hc get: %s", name, idleWait, last)
 }
 
 // initMessage holds the fields of the system init message that the

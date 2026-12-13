@@ -1,10 +1,6 @@
 # Messages between members
 
-> **Status:** Partly implemented (S3).
-> Built: the team key `messages`, the session names and recipients of the
-> members, the section Hand-offs of each prompt, the `--name` flag, the
-> hook, the inbound setting and the deny filter.
-> Not yet: the live check.
+> **Status:** Implemented (S3).
 
 This page describes how the members of a team hand work to each other by
 message, and how a hook limits who can send a message to whom.
@@ -188,6 +184,9 @@ For each member of a team with `messages`, the build writes:
   `messages` takes part, also a member whose persona denies `SendMessage`;
   the hook is the only limit. The persona files do not change.
 
+A hub without other members has no recipients, so it gets no hook, no
+inbound setting and no change to its deny list: `SendMessage` stays denied.
+
 A member of a team without `messages` gets no hook, no inbound setting and
 no filter. Apart from its session name (section 5) and its hand-off text
 (section 8), its output is the same as today.
@@ -246,6 +245,15 @@ Before the code depends on them, a live test (build tag `live`, an
 
 The test records the Claude Code version. If a fact differs from section 4,
 the design changes first.
+
+The test is `TestMembersSendMessages`. Its team `t` has the members `lead`,
+the hub, and `developer`, on haiku in the `manual` mode. The developer
+sends `probe-no` to `t-other-<run>` and then `probe-ok` to `t-lead-<run>`.
+The test passes when the screen of the lead shows `probe-ok` and never
+`probe-no`, and the screen of the developer shows the reason of the hook.
+It runs in the `manual` mode only; the probe of section 4 checked the
+`auto` mode. The members do not get the work root with `--add-dir`, so
+that no member asks for trust: the test answers no dialog.
 
 ## 10. Left to the builder
 

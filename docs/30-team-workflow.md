@@ -1,10 +1,6 @@
 # Team workflow
 
-> **Status:** Partly implemented (S3).
-> Built: the work folder and its variable, the launch steps, the fragments
-> and the core personas of this page.
-> Not yet: the hand-over of briefs by message: the hook and the deny filter
-> of [Messages between members](35-member-messages.md).
+> **Status:** Implemented (S3).
 
 This page describes how the members of a core team work together on a task:
 the lead delegates, the members share a work folder, and each task has its
