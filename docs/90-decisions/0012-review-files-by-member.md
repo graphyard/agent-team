@@ -1,0 +1,51 @@
+# ADR 0012: Review and verdict files by member
+
+- Status: Accepted
+- Date: 2026-12-12
+- Amends: [ADR 0010](0010-team-workflow.md) (the review file and the
+  `Edit` rule of the core `reviewer`)
+
+## Decision
+
+The owner decided on 2026-12-12 that each member on a persona writes its
+own files in a task folder, also when two members share one persona.
+
+- A reviewer writes `review-<member>.md`. The core `reviewer` allows
+  `Edit(/{{team.work_dir}}/*/review-{{persona.name}}.md)`, so in the
+  settings the rule is `Edit(//<work root>/*/review-<member>.md)`. The
+  default member `reviewer` writes `review-reviewer.md`.
+- The core prompts, the fragments and the [team
+  workflow](../30-team-workflow.md) use this name. Where ADR 0010 says
+  `review.md`, read the review file of a reviewer.
+- A project persona that writes merge verdicts, such as the adversarial
+  reviewer of this repository, writes `verdict-<n>-<member>.md` and allows
+  `Edit(/{{team.work_dir}}/*/verdict-*-{{persona.name}}.md)`.
+- A finding ID keeps the form `R<round>-<n>` or `V<verdict>-<n>` when one
+  member writes the reviews or the verdicts of a task. When two or more
+  members write them, the lead adds the member name, for example
+  `reviewer-2:R1-1`.
+
+A test in `make test` gives each persona two members. It fails when the
+prompt or an allow rule of a member names a brief, report, review, verdict
+or probes file of another member, or a fixed name.
+
+## Rejected alternatives
+
+- Keep `review.md` for the first reviewer and add a suffix only for more
+  reviewers. A persona has one text for all its members, so it cannot name
+  the first member in another way.
+- Keep one `review.md` with a section for each reviewer. Two members then
+  write one file and can overwrite each other.
+
+## Rationale
+
+With one name for each persona, a second reviewer wrote the same file as
+the first one, and its allow rule let it change that file with no
+question. The member name is unique in a team, so it makes the file name
+unique.
+
+## Related
+
+- [Team workflow](../30-team-workflow.md): the design.
+- [ADR 0010](0010-team-workflow.md): the team workflow and its `Edit`
+  rules.

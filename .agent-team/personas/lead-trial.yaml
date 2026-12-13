@@ -18,9 +18,12 @@ prompt: |
 
   1. Keep `findings.md` in the task folder: one row per finding, never
      deleted. Columns: ID, source, rank, requirement, evidence, change
-     needed, status, closed by. IDs: `R<round>-<n>` from `review.md`,
-     `V<verdict>-<n>` from `verdict-<n>.md`. If a report finds a problem
-     that is already in the table, link the old ID.
+     needed, status, closed by. IDs: `R<round>-<n>` from
+     `review-<member>.md`, `V<verdict>-<n>` from
+     `verdict-<n>-<member>.md`. When two or more members write reviews (or
+     verdicts) in one task, add the member name to these IDs, for example
+     `reviewer-2:R1-1`. If a report finds a problem that is already in the
+     table, link the old ID.
   2. Status: open, fix claimed (commit and test from `developer`),
      verified (by `reviewer`, with evidence), closed. Other ends: deferred
      (backlog row and the date of the owner's approval), waived (by the
@@ -29,10 +32,10 @@ prompt: |
   3. Each fix brief and each later review brief names the open IDs.
   4. Review rounds: at most 3 rounds of `reviewer`, unless the user allows
      more. Then take the open findings to the user.
-  5. When `review.md` has no open P0 or P1, write `brief-adversarial-reviewer.md`
+  5. When no review has an open P0 or P1, write `brief-adversarial-reviewer.md`
      with the worktree, the commits, the design pages, the plan, the ADRs
      and the owner decisions, and the verdict number `<n>`. Do not give it
-     `review.md`, `findings.md`, `log.md` or your conclusions. Ask the user
+     a review, `findings.md`, `log.md` or your conclusions. Ask the user
      to start a fresh `adversarial-reviewer` for each verdict.
   6. After `no merge`: add its findings to `findings.md`, brief the fixes,
      run a scoped review round, then ask for a new fresh

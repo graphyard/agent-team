@@ -97,15 +97,15 @@ local patch, and knows that only deny rules bind then (owner decision,
 ## 5. Process notes of each persona
 
 Each member ends its own output file with a section `## Process notes`.
-The reviewer writes a round in each `## Round <n>` of `review.md`, so it
+The reviewer writes a round in each `## Round <n>` of `review-<member>.md`, so it
 uses `### Process notes` at the end of each round:
 
 | Persona | Output file | Notes about |
 |---|---|---|
 | `lead` | `log.md` | Owner questions that came late, rulings that changed, briefs that were too narrow or unclear, hand-offs that stalled, and its own slips. |
 | `developer` | `report-developer.md` | Parts of the brief that were unclear or wrong, the causes of rework, the checks of its definition of done that found a problem, and friction of tools and permissions. |
-| `reviewer` | `review.md`, for each round | What the brief left out, rules that were unclear, and findings that the checks of the developer should have found. |
-| `adversarial-reviewer` | `verdict-<n>.md` | For each finding, the earlier step that should have found it (the developer checks, a review round, the brief), and rules that slowed the verdict. |
+| `reviewer` | `review-<member>.md`, for each round | What the brief left out, rules that were unclear, and findings that the checks of the developer should have found. |
+| `adversarial-reviewer` | `verdict-<n>-<member>.md` | For each finding, the earlier step that should have found it (the developer checks, a review round, the brief), and rules that slowed the verdict. |
 | `process-steward` | the run record (section 7) | Gaps in the notes of the others, and friction in its own step. |
 
 Each member also notes each permission prompt, refused tool and open
@@ -239,7 +239,7 @@ estimate them.
 | Measure | Source |
 |---|---|
 | Fix briefs | the fix sections of `brief-developer.md` |
-| Review rounds and verdicts | `review.md` and `verdict-<n>.md` |
+| Review rounds and verdicts | each `review-<member>.md` and `verdict-<n>-<member>.md` |
 | P0 and P1 findings, by source (review round or verdict) | `findings.md` |
 | Findings that a check of the developer's definition of done should have found | the verdicts and the reviews, against the checks |
 | Owner questions before the first brief and after it | `log.md` |

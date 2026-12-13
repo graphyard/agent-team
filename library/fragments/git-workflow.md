@@ -93,8 +93,8 @@ To put work aside, make a WIP commit.
 - The lead lands a task only when the user asks. In each repository of the
   task:
   1. Run `git -C '<worktree>' rev-parse task/<task id>`. It must print the
-     last commit id that `review.md` names as reviewed. If not, give
-     `reviewer` a new brief first.
+     last commit id that a review, `review-<member>.md`, names as reviewed.
+     If not, give a reviewer a new brief first.
   2. Run `git -C '<worktree>' fetch`.
   3. Run `git -C '<worktree>' push <remote> task/<task id>:<default branch>`.
      The remote accepts this push only as a fast-forward.
@@ -110,7 +110,7 @@ In each worktree, the reviewer runs `git fetch`, then
 `git diff <remote>/<default branch>...task/<task id>`. Do not use the local
 default branch as the base, because it can be behind its remote. The
 reviewer writes its findings, its verdict and the commits that it
-reviewed in `review.md`, with the full commit id of the tip that it
+reviewed in `review-<member>.md`, with the full commit id of the tip that it
 reviewed (`git rev-parse task/<task id>`). The reviewer does not commit.
 
 ### Cleanup

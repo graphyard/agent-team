@@ -16,7 +16,7 @@
       "Bash(git show:*)",
       "Bash(git status:*)",
       "Bash(git worktree list:*)",
-      "Edit(/$WORK/*/review.md)",
+      "Edit(/$WORK/*/review-reviewer.md)",
       "Glob",
       "Grep",
       "Read",

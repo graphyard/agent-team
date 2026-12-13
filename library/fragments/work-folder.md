@@ -8,7 +8,7 @@ The team shares one work folder outside each repository:
 {{team.work_dir}}/<task id>/
   brief-<member>.md     # the lead: goal, acceptance criteria, limits, worktrees
   report-<member>.md    # the member: result, evidence, open questions
-  review.md             # the reviewer: findings, verdict, the commits reviewed
+  review-<member>.md    # a reviewer: findings, verdict, the commits reviewed
   log.md                # the lead: decisions, status, the order of landing
   worktrees/
     <repo name>/        # git worktree of the repo, on the branch task/<task id>
@@ -23,7 +23,7 @@ If you are not the lead, do these steps:
    your member name.
 2. Work only in the task folder and in the worktrees that your brief names.
 3. Write your report as `report-<member>.md` in the same task folder.
-   `reviewer` writes `review.md` instead of a report.
+   A reviewer writes `review-<member>.md` instead of a report.
 
 The lead writes the briefs and `log.md`, and has no brief.
 
