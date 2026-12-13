@@ -86,6 +86,33 @@ messaging, hooks, permissions):
   A hook that returns `allow` lets a message skip the review of auto mode.
 - No permission rule limits the recipients of `SendMessage`.
 
+Checked live on 2026-12-13 with Claude Code 2.1.345 (steps 2 and 3) and
+2.1.346 (the other steps; Claude Code updated itself during the check):
+
+- The model sends `to`, `message` and `summary`. Before the hook runs,
+  Claude Code adds `type: "message"`, `recipient`, `recipient_kind: "name"`
+  and `content`. The hook sees all seven keys. `to` and `recipient` have
+  the same value.
+- A message to a session with a unique name: `to` and `recipient` are
+  `"at-probe-b"`, the name alone. The receiving idle session starts a turn
+  with the text "Message from @at-probe-a: ...", with no dialog.
+- A hook `deny` with a reason: the sender sees `Error: <reason>`. The
+  recipient gets nothing and starts no turn.
+- The results are the same with `--permission-mode auto` and
+  `--permission-mode manual`. The hook input shows `permission_mode`
+  `"auto"` and `"default"`. With the hook `allow`, no permission dialog
+  shows in either mode.
+- Two live sessions with the same name `at-probe-b`: the hook sees the name
+  alone, `"at-probe-b"`. After the hook allows it, Claude Code does one of
+  two things. If the conversation sent to one of the two sessions before,
+  the message goes to that session, with a note that another session has
+  the name. Else, Claude Code does not send the message, and it lists the
+  sessions as `at-probe-b [704c0b]` and `at-probe-b [aba80f]`. When the
+  model sends again to the name with its identifier, `to` and `recipient`
+  are `"at-probe-b [aba80f]"`, and `recipient_kind` is still `"name"`.
+- `SendMessage` is a deferred tool. The model loads its schema with
+  `ToolSearch` before the first call.
+
 The live check of section 9 confirms the facts that the code depends on
 before the code depends on them.
 
