@@ -405,8 +405,7 @@ Note 22 is the new row `I-55` (section 5).
 
 Note 23 of the same section, as the lead wrote it after verdict 4.
 Cutoff (rule `I-24`): the section as it stood at the start of Fix round
-15, with 23 notes. Notes that the lead writes in this `log.md` later are
-only in the archive of the `-process` task.
+15, with 23 notes.
 
 > - **Observation:** The user decided that the member-messages branch
 >   lands first and this branch rebases after it. I did not see until verdict
@@ -422,6 +421,23 @@ only in the archive of the `-process` task.
 >   - **Destination:** project
 
 Note 23 is the new row `I-56` (section 5).
+
+Note 24 of the same section, as the lead wrote it after its check of Fix
+round 15. Cutoff (rule `I-24`): the section as it stood at the start of
+Fix round 16, with 24 notes. Notes that the lead writes in this `log.md`
+later are only in the archive of the `-process` task.
+
+> - **Observation:** I sent `cd '<worktree>'` and its `git rev-parse
+>   --show-toplevel` in one parallel batch again, after the same slip earlier
+>   in this task. The check printed the main checkout.
+>   - **Evidence:** this log, the Fix round 15 check entry.
+>   - **Suggested change:** A guard, not a prompt rule (register row
+>     `I-20`); until then, the lead sends a `cd` as the only call of its
+>     turn.
+>   - **Destination:** project
+
+Note 24 is a case for `I-15` and `I-20`, not a run. Its interim rule, a
+`cd` as the only call of a turn, is the new row `I-61` (section 5).
 
 ### developer (of the task 2026-12-12-developer-report-name-process)
 
@@ -1442,6 +1458,11 @@ Rows for these notes:
 | I-58 | A brief that asks for a rebase and predicts its conflicts checks each commit of the branch, not only the two tips, or says how to treat a conflict where a later commit of the branch changes a row that an earlier commit added. | project | process-steward, the note of Fix round 15 on the rebase | Approve as a trial. `git merge-tree` of the tips predicted two conflicts; the rebase stopped three times. |
 | I-59 | A change outside a `-process` task that changes a file in `.agent-team/`, or a fact that `docs/80-development/50-process-feedback.md` states, updates that page and the register in the same change, or its lead names the change to the steward. | project | process-steward, the note of Fix round 15 on the base | Approve as a trial. The base of Fix round 15 made design sections 4 and 6.3 and register row `I-51` state old facts. |
 | I-60 | `agent-team explain` in a worktree shows the rules of the running member: it uses the work folder of the main checkout, or the docs say to run it from the main checkout. | unsure | process-steward, the note of Fix round 15 on `explain` | The user decides the route. In the worktree, `explain` printed the work folder `agent-team-dogfood-180be4be`, not `agent-team-dogfood-ae45a8b5`. |
+| I-61 | Until the guard of `I-20` lands, the lead sends each `cd` as the only tool call of its turn, and its check in the next turn. | project | lead of the `-process` task, note 24 | Approve as a trial. The lead made the `I-15` slip again in Fix round 15, and its check printed the main checkout. |
+
+The register holds the current text of each row. Fix round 16 changed
+`I-37`, `I-41` and `I-51` there (findings F15-1 and F15-4 of the
+`-process` task), and not in this table.
 
 In the first batch, `I-8` and `I-10` stayed `proposed`. Section 7 has
 the later decisions of the user. This task again put probes in
@@ -1503,13 +1524,13 @@ of the lead, the user confirmed each decision of the rows from `I-1` to
 `V3-2` (2026-12-13, `log.md` of the `-process` task). The decisions of
 the rows from `I-13` (fix) to the end came later, each in its own row,
 through the lead, in `brief-process-steward-fix-3.md` to
-`brief-process-steward-fix-15.md` of the `-process` task. The user decided
+`brief-process-steward-fix-16.md` of the `-process` task. The user decided
 (2026-12-13, in `brief-process-steward-fix-7.md`) that the new rows of
 this task stay `proposed` and go to the next run: `I-29` to `I-35`,
 `I-37` to `I-41`, and `I-43` to `I-48`. The rows `I-49` to `I-51` of
 Fix round 12, `I-52` to `I-54` of Fix round 13, `I-55` of Fix round 14
-and `I-56` to `I-60` of Fix round 15 also stay `proposed` for the next
-run, as those briefs say.
+`I-56` to `I-60` of Fix round 15 and `I-61` of Fix round 16 also stay
+`proposed` for the next run, as those briefs say.
 Two rows are exceptions: the user
 approved `I-36` as a trial in `brief-process-steward-fix-8.md`, and
 decided to fix `I-42` in this task in `brief-process-steward-fix-9.md`
@@ -1566,3 +1587,8 @@ decided to fix `I-42` in this task in `brief-process-steward-fix-9.md`
 | V2-3 (`I-25`) | correct the known write paths of 6.3 | 2026-12-13 | Design section 6.3: the git index, objects and refs are outside the worktree, in the `.git` folder of the main checkout; new item for the temporary folder of the go command and of the tests (`GOTMPDIR`, else the temporary folder of the system). |
 | A3-2 (`I-13`) | OQ1, option 1: keep the folder layout of the probe files in the archive | 2026-12-13 | `personas/lead-trial.yaml` rule 8: `find '<base>' -type f -name '*.md'` after step a and the `test -L` check of step b; each file is copied to `archive/<task id>/probes-<member>/<path below the base>`; `cmp` on each pair, with the result in `log.md`, before the cleanup. The archive check runs `ls -A` on the task folder and the archive only. `-type f` keeps out a link (dry run of Fix round 13). Design 6.1 item 1 names the copy. Register row `I-13`. |
 | L13-1 | fix in this task: write `<path>` in the quote of verdict 3 as a code span | 2026-12-13 | Section 3, the quote of note 2 of verdict 3: "The lead has a brief for you: `<path>`". No other word changed. A scan of this record and the register found no other `<` outside a code span. |
+| F15-1 (`I-51`) | fix in this task, before verdict 5: make design 6.3 true for the `--output` deny of the tip | 2026-12-13 | Design section 6.3 lists the deny rules of the steward, `Bash(git * --output*)` among them, with a link to the [team workflow](../../../docs/30-team-workflow.md#7-personas); the `--output` gap text is removed. Register `I-51` cites the current backlog row "Narrow the deny rule `Bash(git * --output*)` of the core personas" and its reason. |
+| F15-2 | fix in this task, before verdict 5: make the known write paths of 6.3 true for the tip | 2026-12-13 | Design section 6.3: the redirection, the env prefix, `git -c` and the `.git/config` forms of the `auto` mode, by a link to section 4 of [Messages between members](../../../docs/35-member-messages.md#4-facts-from-claude-code); the `Edit` deny rules that the build adds; the last write path is "any file that one of the ways around the deny rules above writes". |
+| F15-3 | fix design section 4 and each sentence of 6.3 that depends on it | 2026-12-13 | Design section 4: the committed layer runs each member in the `auto` mode, by `personas/claude-auto.yaml`, and only the deny rules of a persona limit its member. Design 6.3: the allow rules do not bind; the built-in file tools can write each file that no `Edit` deny rule names. |
+| F15-4 (`I-37`, `I-41`) | update the two register rows | 2026-12-13 | Register `I-37`: the probe needs a local patch for the `manual` mode, and the `Write` question cites the owner decision of `docs/35-member-messages.md:280-284` and stays only as a live check. `I-41`: Files names `.agent-team/fragments/design-quality.md`. |
+| F15-5 | no change of ADR 0010 and no backlog row: its status line names ADR 0014 for the git `--output` deny | 2026-12-13 | None. |
