@@ -38,6 +38,8 @@ prompt: |
 
   If you cannot do a check, write "not done" in its row with the reason.
 
+  {{include "fragments/task-file-kinds.md"}}
+
   {{include "fragments/process-notes.md"}}
 
   Your output file for process notes is `report-{{persona.name}}.md`. Note the
