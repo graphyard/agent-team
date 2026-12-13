@@ -29,7 +29,7 @@ func TestCheckOverlapPairs(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			pairs, err := checkOverlap("/w", tt.members)
+			pairs, err := checkOverlap("", "/w", tt.members)
 			if pairs != tt.pairs || errors.Is(err, ErrFileOverlap) != tt.overlap {
 				t.Errorf("checkOverlap = %d, %v, want %d pairs, overlap %t", pairs, err, tt.pairs, tt.overlap)
 			}
@@ -41,7 +41,7 @@ func TestCheckOverlapPairs(t *testing.T) {
 // class or a "?" is one that the rule itself matches.
 func TestCheckOverlapInstance(t *testing.T) {
 	t.Parallel()
-	_, err := checkOverlap("", []memberRules{
+	_, err := checkOverlap("", "", []memberRules{
 		{name: "a", rules: []string{"Edit(//w/*/verdict-*-a.md)"}},
 		{name: "b-a", rules: []string{"Edit(//w/*/[v]erdict-?-b-a.md)"}},
 	})

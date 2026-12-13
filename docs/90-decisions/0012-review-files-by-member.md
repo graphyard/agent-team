@@ -50,8 +50,13 @@ The owner also decided these two trial rules on 2026-12-12:
 `agent-team validate`, and each other command that merges a team, refuses a
 team where an `Edit` allow rule of one member also matches a task file of
 another member. It reads only the rules that name their member with
-`{{persona.name}}`. The task files of a member are its brief, its report and
-each path that these rules name. The error is a `*resolve.FileOverlapError`
+`{{persona.name}}`, and of these only the rules with an absolute path
+(`//...`), with a path in the home folder (`~/...`), or with a pattern that
+matches at any depth. It does not read a rule that is relative to the project
+of the member or to the folder where it runs (`/...`, `./...`, `dir/...`),
+because it does not know that folder. The task files of a member are its
+brief, its report and each path that the rules that it reads name. The error
+is a `*resolve.FileOverlapError`
 that matches `resolve.ErrFileOverlap`:
 
 ```text

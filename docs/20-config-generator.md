@@ -430,9 +430,19 @@ one member change the file of the other with no question.
   `report-<member>.md` in a task folder, and each path that its own rules
   name. In such a path, a `*` inside a name stands for a number, for example
   `verdict-1-<member>.md`.
-- The check reads a rule with an absolute path (`//...`), or a pattern that
-  matches at any depth (no `/`, or `**/` first). Each other rule is relative
-  to a folder outside the work folder.
+- The check reads three forms of rule: an absolute path (`//...`), a path in
+  the home folder (`~/...`), and a pattern that matches at any depth (no
+  `/`, or `**/` first). In a `~/` rule, `~` is the home folder of the user
+  who runs the command. The default data folder is in the home folder.
+- The check does not read these rules:
+  - `/...`, `./...` and `dir/...`. They are relative to the project of the
+    member or to the folder where it runs, and the check does not know that
+    folder.
+  - `~/...` when the user has no home folder with an absolute path. The check
+    cannot tell which files the rule reaches.
+- The check compares a rule with the path of a file, part by part. A rule
+  that names a folder, with no `**` after it, does not match the files in
+  that folder. The check does not follow symbolic links.
 
 For example, two members `reviewer` and `adversarial-reviewer` on a persona
 that allows `verdict-*-{{persona.name}}.md` are refused, because

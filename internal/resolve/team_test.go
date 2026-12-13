@@ -545,11 +545,18 @@ func TestTeamWorkRootBadChar(t *testing.T) {
 	}
 }
 
-func TestOpenDataDirError(t *testing.T) {
-	// Not parallel: t.Setenv changes the environment.
-	if runtime.GOOS != "linux" {
-		t.Skip("an empty HOME is an error on Linux only")
-	}
+// openFunc is the type of [resolve.Open] and [resolve.OpenNoFetch].
+type openFunc func(context.Context, *project.Project, *project.Lock, locking.Options) (*resolve.Env, error)
+
+// openers returns both functions that open an environment, by name.
+func openers() map[string]openFunc {
+	return map[string]openFunc{"Open": resolve.Open, "OpenNoFetch": resolve.OpenNoFetch}
+}
+
+// lockedProject returns a project with no libraries, a lock of it for the
+// embedded core, and the options to open it.
+func lockedProject(t *testing.T) (*project.Project, *project.Lock, locking.Options) {
+	t.Helper()
 	o := cacheOpts(t, t.TempDir())
 	hash, err := library.HashOf(o.Core)
 	if err != nil {
@@ -565,10 +572,41 @@ func TestOpenDataDirError(t *testing.T) {
 		Core:    project.CoreLock{Version: version.Version, ContentHash: hash},
 		Sources: res.Lock.Sources,
 	}
+	return p, lock, o
+}
+
+// TestOpenHomeDir checks that [resolve.Open] and [resolve.OpenNoFetch] set
+// HomeDir to the home folder, and leave it empty when there is none.
+func TestOpenHomeDir(t *testing.T) {
+	// Not parallel: t.Setenv changes the environment.
+	if runtime.GOOS != "linux" {
+		t.Skip("an empty HOME is an error on Linux only")
+	}
+	p, lock, o := lockedProject(t)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	for _, home := range []string{t.TempDir(), ""} {
+		t.Setenv("HOME", home)
+		for name, open := range openers() {
+			env, err := open(t.Context(), p, lock, o)
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			if env.HomeDir != home {
+				t.Errorf("%s: HomeDir = %q, want %q", name, env.HomeDir, home)
+			}
+		}
+	}
+}
+
+func TestOpenDataDirError(t *testing.T) {
+	// Not parallel: t.Setenv changes the environment.
+	if runtime.GOOS != "linux" {
+		t.Skip("an empty HOME is an error on Linux only")
+	}
+	p, lock, o := lockedProject(t)
 	t.Setenv("XDG_DATA_HOME", "")
 	t.Setenv("HOME", "")
-	type openFunc func(context.Context, *project.Project, *project.Lock, locking.Options) (*resolve.Env, error)
-	for name, open := range map[string]openFunc{"Open": resolve.Open, "OpenNoFetch": resolve.OpenNoFetch} {
+	for name, open := range openers() {
 		env, err := open(t.Context(), p, lock, o)
 		if err == nil || !strings.Contains(err.Error(), "find data folder") || env != nil {
 			t.Errorf("%s = %v, %v; want a data folder error and no env", name, env, err)

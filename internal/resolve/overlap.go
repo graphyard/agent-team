@@ -44,6 +44,7 @@ const (
 	anyName    = "*"
 	anyFolders = "**"
 	separator  = "/"
+	homePrefix = "~/"
 )
 
 // classLen is the length of the shortest character class with a member,
@@ -92,8 +93,9 @@ type memberPaths struct {
 
 // pathsOf returns the rules and the task files of m. The task files are its
 // brief and its report in a task folder of workRoot, and one file of each
-// rule. An empty workRoot has no brief and report files.
-func pathsOf(workRoot string, wildcard *regexp.Regexp, m memberRules) memberPaths {
+// rule that [rulePath] reads with home. An empty workRoot has no brief and
+// report files.
+func pathsOf(home, workRoot string, wildcard *regexp.Regexp, m memberRules) memberPaths {
 	out := memberPaths{name: m.name}
 	if workRoot != "" {
 		for _, kind := range []string{"brief", "report"} {
@@ -102,7 +104,7 @@ func pathsOf(workRoot string, wildcard *regexp.Regexp, m memberRules) memberPath
 		}
 	}
 	for _, rule := range m.rules {
-		if pattern, ok := rulePath(rule); ok {
+		if pattern, ok := rulePath(home, rule); ok {
 			out.rules = append(out.rules, pathRule{rule: rule, pattern: pattern})
 			out.files = append(out.files, ruleFile(wildcard, pattern))
 		}
@@ -126,14 +128,15 @@ func overlapOf(m, other memberPaths) *FileOverlapError {
 }
 
 // checkOverlap returns a [*FileOverlapError] when a rule of one member can
-// match a task file of another member ([pathsOf]). It also returns the
+// match a task file of another member ([pathsOf]). home is the folder that
+// "~/" stands for in a rule, "" when it is not known. It also returns the
 // number of ordered pairs of members that it compared.
-func checkOverlap(workRoot string, members []memberRules) (int, error) {
+func checkOverlap(home, workRoot string, members []memberRules) (int, error) {
 	// One match is a wildcard or a character class of a path pattern.
 	wildcard := regexp.MustCompile(`[*?]|\[[^\]]*\]`)
 	paths := make([]memberPaths, 0, len(members))
 	for _, m := range members {
-		paths = append(paths, pathsOf(workRoot, wildcard, m))
+		paths = append(paths, pathsOf(home, workRoot, wildcard, m))
 	}
 	pairs := 0
 	for i, m := range paths {
@@ -172,10 +175,12 @@ func ruleFile(wildcard *regexp.Regexp, pattern []string) []string {
 }
 
 // rulePath returns the path pattern of an Edit rule, split at "/", for a
-// rule with an absolute path ("//..."), or a pattern that matches at any
-// depth (no "/", or "**/" first). Another rule is relative to a folder
-// outside the work folder.
-func rulePath(rule string) ([]string, bool) {
+// rule with an absolute path ("//..."), a path in the home folder ("~/..."),
+// or a pattern that matches at any depth (no "/", or "**/" first). A "~/"
+// rule is read only when home is an absolute path. Another rule ("/..." or
+// "dir/...") is relative to the project of the member or to the folder where
+// it runs, which the check does not know.
+func rulePath(home, rule string) ([]string, bool) {
 	p, ok := strings.CutPrefix(rule, "Edit(")
 	if !ok {
 		return nil, false
@@ -184,6 +189,11 @@ func rulePath(rule string) ([]string, bool) {
 	switch {
 	case strings.HasPrefix(p, "//"):
 		p = p[1:]
+	case strings.HasPrefix(p, homePrefix):
+		if !path.IsAbs(home) {
+			return nil, false
+		}
+		p = strings.TrimSuffix(home, separator) + p[1:]
 	case !strings.Contains(p, separator):
 		p = anyFolders + separator + p
 	case !strings.HasPrefix(p, anyFolders+separator):
