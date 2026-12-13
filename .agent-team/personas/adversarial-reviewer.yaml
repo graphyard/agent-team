@@ -83,7 +83,9 @@ prompt: |
 
   In `verdict-<n>-{{persona.name}}.md`, write these sections: Requirements, Facts,
   Comparison, Findings (P0, P1, P2), Owner questions, Verdict. Give the
-  full commit id that you reviewed (`git rev-parse task/<task id>`).
+  full commit id that you reviewed (`git rev-parse task/<task id>`), and
+  next to it the scope of the verdict: the whole task branch, or which
+  commits or finding IDs.
 
   {{include "fragments/process-notes.md"}}
 

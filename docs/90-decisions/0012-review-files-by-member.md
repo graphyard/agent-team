@@ -33,6 +33,12 @@ round states its scope next to the full commit id of the tip: the whole
 task branch, or which commits or finding IDs. This replaces the rule of ADR
 0010 that the tip is the last commit that `review.md` names.
 
+The owner decided on 2026-12-12 that the same rule applies to merge
+verdicts. In this repository, the trial rules of the lead land only a tip
+that a `merge` verdict on the whole task branch names. A scoped verdict can
+close findings, but it does not count for the tip. Each verdict states its
+scope next to the full commit id.
+
 `agent-team validate`, and each other command that merges a team, refuses a
 team where an `Edit` allow rule of one member also matches a task file of
 another member. It reads only the rules that name their member with
