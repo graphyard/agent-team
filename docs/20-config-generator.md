@@ -417,6 +417,35 @@ machine: local                  # every member runs here in the first version
 any other map. A higher layer can change one member, add one, or remove
 one with `reviewer: null`. *(Builder-check call.)*
 
+**Overlapping task files.** A team is refused when an `Edit` allow rule of
+one member also matches a task file of another member
+([ADR 0012](90-decisions/0012-review-files-by-member.md)). Such a rule lets
+one member change the file of the other with no question.
+
+- The check reads each `Edit` allow rule of a persona that names its member
+  with `{{persona.name}}`. A rule that names no member, such as the
+  `*/*.md` rule of the lead, is a grant that the persona writes on purpose,
+  and the check does not read it.
+- The task files of a member are `brief-<member>.md` and
+  `report-<member>.md` in a task folder, and each path that its own rules
+  name. In such a path, a `*` inside a name stands for a number, for example
+  `verdict-1-<member>.md`.
+- The check reads a rule with an absolute path (`//...`), or a pattern that
+  matches at any depth (no `/`, or `**/` first). Each other rule is relative
+  to a folder outside the work folder.
+
+For example, two members `reviewer` and `adversarial-reviewer` on a persona
+that allows `verdict-*-{{persona.name}}.md` are refused, because
+`verdict-*-reviewer.md` matches `verdict-1-adversarial-reviewer.md`:
+
+```text
+members reviewer and adversarial-reviewer: the allow rule "Edit(//<work root>/*/verdict-*-reviewer.md)" of reviewer also matches <work root>/*/verdict-1-adversarial-reviewer.md, a task file of adversarial-reviewer, so reviewer can change it without a question; rename one of the two members
+```
+
+Each command that merges a team refuses it: `validate`, `build`, `explain`,
+and `update`, which validates every team. `lock` and `fetch` do not merge a
+team.
+
 **Broker.** Until the orchestrator project defines it, `broker` is `null`
 and every member's `claude/mcp.json` is `{"mcpServers": {}}`, still loaded
 with `--strict-mcp-config`, so agents get no MCP servers at all. The
@@ -920,7 +949,7 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 | `agent-team lock` | Resolves new or changed library refs (and a changed core) to commits, checks `requires:`, resolves and prepares new or changed tool sources, and writes `agent-team.lock`. Locked entries that did not change are kept. Prints a line for each unpinned source that goes back to an older version. |
 | `agent-team update [name...]` | A name is a library or a tool source. Re-resolves the named libraries and moves the named sources that are not pinned to their newest version (all if none), prepares each moved source, validates every team, then writes the lock file and prints one line for each moved source. If a step fails, including the check of a team, it writes no lock file. |
 | `agent-team fetch` | Checks that the lock file is current, as `build` does, then makes sure each locked commit is in the cache, and prepares each locked tool source. Fetches in parallel. A stale lock file fails, and nothing is fetched. |
-| `agent-team validate [--team T]` | Merges and checks the schema without writing a session |
+| `agent-team validate [--team T]` | Merges and checks the schema and the task files of the members (section 7.4) without writing a session |
 | `agent-team build [--team T] [--session-file F] [--id ID]` | `fetch`, then writes the session folder and prints its path |
 | `agent-team explain [--team T] --member M` | Prints the merged persona, then its effective configuration (section 9.4), then the files that contributed to it |
 | `agent-team version` | Prints the agent-team version |
