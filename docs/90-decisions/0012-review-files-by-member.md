@@ -37,10 +37,12 @@ The owner decided on 2026-12-12 that the same rule applies to merge
 verdicts. In this repository, the trial rules of the lead land only a tip
 that a `merge` verdict on the whole task branch names, except a change that
 takes the light check ([process feedback](../80-development/50-process-feedback.md#9-approvals-and-the-light-check),
-section 9). The owner decided on 2026-12-13 that the light check also
-replaces the tip check of step 1 of "Push and merge". A scoped verdict can
-close findings, but it does not count for the tip. Each verdict states its
-scope next to the full commit id.
+section 9). A scoped verdict can close findings, but it does not count for the
+tip. Each verdict states its scope next to the full commit id. The owner
+decided on 2026-12-13 that the light check also replaces the tip check of step
+1 of "Push and merge". Before the push, the lead must still check that
+`git rev-parse task/<task id>` prints the commit that the lead checked. If it
+does not, the lead must do the light check again on the new tip.
 
 The owner also decided these two trial rules on 2026-12-12:
 

@@ -417,6 +417,9 @@ The steward sets the destination of each proposal:
   changes of only docs or backlog rows, when the user says so. The light
   check replaces the tip check of step 1 of "Push and merge" in the [team
   workflow](../30-team-workflow.md), so no review needs to name the tip.
+  Before the push, the lead must still check that `git rev-parse task/<task id>`
+  prints the commit that the lead checked. If it does not, the lead must do
+  the light check again on the new tip.
 - A backport is not a change of the steward. It is a normal task.
 
 ## 10. The first content
