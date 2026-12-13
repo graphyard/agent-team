@@ -1,0 +1,60 @@
+# ADR 0014: Messages between members
+
+- Status: Accepted
+- Date: 2026-12-13
+- Amends: [ADR 0010](0010-team-workflow.md) (the deny of `SendMessage` and
+  `ListAgents`, and the relay by the user)
+
+## Decision
+
+The owner decided on 2026-12-13 that members hand work to each other by
+message, and that a hook, not the prompt, enforces who can send a message
+to whom. The design is in [Messages between members](../35-member-messages.md).
+
+- Approach 1: `agent-team build` writes a hook script for each member of a
+  team with `messages`. The script holds the names that the member can send
+  to. It needs only `python3`. The session folder stays the whole contract.
+- The hub rule: a team key `messages: {hub: <member>}`. The hub can send to
+  each member, and each other member can send only to the hub. A hub that is
+  not a member, or a `messages` key without a hub, is an error of the build
+  (`ErrHub`, `*HubError`). No `messages` key, or `messages: null`, means no
+  member can send. The core team `default` sets `messages: {hub: lead}`.
+- Session names: each member of each team runs as the Claude session
+  `<team>-<member>-<run>`, where `<run>` is the first 6 hex digits of the
+  SHA-256 of the session id. The run part keeps two runs of a team apart:
+  when two sessions share a name, Claude Code can deliver a message to the
+  session that the sender wrote to before. The hook sees only the bare name.
+- The hook reads both `to` and `recipient` from `tool_input`. Both must be
+  strings and equal, and the value must be in the list of allowed names. A
+  name that Claude Code extends with an identifier, such as
+  `default-lead-3fa2c1 [aba80f]`, does not match, so the hook refuses it.
+- A section "Hand-offs" in the prompt of each member of each team names the
+  session names, and says how to hand work over. The persona text points at
+  the section.
+- A build filter on the deny list of each member of a team with `messages`
+  removes `SendMessage` and adds `ListAgents`. The persona files do not
+  change.
+- The settings of such a member have `crossSessionInbound: "accept"`.
+
+## Rejected alternatives
+
+- A rule that only the prompt enforces (ADR 0010).
+- An `agent-team hook` command: each member then depends on the binary at
+  run time, so a rebuilt or moved binary changes a running team.
+- A fixed hub with no team setting: the S2 orchestrator and product-manager
+  personas need another shape.
+- Keep the relay by the user: in the dogfood runs it is most of the work of
+  the user.
+
+## Rationale
+
+A hook that checks each `SendMessage` call limits the recipients, which no
+permission rule can do. A team setting keeps the shape of the rules in the
+team file, so S2 can change the hub or add shapes. The run part of the
+session name makes the hook comparison exact.
+
+## Related
+
+- [ADR 0010](0010-team-workflow.md)
+- [Messages between members](../35-member-messages.md)
+- [Configuration generator, section 7.4](../20-config-generator.md#74-team)

@@ -138,7 +138,7 @@
           "library": "core",
           "path": "teams/default.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:2f5dcb520e3940629019dbec4ff111da417acfbfe603ed7bb9038958c3f3b878"
+          "content_hash": "sha256:a62893aa267878d90438193783dd0998f0d5b7bd0957f4fa796e2119f7ead5c9"
         },
         {
           "library": "core",
@@ -316,7 +316,7 @@
           "library": "core",
           "path": "teams/default.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:2f5dcb520e3940629019dbec4ff111da417acfbfe603ed7bb9038958c3f3b878"
+          "content_hash": "sha256:a62893aa267878d90438193783dd0998f0d5b7bd0957f4fa796e2119f7ead5c9"
         },
         {
           "library": "core",
@@ -484,7 +484,7 @@
           "library": "core",
           "path": "teams/default.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:2f5dcb520e3940629019dbec4ff111da417acfbfe603ed7bb9038958c3f3b878"
+          "content_hash": "sha256:a62893aa267878d90438193783dd0998f0d5b7bd0957f4fa796e2119f7ead5c9"
         },
         {
           "library": "core",

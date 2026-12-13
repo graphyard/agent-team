@@ -405,6 +405,8 @@ members:                        # a map keyed by instance name: [a-z][a-z0-9_-]{
   reviewer:
     persona: security:personas/reviewer
     with: { model: { name: sonnet } }   # member-specific changes to the persona
+messages:                       # optional; null or absent: no member sends a message
+  hub: lead                     # a member name; it sends to all, the others send only to it
 herdr:                          # team core settings -> config.toml
   shell: ["/bin/bash"]
   draft_wait: 0
@@ -416,6 +418,13 @@ machine: local                  # every member runs here in the first version
 `members` is a map keyed by instance name, not a list, so it merges like
 any other map. A higher layer can change one member, add one, or remove
 one with `reviewer: null`. *(Builder-check call.)*
+
+`messages` sets who can send a message to whom (see
+[Messages between members](35-member-messages.md)). `hub` must name a member
+of the merged team, and `messages: {}` without a `hub` is an error: the
+build returns a `*HubError` that matches `ErrHub`, and the error names the
+team. A higher layer can change the hub, or turn messages off with
+`messages: null`. The core team `default` sets `hub: lead`.
 
 **Broker.** Until the orchestrator project defines it, `broker` is `null`
 and every member's `claude/mcp.json` is `{"mcpServers": {}}`, still loaded

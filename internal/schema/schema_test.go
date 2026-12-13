@@ -18,6 +18,9 @@ import (
 // keyPrompt is the persona key of the prompt.
 const keyPrompt = "prompt"
 
+// keyMessages is the team key of the messages setting.
+const keyMessages = "messages"
+
 func decode(t *testing.T, src string) any {
 	t.Helper()
 
@@ -54,6 +57,7 @@ func TestValidate(t *testing.T) {
 
 	const (
 		goodMember = `{a: {persona: p}}`
+		teamHead   = `{name: t, members: ` + goodMember + `, messages: `
 		goodLib    = `{name: a, git: g, ref: v1}`
 		goodModel  = `model: {name: opus, effort: high}`
 		planHead   = `{provider: claude, permission_mode: plan, `
@@ -92,6 +96,12 @@ func TestValidate(t *testing.T) {
 		{"prompt_mode other", schema.PersonaLayer, `{prompt_mode: append}`, "prompt_mode"},
 		{"team broker value", schema.TeamLayer, `{broker: {url: x}}`, "broker"},
 		{"team broker null", schema.TeamLayer, `{broker: null}`, ""},
+		{"team messages hub", schema.TeamLayer, `{messages: {hub: lead}}`, ""},
+		{"team messages null", schema.TeamLayer, `{messages: null}`, ""},
+		{"team messages hub number", schema.TeamLayer, `{messages: {hub: 3}}`, keyMessages},
+		{"team messages other key", schema.TeamLayer, `{messages: {hub: lead, other: 1}}`, keyMessages},
+		{"team messages hub number strict", schema.Team, teamHead + `{hub: 3}}`, keyMessages},
+		{"team messages other key strict", schema.Team, teamHead + `{hub: lead, other: 1}}`, keyMessages},
 		{"team machine", schema.TeamLayer, `{machine: remote}`, "machine"},
 		{"team member null", schema.TeamLayer, `{members: {lead: null}}`, ""},
 		{"member with extends", schema.TeamLayer, `{members: {lead: {persona: p, with: {extends: x}}}}`, "extends"},

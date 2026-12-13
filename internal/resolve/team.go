@@ -4,6 +4,7 @@
 package resolve
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -90,6 +91,10 @@ type Team struct {
 	WorkRoot string
 	// Herdr holds the merged team herdr settings, or nil.
 	Herdr map[string]any
+	// Hub is the name of the member that can send a message to each member
+	// and that each other member can send to; empty when the team has no
+	// messages key.
+	Hub string
 	// Members holds the members sorted by name.
 	Members []*Member
 	// Sources lists the team file, the project team patches and the session
@@ -188,6 +193,10 @@ func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, e
 	if err != nil {
 		return nil, err
 	}
+	t.Hub, err = hub(t.Ref, doc, members)
+	if err != nil {
+		return nil, err
+	}
 	t.Name = asString(doc["name"])
 	t.Machine = asString(doc["machine"])
 	if t.Machine == "" {
@@ -255,6 +264,47 @@ func checkTeam(ref string, doc map[string]any, members map[string]*memberState) 
 		return err
 	}
 	return nil
+}
+
+// ErrHub is the error when the messages key of a team has no hub, or names
+// a hub that is not a member. [*HubError] matches it.
+var ErrHub = errors.New("bad messages hub")
+
+// HubError is the error when the messages key of the team Team has no hub
+// (Hub is empty), or has a hub that is not a member of the team. It matches
+// [ErrHub]. A *HubError is safe for concurrent reads.
+type HubError struct {
+	// Team is the reference of the team.
+	Team string
+	// Hub is the hub name that is not a member; empty when messages names
+	// no hub.
+	Hub string
+}
+
+// Error returns "team <ref>: messages: no hub" or "team <ref>: messages:
+// hub <name> is not a member".
+func (e *HubError) Error() string {
+	if e.Hub == "" {
+		return fmt.Sprintf("team %s: messages: no hub", e.Team)
+	}
+	return fmt.Sprintf("team %s: messages: hub %s is not a member", e.Team, e.Hub)
+}
+
+// Unwrap returns [ErrHub].
+func (*HubError) Unwrap() error { return ErrHub }
+
+// hub returns the hub of the messages key of doc, or "" when it has none. It
+// returns a [*HubError] when the key has no hub or the hub is not a member.
+func hub(ref string, doc map[string]any, members map[string]*memberState) (string, error) {
+	msgs, ok := doc["messages"].(map[string]any)
+	if !ok {
+		return "", nil
+	}
+	name := asString(msgs["hub"])
+	if _, ok := members[name]; !ok || name == "" {
+		return "", &HubError{Team: ref, Hub: name}
+	}
+	return name, nil
 }
 
 // member resolves one member of t.
