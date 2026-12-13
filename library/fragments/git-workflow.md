@@ -36,8 +36,8 @@ only when the user asks.
 - Members do not create or remove worktrees.
 - Members other than the lead work only in the worktrees of their brief.
   They do not write in the main checkout of a repository.
-- The lead works in the main checkout only to fetch, to add and remove
-  worktrees, and to clean up.
+- In the main checkout, the lead only runs git: to fetch, to add and
+  remove worktrees, to check and land a task, and to clean up.
 - One member at a time writes in a worktree.
 - Each member runs git in the folder where its shell is, without `-C`.
   To work in another folder, run `cd '<folder>'` as a command of its own
@@ -54,8 +54,12 @@ only when the user asks.
   branch work in the main checkout. The lead runs `cd '<worktree>'` only
   for a command that must run in the worktree, such as `git status`. It
   runs `cd '<main checkout>'` again before it removes the worktree.
-- In a repository other than the home repository, the lead does not `cd`,
-  because that folder is outside the folders of the lead. It writes
+  After each `cd '<worktree>'`, the lead runs
+  `git rev-parse --show-toplevel`. If it does not print the path of the
+  worktree, stop and ask the user: git would act on the main checkout.
+- In a repository other than the home repository, the lead does not `cd`.
+  Its main checkout is outside the folders of the lead, and one rule for
+  all folders of that repository is simpler. The lead writes
   `git -C '<folder>'` in place of `git`, where `<folder>` is the main
   checkout or the worktree that the step names. Each such command asks
   the user.
@@ -136,7 +140,8 @@ task ends: after the work is landed, or when the user stops the task. Do
 steps 1 to 4 in each repository of the task. Then do step 5 one time.
 
 1. Make sure that the worktree is clean. Run `cd '<worktree>'`, then
-   `git status --porcelain`. It must print nothing. Run `git fetch`, then
+   `git rev-parse --show-toplevel`, which must print the path of the
+   worktree. Then run `git status --porcelain`. It must print nothing. Run `git fetch`, then
    `git log --oneline <remote>/<default branch>..task/<task id>`.
    It must print nothing: each commit is in `<remote>/<default branch>`. If it
    prints commits, stop and ask the user, unless the user said to drop
