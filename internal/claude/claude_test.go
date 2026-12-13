@@ -24,6 +24,7 @@ const (
 	keyDirs   = "add_dirs"
 	toolRead  = "Read"
 	toolFetch = "WebFetch"
+	toolAgent = "Agent"
 	dir       = "/t/machines/local/dev"
 	memberID  = "dev"
 	modelOpus = "opus"
@@ -76,7 +77,7 @@ func full() *resolve.Member {
 
 func TestArgsFullPersona(t *testing.T) {
 	t.Parallel()
-	out, err := claude.Map(full(), dir)
+	out, err := claude.Map(full(), dir, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +90,7 @@ func TestArgsFullPersona(t *testing.T) {
 		"--mcp-config", dir + "/claude/mcp.json",
 		"--system-prompt-file", dir + "/claude/system-prompt.md",
 		"--allowed-tools", "Bash(git:*),Read",
-		"--disallowed-tools", "WebFetch",
+		"--disallowed-tools", "ListAgents,SendMessage,WebFetch",
 		pluginDir, "/t/machines/local/plugins/lib/alpha",
 		pluginDir, "/t/machines/local/plugins/lib/zeta",
 		"--add-dir", "/a", "--add-dir", "/b",
@@ -116,7 +117,7 @@ func TestArgsMinimalPersona(t *testing.T) {
 		"model":           map[string]any{"name": modelOpus, keyEffort: "low"},
 		"permission_mode": "manual",
 	}}
-	out, err := claude.Map(m, dir)
+	out, err := claude.Map(m, dir, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,13 +128,14 @@ func TestArgsMinimalPersona(t *testing.T) {
 		"--strict-mcp-config",
 		"--mcp-config", dir + "/claude/mcp.json",
 		"--system-prompt-file", dir + "/claude/system-prompt.md",
+		"--disallowed-tools", "ListAgents,SendMessage",
 	}
 	if !slices.Equal(out.Args, want) {
 		t.Errorf("args\n got %q\nwant %q", out.Args, want)
 	}
 	const wantSettings = "{\n" + isolationSettings +
 		"  \"permissions\": {\n    \"allow\": [],\n    \"defaultMode\": \"manual\",\n" +
-		"    \"deny\": []\n  }\n}\n"
+		"    \"deny\": [\n      \"ListAgents\",\n      \"SendMessage\"\n    ]\n  }\n}\n"
 	if string(out.Settings) != wantSettings {
 		t.Errorf("settings = %q", out.Settings)
 	}
@@ -154,7 +156,7 @@ const isolationSettings = `  "autoMemoryEnabled": false,
 
 func TestSettingsJSON(t *testing.T) {
 	t.Parallel()
-	out, err := claude.Map(full(), dir)
+	out, err := claude.Map(full(), dir, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,6 +167,8 @@ func TestSettingsJSON(t *testing.T) {
     ],
     "defaultMode": "acceptEdits",
     "deny": [
+      "ListAgents",
+      "SendMessage",
       "WebFetch"
     ]
   }
@@ -182,9 +186,9 @@ func TestCapabilityOutputs(t *testing.T) {
 	m.MCPServers = testServers()
 	m.Env = map[string]string{envShared: "capability", "CAP": capPath}
 	m.Allow = []string{"mcp__graph__explore", toolRead}
-	m.Deny = []string{"Agent"}
+	m.Deny = []string{toolAgent}
 	m.Capabilities = []string{"graph", "core:facts"}
-	out, err := claude.Map(m, dir)
+	out, err := claude.Map(m, dir, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,11 +206,14 @@ func TestCapabilityOutputs(t *testing.T) {
 		t.Errorf("env = %v, want %v", out.Env, wantEnv)
 	}
 	i := slices.Index(out.Args, "--allowed-tools")
-	if i < 0 || out.Args[i+1] != "Bash(git:*),Read,mcp__graph__explore" || out.Args[i+3] != "Agent,WebFetch" {
+	if i < 0 || out.Args[i+1] != "Bash(git:*),Read,mcp__graph__explore" ||
+		out.Args[i+3] != "Agent,ListAgents,SendMessage,WebFetch" {
 		t.Errorf("args = %q", out.Args)
 	}
 	if !strings.Contains(string(out.Settings), `"deny": [
       "Agent",
+      "ListAgents",
+      "SendMessage",
       "WebFetch"
     ]`) {
 		t.Errorf("settings = %s", out.Settings)
@@ -215,7 +222,7 @@ func TestCapabilityOutputs(t *testing.T) {
 		Capabilities: []string{"graph", "core:facts"},
 		Tools: claude.Tools{
 			Allow: []string{"Bash(git:*)", toolRead, "mcp__graph__explore"},
-			Deny:  []string{"Agent", toolFetch},
+			Deny:  []string{toolAgent, toolList, toolSend, toolFetch},
 		},
 		Env:        wantEnv,
 		MCPServers: testServers(),
@@ -253,7 +260,7 @@ func TestEffectiveEmpty(t *testing.T) {
 	t.Parallel()
 	m := full()
 	m.Persona = map[string]any{keyModel: full().Persona[keyModel], keyMode: "plan"}
-	out, err := claude.Map(m, dir)
+	out, err := claude.Map(m, dir, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +268,7 @@ func TestEffectiveEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `{"capabilities":[],"tools":{"allow":[],"deny":[]},` +
+	const want = `{"capabilities":[],"tools":{"allow":[],"deny":["ListAgents","SendMessage"]},` +
 		`"env":{"CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD":"1","CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1",` +
 		`"DISABLE_AUTOUPDATER":"1","GIT_CONFIG_COUNT":"1","GIT_CONFIG_KEY_0":"safe.bareRepository",` +
 		`"GIT_CONFIG_PARAMETERS":"","GIT_CONFIG_VALUE_0":"explicit"},"mcp_servers":{}}`
@@ -272,7 +279,7 @@ func TestEffectiveEmpty(t *testing.T) {
 
 func TestMCPEmpty(t *testing.T) {
 	t.Parallel()
-	out, err := claude.Map(full(), dir)
+	out, err := claude.Map(full(), dir, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -287,7 +294,7 @@ func TestCoreEnvWins(t *testing.T) {
 	m.Persona["env"] = map[string]any{envShared: persona, envPrune: "on", envUpdate: "0"}
 	m.Env = map[string]string{envShared: "capability"}
 	m.CoreEnv = map[string]string{envPrune: "off", "HOME_DIR": "/state"}
-	out, err := claude.Map(m, dir)
+	out, err := claude.Map(m, dir, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +316,7 @@ func TestPluginFolders(t *testing.T) {
 		{Library: "project", Path: "plugins/one/p", Abs: "/p/plugins/one/p"},
 		{Library: "ext", Path: "tools/q", Abs: "/e/tools/q"},
 	}
-	out, err := claude.Map(m, dir)
+	out, err := claude.Map(m, dir, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -342,7 +349,7 @@ func TestEnvForced(t *testing.T) {
 			t.Parallel()
 			m := full()
 			m.Persona["env"] = map[string]any{key: "0", "X": "y"}
-			out, err := claude.Map(m, dir)
+			out, err := claude.Map(m, dir, "", "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -350,7 +357,7 @@ func TestEnvForced(t *testing.T) {
 				t.Errorf("env = %v", out.Env)
 			}
 			m.Persona["env"] = nil
-			out, err = claude.Map(m, dir)
+			out, err = claude.Map(m, dir, "", "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -376,7 +383,7 @@ func TestBudgetFormatting(t *testing.T) {
 			t.Parallel()
 			m := full()
 			m.Persona["budget_usd"] = tc.in
-			out, err := claude.Map(m, dir)
+			out, err := claude.Map(m, dir, "", "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -394,7 +401,7 @@ func TestPluginNameCollision(t *testing.T) {
 		{Library: "x", Path: "plugins/p", Abs: "/x/p"},
 		{Library: "y", Path: "plugins/p", Abs: "/y/p"},
 	}
-	_, err := claude.Map(m, dir)
+	_, err := claude.Map(m, dir, "", "")
 	if !errors.Is(err, claude.ErrPluginCollision) {
 		t.Fatalf("err = %v", err)
 	}
@@ -463,7 +470,7 @@ func TestBadValues(t *testing.T) {
 
 func checkBad(t *testing.T, m *resolve.Member, key string) {
 	t.Helper()
-	out, err := claude.Map(m, dir)
+	out, err := claude.Map(m, dir, "", "")
 	if out != nil || !errors.Is(err, claude.ErrBadValue) {
 		t.Fatalf("out = %v, err = %v", out, err)
 	}

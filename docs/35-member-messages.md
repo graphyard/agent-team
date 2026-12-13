@@ -8,11 +8,11 @@ message, and how a hook limits who can send a message to whom.
 ## 1. Intent
 
 The lead writes a brief for each member, and each member writes a report
-or a review (see [Team workflow](30-team-workflow.md)). Today each member
-denies `SendMessage` and `ListAgents`
-([ADR 0010](90-decisions/0010-team-workflow.md)), so the user passes the
+or a review (see [Team workflow](30-team-workflow.md)). Before this
+design, each member denied `SendMessage` and `ListAgents`
+([ADR 0010](90-decisions/0010-team-workflow.md)), so the user passed the
 path of each brief and each report between the lead and the members. In
-the dogfood runs this relay is most of the work of the user. The owner
+the dogfood runs this relay was most of the work of the user. The owner
 decided on 2026-12-13 that members send these hand-offs by message, and
 that a hook, not the prompt, enforces who can send a message to whom.
 
@@ -157,9 +157,11 @@ messages:
 - `hub: <member>`: that member can send to each member of the team, and
   each other member can send only to it.
 - No `messages` key, or `messages: null`: no member can send a message.
-  Each member keeps the deny of `SendMessage`, as today.
+  The build adds `SendMessage` and `ListAgents` to the deny list of each
+  member (section 7).
 - The hub must be a member of the team. A name that is not a member is an
-  error of the build that names the team file and the name.
+  error of the build that names the team file and the name, for example
+  `project:teams/t.yaml: messages: hub nobody is not a member`.
 - The core team `default` sets `messages: {hub: lead}`.
 - `messages` merges like other team keys. A higher layer can change the
   hub, or turn messages off with `messages: null`.
@@ -197,17 +199,37 @@ For each member of a team with `messages`, the build writes:
   the hook is the only limit. The persona files do not change.
 - In the same deny list: `Edit(/<absolute path of the session folder>/**)`,
   the folder `.agent-team/sessions/<id>` that holds the files of each
-  member. In Claude Code, an `Edit` rule applies to each built-in tool that
-  edits files. So the member cannot change the hook or the settings of any
-  member of the session, its own or the hub's, with `Edit`, `Write` or
-  `NotebookEdit` (owner decision of 2026-12-13).
+  member. An absolute path starts with `/`, so the rule starts with `//`,
+  the form of an absolute path in a Claude Code rule, for example
+  `Edit(//home/u/proj/.agent-team/sessions/<id>/**)`. In Claude Code, an
+  `Edit` rule applies to each built-in tool that edits files. So the member
+  cannot change the hook or the settings of any member of the session, its
+  own or the hub's, with `Edit`, `Write` or `NotebookEdit` (owner decision
+  of 2026-12-13).
+- In the same deny list: an `Edit` rule for `.claude/settings.json` and
+  for `.claude/settings.local.json` in the project root, for example
+  `Edit(//home/u/proj/.claude/settings.json)`, and in each worktree of the
+  work root, `Edit(/<work root>/*/worktrees/*/.claude/settings.json)`. The
+  launch loads these files (`--setting-sources project,local`), and
+  `disableAllHooks` in one of them turns off the hook. So the member cannot
+  turn off the hook with a built-in edit tool (owner decision of
+  2026-12-13).
+- A project root with a character that a rule cannot hold, `*`, `?`, `[`,
+  `]`, `\` or `,`, is an error of `build`, `validate` and `explain`
+  (`ErrRootChar`, `*RootCharError`) when a member has recipients. The glob
+  characters change the meaning of the `Edit` rules, and a comma splits
+  `--disallowed-tools`. The work root cannot hold them either
+  ([team workflow](30-team-workflow.md)).
 
-A hub without other members has no recipients, so it gets no hook, no
-inbound setting and no change to its deny list: `SendMessage` stays denied.
-
-A member of a team without `messages` gets no hook, no inbound setting and
-no filter. Apart from its session name (section 5) and its hand-off text
-(section 8), its output is the same as today.
+A member without recipients gets no hook and no inbound setting, and the
+build adds `SendMessage` and `ListAgents` to its deny list. This holds for
+each member of a team without `messages` and for a hub without other
+members. A persona deny list replaces the list of a lower layer, so a
+project patch such as `tools: {deny: [Agent]}` drops the deny of these
+tools; the build adds them back (owner decision of 2026-12-13). Apart from
+this, its session name (section 5) and its hand-off text (section 8), the
+output of a member of a team without `messages` is the same as before this
+design.
 
 Accept for incoming messages lets each local Claude session send to a
 member, also a session of the user. The other members of the team can send
@@ -216,14 +238,16 @@ hook to its own team.
 
 Limits of the hook:
 
-- The launch loads the project and local settings
-  (`--setting-sources project,local`). If a `.claude/settings.json` or
-  `.claude/settings.local.json` of the project sets `disableAllHooks`, the
-  hook does not run, and each `SendMessage` call goes through. The build
-  does not check for this key (backlog, S2).
-- The `Edit` rule does not stop a shell command that writes a file. A
+- If a settings file of the project sets `disableAllHooks` before the
+  launch, the hook does not run, and each `SendMessage` call goes through.
+  The build does not check for this key (backlog, S2).
+- The `Edit` rules do not stop a shell command that writes a file. A
   member with a `Bash` rule that writes files can change the files of the
-  session folder.
+  session folder and the settings files (backlog, S2).
+- The `Edit` rules cover the settings files of the project root and of the
+  worktrees of the work root only. A settings file in another folder, such
+  as the working folder of a persona with its own `workdir`, is not
+  covered.
 
 ## 8. Prompts
 

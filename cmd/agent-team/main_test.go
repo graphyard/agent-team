@@ -368,6 +368,28 @@ func TestCLIExplainPlaceholders(t *testing.T) {
 	f.mustOK(t, nameValidate, teamFlag, "project:teams/dev")
 }
 
+// TestCLIExplainMessageRules makes sure that explain shows the Edit rules
+// of a member with recipients: the session folder as its placeholder, and
+// the settings files of the project root and of the worktrees of the work
+// root.
+func TestCLIExplainMessageRules(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, "v1")
+	f.mustOK(t, nameLock)
+	out := f.mustOK(t, nameExplain, memberFlag, leadMember)
+	for _, w := range []string{
+		"- Edit(/{{session.dir}}/**)\n",
+		"- Edit(/" + f.root + "/.claude/settings.json)\n",
+		"- Edit(/" + f.root + "/.claude/settings.local.json)\n",
+		"/*/worktrees/*/.claude/settings.json)\n",
+		"/*/worktrees/*/.claude/settings.local.json)\n",
+	} {
+		if !strings.Contains(out, w) {
+			t.Errorf("explain output lacks %q:\n%s", w, out)
+		}
+	}
+}
+
 // TestCLIExplainOwnAddDirs makes sure that explain shows the add_dirs of a
 // persona that sets its own list: the list replaces the work root of base.
 func TestCLIExplainOwnAddDirs(t *testing.T) {

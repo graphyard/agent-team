@@ -296,7 +296,8 @@ func cmdExplain(c *call) error {
 	if err != nil {
 		return err
 	}
-	t, err := env.Team(c.team, "", resolve.PlaceholderVars())
+	vars := resolve.PlaceholderVars()
+	t, err := env.Team(c.team, "", vars)
 	if err != nil {
 		return err
 	}
@@ -304,7 +305,10 @@ func cmdExplain(c *call) error {
 		if m.Name != c.member {
 			continue
 		}
-		out, err := claude.Map(m, "")
+		// The member folder in the placeholder session folder, so that a
+		// rule for the session folder shows {{session.dir}}.
+		memberDir := filepath.Join(vars.SessionDir, "machines", t.Machine, m.Name)
+		out, err := claude.Map(m, memberDir, env.Project.Root, t.WorkRoot)
 		if err != nil {
 			return err
 		}

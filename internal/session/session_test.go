@@ -497,7 +497,7 @@ func pluginDirs(t *testing.T, env *resolve.Env, dir, sessionFile string) []strin
 	}
 	var out []string
 	for _, m := range team.Members {
-		o, err := claude.Map(m, "")
+		o, err := claude.Map(m, "", "", "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -668,7 +668,7 @@ func runLaunch(t *testing.T, env *resolve.Env, dir, sessionID, greeting string) 
 	}
 	memberDir := filepath.Join(dir, "machines", "local", lead)
 	idx := slices.IndexFunc(team.Members, func(m *resolve.Member) bool { return m.Name == lead })
-	out, err := claude.Map(team.Members[idx], memberDir)
+	out, err := claude.Map(team.Members[idx], memberDir, env.Project.Root, team.WorkRoot)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -723,6 +723,25 @@ func TestPathWithSpacesAndQuotes(t *testing.T) {
 	dir := build(t, env, session.Options{ID: "quotes"})
 	runLaunch(t, env, dir, "quotes", greeting)
 	runHookCommand(t, env, dir, "quotes")
+}
+
+// TestBuildRootBadChar checks that the build of a team with messages
+// refuses a project root with a comma, which would split the Edit rules of
+// --disallowed-tools, and writes no session.
+func TestBuildRootBadChar(t *testing.T) {
+	t.Parallel()
+	root := filepath.Join(t.TempDir(), "a,b")
+	p := newProject(t, root, nil, nil)
+	env := open(t, p, t.TempDir())
+	_, err := session.Build(t.Context(), env, session.Options{ID: "comma"})
+	var re *resolve.RootCharError
+	if !errors.As(err, &re) || re.Root != root || re.Char != ',' {
+		t.Fatalf("err = %v, want a RootCharError for %s", err, root)
+	}
+	_, err = os.Stat(filepath.Join(sessionsDir(p), "comma"))
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("session folder: %v, want none", err)
+	}
 }
 
 // runHookCommand runs the SendMessage hook command of the settings.json of
