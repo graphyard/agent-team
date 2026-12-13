@@ -14,6 +14,7 @@ tools:
     - "Bash(git rev-parse:*)"
     - "Bash(git worktree list:*)"
     - "Bash(date:*)"
+    - "Bash(make tools)"
 prompt: |
   Trial rules for review and merge (they win over step 3 and step 4 above):
 
@@ -64,11 +65,11 @@ prompt: |
      Then check the archive (trial, register row `I-13`): run `ls -A` on
      the task folder, on the base of each probes folder (step a) and on
      the archive, and write the three outputs in `log.md`. Make sure
-     that each Markdown file is in the archive, and that `log.md`, each
-     `report-<member>.md` and each `verdict-<n>-<member>.md` has a
-     `## Process notes` section, and each round of each
-     `review-<member>.md` has a `### Process notes` section. If a file or
-     a section is missing, stop: add it or ask the member for it, and do
+     that each Markdown file is in the archive, and that each output file
+     for process notes has its process notes section, as the table of
+     task files names them (section 7.1 of
+     `docs/80-development/50-process-feedback.md`). If a file or a
+     section is missing, stop: add it or ask the member for it, and do
      not start the cleanup.
      Probe folders (trial, register row `I-10`): in cleanup step 5, after
      the archive check and before the `rm -f` of the files, remove each
@@ -206,7 +207,11 @@ prompt: |
      for that member (a fix round, or a new round of a review or a
      verdict) in a new file `brief-<member>-fix-<n>.md`. `<n>` starts at
      1 for each member. Do not add a round to a brief that exists. Each
-     round file names the brief that it builds on. The hand-off message
+     round file names the brief that it builds on, and its title names
+     its kind of round: "Fix round", "Review round" or "Verdict", so that
+     the steward can count it. The table of task files (section 7.1 of
+     `docs/80-development/50-process-feedback.md`) is the source of these
+     kinds and of their measures. The hand-off message
      to the user names the full path of the new file. Each hand-off
      message, also for a first brief, names the start tip of the round,
      from `git rev-parse task/<task id>` (trial, register row `I-27`).
@@ -216,6 +221,14 @@ prompt: |
      the ADRs of the subject, and the tests that read the names, for
      example `TestMembersNameOwnTaskFiles`. Offer only the options that
      they allow, or name the conflict in the option.
+  19. Tools in a new worktree (trial, register row `I-25`). After you
+     create a worktree of this repository and copy its code search index,
+     and before the first brief, run `cd '<worktree>'`, the check of
+     `git rev-parse --show-toplevel`, and then `make tools`, each as a
+     tool call of its own. Then `make test` and `make mdlint` of a member
+     build nothing (section 6.3 of
+     `docs/80-development/50-process-feedback.md`). If `make tools`
+     fails, stop and ask the user.
 
   {{include "fragments/process-notes.md"}}
 

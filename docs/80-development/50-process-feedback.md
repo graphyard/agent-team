@@ -203,11 +203,37 @@ paths:
 - its report `report-<member>.md`, with its member name, in the folder
   of its task.
 
-Its allow rules give it no other write path, except the two files that
-`make test` writes in its worktree: the ignored `coverage.out`, and, outside
-CI, `.coverage-baseline.json` when the coverage goes up, which the steward
-does not commit. The committed layer does not use auto mode (section 4), so
-these limits bind. Deny rules also
+Its allow rules give it no other write path in its worktree, except the
+git files that `git add` and `git commit` write, and the paths that
+`make test` and `make mdlint` write:
+
+- `coverage.out` (ignored), from `make test`;
+- `.coverage-baseline.json`, from `make test` outside CI when the coverage
+  goes up. The steward does not commit it;
+- `bin/agent-team-lint` and `internal/tools/mdlint/node_modules/` (both
+  ignored), only when the `make tools` of the lead is missing or stale:
+  then `make test` builds the lint binary, and `make mdlint` runs
+  `npm ci`. The lead runs `make tools` in each new worktree.
+
+Outside the worktree, these commands also write caches. `go` writes its
+build cache. `agent-team validate` and `agent-team explain` write the
+cache of agent-team when the core library or a locked library is not in
+it yet (`library.CoreFrom` and `gitcache.Fetch`, through
+`resolve.OpenNoFetch`). No argument adds to this: both commands refuse
+each argument other than `--team` and `--member`.
+
+The allow rules name these two commands only in their bare form,
+`Bash(make test)` and `Bash(make mdlint)`, with no `:*`. `make` runs a
+variable from its command line as a shell command:
+`make mdlint NODE_CHECK='echo INJECTED-BY-VARIABLE; exit 7'` printed
+`INJECTED-BY-VARIABLE` (verdict 1 of the task
+`2026-12-12-developer-report-name-process`, 2026-12-13), and `make -n`
+shows the variable in place of the recipe line. So
+`Bash(make mdlint:*)` would allow any command. That Claude Code matches a
+rule with no `:*` only exactly is not probed yet (register row `I-37`).
+
+The committed layer does not use auto mode (section 4), so these limits
+bind. Deny rules also
 keep it out of the briefs, reports, reviews and verdicts of the archive,
 for a run in auto mode.
 
@@ -242,8 +268,8 @@ estimate them.
 
 | Measure | Source |
 |---|---|
-| Fix briefs, for each member | each `brief-<member>-fix-<n>.md`, and the fix sections of each `brief-<member>.md` |
-| Review rounds and verdicts, for each member | each `review-<member>.md` and `verdict-<n>-<member>.md` |
+| Fix briefs, for each member | the files and sections of a fix round, from the table of task files below |
+| Review rounds and verdicts, for each member | the review rounds and the verdict files, from the table of task files below |
 | P0 and P1 findings, by source (review round or verdict) | `findings.md` |
 | Findings that a check of the developer's definition of done should have found | the verdicts and the reviews, against the checks |
 | Owner questions before the first brief and after it | `log.md` |
@@ -251,6 +277,24 @@ estimate them.
 | Tokens of each member | herdr, when it gives them; else "not measured" |
 
 When a measure cannot be counted, the record says so and why.
+
+The table of task files is the one home of the kinds of files in a task
+folder, of their rounds and of their process notes. Lead rules 5, 8 and 17
+of `.agent-team/personas/lead-trial.yaml` and the steward persona point to
+it. The names are the generic forms that `TestMembersNameOwnTaskFiles`
+accepts ([ADR 0012](../90-decisions/0012-review-files-by-member.md),
+[ADR 0015](../90-decisions/0015-brief-file-per-fix-round.md)).
+
+| Task file | Written by | Round | Process notes | Counts in |
+|---|---|---|---|---|
+| `brief-<member>.md` | lead | the first brief of a member | none | "Fix briefs": each fix section in it, if any |
+| `brief-<member>-fix-<n>.md` | lead | a later round of the member. Its title names the kind: "Fix round", "Review round" or "Verdict" (lead rule 17) | none | "Fix briefs", only when its title is "Fix round". A review or verdict round counts in "Review rounds" or "Verdicts" |
+| `report-<member>.md` | developer, process steward | one report; a later round adds a section | `## Process notes`. The steward writes its own notes in section 3 of the run record | none |
+| `review-<member>.md` | reviewer | one section for each review round | `### Process notes` at the end of each round | "Review rounds": one for each round section |
+| `verdict-<n>-<member>.md` | adversarial reviewer | one file for each verdict | `## Process notes`, after the section Verdict | "Verdicts": one for each file |
+| `log.md` | lead | none | `## Process notes` | owner questions, exceptions to the limits, time |
+| `findings.md` | lead | none | none | P0 and P1 findings |
+| `probes-<member>/` | adversarial reviewer | none | none | none |
 
 ### 7.2 Template
 
@@ -279,7 +323,7 @@ keeps each heading, also when a section is empty: then it writes "None."
 
 | Measure | Value | Source |
 |---|---|---|
-| Fix briefs | <member: n, for each member that got one> | brief-<member>.md, brief-<member>-fix-<n>.md |
+| Fix briefs | <member: n, for each member that got one> | the files and sections of a fix round (design section 7.1, the table of task files) |
 | Review rounds | <member: n, for each reviewer> | review-<member>.md |
 | Verdicts | <member: n (merge or no merge for each), for each adversarial reviewer> | verdict-<n>-<member>.md |
 | P0 findings | <n> (review <n>, verdict <n>) | findings.md |

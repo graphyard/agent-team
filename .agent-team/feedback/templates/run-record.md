@@ -18,7 +18,7 @@
 
 | Measure | Value | Source |
 |---|---|---|
-| Fix briefs | <member: n, for each member that got one> | brief-<member>.md, brief-<member>-fix-<n>.md |
+| Fix briefs | <member: n, for each member that got one> | the files and sections of a fix round (design section 7.1, the table of task files) |
 | Review rounds | <member: n, for each reviewer> | review-<member>.md |
 | Verdicts | <member: n (merge or no merge for each), for each adversarial reviewer> | verdict-<n>-<member>.md |
 | P0 findings | <n> (review <n>, verdict <n>) | findings.md |
