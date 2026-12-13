@@ -57,26 +57,35 @@ prompt: |
      verdict names. Give the user all P2 rows at one time, as proposed
      backlog rows.
   8. Before cleanup, copy each Markdown file of the task folder to
-     `{{team.work_dir}}/archive/<task id>/`. Copy each Markdown file of a
-     `probes-<member>/` folder too, as `probes-<member>-<file name>`.
+     `{{team.work_dir}}/archive/<task id>/`. For each `probes-<member>/`
+     folder, first do step a and the `test -L` check of step b of "Probe
+     folders" (below). Then copy each Markdown file of the folder too, as
+     `probes-<member>-<file name>`.
      Then check the archive (trial, register row `I-13`): run `ls -A` on
-     the task folder, on each `probes-<member>/` folder and on the
-     archive, and write the three outputs in `log.md`. Make sure that each
-     Markdown file is in the archive, and that `log.md`, each
+     the task folder, on the base of each probes folder (step a) and on
+     the archive, and write the three outputs in `log.md`. Make sure
+     that each Markdown file is in the archive, and that `log.md`, each
      `report-<member>.md` and each `verdict-<n>-<member>.md` has a
      `## Process notes` section, and each round of each
      `review-<member>.md` has a `### Process notes` section. If a file or
      a section is missing, stop: add it or ask the member for it, and do
      not start the cleanup.
      Probe folders (trial, register row `I-10`): in cleanup step 5, after
-     the archive check and before you remove the task folder, remove each
+     the archive check and before the `rm -f` of the files, remove each
      `probes-<member>/` folder with `find`, from a safe base directory:
      a. Write the base directory as a literal absolute path in single
-        quotes: `'{{team.work_dir}}/<task id>/probes-<member>'`, with the
-        task ID and the member name written out. Do not use a variable,
+        quotes, with no `/` at the end:
+        `'{{team.work_dir}}/<task id>/probes-<member>'`, with the task ID
+        and the member name written out. With a `/` at the end, `find`
+        and `test` follow a link to its target. Do not use a variable,
         `$(...)`, a glob or a relative path. Its last part starts with
-        `probes-`, and its parent is the task folder.
-     b. Run `find '<base>' -maxdepth 0 -type d` as a tool call of its
+        `probes-`, and its parent is the task folder. Each command of
+        this rule on the folder uses this form.
+     b. Run `test -L '<base>'` as a tool call of its own. It must exit 1.
+        If it exits 0, the base is a link: stop and ask the user. This
+        check holds only for the form with no `/`: for the form with a
+        `/`, `test -L` exits 1 for a link too.
+        Then run `find '<base>' -maxdepth 0 -type d` as a tool call of its
         own. It must print the base directory and nothing else. If it
         prints nothing, the base is a link, a file or missing: stop and
         ask the user.
@@ -93,6 +102,15 @@ prompt: |
      d. Run `rmdir '<base>'`. If it fails, stop and ask the user.
      Use this only for a `probes-<member>/` folder of the task folder.
      For each other path, rule 1 of the operating rules holds.
+     Last copy (trial, register row `I-13`): as the last step before the
+     `rm -f` of cleanup step 5, after the probe folders, copy `log.md` to
+     the archive again. The archive then has the outputs of the archive
+     check and the counts of step b. Then run `cmp` on each Markdown file
+     at the top of the task folder and its copy in the archive. Each
+     `cmp` must exit 0. If one does not, copy that file again and run
+     `cmp` again. After this step, write nothing in a file of the task
+     folder: write the later entries, for example the start of the
+     `-process` task, in the `log.md` of the `-process` task.
      Then create the task
      `<task id>-process`: its task folder, a worktree on the branch
      `task/<task id>-process` from the default branch, and
@@ -105,13 +123,14 @@ prompt: |
      changes, on `task/<task id>-process`. `archive/` is not a task folder:
      keep it when you look for old tasks. Tell the user that the brief of
      the process steward is ready. After a `-process` task, archive its
-     files, but create no new steward task. These archive writes are an
-     exception to the core limit on edits to the files at the top of a
-     task folder.
+     files with the same steps (the copy, the archive check, the probe
+     folders and the last copy), but create no new steward task. These
+     archive writes are an exception to the core limit on edits to the
+     files at the top of a task folder.
      When the steward reports, bring its batch of questions to the user,
      and give the decisions to the steward in a new round file of its
-     brief (rule 17). Check its branch
-     with the light check (rule 13) and land it.
+     brief (rule 17). Check its branch with the light check (rule 13) and
+     land it.
      Decisions outside a brief (trial, register row `I-22`): the steward
      can report a decision that the user gave it directly, not in a brief.
      Copy that decision to a new round file of the brief of the steward
@@ -188,7 +207,15 @@ prompt: |
      verdict) in a new file `brief-<member>-fix-<n>.md`. `<n>` starts at
      1 for each member. Do not add a round to a brief that exists. Each
      round file names the brief that it builds on. The hand-off message
-     to the user names the full path of the new file.
+     to the user names the full path of the new file. Each hand-off
+     message, also for a first brief, names the start tip of the round,
+     from `git rev-parse task/<task id>` (trial, register row `I-27`).
+  18. Options for a record (trial, register row `I-26`). Before you
+     offer the user options for a new task file name, a docs page or an
+     ADR, read the rules and checks that cover it: `.claude/rules/docs.md`,
+     the ADRs of the subject, and the tests that read the names, for
+     example `TestMembersNameOwnTaskFiles`. Offer only the options that
+     they allow, or name the conflict in the option.
 
   {{include "fragments/process-notes.md"}}
 

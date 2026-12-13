@@ -198,10 +198,11 @@ shows the text of the lead.
 
 Notes 9 to 12 of the same section, as the lead wrote them during Fix
 rounds 3 and 4 and the developer rounds of the `-process` task. Cutoff
-(rule `I-24`): the section as it stood at the start of Fix round 5, the
-last round of the steward on this branch, with 12 notes. Notes that the
-lead writes in this `log.md` later are only in the archive of the
-`-process` task. In note 10, the angle brackets of
+(rule `I-24`): the section as it stood at the start of Fix round 6, the
+last round of the steward on this branch. It had 12 notes, the same as
+at the start of Fix round 5. Notes that the lead writes in this `log.md`
+later are only in the archive of the `-process` task. In note 10, the
+angle brackets of
 "brief-&lt;member&gt;-fix-&lt;n&gt;.md" are written as Markdown entities,
 so that the page shows the text of the lead.
 
@@ -253,12 +254,12 @@ note 12 is register row `I-27` (section 5).
 
 This developer is not a member of the task under study. It worked on the
 `-process` branch: the task file test, the docs and ADR 0015 for `I-23`.
-No steward runs after a `-process` task, and `I-17` names only the lead,
-so its notes are quoted here as records, as the developer wrote them in
-`report-developer.md` of the `-process` task folder. Register row `I-28`
-proposes to widen `I-17` to each member of a `-process` task (section 5).
-The suggestions are not in new rows. The rows that cover some of them are
-named after the quotes.
+No steward runs after a `-process` task, so its notes are quoted here as
+records (register rows `I-17` and `I-28`), as the developer wrote them in
+`report-developer.md` of the `-process` task folder. Cutoff (rule
+`I-24`): the file as it stood at the start of Fix round 6, with the
+same 13 notes as at the start of Fix round 5. The rows for its
+suggestions are named after the quotes.
 
 From the first report (section "Process notes"):
 
@@ -361,9 +362,90 @@ From Fix round 2 (section "Process notes"):
 >
 > No permission prompt, refused tool or open dialog stopped me.
 
-Rows that cover some of these notes: the `cd` slip is `I-15` and `I-20`;
-the conflict of a decision with `.claude/rules/docs.md` is `I-26`; the
-start tip in the hand-off message is `I-27`.
+Rows for these notes:
+
+- the `cd` slip: `I-15` and `I-20`;
+- the conflict of a decision with `.claude/rules/docs.md` (first report,
+  note 2, and Fix round 1, note 1): `I-26`;
+- the start tip in the hand-off message: `I-27`;
+- the order of the checks before a commit: `I-29`;
+- one review pass for a diff with no code: `I-30`;
+- the reason of the user for a decision: `I-31`.
+
+The notes on D4 and the mutants, on the line of `team.json`, on
+`tparallel`, on check 3, and on the old ADR number in a test comment have
+no row. The user decided the rows of the
+developer notes in `brief-process-steward-fix-6.md`, item 3.
+
+### reviewer (of the task 2026-12-12-developer-report-name-process)
+
+This reviewer is not a member of the task under study. It reviewed the
+`-process` branch, round 1, on the tip `ef87282`. Its notes are quoted
+here as records (register rows `I-17` and `I-28`), as it wrote them in
+the section "Process notes" of round 1 of `review-reviewer.md` of the
+`-process` task folder. Cutoff (rule `I-24`): the file as it stood at
+the start of Fix round 6, with round 1 only.
+
+> - **Observation:** `agent-team explain` in a worktree prints the paths of
+>   another work folder. The prompt says
+>   `.../work/agent-team-dogfood-180be4be/default`, but the team runs in
+>   `.../work/agent-team-dogfood-ae45a8b5/default`.
+>   - **Evidence:** `go run ./cmd/agent-team explain --member lead` in the
+>     worktree, output line 2 (`add_dirs`) and the "Work folder" section.
+>   - **Suggested change:** say in reviewer briefs that `explain` in a
+>     worktree shows the work folder of the worktree path, so path checks
+>     must use the text, not the hash. Or let `explain` take the project
+>     path of the main checkout.
+>   - **Destination:** unsure
+> - **Observation:** after a `cd` into my scratchpad inside a command, the
+>   shell went back to the main checkout, not to the worktree. The next
+>   command would have run there.
+>   - **Evidence:** the tool result "Shell cwd was reset to
+>     /home/david-waltermire/git/graphyard/agent-team-dogfood" after
+>     `cd /tmp/claude-1000/s/.../scratchpad/copy && go test ...`. I ran
+>     `cd '<worktree>'` again before the next git command.
+>   - **Suggested change:** add to the fragment of `I-15`
+>     (`.agent-team/fragments/cd-in-sequence.md`): a `cd` outside the
+>     working folders resets the shell to the start folder. Run probes in
+>     another folder with `( cd ... )` or absolute paths, and check the
+>     folder again before git.
+>   - **Destination:** project
+> - **Observation:** my own slip. I wrote `git -C '<worktree>' show ...`
+>   in one background command, against the git workflow rule "without
+>   `-C`". It ran with no question (auto mode). It was read-only.
+>   - **Evidence:** my background command that compared
+>     `.coverage-baseline.json`.
+>   - **Suggested change:** none beyond the rule; a hook of backlog row
+>     `I-20` would catch it.
+>   - **Destination:** project
+> - **Observation:** the brief did not name the sources of the quotes for
+>   O10 (the archive, and `log.md` and `report-developer.md` of the
+>   `-process` task folder). I found them from the run record.
+>   - **Evidence:** `brief-reviewer.md`, O10.
+>   - **Suggested change:** a review brief of a run record names each
+>     folder that the quotes come from.
+>   - **Destination:** project
+> - **Observation:** R1-1 and R1-2 are in persona text that no test
+>   checks. The light checks of the lead and `make test` cannot find
+>   them.
+>   - **Evidence:** rule 8 of `lead-trial.yaml`; R1-2 needed a live `find`
+>     probe.
+>   - **Suggested change:** when a persona rule runs a destructive command,
+>     the steward or developer writes a probe of each check of the rule in
+>     its report.
+>   - **Destination:** project
+> - No permission prompt, refused tool or open dialog stopped me.
+
+Rows for these notes:
+
+- `explain` in a worktree prints the paths of another work folder:
+  `I-32`;
+- a `cd` outside the working folders resets the shell: `I-33`;
+- the `git -C` slip: `I-20`;
+- a review brief of a run record names the folders of the quotes:
+  `I-34`;
+- a probe of each check of a persona rule that runs a destructive
+  command: `I-35`.
 
 ### process-steward
 
@@ -493,6 +575,25 @@ start tip in the hand-off message is `I-27`.
   - **Suggested change:** Add narrow allow rules for these commands, and
     for `explain`. The user approved four rules (section 7).
   - **Destination:** project
+- **Observation:** In Fix round 6, I put a `cd` into my scratchpad in a
+  probe command. After it, the shell went back to the main checkout, not
+  to the worktree, the same as in note 2 of the reviewer of the
+  `-process` task. My next command was a `cd` to the worktree and a check,
+  so no command ran in the main checkout.
+  - **Evidence:** the tool result "Shell cwd was reset to
+    /home/david-waltermire/git/graphyard/agent-team-dogfood" after the
+    probe command of R1-2.
+  - **Suggested change:** Register row `I-33`.
+  - **Destination:** project
+- **Observation:** My brief allowed an edit of one sentence of
+  `docs/80-development/50-process-feedback.md`, outside the edit paths of
+  my persona. Auto mode let the edit run with no question.
+  - **Evidence:** the Edit result for that file in Fix round 6; the
+    allow rules of `process-steward.yaml` name only `.agent-team/` and
+    `docs/80-development/40-backlog.md`.
+  - **Suggested change:** None. Without auto mode, the edit asks the
+    user, which is right for a path outside the persona.
+  - **Destination:** project
 
 ## 4. Analysis
 
@@ -546,8 +647,16 @@ start tip in the hand-off message is `I-27`.
 | I-26 | Before the lead offers the user options for a new task file name, a docs page or an ADR, it reads the rules and checks that cover it (`.claude/rules/docs.md`, `TestMembersNameOwnTaskFiles`, the ADRs). It offers only options that they allow, or names the conflict in the option. | project | lead of the `-process` task, notes 10 and 11; developer of the `-process` task, first report, note 2, and Fix round 1, note 1 | Approve as a trial. Two decisions of this task could not be applied as the user gave them: `I-23` failed the test (note 10), and the ADR 0012 amendment broke `.claude/rules/docs.md:61-70` (note 11). Each cost a round: Fix round 3 of the steward, and Fix round 1 of the developer. The notes of the lead name two checks; one row holds both, because the change is the same: read the rule before the option. |
 | I-27 | Each hand-off message names the start tip of the round, next to the path of the brief file. | project | lead of the `-process` task, note 12; developer of the `-process` task, first report, note 8 | Approve as a trial, as a part of the hand-off rule of `I-23` (lead rule 17). The lead wrote "Fits register row `I-23`", but the user decided `I-23` without the start tip, so it needs its own decision. One case: the developer took the tip from `log.md`. |
 | I-28 | Widen `I-17`: the steward quotes the process notes of each member of its own `-process` task, not only the lead, under a heading for each member. The `I-24` cutoff holds for each. | project | brief of Fix round 5 of the steward, item 4; this record, section 3, the developer of the `-process` task | Approve. The developer of this `-process` task wrote 13 notes, and without this record no run record reads them. |
+| I-29 | Before a commit, the developer runs `/simplify`, then `make fmt`, then `make check`, then commits. | project | developer of the `-process` task, first report, note 4 (destination `core`) | Approve as a trial. The user asked for this row. Routed to `project` by design section 8.1: it is a rule of the process. The note: `make check` failed at `fmt-check` and then twice at `lint` after `/simplify`, so check 7 needed a second pass. |
+| I-30 | For a diff with no code, one review pass plus the light check, not four `/simplify` agents. | project | developer of the `-process` task, Fix round 1, note 4, and Fix round 2, note 1 (destination `core`) | Approve as a trial. The user asked for this row. Routed to `project` by section 8.1. Measure: about 180,000 and 170,000 subagent tokens for two docs-only rounds. *Inference:* `.claude/rules/workflow.md` asks for `/simplify` "after each code change", so the row must say how it reads a docs-only diff. |
+| I-31 | The lead asks for and records the reason of the user with each decision that changes a format, a rule or an ADR. | project | developer of the `-process` task, Fix round 1, note 3 (destination `core`) | Approve as a trial. The user asked for this row. Routed to `project` by section 8.1. One case: ADR 0015 needed a reason that no file held, and it cost Fix round 2 of the developer. |
+| I-32 | `agent-team explain` in a worktree prints the work folder of the worktree path, not of the team that runs. Either the reviewer briefs say so, or `explain` takes the path of the main checkout. | unsure | reviewer of the `-process` task, note 1 (destination `unsure`) | The user decides. A brief text is `project`. A change of `explain` is `core`: a missing feature of the framework. One case. |
+| I-33 | Add to the `I-15` fragment: a `cd` outside the working folders resets the shell to the start folder. Run a probe in another folder with `( cd ... )` or absolute paths, and check the folder again before git. | project | reviewer of the `-process` task, note 2; process-steward, the note of Fix round 6 | Approve as a trial. Two members hit it in this task. |
+| I-34 | A review brief of a run record names each folder that the quotes come from. | project | reviewer of the `-process` task, note 4 | Approve as a trial. One case: the reviewer found the sources from the run record. |
+| I-35 | When a persona rule runs a destructive command, the member that writes the rule probes each check of the rule and quotes the output in its report. | project | reviewer of the `-process` task, note 5 | Approve as a trial. R1-2 (P1) was in such a rule, and no test or light check could find it. This round has the first probes (`report-process-steward.md`, "Fix round 6"). |
 
-`I-8` and `I-10` stay `proposed`. This task again put probes in
+In the first batch, `I-8` and `I-10` stayed `proposed`. Section 7 has
+the later decisions of the user. This task again put probes in
 `probes-adversarial-reviewer/` of the task folder (`findings.md:19`), and
 the lead archived `probes.md` from it. The archive gives no evidence for
 `I-8`: `report-developer.md` is not archived.
@@ -575,8 +684,9 @@ For each row with at least two runs that count:
   `:304-305`). Verdict 3 found the gap V3-1 with a mutant (`findings.md:24`).
   Conditions: this task changed the file names of the persona
   (`1bfd0c5`, `cbd758c`), and no run used the new names yet. Part (1) of
-  the backlog row names `I-10`, which is still `proposed`. Decide `I-10`
-  first.
+  the backlog row names `I-10`, which was `proposed` at the time of this
+  recommendation. Decide `I-10` first. (The user decided `I-10` later:
+  section 7.)
 - I-2: continue the trial, because part (2) of the backlog row holds `I-2`
   and `I-11` together, and `I-11` has 1 run. Measures: 3 of 3 review rounds
   in both runs; 3 P1 from reviews in both runs (first run: R1-1, R2-1,
@@ -596,15 +706,17 @@ For each row with at least two runs that count:
 
 Added after the decisions of the user.
 
-The user approved each recommendation of this record, and routed `I-15`
-and `I-16` to `project`. This record made no recommendation of a choice
-for `I-8` and `I-10`, so the user decided them in a second step, on the
-same day: `I-8` declined, `I-10` in trial. After the light check of the
-lead, the user confirmed each decision of this section (2026-12-13,
-`log.md` of the `-process` task). The decisions of the rows from
-`I-13` (fix) to the end came through the lead, in
-`brief-process-steward-fix-3.md`, `brief-process-steward-fix-4.md` and
-`brief-process-steward-fix-5.md` of the `-process` task.
+The user approved each recommendation of the first batch of this record:
+`I-1` to `I-3` (section 6) and `I-13` to `I-19` (section 5). It routed
+`I-15` and `I-16` to `project`. This record made no recommendation of a
+choice for `I-8` and `I-10`, so the user decided them in a second step,
+on the same day: `I-8` declined, `I-10` in trial. After the light check
+of the lead, the user confirmed each decision of the rows from `I-1` to
+`V3-2` (2026-12-13, `log.md` of the `-process` task). The decisions of
+the rows from `I-13` (fix) to the end came later, each in its own row,
+through the lead, in `brief-process-steward-fix-3.md` to
+`brief-process-steward-fix-6.md` of the `-process` task. `I-29` to
+`I-35` are `proposed` and wait for the user.
 
 | Item | Decision | Date | Action |
 |---|---|---|---|
@@ -628,5 +740,12 @@ lead, the user confirmed each decision of this section (2026-12-13,
 | I-22 | approved, trial, option A: decisions only through the brief | 2026-12-13 | `personas/lead-trial.yaml` rule 8 and `personas/process-steward.yaml`: the paragraphs "Decisions outside a brief" |
 | I-23 | approved, trial with both options: the hand-off message names the round, and each later round of a member goes in a new brief file of its own | 2026-12-13 | Applied in Fix round 5, after the developer round (`20d045a`, `bb4e28f`, `d881c1c`) that taught `TestMembersNameOwnTaskFiles` the name and added ADR 0015. `personas/lead-trial.yaml`: new rule 17 "Brief files"; rule 5 (a round file for each later verdict); rule 8 (the decisions of the user, and the decisions outside a brief of `I-22`, go in a new round file of the brief of the steward). `personas/process-steward.yaml`: the first paragraph (the round files of the steward) and step 7. The core library places stay as they are; ADR 0015 says that the core team workflow does not use the name. |
 | I-25 (allow rules) | approved, narrow allow rules for the commands of `I-25`, nothing that writes files | 2026-12-13 | `personas/process-steward.yaml`, `tools.allow`: `Bash(make test:*)`, `Bash(make mdlint:*)`, `Bash(go run ./cmd/agent-team validate:*)` and `Bash(go run ./cmd/agent-team explain:*)` |
-| I-24 | approved, trial: the cutoff at the start of the last round of the steward | 2026-12-13 | `personas/process-steward.yaml`: the "Cutoff" text in the paragraph of `I-17`. This record took the cutoff at the start of Fix round 5, the last round of the steward on this branch: section 3 quotes 12 notes of the lead of the `-process` task. |
+| I-24 | approved, trial: the cutoff at the start of the last round of the steward | 2026-12-13 | `personas/process-steward.yaml`: the "Cutoff" text in the paragraph of `I-17`. This record took the cutoff at the start of Fix round 5, and moved it to the start of Fix round 6, when a review gave the steward one more round: section 3 quotes 12 notes of the lead of the `-process` task. |
 | I-25 | new, from the user after Fix round 3: approved, trial | 2026-12-13 | `personas/lead-trial.yaml` rule 13 item d, and `personas/process-steward.yaml`: the paragraph "Tests before a commit". Register row `I-25`. |
+| I-13 (R1-1) | fix of review finding R1-1 (P1): the archive check and the probe count were lost at cleanup | 2026-12-13 | `personas/lead-trial.yaml` rule 8, new text "Last copy": copy `log.md` to the archive again before the `rm -f` of cleanup step 5, run `cmp` on each Markdown file at the top of the task folder and its copy, and write nothing in the task folder after it. The archive of a `-process` task uses the same steps. |
+| I-10 (R1-2) | fix of review finding R1-2 (P1): a `/` at the end of the base defeated the link check | 2026-12-13 | `personas/lead-trial.yaml` rule 8: step a writes the base with no `/` at the end, and says why; step b adds `test -L '<base>'`, which must exit 1; the archive copy of a probes folder runs step a and that check first. |
+| R1-3 | fix of review finding R1-3 (P2): the first sentence of this section read as an approval of `I-26` to `I-28` | 2026-12-13 | This section names the rows of the first batch. Same kind: section 5 and section 6 said that `I-8` and `I-10` are `proposed`; both now say "at the time of the first batch". |
+| D1 (`I-25`) | accept `Bash(make test:*)` and write what it writes | 2026-12-13 | `personas/process-steward.yaml`, "Tests before a commit": `coverage.out` and `.coverage-baseline.json`, and do not commit a changed baseline. `docs/80-development/50-process-feedback.md` section 6.3: the sentence "Its allow rules give it no other write path" names the two files. |
+| I-26 | approved, trial | 2026-12-13 | `personas/lead-trial.yaml` new rule 18 "Options for a record" |
+| I-27 | approved, trial, joined to rule 17 | 2026-12-13 | `personas/lead-trial.yaml` rule 17: each hand-off message, also for a first brief, names the start tip |
+| I-28 | approved, trial | 2026-12-13 | `personas/process-steward.yaml`, the paragraph of `I-17`: a heading and the quoted notes for each other member of the `-process` task, with the `I-24` cutoff |

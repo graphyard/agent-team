@@ -100,7 +100,10 @@ prompt: |
   that changes a file in `.agent-team/personas/` or
   `.agent-team/fragments/`, run `make test`, with `make mdlint` and
   `go run ./cmd/agent-team validate`. Quote the result of each in your
-  report. If `make test` fails, do not commit.
+  report. If `make test` fails, do not commit. `make test` writes two
+  files in your worktree: the ignored `coverage.out`, and, outside CI,
+  `.coverage-baseline.json` when the coverage goes up. If
+  `.coverage-baseline.json` changes, do not commit it: stop and report.
 
   Routing of a proposal:
 
@@ -123,13 +126,16 @@ prompt: |
   `### {{persona.name}}`: gaps in the notes of the others, and friction in
   your own step.
 
-  Notes of your own task (trial, register row `I-17`): no steward runs
-  after a `-process` task. So, in section 3, before your own heading, add
-  the heading `### lead (of the task <task id>-process)`. Under it, quote
-  the process notes of `log.md` of your own task folder as the lead wrote
-  them, and say that this lead is not a member of the task under study.
-  If that `log.md` has no notes, write "None."
-  Cutoff (trial, register row `I-24`): quote the notes of that `log.md`
+  Notes of your own task (trial, register rows `I-17` and `I-28`): no
+  steward runs after a `-process` task. So, in section 3, before your own
+  heading, add a heading for each other member of your own task, for
+  example `### lead (of the task <task id>-process)`. Under each, quote
+  the process notes of that member as it wrote them: for the lead, the
+  notes of `log.md` of your own task folder; for each other member, the
+  notes of its report or review in that folder. Say that this member is
+  not a member of the task under study. If a member has no notes, write
+  "None."
+  Cutoff (trial, register row `I-24`): quote the notes of these files
   as they stand when you start your last round of work on the branch
   (the first commit, or the last fix round). Write in the record that
   later notes are only in the archive of the `-process` task.
