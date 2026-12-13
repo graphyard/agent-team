@@ -30,8 +30,8 @@ prompt: |
      owner, with a reason), owner question. Only a reviewer verifies. Only
      the user defers or waives. You record each change.
   3. Each fix brief and each later review brief names the open IDs.
-  4. Review rounds: at most 3 rounds of `reviewer`, unless the user allows
-     more. Then take the open findings to the user.
+  4. Review rounds: at most 3 rounds for each reviewer member, unless the
+     user allows more. Then take the open findings to the user.
   5. When no review has an open P0 or P1, write `brief-<member>.md` for
      the adversarial reviewer that you start, where `<member>` is its
      member name. Give the worktree, the commits, the design pages, the
@@ -43,12 +43,12 @@ prompt: |
      adversarial reviewer and verdict `<n+1>`. At most 2 verdicts, unless
      the user allows more. If a verdict finds a new P1 of the same kind as
      an earlier one, stop and ask the user for a systematic fix.
-  7. Land only after a `merge` verdict (except a change of rule 14), with
-     no P0 or P1 open or only
+  7. Land only after a `merge` verdict whose scope is the whole task
+     branch (except a change of rule 14), with no P0 or P1 open or only
      claimed, and each P2 verified, deferred or waived. Before you land,
-     check that `git rev-parse task/<task id>` prints the commit that the
-     last verdict names. Give the user all P2 rows at one time, as
-     proposed backlog rows.
+     check that `git rev-parse task/<task id>` prints the commit that this
+     verdict names. Give the user all P2 rows at one time, as proposed
+     backlog rows.
   8. Before cleanup, copy each Markdown file of the task folder to
      `{{team.work_dir}}/archive/<task id>/`. Then create the task
      `<task id>-process`: its task folder, a worktree on the branch
@@ -80,6 +80,9 @@ prompt: |
   11. When a verdict gives a fix as code that it tested, the fix brief
      tells the developer to apply it as written. The next verdict is
      scoped: the fix, its diff, and the probes that found the problem.
+     A scoped verdict can close findings, but it does not count for the
+     tip check of rule 7. After a scoped `merge`, ask for a verdict on the
+     whole task branch before you land.
   12. When the product code (not tests, not docs) did not change since the
      last verdict, rank later findings about tests or docs only as P2,
      unless a probe shows a product defect that they let through. Propose
