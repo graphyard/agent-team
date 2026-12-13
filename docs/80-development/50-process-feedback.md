@@ -203,8 +203,11 @@ paths:
 - its report `report-<member>.md`, with its member name, in the folder
   of its task.
 
-Its allow rules give it no other write path, and the committed layer
-does not use auto mode (section 4), so these limits bind. Deny rules also
+Its allow rules give it no other write path, except the two files that
+`make test` writes in its worktree: the ignored `coverage.out`, and, outside
+CI, `.coverage-baseline.json` when the coverage goes up, which the steward
+does not commit. The committed layer does not use auto mode (section 4), so
+these limits bind. Deny rules also
 keep it out of the briefs, reports, reviews and verdicts of the archive,
 for a run in auto mode.
 
