@@ -338,3 +338,6 @@ For them this record made no recommendation of a choice, so they stay
 | I-17 | approved, trial | 2026-12-13 | `personas/process-steward.yaml`: the paragraph "Notes of your own task". The template is unchanged, because section 7.2 of `docs/80-development/50-process-feedback.md` holds a copy of it, and that page is outside the paths of the steward. |
 | I-18 | approved, trial | 2026-12-13 | `personas/lead-trial.yaml` new rule 15, not rule 7 as section 5 says, so that the row stays apart from `I-3` |
 | I-19 | approved, trial | 2026-12-13 | `personas/lead-trial.yaml` new rule 16, and the allow rule `Bash(date:*)` so that the lead can read the time |
+| I-20 | new, from the user after the batch: core candidate | 2026-12-13 | backlog row "Add a guard for the folder of each git command of a member" (a `PreToolUse` hook), and register row `I-20` |
+| V3-1 | the user asked to add the deferred row | 2026-12-13 | backlog row "Make `TestMembersNameOwnTaskFiles` find a probes folder name ...", with the text of the archived `log.md:316-321` |
+| V3-2 | the user asked to add the deferred row | 2026-12-13 | backlog row "Section 9 of `docs/80-development/50-process-feedback.md` names both checks ...", with the text of the archived `log.md:322-328`. "rule 14" became "rule 13", because `3dd744b` renumbered the light check. |
