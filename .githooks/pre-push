@@ -7,9 +7,6 @@ set -eu
 
 cd "$(git rev-parse --show-toplevel)"
 
-# clean runs make and go in the clean environment of the checks.
-. ./scripts/clean-env.sh
-
 # The checks run on the working tree, so the working tree must match the
 # commits that are pushed. The paths are the inputs of the checks: the Go
 # files and modules, the Markdown files with the markdownlint version and
@@ -23,6 +20,10 @@ if [ -n "$dirty" ]; then
 	echo "pre-push: commit or stash these changes before you push" >&2
 	exit 1
 fi
+
+# clean runs make and go in the clean environment of the checks. Source it after
+# the check above, so that the hook does not run an uncommitted edit of it.
+. ./scripts/clean-env.sh
 
 log=$(git rev-parse --git-path pre-push.log)
 # The commit that the checks test. The tested note goes on this commit.

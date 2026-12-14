@@ -877,16 +877,32 @@ func TestPrePushHookRunsInCleanEnv(t *testing.T) {
 func TestPrePushHookRefusesDirtyCleanEnv(t *testing.T) {
 	t.Parallel()
 
-	f := newHookFixture(t)
-	writeFile(t, filepath.Join(f.repo, "scripts", "clean-env.sh"), readText(t, cleanScript)+"# changed\n", 0o600)
-
-	got := f.hook(t)
-	if got.status != 1 || !strings.Contains(got.out, " M scripts/clean-env.sh") {
-		t.Errorf("exit %d, want a refusal that names the file:\n%s", got.status, got.out)
+	// The hook must not run an edit of the file: it would pass with no checks,
+	// or stop with no list.
+	cases := []struct{ name, added string }{
+		{"exit", "exit 0\n"},
+		{"syntax error", "if then\n"},
 	}
+	compared := countCases(t, 2)
 
-	if made := readRecords(t, f.calls); len(made) != 0 {
-		t.Errorf("a refusal ran %v", made)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			f := newHookFixture(t)
+			writeFile(t, filepath.Join(f.repo, "scripts", "clean-env.sh"), readText(t, cleanScript)+tc.added, 0o600)
+
+			got := f.hook(t)
+			if got.status != 1 || !strings.Contains(got.out, " M scripts/clean-env.sh") {
+				t.Errorf("exit %d, want a refusal that names the file:\n%s", got.status, got.out)
+			}
+
+			if made := readRecords(t, f.calls); len(made) != 0 {
+				t.Errorf("a refusal ran %v", made)
+			}
+
+			compared()
+		})
 	}
 }
 

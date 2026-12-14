@@ -420,7 +420,8 @@ CI does not run it again for a commit that the hook tested.
   machine, because the time of the tests depends on the load.
 - The hook runs `make` and `go` in a clean environment (see
   [Tested notes](#tested-notes)). It reads the function for this from
-  `scripts/clean-env.sh` of the working tree. The settings of the shell and the
+  `scripts/clean-env.sh` of the working tree, after it has refused uncommitted
+  changes. The settings of the shell and the
   values saved with `go env -w` do not change the checks.
 - If a tested note matches, the hook skips the checks (see
   [Tested notes](#tested-notes)).
