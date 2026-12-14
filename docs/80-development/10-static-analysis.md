@@ -399,8 +399,8 @@ CI does not run it again for a commit that the hook tested.
   commits. If a file that the checks read has uncommitted changes, or such a
   file is untracked, the hook lists the files and stops the push. These files
   are the `.go`, `go.mod`, `go.sum` and `.md` files, the markdownlint
-  configuration files, and the `package.json` and `package-lock.json` of
-  `internal/tools/mdlint`.
+  configuration files, the `package.json` and `package-lock.json` of
+  `internal/tools/mdlint`, and `scripts/clean-env.sh`.
 - The hook builds the lint binary and installs `markdownlint-cli2` with
   `make tools`. If this fails, the hook stops the push.
 - The hook runs the format check, the lint, the Markdown lint, the module

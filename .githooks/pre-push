@@ -12,10 +12,11 @@ cd "$(git rev-parse --show-toplevel)"
 
 # The checks run on the working tree, so the working tree must match the
 # commits that are pushed. The paths are the inputs of the checks: the Go
-# files and modules, and the Markdown files with the markdownlint version and
-# configuration.
+# files and modules, the Markdown files with the markdownlint version and
+# configuration, and the script of the clean environment.
 dirty=$(git status --porcelain --untracked-files=all -- '*.go' go.mod '*/go.mod' go.sum '*/go.sum' \
-	'*.md' '.markdownlint*' '*/.markdownlint*' internal/tools/mdlint/package.json internal/tools/mdlint/package-lock.json)
+	'*.md' '.markdownlint*' '*/.markdownlint*' internal/tools/mdlint/package.json internal/tools/mdlint/package-lock.json \
+	scripts/clean-env.sh)
 if [ -n "$dirty" ]; then
 	echo "pre-push: uncommitted changes to files that the checks read:" >&2
 	echo "$dirty" >&2
