@@ -1,6 +1,7 @@
 # Static analysis and code quality
 
 > **Status:** Implemented (S1).
+> Built also: the [commit check](#9-commit-check), which is not part of a slice.
 
 This page is the design for the static analysis, test checks, and supply-chain
 checks of agent-team. The checks are in place before the code of the generator
@@ -56,6 +57,7 @@ safety.
 | Place | What runs | Blocks |
 |---|---|---|
 | `make check` (on demand) | All local checks | Nothing. It reports. |
+| [Commit check](#9-commit-check) (on demand) | Tool build, tests with the coverage ratchet, Markdown lint and `agent-team validate`, on one commit in a new checkout | Nothing. It reports. |
 | Pre-push hook | Format check, lint, Markdown lint, module checks, tests with the coverage ratchet | The push. **The hook is the enforced gate.** |
 | CI on each push and pull request | Lint, module checks, tests, `govulncheck`, workflow checks, docs checks. CI skips the tests for a commit that has a matching tested note from the pre-push hook. | Nothing. CI is advisory on the free plan. A failed run shows on the commit. |
 | CI on pushes to `main` only | Fuzz runs | Nothing |
@@ -74,7 +76,9 @@ CI does not run it again for a commit that the hook tested.
 - Before the checks run, the pre-push hook saves the commit of `HEAD`. After
   the checks pass, the hook writes a git note on that commit in the notes ref
   `refs/notes/tested`.
-- The hook runs `make` and `go` in a clean environment. It keeps only `PATH`,
+- The hook runs `make` and `go` in a clean environment. The function `clean`
+  in `scripts/clean-env.sh` makes this environment, and the
+  [commit check](#9-commit-check) uses the same function. It keeps only `PATH`,
   `HOME`, `TMPDIR`, `XDG_CACHE_HOME`, `GOPATH`, `GOCACHE`, `GOMODCACHE` and
   `GOTOOLCHAIN`, the module download variables `GOPROXY`, `GOPRIVATE` and
   `GONOSUMDB`, and the proxy variables `HTTP_PROXY`, `HTTPS_PROXY` and
@@ -415,8 +419,9 @@ CI does not run it again for a commit that the hook tested.
 - Each log starts and ends with the time, the commit and the load of the
   machine, because the time of the tests depends on the load.
 - The hook runs `make` and `go` in a clean environment (see
-  [Tested notes](#tested-notes)). The settings of the shell and the values
-  saved with `go env -w` do not change the checks.
+  [Tested notes](#tested-notes)). It reads the function for this from
+  `scripts/clean-env.sh` of the working tree. The settings of the shell and the
+  values saved with `go env -w` do not change the checks.
 - If a tested note matches, the hook skips the checks (see
   [Tested notes](#tested-notes)).
 - After the checks pass, the hook writes a tested note on the commit that it
@@ -426,7 +431,55 @@ CI does not run it again for a commit that the hook tested.
   example the working tree has changes, the hook prints why it writes no note,
   and the push continues.
 
-### 9. Makefile
+### 9. Commit check
+
+`scripts/check-commit.sh` runs checks on one commit in a new checkout, in a
+temporary folder of its own. A person or an agent uses it to check a commit
+without a worktree that someone else works in. Run it from a checkout or a
+worktree of the repository:
+
+```sh
+sh scripts/check-commit.sh <commit>
+```
+
+- `<commit>` is one name that git resolves to a commit, for example a full or
+  short id, a branch or a tag.
+- The script that runs is the file that you name, not the file of the checked
+  commit.
+- The script makes a scratch folder with `mktemp -d`, in `TMPDIR` or `/tmp`. It
+  sets `HOME` and `XDG_CACHE_HOME` to folders in it, and unsets `GOPATH`,
+  `GOCACHE` and `GOMODCACHE`. So the Go caches, the Go telemetry and the npm
+  cache are in the scratch folder, not in the folders of the user.
+- The caches start empty. So the run needs the network, and it takes longer
+  than a run in a worktree.
+- The script prints the path of the scratch folder. The folder stays for the
+  operating system to remove. It holds the caches, so it is large.
+- The script runs `git`, `make` and `go` in the
+  [clean environment](#tested-notes). It runs `git` with the hooks off, so the
+  checked commit does not run a git hook.
+- The checkout is a detached git worktree in the scratch folder. Before the
+  checks, the script stops if `git status --porcelain --ignored
+  --untracked-files=all` prints a line, or if `HEAD` is not the commit.
+- The checks run in this order, and the first failure stops the run:
+  `make tools`, `CI=1 make test`, `make mdlint` and
+  `go run ./cmd/agent-team validate`. The script does not run `fmt-check`,
+  `lint`, `modcheck` or `vuln`.
+- The run also fails if `make mdlint` does not print `Linting: <n> files` with
+  `<n>` above 0.
+- After the checks, the run fails if they changed a tracked file or left an
+  untracked file. Ignored files are permitted.
+- The script removes its checkout after success, after a failure and after
+  `HUP`, `INT` or `TERM`. It uses `git worktree remove`. If git refuses, it uses
+  `--force`, only on the path that this run made, and only when `git worktree
+  list` names that path. It does not delete files in another way.
+- A signal that only the script receives takes effect when the running command
+  ends. After `KILL` or a loss of power, the checkout stays. Then remove it with
+  `git worktree remove`.
+- The exit status is 0 only when each check passed and the checkout is removed.
+- The script is not a sandbox. The `Makefile` and the tests of the checked
+  commit run with the rights of the user.
+
+### 10. Makefile
 
 | Target | Purpose |
 |---|---|
@@ -452,7 +505,7 @@ changes, untracked files included, because such a tree gets no note.
 upstream. If the push fails for that reason, run `git push -u origin <branch>`.
 The hook skips the checks, because the note is already written.
 
-### 10. Editor integration
+### 11. Editor integration
 
 - The repository has a committed `.vscode/settings.json`. It sets the Go extension
   to use `bin/agent-team-lint` as the lint tool, with the repository
@@ -462,7 +515,7 @@ The hook skips the checks, because the note is already written.
 - As a result, VS Code shows the same findings as the hook and CI while you type.
 - If the lint binary is not built yet, run `make tools` once.
 
-### 11. First package
+### 12. First package
 
 - The first Go package is `internal/testutil`, with the leak checker, the
   child runner and the golden-file helper. It gives the tools a package to
@@ -514,6 +567,16 @@ The hook skips the checks, because the note is already written.
 - Four limits are accepted. `git push --dry-run` still pushes a true note. A
   skipped run does not add a new random sample of the tests. The hook does not
   check git-ignored files. The skip trusts the people who push.
+- The pre-push hook and the commit check source one script,
+  `scripts/clean-env.sh`, for the clean environment.
+- The commit check is a script and not a make target, because `make` runs a
+  variable from its command line as a shell command. So an allow rule for a
+  make target with an argument is not safe.
+- The commit check uses an empty scratch home, so it needs the network.
+- The commit check always removes its checkout, and never with a recursive
+  delete. See [section 9](#9-commit-check) for the `--force` rule.
+- The commit check refuses a checkout that is not clean or not at the commit,
+  and fails when `make mdlint` lints no file.
 
 ## Decided by the designer (reviewed)
 

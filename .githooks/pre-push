@@ -7,23 +7,8 @@ set -eu
 
 cd "$(git rev-parse --show-toplevel)"
 
-# Run make and go in a clean environment, so that the settings of the shell and
-# the values saved with go env -w cannot change the checks. Examples are
-# GOFLAGS, GNUMAKEFLAGS and AGENT_TEAM_UPDATE_GOLDEN. The kept variables find the
-# tools and the caches, or set how modules download, and do not change the
-# result. GOWORK=off runs the checks in module mode, as in CI.
-clean() {
-	env -i ${PATH:+"PATH=$PATH"} ${HOME:+"HOME=$HOME"} ${TMPDIR:+"TMPDIR=$TMPDIR"} \
-		${XDG_CACHE_HOME:+"XDG_CACHE_HOME=$XDG_CACHE_HOME"} \
-		${GOPATH:+"GOPATH=$GOPATH"} ${GOCACHE:+"GOCACHE=$GOCACHE"} \
-		${GOMODCACHE:+"GOMODCACHE=$GOMODCACHE"} ${GOTOOLCHAIN:+"GOTOOLCHAIN=$GOTOOLCHAIN"} \
-		${GOPROXY:+"GOPROXY=$GOPROXY"} ${GOPRIVATE:+"GOPRIVATE=$GOPRIVATE"} \
-		${GONOSUMDB:+"GONOSUMDB=$GONOSUMDB"} \
-		${HTTP_PROXY:+"HTTP_PROXY=$HTTP_PROXY"} ${HTTPS_PROXY:+"HTTPS_PROXY=$HTTPS_PROXY"} \
-		${NO_PROXY:+"NO_PROXY=$NO_PROXY"} ${http_proxy:+"http_proxy=$http_proxy"} \
-		${https_proxy:+"https_proxy=$https_proxy"} ${no_proxy:+"no_proxy=$no_proxy"} \
-		GOENV=off GOWORK=off "$@"
-}
+# clean runs make and go in the clean environment of the checks.
+. ./scripts/clean-env.sh
 
 # The checks run on the working tree, so the working tree must match the
 # commits that are pushed. The paths are the inputs of the checks: the Go
