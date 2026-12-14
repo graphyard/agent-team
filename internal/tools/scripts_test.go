@@ -457,6 +457,8 @@ func TestCheckCommit(t *testing.T) {
 		t.Errorf("compared %d values, want %d", compared, 4*14)
 	}
 
+	f.assertCleaned(t, folders[0])
+
 	for _, dir := range []string{"home", "cache"} {
 		_, err := os.Stat(filepath.Join(folders[0], dir))
 		if err != nil {
@@ -641,6 +643,175 @@ func TestCheckCommitFolder(t *testing.T) {
 	}
 }
 
+// assertCleaned fails t when the run did not call go env and then go clean for
+// the two caches, in / and with the go on PATH.
+func (f *fixture) assertCleaned(t *testing.T, scratch string) {
+	t.Helper()
+
+	records := readRecords(t, f.goCalls)
+
+	want := []string{"go env GOCACHE GOMODCACHE", "go clean -cache -modcache"}
+	if made := calls(records); !slices.Equal(made, want) {
+		t.Fatalf("calls %q, want %q", made, want)
+	}
+
+	for _, record := range records {
+		got := []string{record["pwd"], record["GOTOOLCHAIN"], record["HOME"], record["GOENV"]}
+		if !slices.Equal(got, []string{"/", "local", filepath.Join(scratch, "home"), off}) {
+			t.Errorf("%s: pwd, GOTOOLCHAIN, HOME and GOENV are %q", record["call"], got)
+		}
+	}
+}
+
+// fillCaches is the code of the fake make that puts one file in each Go cache
+// of the run, and notes the two folders in the file list.
+func (f *fixture) fillCaches(list string) string {
+	return `if [ "$target" = tools ]; then ` + noTelemetry + `; ` +
+		`build=$(GOTOOLCHAIN=local '` + f.realGo + `' env GOCACHE); ` +
+		`mods=$(GOTOOLCHAIN=local '` + f.realGo + `' env GOMODCACHE); ` +
+		`mkdir -p "$build/ab" "$mods/example.com/m@v1.0.0" && : >"$build/ab/entry" && ` +
+		`: >"$mods/example.com/m@v1.0.0/file" && ` +
+		`printf '%s\n%s\n' "$build/ab" "$mods" >'` + list + `'; fi`
+}
+
+func TestCheckCommitRemovesCaches(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name, code string
+		status     int
+	}{
+		{"passed", "", 0},
+		{"failed check", `[ "$target" = test ] && exit 1`, 1},
+		{"signal", `[ "$target" = test ] && kill -TERM "$PPID"`, 143},
+	}
+	compared := countCases(t, 3)
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			f := newFixture(t)
+			list := filepath.Join(f.root, "caches")
+			f.fake(t, fakeMake, f.fillCaches(list)+"\n"+tc.code)
+			// go clean comes after the removal of the checkout.
+			f.fake(t, "go", `[ "$target" = clean ] && [ -e "$HOME/../checkout" ] && echo "warning: checkout there"`)
+
+			got := f.check(t, f.repo, "HEAD")
+			if got.status != tc.status {
+				t.Errorf("exit %d, want %d:\n%s", got.status, tc.status, got.out)
+			}
+
+			assertQuiet(t, got)
+
+			folders := f.scratchFolders(t)
+			caches := strings.Split(strings.TrimSuffix(readText(t, list), "\n"), "\n")
+
+			if len(folders) != 1 || len(caches) != 2 {
+				t.Fatalf("scratch folders %q, caches %q:\n%s", folders, caches, got.out)
+			}
+
+			for _, cache := range caches {
+				_, err := os.Stat(cache)
+
+				if !strings.HasPrefix(cache, folders[0]+"/") || !errors.Is(err, os.ErrNotExist) {
+					t.Errorf("the cache %s is outside the scratch folder or still there: %v", cache, err)
+				}
+			}
+
+			f.assertCleaned(t, folders[0])
+			compared()
+		})
+	}
+}
+
+// assertQuiet fails t when the clean-up printed a warning or an error of go.
+func assertQuiet(t *testing.T, got run) {
+	t.Helper()
+
+	if strings.Contains(got.out, "warning") || strings.Contains(got.out, "go: ") {
+		t.Errorf("the clean-up printed an error:\n%s", got.out)
+	}
+}
+
+// assertWarned fails t when the run did not end with status, with a warning that
+// holds want and path, and, after a failed check, with the name of the step.
+func assertWarned(t *testing.T, got run, status int, want, path string) {
+	t.Helper()
+
+	if got.status != status {
+		t.Errorf("exit %d, want %d:\n%s", got.status, status, got.out)
+	}
+
+	if !strings.Contains(got.out, "check-commit: warning: "+want) || !strings.Contains(got.out, path) {
+		t.Errorf("want a warning %q with %q:\n%s", want, path, got.out)
+	}
+
+	if status != 0 && !strings.Contains(got.out, "check-commit: make test failed") {
+		t.Errorf("the output does not name the failed step:\n%s", got.out)
+	}
+}
+
+// TestCheckCommitCacheWarnings has the cases where the caches stay. The exit
+// status is that of the checks.
+func TestCheckCommitCacheWarnings(t *testing.T) {
+	t.Parallel()
+
+	// prints makes go env print the two paths.
+	prints := func(build, mods string) string {
+		return `[ "$target" = env ] && { printf '%s\n' "` + build + `" "` + mods + `"; exit 0; }`
+	}
+
+	const (
+		inside  = "$HOME/inside"
+		outside = "the Go caches stay, because go env does not name two folders in"
+		failed  = "go clean failed, so the Go caches stay in"
+	)
+
+	cases := []struct {
+		name, code, want, path string
+	}{
+		{"GOCACHE outside", prints("/elsewhere/build", inside), outside, "/elsewhere/build"},
+		{"GOMODCACHE outside", prints(inside, "/elsewhere/mod"), outside, "/elsewhere/mod"},
+		{"parent folder", prints(inside, "$HOME/../../mod"), outside, "/home/../../mod"},
+		{"parent folder at the end", prints("$HOME/..", inside), outside, "/home/.."},
+		{"one path", `[ "$target" = env ] && { echo "$HOME/one"; exit 0; }`, outside, "/home/one"},
+		{"go env fails", `[ "$target" = env ] && exit 1`, "go env failed, so the Go caches stay in", ""},
+		{"go clean fails", `[ "$target" = clean ] && { echo "go: forced failure" >&2; exit 1; }`, failed, ""},
+	}
+	runs := []struct {
+		name, make string
+		status     int
+	}{
+		{"passed", "", 0},
+		{"failed", `[ "$target" = test ] && exit 1`, 1},
+	}
+	compared := countCases(t, 14)
+
+	for _, tc := range cases {
+		for _, run := range runs {
+			t.Run(tc.name+" "+run.name, func(t *testing.T) {
+				t.Parallel()
+
+				f := newFixture(t)
+				f.fake(t, "go", tc.code)
+				f.fake(t, fakeMake, run.make)
+
+				got := f.check(t, f.repo, "HEAD")
+				assertWarned(t, got, run.status, tc.want, tc.path)
+
+				cleaned := slices.Contains(calls(readRecords(t, f.goCalls)), "go clean -cache -modcache")
+				if cleaned != (tc.want == failed) {
+					t.Errorf("go clean ran: %t", cleaned)
+				}
+
+				f.assertRemoved(t)
+				compared()
+			})
+		}
+	}
+}
+
 // newHookFixture is a fixture whose repository has the pre-push hook, so that
 // a tested note of a run stays in the fixture.
 func newHookFixture(t *testing.T) *fixture {
@@ -810,6 +981,9 @@ func TestCheckCommitFailures(t *testing.T) {
 			if made := f.removals(t); !slices.Equal(made, tc.removals) {
 				t.Errorf("removals %q, want %q", made, tc.removals)
 			}
+
+			// A run that stops before the caches exist has no error of go clean.
+			assertQuiet(t, got)
 
 			if !tc.keeps {
 				f.assertRemoved(t)

@@ -39,15 +39,49 @@ scratch=$(mktemp -d "${TMPDIR:-/tmp}/check-commit.XXXXXX")
 scratch=$(cd "$scratch" && pwd -P)
 checkout=$scratch/checkout
 
-# The caches start empty, in the scratch folder. The folder stays for the
-# operating system to remove.
+# The caches start empty, in the scratch folder. At the end, go clean removes
+# the Go caches, which are large. The rest of the folder stays for the operating
+# system to remove.
 HOME=$scratch/home
 XDG_CACHE_HOME=$scratch/cache
 unset GOPATH GOCACHE GOMODCACHE
 mkdir "$HOME" "$XDG_CACHE_HOME"
 echo "check-commit: commit $commit, scratch folder $scratch"
 
-# Remove the checkout of this run, after success, a failure or a signal.
+warn() {
+	echo "check-commit: warning: $*" >&2
+}
+
+# Remove the Go caches of this run. go clean removes the folders that go env
+# names, so run it only when both are in the scratch folder. In /, with
+# GOTOOLCHAIN=local, the go on PATH runs itself, and not a toolchain in the
+# module cache that it removes.
+remove_caches() (
+	cd /
+	GOTOOLCHAIN=local
+	caches=$(clean go env GOCACHE GOMODCACHE) || {
+		warn "go env failed, so the Go caches stay in $scratch"
+		exit 0
+	}
+	count=0
+	while IFS= read -r dir; do
+		case $dir in
+		*/../* | */..) ;;
+		"$scratch"/*) count=$((count + 1)) ;;
+		esac
+	done <<EOF
+$caches
+EOF
+	if [ "$count" -ne 2 ]; then
+		warn "the Go caches stay, because go env does not name two folders in $scratch: $caches"
+		exit 0
+	fi
+	clean go clean -cache -modcache ||
+		warn "go clean failed, so the Go caches stay in $scratch"
+)
+
+# Remove the checkout of this run and its Go caches, after success, a failure or
+# a signal. A cache that stays does not change the exit status.
 finish() {
 	status=$?
 	trap - EXIT
@@ -64,6 +98,7 @@ finish() {
 			status=1
 		fi
 	fi
+	remove_caches
 	if [ "$status" -eq 0 ]; then
 		echo "check-commit: passed $commit"
 	fi
