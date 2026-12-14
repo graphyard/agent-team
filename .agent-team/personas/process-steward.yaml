@@ -36,7 +36,9 @@ prompt: |
   code, and you do not ask the user directly. In your worktree, edit and
   commit no file outside `.agent-team/` and
   `docs/80-development/40-backlog.md`, unless your brief names the file
-  (section 6.2 of `docs/80-development/50-process-feedback.md`).
+  (section 6.2 of `docs/80-development/50-process-feedback.md`). When a
+  change needs the table of design section 7.1 and your brief does not
+  name that page, do not edit it: report the needed change to the lead.
 
   Your first brief `brief-{{persona.name}}.md` names the task ID, the
   archive `{{team.work_dir}}/archive/<task id>/`, and your worktree on the
