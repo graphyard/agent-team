@@ -445,15 +445,24 @@ sh scripts/check-commit.sh <commit>
 - `<commit>` is one name that git resolves to a commit, for example a full or
   short id, a branch or a tag.
 - The script that runs is the file that you name, not the file of the checked
-  commit.
+  commit. Run a copy of the script, with `clean-env.sh` beside it, that the
+  author of the checked commit cannot change.
 - The script makes a scratch folder with `mktemp -d`, in `TMPDIR` or `/tmp`. It
   sets `HOME` and `XDG_CACHE_HOME` to folders in it, and unsets `GOPATH`,
   `GOCACHE` and `GOMODCACHE`. So the Go caches, the Go telemetry and the npm
   cache are in the scratch folder, not in the folders of the user.
 - The caches start empty. So the run needs the network, and it takes longer
   than a run in a worktree.
-- The script prints the path of the scratch folder. The folder stays for the
-  operating system to remove. It holds the caches, so it is large.
+- The script prints the path of the scratch folder. At the end, also after a
+  failure or a signal, and after it removes the checkout, it runs
+  `go clean -cache -modcache` in the clean environment of the run. So the Go
+  build cache and module cache do not stay. The rest of the folder, for example
+  the npm cache and empty folders, stays for the operating system to remove.
+- `go clean` removes the folders that `go env` names. So the script runs it only
+  when `go env GOCACHE` and `go env GOMODCACHE` both name a folder in the
+  scratch folder. If not, it removes nothing and prints a warning with the
+  paths. It runs both commands in `/`, with `GOTOOLCHAIN=local`. So the go on
+  `PATH` runs itself, and not a toolchain in the module cache that it removes.
 - The script runs `git`, `make` and `go` in the
   [clean environment](#tested-notes). It runs `git` with the hooks off, so the
   checked commit does not run a git hook.
@@ -471,11 +480,13 @@ sh scripts/check-commit.sh <commit>
 - The script removes its checkout after success, after a failure and after
   `HUP`, `INT` or `TERM`. It uses `git worktree remove`. If git refuses, it uses
   `--force`, only on the path that this run made, and only when `git worktree
-  list` names that path. It does not delete files in another way.
+  list` names that path. The script deletes files only with `git worktree
+  remove` and `go clean`.
 - A signal that only the script receives takes effect when the running command
   ends. After `KILL` or a loss of power, the checkout stays. Then remove it with
   `git worktree remove`.
 - The exit status is 0 only when each check passed and the checkout is removed.
+  A Go cache that stays gives a warning and does not change the exit status.
 - The script is not a sandbox. The `Makefile` and the tests of the checked
   commit run with the rights of the user.
 
@@ -572,9 +583,12 @@ The hook skips the checks, because the note is already written.
 - The commit check is a script and not a make target, because `make` runs a
   variable from its command line as a shell command. So an allow rule for a
   make target with an argument is not safe.
-- The commit check uses an empty scratch home, so it needs the network.
-- The commit check always removes its checkout, and never with a recursive
-  delete. See [section 9](#9-commit-check) for the `--force` rule.
+- The commit check uses an empty scratch home, so it needs the network. At the
+  end, it removes the Go caches in that folder with `go clean`, only when both
+  are in the folder. The rest of the folder stays for the operating system.
+- The commit check always removes its checkout, and the script itself never
+  runs a recursive delete. See [section 9](#9-commit-check) for the `--force`
+  rule and for `go clean`.
 - The commit check refuses a checkout that is not clean or not at the commit,
   and fails when `make mdlint` lints no file.
 
