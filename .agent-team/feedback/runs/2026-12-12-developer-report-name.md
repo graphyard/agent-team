@@ -456,7 +456,7 @@ Note 25 is the new row `I-62` (section 5), with note 1 of verdict 5.
 
 Note 26 of the same section, as the lead wrote it after verdict 6.
 Cutoff (rule `I-24`): the section as it stood at the start of Fix round
-20, with 28 notes. Notes that the lead writes in this `log.md` later are
+21, with 28 notes. Notes that the lead writes in this `log.md` later are
 only in the archive of the `-process` task.
 
 > - **Observation:** I deferred V4-1 to a register row with my
@@ -874,7 +874,7 @@ merge. Its notes are
 quoted here as records (register rows `I-17` and `I-28`), as it wrote
 them in the section "Process notes" of each verdict file of the
 `-process` task folder. Cutoff (rule `I-24`): the verdict files as they
-stood at the start of Fix round 20, with verdicts 1 to 6.
+stood at the start of Fix round 21, with verdicts 1 to 6.
 
 Verdict 1, from `verdict-1-adversarial-reviewer.md`:
 
@@ -1677,6 +1677,28 @@ Rows for these notes:
   - **Destination:** project
 - No permission prompt, refused tool or open dialog stopped me in Fix
   round 20 before the commit.
+- **Observation:** In point 4 of Fix round 20, my `cd` into the
+  checkout in `checks/` persisted, as the probe of the lead found. The
+  checkout is a third place in the task folder, next to `worktrees/` and
+  `probes-<member>/`. No core text names it.
+  - **Evidence:** after `cd '<checkout>'`, the session named the checkout
+    as its working directory; `library/fragments/work-folder.md:13` lists
+    only `worktrees/` in the task folder.
+  - **Suggested change:** Row `I-66` (core).
+  - **Destination:** core
+- **Observation:** The pre-push hook runs its checks in a clean
+  environment: it keeps a short list of variables and drops the rest, for
+  example `GOFLAGS` and `MAKEFLAGS`. With `GOWORK=off`, `<env>` of item d
+  now matches the hook for `go.work`, but it keeps the other variables of
+  the shell of the lead. A member cannot set them, so this is not a gap
+  of the boundary. It can still make item d differ from the hook.
+  - **Evidence:** `docs/80-development/10-static-analysis.md:76-86`,
+    "Tested notes".
+  - **Suggested change:** None in this task. The backlog row of the make
+    target for item d can reuse the clean environment of the hook.
+  - **Destination:** project
+- No permission prompt, refused tool or open dialog stopped me in Fix
+  rounds 20 and 21 before the commit of Fix round 21.
 
 ## 4. Analysis
 
@@ -1744,7 +1766,7 @@ Rows for these notes:
 | I-40 | Before the lead offers an allow rule for a command, it lists the options and variables of the command that run a command (as ADR 0010 does for git), and each file that the command reads as config or as code. If such a file is in a path that the member may write, the lead does not offer the rule. A review that checks an allow rule makes the same list. When a fix moves a command to a check of the lead, the writer lists each input of the command, untracked files, ignored files and changed tracked files too, and checks that the check of the lead covers each one. Before the lead moves where a command runs, it lists the files that the command reads from the folders above, such as `go.work` (widened in Fix round 15, verdict 4 note 3; widened in Fix round 18, verdict 6 note 1; widened in Fix round 20, process-steward note). | project | lead of the `-process` task, notes 15 and 19; process-steward, the note on `make test`; adversarial reviewer of the `-process` task, verdict 2 note 2 and verdict 4 note 3 | Approve as a trial. `Bash(make test:*)` passed two light checks and three review rounds; only verdict 1 found that `make` runs a command-line variable. The lead wrote that it fits `I-26`, but `I-26` was decided without allow rules. |
 | I-41 | Say in the design quality standard how it applies to a list that more than one persona needs: a shared fragment, or a test that keeps the copies equal. | unsure | reviewer of the `-process` task, round 3, note 2 | The user decides the route. *Inference:* the standard is a fragment of another checkout (`/home/david-waltermire/git/graphyard/agent-team/.agent-team/fragments/design-quality.md`, from the brief), so a change there is not in this project layer. |
 | I-42 | Design section 5 keeps only the column "Notes about" and links to the table of task files of section 7.1 for the output files. | project | process-steward, the note on the two tables; review round 4 of the `-process` task, R4-2 | Approve. Two tables of one page name the same files. The user decided to fix it in this task (section 7). |
-| I-43 | A brief that asks for the state after a build, or for a probe in a fresh `git archive` tree, says how to make it: a real build in a scratch copy, a copy of `bin/` and `node_modules/` (never a link, `I-49`), or the target files with a newer time (widened in Fix round 13, verdict 3 note 4). A brief that bars changes to ignored files says to run `make test` only in such a scratch copy, because `make test` writes `coverage.out` (widened in Fix round 15, verdict 4 note 2). Such a brief also sets `HOME`, `GOENV` and the `XDG_*` variables to folders in the scratchpad, as lead rule 13 item d does, and says how to save and restore a file that is a link (widened in Fix round 18, verdict 6 note 2 and the note of the steward). | project | reviewer of the `-process` task, round 4, note 2; adversarial reviewer of the `-process` task, verdict 4 note 2 (widens the row) | Approve as a trial. The reviewer made the state by hand. |
+| I-43 | A brief that asks for the state after a build, or for a probe in a fresh `git archive` tree, says how to make it: a real build in a scratch copy, a copy of `bin/` and `node_modules/` (never a link, `I-49`), or the target files with a newer time (widened in Fix round 13, verdict 3 note 4). A brief that bars changes to ignored files says to run `make test` only in such a scratch copy, because `make test` writes `coverage.out` (widened in Fix round 15, verdict 4 note 2). Such a brief also sets `HOME`, `GOENV` and the `XDG_*` variables to folders in the scratchpad, and `GOWORK=off`, as lead rule 13 item d does, and says how to save and restore a file that is a link (widened in Fix round 18, verdict 6 note 2 and the note of the steward). | project | reviewer of the `-process` task, round 4, note 2; adversarial reviewer of the `-process` task, verdict 4 note 2 (widens the row) | Approve as a trial. The reviewer made the state by hand. |
 | I-44 | After a same-kind table, the writer checks each row that answers "yes" against each text that its commit changes. | project | reviewer of the `-process` task, round 4, note 3 | Approve as a trial. Fix round 8 found the `--output` gap in its table, and 6.3 still claimed a complete list (R4-1). |
 | I-45 | A same-kind search of claims reads the whole section that the fix changes and each section that it links to, sentence by sentence, and does not rely on a word list alone. | project | reviewer of the `-process` task, round 5, note 1; `brief-process-steward-fix-10.md`, item 3 | Approve as a trial. Fix round 9 searched with a word list and missed two claims (R5-1, R5-P2f). Fix round 10 read section 6 and its linked sections and found three more sentences (report, "Fix round 10"). |
 | I-46 | A reviewer marks each fact in a wording that it proposes when the fact has no probe or source, the same as in a finding. | project | reviewer of the `-process` task, round 6, note 1 | Approve as a trial. The owner applied the wording of R5-1 as written, with a claim that no probe supports (R6-D3). |
@@ -1769,6 +1791,7 @@ Rows for these notes:
 | I-65 | A probe of a procedure that a member runs as tool calls runs each command as a tool call of its own, as the member will, and not in one script. A script proves the commands, not the procedure. | project | process-steward, note of Fix round 19 | Approve as a trial. The probe of Fix round 18 ran the five steps of lead rule 13 item d in one script and passed. The first run of the lead, one tool call per command, stopped at step 2 (finding L18-1). |
 | I-66 | The core states where a checkout that is not a task worktree goes, such as the checkout of item d of the light check, and how a member runs git in a folder that is not a working folder of its session. The work folder of the core names only `worktrees/<repo name>/` for checkouts, and the git workflow has no form for such a folder. | core | process-steward, note of Fix round 19 | Decide the route. The form of Fix round 19, `( cd '<folder>' && git ... )`, failed `TestMembersRunPlainGit` (ADR 0013). The owner then put the checkout of item d in `checks/<sha>` of the task folder (option B of L18-1), a project rule that the core does not know. `library/fragments/git-workflow.md:42-47` says to run git in the folder of the shell after a `cd` of its own. |
 | I-67 | Widen `I-26`: before the lead offers options for the text of a rule in a persona or fragment, it reads the tests that read the member prompts (`internal/resolve/memberfiles_test.go`) and the ADRs that they name. | project | lead of the `-process` task, note 27; process-steward, note of Fix round 19 | Approve as a trial. The form of a lead rule in the brief of Fix round 19 failed `TestMembersRunPlainGit` (ADR 0013), and the round stopped with no commit. `I-26` covers only a task file name, a docs page or an ADR. |
+| I-68 | Probe whether a `node_modules` folder or a markdownlint config file in a folder above the checkout of lead rule 13 item d, such as the task folder or `checks/`, changes `make tools`, `make test` or `make mdlint` there. If one does, item d guards against it as it does with `GOWORK=off` for `go.work`. | project | process-steward, note of Fix round 20; finding F20-1 | Approve as a probe for the next run. Not probed. The reading of the lead in `brief-process-steward-fix-21.md`: markdownlint-cli2 reads config files only "up to the current directory" (`internal/tools/mdlint/node_modules/markdownlint-cli2/README.md:439-440` and `:469-470`), and `make mdlint` runs from the root of the checkout (`Makefile:29-32`). A `node_modules` above the checkout is used only for a module that the checkout does not have (an inference). Members write in the task folder. |
 
 The register holds the current text of each row. Fix round 16 changed
 `I-37`, `I-41` and `I-51` there (findings F15-1 and F15-4 of the
@@ -1834,13 +1857,13 @@ of the lead, the user confirmed each decision of the rows from `I-1` to
 `V3-2` (2026-12-13, `log.md` of the `-process` task). The decisions of
 the rows from `I-13` (fix) to the end came later, each in its own row,
 through the lead, in `brief-process-steward-fix-3.md` to
-`brief-process-steward-fix-20.md` of the `-process` task. The user decided
+`brief-process-steward-fix-21.md` of the `-process` task. The user decided
 (2026-12-13, in `brief-process-steward-fix-7.md`) that the new rows of
 this task stay `proposed` and go to the next run: `I-29` to `I-35`,
 `I-37` to `I-41`, and `I-43` to `I-48`. The rows `I-49` to `I-51` of
 Fix round 12, `I-52` to `I-54` of Fix round 13, `I-55` of Fix round 14
 `I-56` to `I-60` of Fix round 15, `I-61` of Fix round 16, `I-62` and
-`I-63` of Fix round 17, `I-64` of Fix round 18, `I-65` and `I-66` of Fix round 19 and `I-67` of Fix round 20 also stay `proposed`
+`I-63` of Fix round 17, `I-64` of Fix round 18, `I-65` and `I-66` of Fix round 19, `I-67` of Fix round 20 and `I-68` of Fix round 21 also stay `proposed`
 for the next run, as those briefs say.
 Two rows are exceptions: the user
 approved `I-36` as a trial in `brief-process-steward-fix-8.md`, and
@@ -1908,3 +1931,4 @@ decided to fix `I-42` in this task in `brief-process-steward-fix-9.md`
 | V5-3 | add the golangci-lint cache to the write paths of `make test` | 2026-12-13 | Design 6.3, outside the worktree: the cache of golangci-lint, from `make test`, because a test in `internal/tools/lintconfig_test.go` runs the lint binary: `GOLANGCI_LINT_CACHE`, else `golangci-lint` in the cache folder of the user. |
 | V6-1 (`I-25`) | systematic fix, a change of the trial rule of item d: the lead runs the checks of item d in a fresh detached worktree of the checked commit, with `HOME`, `GOENV` and the `XDG_*` variables set to folders in a scratch folder, not in the worktree of a member | 2026-12-13 | `personas/lead-trial.yaml` rule 13 item d: the five steps as commands of the lead (`git worktree add --detach`, the empty status with `--ignored --untracked-files=all`, `HEAD` equal to the commit, the checks with the variables and `Linting: <n> files` above 0, `git worktree remove`); rule 19 says that item d does not use the worktree of a member. Design section 9 item 4: the home of the steps. Design 6.3: item 1 sees only the committed files, a link to section 9, and the gap of `I-50`; the write path of `bin/agent-team-lint` no longer names `make mdlint`. Backlog row "Add a make target or a script that runs the checks of item d ...". Register `I-25`, Decisions. The probe is in `probes-process-steward/round-18/` of the `-process` task folder. |
 | L18-1 (`I-25`) | option B, which amends V6-1: the checkout of item d is `{{team.work_dir}}/<task id>/checks/<sha>`, a working folder of the lead outside `worktrees/`, because a `cd` persists only in a working folder of the session. `HOME`, `GOENV` and the `XDG_*` variables stay in a new empty folder in the scratchpad. Steps 2 to 4 keep a plain `cd` and plain git, not a subshell and not `git -C` (ADR 0013). The owner also approved three points: the sentence on the `CLAUDE.md` of the checkout, the `rmdir` of `checks/` in step 5, and step 5 after a stop | 2026-12-14 | `personas/lead-trial.yaml` rule 13 item d: `<checkout>` with the reason (the `add_dirs` of `base`, `docs/20-config-generator.md` section 7.3) and the `CLAUDE.md` sentence; `<scratch>` holds only the folders of `<env>`; steps 1 to 5 name `<checkout>`; step 5 adds `rmdir '{{team.work_dir}}/<task id>/checks'` and "After a stop in step 2, 3 or 4, do step 5 too". Design section 9 item 4: the same, and steps 2 to 4 use a plain `cd` and plain git (ADR 0013). Design 6.3 is unchanged: it agrees. Register `I-25`, Decisions. The form of Fix round 19, `( cd '<scratch>/<sha>' && <command> )`, failed `TestMembersRunPlainGit` and was not committed. |
+| F20-1 (`I-25`) | add `GOWORK=off` to `<env>` of item d, as the pre-push hook does, because the checkout of option B is below the task folder, where members write, and go looks for a `go.work` file in each folder above. A `node_modules` folder or a markdownlint config above the checkout becomes a `proposed` row with a probe for the next run | 2026-12-14 | `personas/lead-trial.yaml` rule 13 item d: `<env>` is `GOWORK=off` and the six folder variables, with the reason and a pointer to "Tested notes" in `docs/80-development/10-static-analysis.md`. Design section 9 item 4, step 4: the same, with a link. Design 6.3 is unchanged: it agrees. Register `I-25`, Decisions; `I-43` names `GOWORK=off` with the list of item d; new row `I-68` (`proposed`). |

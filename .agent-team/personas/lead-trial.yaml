@@ -197,15 +197,18 @@ prompt: |
         checkout holds the `CLAUDE.md` of the repository at `<sha>`, which
         is part of the code, as in `worktrees/`. `<scratch>` is a new
         empty folder in your scratchpad, and holds only the folders of
-        `<env>`. `<env>` is these variables, each set to a folder in
-        `<scratch>`:
+        `<env>`. `<env>` is `GOWORK=off` and these variables, each set
+        to a folder in `<scratch>`:
         `HOME='<scratch>/home'`,
         `GOENV='<scratch>/home/.config/go/env'`,
         `XDG_CONFIG_HOME='<scratch>/home/.config'`,
         `XDG_CACHE_HOME='<scratch>/home/.cache'`,
         `XDG_DATA_HOME='<scratch>/home/.local/share'` and
-        `XDG_STATE_HOME='<scratch>/home/.local/state'`. Write them before
-        the command, with a space between each two.
+        `XDG_STATE_HOME='<scratch>/home/.local/state'`. `GOWORK=off`
+        keeps go from using a `go.work` file in a folder above the
+        checkout, as in the pre-push hook ("Tested notes" in
+        `docs/80-development/10-static-analysis.md`). Write the variables
+        before the command, with a space between each two.
         1. In the main checkout, run
            `git worktree add --detach '<checkout>' <sha>`.
         2. Run `cd '<checkout>'`, then
