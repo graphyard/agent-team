@@ -448,17 +448,19 @@ sh scripts/check-commit.sh <commit>
 - The script that runs is the file that you name, not the file of the checked
   commit. Run a copy of the script, with `clean-env.sh` beside it, that the
   author of the checked commit cannot change.
-- The script makes a scratch folder with `mktemp -d`, in `TMPDIR` or `/tmp`. It
-  sets `HOME` and `XDG_CACHE_HOME` to folders in it, and unsets `GOPATH`,
-  `GOCACHE` and `GOMODCACHE`. So the Go caches, the Go telemetry and the npm
-  cache are in the scratch folder, not in the folders of the user.
+- The script makes a scratch folder with `mktemp -d`, in the `TMPDIR` of the
+  caller or in `/tmp`. It sets `HOME`, `XDG_CACHE_HOME` and `TMPDIR` to folders
+  in it, and unsets `GOPATH`, `GOCACHE` and `GOMODCACHE`. So the Go caches, the
+  Go telemetry, the npm cache and the temporary files of the checks are in the
+  scratch folder, not in the folders of the user. The checks run the tools that
+  `PATH` names.
 - The caches start empty. So the run needs the network, and it takes longer
   than a run in a worktree.
 - The script prints the path of the scratch folder. At the end, also after a
   failure or a signal, and after it removes the checkout, it runs
   `go clean -cache -modcache` in the clean environment of the run. So the Go
   build cache and module cache do not stay. The rest of the folder, for example
-  the npm cache and empty folders, stays for the operating system to remove.
+  the npm cache and the node compile cache, stays for the operating system to remove.
 - `go clean` removes the folders that `go env` names. So the script runs it only
   when `go env GOCACHE` and `go env GOMODCACHE` both name a folder in the
   scratch folder. If not, it removes nothing and prints a warning with the
@@ -584,8 +586,9 @@ The hook skips the checks, because the note is already written.
 - The commit check is a script and not a make target, because `make` runs a
   variable from its command line as a shell command. So an allow rule for a
   make target with an argument is not safe.
-- The commit check uses an empty scratch home, so it needs the network. At the
-  end, it removes the Go caches in that folder with `go clean`, only when both
+- The commit check uses an empty scratch home, so it needs the network. It
+  also sets `TMPDIR` to a folder of the run, so that a tool does not use a
+  cache of the user there. At the end, it removes the Go caches in that folder with `go clean`, only when both
   are in the folder. The rest of the folder stays for the operating system.
 - The commit check always removes its checkout, and the script itself never
   runs a recursive delete. See [section 9](#9-commit-check) for the `--force`

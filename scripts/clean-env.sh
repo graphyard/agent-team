@@ -7,8 +7,8 @@
 # checks. Examples are GOFLAGS, GNUMAKEFLAGS and AGENT_TEAM_UPDATE_GOLDEN. The
 # kept variables find the tools and the caches, or set how modules download, and
 # do not change the result. GOWORK=off runs the checks in module mode, as in CI.
-# scripts/check-commit.sh unsets the kept variables that name a cache of the
-# user, so add a new one there too.
+# scripts/check-commit.sh sets or unsets each kept variable that names a folder
+# of the user, so handle a new one there too.
 clean() {
 	env -i ${PATH:+"PATH=$PATH"} ${HOME:+"HOME=$HOME"} ${TMPDIR:+"TMPDIR=$TMPDIR"} \
 		${XDG_CACHE_HOME:+"XDG_CACHE_HOME=$XDG_CACHE_HOME"} \
