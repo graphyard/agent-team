@@ -185,7 +185,39 @@ prompt: |
      d. `make mdlint` and `agent-team validate` pass. When the diff
         changes a file in `.agent-team/personas/` or
         `.agent-team/fragments/`, `make test` passes too (trial, register
-        row `I-25`).
+        row `I-25`). Item a sees only the committed diff. So run these
+        commands in a fresh checkout of the checked commit, never in the
+        worktree of a member (section 9 item 4 of
+        `docs/80-development/50-process-feedback.md`). `<sha>` is the
+        full id of the checked commit. `<scratch>` is a new empty folder
+        in your scratchpad. `<env>` is these variables, each set to a
+        folder in `<scratch>`, outside the checkout:
+        `HOME='<scratch>/home'`,
+        `GOENV='<scratch>/home/.config/go/env'`,
+        `XDG_CONFIG_HOME='<scratch>/home/.config'`,
+        `XDG_CACHE_HOME='<scratch>/home/.cache'`,
+        `XDG_DATA_HOME='<scratch>/home/.local/share'` and
+        `XDG_STATE_HOME='<scratch>/home/.local/state'`. Write them before
+        the command, with a space between each two.
+        1. In the main checkout, run
+           `git worktree add --detach '<scratch>/<sha>' <sha>`.
+        2. Run `cd '<scratch>/<sha>'`, then
+           `git rev-parse --show-toplevel`, which must print
+           `<scratch>/<sha>`. Then run
+           `git status --porcelain --ignored --untracked-files=all`. It
+           must print nothing. Else stop.
+        3. Run `git rev-parse HEAD`. It must print `<sha>`. Else stop.
+        4. Run `<env> make tools`, `<env> CI=1 make test` when
+           `make test` is due as above, `<env> make mdlint` and
+           `<env> go run ./cmd/agent-team validate`, each as a command of
+           its own. Each must pass. `make mdlint` must print
+           `Linting: <n> files` with `<n>` above 0, because a linter that
+           checks no file also passes. `make tools` needs the network:
+           the caches in `<scratch>` start empty.
+        5. Run `cd '<main checkout>'`, then
+           `git worktree remove '<scratch>/<sha>'`. If git refuses, stop
+           and ask the user. Never use a recursive delete (operating
+           rule 1).
      e. You know of no error in the diff. If you find one, brief a fix
         before you land.
      For a branch of a process steward (a `-process` task), items a and b
@@ -241,9 +273,10 @@ prompt: |
      and before the first brief, run `cd '<worktree>'`, the check of
      `git rev-parse --show-toplevel`, and then `make tools`, each as a
      tool call of its own. Then `make test` and `make mdlint` of a member
-     build nothing (section 6.3 of
-     `docs/80-development/50-process-feedback.md`). If `make tools`
-     fails, stop and ask the user.
+     build nothing (for the `make test` of the steward, section 6.3 of
+     `docs/80-development/50-process-feedback.md`). Item d of rule 13
+     does not use this worktree. If `make tools` fails, stop and ask the
+     user.
 
   {{include "fragments/process-notes.md"}}
 
