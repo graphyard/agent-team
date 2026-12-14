@@ -29,6 +29,9 @@ const (
 	forcedRemoval = "force"
 
 	notCleanMessage = "the new checkout is not clean"
+
+	// off is the value of GOENV and GOWORK in the clean environment.
+	off = "off"
 )
 
 // countCases returns the function that a case calls after it compared its
@@ -124,7 +127,7 @@ func TestCleanEnv(t *testing.T) {
 			}
 
 			got := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
-			want := slices.Concat(tc.want, []string{"GOENV=off", "GOWORK=off"})
+			want := slices.Concat(tc.want, []string{"GOENV=" + off, "GOWORK=" + off})
 
 			slices.Sort(got)
 			slices.Sort(want)
@@ -156,7 +159,10 @@ func TestPrePushHookUsesCleanEnv(t *testing.T) {
 // fixture is a repository with two commits, and a folder of commands that
 // stand in for make, go and git. Each command records its call.
 type fixture struct {
-	root, repo, bin, tmp, home, calls, gitCalls, hookRan, realGit, script string
+	root, repo, bin, tmp, home, calls, gitCalls, hookRan, realGit, realGo, script string
+	// goCalls records each go env and go clean call. The fake go passes them to
+	// the real go.
+	goCalls string
 	// extra is added to the environment of the script.
 	extra []string
 }
@@ -164,14 +170,26 @@ type fixture struct {
 // recorded is the shell code that writes one call of a fake command and the
 // state that the call sees.
 const recorded = `printf '%s|pwd=%s|head=%s|branch=%s|CI=%s|HOME=%s|XDG=%s|GOPATH=%s|GOCACHE=%s|` +
-	`GOMODCACHE=%s|GOFLAGS=%s|MAKEFLAGS=%s|GOENV=%s|GOWORK=%s\n' "$call" "$PWD" ` +
-	`"$(git rev-parse HEAD)" "$(git symbolic-ref -q HEAD)" "${CI-}" "${HOME-}" "${XDG_CACHE_HOME-}" ` +
-	`"${GOPATH-}" "${GOCACHE-}" "${GOMODCACHE-}" "${GOFLAGS-}" "${MAKEFLAGS-}" "${GOENV-}" "${GOWORK-}"`
+	`GOMODCACHE=%s|GOFLAGS=%s|MAKEFLAGS=%s|GOENV=%s|GOWORK=%s|GOTOOLCHAIN=%s\n' "$call" "$PWD" ` +
+	`"$(git rev-parse HEAD 2>/dev/null)" "$(git symbolic-ref -q HEAD 2>/dev/null)" "${CI-}" "${HOME-}" ` +
+	`"${XDG_CACHE_HOME-}" "${GOPATH-}" "${GOCACHE-}" "${GOMODCACHE-}" "${GOFLAGS-}" "${MAKEFLAGS-}" ` +
+	`"${GOENV-}" "${GOWORK-}" "${GOTOOLCHAIN-}"`
+
+// noTelemetry turns off the telemetry of the real go, which can else write in
+// a temporary folder after the test removes it. The folders are those of Linux
+// and of macOS.
+const noTelemetry = `for dir in "$HOME/.config" "$HOME/Library/Application Support"; do ` +
+	`mkdir -p "$dir/go/telemetry" && echo off >"$dir/go/telemetry/mode"; done`
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 
 	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	realGo, err := exec.LookPath("go")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +203,8 @@ func newFixture(t *testing.T) *fixture {
 		root: root, repo: filepath.Join(root, "repo"), bin: filepath.Join(root, "bin"),
 		tmp: filepath.Join(root, "tmp dir"), home: filepath.Join(root, "home"),
 		calls: filepath.Join(root, "calls"), gitCalls: filepath.Join(root, "git-calls"),
-		hookRan: filepath.Join(root, "hook-ran"), realGit: realGit, script: absPath(t, checkScript),
+		hookRan: filepath.Join(root, "hook-ran"), realGit: realGit, realGo: realGo, script: absPath(t, checkScript),
+		goCalls: filepath.Join(root, "go-calls"),
 	}
 
 	for _, dir := range []string{f.repo, f.tmp, f.home, filepath.Join(f.repo, "sub")} {
@@ -215,7 +234,7 @@ func newFixture(t *testing.T) *fixture {
 
 // fake writes the command name. It runs the shell code before its own work, so
 // that the code can fail the command or change the state. The code of make and
-// go sees the make target, or "go", in $target.
+// go sees the make target, "go", "env" or "clean" in $target.
 func (f *fixture) fake(t *testing.T, name, code string) {
 	t.Helper()
 
@@ -226,7 +245,9 @@ func (f *fixture) fake(t *testing.T, name, code string) {
 		body = "for target; do :; done\ncall=\"make $*\"\n" + recorded + " >>'" + f.calls + "'\n" + code +
 			"\nif [ \"$target\" = mdlint ]; then echo 'Linting: 3 files'; fi\n"
 	case "go":
-		body = "target=go\ncall=\"go $*\"\n" + recorded + " >>'" + f.calls + "'\n" + code + "\n"
+		body = "target=go\nlog='" + f.calls + "'\ncase $1 in env | clean) target=$1; log='" + f.goCalls +
+			"' ;; esac\ncall=\"go $*\"\n" + recorded + " >>\"$log\"\n" + code +
+			"\ncase $target in env | clean) " + noTelemetry + "; exec '" + f.realGo + "' \"$@\" ;; esac\n"
 	default:
 		body = "real='" + f.realGit + "'\nprintf '%s\\n' \"$*\" >>'" + f.gitCalls + "'\n" + code +
 			"\nexec \"$real\" \"$@\"\n"
@@ -240,9 +261,19 @@ func (f *fixture) env() []string {
 		"PATH=" + f.bin + string(os.PathListSeparator) + os.Getenv("PATH"),
 		"HOME=" + f.home, "TMPDIR=" + f.tmp,
 		"GOPATH=/gopath", "GOCACHE=/gocache", "GOMODCACHE=/gomodcache",
-		"GOFLAGS=-v", "MAKEFLAGS=-n", "CI=",
+		"GOFLAGS=-v", "MAKEFLAGS=-n", "CI=", "GOTOOLCHAIN=auto",
 		"GIT_AUTHOR_NAME=a", "GIT_AUTHOR_EMAIL=a@example.com",
 		"GIT_COMMITTER_NAME=a", "GIT_COMMITTER_EMAIL=a@example.com",
+	}
+}
+
+// copyRepoFiles copies files of this repository to the same paths in the fixture
+// repository.
+func (f *fixture) copyRepoFiles(t *testing.T, files ...string) {
+	t.Helper()
+
+	for _, file := range files {
+		writeFile(t, filepath.Join(f.repo, file), readText(t, repoRoot+"/"+file), 0o600)
 	}
 }
 
@@ -288,14 +319,15 @@ func (f *fixture) check(t *testing.T, dir string, args ...string) run {
 	return run{string(out), cmd.ProcessState.ExitCode()}
 }
 
-// records returns one entry for each call of make and go, as a map of the
-// fields that the call recorded.
-func (f *fixture) records(t *testing.T) []map[string]string {
+// readRecords returns one entry for each call in the file path, as a map of the
+// fields that the call recorded. The file f.calls has the calls of make and go
+// that run the checks, and f.goCalls has those of go env and go clean.
+func readRecords(t *testing.T, path string) []map[string]string {
 	t.Helper()
 
 	var records []map[string]string
 
-	for line := range strings.Lines(readText(t, f.calls)) {
+	for line := range strings.Lines(readText(t, path)) {
 		fields := strings.Split(strings.TrimSuffix(line, "\n"), "|")
 		record := map[string]string{"call": fields[0]}
 
@@ -394,7 +426,7 @@ func TestCheckCommit(t *testing.T) {
 		t.Fatalf("scratch folders %q, printed:\n%s", folders, got.out)
 	}
 
-	records := f.records(t)
+	records := readRecords(t, f.calls)
 	if made := calls(records); !slices.Equal(made, allChecks()) {
 		t.Fatalf("calls %q, want %q", made, allChecks())
 	}
@@ -406,7 +438,7 @@ func TestCheckCommit(t *testing.T) {
 			"pwd": filepath.Join(folders[0], "checkout"), "head": first, "branch": "",
 			"CI": "", "HOME": filepath.Join(folders[0], "home"), "XDG": filepath.Join(folders[0], "cache"),
 			"GOPATH": "", "GOCACHE": "", "GOMODCACHE": "", "GOFLAGS": "", "MAKEFLAGS": "",
-			"GOENV": "off", "GOWORK": "off",
+			"GOENV": off, "GOWORK": off, "GOTOOLCHAIN": "auto",
 		}
 		if record["call"] == "make --no-print-directory test" {
 			want["CI"] = "1"
@@ -421,8 +453,8 @@ func TestCheckCommit(t *testing.T) {
 		}
 	}
 
-	if compared != 4*13 {
-		t.Errorf("compared %d values, want %d", compared, 4*13)
+	if compared != 4*14 {
+		t.Errorf("compared %d values, want %d", compared, 4*14)
 	}
 
 	for _, dir := range []string{"home", "cache"} {
@@ -448,7 +480,7 @@ func TestCheckCommit(t *testing.T) {
 func (f *fixture) assertRan(t *testing.T, got run, commit string) {
 	t.Helper()
 
-	records := f.records(t)
+	records := readRecords(t, f.calls)
 	if got.status != 0 || len(records) != 4 || records[0]["head"] != commit {
 		t.Errorf("exit %d, records %v, want 4 checks of %s:\n%s", got.status, records, commit, got.out)
 	}
@@ -463,7 +495,8 @@ func (f *fixture) assertRefused(t *testing.T, got run, message string) {
 		t.Errorf("exit %d, want a refusal with %q:\n%s", got.status, message, got.out)
 	}
 
-	if records, folders := f.records(t), f.scratchFolders(t); len(records) != 0 || len(folders) != 0 {
+	records := slices.Concat(readRecords(t, f.calls), readRecords(t, f.goCalls))
+	if folders := f.scratchFolders(t); len(records) != 0 || len(folders) != 0 {
 		t.Errorf("a refusal ran %v and made %q", records, folders)
 	}
 }
@@ -574,9 +607,7 @@ func TestCheckCommitFolder(t *testing.T) {
 		{"relative script path", func(t *testing.T, f *fixture) string {
 			t.Helper()
 
-			for _, script := range []string{checkScript, cleanScript} {
-				writeFile(t, filepath.Join(f.repo, "scripts", filepath.Base(script)), readText(t, script), 0o600)
-			}
+			f.copyRepoFiles(t, "scripts/check-commit.sh", "scripts/clean-env.sh")
 
 			f.script = "scripts/check-commit.sh"
 
@@ -597,9 +628,9 @@ func TestCheckCommitFolder(t *testing.T) {
 			refused := got.status != 0 && strings.Contains(got.out, "not in a git checkout")
 
 			switch {
-			case tc.pass && (got.status != 0 || len(f.records(t)) != 4):
+			case tc.pass && (got.status != 0 || len(readRecords(t, f.calls)) != 4):
 				t.Errorf("exit %d, want a passed run:\n%s", got.status, got.out)
-			case !tc.pass && (!refused || len(f.records(t)) != 0):
+			case !tc.pass && (!refused || len(readRecords(t, f.calls)) != 0):
 				t.Errorf("exit %d, want a refusal:\n%s", got.status, got.out)
 			default:
 			}
@@ -607,6 +638,84 @@ func TestCheckCommitFolder(t *testing.T) {
 			f.assertRemoved(t)
 			compared()
 		})
+	}
+}
+
+// newHookFixture is a fixture whose repository has the pre-push hook, so that
+// a tested note of a run stays in the fixture.
+func newHookFixture(t *testing.T) *fixture {
+	t.Helper()
+
+	f := newFixture(t)
+
+	f.copyRepoFiles(t, ".githooks/pre-push", "scripts/clean-env.sh")
+
+	f.git(t, "add", ".")
+	f.git(t, "commit", "-q", "-m", "hook")
+	f.extra = []string{"GOENV=/env", "GOWORK=/work", "CI=1"}
+
+	return f
+}
+
+// hook runs the pre-push hook of the fixture repository.
+func (f *fixture) hook(t *testing.T) run {
+	t.Helper()
+
+	f.script = ".githooks/pre-push"
+
+	return f.check(t, f.repo)
+}
+
+func TestPrePushHookRunsInCleanEnv(t *testing.T) {
+	t.Parallel()
+
+	f := newHookFixture(t)
+
+	got := f.hook(t)
+	if got.status != 0 || !strings.Contains(got.out, "recorded the tested note") {
+		t.Fatalf("exit %d:\n%s", got.status, got.out)
+	}
+
+	made := readRecords(t, f.calls)
+	want := []string{
+		"make --no-print-directory tools",
+		"make --no-print-directory fmt-check lint mdlint modcheck test",
+	}
+
+	if !slices.Equal(calls(made), want) {
+		t.Fatalf("calls %q, want %q", calls(made), want)
+	}
+
+	compared := 0
+
+	for _, record := range slices.Concat(made, readRecords(t, f.goCalls)) {
+		got := []string{record["GOFLAGS"], record["MAKEFLAGS"], record["CI"], record["GOENV"], record["GOWORK"]}
+		if !slices.Equal(got, []string{"", "", "", off, off}) {
+			t.Errorf("%s: GOFLAGS, MAKEFLAGS, CI, GOENV and GOWORK are %q", record["call"], got)
+		}
+
+		compared++
+	}
+
+	// The two calls of make, and go env for the line of the note.
+	if compared != 3 {
+		t.Errorf("compared %d calls, want 3", compared)
+	}
+}
+
+func TestPrePushHookRefusesDirtyCleanEnv(t *testing.T) {
+	t.Parallel()
+
+	f := newHookFixture(t)
+	writeFile(t, filepath.Join(f.repo, "scripts", "clean-env.sh"), readText(t, cleanScript)+"# changed\n", 0o600)
+
+	got := f.hook(t)
+	if got.status != 1 || !strings.Contains(got.out, " M scripts/clean-env.sh") {
+		t.Errorf("exit %d, want a refusal that names the file:\n%s", got.status, got.out)
+	}
+
+	if made := readRecords(t, f.calls); len(made) != 0 {
+		t.Errorf("a refusal ran %v", made)
 	}
 }
 
@@ -653,7 +762,7 @@ func failures() []failure {
 		{"make tools fails", fakeMake, failAt("tools"), "make tools failed", 1, plain, false},
 		{"make test fails", fakeMake, failAt("test"), "make test failed", 2, plain, false},
 		{"make mdlint fails", fakeMake, failAt("mdlint"), "make mdlint failed", 3, plain, false},
-		{"validate fails", "go", "exit 1", "agent-team validate failed", 4, plain, false},
+		{"validate fails", "go", `[ "$target" = go ] && exit 1`, "agent-team validate failed", 4, plain, false},
 		{"0 files", fakeMake, mdlint("Linting: 0 files"), noLines, 3, plain, false},
 		{"no Linting line", fakeMake, mdlint("Summary: 0 issues"), noLines, 3, plain, false},
 		{
@@ -661,7 +770,7 @@ func failures() []failure {
 			"the checks changed the checkout", 4, forced, false,
 		},
 		{
-			"a check changes a file", "go", "echo x >>file",
+			"a check changes a file", "go", `[ "$target" = go ] && echo x >>file`,
 			"the checks changed the checkout", 4, forced, false,
 		},
 		{
@@ -694,7 +803,7 @@ func TestCheckCommitFailures(t *testing.T) {
 				t.Errorf("exit %d, want 1 with %q:\n%s", got.status, tc.want, got.out)
 			}
 
-			if made := calls(f.records(t)); !slices.Equal(made, allChecks()[:tc.checks]) {
+			if made := calls(readRecords(t, f.calls)); !slices.Equal(made, allChecks()[:tc.checks]) {
 				t.Errorf("calls %q, want the first %d checks", made, tc.checks)
 			}
 
@@ -749,7 +858,7 @@ func TestCheckCommitSignals(t *testing.T) {
 				t.Errorf("exit %d, want %d:\n%s", got.status, tc.status, got.out)
 			}
 
-			if made := calls(f.records(t)); !slices.Equal(made, allChecks()[:tc.checks]) {
+			if made := calls(readRecords(t, f.calls)); !slices.Equal(made, allChecks()[:tc.checks]) {
 				t.Errorf("calls %q, want the first %d checks", made, tc.checks)
 			}
 
@@ -784,7 +893,7 @@ func TestCheckCommitTwoRuns(t *testing.T) {
 				t.Fatalf("exit %d, want two passed runs:\n%s", got.status, got.out)
 			}
 
-			records := f.records(t)
+			records := readRecords(t, f.calls)
 
 			checkouts := map[string]bool{}
 			for _, record := range records {
