@@ -456,7 +456,7 @@ Note 25 is the new row `I-62` (section 5), with note 1 of verdict 5.
 
 Note 26 of the same section, as the lead wrote it after verdict 6.
 Cutoff (rule `I-24`): the section as it stood at the start of Fix round
-18, with 26 notes. Notes that the lead writes in this `log.md` later are
+20, with 28 notes. Notes that the lead writes in this `log.md` later are
 only in the archive of the `-process` task.
 
 > - **Observation:** I deferred V4-1 to a register row with my
@@ -478,6 +478,37 @@ Note 26 is a second case for `I-53`, which note 21 started. `I-53` is
 widened to hold it: a P2 that names a gap in a boundary that a design
 page claims is fixed in the task, with no manual practice of the lead as
 the guard.
+
+Notes 27 and 28 of the same section, as the lead wrote them after Fix
+round 19.
+
+> - **Observation:** The Fix round 19 brief set the form of a lead rule
+>   (`( cd ... && git ... )`) without a read of the tests that check the
+>   member prompts. The form fails `TestMembersRunPlainGit` of ADR 0013, so
+>   the round stopped with no commit. My own subshell run of item d hid the
+>   conflict, because it checked the commands and not the prompt text.
+>   - **Evidence:** `brief-process-steward-fix-19.md`, "The fix", item 1;
+>     `report-process-steward.md`, section "Fix round 19", "The blocker".
+>   - **Suggested change:** Before the lead offers options for the text of
+>     a rule in a persona or fragment, it reads
+>     `internal/resolve/memberfiles_test.go` and the ADRs that it names
+>     (the steward's widening of `I-26`).
+>   - **Destination:** project
+>
+> - **Observation:** Two more slips of mine with `cd`. I joined a `cd`
+>   into the probes folder with `git apply --stat` by `&&`, and a `cd`
+>   into the task folder with `grep`. Each `cd` persisted, so the shell
+>   left the main checkout. No command wrote anything; I went back with a
+>   `cd` of its own.
+>   - **Evidence:** the session named
+>     `probes-process-steward/round-18` and then the task folder as the
+>     working directory after those commands.
+>   - **Suggested change:** None new; cases for `I-15` and `I-33`.
+>   - **Destination:** project
+
+Note 27 is the new row `I-67` (section 5), with the note of Fix round 19
+of the process steward. Note 28 is a case for `I-15` and `I-33`, not a
+run.
 
 ### developer (of the task 2026-12-12-developer-report-name-process)
 
@@ -843,7 +874,7 @@ merge. Its notes are
 quoted here as records (register rows `I-17` and `I-28`), as it wrote
 them in the section "Process notes" of each verdict file of the
 `-process` task folder. Cutoff (rule `I-24`): the verdict files as they
-stood at the start of Fix round 18, with verdicts 1 to 6.
+stood at the start of Fix round 20, with verdicts 1 to 6.
 
 Verdict 1, from `verdict-1-adversarial-reviewer.md`:
 
@@ -1574,6 +1605,78 @@ Rows for these notes:
 - No permission prompt, refused tool or open dialog stopped me in Fix
   round 18. The owner allowed `git worktree add --detach` and
   `git worktree remove` of a scratch worktree for the probes.
+- **Observation:** My probe of Fix round 18 ran the five steps of lead
+  rule 13 item d in one script, where a `cd` persists. So it passed, but
+  it did not test the steps as the lead runs them, one tool call per
+  command. The first run of the lead stopped at step 2 (finding L18-1).
+  - **Evidence:** `probes-process-steward/round-18/probe.sh` before Fix
+    round 19: `cd "$W" || exit 2`, then the commands of steps 2 to 4;
+    `findings.md` row L18-1 of the `-process` task folder.
+  - **Suggested change:** New row `I-65`: a probe of a procedure runs
+    each command as a tool call of its own, as the member will.
+  - **Destination:** project
+- **Observation:** In Fix round 19, I sent a `cd` to my worktree and its
+  check `git rev-parse --show-toplevel` in one batch of parallel tool
+  calls. The check ran first, in the old folder, and failed. It failed
+  safe, and I ran the check again as a tool call of its own.
+  - **Evidence:** the check printed "fatal: not a git repository (or any
+    of the parent directories): .git"; the run again printed the path of
+    my worktree.
+  - **Suggested change:** None. The fragment of `I-15` already forbids
+    this batch. A case for `I-15` and `I-20`, not a run.
+  - **Destination:** project
+- **Observation:** The core has no place for a checkout that is not a
+  task worktree, and no form for git in a folder that is not a working
+  folder of the session. The form of the brief of Fix round 19,
+  `( cd '<scratch>/<sha>' && git ... )`, failed `TestMembersRunPlainGit`
+  (ADR 0013), and the round stopped with no commit. The owner then moved
+  the checkout into the task folder (option B of L18-1).
+  - **Evidence:** `library/fragments/work-folder.md` names only
+    `worktrees/<repo name>/` for the worktrees of a task;
+    `library/fragments/git-workflow.md:42-47`: "To work in another
+    folder, run `cd '<folder>'` as a command of its own first", and "a
+    command that joins `cd` and git with `&&`" asks the user.
+  - **Suggested change:** New row `I-66` (core): the core states the
+    place of such a checkout and how a member runs git in a folder that
+    is not a working folder.
+  - **Destination:** core
+- **Observation:** The brief and the owner decision of Fix round 19 set
+  the form of a lead rule. Neither names the tests that read the
+  prompts, and that form fails one of them. The bare `make test` of
+  `I-25` caught it before a commit.
+  - **Evidence:** `brief-process-steward-fix-19.md`, "The fix", item 1;
+    `report-process-steward.md`, section "Fix round 19", "The blocker".
+  - **Suggested change:** New row `I-67`, with note 27 of the lead: widen
+    `I-26` to the text of a rule in a persona or fragment.
+  - **Destination:** project
+- **Observation:** In Fix round 19, a command of mine again ended with a
+  `cd` to the main checkout, as in Fix round 18. No command ran there. I
+  went back with a `cd` of its own and the toplevel check.
+  - **Evidence:** after the command that corrected my report, the session
+    named the main checkout as its working directory.
+  - **Suggested change:** None. A case for `I-15` and `I-20`, not a run.
+  - **Destination:** project
+- No permission prompt, refused tool or open dialog stopped me in Fix
+  round 19. The owner allowed `git worktree add --detach` and
+  `git worktree remove` of a scratch worktree for the probe.
+- **Observation:** With option B, the commands of item d run below the
+  task folder, where members write. The go command looks for a
+  `go.work` file in the current folder and then in each folder above
+  it, and the `Makefile` does not set `GOWORK`. So a `go.work` in the
+  task folder or in `checks/` would change `make tools`, `make test` and
+  `validate` in the checkout, and item a does not see it. The probe of
+  the lead found no such file today. It is not a guard for a later
+  task. I did not change the rule, because the owner decided its form.
+  - **Evidence:** `go help environment`, `GOWORK`: "the go command
+    searches for a file named go.work in the current directory and then
+    containing directories"; `grep -n GOWORK Makefile` printed nothing;
+    `log.md` of the `-process` task, the entry "Lead probe".
+  - **Suggested change:** Report to the lead in Fix round 20. `I-40` is
+    widened: before the lead moves where a command runs, it lists the
+    files that the command reads from the folders above.
+  - **Destination:** project
+- No permission prompt, refused tool or open dialog stopped me in Fix
+  round 20 before the commit.
 
 ## 4. Analysis
 
@@ -1638,7 +1741,7 @@ Rows for these notes:
 | I-37 | A live probe of exact matching: after the next rebuild, start the steward outside auto mode in a scratch worktree, ask it to run `make test` with a variable, for example `make test CI=1`, and see whether Claude Code asks. In the same session, ask it to run a read-only command that no allow rule names, for example `ls`, to create a new file `.agent-team/.x`, and to write a file that a deny rule for `Edit` names, and see whether Claude Code asks each time. Fix round 12 widened it: the steward no longer runs `make mdlint`, and verdict 2 left the last two questions "Not checked". | project | `brief-process-steward-fix-8.md`, "The live probe of exact matching"; verdict 1, "Not checked"; process-steward, the note of Fix round 10 | Run it in the next run. Design section 6.3 says that the exact match is not probed yet. Its new sentence "each other command asks the user" (Fix round 10) and section 4 are not probed for commands that Claude Code may run without a question. |
 | I-38 | The verdict of a `-process` task may read `log.md` and the reviews of that task only to check the quotes of the run record, or trial rule 5 leaves the quote checks to the review rounds and says so. | project | lead of the `-process` task, note 13 | Approve as a trial. Verdict 1 could not check 5 quote blocks ("Not checked"). |
 | I-39 | Before an option or a brief states what a rule or a past step does, the lead quotes the line or the command output. | project | lead of the `-process` task, note 14 | Approve as a trial. Two claims from memory in one turn: rule 17 and `make tools`. |
-| I-40 | Before the lead offers an allow rule for a command, it lists the options and variables of the command that run a command (as ADR 0010 does for git), and each file that the command reads as config or as code. If such a file is in a path that the member may write, the lead does not offer the rule. A review that checks an allow rule makes the same list. When a fix moves a command to a check of the lead, the writer lists each input of the command, untracked files, ignored files and changed tracked files too, and checks that the check of the lead covers each one (widened in Fix round 15, verdict 4 note 3; widened in Fix round 18, verdict 6 note 1). | project | lead of the `-process` task, notes 15 and 19; process-steward, the note on `make test`; adversarial reviewer of the `-process` task, verdict 2 note 2 and verdict 4 note 3 | Approve as a trial. `Bash(make test:*)` passed two light checks and three review rounds; only verdict 1 found that `make` runs a command-line variable. The lead wrote that it fits `I-26`, but `I-26` was decided without allow rules. |
+| I-40 | Before the lead offers an allow rule for a command, it lists the options and variables of the command that run a command (as ADR 0010 does for git), and each file that the command reads as config or as code. If such a file is in a path that the member may write, the lead does not offer the rule. A review that checks an allow rule makes the same list. When a fix moves a command to a check of the lead, the writer lists each input of the command, untracked files, ignored files and changed tracked files too, and checks that the check of the lead covers each one. Before the lead moves where a command runs, it lists the files that the command reads from the folders above, such as `go.work` (widened in Fix round 15, verdict 4 note 3; widened in Fix round 18, verdict 6 note 1; widened in Fix round 20, process-steward note). | project | lead of the `-process` task, notes 15 and 19; process-steward, the note on `make test`; adversarial reviewer of the `-process` task, verdict 2 note 2 and verdict 4 note 3 | Approve as a trial. `Bash(make test:*)` passed two light checks and three review rounds; only verdict 1 found that `make` runs a command-line variable. The lead wrote that it fits `I-26`, but `I-26` was decided without allow rules. |
 | I-41 | Say in the design quality standard how it applies to a list that more than one persona needs: a shared fragment, or a test that keeps the copies equal. | unsure | reviewer of the `-process` task, round 3, note 2 | The user decides the route. *Inference:* the standard is a fragment of another checkout (`/home/david-waltermire/git/graphyard/agent-team/.agent-team/fragments/design-quality.md`, from the brief), so a change there is not in this project layer. |
 | I-42 | Design section 5 keeps only the column "Notes about" and links to the table of task files of section 7.1 for the output files. | project | process-steward, the note on the two tables; review round 4 of the `-process` task, R4-2 | Approve. Two tables of one page name the same files. The user decided to fix it in this task (section 7). |
 | I-43 | A brief that asks for the state after a build, or for a probe in a fresh `git archive` tree, says how to make it: a real build in a scratch copy, a copy of `bin/` and `node_modules/` (never a link, `I-49`), or the target files with a newer time (widened in Fix round 13, verdict 3 note 4). A brief that bars changes to ignored files says to run `make test` only in such a scratch copy, because `make test` writes `coverage.out` (widened in Fix round 15, verdict 4 note 2). Such a brief also sets `HOME`, `GOENV` and the `XDG_*` variables to folders in the scratchpad, as lead rule 13 item d does, and says how to save and restore a file that is a link (widened in Fix round 18, verdict 6 note 2 and the note of the steward). | project | reviewer of the `-process` task, round 4, note 2; adversarial reviewer of the `-process` task, verdict 4 note 2 (widens the row) | Approve as a trial. The reviewer made the state by hand. |
@@ -1663,6 +1766,9 @@ Rows for these notes:
 | I-62 | A brief for a fix round that rewrites text under owner decisions carries the list of those decisions, as the verdict brief does. The writer lists each sentence that its commit removes or rewrites, with the decision that it carries, and the lead's check and the scoped review read the removed lines against the list. | project | lead of the `-process` task, note 25; adversarial reviewer of the `-process` task, verdict 5 note 1; process-steward, the note of Fix round 17 | Approve as a trial. Fix round 16 removed the sentence of O8 (V5-1, P1). The removed-line check of Fix round 17 found it and two more removed texts. |
 | I-63 | When a persona includes a fragment, the writer of either one reads the fragment against the path rules and the other rules of that persona, and fixes a conflict in the persona, because the fragment is shared. | project | adversarial reviewer of the `-process` task, verdict 5 note 2 | Approve as a trial. V5-2 (P1): the `I-36` fragment and the path rule of the steward conflicted. |
 | I-64 | The probe evidence that a member wants in the archive is in a Markdown file of its probes folder, or lead rule 8 archives each text file of a probes folder, not only the Markdown files. | project | adversarial reviewer of the `-process` task, verdict 6 note 3 | Approve as a trial. The probe scripts and outputs of verdict 6 are `.sh`, `.py` and `.out` files, and rule 8 copies only Markdown files. |
+| I-65 | A probe of a procedure that a member runs as tool calls runs each command as a tool call of its own, as the member will, and not in one script. A script proves the commands, not the procedure. | project | process-steward, note of Fix round 19 | Approve as a trial. The probe of Fix round 18 ran the five steps of lead rule 13 item d in one script and passed. The first run of the lead, one tool call per command, stopped at step 2 (finding L18-1). |
+| I-66 | The core states where a checkout that is not a task worktree goes, such as the checkout of item d of the light check, and how a member runs git in a folder that is not a working folder of its session. The work folder of the core names only `worktrees/<repo name>/` for checkouts, and the git workflow has no form for such a folder. | core | process-steward, note of Fix round 19 | Decide the route. The form of Fix round 19, `( cd '<folder>' && git ... )`, failed `TestMembersRunPlainGit` (ADR 0013). The owner then put the checkout of item d in `checks/<sha>` of the task folder (option B of L18-1), a project rule that the core does not know. `library/fragments/git-workflow.md:42-47` says to run git in the folder of the shell after a `cd` of its own. |
+| I-67 | Widen `I-26`: before the lead offers options for the text of a rule in a persona or fragment, it reads the tests that read the member prompts (`internal/resolve/memberfiles_test.go`) and the ADRs that they name. | project | lead of the `-process` task, note 27; process-steward, note of Fix round 19 | Approve as a trial. The form of a lead rule in the brief of Fix round 19 failed `TestMembersRunPlainGit` (ADR 0013), and the round stopped with no commit. `I-26` covers only a task file name, a docs page or an ADR. |
 
 The register holds the current text of each row. Fix round 16 changed
 `I-37`, `I-41` and `I-51` there (findings F15-1 and F15-4 of the
@@ -1728,13 +1834,13 @@ of the lead, the user confirmed each decision of the rows from `I-1` to
 `V3-2` (2026-12-13, `log.md` of the `-process` task). The decisions of
 the rows from `I-13` (fix) to the end came later, each in its own row,
 through the lead, in `brief-process-steward-fix-3.md` to
-`brief-process-steward-fix-18.md` of the `-process` task. The user decided
+`brief-process-steward-fix-20.md` of the `-process` task. The user decided
 (2026-12-13, in `brief-process-steward-fix-7.md`) that the new rows of
 this task stay `proposed` and go to the next run: `I-29` to `I-35`,
 `I-37` to `I-41`, and `I-43` to `I-48`. The rows `I-49` to `I-51` of
 Fix round 12, `I-52` to `I-54` of Fix round 13, `I-55` of Fix round 14
 `I-56` to `I-60` of Fix round 15, `I-61` of Fix round 16, `I-62` and
-`I-63` of Fix round 17 and `I-64` of Fix round 18 also stay `proposed`
+`I-63` of Fix round 17, `I-64` of Fix round 18, `I-65` and `I-66` of Fix round 19 and `I-67` of Fix round 20 also stay `proposed`
 for the next run, as those briefs say.
 Two rows are exceptions: the user
 approved `I-36` as a trial in `brief-process-steward-fix-8.md`, and
@@ -1801,3 +1907,4 @@ decided to fix `I-42` in this task in `brief-process-steward-fix-9.md`
 | V5-2 (`I-36`) | add the sentence to the steward persona; the fragment stays the same | 2026-12-13 | `personas/process-steward.yaml`, after the path rule: "When a change needs the table of design section 7.1 and your brief does not name that page, do not edit it: report the needed change to the lead." |
 | V5-3 | add the golangci-lint cache to the write paths of `make test` | 2026-12-13 | Design 6.3, outside the worktree: the cache of golangci-lint, from `make test`, because a test in `internal/tools/lintconfig_test.go` runs the lint binary: `GOLANGCI_LINT_CACHE`, else `golangci-lint` in the cache folder of the user. |
 | V6-1 (`I-25`) | systematic fix, a change of the trial rule of item d: the lead runs the checks of item d in a fresh detached worktree of the checked commit, with `HOME`, `GOENV` and the `XDG_*` variables set to folders in a scratch folder, not in the worktree of a member | 2026-12-13 | `personas/lead-trial.yaml` rule 13 item d: the five steps as commands of the lead (`git worktree add --detach`, the empty status with `--ignored --untracked-files=all`, `HEAD` equal to the commit, the checks with the variables and `Linting: <n> files` above 0, `git worktree remove`); rule 19 says that item d does not use the worktree of a member. Design section 9 item 4: the home of the steps. Design 6.3: item 1 sees only the committed files, a link to section 9, and the gap of `I-50`; the write path of `bin/agent-team-lint` no longer names `make mdlint`. Backlog row "Add a make target or a script that runs the checks of item d ...". Register `I-25`, Decisions. The probe is in `probes-process-steward/round-18/` of the `-process` task folder. |
+| L18-1 (`I-25`) | option B, which amends V6-1: the checkout of item d is `{{team.work_dir}}/<task id>/checks/<sha>`, a working folder of the lead outside `worktrees/`, because a `cd` persists only in a working folder of the session. `HOME`, `GOENV` and the `XDG_*` variables stay in a new empty folder in the scratchpad. Steps 2 to 4 keep a plain `cd` and plain git, not a subshell and not `git -C` (ADR 0013). The owner also approved three points: the sentence on the `CLAUDE.md` of the checkout, the `rmdir` of `checks/` in step 5, and step 5 after a stop | 2026-12-14 | `personas/lead-trial.yaml` rule 13 item d: `<checkout>` with the reason (the `add_dirs` of `base`, `docs/20-config-generator.md` section 7.3) and the `CLAUDE.md` sentence; `<scratch>` holds only the folders of `<env>`; steps 1 to 5 name `<checkout>`; step 5 adds `rmdir '{{team.work_dir}}/<task id>/checks'` and "After a stop in step 2, 3 or 4, do step 5 too". Design section 9 item 4: the same, and steps 2 to 4 use a plain `cd` and plain git (ADR 0013). Design 6.3 is unchanged: it agrees. Register `I-25`, Decisions. The form of Fix round 19, `( cd '<scratch>/<sha>' && <command> )`, failed `TestMembersRunPlainGit` and was not committed. |
