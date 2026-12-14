@@ -558,7 +558,10 @@ The steward sets the destination of each proposal:
         `go run ./cmd/agent-team validate`. `HOME`, `GOENV`,
         `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_DATA_HOME` and
         `XDG_STATE_HOME` are set on the command line of each command, to
-        folders in `<scratch>`, outside the checkout. Then the Go caches,
+        folders in `<scratch>`, outside the checkout. `GOWORK=off` is set
+        there too, so go does not use a `go.work` file in a folder above
+        the checkout, such as the task folder, as in the pre-push hook
+        ([static analysis](10-static-analysis.md#tested-notes)). Then the Go caches,
         the Go telemetry, the npm cache and the caches of golangci-lint
         and agent-team are in `<scratch>`. `CI=1` keeps
         `.coverage-baseline.json` unchanged. `make mdlint` prints
