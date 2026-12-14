@@ -75,6 +75,7 @@ Run each command from the repository root. Before the first build, run
 | `make sources-check` | Fetch and prepare each real source of the core library at its `tested` version and at the newest version of its track, then run its checks: the TokenEconomizer hook and `te toolprune` refusal, the file modes, and `codegraph --version`. A failure at `tested` fails the target; a failure at the newest version prints a `warning:` line. Needs the network, git and `python3` 3.10 or later. CI runs it once a day, on Linux and on macOS. |
 | `make vuln` | Run `govulncheck` on both modules. |
 | `make check` | Run the checks of the pre-push hook, and then `vuln`. |
+| `sh scripts/check-commit.sh <commit>` | Run `make tools`, `CI=1 make test`, `make mdlint` and `agent-team validate` on one commit in a new detached checkout, with an empty home folder and empty caches, then remove the checkout. Needs the network. The details are in `docs/80-development/10-static-analysis.md`. |
 | `make push` | Run the checks of the pre-push hook and write a local tested note, then `git push`. The hook of the push finds the note and skips the checks, so the connection to the remote is not open during the tests. Stops first if the hook is not on or the working tree has changes. |
 | `go test -tags live ./...` | Run the live tests. These tests run `hc` or `claude`, so both must be installed. They lock the real core sources, so they need the network and `python3`. |
 

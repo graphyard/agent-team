@@ -1,0 +1,809 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package tools_test
+
+import (
+	"errors"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"syscall"
+	"testing"
+)
+
+const (
+	checkScript = repoRoot + "/scripts/check-commit.sh"
+	cleanScript = repoRoot + "/scripts/clean-env.sh"
+
+	// The fake commands.
+	fakeMake = "make"
+	fakeGit  = "git"
+
+	// The two calls of git worktree remove.
+	plainRemoval  = "plain"
+	forcedRemoval = "force"
+
+	notCleanMessage = "the new checkout is not clean"
+)
+
+// countCases returns the function that a case calls after it compared its
+// result. The test fails when the number of calls is not want.
+func countCases(t *testing.T, want int32) func() {
+	t.Helper()
+
+	var compared atomic.Int32
+
+	t.Cleanup(func() {
+		if got := compared.Load(); got != want {
+			t.Errorf("compared %d cases, want %d", got, want)
+		}
+	})
+
+	return func() { compared.Add(1) }
+}
+
+func absPath(t *testing.T, path string) string {
+	t.Helper()
+
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return abs
+}
+
+func readText(t *testing.T, path string) string {
+	t.Helper()
+
+	data, err := os.ReadFile(path) //nolint:gosec // The test names each path.
+	if errors.Is(err, os.ErrNotExist) {
+		return ""
+	}
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return string(data)
+}
+
+func writeFile(t *testing.T, path, text string, mode os.FileMode) {
+	t.Helper()
+
+	err := os.MkdirAll(filepath.Dir(path), 0o750)
+	if err == nil {
+		err = os.WriteFile(path, []byte(text), mode)
+	}
+
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCleanEnv(t *testing.T) {
+	t.Parallel()
+
+	kept := []string{
+		"HOME=/h o me", "TMPDIR=/tmpdir", "XDG_CACHE_HOME=/xdg", "GOPATH=/gopath", "GOCACHE=/gocache",
+		"GOMODCACHE=/gomodcache", "GOTOOLCHAIN=local", "GOPROXY=off", "GOPRIVATE=example.com",
+		"GONOSUMDB=example.org", "HTTP_PROXY=http://a", "HTTPS_PROXY=http://b", "NO_PROXY=c",
+		"http_proxy=http://d", "https_proxy=http://e", "no_proxy=f",
+	}
+	dropped := []string{"GOFLAGS=-v", "MAKEFLAGS=-n", "GNUMAKEFLAGS=-n", "CI=1", "OTHER=x", "GOENV=/env", "GOWORK=/w"}
+	path := "PATH=" + os.Getenv("PATH")
+
+	cases := []struct {
+		name string
+		env  []string
+		want []string
+	}{
+		{"set", slices.Concat([]string{path}, kept, dropped), slices.Concat([]string{path}, kept)},
+		{"unset", []string{path}, []string{path}},
+		{"empty", []string{path, "HOME=", "GOPROXY="}, []string{path}},
+	}
+	compared := countCases(t, 3)
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			//nolint:gosec // The command runs the script of this repository.
+			cmd := exec.CommandContext(t.Context(), "sh", "-c", `set -eu; . "$1"; clean env`, "sh",
+				absPath(t, cleanScript))
+			cmd.Env = tc.env
+
+			out, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("clean env: %v\n%s", err, out)
+			}
+
+			got := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
+			want := slices.Concat(tc.want, []string{"GOENV=off", "GOWORK=off"})
+
+			slices.Sort(got)
+			slices.Sort(want)
+
+			if !slices.Equal(got, want) {
+				t.Errorf("environment:\n got %q\nwant %q", got, want)
+			}
+
+			compared()
+		})
+	}
+}
+
+func TestPrePushHookUsesCleanEnv(t *testing.T) {
+	t.Parallel()
+
+	hook := readText(t, repoRoot+"/.githooks/pre-push")
+	if !strings.Contains(hook, "\n. ./scripts/clean-env.sh\n") {
+		t.Error("the hook does not source scripts/clean-env.sh")
+	}
+
+	for _, copied := range []string{"clean()", "env -i"} {
+		if strings.Contains(hook, copied) {
+			t.Errorf("the hook has its own %q", copied)
+		}
+	}
+}
+
+// fixture is a repository with two commits, and a folder of commands that
+// stand in for make, go and git. Each command records its call.
+type fixture struct {
+	root, repo, bin, tmp, home, calls, gitCalls, hookRan, realGit, script string
+	// extra is added to the environment of the script.
+	extra []string
+}
+
+// recorded is the shell code that writes one call of a fake command and the
+// state that the call sees.
+const recorded = `printf '%s|pwd=%s|head=%s|branch=%s|CI=%s|HOME=%s|XDG=%s|GOPATH=%s|GOCACHE=%s|` +
+	`GOMODCACHE=%s|GOFLAGS=%s|MAKEFLAGS=%s|GOENV=%s|GOWORK=%s\n' "$call" "$PWD" ` +
+	`"$(git rev-parse HEAD)" "$(git symbolic-ref -q HEAD)" "${CI-}" "${HOME-}" "${XDG_CACHE_HOME-}" ` +
+	`"${GOPATH-}" "${GOCACHE-}" "${GOMODCACHE-}" "${GOFLAGS-}" "${MAKEFLAGS-}" "${GOENV-}" "${GOWORK-}"`
+
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	f := &fixture{
+		root: root, repo: filepath.Join(root, "repo"), bin: filepath.Join(root, "bin"),
+		tmp: filepath.Join(root, "tmp dir"), home: filepath.Join(root, "home"),
+		calls: filepath.Join(root, "calls"), gitCalls: filepath.Join(root, "git-calls"),
+		hookRan: filepath.Join(root, "hook-ran"), realGit: realGit, script: absPath(t, checkScript),
+	}
+
+	for _, dir := range []string{f.repo, f.tmp, f.home, filepath.Join(f.repo, "sub")} {
+		err = os.MkdirAll(dir, 0o750)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	writeFile(t, filepath.Join(f.repo, ".gitignore"), "ignored*\n", 0o600)
+	writeFile(t, filepath.Join(f.repo, "file"), "one\n", 0o600)
+	writeFile(t, filepath.Join(f.repo, ".githooks", "post-checkout"), "#!/bin/sh\n: >'"+f.hookRan+"'\n", 0o700)
+	f.git(t, "init", "-q", "-b", "main")
+	f.git(t, "add", ".")
+	f.git(t, "commit", "-q", "-m", "first")
+	f.git(t, "tag", "-a", "-m", "first", "v1")
+	writeFile(t, filepath.Join(f.repo, "file"), "two\n", 0o600)
+	f.git(t, "commit", "-q", "-a", "-m", "second")
+	f.git(t, "config", "core.hooksPath", ".githooks")
+
+	f.fake(t, fakeMake, "")
+	f.fake(t, "go", "")
+	f.fake(t, fakeGit, "")
+
+	return f
+}
+
+// fake writes the command name. It runs the shell code before its own work, so
+// that the code can fail the command or change the state. The code of make and
+// go sees the make target, or "go", in $target.
+func (f *fixture) fake(t *testing.T, name, code string) {
+	t.Helper()
+
+	var body string
+
+	switch name {
+	case fakeMake:
+		body = "for target; do :; done\ncall=\"make $*\"\n" + recorded + " >>'" + f.calls + "'\n" + code +
+			"\nif [ \"$target\" = mdlint ]; then echo 'Linting: 3 files'; fi\n"
+	case "go":
+		body = "target=go\ncall=\"go $*\"\n" + recorded + " >>'" + f.calls + "'\n" + code + "\n"
+	default:
+		body = "real='" + f.realGit + "'\nprintf '%s\\n' \"$*\" >>'" + f.gitCalls + "'\n" + code +
+			"\nexec \"$real\" \"$@\"\n"
+	}
+
+	writeFile(t, filepath.Join(f.bin, name), "#!/bin/sh\n"+body, 0o700)
+}
+
+func (f *fixture) env() []string {
+	return []string{
+		"PATH=" + f.bin + string(os.PathListSeparator) + os.Getenv("PATH"),
+		"HOME=" + f.home, "TMPDIR=" + f.tmp,
+		"GOPATH=/gopath", "GOCACHE=/gocache", "GOMODCACHE=/gomodcache",
+		"GOFLAGS=-v", "MAKEFLAGS=-n", "CI=",
+		"GIT_AUTHOR_NAME=a", "GIT_AUTHOR_EMAIL=a@example.com",
+		"GIT_COMMITTER_NAME=a", "GIT_COMMITTER_EMAIL=a@example.com",
+	}
+}
+
+// git runs the real git in the repository and returns its trimmed output.
+func (f *fixture) git(t *testing.T, args ...string) string {
+	t.Helper()
+
+	//nolint:gosec // The test runs git on its own repository.
+	cmd := exec.CommandContext(t.Context(), f.realGit, append([]string{"-c", "core.hooksPath=/dev/null"}, args...)...)
+	cmd.Dir = f.repo
+	cmd.Env = f.env()
+
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+
+	return strings.TrimSpace(string(out))
+}
+
+// run is the result of one run of the script.
+type run struct {
+	out    string
+	status int
+}
+
+// check runs the script in dir.
+func (f *fixture) check(t *testing.T, dir string, args ...string) run {
+	t.Helper()
+
+	//nolint:gosec // The test runs the script with its own arguments.
+	cmd := exec.CommandContext(t.Context(), "sh", append([]string{f.script}, args...)...)
+	cmd.Dir = dir
+	cmd.Env = append(f.env(), f.extra...)
+
+	out, err := cmd.CombinedOutput()
+
+	var exit *exec.ExitError
+	if err != nil && !errors.As(err, &exit) {
+		t.Fatalf("run the script: %v", err)
+	}
+
+	return run{string(out), cmd.ProcessState.ExitCode()}
+}
+
+// records returns one entry for each call of make and go, as a map of the
+// fields that the call recorded.
+func (f *fixture) records(t *testing.T) []map[string]string {
+	t.Helper()
+
+	var records []map[string]string
+
+	for line := range strings.Lines(readText(t, f.calls)) {
+		fields := strings.Split(strings.TrimSuffix(line, "\n"), "|")
+		record := map[string]string{"call": fields[0]}
+
+		for _, field := range fields[1:] {
+			key, value, _ := strings.Cut(field, "=")
+			record[key] = value
+		}
+
+		records = append(records, record)
+	}
+
+	return records
+}
+
+func (f *fixture) scratchFolders(t *testing.T) []string {
+	t.Helper()
+
+	folders, err := filepath.Glob(filepath.Join(f.tmp, "check-commit.*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return folders
+}
+
+// assertRemoved fails t when a checkout of the script is left, as a folder or
+// as a worktree of the repository.
+func (f *fixture) assertRemoved(t *testing.T) {
+	t.Helper()
+
+	if list := f.git(t, "worktree", "list", "--porcelain"); strings.Contains(list, f.tmp) {
+		t.Errorf("a checkout is still a worktree:\n%s", list)
+	}
+
+	for _, folder := range f.scratchFolders(t) {
+		_, err := os.Stat(filepath.Join(folder, "checkout"))
+		if !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("the checkout in %s is still there: %v", folder, err)
+		}
+	}
+}
+
+// removals returns "plain" or "force" for each call of git worktree remove.
+func (f *fixture) removals(t *testing.T) []string {
+	t.Helper()
+
+	var removals []string
+
+	for line := range strings.Lines(readText(t, f.gitCalls)) {
+		switch {
+		case strings.Contains(line, "worktree remove --force"):
+			removals = append(removals, forcedRemoval)
+		case strings.Contains(line, "worktree remove"):
+			removals = append(removals, plainRemoval)
+		default:
+		}
+	}
+
+	return removals
+}
+
+func calls(records []map[string]string) []string {
+	calls := make([]string, 0, len(records))
+	for _, record := range records {
+		calls = append(calls, record["call"])
+	}
+
+	return calls
+}
+
+func allChecks() []string {
+	return []string{
+		"make --no-print-directory tools",
+		"make --no-print-directory test",
+		"make --no-print-directory mdlint",
+		"go run ./cmd/agent-team validate",
+	}
+}
+
+func TestCheckCommit(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	first := f.git(t, "rev-parse", "HEAD~1")
+	// Ignored files that a check leaves do not fail the run, and git removes the
+	// checkout that holds them without --force.
+	f.fake(t, fakeMake, `[ "$target" = tools ] && : >ignored-tool`)
+
+	got := f.check(t, f.repo, first)
+	if got.status != 0 || !strings.Contains(got.out, "check-commit: passed "+first) {
+		t.Fatalf("exit %d:\n%s", got.status, got.out)
+	}
+
+	folders := f.scratchFolders(t)
+	if len(folders) != 1 || !strings.Contains(got.out, folders[0]) {
+		t.Fatalf("scratch folders %q, printed:\n%s", folders, got.out)
+	}
+
+	records := f.records(t)
+	if made := calls(records); !slices.Equal(made, allChecks()) {
+		t.Fatalf("calls %q, want %q", made, allChecks())
+	}
+
+	compared := 0
+
+	for _, record := range records {
+		want := map[string]string{
+			"pwd": filepath.Join(folders[0], "checkout"), "head": first, "branch": "",
+			"CI": "", "HOME": filepath.Join(folders[0], "home"), "XDG": filepath.Join(folders[0], "cache"),
+			"GOPATH": "", "GOCACHE": "", "GOMODCACHE": "", "GOFLAGS": "", "MAKEFLAGS": "",
+			"GOENV": "off", "GOWORK": "off",
+		}
+		if record["call"] == "make --no-print-directory test" {
+			want["CI"] = "1"
+		}
+
+		for key, value := range want {
+			if record[key] != value {
+				t.Errorf("%s: %s = %q, want %q", record["call"], key, record[key], value)
+			}
+
+			compared++
+		}
+	}
+
+	if compared != 4*13 {
+		t.Errorf("compared %d values, want %d", compared, 4*13)
+	}
+
+	for _, dir := range []string{"home", "cache"} {
+		_, err := os.Stat(filepath.Join(folders[0], dir))
+		if err != nil {
+			t.Errorf("the scratch folder has no %s: %v", dir, err)
+		}
+	}
+
+	_, err := os.Stat(f.hookRan)
+	if !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the post-checkout hook ran: %v", err)
+	}
+
+	if made := f.removals(t); !slices.Equal(made, []string{plainRemoval}) {
+		t.Errorf("removals %q, want one plain removal", made)
+	}
+
+	f.assertRemoved(t)
+}
+
+// assertRan fails t when the run did not pass with the four checks of commit.
+func (f *fixture) assertRan(t *testing.T, got run, commit string) {
+	t.Helper()
+
+	records := f.records(t)
+	if got.status != 0 || len(records) != 4 || records[0]["head"] != commit {
+		t.Errorf("exit %d, records %v, want 4 checks of %s:\n%s", got.status, records, commit, got.out)
+	}
+}
+
+// assertRefused fails t when the run did not stop with the message before it
+// made a scratch folder.
+func (f *fixture) assertRefused(t *testing.T, got run, message string) {
+	t.Helper()
+
+	if got.status == 0 || !strings.Contains(got.out, message) {
+		t.Errorf("exit %d, want a refusal with %q:\n%s", got.status, message, got.out)
+	}
+
+	if records, folders := f.records(t), f.scratchFolders(t); len(records) != 0 || len(folders) != 0 {
+		t.Errorf("a refusal ran %v and made %q", records, folders)
+	}
+}
+
+func TestCheckCommitArguments(t *testing.T) {
+	t.Parallel()
+
+	const (
+		usage     = "usage: check-commit.sh <commit>"
+		notCommit = "is not a commit"
+	)
+
+	// word returns arguments that need nothing from the fixture.
+	word := func(args ...string) func(*testing.T, *fixture) []string {
+		return func(*testing.T, *fixture) []string { return args }
+	}
+	// id returns the one argument that git rev-parse prints.
+	id := func(args ...string) func(*testing.T, *fixture) []string {
+		return func(t *testing.T, f *fixture) []string {
+			t.Helper()
+
+			return []string{f.git(t, append([]string{"rev-parse"}, args...)...)}
+		}
+	}
+	cases := []struct {
+		name string
+		args func(t *testing.T, f *fixture) []string
+		want string // the message of a refusal, or empty for a commit
+	}{
+		{"none", word(), usage},
+		{"two", word("HEAD", "HEAD"), usage},
+		{"empty", word(""), usage},
+		{"tree", id("HEAD^{tree}"), notCommit},
+		{"blob", id("HEAD:file"), notCommit},
+		{"unknown", word("no-such-name"), notCommit},
+		{"negated", word("^HEAD"), notCommit},
+		{"range", word("HEAD~1..HEAD"), notCommit},
+		{"option", word("--all"), notCommit},
+		{"full id", id("HEAD~1"), ""},
+		{"short id", id("--short", "HEAD~1"), ""},
+		{"branch", func(t *testing.T, f *fixture) []string {
+			t.Helper()
+			f.git(t, "branch", "old", "HEAD~1")
+
+			return []string{"old"}
+		}, ""},
+		{"annotated tag", word("v1"), ""},
+	}
+	compared := countCases(t, 13)
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			f := newFixture(t)
+			got := f.check(t, f.repo, tc.args(t, f)...)
+
+			if tc.want == "" {
+				f.assertRan(t, got, f.git(t, "rev-parse", "HEAD~1"))
+			} else {
+				f.assertRefused(t, got, tc.want)
+			}
+
+			compared()
+		})
+	}
+}
+
+func TestCheckCommitFolder(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		dir  func(t *testing.T, f *fixture) string
+		pass bool
+	}{
+		{"outside a repository", func(_ *testing.T, f *fixture) string { return f.home }, false},
+		{"git directory", func(_ *testing.T, f *fixture) string { return filepath.Join(f.repo, ".git") }, false},
+		{"subfolder", func(_ *testing.T, f *fixture) string { return filepath.Join(f.repo, "sub") }, true},
+		// A relative TMPDIR names a folder from the top of the checkout.
+		{"relative TMPDIR in a subfolder", func(t *testing.T, f *fixture) string {
+			t.Helper()
+
+			f.tmp = filepath.Join(f.repo, "rel")
+			f.extra = []string{"TMPDIR=rel"}
+
+			err := os.Mkdir(f.tmp, 0o750)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			return filepath.Join(f.repo, "sub")
+		}, true},
+		// For example, git sets GIT_DIR for a hook.
+		{"GIT_DIR of the caller", func(_ *testing.T, f *fixture) string {
+			f.extra = []string{"GIT_DIR=" + filepath.Join(f.home, "other")}
+
+			return f.repo
+		}, true},
+		{"linked worktree", func(t *testing.T, f *fixture) string {
+			t.Helper()
+
+			dir := filepath.Join(f.root, "linked")
+			f.git(t, "worktree", "add", "-q", "--detach", dir)
+
+			return dir
+		}, true},
+		{"relative script path", func(t *testing.T, f *fixture) string {
+			t.Helper()
+
+			for _, script := range []string{checkScript, cleanScript} {
+				writeFile(t, filepath.Join(f.repo, "scripts", filepath.Base(script)), readText(t, script), 0o600)
+			}
+
+			f.script = "scripts/check-commit.sh"
+
+			return f.repo
+		}, true},
+	}
+	compared := countCases(t, 7)
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			f := newFixture(t)
+			head := f.git(t, "rev-parse", "HEAD")
+			dir := tc.dir(t, f)
+			got := f.check(t, dir, head)
+
+			refused := got.status != 0 && strings.Contains(got.out, "not in a git checkout")
+
+			switch {
+			case tc.pass && (got.status != 0 || len(f.records(t)) != 4):
+				t.Errorf("exit %d, want a passed run:\n%s", got.status, got.out)
+			case !tc.pass && (!refused || len(f.records(t)) != 0):
+				t.Errorf("exit %d, want a refusal:\n%s", got.status, got.out)
+			default:
+			}
+
+			f.assertRemoved(t)
+			compared()
+		})
+	}
+}
+
+// afterAdd is the code of the fake git that runs code on the new checkout $co,
+// after git worktree add made it.
+func afterAdd(code string) string {
+	return `case "$*" in *'worktree add'*) "$real" "$@" || exit; eval "co=\${$(($# - 1))}"; ` + code + `; exit 0;; esac`
+}
+
+// failGit is the code of the fake git that fails each call that holds the words.
+func failGit(words string) string {
+	return `case "$*" in *'` + words + `'*) echo "git: forced failure" >&2; exit 1;; esac`
+}
+
+type failure struct {
+	name string
+	// tool and code change one fake command.
+	tool, code string
+	want       string
+	checks     int
+	removals   []string
+	// keeps is true when the run cannot remove its checkout.
+	keeps bool
+}
+
+func failures() []failure {
+	plain := []string{plainRemoval}
+	forced := []string{plainRemoval, forcedRemoval}
+	failAt := func(target string) string { return `[ "$target" = ` + target + ` ] && exit 1` }
+	mdlint := func(output string) string { return `[ "$target" = mdlint ] && { echo '` + output + `'; exit 0; }` }
+	noLines := "make mdlint linted no file"
+
+	return []failure{
+		{"add fails", fakeGit, failGit("worktree add"), "git worktree add failed", 0, nil, false},
+		{"status fails", fakeGit, failGit("status --porcelain"), "git status failed", 0, plain, false},
+		{"untracked file", fakeGit, afterAdd(`: >"$co/stray"`), notCleanMessage, 0, forced, false},
+		{"ignored file", fakeGit, afterAdd(`: >"$co/ignored"`), notCleanMessage, 0, plain, false},
+		{"changed file", fakeGit, afterAdd(`echo x >>"$co/file"`), notCleanMessage, 0, forced, false},
+		{"HEAD fails", fakeGit, failGit("rev-parse HEAD"), "git rev-parse HEAD failed", 0, plain, false},
+		{
+			"wrong HEAD", fakeGit, afterAdd(`"$real" -C "$co" checkout -q --detach main`),
+			"the new checkout is not at the commit", 0, plain, false,
+		},
+		{"make tools fails", fakeMake, failAt("tools"), "make tools failed", 1, plain, false},
+		{"make test fails", fakeMake, failAt("test"), "make test failed", 2, plain, false},
+		{"make mdlint fails", fakeMake, failAt("mdlint"), "make mdlint failed", 3, plain, false},
+		{"validate fails", "go", "exit 1", "agent-team validate failed", 4, plain, false},
+		{"0 files", fakeMake, mdlint("Linting: 0 files"), noLines, 3, plain, false},
+		{"no Linting line", fakeMake, mdlint("Summary: 0 issues"), noLines, 3, plain, false},
+		{
+			"a check leaves a file", fakeMake, `[ "$target" = test ] && : >stray`,
+			"the checks changed the checkout", 4, forced, false,
+		},
+		{
+			"a check changes a file", "go", "echo x >>file",
+			"the checks changed the checkout", 4, forced, false,
+		},
+		{
+			"last status fails", "git",
+			`case "$*" in *'status --porcelain'*) [ -e "$0.seen" ] && exit 1; : >"$0.seen";; esac`,
+			"git status failed", 4, plain, false,
+		},
+		{
+			"removal fails", fakeMake, `[ "$target" = test ] && git worktree lock .`,
+			"could not remove the checkout", 4, forced, true,
+		},
+	}
+}
+
+func TestCheckCommitFailures(t *testing.T) {
+	t.Parallel()
+
+	compared := countCases(t, 17)
+
+	for _, tc := range failures() {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			f := newFixture(t)
+			f.fake(t, tc.tool, tc.code)
+
+			got := f.check(t, f.repo, f.git(t, "rev-parse", "HEAD~1"))
+			failed := got.status == 1 && !strings.Contains(got.out, "passed")
+			if !failed || !strings.Contains(got.out, "check-commit: "+tc.want) {
+				t.Errorf("exit %d, want 1 with %q:\n%s", got.status, tc.want, got.out)
+			}
+
+			if made := calls(f.records(t)); !slices.Equal(made, allChecks()[:tc.checks]) {
+				t.Errorf("calls %q, want the first %d checks", made, tc.checks)
+			}
+
+			if made := f.removals(t); !slices.Equal(made, tc.removals) {
+				t.Errorf("removals %q, want %q", made, tc.removals)
+			}
+
+			if !tc.keeps {
+				f.assertRemoved(t)
+			} else if list := f.git(t, "worktree", "list", "--porcelain"); !strings.Contains(list, f.tmp) {
+				t.Errorf("the locked checkout is not a worktree:\n%s", list)
+			}
+
+			compared()
+		})
+	}
+}
+
+func TestCheckCommitSignals(t *testing.T) {
+	t.Parallel()
+
+	// A shell cannot trap a signal that it inherits as ignored, for example
+	// SIGINT in a background job. A handler here gives the script the default.
+	for _, sig := range []os.Signal{syscall.SIGHUP, syscall.SIGINT} {
+		if signal.Ignored(sig) {
+			caught := make(chan os.Signal, 1)
+			signal.Notify(caught, sig)
+			t.Cleanup(func() { signal.Stop(caught) })
+		}
+	}
+
+	cases := []struct {
+		name, tool, code string
+		status, checks   int
+	}{
+		{"HUP", fakeMake, `[ "$target" = test ] && kill -HUP "$PPID"`, 129, 2},
+		{"INT", fakeMake, `[ "$target" = test ] && kill -INT "$PPID"`, 130, 2},
+		{"TERM", fakeMake, `[ "$target" = test ] && kill -TERM "$PPID"`, 143, 2},
+		{"TERM during add", fakeGit, afterAdd(`kill -TERM "$PPID"`), 143, 0},
+	}
+	compared := countCases(t, 4)
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			f := newFixture(t)
+			f.fake(t, tc.tool, tc.code)
+
+			got := f.check(t, f.repo, "HEAD")
+			if got.status != tc.status {
+				t.Errorf("exit %d, want %d:\n%s", got.status, tc.status, got.out)
+			}
+
+			if made := calls(f.records(t)); !slices.Equal(made, allChecks()[:tc.checks]) {
+				t.Errorf("calls %q, want the first %d checks", made, tc.checks)
+			}
+
+			f.assertRemoved(t)
+			compared()
+		})
+	}
+}
+
+// TestCheckCommitTwoRuns starts a second run from inside the first make test of
+// a run, so that the two checkouts exist at the same time.
+func TestCheckCommitTwoRuns(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct{ name, second string }{
+		{"same commit", "main"},
+		{"other commit", "main~1"},
+	}
+	compared := countCases(t, 2)
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			f := newFixture(t)
+			nested := filepath.Join(f.root, "nested")
+			f.fake(t, fakeMake, `if [ "$target" = test ] && mkdir '`+nested+`' 2>/dev/null; then `+
+				`(cd '`+f.repo+`' && sh '`+f.script+`' `+tc.second+`) || exit 1; fi`)
+
+			got := f.check(t, f.repo, "main")
+			if got.status != 0 || strings.Count(got.out, "check-commit: passed ") != 2 {
+				t.Fatalf("exit %d, want two passed runs:\n%s", got.status, got.out)
+			}
+
+			records := f.records(t)
+
+			checkouts := map[string]bool{}
+			for _, record := range records {
+				checkouts[record["pwd"]+" "+record["head"]] = true
+			}
+
+			second := f.git(t, "rev-parse", tc.second)
+			folders := f.scratchFolders(t)
+
+			if len(folders) != 2 || len(checkouts) != 2 || len(records) != 8 {
+				t.Fatalf("folders %q, checkouts %v, records %d", folders, checkouts, len(records))
+			}
+
+			if !slices.ContainsFunc(records, func(r map[string]string) bool { return r["head"] == second }) {
+				t.Errorf("no check ran on %s", second)
+			}
+
+			f.assertRemoved(t)
+			compared()
+		})
+	}
+}
