@@ -3,9 +3,9 @@
 #
 #   sh scripts/check-commit.sh <commit>
 #
-# The checkout is new and in a temporary folder of this run, and the checks do
-# not use the home folder or the caches of the user. The design is in
-# docs/80-development/10-static-analysis.md.
+# The checkout is new and in a temporary folder of this run. The checks get a
+# home folder, a temporary folder and caches of their own, not those of the
+# user. The design is in docs/80-development/10-static-analysis.md.
 set -eu
 
 fail() {
@@ -44,8 +44,9 @@ checkout=$scratch/checkout
 # system to remove.
 HOME=$scratch/home
 XDG_CACHE_HOME=$scratch/cache
+TMPDIR=$scratch/tmp
 unset GOPATH GOCACHE GOMODCACHE
-mkdir "$HOME" "$XDG_CACHE_HOME"
+mkdir "$HOME" "$XDG_CACHE_HOME" "$TMPDIR"
 echo "check-commit: commit $commit, scratch folder $scratch"
 
 warn() {

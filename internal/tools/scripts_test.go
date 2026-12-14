@@ -170,10 +170,10 @@ type fixture struct {
 // recorded is the shell code that writes one call of a fake command and the
 // state that the call sees.
 const recorded = `printf '%s|pwd=%s|head=%s|branch=%s|CI=%s|HOME=%s|XDG=%s|GOPATH=%s|GOCACHE=%s|` +
-	`GOMODCACHE=%s|GOFLAGS=%s|MAKEFLAGS=%s|GOENV=%s|GOWORK=%s|GOTOOLCHAIN=%s\n' "$call" "$PWD" ` +
+	`GOMODCACHE=%s|GOFLAGS=%s|MAKEFLAGS=%s|GOENV=%s|GOWORK=%s|GOTOOLCHAIN=%s|TMPDIR=%s\n' "$call" "$PWD" ` +
 	`"$(git rev-parse HEAD 2>/dev/null)" "$(git symbolic-ref -q HEAD 2>/dev/null)" "${CI-}" "${HOME-}" ` +
 	`"${XDG_CACHE_HOME-}" "${GOPATH-}" "${GOCACHE-}" "${GOMODCACHE-}" "${GOFLAGS-}" "${MAKEFLAGS-}" ` +
-	`"${GOENV-}" "${GOWORK-}" "${GOTOOLCHAIN-}"`
+	`"${GOENV-}" "${GOWORK-}" "${GOTOOLCHAIN-}" "${TMPDIR-}"`
 
 // noTelemetry turns off the telemetry of the real go, which can else write in
 // a temporary folder after the test removes it. The folders are those of Linux
@@ -439,6 +439,7 @@ func TestCheckCommit(t *testing.T) {
 			"CI": "", "HOME": filepath.Join(folders[0], "home"), "XDG": filepath.Join(folders[0], "cache"),
 			"GOPATH": "", "GOCACHE": "", "GOMODCACHE": "", "GOFLAGS": "", "MAKEFLAGS": "",
 			"GOENV": off, "GOWORK": off, "GOTOOLCHAIN": "auto",
+			"TMPDIR": filepath.Join(folders[0], "tmp"),
 		}
 		if record["call"] == "make --no-print-directory test" {
 			want["CI"] = "1"
@@ -453,13 +454,13 @@ func TestCheckCommit(t *testing.T) {
 		}
 	}
 
-	if compared != 4*14 {
-		t.Errorf("compared %d values, want %d", compared, 4*14)
+	if compared != 4*15 {
+		t.Errorf("compared %d values, want %d", compared, 4*15)
 	}
 
 	f.assertCleaned(t, folders[0])
 
-	for _, dir := range []string{"home", "cache"} {
+	for _, dir := range []string{"home", "cache", "tmp"} {
 		_, err := os.Stat(filepath.Join(folders[0], dir))
 		if err != nil {
 			t.Errorf("the scratch folder has no %s: %v", dir, err)
@@ -1076,7 +1077,7 @@ func TestCheckCommitTwoRuns(t *testing.T) {
 			f := newFixture(t)
 			nested := filepath.Join(f.root, "nested")
 			f.fake(t, fakeMake, `if [ "$target" = test ] && mkdir '`+nested+`' 2>/dev/null; then `+
-				`(cd '`+f.repo+`' && sh '`+f.script+`' `+tc.second+`) || exit 1; fi`)
+				`(cd '`+f.repo+`' && TMPDIR='`+f.tmp+`' sh '`+f.script+`' `+tc.second+`) || exit 1; fi`)
 
 			got := f.check(t, f.repo, "main")
 			if got.status != 0 || strings.Count(got.out, "check-commit: passed ") != 2 {
