@@ -424,8 +424,7 @@ Note 23 is the new row `I-56` (section 5).
 
 Note 24 of the same section, as the lead wrote it after its check of Fix
 round 15. Cutoff (rule `I-24`): the section as it stood at the start of
-Fix round 16, with 24 notes. Notes that the lead writes in this `log.md`
-later are only in the archive of the `-process` task.
+Fix round 16, with 24 notes.
 
 > - **Observation:** I sent `cd '<worktree>'` and its `git rev-parse
 >   --show-toplevel` in one parallel batch again, after the same slip earlier
@@ -438,6 +437,25 @@ later are only in the archive of the `-process` task.
 
 Note 24 is a case for `I-15` and `I-20`, not a run. Its interim rule, a
 `cd` as the only call of a turn, is the new row `I-61` (section 5).
+
+Note 25 of the same section, as the lead wrote it after verdict 5.
+Cutoff (rule `I-24`): the section as it stood at the start of Fix round
+17, with 25 notes. Notes that the lead writes in this `log.md` later are
+only in the archive of the `-process` task.
+
+> - **Observation:** My Fix round 16 brief asked the steward to rewrite
+>   6.3 but did not give it the owner decisions O1 to O17 that the verdict
+>   briefs carry. The rewrite removed the O8 sentence (V5-1), and no check
+>   of mine looked at removed lines.
+>   - **Evidence:** `brief-process-steward-fix-16.md` (no O list);
+>     `verdict-5-adversarial-reviewer.md` V5-1; this log, Fix round 16 check
+>     (I read only the added text of section 4 and 6.3).
+>   - **Suggested change:** A fix brief that rewrites text under owner
+>     decisions carries the same list of decisions as the verdict brief, and
+>     the lead's check reads the removed lines of the diff against it.
+>   - **Destination:** project
+
+Note 25 is the new row `I-62` (section 5), with note 1 of verdict 5.
 
 ### developer (of the task 2026-12-12-developer-report-name-process)
 
@@ -797,11 +815,12 @@ Rows for these notes:
 This adversarial reviewer is not a member of the task under study. It
 gave verdict 1 on the `-process` branch, on the tip `aab81a6`, verdict
 2, on the tip `1d9e692`, and verdict 3, on the tip `1012a8a`: no merge
-each time. It gave verdict 4 on the tip `d929901`: merge. Its notes are
+each time. It gave verdict 4 on the tip `d929901`: merge, and verdict 5
+on the tip `27f3a31`: no merge. Its notes are
 quoted here as records (register rows `I-17` and `I-28`), as it wrote
 them in the section "Process notes" of each verdict file of the
 `-process` task folder. Cutoff (rule `I-24`): the verdict files as they
-stood at the start of Fix round 15, with verdicts 1 to 4.
+stood at the start of Fix round 17, with verdicts 1 to 5.
 
 Verdict 1, from `verdict-1-adversarial-reviewer.md`:
 
@@ -1043,6 +1062,53 @@ Rows for these notes:
   path: cases for `I-15` and `I-33`;
 - the links of the fixture, and no prompt or refused tool: no
   suggestion.
+
+Verdict 5, from `verdict-5-adversarial-reviewer.md`:
+
+> - **Observation:** V5-1 came in the last commit, which fixed other 6.3
+>   text for the rebase. The fix removed a sentence that an owner decision
+>   requires and did not record that.
+>   - **Evidence:** `git show 27f3a31 -- docs/80-development/50-process-feedback.md`;
+>     run record section 7 has no F15 row for it.
+>   - **Suggested change:** a fix round that rewrites a paragraph lists each
+>     sentence that it removes, and checks each against the owner decisions
+>     of the brief. The scoped review of a fix round checks removed lines
+>     as well as added lines. Earlier step: the steward's checks of Fix
+>     round 16, then the scoped review of it.
+>   - **Destination:** project
+> - **Observation:** V5-2 joins two trials (`I-36` and the path rule of
+>   V2-2) in one persona. Nobody checked the two texts together.
+>   - **Evidence:** `process-steward.yaml:36-39` and `:127`.
+>   - **Suggested change:** when a fragment is included in a new persona,
+>     the writer reads the fragment against the path rules of that persona.
+>     Earlier step: the review round of the `I-36` change.
+>   - **Destination:** project
+> - **Observation:** My first `codegraph_explore` call used the main checkout
+>   path, which has no index, and failed. The worktree also has no index, as
+>   the brief said. No time lost.
+>   - **Evidence:** the tool result "isn't indexed with codegraph".
+>   - **Suggested change:** none; the brief already said it.
+>   - **Destination:** unsure
+> - **Observation:** The probes of a fresh tree needed copies of `bin/` and
+>   `internal/tools/mdlint/node_modules/` from the worktree, because the
+>   brief forbids `make tools`. That worked, but no rule says that a copy is
+>   allowed.
+>   - **Evidence:** brief, "Limits on what you run": "copy or build each
+>     folder that it needs there".
+>   - **Suggested change:** none; the brief covers it.
+>   - **Destination:** project
+> - No permission prompt, refused tool or dialog stopped me.
+
+Rows for these notes:
+
+- list each sentence that a fix removes and check it against the owner
+  decisions: the new row `I-62`, with note 25 of the lead;
+- read a fragment against the path rules of each persona that includes
+  it: the new row `I-63`;
+- the `codegraph_explore` call on a path with no index: no suggestion;
+- the copies of `bin/` and `node_modules/` in a fresh tree: a case for
+  `I-43`, which already holds such a copy;
+- no prompt or refused tool: no suggestion.
 
 ### process-steward
 
@@ -1373,6 +1439,19 @@ Rows for these notes:
   - **Destination:** unsure
 - No permission prompt, refused tool or open dialog stopped me in Fix
   round 15. `git rebase` and `git rebase --continue` ran with no question.
+- **Observation:** In Fix round 16, my same-kind search looked for
+  sentences that were wrong for the tip. It did not ask which owner
+  decision each removed sentence carried, so the rewrite of 6.3 dropped
+  the O8 sentence (V5-1) and the reason "This is why" of the bare
+  `make test` rule. The removed-line check of Fix round 17 found both,
+  and a third case: the Files column of register row `I-37` had lost
+  "design section 6.3 names it".
+  - **Evidence:** `git show 27f3a31`; `report-process-steward.md`, "Fix
+    round 17", the removed-line table.
+  - **Suggested change:** Register row `I-62`.
+  - **Destination:** project
+- No permission prompt, refused tool or open dialog stopped me in Fix
+  round 17.
 
 ## 4. Analysis
 
@@ -1459,6 +1538,8 @@ Rows for these notes:
 | I-59 | A change outside a `-process` task that changes a file in `.agent-team/`, or a fact that `docs/80-development/50-process-feedback.md` states, updates that page and the register in the same change, or its lead names the change to the steward. | project | process-steward, the note of Fix round 15 on the base | Approve as a trial. The base of Fix round 15 made design sections 4 and 6.3 and register row `I-51` state old facts. |
 | I-60 | `agent-team explain` in a worktree shows the rules of the running member: it uses the work folder of the main checkout, or the docs say to run it from the main checkout. | unsure | process-steward, the note of Fix round 15 on `explain` | The user decides the route. In the worktree, `explain` printed the work folder `agent-team-dogfood-180be4be`, not `agent-team-dogfood-ae45a8b5`. |
 | I-61 | Until the guard of `I-20` lands, the lead sends each `cd` as the only tool call of its turn, and its check in the next turn. | project | lead of the `-process` task, note 24 | Approve as a trial. The lead made the `I-15` slip again in Fix round 15, and its check printed the main checkout. |
+| I-62 | A brief for a fix round that rewrites text under owner decisions carries the list of those decisions, as the verdict brief does. The writer lists each sentence that its commit removes or rewrites, with the decision that it carries, and the lead's check and the scoped review read the removed lines against the list. | project | lead of the `-process` task, note 25; adversarial reviewer of the `-process` task, verdict 5 note 1; process-steward, the note of Fix round 17 | Approve as a trial. Fix round 16 removed the sentence of O8 (V5-1, P1). The removed-line check of Fix round 17 found it and two more removed texts. |
+| I-63 | When a persona includes a fragment, the writer of either one reads the fragment against the path rules and the other rules of that persona, and fixes a conflict in the persona, because the fragment is shared. | project | adversarial reviewer of the `-process` task, verdict 5 note 2 | Approve as a trial. V5-2 (P1): the `I-36` fragment and the path rule of the steward conflicted. |
 
 The register holds the current text of each row. Fix round 16 changed
 `I-37`, `I-41` and `I-51` there (findings F15-1 and F15-4 of the
@@ -1524,13 +1605,14 @@ of the lead, the user confirmed each decision of the rows from `I-1` to
 `V3-2` (2026-12-13, `log.md` of the `-process` task). The decisions of
 the rows from `I-13` (fix) to the end came later, each in its own row,
 through the lead, in `brief-process-steward-fix-3.md` to
-`brief-process-steward-fix-16.md` of the `-process` task. The user decided
+`brief-process-steward-fix-17.md` of the `-process` task. The user decided
 (2026-12-13, in `brief-process-steward-fix-7.md`) that the new rows of
 this task stay `proposed` and go to the next run: `I-29` to `I-35`,
 `I-37` to `I-41`, and `I-43` to `I-48`. The rows `I-49` to `I-51` of
 Fix round 12, `I-52` to `I-54` of Fix round 13, `I-55` of Fix round 14
-`I-56` to `I-60` of Fix round 15 and `I-61` of Fix round 16 also stay
-`proposed` for the next run, as those briefs say.
+`I-56` to `I-60` of Fix round 15, `I-61` of Fix round 16 and `I-62` and
+`I-63` of Fix round 17 also stay `proposed` for the next run, as those
+briefs say.
 Two rows are exceptions: the user
 approved `I-36` as a trial in `brief-process-steward-fix-8.md`, and
 decided to fix `I-42` in this task in `brief-process-steward-fix-9.md`
@@ -1592,3 +1674,6 @@ decided to fix `I-42` in this task in `brief-process-steward-fix-9.md`
 | F15-3 | fix design section 4 and each sentence of 6.3 that depends on it | 2026-12-13 | Design section 4: the committed layer runs each member in the `auto` mode, by `personas/claude-auto.yaml`, and only the deny rules of a persona limit its member. Design 6.3: the allow rules do not bind; the built-in file tools can write each file that no `Edit` deny rule names. |
 | F15-4 (`I-37`, `I-41`) | update the two register rows | 2026-12-13 | Register `I-37`: the probe needs a local patch for the `manual` mode, and the `Write` question cites the owner decision of `docs/35-member-messages.md:280-284` and stays only as a live check. `I-41`: Files names `.agent-team/fragments/design-quality.md`. |
 | F15-5 | no change of ADR 0010 and no backlog row: its status line names ADR 0014 for the git `--output` deny | 2026-12-13 | None. |
+| V5-1 (`I-25`, `I-37`) | apply the wording of the verdict as written | 2026-12-13 | Design 6.3, the `make` example: "This is why the allow rule names `make test` only in its bare form, with no `:*`", and "No probe shows that Claude Code matches an allow rule with no `:*` only exactly; register row `I-37` holds the probe." Register `I-37`, Files: "none (a probe; design section 6.3 names it)" again. |
+| V5-2 (`I-36`) | add the sentence to the steward persona; the fragment stays the same | 2026-12-13 | `personas/process-steward.yaml`, after the path rule: "When a change needs the table of design section 7.1 and your brief does not name that page, do not edit it: report the needed change to the lead." |
+| V5-3 | add the golangci-lint cache to the write paths of `make test` | 2026-12-13 | Design 6.3, outside the worktree: the cache of golangci-lint, from `make test`, because a test in `internal/tools/lintconfig_test.go` runs the lint binary: `GOLANGCI_LINT_CACHE`, else `golangci-lint` in the cache folder of the user. |

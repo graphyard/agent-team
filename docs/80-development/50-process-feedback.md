@@ -248,8 +248,10 @@ known ways around them, not a complete list:
   `make mdlint NODE_CHECK='echo INJECTED-BY-VARIABLE; exit 7'` printed
   `INJECTED-BY-VARIABLE` (verdict 1 of the task
   `2026-12-12-developer-report-name-process`, 2026-12-13). No deny rule
-  names `make`. The allow rule names `make test` only in its bare form,
-  but in the `auto` mode an allow rule limits no command.
+  names `make`. This is why the allow rule names `make test` only in its
+  bare form, with no `:*`, but in the `auto` mode an allow rule limits no
+  command. No probe shows that Claude Code matches an allow rule with no
+  `:*` only exactly; register row `I-37` holds the probe.
 - markdownlint-cli2 reads a config file in each folder that it lints,
   and some of these files run as code. A `.markdownlint.cjs` in
   `.agent-team/` ran as code in `make mdlint` (verdict 2 of the same
@@ -284,6 +286,11 @@ The known write paths of the commands of the steward are:
     (`go help environment`). `go run` builds its binary there;
   - the Go build cache and the Go module cache, from the `go` commands,
     and from `golangci-lint custom` when the lint binary is built;
+  - the cache of golangci-lint, from `make test`: a test in
+    `internal/tools/lintconfig_test.go` runs the lint binary. The cache
+    is `GOLANGCI_LINT_CACHE`, else the folder `golangci-lint` in the
+    cache folder of the user (`os.UserCacheDir`), such as
+    `~/.cache/golangci-lint` on Linux;
   - the cache of agent-team, from `agent-team validate` and
     `agent-team explain`, when the core library or a locked library is
     missing from it (`library.CoreFrom` and `gitcache.Fetch`, through
