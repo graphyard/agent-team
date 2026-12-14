@@ -189,9 +189,16 @@ prompt: |
         commands in a fresh checkout of the checked commit, never in the
         worktree of a member (section 9 item 4 of
         `docs/80-development/50-process-feedback.md`). `<sha>` is the
-        full id of the checked commit. `<scratch>` is a new empty folder
-        in your scratchpad. `<env>` is these variables, each set to a
-        folder in `<scratch>`, outside the checkout:
+        full id of the checked commit. `<checkout>` is
+        `{{team.work_dir}}/<task id>/checks/<sha>`, outside `worktrees/`.
+        A `cd` persists only in a working folder of your session, and the
+        work folder is one, because `base` gives it to `--add-dir`
+        (`add_dirs`, section 7.3 of `docs/20-config-generator.md`). The
+        checkout holds the `CLAUDE.md` of the repository at `<sha>`, which
+        is part of the code, as in `worktrees/`. `<scratch>` is a new
+        empty folder in your scratchpad, and holds only the folders of
+        `<env>`. `<env>` is these variables, each set to a folder in
+        `<scratch>`:
         `HOME='<scratch>/home'`,
         `GOENV='<scratch>/home/.config/go/env'`,
         `XDG_CONFIG_HOME='<scratch>/home/.config'`,
@@ -200,10 +207,10 @@ prompt: |
         `XDG_STATE_HOME='<scratch>/home/.local/state'`. Write them before
         the command, with a space between each two.
         1. In the main checkout, run
-           `git worktree add --detach '<scratch>/<sha>' <sha>`.
-        2. Run `cd '<scratch>/<sha>'`, then
+           `git worktree add --detach '<checkout>' <sha>`.
+        2. Run `cd '<checkout>'`, then
            `git rev-parse --show-toplevel`, which must print
-           `<scratch>/<sha>`. Then run
+           `<checkout>`. Then run
            `git status --porcelain --ignored --untracked-files=all`. It
            must print nothing. Else stop.
         3. Run `git rev-parse HEAD`. It must print `<sha>`. Else stop.
@@ -215,9 +222,12 @@ prompt: |
            checks no file also passes. `make tools` needs the network:
            the caches in `<scratch>` start empty.
         5. Run `cd '<main checkout>'`, then
-           `git worktree remove '<scratch>/<sha>'`. If git refuses, stop
-           and ask the user. Never use a recursive delete (operating
-           rule 1).
+           `git worktree remove '<checkout>'`, then
+           `rmdir '{{team.work_dir}}/<task id>/checks'`. An `rmdir` of a
+           folder that is not empty fails and deletes nothing. If git or
+           `rmdir` refuses, stop and ask the user. Never use a recursive
+           delete (operating rule 1). After a stop in step 2, 3 or 4, do
+           step 5 too.
      e. You know of no error in the diff. If you find one, brief a fix
         before you land.
      For a branch of a process steward (a `-process` task), items a and b

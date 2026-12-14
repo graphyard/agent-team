@@ -531,15 +531,27 @@ The steward sets the destination of each proposal:
      worktree, the commands also run an untracked file, an ignored file
      such as a file in `node_modules/.bin/`, and a changed tracked file
      (verdict 6 of the task `2026-12-12-developer-report-name-process`).
-     `<sha>` is the full id of the checked commit, and `<scratch>` is a
-     new empty folder in the scratchpad of the lead. The lead does these
-     steps:
+     `<sha>` is the full id of the checked commit. The checkout is
+     `<checkout>`, that is `{{team.work_dir}}/<task id>/checks/<sha>`,
+     outside `worktrees/`. A `cd` persists only in a working folder of the
+     session, and the work folder is a working folder of each member,
+     because `base` gives it to `--add-dir`
+     ([config generator](../20-config-generator.md), section 7.3). The
+     checkout holds the `CLAUDE.md` of the repository at `<sha>`, which is
+     part of the code, as in `worktrees/`. `<scratch>` is a new empty
+     folder in the scratchpad of the lead, and holds only the folders of
+     the variables of step 4. Steps 2 to 4 use a plain `cd` and plain
+     git, not a subshell and not `git -C`
+     ([ADR 0013](../90-decisions/0013-lead-runs-plain-git.md)). The lead
+     does these steps:
      1. From the main checkout, it runs
-        `git worktree add --detach '<scratch>/<sha>' <sha>`. The checkout
+        `git worktree add --detach '<checkout>' <sha>`. The checkout
         keeps `.git`, so `make mdlint` finds the files with
         `git ls-files`.
-     2. In it, `git status --porcelain --ignored --untracked-files=all`
-        prints nothing. Else the lead stops.
+     2. It runs `cd '<checkout>'` as a command of its own. Then
+        `git rev-parse --show-toplevel` prints `<checkout>`, and
+        `git status --porcelain --ignored --untracked-files=all` prints
+        nothing. Else the lead stops.
      3. In it, `git rev-parse HEAD` prints `<sha>`. Else the lead stops.
      4. In it, the lead runs `make tools`, `CI=1 make test` when
         `make test` is due, `make mdlint` and
@@ -554,8 +566,11 @@ The steward sets the destination of each proposal:
         checks no file also passes. `make tools` needs the network,
         because the caches start empty.
      5. From the main checkout, the lead removes the checkout with
-        `git worktree remove '<scratch>/<sha>'`. If git refuses, the lead
-        stops and asks the user. It never uses a recursive delete.
+        `git worktree remove '<checkout>'`, and then the empty `checks/`
+        folder with `rmdir`, which fails on a folder that is not empty.
+        If git or `rmdir` refuses, the lead stops and asks the user. It
+        never uses a recursive delete. After a stop in step 2, 3 or 4,
+        the lead does step 5 too.
 
      Rule 13 of `.agent-team/personas/lead-trial.yaml` holds the same
      steps as commands. The fresh checkout
