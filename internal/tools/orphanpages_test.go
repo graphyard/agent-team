@@ -15,8 +15,8 @@ import (
 
 // agentTeamDir is the project layer of this repository. Its Markdown files
 // (the register, the run records, the templates and the fragments) link to
-// docs pages, so they count as sources of links. sessions/ and state/ are
-// written by a build, so they are skipped.
+// docs pages, so they count as sources of links. The folders that a build
+// writes are skipped: agent-team lists them in .agent-team/.gitignore.
 const agentTeamDir = ".agent-team"
 
 // pageNeedsLink reports whether the docs page at rel must have a link from
@@ -69,22 +69,40 @@ func docsPages(t *testing.T) []string {
 	return pages
 }
 
+// generatedFolders returns the names of the folders that the text of an
+// .agent-team/.gitignore lists as "/<name>/" or "<name>/": the folders of the
+// root that a build writes.
+func generatedFolders(gitignore string) []string {
+	var names []string
+
+	for line := range strings.SplitSeq(gitignore, "\n") {
+		line = strings.TrimPrefix(strings.TrimSpace(line), "/")
+
+		if name, folder := strings.CutSuffix(line, "/"); folder && name != "" && !strings.Contains(name, "/") {
+			names = append(names, name)
+		}
+	}
+
+	return names
+}
+
 // agentTeamMarkdown returns the Markdown files of the project layer below
-// base, relative to base: the folder .agent-team without its sessions/ and
-// state/ folders, which a build writes.
+// base, relative to base: the folder .agent-team without the folders that its
+// .gitignore lists, which a build writes.
 func agentTeamMarkdown(t *testing.T, base string) []string {
 	t.Helper()
 
 	var files []string
 
 	root := filepath.Join(base, agentTeamDir)
+	generated := generatedFolders(readText(t, filepath.Join(root, ".gitignore")))
 
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 
-		if d.IsDir() && (d.Name() == "sessions" || d.Name() == "state") && filepath.Dir(p) == root {
+		if d.IsDir() && filepath.Dir(p) == root && slices.Contains(generated, d.Name()) {
 			return fs.SkipDir
 		}
 
@@ -167,6 +185,43 @@ const (
 	docSubF   = "docs/sub/f.md"
 )
 
+func TestIgnoredReport(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		rel  string
+		want bool
+	}{
+		{"docs/80-development/plans/2026-12-15-x-report.md", true},
+		{"docs/80-development/plans/2026-12-15-x-plan.md", false},
+		{"docs/10-research/99-probe-report.md", false},
+		{"docs/80-development/99-probe-report.md", false},
+		{"docs/80-development/plans/sub/x-report.md", false},
+	}
+	compared := countCases(t, 5)
+
+	for _, tt := range tests {
+		t.Run(tt.rel, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+
+			if got := ignoredReport(tt.rel); got != tt.want {
+				t.Errorf("ignoredReport(%q) = %v, want %v", tt.rel, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestIgnoredReportIsInGitignore checks that the pattern that the docs checks
+// skip is a pattern that git ignores.
+func TestIgnoredReportIsInGitignore(t *testing.T) {
+	t.Parallel()
+
+	if !strings.Contains(readText(t, repoRoot+"/.gitignore"), "\n"+reportGlob+"\n") {
+		t.Errorf(".gitignore has no line %q", reportGlob)
+	}
+}
+
 func TestAgentTeamMarkdown(t *testing.T) {
 	t.Parallel()
 
@@ -174,18 +229,22 @@ func TestAgentTeamMarkdown(t *testing.T) {
 	files := map[string]string{
 		".agent-team/a.md":              "",
 		".agent-team/sub/b.md":          "",
-		".agent-team/sub/sessions/c.md": "", // only the root sessions/ is a build output
+		".agent-team/sub/sessions/c.md": "", // only a folder of the root is a build output
 		".agent-team/a.yaml":            "",
 		".agent-team/sessions/s/x.md":   "",
 		".agent-team/state/y.md":        "",
+		".agent-team/kept/k.md":         "", // not in the .gitignore, so it counts
 		"other/z.md":                    "",
+		".agent-team/.gitignore":        "# Written by agent-team.\r\n/sessions/\r\nstate/\r\n",
 	}
 
 	for name, text := range files {
 		writeFile(t, filepath.Join(base, filepath.FromSlash(name)), text, 0o600)
 	}
 
-	want := []string{".agent-team/a.md", ".agent-team/sub/b.md", ".agent-team/sub/sessions/c.md"}
+	want := []string{
+		".agent-team/a.md", ".agent-team/sub/b.md", ".agent-team/sub/sessions/c.md", ".agent-team/kept/k.md",
+	}
 	got := agentTeamMarkdown(t, base)
 
 	slices.Sort(got)

@@ -44,8 +44,21 @@ var (
 	statusPattern  = regexp.MustCompile(`^> \*\*Status:\*\* `)
 )
 
+// reportGlob is the pattern of the reports of plan executions that git ignores.
+// It is a line of .gitignore.
+const reportGlob = plansDir + "/*-report.md"
+
+// ignoredReport reports whether rel is a report of a plan execution. The docs
+// checks skip these files, and no other page.
+func ignoredReport(rel string) bool {
+	ok, err := path.Match(reportGlob, rel)
+
+	return err == nil && ok
+}
+
 // markdownFiles returns the .md files that the docs checks cover: docs/,
-// CLAUDE.md, README.md and .claude/rules/. Each path is relative to the root.
+// CLAUDE.md, README.md and .claude/rules/, except the reports that git
+// ignores. Each path is relative to the root.
 func markdownFiles(t *testing.T) []string {
 	t.Helper()
 
@@ -53,13 +66,16 @@ func markdownFiles(t *testing.T) []string {
 
 	for _, dir := range []string{docsDir, ".claude/rules"} {
 		err := filepath.WalkDir(filepath.Join(repoRoot, dir), func(p string, d fs.DirEntry, err error) error {
-			if err == nil && !d.IsDir() && strings.HasSuffix(p, ".md") && !strings.HasSuffix(p, "-report.md") {
+			if err == nil && !d.IsDir() && strings.HasSuffix(p, ".md") {
 				rel, relErr := filepath.Rel(repoRoot, p)
 				if relErr != nil {
 					return fmt.Errorf("relative path of %s: %w", p, relErr)
 				}
 
-				files = append(files, filepath.ToSlash(rel))
+				rel = filepath.ToSlash(rel)
+				if !ignoredReport(rel) {
+					files = append(files, rel)
+				}
 			}
 
 			return err

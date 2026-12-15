@@ -38,7 +38,7 @@ const (
 // module, with its tab characters and its total line.
 const funcReport = "example.com/m/a/a.go:10:\tF\t100.0%\n" +
 	"example.com/m/a/a.go:20:\tError\t0.0%\n" +
-	"example.com/m/main.go:5:\tmain\t0.0%\n" +
+	"example.com/m/main.go:5:\tmain\t0.0%\n\n" +
 	"total:\t\t(statements)\t50.0%\n"
 
 func TestParseFuncs(t *testing.T) {

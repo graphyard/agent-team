@@ -554,8 +554,11 @@ function that nothing calls, and a function that no test covers. They run in
   folders of this repository: `library/` and `.agent-team/`. In each it reads
   the persona, team and capability files (`personas/*.yaml`, `teams/*.yaml`
   and `capabilities/*.yaml`) and the fragments (`fragments/*.md`). It fails
-  for a fragment that no `{{include "path"}}` reaches. The paths resolve as
-  the build resolves them (`library.IncludePath`). A fragment counts as used
+  for a fragment that no `{{include "path"}}` reaches. The test finds the
+  includes with the patterns of the expander (`resolve.IncludeMatches` in
+  `export_test.go`), so text that starts like an include and is not one is an
+  error. The paths resolve as the build resolves them
+  (`library.IncludePath`). A fragment counts as used
   when a chain of includes that starts in a persona, team or capability file
   reaches it. So a fragment that only a used fragment includes is used, and
   a fragment that only an unused fragment includes is not: two fragments that
@@ -569,7 +572,8 @@ function that nothing calls, and a function that no test covers. They run in
   page below `docs/` that no other file links to. These files are the sources
   of links: the Markdown files that the other docs checks read (`docs/`,
   `README.md`, `CLAUDE.md` and `.claude/rules/`) and the Markdown files of
-  `.agent-team/`, except `sessions/` and `state/`, which a build writes. Only
+  `.agent-team/`, except the folders that `.agent-team/.gitignore` lists
+  (`sessions/` and `state/`), which a build writes. Only
   an inline link `[text](path)` outside a code span and a code block counts.
   A link with an anchor counts as a link to the file. A link from a page to
   itself does not count. The check has one exemption: a `README.md` page is
@@ -578,9 +582,11 @@ function that nothing calls, and a function that no test covers. They run in
   already asks for it), and a plan or a research note needs a link like each
   other page: the `README.md` of `docs/80-development/` lists the plans, and a
   research note is linked from the page that uses it. The check reads
-  the files of these folders, and skips `*-report.md`, the only git-ignored
-  Markdown files there, so a local report cannot link a plan. It fails if it
-  finds fewer than 30 pages.
+  the files of these folders, and skips only the reports that git ignores,
+  `docs/80-development/plans/*-report.md` (a line of `.gitignore`, which a
+  test checks), so a local report cannot link a plan. A page named
+  `*-report.md` anywhere else needs a link like each other page. The check
+  fails if it finds fewer than 30 pages.
 - **Dead code.** `make lint` runs
   `sh scripts/deadcode-check.sh bin/deadcode -test -tags live,sourcescheck ./...`
   on the core module. The tools module has no product code. `deadcode`
