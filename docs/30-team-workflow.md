@@ -127,12 +127,13 @@ The owner decided these questions later on 2026-12-11:
 The owner decided on 2026-12-12 which review counts for the landing check
 ([ADR 0012](90-decisions/0012-review-files-by-member.md)). A review whose
 scope is the whole task branch must name the tip of the branch as reviewed,
-and no review may have an open P0 or P1 finding. A defect that a review
-gives no rank counts as P1, so a team without the rubric blocks on each
-defect. A review of a slice, or another partial review, does not count for
-the tip. So that the lead can apply the rule, each review round states its
-scope next to the commit id: the whole task branch, or which commits or
-finding IDs.
+and no review may have an open defect. The owner decided on 2026-12-15 that
+the gate is an open P0 or P1 finding, and that a defect that a review gives
+no rank counts as P1, so a team without the rubric blocks on each defect
+([ADR 0018](90-decisions/0018-review-rules-in-core.md)). A review of a
+slice, or another partial review, does not count for the tip. So that the
+lead can apply the rule, each review round states its scope next to the
+commit id: the whole task branch, or which commits or finding IDs.
 
 The owner decided on 2026-12-15 that the review rules of the first dogfood
 runs move into the core library
@@ -225,7 +226,7 @@ Each task has a folder in the work root:
   folder, never in a worktree. Cleanup (section 6.2) removes only files and
   empty folders, so a `probes-<member>/` folder stops its `rmdir`. The lead
   then reports it and asks the user, as step 5 says for any file that is
-  left.
+  left ([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
 
 ## 6. Fragments
 

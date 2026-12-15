@@ -4,9 +4,11 @@
 - Date: 2026-12-15
 - Amends: [ADR 0007](0007-core-developer-persona.md) (the prompt of the core
   `developer`), [ADR 0010](0010-team-workflow.md) (the members of the default
-  team, the workflow of the lead, the model of the core `reviewer`),
-  [ADR 0012](0012-review-files-by-member.md) (the verdict file and the check
-  before landing), [ADR 0014](0014-member-messages.md) (the hand-off text
+  team, the workflow of the lead, the gate of an open P0 or P1 finding, the
+  model of the core `reviewer`, the verdict and probes files in the task
+  folder), [ADR 0012](0012-review-files-by-member.md) (the verdict file and
+  the check before landing, which reads an open P0 or P1 finding),
+  [ADR 0014](0014-member-messages.md) (the hand-off text
   names the verdict)
 
 ## Decision
