@@ -4,20 +4,17 @@
 package resolve_test
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/library"
+	"github.com/graphyard/agent-team/internal/resolve"
 )
-
-// includeSpec matches an include in a persona, team, capability or fragment
-// file and captures its path.
-var includeSpec = regexp.MustCompile(`\{\{\s*include\s+"([^"\n]+)"\s*\}\}`)
 
 // The files of a library that can hold an include. A fragment counts as used
 // only when a chain of includes that starts in a persona, team or capability
@@ -80,9 +77,13 @@ func includesOf(name string, lib *library.Library, set *library.Set) ([]string, 
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", name, err)
 	}
+	matches, err := resolve.IncludeMatches(string(b), name)
+	if err != nil {
+		return nil, err
+	}
 	var out []string
-	for _, m := range includeSpec.FindAllStringSubmatch(string(b), -1) {
-		abs, err := library.IncludePath(m[1], filepath.Dir(name), lib, set)
+	for _, m := range matches {
+		abs, err := library.IncludePath(m.Path, filepath.Dir(name), lib, set)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
@@ -265,6 +266,13 @@ func TestUnusedFragmentsErrors(t *testing.T) {
 	_, err = unusedFragments(missing, missing)
 	if err == nil {
 		t.Error("two libraries with one name returned no error")
+	}
+	// Text that starts like an include and is not one is an error of the
+	// expander, so it is an error of the orphan check too.
+	malformed := writeLib(t, libCore, map[string]string{personaFile: "prompt: |\n  {{include fragments/a.md}}\n"})
+	_, err = unusedFragments(malformed)
+	if !errors.As(err, new(*resolve.IncludeSyntaxError)) {
+		t.Errorf("a malformed include returned %v, want an *IncludeSyntaxError", err)
 	}
 }
 
