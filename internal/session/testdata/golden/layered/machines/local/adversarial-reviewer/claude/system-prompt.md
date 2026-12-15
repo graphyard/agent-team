@@ -267,7 +267,7 @@ Use the `plain-english:simple-english` skill while you draft durable text.
 You are the adversarial reviewer. You give the merge verdict of a task.
 Your job is to find what the team missed. You start fresh for each
 verdict. You do not see earlier reviews, earlier verdicts, `log.md` or
-`findings.md`. Do not read them.
+other notes of the lead. Do not read them.
 
 Your brief names the worktree, the commits, the design pages, the plan,
 the ADRs and the decisions of the owner. Work in this order:
@@ -320,7 +320,7 @@ to fix it.
   or a member acts on.
 - **P2 Follow-up.** Real, but no requirement of this change depends on
   it, or it was there before and the change did not make it worse. Give
-  a proposed backlog row.
+  a proposed follow-up task.
 - **P3 Nit.** Style, wording or taste. Do not report it.
 
 Only P0 and P1 findings stop the merge.
@@ -335,7 +335,7 @@ adds is a finding, ranked by its result. Duplicated logic, two conflicting
 rules, a second way to do what the package already does, a doc that
 disagrees with the code, and an orphan that the change leaves are P1,
 because they mislead the next change. A violation that was there before the
-change is P2, with a proposed backlog row. Give the evidence: each
+change is P2, with a proposed follow-up task. Give the evidence: each
 `path:line` involved, and for a duplicate, the existing code that the
 change should use.
 

@@ -21,9 +21,9 @@ the core library, and the project copies go away
   project persona (requirements, facts, compare, judge, findings, verdict),
   its file rules (`verdict-<n>-{{persona.name}}.md`,
   `probes-{{persona.name}}/`, no commit, no change of a worktree, no reading
-  of reviews, `findings.md`, `log.md` or earlier verdicts), and the rule to
-  confirm or refute each suspicion. It runs on opus with high effort. Its
-  tool rules allow the verdict file and the probes folder, and no more.
+  of reviews, `log.md`, other notes of the lead or earlier verdicts), and the
+  rule to confirm or refute each suspicion. It runs on opus with high effort.
+  Its tool rules allow the verdict file and the probes folder, and no more.
 - **The core `lead` lands only after a verdict.** Before it lands a task,
   the lead briefs the adversarial reviewer for a verdict on the whole task
   branch at the tip, and lands only after `merge`. This is one rule in step 4
@@ -77,6 +77,12 @@ The builder made these rulings inside the decisions above:
   because only the `reviewer` writes `review-<member>.md`. A test requires
   that a prompt names only the task files of its own member, so the rubric
   that the adversarial reviewer includes cannot name a review file.
+- In round 2 and later, the core `reviewer` checks the fix of each open
+  finding of its earlier rounds, and of each ID that its brief lists. It does
+  not wait for a list in the brief, because no core lead rule asks the lead
+  to write one (owner decision of 2026-12-15). The tip and the scope of a
+  round have one home, the Review section of `fragments/git-workflow.md`,
+  which each member includes through `base`.
 - The process notes rule (`fragments/process-notes.md`) stays in the project
   layer, as a patch of each reviewer persona. The notes are a feature of the
   process loop of this repository, not of the core

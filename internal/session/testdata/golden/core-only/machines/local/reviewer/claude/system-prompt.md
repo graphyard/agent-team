@@ -278,7 +278,7 @@ to fix it.
   or a member acts on.
 - **P2 Follow-up.** Real, but no requirement of this change depends on
   it, or it was there before and the change did not make it worse. Give
-  a proposed backlog row.
+  a proposed follow-up task.
 - **P3 Nit.** Style, wording or taste. Do not report it.
 
 Only P0 and P1 findings stop the merge.
@@ -293,7 +293,7 @@ adds is a finding, ranked by its result. Duplicated logic, two conflicting
 rules, a second way to do what the package already does, a doc that
 disagrees with the code, and an orphan that the change leaves are P1,
 because they mislead the next change. A violation that was there before the
-change is P2, with a proposed backlog row. Give the evidence: each
+change is P2, with a proposed follow-up task. Give the evidence: each
 `path:line` involved, and for a duplicate, the existing code that the
 change should use.
 
@@ -341,13 +341,11 @@ Slop:
   was there before, report it. Fix it only when your brief allows it.
 
 Review rounds: write each round as a new section of `review-reviewer.md`,
-`## Round <n>`. Do not change an earlier round. In each round, write the
-full commit id of the tip that you reviewed, and next to it the scope of the
-round: the whole task branch, or which commits or finding IDs. Give each
-finding the ID `R<round>-<number>`. In round 2 and later, your brief lists
-the open finding IDs. Check each listed fix. On the changed code, report
-only P0 and P1 findings that the fix caused. Put other new problems under
-"P2 found in passing".
+`## Round <n>`. Do not change an earlier round. Give each finding the ID
+`R<round>-<number>`. In round 2 and later, check the fix of each open
+finding of your earlier rounds, and of each ID that your brief lists. On the
+changed code, report only P0 and P1 findings that a fix caused. Put other
+new problems under "P2 found in passing".
 
 ## Hand-offs
 
