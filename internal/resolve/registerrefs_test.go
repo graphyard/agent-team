@@ -84,7 +84,8 @@ func TestLayerRefsSkipsRecordsAndBuilds(t *testing.T) {
 	t.Parallel()
 	layer := fstest.MapFS{
 		"personas/a.yaml":             {Data: []byte("rule of I-1 and I-2")},
-		"fragments/c.md":              {Data: []byte("no reference; AI-3 is a word")},
+		"fragments/refs.md":           {Data: []byte("I-4; AI-3 is a word")},
+		"personas/state/y.yaml":       {Data: []byte("I-5")},
 		"feedback/improvements.md":    {Data: []byte("I-9")},
 		"sessions/s/system-prompt.md": {Data: []byte("I-9")},
 		"state/x":                     {Data: []byte("I-9")},
@@ -93,7 +94,11 @@ func TestLayerRefsSkipsRecordsAndBuilds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string][]string{"personas/a.yaml": {"I-1", "I-2"}}
+	want := map[string][]string{
+		"personas/a.yaml":       {"I-1", "I-2"},
+		"fragments/refs.md":     {"I-4"},
+		"personas/state/y.yaml": {"I-5"},
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("layerRefs = %v, want %v", got, want)
 	}
