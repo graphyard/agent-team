@@ -30,7 +30,12 @@ The counts are the file names in backticks with the extensions `.out`,
 `.sh`, `.py`, `.log` and `.txt`, less `clean-env.sh`, `mdlint.log` and
 `trim.txt`, which are not probe files. The lead's note 30 of the task
 `2026-12-12-developer-report-name-process` gives 23 files for the
-verdict. This record does not know how that count was made.
+verdict. The lead counted wrong: at the cleanup, the lead deleted 17
+files in `probes-adversarial-reviewer/` and 26 files in
+`probes-reviewer/`, each by name, with `rm -f` commands of 2026-12-14
+that are not archived (`brief-process-steward-fix-1.md` of the `-process`
+task, section "A fact from the lead: the count of 23"). *Inference:*
+`probes-reviewer/` held 4 files that `review-reviewer.md` does not name.
 
 The task was landed and cleaned up while the task
 `2026-12-12-developer-report-name-process` was open, so its landing and
@@ -683,7 +688,7 @@ run here, also when the lead followed the same practice.
 | I-4 | `personas/developer-done.yaml` | yes, in each round | `report-developer.md:86-97`: the table "Definition of done", checks 1 to 8, each with a result and evidence | none | 1 |
 | I-5 | `fragments/commit-messages.md`, `personas/claude-commits.yaml` | yes | `log.md:37-38`: "0 attribution lines"; the same check at `log.md:57`, `:113` and `:191-192` | none | 2 |
 | I-7 | `personas/lead-trial.yaml` rule 13 | yes, for the commit of the rows of V1-1 and V1-2 | `log.md:175`: "Light check (trial rule 13) on `af1450f`:", then items a to e | none | 1 |
-| I-9 | `personas/lead-trial.yaml` rules 9 to 12 | yes, rules 9 and 10 only | Rule 9: `log.md:25`: "Owner answers (2026-12-14), before the brief (trial rule 9)". Rule 10: each fix round of the developer has a section "Same kind" (`report-developer.md:338-341`, `:501-529`). Rules 11 and 12: no verdict gave tested code, and no finding came after a verdict on unchanged product code. | none | 2 |
+| I-9 | `personas/lead-trial.yaml` rules 9 to 12 | yes, rules 9 and 10 only | Rule 9: `log.md:25`: "Owner answers (2026-12-14), before the brief (trial rule 9)". Rule 10: Fix rounds 1 and 2 of the developer each give a same-kind search (`report-developer.md:338-341`, `:501-529`). Fix round 3 changed only backlog rows and has none. Rules 11 and 12: no verdict gave tested code, and no finding came after a verdict on unchanged product code. | none | 2 |
 | I-10 | `personas/lead-trial.yaml` rule 8, "Probe folders" | not used | Not in the build. The cleanup of the probe folders is in the archived `log.md` of the task `2026-12-12-developer-report-name-process` (`:928-929`: "each file deleted by name, the probe folders ... removed with `rmdir`"). | none | 0 |
 | I-11 | the "Test scaffolding" rule of `personas/reviewer-rubric.yaml` and `personas/adversarial-reviewer.yaml` | yes, verdict 1 | `verdict-1-adversarial-reviewer.md:121-122`: "Rank: P2, under the rule for test scaffolding. The product code is correct by the probe, and the gap lets no defect through today." | "Move the review rules of the first dogfood run into the core library", part (2) | 2 |
 | I-13 | `personas/lead-trial.yaml` rule 8 (the copy of the probe files and the archive check) | not used | Not in the build. Rule 8 of the build copies "each Markdown file of the task folder"; the archive has 12 files and no probe file. | none | 0 |
@@ -698,7 +703,7 @@ run here, also when the lead followed the same practice.
 | I-24 | `personas/process-steward.yaml` ("Cutoff") | not used | Not in the build of the running session; see `I-17`. | none | 0 |
 | I-25 | `personas/lead-trial.yaml` rule 13 item d and rule 19; `personas/process-steward.yaml` ("Tests before a commit"); design sections 6.3 and 9 | not used | Not in the build. The lead ran `CI=1 make test` in its light check anyway (`log.md:188-190`). | none | 0 |
 | I-26 | `personas/lead-trial.yaml` rule 18 | not used | Not in the build. | none | 0 |
-| I-27 | `personas/lead-trial.yaml` rule 17 | not used | Not in the build. The lead's hand-offs named the start tip anyway, for example `log.md:32`: "The user handed it to `developer`, start tip `74e44b0`." | none | 0 |
+| I-27 | `personas/lead-trial.yaml` rule 17 | not used | Not in the build. The lead's hand-offs named the start tip anyway, for example `log.md:31-32`: "The user handed it to `developer`, start tip `74e44b0`." | none | 0 |
 | I-28 | `personas/process-steward.yaml`, the paragraph of `I-17` | not used | Not in the build of the running session; see `I-17`. | none | 0 |
 | I-36 | `fragments/task-file-kinds.md` and the table of design section 7.1 | not used | Not in the build. | none | 0 |
 
@@ -741,3 +746,22 @@ items 1 to 4). The decisions on the proposals of section 5 come later.
 | 2 | 2026-12-14 | Add a `proposed` register row: the archive keeps the probe folders too, because this archive lost the probe files of both reviewers. | Register row `I-83` (first commit). |
 | 3 | 2026-12-13 | "`I-20` and `I-21` (the Bash guards: the git folder hook and the guard against destructive commands) are not core candidates for now. Consider them for a future core candidate after more refinement." | Register rows `I-20` and `I-21` go back to `proposed`, with the decision in the column Decided. Their two backlog rows keep their place and point to the row that starts "When the Bash guards of register rows `I-20` and `I-21` are taken up", which already states the decision. |
 | 4 | 2026-12-14 | Write a row for each of 13 deferred P2 findings of the task 2026-12-12-developer-report-name-process. | 8 new backlog rows (V1-3, R4-P2e, F16-1, V5-4, V6-3, F18-1, V7-1, and one row for A3-3, V6-2 and V7-2), the reason of the backlog row of V3-1 corrected (V2-5), and register row `I-90` (V4-2). No row for V4-1: lead rule 13 item d runs `scripts/check-commit.sh` "in a fresh checkout of the commit, never in the worktree of a member" (`.agent-team/personas/lead-trial.yaml:189`), so an untracked file in a worktree cannot run. |
+
+The owner decided the batch of section 5 and section 6 on 2026-12-14
+(`brief-process-steward-fix-1.md` of the `-process` task, section
+"Decisions of the owner (2026-12-14) on your batch"). The owner started
+no trial in this branch. The approved trials start after this branch
+merges and after the Fable review of the process workflow, which is
+planned with the S2 design. Until then, these rows stay `proposed`, and
+no persona, fragment, template or lead rule changes.
+
+| Item | Date | Decision | What changed |
+|---|---|---|---|
+| 5 | 2026-12-14 | `I-76`, `I-86` and `I-89` are approved as trials that start after that review. `I-71` to `I-74`, `I-78`, `I-79`, `I-81`, `I-84`, `I-85` and `I-90` have no decision. | The Decided cells of `I-76`, `I-86` and `I-89`. The other 10 rows do not change. |
+| 6 | 2026-12-14 | `I-82` and `I-83` are approved as trials that start after that review. | The Decided cells of `I-82` and `I-83`. |
+| 7 | 2026-12-14 | `I-75`, `I-87` and `I-88` become backlog rows. `I-77` takes the route `project`, as a fragment trial that starts after that review. `I-80` is declined: the team accepts the behavior, with no row. | 3 new backlog rows, and `I-75`, `I-87`, `I-88` are `core candidate`. `I-77` has the destination `project`. `I-80` is `retired`. |
+| 8 | 2026-12-14 | Accept the recommendations: `I-2` and `I-11` are backported together, as part (2) of the backlog row "Move the review rules of the first dogfood run into the core library". `I-5` is adopted for the project only. `I-3` and `I-9` continue their trials. `I-70` is merged into `I-58`. | `I-2` and `I-11` are `core candidate`. Part (2) of that backlog row already names them, so the row does not change. `I-5` is `adopted`. The Decided cells of `I-3` and `I-9`. `I-58` holds the text and the evidence of `I-70`, and `I-70` is `retired`. |
+
+Two corrections of the light check of `0c6eede`, in the same round: the
+section name in the Origin cell of `I-83` ("Decisions", not "Status"),
+and the facts of the count of 23 at the top of this record.
