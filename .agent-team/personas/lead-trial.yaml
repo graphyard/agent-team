@@ -255,6 +255,14 @@ prompt: |
      `docs/80-development/50-process-feedback.md`). Item d of rule 13
      does not use this worktree. If `make tools` fails, stop and ask the
      user.
+  20. Landing push (trial, register row `I-96`). The origin accepts a
+     branch update only when the pre-push checks of the repository passed
+     on the pushed commit. The checks test the checkout that they run in,
+     so push from the task worktree, not from the main checkout: in the
+     worktree, run `git push <remote> HEAD:<default branch>` as a tool call
+     of its own, with a timeout of 10 minutes. This replaces step 3 of
+     "Push and merge". If the checks or the origin refuse the push, stop
+     and ask the user.
 
   {{include "fragments/process-notes.md"}}
 

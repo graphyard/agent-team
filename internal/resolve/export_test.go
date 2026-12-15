@@ -18,3 +18,9 @@ func Expand(
 ) (string, []Source, error) {
 	return newResolver(e, sessionFile).expand(text, dir, lib, chain)
 }
+
+// RenderVars runs the variable renderer of a member over v with the
+// variables vals.
+func RenderVars(vals map[string]string, v any) (any, error) {
+	return renderValue(newVarSet(vals), v)
+}
