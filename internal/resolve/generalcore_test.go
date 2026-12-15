@@ -37,12 +37,12 @@ type allowEntry struct {
 // Names that the cases repeat.
 const (
 	// wantTerms is the number of terms of the deny list.
-	wantTerms  = 16
+	wantTerms  = 18
 	docFile    = "a.md"
 	runNilAway = "Run NilAway."
 	toolReason = "an example of a tool"
 	// Deny patterns that the cases of TestScanGeneral name.
-	patMake    = `\bmake\s+(?:check|mdlint|tools|hooks|modcheck)\b`
+	patMake    = `\bmake\s+(?:check|mdlint|tools|hooks|modcheck|fmt-check|sources-check|vuln|push)\b`
 	patNilaway = `\bnilaway\b`
 	patGoLib   = `\bthe\s+go\s+standard\s+library\b`
 )
@@ -56,6 +56,7 @@ func generalDeny() []denyTerm {
 		{`\binternal/`, "internal/resolve"},
 		{`\bcmd/agent-team`, "cmd/agent-team"},
 		{`\.coverage-[\w-]+\.json`, ".coverage-baseline.json"},
+		{`\bscripts/[\w-]+\.sh\b`, "sh scripts/check-commit.sh"},
 		{patMake, "run make mdlint"},
 		{`\bdeadcode\b`, "deadcode -test"},
 		{patNilaway, "NilAway"},
@@ -69,6 +70,7 @@ func generalDeny() []denyTerm {
 		// example: "design records (for example ADRs)".
 		{patGoLib, "the Go standard library"},
 		{`\bthe\s+package\s+map\b`, "the package map"},
+		{`\bthe\s+status\s+line\b`, "the status line"},
 		{`\bthe\s+adrs\b`, "the ADRs"},
 		{`\bno\s+adrs?\b`, "no ADRs"},
 	}
@@ -202,7 +204,8 @@ func TestGeneralDenyTerms(t *testing.T) {
 		docFile: {Data: []byte("the I-O of AI-3, I-x and a trialing run; read the docs/ folder or docs/readme.md")},
 		"b.md":  {Data: []byte("an internal and external check; make a check; the tools; .coverage and agent-team")},
 		"c.md": {Data: []byte("design records (for example ADRs); the code of a library that the change calls; " +
-			"a package of the code; no design record; the adrenaline")},
+			"a package of the code; no design record; the adrenaline; the status of the line; the status lines; " +
+			"run make test, make lint and make fmt; the scripts folder; a scripts/ folder; a script of the project")},
 	}
 	scan, err := scanGeneral(general, deny, nil)
 	if err != nil {
@@ -210,6 +213,45 @@ func TestGeneralDenyTerms(t *testing.T) {
 	}
 	if len(scan.problems) != 0 {
 		t.Errorf("general text: problems = %q, want none", scan.problems)
+	}
+}
+
+// TestGeneralDenyMakeTargets checks the make targets of the "Commands" table of
+// CLAUDE.md. A target that only this repository has is a term. A target that
+// each project has (test, lint, fmt) is general and is not.
+func TestGeneralDenyMakeTargets(t *testing.T) {
+	t.Parallel()
+	targets := []struct {
+		target string
+		denied bool
+	}{
+		{"check", true},
+		{"mdlint", true},
+		{"tools", true},
+		{"hooks", true},
+		{"modcheck", true},
+		{"fmt-check", true},
+		{"sources-check", true},
+		{"vuln", true},
+		{"push", true},
+		{"test", false},
+		{"lint", false},
+		{"fmt", false},
+	}
+	compared := countCases(t, 12)
+	for _, tt := range targets {
+		t.Run(tt.target, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			scan, err := scanGeneral(fstest.MapFS{docFile: {Data: []byte("Run make " + tt.target + " first.")}},
+				[]denyTerm{{patMake, ""}}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := len(scan.problems) == 1; got != tt.denied {
+				t.Errorf("make %s: matched = %v, want %v", tt.target, got, tt.denied)
+			}
+		})
 	}
 }
 
