@@ -606,8 +606,9 @@ func TestPersonaListsAddToTheLower(t *testing.T) {
 		}
 	}
 	// developer, lead and reviewer of core; adversarial-reviewer,
-	// lead-trial and process-steward of the project.
-	const wantPersonas, wantRules = 6, 21
+	// claude-auto, developer-done, lead-trial and process-steward of the
+	// project.
+	const wantPersonas, wantRules = 8, 22
 	if checked != wantPersonas || rules != wantRules {
 		t.Errorf("checked %d personas and %d rules, want %d and %d", checked, rules, wantPersonas, wantRules)
 	}
