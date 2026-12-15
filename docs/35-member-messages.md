@@ -438,8 +438,10 @@ sends `probe-no` to `t-other-<run>` and then `probe-ok` to `t-lead-<run>`.
 The test passes when the screen of the lead shows `probe-ok` and never
 `probe-no`, and the screen of the developer shows the reason of the hook.
 It runs in the `manual` mode only; the probe of section 4 checked the
-`auto` mode. The members do not get the work root with `--add-dir`, so
-that no member asks for trust: the test answers no dialog. The team has
+`auto` mode. The members get the work root in `additionalDirectories`,
+which asks no trust
+([ADR 0016](90-decisions/0016-extra-folders-in-settings.md)): the test
+answers no dialog. The team has
 only two members, so the test cannot tell the hub apart from the other
 member: each can send only to the other.
 

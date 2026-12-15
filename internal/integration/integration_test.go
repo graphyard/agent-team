@@ -250,9 +250,9 @@ func runSpec(t *testing.T, dir, name string) []string {
 }
 
 // TestTeamCoreStartsMember starts the generated member in a private core and
-// waits until Claude is idle or shows the trust prompt of the work folder,
-// which Claude Code asks at each launch for an --add-dir folder. Nothing
-// answers the prompt. A member that ends fails the test.
+// waits until Claude is idle. The member gets the work root through
+// permissions.additionalDirectories, so no trust prompt may come (ADR
+// 0016): a dialog fails the test, and so does a member that ends.
 func TestTeamCoreStartsMember(t *testing.T) {
 	t.Parallel()
 	workdir := requireTools(t, "hc", "claude")
@@ -294,7 +294,7 @@ func TestTeamCoreStartsMember(t *testing.T) {
 		if json.Unmarshal(last, &term) != nil {
 			continue
 		}
-		done, err := memberStarted(term)
+		done, err := memberIdle(term)
 		if err != nil {
 			t.Fatalf("%v: %s", err, last)
 		}
@@ -303,7 +303,7 @@ func TestTeamCoreStartsMember(t *testing.T) {
 			return
 		}
 	}
-	t.Fatalf("member not idle and not at the trust prompt after %v; last hc get: %s", idleWait, last)
+	t.Fatalf("member not idle after %v; last hc get: %s", idleWait, last)
 }
 
 // TestMembersSendMessages starts the members lead and developer of a team
@@ -311,9 +311,9 @@ func TestTeamCoreStartsMember(t *testing.T) {
 // probe-no to t-other-<run>, a name outside its list, and probe-ok to
 // t-lead-<run>. The lead must show probe-ok and never probe-no, and the
 // developer must show the reason of the hook. The members run on haiku in
-// the trusted work folder, and the session file drops add_dirs, so that no
-// member asks to trust the work root: the test answers no dialog. It costs
-// a few model calls.
+// the trusted work folder, with the work root of the team in
+// additionalDirectories, which asks no trust: the test answers no dialog.
+// It costs a few model calls.
 func TestMembersSendMessages(t *testing.T) {
 	t.Parallel()
 	workdir := requireTools(t, "hc", "claude", "python3")
@@ -326,7 +326,7 @@ func TestMembersSendMessages(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, filepath.Join(root, project.DirName, "project.yaml"), "libraries: []\n")
 	with := fmt.Sprintf("    with:\n      model: {name: haiku, effort: medium}\n"+
-		"      workdir: %q\n      add_dirs: null\n", workdir)
+		"      workdir: %q\n", workdir)
 	dir, team := buildSession(t, root, t.TempDir(), "name: t\nmessages: {hub: lead}\n"+
 		"members:\n  reviewer: null\n  lead:\n"+with+"  developer:\n"+with)
 	names := make(map[string]string, len(team.Members))

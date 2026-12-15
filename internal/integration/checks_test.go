@@ -220,7 +220,7 @@ func checkMemory(raw json.RawMessage) error {
 	return nil
 }
 
-// Values of hc get --json that memberStarted reads.
+// Values of hc get --json that memberIdle reads.
 const (
 	stateLive      = "live"
 	stateIdle      = "idle"
@@ -244,20 +244,6 @@ type statusRecord struct {
 	State string `json:"state"` // State is idle, working, done, blocked or error.
 	Kind  string `json:"kind"`  // Kind is the kind of a blocked state, for example permission.
 	Msg   string `json:"msg"`   // Msg is the message of the state.
-}
-
-// memberStarted reports whether the member of term started: Claude is idle,
-// or it is blocked on the trust prompt of a folder. It returns an error that
-// matches errMemberEnded when the terminal is not live.
-func memberStarted(term terminal) (bool, error) {
-	if term.State != stateLive {
-		return false, fmt.Errorf("%w: state %q", errMemberEnded, term.State)
-	}
-	s := term.Status
-	if s == nil {
-		return false, nil
-	}
-	return s.State == stateIdle || (s.State == stateBlocked && s.Kind == kindPermission && s.Msg == trustMsg), nil
 }
 
 // memberIdle reports whether the member of term is idle. It returns an
@@ -829,39 +815,6 @@ func TestCheckClaudeMD(t *testing.T) {
 			err := checkClaudeMD(c.answer, project, user)
 			if c.ok != (err == nil) || (err != nil && !errors.Is(err, errClaudeMD)) {
 				t.Errorf("checkClaudeMD(%q) = %v, want ok %v", c.answer, err, c.ok)
-			}
-		})
-	}
-}
-
-func TestMemberStarted(t *testing.T) {
-	t.Parallel()
-	trust := &statusRecord{State: stateBlocked, Kind: kindPermission, Msg: trustMsg}
-	cases := []struct {
-		name string
-		term terminal
-		done bool
-		fail bool
-	}{
-		{"idle", terminal{State: stateLive, Status: &statusRecord{State: stateIdle}}, true, false},
-		{"trust prompt", terminal{State: stateLive, Status: trust}, true, false},
-		{"no status", terminal{State: stateLive}, false, false},
-		{"working", terminal{State: stateLive, Status: &statusRecord{State: stateWorking}}, false, false},
-		{"other permission", terminal{State: stateLive, Status: &statusRecord{
-			State: stateBlocked, Kind: kindPermission, Msg: "run this command",
-		}}, false, false},
-		{"other blocked kind", terminal{State: stateLive, Status: &statusRecord{
-			State: stateBlocked, Kind: kindQuestion, Msg: trustMsg,
-		}}, false, false},
-		{"finished", terminal{State: stateFinished, Status: trust}, false, true},
-		{caseEmpty, terminal{}, false, true},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			done, err := memberStarted(c.term)
-			if done != c.done || (err != nil) != c.fail || (err != nil && !errors.Is(err, errMemberEnded)) {
-				t.Errorf("memberStarted(%+v) = %v, %v; want %v, fail %v", c.term, done, err, c.done, c.fail)
 			}
 		})
 	}

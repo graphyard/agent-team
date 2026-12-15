@@ -524,7 +524,7 @@ A persona's `env` wins over a capability's, but not over a core tool's
 (section 7.7): a persona value for a variable of a core tool is replaced by
 the value of the core tool. Neither can set the variables that section 9.1
 fixes (`DISABLE_AUTOUPDATER`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY`,
-`CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD`, `GIT_CONFIG_COUNT`,
+`GIT_CONFIG_COUNT`,
 `GIT_CONFIG_KEY_0`, `GIT_CONFIG_VALUE_0`, `GIT_CONFIG_PARAMETERS`). A capability `env` that sets
 one of them fails the build. A persona `env` value for one of them is
 replaced by the fixed value.
@@ -789,7 +789,7 @@ no format change. In the first version it is always `local`.
 | `permission_mode` | `--permission-mode` (always passed) |
 | `capabilities` and the core tools (section 7.7) | one `--plugin-dir` for each plugin folder, which names the copy in `machines/<machine>/plugins/`; MCP servers into `claude/mcp.json`, `always_load` as `alwaysLoad`; `env` into the launch script; `tools` into the allow and deny lists |
 | broker and capability MCP servers | `claude/mcp.json`, with `--mcp-config` and `--strict-mcp-config` |
-| `add_dirs` | `--add-dir` |
+| `add_dirs` | `permissions.additionalDirectories` in `settings.json`, in the order of the persona; no key when the list is empty ([ADR 0016](90-decisions/0016-extra-folders-in-settings.md)) |
 | `budget_usd` | `--max-budget-usd` |
 | isolation | `--setting-sources project,local`, `--settings claude/settings.json` with `autoMemoryEnabled: false` and each Claude Code built-in plugin off in `enabledPlugins` |
 | instance name | `--name <team>-<member>-<run>`, the session name of the member ([Messages between members](35-member-messages.md#5-names)) |
@@ -798,11 +798,12 @@ no format change. In the first version it is always `local`.
 **Behaviors always set explicitly** (never inherited) *(builder-check call)*:
 model and effort, permission mode, allowed and denied tools, MCP servers
 (`--strict-mcp-config`), setting sources, plugin folders, system prompt,
-built-in plugins, auto memory, and `DISABLE_AUTOUPDATER=1`,
-`CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` and
-`CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` in the launch environment.
-The last one makes Claude load the `CLAUDE.md` of each `--add-dir` folder,
-such as the work folder of the team. The launch environment also sets
+built-in plugins, auto memory, and `DISABLE_AUTOUPDATER=1` and
+`CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in the launch environment. An extra
+folder of `add_dirs` gives file access only: Claude Code 2.1.346 loads
+no `CLAUDE.md`, settings, skills, commands or agents from a folder in
+`additionalDirectories`, and asks no trust prompt for it
+([ADR 0016](90-decisions/0016-extra-folders-in-settings.md)). The launch environment also sets
 `GIT_CONFIG_COUNT=1`, `GIT_CONFIG_KEY_0=safe.bareRepository` and
 `GIT_CONFIG_VALUE_0=explicit`: git then does not use a bare repository
 that it finds in a folder, so a `core.fsmonitor` in a planted repository
@@ -847,8 +848,7 @@ A POSIX shell script that:
    the folder exists before Claude starts, and the script stops when
    `mkdir` fails. A team without a work folder has no such line.
 2. Exports `DISABLE_AUTOUPDATER=1`, then the other variables sorted by
-   name: `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`,
-   `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` and the four `GIT_CONFIG_*`
+   name: `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` and the four `GIT_CONFIG_*`
    variables (section 9.1) and the `env` of
    the capabilities and of the persona. Where both set a variable, the
    persona value is used, except for a variable of a core tool (section
@@ -900,8 +900,7 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
   - `tools.allow` and `tools.deny`: the rules as passed to Claude, sorted,
     without repeats;
   - `env`: each variable that `launch` exports, including
-    `DISABLE_AUTOUPDATER`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY`,
-    `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD` and the four
+    `DISABLE_AUTOUPDATER`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY` and the four
     `GIT_CONFIG_*` variables with their fixed values;
   - `mcp_servers`: the servers of `claude/mcp.json`, each with `command`,
     `args`, `env` and `alwaysLoad` (`always_load` in `explain`).
@@ -922,14 +921,12 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
   is one) and `commit` (for a git source). A release source also has
   `asset_sha256`: the SHA-256 of the archive of the platform of the build.
   The list is empty when no member uses a source.
-- `trust_paths`: the working folders each member needs trusted, and the work
-  root of the team when it is not empty, because `--add-dir` asks for trust
-  for a folder outside the workspace trust. The list is sorted, without
-  repeats. The orchestrator uses this to answer Claude's trust prompt.
-  Claude Code saves the answer for the project folder, but the answer for
-  an `--add-dir` folder holds for the session only, so the prompt for the
-  work root comes back at each launch and cannot be accepted ahead of time
-  (Claude Code 2.1.345, 2026-12-11).
+- `trust_paths`: the working folders each member needs trusted, sorted,
+  without repeats. The orchestrator uses this to answer Claude's trust
+  prompt. Claude Code saves the answer for the project folder. The work
+  root of the team is not in the list: the members get it in
+  `additionalDirectories`, which asks no trust
+  ([ADR 0016](90-decisions/0016-extra-folders-in-settings.md)).
 
 ## 10. Commands
 
@@ -1017,9 +1014,8 @@ its own `go test` run after the other tests. Tests that run at the same time
 - An integration test, skipped when `hc` or `claude` is missing, that
   builds a one-member team, starts a scratch core with the generated
   config (`HC_SESSION` and scratch XDG folders, as in the spikes), runs the
-  member, and checks that it reports ready: Claude is idle, or it waits at
-  the trust prompt of the work folder, which nothing answers. A member that
-  ends fails the test. It must never use the default core. The live tests
+  member, and checks that Claude reports idle. A dialog, such as a trust
+  prompt, fails the test, and so does a member that ends. It must never use the default core. The live tests
   build with a temporary data folder, so the launch script writes no work
   root into the data folder of the user.
 - A Claude isolation test, skipped when `claude` is missing. It starts the
