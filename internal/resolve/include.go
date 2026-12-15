@@ -105,6 +105,16 @@ var (
 	includeStrict = regexp.MustCompile(`^\{\{\s*include\s+"([^"\n]+)"\s*\}\}$`)
 )
 
+// includeSpec returns the path of one include candidate, or an
+// [*IncludeSyntaxError] for file if the candidate is not an include.
+func includeSpec(candidate, file string) (string, error) {
+	m := includeStrict.FindStringSubmatch(candidate)
+	if m == nil {
+		return "", &IncludeSyntaxError{File: file, Text: candidate}
+	}
+	return m[1], nil
+}
+
 // includers maps the path of each fragment that one call of
 // [resolver.expand] includes, with its symbolic links resolved, to its first
 // include.
@@ -141,12 +151,11 @@ func (r *resolver) expandIn(
 	)
 	self := r.displayName(chain[len(chain)-1])
 	for _, loc := range includeCandidate.FindAllStringIndex(text, -1) {
-		match := text[loc[0]:loc[1]]
-		m := includeStrict.FindStringSubmatch(match)
-		if m == nil {
-			return "", nil, &IncludeSyntaxError{File: self, Text: match}
+		spec, err := includeSpec(text[loc[0]:loc[1]], self)
+		if err != nil {
+			return "", nil, err
 		}
-		abs, flib, err := library.IncludeFile(m[1], dir, lib, r.env.Libs)
+		abs, flib, err := library.IncludeFile(spec, dir, lib, r.env.Libs)
 		if err != nil {
 			return "", nil, fmt.Errorf(errWrap, self, err)
 		}

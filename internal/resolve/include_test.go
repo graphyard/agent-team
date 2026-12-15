@@ -101,6 +101,7 @@ func TestExpandIncludes(t *testing.T) {
 		{"cycle", expandCycle},
 		{"malformed", expandMalformed},
 		{"malformed-in-fragment", expandMalformedInFragment},
+		{"error-order", expandErrorOrder},
 		{"newlines", expandNewlines},
 		{"repeat", expandRepeat},
 		{"session", expandSession},
@@ -237,6 +238,25 @@ func expandMalformed(t *testing.T) {
 				t.Fatalf("got %q, %v, %v", got, srcs, err)
 			}
 		})
+	}
+}
+
+// The expander reads the includes of a text one at a time: the first error
+// in the text is the one that it returns, whatever its kind.
+func expandErrorOrder(t *testing.T) {
+	t.Helper()
+	e := newIncludeEnv(t, map[string]string{"a.md": "a"}, nil)
+	_, _, err := e.expand(includeOf("fragments/missing.md") + " {{include x}}")
+	if _, ok := errors.AsType[*resolve.IncludeSyntaxError](err); ok || err == nil {
+		t.Errorf("a missing fragment before a malformed include: err = %v, want the error of the missing fragment", err)
+	}
+	_, _, err = e.expand(includeOf("a.md") + " {{include x}}")
+	if _, ok := errors.AsType[*resolve.IncludeSyntaxError](err); !ok {
+		t.Errorf("a fragment before a malformed include: err = %v, want a syntax error", err)
+	}
+	_, _, err = e.expand("{{include x}} " + includeOf("fragments/missing.md"))
+	if _, ok := errors.AsType[*resolve.IncludeSyntaxError](err); !ok {
+		t.Errorf("a malformed include before a missing fragment: err = %v, want a syntax error", err)
 	}
 }
 
