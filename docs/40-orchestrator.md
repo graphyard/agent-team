@@ -720,7 +720,9 @@ templates task (R10, R11, R32), then S2a1 and the other steps of this
 section in their order. The docs run has three parts, in this order:
 part 1, generality as a principle of the core (done:
 [ADR 0019](90-decisions/0019-general-core.md)); part 2, the reply to a
-member by its session name; part 3, the starting instructions of the README
+member by its session name, and the check of the text that agent-team
+writes into a prompt (section 7.8 of the configuration generator design
+covers it, and a test scans it with the deny list); part 3, the starting instructions of the README
 and the docs of the split-development decisions. Parts 2 and 3 are next, and
 both come before the templates task. The templates task runs with one
 developer. It no longer carries the parallel-developer trial, which stays after the orchestrator
