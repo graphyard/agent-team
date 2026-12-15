@@ -58,7 +58,10 @@ prompt: |
      `probes-<member>/` folder, first do step a and the `test -L` check
      of step b of "Probe folders" (below). Then run
      `find '<base>' -type f` as a tool call of its own, with no `-L`, and
-     write its output in `log.md`. Copy each file that it lists, not only
+     write its output in `log.md`. When it lists more than 50 files,
+     write the output to
+     `{{team.work_dir}}/archive/<task id>/probes-find-output.txt` and its
+     count in `log.md` (trial, register row `I-10`). Copy each file that it lists, not only
      the Markdown files (trial, register row `I-83`), to
      `{{team.work_dir}}/archive/<task id>/probes-<member>/<path below the base>`,
      with the same subfolders, so that two files with one name in two
@@ -186,7 +189,9 @@ prompt: |
      default. Tell the user so in the same question.
   16. Times and build (trial, register row `I-19`). Start each status
      entry of `log.md` with the date, the time and the time zone, from
-     `date '+%F %R %z'`, for example `2026-12-13 09:41 -0500`. At the start
+     `date '+%F %R %z'`. Run it as a tool call right before you write each
+     status entry, and copy its output. Never write a time from memory.
+     For example `2026-12-13 09:41 -0500`. At the start
      of a task, write in `log.md` the commit of the main checkout
      (`git rev-parse HEAD`) and the model of each member, from the team
      file and the personas.

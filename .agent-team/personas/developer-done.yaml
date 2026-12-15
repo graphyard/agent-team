@@ -27,7 +27,10 @@ prompt: |
   5. Docs agree. Search the docs pages, the ADRs, the doc comments and the
      test comments for every sentence about the behavior that you changed.
      Each one agrees with the code. Each owner decision in your brief is in
-     a docs page or an ADR.
+     a docs page or an ADR. Trial, register row `I-98`: after a change
+     under `library/`, run `agent-team lock`, commit
+     `.agent-team/agent-team.lock` with the change, and quote the output
+     of `agent-team validate`.
   6. Same kind. When you fix a finding, search the branch for every other
      case of the same kind (code, comments, docs, tests) and fix it too.
      List what you searched for.

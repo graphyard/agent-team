@@ -2,6 +2,11 @@ patches: core:personas/adversarial-reviewer
 prompt: |
   {{include "fragments/probes-no-cleanup.md"}}
 
+  Trial, register row `I-10`: put a clone, a `git archive` copy or a
+  build that a probe needs in a scratch folder outside the task folder.
+  Put only the scripts of a probe and their outputs in
+  `probes-{{persona.name}}/`.
+
   {{include "fragments/process-notes.md"}}
 
   Your output file for process notes is `verdict-<n>-{{persona.name}}.md`, after the

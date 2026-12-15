@@ -1,4 +1,9 @@
 ## File writes
 
-Trial, register row `I-77`. Write a file with the `Write` or `Edit` tool.
-Never write a file with a heredoc in a Bash command.
+Trial, register row `I-77`. Write a file with the `Write` or `Edit`
+tool. Never write a file with a heredoc or with `sed -i` in a Bash
+command. For one change in many places, write a script with `Write`
+in your scratchpad, then run it as one Bash command. The script
+replaces exact old text, and exits with an error when an old text is
+missing. Name the script in your report. A file in a scratch copy of
+the repository follows the same rule.
