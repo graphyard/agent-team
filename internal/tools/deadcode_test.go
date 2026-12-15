@@ -58,16 +58,91 @@ func runDeadcodeCheck(t *testing.T, dir string, args ...string) deadcodeResult {
 func requireDeadcodeBinary(t *testing.T) string {
 	t.Helper()
 
-	_, err := os.Stat(deadcodeBinary)
+	return requireBinary(t, deadcodeBinary)
+}
+
+// requireBinary returns the absolute path of the binary at path, which make
+// tools builds. If it is missing, the test fails when CI is set, and skips
+// otherwise: CI must never skip a test silently.
+func requireBinary(t *testing.T, path string) string {
+	t.Helper()
+
+	_, err := os.Stat(path) //nolint:gosec // The test names each path.
 	if err != nil {
 		if os.Getenv("CI") != "" {
-			t.Fatalf("deadcode binary missing in CI: %v", err)
+			t.Fatalf("binary missing in CI: %v", err)
 		}
 
 		t.Skip("run 'make tools' first")
 	}
 
-	return absPath(t, deadcodeBinary)
+	return absPath(t, path)
+}
+
+// Variables that tell TestRequireBinaryChild to run requireBinary.
+const (
+	childPathVar = "AGENT_TEAM_REQUIRE_BINARY_PATH"
+	childRunVar  = "AGENT_TEAM_REQUIRE_BINARY_CHILD"
+)
+
+// TestRequireBinaryChild is run again by TestRequireBinary, in a child
+// process, with a path to check. It does nothing in a normal run. The tools
+// module cannot use internal/testutil.RunChild, because it does not require
+// the root module.
+func TestRequireBinaryChild(t *testing.T) {
+	if os.Getenv(childRunVar) == "" {
+		t.Skip("run by TestRequireBinary")
+	}
+
+	t.Parallel()
+	requireBinary(t, os.Getenv(childPathVar))
+}
+
+// TestRequireBinary checks the skip of requireBinary: a missing binary fails
+// the test when CI is set, and skips it when CI is not set, and a binary that
+// exists passes in both.
+func TestRequireBinary(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		path     string
+		ci       bool
+		wantFail bool
+		want     string
+	}{
+		{"missing in CI", "/no/such/binary", true, true, "binary missing in CI"},
+		{"missing outside CI", "/no/such/binary", false, false, "--- SKIP: TestRequireBinaryChild"},
+		{"present in CI", os.Args[0], true, false, "--- PASS: TestRequireBinaryChild"},
+	}
+	compared := countCases(t, 3)
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+
+			args := []string{"-test.run=^TestRequireBinaryChild$", "-test.v"}
+			//nolint:gosec // The test binary runs itself.
+			cmd := exec.CommandContext(t.Context(), os.Args[0], args...)
+
+			cmd.Env = slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "CI=") })
+			cmd.Env = append(cmd.Env, childRunVar+"=1", childPathVar+"="+tt.path)
+
+			if tt.ci {
+				cmd.Env = append(cmd.Env, "CI=1")
+			}
+
+			out, err := cmd.CombinedOutput()
+			if failed := err != nil; failed != tt.wantFail {
+				t.Errorf("failed = %v, want %v; output: %s", failed, tt.wantFail, out)
+			}
+
+			if !strings.Contains(string(out), tt.want) {
+				t.Errorf("output has no %q: %s", tt.want, out)
+			}
+		})
+	}
 }
 
 // deadcodeCase is one fixture module for TestDeadcodeCheck.
