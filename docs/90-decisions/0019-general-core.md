@@ -14,11 +14,12 @@ core library serves any project.
 - A persona, fragment, capability or team of the core names a project
   concept only as an example, or through a variable that the project sets
   (`{{repo.path}}`, `{{team.work_dir}}`). It names no path, tool, command or
-  convention of one project. The text of one project stays in its project
-  layer. [Section 7.8 of the configuration generator design](../20-config-generator.md#78-general-core)
+  convention of one project. The text of one project stays in the project: a
+  patch in `.agent-team/`, or nothing new when the rules of the repository
+  already state it. [Section 7.8 of the configuration generator design](../20-config-generator.md#78-general-core)
   has the rule.
 - A backport splits a rule into its general part, which moves to the core,
-  and its project part, which stays a project patch. Section 8.2 of the
+  and its project part, which stays in the project. Section 8.2 of the
   [process feedback design](../80-development/50-process-feedback.md#82-backports)
   has the step and the record of a partial backport.
 - The review rubric ranks a project-specific statement in the core as a
