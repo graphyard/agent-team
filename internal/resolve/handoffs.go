@@ -36,10 +36,18 @@ report. Each member sends you the path of its ` + outputKinds + ` by
 message.
 `
 
+// ReplyByName is the sentence that tells a member how to address a reply. A
+// received message shows its sender as a uds: address, and the send-message
+// hook denies a call to such an address. The section Hand-offs of each member
+// with recipients holds the sentence, and the reason of the hook for a uds:
+// address starts with it.
+const ReplyByName = "Reply to a member by its session name, never by the `uds:` address that a message shows."
+
 // sendHandoffs ends the section Hand-offs of each member of a team with
 // messages that has recipients.
 const sendHandoffs = "`SendMessage` is a deferred tool: load it with the tool search\n" +
 	"(`select:SendMessage`) before your first message.\n" +
+	ReplyByName + "\n" +
 	"Do not send a refused message by another path, such as `hc send`.\n" +
 	"Report the refusal.\n"
 

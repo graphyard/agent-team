@@ -22,9 +22,10 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0011 | agent-team writes `.agent-team/.gitignore` | [ADR 0011](0011-generated-gitignore.md) | Accepted |
 | 0012 | Review and verdict files by member | [ADR 0012](0012-review-files-by-member.md) | Accepted; amended by [ADR 0015](0015-brief-file-per-fix-round.md), [ADR 0018](0018-review-rules-in-core.md) |
 | 0013 | The lead runs plain git | [ADR 0013](0013-lead-runs-plain-git.md) | Accepted |
-| 0014 | Messages between members | [ADR 0014](0014-member-messages.md) | Accepted; amended by [ADR 0018](0018-review-rules-in-core.md) |
+| 0014 | Messages between members | [ADR 0014](0014-member-messages.md) | Accepted; amended by [ADR 0018](0018-review-rules-in-core.md), [ADR 0020](0020-replies-and-general-core.md) |
 | 0015 | A brief file for each fix round | [ADR 0015](0015-brief-file-per-fix-round.md) | Accepted |
 | 0016 | Extra folders in the settings of the member | [ADR 0016](0016-extra-folders-in-settings.md) | Accepted |
 | 0017 | Add and remove entries of a persona tool list | [ADR 0017](0017-additive-tool-lists.md) | Accepted |
 | 0018 | Review rules and orphan checks in the core | [ADR 0018](0018-review-rules-in-core.md) | Accepted; amended by [ADR 0019](0019-general-core.md) |
 | 0019 | The core library is general | [ADR 0019](0019-general-core.md) | Accepted |
+| 0020 | Replies by session name, and the General core checks | [ADR 0020](0020-replies-and-general-core.md) | Accepted |

@@ -116,6 +116,28 @@ Checked live on 2026-12-13 with Claude Code 2.1.345 (steps 2 and 3) and
 - `SendMessage` is a deferred tool. The model loads its schema with
   `ToolSearch` before the first call.
 
+Seen in the member transcripts of the second dogfood run, on 2026-12-15:
+
+- A received message shows its sender as `uds:<socket path>`. The
+  adversarial reviewer replied twice to such an address.
+- The input of the model was `{to:
+  'uds:/run/user/1000/cc-socks/3133398.sock', message, summary}`. The
+  transcript also has a second form of the same input: `type: 'message'`,
+  `recipient: 'uds:/run/user/1000/cc-socks/3133398.sock'`,
+  `recipient_kind: 'session'` and `content`.
+- The transcript does not show which form reaches the `PreToolUse` hook. In
+  both forms, `to` or `recipient` starts with `uds:`.
+- The hook denied both calls with the reason
+  `default-adversarial-reviewer-df2147 can send messages only to
+  default-lead-df2147`, which did not say why.
+
+The transcripts are `c6044576-1b81-4db0-a4cb-31e43beec22c.jsonl` (at
+2026-12-15T14:59:59Z, tool use `toolu_0188Eabarh9fiphFXkVR4LA3`) and
+`78c0cb0e-9539-478a-bda4-79ee516dbab5.jsonl` (at 17:44:43Z, tool use
+`toolu_019CZCoNPs5Pk3ZzzjK9zyTe`), in
+`~/.claude-personal/projects/-home-david-waltermire-git-graphyard-agent-team-dogfood/`.
+The owner read them.
+
 Checked live on 2026-12-13 with Claude Code 2.1.346 and git 2.53.0, with
 `claude -p`, for the permission rules of the members:
 
@@ -267,6 +289,14 @@ For each member with recipients, the build writes:
   `default-developer-3fa2c1 can send messages only to default-lead-3fa2c1`.
   Input that it cannot read, a missing key, or a recipient that is not a
   string, gives `deny`. It always exits 0.
+- A `uds:` address: the hook denies each call whose `to` or `recipient` is
+  a string that starts with `uds:`, after leading white space and in any
+  case, also when the list of the hook holds that string. The reason is
+  "Reply to a member by its session name, never by the `uds:` address that
+  a message shows.", then the text above. So a member that is not the hub
+  sees the one session to use, and the hub sees its list. The hook cannot
+  map a socket path to a member
+  ([ADR 0020](90-decisions/0020-replies-and-general-core.md)).
 - In `claude/settings.json`: a `hooks.PreToolUse` entry with the matcher
   `SendMessage` and the command `python3 -I '<absolute path of the
   script>' || exit 2`, and `crossSessionInbound: "accept"`. Claude Code
@@ -406,10 +436,14 @@ The section of each other member says:
 - when the report, review or verdict is written, send the hub one message with its
   path, and send no other message unless the brief says so.
 
-For each member with recipients, the section also says: `SendMessage` is
-a deferred tool, so load it with the tool search (`select:SendMessage`)
-before the first message (section 4); and a message that the hook refuses
-is not sent by another path, such as `hc send`; report the refusal.
+For each member with recipients, the section also says:
+
+- `SendMessage` is a deferred tool, so load it with the tool search
+  (`select:SendMessage`) before the first message (section 4).
+- Reply to a member by its session name, never by the `uds:` address that a
+  message shows.
+- Do not send a message that the hook refuses by another path, such as
+  `hc send`. Report the refusal.
 
 A hub without other members has no recipients and keeps `SendMessage`
 denied (section 7). Its section gives its session name and says that the

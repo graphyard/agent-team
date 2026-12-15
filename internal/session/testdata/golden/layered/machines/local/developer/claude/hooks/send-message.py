@@ -4,20 +4,30 @@ import sys
 
 RECIPIENTS = ["default-lead-dd56de"]
 REASON = "default-developer-dd56de can send messages only to default-lead-dd56de"
+UDS_REASON = "Reply to a member by its session name, never by the `uds:` address that a message shows. default-developer-dd56de can send messages only to default-lead-dd56de"
 
 
-def allowed():
+def uds_address(value):
+    return isinstance(value, str) and value.lstrip().lower().startswith("uds:")
+
+
+def refusal():
+    """Return None to allow the call, else the reason to deny it."""
     try:
         tool_input = json.load(sys.stdin)["tool_input"]
-        if tool_input["type"] != "message" or tool_input["recipient_kind"] != "name":
-            return False
-        to, recipient = tool_input["to"], tool_input["recipient"]
-        return isinstance(to, str) and to == recipient and to in RECIPIENTS
+        if uds_address(tool_input.get("to")) or uds_address(tool_input.get("recipient")):
+            return UDS_REASON
+        if tool_input["type"] == "message" and tool_input["recipient_kind"] == "name":
+            to, recipient = tool_input["to"], tool_input["recipient"]
+            if isinstance(to, str) and to == recipient and to in RECIPIENTS:
+                return None
     except Exception:
-        return False
+        pass
+    return REASON
 
 
-decision = {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": REASON}
-if allowed():
-    decision = {"hookEventName": "PreToolUse", "permissionDecision": "allow"}
+decision = {"hookEventName": "PreToolUse", "permissionDecision": "allow"}
+reason = refusal()
+if reason is not None:
+    decision = {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}
 print(json.dumps({"hookSpecificOutput": decision}))

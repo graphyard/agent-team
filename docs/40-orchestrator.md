@@ -1016,20 +1016,20 @@ of the [research note](10-research/20-orchestrator-facts.md).
 
 ## 8. ADRs that the steps need
 
-0018 is the next free number. The numbers follow the order of the steps.
+0021 is the next free number. The numbers follow the order of the steps.
 
 | ADR | Decision | Step | Changes |
 |---|---|---|---|
-| 0018 | The commands `start`, `stop` and `hc`; the environment rule; a core for each build; the start record. | S2a1 | — |
-| 0019 | The commands `task archive`, `task clean` and `land`. | S2a2 | amends [ADR 0010](90-decisions/0010-team-workflow.md) (cleanup) and [ADR 0013](90-decisions/0013-lead-runs-plain-git.md) (the landing push) |
-| 0020 | The commands `watch`, `restart`, `status` and `read`, `stop` of one member, `start --check`; a fresh context is a new process; the trust answer for `trust_paths` only; the worktree start. | S2b | amends ADR 0010 (where a member starts), if the worktree start ships |
-| 0021 | Rename `lead` to `development-lead`; `AskUserQuestion` is a known tool. | S2c1 | amends ADR 0010 and ADR 0013 (the name) |
-| 0022 | The orchestrator member: the user channel, `AskUserQuestion` for it alone, the members as its children, the writers of `status.md` and `log.md`, `task check`. | S2c2 | amends ADR 0010 |
-| 0023 | The hand-off file and the project commit in `manifest.json`. | S2d | — |
-| 0024 | Members without the team core; the refusals of `start`. | S2f | — |
-| 0025 | Generated hooks fail closed and log their refusals. | S2g | — |
-| 0026 | Guards for the plain form. | S2g | — |
-| 0027 | Spaces in the herdr app. | S2h | — |
+| 0021 | The commands `start`, `stop` and `hc`; the environment rule; a core for each build; the start record. | S2a1 | — |
+| 0022 | The commands `task archive`, `task clean` and `land`. | S2a2 | amends [ADR 0010](90-decisions/0010-team-workflow.md) (cleanup) and [ADR 0013](90-decisions/0013-lead-runs-plain-git.md) (the landing push) |
+| 0023 | The commands `watch`, `restart`, `status` and `read`, `stop` of one member, `start --check`; a fresh context is a new process; the trust answer for `trust_paths` only; the worktree start. | S2b | amends ADR 0010 (where a member starts), if the worktree start ships |
+| 0024 | Rename `lead` to `development-lead`; `AskUserQuestion` is a known tool. | S2c1 | amends ADR 0010 and ADR 0013 (the name) |
+| 0025 | The orchestrator member: the user channel, `AskUserQuestion` for it alone, the members as its children, the writers of `status.md` and `log.md`, `task check`. | S2c2 | amends ADR 0010 |
+| 0026 | The hand-off file and the project commit in `manifest.json`. | S2d | — |
+| 0027 | Members without the team core; the refusals of `start`. | S2f | — |
+| 0028 | Generated hooks fail closed and log their refusals. | S2g | — |
+| 0029 | Guards for the plain form. | S2g | — |
+| 0030 | Spaces in the herdr app. | S2h | — |
 
 S2c3 changes prompt text within R1, R2 and R6 to R8, and needs no ADR. The
 improve phase gets its ADR at its backport (section 7.9).
@@ -1088,10 +1088,10 @@ When the owner accepts the plan, these pages change with it:
 
 | Decision of 2026-12-15 | Home |
 |---|---|
-| Question 1: no broker process; the inherited path is cut | ADR 0024; the roadmap row of S2 |
+| Question 1: no broker process; the inherited path is cut | ADR 0027; the roadmap row of S2 |
 | Question 2: the improve step runs in the team that ends | the process feedback design (sections 6 and 11), at the backport of the improve phase (section 7.9); R33 (section 9.2) |
 | Question 3: the triage table and the "not ranked" rule | the process feedback design (section 8) |
-| Question 4, and answers 2 and 4 to the review: the worktree start | ADR 0020 |
+| Question 4, and answers 2 and 4 to the review: the worktree start | ADR 0023 |
 | Question 5: the push to GitHub stays with the owner, then a hook of the dogfood origin after two runs with the orchestrator that land with no defect | the process feedback design (section 4, the project layer of this repository); the backlog row "Push main to GitHub from a hook of the dogfood origin" |
 | Question 6: opus for both coordinators, and a token measure | the model table of R25; the run record template (process feedback design, section 7.1) |
 | Question 7, and answer 1 to the review: scope and order | the roadmap |
