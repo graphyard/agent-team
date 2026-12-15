@@ -624,7 +624,7 @@ are project trials, not core rules.
   round 5 note 1 fed a script on stdin and wrote no file.
 - **`I-98` (started, C3).** Used. The developer ran `agent-team lock` and
   committed the lock file with each change under `library/` (first report
-  check 5 and ruling, `report-developer.md:92`, `:107`; Fix round 1
+  check 5 and ruling, `report-developer.md:107`, `:186`; Fix round 1
   ruling, `:160`; Fix round 2, `:186`), and quoted `agent-team validate`:
   `ok core:teams/default`. No `validate` failure for the lock, against one
   in run 2. The brief Limits said "Do not change `.agent-team/`", so the
@@ -737,7 +737,7 @@ text was in the build and the task used it.
 | I-95 | `personas/claude-auto.yaml`, `personas/developer-done.yaml` | yes | Only the developer ran `/simplify`. Each member note says that no refused tool stopped it. | none | 2 |
 | I-96 | `personas/lead-trial.yaml` rule 20 | yes | `log.md:243-250`: "`git push origin HEAD:main` ran the pre-push checks ... `pre-push: exit 0` ... `e7f4499..efcf682  HEAD -> main`", from the task worktree. | none | 2 |
 | I-97 | backlog row "Templates for the task files of the team workflow", part (b) | not in the build | A backlog row. The task moved no rule between members, and no finding is a contract split across two personas. | "Templates for the task files of the team workflow", part (b) | 0 |
-| I-98 | `personas/developer-done.yaml` check 5 | yes | "`agent-team lock` run; `agent-team validate`: `ok core:teams/default`" (`report-developer.md:92`); the lock committed with each `library/` change. | none | 1 |
+| I-98 | `personas/developer-done.yaml` check 5 | yes | "`agent-team lock` run; `agent-team validate`: `ok core:teams/default`" (`report-developer.md:186`); the lock committed with each `library/` change. | none | 1 |
 
 For each row with at least two runs that count:
 
