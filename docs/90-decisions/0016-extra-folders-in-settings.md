@@ -43,8 +43,14 @@ folder, on 2026-12-13 and 2026-12-14:
   `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` its `CLAUDE.md`.
   `additionalDirectories` loads none of them. Its `CLAUDE.md` does not load
   also with the variable.
-- Claude Code does not load a `CLAUDE.md` of a folder below the system
-  temporary folder. A probe of `CLAUDE.md` must run outside `/tmp`.
+- A `CLAUDE.md` in a subfolder of the folder did not load with either
+  form, also after a `Read` of a file next to it (print run).
+- A member can `cd` into a folder of `additionalDirectories` in Bash.
+  Without the folder in the settings, Claude Code refuses the `cd`.
+- In the first probe folder, below `/tmp/claude-1000/`, Claude Code loaded
+  no `CLAUDE.md`, also not the one of the start folder. The same files
+  loaded from a folder below `~/.cache`. The cause is not known, so the
+  probes of `CLAUDE.md` ran below `~/.cache`.
 
 ## Rejected alternatives
 
@@ -57,7 +63,8 @@ folder, on 2026-12-13 and 2026-12-14:
   still asks the prompt.
 - **Both forms for the same folder.** The prompt still comes.
 - **Pre-accept the folder in the trust list of the user.** agent-team does
-  not change the Claude config of the user (ADR 0001).
+  not change the Claude config of the user (an anti-goal of the
+  [configuration generator design](../20-config-generator.md)).
 
 ## Rationale
 
@@ -65,14 +72,15 @@ The members start with no dialog, so a team starts without the user, and
 an orchestrator can send the first task. The extra folders give file
 access only: a member that can write in the work root, such as the lead,
 cannot add a `CLAUDE.md`, a skill, a command or an agent that the other
-members then load. The cost is the `CLAUDE.md` of an extra folder: it no
-longer loads. The build puts no `CLAUDE.md` in the work root, and the
+members then load. The cost: the `CLAUDE.md`, skills, commands and agents
+of an extra folder no longer load. The owner accepted this. The build puts no `CLAUDE.md` in the work root, and the
 `CLAUDE.md` deny rules of the lead (ADR 0010) stay, so a change of this
 decision does not open that path again.
 
 ## Related
 
 - [ADR 0001](0001-claude-isolation-for-team-members.md)
+- [ADR 0002](0002-core-tools.md)
 - [ADR 0010](0010-team-workflow.md)
 - [Configuration generator, section 9.1](../20-config-generator.md)
 - [Team workflow, sections 5 and 7](../30-team-workflow.md)

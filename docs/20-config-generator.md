@@ -811,7 +811,7 @@ does not run (git 2.38 or later; older git ignores the key). It sets
 `GIT_CONFIG_PARAMETERS` (the variable of `git -c`) to empty, because a
 value there wins over `GIT_CONFIG_COUNT`. A `GIT_CONFIG_COUNT` of the
 user is replaced, not extended: its entries do not reach the members.
-The persona `env` cannot change these seven variables, and a capability `env` that sets
+The persona `env` cannot change these six variables, and a capability `env` that sets
 one of them fails the build. The build does not
 try to detect settings managed by your organization, because it cannot
 override them. The integration test checks the effective permission mode,

@@ -166,11 +166,11 @@ func TestEmptyAddDirsGiveNoKey(t *testing.T) {
 
 // TestAddDirsKeepOrderAndRepeats checks that additionalDirectories holds
 // the add_dirs folders as the persona gives them: not sorted, and with
-// repeats kept.
+// repeats kept, also next to each other.
 func TestAddDirsKeepOrderAndRepeats(t *testing.T) {
 	t.Parallel()
 	m := full()
-	m.Persona[keyDirs] = []any{"/b", "/a", "/b"}
+	m.Persona[keyDirs] = []any{"/b", "/b", "/a"}
 	out, err := claude.Map(m, claude.Paths{SessionDir: sessionDir, MemberDir: dir})
 	if err != nil {
 		t.Fatal(err)
@@ -186,7 +186,7 @@ func TestAddDirsKeepOrderAndRepeats(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, ok := perms["additionalDirectories"].([]any)
-	if want := []any{"/b", "/a", "/b"}; !ok || !slices.Equal(got, want) {
+	if want := []any{"/b", "/b", "/a"}; !ok || !slices.Equal(got, want) {
 		t.Errorf("additionalDirectories = %v, want %v", got, want)
 	}
 }

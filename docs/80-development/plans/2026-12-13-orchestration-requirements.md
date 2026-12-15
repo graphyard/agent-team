@@ -360,7 +360,7 @@ so a list of bad forms always misses one.
 A new command should check what a team run needs and say how to fix each
 gap: `claude` and `hc` on `PATH`, git 2.38 or later, `python3`, a codegraph
 index when a member uses codegraph, the characters of the data folder, and
-the trust of the work folder.
+the trust of the project folder.
 
 - **Why:** most gaps from the fresh-clone run are checks that a command can
   make.
