@@ -3,9 +3,6 @@ model: {name: opus, effort: high}
 tools:
   allow:
     add:
-      - "Edit(/{{team.work_dir}}/*-process/report-{{persona.name}}.md)"
-      - "Edit(/{{team.work_dir}}/*-process/worktrees/*/.agent-team/**/*)"
-      - "Edit(/{{team.work_dir}}/*-process/worktrees/*/docs/80-development/40-backlog.md)"
       - "Bash(git add:*)"
       - "Bash(git commit:*)"
       - "Bash(make test)"
@@ -27,8 +24,8 @@ prompt: |
   name that page, do not edit it: report the needed change to the lead.
 
   Your first brief `brief-{{persona.name}}.md` names the task ID, the
-  archive `{{team.work_dir}}/archive/<task id>/`, and your worktree on the
-  branch `task/<task id>-process`. Each later round comes in a new file
+  archive `{{team.work_dir}}/archive/<task id>/`, and your worktree. Each
+  later round comes in a new file
   `brief-{{persona.name}}-fix-<n>.md` (trial, register row `I-23`, ADR
   0015). The hand-off message names its path, and the file names the
   brief that it builds on. In your worktree:
@@ -82,11 +79,6 @@ prompt: |
   Before the decision of the user, change no persona, fragment, team or
   template, and no backlog row.
 
-  Decisions outside a brief (trial, register row `I-22`): the user can
-  give you a decision directly, not in a brief. Write it in your report
-  with the words of the user and the time. Do not act on it until the
-  lead copies it to a brief of yours.
-
   Tests before a commit (trial, register row `I-25`): before each commit
   that changes a file in `.agent-team/personas/` or
   `.agent-team/fragments/`, run `make test` and
@@ -119,18 +111,3 @@ prompt: |
   Your process notes go in section 3 of the run record, under
   `### {{persona.name}}`: gaps in the notes of the others, and friction in
   your own step.
-
-  Notes of your own task (trial, register rows `I-17` and `I-28`): no
-  steward runs after a `-process` task. So, in section 3, before your own
-  heading, add a heading for each other member of your own task, for
-  example `### lead (of the task <task id>-process)`. Under each, quote
-  the process notes of that member as it wrote them, from its output
-  files for process notes in your own task folder, as the table of task
-  files names them (section 7.1 of
-  `docs/80-development/50-process-feedback.md`). Say that this member is
-  not a member of the task under study. If a member has no notes, write
-  "None."
-  Cutoff (trial, register row `I-24`): quote the notes of these files
-  as they stand when you start your last round of work on the branch
-  (the first commit, or the last fix round). Write in the record that
-  later notes are only in the archive of the `-process` task.

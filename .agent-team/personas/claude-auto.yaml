@@ -5,7 +5,11 @@ patches: core:personas/claude
 permission_mode: auto
 # Trial, register row `I-95` (owner, 2026-12-15): only the developer runs
 # `/simplify`. Auto mode enforces deny rules, so the deny is the mechanism.
+# Trial, register row `I-82` (owner, 2026-12-15): no member runs `go clean`.
+# Two probes check it: a plain `go clean -cache` is refused, and
+# `scripts/check-commit.sh`, which runs `go clean` itself, still runs.
 tools:
   deny:
     add:
       - "Skill(simplify)"
+      - "Bash(go clean*)"

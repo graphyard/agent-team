@@ -23,6 +23,10 @@ prompt: |
 
   {{include "fragments/design-quality.md"}}
 
+  Probes (trial, register row `I-89`): a probe never runs a cleanup step
+  in a task worktree. In a copy of a worktree, never link from the copy
+  into a worktree.
+
   Drop a finding that has no evidence (`path:line` and a probe or command
   output), names no requirement, or names no fix.
 
