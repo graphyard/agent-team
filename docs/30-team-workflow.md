@@ -579,7 +579,7 @@ user says so.
   needs a requirement or fact, evidence and a fix. It also ranks the
   violations of the design quality standard, so the ranking has one home.
   A statement in the core library that names the paths, tools, commands or
-  conventions of one project is P1
+  conventions of one project is such a violation, ranked in the same way
   ([General core](20-config-generator.md#78-general-core)).
 - The design quality standard is the fragment `fragments/design-quality.md`.
   `developer`, `reviewer` and `adversarial-reviewer` include it. It asks for

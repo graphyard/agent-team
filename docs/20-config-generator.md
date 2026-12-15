@@ -642,22 +642,26 @@ example: the path of a docs page, a folder of the code, a make target, a
 linter, a coverage file, the ID of a trial rule, or the name of a
 repository.
 
-The text of one project goes in its project layer (`.agent-team/`, section
-7.2): a patch of a core persona, a project fragment or a project persona. A
-rule that has a general part and a project part is split. The general part
-is core text, and the project part stays in the project layer
+The text of one project stays in the project. It goes in its project layer
+(`.agent-team/`, section 7.2) as a patch of a core persona, a project
+fragment or a project persona, or needs nothing new when the rules of the
+repository (for example `CLAUDE.md`) already state it. A rule that has a
+general part and a project part is split. The general part is core text, and
+the project part stays in the project
 ([backports](80-development/50-process-feedback.md#82-backports)).
 
 Three checks keep the core general:
 
 - The rubric that the reviewers share ranks a project-specific statement in
-  the core P1 (`fragments/review-rubric.md`).
+  the core as a violation of the design quality standard: P1 when the change
+  adds it, P2 when it was there before (`fragments/review-rubric.md`).
 - The design quality standard has a "General core" check for the author of
   the change (`fragments/design-quality.md`).
 - The test `TestCoreLibraryIsGeneral` of `internal/resolve` reads each file
   that the core library ships (YAML, Markdown and the patch of
   TokenEconomizer) and fails when one holds a term of its deny list: the
-  paths, tools and conventions of this repository. An entry of the allow
+  paths, tools and conventions of this repository, also the conventions that
+  a core rule may give only as an example ("the ADRs"). An entry of the allow
   list (file, term and reason) lets one file hold one term. The test fails
   for an entry that matches nothing and for an entry with no reason. The
   test finds only the terms of its list, so the review checks stay.
