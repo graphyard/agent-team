@@ -132,6 +132,20 @@ partial review, does not count for the tip. So that the lead can apply the
 rule, each review round states its scope next to the commit id: the whole
 task branch, or which commits or finding IDs.
 
+The owner decided on 2026-12-15 that the review rules of the first dogfood
+runs move into the core library
+([ADR 0018](90-decisions/0018-review-rules-in-core.md)):
+
+- The default team has a member on the `adversarial-reviewer` persona. Before
+  it lands a task, the lead briefs that member for a verdict on the whole
+  task branch at the tip, and it lands only after the verdict `merge`
+  (section 7). A team that has no such member has the review as its only
+  gate.
+- The core `reviewer` runs on opus with high effort, like the lead.
+- Both reviewers rank their findings with one rubric (P0 to P3), and the
+  `developer`, the `reviewer` and the adversarial reviewer share one design
+  quality standard (section 7).
+
 ## 4. The home project
 
 A team run has one home project: the project where the team is built and
@@ -188,6 +202,8 @@ Each task has a folder in the work root:
   brief-<member>.md     # the lead: goal, acceptance criteria, limits, worktrees
   report-<member>.md    # the member: result, evidence, open questions
   review-<member>.md    # a reviewer: findings, verdict, the commits reviewed
+  verdict-<n>-<member>.md  # the adversarial reviewer: one file for each merge verdict
+  probes-<member>/      # the adversarial reviewer: its probe scripts and their output
   log.md                # the lead: decisions, status, the order of landing
   worktrees/
     <repo name>/        # git worktree of the repo, on the branch task/<task id>
@@ -202,7 +218,12 @@ Each task has a folder in the work root:
   brief names.
 - A file that one member writes has its member name, so that two members on
   one persona do not share a file
-  ([ADR 0012](90-decisions/0012-review-files-by-member.md)).
+  ([ADR 0012](90-decisions/0012-review-files-by-member.md)). The
+  adversarial reviewer writes its probes in `probes-<member>/` of the task
+  folder, never in a worktree. Cleanup (section 6.2) removes only files and
+  empty folders, so a `probes-<member>/` folder stops its `rmdir`. The lead
+  then reports it and asks the user, as step 5 says for any file that is
+  left.
 
 ## 6. Fragments
 
@@ -215,7 +236,8 @@ provider-neutral.
   folder;
 - where the main checkout of the home project is (`{{repo.path}}`);
 - to read its brief, and to write its report as `report-<member>.md` in the
-  same folder;
+  same folder (a reviewer writes `review-<member>.md` instead, and the
+  adversarial reviewer `verdict-<n>-<member>.md`);
 - that rules 2 and 9 of the operating rules mean this task folder when they
   say "the task folder";
 - that no member writes a `CLAUDE.md` or `CLAUDE.local.md` in the work
@@ -469,9 +491,16 @@ user says so.
   4. Report to the user, and land the work only when the user asks. First
      check that a review of the whole task branch names the commit of
      `git rev-parse task/<task id>` in the main checkout as reviewed, and that no
-     review has an open defect; if not, send a new review brief. Then
-     push `task/<task id>` to `<default branch>` of the remote (section 6).
-     Do not merge or fast-forward in the main checkout.
+     review has an open defect; if not, send a new review brief. If the
+     team has a member on the `adversarial-reviewer` persona, also send it a
+     brief for a verdict on the whole task branch at that commit: the
+     worktree, the commits, the design pages, the plan, the ADRs, the
+     decisions of the owner and the verdict number, and no review, `log.md`
+     or conclusion of the lead. The lead lands only after a verdict `merge`
+     that names the commit, and briefs the fixes and a new verdict after
+     `no merge`. A team without such a member has the review as its only
+     gate. Then push `task/<task id>` to `<default branch>` of the remote
+     (section 6). Do not merge or fast-forward in the main checkout.
   5. Clean up the task (section 6.2).
 
   The prompt also says: do not write code, do not accept an edit
@@ -488,7 +517,54 @@ user says so.
   which can hold injected text, so it must not change a brief, a report
   or `log.md` without a question. Its other rules are those of `claude`.
   Neither `lead` nor `reviewer` lists a bare `Write`, because it has no
-  path limit.
+  path limit. It runs on opus with high effort (owner decision of
+  2026-12-15). Its prompt gives the review rounds: each round is a section
+  `## Round <n>` of its review file, with the full commit id of the tip and
+  the scope of the round. A finding has the ID `R<round>-<number>`. From
+  round 2, the brief lists the open IDs, and the reviewer reports on the
+  changed code only the P0 and P1 findings that a fix caused.
+- `adversarial-reviewer` gives the merge verdict of a task. It runs on opus
+  with high effort. It adds two `Edit` rules,
+  `Edit(/{{team.work_dir}}/*/verdict-*-{{persona.name}}.md)` for its
+  verdicts and `Edit(/{{team.work_dir}}/*/probes-{{persona.name}}/**/*)` for
+  its probes, and no more. Its other rules are those of `claude`. It starts
+  fresh for each verdict and does not read a review, `findings.md`, `log.md`
+  or an earlier verdict. Its prompt gives this method:
+  1. List the requirements from the design, the plan, the ADRs and the
+     owner decisions (`Q1`, `Q2`, ...), each with its source.
+  2. Find the facts from the code, by reading, running and probing, without
+     the requirements list (`F1`, `F2`, ...), each with its evidence.
+  3. Compare: each requirement that no fact meets, and each fact that no
+     requirement explains.
+  4. Judge, write the findings, and write the verdict `merge` or
+     `no merge`.
+
+  Step 2 has an attack checklist for each kind of work: code, tests,
+  designs and docs. The prompt limits the verdict to five P2 findings, and
+  groups the P2 findings of one cause. It confirms or refutes each
+  suspicion with a probe, a test or a read of the source, and lists what it
+  could not check under "Not checked", with the probe that would settle it.
+  It does not write `merge` after a read alone: at least one probe or test
+  that it ran against the changed behavior, with its output, must stand
+  behind a `merge`. The verdict file `verdict-<n>-<member>.md` has the
+  sections Requirements, Facts, Comparison, Findings, Owner questions,
+  Checked, Not checked and Verdict, and names the full commit id and the
+  scope. It writes no `report-<member>.md`, puts its probes in
+  `probes-<member>/` of the task folder and not in a worktree, changes no
+  file in a worktree, and does not commit.
+- The rubric that `reviewer` and `adversarial-reviewer` share is the
+  fragment `fragments/review-rubric.md`. It ranks a finding by its result:
+  P0 blocker, P1 must fix, P2 follow-up (with a proposed backlog row), P3
+  nit (not reported). Only P0 and P1 stop the merge. A gap in test code is
+  P2 when the probes show that the product code is correct, and P1 only
+  when a probe shows a product defect that the gap lets through. A finding
+  needs a requirement, evidence and a fix. It also ranks the violations of
+  the design quality standard, so the ranking has one home.
+- The design quality standard is the fragment `fragments/design-quality.md`.
+  `developer`, `reviewer` and `adversarial-reviewer` include it. It asks for
+  one home for each rule, no conflicts, cohesive and not disjoint code, only
+  the complexity that the requirements need, aligned and cohesive docs, no
+  orphans and no filler.
 - `developer` removes `Agent` from the deny list of `claude`, adds
   `Skill(simplify)`, and adds two `Edit` rules:
   `Edit(/{{team.work_dir}}/*/report-{{persona.name}}.md)` for its report
@@ -503,7 +579,8 @@ user says so.
   example a shell start file. It does not allow a bare `Edit` or `Write`,
   because these reach each file of the user with no question (owner
   decisions of 2026-12-12). An `Edit` rule also covers `Write`. It gets the git,
-  message and skill rules above.
+  message and skill rules above. Its prompt includes the coding workflow and
+  the design quality standard.
 - The deny rules `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
   `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)` keep the lead from
   writing these files in a task folder: the allow rule `*/*.md` matches

@@ -43,18 +43,28 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 				keyDeny:  anys(claudeDeny()[1:]...), // developer removes Agent
 			},
 			claudeOf(t, f, developer, "default") + "\n\n" + developerText + "\n\n" +
-				fragment(t, codingFragment) + "\n",
+				fragment(t, codingFragment) + "\n\n" + fragment(t, qualityFragment) + "\n",
 		},
 		{
-			reviewer, "core:personas/reviewer", model("sonnet", "medium"),
+			reviewer, "core:personas/reviewer", model("opus", "high"),
 			map[string]any{
 				keyAllow: anys(append(claudeAllow(), reviewRule(team))...),
 				keyDeny:  anys(claudeDeny()...),
 			},
-			claudeOf(t, f, reviewer, "default") + "\n\n" + asMember(personaText(t, reviewPersona), reviewer) + "\n",
+			claudeOf(t, f, reviewer, "default") + "\n\n" +
+				withFragments(t, asMember(personaText(t, reviewPersona), reviewer)) + "\n",
+		},
+		{
+			adversarial, "core:personas/adversarial-reviewer", model("opus", "high"),
+			map[string]any{
+				keyAllow: anys(append(claudeAllow(), verdictRules(team)...)...),
+				keyDeny:  anys(claudeDeny()...),
+			},
+			claudeOf(t, f, adversarial, "default") + "\n\n" +
+				withFragments(t, asMember(personaText(t, adversarialPersona), adversarial)) + "\n",
 		},
 	}
-	compared := countCases(t, 3)
+	compared := countCases(t, 4)
 	for _, tt := range tests {
 		t.Run(tt.member, func(t *testing.T) {
 			t.Parallel()
@@ -112,6 +122,13 @@ func claudeLocalRule(team *resolve.Team) string {
 // of team: the review file of the member reviewer in each task folder.
 func reviewRule(team *resolve.Team) string {
 	return "Edit(/" + team.WorkRoot + "/*/" + asMember(reviewFile, reviewer) + ")"
+}
+
+// verdictRules returns the allow rules that the core adversarial reviewer
+// adds for the work root of team: its verdict files and its probes folder.
+func verdictRules(team *resolve.Team) []string {
+	root := "Edit(/" + team.WorkRoot + "/*/"
+	return []string{root + "verdict-*-" + adversarial + ".md)", root + "probes-" + adversarial + "/**/*)"}
 }
 
 // workTools returns the tools value of the core lead persona: the lists of
@@ -500,12 +517,16 @@ func TestProjectPatchAppliesInsideChain(t *testing.T) {
 		member string
 		effort string
 	}{
-		{lead, "high"},    // lead sets effort above the patched base
-		{reviewer, "low"}, // reviewer takes the patched base value
+		{lead, effortHigh},     // lead sets effort above the patched base
+		{reviewer, effortHigh}, // reviewer sets effort above the patched base
+		{developer, "low"},     // developer takes the patched base value
+		{adversarial, effortHigh},
 	}
+	compared := countCases(t, 4)
 	for _, tt := range tests {
 		t.Run(tt.member, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			m := member(t, team, tt.member)
 			if m.Persona["budget_usd"] != 3 {
 				t.Errorf("budget_usd = %v, want 3 from the patch", m.Persona["budget_usd"])
@@ -657,9 +678,9 @@ func TestPromptSources(t *testing.T) {
 	f := newFixture(t, map[string]string{
 		soloPersona: "extends: " + claudeRef + "\nprompt_mode: replace\n" +
 			"prompt: |\n  {{include \"project:fragments/a.md\"}}\n",
-		"fragments/a.md": "A {{include \"./b.md\"}}\n",
-		"fragments/b.md": "B\n",
-		teamTFile:        soloTeamBody,
+		fragA:     "A {{include \"./b.md\"}}\n",
+		fragB:     "B\n",
+		teamTFile: soloTeamBody,
 	})
 	m := member(t, build(t, f, teamT, ""), "solo")
 	if want := "A B\n"; personaPrompt(t, m) != want {
@@ -914,7 +935,7 @@ func TestUnknownKeyInPersonaFile(t *testing.T) {
 	}{
 		{"library", nil, "members:\n  bad: {persona: \"ext:personas/bad\"}\n", "ext:personas/bad.yaml"},
 		{
-			"project",
+			libProject,
 			map[string]string{"personas/odd.yaml": "extends: " + claudeRef + "\nshade: blue\n"},
 			"members:\n  odd: {persona: odd}\n", "project:personas/odd.yaml",
 		},

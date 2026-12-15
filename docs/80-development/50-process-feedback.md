@@ -81,8 +81,13 @@ The repository commits its project layer in `.agent-team/`:
   0011).
 
 The project personas are patches of the core personas, and new personas
-such as `adversarial-reviewer` and `process-steward`. The first content is
-the set of personas that the first dogfood run tried (section 10).
+such as `process-steward`. The first content is the set of personas that the
+first dogfood run tried (section 10). A backport (section 8.2) removes its
+project copy: the adversarial reviewer, the review rubric and the design
+quality standard are in the core since
+[ADR 0018](../90-decisions/0018-review-rules-in-core.md). What stays in the
+project layer for the reviewers is the trial text of register row `I-89`
+and the process notes rule, which are features of this loop (section 2).
 
 A change of a file in `.agent-team/` reaches a member only when the team
 starts again from a new build. A running member keeps its prompt.
@@ -281,7 +286,8 @@ of item 4 can still import a module that such a file names (register row
 The known write paths of the commands of the steward are:
 
 - in its worktree:
-  - `coverage.out` (ignored), from `make test`;
+  - `coverage.out`, `coverage-funcs.out` and `coverage-funcs.txt`
+    (ignored), from `make test`;
   - `.coverage-baseline.json`, from `make test` outside CI when the
     coverage goes up. The steward does not commit it;
   - `bin/agent-team-lint` (ignored), only when the `make tools` of the
@@ -614,6 +620,10 @@ counts this run only when the run used it (section 8.2):
   `rmdir` of the folder of its shell stops at a prompt of Claude Code,
   also in auto mode;
 - the light check for small changes.
+
+Of these, the adversarial reviewer, the ranking rubric and the test
+scaffolding rule moved to the core library on 2026-12-15 (section 8.2,
+[ADR 0018](../90-decisions/0018-review-rules-in-core.md)).
 
 The framework findings of that run are backlog rows already, with the
 target S2, S3 or a follow-up. The backlog row "Move the review rules of the

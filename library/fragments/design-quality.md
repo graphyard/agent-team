@@ -36,11 +36,3 @@ Slop:
   commented-out code, leftover debug output, and text that says nothing.
 - **Clean as you go.** When you touch a file and find slop of this kind that
   was there before, report it. Fix it only when your brief allows it.
-
-For a review: a violation that the change adds is a finding, ranked by its
-result. Duplicated logic, two conflicting rules, a second way to do what the
-package already does, a doc that disagrees with the code, and an orphan that
-the change leaves are P1, because they mislead the next change. A violation
-that was there before the change is P2, with a proposed backlog row. Give
-the evidence: each `path:line` involved, and for a duplicate, the existing
-code that the change should use.

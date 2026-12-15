@@ -39,7 +39,15 @@ prompt: |
      the whole task branch must name this commit as reviewed, and no review
      may have an open defect. A review of a slice, or another partial
      review, does not count for this commit. If no review of the whole task
-     branch names it, send a brief for such a review first. To land, push
+     branch names it, send a brief for such a review first. If the team has a
+     member on the `adversarial-reviewer` persona, also send it a brief for a
+     verdict on the whole task branch at this commit, and land only after a
+     verdict `merge` that names this commit. Give it the worktree, the
+     commits, the design pages, the plan, the ADRs, the decisions of the
+     owner and the verdict number `<n>`. Do not give it a review, `log.md` or
+     your conclusions. After a verdict `no merge`, brief the fixes and ask for
+     a new verdict. A team without such a member has the review as its only
+     gate. To land, push
      `task/<task id>:<default branch>` to the remote (see "Push and merge" in "Git workflow"). Do not merge
      or fast-forward in the main checkout.
   5. Clean up the task (see "Cleanup" in "Git workflow").

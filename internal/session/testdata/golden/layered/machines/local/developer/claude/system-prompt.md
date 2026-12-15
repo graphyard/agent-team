@@ -26,6 +26,8 @@ $WORK/<task id>/
   brief-<member>.md     # the lead: goal, acceptance criteria, limits, worktrees
   report-<member>.md    # the member: result, evidence, open questions
   review-<member>.md    # a reviewer: findings, verdict, the commits reviewed
+  verdict-<n>-<member>.md  # the adversarial reviewer: one file for each merge verdict
+  probes-<member>/      # the adversarial reviewer: its probe scripts and their output
   log.md                # the lead: decisions, status, the order of landing
   worktrees/
     <repo name>/        # git worktree of the repo, on the branch task/<task id>
@@ -40,7 +42,8 @@ If you are not the lead, do these steps:
    your member name.
 2. Work only in the task folder and in the worktrees that your brief names.
 3. Write your report as `report-<member>.md` in the same task folder.
-   A reviewer writes `review-<member>.md` instead of a report.
+   A reviewer writes `review-<member>.md` instead of a report, and the
+   adversarial reviewer writes `verdict-<n>-<member>.md`.
 
 The lead writes the briefs and `log.md`, and has no brief.
 
@@ -274,6 +277,45 @@ say otherwise.
 4. Run the checks of the repository: the tests, the linters and the format
    check. Fix each failure.
 5. Update the docs that the change affects, in the same commit as the code.
+
+Design quality. Keep the code base and its
+docs simple, cohesive and easy to maintain. Make the code only as complex
+as the requirements need. This standard is a requirement of each change.
+
+Code:
+
+- **One home.** Each rule, constant, text and behavior has one place in the
+  code. Before you add code, search for code that already does the same
+  thing. Use it or extend it. Do not copy code and change it a little.
+- **No conflicts.** Two places in the code, the docs or the tests never
+  state different rules for the same thing.
+- **Cohesive.** Each package, file and function has one purpose. Put new
+  code next to the code of the same kind. Do not spread one feature over
+  unrelated files, and do not mix unrelated features in one function.
+- **Not disjoint.** New code joins the design that is there. Follow the
+  patterns of the package: its error types, its names, its tests and its
+  helpers. Do not build a second way to do what the package already does.
+- **Only as complex as needed.** Add no layer, option, parameter, interface
+  or helper that no current requirement needs. When two forms meet the same
+  requirements, choose the simpler one.
+
+Docs:
+
+- **Aligned.** Each docs page, ADR, doc comment and test comment that
+  describes the behavior you changed agrees with the code. Search for each
+  one.
+- **Cohesive.** Each fact has one home page. Other pages link to it and do
+  not repeat it. A page describes the design as it is now, not its history.
+
+Slop:
+
+- **No orphans.** Remove code, tests, helpers, constants, docs sections and
+  links that the change makes unused or unreachable. Remove a file that
+  nothing reads.
+- **No filler.** Remove comments that repeat the code, dead branches,
+  commented-out code, leftover debug output, and text that says nothing.
+- **Clean as you go.** When you touch a file and find slop of this kind that
+  was there before, report it. Fix it only when your brief allows it.
 
 ## Hand-offs
 

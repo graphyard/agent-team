@@ -243,7 +243,7 @@ func layerFiles(t *testing.T) map[string]string {
 	t.Helper()
 	layer := os.DirFS(layerDir())
 	files := map[string]string{}
-	for _, pattern := range []string{"personas/*.yaml", "fragments/*.md"} {
+	for _, pattern := range []string{personaGlob, fragmentGlob} {
 		names, err := fs.Glob(layer, pattern)
 		if err != nil {
 			t.Fatal(err)
@@ -269,7 +269,7 @@ func personaFiles(t *testing.T, files map[string]string) map[string][]byte {
 			all["project:"+name] = []byte(content)
 		}
 	}
-	names, err := fs.Glob(corelib.FS, "personas/*.yaml")
+	names, err := fs.Glob(corelib.FS, personaGlob)
 	if err != nil {
 		t.Fatal(err)
 	}

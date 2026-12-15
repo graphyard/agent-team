@@ -359,8 +359,9 @@ A second provider adds its own provider layer with its own tool names, and
 its own list of known names. A rule that the provider does not know is a
 build error, never silently dropped.
 
-The core library has the personas `base`, `claude`, `lead`, `developer` and
-`reviewer`, and the default team has a member for each of the last three.
+The core library has the personas `base`, `claude`, `lead`, `developer`,
+`reviewer` and `adversarial-reviewer`, and the default team has a member for
+each of the last four.
 Each core persona writes its prompt text in its own file. `base` is
 provider-neutral: it includes the operating rules
 (`fragments/operating-rules.md`), the work folder text
@@ -372,9 +373,13 @@ or tools. An `add_dirs` list replaces the list below, so a persona that sets
 its own `add_dirs` must keep `{{team.work_dir}}` in it. `claude` extends
 `base` and adds the Claude settings and tool lists
 ([ADR 0008](90-decisions/0008-provider-neutral-base-persona.md)).
-`lead`, `developer` and `reviewer` extend `claude`. `developer` also
-includes the coding workflow (`fragments/claude-coding.md`)
-([ADR 0007](90-decisions/0007-core-developer-persona.md)).
+`lead`, `developer`, `reviewer` and `adversarial-reviewer` extend `claude`.
+`developer` also includes the coding workflow (`fragments/claude-coding.md`)
+([ADR 0007](90-decisions/0007-core-developer-persona.md)). `developer`,
+`reviewer` and `adversarial-reviewer` include the design quality standard
+(`fragments/design-quality.md`), and `reviewer` and `adversarial-reviewer`
+include the review rubric (`fragments/review-rubric.md`), each as the one
+home of its text ([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
 `claude` holds the tool rules that each of them gets. They add to its lists
 and remove from them with the map form of section 8, so each rule of
 `claude` is written one time. The rules of each core persona, and the
@@ -1029,6 +1034,14 @@ its own `go test` run after the other tests. Tests that run at the same time
   does not refuse it. Then `brief-developer-fix-1.md` can be a round file
   of `developer` or the first brief of `developer-fix-1`. Do not give a
   member such a name.
+- Review rule tests: the prompt of each core member has the text of each
+  review rule from its one home, once, and no other member has it. The
+  prompt of the adversarial reviewer has the steps, the attack checklist,
+  the limit of five P2 findings and the "Not checked" rule. The prompt of the
+  lead has the verdict gate. No persona, fragment or team file of the core
+  names a register row, a trial or a file of `.agent-team/`. The tests count
+  the members and the files that they compared
+  ([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
 - Version tests: an unmet `requires:` minimum, a core hash that differs
   from the lock file, `lock` keeping unchanged entries, `update` moving
   only the named libraries, a newer schema version, and the branch-ref

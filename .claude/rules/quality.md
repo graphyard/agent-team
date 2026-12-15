@@ -84,22 +84,27 @@ meets each acceptance criterion and agrees with the design.
   design rule. A search for bugs alone is not sufficient.
 - The reviewer writes a probe test for each claim. A finding without a probe
   or an exact code reference is a suspicion, not a finding.
-- The reviewer reports Critical, Important, and Minor findings, the decisions
-  for the owner, and a verdict: ready to merge or not.
+- The reviewer ranks each finding P0 to P2 with the
+  [review rubric](../../library/fragments/review-rubric.md), and judges the
+  design with the
+  [design quality standard](../../library/fragments/design-quality.md). These
+  two fragments of the core library are the one home of the ranking and of
+  the standard. The reviewer reports the findings, the decisions for the
+  owner, and a verdict: ready to merge or not.
 
 ## 5. Fixes
 
 - For each finding, write a failing test before the fix. Keep the test in the
   suite.
-- Fix each Critical and Important finding before the merge. Fix each Minor
-  finding, or get the approval of the owner to defer it.
+- Fix each P0 and P1 finding before the merge. Fix each P2 finding, or get
+  the approval of the owner to defer it.
 - When a change makes a test pass where it failed before, find out why. If an
   exclusion, a skip, or a wider acceptance makes it pass, the change is not a
   fix. Section 2 has the rules for exclusions.
 - After the fixes, a scoped re-review examines each fix.
 - The merge verdict comes from a new reviewer. A reviewer that saw earlier
   rounds cannot give the final verdict.
-- Repeat until a new reviewer finds no Critical and no Important finding.
+- Repeat until a new reviewer finds no P0 and no P1 finding.
 - If each new review finds a new case of the same kind, stop the loop. Add a
   systematic test, and tell the owner. Examples: an enumeration of all small
   inputs, a golden test over a set of fixtures, a fuzz target.
