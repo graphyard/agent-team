@@ -13,8 +13,8 @@ import (
 // tool list that cannot apply.
 var ErrListChange = errors.New("bad list change")
 
-// ListChangeKind names why a change of a tool list cannot apply. A
-// ListChangeKind is safe for concurrent reads.
+// ListChangeKind names why a change of a tool list cannot apply. The zero
+// value is not a valid kind. A ListChangeKind is safe for concurrent reads.
 type ListChangeKind string
 
 // The reasons of a [ListChangeError].
@@ -26,8 +26,8 @@ const (
 )
 
 // ListChangeError reports an add or a remove of a tool list that cannot
-// apply. It matches [ErrListChange]. A *ListChangeError is safe for
-// concurrent reads.
+// apply. It matches [ErrListChange]. The zero value names no file, key or
+// rule. A *ListChangeError is safe for concurrent reads.
 type ListChangeError struct {
 	Kind ListChangeKind // Kind tells why the change cannot apply.
 	File string         // File is the display name of the file with the change.

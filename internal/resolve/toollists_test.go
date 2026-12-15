@@ -204,11 +204,51 @@ func TestToolListChangeError(t *testing.T) {
 	}
 }
 
+// The Error method of ListChangeError accepts a nil receiver and a zero
+// value.
 func TestListChangeErrorNil(t *testing.T) {
 	t.Parallel()
-	var e *resolve.ListChangeError
-	if got := e.Error(); got != resolve.ErrListChange.Error() {
-		t.Errorf("Error() = %q", got)
+	tests := []struct {
+		name string
+		err  *resolve.ListChangeError
+		want string
+	}{
+		{"nil receiver", nil, "bad list change"},
+		{"zero value", &resolve.ListChangeError{}, ": : cannot remove : the lower layers do not have it"},
+	}
+	compared := countCases(t, 2)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := tt.err.Error(); got != tt.want {
+				t.Errorf("Error() = %q, want %q", got, tt.want)
+			}
+			if !errors.Is(tt.err, resolve.ErrListChange) {
+				t.Errorf("%#v does not match ErrListChange", tt.err)
+			}
+			compared()
+		})
+	}
+}
+
+func TestListChangeKindTokens(t *testing.T) {
+	t.Parallel()
+	const missing, both = "missing", "add-and-remove"
+	compared := countCases(t, 2)
+	for _, tc := range []struct {
+		kind resolve.ListChangeKind
+		want string
+	}{
+		{resolve.ListChangeMissing, missing},
+		{resolve.ListChangeBoth, both},
+	} {
+		t.Run(tc.want, func(t *testing.T) {
+			t.Parallel()
+			if string(tc.kind) != tc.want {
+				t.Errorf("kind = %q, want %q", tc.kind, tc.want)
+			}
+			compared()
+		})
 	}
 }
 
