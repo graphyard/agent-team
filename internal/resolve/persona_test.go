@@ -24,7 +24,7 @@ import (
 func TestExtendsChainBaseFirst(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, nil)
-	team := build(t, f, "core:teams/default", "")
+	team := build(t, f, "core:teams/default", withAdversarial)
 	tests := []struct {
 		member, ref string
 		model       map[string]any
@@ -512,7 +512,7 @@ func TestProjectPatchAppliesInsideChain(t *testing.T) {
 	f := newFixture(t, map[string]string{
 		"personas/zz-claude.yaml": "patches: " + claudeRef + "\nbudget_usd: 3\nmodel: {effort: low}\n",
 	})
-	team := build(t, f, "core:teams/default", "")
+	team := build(t, f, "core:teams/default", withAdversarial)
 	tests := []struct {
 		member string
 		effort string

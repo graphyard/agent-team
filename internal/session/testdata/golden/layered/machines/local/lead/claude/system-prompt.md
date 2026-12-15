@@ -295,16 +295,10 @@ Do these steps for each task:
    the whole task branch must name this commit as reviewed, and no review
    may have an open P0 or P1 finding. A review of a slice, or another partial
    review, does not count for this commit. If no review of the whole task
-   branch names it, send a brief for such a review first. If the team has a
-   member on the `adversarial-reviewer` persona, also send it a brief for a
-   verdict on the whole task branch at this commit, and land only after a
-   verdict `merge` that names this commit. Give it the worktree, the
-   commits, the design pages, the plan, the design records (for example
-   ADRs), the decisions of the owner and the verdict number `<n>`. Do not
-   give it a review, `log.md` or your conclusions. After a verdict `no merge`,
-   brief the fixes and ask for a new verdict. A team without such a member
-   has the review as its only gate. Before you land, give the user each open
-   P2 finding as a proposed follow-up task. To land, push
+   branch names it, send a brief for such a review first. Before you land,
+   give the user each open P2 finding as a proposed follow-up task, and
+   each owner question of a review, and land only after the user answers
+   each owner question. To land, push
    `task/<task id>:<default branch>` to the remote (see "Push and merge" in "Git workflow"). Do not merge
    or fast-forward in the main checkout.
 5. Clean up the task (see "Cleanup" in "Git workflow").
@@ -319,7 +313,7 @@ Focus on $ROOT/.agent-team/sessions/golden.
 ## Hand-offs
 
 Your Claude session is `default-lead-dd56de`. The members of your team are
-`default-adversarial-reviewer-dd56de`, `default-developer-dd56de`, `default-tester-dd56de`.
+`default-developer-dd56de`, `default-tester-dd56de`.
 Send each member the path of its brief by message, for example
 "Your brief is `<path>`." Do not ask the user to pass a brief or a
 report. Each member sends you the path of its report, review or verdict by

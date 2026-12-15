@@ -119,6 +119,11 @@ func withWorkRoot(f fixture, team, text string) string {
 	return strings.ReplaceAll(text, "{{team.work_dir}}", resolve.WorkRoot(f.env.DataDir, f.root, team))
 }
 
+// withAdversarial is a session file body that adds the adversarial reviewer
+// to a team: the core default team has no such member, and a team that wants
+// one names the core persona.
+const withAdversarial = "members:\n  adversarial-reviewer: {persona: core:personas/adversarial-reviewer}\n"
+
 // Names that the tests repeat.
 const (
 	adversarial        = "adversarial-reviewer"

@@ -361,7 +361,9 @@ build error, never silently dropped.
 
 The core library has the personas `base`, `claude`, `lead`, `developer`,
 `reviewer` and `adversarial-reviewer`, and the default team has a member for
-each of the last four.
+`lead`, `developer` and `reviewer`. `adversarial-reviewer` is a persona for a
+team that adds the member and has its own lead rules
+([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
 Each core persona writes its prompt text in its own file. `base` is
 provider-neutral: it includes the operating rules
 (`fragments/operating-rules.md`), the work folder text
@@ -1038,9 +1040,10 @@ its own `go test` run after the other tests. Tests that run at the same time
   review rule from its one home, once, and no other member has it. The
   prompt of the adversarial reviewer has the steps, the attack checklist,
   the limit of five P2 findings and the "Not checked" rule. The prompt of the
-  lead has the verdict gate. No persona, fragment or team file of the core
-  names a register row, a trial or a file of `.agent-team/`. The tests count
-  the members and the files that they compared
+  lead has no verdict gate, and the default team has no member on that
+  persona. No persona, fragment or team file of the core names a register
+  row, a trial or a file of `.agent-team/`. The tests count the members and
+  the files that they compared
   ([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
 - Version tests: an unmet `requires:` minimum, a core hash that differs
   from the lock file, `lock` keeping unchanged entries, `update` moving

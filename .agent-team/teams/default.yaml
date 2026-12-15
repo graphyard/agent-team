@@ -1,3 +1,4 @@
 patches: core:teams/default
 members:
+  adversarial-reviewer: {persona: core:personas/adversarial-reviewer}
   process-steward: {persona: project:personas/process-steward}

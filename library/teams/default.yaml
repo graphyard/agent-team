@@ -3,7 +3,6 @@ members:
   lead: {persona: personas/lead}
   developer: {persona: personas/developer}
   reviewer: {persona: personas/reviewer}
-  adversarial-reviewer: {persona: personas/adversarial-reviewer}
 messages: {hub: lead}
 herdr:
   shell: ["/bin/bash"]

@@ -139,11 +139,13 @@ The owner decided on 2026-12-15 that the review rules of the first dogfood
 runs move into the core library
 ([ADR 0018](90-decisions/0018-review-rules-in-core.md)):
 
-- The default team has a member on the `adversarial-reviewer` persona. Before
-  it lands a task, the lead briefs that member for a verdict on the whole
-  task branch at the tip, and it lands only after the verdict `merge`
-  (section 7). A team that has no such member has the review as its only
-  gate.
+- The core library has the `adversarial-reviewer` persona (section 7). The
+  default team has no member on it, and the core lead has no verdict gate:
+  the review is the only gate of the default team. A team that wants a merge
+  verdict adds a member on the persona and gives its lead the rules for the
+  verdict. This project does so in `.agent-team/`. The owner decided this on
+  2026-12-15 (ADR 0018, which reverses the first decision of the day to put
+  the member in the default team).
 - The core `reviewer` runs on opus with high effort, like the lead.
 - Both reviewers rank their findings with one rubric (P0 to P3), and the
   `developer`, the `reviewer` and the adversarial reviewer share one design
@@ -496,15 +498,10 @@ user says so.
      check that a review of the whole task branch names the commit of
      `git rev-parse task/<task id>` in the main checkout as reviewed, and
      that no review has an open P0 or P1 finding; if not, send a new review
-     brief. If the team has a member on the `adversarial-reviewer` persona,
-     also send it a brief for a verdict on the whole task branch at that
-     commit: the worktree, the commits, the design pages, the plan, the
-     design records (for example ADRs), the decisions of the owner and the
-     verdict number, and no review, `log.md` or conclusion of the lead. The
-     lead lands only after a verdict `merge` that names the commit, and
-     briefs the fixes and a new verdict after `no merge`. A team without such
-     a member has the review as its only gate. Before the landing, give the
-     user each open P2 finding as a proposed follow-up task. Then push
+     brief. Before the landing, give the user each open P2 finding as a
+     proposed follow-up task, and each owner question of a review, and land
+     only after the user answers each owner question (owner decision of
+     2026-12-15, [ADR 0018](90-decisions/0018-review-rules-in-core.md)). Then push
      `task/<task id>` to `<default branch>` of the remote (section 6). Do not
      merge or fast-forward in the main checkout.
   5. Clean up the task (section 6.2).
@@ -531,13 +528,25 @@ user says so.
   not have, so it is trial text of the project layer
   (`.agent-team/personas/reviewer-trial.yaml`, register row `I-2`) until the
   lead rules of `I-3` are backported ([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
-- `adversarial-reviewer` gives the merge verdict of a task. It runs on opus
+- `adversarial-reviewer` gives the merge verdict of a task. The persona is in
+  the core library, but the default team has no member on it, and the core
+  lead has no rule for it (section 3). A team that uses it adds the member
+  and gives its lead the rules for the verdict: when to ask for one, the
+  rule for what the lead may land, and what to do after `no merge`. The lead
+  gives the persona a brief that names the worktree, the commits, the design
+  pages, the plan, the design records (for example ADRs), the decisions of
+  the owner and the verdict number `<n>`, and no review, `log.md` or
+  conclusion of the lead. For an item that the brief does not give, the
+  verdict says "not given" under "Not checked". The persona runs on opus
   with high effort. It adds two `Edit` rules,
   `Edit(/{{team.work_dir}}/*/verdict-*-{{persona.name}}.md)` for its
   verdicts and `Edit(/{{team.work_dir}}/*/probes-{{persona.name}}/**/*)` for
-  its probes, and no more. Its other rules are those of `claude`. It starts
-  fresh for each verdict and does not read a review, `log.md`, other notes
-  of the lead or an earlier verdict. Its prompt gives this method:
+  its probes, and no more. Its other rules are those of `claude`. It judges
+  each verdict from the files alone: it does not read a review, `log.md`,
+  other notes of the lead or an earlier verdict, and it does not use an
+  earlier verdict that it holds in its own context. A new process for each
+  verdict is not part of the persona. This project asks for it in a trial
+  rule of the lead (register row `I-92`). Its prompt gives this method:
   1. List the requirements from the design, the plan, the design records
      and the owner decisions (`Q1`, `Q2`, ...), each with its source.
   2. Find the facts from the code, by reading, running and probing, without

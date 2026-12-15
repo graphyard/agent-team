@@ -3,11 +3,12 @@
 - Status: Accepted
 - Date: 2026-12-15
 - Amends: [ADR 0007](0007-core-developer-persona.md) (the prompt of the core
-  `developer`), [ADR 0010](0010-team-workflow.md) (the members of the default
-  team, the workflow of the lead, the gate of an open P0 or P1 finding, the
-  model of the core `reviewer`, the verdict and probes files in the task
-  folder), [ADR 0012](0012-review-files-by-member.md) (the verdict file and
-  the check before landing, which reads an open P0 or P1 finding),
+  `developer`), [ADR 0010](0010-team-workflow.md) (the workflow of the lead:
+  the gate of an open P0 or P1 finding, the proposed follow-up tasks and the
+  owner questions before a landing; the model of the core `reviewer`; the
+  verdict and probes files in the task folder),
+  [ADR 0012](0012-review-files-by-member.md) (the verdict file is written by a
+  core persona, and the check before landing reads an open P0 or P1 finding),
   [ADR 0014](0014-member-messages.md) (the hand-off text
   names the verdict)
 
@@ -21,20 +22,17 @@ the core library, and the project copies go away
 The review round protocol of `I-2` is the exception (see the first ruling
 below).
 
-- **The adversarial reviewer is a core persona and a member of the default
-  team.** `library/personas/adversarial-reviewer.yaml` has the method of the
+- **The adversarial reviewer is a core persona.** It is not a member of the
+  default team (see the reversal below).
+  `library/personas/adversarial-reviewer.yaml` has the method of the
   project persona (requirements, facts, compare, judge, findings, verdict),
   its file rules (`verdict-<n>-{{persona.name}}.md`,
   `probes-{{persona.name}}/`, no commit, no change of a worktree, no reading
   of reviews, `log.md`, other notes of the lead or earlier verdicts), and the
   rule to confirm or refute each suspicion. It runs on opus with high effort.
   Its tool rules allow the verdict file and the probes folder, and no more.
-- **The core `lead` lands only after a verdict.** Before it lands a task,
-  the lead briefs the adversarial reviewer for a verdict on the whole task
-  branch at the tip, and lands only after `merge`. This is one rule in step 4
-  of the lead prompt. If the team has no member on that persona, for example
-  a user team that names its own members, the review of the whole task branch
-  is the only gate. The review gate of ADR 0012 stays.
+- **The core `lead` has no verdict gate.** The review gate of ADR 0012 is the
+  only gate of the core lead (see the reversal below).
 - **The core `reviewer` runs on opus with high effort**, like the lead.
 - **Both reviewers share one rubric and one design quality standard.** The
   rubric (P0 to P3, the evidence rule, the test scaffolding rule, and the
@@ -74,6 +72,37 @@ below).
   `ValueError.Error` of `internal/claude`, and a test now covers it. The
   allow list `.coverage-funcs.json` has one entry, `main` of
   `cmd/agent-team`.
+
+The owner reversed one decision on 2026-12-15 (D21, which reverses D1). The
+first version of this ADR made the adversarial reviewer a member of the core
+default team and gave the core lead a rule to land only after a verdict
+`merge`. Seven findings of one kind (`R1-1`, `V1-1`, `R3-1`, `R4-1`, `R4-2`,
+`V2-1`, `V2-2`) showed that this core text needed a rule of the project
+lead. So the member leaves the core default team, the verdict part of lead
+step 4 is removed, and the persona stays in the library for a team that has
+its own lead rules. This project gets the member back in
+`.agent-team/teams/default.yaml`, on `core:personas/adversarial-reviewer`,
+and its lead rules (`lead-trial.yaml`, rules 5 to 7) keep the verdict gate.
+The member and the verdict gate go into the core with the lead rules of
+register row `I-3`. The decisions that followed in this task:
+
+- D19. The core lead gives the user each owner question of a review before it
+  lands, and lands only after the user answers each one. The rubric turns a
+  conflict with a decision of the owner into "a question for the owner", so
+  without this rule a landing could pass over it. The lead rule is in step 4,
+  next to the P2 rule.
+- D20. The persona says what is true without a restart of its process: judge
+  each verdict from the files alone, and do not use an earlier verdict, also
+  one in your own context. A new process for each verdict stays a trial rule
+  of the project lead (`I-92`, `I-76`).
+- The persona reads items from its brief: the worktree, the commits, the
+  design pages, the plan, the design records, the decisions of the owner and
+  the verdict number `<n>`. For an item that the brief does not give, it
+  writes "not given" under "Not checked". The lead rule that gives these items
+  is a rule of the team that uses the persona, and
+  [the team workflow](../30-team-workflow.md#7-personas) names it.
+- D22. A whole-branch verdict 3 from a restarted adversarial reviewer is an
+  exception to the limit of two whole-branch verdicts of this project.
 
 The builder made these rulings inside the decisions above:
 
@@ -117,7 +146,9 @@ The builder made these rulings inside the decisions above:
   decision.
 - The section Hand-offs of each member names the output file as "report,
   review or verdict" (`outputKinds` in `internal/resolve/handoffs.go`), because
-  the adversarial reviewer is a core member and writes a verdict. This
+  the adversarial reviewer persona writes a verdict, and the text is one for
+  each team. The default team has no such member, and the text stays
+  general. This
   changes the text that [ADR 0014](0014-member-messages.md) gave for the
   hand-offs of a member, and [Messages between members](../35-member-messages.md)
   has the new text.
@@ -133,7 +164,7 @@ The builder made these rulings inside the decisions above:
 - Core text names no register row and no trial. A test reads each core
   persona, fragment and team file for that.
 - The core work folder fragment lists `verdict-<n>-<member>.md` and
-  `probes-<member>/`. Cleanup step 5 of the core removes files and empty
+  `probes-<member>/`, which the persona in the library writes. Cleanup step 5 of the core removes files and empty
   folders only, so a `probes-<member>/` folder stops its `rmdir`, and the
   lead reports it and asks the user. The core has no `find -delete` step for
   it, because operating rule 1 forbids it; register row `I-10` is a trial.
@@ -149,9 +180,9 @@ The builder made these rulings inside the decisions above:
 - **Keep the adversarial reviewer in the project layer.** The rule would stay
   a trial of one repository, and a user of agent-team would get no merge
   verdict from a reviewer that did not write the code.
-- **A member of the default team that the lead may skip.** A user team that
-  has no such member keeps the review as its only gate, but the default team
-  always has the member.
+- **A member of the default team, and a verdict gate in the core lead.** The
+  first version of this ADR did so. It was reversed (D21), because the gate
+  needed rules of the lead that only this project has.
 - **A `find -delete` step in the core cleanup for `probes-<member>/`.**
   Operating rule 1 forbids it on a built path.
 - **`deadcode` without `-test`.** It reports each helper that only tests
@@ -165,7 +196,9 @@ The builder made these rulings inside the decisions above:
 ## Rationale
 
 The reviewers found P1 findings in each run that the earlier steps had
-missed, so the rules belong to each user of the core team. The orphan
+missed, so the review rules belong to each user of the core team, and the
+persona of the merge verdict is in the library for each team that has the lead
+rules for it. The orphan
 checks find the same kind of problem that the design quality standard
 names, so a tool can find it before a reviewer has to. The cost: a new tool
 dependency in the tools module, a second test run in `make test`, and a
