@@ -21,6 +21,8 @@ The facts about herdr and Claude Code (H1 to H14, K1 to K10), the notes of
 the dogfood environment (G3 to G7) and the open probes (P1 to P18) are in
 the research note
 [Facts and probes for the orchestrator](10-research/20-orchestrator-facts.md).
+The results of probes P1, P11 and P4a are in
+[Probes P1, P11 and P4a for the orchestrator](10-research/30-orchestrator-probes.md).
 This page cites them by ID.
 
 ## 1. Intent
