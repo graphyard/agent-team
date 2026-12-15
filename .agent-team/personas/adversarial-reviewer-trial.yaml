@@ -1,5 +1,9 @@
 patches: core:personas/adversarial-reviewer
 prompt: |
+  {{include "fragments/general-core-check.md"}}
+
+  {{include "fragments/general-core-rank.md"}}
+
   {{include "fragments/probes-no-cleanup.md"}}
 
   Trial, register row `I-10`: put a clone, a `git archive` copy or a

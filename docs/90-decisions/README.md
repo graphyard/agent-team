@@ -27,5 +27,5 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0016 | Extra folders in the settings of the member | [ADR 0016](0016-extra-folders-in-settings.md) | Accepted |
 | 0017 | Add and remove entries of a persona tool list | [ADR 0017](0017-additive-tool-lists.md) | Accepted |
 | 0018 | Review rules and orphan checks in the core | [ADR 0018](0018-review-rules-in-core.md) | Accepted; amended by [ADR 0019](0019-general-core.md) |
-| 0019 | The core library is general | [ADR 0019](0019-general-core.md) | Accepted |
+| 0019 | The core library is general | [ADR 0019](0019-general-core.md) | Accepted; amended by [ADR 0020](0020-replies-and-general-core.md) |
 | 0020 | Replies by session name, and the General core checks | [ADR 0020](0020-replies-and-general-core.md) | Accepted |

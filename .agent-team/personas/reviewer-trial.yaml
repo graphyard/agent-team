@@ -11,6 +11,10 @@ prompt: |
   run the search of the kind yourself, with lines joined, and list each
   hit in the finding.
 
+  {{include "fragments/general-core-check.md"}}
+
+  {{include "fragments/general-core-rank.md"}}
+
   {{include "fragments/probes-no-cleanup.md"}}
 
   {{include "fragments/process-notes.md"}}

@@ -71,8 +71,9 @@ meets each acceptance criterion and agrees with the design.
       cases is a set of parallel subtests (`.claude/rules/go-code.md`).
 - [ ] Each new `//nolint` or `//doccheck:ignore` line has a reason. The report
       lists each one.
-- [ ] A change under `library/` passes the "General core" check of the
-      [design quality standard](../../library/fragments/design-quality.md).
+- [ ] A change under `library/` passes the
+      ["General core" check](../../.agent-team/fragments/general-core-check.md)
+      of the project layer.
       [General core](../../docs/20-config-generator.md#78-general-core)
       lists the checks.
 - [ ] `/simplify` ran, and its fixes are applied.

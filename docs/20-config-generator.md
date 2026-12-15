@@ -650,13 +650,19 @@ general part and a project part is split. The general part is core text, and
 the project part stays in the project
 ([backports](80-development/50-process-feedback.md#82-backports)).
 
-Three checks keep the core general:
+Only the agent-team repository changes the core library. So the checks of
+this rule are rules of that repository, and the core ships none of them
+([ADR 0020](90-decisions/0020-replies-and-general-core.md)). Three checks
+keep the core general:
 
-- The rubric that the reviewers share ranks a project-specific statement in
-  the core as a violation of the design quality standard: P1 when the change
-  adds it, P2 when it was there before (`fragments/review-rubric.md`).
-- The design quality standard has a "General core" check for the author of
-  the change (`fragments/design-quality.md`).
+- Its project layer gives the author of a change a "General core" check
+  ([`general-core-check.md`](../.agent-team/fragments/general-core-check.md)):
+  the developer and both reviewers get it.
+- Its project layer ranks a project-specific statement in the core as a
+  design quality violation: P1 when the change adds it, P2 when it was there
+  before
+  ([`general-core-rank.md`](../.agent-team/fragments/general-core-rank.md)).
+  Both reviewers get it.
 - The test `TestCoreLibraryIsGeneral` of `internal/resolve` reads each file
   that the core library ships (YAML, Markdown and the patch of
   TokenEconomizer) and fails when one holds a term of its deny list: the

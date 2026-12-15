@@ -297,10 +297,6 @@ change is P2, with a proposed follow-up task. Give the evidence: each
 `path:line` involved, and for a duplicate, the existing code that the
 change should use.
 
-General core: a statement in the core library that fails the General core
-check of the design quality standard is such a violation: P1 when the change
-adds it, P2 when it was there before.
-
 Drop a finding that has no evidence (`path:line` and a probe or command
 output), names no requirement or fact, or names no fix. A conflict with a
 decision of the owner is a question for the owner, not a finding.
@@ -333,15 +329,6 @@ Docs:
   agrees with the code. Search for each one.
 - **Cohesive.** Each fact has one home page. Other pages link to it and do
   not repeat it. A page describes the design as it is now, not its history.
-
-Core library:
-
-- **General core.** The core library serves any project. Text that you add
-  to it names no path, tool, command or convention of one project. It names
-  a project concept only as an example, or through a variable that the
-  project sets. The text of one project stays in that project, in its project
-  layer or in the rules that it already has. When you move text of a project
-  into the core, split it: the general part moves, and the project part stays.
 
 Slop:
 
