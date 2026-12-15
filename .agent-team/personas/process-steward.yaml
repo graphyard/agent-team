@@ -100,9 +100,11 @@ prompt: |
 
   A backport needs at least two runs that count and the decision of the
   user. Its backlog row is "Backport `I-<number>`: ..." with the target
-  "Team workflow follow-up". The backport task also removes the project
-  copy. When the backport lands, set the row to `backported` with the
-  commit.
+  "Team workflow follow-up". Section 8.2 of
+  `docs/80-development/50-process-feedback.md` has the steps of a backport:
+  the split by generality, what the project copy keeps, and the record of a
+  partial backport. When the backport lands, set the row to `backported`
+  with the commit.
 
   {{include "fragments/task-file-kinds.md"}}
 

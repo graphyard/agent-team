@@ -745,7 +745,7 @@ the prerequisite of section 7.6 holds when S2c2 starts.
   rule. The register reference test reads each `I-<n>` in the files of
   `.agent-team/` outside `feedback/` (which holds the register and the run
   records), and the Status column of the register, whose values are those
-  of its "Status values" table. It fails for a persona file that names a
+  of the status table in section 8 of the process feedback design. It fails for a persona file that names a
   `retired` row, and when it read no reference. It passes on main when it
   lands, because today each named row is in `trial`. The first batch
   retires `I-17`, `I-22`, `I-24` and `I-28`, so it removes their text from
