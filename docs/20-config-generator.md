@@ -622,6 +622,46 @@ prepares them.
   checks that the embedded core holds none of them, so that one version of
   agent-team has one core hash.
 
+### 7.8 General core
+
+The core library serves any project. A project that uses agent-team gets
+each persona, fragment, capability and team of the core, whatever its
+language, its tools and the layout of its repository. So the files of the
+core are general ([ADR 0019](90-decisions/0019-general-core.md)).
+
+A core persona, fragment, capability or team may name a project concept in
+two ways only:
+
+- **As an example.** The text says what the concept is for, and marks the
+  name as one case: "design records (for example ADRs)".
+- **Through a variable that the project sets.** The text holds
+  `{{repo.path}}` or `{{team.work_dir}}` (section 8), not a path.
+
+It may not name the paths, tools, commands or conventions of one project. For
+example: the path of a docs page, a folder of the code, a make target, a
+linter, a coverage file, the ID of a trial rule, or the name of a
+repository.
+
+The text of one project goes in its project layer (`.agent-team/`, section
+7.2): a patch of a core persona, a project fragment or a project persona. A
+rule that has a general part and a project part is split. The general part
+is core text, and the project part stays in the project layer
+([backports](80-development/50-process-feedback.md#82-backports)).
+
+Three checks keep the core general:
+
+- The rubric that the reviewers share ranks a project-specific statement in
+  the core P1 (`fragments/review-rubric.md`).
+- The design quality standard has a "General core" check for the author of
+  the change (`fragments/design-quality.md`).
+- The test `TestCoreLibraryIsGeneral` of `internal/resolve` reads each file
+  that the core library ships (YAML, Markdown and the patch of
+  TokenEconomizer) and fails when one holds a term of its deny list: the
+  paths, tools and conventions of this repository. An entry of the allow
+  list (file, term and reason) lets one file hold one term. The test fails
+  for an entry that matches nothing and for an entry with no reason. The
+  test finds only the terms of its list, so the review checks stay.
+
 ## 8. Merge rules
 
 A persona is resolved first, then the team. Layers apply in this order,

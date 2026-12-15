@@ -1,6 +1,6 @@
 # ADR 0018: Review rules and orphan checks in the core
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0019](0019-general-core.md) (the check of project text in the core, and the rank of a project-specific statement)
 - Date: 2026-12-15
 - Amends: [ADR 0007](0007-core-developer-persona.md) (the prompt of the core
   `developer`), [ADR 0010](0010-team-workflow.md) (the workflow of the lead:

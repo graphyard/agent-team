@@ -4,13 +4,9 @@
 package resolve_test
 
 import (
-	"io/fs"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
-
-	corelib "github.com/graphyard/agent-team/library"
 )
 
 // The texts that mark each review rule in a prompt. Each rule has one home
@@ -196,67 +192,5 @@ func TestReviewRulePairs(t *testing.T) {
 				t.Errorf("prompt of %s has no %q, which %s reads", tt.writer, tt.write, tt.reader)
 			}
 		})
-	}
-}
-
-// projectText matches text that belongs to the project layer of this
-// repository, not to the core library: a register row (I-<n>), the word
-// trial, and a path in .agent-team/.
-var projectText = regexp.MustCompile(registerRef.String() + `|(?i:\btrial\b)|\.agent-team/`)
-
-func TestProjectTextPattern(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		text string
-		want bool
-	}{
-		{"register row `I-89`", true},
-		{"Trial, register row", true},
-		{"a trial rule", true},
-		{"see .agent-team/personas/lead-trial.yaml", true},
-		{"AI-3 and I-x and a trialing run", false},
-		{"the personas folder", false},
-	}
-	compared := countCases(t, 6)
-	for _, tt := range tests {
-		t.Run(tt.text, func(t *testing.T) {
-			t.Parallel()
-			defer compared()
-			if got := projectText.MatchString(tt.text); got != tt.want {
-				t.Errorf("projectText matches %q = %t, want %t", tt.text, got, tt.want)
-			}
-		})
-	}
-}
-
-// TestCoreTextHasNoProjectText checks that no persona, fragment or team file
-// of the core library names a register row, a trial or a file of the project
-// layer, so that a user of agent-team does not read a rule of this repository.
-func TestCoreTextHasNoProjectText(t *testing.T) {
-	t.Parallel()
-	// personas: adversarial-reviewer, base, claude, developer, lead and
-	// reviewer. fragments: claude-coding, codegraph, design-quality,
-	// git-workflow, operating-rules, review-rubric and work-folder. teams:
-	// default.
-	const wantFiles = 6 + 7 + 1
-	checked := 0
-	for _, pattern := range []string{personaGlob, fragmentGlob, teamGlob} {
-		names, err := fs.Glob(corelib.FS, pattern)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, name := range names {
-			b, err := fs.ReadFile(corelib.FS, name)
-			if err != nil {
-				t.Fatal(err)
-			}
-			checked++
-			if loc := projectText.FindString(string(b)); loc != "" {
-				t.Errorf("core file %s has the project text %q", name, loc)
-			}
-		}
-	}
-	if checked != wantFiles {
-		t.Errorf("checked %d core files, want %d", checked, wantFiles)
 	}
 }
