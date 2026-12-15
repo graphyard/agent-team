@@ -23,11 +23,16 @@ user the path of each brief and the member that it is for, if you are
 the lead.
 `
 
+// outputKinds names the files that a member writes and hands over: the
+// report of a developer, the review of a reviewer and the verdict of an
+// adversarial reviewer.
+const outputKinds = "report, review or verdict"
+
 // hubHandoffs is the part of the section Hand-offs of the hub after the
 // list of the members.
 const hubHandoffs = `Send each member the path of its brief by message, for example
 "Your brief is ` + "`<path>`" + `." Do not ask the user to pass a brief or a
-report. Each member sends you the path of its report or review by
+report. Each member sends you the path of its ` + outputKinds + ` by
 message.
 `
 
@@ -77,6 +82,7 @@ func handoffs(t *Team, m *Member) string {
 			sendHandoffs
 	}
 	hub := m.Recipients[0]
-	return start + "Your team hands work over through\n`" + hub + "`. When your report or review is written, send `" +
-		hub + "` one\nmessage with its path. Send no other message unless your brief says\nso.\n" + sendHandoffs
+	return start + "Your team hands work over through\n`" + hub + "`. When your " + outputKinds +
+		" is written, send `" + hub + "` one\nmessage with its path. " +
+		"Send no other message unless your brief says\nso.\n" + sendHandoffs
 }

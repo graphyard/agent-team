@@ -80,7 +80,7 @@ func hubHandoffs(r string) string {
 		"`t-developer-" + r + "`, `t-reviewer-" + r + "`." + `
 Send each member the path of its brief by message, for example
 "Your brief is ` + "`<path>`" + `." Do not ask the user to pass a brief or a
-report. Each member sends you the path of its report or review by
+report. Each member sends you the path of its report, review or verdict by
 message.
 ` + sendTool
 }
@@ -90,7 +90,7 @@ message.
 func memberHandoffs(name, r string) string {
 	hub := "`t-lead-" + r + "`"
 	return handoffsHeading + "\nYour Claude session is `t-" + name + "-" + r +
-		"`. Your team hands work over through\n" + hub + ". When your report or review is written, send " +
+		"`. Your team hands work over through\n" + hub + ". When your report, review or verdict is written, send " +
 		hub + " one\nmessage with its path. Send no other message unless your brief says\nso.\n" + sendTool
 }
 

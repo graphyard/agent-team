@@ -6,7 +6,8 @@
   `developer`), [ADR 0010](0010-team-workflow.md) (the members of the default
   team, the workflow of the lead, the model of the core `reviewer`),
   [ADR 0012](0012-review-files-by-member.md) (the verdict file and the check
-  before landing)
+  before landing), [ADR 0014](0014-member-messages.md) (the hand-off text
+  names the verdict)
 
 ## Decision
 
@@ -83,6 +84,12 @@ The builder made these rulings inside the decisions above:
   to write one (owner decision of 2026-12-15). The tip and the scope of a
   round have one home, the Review section of `fragments/git-workflow.md`,
   which each member includes through `base`.
+- The section Hand-offs of each member names the output file as "report,
+  review or verdict" (`outputKinds` in `internal/resolve/handoffs.go`), because
+  the adversarial reviewer is a core member and writes a verdict. This
+  changes the text that [ADR 0014](0014-member-messages.md) gave for the
+  hand-offs of a member, and [Messages between members](../35-member-messages.md)
+  has the new text.
 - The process notes rule (`fragments/process-notes.md`) stays in the project
   layer, as a patch of each reviewer persona. The notes are a feature of the
   process loop of this repository, not of the core

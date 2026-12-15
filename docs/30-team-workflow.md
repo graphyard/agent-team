@@ -10,9 +10,9 @@ tasks, one after another or in turns.
 ## 1. Intent
 
 The lead runs the work and does not write code. The other members need one
-place to hand briefs, reports and reviews to each other. A team can work on
-more than one repo in one task, and more than one task can run at a time,
-without two tasks sharing a checkout.
+place to hand briefs, reports, reviews and verdicts to each other. A team can
+work on more than one repo in one task, and more than one task can run at a
+time, without two tasks sharing a checkout.
 
 ## 2. Goals, non-goals and anti-goals
 
@@ -20,8 +20,8 @@ Goals:
 
 - The lead splits a task into briefs, gives them to the members, checks the
   results and reports to the user. It does not change code.
-- Each task has one folder that holds its briefs, reports, review, log and
-  worktrees.
+- Each task has one folder that holds its briefs, reports, reviews, verdicts, log
+  and worktrees.
 - One task can change several repos. Each repo of the task has its own
   worktree in the task folder.
 - The git rules of the team are written once, in a shared fragment.
