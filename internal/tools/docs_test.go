@@ -464,6 +464,7 @@ func TestDocsConsistency(t *testing.T) {
 		{name: "status lines", check: checkStatusLines},
 		{name: "ADR index", check: checkADRIndex},
 		{name: "package map", check: checkPackageMap},
+		{name: "pages linked", check: checkPagesLinked},
 	}
 
 	for _, c := range checks {
@@ -478,7 +479,7 @@ func TestDocsParsing(t *testing.T) {
 	t.Parallel()
 
 	doc := []string{
-		"# Title", "~~~", "# not a heading", "~~~", "````", "```", "# also not", "````",
+		"# Title", "~~~", "# not a heading", "~~~", "````", codeFence, "# also not", "````",
 		"Setext one", "==========", "Setext two", "---", "- list item", "---",
 		"   ## Indented", "    # code block", "## Title", "| a | b |", "|---|---|",
 	}
