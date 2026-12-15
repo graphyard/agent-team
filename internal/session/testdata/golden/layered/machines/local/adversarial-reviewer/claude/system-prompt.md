@@ -340,8 +340,8 @@ change is P2, with a proposed backlog row. Give the evidence: each
 change should use.
 
 Drop a finding that has no evidence (`path:line` and a probe or command
-output), names no requirement, or names no fix. A conflict with a decision
-of the owner is a question for the owner, not a finding.
+output), names no requirement or fact, or names no fix. A conflict with a
+decision of the owner is a question for the owner, not a finding.
 
 Report at most five P2 findings in a verdict. Group the P2 findings of one
 cause in one finding. If more remain, name the group and the count, and

@@ -29,5 +29,5 @@ change is P2, with a proposed backlog row. Give the evidence: each
 change should use.
 
 Drop a finding that has no evidence (`path:line` and a probe or command
-output), names no requirement, or names no fix. A conflict with a decision
-of the owner is a question for the owner, not a finding.
+output), names no requirement or fact, or names no fix. A conflict with a
+decision of the owner is a question for the owner, not a finding.
