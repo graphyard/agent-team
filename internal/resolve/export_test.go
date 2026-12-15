@@ -37,11 +37,11 @@ type IncludeMatch struct {
 func IncludeMatches(text, name string) ([]IncludeMatch, error) {
 	var out []IncludeMatch
 	for _, loc := range includeCandidate.FindAllStringIndex(text, -1) {
-		m := includeStrict.FindStringSubmatch(text[loc[0]:loc[1]])
-		if m == nil {
-			return nil, &IncludeSyntaxError{File: name, Text: text[loc[0]:loc[1]]}
+		spec, err := includeSpec(text[loc[0]:loc[1]], name)
+		if err != nil {
+			return nil, err
 		}
-		out = append(out, IncludeMatch{Start: loc[0], End: loc[1], Path: m[1]})
+		out = append(out, IncludeMatch{Start: loc[0], End: loc[1], Path: spec})
 	}
 	return out, nil
 }
