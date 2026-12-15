@@ -10,6 +10,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -36,17 +37,19 @@ type allowEntry struct {
 // Names that the cases repeat.
 const (
 	// wantTerms is the number of terms of the deny list.
-	wantTerms  = 12
+	wantTerms  = 16
 	docFile    = "a.md"
 	runNilAway = "Run NilAway."
 	toolReason = "an example of a tool"
 	// Deny patterns that the cases of TestScanGeneral name.
-	patMake    = `\bmake (?:check|mdlint|tools|hooks|modcheck)\b`
+	patMake    = `\bmake\s+(?:check|mdlint|tools|hooks|modcheck)\b`
 	patNilaway = `\bnilaway\b`
+	patGoLib   = `\bthe\s+go\s+standard\s+library\b`
 )
 
 // generalDeny returns the deny list. Each term is a path, a tool or a
-// convention that only this repository has.
+// convention that only this repository has. A phrase of several words has
+// \s+ between them, because a prompt file wraps its lines.
 func generalDeny() []denyTerm {
 	return []denyTerm{
 		{`docs/\d{2}-`, "docs/20-config-generator.md"},
@@ -62,6 +65,12 @@ func generalDeny() []denyTerm {
 		// The project layer and its trials are not in the core.
 		{`\btrial\b`, "a trial rule"},
 		{`\.agent-team/`, "see .agent-team/personas"},
+		// Conventions of this repository that a core rule may give only as an
+		// example: "design records (for example ADRs)".
+		{patGoLib, "the Go standard library"},
+		{`\bthe\s+package\s+map\b`, "the package map"},
+		{`\bthe\s+adrs\b`, "the ADRs"},
+		{`\bno\s+adrs?\b`, "no ADRs"},
 	}
 }
 
@@ -176,12 +185,15 @@ func TestGeneralDenyTerms(t *testing.T) {
 		t.Run(d.pattern, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			scan, err := scanGeneral(fstest.MapFS{docFile: {Data: []byte(d.example)}}, []denyTerm{d}, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(scan.problems) != 1 {
-				t.Errorf("term %s on %q: problems = %q, want 1", d.pattern, d.example, scan.problems)
+			// The example, and the example with a line break for each space.
+			for _, text := range []string{d.example, strings.ReplaceAll(d.example, " ", "\n")} {
+				scan, err := scanGeneral(fstest.MapFS{docFile: {Data: []byte(text)}}, []denyTerm{d}, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(scan.problems) != 1 {
+					t.Errorf("term %s on %q: problems = %q, want 1", d.pattern, text, scan.problems)
+				}
 			}
 		})
 	}
@@ -189,6 +201,8 @@ func TestGeneralDenyTerms(t *testing.T) {
 	general := fstest.MapFS{
 		docFile: {Data: []byte("the I-O of AI-3, I-x and a trialing run; read the docs/ folder or docs/readme.md")},
 		"b.md":  {Data: []byte("an internal and external check; make a check; the tools; .coverage and agent-team")},
+		"c.md": {Data: []byte("design records (for example ADRs); the code of a library that the change calls; " +
+			"a package of the code; no design record; the adrenaline")},
 	}
 	scan, err := scanGeneral(general, deny, nil)
 	if err != nil {
@@ -237,6 +251,12 @@ func generalCases() []generalCase {
 			problems:  []string{`fragments/a.md names "NilAway" (term ` + nilaway + `)`},
 		},
 		{
+			name:      "a phrase that a line break splits",
+			files:     map[string]string{fragA: "Read the Go standard\nlibrary."},
+			wantFiles: 1,
+			problems:  []string{"fragments/a.md names \"the Go standard\\nlibrary\" (term " + patGoLib + ")"},
+		},
+		{
 			name:  "an allow entry covers its file and its term",
 			files: map[string]string{fragA: runNilAway}, wantFiles: 1,
 			allow: []allowEntry{{fragA, nilaway, toolReason}},
@@ -279,7 +299,7 @@ func generalCases() []generalCase {
 func TestScanGeneral(t *testing.T) {
 	t.Parallel()
 	cases := generalCases()
-	compared := countCases(t, 10)
+	compared := countCases(t, 11)
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()

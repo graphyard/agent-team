@@ -83,7 +83,7 @@ The repository commits its project layer in `.agent-team/`:
 The project personas are patches of the core personas, and new personas
 such as `process-steward`. The first content is the set of personas that the
 first dogfood run tried (section 10). A backport (section 8.2) removes its
-project copy: the adversarial reviewer persona, the review rubric and the
+project copy, except a project part. The adversarial reviewer persona, the review rubric and the
 design quality standard are in the core since
 [ADR 0018](../90-decisions/0018-review-rules-in-core.md). The default team of
 the core has no adversarial reviewer member and the core lead has no verdict
@@ -500,7 +500,7 @@ Status values:
 | `trial` | In `.agent-team/` and used in runs. |
 | `adopted` | Kept for this project only. Never backported. |
 | `core candidate` | The user approved a core change: a backport, a defect or a missing feature. A backlog row tracks it. |
-| `backported` | In the core library. The project copy is removed. |
+| `backported` | In the core library. The project copy is removed, except a project part that the Files column names (section 8.2). |
 | `retired` | It did not help or was replaced. The project copy is removed. |
 
 ### 8.1 Routing
@@ -532,8 +532,9 @@ The steward sets the destination of each proposal:
 5. Split the change by generality. The core serves any project
    ([General core](../20-config-generator.md#78-general-core)), and a rule of
    this repository names its own paths, tools and conventions. The general
-   part moves to the core. The project part stays in `.agent-team/` as a
-   patch of the core text. Each statement in the part that moves passes the
+   part moves to the core. The project part stays in the project: a patch of
+   the core text in `.agent-team/`, or nothing new when the rules of the
+   repository already state it. Each statement in the part that moves passes the
    "General core" check of the design quality standard.
 6. The backport is a normal change of the core: a design update, an ADR
    when `.claude/rules/workflow.md` asks for one, goldens, a review and a
@@ -559,8 +560,8 @@ to `library/` (run record
 The check kept "package" as a unit of code of most languages.
 
 A backport can move only part of a row. Run 2 moved the rubric of `I-2` and
-kept its review round protocol in the project (owner decision D15,
-2026-12-15). Record a partial backport in three places:
+kept its review round protocol in the project (owner decision D15 of the
+second dogfood run, [ADR 0018](../90-decisions/0018-review-rules-in-core.md)). Record a partial backport in three places:
 
 - The Files column of the register row names the part that moved
   (`core: <file>`) and the part that stays (`project: <file>`).

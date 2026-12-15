@@ -21,8 +21,10 @@ core library serves any project.
   and its project part, which stays a project patch. Section 8.2 of the
   [process feedback design](../80-development/50-process-feedback.md#82-backports)
   has the step and the record of a partial backport.
-- The review rubric ranks a project-specific statement in the core P1
-  (`fragments/review-rubric.md`). The design quality standard has a
+- The review rubric ranks a project-specific statement in the core as a
+  violation of the design quality standard: P1 when the change adds it, P2
+  when it was there before (`fragments/review-rubric.md`; owner decision of
+  2026-12-15, after the first review round). The design quality standard has a
   "General core" check (`fragments/design-quality.md`).
 - The test `TestCoreLibraryIsGeneral` fails when a file that the core
   library ships matches a term of a deny list: the paths, tools and
@@ -37,6 +39,16 @@ core library serves any project.
   also reads the capabilities and the patch, which the old test did not
   read. Cost if wrong: a term that the old test caught and the new list
   lacks. The new list keeps these three terms.
+- Ruling: the four convention phrases of `TestCorePromptsNeedNothingOfOthers`
+  (`the Go standard library`, `the package map`, `the ADRs`, `no ADR`) move
+  into the deny list, so the conventions of one project have one home. That
+  test is the narrow check that [ADR 0018](0018-review-rules-in-core.md)
+  names, and it keeps only the phrases about other members. Each phrase is a
+  term with `\s+` between its words, because a prompt file wraps its lines
+  (the old test read the prompt with the line breaks removed). `the ADRs`
+  stays a term, and "design records (for example ADRs)" stays general. Cost
+  if wrong: a core text that needs one of these words as an example uses an
+  allow entry with a reason.
 
 ## Rejected alternatives
 
@@ -49,7 +61,7 @@ core library serves any project.
   the file, the term and the reason, and the test fails for an entry that
   matches nothing.
 - **A deny list in a data file.** A Go table in the test is read with the
-  test, and the build has no new file to load (owner decision D3).
+  test, and the build has no new file to load (owner decision of 2026-12-15).
 - **A list of allowed words instead of a deny list.** The core text is
   prose, and no list of words can be complete.
 - **Keep the old test and add the new one.** Two tests would hold the same

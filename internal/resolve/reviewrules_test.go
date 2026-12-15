@@ -110,16 +110,14 @@ func TestAdversarialReviewerRules(t *testing.T) {
 
 // TestCorePromptsNeedNothingOfOthers checks that no core prompt names a file or
 // a rule of another member that no core rule asks for (a findings register of
-// the lead, a backlog of the repository), or a convention of one project (the
-// Go standard library, the package map, the ADRs), or a gate without a rank
-// ("open defect": the gate is "open P0 or P1 finding"). The core serves any
-// project, and a rule may name such a convention only as an example.
+// the lead, a backlog of the repository), or a gate without a rank ("open
+// defect": the gate is "open P0 or P1 finding"). The conventions of one
+// project are in the deny list of TestCoreLibraryIsGeneral.
 func TestCorePromptsNeedNothingOfOthers(t *testing.T) {
 	t.Parallel()
 	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
 	banned := []string{
 		"`findings.md`", "backlog row", "open defect", "ask for what you need",
-		"the Go standard library", "the package map", "the ADRs", "no ADR",
 	}
 	compared := countCases(t, 4)
 	for _, name := range []string{lead, developer, reviewer, adversarial} {
