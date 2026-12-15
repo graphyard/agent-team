@@ -263,12 +263,14 @@ known ways around them, not a complete list:
 The boundary is the check before the lead lands a branch of the steward
 (section 9). In the light check, the lead checks item 1 first: the diff
 touches only Markdown and YAML files of `.agent-team/` and the backlog
-page. Item 1 sees only the committed files. So the commands of item 4
-run in a fresh checkout of the checked commit, with `HOME` and the other
-folders of the user in a scratch folder, and not in the worktree of the
-steward. Section 9 item 4 gives the steps. Item 1 lets a
-`.markdownlint-cli2.yaml` pass, so the `make mdlint` of item 4 can still
-import a module that such a file names (register row `I-50`).
+page. Item 1 sees only the committed files. So item 4 runs the
+[commit check](10-static-analysis.md#9-commit-check) on the checked
+commit, and not in the worktree of the steward. Section 9 item 4 gives
+the steps. The branch cannot change the script that checks it, but the
+`Makefile` and the tests of the branch still run with the rights of the
+user. Item 1 lets a `.markdownlint-cli2.yaml` pass, so the `make mdlint`
+of item 4 can still import a module that such a file names (register row
+`I-50`).
 
 The known write paths of the commands of the steward are:
 
@@ -523,63 +525,36 @@ The steward sets the destination of each proposal:
      matches an item that the user approved, as the section "Decisions" of
      the run record names it.
   3. Each code name and path in the changed text exists.
-  4. `make mdlint` and `agent-team validate` pass. When the diff changes
-     a file in `.agent-team/personas/` or `.agent-team/fragments/`,
-     `make test` passes too (register row `I-25`). Item 1 sees only the
-     committed diff, so these commands run in a fresh checkout of the
-     checked commit, not in the worktree of the steward. In that
-     worktree, the commands also run an untracked file, an ignored file
-     such as a file in `node_modules/.bin/`, and a changed tracked file
-     (verdict 6 of the task `2026-12-12-developer-report-name-process`).
-     `<sha>` is the full id of the checked commit. The checkout is
-     `<checkout>`, that is `{{team.work_dir}}/<task id>/checks/<sha>`,
-     outside `worktrees/`. A `cd` persists only in a working folder of the
-     session, and the work folder is a working folder of each member,
-     because `base` gives it to `--add-dir`
-     ([config generator](../20-config-generator.md), section 7.3). The
-     checkout holds the `CLAUDE.md` of the repository at `<sha>`, which is
-     part of the code, as in `worktrees/`. `<scratch>` is a new empty
-     folder in the scratchpad of the lead, and holds only the folders of
-     the variables of step 4. Steps 2 to 4 use a plain `cd` and plain
-     git, not a subshell and not `git -C`
-     ([ADR 0013](../90-decisions/0013-lead-runs-plain-git.md)). The lead
+  4. The [commit check](10-static-analysis.md#9-commit-check) passes on
+     the checked commit. It runs `make test` on each light check
+     (register row `I-25`). Item 1 sees only the committed diff, so the
+     check runs in a fresh checkout of the checked commit, not in the
+     worktree of the steward. In that worktree, the commands also run an
+     untracked file, an ignored file such as a file in
+     `node_modules/.bin/`, and a changed tracked file (verdict 6 of the
+     task `2026-12-12-developer-report-name-process`). The lead runs the
+     copy of the script in `origin/main`, not the copy of the branch, so
+     the author of the checked commit cannot change the script that
+     checks it. `<sha>` is the full id of the checked commit. The lead
      does these steps:
-     1. From the main checkout, it runs
-        `git worktree add --detach '<checkout>' <sha>`. The checkout
-        keeps `.git`, so `make mdlint` finds the files with
-        `git ls-files`.
-     2. It runs `cd '<checkout>'` as a command of its own. Then
-        `git rev-parse --show-toplevel` prints `<checkout>`, and
-        `git status --porcelain --ignored --untracked-files=all` prints
-        nothing. Else the lead stops.
-     3. In it, `git rev-parse HEAD` prints `<sha>`. Else the lead stops.
-     4. In it, the lead runs `make tools`, `CI=1 make test` when
-        `make test` is due, `make mdlint` and
-        `go run ./cmd/agent-team validate`. `HOME`, `GOENV`,
-        `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_DATA_HOME` and
-        `XDG_STATE_HOME` are set on the command line of each command, to
-        folders in `<scratch>`, outside the checkout. `GOWORK=off` is set
-        there too, so go does not use a `go.work` file in a folder above
-        the checkout, such as the task folder, as in the pre-push hook
-        ([static analysis](10-static-analysis.md#tested-notes)). Then the Go caches,
-        the Go telemetry, the npm cache and the caches of golangci-lint
-        and agent-team are in `<scratch>`. `CI=1` keeps
-        `.coverage-baseline.json` unchanged. `make mdlint` prints
-        `Linting: <n> files` with `<n>` above 0, because a linter that
-        checks no file also passes. `make tools` needs the network,
-        because the caches start empty.
-     5. From the main checkout, the lead removes the checkout with
-        `git worktree remove '<checkout>'`, and then the empty `checks/`
-        folder with `rmdir`, which fails on a folder that is not empty.
-        If git or `rmdir` refuses, the lead stops and asks the user. It
-        never uses a recursive delete. After a stop in step 2, 3 or 4,
-        the lead does step 5 too.
+     1. In the main checkout, it runs `git fetch`.
+     2. It makes `<scratch>`, a new empty folder in its scratchpad. In the
+        main checkout, it runs
+        `git archive origin/main scripts | tar -x -C '<scratch>'`.
+     3. In the main checkout, it runs
+        `TMPDIR='<scratch>' sh '<scratch>/scripts/check-commit.sh' <sha>`.
+        `TMPDIR` puts the scratch folder of the script in `<scratch>`.
+        The step passes when the script exits 0 and prints
+        `check-commit: passed <sha>`.
 
-     Rule 13 of `.agent-team/personas/lead-trial.yaml` holds the same
-     steps as commands. The fresh checkout
-     shares the `.git` folder of the main checkout, so its git config
-     still applies (section 6.3). A backlog row tracks a make target for
-     these steps.
+     In the main checkout, the lead runs only git (the git workflow
+     fragment, [team workflow](../30-team-workflow.md#6-fragments)). The
+     owner approved two other commands there: the `tar` of step 2, which
+     writes only in `<scratch>`, and the script call of step 3, which runs
+     the checks in a checkout of its own, not in the main checkout. Rule 13 of
+     `.agent-team/personas/lead-trial.yaml` holds the same steps as
+     commands. The checkout of the script shares the `.git` folder of the
+     main checkout, so its git config still applies (section 6.3).
   5. The lead knows of no error in the diff. If it finds one, it briefs a
      fix before it lands.
   6. Each row of the trial evidence of the run record names its rules or

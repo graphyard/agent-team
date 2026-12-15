@@ -182,55 +182,27 @@ prompt: |
      a. The diff touches only the paths that the brief names.
      b. Each change matches an item that the user approved.
      c. Each code name and path in the changed text exists.
-     d. `make mdlint` and `agent-team validate` pass. When the diff
-        changes a file in `.agent-team/personas/` or
-        `.agent-team/fragments/`, `make test` passes too (trial, register
-        row `I-25`). Item a sees only the committed diff. So run these
-        commands in a fresh checkout of the checked commit, never in the
-        worktree of a member (section 9 item 4 of
-        `docs/80-development/50-process-feedback.md`). `<sha>` is the
-        full id of the checked commit. `<checkout>` is
-        `{{team.work_dir}}/<task id>/checks/<sha>`, outside `worktrees/`.
-        A `cd` persists only in a working folder of your session, and the
-        work folder is one, because `base` gives it to `--add-dir`
-        (`add_dirs`, section 7.3 of `docs/20-config-generator.md`). The
-        checkout holds the `CLAUDE.md` of the repository at `<sha>`, which
-        is part of the code, as in `worktrees/`. `<scratch>` is a new
-        empty folder in your scratchpad, and holds only the folders of
-        `<env>`. `<env>` is `GOWORK=off` and these variables, each set
-        to a folder in `<scratch>`:
-        `HOME='<scratch>/home'`,
-        `GOENV='<scratch>/home/.config/go/env'`,
-        `XDG_CONFIG_HOME='<scratch>/home/.config'`,
-        `XDG_CACHE_HOME='<scratch>/home/.cache'`,
-        `XDG_DATA_HOME='<scratch>/home/.local/share'` and
-        `XDG_STATE_HOME='<scratch>/home/.local/state'`. `GOWORK=off`
-        keeps go from using a `go.work` file in a folder above the
-        checkout, as in the pre-push hook ("Tested notes" in
-        `docs/80-development/10-static-analysis.md`). Write the variables
-        before the command, with a space between each two.
-        1. In the main checkout, run
-           `git worktree add --detach '<checkout>' <sha>`.
-        2. Run `cd '<checkout>'`, then
-           `git rev-parse --show-toplevel`, which must print
-           `<checkout>`. Then run
-           `git status --porcelain --ignored --untracked-files=all`. It
-           must print nothing. Else stop.
-        3. Run `git rev-parse HEAD`. It must print `<sha>`. Else stop.
-        4. Run `<env> make tools`, `<env> CI=1 make test` when
-           `make test` is due as above, `<env> make mdlint` and
-           `<env> go run ./cmd/agent-team validate`, each as a command of
-           its own. Each must pass. `make mdlint` must print
-           `Linting: <n> files` with `<n>` above 0, because a linter that
-           checks no file also passes. `make tools` needs the network:
-           the caches in `<scratch>` start empty.
-        5. Run `cd '<main checkout>'`, then
-           `git worktree remove '<checkout>'`, then
-           `rmdir '{{team.work_dir}}/<task id>/checks'`. An `rmdir` of a
-           folder that is not empty fails and deletes nothing. If git or
-           `rmdir` refuses, stop and ask the user. Never use a recursive
-           delete (operating rule 1). After a stop in step 2, 3 or 4, do
-           step 5 too.
+     d. The commit check of section 9 of
+        `docs/80-development/10-static-analysis.md` passes on the checked
+        commit. It runs `make test` on each light check (trial, register
+        row `I-25`). Item a sees only the committed diff. So the check
+        runs in a fresh checkout of the commit, never in the worktree of a
+        member (section 9 item 4 of
+        `docs/80-development/50-process-feedback.md`). Run the copy of the
+        script in `origin/main`, not the copy of the branch, so that the
+        author of the checked commit cannot change the script that checks
+        it. `<sha>` is the full id of the checked commit.
+        1. In the main checkout, run `git fetch`.
+        2. Make `<scratch>`, a new empty folder in your scratchpad. In the
+           main checkout, run
+           `git archive origin/main scripts | tar -x -C '<scratch>'`.
+        3. In the main checkout, run
+           `TMPDIR='<scratch>' sh '<scratch>/scripts/check-commit.sh' <sha>`.
+           It must exit 0 and print `check-commit: passed <sha>`.
+        In the main checkout you run only git, but the owner approved two
+        other commands there: the `tar` of command 2, which writes only in
+        `<scratch>`, and the script call of command 3, which runs the
+        checks in a checkout of its own, not in the main checkout.
      e. You know of no error in the diff. If you find one, brief a fix
         before you land.
      For a branch of a process steward (a `-process` task), items a and b
