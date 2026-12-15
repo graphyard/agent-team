@@ -48,8 +48,8 @@ The work has three projects. Each project is a slice of the
    came from.
 4. The same lock file and inputs give the same output.
 5. The core library is general. It serves any project, so the text of one
-   project stays in its project layer. Otherwise each user of agent-team
-   reads the rules of another project, and patches them out. See
+   project stays in that project. Otherwise each user of agent-team reads
+   the rules of another project, and patches them out. See
    [General core](20-config-generator.md#78-general-core) and
    [ADR 0019](90-decisions/0019-general-core.md).
 
