@@ -39,10 +39,8 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 		{
 			developer, "core:personas/developer", model("sonnet", "medium"),
 			map[string]any{
-				keyAllow: anys(slices.Concat(
-					[]string{toolRead, toolGrep, toolGlob, toolSimpleEnglish, toolSimplify},
-					devRules(team), readGit())...),
-				keyDeny: anys(denyGitOutput, denyGitPath, denyGitFiles, denyUserGit, denyUserGitDir),
+				keyAllow: anys(slices.Concat(claudeAllow(), []string{toolSimplify}, devRules(team))...),
+				keyDeny:  anys(claudeDeny()[1:]...), // developer removes Agent
 			},
 			claudeOf(t, f, developer, "default") + "\n\n" + developerText + "\n\n" +
 				fragment(t, codingFragment) + "\n",
@@ -50,13 +48,13 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 		{
 			reviewer, "core:personas/reviewer", model("sonnet", "medium"),
 			map[string]any{
-				keyAllow: anys(slices.Concat(
-					[]string{toolRead, toolGrep, toolGlob, toolSimpleEnglish, reviewRule(team)}, readGit())...),
-				keyDeny: anys(toolAgent, denyGitOutput),
+				keyAllow: anys(append(claudeAllow(), reviewRule(team))...),
+				keyDeny:  anys(claudeDeny()...),
 			},
 			claudeOf(t, f, reviewer, "default") + "\n\n" + asMember(personaText(t, reviewPersona), reviewer) + "\n",
 		},
 	}
+	compared := countCases(t, 3)
 	for _, tt := range tests {
 		t.Run(tt.member, func(t *testing.T) {
 			t.Parallel()
@@ -79,6 +77,7 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 			if got := m.Sources[0].Path; got != basePersona {
 				t.Errorf("first source = %q, want the base persona", got)
 			}
+			compared()
 		})
 	}
 }
@@ -120,10 +119,21 @@ func reviewRule(team *resolve.Team) string {
 // [claudeLocalRule].
 func workTools(team *resolve.Team) map[string]any {
 	return map[string]any{
-		keyAllow: anys(slices.Concat(
-			[]string{toolRead, toolGrep, toolGlob, toolSimpleEnglish, workRule(team)}, readGit())...),
-		keyDeny: anys(toolAgent, denyGitOutput, claudeRule(team), claudeLocalRule(team)),
+		keyAllow: anys(append(claudeAllow(), workRule(team))...),
+		keyDeny:  anys(append(claudeDeny(), claudeRule(team), claudeLocalRule(team))...),
 	}
+}
+
+// claudeAllow returns the allow rules of the core claude persona, in the
+// order of its file.
+func claudeAllow() []string {
+	return append([]string{toolRead, toolGrep, toolGlob, toolSimpleEnglish}, readGit()...)
+}
+
+// claudeDeny returns the deny rules of the core claude persona, in the order
+// of its file: Agent first.
+func claudeDeny() []string {
+	return []string{toolAgent, denyGitOutput, denyGitPath, denyGitFiles, denyUserGit, denyUserGitDir}
 }
 
 // readGit returns the read-only git rules that each core member allows, in
@@ -155,8 +165,13 @@ func TestCorePersonaTools(t *testing.T) {
 	// Each core member reads git without a question and cannot write a
 	// file with git --output. The persona lists do not name SendMessage and
 	// ListAgents: claude.Map sets them.
-	sorted := func(rules ...string) []string {
-		out := slices.Concat(rules, readGit())
+	allowed := func(rules ...string) []string {
+		out := slices.Concat(claudeAllow(), []string{explore}, rules)
+		slices.Sort(out)
+		return out
+	}
+	denied := func(rules ...string) []string {
+		out := append(claudeDeny(), rules...)
 		slices.Sort(out)
 		return out
 	}
@@ -168,27 +183,15 @@ func TestCorePersonaTools(t *testing.T) {
 		team        *resolve.Team
 		allow, deny []string
 	}{
+		{lead, team, allowed(workRule(team)), denied(claudeRule(team), claudeLocalRule(team))},
+		{reviewer, team, allowed(reviewRule(team)), denied()},
 		{
-			lead, team,
-			sorted(workRule(team), toolGlob, toolGrep, toolRead, toolSimpleEnglish, explore),
-			[]string{toolAgent, denyGitOutput, claudeLocalRule(team), claudeRule(team)},
+			developer, team, allowed(append(devRules(team), toolSimplify)...),
+			slices.DeleteFunc(denied(), func(r string) bool { return r == toolAgent }),
 		},
-		{
-			reviewer, team,
-			sorted(reviewRule(team), toolGlob, toolGrep, toolRead, toolSimpleEnglish, explore),
-			[]string{toolAgent, denyGitOutput},
-		},
-		{
-			developer, team,
-			sorted(append(devRules(team), toolGlob, toolGrep, toolRead, toolSimpleEnglish, toolSimplify, explore)...),
-			[]string{denyGitOutput, denyGitPath, denyGitFiles, denyUserGitDir, denyUserGit},
-		},
-		{
-			"solo", solo,
-			sorted(toolGlob, toolGrep, toolRead, toolSimpleEnglish, explore),
-			[]string{toolAgent, denyGitOutput, denyGitPath, denyGitFiles, denyUserGitDir, denyUserGit},
-		},
+		{"solo", solo, allowed(), denied()},
 	}
+	compared := countCases(t, 4)
 	for _, tt := range tests {
 		t.Run(tt.member, func(t *testing.T) {
 			t.Parallel()
@@ -200,6 +203,7 @@ func TestCorePersonaTools(t *testing.T) {
 			if got := effective(t, tools[keyDeny], m.Deny); !slices.Equal(got, tt.deny) {
 				t.Errorf("deny = %v, want %v", got, tt.deny)
 			}
+			compared()
 		})
 	}
 }
@@ -208,19 +212,7 @@ func TestCorePersonaTools(t *testing.T) {
 // capability rules caps, as the Claude settings get them.
 func effective(t *testing.T, list any, caps []string) []string {
 	t.Helper()
-	items, ok := list.([]any)
-	if !ok {
-		t.Fatalf("rules = %v, want a list", list)
-	}
-	out := make([]string, 0, len(items)+len(caps))
-	for _, v := range items {
-		r, ok := v.(string)
-		if !ok {
-			t.Fatalf("rule = %v, want a string", v)
-		}
-		out = append(out, r)
-	}
-	out = append(out, caps...)
+	out := append(ruleStrings(t, list), caps...)
 	slices.Sort(out)
 	return slices.Compact(out)
 }
@@ -1002,8 +994,8 @@ func TestKnownTools(t *testing.T) {
 	t.Parallel()
 	got := resolve.KnownTools()
 	brief := []string{
-		toolAgent, "Bash", "Edit", "Glob", "Grep", "NotebookEdit", toolRead,
-		"Skill", "TodoWrite", "WebFetch", "WebSearch", "Write",
+		toolAgent, "Bash", toolEdit, "Glob", "Grep", "NotebookEdit", toolRead,
+		"Skill", "TodoWrite", "WebFetch", toolSearch, toolWrite,
 		"McpTaskCheck", "PushNotification", "RemoteTrigger",
 	}
 	for _, want := range brief {
@@ -1201,12 +1193,18 @@ func TestBasePersonaProviderNeutral(t *testing.T) {
 	}
 }
 
-// personaRules returns the allow and deny rules of the core persona file
-// path, as written.
+// personaRules returns the allow and deny rules that the core persona file
+// path writes: a plain list, or the add and remove lists of a map.
 func personaRules(t *testing.T, path string) []string {
 	t.Helper()
-	tools := readPersona(t, path).Tools
-	return slices.Concat(tools[keyAllow], tools[keyDeny])
+	var out []string
+	for _, v := range readPersona(t, path).Tools {
+		out = append(out, written(t, v)...)
+		if m, ok := v.(map[string]any); ok && m["remove"] != nil {
+			out = append(out, ruleStrings(t, m["remove"])...)
+		}
+	}
+	return out
 }
 
 // TestDesignNamesPersonaRules checks that section 7 of the team workflow
@@ -1221,7 +1219,7 @@ func TestDesignNamesPersonaRules(t *testing.T) {
 	}
 	_, section, _ := strings.Cut(string(b), "\n## 7. Personas\n")
 	section, _, _ = strings.Cut(section, "\n## 8.")
-	_, leadBullet, _ := strings.Cut(section, "\n- `lead` gives its own tool lists")
+	_, leadBullet, _ := strings.Cut(section, "\n- `lead` adds to the lists of `claude`")
 	leadBullet, _, _ = strings.Cut(leadBullet, "Its prompt gives")
 	if section == "" || leadBullet == "" {
 		t.Fatal("section 7 or its lead bullet not found")
@@ -1238,7 +1236,9 @@ func TestDesignNamesPersonaRules(t *testing.T) {
 			}
 		}
 	}
-	if compared == 0 {
-		t.Error("no rule compared")
+	// The rules that claude, developer, lead and reviewer write.
+	const wantRules = 16 + 4 + 3 + 1
+	if compared != wantRules {
+		t.Errorf("compared %d rules, want %d", compared, wantRules)
 	}
 }

@@ -2,22 +2,12 @@ extends: claude
 model: {name: opus, effort: high}
 tools:
   allow:
-    - Read
-    - Grep
-    - Glob
-    - "Skill(plain-english:simple-english)"
-    - "Edit(/{{team.work_dir}}/*/*.md)"
-    - "Bash(git status:*)"
-    - "Bash(git log:*)"
-    - "Bash(git diff:*)"
-    - "Bash(git show:*)"
-    - "Bash(git rev-parse:*)"
-    - "Bash(git worktree list:*)"
+    add:
+      - "Edit(/{{team.work_dir}}/*/*.md)"
   deny:
-    - Agent
-    - "Bash(git * --output*)"
-    - "Edit(/{{team.work_dir}}/**/CLAUDE.md)"
-    - "Edit(/{{team.work_dir}}/**/CLAUDE.local.md)"
+    add:
+      - "Edit(/{{team.work_dir}}/**/CLAUDE.md)"
+      - "Edit(/{{team.work_dir}}/**/CLAUDE.local.md)"
 prompt: |
   You lead the team. You split the work into briefs, give the briefs to the
   other members, check the results and report to the user.

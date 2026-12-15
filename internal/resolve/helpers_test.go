@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -39,11 +40,13 @@ func fragment(t *testing.T, path string) string {
 	return strings.TrimRight(string(b), "\n")
 }
 
-// corePersona is the prompt and the tool lists of a core persona file, as
-// written.
+// corePersona is the parent, the prompt and the tool lists of a persona
+// file, as written.
 type corePersona struct {
-	Prompt string              `yaml:"prompt"`
-	Tools  map[string][]string `yaml:"tools"`
+	Extends string         `yaml:"extends"`
+	Patches string         `yaml:"patches"`
+	Prompt  string         `yaml:"prompt"`
+	Tools   map[string]any `yaml:"tools"`
 }
 
 // readPersona returns the core persona file path.
@@ -53,8 +56,14 @@ func readPersona(t *testing.T, path string) corePersona {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return parsePersona(t, b)
+}
+
+// parsePersona returns the persona file with content b.
+func parsePersona(t *testing.T, b []byte) corePersona {
+	t.Helper()
 	var p corePersona
-	err = yaml.Unmarshal(b, &p)
+	err := yaml.Unmarshal(b, &p)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,6 +128,9 @@ const (
 	toolAgent         = "Agent"
 	toolGrep          = "Grep"
 	toolGlob          = "Glob"
+	toolEdit          = "Edit"
+	toolWrite         = "Write"
+	toolSearch        = "WebSearch"
 	toolSimpleEnglish = "Skill(plain-english:simple-english)"
 	toolSimplify      = "Skill(simplify)"
 	denyGitPath       = "Edit(**/.git)"
@@ -138,6 +150,20 @@ const (
 	claudeRef         = "core:personas/claude"
 	soloTeamBody      = "name: t\nmembers:\n  solo: {persona: x}\n"
 )
+
+// countCases returns the function that a case calls after it compared its
+// result. The test fails when the number of calls is not want.
+func countCases(t *testing.T, want int32) func() {
+	t.Helper()
+	var compared atomic.Int32
+	// Cleanup runs after the parallel subtests end.
+	t.Cleanup(func() {
+		if got := compared.Load(); got != want {
+			t.Errorf("compared %d cases, want %d", got, want)
+		}
+	})
+	return func() { compared.Add(1) }
+}
 
 // fixture is a project with the core library, the fixture library ext and
 // the project files that a test gives.

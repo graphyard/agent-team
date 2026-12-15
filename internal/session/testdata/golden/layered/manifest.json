@@ -42,15 +42,15 @@
             "Grep",
             "Glob",
             "Skill(plain-english:simple-english)",
-            "Skill(simplify)",
-            "Edit(/$WORK/*/report-developer.md)",
-            "Edit(/$WORK/*/worktrees/*/**/*)",
             "Bash(git status:*)",
             "Bash(git log:*)",
             "Bash(git diff:*)",
             "Bash(git show:*)",
             "Bash(git rev-parse:*)",
-            "Bash(git worktree list:*)"
+            "Bash(git worktree list:*)",
+            "Skill(simplify)",
+            "Edit(/$WORK/*/report-developer.md)",
+            "Edit(/$WORK/*/worktrees/*/**/*)"
           ],
           "deny": [
             "Bash(git * --output*)",
@@ -141,7 +141,7 @@
           "library": "core",
           "path": "personas/developer.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:f4973b77488306929308d7cc2a925813470bc2a6e3d1e9d4b72cbe642b1ec72c"
+          "content_hash": "sha256:75350ca5648a18ee56278bd46e689d219e9de7afec617a53b216fc509872cc27"
         },
         {
           "library": "core",
@@ -234,17 +234,21 @@
             "Grep",
             "Glob",
             "Skill(plain-english:simple-english)",
-            "Edit(/$WORK/*/*.md)",
             "Bash(git status:*)",
             "Bash(git log:*)",
             "Bash(git diff:*)",
             "Bash(git show:*)",
             "Bash(git rev-parse:*)",
-            "Bash(git worktree list:*)"
+            "Bash(git worktree list:*)",
+            "Edit(/$WORK/*/*.md)"
           ],
           "deny": [
             "Agent",
             "Bash(git * --output*)",
+            "Edit(**/.git)",
+            "Edit(**/.git/**)",
+            "Edit(~/.gitconfig)",
+            "Edit(~/.config/git/**)",
             "Edit(/$WORK/**/CLAUDE.md)",
             "Edit(/$WORK/**/CLAUDE.local.md)"
           ]
@@ -275,6 +279,8 @@
           "deny": [
             "Agent",
             "Bash(git * --output*)",
+            "Edit(**/.git)",
+            "Edit(**/.git/**)",
             "Edit(/$ROOT/.agent-team/sessions/golden/**)",
             "Edit(/$ROOT/.claude/settings.json)",
             "Edit(/$ROOT/.claude/settings.local.json)",
@@ -282,6 +288,8 @@
             "Edit(/$WORK/**/CLAUDE.md)",
             "Edit(/$WORK/*/worktrees/*/.claude/settings.json)",
             "Edit(/$WORK/*/worktrees/*/.claude/settings.local.json)",
+            "Edit(~/.config/git/**)",
+            "Edit(~/.gitconfig)",
             "ListAgents"
           ]
         },
@@ -328,7 +336,7 @@
           "library": "core",
           "path": "personas/lead.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:f61c157c36684ab3a69b9fcb25bc88786baf27e7bc58765c0f1ed8cd6f4bbd2b"
+          "content_hash": "sha256:0533b00c5fb2abe3de9233701467e84aa271c8f6305c61a6656523f296b7371b"
         },
         {
           "library": "project",

@@ -44,6 +44,8 @@
     "deny": [
       "Agent",
       "Bash(git * --output*)",
+      "Edit(**/.git)",
+      "Edit(**/.git/**)",
       "Edit(/$ROOT/.agent-team/sessions/golden/**)",
       "Edit(/$ROOT/.claude/settings.json)",
       "Edit(/$ROOT/.claude/settings.local.json)",
@@ -51,6 +53,8 @@
       "Edit(/$WORK/**/CLAUDE.md)",
       "Edit(/$WORK/*/worktrees/*/.claude/settings.json)",
       "Edit(/$WORK/*/worktrees/*/.claude/settings.local.json)",
+      "Edit(~/.config/git/**)",
+      "Edit(~/.gitconfig)",
       "ListAgents"
     ]
   }

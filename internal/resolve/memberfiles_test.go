@@ -12,7 +12,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -156,18 +155,11 @@ func TestOwnKind(t *testing.T) {
 		{"verdict-*.md", kindVerdict, false},
 		{"probes-a/", kindProbes, false},
 	}
-	var compared atomic.Int32
-	// Cleanup runs after the parallel subtests end.
-	t.Cleanup(func() {
-		const wantCases = 22
-		if n := compared.Load(); n != wantCases {
-			t.Errorf("compared %d cases, want %d", n, wantCases)
-		}
-	})
+	compared := countCases(t, 22)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			compared.Add(1)
+			defer compared()
 			if kind, ok := ownKind(tt.name, "a-2"); kind != tt.kind || ok != tt.ok {
 				t.Errorf("ownKind = %q, %t, want %q, %t", kind, ok, tt.kind, tt.ok)
 			}
@@ -227,18 +219,11 @@ func TestMemberFiles(t *testing.T) {
 			nil,
 		},
 	}
-	var compared atomic.Int32
-	// Cleanup runs after the parallel subtests end.
-	t.Cleanup(func() {
-		const wantCases = 8
-		if n := compared.Load(); n != wantCases {
-			t.Errorf("compared %d cases, want %d", n, wantCases)
-		}
-	})
+	compared := countCases(t, 8)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			compared.Add(1)
+			defer compared()
 			got := memberFiles(tt.text, tt.member)
 			if !slices.Equal(got.kinds, tt.kinds) || !slices.Equal(got.foreign, tt.foreign) {
 				t.Errorf("memberFiles = %q, %q, want %q, %q", got.kinds, got.foreign, tt.kinds, tt.foreign)
@@ -269,15 +254,15 @@ func layerFiles(t *testing.T) map[string]string {
 	return files
 }
 
-// personaRefs returns the reference of each persona of the core library and
-// of files that a member can name: each persona file that patches no persona,
-// other than the core base persona, which has no provider. Its text is part
-// of each other persona.
-func personaRefs(t *testing.T, files map[string]string) []string {
+// personaFiles returns each persona file of the core library and of files,
+// the project layer, by its reference with the ".yaml" extension.
+func personaFiles(t *testing.T, files map[string]string) map[string][]byte {
 	t.Helper()
 	all := map[string][]byte{}
 	for name, content := range files {
-		all["project:"+name] = []byte(content)
+		if strings.HasPrefix(name, "personas/") {
+			all["project:"+name] = []byte(content)
+		}
 	}
 	names, err := fs.Glob(corelib.FS, "personas/*.yaml")
 	if err != nil {
@@ -289,9 +274,19 @@ func personaRefs(t *testing.T, files map[string]string) []string {
 			t.Fatal(err)
 		}
 	}
+	return all
+}
+
+// personaRefs returns the reference of each persona of the core library and
+// of files that a member can name: each persona file that patches no persona,
+// other than the core base persona, which has no provider. Its text is part
+// of each other persona.
+func personaRefs(t *testing.T, files map[string]string) []string {
+	t.Helper()
+	all := personaFiles(t, files)
 	var refs []string
 	for _, ref := range slices.Sorted(maps.Keys(all)) {
-		if !strings.HasSuffix(ref, ".yaml") || ref == "core:"+basePersona {
+		if ref == "core:"+basePersona {
 			continue
 		}
 		var doc struct {

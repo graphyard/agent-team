@@ -392,8 +392,8 @@ user says so.
   every task folder and worktree. The build gives the folder in
   `permissions.additionalDirectories` of the member's `settings.json`, which
   asks no trust prompt ([ADR 0016](90-decisions/0016-extra-folders-in-settings.md)).
-  Lists replace, so a persona that sets its own `add_dirs` must keep this
-  entry.
+  An `add_dirs` list replaces the list below, so a persona that sets its
+  own `add_dirs` must keep this entry.
 - Each core member allows the read-only git commands
   `Bash(git status:*)`, `Bash(git log:*)`, `Bash(git diff:*)`,
   `Bash(git show:*)`, `Bash(git rev-parse:*)` and
@@ -411,25 +411,47 @@ user says so.
   plain commands still run with no question
   ([live check](35-member-messages.md#4-facts-from-claude-code), which also
   names the commands that the rule refuses by mistake).
-  `claude`, `lead`, `developer` and `reviewer` each list these rules,
-  because lists replace. Each other `Bash` command asks the user in the
-  `manual` mode of `claude`. A prefix rule does not match
+  `claude` lists these git rules, the allow rules `Read`, `Grep` and
+  `Glob`, and the deny rules `Agent`, `Edit(**/.git)`,
+  `Edit(**/.git/**)`, `Edit(~/.gitconfig)` and `Edit(~/.config/git/**)`.
+  `lead`, `developer` and `reviewer` add to these lists and remove from
+  them
+  ([generator design, section 8](20-config-generator.md#8-merge-rules)),
+  so each rule of `claude` is written one time. Each other `Bash` command
+  asks the user in the `manual` mode of `claude`. A prefix rule does not match
   `git -C '<folder>' status` or `cd '<folder>' && git status`, so these
   forms ask too; a `git status` after a separate `cd` into an added folder
   does not (Claude Code 2.1.345, checked on 2026-12-11). So no member,
   also not the lead, runs git with `-C`. A rule such as
   `Bash(git -C * status:*)` is not used, because `*` also matches
   `git -C x push origin status`.
+- The deny rules `Edit(**/.git)` and `Edit(**/.git/**)` of `claude` mean
+  that no core member can write the git config, a hook or the `.git` file of
+  a worktree with `Edit` or `Write`. Without these rules, `developer` could
+  set `core.fsmonitor` or `diff.external`, and the allowed `git status` or
+  `git diff` would run that command with no question. The rules have no `/`
+  at the start, so they match a `.git` path anywhere, also the main checkout
+  outside the work root. A deny wins over an allow rule, also in a worktree.
+  A persona or patch on top of `claude` keeps these rules, unless it removes
+  them or sets a plain `deny` list.
+  The deny rules `Edit(~/.gitconfig)` and `Edit(~/.config/git/**)` name the
+  user git config files, so that a later wider allow rule cannot reach them.
+  The `.git` rules do not close the whole git config path. Git also uses a
+  folder with `HEAD`, `config`, `objects/` and `refs/` as a repository, and
+  these names match the worktree rule of `developer`. Two guards close this.
+  The launch script sets `safe.bareRepository=explicit` (section 9.2 of the
+  [generator design](20-config-generator.md)), so git does not use such a
+  folder that it finds, and its `core.fsmonitor` does not run (git 2.38 or
+  later). Claude Code 2.1.345 also asks before it writes a file named `HEAD`
+  that can make git treat its folder as a repository.
 - No core member allows a bare `Skill`. Each allows the skill that its
   prompt names, `Skill(plain-english:simple-english)`, and `developer`
   also allows `Skill(simplify)`. The checks of these rules are in
   [ADR 0010](90-decisions/0010-team-workflow.md): both skills also run
   without an allow rule, so no question goes away or comes back.
-- `lead` gives its own tool lists: allow `Read`, `Grep`, `Glob`,
-  `Skill(plain-english:simple-english)`, the read-only git rules above,
-  and one `Edit` rule,
+- `lead` adds to the lists of `claude` one allow rule,
   `Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
-  each task folder; deny `Agent`, `Bash(git * --output*)`,
+  each task folder, and the deny rules
   `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
   `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)`. The build adds the rules
   for `SendMessage` and `ListAgents`, as above. A file in `worktrees/` is
@@ -459,15 +481,16 @@ user says so.
   and changes to code; the git and code search steps of the workflow
   (`git worktree add`, the copy of `.codegraph/`, `codegraph sync`) are
   allowed.
-- `reviewer` allows one `Edit` rule,
+- `reviewer` adds one `Edit` rule,
   `Edit(/{{team.work_dir}}/*/review-{{persona.name}}.md)`, so that it can
   write its own review and nothing else without a question (owner decisions
   of 2026-12-12). It reads the diff of the developer,
   which can hold injected text, so it must not change a brief, a report
-  or `log.md` without a question. Its other lists stay as in `claude`.
+  or `log.md` without a question. Its other rules are those of `claude`.
   Neither `lead` nor `reviewer` lists a bare `Write`, because it has no
   path limit.
-- `developer` allows two `Edit` rules:
+- `developer` removes `Agent` from the deny list of `claude`, adds
+  `Skill(simplify)`, and adds two `Edit` rules:
   `Edit(/{{team.work_dir}}/*/report-{{persona.name}}.md)` for its report
   (`persona.name` is the member name), and
   `Edit(/{{team.work_dir}}/*/worktrees/*/**/*)` for each file in a
@@ -480,26 +503,7 @@ user says so.
   example a shell start file. It does not allow a bare `Edit` or `Write`,
   because these reach each file of the user with no question (owner
   decisions of 2026-12-12). An `Edit` rule also covers `Write`. It gets the git,
-  message and skill rules above. It also denies `Edit(**/.git)` and
-  `Edit(**/.git/**)`, so it cannot write the git config, a hook or the
-  `.git` file of a worktree. Without these rules, it could set
-  `core.fsmonitor` or `diff.external`, and the allowed `git status` or
-  `git diff` would run that command with no question. The rules have no
-  `/` at the start, so they match a `.git` path anywhere, also the main
-  checkout outside the work root. A deny wins over the allow rule, also
-  in a worktree. `developer` also denies `Edit(~/.gitconfig)` and
-  `Edit(~/.config/git/**)`, the user git config files, so that a later
-  wider allow rule cannot reach them.
-  The `.git` rules do not close the whole git config path. Git also uses
-  a folder with `HEAD`, `config`, `objects/` and `refs/` as a repository,
-  and these names match the worktree rule. Two guards close this. The
-  launch script sets `safe.bareRepository=explicit` (section 9.2 of the
-  [generator design](20-config-generator.md)), so git does not use such a
-  folder that it finds, and its `core.fsmonitor` does not run (git 2.38
-  or later). Claude Code 2.1.345 also asks before it writes a file named
-  `HEAD` that can make git treat its folder as a repository.
-  `claude` has the same four deny rules, so a persona or patch that adds
-  `Edit` or `Write` to `claude` and keeps its deny list keeps them.
+  message and skill rules above.
 - The deny rules `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
   `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)` keep the lead from
   writing these files in a task folder: the allow rule `*/*.md` matches
