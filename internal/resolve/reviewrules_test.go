@@ -90,7 +90,8 @@ func TestAdversarialReviewerRules(t *testing.T) {
 
 // TestReviewerRoundsNeedNoLeadRule checks that the round 2 rule of the core
 // reviewer does not depend on a list in its brief, which no core rule asks the
-// lead to write, and that the rule of the tip and the scope of a round has one
+// lead to write, that it writes the state of each open finding that the lead
+// reads, and that the rule of the tip and the scope of a round has one
 // home, the review section of the git workflow.
 func TestReviewerRoundsNeedNoLeadRule(t *testing.T) {
 	t.Parallel()
@@ -103,6 +104,10 @@ func TestReviewerRoundsNeedNoLeadRule(t *testing.T) {
 	if !strings.Contains(prompt, rule) {
 		t.Errorf("prompt of the reviewer has no %q", rule)
 	}
+	const status = "write whether the fix closes it, with its evidence, or whether it is still open"
+	if !strings.Contains(prompt, status) {
+		t.Errorf("prompt of the reviewer has no %q", status)
+	}
 	const tipRule = "full commit id of the tip that"
 	if got := strings.Count(prompt, tipRule); got != 1 {
 		t.Errorf("prompt of the reviewer has the tip rule %d times, want 1", got)
@@ -110,12 +115,16 @@ func TestReviewerRoundsNeedNoLeadRule(t *testing.T) {
 }
 
 // TestCorePromptsNeedNothingOfOthers checks that no core prompt names a file or
-// a rule of another member that no core rule asks for: a findings register of
-// the lead or a backlog of the repository.
+// a rule of another member that no core rule asks for (a findings register of
+// the lead, a backlog of the repository), or a convention of one project (the
+// Go standard library, the package map, the ADRs). The core serves any
+// project, and a rule may name such a convention only as an example.
 func TestCorePromptsNeedNothingOfOthers(t *testing.T) {
 	t.Parallel()
 	team := build(t, newFixture(t, nil), defaultTeam, "")
-	banned := []string{"`findings.md`", "backlog row"}
+	banned := []string{
+		"`findings.md`", "backlog row", "the Go standard library", "the package map", "the ADRs", "no ADR",
+	}
 	compared := countCases(t, 4)
 	for _, name := range []string{lead, developer, reviewer, adversarial} {
 		t.Run(name, func(t *testing.T) {
@@ -124,8 +133,85 @@ func TestCorePromptsNeedNothingOfOthers(t *testing.T) {
 			prompt := words(personaPrompt(t, member(t, team, name)))
 			for _, b := range banned {
 				if strings.Contains(prompt, b) {
-					t.Errorf("prompt of %s names %q, which no core rule asks for", name, b)
+					t.Errorf("prompt of %s names %q, which no core rule makes or only this project has", name, b)
 				}
+			}
+		})
+	}
+}
+
+// TestReviewRulePairs checks each pair of a reader and a writer in the core
+// prompts. A rule of one member reads a file, a state or a word that a rule
+// of another member makes, and both phrases must be in the prompt of their
+// member. The test pins the pairs that the audit of this change found. It
+// does not find a new pair.
+func TestReviewRulePairs(t *testing.T) {
+	t.Parallel()
+	team := build(t, newFixture(t, nil), defaultTeam, "")
+	tests := []struct {
+		what, reader, read, writer, write string
+	}{
+		{
+			"open defect", lead, "no review may have an open defect",
+			reviewer, "write whether the fix closes it, with its evidence, or whether it is still open",
+		},
+		{
+			"commit of a review", lead, "must name this commit as reviewed",
+			reviewer, "with the full commit id of the tip that it reviewed",
+		},
+		{
+			"review file", lead, "`review-<member>.md`, has an open defect",
+			reviewer, "Write your findings in `review-reviewer.md`",
+		},
+		{
+			"merge word", lead, "verdict `merge` that names this commit",
+			adversarial, "Write `merge` or `no merge`.",
+		},
+		{
+			"commit of a verdict", lead, "verdict `merge` that names this commit",
+			adversarial, "Give the full commit id that you reviewed",
+		},
+		{
+			"verdict number", lead, "the verdict number `<n>`",
+			adversarial, "Your brief gives `<n>`",
+		},
+		{
+			"verdict file", lead, "`verdict-<n>-<member>.md`",
+			adversarial, "`verdict-<n>-adversarial-reviewer.md`",
+		},
+		{
+			"brief of a verdict", lead, "the worktree, the commits, the design pages, the plan, " +
+				"the design records (for example ADRs), the decisions of the owner",
+			adversarial, "Your brief names the worktree, the commits, the design pages, the plan, " +
+				"the design records (for example ADRs) and the decisions of the owner",
+		},
+		{
+			"files kept from a verdict", lead, "Do not give it a review, `log.md` or your conclusions",
+			adversarial, "You do not see earlier reviews, earlier verdicts, `log.md` or other notes of the lead",
+		},
+		{
+			"brief of a review", lead, "send a brief for such a review first",
+			reviewer, "Read your brief, `brief-<member>.md`",
+		},
+		{
+			"brief of a fix", lead, "write a new brief",
+			developer, "Read your brief, `brief-<member>.md`",
+		},
+		{
+			"commit of a developer", lead, "tell it to commit its work on `task/<task id>`",
+			developer, "Each brief for such a member says so",
+		},
+	}
+	compared := countCases(t, 12)
+	for _, tt := range tests {
+		t.Run(tt.what, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			if got := words(personaPrompt(t, member(t, team, tt.reader))); !strings.Contains(got, tt.read) {
+				t.Errorf("prompt of %s has no %q, which it reads from %s", tt.reader, tt.read, tt.writer)
+			}
+			if got := words(personaPrompt(t, member(t, team, tt.writer))); !strings.Contains(got, tt.write) {
+				t.Errorf("prompt of %s has no %q, which %s reads", tt.writer, tt.write, tt.reader)
 			}
 		})
 	}

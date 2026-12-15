@@ -494,11 +494,11 @@ user says so.
      review has an open defect; if not, send a new review brief. If the
      team has a member on the `adversarial-reviewer` persona, also send it a
      brief for a verdict on the whole task branch at that commit: the
-     worktree, the commits, the design pages, the plan, the ADRs, the
-     decisions of the owner and the verdict number, and no review, `log.md`
-     or conclusion of the lead. The lead lands only after a verdict `merge`
-     that names the commit, and briefs the fixes and a new verdict after
-     `no merge`. A team without such a member has the review as its only
+     worktree, the commits, the design pages, the plan, the design
+     records (for example ADRs), the decisions of the owner and the verdict
+     number, and no review, `log.md` or conclusion of the lead. The lead
+     lands only after a verdict `merge` that names the commit, and briefs the
+     fixes and a new verdict after `no merge`. A team without such a member has the review as its only
      gate. Then push `task/<task id>` to `<default branch>` of the remote
      (section 6). Do not merge or fast-forward in the main checkout.
   5. Clean up the task (section 6.2).
@@ -522,9 +522,12 @@ user says so.
   `## Round <n>` of its review file. The tip and the scope of the round are
   the rule of the Review section of `fragments/git-workflow.md`. A finding has
   the ID `R<round>-<number>`. From round 2, the reviewer checks the fix of
-  each open finding of its earlier rounds and of each ID that its brief lists,
-  and reports on the changed code only the P0 and P1 findings that a fix
-  caused. It does not wait for a list in the brief.
+  each open finding of its earlier rounds and of each ID that its brief lists.
+  For each one it writes whether the fix closes it, with its evidence, or
+  whether it is still open, because the lead reads these states to decide
+  whether a review has an open defect. It reports on the changed code only the
+  P0 and P1 findings that a fix caused. It does not wait for a list in the
+  brief.
 - `adversarial-reviewer` gives the merge verdict of a task. It runs on opus
   with high effort. It adds two `Edit` rules,
   `Edit(/{{team.work_dir}}/*/verdict-*-{{persona.name}}.md)` for its
@@ -532,8 +535,8 @@ user says so.
   its probes, and no more. Its other rules are those of `claude`. It starts
   fresh for each verdict and does not read a review, `log.md`, other notes
   of the lead or an earlier verdict. Its prompt gives this method:
-  1. List the requirements from the design, the plan, the ADRs and the
-     owner decisions (`Q1`, `Q2`, ...), each with its source.
+  1. List the requirements from the design, the plan, the design records
+     and the owner decisions (`Q1`, `Q2`, ...), each with its source.
   2. Find the facts from the code, by reading, running and probing, without
      the requirements list (`F1`, `F2`, ...), each with its evidence.
   3. Compare: each requirement that no fact meets, and each fact that no

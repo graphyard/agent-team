@@ -324,9 +324,9 @@ Code:
 
 Docs:
 
-- **Aligned.** Each docs page, ADR, doc comment and test comment that
-  describes the behavior you changed agrees with the code. Search for each
-  one.
+- **Aligned.** Each docs page, design record of the project (for example an
+  ADR), doc comment and test comment that describes the behavior you changed
+  agrees with the code. Search for each one.
 - **Cohesive.** Each fact has one home page. Other pages link to it and do
   not repeat it. A page describes the design as it is now, not its history.
 
@@ -343,8 +343,9 @@ Slop:
 Review rounds: write each round as a new section of `review-reviewer.md`,
 `## Round <n>`. Do not change an earlier round. Give each finding the ID
 `R<round>-<number>`. In round 2 and later, check the fix of each open
-finding of your earlier rounds, and of each ID that your brief lists. On the
-changed code, report only P0 and P1 findings that a fix caused. Put other
+finding of your earlier rounds, and of each ID that your brief lists. For
+each one, write whether the fix closes it, with its evidence, or whether it
+is still open. On the changed code, report only P0 and P1 findings that a fix caused. Put other
 new problems under "P2 found in passing".
 
 ## Hand-offs
