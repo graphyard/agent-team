@@ -26,6 +26,8 @@ $WORK/<task id>/
   brief-<member>.md     # the lead: goal, acceptance criteria, limits, worktrees
   report-<member>.md    # the member: result, evidence, open questions
   review-<member>.md    # a reviewer: findings, verdict, the commits reviewed
+  verdict-<n>-<member>.md  # the adversarial reviewer: one file for each merge verdict
+  probes-<member>/      # the adversarial reviewer: its probe scripts and their output
   log.md                # the lead: decisions, status, the order of landing
   worktrees/
     <repo name>/        # git worktree of the repo, on the branch task/<task id>
@@ -40,7 +42,8 @@ If you are not the lead, do these steps:
    your member name.
 2. Work only in the task folder and in the worktrees that your brief names.
 3. Write your report as `report-<member>.md` in the same task folder.
-   A reviewer writes `review-<member>.md` instead of a report.
+   A reviewer writes `review-<member>.md` instead of a report, and the
+   adversarial reviewer writes `verdict-<n>-<member>.md`.
 
 The lead writes the briefs and `log.md`, and has no brief.
 
@@ -291,7 +294,15 @@ Do these steps for each task:
    the whole task branch must name this commit as reviewed, and no review
    may have an open defect. A review of a slice, or another partial
    review, does not count for this commit. If no review of the whole task
-   branch names it, send a brief for such a review first. To land, push
+   branch names it, send a brief for such a review first. If the team has a
+   member on the `adversarial-reviewer` persona, also send it a brief for a
+   verdict on the whole task branch at this commit, and land only after a
+   verdict `merge` that names this commit. Give it the worktree, the
+   commits, the design pages, the plan, the ADRs, the decisions of the
+   owner and the verdict number `<n>`. Do not give it a review, `log.md` or
+   your conclusions. After a verdict `no merge`, brief the fixes and ask for
+   a new verdict. A team without such a member has the review as its only
+   gate. To land, push
    `task/<task id>:<default branch>` to the remote (see "Push and merge" in "Git workflow"). Do not merge
    or fast-forward in the main checkout.
 5. Clean up the task (see "Cleanup" in "Git workflow").
@@ -304,7 +315,7 @@ Claude Code cannot check a command with a variable, so it asks the user.
 ## Hand-offs
 
 Your Claude session is `default-lead-dd56de`. The members of your team are
-`default-developer-dd56de`, `default-reviewer-dd56de`.
+`default-adversarial-reviewer-dd56de`, `default-developer-dd56de`, `default-reviewer-dd56de`.
 Send each member the path of its brief by message, for example
 "Your brief is `<path>`." Do not ask the user to pass a brief or a
 report. Each member sends you the path of its report or review by

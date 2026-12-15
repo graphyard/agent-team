@@ -1,0 +1,138 @@
+# ADR 0018: Review rules and orphan checks in the core
+
+- Status: Accepted
+- Date: 2026-12-15
+- Amends: [ADR 0007](0007-core-developer-persona.md) (the prompt of the core
+  `developer`), [ADR 0010](0010-team-workflow.md) (the members of the default
+  team, the workflow of the lead, the model of the core `reviewer`),
+  [ADR 0012](0012-review-files-by-member.md) (the verdict file and the check
+  before landing)
+
+## Decision
+
+The owner decided these points on 2026-12-15. The first dogfood runs tried
+the review rules as project personas of this repository (register rows `I-1`,
+`I-2` and `I-11`). Each had at least two runs that count, so they move into
+the core library, and the project copies go away
+([process feedback](../80-development/50-process-feedback.md#82-backports)).
+
+- **The adversarial reviewer is a core persona and a member of the default
+  team.** `library/personas/adversarial-reviewer.yaml` has the method of the
+  project persona (requirements, facts, compare, judge, findings, verdict),
+  its file rules (`verdict-<n>-{{persona.name}}.md`,
+  `probes-{{persona.name}}/`, no commit, no change of a worktree, no reading
+  of reviews, `findings.md`, `log.md` or earlier verdicts), and the rule to
+  confirm or refute each suspicion. It runs on opus with high effort. Its
+  tool rules allow the verdict file and the probes folder, and no more.
+- **The core `lead` lands only after a verdict.** Before it lands a task,
+  the lead briefs the adversarial reviewer for a verdict on the whole task
+  branch at the tip, and lands only after `merge`. This is one rule in step 4
+  of the lead prompt. If the team has no member on that persona, for example
+  a user team that names its own members, the review of the whole task branch
+  is the only gate. The review gate of ADR 0012 stays.
+- **The core `reviewer` runs on opus with high effort**, like the lead.
+- **Both reviewers share one rubric and one design quality standard.** The
+  rubric (P0 to P3, the evidence rule, the test scaffolding rule, and the
+  ranking of design quality violations) is the fragment
+  `fragments/review-rubric.md`. The `reviewer` and the
+  `adversarial-reviewer` include it. The design quality standard is
+  `fragments/design-quality.md`. The `developer`, the `reviewer` and the
+  `adversarial-reviewer` include it. The ranking of a violation of the
+  standard (P1 for a violation that the change adds, P2 for an old one) has
+  one home, the rubric.
+- **The adversarial reviewer has the additions of R26** of the
+  [orchestration requirements](../80-development/plans/2026-12-13-orchestration-requirements.md):
+  an attack checklist for each kind of work (code, tests, designs, docs), at
+  most five P2 findings in a verdict, grouped, and the sections Checked and
+  Not checked in each verdict. It does not write `merge` after a read alone.
+  "Minor" in R26 means P2, because P3 is not reported.
+- **`.claude/rules/quality.md` uses P0 to P3** in place of Critical,
+  Important and Minor. It links to the two core fragments and copies no rule
+  text.
+- **Orphan checks** run in `make test` and `make lint`
+  ([static analysis](../80-development/10-static-analysis.md), the section
+  on orphan checks): a fragment that no persona, team, capability or used
+  fragment includes; a docs page that no file links to; a function that
+  nothing calls (`golang.org/x/tools/cmd/deadcode`, a new tool of the tools
+  module); and a function of the product that no test covers (0.0%), except
+  the entries of an allow list that each have a reason.
+- **`deadcode` runs with `-test`**, so code that only tests reach counts as
+  live. It runs with the build tags of the lint run (`live` and
+  `sourcescheck`), so code that only a live test or the source checks use
+  counts as live too. On `c287d7c` it found no unreachable function, so the
+  change removes no dead code.
+- **The function coverage check measures each package through the tests of
+  all packages** (`-coverpkg=./...`), so that the helpers of
+  `internal/testutil` count as covered when a test of another package uses
+  them. It uses a second profile, so the numbers of the coverage ratchet do
+  not change. It found one function of the product with no test,
+  `ValueError.Error` of `internal/claude`, and a test now covers it. The
+  allow list `.coverage-funcs.json` has one entry, `main` of
+  `cmd/agent-team`.
+
+The builder made these rulings inside the decisions above:
+
+- The review rounds (`## Round <n>`, the finding IDs `R<round>-<number>`)
+  are in the prompt of the core `reviewer`, not in the rubric fragment,
+  because only the `reviewer` writes `review-<member>.md`. A test requires
+  that a prompt names only the task files of its own member, so the rubric
+  that the adversarial reviewer includes cannot name a review file.
+- The process notes rule (`fragments/process-notes.md`) stays in the project
+  layer, as a patch of each reviewer persona. The notes are a feature of the
+  process loop of this repository, not of the core
+  ([process feedback](../80-development/50-process-feedback.md#2-goals-non-goals-and-anti-goals)).
+- What stays in the project layer for the reviewers is the trial text of
+  register row `I-89` (`fragments/probes-no-cleanup.md`) and the process
+  notes. The patches are `personas/reviewer-trial.yaml` and
+  `personas/adversarial-reviewer-trial.yaml`. The old name `reviewer-rubric`
+  would mislead, because the rubric is in the core.
+- Core text names no register row and no trial. A test reads each core
+  persona, fragment and team file for that.
+- The core work folder fragment lists `verdict-<n>-<member>.md` and
+  `probes-<member>/`. Cleanup step 5 of the core removes files and empty
+  folders only, so a `probes-<member>/` folder stops its `rmdir`, and the
+  lead reports it and asks the user. The core has no `find -delete` step for
+  it, because operating rule 1 forbids it; register row `I-10` is a trial.
+- A fragment counts as used for the orphan check when a chain of includes
+  from a persona, team or capability file reaches it. The test reads
+  `library/` and `.agent-team/` of this repository.
+- A docs page needs a link from another file. The `README.md` index pages
+  are the only exemption. The files whose links count are in the section on
+  orphan checks.
+
+## Rejected alternatives
+
+- **Keep the adversarial reviewer in the project layer.** The rule would stay
+  a trial of one repository, and a user of agent-team would get no merge
+  verdict from a reviewer that did not write the code.
+- **A member of the default team that the lead may skip.** A user team that
+  has no such member keeps the review as its only gate, but the default team
+  always has the member.
+- **A `find -delete` step in the core cleanup for `probes-<member>/`.**
+  Operating rule 1 forbids it on a built path.
+- **`deadcode` without `-test`.** It reports each helper that only tests
+  call, and a fix would add code to the product for the sake of the tool.
+- **One run with `-coverpkg` for the ratchet and the function check.** The
+  numbers of each package would count the tests of other packages, and the
+  ratchet would need a new baseline.
+- **A function coverage check with no allow list.** `main` can never be
+  covered by a test, because it ends with `os.Exit`.
+
+## Rationale
+
+The reviewers found P1 findings in each run that the earlier steps had
+missed, so the rules belong to each user of the core team. The orphan
+checks find the same kind of problem that the design quality standard
+names, so a tool can find it before a reviewer has to. The cost: a new tool
+dependency in the tools module, a second test run in `make test`, and a
+page of the docs index that must name each plan.
+
+## Related
+
+- [Team workflow](../30-team-workflow.md#7-personas): the personas.
+- [Configuration generator](../20-config-generator.md#73-persona): the core
+  library.
+- [Static analysis](../80-development/10-static-analysis.md): the orphan
+  checks.
+- [ADR 0012](0012-review-files-by-member.md): the files by member.
+- [Process feedback](../80-development/50-process-feedback.md): the backport.

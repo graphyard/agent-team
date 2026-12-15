@@ -54,7 +54,7 @@ func TestSessionRemovesAndAddsMembers(t *testing.T) {
 		{
 			name:    "remove and add",
 			session: "members:\n  reviewer: null\n  tester: {persona: \"ext:personas/tester\"}\n",
-			members: []string{developer, lead, "tester"},
+			members: []string{adversarial, developer, lead, "tester"},
 			check: func(t *testing.T, team *resolve.Team) {
 				t.Helper()
 				got := personaPrompt(t, member(t, team, "tester"))
@@ -70,7 +70,7 @@ func TestSessionRemovesAndAddsMembers(t *testing.T) {
 				"teams/b.yaml": "patches: core:teams/default\nmembers:\n  reviewer: null\n",
 			},
 			session: "members:\n  reviewer: {persona: core:personas/reviewer}\n",
-			members: []string{developer, lead, reviewer},
+			members: []string{adversarial, developer, lead, reviewer},
 			check: func(t *testing.T, team *resolve.Team) {
 				t.Helper()
 				if v, ok := member(t, team, reviewer).Persona["budget_usd"]; ok {
@@ -84,7 +84,7 @@ func TestSessionRemovesAndAddsMembers(t *testing.T) {
 				"teams/a.yaml": "patches: core:teams/default\nmembers:\n  reviewer: null\n",
 				"teams/b.yaml": "patches: core:teams/default\nmembers:\n  reviewer: {persona: core:personas/lead}\n",
 			},
-			members: []string{developer, lead, reviewer},
+			members: []string{adversarial, developer, lead, reviewer},
 			check: func(t *testing.T, team *resolve.Team) {
 				t.Helper()
 				if got := member(t, team, reviewer).PersonaRef; got != "core:personas/lead" {

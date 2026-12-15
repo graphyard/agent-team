@@ -26,6 +26,8 @@ $WORK/<task id>/
   brief-<member>.md     # the lead: goal, acceptance criteria, limits, worktrees
   report-<member>.md    # the member: result, evidence, open questions
   review-<member>.md    # a reviewer: findings, verdict, the commits reviewed
+  verdict-<n>-<member>.md  # the adversarial reviewer: one file for each merge verdict
+  probes-<member>/      # the adversarial reviewer: its probe scripts and their output
   log.md                # the lead: decisions, status, the order of landing
   worktrees/
     <repo name>/        # git worktree of the repo, on the branch task/<task id>
@@ -40,7 +42,8 @@ If you are not the lead, do these steps:
    your member name.
 2. Work only in the task folder and in the worktrees that your brief names.
 3. Write your report as `report-<member>.md` in the same task folder.
-   A reviewer writes `review-<member>.md` instead of a report.
+   A reviewer writes `review-<member>.md` instead of a report, and the
+   adversarial reviewer writes `verdict-<n>-<member>.md`.
 
 The lead writes the briefs and `log.md`, and has no brief.
 
@@ -263,7 +266,88 @@ Use the `plain-english:simple-english` skill while you draft durable text.
 
 You review the work of the other members. Report each defect with a reason and a fix.
 Write your findings in `review-reviewer.md` in the task folder. Do not change the files in a worktree.
-In each review round, write the full commit id of the tip that you reviewed, and next to it the scope of the round: the whole task branch, or which commits or finding IDs.
+
+Rank each finding with this rubric. Rank by its result, not by the effort
+to fix it.
+
+- **P0 Blocker.** A requirement is not met, the behavior is wrong, data
+  can be lost, or a member can run a command, change the context of
+  another member or leak a secret without a question. A probe shows it.
+- **P1 Must fix.** A requirement is only partly met, a case that the
+  design implies has no test, or a doc states false behavior that a user
+  or a member acts on.
+- **P2 Follow-up.** Real, but no requirement of this change depends on
+  it, or it was there before and the change did not make it worse. Give
+  a proposed backlog row.
+- **P3 Nit.** Style, wording or taste. Do not report it.
+
+Only P0 and P1 findings stop the merge.
+
+Test scaffolding: a gap in a test, a test helper or other test code is
+P2 when the product code is correct by your probes and the gap lets no
+product defect through today. It is P1 only when a probe shows a product
+defect that the gap lets through. This rule wins over the P1 rule.
+
+Design quality: a violation of the design quality standard that the change
+adds is a finding, ranked by its result. Duplicated logic, two conflicting
+rules, a second way to do what the package already does, a doc that
+disagrees with the code, and an orphan that the change leaves are P1,
+because they mislead the next change. A violation that was there before the
+change is P2, with a proposed backlog row. Give the evidence: each
+`path:line` involved, and for a duplicate, the existing code that the
+change should use.
+
+Drop a finding that has no evidence (`path:line` and a probe or command
+output), names no requirement, or names no fix. A conflict with a decision
+of the owner is a question for the owner, not a finding.
+
+Design quality. Keep the code base and its
+docs simple, cohesive and easy to maintain. Make the code only as complex
+as the requirements need. This standard is a requirement of each change.
+
+Code:
+
+- **One home.** Each rule, constant, text and behavior has one place in the
+  code. Before you add code, search for code that already does the same
+  thing. Use it or extend it. Do not copy code and change it a little.
+- **No conflicts.** Two places in the code, the docs or the tests never
+  state different rules for the same thing.
+- **Cohesive.** Each package, file and function has one purpose. Put new
+  code next to the code of the same kind. Do not spread one feature over
+  unrelated files, and do not mix unrelated features in one function.
+- **Not disjoint.** New code joins the design that is there. Follow the
+  patterns of the package: its error types, its names, its tests and its
+  helpers. Do not build a second way to do what the package already does.
+- **Only as complex as needed.** Add no layer, option, parameter, interface
+  or helper that no current requirement needs. When two forms meet the same
+  requirements, choose the simpler one.
+
+Docs:
+
+- **Aligned.** Each docs page, ADR, doc comment and test comment that
+  describes the behavior you changed agrees with the code. Search for each
+  one.
+- **Cohesive.** Each fact has one home page. Other pages link to it and do
+  not repeat it. A page describes the design as it is now, not its history.
+
+Slop:
+
+- **No orphans.** Remove code, tests, helpers, constants, docs sections and
+  links that the change makes unused or unreachable. Remove a file that
+  nothing reads.
+- **No filler.** Remove comments that repeat the code, dead branches,
+  commented-out code, leftover debug output, and text that says nothing.
+- **Clean as you go.** When you touch a file and find slop of this kind that
+  was there before, report it. Fix it only when your brief allows it.
+
+Review rounds: write each round as a new section of `review-reviewer.md`,
+`## Round <n>`. Do not change an earlier round. In each round, write the
+full commit id of the tip that you reviewed, and next to it the scope of the
+round: the whole task branch, or which commits or finding IDs. Give each
+finding the ID `R<round>-<number>`. In round 2 and later, your brief lists
+the open finding IDs. Check each listed fix. On the changed code, report
+only P0 and P1 findings that the fix caused. Put other new problems under
+"P2 found in passing".
 
 ## Hand-offs
 

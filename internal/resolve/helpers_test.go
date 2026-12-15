@@ -77,6 +77,16 @@ func personaText(t *testing.T, path string) string {
 	return strings.TrimRight(readPersona(t, path).Prompt, "\n")
 }
 
+// withFragments returns text with each {{include "path"}} replaced by the core
+// fragment path, without its trailing newlines. It does not expand the
+// includes of a fragment.
+func withFragments(t *testing.T, text string) string {
+	t.Helper()
+	return includeSpec.ReplaceAllStringFunc(text, func(m string) string {
+		return fragment(t, includeSpec.FindStringSubmatch(m)[1])
+	})
+}
+
 // asMember returns text with each {{persona.name}} replaced by name.
 func asMember(text, name string) string {
 	return strings.ReplaceAll(text, "{{persona.name}}", name)
@@ -104,51 +114,55 @@ func withWorkRoot(f fixture, team, text string) string {
 
 // Names that the tests repeat.
 const (
-	lead              = "lead"
-	reviewer          = "reviewer"
-	libCore           = "core"
-	libExt            = "ext"
-	libProject        = "project"
-	teamT             = "project:teams/t"
-	teamTFile         = "teams/t.yaml"
-	teamPatchFile     = "teams/p.yaml"
-	patchFile         = "personas/p.yaml"
-	patchRef          = "project:personas/p.yaml"
-	extraFragment     = "fragments/extra.md"
-	rulesFragment     = "fragments/operating-rules.md"
-	codingFragment    = "fragments/claude-coding.md"
-	searchFragment    = "fragments/codegraph.md"
-	workFragment      = "fragments/work-folder.md"
-	gitFragment       = "fragments/git-workflow.md"
-	leadPersona       = "personas/lead.yaml"
-	reviewPersona     = "personas/reviewer.yaml"
-	devPersona        = "personas/developer.yaml"
-	developer         = "developer"
-	toolRead          = "Read"
-	toolAgent         = "Agent"
-	toolGrep          = "Grep"
-	toolGlob          = "Glob"
-	toolEdit          = "Edit"
-	toolWrite         = "Write"
-	toolSearch        = "WebSearch"
-	toolSimpleEnglish = "Skill(plain-english:simple-english)"
-	toolSimplify      = "Skill(simplify)"
-	denyGitPath       = "Edit(**/.git)"
-	denyGitFiles      = "Edit(**/.git/**)"
-	denyUserGit       = "Edit(~/.gitconfig)"
-	denyUserGitDir    = "Edit(~/.config/git/**)"
-	denyGitOutput     = "Bash(git * --output*)"
-	keyAllow          = "allow"
-	keyDeny           = "deny"
-	reviewFile        = "review-{{persona.name}}.md"
-	pairTeam          = "ext:teams/pair"
-	defaultTeam       = "core:teams/default"
-	changed           = "changed"
-	soloPersona       = "personas/x.yaml"
-	basePersona       = "personas/base.yaml"
-	claudePersona     = "personas/claude.yaml"
-	claudeRef         = "core:personas/claude"
-	soloTeamBody      = "name: t\nmembers:\n  solo: {persona: x}\n"
+	adversarial        = "adversarial-reviewer"
+	effortHigh         = "high"
+	lead               = "lead"
+	reviewer           = "reviewer"
+	libCore            = "core"
+	libExt             = "ext"
+	libProject         = "project"
+	teamT              = "project:teams/t"
+	teamTFile          = "teams/t.yaml"
+	teamPatchFile      = "teams/p.yaml"
+	patchFile          = "personas/p.yaml"
+	patchRef           = "project:personas/p.yaml"
+	extraFragment      = "fragments/extra.md"
+	rulesFragment      = "fragments/operating-rules.md"
+	codingFragment     = "fragments/claude-coding.md"
+	qualityFragment    = "fragments/design-quality.md"
+	searchFragment     = "fragments/codegraph.md"
+	workFragment       = "fragments/work-folder.md"
+	gitFragment        = "fragments/git-workflow.md"
+	leadPersona        = "personas/lead.yaml"
+	reviewPersona      = "personas/reviewer.yaml"
+	adversarialPersona = "personas/adversarial-reviewer.yaml"
+	devPersona         = "personas/developer.yaml"
+	developer          = "developer"
+	toolRead           = "Read"
+	toolAgent          = "Agent"
+	toolGrep           = "Grep"
+	toolGlob           = "Glob"
+	toolEdit           = "Edit"
+	toolWrite          = "Write"
+	toolSearch         = "WebSearch"
+	toolSimpleEnglish  = "Skill(plain-english:simple-english)"
+	toolSimplify       = "Skill(simplify)"
+	denyGitPath        = "Edit(**/.git)"
+	denyGitFiles       = "Edit(**/.git/**)"
+	denyUserGit        = "Edit(~/.gitconfig)"
+	denyUserGitDir     = "Edit(~/.config/git/**)"
+	denyGitOutput      = "Bash(git * --output*)"
+	keyAllow           = "allow"
+	keyDeny            = "deny"
+	reviewFile         = "review-{{persona.name}}.md"
+	pairTeam           = "ext:teams/pair"
+	defaultTeam        = "core:teams/default"
+	changed            = "changed"
+	soloPersona        = "personas/x.yaml"
+	basePersona        = "personas/base.yaml"
+	claudePersona      = "personas/claude.yaml"
+	claudeRef          = "core:personas/claude"
+	soloTeamBody       = "name: t\nmembers:\n  solo: {persona: x}\n"
 )
 
 // countCases returns the function that a case calls after it compared its

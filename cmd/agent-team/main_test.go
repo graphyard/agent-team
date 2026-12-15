@@ -518,12 +518,13 @@ func TestCoreLibraryEmbedded(t *testing.T) {
 	t.Parallel()
 	files := []string{
 		"library.yaml",
-		"personas/base.yaml", "personas/claude.yaml", "personas/developer.yaml",
-		"personas/lead.yaml", "personas/reviewer.yaml",
+		"personas/adversarial-reviewer.yaml", "personas/base.yaml", "personas/claude.yaml",
+		"personas/developer.yaml", "personas/lead.yaml", "personas/reviewer.yaml",
 		"teams/default.yaml",
 		"capabilities/codegraph.yaml", "capabilities/plain-english.yaml", "capabilities/tokeneconomizer.yaml",
-		"fragments/claude-coding.md", "fragments/codegraph.md", "fragments/git-workflow.md",
-		"fragments/operating-rules.md", "fragments/work-folder.md",
+		"fragments/claude-coding.md", "fragments/codegraph.md", "fragments/design-quality.md",
+		"fragments/git-workflow.md", "fragments/operating-rules.md", "fragments/review-rubric.md",
+		"fragments/work-folder.md",
 		"patches/tokeneconomizer/toolprune-off.patch",
 	}
 	for _, p := range files {

@@ -165,14 +165,14 @@ func TestUnknownSourcePlugin(t *testing.T) {
 		want         string
 	}{
 		{
-			"core",
+			libCore,
 			map[string]string{toolCap: "claude:\n  plugins: [source:nope]\n"},
 			nil,
 			"member lead: core:capabilities/tool.yaml: unknown source nope",
 		},
 		{
 			// A capability refers only to the sources of its own library.
-			"project", nil,
+			libProject, nil,
 			map[string]string{
 				"capabilities/mine.yaml": "claude:\n  plugins: [source:tool]\n",
 				defaultFile:              mineTeam,

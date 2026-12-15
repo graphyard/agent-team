@@ -11,3 +11,5 @@ prompt: |
   You write the code for the tasks that the lead gives you.
 
   {{include "fragments/claude-coding.md"}}
+
+  {{include "fragments/design-quality.md"}}

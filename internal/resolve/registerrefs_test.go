@@ -83,7 +83,7 @@ func layerRefs(layer fs.FS) (map[string][]string, error) {
 func TestLayerRefsSkipsRecordsAndBuilds(t *testing.T) {
 	t.Parallel()
 	layer := fstest.MapFS{
-		"personas/a.yaml":             {Data: []byte("rule of I-1 and I-2")},
+		personaFile:                   {Data: []byte("rule of I-1 and I-2")},
 		"fragments/refs.md":           {Data: []byte("I-4; AI-3 is a word")},
 		"personas/state/y.yaml":       {Data: []byte("I-5")},
 		"feedback/improvements.md":    {Data: []byte("I-9")},
@@ -95,7 +95,7 @@ func TestLayerRefsSkipsRecordsAndBuilds(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string][]string{
-		"personas/a.yaml":       {"I-1", "I-2"},
+		personaFile:             {"I-1", "I-2"},
 		"fragments/refs.md":     {"I-4"},
 		"personas/state/y.yaml": {"I-5"},
 	}

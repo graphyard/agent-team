@@ -124,7 +124,7 @@ func buildTeam(t *testing.T, workdir string) built {
 		writeFile(t, filepath.Join(root, project.DirName, filepath.FromSlash(name)), content)
 	}
 	dir, team := buildSession(t, root, cache, fmt.Sprintf("messages: null\nmembers:\n  lead: null\n  developer: null\n"+
-		"  %s:\n    persona: personas/prober\n"+
+		"  adversarial-reviewer: null\n  %s:\n    persona: personas/prober\n"+
 		"    with:\n      model: {name: haiku}\n      workdir: %q\n", member, workdir))
 	if len(team.Members) != 1 || team.Members[0].Name != member {
 		t.Fatalf("team members = %v, want only %s", team.Members, member)
@@ -328,7 +328,7 @@ func TestMembersSendMessages(t *testing.T) {
 	with := fmt.Sprintf("    with:\n      model: {name: haiku, effort: medium}\n"+
 		"      workdir: %q\n", workdir)
 	dir, team := buildSession(t, root, t.TempDir(), "name: t\nmessages: {hub: lead}\n"+
-		"members:\n  reviewer: null\n  lead:\n"+with+"  developer:\n"+with)
+		"members:\n  reviewer: null\n  adversarial-reviewer: null\n  lead:\n"+with+"  developer:\n"+with)
 	names := make(map[string]string, len(team.Members))
 	for _, m := range team.Members {
 		names[m.Name] = m.SessionName

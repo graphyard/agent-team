@@ -1,0 +1,303 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package resolve_test
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/graphyard/agent-team/internal/library"
+)
+
+// includeSpec matches an include in a persona, team, capability or fragment
+// file and captures its path.
+var includeSpec = regexp.MustCompile(`\{\{\s*include\s+"([^"\n]+)"\s*\}\}`)
+
+// The files of a library that can hold an include. A fragment counts as used
+// only when a chain of includes that starts in a persona, team or capability
+// file reaches it.
+const (
+	personaGlob    = "personas/*.yaml"
+	fragmentGlob   = "fragments/*.md"
+	teamGlob       = "teams/*.yaml"
+	capabilityGlob = "capabilities/*.yaml"
+)
+
+// libraryIncludes holds the files of the libraries that can hold an include,
+// and the files that each one includes.
+type libraryIncludes struct {
+	// roots are the persona, team and capability files.
+	roots []string
+	// fragments are the fragment files.
+	fragments []string
+	// checked is the number of fragments in each library, by library name.
+	checked map[string]int
+	// includes maps a file to the files that it includes.
+	includes map[string][]string
+}
+
+// readIncludes reads the persona, team, capability and fragment files of libs.
+// An include that does not resolve is an error.
+func readIncludes(libs []*library.Library) (libraryIncludes, error) {
+	set, err := library.NewSet(libs...)
+	if err != nil {
+		return libraryIncludes{}, fmt.Errorf("library set: %w", err)
+	}
+	found := libraryIncludes{checked: map[string]int{}, includes: map[string][]string{}}
+	for _, lib := range libs {
+		for _, glob := range []string{fragmentGlob, personaGlob, teamGlob, capabilityGlob} {
+			names, err := filepath.Glob(filepath.Join(lib.Root, glob))
+			if err != nil {
+				return libraryIncludes{}, fmt.Errorf("glob %s: %w", glob, err)
+			}
+			for _, name := range names {
+				found.includes[name], err = includesOf(name, lib, set)
+				if err != nil {
+					return libraryIncludes{}, err
+				}
+				if glob == fragmentGlob {
+					found.fragments = append(found.fragments, name)
+					found.checked[lib.Name]++
+				} else {
+					found.roots = append(found.roots, name)
+				}
+			}
+		}
+	}
+	return found, nil
+}
+
+// includesOf returns the files that the file name of the library lib
+// includes.
+func includesOf(name string, lib *library.Library, set *library.Set) ([]string, error) {
+	b, err := os.ReadFile(name) //nolint:gosec // a file of a library of the test
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", name, err)
+	}
+	var out []string
+	for _, m := range includeSpec.FindAllStringSubmatch(string(b), -1) {
+		abs, err := library.IncludePath(m[1], filepath.Dir(name), lib, set)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		out = append(out, abs)
+	}
+	return out, nil
+}
+
+// fragmentScan is the result of unusedFragments.
+type fragmentScan struct {
+	// unused are the fragment files that no used file includes, sorted.
+	unused []string
+	// checked is the number of fragments in each library, by library name.
+	checked map[string]int
+}
+
+// unusedFragments finds the fragment files of the libraries that no persona,
+// team or capability file includes, directly or through other fragments that
+// are themselves used. An include of a fragment of one library from a file of
+// another library, for example core:fragments/x.md, counts. An include that
+// does not resolve is an error.
+func unusedFragments(libs ...*library.Library) (fragmentScan, error) {
+	found, err := readIncludes(libs)
+	if err != nil {
+		return fragmentScan{}, err
+	}
+	reached := map[string]bool{}
+	for queue := slices.Clone(found.roots); len(queue) > 0; queue = queue[1:] {
+		for _, inc := range found.includes[queue[0]] {
+			if !reached[inc] {
+				reached[inc] = true
+				queue = append(queue, inc)
+			}
+		}
+	}
+	var unused []string
+	for _, f := range found.fragments {
+		if !reached[f] {
+			unused = append(unused, f)
+		}
+	}
+	slices.Sort(unused)
+	return fragmentScan{unused: unused, checked: found.checked}, nil
+}
+
+// writeLib writes the files of a library into a new folder and returns the
+// library. files maps a path below the root to its content.
+func writeLib(t *testing.T, name string, files map[string]string) *library.Library {
+	t.Helper()
+	root := t.TempDir()
+	for rel, content := range files {
+		writeFile(t, filepath.Join(root, filepath.FromSlash(rel)), content)
+	}
+	return &library.Library{Name: name, Root: root}
+}
+
+// includeFile returns the content of a persona file whose prompt includes
+// path.
+func includeFile(path string) string {
+	return "prompt: |\n  {{include \"" + path + "\"}}\n"
+}
+
+// unusedCase is a case of TestUnusedFragments: the files of the two
+// libraries, the fragments that no file reaches, written as "<library>/<path>",
+// and the number of fragments that the check counts in each library.
+type unusedCase struct {
+	name    string
+	core    map[string]string
+	project map[string]string
+	unused  []string
+	checked map[string]int
+}
+
+const (
+	personaFile = "personas/a.yaml"
+	fragOuter   = "fragments/outer.md"
+	fragInner   = "fragments/inner.md"
+)
+
+func unusedCases() []unusedCase {
+	return []unusedCase{
+		{
+			name: "a fragment that no file includes",
+			core: map[string]string{
+				personaFile: includeFile("fragments/used.md"), "fragments/used.md": "x", "fragments/orphan.md": "y",
+			},
+			unused:  []string{"core/fragments/orphan.md"},
+			checked: map[string]int{libCore: 2},
+		},
+		{
+			name: "a nested include through a used fragment",
+			core: map[string]string{
+				personaFile: includeFile(fragOuter), fragOuter: `{{include "./inner.md"}}`, fragInner: "y",
+			},
+			checked: map[string]int{libCore: 2},
+		},
+		{
+			name: "two fragments that only include each other",
+			core: map[string]string{
+				fragA: `{{include "fragments/b.md"}}`, fragB: `{{include "fragments/a.md"}}`,
+			},
+			unused:  []string{"core/fragments/a.md", "core/fragments/b.md"},
+			checked: map[string]int{libCore: 2},
+		},
+		{
+			name:    "a fragment that only an unused fragment includes",
+			core:    map[string]string{fragOuter: `{{include "fragments/inner.md"}}`, fragInner: "y"},
+			unused:  []string{"core/fragments/inner.md", "core/fragments/outer.md"},
+			checked: map[string]int{libCore: 2},
+		},
+		{
+			name: "a core fragment that only a project persona includes",
+			core: map[string]string{"fragments/c.md": "x"},
+			project: map[string]string{
+				"personas/p.yaml": includeFile("core:fragments/c.md"), "fragments/own.md": "y",
+			},
+			unused:  []string{"project/fragments/own.md"},
+			checked: map[string]int{libCore: 1, libProject: 1},
+		},
+		{
+			name:    "an include from a team file",
+			core:    map[string]string{"teams/t.yaml": includeFile("fragments/t.md"), "fragments/t.md": "x"},
+			checked: map[string]int{libCore: 1},
+		},
+		{
+			name:    "an include from a capability file",
+			core:    map[string]string{"capabilities/k.yaml": includeFile("fragments/k.md"), "fragments/k.md": "x"},
+			checked: map[string]int{libCore: 1},
+		},
+		{name: "a library without fragments", core: map[string]string{personaFile: "prompt: x\n"}},
+	}
+}
+
+// libraryRelative writes each file of files as "<library>/<path below its
+// root>".
+func libraryRelative(files []string, libs map[string]*library.Library) []string {
+	var out []string
+	for _, f := range files {
+		for name, lib := range libs {
+			if rel, ok := strings.CutPrefix(f, lib.Root+string(filepath.Separator)); ok {
+				out = append(out, name+"/"+filepath.ToSlash(rel))
+			}
+		}
+	}
+	return out
+}
+
+func TestUnusedFragments(t *testing.T) {
+	t.Parallel()
+	cases := unusedCases()
+	compared := countCases(t, 8)
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			libs := map[string]*library.Library{
+				libCore: writeLib(t, libCore, tt.core), libProject: writeLib(t, libProject, tt.project),
+			}
+			scan, err := unusedFragments(libs[libCore], libs[libProject])
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := libraryRelative(scan.unused, libs); !slices.Equal(got, tt.unused) {
+				t.Errorf("unused = %q, want %q", got, tt.unused)
+			}
+			if scan.checked[libCore] != tt.checked[libCore] || scan.checked[libProject] != tt.checked[libProject] {
+				t.Errorf("checked = %v, want %v", scan.checked, tt.checked)
+			}
+		})
+	}
+}
+
+func TestUnusedFragmentsErrors(t *testing.T) {
+	t.Parallel()
+	missing := writeLib(t, libCore, map[string]string{personaFile: includeFile("fragments/none.md")})
+	_, err := unusedFragments(missing)
+	if err == nil || !strings.Contains(err.Error(), "fragments/none.md") {
+		t.Errorf("an include of a missing fragment returned %v, want an error that names it", err)
+	}
+	_, err = unusedFragments(missing, missing)
+	if err == nil {
+		t.Error("two libraries with one name returned no error")
+	}
+}
+
+// TestFragmentsAreIncluded checks that each fragment of the core library
+// (library/fragments) and of the project layer of this repository
+// (.agent-team/fragments) is included by a persona, a team or a capability
+// file of either of them, directly or through other fragments that are used.
+// It reads only these two folders of this repository. So a fragment that a
+// change leaves with no include fails the test.
+func TestFragmentsAreIncluded(t *testing.T) {
+	t.Parallel()
+	coreRoot, err := filepath.Abs(filepath.Join("..", "..", "library"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	projectRoot, err := filepath.Abs(layerDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	scan, err := unusedFragments(
+		&library.Library{Name: libCore, Root: coreRoot}, &library.Library{Name: libProject, Root: projectRoot})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range scan.unused {
+		t.Errorf("no persona, team, capability or used fragment includes %s", u)
+	}
+	// claude-coding, codegraph, design-quality, git-workflow, operating-rules,
+	// review-rubric and work-folder. The project layer changes with the
+	// improve step, so its count is not fixed.
+	const wantCore = 7
+	if scan.checked[libCore] != wantCore || scan.checked[libProject] == 0 {
+		t.Errorf("checked %d core and %d project fragments, want %d and at least 1",
+			scan.checked[libCore], scan.checked[libProject], wantCore)
+	}
+}
