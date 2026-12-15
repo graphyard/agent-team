@@ -33,8 +33,9 @@
 
 The token measure of each member (P17 of
 `docs/10-research/20-orchestrator-facts.md`). herdr gives no count for each
-member. Read the transcript files of the session of each member, and sum
-the usage fields of each turn. Until the improve phase runs, the outside
+member. The planned method, not verified until probe P17 runs: read the
+transcript files of the session of each member, and sum the usage fields
+of each turn. Until P17 runs, write "not measured: P17 open". Until the improve phase runs, the outside
 session fills this section.
 
 | Member | Model and effort | Input | Output | Cache read | Cache write | Source |
