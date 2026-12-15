@@ -73,9 +73,11 @@ an orchestrator can send the first task. The extra folders give file
 access only: a member that can write in the work root, such as the lead,
 cannot add a `CLAUDE.md`, a skill, a command or an agent that the other
 members then load. The cost: the `CLAUDE.md`, skills, commands and agents
-of an extra folder no longer load. The owner accepted this. The build puts no `CLAUDE.md` in the work root, and the
-`CLAUDE.md` deny rules of the lead (ADR 0010) stay, so a change of this
-decision does not open that path again.
+of an extra folder no longer load. The owner was told this cost when
+deciding on 2026-12-14, and chose this mapping. The build puts no
+`CLAUDE.md` in the work root, and the `CLAUDE.md` deny rules of the lead
+(ADR 0010) stay, so a change of this decision does not open that path
+again.
 
 ## Related
 
