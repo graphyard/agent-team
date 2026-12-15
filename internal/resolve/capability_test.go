@@ -92,6 +92,12 @@ func TestCapabilityFormat(t *testing.T) {
 			deny:    []string{toolFetch},
 		},
 		{name: "mapping not needed", caps: "[plain-env]", env: map[string]string{"PLAIN": "1"}},
+		{
+			// The build no longer fixes this variable: add_dirs go to
+			// additionalDirectories, which loads no CLAUDE.md (ADR 0016).
+			name: "add-dir variable not reserved", caps: "[adddir]",
+			env: map[string]string{"CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD": "0"},
+		},
 		{name: "none", caps: "[]"},
 	}
 	for _, tt := range tests {
@@ -176,7 +182,6 @@ func TestCapabilityReservedEnv(t *testing.T) {
 	tests := []struct{ caps, name string }{
 		{"updater", "DISABLE_AUTOUPDATER"},
 		{"memory", "CLAUDE_CODE_DISABLE_AUTO_MEMORY"},
-		{"adddir", "CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD"},
 		{"gitcount", "GIT_CONFIG_COUNT"},
 		{"gitbare", "GIT_CONFIG_VALUE_0"},
 		{"gitparams", "GIT_CONFIG_PARAMETERS"},

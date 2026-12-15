@@ -174,14 +174,11 @@ func Map(m *resolve.Member, p Paths) (*Output, error) {
 	for _, rel := range slices.Sorted(maps.Keys(plugins)) {
 		flag("--plugin-dir", filepath.Join(filepath.Dir(p.MemberDir), filepath.FromSlash(rel)))
 	}
-	for _, d := range addDirs {
-		flag("--add-dir", d)
-	}
 	if hasBudget {
 		flag("--max-budget-usd", strconv.FormatFloat(budget, 'f', -1, bitSize))
 	}
 
-	settings, err := settingsJSON(allow, deny, mode, hookPath)
+	settings, err := settingsJSON(allow, deny, addDirs, mode, hookPath)
 	if err != nil {
 		return nil, err
 	}
@@ -206,23 +203,31 @@ func Map(m *resolve.Member, p Paths) (*Output, error) {
 
 // settingsJSON returns the content of claude/settings.json: auto memory
 // and the built-in plugins off, and the permissions allow, mode and deny.
+// The add_dirs folders go to permissions.additionalDirectories, in their
+// order, when there is at least one: Claude Code then gives the member
+// these folders without the trust prompt that --add-dir asks at each
+// launch.
 // A hookPath that is not empty adds crossSessionInbound "accept" and a
 // PreToolUse hook for SendMessage that runs hookPath with python3 -I. The
 // hook command exits 2 when python3 fails, such as when it is not on the
 // PATH, so that Claude Code blocks the call.
-func settingsJSON(allow, deny []string, mode, hookPath string) ([]byte, error) {
+func settingsJSON(allow, deny, addDirs []string, mode, hookPath string) ([]byte, error) {
 	off := map[string]bool{}
 	for _, p := range builtinPlugins() {
 		off[p] = false
 	}
+	permissions := map[string]any{
+		"allow":       nonNil(allow),
+		"defaultMode": mode,
+		"deny":        nonNil(deny),
+	}
+	if len(addDirs) > 0 {
+		permissions["additionalDirectories"] = addDirs
+	}
 	keys := map[string]any{
 		"autoMemoryEnabled": false,
 		"enabledPlugins":    off,
-		"permissions": map[string]any{
-			"allow":       nonNil(allow),
-			"defaultMode": mode,
-			"deny":        nonNil(deny),
-		},
+		"permissions":       permissions,
 	}
 	if hookPath != "" {
 		keys["crossSessionInbound"] = "accept"

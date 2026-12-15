@@ -40,7 +40,6 @@
           ]
         },
         "env": {
-          "CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD": "1",
           "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
           "DISABLE_AUTOUPDATER": "1",
           "GIT_CONFIG_COUNT": "1",
@@ -112,7 +111,6 @@
     "machines/local/plugins/source/tool": "sha256:0481c35ca1d3b519b8d31305c0b94313d1fb05d769547c8dd7f2eda60fad893b"
   },
   "trust_paths": [
-    "$ROOT",
-    "$WORK"
+    "$ROOT"
   ]
 }

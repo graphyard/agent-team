@@ -23,6 +23,9 @@
     ]
   },
   "permissions": {
+    "additionalDirectories": [
+      "$WORK"
+    ],
     "allow": [
       "Bash(git diff:*)",
       "Bash(git log:*)",

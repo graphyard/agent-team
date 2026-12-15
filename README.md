@@ -78,12 +78,13 @@ default core or your herdr config.
    done < <(jq -c '.members[].args' "$dir/herdr/members.json")
    ```
 
-4. At each launch, each member asks whether you trust the team work folder
-   (`--add-dir`), and waits until you answer. Claude Code saves your answer
-   for the project folder, but the answer for the work folder holds for
-   that session only. Attach to each member and accept each prompt before
-   you `send` to it: a `send` into a prompt presses keys there. Then watch
-   or talk to a member:
+4. The first time, each member asks whether you trust the project folder,
+   and waits until you answer. Claude Code saves your answer. The team work
+   folder asks nothing: the build gives it in the member's settings
+   ([ADR 0016](docs/90-decisions/0016-extra-folders-in-settings.md)).
+   Attach to each member that waits and accept the prompt before you
+   `send` to it: a `send` into a prompt presses keys there. Then watch or
+   talk to a member:
 
    ```bash
    team ls

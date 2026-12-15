@@ -236,13 +236,12 @@ func (*ReservedEnvError) Unwrap() error { return ErrReservedEnv }
 func FixedEnv() map[string]string {
 	const on = "1"
 	return map[string]string{
-		"DISABLE_AUTOUPDATER":                          on,
-		"CLAUDE_CODE_DISABLE_AUTO_MEMORY":              on,
-		"CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD": on,
-		"GIT_CONFIG_COUNT":                             "1",
-		"GIT_CONFIG_KEY_0":                             "safe.bareRepository",
-		"GIT_CONFIG_VALUE_0":                           "explicit",
-		"GIT_CONFIG_PARAMETERS":                        "",
+		"DISABLE_AUTOUPDATER":             on,
+		"CLAUDE_CODE_DISABLE_AUTO_MEMORY": on,
+		"GIT_CONFIG_COUNT":                "1",
+		"GIT_CONFIG_KEY_0":                "safe.bareRepository",
+		"GIT_CONFIG_VALUE_0":              "explicit",
+		"GIT_CONFIG_PARAMETERS":           "",
 	}
 }
 

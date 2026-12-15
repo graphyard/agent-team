@@ -1232,15 +1232,17 @@ func TestModelRequiredAfterMerge(t *testing.T) {
 	}
 }
 
-// manifestTrust is the part of manifest.json that TestTrustPathsHoldWorkRoot
-// reads.
+// manifestTrust is the part of manifest.json that
+// TestTrustPathsHoldWorkdirsOnly reads.
 type manifestTrust struct {
 	TrustPaths []string `json:"trust_paths"`
 }
 
-// TestTrustPathsHoldWorkRoot checks that trust_paths holds the work root of
-// the team, and holds none when the data folder is unknown.
-func TestTrustPathsHoldWorkRoot(t *testing.T) {
+// TestTrustPathsHoldWorkdirsOnly checks that trust_paths holds the working
+// folder of each member and not the work root of the team, with and
+// without a data folder: the members get the work root through
+// additionalDirectories, which needs no trust (ADR 0016).
+func TestTrustPathsHoldWorkdirsOnly(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name  string
@@ -1271,8 +1273,8 @@ func TestTrustPathsHoldWorkRoot(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := slices.Contains(m.TrustPaths, work); got == tc.empty {
-				t.Errorf("trust_paths = %q, holds %q: %v", m.TrustPaths, work, got)
+			if want := []string{root}; !slices.Equal(m.TrustPaths, want) {
+				t.Errorf("trust_paths = %q, want %q (not the work root %q)", m.TrustPaths, want, work)
 			}
 		})
 	}

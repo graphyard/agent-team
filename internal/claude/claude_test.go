@@ -43,7 +43,6 @@ const (
 	persona    = "persona"
 	envUpdate  = "DISABLE_AUTOUPDATER"
 	envMemory  = "CLAUDE_CODE_DISABLE_AUTO_MEMORY"
-	envAddDir  = "CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD"
 	envGitN    = "GIT_CONFIG_COUNT"
 	envGitKey  = "GIT_CONFIG_KEY_0"
 	envGitVal  = "GIT_CONFIG_VALUE_0"
@@ -95,7 +94,6 @@ func TestArgsFullPersona(t *testing.T) {
 		"--disallowed-tools", "ListAgents,SendMessage,WebFetch",
 		pluginDir, "/t/machines/local/plugins/lib/alpha",
 		pluginDir, "/t/machines/local/plugins/lib/zeta",
-		"--add-dir", "/a", "--add-dir", "/b",
 		"--max-budget-usd", "2.5",
 	}
 	if !slices.Equal(out.Args, want) {
@@ -143,6 +141,29 @@ func TestArgsMinimalPersona(t *testing.T) {
 	}
 }
 
+// TestEmptyAddDirsGiveNoKey checks that an empty or null add_dirs list
+// gives no additionalDirectories key in settings.json and no --add-dir.
+func TestEmptyAddDirsGiveNoKey(t *testing.T) {
+	t.Parallel()
+	for name, dirs := range map[string]any{"empty": []any{}, "null": nil} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			m := full()
+			m.Persona[keyDirs] = dirs
+			out, err := claude.Map(m, claude.Paths{SessionDir: sessionDir, MemberDir: dir})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(out.Settings), "additionalDirectories") {
+				t.Errorf("settings = %s", out.Settings)
+			}
+			if slices.Contains(out.Args, "--add-dir") {
+				t.Errorf("args = %q", out.Args)
+			}
+		})
+	}
+}
+
 // isolationSettings is the part of each settings.json that turns off auto
 // memory and the Claude Code built-in plugins.
 const isolationSettings = `  "autoMemoryEnabled": false,
@@ -163,6 +184,10 @@ func TestSettingsJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := "{\n" + isolationSettings + `  "permissions": {
+    "additionalDirectories": [
+      "/a",
+      "/b"
+    ],
     "allow": [
       "Bash(git:*)",
       "Read"
@@ -201,7 +226,7 @@ func TestCapabilityOutputs(t *testing.T) {
 	}
 	wantEnv := map[string]string{
 		"MINE": "p", envShared: persona, "CAP": capPath,
-		envUpdate: "1", envMemory: "1", envAddDir: "1",
+		envUpdate: "1", envMemory: "1",
 		envGitN: "1", envGitKey: "safe.bareRepository", envGitVal: "explicit", envGitArg: "",
 	}
 	if !maps.Equal(out.Env, wantEnv) {
@@ -271,7 +296,7 @@ func TestEffectiveEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 	const want = `{"capabilities":[],"tools":{"allow":[],"deny":["ListAgents","SendMessage"]},` +
-		`"env":{"CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD":"1","CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1",` +
+		`"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1",` +
 		`"DISABLE_AUTOUPDATER":"1","GIT_CONFIG_COUNT":"1","GIT_CONFIG_KEY_0":"safe.bareRepository",` +
 		`"GIT_CONFIG_PARAMETERS":"","GIT_CONFIG_VALUE_0":"explicit"},"mcp_servers":{}}`
 	if string(got) != want {
@@ -302,7 +327,7 @@ func TestCoreEnvWins(t *testing.T) {
 	}
 	want := map[string]string{
 		envShared: persona, envPrune: "off", "HOME_DIR": "/state",
-		envUpdate: "1", envMemory: "1", envAddDir: "1",
+		envUpdate: "1", envMemory: "1",
 		envGitN: "1", envGitKey: "safe.bareRepository", envGitVal: "explicit", envGitArg: "",
 	}
 	if !maps.Equal(out.Env, want) || !maps.Equal(out.Effective.Env, want) {
@@ -346,7 +371,7 @@ func TestPluginFolders(t *testing.T) {
 
 func TestEnvForced(t *testing.T) {
 	t.Parallel()
-	for _, key := range []string{envUpdate, envMemory, envAddDir} {
+	for _, key := range []string{envUpdate, envMemory} {
 		t.Run(key, func(t *testing.T) {
 			t.Parallel()
 			m := full()
