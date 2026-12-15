@@ -125,9 +125,9 @@ default core or your herdr config.
    `team server status` start a stopped core again.
 
    ```bash
-   team kill lead
-   team kill developer
-   team kill reviewer
+   for name in $(jq -r '.members[].name' "$dir/herdr/members.json"); do
+     team kill "$name"
+   done
    team server stop
    ```
 
