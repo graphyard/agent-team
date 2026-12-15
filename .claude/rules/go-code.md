@@ -137,3 +137,8 @@ Each rule below is a recorded decision. Do not change a rule unless a new ADR in
   pre-push hook stops the push. Commit the raised baseline and push again. To
   lower a number on purpose, put the trailer `Coverage-Lower: <reason>` in the
   commit message.
+- No function of the product has 0.0% coverage. `make test` fails for one,
+  unless `.coverage-funcs.json` allows it with a reason. Add a test, not an
+  entry, for a function that a test can call.
+- No function is unreachable. `make lint` runs `deadcode -test` and fails for
+  one. Remove it, or call it from a test that checks its behavior.

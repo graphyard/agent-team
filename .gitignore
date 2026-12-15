@@ -12,6 +12,8 @@ __debug_bin*
 
 # Test and profile output
 coverage.out
+coverage-funcs.out
+coverage-funcs.txt
 *.prof
 cpu.out
 mem.out

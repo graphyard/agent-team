@@ -4,7 +4,7 @@
   "total": 95.9,
   "packages": {
     "cmd/agent-team": 94.8,
-    "internal/claude": 95.9,
+    "internal/claude": 96.4,
     "internal/gitcache": 96.1,
     "internal/herdr": 94.1,
     "internal/library": 93.1,

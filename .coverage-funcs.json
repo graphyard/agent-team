@@ -1,0 +1,7 @@
+[
+  {
+    "file": "cmd/agent-team/main.go",
+    "function": "main",
+    "reason": "main ends the process with os.Exit, so a test cannot call it; the tests cover run, which it calls"
+  }
+]

@@ -1,7 +1,8 @@
 # Static analysis and code quality
 
 > **Status:** Implemented (S1).
-> Built also: the [commit check](#9-commit-check), which is not part of a slice.
+> Built also: the [commit check](#9-commit-check) and the
+> [orphan checks](#13-orphan-checks), which are not part of a slice.
 
 This page is the design for the static analysis, test checks, and supply-chain
 checks of agent-team. The checks are in place before the code of the generator
@@ -175,6 +176,9 @@ CI does not run it again for a commit that the hook tested.
 - The module declares these tools with `tool` directives:
   - `github.com/golangci/golangci-lint/v2/cmd/golangci-lint` at v2.15.0
   - `golang.org/x/vuln/cmd/govulncheck` at v1.10.0
+  - `golang.org/x/tools/cmd/deadcode` at the `golang.org/x/tools` version of
+    the module (v0.53.0). `make tools` builds it to `bin/deadcode`
+    ([section 13](#13-orphan-checks)).
   - `github.com/rhysd/actionlint/cmd/actionlint` at v1.7.12, in its own module
     `internal/tools/actionlint`. actionlint and golangci-lint v2.15.0 need
     different versions of a YAML library, so they cannot share one module.
@@ -321,6 +325,8 @@ CI does not run it again for a commit that the hook tested.
     a higher tolerance, a lower total, a lower package, or a removed package. To
     allow this on purpose, put the trailer `Coverage-Lower: <reason>` in the
     message of one of the pushed commits.
+- A function coverage check fails `make test` for a function of the product
+  that no test covers ([section 13](#13-orphan-checks)).
 - A small goroutine-leak checker in `internal/testutil` replaces `goleak`. The
   `goleak` module is not on the dependency list of the core module.
   - The checker is built with this work, with its own tests.
@@ -366,6 +372,8 @@ CI does not run it again for a commit that the hook tested.
     `.claude/rules/` does not resolve.
   - A Go package of the core module is not in the package map of `CLAUDE.md`, or
     the package map names a docs path that does not exist.
+  - A page in `docs/` has no link from another file
+    ([section 13](#13-orphan-checks)).
 - The Go test `TestDocComments` in `internal/tools` checks the doc comments of
   the exported API. The standard and the rules of the check are in
   [Doc comments](20-doc-comments.md).
@@ -497,12 +505,12 @@ sh scripts/check-commit.sh <commit>
 
 | Target | Purpose |
 |---|---|
-| `make tools` | Build the custom lint binary, and install `markdownlint-cli2` with `npm ci`. |
+| `make tools` | Build the custom lint binary and `bin/deadcode`, and install `markdownlint-cli2` with `npm ci`. |
 | `make fmt` | Format the code. |
-| `make lint` | Run golangci-lint with NilAway. |
+| `make lint` | Run golangci-lint with NilAway, then `deadcode` on the core module. |
 | `make mdlint` | Run `markdownlint-cli2` on all Markdown files. |
 | `make modcheck` | Run the module checks. |
-| `make test` | Run the tests with race detection, shuffle, and coverage, then the coverage ratchet. |
+| `make test` | Run the tests with race detection, shuffle, and coverage, then the coverage ratchet and the function coverage check. |
 | `make vuln` | Run `govulncheck`. |
 | `make hooks` | Turn on the pre-push hook. |
 | `make check` | Run `fmt` in check mode, `lint`, `mdlint`, `modcheck`, `test`, and `vuln`. |
@@ -535,8 +543,85 @@ The hook skips the checks, because the note is already written.
   child runner and the golden-file helper. It gives the tools a package to
   analyze.
 
+### 13. Orphan checks
+
+Four checks find a thing that nothing uses: a fragment, a docs page, a
+function that nothing calls, and a function that no test covers. They run in
+`make lint` and `make test`, so they run in the pre-push hook and in CI
+([ADR 0018](../90-decisions/0018-review-rules-in-core.md)).
+
+- **Fragments.** `TestFragmentsAreIncluded` in `internal/resolve` reads two
+  folders of this repository: `library/` and `.agent-team/`. In each it reads
+  the persona, team and capability files (`personas/*.yaml`, `teams/*.yaml`
+  and `capabilities/*.yaml`) and the fragments (`fragments/*.md`). It fails
+  for a fragment that no `{{include "path"}}` reaches. The paths resolve as
+  the build resolves them (`library.IncludePath`). A fragment counts as used
+  when a chain of includes that starts in a persona, team or capability file
+  reaches it. So a fragment that only a used fragment includes is used, and
+  a fragment that only an unused fragment includes is not: two fragments that
+  include each other, and nothing else includes them, are both unused. A core
+  fragment that only a project persona includes (`core:fragments/x.md`) is
+  used. The test counts the fragments that it checked. It fails if the count
+  of the core fragments is not 7, or if it checked no fragment of the project
+  layer. It does not read the project of a user of agent-team: it is a test
+  of this repository.
+- **Docs pages.** The check "pages linked" of `TestDocsConsistency` fails for a
+  page below `docs/` that no other file links to. These files are the sources
+  of links: the Markdown files that the other docs checks read (`docs/`,
+  `README.md`, `CLAUDE.md` and `.claude/rules/`) and the Markdown files of
+  `.agent-team/`, except `sessions/` and `state/`, which a build writes. Only
+  an inline link `[text](path)` outside a code span and a code block counts.
+  A link with an anchor counts as a link to the file. A link from a page to
+  itself does not count. The check has one exemption: a `README.md` page is
+  the index of its folder and needs no link, and no other page of the folder
+  is excused by it. An ADR needs its row in the ADR index (the ADR index check
+  already asks for it), and a plan or a research note needs a link like each
+  other page: the `README.md` of `docs/80-development/` lists the plans, and a
+  research note is linked from the page that uses it. The check reads
+  the files of these folders, and skips `*-report.md`, the only git-ignored
+  Markdown files there, so a local report cannot link a plan. It fails if it
+  finds fewer than 30 pages.
+- **Dead code.** `make lint` runs
+  `sh scripts/deadcode-check.sh bin/deadcode -test -tags live,sourcescheck ./...`
+  on the core module. The tools module has no product code. `deadcode`
+  exits 0 when it finds dead code, so the script fails on any output, and on
+  a failure of `deadcode`. `-test` makes a function that only a test calls
+  count as used. The tags are the `build-tags` of `.golangci.yml`
+  (`TestLintTagsAgree` checks that the two lists are equal), so a function
+  that only a live test or the source checks call counts as used too.
+  `deadcode` reports functions only: not a constant, a type, a variable or an
+  unused parameter (the linters report these). `make tools` builds
+  `bin/deadcode` from the version that the tools module pins, as it builds the
+  lint binary. So `make lint` needs no network after `make tools`: the
+  pre-push hook and the commit check run `make tools` first.
+- **Function coverage.** `make test` fails for a function of the product with
+  0.0% coverage, except the functions that `.coverage-funcs.json` names. The
+  check reads a second profile, in which each package is measured through the
+  tests of all packages (`-coverpkg=./...`), so that a helper that other
+  packages use, such as one of `internal/testutil`, counts as covered. The
+  ratchet keeps its own profile, so its numbers do not change.
+  `covercheck -funcs` reads the output of `go tool cover -func` for that
+  profile.
+  - Each entry of the allow list has a file (relative to the module), a
+    function name and a reason. An entry covers each function of that name in
+    that file. The list holds `main` of `cmd/agent-team` only: it ends with
+    `os.Exit`, so a test cannot call it.
+  - The check fails for an entry with no reason, for an entry that names no
+    function, and for an entry whose function a test covers, so the list
+    holds no stale entry.
+  - It fails if the report has no function, because a check that compared
+    nothing proves nothing, and it prints how many functions it checked.
+  - It never writes a file, so it also runs when `CI` is set.
+  - A file that has a build tag that `make test` does not set (`live`,
+    `sourcescheck`) is not in the profile, so the check does not see its
+    functions. The linters and `deadcode` read those files.
+
 ## Decided by the user
 
+- Orphan checks, with the decisions of the owner of 2026-12-15 in
+  [ADR 0018](../90-decisions/0018-review-rules-in-core.md): the four checks
+  of [section 13](#13-orphan-checks), `deadcode` with `-test`, and a function
+  coverage check with an allow list.
 - The checks block in three places: on demand, in a pre-push hook, and in CI.
 - NilAway runs inside golangci-lint as a module plugin.
 - Every best-practice rule is on. A rule is off only for a documented reason.
