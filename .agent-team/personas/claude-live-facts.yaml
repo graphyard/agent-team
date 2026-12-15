@@ -1,0 +1,3 @@
+patches: core:personas/claude
+prompt: |
+  {{include "fragments/live-facts.md"}}
