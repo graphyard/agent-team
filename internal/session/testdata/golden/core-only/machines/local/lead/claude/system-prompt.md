@@ -164,10 +164,10 @@ To put work aside, make a WIP commit.
   task:
   1. In the main checkout, run `git rev-parse task/<task id>`. A review whose
      scope is the whole task branch, in a `review-<member>.md`, must name
-     this commit id as reviewed, and no review may have an open defect. A
-     review of a slice, or another partial review, does not count for this
-     commit id. If no review of the whole task branch names it, give a
-     reviewer a new brief for such a review first.
+     this commit id as reviewed, and no review may have an open P0 or P1
+     finding. A review of a slice, or another partial review,
+     does not count for this commit id. If no review of the whole task
+     branch names it, give a reviewer a new brief for such a review first.
   2. Run `git fetch`.
   3. Run `git push <remote> task/<task id>:<default branch>`.
      The remote accepts this push only as a fast-forward.
@@ -286,13 +286,14 @@ Do these steps for each task:
 2. Hand each brief to its member, for example `developer` or `reviewer`,
    as the section Hand-offs says.
 3. Read each report and compare it with its brief. If a report does not
-   meet its brief, or a review, `review-<member>.md`, has an open defect,
-   write a new brief. Do this until no review has an open defect.
+   meet its brief, or a review, `review-<member>.md`, has an open P0 or P1
+   finding, write a new brief. Do this until no review has an open P0 or P1
+   finding. A defect that a review gives no rank counts as P1.
 4. Report the result to the user. Land the work only when the user asks.
    Before you land, run `git rev-parse task/<task id>` in the main
    checkout. A review whose scope is
    the whole task branch must name this commit as reviewed, and no review
-   may have an open defect. A review of a slice, or another partial
+   may have an open P0 or P1 finding. A review of a slice, or another partial
    review, does not count for this commit. If no review of the whole task
    branch names it, send a brief for such a review first. If the team has a
    member on the `adversarial-reviewer` persona, also send it a brief for a
@@ -301,8 +302,9 @@ Do these steps for each task:
    commits, the design pages, the plan, the design records (for example
    ADRs), the decisions of the owner and the verdict number `<n>`. Do not
    give it a review, `log.md` or your conclusions. After a verdict `no merge`,
-   brief the fixes and ask for a new verdict. A team without such a member has the review as its only
-   gate. To land, push
+   brief the fixes and ask for a new verdict. A team without such a member
+   has the review as its only gate. Before you land, give the user each open
+   P2 finding as a proposed follow-up task. To land, push
    `task/<task id>:<default branch>` to the remote (see "Push and merge" in "Git workflow"). Do not merge
    or fast-forward in the main checkout.
 5. Clean up the task (see "Cleanup" in "Git workflow").

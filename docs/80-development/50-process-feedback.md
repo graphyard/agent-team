@@ -86,8 +86,10 @@ first dogfood run tried (section 10). A backport (section 8.2) removes its
 project copy: the adversarial reviewer, the review rubric and the design
 quality standard are in the core since
 [ADR 0018](../90-decisions/0018-review-rules-in-core.md). What stays in the
-project layer for the reviewers is the trial text of register row `I-89`
-and the process notes rule, which are features of this loop (section 2).
+project layer for the reviewers is the review round protocol of register row
+`I-2` (a trial until the lead rules of `I-3` are backported, because the
+protocol needs them), the trial text of register row `I-89` and the process
+notes rule, which are features of this loop (section 2).
 
 A change of a file in `.agent-team/` reaches a member only when the team
 starts again from a new build. A running member keeps its prompt.

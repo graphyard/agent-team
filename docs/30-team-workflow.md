@@ -127,10 +127,12 @@ The owner decided these questions later on 2026-12-11:
 The owner decided on 2026-12-12 which review counts for the landing check
 ([ADR 0012](90-decisions/0012-review-files-by-member.md)). A review whose
 scope is the whole task branch must name the tip of the branch as reviewed,
-and no review may have an open defect. A review of a slice, or another
-partial review, does not count for the tip. So that the lead can apply the
-rule, each review round states its scope next to the commit id: the whole
-task branch, or which commits or finding IDs.
+and no review may have an open P0 or P1 finding. A defect that a review
+gives no rank counts as P1, so a team without the rubric blocks on each
+defect. A review of a slice, or another partial review, does not count for
+the tip. So that the lead can apply the rule, each review round states its
+scope next to the commit id: the whole task branch, or which commits or
+finding IDs.
 
 The owner decided on 2026-12-15 that the review rules of the first dogfood
 runs move into the core library
@@ -298,8 +300,8 @@ provider-neutral.
   other than the lead never pushes. The lead lands a task only when the
   user asks: in each repo, it checks that a review of the whole task
   branch names the commit of `git rev-parse task/<task id>` in the main
-  checkout as reviewed and that no review has an open defect (else a new
-  review brief first, section 3), then runs `git fetch`, then
+  checkout as reviewed and that no review has an open P0 or P1 finding (else
+  a new review brief first, section 3), then runs `git fetch`, then
   `git push <remote> task/<task id>:<default branch>`, a
   fast-forward only. If the push is refused, the lead asks the user and
   never forces it. The lead never switches branches, merges or
@@ -487,20 +489,23 @@ user says so.
      as the generated section Hand-offs of the prompt says
      ([Messages between members](35-member-messages.md#8-prompts)).
   3. Check each report against its brief. Give a new brief until
-     no review has an open defect.
+     no review has an open P0 or P1 finding. A defect that a review gives
+     no rank counts as P1.
   4. Report to the user, and land the work only when the user asks. First
      check that a review of the whole task branch names the commit of
-     `git rev-parse task/<task id>` in the main checkout as reviewed, and that no
-     review has an open defect; if not, send a new review brief. If the
-     team has a member on the `adversarial-reviewer` persona, also send it a
-     brief for a verdict on the whole task branch at that commit: the
-     worktree, the commits, the design pages, the plan, the design
-     records (for example ADRs), the decisions of the owner and the verdict
-     number, and no review, `log.md` or conclusion of the lead. The lead
-     lands only after a verdict `merge` that names the commit, and briefs the
-     fixes and a new verdict after `no merge`. A team without such a member has the review as its only
-     gate. Then push `task/<task id>` to `<default branch>` of the remote
-     (section 6). Do not merge or fast-forward in the main checkout.
+     `git rev-parse task/<task id>` in the main checkout as reviewed, and
+     that no review has an open P0 or P1 finding; if not, send a new review
+     brief. If the team has a member on the `adversarial-reviewer` persona,
+     also send it a brief for a verdict on the whole task branch at that
+     commit: the worktree, the commits, the design pages, the plan, the
+     design records (for example ADRs), the decisions of the owner and the
+     verdict number, and no review, `log.md` or conclusion of the lead. The
+     lead lands only after a verdict `merge` that names the commit, and
+     briefs the fixes and a new verdict after `no merge`. A team without such
+     a member has the review as its only gate. Before the landing, give the
+     user each open P2 finding as a proposed follow-up task. Then push
+     `task/<task id>` to `<default branch>` of the remote (section 6). Do not
+     merge or fast-forward in the main checkout.
   5. Clean up the task (section 6.2).
 
   The prompt also says: do not write code, do not accept an edit
@@ -518,16 +523,13 @@ user says so.
   or `log.md` without a question. Its other rules are those of `claude`.
   Neither `lead` nor `reviewer` lists a bare `Write`, because it has no
   path limit. It runs on opus with high effort (owner decision of
-  2026-12-15). Its prompt gives the review rounds: each round is a section
-  `## Round <n>` of its review file. The tip and the scope of the round are
-  the rule of the Review section of `fragments/git-workflow.md`. A finding has
-  the ID `R<round>-<number>`. From round 2, the reviewer checks the fix of
-  each open finding of its earlier rounds and of each ID that its brief lists.
-  For each one it writes whether the fix closes it, with its evidence, or
-  whether it is still open, because the lead reads these states to decide
-  whether a review has an open defect. It reports on the changed code only the
-  P0 and P1 findings that a fix caused. It does not wait for a list in the
-  brief.
+  2026-12-15). The tip and the scope of a review are the rule of the Review
+  section of `fragments/git-workflow.md`. The core prompt has no round
+  protocol (`## Round <n>`, the IDs `R<round>-<number>`, the check of each
+  fix in round 2 and later): the protocol needs lead rules that the core does
+  not have, so it is trial text of the project layer
+  (`.agent-team/personas/reviewer-trial.yaml`, register row `I-2`) until the
+  lead rules of `I-3` are backported ([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
 - `adversarial-reviewer` gives the merge verdict of a task. It runs on opus
   with high effort. It adds two `Edit` rules,
   `Edit(/{{team.work_dir}}/*/verdict-*-{{persona.name}}.md)` for its
@@ -551,7 +553,8 @@ user says so.
   could not check under "Not checked", with the probe that would settle it.
   It does not write `merge` after a read alone: at least one probe or test
   that it ran against the changed behavior, with its output, must stand
-  behind a `merge`. The verdict file `verdict-<n>-<member>.md` has the
+  behind a `merge`. If it ran none, it writes `no merge` and names the probe
+  that it needs under "Not checked". The verdict file `verdict-<n>-<member>.md` has the
   sections Requirements, Facts, Comparison, Findings, Owner questions,
   Checked, Not checked and Verdict, and names the full commit id and the
   scope. It writes no `report-<member>.md`, puts its probes in

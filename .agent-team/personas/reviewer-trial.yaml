@@ -1,5 +1,13 @@
 patches: core:personas/reviewer
 prompt: |
+  Review rounds: write each round as a new section of `review-{{persona.name}}.md`,
+  `## Round <n>`. Do not change an earlier round. Give each finding the ID
+  `R<round>-<number>`. In round 2 and later, check the fix of each open
+  finding of your earlier rounds, and of each ID that your brief lists. For
+  each one, write whether the fix closes it, with its evidence, or whether it
+  is still open. On the changed code, report only P0 and P1 findings that a
+  fix caused. Put other new problems under "P2 found in passing".
+
   {{include "fragments/probes-no-cleanup.md"}}
 
   {{include "fragments/process-notes.md"}}

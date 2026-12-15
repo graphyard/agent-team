@@ -164,10 +164,10 @@ To put work aside, make a WIP commit.
   task:
   1. In the main checkout, run `git rev-parse task/<task id>`. A review whose
      scope is the whole task branch, in a `review-<member>.md`, must name
-     this commit id as reviewed, and no review may have an open defect. A
-     review of a slice, or another partial review, does not count for this
-     commit id. If no review of the whole task branch names it, give a
-     reviewer a new brief for such a review first.
+     this commit id as reviewed, and no review may have an open P0 or P1
+     finding. A review of a slice, or another partial review,
+     does not count for this commit id. If no review of the whole task
+     branch names it, give a reviewer a new brief for such a review first.
   2. Run `git fetch`.
   3. Run `git push <remote> task/<task id>:<default branch>`.
      The remote accepts this push only as a fast-forward.
@@ -339,14 +339,6 @@ Slop:
   commented-out code, leftover debug output, and text that says nothing.
 - **Clean as you go.** When you touch a file and find slop of this kind that
   was there before, report it. Fix it only when your brief allows it.
-
-Review rounds: write each round as a new section of `review-reviewer.md`,
-`## Round <n>`. Do not change an earlier round. Give each finding the ID
-`R<round>-<number>`. In round 2 and later, check the fix of each open
-finding of your earlier rounds, and of each ID that your brief lists. For
-each one, write whether the fix closes it, with its evidence, or whether it
-is still open. On the changed code, report only P0 and P1 findings that a fix caused. Put other
-new problems under "P2 found in passing".
 
 ## Hand-offs
 
