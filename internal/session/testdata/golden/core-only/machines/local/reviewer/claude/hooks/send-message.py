@@ -4,7 +4,7 @@ import sys
 
 RECIPIENTS = ["default-lead-dd56de"]
 REASON = "default-reviewer-dd56de can send messages only to default-lead-dd56de"
-UDS_REASON = "Reply to a member by its session name, never by the `uds:` address that a message shows. default-reviewer-dd56de can send messages only to default-lead-dd56de"
+REPLY_BY_NAME = "Reply to a member by its session name, never by the `uds:` address that a message shows."
 
 
 def uds_address(value):
@@ -16,7 +16,7 @@ def refusal():
     try:
         tool_input = json.load(sys.stdin)["tool_input"]
         if uds_address(tool_input.get("to")) or uds_address(tool_input.get("recipient")):
-            return UDS_REASON
+            return REPLY_BY_NAME + " " + REASON
         if tool_input["type"] == "message" and tool_input["recipient_kind"] == "name":
             to, recipient = tool_input["to"], tool_input["recipient"]
             if isinstance(to, str) and to == recipient and to in RECIPIENTS:
@@ -29,5 +29,5 @@ def refusal():
 decision = {"hookEventName": "PreToolUse", "permissionDecision": "allow"}
 reason = refusal()
 if reason is not None:
-    decision = {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}
+    decision.update(permissionDecision="deny", permissionDecisionReason=reason)
 print(json.dumps({"hookSpecificOutput": decision}))

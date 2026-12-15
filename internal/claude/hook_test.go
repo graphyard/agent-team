@@ -253,15 +253,12 @@ func TestHookScriptNeverAllowsUDS(t *testing.T) {
 		t.Run(to, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			quoted, err := json.Marshal(to)
-			if err != nil {
-				t.Fatal(err)
-			}
 			want := deny
 			if to == leadName {
 				want = allow
 			}
-			checkDecision(t, script, sendInput(string(quoted), string(quoted)), want, reason)
+			quoted := `"` + to + `"`
+			checkDecision(t, script, sendInput(quoted, quoted), want, reason)
 		})
 	}
 }

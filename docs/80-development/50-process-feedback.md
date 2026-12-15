@@ -95,8 +95,7 @@ project layer for the reviewers is the review round protocol of register row
 protocol needs them), the trial text of register row `I-89`, the process
 notes rule, which are features of this loop (section 2), and the "General
 core" check and its rank, which are rules of this repository
-([General core](../20-config-generator.md#78-general-core)). The developer
-gets the check too.
+([General core](../20-config-generator.md#78-general-core)).
 
 A change of a file in `.agent-team/` reaches a member only when the team
 starts again from a new build. A running member keeps its prompt.
