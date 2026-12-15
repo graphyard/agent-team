@@ -436,8 +436,8 @@ user says so.
   `claude` lists these git rules, the allow rules `Read`, `Grep` and
   `Glob`, and the deny rules `Agent`, `Edit(**/.git)`,
   `Edit(**/.git/**)`, `Edit(~/.gitconfig)` and `Edit(~/.config/git/**)`.
-  `lead`, `developer` and `reviewer` add to these lists and remove from
-  them
+  `lead`, `developer`, `reviewer` and `adversarial-reviewer` add to these
+  lists and remove from them
   ([generator design, section 8](20-config-generator.md#8-merge-rules)),
   so each rule of `claude` is written one time. Each other `Bash` command
   asks the user in the `manual` mode of `claude`. A prefix rule does not match
