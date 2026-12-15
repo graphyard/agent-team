@@ -608,7 +608,7 @@ func TestPersonaListsAddToTheLower(t *testing.T) {
 	for ref, content := range personaFiles(t, layerFiles(t)) {
 		docs[strings.TrimSuffix(ref, ".yaml")] = parsePersona(t, content)
 	}
-	checked, rules := 0, 0
+	checked, rules, project := 0, 0, 0
 	for _, ref := range slices.Sorted(maps.Keys(docs)) {
 		below := rulesBelow(t, docs, ref)
 		if len(below) == 0 || len(docs[ref].Tools) == 0 {
@@ -618,7 +618,12 @@ func TestPersonaListsAddToTheLower(t *testing.T) {
 		if strings.HasPrefix(ref, "core:") {
 			checked++
 			rules += n
+		} else {
+			project++
 		}
+	}
+	if project == 0 {
+		t.Error("checked no persona file of the project layer")
 	}
 	// developer, lead and reviewer of core.
 	const wantPersonas, wantRules = 3, 7

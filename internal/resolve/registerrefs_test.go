@@ -8,10 +8,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 var registerRef = regexp.MustCompile(`\bI-\d+\b`)
@@ -46,15 +48,11 @@ func registerStatuses(t *testing.T) map[string]string {
 	return out
 }
 
-// TestRegisterReferencesAreLive checks that each register ID that a file of
-// the project layer names, outside feedback/ (which holds the register and
-// the run records), has a live status. So a retired rule cannot stay in a
-// prompt.
-func TestRegisterReferencesAreLive(t *testing.T) {
-	t.Parallel()
-	status := registerStatuses(t)
-	refs := 0
-	layer := os.DirFS(layerDir())
+// layerRefs returns each register ID that a file of the project layer
+// names, by file. It skips feedback/, which holds the register and the run
+// records, and sessions/ and state/, which a build writes.
+func layerRefs(layer fs.FS) (map[string][]string, error) {
+	out := map[string][]string{}
 	err := fs.WalkDir(layer, ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -69,24 +67,60 @@ func TestRegisterReferencesAreLive(t *testing.T) {
 		if err != nil {
 			return fmt.Errorf("read %s: %w", name, err)
 		}
-		for _, id := range registerRef.FindAllString(string(b), -1) {
-			refs++
-			s, ok := status[id]
-			if !ok {
-				t.Errorf("%s names %s, which the register does not have", name, id)
-				continue
-			}
-			// Only these statuses let the rule of a row stay in the layer.
-			if !slices.Contains([]string{"trial", "adopted", "core candidate"}, s) {
-				t.Errorf("%s names %s, whose status is %q", name, id, s)
-			}
+		if ids := registerRef.FindAllString(string(b), -1); len(ids) > 0 {
+			out[name] = ids
 		}
 		return nil
 	})
 	if err != nil {
+		return nil, fmt.Errorf("walk the project layer: %w", err)
+	}
+	return out, nil
+}
+
+// TestLayerRefsSkipsRecordsAndBuilds checks that layerRefs reads the
+// prompt files and skips feedback/, sessions/ and state/.
+func TestLayerRefsSkipsRecordsAndBuilds(t *testing.T) {
+	t.Parallel()
+	layer := fstest.MapFS{
+		"personas/a.yaml":             {Data: []byte("rule of I-1 and I-2")},
+		"fragments/c.md":              {Data: []byte("no reference; AI-3 is a word")},
+		"feedback/improvements.md":    {Data: []byte("I-9")},
+		"sessions/s/system-prompt.md": {Data: []byte("I-9")},
+		"state/x":                     {Data: []byte("I-9")},
+	}
+	got, err := layerRefs(layer)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if refs == 0 {
+	want := map[string][]string{"personas/a.yaml": {"I-1", "I-2"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("layerRefs = %v, want %v", got, want)
+	}
+}
+
+// TestRegisterReferencesAreLive checks that each register ID that a file of
+// the project layer names (layerRefs) has a live status. So a retired rule
+// cannot stay in a prompt.
+func TestRegisterReferencesAreLive(t *testing.T) {
+	t.Parallel()
+	status := registerStatuses(t)
+	refs, err := layerRefs(os.DirFS(layerDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(refs) == 0 {
 		t.Error("read no register reference")
+	}
+	live := []string{"trial", "adopted", "core candidate"}
+	for name, ids := range refs {
+		for _, id := range ids {
+			s, ok := status[id]
+			if !ok {
+				t.Errorf("%s names %s, which the register does not have", name, id)
+			} else if !slices.Contains(live, s) {
+				t.Errorf("%s names %s, whose status is %q, want one of %q", name, id, s, live)
+			}
+		}
 	}
 }
