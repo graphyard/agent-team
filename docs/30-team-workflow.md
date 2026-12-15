@@ -578,11 +578,15 @@ user says so.
   when a probe shows a product defect that the gap lets through. A finding
   needs a requirement or fact, evidence and a fix. It also ranks the
   violations of the design quality standard, so the ranking has one home.
+  A statement in the core library that names the paths, tools, commands or
+  conventions of one project is P1
+  ([General core](20-config-generator.md#78-general-core)).
 - The design quality standard is the fragment `fragments/design-quality.md`.
   `developer`, `reviewer` and `adversarial-reviewer` include it. It asks for
   one home for each rule, no conflicts, cohesive and not disjoint code, only
   the complexity that the requirements need, aligned and cohesive docs, no
-  orphans and no filler.
+  orphans and no filler. For a change that adds text to the core library, it
+  asks that the text is general ([General core](20-config-generator.md#78-general-core)).
 - `developer` removes `Agent` from the deny list of `claude`, adds
   `Skill(simplify)`, and adds two `Edit` rules:
   `Edit(/{{team.work_dir}}/*/report-{{persona.name}}.md)` for its report

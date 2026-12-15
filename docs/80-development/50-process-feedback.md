@@ -529,13 +529,47 @@ The steward sets the destination of each proposal:
    the measures are good.
 4. The steward adds a backlog row "Backport `I-<number>`: …" with target
    "Team workflow follow-up" and sets the row to `core candidate`.
-5. The backport is a normal change of the core: a design update, an ADR
+5. Split the change by generality. The core serves any project
+   ([General core](../20-config-generator.md#78-general-core)), and a rule of
+   this repository names its own paths, tools and conventions. The general
+   part moves to the core. The project part stays in `.agent-team/` as a
+   patch of the core text. Each statement in the part that moves passes the
+   "General core" check of the design quality standard.
+6. The backport is a normal change of the core: a design update, an ADR
    when `.claude/rules/workflow.md` asks for one, goldens, a review and a
    verdict.
-6. The same change removes the project copy from `.agent-team/`. The next
-   run uses the core version alone, and its run record checks that the
-   core version works.
-7. The steward sets the row to `backported`, with the commit.
+7. The same change removes the project copy from `.agent-team/`, except the
+   project part of step 5. The next run uses the core version alone, and its
+   run record checks that the core version works.
+8. The steward sets the row to `backported`, with the commit.
+
+A worked split, from the second dogfood run. The project text of the review
+rules said "the ADRs", "the status line, the index and the package map",
+and "the Go standard library". The check of the 184 lines that the run added
+to `library/` (run record
+`.agent-team/feedback/runs/2026-12-15-review-rules-backport.md`, section
+4.2) split each one:
+
+| Project text | General part, moved to the core | Project part, stays in the project |
+|---|---|---|
+| "the ADRs" | "design records (for example ADRs)" | The fact that this repository keeps ADRs in `docs/90-decisions/` (`CLAUDE.md`, `.claude/rules/docs.md`) |
+| "the status line, the index and the package map" | "each index and overview of the docs" | The status line and the package map of this repository (`CLAUDE.md`, `.claude/rules/docs.md`) |
+| "the Go standard library", as the code to read | "the code of a library that the change calls" | None. The example named one language. A Go project says it in its own rules (`.claude/rules/go-code.md`) |
+
+The check kept "package" as a unit of code of most languages.
+
+A backport can move only part of a row. Run 2 moved the rubric of `I-2` and
+kept its review round protocol in the project (owner decision D15,
+2026-12-15). Record a partial backport in three places:
+
+- The Files column of the register row names the part that moved
+  (`core: <file>`) and the part that stays (`project: <file>`).
+- The Recommendation column says why that part stays and when it moves, for
+  example the lead rules that it needs.
+- A backlog row holds the part that stays, with its trigger.
+
+The Status column follows the part that moved. The backlog row, not the
+status, keeps the project part from being forgotten.
 
 ## 9. Approvals and the light check
 
