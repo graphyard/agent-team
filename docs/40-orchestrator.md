@@ -713,6 +713,21 @@ from a worktree, so that the dogfood origin sees a tested note.
 Each step is useful alone. Section 7.12 names the probes that must run
 before a step is planned.
 
+The owner set the order after the second dogfood run on 2026-12-15
+([hand-off](../.agent-team/feedback/handoffs/2026-12-15-review-rules-backport.md),
+"Open queue"): the improve step of that run (R34), a docs run, the
+templates task (R10, R11, R32), then S2a1 and the other steps of this
+section in their order. The docs run holds the docs follow-up of the
+split-development decisions, the starting instructions of the README, the
+reply to a member by its session name, and generality as a principle of
+the core. The templates task runs with one developer. It no longer
+carries the parallel-developer trial, which stays after the orchestrator
+(S3, section 9.1). Its scope grew by three parts: the brief field
+"Dependents", protocols between members, and the merged prompts before
+and after each backport (backlog row "Templates for the task files of the
+team workflow"). So the templates task is done before S2c1 and S2c2, and
+the prerequisite of section 7.6 holds when S2c2 starts.
+
 ### 7.1 Before S2
 
 - Goal: improve steps touch no Go code, and a retired rule cannot stay in a
@@ -1233,6 +1248,10 @@ means S2a1 and S2a2, and "S2c" means S2c1 to S2c3. The owner decided on
 2026-12-15 that S2c1 goes before the templates task, because it does not
 need it. The templates task stays before S2c2.
 
+The owner moved the templates task up on 2026-12-15, after the second
+dogfood run: it runs before S2a1, with one developer, and the
+parallel-developer trial stays after the orchestrator (section 7).
+
 The design review also found that the "not ranked" rule of question 3
 would retire rows that the owner holds on purpose. Section 6.2, item 6,
 exempts them.
@@ -1264,7 +1283,7 @@ changes", with 14 Important and 12 Minor findings.
 | M-4 | Done. A roadmap step name is an ID; the stable backlog IDs ship in S2d, before the first hand-off of the orchestrator. |
 | M-5 | Done. The steward writes its report file, and the orchestrator reads it after `watch` (section 5.4). |
 | M-6 | Done. `task check` counts by the title kind; the backport of `I-23` comes before S2c2. |
-| M-7 | Done in part. S2c is split into S2c1, S2c2 and S2c3. The owner decided on 2026-12-15 that S2c1 goes before the templates task; the templates task stays before S2c2. |
+| M-7 | Done in part. S2c is split into S2c1, S2c2 and S2c3. The owner decided on 2026-12-15 that S2c1 goes before the templates task; the templates task stays before S2c2. Later on 2026-12-15, after the second dogfood run, the owner moved the templates task before S2a1, with one developer and without the parallel-developer trial (section 7). |
 | M-8 | Done. Section 5.6. |
 | M-9 | Done. `--hc-prefix` and `hc --print-env`. |
 | M-10 | Done for (1) to (3): the token measure is in the run record template of the first improve batch with P17 (N-6), the R25 table in S2c2, and the task commands take the session. (4): listed in section 9.2 and not edited here, because the requirements page holds the owner's requirements. (5): agreed; S2c3 says that the class check of R8 waits for R13. |
