@@ -47,14 +47,14 @@ Write an ADR for each significant change. The criteria are in
 | `internal/gitcache` | `docs/20-config-generator.md` (sections 7.2, 10) |
 | `internal/locking` | `docs/20-config-generator.md` (sections 7.2, 10) |
 | `internal/project` | `docs/20-config-generator.md` (section 7.2) |
-| `internal/resolve` | `docs/20-config-generator.md` (sections 7.3–7.7, 8) |
+| `internal/resolve` | `docs/20-config-generator.md` (sections 7.3–7.8, 8) |
 | `internal/claude` | `docs/20-config-generator.md` (section 9.1) |
 | `internal/herdr` | `docs/20-config-generator.md` (section 9.3) |
 | `internal/session` | `docs/20-config-generator.md` (sections 9, 11) |
 | `internal/schema` | `docs/20-config-generator.md` (section 7) |
 | `internal/integration` | `docs/20-config-generator.md` (sections 9.1, 12) |
 | `internal/sourcescheck` | `docs/25-tool-sources.md` (section 12) |
-| `library` | `docs/20-config-generator.md` (sections 7.3, 7.4, 7.6, 7.7) |
+| `library` | `docs/20-config-generator.md` (sections 7.3, 7.4, 7.6, 7.7, 7.8) |
 | `internal/testutil`, `internal/tools` | `docs/80-development/10-static-analysis.md` |
 
 ## Commands
