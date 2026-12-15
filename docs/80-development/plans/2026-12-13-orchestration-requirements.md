@@ -85,7 +85,9 @@ read the line). A report without evidence goes back to its member.
 ### R33 A run ends with a hand-off
 
 A team run must end after its task lands, is archived and is cleaned up.
-Then the coordinator must write `handoff.md` in the team work folder:
+Then the coordinator must write the hand-off file
+`.agent-team/feedback/handoffs/<date>.md` in the project, and land it on
+main as the last commit of the run. It holds:
 
 - what landed, with the commit ids;
 - the build commit that the team ran on;
@@ -95,13 +97,13 @@ Then the coordinator must write `handoff.md` in the team work folder:
 
 Then the team must stop. No new task starts in the same team session. The
 next run is a new team, built from main, with new contexts. Its first brief
-is `handoff.md` and the one task that the user picks from the queue.
+is the hand-off file and the one task that the user picks from the queue.
 
 During a run:
 
 - one task runs at a time;
-- a new request of the user goes to the queue in `handoff.md`, not into
-  the current task, unless the user says that it is for now;
+- a new request of the user goes to the queue of the next hand-off file,
+  not into the current task, unless the user says that it is for now;
 - process notes go to the register, but no member acts on them in the
   run. A scheduled process review acts on them (section 13).
 
@@ -109,10 +111,15 @@ During a run:
   session ran for days. New tasks and new requests went into the running
   session, the context of the lead filled up, and each task made a
   `-process` task that made more register rows. The work did not end.
-- **Check:** after a dogfood run, the work folder has `handoff.md` with
+- **Where:** the hand-off file is in git, not in the team work folder.
+  The work folder has no history, a member with an `Edit` rule for it can
+  change the file, and its path depends on the absolute path of the
+  project, so a new clone gets an empty work folder.
+- **Check:** after a dogfood run, main has the hand-off file with
   each field, the team session is stopped, and the next run starts from a
-  new build with `handoff.md` as its first brief. A request that the user
-  makes during a run is in the queue of `handoff.md`, not in a commit of
+  new build with the hand-off file as its first brief. A request that the
+  user makes during a run is in the queue of the hand-off file, not in a
+  commit of
   the run.
 - **Target:** S2 orchestrator design; backlog row "Member lifecycle in a
   team run".
@@ -124,7 +131,7 @@ workflow must have one short improve step:
 
 1. The process steward turns the process notes of the run into at most 5
    proposed changes, ranked by how often each mistake happened. The notes
-   come from the member reports and `handoff.md`.
+   come from the member reports and the hand-off file.
 2. The user decides all of them in one batch.
 3. The approved changes land in one commit. The check is the light check
    of the coordinator and a smoke start of the rebuilt team (R19), not a
@@ -485,8 +492,8 @@ read-only.
    for both commands.
 5. **R23.** 3 members at once by default; heavy builds and full test runs
    one at a time.
-6. **R33.** Added on 2026-12-14: a run ends with `handoff.md`, and the next
-   run is a new team.
+6. **R33.** Added on 2026-12-14: a run ends with a hand-off file, committed
+   in `.agent-team/feedback/handoffs/`, and the next run is a new team.
 7. **R34.** Added on 2026-12-14: an improve step between runs replaces the
    `-process` task. The trials that the user approved on 2026-12-14 still
    wait for the S2 design review (section 13).
