@@ -717,11 +717,13 @@ The owner set the order after the second dogfood run on 2026-12-15
 ([hand-off](../.agent-team/feedback/handoffs/2026-12-15-review-rules-backport.md),
 "Open queue"): the improve step of that run (R34), a docs run, the
 templates task (R10, R11, R32), then S2a1 and the other steps of this
-section in their order. The docs run holds the docs follow-up of the
-split-development decisions, the starting instructions of the README, the
-reply to a member by its session name, and generality as a principle of
-the core. The templates task runs with one developer. It no longer
-carries the parallel-developer trial, which stays after the orchestrator
+section in their order. The docs run has three parts, in this order:
+part 1, generality as a principle of the core (done:
+[ADR 0019](90-decisions/0019-general-core.md)); part 2, the reply to a
+member by its session name; part 3, the starting instructions of the README
+and the docs of the split-development decisions. Parts 2 and 3 are next, and
+both come before the templates task. The templates task runs with one
+developer. It no longer carries the parallel-developer trial, which stays after the orchestrator
 (S3, section 9.1). Its scope grew by three parts: the brief field
 "Dependents", protocols between members, and the merged prompts before
 and after each backport (backlog row "Templates for the task files of the
