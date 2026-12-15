@@ -1,4 +1,8 @@
 LINT := bin/agent-team-lint
+DEADCODE := bin/deadcode
+# The build tags of the lint run. They are the build-tags of .golangci.yml.
+# TestLintTagsAgree checks it.
+LINT_TAGS := live,sourcescheck
 MDLINT_DIR := internal/tools/mdlint
 MDLINT := $(MDLINT_DIR)/node_modules/.bin/markdownlint-cli2
 # markdownlint-cli2 needs Node.js 22 or later, and npm installs it.
@@ -6,12 +10,17 @@ NODE_CHECK := command -v npm >/dev/null && node -e 'process.exit(+(process.versi
 
 .PHONY: tools lint mdlint fmt fmt-check modcheck test sources-check vuln hooks check push
 
-tools: $(LINT) $(MDLINT)
+tools: $(LINT) $(DEADCODE) $(MDLINT)
 
 # golangci-lint custom reads .custom-gcl.yml from the working directory, so it
 # runs at the root with the tools module given by -modfile.
 $(LINT): .custom-gcl.yml internal/tools/go.sum
 	go tool -modfile=internal/tools/go.mod golangci-lint custom
+
+# deadcode is built from the version that the tools module pins, so that make
+# lint needs no network after make tools.
+$(DEADCODE): internal/tools/go.mod internal/tools/go.sum
+	go -C internal/tools build -o ../../$(DEADCODE) golang.org/x/tools/cmd/deadcode
 
 # package-lock.json in $(MDLINT_DIR) locks markdownlint-cli2 and each of its
 # dependencies by hash. npm ci installs exactly that tree. touch marks the
@@ -32,9 +41,13 @@ mdlint: $(MDLINT)
 		xargs -0 printf ':%s\0' | xargs -0 $(MDLINT)
 
 # ./... does not enter the nested tools module, so lint it separately.
-lint: $(LINT)
+# deadcode checks the core module only. -test makes a function that only a
+# test calls count as used. The tags are those of the lint run, so a function
+# that only a live test or the source checks call counts as used too.
+lint: $(LINT) $(DEADCODE)
 	$(LINT) run ./...
 	cd internal/tools && ../../$(LINT) run --config ../../.golangci.yml ./...
+	sh scripts/deadcode-check.sh $(DEADCODE) -test -tags $(LINT_TAGS) ./...
 
 # fmt walks all directories, including the nested tools module.
 fmt: $(LINT)
@@ -63,15 +76,28 @@ COVER_EXCLUDE := internal/testutil/
 # in the tools module needs the lint binary. The timing test runs alone,
 # after the other tests, because tests of other packages that run at the
 # same time distort its measurement.
+#
+# The function check fails if a function of the product has 0.0% coverage and
+# .coverage-funcs.json does not name it. It reads a second profile, in which
+# each package is measured through the tests of all packages (-coverpkg), so
+# that a helper that other packages use, such as one of internal/testutil, is
+# covered. The ratchet keeps its own profile, in which a package counts only
+# its own tests, so its numbers do not change. A file with a build tag that
+# make test does not build, such as a live test, is not in either profile. The
+# check never writes a file, so it also runs when CI is set.
 TIMING_TEST := ^TestBuildUnder200ms$$
 
 test: $(LINT)
 	go test -race -shuffle=on -count=1 -coverprofile=coverage.out -skip '$(TIMING_TEST)' ./...
+	go test -count=1 -coverpkg=./... -coverprofile=coverage-funcs.out -skip '$(TIMING_TEST)' ./...
+	go tool cover -func=coverage-funcs.out -o coverage-funcs.txt
 	go test -race -count=1 -run '$(TIMING_TEST)' ./internal/session/
 	go -C internal/tools test -race -shuffle=on -count=1 ./...
 	go -C internal/tools run ./cmd/covercheck -profile ../../coverage.out \
 		-baseline ../../.coverage-baseline.json -module github.com/graphyard/agent-team \
 		-exclude $(COVER_EXCLUDE) $(if $(CI),,-write)
+	go -C internal/tools run ./cmd/covercheck -funcs ../../coverage-funcs.txt \
+		-allow ../../.coverage-funcs.json -module github.com/graphyard/agent-team
 
 # Fetch and prepare each real source of the core library at its tested
 # version and at the newest version of its track, and run its tools. A

@@ -468,6 +468,17 @@ func TestPluginNameCollision(t *testing.T) {
 	}
 }
 
+func TestValueErrorMessage(t *testing.T) {
+	t.Parallel()
+	var err error = &claude.ValueError{Member: "dev", Key: "tools.deny", Want: "a list of strings"}
+	if got, want := err.Error(), "member dev: persona tools.deny must be a list of strings"; got != want {
+		t.Errorf("msg = %q, want %q", got, want)
+	}
+	if !errors.Is(err, claude.ErrBadValue) {
+		t.Error("the error does not match ErrBadValue")
+	}
+}
+
 func TestBadValues(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
