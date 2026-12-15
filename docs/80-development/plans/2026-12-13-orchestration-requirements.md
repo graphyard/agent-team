@@ -82,6 +82,41 @@ read the line). A report without evidence goes back to its member.
   coordinator checked.
 - **Target:** S2.
 
+### R33 A run ends with a hand-off
+
+A team run must end after its task lands, is archived and is cleaned up.
+Then the coordinator must write `handoff.md` in the team work folder:
+
+- what landed, with the commit ids;
+- the build commit that the team ran on;
+- the open queue: pointers to backlog rows and register rows, each with
+  its ID. It holds no new work;
+- the decisions that wait for the user.
+
+Then the team must stop. No new task starts in the same team session. The
+next run is a new team, built from main, with new contexts. Its first brief
+is `handoff.md` and the one task that the user picks from the queue.
+
+During a run:
+
+- one task runs at a time;
+- a new request of the user goes to the queue in `handoff.md`, not into
+  the current task, unless the user says that it is for now;
+- process notes go to the register, but no member acts on them in the
+  run. A scheduled process review acts on them (section 13).
+
+- **Why:** in the dogfood runs of 2026-12-12 to 2026-12-14, one team
+  session ran for days. New tasks and new requests went into the running
+  session, the context of the lead filled up, and each task made a
+  `-process` task that made more register rows. The work did not end.
+- **Check:** after a dogfood run, the work folder has `handoff.md` with
+  each field, the team session is stopped, and the next run starts from a
+  new build with `handoff.md` as its first brief. A request that the user
+  makes during a run is in the queue of `handoff.md`, not in a commit of
+  the run.
+- **Target:** S2 orchestrator design; backlog row "Member lifecycle in a
+  team run".
+
 ## 2. The user's goal
 
 ### R6 GOAL and DONE WHEN as written
@@ -422,3 +457,27 @@ read-only.
    for both commands.
 5. **R23.** 3 members at once by default; heavy builds and full test runs
    one at a time.
+6. **R33.** Added on 2026-12-14: a run ends with `handoff.md`, and the next
+   run is a new team.
+
+## 13. Questions for the S2 design review
+
+The owner decided on 2026-12-14 that the design review of S2 runs on Fable
+and answers these questions. The inputs are the run records, the process
+notes in `log.md`, the notes from outside the team, and the register.
+
+1. How can the members be made more foolproof? They repeat process
+   mistakes: a `cd` sent in the same batch as the commands that need it,
+   cleanup with relative paths, no stop on a wrong check output, fixes that
+   break an owner decision, and two rules that conflict. Prefer mechanisms
+   (hooks, scripts, build checks, the broker) to more prompt text.
+2. How can the process feedback workflow of the process steward and the
+   lead be made leaner? A `-process` task follows each task, and process
+   text gets the full review cycle. For example, task
+   `2026-12-12-developer-report-name-process` took 22 fix rounds and 7
+   verdicts.
+3. How do proposed trials fit the workflow with smaller vertical slices:
+   when a trial starts, which slice carries it, how its runs are counted,
+   and how its text is reviewed?
+4. How does the hand-off of R33 fit the workflow: who writes it, what the
+   next team reads, and how the queue is ordered?
