@@ -82,9 +82,16 @@ func personaText(t *testing.T, path string) string {
 // includes of a fragment.
 func withFragments(t *testing.T, text string) string {
 	t.Helper()
-	return includeSpec.ReplaceAllStringFunc(text, func(m string) string {
-		return fragment(t, includeSpec.FindStringSubmatch(m)[1])
-	})
+	matches, err := resolve.IncludeMatches(text, "text")
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts, last := make([]string, 0, 2*len(matches)+1), 0
+	for _, m := range matches {
+		parts = append(parts, text[last:m.Start], fragment(t, m.Path))
+		last = m.End
+	}
+	return strings.Join(append(parts, text[last:]), "")
 }
 
 // asMember returns text with each {{persona.name}} replaced by name.

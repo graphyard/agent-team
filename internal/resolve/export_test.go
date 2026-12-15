@@ -24,3 +24,24 @@ func Expand(
 func RenderVars(vals map[string]string, v any) (any, error) {
 	return renderValue(newVarSet(vals), v)
 }
+
+// IncludeMatch is one include of a text: its place and its path.
+type IncludeMatch struct {
+	Start, End int
+	Path       string
+}
+
+// IncludeMatches finds the includes of text as the expander does, with the
+// same patterns. Text that starts like an include and is not one is an
+// [*IncludeSyntaxError] for the file name.
+func IncludeMatches(text, name string) ([]IncludeMatch, error) {
+	var out []IncludeMatch
+	for _, loc := range includeCandidate.FindAllStringIndex(text, -1) {
+		m := includeStrict.FindStringSubmatch(text[loc[0]:loc[1]])
+		if m == nil {
+			return nil, &IncludeSyntaxError{File: name, Text: text[loc[0]:loc[1]]}
+		}
+		out = append(out, IncludeMatch{Start: loc[0], End: loc[1], Path: m[1]})
+	}
+	return out, nil
+}
