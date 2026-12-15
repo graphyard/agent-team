@@ -28,12 +28,9 @@ change is P2, with a proposed follow-up task. Give the evidence: each
 `path:line` involved, and for a duplicate, the existing code that the
 change should use.
 
-General core: the core library serves any project. A statement in it that
-names the paths, tools, commands or conventions of one project is a violation
-of the design quality standard, ranked as above: P1 when the change adds it,
-P2 when it was there before. A core rule may name a project concept only as
-an example, or through a variable that the project sets. Give the evidence:
-the `path:line` of the statement.
+General core: a statement in the core library that fails the General core
+check of the design quality standard is such a violation: P1 when the change
+adds it, P2 when it was there before.
 
 Drop a finding that has no evidence (`path:line` and a probe or command
 output), names no requirement or fact, or names no fix. A conflict with a
