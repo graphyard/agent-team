@@ -576,10 +576,32 @@ func rulesBelow(t *testing.T, docs map[string]corePersona, ref string) []string 
 	return out
 }
 
+// checkAddsToTheLower checks that each tool list of the persona file ref
+// uses the add and remove form and adds no rule of below. It returns the
+// number of rules that the lists write.
+func checkAddsToTheLower(t *testing.T, ref string, tools map[string]any, below []string) int {
+	t.Helper()
+	n := 0
+	for key, v := range tools {
+		if _, isMap := v.(map[string]any); !isMap {
+			t.Errorf("%s: tools.%s is a plain list, which replaces the lists below", ref, key)
+		}
+		for _, rule := range written(t, v) {
+			n++
+			if slices.Contains(below, rule) {
+				t.Errorf("%s adds %s, which a file below it has", ref, rule)
+			}
+		}
+	}
+	return n
+}
+
 // TestPersonaListsAddToTheLower checks each persona file of the core library
 // and of the project layer of this repository that sets tool lists on top of
 // a parent: it uses the add and remove form, and it adds no rule that a file
-// below it writes. So each rule has one home.
+// below it writes. So each rule has one home. It pins the counts of the core
+// files only, so that an improve step can change the tool lists of the
+// project layer with no Go change.
 func TestPersonaListsAddToTheLower(t *testing.T) {
 	t.Parallel()
 	docs := map[string]corePersona{}
@@ -592,23 +614,14 @@ func TestPersonaListsAddToTheLower(t *testing.T) {
 		if len(below) == 0 || len(docs[ref].Tools) == 0 {
 			continue
 		}
-		checked++
-		for key, v := range docs[ref].Tools {
-			if _, isMap := v.(map[string]any); !isMap {
-				t.Errorf("%s: tools.%s is a plain list, which replaces the lists below", ref, key)
-			}
-			for _, rule := range written(t, v) {
-				rules++
-				if slices.Contains(below, rule) {
-					t.Errorf("%s adds %s, which a file below it has", ref, rule)
-				}
-			}
+		n := checkAddsToTheLower(t, ref, docs[ref].Tools, below)
+		if strings.HasPrefix(ref, "core:") {
+			checked++
+			rules += n
 		}
 	}
-	// developer, lead and reviewer of core; adversarial-reviewer,
-	// claude-auto, developer-done, lead-trial and process-steward of the
-	// project.
-	const wantPersonas, wantRules = 8, 22
+	// developer, lead and reviewer of core.
+	const wantPersonas, wantRules = 3, 7
 	if checked != wantPersonas || rules != wantRules {
 		t.Errorf("checked %d personas and %d rules, want %d and %d", checked, rules, wantPersonas, wantRules)
 	}

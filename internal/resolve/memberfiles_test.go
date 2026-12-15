@@ -232,11 +232,16 @@ func TestMemberFiles(t *testing.T) {
 	}
 }
 
+// layerDir is the project layer of this repository, from this package.
+func layerDir() string {
+	return filepath.Join("..", "..", ".agent-team")
+}
+
 // layerFiles returns the persona and fragment files of the project layer of
 // this repository, by their path below .agent-team.
 func layerFiles(t *testing.T) map[string]string {
 	t.Helper()
-	layer := os.DirFS(filepath.Join("..", "..", ".agent-team"))
+	layer := os.DirFS(layerDir())
 	files := map[string]string{}
 	for _, pattern := range []string{"personas/*.yaml", "fragments/*.md"} {
 		names, err := fs.Glob(layer, pattern)
