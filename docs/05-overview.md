@@ -52,8 +52,8 @@ The work has three projects. Each project is a slice of the
    the rules of another project, and patches them out. See
    [General core](20-config-generator.md#78-general-core),
    [ADR 0019](90-decisions/0019-general-core.md) and
-   [ADR 0020](90-decisions/0020-replies-and-general-core.md). The checks of
-   this goal are rules of the project layer of this repository.
+   [ADR 0020](90-decisions/0020-replies-and-general-core.md). The check and
+   the rank of this goal are rules of the project layer of this repository.
 
 ## Document map
 

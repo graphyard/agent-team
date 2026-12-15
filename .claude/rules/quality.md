@@ -93,7 +93,10 @@ meets each acceptance criterion and agrees with the design.
   judges the design with the
   [design quality standard](../../library/fragments/design-quality.md). These
   two fragments of the core library are the one home of the ranking, of the
-  evidence rule and of the standard. The reviewer reports the findings, the
+  evidence rule and of the standard. For a change under `library/`, the
+  reviewer also uses the
+  [General core rank](../../.agent-team/fragments/general-core-rank.md) of
+  the project layer. The reviewer reports the findings, the
   decisions for the owner, and a verdict: ready to merge or not.
 
 ## 5. Fixes
