@@ -66,6 +66,7 @@ func TestAdversarialReviewerRules(t *testing.T) {
 		"Do not write `merge` after a read alone.", "list it under \"Not checked\"",
 		"Owner questions, Checked, Not checked, Verdict.",
 		"`verdict-<n>-adversarial-reviewer.md`", "`probes-adversarial-reviewer/`",
+		"names no requirement or fact",
 		"Do not read them.", "Do not commit.", "`log.md`", "`findings.md`", "earlier verdicts",
 	}
 	for _, s := range contains {
@@ -90,7 +91,7 @@ func TestAdversarialReviewerRules(t *testing.T) {
 // projectText matches text that belongs to the project layer of this
 // repository, not to the core library: a register row (I-<n>), the word
 // trial, and a path in .agent-team/.
-var projectText = regexp.MustCompile(`\bI-\d+\b|(?i:\btrial\b)|\.agent-team/`)
+var projectText = regexp.MustCompile(registerRef.String() + `|(?i:\btrial\b)|\.agent-team/`)
 
 func TestProjectTextPattern(t *testing.T) {
 	t.Parallel()
