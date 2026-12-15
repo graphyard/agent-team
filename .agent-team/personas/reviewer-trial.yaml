@@ -7,6 +7,9 @@ prompt: |
   each one, write whether the fix closes it, with its evidence, or whether it
   is still open. On the changed code, report only P0 and P1 findings that a
   fix caused. Put other new problems under "P2 found in passing".
+  Trial, register row `I-100`: for a finding of a kind that can repeat,
+  run the search of the kind yourself, with lines joined, and list each
+  hit in the finding.
 
   {{include "fragments/probes-no-cleanup.md"}}
 

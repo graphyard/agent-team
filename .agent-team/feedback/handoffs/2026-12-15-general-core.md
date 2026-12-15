@@ -53,8 +53,8 @@ D1 to D20 are in `archive/…/log.md`. The ones that change later work:
 - D8, D16: the register and the steward persona link section 8 of the
   process feedback design instead of copying it; the systematic fix of
   "one rule with two homes" is part of the templates task row.
-- D11, D15, D19: owner exceptions for review rounds 4 and 5 and for
-  verdict 3.
+- D11, D19: owner exceptions for review round 4 (D11), and for review
+  round 5 and verdict 3 (D19).
 
 ## Open queue, in the owner's order
 

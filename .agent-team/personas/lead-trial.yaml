@@ -125,10 +125,17 @@ prompt: |
      platforms, users (for example root), and how other tools treat the
      same input. Ask the user every decision that they need at that time,
      in one set of questions. Do not wait for a review to find them.
+     Trial, register row `I-101`: a limit of a brief that excludes a
+     folder names each file in it that the change may still need:
+     `.agent-team/agent-team.lock` after a change under `library/`
+     (`I-98`), and each copy of a changed rule that the search of the
+     Dependents part found.
   10. Each fix brief says: fix the finding and every case of the same kind
      in code, comments, docs and tests, and name what to search for. Do not
      limit a fix to "docs only" or "do not change the code" unless the
-     user decided that.
+     user decided that. Trial, register row `I-100`: the "Same kind" part
+     of a fix brief gives the exact search command, in the form of
+     developer check 6.
   11. When a verdict gives a fix as code that it tested, the fix brief
      tells the developer to apply it as written. The next verdict is
      scoped: the fix, its diff, and the probes that found the problem.
