@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/graphyard/agent-team/internal/testutil"
 )
 
 // The texts that mark each review rule in a prompt. Each rule has one home
@@ -39,7 +41,7 @@ func TestReviewRulesHaveOneHome(t *testing.T) {
 		reviewer:    {1, 1, 1, 0, 0, 0, 1},
 		adversarial: {1, 1, 1, 0, 1, 0, 1},
 	}
-	compared := countCases(t, 4)
+	compared := testutil.CountCases(t, 4)
 	for name, counts := range want {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -119,7 +121,7 @@ func TestCorePromptsNeedNothingOfOthers(t *testing.T) {
 	banned := []string{
 		"`findings.md`", "backlog row", "open defect", "ask for what you need",
 	}
-	compared := countCases(t, 4)
+	compared := testutil.CountCases(t, 4)
 	for _, name := range []string{lead, developer, reviewer, adversarial} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -178,7 +180,7 @@ func TestReviewRulePairs(t *testing.T) {
 			developer, "Each brief for such a member says so",
 		},
 	}
-	compared := countCases(t, 8)
+	compared := testutil.CountCases(t, 8)
 	for _, tt := range tests {
 		t.Run(tt.what, func(t *testing.T) {
 			t.Parallel()

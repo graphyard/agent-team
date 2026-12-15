@@ -14,6 +14,7 @@ import (
 
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/resolve"
+	"github.com/graphyard/agent-team/internal/testutil"
 )
 
 // The files of a library that can hold an include. A fragment counts as used
@@ -234,7 +235,7 @@ func libraryRelative(files []string, libs map[string]*library.Library) []string 
 func TestUnusedFragments(t *testing.T) {
 	t.Parallel()
 	cases := unusedCases()
-	compared := countCases(t, 8)
+	compared := testutil.CountCases(t, 8)
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()

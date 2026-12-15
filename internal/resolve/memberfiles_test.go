@@ -17,6 +17,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/graphyard/agent-team/internal/resolve"
+	"github.com/graphyard/agent-team/internal/testutil"
 	corelib "github.com/graphyard/agent-team/library"
 )
 
@@ -155,7 +156,7 @@ func TestOwnKind(t *testing.T) {
 		{"verdict-*.md", kindVerdict, false},
 		{"probes-a/", kindProbes, false},
 	}
-	compared := countCases(t, 22)
+	compared := testutil.CountCases(t, 22)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -219,7 +220,7 @@ func TestMemberFiles(t *testing.T) {
 			nil,
 		},
 	}
-	compared := countCases(t, 8)
+	compared := testutil.CountCases(t, 8)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
