@@ -136,8 +136,10 @@ The builder made these rulings inside the decisions above:
 - `TestReviewRulePairs` pins each pair of a reader and a writer that the
   audit of the review rules found (the lead reads, another member writes):
   both phrases must be in the prompt of their member. It does not find a new
-  pair; the test for that is a row of the backlog (owner decision of
-  2026-12-15).
+  pair; the test for that was a row of the backlog (owner decision of
+  2026-12-15). Later the same day the owner replaced it with protocols in
+  the templates task (the backlog row of the task file templates, register
+  row `I-97`).
 - The core serves any project, so a core rule names a convention of one
   project only as an example (owner decision of 2026-12-15). The review rules
   say "design records (for example ADRs)", not "the ADRs", and have no mention
