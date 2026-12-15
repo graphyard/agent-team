@@ -1,6 +1,6 @@
 # ADR 0019: The core library is general
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0020](0020-replies-and-general-core.md) (the check and the rank live in the project layer of this repository)
 - Date: 2026-12-15
 - Amends: [ADR 0018](0018-review-rules-in-core.md) (the check of project
   text in the core: the test now has a deny list and covers each file that

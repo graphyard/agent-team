@@ -28,10 +28,6 @@ change is P2, with a proposed follow-up task. Give the evidence: each
 `path:line` involved, and for a duplicate, the existing code that the
 change should use.
 
-General core: a statement in the core library that fails the General core
-check of the design quality standard is such a violation: P1 when the change
-adds it, P2 when it was there before.
-
 Drop a finding that has no evidence (`path:line` and a probe or command
 output), names no requirement or fact, or names no fix. A conflict with a
 decision of the owner is a question for the owner, not a finding.

@@ -92,8 +92,11 @@ keeps the verdict rules in `.agent-team/personas/lead-trial.yaml`, until the
 lead rules of `I-3` are backported. What stays in the
 project layer for the reviewers is the review round protocol of register row
 `I-2` (a trial until the lead rules of `I-3` are backported, because the
-protocol needs them), the trial text of register row `I-89` and the process
-notes rule, which are features of this loop (section 2).
+protocol needs them), the trial text of register row `I-89`, the process
+notes rule, which are features of this loop (section 2), and the "General
+core" check and its rank, which are rules of this repository
+([General core](../20-config-generator.md#78-general-core)). The developer
+gets the check too.
 
 A change of a file in `.agent-team/` reaches a member only when the team
 starts again from a new build. A running member keeps its prompt.
@@ -535,7 +538,8 @@ The steward sets the destination of each proposal:
    part moves to the core. The project part stays in the project: a patch of
    the core text in `.agent-team/`, or nothing new when the rules of the
    repository already state it. Each statement in the part that moves passes the
-   "General core" check of the design quality standard.
+   ["General core" check](../../.agent-team/fragments/general-core-check.md)
+   of the project layer.
 6. The backport is a normal change of the core: a design update, an ADR
    when `.claude/rules/workflow.md` asks for one, goldens, a review and a
    verdict.

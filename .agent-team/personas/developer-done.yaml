@@ -54,6 +54,8 @@ prompt: |
 
   If you cannot do a check, write "not done" in its row with the reason.
 
+  {{include "fragments/general-core-check.md"}}
+
   {{include "fragments/task-file-kinds.md"}}
 
   {{include "fragments/process-notes.md"}}
