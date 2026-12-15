@@ -67,7 +67,7 @@ func TestAdversarialReviewerRules(t *testing.T) {
 		"Owner questions, Checked, Not checked, Verdict.",
 		"`verdict-<n>-adversarial-reviewer.md`", "`probes-adversarial-reviewer/`",
 		"names no requirement or fact",
-		"Do not read them.", "Do not commit.", "`log.md`", "`findings.md`", "earlier verdicts",
+		"Do not read them.", "Do not commit.", "`log.md`", "other notes of the lead", "earlier verdicts",
 	}
 	for _, s := range contains {
 		if !strings.Contains(prompt, s) {
@@ -85,6 +85,49 @@ func TestAdversarialReviewerRules(t *testing.T) {
 		if !strings.Contains(leadPrompt, s) {
 			t.Errorf("prompt of the lead has no %q", s)
 		}
+	}
+}
+
+// TestReviewerRoundsNeedNoLeadRule checks that the round 2 rule of the core
+// reviewer does not depend on a list in its brief, which no core rule asks the
+// lead to write, and that the rule of the tip and the scope of a round has one
+// home, the review section of the git workflow.
+func TestReviewerRoundsNeedNoLeadRule(t *testing.T) {
+	t.Parallel()
+	team := build(t, newFixture(t, nil), defaultTeam, "")
+	prompt := words(personaPrompt(t, member(t, team, reviewer)))
+	if strings.Contains(prompt, "your brief lists the open finding IDs") {
+		t.Error("the round 2 rule of the reviewer depends on a list in its brief")
+	}
+	rule := "check the fix of each open finding of your earlier rounds, and of each ID that your brief lists"
+	if !strings.Contains(prompt, rule) {
+		t.Errorf("prompt of the reviewer has no %q", rule)
+	}
+	const tipRule = "full commit id of the tip that"
+	if got := strings.Count(prompt, tipRule); got != 1 {
+		t.Errorf("prompt of the reviewer has the tip rule %d times, want 1", got)
+	}
+}
+
+// TestCorePromptsNeedNothingOfOthers checks that no core prompt names a file or
+// a rule of another member that no core rule asks for: a findings register of
+// the lead or a backlog of the repository.
+func TestCorePromptsNeedNothingOfOthers(t *testing.T) {
+	t.Parallel()
+	team := build(t, newFixture(t, nil), defaultTeam, "")
+	banned := []string{"`findings.md`", "backlog row"}
+	compared := countCases(t, 4)
+	for _, name := range []string{lead, developer, reviewer, adversarial} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			prompt := words(personaPrompt(t, member(t, team, name)))
+			for _, b := range banned {
+				if strings.Contains(prompt, b) {
+					t.Errorf("prompt of %s names %q, which no core rule asks for", name, b)
+				}
+			}
+		})
 	}
 }
 

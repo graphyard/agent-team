@@ -13,10 +13,8 @@ prompt: |
   {{include "fragments/design-quality.md"}}
 
   Review rounds: write each round as a new section of `review-{{persona.name}}.md`,
-  `## Round <n>`. Do not change an earlier round. In each round, write the
-  full commit id of the tip that you reviewed, and next to it the scope of the
-  round: the whole task branch, or which commits or finding IDs. Give each
-  finding the ID `R<round>-<number>`. In round 2 and later, your brief lists
-  the open finding IDs. Check each listed fix. On the changed code, report
-  only P0 and P1 findings that the fix caused. Put other new problems under
-  "P2 found in passing".
+  `## Round <n>`. Do not change an earlier round. Give each finding the ID
+  `R<round>-<number>`. In round 2 and later, check the fix of each open
+  finding of your earlier rounds, and of each ID that your brief lists. On the
+  changed code, report only P0 and P1 findings that a fix caused. Put other
+  new problems under "P2 found in passing".

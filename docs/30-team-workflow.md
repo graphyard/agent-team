@@ -519,17 +519,19 @@ user says so.
   Neither `lead` nor `reviewer` lists a bare `Write`, because it has no
   path limit. It runs on opus with high effort (owner decision of
   2026-12-15). Its prompt gives the review rounds: each round is a section
-  `## Round <n>` of its review file, with the full commit id of the tip and
-  the scope of the round. A finding has the ID `R<round>-<number>`. From
-  round 2, the brief lists the open IDs, and the reviewer reports on the
-  changed code only the P0 and P1 findings that a fix caused.
+  `## Round <n>` of its review file. The tip and the scope of the round are
+  the rule of the Review section of `fragments/git-workflow.md`. A finding has
+  the ID `R<round>-<number>`. From round 2, the reviewer checks the fix of
+  each open finding of its earlier rounds and of each ID that its brief lists,
+  and reports on the changed code only the P0 and P1 findings that a fix
+  caused. It does not wait for a list in the brief.
 - `adversarial-reviewer` gives the merge verdict of a task. It runs on opus
   with high effort. It adds two `Edit` rules,
   `Edit(/{{team.work_dir}}/*/verdict-*-{{persona.name}}.md)` for its
   verdicts and `Edit(/{{team.work_dir}}/*/probes-{{persona.name}}/**/*)` for
   its probes, and no more. Its other rules are those of `claude`. It starts
-  fresh for each verdict and does not read a review, `findings.md`, `log.md`
-  or an earlier verdict. Its prompt gives this method:
+  fresh for each verdict and does not read a review, `log.md`, other notes
+  of the lead or an earlier verdict. Its prompt gives this method:
   1. List the requirements from the design, the plan, the ADRs and the
      owner decisions (`Q1`, `Q2`, ...), each with its source.
   2. Find the facts from the code, by reading, running and probing, without
@@ -554,12 +556,12 @@ user says so.
   file in a worktree, and does not commit.
 - The rubric that `reviewer` and `adversarial-reviewer` share is the
   fragment `fragments/review-rubric.md`. It ranks a finding by its result:
-  P0 blocker, P1 must fix, P2 follow-up (with a proposed backlog row), P3
+  P0 blocker, P1 must fix, P2 follow-up (with a proposed task), P3
   nit (not reported). Only P0 and P1 stop the merge. A gap in test code is
   P2 when the probes show that the product code is correct, and P1 only
   when a probe shows a product defect that the gap lets through. A finding
-  needs a requirement, evidence and a fix. It also ranks the violations of
-  the design quality standard, so the ranking has one home.
+  needs a requirement or fact, evidence and a fix. It also ranks the
+  violations of the design quality standard, so the ranking has one home.
 - The design quality standard is the fragment `fragments/design-quality.md`.
   `developer`, `reviewer` and `adversarial-reviewer` include it. It asks for
   one home for each rule, no conflicts, cohesive and not disjoint code, only
