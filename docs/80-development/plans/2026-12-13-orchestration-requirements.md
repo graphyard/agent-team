@@ -117,6 +117,34 @@ During a run:
 - **Target:** S2 orchestrator design; backlog row "Member lifecycle in a
   team run".
 
+### R34 An improve step between runs
+
+Between two runs, after the hand-off (R33) and before the next build, the
+workflow must have one short improve step:
+
+1. The process steward turns the process notes of the run into at most 5
+   proposed changes, ranked by how often each mistake happened. The notes
+   come from the member reports and `handoff.md`.
+2. The user decides all of them in one batch.
+3. The approved changes land in one commit. The check is the light check
+   of the coordinator and a smoke start of the rebuilt team (R19), not a
+   chain of whole-branch verdicts.
+4. The next run is built from main with the changes, and is the first run
+   that counts for each change. The next improve step retires a change
+   that did not help.
+
+The improve step replaces the `-process` task after each task.
+
+- **Why:** a `-process` task got the full review cycle and ran in the same
+  long session as the work. Task `2026-12-12-developer-report-name-process`
+  took 22 fix rounds and 7 verdicts. A change then reached the members only
+  after days.
+- **Check:** in a dogfood cycle, the improve step proposes at most 5
+  changes, the user decides them in one batch, the approved changes land in
+  one commit, and the next run starts from a build that has them.
+- **Target:** S2 orchestrator design; the process feedback design
+  (`docs/80-development/50-process-feedback.md`).
+
 ## 2. The user's goal
 
 ### R6 GOAL and DONE WHEN as written
@@ -459,6 +487,9 @@ read-only.
    one at a time.
 6. **R33.** Added on 2026-12-14: a run ends with `handoff.md`, and the next
    run is a new team.
+7. **R34.** Added on 2026-12-14: an improve step between runs replaces the
+   `-process` task. The trials that the user approved on 2026-12-14 still
+   wait for the S2 design review (section 13).
 
 ## 13. Questions for the S2 design review
 
@@ -481,3 +512,6 @@ notes in `log.md`, the notes from outside the team, and the register.
    and how its text is reviewed?
 4. How does the hand-off of R33 fit the workflow: who writes it, what the
    next team reads, and how the queue is ordered?
+5. How does the improve step of R34 fit the workflow: who proposes the
+   changes, how they are checked, and how a change that did not help is
+   retired?
