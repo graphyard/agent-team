@@ -12,3 +12,6 @@ you about attribution:
 
 A brief does not set commit trailers. If a commit on `task/<task id>` that
 is not pushed breaks this rule, reword it before you report.
+
+Trial, register row `I-86`. Write no process words in a commit message,
+such as "Fix wave 7". Say what the commit changes.

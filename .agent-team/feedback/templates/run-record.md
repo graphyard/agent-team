@@ -1,7 +1,7 @@
 # Run record: <task id>
 
 - Date: <date the task landed or stopped>
-- Steward task: <task id>-process
+- Steward task: none (R34 improve step)
 - Archive: {{team.work_dir}}/archive/<task id>/
 
 ## 1. Task
@@ -28,7 +28,18 @@
 | Owner questions after the first brief | <n>: <the subjects> | log.md |
 | Exceptions to the limits that the user allowed | <n>: <which> | log.md |
 | Time from the first brief to the landing | <hours and minutes> | log.md |
-| Tokens of each member | <member: n> or "not measured: <reason>" | herdr |
+
+### Tokens
+
+The token measure of each member (P17 of
+`docs/10-research/20-orchestrator-facts.md`). herdr gives no count for each
+member. Read the transcript files of the session of each member, and sum
+the usage fields of each turn. Until the improve phase runs, the outside
+session fills this section.
+
+| Member | Model and effort | Input | Output | Cache read | Cache write | Source |
+|---|---|---|---|---|---|---|
+| <member> | <model, effort> | <n> | <n> | <n> | <n> | <the transcript files> or "not measured: <reason>" |
 
 ## 3. Process notes
 

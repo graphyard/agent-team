@@ -348,7 +348,7 @@ estimate them.
 | Findings that a check of the developer's definition of done should have found | the verdicts and the reviews, against the checks |
 | Owner questions before the first brief and after it | `log.md` |
 | Time from the first brief to the landing | `log.md` |
-| Tokens of each member | herdr, when it gives them; else "not measured" |
+| Tokens of each member | the transcript files of the session of each member (P17); else "not measured" |
 
 When a measure cannot be counted, the record says so and why.
 
@@ -380,7 +380,7 @@ keeps each heading, also when a section is empty: then it writes "None."
 # Run record: <task id>
 
 - Date: <date the task landed or stopped>
-- Steward task: <task id>-process
+- Steward task: none (R34 improve step)
 - Archive: {{team.work_dir}}/archive/<task id>/
 
 ## 1. Task
@@ -407,7 +407,18 @@ keeps each heading, also when a section is empty: then it writes "None."
 | Owner questions after the first brief | <n>: <the subjects> | log.md |
 | Exceptions to the limits that the user allowed | <n>: <which> | log.md |
 | Time from the first brief to the landing | <hours and minutes> | log.md |
-| Tokens of each member | <member: n> or "not measured: <reason>" | herdr |
+
+### Tokens
+
+The token measure of each member (P17 of
+`docs/10-research/20-orchestrator-facts.md`). herdr gives no count for each
+member. Read the transcript files of the session of each member, and sum
+the usage fields of each turn. Until the improve phase runs, the outside
+session fills this section.
+
+| Member | Model and effort | Input | Output | Cache read | Cache write | Source |
+|---|---|---|---|---|---|---|
+| <member> | <model, effort> | <n> | <n> | <n> | <n> | <the transcript files> or "not measured: <reason>" |
 
 ## 3. Process notes
 
@@ -620,4 +631,5 @@ after each task and brings its batch to the user.
 - The exact text of each persona and of `fragments/process-notes.md`.
 - The format of the register, within section 8. The run record follows
   the template of section 7.2.
-- How the steward finds the tokens of each member in herdr.
+- How the steward sums the tokens of each member from the transcript files
+  (P17).
