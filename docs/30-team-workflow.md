@@ -407,10 +407,10 @@ user says so.
   allowed commands is in [ADR 0010](90-decisions/0010-team-workflow.md).
   `--output=<file>` of `git diff`, `git log` and `git show` writes a file
   with no question, also the hook of a member, so the deny rule
-  `Bash(git * --output*)` refuses each git command with `--output`. The
-  plain commands still run with no question
+  `Bash(git * --output*)` refuses each git command with the `--output`
+  option. The plain commands still run with no question
   ([live check](35-member-messages.md#4-facts-from-claude-code), which also
-  names the commands that the rule refuses by mistake).
+  names commands that the rule refuses by mistake).
   `claude` lists these git rules, the allow rules `Read`, `Grep` and
   `Glob`, and the deny rules `Agent`, `Edit(**/.git)`,
   `Edit(**/.git/**)`, `Edit(~/.gitconfig)` and `Edit(~/.config/git/**)`.
