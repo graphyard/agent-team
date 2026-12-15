@@ -94,9 +94,13 @@ func memberHandoffs(name, r string) string {
 		hub + " one\nmessage with its path. Send no other message unless your brief says\nso.\n" + sendTool
 }
 
+// replyByName is the sentence that tells a member how to address a reply.
+const replyByName = "Reply to a member by its session name, never by the `uds:` address that a message shows."
+
 // sendTool ends the section Hand-offs of each member with recipients.
 const sendTool = "`SendMessage` is a deferred tool: load it with the tool search\n" +
 	"(`select:SendMessage`) before your first message.\n" +
+	replyByName + "\n" +
 	"Do not send a refused message by another path, such as `hc send`.\n" +
 	"Report the refusal.\n"
 
@@ -133,11 +137,11 @@ func TestHandoffs(t *testing.T) {
 			phrases: map[string][]string{
 				lead: {
 					"`t-developer-" + run(id1) + "`", "Send each member the path of its brief by message",
-					"Do not send a refused message by another path", "(`select:SendMessage`)",
+					"Do not send a refused message by another path", "(`select:SendMessage`)", replyByName,
 				},
 				developer: {
 					"send `t-lead-" + run(id1) + "` one message", "Do not send a refused message by another path",
-					"(`select:SendMessage`)",
+					"(`select:SendMessage`)", replyByName,
 				},
 			},
 		},

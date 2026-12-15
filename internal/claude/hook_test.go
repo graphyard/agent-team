@@ -15,6 +15,7 @@ import (
 
 	"github.com/graphyard/agent-team/internal/claude"
 	"github.com/graphyard/agent-team/internal/resolve"
+	"github.com/graphyard/agent-team/internal/testutil"
 )
 
 const (
@@ -34,6 +35,11 @@ const (
 	// TestMapMessages passes to Map.
 	projectRoot = "/p"
 	workRoot    = "/w"
+	// udsAddress is the address of a sender, as a received message shows it.
+	udsAddress = "uds:/run/user/1000/cc-socks/3133398.sock"
+	// replyByName is the sentence that starts the reason of the hook for a
+	// uds: address.
+	replyByName = "Reply to a member by its session name, never by the `uds:` address that a message shows."
 )
 
 // editSettings returns the deny rules for the Claude settings files of the
@@ -181,11 +187,81 @@ func TestHookScript(t *testing.T) {
 		{"type broadcast", toolInput(`"type": "broadcast", "recipient_kind": "name", ` + toLead), deny},
 		{"missing recipient kind", toolInput(`"type": "message", ` + toLead), deny},
 		{"recipient kind id", toolInput(`"type": "message", "recipient_kind": "id", ` + toLead), deny},
+		{"recipient kind session", toolInput(`"type": "message", "recipient_kind": "session", ` + toLead), deny},
+		{"number to", sendInput("3", lead), deny},
+		{"null to", sendInput("null", lead), deny},
+		{"list to with a uds address", sendInput(`["uds:/x"]`, lead), deny},
+		{"missing to", toolInput(`"type": "message", "recipient_kind": "name", "recipient": ` + lead), deny},
+		{"uds inside a name", sendInput(`"t-lead-RUN uds:"`, `"t-lead-RUN uds:"`), deny},
 	}
+	compared := testutil.CountCases(t, 26)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			checkDecision(t, script, c.stdin, c.want, reason)
+		})
+	}
+}
+
+// TestHookScriptUDS checks that the hook denies each call whose to or
+// recipient is a uds: address, with the reason that says to reply by name.
+func TestHookScriptUDS(t *testing.T) {
+	t.Parallel()
+	const reason = replyByName + " " + developer + " can send messages only to " + leadName
+	script := writeHook(t, developer, []string{leadName})
+	const lead, uds = `"` + leadName + `"`, `"` + udsAddress + `"`
+	// sendBoth is a call to a name whose to and recipient are both value.
+	sendBoth := func(value string) string { return sendInput(value, value) }
+	cases := []struct{ name, stdin string }{
+		{"model form", toolInput(`"to": ` + uds + `, "message": "m", "summary": "s"`)},
+		{
+			"form with a session kind",
+			toolInput(`"type": "message", "recipient": ` + uds + `, "recipient_kind": "session", "content": "c"`),
+		},
+		{"kind name", sendBoth(uds)},
+		{"kind missing", toolInput(`"type": "message", "to": ` + uds + `, "recipient": ` + uds)},
+		{"the scheme alone", sendBoth(`"uds:"`)},
+		{"upper case", sendBoth(`"UDS:/x"`)},
+		{"leading spaces", sendBoth(`"  uds:/x"`)},
+		{"leading line break and tab", sendBoth(`"\n\tuds:/x"`)},
+		{"to is a name, recipient is uds", sendInput(lead, uds)},
+		{"recipient is a name, to is uds", sendInput(uds, lead)},
+		{"to is a number, recipient is uds", sendInput("3", uds)},
+		{"only to", toolInput(`"to": ` + uds)},
+		{"only recipient", toolInput(`"recipient": ` + uds)},
+	}
+	compared := testutil.CountCases(t, 13)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			checkDecision(t, script, c.stdin, deny, reason)
+		})
+	}
+}
+
+// TestHookScriptNeverAllowsUDS checks that the hook denies a uds: address
+// that its own list of recipients holds, and still allows a name of the list.
+func TestHookScriptNeverAllowsUDS(t *testing.T) {
+	t.Parallel()
+	recipients := []string{leadName, udsAddress, "  uds:/x", "UDS:/x"}
+	script := writeHook(t, developer, recipients)
+	reason := replyByName + " " + developer + " can send messages only to " + strings.Join(recipients, ", ")
+	compared := testutil.CountCases(t, 4)
+	for _, to := range recipients {
+		t.Run(to, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			quoted, err := json.Marshal(to)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := deny
+			if to == leadName {
+				want = allow
+			}
+			checkDecision(t, script, sendInput(string(quoted), string(quoted)), want, reason)
 		})
 	}
 }
@@ -194,11 +270,18 @@ func TestHookScriptRecipients(t *testing.T) {
 	t.Parallel()
 	script := writeHook(t, leadName, []string{memberA, memberB})
 	const reason = leadName + " can send messages only to t-a-RUN, t-b-RUN"
-	for _, c := range []struct{ to, want string }{{memberA, allow}, {memberB, allow}, {"t-c-RUN", deny}} {
+	compared := testutil.CountCases(t, 4)
+	for _, c := range []struct{ to, want, reason string }{
+		{memberA, allow, reason},
+		{memberB, allow, reason},
+		{"t-c-RUN", deny, reason},
+		{udsAddress, deny, replyByName + " " + reason},
+	} {
 		t.Run(c.to, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			to := `"` + c.to + `"`
-			checkDecision(t, script, sendInput(to, to), c.want, reason)
+			checkDecision(t, script, sendInput(to, to), c.want, c.reason)
 		})
 	}
 }

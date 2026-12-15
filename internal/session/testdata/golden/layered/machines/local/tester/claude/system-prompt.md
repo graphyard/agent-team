@@ -274,5 +274,6 @@ message with its path. Send no other message unless your brief says
 so.
 `SendMessage` is a deferred tool: load it with the tool search
 (`select:SendMessage`) before your first message.
+Reply to a member by its session name, never by the `uds:` address that a message shows.
 Do not send a refused message by another path, such as `hc send`.
 Report the refusal.
