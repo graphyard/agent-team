@@ -134,6 +134,12 @@ it), so it shares the work root of the team and finds the archive.
 
 ### 6.1 When it runs
 
+Since the owner decisions of 2026-12-14, an improve step between runs
+replaces the steward task after each task (R33 and R34 of the
+[orchestration requirements](plans/2026-12-13-orchestration-requirements.md)).
+The improve step writes the run record and the register entries. The
+steps below describe the steward task until S2 replaces them.
+
 The steward runs once for each task, after the task lands or the user
 stops it:
 
