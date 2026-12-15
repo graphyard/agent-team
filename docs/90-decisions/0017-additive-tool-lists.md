@@ -58,14 +58,23 @@ These rules apply to the map. The owner accepted them on 2026-12-14.
   exists today then changes its meaning without a change of its file.
 - **A `remove` of an entry that is not there does nothing.** A spelling
   error then leaves the rule in force, with no message.
+- **A `remove` in a library file is not an error when the entry is not
+  there.** A patch of a lower layer then never stops the build, but a
+  spelling error in a library file gives no message.
 
 ## Rationale
 
 A rule of `claude`, such as `Bash(git * --output*)`, then has one home. A
 deny rule that `claude` gains later reaches each persona that changes its
 lists with the map form. The cost: if a lower layer drops or renames an
-entry, each layer that removes it fails to build until it is changed. The
-merged persona lists the lower entries before the added entries, so the
+entry, each layer that removes it fails to build until the entry is back or
+the `remove` is gone. The layer that fails can be a library file that the
+user cannot change. Then the user must change the lower layer
+([section 8 of the design](../20-config-generator.md#8-merge-rules) gives
+the case of the core `developer`). The owner accepted this cost on
+2026-12-15 and kept the error.
+
+The merged persona lists the lower entries before the added entries, so the
 order in `manifest.json` follows the layers. The rules that Claude gets are
 sorted, so their order does not depend on it.
 
