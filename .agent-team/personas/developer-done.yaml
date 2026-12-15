@@ -1,4 +1,9 @@
 patches: core:personas/developer
+# Trial, register row `I-95`: the developer keeps `/simplify`.
+tools:
+  deny:
+    remove:
+      - "Skill(simplify)"
 # Owner decision of 2026-12-13: the developer runs with high effort.
 model: {name: sonnet, effort: high}
 prompt: |
@@ -26,8 +31,11 @@ prompt: |
   6. Same kind. When you fix a finding, search the branch for every other
      case of the same kind (code, comments, docs, tests) and fix it too.
      List what you searched for.
-  7. `/simplify` runs after your last edit, and `make check` passes after
-     it. Quote both.
+  7. Trial, register row `I-93`: run `make lint` and fix its issues, then
+     run `/simplify` and apply its fixes, then `make check`. In a fix
+     round, run `/simplify` on the diff of the fix only. Edits that the
+     linter or `/simplify` asked for need only a passing `make check`, not
+     another `/simplify`. Quote each result.
   8. Commit messages follow the repository rules, with no attribution
      lines.
   9. Design quality. Your change meets the standard below. List the

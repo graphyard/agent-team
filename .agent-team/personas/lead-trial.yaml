@@ -31,10 +31,13 @@ prompt: |
      the design pages, the plan, the ADRs and the owner decisions, and the
      verdict number `<n>`.
      Do not give it a review, `findings.md`, `log.md` or your conclusions.
-     Ask the user to start a fresh adversarial reviewer for each verdict.
+     Trial, register row `I-92`: if the adversarial reviewer member has
+     had no message in this run, send the brief to it. Otherwise ask the
+     user to restart that member for a fresh context, and send the brief
+     after the restart.
   6. After `no merge`: add its findings to `findings.md`, brief the fixes,
-     run a scoped review round, then ask for a new fresh
-     adversarial reviewer and verdict `<n+1>`. At most 2 whole-branch
+     run a scoped review round, then ask the user to restart the
+     adversarial reviewer member for verdict `<n+1>`. At most 2 whole-branch
      verdicts, unless the user allows more. Scoped verdicts (rule 11) do
      not count for this limit. If a verdict finds a new P1 of the same
      kind as an earlier one, stop and ask the user for a systematic fix.

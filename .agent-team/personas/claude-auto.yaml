@@ -3,3 +3,9 @@
 # persona, not its allow rules.
 patches: core:personas/claude
 permission_mode: auto
+# Trial, register row `I-95` (owner, 2026-12-15): only the developer runs
+# `/simplify`. Auto mode enforces deny rules, so the deny is the mechanism.
+tools:
+  deny:
+    add:
+      - "Skill(simplify)"
