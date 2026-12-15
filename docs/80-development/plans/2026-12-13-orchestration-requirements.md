@@ -139,6 +139,18 @@ workflow must have one short improve step:
 4. The next run is built from main with the changes, and is the first run
    that counts for each change. The next improve step retires a change
    that did not help.
+5. The improve step keeps the register
+   (`.agent-team/feedback/improvements.md`) in the same commit as the
+   changes, so that each run counts (owner decision of 2026-12-15):
+   - it writes the run record of the run in `.agent-team/feedback/runs/`;
+   - it adds an entry to the Runs column of each `trial`, `adopted` and
+     `core candidate` row: used, not used, or not in the build, with the
+     evidence;
+   - it sets each approved change to `trial`, and proposes to retire each
+     trial that did not help;
+   - it lists the `core candidate` rows that wait for a backport.
+   The backport run sets its rows to `backported` and removes the project
+   copies.
 
 The improve step replaces the `-process` task after each task.
 
@@ -148,7 +160,8 @@ The improve step replaces the `-process` task after each task.
   after days.
 - **Check:** in a dogfood cycle, the improve step proposes at most 5
   changes, the user decides them in one batch, the approved changes land in
-  one commit, and the next run starts from a build that has them.
+  one commit with the run record and the register entries of the run, and
+  the next run starts from a build that has them.
 - **Target:** S2 orchestrator design; the process feedback design
   (`docs/80-development/50-process-feedback.md`).
 
@@ -513,7 +526,8 @@ notes in `log.md`, the notes from outside the team, and the register.
    lead be made leaner? A `-process` task follows each task, and process
    text gets the full review cycle. For example, task
    `2026-12-12-developer-report-name-process` took 22 fix rounds and 7
-   verdicts.
+   verdicts. The register has 57 rows in `proposed` that no one decided
+   (count of 2026-12-15): say how each is decided, merged or closed.
 3. How do proposed trials fit the workflow with smaller vertical slices:
    when a trial starts, which slice carries it, how its runs are counted,
    and how its text is reviewed?
