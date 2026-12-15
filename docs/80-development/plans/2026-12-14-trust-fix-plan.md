@@ -29,8 +29,13 @@ with a throwaway config folder, on 2026-12-13 and 2026-12-14:
   `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` its `CLAUDE.md`.
   `additionalDirectories` loads none of them; its `CLAUDE.md` does not load
   also with the variable.
-- F6. Claude Code does not load a `CLAUDE.md` of a folder below the system
-  temporary folder. Probes of `CLAUDE.md` must run outside `/tmp`.
+- F6. In the first probe folder, below `/tmp/claude-1000/`, Claude Code
+  loaded no `CLAUDE.md`, also not the one of the start folder; the same
+  files loaded below `~/.cache`. The cause is not known.
+- F7. A `CLAUDE.md` in a subfolder of the added folder did not load with
+  either form, also after a `Read` next to it (print run).
+- F8. A member can `cd` into a folder of `additionalDirectories`; without
+  it, Claude Code refuses the `cd`.
 
 ## Acceptance criteria
 

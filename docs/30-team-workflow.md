@@ -520,9 +520,11 @@ Code 2.1.346, such a folder asks no trust prompt, is not written to the
 trust list, and gives file access only: Claude Code loads no `CLAUDE.md`,
 settings, skills, commands or agents from it
 ([permissions](https://code.claude.com/docs/en/permissions#additional-directories-grant-file-access-not-configuration)).
-So the work root is not in `trust_paths`. The fragment rule to read the
-rules of the repo stays, because the `CLAUDE.md` and `.claude/rules/` of a
-worktree do not load from the work root.
+In a probe, a `CLAUDE.md` in a subfolder of such a folder did not load
+either, also after a `Read` of a file next to it. A member can `cd` into
+the folder in Bash. So the work root is not in `trust_paths`. The fragment
+rule to read the rules of the repo stays, because the `CLAUDE.md` and
+`.claude/rules/` of a worktree do not load from the work root.
 
 An absolute path in an `Edit` rule starts with `//`, for example
 `Edit(//tmp/scratch.txt)`; a single `/` anchors at the settings source.
