@@ -13,6 +13,7 @@ import (
 
 	"github.com/graphyard/agent-team/internal/resolve"
 	"github.com/graphyard/agent-team/internal/schema"
+	"github.com/graphyard/agent-team/internal/testutil"
 )
 
 const (
@@ -127,7 +128,7 @@ func TestToolListChange(t *testing.T) {
 			want:    lists([]string{toolSearch}, baseDeny),
 		},
 	}
-	compared := countCases(t, 20)
+	compared := testutil.CountCases(t, 20)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -182,7 +183,7 @@ func TestToolListChangeError(t *testing.T) {
 			at + "tools.allow: Grep is in add and in remove",
 		},
 	}
-	compared := countCases(t, 6)
+	compared := testutil.CountCases(t, 6)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -216,7 +217,7 @@ func TestListChangeErrorNil(t *testing.T) {
 		{"nil receiver", nil, "bad list change"},
 		{"zero value", &resolve.ListChangeError{}, ": : cannot remove : the lower layers do not have it"},
 	}
-	compared := countCases(t, 2)
+	compared := testutil.CountCases(t, 2)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -234,7 +235,7 @@ func TestListChangeErrorNil(t *testing.T) {
 func TestListChangeKindTokens(t *testing.T) {
 	t.Parallel()
 	const missing, both = "missing", "add-and-remove"
-	compared := countCases(t, 2)
+	compared := testutil.CountCases(t, 2)
 	for _, tc := range []struct {
 		kind resolve.ListChangeKind
 		want string
@@ -268,7 +269,7 @@ func TestToolListChangeShape(t *testing.T) {
 		{"null in remove", "{allow: {remove: [null]}}", "/tools/allow/remove/0: got null, want string"},
 		{"unknown list", "{alow: [Read]}", "/tools: additional properties 'alow' not allowed"},
 	}
-	compared := countCases(t, 9)
+	compared := testutil.CountCases(t, 9)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -351,7 +352,7 @@ func listLayers() []listLayer {
 func TestToolListChangeLayers(t *testing.T) {
 	t.Parallel()
 	const change = `{allow: {add: [WebSearch], remove: [Read]}, deny: {add: [Write], remove: [Agent]}}`
-	compared := countCases(t, 5)
+	compared := testutil.CountCases(t, 5)
 	for _, tt := range listLayers() {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -381,7 +382,7 @@ func without(t *testing.T, v any, rule string) []any {
 func TestToolListChangeLayerError(t *testing.T) {
 	t.Parallel()
 	const change = `{deny: {remove: [Write]}}`
-	compared := countCases(t, 5)
+	compared := testutil.CountCases(t, 5)
 	for _, tt := range listLayers() {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -415,7 +416,7 @@ func TestPlainDenyOfClaudePatch(t *testing.T) {
 		{"plain list with Agent", `[Agent, "Bash(rm:*)"]`, []string{rm}},
 		{"map form", `{add: ["Bash(rm:*)"]}`, append(claudeDeny()[1:], rm)},
 	}
-	compared := countCases(t, 3)
+	compared := testutil.CountCases(t, 3)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()

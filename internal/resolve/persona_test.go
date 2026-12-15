@@ -18,6 +18,7 @@ import (
 
 	"github.com/graphyard/agent-team/internal/resolve"
 	"github.com/graphyard/agent-team/internal/schema"
+	"github.com/graphyard/agent-team/internal/testutil"
 	corelib "github.com/graphyard/agent-team/library"
 )
 
@@ -64,7 +65,7 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 				withFragments(t, asMember(personaText(t, adversarialPersona), adversarial)) + "\n",
 		},
 	}
-	compared := countCases(t, 4)
+	compared := testutil.CountCases(t, 4)
 	for _, tt := range tests {
 		t.Run(tt.member, func(t *testing.T) {
 			t.Parallel()
@@ -208,7 +209,7 @@ func TestCorePersonaTools(t *testing.T) {
 		},
 		{"solo", solo, allowed(), denied()},
 	}
-	compared := countCases(t, 4)
+	compared := testutil.CountCases(t, 4)
 	for _, tt := range tests {
 		t.Run(tt.member, func(t *testing.T) {
 			t.Parallel()
@@ -522,7 +523,7 @@ func TestProjectPatchAppliesInsideChain(t *testing.T) {
 		{developer, "low"},     // developer takes the patched base value
 		{adversarial, effortHigh},
 	}
-	compared := countCases(t, 4)
+	compared := testutil.CountCases(t, 4)
 	for _, tt := range tests {
 		t.Run(tt.member, func(t *testing.T) {
 			t.Parallel()

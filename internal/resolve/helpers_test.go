@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -176,20 +175,6 @@ const (
 	claudeRef          = "core:personas/claude"
 	soloTeamBody       = "name: t\nmembers:\n  solo: {persona: x}\n"
 )
-
-// countCases returns the function that a case calls after it compared its
-// result. The test fails when the number of calls is not want.
-func countCases(t *testing.T, want int32) func() {
-	t.Helper()
-	var compared atomic.Int32
-	// Cleanup runs after the parallel subtests end.
-	t.Cleanup(func() {
-		if got := compared.Load(); got != want {
-			t.Errorf("compared %d cases, want %d", got, want)
-		}
-	})
-	return func() { compared.Add(1) }
-}
 
 // fixture is a project with the core library, the fixture library ext and
 // the project files that a test gives.

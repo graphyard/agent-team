@@ -60,6 +60,31 @@ func TestRequireChildFails(t *testing.T) {
 	testutil.RequireChildFails(t, "TestRequireChildFails", "sub", childEnv, "fail-sub", "the wanted message")
 }
 
+// TestCountCases checks that the returned function counts the cases, and that
+// a wrong count fails the test.
+func TestCountCases(t *testing.T) {
+	t.Parallel()
+
+	const wrong = "wrong-count"
+	if testutil.ChildValue(childEnv) == wrong {
+		t.Run("sub", func(t *testing.T) {
+			t.Parallel()
+			testutil.CountCases(t, 2)()
+		})
+
+		return
+	}
+
+	t.Run("right count", func(t *testing.T) {
+		t.Parallel()
+		compared := testutil.CountCases(t, 2)
+		compared()
+		compared()
+	})
+
+	testutil.RequireChildFails(t, "TestCountCases", "sub", childEnv, wrong, "compared 1 cases, want 2")
+}
+
 // TestChildValueIgnoresAnInheritedValue is not parallel, because it uses t.Setenv.
 func TestChildValueIgnoresAnInheritedValue(t *testing.T) {
 	t.Setenv(childEnv, "fail")

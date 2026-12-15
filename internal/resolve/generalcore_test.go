@@ -14,6 +14,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/graphyard/agent-team/internal/testutil"
 	corelib "github.com/graphyard/agent-team/library"
 )
 
@@ -182,7 +183,7 @@ func TestGeneralDenyTerms(t *testing.T) {
 	if len(deny) != wantTerms {
 		t.Fatalf("the deny list has %d terms, want %d", len(deny), wantTerms)
 	}
-	compared := countCases(t, wantTerms)
+	compared := testutil.CountCases(t, wantTerms)
 	for _, d := range deny {
 		t.Run(d.pattern, func(t *testing.T) {
 			t.Parallel()
@@ -238,7 +239,7 @@ func TestGeneralDenyMakeTargets(t *testing.T) {
 		{"lint", false},
 		{"fmt", false},
 	}
-	compared := countCases(t, 12)
+	compared := testutil.CountCases(t, 12)
 	for _, tt := range targets {
 		t.Run(tt.target, func(t *testing.T) {
 			t.Parallel()
@@ -341,7 +342,7 @@ func generalCases() []generalCase {
 func TestScanGeneral(t *testing.T) {
 	t.Parallel()
 	cases := generalCases()
-	compared := countCases(t, 11)
+	compared := testutil.CountCases(t, 11)
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
