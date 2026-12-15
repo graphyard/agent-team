@@ -38,10 +38,11 @@ type allowEntry struct {
 // Names that the cases repeat.
 const (
 	// wantTerms is the number of terms of the deny list.
-	wantTerms  = 18
-	docFile    = "a.md"
-	runNilAway = "Run NilAway."
-	toolReason = "an example of a tool"
+	wantTerms   = 18
+	extMarkdown = ".md"
+	docFile     = "a.md"
+	runNilAway  = "Run NilAway."
+	toolReason  = "an example of a tool"
 	// Deny patterns that the cases of TestScanGeneral name.
 	patMake    = `\bmake\s+(?:check|mdlint|tools|hooks|modcheck|fmt-check|sources-check|vuln|push)\b`
 	patNilaway = `\bnilaway\b`
@@ -386,18 +387,25 @@ func TestCoreLibraryIsGeneral(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// library.yaml, 6 personas, 1 team and 3 capabilities; 7 fragments; the
+	// patch of TokenEconomizer.
+	checkScanned(t, scan, deny, map[string]int{".yaml": 11, extMarkdown: 7, ".patch": 1})
+}
+
+// checkScanned fails t for each problem of scan. It checks that scan read the
+// number of files of each extension that wantKinds gives, and compared each
+// file with each term of deny.
+func checkScanned(t *testing.T, scan generalScan, deny []denyTerm, wantKinds map[string]int) {
+	t.Helper()
 	for _, p := range scan.problems {
 		t.Error(p)
 	}
-	// library.yaml, 6 personas, 1 team and 3 capabilities; 7 fragments; the
-	// patch of TokenEconomizer.
-	wantKinds := map[string]int{".yaml": 11, ".md": 7, ".patch": 1}
-	gotKinds := map[string]int{}
+	kinds := map[string]int{}
 	for _, f := range scan.files {
-		gotKinds[path.Ext(f)]++
+		kinds[path.Ext(f)]++
 	}
-	if !maps.Equal(gotKinds, wantKinds) {
-		t.Errorf("read files by kind %v, want %v", gotKinds, wantKinds)
+	if !maps.Equal(kinds, wantKinds) {
+		t.Errorf("read files by kind %v, want %v", kinds, wantKinds)
 	}
 	if want := len(scan.files) * len(deny); scan.compared != want || len(deny) != wantTerms {
 		t.Errorf("compared %d pairs of %d terms and %d files, want %d pairs of %d terms",

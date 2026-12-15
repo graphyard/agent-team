@@ -627,7 +627,11 @@ prepares them.
 The core library serves any project. A project that uses agent-team gets
 each persona, fragment, capability and team of the core, whatever its
 language, its tools and the layout of its repository. So the files of the
-core are general ([ADR 0019](90-decisions/0019-general-core.md)).
+core are general ([ADR 0019](90-decisions/0019-general-core.md)). The rule
+also covers the text that agent-team writes for a member in its Go code: the
+section Hand-offs of each prompt
+([messages between members](35-member-messages.md#8-prompts)) and the reasons
+of the send-message hook.
 
 A core persona, fragment, capability or team may name a project concept in
 two ways only:
@@ -669,8 +673,11 @@ keep the core general:
   paths, tools and conventions of this repository, also the conventions that
   a core rule may give only as an example ("the ADRs"). An entry of the allow
   list (file, term and reason) lets one file hold one term. The test fails
-  for an entry that matches nothing and for an entry with no reason. The
-  test finds only the terms of its list, so the review checks stay.
+  for an entry that matches nothing and for an entry with no reason.
+  `TestGeneratedTextIsGeneral` scans the text that the Go code writes with
+  the same deny list: the prompt of each member and each send-message hook,
+  for each branch of the section Hand-offs. The tests find only the terms of
+  the list, so the review checks stay.
 
 ## 8. Merge rules
 
