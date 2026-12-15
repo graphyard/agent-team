@@ -5,7 +5,8 @@
 - Amends: [ADR 0014](0014-member-messages.md) (the reason of the hook for a
   `uds:` address, and the reply by session name)
 - Amends: [ADR 0019](0019-general-core.md) (the check and the rank live in
-  the project layer of this repository)
+  the project layer of this repository, and a test also scans the text that
+  Go code writes)
 
 ## Decision
 
@@ -20,6 +21,9 @@ agent-team repository, not of the core library.
 - The core fragments hold no text about generality. The core rule stays in
   [General core](../20-config-generator.md#78-general-core), and the test
   `TestCoreLibraryIsGeneral` stays a test of this repository.
+- The rule also covers the text that agent-team writes for a member in Go
+  code. `TestGeneratedTextIsGeneral` scans the prompt of each member and each
+  send-message hook with the deny list of `TestCoreLibraryIsGeneral`.
 
 The owner also decided on 2026-12-15 that a member replies to another member
 by its session name, and that the hook says so.
