@@ -6,6 +6,7 @@ package resolve_test
 import (
 	"io/fs"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,7 +15,8 @@ import (
 
 // The texts that mark each review rule in a prompt. Each rule has one home
 // in the core library, and a member that has the rule has its text once. The
-// review round protocol is not in the core: markRounds counts 0 everywhere.
+// review round protocol and the verdict gate are not in the core: markRounds
+// and markGate count 0 everywhere.
 const (
 	markRubric   = "**P0 Blocker.**"
 	markScaffold = "Test scaffolding:"
@@ -27,15 +29,16 @@ const (
 
 // TestReviewRulesHaveOneHome checks that each core member that has a review
 // rule has the text of the rule once, from its one fragment or persona, and
-// that no other member has it.
+// that no other member has it. The adversarial reviewer is a member of the
+// team here, because the core default team has none.
 func TestReviewRulesHaveOneHome(t *testing.T) {
 	t.Parallel()
-	team := build(t, newFixture(t, nil), defaultTeam, "")
+	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
 	marks := []string{markRubric, markScaffold, markQuality, markRounds, markChecks, markGate, markTip}
 	// The number of times that the prompt of each member has each mark, in
 	// the order of marks.
 	want := map[string][]int{
-		lead:        {0, 0, 0, 0, 0, 1, 1},
+		lead:        {0, 0, 0, 0, 0, 0, 1},
 		developer:   {0, 0, 1, 0, 0, 0, 1},
 		reviewer:    {1, 1, 1, 0, 0, 0, 1},
 		adversarial: {1, 1, 1, 0, 1, 0, 1},
@@ -55,11 +58,35 @@ func TestReviewRulesHaveOneHome(t *testing.T) {
 	}
 }
 
+// TestDefaultTeamHasNoVerdictGate checks that the core default team has no
+// adversarial reviewer and that the core lead has no verdict gate: the
+// persona is in the library for a team that has its own lead rules.
+func TestDefaultTeamHasNoVerdictGate(t *testing.T) {
+	t.Parallel()
+	team := build(t, newFixture(t, nil), defaultTeam, "")
+	names := make([]string, 0, len(team.Members))
+	for _, m := range team.Members {
+		names = append(names, m.Name)
+	}
+	if want := []string{developer, lead, reviewer}; !slices.Equal(names, want) {
+		t.Errorf("members of the core default team = %v, want %v", names, want)
+	}
+	prompt := words(personaPrompt(t, member(t, team, lead)))
+	// The hand-offs and the work folder name the verdict file, because the
+	// persona is in the library. Only the gate rule of the lead is banned
+	// (markGate counts the rest in TestReviewRulesHaveOneHome).
+	for _, s := range []string{"`adversarial-reviewer` persona", "A team without such a member"} {
+		if strings.Contains(prompt, s) {
+			t.Errorf("prompt of the core lead has %q, which only a team with its own lead rules reads", s)
+		}
+	}
+}
+
 // TestAdversarialReviewerRules checks the rules that make the verdict of the
 // core adversarial reviewer one that a read alone cannot give.
 func TestAdversarialReviewerRules(t *testing.T) {
 	t.Parallel()
-	team := build(t, newFixture(t, nil), defaultTeam, "")
+	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
 	prompt := words(personaPrompt(t, member(t, team, adversarial)))
 	contains := []string{
 		"1. **Requirements.**", "2. **Facts.**", "3. **Compare.**", "4. **Judge.**", "5. **Findings.**",
@@ -71,22 +98,16 @@ func TestAdversarialReviewerRules(t *testing.T) {
 		"names no requirement or fact",
 		"write `no merge`, and under \"Not checked\" name the probe that you need",
 		"Do not read them.", "Do not commit.", "`log.md`", "other notes of the lead", "earlier verdicts",
+		// The persona judges from the files alone, with no restart of its process.
+		"Judge each verdict from the files alone. Do not use an earlier verdict, also one in your own context.",
+		// The brief items that the persona reads, and what it does when one is missing.
+		"Your brief names the worktree, the commits, the design pages, the plan, " +
+			"the design records (for example ADRs), the decisions of the owner and the verdict number `<n>`.",
+		"If it does not give an item, write \"not given\" for it under \"Not checked\" in the verdict",
 	}
 	for _, s := range contains {
 		if !strings.Contains(prompt, s) {
 			t.Errorf("prompt of the adversarial reviewer has no %q", s)
-		}
-	}
-	// The lead rule names the persona, so that a team without it keeps the
-	// review as its only gate.
-	leadPrompt := words(personaPrompt(t, member(t, team, lead)))
-	for _, s := range []string{
-		"If the team has a member on the `adversarial-reviewer` persona,",
-		"land only after a verdict `merge` that names this commit.",
-		"A team without such a member has the review as its only gate.",
-	} {
-		if !strings.Contains(leadPrompt, s) {
-			t.Errorf("prompt of the lead has no %q", s)
 		}
 	}
 }
@@ -99,7 +120,7 @@ func TestAdversarialReviewerRules(t *testing.T) {
 // project, and a rule may name such a convention only as an example.
 func TestCorePromptsNeedNothingOfOthers(t *testing.T) {
 	t.Parallel()
-	team := build(t, newFixture(t, nil), defaultTeam, "")
+	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
 	banned := []string{
 		"`findings.md`", "backlog row", "open defect", "ask for what you need",
 		"the Go standard library", "the package map", "the ADRs", "no ADR",
@@ -147,30 +168,8 @@ func TestReviewRulePairs(t *testing.T) {
 			reviewer, "Write your findings in `review-reviewer.md`",
 		},
 		{
-			"merge word", lead, "verdict `merge` that names this commit",
-			adversarial, "Write `merge` or `no merge`.",
-		},
-		{
-			"commit of a verdict", lead, "verdict `merge` that names this commit",
-			adversarial, "Give the full commit id that you reviewed",
-		},
-		{
-			"verdict number", lead, "the verdict number `<n>`",
-			adversarial, "Your brief gives `<n>`",
-		},
-		{
-			"verdict file", lead, "`verdict-<n>-<member>.md`",
-			adversarial, "`verdict-<n>-adversarial-reviewer.md`",
-		},
-		{
-			"brief of a verdict", lead, "the worktree, the commits, the design pages, the plan, " +
-				"the design records (for example ADRs), the decisions of the owner",
-			adversarial, "Your brief names the worktree, the commits, the design pages, the plan, " +
-				"the design records (for example ADRs) and the decisions of the owner",
-		},
-		{
-			"files kept from a verdict", lead, "Do not give it a review, `log.md` or your conclusions",
-			adversarial, "You do not see earlier reviews, earlier verdicts, `log.md` or other notes of the lead",
+			"owner question", lead, "each owner question of a review",
+			reviewer, "is a question for the owner, not a finding",
 		},
 		{
 			"brief of a review", lead, "send a brief for such a review first",
@@ -185,7 +184,7 @@ func TestReviewRulePairs(t *testing.T) {
 			developer, "Each brief for such a member says so",
 		},
 	}
-	compared := countCases(t, 13)
+	compared := countCases(t, 8)
 	for _, tt := range tests {
 		t.Run(tt.what, func(t *testing.T) {
 			t.Parallel()

@@ -2,8 +2,8 @@
 import json
 import sys
 
-RECIPIENTS = ["default-adversarial-reviewer-dd56de","default-developer-dd56de","default-reviewer-dd56de"]
-REASON = "default-lead-dd56de can send messages only to default-adversarial-reviewer-dd56de, default-developer-dd56de, default-reviewer-dd56de"
+RECIPIENTS = ["default-developer-dd56de","default-reviewer-dd56de"]
+REASON = "default-lead-dd56de can send messages only to default-developer-dd56de, default-reviewer-dd56de"
 
 
 def allowed():

@@ -83,9 +83,13 @@ The repository commits its project layer in `.agent-team/`:
 The project personas are patches of the core personas, and new personas
 such as `process-steward`. The first content is the set of personas that the
 first dogfood run tried (section 10). A backport (section 8.2) removes its
-project copy: the adversarial reviewer, the review rubric and the design
-quality standard are in the core since
-[ADR 0018](../90-decisions/0018-review-rules-in-core.md). What stays in the
+project copy: the adversarial reviewer persona, the review rubric and the
+design quality standard are in the core since
+[ADR 0018](../90-decisions/0018-review-rules-in-core.md). The default team of
+the core has no adversarial reviewer member and the core lead has no verdict
+gate, so this project adds the member in `.agent-team/teams/default.yaml` and
+keeps the verdict rules in `.agent-team/personas/lead-trial.yaml`, until the
+lead rules of `I-3` are backported. What stays in the
 project layer for the reviewers is the review round protocol of register row
 `I-2` (a trial until the lead rules of `I-3` are backported, because the
 protocol needs them), the trial text of register row `I-89` and the process
@@ -623,7 +627,7 @@ counts this run only when the run used it (section 8.2):
   also in auto mode;
 - the light check for small changes.
 
-Of these, the adversarial reviewer, the ranking rubric and the test
+Of these, the adversarial reviewer persona, the ranking rubric and the test
 scaffolding rule moved to the core library on 2026-12-15 (section 8.2,
 [ADR 0018](../90-decisions/0018-review-rules-in-core.md)).
 

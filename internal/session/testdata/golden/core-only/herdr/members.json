@@ -1,20 +1,6 @@
 {
   "members": [
     {
-      "name": "adversarial-reviewer",
-      "args": [
-        "--name",
-        "adversarial-reviewer",
-        "--cwd",
-        "$ROOT",
-        "--label",
-        "team=default",
-        "--label",
-        "role=adversarial-reviewer",
-        "adversarial-reviewer"
-      ]
-    },
-    {
       "name": "developer",
       "args": [
         "--name",
