@@ -1,6 +1,6 @@
 # ADR 0014: Messages between members
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0018](0018-review-rules-in-core.md) (the hand-off text names the verdict)
 - Date: 2026-12-13
 - Amends: [ADR 0001](0001-claude-isolation-for-team-members.md) (inbound
   messages)

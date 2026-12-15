@@ -318,7 +318,7 @@ Your Claude session is `default-lead-dd56de`. The members of your team are
 `default-adversarial-reviewer-dd56de`, `default-developer-dd56de`, `default-reviewer-dd56de`.
 Send each member the path of its brief by message, for example
 "Your brief is `<path>`." Do not ask the user to pass a brief or a
-report. Each member sends you the path of its report or review by
+report. Each member sends you the path of its report, review or verdict by
 message.
 `SendMessage` is a deferred tool: load it with the tool search
 (`select:SendMessage`) before your first message.

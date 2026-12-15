@@ -7,11 +7,11 @@ message, and how a hook limits who can send a message to whom.
 
 ## 1. Intent
 
-The lead writes a brief for each member, and each member writes a report
-or a review (see [Team workflow](30-team-workflow.md)). The members send
-the path of each brief and each report by message, so the user does not
-pass them between the lead and the members. A hook, not the prompt,
-enforces who can send a message to whom (owner decision of 2026-12-13,
+The lead writes a brief for each member, and each member writes a report,
+a review or a verdict (see [Team workflow](30-team-workflow.md)). The members
+send the path of each brief and each report, review or verdict by message, so
+the user does not pass them between the lead and the members. A hook, not the
+prompt, enforces who can send a message to whom (owner decision of 2026-12-13,
 [ADR 0014](90-decisions/0014-member-messages.md)).
 
 ## 2. Goals, non-goals and anti-goals
@@ -19,7 +19,7 @@ enforces who can send a message to whom (owner decision of 2026-12-13,
 Goals:
 
 - The lead sends a member the path of its brief. The member sends the lead
-  the path of its report or review. The user does not pass them.
+  the path of its report, review or verdict. The user does not pass them.
 - A hook in each member with recipients checks each `SendMessage` call. It
   allows a call only to a recipient that the rules of the team give that
   member, and refuses every other call with a reason that the member sees.
@@ -403,7 +403,7 @@ With `messages`, the section of the hub says:
 The section of each other member says:
 
 - the session name of the hub, by name, not as "the lead";
-- when the report or review is written, send the hub one message with its
+- when the report, review or verdict is written, send the hub one message with its
   path, and send no other message unless the brief says so.
 
 For each member with recipients, the section also says: `SendMessage` is

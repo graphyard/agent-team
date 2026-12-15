@@ -93,7 +93,7 @@ default core or your herdr config.
    ```
 
    In a team with `messages`, such as the core team `default`, the members
-   hand off briefs, reports and reviews to each other by message
+   hand off briefs, reports, reviews and verdicts to each other by message
    ([Messages between members](docs/35-member-messages.md)). You talk to
    the lead. You do not pass a brief or a report from one member to
    another.

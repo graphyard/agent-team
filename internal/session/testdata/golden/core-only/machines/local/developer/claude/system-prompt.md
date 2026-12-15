@@ -320,7 +320,7 @@ Slop:
 ## Hand-offs
 
 Your Claude session is `default-developer-dd56de`. Your team hands work over through
-`default-lead-dd56de`. When your report or review is written, send `default-lead-dd56de` one
+`default-lead-dd56de`. When your report, review or verdict is written, send `default-lead-dd56de` one
 message with its path. Send no other message unless your brief says
 so.
 `SendMessage` is a deferred tool: load it with the tool search
