@@ -97,7 +97,9 @@ The owner decided these questions on 2026-12-11:
   repo that lands work through pull requests, the lead opens a pull request
   only when the user asks.
 - **Each team has a work folder.** The launch wrapper creates the work root
-  for each team, also when no member uses `{{team.work_dir}}` (section 5).
+  and the manifest trusts it for each team, also when no member uses
+  `{{team.work_dir}}` (section 5). [ADR 0016](90-decisions/0016-extra-folders-in-settings.md)
+  later took the work root out of `trust_paths`: it needs no trust.
 - **A project reached through a symlink** gets a different work root from
   the same project at its real path. This stays a backlog row.
 
@@ -217,9 +219,8 @@ provider-neutral.
 - that rules 2 and 9 of the operating rules mean this task folder when they
   say "the task folder";
 - that no member writes a `CLAUDE.md` or `CLAUDE.local.md` in the work
-  folder outside `worktrees/`, because such a file can load into the other
-  members (section 7). A `CLAUDE.md` of a repo in a worktree is part of
-  the code, and `developer` can change it.
+  folder outside `worktrees/` (section 7). A `CLAUDE.md` of a repo in a
+  worktree is part of the code, and `developer` can change it.
 
 `fragments/git-workflow.md` gives the git rules of the team:
 
@@ -541,7 +542,9 @@ Claude Code 2.1.345 (`-p`, in the `default` and the `manual` mode,
 top of a task folder in an `--add-dir` folder without a question, also with
 a space or `)` in the path, and that it does not cover a file in
 `worktrees/`. A check with Claude Code 2.1.346 (`-p`, `default` mode,
-2026-12-14) shows the same for a folder in `additionalDirectories`. The build fills variables
+2026-12-14) shows that, for a folder in `additionalDirectories`, the rule
+`Edit(//<folder>/*/*.md)` lets `Write` create `<folder>/task1/a.md` and
+refuses `<folder>/task1/sub/b.md`. The build fills variables
 in the whole persona, tool rules and `add_dirs` included, and
 checks only the name part of a tool rule. Only the variable
 `team.work_dir` is new; a test proves it in a tool rule and in `add_dirs`.
