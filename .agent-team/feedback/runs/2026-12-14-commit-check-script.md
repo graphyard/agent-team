@@ -731,4 +731,13 @@ For each row with at least two runs that count:
 
 Added after the decisions of the user.
 
-None.
+The owner gave these decisions before this record, through the brief of
+the steward task (`brief-process-steward.md`, "Approved by the owner",
+items 1 to 4). The decisions on the proposals of section 5 come later.
+
+| Item | Date | Decision | What changed |
+|---|---|---|---|
+| 1 | 2026-12-14 | Add a `proposed` register row for a deny rule on `go clean -modcache` and `go clean -cache` outside `scripts/check-commit.sh`, because of the near miss of Fix round 1. | Register row `I-82` (first commit). |
+| 2 | 2026-12-14 | Add a `proposed` register row: the archive keeps the probe folders too, because this archive lost the probe files of both reviewers. | Register row `I-83` (first commit). |
+| 3 | 2026-12-13 | "`I-20` and `I-21` (the Bash guards: the git folder hook and the guard against destructive commands) are not core candidates for now. Consider them for a future core candidate after more refinement." | Register rows `I-20` and `I-21` go back to `proposed`, with the decision in the column Decided. Their two backlog rows keep their place and point to the row that starts "When the Bash guards of register rows `I-20` and `I-21` are taken up", which already states the decision. |
+| 4 | 2026-12-14 | Write a row for each of 13 deferred P2 findings of the task 2026-12-12-developer-report-name-process. | 8 new backlog rows (V1-3, R4-P2e, F16-1, V5-4, V6-3, F18-1, V7-1, and one row for A3-3, V6-2 and V7-2), the reason of the backlog row of V3-1 corrected (V2-5), and register row `I-90` (V4-2). No row for V4-1: lead rule 13 item d runs `scripts/check-commit.sh` "in a fresh checkout of the commit, never in the worktree of a member" (`.agent-team/personas/lead-trial.yaml:189`), so an untracked file in a worktree cannot run. |
