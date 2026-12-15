@@ -82,15 +82,14 @@ meets each acceptance criterion and agrees with the design.
   conclusions.
 - The reviewer compares the code with each acceptance criterion and each
   design rule. A search for bugs alone is not sufficient.
-- The reviewer writes a probe test for each claim. A finding without a probe
-  or an exact code reference is a suspicion, not a finding.
-- The reviewer ranks each finding P0 to P2 with the
-  [review rubric](../../library/fragments/review-rubric.md), and judges the
-  design with the
+- The reviewer writes a probe test for each claim.
+- The reviewer ranks each finding P0 to P2 and gives it the evidence that the
+  [review rubric](../../library/fragments/review-rubric.md) asks for, and
+  judges the design with the
   [design quality standard](../../library/fragments/design-quality.md). These
-  two fragments of the core library are the one home of the ranking and of
-  the standard. The reviewer reports the findings, the decisions for the
-  owner, and a verdict: ready to merge or not.
+  two fragments of the core library are the one home of the ranking, of the
+  evidence rule and of the standard. The reviewer reports the findings, the
+  decisions for the owner, and a verdict: ready to merge or not.
 
 ## 5. Fixes
 
