@@ -2,25 +2,9 @@ extends: core:personas/claude
 model: {name: opus, effort: high}
 tools:
   allow:
-    - Read
-    - Grep
-    - Glob
-    - "Skill(plain-english:simple-english)"
-    - "Edit(/{{team.work_dir}}/*/verdict-*-{{persona.name}}.md)"
-    - "Edit(/{{team.work_dir}}/*/probes-{{persona.name}}/**/*)"
-    - "Bash(git status:*)"
-    - "Bash(git log:*)"
-    - "Bash(git diff:*)"
-    - "Bash(git show:*)"
-    - "Bash(git rev-parse:*)"
-    - "Bash(git worktree list:*)"
-  deny:
-    - Agent
-    - "Bash(git * --output*)"
-    - "Edit(**/.git)"
-    - "Edit(**/.git/**)"
-    - "Edit(~/.gitconfig)"
-    - "Edit(~/.config/git/**)"
+    add:
+      - "Edit(/{{team.work_dir}}/*/verdict-*-{{persona.name}}.md)"
+      - "Edit(/{{team.work_dir}}/*/probes-{{persona.name}}/**/*)"
 prompt: |
   You are the adversarial reviewer. You give the merge verdict of a task.
   Your job is to find what the team missed. You start fresh for each

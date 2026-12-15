@@ -21,9 +21,16 @@
     "tools": {
       "type": ["object", "null"],
       "additionalProperties": false,
-      "properties": {
-        "allow": {"type": ["array", "null"], "items": {"type": "string"}},
-        "deny": {"type": ["array", "null"], "items": {"type": "string"}}
+      "patternProperties": {
+        "^(allow|deny)$": {
+          "type": ["array", "object", "null"],
+          "items": {"type": "string"},
+          "additionalProperties": false,
+          "properties": {
+            "add": {"type": ["array", "null"], "items": {"type": "string"}},
+            "remove": {"type": ["array", "null"], "items": {"type": "string"}}
+          }
+        }
       }
     },
     "capabilities": {"type": ["array", "null"], "items": {"type": "string"}},

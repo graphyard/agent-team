@@ -36,7 +36,7 @@ setup. When an agent misbehaves, we must be able to see exactly what it got.
 | Build on herdr v2 (herdr-core, `hc`), not the v1 `herdr` TUI | User |
 | One herdr core per team, with a private config and state folder | User (spike-verified) |
 | Per-session generated provider config, not the user's shared config | User |
-| Sources are YAML plus Markdown fragments, with includes and layering; prompt format in [ADR 0004](90-decisions/0004-inline-prompts.md) | User |
+| Sources are YAML plus Markdown fragments, with includes and layering; prompt format in [ADR 0004](90-decisions/0004-inline-prompts.md), changes of tool lists in [ADR 0017](90-decisions/0017-additive-tool-lists.md) | User |
 | herdr config and templates are generated outputs, not hand-written templates | User |
 | Shared definitions live in a **core library** (in this repo) plus **extension libraries** (other repos), pinned by a lock file | User |
 | Implementation language: Go | User |
@@ -323,7 +323,7 @@ extends: core:personas/reviewer
 provider: claude                # required after merging
 model: { name: opus, effort: high, fallback: sonnet }  # name and effort required after merging
 permission_mode: manual         # required after merging; no provider default is trusted
-tools:
+tools:                          # each list, or {add, remove} (section 8)
   allow: [Read, Grep, Glob]
   deny: [Bash, Agent]           # Agent = Claude's own subagents
 capabilities: [code-review, herdr-messaging]
@@ -368,34 +368,19 @@ provider-neutral: it includes the operating rules
 (`fragments/git-workflow.md`) and the code search text
 (`fragments/codegraph.md`), in this order. It sets
 `add_dirs: ["{{team.work_dir}}"]` and no provider, model, permission mode
-or tools. Lists replace, so a persona that sets its own `add_dirs` replaces
-this list and must keep `{{team.work_dir}}` in it. `claude` extends `base`
-and adds the Claude settings and tool lists ([ADR 0008](90-decisions/0008-provider-neutral-base-persona.md)).
+or tools. An `add_dirs` list replaces the list below, so a persona that sets
+its own `add_dirs` must keep `{{team.work_dir}}` in it. `claude` extends
+`base` and adds the Claude settings and tool lists
+([ADR 0008](90-decisions/0008-provider-neutral-base-persona.md)).
 `lead`, `developer` and `reviewer` extend `claude`. `developer` also
-includes the coding workflow (`fragments/claude-coding.md`) and has its own
-tool lists ([ADR 0007](90-decisions/0007-core-developer-persona.md)).
-Each core persona allows the read-only git commands (`Bash(git status:*)`
-and others) and denies `Bash(git * --output*)`; each lists these rules,
-because lists replace. No persona names `SendMessage` or `ListAgents`: the
-build sets the rules for these tools for each member
-([Messages between members](35-member-messages.md#7-generated-output)).
-No core persona allows a bare `Skill`: each allows
-`Skill(plain-english:simple-english)`, and `developer` also allows
-`Skill(simplify)`. `reviewer` allows
-`Edit(/{{team.work_dir}}/*/review-{{persona.name}}.md)` only. `developer` allows
-`Edit(/{{team.work_dir}}/*/report-{{persona.name}}.md)` and
-`Edit(/{{team.work_dir}}/*/worktrees/*/**/*)`, its report and each file in
-a worktree, and no bare `Edit` or `Write`. `claude` and
-`developer` deny `Edit(**/.git)`,
-`Edit(**/.git/**)`, `Edit(~/.gitconfig)` and `Edit(~/.config/git/**)`, so
-that `developer` cannot write the git config or a hook.
-`lead` allows the `claude` tools and one more rule,
-`Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
-each task folder, and denies `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
-`Edit(/{{team.work_dir}}/**/CLAUDE.local.md)`. The lead prompt gives the
-delegation workflow, and the lead does not write code
-([team workflow](30-team-workflow.md#7-personas),
-[ADR 0010](90-decisions/0010-team-workflow.md)).
+includes the coding workflow (`fragments/claude-coding.md`)
+([ADR 0007](90-decisions/0007-core-developer-persona.md)).
+`claude` holds the tool rules that each of them gets. They add to its lists
+and remove from them with the map form of section 8, so each rule of
+`claude` is written one time. The rules of each core persona, and the
+reasons for them, are in the
+[team workflow](30-team-workflow.md#7-personas)
+([ADR 0010](90-decisions/0010-team-workflow.md)).
 A persona of another library that extends `core:personas/base` gets no
 provider, model, permission mode or tool lists from it. Extend
 `core:personas/claude` instead, or set these keys in the persona.
@@ -656,7 +641,46 @@ Rules:
 
 - Maps merge key by key.
 - Scalars: the higher layer wins.
-- Lists replace. A `capabilities` list does not remove the core tools (section 7.7).
+- Lists replace, except as the next rule says. A `capabilities` list does
+  not remove the core tools (section 7.7).
+- In a persona layer, `tools.allow` and `tools.deny` can each be a map of
+  `add` and `remove` lists in place of a list:
+
+  ```yaml
+  tools:
+    allow: {add: ["Skill(simplify)"]}
+    deny: {remove: [Agent]}
+  ```
+
+  The result is the list of the lower layers without each `remove` entry,
+  followed by each `add` entry that this list does not have, in the order
+  of `add`. The entries of the lower list keep their order.
+  - Each layer that sets persona tools can use the map: the `extends`
+    chain, project patches to personas, the member `with:` changes, project
+    patches to teams and the session file.
+  - Entries match by their exact text, before the `{{...}}` variables are
+    filled in. A `remove` of `Bash(git:*)` does not remove
+    `Bash(git status:*)`. A `remove` takes each copy of its entry.
+  - A `remove` entry that the lower layers do not have is a build error:
+    `<file>: <list>: cannot remove <entry>: the lower layers do not have it`,
+    where `<list>` is `tools.allow` or `tools.deny`.
+  - The same entry in `add` and `remove` of one layer is a build error:
+    `<file>: <list>: <entry> is in add and in remove`.
+  - Without a lower list, `add` gives the list, and a `remove` entry is an
+    error.
+  - `{}`, an empty or null `add` and an empty or null `remove` change
+    nothing. `null` in place of the map removes the list. A plain list in a
+    higher layer replaces the result.
+  - An unknown key in the map, an entry that is not a string, or a value
+    that is not a list or a map fails the schema check, which names the
+    file.
+  - The merged persona holds plain lists, so `explain` and the manifest show
+    plain lists.
+  - The rules of the capabilities merge after the persona layers (see the
+    rule for them in this section). A persona `remove` does not remove a
+    rule that a capability adds.
+
+  The decision is [ADR 0017](90-decisions/0017-additive-tool-lists.md).
 - `null` removes a key that a lower layer set.
 - The `prompt` is one text. The text of each layer goes after the text of
   the lower layer, with one empty line between them. To drop the lower text,

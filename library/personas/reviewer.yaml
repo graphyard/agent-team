@@ -1,20 +1,8 @@
 extends: claude
 tools:
   allow:
-    - Read
-    - Grep
-    - Glob
-    - "Skill(plain-english:simple-english)"
-    - "Edit(/{{team.work_dir}}/*/review-{{persona.name}}.md)"
-    - "Bash(git status:*)"
-    - "Bash(git log:*)"
-    - "Bash(git diff:*)"
-    - "Bash(git show:*)"
-    - "Bash(git rev-parse:*)"
-    - "Bash(git worktree list:*)"
-  deny:
-    - Agent
-    - "Bash(git * --output*)"
+    add:
+      - "Edit(/{{team.work_dir}}/*/review-{{persona.name}}.md)"
 prompt: |
   You review the work of the other members. Report each defect with a reason and a fix.
   Write your findings in `review-{{persona.name}}.md` in the task folder. Do not change the files in a worktree.

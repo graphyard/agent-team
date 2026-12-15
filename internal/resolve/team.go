@@ -144,8 +144,11 @@ type memberState struct {
 // [ErrWorkRootChar]. A messages key without a hub, or with a hub that is
 // not a member, returns a [*HubError] that matches [ErrHub]. When a member
 // has recipients, a project root with a "*", "?", "[", "]" or "\" returns
-// a [*RootCharError] that matches [ErrRootChar]. Errors of a member start with "member <name>:". The result
-// shares no data with e or other results. Safe for concurrent use.
+// a [*RootCharError] that matches [ErrRootChar]. A persona layer or a member
+// with: layer whose add or remove of a tool list cannot apply returns a
+// [*ListChangeError] that matches [ErrListChange]. Errors of a member start
+// with "member <name>:". The result shares no data with e or other results.
+// Safe for concurrent use.
 func (e *Env) Team(ref, sessionFile string, v Vars) (*Team, error) {
 	if e == nil || e.Project == nil || e.Libs == nil {
 		return nil, fmt.Errorf("team: %w", ErrNilArgument)
@@ -464,7 +467,7 @@ func (r *resolver) finish(m *Member, vs *varSet) error {
 	if err != nil {
 		return err
 	}
-	tools := asMap(m.Persona["tools"])
+	tools := asMap(m.Persona[keyTools])
 	rules := slices.Concat(stringList(tools["allow"]), stringList(tools["deny"]))
 	return CheckTools(rules, slices.Sorted(maps.Keys(m.MCPServers)))
 }

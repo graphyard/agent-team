@@ -301,7 +301,7 @@ For each member with recipients, the build writes:
 A member without recipients gets no hook and no inbound setting, and the
 build adds `SendMessage` and `ListAgents` to its deny list. This holds for
 each member of a team without `messages` and for a hub without other
-members. A persona deny list replaces the list of a lower layer, so a
+members. A plain persona deny list replaces the list of a lower layer, so a
 persona or a project patch that names neither tool, such as
 `tools: {deny: [Agent]}`, still gets both denies from the build (owner
 decision of 2026-12-13). A member

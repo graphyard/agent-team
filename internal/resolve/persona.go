@@ -150,9 +150,11 @@ func (r *resolver) persona(ref library.Ref, written string, stack []frame) (*per
 
 // apply merges the persona layer doc of file f over lower. It expands the
 // includes of the prompt of doc and appends the text to the prompt of lower,
-// or drops the prompt of lower when doc has prompt_mode: replace. It drops
-// the keys extends, patches and prompt_mode. It returns the fragments that
-// the prompt includes.
+// or drops the prompt of lower when doc has prompt_mode: replace. It applies
+// each {add, remove} map of a tool list to the list of lower. It drops the
+// keys extends, patches and prompt_mode. It returns the fragments that the
+// prompt includes. A change of a tool list that cannot apply returns a
+// [*ListChangeError].
 func (r *resolver) apply(lower, doc map[string]any, f *layerFile) (map[string]any, []Source, error) {
 	layer := maps.Clone(doc)
 	delete(layer, "extends")
@@ -161,6 +163,10 @@ func (r *resolver) apply(lower, doc map[string]any, f *layerFile) (map[string]an
 	if doc["prompt_mode"] == "replace" {
 		lower = maps.Clone(lower)
 		delete(lower, keyPrompt)
+	}
+	err := changeToolLists(lower, layer, f.display)
+	if err != nil {
+		return nil, nil, err
 	}
 	var frags []Source
 	if text, ok := doc[keyPrompt].(string); ok {
