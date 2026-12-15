@@ -84,6 +84,21 @@ The builder made these rulings inside the decisions above:
   to write one (owner decision of 2026-12-15). The tip and the scope of a
   round have one home, the Review section of `fragments/git-workflow.md`,
   which each member includes through `base`.
+- In round 2 and later, the core `reviewer` also writes, for each open
+  finding of its earlier rounds and each ID of its brief, whether the fix
+  closes it, with its evidence, or whether it is still open. The core lead
+  reads these states when it decides that no review has an open defect, and
+  the reviewer does not change an earlier round, so no other rule makes them.
+  `TestReviewRulePairs` pins each pair of a reader and a writer that the audit
+  of the review rules found (the lead reads, another member writes): both
+  phrases must be in the prompt of their member. It does not find a new pair;
+  the test for that is a row of the backlog (owner decision of 2026-12-15).
+- The core serves any project, so a core rule names a convention of one
+  project only as an example (owner decision of 2026-12-15). The review rules
+  say "design records (for example ADRs)", not "the ADRs", and have no mention
+  of the Go standard library or of a package map. `TestCorePromptsNeedNothingOfOthers`
+  checks these phrases only. The general check is the follow-up of that
+  decision.
 - The section Hand-offs of each member names the output file as "report,
   review or verdict" (`outputKinds` in `internal/resolve/handoffs.go`), because
   the adversarial reviewer is a core member and writes a verdict. This

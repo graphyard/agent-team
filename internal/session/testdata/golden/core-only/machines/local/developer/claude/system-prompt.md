@@ -301,9 +301,9 @@ Code:
 
 Docs:
 
-- **Aligned.** Each docs page, ADR, doc comment and test comment that
-  describes the behavior you changed agrees with the code. Search for each
-  one.
+- **Aligned.** Each docs page, design record of the project (for example an
+  ADR), doc comment and test comment that describes the behavior you changed
+  agrees with the code. Search for each one.
 - **Cohesive.** Each fact has one home page. Other pages link to it and do
   not repeat it. A page describes the design as it is now, not its history.
 

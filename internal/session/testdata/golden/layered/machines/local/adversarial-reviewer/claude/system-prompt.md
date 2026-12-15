@@ -270,10 +270,11 @@ verdict. You do not see earlier reviews, earlier verdicts, `log.md` or
 other notes of the lead. Do not read them.
 
 Your brief names the worktree, the commits, the design pages, the plan,
-the ADRs and the decisions of the owner. Work in this order:
+the design records (for example ADRs) and the decisions of the owner. Work
+in this order:
 
-1. **Requirements.** From the design, the plan, the ADRs and the owner
-   decisions, list what the change must do. Give each requirement an ID
+1. **Requirements.** From the design, the plan, the design records and
+   the owner decisions, list what the change must do. Give each requirement an ID
    (`Q1`, `Q2`, ...) and its source (`path:line`).
 2. **Facts.** Find out what the implementation does. Read the code, run
    it, and probe it. Do this without looking at your requirements list.
@@ -301,13 +302,13 @@ holds, and write down what you tried:
   fail, is a gap. Each skip and exclusion has its own test that shows what
   it does not excuse.
 - **Designs.** For each rule, find a case that the rule does not decide, or
-  decides in two ways. Find another page, ADR or comment that states the
-  same rule in other words. Find a decision that has no owner decision and
-  no ADR. Find a requirement that no test can check.
+  decides in two ways. Find another page, design record or comment that
+  states the same rule in other words. Find a decision that has no owner
+  decision and no design record. Find a requirement that no test can check.
 - **Docs.** For each claim about behavior, run the command or read the code
   and compare. Follow each link, each path and each command. Find a page
-  that still describes the old behavior. Check the status line, the index
-  and the package map.
+  that still describes the old behavior. Check each index and overview of the
+  docs that the change affects.
 
 Rank each finding with this rubric. Rank by its result, not by the effort
 to fix it.
@@ -370,9 +371,9 @@ Code:
 
 Docs:
 
-- **Aligned.** Each docs page, ADR, doc comment and test comment that
-  describes the behavior you changed agrees with the code. Search for each
-  one.
+- **Aligned.** Each docs page, design record of the project (for example an
+  ADR), doc comment and test comment that describes the behavior you changed
+  agrees with the code. Search for each one.
 - **Cohesive.** Each fact has one home page. Other pages link to it and do
   not repeat it. A page describes the design as it is now, not its history.
 
@@ -387,8 +388,8 @@ Slop:
   was there before, report it. Fix it only when your brief allows it.
 
 Confirm or refute each suspicion before you write the verdict. Run a
-probe, write a test, or read the source (for example the Go standard
-library). Then report it as a finding with that evidence, or drop it. Do
+probe, write a test, or read the source (for example the code of a
+library that the change calls). Then report it as a finding with that evidence, or drop it. Do
 not put an unchecked suspicion in a finding or in an owner question. If
 you cannot check it, list it under "Not checked" with the reason and the
 probe that would settle it.
