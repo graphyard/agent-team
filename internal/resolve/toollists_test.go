@@ -401,6 +401,48 @@ func TestToolListChangeLayerError(t *testing.T) {
 	}
 }
 
+// TestPlainDenyOfClaudePatch checks the case that section 8 of the generator
+// design names: a plain deny list in a project patch of the core claude
+// persona must keep Agent, which the core developer removes.
+func TestPlainDenyOfClaudePatch(t *testing.T) {
+	t.Parallel()
+	const rm = "Bash(rm:*)"
+	tests := []struct {
+		name, deny string
+		want       []string // the deny list of the developer; nil for the error
+	}{
+		{"plain list without Agent", `["Bash(rm:*)"]`, nil},
+		{"plain list with Agent", `[Agent, "Bash(rm:*)"]`, []string{rm}},
+		{"map form", `{add: ["Bash(rm:*)"]}`, append(claudeDeny()[1:], rm)},
+	}
+	compared := countCases(t, 3)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, map[string]string{
+				patchFile: "patches: " + claudeRef + "\ntools: {deny: " + tt.deny + "}\n",
+			})
+			team, err := f.env.Team(defaultTeam, "", vars())
+			switch {
+			case tt.want == nil:
+				const want = "member developer: core:personas/developer.yaml: " +
+					"tools.deny: cannot remove Agent: the lower layers do not have it"
+				if err == nil || err.Error() != want || !errors.Is(err, resolve.ErrListChange) {
+					t.Errorf("err = %v, want %q", err, want)
+				}
+			case err != nil:
+				t.Fatal(err)
+			default:
+				tools := sub(t, member(t, team, developer).Persona, "tools")
+				if got := ruleStrings(t, tools[keyDeny]); !slices.Equal(got, tt.want) {
+					t.Errorf("deny = %v, want %v", got, tt.want)
+				}
+			}
+			compared()
+		})
+	}
+}
+
 // TestToolListChangeStack sets a change in each layer. Each layer removes the
 // rule that the layer before it added, so the result shows the order of the
 // layers, and the member lists each file of them.
