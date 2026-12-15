@@ -16,6 +16,8 @@ the review rules as project personas of this repository (register rows `I-1`,
 `I-2` and `I-11`). Each had at least two runs that count, so they move into
 the core library, and the project copies go away
 ([process feedback](../80-development/50-process-feedback.md#82-backports)).
+The review round protocol of `I-2` is the exception (see the first ruling
+below).
 
 - **The adversarial reviewer is a core persona and a member of the default
   team.** `library/personas/adversarial-reviewer.yaml` has the method of the
@@ -73,31 +75,43 @@ the core library, and the project copies go away
 
 The builder made these rulings inside the decisions above:
 
-- The review rounds (`## Round <n>`, the finding IDs `R<round>-<number>`)
-  are in the prompt of the core `reviewer`, not in the rubric fragment,
-  because only the `reviewer` writes `review-<member>.md`. A test requires
-  that a prompt names only the task files of its own member, so the rubric
-  that the adversarial reviewer includes cannot name a review file.
-- In round 2 and later, the core `reviewer` checks the fix of each open
-  finding of its earlier rounds, and of each ID that its brief lists. It does
-  not wait for a list in the brief, because no core lead rule asks the lead
-  to write one (owner decision of 2026-12-15). The tip and the scope of a
-  round have one home, the Review section of `fragments/git-workflow.md`,
-  which each member includes through `base`.
-- In round 2 and later, the core `reviewer` also writes, for each open
-  finding of its earlier rounds and each ID of its brief, whether the fix
-  closes it, with its evidence, or whether it is still open. The core lead
-  reads these states when it decides that no review has an open defect, and
-  the reviewer does not change an earlier round, so no other rule makes them.
-  `TestReviewRulePairs` pins each pair of a reader and a writer that the audit
-  of the review rules found (the lead reads, another member writes): both
-  phrases must be in the prompt of their member. It does not find a new pair;
-  the test for that is a row of the backlog (owner decision of 2026-12-15).
+- The review round protocol stays in the project layer as trial text of
+  `I-2` (owner decision D15 of 2026-12-15). It is the paragraph "Review
+  rounds:" of the reviewer: `## Round <n>`, no change of an earlier round,
+  the finding IDs `R<round>-<number>`, the check of each open finding in
+  round 2 and later, and the state of each one (closed, with evidence, or
+  still open). It lives in `.agent-team/personas/reviewer-trial.yaml`. Five
+  review rounds of this task found a rule of one kind (`R1-1`, `V1-1`,
+  `R3-1`, `R4-1`, `R4-2`): text that moved to the core still needed a rule
+  that only the project lead persona (`lead-trial.yaml`, register row `I-3`)
+  makes, such as a list of open IDs in a brief, the state "closed" or the
+  verify, defer or waive rule for a P2 finding. The protocol moves to the
+  core together with the lead rules of `I-3`. The core reviewer is the text
+  of `origin/main`, the model, the rubric and the design quality standard.
+  The tip and the scope of a review have one home, the Review section of
+  `fragments/git-workflow.md`, which each member includes through `base`.
+- The core lead's gate reads "an open P0 or P1 finding", in the words of the
+  rubric ("Only P0 and P1 findings stop the merge"), and a defect that a
+  review gives no rank counts as P1, so that a team without the rubric
+  blocks on each defect (owner decision D16). Before it lands, the lead
+  gives the user each open P2 finding as a proposed follow-up task, as the
+  rubric asks. The verify, defer or waive rule of lead rule 7 stays in `I-3`.
+- The two test rules of the attack checklist of the adversarial reviewer (a
+  loop counts its cases and fails on zero, each skip and exclusion has its own
+  test) stay as general rules (owner decision D17). A verdict that cannot run
+  a probe is `no merge`, and the reviewer names the probe that it needs under
+  "Not checked". It does not ask the lead, because no core rule answers an
+  ask.
+- `TestReviewRulePairs` pins each pair of a reader and a writer that the
+  audit of the review rules found (the lead reads, another member writes):
+  both phrases must be in the prompt of their member. It does not find a new
+  pair; the test for that is a row of the backlog (owner decision of
+  2026-12-15).
 - The core serves any project, so a core rule names a convention of one
   project only as an example (owner decision of 2026-12-15). The review rules
   say "design records (for example ADRs)", not "the ADRs", and have no mention
-  of the Go standard library or of a package map. `TestCorePromptsNeedNothingOfOthers`
-  checks these phrases only. The general check is the follow-up of that
+  of the Go standard library or of a package map.
+  `TestCorePromptsNeedNothingOfOthers` checks these phrases only. The general check is the follow-up of that
   decision.
 - The section Hand-offs of each member names the output file as "report,
   review or verdict" (`outputKinds` in `internal/resolve/handoffs.go`), because

@@ -164,10 +164,10 @@ To put work aside, make a WIP commit.
   task:
   1. In the main checkout, run `git rev-parse task/<task id>`. A review whose
      scope is the whole task branch, in a `review-<member>.md`, must name
-     this commit id as reviewed, and no review may have an open defect. A
-     review of a slice, or another partial review, does not count for this
-     commit id. If no review of the whole task branch names it, give a
-     reviewer a new brief for such a review first.
+     this commit id as reviewed, and no review may have an open P0 or P1
+     finding. A review of a slice, or another partial review,
+     does not count for this commit id. If no review of the whole task
+     branch names it, give a reviewer a new brief for such a review first.
   2. Run `git fetch`.
   3. Run `git push <remote> task/<task id>:<default branch>`.
      The remote accepts this push only as a fast-forward.

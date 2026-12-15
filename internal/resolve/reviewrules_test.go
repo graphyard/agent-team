@@ -13,7 +13,8 @@ import (
 )
 
 // The texts that mark each review rule in a prompt. Each rule has one home
-// in the core library, and a member that has the rule has its text once.
+// in the core library, and a member that has the rule has its text once. The
+// review round protocol is not in the core: markRounds counts 0 everywhere.
 const (
 	markRubric   = "**P0 Blocker.**"
 	markScaffold = "Test scaffolding:"
@@ -21,6 +22,7 @@ const (
 	markRounds   = "Review rounds:"
 	markChecks   = "Attack checklist."
 	markGate     = "verdict `merge` that names this commit"
+	markTip      = "full commit id of the tip that"
 )
 
 // TestReviewRulesHaveOneHome checks that each core member that has a review
@@ -29,14 +31,14 @@ const (
 func TestReviewRulesHaveOneHome(t *testing.T) {
 	t.Parallel()
 	team := build(t, newFixture(t, nil), defaultTeam, "")
-	marks := []string{markRubric, markScaffold, markQuality, markRounds, markChecks, markGate}
+	marks := []string{markRubric, markScaffold, markQuality, markRounds, markChecks, markGate, markTip}
 	// The number of times that the prompt of each member has each mark, in
 	// the order of marks.
 	want := map[string][]int{
-		lead:        {0, 0, 0, 0, 0, 1},
-		developer:   {0, 0, 1, 0, 0, 0},
-		reviewer:    {1, 1, 1, 1, 0, 0},
-		adversarial: {1, 1, 1, 0, 1, 0},
+		lead:        {0, 0, 0, 0, 0, 1, 1},
+		developer:   {0, 0, 1, 0, 0, 0, 1},
+		reviewer:    {1, 1, 1, 0, 0, 0, 1},
+		adversarial: {1, 1, 1, 0, 1, 0, 1},
 	}
 	compared := countCases(t, 4)
 	for name, counts := range want {
@@ -67,6 +69,7 @@ func TestAdversarialReviewerRules(t *testing.T) {
 		"Owner questions, Checked, Not checked, Verdict.",
 		"`verdict-<n>-adversarial-reviewer.md`", "`probes-adversarial-reviewer/`",
 		"names no requirement or fact",
+		"write `no merge`, and under \"Not checked\" name the probe that you need",
 		"Do not read them.", "Do not commit.", "`log.md`", "other notes of the lead", "earlier verdicts",
 	}
 	for _, s := range contains {
@@ -88,42 +91,18 @@ func TestAdversarialReviewerRules(t *testing.T) {
 	}
 }
 
-// TestReviewerRoundsNeedNoLeadRule checks that the round 2 rule of the core
-// reviewer does not depend on a list in its brief, which no core rule asks the
-// lead to write, that it writes the state of each open finding that the lead
-// reads, and that the rule of the tip and the scope of a round has one
-// home, the review section of the git workflow.
-func TestReviewerRoundsNeedNoLeadRule(t *testing.T) {
-	t.Parallel()
-	team := build(t, newFixture(t, nil), defaultTeam, "")
-	prompt := words(personaPrompt(t, member(t, team, reviewer)))
-	if strings.Contains(prompt, "your brief lists the open finding IDs") {
-		t.Error("the round 2 rule of the reviewer depends on a list in its brief")
-	}
-	rule := "check the fix of each open finding of your earlier rounds, and of each ID that your brief lists"
-	if !strings.Contains(prompt, rule) {
-		t.Errorf("prompt of the reviewer has no %q", rule)
-	}
-	const status = "write whether the fix closes it, with its evidence, or whether it is still open"
-	if !strings.Contains(prompt, status) {
-		t.Errorf("prompt of the reviewer has no %q", status)
-	}
-	const tipRule = "full commit id of the tip that"
-	if got := strings.Count(prompt, tipRule); got != 1 {
-		t.Errorf("prompt of the reviewer has the tip rule %d times, want 1", got)
-	}
-}
-
 // TestCorePromptsNeedNothingOfOthers checks that no core prompt names a file or
 // a rule of another member that no core rule asks for (a findings register of
 // the lead, a backlog of the repository), or a convention of one project (the
-// Go standard library, the package map, the ADRs). The core serves any
+// Go standard library, the package map, the ADRs), or a gate without a rank
+// ("open defect": the gate is "open P0 or P1 finding"). The core serves any
 // project, and a rule may name such a convention only as an example.
 func TestCorePromptsNeedNothingOfOthers(t *testing.T) {
 	t.Parallel()
 	team := build(t, newFixture(t, nil), defaultTeam, "")
 	banned := []string{
-		"`findings.md`", "backlog row", "the Go standard library", "the package map", "the ADRs", "no ADR",
+		"`findings.md`", "backlog row", "open defect", "ask for what you need",
+		"the Go standard library", "the package map", "the ADRs", "no ADR",
 	}
 	compared := countCases(t, 4)
 	for _, name := range []string{lead, developer, reviewer, adversarial} {
@@ -152,15 +131,19 @@ func TestReviewRulePairs(t *testing.T) {
 		what, reader, read, writer, write string
 	}{
 		{
-			"open defect", lead, "no review may have an open defect",
-			reviewer, "write whether the fix closes it, with its evidence, or whether it is still open",
+			"open P0 or P1 finding", lead, "no review may have an open P0 or P1 finding",
+			reviewer, "Only P0 and P1 findings stop the merge.",
+		},
+		{
+			"open P2 finding", lead, "each open P2 finding as a proposed follow-up task",
+			reviewer, "Give a proposed follow-up task.",
 		},
 		{
 			"commit of a review", lead, "must name this commit as reviewed",
 			reviewer, "with the full commit id of the tip that it reviewed",
 		},
 		{
-			"review file", lead, "`review-<member>.md`, has an open defect",
+			"review file", lead, "`review-<member>.md`, has an open P0 or P1 finding",
 			reviewer, "Write your findings in `review-reviewer.md`",
 		},
 		{
@@ -202,7 +185,7 @@ func TestReviewRulePairs(t *testing.T) {
 			developer, "Each brief for such a member says so",
 		},
 	}
-	compared := countCases(t, 12)
+	compared := countCases(t, 13)
 	for _, tt := range tests {
 		t.Run(tt.what, func(t *testing.T) {
 			t.Parallel()

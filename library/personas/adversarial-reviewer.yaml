@@ -69,7 +69,8 @@ prompt: |
 
   Do not write `merge` after a read alone. A `merge` verdict needs at least
   one probe or test that you ran against the changed behavior, and its
-  output. If you ran none, write `no merge`, or ask for what you need.
+  output. If you ran none, write `no merge`, and under "Not checked" name the
+  probe that you need.
 
   Write the verdict in the task folder as
   `verdict-<n>-{{persona.name}}.md`. Your brief gives `<n>`. Do not write

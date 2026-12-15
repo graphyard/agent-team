@@ -313,7 +313,7 @@ func gitWorkflowPhrases() []string {
 		"`git -C '<folder>'` in place of `git`",
 		"Run `ls -A '{{team.work_dir}}/<task id>'`", "the full commit id of the tip",
 		"In the main checkout, run `git rev-parse task/<task id>`", "reviewer a new brief for such a review first",
-		"scope is the whole task branch", "no review may have an open defect", "does not count for this",
+		"scope is the whole task branch", "no review may have an open P0 or P1", "does not count for this",
 		"the scope of the review: the whole task branch",
 		"The rules of the home project load for each member", "follow its rules too",
 		"the rules of the repository that you",
