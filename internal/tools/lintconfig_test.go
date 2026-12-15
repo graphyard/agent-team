@@ -5,7 +5,6 @@ package tools_test
 
 import (
 	"encoding/json"
-	"os"
 	"os/exec"
 	"testing"
 )
@@ -24,18 +23,9 @@ type lintIssue struct {
 func TestLintConfigCatchesSeededViolations(t *testing.T) {
 	t.Parallel()
 
-	// make test builds the lint binary first. A run outside make may skip, but
-	// CI must never skip this test silently.
-	_, err := os.Stat(lintBinary)
-	if err != nil {
-		if os.Getenv("CI") != "" {
-			t.Fatalf("lint binary missing in CI: %v", err)
-		}
-
-		t.Skip("run 'make tools' first")
-	}
-
-	cmd := exec.CommandContext(t.Context(), lintBinary, "run",
+	// make test builds the lint binary first.
+	//nolint:gosec // The binary is the fixed path of the lint build.
+	cmd := exec.CommandContext(t.Context(), requireBinary(t, lintBinary), "run",
 		"--config", "../../.golangci.yml",
 		"--issues-exit-code", "0",
 		"--output.json.path", "stdout",
