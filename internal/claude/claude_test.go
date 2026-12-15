@@ -164,6 +164,33 @@ func TestEmptyAddDirsGiveNoKey(t *testing.T) {
 	}
 }
 
+// TestAddDirsKeepOrderAndRepeats checks that additionalDirectories holds
+// the add_dirs folders as the persona gives them: not sorted, and with
+// repeats kept.
+func TestAddDirsKeepOrderAndRepeats(t *testing.T) {
+	t.Parallel()
+	m := full()
+	m.Persona[keyDirs] = []any{"/b", "/a", "/b"}
+	out, err := claude.Map(m, claude.Paths{SessionDir: sessionDir, MemberDir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s map[string]json.RawMessage
+	err = json.Unmarshal(out.Settings, &s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var perms map[string]any
+	err = json.Unmarshal(s["permissions"], &perms)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok := perms["additionalDirectories"].([]any)
+	if want := []any{"/b", "/a", "/b"}; !ok || !slices.Equal(got, want) {
+		t.Errorf("additionalDirectories = %v, want %v", got, want)
+	}
+}
+
 // isolationSettings is the part of each settings.json that turns off auto
 // memory and the Claude Code built-in plugins.
 const isolationSettings = `  "autoMemoryEnabled": false,

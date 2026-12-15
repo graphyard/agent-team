@@ -28,7 +28,7 @@ If you are not the lead, do these steps:
 The lead writes the briefs and `log.md`, and has no brief.
 
 No member writes a `CLAUDE.md` or `CLAUDE.local.md` in the work
-folder outside `worktrees/`. Such a file can load into the other members.
+folder outside `worktrees/`.
 A `CLAUDE.md` of a repository in a worktree is part of the code.
 
 When the operating rules say "the task folder" (rules 2 and 9), they mean

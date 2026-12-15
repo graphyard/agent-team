@@ -24,9 +24,10 @@ with a throwaway config folder, on 2026-12-13 and 2026-12-14:
 - F4. Neither loads the `.claude/settings.json` or
   `.claude/settings.local.json` of the folder (a deny rule and an `env`
   there had no effect).
-- F5. `--add-dir` with `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`
-  loads the `CLAUDE.md` of the folder, and loads the skills, commands and
-  agents of its `.claude/`. `additionalDirectories` loads none of them,
+- F5. `--add-dir` loads the skills, commands and agents of the `.claude/`
+  of the folder (probed without the variable), and with
+  `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` its `CLAUDE.md`.
+  `additionalDirectories` loads none of them; its `CLAUDE.md` does not load
   also with the variable.
 - F6. Claude Code does not load a `CLAUDE.md` of a folder below the system
   temporary folder. Probes of `CLAUDE.md` must run outside `/tmp`.
@@ -35,7 +36,7 @@ with a throwaway config folder, on 2026-12-13 and 2026-12-14:
 
 - A1. A member with `add_dirs` gets `permissions.additionalDirectories`
   with the same folders, in order, in `settings.json`. Test: `claude`
-  package, settings golden and a unit test.
+  package, settings golden and `TestAddDirsKeepOrderAndRepeats`.
 - A2. The launch command has no `--add-dir`. Test: `claude` package.
 - A3. A member without `add_dirs` has no `additionalDirectories` key.
   Test: `claude` package.

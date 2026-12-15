@@ -2,8 +2,11 @@
 
 - Status: Accepted
 - Date: 2026-12-14
-- Amends: [ADR 0010](0010-team-workflow.md) (the `--add-dir` of the work
-  root, `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD` and the work root in
+- Amends: [ADR 0001](0001-claude-isolation-for-team-members.md) (the
+  launch environment: the `CLAUDE.md` files of added folders),
+  [ADR 0002](0002-core-tools.md) (the reserved env variables),
+  [ADR 0010](0010-team-workflow.md) (the `--add-dir` of the work root,
+  `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD` and the work root in
   `trust_paths`)
 
 ## Decision
@@ -36,9 +39,10 @@ folder, on 2026-12-13 and 2026-12-14:
 - Neither loads the `.claude/settings.json` or
   `.claude/settings.local.json` of the folder.
 - `--add-dir` loads the skills, commands and agents of the `.claude/`
-  folder of `<dir>`, and with `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`
-  its `CLAUDE.md`. `additionalDirectories` loads none of them, also with
-  the variable.
+  folder of `<dir>` (probed without the variable), and with
+  `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` its `CLAUDE.md`.
+  `additionalDirectories` loads none of them. Its `CLAUDE.md` does not load
+  also with the variable.
 - Claude Code does not load a `CLAUDE.md` of a folder below the system
   temporary folder. A probe of `CLAUDE.md` must run outside `/tmp`.
 
