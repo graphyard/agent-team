@@ -128,9 +128,17 @@ Checked live on 2026-12-13 with Claude Code 2.1.346 and git 2.53.0, with
   `--no-pager` before the command. Claude Code matches the rule after it
   splits the shell words. The plain commands still run with no question.
   git refuses an abbreviation, such as `--outp=<file>`, and writes no file.
-  The rule also refuses a git command that has `--output` only in the text
-  of an argument (seen live on 2026-12-15,
-  [backlog](80-development/40-backlog.md)).
+- The same deny rule also refuses some git commands that have the text
+  `--output` only inside an argument. Probed live on 2026-12-15 with Claude
+  Code 2.1.346, in members of this project:
+
+  - `git log --oneline -1 --grep=--output` runs;
+  - `git log --oneline -1 --grep='x --output'` is refused;
+  - `git grep -n -F 'Bash(git * --output*)'` is refused.
+
+  In both refused commands, a space comes before `--output` inside the
+  quotes. Other forms were not probed
+  ([backlog](80-development/40-backlog.md)).
 - An `Edit(//<absolute path>)` deny rule refuses exactly the named file or
   folder also when the path has parentheses or braces, such as
   `proj (old)` or `proj {a,b}`.
