@@ -59,11 +59,11 @@ A rule that only one repository uses belongs in that repository, which is what
 [General core](../20-config-generator.md#78-general-core) asks of each other
 text of one project.
 
-A received message shows its sender as a `uds:` address, and a member that
-copies it gets a refusal that does not say why
-([facts](../35-member-messages.md#4-facts-from-claude-code)). The member has
-its session names in its section Hand-offs, so a sentence there and a clear
-reason are enough.
+A received message shows its sender as a `uds:` address. In the second
+dogfood run, a member replied to that address, and the refusal did not say
+why ([facts](../35-member-messages.md#4-facts-from-claude-code)). The member
+has its session names in its section Hand-offs, so a sentence there and a
+clear reason are enough.
 
 ## Related
 
