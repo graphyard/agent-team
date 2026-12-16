@@ -1,6 +1,6 @@
 # ADR 0003: Tool sources
 
-- Status: Accepted; amended by [ADR 0006](0006-tool-source-follow-ups.md) (when `update` writes the lock file, the output of `lock`)
+- Status: Accepted; amended by [ADR 0006](0006-tool-source-follow-ups.md) (when `update` writes the lock file, the output of `lock`), [ADR 0032](0032-codegraph-commands-of-members.md) (which codegraph the members run, and its variables)
 - Date: 2026-12-10
 - Amends: [ADR 0002](0002-core-tools.md) (plugin copies, updates, the
   codegraph command)

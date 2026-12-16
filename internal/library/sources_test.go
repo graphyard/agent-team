@@ -18,6 +18,7 @@ import (
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/schema"
 	"github.com/graphyard/agent-team/internal/sources"
+	"github.com/graphyard/agent-team/internal/testutil"
 )
 
 func TestSourcesOnlyInCore(t *testing.T) {
@@ -201,11 +202,13 @@ func TestCoreSources(t *testing.T) {
 		{"plain-english plugin", srcPlainEnglish, "claude:\n  plugins: [source:plain-english]\n"},
 		{"tokeneconomizer plugin", srcTE, "claude:\n  plugins: [source:tokeneconomizer]\n"},
 		{"codegraph command", srcCodegraph, "    command: \"{{source.codegraph}}/bin/codegraph\"\n"},
-		{"codegraph env", srcCodegraph, "env:\n  CODEGRAPH_NO_UPDATE_CHECK: \"1\"\n"},
+		{"codegraph env", srcCodegraph, "env:\n  CODEGRAPH_NO_UPDATE_CHECK: \"1\"\n  CODEGRAPH_TELEMETRY: \"0\"\n"},
 	}
+	compared := testutil.CountCases(t, 4)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			data, err := fs.ReadFile(corelib.FS, "capabilities/"+tt.file+".yaml")
 			if err != nil || !strings.Contains(string(data), tt.want) {
 				t.Errorf("capabilities/%s.yaml: %v; want it to hold\n%s\ngot\n%s", tt.file, err, tt.want, data)

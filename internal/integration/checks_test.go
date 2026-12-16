@@ -19,6 +19,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/graphyard/agent-team/internal/testutil"
 )
 
 const (
@@ -192,15 +194,20 @@ func checkMCP(loaded []mcpServer, want []string) error {
 // checkCodegraphFromCache returns an error that matches errCodegraph unless
 // command is the program of an unpacked codegraph release in the cache
 // folder cache, <cache>/releases/codegraph/<version>-<os>-<arch>/bin/codegraph,
-// and env sets CODEGRAPH_NO_UPDATE_CHECK to "1".
+// and env sets CODEGRAPH_NO_UPDATE_CHECK to "1" and CODEGRAPH_TELEMETRY to
+// "0".
 func checkCodegraphFromCache(command string, env map[string]string, cache string) error {
 	rel, err := filepath.Rel(filepath.Join(cache, "releases", codegraph), command)
 	parts := strings.Split(filepath.ToSlash(rel), "/")
 	if err != nil || len(parts) != 3 || parts[0] == ".." || parts[1] != "bin" || parts[2] != codegraph {
 		return fmt.Errorf("%w: command %s is not in %s", errCodegraph, command, cache)
 	}
-	if env["CODEGRAPH_NO_UPDATE_CHECK"] != "1" {
-		return fmt.Errorf("%w: CODEGRAPH_NO_UPDATE_CHECK is %q, want 1", errCodegraph, env["CODEGRAPH_NO_UPDATE_CHECK"])
+	for _, v := range []struct{ name, want string }{
+		{"CODEGRAPH_NO_UPDATE_CHECK", "1"}, {"CODEGRAPH_TELEMETRY", "0"},
+	} {
+		if got := env[v.name]; got != v.want {
+			return fmt.Errorf("%w: %s is %q, want %s", errCodegraph, v.name, got, v.want)
+		}
 	}
 	return nil
 }
@@ -569,21 +576,29 @@ func TestCheckMCP(t *testing.T) {
 func TestCheckCodegraphFromCache(t *testing.T) {
 	t.Parallel()
 	const cache = "/c"
-	good := map[string]string{"CODEGRAPH_NO_UPDATE_CHECK": "1"}
+	const own = "/c/releases/codegraph/v1.6.7-linux-amd64/bin/codegraph"
+	env := func(noUpdateCheck, telemetry string) map[string]string {
+		return map[string]string{"CODEGRAPH_NO_UPDATE_CHECK": noUpdateCheck, "CODEGRAPH_TELEMETRY": telemetry}
+	}
+	good := env("1", "0")
 	cases := []struct {
 		name, command string
 		env           map[string]string
 		ok            bool
 	}{
-		{"cache", "/c/releases/codegraph/v1.6.7-linux-amd64/bin/codegraph", good, true},
+		{"cache", own, good, true},
 		{"path", codegraph, good, false},
 		{"other cache", "/d/releases/codegraph/v1.6.7-linux-amd64/bin/codegraph", good, false},
 		{"other program", "/c/releases/codegraph/v1.6.7-linux-amd64/bin/node", good, false},
-		{"no update check missing", "/c/releases/codegraph/v1.6.7-linux-amd64/bin/codegraph", nil, false},
+		{"no update check missing", own, env("", "0"), false},
+		{"telemetry missing", own, env("1", ""), false},
+		{"telemetry on", own, env("1", "1"), false},
 	}
+	compared := testutil.CountCases(t, 7)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			err := checkCodegraphFromCache(c.command, c.env, cache)
 			if c.ok != (err == nil) || (err != nil && !errors.Is(err, errCodegraph)) {
 				t.Errorf("checkCodegraphFromCache = %v, want ok %v", err, c.ok)

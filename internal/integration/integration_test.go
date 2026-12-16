@@ -567,10 +567,10 @@ func tokenEconomizerHome(t *testing.T) string {
 // exactly the persona's and the core tools', by name and path, its MCP
 // servers are exactly those of its capabilities, it has no auto memory and
 // no skill of the user, and its codegraph server runs from the cache with
-// no update check. The plain-english and tokeneconomizer plugins and the
-// codegraph server of the core hide a leak of the user's own copies by name,
-// so the test needs a canary: another plugin or a skill of the user, which no
-// core tool hides.
+// no update check and no usage data. The plain-english and tokeneconomizer
+// plugins and the codegraph server of the core hide a leak of the user's own
+// copies by name, so the test needs a canary: another plugin or a skill of
+// the user, which no core tool hides.
 func TestClaudeIsolation(t *testing.T) {
 	t.Parallel()
 	workdir := requireTools(t, "claude")

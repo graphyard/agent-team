@@ -102,6 +102,7 @@
         "env": {
           "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
           "CODEGRAPH_NO_UPDATE_CHECK": "1",
+          "CODEGRAPH_TELEMETRY": "0",
           "DISABLE_AUTOUPDATER": "1",
           "GIT_CONFIG_COUNT": "1",
           "GIT_CONFIG_KEY_0": "safe.bareRepository",
@@ -201,7 +202,7 @@
           "library": "core",
           "path": "capabilities/codegraph.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:dd8a0e06b9e6eddb32acfb38f691347a6a3fbe7aa8cae5fcf490f3f8e94ad5f9"
+          "content_hash": "sha256:c92c1afe14141436a06cdd9ae779150ee63adbab2162c86b54efc5ba69f58040"
         }
       ],
       "outputs": {
@@ -302,6 +303,7 @@
         "env": {
           "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
           "CODEGRAPH_NO_UPDATE_CHECK": "1",
+          "CODEGRAPH_TELEMETRY": "0",
           "DISABLE_AUTOUPDATER": "1",
           "GIT_CONFIG_COUNT": "1",
           "GIT_CONFIG_KEY_0": "safe.bareRepository",
@@ -403,7 +405,7 @@
           "library": "core",
           "path": "capabilities/codegraph.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:dd8a0e06b9e6eddb32acfb38f691347a6a3fbe7aa8cae5fcf490f3f8e94ad5f9"
+          "content_hash": "sha256:c92c1afe14141436a06cdd9ae779150ee63adbab2162c86b54efc5ba69f58040"
         }
       ],
       "outputs": {
@@ -501,6 +503,7 @@
         "env": {
           "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
           "CODEGRAPH_NO_UPDATE_CHECK": "1",
+          "CODEGRAPH_TELEMETRY": "0",
           "DISABLE_AUTOUPDATER": "1",
           "GIT_CONFIG_COUNT": "1",
           "GIT_CONFIG_KEY_0": "safe.bareRepository",
@@ -610,7 +613,7 @@
           "library": "core",
           "path": "capabilities/codegraph.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:dd8a0e06b9e6eddb32acfb38f691347a6a3fbe7aa8cae5fcf490f3f8e94ad5f9"
+          "content_hash": "sha256:c92c1afe14141436a06cdd9ae779150ee63adbab2162c86b54efc5ba69f58040"
         }
       ],
       "outputs": {

@@ -199,6 +199,7 @@ mcp_servers:
     always_load: true
 env:
   CODEGRAPH_NO_UPDATE_CHECK: "1"
+  CODEGRAPH_TELEMETRY: "0"
 tools:
   allow: [mcp__codegraph__codegraph_explore]
 ```
@@ -214,7 +215,9 @@ tools:
 - `CODEGRAPH_NO_UPDATE_CHECK=1` stops codegraph from asking GitHub for a
   newer release and from telling the agent to run `codegraph upgrade`.
   The `env` of a core tool wins over the persona `env` (section 7.7 of the
-  generator design), so a persona cannot turn the check back on.
+  generator design), so a persona cannot turn the check back on. The other
+  codegraph variable is in
+  [section 7.7](20-config-generator.md#77-core-tools).
 - `library/plugins/` and `library/plugins/SOURCES.md` go away. The patch
   files are in `library/patches/<source>/`.
 
@@ -373,8 +376,11 @@ repository does not change (section 12).
 
 - The codegraph release bundle holds its own Node runtime: about 300 MB
   unpacked, once for each version in the cache.
-- Members run `{{source.codegraph}}/bin/codegraph` from the cache. The
-  `codegraph` of the user, and `~/.codegraph/versions/`, stay as they are.
+- The MCP server of each member runs `{{source.codegraph}}/bin/codegraph`
+  from the cache. The `codegraph` of the user, and `~/.codegraph/versions/`,
+  stay as they are. The commands that members run themselves are in
+  [section 7.7](20-config-generator.md#77-core-tools) of the generator
+  design.
 - codegraph keeps shared state in `~/.codegraph/` (the daemon registry,
   telemetry consent, the update check), and the index of the repository in
   `.codegraph/`. The user's own codegraph and the one of agent-team use the

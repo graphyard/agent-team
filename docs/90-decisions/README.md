@@ -12,7 +12,7 @@ The decisions made before the first ADR are in the decision table of the [config
 |---|---|---|---|
 | 0001 | Claude isolation for team members | [ADR 0001](0001-claude-isolation-for-team-members.md) | Accepted; amended by [ADR 0002](0002-core-tools.md), [ADR 0010](0010-team-workflow.md), [ADR 0014](0014-member-messages.md), [ADR 0016](0016-extra-folders-in-settings.md) |
 | 0002 | Core tools | [ADR 0002](0002-core-tools.md) | Accepted; amended by [ADR 0003](0003-tool-sources.md), [ADR 0008](0008-provider-neutral-base-persona.md), [ADR 0010](0010-team-workflow.md), [ADR 0011](0011-generated-gitignore.md), [ADR 0014](0014-member-messages.md), [ADR 0016](0016-extra-folders-in-settings.md) |
-| 0003 | Tool sources | [ADR 0003](0003-tool-sources.md) | Accepted; amended by [ADR 0006](0006-tool-source-follow-ups.md) |
+| 0003 | Tool sources | [ADR 0003](0003-tool-sources.md) | Accepted; amended by [ADR 0006](0006-tool-source-follow-ups.md), [ADR 0032](0032-codegraph-commands-of-members.md) |
 | 0004 | Inline prompts | [ADR 0004](0004-inline-prompts.md) | Accepted; amended by [ADR 0005](0005-inline-prompt-follow-ups.md), [ADR 0014](0014-member-messages.md) |
 | 0005 | Inline prompt follow-ups | [ADR 0005](0005-inline-prompt-follow-ups.md) | Accepted |
 | 0006 | Tool source follow-ups | [ADR 0006](0006-tool-source-follow-ups.md) | Accepted |
@@ -30,3 +30,4 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0019 | The core library is general | [ADR 0019](0019-general-core.md) | Accepted; amended by [ADR 0020](0020-replies-and-general-core.md), [ADR 0031](0031-lesson-files-for-process-feedback.md) |
 | 0020 | Replies by session name, and the General core checks | [ADR 0020](0020-replies-and-general-core.md) | Accepted |
 | 0031 | Lesson files for process feedback | [ADR 0031](0031-lesson-files-for-process-feedback.md) | Accepted |
+| 0032 | The codegraph of the commands of members | [ADR 0032](0032-codegraph-commands-of-members.md) | Accepted |
