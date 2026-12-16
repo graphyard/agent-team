@@ -1042,10 +1042,12 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 Without `--team`, a command uses `default_team` from `project.yaml`, or
 else `core:teams/default`.
 
-Cache: `~/.cache/agent-team/libs/<host>/<owner>/<repo>/<commit>/`. A commit
-already in the cache needs no network access. The folders of tool sources
-are in [tool sources](25-tool-sources.md#8-fetching-and-preparing). Builds
-never fetch a ref that is not in the lock file. Run `update` to move a
+Cache: `<user cache>/agent-team/libs/<host>/<owner>/<repo>/<commit>/`.
+`<user cache>` is `$XDG_CACHE_HOME`, or `~/.cache` when it is not set, on
+Linux, and `~/Library/Caches` on macOS. A commit already in the cache needs
+no network access. The folders of tool sources are in
+[tool sources](25-tool-sources.md#8-fetching-and-preparing). Builds never
+fetch a ref that is not in the lock file. Run `update` to move a
 locked library, or `lock` after changing `project.yaml`.
 
 Git runs without the `GIT_` variables of the caller that select a
