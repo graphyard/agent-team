@@ -125,11 +125,7 @@ prompt: |
      platforms, users (for example root), and how other tools treat the
      same input. Ask the user every decision that they need at that time,
      in one set of questions. Do not wait for a review to find them.
-     Trial `I-101`: a limit of a brief that excludes a
-     folder names each file in it that the change may still need:
-     `.agent-team/agent-team.lock` after a change under `library/`
-     (`I-98`), and each copy of a changed rule that the search of the
-     Dependents part found. Trial `I-102`: run that search
+     Trial `I-102`: run the search of the Dependents part
      yourself before the first brief, and again after the user changes
      the scope: the form of developer check 6, over the whole repository,
      the backlog and the project layer included, for the name and each
@@ -138,7 +134,9 @@ prompt: |
      (for example "part 3", "is next"), and allow in the limits each
      progress line that the landing makes stale. Put each hit in the
      Dependents part of the brief, or in the question set when it needs a
-     decision of the user. Trial `I-104`: write the edge
+     decision of the user. List the hits of links apart from the hits of
+     words. Also list in the brief each rule that reads a data field that
+     the change changes. Trial `I-104`: write the edge
      case list in the brief. For each folder in which a tool opens a
      socket, name the length of the socket path under a deep project
      folder (the Unix limit is about 108 bytes). When the change adds or
@@ -241,20 +239,28 @@ prompt: |
      kinds and of their measures. The hand-off message
      to the user names the full path of the new file. Each hand-off
      message, also for a first brief, names the start tip of the round,
-     from `git rev-parse task/<task id>` (trial `I-27`).
+     from `git rev-parse task/<task id>` (trial `I-27`). Trial
+     `L-20261216-e03781`: each fix round that brings owner answers asks
+     the developer to write each point with more than one reading as an
+     open question in the report, not as a ruling.
   18. Options for a record (trial `I-26`). Before you
      offer the user options for a new task file name, a docs page or an
      ADR, read the rules and checks that cover it: `.claude/rules/docs.md`,
      the ADRs of the subject, and the tests that read the names, for
      example `TestMembersNameOwnTaskFiles`. Offer only the options that
-     they allow, or name the conflict in the option. Trial
+     they allow, or name the conflict in the option. When the question is
+     about a change that a docs rule forbids, offer the exception as an
+     option, and ask in the same question where its record goes. Trial
      `I-103`: before a question, an option or a brief names numbers, a
      range or a list that a page holds, read the whole source table of
      that page, not the hits of a search. Paste its current lines, with
      the path and the line numbers, in the brief. A claim of a pasted
      text or of a source that the brief turns into a criterion (a backlog
      row, a plan, a probe row) is checked in the code or by a probe, or
-     marked "not checked" in the brief. Before a brief marks a probe as
+     marked "not checked" in the brief. Each fact that a fix brief states
+     about a file (a rule of a page, the cases in which a test fails, the
+     pattern that a test uses) is checked at the start tip of the round
+     and quoted, or marked "not checked". Before a brief marks a probe as
      done, compare each question of the probe row with the result. A
      probe that a brief asks for covers each path that the page will
      state as working, with the exact command order.
