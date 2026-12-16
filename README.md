@@ -9,11 +9,39 @@ the only provider today.
 
 The design is in [docs/20-config-generator.md](docs/20-config-generator.md).
 
+## Prerequisites
+
+- Go 1.27.
+- git 2.38 or later. The launch script of each member sets
+  `safe.bareRepository=explicit`, which older git ignores.
+- `hc`, the command of herdr v2.
+- `claude`, the Claude Code command, on `PATH`. Each member needs it.
+- `jq`. The steps that start and stop a team use it.
+- `python3`. The core tools need it.
+- bash. The steps run in bash 3.2 or later.
+
 ## Install
 
+Clone the repository, then install from the clone:
+
 ```bash
+git clone https://github.com/graphyard/agent-team.git
+cd agent-team
 go install ./cmd/agent-team
 ```
+
+Without a clone, you can install by the module path:
+
+```bash
+go install github.com/graphyard/agent-team/cmd/agent-team@latest
+```
+
+This form works only when the repository is public. Today the repository is
+private and has no tags.
+
+`go install` puts the binary in `$GOBIN`. If `GOBIN` is not set, it puts the
+binary in the `bin` folder of `go env GOPATH`. Make sure that this folder is
+on your `PATH`.
 
 ## Commands
 
@@ -31,27 +59,59 @@ Run the commands from inside the project, or from a folder below it.
 
 Libraries are cached in `~/.cache/agent-team/libs/`. A commit that is in the
 cache needs no network access. A build never fetches a ref that is not in the
-lock file. Run `update` to move a locked library, or `lock` after you change
-`project.yaml`.
+lock file. Run `update` to move a locked library.
 
 `build` also prepares the tool sources of the lock in the same cache:
 `sources/` holds the prepared copies, `releases/` the unpacked release
-archives, and `downloads/` the downloaded archives. The first build
-downloads codegraph, so it needs network access.
+archives, and `downloads/` the downloaded archives. The first `lock`
+or `build` on a computer downloads codegraph, so it needs network access.
 
 ## Run a team under herdr
 
 agent-team does not start the team. Start it with `hc`, the herdr v2
 command. Each team runs in its own herdr core, so it does not touch your
-default core or your herdr config.
+default core or your herdr config. Run these steps in bash, from the root of
+the project.
 
-1. Build the session and keep its path:
+1. Set up the project. It needs a `.agent-team/project.yaml`. The smallest
+   file is one line, and the core library needs no entry in it:
+
+   ```yaml
+   {}
+   ```
+
+   An empty file fails. Then run `agent-team lock` in the project. It writes
+   `.agent-team/agent-team.lock` and needs network access the first time.
+   Run it again in these cases:
+
+   - you changed the libraries or the `sources` pins in `project.yaml`;
+   - a command fails and says to run it, for example with `core changed`
+     after an upgrade of agent-team.
+
+   The members search code with codegraph, which comes from the cache. It
+   needs a `.codegraph/` index in the project (`codegraph init`).
+
+   The members of a team share a work folder outside the repository,
+   `<data home>/agent-team/work/<home id>/<team name>/`. `<data home>` is
+   `$XDG_DATA_HOME`, or `~/.local/share` when it is not set, as the build
+   sees it. `<home id>` is the name of the project folder and a short hash of
+   its path. The work folder holds one folder for each task, with the briefs,
+   reports, reviews, log and git worktrees of the task
+   ([Team workflow](docs/30-team-workflow.md#5-the-work-folder)). The lead
+   removes a task folder when the task ends. A project layer can also keep an
+   archive of finished tasks in `archive/` of the work folder, as the project
+   layer of this repository does.
+
+2. Build the session and keep its path:
 
    ```bash
    dir=$(agent-team build --team core:teams/default)
    ```
 
-2. Define a shell function that runs `hc` against a private core and the
+   A project layer can patch a core team, for example to add members.
+   `--team core:teams/default` takes these patches too.
+
+3. Define a shell function that runs `hc` against a private core and the
    herdr config of the session. Use a new `HC_SESSION` value for each team
    that runs at the same time:
 
@@ -67,24 +127,43 @@ default core or your herdr config.
    Do not export these variables in your shell: `git` and `gh` then read the
    wrong config. Plain `hc` keeps using your default core.
 
-3. Start the core, then start each member with its arguments from
+4. Start the core, then start each member with its arguments from
    `herdr/members.json`:
 
    ```bash
    team server start
    while read -r args; do
-     mapfile -t a < <(jq -r '.[]' <<<"$args")
+     a=()
+     while IFS= read -r arg; do
+       a+=("$arg")
+     done < <(jq -r '.[]' <<<"$args")
      team run --bg "${a[@]}"
    done < <(jq -c '.members[].args' "$dir/herdr/members.json")
    ```
 
-4. The first time, each member asks whether you trust the project folder,
-   and waits until you answer. Claude Code saves your answer. The team work
-   folder asks nothing: the build gives it in the member's settings
+5. The first time, each member asks whether you trust the project folder,
+   and waits until you answer. `team get <member>` then shows the status
+   `blocked` with the message `trust this folder`. The prompt selects
+   `No, exit` first, and that answer ends the member. Accept the prompt
+   before you `send` to the member: a `send` into a prompt presses keys
+   there. Attach to the member and select `Yes, I trust this folder`, or send
+   the keys. Read the screen first, because the keys answer the dialog that
+   is open:
+
+   ```bash
+   team read lead
+   team keys lead down     # move to "Yes, I trust this folder"
+   team keys lead enter    # confirm
+   ```
+
+   Claude Code saves your answer for the project folder, once for each path,
+   in your Claude config. So use a project path that stays. A scratch clone,
+   or a clone in `/tmp`, asks again for each new path and leaves an entry in
+   your trust list. The team work folder asks nothing: the build gives it in
+   the member's settings
    ([ADR 0016](docs/90-decisions/0016-extra-folders-in-settings.md)).
-   Attach to each member that waits and accept the prompt before you
-   `send` to it: a `send` into a prompt presses keys there. Then watch or
-   talk to a member:
+
+   Then watch or talk to a member:
 
    ```bash
    team ls
@@ -118,10 +197,26 @@ default core or your herdr config.
    `.agent-team/personas/claude.yaml` with the two lines
    `patches: core:personas/claude` and `permission_mode: auto`.
 
+   A member that asks waits until you answer. Answer in its pane, after
+   `team attach <member>`, or in the [herdr app](#watch-the-team-in-the-herdr-app).
+   For a shell command, the dialog has these options:
+
+   1. `Yes`
+   2. `Yes, and always allow access to <folder> from this project`
+   3. `Yes, and switch to auto mode`
+   4. `No`
+
+   Option 2 saves a rule for the project, so each member of the project gets
+   it, not only the member that asked. Option 3 moves that member to the
+   `auto` mode.
+
    Members do not load your user `CLAUDE.md`. Put rules that the team must
    follow in the project `CLAUDE.md`.
 
-5. Stop the team. Run `team server stop` last, because `team get` and
+6. Stop the team. If a herdr app window of the team is open, close it
+   first. An open window starts the core again after `server stop`, with the
+   config that it opened with, and a later `server start` attaches to that
+   stale core. Run `team server stop` last, because `team get` and
    `team server status` start a stopped core again.
 
    ```bash
@@ -131,11 +226,54 @@ default core or your herdr config.
    team server stop
    ```
 
-Each member needs `claude` on `PATH`. The core tools also need `python3`.
-Use git 2.38 or later: the launch script sets `safe.bareRepository=explicit`,
-which older git ignores.
-codegraph comes from the cache, and it needs a `.codegraph/` index in the
-project (`codegraph init`).
+   To check that the core is down, look for its process, and do not use
+   `hc`. On Linux, the core is a process `herdr-core serve`, and its
+   environment holds its `HC_SESSION`. This command prints a line for each
+   core of the team that still runs, and prints nothing when the core is
+   down:
+
+   ```bash
+   for pid in $(pgrep -f 'herdr-core serve'); do
+     grep -qzx 'HC_SESSION=agent-team-default' "/proc/$pid/environ" &&
+       echo "still up: $pid"
+   done
+   ```
+
+### Watch the team in the herdr app
+
+The herdr app shows the team when it runs with the `HC_SESSION` and the XDG
+folders of the team. Define a second function, with its own `HERDR_APP_HOME`,
+and start the app:
+
+```bash
+app() {
+  HC_SESSION=agent-team-default \
+  XDG_CONFIG_HOME="$dir/herdr/config" \
+  XDG_STATE_HOME="$dir/herdr/state" \
+  HERDR_APP_HOME="$dir/herdr/app" \
+  herdr-app "$@"
+}
+mkdir -p "$dir/herdr/app"
+app &
+```
+
+The window shows a member only when the member has the label
+`herdr.space=<space id>`. Make a space on the project folder, then label each
+member:
+
+```bash
+space=$(app do space.new --name agent-team --folder "$PWD" | jq -r .space)
+while read -r name; do
+  team label "$name" "herdr.space=$space"
+done < <(jq -r '.members[].name' "$dir/herdr/members.json")
+```
+
+To label a member at its start, add `--label "herdr.space=$space"` to
+`team run`. `team get <member>` shows the label, and `team ls` does not. The
+new space also opens a shell terminal.
+
+`app do space.close --id "$space" --confirmed true` closes the space and ends
+its terminals. Do not close a space that has members in it.
 
 ## Project layout
 
