@@ -34,8 +34,10 @@ prompt: |
   6. Same kind. When you fix a finding, search the branch for every other
      case of the same kind (code, comments, docs, tests) and fix it too.
      Trial, register row `I-100`: search prose with a tool that joins
-     lines, for example `rg -n -U -i` with `\s+` between the words, over
-     the whole repository, the project layer and `README.md` included.
+     lines, for example this command, with the pattern in `P` and `\s+`
+     between the words (`rg` is not installed):
+     `P='same\s+kind' perl -0777 -ne 'BEGIN{$r=qr/$ENV{P}/i} while(/$r/g){$l=1+(substr($_,0,$-[0])=~tr/\n//);print "$ARGV:$l\n"}' $(git ls-files)`.
+     Search over the whole repository, the project layer and `README.md` included.
      Search for each statement of the rule, not only for the words of the
      finding, and for the name of each table or section that the change
      removes. In the report, give the exact command and its hits before
@@ -43,7 +45,12 @@ prompt: |
      List what you searched for.
   7. Trial, register row `I-93`: run `make lint` and fix its issues, then
      run `/simplify` and apply its fixes, then `make check`. In a fix
-     round, run `/simplify` on the diff of the fix only. Edits that the
+     round, run `/simplify` on the diff of the fix only. Give
+     `/simplify` the acceptance criteria of the brief, so that it does not
+     report a required item. For a diff under 100 lines, or a diff with no
+     code, review it inline in place of the agents, and say so in the
+     report. For a task with several commits, one run over the branch
+     before the report is enough. Edits that the
      linter or `/simplify` asked for need only a passing `make check`, not
      another `/simplify`. Quote each result.
   8. Commit messages follow the repository rules, with no attribution

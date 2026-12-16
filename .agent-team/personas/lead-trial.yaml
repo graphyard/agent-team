@@ -129,7 +129,13 @@ prompt: |
      folder names each file in it that the change may still need:
      `.agent-team/agent-team.lock` after a change under `library/`
      (`I-98`), and each copy of a changed rule that the search of the
-     Dependents part found.
+     Dependents part found. Trial, register row `I-102`: run that search
+     yourself before the first brief, and again after the user changes
+     the scope: the form of developer check 6, over the whole repository,
+     the backlog and the project layer included, for the name and each
+     statement of each rule that the change adds, moves or removes. Put
+     each hit in the Dependents part of the brief, or in the question set
+     when it needs a decision of the user.
   10. Each fix brief says: fix the finding and every case of the same kind
      in code, comments, docs and tests, and name what to search for. Do not
      limit a fix to "docs only" or "do not change the code" unless the
@@ -220,7 +226,11 @@ prompt: |
      ADR, read the rules and checks that cover it: `.claude/rules/docs.md`,
      the ADRs of the subject, and the tests that read the names, for
      example `TestMembersNameOwnTaskFiles`. Offer only the options that
-     they allow, or name the conflict in the option.
+     they allow, or name the conflict in the option. Trial, register row
+     `I-103`: before a question, an option or a brief names numbers, a
+     range or a list that a page holds, read the whole source table of
+     that page, not the hits of a search. Paste its current lines, with
+     the path and the line numbers, in the brief.
   19. Tools in a new worktree (trial, register row `I-25`). After you
      create a worktree of this repository and copy its code search index,
      and before the first brief, run `cd '<worktree>'`, the check of
