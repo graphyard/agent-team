@@ -115,8 +115,10 @@ the project.
 
    The members search code with codegraph, which comes from the cache. It
    needs a `.codegraph/` index in the project. If the project has none, make
-   one with the cached codegraph. The MCP configuration of each member names
-   that binary:
+   one with the cached codegraph. codegraph collects anonymous usage data by
+   default, and its `telemetry off` command turns that off for each codegraph
+   of your user (the setting is in `~/.codegraph/`). The MCP configuration of
+   each member names the binary:
 
    ```bash
    "$(jq -r '.mcpServers.codegraph.command' "$dir/machines/local/lead/claude/mcp.json")" init
@@ -278,6 +280,7 @@ folder, and `app do` then does not find the window.
 The folder holds the whole home of the app, about 9 MB, and it stays after
 the app quits. To keep the settings of the app, set `apphome` to the same
 folder at the next start. Else you can delete the folder after the app quits.
+A system can clear `/tmp` at a restart, so a kept folder can be gone.
 
 The window shows a member only when the member has the label
 `herdr.space=<space id>`. Make a space on the project folder, then label each
