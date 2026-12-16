@@ -36,7 +36,14 @@ one home of the design that follows.
   hand-off files of earlier runs and the run record template. The measures
   of a task go in the report of the process steward.
 - **A process note names its lesson:** `I-94` helped, `I-94` broken, or
-  `new`.
+  `new`. A `broken` tag may carry the number of breaks, as in
+  `I-94` broken 3, and with no number it means 1, so `broken` counts breaks
+  (owner decision, 2026-12-16).
+- **A counted run is a task that used the lesson**, also when no member wrote
+  a note about it. The steward checks each `trial` lesson against the
+  archive, and writes the check in its report. A run that did not use the
+  lesson adds a "not used" `Recent` line and changes no number of the tally
+  (owner decision, 2026-12-16).
 - **Checks.** Go tests in `internal/resolve` check the format of each lesson
   file and that no prompt of the project names a lesson that is retired or
   unknown. No product code, command or dependency is added.
