@@ -80,8 +80,9 @@ Goals:
 
 Non-goals:
 
-- Parallel developers (backlog row "Parallel developers on vertical
-  slices", R29). One task runs at a time, and its members work in order.
+- [Parallel developers](45-parallel-developers.md) (backlog row "Parallel
+  developers on vertical slices", R29). One task runs at a time, and its
+  members work in order.
 - Two teams in one project at the same time. The start refuses it.
 - A hard security boundary between the members. herdr has no access
   control ([baseline](10-research/10-herdr-baseline.md), section 4). The
@@ -726,7 +727,9 @@ member by its session name, and the check of the text that agent-team
 writes into a prompt (done:
 [ADR 0020](90-decisions/0020-replies-and-general-core.md)); part 3, the
 starting instructions of the README and the docs of the split-development
-decisions. Part 3 is next, and it comes before the templates task. The templates task runs with one
+decisions (done: the starting instructions of the [README](../README.md) and
+[Parallel developers](45-parallel-developers.md)). The docs run comes before
+the templates task. The templates task runs with one
 developer. It no longer carries the parallel-developer trial, which stays after the orchestrator
 (S3, section 9.1). Its scope grew by three parts: the brief field
 "Dependents", protocols between members, and the merged prompts before
