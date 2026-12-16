@@ -93,32 +93,12 @@ Outside the run, the owner decided:
 
 ## Open queue, in the owner's order
 
-1. Improve step (R34) of this run. Inputs: the archive, the candidates in
-   `~/git/graphyard/agent-team-dogfood-env/improve-candidates-run5.md`
-   (O1, O2, the lead's plain-text question set), O3, U11 and U12 for the
-   README and the research note.
-2. The event log task: feedback as one JSON file per event, with
-   compaction rules that never drop an event without a verified home
-   (owner, 2026-12-15; backlog row).
-3. Templates task (R10, R11, R32), with one developer. The codegraph usage
+1. Templates task (R10, R11, R32), with one developer. The codegraph usage
    data row comes before it.
-4. The verdict and Claude rules backport, with auto mode in the core (O2,
+2. The verdict and Claude rules backport, with auto mode in the core (O2,
    O4). When it lands, tell the session that sets up a team for another
    project.
-5. S2a1, then the rest of section 7 of the orchestrator design.
-
-## Trials of the run (for the run record)
-
-- `I-102` helped, but missed text that names the task itself ("Part 3 is
-  next").
-- `I-103` helped, but a pasted backlog row carried a wrong claim (the
-  `persona.name` collision).
-- `I-100` helped: the line-joined search found that sentence.
-- `I-93` added nothing on a docs-only change.
-- `I-15`, `I-94` and `I-77`: each broken once by the lead.
-- D13: no member had a `uds:` reply refused by the hook.
-- The lead asked its first question set as plain text, not with a dialog,
-  so the outside session found it only in the transcript.
+3. S2a1, then the rest of section 7 of the orchestrator design.
 
 ## Found and not fixed
 
