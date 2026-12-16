@@ -346,6 +346,9 @@ CI does not run it again for a commit that the hook tested.
 - `testutil.AssertGolden` compares the output of a test with a golden file in
   `testdata/`. A normal run only reads the file. With
   `AGENT_TEAM_UPDATE_GOLDEN=1`, it writes the file first.
+- `testutil.CountCases` counts the cases of a test that loops over cases. Each
+  case calls the function that it returns after it compared its result. When
+  the test ends, it fails if the count is not the wanted number.
 - When fuzz targets exist, CI runs each target for 30 seconds.
 - Tests that run `hc` or `claude` have the `live` build tag. `make test` does
   not run them.
@@ -540,8 +543,8 @@ The hook skips the checks, because the note is already written.
 ### 12. First package
 
 - The first Go package is `internal/testutil`, with the leak checker, the
-  child runner and the golden-file helper. It gives the tools a package to
-  analyze.
+  child runner, the golden-file helper and the case counter. It gives the
+  tools a package to analyze.
 
 ### 13. Orphan checks
 
