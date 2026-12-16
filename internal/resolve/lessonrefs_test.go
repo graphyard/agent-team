@@ -23,8 +23,9 @@ const (
 	newID = "L-20261216-a3f9c2"
 )
 
-// lessonRef matches a lesson ID in a text.
-var lessonRef = regexp.MustCompile(`\b(?:` + lessonIDPattern + `)\b`)
+// lessonRef matches a lesson ID in a text, also a malformed one such as I-012,
+// so that deadRefs reports it. lessonIDPattern holds the two forms.
+var lessonRef = regexp.MustCompile(`\b(?:I-\d\w*|L-\d\w*(?:-\w+)?)\b`)
 
 // lessonStatuses reads the status of each lesson file of this repository.
 func lessonStatuses(t *testing.T) map[string]string {
@@ -109,7 +110,7 @@ func TestLayerRefsSkipsRecordsAndBuilds(t *testing.T) {
 	}
 	want := map[string][]string{
 		personaFile:             {oldID, newID},
-		"fragments/refs.md":     {"I-4"},
+		"fragments/refs.md":     {"I-4", newID + "x"},
 		"personas/state/y.yaml": {"I-5"},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -131,8 +132,14 @@ func TestDeadRefs(t *testing.T) {
 		{name: "proposed", id: oldID, status: statusProposed, want: `status is "proposed"`},
 		{name: "no file", id: oldID, want: "has no lesson file"},
 		{name: "no file, new ID", id: newID, want: "has no lesson file"},
+		{name: "leading zero", id: "I-012", want: "I-012, which has no lesson file"},
+		{name: "number zero", id: "I-0", want: "I-0, which has no lesson file"},
+		{name: "letter after the number", id: "I-1a", want: "I-1a, which has no lesson file"},
+		{name: "upper-case hex", id: "L-20261216-A3F9C2", want: "L-20261216-A3F9C2, which has no lesson file"},
+		{name: "short date", id: "L-2026121-a3f9c2", want: "L-2026121-a3f9c2, which has no lesson file"},
+		{name: "no hex", id: "L-20261216", want: "L-20261216, which has no lesson file"},
 	}
-	compared := testutil.CountCases(t, 9)
+	compared := testutil.CountCases(t, 15)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -141,7 +148,11 @@ func TestDeadRefs(t *testing.T) {
 			if tt.status != "" {
 				status[tt.id] = tt.status
 			}
-			got := strings.Join(deadRefs(status, map[string][]string{personaFile: {tt.id}}), "\n")
+			refs, err := layerRefs(fstest.MapFS{personaFile: {Data: []byte("Trial `" + tt.id + "`")}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := strings.Join(deadRefs(status, refs), "\n")
 			if (tt.want == "") != (got == "") || !strings.Contains(got, tt.want) {
 				t.Errorf("deadRefs = %q, want %q", got, tt.want)
 			}
