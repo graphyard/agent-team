@@ -15,6 +15,9 @@ The owner decided these points on 2026-12-16. The design is in
 - The MCP server of a member runs the codegraph of the locked release from
   the cache. A command that a member runs itself, such as `codegraph sync`,
   runs the `codegraph` on the `PATH`.
+- The build fails for a member that has the codegraph core tool and a project
+  capability that sets `CODEGRAPH_TELEMETRY` to another value, by the
+  [rule for two capabilities](../20-config-generator.md#76-capability).
 
 ## Rejected alternatives
 
