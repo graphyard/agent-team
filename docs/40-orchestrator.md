@@ -279,8 +279,10 @@ R19 asks `agent-team smoke` for that, with one cheap turn.
 
 `agent-team stop <session> [<member>]`: with a member, end that member only
 (`hc kill`, `hc rm`). Without one, end each member, then the core of this
-session only with `hc server stop` (H10). Then `hc server status` must
-report that the core is down. If the core answers again, say that an open
+session only with `hc server stop` (H10). Then check that the core process
+is gone, and not with `hc server status`, which starts a stopped core again
+([U2](10-research/40-readme-probes.md#u2-commands-that-start-a-stopped-core)).
+If the core answers again, say that an open
 herdr app window is the likely cause (H4, P11). Also stop the private empty
 cores of section 5.8.
 
