@@ -199,6 +199,41 @@ type manifestToolSource struct {
 	AssetSHA256 string `json:"asset_sha256"`
 }
 
+// TestCodegraphTelemetryOff checks CODEGRAPH_TELEMETRY in the manifest and
+// the launch script of each member: the value of the core tool codegraph
+// replaces the value of a persona, and a member without the tool gets none.
+func TestCodegraphTelemetryOff(t *testing.T) {
+	t.Parallel()
+	p := newProject(t, t.TempDir(), nil, map[string]string{
+		// GREETING shows that the patch with the persona value applies.
+		leadPatch: "patches: core:personas/lead\nenv: {CODEGRAPH_TELEMETRY: \"1\", GREETING: hi}\n",
+		"personas/developer.yaml": "patches: core:personas/developer\n" +
+			"core_tools: {codegraph: false}\n",
+	})
+	dir := build(t, open(t, p, t.TempDir()), session.Options{ID: goldenID, Now: fixedNow})
+	members := manifestMembers(t, dir)
+	if got := members[lead].Effective.Env["GREETING"]; got != "hi" {
+		t.Fatalf("lead GREETING = %q, want the value of the persona patch", got)
+	}
+	got := map[string]string{}
+	for name, member := range members {
+		script, rerr := os.ReadFile(filepath.Clean(filepath.Join(dir, "machines", "local", name, "launch")))
+		if rerr != nil {
+			t.Fatal(rerr)
+		}
+		exports := slices.DeleteFunc(strings.Split(string(script), "\n"), func(line string) bool {
+			return !strings.Contains(line, "CODEGRAPH_TELEMETRY")
+		})
+		value, set := member.Effective.Env["CODEGRAPH_TELEMETRY"]
+		got[name] = fmt.Sprintf("manifest %t %q, launch %q", set, value, exports)
+	}
+	const off = `manifest true "0", launch ["export CODEGRAPH_TELEMETRY='0'"]`
+	want := map[string]string{lead: off, "reviewer": off, "developer": `manifest false "", launch []`}
+	if !maps.Equal(got, want) {
+		t.Errorf("CODEGRAPH_TELEMETRY = %v, want %v", got, want)
+	}
+}
+
 // TestManifestPlatformDefault checks that an environment without a platform
 // records the checksum of the archive of the running platform.
 func TestManifestPlatformDefault(t *testing.T) {
@@ -312,7 +347,8 @@ func coreReplace(tb testing.TB, env *resolve.Env, replace map[string]string) map
 	return replace
 }
 
-// effectiveMember is the part of a manifest member that checkEffective reads.
+// effectiveMember is the part of a manifest member that the tests of the
+// effective configuration read.
 type effectiveMember struct {
 	Effective effectiveRecord `json:"effective"`
 }
@@ -330,11 +366,8 @@ type effectiveTools struct {
 	Allow []string `json:"allow"`
 }
 
-// checkEffective checks that manifest.json in dir records the effective
-// configuration of the member tester: its capabilities with the core tools
-// last, its tool rules as passed to Claude, its launch env and the
-// MCP servers of its capabilities.
-func checkEffective(t *testing.T, dir string) {
+// manifestMembers returns the members of manifest.json in dir.
+func manifestMembers(t *testing.T, dir string) map[string]effectiveMember {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Clean(filepath.Join(dir, "manifest.json")))
 	if err != nil {
@@ -347,7 +380,16 @@ func checkEffective(t *testing.T, dir string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	eff := m.Members[tester].Effective
+	return m.Members
+}
+
+// checkEffective checks that manifest.json in dir records the effective
+// configuration of the member tester: its capabilities with the core tools
+// last, its tool rules as passed to Claude, its launch env and the
+// MCP servers of its capabilities.
+func checkEffective(t *testing.T, dir string) {
+	t.Helper()
+	eff := manifestMembers(t, dir)[tester].Effective
 	want := []string{"review", "core:plain-english", "core:tokeneconomizer", "core:codegraph"}
 	if !slices.Equal(eff.Capabilities, want) {
 		t.Errorf("effective capabilities = %v, want %v", eff.Capabilities, want)

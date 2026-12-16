@@ -464,6 +464,7 @@ mcp_servers:
     always_load: true
 env:
   CODEGRAPH_NO_UPDATE_CHECK: "1"
+  CODEGRAPH_TELEMETRY: "0"
 tools:
   allow: [mcp__codegraph__codegraph_explore]
 ```
@@ -586,14 +587,20 @@ prepares them.
   `__pycache__` into the plugin copy. It needs `python3`.
 - plain-english gives skills only. No output style is set.
 - codegraph needs a `.codegraph/` index in the repository. The build does
-  not check it (section 4). Members run the codegraph of the locked release
-  from the cache, `{{source.codegraph}}/bin/codegraph`, not a `codegraph`
-  on the `PATH`. `always_load` keeps its tools from being deferred.
-  `CODEGRAPH_NO_UPDATE_CHECK: "1"` stops its update check and its advice
-  to run `codegraph upgrade`. codegraph keeps the repository's `.codegraph/`
-  index in sync and writes shared state in `~/.codegraph/`; this is
-  accepted. A user's own codegraph uses the same index and state (tool
-  sources design, section 10).
+  not check it (section 4). The MCP server of each member runs the codegraph
+  of the locked release from the cache, `{{source.codegraph}}/bin/codegraph`.
+  `always_load` keeps its tools from being deferred. A command that a member
+  runs itself, such as `codegraph sync` (also in the index copy steps of the
+  lead), runs the `codegraph` on the `PATH`, which can be another version
+  ([ADR 0032](90-decisions/0032-codegraph-commands-of-members.md)). The `env`
+  of the core tool applies to the server and to these commands:
+  `CODEGRAPH_NO_UPDATE_CHECK: "1"` stops the update check and the advice to
+  run `codegraph upgrade`, and `CODEGRAPH_TELEMETRY: "0"` turns off the usage
+  data, also when the saved choice of the user is on. It does not change the
+  saved choice. codegraph keeps the repository's `.codegraph/` index in sync
+  and writes shared state in `~/.codegraph/`; this is accepted. A user's own
+  codegraph uses the same index and state (tool sources design, section
+  10).
 - The TokenEconomizer plugin is the upstream `plugin/` folder with symbolic
   links followed, and the root `LICENSE` added. Its slash commands
   `toolprune` and `untool` are left out, because upstream `te toolprune
@@ -1147,8 +1154,8 @@ its own `go test` run after the other tests. Tests that run at the same time
 - The live tests lock the embedded core, so they fetch the real sources at
   their `tested` versions and need the network. The isolation test checks
   that the codegraph MCP server is connected, runs from the cache, and gets
-  `CODEGRAPH_NO_UPDATE_CHECK=1`. The live tests also need `python3` on
-  `PATH`. They do not skip without it: a member without a working core tool
+  the `env` of the core tool (section 7.7). The live tests also need
+  `python3` on `PATH`. They do not skip without it: a member without a working core tool
   fails the test.
 - A live test, skipped when `codegraph` is not on `PATH`, indexes a new
   repository with that codegraph and reads the index with the codegraph of

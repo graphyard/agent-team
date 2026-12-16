@@ -113,12 +113,14 @@ the project.
    A project layer can patch a core team, for example to add members.
    `--team core:teams/default` takes these patches too.
 
-   The members search code with codegraph, which comes from the cache. It
-   needs a `.codegraph/` index in the project. If the project has none, make
-   one with the cached codegraph. codegraph collects anonymous usage data by
-   default, and its `telemetry off` command turns that off for each codegraph
-   of your user (the setting is in `~/.codegraph/`). The MCP configuration of
-   each member names the binary:
+   The members search code with codegraph, which needs a `.codegraph/` index
+   in the project. If the project has none, make one with the cached
+   codegraph. codegraph collects anonymous usage data by default, and its
+   `telemetry off` command turns that off for each codegraph of your user
+   (the setting is in `~/.codegraph/`). Which codegraph the members run, and
+   their usage data, are in
+   [Core tools](docs/20-config-generator.md#77-core-tools). The MCP
+   configuration of each member names the cached binary:
 
    ```bash
    "$(jq -r '.mcpServers.codegraph.command' "$dir/machines/local/lead/claude/mcp.json")" init

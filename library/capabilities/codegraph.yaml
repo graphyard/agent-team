@@ -6,5 +6,6 @@ mcp_servers:
     always_load: true
 env:
   CODEGRAPH_NO_UPDATE_CHECK: "1"
+  CODEGRAPH_TELEMETRY: "0"
 tools:
   allow: [mcp__codegraph__codegraph_explore]
