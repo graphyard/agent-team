@@ -598,11 +598,11 @@ prepares them.
   run `codegraph upgrade`, and `CODEGRAPH_TELEMETRY: "0"` turns off the usage
   data, also when the saved choice of the user is on. It does not change the
   saved choice. The build fails for a member that has this core tool and a
-  project capability that sets `CODEGRAPH_TELEMETRY` to another value (the
-  rule of section 7.6 for two capabilities). codegraph keeps the
-  repository's `.codegraph/` index in sync and writes shared state in
-  `~/.codegraph/`; this is accepted. A user's own codegraph uses the same
-  index and state (tool sources design, section 10).
+  capability that sets `CODEGRAPH_TELEMETRY` to another value (the rule of
+  section 7.6 for two capabilities). codegraph keeps the repository's
+  `.codegraph/` index in sync and writes shared state in `~/.codegraph/`;
+  this is accepted. A user's own codegraph uses the same index and state
+  (tool sources design, section 10).
 - The TokenEconomizer plugin is the upstream `plugin/` folder with symbolic
   links followed, and the root `LICENSE` added. Its slash commands
   `toolprune` and `untool` are left out, because upstream `te toolprune
