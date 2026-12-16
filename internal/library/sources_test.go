@@ -217,6 +217,32 @@ func TestCoreSources(t *testing.T) {
 	}
 }
 
+// TestReadmeNamesTestedCodegraph checks that the codegraph item of the
+// prerequisites in README.md names the version that the embedded core was
+// tested with.
+func TestReadmeNamesTestedCodegraph(t *testing.T) {
+	t.Parallel()
+	l, err := library.Core(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile("../../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rest, found := strings.Cut(string(data), "\n- `codegraph`, ")
+	if !found {
+		t.Fatal("README.md has no prerequisite item for codegraph")
+	}
+	// The item ends at the next item, or at the end of the list.
+	item, _, _ := strings.Cut(rest, "\n- ")
+	item, _, _ = strings.Cut(item, "\n\n")
+	tested := l.Sources[srcCodegraph].Tested
+	if !strings.Contains(item, "`"+tested+"`") {
+		t.Errorf("the codegraph item of README.md does not name the tested version %q:\n%s", tested, item)
+	}
+}
+
 func TestRecipesPatchError(t *testing.T) {
 	t.Parallel()
 	l := &library.Library{Root: t.TempDir(), Sources: map[string]sources.Spec{
