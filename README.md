@@ -16,6 +16,8 @@ The design is in [docs/20-config-generator.md](docs/20-config-generator.md).
   `safe.bareRepository=explicit`, which older git ignores.
 - `hc`, the command of herdr v2.
 - `claude`, the Claude Code command, on `PATH`. Each member needs it.
+- `codegraph`, on `PATH`. The `codegraph` commands of members use it
+  ([Core tools](docs/20-config-generator.md#77-core-tools)).
 - `jq`. The steps that start and stop a team use it.
 - `python3`. The core tools need it.
 - bash. The steps run in bash 3.2 or later.
