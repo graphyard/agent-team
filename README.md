@@ -213,15 +213,17 @@ the project.
 
    A member that asks waits until you answer. Answer in its pane, after
    `team attach <member>`, or in the [herdr app](#watch-the-team-in-the-herdr-app).
-   For a shell command, the dialog has these options:
+   For example, for a shell command that reaches a folder outside the
+   project, the dialog has these options:
 
    1. `Yes`
    2. `Yes, and always allow access to <folder> from this project`
    3. `Yes, and switch to auto mode`
    4. `No`
 
-   Option 2 saves a rule for the project, so each member of the project gets
-   it, not only the member that asked. Option 3 moves that member to the
+   `Yes, and always allow access to <folder> from this project` saves a rule
+   for the project, so each member of the project gets it, not only the
+   member that asked. `Yes, and switch to auto mode` moves that member to the
    `auto` mode.
 
    Members do not load your user `CLAUDE.md`. Put rules that the team must
