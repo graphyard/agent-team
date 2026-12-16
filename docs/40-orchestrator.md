@@ -554,7 +554,7 @@ the allow form with native rules. So each such guard keeps its prompt rule.
 
 | ID | Mistake | Evidence | Mechanism | Step |
 |---|---|---|---|---|
-| M1 | A `cd` in the same batch as its check; a shell reset after a `cd` outside the working folders. | Three members in run additive-list-merge (analysis item 4); the lead three times in run developer-report-name; K7 | For the members that write or review: they start in the task worktree (`restart --cwd`), if P8 shows no trust prompt; a reset then lands in the right folder. Else the git folder hook of `I-20`, with allow forms (R17), after P13. For the coordinators: `land` pushes by absolute path, and the orchestrator commits with `git -C <worktree>` in the run-end worktree (section 5.4, step 2), so it needs no `cd`. The trials `I-15` and `I-94` hold until then. | S2b; S2a2; S2g for the hook |
+| M1 | A `cd` in the same batch as its check; a shell reset after a `cd` outside the working folders. | Three members in run additive-list-merge (analysis item 4); the lead three times in run developer-report-name; K7 | For the members that write or review: they start in the task worktree (`restart --cwd`), if P8 shows no trust prompt; a reset then lands in the right folder. Else the git folder hook of `I-20`, with allow forms (R17), after P13. For the coordinators: `land` pushes by absolute path, and the orchestrator commits with `git -C <worktree>` in the run-end worktree (section 5.4, step 2), so it needs no `cd`. The `cd` rules of the core git workflow hold until then. | S2b; S2a2; S2g for the hook |
 | M2 | Cleanup with relative paths; a `rmdir` of the shell folder; probe files lost in the archive. | Run 2026-12-12 D12, D26; run additive-list-merge, top | `task archive` copies the whole folder and compares it; `task clean` deletes by absolute path. Members that do not write code get guards for the plain form of `rm -rf`, `find` with `-delete` and `git clean`, with the prompt rule kept. | S2a2; S2g |
 | M2b | A probe emptied `node_modules` of a task worktree through a link from its copy. | Run commit-check-script P-12; lesson `I-49` | No mechanism: `npm ci` is not a destructive command. The rule stays text (`I-89`, with `I-49` merged into it). | — |
 | M3 | No stop on a wrong check output: light checks passed a failing `make test`; an improve commit reached the dogfood origin with a failing test (`e94ab9d`). | Run developer-report-name, lead notes; `improve-candidates.md` item 6 of the dogfood environment | Each check is a script that exits non-zero: the copy of `scripts/check-commit.sh` of the remote main, the pre-push hook that `land` runs, and the tested note that the dogfood origin requires. The orchestrator runs the improve check, not the author. | S2a2; S2e |
@@ -664,7 +664,8 @@ Open work of the orchestrator:
 Each step is useful alone. Section 7.12 names the probes that must run
 before a step is planned.
 
-The owner set the order after the second dogfood run on 2026-12-15
+The owner set the order after the second dogfood run on 2026-12-15, and
+added the backport groups on 2026-12-16
 (hand-off `.agent-team/feedback/handoffs/2026-12-15-review-rules-backport.md`
 at commit `838757d`, "Open queue"): the improve step of that run (R34), a
 docs run, the
@@ -688,21 +689,33 @@ developer. It no longer carries the parallel-developer trial, which stays after 
 and after each backport (backlog row "Templates for the task files of the
 team workflow"). So the templates task is done before S2c1 and S2c2, and
 the prerequisite of section 7.6 holds when S2c2 starts.
-The owner decided on 2026-12-15 that part (3) of the backlog row "Move the
-review rules of the first dogfood run into the core library" comes right
-after the templates task and before S2a1: the `adversarial-reviewer` member
-of the core default team, the verdict gate of the lead and the other lead
-rules, moved as whole protocols. It is the first backport with the
-protocols of the templates task. The same task moves the general rules of the
-project patch of `core:personas/claude` (`.agent-team/personas/claude.yaml`)
-into the core: `cd` in its own
-call and no plain `cd` in a compound command (`I-15`, `I-94`), file
-writes with the Write or Edit tool (`I-77`), live facts (`I-91`) and commit
-messages without process words (`I-86`). The deny rules for `go clean`
-(`I-82`) and `/simplify` (`I-95`) stay in this repository. The core
-persona `claude` also moves to the auto permission mode, with the core
-deny rules as the boundary, in an ADR that checks that each boundary
-that matters is a deny rule (owner decisions of 2026-12-15).
+
+The owner decided on 2026-12-16 that the backport of the trial rules into
+the core library runs in groups, each with its own review and merge, in
+this order, before S2a1:
+
+1. G1, the general operating rules and git workflow;
+2. G2, the Claude persona and the auto permission mode;
+3. G3, the names of the task files;
+4. the templates task, which also takes the developer definition of done
+   (`I-4`);
+5. G4, the review and lead rules, moved as protocols: the
+   `adversarial-reviewer` member of the core default team, the verdict gate
+   of the lead and the other lead rules (part (3) of the backlog row "Move
+   the review rules of the first dogfood run into the core library"). It is
+   the first backport with the protocols of the templates task.
+
+G1 and G2 move the general rules of the project patch of
+`core:personas/claude` (`.agent-team/personas/claude.yaml`) into the core.
+G1 moves `cd` in its own call and no plain `cd` in a compound command
+(`I-15`, `I-94`), live facts (`I-91`) and commit messages without process
+words (`I-86`)
+([ADR 0033](90-decisions/0033-operating-and-git-rules-in-core.md)). G2
+moves file writes with the Write or Edit tool (`I-77`), and the core persona
+`claude` moves to the auto permission mode, with the core deny rules as the
+boundary, in an ADR that checks that each boundary that matters is a deny
+rule (owner decisions of 2026-12-15). The deny rules for `go clean` (`I-82`)
+and `/simplify` (`I-95`) stay in this repository.
 
 ### 7.1 Before S2
 

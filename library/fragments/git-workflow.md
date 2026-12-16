@@ -39,9 +39,21 @@ only when the user asks.
 - In the main checkout, the lead only runs git: to fetch, to add and
   remove worktrees, to check and land a task, and to clean up.
 - One member at a time writes in a worktree.
+- To work in another folder, run `cd '<folder>'` as a tool call of its
+  own, and wait for its result before you send the next command. Do not
+  send it in one batch of parallel tool calls with other commands: they
+  can run before the `cd`, in the old folder. Then check the folder with
+  a tool call of its own, for example `git rev-parse --show-toplevel`,
+  and read its output before you continue.
+- Never send a plain `cd` inside a compound command. A plain `cd` to a
+  folder outside the working folders resets the shell to the start
+  folder. A plain `cd` to a folder inside them moves the shell, and each
+  later command runs there. To run one command other than git in another
+  folder, also a subfolder of the worktree or the task folder, use a
+  subshell, `(cd '<folder>' && <command>)`, an absolute path, or an
+  option of the tool that sets its folder, for example `go -C '<folder>'`.
 - Each member runs git in the folder where its shell is, without `-C`.
-  To work in another folder, run `cd '<folder>'` as a command of its own
-  first. The read-only git commands `git status`, `git log`, `git diff`,
+  The read-only git commands `git status`, `git log`, `git diff`,
   `git show`, `git rev-parse` and `git worktree list` run without a
   question only in this form. Git with the `-C` option asks the user for
   each command, and so does a command that joins `cd` and git with `&&`.
@@ -53,8 +65,8 @@ only when the user asks.
   branches, so `git rev-parse task/<task id>` and `git log` of a task
   branch work in the main checkout. The lead runs `cd '<worktree>'` only
   for a command that must run in the worktree, such as `git status`. It
-  runs `cd '<main checkout>'` again before it removes the worktree.
-  After each `cd '<worktree>'`, the lead runs
+  runs `cd '<main checkout>'` again before it removes the worktree. The
+  check of the lead after a `cd '<worktree>'` is
   `git rev-parse --show-toplevel`. If it does not print the path of the
   worktree, stop and ask the user: git would act on the main checkout.
 - In a repository other than the home repository, the lead does not `cd`.
@@ -81,12 +93,13 @@ To put work aside, make a WIP commit.
 ### Commits
 
 1. Put one logical change in each commit.
-2. Write the message in plain English.
+2. Write the message in plain English. Use no process words, such as
+   "Fix wave 7": say what the commit changes.
 3. Read the staged diff, and make sure that it has no secrets (rule 2).
 4. Do not use `--no-verify`.
 5. Do not amend or rebase a commit that is pushed.
-6. Commit only after the checks of the repository pass (step 4 of the
-   coding workflow), and quote their output in your report.
+6. Commit only after the checks of the repository pass, and
+   quote their output in your report.
 7. A brief does not set commit trailers or attribution lines. Each member
    follows the rules of the repository for them.
 

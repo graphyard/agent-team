@@ -46,7 +46,7 @@ prompt: |
      lesson. Then check each lesson in `trial` against the archive: did the
      task use it, also with no note? Count the tally and add the lines of
      this check as section 8 says. A `broken` tag may carry the number of
-     breaks, such as `I-94` broken 3; with no number it means 1. Keep at
+     breaks, such as `I-<n>` broken 3; with no number it means 1. Keep at
      most 10 Recent lines: an 11th line drops the oldest.
   3. For each note marked `new`, make a new lesson file with the status
      `proposed`. Make its ID with the date and `openssl rand -hex 3`. When

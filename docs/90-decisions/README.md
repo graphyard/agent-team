@@ -18,7 +18,7 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0006 | Tool source follow-ups | [ADR 0006](0006-tool-source-follow-ups.md) | Accepted |
 | 0007 | Core developer persona and prompt fragments | [ADR 0007](0007-core-developer-persona.md) | Accepted; amended by [ADR 0008](0008-provider-neutral-base-persona.md), [ADR 0010](0010-team-workflow.md), [ADR 0018](0018-review-rules-in-core.md) |
 | 0008 | Provider-neutral base persona | [ADR 0008](0008-provider-neutral-base-persona.md) | Accepted; amended by [ADR 0010](0010-team-workflow.md), [ADR 0017](0017-additive-tool-lists.md) |
-| 0010 | Team workflow | [ADR 0010](0010-team-workflow.md) | Accepted; amended by [ADR 0012](0012-review-files-by-member.md), [ADR 0013](0013-lead-runs-plain-git.md), [ADR 0014](0014-member-messages.md), [ADR 0016](0016-extra-folders-in-settings.md), [ADR 0017](0017-additive-tool-lists.md), [ADR 0018](0018-review-rules-in-core.md) |
+| 0010 | Team workflow | [ADR 0010](0010-team-workflow.md) | Accepted; amended by [ADR 0012](0012-review-files-by-member.md), [ADR 0013](0013-lead-runs-plain-git.md), [ADR 0014](0014-member-messages.md), [ADR 0016](0016-extra-folders-in-settings.md), [ADR 0017](0017-additive-tool-lists.md), [ADR 0018](0018-review-rules-in-core.md), [ADR 0033](0033-operating-and-git-rules-in-core.md) |
 | 0011 | agent-team writes `.agent-team/.gitignore` | [ADR 0011](0011-generated-gitignore.md) | Accepted |
 | 0012 | Review and verdict files by member | [ADR 0012](0012-review-files-by-member.md) | Accepted; amended by [ADR 0015](0015-brief-file-per-fix-round.md), [ADR 0018](0018-review-rules-in-core.md) |
 | 0013 | The lead runs plain git | [ADR 0013](0013-lead-runs-plain-git.md) | Accepted |
@@ -31,3 +31,4 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0020 | Replies by session name, and the General core checks | [ADR 0020](0020-replies-and-general-core.md) | Accepted |
 | 0031 | Lesson files for process feedback | [ADR 0031](0031-lesson-files-for-process-feedback.md) | Accepted |
 | 0032 | The codegraph of the commands of members | [ADR 0032](0032-codegraph-commands-of-members.md) | Accepted |
+| 0033 | Operating and git rules in the core | [ADR 0033](0033-operating-and-git-rules-in-core.md) | Accepted |

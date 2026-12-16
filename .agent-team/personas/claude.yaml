@@ -18,10 +18,6 @@ tools:
       - "Skill(simplify)"
       - "Bash(go clean*)"
 prompt: |
-  {{include "fragments/cd-in-sequence.md"}}
-
   {{include "fragments/commit-messages.md"}}
 
   {{include "fragments/file-writes.md"}}
-
-  {{include "fragments/live-facts.md"}}

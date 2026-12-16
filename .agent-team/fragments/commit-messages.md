@@ -10,8 +10,5 @@ you about attribution:
 - Do not say in a commit message, a pull request or a code comment that an
   AI or a tool wrote the change.
 
-A brief does not set commit trailers. If a commit on `task/<task id>` that
-is not pushed breaks this rule, reword it before you report.
-
-Trial `I-86`. Write no process words in a commit message,
-such as "Fix wave 7". Say what the commit changes.
+If a commit on `task/<task id>` that is not pushed breaks this rule,
+reword it before you report.
