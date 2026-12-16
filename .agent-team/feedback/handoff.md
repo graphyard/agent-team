@@ -122,8 +122,6 @@ Outside the run, the owner decided:
 
 ## Found and not fixed
 
-- ADR 0016:58 still says a `send` into a prompt presses keys (accepted ADR
-  text, left by the owner).
 - Section 9.2 of the orchestrator design plans "this page and the
   research note" for the overview (planned change, left by the owner).
 - The docs page check reads git-ignored files (backlog row). Push from a

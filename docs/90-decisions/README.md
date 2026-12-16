@@ -2,7 +2,7 @@
 
 This folder holds the architecture decision records (ADRs) for agent-team. An ADR records one design decision. Each ADR gives the decision, the rejected alternatives and the rationale. It also links to the documents that the decision affects.
 
-An accepted ADR does not change. To change a decision, add a new ADR that supersedes the old one. Do not edit the old ADR. The new ADR names the ADR that it supersedes.
+The decision text of an accepted ADR does not change. To change a decision, add a new ADR that supersedes or amends the old one and names it. The old ADR changes only in its status line and by dated notes. The [documentation rules](../../.claude/rules/docs.md#adrs) say when.
 
 The decisions made before the first ADR are in the decision table of the [configuration generator design](../20-config-generator.md#2-decisions-already-made). A change to one of them needs an ADR.
 

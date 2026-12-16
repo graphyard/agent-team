@@ -54,6 +54,7 @@ reports.
 - Use this template: the title `# ADR NNNN: <title>`, then the list items
   `- Status: Accepted` and `- Date: YYYY-MM-DD`, then the sections
   `## Decision`, `## Rejected alternatives`, `## Rationale` and `## Related`.
+  A `## Notes` section is optional and comes last.
 - Use the next free number. The first ADR is 0001.
 - The decision table of `docs/20-config-generator.md` records the decisions
   made before the first ADR. A change to one of them needs an ADR.
@@ -65,9 +66,7 @@ reports.
   - `- Supersedes: [ADR NNNN](...)` when it replaces the whole decision of
     that ADR;
   - `- Amends: [ADR NNNN](...) (<the part>)` when it changes a part of it.
-- In the same commit, add a note to the status line of each old ADR. The
-  status line is the only line of an accepted ADR that you can change. Do not
-  add lines, and do not change the other text:
+- In the same commit, add a note to the status line of each old ADR:
   - If the new ADR replaces the whole decision, write
     `- Status: Superseded by [ADR NNNN](...)`.
   - If the new ADR changes a part, write
@@ -78,6 +77,16 @@ reports.
   `Accepted; amended by ADR NNNN`, with links.
 - When you write or review an ADR, look for an earlier ADR whose rule the new
   ADR changes, also when the new ADR does not name it. Mark each one as above.
+- Besides its status line, an accepted or superseded ADR may get dated notes.
+  Never change its decision text.
+  - When the target of a link is removed or moved, you may point the link at a
+    new target, with a note.
+  - When a later probe or record shows that a fact is wrong, you may add a
+    correcting note, if the decision does not change.
+  - Write each note as one line in the `## Notes` section:
+    `- <date>: <what changed and why>, by <ADR NNNN or commit>.`
+  - A change of the decision still needs a new ADR. Do not change an accepted
+    ADR in any other way.
 
 ## Writing style
 
