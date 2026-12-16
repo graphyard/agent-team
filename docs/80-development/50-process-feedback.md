@@ -386,7 +386,7 @@ Keywords: cd, subshell, worktree
 Rule: A command in another folder runs in a subshell.
 Measure: Count plain cd slips in each run.
 Decided: 2026-12-15 owner: widened to each plain cd in a compound command
-Tally: runs 14, helped 3, broken 9 (lead 5, developer 3, reviewer 1)
+Tally: runs 14, helped 5, broken 9 (lead 5, developer 3, reviewer 1)
 First: 2026-12-14 lead, `cd` and `git rev-parse` in one batch
 Recent:
 - 2026-12-16 lead: cd and check in one batch, check ran first
@@ -457,7 +457,9 @@ as "Trial `I-<n>`" or with the new ID form. A test
 (`internal/resolve/lessonrefs_test.go`) fails when such a file names a lesson
 that has no file, or whose status is not `trial`, `adopted` or
 `core candidate`, so a retired rule cannot stay in a prompt. A second test
-(`internal/resolve/lessons_test.go`) checks the format of each file.
+(`internal/resolve/lessons_test.go`) checks the format of each file, and that
+each `Tally` has `helped` at most `runs` and `broken` at least
+`runs - helped`, because a run with a break has at least one.
 
 ### 8.1 Routing
 

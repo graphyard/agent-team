@@ -48,13 +48,16 @@ one home of the design that follows.
   file and that no prompt of the project names a lesson that is retired or
   unknown. No product code, command or dependency is added.
 - **Migration**, once. Each register row becomes one lesson file. `runs` is
-  the number of "used" entries of the Runs column, `broken` the sum of the
-  counts that the entries state, and `helped` the "used" entries that report
-  no break. `Rule` is the Change text, `Measure` the Recommendation and
+  the number of "used" entries of the Runs column, and `helped` the "used"
+  entries that report no break. `broken` is the sum of the counts that the
+  entries state, plus 1 for each "used" entry that reports a break with no
+  count, as a new `broken` tag with no number counts (owner decision,
+  2026-12-16). `Rule` is the Change text, `Measure` the Recommendation and
   `Decided` the newest decision. A test compared each row with its lesson
-  before the register was removed. Git keeps the removed files (commit
-  `838757d` has them), and the test is in the commit that added the lesson
-  files.
+  before the register was removed, so it compared the stated counts only:
+  the 1 for a break with no count came after it. Git keeps the removed files
+  (commit `838757d` has them), and the test is in the commit that added the
+  lesson files.
 - **Accepted ADRs may get dated notes.** The owner decided on 2026-12-16
   that, besides its status line, an accepted or superseded ADR may get dated
   notes, with no change of its decision text: a link whose target was

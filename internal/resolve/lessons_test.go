@@ -101,7 +101,7 @@ func lessonHead() []lessonLine {
 		},
 		{
 			name:    "Tally",
-			pattern: `^Tally: runs (\d+), helped \d+, broken (\d+)(?: \(([^()]*)\))?$`,
+			pattern: `^Tally: runs (\d+), helped (\d+), broken (\d+)(?: \(([^()]*)\))?$`,
 			read:    readTally,
 		},
 		{
@@ -182,27 +182,36 @@ func checkKeywords(list string) string {
 	return ""
 }
 
-// readTally keeps the runs and broken counts of a Tally line in l. A member
-// part, when the line has one, adds up to broken.
+// readTally keeps the runs and broken counts of a Tally line in l. helped is
+// at most runs, and each other run has at least one break. A member part, when
+// the line has one, adds up to broken.
 func readTally(l *lesson, m []string) string {
 	runs, err := strconv.Atoi(m[1])
 	if err != nil {
 		return "runs: " + err.Error()
 	}
-	broken, err := strconv.Atoi(m[2])
+	helped, err := strconv.Atoi(m[2])
+	if err != nil {
+		return "helped: " + err.Error()
+	}
+	broken, err := strconv.Atoi(m[3])
 	if err != nil {
 		return "broken: " + err.Error()
 	}
 	l.runs, l.broken = runs, broken
+	if helped > runs || broken < runs-helped {
+		return fmt.Sprintf("want helped <= runs and broken >= runs - helped, not runs %d, helped %d, broken %d",
+			runs, helped, broken)
+	}
 	if !strings.Contains(m[0], "(") {
 		return ""
 	}
 	sum := 0
 	part := regexp.MustCompile(`^[a-z][a-z0-9-]* (\d+)$`)
-	for member := range strings.SplitSeq(m[3], ", ") {
+	for member := range strings.SplitSeq(m[4], ", ") {
 		p := part.FindStringSubmatch(member)
 		if p == nil {
-			return fmt.Sprintf("bad member part %q", m[3])
+			return fmt.Sprintf("bad member part %q", m[4])
 		}
 		n, err := strconv.Atoi(p[1])
 		if err != nil {
@@ -304,7 +313,7 @@ Keywords: cd, batch, worktree
 Rule: A command in another folder runs in a subshell.
 Measure: Count plain cd slips in the next run.
 Decided: 2026-12-15 owner: backport queued
-Tally: runs 14, helped 3, broken 9
+Tally: runs 14, helped 5, broken 9
 First: 2026-12-14 lead, cd and git rev-parse in one batch
 Recent:
 - 2026-12-15 lead: cd and check in one batch, check ran first
@@ -315,6 +324,7 @@ Recent:
 const (
 	titleID    = "I-94:"
 	broken9    = "broken 9"
+	wantBounds = "want helped <= runs"
 	keywords   = "cd, batch, worktree"
 	i94File    = "l/I-94.md"
 	wantDate   = "date"
@@ -333,14 +343,30 @@ func recentLines(n int) string {
 	return b.String()
 }
 
+// parseCase replaces old with new in baseLesson, or uses text. An empty want
+// means that the text parses.
+type parseCase struct {
+	name, old, new, text, want string
+}
+
+// tallyCases returns the cases of TestParseLesson for the Tally line.
+func tallyCases() []parseCase {
+	return []parseCase{
+		{name: "negative count", old: "helped 5", new: "helped -1", want: "Tally line"},
+		{name: "member sum differs", old: broken9, new: "broken 9 (lead 5, developer 3)", want: wantSum},
+		{name: "missing part", old: "helped 5, ", new: "", want: "Tally line"},
+		{name: "each run helped", old: "helped 5, broken 9", new: "helped 14, broken 0"},
+		{name: "helped above runs", old: "helped 5", new: "helped 15", want: wantBounds},
+		{name: "a run with a break and no count", old: broken9, new: "broken 8", want: wantBounds},
+		{name: "member with no count", old: broken9, new: "broken 9 (lead)", want: wantSum},
+		{name: "empty member part", old: broken9, new: "broken 9 ()", want: wantSum},
+	}
+}
+
 func TestParseLesson(t *testing.T) {
 	t.Parallel()
 	const recent = "- 2026-12-15 lead: cd and check in one batch, check ran first\n- 2026-12-16 lead: again\n"
-	// Each case replaces old with new in baseLesson, or uses text. An empty
-	// want means that the text parses.
-	tests := []struct {
-		name, old, new, text, want string
-	}{
+	tests := slices.Concat(tallyCases(), []parseCase{
 		{name: "base"},
 		{name: "a new ID form", old: titleID, new: "L-20261216-a3f9c2:"},
 		{name: "member part", old: broken9, new: "broken 9 (lead 5, developer 3, reviewer 1)"},
@@ -382,11 +408,6 @@ func TestParseLesson(t *testing.T) {
 		{name: "none for a decided status", old: "2026-12-15 owner: backport queued", new: noDecision, want: "Decided"},
 		{name: "no owner", old: "owner: backport", new: "backport", want: "Decided line"},
 		{name: "bad Decided date", old: "Decided: 2026-12-15", new: "Decided: 2026-02-30", want: wantDate},
-		{name: "negative count", old: "helped 3", new: "helped -1", want: "Tally line"},
-		{name: "member sum differs", old: broken9, new: "broken 9 (lead 5, developer 3)", want: wantSum},
-		{name: "missing part", old: "helped 3, ", new: "", want: "Tally line"},
-		{name: "member with no count", old: broken9, new: "broken 9 (lead)", want: wantSum},
-		{name: "empty member part", old: broken9, new: "broken 0 ()", want: wantSum},
 		{name: "First with no member", old: "First: 2026-12-14 lead,", new: "First: 2026-12-14,", want: "First line"},
 		{name: "First with a bad date", old: "First: 2026-12-14", new: "First: 2026-12-32", want: wantDate},
 		{name: "11 Recent lines", old: recent, new: recentLines(11), want: "at most 10"},
@@ -394,8 +415,8 @@ func TestParseLesson(t *testing.T) {
 		{name: "Recent with no member", old: "16 lead: again", new: "16: again", want: wantEntry},
 		{name: "Recent with a bad date", old: "- 2026-12-16 lead", new: "- 2026-13-16 lead", want: wantDate},
 		{name: "Recent out of order", old: "- 2026-12-16 lead", new: "- 2026-12-14 lead", want: "oldest first"},
-	}
-	compared := testutil.CountCases(t, 48)
+	})
+	compared := testutil.CountCases(t, 51)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
