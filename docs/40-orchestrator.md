@@ -1117,11 +1117,13 @@ Owner decision of 2026-12-15: (a).
   one batch. After that,
   a `proposed` row that is not in the top 5 of two improve steps in a row
   retires as "not ranked", and a later note raises it again with its count.
-  The register stays short, and no row waits for years.
+  The register (at commit `838757d`) stays short, and no row
+  waits for years.
 - (b) The table only. Rows still wait for the user (process feedback,
   section 8). The list grows again with each run.
 - (c) Retire all 57 rows as "not decided", and keep their evidence in the
-  run records. Fast, but the merges into trials are lost.
+  run records (at commit `838757d`). Fast, but the merges into
+  trials are lost.
 
 Recommendation: (a).
 
@@ -1167,7 +1169,8 @@ Owner decision of 2026-12-15: (a), then (b) after two runs with the orchestrator
 
 ### Question 6: which models do the two coordinators use?
 
-The run records do not measure the tokens of each member (run
+The run records (at commit `838757d`) do not measure the
+tokens of each member (run
 additive-list-merge, measures).
 
 - (a) Opus with high effort for both the orchestrator and the development
@@ -1180,9 +1183,10 @@ additive-list-merge, measures).
   needs a list of hubs (section 4.5).
 
 Recommendation: (a) for the first runs, with a token measure added to the
-run record; then decide with the R25 table.
+run record (at commit `838757d`); then decide with the R25 table.
 
-Owner decision of 2026-12-15: (a), with a token measure added to the run record.
+Owner decision of 2026-12-15: (a), with a token measure added to the run record
+(at commit `838757d`).
 
 ### Question 7: what is in S2, and in which order?
 
@@ -1243,7 +1247,7 @@ changes", with 14 Important and 12 Minor findings.
 | I-4 | Done. The deny rules are called guards for the plain form, with their prompt rules kept; P7 has the path and wrapper forms; `status` and `read` let the orchestrator run no `hc` at all. |
 | I-5 | Done. `I-89` has no later mechanism and takes `I-49`; `I-82` lands with its two probes, and the heredoc case waits for P7. |
 | I-6 | Done, with one change. `task check` lists the removed lines that hold a decision (S2c2) and does the byte check of R6 (S2c3, N-4). It does not check that a decision ID is named in the newest brief: naming an ID does not show that a fix kept the decision, and the removed-line list is the check that found V5-1. `I-62` merges into `I-9` until then. |
-| I-7 | Done. The register reference test is in the change before S2 (section 7.1), and the first batch removes the `-process` text. |
+| I-7 | Done. The register reference test (at commit `838757d`) is in the change before S2 (section 7.1), and the first batch removes the `-process` text. |
 | I-8 | Done. P16; `watch` returns on each member that ends a turn after work; the orchestrator waits with `watch`; `notes = false` and `watch` are the fallbacks (section 4.2). |
 | I-9 | Done in part. Rows that an owner decision holds, or that a backlog row or a delivery step names, are exempt, and the rank counts the evidence of all runs. Not done: the status `core candidate` for `I-20` and `I-21`, because the owner decided on 2026-12-14 that they are not core candidates until refined more. |
 | I-10 | Done. Section 6.2, item 5. |
@@ -1251,16 +1255,16 @@ changes", with 14 Important and 12 Minor findings.
 | I-12 | Done. Section 5.4: the orchestrator archives after its last write; the improve phase keeps its state in the work root; the hand-off gets the result line. |
 | I-13 | Done. Section 5.4, step 7, gives the order; `--check` is exempt from step 2 of `start`; section 5.2 says what `--check` shows. |
 | I-14 | Done. The orchestrator runs the check with the copy of the remote main and the path check first; the R23 count names the members that the development lead briefs; section 5.9 adds a lock in this repository; `stop` takes one member. |
-| M-1 | Done. `I-30`, `I-39` and `I-53` merge into trials; `I-40` stays in `proposed`. The count stays 57. |
+| M-1 | Done. `I-30`, `I-39` and `I-53` merge into trials; `I-40` stays in `proposed`. The count stays 57 (at commit `838757d`). |
 | M-2 | Done. S2e is not a delivery step and gets its ADR at the backport; it rewrites `process-steward.yaml`. |
-| M-3 | Done. The table of the six trials has a measure column. |
+| M-3 | Done. The table of the six trials (at commit `838757d`) has a measure column. |
 | M-4 | Done. A roadmap step name is an ID; the stable backlog IDs ship in S2d, before the first hand-off of the orchestrator. |
 | M-5 | Done. The steward writes its report file, and the orchestrator reads it after `watch` (section 5.4). |
 | M-6 | Done. `task check` counts by the title kind; the backport of `I-23` comes before S2c2. |
 | M-7 | Done in part. S2c is split into S2c1, S2c2 and S2c3. The owner decided on 2026-12-15 that S2c1 goes before the templates task; the templates task stays before S2c2. Later on 2026-12-15, after the second dogfood run, the owner moved the templates task before S2a1, with one developer and without the parallel-developer trial (section 7). |
 | M-8 | Done. Section 5.6. |
 | M-9 | Done. `--hc-prefix` and `hc --print-env`. |
-| M-10 | Done for (1) to (3): the token measure is in the run record template of the first improve batch with P17 (N-6), the R25 table in S2c2, and the task commands take the session. (4): listed in section 9.2 and not edited here, because the requirements page holds the owner's requirements. (5): agreed; S2c3 says that the class check of R8 waits for R13. |
+| M-10 | Done for (1) to (3): the token measure is in the run record template (at commit `838757d`) of the first improve batch with P17 (N-6), the R25 table in S2c2, and the task commands take the session. (4): listed in section 9.2 and not edited here, because the requirements page holds the owner's requirements. (5): agreed; S2c3 says that the class check of R8 waits for R13. |
 | M-11 | Done for (1) to (3): sections 1 to 5 no longer point to sections 6 to 11 and hold no progress text; the facts moved to the research note, with the G items; section 9.3 gives each owner decision a home. (4): listed in section 9.2, for the acceptance of the plan. |
 | M-12 | Done. P3, P4a and P7 hold the three probes; P16 is new. |
 
@@ -1275,10 +1279,10 @@ approved their fixes on 2026-12-15.
 | N-3 | Done. Section 5.6 calls the `Edit` deny rules a guard for the plain form and keeps the prompt rule; K10 says what they stop; P18 probes the glob. |
 | N-4 | Done. The R6 check of `task check` moved to S2c3; S2c2 keeps the removed lines and the rounds. |
 | N-5 | Done. Sections 2, 3 and 9.3 hold both halves of question 5; a new backlog row holds the hook. |
-| N-6 | Done. The first improve batch adds the token section of the run record template; P17 moved to it. |
+| N-6 | Done. The first improve batch adds the token section of the run record template (at commit `838757d`); P17 moved to it. |
 | N-7 | Done. The update of the process feedback design waits for the backport of the improve phase (section 7.9). |
 | N-8 | Done. H14 cites the manual for `HC_SOCKET`; P15 asks what it selects. |
-| N-9 | Done. Section 7.1 names the files and the Status column that the test reads, and says why it passes on main when it lands. |
+| N-9 | Done. Section 7.1 (at commit `838757d`) names the files and the Status column that the test reads, and says why it passes on main when it lands. |
 
 ## 12. Left to the builder
 
