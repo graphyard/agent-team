@@ -200,7 +200,7 @@
       ],
       "outputs": {
         "herdr/config/herdr-core/templates/developer.md": "sha256:<varies>",
-        "machines/local/developer/claude/hooks/send-message.py": "sha256:04fe6ca38838d3304235e0b7508467a79dacc0bab5b0298a911d7f43dee39ea5",
+        "machines/local/developer/claude/hooks/send-message.py": "sha256:4aef44a078562d8a77a94be560600fee5bb7d3ce1b813c55560abf4f47f6396e",
         "machines/local/developer/claude/mcp.json": "sha256:<varies>",
         "machines/local/developer/claude/settings.json": "sha256:<varies>",
         "machines/local/developer/claude/system-prompt.md": "sha256:<varies>",
@@ -384,7 +384,7 @@
       ],
       "outputs": {
         "herdr/config/herdr-core/templates/lead.md": "sha256:<varies>",
-        "machines/local/lead/claude/hooks/send-message.py": "sha256:55f7ddf1ae43bf512dc68e21565198a51cb732558d1bf110a634e7817976b3eb",
+        "machines/local/lead/claude/hooks/send-message.py": "sha256:f6760ac217e76fbcf5c5b85a0cdbc1c3f5c08d6b83eb5a376b4014b2561cdef1",
         "machines/local/lead/claude/mcp.json": "sha256:<varies>",
         "machines/local/lead/claude/settings.json": "sha256:<varies>",
         "machines/local/lead/claude/system-prompt.md": "sha256:<varies>",
@@ -576,7 +576,7 @@
       ],
       "outputs": {
         "herdr/config/herdr-core/templates/reviewer.md": "sha256:<varies>",
-        "machines/local/reviewer/claude/hooks/send-message.py": "sha256:b9fedad67e9fac7efe95e61381d0a9c09499dd64ea1d63d6fa69b56669c6bdb3",
+        "machines/local/reviewer/claude/hooks/send-message.py": "sha256:bc20a76fdf40f2addb73c338fb2f3a3565bdca5e1265cd9ae9e561c41c16b147",
         "machines/local/reviewer/claude/mcp.json": "sha256:<varies>",
         "machines/local/reviewer/claude/settings.json": "sha256:<varies>",
         "machines/local/reviewer/claude/system-prompt.md": "sha256:<varies>",

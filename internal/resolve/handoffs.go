@@ -37,11 +37,12 @@ message.
 `
 
 // ReplyByName is the sentence that tells a member how to address a reply. A
-// received message shows its sender as a uds: address, and the send-message
-// hook denies a call to such an address. The section Hand-offs of each member
-// with recipients holds the sentence, and the reason of the hook for a uds:
-// address starts with it.
-const ReplyByName = "Reply to a member by its session name, never by the `uds:` address that a message shows."
+// received message has a uds: address in from and the session name of its
+// sender in from-name, and the send-message hook denies a call to such an
+// address. The section Hand-offs of each member with recipients holds the
+// sentence, and the reason of the hook for a uds: address starts with it.
+const ReplyByName = "Reply to a member by its session name (the `from-name` of a message), " +
+	"never by the `uds:` address in `from`."
 
 // sendHandoffs ends the section Hand-offs of each member of a team with
 // messages that has recipients.

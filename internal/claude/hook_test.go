@@ -39,7 +39,8 @@ const (
 	udsAddress = "uds:/run/user/1000/cc-socks/3133398.sock"
 	// replyByName is the sentence that starts the reason of the hook for a
 	// uds: address.
-	replyByName = "Reply to a member by its session name, never by the `uds:` address that a message shows."
+	replyByName = "Reply to a member by its session name (the `from-name` of a message), " +
+		"never by the `uds:` address in `from`."
 )
 
 // editSettings returns the deny rules for the Claude settings files of the

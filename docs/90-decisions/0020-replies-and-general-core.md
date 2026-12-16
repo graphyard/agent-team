@@ -29,8 +29,8 @@ The owner also decided on 2026-12-15 that a member replies to another member
 by its session name, and that the hook says so.
 
 - The section Hand-offs of each member with recipients says: "Reply to a
-  member by its session name, never by the `uds:` address that a message
-  shows."
+  member by its session name (the `from-name` of a message), never by the
+  `uds:` address in `from`."
 - The send-message hook denies each call whose `to` or `recipient` is a
   string that starts with `uds:`, after leading white space and in any case,
   also when the list of the hook holds that string. The reason is the
@@ -59,11 +59,13 @@ A rule that only one repository uses belongs in that repository, which is what
 [General core](../20-config-generator.md#78-general-core) asks of each other
 text of one project.
 
-A received message shows its sender as a `uds:` address. In the second
-dogfood run, a member replied to that address, and the refusal did not say
-why ([facts](../35-member-messages.md#4-facts-from-claude-code)). The member
-has its session names in its section Hand-offs, so a sentence there and a
-clear reason are enough.
+A received message has a `uds:` address in `from`, and the description of
+`SendMessage` tells the model to reply to `from`. In the second dogfood run,
+a member replied to that address, and the refusal did not say why
+([facts](../35-member-messages.md#4-facts-from-claude-code)). The message
+has the session name of its sender in `from-name`, and the member has its
+session names in its section Hand-offs. So a sentence there and a clear
+reason are enough.
 
 ## Related
 
