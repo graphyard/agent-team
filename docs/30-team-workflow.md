@@ -335,10 +335,13 @@ moves into this fragment, so that the rule is in one place.
 
 ### 6.1 Code search in a worktree
 
-A codegraph index is the folder `.codegraph/` at the root of a repo. It
-ignores itself (it holds a `.gitignore` of `*`), so a new worktree has no
-index. The index stores file paths relative to the root, a content hash of
-each file, and the commit it was made at; it stores no absolute path
+A codegraph index is the folder `.codegraph/` at the root of a repo. Git
+does not track it, so a new worktree has no index. The folder holds a
+`.gitignore` that ignores each file in it but itself. So a repo also
+ignores `.codegraph/` (for example in its root `.gitignore`); else Git shows
+`.codegraph/.gitignore` as untracked, and a worktree with a copy of the index
+is not clean. The index stores file paths relative to the root, a content
+hash of each file, and the commit it was made at; it stores no absolute path
 *(read from an index of codegraph 1.6.7)*. So a copy of the index of the
 main checkout fits a worktree of the same repo, and `codegraph sync`
 updates it to the files of the worktree.
@@ -392,9 +395,9 @@ a worktree (section 6).
    branch. It never uses `-D`.
 3. It runs `cd '<main checkout>'`, then removes the worktree with
    `git worktree remove '<worktree>'`. The
-   index in `.codegraph/` is an ignored file, so it does not stop the
-   removal. The lead does not stop a process that it did not start (the
-   code search fragment). If the removal fails, the lead asks the user.
+   index in `.codegraph/` does not stop the removal when the repo ignores
+   `.codegraph/` (section 6.1). The lead does not stop a process that it
+   did not start (the code search fragment). If the removal fails, the lead asks the user.
 4. It runs `git worktree prune`.
 5. It lists the task folder with `ls -A`, so that it also sees files whose
    names start with `.`, removes each file by its name with

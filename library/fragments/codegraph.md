@@ -13,7 +13,10 @@ In a worktree:
 3. If `codegraph sync` reports a lock, stop and report. Do not run `codegraph unlock`.
 4. If the worktree has no `.codegraph/` index, use `Read` and `Grep` there.
 
-The index ignores itself, so a new worktree has no index. When the lead
+Git does not track the index, so a new worktree has no index. The
+`.gitignore` in `.codegraph/` ignores each file there but itself. So
+unless the repository also ignores `.codegraph/`, git shows that file as
+untracked, and a worktree with an index is not clean. When the lead
 creates a worktree, the lead sets up its index:
 
 1. If the main checkout has no `.codegraph/` index, skip steps 2 to 4.

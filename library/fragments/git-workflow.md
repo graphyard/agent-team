@@ -153,9 +153,9 @@ steps 1 to 4 in each repository of the task. Then do step 5 one time.
    said to drop the commits, ask the user to delete the branch.
    Never use `git branch -D`.
 3. Run `cd '<main checkout>'`. Then run
-   `git worktree remove '<worktree>'`. The
-   `.codegraph/` index is an ignored file, so it does not stop the
-   removal. Do not stop a process that you did not start. If the removal
+   `git worktree remove '<worktree>'`. A `.codegraph/` index does not
+   stop the removal when the repository ignores `.codegraph/` (see "Code
+   search"). Do not stop a process that you did not start. If the removal
    fails, ask the user.
 4. Run `git worktree prune`.
 5. Use absolute paths, because the folder where you start can have files
