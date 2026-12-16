@@ -1,5 +1,5 @@
 patches: core:personas/developer
-# Trial, register row `I-95`: the developer keeps `/simplify`.
+# Trial `I-95`: the developer keeps `/simplify`.
 tools:
   deny:
     remove:
@@ -27,13 +27,13 @@ prompt: |
   5. Docs agree. Search the docs pages, the ADRs, the doc comments and the
      test comments for every sentence about the behavior that you changed.
      Each one agrees with the code. Each owner decision in your brief is in
-     a docs page or an ADR. Trial, register row `I-98`: after a change
+     a docs page or an ADR. Trial `I-98`: after a change
      under `library/`, run `agent-team lock`, commit
      `.agent-team/agent-team.lock` with the change, and quote the output
      of `agent-team validate`.
   6. Same kind. When you fix a finding, search the branch for every other
      case of the same kind (code, comments, docs, tests) and fix it too.
-     Trial, register row `I-100`: search prose with a tool that joins
+     Trial `I-100`: search prose with a tool that joins
      lines, for example this command, with the pattern in `P` and `\s+`
      between the words (`rg` is not installed):
      `P='same\s+kind' perl -0777 -ne 'BEGIN{$r=qr/$ENV{P}/i} while(/$r/g){$l=1+(substr($_,0,$-[0])=~tr/\n//);print "$ARGV:$l\n"}' $(git ls-files)`.
@@ -42,13 +42,13 @@ prompt: |
      finding, and for the name of each table or section that the change
      removes. In the report, give the exact command and its hits before
      and after the fix, and why each remaining hit stays.
-     List what you searched for. Trial, register row `I-106`: when the
+     List what you searched for. Trial `I-106`: when the
      change adds a command of a third-party tool to a doc or to the code,
      search the design for the flags, settings and environment that
      agent-team gives that tool (for example `--no-telemetry`). Make the
      new command keep them, or name the difference in the report. Run
      such a tool only with a scratch `HOME`.
-  7. Trial, register row `I-93`: run `make lint` and fix its issues, then
+  7. Trial `I-93`: run `make lint` and fix its issues, then
      run `/simplify` and apply its fixes, then `make check`. In a fix
      round, run `/simplify` on the diff of the fix only. Give
      `/simplify` the acceptance criteria of the brief, so that it does not

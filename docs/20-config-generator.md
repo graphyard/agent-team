@@ -1100,8 +1100,8 @@ its own `go test` run after the other tests. Tests that run at the same time
   prompt of the adversarial reviewer has the steps, the attack checklist,
   the limit of five P2 findings and the "Not checked" rule. The prompt of the
   lead has no verdict gate, and the default team has no member on that
-  persona. No persona, fragment or team file of the core names a register
-  row, a trial or a file of `.agent-team/`. The tests count the members and
+  persona. No persona, fragment or team file of the core names a lesson,
+  a trial or a file of `.agent-team/`. The tests count the members and
   the files that they compared
   ([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
 - Version tests: an unmet `requires:` minimum, a core hash that differs

@@ -11,11 +11,12 @@ config:
 # Prompt fragments of the core library, of the project layer of this
 # repository and of the test fixture libraries are prompt text, not
 # documents. They have no heading. Golden files are the generated output of a
-# test, such as system prompts, not documents. The templates of the project
-# layer hold <...> placeholders, which read as HTML.
+# test, such as system prompts, not documents. The lesson files of the project
+# layer are records with a fixed line format, which TestLessonFiles checks.
 ignores:
   - "library/fragments/**"
   - ".agent-team/fragments/**"
+  - ".agent-team/feedback/lessons/**"
   - ".agent-team/feedback/templates/**"
   - "internal/*/testdata/*/fragments/**"
   - "internal/*/testdata/golden/**"

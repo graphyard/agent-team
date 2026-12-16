@@ -526,7 +526,7 @@ user says so.
   protocol (`## Round <n>`, the IDs `R<round>-<number>`, the check of each
   fix in round 2 and later): the protocol needs lead rules that the core does
   not have, so it is trial text of the project layer
-  (`.agent-team/personas/reviewer-trial.yaml`, register row `I-2`) until the
+  (`.agent-team/personas/reviewer-trial.yaml`, lesson `I-2`) until the
   lead rules of `I-3` are backported ([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
 - `adversarial-reviewer` gives the merge verdict of a task. The persona is in
   the core library, but the default team has no member on it, and the core
@@ -546,7 +546,7 @@ user says so.
   other notes of the lead or an earlier verdict, and it does not use an
   earlier verdict that it holds in its own context. A new process for each
   verdict is not part of the persona. This project asks for it in a trial
-  rule of the lead (register row `I-92`). Its prompt gives this method:
+  rule of the lead (lesson `I-92`). Its prompt gives this method:
   1. List the requirements from the design, the plan, the design records
      and the owner decisions (`Q1`, `Q2`, ...), each with its source.
   2. Find the facts from the code, by reading, running and probing, without

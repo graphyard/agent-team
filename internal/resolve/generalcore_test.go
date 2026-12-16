@@ -63,7 +63,7 @@ func generalDeny() []denyTerm {
 		{`\bdeadcode\b`, "deadcode -test"},
 		{patNilaway, "NilAway"},
 		{`\bgolangci`, "golangci-lint"},
-		{registerRef.String(), "register row I-2"}, // registerRef is in registerrefs_test.go
+		{lessonRef.String(), "lesson I-2"}, // lessonRef is in lessonrefs_test.go
 		{`agent-team-dogfood`, "agent-team-dogfood-env"},
 		// The project layer and its trials are not in the core.
 		{`\btrial\b`, "a trial rule"},

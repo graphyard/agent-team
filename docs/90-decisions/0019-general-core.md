@@ -1,6 +1,6 @@
 # ADR 0019: The core library is general
 
-- Status: Accepted; amended by [ADR 0020](0020-replies-and-general-core.md) (the check and the rank live in the project layer of this repository, a test also scans the text that Go code writes)
+- Status: Accepted; amended by [ADR 0020](0020-replies-and-general-core.md) (the check and the rank live in the project layer of this repository, a test also scans the text that Go code writes), [ADR 0031](0031-lesson-files-for-process-feedback.md) (the record of a backport and of a partial backport)
 - Date: 2026-12-15
 - Amends: [ADR 0018](0018-review-rules-in-core.md) (the check of project
   text in the core: the test now has a deny list and covers each file that

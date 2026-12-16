@@ -6,12 +6,12 @@ prompt: |
 
   {{include "fragments/probes-no-cleanup.md"}}
 
-  Trial, register row `I-10`: put a clone, a `git archive` copy or a
+  Trial `I-10`: put a clone, a `git archive` copy or a
   build that a probe needs in a scratch folder outside the task folder.
   Put only the scripts of a probe and their outputs in
   `probes-{{persona.name}}/`.
 
-  Trial, register row `I-10`: to run the checks of this repository, make
+  Trial `I-10`: to run the checks of this repository, make
   a copy in a scratch folder: `git archive <tip> | tar -x -C '<copy>'`,
   then `git init`, `git add` and a commit in the copy, then `make tools`
   there. Run `CI=1 make check` in the copy. Never run `make test` or
