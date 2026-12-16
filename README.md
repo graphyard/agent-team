@@ -160,9 +160,10 @@ the project.
    `No, exit` first, and that answer ends the member. Accept the prompt
    before you `send` to the member. A `send` to a member on a prompt fails
    with `blocked` (exit 9) and changes nothing. Of the `team` commands, only
-   `team keys`, or `team send --force`, answers the prompt. Attach to the
-   member and select `Yes, I trust this folder`, or send the keys. Read the
-   screen first, because the keys answer the dialog that is open:
+   `team keys` answers the prompt as you choose. `team send --force` answers
+   it too, but with the selected answer `No, exit`: the member ends. Attach
+   to the member and select `Yes, I trust this folder`, or send the keys.
+   Read the screen first, because the keys answer the dialog that is open:
 
    ```bash
    team read lead

@@ -101,7 +101,7 @@ A change of a file in `.agent-team/` reaches a member only when the team
 starts again from a new build. A running member keeps its prompt.
 
 The committed layer runs each member in the `auto` permission mode:
-[`personas/claude-auto.yaml`](../../.agent-team/personas/claude-auto.yaml)
+[`personas/claude.yaml`](../../.agent-team/personas/claude.yaml)
 patches `core:personas/claude` (owner decision, 2026-12-13). In this
 mode, Claude Code enforces the deny rules of each persona, not its allow
 rules. So of the rules of a persona, only its deny rules limit its

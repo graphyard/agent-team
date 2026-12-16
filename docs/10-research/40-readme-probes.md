@@ -1,4 +1,4 @@
-# Probes U1 to U10 for the README
+# Probes U1 to U12 for the README
 
 Probe date: 2026-12-15. hc 0.1.23, herdr-app 0.1.21, Claude Code 2.1.348.
 The user ran these probes in the outside session. They give the facts that the
@@ -19,6 +19,10 @@ README, and `<dir>` is the session folder.
 
 U10 ran with hc 0.1.23 and herdr-app 0.1.21, on the scratch copy whose 5
 members ran. The trust prompt was not accepted.
+
+U11 and U12 ran after the docs run part 3, with hc 0.1.23, herdr-app 0.1.21
+and Claude Code 2.1.348, in the core `at-test-p3`, on a scratch copy of
+`f6c9f3d`.
 
 ## U1: the trust prompt and its keys
 
@@ -98,8 +102,8 @@ reaches each member of the project.
 
 The exit code was 9, and the screen did not change.
 
-Result: a plain `send` does not answer the dialog. `keys` (U1) and, by the
-hint, `send --force` answer it.
+Result: a plain `send` does not answer the dialog. `keys` (U1) answers it.
+`send --force` answers it with the selected answer (U11).
 
 ## U8: the label loop
 
@@ -144,6 +148,26 @@ labels were then made in the same shell.
 
 Result: with a short folder, the app, the space and the labels work.
 
+## U11: `send --force` to a member on the trust prompt
+
+`team send --force lead hi` exited 0 and printed
+`{"started":false,"status":"blocked"}`. The Enter chose the selected
+`No, exit`: the member printed "Claude Code didn't start because this
+folder isn't trusted", and its state became `finished`.
+
+Result: `send --force` answers the prompt with the selected answer, and
+the member ends.
+
+## U12: a second start of the herdr app
+
+A second start of the app with the same `apphome` worked: the old
+`herdr-app.sock` was still there, the app started with no socket error,
+`space.new` printed a space, and a label on a member took it. A start of a
+second app on the same folder while the first ran exited 0 at once, with no
+output, and left one app process.
+
+Result: the README advice to reuse the folder works.
+
 ## What stays open
 
 - P4b: the accept by `enter` was not probed (U1), and so the status after
@@ -152,5 +176,3 @@ Result: with a short folder, the app, the space and the labels work.
   not probed.
   [Section 5.10 of the orchestrator design](../40-orchestrator.md#510-spaces-in-the-herdr-app)
   relies on it.
-- A second start of the app in a folder that it used before was not probed.
-  The README suggests it to keep the settings of the app.
