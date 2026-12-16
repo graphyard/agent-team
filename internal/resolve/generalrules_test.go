@@ -25,11 +25,12 @@ func TestGeneralRulesReachEachMember(t *testing.T) {
 		{"Never send a plain `cd` inside a compound command.", 1},
 		{"give the exact command that you ran and its result", 1},
 		{"**Avoid hotspot files.**", 1},
+		{"They override rules 9 to 11, not 1 to 8.", 1},
 		{"Use no process words", 1},
 		{"step 4 of the coding workflow", 0},
 	}
-	if len(rules) != 6 {
-		t.Fatalf("the test checks %d rules, want 6", len(rules))
+	if len(rules) != 7 {
+		t.Fatalf("the test checks %d rules, want 7", len(rules))
 	}
 	compared := testutil.CountCases(t, 4)
 	for _, name := range []string{lead, developer, reviewer, adversarial} {

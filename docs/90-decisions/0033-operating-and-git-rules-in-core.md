@@ -27,6 +27,8 @@ and to remove the project copies.
   several writers has its own file in a folder, and a shared file holds the
   content that one owner edits (owner decision of 2026-12-15). This ADR moves
   no hotspot of this repository.
+- **Operating rule 8** (Repo rules first): the rules of a repository override
+  operating rules 9 to 11, not 1 to 8 (owner decision of 2026-12-16).
 - The commit step of the git workflow no longer names a step of the coding
   workflow, which only the `developer` has.
 - The core no longer says that the codegraph index ignores itself. The
