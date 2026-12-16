@@ -17,6 +17,5 @@ ignores:
   - "library/fragments/**"
   - ".agent-team/fragments/**"
   - ".agent-team/feedback/lessons/**"
-  - ".agent-team/feedback/templates/**"
   - "internal/*/testdata/*/fragments/**"
   - "internal/*/testdata/golden/**"
