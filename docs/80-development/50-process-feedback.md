@@ -16,37 +16,43 @@ and steps that a person did by hand. A session outside the team found and
 wrote them down by hand. Most of them were saved only in a git-ignored
 report.
 
-This page makes that loop a part of the way that we develop agent-team:
+This page makes that loop a part of the way that we develop agent-team, and
+it is the one home of its design:
 
-1. Each member records what it observes about the process.
-2. A `process-steward` member collects the notes of each task, measures
-   the task, and routes each improvement to its destination.
-3. The owner approves each change.
+1. Each member records what it observes about the process, and names the
+   lesson that each note is about.
+2. A `process-steward` member keeps one file for each lesson, measures the
+   task, and routes each improvement to its destination.
+3. The owner approves each change of status.
 4. Each change is tried in runs. A change that proves itself in at least
    two runs can be backported to the core library, when the owner decides.
+
+The feedback takes room for each lesson, not for each run, so it stays small
+over many runs.
 
 ## 2. Goals, non-goals and anti-goals
 
 Goals:
 
-- Each process observation of a run is saved in a committed file, with its
-  evidence.
+- Each process observation of a run reaches a committed lesson file, with
+  its evidence.
 - Each observation goes to the right destination: the project layer of
   this repository, or the core library through the backlog.
-- Each change has a status, and the evidence of each run in which it was
-  used.
+- Each lesson has a status, and a tally of the runs that used it.
 - The backport of a change to the core is an explicit step with a decision
   of the owner, not a side effect.
 - Each recommendation uses measured outcomes where the files of the run
   give them.
+- A lesson keeps its file for life, so a search for its ID finds it, with
+  where it went.
 
 Non-goals:
 
 - A feature of the core library. The loop is a feature of the project
   layer of this repository. Users of agent-team do not get it, and the core
   personas do not change for it.
-- New Go code. The loop uses personas, fragments and files that the
-  project layer supports today.
+- New product code. The loop uses personas, fragments and files that the
+  project layer supports today. Go tests check the lesson files.
 - Product findings. The findings register of a task (`findings.md`) keeps
   them, as before.
 
@@ -54,10 +60,12 @@ Anti-goals:
 
 - A change of the process that the owner did not approve.
 - A change that reaches the core because it worked in one run.
-- A run record that only the lead writes. The lead takes part in the
-  process that the record judges, so the record quotes each member.
+- Feedback that only the lead writes. The lead takes part in the process
+  that the feedback judges, so each member writes its own notes.
 - A process change that stays in the project layer after its backport, so
   that the rule applies two times or hides a gap of the core version.
+- A record for each run, a summary on a schedule, or a cleanup of old
+  feedback.
 
 ## 3. Approaches
 
@@ -75,26 +83,27 @@ the task, routes each improvement and acts on the approved ones (C).
 
 The repository commits its project layer in `.agent-team/`:
 
-- `project.yaml`, `teams/` and `personas/`, `fragments/` and the files of
-  this page (section 8).
+- `project.yaml`, `teams/`, `personas/`, `fragments/` and `feedback/`, which
+  holds the [lesson files](#8-the-lesson-files) and the
+  [hand-off](#10-the-hand-off).
 - `.agent-team/.gitignore` keeps `sessions/` and `state/` out of git (ADR
   0011).
 
 The project personas are patches of the core personas, and new personas
 such as `process-steward`. The first content is the set of personas that the
-first dogfood run tried (section 10). A backport (section 8.2) removes its
-project copy, except a project part. The adversarial reviewer persona, the review rubric and the
-design quality standard are in the core since
+first dogfood run tried. A backport (section 8.2) removes its project copy,
+except a project part. The adversarial reviewer persona, the review rubric
+and the design quality standard are in the core since
 [ADR 0018](../90-decisions/0018-review-rules-in-core.md). The default team of
 the core has no adversarial reviewer member and the core lead has no verdict
 gate, so this project adds the member in `.agent-team/teams/default.yaml` and
 keeps the verdict rules in `.agent-team/personas/lead-trial.yaml`, until the
-lead rules of `I-3` are backported. What stays in the
-project layer for the reviewers is the review round protocol of register row
-`I-2` (a trial until the lead rules of `I-3` are backported, because the
-protocol needs them), the trial text of register row `I-89`, the process
-notes rule, which are features of this loop (section 2), and the "General
-core" check and its rank, which are rules of this repository
+lead rules of lesson `I-3` are backported. What stays in the project layer
+for the reviewers is the review round protocol of lesson `I-2` (a trial until
+the lead rules of `I-3` are backported, because the protocol needs them), the
+trial text of lesson `I-89`, the process notes rule, which are features of
+this loop (section 2), and the "General core" check and its rank, which are
+rules of this repository
 ([General core](../20-config-generator.md#78-general-core)).
 
 A change of a file in `.agent-team/` reaches a member only when the team
@@ -125,12 +134,15 @@ things:
 Each member also notes each permission prompt, refused tool and open
 dialog that stopped it.
 
-Each note has four parts:
+Each note has five parts:
 
 - **Observation:** what happened.
 - **Evidence:** a file and line, a quote, or a command and its output.
 - **Suggested change:** what would prevent it.
 - **Destination:** `project`, `core` or `unsure` (section 8).
+- **Lesson:** `` `I-94` helped ``, `` `I-94` broken `` or `new`: the
+  [lesson](#8-the-lesson-files) that the note is about and whether its rule
+  helped or was broken, or `new` when no lesson covers the note.
 
 A member with no notes writes "None." Process notes are not product
 findings: they do not go in `findings.md`, and they do not block a merge.
@@ -147,14 +159,10 @@ it), so it shares the work root of the team and finds the archive.
 
 ### 6.1 When it runs
 
-Since the owner decisions of 2026-12-14, an improve step between runs
-replaces the steward task after each task (R33 and R34 of the
-[orchestration requirements](plans/2026-12-13-orchestration-requirements.md)).
-The improve step writes the run record and the register entries. The
-steps below describe the steward task until S2 replaces them.
-
-The steward runs once for each task, after the task lands or the user
-stops it:
+An improve step between two runs does the job of the steward (R33 and R34 of
+the [orchestration requirements](plans/2026-12-13-orchestration-requirements.md)).
+Until the orchestrator of S2 runs that step, the session outside the team does
+it, with the same rules. When a steward task does it:
 
 1. At cleanup, before the lead deletes the task folder, the lead copies
    each Markdown file of the task folder to
@@ -165,48 +173,45 @@ stops it:
 2. The lead creates the task `<task id>-process`: its task folder, and a
    worktree on the branch `task/<task id>-process` from the default
    branch. It writes `brief-<member>.md`, with the member name of the
-   steward, with the task ID, the path of the archive and the paths of the
-   register and the earlier run records.
+   steward, with the task ID and the path of the archive.
 3. The lead tells the user (after S2, the orchestrator) that the brief is
    ready.
-4. The steward reads the archive, the improvements register and the
-   earlier run records. It does not need the worktree of the task.
+4. The steward reads the archive and the lesson files. It does not need the
+   worktree of the task.
 
-The steward runs after each task, also after a backport task. It does not
-run after a `-process` task of its own: the lead archives the files of a
-`-process` task, but creates no new steward task. Steward tasks run one at a time, so
-each `I-<number>` is unique.
+The steward does not run after a `-process` task of its own: the lead
+archives the files of a `-process` task, but creates no new steward task.
+Steward tasks run one at a time, so no two branches change one lesson.
 
 ### 6.2 What it does
 
-1. It writes the run record (section 7): the measures, each process note
-   quoted as its member wrote it, and its own analysis.
-2. It updates the improvements register (section 8): a new `proposed` row
-   for each suggested change, and the evidence of this run for each row in
-   `trial`.
-3. For each row in `trial` with at least two runs, it writes a
+1. It reads the output files that have process notes, in the order of their
+   file names. For each note that names a lesson, it updates the
+   [lesson file](#8-the-lesson-files). For each note marked `new`, it makes a
+   new lesson file, or uses a lesson that exists and covers the note.
+2. It counts the measures of section 7.1 and writes them in its report.
+3. For each lesson in `trial` with at least two runs, it writes a
    recommendation: backport, adopt for the project only, continue the
    trial, or retire. Each recommendation names the measures that support
    it, where the files give them.
-4. It commits the run record and the register with the new `proposed`
-   rows and the trial evidence. These are records, not changes of the
-   process, so they need no approval (section 9).
-5. It brings the proposals and recommendations to the user in one batch,
-   through the lead (after S2, the orchestrator). It does not ask the user
-   directly. Only its prompt holds this rule: the build does not let a
-   persona deny `AskUserQuestion`, and a [backlog](40-backlog.md) row
-   tracks the change.
+4. Before each commit that changes a lesson file, it runs `make test`. It
+   commits the lesson files. These are records, not changes of the process,
+   so they need no approval (section 9).
+5. It brings the status changes and recommendations to the user in one
+   batch ([section 8.3](#83-the-batch-of-the-owner)), through the lead (after
+   S2, the orchestrator). It does not ask the user directly. Only its prompt
+   holds this rule: the build does not let a persona deny `AskUserQuestion`,
+   and a [backlog](40-backlog.md) row tracks the change.
 6. After the decisions of the user, it acts on each approved item, in a
-   second commit:
+   second commit, and writes the decision in the `Decided` line of each
+   lesson:
    - a project change: it edits the files in `.agent-team/` and sets the
-     row to `trial`;
+     lesson to `trial`;
    - a framework defect, a missing feature or a backport: it adds a
-     backlog row to `docs/80-development/40-backlog.md` and sets the row
+     backlog row to `docs/80-development/40-backlog.md` and sets the lesson
      to `core candidate`;
    - a retirement: it removes the project files of the change and sets the
-     row to `retired`.
-
-   It adds the section "Decisions" to the run record in the same commit.
+     lesson to `retired`. The file stays.
 7. It reports to the lead, which checks the branch as
    [section 9](#9-approvals-and-the-light-check) says, and lands all its
    commits at one time. Then the lead cleans up the `-process` task.
@@ -222,8 +227,7 @@ unless its brief names the file. Its commands also write other paths
 The steward reads the work folder and the repository. Its `Edit` allow
 rules name these paths:
 
-- the files of section 8 and the other files in `.agent-team/` of its
-  worktree;
+- the lesson files and the other files in `.agent-team/` of its worktree;
 - `docs/80-development/40-backlog.md` in its worktree;
 - its report `report-<member>.md`, with its member name, in the folder
   of its task.
@@ -231,7 +235,8 @@ rules name these paths:
 Its `Bash` allow rules name the git commands that read and commit,
 `make test` in its bare form, and `go run ./cmd/agent-team validate` and
 `explain`. The steward does not run `make mdlint`: the lead runs it in
-its check (section 9).
+its check (section 9). It makes the ID of a new lesson with `openssl rand`,
+which writes no file.
 
 The steward runs in the `auto` mode (section 4), so its allow rules do
 not bind: they name the tools that its work needs. Its deny rules bind.
@@ -270,7 +275,7 @@ known ways around them, not a complete list:
   names `make`. This is why the allow rule names `make test` only in its
   bare form, with no `:*`, but in the `auto` mode an allow rule limits no
   command. No probe shows that Claude Code matches an allow rule with no
-  `:*` only exactly; register row `I-37` holds the probe.
+  `:*` only exactly; lesson `I-37` holds the probe.
 - markdownlint-cli2 reads a config file in each folder that it lints,
   and some of these files run as code. A `.markdownlint.cjs` in
   `.agent-team/` ran as code in `make mdlint` (verdict 2 of the same
@@ -288,7 +293,7 @@ commit, and not in the worktree of the steward. Section 9 item 4 gives
 the steps. The branch cannot change the script that checks it, but the
 `Makefile` and the tests of the branch still run with the rights of the
 user. Item 1 lets a `.markdownlint-cli2.yaml` pass, so the `make mdlint`
-of item 4 can still import a module that such a file names (register row
+of item 4 can still import a module that such a file names (lesson
 `I-50`).
 
 The known write paths of the commands of the steward are:
@@ -325,34 +330,12 @@ The known write paths of the commands of the steward are:
 A change that gives the steward a new command adds the write paths of
 that command to this list.
 
-## 7. The run record
-
-The steward writes one committed run record for each task:
-`.agent-team/feedback/runs/<task id>.md`. Task IDs start with the date. It
-has these sections:
-
-1. **Task:** the task ID, the commits that landed, and the dates.
-2. **Measures:** the measures that the files give (section 7.1).
-3. **Process notes:** each note of each member, quoted with its evidence.
-4. **Analysis:** the causes that the steward finds across the notes, for
-   example a rule that caused several fix cycles.
-5. **Proposals:** the new rows of the register, each with its destination.
-6. **Trial evidence:** a trace table with one line for each row in
-   `trial`: its rules or files, whether this task used it, a quote from
-   the archive that shows the use or the reason why it was not used, its
-   backlog row and part, and the runs that count. Then a recommendation
-   for each row with at least two runs that count.
-7. **Decisions:** the decision of the user on each proposal and
-   recommendation, with the date. The steward adds this section after the
-   decisions.
-
-Run records are not reports of a plan execution. They are committed,
-because they are the evidence for the decisions.
+## 7. Measures and task files
 
 ### 7.1 Measures
 
-The steward counts these from the files of the archive. It does not
-estimate them.
+The steward counts these from the files of the archive and writes them in
+its report. It does not estimate them.
 
 | Measure | Source |
 |---|---|
@@ -362,9 +345,9 @@ estimate them.
 | Findings that a check of the developer's definition of done should have found | the verdicts and the reviews, against the checks |
 | Owner questions before the first brief and after it | `log.md` |
 | Time from the first brief to the landing | `log.md` |
-| Tokens of each member | the transcript files of the session of each member (P17); else "not measured" |
+| Tokens of each member: model and effort, input, output, cache read and cache write | the transcript files of the session of each member (P17); else "not measured", with the reason |
 
-When a measure cannot be counted, the record says so and why.
+When a measure cannot be counted, the report says so and why.
 
 The table of task files is the one home of the kinds of files in a task
 folder, of their rounds and of their process notes. Lead rules 5, 8 and 17
@@ -375,135 +358,85 @@ accepts ([ADR 0012](../90-decisions/0012-review-files-by-member.md),
 
 | Task file | Written by | Round | Process notes | Counts in |
 |---|---|---|---|---|
-| `brief-<member>.md` | lead | the first brief of a member | none | "Fix briefs": each fix section in it, for a run before round files existed (register row `I-23`) |
+| `brief-<member>.md` | lead | the first brief of a member | none | "Fix briefs": each fix section in it, for a run before round files existed (lesson `I-23`) |
 | `brief-<member>-fix-<n>.md` | lead | a later round of the member. Its title names the kind: "Fix round", "Review round" or "Verdict" (lead rule 17) | none | "Fix briefs", only when its title is "Fix round". A round file of a review or a verdict counts in no measure: its round counts through its review section or its verdict file |
-| `report-<member>.md` | developer, process steward | one report; a later round adds a section | `## Process notes`. The steward writes its own notes in section 3 of the run record | none |
+| `report-<member>.md` | developer, process steward | one report; a later round adds a section | `## Process notes` | none |
 | `review-<member>.md` | reviewer | one section for each review round | `### Process notes` at the end of each round | "Review rounds": one for each round section |
 | `verdict-<n>-<member>.md` | adversarial reviewer | one file for each verdict | `## Process notes`, after the section Verdict | "Verdicts": one for each file |
 | `log.md` | lead | none | `## Process notes` | owner questions, exceptions to the limits, time |
 | `findings.md` | lead | none | none | P0 and P1 findings |
 | `probes-<member>/` | adversarial reviewer | none | none | none |
 
-### 7.2 Template
+## 8. The lesson files
 
-The template is in `.agent-team/feedback/templates/run-record.md`. The
-steward copies it for each run record and fills each part in `<...>`. It
-keeps each heading, also when a section is empty: then it writes "None."
+A lesson is one change of the way that the team works. Each lesson has one
+file, `.agent-team/feedback/lessons/<ID>.md`, for life:
 
 ```markdown
-# Run record: <task id>
-
-- Date: <date the task landed or stopped>
-- Steward task: none (R34 improve step)
-- Archive: {{team.work_dir}}/archive/<task id>/
-
-## 1. Task
-
-- Goal: <one sentence, from the first developer brief>
-- Outcome: <landed | stopped by the user>
-- Commits: <first commit>..<last commit> (<count>), landed as <commit on
-  the default branch>
-- Members: <each member, with its model>
-- First brief: <date and time, from log.md>
-- Landing: <date and time, from log.md>
-
-## 2. Measures
-
-| Measure | Value | Source |
-|---|---|---|
-| Fix briefs | <member: n, for each member that got one> | the files and sections of a fix round (design section 7.1, the table of task files) |
-| Review rounds | <member: n, for each reviewer> | review-<member>.md |
-| Verdicts | <member: n (merge or no merge for each), for each adversarial reviewer> | verdict-<n>-<member>.md |
-| P0 findings | <n> (review <n>, verdict <n>) | findings.md |
-| P1 findings | <n> (review <n>, verdict <n>) | findings.md |
-| Findings that a developer check should have found | <n>: <IDs, each with its check> | verdicts, reviews |
-| Owner questions before the first brief | <n> | log.md |
-| Owner questions after the first brief | <n>: <the subjects> | log.md |
-| Exceptions to the limits that the user allowed | <n>: <which> | log.md |
-| Time from the first brief to the landing | <hours and minutes> | log.md |
-
-### Tokens
-
-The token measure of each member (P17 of
-`docs/10-research/20-orchestrator-facts.md`). herdr gives no count for each
-member. The planned method, not verified until probe P17 runs: read the
-transcript files of the session of each member, and sum the usage fields
-of each turn. Until P17 runs, write "not measured: P17 open". Until the improve phase runs, the outside
-session fills this section.
-
-| Member | Model and effort | Input | Output | Cache read | Cache write | Source |
-|---|---|---|---|---|---|---|
-| <member> | <model, effort> | <n> | <n> | <n> | <n> | <the transcript files> or "not measured: <reason>" |
-
-## 3. Process notes
-
-Each note as its member wrote it, with no change. Write one heading for
-each member of the task, with its member name, also when two members share
-a persona. The process steward is the last one.
-
-### <member>
-
-> <note, quoted, with its observation, evidence, suggested change and
-> destination>
-
-## 4. Analysis
-
-<The causes that the steward finds across the notes and the measures.
-For each cause: what happened, the evidence (note, measure or file and
-line), and the step of the workflow where it started.>
-
-## 5. Proposals
-
-| Register ID | Change | Destination | From note | Recommendation |
-|---|---|---|---|---|
-| I-<n> | <one sentence> | <project, core or unsure> | <member, note> | <why, with the measures> |
-
-## 6. Trial evidence
-
-| Register ID | Rules or files | Used in this task | Evidence: a quote, or why not used | Backlog row and part | Runs that count |
-|---|---|---|---|---|---|
-| I-<n> | <the rule numbers or files of the row> | <yes or "not used"> | <a quote from the archive, or the reason> | <the backlog row and its part, or "none"> | <n> |
-
-For each row with at least two runs that count:
-
-- I-<n>: <backport | adopt | continue the trial | retire>, because
-  <measures and evidence>.
-
-## 7. Decisions
-
-Added after the decisions of the user.
-
-| Item | Decision | Date | Action |
-|---|---|---|---|
-| I-<n> | <approved, declined, backport, adopt, continue, retire> | <date> | <files changed, or backlog row added> |
+# I-94: run elsewhere in a subshell
+Status: trial (project) | Home: .agent-team/fragments/cd-in-sequence.md
+Keywords: cd, subshell, worktree
+Rule: A command in another folder runs in a subshell.
+Measure: Count plain cd slips in each run.
+Decided: 2026-12-15 owner: widened to each plain cd in a compound command
+Tally: runs 14, helped 3, broken 9 (lead 5, developer 3, reviewer 1)
+First: 2026-12-14 lead, `cd` and `git rev-parse` in one batch
+Recent:
+- 2026-12-16 lead: cd and check in one batch, check ran first
 ```
 
-## 8. The improvements register
+A file has these lines, in this order, with LF line ends, no byte order mark
+and nothing after the last `Recent` line:
 
-`.agent-team/feedback/improvements.md` has one row for each change:
-
-| Column | Content |
+| Line | Content |
 |---|---|
-| ID | `I-<number>`, never reused |
-| Change | what changes, in one sentence |
-| Origin | the run record and the note that proposed it |
-| Destination | `project`, `core` or `unsure` (section 8.1) |
-| Files | the files in `.agent-team/` that hold it, or the backlog row |
-| Status | see below |
-| Runs | for each run: the run record and what it showed |
-| Recommendation | the latest one of the steward, with its measures |
-| Decided | the date and the decision of the user |
+| Title | `# <ID>: <title>`. The ID is the file name without `.md`. |
+| `Status` | a status below, the destination in parentheses (`project`, `core` or `unsure`, section 8.1), then `Home`: the files that hold the rule or its backlog row, `merged into <ID>`, or `none` |
+| `Keywords` | 2 to 5 words with no spaces, separated by a comma and a space |
+| `Rule` | what changes, on one line |
+| `Measure` | the latest recommendation of the steward and what it counts, on one line |
+| `Decided` | `<date> owner: <the newest decision>`, or `none` for a `proposed` lesson with no decision |
+| `Tally` | `runs <n>, helped <n>, broken <n>`, with an optional part `(<member> <n>, ...)` that adds up to `broken` |
+| `First` | `<date> <member>, <origin>`. The member is the one that first saw it, or `outside` for the session outside the team. |
+| `Recent` | 0 to 10 lines `- <date> <member>: <text>`, oldest first. Adding an 11th drops the oldest. |
 
-Status values:
+**IDs.** `I-<number>` IDs keep their numbers and file names, and no new one
+is made. A new lesson has the ID `L-<yyyymmdd>-<6 lower-case hex>`: the date
+of the day that the lesson is made, and the output of `openssl rand -hex 3`.
+So several writers need no central allocation. No two lessons have one ID,
+also not two that differ only in case. The folder `lessons/` holds only
+regular `.md` files.
+
+**Status values:**
 
 | Status | Meaning |
 |---|---|
-| `proposed` | From a run record. Waits for the user. |
+| `proposed` | Waits for the user. |
 | `trial` | In `.agent-team/` and used in runs. |
 | `adopted` | Kept for this project only. Never backported. |
 | `core candidate` | The user approved a core change: a backport, a defect or a missing feature. A backlog row tracks it. |
-| `backported` | In the core library. The project copy is removed, except a project part that the Files column names (section 8.2). |
-| `retired` | It did not help or was replaced. The project copy is removed. |
+| `backported` | In the core library. The project copy is removed, except a project part that `Home` names (section 8.2). |
+| `retired` | It did not help, was replaced or was merged. The project copy is removed. |
+
+**Tally.** `runs` counts the runs that used the lesson. `broken` counts the
+breaks of its rule, and `helped` the runs that used it with no break. For
+each run that has a note about the lesson, the steward adds 1 to `runs`,
+1 to `broken` for each note that says `broken` (and to the member part when
+the line has one), and 1 to `helped` when no note of the run says `broken`.
+Each note also adds one `Recent` line. A run with no note about a lesson
+does not count.
+
+**Writers.** Any writer may add a new lesson file, on any branch. Only the
+process steward, or the session that does its job in the improve step,
+changes a file that exists, because two branches that change one `Tally`
+line conflict.
+
+**Prompts.** A persona or fragment of the project names the lesson of its rule
+as "Trial `I-<n>`" or with the new ID form. A test
+(`internal/resolve/lessonrefs_test.go`) fails when such a file names a lesson
+that has no file, or whose status is not `trial`, `adopted` or
+`core candidate`, so a retired rule cannot stay in a prompt. A second test
+(`internal/resolve/lessons_test.go`) checks the format of each file.
 
 ### 8.1 Routing
 
@@ -521,16 +454,16 @@ The steward sets the destination of each proposal:
 
 ### 8.2 Backports
 
-1. A row in `trial` has at least two runs with evidence in the register.
-   A run is one task with its own run record in which the change was
-   used: for example, a task with a fix cycle for the rule "stop on the
-   same kind". When a task did not use the change, its run record says
-   "not used", and the task does not count (owner decision, 2026-12-12).
+1. A lesson in `trial` has at least two runs in its tally. A run is one task
+   in which the change was used: for example, a task with a fix cycle for the
+   rule "stop on the same kind". A task that did not use the change does not
+   count (owner decision, 2026-12-12).
 2. The steward recommends a backport, with the measures.
 3. The user decides. A backport needs the decision of the user, also when
    the measures are good.
-4. The steward adds a backlog row "Backport `I-<number>`: …" with target
-   "Team workflow follow-up" and sets the row to `core candidate`.
+4. The steward adds a backlog row "Backport `I-<number>`: …" (or with the
+   new ID form) with target "Team workflow follow-up" and sets the lesson to
+   `core candidate`.
 5. Split the change by generality. The core serves any project
    ([General core](../20-config-generator.md#78-general-core)), and a rule of
    this repository names its own paths, tools and conventions. The general
@@ -544,15 +477,15 @@ The steward sets the destination of each proposal:
    verdict.
 7. The same change removes the project copy from `.agent-team/`, except the
    project part of step 5. The next run uses the core version alone, and its
-   run record checks that the core version works.
-8. The steward sets the row to `backported`, with the commit.
+   notes show whether the core version works.
+8. The steward sets the lesson to `backported`, and names the commit in
+   `Home`.
 
 A worked split, from the second dogfood run. The project text of the review
 rules said "the ADRs", "the status line, the index and the package map",
 and "the Go standard library". The check of the 184 lines that the run added
-to `library/` (run record
-`.agent-team/feedback/runs/2026-12-15-review-rules-backport.md`, section
-4.2) split each one:
+to `library/` (run record `2026-12-15-review-rules-backport`, section 4.2, at
+commit `838757d`) split each one:
 
 | Project text | General part, moved to the core | Project part, stays in the project |
 |---|---|---|
@@ -562,25 +495,48 @@ to `library/` (run record
 
 The check kept "package" as a unit of code of most languages.
 
-A backport can move only part of a row. Run 2 moved the rubric of `I-2` and
-kept its review round protocol in the project (owner decision D15 of the
-second dogfood run, [ADR 0018](../90-decisions/0018-review-rules-in-core.md)). Record a partial backport in three places:
+A backport can move only part of a lesson. Run 2 moved the rubric of `I-2`
+and kept its review round protocol in the project (owner decision D15 of the
+second dogfood run,
+[ADR 0018](../90-decisions/0018-review-rules-in-core.md)). Record a partial
+backport in three places:
 
-- The Files column of the register row names the part that moved
-  (`core: <file>`) and the part that stays (`project: <file>`).
-- The Recommendation column says why that part stays and when it moves, for
-  example the lead rules that it needs.
+- `Home` names the part that moved (`core: <file>`) and the part that stays
+  (`project: <file>`).
+- `Measure` says why that part stays and when it moves, for example the lead
+  rules that it needs.
 - A backlog row holds the part that stays, with its trigger.
 
-The Status column follows the part that moved. The backlog row, not the
-status, keeps the project part from being forgotten.
+The status follows the part that moved. The backlog row, not the status,
+keeps the project part from being forgotten.
+
+### 8.3 The batch of the owner
+
+The owner approves only changes of status: start a trial, make a rule, move
+to the core or retire. Tallies and new `proposed` lessons need no approval.
+
+- The improve step lists at most 5 new changes (R34) and the lessons whose
+  status would change. "Continue the trial" is the default and needs no
+  decision. When more than 5 lessons would change, the steward ranks them,
+  and the rest wait for the next step.
+- Proposals are ranked by the count of the notes and of the members that hit
+  the same mistake, from the tallies, the `Recent` lines and the new notes. A
+  tie goes to the mistake that stopped the owner.
+- A trial retires after two counted runs with no effect, the same number as a
+  backport. The improve step compares its `Measure` over the counted runs. A
+  trial that conflicts with an owner decision retires at once.
+- A trial that no run used in three runs in a row gets a proposal to park it.
+- A `proposed` lesson that is not in the top 5 of two improve steps in a row
+  retires as "not ranked". The rule does not apply to a lesson that an owner
+  decision holds, or that a backlog row or a delivery step names. A later
+  note of the same mistake raises a retired lesson again with its count.
 
 ## 9. Approvals and the light check
 
-- The steward changes no persona, fragment, team or template in
-  `.agent-team/`, and no backlog row, before the user approves the item.
-  The run record and the register are records: the steward writes them
-  before the decisions (section 6.2).
+- The steward changes no persona, fragment or team in `.agent-team/`, no
+  backlog row and no `Status` or `Home` of a lesson before the user approves
+  the item. Tallies, `Recent` lines and new `proposed` lessons are records:
+  the steward writes them before the decisions (section 6.2).
 - The lead checks a branch of the steward with the light check when it
   changes only Markdown and YAML files of `.agent-team/` and the backlog
   page. When a brief lets the steward change another file (section 6.2),
@@ -589,13 +545,13 @@ status, keeps the project part from being forgotten.
   when each item is true. It checks item 1 first, and runs no command of
   item 4 on the branch before item 1 is true:
   1. The diff touches only those paths.
-  2. Each change of a persona, fragment, team, template or backlog row
-     matches an item that the user approved, as the section "Decisions" of
-     the run record names it.
+  2. Each change of a persona, fragment, team, backlog row, `Status` or
+     `Home` matches an item that the user approved, as the round brief that
+     brought the decisions names it.
   3. Each code name and path in the changed text exists.
   4. The [commit check](10-static-analysis.md#9-commit-check) passes on
      the checked commit. It runs `make test` on each light check
-     (register row `I-25`). Item 1 sees only the committed diff, so the
+     (lesson `I-25`). Item 1 sees only the committed diff, so the
      check runs in a fresh checkout of the checked commit, not in the
      worktree of the steward. In that worktree, the commands also run an
      untracked file, an ignored file such as a file in
@@ -625,9 +581,8 @@ status, keeps the project part from being forgotten.
      main checkout, so its git config still applies (section 6.3).
   5. The lead knows of no error in the diff. If it finds one, it briefs a
      fix before it lands.
-  6. Each row of the trial evidence of the run record names its rules or
-     files and its backlog row, and has a quote from the archive or "not
-     used" with a reason.
+  6. Each new `Recent` line and each change of a tally matches a note in an
+     output file of the archive.
 
   No review round and no verdict. The same light check applies to other
   changes of only docs or backlog rows, when the user says so. The light
@@ -638,53 +593,31 @@ status, keeps the project part from being forgotten.
   the light check again on the new tip.
 - A backport is not a change of the steward. It is a normal task.
 
-## 10. The first content
+## 10. The hand-off
 
-The first run record is `.agent-team/feedback/runs/2026-12-12-agent-team-gitignore.md`.
-It is written once, by hand, from the git-ignored report of the first
-dogfood run: the measures of the gitignore task (11 fix briefs, 3 review
-rounds, 6 verdicts) and each observation D1 to D28 with its evidence. Each
-observation that is not a backlog row and not one of the items below
-becomes a `proposed` row.
+`.agent-team/feedback/handoff.md` holds the current state of the work, and
+only that: what landed, with the commit ids; the build commit that the team
+ran on; the open queue, with the IDs of backlog rows and lessons; the
+decisions that wait for the user; and the open probes. Each run overwrites it
+(R33), and git keeps the old versions. No hand-off history is kept in the
+folder.
 
-The register starts with the changes of that run, each in `trial`. A row
-counts this run only when the run used it (section 8.2):
-
-- the `adversarial-reviewer` persona;
-- the ranking rubric and the review rounds;
-- the lead rules: the findings register, the limits, the stop on the same
-  kind (rules 1 to 7);
-- the later lead rules: the edge cases up front, fixes of the whole kind,
-  scoped verdicts (rules 9 to 12);
-- the test scaffolding rule of both reviewers;
-- the definition of done of the developer;
-- the commit message fragment;
-- the cleanup from the team work folder: before the lead removes a task
-  folder, it runs `cd '{{team.work_dir}}'` as its own command, because a
-  `rmdir` of the folder of its shell stops at a prompt of Claude Code,
-  also in auto mode;
-- the light check for small changes.
-
-Of these, the adversarial reviewer persona, the ranking rubric and the test
-scaffolding rule moved to the core library on 2026-12-15 (section 8.2,
-[ADR 0018](../90-decisions/0018-review-rules-in-core.md)).
-
-The framework findings of that run are backlog rows already, with the
-target S2, S3 or a follow-up. The backlog row "Move the review rules of the
-first dogfood run into the core library" becomes the backport of the
-matching register rows, after their second run.
+The session outside the team writes it until the orchestrator does
+([orchestrator design](../40-orchestrator.md#64-the-hand-off-r33)). The lead
+reads it at the start of a run with `git fetch`, then
+`git show origin/main:.agent-team/feedback/handoff.md` (lead rule 14),
+because the main checkout is never fast-forwarded.
 
 ## 11. Relation to S2
 
-Until S2, the lead and the user do the hand-offs: the lead tells the user
-that a task is ready for the steward, and the steward brings its batch to
-the user through the lead. After S2, the orchestrator starts the steward
-after each task and brings its batch to the user.
+Until S2, the lead and the user do the hand-offs between members: the lead
+tells the user that a task is ready for the steward, and the steward brings
+its batch to the user through the lead. After S2, the orchestrator writes the
+hand-off, starts the steward after each task and brings its batch to the user
+([orchestrator design](../40-orchestrator.md#54-the-run-end-and-the-improve-phase)).
 
 ## 12. Left to the builder
 
 - The exact text of each persona and of `fragments/process-notes.md`.
-- The format of the register, within section 8. The run record follows
-  the template of section 7.2.
 - How the steward sums the tokens of each member from the transcript files
   (P17).

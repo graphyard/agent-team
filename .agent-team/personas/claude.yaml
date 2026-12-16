@@ -7,9 +7,9 @@ patches: core:personas/claude
 # (owner decision of 2026-12-13). Auto mode enforces the deny rules of each
 # persona, not its allow rules.
 permission_mode: auto
-# Trial, register row `I-95` (owner, 2026-12-15): only the developer runs
+# Trial `I-95` (owner, 2026-12-15): only the developer runs
 # `/simplify`. Auto mode enforces deny rules, so the deny is the mechanism.
-# Trial, register row `I-82` (owner, 2026-12-15): no member runs `go clean`.
+# Trial `I-82` (owner, 2026-12-15): no member runs `go clean`.
 # Two probes check it: a plain `go clean -cache` is refused, and
 # `scripts/check-commit.sh`, which runs `go clean` itself, still runs.
 tools:

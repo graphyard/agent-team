@@ -124,6 +124,8 @@ During a run:
 - **Target:** S2 orchestrator design; backlog row "Member lifecycle in a
   team run".
 
+Changed by ADR 0031: the hand-off is `.agent-team/feedback/handoff.md`, the current state only, which each run overwrites, and its queue and notes name lessons in place of register rows ([ADR 0031](../../90-decisions/0031-lesson-files-for-process-feedback.md)).
+
 ### R34 An improve step between runs
 
 Between two runs, after the hand-off (R33) and before the next build, the
@@ -164,6 +166,8 @@ The improve step replaces the `-process` task after each task.
   the next run starts from a build that has them.
 - **Target:** S2 orchestrator design; the process feedback design
   (`docs/80-development/50-process-feedback.md`).
+
+Changed by ADR 0031: item 5 is replaced, and the improve step keeps one file for each lesson in place of the register and the run records ([ADR 0031](../../90-decisions/0031-lesson-files-for-process-feedback.md)).
 
 ## 2. The user's goal
 

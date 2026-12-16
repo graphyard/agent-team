@@ -1,6 +1,6 @@
 # ADR 0015: A brief file for each fix round
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0031](0031-lesson-files-for-process-feedback.md) (the record of the trial `I-23`)
 - Date: 2026-12-13
 - Amends: [ADR 0012](0012-review-files-by-member.md) (the brief files)
 

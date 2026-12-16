@@ -14,9 +14,9 @@ import (
 )
 
 // agentTeamDir is the project layer of this repository. Its Markdown files
-// (the register, the run records, the templates and the fragments) link to
-// docs pages, so they count as sources of links. The folders that a build
-// writes are skipped: agent-team lists them in .agent-team/.gitignore.
+// (the lesson files, the hand-off and the fragments) link to docs pages, so
+// they count as sources of links. The folders that a build writes are
+// skipped: agent-team lists them in .agent-team/.gitignore.
 const agentTeamDir = ".agent-team"
 
 // pageNeedsLink reports whether the docs page at rel must have a link from
