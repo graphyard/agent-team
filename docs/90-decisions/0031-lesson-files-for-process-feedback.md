@@ -45,8 +45,17 @@ one home of the design that follows.
   counts that the entries state, and `helped` the "used" entries that report
   no break. `Rule` is the Change text, `Measure` the Recommendation and
   `Decided` the newest decision. A test compared each row with its lesson
-  before the register was removed; git keeps the register, the run records
-  and that test (commit `838757d` has the files).
+  before the register was removed. Git keeps the removed files (commit
+  `838757d` has them), and the test is in the commit that added the lesson
+  files.
+- **Accepted ADRs may get dated notes.** The owner decided on 2026-12-16
+  that, besides its status line, an accepted or superseded ADR may get dated
+  notes, with no change of its decision text: a link whose target was
+  removed or moved may point at a new target, and a fact that a later probe
+  or record shows to be wrong may get a correction. The
+  [documentation rules](../../.claude/rules/docs.md#adrs) hold the rule. ADR
+  0015 and ADR 0019 use it: one link of each now points at this ADR, because
+  the file that it linked is removed. ADR 0016 uses it for a correction.
 
 ## Rejected alternatives
 

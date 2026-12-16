@@ -85,5 +85,9 @@ needs a reason for each exception.
 - [Overview](../05-overview.md#goals): the goal.
 - [ADR 0018](0018-review-rules-in-core.md): the review rules in the core,
   which named this check as a follow-up.
-- [Run record of the second dogfood run](../../.agent-team/feedback/runs/2026-12-15-review-rules-backport.md):
+- [Run record of the second dogfood run](../90-decisions/0031-lesson-files-for-process-feedback.md):
   section 4.2.
+
+## Notes
+
+- 2026-12-16: the link of the run record of the second dogfood run now points to ADR 0031, because the run record was removed (commit `838757d` has it), by [ADR 0031](0031-lesson-files-for-process-feedback.md).

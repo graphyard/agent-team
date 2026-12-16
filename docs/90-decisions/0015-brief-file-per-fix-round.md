@@ -54,5 +54,9 @@ does not justify it.
 - [ADR 0012](0012-review-files-by-member.md): the task files by member.
 - [Configuration generator](../20-config-generator.md#12-testing): the task
   file test.
-- [Improvements register](../../.agent-team/feedback/improvements.md): row
+- [Improvements register](../90-decisions/0031-lesson-files-for-process-feedback.md): row
   `I-23`.
+
+## Notes
+
+- 2026-12-16: the link of the improvements register under Related now points to ADR 0031, because the register was removed (commit `838757d` has it), by [ADR 0031](0031-lesson-files-for-process-feedback.md).

@@ -33,7 +33,7 @@ that review, from the same `strings` output of the binary.
 | ID | Fact | Source |
 |---|---|---|
 | H1 | `HC_SESSION` selects a core. The core reads its config and templates from `$XDG_CONFIG_HOME/herdr-core/`. Its terminals inherit `XDG_CONFIG_HOME`, `XDG_STATE_HOME` and `HC_SESSION`. | Generator, section 4 |
-| H2 | Each member also inherits `HC_TERMINAL_SOCKET` and `HC_SCOPE`, so `hc send`, `hc keys` and `hc kill` reach the other members. herdr-core has no hooks and no access control: the core "is not a sandbox or a permission broker". | [Run 2026-12-12](../../.agent-team/feedback/runs/2026-12-12-agent-team-gitignore.md) D1; baseline section 4 |
+| H2 | Each member also inherits `HC_TERMINAL_SOCKET` and `HC_SCOPE`, so `hc send`, `hc keys` and `hc kill` reach the other members. herdr-core has no hooks and no access control: the core "is not a sandbox or a permission broker". | Run 2026-12-12 (`.agent-team/feedback/runs/2026-12-12-agent-team-gitignore.md` at commit `838757d`) D1; baseline section 4 |
 | H3 | The core serves the templates of the session that it started with. A rebuild does not reach a running member or a member that starts later in the same core. | Run 2026-12-12 D8 |
 | H4 | An open herdr-app window for the core starts the core again after `server stop`, with its old config. A later `server start` attaches to that stale core. | G6 (section 4) |
 | H5 | "Put the first task in `run`: a send to a booting agent can be dropped." A template launch waits up to 60 seconds for readiness. If `first_message.sent` is false, the task was not sent: read the screen first, because "a trust dialog may need `hc keys <t> down enter`". "Without a launch task, startup idle still counts as stopped." | Manual |
@@ -57,7 +57,7 @@ that review, from the same `strings` output of the binary.
 | K4 | A folder in `permissions.additionalDirectories` asks no trust prompt. The trust answer for the project folder is saved once for each path. | [ADR 0016](../90-decisions/0016-extra-folders-in-settings.md); G5 |
 | K5 | Claude Code records trust for exact paths. The trust prompt blocks the start. | Generator, section 4 |
 | K6 | A `rmdir` of the folder of the shell asks the user, also in the `auto` mode. | Run 2026-12-12 D26 |
-| K7 | A `cd` outside the working folders inside a compound command resets the shell to the start folder. A `cd` in one parallel batch with the command that needs it can run after that command. | [Run additive-list-merge](../../.agent-team/feedback/runs/2026-12-14-additive-list-merge.md), analysis item 4; register row `I-15` |
+| K7 | A `cd` outside the working folders inside a compound command resets the shell to the start folder. A `cd` in one parallel batch with the command that needs it can run after that command. | Run additive-list-merge (`.agent-team/feedback/runs/2026-12-14-additive-list-merge.md` at commit `838757d`), analysis item 4; register row `I-15` |
 | K8 | The build refuses `AskUserQuestion` as an unknown tool. | Backlog row "Let a persona deny `AskUserQuestion`" |
 | K9 | `disableAllHooks` in the project settings, and managed settings, can turn off the send-message hook. | Member messages, section 7; backlog rows |
 | K10 | An `Edit(//<path>)` deny rule refuses the file tools and a redirection (`>`, `>>`) or `tee` to the path that it names. A `Bash` command that writes the file itself, a git hook or a hook script passes it. | Member messages, sections 4 and 7 |
