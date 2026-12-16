@@ -169,8 +169,8 @@ The work root of a team is:
 <data home>/agent-team/work/<home id>/<team name>/
 ```
 
-- `<data home>` is `$XDG_DATA_HOME`, or `~/.local/share` when it is not set,
-  as the build sees it.
+- `<data home>` is `$XDG_DATA_HOME`, as the build sees it, or
+  `~/.local/share` when that variable is empty or is not an absolute path.
 - `<home id>` is the name of the home project folder, then `-`, then the
   first 8 hex digits of the SHA-256 of the absolute path of the home
   project. Two home projects with a team of the same name get different
