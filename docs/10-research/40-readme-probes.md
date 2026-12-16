@@ -1,12 +1,21 @@
-# Probes U1 to U6 for the README
+# Probes U1 to U9 for the README
 
 Probe date: 2026-12-15. hc 0.1.23, herdr-app 0.1.21, Claude Code 2.1.348.
-The user ran these probes in the outside session, in the scratch core
-`at-test-udsprobe` with scratch XDG folders. They give the facts that the
+The user ran these probes in the outside session. They give the facts that the
 starting instructions in the [README](../../README.md) use. U1 answers a
 part of probe P4b and U4 a part of probe P10 of the
 [facts note](20-orchestrator-facts.md). The last section lists what stays
-open. In the commands, `<t>` is a terminal.
+open.
+
+U1 to U6 ran in the scratch core `at-test-udsprobe` with scratch XDG
+folders. In their commands, `<t>` is a terminal.
+
+U7 to U9 ran on a scratch copy of the commit
+`544891c1f2461447db678f2de165a3422fef5a7d`, in the core `at-test-p3`, with
+the shell function of README step 3 and the loop of step 4 as written there,
+with bash 5. bash 3.2 was not tested. All 5 members waited on the trust
+prompt. In their commands, `team` and `app` are the shell functions of the
+README, and `<dir>` is the session folder.
 
 ## U1: the trust prompt and its keys
 
@@ -75,6 +84,42 @@ Not probed: where option 2 saves its rule. Inference of the user: it saves
 the rule in the local settings of the project
 (`.claude/settings.local.json`). Each member loads this file, so the rule
 reaches each member of the project.
+
+## U7: a `send` to a member on the trust prompt
+
+`team send lead hi` refused:
+
+```text
+{error: {kind: blocked, message: 't3 is blocked (permission)', hint: 'typing would answer its dialog; read its screen first (hc read t3), or --force'}}
+```
+
+The exit code was 9, and the screen did not change.
+
+Result: a plain `send` does not answer the dialog. `keys` (U1) and, by the
+hint, `send --force` answer it.
+
+## U8: the label loop
+
+The label loop of the README, a `while read` loop over the member names that
+runs `team label`, labelled all 5 members. `team get` showed
+`herdr.space=<space>` on each.
+
+## U9: the folder of the herdr app
+
+With `HERDR_APP_HOME="$dir/herdr/app"`, the app logged
+`cannot serve <dir>/herdr/app/herdr-app.sock: path must be shorter than SUN_LEN`.
+Then `app do space.new` failed with `no Herdr window at ...herdr-app.sock`,
+so `space` was empty and the labels were `null`. In the layout of this
+repository, the socket path
+`~/git/graphyard/agent-team-dogfood/.agent-team/sessions/default-20261216-022443-c656/herdr/app/herdr-app.sock`
+is 130 characters. The limit is about 108 bytes.
+
+With a short `HERDR_APP_HOME`, a scratch folder of 50 characters, the same
+block worked: the window opened on the team core, `space.new` printed
+`{space, tab, terminal}`, `jq -r .space` gave the ID, the label loop labelled
+all 5 members, and `app &` worked.
+
+Result: the folder of the app must have a short path.
 
 ## What stays open
 

@@ -36,8 +36,10 @@ Without a clone, you can install by the module path:
 go install github.com/graphyard/agent-team/cmd/agent-team@latest
 ```
 
-This form works only when the repository is public. Today the repository is
-private and has no tags.
+This form needs read access to the repository. Today the repository is
+private and has no tags. For a private repository, set
+`GOPRIVATE=github.com/graphyard/agent-team`, so that `go` does not use the
+public module proxy and checksum database for it (`go help private`).
 
 `go install` puts the binary in `$GOBIN`. If `GOBIN` is not set, it puts the
 binary in the `bin` folder of `go env GOPATH`. Make sure that this folder is
@@ -57,9 +59,11 @@ Run the commands from inside the project, or from a folder below it.
 | `agent-team explain [--team T] --member M` | Prints the merged persona, then the files that contributed to it |
 | `agent-team version` | Prints the version |
 
-Libraries are cached in `~/.cache/agent-team/libs/`. A commit that is in the
-cache needs no network access. A build never fetches a ref that is not in the
-lock file. Run `update` to move a locked library.
+Libraries are cached in `<user cache>/agent-team/libs/`. `<user cache>` is
+`$XDG_CACHE_HOME`, or `~/.cache` when it is not set, on Linux, and
+`~/Library/Caches` on macOS. A commit that is in the cache needs no network
+access. A build never fetches a ref that is not in the lock file. Run
+`update` to move a locked library.
 
 `build` also prepares the tool sources of the lock in the same cache:
 `sources/` holds the prepared copies, `releases/` the unpacked release
@@ -88,15 +92,13 @@ the project.
    - a command fails and says to run it, for example with `core changed`
      after an upgrade of agent-team.
 
-   The members search code with codegraph, which comes from the cache. It
-   needs a `.codegraph/` index in the project (`codegraph init`).
-
    The members of a team share a work folder outside the repository,
    `<data home>/agent-team/work/<home id>/<team name>/`. `<data home>` is
-   `$XDG_DATA_HOME`, or `~/.local/share` when it is not set, as the build
-   sees it. `<home id>` is the name of the project folder and a short hash of
-   its path. The work folder holds one folder for each task, with the briefs,
-   reports, reviews, log and git worktrees of the task
+   `$XDG_DATA_HOME`, as the build sees it, or `~/.local/share` when that
+   variable is not set or is not an absolute path. `<home id>` is the name of
+   the project folder and a short hash of its path. The work folder holds one
+   folder for each task, with the briefs, reports, reviews, log and git
+   worktrees of the task
    ([Team workflow](docs/30-team-workflow.md#5-the-work-folder)). The lead
    removes a task folder when the task ends. A project layer can also keep an
    archive of finished tasks in `archive/` of the work folder, as the project
@@ -110,6 +112,15 @@ the project.
 
    A project layer can patch a core team, for example to add members.
    `--team core:teams/default` takes these patches too.
+
+   The members search code with codegraph, which comes from the cache. It
+   needs a `.codegraph/` index in the project. If the project has none, make
+   one with the cached codegraph. The MCP configuration of each member names
+   that binary:
+
+   ```bash
+   "$(jq -r '.mcpServers.codegraph.command' "$dir/machines/local/lead/claude/mcp.json")" init
+   ```
 
 3. Define a shell function that runs `hc` against a private core and the
    herdr config of the session. Use a new `HC_SESSION` value for each team
@@ -145,10 +156,11 @@ the project.
    and waits until you answer. `team get <member>` then shows the status
    `blocked` with the message `trust this folder`. The prompt selects
    `No, exit` first, and that answer ends the member. Accept the prompt
-   before you `send` to the member: a `send` into a prompt presses keys
-   there. Attach to the member and select `Yes, I trust this folder`, or send
-   the keys. Read the screen first, because the keys answer the dialog that
-   is open:
+   before you `send` to the member. A `send` to a member on a prompt fails
+   with `blocked` (exit 9) and changes nothing. Of the `team` commands, only
+   `team keys`, or `team send --force`, answers the prompt. Attach to the
+   member and select `Yes, I trust this folder`, or send the keys. Read the
+   screen first, because the keys answer the dialog that is open:
 
    ```bash
    team read lead
@@ -242,20 +254,26 @@ the project.
 ### Watch the team in the herdr app
 
 The herdr app shows the team when it runs with the `HC_SESSION` and the XDG
-folders of the team. Define a second function, with its own `HERDR_APP_HOME`,
-and start the app:
+folders of the team. It also needs its own folder, `HERDR_APP_HOME`. The app
+opens a Unix socket in that folder, and the path of the socket must be shorter
+than about 108 bytes, so a folder in the session folder is too long. `mktemp`
+makes a short folder that only you can read. Define a second function, and
+start the app:
 
 ```bash
+apphome=$(mktemp -d /tmp/herdr-app.XXXXXX)
 app() {
   HC_SESSION=agent-team-default \
   XDG_CONFIG_HOME="$dir/herdr/config" \
   XDG_STATE_HOME="$dir/herdr/state" \
-  HERDR_APP_HOME="$dir/herdr/app" \
+  HERDR_APP_HOME="$apphome" \
   herdr-app "$@"
 }
-mkdir -p "$dir/herdr/app"
 app &
 ```
+
+Run the `app` commands in the same shell. Another `mktemp` makes another
+folder, and `app do` then does not find the window.
 
 The window shows a member only when the member has the label
 `herdr.space=<space id>`. Make a space on the project folder, then label each
