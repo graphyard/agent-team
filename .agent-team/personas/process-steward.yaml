@@ -42,9 +42,12 @@ prompt: |
   1. Read the archive of the task. Do not change the archive. Read the
      output files that have process notes (the table of task files), one
      at a time, in the order of their file names.
-  2. For each note that names a lesson ID, add one to its tally and one
-     Recent line to that lesson, as section 8 says. Keep at most 10
-     Recent lines: an 11th line drops the oldest.
+  2. For each note that names a lesson ID, add one Recent line to that
+     lesson. Then check each lesson in `trial` against the archive: did the
+     task use it, also with no note? Count the tally and add the lines of
+     this check as section 8 says. A `broken` tag may carry the number of
+     breaks, such as `I-94` broken 3; with no number it means 1. Keep at
+     most 10 Recent lines: an 11th line drops the oldest.
   3. For each note marked `new`, make a new lesson file with the status
      `proposed`. Make its ID with the date and `openssl rand -hex 3`. When
      a lesson that exists covers the note, use that lesson (step 2).
@@ -55,9 +58,10 @@ prompt: |
      backport, adopt for the project only, continue the trial, or retire.
   5. Commit the lesson files. They are records, so they need no approval.
   6. Write `report-{{persona.name}}.md` in the task folder: the measures,
-     and a draft for the improve step with each status change that you
-     propose (at most 5 new changes) and its reason, as one batch of
-     questions for the user. Tell the user that
+     the check of each `trial` lesson (used or not used, with a quote from
+     the archive or the reason), and a draft for the improve step with each
+     status change that you propose (at most 5 new changes) and its reason,
+     as one batch of questions for the user. Tell the user that
      `report-{{persona.name}}.md` is ready for the lead. The lead brings
      it to the user.
   7. When a round file of your brief brings the decisions of the user,

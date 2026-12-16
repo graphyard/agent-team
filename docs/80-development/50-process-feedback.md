@@ -142,7 +142,9 @@ Each note has five parts:
 - **Destination:** `project`, `core` or `unsure` (section 8).
 - **Lesson:** `` `I-94` helped ``, `` `I-94` broken `` or `new`: the
   [lesson](#8-the-lesson-files) that the note is about and whether its rule
-  helped or was broken, or `new` when no lesson covers the note.
+  helped or was broken, or `new` when no lesson covers the note. A `broken`
+  tag may carry the number of breaks, as in `` `I-94` broken 3 ``. With no
+  number it means 1.
 
 A member with no notes writes "None." Process notes are not product
 findings: they do not go in `findings.md`, and they do not block a merge.
@@ -188,7 +190,12 @@ Steward tasks run one at a time, so no two branches change one lesson.
 1. It reads the output files that have process notes, in the order of their
    file names. For each note that names a lesson, it updates the
    [lesson file](#8-the-lesson-files). For each note marked `new`, it makes a
-   new lesson file, or uses a lesson that exists and covers the note.
+   new lesson file, or uses a lesson that exists and covers the note. Then
+   it checks in the archive whether the task used each lesson in `trial`,
+   also with no note. It counts the run as the
+   [Tally](#8-the-lesson-files) rule says, and writes the check in its
+   report: each lesson in `trial`, used or not used, with a quote from the
+   archive or the reason.
 2. It counts the measures of section 7.1 and writes them in its report.
 3. For each lesson in `trial` with at least two runs, it writes a
    recommendation: backport, adopt for the project only, continue the
@@ -397,8 +404,8 @@ and nothing after the last `Recent` line:
 | `Measure` | the latest recommendation of the steward and what it counts, on one line |
 | `Decided` | `<date> owner: <the newest decision>`, or `none` for a `proposed` lesson with no decision |
 | `Tally` | `runs <n>, helped <n>, broken <n>`, with an optional part `(<member> <n>, ...)` that adds up to `broken` |
-| `First` | `<date> <member>, <origin>`. The member is the one that first saw it, or `outside` for the session outside the team. |
-| `Recent` | 0 to 10 lines `- <date> <member>: <text>`, oldest first. Adding an 11th drops the oldest. |
+| `First` | `<date> <member>, <origin>`: when the mistake or the need was first seen, by which member, and where (the task and the note, or the source). The member is `outside` for the session outside the team. |
+| `Recent` | 0 to 10 lines `- <date> <member>: <text>`, oldest first. Adding an 11th drops the oldest. The date is that of the task. The member is the writer of the note, or the steward for a line of its own check. A migrated line names the writer of the run record, whose text names the members. |
 
 **IDs.** `I-<number>` IDs keep their numbers and file names, and no new one
 is made. A new lesson has the ID `L-<yyyymmdd>-<6 lower-case hex>`: the date
@@ -418,13 +425,27 @@ regular `.md` files.
 | `backported` | In the core library. The project copy is removed, except a project part that `Home` names (section 8.2). |
 | `retired` | It did not help, was replaced or was merged. The project copy is removed. |
 
-**Tally.** `runs` counts the runs that used the lesson. `broken` counts the
-breaks of its rule, and `helped` the runs that used it with no break. For
-each run that has a note about the lesson, the steward adds 1 to `runs`,
-1 to `broken` for each note that says `broken` (and to the member part when
-the line has one), and 1 to `helped` when no note of the run says `broken`.
-Each note also adds one `Recent` line. A run with no note about a lesson
-does not count.
+**Tally.** A run is one task. It counts for a lesson when the task used the
+lesson: for example, a task with a fix cycle for the rule "stop on the same
+kind". A task that did not use it does not count (owner decision,
+2026-12-12). `runs` counts the counted runs, `broken` the breaks of the rule
+in them, and `helped` the counted runs with no break.
+
+A note that tags the lesson ([section 5](#5-process-notes-of-each-persona))
+shows use. A task can also use a rule and write no note, so for each lesson
+in `trial` the steward also checks the archive (owner decision,
+2026-12-16). For each counted run, the steward adds:
+
+- 1 to `runs`;
+- the number of each `broken` tag to `broken`, and to the member part when
+  the line has one;
+- 1 to `helped` when no note of the run says `broken`.
+
+Each note about a lesson adds one `Recent` line. For a lesson in `trial`, a
+counted run with no note adds the line "`<task id>`: used, no note", and a
+run that did not use it adds the line "`<task id>`: not used" and changes no
+number of the tally. So the `Recent` lines of a lesson in `trial` show each
+run.
 
 **Writers.** Any writer may add a new lesson file, on any branch. Only the
 process steward, or the session that does its job in the improve step,
@@ -454,10 +475,8 @@ The steward sets the destination of each proposal:
 
 ### 8.2 Backports
 
-1. A lesson in `trial` has at least two runs in its tally. A run is one task
-   in which the change was used: for example, a task with a fix cycle for the
-   rule "stop on the same kind". A task that did not use the change does not
-   count (owner decision, 2026-12-12).
+1. A lesson in `trial` has at least two counted runs in its
+   [tally](#8-the-lesson-files).
 2. The steward recommends a backport, with the measures.
 3. The user decides. A backport needs the decision of the user, also when
    the measures are good.
@@ -525,7 +544,8 @@ to the core or retire. Tallies and new `proposed` lessons need no approval.
 - A trial retires after two counted runs with no effect, the same number as a
   backport. The improve step compares its `Measure` over the counted runs. A
   trial that conflicts with an owner decision retires at once.
-- A trial that no run used in three runs in a row gets a proposal to park it.
+- A trial that no run used in three runs in a row, so its three newest
+  `Recent` lines are "not used" lines, gets a proposal to park it.
 - A `proposed` lesson that is not in the top 5 of two improve steps in a row
   retires as "not ranked". The rule does not apply to a lesson that an owner
   decision holds, or that a backlog row or a delivery step names. A later
@@ -582,7 +602,8 @@ to the core or retire. Tallies and new `proposed` lessons need no approval.
   5. The lead knows of no error in the diff. If it finds one, it briefs a
      fix before it lands.
   6. Each new `Recent` line and each change of a tally matches a note in an
-     output file of the archive.
+     output file of the archive, or an entry of the trial check in the report
+     of the steward (section 6.2).
 
   No review round and no verdict. The same light check applies to other
   changes of only docs or backlog rows, when the user says so. The light

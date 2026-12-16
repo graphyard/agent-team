@@ -14,7 +14,9 @@ names the file and what to note. Give each note these five parts:
 - **Lesson:** `` `I-94` helped ``, `` `I-94` broken `` or `new`: the ID of
   the lesson in `.agent-team/feedback/lessons/` that the note is about, and
   whether its rule helped or was broken, or `new` when no lesson covers the
-  note. Search the folder for its keywords.
+  note. When the rule was broken more than one time, give the number, as in
+  `` `I-94` broken 3 ``. With no number it means 1. Search the folder for its
+  keywords.
 
 Also note each permission prompt, refused tool and open dialog that
 stopped you.
