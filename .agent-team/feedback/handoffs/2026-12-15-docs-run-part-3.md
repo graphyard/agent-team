@@ -97,11 +97,15 @@ Outside the run, the owner decided:
    `~/git/graphyard/agent-team-dogfood-env/improve-candidates-run5.md`
    (O1, O2, the lead's plain-text question set), O3, U11 and U12 for the
    README and the research note.
-2. Templates task (R10, R11, R32), with one developer. The codegraph usage
+2. The event log task: feedback as one JSON file per event, with
+   compaction rules that never drop an event without a verified home
+   (owner, 2026-12-15; backlog row).
+3. Templates task (R10, R11, R32), with one developer. The codegraph usage
    data row comes before it.
-3. The verdict and Claude rules backport, with auto mode in the core (O2).
-   When it lands, tell the session that sets up a team for another project.
-4. S2a1, then the rest of section 7 of the orchestrator design.
+4. The verdict and Claude rules backport, with auto mode in the core (O2,
+   O4). When it lands, tell the session that sets up a team for another
+   project.
+5. S2a1, then the rest of section 7 of the orchestrator design.
 
 ## Trials of the run (for the run record)
 
