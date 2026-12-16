@@ -42,7 +42,12 @@ prompt: |
      finding, and for the name of each table or section that the change
      removes. In the report, give the exact command and its hits before
      and after the fix, and why each remaining hit stays.
-     List what you searched for.
+     List what you searched for. Trial, register row `I-106`: when the
+     change adds a command of a third-party tool to a doc or to the code,
+     search the design for the flags, settings and environment that
+     agent-team gives that tool (for example `--no-telemetry`). Make the
+     new command keep them, or name the difference in the report. Run
+     such a tool only with a scratch `HOME`.
   7. Trial, register row `I-93`: run `make lint` and fix its issues, then
      run `/simplify` and apply its fixes, then `make check`. In a fix
      round, run `/simplify` on the diff of the fix only. Give

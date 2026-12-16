@@ -1,7 +1,11 @@
+# The project patch of core:personas/claude: the Claude Code rules of
+# this repository for each member (owner decision O1 of 2026-12-15).
+# The backport of the verdict and Claude rules cuts it to the auto mode
+# and the deny rules.
+patches: core:personas/claude
 # Each member of the team of this project runs in the auto permission mode
 # (owner decision of 2026-12-13). Auto mode enforces the deny rules of each
 # persona, not its allow rules.
-patches: core:personas/claude
 permission_mode: auto
 # Trial, register row `I-95` (owner, 2026-12-15): only the developer runs
 # `/simplify`. Auto mode enforces deny rules, so the deny is the mechanism.
@@ -13,3 +17,11 @@ tools:
     add:
       - "Skill(simplify)"
       - "Bash(go clean*)"
+prompt: |
+  {{include "fragments/cd-in-sequence.md"}}
+
+  {{include "fragments/commit-messages.md"}}
+
+  {{include "fragments/file-writes.md"}}
+
+  {{include "fragments/live-facts.md"}}

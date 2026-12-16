@@ -1,3 +1,0 @@
-patches: core:personas/claude
-prompt: |
-  {{include "fragments/cd-in-sequence.md"}}

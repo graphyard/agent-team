@@ -729,7 +729,10 @@ writes into a prompt (done:
 starting instructions of the README and the docs of the split-development
 decisions (done: the starting instructions of the [README](../README.md) and
 [Parallel developers](45-parallel-developers.md)). The docs run comes before
-the templates task. The templates task runs with one
+the templates task. The owner decided on 2026-12-15 that the event log task
+(backlog row "Run feedback as a compacted event log") comes right after the
+improve step of the docs run part 3, before the templates task. The
+templates task runs with one
 developer. It no longer carries the parallel-developer trial, which stays after the orchestrator
 (S3, section 9.1). Its scope grew by three parts: the brief field
 "Dependents", protocols between members, and the merged prompts before
@@ -742,7 +745,8 @@ after the templates task and before S2a1: the `adversarial-reviewer` member
 of the core default team, the verdict gate of the lead and the other lead
 rules, moved as whole protocols. It is the first backport with the
 protocols of the templates task. The same task moves the general rules of the
-project patches of `core:personas/claude` into the core: `cd` in its own
+project patch of `core:personas/claude` (`.agent-team/personas/claude.yaml`)
+into the core: `cd` in its own
 call and no plain `cd` in a compound command (`I-15`, `I-94`), file
 writes with the Write or Edit tool (`I-77`), live facts (`I-91`) and commit
 messages without process words (`I-86`). The deny rules for `go clean`
