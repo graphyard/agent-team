@@ -11,11 +11,11 @@ names the file and what to note. Give each note these five parts:
 - **Suggested change:** what would prevent it.
 - **Destination:** `project` (how this repository runs its team),
   `core` (the framework that ships), or `unsure`.
-- **Lesson:** `` `I-94` helped ``, `` `I-94` broken `` or `new`: the ID of
+- **Lesson:** `` `I-<n>` helped ``, `` `I-<n>` broken `` or `new`: the ID of
   the lesson in `.agent-team/feedback/lessons/` that the note is about, and
   whether its rule helped or was broken, or `new` when no lesson covers the
   note. When the rule was broken more than one time, give the number, as in
-  `` `I-94` broken 3 ``. With no number it means 1. Search the folder for its
+  `` `I-<n>` broken 3 ``. With no number it means 1. Search the folder for its
   keywords.
 
 Also note each permission prompt, refused tool and open dialog that

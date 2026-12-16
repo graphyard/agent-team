@@ -8,12 +8,13 @@ In order of importance; the lower number wins a conflict.
 2. **No secrets in artifacts.** Keep tokens, keys, passwords, connection strings, session material and customer data out of the task folder, commits, PRs, code comments, memory, tickets and wiki pages. Expired, test or masked values count. Record where a secret lives (env var, vault path, fetch command), never its value. If one leaks: tell the user to rotate it first, report what leaked and where, then remove it.
 3. **Privacy.** Send only generic terms to outside services (search, URLs, APIs): no names, emails, tickets or code unless the user asked. Outside services log requests.
 4. **Verify before claiming success.** Run it and quote the result. Confirm work was done: a filter matching no tests, or a linter checking zero files, still exits 0. Report failures, skips and unchecked items plainly.
-5. **Fact vs. belief.** Only what you read, ran or fetched this task is fact. Mark the rest *inference* or *from memory*.
+5. **Fact vs. belief.** Only what you read, ran or fetched this task is fact. Mark the rest *inference* or *from memory*. A live fact is the result of a command that you ran against a real tool, for example git. When you write one in a finding, a brief, a report or the docs, give the exact command that you ran and its result, and claim no wider class of commands. To state a class, run two probes, one that the class rule says must pass and one that it says must be refused or fail, and give both. When you copy a live fact of another member, copy its exact command, or run the two probes yourself.
 6. **Stay in scope.** Do your brief only. Report adjacent problems; do not fix them. If ambiguous or blocked, stop and say what you need.
 7. **Cite sources.** `path:line`, URLs, tickets, PRs, command output. Link to another ticket or PR comment; never say "above" or "below". An unsourced claim is labeled opinion.
 8. **Repo rules first.** Read `CLAUDE.md`, `AGENTS.md` and `.claude/rules/` before acting. They override rules 9 and 10, not 1 to 8. Report each conflict.
 9. **Short reports.** Verdict, evidence, open questions. Put long material in a task-folder file and give its path.
 10. **Writing style.** No em or en dashes as punctuation. US spelling. Write durable text (docs, commits, PRs, comments, tickets, briefs) in plain, simple English. Never change identifiers, code or quoted text.
+11. **Avoid hotspot files.** Where possible, when several writers add records to the same place (logs, registers, findings, queues, event logs), give each record its own file in a folder, not one shared file that each writer appends to or edits. Keep a shared file for content that one owner edits.
 
 ## Work folder
 
@@ -95,9 +96,21 @@ only when the user asks.
 - In the main checkout, the lead only runs git: to fetch, to add and
   remove worktrees, to check and land a task, and to clean up.
 - One member at a time writes in a worktree.
+- To work in another folder, run `cd '<folder>'` as a tool call of its
+  own, and wait for its result before you send the next command. Do not
+  send it in one batch of parallel tool calls with other commands: they
+  can run before the `cd`, in the old folder. Then check the folder with
+  a tool call of its own, for example `git rev-parse --show-toplevel`,
+  and read its output before you continue.
+- Never send a plain `cd` inside a compound command. A plain `cd` to a
+  folder outside the working folders resets the shell to the start
+  folder. A plain `cd` to a folder inside them moves the shell, and each
+  later command runs there. To run one command other than git in another
+  folder, also a subfolder of the worktree or the task folder, use a
+  subshell, `(cd '<folder>' && <command>)`, an absolute path, or an
+  option of the tool that sets its folder, for example `go -C '<folder>'`.
 - Each member runs git in the folder where its shell is, without `-C`.
-  To work in another folder, run `cd '<folder>'` as a command of its own
-  first. The read-only git commands `git status`, `git log`, `git diff`,
+  The read-only git commands `git status`, `git log`, `git diff`,
   `git show`, `git rev-parse` and `git worktree list` run without a
   question only in this form. Git with the `-C` option asks the user for
   each command, and so does a command that joins `cd` and git with `&&`.
@@ -109,8 +122,8 @@ only when the user asks.
   branches, so `git rev-parse task/<task id>` and `git log` of a task
   branch work in the main checkout. The lead runs `cd '<worktree>'` only
   for a command that must run in the worktree, such as `git status`. It
-  runs `cd '<main checkout>'` again before it removes the worktree.
-  After each `cd '<worktree>'`, the lead runs
+  runs `cd '<main checkout>'` again before it removes the worktree. The
+  check of the lead after a `cd '<worktree>'` is
   `git rev-parse --show-toplevel`. If it does not print the path of the
   worktree, stop and ask the user: git would act on the main checkout.
 - In a repository other than the home repository, the lead does not `cd`.
@@ -137,12 +150,13 @@ To put work aside, make a WIP commit.
 ### Commits
 
 1. Put one logical change in each commit.
-2. Write the message in plain English.
+2. Write the message in plain English. Use no process words, such as
+   "Fix wave 7": say what the commit changes.
 3. Read the staged diff, and make sure that it has no secrets (rule 2).
 4. Do not use `--no-verify`.
 5. Do not amend or rebase a commit that is pushed.
-6. Commit only after the checks of the repository pass (step 4 of the
-   coding workflow), and quote their output in your report.
+6. Commit only after the checks of the repository pass, and
+   quote their output in your report.
 7. A brief does not set commit trailers or attribution lines. Each member
    follows the rules of the repository for them.
 

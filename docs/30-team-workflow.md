@@ -261,8 +261,15 @@ provider-neutral.
   runs `cd '<worktree>'` as a command of its own, then git without `-C`.
   Tests, `/simplify` and `git commit` act on the current folder, each
   member starts in its `workdir`, and the allow rules of the read-only git
-  commands match only this form (section 7). The lead runs git the same
-  way: it starts in the main checkout of the home repo and runs the git
+  commands match only this form (section 7). Each member sends a `cd` as a
+  tool call of its own, not in a batch with other calls, and checks the
+  folder before it continues, because calls of one batch can run before the
+  `cd`. No member sends a plain `cd` inside a compound command, which would
+  reset the shell to the start folder or move it for each later command; a
+  command in another folder that is not git runs in a subshell, takes an
+  absolute path, or takes the folder option of its tool
+  ([ADR 0033](90-decisions/0033-operating-and-git-rules-in-core.md)). The
+  lead runs git the same way: it starts in the main checkout of the home repo and runs the git
   commands of the main checkout there. The worktrees of a repo share its
   branches, so `git rev-parse task/<task id>` and `git log` of a task
   branch work in the main checkout. The lead runs `cd '<worktree>'` only
@@ -290,7 +297,8 @@ provider-neutral.
 - **Code search in a worktree.** See section 6.1.
 - **Stash.** All worktrees of a repo share one stash. Do not use
   `git stash`. Make a WIP commit to put work aside.
-- **Commits.** One logical change in each commit, in plain English. Check
+- **Commits.** One logical change in each commit, in plain English with no
+  process words. Check
   the staged diff for secrets (rule 2). Do not use `--no-verify`. Do not
   amend or rebase a commit that is pushed. Commit only after the checks of
   the repo pass, and quote their output in the report. A brief does not set

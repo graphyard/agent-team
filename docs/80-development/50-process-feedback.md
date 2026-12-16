@@ -140,10 +140,10 @@ Each note has five parts:
 - **Evidence:** a file and line, a quote, or a command and its output.
 - **Suggested change:** what would prevent it.
 - **Destination:** `project`, `core` or `unsure` (section 8).
-- **Lesson:** `` `I-94` helped ``, `` `I-94` broken `` or `new`: the
+- **Lesson:** `` `I-<n>` helped ``, `` `I-<n>` broken `` or `new`: the
   [lesson](#8-the-lesson-files) that the note is about and whether its rule
   helped or was broken, or `new` when no lesson covers the note. A `broken`
-  tag may carry the number of breaks, as in `` `I-94` broken 3 ``. With no
+  tag may carry the number of breaks, as in `` `I-<n>` broken 3 ``. With no
   number it means 1.
 
 A member with no notes writes "None." Process notes are not product
@@ -380,8 +380,8 @@ A lesson is one change of the way that the team works. Each lesson has one
 file, `.agent-team/feedback/lessons/<ID>.md`, for life:
 
 ```markdown
-# I-94: run elsewhere in a subshell
-Status: trial (project) | Home: .agent-team/fragments/cd-in-sequence.md
+# I-<n>: run elsewhere in a subshell
+Status: trial (project) | Home: .agent-team/fragments/<name>.md
 Keywords: cd, subshell, worktree
 Rule: A command in another folder runs in a subshell.
 Measure: Count plain cd slips in each run.
