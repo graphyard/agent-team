@@ -4,7 +4,7 @@ import sys
 
 RECIPIENTS = ["default-lead-dd56de"]
 REASON = "default-tester-dd56de can send messages only to default-lead-dd56de"
-REPLY_BY_NAME = "Reply to a member by its session name, never by the `uds:` address that a message shows."
+REPLY_BY_NAME = "Reply to a member by its session name (the `from-name` of a message), never by the `uds:` address in `from`."
 
 
 def uds_address(value):

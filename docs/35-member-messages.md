@@ -292,10 +292,10 @@ For each member with recipients, the build writes:
 - A `uds:` address: the hook denies each call whose `to` or `recipient` is
   a string that starts with `uds:`, after leading white space and in any
   case, also when the list of the hook holds that string. The reason is
-  "Reply to a member by its session name, never by the `uds:` address that
-  a message shows.", then the text above. So a member that is not the hub
-  sees the one session to use, and the hub sees its list. The hook cannot
-  map a socket path to a member
+  "Reply to a member by its session name (the `from-name` of a message),
+  never by the `uds:` address in `from`.", then the text above. So a member
+  that is not the hub sees the one session to use, and the hub sees its
+  list. The hook cannot map a socket path to a member
   ([ADR 0020](90-decisions/0020-replies-and-general-core.md)).
 - In `claude/settings.json`: a `hooks.PreToolUse` entry with the matcher
   `SendMessage` and the command `python3 -I '<absolute path of the
@@ -440,8 +440,8 @@ For each member with recipients, the section also says:
 
 - `SendMessage` is a deferred tool, so load it with the tool search
   (`select:SendMessage`) before the first message (section 4).
-- Reply to a member by its session name, never by the `uds:` address that a
-  message shows.
+- Reply to a member by its session name (the `from-name` of a message),
+  never by the `uds:` address in `from`.
 - Do not send a message that the hook refuses by another path, such as
   `hc send`. Report the refusal.
 

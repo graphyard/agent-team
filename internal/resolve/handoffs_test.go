@@ -95,7 +95,8 @@ func memberHandoffs(name, r string) string {
 }
 
 // replyByName is the sentence that tells a member how to address a reply.
-const replyByName = "Reply to a member by its session name, never by the `uds:` address that a message shows."
+const replyByName = "Reply to a member by its session name (the `from-name` of a message), " +
+	"never by the `uds:` address in `from`."
 
 // sendTool ends the section Hand-offs of each member with recipients.
 const sendTool = "`SendMessage` is a deferred tool: load it with the tool search\n" +
