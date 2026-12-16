@@ -125,8 +125,9 @@ Seen in the member transcripts of the second dogfood run, on 2026-12-15:
   transcript also has a second form of the same input: `type: 'message'`,
   `recipient: 'uds:/run/user/1000/cc-socks/3133398.sock'`,
   `recipient_kind: 'session'` and `content`.
-- The transcript does not show which form reaches the `PreToolUse` hook. In
-  both forms, `to` or `recipient` starts with `uds:`.
+- In both forms, `to` or `recipient` starts with `uds:`. The probe that
+  follows the transcripts shows the input that reaches the `PreToolUse`
+  hook.
 - The hook denied both calls with the reason
   `default-adversarial-reviewer-df2147 can send messages only to
   default-lead-df2147`, which did not say why.
@@ -137,6 +138,33 @@ The transcripts are `c6044576-1b81-4db0-a4cb-31e43beec22c.jsonl` (at
 `toolu_019CZCoNPs5Pk3ZzzjK9zyTe`), in
 `~/.claude-personal/projects/-home-david-waltermire-git-graphyard-agent-team-dogfood/`.
 The owner read them.
+
+Checked on 2026-12-15 with Claude Code 2.1.348 (`claude --version`):
+
+- A scratch session (`hc` core `at-test-udsprobe`) had a `PreToolUse` hook
+  on `SendMessage`, added with `--settings`, that logs its stdin and exits
+  2. The session was asked to call `SendMessage` with `to`
+  `uds:/run/user/1000/cc-socks/999999.sock`. The hook refused the call.
+- The hook stdin had `hook_event_name` `PreToolUse`, `tool_name`
+  `SendMessage` and `tool_input` `{to:
+  'uds:/run/user/1000/cc-socks/999999.sock', summary: 'probe', message:
+  'probe', type: 'message', recipient:
+  'uds:/run/user/1000/cc-socks/999999.sock', recipient_kind: 'session',
+  content: 'probe'}`. So the hook gets both forms in one object: `to`,
+  `summary` and `message` of the model, and `type`, `recipient`,
+  `recipient_kind` and `content`. For a `uds:` address, `recipient_kind`
+  is `"session"`.
+- The description of `SendMessage` that `ToolSearch` loads with the query
+  `select:SendMessage` says: "To reply to an incoming message, copy its
+  `from` attribute as your `to`."
+- A member message arrives as `<cross-session-message from="uds:<socket
+  path>" from-name="<session name>" ...>`. The lead of a team sent one to a
+  developer with `SendMessage`, and it arrived with `from`
+  `uds:/run/user/1000/cc-socks/3142469.sock` and `from-name`
+  `default-lead-5e379c`.
+
+So Claude Code tells a member to copy `from`, and the hook denies that
+address. The sentence in the section Hand-offs names `from-name` (section 8).
 
 Checked live on 2026-12-13 with Claude Code 2.1.346 and git 2.53.0, with
 `claude -p`, for the permission rules of the members:

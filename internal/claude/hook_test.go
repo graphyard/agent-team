@@ -214,7 +214,15 @@ func TestHookScriptUDS(t *testing.T) {
 	const lead, uds = `"` + leadName + `"`, `"` + udsAddress + `"`
 	// sendBoth is a call to a name whose to and recipient are both value.
 	sendBoth := func(value string) string { return sendInput(value, value) }
+	// merged is the hook input that Claude Code 2.1.348 sent for a call to a
+	// uds: address: the keys of the model and the keys that Claude Code adds
+	// (docs/35-member-messages.md, section 4).
+	const merged = `{"hook_event_name": "PreToolUse", "tool_name": "SendMessage", "tool_input": {` +
+		`"to": "uds:/run/user/1000/cc-socks/999999.sock", "summary": "probe", "message": "probe", ` +
+		`"type": "message", "recipient": "uds:/run/user/1000/cc-socks/999999.sock", ` +
+		`"recipient_kind": "session", "content": "probe"}}`
 	cases := []struct{ name, stdin string }{
+		{"merged form of Claude Code 2.1.348", merged},
 		{"model form", toolInput(`"to": ` + uds + `, "message": "m", "summary": "s"`)},
 		{
 			"form with a session kind",
@@ -232,7 +240,7 @@ func TestHookScriptUDS(t *testing.T) {
 		{"only to", toolInput(`"to": ` + uds)},
 		{"only recipient", toolInput(`"recipient": ` + uds)},
 	}
-	compared := testutil.CountCases(t, 13)
+	compared := testutil.CountCases(t, 14)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
