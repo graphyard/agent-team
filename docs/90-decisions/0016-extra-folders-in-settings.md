@@ -86,3 +86,7 @@ again.
 - [ADR 0010](0010-team-workflow.md)
 - [Configuration generator, section 9.1](../20-config-generator.md)
 - [Team workflow, sections 5 and 7](../30-team-workflow.md)
+
+## Notes
+
+- 2026-12-16: "A `send` into the prompt presses keys there" does not hold for each `send`: `team send lead hi` to a member on the trust prompt is refused (exit 9) and the screen does not change, and `team send --force lead hi` presses the selected answer (U7 and U11 of the [README probes](../10-research/40-readme-probes.md)). The alternative stays rejected, by commits `0ad1374` and `2664738`.
