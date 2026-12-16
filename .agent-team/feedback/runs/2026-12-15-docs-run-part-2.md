@@ -69,7 +69,7 @@ R1-2, V1-P2-1): 2 fixed in the task with the approval of the owner (D9),
 1 deferred with a backlog row at this improve step (V1-P2-1, D12). Owner
 questions: 5 (R1-Q1, R1-Q2, R1-Q3, dev-Q4, dev-Q5), each closed before
 the landing. The log has 14 owner decisions, D1 to D14, and 4 lead
-decisions, L1 to L4. The developer wrote 9 rulings (R1 to R7, R12, R13).
+decisions, L1 to L4. The developer wrote 13 rulings (R1 to R13).
 
 The owner stops of this run, from the outside session: the outside
 session relayed 6 dialogs of the lead to the owner. One dialog waited
