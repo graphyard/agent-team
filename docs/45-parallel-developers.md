@@ -111,7 +111,9 @@ repository on 2026-12-15, with slice branches that have no upstream:
   (`is already used by worktree at`). So the rebase runs in the worktree of
   the slice, or that worktree lets the branch go first, for example with
   `git switch --detach`. After the worktree lets it go, the rebase and the
-  fast-forward both run from the worktree of `task/<id>`.
+  fast-forward both run from the worktree of `task/<id>`. This rebase leaves
+  that worktree on the slice branch, so switch it back to `task/<id>` before
+  the fast-forward.
 - `git branch -d` refuses a slice branch that a worktree has checked out.
 - From the worktree of `task/<id>`, `git branch -d` deletes a slice branch
   after `task/<id>` is fast-forwarded to it. It refuses a rebased slice
