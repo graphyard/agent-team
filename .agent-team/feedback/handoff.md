@@ -1,117 +1,100 @@
-# Hand-off: dogfood run 5 of 2026-12-15
+# Hand-off: the run of 2026-12-16 (improve step of the lesson files)
 
-Written by the outside session at the end of the run (R33 of
-[the orchestration requirements](../../docs/80-development/plans/2026-12-13-orchestration-requirements.md)).
-The next team is built from main. Read this file first. Paths such as
-`archive/` are in the team work folder
+Written by the lead of the task `2026-12-16-lesson-files-process` (R33 of
+[the orchestration requirements](../../docs/80-development/plans/2026-12-13-orchestration-requirements.md)),
+on the owner's request. The next team is built from main. Read this file
+first (lead rule 14). Paths such as `archive/` are in the team work folder
 `~/.local/share/agent-team/work/agent-team-dogfood-ae45a8b5/default/`.
-The earlier hand-off is
-the hand-off of 2026-12-15-docs-run-part-2 (at `e80ac81`).
+Git keeps the earlier hand-offs: `git log -p -- .agent-team/feedback/handoff.md`.
 
 ## What landed
 
 | Task | Archive | Landed as |
 |---|---|---|
-| `2026-12-15-docs-run-part-3` (docs run, part 3) | `archive/2026-12-15-docs-run-part-3/` | `051f5de..0fecc98`, 12 docs-only commits, fast-forward; no ADR (owner, Q4) |
+| `2026-12-16-lesson-files` | `archive/2026-12-16-lesson-files/` | `e80ac81..ab60d0e`, fast-forward; verdict 1 `merge`, then a light check of `ab60d0e` |
+| `2026-12-16-lesson-files-process` (the improve step) | `archive/2026-12-16-lesson-files-process/` | the commits on top of `ab60d0e` that end with this file; light check of section 9 of [process feedback](../../docs/80-development/50-process-feedback.md) |
 
-Before the run, outside the team: the improve step after run 4 (main
-`051f5de`).
+The team of this run was built from `ab60d0e`.
 
-The task:
+- The lesson files: one file for each lesson in
+  `.agent-team/feedback/lessons/`, new IDs `L-<yyyymmdd>-<hex>` (ADR 0031). The
+  register and the run records are gone.
+- The improve step recorded two runs in the lessons:
+  `2026-12-16-event-log` and `2026-12-16-lesson-files`. It added 11 new
+  `proposed` lessons.
+- Owner decisions of the improve step (D1 to D4 in
+  `archive/2026-12-16-lesson-files-process/brief-process-steward-fix-1.md`):
+  `I-20` (the git folder guard, widened to `cd` in a compound command and
+  `cd` in a batch) is a `core candidate`; lead rules 9 and 18 widen
+  `I-102`, `I-103` and `I-26`; the trial `L-20261216-e03781` (an open
+  reading of an owner answer is a question) starts; `I-101` retires.
 
-- The README has the starting instructions for `readme-gaps.md` G1 to G8:
-  prerequisites, both install forms, the trust prompt, the stop step that
-  checks the core by its process, the herdr app with a short `mktemp`
-  folder, and manual mode. The start loop has no `mapfile`.
-- [`docs/45-parallel-developers.md`](../../docs/45-parallel-developers.md)
-  holds D18, D21 and D22 of run 1 and the rest of backlog row 76. Slice
-  branches are `task/<id>--<slice>`, because git refuses `task/<id>/<slice>`
-  next to `task/<id>`. Two developers on one persona do not collide:
-  `persona.name` is the member name since ADR 0012.
-- [`docs/10-research/40-readme-probes.md`](../../docs/10-research/40-readme-probes.md)
-  records the probes U1 to U10.
-- New backlog rows: `start` checks a core by its process (before the plan
-  of S2a1); codegraph usage data of the members (before the templates
-  task); usage data of the herdr app (S2).
+## Stopped, not landed
 
-## How it was checked
+- `2026-12-16-event-log`: stopped by the owner. The branch
+  `task/2026-12-16-event-log` is kept at `a7f2768`, with no worktree.
+  Archive: `archive/2026-12-16-event-log/`. Its findings R1-1 to R1-8 and
+  R1-10 are open, R1-9 is deferred.
 
-5 fix rounds (2 widened by the owner), 3 review rounds, and verdict 1
-`merge` by a fresh adversarial reviewer on `a8ba52f`. The owner chose a
-light check for the last commit `0fecc98` (V1-1 and V1-2, two sentences):
-diff scope and `scripts/check-commit.sh`, which passed. No reviewer read
-that commit. All 11 findings are closed.
+## Open queue, in the owner's order
 
-## Probes after the run (outside session)
+1. Templates task (R10, R11, R32), with one developer. The backlog row
+   "Turn off the codegraph usage data for the commands of the members"
+   comes before it.
+2. The verdict and Claude rules backport: part (3) of the backlog row "Move
+   the review rules of the first dogfood run into the core library", with
+   O2 (live facts `I-91` into rule 5 of
+   `library/fragments/operating-rules.md`), O4 (the hotspot rule) and V1-2
+   of the lesson files task (the `I-94` examples of
+   `.agent-team/fragments/process-notes.md`), and the auto mode default.
+   When it lands, tell the session that sets up a team for another project.
+3. S2a1, then the rest of section 7 of the orchestrator design. Before the
+   plan of S2a1: the backlog row on `start`, which checks a core by its
+   process.
 
-hc 0.1.23, herdr-app 0.1.21, Claude Code 2.1.348, scratch core
-`at-test-p3`, a scratch copy of `f6c9f3d`:
+## Decisions that wait for the user
 
-- U11: `team send --force lead hi` to a member on the trust prompt exited
-  0 and printed `{"started":false,"status":"blocked"}`. Its Enter chose
-  the selected `No, exit`: the member printed "Claude Code didn't start
-  because this folder isn't trusted" and its state became `finished`. So
-  `send --force` answers the prompt, but with the default answer, and the
-  member ends. README step 5 says only that it "answers the prompt".
-- U12: a second start of the app with the same `apphome` worked: the old
-  `herdr-app.sock` was still there, the app started with no socket error,
-  `space.new` printed a space, and a label on a member took it. A start of
-  a second app on the same folder while the first runs exited 0 at once,
-  with no output, and left one app process.
+From the report of the steward
+(`archive/2026-12-16-lesson-files-process/report-process-steward.md`,
+section "Waiting for the next step"), ranked after the five changes of this
+step:
+
+- Backport: `I-23` with `I-27`, `I-16`, `I-89`.
+- Adopt for the project only: `I-7`, `I-25`, `I-93`, `I-96`.
+- Widen: `I-19` (`date` before each dated heading of a brief) and `I-104`
+  (a tool fact outside `hc`, herdr and `claude`).
+- New `proposed` lessons with one or two notes: `L-20261216-9333d3`,
+  `L-20261216-e9a7f5`, `L-20261216-359ba3`, `L-20261216-673ca6`,
+  `L-20261216-08c3db`, `L-20261216-9903b1`, `L-20261216-2d2c9b`.
+
+## Found and not fixed
+
+- `docs/40-orchestrator.md` line 1252 says that the status
+  `core candidate` for `I-20` is "Not done". It is done since D1 of
+  2026-12-16. The light check of the improve step does not cover that
+  file.
+- No steward reads the process notes of a `-process` task (section 6.1 of
+  process feedback). The notes of the steward and of the lead of this step
+  are in `archive/2026-12-16-lesson-files-process/`
+  (`report-process-steward.md` and `log.md`). The next improve step reads
+  them too.
+- Section 9.2 of the orchestrator design plans "this page and the research
+  note" for the overview (planned change, left by the owner).
+- The docs page check reads git-ignored files (backlog row). Push from a
+  clean checkout until it is fixed.
+
+## Open probes
 
 Not probed, and why: `enter` on the trust prompt and the "always allow"
 option of a permission dialog write the user's Claude config; `@latest`
 with `GOPRIVATE` uses the user's credentials and Go settings; bash 3.2 is
 not installed.
 
-## Owner decisions of this run
-
-Q1 to Q6, R1 to R15 and the later answers are in `archive/…/log.md`. The
-ones that change later work:
-
-- Q1: the README gives both install forms; `@latest` needs read access,
-  and `GOPRIVATE` for a private repository.
-- Q4: no ADR for the parallel developer design until its trial plan.
-- Q5: slice branches are `task/<id>--<slice>`.
-- R1-4 and the telemetry answers: the three backlog rows above.
-
-Outside the run, the owner decided:
-
-- O1: the improve step merges the five project patches of
-  `core:personas/claude` (`claude-auto`, `claude-cd-in-sequence`,
-  `claude-commits`, `claude-file-writes`, `claude-live-facts`) into one
-  `.agent-team/personas/claude.yaml`, with the same merged prompt for each
-  member.
-- O2: when the backport moves `I-91` (live facts) to the core, it goes
-  into rule 5 (Fact vs. belief) of `library/fragments/operating-rules.md`,
-  not into its own core fragment.
-- O3: think about a persona that can run the probes that today only the
-  outside session runs: live `hc` and herdr app probes in an `at-test-*`
-  core, and probes that write Claude config, in a throwaway `HOME`. This
-  is not the R29 tester of the parallel developer trial, which writes
-  tests. The improve step puts it in the backlog for the owner to place.
-
-## Open queue, in the owner's order
-
-1. Templates task (R10, R11, R32), with one developer. The codegraph usage
-   data row comes before it.
-2. The verdict and Claude rules backport, with auto mode in the core (O2,
-   O4). When it lands, tell the session that sets up a team for another
-   project.
-3. S2a1, then the rest of section 7 of the orchestrator design.
-
-## Found and not fixed
-
-- Section 9.2 of the orchestrator design plans "this page and the
-  research note" for the overview (planned change, left by the owner).
-- The docs page check reads git-ignored files (backlog row). Push from a
-  clean checkout until it is fixed.
-
 ## Rules for the next run
 
 - One task per run (R33). New requests go to this queue.
 - Process notes go in member reports; the improve step acts on them (R34).
 - Code changes go through the team; the outside session runs only the
-  improve batches and the probes that need `hc` (owner, 2026-12-15).
+  probes that need `hc`, the herdr app or a write of the Claude config.
 - A README block or doc claim that needs `hc` or the herdr app goes to the
-  outside session for a probe before the review, not after (lead note).
+  outside session for a probe before the review, not after.
