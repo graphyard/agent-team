@@ -26,6 +26,7 @@ go.work.sum
 docs/80-development/plans/*-report.md
 
 # Tool scratch and caches
+.codegraph/
 .superpowers/
 .lycheecache
 

@@ -209,9 +209,9 @@ steps 1 to 4 in each repository of the task. Then do step 5 one time.
    said to drop the commits, ask the user to delete the branch.
    Never use `git branch -D`.
 3. Run `cd '<main checkout>'`. Then run
-   `git worktree remove '<worktree>'`. The
-   `.codegraph/` index is an ignored file, so it does not stop the
-   removal. Do not stop a process that you did not start. If the removal
+   `git worktree remove '<worktree>'`. A `.codegraph/` index does not
+   stop the removal when the repository ignores `.codegraph/` (see "Code
+   search"). Do not stop a process that you did not start. If the removal
    fails, ask the user.
 4. Run `git worktree prune`.
 5. Use absolute paths, because the folder where you start can have files
@@ -249,7 +249,10 @@ In a worktree:
 3. If `codegraph sync` reports a lock, stop and report. Do not run `codegraph unlock`.
 4. If the worktree has no `.codegraph/` index, use `Read` and `Grep` there.
 
-The index ignores itself, so a new worktree has no index. When the lead
+Git does not track the index, so a new worktree has no index. The
+`.gitignore` in `.codegraph/` ignores each file there but itself. So
+unless the repository also ignores `.codegraph/`, git shows that file as
+untracked, and a worktree with an index is not clean. When the lead
 creates a worktree, the lead sets up its index:
 
 1. If the main checkout has no `.codegraph/` index, skip steps 2 to 4.
