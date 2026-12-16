@@ -275,6 +275,10 @@ app &
 Run the `app` commands in the same shell. Another `mktemp` makes another
 folder, and `app do` then does not find the window.
 
+The folder holds the whole home of the app, about 9 MB, and it stays after
+the app quits. To keep the settings of the app, set `apphome` to the same
+folder at the next start. Else you can delete the folder after the app quits.
+
 The window shows a member only when the member has the label
 `herdr.space=<space id>`. Make a space on the project folder, then label each
 member:

@@ -1,4 +1,4 @@
-# Probes U1 to U9 for the README
+# Probes U1 to U10 for the README
 
 Probe date: 2026-12-15. hc 0.1.23, herdr-app 0.1.21, Claude Code 2.1.348.
 The user ran these probes in the outside session. They give the facts that the
@@ -16,6 +16,9 @@ the shell function of README step 3 and the loop of step 4 as written there,
 with bash 5. bash 3.2 was not tested. All 5 members waited on the trust
 prompt. In their commands, `team` and `app` are the shell functions of the
 README, and `<dir>` is the session folder.
+
+U10 ran with hc 0.1.23 and herdr-app 0.1.21, on the scratch copy whose 5
+members ran. The trust prompt was not accepted.
 
 ## U1: the trust prompt and its keys
 
@@ -121,6 +124,26 @@ all 5 members, and `app &` worked.
 
 Result: the folder of the app must have a short path.
 
+## U10: the herdr app block with a short folder
+
+`README.md` lines 263 to 276 of the commit
+`fed0d8ff785f51a00bf1915d7f1ce7df0c6c56cd` ran as written, in one shell, with
+`HC_SESSION=at-test-p3` in place of `agent-team-default`. The space and the
+labels were then made in the same shell.
+
+- `apphome` was `/tmp/herdr-app.qj0p1d`, with mode 700. `app &` started with
+  no warning or error line in its log, and `herdr-app.sock` was in `apphome`.
+- `space=$(app do space.new ... | jq -r .space)` gave
+  `spa2962901b83a621ee75c5c98cbaac27c`. Then `team ls` showed a new shell
+  terminal in the team core, so the window was on the team core.
+- The label loop labelled all 5 members: `team get` showed
+  `herdr.space=<that space>` on each.
+- The app filled `apphome` with its whole home (settings, mods, themes,
+  telemetry: 8.6M). The folder and the socket file stayed after the app quit.
+  A new `mktemp` at each start gives a new app home each time.
+
+Result: with a short folder, the app, the space and the labels work.
+
 ## What stays open
 
 - P4b: the accept by `enter` was not probed (U1), and so the status after
@@ -129,3 +152,5 @@ Result: the folder of the app must have a short path.
   not probed.
   [Section 5.10 of the orchestrator design](../40-orchestrator.md#510-spaces-in-the-herdr-app)
   relies on it.
+- A second start of the app in a folder that it used before was not probed.
+  The README suggests it to keep the settings of the app.
