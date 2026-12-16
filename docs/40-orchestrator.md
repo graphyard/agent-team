@@ -731,6 +731,20 @@ developer. It no longer carries the parallel-developer trial, which stays after 
 and after each backport (backlog row "Templates for the task files of the
 team workflow"). So the templates task is done before S2c1 and S2c2, and
 the prerequisite of section 7.6 holds when S2c2 starts.
+The owner decided on 2026-12-15 that part (3) of the backlog row "Move the
+review rules of the first dogfood run into the core library" comes right
+after the templates task and before S2a1: the `adversarial-reviewer` member
+of the core default team, the verdict gate of the lead and the other lead
+rules, moved as whole protocols. It is the first backport with the
+protocols of the templates task. The same task moves the general rules of the
+project patches of `core:personas/claude` into the core: `cd` in its own
+call and no plain `cd` in a compound command (`I-15`, `I-94`), file
+writes with the Write or Edit tool (`I-77`), live facts (`I-91`) and commit
+messages without process words (`I-86`). The deny rules for `go clean`
+(`I-82`) and `/simplify` (`I-95`) stay in this repository. The core
+persona `claude` also moves to the auto permission mode, with the core
+deny rules as the boundary, in an ADR that checks that each boundary
+that matters is a deny rule (owner decisions of 2026-12-15).
 
 ### 7.1 Before S2
 
