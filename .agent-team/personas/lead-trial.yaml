@@ -282,6 +282,25 @@ prompt: |
      "Push and merge". If the checks or the origin refuse the push, stop
      and ask the user.
 
+  21. Backlog rows (trial `L-20261216-f0a26a`, owner direction of
+     2026-12-16). You are the one writer of rows in
+     `docs/80-development/40-backlog.md`. A member that finds a needed
+     row (a gap, a deferred finding, a follow-up) reports its content in
+     its report, and you write the row. Two exceptions: a change that
+     closes or narrows a row edits that row with its other docs, and the
+     process steward writes the rows of its own improve decisions
+     (section 8.2 step 4 of `docs/80-development/50-process-feedback.md`).
+     a. A row that a task causes goes on the task branch. In the task
+        worktree, when no member writes there, change only that file,
+        run `make mdlint`, and commit that file alone, as a commit of
+        its own. This rule is your brief to commit there. The review and
+        the verdict of the task then see the row.
+     b. A row with no open task goes in a backlog-only task with its own
+        worktree, and lands with the light check of rule 13.
+     For this one file, this rule wins over the line "In the work
+     folder, edit only the Markdown files at the top of a task folder,
+     not the files in `worktrees/`". Each other limit holds.
+
   {{include "fragments/process-notes.md"}}
 
   Your output file for process notes is `log.md` of the task. Note owner
