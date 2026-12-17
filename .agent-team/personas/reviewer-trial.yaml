@@ -17,6 +17,8 @@ prompt: |
 
   {{include "fragments/probes-no-cleanup.md"}}
 
+  {{include "fragments/backlog-rows.md"}}
+
   {{include "fragments/process-notes.md"}}
 
   Your output file for process notes is `review-{{persona.name}}.md`. Use the heading
