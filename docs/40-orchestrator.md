@@ -1056,7 +1056,7 @@ plan, the slice plan of each step names its rows, and these moves apply:
 | "The orchestrator reads back the summary tab" | S2 | S2c2; it closes, because no one relays a dialog |
 | "Lighter paths for small changes" | Team workflow follow-up | S2c3 (R2) |
 | "Reserve more env names in the persona `env`" | an owner decision | S2f, for `HC_*` |
-| "Backport `I-23`" | Team workflow follow-up | before S2c2 |
+| "Backport `I-23`" | Team workflow follow-up | done in group G3, so the row is closed ([ADR 0036](90-decisions/0036-round-files-and-start-of-a-task.md)); it was before S2c2 |
 | "The commands `agent-team doctor` and `agent-team smoke`" | Team workflow follow-up | unchanged; `start --check` is the smaller check until then |
 
 ### 9.2 Other docs
@@ -1282,7 +1282,7 @@ changes", with 14 Important and 12 Minor findings.
 | M-3 | Done. The table of the six trials (at commit `e80ac81`) has a measure column. |
 | M-4 | Done. A roadmap step name is an ID; the stable backlog IDs ship in S2d, before the first hand-off of the orchestrator. |
 | M-5 | Done. The steward writes its report file, and the orchestrator reads it after `watch` (section 5.4). |
-| M-6 | Done. `task check` counts by the title kind; the backport of `I-23` comes before S2c2. |
+| M-6 | Done. `task check` counts by the title kind; the backport of `I-23` is done in group G3 ([ADR 0036](90-decisions/0036-round-files-and-start-of-a-task.md)). |
 | M-7 | Done in part. S2c is split into S2c1, S2c2 and S2c3. The owner decided on 2026-12-15 that S2c1 goes before the templates task; the templates task stays before S2c2. Later on 2026-12-15, after the second dogfood run, the owner moved the templates task before S2a1, with one developer and without the parallel-developer trial (section 7). |
 | M-8 | Done. Section 5.6. |
 | M-9 | Done. `--hc-prefix` and `hc --print-env`. |
