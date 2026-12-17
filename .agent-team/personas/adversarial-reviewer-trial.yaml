@@ -1,4 +1,11 @@
 patches: core:personas/adversarial-reviewer
+# `findings.md` is the findings register of the lead (lesson `I-3`, rule 1 of
+# `lead-trial.yaml`). The core persona denies the other files that the
+# adversarial reviewer must not read: a review and `log.md` (ADR 0035).
+tools:
+  deny:
+    add:
+      - "Read(/{{team.work_dir}}/*/findings.md)"
 prompt: |
   {{include "fragments/general-core-check.md"}}
 

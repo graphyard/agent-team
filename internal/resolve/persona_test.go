@@ -34,14 +34,15 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 	}{
 		{
 			lead, "core:personas/lead", model("opus", "high"),
-			workTools(team),
+			workTools(f.root, team),
 			claudeOf(t, f, lead, "default") + "\n\n" + withWorkRoot(f, "default", personaText(t, leadPersona)) + "\n",
 		},
 		{
 			developer, "core:personas/developer", model("sonnet", "medium"),
 			map[string]any{
 				keyAllow: anys(slices.Concat(claudeAllow(), []string{toolSimplify}, devRules(team))...),
-				keyDeny:  anys(claudeDeny()[1:]...), // developer removes Agent
+				// developer removes Agent.
+				keyDeny: anys(append(claudeDeny()[1:], addedDeny(f.root, team, developer)...)...),
 			},
 			claudeOf(t, f, developer, "default") + "\n\n" + developerText + "\n\n" +
 				fragment(t, codingFragment) + "\n\n" + fragment(t, qualityFragment) + "\n",
@@ -50,7 +51,7 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 			reviewer, "core:personas/reviewer", model("opus", "high"),
 			map[string]any{
 				keyAllow: anys(append(claudeAllow(), reviewRule(team))...),
-				keyDeny:  anys(claudeDeny()...),
+				keyDeny:  anys(append(claudeDeny(), addedDeny(f.root, team, reviewer)...)...),
 			},
 			claudeOf(t, f, reviewer, "default") + "\n\n" +
 				withFragments(t, asMember(personaText(t, reviewPersona), reviewer)) + "\n",
@@ -59,7 +60,7 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 			adversarial, "core:personas/adversarial-reviewer", model("opus", "high"),
 			map[string]any{
 				keyAllow: anys(append(claudeAllow(), verdictRules(team)...)...),
-				keyDeny:  anys(claudeDeny()...),
+				keyDeny:  anys(append(claudeDeny(), addedDeny(f.root, team, adversarial)...)...),
 			},
 			claudeOf(t, f, adversarial, "default") + "\n\n" +
 				withFragments(t, asMember(personaText(t, adversarialPersona), adversarial)) + "\n",
@@ -107,18 +108,6 @@ func devRules(team *resolve.Team) []string {
 	return []string{root + "report-" + developer + ".md)", root + "worktrees/*/**/*)"}
 }
 
-// claudeRule returns the deny rule of the core lead for the
-// work root of team: each CLAUDE.md file in the work folder.
-func claudeRule(team *resolve.Team) string {
-	return "Edit(/" + team.WorkRoot + "/**/CLAUDE.md)"
-}
-
-// claudeLocalRule returns the deny rule of the core lead for
-// each CLAUDE.local.md file in the work folder of team.
-func claudeLocalRule(team *resolve.Team) string {
-	return "Edit(/" + team.WorkRoot + "/**/CLAUDE.local.md)"
-}
-
 // reviewRule returns the edit rule of the core reviewer for the work root
 // of team: the review file of the member reviewer in each task folder.
 func reviewRule(team *resolve.Team) string {
@@ -133,12 +122,12 @@ func verdictRules(team *resolve.Team) []string {
 }
 
 // workTools returns the tools value of the core lead persona: the lists of
-// the core claude persona plus [workRule], [claudeRule] and
-// [claudeLocalRule].
-func workTools(team *resolve.Team) map[string]any {
+// the core claude persona plus [workRule] and the deny rules of
+// [addedDeny]. root is the project root.
+func workTools(root string, team *resolve.Team) map[string]any {
 	return map[string]any{
 		keyAllow: anys(append(claudeAllow(), workRule(team))...),
-		keyDeny:  anys(append(claudeDeny(), claudeRule(team), claudeLocalRule(team))...),
+		keyDeny:  anys(append(claudeDeny(), addedDeny(root, team, lead)...)...),
 	}
 }
 
@@ -151,7 +140,8 @@ func claudeAllow() []string {
 // claudeDeny returns the deny rules of the core claude persona, in the order
 // of its file: Agent first.
 func claudeDeny() []string {
-	return []string{toolAgent, denyGitOutput, denyGitPath, denyGitFiles, denyUserGit, denyUserGitDir}
+	return slices.Concat(
+		[]string{toolAgent, denyGitOutput, denyGitPath, denyGitFiles, denyUserGit, denyUserGitDir}, userFileDeny())
 }
 
 // readGit returns the read-only git rules that each core member allows, in
@@ -176,6 +166,7 @@ func TestCorePersonaTools(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, nil)
 	team := build(t, f, defaultTeam, "")
+	withAdv := build(t, f, defaultTeam, withAdversarial)
 	if !strings.HasPrefix(workRule(team), "Edit(//") {
 		t.Fatalf("rule %q does not start with Edit(//", workRule(team))
 	}
@@ -201,15 +192,20 @@ func TestCorePersonaTools(t *testing.T) {
 		team        *resolve.Team
 		allow, deny []string
 	}{
-		{lead, team, allowed(workRule(team)), denied(claudeRule(team), claudeLocalRule(team))},
-		{reviewer, team, allowed(reviewRule(team)), denied()},
+		{lead, team, allowed(workRule(team)), denied(addedDeny(f.root, team, lead)...)},
+		{reviewer, team, allowed(reviewRule(team)), denied(addedDeny(f.root, team, reviewer)...)},
+		{
+			adversarial, withAdv, allowed(verdictRules(withAdv)...),
+			denied(addedDeny(f.root, withAdv, adversarial)...),
+		},
 		{
 			developer, team, allowed(append(devRules(team), toolSimplify)...),
-			slices.DeleteFunc(denied(), func(r string) bool { return r == toolAgent }),
+			slices.DeleteFunc(denied(addedDeny(f.root, team, developer)...),
+				func(r string) bool { return r == toolAgent }),
 		},
 		{"solo", solo, allowed(), denied()},
 	}
-	compared := testutil.CountCases(t, 4)
+	compared := testutil.CountCases(t, 5)
 	for _, tt := range tests {
 		t.Run(tt.member, func(t *testing.T) {
 			t.Parallel()
@@ -1246,7 +1242,7 @@ func TestDesignNamesPersonaRules(t *testing.T) {
 		t.Fatal("section 7 or its lead bullet not found")
 	}
 	compared := 0
-	for _, p := range []string{claudePersona, devPersona, leadPersona, reviewPersona} {
+	for _, p := range []string{claudePersona, devPersona, leadPersona, reviewPersona, adversarialPersona} {
 		for _, rule := range personaRules(t, p) {
 			compared++
 			if !strings.Contains(section, "`"+rule+"`") {
@@ -1257,8 +1253,9 @@ func TestDesignNamesPersonaRules(t *testing.T) {
 			}
 		}
 	}
-	// The rules that claude, developer, lead and reviewer write.
-	const wantRules = 16 + 4 + 3 + 1
+	// The rules that claude, developer, lead, reviewer and
+	// adversarial-reviewer write.
+	const wantRules = 24 + 16 + 6 + 10 + 12
 	if compared != wantRules {
 		t.Errorf("compared %d rules, want %d", compared, wantRules)
 	}

@@ -7,6 +7,19 @@ tools:
       - "Edit(/{{team.work_dir}}/*/worktrees/*/**/*)"
   deny:
     remove: [Agent]
+    add:
+      - "Edit(/{{repo.path}}/**)"
+      - "Edit(/{{team.work_dir}}/CLAUDE.md)"
+      - "Edit(/{{team.work_dir}}/CLAUDE.local.md)"
+      - "Edit(/{{team.work_dir}}/*/CLAUDE.md)"
+      - "Edit(/{{team.work_dir}}/*/CLAUDE.local.md)"
+      - "Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.md)"
+      - "Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.local.md)"
+      - "Edit(/{{team.work_dir}}/*/brief-*.md)"
+      - "Edit(/{{team.work_dir}}/*/review-*.md)"
+      - "Edit(/{{team.work_dir}}/*/verdict-*.md)"
+      - "Edit(/{{team.work_dir}}/*/log.md)"
+      - "Edit(/{{team.work_dir}}/*/probes-*/**)"
 prompt: |
   You write the code for the tasks that the lead gives you.
 

@@ -8,6 +8,9 @@ tools:
     add:
       - "Edit(/{{team.work_dir}}/**/CLAUDE.md)"
       - "Edit(/{{team.work_dir}}/**/CLAUDE.local.md)"
+      - "Edit(/{{repo.path}}/**)"
+      - "Edit(/{{team.work_dir}}/*/worktrees/**)"
+      - "Edit(/{{team.work_dir}}/*/probes-*/**)"
 prompt: |
   You lead the team. You split the work into briefs, give the briefs to the
   other members, check the results and report to the user.
@@ -51,4 +54,5 @@ prompt: |
   Write your decisions, the status and the order of landing in `log.md`.
 
   Write literal paths in commands, not shell variables such as `$WT`.
-  Claude Code cannot check a command with a variable, so it asks the user.
+  Claude Code cannot match a command with a variable against a rule, so in
+  the `manual` permission mode it asks the user.

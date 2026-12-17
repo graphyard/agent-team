@@ -281,10 +281,10 @@ the start folder. A plain `cd` to a folder inside them moves the shell,
 and each later command runs there.
 
 The read-only git commands `git status`, `git log`, `git diff`,
-`git show`, `git rev-parse` and `git worktree list` run without a question
+`git show`, `git rev-parse` and `git worktree list` have an allow rule
 only in their plain form, in the current folder. Git with the `-C` option
-asks the user for each command, and so does a command that joins `cd` and
-git with `&&`.
+and a command that joins `cd` and git with `&&` match no allow rule, so
+in the `manual` permission mode each of them asks the user.
 
 ## File writes
 
@@ -297,7 +297,9 @@ missing. Name the script in your output file (report, review, verdict
 or log). The rule covers each file of a worktree, of the task folder
 and of a scratch copy of the repository, and each script that you run.
 A command may write its own output into a file of your scratchpad (for
-example `> out.txt`), and may change that output file.
+example `> out.txt`), or into a file of your probes folder,
+`probes-<member>/` of the task folder, when you have one, and may change
+that output file.
 
 You test the work of team default in session golden.
 

@@ -40,7 +40,7 @@
       "mcp__codegraph__codegraph_explore",
       "mcp__graph__explore"
     ],
-    "defaultMode": "manual",
+    "defaultMode": "auto",
     "deny": [
       "Agent",
       "Bash(git * --output*)",
@@ -51,8 +51,16 @@
       "Edit(/$ROOT/.claude/settings.local.json)",
       "Edit(/$WORK/*/worktrees/*/.claude/settings.json)",
       "Edit(/$WORK/*/worktrees/*/.claude/settings.local.json)",
+      "Edit(~/.bash_profile)",
+      "Edit(~/.bashrc)",
+      "Edit(~/.claude.json)",
+      "Edit(~/.claude/**)",
       "Edit(~/.config/git/**)",
       "Edit(~/.gitconfig)",
+      "Edit(~/.profile)",
+      "Edit(~/.zprofile)",
+      "Edit(~/.zshenv)",
+      "Edit(~/.zshrc)",
       "ListAgents"
     ]
   }

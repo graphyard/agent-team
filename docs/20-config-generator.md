@@ -322,7 +322,7 @@ of scope for the first version.
 extends: core:personas/reviewer
 provider: claude                # required after merging
 model: { name: opus, effort: high, fallback: sonnet }  # name and effort required after merging
-permission_mode: manual         # required after merging; no provider default is trusted
+permission_mode: manual         # required after merging; core:personas/claude sets auto, so this line changes it
 tools:                          # each list, or {add, remove} (section 8)
   allow: [Read, Grep, Glob]
   deny: [Bash, Agent]           # Agent = Claude's own subagents
@@ -377,6 +377,9 @@ its own `add_dirs` must keep `{{team.work_dir}}` in it. `claude` extends
 for Claude Code only
 ([ADR 0008](90-decisions/0008-provider-neutral-base-persona.md),
 [ADR 0034](90-decisions/0034-claude-code-rules-in-the-claude-persona.md)).
+It sets the permission mode `auto`
+([ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md)): a team
+that wants another mode sets `permission_mode` in a patch of `claude`.
 `lead`, `developer`, `reviewer` and `adversarial-reviewer` extend `claude`.
 `developer` also includes the coding workflow (`fragments/claude-coding.md`)
 ([ADR 0007](90-decisions/0007-core-developer-persona.md)). `developer`,

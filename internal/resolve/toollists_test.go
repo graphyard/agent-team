@@ -358,7 +358,7 @@ func TestToolListChangeLayers(t *testing.T) {
 			t.Parallel()
 			f := newFixture(t, tt.files(change))
 			team := build(t, f, teamT, tt.session(change))
-			want := workTools(team)
+			want := workTools(f.root, team)
 			want[keyAllow] = append(without(t, want[keyAllow], toolRead), toolSearch)
 			want[keyDeny] = append(without(t, want[keyDeny], toolAgent), toolWrite)
 			if got := sub(t, member(t, team, lead).Persona, "tools"); !reflect.DeepEqual(got, want) {
@@ -410,7 +410,7 @@ func TestPlainDenyOfClaudePatch(t *testing.T) {
 	const rm = "Bash(rm:*)"
 	tests := []struct {
 		name, deny string
-		want       []string // the deny list of the developer; nil for the error
+		below      []string // the deny list of the developer below its own rules; nil for the error
 	}{
 		{"plain list without Agent", `["Bash(rm:*)"]`, nil},
 		{"plain list with Agent", `[Agent, "Bash(rm:*)"]`, []string{rm}},
@@ -425,7 +425,7 @@ func TestPlainDenyOfClaudePatch(t *testing.T) {
 			})
 			team, err := f.env.Team(defaultTeam, "", vars())
 			switch {
-			case tt.want == nil:
+			case tt.below == nil:
 				const want = "member developer: core:personas/developer.yaml: " +
 					"tools.deny: cannot remove Agent: the lower layers do not have it"
 				if err == nil || err.Error() != want || !errors.Is(err, resolve.ErrListChange) {
@@ -435,8 +435,9 @@ func TestPlainDenyOfClaudePatch(t *testing.T) {
 				t.Fatal(err)
 			default:
 				tools := sub(t, member(t, team, developer).Persona, "tools")
-				if got := ruleStrings(t, tools[keyDeny]); !slices.Equal(got, tt.want) {
-					t.Errorf("deny = %v, want %v", got, tt.want)
+				want := append(slices.Clone(tt.below), addedDeny(f.root, team, developer)...)
+				if got := ruleStrings(t, tools[keyDeny]); !slices.Equal(got, want) {
+					t.Errorf("deny = %v, want %v", got, want)
 				}
 			}
 			compared()
@@ -627,7 +628,7 @@ func TestPersonaListsAddToTheLower(t *testing.T) {
 		t.Error("checked no persona file of the project layer")
 	}
 	// developer, lead, reviewer and adversarial-reviewer of core.
-	const wantPersonas, wantRules = 4, 9
+	const wantPersonas, wantRules = 4, 43
 	if checked != wantPersonas || rules != wantRules {
 		t.Errorf("checked %d personas and %d rules, want %d and %d", checked, rules, wantPersonas, wantRules)
 	}

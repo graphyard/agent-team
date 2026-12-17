@@ -41,10 +41,11 @@ func fragment(t *testing.T, path string) string {
 // corePersona is the parent, the prompt and the tool lists of a persona
 // file, as written.
 type corePersona struct {
-	Extends string         `yaml:"extends"`
-	Patches string         `yaml:"patches"`
-	Prompt  string         `yaml:"prompt"`
-	Tools   map[string]any `yaml:"tools"`
+	Extends        string         `yaml:"extends"`
+	Patches        string         `yaml:"patches"`
+	PermissionMode string         `yaml:"permission_mode"`
+	Prompt         string         `yaml:"prompt"`
+	Tools          map[string]any `yaml:"tools"`
 }
 
 // readPersona returns the core persona file path.

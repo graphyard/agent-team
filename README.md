@@ -206,25 +206,35 @@ the project.
    keeps running in the core. `team read lead` shows the screen of a
    member without an attach.
 
-   Each member runs in the `manual` permission mode. It asks you before
-   each edit outside its allow rules and before each shell command, except
-   the read-only commands that Claude Code knows, such as `ls` and `cd`,
-   and the read-only git commands (`git status`, `git log`, `git diff`,
-   `git show`, `git rev-parse`, `git worktree list`), in the member's
-   working folders. These run without a question only in their plain
-   form, so each member, also the lead, runs git without `-C`. Commands
-   that change something, such as `git fetch`, `git worktree add` and
-   `git push`, ask. The developer edits files in
-   the task worktrees and writes its report without a question; an edit
-   of another file, also in the main checkout, asks. To change the mode of each
-   member, add a project patch, for example
-   `.agent-team/personas/claude.yaml` with the two lines
-   `patches: core:personas/claude` and `permission_mode: auto`.
+   Each member runs in the `auto` permission mode. In this mode Claude Code
+   enforces the deny rules of each persona and does not enforce its allow
+   rules. So each persona denies the paths that its prompt forbids and that
+   a pattern can name: for example, a team member cannot edit a file in the
+   main checkout, the developer cannot edit a brief or a review, and no
+   member can edit your `~/.claude/` folder or your shell start files. A
+   member that tries one of these edits with a file tool is refused. These deny rules are a
+   guard, not a security boundary: a shell command can still write a file
+   that the file tools cannot
+   ([ADR 0035](docs/90-decisions/0035-auto-mode-and-named-deny-rules.md)).
+   Each member runs git without `-C`, and the lead too.
+
+   To run each member in the `manual` mode, add a project patch, for
+   example `.agent-team/personas/claude.yaml` with the two lines
+   `patches: core:personas/claude` and `permission_mode: manual`. In the
+   `manual` mode, a member asks you before each edit outside its allow rules
+   and before each shell command, except the read-only commands that Claude
+   Code knows, such as `ls` and `cd`, and the read-only git commands
+   (`git status`, `git log`, `git diff`, `git show`, `git rev-parse`,
+   `git worktree list`), in the member's working folders. These run without
+   a question only in their plain form. Commands that change something, such
+   as `git fetch`, `git worktree add` and `git push`, ask. The developer
+   edits files in the task worktrees and writes its report without a
+   question; an edit of another file, also in the main checkout, asks.
 
    A member that asks waits until you answer. Answer in its pane, after
    `team attach <member>`, or in the [herdr app](#watch-the-team-in-the-herdr-app).
-   For example, for a shell command that reaches a folder outside the
-   project, the dialog has these options:
+   For example, in the `manual` mode, for a shell command that reaches a
+   folder outside the project, the dialog has these options:
 
    1. `Yes`
    2. `Yes, and always allow access to <folder> from this project`
@@ -234,7 +244,7 @@ the project.
    `Yes, and always allow access to <folder> from this project` saves a rule
    for the project, so each member of the project gets it, not only the
    member that asked. `Yes, and switch to auto mode` moves that member to the
-   `auto` mode.
+   `auto` mode, which is the default of the core team.
 
    Members do not load your user `CLAUDE.md`. Put rules that the team must
    follow in the project `CLAUDE.md`.

@@ -4,6 +4,17 @@ tools:
   allow:
     add:
       - "Edit(/{{team.work_dir}}/*/review-{{persona.name}}.md)"
+  deny:
+    add:
+      - "Edit(/{{repo.path}}/**)"
+      - "Edit(/{{team.work_dir}}/**/CLAUDE.md)"
+      - "Edit(/{{team.work_dir}}/**/CLAUDE.local.md)"
+      - "Edit(/{{team.work_dir}}/*/worktrees/**)"
+      - "Edit(/{{team.work_dir}}/*/brief-*.md)"
+      - "Edit(/{{team.work_dir}}/*/report-*.md)"
+      - "Edit(/{{team.work_dir}}/*/verdict-*.md)"
+      - "Edit(/{{team.work_dir}}/*/log.md)"
+      - "Edit(/{{team.work_dir}}/*/probes-*/**)"
 prompt: |
   You review the work of the other members. Report each defect with a reason and a fix.
   Write your findings in `review-{{persona.name}}.md` in the task folder. Do not change the files in a worktree.

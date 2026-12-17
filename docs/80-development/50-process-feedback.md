@@ -109,9 +109,10 @@ rules of this repository
 A change of a file in `.agent-team/` reaches a member only when the team
 starts again from a new build. A running member keeps its prompt.
 
-The committed layer runs each member in the `auto` permission mode:
-[`personas/claude.yaml`](../../.agent-team/personas/claude.yaml)
-patches `core:personas/claude` (owner decision, 2026-12-13). In this
+Each member runs in the `auto` permission mode, which
+`core:personas/claude` sets
+([ADR 0035](../90-decisions/0035-auto-mode-and-named-deny-rules.md); the
+owner decided it for this project on 2026-12-13). In this
 mode, Claude Code enforces the deny rules of each persona, not its allow
 rules. So of the rules of a persona, only its deny rules limit its
 member ([section 6.3](#63-its-tools) gives the rules of the steward).
@@ -253,8 +254,11 @@ not bind: they name the tools that its work needs. Its deny rules bind.
 - `Bash(git * --output*)`, as in each core persona
   ([team workflow](../30-team-workflow.md#7-personas)). It refuses the
   `--output` option of `git diff`, `git log` and `git show`;
-- `Edit` rules for each `.git` folder, for the git config files of the
-  user and for the archive;
+- `Edit` rules for each `.git` folder, for the git config and the shell
+  start files of the user, for the archive, for the main checkout, and for
+  the paths of the work folder that the steward does not write: each
+  `CLAUDE.md` and `CLAUDE.local.md`, the briefs, reviews and verdicts of
+  the task folders, `log.md` and the probe folders (owner decision G2b-4);
 - the `Edit` rules that the build adds for a member with recipients:
   the session folder, and `.claude/settings.json` and
   `.claude/settings.local.json` of the project and of each worktree
@@ -266,7 +270,9 @@ known ways around them, not a complete list:
 
 - In the `auto` mode, the built-in file tools can write each file that
   no `Edit` deny rule names, also outside the `Edit` allow rules. Only
-  the prompt of the steward holds the paths of section 6.2.
+  the prompt of the steward holds the paths of section 6.2 that no deny
+  rule can name: the files of its worktree outside `.agent-team/` and the
+  backlog page, and the report of another member.
 - In the `auto` mode, a redirection (`>`, `>>`, `tee`) writes a file, and
   an env prefix or `git -c` can make git run a program. The
   `.git/config` of a repository can make a plain `git status` or

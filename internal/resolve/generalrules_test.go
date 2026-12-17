@@ -16,9 +16,9 @@ func claudeSentences() []string {
 	return []string{
 		"resets the shell to the start folder.",
 		"moves the shell, and each later command runs there.",
-		"run without a question only in their plain form, in the current folder.",
-		"Git with the `-C` option asks the user for each command",
-		"a command that joins `cd` and git with `&&`",
+		"have an allow rule only in their plain form, in the current folder.",
+		"Git with the `-C` option and a command that joins `cd` and git with `&&` match no allow rule, " +
+			"so in the `manual` permission mode each of them asks the user.",
 		"Write a file with the `Write` or `Edit` tool.",
 		"Never write a file with a heredoc or with `sed -i` in a Bash command.",
 		"write a script with `Write` in your scratchpad, then run it as one Bash command.",
@@ -27,6 +27,7 @@ func claudeSentences() []string {
 		"The rule covers each file of a worktree, of the task folder and of a scratch copy of the repository, " +
 			"and each script that you run.",
 		"A command may write its own output into a file of your scratchpad (for example `> out.txt`), " +
+			"or into a file of your probes folder, `probes-<member>/` of the task folder, when you have one, " +
 			"and may change that output file.",
 	}
 }
@@ -44,7 +45,7 @@ func TestBaseHasNoMovedClaudeRule(t *testing.T) {
 	// The last two are the wording of the git workflow before the sentences
 	// moved.
 	banned := append(claudeSentences(), "run without a question", "Each such command asks the user.")
-	compared := testutil.CountCases(t, 14)
+	compared := testutil.CountCases(t, 13)
 	for _, text := range banned {
 		t.Run(text, func(t *testing.T) {
 			t.Parallel()
@@ -83,8 +84,8 @@ func TestGeneralRulesReachEachMember(t *testing.T) {
 	for _, text := range claudeSentences() {
 		rules[text] = 1
 	}
-	if len(rules) != 25 {
-		t.Fatalf("the test checks %d rules, want 25", len(rules))
+	if len(rules) != 24 {
+		t.Fatalf("the test checks %d rules, want 24", len(rules))
 	}
 	compared := testutil.CountCases(t, 4)
 	for _, name := range []string{lead, developer, reviewer, adversarial} {
