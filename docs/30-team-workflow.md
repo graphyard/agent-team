@@ -432,6 +432,13 @@ user says so.
   asks no trust prompt ([ADR 0016](90-decisions/0016-extra-folders-in-settings.md)).
   An `add_dirs` list replaces the list below, so a persona that sets its
   own `add_dirs` must keep this entry.
+- The prompt of `claude` names the `plain-english:simple-english` skill,
+  states the behavior of Claude Code that the git workflow relies on (what a
+  plain `cd` does to the shell, and which git forms run without a question),
+  and states the file writes rule: a member writes a file with `Write` or
+  `Edit`, not with a heredoc or `sed -i`. These texts are true for Claude
+  Code only, so the provider-neutral `base` does not hold them
+  ([ADR 0034](90-decisions/0034-claude-code-rules-in-the-claude-persona.md)).
 - Each core member allows the read-only git commands
   `Bash(git status:*)`, `Bash(git log:*)`, `Bash(git diff:*)`,
   `Bash(git show:*)`, `Bash(git rev-parse:*)` and

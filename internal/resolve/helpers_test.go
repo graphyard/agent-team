@@ -25,7 +25,6 @@ const extCommit = "0123456789abcdef0123456789abcdef01234567"
 const (
 	baseText      = "You are %s on team %s. You start in %s."
 	developerText = "You write the code for the tasks that the lead gives you."
-	claudeText    = "Use the `plain-english:simple-english` skill while you draft durable text."
 )
 
 // fragment returns the content of the core fragment path, without the
@@ -107,7 +106,7 @@ func claudeOf(t *testing.T, f fixture, name, team string) string {
 	t.Helper()
 	text := fmt.Sprintf(baseText, name, team, f.root) + "\n\n" + fragment(t, rulesFragment) +
 		"\n\n" + fragment(t, workFragment) + "\n\n" + fragment(t, gitFragment) +
-		"\n\n" + fragment(t, searchFragment) + "\n\n" + claudeText
+		"\n\n" + fragment(t, searchFragment) + "\n\n" + personaText(t, claudePersona)
 	return withWorkRoot(f, team, text)
 }
 

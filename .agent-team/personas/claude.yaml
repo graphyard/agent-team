@@ -1,7 +1,7 @@
-# The project patch of core:personas/claude: the Claude Code rules of
-# this repository for each member (owner decision O1 of 2026-12-15).
-# The backport of the verdict and Claude rules cuts it to the auto mode
-# and the deny rules.
+# The project patch of core:personas/claude: the Claude Code settings and
+# rules of this repository for each member (owner decision O1 of
+# 2026-12-15): the auto permission mode, two deny rules and the rules for
+# commit messages.
 patches: core:personas/claude
 # Each member of the team of this project runs in the auto permission mode
 # (owner decision of 2026-12-13). Auto mode enforces the deny rules of each
@@ -19,5 +19,3 @@ tools:
       - "Bash(go clean*)"
 prompt: |
   {{include "fragments/commit-messages.md"}}
-
-  {{include "fragments/file-writes.md"}}

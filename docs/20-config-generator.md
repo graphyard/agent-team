@@ -373,8 +373,10 @@ provider-neutral: it includes the operating rules
 `add_dirs: ["{{team.work_dir}}"]` and no provider, model, permission mode
 or tools. An `add_dirs` list replaces the list below, so a persona that sets
 its own `add_dirs` must keep `{{team.work_dir}}` in it. `claude` extends
-`base` and adds the Claude settings and tool lists
-([ADR 0008](90-decisions/0008-provider-neutral-base-persona.md)).
+`base` and adds the Claude settings, the tool lists and the text that is true
+for Claude Code only
+([ADR 0008](90-decisions/0008-provider-neutral-base-persona.md),
+[ADR 0034](90-decisions/0034-claude-code-rules-in-the-claude-persona.md)).
 `lead`, `developer`, `reviewer` and `adversarial-reviewer` extend `claude`.
 `developer` also includes the coding workflow (`fragments/claude-coding.md`)
 ([ADR 0007](90-decisions/0007-core-developer-persona.md)). `developer`,

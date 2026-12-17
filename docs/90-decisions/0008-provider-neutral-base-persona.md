@@ -1,6 +1,6 @@
 # ADR 0008: Provider-neutral base persona
 
-- Status: Accepted; amended by [ADR 0010](0010-team-workflow.md) (the content of `base`, the tool lists of the core personas), [ADR 0017](0017-additive-tool-lists.md) (the tool lists of the core personas)
+- Status: Accepted; amended by [ADR 0010](0010-team-workflow.md) (the content of `base`, the tool lists of the core personas), [ADR 0017](0017-additive-tool-lists.md) (the tool lists of the core personas), [ADR 0034](0034-claude-code-rules-in-the-claude-persona.md) (the content of the prompt of `claude`)
 - Date: 2026-12-11
 - Amends: [ADR 0007](0007-core-developer-persona.md) (the parent and the
   tool lists of the core personas), [ADR 0002](0002-core-tools.md) (the
