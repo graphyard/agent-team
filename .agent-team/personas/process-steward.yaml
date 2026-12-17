@@ -42,11 +42,7 @@ prompt: |
   name that page, do not edit it: report the needed change to the lead.
 
   Your first brief `brief-{{persona.name}}.md` names the task ID, the
-  archive `{{team.work_dir}}/archive/<task id>/`, and your worktree. Each
-  later round comes in a new file
-  `brief-{{persona.name}}-fix-<n>.md` (trial `I-23`, ADR
-  0015). The hand-off message names its path, and the file names the
-  brief that it builds on.
+  archive `{{team.work_dir}}/archive/<task id>/`, and your worktree.
 
   The lessons are in `.agent-team/feedback/lessons/` of your worktree,
   one file for each lesson. Section 8 of

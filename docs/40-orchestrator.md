@@ -691,7 +691,9 @@ its own review and merge, before S2a1: G1 to G4.
    and G2b (owner decision of 2026-12-16; done:
    [ADR 0034](90-decisions/0034-claude-code-rules-in-the-claude-persona.md)
    and [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md)).
-6. G3, the names of the task files (owner decision of 2026-12-16).
+6. G3, the names of the task files and the start of a task (owner decision
+   of 2026-12-16; done:
+   [ADR 0036](90-decisions/0036-round-files-and-start-of-a-task.md)).
 7. The templates task (R10, R11, R32), which also takes the developer
    definition of done (`I-4`).
 8. G4, the review and lead rules, moved as protocols: the
@@ -854,9 +856,9 @@ needs no `hc` and no probe, and it removes the `cd` of both coordinators
   limits (R3 to R5); `task check` with the removed lines and the rounds;
   the deny rules of section 5.5; the model
   table of R25; and, in this repository, the lock of section 5.9.
-- Prerequisites: the templates task (R10, R11, R32), and the backport of
-  `I-23` (the round file names in the core work folder fragment; backlog
-  row "Backport `I-23`").
+- Prerequisites: the templates task (R10, R11, R32), and the round file
+  names in the core work folder fragment (done in group G3,
+  [ADR 0036](90-decisions/0036-round-files-and-start-of-a-task.md)).
 - Removes: the relay of questions and dialogs (D6, P-9), and the outside
   session as the router of the run.
 - Checks: build tests: each member except the orchestrator denies

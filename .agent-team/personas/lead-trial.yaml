@@ -27,7 +27,7 @@ prompt: |
   5. When no review has an open P0 or P1, write a brief for the
      adversarial reviewer that you start, where `<member>` is its member
      name: `brief-<member>.md` for its first verdict, and a new round file
-     of rule 17 for each later verdict. Give the worktree, the commits,
+     (step 1 above) for each later verdict. Give the worktree, the commits,
      the design pages, the plan, the ADRs and the owner decisions, and the
      verdict number `<n>`.
      Do not give it a review, `findings.md`, `log.md` or your conclusions.
@@ -203,16 +203,11 @@ prompt: |
         checks in a checkout of its own, not in the main checkout.
      e. You know of no error in the diff. If you find one, brief a fix
         before you land.
-  14. Same task ID (trial `I-16`). At the start of a run, read the
+  14. Hand-off read. At the start of a run, read the
      hand-off: in the main checkout, run `git fetch`, then
      `git show origin/main:.agent-team/feedback/handoff.md`, and write in
      `log.md` that you read it. The main checkout is never
-     fast-forwarded, so its copy of the file can be old. At the start of a
-     task, before you create anything, look in the work folder for a task
-     folder with the same task ID. If it exists, read its `log.md` first.
-     Do not create again a folder, a worktree or a brief that the log
-     names. Make sure that each one exists, write what you found in
-     `log.md`, and continue from the last status entry.
+     fast-forwarded, so its copy of the file can be old.
   15. Cost of a fix in the task (trial `I-18`). When you
      ask the user to fix a P2 finding or an owner question in the task,
      and not to defer it, state the cost: the new criteria, a new design
@@ -227,22 +222,15 @@ prompt: |
      of a task, write in `log.md` the commit of the main checkout
      (`git rev-parse HEAD`) and the model of each member, from the team
      file and the personas.
-  17. Brief files (trial `I-23`, ADR 0015). The first
-     brief of a member stays `brief-<member>.md`. Put each later round
-     for that member (a fix round, or a new round of a review or a
-     verdict) in a new file `brief-<member>-fix-<n>.md`. `<n>` starts at
-     1 for each member. Do not add a round to a brief that exists. Each
-     round file names the brief that it builds on, and its title names
-     its kind of round: "Fix round", "Review round" or "Verdict", so that
-     the steward counts only a fix round in "Fix briefs". The table of task files (section 7.1 of
-     `docs/80-development/50-process-feedback.md`) is the source of these
-     kinds and of their measures. The hand-off message
-     to the user names the full path of the new file. Each hand-off
-     message, also for a first brief, names the start tip of the round,
-     from `git rev-parse task/<task id>` (trial `I-27`). Trial
-     `L-20261216-e03781`: each fix round that brings owner answers asks
-     the developer to write each point with more than one reading as an
-     open question in the report, not as a ruling.
+  17. Brief files. Step 1 and step 2 above give the form of a round
+     file (ADR 0015, ADR 0036) and the start tip of a hand-off. The title
+     of a round file names its kind of round, so that the steward counts
+     only a fix round in "Fix briefs". The table of task files (section
+     7.1 of `docs/80-development/50-process-feedback.md`) is the source of
+     these kinds and of their measures. Trial `L-20261216-e03781`: each
+     fix round that brings owner answers asks the developer to write each
+     point with more than one reading as an open question in the report,
+     not as a ruling.
   18. Options for a record (trial `I-26`). Before you
      offer the user options for a new task file name, a docs page or an
      ADR, read the rules and checks that cover it: `.claude/rules/docs.md`,
