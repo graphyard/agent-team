@@ -13,6 +13,8 @@ prompt: |
 
   {{include "fragments/probes-no-cleanup.md"}}
 
+  {{include "fragments/backlog-rows.md"}}
+
   Trial `I-10`: put a clone, a `git archive` copy or a
   build that a probe needs in a scratch folder outside the task folder.
   Put only the scripts of a probe and their outputs in

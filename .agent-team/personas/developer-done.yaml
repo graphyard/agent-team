@@ -73,6 +73,8 @@ prompt: |
 
   {{include "fragments/task-file-kinds.md"}}
 
+  {{include "fragments/backlog-rows.md"}}
+
   {{include "fragments/process-notes.md"}}
 
   Your output file for process notes is `report-{{persona.name}}.md`. Note the
