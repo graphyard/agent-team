@@ -5,7 +5,11 @@
 > parts of S3 that it holds: the [messages between members](35-member-messages.md).
 > Not yet: the time measurements of section 11. The test times the session
 > writing with the libraries already open. No test times a cold fetch of a
-> library or a source.
+> library or a source. Also not yet: the `templates/` folder of a library
+> (section 7.1), the variable `{{team.templates_dir}}` (section 8), the
+> `templates` of the session folder and of the manifest (sections 9 and 9.4) and
+> the command `agent-team task check` (section 10.1)
+> ([ADR 0037](90-decisions/0037-task-file-templates.md)).
 
 Date: 2026-12-09. Approved.
 Research: [herdr baseline](10-research/10-herdr-baseline.md).
@@ -135,9 +139,19 @@ decision, 2026-12-09, [ADR 0001](90-decisions/0001-claude-isolation-for-team-mem
   teams/<name>.yaml
   fragments/**/*.md
   capabilities/<name>.yaml
+  templates/<name>.md     # task file templates (section 8, team workflow 5.1)
   plugins/<name>/...      # Claude plugin folders, referenced by capabilities
   patches/<source>/*.patch  # core only: the patches of the tool sources
 ```
+
+`templates/` holds only files `<name>.md` at its top level. A name is a
+lowercase letter, then lowercase letters, digits and `-`. A folder, a file with
+another extension or a file with another name form in `templates/` is a build
+error that names the file (`*TemplateNameError`, which matches
+`ErrTemplateName`). A template is a Markdown file that the build copies without
+change, so it holds no `{{...}}` variable. The fields of a template are its
+field lines
+([team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates)).
 
 The core library holds no plugin folder. Its tools come from the
 [tool sources](25-tool-sources.md) that its `library.yaml` declares.
@@ -150,7 +164,7 @@ The library name is how other files refer to it: `core:personas/reviewer`.
 <project>/.agent-team/
   project.yaml            # libraries to use, default team
   agent-team.lock         # generated: exact commit for each library, exact version of each tool source
-  personas/ teams/ fragments/ capabilities/ plugins/   # project layer, same layout as a library
+  personas/ teams/ fragments/ capabilities/ templates/ plugins/   # project layer, same layout as a library
   .gitignore              # generated: ignores sessions/ and state/
   sessions/               # generated output (git-ignored)
   state/<team name>/      # state that core tools keep across sessions (git-ignored)
@@ -651,7 +665,7 @@ prepares them.
 ### 7.8 General core
 
 The core library serves any project. A project that uses agent-team gets
-each persona, fragment, capability and team of the core, whatever its
+each persona, fragment, capability, template and team of the core, whatever its
 language, its tools and the layout of its repository. So the files of the
 core are general ([ADR 0019](90-decisions/0019-general-core.md)). The rule
 also covers the text that agent-team writes for a member in its Go code: the
@@ -659,8 +673,8 @@ section Hand-offs of each prompt
 ([messages between members](35-member-messages.md#8-prompts)) and the reasons
 of the send-message hook.
 
-A core persona, fragment, capability or team may name a project concept in
-two ways only:
+A core persona, fragment, capability, template or team may name a project
+concept in two ways only:
 
 - **As an example.** The text says what the concept is for, and marks the
   name as one case: "design records (for example ADRs)".
@@ -802,7 +816,9 @@ Rules:
   (the work root of the team, outside the project:
   `<data home>/agent-team/work/<home id>/<team name>`; a data folder with
   `*`, `?`, `[`, `]`, `\`, `,` or `'` fails the build; see
-  [the work folder](30-team-workflow.md#5-the-work-folder)), and `source.<name>` for
+  [the work folder](30-team-workflow.md#5-the-work-folder)), `team.templates_dir`
+  (the folder of the task file templates in the session folder,
+  `<session.dir>/machines/<machine>/templates`; every team has it), and `source.<name>` for
   each tool source of the core library. `source.<name>` is the absolute
   path of the source in the cache: the prepared copy of a git source, or
   the unpacked release of a release source
@@ -814,7 +830,9 @@ Rules:
   for example `{{source.plain-english}}`. Other text in double braces,
   such as `{{ .Foo }}` or `{{issue-number}}`, stays as it is. An unknown
   variable is a build error. `explain` and `validate` write no session, so they show
-  `{{session.id}}` and `{{session.dir}}` as these placeholders. They show
+  `{{session.id}}` and `{{session.dir}}` as these placeholders, and
+  `{{team.templates_dir}}` as `{{session.dir}}/machines/<machine>/templates`.
+  They show
   `{{source.<name>}}` as its path in the cache, also when the source is not
   in the cache yet. They do not fetch or prepare a source.
   Members may have different working folders. All of them go into
@@ -858,6 +876,23 @@ Rules:
   match wins. A capability can define MCP servers (section 7.6). An
   `mcp__<server>__<tool>` rule is valid when a capability of the persona
   defines `<server>` or the broker does.
+- A template is looked up by its name, in the project, then in the extension
+  libraries in `project.yaml` order, then in core, as a capability without a
+  library is. The first match wins, and it replaces the other templates of that
+  name. The set of templates in effect is each name that any library has.
+  *(Open: question Q1 of the
+  [plan](80-development/plans/2026-12-17-templates-plan.md), which confirms this
+  order.)* A template that replaces a core template must have each field line of
+  the core template, in the same relative order, and may add field lines. If it
+  does not, `validate` and `build` fail with a `*TemplateFieldsError` that
+  matches `ErrTemplateFields`: `template <name>: <file> lacks the field <FIELD>
+  of <core file>` (or `has the field <FIELD> out of order`). A template with a
+  new name has no core template to compare with. A name that no library has is
+  not an error of the build, because a prompt names a template by a path and not
+  by a variable. A test checks that each template that a core prompt or fragment
+  names by `{{team.templates_dir}}` is in the core library. `agent-team task
+  check` fails for a brief that names a template that no library has
+  ([section 10.1](#101-agent-team-task-check)).
 - The `tools.allow` and `tools.deny` lists of the capabilities merge into
   the lists of the persona: the union, sorted, without repeats.
 - Several project patches to the same persona or team apply in file-name
@@ -881,6 +916,7 @@ Rules:
   machines/<machine>/
     plugins/<library>/<name>/               # copied from the library cache, one copy for the machine
     plugins/source/<name>/                  # copied from the prepared copy of a git source
+    templates/<name>.md                     # the task file templates in effect, one copy for the machine
     <member>/
       launch                                # executable wrapper
       claude/settings.json
@@ -901,6 +937,11 @@ The build writes the folder as `sessions/.tmp-<session-id>-<random>/` and
 renames it at the end, so a failed build leaves nothing. A session ID is
 1 to 63 lowercase letters, digits and hyphens, not starting with a hyphen;
 the default is `<team name>-<YYYYMMDD-HHMMSS>-<4 hex>` in UTC.
+
+The build copies each template in effect (section 8) to `templates/<name>.md`
+with the mode `0644`, without change. The members of a machine share this one
+copy. A member reads a template and writes its own file, never the copy.
+`{{team.templates_dir}}` is the folder of the copies.
 
 The `machines/<machine>/` level exists now so that multiple machines need
 no format change. In the first version it is always `local`.
@@ -1040,6 +1081,9 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
   one line for each file, sorted, with its path relative to the copy, its
   mode in octal and the SHA-256 of its content. It records the content of
   each plugin, also of a project plugin, which has no version.
+- `templates`: the templates in effect, sorted by name. Each entry has `name`,
+  the `library` and `path` of the file that won, its `version` (as for a source
+  file above) and the SHA-256 of its content.
 - `sources`: the tool sources that the members of the team use, sorted by
   name. A member uses a source through a `source:<name>` plugin or a
   `{{source.<name>}}` variable. Each entry has `name`, `kind` (`git` or
@@ -1064,6 +1108,7 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 | `agent-team validate [--team T]` | Merges and checks the schema without writing a session |
 | `agent-team build [--team T] [--session-file F] [--id ID]` | `fetch`, then writes the session folder and prints its path |
 | `agent-team explain [--team T] --member M` | Prints the merged persona, then its effective configuration (section 9.4), then the files that contributed to it |
+| `agent-team task check <task folder> [<file>...]` | Checks the task files of a task folder against the templates in effect (section 10.1). Writes nothing |
 | `agent-team version` | Prints the agent-team version |
 
 `lock`, `update` and `build` also write `.agent-team/.gitignore`
@@ -1088,6 +1133,82 @@ authentication and transport. A fetch so works only in the cache, also
 when the caller runs inside another git repository.
 
 The `bin/agent-team` Bash launcher (herdr v1) was removed.
+
+### 10.1 `agent-team task check`
+
+`agent-team task check <task folder> [<file>...]` checks the task files of one
+task folder against the templates in effect for the project
+([team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates)
+gives the shapes). It writes nothing. The lead runs it before each hand-off and
+before it accepts a report. The orchestrator design names a command `task check`
+with another argument form for its own gates
+([orchestrator design, section 5.2](40-orchestrator.md#52-commands)); question Q2
+of the [plan](80-development/plans/2026-12-17-templates-plan.md) asks the owner
+to settle the one name.
+
+- **Arguments.** `<task folder>` is a folder, absolute or relative to the working
+  folder. Each `<file>` is the name of a file in it, with no `/`. A repeated name
+  is checked once. Without a `<file>`, the command checks each regular file at the
+  top of the folder whose name starts with `brief`, `report`, `review` or
+  `verdict` and ends in `.md`. Other files and folders are not read. A missing
+  folder argument, an unknown flag or a `<file>` with a `/` is a usage error.
+- **The project.** The command finds the project from the working folder and
+  opens it as `validate` does, without a fetch. It reads the templates in effect
+  (section 8) from the core library, the locked extension libraries and the
+  project. It fails with the error of `validate` when the project, the lock file
+  or a library is not usable, and with the error of section 8 when a template
+  does not keep the fields of its core template.
+- **The checks.** Each problem has a kind, a file and a message.
+  1. `file-name`: a file name that starts with `brief`, `report`, `review` or
+     `verdict` and does not follow the forms of the
+     [work folder](30-team-workflow.md#5-the-work-folder): `<member>` is a member
+     name (section 7.4) that does not end in `-fix-` and digits, and `<n>` is a
+     number from 1 with no leading zero. A named `<file>` that is not found, or
+     that is of a kind that the command does not check (for example `log.md`),
+     is a problem too.
+  2. Briefs. The file has the fields of its template, in order, and no other
+     field line. Each value is not empty and is not the placeholder of the
+     template (`missing-field`, `unknown-field`, `field-order`, `empty-field`,
+     `unfilled-field`). `TEMPLATE` names a template that a library has and
+     whose name ends in `-brief` (`unknown-template`). `TASK ID` is the name of
+     the task folder. `MEMBER` is the member of the file name. `ROUND` and
+     `BUILDS ON` fit the file name (`bad-value`). `DONE WHEN` has at least one
+     item `- D<n> [<kind>]: <condition>` with a known kind and a condition that
+     is not empty, and no ID twice (`done-when`).
+  3. Rounds. A round file needs the first brief of its member, and the round
+     numbers of a member start at 1 with no gap (`no-first-brief`,
+     `round-gap`).
+  4. Output files (`report-`, `review-` and `verdict-` files). Each needs a brief
+     of the same member (`no-brief`). The file has the fields of its template as
+     for a brief. `VERDICT` is one of the values of its kind
+     (`bad-value`). `FINDINGS` of a review or a verdict has the form
+     `P0 <n>, P1 <n>, P2 <n>`, and `COMMIT` has at least one full commit id. The
+     IDs of `DONE WHEN` are the IDs of the newest brief of the member, each in
+     the form `- D<n>: met: <evidence>` or `- D<n>: not met: <reason>` with a
+     text that is not empty (`done-when`). A `done` report has no `not met`
+     item. A report with `needs-decision` or `blocked` has an `OPEN` that is not
+     `none` (`verdict-fit`). A review or a verdict whose `VERDICT` does not fit
+     its counts is a problem too (`verdict-fit`; the fit rule is question Q4).
+- **Output.** For each problem, the command writes one line
+  `<file>: <kind>: <message>` to the error output. It then writes the summary
+  `checked <n> files, <m> problems` to the error output when `<m>` is more than
+  0, and to the standard output when it is 0. The command reports each problem
+  and does not stop at the first.
+- **Exit codes.** 0: the command checked at least one file and found no problem.
+  1: it found a problem, it checked no file (the error `no task file to check` that
+  names the folder), or it could not read the folder or open the project. 2: a
+  usage error, with the usage line.
+- **Go API.** The field line format and the checks are in the package
+  `internal/taskfile`. `resolve` uses its parser to compare a replacing template
+  with the core template. The entry point takes the folder, the names, and the
+  text of the templates in effect by name, and returns the problems and an error.
+  The error is not nil only for a failure that is not a problem: an unreadable
+  folder, no template (`ErrNoTemplates`), and no file checked (`ErrNoFiles`). The
+  problem kinds are the typed constants of `ProblemKind`, with the tokens above.
+
+One run of the command takes the templates of one project. A project that
+replaces a template changes what `task check` accepts, and only on the fields
+that it adds.
 
 ## 11. Performance
 
@@ -1124,6 +1245,17 @@ its own `go test` run after the other tests. Tests that run at the same time
   `validate` and `build` refuse a member name that ends in `-fix-` and
   digits (section 7.4), so a round file name has one owner.
   `TestTeamMemberNameRoundFile` tests the error.
+- Template tests: the core library has each template of the
+  [team workflow](30-team-workflow.md#51-the-task-file-templates), and the build
+  copies each template in effect and lists it in `manifest.json`. A template
+  of a project replaces a core template by name, keeps its fields or fails with
+  `ErrTemplateFields`, and a bad file name fails with `ErrTemplateName`. The
+  fixed values of `VERDICT` in the code equal the values in the placeholder of
+  each core template. Each template that a core prompt or fragment names by
+  `{{team.templates_dir}}` is in the core. The tests count the templates and
+  the names that they compared. `task check` has a fixture task folder for
+  each problem kind of section 10.1, and a fixture that passes. Each fixture
+  test counts the problems that it expects.
 - Review rule tests: the prompt of each core member has the text of each
   review rule from its one home, once, and no other member has it. The
   prompt of the adversarial reviewer has the steps, the attack checklist,

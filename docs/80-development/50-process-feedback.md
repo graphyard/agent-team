@@ -1,6 +1,9 @@
 # Process feedback
 
-> **Status:** Implemented.
+> **Status:** Partly implemented.
+> Built: everything on this page except section 4.1.
+> Not yet: section 4.1, the split of the trial definition of done between the
+> core and the project layer ([ADR 0037](../90-decisions/0037-task-file-templates.md)).
 
 This page describes how the team that develops agent-team captures feedback
 about its own way of working, and how that feedback becomes improvements:
@@ -107,6 +110,35 @@ this loop (section 2), the backlog rows rule of trial `L-20261216-f0a26a`
 includes), and the "General core" check and its rank, which are rules of
 this repository
 ([General core](../20-config-generator.md#78-general-core)).
+
+### 4.1 The definition of done of the developer
+
+[ADR 0037](../90-decisions/0037-task-file-templates.md) moves the decided content
+of `.agent-team/personas/developer-done.yaml` (lesson `I-4`) into the core, as
+the fragment `fragments/definition-of-done.md` (team workflow, section
+[5.2](../30-team-workflow.md#52-the-definition-of-done-of-the-developer)). It
+splits each part by generality, as section 8.2 asks. The file stays as a patch of
+`core:personas/developer` that holds the project parts.
+
+| Part of the trial text | Goes to | Reason |
+|---|---|---|
+| The patch header, the tool change for `Skill(simplify)` (`I-95`) and the model line | Project | Choices of this repository |
+| The opening paragraph (a fresh reviewer judges the branch; the table with one row for each check) | Core | General. The words "trial" and "adversarial" are dropped: the default team has no adversarial member |
+| Check 1, requirements, and the rule that an answer with more than one reading is an open question | Core | General. The lesson ID is dropped |
+| Checks 2, 3 and 4: mutants, loops in tests, another tool decides | Core | General. Git stays as an example |
+| Check 5, docs agree | Core and project | Core: the search of each page, record and comment, with the exact command and its hits. Project: `agent-team lock`, the lock file in the commit, and the output of `agent-team validate` (`I-98`), because they name tools and files of this repository |
+| Check 6, same kind | Core and project | Core: search the whole repository with a search that joins lines, with the exact command, the hits before and after, and the reason that each remaining hit stays. Project: the Perl command and the note that `rg` is not installed, which become the script `scripts/same-kind.sh`; the search for the flags that agent-team gives a third-party tool (`I-106`) |
+| Check 7, lint, simplify, full checks | Core and project | Core: the order, the criteria for `/simplify`, the inline review of a diff under 100 lines. Project: the `make lint` and `make check` targets |
+| Check 8, commit messages | Core and project | Core: follow the rules of the repository. Project: no attribution line (the fragment `commit-messages.md`) and the script `scripts/check-messages.sh`, which fails on an attribution line, a "Generated with" line and process words, and fails when it checked no commit |
+| Check 9, design quality | Core | General |
+| "If you cannot do a check, write not done with the reason" | Core | General |
+| The includes of the General core check, the task file kinds, the backlog rows and the process notes, and the sentence about the output file for process notes | Project | Features of this loop |
+| New: the `DONE WHEN` rows first, then the checks (S10a) | Core | Part of the report shape |
+| New: check 10, the red run of each code change (T-4) | Core | General test-driven rule |
+| New: the exact search command and its hits for checks 5 and 6 (S10b) | Core | General |
+
+The order of the checks stays, so that a lesson or a report that says "check 6"
+still means the same check. The new check is number 10.
 
 A change of a file in `.agent-team/` reaches a member only when the team
 starts again from a new build. A running member keeps its prompt.
