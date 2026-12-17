@@ -260,6 +260,33 @@ func layerFiles(t *testing.T) map[string]string {
 	return files
 }
 
+// TestBacklogRowsFragmentIncluded checks that the project personas of the
+// developer and of both reviewers include the backlog rows fragment of trial
+// L-20261216-f0a26a: it tells a member to report a needed row and not to
+// write it. The lead rule 21 is the other half of the trial.
+func TestBacklogRowsFragmentIncluded(t *testing.T) {
+	t.Parallel()
+	const fragment = "fragments/backlog-rows.md"
+	files := layerFiles(t)
+	if files[fragment] == "" {
+		t.Fatalf("project layer has no %s", fragment)
+	}
+	include := `{{include "` + fragment + `"}}`
+	personas := []string{
+		"personas/developer-done.yaml", "personas/reviewer-trial.yaml", "personas/adversarial-reviewer-trial.yaml",
+	}
+	compared := 0
+	for _, p := range personas {
+		compared++
+		if !strings.Contains(files[p], include) {
+			t.Errorf("%s does not include %s", p, fragment)
+		}
+	}
+	if compared != 3 {
+		t.Errorf("compared %d personas, want 3", compared)
+	}
+}
+
 // personaFiles returns each persona file of the core library and of files,
 // the project layer, by its reference with the ".yaml" extension.
 func personaFiles(t *testing.T, files map[string]string) map[string][]byte {

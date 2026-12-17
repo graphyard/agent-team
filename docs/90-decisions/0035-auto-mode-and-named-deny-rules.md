@@ -9,6 +9,9 @@
   (the deny lists of the core `lead` and `reviewer`),
   [ADR 0013](0013-lead-runs-plain-git.md) (the question that a git command
   with `-C` asks is a fact of the `manual` mode),
+  [ADR 0014](0014-member-messages.md) (the error for a project root with a
+  glob character comes also with a tool rule that holds the root, not only
+  with the message rules),
   [ADR 0034](0034-claude-code-rules-in-the-claude-persona.md) (the Claude
   Code behavior text and the file writes text of the prompt of `claude`)
 
@@ -81,6 +84,17 @@ G2-2, G2b-1 to G2b-5).
   `adversarial-reviewer`, and in `process-steward` of this project. A solo
   member on `claude` works in the project and keeps its edits. The rules for
   the files of the user are in `claude`, next to the two git config rules.
+- **Two build errors guard the rule that holds the project root (owner
+  decisions G2b-39 and G2b-41).** A rule such as `Edit(/{{repo.path}}/**)`
+  holds the project root in a glob. A project root with `*`, `?`, `[`, `]` or
+  `\` changes the meaning of the glob, and no deny would name the main
+  checkout. The build then fails with `ErrRootChar` when a member has a tool
+  rule that holds the root, and not only when it has recipients
+  ([ADR 0014](0014-member-messages.md)). The same rule also names each file of
+  a work root at or below the project root, and the member could not write its
+  own files. The build then fails with `ErrWorkRootInRoot` when a member has
+  such a rule that holds the root outside the work root. The default data
+  folder is below the project root when the project is the home folder.
 - **No main checkout deny in `lead`, for now (owner decision G2b-31).** The
   lead copies the `.codegraph/` index from the main checkout into each new
   worktree with `cp -R` ([code search fragment](../../library/fragments/codegraph.md)).

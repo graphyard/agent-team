@@ -25,6 +25,12 @@ import (
 	"github.com/graphyard/agent-team/internal/version"
 )
 
+// The names of the nil and zero cases of the tests of the Error methods.
+const (
+	caseNil  = "nil"
+	caseZero = "zero"
+)
+
 func extDir(t *testing.T) string {
 	t.Helper()
 	abs, err := filepath.Abs(filepath.Join("testdata", libExt))
@@ -545,11 +551,12 @@ func TestTeamWorkRootBadChar(t *testing.T) {
 	}
 }
 
-// TestTeamRootBadChar checks that a team where a member has recipients
-// refuses a project root with a character that a tool rule cannot hold, and
-// that a team without messages or with a hub alone accepts it. Each team
-// accepts a "," and a "'", which the data folder cannot hold: a comma
-// inside Edit(...) stays one rule (Claude Code 2.1.346).
+// TestTeamRootBadChar checks that a team refuses a project root with a
+// character that a tool rule cannot hold when a member has recipients or a
+// tool rule that holds the root (the core developer denies the main
+// checkout), and that a team with neither accepts it. Each team accepts a ","
+// and a "'", which the data folder cannot hold: a comma inside Edit(...)
+// stays one rule (Claude Code 2.1.346).
 func TestTeamRootBadChar(t *testing.T) {
 	t.Parallel()
 	hubAlone := "name: t\nmessages: {hub: lead}\nmembers:\n  lead: {persona: \"ext:personas/tester\"}\n"
@@ -557,17 +564,21 @@ func TestTeamRootBadChar(t *testing.T) {
 		"with hub":         messagesTeam("messages: {hub: lead}\n"),
 		"without messages": messagesTeam(""),
 		"hub alone":        hubAlone,
+		"core developer":   "name: t\nmembers:\n  developer: {persona: \"core:personas/developer\"}\n",
 	}
+	refuses := map[string]bool{"with hub": true, "core developer": true}
+	compared := testutil.CountCases(t, 28)
 	for _, c := range []string{"*", "?", "[", "]", "\\", ",", "'"} {
 		for name, body := range teams {
 			// The name holds the code of c, not c, which would go into the
 			// temporary data folder of the test.
 			t.Run(fmt.Sprintf("%s %U", name, rune(c[0])), func(t *testing.T) {
 				t.Parallel()
+				defer compared()
 				f := newFixture(t, map[string]string{teamTFile: body})
 				f.env.Project.Root = "/p/a" + c + "b"
 				_, err := f.env.Team(teamT, "", vars())
-				if name != "with hub" || c == "," || c == "'" {
+				if !refuses[name] || c == "," || c == "'" {
 					if err != nil {
 						t.Fatalf("err = %v, want none", err)
 					}
@@ -576,6 +587,91 @@ func TestTeamRootBadChar(t *testing.T) {
 				checkRootCharError(t, err, f.env.Project.Root, rune(c[0]))
 			})
 		}
+	}
+}
+
+// TestTeamWorkRootInRoot checks that a team refuses a work root below the
+// project root when a member has a tool rule that holds the project root (the
+// core developer denies the main checkout, so the rule would deny the work
+// folder), and accepts it for a member with no such rule, for a work root
+// outside the project root, for a root that only shares a name prefix with
+// the work root.
+func TestTeamWorkRootInRoot(t *testing.T) {
+	t.Parallel()
+	const (
+		developerTeam = "name: t\nmembers:\n  developer: {persona: \"core:personas/developer\"}\n"
+		leadTeam      = "name: t\nmembers:\n  lead: {persona: \"core:personas/lead\"}\n"
+	)
+	// dataDir gives the data folder from the project root and the data
+	// folder of the fixture, which is outside the root. The names have no
+	// comma: they go into the temporary folder of the test.
+	tests := []struct {
+		name, body string
+		dataDir    func(root, outside string) string
+		wantErr    bool
+	}{
+		{"developer: work root below the root", developerTeam, func(r, _ string) string { return r + "/data" }, true},
+		{"developer: work root outside the root", developerTeam, func(_, o string) string { return o }, false},
+		{"lead: work root below the root", leadTeam, func(r, _ string) string { return r + "/data" }, false},
+		{"member without a root rule", messagesTeam(""), func(r, _ string) string { return r + "/data" }, false},
+		{"developer: root is a name prefix", developerTeam, func(r, _ string) string { return r + "x/data" }, false},
+	}
+	compared := testutil.CountCases(t, 5)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			f := newFixture(t, map[string]string{teamTFile: tt.body})
+			f.env.DataDir = tt.dataDir(f.root, f.env.DataDir)
+			team, err := f.env.Team(teamT, "", vars())
+			if !tt.wantErr {
+				if err != nil {
+					t.Fatalf("err = %v, want none", err)
+				}
+				return
+			}
+			if team != nil || !errors.Is(err, resolve.ErrWorkRootInRoot) {
+				t.Fatalf("team, err = %v, %v; want no team and ErrWorkRootInRoot", team, err)
+			}
+			var we *resolve.WorkRootInRootError
+			workRoot := resolve.WorkRoot(f.env.DataDir, f.root, "t")
+			rule := "Edit(/" + f.root + "/**)"
+			if !errors.As(err, &we) || we.WorkRoot != workRoot || we.Root != f.root ||
+				we.Member != "developer" || we.Rule != rule {
+				t.Fatalf("err = %#v, want a WorkRootInRootError for developer and %s", err, rule)
+			}
+			want := fmt.Sprintf("work root %s is inside project root %s, and rule %s of member developer "+
+				"holds the project root, so it denies the work folder", workRoot, f.root, rule)
+			if err.Error() != want {
+				t.Errorf("err = %q, want %q", err, want)
+			}
+		})
+	}
+}
+
+// The Error method of WorkRootInRootError accepts a nil receiver and a zero
+// value.
+func TestWorkRootInRootErrorNil(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		err  *resolve.WorkRootInRootError
+		want string
+	}{
+		{caseNil, nil, "work root inside the project root"},
+		{caseZero, &resolve.WorkRootInRootError{}, "work root  is inside project root , and rule  of member  " +
+			"holds the project root, so it denies the work folder"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := tt.err.Error(); got != tt.want {
+				t.Errorf("Error() = %q, want %q", got, tt.want)
+			}
+			if !errors.Is(tt.err, resolve.ErrWorkRootInRoot) {
+				t.Errorf("%#v does not match ErrWorkRootInRoot", tt.err)
+			}
+		})
 	}
 }
 
@@ -629,8 +725,8 @@ func TestRootCharErrorNil(t *testing.T) {
 		err  *resolve.RootCharError
 		want string
 	}{
-		{"nil", nil, "bad character in project root"},
-		{"zero", &resolve.RootCharError{}, `project root  has the character "\x00", which a tool rule cannot hold`},
+		{caseNil, nil, "bad character in project root"},
+		{caseZero, &resolve.RootCharError{}, `project root  has the character "\x00", which a tool rule cannot hold`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -868,8 +964,8 @@ func TestHubErrorNil(t *testing.T) {
 		err  *resolve.HubError
 		want string
 	}{
-		{"nil", nil, "bad messages hub"},
-		{"zero", &resolve.HubError{}, ": messages: no hub"},
+		{caseNil, nil, "bad messages hub"},
+		{caseZero, &resolve.HubError{}, ": messages: no hub"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

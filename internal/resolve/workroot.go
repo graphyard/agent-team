@@ -86,15 +86,92 @@ func (e *WorkRootCharError) Error() string {
 // Unwrap returns [ErrWorkRootChar].
 func (*WorkRootCharError) Unwrap() error { return ErrWorkRootChar }
 
-// checkRoot returns a [*RootCharError] when a member of t has recipients
-// and root has a character of ruleBadChars: the Edit rules that the claude
-// package gives that member hold root.
+// rootRule returns the first tool rule of m that holds root, or "" when none
+// does. The rules are the allow and deny rules of the persona, then those of
+// the capabilities. A rule holds root when root is in its text once each
+// occurrence of the work root skip is cut out; skip "" cuts out nothing. A
+// nil m has no rule.
+func (m *Member) rootRule(root, skip string) string {
+	if m == nil || root == "" {
+		return ""
+	}
+	tools := asMap(m.Persona[keyTools])
+	for _, rule := range slices.Concat(stringList(tools["allow"]), stringList(tools["deny"]), m.Allow, m.Deny) {
+		held := rule
+		if skip != "" {
+			held = strings.ReplaceAll(rule, skip, "")
+		}
+		if strings.Contains(held, root) {
+			return rule
+		}
+	}
+	return ""
+}
+
+// checkRoot returns a [*RootCharError] when root has a character of
+// ruleBadChars and a member of t holds root in a rule: the member has
+// recipients, whose Edit rules the claude package gives it, or a tool rule
+// of its own, for example the main checkout deny of the developer.
 func checkRoot(t *Team, root string) error {
-	if !slices.ContainsFunc(t.Members, (*Member).HasRecipients) {
+	i := strings.IndexAny(root, ruleBadChars)
+	if i < 0 {
 		return nil
 	}
-	if i := strings.IndexAny(root, ruleBadChars); i >= 0 {
+	holds := func(m *Member) bool { return m.HasRecipients() || m.rootRule(root, "") != "" }
+	if slices.ContainsFunc(t.Members, holds) {
 		return &RootCharError{Root: root, Char: rune(root[i])}
+	}
+	return nil
+}
+
+// ErrWorkRootInRoot is the error when the work root is at or below the
+// project root and a member has a tool rule that holds the project root.
+// [*WorkRootInRootError] matches it.
+var ErrWorkRootInRoot = errors.New("work root inside the project root")
+
+// WorkRootInRootError is the error when the work root WorkRoot is at or below
+// the project root Root and the tool rule Rule of the member Member holds
+// Root. A rule such as the main checkout deny of the developer then also
+// names the files of the work folder, and the member cannot write its own
+// files. It matches [ErrWorkRootInRoot]. The zero value has no names. A
+// *WorkRootInRootError is safe for concurrent reads.
+type WorkRootInRootError struct {
+	// WorkRoot is the work root of the team.
+	WorkRoot string
+	// Root is the project root.
+	Root string
+	// Member is the first member, by name, that has Rule.
+	Member string
+	// Rule is the first tool rule of Member that holds Root.
+	Rule string
+}
+
+// Error returns "work root <work root> is inside project root <root>, and
+// rule <rule> of member <member> holds the project root, so it denies the
+// work folder". A nil e returns the text of [ErrWorkRootInRoot].
+func (e *WorkRootInRootError) Error() string {
+	if e == nil {
+		return ErrWorkRootInRoot.Error()
+	}
+	return fmt.Sprintf("work root %s is inside project root %s, and rule %s of member %s holds the project root, "+
+		"so it denies the work folder", e.WorkRoot, e.Root, e.Rule, e.Member)
+}
+
+// Unwrap returns [ErrWorkRootInRoot].
+func (*WorkRootInRootError) Unwrap() error { return ErrWorkRootInRoot }
+
+// checkWorkRoot returns a [*WorkRootInRootError] when the work root of t is
+// at or below root and a member of t has a tool rule that holds root outside
+// the work root.
+func checkWorkRoot(t *Team, root string) error {
+	dir := strings.TrimSuffix(root, string(filepath.Separator))
+	if t.WorkRoot != dir && !strings.HasPrefix(t.WorkRoot, dir+string(filepath.Separator)) {
+		return nil
+	}
+	for _, m := range t.Members {
+		if rule := m.rootRule(root, t.WorkRoot); rule != "" {
+			return &WorkRootInRootError{WorkRoot: t.WorkRoot, Root: root, Member: m.Name, Rule: rule}
+		}
 	}
 	return nil
 }
@@ -104,8 +181,8 @@ func checkRoot(t *Team, root string) error {
 var ErrRootChar = errors.New("bad character in project root")
 
 // RootCharError is the error when the project root Root has the character
-// Char, and a member of the team has recipients. The Edit rules of such a
-// member hold the project root and the session folder below it, so "*",
+// Char, and a member of the team has recipients or a tool rule that holds
+// the root. The Edit rules of such a member hold the project root, so "*",
 // "?", "[", "]" and "\" change the meaning of the glob. A "," is allowed:
 // a comma inside Edit(...) stays one rule (Claude Code 2.1.346). A "'" is
 // allowed: no rule gives it a meaning, and the hook command quotes it. It
