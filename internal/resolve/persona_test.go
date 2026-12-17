@@ -1216,10 +1216,12 @@ type personaRule struct {
 	rule string
 }
 
-// pathDeny reports whether r is a deny rule for a path: an Edit or a Read
-// rule. ADR 0035 names these rules and not section 7 of the team workflow.
-func (r personaRule) pathDeny() bool {
-	return r.list == "deny" && (strings.HasPrefix(r.rule, "Edit(") || strings.HasPrefix(r.rule, "Read("))
+// adrDeny reports whether r is a deny rule that has an argument, such as an
+// Edit or Read rule for a path or a Bash rule. ADR 0035 names these rules
+// and not section 7 of the team workflow. A deny rule for a whole tool, such
+// as Agent, has no argument, and section 7 names it.
+func (r personaRule) adrDeny() bool {
+	return r.list == "deny" && strings.Contains(r.rule, "(")
 }
 
 // personaRules returns the allow and deny rules that the core persona file
@@ -1255,10 +1257,23 @@ func designSection(t *testing.T, path, start, end string) string {
 	return section
 }
 
+// checkADRRule checks that the deny rule of the persona file p is in the
+// table of ADR 0035 and not in section 7 of the team workflow design.
+func checkADRRule(t *testing.T, p, rule, section, adr string) {
+	t.Helper()
+	name := "`" + rule + "`"
+	if !strings.Contains(adr, name) {
+		t.Errorf("the ADR table does not name %s rule %q", p, rule)
+	}
+	if strings.Contains(section, name) {
+		t.Errorf("section 7 names %s rule %q, which the ADR table owns", p, rule)
+	}
+}
+
 // TestDesignNamesPersonaRules checks that the design names each tool rule of
-// each core persona in its one home: the deny rules for a path (Edit and
-// Read) in the table of ADR 0035, and each other rule in section 7 of the
-// team workflow design. It also checks that the tool lists of the `lead`
+// each core persona in its one home: each deny rule with an argument in the
+// table of ADR 0035 and not in section 7, and each other rule in section 7 of
+// the team workflow design. It also checks that the tool lists of the `lead`
 // bullet name each rule of the lead that section 7 holds, other than the
 // shared git rules.
 func TestDesignNamesPersonaRules(t *testing.T) {
@@ -1274,15 +1289,13 @@ func TestDesignNamesPersonaRules(t *testing.T) {
 	var inSection, inADR int
 	for _, p := range []string{claudePersona, devPersona, leadPersona, reviewPersona, adversarialPersona} {
 		for _, r := range personaRules(t, p) {
-			name := "`" + r.rule + "`"
-			if r.pathDeny() {
+			if r.adrDeny() {
 				inADR++
-				if !strings.Contains(adr, name) {
-					t.Errorf("the ADR table does not name %s rule %q", p, r.rule)
-				}
+				checkADRRule(t, p, r.rule, section, adr)
 				continue
 			}
 			inSection++
+			name := "`" + r.rule + "`"
 			if !strings.Contains(section, name) {
 				t.Errorf("section 7 does not name %s rule %q", p, r.rule)
 			}
@@ -1292,8 +1305,8 @@ func TestDesignNamesPersonaRules(t *testing.T) {
 		}
 	}
 	// The rules that claude, developer, lead, reviewer and adversarial-reviewer
-	// write: the deny rules for a path, and the others.
-	const wantADR, wantSection = 55, 20
+	// write: the deny rules with an argument, and the others.
+	const wantADR, wantSection = 56, 19
 	if inADR != wantADR || inSection != wantSection {
 		t.Errorf("compared %d rules in the ADR and %d in section 7, want %d and %d",
 			inADR, inSection, wantADR, wantSection)
