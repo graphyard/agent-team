@@ -595,36 +595,25 @@ func TestTeamRootBadChar(t *testing.T) {
 // core developer denies the main checkout, so the rule would deny the work
 // folder), and accepts it for a member with no such rule, for a work root
 // outside the project root, for a root that only shares a name prefix with
-// the work root.
+// the work root. A rule holds the root also when it is an allow rule, when it
+// comes from a capability (a capability rule is not filled in, so it names the
+// literal root), and when it names a path that starts with the root text.
 func TestTeamWorkRootInRoot(t *testing.T) {
 	t.Parallel()
-	const (
-		developerTeam = "name: t\nmembers:\n  developer: {persona: \"core:personas/developer\"}\n"
-		leadTeam      = "name: t\nmembers:\n  lead: {persona: \"core:personas/lead\"}\n"
-	)
-	// dataDir gives the data folder from the project root and the data
-	// folder of the fixture, which is outside the root. The names have no
-	// comma: they go into the temporary folder of the test.
-	tests := []struct {
-		name, body string
-		dataDir    func(root, outside string) string
-		wantErr    bool
-	}{
-		{"developer: work root below the root", developerTeam, func(r, _ string) string { return r + "/data" }, true},
-		{"developer: work root outside the root", developerTeam, func(_, o string) string { return o }, false},
-		{"lead: work root below the root", leadTeam, func(r, _ string) string { return r + "/data" }, false},
-		{"member without a root rule", messagesTeam(""), func(r, _ string) string { return r + "/data" }, false},
-		{"developer: root is a name prefix", developerTeam, func(r, _ string) string { return r + "x/data" }, false},
-	}
-	compared := testutil.CountCases(t, 5)
-	for _, tt := range tests {
+	compared := testutil.CountCases(t, 8)
+	for _, tt := range workRootCases() {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
 			f := newFixture(t, map[string]string{teamTFile: tt.body})
+			if tt.extra != nil {
+				for name, content := range tt.extra(f.root) {
+					writeFile(t, filepath.Join(f.dir, name), content)
+				}
+			}
 			f.env.DataDir = tt.dataDir(f.root, f.env.DataDir)
 			team, err := f.env.Team(teamT, "", vars())
-			if !tt.wantErr {
+			if tt.rule == nil {
 				if err != nil {
 					t.Fatalf("err = %v, want none", err)
 				}
@@ -633,19 +622,96 @@ func TestTeamWorkRootInRoot(t *testing.T) {
 			if team != nil || !errors.Is(err, resolve.ErrWorkRootInRoot) {
 				t.Fatalf("team, err = %v, %v; want no team and ErrWorkRootInRoot", team, err)
 			}
-			var we *resolve.WorkRootInRootError
-			workRoot := resolve.WorkRoot(f.env.DataDir, f.root, "t")
-			rule := "Edit(/" + f.root + "/**)"
-			if !errors.As(err, &we) || we.WorkRoot != workRoot || we.Root != f.root ||
-				we.Member != "developer" || we.Rule != rule {
-				t.Fatalf("err = %#v, want a WorkRootInRootError for developer and %s", err, rule)
-			}
-			want := fmt.Sprintf("work root %s is inside project root %s, and rule %s of member developer "+
-				"holds the project root", workRoot, f.root, rule)
-			if err.Error() != want {
-				t.Errorf("err = %q, want %q", err, want)
-			}
+			checkWorkRootInRootError(t, err, resolve.WorkRoot(f.env.DataDir, f.root, "t"), f.root, tt)
 		})
+	}
+}
+
+// checkWorkRootInRootError checks that err is a [*resolve.WorkRootInRootError]
+// for the work root, the project root and the member and rule of the row tt,
+// with its message.
+func checkWorkRootInRootError(t *testing.T, err error, workRoot, root string, tt workRootCase) {
+	t.Helper()
+	var we *resolve.WorkRootInRootError
+	rule := tt.rule(root)
+	if !errors.As(err, &we) || we.WorkRoot != workRoot || we.Root != root ||
+		we.Member != tt.member || we.Rule != rule {
+		t.Fatalf("err = %#v, want a WorkRootInRootError for %s and %s", err, tt.member, rule)
+	}
+	want := fmt.Sprintf("work root %s is inside project root %s, and rule %s of member %s "+
+		"holds the project root", workRoot, root, rule, tt.member)
+	if err.Error() != want {
+		t.Errorf("err = %q, want %q", err, want)
+	}
+}
+
+// workRootCase is a row of TestTeamWorkRootInRoot. dataDir gives the data
+// folder from the project root and the data folder of the fixture, which is
+// outside the root. The names have no comma: they go into the temporary
+// folder of the test. extra gives files that the row adds to the project
+// layer once the fixture knows its root. A row that wants an error has a rule
+// and names the member and the rule that the error names.
+type workRootCase struct {
+	name, body string
+	extra      func(root string) map[string]string
+	dataDir    func(root, outside string) string
+	member     string
+	rule       func(root string) string
+}
+
+// workRootCases returns the rows of TestTeamWorkRootInRoot.
+func workRootCases() []workRootCase {
+	const (
+		developerTeam = "name: t\nmembers:\n  developer: {persona: \"core:personas/developer\"}\n"
+		leadTeam      = "name: t\nmembers:\n  lead: {persona: \"core:personas/lead\"}\n"
+		memberTeam    = "name: t\nmembers:\n  m: {persona: pm}\n"
+		memberName    = "m"
+		extendsClaude = "extends: core:personas/claude\n"
+	)
+	below := func(r, _ string) string { return r + "/data" }
+	// The rule of the member persona pm, and the files that a row adds to the
+	// project layer after the fixture knows its root.
+	personaRule := func(list, rule string) func(string) map[string]string {
+		return func(string) map[string]string {
+			return map[string]string{
+				"personas/pm.yaml": extendsClaude + "tools:\n  " + list + ":\n    add: [\"" + rule + "\"]\n",
+			}
+		}
+	}
+	capabilityRule := func(root string) map[string]string {
+		return map[string]string{
+			"personas/pm.yaml":      extendsClaude + "capabilities: [lit]\n",
+			"capabilities/lit.yaml": "description: root\ntools:\n  deny: [\"Edit(/" + root + "/x/**)\"]\n",
+		}
+	}
+	return []workRootCase{
+		{
+			name: "developer: work root below the root", body: developerTeam, dataDir: below, member: "developer",
+			rule: func(r string) string { return "Edit(/" + r + "/**)" },
+		},
+		{
+			name: "developer: work root outside the root", body: developerTeam,
+			dataDir: func(_, o string) string { return o },
+		},
+		{name: "lead: work root below the root", body: leadTeam, dataDir: below},
+		{name: "member without a root rule", body: messagesTeam(""), dataDir: below},
+		{
+			name: "developer: root is a name prefix", body: developerTeam,
+			dataDir: func(r, _ string) string { return r + "x/data" },
+		},
+		{
+			name: "allow rule", body: memberTeam, extra: personaRule("allow", "Edit(/{{repo.path}}/notes/**)"),
+			dataDir: below, member: memberName, rule: func(r string) string { return "Edit(/" + r + "/notes/**)" },
+		},
+		{
+			name: "capability rule with the literal root", body: memberTeam, extra: capabilityRule, dataDir: below,
+			member: memberName, rule: func(r string) string { return "Edit(/" + r + "/x/**)" },
+		},
+		{
+			name: "rule of a path that starts with the root text", body: memberTeam,
+			extra: personaRule("deny", "Edit(/{{repo.path}}x/**)"), dataDir: below, member: memberName,
+			rule: func(r string) string { return "Edit(/" + r + "x/**)" },
+		},
 	}
 }
 

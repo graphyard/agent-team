@@ -448,24 +448,13 @@ user says so.
   own `add_dirs` must keep this entry.
 - `claude` sets `permission_mode: auto`, so each core member runs in the
   `auto` mode unless a patch sets another mode ([ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md)).
-  In that mode Claude Code enforces deny rules and not allow rules, so each
-  persona names a deny rule for each path that its prompt forbids and that a
-  pattern can name. The allow rules below name the tools that a member
-  needs, and they bind in the `manual` mode. The deny rules are a guard, not
-  a security boundary: an `Edit` deny refuses the file tools and a
-  redirection or `tee`, not a command that writes the file itself, such as
-  `cp`, `sed -i` or a script
-  ([facts](35-member-messages.md#4-facts-from-claude-code)). The check of
-  the `auto` mode also stopped some commands that write or read a named
-  path and let others run, and which ones it stops cannot be predicted. So
-  no deny rule names a path that the workflow of a member writes with a
-  command ([ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md),
-  owner decision G2b-6). A deny rule
-  also cannot say "only this file", so a member can still write the
-  `report-*.md` of another developer, the `review-*.md` of another reviewer
-  and the files of another adversarial reviewer. The ADR has the table of
-  each boundary of each core persona, with the rule or the reason that no
-  rule can name it.
+  In that mode Claude Code enforces deny rules and not allow rules, so the
+  core personas name deny rules. The allow rules below name the tools that a
+  member needs, and they bind in the `manual` mode. The deny rules are a guard,
+  not a security boundary. [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md)
+  is the one home of the design of these rules: which path gets a rule and
+  which does not, the exceptions, the table of each boundary of each core
+  persona, and the probes.
 - The prompt of `claude` names the `plain-english:simple-english` skill,
   states the behavior of Claude Code that the git workflow relies on (what a
   plain `cd` does to the shell, and which git forms have an allow rule),
@@ -505,9 +494,10 @@ user says so.
   `manual` mode these forms ask too; a `git status` after a separate `cd`
   into an added folder does not (Claude Code 2.1.345, checked on
   2026-12-11). In the `auto` mode, `git -C '<folder>' status --short` and
-  `cd '<folder>' && git status --short` ran with no rules set (rows Q1 and N5
-  of [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md)). The
-  owner kept the prompt rules for both forms (owner decision G2b-18). So no
+  `cd '<folder>' && git status --short` ran with no rules set, and the owner
+  kept the prompt rules for both forms
+  ([ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md), owner
+  decision G2b-18). So no
   member, also not the lead, runs git with `-C`. A rule such as
   `Bash(git -C * status:*)` is not used, because `*` also matches
   `git -C x push origin status`.
@@ -528,9 +518,8 @@ user says so.
   below the home folder by default. The two Claude config rules name the
   default folder `~/.claude/` and the file `~/.claude.json`. A session that
   sets `CLAUDE_CONFIG_DIR` keeps its config in another folder, and no rule
-  names it: the launch script keeps the variable, and a probe wrote a file in
-  such a folder under the eight rules (row N4 of
-  [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md), owner
+  names it: the launch script keeps the variable
+  ([ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md), owner
   decision G2b-27). A backlog row tracks a build rule for it.
   The `.git` rules do not close the whole git config path. Git also uses a
   folder with `HEAD`, `config`, `objects/` and `refs/` as a repository, and
@@ -556,20 +545,14 @@ user says so.
   `Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.md)` and
   `Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.local.md)`. The build adds the
   rules for `SendMessage` and `ListAgents`, as above.
-  `lead` has no `Edit(/{{repo.path}}/**)` for now (owner decision G2b-31):
-  it copies the `.codegraph/` index from the main checkout with `cp -R`, and
-  Claude Code refused that command under the rule (row N1 of
-  [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md)). The rule
-  returns when the orchestrator prepares the index of each worktree before it
-  launches the lead (backlog row). The prompt rule, no edit outside the work
-  folder, stays.
-  The lead writes no code, but its workflow writes files in a worktree and
-  in a probe folder with commands: `git worktree add` checks out the files
-  of the repo, `cp -R` copies the `.codegraph/` index there, `make tools`
-  builds there, and the cleanup deletes a probe folder with `find`. No deny
-  rule names these paths (owner decision G2b-6, in the first bullet of this
-  list), so that the lead changes no file in a worktree or a probe folder is
-  a prompt rule. In the `manual` mode, an edit of a file in
+  `lead` has no `Edit(/{{repo.path}}/**)` for now
+  ([ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md), owner
+  decision G2b-31, with its backlog row). The prompt rule, no edit outside
+  the work folder, stays. The lead writes no code, but its workflow writes
+  files in a worktree and in a probe folder with commands. That the lead
+  changes no file there is a prompt rule, and the ADR says which of these
+  paths a deny rule can name (owner decision G2b-6, with its exceptions). In
+  the `manual` mode, an edit of a file in
   `worktrees/` asks the user, because the allow rule does not cover it. In
   the `manual` mode, each other edit and each `Bash` command other than the
   read-only git commands asks the user. Its prompt gives the
