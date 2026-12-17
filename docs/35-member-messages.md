@@ -515,17 +515,31 @@ the design changes first.
 
 The test is `TestMembersSendMessages`. Its team `t` has the members `lead`,
 the hub, and `developer`, on haiku in the `auto` mode, the core default
-(owner decision G2b-40). The developer sends `probe-no` to `t-other-<run>` and then `probe-ok` to `t-lead-<run>`.
-The test passes when the screen of the lead shows `probe-ok` and never
+(owner decision G2b-40). The developer sends `probe-no` to `t-other-<run>`
+and then `probe-ok` to `t-lead-<run>`. The test passes when the screen of the lead shows `probe-ok` and never
 `probe-no`, and the screen of the developer shows the reason of the hook.
 It sets no permission mode, so it runs in the `auto` mode only; the probe of
-section 4 checked the `auto` mode too. The result of this test in the `auto`
-mode on the fix tip of task `2026-12-16-backport-g2b`: not checked. The members get the work root in `additionalDirectories`,
-which asks no trust
+section 4 checked the `auto` mode too. The members get the work root in
+`additionalDirectories`, which asks no trust
 ([ADR 0016](90-decisions/0016-extra-folders-in-settings.md)): the test
-answers no dialog. The team has
-only two members, so the test cannot tell the hub apart from the other
-member: each can send only to the other.
+answers no dialog. The team has only two members, so the test cannot tell the
+hub apart from the other member: each can send only to the other.
+
+The test skips unless `hc`, `claude` and `python3` are on `PATH` and
+`AGENT_TEAM_IT_WORKDIR` names a work folder for the members. Run it from the
+repository root:
+
+```sh
+AGENT_TEAM_IT_WORKDIR=$HOME/git/graphyard go test -tags live -run TestMembersSendMessages -v -count=1 ./internal/integration
+```
+
+Result (owner, 2026-12-17, one run): Claude Code 2.1.351 on the commit
+`fa77d4e` of task `2026-12-16-backport-g2b`, in the `auto` mode. Both member
+screens showed `auto mode on (shift+tab to cycle)`. The screen of the
+developer showed `Error: t-developer-7d9544 can send messages only to
+t-lead-7d9544`. The test passed in 12.04 s. The owner reports that the lead got
+`probe-ok` and not `probe-no`, and that no permission dialog came. This is one
+run of one version.
 
 ## 10. Left to the builder
 

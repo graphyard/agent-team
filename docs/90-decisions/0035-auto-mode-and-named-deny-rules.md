@@ -85,8 +85,13 @@ G2-2, G2b-1 to G2b-5).
   member on `claude` works in the project and keeps its edits. The rules for
   the files of the user are in `claude`, next to the two git config rules.
 - **Two build errors guard the rule that holds the project root (owner
-  decisions G2b-39 and G2b-41).** A rule such as `Edit(/{{repo.path}}/**)`
-  holds the project root in a glob. A project root with `*`, `?`, `[`, `]` or
+  decisions G2b-39, G2b-41 and G2b-44).** A rule such as
+  `Edit(/{{repo.path}}/**)`
+  holds the project root in a glob. A member has a tool rule that holds the
+  root when the root text is in any resolved allow or deny rule of the member
+  (persona, capability, team or member layer), after the variables are
+  filled. A root that is a prefix of a longer path in a rule counts (owner
+  decision G2b-44). A project root with `*`, `?`, `[`, `]` or
   `\` changes the meaning of the glob, and no deny would name the main
   checkout. The build then fails with `ErrRootChar` when a member has a tool
   rule that holds the root, and not only when it has recipients
