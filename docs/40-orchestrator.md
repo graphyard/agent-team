@@ -348,7 +348,13 @@ it is on main and has no changes, and say so when it is not. The
 development lead lands a task with it; the orchestrator lands the hand-off
 and the improve commit with it.
 
-`agent-team task check <session> <task id>` prints three checks for a gate:
+`agent-team task check <session> <task id>` prints three checks for a gate. It is
+the same command as `agent-team task check <task folder>` of the templates task,
+which checks the task files against the templates
+([configuration generator design, section 10.1](20-config-generator.md#101-agent-team-task-check),
+[ADR 0037](90-decisions/0037-task-file-templates.md)). The orchestrator task
+adds this form, which finds the folder from the session and the task ID, and
+updates this section. The three checks of the gate are:
 
 - R6: each brief holds the GOAL and DONE WHEN text of the task brief, byte
   for byte.
