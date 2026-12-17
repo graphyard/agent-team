@@ -480,11 +480,12 @@ user says so.
   ([live check](35-member-messages.md#4-facts-from-claude-code), which also
   names commands that the rule refuses by mistake).
   `claude` lists these git rules, the allow rules `Read`, `Grep` and
-  `Glob`, and the deny rules `Agent`, `Edit(**/.git)`,
-  `Edit(**/.git/**)`, `Edit(~/.gitconfig)`, `Edit(~/.config/git/**)`, and
-  for the files of the user `Edit(~/.claude/**)`, `Edit(~/.claude.json)`,
-  `Edit(~/.bashrc)`, `Edit(~/.bash_profile)`, `Edit(~/.profile)`,
-  `Edit(~/.zshenv)`, `Edit(~/.zprofile)` and `Edit(~/.zshrc)`.
+  `Glob`, and the deny rule `Agent`. It also has `Edit` deny rules for the
+  git config files and each `.git` path, and for the files of the user that
+  change what each later session of the user runs: the default Claude config
+  folder and the shell start files. The rules are in the table of
+  [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules),
+  and in `library/personas/claude.yaml`.
   `lead`, `developer`, `reviewer` and `adversarial-reviewer` add to these
   lists and remove from them
   ([generator design, section 8](20-config-generator.md#8-merge-rules)),
@@ -501,7 +502,7 @@ user says so.
   member, also not the lead, runs git with `-C`. A rule such as
   `Bash(git -C * status:*)` is not used, because `*` also matches
   `git -C x push origin status`.
-- The deny rules `Edit(**/.git)` and `Edit(**/.git/**)` of `claude` mean
+- The `.git` deny rules of `claude` mean
   that no core member can write the git config, a hook or the `.git` file of
   a worktree with `Edit` or `Write`. Without these rules, `developer` could
   set `core.fsmonitor` or `diff.external`, and the allowed `git status` or
@@ -510,13 +511,13 @@ user says so.
   outside the work root. A deny wins over an allow rule, also in a worktree.
   A persona or patch on top of `claude` keeps these rules, unless it removes
   them or sets a plain `deny` list.
-  The deny rules `Edit(~/.gitconfig)` and `Edit(~/.config/git/**)` name the
-  user git config files, so that a later wider allow rule cannot reach them.
-  The eight rules for the Claude config and the shell start files of the
-  user do the same for the files that change what each later session of the
-  user runs. No rule `Edit(~/**)` is possible, because the work folder is
-  below the home folder by default. The two Claude config rules name the
-  default folder `~/.claude/` and the file `~/.claude.json`. A session that
+  Two more deny rules name the user git config files, so that a later wider
+  allow rule cannot reach them. The eight rules for the Claude config and the
+  shell start files of the user do the same for the files that change what
+  each later session of the user runs. No rule can name the whole home
+  folder, because the work folder is below the home folder by default. The
+  two Claude config rules name the default folder `~/.claude/` and the file
+  `~/.claude.json`. A session that
   sets `CLAUDE_CONFIG_DIR` keeps its config in another folder, and no rule
   names it: the launch script keeps the variable
   ([ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md), owner
@@ -536,16 +537,11 @@ user says so.
   without an allow rule, so no question goes away or comes back.
 - `lead` adds to the lists of `claude` one allow rule,
   `Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
-  each task folder, and six deny rules. They keep it from
-  writing a `CLAUDE.md` or `CLAUDE.local.md` in the folders above a
-  worktree: `Edit(/{{team.work_dir}}/CLAUDE.md)`,
-  `Edit(/{{team.work_dir}}/CLAUDE.local.md)`,
-  `Edit(/{{team.work_dir}}/*/CLAUDE.md)`,
-  `Edit(/{{team.work_dir}}/*/CLAUDE.local.md)`,
-  `Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.md)` and
-  `Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.local.md)`. The build adds the
+  each task folder, and six deny rules. They keep it from writing a
+  `CLAUDE.md` or `CLAUDE.local.md` in the folders above a worktree: the work
+  folder, each task folder and each `worktrees/` folder. The build adds the
   rules for `SendMessage` and `ListAgents`, as above.
-  `lead` has no `Edit(/{{repo.path}}/**)` for now
+  `lead` has no deny rule for the main checkout for now
   ([ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md), owner
   decision G2b-31, with its backlog row). The prompt rule, no edit outside
   the work folder, stays. The lead writes no code, but its workflow writes
@@ -592,16 +588,11 @@ user says so.
   which can hold injected text, so it must not change a brief, a report
   or `log.md` without a question. Its other rules are those of `claude`.
   It also denies each path that its prompt forbids and that a pattern can
-  name: `Edit(/{{repo.path}}/**)` (the main checkout, where it changes no
-  file), the six `CLAUDE.md` rules of the `lead`, and the other kinds of
-  task file: `Edit(/{{team.work_dir}}/*/brief-*.md)`,
-  `Edit(/{{team.work_dir}}/*/report-*.md)`,
-  `Edit(/{{team.work_dir}}/*/verdict-*.md)`,
-  `Edit(/{{team.work_dir}}/*/log.md)` and
-  `Edit(/{{team.work_dir}}/*/probes-*/**)`. The review of another reviewer
-  is not named: a deny cannot exclude its own file. No rule names a
-  worktree: the reviewer runs the checks of the repo there, which write
-  build output, so that it changes no file in a worktree is a prompt rule.
+  name: the main checkout (where it changes no file), the six `CLAUDE.md`
+  rules of the `lead`, and the other kinds of task file (a brief, a report,
+  a verdict, `log.md` and the probe folders). The rules, and the boundaries
+  that no rule can name, are in the table of
+  [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules).
   Neither `lead` nor `reviewer` lists a bare `Write`, because it has no
   path limit. It runs on opus with high effort (owner decision of
   2026-12-15). The tip and the scope of a review are the rule of the Review
@@ -625,15 +616,13 @@ user says so.
   `Edit(/{{team.work_dir}}/*/verdict-*-{{persona.name}}.md)` for its
   verdicts and `Edit(/{{team.work_dir}}/*/probes-{{persona.name}}/**/*)` for
   its probes, and no more. Its other rules are those of `claude`. Its deny
-  rules are those of `reviewer`, except that it denies
-  `Edit(/{{team.work_dir}}/*/review-*.md)` and not `verdict-*.md` and
-  `probes-*`: those patterns also match its own files, so no rule names the
-  verdicts and probes of other members. It also denies two reads,
-  `Read(/{{team.work_dir}}/*/review-*.md)` and
-  `Read(/{{team.work_dir}}/*/log.md)`, because its prompt forbids it to read
-  a review or `log.md`. An earlier verdict has the pattern of its own
-  verdict, so no rule names it. The ADR gives the probe of these rules in
-  the `auto` mode. It judges
+  rules are those of `reviewer`, except that it denies the reviews and not
+  the verdicts and probes, because those patterns also match its own files.
+  It also denies two reads, of a review and of `log.md`, because its prompt
+  forbids it to read them. The rules, what no rule can name, and the probe of
+  these rules in the `auto` mode are in
+  [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules).
+  It judges
   each verdict from the files alone: it does not read a review, `log.md`,
   other notes of the lead or an earlier verdict, and it does not use an
   earlier verdict that it holds in its own context. A new process for each
@@ -694,30 +683,19 @@ user says so.
   the design quality standard.
 
   In the `auto` mode, only deny rules bind, so `developer` also denies each
-  path that its prompt forbids and that a pattern can name:
-  `Edit(/{{repo.path}}/**)` (the main checkout),
-  `Edit(/{{team.work_dir}}/*/brief-*.md)`,
-  `Edit(/{{team.work_dir}}/*/review-*.md)`,
-  `Edit(/{{team.work_dir}}/*/verdict-*.md)`,
-  `Edit(/{{team.work_dir}}/*/log.md)` and
-  `Edit(/{{team.work_dir}}/*/probes-*/**)`. It has the same six `CLAUDE.md`
-  rules as the `lead`. The report of another member is not named: a deny
-  cannot exclude its own file.
+  path that its prompt forbids and that a pattern can name: the main
+  checkout, a brief, a review, a verdict, `log.md` and the probe folders. It
+  has the same six `CLAUDE.md` rules as the `lead`. The rules, and the
+  report of another member that no rule can name, are in the table of
+  [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules).
 - The six `CLAUDE.md` deny rules of `lead`, `developer`, `reviewer` and
   `adversarial-reviewer` keep a member from writing these files in the work
   folder: the allow rule `*/*.md` of the lead matches `<task>/CLAUDE.md`,
   and in the `auto` mode no allow rule binds. Claude Code loads no
   `CLAUDE.md` from a folder in `additionalDirectories` (below), and the
   rules keep that path closed if this changes. A deny wins over an allow.
-  The rules name the folders above a worktree and not `**`, because the
-  prompt rule of the work folder (section 6) lets a `CLAUDE.md` of a repo in
-  a worktree change: the `developer` edits it, `git worktree add` of the
-  `lead` writes it, and a copy of a worktree or repo in a probe folder holds
-  one. A `CLAUDE.md` in another folder of a task folder is named by none of
-  the six rules. The project persona `process-steward` of this repository
-  has the same six rules (owner decision G2b-28): it has the git workflow
-  through `base`, and its rebase rewrites a tracked `CLAUDE.md` of a repo in
-  a worktree.
+  The ADR table has the rules, why they name the folders above a worktree
+  and not `**`, and the project persona that has the same six.
 
 The work root is in `permissions.additionalDirectories` of each member's
 `settings.json`, not in `--add-dir`

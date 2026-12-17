@@ -1210,53 +1210,92 @@ func TestBasePersonaProviderNeutral(t *testing.T) {
 	}
 }
 
+// personaRule is a rule of a tool list of a core persona file.
+type personaRule struct {
+	list string // list is "allow" or "deny".
+	rule string
+}
+
+// pathDeny reports whether r is a deny rule for a path: an Edit or a Read
+// rule. ADR 0035 names these rules and not section 7 of the team workflow.
+func (r personaRule) pathDeny() bool {
+	return r.list == "deny" && (strings.HasPrefix(r.rule, "Edit(") || strings.HasPrefix(r.rule, "Read("))
+}
+
 // personaRules returns the allow and deny rules that the core persona file
 // path writes: a plain list, or the add and remove lists of a map.
-func personaRules(t *testing.T, path string) []string {
+func personaRules(t *testing.T, path string) []personaRule {
 	t.Helper()
-	var out []string
-	for _, v := range readPersona(t, path).Tools {
-		out = append(out, written(t, v)...)
+	var out []personaRule
+	for list, v := range readPersona(t, path).Tools {
+		rules := written(t, v)
 		if m, ok := v.(map[string]any); ok && m["remove"] != nil {
-			out = append(out, ruleStrings(t, m["remove"])...)
+			rules = append(rules, ruleStrings(t, m["remove"])...)
+		}
+		for _, rule := range rules {
+			out = append(out, personaRule{list, rule})
 		}
 	}
 	return out
 }
 
-// TestDesignNamesPersonaRules checks that section 7 of the team workflow
-// design names each tool rule of each core persona, and that the tool
-// lists of the `lead` bullet name each of its rules other than the shared
-// git rules.
-func TestDesignNamesPersonaRules(t *testing.T) {
-	t.Parallel()
-	b, err := os.ReadFile(filepath.Join("..", "..", "docs", "30-team-workflow.md"))
+// designSection returns the text of the file path below the root of the
+// repository from the heading start to the heading end, or fails the test.
+func designSection(t *testing.T, path, start, end string) string {
+	t.Helper()
+	b, err := fs.ReadFile(os.DirFS(filepath.Join("..", "..")), path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, section, _ := strings.Cut(string(b), "\n## 7. Personas\n")
-	section, _, _ = strings.Cut(section, "\n## 8.")
+	_, section, _ := strings.Cut(string(b), start)
+	section, _, _ = strings.Cut(section, end)
+	if section == "" {
+		t.Fatalf("%s: section %q not found", path, start)
+	}
+	return section
+}
+
+// TestDesignNamesPersonaRules checks that the design names each tool rule of
+// each core persona in its one home: the deny rules for a path (Edit and
+// Read) in the table of ADR 0035, and each other rule in section 7 of the
+// team workflow design. It also checks that the tool lists of the `lead`
+// bullet name each rule of the lead that section 7 holds, other than the
+// shared git rules.
+func TestDesignNamesPersonaRules(t *testing.T) {
+	t.Parallel()
+	section := designSection(t, "docs/30-team-workflow.md", "\n## 7. Personas\n", "\n## 8.")
+	adr := designSection(t, "docs/90-decisions/0035-auto-mode-and-named-deny-rules.md", "\n### Boundaries and rules\n",
+		"\n### ")
 	_, leadBullet, _ := strings.Cut(section, "\n- `lead` adds to the lists of `claude`")
 	leadBullet, _, _ = strings.Cut(leadBullet, "Its prompt gives")
-	if section == "" || leadBullet == "" {
-		t.Fatal("section 7 or its lead bullet not found")
+	if leadBullet == "" {
+		t.Fatal("the lead bullet of section 7 not found")
 	}
-	compared := 0
+	var inSection, inADR int
 	for _, p := range []string{claudePersona, devPersona, leadPersona, reviewPersona, adversarialPersona} {
-		for _, rule := range personaRules(t, p) {
-			compared++
-			if !strings.Contains(section, "`"+rule+"`") {
-				t.Errorf("section 7 does not name %s rule %q", p, rule)
+		for _, r := range personaRules(t, p) {
+			name := "`" + r.rule + "`"
+			if r.pathDeny() {
+				inADR++
+				if !strings.Contains(adr, name) {
+					t.Errorf("the ADR table does not name %s rule %q", p, r.rule)
+				}
+				continue
 			}
-			if p == leadPersona && !slices.Contains(readGit(), rule) && !strings.Contains(leadBullet, "`"+rule+"`") {
-				t.Errorf("the lead bullet does not name %q", rule)
+			inSection++
+			if !strings.Contains(section, name) {
+				t.Errorf("section 7 does not name %s rule %q", p, r.rule)
+			}
+			if p == leadPersona && !slices.Contains(readGit(), r.rule) && !strings.Contains(leadBullet, name) {
+				t.Errorf("the lead bullet does not name %q", r.rule)
 			}
 		}
 	}
-	// The rules that claude, developer, lead, reviewer and
-	// adversarial-reviewer write.
-	const wantRules = 24 + 16 + 7 + 13 + 15
-	if compared != wantRules {
-		t.Errorf("compared %d rules, want %d", compared, wantRules)
+	// The rules that claude, developer, lead, reviewer and adversarial-reviewer
+	// write: the deny rules for a path, and the others.
+	const wantADR, wantSection = 55, 20
+	if inADR != wantADR || inSection != wantSection {
+		t.Errorf("compared %d rules in the ADR and %d in section 7, want %d and %d",
+			inADR, inSection, wantADR, wantSection)
 	}
 }
