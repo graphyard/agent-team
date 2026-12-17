@@ -445,7 +445,12 @@ user says so.
   a security boundary: an `Edit` deny refuses the file tools and a
   redirection or `tee`, not a command that writes the file itself, such as
   `cp`, `sed -i` or a script
-  ([facts](35-member-messages.md#4-facts-from-claude-code)). A deny rule
+  ([facts](35-member-messages.md#4-facts-from-claude-code)). The check of
+  the `auto` mode also stopped some commands that write or read a named
+  path and let others run, and which ones it stops cannot be predicted. So
+  no deny rule names a path that the workflow of a member writes with a
+  command ([ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md),
+  owner decision G2b-6). A deny rule
   also cannot say "only this file", so a member can still write the
   `report-*.md` of another developer, the `review-*.md` of another reviewer
   and the files of another adversarial reviewer. The ADR has the table of
@@ -523,19 +528,26 @@ user says so.
   without an allow rule, so no question goes away or comes back.
 - `lead` adds to the lists of `claude` one allow rule,
   `Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
-  each task folder, and the deny rules
-  `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
-  `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)`. The build adds the rules
-  for `SendMessage` and `ListAgents`, as above.
-  The lead writes no code and edits nothing in the main checkout, so it adds
-  three deny rules: `Edit(/{{repo.path}}/**)` for the main checkout,
-  `Edit(/{{team.work_dir}}/*/worktrees/**)` for each worktree, and
-  `Edit(/{{team.work_dir}}/*/probes-*/**)` for the probe folders of the
-  adversarial reviewer. A file in `worktrees/` is not covered by the allow
-  rule, so in the `manual` mode an edit there asks the user, and in the
-  `auto` mode the deny rule refuses it. In the `manual` mode, each other edit
-  and each `Bash` command other than the read-only git commands asks the
-  user. Its prompt gives the
+  each task folder, and seven deny rules. `Edit(/{{repo.path}}/**)` keeps it
+  out of the main checkout, where it edits nothing. Six rules keep it from
+  writing a `CLAUDE.md` or `CLAUDE.local.md` in the folders above a
+  worktree: `Edit(/{{team.work_dir}}/CLAUDE.md)`,
+  `Edit(/{{team.work_dir}}/CLAUDE.local.md)`,
+  `Edit(/{{team.work_dir}}/*/CLAUDE.md)`,
+  `Edit(/{{team.work_dir}}/*/CLAUDE.local.md)`,
+  `Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.md)` and
+  `Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.local.md)`. The build adds the
+  rules for `SendMessage` and `ListAgents`, as above.
+  The lead writes no code, but its workflow writes files in a worktree and
+  in a probe folder with commands: `git worktree add` checks out the files
+  of the repo, `cp -R` copies the `.codegraph/` index there, `make tools`
+  builds there, and the cleanup deletes a probe folder with `find`. No deny
+  rule names these paths (owner decision G2b-6, in the first bullet of this
+  list), so that the lead changes no file in a worktree or a probe folder is
+  a prompt rule. In the `manual` mode, an edit of a file in
+  `worktrees/` asks the user, because the allow rule does not cover it. In
+  the `manual` mode, each other edit and each `Bash` command other than the
+  read-only git commands asks the user. Its prompt gives the
   delegation workflow:
   1. Create the task folder and the worktrees, and write a brief for each
      member: the goal, the acceptance criteria, the limits and the
@@ -573,14 +585,15 @@ user says so.
   or `log.md` without a question. Its other rules are those of `claude`.
   It also denies each path that its prompt forbids and that a pattern can
   name: `Edit(/{{repo.path}}/**)` (the main checkout, where it changes no
-  file), the two `CLAUDE.md` rules of the `lead` (below),
-  `Edit(/{{team.work_dir}}/*/worktrees/**)` (it never changes a worktree),
-  and the other kinds of task file: `Edit(/{{team.work_dir}}/*/brief-*.md)`,
+  file), the six `CLAUDE.md` rules of the `lead`, and the other kinds of
+  task file: `Edit(/{{team.work_dir}}/*/brief-*.md)`,
   `Edit(/{{team.work_dir}}/*/report-*.md)`,
   `Edit(/{{team.work_dir}}/*/verdict-*.md)`,
   `Edit(/{{team.work_dir}}/*/log.md)` and
   `Edit(/{{team.work_dir}}/*/probes-*/**)`. The review of another reviewer
-  is not named: a deny cannot exclude its own file.
+  is not named: a deny cannot exclude its own file. No rule names a
+  worktree: the reviewer runs the checks of the repo there, which write
+  build output, so that it changes no file in a worktree is a prompt rule.
   Neither `lead` nor `reviewer` lists a bare `Write`, because it has no
   path limit. It runs on opus with high effort (owner decision of
   2026-12-15). The tip and the scope of a review are the rule of the Review
@@ -679,27 +692,24 @@ user says so.
   `Edit(/{{team.work_dir}}/*/review-*.md)`,
   `Edit(/{{team.work_dir}}/*/verdict-*.md)`,
   `Edit(/{{team.work_dir}}/*/log.md)` and
-  `Edit(/{{team.work_dir}}/*/probes-*/**)`. It cannot use `**` for
-  `CLAUDE.md`, because it changes the `CLAUDE.md` of a repo in a worktree.
-  So it names the folders above a worktree: `Edit(/{{team.work_dir}}/CLAUDE.md)`,
-  `Edit(/{{team.work_dir}}/CLAUDE.local.md)`,
-  `Edit(/{{team.work_dir}}/*/CLAUDE.md)`,
-  `Edit(/{{team.work_dir}}/*/CLAUDE.local.md)`,
-  `Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.md)` and
-  `Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.local.md)`. The report of
-  another member is not named: a deny cannot exclude its own file.
-- The deny rules `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
-  `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)` keep the lead, the
-  `reviewer` and the `adversarial-reviewer` from writing these files in the
-  work folder: the allow rule `*/*.md` of the lead matches
-  `<task>/CLAUDE.md`, and in the `auto` mode no allow rule binds. Claude
-  Code loads no `CLAUDE.md` from a folder in `additionalDirectories`
-  (below), and the rules keep that path closed if this changes. A deny wins
-  over an allow. The rules use `**`, so they also cover the worktrees. This
-  is wider than the prompt rule of the work folder (section 6), which lets
-  `developer` change a `CLAUDE.md` of a repo in a worktree. The two do not
-  conflict: these members never change a worktree. `developer` has the six
-  narrower rules above instead.
+  `Edit(/{{team.work_dir}}/*/probes-*/**)`. It has the same six `CLAUDE.md`
+  rules as the `lead`. The report of another member is not named: a deny
+  cannot exclude its own file.
+- The six `CLAUDE.md` deny rules of `lead`, `developer`, `reviewer` and
+  `adversarial-reviewer` keep a member from writing these files in the work
+  folder: the allow rule `*/*.md` of the lead matches `<task>/CLAUDE.md`,
+  and in the `auto` mode no allow rule binds. Claude Code loads no
+  `CLAUDE.md` from a folder in `additionalDirectories` (below), and the
+  rules keep that path closed if this changes. A deny wins over an allow.
+  The rules name the folders above a worktree and not `**`, because the
+  prompt rule of the work folder (section 6) lets a `CLAUDE.md` of a repo in
+  a worktree change: the `developer` edits it, `git worktree add` of the
+  `lead` writes it, and a copy of a worktree or repo in a probe folder holds
+  one. A `CLAUDE.md` in another folder of a task folder is named by none of
+  the six rules. The project persona `process-steward` of this repository
+  uses `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
+  `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)`, because its workflow
+  writes no `CLAUDE.md` with a command.
 
 The work root is in `permissions.additionalDirectories` of each member's
 `settings.json`, not in `--add-dir`

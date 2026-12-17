@@ -6,11 +6,13 @@ tools:
       - "Edit(/{{team.work_dir}}/*/*.md)"
   deny:
     add:
-      - "Edit(/{{team.work_dir}}/**/CLAUDE.md)"
-      - "Edit(/{{team.work_dir}}/**/CLAUDE.local.md)"
+      - "Edit(/{{team.work_dir}}/CLAUDE.md)"
+      - "Edit(/{{team.work_dir}}/CLAUDE.local.md)"
+      - "Edit(/{{team.work_dir}}/*/CLAUDE.md)"
+      - "Edit(/{{team.work_dir}}/*/CLAUDE.local.md)"
+      - "Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.md)"
+      - "Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.local.md)"
       - "Edit(/{{repo.path}}/**)"
-      - "Edit(/{{team.work_dir}}/*/worktrees/**)"
-      - "Edit(/{{team.work_dir}}/*/probes-*/**)"
 prompt: |
   You lead the team. You split the work into briefs, give the briefs to the
   other members, check the results and report to the user.

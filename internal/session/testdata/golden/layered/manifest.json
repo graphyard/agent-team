@@ -304,11 +304,13 @@
             "Edit(~/.zshenv)",
             "Edit(~/.zprofile)",
             "Edit(~/.zshrc)",
-            "Edit(/$WORK/**/CLAUDE.md)",
-            "Edit(/$WORK/**/CLAUDE.local.md)",
-            "Edit(/$ROOT/**)",
-            "Edit(/$WORK/*/worktrees/**)",
-            "Edit(/$WORK/*/probes-*/**)"
+            "Edit(/$WORK/CLAUDE.md)",
+            "Edit(/$WORK/CLAUDE.local.md)",
+            "Edit(/$WORK/*/CLAUDE.md)",
+            "Edit(/$WORK/*/CLAUDE.local.md)",
+            "Edit(/$WORK/*/worktrees/CLAUDE.md)",
+            "Edit(/$WORK/*/worktrees/CLAUDE.local.md)",
+            "Edit(/$ROOT/**)"
           ]
         },
         "workdir": "$ROOT"
@@ -343,12 +345,14 @@
             "Edit(/$ROOT/.agent-team/sessions/golden/**)",
             "Edit(/$ROOT/.claude/settings.json)",
             "Edit(/$ROOT/.claude/settings.local.json)",
-            "Edit(/$WORK/**/CLAUDE.local.md)",
-            "Edit(/$WORK/**/CLAUDE.md)",
-            "Edit(/$WORK/*/probes-*/**)",
-            "Edit(/$WORK/*/worktrees/**)",
+            "Edit(/$WORK/*/CLAUDE.local.md)",
+            "Edit(/$WORK/*/CLAUDE.md)",
             "Edit(/$WORK/*/worktrees/*/.claude/settings.json)",
             "Edit(/$WORK/*/worktrees/*/.claude/settings.local.json)",
+            "Edit(/$WORK/*/worktrees/CLAUDE.local.md)",
+            "Edit(/$WORK/*/worktrees/CLAUDE.md)",
+            "Edit(/$WORK/CLAUDE.local.md)",
+            "Edit(/$WORK/CLAUDE.md)",
             "Edit(~/.bash_profile)",
             "Edit(~/.bashrc)",
             "Edit(~/.claude.json)",
@@ -406,7 +410,7 @@
           "library": "core",
           "path": "personas/lead.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:99ce7cb6811d48a310b771a9c080c7572a6f0d3a088e68d0d5f4f97a11399b10"
+          "content_hash": "sha256:427727baffbb2f53f7d1e4e24413aa36d06ee72fc1fc25b29df943f20db183d5"
         },
         {
           "library": "project",

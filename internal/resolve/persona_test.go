@@ -1255,7 +1255,7 @@ func TestDesignNamesPersonaRules(t *testing.T) {
 	}
 	// The rules that claude, developer, lead, reviewer and
 	// adversarial-reviewer write.
-	const wantRules = 24 + 16 + 6 + 10 + 12
+	const wantRules = 24 + 16 + 8 + 13 + 15
 	if compared != wantRules {
 		t.Errorf("compared %d rules, want %d", compared, wantRules)
 	}

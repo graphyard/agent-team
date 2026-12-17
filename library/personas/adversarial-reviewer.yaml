@@ -8,9 +8,12 @@ tools:
   deny:
     add:
       - "Edit(/{{repo.path}}/**)"
-      - "Edit(/{{team.work_dir}}/**/CLAUDE.md)"
-      - "Edit(/{{team.work_dir}}/**/CLAUDE.local.md)"
-      - "Edit(/{{team.work_dir}}/*/worktrees/**)"
+      - "Edit(/{{team.work_dir}}/CLAUDE.md)"
+      - "Edit(/{{team.work_dir}}/CLAUDE.local.md)"
+      - "Edit(/{{team.work_dir}}/*/CLAUDE.md)"
+      - "Edit(/{{team.work_dir}}/*/CLAUDE.local.md)"
+      - "Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.md)"
+      - "Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.local.md)"
       - "Edit(/{{team.work_dir}}/*/brief-*.md)"
       - "Edit(/{{team.work_dir}}/*/report-*.md)"
       - "Edit(/{{team.work_dir}}/*/review-*.md)"
