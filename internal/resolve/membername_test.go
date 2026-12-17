@@ -28,10 +28,10 @@ func memberNameTeam(names ...string) string {
 	return "name: t\nmembers:\n" + strings.Join(lines, "")
 }
 
-// membersLayer returns the source of a layer of the team t that sets the
-// members map to the YAML flow body.
+// membersLayer returns the source of a layer that sets the members map to
+// the YAML flow body.
 func membersLayer(body string) string {
-	return "patches: " + teamT + "\nmembers: {" + body + "}\n"
+	return "members: {" + body + "}\n"
 }
 
 // memberNameMessage returns the wanted message of a MemberNameError.
@@ -79,7 +79,7 @@ func memberNameCases() []memberNameCase {
 
 // TestTeamMemberNameRoundFile checks that a team with a member name that
 // ends in "-fix-" and digits returns a MemberNameError, and that a name that
-// only looks like it is valid. The check reads the merged team, so a name
+// only looks like it resolves with no error. The check reads the merged team, so a name
 // that a patch or the session file adds is refused, and a name that a patch
 // removes is not.
 func TestTeamMemberNameRoundFile(t *testing.T) {
@@ -91,11 +91,11 @@ func TestTeamMemberNameRoundFile(t *testing.T) {
 			defer compared()
 			files := map[string]string{teamTFile: memberNameTeam(tt.team...)}
 			if tt.patch != "" {
-				files[teamPatchFile] = membersLayer(tt.patch)
+				files[teamPatchFile] = "patches: " + teamT + "\n" + membersLayer(tt.patch)
 			}
 			sessionSrc := ""
 			if tt.session != "" {
-				sessionSrc = "members: {" + tt.session + "}\n"
+				sessionSrc = membersLayer(tt.session)
 			}
 			_, err := newFixture(t, files).env.Team(teamT, session(t, sessionSrc), vars())
 			checkMemberNameError(t, err, tt.bad)
@@ -104,12 +104,12 @@ func TestTeamMemberNameRoundFile(t *testing.T) {
 }
 
 // checkMemberNameError checks that err is a MemberNameError for the name
-// bad, or, when bad is empty, that err is not one.
+// bad, or, when bad is empty, that err is nil.
 func checkMemberNameError(t *testing.T, err error, bad string) {
 	t.Helper()
 	if bad == "" {
-		if errors.Is(err, resolve.ErrMemberName) {
-			t.Fatalf("err = %v, want no MemberNameError", err)
+		if err != nil {
+			t.Fatalf("err = %v, want nil", err)
 		}
 		return
 	}
@@ -122,18 +122,6 @@ func checkMemberNameError(t *testing.T, err error, bad string) {
 	}
 	if want := memberNameMessage(bad); err.Error() != want {
 		t.Errorf("err = %q, want %q", err, want)
-	}
-}
-
-// A valid team with a name that only looks like a round file name resolves.
-func TestTeamMemberNameValid(t *testing.T) {
-	t.Parallel()
-	team, err := newFixture(t, map[string]string{teamTFile: memberNameTeam("fix-1")}).env.Team(teamT, "", vars())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(team.Members) != 1 || team.Members[0].Name != "fix-1" {
-		t.Errorf("Members = %v, want the one member fix-1", team.Members)
 	}
 }
 

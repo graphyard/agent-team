@@ -46,7 +46,9 @@ func (e *MemberNameError) Error() string {
 func (*MemberNameError) Unwrap() error { return ErrMemberName }
 
 // checkMemberNames returns a [*MemberNameError] for the first member of
-// members, by name, whose name ends in "-fix-" and digits.
+// members, by name, whose name ends in "-fix-" and digits. The team schema
+// does not hold this rule, because a schema error is not a typed error with
+// this message.
 func checkMemberNames(members map[string]*memberState) error {
 	for _, name := range slices.Sorted(maps.Keys(members)) {
 		if roundSuffix.MatchString(name) {

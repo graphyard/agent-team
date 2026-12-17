@@ -144,10 +144,9 @@ type memberState struct {
 // [ErrWorkRootChar]. A member name that ends in "-fix-" and digits returns a
 // [*MemberNameError] that matches [ErrMemberName]. A messages key without a
 // hub, or with a hub that is not a member, returns a [*HubError] that
-// matches [ErrHub]. When a member
-// has recipients or a tool rule that holds the project root, a project root
-// with a "*", "?", "[", "]" or "\" returns a [*RootCharError] that matches
-// [ErrRootChar]. A work root at or below the project root, when a member has
+// matches [ErrHub]. When a member has recipients or a tool rule that holds
+// the project root, a project root with a "*", "?", "[", "]" or "\" returns
+// a [*RootCharError] that matches [ErrRootChar]. A work root at or below the project root, when a member has
 // a tool rule that holds the project root outside the work root, returns a
 // [*WorkRootInRootError] that matches [ErrWorkRootInRoot]. A persona layer or a member
 // with: layer whose add or remove of a tool list cannot apply returns a
