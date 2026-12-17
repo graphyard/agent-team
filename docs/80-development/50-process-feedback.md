@@ -134,7 +134,7 @@ splits each part by generality, as section 8.2 asks. The file stays as a patch o
 | "If you cannot do a check, write not done with the reason" | Core | General |
 | The includes of the General core check, the task file kinds, the backlog rows and the process notes, and the sentence about the output file for process notes | Project | Features of this loop |
 | New: the `DONE WHEN` rows first, then the checks (S10a) | Core | Part of the report shape |
-| New: check 10, the red run of each change that a test covers (T-4, T-13) | Core | General test-driven rule |
+| New: check 10, the red run of each change of behavior (T-4, T-13, T-19) | Core | General test-driven rule |
 | New: the exact search command and its hits for checks 5 and 6 (S10b) | Core | General |
 
 The order of the checks stays, so that a lesson or a report that says "check 6"

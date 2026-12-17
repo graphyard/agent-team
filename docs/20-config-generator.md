@@ -1173,13 +1173,19 @@ built.
      not empty and not the placeholder (the field kinds below). `TASK ID` is
      the name of the task folder. `DONE WHEN` has at least one item
      `- T<n>: <condition>` with a condition that is not empty, and no ID twice
-     (`done-when`). A task folder with a brief for a member and no
-     `task-brief.md` is a problem (`no-task-brief`).
+     (`done-when`). `CONTEXT`, `PERSONAS` and `CONSTRAINTS` may be `none`. A
+     task folder with a brief that has the field `TEMPLATE` and no
+     `task-brief.md` is a problem (`no-task-brief`). A folder whose briefs have
+     no `TEMPLATE` field is not flagged for it.
   3. Briefs. The file has the fields of its template, in order, and no other
      field line. Each value is not empty and is not the placeholder of the
      template (`missing-field`, `unknown-field`, `field-order`, `empty-field`,
-     `unfilled-field`). The field `DEPENDENTS` is not a bare `none`: it reads
-     `none: <reason>` or other text (`empty-field`). `TEMPLATE` names a template
+     `unfilled-field`). The field `DEPENDENTS` is not only one of the words
+     `none`, `n/a`, `na`, `-`, `nothing` or `no` (any case, blanks and a final
+     full stop ignored): such a word is allowed only as `<word>: <reason>` with
+     a reason that is not empty and not one of the words (`empty-field`; the
+     [team workflow](30-team-workflow.md#51-the-task-file-templates) has the
+     rule). `TEMPLATE` names a template
      that a library has, whose name ends in `-brief` and is not `task-brief`
      (`unknown-template`). `TASK ID` is the name of the task folder. `MEMBER` is
      the member of the file name. `ROUND` and `BUILDS ON` fit the file name
@@ -1199,7 +1205,7 @@ built.
      the form `- D<n>: met: <evidence>` or `- D<n>: not met: <reason>` with a
      text that is not empty (`done-when`). A `done` report has no `not met`
      item. A report with `needs-decision` or `blocked` has an `OPEN` that is not
-     `none` (`verdict-fit`). A review or a verdict whose `VERDICT` does not fit
+     `none` (`open-fit`). A review or a verdict whose `VERDICT` does not fit
      its counts is a problem too (`verdict-fit`; the table of the
      [team workflow](30-team-workflow.md#51-the-task-file-templates) gives the
      rule for each value).

@@ -5,7 +5,7 @@
 - Amends: [ADR 0007](0007-core-developer-persona.md) (the core developer
   prompt gets a definition of done), [ADR 0010](0010-team-workflow.md) (the
   work folder, the steps of the lead), [ADR 0018](0018-review-rules-in-core.md)
-  (the review rubric asks for the red run of a change that a test covers)
+  (the review rubric asks for the red run of a change of behavior)
 
 The old ADRs get their status note when this ADR becomes Accepted, in the same
 commit (`.claude/rules/docs.md`, section ADRs).
@@ -13,7 +13,7 @@ commit (`.claude/rules/docs.md`, section ADRs).
 ## Decision
 
 The owner decided (decisions T-1 to T-8 and S10 of the templates task, and the
-answers T-9 to T-14 of 2026-12-17) that the core library gets templates for the
+answers T-9 to T-22 of 2026-12-17) that the core library gets templates for the
 task files of the team workflow, and a command that checks them. The design is in the
 [team workflow](../30-team-workflow.md#51-the-task-file-templates) and in the
 [configuration generator design](../20-config-generator.md).
@@ -54,16 +54,21 @@ task files of the team workflow, and a command that checks them. The design is i
   GOAL`, `SCOPE`, `OUT OF SCOPE`, `TASK DONE WHEN`, `DONE WHEN`, `MAY NOT READ`,
   `FILE TO WRITE` and `HOW TO REPORT`. `DONE WHEN` is a list of conditions with
   IDs `D1`, `D2`, ...; each has a kind (`command`, `file` or `commit`), so that
-  it can be observed, and names the `TASK DONE WHEN` items that it serves (`serves
-  T1, T2` or `serves gates`). It
-  adds to the gates of the lead and never replaces them. The change brief has
-  the field `DEPENDENTS`. A bare `none` is refused there: the value reads `none:
-  <reason>` (T-11).
+  it can be observed, and must name the `TASK DONE WHEN` items that it serves
+  (`serves T1, T2` or `serves gates`; `task check` refuses an item without the
+  clause, T-15). It adds to the gates of the lead and never replaces them. The
+  change brief has the field `DEPENDENTS`. A value that is only `none`, `n/a`,
+  `na`, `-`, `nothing` or `no` is refused there (case, blanks and a final full
+  stop ignored). Such a word needs a reason in the form `<word>: <reason>`
+  (T-11, T-18).
 - **A task brief (R6, R9).** The lead writes `task-brief.md` once for each task,
   from the template `task-brief`, with the parts of R6: `GOAL`, `CONTEXT`,
   `PERSONAS`, `CONSTRAINTS`, `STOP AT`, `DONE WHEN` and `REPORT`. The items of
-  its `DONE WHEN` have the IDs `T1`, `T2`, ..., and `task check` checks the file
-  (T-14).
+  its `DONE WHEN` have the IDs `T1`, `T2`, ...; the ID is part of the text and
+  of its copy in each member brief. `CONTEXT`, `PERSONAS` and `CONSTRAINTS` may
+  be `none`. `task check` checks the file (T-14, T-16). It reports a missing
+  `task-brief.md` only for a folder with a brief that has the field `TEMPLATE`,
+  so that older folders are not flagged (T-22).
 - **One report shape (R11) with a fixed verdict.** A report, a review and a
   verdict start with `VERDICT`, `SUMMARY`, `EVIDENCE`, `FILE`, `OPEN`, `NEXT`
   and `DONE WHEN`. The values of `VERDICT` are: for a report `done`, `blocked`,
@@ -74,8 +79,11 @@ task files of the team workflow, and a command that checks them. The design is i
   member. `VERDICT: done` needs each condition met. The value of `VERDICT` must
   fit the counts of `FINDINGS`: `approve` needs P0, P1 and P2 at 0;
   `approve-with-nits` and `merge` need P0 and P1 at 0; `changes-requested` needs
-  P0 plus P1 of at least 1; `no merge` needs P0 plus P1 of at least 1, or a list
-  item that starts with `Not checked:`; `blocked` has no rule (T-12).
+  P0 plus P1 of at least 1; `no merge` needs P0 plus P1 of at least 1, or a
+  section `## Not checked` with at least one list item (T-17); `blocked` has no
+  rule (T-12). The kind of this problem is `verdict-fit`. A report with
+  `needs-decision` or `blocked` and `OPEN: none` has its own kind, `open-fit`
+  (T-20).
 - **A round file has the full header.** A round file
   (`brief-<member>-fix-<n>.md`) is written from the same template as the first
   brief, with every field filled in, and two fields that say which round it is
@@ -96,9 +104,12 @@ task files of the team workflow, and a command that checks them. The design is i
   standard checks. A check that searches (docs agree, same kind) gives the exact
   search command and its hits. For each change that a test covers, the report
   quotes the red run: the test command and its failing output before the fix. A
-  change of a prompt or a template that a golden test covers counts, and a change
-  of docs only has no red run (T-13). The rubric of the core reviewers ranks a
-  change that a test covers, without a red run, as P1. The parts that
+  change of a prompt or a template that a golden test covers counts. For a
+  change of a prompt or a template that no test covers, the developer first adds
+  or extends a test (golden or text) that fails without the change, so that each
+  change of behavior has a red run (T-19). A change of docs only has no red run
+  (T-13). The rubric of the core reviewers ranks a change of behavior without a
+  red run as P1. The parts that
   name this repository (its tools, its paths, its `make` targets, the lock
   step) stay in its project layer.
 - **Mechanical checks become commands.** The `DONE WHEN` table check is part of
