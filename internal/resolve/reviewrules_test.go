@@ -169,18 +169,26 @@ func TestReviewRulePairs(t *testing.T) {
 		},
 		{
 			"brief of a review", lead, "send a brief for such a review first",
-			reviewer, "Read your brief, `brief-<member>.md`",
+			reviewer, "Read your first brief, `brief-<member>.md`",
 		},
 		{
-			"brief of a fix", lead, "write a new brief",
-			developer, "Read your brief, `brief-<member>.md`",
+			"brief of a fix", lead, "write a new round file of the brief",
+			developer, "Read your first brief, `brief-<member>.md`",
+		},
+		{
+			"round file of a brief", lead, "as a new file `brief-<member>-fix-<n>.md`",
+			developer, "read each round file `brief-<member>-fix-<n>.md`",
+		},
+		{
+			"round file of a review", lead, "as a new file `brief-<member>-fix-<n>.md`",
+			reviewer, "read each round file `brief-<member>-fix-<n>.md`",
 		},
 		{
 			"commit of a developer", lead, "tell it to commit its work on `task/<task id>`",
 			developer, "Each brief for such a member says so",
 		},
 	}
-	compared := testutil.CountCases(t, 8)
+	compared := testutil.CountCases(t, 10)
 	for _, tt := range tests {
 		t.Run(tt.what, func(t *testing.T) {
 			t.Parallel()

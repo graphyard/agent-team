@@ -141,8 +141,10 @@ type memberState struct {
 // teams/. A nil environment, project or library set returns an error that
 // matches [ErrNilArgument]. A DataDir with a character that a tool rule
 // cannot hold returns a [*WorkRootCharError] that matches
-// [ErrWorkRootChar]. A messages key without a hub, or with a hub that is
-// not a member, returns a [*HubError] that matches [ErrHub]. When a member
+// [ErrWorkRootChar]. A member name that ends in "-fix-" and digits returns a
+// [*MemberNameError] that matches [ErrMemberName]. A messages key without a
+// hub, or with a hub that is not a member, returns a [*HubError] that
+// matches [ErrHub]. When a member
 // has recipients or a tool rule that holds the project root, a project root
 // with a "*", "?", "[", "]" or "\" returns a [*RootCharError] that matches
 // [ErrRootChar]. A work root at or below the project root, when a member has
@@ -225,6 +227,10 @@ func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, e
 		mergeMembers(members, removed, l)
 	}
 	err := checkTeam(t.Ref, doc, members)
+	if err != nil {
+		return nil, err
+	}
+	err = checkMemberNames(members)
 	if err != nil {
 		return nil, err
 	}

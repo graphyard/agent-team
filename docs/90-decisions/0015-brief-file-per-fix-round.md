@@ -1,6 +1,6 @@
 # ADR 0015: A brief file for each fix round
 
-- Status: Accepted; amended by [ADR 0031](0031-lesson-files-for-process-feedback.md) (the record of the trial `I-23`)
+- Status: Accepted; amended by [ADR 0031](0031-lesson-files-for-process-feedback.md) (the record of the trial `I-23`), [ADR 0036](0036-round-files-and-start-of-a-task.md) (the round file is in the core, and `validate` refuses a member name that clashes with it)
 - Date: 2026-12-13
 - Amends: [ADR 0012](0012-review-files-by-member.md) (the brief files)
 

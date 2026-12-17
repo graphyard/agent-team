@@ -422,6 +422,18 @@ machine: local                  # every member runs here in the first version
 any other map. A higher layer can change one member, add one, or remove
 one with `reviewer: null`. *(Builder-check call.)*
 
+An instance name cannot end in `-fix-` and digits, for example
+`developer-fix-1`. The first brief of a member is `brief-<member>.md`, and
+a later round is `brief-<member>-fix-<n>.md`
+([team workflow](30-team-workflow.md#5-the-work-folder)), so
+`brief-developer-fix-1.md` would name two files. `validate` and `build`
+return a `*MemberNameError` that matches `ErrMemberName` for the first such
+name of the merged team, by name order, after the layers and the `null`
+removals apply. The message is `member developer-fix-1: the name ends in
+"-fix-" and digits, so brief-developer-fix-1.md is also a round file of the
+form brief-<member>-fix-<n>.md`
+([ADR 0036](90-decisions/0036-round-files-and-start-of-a-task.md)).
+
 `messages` sets who can send a message to whom. Its rules, its merge and
 its errors are in
 [Messages between members](35-member-messages.md#6-the-team-setting).
@@ -1109,10 +1121,9 @@ its own `go test` run after the other tests. Tests that run at the same time
   The test counts the personas and members that it compared
   ([ADR 0012](90-decisions/0012-review-files-by-member.md),
   [ADR 0015](90-decisions/0015-brief-file-per-fix-round.md)).
-  Known limit: a member name can end in `-fix-` and digits, and `validate`
-  does not refuse it. Then `brief-developer-fix-1.md` can be a round file
-  of `developer` or the first brief of `developer-fix-1`. Do not give a
-  member such a name.
+  `validate` and `build` refuse a member name that ends in `-fix-` and
+  digits (section 7.4), so a round file name has one owner.
+  `TestTeamMemberNameRoundFile` tests the error.
 - Review rule tests: the prompt of each core member has the text of each
   review rule from its one home, once, and no other member has it. The
   prompt of the adversarial reviewer has the steps, the attack checklist,

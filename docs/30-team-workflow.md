@@ -219,6 +219,7 @@ Each task has a folder in the work root:
 ```text
 <work root>/<task id>/
   brief-<member>.md     # the lead: goal, acceptance criteria, limits, worktrees
+  brief-<member>-fix-<n>.md  # the lead: a later round of that brief, <n> from 1 for each member
   report-<member>.md    # the member: result, evidence, open questions
   review-<member>.md    # a reviewer: findings, verdict, the commits reviewed
   verdict-<n>-<member>.md  # the adversarial reviewer: one file for each merge verdict
@@ -235,6 +236,29 @@ Each task has a folder in the work root:
   same folder name get a suffix `-2`, `-3` in the order the lead adds them.
 - Each member works only in the task folder and in the worktrees that its
   brief names.
+- The first brief of a member is `brief-<member>.md`. Each later round for
+  that member (a fix round, a review round or a verdict) is a new file
+  `brief-<member>-fix-<n>.md`. `<n>` starts at 1 for each member and counts
+  the later rounds of all kinds, so a file name has one meaning. A round is
+  never a section added to a brief that exists, because a member can miss a
+  section that is added to a file that it already read. The round file names
+  the brief that it builds on, and its title names its kind of round: "Fix
+  round", "Review round" or "Verdict". A member reads its first brief and
+  then each round file in the order of `<n>`; where they differ, the newest
+  round wins. Each hand-off message names the full path of the file and the
+  start tip of the round, the output of `git rev-parse task/<task id>`, one
+  for each repository of the task. The `validate` and `build` commands
+  refuse a member name that ends in `-fix-` and digits, because
+  `brief-developer-fix-1.md` would be round 1 of `developer` and the first
+  brief of `developer-fix-1`
+  ([ADR 0036](90-decisions/0036-round-files-and-start-of-a-task.md), which
+  amends [ADR 0015](90-decisions/0015-brief-file-per-fix-round.md)).
+- Before the lead creates anything for a task, it looks in the work root for
+  a task folder with the same task ID. If one exists, it reads its `log.md`
+  first, does not create again what the log names, makes sure that each one
+  exists, writes what it found in `log.md` and continues from the last status
+  entry. A folder with no `log.md`, or a branch or a worktree of the task ID
+  with no folder, stops the lead: it asks the user.
 - A file that one member writes has its member name, so that two members on
   one persona do not share a file
   ([ADR 0012](90-decisions/0012-review-files-by-member.md)). The
@@ -254,8 +278,8 @@ provider-neutral.
 - where the work root is (`{{team.work_dir}}`) and the layout of a task
   folder;
 - where the main checkout of the home project is (`{{repo.path}}`);
-- to read its brief, and to write its report as `report-<member>.md` in the
-  same folder (a reviewer writes `review-<member>.md` instead, and the
+- to read its first brief and each round file, and to write its report as
+  `report-<member>.md` in the same folder (a reviewer writes `review-<member>.md` instead, and the
   adversarial reviewer `verdict-<n>-<member>.md`);
 - that rules 2 and 9 of the operating rules mean this task folder when they
   say "the task folder";
@@ -555,13 +579,15 @@ user says so.
   the `manual` mode, each other edit and each `Bash` command other than the
   read-only git commands asks the user. Its prompt gives the
   delegation workflow:
-  1. Create the task folder and the worktrees, and write a brief for each
-     member: the goal, the acceptance criteria, the limits and the
-     worktrees.
+  1. Look for a task folder with the same task ID, then create what the
+     task lacks: the task folder and the worktrees. Write a first brief for
+     each member: the goal, the acceptance criteria, the limits and the
+     worktrees. Write each later round as a round file (section 5).
   2. Give each brief to its member, for example `developer` or `reviewer`,
      as the generated section Hand-offs of the prompt says
-     ([Messages between members](35-member-messages.md#8-prompts)).
-  3. Check each report against its brief. Give a new brief until
+     ([Messages between members](35-member-messages.md#8-prompts)). Each
+     hand-off message names the full path of the file and the start tip.
+  3. Check each report against its brief. Write a new round file until
      no review has an open P0 or P1 finding. A defect that a review gives
      no rank counts as P1.
   4. Report to the user, and land the work only when the user asks. First

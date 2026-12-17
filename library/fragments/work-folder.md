@@ -7,6 +7,7 @@ The team shares one work folder outside each repository:
 ```text
 {{team.work_dir}}/<task id>/
   brief-<member>.md     # the lead: goal, acceptance criteria, limits, worktrees
+  brief-<member>-fix-<n>.md  # the lead: a later round of that brief, <n> from 1 for each member
   report-<member>.md    # the member: result, evidence, open questions
   review-<member>.md    # a reviewer: findings, verdict, the commits reviewed
   verdict-<n>-<member>.md  # the adversarial reviewer: one file for each merge verdict
@@ -21,8 +22,10 @@ for example `2026-12-11-login-timeout`.
 
 If you are not the lead, do these steps:
 
-1. Read your brief, `brief-<member>.md`, in the task folder. `<member>` is
-   your member name.
+1. Read your first brief, `brief-<member>.md`, in the task folder. Then
+   read each round file `brief-<member>-fix-<n>.md`, from the lowest `<n>`
+   to the highest. `<member>` is your member name. Where the files differ,
+   the newest round wins.
 2. Work only in the task folder and in the worktrees that your brief names.
 3. Write your report as `report-<member>.md` in the same task folder.
    A reviewer writes `review-<member>.md` instead of a report, and the

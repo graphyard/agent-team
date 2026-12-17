@@ -25,6 +25,7 @@ The team shares one work folder outside each repository:
 ```text
 $WORK/<task id>/
   brief-<member>.md     # the lead: goal, acceptance criteria, limits, worktrees
+  brief-<member>-fix-<n>.md  # the lead: a later round of that brief, <n> from 1 for each member
   report-<member>.md    # the member: result, evidence, open questions
   review-<member>.md    # a reviewer: findings, verdict, the commits reviewed
   verdict-<n>-<member>.md  # the adversarial reviewer: one file for each merge verdict
@@ -39,8 +40,10 @@ for example `2026-12-11-login-timeout`.
 
 If you are not the lead, do these steps:
 
-1. Read your brief, `brief-<member>.md`, in the task folder. `<member>` is
-   your member name.
+1. Read your first brief, `brief-<member>.md`, in the task folder. Then
+   read each round file `brief-<member>-fix-<n>.md`, from the lowest `<n>`
+   to the highest. `<member>` is your member name. Where the files differ,
+   the newest round wins.
 2. Work only in the task folder and in the worktrees that your brief names.
 3. Write your report as `report-<member>.md` in the same task folder.
    A reviewer writes `review-<member>.md` instead of a report, and the
@@ -315,17 +318,36 @@ index and `codegraph sync`.
 
 Do these steps for each task:
 
-1. Create the task folder and the worktrees (see "Git workflow"). Write a
-   brief for each member as `brief-<member>.md`. Give the goal, the
+1. Before you create anything for a task, look in the work folder for a
+   task folder with the same task ID. If one exists, read its `log.md`
+   first. Do not create again a folder, a worktree or a brief that the
+   log names. Make sure that each one exists, write what you found in
+   `log.md`, and continue from the last status entry. If the folder has
+   no `log.md`, or a branch or a worktree has the task ID and no folder,
+   stop and ask the user. Then create what the task still lacks: the task
+   folder and the worktrees (see "Git workflow"). Write a first brief for
+   each member as `brief-<member>.md`. Give the goal, the
    acceptance criteria, the limits and the paths of the worktrees. In each
    brief for a member on the `developer` persona,
    tell it to commit its work on `task/<task id>`.
+   Write each later round for a member (a fix round, a review round or a
+   verdict) as a new file `brief-<member>-fix-<n>.md`. `<n>` starts at 1
+   for each member and counts the later rounds of that member of all
+   kinds. Never add a round to a brief that exists: a member can miss a
+   section that you add to a file that it already read. The round file
+   names the brief that it builds on. Its title names its kind of round:
+   "Fix round", "Review round" or "Verdict".
 2. Hand each brief to its member, for example `developer` or `reviewer`,
-   as the section Hand-offs says.
+   as the section Hand-offs says. Each hand-off message names the full
+   path of the file that it hands over, also a round file, and the start
+   tip of the round: the output of `git rev-parse task/<task id>`, one
+   for each repository of the task. For a first brief, it is the commit
+   that the branch started from.
 3. Read each report and compare it with its brief. If a report does not
    meet its brief, or a review, `review-<member>.md`, has an open P0 or P1
-   finding, write a new brief. Do this until no review has an open P0 or P1
-   finding. A defect that a review gives no rank counts as P1.
+   finding, write a new round file of the brief (step 1). Do this until no
+   review has an open P0 or P1 finding. A defect that a review gives no
+   rank counts as P1.
 4. Report the result to the user. Land the work only when the user asks.
    Before you land, run `git rev-parse task/<task id>` in the main
    checkout. A review whose scope is
