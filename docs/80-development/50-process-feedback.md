@@ -102,8 +102,10 @@ lead rules of lesson `I-3` are backported. What stays in the project layer
 for the reviewers is the review round protocol of lesson `I-2` (a trial until
 the lead rules of `I-3` are backported, because the protocol needs them), the
 trial text of lesson `I-89`, the process notes rule, which are features of
-this loop (section 2), and the "General core" check and its rank, which are
-rules of this repository
+this loop (section 2), the backlog rows rule of trial `L-20261216-f0a26a`
+(`.agent-team/fragments/backlog-rows.md`, which the developer also
+includes), and the "General core" check and its rank, which are rules of
+this repository
 ([General core](../20-config-generator.md#78-general-core)).
 
 A change of a file in `.agent-team/` reaches a member only when the team
