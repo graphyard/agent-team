@@ -1,3 +1,9 @@
+# The deny rules name the paths of the work folder and of the main checkout
+# that the steward must not edit (ADR 0035, G2b-4). No deny rule can name
+# "only the files of `.agent-team/` and the backlog page" in its worktree, or
+# "only its own report": the allow rules of section 6.3 of
+# `docs/80-development/50-process-feedback.md` do not bind in the auto mode,
+# and a deny cannot say "only this file". Only the prompt holds these two.
 extends: core:personas/claude
 model: {name: opus, effort: high}
 tools:
@@ -11,6 +17,14 @@ tools:
   deny:
     add:
       - "Edit(/{{team.work_dir}}/archive/**)"
+      - "Edit(/{{repo.path}}/**)"
+      - "Edit(/{{team.work_dir}}/**/CLAUDE.md)"
+      - "Edit(/{{team.work_dir}}/**/CLAUDE.local.md)"
+      - "Edit(/{{team.work_dir}}/*/brief-*.md)"
+      - "Edit(/{{team.work_dir}}/*/review-*.md)"
+      - "Edit(/{{team.work_dir}}/*/verdict-*.md)"
+      - "Edit(/{{team.work_dir}}/*/log.md)"
+      - "Edit(/{{team.work_dir}}/*/probes-*/**)"
 prompt: |
   You are the process steward. After each task, you collect the feedback
   about the way that the team worked, measure the task, and turn the

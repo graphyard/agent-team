@@ -192,6 +192,11 @@ Checked live on 2026-12-13 with Claude Code 2.1.346 and git 2.53.0, with
 - An `Edit(//<absolute path>)` deny rule refuses exactly the named file or
   folder also when the path has parentheses or braces, such as
   `proj (old)` or `proj {a,b}`.
+- Deny rules with a glob (`*` for the task folder, `**` below it) refused
+  `Write` of a new file and `Read` of a file in the `auto` mode (Claude Code
+  2.1.351, `claude -p --permission-mode auto`, 2026-12-16). The probe, its
+  cases that only the model refused, and what it did not check are in
+  [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md).
 - A comma inside `Edit(...)` stays part of one rule, in `settings.json`
   and in `--disallowed-tools`, also with parentheses in the path.
   `--allowed-tools` was not checked

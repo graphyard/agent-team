@@ -1,12 +1,9 @@
-# The project patch of core:personas/claude: the Claude Code settings and
-# rules of this repository for each member (owner decision O1 of
-# 2026-12-15): the auto permission mode, two deny rules and the rules for
-# commit messages.
+# The project patch of core:personas/claude: the rules of this repository for
+# each member (owner decision O1 of 2026-12-15): two deny rules and the rules
+# for commit messages. The auto permission mode (owner decision of
+# 2026-12-13) is the default of the core persona now (ADR 0035), so this
+# patch does not set it.
 patches: core:personas/claude
-# Each member of the team of this project runs in the auto permission mode
-# (owner decision of 2026-12-13). Auto mode enforces the deny rules of each
-# persona, not its allow rules.
-permission_mode: auto
 # Trial `I-95` (owner, 2026-12-15): only the developer runs
 # `/simplify`. Auto mode enforces deny rules, so the deny is the mechanism.
 # Trial `I-82` (owner, 2026-12-15): no member runs `go clean`.

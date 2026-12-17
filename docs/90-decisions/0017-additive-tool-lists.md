@@ -1,6 +1,6 @@
 # ADR 0017: Add and remove entries of a persona tool list
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0035](0035-auto-mode-and-named-deny-rules.md) (the deny lists of the core `lead` and `reviewer`)
 - Date: 2026-12-14
 - Amends: [ADR 0008](0008-provider-neutral-base-persona.md) (the tool lists
   of the core personas), [ADR 0010](0010-team-workflow.md) (the deny lists

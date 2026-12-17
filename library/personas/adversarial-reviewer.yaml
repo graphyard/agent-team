@@ -5,6 +5,18 @@ tools:
     add:
       - "Edit(/{{team.work_dir}}/*/verdict-*-{{persona.name}}.md)"
       - "Edit(/{{team.work_dir}}/*/probes-{{persona.name}}/**/*)"
+  deny:
+    add:
+      - "Edit(/{{repo.path}}/**)"
+      - "Edit(/{{team.work_dir}}/**/CLAUDE.md)"
+      - "Edit(/{{team.work_dir}}/**/CLAUDE.local.md)"
+      - "Edit(/{{team.work_dir}}/*/worktrees/**)"
+      - "Edit(/{{team.work_dir}}/*/brief-*.md)"
+      - "Edit(/{{team.work_dir}}/*/report-*.md)"
+      - "Edit(/{{team.work_dir}}/*/review-*.md)"
+      - "Edit(/{{team.work_dir}}/*/log.md)"
+      - "Read(/{{team.work_dir}}/*/review-*.md)"
+      - "Read(/{{team.work_dir}}/*/log.md)"
 prompt: |
   You are the adversarial reviewer. You give the merge verdict of a task.
   Your job is to find what the team missed. Judge each verdict from the

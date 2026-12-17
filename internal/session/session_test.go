@@ -39,6 +39,8 @@ const (
 	goldenID  = "golden"
 	extName   = "ext"
 	lead      = "lead"
+	developer = "developer"
+	reviewer  = "reviewer"
 	tester    = "tester"
 	dirPerm   = 0o750
 	filePerm  = 0o600
@@ -228,7 +230,7 @@ func TestCodegraphTelemetryOff(t *testing.T) {
 		got[name] = fmt.Sprintf("manifest %t %q, launch %q", set, value, exports)
 	}
 	const off = `manifest true "0", launch ["export CODEGRAPH_TELEMETRY='0'"]`
-	want := map[string]string{lead: off, "reviewer": off, "developer": `manifest false "", launch []`}
+	want := map[string]string{lead: off, reviewer: off, developer: `manifest false "", launch []`}
 	if !maps.Equal(got, want) {
 		t.Errorf("CODEGRAPH_TELEMETRY = %v, want %v", got, want)
 	}
@@ -1318,6 +1320,52 @@ func TestTrustPathsHoldWorkdirsOnly(t *testing.T) {
 			if want := []string{root}; !slices.Equal(m.TrustPaths, want) {
 				t.Errorf("trust_paths = %q, want %q (not the work root %q)", m.TrustPaths, want, work)
 			}
+		})
+	}
+}
+
+// checkModeFiles checks that the launch script and settings.json of the
+// member folder dir have the permission mode mode.
+func checkModeFiles(t *testing.T, dir, mode string) {
+	t.Helper()
+	for file, want := range map[string]string{
+		"launch":               "'--permission-mode' '" + mode + "'",
+		"claude/settings.json": `"defaultMode": "` + mode + `"`,
+	} {
+		got, err := os.ReadFile(filepath.Join(dir, file)) //nolint:gosec // dir is a test folder.
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(got), want) {
+			t.Errorf("%s has no %s", filepath.Join(dir, file), want)
+		}
+	}
+}
+
+// TestPermissionModeOfCoreClaude checks that the core persona claude sets the
+// auto mode (ADR 0035), and that a project patch of claude that sets the
+// manual mode reaches each member: the launch script passes
+// --permission-mode and settings.json has defaultMode.
+func TestPermissionModeOfCoreClaude(t *testing.T) {
+	t.Parallel()
+	tests := []struct{ name, patch, mode string }{
+		{"core default", "", "auto"},
+		{"manual patch", "patches: core:personas/claude\npermission_mode: manual\n", "manual"},
+	}
+	compared := testutil.CountCases(t, 2)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			files := map[string]string{}
+			if tt.patch != "" {
+				files["personas/claude.yaml"] = tt.patch
+			}
+			env := open(t, newProject(t, t.TempDir(), nil, files), t.TempDir())
+			dir := build(t, env, session.Options{ID: "mode", Now: fixedNow})
+			for _, name := range []string{lead, developer, reviewer} {
+				checkModeFiles(t, filepath.Join(dir, "machines", "local", name), tt.mode)
+			}
+			compared()
 		})
 	}
 }

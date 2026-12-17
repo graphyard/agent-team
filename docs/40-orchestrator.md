@@ -686,7 +686,9 @@ its own review and merge, before S2a1: G1 to G4.
 4. G1, the general operating rules and git workflow
    ([ADR 0033](90-decisions/0033-operating-and-git-rules-in-core.md)).
 5. G2, the Claude persona and the auto permission mode, in the two tasks G2a
-   and G2b (owner decision of 2026-12-16).
+   and G2b (owner decision of 2026-12-16; done:
+   [ADR 0034](90-decisions/0034-claude-code-rules-in-the-claude-persona.md)
+   and [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md)).
 6. G3, the names of the task files (owner decision of 2026-12-16).
 7. The templates task (R10, R11, R32), which also takes the developer
    definition of done (`I-4`).
@@ -714,10 +716,11 @@ words (`I-86`)
 moved file writes with the Write or Edit tool (`I-77`) and the Claude Code
 sentences of the git workflow
 ([ADR 0034](90-decisions/0034-claude-code-rules-in-the-claude-persona.md)).
-G2b moves the core persona `claude` to the auto permission mode, with the
-core deny rules as the boundary, in an ADR that checks that each boundary
-that matters is a deny rule (owner decisions of 2026-12-15). The deny rules
-for `go clean` (`I-82`) and `/simplify` (`I-95`) stay in this repository.
+G2b moved the core persona `claude` to the auto permission mode, with the
+core deny rules as a guard for each boundary that a pattern can name
+([ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md)). The deny
+rules for `go clean` (`I-82`) and `/simplify` (`I-95`) stay in this
+repository.
 
 ### 7.1 Before S2
 
