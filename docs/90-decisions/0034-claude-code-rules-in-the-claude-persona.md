@@ -20,15 +20,20 @@ skill:
 - **Claude Code behavior.** A plain `cd` to a folder outside the working
   folders resets the shell to the start folder, and a plain `cd` to a folder
   inside them moves the shell. The read-only git commands run without a
-  question only in their plain form, in the current folder. Git with `-C`,
-  and a command that joins `cd` and git with `&&`, ask the user, and so each
-  git command of the lead in another repository asks the user. The git
-  workflow keeps the rules that follow from these facts.
+  question only in their plain form, in the current folder. These words
+  replace "only in this form", because the words that "this form" points at
+  stay in the git workflow (owner decision). Git with `-C`, and a command
+  that joins `cd` and git with `&&`, ask the user. The git workflow keeps the
+  rules that follow from these facts. Its sentence that
+  each git command of the lead in another repository asks the user is
+  dropped, because the `-C` sentence covers that case (owner decision).
 - **File writes** (lesson `I-77` of this repository). A member writes a file
   with the `Write` or `Edit` tool, not with a heredoc or `sed -i` in a Bash
   command. A change in many places runs from a script that the member wrote
   with `Write`. The text is in the persona itself, with no new fragment. It
-  is a prompt rule only: this decision adds no guard.
+  is a prompt rule only: this decision adds no guard. The text was cleaned
+  when it moved: it states the scratch copy rule once, and it names the
+  output file of each member, not only a report (owner decision).
 
 `base` no longer holds these sentences. This ends an exception to
 [ADR 0008](0008-provider-neutral-base-persona.md): `base` holds only what

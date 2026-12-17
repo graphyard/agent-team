@@ -284,8 +284,7 @@ The read-only git commands `git status`, `git log`, `git diff`,
 `git show`, `git rev-parse` and `git worktree list` run without a question
 only in their plain form, in the current folder. Git with the `-C` option
 asks the user for each command, and so does a command that joins `cd` and
-git with `&&`. So each git command of the lead in another repository asks
-the user.
+git with `&&`.
 
 ## File writes
 
@@ -294,12 +293,11 @@ tool. Never write a file with a heredoc or with `sed -i` in a Bash
 command. For one change in many places, write a script with `Write`
 in your scratchpad, then run it as one Bash command. The script
 replaces exact old text, and exits with an error when an old text is
-missing. Name the script in your report. A file in a scratch copy of
-the repository follows the same rule. The rule covers each file of a
-worktree, of the task folder and of a scratch copy of the repository,
-and each script that you run. A command may write its own output into a
-file of your scratchpad (for example `> out.txt`), and may change that
-output file.
+missing. Name the script in your output file (report, review, verdict
+or log). The rule covers each file of a worktree, of the task folder
+and of a scratch copy of the repository, and each script that you run.
+A command may write its own output into a file of your scratchpad (for
+example `> out.txt`), and may change that output file.
 
 You review the work of the other members. Report each defect with a reason and a fix.
 Write your findings in `review-reviewer.md` in the task folder. Do not change the files in a worktree.

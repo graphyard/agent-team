@@ -19,13 +19,11 @@ func claudeSentences() []string {
 		"run without a question only in their plain form, in the current folder.",
 		"Git with the `-C` option asks the user for each command",
 		"a command that joins `cd` and git with `&&`",
-		"each git command of the lead in another repository asks the user.",
 		"Write a file with the `Write` or `Edit` tool.",
 		"Never write a file with a heredoc or with `sed -i` in a Bash command.",
 		"write a script with `Write` in your scratchpad, then run it as one Bash command.",
 		"The script replaces exact old text, and exits with an error when an old text is missing.",
-		"Name the script in your report.",
-		"A file in a scratch copy of the repository follows the same rule.",
+		"Name the script in your output file (report, review, verdict or log).",
 		"The rule covers each file of a worktree, of the task folder and of a scratch copy of the repository, " +
 			"and each script that you run.",
 		"A command may write its own output into a file of your scratchpad (for example `> out.txt`), " +
@@ -45,7 +43,7 @@ func TestBaseHasNoClaudeRule(t *testing.T) {
 	// The last two are the wording of the git workflow before the sentences
 	// moved.
 	banned := append(claudeSentences(), "run without a question", "Each such command asks the user.")
-	compared := testutil.CountCases(t, 16)
+	compared := testutil.CountCases(t, 14)
 	for _, text := range banned {
 		t.Run(text, func(t *testing.T) {
 			t.Parallel()
@@ -76,12 +74,16 @@ func TestGeneralRulesReachEachMember(t *testing.T) {
 		"## Claude Code behavior":                            1,
 		"## File writes":                                     1,
 		"Use the `plain-english:simple-english` skill":       1,
+		// Text of claude that was dropped or replaced (ADR 0034).
+		"each git command of the lead in another repository":               0,
+		"Name the script in your report.":                                  0,
+		"A file in a scratch copy of the repository follows the same rule": 0,
 	}
 	for _, text := range claudeSentences() {
 		rules[text] = 1
 	}
-	if len(rules) != 24 {
-		t.Fatalf("the test checks %d rules, want 24", len(rules))
+	if len(rules) != 25 {
+		t.Fatalf("the test checks %d rules, want 25", len(rules))
 	}
 	compared := testutil.CountCases(t, 4)
 	for _, name := range []string{lead, developer, reviewer, adversarial} {
