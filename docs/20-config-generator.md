@@ -685,7 +685,11 @@ keep the core general:
   that the core library ships (YAML, Markdown and the patch of
   TokenEconomizer) and fails when one holds a term of its deny list: the
   paths, tools and conventions of this repository, also the conventions that
-  a core rule may give only as an example ("the ADRs"). An entry of the allow
+  a core rule may give only as an example ("the ADRs"), and the trial
+  mechanism of this repository: the words "trial" and "lesson", a lesson
+  ID, and a `.agent-team/` path
+  ([process feedback, backports](80-development/50-process-feedback.md#82-backports),
+  item 9). An entry of the allow
   list (file, term and reason) lets one file hold one term. The test fails
   for an entry that matches nothing and for an entry with no reason.
   `TestGeneratedTextIsGeneral` scans the text that the Go code writes with

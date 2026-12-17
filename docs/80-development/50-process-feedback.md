@@ -512,6 +512,18 @@ The steward sets the destination of each proposal:
    notes show whether the core version works.
 8. The steward sets the lesson to `backported`, and names the commit in
    `Home`.
+9. The trial mechanism never moves to the core (owner direction of
+   2026-12-17). It stays in this repository: trial rules in the patches of
+   `.agent-team/`, the lesson files and their status, `Home` and counted
+   runs, lesson IDs (`I-<n>`, `L-<yyyymmdd>-<hex>`) in the text of a rule,
+   trial limits, and the improve step of the steward with its counting. A
+   backport moves only the decided content of a rule into the core, written
+   with no trial word, no lesson word or ID, and no `.agent-team/` path. An
+   ADR or a backlog row of this repository may cite the source lessons;
+   the text of `library/` may not. The deny list of
+   `TestCoreLibraryIsGeneral` has a term for each of these words. The
+   steward, the lead (in each backport brief and review) and each member
+   that changes `library/` follow this item.
 
 A worked split, from the second dogfood run. The project text of the review
 rules said "the ADRs", "the status line, the index and the package map",
