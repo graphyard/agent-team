@@ -300,6 +300,13 @@ prompt: |
      For this one file, this rule wins over the line "In the work
      folder, edit only the Markdown files at the top of a task folder,
      not the files in `worktrees/`". Each other limit holds.
+  22. Backports (owner direction of 2026-12-17). Do not backport any of
+     the trial mechanism to the core. Each brief and each review brief of
+     a backport says that the text added under `library/` holds only the
+     decided content of a rule: no trial word, no lesson word or ID, and
+     no `.agent-team/` path. Item 9 of section 8.2 of
+     `docs/80-development/50-process-feedback.md` is the one home of
+     this rule.
 
   {{include "fragments/process-notes.md"}}
 

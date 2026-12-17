@@ -38,7 +38,7 @@ type allowEntry struct {
 // Names that the cases repeat.
 const (
 	// wantTerms is the number of terms of the deny list.
-	wantTerms   = 18
+	wantTerms   = 19
 	extMarkdown = ".md"
 	docFile     = "a.md"
 	runNilAway  = "Run NilAway."
@@ -68,6 +68,7 @@ func generalDeny() []denyTerm {
 		// The project layer and its trials are not in the core.
 		{`\btrial\b`, "a trial rule"},
 		{`\.agent-team/`, "see .agent-team/personas"},
+		{`\blessons?\b`, "a lesson"},
 		// Conventions of this repository that a core rule may give only as an
 		// example: "design records (for example ADRs)".
 		{patGoLib, "the Go standard library"},
@@ -203,8 +204,9 @@ func TestGeneralDenyTerms(t *testing.T) {
 	}
 	// A text that looks like a term and is general.
 	general := fstest.MapFS{
-		docFile: {Data: []byte("the I-O of AI-3, I-x and a trialing run; read the docs/ folder or docs/readme.md")},
-		"b.md":  {Data: []byte("an internal and external check; make a check; the tools; .coverage and agent-team")},
+		docFile: {Data: []byte("the I-O of AI-3, I-x, a trialing run and the lessening of a load; " +
+			"read the docs/ folder or docs/readme.md")},
+		"b.md": {Data: []byte("an internal and external check; make a check; the tools; .coverage and agent-team")},
 		"c.md": {Data: []byte("design records (for example ADRs); the code of a library that the change calls; " +
 			"a package of the code; no design record; the adrenaline; the status of the line; the status lines; " +
 			"run make test, make lint and make fmt; the scripts folder; a scripts/ folder; a script of the project")},
@@ -340,10 +342,35 @@ func generalCases() []generalCase {
 	}
 }
 
+// lessonCases returns the cases of TestScanGeneral for the trial mechanism
+// of this repository: a lesson ID of each form, and the word lesson.
+func lessonCases() []generalCase {
+	return []generalCase{
+		{
+			name:      "a lesson ID in an old form",
+			files:     map[string]string{fragA: "Rule " + oldID + " says so."},
+			wantFiles: 1,
+			problems:  []string{`fragments/a.md names "I-1" (term ` + lessonRef.String() + `)`},
+		},
+		{
+			name:      "a lesson ID in the new form",
+			files:     map[string]string{fragA: "Rule " + newID + " says so."},
+			wantFiles: 1,
+			problems:  []string{`fragments/a.md names "` + newID + `" (term ` + lessonRef.String() + `)`},
+		},
+		{
+			name:      "the word lesson",
+			files:     map[string]string{fragA: "Each Lesson has a file."},
+			wantFiles: 1,
+			problems:  []string{`fragments/a.md names "Lesson" (term \blessons?\b)`},
+		},
+	}
+}
+
 func TestScanGeneral(t *testing.T) {
 	t.Parallel()
-	cases := generalCases()
-	compared := testutil.CountCases(t, 11)
+	cases := slices.Concat(generalCases(), lessonCases())
+	compared := testutil.CountCases(t, 14)
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
