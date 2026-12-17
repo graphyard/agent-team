@@ -129,6 +129,10 @@ the project.
    "$(jq -r '.mcpServers.codegraph.command' "$dir/machines/local/lead/claude/mcp.json")" init
    ```
 
+   Add `.codegraph/` to the `.gitignore` of the project, because Git shows the
+   folder as untracked without it, and a worktree with a copy of the index is
+   then not clean.
+
 3. Define a shell function that runs `hc` against a private core and the
    herdr config of the session. Use a new `HC_SESSION` value for each team
    that runs at the same time:
