@@ -641,7 +641,7 @@ func TestTeamWorkRootInRoot(t *testing.T) {
 				t.Fatalf("err = %#v, want a WorkRootInRootError for developer and %s", err, rule)
 			}
 			want := fmt.Sprintf("work root %s is inside project root %s, and rule %s of member developer "+
-				"holds the project root, so it denies the work folder", workRoot, f.root, rule)
+				"holds the project root", workRoot, f.root, rule)
 			if err.Error() != want {
 				t.Errorf("err = %q, want %q", err, want)
 			}
@@ -659,8 +659,10 @@ func TestWorkRootInRootErrorNil(t *testing.T) {
 		want string
 	}{
 		{caseNil, nil, "work root inside the project root"},
-		{caseZero, &resolve.WorkRootInRootError{}, "work root  is inside project root , and rule  of member  " +
-			"holds the project root, so it denies the work folder"},
+		{
+			caseZero, &resolve.WorkRootInRootError{},
+			"work root  is inside project root , and rule  of member  holds the project root",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

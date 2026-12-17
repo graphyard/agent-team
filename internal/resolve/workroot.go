@@ -131,9 +131,10 @@ var ErrWorkRootInRoot = errors.New("work root inside the project root")
 
 // WorkRootInRootError is the error when the work root WorkRoot is at or below
 // the project root Root and the tool rule Rule of the member Member holds
-// Root. A rule such as the main checkout deny of the developer then also
-// names the files of the work folder, and the member cannot write its own
-// files. It matches [ErrWorkRootInRoot]. The zero value has no names. A
+// Root. Such a rule can name the files of the work folder: the main checkout
+// deny of the developer does, and the member then cannot write its own files.
+// The check does not read the rule, so it also fires for an allow rule. It
+// matches [ErrWorkRootInRoot]. The zero value has no names. A
 // *WorkRootInRootError is safe for concurrent reads.
 type WorkRootInRootError struct {
 	// WorkRoot is the work root of the team.
@@ -147,14 +148,14 @@ type WorkRootInRootError struct {
 }
 
 // Error returns "work root <work root> is inside project root <root>, and
-// rule <rule> of member <member> holds the project root, so it denies the
-// work folder". A nil e returns the text of [ErrWorkRootInRoot].
+// rule <rule> of member <member> holds the project root". A nil e returns the
+// text of [ErrWorkRootInRoot].
 func (e *WorkRootInRootError) Error() string {
 	if e == nil {
 		return ErrWorkRootInRoot.Error()
 	}
-	return fmt.Sprintf("work root %s is inside project root %s, and rule %s of member %s holds the project root, "+
-		"so it denies the work folder", e.WorkRoot, e.Root, e.Rule, e.Member)
+	return fmt.Sprintf("work root %s is inside project root %s, and rule %s of member %s holds the project root",
+		e.WorkRoot, e.Root, e.Rule, e.Member)
 }
 
 // Unwrap returns [ErrWorkRootInRoot].

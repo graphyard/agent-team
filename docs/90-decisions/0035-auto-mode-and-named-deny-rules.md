@@ -95,10 +95,12 @@ G2-2, G2b-1 to G2b-5).
   `\` changes the meaning of the glob, and no deny would name the main
   checkout. The build then fails with `ErrRootChar` when a member has a tool
   rule that holds the root, and not only when it has recipients
-  ([ADR 0014](0014-member-messages.md)). The same rule also names each file of
+  ([ADR 0014](0014-member-messages.md)). The same rule can name each file of
   a work root at or below the project root, and the member could not write its
   own files. The build then fails with `ErrWorkRootInRoot` when a member has
-  such a rule that holds the root outside the work root. The default data
+  such a rule that holds the root outside the work root. The check does not
+  read the rule, so it also fails for an allow rule, and the message says only
+  that the rule holds the project root (owner decision G2b-45). The default data
   folder is below the project root when the project is the home folder.
 - **No main checkout deny in `lead`, for now (owner decision G2b-31).** The
   lead copies the `.codegraph/` index from the main checkout into each new
