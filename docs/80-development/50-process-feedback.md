@@ -134,7 +134,7 @@ splits each part by generality, as section 8.2 asks. The file stays as a patch o
 | "If you cannot do a check, write not done with the reason" | Core | General |
 | The includes of the General core check, the task file kinds, the backlog rows and the process notes, and the sentence about the output file for process notes | Project | Features of this loop |
 | New: the `DONE WHEN` rows first, then the checks (S10a) | Core | Part of the report shape |
-| New: check 10, the red run of each code change (T-4) | Core | General test-driven rule |
+| New: check 10, the red run of each change that a test covers (T-4, T-13) | Core | General test-driven rule |
 | New: the exact search command and its hits for checks 5 and 6 (S10b) | Core | General |
 
 The order of the checks stays, so that a lesson or a report that says "check 6"
@@ -410,11 +410,13 @@ form of a round file is in step 1 of the core lead (`library/personas/lead.yaml`
 
 | Task file | Written by | Round | Process notes | Counts in |
 |---|---|---|---|---|
+| `task-brief.md` | lead | none; written once for each task from the template `task-brief` ([team workflow, section 5.1](../30-team-workflow.md#51-the-task-file-templates)) | none | none |
 | `brief-<member>.md` | lead | the first brief of a member | none | "Fix briefs": each fix section in it, for a run before round files existed (lesson `I-23`) |
 | `brief-<member>-fix-<n>.md` | lead | a later round of the member. Its title names the kind: "Fix round", "Review round" or "Verdict" | none | "Fix briefs", only when its title is "Fix round". A round file of a review or a verdict counts in no measure: its round counts through its review section or its verdict file |
 | `report-<member>.md` | developer, process steward | one report; a later round adds a section | `## Process notes` | none |
 | `review-<member>.md` | reviewer | one section for each review round | `### Process notes` at the end of each round | "Review rounds": one for each round section |
 | `verdict-<n>-<member>.md` | adversarial reviewer | one file for each verdict | `## Process notes`, after the section Verdict | "Verdicts": one for each file |
+| `status.md` | lead | none; rewritten after each hand-off | none | none |
 | `log.md` | lead | none | `## Process notes` | owner questions, exceptions to the limits, time |
 | `findings.md` | lead | none | none | P0 and P1 findings |
 | `probes-<member>/` | adversarial reviewer | none | none | none |

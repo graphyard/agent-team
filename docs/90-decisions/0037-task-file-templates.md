@@ -5,16 +5,16 @@
 - Amends: [ADR 0007](0007-core-developer-persona.md) (the core developer
   prompt gets a definition of done), [ADR 0010](0010-team-workflow.md) (the
   work folder, the steps of the lead), [ADR 0018](0018-review-rules-in-core.md)
-  (the review rubric asks for the red run of a code change)
+  (the review rubric asks for the red run of a change that a test covers)
 
 The old ADRs get their status note when this ADR becomes Accepted, in the same
 commit (`.claude/rules/docs.md`, section ADRs).
 
 ## Decision
 
-The owner decided (decisions T-1 to T-8 and S10 of the templates task) that the
-core library gets templates for the task files of
-the team workflow, and a command that checks them. The design is in the
+The owner decided (decisions T-1 to T-8 and S10 of the templates task, and the
+answers T-9 to T-14 of 2026-12-17) that the core library gets templates for the
+task files of the team workflow, and a command that checks them. The design is in the
 [team workflow](../30-team-workflow.md#51-the-task-file-templates) and in the
 [configuration generator design](../20-config-generator.md).
 
@@ -24,7 +24,9 @@ the team workflow, and a command that checks them. The design is in the
   file of the same name in its own `templates/` folder. A replacement must keep
   each field line of the core template of that name, in the same order
   (`validate` and `build` fail with a `*TemplateFieldsError` that matches
-  `ErrTemplateFields`). A library can also add a template with a new name.
+  `ErrTemplateFields`). A library can also add a template with a new name. The
+  lookup is the lookup of capabilities: the project first, then the extension
+  libraries in `project.yaml` order, then the core; the first match wins (T-9).
 - **A variable `{{team.templates_dir}}`.** The build copies the templates that
   win into the session folder, `machines/<machine>/templates/<name>.md`, and
   lists them in `manifest.json`. The variable is the absolute path of that
@@ -37,6 +39,7 @@ the team workflow, and a command that checks them. The design is in the
 
   | Template | Task file | Written by |
   |---|---|---|
+  | `task-brief` | `task-brief.md`, the ask of the user, once for each task (T-14) | lead |
   | `change-brief` | `brief-<member>.md` and its round files, for a member that changes files | lead |
   | `review-brief` | the same, for a member that writes a review | lead |
   | `verdict-brief` | the same, for a member that writes a merge verdict | lead |
@@ -51,8 +54,16 @@ the team workflow, and a command that checks them. The design is in the
   GOAL`, `SCOPE`, `OUT OF SCOPE`, `TASK DONE WHEN`, `DONE WHEN`, `MAY NOT READ`,
   `FILE TO WRITE` and `HOW TO REPORT`. `DONE WHEN` is a list of conditions with
   IDs `D1`, `D2`, ...; each has a kind (`command`, `file` or `commit`), so that
-  it can be observed. It adds to the gates of the lead and never replaces them.
-  The change brief has the field `DEPENDENTS`, which must not be empty.
+  it can be observed, and names the `TASK DONE WHEN` items that it serves (`serves
+  T1, T2` or `serves gates`). It
+  adds to the gates of the lead and never replaces them. The change brief has
+  the field `DEPENDENTS`. A bare `none` is refused there: the value reads `none:
+  <reason>` (T-11).
+- **A task brief (R6, R9).** The lead writes `task-brief.md` once for each task,
+  from the template `task-brief`, with the parts of R6: `GOAL`, `CONTEXT`,
+  `PERSONAS`, `CONSTRAINTS`, `STOP AT`, `DONE WHEN` and `REPORT`. The items of
+  its `DONE WHEN` have the IDs `T1`, `T2`, ..., and `task check` checks the file
+  (T-14).
 - **One report shape (R11) with a fixed verdict.** A report, a review and a
   verdict start with `VERDICT`, `SUMMARY`, `EVIDENCE`, `FILE`, `OPEN`, `NEXT`
   and `DONE WHEN`. The values of `VERDICT` are: for a report `done`, `blocked`,
@@ -60,26 +71,34 @@ the team workflow, and a command that checks them. The design is in the
   `changes-requested` or `blocked`, with `FINDINGS` as counts of P0, P1 and P2;
   for a verdict `merge` or `no merge`. The `DONE WHEN` of a report gives `met`
   or `not met` with evidence for each condition ID of the newest brief of the
-  member. `VERDICT: done` needs each condition met.
+  member. `VERDICT: done` needs each condition met. The value of `VERDICT` must
+  fit the counts of `FINDINGS`: `approve` needs P0, P1 and P2 at 0;
+  `approve-with-nits` and `merge` need P0 and P1 at 0; `changes-requested` needs
+  P0 plus P1 of at least 1; `no merge` needs P0 plus P1 of at least 1, or a list
+  item that starts with `Not checked:`; `blocked` has no rule (T-12).
 - **A round file has the full header.** A round file
   (`brief-<member>-fix-<n>.md`) is written from the same template as the first
   brief, with every field filled in, and two fields that say which round it is
   and which file it builds on. The newest round is complete in itself.
 - **A command `agent-team task check <task folder> [<file>...]`.** It checks
-  the brief, report, review and verdict files of a task folder against the
-  templates in effect for the project: the file names (R12), the field lines,
-  the values that have a fixed set, the IDs of `DONE WHEN`, and the rounds. It
-  prints each problem and exits 1 when it finds one or when it checked no file.
-  The lead runs it before each hand-off. The orchestrator design names a
-  command `task check` too (section 5.2); the decision on the one name is open
-  (question Q2 of the plan).
+  the task brief and the brief, report, review and verdict files of a task
+  folder against the templates in effect for the project: the file names (R12),
+  the field lines, the values that have a fixed set, the IDs of `DONE WHEN`, and
+  the rounds. It prints each problem and exits 1 when it finds one or when it
+  checked no file. The lead runs it before each hand-off. The orchestrator design
+  names a command `task check` too (section 5.2). It is one command with two
+  groups of checks: this task builds the checks of the templates on
+  `<task folder>`, and the orchestrator task adds the form with a session and a
+  task ID and its gate checks, and updates section 5.2 (T-10).
 - **The developer definition of done moves into the core.** A fragment
   `fragments/definition-of-done.md`, included by the core `developer`, asks for
   a table in the report: first the `DONE WHEN` items of the brief, then the
   standard checks. A check that searches (docs agree, same kind) gives the exact
-  search command and its hits. For each code change the report quotes the red
-  run: the test command and its failing output before the fix. The rubric of the
-  core reviewers ranks a code change without a red run as P1. The parts that
+  search command and its hits. For each change that a test covers, the report
+  quotes the red run: the test command and its failing output before the fix. A
+  change of a prompt or a template that a golden test covers counts, and a change
+  of docs only has no red run (T-13). The rubric of the core reviewers ranks a
+  change that a test covers, without a red run, as P1. The parts that
   name this repository (its tools, its paths, its `make` targets, the lock
   step) stay in its project layer.
 - **Mechanical checks become commands.** The `DONE WHEN` table check is part of

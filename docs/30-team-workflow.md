@@ -223,6 +223,7 @@ Each task has a folder in the work root:
 
 ```text
 <work root>/<task id>/
+  task-brief.md         # the lead: the ask of the user, written once (R6, R9)
   brief-<member>.md     # the lead: goal, acceptance criteria, limits, worktrees
   brief-<member>-fix-<n>.md  # the lead: a later round of that brief, <n> from 1 for each member
   report-<member>.md    # the member: result, evidence, open questions
@@ -277,6 +278,7 @@ persona (R12). The file that a template produces keeps the name of its member
 
 | Template | Produces | Written by | Read by |
 |---|---|---|---|
+| `task-brief` | `task-brief.md` | lead, once for each task | each member, `task check` |
 | `change-brief` | `brief-<member>.md` and its round files, for a member that changes files | lead | that member, `task check` |
 | `review-brief` | the same, for a member that writes a review | lead | that member, `task check` |
 | `verdict-brief` | the same, for a member that writes a merge verdict | lead | that member, `task check` |
@@ -287,9 +289,21 @@ persona (R12). The file that a template produces keeps the name of its member
 | `log` | `log.md` | lead | lead |
 
 A brief template ends in `-brief`, so that no template name has the form
-`brief-<member>.md` of a task file. The task brief of R9 (the ask of the user,
-written once by an orchestrator) has no template here (question Q6 of the
-[plan](80-development/plans/2026-12-17-templates-plan.md)).
+`brief-<member>.md` of a task file. The `TEMPLATE` of a brief for a member names
+a template that ends in `-brief` and is not `task-brief`.
+
+**The task brief (R6, R9).** The task brief is the ask of the user, written once
+and not changed. Until an orchestrator exists, the lead writes it, as
+`task-brief.md` in the task folder, from the template `task-brief`. Its fields,
+in order, are `TASK ID`, `GOAL`, `CONTEXT`, `PERSONAS`, `CONSTRAINTS`,
+`STOP AT`, `DONE WHEN` and `REPORT` (the parts of R6). The `DONE WHEN` of the task
+brief is a list of items `- T<n>: <condition>`, with `<n>` a number from 1 with no
+leading zero. The condition of an item is the text of the user. Each part has a
+value that is not empty and not the placeholder, as for any field. A brief for a
+member copies `GOAL` into `TASK GOAL`, and the items of `DONE WHEN`, each with
+its ID, into `TASK DONE WHEN`, word for word (R6). The byte check of that copy
+belongs to the orchestrator task, as do the deny rules that keep the other
+members from writing `task-brief.md`.
 
 **Field lines.** A template is Markdown. A field line is a line that starts
 with a name in capital letters and a colon, such as `SCOPE:`, outside a fenced
@@ -312,13 +326,13 @@ fields:
 | `LEAD` | the session name of the lead, where the member sends its hand-off |
 | `ROUND` | `first brief`, or the kind and number of a round file: `Fix round 2`, `Review round 2` or `Verdict 2` (ADR 0036) |
 | `BUILDS ON` | the file that this round builds on, or `none` for a first brief |
-| `TASK GOAL` | the goal of the task, copied word for word (R6) |
+| `TASK GOAL` | the `GOAL` of `task-brief.md`, copied word for word (R6) |
 | `MEMBER GOAL` | the goal of this brief |
 | `WORKTREES` | the path and the branch of each worktree that the member may use, or `none` |
 | `READ FIRST` | the files to read first |
 | `SCOPE` | what the member may do |
 | `OUT OF SCOPE` | what it may not do |
-| `TASK DONE WHEN` | the done condition of the task, copied word for word (R6) |
+| `TASK DONE WHEN` | the items of the `DONE WHEN` of `task-brief.md`, copied word for word (R6) |
 | `DONE WHEN` | the conditions that end this brief (below) |
 | `MAY NOT READ` | the files of the task folder that the member may not read, or `none` |
 | `FILE TO WRITE` | the output file of the member |
@@ -328,9 +342,11 @@ After the header, each brief template has the fields of its kind:
 
 - `change-brief`: `ACCEPTANCE CRITERIA` (each with an ID `A1`, `A2`, ...),
   `OWNER DECISIONS`, `LEAD RULINGS`, `OPEN FINDINGS`, `DEPENDENTS`, `CHECKS`
-  and `LIMITS`. `DEPENDENTS` is required and may not be empty (whether the text
-  `none` counts as empty: question Q3 of the
-  [plan](80-development/plans/2026-12-17-templates-plan.md)). For each thing
+  and `LIMITS`. `DEPENDENTS` is required. A value that is only `none` is refused:
+  the value reads `none: <reason>`, with a reason that is not empty. Another
+  field needs only text that is not empty and is not the placeholder. A value is
+  a bare `none` when, after the blanks and a final full stop are removed, it is
+  `none` in any case of letters. For each thing
   that the change adds, moves, renames or removes, it lists what depends on it
   (the other side of each interface, each list or enum that names it, the
   callers, the docs, the config and the data) and where each change goes. It
@@ -353,10 +369,16 @@ After the header, each brief template has the fields of its kind:
   `log.md`, `status.md`, the notes of the lead and each earlier verdict.
 
 **DONE WHEN (R32).** The `DONE WHEN` of a brief is a list of conditions, one
-item for each condition, in the form `- D<n> [<kind>]: <condition>`. `<n>` is a
-number from 1, with no leading zero, and each ID is used once in a file. The
-kind is `command` (a command and its expected result), `file` (a file with
-given content) or `commit` (a commit on the task branch). The conditions add to
+item for each condition, in the form
+`- D<n> [<kind>] serves <T-IDs>: <condition>`. `<n>` is a number from 1, with no
+leading zero, and each ID is used once in a file. The kind is `command` (a
+command and its expected result), `file` (a file with given content) or `commit`
+(a commit on the task branch). `<T-IDs>` is the list of the IDs of the
+`TASK DONE WHEN` items that the condition moves toward, such as `T1, T2`, or the
+word `gates` for a condition that serves only a gate of the lead. So a reader and
+`task check` can see which condition of the task each condition of the member
+serves. A `T` ID must be an item of `task-brief.md`, and each condition has the
+clause. The conditions add to
 the gates of the lead and never replace them (R7), and they move the task
 toward `TASK DONE WHEN` without weakening it. The lead replaces a condition that
 no command, file or commit can show before it sends the brief. A member that
@@ -373,6 +395,18 @@ lead, or `none`), `NEXT` and `DONE WHEN`. The values of `VERDICT` are fixed:
 | report | `done`, `blocked`, `needs-decision`, `failed` | none |
 | review | `approve`, `approve-with-nits`, `changes-requested`, `blocked` | `COMMIT`, `REVIEW SCOPE`, `FINDINGS` (`P0 <n>, P1 <n>, P2 <n>`) |
 | verdict | `merge`, `no merge` | `COMMIT`, `REVIEW SCOPE`, `FINDINGS` |
+
+The `VERDICT` of a review or a verdict must fit its `FINDINGS` (problem kind
+`verdict-fit`):
+
+| `VERDICT` | Counts that it needs |
+|---|---|
+| `approve` | P0, P1 and P2 are all 0 |
+| `approve-with-nits` | P0 and P1 are 0 |
+| `changes-requested` | P0 plus P1 is at least 1 |
+| `blocked` | no rule |
+| `merge` | P0 and P1 are 0 |
+| `no merge` | P0 plus P1 is at least 1, or the file has a list item that starts with `Not checked:` |
 
 The `DONE WHEN` of an output file has one item for each condition ID of the
 newest brief of the member, in the form `- D<n>: met: <evidence>` or
@@ -400,8 +434,8 @@ orchestrator, belong to the
 [orchestrator design](40-orchestrator.md#56-task-files).
 
 **The command.** `agent-team task check <task folder> [<file>...]` checks the
-brief, report, review and verdict files of a task folder against the templates
-in effect. The lead runs it on a file before it hands the file over, and on a
+task brief and the brief, report, review and verdict files of a task folder
+against the templates in effect. The lead runs it on a file before it hands the file over, and on a
 report before it accepts the report
 ([configuration generator design, section 10.1](20-config-generator.md#101-agent-team-task-check)).
 
@@ -416,9 +450,10 @@ report before it accepts the report
   change or add a condition: its report may have no ID that the brief lacks.
 - A review or a verdict that uses a value of the report, or the reverse, fails
   the check.
-- A review or a verdict whose `VERDICT` does not fit its counts may fail the
-  check (question Q4 of the
-  [plan](80-development/plans/2026-12-17-templates-plan.md)).
+- A review or a verdict whose `VERDICT` does not fit its counts fails the check
+  (the table above).
+- A brief whose condition names a `T` ID that `task-brief.md` lacks, and a task
+  folder that has a brief for a member and no `task-brief.md`, are problems.
 - A round file without its first brief, a gap in the round numbers, a report
   without a brief of the same member, and a file name that looks like a task
   file but does not follow the forms of section 5 are problems.
@@ -451,12 +486,13 @@ with the reason. The standard checks are these:
 8. Commit messages follow the rules of the repository.
 9. Design quality: the searches for existing code that the developer ran, and the
    code that it reused or removed.
-10. Red run: for each code change, the test command and its failing output
-    before the fix (what counts as a code change: question Q5 of the
-    [plan](80-development/plans/2026-12-17-templates-plan.md)).
+10. Red run: for each change that a test covers, the test command and its
+    failing output before the fix. A change of a prompt or a template that a
+    golden test covers counts: the golden test fails first. A change of docs
+    only has no red run.
 
-A fix of a finding is a code change, so it has a red run. The core reviewers
-rank a code change with no red run in its report as P1
+A fix of a finding that a test covers has a red run. The core reviewers
+rank a change that a test covers, with no red run in its report, as P1
 (`fragments/review-rubric.md`). The mechanical parts of these checks are
 commands, not text: the table check of `DONE WHEN` is part of `task check`. The
 project layer of a repository adds its own scripts, for example a check of the
@@ -779,8 +815,9 @@ user says so.
   read-only git commands asks the user. Its prompt gives the
   delegation workflow:
   1. Look for a task folder with the same task ID, then create what the
-     task lacks: the task folder and the worktrees. Write a first brief for
-     each member from its template (section 5.1): fill each field. Write each
+     task lacks: the task folder and the worktrees. Write `task-brief.md`
+     once, from its template (section 5.1). Write a first brief for
+     each member from its template: fill each field. Write each
      later round as a round file (the pointer in section 5 names the rules).
      Write `status.md` from its template, and keep it current: rewrite it after
      each hand-off.
@@ -887,8 +924,8 @@ user says so.
   P0 blocker, P1 must fix, P2 follow-up (with a proposed task), P3
   nit (not reported). Only P0 and P1 stop the merge. A gap in test code is
   P2 when the probes show that the product code is correct, and P1 only
-  when a probe shows a product defect that the gap lets through. A code change
-  whose report quotes no red run (section 5.2) is P1. A finding
+  when a probe shows a product defect that the gap lets through. A change that a
+  test covers, whose report quotes no red run (section 5.2), is P1. A finding
   needs a requirement or fact, evidence and a fix. It also ranks the
   violations of the design quality standard, so the ranking has one home.
 - The design quality standard is the fragment `fragments/design-quality.md`.

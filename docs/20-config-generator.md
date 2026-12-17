@@ -878,11 +878,9 @@ Rules:
   defines `<server>` or the broker does.
 - A template is looked up by its name, in the project, then in the extension
   libraries in `project.yaml` order, then in core, as a capability without a
-  library is. The first match wins, and it replaces the other templates of that
-  name. The set of templates in effect is each name that any library has.
-  *(Open: question Q1 of the
-  [plan](80-development/plans/2026-12-17-templates-plan.md), which confirms this
-  order.)* A template that replaces a core template must have each field line of
+  library is (owner decision T-9). The first match wins, and it replaces the
+  other templates of that name. The set of templates in effect is each name that
+  any library has. A template that replaces a core template must have each field line of
   the core template, in the same relative order, and may add field lines. If it
   does not, `validate` and `build` fail with a `*TemplateFieldsError` that
   matches `ErrTemplateFields`: `template <name>: <file> lacks the field <FIELD>
@@ -1140,17 +1138,21 @@ The `bin/agent-team` Bash launcher (herdr v1) was removed.
 task folder against the templates in effect for the project
 ([team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates)
 gives the shapes). It writes nothing. The lead runs it before each hand-off and
-before it accepts a report. The orchestrator design names a command `task check`
-with another argument form for its own gates
-([orchestrator design, section 5.2](40-orchestrator.md#52-commands)); question Q2
-of the [plan](80-development/plans/2026-12-17-templates-plan.md) asks the owner
-to settle the one name.
+before it accepts a report.
+
+`task check` is one command with two groups of checks (owner decision T-10). The
+group of this section checks the task files against the templates, with the
+argument `<task folder>`. The
+[orchestrator design, section 5.2](40-orchestrator.md#52-commands) adds a form
+that finds the folder from a session and a task ID, and the checks of its gates
+(the byte check of R6, the removed lines and the rounds). That design is not
+built.
 
 - **Arguments.** `<task folder>` is a folder, absolute or relative to the working
   folder. Each `<file>` is the name of a file in it, with no `/`. A repeated name
   is checked once. Without a `<file>`, the command checks each regular file at the
-  top of the folder whose name starts with `brief`, `report`, `review` or
-  `verdict` and ends in `.md`. Other files and folders are not read. A missing
+  top of the folder whose name is `task-brief.md` or starts with `brief`,
+  `report`, `review` or `verdict` and ends in `.md`. Other files and folders are not read. A missing
   folder argument, an unknown flag or a `<file>` with a `/` is a usage error.
 - **The project.** The command finds the project from the working folder and
   opens it as `validate` does, without a fetch. It reads the templates in effect
@@ -1159,26 +1161,36 @@ to settle the one name.
   or a library is not usable, and with the error of section 8 when a template
   does not keep the fields of its core template.
 - **The checks.** Each problem has a kind, a file and a message.
-  1. `file-name`: a file name that starts with `brief`, `report`, `review` or
-     `verdict` and does not follow the forms of the
+  1. `file-name`: a file name that starts with `task-brief`, `brief`, `report`,
+     `review` or `verdict` and does not follow the forms of the
      [work folder](30-team-workflow.md#5-the-work-folder): `<member>` is a member
      name (section 7.4) that does not end in `-fix-` and digits, and `<n>` is a
      number from 1 with no leading zero. A named `<file>` that is not found, or
      that is of a kind that the command does not check (for example `log.md`),
      is a problem too.
-  2. Briefs. The file has the fields of its template, in order, and no other
+  2. The task brief (`task-brief.md`). The file has the fields of the template
+     `task-brief`, in order, and no other field line, each with a value that is
+     not empty and not the placeholder (the field kinds below). `TASK ID` is
+     the name of the task folder. `DONE WHEN` has at least one item
+     `- T<n>: <condition>` with a condition that is not empty, and no ID twice
+     (`done-when`). A task folder with a brief for a member and no
+     `task-brief.md` is a problem (`no-task-brief`).
+  3. Briefs. The file has the fields of its template, in order, and no other
      field line. Each value is not empty and is not the placeholder of the
      template (`missing-field`, `unknown-field`, `field-order`, `empty-field`,
-     `unfilled-field`). `TEMPLATE` names a template that a library has and
-     whose name ends in `-brief` (`unknown-template`). `TASK ID` is the name of
-     the task folder. `MEMBER` is the member of the file name. `ROUND` and
-     `BUILDS ON` fit the file name (`bad-value`). `DONE WHEN` has at least one
-     item `- D<n> [<kind>]: <condition>` with a known kind and a condition that
-     is not empty, and no ID twice (`done-when`).
-  3. Rounds. A round file needs the first brief of its member, and the round
+     `unfilled-field`). The field `DEPENDENTS` is not a bare `none`: it reads
+     `none: <reason>` or other text (`empty-field`). `TEMPLATE` names a template
+     that a library has, whose name ends in `-brief` and is not `task-brief`
+     (`unknown-template`). `TASK ID` is the name of the task folder. `MEMBER` is
+     the member of the file name. `ROUND` and `BUILDS ON` fit the file name
+     (`bad-value`). `DONE WHEN` has at least one item
+     `- D<n> [<kind>] serves <T-IDs>: <condition>` with a known kind, a `serves`
+     clause (`gates` or `T` IDs of `task-brief.md`) and a condition that is not
+     empty, and no ID twice (`done-when`).
+  4. Rounds. A round file needs the first brief of its member, and the round
      numbers of a member start at 1 with no gap (`no-first-brief`,
      `round-gap`).
-  4. Output files (`report-`, `review-` and `verdict-` files). Each needs a brief
+  5. Output files (`report-`, `review-` and `verdict-` files). Each needs a brief
      of the same member (`no-brief`). The file has the fields of its template as
      for a brief. `VERDICT` is one of the values of its kind
      (`bad-value`). `FINDINGS` of a review or a verdict has the form
@@ -1188,7 +1200,9 @@ to settle the one name.
      text that is not empty (`done-when`). A `done` report has no `not met`
      item. A report with `needs-decision` or `blocked` has an `OPEN` that is not
      `none` (`verdict-fit`). A review or a verdict whose `VERDICT` does not fit
-     its counts is a problem too (`verdict-fit`; the fit rule is question Q4).
+     its counts is a problem too (`verdict-fit`; the table of the
+     [team workflow](30-team-workflow.md#51-the-task-file-templates) gives the
+     rule for each value).
 - **Output.** For each problem, the command writes one line
   `<file>: <kind>: <message>` to the error output. It then writes the summary
   `checked <n> files, <m> problems` to the error output when `<m>` is more than
