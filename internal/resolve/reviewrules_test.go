@@ -180,6 +180,10 @@ func TestReviewRulePairs(t *testing.T) {
 			developer, "read each round file `brief-<member>-fix-<n>.md`",
 		},
 		{
+			"round that contradicts an owner decision", lead, "names the brief that it builds on",
+			developer, "is an open question: report it, do not act on it",
+		},
+		{
 			"round file of a review", lead, "a review round or a verdict) as a new file `brief-<member>-fix-<n>.md`",
 			reviewer, "read each round file `brief-<member>-fix-<n>.md`",
 		},
@@ -188,7 +192,7 @@ func TestReviewRulePairs(t *testing.T) {
 			developer, "Each brief for such a member says so",
 		},
 	}
-	compared := testutil.CountCases(t, 10)
+	compared := testutil.CountCases(t, 11)
 	for _, tt := range tests {
 		t.Run(tt.what, func(t *testing.T) {
 			t.Parallel()

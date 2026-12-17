@@ -18,9 +18,9 @@ const handoffsHeading = "## Hand-offs\n\n"
 // without messages.
 const noMessagesHandoffs = handoffsHeading +
 	`Members do not send messages. The lead tells the user the path of each
-brief and the member that it is for, and the user passes it. Tell the
-user the path of each brief and the member that it is for, if you are
-the lead.
+brief, the start tip of its round and the member that it is for, and the
+user passes them. Tell the user the path of each brief, the start tip of
+its round and the member that it is for, if you are the lead.
 `
 
 // outputKinds names the files that a member writes and hands over: the
@@ -30,8 +30,9 @@ const outputKinds = "report, review or verdict"
 
 // hubHandoffs is the part of the section Hand-offs of the hub after the
 // list of the members.
-const hubHandoffs = `Send each member the path of its brief by message, for example
-"Your brief is ` + "`<path>`" + `." Do not ask the user to pass a brief or a
+const hubHandoffs = `Send each member the path of its brief and the start tip of its round by
+message, for example "Your brief is ` + "`<path>`" + `. Its start tip is ` + "`<commit>`" + `."
+Do not ask the user to pass a brief or a
 report. Each member sends you the path of its ` + outputKinds + ` by
 message.
 `

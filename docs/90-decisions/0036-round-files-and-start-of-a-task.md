@@ -8,7 +8,7 @@
 ## Decision
 
 The owner decided on 2026-12-16 and 2026-12-17 (G3 of the backport project,
-decisions S3, S4, S6 and G3-1 to G3-4, G3-8) that two rules of the lead of
+decisions S3, S4, S6 and G3-1 to G3-4, G3-8 to G3-12) that two rules of the lead of
 this repository move into the core library. The core lead and the work
 folder fragment now say:
 
@@ -16,18 +16,24 @@ folder fragment now say:
   later round for that member (a fix round, a review round or a verdict) is
   a new file `brief-<member>-fix-<n>.md`. `<n>` starts at 1 for each member
   and counts the later rounds of all kinds, so one file name has one
-  meaning. A round is never a section added to a brief that exists. The
-  round file names the brief that it builds on, and its title names its kind
-  of round: "Fix round", "Review round" or "Verdict". The title is a
-  reading aid for the member.
+  meaning (owner decision G3-10). The verdict number `<n>` of
+  `verdict-<n>-<member>.md` is a separate count, not the round number. A
+  round is never a section added to a brief that exists. The round file
+  names the brief that it builds on, and its title names its kind of round:
+  "Fix round", "Review round" or "Verdict". The title is a reading aid for
+  the member.
 - **Reading order.** A member reads its first brief and then each round file,
   from the lowest `<n>` to the highest. Where they differ, the newest round
-  wins.
+  wins. A round that contradicts an owner decision of an earlier round is an
+  open question: the member reports it and does not act on it (owner
+  decision G3-11).
 - **Hand-offs.** Each hand-off message names the full path of the file that
   it hands over, and the start tip of the round: the output of
   `git rev-parse task/<task id>`, one for each repository of a task across
   repositories. For a first brief, the tip is the commit that the branch
-  started from.
+  started from. The generated section Hand-offs says it too: the example
+  message of the hub, and the text of a team without messages, name the
+  start tip next to the path of the brief (owner decision G3-12).
 - **The start of a task.** In step 1 of the core lead, before it creates
   anything for a task, the lead looks in the work folder for a task folder
   with the same task ID. If one exists, it reads its `log.md` first, does
@@ -35,7 +41,7 @@ folder fragment now say:
   writes what it found in `log.md` and continues from the last status
   entry. When the folder has no `log.md`, or a branch or a worktree has the
   task ID and no folder, the lead has no log to read, so it stops and asks
-  the user.
+  the user (owner decision G3-9).
 - **A member name that clashes.** `validate` and `build` refuse a member name
   that ends in `-fix-` and digits. The error is a `*MemberNameError` that
   matches `ErrMemberName` (section 7.4 of the
