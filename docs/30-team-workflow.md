@@ -465,7 +465,8 @@ user says so.
 - Each core member allows the read-only git commands
   `Bash(git status:*)`, `Bash(git log:*)`, `Bash(git diff:*)`,
   `Bash(git show:*)`, `Bash(git rev-parse:*)` and
-  `Bash(git worktree list:*)`, and denies `Bash(git * --output*)`. No
+  `Bash(git worktree list:*)`, and denies the git commands with the
+  `--output` option (below). No
   persona names `SendMessage` or `ListAgents`: the build sets the rules for
   these tools, and a generated hook limits the recipients of each member
   that can send a message
@@ -474,9 +475,10 @@ user says so.
   run a command; in the `manual` mode it asks the user. The audit of the options of the
   allowed commands is in [ADR 0010](90-decisions/0010-team-workflow.md).
   `--output=<file>` of `git diff`, `git log` and `git show` writes a file
-  with no question, also the hook of a member, so the deny rule
-  `Bash(git * --output*)` refuses each git command with the `--output`
-  option. The plain commands still run with no question
+  with no question, also the hook of a member, so a deny rule refuses each
+  git command with the `--output` option (the rule is in the table of
+  [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules)).
+  The plain commands still run with no question
   ([live check](35-member-messages.md#4-facts-from-claude-code), which also
   names commands that the rule refuses by mistake).
   `claude` lists these git rules, the allow rules `Read`, `Grep` and
