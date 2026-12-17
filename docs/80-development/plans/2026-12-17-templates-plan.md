@@ -6,8 +6,11 @@ the six questions (T-9 to T-14) into the plan, the design pages and the ADR. Fix
 round 2 does the same for the answers T-15 to T-22 to the eight points that fix
 round 1 left open (N1 to N8). Fix round 3 answers the plan review (R1-1 to R1-11)
 and puts the answers T-23 to T-30 into the plan, the design pages and the ADR.
-No code is written in any round. The owner decided (T-1) that a reviewer checks
-this plan before the code.
+Fix round 4 answers the second plan review (R2-1 to R2-10 and the rest of R1-5 and
+R1-6) and puts the answers T-31 to T-39 into the plan, the design pages and the
+ADR. No code is written in any round. The owner decided (T-1) that a reviewer
+checks this plan before the code. Rounds of this plan review do not count toward
+the limit of review rounds; the code gets the usual three (T-38).
 
 ## 1. Goal
 
@@ -47,14 +50,23 @@ Requirements: [R9 to R12 and R32](2026-12-13-orchestration-requirements.md).
 | T-20 (N6) | A separate kind `open-fit` for `needs-decision` or `blocked` with `OPEN: none`; `verdict-fit` only for the count fit; 15 kinds | A10, A12, A27, C12 |
 | T-21 (N7) | The rows `task-brief.md` and `status.md` stay in the table of task files (50 §7.1) | section 7.2 |
 | T-22 (N8) | `no-task-brief` applies only when a brief has the field `TEMPLATE`; older folders are not flagged for it | A25, C29 |
-| T-23 | A change that does not change what a member does or what a check accepts (a typo, a rewording with the same meaning) has no red run, like a docs change; the report says why. A missing red run and a missing reason is P1 | A16, A17, C33 |
+| T-23 | A change that does not change what a member does or what a check accepts (a typo, a rewording with the same meaning) has no red run, like a docs change; the report says why. T-35 sets the rank of a missing reason (it replaces "a missing red run and a missing reason is P1") | A16, A17, C33 |
 | T-24 | `task check` skips the template checks for a brief with no `TEMPLATE` field: it checks only the file name and the rounds, prints a note line, and exits 0 when nothing else fails. Older task folders pass | A25, A28, C29, C36 |
 | T-25 | Each round of an output file with several rounds is a `## Round <n>` section (or the round heading of the file kind) that starts with its own field lines; a field value ends at the next field line or the next heading; `task check` checks the newest round; earlier rounds stay as written; a file with one round may have its header at the top | A6, A13, A28, C19, C37 |
 | T-26 | An output file of a member whose newest brief has no `TEMPLATE` field gets the same skip as T-24 (name and rounds only, a note line). `task-brief.md` is always checked. A skipped file counts as checked for exit code 0 | A25, A28, C36 |
-| T-27 | New names: library folder `task-templates/`, session folder `machines/<machine>/task-templates/`, variable `{{team.task_templates_dir}}`, manifest field `task_templates` (replace the names of T-2) | A1 to A4 |
-| T-28 | A project template with a new name that ends in `-brief` must hold the header fields of the core member briefs; the check refuses it otherwise | A2, A29, C38 |
+| T-27 | New names: library folder `task-templates/`, session folder `machines/<machine>/task-templates/`, variable `{{team.task_templates_dir}}`, manifest field `task_templates` (replace the names of T-2). T-33 renames the Go names too | A1 to A4 |
+| T-28 | A project template with a new name that ends in `-brief` must hold the header fields of the core member briefs; the check refuses it otherwise. T-32 puts the check in the library loader | A2, A29, C38 |
 | T-29 | Step 1 of `library/fragments/claude-coding.md` is the one home of the red run rule, with the cases of T-13, T-19 and T-23. Check 10 of the definition of done asks only for the evidence and links step 1. A test checks that the developer prompt states the rule once | A16, A17, A30 |
 | T-30 | The core lead has a rule for each `VERDICT` value of a report, a review and a verdict: what it does next. The orchestrator uses it in S2 | A31 |
+| T-31 | The table of lead actions for each `VERDICT` (30 §7) is confirmed as written | A31 |
+| T-32 | The T-28 check runs in the library loader: `validate`, `build` and `task check` all refuse a project `-brief` template without the core brief header | A2, A29, C38; R-11 |
+| T-33 | The internal Go names rename too (`Template` to `TaskTemplate`); this replaces plan ruling R-14 | A2, A29, C21, C38; section 6, R-14 |
+| T-34 | A skipped (older) brief keeps the round checks of T-24; an archived folder with a real round gap fails. `task check` is meant for open task folders | A28, C41 |
+| T-35 | The report lists each change that has no red run with its reason in a few words ("docs only", "same-meaning reword"). A missing line is P2; a missing red run for a change of behavior stays P1 | A16, A17, C33 |
+| T-36 | One level-1 `#` title line may come before the header; the templates show it. Any other heading before the fields is a problem with a clear kind (C42 gives the reading that the plan uses: `missing-field` and a message that names the heading) | A5, A28, C19, C42 |
+| T-37 | Steps 3 and 4 of `library/fragments/claude-coding.md` are the one home of the order of the checks (as T-29 for the red run); check 7 of the definition of done asks only for the evidence and links them | A15, A30 |
+| T-38 | Rounds of the plan review do not count toward the limit of review rounds; the code gets the usual three | Plan header |
+| T-39 | A rule-home table in the plan lists each rule that the design states, its one home and the joined-line search that shows no other full statement; each later round keeps it current and the reviewer checks it | Section 13 |
 | T-6 | Templates for `status.md` and `log.md`; a lead rule to keep `status.md` current. The deny rules stay in S2c2 | A7, A14 |
 | T-7 | The test for a long phrase shared by two fragments is not in this task | Out of scope; A21 |
 | T-8 | Mechanical checks become commands: commit message check, same-kind search, done-table check | A12 (done table), A18, A19 |
@@ -83,22 +95,22 @@ each criterion are in the last two columns. In the column "Design", 20, 30 and
 | ID | Criterion | Proof | Design | ADR |
 |---|---|---|---|---|
 | A1 | The core library has `task-templates/` with the 9 templates `task-brief`, `change-brief`, `review-brief`, `verdict-brief`, `report`, `review`, `verdict`, `status`, `log`. The embedded core and its content hash include them. | `TestCoreHasTemplates` (counts 9), `TestCoreHashCoversTemplates` (a changed byte in a template changes the hash) | 20 §7.1; 30 §5.1 | 0037 |
-| A2 | A project or extension library replaces a template by name; the first match wins in the order of the lookup of capabilities (T-9): project, extension libraries in `project.yaml` order, core. A replacement keeps each core field line, in order, and may add fields. A new name that ends in `-brief` holds the header fields of the core member briefs (A29). A bad file name in `task-templates/` fails. | `TestTemplatesOverrideByName`, `TestTemplatesLookupOrder`, `TestTemplateFieldsError` (kinds missing and out-of-order, `errors.Is`, `errors.As`, message), `TestTemplateNameError` (folder, `.txt`, upper case, `.md` with no name) | 20 §7.1, §8 | 0037 |
+| A2 | A project or extension library replaces a template by name; the first match wins in the order of the lookup of capabilities (T-9): project, extension libraries in `project.yaml` order, core. A replacement keeps each core field line, in order, and may add fields. A new name that ends in `-brief` holds the header fields of the core member briefs (A29). A bad file name in `task-templates/` fails. | `TestTemplatesOverrideByName`, `TestTemplatesLookupOrder`, `TestTaskTemplateFieldsError` (kinds missing and out-of-order, `errors.Is`, `errors.As`, message), `TestTaskTemplateNameError` (folder, `.txt`, upper case, `.md` with no name) | 20 §7.1, §8 | 0037 |
 | A3 | `{{team.task_templates_dir}}` is `<session.dir>/machines/<machine>/task-templates` for each member; `explain` and `validate` show `{{session.dir}}/machines/<machine>/task-templates`. | `TestTeamTaskTemplatesDir`, `TestExplainTaskTemplatesDirPlaceholder`, `TestValidateTaskTemplatesDirPlaceholder` | 20 §8 | 0037 |
 | A4 | The build copies each template in effect to `machines/<machine>/task-templates/<name>.md` (mode 0644, same bytes) and lists it in `manifest.json` (`task_templates`, sorted). | Golden session test `TestBuildCopiesTemplates`; `TestManifestTaskTemplates`; a test that a project override is in the copy and in the manifest | 20 §9, §9.4 | 0037 |
-| A5 | Each brief template has the 17 common header fields of R10, in the same order, then the fields of its kind; `change-brief` has `DEPENDENTS`; each has `MAY NOT READ` and a `DONE WHEN` with the item form of R32 (`- D<n> [<kind>] serves <T-IDs>: <condition>`, A24). | `TestBriefTemplatesShareHeader` (3 templates, 17 fields each), `TestChangeBriefFields`, `TestReviewBriefFields`, `TestVerdictBriefFields` | 30 §5.1 | 0037 |
+| A5 | Each brief template starts with a level-1 title line (T-36), then has the 17 common header fields of R10, in the same order, with no heading line between two fields, then the fields of its kind; `change-brief` has `DEPENDENTS`; each has `MAY NOT READ` and a `DONE WHEN` with the item form of R32 (`- D<n> [<kind>] serves <T-IDs>: <condition>`, A24). | `TestBriefTemplatesShareHeader` (3 templates, 17 fields each, the title line first), `TestChangeBriefFields`, `TestReviewBriefFields`, `TestVerdictBriefFields` | 30 §5.1 | 0037 |
 | A6 | `report`, `review` and `verdict` start with `VERDICT`, `SUMMARY`, `EVIDENCE`, `FILE`, `OPEN`, `NEXT`, `DONE WHEN`; review and verdict add `COMMIT`, `REVIEW SCOPE`, `FINDINGS`. The fixed values of `VERDICT` in the code equal the placeholders of the core templates. The `report` template has a section `## Rulings` and the `review` and `verdict` templates their sections. | `TestOutputTemplatesHeader` (the field lines, and the `## Rulings` section of `report`), `TestVerdictValuesMatchTemplates` (3 files, 4 + 4 + 2 values) | 30 §5.1 | 0037 |
 | A7 | `status` and `log` templates exist; `status` has the fields `STAGE`, `MEMBERS`, `GATES PASSED`, `OPEN FINDINGS`, `STOP AT`, `OWNER DECISIONS`. | `TestStatusTemplateFields`, `TestLogTemplate` | 30 §5.1 | 0037 |
 | A8 | No template name holds a member or a persona name, and none has the form of a task file. `task check` reads a task file name by the forms of the work folder. | `TestTemplateNamesAreKinds` (counts 9; `task-brief.md` is a task file name that no template name equals), `TestParseTaskFileName` (table with fixed count) | 30 §5.1 | 0037 |
-| A9 | `agent-team task check <task folder> [<file>...]`: arguments, project opening, output, exit codes 0, 1, 2. It is the one command `task check` with the template group of checks (T-10); a named `<file>` that is not a regular file is a `file-name` problem, and the default scan does not read a symbolic link (20 §10.1). | `TestTaskCheckCommand` (exit codes, stdout, stderr), `TestTaskCheckUsage`, `TestTaskCheckNoProject` | 20 §10, §10.1 | 0037 |
+| A9 | `agent-team task check <task folder> [<file>...]`: arguments, project opening, output, exit codes 0, 1, 2. It is the one command `task check` with the template group of checks (T-10); a named `<file>` that is not a regular file is a `file-name` problem, and the default scan does not read a symbolic link: it is not in the count of checked files and has no note (20 §10.1). | `TestTaskCheckCommand` (exit codes, stdout, stderr), `TestTaskCheckUsage`, `TestTaskCheckNoProject` | 20 §10, §10.1 | 0037 |
 | A10 | `task check` finds each problem kind of 20 §10.1 in a fixture task folder, and passes a correct folder. | `TestCheckFixtures` (one fixture for each of the 15 kinds, and 1 that passes; counts the problems of each) | 20 §10.1 | 0037 |
 | A11 | `task check` checks no file and exits 1 for an empty folder, and a folder with only `status.md`, `log.md` or other files. | `TestCheckNoFiles`, `TestTaskCheckCommandNoFiles` | 20 §10.1 | 0037 |
 | A12 | The `DONE WHEN` table: the report has exactly the IDs of the newest brief, each `met` or `not met` with text; `done` needs all met; `needs-decision` and `blocked` need an `OPEN` that is not `none`; the problem kind of that rule is `open-fit` (T-20). | `TestDoneWhenTable` (cases counted: missing ID, extra ID, bad status, empty evidence, done with a not met, each fails; a correct table passes), `TestOpenFit` (`needs-decision` and `blocked` with `OPEN: none` give `open-fit` and not `verdict-fit`; the other values with `OPEN: none` pass; counted) | 20 §10.1; 30 §5.1 | 0037 |
 | A13 | A round file has the full header; `ROUND` and `BUILDS ON` fit the file name; the first brief must exist; the round numbers have no gap. An output file with several rounds has a section for each round, and the newest is checked (A28). | `TestCheckRounds` | 30 §5.1; 20 §10.1 | 0037 |
 | A14 | The core lead writes each brief from its template, runs `agent-team task check` before each hand-off and on each report, keeps `status.md` current (rewrites it after each hand-off), and copies the rulings of each report into `log.md`. The lead has the allow rule `Bash(agent-team task check:*)`. | `TestLeadPromptTemplates` (the prompt names each template once and the command, says that the lead rewrites `status.md` after each hand-off and copies the rulings into `log.md`), `TestLeadAllowsTaskCheck` | 30 §5.1, §7 | 0037 |
-| A15 | The core `developer` includes `fragments/definition-of-done.md`: the table with `DONE WHEN` rows first, checks 1 to 9 in the order of the trial text, and check 10, the red run. Checks 5 and 6 ask for the exact search command and its hits. | `TestDefinitionOfDone` (the prompt has the 10 checks once each, in order; the fragment is included by `developer` only) | 30 §5.2 | 0037 |
-| A16 | The core reviewer rank text ranks a change with no red run in its report, and no reason for it, as P1 (T-13, T-19, T-23). It does not say again what has a red run: it links the rule (A17). | `TestRubricRedRun` (the rubric has the sentence once; `reviewer` and `adversarial-reviewer` get it through the fragment; no other member has it) | 30 §6, §7 | 0037 |
-| A17 | The red run rule has one home, step 1 of `library/fragments/claude-coding.md` (T-29). It has four cases: a change that a test covers (a golden test of a prompt or template included) quotes the test command and its failing output before the change (T-13); a prompt or template change that no test covers needs a test, golden or text, that fails without the change first (T-19); a change of docs only, and a change that does not change what a member does or what a check accepts (a typo, a rewording with the same meaning) have no red run, and the report says why (T-23, T-13). Check 10 of the definition of done asks only for the evidence in the report and points to step 1; it states no case. | `TestCodingWorkflowRedRun` (step 1 has the four cases, once), `TestDefinitionOfDone` (check 10 has no case text and names step 1), `TestRedRunRuleOnce` (A30) | 30 §5.2, §6 | 0037 |
+| A15 | The core `developer` includes `fragments/definition-of-done.md`: the table with `DONE WHEN` rows first, checks 1 to 9 in the order of the trial text, and check 10, the red run. Checks 5 and 6 ask for the exact search command and its hits. Checks 7 and 10 ask only for the evidence and link steps 3, 4 and 1 of the coding workflow (T-37, T-29). | `TestDefinitionOfDone` (the prompt has the 10 checks once each, in order; the fragment is included by `developer` only; checks 7 and 10 hold no rule text and name their steps) | 30 §5.2 | 0037 |
+| A16 | The core reviewer rank text ranks a change that needs a red run by the rule (the first two cases of A17) and has none in its report as P1, and a change that needs none by the rule and has no reason line in the report as P2 (T-13, T-19, T-23, T-35). It does not say again what has a red run: it links the rule (A17). | `TestRubricRedRun` (the rubric has the P1 sentence and the P2 sentence once each; `reviewer` and `adversarial-reviewer` get them through the fragment; no other member has them) | 30 §6, §7 | 0037 |
+| A17 | The red run rule has one home, step 1 of `library/fragments/claude-coding.md` (T-29). It has four cases: a change that a test covers (a golden test of a prompt or template included) quotes the test command and its failing output before the change (T-13); a prompt or template change that no test covers needs a test, golden or text, that fails without the change first (T-19); a change of docs only, and a change that does not change what a member does or what a check accepts (a typo, a rewording with the same meaning) have no red run, and the report lists each such change with its reason in a few words (T-23, T-13, T-35). Check 10 of the definition of done asks only for the evidence in the report (the failing output, or the reason line) and points to step 1; it states no case. | `TestCodingWorkflowRedRun` (step 1 has the four cases, once), `TestDefinitionOfDone` (check 10 has no case text and names step 1), `TestCodingRulesOnce` (A30) | 30 §5.2, §6 | 0037 |
 | A18 | A commit message check script of this repository fails on an attribution trailer, a "Generated with" line and a process word, on a merge commit, on a base that git cannot resolve, and when it checked no commit. | `TestCheckMessagesScript` in `internal/tools/scripts_test.go`, against `git` on temporary repositories (counts the commits that git lists and the commits that the script checked) | 50 §4.1; 10-static-analysis | 0037 |
 | A19 | A same-kind search script of this repository prints `file:line` for each hit of the joined-line search over `git ls-files`. | `TestSameKindScript` (against a fixture repository; the hits equal the lines that Perl prints for the same patterns, counted) | 50 §4.1 | 0037 |
 | A20 | The new core text, templates included, passes the General core tests and holds no trial word, no lesson word or ID and no `.agent-team/` path. A template holds no `{{...}}`. | `TestCoreLibraryIsGeneral` (existing, counts the new files), `TestGeneratedTextIsGeneral`, `TestTemplatesHaveNoVariables` (counts 9) | 20 §7.8 | 0019, 0037 |
@@ -109,10 +121,10 @@ each criterion are in the last two columns. In the column "Design", 20, 30 and
 | A25 | The template `task-brief` has the field lines `TASK ID`, `GOAL`, `CONTEXT`, `PERSONAS`, `CONSTRAINTS`, `STOP AT`, `DONE WHEN`, `REPORT`. The lead writes `task-brief.md` once for each task. `task check` reads it by the default file set and checks its fields, `TASK ID`, and its `DONE WHEN` items `- T<n>: <condition>` (no ID twice, no leading zero). The ID is part of the text of the item and of its copy in each brief (T-16). `CONTEXT`, `PERSONAS` and `CONSTRAINTS` may be `none`. A task folder with a brief that has the field `TEMPLATE` and no `task-brief.md` gives `no-task-brief`; a folder whose briefs have no `TEMPLATE` field is not flagged for it, and its briefs are skipped with a note (T-22, T-24). `task-brief.md` is always checked (T-26). The core lead names the template and the file. | `TestTaskBriefTemplateFields`, `TestCheckTaskBrief` (present and correct, missing with a templated brief, missing with only briefs that have no `TEMPLATE`, a field missing, `none` in the three parts that allow it, `T0`, `T01`, `T1` twice, wrong `TASK ID`, `task-brief.md` next to briefs that are skipped), `TestLeadPromptTemplates` | 20 §10.1; 30 §5, §5.1 | 0037 |
 | A26 | In `DEPENDENTS` a value that is only one of `none`, `n/a`, `na`, `-`, `nothing`, `no` is refused, with any letter case, blanks around the value and a final full stop ignored (T-18). The form `<word>: <reason>` passes when the reason is not empty and is not one of the words. Other text passes, also text that starts with a word (`no callers`, `nonexistent`). Another field is refused only when empty or the placeholder. | `TestCheckDependents` (counts the cases: each refusal and each pass) | 20 §10.1; 30 §5.1 | 0037 |
 | A27 | `task check` checks that `VERDICT` fits `FINDINGS`: `approve` P0 = P1 = P2 = 0; `approve-with-nits` P0 = P1 = 0; `changes-requested` P0 + P1 at least 1; `merge` P0 = P1 = 0; `no merge` P0 + P1 at least 1 or a section `## Not checked` with at least one list item (T-17); `blocked` no rule. The problem kind is `verdict-fit`. A report with `needs-decision` or `blocked` and `OPEN: none` is another kind, `open-fit` (T-20, A12). | `TestVerdictFit` (each value with a fitting and a non-fitting count, counted; `blocked` with any counts passes) | 20 §10.1; 30 §5.1 | 0037 |
-| A28 | Rounds of an output file and files that predate the templates (T-24, T-25, T-26). A field value ends at the next field line or the next heading. The header is the field lines before the first heading. A file with several rounds has a level-2 heading for each round whose first lines are that round's field lines; `task check` checks the newest round, and earlier rounds stay as written. A level-2 heading that no field line follows is body (`## Rulings`, `## Not checked`, `## Process notes`). A value line that starts with a capital word and a colon is a field line (`unknown-field`). A brief with no `TEMPLATE` field, and an output file of a member whose newest brief has no `TEMPLATE` field, are skipped: the command checks the file name, the rounds and (for an output file) the brief of the member, prints one note line `<file>: note: <message>` to the error output, counts the file as checked, and exits 0 when nothing else fails. | `TestParseFields` (heading ends a value; body after the header; `NOTE:` line), `TestCheckRounds`, `TestCheckOutputRounds` (two rounds with the first wrong and the newest right passes; the reverse fails; counted), `TestCheckSkipsOlderFiles` (fixture: the folder of this task, whose briefs have no `TEMPLATE` field; counts the notes and 0 problems) | 20 §10.1; 30 §5.1 | 0037 |
-| A29 | A project or library template with a new name that ends in `-brief` holds the header fields of the core member briefs (the field lines of `change-brief` up to and including `HOW TO REPORT`, same order). `validate`, `build` and `task check` refuse it otherwise, with the error of A2 (T-28). | `TestTemplateNewBriefHeader` (counts: a new `-brief` with the header passes, without it, with a field out of order, a new name that does not end in `-brief` with no header passes) | 20 §8; 30 §5.1 | 0037 |
-| A30 | The developer prompt states the red run rule once (T-29). | `TestRedRunRuleOnce` (the merged prompt of `developer` holds the case text of A17 once; check 10 has none; the fragment `definition-of-done.md` links step 1) | 30 §5.2, §6 | 0037 |
-| A31 | The core lead has a rule for each `VERDICT` value of a report, a review and a verdict (T-30): `done`, `blocked`, `needs-decision`, `failed`, `approve`, `approve-with-nits`, `changes-requested`, `merge`, `no merge` (9 distinct values; `blocked` is shared by a report and a review). The orchestrator uses the same rule in S2. | `TestLeadRoutesVerdicts` (counts 9 values, each in the lead prompt with its next step, once) | 30 §7 | 0037 |
+| A28 | The parser and the checks follow the rules of 30 §5.1 for field lines, heading lines, fenced blocks, the header with its optional title line, and the round sections of an output file (T-24, T-25, T-26, T-34, T-36). A field value ends at the next field line or heading line; a heading line or a field line in a fenced block is text; `#123` is not a heading line; a title line may come before the header; the newest round of an output file is checked and an earlier round is not; a value line that starts with a capital word and a colon is a field line (`unknown-field`). A brief with no `TEMPLATE` field, and an output file of a member whose newest brief has none, are skipped: the command checks the file name, the rounds and (for an output file) the brief of the member, prints one note line `<file>: note: <message>` to the error output, counts the file as checked, and exits 0 when nothing else fails. The round checks stay for a skipped brief, so a gap in the round numbers of skipped briefs fails. | `TestParseFields` (the inputs of C19), `TestCheckRounds`, `TestCheckOutputRounds` (two rounds with the first wrong and the newest right passes; the reverse fails; counted), `TestCheckHeader` (C42), `TestCheckSkipsOlderFiles` (fixtures: the folder of this task, whose briefs have no `TEMPLATE` field, counts the notes and 0 problems; the same files with a round gap, C41; an older first brief with a templated round, C40) | 20 §10.1; 30 §5.1 | 0037 |
+| A29 | A project or library template with a new name that ends in `-brief` holds the header fields of the core member briefs (the field lines of `change-brief` up to and including `HOW TO REPORT`, same order). `validate`, `build` and `task check` refuse it otherwise, with the error of A2, from the library loader (T-28, T-32). | `TestTaskTemplateNewBriefHeader` (counts: a new `-brief` with the header passes, without it, with a field out of order, a new name that does not end in `-brief` with no header passes; run through `validate`, `build` and `task check`) | 20 §8; 30 §5.1 | 0037 |
+| A30 | The developer prompt states the red run rule once (T-29) and the order of the checks once (T-37). Steps 1, 3 and 4 of `claude-coding.md` hold them; checks 7 and 10 of the definition of done hold no rule text. | `TestCodingRulesOnce` (the merged prompt of `developer` holds the case text of A17 once and the order text of steps 3 and 4 once; checks 7 and 10 have none; the fragment `definition-of-done.md` links steps 1, 3 and 4), `TestCodingWorkflowCheckOrder` (steps 3 and 4 give the order: linter, simplify, full checks) | 30 §5.2, §6 | 0037 |
+| A31 | The core lead has a rule for each `VERDICT` value of a report, a review and a verdict (T-30): `done`, `blocked`, `needs-decision`, `failed`, `approve`, `approve-with-nits`, `changes-requested`, `merge`, `no merge` (9 distinct values; `blocked` is shared by a report and a review). The actions are the table of 30 §7, confirmed as written (T-31). The orchestrator uses the same rule in S2. | `TestLeadRoutesVerdicts` (counts 9 values, each in the lead prompt with its next step, once) | 30 §7 | 0037 |
 
 ## 4. Design rulings in the plan
 
@@ -167,28 +179,37 @@ owner can change one; the cost if wrong is the last part of each.
   the layout has the `machines/<machine>/` level for more than one machine.
   Cost if wrong: one copy more for each machine.
 - **Ruling R-11: the check of a new `-brief` template (T-28) is in the loader of
-  the templates.** Why: `validate`, `build` and `task check` all load the
-  templates in effect, so one rule serves the three, and a bad template fails
-  before a build. The owner left the place open; I chose it because it costs no
-  second check. Cost if wrong: if the owner wants it only in `task check`, a bad
-  template would pass `validate` and `build`.
-- **Ruling R-14: the Go types keep the name `Template` (T-27 names four things
-  only).** `resolve.Template`, `resolve.Templates`, `ErrTemplateFields`,
-  `ErrTemplateName` and `taskfile` keep their names, because the package has no
-  other template type (the herdr templates are in `internal/herdr`). The
-  identifiers that embed a renamed name do change: the variable field
-  (`team.task_templates_dir`), the manifest field (`TaskTemplates`) and the tests
-  named for them. Open question for the lead: should the types also say
-  `TaskTemplate`? Cost if wrong: a rename in the code round, with no change of
-  behavior.
+  the templates (T-32 confirms it).** Why: `validate`, `build` and `task check`
+  all load the templates in effect, so one rule serves the three, and a bad
+  template fails before a build. Cost if wrong: if the owner wants it only in
+  `task check`, a bad template would pass `validate` and `build`.
+- **Ruling R-14: the internal Go names rename with T-27 (T-33 replaces the first
+  R-14, which kept `Template`).** The owner decided that the names say "task
+  template". In `internal/resolve`: `Template` to `TaskTemplate`, `Templates` to
+  `TaskTemplates`, `ErrTemplateFields` to `ErrTaskTemplateFields`,
+  `ErrTemplateName` to `ErrTaskTemplateName`, `TemplateFieldsError` to
+  `TaskTemplateFieldsError`, `TemplateNameError` to `TaskTemplateNameError` and
+  `TemplateFieldsKind` to `TaskTemplateFieldsKind`; the file `templates.go` to
+  `tasktemplates.go`; the tests named for an error type to
+  `TestTaskTemplateFieldsError` and `TestTaskTemplateNameError`. The names of the
+  package `taskfile` and the other tests keep their words, because that package
+  knows only task file templates and the tests name the concept (the lead may
+  widen this). The herdr templates are in `internal/herdr` and keep their names. Cost if
+  wrong: a rename in the code round, with no change of behavior.
 - **Ruling R-12: a note line goes to the error output, as
   `<file>: note: <message>`.** Why: it is not a problem, and the standard output
   stays the summary of a clean run. Cost if wrong: a script that reads the
   standard output does not see the note.
-- **Ruling R-13: the default scan skips a symbolic link or other file that is not
-  regular; a named `<file>` that is not regular is a `file-name` problem.** Why: a
-  link could point out of the folder. Cost if wrong: a task folder that holds a
-  link as a brief would not be checked unless it is named.
+- **Ruling R-13: the default scan does not read a symbolic link or other file that
+  is not regular; a named `<file>` that is not regular is a `file-name`
+  problem.** Not read means: the file is not in `Checked`, it has no note and it
+  gives no problem. This is not the "skip" of T-24, which counts the file and
+  gives a note. Why: a link could point out of the folder. Cost if wrong: a task
+  folder that holds a link as a brief would not be checked unless it is named.
+- **Ruling R-15: a gap in the round numbers of a member is one `round-gap`
+  problem for that member, and its message names each missing number.** Why: one
+  fault of a member is one problem, as one missing field is one problem of its
+  field. Cost if wrong: the counted test of C41 expects another number.
 
 ## 5. Corner cases
 
@@ -211,14 +232,14 @@ the lead (edge cases 1 to 8) or a case that the design implies.
 | C12 | `needs-decision` or `blocked` with `OPEN: none` | `open-fit` (T-20) | `TestOpenFit` |
 | C13 | A task folder with no task file, only `log.md` and `worktrees/`, or an unreadable folder | `ErrNoFiles`, exit 1; an unreadable folder, exit 1 | `TestCheckNoFiles` |
 | C14 | A file `report.md`, `brief.md`, `review.md` with no member, `brief-developer-fix-0.md`, `-fix-01.md`, `-fix-99999999999999999999.md`, `verdict-0-x.md`, an upper case member | `file-name` | `TestParseTaskFileName` (counts 8 names: `report.md`, `brief.md`, `review.md`, the three `-fix-` forms, `verdict-0-x.md` and the upper case member) |
-| C14b | A symbolic link in the task folder, found by the default scan; the same link named as a `<file>` (R-13) | the scan does not read it and does not count it; the named link is a `file-name` problem | `TestCheckFixtures` (counts 1 skipped, 1 problem) |
+| C14b | A symbolic link in the task folder, found by the default scan; the same link named as a `<file>` (R-13) | the scan does not read it: it is not in `Checked`, has no note and gives no problem; the named link is a `file-name` problem | `TestCheckFixtures` (counts: the scan checks 0 files of the link and gives 0 notes and 0 problems for it; the named link gives 1 problem) |
 | C15 | `brief-developer-fix-1.md` and the member `developer`; the name `developer-fix-1` as a member (refused by `validate`) | the file is a round of `developer` | `TestParseTaskFileName` |
 | C16 | A report without a brief of the same member; a review without a brief | `no-brief` | `TestCheckFixtures` |
 | C17 | An unknown file that does not start with a task file word (`notes.md`, `findings.md`) | not read, not counted | `TestCheckFixtures` |
 | C18 | A named file that does not exist, or is `log.md` | `file-name` problem, exit 1 | `TestTaskCheckCommand` |
-| C19 | A file with CRLF line ends, a BOM, a field name in lower case, a field line in a fenced block, a field line twice, a heading after the last field, a `NOTE:` line in a value | the parser handles each; a lower case line is text; a repeated field is a problem (`field-order`); a heading ends a value; a `NOTE:` line is a field line (`unknown-field`) | `TestParseFields` (counts 7 inputs) |
-| C20 | A file of 0 bytes, or not valid UTF-8 | `missing-field` for the first field of the template (the parser finds no field line); no panic | `TestParseFields`, `TestCheckFixtures` |
-| C21 | A template that holds `{{...}}`, a template with no field line, an override with a field out of order | `TestTemplatesHaveNoVariables` fails for the core; an override of `log` with no field passes; `ErrTemplateFields` | `TestTemplateFieldsError` |
+| C19 | A file with CRLF line ends, a BOM, a field name in lower case, a field line in a fenced block, a field line twice, a heading line after the last field, a `NOTE:` line in a value, a fenced `# comment` line inside `EVIDENCE`, a fenced `# comment` line inside a `DONE WHEN` item, a `#123` line in a value, a line of seven `#` characters and a blank | the parser handles each; a lower case line is text; a repeated field is a problem (`field-order`); a heading line ends a value; a `NOTE:` line is a field line (`unknown-field`); the two fenced `#` lines, `#123` and the seven-`#` line are not heading lines, so the value goes on and the later fields stay in the header | `TestParseFields` (counts 11 inputs) |
+| C20 | A file of 0 bytes: an output file of a member whose newest brief has a `TEMPLATE` field, a `task-brief.md`, a first brief; a file that is not valid UTF-8 | the output file: one `missing-field` for each field of its template (the parser finds no field line; 7 for `report`); `task-brief.md`: 8; the first brief has no `TEMPLATE` field, so it is skipped with a note; the invalid file is read byte by byte, no panic | `TestParseFields`, `TestCheckFixtures` (counts the problems of each file) |
+| C21 | A template that holds `{{...}}`, a template with no field line, an override with a field out of order | `TestTemplatesHaveNoVariables` fails for the core; an override of `log` with no field passes; `ErrTaskTemplateFields` | `TestTaskTemplateFieldsError` |
 | C22 | Override by name in the project and in two extension libraries | the first match wins (T-9) | `TestTemplatesLookupOrder` |
 | C23 | A prompt that names `{{team.task_templates_dir}}/<name>.md` of a template that the core lacks | the test fails for the core prompts | `TestPromptTemplateNamesExist` (counts the names) |
 | C24 | `explain` and `validate` of a team: the variable shows the placeholder, `build` fills it | | `TestExplainTaskTemplatesDirPlaceholder` |
@@ -231,11 +252,14 @@ the lead (edge cases 1 to 8) or a case that the design implies.
 | C31 | `VERDICT` and counts: each pair of A27 at the border (`approve` with P2 1; `approve-with-nits` with P1 1; `changes-requested` with 0, 0; `merge` with P1 1; `no merge` with 0, 0 and no `## Not checked` section; `no merge` with 0, 0 and the section with one item; `blocked` with each count) | `verdict-fit` for the non-fitting pairs; the others pass | `TestVerdictFit` |
 | C35 | The `## Not checked` section of a `no merge` verdict with 0, 0 findings: a section with no item; a section whose only item is `- none`; the heading `## Not checked` inside a fenced block; the heading `### Not checked`; the heading `## not checked`; the section with an item of `-`, `*` and `1.`; an item after a later `## Verdict` heading | the first five give `verdict-fit`; the three markers pass; the item after another heading does not count and gives `verdict-fit` (counted: 6 refused, 3 pass) | `TestVerdictFit` (the section cases) |
 | C32 | A brief with `TEMPLATE: task-brief` for a member | `unknown-template` | `TestCheckFixtures` |
-| C33 | A change of a prompt that a golden test covers, in a report with no red run; a change of a prompt or a template that no test covers, in a report with no new or extended test and no red run; a change of docs only, with no red run; a rewording with the same meaning (a typo fix), with no red run and a reason in the report | the first two are P1 in the rubric text (for the second, the coding workflow asks for the test first, T-19); the last two are not (T-13, T-23); a missing reason makes the fourth P1 | `TestRubricRedRun`, `TestCodingWorkflowRedRun` (four cases, once) |
+| C33 | Six reports: (1) a change of a prompt that a golden test covers, with no red run; (2) a change of a prompt or a template that no test covers, with no new or extended test and no red run; (3) a change of docs only, with no red run and a reason line (`docs only`); (4) a change of docs only, with no red run and no reason line; (5) a rewording with the same meaning (a typo fix), with no red run and a reason line (`same-meaning reword`); (6) the same rewording with no reason line | (1) and (2) are P1 (for (2), the coding workflow asks for the test first, T-19); (3) and (5) are no finding (T-13, T-23); (4) and (6) are P2 (T-35) | `TestRubricRedRun` (the P1 sentence and the P2 sentence, once each), `TestCodingWorkflowRedRun` (four cases, once), `TestDefinitionOfDone` (check 10 asks for the reason line) |
 | C36 | The task folder of this task (briefs with no `TEMPLATE` field, a report with no `TEMPLATE` brief) as a fixture | exit 0, one note line for each skipped file, 0 problems; `task-brief.md`, if present, is checked | `TestCheckSkipsOlderFiles` (counts the notes) |
-| C37 | A report with two rounds, `## Round 1` and `## Round 2`, each with its own field lines; the same with the newest round wrong; a report whose rulings and process notes follow its last field; a verdict whose `## Not checked` follows `FINDINGS`; a value line that starts with `NOTE:` | the newest round is checked and an older round is not; the newest wrong gives its problems; a heading ends the value, so the body is not part of the last field (counted: 5 cases); the `NOTE:` line gives `unknown-field` and the fix is lower case text | `TestCheckOutputRounds`, `TestParseFields` |
-| C38 | A new template `release-brief` with the core member brief header; the same with a field removed; the same with two fields swapped; a new template `notes` with no header (name does not end in `-brief`) | the first and the last pass; the second and the third fail with `ErrTemplateFields` in `validate`, `build` and `task check` (counted: 2 refused, 2 pass) | `TestTemplateNewBriefHeader` |
+| C37 | A report with two rounds, `## Round 1` and `## Round 2`, each with its own field lines; the same with the newest round wrong; the same with blank lines between `## Round 2` and its first field line; a report whose rulings and process notes follow its last field; a verdict whose `## Not checked` follows `FINDINGS`; a value line that starts with `NOTE:` | the newest round is checked and an older round is not; the newest wrong gives its problems; the blank lines do not matter; a heading line ends the value, so the body is not part of the last field (counted: 6 cases); the `NOTE:` line gives `unknown-field` and the fix is lower case text | `TestCheckOutputRounds`, `TestParseFields` |
+| C38 | A new template `release-brief` with the core member brief header; the same with a field removed; the same with two fields swapped; a new template `notes` with no header (name does not end in `-brief`) | the first and the last pass; the second and the third fail with `ErrTaskTemplateFields` in `validate`, `build` and `task check` (counted: 2 refused, 2 pass) | `TestTaskTemplateNewBriefHeader` |
 | C39 | A skipped output file of a member whose newest brief has no `TEMPLATE` field, with and without a brief of the member | with the brief: a note line and counted as checked; without: `no-brief` | `TestCheckSkipsOlderFiles` |
+| C40 | A task folder with `brief-developer.md` (no `TEMPLATE` field), `brief-developer-fix-1.md` (has `TEMPLATE`, builds on the first brief) and a templated `report-developer.md`; once with no `task-brief.md`, once with a correct one | the first brief is skipped with 1 note and counted; the round file is checked against its template; the report is checked against the round file; with no `task-brief.md`: 1 `no-task-brief` problem; with it: 0 problems (counted: 1 note, 1 or 0 problems) | `TestCheckSkipsOlderFiles` |
+| C41 | An archived folder as the owner described it: `brief-process-steward.md` with no `TEMPLATE` field, then `brief-process-steward-fix-3.md` and later round files, with no `-fix-1` and no `-fix-2` | the briefs are skipped with notes and the round checks stay (T-34): 1 `round-gap` problem for the member (not one for each missing number; R-15), exit 1 | `TestCheckSkipsOlderFiles` (counts the notes and 1 problem) |
+| C42 | The header and the title line (T-36): (a) `# Title`, then the fields; (b) `# Title`, a blank line, a sentence, then the fields; (c) the fields at the top with no title; (d) `# Title`, then `## Round 1`, then the fields; (e) `# Title`, then `## Overview` and a paragraph, then the fields; (f) `# Title`, then a second `# Second title`, then the fields | (a), (b), (c) pass; (d) passes, as a file whose only round is the section (T-25 says a round is a level-2 heading with fields; T-36 says another heading before the fields is a problem; this reading lets T-25 win); (e) and (f) give `missing-field` for each field of the template, with a message that names the heading line (the kind is the one that exists; a new kind would make 16) (counted: 4 pass, 2 fail) | `TestCheckHeader` |
 | C34 | `task-brief.md` named in `task check <folder> task-brief.md`; `task-brief-2.md`; `Task-Brief.md` | the first is checked; the second is a `file-name` problem (it starts with `task-brief` and is not the form); the third is not read | `TestParseTaskFileName`, `TestTaskCheckCommand` |
 
 ## 6. New exported identifiers: nil, zero, negative and repeated values
@@ -252,10 +276,10 @@ states the row.
 | `taskfile.Result` (`Checked`, `Problems`, `Notes`; a skipped file is in `Checked` and has one note, T-24) | | no file checked, no problem, no note | | |
 | `taskfile.Check(folder string, names []string, templates map[string][]byte) (*Result, error)` | nil `names` checks the default set; nil or empty `templates` returns `ErrNoTemplates` | an empty folder name is the current folder | an empty name in `names`, a name with `/` or a name of another kind returns a problem, not a panic | a repeated name is checked once; the result counts it once |
 | `taskfile.ErrNoFiles`, `taskfile.ErrNoTemplates` | | | | |
-| `resolve.Template` (`Name`, `Library`, `Path`, `Data`) | | empty template; safe for concurrent reads | | |
-| `resolve.Templates(env *Env) ([]Template, error)` | nil `env`, `env.Libs` or `env.Project` returns `ErrNilArgument`; no library with `task-templates/` gives an empty list | | | the result is sorted, one entry for each name, a deep copy |
-| `resolve.ErrTemplateFields`, `*TemplateFieldsError`, `TemplateFieldsKind` | a nil `*TemplateFieldsError` has the text of the sentinel | the zero kind is invalid | | |
-| `resolve.ErrTemplateName`, `*TemplateNameError` | as above | empty `File` | | |
+| `resolve.TaskTemplate` (`Name`, `Library`, `Path`, `Data`) | | empty template; safe for concurrent reads | | |
+| `resolve.TaskTemplates(env *Env) ([]TaskTemplate, error)` | nil `env`, `env.Libs` or `env.Project` returns `ErrNilArgument`; no library with `task-templates/` gives an empty list | | | the result is sorted, one entry for each name, a deep copy |
+| `resolve.ErrTaskTemplateFields`, `*TaskTemplateFieldsError`, `TaskTemplateFieldsKind` | a nil `*TaskTemplateFieldsError` has the text of the sentinel | the zero kind is invalid | | |
+| `resolve.ErrTaskTemplateName`, `*TaskTemplateNameError` | as above | empty `File` | | |
 | session `TaskTemplates` of the manifest (JSON `task_templates`) | nil gives `"task_templates": []` | | | |
 
 ## 7. Dependents
@@ -290,7 +314,7 @@ The result is in section 10, with the counts before this commit and after it.
 | `docs/80-development/50-process-feedback.md` (status, 4.1) | the split of the trial text | round 1 (done) |
 | `docs/80-development/50-process-feedback.md` section 7.1, table of task files | add `task-brief.md` and `status.md` (written by the lead, no round, no process notes); keep the other rows. The search for each form of a kind (I-36) is in section 10 | fix round 1 (done) |
 | `docs/90-decisions/0037-task-file-templates.md`, `README.md` | the ADR and its index row | round 1 (done); Accepted in the code round |
-| ADR 0007, 0010, 0018, 0019 | status line and index row get "amended by ADR 0037" when 0037 is Accepted (0019: the General core rule covers templates; `docs/20-config-generator.md` section 7.8 and the tests of A20 say the same) | code round, same commit as the status change |
+| ADR 0007, 0010, 0018, 0019 | status line and index row get "amended by ADR 0037" when 0037 is Accepted (0018: the rubric asks for a red run, and the ruling D15 (`0018:108-112`) moves in part to the core, see the `reviewer.yaml` row; 0019: the General core rule covers templates; `docs/20-config-generator.md` section 7.8 and the tests of A20 say the same) | code round, same commit as the status change |
 | `docs/40-orchestrator.md:351` (section 5.2) | the command `task check <session> <task id>` and its three checks: a pointer says that it is the one command `task check` (T-10). The orchestrator task adds the form and the gate checks and updates this section | fix round 1 (pointer, done); the rest in the orchestrator task |
 | `docs/40-orchestrator.md` section 9 (the delivery order: item 7 "The templates task" and the paragraph "The templates task runs with one developer", tip lines `:703` and `:712-717`), the prerequisite of S2c2 (tip line `:865`), the options of the owner decision (`:1216-1260`) and the line `:94` | progress lines: item 7 "done"; the prerequisite of S2c2 holds. The lines are at the tip `7a8904a`; the lines of the base tip differ, so the code round searches for the words | code round (lead or developer, owner decides) |
 | `docs/40-orchestrator.md` open items (tip line `:1324`) | "once the report shape of R11 exists": it exists | code round |
@@ -299,23 +323,26 @@ The result is in section 10, with the counts before this commit and after it.
 | `docs/45-parallel-developers.md:161` | links `developer-done.yaml`; the file stays as the project patch | no change; check the text |
 | `docs/80-development/40-backlog.md:64` (part 4 and "part (4) in the templates task"), `:72`, `:76` | part (4) done; R9 part of the member lifecycle row; the rows that name the templates task | the lead writes the rows after the landing |
 | `docs/80-development/40-backlog.md:81` (the templates row) | the row is split: done (a), (c), DONE WHEN, R9 to R12, R32; open: (b) protocols and the test for a long phrase | lead |
+| `docs/80-development/40-backlog.md:127` (the row "Backport the review round protocol of the reviewer") | the protocol of the row no longer holds `## Round <n>` and "no change of an earlier round": they are core text (T-25). The IDs and the check of each open finding stay in the row | lead |
+| `internal/resolve/reviewrules_test.go:13-17` | the comment says that the review round protocol is not in the core and that the mark `Review rounds:` counts 0. After T-25 the round sections are core text; the mark of the project paragraph still counts 0 in the core. The code round rewrites the comment | code round |
 | New backlog rows (lead) | the superpowers `test-driven-development` skill (T-4); the `findings.md` template; a check of `status.md` by `task check`; the byte check of `TASK GOAL` and `TASK DONE WHEN` against `task-brief.md`, and the deny rules for `task-brief.md` (orchestrator task) | lead |
 | `.agent-team/feedback/handoff.md:41` | the queue item "Templates task" | steward, after the landing |
-| `.agent-team/feedback/lessons/*` (`I-4`, `I-43`, `I-72`, `I-73`, `I-97`, `I-99`, `I-102`) | `Home`, `Measure`, status after the backport | steward; I do not change them |
+| `.agent-team/feedback/lessons/*` (`I-2`, `I-4`, `I-43`, `I-72`, `I-73`, `I-97`, `I-99`, `I-102`) | `Home`, `Measure`, status after the backport; `I-2` says that the round sections of an output file are core text and that the IDs and the check of each fix stay in the project (D15 amended) | steward; I do not change them |
+| `.agent-team/personas/reviewer-trial.yaml:3-4` | the sentence "write each round as a new section, `## Round <n>`. Do not change an earlier round" is now core text (T-25); the code round drops it and keeps the IDs `R<round>-<number>`, the check of each open finding and the state of each | code round |
 | `internal/resolve/lessonrefs_test.go:101`, `:113`; `memberfiles_test.go:276` | test literals `I-4` and `personas/developer-done.yaml`: unchanged while the file keeps its name | no change; run the tests |
 | `library/embed.go` | add `task-templates` to the embed list and the comment | code round |
-| `library/task-templates/*.md` (9 files) | new, `task-brief.md` included | code round |
-| `library/fragments/definition-of-done.md` | new; included by `library/personas/developer.yaml` | code round |
+| `library/task-templates/*.md` (9 files) | new; each starts with a level-1 title line and keeps all its field lines in one header, with no heading line between two of them (T-36) | code round |
+| `library/fragments/definition-of-done.md` | new; included by `library/personas/developer.yaml`; checks 7 and 10 ask only for the evidence and link steps 3, 4 and 1 of the coding workflow (T-37, T-29, T-35) | code round |
 | `library/fragments/work-folder.md` | the tree (`task-brief.md`, `status.md`), the templates sentence, `{{team.task_templates_dir}}`; it also says that a member writes its output file from the template of its kind | code round |
 | `library/fragments/review-rubric.md` | the red run rule (P1) | code round |
-| `library/fragments/claude-coding.md` | step 1 is the one home of the red run rule, with the four cases of A17 (T-29). `definition-of-done.md` check 10 asks only for the evidence and links step 1. `docs/20-config-generator.md:401` and `docs/30-team-workflow.md` section 6 name this fragment | code round |
+| `library/fragments/claude-coding.md` | step 1 is the one home of the red run rule, with the four cases of A17 (T-29, T-35). Steps 3 and 4 are the one home of the order of the checks: the linter and its fixes, then `/simplify` and its fixes, then the full checks, with the rules of 30 §6 (T-37). `definition-of-done.md` checks 7 and 10 ask only for the evidence and link them. `docs/20-config-generator.md:401` and `docs/30-team-workflow.md` section 6 name this fragment | code round |
 | `library/personas/lead.yaml` | steps 1 to 3 (the lead writes `task-brief.md` once, before the first brief), the allow rule | code round |
-| `library/personas/reviewer.yaml`, `adversarial-reviewer.yaml` | the review and verdict files come from the templates; the section list of the verdict file moves into the `verdict` template (one home) and the prompt points to it; `MAY NOT READ` agrees with the read denies of ADR 0035 | code round |
+| `library/personas/reviewer.yaml`, `adversarial-reviewer.yaml` | the review and verdict files come from the templates; the section list of the verdict file moves into the `verdict` template (one home) and the prompt points to it; each round of a review file is a new section that starts with its own field lines, and an earlier round stays as written (T-25, core text: the amended ruling D15 of ADR 0018); `MAY NOT READ` agrees with the read denies of ADR 0035 | code round |
 | `internal/resolve/handoffs.go` and its tests | the text "report or review" in the hand-off sections; the text of a member that writes a verdict | code round (C27) |
 | `internal/resolve/memberfiles_test.go:26-27` (`TestMembersNameOwnTaskFiles`, the `taskFile` pattern) | a prompt now names `{{team.task_templates_dir}}/<name>.md`; the test must not read a template name as a task file of another member. `task-brief.md` is a task file with no member name: the test accepts it | code round |
 | `internal/resolve/fragmentorphans_test.go` | a new fragment must be included | code round |
 | `internal/resolve/team.go`, `vars.go` | the variable and its doc comment; `PlaceholderVars` | code round |
-| `internal/resolve/templates.go` (new), `internal/taskfile` (new) | lookup, errors, parser, checks | code round |
+| `internal/resolve/tasktemplates.go` (new), `internal/taskfile` (new) | lookup, errors (the `TaskTemplate` names of T-33, R-14), the check of a new `-brief` template (T-32), parser, checks | code round |
 | `internal/session`, `internal/schema/schemas/*.json` | the copy, the manifest field, the manifest schema if it lists fields | code round |
 | `cmd/agent-team` (`main.go` usage text, `commands.go`) | the command `task` with the subcommand `check`; the usage text | code round |
 | `CLAUDE.md` package map | add `internal/taskfile` with `docs/20-config-generator.md` (section 10.1) | code round |
@@ -362,17 +389,19 @@ code, then the test again. The tests of one step run with `go test -race
    `TestTemplatesHaveNoVariables`. Code: `library/embed.go`, the 9 files.
 3. **Lookup, override and errors in `internal/resolve` (A2, A29, C21, C22, C38).**
    Tests: `TestTemplatesOverrideByName`, `TestTemplatesLookupOrder`,
-   `TestTemplateFieldsError`, `TestTemplateNameError`,
-   `TestTemplateNewBriefHeader`. Code: `templates.go`; `validate` and `build`
-   call it.
+   `TestTaskTemplateFieldsError`, `TestTaskTemplateNameError`,
+   `TestTaskTemplateNewBriefHeader`. Code: `tasktemplates.go` (the loader, with
+   the check of a new `-brief` template, T-32); `validate`, `build` and
+   `task check` call it.
 4. **The variable (A3, C24).** Tests: `TestTeamTaskTemplatesDir`,
    `TestExplainTaskTemplatesDirPlaceholder`,
    `TestValidateTaskTemplatesDirPlaceholder`. Code: `team.go`.
 5. **The session copy and the manifest (A4).** Tests: the golden build test,
    `TestManifestTaskTemplates`. Code: `internal/session`, the manifest schema.
 6. **The checks (A10, A11, A12, A13, A24 to A28, C1 to C20, C28 to C32, C34,
-   C36, C37, C39).** Tests: `TestCheckFixtures`, `TestCheckRounds`,
-   `TestCheckOutputRounds`, `TestCheckSkipsOlderFiles`, `TestCheckDoneWhenItems`,
+   C36 and C37, C39 to C42).** Tests: `TestCheckFixtures`, `TestCheckRounds`,
+   `TestCheckOutputRounds`, `TestCheckHeader`, `TestCheckSkipsOlderFiles`,
+   `TestCheckDoneWhenItems`,
    `TestDoneWhenTable`, `TestOpenFit`, `TestCheckServes`, `TestCheckTaskBrief`,
    `TestCheckDependents`, `TestVerdictFit`, `TestCheckNoFiles`,
    `TestVerdictValuesMatchTemplates`. Code: `Check` and its helpers.
@@ -382,7 +411,8 @@ code, then the test again. The tests of one step run with `go test -race
 8. **The text of the core members (A14, A15, A16, A17, A25, A30, A31, C23, C27,
    C33).** Tests: `TestLeadPromptTemplates`, `TestLeadAllowsTaskCheck`,
    `TestLeadRoutesVerdicts`, `TestDefinitionOfDone`, `TestCodingWorkflowRedRun`,
-   `TestRedRunRuleOnce`, `TestRubricRedRun`, `TestPromptTemplateNamesExist`, the
+   `TestCodingWorkflowCheckOrder`, `TestCodingRulesOnce`, `TestRubricRedRun`,
+   `TestPromptTemplateNamesExist`, the
    hand-off test. Code: the persona and fragment files, `handoffs.go`; fix
    `memberfiles_test.go` and `fragmentorphans_test.go`.
 9. **The project layer and the scripts (A18, A19, A22, C25, C26).** Tests:
@@ -407,13 +437,13 @@ branch, and a new adversarial reviewer gives the merge verdict.
 - `docs/20-config-generator.md`, `docs/30-team-workflow.md`,
   `docs/80-development/50-process-feedback.md`
 - Fix round 1 also changes `docs/40-orchestrator.md`: one pointer in section 5.2
-  to the one command `task check` (T-10), and no other line. Fix rounds 2 and 3
+  to the one command `task check` (T-10), and no other line. Fix rounds 2 to 4
   change only the files above it.
 
 ## 10. Search results
 
 Filled in from the commands of section 7.1. The "before" column is the start tip
-`4732fd1`. The "after" column is the tree of fix round 3. Both columns leave out
+`4732fd1`. The "after" column is the tree of fix round 4. Both columns leave out
 this plan, because the plan holds the patterns and their counts in its own text,
 and a search that counts the table in itself changes the table. A cell is hits,
 then the number of files. The new hits are in the files of section 9 (this plan
@@ -427,13 +457,13 @@ task may not change (section 7.2) or which record history.
 | `team\.task_templates_dir` | 0 / 0 | 9 / 3 | All new: 20, 30 and ADR 0037 |
 | `library/templates` | 2 / 2 | 2 / 2 | Both hits are old: the requirements and the backlog row 81 (the design pages do not name the path) |
 | `library/task-templates` | 0 / 0 | 0 / 0 | The design pages say `task-templates/` of the library, with no `library/` prefix; the plan names the path |
-| `task\s+check` | 15 / 3 | 57 / 7 | The old hits are in the orchestrator design (section 5.2, now with a pointer) and two history files |
+| `task\s+check` | 15 / 3 | 61 / 7 | The old hits are in the orchestrator design (section 5.2, now with a pointer) and two history files |
 | `(change\|review\|verdict)-brief` | 0 / 0 | 11 / 3 | All new |
 | `brief\s+templates?` | 7 / 5 | 13 / 7 | Old hits: backlog row 81, requirements, lessons `I-43`, `I-72`, `I-73` (steward) |
 | `report\s+(shape\|template)` | 4 / 3 | 6 / 5 | Old hits: requirements R11, the orchestrator design, row 81 |
 | `status\.md` | 24 / 4 | 38 / 7 | Old hits: orchestrator design sections 5.6 and 7 (S2c2 keeps the deny rules), backlog, requirements |
 | `DONE\s+WHEN` | 27 / 4 | 59 / 8 | Old hits: requirements R6, R7, R32, the orchestrator design, the backlog |
-| `red\s+run` | 0 / 0 | 14 / 3 | All new: the one home in 30 §6, the pointers in 30 §5.2 and §7, ADR 0037 and 50 §4.1 |
+| `red\s+run` | 0 / 0 | 15 / 3 | All new: the one home in 30 §6, the pointers in 30 §5.2 and §7, ADR 0037 and 50 §4.1 |
 | `definition\s+of\s+done` | 12 / 8 | 22 / 10 | Old hits: `developer-done.yaml`, lessons, process feedback table 5, backlog rows |
 | `task\s+file\s+templates?` | 3 / 3 | 12 / 7 | Old hits: ADR 0018 history, the backlog, the orchestrator design |
 | `templates\s+task` | 40 / 13 | 43 / 14 | Old hits are progress lines of section 7.3 and history |
@@ -444,7 +474,7 @@ task may not change (section 7.2) or which record history.
 | `verdict-fit` | 0 / 0 | 4 / 3 | All new: 20 §10.1, 30 §5.1 and ADR 0037; `open-fit` is the kind of the `OPEN` rule (T-20) |
 | `open-fit` | 0 / 0 | 3 / 3 | All new: the same three files |
 | `verdict-fit\|open-fit` | 0 / 0 | 7 / 3 | All new. Each hit that names `verdict-fit` is about the counts; each hit about `OPEN: none` names `open-fit` |
-| `no-task-brief` | 0 / 0 | 1 / 1 | All new: 20 §10.1 (30 §5.1 and ADR 0037 say it in words) |
+| `no-task-brief` | 0 / 0 | 2 / 2 | All new: 20 §10.1 and the folder with an older first brief in 30 §5.1 (ADR 0037 says it in words) |
 | `fit\s+(rule\|check)` | 0 / 0 | 0 / 0 | None outside this plan; the design pages say "must fit" |
 | `question\s+(Q\|N)[1-8]` | 1 / 1 | 1 / 1 | The old hit is the backlog row 126 (a question of an older plan); no design page has a "question Qn" or "question Nn" text |
 | `bare\s+\W?none\|n/a` | 41 / 22 | 43 / 24 | Old hits: `n/a` in tables of the lessons, `library/library.yaml` and test files. The new hits are the `DEPENDENTS` rule (T-18) in 30 §5.1 and ADR 0037 (20 §10.1 now links to it) |
@@ -453,12 +483,20 @@ task may not change (section 7.2) or which record history.
 | `golden\s+test\s+covers` | 0 / 0 | 1 / 1 | The one hit is the first case of the red run rule in 30 §6 (its one home); the ADR and the other pages link to it |
 | `value\s+of\s+a\s+field\|rest\s+of\s+its\s+line\|next\s+field\s+line` | 0 / 0 | 4 / 2 | All new: the value rule in 30 §5.1 (field lines) and ADR 0037; both say that a value ends at the next field line or the next heading (T-25) |
 | `expected\s+to\s+fail\|missing-field.{0,10}for\s+.TEMPLATE` | 0 / 0 | 0 / 0 | None: R-8 now says that the briefs of this task pass with a note (T-24), and no design page says that a brief with no `TEMPLATE` field gets `missing-field` |
-| `Round\s+<n>\|several\s+rounds\|earlier\s+rounds?` | 23 / 15 | 28 / 16 | Old hits: the orchestrator design and lessons (rounds of a task, other sense). The new hits are the round sections of an output file (T-25) in 30 §5.1, 20 §10.1 and ADR 0037 |
+| `Round\s+<n>\|several\s+rounds\|earlier\s+rounds?` | 23 / 15 | 30 / 17 | Old hits: the orchestrator design and lessons (rounds of a task, other sense). The new hits are the round sections of an output file (T-25) in 30 §5.1, 20 §10.1, ADR 0037 and the split of the round protocol in 30 §7 and 50 §4 |
 | `serves` | 17 / 13 | 23 / 15 | Old hits are the word "serves" in other senses. The new hits are the `serves <T-IDs>` clause of A24 |
-| `Not\s+checked` | 38 / 16 | 46 / 17 | Old hits: the adversarial reviewer prompt and design (the sections "Checked" and "Not checked" of a verdict file, which agree with the section `## Not checked` of T-17), the lead trial prompt, ADRs 0010, 0018 and 0035. The new hits: 30 §5.1 and §7 (the lead rule for `no merge`) and ADR 0037 |
+| `Not\s+checked` | 38 / 16 | 48 / 17 | Old hits: the adversarial reviewer prompt and design (the sections "Checked" and "Not checked" of a verdict file, which agree with the section `## Not checked` of T-17), the lead trial prompt, ADRs 0010, 0018 and 0035. The new hits: 30 §5.1 and §7 (the lead rule for `no merge`) and ADR 0037 |
 | `templates_dir` | 1 / 1 | 10 / 4 | The one old hit is the backlog row 81; the nine new hits are `team.task_templates_dir` |
 | `templates/` | 14 / 8 | 26 / 10 | See the list of each hit below |
-| `\btemplates\b` | 82 / 23 | 161 / 27 | See the list below |
+| `\btemplates\b` | 82 / 23 | 165 / 27 | See the list below |
+| `fenced\s+block\|heading\s+line` | 0 / 0 | 20 / 2 | All new: the definitions and their use in 30 §5.1 (the one home) and the use in ADR 0037 |
+| `before\s+any\s+heading\|first\s+heading\|header\s+at\s+the\s+top` | 0 / 0 | 3 / 2 | All new: the round rule in 30 §5.1 (a file with no round section has its header at the top) and ADR 0037 |
+| `round\s+protocol\|Round\s+<n>` | 15 / 7 | 17 / 8 | Old hits: ADR 0018 (the ruling D15, which ADR 0037 amends), the backlog row 127 (the lead updates it), `reviewer-trial.yaml:4` (the code round drops the part that is core) and `internal/resolve/reviewrules_test.go:16` (see section 7.2). New: 30 §5.1 and §7 (the split), 50 §4 and ADR 0037 |
+| `docs\s+only\|pure\s+docs\|report\s+says\s+why` | 5 / 3 | 7 / 4 | Old hits: `lead-trial.yaml:156`, `:167` (the project rules of the lead: another sense), the backlog row 84 and the requirements (another sense). New: 30 §6 (the red run rule, the one home) |
+| `skipp(ed\|s)` | 51 / 16 | 58 / 18 | Most hits are other senses (code, CI, the tool sources). The new hits are the skip of T-24 in 20 §10.1 and 30 §5.1 and in ADR 0037; a symbolic link is "not read", not "skipped" (R-13) |
+| `(?<!Task)(ErrTemplate\|TemplateFieldsError\|TemplateNameError\|TemplateFieldsKind)\|resolve\.Templates?\b` | 0 / 0 | 0 / 0 | None outside this plan: the old Go names of T-33 appear only in R-14 |
+| `ErrTaskTemplate\|TaskTemplate(FieldsError\|NameError\|FieldsKind\|s)\b` | 0 / 0 | 9 / 2 | All new: 20 §7.1, §8, §12 and ADR 0037 |
+| `Step\s+6` | 17 / 7 | 16 / 6 | The sentence in 30 §6 about a step 6 of `claude-coding.md` is gone (R2-10). The other hits are steps 6 of dated plans and ADR 0010 (history) |
 
 The word `templates` has two senses. The folder of the task file templates is now
 `task-templates` (T-27). The herdr templates of the members (section 9.3 of 20)
@@ -530,8 +568,8 @@ findings (R1-1 to R1-11). The owner answered the open points on 2026-12-17
 | R1-2 T-24 and T-26 | skip with a note; R-8 changed; R-12 (stream); C36, C39 | A25, A28; R-8, R-12 |
 | R1-3 T-23 | the fourth case, one home | A16, A17, C33; 30 §5.2, §6, §7; ADR 0037 |
 | R1-4 one home for each rule | 20 §10.1 keeps the command contract and links the shape rules | 20 §10.1; 30 §5.1 |
-| R1-5 split of `developer-done.yaml` | a row for each part; the core text of each check has one home in 30 §5.2 | 50 §4.1; 30 §5.2 |
-| R1-6 T-29 | one home in `claude-coding.md` step 1; `TestRedRunRuleOnce` | A17, A30; section 7.2 |
+| R1-5 split of `developer-done.yaml` | a row for each part; the core text of each check has one home in 30 §5.2; fix round 4 adds "(for example git)" to check 4 | 50 §4.1; 30 §5.2 |
+| R1-6 T-29 | one home in `claude-coding.md` step 1; `TestCodingRulesOnce`; fix round 4 gives steps 3 and 4 the order of the checks (T-37) | A17, A30; section 7.2 |
 | R1-7 A20, C20, C14, A9 | count 9; `missing-field`; R-13; usage claim dropped | A9, A20, C14, C14b, C20 |
 | R1-8 ADR 0019 | named in Amends and in section 7.2 | ADR 0037; section 7.2 |
 | R1-9 lines of `docs/40-orchestrator.md` | cited by section and by tip line; the stale line `:708-709` added | section 7.2, 7.3 |
@@ -544,10 +582,41 @@ findings (R1-1 to R1-11). The owner answered the open points on 2026-12-17
 | T-24 skip of a brief with no `TEMPLATE` | as written | A25, A28, C29, C36 |
 | T-25 round sections | as written | A28, C37; 30 §5.1 |
 | T-26 skip of an output file | as written; `task-brief.md` always checked | A28, C36, C39 |
-| T-27 `task-templates` | as written; the Go types keep `Template` (R-14, open question) | A1 to A4; R-14 |
-| T-28 a new `-brief` template needs the header | as written; the check is in the loader (R-11) | A29, C38; 20 §8 |
+| T-27 `task-templates` | as written; T-33 renames the Go names too (R-14) | A1 to A4; R-14 |
+| T-28 a new `-brief` template needs the header | as written; the check is in the loader (R-11, T-32) | A29, C38; 20 §8 |
 | T-29 one home of the red run rule | as written | A17, A30 |
-| T-30 the lead rule for each `VERDICT` | as written | A31; 30 §7 |
+| T-30 the lead rule for each `VERDICT` | as written; T-31 confirms the actions | A31; 30 §7 |
+
+The second review of the plan (`review-reviewer.md`, round 2) closed R1-1 to R1-4
+and R1-7 to R1-11 and left 7 P1 and 5 P2 findings. The owner answered on
+2026-12-17 (T-31 to T-39, section 2). Fix round 4 answers each finding:
+
+| Finding | Answer | Where |
+|---|---|---|
+| R1-5 check 4 has no example | "(for example git)" added to check 4 | 30 §5.2 |
+| R1-6 two homes of the order of the checks | T-37: steps 3 and 4 of `claude-coding.md` are the home; check 7 asks for the evidence; the once-test covers the order | A30; 30 §5.2, §6; section 7.2 |
+| R2-1 heading line and fenced block | defined once in 30 §5.1; C19 has 11 inputs | A28, C19; 30 §5.1 |
+| R2-2 title line and the compared fields | T-36: a title line may come first; the templates show it; the header is compared; the false sentence is gone; C42; blank lines after a round heading are allowed (C37) | A5, A28, C37, C42; 30 §5.1 |
+| R2-3 the round protocol, three places | 30 §7 rewritten; ADR 0037 amends the ruling D15 of ADR 0018; section 7.2 rows for `reviewer.yaml`, `reviewer-trial.yaml` and lesson `I-2` | 30 §7; ADR 0037; section 7.2 |
+| R2-4 no red run and no reason | T-35: the reason line, P2 if missing, P1 for a change that needs a red run and has none; the four places agree; C33 has six cases | A16, A17, C33; 30 §5.2, §6, §7; ADR 0037 |
+| R2-5 two homes of the T-28 rule, and of `TASK ID` | the T-28 rule is in 20 §8; 30 §5.1 names the case and links; 20 §10.1 links 30 §5.1 | 20 §8; 30 §5.1; 20 §10.1 |
+| R2-6 "skipped" and "not read" | R-13 and C14b say "not read" for a link; the test counts what is not read | R-13, C14b; 20 §10.1; 30 §5.1 |
+| R2-7 problems of a 0-byte file | C20 counts one `missing-field` for each field | C20 |
+| R2-8 the T-32 failure in 20 §10.1 | named | 20 §10.1 |
+| R2-9 a mixed folder | C40 | C40 |
+| R2-10 a step 6 that does not exist | the sentence is gone from 30 §6 | 30 §6 |
+
+| Owner point | Decision | Where |
+|---|---|---|
+| T-31 the lead actions for each `VERDICT` | as written | A31; 30 §7 |
+| T-32 the check of a new `-brief` template | in the library loader; replaces the question in R-11 | A29, C38; R-11; 20 §8 |
+| T-33 the Go names | rename (`TaskTemplate`); replaces the first R-14 | R-14; section 6; section 8 |
+| T-34 skipped briefs keep the round checks | as written; C41 | A28, C41; 30 §5.1 |
+| T-35 the reason line for a change with no red run | as written | A16, A17, C33 |
+| T-36 a title line before the header | a title line first; the reading for other headings is in C42 | A5, A28, C42 |
+| T-37 the order of the checks | steps 3 and 4 of `claude-coding.md` | A15, A30; 30 §6 |
+| T-38 plan review rounds | do not count toward the limit | plan header |
+| T-39 the rule-home table | section 13 | section 13 |
 
 **Q1. The order of the template lookup. Answer: (a), T-9.** T-2 says a project or extension library
 replaces a template by name, "layer order as for fragments". A fragment has no
@@ -627,3 +696,52 @@ phrase shared by two fragments (T-7); loading a `test-driven-development` skill
 (S2c2); the byte check of R6 (the copy of `TASK GOAL` and `TASK DONE WHEN` from
 `task-brief.md`, which compares the `T<n>` IDs too, T-16) and the form of
 `task check` with a session and a task ID (S2c3, T-10).
+
+## 13. The rule-home table (T-39)
+
+Each rule that the design states has one home, and no other place states it in
+full. The table lists each rule, its home (`page:line` of the tip that holds this
+plan, where `20`, `30` and `50` are the pages of section 3), the pattern of the
+joined-line search that shows the other statements of it, and what each other hit
+is: a link, a pointer, another sense, or a record. A reviewer runs each pattern.
+Each fix round keeps the table current: it adds a row for each new rule, moves the
+lines of a home that moved, and lists each new hit.
+
+The search, with the pattern in `P` (in the table, `\|` stands for `|`):
+
+```text
+P='<pattern>' perl -0777 -ne 'BEGIN{$r=qr/$ENV{P}/i} while(/$r/g){$l=1+(substr($_,0,$-[0])=~tr/\n//);print "$ARGV:$l\n"}' docs/20-config-generator.md docs/30-team-workflow.md docs/40-orchestrator.md docs/80-development/50-process-feedback.md $(git ls-files library .agent-team/personas .agent-team/fragments)
+```
+
+The search covers the design pages, the core library and the project layer. This
+plan, ADR 0037, the dated plans, the backlog and the lessons are records of a
+rule, not homes, and may restate it, so the search leaves them out. A pattern
+uses `[\s\S]` where it must cross a line end, because `.` does not.
+
+| Rule | Home | Pattern | Other hits |
+|---|---|---|---|
+| Field line, heading line, fenced block, end of a value | 30:311-328 | `(heading\s+line\s+is\|fenced\s+block\s+is\|three\s+backticks\|next\s+field\s+line)` | none: the 3 hits are in the home |
+| Header of a file, title line, a template keeps its fields in its header | 30:330-340 | `(title\s+line\|level-1\|heading\s+line\s+of\s+level\s+1)` | 30:438 (the `## Not checked` rule: another sense, "heading line of level 1 or 2") |
+| Rounds of an output file, the newest round is checked | 30:449-465 | `(newest\s+round\|level-2\s+heading\|round\s+section)` | 30:336 (pointer to the home), 30:482 (round files of a brief: another sense), 30:1009 (the reviewer text: a link), 20:1222 (Go API: names the round sections), 50:105, 50:107 (the project split: links), 50:421 (the table of task files: the kinds), `library/fragments/work-folder.md:28` (the reading order of round files: another sense) |
+| `DEPENDENTS` words and the `<word>: <reason>` form | 30:367-388 | `DEPENDENTS` | 30:439 (the `## Not checked` item reuses the words: a link), 20:1191 (the kinds table: a link), `lead-trial.yaml:128`, `:136` (project guidance for the Dependents part: another sense), 40:714 (history) |
+| `VERDICT` fit to `FINDINGS` | 30:425-435 | `approve-with-nits[\s\S]{0,120}P0` | 30:422 (the table of the values and the counts form: another sense) |
+| `DONE WHEN` item form and `serves` (R32, T-15) | 30:397-412 | `(serves\s+<T-IDs>\|D<n>\s+\[<kind>\])` | none: the 1 hit is in the home |
+| Values that `task check` compares (`TASK ID`, `MEMBER`, `ROUND`, `BUILDS ON`, `FINDINGS`, `COMMIT`, `VERDICT`) | 30:471-477 | `name\s+of\s+the\s+task\s+folder` | none: the 1 hit is in the home |
+| A file with no `TEMPLATE` field is skipped with a note; the round checks stay (T-24, T-26, T-34) | 30:509-521 | `(no\s+template\s+check\|counts\s+the\s+file\s+as\s+checked\|note\s+line)` | 20:1207 (the format and the stream of the note line: the home of the output, next row) |
+| A new `-brief` template needs the header of the core member briefs (T-28, T-32) | 20:888-898 | `ends\s+in\s+.-brief\|HOW\s+TO\s+REPORT` | 20:1173 (names the failure of `task check`: a link), 30:292, 30:294 (the form of a brief template name: another sense), 30:363 (the header table row: the field itself) |
+| Template lookup order (T-9) | 20:882-886 | `first\s+match\s+wins` | 20:878 (the lookup of capabilities: another sense) |
+| A symbolic link is not read; a named file that is not regular is a problem | 20:1175-1183 | `symbolic\s+link` | 20:224, 20:640, 20:857, 20:941 (library and plugin paths: another sense) |
+| The problem kinds and the section 5.1 rule of each | 20:1185-1204 | `\b(missing-field\|unknown-field\|field-order\|empty-field\|unfilled-field\|unknown-template\|no-first-brief\|round-gap\|no-brief\|no-task-brief\|verdict-fit\|open-fit\|bad-value\|done-when\|file-name)\b` | each kind is named at its rule in 30 (30:426, 30:462, 30:477, 30:521, 30:525: pointers) and 20:1175 (the `file-name` rule: the home of that kind), 20:906 (another sense) |
+| The output of the command: note line, summary, streams | 20:1205-1211 | `checked\s+<n>\s+files\|<file>:\s+note` | none: the 2 hits are in the home |
+| The red run rule (T-13, T-19, T-23, T-29, T-35) | 30:711-724; code: step 1 of `claude-coding.md` | `no\s+red\s+run\|needs\s+a\s+red\s+run\|needs\s+none` | 30:588 (check 10 asks for the evidence), 30:1073, 30:1074 (the rank: next row), 50:141 (the split table: names the check) |
+| The rank of a missing red run (P1) and of a missing reason line (P2) | 30:1071-1075 | `(P1\|P2)\b[\s\S]{0,160}(red\s+run\|reason\s+line)\|(red\s+run\|reason\s+line)[\s\S]{0,160}\bP[12]\b` | none: the 2 hits are in the home |
+| The order of the checks (T-37) | 30:726-735; code: steps 3 and 4 of `claude-coding.md` | `linter[\s\S]{0,80}simplify\|simplify[\s\S]{0,80}full\s+checks` | 30:579 (check 7 names what to quote: the evidence), 50:134 (the split table: names the topics), `developer-done.yaml:62` (the trial text, which the code round cuts to the project part) |
+| The core text of each check of the definition of done | 30:544-590 | `(mutants?[\s\S]{0,60}(missing\s+test\|passes)\|loops?\s+in\s+tests\|another\s+tool\s+decides)` | 50:131 (the split table: names the checks), `developer-done.yaml:23`, `:24`, `:28` (the trial text, cut in the code round) |
+| What the lead does for each `VERDICT` value (T-30, T-31) | 30:971-985 | `The\s+lead\s+does\s+next\|a\s+rule\s+for\s+each\s+value\s+of\s+.VERDICT` | none: the 2 hits are in the home |
+| Which part of the round protocol is core and which is project (D15 amended) | 30:1008-1017 | `round\s+protocol\|Round\s+<n>` | 30:463 (the core has no other round protocol: a pointer to the home), 50:105 (the project split: a link), 50:583 (history of run 2), `reviewer-trial.yaml:4` (the project text; the code round drops the part that is core) |
+
+The table found four second statements in fix round 4, and each is now a pointer
+to the home above: the rank of a missing red run (check 10, the end of 30 §6 and
+the rubric), the `TASK ID` rule and the rule of a link in the default scan (each
+had a second statement in 30 §5.1), and the split of the round protocol (30 §5.1
+and 30 §7).

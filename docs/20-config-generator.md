@@ -150,10 +150,10 @@ not called `templates`, because the session folder already has the herdr
 templates of the members (section 9.3). A name is a
 lowercase letter, then lowercase letters, digits and `-`. A folder, a file with
 another extension or a file with another name form in `task-templates/` is a build
-error that names the file (`*TemplateNameError`, which matches
-`ErrTemplateName`). A template is a Markdown file that the build copies without
-change, so it holds no `{{...}}` variable. The fields of a template are its
-field lines
+error that names the file (`*TaskTemplateNameError`, which matches
+`ErrTaskTemplateName`). A template is a Markdown file that the build copies without
+change, so it holds no `{{...}}` variable. The fields of a template are the field
+lines of its header
 ([team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates)).
 
 The core library holds no plugin folder. Its tools come from the
@@ -885,15 +885,17 @@ Rules:
   other templates of that name. The set of templates in effect is each name that
   any library has. A template that replaces a core template must have each field line of
   the core template, in the same relative order, and may add field lines. If it
-  does not, `validate` and `build` fail with a `*TemplateFieldsError` that
-  matches `ErrTemplateFields`: `template <name>: <file> lacks the field <FIELD>
-  of <core file>` (or `has the field <FIELD> out of order`). A template with a
-  new name has no core template of that name to compare with, with one rule: a
-  new name that ends in `-brief` must start with the header fields of the core
-  member briefs, that is, the field lines of the core `change-brief` up to and
-  including `HOW TO REPORT`, in the same order (owner decision T-28). It fails
-  the same way, with a `*TemplateFieldsError`, so the failure is in `validate`,
-  `build` and `task check`, which all load the templates in effect. A name that no library has is
+  does not, `validate` and `build` fail with a `*TaskTemplateFieldsError` that
+  matches `ErrTaskTemplateFields`: `template <name>: <file> lacks the field
+  <FIELD> of <core file>` (or `has the field <FIELD> out of order`). A template
+  with a new name has no core template of that name to compare with, with one
+  rule, which has its one home here (owner decisions T-28 and T-32): a new name
+  that ends in `-brief` must start with the header fields of the core member
+  briefs, that is, the field lines of the core `change-brief` up to and including
+  `HOW TO REPORT`, in the same order. The loader of the libraries checks it, with
+  the code that checks a replacement, and it fails the same way, with a
+  `*TaskTemplateFieldsError`, so the failure is in `validate`, `build` and `task
+  check`, which all load the templates in effect. A name that no library has is
   not an error of the build, because a prompt names a template by a path and not
   by a variable. A test checks that each template that a core prompt or fragment
   names by `{{team.task_templates_dir}}` is in the core library. `agent-team task
@@ -1167,7 +1169,8 @@ built.
   (section 8) from the core library, the locked extension libraries and the
   project. It fails with the error of `validate` when the project, the lock file
   or a library is not usable, and with the error of section 8 when a template
-  does not keep the fields of its core template.
+  does not keep the fields of its core template, or when a new template with a
+  name that ends in `-brief` lacks the header of the core member briefs (T-32).
 - **The checks.** Each problem has a kind, a file and a message.
   1. `file-name`: a file name that starts with `task-brief`, `brief`, `report`,
      `review` or `verdict` and does not follow the forms of the
@@ -1176,7 +1179,8 @@ built.
      number from 1 with no leading zero). A named `<file>` that is not found, is
      not a regular file (for example a symbolic link), or is of a kind that the
      command does not check (for example `log.md`), is a problem too. A symbolic
-     link that the command finds without a `<file>` is not read and not counted.
+     link that the command finds without a `<file>` is not read: it is not in
+     `<n>` and has no note.
   2. The kinds of the other problems. The rule of each kind is in the
      [team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates),
      the one home of the shapes of the files. This list names the kinds and the
@@ -1184,7 +1188,7 @@ built.
 
      | Kind | A problem of | The rule is in section 5.1 at |
      |---|---|---|
-     | `missing-field`, `unknown-field`, `field-order`, `empty-field`, `unfilled-field` | each checked file | Field lines; the `DEPENDENTS` words; the parts of the task brief that may be `none` |
+     | `missing-field`, `unknown-field`, `field-order`, `empty-field`, `unfilled-field` | each checked file | Field lines; the header of a file; the rounds of an output file; the `DEPENDENTS` words; the parts of the task brief that may be `none` |
      | `unknown-template` | a brief | The header of a brief (`TEMPLATE`) |
      | `bad-value` | each checked file | The header of a brief; the header of a report, a review and a verdict |
      | `done-when` | each checked file | DONE WHEN; the output `DONE WHEN`; the task brief |
@@ -1194,11 +1198,10 @@ built.
      | `verdict-fit` | a review or a verdict | The table of `VERDICT` and counts |
      | `open-fit` | a report | The edge cases |
 
-     Which files get these checks, and which are skipped with a note, is in the
-     [edge cases](30-team-workflow.md#51-the-task-file-templates) of section 5.1
-     (a brief with no `TEMPLATE` field, T-24 and T-26). `task-brief.md` is always
-     checked, and its `TASK ID` is the name of the task folder. For an output
-     file, the command checks the newest round of the file (T-25).
+     Which files get these checks, which are skipped with a note, and which
+     round of an output file is checked are in section 5.1 (the
+     [edge cases](30-team-workflow.md#51-the-task-file-templates), T-24, T-25, T-26
+     and T-34).
 - **Output.** For each problem, the command writes one line
   `<file>: <kind>: <message>` to the error output. For a file that the command
   skips (T-24, T-26) it writes one note line `<file>: note: <message>`, also to
@@ -1264,14 +1267,16 @@ its own `go test` run after the other tests. Tests that run at the same time
   [team workflow](30-team-workflow.md#51-the-task-file-templates), and the build
   copies each template in effect and lists it in `manifest.json`. A template
   of a project replaces a core template by name, keeps its fields or fails with
-  `ErrTemplateFields`, and a bad file name fails with `ErrTemplateName`. The
+  `ErrTaskTemplateFields`, and a bad file name fails with `ErrTaskTemplateName`. The
   fixed values of `VERDICT` in the code equal the values in the placeholder of
   each core template. Each template that a core prompt or fragment names by
   `{{team.task_templates_dir}}` is in the core. The tests count the templates and
   the names that they compared. `task check` has a fixture task folder for
   each problem kind of section 10.1, a fixture that passes, and a fixture of
-  older task files, with no `TEMPLATE` field, that passes with notes (T-24). Each
-  fixture test counts the problems and the notes that it expects.
+  older task files, with no `TEMPLATE` field, that passes with notes (T-24), one
+  of the same files with a gap in the round numbers that fails (T-34), and one
+  folder with an older first brief and a later round that has a `TEMPLATE` field.
+  Each fixture test counts the problems and the notes that it expects.
 - Review rule tests: the prompt of each core member has the text of each
   review rule from its one home, once, and no other member has it. The
   prompt of the adversarial reviewer has the steps, the attack checklist,
