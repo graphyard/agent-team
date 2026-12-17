@@ -31,10 +31,11 @@ func claudeSentences() []string {
 	}
 }
 
-// TestBaseHasNoClaudeRule checks that the text of the core base persona,
-// with its fragments, states no Claude Code rule, so a persona of another
-// provider that extends base does not get one.
-func TestBaseHasNoClaudeRule(t *testing.T) {
+// TestBaseHasNoMovedClaudeRule checks that the text of the core base persona,
+// with its fragments, does not hold the sentences that moved into the persona
+// claude (ADR 0034). Base keeps two Claude Code texts by owner decision: the
+// rule that a cd is a tool call of its own, and /simplify as an example.
+func TestBaseHasNoMovedClaudeRule(t *testing.T) {
 	t.Parallel()
 	base := words(withFragments(t, personaText(t, basePersona)))
 	if !strings.Contains(base, "## Git workflow") {
