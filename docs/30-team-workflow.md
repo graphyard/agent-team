@@ -1,6 +1,11 @@
 # Team workflow
 
-> **Status:** Implemented (S3).
+> **Status:** Partly implemented (S3).
+> Built: everything on this page except the items below.
+> Not yet: the task file templates, the `agent-team task check` command and
+> the definition of done of the developer (sections 5.1 and 5.2,
+> [ADR 0037](90-decisions/0037-task-file-templates.md)), and the `status.md`
+> file and the lead steps that use them (sections 5 and 7).
 
 This page describes how the members of a core team work together on a task:
 the lead delegates, the members share a work folder, and each task has its
@@ -224,7 +229,8 @@ Each task has a folder in the work root:
   review-<member>.md    # a reviewer: findings, verdict, the commits reviewed
   verdict-<n>-<member>.md  # the adversarial reviewer: one file for each merge verdict
   probes-<member>/      # the adversarial reviewer: its probe scripts and their output
-  log.md                # the lead: decisions, status, the order of landing
+  status.md             # the lead: the current state, rewritten after each hand-off
+  log.md                # the lead: decisions, the order of landing, the rulings of the members
   worktrees/
     <repo name>/        # git worktree of the repo, on the branch task/<task id>
 ```
@@ -256,6 +262,209 @@ Each task has a folder in the work root:
   then reports it and asks the user, as step 5 says for any file that is
   left ([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
 
+### 5.1 The task file templates
+
+[ADR 0037](90-decisions/0037-task-file-templates.md) records the decisions of
+this section. Each task file that has a fixed shape has a template in the
+`templates/` folder of the core library. The lead copies a template and fills
+it in; `agent-team task check` checks the result. A member finds the templates
+through the variable `{{team.templates_dir}}`: the build copies the winning
+templates into the session folder, so a project can replace one
+([configuration generator design, sections 7.1 and 8](20-config-generator.md)).
+The templates are named by the kind of file. Their names hold no member and no
+persona (R12). The file that a template produces keeps the name of its member
+(section 5 and ADR 0012).
+
+| Template | Produces | Written by | Read by |
+|---|---|---|---|
+| `change-brief` | `brief-<member>.md` and its round files, for a member that changes files | lead | that member, `task check` |
+| `review-brief` | the same, for a member that writes a review | lead | that member, `task check` |
+| `verdict-brief` | the same, for a member that writes a merge verdict | lead | that member, `task check` |
+| `report` | `report-<member>.md` | a member that writes no review and no verdict | lead, `task check` |
+| `review` | `review-<member>.md` | a reviewer | lead, `task check` |
+| `verdict` | `verdict-<n>-<member>.md` | an adversarial reviewer | lead, `task check` |
+| `status` | `status.md` | lead | lead (to resume), the user |
+| `log` | `log.md` | lead | lead |
+
+A brief template ends in `-brief`, so that no template name has the form
+`brief-<member>.md` of a task file. The task brief of R9 (the ask of the user,
+written once by an orchestrator) has no template here (question Q6 of the
+[plan](80-development/plans/2026-12-17-templates-plan.md)).
+
+**Field lines.** A template is Markdown. A field line is a line that starts
+with a name in capital letters and a colon, such as `SCOPE:`, outside a fenced
+block. The value of a field is the rest of its line and the lines up to the
+next field line. Text in angle brackets, such as `<the goal>`, is a
+placeholder. The fields of a template are its field lines, in order. A file
+that follows a template has the same fields in the same order, and each value
+is not empty and is not the placeholder text of the template. Text of a
+template that is not a field line (sections, guidance) is not checked. A
+template holds no `{{...}}` variable, because the build copies it as it is.
+
+**The header of a brief (R10).** The three brief templates start with the same
+fields:
+
+| Field | Value |
+|---|---|
+| `TEMPLATE` | the name of the template that the brief follows, for example `change-brief` |
+| `TASK ID` | the task ID |
+| `MEMBER` | the member that gets the brief |
+| `LEAD` | the session name of the lead, where the member sends its hand-off |
+| `ROUND` | `first brief`, or the kind and number of a round file: `Fix round 2`, `Review round 2` or `Verdict 2` (ADR 0036) |
+| `BUILDS ON` | the file that this round builds on, or `none` for a first brief |
+| `TASK GOAL` | the goal of the task, copied word for word (R6) |
+| `MEMBER GOAL` | the goal of this brief |
+| `WORKTREES` | the path and the branch of each worktree that the member may use, or `none` |
+| `READ FIRST` | the files to read first |
+| `SCOPE` | what the member may do |
+| `OUT OF SCOPE` | what it may not do |
+| `TASK DONE WHEN` | the done condition of the task, copied word for word (R6) |
+| `DONE WHEN` | the conditions that end this brief (below) |
+| `MAY NOT READ` | the files of the task folder that the member may not read, or `none` |
+| `FILE TO WRITE` | the output file of the member |
+| `HOW TO REPORT` | how the member hands off: the message and its content |
+
+After the header, each brief template has the fields of its kind:
+
+- `change-brief`: `ACCEPTANCE CRITERIA` (each with an ID `A1`, `A2`, ...),
+  `OWNER DECISIONS`, `LEAD RULINGS`, `OPEN FINDINGS`, `DEPENDENTS`, `CHECKS`
+  and `LIMITS`. `DEPENDENTS` is required and may not be empty (whether the text
+  `none` counts as empty: question Q3 of the
+  [plan](80-development/plans/2026-12-17-templates-plan.md)). For each thing
+  that the change adds, moves, renames or removes, it lists what depends on it
+  (the other side of each interface, each list or enum that names it, the
+  callers, the docs, the config and the data) and where each change goes. It
+  gives, as evidence, a search of the repository for the name of the thing, with
+  the exact command and its hits. For a change of generated output (for example
+  files that a test compares with golden files), it names the output before and
+  after the change. A project adds its own guidance for the field to the prompt
+  of its lead with a persona patch. The field exists because of findings R1-1
+  and V1-1 of the second dogfood run: a change added a member that writes a
+  verdict, and the generated hand-off text in `internal/resolve/handoffs.go`
+  still said "report or review". Nobody had listed the text as a dependent. A
+  protocol between members (a later task) is one kind of dependent that the
+  build checks.
+- `review-brief`: `REVIEW SCOPE` (the whole task branch, or which commits or
+  finding IDs), `COMMIT` (the full commit id to review, one for each
+  repository), `REQUIREMENT SOURCES` (the plan, the design pages, the design
+  records and the owner decisions), `OPEN FINDINGS` and `LIMITS`.
+- `verdict-brief`: `VERDICT NUMBER`, `REVIEW SCOPE`, `COMMIT`,
+  `REQUIREMENT SOURCES` and `LIMITS`. `MAY NOT READ` names the review files,
+  `log.md`, `status.md`, the notes of the lead and each earlier verdict.
+
+**DONE WHEN (R32).** The `DONE WHEN` of a brief is a list of conditions, one
+item for each condition, in the form `- D<n> [<kind>]: <condition>`. `<n>` is a
+number from 1, with no leading zero, and each ID is used once in a file. The
+kind is `command` (a command and its expected result), `file` (a file with
+given content) or `commit` (a commit on the task branch). The conditions add to
+the gates of the lead and never replace them (R7), and they move the task
+toward `TASK DONE WHEN` without weakening it. The lead replaces a condition that
+no command, file or commit can show before it sends the brief. A member that
+finds a condition that it cannot meet, or that conflicts with `SCOPE`, stops and
+reports `needs-decision`. It does not change the condition.
+
+**The header of a report, a review and a verdict (R11).** The three output
+templates start with `VERDICT`, `SUMMARY`, `EVIDENCE`, `FILE` (the path of a
+file with the long material, or `none`), `OPEN` (the open questions for the
+lead, or `none`), `NEXT` and `DONE WHEN`. The values of `VERDICT` are fixed:
+
+| File | Values of `VERDICT` | More fields |
+|---|---|---|
+| report | `done`, `blocked`, `needs-decision`, `failed` | none |
+| review | `approve`, `approve-with-nits`, `changes-requested`, `blocked` | `COMMIT`, `REVIEW SCOPE`, `FINDINGS` (`P0 <n>, P1 <n>, P2 <n>`) |
+| verdict | `merge`, `no merge` | `COMMIT`, `REVIEW SCOPE`, `FINDINGS` |
+
+The `DONE WHEN` of an output file has one item for each condition ID of the
+newest brief of the member, in the form `- D<n>: met: <evidence>` or
+`- D<n>: not met: <reason>`. It has no other ID. `VERDICT: done` is allowed only
+when each item is met. A file with several rounds, such as a review, starts
+with the header of its newest round, and the earlier rounds follow as sections.
+The `report` template has the section for the rulings of the member
+(R9): each ruling gives what, why and the cost if it is wrong. The lead copies
+each ruling into `log.md`.
+
+**Round files.** A round file `brief-<member>-fix-<n>.md` follows the same
+brief template as the first brief of the member, with every field filled in.
+`ROUND` and `BUILDS ON` say which round it is and which file it builds on. The
+newest round file is complete in itself. A member still reads the first brief and
+each round in order (section 5 and ADR 0036).
+
+**`status.md` and `log.md` (R9).** Only the lead writes both. `status.md` has the
+fields `STAGE`, `MEMBERS`, `GATES PASSED` (each gate with its evidence),
+`OPEN FINDINGS`, `STOP AT` and `OWNER DECISIONS`. The lead rewrites it after each
+hand-off, so that it shows the current state and a new lead can resume from the
+task folder. `log.md` is append-only: dated entries with their author, the order
+of landing, and the rulings of the members. `task check` does not check these
+two files. Their deny rules for the other members, and their use by the
+orchestrator, belong to the
+[orchestrator design](40-orchestrator.md#56-task-files).
+
+**The command.** `agent-team task check <task folder> [<file>...]` checks the
+brief, report, review and verdict files of a task folder against the templates
+in effect. The lead runs it on a file before it hands the file over, and on a
+report before it accepts the report
+([configuration generator design, section 10.1](20-config-generator.md#101-agent-team-task-check)).
+
+**Edge cases that the design answers.**
+
+- A project that replaces a template: the file that a brief follows is the
+  template in effect for the project. The replacement keeps each field of the
+  core template, so each core field is still checked.
+- A condition that conflicts with `SCOPE`, or that a member cannot meet: the
+  member reports `needs-decision`, and `OPEN` is not `none`. A report with
+  `VERDICT: done` and a condition not met fails the check. A member cannot
+  change or add a condition: its report may have no ID that the brief lacks.
+- A review or a verdict that uses a value of the report, or the reverse, fails
+  the check.
+- A review or a verdict whose `VERDICT` does not fit its counts may fail the
+  check (question Q4 of the
+  [plan](80-development/plans/2026-12-17-templates-plan.md)).
+- A round file without its first brief, a gap in the round numbers, a report
+  without a brief of the same member, and a file name that looks like a task
+  file but does not follow the forms of section 5 are problems.
+
+### 5.2 The definition of done of the developer
+
+The core `developer` includes the fragment `fragments/definition-of-done.md`.
+It asks the developer for a table in its report, one row for each item. The rows
+of the `DONE WHEN` of the brief come first, with their IDs. Then come the
+standard checks, each with its result and its evidence (a command and its
+output, or `path:line`). A check that the developer cannot do reads "not done"
+with the reason. The standard checks are these:
+
+1. Requirements: each acceptance criterion, owner decision and ruling of the
+   brief is met, with the test that shows it. An answer or ruling that has more
+   than one reading is an open question for the lead, not a choice.
+2. Mutants: for each new or changed test, a change of the code under test that
+   the test must catch, the failing output, and the undo.
+3. Loops in tests: a test that loops over cases counts the cases and checks the
+   count against a fixed number, and a mutant that skips cases fails it.
+4. Another tool decides: when the behavior must match another tool, the test runs
+   that tool.
+5. Docs agree: each page, record and comment that states the changed behavior
+   agrees with the code. The report gives the exact search command and its hits.
+6. Same kind: each other case of a fixed finding is searched, fixed and listed.
+   The report gives the exact search command and its hits before and after the
+   fix, and the reason that each remaining hit stays. The search joins lines.
+7. Checks and simplify: the linter, then the simplify review of the diff, then
+   the full checks of the repository.
+8. Commit messages follow the rules of the repository.
+9. Design quality: the searches for existing code that the developer ran, and the
+   code that it reused or removed.
+10. Red run: for each code change, the test command and its failing output
+    before the fix (what counts as a code change: question Q5 of the
+    [plan](80-development/plans/2026-12-17-templates-plan.md)).
+
+A fix of a finding is a code change, so it has a red run. The core reviewers
+rank a code change with no red run in its report as P1
+(`fragments/review-rubric.md`). The mechanical parts of these checks are
+commands, not text: the table check of `DONE WHEN` is part of `task check`. The
+project layer of a repository adds its own scripts, for example a check of the
+commit messages and a search that joins lines, and names them in its patch of the
+developer. The split of the trial text of this repository between the core and the
+project layer is in the
+[process feedback design](80-development/50-process-feedback.md#41-the-definition-of-done-of-the-developer).
+
 ## 6. Fragments
 
 `base` includes two new fragments, after the operating rules. Both are
@@ -268,7 +477,8 @@ provider-neutral.
 - where the main checkout of the home project is (`{{repo.path}}`);
 - to read its first brief and each round file, and to write its report as
   `report-<member>.md` in the same folder (a reviewer writes `review-<member>.md` instead, and the
-  adversarial reviewer `verdict-<n>-<member>.md`);
+  adversarial reviewer `verdict-<n>-<member>.md`), each from its template
+  (`{{team.templates_dir}}`, section 5.1);
 - that rules 2 and 9 of the operating rules mean this task folder when they
   say "the task folder";
 - that no member writes a `CLAUDE.md` or `CLAUDE.local.md` in the work
@@ -549,9 +759,10 @@ user says so.
   also allows `Skill(simplify)`. The checks of these rules are in
   [ADR 0010](90-decisions/0010-team-workflow.md): both skills also run
   without an allow rule, so no question goes away or comes back.
-- `lead` adds to the lists of `claude` one allow rule,
+- `lead` adds to the lists of `claude` two allow rules,
   `Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
-  each task folder, and six deny rules. They keep it from writing a
+  each task folder, and `Bash(agent-team task check:*)` (section 5.1), and six
+  deny rules. They keep it from writing a
   `CLAUDE.md` or `CLAUDE.local.md` in the folders above a worktree: the work
   folder, each task folder and each `worktrees/` folder. The build adds the
   rules for `SendMessage` and `ListAgents`, as above.
@@ -569,12 +780,17 @@ user says so.
   delegation workflow:
   1. Look for a task folder with the same task ID, then create what the
      task lacks: the task folder and the worktrees. Write a first brief for
-     each member: the goal, the acceptance criteria, the limits and the
-     worktrees. Write each later round as a round file (the pointer in section 5 names the rules).
-  2. Give each brief to its member, for example `developer` or `reviewer`,
-     as the generated section Hand-offs of the prompt says
+     each member from its template (section 5.1): fill each field. Write each
+     later round as a round file (the pointer in section 5 names the rules).
+     Write `status.md` from its template, and keep it current: rewrite it after
+     each hand-off.
+  2. Run `agent-team task check` on each brief. Then give each brief to its
+     member, for example `developer` or `reviewer`, as the generated section
+     Hand-offs of the prompt says
      ([Messages between members](35-member-messages.md#8-prompts)).
-  3. Check each report against its brief. Write a new round file until
+  3. Check each report against its brief: run `agent-team task check` on the
+     report, and compare the evidence of each `DONE WHEN` item. Copy each ruling
+     of a report into `log.md`. Write a new round file until
      no review has an open P0 or P1 finding. A defect that a review gives
      no rank counts as P1.
   4. Report to the user, and land the work only when the user asks. First
@@ -671,7 +887,8 @@ user says so.
   P0 blocker, P1 must fix, P2 follow-up (with a proposed task), P3
   nit (not reported). Only P0 and P1 stop the merge. A gap in test code is
   P2 when the probes show that the product code is correct, and P1 only
-  when a probe shows a product defect that the gap lets through. A finding
+  when a probe shows a product defect that the gap lets through. A code change
+  whose report quotes no red run (section 5.2) is P1. A finding
   needs a requirement or fact, evidence and a fix. It also ranks the
   violations of the design quality standard, so the ranking has one home.
 - The design quality standard is the fragment `fragments/design-quality.md`.
@@ -694,8 +911,8 @@ user says so.
   example a shell start file. It does not allow a bare `Edit` or `Write`,
   because these reach each file of the user with no question (owner
   decisions of 2026-12-12). An `Edit` rule also covers `Write`. It gets the git,
-  message and skill rules above. Its prompt includes the coding workflow and
-  the design quality standard.
+  message and skill rules above. Its prompt includes the coding workflow, the
+  definition of done (section 5.2) and the design quality standard.
 
   In the `auto` mode, only deny rules bind, so `developer` also denies each
   path that its prompt forbids and that a pattern can name: the main

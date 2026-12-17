@@ -35,3 +35,4 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0034 | The Claude Code rules in the core persona claude | [ADR 0034](0034-claude-code-rules-in-the-claude-persona.md) | Accepted; amended by [ADR 0035](0035-auto-mode-and-named-deny-rules.md) |
 | 0035 | The auto mode and named deny rules in the core | [ADR 0035](0035-auto-mode-and-named-deny-rules.md) | Accepted |
 | 0036 | Round files and the start of a task in the core | [ADR 0036](0036-round-files-and-start-of-a-task.md) | Accepted |
+| 0037 | Task file templates and the task check command | [ADR 0037](0037-task-file-templates.md) | Proposed |
