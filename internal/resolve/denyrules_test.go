@@ -46,7 +46,7 @@ func addedDeny(root string, team *resolve.Team, name string) []string {
 		"*/worktrees/CLAUDE.md", "*/worktrees/CLAUDE.local.md")
 	switch name {
 	case lead:
-		return slices.Concat(claudeMdAbove, repo)
+		return claudeMdAbove
 	case developer:
 		return slices.Concat(repo, claudeMdAbove, edit(
 			"*/brief-*.md", "*/review-*.md", "*/verdict-*.md", "*/log.md", "*/probes-*/**"))
@@ -194,13 +194,16 @@ func pathCases(repo, work string) []pathCase {
 		{
 			member: lead,
 			denied: slices.Concat(userFiles, edit(
-				repo+"internal/x.go", task+"CLAUDE.md", task+"CLAUDE.local.md", work+"CLAUDE.md",
+				task+"CLAUDE.md", task+"CLAUDE.local.md", work+"CLAUDE.md",
 				task+"worktrees/CLAUDE.md", task+"worktrees/CLAUDE.local.md")),
+			// The lead has no main checkout deny: it copies the index from
+			// there (ADR 0035, owner decision G2b-31).
 			allowed: slices.Concat(edit(
-				task+"brief-developer.md", task+"log.md", task+"findings.md", tree+"main.go", tree+"CLAUDE.md",
-				probe+"a.sh"), read(task+"log.md", tree+"main.go")),
+				repo+"internal/x.go", repo+".codegraph/codegraph.db", task+"brief-developer.md", task+"log.md",
+				task+"findings.md", tree+"main.go", tree+"CLAUDE.md", probe+"a.sh"),
+				read(task+"log.md", tree+"main.go")),
 			gap:   edit(task + "sub/CLAUDE.md"),
-			count: 26,
+			count: 27,
 		},
 		{
 			member: developer,
@@ -345,7 +348,9 @@ func TestProjectLayerDenyRules(t *testing.T) {
 	steward := deny("personas/process-steward.yaml")
 	wantSteward := []string{
 		"Edit(/{{team.work_dir}}/archive/**)", "Edit(/{{repo.path}}/**)",
-		"Edit(/{{team.work_dir}}/**/CLAUDE.md)", "Edit(/{{team.work_dir}}/**/CLAUDE.local.md)",
+		"Edit(/{{team.work_dir}}/CLAUDE.md)", "Edit(/{{team.work_dir}}/CLAUDE.local.md)",
+		"Edit(/{{team.work_dir}}/*/CLAUDE.md)", "Edit(/{{team.work_dir}}/*/CLAUDE.local.md)",
+		"Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.md)", "Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.local.md)",
 		"Edit(/{{team.work_dir}}/*/brief-*.md)", "Edit(/{{team.work_dir}}/*/review-*.md)",
 		"Edit(/{{team.work_dir}}/*/verdict-*.md)", "Edit(/{{team.work_dir}}/*/log.md)",
 		"Edit(/{{team.work_dir}}/*/probes-*/**)",
@@ -372,11 +377,11 @@ func TestProjectLayerDenyRules(t *testing.T) {
 	task := work + "/t1-process/"
 	allowed := []string{
 		task + "report-process-steward.md", task + "worktrees/proj/.agent-team/feedback/lessons/I-1.md",
-		task + "worktrees/proj/docs/80-development/40-backlog.md",
+		task + "worktrees/proj/docs/80-development/40-backlog.md", task + "worktrees/proj/CLAUDE.md",
 	}
 	denied := []string{
 		repo + "/x.go", work + "/archive/t1/log.md", task + "brief-process-steward.md", task + "log.md",
-		work + "/CLAUDE.md",
+		work + "/CLAUDE.md", task + "CLAUDE.local.md", task + "worktrees/CLAUDE.md",
 	}
 	n := 0
 	for _, p := range allowed {
@@ -391,7 +396,7 @@ func TestProjectLayerDenyRules(t *testing.T) {
 			t.Errorf("no process-steward deny rule names %s", p)
 		}
 	}
-	if n != 8 {
-		t.Errorf("compared %d paths, want 8", n)
+	if n != 11 {
+		t.Errorf("compared %d paths, want 11", n)
 	}
 }
