@@ -20,7 +20,9 @@ These rules apply when you write or change pages in `docs/`.
   their plan. Reports are git-ignored. Never commit a report.
 - Outstanding work that is smaller than a slice, or that waits for a slice,
   is in `docs/80-development/40-backlog.md`. When a review, a decision or a
-  report defers work, add a row there on the same task branch, before it lands.
+  report defers work, add a row there on the same task branch, before it
+  lands. In a team run the lead adds the row (lead trial rule 21) and a
+  member reports it.
 
 ## Status line
 

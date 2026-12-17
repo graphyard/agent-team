@@ -197,7 +197,16 @@ The work root of a team is:
 - A new variable `{{team.work_dir}}` is the absolute path of the work root.
   It can be used in prompts, in tool rules and in `add_dirs`.
 - The work root is outside each repo, so no repo must ignore it, and a task
-  across repos has one place.
+  across repos has one place. The build checks this when a member has a tool
+  rule that holds the project root, for example the main checkout deny
+  `Edit(/{{repo.path}}/**)` of `developer`: such a rule also names the
+  files of a work root below the project root, and the member could not write
+  its own files. The build then fails with an error that names the work root,
+  the project root, the member and the rule, for example `work root
+  /p/data/work/p-1a2b3c4d/t is inside project root /p, and rule
+  Edit(//p/**) of member developer holds the project root, so it denies the
+  work folder`. The default data folder `~/.local/share/agent-team` is below
+  the project root when the project is the home folder.
 - The build does not create the work root. The launch wrapper of each
   member creates it (`mkdir -p`) before it starts the agent, and stops
   when `mkdir` fails, because

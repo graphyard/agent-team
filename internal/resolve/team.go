@@ -143,8 +143,11 @@ type memberState struct {
 // cannot hold returns a [*WorkRootCharError] that matches
 // [ErrWorkRootChar]. A messages key without a hub, or with a hub that is
 // not a member, returns a [*HubError] that matches [ErrHub]. When a member
-// has recipients, a project root with a "*", "?", "[", "]" or "\" returns
-// a [*RootCharError] that matches [ErrRootChar]. A persona layer or a member
+// has recipients or a tool rule that holds the project root, a project root
+// with a "*", "?", "[", "]" or "\" returns a [*RootCharError] that matches
+// [ErrRootChar]. A work root at or below the project root, when a member has
+// a tool rule that holds the project root outside the work root, returns a
+// [*WorkRootInRootError] that matches [ErrWorkRootInRoot]. A persona layer or a member
 // with: layer whose add or remove of a tool list cannot apply returns a
 // [*ListChangeError] that matches [ErrListChange]. Errors of a member start
 // with "member <name>:". The result shares no data with e or other results.
@@ -257,6 +260,10 @@ func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, e
 		setPrompt(t, m)
 	}
 	rootErr := checkRoot(t, r.env.Project.Root)
+	if rootErr != nil {
+		return nil, rootErr
+	}
+	rootErr = checkWorkRoot(t, r.env.Project.Root)
 	if rootErr != nil {
 		return nil, rootErr
 	}
