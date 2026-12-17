@@ -401,9 +401,9 @@ Limits of the hook:
   an MCP server runs from ([backlog](80-development/40-backlog.md)).
 - The read-only git commands that each core member allows are held so
   (section 4):
-  - Each core persona denies `Bash(git * --output*)`
-    ([team workflow](30-team-workflow.md#7-personas)), so `--output`
-    writes no file in either mode.
+  - Each core persona denies the git commands with the `--output` option
+    ([ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules)),
+    so `--output` writes no file in either mode.
   - In the `manual` mode, Claude Code asks before a redirection to a file
     and before an env prefix, `git -c`, `--config-env` or `export` form.
   - In the `auto` mode, these forms run. The `Edit` rules still refuse a
