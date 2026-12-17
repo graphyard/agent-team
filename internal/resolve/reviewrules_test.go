@@ -180,7 +180,7 @@ func TestReviewRulePairs(t *testing.T) {
 			developer, "read each round file `brief-<member>-fix-<n>.md`",
 		},
 		{
-			"round file of a review", lead, "as a new file `brief-<member>-fix-<n>.md`",
+			"round file of a review", lead, "a review round or a verdict) as a new file `brief-<member>-fix-<n>.md`",
 			reviewer, "read each round file `brief-<member>-fix-<n>.md`",
 		},
 		{
