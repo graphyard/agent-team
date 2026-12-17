@@ -308,20 +308,36 @@ its ID, into `TASK DONE WHEN`, word for word (R6). The byte check of that copy
 belongs to the orchestrator task, as do the deny rules that keep the other
 members from writing `task-brief.md`.
 
-**Field lines.** A template is Markdown. A field line is a line that starts
-with a name in capital letters and a colon, such as `SCOPE:`, outside a fenced
-block. The value of a field is the rest of its line and the lines up to the
-next field line or the next heading line (a line that starts with `#`),
-whichever comes first, so the body of a file after its header is not part of the
-last field. A line of a value that starts with a capital word and a colon, such
-as `NOTE:`, is a field line, and `task check` reports it as an unknown field; an
-author writes such text in lower case or in a list item. The header of a file
-is its field lines before the first heading. Text in angle brackets, such as `<the goal>`, is a
-placeholder. The fields of a template are its field lines, in order. A file
-that follows a template has the same fields in the same order, and each value
-is not empty and is not the placeholder text of the template. Text of a
-template that is not a field line (sections, guidance) is not checked. A
-template holds no `{{...}}` variable, because the build copies it as it is.
+**Field lines.** A template is Markdown. `task check` reads three kinds of line:
+
+- A fenced block is the text from a line that starts with three backticks or
+  three tildes to the next such line, or to the end of the file. `task check`
+  reads no field line, heading line or `## Not checked` line inside a fenced
+  block.
+- A heading line is a line outside a fenced block that starts, in its first
+  column, with 1 to 6 `#` characters and then a blank, such as `## Round 2`. A
+  line such as `#123` is not a heading line.
+- A field line is a line outside a fenced block that starts with a name in
+  capital letters and a colon, such as `SCOPE:`.
+
+The value of a field is the rest of its line and the lines up to the next field
+line or the next heading line, whichever comes first, so the body of a file after
+its header is not part of the last field. A line of a value that starts with a
+capital word and a colon, such as `NOTE:`, is a field line, and `task check`
+reports it as an unknown field; an author writes such text in lower case or in a
+list item. Text in angle brackets, such as `<the goal>`, is a placeholder.
+
+**The header of a file (T-36).** The header is the run of field lines at the top
+of the file. One heading line of level 1, the title, may come before it, and the
+templates show it. The header ends at the next heading line. Text before the
+first field line is not checked. The fields of a template are the field lines of
+its header, in order, so a template has no heading line between two of its
+fields. A file that follows a template has the same fields in the same order in
+the header that `task check` reads (the header, or the newest round, as the next
+rules say), and each value is not empty and is not the placeholder text of the
+template. Text of a template that is not a field line (sections, guidance) is not
+checked. A template holds no `{{...}}` variable, because the build copies it as it
+is.
 
 **The header of a brief (R10).** The three brief templates start with the same
 fields:
@@ -418,9 +434,8 @@ The `VERDICT` of a review or a verdict must fit its `FINDINGS` (problem kind
 | `merge` | P0 and P1 are 0 |
 | `no merge` | P0 plus P1 is at least 1, or the file has a section `## Not checked` with at least one list item |
 
-A `## Not checked` section is a line that is exactly `## Not checked` (outside a
-fenced block), followed by at least one list item before the next heading of
-level 1 or 2. A list item starts with `-`, `*` or a number and a full stop. Its
+A `## Not checked` section is a heading line that is exactly `## Not checked`,
+followed by at least one list item before the next heading line of level 1 or 2. A list item starts with `-`, `*` or a number and a full stop. Its
 text is not empty and is not one of the words of `DEPENDENTS` above, so that
 `- none` does not count. A verdict that has no P0 or P1 finding and writes `no
 merge` lists in this section what it could not check. The `verdict` template has
@@ -431,19 +446,23 @@ newest brief of the member, in the form `- D<n>: met: <evidence>` or
 `- D<n>: not met: <reason>`. It has no other ID. `VERDICT: done` is allowed only
 when each item is met.
 
-**Rounds of an output file (T-25).** A file with one round has its header at the
-top. A file with several rounds has one section for each round: a level-2
-heading (`## Round 2`, `## Fix round 2`, or the heading that the kind of file
-uses) whose first lines are the field lines of that round, with its own
-`VERDICT`, `COMMIT`, scope and the other fields. A level-2 heading that is not
-followed by a field line is a section of the body, not a round (for example
-`## Not checked` or the section of the rulings). A file with round sections may
-also keep the header of its first round at the top, before any heading, as the
-reports of this repository do. `task check` checks the newest round: the last
-round section, or the header at the top when the file has no round section. An
-earlier round stays as written and is not checked. The core has no other round
-protocol. ADR 0012 asks each review round to name its tip and scope, and each
-round has its own `COMMIT` and scope fields for that.
+**Rounds of an output file (T-25).** A round section is a heading line of level 2
+(`## Round 2`, `## Fix round 2`, or the heading that the kind of file uses) whose
+first line that is not blank is a field line. Blank lines between the heading and
+the first field are allowed. The fields of the round are the field lines from
+there to the next heading line, with their own `VERDICT`, `COMMIT`, scope and the
+other fields. A level-2 heading that no field line follows is a section of the
+body, not a round (for example `## Not checked`, `## Rulings` or
+`## Process notes`). `task check` checks the newest round: the last round
+section, or the header at the top when the file has no round section. So a file
+with one round has its header at the top, and a file with several rounds keeps
+the header of its first round at the top or in a section. An earlier round stays
+as written and is not checked. A file with no round section and no header (a
+heading line other than the title comes before its first field line) gets
+`missing-field` for each field of its template, and the message names that
+heading line. The core has no other round protocol ([section 7](#7-personas)
+says which part stays in the project). ADR 0012 asks each review round to name
+its tip and scope, and each round has its own `COMMIT` and scope fields for that.
 
 The `report` template has a section `## Rulings` for the rulings of the member
 (R9): each ruling gives what, why and the cost if it is wrong. The lead copies
@@ -484,19 +503,22 @@ report before it accepts the report
 - A project that replaces a template: the file that a brief follows is the
   template in effect for the project. The replacement keeps each field of the
   core template, so each core field is still checked.
-- A project that adds a brief template with a new name: a new name that ends in
-  `-brief` must start with the header fields of the core member briefs, up to
-  and including `HOW TO REPORT`, in the same order, so that R10, R11 and R32 hold
-  for it too (T-28). `validate`, `build` and `task check` refuse it otherwise, as
-  they refuse a replacement that lacks a core field
-  ([configuration generator design, section 8](20-config-generator.md#8-merge-rules)).
+- A project that adds a brief template with a new name: the library loader checks
+  its header, so that R10, R11 and R32 hold for it too (T-28, T-32). The rule is in
+  the [configuration generator design, section 8](20-config-generator.md#8-merge-rules).
 - A brief with no `TEMPLATE` field (a brief from before the templates), and an
   output file of a member whose newest brief has no `TEMPLATE` field (T-24,
-  T-26): `task check` makes no template check of the file. It checks the file
-  name and the rounds, and that the output file has a brief of the same member. It
-  prints one note line for the file, and counts the file as checked, so that an
-  older task folder exits 0 when nothing else fails. `task-brief.md` is always
-  checked.
+  T-26): `task check` skips the file, which means that it makes no template check
+  of it. It checks the file name and the rounds, and that the output file has a
+  brief of the same member. It prints one note line for the file, and counts the
+  file as checked, so that an older task folder exits 0 when nothing else fails.
+  The round checks stay for a skipped brief (T-34), so an archived folder with a
+  real gap in its round numbers fails: `task check` is meant for open task
+  folders. `task-brief.md` is always checked.
+- A task folder with a first brief with no `TEMPLATE` field and a later round file
+  that has one: the first brief is skipped with a note, the round file is checked
+  against its template, the output file of the member is checked against its
+  newest brief, and the rule for `no-task-brief` below applies.
 - A condition that conflicts with `SCOPE`, or that a member cannot meet: the
   member reports `needs-decision`, and `OPEN` is not `none`. A report with
   `needs-decision` or `blocked` and `OPEN: none` is a problem of its own kind,
@@ -539,8 +561,8 @@ with the reason. The standard checks are these:
    counts the cases that it compared and checks each count against a fixed number
    written in the test. It fails on zero cases and on a wrong count, and a mutant
    that skips cases proves it.
-4. Another tool decides: when the behavior must match another tool, the test runs
-   that tool.
+4. Another tool decides: when the behavior must match another tool (for example
+   git), the test runs that tool.
 5. Docs agree: the developer searches the docs pages, the design records (for
    example ADRs), the doc comments and the test comments for each sentence about
    the changed behavior. Each one agrees with the code, and each owner decision of
@@ -553,24 +575,23 @@ with the reason. The standard checks are these:
    for the words of the finding, and for the name of each table or section that
    the change removes. The report gives the exact command, what was searched, the
    hits before and after the fix, and the reason that each remaining hit stays.
-7. Checks and simplify: the linter and its fixes, then the simplify review and
-   its fixes, then the full checks of the repository. In a fix round the review is
-   of the diff of the fix only. The review gets the acceptance criteria of the
-   brief, so that it does not report a required item. A diff under 100 lines, or a
-   diff with no code, is reviewed inline in place of the review agents, and the
-   report says so. For a task with several commits, one review over the branch
-   before the report is enough. An edit that the linter or the review asked for
-   needs only a passing run of the full checks. The report quotes each result.
+7. Checks and simplify: the evidence for steps 3 and 4 of the coding workflow
+   ([section 6](#6-fragments)): the output of the linter, of the simplify review
+   and of the full checks of the repository, each quoted, and the line that says
+   that the review ran inline when it did. This check holds no rule of its own,
+   so that the order and the way of the runs have one home.
 8. Commit messages follow the rules of the repository.
 9. Design quality: the searches for existing code that the developer ran, and the
    code that it reused or removed.
 10. Red run: the evidence for the red run rule of step 1 of the coding workflow
     ([section 6](#6-fragments)): the test command and its failing output before
-    the change, or, for a change that has no red run, the reason. This check
-    holds no rule of its own, so that the rule has one home.
+    the change, or, for each change that has no red run, the line with its reason
+    that the rule asks for. This check holds no rule of its own, so that the rule
+    has one home.
 
-The core reviewers rank a change with no red run in its report, and no reason,
-as P1 (`fragments/review-rubric.md`). The mechanical parts of these checks are
+The core reviewers rank a missing red run and a missing reason line by the rubric
+([section 7](#7-personas), `fragments/review-rubric.md`). The mechanical parts of
+these checks are
 commands, not text: the table check of `DONE WHEN` is part of `task check`. The
 project layer of a repository adds its own scripts, for example a check of the
 commit messages and a search that joins lines, and names them in its patch of the
@@ -687,12 +708,9 @@ provider-neutral.
   worktrees of a task are in the task folder. In a repo that uses pull
   requests, the lead opens one only when the user asks.
 
-Step 6 of `fragments/claude-coding.md` (commits, pushes and linear history)
-moves into this fragment, so that the rule is in one place.
-
 Step 1 of `fragments/claude-coding.md` is the one home of the red run rule
-(owner decisions T-13, T-19, T-23 and T-29; the text changes in the code round).
-The rule has these cases:
+(owner decisions T-13, T-19, T-23, T-29 and T-35; the text changes in the code
+round). The rule has these cases:
 
 - A change that a test covers: write the failing test first (or run the test that
   covers the change), run it, and make sure that it fails. A change of a prompt
@@ -702,11 +720,24 @@ The rule has these cases:
   or a text test) that fails without the change, then make the change.
 - A change that does not change what a member does or what a check accepts (a
   typo, a rewording with the same meaning), and a change of docs only: no red
-  run. The report says why.
+  run. The report lists each such change with its reason in a few words (for
+  example `docs only`, `same-meaning reword`).
 
-The definition of done (section 5.2, check 10) asks only for the evidence in the
-report, and the rubric of the reviewers (section 7) ranks a missing red run as P1.
-A test checks that the prompt of the developer states the rule once.
+Steps 3 and 4 of `fragments/claude-coding.md` are the one home of the order of the
+checks (owner decision T-37; the text changes in the code round). The order is:
+the linter of the repository and its fixes, then the simplify review and its
+fixes, then the full checks of the repository (tests, linters and the format
+check). In a fix round the review is of the diff of the fix only. The review gets
+the acceptance criteria of the brief, so that it does not report a required item.
+A diff under 100 lines, or a diff with no code, is reviewed inline in place of the
+review agents, and the report says so. For a task with several commits, one review
+over the branch before the report is enough. An edit that the linter or the review
+asked for needs only a passing run of the full checks.
+
+The definition of done (section 5.2, checks 7 and 10) asks only for the evidence in
+the report, and the rubric of the reviewers (section 7) ranks a missing red run and
+a missing reason line. A test checks that the prompt of the developer states each of these two
+rules once.
 
 ### 6.1 Code search in a worktree
 
@@ -975,12 +1006,15 @@ user says so.
   Neither `lead` nor `reviewer` lists a bare `Write`, because it has no
   path limit. It runs on opus with high effort (owner decision of
   2026-12-15). The tip and the scope of a review are the rule of the Review
-  section of `fragments/git-workflow.md`. The core prompt has no round
-  protocol (`## Round <n>`, the IDs `R<round>-<number>`, the check of each
-  fix in round 2 and later): the protocol needs lead rules that the core does
-  not have, so it is trial text of the project layer
-  (`.agent-team/personas/reviewer-trial.yaml`, lesson `I-2`) until the
-  lead rules of `I-3` are backported ([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
+  section of `fragments/git-workflow.md`. The round sections of a review file,
+  and that an earlier round stays as written, are core text since the templates
+  ([section 5.1](#51-the-task-file-templates), T-25; ADR 0037 amends the ruling D15
+  of [ADR 0018](90-decisions/0018-review-rules-in-core.md)). The rest of the round
+  protocol (the IDs `R<round>-<number>`, the check of each open finding in
+  round 2 and later) is not in the core prompt: it needs lead rules that the core
+  does not have, so it stays trial text of the project layer
+  (`.agent-team/personas/reviewer-trial.yaml`, lesson `I-2`) until the lead rules
+  of `I-3` are backported.
 - `adversarial-reviewer` gives the merge verdict of a task. The persona is in
   the core library, but the default team has no member on it, and the core
   lead has no rule for it (section 3). A team that uses it adds the member
@@ -1035,9 +1069,10 @@ user says so.
   P0 blocker, P1 must fix, P2 follow-up (with a proposed task), P3
   nit (not reported). Only P0 and P1 stop the merge. A gap in test code is
   P2 when the probes show that the product code is correct, and P1 only
-  when a probe shows a product defect that the gap lets through. A change
-  with no red run in its report, and no reason for it (section 6, the red run
-  rule), is P1. A finding
+  when a probe shows a product defect that the gap lets through. A change that
+  needs a red run by the red run rule (section 6) and has none in its report is
+  P1. A change that needs none by that rule, and has no line with its reason in
+  the report, is P2. A finding
   needs a requirement or fact, evidence and a fix. It also ranks the
   violations of the design quality standard, so the ranking has one home.
 - The design quality standard is the fragment `fragments/design-quality.md`.

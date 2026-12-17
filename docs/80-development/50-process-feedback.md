@@ -102,8 +102,11 @@ the core has no adversarial reviewer member and the core lead has no verdict
 gate, so this project adds the member in `.agent-team/teams/default.yaml` and
 keeps the verdict rules in `.agent-team/personas/lead-trial.yaml`, until the
 lead rules of lesson `I-3` are backported. What stays in the project layer
-for the reviewers is the review round protocol of lesson `I-2` (a trial until
-the lead rules of `I-3` are backported, because the protocol needs them), the
+for the reviewers is the review round protocol of lesson `I-2` without its round
+sections (the finding IDs and the check of each open finding are a trial until
+the lead rules of `I-3` are backported, because they need them; the round
+sections and "an earlier round stays as written" are core text since
+[ADR 0037](../90-decisions/0037-task-file-templates.md)), the
 trial text of lesson `I-89`, the process notes rule, which are features of
 this loop (section 2), the backlog rows rule of trial `L-20261216-f0a26a`
 (`.agent-team/fragments/backlog-rows.md`, which the developer also
@@ -128,14 +131,14 @@ splits each part by generality, as section 8.2 asks. The file stays as a patch o
 | Checks 2, 3 and 4: mutants, loops in tests, another tool decides | Core | General, with the lines "a mutant that passes is a missing test: add it" (check 2) and "fails on zero cases and on a wrong count" (check 3). Git stays as an example. The text is in section 5.2 of the team workflow |
 | Check 5, docs agree | Core and project | Core: the search of each page, record and comment, with the exact command and its hits, and the line that each owner decision of the brief is in a docs page or a design record (ADRs are an example); the text is in 5.2. Project: `agent-team lock`, the lock file in the commit, and the output of `agent-team validate` (`I-98`), because they name tools and files of this repository |
 | Check 6, same kind | Core and project | Core: the search of the whole repository, the project layer and the README, for each statement of the rule and for the name of each table or section that the change removes, with a search that joins lines, the list of what was searched, the exact command, the hits before and after, and the reason that each remaining hit stays; the text is in 5.2. Project: the Perl command and the note that `rg` is not installed, which become the script `scripts/same-kind.sh`; the search for the flags that agent-team gives a third-party tool (`I-106`) |
-| Check 7, lint, simplify, full checks | Core and project | Core: the order, the diff of the fix only in a fix round, the criteria for the review, the inline review of a diff under 100 lines or with no code, one review for a task with several commits, and the line that an edit asked for by the linter or the review needs only a passing run of the full checks; the text is in 5.2. Project: the `make lint` and `make check` targets, and the mark `I-93` (dropped from the core) |
+| Check 7, lint, simplify, full checks | Core and project | Core: the order, the diff of the fix only in a fix round, the criteria for the review, the inline review of a diff under 100 lines or with no code, one review for a task with several commits, and the line that an edit asked for by the linter or the review needs only a passing run of the full checks. These rules move to steps 3 and 4 of `fragments/claude-coding.md`, their one home (T-37; the text is in [section 6](../30-team-workflow.md#6-fragments) of the team workflow); check 7 asks for the evidence of those steps (5.2). Project: the `make lint` and `make check` targets, and the mark `I-93` (dropped from the core) |
 | Check 8, commit messages | Core and project | Core: follow the rules of the repository. Project: no attribution line (the fragment `commit-messages.md`) and the script `scripts/check-messages.sh`, which fails on an attribution line, a "Generated with" line and process words, and fails when it checked no commit |
 | Check 9, design quality | Core | General |
 | "If you cannot do a check, write not done with the reason" | Core | General |
 | The includes of the General core check, the task file kinds, the backlog rows and the process notes, and the sentence about the output file for process notes | Project | Features of this loop |
 | New: the `DONE WHEN` rows first, then the checks (S10a) | Core | Part of the report shape |
 | The marks `Trial` and the lesson IDs (`I-93`, `I-98`, `I-100`, `I-106`, `L-20261216-e03781`) in each check | Dropped | The core holds no lesson ID and no "trial" word. The rules that the marks name stay in the rows above |
-| New: check 10, the evidence for the red run | Core | The report quotes the evidence. The rule (T-4, T-13, T-19, T-23) has one home, step 1 of `fragments/claude-coding.md` (T-29); section 6 of the team workflow gives its cases |
+| New: check 10, the evidence for the red run | Core | The report quotes the evidence, or one line for each change that has no red run, with its reason (T-35). The rule (T-4, T-13, T-19, T-23) has one home, step 1 of `fragments/claude-coding.md` (T-29); section 6 of the team workflow gives its cases |
 | New: the exact search command and its hits for checks 5 and 6 (S10b) | Core | General |
 
 The order of the checks stays, so that a lesson or a report that says "check 6"
