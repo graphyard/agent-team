@@ -374,7 +374,7 @@ it. The names are the generic forms that `TestMembersNameOwnTaskFiles`
 accepts ([ADR 0012](../90-decisions/0012-review-files-by-member.md),
 [ADR 0015](../90-decisions/0015-brief-file-per-fix-round.md),
 [ADR 0036](../90-decisions/0036-round-files-and-start-of-a-task.md)). The
-form of a round file is in the [team workflow](../30-team-workflow.md#5-the-work-folder).
+form of a round file is in step 1 of the core lead (`library/personas/lead.yaml`).
 
 | Task file | Written by | Round | Process notes | Counts in |
 |---|---|---|---|---|
@@ -551,7 +551,9 @@ backport in three places:
   (`project: <file>`).
 - `Measure` says why that part stays and when it moves, for example the lead
   rules that it needs.
-- A backlog row holds the part that stays, with its trigger.
+- A backlog row holds the part that stays, with its trigger. A part that
+  item 9 keeps never moves, so no backlog row holds it, and the `Measure`
+  of the lesson says so.
 
 The status follows the part that moved. The backlog row, not the status,
 keeps the project part from being forgotten.
