@@ -194,11 +194,10 @@ Checked live on 2026-12-13 with Claude Code 2.1.346 and git 2.53.0, with
   `proj (old)` or `proj {a,b}`.
 - Deny rules with a glob (`*` for the task folder, `**` below it) refused
   `Write` of a new file and `Read` of a file in the `auto` mode (Claude Code
-  2.1.351, `claude -p --permission-mode auto`, 2026-12-16). In the same
-  version, a Bash `cp -R` into a folder that a deny rule names was refused,
-  and `make`, `git worktree add` and `find -delete` in such folders ran, so
-  the rules stop some commands and not others. The probes, their cases that
-  only the model refused, and what they did not check are in
+  2.1.351, `claude -p --permission-mode auto`, 2026-12-16). The same rules
+  stopped some Bash commands and not others. The commands, the cases that only
+  the model refused, the cause that is not known, and what the probes did not
+  check are in
   [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md).
 - A comma inside `Edit(...)` stays part of one rule, in `settings.json`
   and in `--disallowed-tools`, also with parentheses in the path.
