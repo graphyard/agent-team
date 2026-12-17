@@ -298,8 +298,10 @@ and not changed. Until an orchestrator exists, the lead writes it, as
 in order, are `TASK ID`, `GOAL`, `CONTEXT`, `PERSONAS`, `CONSTRAINTS`,
 `STOP AT`, `DONE WHEN` and `REPORT` (the parts of R6). The `DONE WHEN` of the task
 brief is a list of items `- T<n>: <condition>`, with `<n>` a number from 1 with no
-leading zero. The condition of an item is the text of the user. Each part has a
-value that is not empty and not the placeholder, as for any field. A brief for a
+leading zero. The ID is part of the text of the item, and so of each copy of it
+(T-16). The condition of an item is the text of the user. Each part has a value
+that is not empty and not the placeholder, as for any field. `CONTEXT`,
+`PERSONAS` and `CONSTRAINTS` may be `none`. A brief for a
 member copies `GOAL` into `TASK GOAL`, and the items of `DONE WHEN`, each with
 its ID, into `TASK DONE WHEN`, word for word (R6). The byte check of that copy
 belongs to the orchestrator task, as do the deny rules that keep the other
@@ -342,11 +344,13 @@ After the header, each brief template has the fields of its kind:
 
 - `change-brief`: `ACCEPTANCE CRITERIA` (each with an ID `A1`, `A2`, ...),
   `OWNER DECISIONS`, `LEAD RULINGS`, `OPEN FINDINGS`, `DEPENDENTS`, `CHECKS`
-  and `LIMITS`. `DEPENDENTS` is required. A value that is only `none` is refused:
-  the value reads `none: <reason>`, with a reason that is not empty. Another
-  field needs only text that is not empty and is not the placeholder. A value is
-  a bare `none` when, after the blanks and a final full stop are removed, it is
-  `none` in any case of letters. For each thing
+  and `LIMITS`. `DEPENDENTS` is required. A value that is only one of the words
+  `none`, `n/a`, `na`, `-`, `nothing` or `no` is refused. The comparison ignores
+  the case of letters, the blanks around the value and a final full stop. The
+  value may use such a word only in the form `<word>: <reason>`, for example
+  `none: no name is added`. The reason is not empty and is not one of the words
+  itself. Another field needs only text that is not empty and is not the
+  placeholder. For each thing
   that the change adds, moves, renames or removes, it lists what depends on it
   (the other side of each interface, each list or enum that names it, the
   callers, the docs, the config and the data) and where each change goes. It
@@ -406,7 +410,15 @@ The `VERDICT` of a review or a verdict must fit its `FINDINGS` (problem kind
 | `changes-requested` | P0 plus P1 is at least 1 |
 | `blocked` | no rule |
 | `merge` | P0 and P1 are 0 |
-| `no merge` | P0 plus P1 is at least 1, or the file has a list item that starts with `Not checked:` |
+| `no merge` | P0 plus P1 is at least 1, or the file has a section `## Not checked` with at least one list item |
+
+A `## Not checked` section is a line that is exactly `## Not checked` (outside a
+fenced block), followed by at least one list item before the next heading of
+level 1 or 2. A list item starts with `-`, `*` or a number and a full stop. Its
+text is not empty and is not one of the words of `DEPENDENTS` above, so that
+`- none` does not count. A verdict that has no P0 or P1 finding and writes `no
+merge` lists in this section what it could not check. The `verdict` template has
+the section.
 
 The `DONE WHEN` of an output file has one item for each condition ID of the
 newest brief of the member, in the form `- D<n>: met: <evidence>` or
@@ -446,14 +458,20 @@ report before it accepts the report
   core template, so each core field is still checked.
 - A condition that conflicts with `SCOPE`, or that a member cannot meet: the
   member reports `needs-decision`, and `OPEN` is not `none`. A report with
+  `needs-decision` or `blocked` and `OPEN: none` is a problem of its own kind,
+  `open-fit`. The kind `verdict-fit` is only for the counts of a review or a
+  verdict. A report with
   `VERDICT: done` and a condition not met fails the check. A member cannot
   change or add a condition: its report may have no ID that the brief lacks.
 - A review or a verdict that uses a value of the report, or the reverse, fails
   the check.
 - A review or a verdict whose `VERDICT` does not fit its counts fails the check
   (the table above).
-- A brief whose condition names a `T` ID that `task-brief.md` lacks, and a task
-  folder that has a brief for a member and no `task-brief.md`, are problems.
+- A brief whose condition names a `T` ID that `task-brief.md` lacks is a
+  problem. A task folder with a brief that has the field `TEMPLATE` (a brief
+  written from the templates) and no `task-brief.md` is a problem. A folder of
+  briefs that have no `TEMPLATE` field is not flagged for the missing
+  `task-brief.md`.
 - A round file without its first brief, a gap in the round numbers, a report
   without a brief of the same member, and a file name that looks like a task
   file but does not follow the forms of section 5 are problems.
@@ -488,12 +506,15 @@ with the reason. The standard checks are these:
    code that it reused or removed.
 10. Red run: for each change that a test covers, the test command and its
     failing output before the fix. A change of a prompt or a template that a
-    golden test covers counts: the golden test fails first. A change of docs
-    only has no red run.
+    golden test covers counts: the golden test fails first. A change of a
+    prompt or a template that no test covers: the developer first adds or
+    extends a test (a golden test or a text test) that fails without the
+    change, and then makes the change, so that each change of behavior has a red
+    run. A change of docs only has no red run.
 
 A fix of a finding that a test covers has a red run. The core reviewers
-rank a change that a test covers, with no red run in its report, as P1
-(`fragments/review-rubric.md`). The mechanical parts of these checks are
+rank a change of behavior (code, prompt or template) with no red run in its
+report as P1 (`fragments/review-rubric.md`). The mechanical parts of these checks are
 commands, not text: the table check of `DONE WHEN` is part of `task check`. The
 project layer of a repository adds its own scripts, for example a check of the
 commit messages and a search that joins lines, and names them in its patch of the
@@ -924,8 +945,9 @@ user says so.
   P0 blocker, P1 must fix, P2 follow-up (with a proposed task), P3
   nit (not reported). Only P0 and P1 stop the merge. A gap in test code is
   P2 when the probes show that the product code is correct, and P1 only
-  when a probe shows a product defect that the gap lets through. A change that a
-  test covers, whose report quotes no red run (section 5.2), is P1. A finding
+  when a probe shows a product defect that the gap lets through. A change of
+  behavior (code, prompt or template) whose report quotes no red run
+  (section 5.2) is P1. A finding
   needs a requirement or fact, evidence and a fix. It also ranks the
   violations of the design quality standard, so the ranking has one home.
 - The design quality standard is the fragment `fragments/design-quality.md`.

@@ -2,8 +2,9 @@
 
 Date: 2026-12-17. Branch: `task/2026-12-17-templates`. Round 1 of the task is
 this plan, the design and ADR 0037. Fix round 1 puts the answers of the owner to
-the six questions (T-9 to T-14) into the plan, the design pages and the ADR. No
-code is written in either round. The owner decided (T-1) that a reviewer checks
+the six questions (T-9 to T-14) into the plan, the design pages and the ADR. Fix
+round 2 does the same for the answers T-15 to T-22 to the eight points that fix
+round 1 left open (N1 to N8). No code is written in any round. The owner decided (T-1) that a reviewer checks
 this plan before the code.
 
 ## 1. Goal
@@ -32,10 +33,18 @@ Requirements: [R9 to R12 and R32](2026-12-13-orchestration-requirements.md).
 | T-5 | Report, review and verdict start with the R11 header; the values of `VERDICT` for each; counts of P0, P1, P2 | A6, A10, A27 |
 | T-9 (Q1) | The lookup of capabilities: project, then extension libraries in `project.yaml` order, then core; the first match wins | A2 |
 | T-10 (Q2) | One command `task check` with two groups of checks; this task builds the template group on `<task folder>`; the orchestrator task adds the session form and its gate checks and updates `docs/40-orchestrator.md` section 5.2; a pointer in that section now | A9 |
-| T-11 (Q3) | In `DEPENDENTS` a bare `none` is refused; the value reads `none: <reason>`; other fields need text that is not empty and not the placeholder | A26 |
-| T-12 (Q4) | The full fit check of `VERDICT` to the counts; problem kind `verdict-fit` | A27 |
-| T-13 (Q5) | The red run for a change that a test covers, a prompt or template change that a golden test covers included; a pure docs change has none | A16, A17 |
+| T-11 (Q3) | In `DEPENDENTS` a bare `none` is refused; the value reads `none: <reason>`; other fields need text that is not empty and not the placeholder (T-18 widens the refused words) | A26 |
+| T-12 (Q4) | The full fit check of `VERDICT` to the counts; problem kind `verdict-fit` (T-17 and T-20 refine it) | A27 |
+| T-13 (Q5) | The red run for a change that a test covers, a prompt or template change that a golden test covers included; a pure docs change has none (T-19 adds the case that no test covers) | A16, A17 |
 | T-14 (Q6) | A template `task-brief`, written by the lead once for each task as `task-brief.md`, with the parts of R6, checked by `task check`; the member conditions refer to the task conditions (R32) | A24, A25 |
+| T-15 (N1) | The clause `serves <T-IDs>` or `serves gates` is required in each member `DONE WHEN` item; `task check` refuses an item without it | A24, C30 |
+| T-16 (N2) | The `T<n>` IDs are part of the task `DONE WHEN` text and of its copy in each member brief; the later byte check compares with the IDs. `CONTEXT`, `PERSONAS` and `CONSTRAINTS` may be `none` | A25 |
+| T-17 (N3) | A `Not checked` item is at least one list item under a `## Not checked` section of the verdict | A27, C31, C35 |
+| T-18 (N4) | In `DEPENDENTS` each of `none`, `n/a`, `na`, `-`, `nothing`, `no` is refused (any case, blanks and a final full stop trimmed) unless followed by `: <reason>`; an empty reason is refused | A26, C28 |
+| T-19 (N5) | A prompt or template change that no test covers: the developer first adds or extends a test that fails without the change, so that each change of behavior has a red run | A16, A17, C33 |
+| T-20 (N6) | A separate kind `open-fit` for `needs-decision` or `blocked` with `OPEN: none`; `verdict-fit` only for the count fit; 15 kinds | A10, A12, A27, C12 |
+| T-21 (N7) | The rows `task-brief.md` and `status.md` stay in the table of task files (50 §7.1) | section 7.2 |
+| T-22 (N8) | `no-task-brief` applies only when a brief has the field `TEMPLATE`; older folders are not flagged for it | A25, C29 |
 | T-6 | Templates for `status.md` and `log.md`; a lead rule to keep `status.md` current. The deny rules stay in S2c2 | A7, A14 |
 | T-7 | The test for a long phrase shared by two fragments is not in this task | Out of scope; A21 |
 | T-8 | Mechanical checks become commands: commit message check, same-kind search, done-table check | A12 (done table), A18, A19 |
@@ -72,24 +81,24 @@ each criterion are in the last two columns. In the column "Design", 20, 30 and
 | A7 | `status` and `log` templates exist; `status` has the fields `STAGE`, `MEMBERS`, `GATES PASSED`, `OPEN FINDINGS`, `STOP AT`, `OWNER DECISIONS`. | `TestStatusTemplateFields`, `TestLogTemplate` | 30 §5.1 | 0037 |
 | A8 | No template name holds a member or a persona name, and none has the form of a task file. `task check` reads a task file name by the forms of the work folder. | `TestTemplateNamesAreKinds` (counts 9; `task-brief.md` is a task file name that no template name equals), `TestParseTaskFileName` (table with fixed count) | 30 §5.1 | 0037 |
 | A9 | `agent-team task check <task folder> [<file>...]`: arguments, project opening, output, exit codes 0, 1, 2. It is the one command `task check` with the template group of checks (T-10); the usage text names the form with a session and a task ID as not built. | `TestTaskCheckCommand` (exit codes, stdout, stderr), `TestTaskCheckUsage`, `TestTaskCheckNoProject` | 20 §10, §10.1 | 0037 |
-| A10 | `task check` finds each problem kind of 20 §10.1 in a fixture task folder, and passes a correct folder. | `TestCheckFixtures` (one fixture for each of the 14 kinds, and 1 that passes; counts the problems of each) | 20 §10.1 | 0037 |
+| A10 | `task check` finds each problem kind of 20 §10.1 in a fixture task folder, and passes a correct folder. | `TestCheckFixtures` (one fixture for each of the 15 kinds, and 1 that passes; counts the problems of each) | 20 §10.1 | 0037 |
 | A11 | `task check` checks no file and exits 1 for an empty folder, and a folder with only `status.md`, `log.md` or other files. | `TestCheckNoFiles`, `TestTaskCheckCommandNoFiles` | 20 §10.1 | 0037 |
-| A12 | The `DONE WHEN` table: the report has exactly the IDs of the newest brief, each `met` or `not met` with text; `done` needs all met; `needs-decision` and `blocked` need an `OPEN` that is not `none`. | `TestDoneWhenTable` (cases counted: missing ID, extra ID, bad status, empty evidence, done with a not met, each fails; a correct table passes) | 20 §10.1; 30 §5.1 | 0037 |
+| A12 | The `DONE WHEN` table: the report has exactly the IDs of the newest brief, each `met` or `not met` with text; `done` needs all met; `needs-decision` and `blocked` need an `OPEN` that is not `none`; the problem kind of that rule is `open-fit` (T-20). | `TestDoneWhenTable` (cases counted: missing ID, extra ID, bad status, empty evidence, done with a not met, each fails; a correct table passes), `TestOpenFit` (`needs-decision` and `blocked` with `OPEN: none` give `open-fit` and not `verdict-fit`; the other values with `OPEN: none` pass; counted) | 20 §10.1; 30 §5.1 | 0037 |
 | A13 | A round file has the full header; `ROUND` and `BUILDS ON` fit the file name; the first brief must exist; the round numbers have no gap. | `TestCheckRounds` | 30 §5.1; 20 §10.1 | 0037 |
 | A14 | The core lead writes each brief from its template, runs `agent-team task check` before each hand-off and on each report, keeps `status.md` current (rewrites it after each hand-off), and copies the rulings of each report into `log.md`. The lead has the allow rule `Bash(agent-team task check:*)`. | `TestLeadPromptTemplates` (the prompt names each template once and the command), `TestLeadAllowsTaskCheck` | 30 §5.1, §7 | 0037 |
 | A15 | The core `developer` includes `fragments/definition-of-done.md`: the table with `DONE WHEN` rows first, checks 1 to 9 in the order of the trial text, and check 10, the red run. Checks 5 and 6 ask for the exact search command and its hits. | `TestDefinitionOfDone` (the prompt has the 10 checks once each, in order; the fragment is included by `developer` only) | 30 §5.2 | 0037 |
-| A16 | The core reviewer rank text ranks a change that a test covers, with no red run in its report, as P1 (T-13). A prompt or template change that a golden test covers is such a change; a change of docs only needs no red run. | `TestRubricRedRun` (the rubric has the sentence once; `reviewer` and `adversarial-reviewer` get it through the fragment; no other member has it) | 30 §5.2, §7 | 0037 |
-| A17 | The core developer text asks the report to quote, for each change that a test covers (a golden test of a prompt or template included), the test command and its failing output before the fix, and says that a change of docs only has no red run. | `TestDefinitionOfDone` (check 10 text: the golden case and the docs case) | 30 §5.2 | 0037 |
+| A16 | The core reviewer rank text ranks a change of behavior (code, prompt or template) with no red run in its report as P1 (T-13, T-19). A prompt or template change that a golden test covers is such a change; so is one that no test covers (the developer adds the test first, A17); a change of docs only needs no red run. | `TestRubricRedRun` (the rubric has the sentence once; `reviewer` and `adversarial-reviewer` get it through the fragment; no other member has it) | 30 §5.2, §7 | 0037 |
+| A17 | The core developer text asks the report to quote, for each change that a test covers (a golden test of a prompt or template included), the test command and its failing output before the fix. For a prompt or template change that no test covers, it asks the developer to add or extend a test (golden or text) that fails without the change first (T-19). It says that a change of docs only has no red run. | `TestDefinitionOfDone` (check 10 text: the golden case, the no-test case and the docs case) | 30 §5.2 | 0037 |
 | A18 | A commit message check script of this repository fails on an attribution trailer, a "Generated with" line and a process word, on a merge commit, on a base that git cannot resolve, and when it checked no commit. | `TestCheckMessagesScript` in `internal/tools/scripts_test.go`, against `git` on temporary repositories (counts the commits that git lists and the commits that the script checked) | 50 §4.1; 10-static-analysis | 0037 |
 | A19 | A same-kind search script of this repository prints `file:line` for each hit of the joined-line search over `git ls-files`. | `TestSameKindScript` (against a fixture repository; the hits equal the lines that Perl prints for the same patterns, counted) | 50 §4.1 | 0037 |
 | A20 | The new core text, templates included, passes the General core tests and holds no trial word, no lesson word or ID and no `.agent-team/` path. A template holds no `{{...}}`. | `TestCoreLibraryIsGeneral` (existing, counts the new files), `TestGeneratedTextIsGeneral`, `TestTemplatesHaveNoVariables` (counts 8) | 20 §7.8 | 0019, 0037 |
 | A21 | The plan, the design and ADR 0037 exist in round 1 and fix round 1, and no code. | `make mdlint`; the commits have only the files of section 9 | this plan | 0037 |
 | A22 | This repository's project layer: `developer-done.yaml` keeps only the project parts (50 §4.1); the lead patch adds `explain` and the General core check to the guidance for `DEPENDENTS`; the report of the code round shows the merged prompt of each affected member before and after (`agent-team explain`). | `TestProjectPatchesBuild` (the core team of this repository builds), `agent-team lock` and `agent-team validate` output in the report; the before and after files in the task folder | 50 §4.1 | 0037 |
 | A23 | The docs, the package map and the status lines agree with the code (section 7 lists the pages). | The checks of section 8 | all | 0037 |
-| A24 | The `DONE WHEN` item of a brief is `- D<n> [<kind>] serves <T-IDs>: <condition>`, where `<T-IDs>` is `gates` or a list of IDs of `task-brief.md`. A `T` ID that `task-brief.md` lacks, a missing `serves` clause, and a brief for a member with no `task-brief.md` are problems (T-14, R32). | `TestCheckDoneWhenItems` (counts the bad items, `serves` cases included), `TestCheckServes` (known `T` ID, unknown `T` ID, `gates`, a list, no clause) | 20 §10.1; 30 §5.1 | 0037 |
-| A25 | The template `task-brief` has the field lines `TASK ID`, `GOAL`, `CONTEXT`, `PERSONAS`, `CONSTRAINTS`, `STOP AT`, `DONE WHEN`, `REPORT`. The lead writes `task-brief.md` once for each task. `task check` reads it by the default file set and checks its fields, `TASK ID`, and its `DONE WHEN` items `- T<n>: <condition>` (no ID twice, no leading zero). A task folder with a member brief and no `task-brief.md` gives `no-task-brief`. The core lead names the template and the file. | `TestTaskBriefTemplateFields`, `TestCheckTaskBrief` (present and correct, missing, a field missing, `T0`, `T01`, `T1` twice, wrong `TASK ID`), `TestLeadPromptTemplates` | 20 §10.1; 30 §5, §5.1 | 0037 |
-| A26 | In `DEPENDENTS` a bare `none` (also `None`, `none.`, with blanks) is refused. `none: <reason>` and other text pass; `none:` with no reason is refused. Another field is refused only when empty or the placeholder. | `TestCheckDependents` (counts the cases: each refusal and each pass) | 20 §10.1; 30 §5.1 | 0037 |
-| A27 | `task check` checks that `VERDICT` fits `FINDINGS`: `approve` P0 = P1 = P2 = 0; `approve-with-nits` P0 = P1 = 0; `changes-requested` P0 + P1 at least 1; `merge` P0 = P1 = 0; `no merge` P0 + P1 at least 1 or a list item that starts with `Not checked:`; `blocked` no rule. The problem kind is `verdict-fit`. | `TestVerdictFit` (each value with a fitting and a non-fitting count, counted; `blocked` with any counts passes) | 20 §10.1; 30 §5.1 | 0037 |
+| A24 | The `DONE WHEN` item of a brief is `- D<n> [<kind>] serves <T-IDs>: <condition>`, where `<T-IDs>` is `gates` or a list of IDs of `task-brief.md`. A `T` ID that `task-brief.md` lacks and a missing `serves` clause are problems (`done-when`; the clause is required for each item, T-15). A brief that has the field `TEMPLATE` and no `task-brief.md` in its folder is a problem too (`no-task-brief`, A25). | `TestCheckDoneWhenItems` (counts the bad items, `serves` cases included), `TestCheckServes` (known `T` ID, unknown `T` ID, `gates`, a list, no clause) | 20 §10.1; 30 §5.1 | 0037 |
+| A25 | The template `task-brief` has the field lines `TASK ID`, `GOAL`, `CONTEXT`, `PERSONAS`, `CONSTRAINTS`, `STOP AT`, `DONE WHEN`, `REPORT`. The lead writes `task-brief.md` once for each task. `task check` reads it by the default file set and checks its fields, `TASK ID`, and its `DONE WHEN` items `- T<n>: <condition>` (no ID twice, no leading zero). The ID is part of the text of the item and of its copy in each brief (T-16). `CONTEXT`, `PERSONAS` and `CONSTRAINTS` may be `none`. A task folder with a brief that has the field `TEMPLATE` and no `task-brief.md` gives `no-task-brief`; a folder whose briefs have no `TEMPLATE` field is not flagged for it (T-22). The core lead names the template and the file. | `TestTaskBriefTemplateFields`, `TestCheckTaskBrief` (present and correct, missing with a templated brief, missing with only briefs that have no `TEMPLATE`, a field missing, `none` in the three parts that allow it, `T0`, `T01`, `T1` twice, wrong `TASK ID`), `TestLeadPromptTemplates` | 20 §10.1; 30 §5, §5.1 | 0037 |
+| A26 | In `DEPENDENTS` a value that is only one of `none`, `n/a`, `na`, `-`, `nothing`, `no` is refused, with any letter case, blanks around the value and a final full stop ignored (T-18). The form `<word>: <reason>` passes when the reason is not empty and is not one of the words. Other text passes, also text that starts with a word (`no callers`, `nonexistent`). Another field is refused only when empty or the placeholder. | `TestCheckDependents` (counts the cases: each refusal and each pass) | 20 §10.1; 30 §5.1 | 0037 |
+| A27 | `task check` checks that `VERDICT` fits `FINDINGS`: `approve` P0 = P1 = P2 = 0; `approve-with-nits` P0 = P1 = 0; `changes-requested` P0 + P1 at least 1; `merge` P0 = P1 = 0; `no merge` P0 + P1 at least 1 or a section `## Not checked` with at least one list item (T-17); `blocked` no rule. The problem kind is `verdict-fit`. A report with `needs-decision` or `blocked` and `OPEN: none` is another kind, `open-fit` (T-20, A12). | `TestVerdictFit` (each value with a fitting and a non-fitting count, counted; `blocked` with any counts passes) | 20 §10.1; 30 §5.1 | 0037 |
 
 ## 4. Design rulings in the plan
 
@@ -160,7 +169,7 @@ the lead (edge cases 1 to 8) or a case that the design implies.
 | C9 | A report `VERDICT` outside the set (`finished`, `Done`, `done` with a trailing blank, a review value) | `bad-value` | `TestCheckFixtures` |
 | C10 | A review with a verdict of a report, a verdict file with `approve`, `FINDINGS` of another form | `bad-value` | `TestCheckFixtures` |
 | C11 | A review or a verdict whose counts do not fit its `VERDICT` | `verdict-fit` | `TestVerdictFit` (A27) |
-| C12 | `needs-decision` or `blocked` with `OPEN: none` | `verdict-fit` | `TestDoneWhenTable` |
+| C12 | `needs-decision` or `blocked` with `OPEN: none` | `open-fit` (T-20) | `TestOpenFit` |
 | C13 | A task folder with no task file, only `log.md` and `worktrees/`, or an unreadable folder | `ErrNoFiles`, exit 1; an unreadable folder, exit 1 | `TestCheckNoFiles` |
 | C14 | A file `report.md`, `brief.md`, `review.md` with no member, `brief-developer-fix-0.md`, `-fix-01.md`, `-fix-99999999999999999999.md`, `verdict-0-x.md`, an upper case member, a symbolic link | `file-name` | `TestParseTaskFileName` (counts 12 names) |
 | C15 | `brief-developer-fix-1.md` and the member `developer`; the name `developer-fix-1` as a member (refused by `validate`) | the file is a round of `developer` | `TestParseTaskFileName` |
@@ -176,12 +185,13 @@ the lead (edge cases 1 to 8) or a case that the design implies.
 | C25 | The commit message check: zero commits (the base is the tip), a merge commit, a base that is not a ref, a repository that is not this one, each attribution form in a different case, a message with a CR, a very long message | exit 1 for the first three; the script works in any git repository | `TestCheckMessagesScript` |
 | C26 | The same-kind search: no pattern, a pattern that Perl rejects, a hit that spans two lines, a binary file, no hit | usage error; error; the line of the first word; skipped; exit 0 and no output | `TestSameKindScript` |
 | C27 | The hand-off text of a generated prompt, and a team with a member on `verdict` files | the generated text says "report, review or verdict" where a member can write a verdict | `TestGeneratedTextIsGeneral`, `TestHandoffTextNamesVerdict` |
-| C28 | `DEPENDENTS` of `none`, `None`, `none.`, `none` with blanks around it, `none:`, `none:` with only blanks after the colon, `none: nothing else names it`, and `nonexistent` | the first six give `empty-field`; the last two pass (counted: 6 refused, 2 pass) | `TestCheckDependents` |
-| C29 | A task folder with `task-brief.md` only; with a member brief and no `task-brief.md`; with `task-brief.md` that lacks `STOP AT`, has a `T0`, `T01` or `T1` twice, or a `TASK ID` that is not the folder name | `ErrNoFiles` is not raised for the first; `no-task-brief`; `missing-field`; `done-when` (3 cases); `bad-value` | `TestCheckTaskBrief` |
+| C28 | `DEPENDENTS` of each word `none`, `n/a`, `na`, `-`, `nothing`, `no` alone (6); `NONE`, `None.` and `n/a` with blanks around it (3); each of the six words followed by a colon and no reason (6); `none: none` (1); then `none: no name is added`, `no callers in the repo`, `nonexistent` and `nap` (4) | the first 16 give `empty-field` (counted: 16 refused); the last 4 pass (counted: 4 pass) | `TestCheckDependents` |
+| C29 | A task folder with `task-brief.md` only; with a brief that has a `TEMPLATE` field and no `task-brief.md`; with a brief that has no `TEMPLATE` field and no `task-brief.md`; with `task-brief.md` that lacks `STOP AT`, has a `T0`, `T01` or `T1` twice, or a `TASK ID` that is not the folder name | `ErrNoFiles` is not raised for the first; `no-task-brief` for the second; no `no-task-brief` for the third (its brief gets `missing-field` for `TEMPLATE`); `missing-field`; `done-when` (3 cases); `bad-value` | `TestCheckTaskBrief` |
 | C30 | A member `DONE WHEN` item with no `serves` clause, `serves T9` when `task-brief.md` has T1 and T2, `serves` with no ID, `serves gates, T1`, `serves T1,T2` and `serves T1, T2` | `done-when` for the first three; the last two forms are in the list form and pass; `gates` mixed with an ID is refused (counted: 4 refused, 2 pass) | `TestCheckServes` |
-| C31 | `VERDICT` and counts: each pair of A27 at the border (`approve` with P2 1; `approve-with-nits` with P1 1; `changes-requested` with 0, 0; `merge` with P1 1; `no merge` with 0, 0 and no `Not checked:` item; `no merge` with 0, 0 and the item; `blocked` with each count) | `verdict-fit` for the non-fitting pairs; the others pass | `TestVerdictFit` |
+| C31 | `VERDICT` and counts: each pair of A27 at the border (`approve` with P2 1; `approve-with-nits` with P1 1; `changes-requested` with 0, 0; `merge` with P1 1; `no merge` with 0, 0 and no `## Not checked` section; `no merge` with 0, 0 and the section with one item; `blocked` with each count) | `verdict-fit` for the non-fitting pairs; the others pass | `TestVerdictFit` |
+| C35 | The `## Not checked` section of a `no merge` verdict with 0, 0 findings: a section with no item; a section whose only item is `- none`; the heading `## Not checked` inside a fenced block; the heading `### Not checked`; the heading `## not checked`; the section with an item of `-`, `*` and `1.`; an item after a later `## Verdict` heading | the first five give `verdict-fit`; the three markers pass; the item after another heading does not count and gives `verdict-fit` (counted: 6 refused, 3 pass) | `TestVerdictFit` (the section cases) |
 | C32 | A brief with `TEMPLATE: task-brief` for a member | `unknown-template` | `TestCheckFixtures` |
-| C33 | A change of a prompt that a golden test covers, in a report with no red run; a change of docs only, with no red run | the first is P1 in the rubric text; the second is not | `TestRubricRedRun` |
+| C33 | A change of a prompt that a golden test covers, in a report with no red run; a change of a prompt or a template that no test covers, in a report with no new or extended test and no red run; a change of docs only, with no red run | the first two are P1 in the rubric text (for the second, the developer text asks for the test first, T-19); the third is not | `TestRubricRedRun`, `TestDefinitionOfDone` |
 | C34 | `task-brief.md` named in `task check <folder> task-brief.md`; `task-brief-2.md`; `Task-Brief.md` | the first is checked; the second is a `file-name` problem (it starts with `task-brief` and is not the form); the third is not read | `TestParseTaskFileName`, `TestTaskCheckCommand` |
 
 ## 6. New exported identifiers: nil, zero, negative and repeated values
@@ -193,7 +203,7 @@ states the row.
 |---|---|---|---|---|
 | `taskfile.Field` (struct: `Name`, `Value`, `Line`) | n/a | empty field; safe for concurrent reads | `Line` 0 means unknown | n/a |
 | `taskfile.ParseFields(data []byte) []Field` | nil and empty data give nil | | not UTF-8 is read byte by byte, no panic | a repeated name gives two fields, in order |
-| `taskfile.ProblemKind` (`iota + 1`, `String()` is kebab-case; 14 values: the 13 of round 1 and `no-task-brief`) | | zero is invalid, `String()` gives `unknown` | a value above the last gives `unknown` | |
+| `taskfile.ProblemKind` (`iota + 1`, `String()` is kebab-case; 15 values: the 13 of round 1, `no-task-brief` and `open-fit`) | | zero is invalid, `String()` gives `unknown` | a value above the last gives `unknown` | |
 | `taskfile.Problem` (`File`, `Kind`, `Message`) | | an empty problem has the zero kind | | |
 | `taskfile.Result` (`Checked`, `Problems`) | | no file checked, no problem | | |
 | `taskfile.Check(folder string, names []string, templates map[string][]byte) (*Result, error)` | nil `names` checks the default set; nil or empty `templates` returns `ErrNoTemplates` | an empty folder name is the current folder | an empty name in `names`, a name with `/` or a name of another kind returns a problem, not a panic | a repeated name is checked once; the result counts it once |
@@ -312,7 +322,7 @@ code, then the test again. The tests of one step run with `go test -race
    `TestManifestTemplates`. Code: `internal/session`, the manifest schema.
 6. **The checks (A10, A11, A12, A13, A24 to A27, C1 to C20, C28 to C32, C34).**
    Tests: `TestCheckFixtures`, `TestCheckRounds`, `TestCheckDoneWhenItems`,
-   `TestDoneWhenTable`, `TestCheckServes`, `TestCheckTaskBrief`,
+   `TestDoneWhenTable`, `TestOpenFit`, `TestCheckServes`, `TestCheckTaskBrief`,
    `TestCheckDependents`, `TestVerdictFit`, `TestCheckNoFiles`,
    `TestVerdictValuesMatchTemplates`. Code: `Check` and its helpers.
 7. **The command (A9).** Tests: `TestTaskCheckCommand`, `TestTaskCheckUsage`,
@@ -337,7 +347,7 @@ code, then the test again. The tests of one step run with `go test -race
 The code round does not push and does not land. A new reviewer reviews the whole
 branch, and a new adversarial reviewer gives the merge verdict.
 
-## 9. Files of round 1 and fix round 1
+## 9. Files of round 1 and the fix rounds
 
 - `docs/80-development/plans/2026-12-17-templates-plan.md` (this file)
 - `docs/90-decisions/0037-task-file-templates.md` and its row in
@@ -345,43 +355,49 @@ branch, and a new adversarial reviewer gives the merge verdict.
 - `docs/20-config-generator.md`, `docs/30-team-workflow.md`,
   `docs/80-development/50-process-feedback.md`
 - Fix round 1 also changes `docs/40-orchestrator.md`: one pointer in section 5.2
-  to the one command `task check` (T-10), and no other line.
+  to the one command `task check` (T-10), and no other line. Fix round 2 changes
+  only the files above it.
 
 ## 10. Search results
 
-Filled in from the commands of section 7.1, over `git ls-files` plus the new
-files. The "before" column is the start tip `4732fd1`. The "after" column is the
-tree of fix round 1 (the commands ran again, with the new patterns, on the
-files of the branch). A cell is hits, then the number of files. The new hits are
-in the files of section 9. The old hits stay: they are in dated
+Filled in from the commands of section 7.1. The "before" column is the start tip
+`4732fd1`. The "after" column is the tree of fix round 2. Both columns leave out
+this plan, because the plan holds the patterns and their counts in its own text,
+and a search that counts the table in itself changes the table. A cell is hits,
+then the number of files. The new hits are in the files of section 9 (this plan
+excepted). The old hits stay: they are in dated
 plans, in the orchestrator design, in the backlog and in lesson files, which this
 task may not change (section 7.2) or which record history.
 
 | Pattern | Before | After | Why the remaining hits stay |
 |---|---|---|---|
-| `team\.templates_dir` | 1 / 1 | 15 / 5 | The one old hit is the backlog row 81, which the lead rewrites |
-| `library/templates` | 2 / 2 | 6 / 3 | The old hits are the requirements and the backlog row 81 |
-| `task\s+check` | 15 / 3 | 77 / 8 | The old hits are in the orchestrator design (section 5.2, now with a pointer) and two history files |
-| `(change\|review\|verdict)-brief` | 0 / 0 | 14 / 3 | All new |
-| `brief\s+templates?` | 7 / 5 | 18 / 8 | Old hits: backlog row 81, requirements, lessons `I-43`, `I-72`, `I-73` (steward) |
-| `report\s+(shape\|template)` | 4 / 3 | 9 / 6 | Old hits: requirements R11, the orchestrator design, row 81 |
-| `status\.md` | 24 / 4 | 47 / 8 | Old hits: orchestrator design sections 5.6 and 7 (S2c2 keeps the deny rules), backlog, requirements |
-| `DONE\s+WHEN` | 27 / 4 | 78 / 9 | Old hits: requirements R6, R7, R32, the orchestrator design, the backlog |
-| `red\s+run` | 0 / 0 | 27 / 4 | All new |
-| `definition\s+of\s+done` | 12 / 8 | 27 / 11 | Old hits: `developer-done.yaml`, lessons, process feedback table 5, backlog rows |
-| `task\s+file\s+templates?` | 3 / 3 | 12 / 8 | Old hits: ADR 0018 history, the backlog, the orchestrator design |
-| `templates\s+task` | 40 / 13 | 51 / 15 | Old hits are progress lines of section 7.3 and history |
-| `Dependents` | 27 / 13 | 48 / 17 | Old hits: lessons (`I-99`, `I-102`), `lead-trial.yaml` (project guidance, A22) and the backlog |
-| `taskfile` | 20 / 4 | 42 / 6 | Case-insensitive hits of the test variable `taskFile` in `internal/resolve/memberfiles_test.go:26`. It is not in package `taskfile`, so it does not clash. |
-| `task-brief` | 0 / 0 | 64 / 5 | All new |
-| `task\s+brief` | 4 / 2 | 17 / 6 | Old hits: `docs/40-orchestrator.md:353` and `:371` and the requirements `:180` and `:218` (R6 and R9); the new hits say "task brief" for `task-brief.md` and agree with them |
-| `verdict-fit` | 0 / 0 | 10 / 3 | All new |
-| `no-task-brief` | 0 / 0 | 5 / 2 | All new |
-| `fit\s+(rule\|check)` | 0 / 0 | 3 / 1 | All in this plan (the name of the full fit check, T-12) |
-| `question\s+(Q\|N)[1-6]` | 1 / 1 | 1 / 1 | The old hit is the backlog row 126 (a question of an older plan); no design page has a "question Qn" text now |
-| `bare\s+\W?none` | 0 / 0 | 7 / 4 | All new: the `DEPENDENTS` rule of T-11 in the plan, 20, 30 and ADR 0037 |
-| `code\s+change` | 12 / 11 | 17 / 12 | Old hits: general sentences about a code change in the rules, `claude-coding.md` and the lessons. Each hit that names the red run now says "a change that a test covers" |
-| `serves` | 17 / 13 | 42 / 16 | Old hits are the word "serves" in other senses. The new hits are the `serves <T-IDs>` clause of A24 |
+| `team\.templates_dir` | 1 / 1 | 10 / 4 | The one old hit is the backlog row 81, which the lead rewrites |
+| `library/templates` | 2 / 2 | 2 / 2 | Both hits are old: the requirements and the backlog row 81 (the design pages do not name the path) |
+| `task\s+check` | 15 / 3 | 48 / 7 | The old hits are in the orchestrator design (section 5.2, now with a pointer) and two history files |
+| `(change\|review\|verdict)-brief` | 0 / 0 | 10 / 2 | All new |
+| `brief\s+templates?` | 7 / 5 | 12 / 7 | Old hits: backlog row 81, requirements, lessons `I-43`, `I-72`, `I-73` (steward) |
+| `report\s+(shape\|template)` | 4 / 3 | 6 / 5 | Old hits: requirements R11, the orchestrator design, row 81 |
+| `status\.md` | 24 / 4 | 35 / 7 | Old hits: orchestrator design sections 5.6 and 7 (S2c2 keeps the deny rules), backlog, requirements |
+| `DONE\s+WHEN` | 27 / 4 | 59 / 8 | Old hits: requirements R6, R7, R32, the orchestrator design, the backlog |
+| `red\s+run` | 0 / 0 | 12 / 3 | All new |
+| `definition\s+of\s+done` | 12 / 8 | 20 / 10 | Old hits: `developer-done.yaml`, lessons, process feedback table 5, backlog rows |
+| `task\s+file\s+templates?` | 3 / 3 | 11 / 7 | Old hits: ADR 0018 history, the backlog, the orchestrator design |
+| `templates\s+task` | 40 / 13 | 43 / 14 | Old hits are progress lines of section 7.3 and history |
+| `Dependents` | 27 / 13 | 33 / 16 | Old hits: lessons (`I-99`, `I-102`), `lead-trial.yaml` (project guidance, A22) and the backlog |
+| `taskfile` | 20 / 4 | 21 / 5 | Case-insensitive hits of the test variable `taskFile` in `internal/resolve/memberfiles_test.go:26`. It is not in package `taskfile`, so it does not clash. |
+| `task-brief` | 0 / 0 | 29 / 4 | All new |
+| `task\s+brief` | 4 / 2 | 11 / 5 | Old hits: `docs/40-orchestrator.md:353` and `:371` and the requirements `:180` and `:218` (R6 and R9); the new hits say "task brief" for `task-brief.md` and agree with them |
+| `verdict-fit` | 0 / 0 | 4 / 3 | All new: 20 §10.1, 30 §5.1 and ADR 0037; `open-fit` is the kind of the `OPEN` rule (T-20) |
+| `open-fit` | 0 / 0 | 3 / 3 | All new: the same three files |
+| `verdict-fit\|open-fit` | 0 / 0 | 7 / 3 | All new. Each hit that names `verdict-fit` is about the counts; each hit about `OPEN: none` names `open-fit` |
+| `no-task-brief` | 0 / 0 | 1 / 1 | All new: 20 §10.1 (30 §5.1 and ADR 0037 say it in words) |
+| `fit\s+(rule\|check)` | 0 / 0 | 0 / 0 | None outside this plan; the design pages say "must fit" |
+| `question\s+(Q\|N)[1-8]` | 1 / 1 | 1 / 1 | The old hit is the backlog row 126 (a question of an older plan); no design page has a "question Qn" or "question Nn" text |
+| `bare\s+\W?none\|n/a` | 41 / 22 | 44 / 24 | Old hits: `n/a` in tables of the lessons, `library/library.yaml` and test files. The new hits are the `DEPENDENTS` rule (T-18) in 20 §10.1, 30 §5.1 and ADR 0037 |
+| `code\s+change` | 12 / 11 | 12 / 11 | No change: the design pages now say "change of behavior" where they name the red run. The old hits are general sentences in the rules, `claude-coding.md` and the lessons |
+| `change\s+of\s+behavior` | 1 / 1 | 8 / 4 | The old hit is `docs/40-orchestrator.md:833` (a different sense); the new hits are the red run rule (T-19) in 30 §5.2 and §7, ADR 0037 and 50 §4.1 |
+| `serves` | 17 / 13 | 25 / 15 | Old hits are the word "serves" in other senses. The new hits are the `serves <T-IDs>` clause of A24 |
+| `Not\s+checked` | 38 / 16 | 43 / 17 | Old hits: the adversarial reviewer prompt and design (the sections "Checked" and "Not checked" of a verdict file, which agree with the section `## Not checked` of T-17), the lead trial prompt, ADRs 0010, 0018 and 0035. The new hits: 30 §5.1 and ADR 0037 |
 
 Also found by reading, not by the search: `internal/resolve/memberfiles_test.go:26`
 matches `report.md`, `review.md`, `verdict.md` and `<x>-brief.md` as task file
@@ -403,6 +419,21 @@ section 5 test it. The question text stays here with its answer.
 | Q4 fit | (b) | T-12 | A27, C31; 30 §5.1; 20 §10.1 |
 | Q5 red run | (a) | T-13 | A16, A17, C33; 30 §5.2 |
 | Q6 task brief | (b) | T-14 | A24, A25, C29, C30, C32, C34; 30 §5.1 |
+
+Fix round 1 left eight points open (N1 to N8). The owner answered them on
+2026-12-17 (T-15 to T-22, section 2). The answers that change the text of fix
+round 1 are marked.
+
+| Point | Answer | Decision | Where |
+|---|---|---|---|
+| N1 the `serves` clause | as written | T-15 | A24, C30; 30 §5.1 |
+| N2 IDs of the task `DONE WHEN`; `none` in three parts | as written | T-16 | A25; 30 §5.1 |
+| N3 a `Not checked` item | changed: a section `## Not checked` with a list item | T-17 | A27, C31, C35; 30 §5.1 |
+| N4 the words of a bare `none` | changed: six words refused | T-18 | A26, C28; 30 §5.1 |
+| N5 a change that no test covers | new rule: the test comes first | T-19 | A16, A17, C33; 30 §5.2 |
+| N6 the kind for `OPEN: none` | changed: the kind `open-fit`, 15 kinds | T-20 | A10, A12, C12; 20 §10.1 |
+| N7 the rows of the table of task files | as written | T-21 | section 7.2 |
+| N8 `no-task-brief` | changed: only for a brief with `TEMPLATE` | T-22 | A25, C29; 20 §10.1 |
 
 **Q1. The order of the template lookup. Answer: (a), T-9.** T-2 says a project or extension library
 replaces a template by name, "layer order as for fragments". A fragment has no
@@ -480,5 +511,5 @@ phrase shared by two fragments (T-7); loading a `test-driven-development` skill
 (T-4, a later task); a template and a check for `findings.md`; the deny rules for
 `status.md` and `task-brief.md`, and the use of `status.md` by the orchestrator
 (S2c2); the byte check of R6 (the copy of `TASK GOAL` and `TASK DONE WHEN` from
-`task-brief.md`) and the form of `task check` with a session and a task ID
-(S2c3, T-10).
+`task-brief.md`, which compares the `T<n>` IDs too, T-16) and the form of
+`task check` with a session and a task ID (S2c3, T-10).
