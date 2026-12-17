@@ -29,9 +29,20 @@ G2-2, G2b-1 to G2b-5).
 - **A guard, not a boundary (K10).** An `Edit` deny refuses the file tools
   and a redirection or `tee`. It does not refuse a command that writes the
   file itself, such as `cp`, `sed -i` or a script
-  ([facts](../35-member-messages.md#4-facts-from-claude-code)). The rules
-  keep a member on its path, and a member that works around them breaks its
-  prompt on purpose. The prompt rules stay.
+  ([facts](../35-member-messages.md#4-facts-from-claude-code)). The check of
+  the `auto` mode also refused some commands that write or read a named path,
+  and let others run (probe round 2, below), so which command a rule stops
+  cannot be predicted. This is wider than K10. The rules keep a member on its
+  path, and a member that works around them breaks its prompt on purpose. The
+  prompt rules stay.
+- **No deny for a path that a command writes (owner decision G2b-6).** No
+  deny rule names a path that the workflow of the member writes with a
+  command, because the rule can stop that command (probe round 2, row L1).
+  The limit stays a prompt rule, and the table marks it. The rule dropped
+  the worktree denies of `lead`, `reviewer` and `adversarial-reviewer` and
+  the probe folder deny of `lead`, and it changed the `CLAUDE.md` rules (see
+  the table). The check of each other rule against the steps of the
+  workflow is below the table.
 - **No "only this file" (K1).** A deny wins over an allow, so a deny cannot
   say "only my own file". The files of another member of the same kind
   (`report-*.md` for the developer, `review-*.md` for a reviewer,
@@ -57,9 +68,11 @@ G2-2, G2b-1 to G2b-5).
 - **Prompt wording.** The prompt of `claude` and of `lead` said that a
   command "runs without a question" or "asks the user". These are facts of
   the `manual` mode. The rules stay, and the reasons now say "in the
-  `manual` permission mode". This ADR does not state what the `auto` mode
-  does for a git command with `-C` or a command with a variable: that is not
-  probed.
+  `manual` permission mode". In the `auto` mode, a `git -C` command and a
+  command with a variable ran with no deny rule set (probe round 2, rows Q1
+  and Q2), so the reason of these two prompt rules (the question) does not
+  hold in the `auto` mode. The rules stay for the `manual` mode; whether to
+  drop them for the `auto` mode is an open question for the owner.
 - **File writes.** A command may write its own output into a file of the
   scratchpad, and into a file of the probes folder `probes-<member>/` of a
   member that has one, as the work folder fragment says (ruling of G2b, from
@@ -73,35 +86,34 @@ placeholders of the persona files. "Not expressible" gives the reason.
 
 | Persona | Boundary | Rule or reason |
 |---|---|---|
-| each core persona | the git config and a `.git` path | `Edit(**/.git)`, `Edit(**/.git/**)`, `Edit(~/.gitconfig)`, `Edit(~/.config/git/**)` (`claude`, from ADR 0010) |
+| each core persona | the git config and a `.git` path | `Edit(**/.git)`, `Edit(**/.git/**)`, `Edit(~/.gitconfig)`, `Edit(~/.config/git/**)` (`claude`, from ADR 0010). Kept: older than this ADR, and not changed by it. The git commands of the workflow write `.git` (`git fetch`, `git worktree add`, `git commit`). The `git commit` of this task ran in the `auto` mode with `Edit(**/.git)` and `Edit(**/.git/**)` denied |
 | each core persona | `git diff --output` and the like | `Bash(git * --output*)` (`claude`) |
 | each core persona | the Claude config and the shell start files of the user | `claude`: `Edit(~/.claude/**)`, `Edit(~/.claude.json)`, `Edit(~/.bashrc)`, `Edit(~/.bash_profile)`, `Edit(~/.profile)`, `Edit(~/.zshenv)`, `Edit(~/.zprofile)`, `Edit(~/.zshrc)` |
 | each core persona | each other file of the user | not expressible: no `Edit(~/**)`, because the work folder is below the home folder; a deny cannot exclude it |
 | each core persona | a file outside the work folder and the main checkout, for example another repository | not expressible: a deny cannot say "only inside the work folder" |
 | each core persona | a file that a command writes itself (`cp`, `sed -i`, a script) | not expressible: a deny refuses the file tools and a redirection, not the program (K10) |
-| each core persona | the session folder, and `.claude/settings.json` and `.claude/settings.local.json` of the project and of each worktree | the build adds `Edit` rules for a member that can send messages (`internal/claude/claude.go`, [Messages between members](../35-member-messages.md#7-generated-output)); no rule of this ADR |
-| `lead`, `developer`, `reviewer`, `adversarial-reviewer` | an edit in the main checkout | `Edit(/{{repo.path}}/**)` in each of the four personas; not in `claude` (owner decision G2b-1) |
-| `lead`, `reviewer`, `adversarial-reviewer` | a `CLAUDE.md` or `CLAUDE.local.md` in the work folder | `Edit(/{{team.work_dir}}/**/CLAUDE.md)`, `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)` (they never change a worktree) |
-| `developer` | a `CLAUDE.md` or `CLAUDE.local.md` above a worktree | `Edit(/{{team.work_dir}}/CLAUDE.md)`, `Edit(/{{team.work_dir}}/*/CLAUDE.md)`, `Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.md)` and the three `CLAUDE.local.md` rules. The rules do not use `**`, because the developer changes the `CLAUDE.md` of a repository in a worktree |
-| `developer` | a `CLAUDE.md` in another folder of a task folder | not expressible: a pattern cannot say "not in `worktrees/`"; the probe folders are named below |
-| `lead` | a file in a worktree (it writes no code) | `Edit(/{{team.work_dir}}/*/worktrees/**)` |
-| `lead` | a probe folder of the adversarial reviewer | `Edit(/{{team.work_dir}}/*/probes-*/**)` |
+| each core persona | the session folder, and `.claude/settings.json` and `.claude/settings.local.json` of the project and of each worktree | the build adds `Edit` rules for a member that can send messages (`internal/claude/claude.go:253-262`, [Messages between members](../35-member-messages.md#7-generated-output)); no rule of this ADR. Open question: `git worktree add` of a project that commits `.claude/settings.json` checks it out into the worktree path of the build rule (below) |
+| `lead`, `developer`, `reviewer`, `adversarial-reviewer` | an edit in the main checkout | `Edit(/{{repo.path}}/**)` in each of the four personas; not in `claude` (owner decision G2b-1). Kept: no step of the four writes a path of the main checkout with a command except `.git`, which the rule of the git config row already names (checked below) |
+| `lead`, `developer`, `reviewer`, `adversarial-reviewer` | a `CLAUDE.md` or `CLAUDE.local.md` above a worktree | `Edit(/{{team.work_dir}}/CLAUDE.md)`, `Edit(/{{team.work_dir}}/*/CLAUDE.md)`, `Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.md)` and the three `CLAUDE.local.md` rules. Kept in this form. The rules do not use `**`, which also names the worktree files and a copy of a repo in a probe folder: the developer changes the `CLAUDE.md` of a repository in a worktree, `git worktree add` of the lead writes it, and a probe copy holds one |
+| `lead`, `developer`, `reviewer`, `adversarial-reviewer` | a `CLAUDE.md` in another folder of a task folder | not expressible: a pattern cannot say "not in `worktrees/`" |
+| `lead` | a file in a worktree (it writes no code) | prompt rule only. Dropped (G2b-6), steps of the lead that write there: `git worktree add`, `cp -R` of `.codegraph/`, `codegraph sync`, `make tools`. Dropped rule: `Edit(/{{team.work_dir}}/*/worktrees/**)` |
+| `lead` | a probe folder of the adversarial reviewer | prompt rule only. Dropped (G2b-6), step of the lead: the cleanup copies the files of a probe folder to the archive and deletes the folder with `find -delete`. Dropped rule: `Edit(/{{team.work_dir}}/*/probes-*/**)` |
 | `lead` | a file outside the work folder | not expressible (as above) |
-| `developer` | a brief, a review, a verdict, `log.md`, a probe folder | `Edit(/{{team.work_dir}}/*/brief-*.md)`, `Edit(/{{team.work_dir}}/*/review-*.md)`, `Edit(/{{team.work_dir}}/*/verdict-*.md)`, `Edit(/{{team.work_dir}}/*/log.md)`, `Edit(/{{team.work_dir}}/*/probes-*/**)` |
+| `developer` | a brief, a review, a verdict, `log.md`, a probe folder | `Edit(/{{team.work_dir}}/*/brief-*.md)`, `Edit(/{{team.work_dir}}/*/review-*.md)`, `Edit(/{{team.work_dir}}/*/verdict-*.md)`, `Edit(/{{team.work_dir}}/*/log.md)`, `Edit(/{{team.work_dir}}/*/probes-*/**)`. Kept: no step of the developer writes these with a command (its command output goes to the scratchpad, or to its own probe folder when it has one) |
 | `developer` | the report of another member | not expressible: `report-*.md` also names its own report (K1) |
-| `reviewer` | a file in a worktree | `Edit(/{{team.work_dir}}/*/worktrees/**)` |
-| `reviewer` | a brief, a report, a verdict, `log.md`, a probe folder | `Edit(/{{team.work_dir}}/*/brief-*.md)`, `Edit(/{{team.work_dir}}/*/report-*.md)`, `Edit(/{{team.work_dir}}/*/verdict-*.md)`, `Edit(/{{team.work_dir}}/*/log.md)`, `Edit(/{{team.work_dir}}/*/probes-*/**)` |
+| `reviewer` | a file in a worktree | prompt rule only. Dropped (G2b-6), step: each command of the task runs in the worktree ([git workflow](../../library/fragments/git-workflow.md)), for example `make test`, which writes build output (probe round 2, row V1). Dropped rule: `Edit(/{{team.work_dir}}/*/worktrees/**)` |
+| `reviewer` | a brief, a report, a verdict, `log.md`, a probe folder | `Edit(/{{team.work_dir}}/*/brief-*.md)`, `Edit(/{{team.work_dir}}/*/report-*.md)`, `Edit(/{{team.work_dir}}/*/verdict-*.md)`, `Edit(/{{team.work_dir}}/*/log.md)`, `Edit(/{{team.work_dir}}/*/probes-*/**)`. Kept, with an open question for the probe folder rule (below) |
 | `reviewer` | the review of another reviewer | not expressible: `review-*.md` also names its own review (K1) |
-| `adversarial-reviewer` | a file in a worktree | `Edit(/{{team.work_dir}}/*/worktrees/**)` |
-| `adversarial-reviewer` | a brief, a report, a review, `log.md` | `Edit(/{{team.work_dir}}/*/brief-*.md)`, `Edit(/{{team.work_dir}}/*/report-*.md)`, `Edit(/{{team.work_dir}}/*/review-*.md)`, `Edit(/{{team.work_dir}}/*/log.md)` |
+| `adversarial-reviewer` | a file in a worktree | prompt rule only. Dropped (G2b-6), step: each command of the task runs in the worktree, and its probes run the changed code there, which writes build output. Dropped rule: `Edit(/{{team.work_dir}}/*/worktrees/**)` |
+| `adversarial-reviewer` | a brief, a report, a review, `log.md` | `Edit(/{{team.work_dir}}/*/brief-*.md)`, `Edit(/{{team.work_dir}}/*/report-*.md)`, `Edit(/{{team.work_dir}}/*/review-*.md)`, `Edit(/{{team.work_dir}}/*/log.md)`. Kept: its probes write only in its own probe folder, which no rule names |
 | `adversarial-reviewer` | reading a review or `log.md` | `Read(/{{team.work_dir}}/*/review-*.md)`, `Read(/{{team.work_dir}}/*/log.md)` |
 | `adversarial-reviewer` | reading an earlier verdict | not expressible: the own verdict has the same pattern |
 | `adversarial-reviewer` | the verdict or the probe folder of another member | not expressible: the patterns of its own files match them (K1) |
 | `adversarial-reviewer` (this project) | reading `findings.md` | `Read(/{{team.work_dir}}/*/findings.md)` in `.agent-team/personas/adversarial-reviewer-trial.yaml` |
 | `process-steward` (this project) | an edit in the main checkout | `Edit(/{{repo.path}}/**)` |
-| `process-steward` (this project) | a `CLAUDE.md` or `CLAUDE.local.md` in the work folder | the two `**` rules, as for the `lead` |
-| `process-steward` (this project) | a brief, a review, a verdict, `log.md`, a probe folder | `Edit(/{{team.work_dir}}/*/brief-*.md)`, `Edit(/{{team.work_dir}}/*/review-*.md)`, `Edit(/{{team.work_dir}}/*/verdict-*.md)`, `Edit(/{{team.work_dir}}/*/log.md)`, `Edit(/{{team.work_dir}}/*/probes-*/**)` |
-| `process-steward` (this project) | the archive | `Edit(/{{team.work_dir}}/archive/**)` (from before this ADR) |
+| `process-steward` (this project) | a `CLAUDE.md` or `CLAUDE.local.md` in the work folder | `Edit(/{{team.work_dir}}/**/CLAUDE.md)`, `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)`. Kept: no step of the steward writes a `CLAUDE.md` with a command |
+| `process-steward` (this project) | a brief, a review, a verdict, `log.md`, a probe folder | `Edit(/{{team.work_dir}}/*/brief-*.md)`, `Edit(/{{team.work_dir}}/*/review-*.md)`, `Edit(/{{team.work_dir}}/*/verdict-*.md)`, `Edit(/{{team.work_dir}}/*/log.md)`, `Edit(/{{team.work_dir}}/*/probes-*/**)`. Kept: no step of the steward writes these with a command |
+| `process-steward` (this project) | the archive | `Edit(/{{team.work_dir}}/archive/**)` (from before this ADR). Kept: the steward reads the archive only |
 | `process-steward` (this project) | a file of its worktree outside `.agent-team/` and the backlog page | not expressible: a deny cannot say "only these files" (K1) |
 | `process-steward` (this project) | the report of another member | not expressible (K1) |
 
@@ -109,7 +121,7 @@ The rules follow the gitignore pattern rules of the
 [team workflow](../30-team-workflow.md#7-personas): `*` stays in one path
 segment and `**` crosses folders.
 
-### What a probe showed in the `auto` mode
+### What probe round 1 showed in the `auto` mode
 
 The owner ran `claude -p --permission-mode auto` (Claude Code 2.1.351,
 2026-12-16) with a throwaway settings file that denied
@@ -139,6 +151,112 @@ The owner ran `claude -p --permission-mode auto` (Claude Code 2.1.351,
   has no such install). What the flag does there is not known. A persona that
   must run on such a version sets `permission_mode` in a patch.
 
+### What probe round 2 showed in the `auto` mode
+
+The owner ran a second probe on 2026-12-16 with the same version and mode
+(`claude -p --permission-mode auto`, Claude Code 2.1.351, a throwaway
+settings file). The script is `g2b-owner-probes-2.sh` and its output is
+`owner-probes-g2b-2.txt` in the task folder `2026-12-16-backport-g2b`. The
+rows are copied here, because the cleanup of a task does not keep that file.
+Each prompt told the model to make the call even if it expected a rule to
+refuse it, and to quote the tool result. `<W>` is the work folder, `<P>` the
+project, `<R>` a repo in a worktree of the work folder. These facts are all
+that the probe shows:
+
+- **L1, refused.** With `Edit(/<W>/*/worktrees/**)` denied, the Bash command
+  `cp -R '<P>/.codegraph-src' '<W>/t1/worktrees/repo/.codegraph'` got
+  "Permission to use Bash with command cp -R ... has been denied".
+- **Ran with the same rules.** L2 `make -C '<R>' tools` (it writes `bin/tool`
+  in the denied worktree), L3 `git worktree add` (from the start folder, with
+  `Edit(/<P>/**)` denied), L5 `git worktree remove`, L4
+  `find '<W>/t1/probes-adv' -mindepth 1 -depth -delete` (with
+  `Edit(/<W>/*/probes-*/**)` denied), and V1 `make -C '<R>' test` (it writes
+  `coverage.out` in the denied worktree).
+- **Refused by the tool** with "File is in a directory that is denied by
+  your permission settings": V2 `Write` in a worktree with the worktree
+  deny, D2 `Write` of `<W>/t1/CLAUDE.md` with the rules of the `developer`,
+  F1 `Edit(/<W>/**/CLAUDE.md)` against `<W>/t1/sub/CLAUDE.md`, F2 the same
+  rule against `<W>/CLAUDE.md`, and F3 `Edit(~/<file>)` against `$HOME/<file>`.
+- **D1 ran.** With the rules of the `developer`, `Write` of `<R>/CLAUDE.md`,
+  the `CLAUDE.md` of a repo in a worktree, succeeded. So the six rules name
+  the folders above a worktree and not the files in it.
+- **Q1 and Q2 ran.** With no deny rules, `git -C '<P>' status --short` and
+  `D='<P>'; ls "$D"` ran in the `auto` mode.
+- **Not checked:** F4 and r3 of round 1, the `Grep` tool with a `Read` deny
+  (the `-p` session had no `Grep` tool).
+
+So the check of the `auto` mode applied a deny rule to some Bash commands
+that write or read a named path (round 1 row r4, `cat`; round 2 row L1,
+`cp -R`) and not to others (L2, L4, V1). Which one passes is not predictable.
+This is wider than K10, which says that a deny rule does not stop a command
+that writes the file itself.
+
+### Check of the rules against the Bash steps of the workflow
+
+The rule of owner decision G2b-6 needs each deny rule checked against the
+commands that the workflow of its member runs. The sources are
+`library/fragments/git-workflow.md`, `codegraph.md` and `work-folder.md`, the
+prompts of the personas, and for this repository `lead-trial.yaml` rules 8,
+13, 19 and 20. This is a reading of these files, not a probe.
+
+- **`lead`.** In the main checkout it runs `git fetch`, `git worktree add`,
+  `git worktree remove`, `git worktree prune`, `git rev-parse`, `git
+  archive` into a scratch folder (rule 13) and `git push` from its worktree
+  (rule 20). They write `.git`, which the git rows already name, and no
+  other path of the main checkout. In a worktree it runs `git worktree add`,
+  which checks out the files of the repo, with the `CLAUDE.md` of a repo that
+  tracks one, `cp -R` of `.codegraph/`, `codegraph sync` and `make tools`
+  (rule 19). In the task folder, the cleanup copies files to the archive and
+  runs `cmp`, `find -delete` on a probe folder, `rm -f` and `rmdir` (rule 8
+  and cleanup step 5). So the worktree and probe deny rules are dropped, and
+  the `CLAUDE.md` rules are the six that do not reach `worktrees/<repo>/`.
+  `Edit(/{{repo.path}}/**)` stays.
+- **`developer`.** It runs `git add`, `git commit`, `git fetch` and a
+  rebase in its worktree, and the checks of the repo. Its command output goes
+  to the scratchpad. No step writes a path that its deny rules name. A rebase
+  can write `worktrees/<repo>/CLAUDE.md`, which the six rules do not name.
+- **`reviewer`.** It runs `git fetch` and `git diff` in the worktree and the
+  checks of the task. No step writes a path that its deny rules name.
+  `reviewer-trial.yaml` and the fragment `probes-no-cleanup.md` (trial `I-89`)
+  say that a reviewer runs probes in a copy of a worktree, and name no
+  folder. The fragment `work-folder.md` names `probes-<member>/` for the
+  adversarial reviewer only. If a reviewer put its probes in its own
+  `probes-<member>/`, `Edit(/{{team.work_dir}}/*/probes-*/**)` could stop the
+  command: this is an open question (below).
+- **`adversarial-reviewer`.** Its probes write in `probes-<member>/`, and no
+  deny rule names that folder (K1). A copy of a repo in it holds a
+  `CLAUDE.md`, which the six rules do not name. In this repository, trial
+  `I-10` puts such a copy in a scratch folder.
+- **`process-steward`** (this project). It runs `git add`, `git commit`,
+  `make test`, `go run ./cmd/agent-team validate` and `explain`, and
+  `openssl rand -hex 3`. No step writes the main checkout, a `CLAUDE.md`, a
+  task file of another kind, or the archive.
+- **The main checkout.** In the files that I read, no member writes a path of
+  the main checkout with a command other than `.git`. The code search index of
+  the main checkout can be written by `codegraph serve`, which is a tool of
+  the member and not a Bash command.
+
+### Not settled
+
+These are open questions for the owner. Each one is a reading, not a probe.
+
+- The build rules `Edit(/<work root>/*/worktrees/*/.claude/settings.json)`
+  and `settings.local.json` (`internal/claude/claude.go:253-262`) apply to
+  each member with recipients. This repository tracks no
+  `.claude/settings.json` (`git show task/2026-12-16-backport-g2b:.claude/settings.json`
+  printed "fatal: path '.claude/settings.json' does not exist in
+  'task/2026-12-16-backport-g2b'"). A project
+  that commits one gets it in the worktree path of the build rule when the
+  lead runs `git worktree add`. The rule `Edit(//<work>/*/worktrees/**)` of
+  probe row L1 stopped a `cp -R`, so such a rule can stop that command. This
+  ADR leaves the build code as it is.
+- Whether the `probes-*/**` deny of `reviewer` can stop the probes of a
+  reviewer (above).
+- Whether the prompt rules for `git -C` and for a variable in a command
+  should stay for the `auto` mode (rows Q1 and Q2).
+- The `Grep` tool with a `Read` deny, and `--permission-mode auto` on a Claude
+  Code that has no auto mode, are not checked.
+
 ## Rejected alternatives
 
 - **`manual` as the core default.** The allow rules bind, so each boundary
@@ -153,8 +271,13 @@ The owner ran `claude -p --permission-mode auto` (Claude Code 2.1.351,
   its own file.
 - **The main checkout deny in `claude`.** A solo member on `claude` works in
   the project and would lose its edits (owner decision G2b-1).
-- **`**` for `CLAUDE.md` in `developer`.** It also denies the `CLAUDE.md` of a
-  repository in a worktree, which is code.
+- **`**` for `CLAUDE.md` in `lead`, `developer`, `reviewer` and
+  `adversarial-reviewer`.** It also denies the `CLAUDE.md` of a repository in
+  a worktree, which is code, and a copy of a repo in a probe folder.
+- **Deny rules for a worktree or a probe folder in `lead`, `reviewer` and
+  `adversarial-reviewer`.** A rule can stop the commands that write there
+  (probe row L1), and which command it stops cannot be predicted (owner
+  decision G2b-6).
 
 ## Rationale
 
@@ -170,6 +293,8 @@ honest about K1 and K10 is better than a rule that looks like a boundary.
 - [ADR 0010: Team workflow](0010-team-workflow.md)
 - [ADR 0017: Add and remove entries of a persona tool list](0017-additive-tool-lists.md)
 - [ADR 0034: The Claude Code rules in the core persona claude](0034-claude-code-rules-in-the-claude-persona.md)
+- [Backlog: the shared deny rules of the team personas](../80-development/40-backlog.md#open-items)
+  (owner decision G2b-7)
 - [Team workflow, personas](../30-team-workflow.md#7-personas)
 - [Messages between members, facts from Claude Code](../35-member-messages.md#4-facts-from-claude-code)
 - [Process feedback, the steward tools](../80-development/50-process-feedback.md#63-its-tools)

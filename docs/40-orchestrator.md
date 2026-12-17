@@ -473,8 +473,11 @@ the team stops after the improve phase.
   folder, whose name exists only at run time (K1, P18). They are a guard
   for the plain form: they stop the file tools and a redirection or `tee`
   to the file, not a `Bash` command that writes the file itself, such as
-  `cp` or `sed -i` (K10). So the prompt rule "only the orchestrator writes
-  `status.md` and `log.md`" stays next to them.
+  `cp` or `sed -i` (K10). In the `auto` mode, no deny rule names a path
+  that a command of the workflow writes
+  ([ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md)). So the
+  prompt rule "only the orchestrator writes `status.md` and `log.md`" stays
+  next to them.
 - `report-development-lead.md`: the rulings of the development lead, as
   `Ruling: what — why — cost if wrong`.
 - Each other task file keeps its member name (ADR 0012, R12).
