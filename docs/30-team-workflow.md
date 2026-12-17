@@ -267,9 +267,10 @@ Each task has a folder in the work root:
 
 [ADR 0037](90-decisions/0037-task-file-templates.md) records the decisions of
 this section. Each task file that has a fixed shape has a template in the
-`templates/` folder of the core library. The lead copies a template and fills
+`task-templates/` folder of the core library (the name is not `templates`,
+because the session folder already has the herdr templates of the members). The lead copies a template and fills
 it in; `agent-team task check` checks the result. A member finds the templates
-through the variable `{{team.templates_dir}}`: the build copies the winning
+through the variable `{{team.task_templates_dir}}`: the build copies the winning
 templates into the session folder, so a project can replace one
 ([configuration generator design, sections 7.1 and 8](20-config-generator.md)).
 The templates are named by the kind of file. Their names hold no member and no
@@ -310,7 +311,12 @@ members from writing `task-brief.md`.
 **Field lines.** A template is Markdown. A field line is a line that starts
 with a name in capital letters and a colon, such as `SCOPE:`, outside a fenced
 block. The value of a field is the rest of its line and the lines up to the
-next field line. Text in angle brackets, such as `<the goal>`, is a
+next field line or the next heading line (a line that starts with `#`),
+whichever comes first, so the body of a file after its header is not part of the
+last field. A line of a value that starts with a capital word and a colon, such
+as `NOTE:`, is a field line, and `task check` reports it as an unknown field; an
+author writes such text in lower case or in a list item. The header of a file
+is its field lines before the first heading. Text in angle brackets, such as `<the goal>`, is a
 placeholder. The fields of a template are its field lines, in order. A file
 that follows a template has the same fields in the same order, and each value
 is not empty and is not the placeholder text of the template. Text of a
@@ -423,11 +429,33 @@ the section.
 The `DONE WHEN` of an output file has one item for each condition ID of the
 newest brief of the member, in the form `- D<n>: met: <evidence>` or
 `- D<n>: not met: <reason>`. It has no other ID. `VERDICT: done` is allowed only
-when each item is met. A file with several rounds, such as a review, starts
-with the header of its newest round, and the earlier rounds follow as sections.
-The `report` template has the section for the rulings of the member
+when each item is met.
+
+**Rounds of an output file (T-25).** A file with one round has its header at the
+top. A file with several rounds has one section for each round: a level-2
+heading (`## Round 2`, `## Fix round 2`, or the heading that the kind of file
+uses) whose first lines are the field lines of that round, with its own
+`VERDICT`, `COMMIT`, scope and the other fields. A level-2 heading that is not
+followed by a field line is a section of the body, not a round (for example
+`## Not checked` or the section of the rulings). A file with round sections may
+also keep the header of its first round at the top, before any heading, as the
+reports of this repository do. `task check` checks the newest round: the last
+round section, or the header at the top when the file has no round section. An
+earlier round stays as written and is not checked. The core has no other round
+protocol. ADR 0012 asks each review round to name its tip and scope, and each
+round has its own `COMMIT` and scope fields for that.
+
+The `report` template has a section `## Rulings` for the rulings of the member
 (R9): each ruling gives what, why and the cost if it is wrong. The lead copies
 each ruling into `log.md`.
+
+**Values that `task check` compares with the file.** `TASK ID` is the name of the
+task folder, `MEMBER` is the member of the file name, and `ROUND` and `BUILDS ON`
+fit the file name (a file `brief-<member>.md` has `first brief` and `none`; a file
+`brief-<member>-fix-<n>.md` names its kind and number, and the file that it builds
+on exists). In an output file, `FINDINGS` has the form `P0 <n>, P1 <n>, P2 <n>`
+and `COMMIT` has at least one full commit id. `VERDICT` is one value of the table
+above. A value that fails one of these is a `bad-value` problem.
 
 **Round files.** A round file `brief-<member>-fix-<n>.md` follows the same
 brief template as the first brief of the member, with every field filled in.
@@ -456,6 +484,19 @@ report before it accepts the report
 - A project that replaces a template: the file that a brief follows is the
   template in effect for the project. The replacement keeps each field of the
   core template, so each core field is still checked.
+- A project that adds a brief template with a new name: a new name that ends in
+  `-brief` must start with the header fields of the core member briefs, up to
+  and including `HOW TO REPORT`, in the same order, so that R10, R11 and R32 hold
+  for it too (T-28). `validate`, `build` and `task check` refuse it otherwise, as
+  they refuse a replacement that lacks a core field
+  ([configuration generator design, section 8](20-config-generator.md#8-merge-rules)).
+- A brief with no `TEMPLATE` field (a brief from before the templates), and an
+  output file of a member whose newest brief has no `TEMPLATE` field (T-24,
+  T-26): `task check` makes no template check of the file. It checks the file
+  name and the rounds, and that the output file has a brief of the same member. It
+  prints one note line for the file, and counts the file as checked, so that an
+  older task folder exits 0 when nothing else fails. `task-brief.md` is always
+  checked.
 - A condition that conflicts with `SCOPE`, or that a member cannot meet: the
   member reports `needs-decision`, and `OPEN` is not `none`. A report with
   `needs-decision` or `blocked` and `OPEN: none` is a problem of its own kind,
@@ -478,8 +519,10 @@ report before it accepts the report
 
 ### 5.2 The definition of done of the developer
 
-The core `developer` includes the fragment `fragments/definition-of-done.md`.
-It asks the developer for a table in its report, one row for each item. The rows
+This section is the one home of the core text of each check. The core
+`developer` includes the fragment `fragments/definition-of-done.md`, which holds
+this text. It tells the developer that a reviewer will judge the branch with the
+checks below, and asks for a table in its report, one row for each item. The rows
 of the `DONE WHEN` of the brief come first, with their IDs. Then come the
 standard checks, each with its result and its evidence (a command and its
 output, or `path:line`). A check that the developer cannot do reads "not done"
@@ -489,32 +532,45 @@ with the reason. The standard checks are these:
    brief is met, with the test that shows it. An answer or ruling that has more
    than one reading is an open question for the lead, not a choice.
 2. Mutants: for each new or changed test, a change of the code under test that
-   the test must catch, the failing output, and the undo.
-3. Loops in tests: a test that loops over cases counts the cases and checks the
-   count against a fixed number, and a mutant that skips cases fails it.
+   the test must catch (remove a check, flip a condition, change a bound), the
+   failing output, and the undo. A mutant that passes is a missing test: the
+   developer adds it.
+3. Loops in tests: a test that loops over cases, filters them or groups them
+   counts the cases that it compared and checks each count against a fixed number
+   written in the test. It fails on zero cases and on a wrong count, and a mutant
+   that skips cases proves it.
 4. Another tool decides: when the behavior must match another tool, the test runs
    that tool.
-5. Docs agree: each page, record and comment that states the changed behavior
-   agrees with the code. The report gives the exact search command and its hits.
-6. Same kind: each other case of a fixed finding is searched, fixed and listed.
-   The report gives the exact search command and its hits before and after the
-   fix, and the reason that each remaining hit stays. The search joins lines.
-7. Checks and simplify: the linter, then the simplify review of the diff, then
-   the full checks of the repository.
+5. Docs agree: the developer searches the docs pages, the design records (for
+   example ADRs), the doc comments and the test comments for each sentence about
+   the changed behavior. Each one agrees with the code, and each owner decision of
+   the brief is in a docs page or a design record. The report gives the exact
+   search command and its hits.
+6. Same kind: when a finding is fixed, the developer searches the branch for each
+   other case of the same kind (code, comments, docs, tests), fixes it and lists
+   it. The search covers the whole repository, the project layer and the README
+   included, and it joins lines. It looks for each statement of the rule, not only
+   for the words of the finding, and for the name of each table or section that
+   the change removes. The report gives the exact command, what was searched, the
+   hits before and after the fix, and the reason that each remaining hit stays.
+7. Checks and simplify: the linter and its fixes, then the simplify review and
+   its fixes, then the full checks of the repository. In a fix round the review is
+   of the diff of the fix only. The review gets the acceptance criteria of the
+   brief, so that it does not report a required item. A diff under 100 lines, or a
+   diff with no code, is reviewed inline in place of the review agents, and the
+   report says so. For a task with several commits, one review over the branch
+   before the report is enough. An edit that the linter or the review asked for
+   needs only a passing run of the full checks. The report quotes each result.
 8. Commit messages follow the rules of the repository.
 9. Design quality: the searches for existing code that the developer ran, and the
    code that it reused or removed.
-10. Red run: for each change that a test covers, the test command and its
-    failing output before the fix. A change of a prompt or a template that a
-    golden test covers counts: the golden test fails first. A change of a
-    prompt or a template that no test covers: the developer first adds or
-    extends a test (a golden test or a text test) that fails without the
-    change, and then makes the change, so that each change of behavior has a red
-    run. A change of docs only has no red run.
+10. Red run: the evidence for the red run rule of step 1 of the coding workflow
+    ([section 6](#6-fragments)): the test command and its failing output before
+    the change, or, for a change that has no red run, the reason. This check
+    holds no rule of its own, so that the rule has one home.
 
-A fix of a finding that a test covers has a red run. The core reviewers
-rank a change of behavior (code, prompt or template) with no red run in its
-report as P1 (`fragments/review-rubric.md`). The mechanical parts of these checks are
+The core reviewers rank a change with no red run in its report, and no reason,
+as P1 (`fragments/review-rubric.md`). The mechanical parts of these checks are
 commands, not text: the table check of `DONE WHEN` is part of `task check`. The
 project layer of a repository adds its own scripts, for example a check of the
 commit messages and a search that joins lines, and names them in its patch of the
@@ -535,7 +591,7 @@ provider-neutral.
 - to read its first brief and each round file, and to write its report as
   `report-<member>.md` in the same folder (a reviewer writes `review-<member>.md` instead, and the
   adversarial reviewer `verdict-<n>-<member>.md`), each from its template
-  (`{{team.templates_dir}}`, section 5.1);
+  (`{{team.task_templates_dir}}`, section 5.1);
 - that rules 2 and 9 of the operating rules mean this task folder when they
   say "the task folder";
 - that no member writes a `CLAUDE.md` or `CLAUDE.local.md` in the work
@@ -633,6 +689,24 @@ provider-neutral.
 
 Step 6 of `fragments/claude-coding.md` (commits, pushes and linear history)
 moves into this fragment, so that the rule is in one place.
+
+Step 1 of `fragments/claude-coding.md` is the one home of the red run rule
+(owner decisions T-13, T-19, T-23 and T-29; the text changes in the code round).
+The rule has these cases:
+
+- A change that a test covers: write the failing test first (or run the test that
+  covers the change), run it, and make sure that it fails. A change of a prompt
+  or a template that a golden test covers is such a change.
+- A change of a prompt or a template that no test covers and that changes what a
+  member does or what a check accepts: first add or extend a test (a golden test
+  or a text test) that fails without the change, then make the change.
+- A change that does not change what a member does or what a check accepts (a
+  typo, a rewording with the same meaning), and a change of docs only: no red
+  run. The report says why.
+
+The definition of done (section 5.2, check 10) asks only for the evidence in the
+report, and the rubric of the reviewers (section 7) ranks a missing red run as P1.
+A test checks that the prompt of the developer states the rule once.
 
 ### 6.1 Code search in a worktree
 
@@ -863,6 +937,22 @@ user says so.
      merge or fast-forward in the main checkout.
   5. Clean up the task (section 6.2).
 
+  The prompt gives the lead a rule for each value of `VERDICT` (section 5.1),
+  after `task check` passes on the file (owner decision T-30). The orchestrator
+  design uses the same rule:
+
+  | `VERDICT` | The lead does next |
+  |---|---|
+  | `done` (report) | Compare the evidence of each `DONE WHEN` item, run the gates of the task, copy the rulings into `log.md`, rewrite `status.md`, and give the work to the next member or reviewer |
+  | `blocked` (report or review) | Read `OPEN`, give the member the missing input in a new round file, or ask the user when only the user can give it |
+  | `needs-decision` (report) | Answer the question in the next round file when the brief, the plan or an earlier owner decision answers it; ask the user when it does not |
+  | `failed` (report) | Read `EVIDENCE`, write a new round file that changes the approach or the scope, and tell the user when the same task fails twice |
+  | `approve` (review) | Rewrite `status.md`; go on to step 4 |
+  | `approve-with-nits` (review) | As `approve`, and give each P2 finding to the user as a follow-up task in step 4 |
+  | `changes-requested` (review) | Write a fix round file for the developer with the findings, then ask for a new review round |
+  | `merge` (verdict) | Rewrite `status.md`; go on to step 4. The lead still lands only when the user asks |
+  | `no merge` (verdict) | Write a fix round file with the findings and the items under `## Not checked`, then ask for a new verdict from a new process |
+
   The prompt also says: do not write code, do not accept an edit
   outside the work root, and write literal paths in commands, not shell
   variables, because Claude Code cannot match a command with a variable
@@ -945,9 +1035,9 @@ user says so.
   P0 blocker, P1 must fix, P2 follow-up (with a proposed task), P3
   nit (not reported). Only P0 and P1 stop the merge. A gap in test code is
   P2 when the probes show that the product code is correct, and P1 only
-  when a probe shows a product defect that the gap lets through. A change of
-  behavior (code, prompt or template) whose report quotes no red run
-  (section 5.2) is P1. A finding
+  when a probe shows a product defect that the gap lets through. A change
+  with no red run in its report, and no reason for it (section 6, the red run
+  rule), is P1. A finding
   needs a requirement or fact, evidence and a fix. It also ranks the
   violations of the design quality standard, so the ranking has one home.
 - The design quality standard is the fragment `fragments/design-quality.md`.

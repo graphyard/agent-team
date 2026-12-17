@@ -5,7 +5,8 @@
 - Amends: [ADR 0007](0007-core-developer-persona.md) (the core developer
   prompt gets a definition of done), [ADR 0010](0010-team-workflow.md) (the
   work folder, the steps of the lead), [ADR 0018](0018-review-rules-in-core.md)
-  (the review rubric asks for the red run of a change of behavior)
+  (the review rubric asks for a red run), [ADR 0019](0019-general-core.md) (the
+  General core rule covers templates)
 
 The old ADRs get their status note when this ADR becomes Accepted, in the same
 commit (`.claude/rules/docs.md`, section ADRs).
@@ -13,25 +14,29 @@ commit (`.claude/rules/docs.md`, section ADRs).
 ## Decision
 
 The owner decided (decisions T-1 to T-8 and S10 of the templates task, and the
-answers T-9 to T-22 of 2026-12-17) that the core library gets templates for the
+answers T-9 to T-30 of 2026-12-17) that the core library gets templates for the
 task files of the team workflow, and a command that checks them. The design is in the
 [team workflow](../30-team-workflow.md#51-the-task-file-templates) and in the
 [configuration generator design](../20-config-generator.md).
 
-- **A `templates/` folder in the library format.** A library has
-  `templates/<name>.md`. The core library ships the templates of the table
+- **A `task-templates/` folder in the library format.** A library has
+  `task-templates/<name>.md`. The folder is not called `templates`, because the
+  session folder already has the herdr templates of the members (T-27, which
+  replaces the names of T-2). The core library ships the templates of the table
   below. A project or an extension library replaces a template by giving a
-  file of the same name in its own `templates/` folder. A replacement must keep
-  each field line of the core template of that name, in the same order
+  file of the same name in its own `task-templates/` folder. A replacement must
+  keep each field line of the core template of that name, in the same order
   (`validate` and `build` fail with a `*TemplateFieldsError` that matches
-  `ErrTemplateFields`). A library can also add a template with a new name. The
+  `ErrTemplateFields`). A library can also add a template with a new name. A new
+  name that ends in `-brief` must start with the header fields of the core member
+  briefs, with the same failure (T-28). The
   lookup is the lookup of capabilities: the project first, then the extension
   libraries in `project.yaml` order, then the core; the first match wins (T-9).
-- **A variable `{{team.templates_dir}}`.** The build copies the templates that
-  win into the session folder, `machines/<machine>/templates/<name>.md`, and
-  lists them in `manifest.json`. The variable is the absolute path of that
+- **A variable `{{team.task_templates_dir}}`.** The build copies the templates that
+  win into the session folder, `machines/<machine>/task-templates/<name>.md`, and
+  lists them in the field `task_templates` of `manifest.json`. The variable is the absolute path of that
   folder. `explain` and `validate` write no session, so they show
-  `{{session.dir}}/machines/<machine>/templates`, as they do for
+  `{{session.dir}}/machines/<machine>/task-templates`, as they do for
   `{{session.dir}}`. The prompts of the core name a template by this variable.
 - **The templates.** They are named by the kind of file, never by a member or a
   persona (R12). The task file that a template produces keeps its member name
@@ -88,6 +93,16 @@ task files of the team workflow, and a command that checks them. The design is i
   (`brief-<member>-fix-<n>.md`) is written from the same template as the first
   brief, with every field filled in, and two fields that say which round it is
   and which file it builds on. The newest round is complete in itself.
+- **An output file has one section for each round.** A field value ends at the
+  next field line or the next heading. A file with several rounds has a
+  `## Round <n>` section (or the round heading of its kind) for each round, and
+  each section starts with its own field lines. `task check` checks the newest
+  round. An earlier round stays as written. A file with one round has its header
+  at the top (T-25).
+- **Older files are skipped with a note.** A brief with no `TEMPLATE` field, and
+  an output file of a member whose newest brief has none, get no template check.
+  `task check` checks their names and rounds, prints a note line, and counts them
+  as checked. `task-brief.md` is always checked (T-24, T-26).
 - **A command `agent-team task check <task folder> [<file>...]`.** It checks
   the task brief and the brief, report, review and verdict files of a task
   folder against the templates in effect for the project: the file names (R12),
@@ -102,14 +117,12 @@ task files of the team workflow, and a command that checks them. The design is i
   `fragments/definition-of-done.md`, included by the core `developer`, asks for
   a table in the report: first the `DONE WHEN` items of the brief, then the
   standard checks. A check that searches (docs agree, same kind) gives the exact
-  search command and its hits. For each change that a test covers, the report
-  quotes the red run: the test command and its failing output before the fix. A
-  change of a prompt or a template that a golden test covers counts. For a
-  change of a prompt or a template that no test covers, the developer first adds
-  or extends a test (golden or text) that fails without the change, so that each
-  change of behavior has a red run (T-19). A change of docs only has no red run
-  (T-13). The rubric of the core reviewers ranks a change of behavior without a
-  red run as P1. The parts that
+  search command and its hits. The red run rule has one home, step 1 of
+  `fragments/claude-coding.md` (T-29), and its cases (T-13, T-19, T-23) are in the
+  [team workflow, section 6](../30-team-workflow.md#6-fragments). Check 10 of
+  the definition of done asks only for the evidence in the report. The rubric of
+  the core reviewers ranks a change with no red run and no reason as P1. The
+  parts that
   name this repository (its tools, its paths, its `make` targets, the lock
   step) stay in its project layer.
 - **Mechanical checks become commands.** The `DONE WHEN` table check is part of
@@ -119,6 +132,9 @@ task files of the team workflow, and a command that checks them. The design is i
 - **`status.md` and `log.md` have templates (R9).** The core lead keeps
   `status.md` current. Its deny rules and its use by the orchestrator stay in
   the orchestrator task.
+- **The lead has a rule for each `VERDICT` value.** The core lead says what it
+  does next for each value of a report, a review and a verdict (T-30). The
+  orchestrator uses the same rule.
 
 Not in this ADR: protocols between members, the test for a long phrase that two
 core fragments share, and loading a test-driven-development skill. They are
