@@ -253,9 +253,9 @@ not bind: they name the tools that its work needs. Its deny rules bind.
 `go run ./cmd/agent-team explain --member process-steward` lists them:
 
 - `Agent`, and `ListAgents`, which the build adds;
-- `Bash(git * --output*)`, as in each core persona
-  ([team workflow](../30-team-workflow.md#7-personas)). It refuses the
-  `--output` option of `git diff`, `git log` and `git show`;
+- the deny rule for the `--output` option of `git diff`, `git log` and
+  `git show`, as in each core persona
+  ([ADR 0035](../90-decisions/0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules));
 - `Edit` rules for each `.git` folder, for the git config, the Claude config
   (`~/.claude/` and `~/.claude.json`; a folder that `CLAUDE_CONFIG_DIR`
   names is not named) and the shell start files of the user, for the
