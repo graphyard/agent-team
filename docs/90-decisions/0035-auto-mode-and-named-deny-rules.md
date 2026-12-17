@@ -42,7 +42,11 @@ G2-2, G2b-1 to G2b-5).
   the worktree denies of `lead`, `reviewer` and `adversarial-reviewer` and
   the probe folder deny of `lead`, and it changed the `CLAUDE.md` rules (see
   the table). The check of each other rule against the steps of the
-  workflow is below the table.
+  workflow is below the table. The owner read "the workflow" as the steps
+  of the documented workflow (the fragments, the prompts and the lead trial
+  rules), and not any command that a member might run (owner decision
+  G2b-20, 2026-12-16). So the `reviewer` keeps
+  `Edit(/{{team.work_dir}}/*/probes-*/**)`.
 - **No "only this file" (K1).** A deny wins over an allow, so a deny cannot
   say "only my own file". The files of another member of the same kind
   (`report-*.md` for the developer, `review-*.md` for a reviewer,
@@ -71,8 +75,8 @@ G2-2, G2b-1 to G2b-5).
   `manual` permission mode". In the `auto` mode, a `git -C` command and a
   command with a variable ran with no deny rule set (probe round 2, rows Q1
   and Q2), so the reason of these two prompt rules (the question) does not
-  hold in the `auto` mode. The rules stay for the `manual` mode; whether to
-  drop them for the `auto` mode is an open question for the owner.
+  hold in the `auto` mode. The owner kept both prompt rules for the `auto`
+  mode (owner decision G2b-18, 2026-12-16).
 - **File writes.** A command may write its own output into a file of the
   scratchpad, and into a file of the probes folder `probes-<member>/` of a
   member that has one, as the work folder fragment says (ruling of G2b, from
@@ -102,7 +106,7 @@ placeholders of the persona files. "Not expressible" gives the reason.
 | `developer` | a brief, a review, a verdict, `log.md`, a probe folder | `Edit(/{{team.work_dir}}/*/brief-*.md)`, `Edit(/{{team.work_dir}}/*/review-*.md)`, `Edit(/{{team.work_dir}}/*/verdict-*.md)`, `Edit(/{{team.work_dir}}/*/log.md)`, `Edit(/{{team.work_dir}}/*/probes-*/**)`. Kept: no step of the developer writes these with a command (its command output goes to the scratchpad, or to its own probe folder when it has one) |
 | `developer` | the report of another member | not expressible: `report-*.md` also names its own report (K1) |
 | `reviewer` | a file in a worktree | prompt rule only. Dropped (G2b-6), step: each command of the task runs in the worktree ([git workflow](../../library/fragments/git-workflow.md)), for example `make test`, which writes build output (probe round 2, row V1). Dropped rule: `Edit(/{{team.work_dir}}/*/worktrees/**)` |
-| `reviewer` | a brief, a report, a verdict, `log.md`, a probe folder | `Edit(/{{team.work_dir}}/*/brief-*.md)`, `Edit(/{{team.work_dir}}/*/report-*.md)`, `Edit(/{{team.work_dir}}/*/verdict-*.md)`, `Edit(/{{team.work_dir}}/*/log.md)`, `Edit(/{{team.work_dir}}/*/probes-*/**)`. Kept, with an open question for the probe folder rule (below) |
+| `reviewer` | a brief, a report, a verdict, `log.md`, a probe folder | `Edit(/{{team.work_dir}}/*/brief-*.md)`, `Edit(/{{team.work_dir}}/*/report-*.md)`, `Edit(/{{team.work_dir}}/*/verdict-*.md)`, `Edit(/{{team.work_dir}}/*/log.md)`, `Edit(/{{team.work_dir}}/*/probes-*/**)`. Kept (owner decision G2b-20) |
 | `reviewer` | the review of another reviewer | not expressible: `review-*.md` also names its own review (K1) |
 | `adversarial-reviewer` | a file in a worktree | prompt rule only. Dropped (G2b-6), step: each command of the task runs in the worktree, and its probes run the changed code there, which writes build output. Dropped rule: `Edit(/{{team.work_dir}}/*/worktrees/**)` |
 | `adversarial-reviewer` | a brief, a report, a review, `log.md` | `Edit(/{{team.work_dir}}/*/brief-*.md)`, `Edit(/{{team.work_dir}}/*/report-*.md)`, `Edit(/{{team.work_dir}}/*/review-*.md)`, `Edit(/{{team.work_dir}}/*/log.md)`. Kept: its probes write only in its own probe folder, which no rule names |
@@ -222,7 +226,7 @@ prompts of the personas, and for this repository `lead-trial.yaml` rules 8,
   folder. The fragment `work-folder.md` names `probes-<member>/` for the
   adversarial reviewer only. If a reviewer put its probes in its own
   `probes-<member>/`, `Edit(/{{team.work_dir}}/*/probes-*/**)` could stop the
-  command: this is an open question (below).
+  command. The owner kept the rule (owner decision G2b-20).
 - **`adversarial-reviewer`.** Its probes write in `probes-<member>/`, and no
   deny rule names that folder (K1). A copy of a repo in it holds a
   `CLAUDE.md`, which the six rules do not name. In this repository, trial
@@ -250,10 +254,6 @@ These are open questions for the owner. Each one is a reading, not a probe.
   lead runs `git worktree add`. The rule `Edit(//<work>/*/worktrees/**)` of
   probe row L1 stopped a `cp -R`, so such a rule can stop that command. This
   ADR leaves the build code as it is.
-- Whether the `probes-*/**` deny of `reviewer` can stop the probes of a
-  reviewer (above).
-- Whether the prompt rules for `git -C` and for a variable in a command
-  should stay for the `auto` mode (rows Q1 and Q2).
 - The `Grep` tool with a `Read` deny, and `--permission-mode auto` on a Claude
   Code that has no auto mode, are not checked.
 
