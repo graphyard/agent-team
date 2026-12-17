@@ -8,7 +8,7 @@
 ## Decision
 
 The owner decided on 2026-12-16 and 2026-12-17 (G3 of the backport project,
-decisions S3, S4, S6 and G3-1 to G3-4, G3-8 to G3-12) that two rules of the lead of
+decisions S3, S4, S6 and G3-1 to G3-4, G3-8 to G3-13) that two rules of the lead of
 this repository move into the core library. The core lead and the work
 folder fragment now say:
 
@@ -27,11 +27,10 @@ folder fragment now say:
   wins. A round that contradicts an owner decision of an earlier round is an
   open question: the member reports it and does not act on it (owner
   decision G3-11).
-- **Hand-offs.** Each hand-off message names the full path of the file that
-  it hands over, and the start tip of the round: the output of
-  `git rev-parse task/<task id>`, one for each repository of a task across
-  repositories. For a first brief, the tip is the commit that the branch
-  started from. The generated section Hand-offs says it too: the example
+- **Hand-offs.** Each hand-off message, also for a first brief, names the
+  full path of the file that it hands over, and the start tip of the round:
+  the output of `git rev-parse task/<task id>`, one for each repository of a
+  task across repositories. The generated section Hand-offs says it too: the example
   message of the hub, and the text of a team without messages, name the
   start tip next to the path of the brief (owner decision G3-12).
 - **The start of a task.** In step 1 of the core lead, before it creates
@@ -48,6 +47,12 @@ folder fragment now say:
   [configuration generator design](../20-config-generator.md#74-team)). The
   check reads the merged team, so a name that a patch or the session file
   adds is refused, and a name that a layer removes with `null` is not.
+- **One home.** The core text (`library/personas/lead.yaml`, steps 1 and 2,
+  and `library/fragments/work-folder.md`) is the one home of the rules
+  above, except the name refusal, whose home is section 7.4 of the
+  configuration generator design (owner decision G3-13). The
+  [team workflow](../30-team-workflow.md#5-the-work-folder) points to them
+  and does not restate them.
 
 Stays in this repository: the hand-off read at the start of a run (lead
 trial rule 14), the sentence that the steward counts only a fix round in

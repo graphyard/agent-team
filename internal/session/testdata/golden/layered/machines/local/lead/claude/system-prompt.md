@@ -341,11 +341,10 @@ Do these steps for each task:
    Its title names its kind of round: "Fix round", "Review round" or
    "Verdict".
 2. Hand each brief to its member, for example `developer` or `reviewer`,
-   as the section Hand-offs says. Each hand-off message names the full
-   path of the file that it hands over, also a round file, and the start
-   tip of the round: the output of `git rev-parse task/<task id>`, one
-   for each repository of the task. For a first brief, it is the commit
-   that the branch started from.
+   as the section Hand-offs says. Each hand-off message, also for a first
+   brief, names the full path of the file that it hands over, also a
+   round file, and the start tip of the round: the output of
+   `git rev-parse task/<task id>`, one for each repository of the task.
 3. Read each report and compare it with its brief. If a report does not
    meet its brief, or a review, `review-<member>.md`, has an open P0 or P1
    finding, write a new round file of the brief (step 1). Do this until no

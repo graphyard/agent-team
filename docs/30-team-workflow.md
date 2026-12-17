@@ -236,31 +236,17 @@ Each task has a folder in the work root:
   same folder name get a suffix `-2`, `-3` in the order the lead adds them.
 - Each member works only in the task folder and in the worktrees that its
   brief names.
-- The first brief of a member is `brief-<member>.md`. Each later round for
-  that member (a fix round, a review round or a verdict) is a new file
-  `brief-<member>-fix-<n>.md`. `<n>` starts at 1 for each member and counts
-  the later rounds of all kinds, so a file name has one meaning. The verdict
-  number `<n>` of `verdict-<n>-<member>.md` is a separate count, not the
-  round number. A round is never a section added to a brief that exists, because a member can miss a
-  section that is added to a file that it already read. The round file names
-  the brief that it builds on, and its title names its kind of round: "Fix
-  round", "Review round" or "Verdict". A member reads its first brief and
-  then each round file in the order of `<n>`; where they differ, the newest
-  round wins. A round that contradicts an owner decision of an earlier round
-  is an open question: the member reports it and does not act on it. Each hand-off message names the full path of the file and the
-  start tip of the round, the output of `git rev-parse task/<task id>`, one
-  for each repository of the task. The `validate` and `build` commands
-  refuse a member name that ends in `-fix-` and digits, because
-  `brief-developer-fix-1.md` would be round 1 of `developer` and the first
-  brief of `developer-fix-1`
-  ([ADR 0036](90-decisions/0036-round-files-and-start-of-a-task.md), which
-  amends [ADR 0015](90-decisions/0015-brief-file-per-fix-round.md)).
-- Before the lead creates anything for a task, it looks in the work root for
-  a task folder with the same task ID. If one exists, it reads its `log.md`
-  first, does not create again what the log names, makes sure that each one
-  exists, writes what it found in `log.md` and continues from the last status
-  entry. A folder with no `log.md`, or a branch or a worktree of the task ID
-  with no folder, stops the lead: it asks the user.
+- The core lead (`library/personas/lead.yaml`, steps 1 and 2) and the work
+  folder fragment (`library/fragments/work-folder.md`) are the one home of
+  the rules for the files of a later round of a brief (the line
+  `brief-<member>-fix-<n>.md` of the tree), the reading order of a member,
+  the start tip of a hand-off and the check for a task folder with the same
+  task ID. `validate` and `build` refuse a member name that clashes with a
+  round file name ([configuration generator design, section
+  7.4](20-config-generator.md#74-team)).
+  [ADR 0036](90-decisions/0036-round-files-and-start-of-a-task.md) records
+  the decision and amends
+  [ADR 0015](90-decisions/0015-brief-file-per-fix-round.md).
 - A file that one member writes has its member name, so that two members on
   one persona do not share a file
   ([ADR 0012](90-decisions/0012-review-files-by-member.md)). The
@@ -584,11 +570,10 @@ user says so.
   1. Look for a task folder with the same task ID, then create what the
      task lacks: the task folder and the worktrees. Write a first brief for
      each member: the goal, the acceptance criteria, the limits and the
-     worktrees. Write each later round as a round file (section 5).
+     worktrees. Write each later round as a round file (the pointer in section 5 names the rules).
   2. Give each brief to its member, for example `developer` or `reviewer`,
      as the generated section Hand-offs of the prompt says
-     ([Messages between members](35-member-messages.md#8-prompts)). Each
-     hand-off message names the full path of the file and the start tip.
+     ([Messages between members](35-member-messages.md#8-prompts)).
   3. Check each report against its brief. Write a new round file until
      no review has an open P0 or P1 finding. A defect that a review gives
      no rank counts as P1.
