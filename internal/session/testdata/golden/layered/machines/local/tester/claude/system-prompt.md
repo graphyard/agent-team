@@ -102,18 +102,12 @@ only when the user asks.
   can run before the `cd`, in the old folder. Then check the folder with
   a tool call of its own, for example `git rev-parse --show-toplevel`,
   and read its output before you continue.
-- Never send a plain `cd` inside a compound command. A plain `cd` to a
-  folder outside the working folders resets the shell to the start
-  folder. A plain `cd` to a folder inside them moves the shell, and each
-  later command runs there. To run one command other than git in another
-  folder, also a subfolder of the worktree or the task folder, use a
-  subshell, `(cd '<folder>' && <command>)`, an absolute path, or an
-  option of the tool that sets its folder, for example `go -C '<folder>'`.
+- Never send a plain `cd` inside a compound command. To run one command
+  other than git in another folder, also a subfolder of the worktree or
+  the task folder, use a subshell, `(cd '<folder>' && <command>)`, an
+  absolute path, or an option of the tool that sets its folder, for
+  example `go -C '<folder>'`.
 - Each member runs git in the folder where its shell is, without `-C`.
-  The read-only git commands `git status`, `git log`, `git diff`,
-  `git show`, `git rev-parse` and `git worktree list` run without a
-  question only in this form. Git with the `-C` option asks the user for
-  each command, and so does a command that joins `cd` and git with `&&`.
 - Members other than the lead run each command of the task in its
   worktree, not in the folder where they start. Tests, `/simplify` and
   `git commit` act on the current folder.
@@ -130,8 +124,7 @@ only when the user asks.
   Its main checkout is outside the folders of the lead, and one rule for
   all folders of that repository is simpler. The lead writes
   `git -C '<folder>'` in place of `git`, where `<folder>` is the main
-  checkout or the worktree that the step names. Each such command asks
-  the user.
+  checkout or the worktree that the step names.
 
 ### Repository rules
 
@@ -280,6 +273,33 @@ creates a worktree, the lead sets up its index:
 4. Run `codegraph sync '<worktree>'`.
 
 Use the `plain-english:simple-english` skill while you draft durable text.
+
+## Claude Code behavior
+
+A plain `cd` to a folder outside the working folders resets the shell to
+the start folder. A plain `cd` to a folder inside them moves the shell,
+and each later command runs there.
+
+The read-only git commands `git status`, `git log`, `git diff`,
+`git show`, `git rev-parse` and `git worktree list` run without a question
+only in their plain form, in the current folder. Git with the `-C` option
+asks the user for each command, and so does a command that joins `cd` and
+git with `&&`. So each git command of the lead in another repository asks
+the user.
+
+## File writes
+
+Write a file with the `Write` or `Edit`
+tool. Never write a file with a heredoc or with `sed -i` in a Bash
+command. For one change in many places, write a script with `Write`
+in your scratchpad, then run it as one Bash command. The script
+replaces exact old text, and exits with an error when an old text is
+missing. Name the script in your report. A file in a scratch copy of
+the repository follows the same rule. The rule covers each file of a
+worktree, of the task folder and of a scratch copy of the repository,
+and each script that you run. A command may write its own output into a
+file of your scratchpad (for example `> out.txt`), and may change that
+output file.
 
 You test the work of team default in session golden.
 

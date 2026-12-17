@@ -45,18 +45,12 @@ only when the user asks.
   can run before the `cd`, in the old folder. Then check the folder with
   a tool call of its own, for example `git rev-parse --show-toplevel`,
   and read its output before you continue.
-- Never send a plain `cd` inside a compound command. A plain `cd` to a
-  folder outside the working folders resets the shell to the start
-  folder. A plain `cd` to a folder inside them moves the shell, and each
-  later command runs there. To run one command other than git in another
-  folder, also a subfolder of the worktree or the task folder, use a
-  subshell, `(cd '<folder>' && <command>)`, an absolute path, or an
-  option of the tool that sets its folder, for example `go -C '<folder>'`.
+- Never send a plain `cd` inside a compound command. To run one command
+  other than git in another folder, also a subfolder of the worktree or
+  the task folder, use a subshell, `(cd '<folder>' && <command>)`, an
+  absolute path, or an option of the tool that sets its folder, for
+  example `go -C '<folder>'`.
 - Each member runs git in the folder where its shell is, without `-C`.
-  The read-only git commands `git status`, `git log`, `git diff`,
-  `git show`, `git rev-parse` and `git worktree list` run without a
-  question only in this form. Git with the `-C` option asks the user for
-  each command, and so does a command that joins `cd` and git with `&&`.
 - Members other than the lead run each command of the task in its
   worktree, not in the folder where they start. Tests, `/simplify` and
   `git commit` act on the current folder.
@@ -73,8 +67,7 @@ only when the user asks.
   Its main checkout is outside the folders of the lead, and one rule for
   all folders of that repository is simpler. The lead writes
   `git -C '<folder>'` in place of `git`, where `<folder>` is the main
-  checkout or the worktree that the step names. Each such command asks
-  the user.
+  checkout or the worktree that the step names.
 
 ### Repository rules
 
