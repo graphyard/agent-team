@@ -209,9 +209,11 @@ the project.
    Each member runs in the `auto` permission mode. In this mode Claude Code
    enforces the deny rules of each persona and does not enforce its allow
    rules. So each persona denies the paths that its prompt forbids and that
-   a pattern can name: for example, a team member cannot edit a file in the
-   main checkout, the developer cannot edit a brief or a review, and no
-   member can edit your `~/.claude/` folder or your shell start files. A
+   a pattern can name: for example, the developer and the reviewers cannot
+   edit a file in the main checkout, the developer cannot edit a brief or a
+   review, and no member can edit your `~/.claude/` folder or your shell
+   start files. A folder that `CLAUDE_CONFIG_DIR` names is not guarded, and
+   the lead has no main checkout rule for now. A
    member that tries one of these edits with a file tool is refused. These deny rules are a
    guard, not a security boundary: a shell command can still write a file
    that the file tools cannot

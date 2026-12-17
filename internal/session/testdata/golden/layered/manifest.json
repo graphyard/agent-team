@@ -309,8 +309,7 @@
             "Edit(/$WORK/*/CLAUDE.md)",
             "Edit(/$WORK/*/CLAUDE.local.md)",
             "Edit(/$WORK/*/worktrees/CLAUDE.md)",
-            "Edit(/$WORK/*/worktrees/CLAUDE.local.md)",
-            "Edit(/$ROOT/**)"
+            "Edit(/$WORK/*/worktrees/CLAUDE.local.md)"
           ]
         },
         "workdir": "$ROOT"
@@ -341,7 +340,6 @@
             "Bash(git * --output*)",
             "Edit(**/.git)",
             "Edit(**/.git/**)",
-            "Edit(/$ROOT/**)",
             "Edit(/$ROOT/.agent-team/sessions/golden/**)",
             "Edit(/$ROOT/.claude/settings.json)",
             "Edit(/$ROOT/.claude/settings.local.json)",
@@ -410,7 +408,7 @@
           "library": "core",
           "path": "personas/lead.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:427727baffbb2f53f7d1e4e24413aa36d06ee72fc1fc25b29df943f20db183d5"
+          "content_hash": "sha256:96242075265e03092e375802ff206d2ee6e5e70142d509843ab3580d6c435c84"
         },
         {
           "library": "project",

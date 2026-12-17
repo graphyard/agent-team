@@ -256,11 +256,14 @@ not bind: they name the tools that its work needs. Its deny rules bind.
 - `Bash(git * --output*)`, as in each core persona
   ([team workflow](../30-team-workflow.md#7-personas)). It refuses the
   `--output` option of `git diff`, `git log` and `git show`;
-- `Edit` rules for each `.git` folder, for the git config and the shell
-  start files of the user, for the archive, for the main checkout, and for
-  the paths of the work folder that the steward does not write: each
-  `CLAUDE.md` and `CLAUDE.local.md`, the briefs, reviews and verdicts of
-  the task folders, `log.md` and the probe folders (owner decision G2b-4);
+- `Edit` rules for each `.git` folder, for the git config, the Claude config
+  (`~/.claude/` and `~/.claude.json`; a folder that `CLAUDE_CONFIG_DIR`
+  names is not named) and the shell start files of the user, for the
+  archive, for the main checkout, and for the paths of the work folder that
+  the steward does not write: the six `CLAUDE.md` and `CLAUDE.local.md`
+  rules of the folders above a worktree, the briefs, reviews and verdicts of
+  the task folders, `log.md` and the probe folders (owner decision G2b-4,
+  G2b-28);
 - the `Edit` rules that the build adds for a member with recipients:
   the session folder, and `.claude/settings.json` and
   `.claude/settings.local.json` of the project and of each worktree

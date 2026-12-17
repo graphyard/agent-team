@@ -494,8 +494,11 @@ user says so.
   `git -C '<folder>' status` or `cd '<folder>' && git status`, so in the
   `manual` mode these forms ask too; a `git status` after a separate `cd`
   into an added folder does not (Claude Code 2.1.345, checked on
-  2026-12-11). Whether they ask in the `auto` mode is not known. So no member,
-  also not the lead, runs git with `-C`. A rule such as
+  2026-12-11). In the `auto` mode, `git -C '<folder>' status --short` and
+  `cd '<folder>' && git status --short` ran with no rules set (rows Q1 and N5
+  of [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md)). The
+  owner kept the prompt rules for both forms (owner decision G2b-18). So no
+  member, also not the lead, runs git with `-C`. A rule such as
   `Bash(git -C * status:*)` is not used, because `*` also matches
   `git -C x push origin status`.
 - The deny rules `Edit(**/.git)` and `Edit(**/.git/**)` of `claude` mean
@@ -512,7 +515,13 @@ user says so.
   The eight rules for the Claude config and the shell start files of the
   user do the same for the files that change what each later session of the
   user runs. No rule `Edit(~/**)` is possible, because the work folder is
-  below the home folder by default.
+  below the home folder by default. The two Claude config rules name the
+  default folder `~/.claude/` and the file `~/.claude.json`. A session that
+  sets `CLAUDE_CONFIG_DIR` keeps its config in another folder, and no rule
+  names it: the launch script keeps the variable, and a probe wrote a file in
+  such a folder under the eight rules (row N4 of
+  [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md), owner
+  decision G2b-27). A backlog row tracks a build rule for it.
   The `.git` rules do not close the whole git config path. Git also uses a
   folder with `HEAD`, `config`, `objects/` and `refs/` as a repository, and
   these names match the worktree rule of `developer`. Two guards close this.
@@ -528,8 +537,7 @@ user says so.
   without an allow rule, so no question goes away or comes back.
 - `lead` adds to the lists of `claude` one allow rule,
   `Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
-  each task folder, and seven deny rules. `Edit(/{{repo.path}}/**)` keeps it
-  out of the main checkout, where it edits nothing. Six rules keep it from
+  each task folder, and six deny rules. They keep it from
   writing a `CLAUDE.md` or `CLAUDE.local.md` in the folders above a
   worktree: `Edit(/{{team.work_dir}}/CLAUDE.md)`,
   `Edit(/{{team.work_dir}}/CLAUDE.local.md)`,
@@ -538,6 +546,13 @@ user says so.
   `Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.md)` and
   `Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.local.md)`. The build adds the
   rules for `SendMessage` and `ListAgents`, as above.
+  `lead` has no `Edit(/{{repo.path}}/**)` for now (owner decision G2b-31):
+  it copies the `.codegraph/` index from the main checkout with `cp -R`, and
+  Claude Code refused that command under the rule (row N1 of
+  [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md)). The rule
+  returns when the orchestrator prepares the index of each worktree before it
+  launches the lead (backlog row). The prompt rule, no edit outside the work
+  folder, stays.
   The lead writes no code, but its workflow writes files in a worktree and
   in a probe folder with commands: `git worktree add` checks out the files
   of the repo, `cp -R` copies the `.codegraph/` index there, `make tools`
@@ -707,9 +722,9 @@ user says so.
   `lead` writes it, and a copy of a worktree or repo in a probe folder holds
   one. A `CLAUDE.md` in another folder of a task folder is named by none of
   the six rules. The project persona `process-steward` of this repository
-  uses `Edit(/{{team.work_dir}}/**/CLAUDE.md)` and
-  `Edit(/{{team.work_dir}}/**/CLAUDE.local.md)`, because its workflow
-  writes no `CLAUDE.md` with a command.
+  has the same six rules (owner decision G2b-28): it has the git workflow
+  through `base`, and its rebase rewrites a tracked `CLAUDE.md` of a repo in
+  a worktree.
 
 The work root is in `permissions.additionalDirectories` of each member's
 `settings.json`, not in `--add-dir`

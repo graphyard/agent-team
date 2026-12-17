@@ -1,6 +1,6 @@
 # ADR 0034: The Claude Code rules in the core persona claude
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0035](0035-auto-mode-and-named-deny-rules.md) (the Claude Code behavior text and the file writes text of the prompt of `claude`)
 - Date: 2026-12-16
 - Amends: [ADR 0008](0008-provider-neutral-base-persona.md) (the content of
   the prompt of `claude`), [ADR 0010](0010-team-workflow.md) (the git rules
