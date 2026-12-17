@@ -159,7 +159,7 @@ placeholders of the persona files. "Not expressible" gives the reason.
 | `adversarial-reviewer` | the verdict or the probe folder of another member | not expressible: the patterns of its own files match them (K1) |
 | `adversarial-reviewer` (this project) | reading `findings.md` | `Read(/{{team.work_dir}}/*/findings.md)` in `.agent-team/personas/adversarial-reviewer-trial.yaml` |
 | `process-steward` (this project) | an edit in the main checkout | `Edit(/{{repo.path}}/**)` |
-| `process-steward` (this project) | a `CLAUDE.md` or `CLAUDE.local.md` above a worktree | the six rules of the four core personas (owner decision G2b-28). The earlier `**` rules named a `CLAUDE.md` that the git workflow of the steward writes: its rebase rewrites each tracked file that changed upstream, also `worktrees/<repo>/CLAUDE.md` (the steward has the git workflow through `base`; row N3 ran a rebase of a `CLAUDE.md` under a `**` rule, and the rule could stop a rebase in another run) |
+| `process-steward` (this project) | a `CLAUDE.md` or `CLAUDE.local.md` above a worktree | the six rules of the four core personas (owner decision G2b-28). The earlier `**` rules named a `CLAUDE.md` that the git workflow of the steward writes: its rebase rewrites each tracked file that changed upstream, also `worktrees/<repo>/CLAUDE.md` (the steward has the git workflow through `base`). G2b-6 forbids a deny on a path that a documented step writes; row N3 ran a rebase under the `**` rule, so no probe shows that the rule stops it |
 | `process-steward` (this project) | a `CLAUDE.md` in another folder of a task folder | not expressible, as for the four core personas |
 | `process-steward` (this project) | a brief, a review, a verdict, `log.md`, a probe folder | `Edit(/{{team.work_dir}}/*/brief-*.md)`, `Edit(/{{team.work_dir}}/*/review-*.md)`, `Edit(/{{team.work_dir}}/*/verdict-*.md)`, `Edit(/{{team.work_dir}}/*/log.md)`, `Edit(/{{team.work_dir}}/*/probes-*/**)`. Kept: no step of the steward writes these with a command |
 | `process-steward` (this project) | the archive | `Edit(/{{team.work_dir}}/archive/**)` (from before this ADR). Kept: the steward reads the archive only |
@@ -299,7 +299,12 @@ against the deny rules. The steps are the commands that the sources name:
 prompts of the personas, `CLAUDE.md` of this repository, and for this
 repository `lead-trial.yaml` rules 8, 13, 14, 19 and 20. "Comes near" has the
 meaning of owner decision G2b-35, in the Decision section. The table lists
-each step and rule pair. A reading of a file is not a probe, so a step with no
+each step and rule pair. It does not list `make hooks`: it is a one-time setup
+step of the user, not a step of a member (owner decision G2b-36). It runs
+`git config core.hooksPath .githooks` (`Makefile:115-116`), and in a worktree
+`git config --show-origin --get core.hooksPath` printed the `.git/config` of
+the main checkout, so the value is already set in the shared config. The deny
+rules do not change. A reading of a file is not a probe, so a step with no
 row of a probe is "not probed". `<P>` is the main checkout.
 
 | Member | Step | Rules it comes near | Probe | Result |
@@ -311,8 +316,7 @@ row of a probe is "not probed". `<P>` is the main checkout.
 | `lead` | `codegraph sync '<R>'`, `make tools`, `make test`, `make mdlint` in a worktree | none after the worktree deny was dropped | L2 and V1 ran (`make` under that deny); `codegraph sync` and `make mdlint` not probed | No rule left |
 | `lead` | cleanup: `cp` of files to the archive, `cmp`, `ls -A`, `find`, `find -delete` on a probe folder, `rm -f`, `rmdir` | none after the probe folder deny was dropped | L4 ran (`find -delete` under that deny) | No rule left |
 | `developer`, `reviewer`, `adversarial-reviewer`, `process-steward` | `git add`, `git commit`, `git fetch`, `git rebase` in the worktree of the member | `.git` rules; `Edit(/<P>/**)` (git writes `<P>/.git/objects/` and `<P>/.git/worktrees/`) | G1, G2, G3 and G4 ran with both rules set; N3 ran `git rebase` under the `.git` rules; `git commit` of this task ran | `.git` rules kept (G2b-33). `Edit(/<P>/**)` kept (G2b-34) |
-| `developer`, `process-steward` | `make hooks` (`git config core.hooksPath`, written in `CLAUDE.md` of this repository) | `.git` rules, `Edit(/<P>/**)` (it writes `<P>/.git/config`) | not probed (G1 to G4 are other git writes in `<P>/.git`) | Kept (see "Not settled") |
-| `developer`, `reviewer`, `adversarial-reviewer`, `process-steward` | `make tools`, `make test`, `make lint`, `make check`, `make mdlint`, `agent-team lock`, `agent-team validate`, `agent-team explain` in the worktree | none: the worktree deny of the reviewers was dropped, and no other rule names a worktree path | V1 ran (`make test` under a worktree deny) | No rule near |
+| `developer`, `reviewer`, `adversarial-reviewer`, `process-steward` | `make tools`, `make test`, `make lint`, `make check`, `make mdlint`, `agent-team lock`, `agent-team validate`, `agent-team explain`, `codegraph sync '<worktree>'` in the worktree | none: the worktree deny of the reviewers was dropped, and no other rule names a worktree path | V1 ran (`make test` under a worktree deny) | No rule near |
 | `developer`, `reviewer`, `adversarial-reviewer`, `process-steward` | `git rebase` writes `worktrees/<repo>/CLAUDE.md` | the six `CLAUDE.md` rules do not name it | D1 ran (`Write` of that path under the six rules of `developer`); N3 ran (a `**` rule that did name it) | Six rules kept |
 | `adversarial-reviewer` | `git archive <tip> \| tar -x -C '<copy>'`, `git init`, `git add`, `make tools`, `make test` in `<copy>` in `probes-<member>/` | none: no rule names its own probe folder (K1), and the six rules do not name `probes-<member>/copy/CLAUDE.md` (`TestNoDenyRuleNamesAWorktreeFile`) | not probed | No rule near |
 | `reviewer` | runs probes in a copy of a worktree (`reviewer-trial.yaml`, fragment `probes-no-cleanup.md`); the documents name no folder for the copy | `Edit(/{{team.work_dir}}/*/probes-*/**)`, if the copy is in `probes-<member>/` | not probed | Kept (G2b-20) |
@@ -344,14 +348,12 @@ These are open questions for the owner. Each one is a reading, not a probe.
   printed "fatal: path '.claude/settings.json' does not exist in
   'task/2026-12-16-backport-g2b'"). A project
   that commits one gets it in the worktree path of the build rule when the
-  lead runs `git worktree add`. A rule that names a worktree path may stop a
-  `cp -R` (probe rows L1 and N1, the cause is an inference), so such a rule
-  can stop that command. This ADR leaves the build code as it is.
-- `make hooks` in `developer` and `process-steward`. It writes
-  `<P>/.git/config` under `Edit(/{{repo.path}}/**)` and the `.git` rules, and
-  no probe ran it. Rows G1 to G4 ran other git writes in `<P>/.git` under
-  both. Owner decision G2b-34 keeps the rules; the rule of G2b-32 would drop
-  them for this step until a live test runs it.
+  lead runs `git worktree add`. A probe that refused a `cp -R` into a
+  worktree (rows L1 and N1) also denied the main checkout, the source of the
+  copy, so whether a rule that names only a worktree path stops it is not
+  known. The
+  [backlog row for a live test](../80-development/40-backlog.md#open-items)
+  names this case. This ADR leaves the build code as it is.
 - `Edit(/{{team.work_dir}}/archive/**)` of `process-steward`. The steward
   reads the archive, and no documented command does it. If it reads a file
   with `cat`, the check of the `auto` mode may refuse it as it refused a
@@ -377,8 +379,8 @@ These are open questions for the owner. Each one is a reading, not a probe.
   `adversarial-reviewer`.** It also denies the `CLAUDE.md` of a repository in
   a worktree, which is code, and a copy of a repo in a probe folder.
 - **Deny rules for a worktree or a probe folder in `lead`, `reviewer` and
-  `adversarial-reviewer`.** A rule can stop the commands that write there
-  (probe row L1), and which command it stops cannot be predicted (owner
+  `adversarial-reviewer`.** No deny names a path that a documented step
+  writes, because which command a rule stops cannot be predicted (owner
   decision G2b-6).
 - **A deny rule for the folder that `CLAUDE_CONFIG_DIR` names.** A persona
   cannot name it. A rule from the build would depend on the environment of
