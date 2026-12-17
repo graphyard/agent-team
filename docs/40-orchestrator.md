@@ -664,58 +664,60 @@ Open work of the orchestrator:
 Each step is useful alone. Section 7.12 names the probes that must run
 before a step is planned.
 
-The owner set the order after the second dogfood run on 2026-12-15, and
-added the backport groups on 2026-12-16
-(hand-off `.agent-team/feedback/handoffs/2026-12-15-review-rules-backport.md`
-at commit `e80ac81`, "Open queue"): the improve step of that run (R34), a
-docs run, the
-templates task (R10, R11, R32), then S2a1 and the other steps of this
-section in their order. The docs run has three parts, in this order:
-part 1, generality as a principle of the core (done:
-[ADR 0019](90-decisions/0019-general-core.md)); part 2, the reply to a
-member by its session name, and the check of the text that agent-team
-writes into a prompt (done:
-[ADR 0020](90-decisions/0020-replies-and-general-core.md)); part 3, the
-starting instructions of the README and the docs of the split-development
-decisions (done: the starting instructions of the [README](../README.md) and
-[Parallel developers](45-parallel-developers.md)). The docs run comes before
-the templates task. Between them comes the task of the lesson files
-([ADR 0031](90-decisions/0031-lesson-files-for-process-feedback.md)), which
-replaces the event log that the owner decided on 2026-12-15. The
-templates task runs with one
-developer. It no longer carries the parallel-developer trial, which stays after the orchestrator
-(S3, section 9.1). Its scope grew by three parts: the brief field
-"Dependents", protocols between members, and the merged prompts before
-and after each backport (backlog row "Templates for the task files of the
-team workflow"). So the templates task is done before S2c1 and S2c2, and
-the prerequisite of section 7.6 holds when S2c2 starts.
+The owner set this order. Items 1, 2 and 7 come from the hand-off after the
+second dogfood run on 2026-12-15
+(`.agent-team/feedback/handoffs/2026-12-15-review-rules-backport.md` at
+commit `e80ac81`, "Open queue"). The owner decided on 2026-12-16 that the
+backport of the trial rules into the core library runs in groups, each with
+its own review and merge, before S2a1: G1 to G4.
 
-The owner decided on 2026-12-16 that the backport of the trial rules into
-the core library runs in groups, each with its own review and merge, in
-this order, before S2a1:
-
-1. G1, the general operating rules and git workflow;
-2. G2, the Claude persona and the auto permission mode;
-3. G3, the names of the task files;
-4. the templates task, which also takes the developer definition of done
-   (`I-4`);
-5. G4, the review and lead rules, moved as protocols: the
+1. The improve step of the second dogfood run (R34).
+2. A docs run, in three parts: generality as a principle of the core (done:
+   [ADR 0019](90-decisions/0019-general-core.md)); the reply to a member by
+   its session name, and the check of the text that agent-team writes into a
+   prompt (done:
+   [ADR 0020](90-decisions/0020-replies-and-general-core.md)); the starting
+   instructions of the README and the docs of the split-development
+   decisions (done: the starting instructions of the [README](../README.md)
+   and [Parallel developers](45-parallel-developers.md)).
+3. The task of the lesson files
+   ([ADR 0031](90-decisions/0031-lesson-files-for-process-feedback.md)),
+   which replaces the event log that the owner decided on 2026-12-15.
+4. G1, the general operating rules and git workflow
+   ([ADR 0033](90-decisions/0033-operating-and-git-rules-in-core.md)).
+5. G2, the Claude persona and the auto permission mode, in the two tasks G2a
+   and G2b (owner decision of 2026-12-16).
+6. G3, the names of the task files (owner decision of 2026-12-16).
+7. The templates task (R10, R11, R32), which also takes the developer
+   definition of done (`I-4`).
+8. G4, the review and lead rules, moved as protocols: the
    `adversarial-reviewer` member of the core default team, the verdict gate
    of the lead and the other lead rules (part (3) of the backlog row "Move
    the review rules of the first dogfood run into the core library"). It is
    the first backport with the protocols of the templates task.
+9. S2a1 and the other steps of this section, in their order.
+
+The templates task runs with one developer. It no longer carries the
+parallel-developer trial, which stays after the orchestrator (S3, section
+9.1). Its scope grew by three parts: the brief field "Dependents", protocols
+between members, and the merged prompts before and after each backport
+(backlog row "Templates for the task files of the team workflow"). So the
+templates task is done before S2c1 and S2c2, and the prerequisite of section
+7.6 holds when S2c2 starts.
 
 G1 and G2 move the general rules of the project patch of
 `core:personas/claude` (`.agent-team/personas/claude.yaml`) into the core.
-G1 moves `cd` in its own call and no plain `cd` in a compound command
+G1 moved `cd` in its own call and no plain `cd` in a compound command
 (`I-15`, `I-94`), live facts (`I-91`) and commit messages without process
 words (`I-86`)
-([ADR 0033](90-decisions/0033-operating-and-git-rules-in-core.md)). G2
-moves file writes with the Write or Edit tool (`I-77`), and the core persona
-`claude` moves to the auto permission mode, with the core deny rules as the
-boundary, in an ADR that checks that each boundary that matters is a deny
-rule (owner decisions of 2026-12-15). The deny rules for `go clean` (`I-82`)
-and `/simplify` (`I-95`) stay in this repository.
+([ADR 0033](90-decisions/0033-operating-and-git-rules-in-core.md)). G2a
+moved file writes with the Write or Edit tool (`I-77`) and the Claude Code
+sentences of the git workflow
+([ADR 0034](90-decisions/0034-claude-code-rules-in-the-claude-persona.md)).
+G2b moves the core persona `claude` to the auto permission mode, with the
+core deny rules as the boundary, in an ADR that checks that each boundary
+that matters is a deny rule (owner decisions of 2026-12-15). The deny rules
+for `go clean` (`I-82`) and `/simplify` (`I-95`) stay in this repository.
 
 ### 7.1 Before S2
 
