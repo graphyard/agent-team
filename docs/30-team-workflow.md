@@ -239,13 +239,15 @@ Each task has a folder in the work root:
 - The first brief of a member is `brief-<member>.md`. Each later round for
   that member (a fix round, a review round or a verdict) is a new file
   `brief-<member>-fix-<n>.md`. `<n>` starts at 1 for each member and counts
-  the later rounds of all kinds, so a file name has one meaning. A round is
-  never a section added to a brief that exists, because a member can miss a
+  the later rounds of all kinds, so a file name has one meaning. The verdict
+  number `<n>` of `verdict-<n>-<member>.md` is a separate count, not the
+  round number. A round is never a section added to a brief that exists, because a member can miss a
   section that is added to a file that it already read. The round file names
   the brief that it builds on, and its title names its kind of round: "Fix
   round", "Review round" or "Verdict". A member reads its first brief and
   then each round file in the order of `<n>`; where they differ, the newest
-  round wins. Each hand-off message names the full path of the file and the
+  round wins. A round that contradicts an owner decision of an earlier round
+  is an open question: the member reports it and does not act on it. Each hand-off message names the full path of the file and the
   start tip of the round, the output of `git rev-parse task/<task id>`, one
   for each repository of the task. The `validate` and `build` commands
   refuse a member name that ends in `-fix-` and digits, because

@@ -20,9 +20,9 @@ const handoffsHeading = "## Hand-offs\n"
 // without messages.
 const noMessagesHandoffs = handoffsHeading + `
 Members do not send messages. The lead tells the user the path of each
-brief and the member that it is for, and the user passes it. Tell the
-user the path of each brief and the member that it is for, if you are
-the lead.
+brief, the start tip of its round and the member that it is for, and the
+user passes them. Tell the user the path of each brief, the start tip of
+its round and the member that it is for, if you are the lead.
 `
 
 // personaPrompt returns the prompt of m without its section Hand-offs, the
@@ -78,8 +78,9 @@ func handoffsTeam(extra string) string {
 func hubHandoffs(r string) string {
 	return handoffsHeading + "\nYour Claude session is `t-lead-" + r + "`. The members of your team are\n" +
 		"`t-developer-" + r + "`, `t-reviewer-" + r + "`." + `
-Send each member the path of its brief by message, for example
-"Your brief is ` + "`<path>`" + `." Do not ask the user to pass a brief or a
+Send each member the path of its brief and the start tip of its round by
+message, for example "Your brief is ` + "`<path>`" + `. Its start tip is ` + "`<commit>`" + `."
+Do not ask the user to pass a brief or a
 report. Each member sends you the path of its report, review or verdict by
 message.
 ` + sendTool
@@ -137,7 +138,8 @@ func TestHandoffs(t *testing.T) {
 			},
 			phrases: map[string][]string{
 				lead: {
-					"`t-developer-" + run(id1) + "`", "Send each member the path of its brief by message",
+					"`t-developer-" + run(id1) + "`",
+					"Send each member the path of its brief and the start tip of its round by message",
 					"Do not send a refused message by another path", "(`select:SendMessage`)", replyByName,
 				},
 				developer: {
@@ -164,7 +166,9 @@ func TestHandoffs(t *testing.T) {
 				lead: noMessagesHandoffs, developer: noMessagesHandoffs, reviewer: noMessagesHandoffs,
 			},
 			phrases: map[string][]string{
-				lead: {"Tell the user the path of each brief and the member that it is for"},
+				lead: {
+					"Tell the user the path of each brief, the start tip of its round and the member that it is for",
+				},
 			},
 		},
 	}

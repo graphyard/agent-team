@@ -43,7 +43,8 @@ If you are not the lead, do these steps:
 1. Read your first brief, `brief-<member>.md`, in the task folder. Then
    read each round file `brief-<member>-fix-<n>.md`, from the lowest `<n>`
    to the highest. `<member>` is your member name. Where the files differ,
-   the newest round wins.
+   the newest round wins. A round that contradicts an owner decision of an
+   earlier round is an open question: report it, do not act on it.
 2. Work only in the task folder and in the worktrees that your brief names.
 3. Write your report as `report-<member>.md` in the same task folder.
    A reviewer writes `review-<member>.md` instead of a report, and the

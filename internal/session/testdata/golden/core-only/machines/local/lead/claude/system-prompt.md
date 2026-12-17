@@ -43,7 +43,8 @@ If you are not the lead, do these steps:
 1. Read your first brief, `brief-<member>.md`, in the task folder. Then
    read each round file `brief-<member>-fix-<n>.md`, from the lowest `<n>`
    to the highest. `<member>` is your member name. Where the files differ,
-   the newest round wins.
+   the newest round wins. A round that contradicts an owner decision of an
+   earlier round is an open question: report it, do not act on it.
 2. Work only in the task folder and in the worktrees that your brief names.
 3. Write your report as `report-<member>.md` in the same task folder.
    A reviewer writes `review-<member>.md` instead of a report, and the
@@ -333,10 +334,12 @@ Do these steps for each task:
    Write each later round for a member (a fix round, a review round or a
    verdict) as a new file `brief-<member>-fix-<n>.md`. `<n>` starts at 1
    for each member and counts the later rounds of that member of all
-   kinds. Never add a round to a brief that exists: a member can miss a
-   section that you add to a file that it already read. The round file
-   names the brief that it builds on. Its title names its kind of round:
-   "Fix round", "Review round" or "Verdict".
+   kinds. The verdict number `<n>` of `verdict-<n>-<member>.md` is a
+   separate count, not the round number. Never add a round to a brief
+   that exists: a member can miss a section that you add to a file that
+   it already read. The round file names the brief that it builds on.
+   Its title names its kind of round: "Fix round", "Review round" or
+   "Verdict".
 2. Hand each brief to its member, for example `developer` or `reviewer`,
    as the section Hand-offs says. Each hand-off message names the full
    path of the file that it hands over, also a round file, and the start
@@ -372,8 +375,9 @@ the `manual` permission mode it asks the user.
 
 Your Claude session is `default-lead-dd56de`. The members of your team are
 `default-developer-dd56de`, `default-reviewer-dd56de`.
-Send each member the path of its brief by message, for example
-"Your brief is `<path>`." Do not ask the user to pass a brief or a
+Send each member the path of its brief and the start tip of its round by
+message, for example "Your brief is `<path>`. Its start tip is `<commit>`."
+Do not ask the user to pass a brief or a
 report. Each member sends you the path of its report, review or verdict by
 message.
 `SendMessage` is a deferred tool: load it with the tool search

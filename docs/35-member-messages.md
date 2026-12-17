@@ -465,8 +465,9 @@ an extension library, and the persona format does not change.
 With `messages`, the section of the hub says:
 
 - the session name of each member of the team;
-- send each member the path of its brief by message, for example "Your
-  brief is `<path>`", and do not ask the user to pass a brief or a report.
+- send each member the path of its brief and the start tip of its round by
+  message, for example "Your brief is `<path>`. Its start tip is
+  `<commit>`.", and do not ask the user to pass a brief or a report.
 
 The section of each other member says:
 
@@ -488,8 +489,8 @@ denied (section 7). Its section gives its session name and says that the
 team has no other member, and leaves out the text about `SendMessage`.
 
 Without `messages`, the section says that members do not send messages:
-the lead tells the user the path of each brief and the member that it is
-for, and the user passes it.
+the lead tells the user the path of each brief, the start tip of its round
+and the member that it is for, and the user passes them.
 
 The text of a persona that names the hand-off points at the section. For
 example, step 2 of the lead is "Hand each brief to its member, for example
