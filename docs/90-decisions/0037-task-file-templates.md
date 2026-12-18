@@ -155,6 +155,13 @@ task files of the team workflow, and a command that checks them. The design is i
   `status.md` current. Its deny rules and its use by the orchestrator stay in
   the orchestrator task. The log template shows one example entry that a task
   log leaves out, so that the dated entry shape is clear (T-51).
+- **Small gaps of the checks and the prompts are closed (T-54).** The number in
+  `ROUND` is the number of the round file. A round file does not build on itself
+  or on a later round of its member. A flag after the task folder is a usage
+  error. A member puts quoted output in a fenced block, and the messages of the
+  problems that quoted output causes say so. The lead names the file that it
+  checks before it hands it over, and uses the change brief for each member that
+  changes files.
 - **The lead has a rule for each `VERDICT` value.** The core lead says what it
   does next for each value of a report, a review and a verdict (T-30). The
   orchestrator uses the same rule.
