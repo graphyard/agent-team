@@ -372,7 +372,8 @@ After the header, each brief template has the fields of its kind:
   `OWNER DECISIONS`, `LEAD RULINGS`, `OPEN FINDINGS`, `DEPENDENTS`, `CHECKS`
   and `LIMITS`. `DEPENDENTS` is required. A value that is only one of the words
   `none`, `n/a`, `na`, `-`, `nothing` or `no` is refused. The comparison ignores
-  the case of letters, the blanks around the value and a final full stop. The
+  the case of letters, the blanks around the value and a final full stop, and
+  the mark of a value that is one list item (`- none`). The
   value may use such a word only in the form `<word>: <reason>`, for example
   `none: no name is added`. The reason is not empty and is not one of the words
   itself. Another field needs only text that is not empty and is not the
@@ -567,8 +568,8 @@ user, and does not report the check as passed (T-57).
   brief that it answers, and the rule for `no-task-brief` below applies.
 - A condition that conflicts with `SCOPE`, or that a member cannot meet: the
   member reports `needs-decision`, and `OPEN` is not `none`. A report with
-  `needs-decision` or `blocked` and `OPEN: none` is a problem of its own kind,
-  `open-fit`. The kind `verdict-fit` is only for the counts of a review or a
+  `needs-decision` or `blocked` and `OPEN: none` (also as one list item,
+  `- none`) is a problem of its own kind, `open-fit`. The kind `verdict-fit` is only for the counts of a review or a
   verdict. A report with
   `VERDICT: done` and a condition not met fails the check. A member cannot
   change or add a condition: its report may have no ID that the brief lacks.
