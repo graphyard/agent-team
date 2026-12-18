@@ -269,6 +269,10 @@ func cmdValidate(c *call) error {
 	if err != nil {
 		return err
 	}
+	_, err = resolve.TaskTemplates(env)
+	if err != nil {
+		return err
+	}
 	return put(c.stdout, "ok "+t.Ref+"\n")
 }
 
