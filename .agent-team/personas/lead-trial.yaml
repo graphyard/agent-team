@@ -295,6 +295,17 @@ prompt: |
      no `.agent-team/` path. Item 9 of section 8.2 of
      `docs/80-development/50-process-feedback.md` is the one home of
      this rule.
+  23. Dependents of a brief (owner decision of 2026-12-15). The core
+     template of a brief has the field `DEPENDENTS`. For a change under
+     `library/` or `internal/resolve/` (a persona, a fragment, a template
+     or the generated text), give this guidance in the field: list
+     the merged prompt of each affected member before and after the change,
+     from `agent-team explain --member <member>` on the base tip and on the
+     task branch, and name each generated text that names the changed
+     member or file (for example the hand-off text of
+     `internal/resolve/handoffs.go`). For each text that the change adds to
+     the core library, the field says that it passes the "General core"
+     check (`.agent-team/fragments/general-core-check.md`).
 
   {{include "fragments/process-notes.md"}}
 

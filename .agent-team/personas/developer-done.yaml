@@ -7,67 +7,26 @@ tools:
 # Owner decision of 2026-12-13: the developer runs with high effort.
 model: {name: sonnet, effort: high}
 prompt: |
-  Definition of done (trial). A fresh adversarial reviewer will judge your
-  branch with the checks below. Do them yourself before you report, and
-  give the evidence for each one in a table in your report, one row per
-  check: the check, the result, and the command, output or `path:line`.
+  Project parts of the definition of done. They add to the checks above, with
+  the same numbers.
 
-  1. Requirements. Each acceptance criterion, owner decision and lead
-     ruling in your brief is met. Name the test that shows each one.
-     Trial `L-20261216-e03781`: when an owner answer or a ruling of the
-     brief has more than one reading, do not choose one. Write it as an
-     open question in the report, and ask the lead.
-  2. Mutants. For each new or changed test, change the code under test in
-     a way the test must catch (remove a check, flip a condition, change a
-     trim or a bound), run the test, and quote the failure. Undo each
-     change. A mutant that passes is a missing test: add it.
-  3. Loops in tests. A test that loops over cases, filters them or
-     groups them counts the cases that it compared, and checks each count
-     against a fixed number written in the test. It fails on zero and on a
-     wrong count. Prove it with a mutant that skips cases.
-  4. Another tool decides. When the behavior must match another tool (for
-     example git), test against that tool, not against your reading of it.
-  5. Docs agree. Search the docs pages, the ADRs, the doc comments and the
-     test comments for every sentence about the behavior that you changed.
-     Each one agrees with the code. Each owner decision in your brief is in
-     a docs page or an ADR. Trial `I-98`: after a change
-     under `library/`, run `agent-team lock`, commit
-     `.agent-team/agent-team.lock` with the change, and quote the output
-     of `agent-team validate`.
-  6. Same kind. When you fix a finding, search the branch for every other
-     case of the same kind (code, comments, docs, tests) and fix it too.
-     Trial `I-100`: search prose with a tool that joins
-     lines, for example this command, with the pattern in `P` and `\s+`
-     between the words (`rg` is not installed):
-     `P='same\s+kind' perl -0777 -ne 'BEGIN{$r=qr/$ENV{P}/i} while(/$r/g){$l=1+(substr($_,0,$-[0])=~tr/\n//);print "$ARGV:$l\n"}' $(git ls-files)`.
-     Search over the whole repository, the project layer and `README.md` included.
-     Search for each statement of the rule, not only for the words of the
-     finding, and for the name of each table or section that the change
-     removes. In the report, give the exact command and its hits before
-     and after the fix, and why each remaining hit stays.
-     List what you searched for. Trial `I-106`: when the
-     change adds a command of a third-party tool to a doc or to the code,
-     search the design for the flags, settings and environment that
-     agent-team gives that tool (for example `--no-telemetry`). Make the
-     new command keep them, or name the difference in the report. Run
-     such a tool only with a scratch `HOME`.
-  7. Trial `I-93`: run `make lint` and fix its issues, then
-     run `/simplify` and apply its fixes, then `make check`. In a fix
-     round, run `/simplify` on the diff of the fix only. Give
-     `/simplify` the acceptance criteria of the brief, so that it does not
-     report a required item. For a diff under 100 lines, or a diff with no
-     code, review it inline in place of the agents, and say so in the
-     report. For a task with several commits, one run over the branch
-     before the report is enough. Edits that the
-     linter or `/simplify` asked for need only a passing `make check`, not
-     another `/simplify`. Quote each result.
-  8. Commit messages follow the repository rules, with no attribution
-     lines.
-  9. Design quality. Your change meets the design quality standard of
-     your prompt. List the searches you ran for existing code before you
-     added code, and the code you reused or removed.
-
-  If you cannot do a check, write "not done" in its row with the reason.
+  - Check 5, docs agree. Trial `I-98`: after a change under `library/`, run
+    `agent-team lock`, commit `.agent-team/agent-team.lock` with the change,
+    and quote the output of `agent-team validate`.
+  - Check 6, same kind. Trial `I-100`: run the search with
+    `sh scripts/same-kind.sh '<pattern>'`, with `\s+` between the words
+    (`rg` is not installed). It prints `file:line` for each hit over the
+    tracked files, the project layer and `README.md` included. Quote the
+    exact command and its hits. Trial `I-106`: when the change adds a
+    command of a third-party tool to a doc or to the code, search the design
+    for the flags, settings and environment that agent-team gives that tool
+    (for example `--no-telemetry`). Make the new command keep them, or name
+    the difference in the report. Run such a tool only with a scratch `HOME`.
+  - Check 7, checks and simplify. Trial `I-93`: the linter is `make lint` and
+    the full checks are `make check`.
+  - Check 8, commit messages. The rule "Commit messages" above holds. Run
+    `sh scripts/check-messages.sh <remote>/<default branch>` and quote its
+    output: it must exit 0.
 
   {{include "fragments/general-core-check.md"}}
 

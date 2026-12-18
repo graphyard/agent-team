@@ -625,6 +625,38 @@ function that nothing calls, and a function that no test covers. They run in
     `sourcescheck`) is not in the profile, so the check does not see its
     functions. The linters and `deadcode` read those files.
 
+### 14. Message check and same-kind search
+
+Two scripts of this repository serve the definition of done of the developer
+([process feedback design, section 4.1](50-process-feedback.md#41-the-definition-of-done-of-the-developer),
+checks 6 and 8). They are not part of `make check`. Each runs in the git
+repository of the current folder, prints its error as `<script>: <message>` on
+standard error, and exits 1 for each failure.
+
+```sh
+sh scripts/check-messages.sh <base>
+sh scripts/same-kind.sh '<pattern>'
+```
+
+- `check-messages.sh` checks each commit in `<base>..HEAD`. It fails for a
+  `Co-Authored-By` line in any letter case, a "Generated with" line, a process
+  word (`wave`, `round`, `slice`, `phase`, `batch`, `step` or `stage` with a
+  number, a lesson or owner decision ID such as `I-77` or `T-44`, or a trial
+  lesson ID such as `L-20261216-e03781`), a merge commit, a base that is not a
+  commit, and a range with no commit. A carriage return ends a line, so a CRLF
+  message is read as lines. It prints `check-messages: checked <n> commits` when
+  it passes. The words of the rule are a project choice, so the script is not in
+  the core library.
+- `same-kind.sh` prints `<file>:<line>` for each hit of the pattern in the files
+  that `git ls-files` lists, with the lines of each file joined, so that
+  `\s+` between two words matches a line end. `<line>` is the line of the first
+  character of the hit. It ignores letter case, skips a binary file and a file
+  that git does not list, and exits 0 when there is no hit. It needs `perl`: the
+  tool `rg` is not installed in the dev environment.
+- `scripts_git_test.go` of `internal/tools` runs both scripts against `git` in
+  temporary repositories. For `same-kind.sh` it compares the hits with those of
+  the Perl command that the definition of done gave before the script.
+
 ## Decided by the user
 
 - Orphan checks, with the decisions of the owner of 2026-12-15 in
