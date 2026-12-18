@@ -74,6 +74,7 @@ func roundCases(t *testing.T) []roundCase {
 	t.Helper()
 	g := goodFolder(t)
 	const fix2, fix3 = "brief-developer-fix-2.md", "brief-developer-fix-3.md"
+	const fix13 = "brief-developer-fix-13.md"
 	r1, b := round(t, 1, fileBriefDev), brief(t, tChangeBrief, memberDev)
 	text2 := round(t, 2, fileRoundOneDev).text("Brief")
 	noFirst := g.without(fileBriefDev).with(fileRoundOneDev, round(t, 1, fileTaskBrief).text("Brief"))
@@ -94,6 +95,10 @@ func roundCases(t *testing.T) []roundCase {
 		{"a first brief with a round ROUND", g.dev(b.with(t, "ROUND", "Fix round 1")), badFirst, ""},
 		{"rounds 1 and 3", inRound(r1).with(fix3, round(t, 3, fileRoundOneDev).text("B")), one(fix3, "round-gap"), "2"},
 		{"round 3 only", g.with(fix3, round(t, 3, fileBriefDev).text("B")), one(fix3, "round-gap"), "1, 2"},
+		{
+			"a message lists at most 10 missing numbers", g.with(fix13, round(t, 13, fileBriefDev).text("B")),
+			one(fix13, "round-gap"), "1, 2, 3, 4, 5, 6, 7, 8, 9, 10;",
+		},
 		{"rounds 1 to 3", inRound(r1).with(fix2, text2).with(fix3, round(t, 3, fix2).text("B")), nil, ""},
 		{"rounds 1 and 2, no first brief", noFirst.with(fix2, text2), one(fileRoundOneDev, "no-first-brief"), ""},
 		{"rounds 2 and 3, no first brief", noFirst2, []string{fix2 + ": no-first-brief", fix2 + ": round-gap"}, "1"},
@@ -108,7 +113,7 @@ func roundCases(t *testing.T) []roundCase {
 func TestCheckRounds(t *testing.T) {
 	t.Parallel()
 	cases := roundCases(t)
-	compared := testutil.CountCases(t, 14)
+	compared := testutil.CountCases(t, 15)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
