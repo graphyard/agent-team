@@ -42,6 +42,13 @@ type result struct {
 func runIn(t *testing.T, dir, name string, args ...string) result {
 	t.Helper()
 
+	return runWithInput(t, dir, "", name, args...)
+}
+
+// runWithInput is runIn with input on the standard input.
+func runWithInput(t *testing.T, dir, input, name string, args ...string) result {
+	t.Helper()
+
 	cmd := exec.CommandContext(t.Context(), name, args...) //nolint:gosec // The tests name each command.
 	cmd.Dir = dir
 	cmd.Env = []string{
@@ -52,7 +59,7 @@ func runIn(t *testing.T, dir, name string, args ...string) result {
 
 	var stdout, stderr bytes.Buffer
 
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = strings.NewReader(input), &stdout, &stderr
 
 	code := 0
 
@@ -364,9 +371,19 @@ func sameLines(a, b []string) bool {
 // TestSameKindScript checks A19 and C26: the script prints file:line for each
 // hit of the joined-line search over the tracked files, the same hits as Perl
 // prints for the same pattern (the files that Perl cannot take apart), and it
-// skips a binary file and an untracked file.
+// skips a binary file and an untracked file. With no tracked file it does not
+// search its standard input.
 func TestSameKindScript(t *testing.T) {
 	t.Parallel()
+
+	t.Run("no tracked file", func(t *testing.T) {
+		t.Parallel()
+
+		r := runWithInput(t, newRepo(t), "same kind\n", "sh", absPath(t, sameKindScript), "same")
+		if r.code != 0 || r.stdout != "" || r.stderr != "" {
+			t.Errorf("exit %d, stdout %q, stderr %q; want 0 and no output", r.code, r.stdout, r.stderr)
+		}
+	})
 
 	dir := newRepo(t)
 

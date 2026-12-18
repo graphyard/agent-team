@@ -52,6 +52,7 @@ func nameCases() []nameCase {
 		{"review.md", classBad, taskFile{}, true},
 		{"brief-developer-fix-0.md", classBad, taskFile{}, true},
 		{"brief-developer-fix-01.md", classBad, taskFile{}, true},
+		{"brief-a-fix-1-fix-2.md", classBad, taskFile{}, true},
 		{"brief-developer-fix-99999999999999999999.md", classBad, taskFile{}, true},
 		{"verdict-0-x.md", classBad, taskFile{}, true},
 		{"report-Developer.md", classBad, taskFile{}, true},
@@ -89,7 +90,7 @@ func TestParseTaskFileName(t *testing.T) {
 			}
 		})
 	}
-	want := map[string]int{classValid: 8, classBad: 13, classOther: 6}
+	want := map[string]int{classValid: 8, classBad: 14, classOther: 6}
 	for class, n := range want {
 		if count[class] != n {
 			t.Errorf("%d %s names, want %d", count[class], class, n)

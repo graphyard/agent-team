@@ -37,6 +37,7 @@ func briefFixtures(t *testing.T) []fixture {
 		{"the placeholder", g.dev(b.with(t, "SCOPE", placeholder)), one(fileBriefDev, "unfilled-field")},
 		{"a template that does not exist", g.dev(b.with(t, "TEMPLATE", "nonexistent-brief")), unknownTmpl},
 		{"the task brief as a template", g.dev(b.with(t, "TEMPLATE", tTaskBrief)), unknownTmpl},
+		{"a TASK ID that is not the folder name", g.dev(b.with(t, fTaskID, "other")), one(fileBriefDev, kBadValue)},
 		{"a template that is not a brief", g.dev(b.with(t, "TEMPLATE", tReport)), unknownTmpl},
 		{
 			"a heading before the header", g.with(fileBriefDev, "# Brief\n\n## Overview\n\ntext\n\n"+b.text("")),
@@ -97,7 +98,7 @@ func folderFixtures(t *testing.T) []fixture {
 func TestCheckFixtures(t *testing.T) {
 	t.Parallel()
 	cases := slices.Concat(briefFixtures(t), outputFixtures(t), folderFixtures(t))
-	compared := testutil.CountCases(t, 26)
+	compared := testutil.CountCases(t, 27)
 	seen := map[string]bool{}
 	for _, c := range cases {
 		for _, w := range c.want {
