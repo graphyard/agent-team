@@ -1,0 +1,113 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package taskfile
+
+import (
+	"regexp"
+	"strconv"
+)
+
+// fileKind is the kind of a task file, by its name.
+type fileKind int
+
+const (
+	kindTaskBrief fileKind = iota + 1
+	kindBrief
+	kindReport
+	kindReview
+	kindVerdict
+)
+
+// taskFile is a task file name read by the forms of the work folder.
+type taskFile struct {
+	kind   fileKind
+	member string
+	// round is the number of the round file of a brief, 0 for the first
+	// brief, or the number n of a verdict file.
+	round int
+}
+
+const (
+	taskBriefName = "task-brief.md"
+	// memberForm is the form of a member name (the team schema) without the
+	// rule on the end of the name, which memberOK checks.
+	memberForm = `[a-z][a-z0-9_-]{0,31}`
+	numberForm = `[1-9]\d*`
+)
+
+var (
+	roundBrief = regexp.MustCompile(`^brief-(` + memberForm + `?)-fix-(` + numberForm + `)\.md$`)
+	firstBrief = regexp.MustCompile(`^brief-(` + memberForm + `)\.md$`)
+	ofMember   = regexp.MustCompile(`^(report|review)-(` + memberForm + `)\.md$`)
+	verdictRe  = regexp.MustCompile(`^verdict-(` + numberForm + `)-(` + memberForm + `)\.md$`)
+	roundTail  = regexp.MustCompile(`-fix-\d+$`)
+	claimsRe   = regexp.MustCompile(`^(task-brief|brief|report|review|verdict)`)
+	scanRe     = regexp.MustCompile(`^(brief|report|review|verdict).*\.md$`)
+)
+
+// groups returns the groups of the first match of re in s, or nil when s does
+// not match.
+func groups(re *regexp.Regexp, s string) []string {
+	m := re.FindStringSubmatch(s)
+	if m == nil {
+		return nil
+	}
+	return m[1:]
+}
+
+// memberOK reports whether name can be a member of a task file name: a member
+// name does not end in "-fix-" and digits, so each file name has one owner.
+func memberOK(name string) bool {
+	return !roundTail.MatchString(name)
+}
+
+// parseFileName reads name by the forms of the work folder: task-brief.md,
+// brief-<member>.md, brief-<member>-fix-<n>.md, report-<member>.md,
+// review-<member>.md and verdict-<n>-<member>.md. A number is from 1, with no
+// leading zero, and fits an int.
+func parseFileName(name string) (taskFile, bool) {
+	if name == taskBriefName {
+		return taskFile{kind: kindTaskBrief}, true
+	}
+	if g := groups(roundBrief, name); len(g) > 1 && memberOK(g[0]) {
+		return numbered(taskFile{kind: kindBrief, member: g[0]}, g[1])
+	}
+	if g := groups(firstBrief, name); len(g) > 0 && memberOK(g[0]) {
+		return taskFile{kind: kindBrief, member: g[0]}, true
+	}
+	if g := groups(ofMember, name); len(g) > 1 && memberOK(g[1]) {
+		kind := kindReport
+		if g[0] == "review" {
+			kind = kindReview
+		}
+		return taskFile{kind: kind, member: g[1]}, true
+	}
+	if g := groups(verdictRe, name); len(g) > 1 && memberOK(g[1]) {
+		return numbered(taskFile{kind: kindVerdict, member: g[1]}, g[0])
+	}
+	return taskFile{}, false
+}
+
+// numbered sets the round of f to the number n. A number that does not fit an
+// int is not a task file name.
+func numbered(f taskFile, n string) (taskFile, bool) {
+	v, err := strconv.Atoi(n)
+	if err != nil {
+		return taskFile{}, false
+	}
+	f.round = v
+	return f, true
+}
+
+// claimsTaskFile reports whether name starts with the word of a task file, so
+// that it must follow one of the forms of the work folder.
+func claimsTaskFile(name string) bool {
+	return claimsRe.MatchString(name)
+}
+
+// scansByDefault reports whether the default scan reads name: task-brief.md,
+// or a name that starts with brief, report, review or verdict and ends in .md.
+func scansByDefault(name string) bool {
+	return name == taskBriefName || scanRe.MatchString(name)
+}
