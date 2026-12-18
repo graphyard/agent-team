@@ -300,11 +300,8 @@ func (f *folder) checkVerdictNumber(s *sink, tf taskFile, value string) {
 		if name == s.file {
 			return
 		}
-		data, err := f.read(name)
-		if err != nil {
-			continue // the check of that brief reports it
-		}
-		if n, _ := firstValue(data, fieldVerdictNumber); n == value {
+		data, err := f.read(name) // the check of that brief reports err
+		if n, _ := firstValue(data, fieldVerdictNumber); err == nil && n == value {
 			s.addf(BadValue, "%s is %q, which %s has too: give each verdict brief its own number",
 				fieldVerdictNumber, value, name)
 			return
