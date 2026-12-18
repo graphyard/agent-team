@@ -718,6 +718,71 @@
     "machines/local/plugins/source/plain-english": "sha256:49e2c6dc85bfec503682073e9fda4da782528f3054e406ff953bad53ef22cac3",
     "machines/local/plugins/source/tokeneconomizer": "sha256:5326b83d88867395085bd5c7b80720d882d0c55a1ab7e4aa21854c0e2ff9519c"
   },
+  "task_templates": [
+    {
+      "name": "change-brief",
+      "library": "core",
+      "path": "task-templates/change-brief.md",
+      "version": "0.1.0",
+      "content_hash": "sha256:d0c7109e638f0c1096d811b45dda2b54327139a3e24da537b2088a9e2cbd5583"
+    },
+    {
+      "name": "log",
+      "library": "core",
+      "path": "task-templates/log.md",
+      "version": "0.1.0",
+      "content_hash": "sha256:f50385a18c2bbec5a2b12a2295b63f8cebd9d2bc2f85e06f4e92d54e5dab8a62"
+    },
+    {
+      "name": "report",
+      "library": "core",
+      "path": "task-templates/report.md",
+      "version": "0.1.0",
+      "content_hash": "sha256:23ccff370241c2b4967d9ed5177cc5ff00f088e84f1ad06eb174082e6ce500b6"
+    },
+    {
+      "name": "review",
+      "library": "core",
+      "path": "task-templates/review.md",
+      "version": "0.1.0",
+      "content_hash": "sha256:653301944dbe8ceeb1336f23a1dd2614aed71432940c601943bcbbb37dbfeaf4"
+    },
+    {
+      "name": "review-brief",
+      "library": "core",
+      "path": "task-templates/review-brief.md",
+      "version": "0.1.0",
+      "content_hash": "sha256:94d3248dde6f1865967fbd8855722c135c4000f88c6a90499c5f26253809b260"
+    },
+    {
+      "name": "status",
+      "library": "core",
+      "path": "task-templates/status.md",
+      "version": "0.1.0",
+      "content_hash": "sha256:a08c26beaf1438dac2762dc336a815269b7735b603c9d780e3c24abe2ba0cb6e"
+    },
+    {
+      "name": "task-brief",
+      "library": "core",
+      "path": "task-templates/task-brief.md",
+      "version": "0.1.0",
+      "content_hash": "sha256:4a94487902a4c0a9d63aa7a6d9161ee2b204c7db84fd731c3f2a44df0145276a"
+    },
+    {
+      "name": "verdict",
+      "library": "core",
+      "path": "task-templates/verdict.md",
+      "version": "0.1.0",
+      "content_hash": "sha256:8ff49de22f07faa3c8fb193a8b2372f1d23430ae011366f7767a3e5916823597"
+    },
+    {
+      "name": "verdict-brief",
+      "library": "core",
+      "path": "task-templates/verdict-brief.md",
+      "version": "0.1.0",
+      "content_hash": "sha256:af19f06217a2d2d4950f2638402f6655d93e038b7982b67c5e60ddd0fe189077"
+    }
+  ],
   "trust_paths": [
     "$ROOT"
   ]

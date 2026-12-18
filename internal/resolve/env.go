@@ -382,6 +382,20 @@ func asString(v any) string {
 	return s
 }
 
+// fileVersion returns the version that the manifest records for a file of lib:
+// the commit of an extension library, the version of the core library, and
+// nothing for a project file.
+func fileVersion(lib *library.Library) string {
+	switch {
+	case lib.Commit != "":
+		return lib.Commit
+	case lib.Name == coreLib:
+		return lib.Version
+	default:
+		return ""
+	}
+}
+
 // source describes the file abs with content data. A nil lib marks a file
 // outside the libraries, unless the file is inside one.
 func (r *resolver) source(abs string, lib *library.Library, data []byte) Source {
@@ -394,13 +408,7 @@ func (r *resolver) source(abs string, lib *library.Library, data []byte) Source 
 	if lib != nil {
 		root = lib.Root
 		s.Library = lib.Name
-		switch {
-		case lib.Commit != "":
-			s.Version = lib.Commit
-		case lib.Name == coreLib:
-			s.Version = lib.Version
-		default: // project files have no version
-		}
+		s.Version = fileVersion(lib)
 	}
 	s.Path = filepath.ToSlash(abs)
 	if within(root, abs) {
