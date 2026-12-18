@@ -415,9 +415,54 @@ func TestSameKindScript(t *testing.T) {
 	}
 }
 
+// twoFileRepo returns a repository with the tracked files a.md and b.md, which
+// hold the words that the pattern "same" hits.
+func twoFileRepo(t *testing.T) string {
+	t.Helper()
+
+	dir := newRepo(t)
+	writeFile(t, filepath.Join(dir, "a.md"), "same kind\n", 0o600)
+	writeFile(t, filepath.Join(dir, "b.md"), "same kind\n", 0o600)
+	git(t, dir, "add", "a.md", "b.md")
+
+	return dir
+}
+
+// unreadableFile takes the right to read a.md from its owner.
+func unreadableFile(t *testing.T, dir string) string {
+	t.Helper()
+
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a file of mode 0")
+	}
+
+	err := os.Chmod(filepath.Join(dir, "a.md"), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return "a.md"
+}
+
+// danglingLink adds a tracked link to a file that does not exist.
+func danglingLink(t *testing.T, dir string) string {
+	t.Helper()
+
+	err := os.Symlink("nothing", filepath.Join(dir, "0.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	git(t, dir, "add", "0.md")
+
+	return "0.md"
+}
+
 // TestSameKindScriptErrors checks the failures of the script: no pattern, two
-// patterns, an empty pattern and a pattern that Perl rejects exit 1, print
-// nothing on stdout and a message on stderr.
+// patterns, an empty pattern, a pattern that Perl rejects and a tracked file
+// that cannot be opened (no right to read it, or a link to a missing file) exit
+// 1 with a message on stderr. A tracked file that is deleted in the working
+// tree is no failure.
 func TestSameKindScriptErrors(t *testing.T) {
 	t.Parallel()
 
@@ -435,7 +480,7 @@ func TestSameKindScriptErrors(t *testing.T) {
 		{"empty pattern", []string{""}, wantUsage},
 		{"a pattern that perl rejects", []string{"("}, "same-kind: perl rejects the pattern"},
 	}
-	compared := countCases(t, 4)
+	compared := countCases(t, 7)
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -445,4 +490,46 @@ func TestSameKindScriptErrors(t *testing.T) {
 			wantRefused(t, runScript(t, dir, sameKindScript, c.args...), c.want)
 		})
 	}
+
+	broken := []struct {
+		name string
+		// make changes the repository and returns the file that cannot be opened.
+		make func(*testing.T, string) string
+	}{
+		{"a tracked file that cannot be read", unreadableFile},
+		{"a tracked link to a missing file", danglingLink},
+	}
+	for _, c := range broken {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+
+			dir := twoFileRepo(t)
+			name := c.make(t, dir)
+
+			r := runScript(t, dir, sameKindScript, "same")
+			wantRefused(t, r, "same-kind: the search failed")
+
+			if !strings.Contains(r.stderr, name) {
+				t.Errorf("stderr %q does not name %q", r.stderr, name)
+			}
+		})
+	}
+
+	t.Run("a tracked file that is deleted", func(t *testing.T) {
+		t.Parallel()
+		defer compared()
+
+		dir := twoFileRepo(t)
+
+		err := os.Remove(filepath.Join(dir, "a.md"))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		r := runScript(t, dir, sameKindScript, "same")
+		if r.code != 0 || r.stdout != "b.md:1\n" || r.stderr != "" {
+			t.Errorf("exit %d, stdout %q, stderr %q; want 0, the hit of b.md and no error", r.code, r.stdout, r.stderr)
+		}
+	})
 }

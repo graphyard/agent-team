@@ -5,8 +5,9 @@
 #   sh scripts/same-kind.sh '<pattern>'
 #
 # For each hit it prints "<file>:<line>". It exits 0 when there is no hit, and 1
-# for a usage error, a pattern that Perl rejects or a failed search. The rules
-# of the search are in docs/80-development/10-static-analysis.md, section 14.
+# for a usage error, a pattern that Perl rejects or a failed search, also when
+# it cannot open a tracked file. The rules of the search are in
+# docs/80-development/10-static-analysis.md, section 14.
 set -eu
 
 fail() {
@@ -27,8 +28,10 @@ P=$1 perl -e 'qr/$ENV{P}/i' 2>/dev/null || fail "perl rejects the pattern: $1"
 
 # The last argument, /dev/null, keeps perl from reading the standard input when
 # git lists no file. It is empty, so the search skips it as a binary file.
-git ls-files -z | P=$1 xargs -0 perl -0777 -ne '
-	BEGIN { $r = qr/$ENV{P}/i }
+# Perl only warns when it cannot open a file, so that warning is made fatal. A
+# file that is deleted in the working tree is taken out first.
+git ls-files -z | P=$1 xargs -0 perl -Mwarnings=FATAL,inplace -0777 -ne '
+	BEGIN { $r = qr/$ENV{P}/i; @ARGV = grep { -e || -l } @ARGV }
 	next if -B $ARGV;
 	while (/$r/g) {
 		$l = 1 + (substr($_, 0, $-[0]) =~ tr/\n//);
