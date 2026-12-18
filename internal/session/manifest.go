@@ -31,7 +31,18 @@ type manifest struct {
 	Members          map[string]manifestMember `json:"members"`
 	Sources          []manifestToolSource      `json:"sources"`
 	Plugins          map[string]string         `json:"plugins"`
+	TaskTemplates    []manifestTemplate        `json:"task_templates"`
 	TrustPaths       []string                  `json:"trust_paths"`
+}
+
+// manifestTemplate records one task file template in effect: its name and the
+// file that won.
+type manifestTemplate struct {
+	Name        string `json:"name"`
+	Library     string `json:"library"`
+	Path        string `json:"path"`
+	Version     string `json:"version,omitempty"`
+	ContentHash string `json:"content_hash"`
 }
 
 // manifestToolSource records one tool source that a member of the team
@@ -76,10 +87,11 @@ type manifestSource struct {
 
 // manifestJSON returns manifest.json of session id. outputs holds the
 // output hashes and the effective configuration of each member by name;
-// plugins holds the listing hash of each plugin copy by slash path.
+// plugins holds the listing hash of each plugin copy by slash path; templates
+// holds the entry of each task file template in effect.
 func manifestJSON(
 	id string, e *resolve.Env, team *resolve.Team, built time.Time, outputs map[string]memberOutput,
-	plugins map[string]string,
+	plugins map[string]string, templates []manifestTemplate,
 ) ([]byte, error) {
 	libs := make([]manifestLibrary, 0, 1+len(e.Project.Libraries))
 	core := e.Lock.Core
@@ -121,6 +133,7 @@ func manifestJSON(
 		Members:          members,
 		Sources:          toolSources(e, used),
 		Plugins:          plugins,
+		TaskTemplates:    templates,
 		TrustPaths:       slices.Compact(trust),
 	})
 	if err != nil {

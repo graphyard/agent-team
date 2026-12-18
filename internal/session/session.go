@@ -39,6 +39,9 @@ const (
 	dirPerm    = 0o750
 	filePerm   = 0o600
 	launchPerm = 0o755
+	// templatePerm is the mode of a copy of a task file template: each member
+	// of the machine reads it.
+	templatePerm = 0o644
 
 	// sep separates the parts of a new ID.
 	sep = "-"
@@ -145,7 +148,7 @@ func Build(ctx context.Context, e *resolve.Env, o Options) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	_, err = resolve.TaskTemplates(e)
+	templates, err := resolve.TaskTemplates(e)
 	if err != nil {
 		return "", err
 	}
@@ -163,7 +166,7 @@ func Build(ctx context.Context, e *resolve.Env, o Options) (string, error) {
 	}
 	w := &writer{
 		tmp: tmp, final: final, id: id, root: e.Project.Root,
-		plugins: map[string]string{}, pluginHashes: map[string]string{},
+		plugins: map[string]string{}, pluginHashes: map[string]string{}, templates: templates,
 	}
 	err = w.session(ctx, e, team, built)
 	if err == nil {
@@ -250,6 +253,8 @@ type writer struct {
 	// pluginHashes holds the hash of the listing of each plugin copy, by
 	// slash path relative to tmp.
 	pluginHashes map[string]string
+
+	templates []resolve.TaskTemplate // the task file templates in effect
 }
 
 // session writes each file of team.
@@ -283,12 +288,34 @@ func (w *writer) session(ctx context.Context, e *resolve.Env, team *resolve.Team
 			return err
 		}
 	}
-	data, err := manifestJSON(w.id, e, team, built, outputs, w.pluginHashes)
+	templates, err := w.taskTemplates(team.Machine)
+	if err != nil {
+		return err
+	}
+	data, err := manifestJSON(w.id, e, team, built, outputs, w.pluginHashes, templates)
 	if err != nil {
 		return err
 	}
 	_, err = w.file("manifest.json", data, filePerm)
 	return err
+}
+
+// taskTemplates copies each task file template in effect to
+// machines/<machine>/task-templates/<name>.md and returns its entry for
+// manifest.json. The members of a machine share the copies.
+func (w *writer) taskTemplates(machine string) ([]manifestTemplate, error) {
+	entries := make([]manifestTemplate, 0, len(w.templates))
+	for _, tt := range w.templates {
+		rel := filepath.Join("machines", machine, resolve.TaskTemplateFolder, tt.Name+".md")
+		hash, err := w.file(rel, tt.Data, templatePerm)
+		if err != nil {
+			return nil, err
+		}
+		entries = append(entries, manifestTemplate{
+			Name: tt.Name, Library: tt.Library, Path: tt.Path, Version: tt.Version, ContentHash: hash,
+		})
+	}
+	return entries, nil
 }
 
 // memberOutput is what manifest.json records of the outputs of one member.

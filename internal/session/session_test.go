@@ -55,6 +55,7 @@ const (
 	leadPatch = "personas/lead.yaml"
 	emptyJSON = "{}\n"
 	capC1     = "capabilities/c1.yaml"
+	mainRef   = "main"
 )
 
 // fixedNow is the clock of the golden tests.
@@ -90,10 +91,14 @@ func newProject(tb testing.TB, root string, libs []project.LibSpec, files map[st
 // the core of [testutil.FixtureCore], for the platform linux/amd64.
 func open(tb testing.TB, p *project.Project, cache string) *resolve.Env {
 	tb.Helper()
+	return openCore(tb, p, cache, testutil.FixtureCore(tb))
+}
+
+// openCore is open with the core library core.
+func openCore(tb testing.TB, p *project.Project, cache string, core fs.FS) *resolve.Env {
+	tb.Helper()
 	ctx := context.Background()
-	o := locking.Options{
-		Core: testutil.FixtureCore(tb), Fetcher: sources.Fetcher{CacheDir: cache, Platform: "linux/amd64"},
-	}
+	o := locking.Options{Core: core, Fetcher: sources.Fetcher{CacheDir: cache, Platform: "linux/amd64"}}
 	res, err := locking.Lock(ctx, p, nil, o)
 	if err != nil {
 		tb.Fatal(err)
@@ -284,7 +289,7 @@ func TestGoldenLayered(t *testing.T) {
 	t.Parallel()
 	url, commit := testutil.GitRepo(t, filepath.Join("testdata", extName))
 	root, cache := t.TempDir(), t.TempDir()
-	p := newProject(t, root, []project.LibSpec{{Name: extName, Git: url, Ref: "main"}}, map[string]string{
+	p := newProject(t, root, []project.LibSpec{{Name: extName, Git: url, Ref: mainRef}}, map[string]string{
 		leadPatch:            "patches: core:personas/lead\nenv: {GREETING: \"it's here\"}\nbudget_usd: 3\n",
 		"teams/default.yaml": "patches: core:teams/default\nmembers:\n  tester: {persona: \"ext:personas/tester\"}\n",
 	})
@@ -417,7 +422,8 @@ func checkEffective(t *testing.T, dir string) {
 // checkOutputs checks that each output hash in manifest.json in dir is the
 // hash of its file, and that the outputs are exactly the files of the
 // session except manifest.json, herdr/config/herdr-core/config.toml,
-// herdr/members.json and the files in the plugin folders plugins. The hash
+// herdr/members.json, the copies of the task file templates (which
+// checkTemplateCopies checks) and the files in the plugin folders plugins. The hash
 // of a file that holds a key of replace changes from run to run;
 // checkOutputs adds it to replace, so that the golden comparison masks it.
 func checkOutputs(t *testing.T, dir string, plugins []string, replace map[string]string) {
@@ -430,12 +436,14 @@ func checkOutputs(t *testing.T, dir string, plugins []string, replace map[string
 		Members map[string]struct {
 			Outputs map[string]string `json:"outputs"`
 		} `json:"members"`
+		TaskTemplates []manifestTemplate `json:"task_templates"`
 	}
 	err = json.Unmarshal(data, &m)
 	if err != nil {
 		t.Fatal(err)
 	}
-	listed := []string{"herdr/config/herdr-core/config.toml", "herdr/members.json", "manifest.json"}
+	listed := append([]string{"herdr/config/herdr-core/config.toml", "herdr/members.json", "manifest.json"},
+		checkTemplateCopies(t, dir, m.TaskTemplates)...)
 	for _, mm := range m.Members {
 		for rel, hash := range mm.Outputs {
 			listed = append(listed, rel)

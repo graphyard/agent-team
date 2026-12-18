@@ -110,6 +110,7 @@
   "plugins": {
     "machines/local/plugins/source/tool": "sha256:0481c35ca1d3b519b8d31305c0b94313d1fb05d769547c8dd7f2eda60fad893b"
   },
+  "task_templates": [],
   "trust_paths": [
     "$ROOT"
   ]

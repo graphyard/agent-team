@@ -119,6 +119,7 @@ type TaskTemplate struct {
 	Name    string // Name is the name of the file without ".md".
 	Library string // Library is the name of the library of the file.
 	Path    string // Path is the slash path of the file below the folder of its library.
+	Version string // Version is the version that the manifest records, as for a [Source].
 	Data    []byte // Data is the content of the file.
 }
 
@@ -172,7 +173,7 @@ func TaskTemplates(env *Env) ([]TaskTemplate, error) {
 	out := make([]TaskTemplate, len(names))
 	for i, name := range names {
 		out[i] = won[name]
-		err := checkTaskTemplate(out[i], core)
+		err := checkTaskTemplate(&out[i], core)
 		if err != nil {
 			return nil, err
 		}
@@ -204,7 +205,7 @@ func libraryTaskTemplates(libs *library.Set, lib *library.Library) ([]TaskTempla
 		if err != nil {
 			return nil, fmt.Errorf("task template %s:%s: %w", lib.Name, rel, err)
 		}
-		out = append(out, TaskTemplate{Name: name, Library: lib.Name, Path: rel, Data: data})
+		out = append(out, TaskTemplate{Name: name, Library: lib.Name, Path: rel, Version: fileVersion(lib), Data: data})
 	}
 	return out, nil
 }
@@ -213,7 +214,7 @@ func libraryTaskTemplates(libs *library.Set, lib *library.Library) ([]TaskTempla
 // of its name, or, for a new name that ends in "-brief", the header fields of
 // the core member briefs. A template with no core template to follow passes.
 // core holds each template of the core library by name.
-func checkTaskTemplate(tt TaskTemplate, core map[string]TaskTemplate) error {
+func checkTaskTemplate(tt *TaskTemplate, core map[string]TaskTemplate) error {
 	follow, ok := core[tt.Name]
 	want := headerNames(follow.Data)
 	switch {
