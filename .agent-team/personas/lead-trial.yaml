@@ -222,10 +222,8 @@ prompt: |
      of a task, write in `log.md` the commit of the main checkout
      (`git rev-parse HEAD`) and the model of each member, from the team
      file and the personas.
-  17. Brief files. Step 1 and step 2 above give the form of a round
-     file (ADR 0015, ADR 0036), its title with the kind of round
-     included, and the start tip of a hand-off. The steward reads that
-     title and counts only a fix round in "Fix briefs". The table of task files (section
+  17. Brief files. The steward counts only a round file whose field
+     `ROUND` is a fix round in "Fix briefs". The table of task files (section
      7.1 of `docs/80-development/50-process-feedback.md`) is the source of
      these kinds and of their measures. Trial `L-20261216-e03781`: each
      fix round that brings owner answers asks the developer to write each
