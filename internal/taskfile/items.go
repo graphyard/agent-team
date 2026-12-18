@@ -196,10 +196,13 @@ func outputItems(value string) itemList {
 
 // isNoneWord reports whether s is a word that says "nothing" and says nothing
 // else: none, n/a, na, -, nothing or no, in any case, with blanks and a final
-// full stop around it.
+// full stop around it, alone or as one list item.
 func isNoneWord(s string) bool {
-	s = strings.ToLower(strings.TrimSpace(s))
-	s = strings.TrimSpace(strings.TrimSuffix(s, "."))
+	s = strings.TrimSpace(s)
+	if item := named(listItem, s); item != nil {
+		s = item[groupText]
+	}
+	s = strings.TrimSpace(strings.TrimSuffix(strings.ToLower(s), "."))
 	switch s {
 	case "none", "n/a", "na", "-", "nothing", "no":
 		return true

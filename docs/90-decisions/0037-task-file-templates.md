@@ -73,7 +73,7 @@ task files of the team workflow, and a command that checks them. The design is i
   clause, T-15). It adds to the gates of the lead and never replaces them. The
   change brief has the field `DEPENDENTS`. A value that is only `none`, `n/a`,
   `na`, `-`, `nothing` or `no` is refused there (case, blanks and a final full
-  stop ignored). Such a word needs a reason in the form `<word>: <reason>`
+  stop ignored, also as one list item). Such a word needs a reason in the form `<word>: <reason>`
   (T-11, T-18).
 - **A task brief (R6, R9).** The lead writes `task-brief.md` once for each task,
   from the template `task-brief`, with the parts of R6: `GOAL`, `CONTEXT`,
@@ -97,7 +97,7 @@ task files of the team workflow, and a command that checks them. The design is i
   P0 plus P1 of at least 1; `no merge` needs P0 plus P1 of at least 1, or a
   section `## Not checked` with at least one list item (T-17); `blocked` has no
   rule (T-12). The kind of this problem is `verdict-fit`. A report with
-  `needs-decision` or `blocked` and `OPEN: none` has its own kind, `open-fit`
+  `needs-decision` or `blocked` and `OPEN: none` (also as `- none`) has its own kind, `open-fit`
   (T-20).
 - **A round file has the full header.** A round file
   (`brief-<member>-fix-<n>.md`) is written from the same template as the first

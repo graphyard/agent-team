@@ -145,11 +145,12 @@ func TestCheckTaskBrief(t *testing.T) {
 func TestCheckDependents(t *testing.T) {
 	t.Parallel()
 	words := []string{"none", "n/a", "na", "-", "nothing", "no"}
-	refused := append(slices.Clone(words), "NONE", "None.", "  n/a  ", "none: none")
+	refused := append(slices.Clone(words), "NONE", "None.", "  n/a  ", "none: none",
+		"- none", "* none", "12. None.", "- -", "- none:", "- none: none", "none:\n- none")
 	for _, w := range words {
 		refused = append(refused, w+":")
 	}
-	const wantRefused = 16
+	const wantRefused = 23
 	if len(refused) != wantRefused {
 		t.Fatalf("%d refused values, want %d", len(refused), wantRefused)
 	}
@@ -159,8 +160,10 @@ func TestCheckDependents(t *testing.T) {
 			wantOf(t, run(t, withBriefField(t, "DEPENDENTS", v)), fileBriefDev, "empty-field")
 		})
 	}
-	passes := []string{"none: no name is added", "no callers in the repo", "nonexistent", "nap"}
-	const wantPasses = 4
+	passes := []string{
+		"none: no name is added", "- none: no name is added", "no callers in the repo", "nonexistent", "nap",
+	}
+	const wantPasses = 5
 	if len(passes) != wantPasses {
 		t.Fatalf("%d passing values, want %d", len(passes), wantPasses)
 	}
@@ -353,12 +356,13 @@ func TestOpenFit(t *testing.T) {
 		fits                bool
 	}{
 		{"blocked, none", vBlocked, noneValue, false},
+		{"blocked, none as a list item", vBlocked, "- none", false},
 		{"needs-decision, None.", vNeeds, "None.", false},
 		{"blocked, a question", vBlocked, "which file?", true},
 		{"failed, none", vFailed, noneValue, true},
 		{"needs-decision, a question", vNeeds, "Which?", true},
 	}
-	compared := testutil.CountCases(t, 5)
+	compared := testutil.CountCases(t, 6)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
