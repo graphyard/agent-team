@@ -270,6 +270,10 @@ func layerFiles(t *testing.T) map[string]string {
 	return files
 }
 
+// adversarialTrial is the trial patch of the adversarial reviewer of this
+// project.
+const adversarialTrial = "personas/adversarial-reviewer-trial.yaml"
+
 // TestBacklogRowsFragmentIncluded checks that the project personas of the
 // developer and of both reviewers include the backlog rows fragment of trial
 // L-20261216-f0a26a: it tells a member to report a needed row and not to
@@ -283,7 +287,7 @@ func TestBacklogRowsFragmentIncluded(t *testing.T) {
 	}
 	include := `{{include "` + fragment + `"}}`
 	personas := []string{
-		"personas/developer-done.yaml", "personas/reviewer-trial.yaml", "personas/adversarial-reviewer-trial.yaml",
+		"personas/developer-done.yaml", "personas/reviewer-trial.yaml", adversarialTrial,
 	}
 	compared := 0
 	for _, p := range personas {
@@ -294,6 +298,37 @@ func TestBacklogRowsFragmentIncluded(t *testing.T) {
 	}
 	if compared != 3 {
 		t.Errorf("compared %d personas, want 3", compared)
+	}
+}
+
+// TestTrialRulesFollowTemplates checks that two trial rules of the project
+// layer follow the core templates: the kind of a round comes from the field
+// ROUND, and the process notes of a verdict come after the last section of the
+// verdict template.
+func TestTrialRulesFollowTemplates(t *testing.T) {
+	t.Parallel()
+	verdict, err := fs.ReadFile(corelib.FS, "task-templates/verdict.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, last, found := strings.Cut(string(verdict), "\n## Not checked\n")
+	if !found || strings.Contains(last, "\n## ") {
+		t.Fatalf("the last section of the verdict template is not Not checked: %q", last)
+	}
+	files := layerFiles(t)
+	rules := map[string]string{
+		"personas/lead-trial.yaml": "counts only a round file whose field `ROUND` is a fix round",
+		adversarialTrial:           "at the end of the file, after the section `Not checked`.",
+	}
+	compared := testutil.CountCases(t, 2)
+	for file, rule := range rules {
+		t.Run(file, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			if !strings.Contains(words(files[file]), rule) {
+				t.Errorf("%s lacks %q", file, rule)
+			}
+		})
 	}
 }
 
