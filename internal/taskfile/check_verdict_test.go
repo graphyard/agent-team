@@ -31,12 +31,10 @@ func verdictFolders(t *testing.T) []verdictFolder {
 	t.Helper()
 	g := goodFolder(t)
 	const otherBrief, otherMet = "- D3 [file] serves T1: the fix exists", "- D3: met: it exists"
-	second := brief(t, tVerdictBrief, memberAdversary).with(t, "ROUND", "Verdict 1").
-		with(t, "BUILDS ON", fileBriefAdv).with(t, "VERDICT NUMBER", "2").with(t, fDoneWhen, otherBrief)
+	second := verdictRound(t, fileBriefAdv, "2").with(t, fDoneWhen, otherBrief)
 	two := g.with(fileBriefAdvFix, second.text("Brief"))
 	vd := output(t, tVerdict)
 	other := vd.with(t, fDoneWhen, otherMet).text("Verdict")
-	const oneText = "verdict-1-adversarial-reviewer.md: done-when"
 	old := g.with(fileBriefAdv, oldBrief).with(fileBriefAdvFix, second.text("Brief"))
 	return []verdictFolder{
 		{"other condition IDs in the second brief", two.with(fileVerdictTwo, other), nil, 0, ""},
@@ -47,13 +45,13 @@ func verdictFolders(t *testing.T) []verdictFolder {
 		},
 		{
 			"verdict 1 with the conditions of brief 2", two.with(fileVerdictAdv, other),
-			[]string{oneText},
+			one(fileVerdictAdv, kDoneWhen),
 			0, "of " + fileBriefAdv,
 		},
 		{
 			"the newest of two briefs with one number", two.with(fileBriefAdvFix,
 				second.with(t, "VERDICT NUMBER", "1").text("Brief")),
-			[]string{oneText},
+			one(fileVerdictAdv, kDoneWhen),
 			0, "of " + fileBriefAdvFix,
 		},
 		{
@@ -71,8 +69,7 @@ func verdictFolders(t *testing.T) []verdictFolder {
 		},
 		{
 			"a review is compared with the newest brief",
-			g.with("brief-reviewer-fix-1.md", brief(t, tReviewBrief, memberReviewer).with(t, "ROUND", "Review round 1").
-				with(t, "BUILDS ON", fileBriefRev).with(t, fDoneWhen, otherBrief).text("Brief")),
+			g.with("brief-reviewer-fix-1.md", reviewRound(t, 1).with(t, fDoneWhen, otherBrief).text("Brief")),
 			one(fileReviewRev, kDoneWhen), 0, "of brief-reviewer-fix-1.md",
 		},
 	}

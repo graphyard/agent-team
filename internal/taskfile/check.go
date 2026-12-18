@@ -394,10 +394,7 @@ func (f *folder) briefOf(s *sink, tf taskFile) (outputBrief, bool) {
 			s.addf(FileName, "cannot read its brief: %v", err)
 			return outputBrief{}, false
 		}
-		if tf.kind != kindVerdict {
-			return outputBrief{name, data}, true
-		}
-		if n, ok := firstValue(data, fieldVerdictNumber); ok && n == strconv.Itoa(tf.round) {
+		if n, _ := firstValue(data, fieldVerdictNumber); tf.kind != kindVerdict || n == strconv.Itoa(tf.round) {
 			return outputBrief{name, data}, true
 		}
 		_, templated := firstValue(data, fieldTemplate)

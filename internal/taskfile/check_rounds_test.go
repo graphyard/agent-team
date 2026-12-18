@@ -71,10 +71,18 @@ type roundCase struct {
 }
 
 // reviewRound is round file n of the reviewer, which builds on its first brief.
-func reviewRound(t *testing.T, n int) string {
+func reviewRound(t *testing.T, n int) fields {
 	t.Helper()
 	return brief(t, tReviewBrief, memberReviewer).with(t, "ROUND", "Review round "+strconv.Itoa(n)).
-		with(t, "BUILDS ON", fileBriefRev).text("Brief")
+		with(t, "BUILDS ON", fileBriefRev)
+}
+
+// verdictRound is the first round file of the adversarial reviewer, for verdict
+// number, which builds on the file builds.
+func verdictRound(t *testing.T, builds, number string) fields {
+	t.Helper()
+	return brief(t, tVerdictBrief, memberAdversary).with(t, "ROUND", "Verdict 1").
+		with(t, "BUILDS ON", builds).with(t, "VERDICT NUMBER", number)
 }
 
 // roundCases are the folders of TestCheckRounds.
@@ -101,10 +109,9 @@ func roundCases(t *testing.T) []roundCase {
 		{"BUILDS ON the round file itself", inRound(r1.with(t, "BUILDS ON", fileRoundOneDev)), badRound, ""},
 		{"BUILDS ON a later round", inRound(r1.with(t, "BUILDS ON", fix2)).with(fix2, text2), badRound, ""},
 		{"BUILDS ON a later round of another member", inRound(r1.with(t, "BUILDS ON", fixRev2)).
-			with(fixRev1, reviewRound(t, 1)).with(fixRev2, reviewRound(t, 2)), nil, ""},
+			with(fixRev1, reviewRound(t, 1).text("B")).with(fixRev2, reviewRound(t, 2).text("B")), nil, ""},
 		{"BUILDS ON a verdict file with a higher number", g.with(verdict3, output(t, tVerdict).text("V")).
-			with(fileBriefAdvFix, brief(t, tVerdictBrief, memberAdversary).with(t, "ROUND", "Verdict 1").
-				with(t, "BUILDS ON", verdict3).with(t, "VERDICT NUMBER", "3").text("Brief")), nil, ""},
+			with(fileBriefAdvFix, verdictRound(t, verdict3, "3").text("Brief")), nil, ""},
 		{"BUILDS ON a file in a folder", g.with("sub/brief-x.md", "x").with(fileRoundOneDev,
 			r1.with(t, "BUILDS ON", "sub/brief-x.md").text("B")), badRound, ""},
 		{"a first brief that builds on a file", g.dev(b.with(t, "BUILDS ON", fileReportDev)), badFirst, ""},
@@ -118,9 +125,8 @@ func roundCases(t *testing.T) []roundCase {
 		{"rounds 1 to 3", inRound(r1).with(fix2, text2).with(fix3, round(t, 3, fix2).text("B")), nil, ""},
 		{"rounds 1 and 2, no first brief", noFirst.with(fix2, text2), one(fileRoundOneDev, "no-first-brief"), ""},
 		{"rounds 2 and 3, no first brief", noFirst2, []string{fix2 + ": no-first-brief", fix2 + ": round-gap"}, "1"},
-		{"a second verdict number", g.with(verdict3, output(t, tVerdict).text("V")).with(fileBriefAdvFix,
-			brief(t, tVerdictBrief, memberAdversary).with(t, "ROUND", "Verdict 1").with(t, "BUILDS ON", fileBriefAdv).
-				with(t, "VERDICT NUMBER", "3").text("Brief")), nil, ""},
+		{"a second verdict number", g.with(verdict3, output(t, tVerdict).text("V")).
+			with(fileBriefAdvFix, verdictRound(t, fileBriefAdv, "3").text("Brief")), nil, ""},
 	}
 }
 

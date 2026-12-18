@@ -4,6 +4,7 @@
 package taskfile_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -31,10 +32,7 @@ func TestCheckQuotedOutputHints(t *testing.T) {
 			"a heading line in quoted output", g.with(fileReportDev, evidence("ran it\n# comment\nok")),
 			[]string{`"comment", is read as a heading line`, cut, fence},
 			nil,
-			[]string{
-				one(fileReportDev, kMissing)[0], one(fileReportDev, kMissing)[0],
-				one(fileReportDev, kMissing)[0], one(fileReportDev, kMissing)[0],
-			},
+			slices.Repeat(one(fileReportDev, kMissing), 4),
 		},
 		{
 			"a capital word and a colon in quoted output", g.with(fileReportDev, evidence("ran it\nFAIL: x")),

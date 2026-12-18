@@ -243,15 +243,12 @@ func step(t *testing.T, text string, n int) string {
 	return text[start:]
 }
 
-// redRunInclude is the line that puts the red run rule into a fragment.
-const redRunInclude = `{{include "` + redRunFragment + `"}}`
-
 // TestCodingWorkflowRedRun checks A17 and C33: step 1 includes the fragment of
 // the red run rule, and the fragment has the four cases, once each.
 func TestCodingWorkflowRedRun(t *testing.T) {
 	t.Parallel()
 	coding := words(fragment(t, codingFragment))
-	if one := step(t, coding, 1); !strings.Contains(one, redRunInclude) ||
+	if one := step(t, coding, 1); !strings.Contains(one, includeOf(redRunFragment)) ||
 		!strings.Contains(one, "Quote the test command and its failing output") {
 		t.Errorf("step 1 does not include the rule or ask for the output: %q", one)
 	}
@@ -280,21 +277,32 @@ func TestCodingWorkflowRedRun(t *testing.T) {
 // makes or ranks a change holds each case of the red run rule once.
 func TestRedRunRuleInPrompts(t *testing.T) {
 	t.Parallel()
+	inCorePrompts(t, map[string]int{lead: 0, developer: 1, reviewer: 1, adversarial: 1}, redRunCases()...)
+}
+
+// inCorePrompts checks that the prompt of each of the 4 core members holds
+// each text the number of times that want gives for the member.
+func inCorePrompts(t *testing.T, want map[string]int, texts ...string) {
+	t.Helper()
 	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
-	want := map[string]int{lead: 0, developer: 1, reviewer: 1, adversarial: 1}
 	compared := testutil.CountCases(t, 4)
 	for name, n := range want {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
 			prompt := words(personaPrompt(t, member(t, team, name)))
-			for _, c := range redRunCases() {
-				if got := strings.Count(prompt, c); got != n {
-					t.Errorf("prompt of %s has %q %d times, want %d", name, c, got, n)
+			for _, s := range texts {
+				if got := strings.Count(prompt, s); got != n {
+					t.Errorf("prompt of %s has %q %d times, want %d", name, s, got, n)
 				}
 			}
 		})
 	}
+}
+
+// onceEach wants a text once in the prompt of each core member.
+func onceEach() map[string]int {
+	return map[string]int{lead: 1, developer: 1, reviewer: 1, adversarial: 1}
 }
 
 // TestCodingWorkflowCheckOrder checks A30 and T-37: steps 3 and 4 give the
@@ -358,18 +366,7 @@ const roundRule = "Write each new round of your output file as a new level-2 sec
 // not state it.
 func TestRoundRuleOnce(t *testing.T) {
 	t.Parallel()
-	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
-	compared := testutil.CountCases(t, 4)
-	for _, name := range []string{lead, developer, reviewer, adversarial} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			defer compared()
-			prompt := words(personaPrompt(t, member(t, team, name)))
-			if got := strings.Count(prompt, roundRule); got != 1 {
-				t.Errorf("prompt of %s has the round rule %d times, want 1", name, got)
-			}
-		})
-	}
+	inCorePrompts(t, onceEach(), roundRule)
 	for _, file := range []string{"personas/reviewer.yaml", "personas/adversarial-reviewer.yaml"} {
 		if strings.Contains(words(personaText(t, file)), "level-2 section") {
 			t.Errorf("%s states the round rule", file)
@@ -385,18 +382,7 @@ const quotedRule = "Put quoted output, such as the output of a command, in a fen
 // holds the rule for quoted output once.
 func TestQuotedOutputRuleOnce(t *testing.T) {
 	t.Parallel()
-	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
-	compared := testutil.CountCases(t, 4)
-	for _, name := range []string{lead, developer, reviewer, adversarial} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			defer compared()
-			prompt := words(personaPrompt(t, member(t, team, name)))
-			if got := strings.Count(prompt, quotedRule); got != 1 {
-				t.Errorf("prompt of %s has the quoted output rule %d times, want 1", name, got)
-			}
-		})
-	}
+	inCorePrompts(t, onceEach(), quotedRule)
 }
 
 // The two sentences of the rubric that rank the red run (A16).
@@ -410,23 +396,9 @@ const (
 // states no case of it itself.
 func TestRubricRedRun(t *testing.T) {
 	t.Parallel()
-	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
-	want := map[string]int{lead: 0, developer: 0, reviewer: 1, adversarial: 1}
-	compared := testutil.CountCases(t, 4)
-	for name, n := range want {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			defer compared()
-			prompt := words(personaPrompt(t, member(t, team, name)))
-			for _, s := range []string{rubricP1, rubricP2} {
-				if got := strings.Count(prompt, s); got != n {
-					t.Errorf("prompt of %s has %q %d times, want %d", name, s, got, n)
-				}
-			}
-		})
-	}
+	inCorePrompts(t, map[string]int{lead: 0, developer: 0, reviewer: 1, adversarial: 1}, rubricP1, rubricP2)
 	rubric := words(fragment(t, "fragments/review-rubric.md"))
-	if !strings.Contains(rubric, redRunInclude) {
+	if !strings.Contains(rubric, includeOf(redRunFragment)) {
 		t.Errorf("the rubric does not include the red run rule: %q", rubric)
 	}
 	for _, c := range redRunCases() {
