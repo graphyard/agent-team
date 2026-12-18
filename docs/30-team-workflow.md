@@ -451,7 +451,9 @@ member whose `VERDICT NUMBER` is `<n>`, so a later verdict brief does not change
 the check of an earlier verdict. A `VERDICT NUMBER` is a number from 1 with no
 leading zero, and each brief of a member has its own: `task check` reports
 another form, and the later brief of two with one number, as `bad-value`
-(T-55).
+(T-55). So when a verdict file fails the check, the round file that sends it
+back has the next `VERDICT NUMBER`. The check of the whole folder still reports
+the earlier verdict file, because that file does not change.
 
 The `DONE WHEN` of an output file has one item for each condition ID of the
 brief that it answers, in the form `- D<n>: met: <evidence>` or

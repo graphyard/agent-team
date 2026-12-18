@@ -378,7 +378,9 @@ Do these steps for each task:
    `git rev-parse task/<task id>`, one for each repository of the task.
 3. Run `agent-team task check` on each report, review and verdict that a member
    hands over. A file with a problem goes back to its member in a new round
-   file. Then read it and compare it with its brief. Copy each ruling of a
+   file.
+   For a verdict, that round file has the next `VERDICT NUMBER`.
+   Read a file that passes, and compare it with its brief. Copy each ruling of a
    report into `log.md`. If a report does not
    meet its brief, or a review, `review-<member>.md`, has an open P0 or P1
    finding, write a new round file of the brief (step 1). Do this until no
