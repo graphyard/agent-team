@@ -634,11 +634,11 @@ these:
 The core reviewers rank a missing red run and a missing reason line by the rubric
 ([section 7](#7-personas), `fragments/review-rubric.md`). The mechanical parts of
 these checks are
-commands, not text: the table check of `DONE WHEN` is part of `task check`. The
-project layer of a repository adds its own scripts, for example a check of the
-commit messages and a search that joins lines, and names them in its patch of the
-developer. The split of the trial text of this repository between the core and the
-project layer is in the
+commands, not text: the check of the `DONE WHEN` items is part of `task check`.
+The project layer of a repository adds its own scripts, for example a check of
+the commit messages and a search that joins lines, and names them in its patch
+of the developer. The split of the trial text of this repository between the
+core and the project layer is in the
 [process feedback design](80-development/50-process-feedback.md#41-the-definition-of-done-of-the-developer).
 
 ## 6. Fragments

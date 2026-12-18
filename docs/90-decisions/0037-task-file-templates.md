@@ -147,8 +147,8 @@ task files of the team workflow, and a command that checks them. The design is i
   change that needs none by the rule and has no reason line as P2. The parts that
   name this repository (its tools, its paths, its `make` targets, the lock
   step) stay in its project layer.
-- **Mechanical checks become commands.** The `DONE WHEN` table check is part of
-  `task check` (general). A commit message check and a same-kind search script
+- **Mechanical checks become commands.** The check of the `DONE WHEN` items is
+  part of `task check` (general). A commit message check and a same-kind search script
   are scripts of this repository, because the rules for commit messages and
   the search tool differ between projects.
 - **`status.md` and `log.md` have templates (R9).** The core lead keeps
