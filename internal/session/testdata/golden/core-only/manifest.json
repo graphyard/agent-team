@@ -744,7 +744,7 @@
       "library": "core",
       "path": "task-templates/change-brief.md",
       "version": "0.1.0",
-      "content_hash": "sha256:d0c7109e638f0c1096d811b45dda2b54327139a3e24da537b2088a9e2cbd5583"
+      "content_hash": "sha256:ea044f8fb111d5f567f7b616c6186cc411b75c42c743a5293b09398c89b8baad"
     },
     {
       "name": "log",
@@ -772,7 +772,7 @@
       "library": "core",
       "path": "task-templates/review-brief.md",
       "version": "0.1.0",
-      "content_hash": "sha256:94d3248dde6f1865967fbd8855722c135c4000f88c6a90499c5f26253809b260"
+      "content_hash": "sha256:5ae6ecd846cb04f75d618c60adee26611fcb346aefb08cc58400d6ab02f9158f"
     },
     {
       "name": "status",
@@ -800,7 +800,7 @@
       "library": "core",
       "path": "task-templates/verdict-brief.md",
       "version": "0.1.0",
-      "content_hash": "sha256:af19f06217a2d2d4950f2638402f6655d93e038b7982b67c5e60ddd0fe189077"
+      "content_hash": "sha256:b5b24d8f47a73ffbd404316995e0d4d2d9d9a1ae9f608f6fc9d601c3a9d863d8"
     }
   ],
   "trust_paths": [

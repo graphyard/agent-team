@@ -305,7 +305,8 @@ func checkBriefName(s *sink, tf taskFile, values map[string]string) {
 		return
 	}
 	if n := named(roundForm, round)["n"]; hasRound && n != strconv.Itoa(tf.round) {
-		s.addf(BadValue, "%s is %q, but the file name says round %d: use Fix round, Review round or Verdict",
+		s.addf(BadValue,
+			"%s is %q, but the file name says round %d: use Fix round %[3]d, Review round %[3]d or Verdict %[3]d",
 			fieldRound, round, tf.round)
 	}
 }

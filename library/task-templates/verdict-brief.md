@@ -4,7 +4,7 @@ TEMPLATE: verdict-brief
 TASK ID: <the task ID: the name of the task folder>
 MEMBER: <the member that gets this brief>
 LEAD: <the session name of the lead, where the member sends its hand-off>
-ROUND: <first brief, or Verdict <n> for a round file>
+ROUND: <first brief, or Verdict <k> for the round file brief-<member>-fix-<k>.md>
 BUILDS ON: <the file that this round builds on, or none for a first brief>
 TASK GOAL: <the GOAL of task-brief.md, copied word for word>
 MEMBER GOAL: <the goal of this brief>
