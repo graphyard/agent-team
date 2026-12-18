@@ -1293,7 +1293,7 @@ changes", with 14 Important and 12 Minor findings.
 | M-3 | Done. The table of the six trials (at commit `838757d`) has a measure column. |
 | M-4 | Done. A roadmap step name is an ID; the stable backlog IDs ship in S2d, before the first hand-off of the orchestrator. |
 | M-5 | Done. The steward writes its report file, and the orchestrator reads it after `watch` (section 5.4). |
-| M-6 | Done. `task check` counts by the title kind; the backport of `I-23` is done in group G3 ([ADR 0036](90-decisions/0036-round-files-and-start-of-a-task.md)). |
+| M-6 | Done. `task check` counts by the kind of the round (the field `ROUND`, ADR 0037); the backport of `I-23` is done in group G3 ([ADR 0036](90-decisions/0036-round-files-and-start-of-a-task.md)). |
 | M-7 | Done in part. S2c is split into S2c1, S2c2 and S2c3. The owner decided on 2026-12-15 that S2c1 goes before the templates task; the templates task stays before S2c2. Later on 2026-12-15, after the second dogfood run, the owner moved the templates task before S2a1, with one developer and without the parallel-developer trial (section 7). |
 | M-8 | Done. Section 5.6. |
 | M-9 | Done. `--hc-prefix` and `hc --print-env`. |
