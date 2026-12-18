@@ -27,7 +27,8 @@ cd "$(git rev-parse --show-toplevel)"
 P=$1 perl -e 'qr/$ENV{P}/i' 2>/dev/null || fail "perl rejects the pattern: $1"
 
 # The last argument, /dev/null, keeps perl from reading the standard input when
-# git lists no file. It is empty, so the search skips it as a binary file.
+# git lists no file, or each file that it lists is deleted. It is empty, so the
+# search skips it as a binary file.
 # Perl only warns when it cannot open a file, so that warning is made fatal. A
 # file that is deleted in the working tree is taken out first.
 git ls-files -z | P=$1 xargs -0 perl -Mwarnings=FATAL,inplace -0777 -ne '

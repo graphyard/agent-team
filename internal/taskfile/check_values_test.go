@@ -230,6 +230,7 @@ func noMergeCases() []verdictCase {
 		no("no merge, level 3 heading", zeroCounts, "\n### Not checked\n\n- x\n", false),
 		no("no merge, lower case heading", zeroCounts, "\n## not checked\n\n- x\n", false),
 		no("no merge, an item after a later heading", zeroCounts, section+"## Verdict\n\n- x\n", false),
+		no("no merge, an item after a level 1 heading", zeroCounts, section+"# Notes\n\n- x\n", false),
 		no("no merge, an item with -", zeroCounts, section+"- the probe\n", true),
 		no("no merge, an item with *", zeroCounts, section+"* the probe\n", true),
 		no("no merge, an item with 1.", zeroCounts, section+"1. the probe\n", true),
@@ -242,7 +243,7 @@ func noMergeCases() []verdictCase {
 func TestVerdictFit(t *testing.T) {
 	t.Parallel()
 	cases := slices.Concat(reviewCases(), noMergeCases())
-	compared := testutil.CountCases(t, 27)
+	compared := testutil.CountCases(t, 28)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

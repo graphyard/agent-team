@@ -170,11 +170,12 @@ func TestTaskCheckUsage(t *testing.T) {
 		{"no folder", []string{taskCmd, checkCmd}, synopsis},
 		{"an unknown flag", []string{taskCmd, checkCmd, bogusFlag, dir}, synopsis},
 		{"a flag after the folder", []string{taskCmd, checkCmd, dir, bogusFlag}, synopsis},
+		{"a short flag after the folder", []string{taskCmd, checkCmd, dir, "-x"}, synopsis},
 		{"a file with a slash", []string{taskCmd, checkCmd, dir, "a/" + fileTaskBrief}, synopsis},
 		{"task alone", []string{taskCmd}, `unknown command "task"`},
 		{"task with another word", []string{taskCmd, "bogus"}, `unknown command "task bogus"`},
 	}
-	compared := testutil.CountCases(t, 6)
+	compared := testutil.CountCases(t, 7)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -186,6 +187,21 @@ func TestTaskCheckUsage(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestTaskCheckNoFetch checks that the command opens the project as validate
+// does: with an empty cache it fetches and prepares no source.
+func TestTaskCheckNoFetch(t *testing.T) {
+	t.Parallel()
+	f := newCoreSourceFixture(t)
+	f.core = testutil.FixtureCore(t) // the core with its templates and local sources
+	f.mustOK(t, nameLock)
+	f.cache = t.TempDir()
+	dir := newTaskFolder(t, map[string]string{fileTaskBrief: goodTaskBrief})
+	if out := f.mustOK(t, taskCmd, checkCmd, dir); out != summaryClean {
+		t.Errorf("stdout %q, want %q", out, summaryClean)
+	}
+	testutil.CheckNoSources(t, f.cache)
 }
 
 // TestTaskCheckNoProject checks that the command needs a project with a lock
