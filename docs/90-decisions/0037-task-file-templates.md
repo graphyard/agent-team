@@ -175,6 +175,10 @@ task files of the team workflow, and a command that checks them. The design is i
   continues from the last entry of `log.md`, then writes `status.md`. A folder
   with no `log.md`, or a branch or a worktree with the task ID and no folder,
   stops the lead: it asks the user (G3-9 of ADR 0036).
+- **The red run covers each change of behavior (T-62).** A change of behavior
+  that no test covers, not only of a prompt or a template, gets a test that
+  fails without it. When no test can run the change, the report quotes a run
+  that shows the old and the new behavior, or says why no run is possible.
 - **The lead needs `agent-team` on its `PATH` (T-57)**, in a version that has
   `task check`. When it does not have one, it tells the user, and does not
   report the check as passed.

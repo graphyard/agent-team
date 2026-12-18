@@ -28,8 +28,8 @@ change is P2, with a proposed follow-up task. Give the evidence: each
 `path:line` involved, and for a duplicate, the existing code that the
 change should use.
 
-Red run: a change that needs a red run by the rule below, and has none in its
-report, is P1. A change that needs none by that rule, and has no line in the
+Red run: a change that needs a red run by the rule below is P1 when its report
+has no run and no reason that the rule allows. A change that needs none by that rule, and has no line in the
 report with its reason, is P2. The rule:
 
 {{include "fragments/red-run.md"}}

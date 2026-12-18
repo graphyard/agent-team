@@ -636,10 +636,9 @@ these:
 8. Commit messages follow the rules of the repository.
 9. Design quality: the searches for existing code that the developer ran, and the
    code that it reused or removed.
-10. Red run: the evidence for the red run rule
-    ([section 6](#6-fragments)): the test command and its failing output before
-    the change, or, for each change that has no red run, the line with its reason
-    that the rule asks for. This check holds no rule of its own, so that the rule
+10. Red run: for each change, the evidence that the red run rule
+    ([section 6](#6-fragments)) asks for: the quoted run, or the line with its
+    reason. This check holds no rule of its own, so that the rule
     has one home.
 
 The core reviewers rank a missing red run and a missing reason line by the rubric
@@ -765,7 +764,8 @@ provider-neutral.
   requests, the lead opens one only when the user asks.
 
 The fragment `fragments/red-run.md` is the one home of the red run rule (owner
-decisions T-13, T-19, T-23, T-35 and T-52, which amends T-29). Step 1 of the
+decisions T-13, T-19, T-23, T-35, T-52, which amends T-29, and T-62, which
+extends T-19). Step 1 of the
 coding workflow and the review rubric both include it, so that the developer
 does the red run and the reviewers rank by the same text. The rule has these
 cases:
@@ -773,13 +773,16 @@ cases:
 - A change that a test covers: write the failing test first (or run the test that
   covers the change), run it, and make sure that it fails. A change of a prompt
   or a template that a golden test covers is such a change.
-- A change of a prompt or a template that no test covers and that changes what a
-  member does or what a check accepts: first add or extend a test (a golden test
-  or a text test) that fails without the change, then make the change.
-- A change that does not change what a member does or what a check accepts (a
-  typo, a rewording with the same meaning), and a change of docs only: no red
-  run. The report lists each such change with its reason in a few words (for
-  example `docs only`, `same-meaning reword`).
+- Each change of behavior that no test covers, for example a change of a prompt
+  or a template that changes what a member does or what a check accepts: first
+  add or extend a test (for a prompt, a golden test or a text test) that fails
+  without the change, then make the change. When no test can run the change (for
+  example a CI file), the report quotes a run that shows the old and the new
+  behavior, or says why no run is possible.
+- A change that does not change behavior: what the code or a member does, or
+  what a check accepts (a typo, a rewording with the same meaning), and a change
+  of docs only: no red run. The report lists each such change with its reason in
+  a few words (for example `docs only`, `same-meaning reword`).
 
 Steps 3 and 4 of `fragments/claude-coding.md` are the one home of the order of the
 checks (owner decision T-37). The order is:
@@ -1135,8 +1138,8 @@ user says so.
   nit (not reported). Only P0 and P1 stop the merge. A gap in test code is
   P2 when the probes show that the product code is correct, and P1 only
   when a probe shows a product defect that the gap lets through. A change that
-  needs a red run by the red run rule (section 6) and has none in its report is
-  P1. A change that needs none by that rule, and has no line with its reason in
+  needs a red run by the red run rule (section 6) is P1 when its report has no
+  run and no reason that the rule allows. A change that needs none by that rule, and has no line with its reason in
   the report, is P2. A finding
   needs a requirement or fact, evidence and a fix. It also ranks the
   violations of the design quality standard, so the ranking has one home.

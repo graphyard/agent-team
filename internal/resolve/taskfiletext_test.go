@@ -220,9 +220,9 @@ func TestDefinitionOfDone(t *testing.T) {
 func redRunCases() []string {
 	return []string{
 		"A change that a test covers:",
-		"A change of a prompt or a template that no test covers",
+		"Each change of behavior that no test covers",
 		"A change of docs only:",
-		"A change that does not change what a member does or what a check accepts",
+		"A change that does not change behavior",
 	}
 }
 
@@ -277,7 +277,11 @@ func TestCodingWorkflowRedRun(t *testing.T) {
 			}
 		})
 	}
-	for _, s := range []string{"`docs only`", "`same-meaning reword`"} {
+	for _, s := range []string{
+		"`docs only`", "`same-meaning reword`",
+		"When no test can run the change",
+		"the report quotes a run that shows the old and the new behavior, or says why no run is possible.",
+	} {
 		if !strings.Contains(text, s) {
 			t.Errorf("the fragment lacks %q", s)
 		}
@@ -398,7 +402,8 @@ func TestQuotedOutputRuleOnce(t *testing.T) {
 
 // The two sentences of the rubric that rank the red run (A16).
 const (
-	rubricP1 = "a change that needs a red run by the rule below, and has none in its report, is P1."
+	rubricP1 = "a change that needs a red run by the rule below is P1 when its report has no run " +
+		"and no reason that the rule allows."
 	rubricP2 = "A change that needs none by that rule, and has no line in the report with its reason, is P2."
 )
 
