@@ -578,10 +578,10 @@ user, and does not report the check as passed (T-57).
 - A review or a verdict whose `VERDICT` does not fit its counts fails the check
   (the table above).
 - A brief whose condition names a `T` ID that `task-brief.md` lacks is a
-  problem. A task folder with a brief that has the field `TEMPLATE` (a brief
-  written from the templates) and no `task-brief.md` is a problem. A folder of
-  briefs that have no `TEMPLATE` field is not flagged for the missing
-  `task-brief.md`.
+  problem. A checked brief that has the field `TEMPLATE` (a brief written from
+  the templates), in a task folder with no `task-brief.md`, is a problem. A run
+  that checks only brief files with no `TEMPLATE` field, or no brief file, does
+  not report the missing `task-brief.md`.
 - A round file without its first brief (`no-first-brief`, a problem of the round
   file with the lowest number of the member), a gap in the round numbers of a
   member (`round-gap`, one problem for the member, not one for each missing
