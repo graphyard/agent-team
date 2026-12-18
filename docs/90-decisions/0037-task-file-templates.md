@@ -1,6 +1,6 @@
 # ADR 0037: Task file templates and the task check command
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-17
 - Amends: [ADR 0007](0007-core-developer-persona.md) (the core developer
   prompt gets a definition of done), [ADR 0010](0010-team-workflow.md) (the
@@ -11,8 +11,8 @@
   and the check of each fix stay in the project),
   [ADR 0019](0019-general-core.md) (the General core rule covers templates)
 
-The old ADRs get their status note when this ADR becomes Accepted, in the same
-commit (`.claude/rules/docs.md`, section ADRs).
+Each of these ADRs names this ADR in its status line and in the
+[index](README.md).
 
 ## Decision
 

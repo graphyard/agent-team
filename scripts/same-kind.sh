@@ -4,14 +4,9 @@
 #
 #   sh scripts/same-kind.sh '<pattern>'
 #
-# For each hit it prints "<file>:<line>", where <line> is the line of the first
-# character of the hit. Put \s+ between the words of the pattern, so that a hit
-# can span a line end. Perl reads the pattern and ignores letter case. The
-# search covers each file that git lists, so the project layer and README.md are
-# in it, and it skips a binary file. It exits 0 when there is no hit, and 1 for
-# a usage error, a pattern that Perl rejects or a failed search. The rule that
-# asks for it is check 6 of the definition of done of the developer, in
-# docs/80-development/50-process-feedback.md, section 4.1.
+# For each hit it prints "<file>:<line>". It exits 0 when there is no hit, and 1
+# for a usage error, a pattern that Perl rejects or a failed search. The rules
+# of the search are in docs/80-development/10-static-analysis.md, section 14.
 set -eu
 
 fail() {

@@ -1,16 +1,16 @@
 # agent-team configuration generator: design
 
 > **Status:** Partly implemented (S1, S3).
-> Built: everything in this page except the items below, including the
-> parts of S3 that it holds: the [messages between members](35-member-messages.md).
+> Built: everything in this page except the item below, including the
+> parts of S3 that it holds: the [messages between members](35-member-messages.md),
+> and the `task-templates/` folder of a library (section 7.1), the
+> variable `{{team.task_templates_dir}}` (section 8), the `task-templates` of
+> the session folder and the `task_templates` of the manifest (sections 9 and
+> 9.4) and the command `agent-team task check` (section 10.1)
+> ([ADR 0037](90-decisions/0037-task-file-templates.md)).
 > Not yet: the time measurements of section 11. The test times the session
 > writing with the libraries already open. No test times a cold fetch of a
-> library or a source. Also not yet: the `task-templates/` folder of a library
-> (section 7.1), the variable `{{team.task_templates_dir}}` (section 8), the
-> `task-templates` of the session folder and the `task_templates` of the manifest
-> (sections 9 and 9.4) and
-> the command `agent-team task check` (section 10.1)
-> ([ADR 0037](90-decisions/0037-task-file-templates.md)).
+> library or a source.
 
 Date: 2026-12-09. Approved.
 Research: [herdr baseline](10-research/10-herdr-baseline.md).
