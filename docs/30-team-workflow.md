@@ -457,7 +457,9 @@ another form, and the later brief of two with one number, as `bad-value`
 back has the next `VERDICT NUMBER`. The check of the whole folder still reports
 the earlier verdict file, because that file does not change. When an earlier
 brief of the member cannot be read, its number is not known, and the brief
-that is checked gets a `file-name` problem.
+that is checked gets a `file-name` problem. A run that names only an output
+file reads its brief, but does not report the problems of that brief: the
+check of the brief reports them. A symbolic link is not a brief.
 
 The `DONE WHEN` of an output file has one item for each condition ID of the
 brief that it answers, in the form `- D<n>: met: <evidence>` or
