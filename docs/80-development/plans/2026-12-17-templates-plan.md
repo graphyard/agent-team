@@ -89,6 +89,7 @@ Requirements: [R9 to R12 and R32](2026-12-13-orchestration-requirements.md).
 | T-55 | Two briefs of one member with one `VERDICT NUMBER`: `task check` reports the later one as `bad-value`, and the message names the other | A12 |
 | T-56 | A wrong form of `VERDICT NUMBER` is `bad-value`, and the test of the hint for an older round is completed; the four weak hints go to the backlog | A12 |
 | T-57 | The core lead needs `agent-team` on its `PATH`, in a version that has `task check`; README and the design name it, and the lead does not report a check that the command did not do as passed | A14 |
+| T-58 | The sentence of check 1 about an answer or a ruling with more than one reading stays in the core: an exception of the owner to the two-run rule of 50 section 8.2. It changes decision G3-4 for the trial `L-20261216-e03781` | A15 |
 | T-6 | Templates for `status.md` and `log.md`; a lead rule to keep `status.md` current. The deny rules stay in S2c2 | A7, A14 |
 | T-7 | The test for a long phrase shared by two fragments is not in this task | Out of scope; A21 |
 | T-8 | Mechanical checks become commands: commit message check, same-kind search, done-table check | A12 (done table), A18, A19 |
