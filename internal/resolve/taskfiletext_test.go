@@ -59,6 +59,8 @@ func TestLeadPromptTemplates(t *testing.T) {
 		"Rewrite `status.md` after each hand-off.",
 		"Copy each ruling of a report into `log.md`.",
 		"Name the file that you hand over:",
+		"When `agent-team` is missing, or does not know `task check`,",
+		"tell the user, and do not report the check as passed.",
 		"`" + templatesDir + "change-brief.md` for a member that changes files",
 	} {
 		if got := strings.Count(prompt, s); got != 1 {
