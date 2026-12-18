@@ -17,7 +17,7 @@ func TestCheckQuotedOutputHints(t *testing.T) {
 	t.Parallel()
 	g, rp := goodFolder(t), output(t, tReport)
 	evidence := func(v string) string { return rp.with(t, "EVIDENCE", v).text("Report") }
-	const fence = "a fenced block"
+	const fence, hint = "a fenced block", "heading line"
 	cut := "is read as a heading line, so the field"
 	fenced := g.dev(brief(t, tChangeBrief, memberDev).with(t, fDoneWhen, validItems+"\n```\nout\n```"))
 	older := "# Report\n\n" + roundSection("Round 1", rp) + roundSection("Round 2", rp.without(t, "FILE"))
@@ -49,17 +49,24 @@ func TestCheckQuotedOutputHints(t *testing.T) {
 		{
 			"a missing field with no heading line", g.report(rp.without(t, "FILE")),
 			nil,
-			[]string{"heading line"},
+			[]string{hint},
+			one(fileReportDev, kMissing),
+		},
+		{
+			"a missing field in a file with a later section",
+			g.with(fileReportDev, rp.without(t, "FILE").text("Report")+"\n## Rulings\n\nnone\n"),
+			nil,
+			[]string{hint},
 			one(fileReportDev, kMissing),
 		},
 		{
 			"a field that only an older round has", g.with(fileReportDev, older),
 			nil,
-			[]string{"heading line"},
+			[]string{hint},
 			one(fileReportDev, kMissing),
 		},
 	}
-	compared := testutil.CountCases(t, 5)
+	compared := testutil.CountCases(t, 6)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
