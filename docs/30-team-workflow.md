@@ -448,8 +448,10 @@ the section.
 **The brief of an output file.** A report and a review answer the newest brief
 of the member. A verdict file `verdict-<n>-<member>.md` answers the brief of the
 member whose `VERDICT NUMBER` is `<n>`, so a later verdict brief does not change
-the check of an earlier verdict. When two briefs have that number, the newest one
-counts.
+the check of an earlier verdict. A `VERDICT NUMBER` is a number from 1 with no
+leading zero, and each brief of a member has its own: `task check` reports
+another form, and the later brief of two with one number, as `bad-value`
+(T-55).
 
 The `DONE WHEN` of an output file has one item for each condition ID of the
 brief that it answers, in the form `- D<n>: met: <evidence>` or

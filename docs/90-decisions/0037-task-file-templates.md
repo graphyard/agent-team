@@ -20,7 +20,7 @@ Each of these ADRs names this ADR in its status line and in the
 ## Decision
 
 The owner decided (decisions T-1 to T-8 and S10 of the templates task, and the
-answers T-9 to T-54 of 2026-12-17) that the core library gets templates for the
+answers T-9 to T-57 of 2026-12-17) that the core library gets templates for the
 task files of the team workflow, and a command that checks them. The design is in the
 [team workflow](../30-team-workflow.md#51-the-task-file-templates) and in the
 [configuration generator design](../20-config-generator.md).
@@ -162,6 +162,10 @@ task files of the team workflow, and a command that checks them. The design is i
   problems that quoted output causes say so. The lead names the file that it
   checks before it hands it over, and uses the change brief for each member that
   changes files.
+- **A verdict brief has its own number (T-55, T-56).** `VERDICT NUMBER` is a
+  number from 1 with no leading zero, and no two briefs of a member have the
+  same one. `task check` reports another form, and the later brief of two with
+  one number, as `bad-value`.
 - **The lead has a rule for each `VERDICT` value.** The core lead says what it
   does next for each value of a report, a review and a verdict (T-30). The
   orchestrator uses the same rule.

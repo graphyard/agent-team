@@ -51,6 +51,7 @@ var (
 	ofMember   = regexp.MustCompile(`^(report|review)-(` + memberForm + `)\.md$`)
 	verdictRe  = regexp.MustCompile(`^verdict-(` + numberForm + `)-(` + memberForm + `)\.md$`)
 	roundTail  = regexp.MustCompile(`-fix-\d+$`)
+	numberRe   = regexp.MustCompile(`^` + numberForm + `$`)
 	scanRe     = regexp.MustCompile(`^(brief|report|review|verdict).*\.md$`)
 )
 
@@ -123,6 +124,13 @@ func numbered(f taskFile, n string) (taskFile, bool) {
 	}
 	f.round = v
 	return f, true
+}
+
+// isNumber reports whether s is a number that a task file name can hold: from
+// 1, with no leading zero, and fits an int.
+func isNumber(s string) bool {
+	_, fits := numbered(taskFile{}, s)
+	return fits && numberRe.MatchString(s)
 }
 
 // scansByDefault reports whether the default scan reads name: task-brief.md,

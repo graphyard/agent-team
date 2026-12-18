@@ -49,9 +49,9 @@ func verdictFolders(t *testing.T) []verdictFolder {
 			0, "of " + fileBriefAdv,
 		},
 		{
-			"the newest of two briefs with one number", two.with(fileBriefAdvFix,
+			"a verdict file with two briefs of its number", two.with(fileBriefAdvFix,
 				second.with(t, "VERDICT NUMBER", "1").text("Brief")),
-			one(fileVerdictAdv, kDoneWhen),
+			[]string{fileBriefAdvFix + ": bad-value", fileVerdictAdv + ": done-when"},
 			0, "of " + fileBriefAdvFix,
 		},
 		{
@@ -93,6 +93,47 @@ func TestCheckVerdictBriefs(t *testing.T) {
 			}
 			if c.msg != "" && !strings.Contains(messages(r), c.msg) {
 				t.Errorf("problems and notes %q lack %q", messages(r), c.msg)
+			}
+		})
+	}
+}
+
+// TestCheckVerdictNumber checks the VERDICT NUMBER of a brief: a number from 1
+// with no leading zero, which no earlier brief of the same member has.
+func TestCheckVerdictNumber(t *testing.T) {
+	t.Parallel()
+	g := goodFolder(t).without(fileVerdictAdv)
+	first := brief(t, tVerdictBrief, memberAdversary)
+	numbered := func(n string) files {
+		return g.with(fileBriefAdv, first.with(t, "VERDICT NUMBER", n).text("Brief"))
+	}
+	bad := one(fileBriefAdv, kBadValue)
+	const form = "not a number from 1 with no leading zero"
+	second := verdictRound(t, fileBriefAdv, "1").text("Brief")
+	other := brief(t, tVerdictBrief, "judge").text("Brief")
+	cases := []verdictFolder{
+		{"a leading zero", numbered("01"), bad, 0, form},
+		{"a word", numbered("one"), bad, 0, form},
+		{"a full stop", numbered("1."), bad, 0, form},
+		{"a note after the number", numbered("1 (second try)"), bad, 0, form},
+		{"zero", numbered("0"), bad, 0, form},
+		{"a negative number", numbered("-1"), bad, 0, form},
+		{"a number that does not fit", numbered("99999999999999999999"), bad, 0, form},
+		{
+			"two briefs with one number", g.with(fileBriefAdvFix, second),
+			one(fileBriefAdvFix, kBadValue), 0, "which " + fileBriefAdv + " has too",
+		},
+		{"two members with one number", g.with("brief-judge.md", other), nil, 0, ""},
+	}
+	compared := testutil.CountCases(t, 9)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			r := run(t, c.in)
+			wantKinds(t, r, c.want...)
+			if !strings.Contains(messages(r), c.msg) {
+				t.Errorf("problems %q lack %q", messages(r), c.msg)
 			}
 		})
 	}
