@@ -5,8 +5,9 @@
 #
 # It checks each commit in <base>..HEAD of the git repository in the current
 # folder, and exits 1 for a message that it refuses, for a merge commit, for a
-# base that is not a commit and when there is no commit to check. The refusals
-# are in docs/80-development/10-static-analysis.md, section 14.
+# base that is not a commit, when there is no commit to check and when it cannot
+# read or search a message. The refusals are in
+# docs/80-development/10-static-analysis.md, section 14.
 set -eu
 
 fail() {
@@ -44,17 +45,24 @@ checked=0
 flag() {
 	reason=$1
 	shift
-	if hits=$(printf '%s\n' "$message" | grep "$@"); then
+	status=0
+	hits=$(printf '%s\n' "$message" | grep "$@") || status=$?
+	case $status in
+	0)
 		problems=$((problems + 1))
 		printf 'check-messages: %s: %s: %s\n' "$short" "$reason" \
 			"$(printf '%s\n' "$hits" | head -n 1 | cut -c1-120)" >&2
-	fi
+		;;
+	1) ;;
+	*) fail "grep failed on the message of $short" ;;
+	esac
 }
 
 for commit in $commits; do
 	checked=$((checked + 1))
 	short=$(git rev-parse --short "$commit")
-	message=$(git log -1 --format=%B "$commit" | tr '\r' '\n')
+	message=$(git log -1 --format=%B "$commit") || fail "cannot read the message of $short"
+	message=$(printf '%s\n' "$message" | tr '\r' '\n')
 	flag "an attribution line" -i -E -e '^[[:space:]]*co-authored-by:'
 	flag 'a "Generated with" line' -i -e 'generated with'
 	flag "a process word" -i -E -e '(^|[^[:alnum:]])(wave|round|slice|phase|batch|stage)[ -]?[0-9]+([^[:alnum:]]|$)'
