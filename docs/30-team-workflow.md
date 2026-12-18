@@ -373,7 +373,8 @@ After the header, each brief template has the fields of its kind:
   and `LIMITS`. `DEPENDENTS` is required. A value that is only one of the words
   `none`, `n/a`, `na`, `-`, `nothing` or `no` is refused. The comparison ignores
   the case of letters, the blanks around the value and a final full stop, and
-  the mark of a value that is one list item (`- none`). The
+  the mark of a value that is one list item (`- none`). So
+  an item `- none` next to a real item, or two such items, passes (T-65). The
   value may use such a word only in the form `<word>: <reason>`, for example
   `none: no name is added`. The reason is not empty and is not one of the words
   itself. Another field needs only text that is not empty and is not the
@@ -764,8 +765,8 @@ provider-neutral.
   requests, the lead opens one only when the user asks.
 
 The fragment `fragments/red-run.md` is the one home of the red run rule (owner
-decisions T-13, T-19, T-23, T-35, T-52, which amends T-29, and T-62, which
-extends T-19). Step 1 of the
+decisions T-13, T-19, T-23, T-35, T-52, which amends T-29, T-62, which extends
+T-19, and T-64, which replaces words of T-23). Step 1 of the
 coding workflow and the review rubric both include it, so that the developer
 does the red run and the reviewers rank by the same text. The rule has these
 cases:
