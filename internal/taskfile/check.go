@@ -357,28 +357,62 @@ func findGap(numbers []int) gap {
 	return g
 }
 
-// checkOutput checks a report, a review or a verdict against the template of its
-// kind and against the newest brief of the same member.
-func (f *folder) checkOutput(s *sink, tf taskFile, data []byte) {
+// outputBrief is the brief that an output file answers.
+type outputBrief struct {
+	name string
+	data []byte
+}
+
+// briefOf returns the brief that the output file tf answers: for a report and a
+// review the newest brief of the member, and for a verdict file the newest one
+// whose VERDICT NUMBER is the number of the file. When there is none, it adds
+// the problem or the note to s and returns false.
+func (f *folder) briefOf(s *sink, tf taskFile) (outputBrief, bool) {
 	briefs := f.briefs[tf.member]
 	if len(briefs) == 0 {
 		s.addf(NoBrief, "has no brief of the member %s: write brief-%[1]s.md first", tf.member)
+		return outputBrief{}, false
+	}
+	untemplated := false
+	for _, name := range slices.Backward(briefs) {
+		data, err := f.read(name)
+		if err != nil {
+			s.addf(FileName, "cannot read its brief: %v", err)
+			return outputBrief{}, false
+		}
+		if tf.kind != kindVerdict {
+			return outputBrief{name, data}, true
+		}
+		if n, ok := firstValue(data, fieldVerdictNumber); ok && n == strconv.Itoa(tf.round) {
+			return outputBrief{name, data}, true
+		}
+		_, templated := firstValue(data, fieldTemplate)
+		untemplated = untemplated || !templated
+	}
+	if untemplated {
+		s.notef("no brief of %s has %s %d, and a brief of the member has no %s field: not checked against a template",
+			tf.member, fieldVerdictNumber, tf.round, fieldTemplate)
+	} else {
+		s.addf(NoBrief, "no brief of %s has %s %d: write the verdict brief with that number first",
+			tf.member, fieldVerdictNumber, tf.round)
+	}
+	return outputBrief{}, false
+}
+
+// checkOutput checks a report, a review or a verdict against the template of its
+// kind and against the brief that it answers.
+func (f *folder) checkOutput(s *sink, tf taskFile, data []byte) {
+	brief, ok := f.briefOf(s, tf)
+	if !ok {
 		return
 	}
-	brief := briefs[len(briefs)-1]
-	briefData, err := f.read(brief)
-	if err != nil {
-		s.addf(FileName, "cannot read its brief: %v", err)
-		return
-	}
-	if _, ok := firstValue(briefData, fieldTemplate); !ok {
-		s.notef("the newest brief of %s, %s, has no %s field: not checked against a template",
-			tf.member, brief, fieldTemplate)
+	if _, ok := firstValue(brief.data, fieldTemplate); !ok {
+		s.notef("its brief, %s, has no %s field: not checked against a template", brief.name, fieldTemplate)
 		return
 	}
 	values := s.header(data, f.headers[outputTemplate(tf.kind)])
 	checkVerdictValues(s, tf, data, values)
-	checkOutputDoneWhen(s, tf, values, brief, briefData)
+	checkOutputDoneWhen(s, tf, values, brief)
 	checkOpenFit(s, tf, values)
 }
 
@@ -419,24 +453,24 @@ func checkVerdictValues(s *sink, tf taskFile, data []byte, values map[string]str
 }
 
 // checkOutputDoneWhen compares the DONE WHEN of an output file with the
-// conditions of the newest brief of the member.
-func checkOutputDoneWhen(s *sink, tf taskFile, values map[string]string, brief string, briefData []byte) {
+// conditions of the brief that it answers.
+func checkOutputDoneWhen(s *sink, tf taskFile, values map[string]string, brief outputBrief) {
 	v, ok := values[fieldDoneWhen]
 	if !ok {
 		return
 	}
-	want, _ := firstValue(briefData, fieldDoneWhen)
+	want, _ := firstValue(brief.data, fieldDoneWhen)
 	wantIDs := briefItems(want, nil).ids
 	got := outputItems(v)
 	bad := got.bad
 	for _, id := range wantIDs {
 		if !slices.Contains(got.ids, id) {
-			bad = append(bad, fmt.Sprintf("lacks %s of %s", id, brief))
+			bad = append(bad, fmt.Sprintf("lacks %s of %s", id, brief.name))
 		}
 	}
 	for _, id := range got.ids {
 		if !slices.Contains(wantIDs, id) {
-			bad = append(bad, fmt.Sprintf("%s is not a condition of %s", id, brief))
+			bad = append(bad, fmt.Sprintf("%s is not a condition of %s", id, brief.name))
 		}
 	}
 	if values[fieldVerdict] == verdictDone && tf.kind == kindReport && len(got.unmet) > 0 {

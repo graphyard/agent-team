@@ -23,6 +23,8 @@ const (
 	fieldFindings   = "FINDINGS"
 	fieldCommit     = "COMMIT"
 	fieldOpen       = "OPEN"
+	// fieldVerdictNumber is a field of a verdict brief.
+	fieldVerdictNumber = "VERDICT NUMBER"
 )
 
 // Values that the checks compare.

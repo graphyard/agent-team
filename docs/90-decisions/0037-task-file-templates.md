@@ -84,8 +84,9 @@ task files of the team workflow, and a command that checks them. The design is i
   `needs-decision` or `failed`; for a review `approve`, `approve-with-nits`,
   `changes-requested` or `blocked`, with `FINDINGS` as counts of P0, P1 and P2;
   for a verdict `merge` or `no merge`. The `DONE WHEN` of a report gives `met`
-  or `not met` with evidence for each condition ID of the newest brief of the
-  member. `VERDICT: done` needs each condition met. The value of `VERDICT` must
+  or `not met` with evidence for each condition ID of the brief that the file
+  answers: the newest brief of the member, and for a verdict file the brief with
+  its `VERDICT NUMBER`. `VERDICT: done` needs each condition met. The value of `VERDICT` must
   fit the counts of `FINDINGS`: `approve` needs P0, P1 and P2 at 0;
   `approve-with-nits` and `merge` need P0 and P1 at 0; `changes-requested` needs
   P0 plus P1 of at least 1; `no merge` needs P0 plus P1 of at least 1, or a
@@ -110,7 +111,7 @@ task files of the team workflow, and a command that checks them. The design is i
   rule that a member writes each round as a new section has one home, the
   fragment `work-folder.md`, which each member reads.
 - **Older files are skipped with a note.** A brief with no `TEMPLATE` field, and
-  an output file of a member whose newest brief has none, get no template check.
+  an output file whose brief has none, get no template check.
   `task check` checks their names and rounds, prints a note line, and counts them
   as checked. `task-brief.md` is always checked (T-24, T-26). The round checks
   stay, so an archived folder with a real gap in its round numbers fails; the
