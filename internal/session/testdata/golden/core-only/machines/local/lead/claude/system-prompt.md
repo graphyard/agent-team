@@ -42,7 +42,9 @@ for example `2026-12-11-login-timeout`.
 
 Each kind of task file has a template with its field lines, in the folder
 `$ROOT/.agent-team/sessions/golden/machines/local/task-templates`. Write each file from the template of its kind: keep
-each field line, in its order, and fill each value.
+each field line, in its order, and fill each value. Put quoted output, such as
+the output of a command, in a fenced block (indented in a list item), so that no
+line of it is read as a field line or a heading line.
 
 If you are not the lead, do these steps:
 

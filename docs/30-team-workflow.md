@@ -326,8 +326,10 @@ The value of a field is the rest of its line and the lines up to the next field
 line or the next heading line, whichever comes first, so the body of a file after
 its header is not part of the last field. A line of a value that starts with a
 capital word and a colon, such as `NOTE:`, is a field line, and `task check`
-reports it as an unknown field; an author writes such text in lower case or in a
-list item. Text in angle brackets, such as `<the goal>`, is a placeholder.
+reports it as an unknown field. An author puts quoted output in a fenced block
+(the member rule of `fragments/work-folder.md`, section 6), and the messages of
+the problems that quoted output causes say so. Text in angle brackets, such as
+`<the goal>`, is a placeholder.
 
 **The header of a file (T-36).** The header is the run of field lines at the top
 of the file. One heading line of level 1, the title, may come before it, and the

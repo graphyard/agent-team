@@ -10,6 +10,9 @@ import (
 	"strings"
 )
 
+// quotedHint ends the message of a problem that quoted output can cause.
+const quotedHint = "; put quoted output in a fenced block"
+
 // Names of the fields that the checks read.
 const (
 	fieldTemplate   = "TEMPLATE"
@@ -188,7 +191,8 @@ func (s *sink) header(data []byte, want []Field) map[string]string {
 		w, known := slots[f.Name]
 		switch {
 		case !known:
-			s.addf(UnknownField, "has the field %s, which the template does not have", f.Name)
+			s.addf(UnknownField, "has the field %s, which the template does not have: "+
+				"a line that starts with %q is read as a field line%s", f.Name, f.Name+":", quotedHint)
 		case seen[f.Name]:
 			s.addf(FieldOrder, "has the field %s more than once", f.Name)
 		case w.pos < furthest:
@@ -201,10 +205,33 @@ func (s *sink) header(data []byte, want []Field) map[string]string {
 	}
 	for _, w := range want {
 		if !seen[w.Name] {
-			s.addf(MissingField, "lacks the field %s", w.Name)
+			s.addf(MissingField, "lacks the field %s%s", w.Name, cutOff(data, got, w.Name))
 		}
 	}
 	return usable
+}
+
+// cutOff returns the hint for a missing field whose field line follows a
+// heading line that ended the newest round, whose fields are got. It returns ""
+// when there is no such line.
+func cutOff(data []byte, got []Field, name string) string {
+	if len(got) == 0 {
+		return ""
+	}
+	all := scan(data)
+	last := got[len(got)-1].Line
+	for _, f := range all.fields {
+		if f.Name != name {
+			continue
+		}
+		for _, h := range all.headings {
+			if h.line > last && h.line < f.Line {
+				return fmt.Sprintf(": line %d, %q, is read as a heading line, so the field at line %d "+
+					"is not part of the header%s", h.line, h.text, f.Line, quotedHint)
+			}
+		}
+	}
+	return ""
 }
 
 // value checks that the value of f is not empty and not the placeholder text of

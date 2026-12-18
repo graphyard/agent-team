@@ -113,7 +113,8 @@ func readItems(value string, parse func(item string) parsedItem) itemList {
 	var l itemList
 	lines := splitItems(value)
 	for _, line := range lines.stray {
-		l.bad = append(l.bad, fmt.Sprintf("%q is not an item that starts with %q", line, itemMark))
+		l.bad = append(l.bad, fmt.Sprintf("%q is not an item that starts with %q; "+
+			"indent each further line of an item, a fenced block too", line, itemMark))
 	}
 	for _, item := range lines.items {
 		p := parse(item)
