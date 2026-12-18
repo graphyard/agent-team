@@ -296,6 +296,8 @@ states the row.
 | `taskfile.Note` (`File`, `Message`) and `Note.String()` | | an empty note gives `": note: "` | | |
 | `taskfile.Result` (`Checked`, `Problems`, `Notes` as `[]Note`; a skipped file is in `Checked` and has one note, T-24) | | no file checked, no problem, no note | | |
 | `taskfile.HeaderFields(data []byte) []Field` | nil and empty data give nil | | not UTF-8 is read byte by byte, no panic | a repeated name gives two fields, in order |
+| `taskfile.HasRoundSuffix(name string) bool` (the rule of the member name check and of the task file names) | | the empty name gives false | | |
+| `taskfile.IsBriefTemplate(name string) bool` (the rule of `task check` and of the check of a new template) | | the empty name gives false | | |
 | `taskfile.Check(folder string, names []string, templates map[string][]byte) (*Result, error)` | nil `names` checks the default set; nil or empty `templates` returns `ErrNoTemplates` | an empty folder name is the current folder | an empty name in `names`, a name with `/` or a name of another kind returns a problem, not a panic | a repeated name is checked once; the result counts it once |
 | `taskfile.ErrNoFiles`, `taskfile.ErrNoTemplates` | | | | |
 | `resolve.TaskTemplate` (`Name`, `Library`, `Path`, `Version`, `Data`; `Version` is the version that the manifest records, as for a `Source`) | | empty template; safe for concurrent reads | | |

@@ -27,6 +27,12 @@ const (
 	itemSep = "; "
 )
 
+// IsBriefTemplate reports whether name is the name of a template of a brief of a
+// member: it ends in "-brief" and is not task-brief. Safe for concurrent use.
+func IsBriefTemplate(name string) bool {
+	return strings.HasSuffix(name, briefSuffix) && name != templateTaskBrief
+}
+
 // folder is a task folder that a check reads. It holds what the checks of one
 // file need to know about the other files.
 type folder struct {
@@ -244,7 +250,7 @@ func (f *folder) checkBrief(s *sink, tf taskFile, data []byte) {
 	}
 	f.templated = true
 	want, known := f.headers[name]
-	if !known || !strings.HasSuffix(name, briefSuffix) || name == templateTaskBrief {
+	if !known || !IsBriefTemplate(name) {
 		s.addf(UnknownTemplate, "%s is %q, which is not a brief template; the brief templates are %s",
 			fieldTemplate, name, strings.Join(f.briefTemplates(), listSep))
 		return
@@ -271,7 +277,7 @@ func (f *folder) checkBrief(s *sink, tf taskFile, data []byte) {
 func (f *folder) briefTemplates() []string {
 	var out []string
 	for name := range f.headers {
-		if strings.HasSuffix(name, briefSuffix) && name != templateTaskBrief {
+		if IsBriefTemplate(name) {
 			out = append(out, name)
 		}
 	}

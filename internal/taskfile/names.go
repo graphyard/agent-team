@@ -51,7 +51,6 @@ var (
 	ofMember   = regexp.MustCompile(`^(report|review)-(` + memberForm + `)\.md$`)
 	verdictRe  = regexp.MustCompile(`^verdict-(` + numberForm + `)-(` + memberForm + `)\.md$`)
 	roundTail  = regexp.MustCompile(`-fix-\d+$`)
-	claimsRe   = regexp.MustCompile(`^(task-brief|brief|report|review|verdict)`)
 	scanRe     = regexp.MustCompile(`^(brief|report|review|verdict).*\.md$`)
 )
 
@@ -81,10 +80,11 @@ func named(re *regexp.Regexp, s string) map[string]string {
 	return out
 }
 
-// memberOK reports whether name can be a member of a task file name: a member
-// name does not end in "-fix-" and digits, so each file name has one owner.
-func memberOK(name string) bool {
-	return !roundTail.MatchString(name)
+// HasRoundSuffix reports whether name ends as a round file does, in "-fix-" and
+// digits. No member of a team has such a name, so each task file name has one
+// owner. Safe for concurrent use.
+func HasRoundSuffix(name string) bool {
+	return roundTail.MatchString(name)
 }
 
 // parseFileName reads name by the forms of the work folder: task-brief.md,
@@ -95,20 +95,20 @@ func parseFileName(name string) (taskFile, bool) {
 	if name == taskBriefName {
 		return taskFile{kind: kindTaskBrief}, true
 	}
-	if g := groups(roundBrief, name); len(g) > 1 && memberOK(g[0]) {
+	if g := groups(roundBrief, name); len(g) > 1 && !HasRoundSuffix(g[0]) {
 		return numbered(taskFile{kind: kindBrief, member: g[0]}, g[1])
 	}
-	if g := groups(firstBrief, name); len(g) > 0 && memberOK(g[0]) {
+	if g := groups(firstBrief, name); len(g) > 0 && !HasRoundSuffix(g[0]) {
 		return taskFile{kind: kindBrief, member: g[0]}, true
 	}
-	if g := groups(ofMember, name); len(g) > 1 && memberOK(g[1]) {
+	if g := groups(ofMember, name); len(g) > 1 && !HasRoundSuffix(g[1]) {
 		kind := kindReport
 		if g[0] == templateReview {
 			kind = kindReview
 		}
 		return taskFile{kind: kind, member: g[1]}, true
 	}
-	if g := groups(verdictRe, name); len(g) > 1 && memberOK(g[1]) {
+	if g := groups(verdictRe, name); len(g) > 1 && !HasRoundSuffix(g[1]) {
 		return numbered(taskFile{kind: kindVerdict, member: g[1]}, g[0])
 	}
 	return taskFile{}, false
@@ -123,12 +123,6 @@ func numbered(f taskFile, n string) (taskFile, bool) {
 	}
 	f.round = v
 	return f, true
-}
-
-// claimsTaskFile reports whether name starts with the word of a task file, so
-// that it must follow one of the forms of the work folder.
-func claimsTaskFile(name string) bool {
-	return claimsRe.MatchString(name)
 }
 
 // scansByDefault reports whether the default scan reads name: task-brief.md,

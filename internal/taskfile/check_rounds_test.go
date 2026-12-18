@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/taskfile"
+	"github.com/graphyard/agent-team/internal/testutil"
 )
 
 // roundSection returns a round section of an output file: a level 2 heading and
@@ -50,13 +51,11 @@ func TestCheckOutputRounds(t *testing.T) {
 		{"the header wrong, a later round right", bad.text("Report") + "\n" + roundSection("Round 2", ok), nil},
 		{"the header right, a later round wrong", top + "\n" + roundSection("Round 2", bad), wrong},
 	}
-	const wantCases = 12
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 12)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			wantKinds(t, run(t, good.with(fileReportDev, c.text)), c.want...)
 		})
 	}
@@ -107,13 +106,11 @@ func roundCases(t *testing.T) []roundCase {
 func TestCheckRounds(t *testing.T) {
 	t.Parallel()
 	cases := roundCases(t)
-	const wantCases = 14
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 14)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			r := run(t, c.in)
 			wantKinds(t, r, c.want...)
 			if c.msg == "" {
@@ -179,13 +176,11 @@ func TestCheckSkipsOlderFiles(t *testing.T) {
 			fileReviewRev: oldBrief, fileVerdictAdv: oldBrief, fileLog: "# Log\n", "status.md": "# Status\n",
 		}, nil, 6, 6},
 	}
-	const wantCases = 7
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 7)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			r := run(t, c.in)
 			wantKinds(t, r, c.want...)
 			if len(r.Notes) != c.notes || r.Checked != c.seen {

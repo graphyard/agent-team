@@ -306,7 +306,7 @@ func (w *writer) session(ctx context.Context, e *resolve.Env, team *resolve.Team
 func (w *writer) taskTemplates(machine string) ([]manifestTemplate, error) {
 	entries := make([]manifestTemplate, 0, len(w.templates))
 	for _, tt := range w.templates {
-		rel := filepath.Join("machines", machine, resolve.TaskTemplateFolder, tt.Name+".md")
+		rel := filepath.Join("machines", machine, resolve.TaskTemplateFolder, path.Base(tt.Path))
 		hash, err := w.file(rel, tt.Data, templatePerm)
 		if err != nil {
 			return nil, err

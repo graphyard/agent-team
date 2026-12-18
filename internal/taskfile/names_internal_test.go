@@ -84,9 +84,6 @@ func TestParseTaskFileName(t *testing.T) {
 			if ok != (c.class == classValid) || got != c.want {
 				t.Errorf("parseFileName(%q) = %+v, %v; want %+v, %v", c.name, got, ok, c.want, c.class == classValid)
 			}
-			if claims := claimsTaskFile(c.name); claims != (c.class != classOther) {
-				t.Errorf("claimsTaskFile(%q) = %v, want %v", c.name, claims, c.class != classOther)
-			}
 			if scan := scansByDefault(c.name); scan != c.scan {
 				t.Errorf("scansByDefault(%q) = %v, want %v", c.name, scan, c.scan)
 			}

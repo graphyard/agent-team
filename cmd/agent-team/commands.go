@@ -331,14 +331,14 @@ func (c *call) printCheck(res *taskfile.Result) error {
 		lines = append(lines, fmt.Sprintln(p))
 	}
 	summary := fmt.Sprintf("checked %d files, %d problems\n", res.Checked, len(res.Problems))
+	err := put(c.stderr, strings.Join(lines, ""))
+	if err != nil {
+		return err
+	}
 	if len(res.Problems) == 0 {
-		err := put(c.stderr, strings.Join(lines, ""))
-		if err != nil {
-			return err
-		}
 		return put(c.stdout, summary)
 	}
-	err := put(c.stderr, strings.Join(lines, "")+summary)
+	err = put(c.stderr, summary)
 	if err != nil {
 		return err
 	}

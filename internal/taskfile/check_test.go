@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/graphyard/agent-team/internal/testutil"
 )
 
 // oldBrief is a brief from before the templates: it has no TEMPLATE field.
@@ -95,10 +97,7 @@ func folderFixtures(t *testing.T) []fixture {
 func TestCheckFixtures(t *testing.T) {
 	t.Parallel()
 	cases := slices.Concat(briefFixtures(t), outputFixtures(t), folderFixtures(t))
-	const wantCases = 26
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 26)
 	seen := map[string]bool{}
 	for _, c := range cases {
 		for _, w := range c.want {
@@ -112,6 +111,7 @@ func TestCheckFixtures(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			r := run(t, c.in)
 			wantKinds(t, r, c.want...)
 			if c.want == nil && (r.Checked != len(c.in) || len(r.Notes) != 0) {
@@ -152,14 +152,12 @@ func TestCheckHeader(t *testing.T) {
 		{"a file of 0 bytes", "", missing(fileReportDev, wantFields)},
 		{"title and text only", "# Report\n\nNothing else.\n", missing(fileReportDev, wantFields)},
 	}
-	const wantCases = 12
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 12)
 	good := goodFolder(t)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			wantKinds(t, run(t, good.with(fileReportDev, c.text)), c.want...)
 		})
 	}

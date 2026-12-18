@@ -15,6 +15,7 @@ import (
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/project"
 	"github.com/graphyard/agent-team/internal/resolve"
+	"github.com/graphyard/agent-team/internal/testutil"
 	corelib "github.com/graphyard/agent-team/library"
 )
 
@@ -164,13 +165,11 @@ func TestTemplatesOverrideByName(t *testing.T) {
 		{tmplLog, "# Log\n\nOne line.\n"},
 		{tmplStatus, coreTemplateText(t, tmplStatus)},
 	}
-	const wantCases = 3
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 3)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			env := templateEnv(t, libFiles{tmplFolder + c.name + ".md": c.body}, nil, nil)
 			list, err := resolve.TaskTemplates(env)
 			if err != nil {
@@ -204,13 +203,11 @@ func TestTemplatesLookupOrder(t *testing.T) {
 		{"the second extension", nil, nil, with, libTwo},
 		{"only core", nil, libFiles{}, libFiles{}, libCore},
 	}
-	const wantCases = 4
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 4)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			list, err := resolve.TaskTemplates(templateEnv(t, c.project, c.one, c.two))
 			if err != nil {
 				t.Fatal(err)
@@ -231,13 +228,11 @@ func TestTaskTemplatesNil(t *testing.T) {
 		"no libraries": {Project: env.Project},
 		"no project":   {Libs: env.Libs},
 	}
-	const wantCases = 3
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 3)
 	for name, e := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			list, err := resolve.TaskTemplates(e)
 			if !errors.Is(err, resolve.ErrNilArgument) || list != nil {
 				t.Errorf("TaskTemplates = %v, %v; want nil and ErrNilArgument", list, err)
@@ -309,13 +304,11 @@ func TestTaskTemplateFieldsError(t *testing.T) {
 			"template status: project:task-templates/status.md lacks the field STAGE of core:task-templates/status.md",
 		},
 	}
-	const wantCases = 4
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 4)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			env := templateEnv(t, libFiles{tmplFolder + c.template + ".md": c.body}, nil, nil)
 			_, err := resolve.TaskTemplates(env)
 			var fe *resolve.TaskTemplateFieldsError
@@ -361,13 +354,11 @@ func TestTaskTemplateNameError(t *testing.T) {
 		{"no name", libFiles{tmplFolder + ".md": "x"}, ".md"},
 		{"digit first", libFiles{tmplFolder + "1notes.md": "x"}, "1notes.md"},
 	}
-	const wantCases = 6
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 6)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			// The bad file is in the second extension, which no template of
 			// the first one replaces.
 			env := templateEnv(t, nil, libFiles{tmplFolder + "good.md": "ok"}, c.files)
@@ -423,13 +414,11 @@ func TestTaskTemplateNewBriefHeader(t *testing.T) {
 		},
 		{"not a brief", "notes", "A note with no field.\n", ""},
 	}
-	const wantCases = 4
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 4)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			env := templateEnv(t, libFiles{tmplFolder + c.template + ".md": c.body}, nil, nil)
 			list, err := resolve.TaskTemplates(env)
 			if c.wantErr == "" {

@@ -13,6 +13,7 @@ import (
 
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/merge"
+	"github.com/graphyard/agent-team/internal/project"
 	"github.com/graphyard/agent-team/internal/schema"
 )
 
@@ -189,17 +190,24 @@ func joinPrompts(lower, upper string) string {
 	return lower + "\n\n" + upper
 }
 
+// lookupOrder returns the names of the libraries in the order of a lookup of a
+// name without a library: the project, the extension libraries in project.yaml
+// order, then core.
+func lookupOrder(p *project.Project) []string {
+	order := []string{projectLib}
+	for _, l := range p.Libraries {
+		order = append(order, l.Name)
+	}
+	return append(order, coreLib)
+}
+
 // capability finds the capability name. A qualified name is looked up in its
 // library. Otherwise the lookup order is the project, the extension
 // libraries in project.yaml order, then core; the first match wins.
 func (r *resolver) capability(name string) (string, *library.Library, error) {
 	order := []string{""}
 	if !strings.Contains(name, ":") {
-		ext := make([]string, len(r.env.Project.Libraries))
-		for i, l := range r.env.Project.Libraries {
-			ext[i] = l.Name
-		}
-		order = slices.Concat([]string{projectLib}, ext, []string{coreLib})
+		order = lookupOrder(r.env.Project)
 	}
 	for _, lib := range order {
 		if lib != "" {

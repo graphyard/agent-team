@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/graphyard/agent-team/internal/testutil"
 )
 
 // withBriefField returns the folder with a field of the developer brief changed.
@@ -128,13 +130,11 @@ func TestCheckTaskBrief(t *testing.T) {
 		{"a field with the placeholder", only(tb.with(t, "GOAL", placeholder)), one(fileTaskBrief, "unfilled-field")},
 		{"CONTEXT none", only(tb.with(t, "CONTEXT", noneValue)), nil},
 	}
-	const wantCases = 12
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 12)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			wantKinds(t, run(t, c.in), c.want...)
 		})
 	}
@@ -237,13 +237,11 @@ func noMergeCases() []verdictCase {
 func TestVerdictFit(t *testing.T) {
 	t.Parallel()
 	cases := slices.Concat(reviewCases(), noMergeCases())
-	const wantCases = 27
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 27)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			file := map[string]string{tReview: fileReviewRev, tVerdict: fileVerdictAdv}[c.tmpl]
 			out := output(t, c.tmpl).with(t, "VERDICT", c.verdict).with(t, "FINDINGS", c.findings)
 			r := run(t, goodFolder(t).with(file, out.text("Output")+c.body))
@@ -303,13 +301,11 @@ func TestDoneWhenTable(t *testing.T) {
 		{"not met with no reason", vFailed, noneValue, "- D1: met: x\n- D2: not met:", []string{kDoneWhen}},
 		{"no item", doneValue, noneValue, "-", []string{kDoneWhen}},
 	}
-	const wantCases = 12
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 12)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			rp := output(t, tReport).with(t, "VERDICT", c.verdict).with(t, "OPEN", c.open).with(t, fDoneWhen, c.items)
 			wantOf(t, run(t, goodFolder(t).report(rp)), fileReportDev, c.want...)
 		})
@@ -333,13 +329,11 @@ func TestCheckCommit(t *testing.T) {
 		{"an id in a sentence", "the commit " + h40 + " on the branch", true},
 		{"a short id", "abc123", false},
 	}
-	const wantCases = 7
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 7)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			r := run(t, goodFolder(t).review(output(t, tReview).with(t, fCommit, c.value)))
 			if c.fits {
 				wantOf(t, r, fileReviewRev)
@@ -364,13 +358,11 @@ func TestOpenFit(t *testing.T) {
 		{"failed, none", vFailed, noneValue, true},
 		{"needs-decision, a question", vNeeds, "Which?", true},
 	}
-	const wantCases = 5
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 5)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			rp := output(t, tReport).with(t, "VERDICT", c.verdict).with(t, "OPEN", c.open)
 			r := run(t, goodFolder(t).report(rp.with(t, fDoneWhen, unmetItems)))
 			if c.fits {

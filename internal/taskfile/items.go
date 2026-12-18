@@ -127,23 +127,26 @@ func readItems(value string, parse func(item string) parsedItem) itemList {
 	return l
 }
 
-// notInForm is the parsedItem of an item that does not match its form.
-func notInForm(item, form string) parsedItem {
-	return parsedItem{bad: fmt.Sprintf("%q is not in the form %s", item, form)}
+// matchItem reads item against re: it returns the groups and the parsed item.
+// The item has a problem when it is not in form, or when it has no text (noText
+// says what it lacks). An item that is not in the form has no ID and no groups.
+func matchItem(re *regexp.Regexp, item, form, prefix, noText string) (map[string]string, parsedItem) {
+	m := named(re, item)
+	if m == nil {
+		return nil, parsedItem{bad: fmt.Sprintf("%q is not in the form %s", item, form)}
+	}
+	p := parsedItem{prefix: prefix, number: m[groupN]}
+	if strings.TrimSpace(m[groupText]) == "" {
+		p.bad = prefix + p.number + noText
+	}
+	return m, p
 }
 
 // taskItems reads the DONE WHEN of a task brief: items "T<n>: <condition>".
 func taskItems(value string) itemList {
 	return readItems(value, func(item string) parsedItem {
-		m := named(taskItem, item)
-		switch {
-		case m == nil:
-			return notInForm(item, taskForm)
-		case strings.TrimSpace(m[groupText]) == "":
-			return parsedItem{prefix: prefixTask, number: m[groupN], bad: prefixTask + m[groupN] + " has no condition"}
-		default:
-			return parsedItem{prefix: prefixTask, number: m[groupN]}
-		}
+		_, p := matchItem(taskItem, item, taskForm, prefixTask, " has no condition")
+		return p
 	})
 }
 
@@ -152,16 +155,11 @@ func taskItems(value string) itemList {
 // ID of a serves clause is one of its keys.
 func briefItems(value string, taskIDs map[string]bool) itemList {
 	return readItems(value, func(item string) parsedItem {
-		m := named(briefItem, item)
-		id := prefixDone + m[groupN]
-		switch {
-		case m == nil:
-			return notInForm(item, briefForm)
-		case strings.TrimSpace(m[groupText]) == "":
-			return parsedItem{prefix: prefixDone, number: m[groupN], bad: id + " has no condition"}
-		default:
-			return parsedItem{prefix: prefixDone, number: m[groupN], bad: servesProblem(id, m[groupServes], taskIDs)}
+		m, p := matchItem(briefItem, item, briefForm, prefixDone, " has no condition")
+		if p.bad == "" {
+			p.bad = servesProblem(p.prefix+p.number, m[groupServes], taskIDs)
 		}
+		return p
 	})
 }
 
@@ -189,16 +187,9 @@ func servesProblem(id, serves string, taskIDs map[string]bool) string {
 // "D<n>: met: <evidence>" and "D<n>: not met: <reason>".
 func outputItems(value string) itemList {
 	return readItems(value, func(item string) parsedItem {
-		m := named(outputItem, item)
-		switch {
-		case m == nil:
-			return notInForm(item, outputForm)
-		case strings.TrimSpace(m[groupText]) == "":
-			id := prefixDone + m[groupN]
-			return parsedItem{prefix: prefixDone, number: m[groupN], bad: id + " has no evidence or reason"}
-		default:
-			return parsedItem{prefix: prefixDone, number: m[groupN], unmet: m[groupState] == statusNotMet}
-		}
+		m, p := matchItem(outputItem, item, outputForm, prefixDone, " has no evidence or reason")
+		p.unmet = p.bad == "" && m[groupState] == statusNotMet
+		return p
 	})
 }
 

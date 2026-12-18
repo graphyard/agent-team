@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/graphyard/agent-team/internal/testutil"
 )
 
 // Field names that the tests use.
@@ -68,13 +70,11 @@ func TestParseFields(t *testing.T) {
 			[]fieldNV{{fGoal, "g\n####### x"}, {fScope, "s"}},
 		},
 	}
-	const wantCases = 11
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 11)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			got := nv(ParseFields([]byte(c.in)))
 			if !slices.Equal(got, c.want) {
 				t.Errorf("ParseFields(%q) = %q, want %q", c.in, got, c.want)
@@ -166,13 +166,11 @@ func TestShape(t *testing.T) {
 		{"empty", "", noRound},
 		{"a fence is text", "## Round 1\n```\nVERDICT: a\n```\nVERDICT: b", "stray=Round 1"},
 	}
-	const wantCases = 15
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 15)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			if got := describe(scan([]byte(c.in)).shape()); got != c.want {
 				t.Errorf("shape of %q = %q, want %q", c.in, got, c.want)
 			}
@@ -199,13 +197,11 @@ func TestHeaderFields(t *testing.T) {
 		{"no field", "# T\ntext\n", nil},
 		{"a round section only", "# T\n## Round 1\nVERDICT: a\n", nil},
 	}
-	const wantCases = 6
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 6)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			var got []string
 			for _, f := range HeaderFields([]byte(c.in)) {
 				got = append(got, f.Name)
