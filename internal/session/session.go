@@ -145,6 +145,10 @@ func Build(ctx context.Context, e *resolve.Env, o Options) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	_, err = resolve.TaskTemplates(e)
+	if err != nil {
+		return "", err
+	}
 	err = project.WriteGitignore(e.Project)
 	if err != nil {
 		return "", err

@@ -302,6 +302,49 @@ func TestCLIValidate(t *testing.T) {
 	}
 }
 
+// TestCLITaskTemplatesChecked checks A2 and A29: validate and build load the
+// task file templates in effect, so a template that lacks a core field, a
+// new brief template with no header and a bad file name fail both commands.
+func TestCLITaskTemplatesChecked(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, file, body, want string
+	}{
+		{
+			"lacks a core field", "report.md", "# Report\n\nVERDICT: done\n",
+			"lacks the field SUMMARY of core:task-templates/report.md",
+		},
+		{
+			"new brief with no header", "release-brief.md", "# Release\n\nRELEASE: x\n",
+			"template release-brief: project:task-templates/release-brief.md lacks the field TEMPLATE " +
+				"of core:task-templates/change-brief.md",
+		},
+		{"bad file name", "Notes.md", "x\n", "project:task-templates/Notes.md"},
+	}
+	const wantCases = 3
+	if len(tests) != wantCases {
+		t.Fatalf("%d cases, want %d", len(tests), wantCases)
+	}
+	for _, tt := range tests {
+		for _, command := range []string{nameValidate, nameBuild} {
+			t.Run(tt.name+" "+command, func(t *testing.T) {
+				t.Parallel()
+				f := newFixture(t, "v1")
+				f.mustOK(t, nameLock)
+				write(t, filepath.Join(f.root, project.DirName, "task-templates", tt.file), tt.body)
+				r := f.exec(command)
+				if r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, tt.want) {
+					t.Fatalf("%s: %+v, want exit 1, no stdout and stderr with %q", command, r, tt.want)
+				}
+				_, err := os.Stat(filepath.Join(f.root, project.DirName, "sessions"))
+				if command == nameBuild && !errors.Is(err, fs.ErrNotExist) {
+					t.Errorf("build made the sessions folder: %v", err)
+				}
+			})
+		}
+	}
+}
+
 func TestCLIExplain(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, "v1")
