@@ -475,11 +475,54 @@ func danglingLink(t *testing.T, dir string) string {
 	return "0.md"
 }
 
+// unsearchableFolder adds a tracked file in a folder and takes the right to
+// search the folder from its owner.
+func unsearchableFolder(t *testing.T, dir string) string {
+	t.Helper()
+
+	if os.Geteuid() == 0 {
+		t.Skip("root searches a folder of mode 0")
+	}
+
+	name := addInFolder(t, dir)
+	folder := filepath.Join(dir, "0dir")
+
+	err := os.Chmod(folder, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Give the right back, so that the folder can be removed.
+	t.Cleanup(func() {
+		err := os.Chmod(folder, 0o700) //nolint:gosec // a folder needs the x bit
+		if err != nil {
+			t.Error(err)
+		}
+	})
+
+	return name
+}
+
+// addInFolder adds the tracked file 0dir/c.md, which git lists first, and returns its name.
+func addInFolder(t *testing.T, dir string) string {
+	t.Helper()
+
+	err := os.Mkdir(filepath.Join(dir, "0dir"), 0o700)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	writeFile(t, filepath.Join(dir, "0dir", "c.md"), "same kind\n", 0o600)
+	git(t, dir, "add", "0dir")
+
+	return "0dir/c.md"
+}
+
 // TestSameKindScriptErrors checks the failures of the script: no pattern, two
 // patterns, an empty pattern, a pattern that Perl rejects and a tracked file
-// that cannot be opened (no right to read it, or a link to a missing file) exit
-// 1 with a message on stderr. A tracked file that is deleted in the working
-// tree is no failure.
+// that cannot be opened (no right to read it or to search its folder, or a link
+// to a missing file) exit 1 with a message on stderr. A tracked file that is
+// deleted in the working tree, also with its folder, is no failure.
 func TestSameKindScriptErrors(t *testing.T) {
 	t.Parallel()
 
@@ -497,7 +540,7 @@ func TestSameKindScriptErrors(t *testing.T) {
 		{"empty pattern", []string{""}, wantUsage},
 		{"a pattern that perl rejects", []string{"("}, "same-kind: perl rejects the pattern"},
 	}
-	compared := countCases(t, 7)
+	compared := countCases(t, 8)
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -515,6 +558,7 @@ func TestSameKindScriptErrors(t *testing.T) {
 	}{
 		{"a tracked file that cannot be read", unreadableFile},
 		{"a tracked link to a missing file", danglingLink},
+		{"a tracked file in a folder that cannot be searched", unsearchableFolder},
 	}
 	for _, c := range broken {
 		t.Run(c.name, func(t *testing.T) {
@@ -538,11 +582,17 @@ func TestSameKindScriptErrors(t *testing.T) {
 		defer compared()
 
 		dir := twoFileRepo(t)
+		addInFolder(t, dir)
 
-		err := os.Remove(filepath.Join(dir, "a.md"))
-		if err != nil {
-			t.Fatal(err)
+		// a.md is removed, and a file takes the place of the folder of 0dir/c.md.
+		for _, name := range []string{"a.md", filepath.Join("0dir", "c.md"), "0dir"} {
+			err := os.Remove(filepath.Join(dir, name))
+			if err != nil {
+				t.Fatal(err)
+			}
 		}
+
+		writeFile(t, filepath.Join(dir, "0dir"), "x\n", 0o600)
 
 		r := runScript(t, dir, sameKindScript, "same")
 		if r.code != 0 || r.stdout != "b.md:1\n" || r.stderr != "" {
