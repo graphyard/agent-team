@@ -251,6 +251,23 @@ owner can change one; the cost if wrong is the last part of each.
   this name as an example. Why: it says what the file does wrong. Cost if wrong:
   a rename of one constant, its `String()` text and the rows of the docs.
 
+- **Ruling R-17 (lead): the `/dev/null` argument of `same-kind.sh` stays.** Why:
+  where `xargs` gives the command no standard input, the argument still ends the
+  switches of Perl, so that a name such as `--version` is read as a file
+  (`TestSameKindScriptNames`). Cost if wrong: one argument too many.
+- **Ruling R-18 (lead): an item such as `- T1:`, with no condition, gives its
+  ID.** Why: the ID is there, so the one right message is that `T1` has no
+  condition, and the run fails. Cost if wrong: a brief that serves `T1` gets no
+  unknown ID until the condition is written.
+- **Ruling R-19 (lead): a tracked link to a missing file fails `same-kind.sh`.**
+  Why: a search that did not read a tracked file must not look complete. Cost if
+  wrong: a repository with such a link cannot use the search until it is removed.
+- **Ruling R-20 (lead): `task check` of a report does not report the bad items of
+  its brief, and reads an older brief when the newest round file is a link.**
+  Why: the check of the brief, which the lead runs before the hand-off, reports
+  the item, and a link is not a file of the folder (R-13). Cost if wrong: a
+  report passes although its brief has a problem.
+
 ## 5. Corner cases
 
 Each has a test in the code round. The first column has the case of the brief of
@@ -284,7 +301,7 @@ the lead (edge cases 1 to 8) or a case that the design implies.
 | C23 | A prompt that names `{{team.task_templates_dir}}/<name>.md` of a template that the core lacks | the test fails for the core prompts | `TestPromptTemplateNamesExist` (counts the names) |
 | C24 | `explain` and `validate` of a team: the variable shows the placeholder, `build` fills it | | `TestExplainTaskTemplatesDirPlaceholder` |
 | C25 | The commit message check: zero commits (the base is the tip), a merge commit, a base that is not a ref, a repository that is not this one, each attribution form in a different case, each of the six words with a number, an owner decision ID, a step of a document, a lesson ID, a message with a CR, a very long message | exit 1 for the first three, each attribution form, each word and the owner decision ID; exit 0 for a step and a lesson ID; the script works in any git repository | `TestCheckMessagesScript` |
-| C26 | The same-kind search: no pattern, a pattern that Perl rejects, a hit that spans two lines, a binary file, no hit, a tracked file with no read right, in a folder with no search right, a tracked link to a missing file, a tracked file that is deleted (also with its folder), no tracked file with text on the standard input | usage error; error; the line of the first word; skipped; exit 0 and no output; error; error; error; skipped; no output | `TestSameKindScript`, `TestSameKindScriptErrors` |
+| C26 | The same-kind search: no pattern, a pattern that Perl rejects, a hit that spans two lines, a binary file, no hit, a tracked file with no read right, in a folder with no search right, a tracked link to a missing file, a tracked file that is deleted (also with its folder), no tracked file with text on the standard input, a name that ends or starts with `\|`, starts with `>`, `<` or a blank, ends with a blank, is `-` or `--version`, or holds a newline | usage error; error; the line of the first word; skipped; exit 0 and no output; error; error; error; skipped; no output; each name is searched as it is, and none runs a command or writes a file | `TestSameKindScript`, `TestSameKindScriptErrors`, `TestSameKindScriptNames` (counts 9) |
 | C27 | The hand-off text of a generated prompt, and a team with a member on `verdict` files | the generated text says "report, review or verdict" where a member can write a verdict | `TestGeneratedTextIsGeneral`, `TestHandoffs` |
 | C28 | `DEPENDENTS` of each word `none`, `n/a`, `na`, `-`, `nothing`, `no` alone (6); `NONE`, `None.` and `n/a` with blanks around it (3); each of the six words followed by a colon and no reason (6); `none: none` (1); `- none`, `* none`, `12. None.`, `- -`, `- none:`, `- none: none`, and `none:` with `- none` on the next line (7); then `none: no name is added`, `- none: no name is added`, `no callers in the repo`, `nonexistent` and `nap` (5); and, for T-65, a `- none` item before a real item, one after a real item, and `- none` two times (3) | the first 23 give `empty-field` (counted: 23 refused); the last 8 pass (counted: 8 pass) | `TestCheckDependents` |
 | C29 | A task folder with `task-brief.md` only; with a brief that has a `TEMPLATE` field and no `task-brief.md`; with a brief that has no `TEMPLATE` field and no `task-brief.md`; with `task-brief.md` that lacks `STOP AT`, has a `T0`, `T01` or `T1` twice, or a `TASK ID` that is not the folder name | `ErrNoFiles` is not raised for the first; `no-task-brief` for the second; no `no-task-brief` for the third (its brief is skipped with a note, T-24); `missing-field`; `done-when` (3 cases); `bad-value` | `TestCheckTaskBrief`, `TestCheckTaskBriefStates` |
@@ -348,13 +365,10 @@ updates, and the place of each update (this round, or the code round).
 
 ### 7.1 Searches (joined lines)
 
-Command, with the pattern in `P`:
-
-```text
-P='<pattern>' perl -0777 -ne 'BEGIN{$r=qr/$ENV{P}/i} while(/$r/g){$l=1+(substr($_,0,$-[0])=~tr/\n//);print "$ARGV:$l\n"}' $(git ls-files)
-```
-
-The result is in section 10, with the counts before this commit and after it.
+The search is the joined-line search over all tracked files,
+`sh scripts/same-kind.sh '<pattern>'`; it ran as a Perl command before the script
+existed. The result is in section 10, with the counts before this commit and
+after it.
 
 ### 7.2 Places that change
 
@@ -788,14 +802,12 @@ is: a link, a pointer, another sense, or a record. A reviewer runs each pattern.
 Each fix round keeps the table current: it adds a row for each new rule, moves the
 lines of a home that moved, and lists each new hit.
 
-The search, with the pattern in `P` (in the table, `\|` stands for `|`):
-
-```text
-P='<pattern>' perl -0777 -ne 'BEGIN{$r=qr/$ENV{P}/i} while(/$r/g){$l=1+(substr($_,0,$-[0])=~tr/\n//);print "$ARGV:$l\n"}' docs/20-config-generator.md docs/30-team-workflow.md docs/40-orchestrator.md docs/80-development/50-process-feedback.md $(git ls-files library .agent-team/personas .agent-team/fragments)
-```
-
-The search covers the design pages, the core library and the project layer. This
-plan, ADR 0037, the dated plans, the backlog and the lessons are records of a
+The search is `sh scripts/same-kind.sh '<pattern>'` (in the table, `\|` stands
+for `|`). Keep its hits in `docs/20-config-generator.md`,
+`docs/30-team-workflow.md`, `docs/40-orchestrator.md`,
+`docs/80-development/50-process-feedback.md`, `library/`, `.agent-team/personas/`
+and `.agent-team/fragments/`: the design pages, the core library and the project
+layer. This plan, ADR 0037, the dated plans, the backlog and the lessons are records of a
 rule, not homes, and may restate it, so the search leaves them out. A pattern
 uses `[\s\S]` where it must cross a line end, because `.` does not.
 

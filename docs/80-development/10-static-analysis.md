@@ -653,12 +653,19 @@ sh scripts/same-kind.sh '<pattern>'
   `\s+` between two words matches a line end. `<line>` is the line of the first
   character of the hit. It ignores letter case, skips a binary file, a file that
   git does not list and a file that is deleted in the working tree, and exits 0
-  when there is no hit. A tracked file that it cannot open, for example one that
-  the user may not read, is a failed search. It needs `perl`: the tool `rg` is
-  not installed in the dev environment.
+  after a search, with hits or with none. A tracked file that it cannot open, for
+  example one that the user may not read or a link to a missing file, is a failed
+  search, because a search that did not read a tracked file must not look
+  complete. It opens each file by its exact name, so that no name runs a command,
+  opens another file or is read as a switch of Perl. `<file>` is the name as it
+  is, so a name with a newline gives a hit on two lines. It needs `perl` 5.22 or
+  later, for the `<<>>` operator: the tool `rg` is not installed in the dev
+  environment.
 - `scripts_git_test.go` of `internal/tools` runs both scripts against `git` in
   temporary repositories. For `same-kind.sh` it compares the hits with those of
-  the Perl command that the definition of done gave before the script.
+  the Perl command that the definition of done gave before the script. That
+  command opens a name as Perl's two-argument `open` reads it, so it is run only
+  on the fixed names of the test.
 
 ## Decided by the user
 
