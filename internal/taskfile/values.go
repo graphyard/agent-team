@@ -5,7 +5,9 @@ package taskfile
 
 import (
 	"fmt"
+	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -211,7 +213,7 @@ func (s *sink) header(data []byte, want []Field) map[string]string {
 	return usable
 }
 
-// cutOff returns the hint for a missing field whose field line follows a
+// cutOff returns the hint for a missing field whose field line follows the
 // heading line that ended the newest round, whose fields are got. It returns ""
 // when there is no such line.
 func cutOff(data []byte, got []Field, name string) string {
@@ -220,15 +222,15 @@ func cutOff(data []byte, got []Field, name string) string {
 	}
 	all := scan(data)
 	last := got[len(got)-1].Line
-	for _, f := range all.fields {
-		if f.Name != name {
-			continue
-		}
-		for _, h := range all.headings {
-			if h.line > last && h.line < f.Line {
-				return fmt.Sprintf(": line %d, %q, is read as a heading line, so the field at line %d "+
-					"is not part of the header%s", h.line, h.text, f.Line, quotedHint)
-			}
+	i := slices.IndexFunc(all.headings, func(h heading) bool { return h.line > last })
+	if i < 0 {
+		return ""
+	}
+	end := all.headings[i]
+	for _, f := range all.fieldsBetween(end.line, math.MaxInt) {
+		if f.Name == name {
+			return fmt.Sprintf(": line %d, %q, is read as a heading line, so the field at line %d "+
+				"is not part of the header%s", end.line, end.text, f.Line, quotedHint)
 		}
 	}
 	return ""
