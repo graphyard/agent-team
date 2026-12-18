@@ -159,8 +159,9 @@ func check(t *testing.T, text string, n int) string {
 func checkDoneFragment(t *testing.T) {
 	t.Helper()
 	text := words(fragment(t, doneFragment))
-	if !strings.HasPrefix(text, "## Definition of done") || !strings.Contains(text, "one row for each item") ||
-		!strings.Contains(text, "the rows of the `DONE WHEN` of your brief first") {
+	if !strings.HasPrefix(text, "## Definition of done") ||
+		!strings.Contains(text, "a table with one row for each of the 10 checks") ||
+		!strings.Contains(text, "goes in the field `DONE WHEN` of your report, not in the table") {
 		t.Errorf("the fragment lacks its head: %q", text)
 	}
 	c7, c10 := check(t, text, 7), check(t, text, 10)

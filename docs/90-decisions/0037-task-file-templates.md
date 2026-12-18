@@ -132,8 +132,9 @@ task files of the team workflow, and a command that checks them. The design is i
   task ID and its gate checks, and updates section 5.2 (T-10).
 - **The developer definition of done moves into the core.** A fragment
   `fragments/definition-of-done.md`, included by the core `developer`, asks for
-  a table in the report: first the `DONE WHEN` items of the brief, then the
-  standard checks. A check that searches (docs agree, same kind) gives the exact
+  a table in the report of the standard checks. The results of the `DONE WHEN`
+  items of the brief go only in the report field `DONE WHEN`, which
+  `task check` reads (T-53). A check that searches (docs agree, same kind) gives the exact
   search command and its hits. The red run rule has one home, the fragment
   `fragments/red-run.md`, which step 1 of `fragments/claude-coding.md` and the
   review rubric include (T-29, as T-52 amends it), and its cases (T-13, T-19,

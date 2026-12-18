@@ -585,11 +585,12 @@ report before it accepts the report
 This section is the one home of the core text of each check. The core
 `developer` includes the fragment `fragments/definition-of-done.md`, which holds
 this text. It tells the developer that a reviewer will judge the branch with the
-checks below, and asks for a table in its report, one row for each item. The rows
-of the `DONE WHEN` of the brief come first, with their IDs. Then come the
-standard checks, each with its result and its evidence (a command and its
-output, or `path:line`). A check that the developer cannot do reads "not done"
-with the reason. The standard checks are these:
+checks below, and asks for a table in its report, one row for each standard
+check, with its result and its evidence (a command and its output, or
+`path:line`). A check that the developer cannot do reads "not done" with the
+reason. The results of the `DONE WHEN` of the brief go only in the field
+`DONE WHEN` of the report, not in the table (T-53). The standard checks are
+these:
 
 1. Requirements: each acceptance criterion, owner decision and ruling of the
    brief is met, with the test that shows it. An answer or ruling that has more
