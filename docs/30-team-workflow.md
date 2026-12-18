@@ -532,6 +532,9 @@ task brief and the brief, report, review and verdict files of a task folder
 against the templates in effect. The lead runs it on a file before it hands the file over, and on a
 report before it accepts the report
 ([configuration generator design, section 10.1](20-config-generator.md#101-agent-team-task-check)).
+The lead needs `agent-team` on its `PATH`, in a version that has `task check`.
+When the command is missing, or does not know `task check`, the lead tells the
+user, and does not report the check as passed (T-57).
 
 **Edge cases that the design answers.**
 

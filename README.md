@@ -16,6 +16,8 @@ The design is in [docs/20-config-generator.md](docs/20-config-generator.md).
   `safe.bareRepository=explicit`, which older git ignores.
 - `hc`, the command of herdr v2.
 - `claude`, the Claude Code command, on `PATH`. Each member needs it.
+- `agent-team`, on `PATH`, in a version that has `agent-team task check`
+  ([Install](#install)). The team lead runs that command on the task files.
 - `codegraph`, on `PATH`. The `codegraph` commands of members use it. They
   are checked with the version that agent-team was tested with, `v1.6.7`
   ([Core tools](docs/20-config-generator.md#77-core-tools)).

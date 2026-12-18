@@ -166,6 +166,9 @@ task files of the team workflow, and a command that checks them. The design is i
   number from 1 with no leading zero, and no two briefs of a member have the
   same one. `task check` reports another form, and the later brief of two with
   one number, as `bad-value`.
+- **The lead needs `agent-team` on its `PATH` (T-57)**, in a version that has
+  `task check`. When it does not have one, it tells the user, and does not
+  report the check as passed.
 - **The lead has a rule for each `VERDICT` value.** The core lead says what it
   does next for each value of a report, a review and a verdict (T-30). The
   orchestrator uses the same rule.

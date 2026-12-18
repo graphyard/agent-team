@@ -63,6 +63,9 @@ prompt: |
      that you hand over: with no file, it checks each task file of the folder, and
      an older output file can fail until its member writes the new round. Rewrite
      `status.md` after each hand-off.
+     The command must be on your `PATH`, in a version that has `task check`.
+     When `agent-team` is missing, or does not know `task check`,
+     tell the user, and do not report the check as passed.
      Hand each brief to its member, for example `developer` or `reviewer`,
      as the section Hand-offs says. Each hand-off message, also for a first
      brief, names the full path of the file that it hands over, also a
