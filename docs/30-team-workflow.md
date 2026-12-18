@@ -518,9 +518,11 @@ fields `STAGE`, `MEMBERS`, `GATES PASSED` (each gate with its evidence),
 `OPEN FINDINGS`, `STOP AT` and `OWNER DECISIONS`. The lead rewrites it after each
 hand-off, so that it shows the current state and a new lead can resume from the
 task folder. `log.md` is append-only: dated entries with their author, the order
-of landing, and the rulings of the members. `task check` does not check these
-two files. Their deny rules for the other members, and their use by the
-orchestrator, belong to the
+of landing, and the rulings of the members. Its template shows one example entry
+under a heading that marks it as an example, and a task log leaves it out, so
+that a lead writes dated entries and not sections by topic (T-51). `task check`
+does not check these two files. Their deny rules for the other members, and
+their use by the orchestrator, belong to the
 [orchestrator design](40-orchestrator.md#56-task-files).
 
 **The command.** `agent-team task check <task folder> [<file>...]` checks the
