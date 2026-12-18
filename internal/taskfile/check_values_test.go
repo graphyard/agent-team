@@ -141,7 +141,7 @@ func TestCheckTaskBrief(t *testing.T) {
 }
 
 // TestCheckDependents checks C28 and A13: DEPENDENTS is not only a word for
-// none. 16 values are refused and 4 pass.
+// none. 23 values are refused and 8 pass.
 func TestCheckDependents(t *testing.T) {
 	t.Parallel()
 	words := []string{"none", "n/a", "na", "-", "nothing", "no"}
@@ -162,8 +162,10 @@ func TestCheckDependents(t *testing.T) {
 	}
 	passes := []string{
 		"none: no name is added", "- none: no name is added", "no callers in the repo", "nonexistent", "nap",
+		// A value of two list items is not one word for none (T-65).
+		"- none\n- the callers", "- the callers\n- none", "- none\n- none",
 	}
-	const wantPasses = 5
+	const wantPasses = 8
 	if len(passes) != wantPasses {
 		t.Fatalf("%d passing values, want %d", len(passes), wantPasses)
 	}
