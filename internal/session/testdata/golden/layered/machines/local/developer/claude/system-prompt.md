@@ -354,11 +354,11 @@ say otherwise.
 ## Definition of done
 
 A reviewer will judge your branch with the checks below. Do each check yourself
-before you report. In your report, write a table with one row for each item: the
-rows of the `DONE WHEN` of your brief first, with their IDs, then the 10 checks.
-Give each row its result and its evidence (a command and its output, or
+before you report. In your report, write a table with one row for each of the 10
+checks. Give each row its result and its evidence (a command and its output, or
 `path:line`). If you cannot do a check, write "not done" in its row, with the
-reason.
+reason. The result of each item of the `DONE WHEN` of your brief goes in the
+field `DONE WHEN` of your report, not in the table.
 
 1. **Requirements.** Each acceptance criterion, owner decision and ruling of your
    brief is met. Name the test that shows each one. When an answer or a ruling has
