@@ -27,6 +27,7 @@ const (
 
 // Names of fields that the tests use more than once.
 const (
+	fTaskID      = "TASK ID"
 	fDoneWhen    = "DONE WHEN"
 	fOpenFinding = "OPEN FINDINGS"
 	fLimits      = "LIMITS"
@@ -37,7 +38,7 @@ const (
 // briefHeader returns the header that the three brief templates share (R10).
 func briefHeader() []string {
 	return []string{
-		"TEMPLATE", "TASK ID", "MEMBER", "LEAD", "ROUND", "BUILDS ON", "TASK GOAL", "MEMBER GOAL", "WORKTREES",
+		"TEMPLATE", fTaskID, "MEMBER", "LEAD", "ROUND", "BUILDS ON", "TASK GOAL", "MEMBER GOAL", "WORKTREES",
 		"READ FIRST", "SCOPE", "OUT OF SCOPE", "TASK DONE WHEN", fDoneWhen, "MAY NOT READ", "FILE TO WRITE",
 		"HOW TO REPORT",
 	}
