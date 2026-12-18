@@ -642,7 +642,8 @@ sh scripts/same-kind.sh '<pattern>'
   `Co-Authored-By` line in any letter case, a "Generated with" line, a process
   word (`wave`, `round`, `slice`, `phase`, `batch` or `stage` with a number, or
   an owner decision ID such as `T-44`), a merge commit, a base that is not a
-  commit, and a range with no commit. It allows a step of a document, such as
+  commit, a range with no commit, and a message that it cannot read or search.
+  It allows a step of a document, such as
   `step 3`, and a lesson ID, such as `I-77` or `L-20261216-e03781`, because a
   commit that updates a lesson names it. A carriage return ends a line, so a
   CRLF message is read as lines. It prints
@@ -656,7 +657,8 @@ sh scripts/same-kind.sh '<pattern>'
   after a search, with hits or with none. A tracked file that it cannot open, for
   example one that the user may not read or a link to a missing file, is a failed
   search, because a search that did not read a tracked file must not look
-  complete. It opens each file by its exact name, so that no name runs a command,
+  complete. So is a list of files that git cannot give, and a run outside a work
+  tree. It runs from any folder of the work tree and searches all of it. It opens each file by its exact name, so that no name runs a command,
   opens another file or is read as a switch of Perl. `<file>` is the name as it
   is, so a name with a newline gives a hit on two lines. It needs `perl` 5.22 or
   later, for the `<<>>` operator: the tool `rg` is not installed in the dev

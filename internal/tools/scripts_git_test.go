@@ -309,6 +309,56 @@ func TestCheckMessagesScriptUsage(t *testing.T) {
 	}
 }
 
+// TestCheckMessagesScriptFailedReads checks that a command that fails does not
+// pass a message with an attribution line: a git log that cannot run and a grep
+// that fails exit 1 with a message.
+func TestCheckMessagesScriptFailedReads(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		// run breaks one command and runs the script.
+		run  func(*testing.T, messageRepo) result
+		want string
+	}{
+		{"git log fails", runWithBrokenLog, "check-messages: cannot read the message of "},
+		{"grep fails", runWithBrokenGrep, "check-messages: grep failed on the message of "},
+	}
+	compared := countCases(t, 2)
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+
+			repo := buildMessageRepo(t, []string{"Add x\n\n" + trailerLine + "\n"})
+			wantRefused(t, c.run(t, repo), c.want)
+		})
+	}
+}
+
+// runWithBrokenLog sets a date format that git log refuses, and runs the message
+// check.
+func runWithBrokenLog(t *testing.T, repo messageRepo) result {
+	t.Helper()
+
+	git(t, repo.dir, "config", "log.date", "nothing")
+
+	return runScript(t, repo.dir, messagesScript, repo.base)
+}
+
+// runWithBrokenGrep runs the message check with a grep that exits 2 first on the
+// PATH.
+func runWithBrokenGrep(t *testing.T, repo messageRepo) result {
+	t.Helper()
+
+	bin := t.TempDir()
+	writeFile(t, filepath.Join(bin, "grep"), "#!/bin/sh\nexit 2\n", 0o700)
+
+	return runIn(t, repo.dir, "env", "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
+		"sh", absPath(t, messagesScript), repo.base)
+}
+
 // sameKindFiles are the tracked files of the fixture repository of the
 // same-kind search.
 func sameKindFiles() map[string]string {
@@ -471,6 +521,68 @@ func TestSameKindScriptNames(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestSameKindScriptSubfolder checks that a run from a subfolder searches the
+// whole repository.
+func TestSameKindScriptSubfolder(t *testing.T) {
+	t.Parallel()
+
+	dir := twoFileRepo(t)
+	// The untracked file makes the subfolder.
+	writeFile(t, filepath.Join(dir, "sub", "untracked.md"), "same kind\n", 0o600)
+
+	r := runScript(t, filepath.Join(dir, "sub"), sameKindScript, "same")
+	if r.code != 0 || r.stdout != "a.md:1\nb.md:1\n" || r.stderr != "" {
+		t.Errorf("exit %d, stdout %q, stderr %q; want 0 and the hits of the whole repository",
+			r.code, r.stdout, r.stderr)
+	}
+}
+
+// wantNoWorkTree is the refusal of the same-kind search where git has no work
+// tree.
+const wantNoWorkTree = "same-kind: not in the work tree of a git repository"
+
+// TestSameKindScriptNoList checks that the script exits 1 with a message where
+// it has no list of files: outside a repository, inside the git folder and with
+// an index that git cannot read.
+func TestSameKindScriptNoList(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		// folder returns the folder to run the script in.
+		folder func(*testing.T) string
+		want   string
+	}{
+		{"outside a repository", (*testing.T).TempDir, wantNoWorkTree},
+		{"inside the git folder", func(t *testing.T) string {
+			t.Helper()
+
+			return filepath.Join(twoFileRepo(t), ".git")
+		}, wantNoWorkTree},
+		{"a broken index", brokenIndex, "same-kind: git cannot list the files"},
+	}
+	compared := countCases(t, 3)
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+
+			wantRefused(t, runScript(t, c.folder(t), sameKindScript, "same"), c.want)
+		})
+	}
+}
+
+// brokenIndex returns a repository whose index git cannot read.
+func brokenIndex(t *testing.T) string {
+	t.Helper()
+
+	dir := twoFileRepo(t)
+	writeFile(t, filepath.Join(dir, ".git", "index"), "x", 0o600)
+
+	return dir
 }
 
 // twoFileRepo returns a repository with the tracked files a.md and b.md, which

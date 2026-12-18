@@ -6,7 +6,8 @@
 #
 # For each hit it prints "<file>:<line>". It exits 0 after a search, with hits or
 # with none, and 1 for a usage error, a pattern that Perl rejects or a failed
-# search, also when it cannot open a tracked file. It needs Perl 5.22 or later.
+# search, also when git cannot list the files or it cannot open one of them. It
+# needs Perl 5.22 or later.
 # The rules of the search are in docs/80-development/10-static-analysis.md,
 # section 14.
 set -eu
@@ -21,9 +22,12 @@ if [ "$#" -ne 1 ] || [ -z "$1" ]; then
 fi
 
 command -v perl >/dev/null 2>&1 || fail "perl is not installed"
-git rev-parse --git-dir >/dev/null 2>&1 || fail "not a git repository"
-
-cd "$(git rev-parse --show-toplevel)"
+# A command substitution that is an argument, and the first command of a pipe,
+# lose their exit status. So each git command first runs on its own, where a
+# failure is seen. The list that the pipe reads comes from a second run.
+top=$(git rev-parse --show-toplevel 2>/dev/null) || fail "not in the work tree of a git repository"
+cd "$top"
+git ls-files >/dev/null || fail "git cannot list the files"
 
 P=$1 perl -e 'qr/$ENV{P}/i' 2>/dev/null || fail "perl rejects the pattern: $1"
 
