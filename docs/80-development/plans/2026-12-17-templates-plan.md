@@ -13,7 +13,7 @@ review (R3-1 to R3-7) and puts the answers T-40 to T-43 and T-45 to T-47 into th
 plan, the design pages and the ADR; the later commits build the plan in the order
 of section 8. Rounds 1 to 4 wrote no code. The owner decided (T-1) that a reviewer
 checks this plan before the code. Rounds of this plan review do not count toward
-the limit of review rounds; the code gets the usual three (T-38). From fix round 5
+the limit of review rounds; the code gets the usual three (T-38), and a fourth one that is scoped to fix round 11 (T-63). From fix round 5
 a review looks at the code and the plan together (T-44).
 
 ## 1. Goal
@@ -91,6 +91,10 @@ Requirements: [R9 to R12 and R32](2026-12-13-orchestration-requirements.md).
 | T-57 | The core lead needs `agent-team` on its `PATH`, in a version that has `task check`; README and the design name it, and the lead does not report a check that the command did not do as passed | A14 |
 | T-58 | The sentence of check 1 about an answer or a ruling with more than one reading stays in the core: an exception of the owner to the two-run rule of 50 section 8.2. It changes decision G3-4 for the trial `L-20261216-e03781` | A15 |
 | T-59 | R6-1 is fixed now: the lead prompt and 30 section 5.1 give the next `VERDICT NUMBER` to the round file that sends a verdict back. No review round follows; the adversarial reviewer judges it with the whole branch | A14 |
+| T-60 | (V1-1 of verdict 1) The lead resumes from `status.md`: it reads `status.md` for the current state and `log.md` for the history. In an older folder that has `log.md` and no `status.md`, it continues from the last entry of `log.md`, then writes `status.md`. A folder with no `log.md`, or a branch or a worktree with the task ID and no folder: it stops and asks the user, as before (G3-9) | A14 |
+| T-61 | (V1-2 to V1-5 of verdict 1) All four P2 findings are fixed in this task | A23, A26, C19, C28 |
+| T-62 | The second case of the red run rule covers each change of behavior that no test covers, not only a prompt or a template: a test is first added or extended, so that it fails without the change. When no test can run the change (for example a CI file), the report quotes a run that shows the old and the new behavior, or says why none is possible. It extends T-19 | A16, A17, C33 |
+| T-63 | A fourth code review round, scoped to fix round 11, then verdict 2 on the whole branch by a fresh reviewer | plan header |
 | T-6 | Templates for `status.md` and `log.md`; a lead rule to keep `status.md` current. The deny rules stay in S2c2 | A7, A14 |
 | T-7 | The test for a long phrase shared by two fragments is not in this task | Out of scope; A21 |
 | T-8 | Mechanical checks become commands: commit message check, same-kind search, done-table check | A12 (done table), A18, A19 |

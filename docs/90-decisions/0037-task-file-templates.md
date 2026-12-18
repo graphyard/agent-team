@@ -20,7 +20,7 @@ Each of these ADRs names this ADR in its status line and in the
 ## Decision
 
 The owner decided (decisions T-1 to T-8 and S10 of the templates task, and the
-answers T-9 to T-57 of 2026-12-17) that the core library gets templates for the
+answers T-9 to T-63 of 2026-12-17 and 2026-12-18) that the core library gets templates for the
 task files of the team workflow, and a command that checks them. The design is in the
 [team workflow](../30-team-workflow.md#51-the-task-file-templates) and in the
 [configuration generator design](../20-config-generator.md).
@@ -165,7 +165,8 @@ task files of the team workflow, and a command that checks them. The design is i
 - **A verdict brief has its own number (T-55, T-56).** `VERDICT NUMBER` is a
   number from 1 with no leading zero, and no two briefs of a member have the
   same one. `task check` reports another form, and the later brief of two with
-  one number, as `bad-value`.
+  one number, as `bad-value`. So the round file that sends a verdict file back
+  has the next `VERDICT NUMBER` (T-59).
 - **The lead needs `agent-team` on its `PATH` (T-57)**, in a version that has
   `task check`. When it does not have one, it tells the user, and does not
   report the check as passed.
