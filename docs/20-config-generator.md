@@ -1164,8 +1164,11 @@ built.
   folder. Each `<file>` is the name of a file in it, with no `/`. A repeated name
   is checked once. Without a `<file>`, the command checks each regular file at the
   top of the folder whose name is `task-brief.md` or starts with `brief`,
-  `report`, `review` or `verdict` and ends in `.md`. Other files and folders are not read. A missing
-  folder argument, an unknown flag or a `<file>` with a `/` is a usage error.
+  `report`, `review` or `verdict` and ends in `.md`. Other files and folders are
+  not read. When a brief with the field `TEMPLATE` is checked, the command also
+  checks `task-brief.md`, and `<n>` counts it (the rule is in section 5.1 of the
+  team workflow). A missing folder argument, an unknown flag or a `<file>` with a
+  `/` is a usage error.
 - **The project.** The command finds the project from the working folder and
   opens it as `validate` does, without a fetch. It reads the templates in effect
   (section 8) from the core library, the locked extension libraries and the
@@ -1180,7 +1183,9 @@ built.
      name, section 7.4, that does not end in `-fix-` and digits, and `<n>` is a
      number from 1 with no leading zero). A named `<file>` that is not found, is
      not a regular file (for example a symbolic link), or is of a kind that the
-     command does not check (for example `log.md`), is a problem too. A symbolic
+     command does not check (for example `log.md`), is a problem too. So is a
+     file that the command cannot read: a checked file, the brief of an output
+     file, or an earlier brief of a verdict brief. A symbolic
      link that the command finds without a `<file>` is not read: it is not in
      `<n>` and has no note. Of the names that start with `task-brief`, a run
      without a `<file>` reads only `task-brief.md`, so `file-name` reports

@@ -22,7 +22,7 @@ Each of these ADRs names this ADR in its status line and in the
 ## Decision
 
 The owner decided (decisions T-1 to T-8 and S10 of the templates task, and the
-answers T-9 to T-65 of 2026-12-17 and 2026-12-18) that the core library gets templates for the
+answers T-9 to T-68 of 2026-12-17 and 2026-12-18) that the core library gets templates for the
 task files of the team workflow, and a command that checks them. The design is in the
 [team workflow](../30-team-workflow.md#51-the-task-file-templates) and in the
 [configuration generator design](../20-config-generator.md).
@@ -82,7 +82,11 @@ task files of the team workflow, and a command that checks them. The design is i
   of its copy in each member brief. `CONTEXT`, `PERSONAS` and `CONSTRAINTS` may
   be `none`. `task check` checks the file (T-14, T-16). It reports a missing
   `task-brief.md` only for a folder with a brief that has the field `TEMPLATE`,
-  so that older folders are not flagged (T-22).
+  so that older folders are not flagged (T-22). When the files to check include
+  such a brief, the command also checks `task-brief.md` and counts it, so that
+  a run that names only the brief does not pass over a bad task brief. An ID
+  that `task-brief.md` lacks is reported also when the file has no valid item
+  (T-66). The lead prompt stays as it is: its command names one file.
 - **One report shape (R11) with a fixed verdict.** A report, a review and a
   verdict start with `VERDICT`, `SUMMARY`, `EVIDENCE`, `FILE`, `OPEN`, `NEXT`
   and `DONE WHEN`. The values of `VERDICT` are: for a report `done`, `blocked`,
@@ -119,7 +123,7 @@ task files of the team workflow, and a command that checks them. The design is i
 - **Older files are skipped with a note.** A brief with no `TEMPLATE` field, and
   an output file whose brief has none, get no template check.
   `task check` checks their names and rounds, prints a note line, and counts them
-  as checked. `task-brief.md` is always checked (T-24, T-26). The round checks
+  as checked. `task-brief.md` is never skipped (T-24, T-26). The round checks
   stay, so an archived folder with a real gap in its round numbers fails; the
   command is meant for open task folders (T-34).
 - **A command `agent-team task check <task folder> [<file>...]`.** It checks

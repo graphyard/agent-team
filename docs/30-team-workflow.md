@@ -455,7 +455,9 @@ leading zero, and each brief of a member has its own: `task check` reports
 another form, and the later brief of two with one number, as `bad-value`
 (T-55). So when a verdict file fails the check, the round file that sends it
 back has the next `VERDICT NUMBER`. The check of the whole folder still reports
-the earlier verdict file, because that file does not change.
+the earlier verdict file, because that file does not change. When an earlier
+brief of the member cannot be read, its number is not known, and the brief
+that is checked gets a `file-name` problem.
 
 The `DONE WHEN` of an output file has one item for each condition ID of the
 brief that it answers, in the form `- D<n>: met: <evidence>` or
@@ -562,7 +564,7 @@ user, and does not report the check as passed (T-57).
   file as checked, so that an older task folder exits 0 when nothing else fails.
   The round checks stay for a skipped brief (T-34), so an archived folder with a
   real gap in its round numbers fails: `task check` is meant for open task
-  folders. `task-brief.md` is always checked.
+  folders. `task-brief.md` has no `TEMPLATE` field and is never skipped.
 - A task folder with a first brief with no `TEMPLATE` field and a later round file
   that has one: the first brief is skipped with a note, the round file is checked
   against its template, the output file of the member is checked against the
@@ -579,10 +581,16 @@ user, and does not report the check as passed (T-57).
 - A review or a verdict whose `VERDICT` does not fit its counts fails the check
   (the table above).
 - A brief whose condition names a `T` ID that `task-brief.md` lacks is a
-  problem. A checked brief that has the field `TEMPLATE` (a brief written from
-  the templates), in a task folder with no `task-brief.md`, is a problem. A run
-  that checks only brief files with no `TEMPLATE` field, or no brief file, does
-  not report the missing `task-brief.md`.
+  problem, also when `task-brief.md` has no valid item. The conditions of a
+  brief that has the field `TEMPLATE` (a brief written from the templates)
+  name the items of `task-brief.md`, so `task check` also checks that file
+  when a checked brief has the field (T-66). A run that names only the brief
+  so reports the problems of both files, and counts `task-brief.md` one time.
+  When `task-brief.md` cannot be read, it gets a `file-name` problem, and no
+  `T` ID is reported as unknown. In a task folder with no `task-brief.md`,
+  such a brief gives a problem. A run that checks only brief files with no
+  `TEMPLATE` field, or no brief file, does not read `task-brief.md` and does
+  not report that it is missing.
 - A round file without its first brief (`no-first-brief`, a problem of the round
   file with the lowest number of the member), a gap in the round numbers of a
   member (`round-gap`, one problem for the member, not one for each missing

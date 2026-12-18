@@ -44,16 +44,18 @@ type folder struct {
 	parsed    map[string]taskFile
 	briefs    map[string][]string // by member: the first brief, then the round files by number
 	cache     map[string][]byte
-	taskIDs   map[string]bool // the IDs of the items of task-brief.md; nil when it has none
+	taskIDs   map[string]bool // the IDs of the items of task-brief.md, once read
 	templated bool            // a brief with a TEMPLATE field is among the checked files
 }
 
 // Check checks the task files of a task folder against the templates. With no
 // names it checks each regular file at the top of the folder that is named
 // task-brief.md or starts with brief, report, review or verdict and ends in
-// .md; with names it checks those files, each one time. templates holds the
-// text of each template by name, as the library loader gives it. The rules are
-// in section 5.1 of the team workflow design.
+// .md; with names it checks those files, each one time. When a checked brief
+// has a TEMPLATE field, it also checks task-brief.md, which the conditions of
+// that brief name. templates holds the text of each template by name, as the
+// library loader gives it. The rules are in section 5.1 of the team workflow
+// design.
 //
 // It returns [ErrNoTemplates] when a template that it needs is missing, and
 // [ErrNoFiles] when it has no file to check. An error that reads the folder is
@@ -75,12 +77,28 @@ func Check(path string, names []string, templates map[string][]byte) (*Result, e
 	for _, name := range selected {
 		f.checkFile(&sink{file: name, res: res})
 	}
-	if f.templated && !f.listed[taskBriefName] {
-		(&sink{file: taskBriefName, res: res}).addf(NoTaskBrief,
-			"the folder has a brief from the templates and no %s: write it from the template %s",
-			taskBriefName, templateTaskBrief)
+	if f.templated {
+		f.checkTaskBriefOfBriefs(res, slices.Contains(selected, taskBriefName))
+		// The problems of the task brief come last: put them in the order of the files.
+		slices.SortStableFunc(res.Problems, func(a, b Problem) int { return cmp.Compare(a.File, b.File) })
 	}
 	return res, nil
+}
+
+// checkTaskBriefOfBriefs checks what a brief from the templates needs: the
+// folder has task-brief.md, and the file is checked and counted. checked
+// reports that it is one of the files that are checked already.
+func (f *folder) checkTaskBriefOfBriefs(res *Result, checked bool) {
+	s := &sink{file: taskBriefName, res: res}
+	switch {
+	case !f.listed[taskBriefName]:
+		s.addf(NoTaskBrief, "the folder has a brief from the templates and no %s: write it from the template %s",
+			taskBriefName, templateTaskBrief)
+	case !checked:
+		res.Checked++
+		f.checkFile(s)
+	default:
+	}
 }
 
 // openFolder reads the names in the folder and the headers of the templates.
@@ -211,23 +229,20 @@ func (f *folder) checkTaskID(s *sink, values map[string]string) {
 	}
 }
 
-// taskItemIDs returns the IDs of the items of the DONE WHEN of task-brief.md, or
-// nil when the file is missing or has no such item.
+// taskItemIDs returns the IDs of the items of the DONE WHEN of task-brief.md,
+// which is empty when the file has no such item. It returns nil when the file
+// is missing or cannot be read: then no ID is known to be wrong.
 func (f *folder) taskItemIDs() map[string]bool {
 	if f.taskIDs != nil || !f.listed[taskBriefName] {
 		return f.taskIDs
 	}
-	data, err := f.read(taskBriefName)
+	data, err := f.read(taskBriefName) // the check of task-brief.md reports err
 	if err != nil {
 		return nil
 	}
 	v, _ := firstValue(data, fieldDoneWhen)
-	ids := taskItems(v).ids
-	if len(ids) == 0 {
-		return nil
-	}
 	f.taskIDs = map[string]bool{}
-	for _, id := range ids {
+	for _, id := range taskItems(v).ids {
 		f.taskIDs[id] = true
 	}
 	return f.taskIDs
@@ -300,8 +315,12 @@ func (f *folder) checkVerdictNumber(s *sink, tf taskFile, value string) {
 		if name == s.file {
 			return
 		}
-		data, err := f.read(name) // the check of that brief reports err
-		if n, _ := firstValue(data, fieldVerdictNumber); err == nil && n == value {
+		data, err := f.read(name)
+		if err != nil {
+			s.addf(FileName, "cannot read an earlier brief of the member: %v", err)
+			return
+		}
+		if n, _ := firstValue(data, fieldVerdictNumber); n == value {
 			s.addf(BadValue, "%s is %q, which %s has too: give each verdict brief its own number",
 				fieldVerdictNumber, value, name)
 			return
