@@ -238,13 +238,10 @@ func headerNames(data []byte) []string {
 	return names
 }
 
-// briefHeader returns the fields of a core brief up to and including the last
-// field of the header that each brief has.
+// briefHeader returns the fields of the core change-brief up to and including
+// "HOW TO REPORT", the last field of the header that each brief has.
 func briefHeader(fields []string) []string {
-	if i := slices.Index(fields, briefHeaderEnd); i >= 0 {
-		return fields[:i+1]
-	}
-	return fields
+	return fields[:slices.Index(fields, briefHeaderEnd)+1]
 }
 
 // misplacedField returns the first field of want that got lacks, or has before

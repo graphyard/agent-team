@@ -1019,6 +1019,12 @@ func failCases() []failCase {
 			want:  "member lead: plugin p: plugin file: open ",
 		},
 		{
+			name:  "bad task template",
+			files: map[string]string{"task-templates/report.md": "# Report\n\nVERDICT: done\n"},
+			is:    resolve.ErrTaskTemplateFields,
+			want:  "lacks the field SUMMARY of core:task-templates/report.md",
+		},
+		{
 			name: "missing fragment",
 			files: map[string]string{
 				leadPatch: "patches: core:personas/lead\nprompt: |\n  {{include \"fragments/none.md\"}}\n",
