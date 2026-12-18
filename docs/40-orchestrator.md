@@ -703,21 +703,24 @@ its own review and merge, before S2a1: G1 to G4.
 7. The templates task (R10, R11, R32), which also takes the developer
    definition of done (`I-4`); done:
    [ADR 0037](90-decisions/0037-task-file-templates.md).
-8. G4, the review and lead rules, moved as protocols: the
-   `adversarial-reviewer` member of the core default team, the verdict gate
-   of the lead and the other lead rules (part (3) of the backlog row "Move
-   the review rules of the first dogfood run into the core library"). It is
-   the first backport of protocols: the templates task builds none, and the
-   templates and `task check` are ready for them.
-9. S2a1 and the other steps of this section, in their order.
+8. The protocols task: the [backlog](80-development/40-backlog.md) row
+   "Protocols between the members of a team" gives its content.
+9. The task of the `test-driven-development` skill of the developer: the
+   [backlog](80-development/40-backlog.md) row "Add superpowers to the core
+   library" gives its content.
+10. G4, the review and lead rules, moved as protocols: the
+    `adversarial-reviewer` member of the core default team, the verdict gate
+    of the lead and the other lead rules (part (3) of the backlog row "Move
+    the review rules of the first dogfood run into the core library"). It
+    uses the protocols that the task of item 8 builds.
+11. S2a1 and the other steps of this section, in their order.
 
 The templates task runs with one developer. It no longer carries the
 parallel-developer trial, which stays after the orchestrator (S3, section
-9.1). Its scope grew by three parts: the brief field "Dependents", protocols
-between members, and the merged prompts before and after each backport
-(backlog row "Templates for the task files of the team workflow"). So the
-templates task is done before S2c1 and S2c2, and the prerequisite of section
-7.6 holds when S2c2 starts.
+9.1). Its scope grew by two parts: the brief field "Dependents", and the
+merged prompts before and after each backport. So the templates task is done
+before S2c1 and S2c2, and the prerequisite of section 7.6 holds when S2c2
+starts.
 
 G1 and G2 move the general rules of the project patch of
 `core:personas/claude` (`.agent-team/personas/claude.yaml`) into the core.
