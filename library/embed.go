@@ -7,9 +7,10 @@ package corelib //nolint:revive // the import name corelib is part of the interf
 import "embed"
 
 // FS holds the files of the core library: library.yaml, personas, teams,
-// fragments, capabilities and the patches of its sources. The tools of the
-// core come from the sources that library.yaml declares; FS holds no
-// third-party code. FS is read-only and safe for concurrent use.
+// fragments, capabilities, the task file templates and the patches of its
+// sources. The tools of the core come from the sources that library.yaml
+// declares; FS holds no third-party code. FS is read-only and safe for
+// concurrent use.
 //
-//go:embed library.yaml personas teams fragments capabilities patches
+//go:embed library.yaml personas teams fragments capabilities task-templates patches
 var FS embed.FS
