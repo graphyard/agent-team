@@ -62,11 +62,19 @@ func TestLeadPromptTemplates(t *testing.T) {
 		"When `agent-team` is missing, or does not know `task check`,",
 		"tell the user, and do not report the check as passed.",
 		"For a verdict, that round file has the next `VERDICT NUMBER`.",
+		"read `status.md` for the current state and `log.md` for the history.",
+		"In an older folder that has `log.md` and no `status.md`, continue from the last entry of `log.md`, " +
+			"then write `status.md`.",
+		"Write your decisions, the rulings of the members and the order of landing in `log.md`, " +
+			"and the current state in `status.md`.",
 		"`" + templatesDir + "change-brief.md` for a member that changes files",
 	} {
 		if got := strings.Count(prompt, s); got != 1 {
 			t.Errorf("lead prompt has %q %d times, want 1", s, got)
 		}
+	}
+	if strings.Contains(prompt, "last status entry") {
+		t.Error("lead prompt reads the state from the log")
 	}
 }
 

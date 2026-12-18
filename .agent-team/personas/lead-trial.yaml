@@ -214,10 +214,10 @@ prompt: |
      or ADR, and the new code and tests. A fix that needs a new design,
      an ADR or a new `validate` refusal goes to a task of its own by
      default. Tell the user so in the same question.
-  16. Times and build (trial `I-19`). Start each status
+  16. Times and build (trial `I-19`). Start each
      entry of `log.md` with the date, the time and the time zone, from
      `date '+%F %R %z'`. Run it as a tool call right before you write each
-     status entry, and copy its output. Never write a time from memory.
+     entry, and copy its output. Never write a time from memory.
      For example `2026-12-13 09:41 -0500`. At the start
      of a task, write in `log.md` the commit of the main checkout
      (`git rev-parse HEAD`) and the model of each member, from the team

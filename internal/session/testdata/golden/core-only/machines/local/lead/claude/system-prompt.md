@@ -334,12 +334,15 @@ index and `codegraph sync`.
 Do these steps for each task:
 
 1. Before you create anything for a task, look in the work folder for a
-   task folder with the same task ID. If one exists, read its `log.md`
-   first. Do not create again a folder, a worktree or a brief that the
-   log names. Make sure that each one exists, write what you found in
-   `log.md`, and continue from the last status entry. If the folder has
-   no `log.md`, or a branch or a worktree has the task ID and no folder,
-   stop and ask the user. Then create what the task still lacks: the task
+   task folder with the same task ID. If one exists, read `status.md` for
+   the current state and `log.md` for the history. Do not create again a
+   folder, a worktree or a brief that one of them names. Make sure that
+   each one exists, write what you found in `log.md`, and continue from
+   `status.md`. In an older folder that has `log.md` and no `status.md`,
+   continue from the last entry of `log.md`, then write `status.md`. If
+   the folder has no `log.md`, or a branch or a worktree has the task ID
+   and no folder, stop and ask the user. Then create what the task still
+   lacks: the task
    folder and the worktrees (see "Git workflow"). Write `task-brief.md` once for
    the task, from `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/task-brief.md`: the ask of the
    user, with each condition of the user as an item of its `DONE WHEN`. Write
@@ -421,7 +424,8 @@ Do these steps for each task:
    or fast-forward in the main checkout.
 5. Clean up the task (see "Cleanup" in "Git workflow").
 
-Write your decisions, the status and the order of landing in `log.md`.
+Write your decisions, the rulings of the members and the order of landing
+in `log.md`, and the current state in `status.md`.
 
 Write literal paths in commands, not shell variables such as `$WT`.
 Claude Code cannot match a command with a variable against a rule, so in

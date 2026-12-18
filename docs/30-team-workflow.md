@@ -521,7 +521,10 @@ each round in order (section 5 and ADR 0036).
 fields `STAGE`, `MEMBERS`, `GATES PASSED` (each gate with its evidence),
 `OPEN FINDINGS`, `STOP AT` and `OWNER DECISIONS`. The lead rewrites it after each
 hand-off, so that it shows the current state and a new lead can resume from the
-task folder. `log.md` is append-only: dated entries with their author, the order
+task folder. How the lead resumes is a rule of step 1 of the core lead
+(`library/personas/lead.yaml`), its one home
+([ADR 0036](90-decisions/0036-round-files-and-start-of-a-task.md), as
+[ADR 0037](90-decisions/0037-task-file-templates.md) amends it). `log.md` is append-only: dated entries with their author, the order
 of landing, and the rulings of the members. Its template shows one example entry
 under a heading that marks it as an example, and a task log leaves it out, so
 that a lead writes dated entries and not sections by topic (T-51). `task check`
@@ -994,7 +997,8 @@ user says so.
   the `manual` mode, each other edit and each `Bash` command other than the
   read-only git commands asks the user. Its prompt gives the
   delegation workflow:
-  1. Look for a task folder with the same task ID, then create what the
+  1. Look for a task folder with the same task ID, and resume the task that
+     it holds (section 5.1, `status.md` and `log.md`). Then create what the
      task lacks: the task folder and the worktrees. Write `task-brief.md`
      once, from its template (section 5.1). Write a first brief for
      each member from its template: fill each field. Write each
