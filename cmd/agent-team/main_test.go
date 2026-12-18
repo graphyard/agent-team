@@ -976,9 +976,15 @@ func TestCLIUpdateWriteFailures(t *testing.T) {
 // core of [testutil.SourceCore].
 func newCoreSourceFixture(t *testing.T) fixture {
 	t.Helper()
+	return newCoreFixture(t, testutil.SourceCore(t, nil))
+}
+
+// newCoreFixture returns a project without libraries on the core library core.
+func newCoreFixture(t *testing.T, core fs.FS) fixture {
+	t.Helper()
 	root := t.TempDir()
 	write(t, filepath.Join(root, project.DirName, "project.yaml"), "libraries: []\n")
-	return fixture{root: root, cache: t.TempDir(), core: testutil.SourceCore(t, nil)}
+	return fixture{root: root, cache: t.TempDir(), core: core}
 }
 
 // relCommand is the command of the MCP server rel in cache, for the platform

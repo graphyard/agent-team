@@ -193,8 +193,7 @@ func TestTaskCheckUsage(t *testing.T) {
 // does: with an empty cache it fetches and prepares no source.
 func TestTaskCheckNoFetch(t *testing.T) {
 	t.Parallel()
-	f := newCoreSourceFixture(t)
-	f.core = testutil.FixtureCore(t) // the core with its templates and local sources
+	f := newCoreFixture(t, testutil.FixtureCore(t)) // the core with its templates and local sources
 	f.mustOK(t, nameLock)
 	f.cache = t.TempDir()
 	dir := newTaskFolder(t, map[string]string{fileTaskBrief: goodTaskBrief})

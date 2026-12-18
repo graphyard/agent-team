@@ -4,7 +4,6 @@
 package taskfile_test
 
 import (
-	"cmp"
 	"os"
 	"path/filepath"
 	"slices"
@@ -32,8 +31,8 @@ type taskBriefState struct {
 	// set puts the state into the task folder dir, which has no task-brief.md.
 	set func(t *testing.T, dir string)
 	// found reports whether the folder has a regular file task-brief.md, and
-	// root whether the state is the same for root.
-	found, forRoot bool
+	// skipRoot that root cannot make the state.
+	found, skipRoot bool
 	// own are the problems of task-brief.md, and lacks reports whether the brief
 	// gets the problem of the ID that task-brief.md lacks.
 	own   []string
@@ -61,42 +60,46 @@ func taskBriefStates(t *testing.T) []taskBriefState {
 	noTaskBrief := []string{"no-task-brief"}
 	badItem := []string{kDoneWhen}
 	return []taskBriefState{
-		{"missing", func(*testing.T, string) {}, false, true, noTaskBrief, false},
-		{"a symbolic link", func(t *testing.T, dir string) {
+		{name: "missing", set: func(*testing.T, string) {}, own: noTaskBrief},
+		{name: "a symbolic link", own: noTaskBrief, set: func(t *testing.T, dir string) {
 			t.Helper()
 			err := os.Symlink(fileBriefDev, filepath.Join(dir, fileTaskBrief))
 			if err != nil {
 				t.Fatal(err)
 			}
-		}, false, true, noTaskBrief, false},
-		{"a folder", func(t *testing.T, dir string) {
+		}},
+		{name: "a folder", own: noTaskBrief, set: func(t *testing.T, dir string) {
 			t.Helper()
 			err := os.Mkdir(filepath.Join(dir, fileTaskBrief), 0o750)
 			if err != nil {
 				t.Fatal(err)
 			}
-		}, false, true, noTaskBrief, false},
-		{"cannot be read", func(t *testing.T, dir string) {
-			t.Helper()
-			writeTaskBrief(tb.text("Task brief"))(t, dir)
-			err := os.Chmod(filepath.Join(dir, fileTaskBrief), 0)
-			if err != nil {
-				t.Fatal(err)
-			}
-		}, true, false, []string{kFileName}, false},
-		{"0 bytes", writeTaskBrief(""), true, true, slices.Repeat([]string{kMissing}, 8), true},
+		}},
 		{
-			"no DONE WHEN", writeTaskBrief(tb.without(t, fDoneWhen).text("Task brief")),
-			true, true,
-			[]string{kMissing},
-			true,
+			name: "cannot be read", found: true, skipRoot: true, own: []string{kFileName},
+			set: func(t *testing.T, dir string) {
+				t.Helper()
+				writeTaskBrief(tb.text("Task brief"))(t, dir)
+				err := os.Chmod(filepath.Join(dir, fileTaskBrief), 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+			},
 		},
-		{"an item with no ID", with("- it works"), true, true, badItem, true},
-		{"an item with no colon", with("- T1 it works"), true, true, badItem, true},
-		{"an item of placeholders", with("- T1 : <condition>"), true, true, badItem, true},
-		{"one valid item and one bad item", with("- T1: it works\n- it works"), true, true, badItem, true},
-		{"correct, without T9", with(taskItems), true, true, nil, true},
-		{"correct, with T9", with("- T9: it works"), true, true, nil, false},
+		{name: "0 bytes", set: writeTaskBrief(""), found: true, own: slices.Repeat([]string{kMissing}, 8), lacks: true},
+		{
+			name: "no DONE WHEN", set: writeTaskBrief(tb.without(t, fDoneWhen).text("Task brief")),
+			found: true, own: []string{kMissing}, lacks: true,
+		},
+		{name: "an item with no ID", set: with("- it works"), found: true, own: badItem, lacks: true},
+		{name: "an item with no colon", set: with("- T1 it works"), found: true, own: badItem, lacks: true},
+		{name: "an item of placeholders", set: with("- T1 : <condition>"), found: true, own: badItem, lacks: true},
+		{
+			name: "one valid item and one bad item", set: with("- T1: it works\n- it works"),
+			found: true, own: badItem, lacks: true,
+		},
+		{name: "correct, without T9", set: with(taskItems), found: true, lacks: true},
+		{name: "correct, with T9", set: with("- T9: it works"), found: true},
 	}
 }
 
@@ -117,7 +120,7 @@ func (r taskBriefRun) want(st taskBriefState) []string {
 	}
 	var problems []string
 	for _, k := range st.own {
-		problems = append(problems, fileTaskBrief+": "+k)
+		problems = append(problems, one(fileTaskBrief, k)...)
 	}
 	if st.lacks {
 		problems = append(problems, one(fileBriefDev, kDoneWhen)...)
@@ -172,7 +175,7 @@ func TestCheckTaskBriefStates(t *testing.T) {
 			t.Run(st.name+", "+r.name, func(t *testing.T) {
 				t.Parallel()
 				defer compared()
-				if !st.forRoot && os.Geteuid() == 0 {
+				if st.skipRoot && os.Geteuid() == 0 {
 					t.Skip("root reads a file of mode 0")
 				}
 				r.check(t, st, in)
@@ -238,7 +241,8 @@ func TestCheckTaskBriefOfNamedBriefs(t *testing.T) {
 			for _, p := range r.Problems {
 				got = append(got, p.File)
 			}
-			if !slices.IsSortedFunc(got, cmp.Compare[string]) || !slices.Equal(slices.Compact(got), c.first) {
+			// c.first is in order, so this checks the order of the problems too.
+			if got = slices.Compact(got); !slices.Equal(got, c.first) {
 				t.Errorf("files of the problems %q, want %q\nall: %v", got, c.first, r.Problems)
 			}
 			if r.Checked != c.checked {
