@@ -352,21 +352,25 @@ change is P2, with a proposed follow-up task. Give the evidence: each
 `path:line` involved, and for a duplicate, the existing code that the
 change should use.
 
-Red run: a change that needs a red run by the rule below, and has none in its
-report, is P1. A change that needs none by that rule, and has no line in the
+Red run: a change that needs a red run by the rule below is P1 when its report
+has no run and no reason that the rule allows. A change that needs none by that rule, and has no line in the
 report with its reason, is P2. The rule:
 
    - A change that a test covers: a failing test comes first, or the test that
      covers the change runs and fails. A change of a prompt or a template that a
      golden test covers is such a change.
-   - A change of a prompt or a template that no test covers, and that changes what
-     a member does or what a check accepts: a test (a golden test or a text test)
-     is first added or extended, so that it fails without the change.
+   - Each change of behavior that no test covers, for example a change of a prompt
+     or a template that changes what a member does or what a check accepts: a test
+     (for a prompt, a golden test or a text test) is first added or extended, so
+     that it fails without the change. When no test can run the change (for
+     example a CI file), the report quotes a run that shows the old and the new
+     behavior, or says why no run is possible.
    - A change of docs only: no red run. The report of the change lists it with its
      reason in a few words, for example `docs only`.
-   - A change that does not change what a member does or what a check accepts (a
-     typo, a rewording with the same meaning): no red run. The report of the change
-     lists it with its reason in a few words, for example `same-meaning reword`.
+   - A change that does not change behavior: what the code or a member does, or
+     what a check accepts (a typo, a rewording with the same meaning): no red run.
+     The report of the change lists it with its reason in a few words, for example
+     `same-meaning reword`.
 
 Drop a finding that has no evidence (`path:line` and a probe or command
 output), names no requirement or fact, or names no fix. A conflict with a
