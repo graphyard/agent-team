@@ -397,8 +397,9 @@ The result is in section 10, with the counts before this commit and after it.
   templates task" (tip line `:703`), item 8, which says "the first backport with
   the protocols of the templates task" (tip lines `:708-709`), the paragraph "The
   templates task runs with one developer" (tip lines `:712-717`), and the open
-  item "once the report shape of R11 exists" (tip line `:1324`). The base tip
-  had these at `:697-698`, `:706-711` and `:1318`.
+  item "once the report shape of R11 exists" (tip line `:1324`). The tip lines
+  are those of commit `9536eab`; the base tip had these at `:697-698`,
+  `:706-711` and `:1318`.
 - `docs/80-development/40-backlog.md:64` ("Part (4) is in the templates task",
   "Part (4) in the templates task, then part (3) as G4") and `:81`.
 - `.agent-team/feedback/handoff.md:41` (queue item 1).
