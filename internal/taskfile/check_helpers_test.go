@@ -176,7 +176,7 @@ func brief(t *testing.T, tmpl, member string) fields {
 	return filled(t, tmpl, map[string]string{
 		"TEMPLATE": tmpl, fTaskID: folderName, "MEMBER": member, "ROUND": "first brief", "BUILDS ON": noneValue,
 		"TASK GOAL": "Add the thing", "TASK DONE WHEN": taskItems, fDoneWhen: validItems,
-		"DEPENDENTS": "none: no name is added", fCommit: someCommit,
+		"DEPENDENTS": "none: no name is added", fCommit: someCommit, "VERDICT NUMBER": "1",
 	})
 }
 

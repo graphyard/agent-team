@@ -441,8 +441,14 @@ text is not empty and is not one of the words of `DEPENDENTS` above, so that
 merge` lists in this section what it could not check. The `verdict` template has
 the section.
 
+**The brief of an output file.** A report and a review answer the newest brief
+of the member. A verdict file `verdict-<n>-<member>.md` answers the brief of the
+member whose `VERDICT NUMBER` is `<n>`, so a later verdict brief does not change
+the check of an earlier verdict. When two briefs have that number, the newest one
+counts.
+
 The `DONE WHEN` of an output file has one item for each condition ID of the
-newest brief of the member, in the form `- D<n>: met: <evidence>` or
+brief that it answers, in the form `- D<n>: met: <evidence>` or
 `- D<n>: not met: <reason>`. It has no other ID. `VERDICT: done` is allowed only
 when each item is met.
 
@@ -527,18 +533,20 @@ report before it accepts the report
   its header, so that R10, R11 and R32 hold for it too (T-28, T-32). The rule is in
   the [configuration generator design, section 8](20-config-generator.md#8-merge-rules).
 - A brief with no `TEMPLATE` field (a brief from before the templates), and an
-  output file of a member whose newest brief has no `TEMPLATE` field (T-24,
-  T-26): `task check` skips the file, which means that it makes no template check
-  of it. It checks the file name and the rounds, and that the output file has a
-  brief of the same member. It prints one note line for the file, and counts the
+  output file whose brief has no `TEMPLATE` field (T-24, T-26): `task check`
+  skips the file, which means that it makes no template check of it. It checks
+  the file name and the rounds, and that the output file has a brief of the same
+  member. A verdict file whose number no brief of the member has is skipped in the
+  same way when a brief of the member has no `TEMPLATE` field. It prints one note
+  line for the file, and counts the
   file as checked, so that an older task folder exits 0 when nothing else fails.
   The round checks stay for a skipped brief (T-34), so an archived folder with a
   real gap in its round numbers fails: `task check` is meant for open task
   folders. `task-brief.md` is always checked.
 - A task folder with a first brief with no `TEMPLATE` field and a later round file
   that has one: the first brief is skipped with a note, the round file is checked
-  against its template, the output file of the member is checked against its
-  newest brief, and the rule for `no-task-brief` below applies.
+  against its template, the output file of the member is checked against the
+  brief that it answers, and the rule for `no-task-brief` below applies.
 - A condition that conflicts with `SCOPE`, or that a member cannot meet: the
   member reports `needs-decision`, and `OPEN` is not `none`. A report with
   `needs-decision` or `blocked` and `OPEN: none` is a problem of its own kind,
@@ -559,9 +567,10 @@ report before it accepts the report
   file with the lowest number of the member), a gap in the round numbers of a
   member (`round-gap`, one problem for the member, not one for each missing
   number: it names the first round file after the gap, and its message lists the
-  missing numbers), a report without a brief of the same member, and a file name
-  that looks like a task file but does not follow the forms of section 5 are
-  problems.
+  missing numbers), an output file without a brief of the same member, a verdict
+  file whose number no brief of the member has (`no-brief` for both, unless the
+  file is skipped), and a file name that looks like a task file but does not
+  follow the forms of section 5 are problems.
 
 ### 5.2 The definition of done of the developer
 
