@@ -356,9 +356,9 @@ func TestProjectLayerDenyRules(t *testing.T) {
 		"Edit(/{{team.work_dir}}/*/probes-*/**)",
 	}
 	other := map[string][]string{
-		"personas/process-steward.yaml":            wantSteward,
-		"personas/adversarial-reviewer-trial.yaml": {"Read(/{{team.work_dir}}/*/findings.md)"},
-		"personas/claude.yaml":                     {"Skill(simplify)", "Bash(go clean*)"},
+		"personas/process-steward.yaml": wantSteward,
+		adversarialTrial:                {"Read(/{{team.work_dir}}/*/findings.md)"},
+		"personas/claude.yaml":          {"Skill(simplify)", "Bash(go clean*)"},
 	}
 	for file, want := range other {
 		if got := deny(file); !slices.Equal(got, want) {
