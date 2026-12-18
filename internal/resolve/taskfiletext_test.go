@@ -255,13 +255,21 @@ func step(t *testing.T, text string, n int) string {
 }
 
 // TestCodingWorkflowRedRun checks A17 and C33: step 1 includes the fragment of
-// the red run rule, and the fragment has the four cases, once each.
+// the red run rule, and the fragment has the four cases, once each. The text of
+// steps 1 and 2 asks for a test only when the rule does.
 func TestCodingWorkflowRedRun(t *testing.T) {
 	t.Parallel()
 	coding := words(fragment(t, codingFragment))
-	if one := step(t, coding, 1); !strings.Contains(one, includeOf(redRunFragment)) ||
-		!strings.Contains(one, "Quote the test command and its failing output") {
-		t.Errorf("step 1 does not include the rule or ask for the output: %q", one)
+	one := step(t, coding, 1)
+	lead := "1. Follow the red run rule for the change, and give in your report what it asks for. " +
+		"When it asks for a test, do the red run before you change the code, and quote the test command " +
+		"and its failing output. The rule: " + includeOf(redRunFragment)
+	if !strings.HasPrefix(one, lead) {
+		t.Errorf("step 1 is %q, want the start %q", one, lead)
+	}
+	two := "2. Make the change. When step 1 ran a test, the change must make it pass: run the test again."
+	if got := strings.TrimSpace(step(t, coding, 2)); got != two {
+		t.Errorf("step 2 is %q, want %q", got, two)
 	}
 	text := words(fragment(t, redRunFragment))
 	compared := testutil.CountCases(t, 4)

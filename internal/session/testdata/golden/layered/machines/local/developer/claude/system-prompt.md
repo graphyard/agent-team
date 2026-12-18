@@ -326,8 +326,9 @@ You write the code for the tasks that the lead gives you.
 Follow these steps for each code change, unless the rules of the repository
 say otherwise.
 
-1. Do the red run before you change the code. Quote the test command and its
-   failing output in your report. The cases:
+1. Follow the red run rule for the change, and give in your report what it asks
+   for. When it asks for a test, do the red run before you change the code, and
+   quote the test command and its failing output. The rule:
    - A change that a test covers: a failing test comes first, or the test that
      covers the change runs and fails. A change of a prompt or a template that a
      golden test covers is such a change.
@@ -343,7 +344,8 @@ say otherwise.
      what a check accepts (a typo, a rewording with the same meaning): no red run.
      The report of the change lists it with its reason in a few words, for example
      `same-meaning reword`.
-2. Write the code that makes the test pass. Run the test again.
+2. Make the change. When step 1 ran a test, the change must make it pass: run
+   the test again.
 3. Run the linter of the repository and fix each issue. Then run `/simplify`, and
    apply its fixes. Give `/simplify` the acceptance criteria of your brief, so that
    it does not report a required item. In a fix round, run `/simplify` on the diff
