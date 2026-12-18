@@ -258,8 +258,8 @@ func (f *folder) checkBrief(s *sink, tf taskFile, data []byte) {
 	values := s.header(data, want)
 	f.checkTaskID(s, values)
 	checkBriefName(s, tf, values)
-	if builds := values[fieldBuildsOn]; tf.round > 0 && builds != "" && !f.regularFile(builds) {
-		s.addf(BadValue, "%s is %q, which is not a file of the task folder", fieldBuildsOn, builds)
+	if builds := values[fieldBuildsOn]; tf.round > 0 && builds != "" {
+		f.checkBuildsOn(s, tf, builds)
 	}
 	if v, ok := values[fieldDoneWhen]; ok {
 		if l := briefItems(v, f.taskItemIDs()); len(l.bad) > 0 {
@@ -270,6 +270,19 @@ func (f *folder) checkBrief(s *sink, tf taskFile, data []byte) {
 		if msg := dependentsProblem(v); msg != "" {
 			s.addf(EmptyField, "%s %s", fieldDependents, msg)
 		}
+	}
+}
+
+// checkBuildsOn checks the file that the round file tf builds on: it is a file
+// of the folder, and it is not tf or a later round file of its member.
+func (f *folder) checkBuildsOn(s *sink, tf taskFile, builds string) {
+	if !f.regularFile(builds) {
+		s.addf(BadValue, "%s is %q, which is not a file of the task folder", fieldBuildsOn, builds)
+		return
+	}
+	if b, ok := parseFileName(builds); ok && b.kind == kindBrief && b.member == tf.member && b.round >= tf.round {
+		s.addf(BadValue, "%s is %q, but a round file does not build on itself or on a later round of its member",
+			fieldBuildsOn, builds)
 	}
 }
 

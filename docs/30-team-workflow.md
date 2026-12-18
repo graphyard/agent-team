@@ -501,7 +501,8 @@ each ruling into `log.md`.
 task folder, `MEMBER` is the member of the file name, and `ROUND` and `BUILDS ON`
 fit the file name (a file `brief-<member>.md` has `first brief` and `none`; a file
 `brief-<member>-fix-<n>.md` names its kind and number, and the file that it builds
-on exists). In an output file, `FINDINGS` has the form `P0 <n>, P1 <n>, P2 <n>`
+on exists and is not that round file or a later round file of its member). In an
+output file, `FINDINGS` has the form `P0 <n>, P1 <n>, P2 <n>`
 and `COMMIT` has at least one full commit id. `VERDICT` is one value of the table
 above. A value that fails one of these is a `bad-value` problem.
 
