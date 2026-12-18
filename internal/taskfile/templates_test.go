@@ -203,8 +203,8 @@ func TestStatusTemplateFields(t *testing.T) {
 	}
 }
 
-// TestLogTemplate checks A7: log has a title and one entry heading, and no
-// field line.
+// TestLogTemplate checks A7: log has a title, one example entry that a task log
+// leaves out, one entry to fill, and no field line.
 func TestLogTemplate(t *testing.T) {
 	t.Parallel()
 	text := template(t, "log")
@@ -214,8 +214,13 @@ func TestLogTemplate(t *testing.T) {
 	if got := header(t, "log"); len(got) != 0 {
 		t.Errorf("log has the field lines %q, want none", got)
 	}
-	if got := sections(t, "log"); len(got) != 1 {
-		t.Errorf("log sections %q, want one entry heading", got)
+	want := []string{"Example: 2030-01-31 lead", "<date> <author>"}
+	if got := sections(t, "log"); !slices.Equal(got, want) {
+		t.Errorf("log sections %q, want %q", got, want)
+	}
+	const leaveOut = "Do not copy the example into a task log."
+	if got := strings.Join(strings.Fields(text), " "); !strings.Contains(got, leaveOut) {
+		t.Errorf("log does not say to leave out the example: %q", got)
 	}
 }
 

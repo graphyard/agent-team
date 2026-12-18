@@ -761,7 +761,7 @@
       "library": "core",
       "path": "task-templates/log.md",
       "version": "0.1.0",
-      "content_hash": "sha256:f50385a18c2bbec5a2b12a2295b63f8cebd9d2bc2f85e06f4e92d54e5dab8a62"
+      "content_hash": "sha256:25c76f785bbfce8335e9025f804e5bc30340cce8ce86d48ed85d82642358e829"
     },
     {
       "name": "report",

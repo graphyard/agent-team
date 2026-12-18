@@ -152,7 +152,8 @@ task files of the team workflow, and a command that checks them. The design is i
   the search tool differ between projects.
 - **`status.md` and `log.md` have templates (R9).** The core lead keeps
   `status.md` current. Its deny rules and its use by the orchestrator stay in
-  the orchestrator task.
+  the orchestrator task. The log template shows one example entry that a task
+  log leaves out, so that the dated entry shape is clear (T-51).
 - **The lead has a rule for each `VERDICT` value.** The core lead says what it
   does next for each value of a report, a review and a verdict (T-30). The
   orchestrator uses the same rule.
