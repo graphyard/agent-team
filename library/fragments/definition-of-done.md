@@ -38,6 +38,6 @@ reason.
 8. **Commit messages.** Each commit message follows the rules of the repository.
 9. **Design quality.** List the searches that you ran for existing code before you
    added code, and the code that you reused or removed.
-10. **Red run.** The evidence for step 1 of the coding workflow: the test command and
-    its failing output before the change, or, for each change that has no red run,
-    the line with the reason.
+10. **Red run.** The evidence for the red run rule: the test command and its
+    failing output before the change, or, for each change that has no red run, the
+    line with the reason.
