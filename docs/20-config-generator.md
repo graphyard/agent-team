@@ -404,6 +404,8 @@ that wants another mode sets `permission_mode` in a patch of `claude`.
 (`fragments/design-quality.md`), and `reviewer` and `adversarial-reviewer`
 include the review rubric (`fragments/review-rubric.md`), each as the one
 home of its text ([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
+The coding workflow and the rubric both include the red run rule
+(`fragments/red-run.md`).
 `claude` holds the tool rules that each of them gets. They add to its lists
 and remove from them with the map form of section 8, so each rule of
 `claude` is written one time. The rules of each core persona, and the

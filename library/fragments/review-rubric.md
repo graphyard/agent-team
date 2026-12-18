@@ -28,9 +28,11 @@ change is P2, with a proposed follow-up task. Give the evidence: each
 `path:line` involved, and for a duplicate, the existing code that the
 change should use.
 
-Red run: a change that needs a red run by the rule of step 1 of the coding
-workflow, and has none in its report, is P1. A change that needs none by that
-rule, and has no line in the report with its reason, is P2.
+Red run: a change that needs a red run by the rule below, and has none in its
+report, is P1. A change that needs none by that rule, and has no line in the
+report with its reason, is P2. The rule:
+
+{{include "fragments/red-run.md"}}
 
 Drop a finding that has no evidence (`path:line` and a probe or command
 output), names no requirement or fact, or names no fix. A conflict with a

@@ -165,8 +165,8 @@ func checkDoneFragment(t *testing.T) {
 	if !strings.Contains(c7, "steps 3 and 4 of the coding workflow") {
 		t.Errorf("check 7 does not link steps 3 and 4: %q", c7)
 	}
-	if !strings.Contains(c10, "step 1 of the coding workflow") || !strings.Contains(c10, "the line with the reason") {
-		t.Errorf("check 10 does not link step 1 or ask for the reason line: %q", c10)
+	if !strings.Contains(c10, "the red run rule") || !strings.Contains(c10, "the line with the reason") {
+		t.Errorf("check 10 does not name the red run rule or ask for the reason line: %q", c10)
 	}
 	for _, rule := range append(redRunCases(), orderRules()...) {
 		if strings.Contains(c7, rule) || strings.Contains(c10, rule) {
@@ -177,7 +177,8 @@ func checkDoneFragment(t *testing.T) {
 
 // TestDefinitionOfDone checks A15: the developer prompt has the 10 checks once
 // each, in order; only the developer includes the fragment; checks 7 and 10
-// name their steps of the coding workflow and hold no rule text of them.
+// name the steps and the rule that they ask evidence for, and hold no text of
+// them.
 func TestDefinitionOfDone(t *testing.T) {
 	t.Parallel()
 	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
@@ -201,8 +202,7 @@ func TestDefinitionOfDone(t *testing.T) {
 	checkDoneFragment(t)
 }
 
-// redRunCases returns the marks of the four cases of the red run rule (A17),
-// in step 1 of the coding workflow.
+// redRunCases returns the marks of the four cases of the red run rule (A17).
 func redRunCases() []string {
 	return []string{
 		"A change that a test covers:",
@@ -240,30 +240,57 @@ func step(t *testing.T, text string, n int) string {
 	return text[start:]
 }
 
-// TestCodingWorkflowRedRun checks A17 and C33: step 1 has the four cases of
-// the red run rule, once each.
+// redRunInclude is the line that puts the red run rule into a fragment.
+const redRunInclude = `{{include "` + redRunFragment + `"}}`
+
+// TestCodingWorkflowRedRun checks A17 and C33: step 1 includes the fragment of
+// the red run rule, and the fragment has the four cases, once each.
 func TestCodingWorkflowRedRun(t *testing.T) {
 	t.Parallel()
-	text := words(fragment(t, codingFragment))
-	one := step(t, text, 1)
+	coding := words(fragment(t, codingFragment))
+	if one := step(t, coding, 1); !strings.Contains(one, redRunInclude) ||
+		!strings.Contains(one, "Quote the test command and its failing output") {
+		t.Errorf("step 1 does not include the rule or ask for the output: %q", one)
+	}
+	text := words(fragment(t, redRunFragment))
 	compared := testutil.CountCases(t, 4)
 	for _, c := range redRunCases() {
 		t.Run(c, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			if got := strings.Count(one, c); got != 1 {
-				t.Errorf("step 1 has %q %d times, want 1", c, got)
-			}
 			if got := strings.Count(text, c); got != 1 {
 				t.Errorf("the fragment has %q %d times, want 1", c, got)
 			}
+			if strings.Contains(coding, c) {
+				t.Errorf("the coding workflow states the case %q itself", c)
+			}
 		})
 	}
-	examples := []string{"`docs only`", "`same-meaning reword`", "Quote the test command and its failing output"}
-	for _, s := range examples {
-		if !strings.Contains(one, s) {
-			t.Errorf("step 1 lacks %q", s)
+	for _, s := range []string{"`docs only`", "`same-meaning reword`"} {
+		if !strings.Contains(text, s) {
+			t.Errorf("the fragment lacks %q", s)
 		}
+	}
+}
+
+// TestRedRunRuleInPrompts checks T-52: the merged prompt of each member that
+// makes or ranks a change holds each case of the red run rule once.
+func TestRedRunRuleInPrompts(t *testing.T) {
+	t.Parallel()
+	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
+	want := map[string]int{lead: 0, developer: 1, reviewer: 1, adversarial: 1}
+	compared := testutil.CountCases(t, 4)
+	for name, n := range want {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			prompt := words(personaPrompt(t, member(t, team, name)))
+			for _, c := range redRunCases() {
+				if got := strings.Count(prompt, c); got != n {
+					t.Errorf("prompt of %s has %q %d times, want %d", name, c, got, n)
+				}
+			}
+		})
 	}
 }
 
@@ -297,7 +324,7 @@ func TestCodingWorkflowCheckOrder(t *testing.T) {
 
 // TestCodingRulesOnce checks A30: the prompt of the developer holds the text
 // of each case of the red run rule and each rule of the order once, and the
-// fragment of the definition of done links steps 1, 3 and 4.
+// fragment of the definition of done names the rule and links steps 3 and 4.
 func TestCodingRulesOnce(t *testing.T) {
 	t.Parallel()
 	prompt := fullPrompt(t, developer)
@@ -312,7 +339,7 @@ func TestCodingRulesOnce(t *testing.T) {
 		}
 	}
 	done := words(fragment(t, doneFragment))
-	for _, s := range []string{"step 1 of the coding workflow", "steps 3 and 4 of the coding workflow"} {
+	for _, s := range []string{"the red run rule", "steps 3 and 4 of the coding workflow"} {
 		if !strings.Contains(done, s) {
 			t.Errorf("the definition of done lacks the link %q", s)
 		}
@@ -349,14 +376,13 @@ func TestRoundRuleOnce(t *testing.T) {
 
 // The two sentences of the rubric that rank the red run (A16).
 const (
-	rubricP1 = "a change that needs a red run by the rule of step 1 of the coding workflow, " +
-		"and has none in its report, is P1."
+	rubricP1 = "a change that needs a red run by the rule below, and has none in its report, is P1."
 	rubricP2 = "A change that needs none by that rule, and has no line in the report with its reason, is P2."
 )
 
 // TestRubricRedRun checks A16: each of the two sentences is once in the prompt
-// of each reviewer, and in no other prompt; the rubric does not state the cases
-// of the rule.
+// of each reviewer, and in no other prompt; the rubric includes the rule and
+// states no case of it itself.
 func TestRubricRedRun(t *testing.T) {
 	t.Parallel()
 	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
@@ -375,6 +401,9 @@ func TestRubricRedRun(t *testing.T) {
 		})
 	}
 	rubric := words(fragment(t, "fragments/review-rubric.md"))
+	if !strings.Contains(rubric, redRunInclude) {
+		t.Errorf("the rubric does not include the red run rule: %q", rubric)
+	}
 	for _, c := range redRunCases() {
 		if strings.Contains(rubric, c) {
 			t.Errorf("the rubric states the case %q", c)
@@ -410,7 +439,7 @@ func TestPromptTemplateNamesExist(t *testing.T) {
 			}
 		}
 	}
-	const wantFiles = 14
+	const wantFiles = 15
 	if files != wantFiles {
 		t.Errorf("read %d files, want %d", files, wantFiles)
 	}

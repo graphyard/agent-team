@@ -326,18 +326,17 @@ say otherwise.
 
 1. Do the red run before you change the code. Quote the test command and its
    failing output in your report. The cases:
-   - A change that a test covers: write the failing test first, or run the test
-     that covers the change. Run it and make sure that it fails. A change of a
-     prompt or a template that a golden test covers is such a change.
+   - A change that a test covers: a failing test comes first, or the test that
+     covers the change runs and fails. A change of a prompt or a template that a
+     golden test covers is such a change.
    - A change of a prompt or a template that no test covers, and that changes what
-     a member does or what a check accepts: first add or extend a test (a golden
-     test or a text test) that fails without the change, run it, then make the
-     change.
-   - A change of docs only: no red run. List it in your report with its reason in
-     a few words, for example `docs only`.
+     a member does or what a check accepts: a test (a golden test or a text test)
+     is first added or extended, so that it fails without the change.
+   - A change of docs only: no red run. The report of the change lists it with its
+     reason in a few words, for example `docs only`.
    - A change that does not change what a member does or what a check accepts (a
-     typo, a rewording with the same meaning): no red run. List it in your report
-     with its reason in a few words, for example `same-meaning reword`.
+     typo, a rewording with the same meaning): no red run. The report of the change
+     lists it with its reason in a few words, for example `same-meaning reword`.
 2. Write the code that makes the test pass. Run the test again.
 3. Run the linter of the repository and fix each issue. Then run `/simplify`, and
    apply its fixes. Give `/simplify` the acceptance criteria of your brief, so that
@@ -390,9 +389,9 @@ reason.
 8. **Commit messages.** Each commit message follows the rules of the repository.
 9. **Design quality.** List the searches that you ran for existing code before you
    added code, and the code that you reused or removed.
-10. **Red run.** The evidence for step 1 of the coding workflow: the test command and
-    its failing output before the change, or, for each change that has no red run,
-    the line with the reason.
+10. **Red run.** The evidence for the red run rule: the test command and its
+    failing output before the change, or, for each change that has no red run, the
+    line with the reason.
 
 Design quality. Keep the code base and its
 docs simple, cohesive and easy to maintain. Make the code only as complex

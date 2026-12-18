@@ -616,7 +616,7 @@ with the reason. The standard checks are these:
 8. Commit messages follow the rules of the repository.
 9. Design quality: the searches for existing code that the developer ran, and the
    code that it reused or removed.
-10. Red run: the evidence for the red run rule of step 1 of the coding workflow
+10. Red run: the evidence for the red run rule
     ([section 6](#6-fragments)): the test command and its failing output before
     the change, or, for each change that has no red run, the line with its reason
     that the rule asks for. This check holds no rule of its own, so that the rule
@@ -744,9 +744,11 @@ provider-neutral.
   worktrees of a task are in the task folder. In a repo that uses pull
   requests, the lead opens one only when the user asks.
 
-Step 1 of `fragments/claude-coding.md` is the one home of the red run rule
-(owner decisions T-13, T-19, T-23, T-29 and T-35; the text changes in the code
-round). The rule has these cases:
+The fragment `fragments/red-run.md` is the one home of the red run rule (owner
+decisions T-13, T-19, T-23, T-35 and T-52, which amends T-29). Step 1 of the
+coding workflow and the review rubric both include it, so that the developer
+does the red run and the reviewers rank by the same text. The rule has these
+cases:
 
 - A change that a test covers: write the failing test first (or run the test that
   covers the change), run it, and make sure that it fails. A change of a prompt

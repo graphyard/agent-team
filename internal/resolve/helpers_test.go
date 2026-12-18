@@ -77,8 +77,8 @@ func personaText(t *testing.T, path string) string {
 }
 
 // withFragments returns text with each {{include "path"}} replaced by the core
-// fragment path, without its trailing newlines. It does not expand the
-// includes of a fragment.
+// fragment path, without its trailing newlines, and with the includes of the
+// fragment replaced too.
 func withFragments(t *testing.T, text string) string {
 	t.Helper()
 	matches, err := resolve.IncludeMatches(text, "text")
@@ -87,7 +87,7 @@ func withFragments(t *testing.T, text string) string {
 	}
 	parts, last := make([]string, 0, 2*len(matches)+1), 0
 	for _, m := range matches {
-		parts = append(parts, text[last:m.Start], fragment(t, m.Path))
+		parts = append(parts, text[last:m.Start], withFragments(t, fragment(t, m.Path)))
 		last = m.End
 	}
 	return strings.Join(append(parts, text[last:]), "")
@@ -143,6 +143,7 @@ const (
 	rulesFragment      = "fragments/operating-rules.md"
 	codingFragment     = "fragments/claude-coding.md"
 	doneFragment       = "fragments/definition-of-done.md"
+	redRunFragment     = "fragments/red-run.md"
 	qualityFragment    = "fragments/design-quality.md"
 	searchFragment     = "fragments/codegraph.md"
 	workFragment       = "fragments/work-folder.md"
