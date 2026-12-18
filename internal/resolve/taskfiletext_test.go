@@ -1,0 +1,422 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package resolve_test
+
+import (
+	"io/fs"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/graphyard/agent-team/internal/testutil"
+	corelib "github.com/graphyard/agent-team/library"
+)
+
+// The folder of the template copies in the prompts of the tests: the session
+// of vars() and the machine local.
+const (
+	templatesDir   = "/sessions/s1/machines/local/task-templates/"
+	allowTaskCheck = "Bash(agent-team task check:*)"
+)
+
+// templateNames returns the names of the 9 core task file templates.
+func templateNames() []string {
+	return []string{
+		"task-brief", "change-brief", "review-brief", "verdict-brief", "report", "review", "verdict", "status", "log",
+	}
+}
+
+// fullPrompt returns the merged prompt of the member name of the core default
+// team, with the adversarial reviewer, in one line of words.
+func fullPrompt(t *testing.T, name string) string {
+	t.Helper()
+	return words(personaPrompt(t, member(t, build(t, newFixture(t, nil), defaultTeam, withAdversarial), name)))
+}
+
+// TestLeadPromptTemplates checks A14 and A25: the lead prompt names each of the
+// 9 templates once, names the command, and has the rules for status.md and
+// log.md.
+func TestLeadPromptTemplates(t *testing.T) {
+	t.Parallel()
+	prompt := fullPrompt(t, lead)
+	compared := testutil.CountCases(t, 9)
+	for _, name := range templateNames() {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			if got := strings.Count(prompt, templatesDir+name+".md"); got != 1 {
+				t.Errorf("lead prompt names the template %s %d times, want 1", name, got)
+			}
+		})
+	}
+	for _, s := range []string{
+		"Write `task-brief.md` once for the task",
+		"Before you hand a brief to its member, run `agent-team task check` on it",
+		"Run `agent-team task check` on each report, review and verdict",
+		"Rewrite `status.md` after each hand-off.",
+		"Copy each ruling of a report into `log.md`.",
+	} {
+		if got := strings.Count(prompt, s); got != 1 {
+			t.Errorf("lead prompt has %q %d times, want 1", s, got)
+		}
+	}
+}
+
+// TestLeadAllowsTaskCheck checks A14 and ruling R-6: the lead alone has the
+// allow rule for agent-team task check.
+func TestLeadAllowsTaskCheck(t *testing.T) {
+	t.Parallel()
+	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
+	want := map[string]int{lead: 1, developer: 0, reviewer: 0, adversarial: 0}
+	compared := testutil.CountCases(t, 4)
+	for name, n := range want {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			got := 0
+			m := member(t, team, name)
+			for _, rule := range effective(t, sub(t, m.Persona, "tools")[keyAllow], m.Allow) {
+				if rule == allowTaskCheck {
+					got++
+				}
+			}
+			if got != n {
+				t.Errorf("%s has the rule %s %d times, want %d", name, allowTaskCheck, got, n)
+			}
+		})
+	}
+}
+
+// TestLeadRoutesVerdicts checks A31: the lead prompt has one rule for each of
+// the 9 values of VERDICT, with its next step.
+func TestLeadRoutesVerdicts(t *testing.T) {
+	t.Parallel()
+	prompt := fullPrompt(t, lead)
+	rows := []struct{ value, next string }{
+		{"`done` (report)", "Compare the evidence of each `DONE WHEN` item"},
+		{"`blocked` (report or review)", "Read `OPEN`"},
+		{"`needs-decision` (report)", "Answer the question in the next round file"},
+		{"`failed` (report)", "write a new round file that changes the approach or the scope"},
+		{"`approve` (review)", "Rewrite `status.md`; go on to step 4"},
+		{"`approve-with-nits` (review)", "give each P2 finding to the user as a follow-up task"},
+		{"`changes-requested` (review)", "Write a fix round file for the developer with the findings"},
+		{"`merge` (verdict)", "The lead still lands only when the user asks"},
+		{"`no merge` (verdict)", "ask for a new verdict from a new process"},
+	}
+	compared := testutil.CountCases(t, 9)
+	for _, r := range rows {
+		t.Run(r.value, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			rule := "- " + r.value + ":"
+			if got := strings.Count(prompt, rule); got != 1 {
+				t.Fatalf("lead prompt has %q %d times, want 1", rule, got)
+			}
+			_, rest, _ := strings.Cut(prompt, rule)
+			rest, _, _ = strings.Cut(rest, " - `")
+			if !strings.Contains(rest, r.next) {
+				t.Errorf("the rule of %s lacks %q: %q", r.value, r.next, rest)
+			}
+		})
+	}
+}
+
+// doneChecks returns the ten checks of the definition of done, as the marks
+// that start each of them in the fragment.
+func doneChecks() []string {
+	return []string{
+		"1. **Requirements.**", "2. **Mutants.**", "3. **Loops in tests.**", "4. **Another tool decides.**",
+		"5. **Docs agree.**", "6. **Same kind.**", "7. **Checks and simplify.**", "8. **Commit messages.**",
+		"9. **Design quality.**", "10. **Red run.**",
+	}
+}
+
+// check returns the text of check n (from 1) of the fragment text.
+func check(t *testing.T, text string, n int) string {
+	t.Helper()
+	marks := doneChecks()
+	start := strings.Index(text, marks[n-1])
+	if start < 0 {
+		t.Fatalf("no check %d in %q", n, text)
+	}
+	end := len(text)
+	if n < len(marks) {
+		end = strings.Index(text, marks[n])
+	}
+	if end < start {
+		t.Fatalf("check %d is not before check %d", n, n+1)
+	}
+	return text[start:end]
+}
+
+// checkDoneFragment checks the head of the fragment and that checks 7 and 10
+// link their steps of the coding workflow and state no rule of them.
+func checkDoneFragment(t *testing.T) {
+	t.Helper()
+	text := words(fragment(t, doneFragment))
+	if !strings.HasPrefix(text, "## Definition of done") || !strings.Contains(text, "one row for each item") ||
+		!strings.Contains(text, "the rows of the `DONE WHEN` of your brief first") {
+		t.Errorf("the fragment lacks its head: %q", text)
+	}
+	c7, c10 := check(t, text, 7), check(t, text, 10)
+	if !strings.Contains(c7, "steps 3 and 4 of the coding workflow") {
+		t.Errorf("check 7 does not link steps 3 and 4: %q", c7)
+	}
+	if !strings.Contains(c10, "step 1 of the coding workflow") || !strings.Contains(c10, "the line with the reason") {
+		t.Errorf("check 10 does not link step 1 or ask for the reason line: %q", c10)
+	}
+	for _, rule := range append(redRunCases(), orderRules()...) {
+		if strings.Contains(c7, rule) || strings.Contains(c10, rule) {
+			t.Errorf("check 7 or 10 states the rule %q", rule)
+		}
+	}
+}
+
+// TestDefinitionOfDone checks A15: the developer prompt has the 10 checks once
+// each, in order; only the developer includes the fragment; checks 7 and 10
+// name their steps of the coding workflow and hold no rule text of them.
+func TestDefinitionOfDone(t *testing.T) {
+	t.Parallel()
+	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
+	prompt := words(personaPrompt(t, member(t, team, developer)))
+	last := -1
+	for i, c := range doneChecks() {
+		if got := strings.Count(prompt, c); got != 1 {
+			t.Errorf("developer prompt has %q %d times, want 1", c, got)
+		}
+		at := strings.Index(prompt, c)
+		if at <= last {
+			t.Errorf("check %d is not after check %d", i+1, i)
+		}
+		last = at
+	}
+	for _, name := range []string{lead, reviewer, adversarial} {
+		if strings.Contains(words(personaPrompt(t, member(t, team, name))), "## Definition of done") {
+			t.Errorf("the prompt of %s has the definition of done", name)
+		}
+	}
+	checkDoneFragment(t)
+}
+
+// redRunCases returns the marks of the four cases of the red run rule (A17),
+// in step 1 of the coding workflow.
+func redRunCases() []string {
+	return []string{
+		"A change that a test covers:",
+		"A change of a prompt or a template that no test covers",
+		"A change of docs only:",
+		"A change that does not change what a member does or what a check accepts",
+	}
+}
+
+// orderRules returns the marks of the order of the checks (A30), in steps 3
+// and 4 of the coding workflow.
+func orderRules() []string {
+	return []string{
+		"Run the linter of the repository and fix each issue.",
+		"Then run `/simplify`, and apply its fixes.",
+		"Only then run the full checks of the repository",
+		"In a fix round, run `/simplify` on the diff of the fix only.",
+		"A diff under 100 lines, or a diff with no code, is reviewed inline",
+		"For a task with several commits, one run over the branch before you report is enough.",
+		"An edit that the linter or `/simplify` asked for needs only a passing run of the full checks.",
+	}
+}
+
+// step returns the text of step n of the coding workflow, from its number to
+// the number of the next step.
+func step(t *testing.T, text string, n int) string {
+	t.Helper()
+	start := strings.Index(text, strconv.Itoa(n)+". ")
+	if start < 0 {
+		t.Fatalf("no step %d in %q", n, text)
+	}
+	if end := strings.Index(text, strconv.Itoa(n+1)+". "); end > start {
+		return text[start:end]
+	}
+	return text[start:]
+}
+
+// TestCodingWorkflowRedRun checks A17 and C33: step 1 has the four cases of
+// the red run rule, once each.
+func TestCodingWorkflowRedRun(t *testing.T) {
+	t.Parallel()
+	text := words(fragment(t, codingFragment))
+	one := step(t, text, 1)
+	compared := testutil.CountCases(t, 4)
+	for _, c := range redRunCases() {
+		t.Run(c, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			if got := strings.Count(one, c); got != 1 {
+				t.Errorf("step 1 has %q %d times, want 1", c, got)
+			}
+			if got := strings.Count(text, c); got != 1 {
+				t.Errorf("the fragment has %q %d times, want 1", c, got)
+			}
+		})
+	}
+	examples := []string{"`docs only`", "`same-meaning reword`", "Quote the test command and its failing output"}
+	for _, s := range examples {
+		if !strings.Contains(one, s) {
+			t.Errorf("step 1 lacks %q", s)
+		}
+	}
+}
+
+// TestCodingWorkflowCheckOrder checks A30 and T-37: steps 3 and 4 give the
+// order of the checks: the linter, then simplify, then the full checks.
+func TestCodingWorkflowCheckOrder(t *testing.T) {
+	t.Parallel()
+	text := words(fragment(t, codingFragment))
+	three, four := step(t, text, 3), step(t, text, 4)
+	both := three + " " + four
+	rules := orderRules()
+	last := -1
+	for _, s := range rules[:3] {
+		at := strings.Index(both, s)
+		if at < 0 || at <= last {
+			t.Errorf("%q is missing or out of order in steps 3 and 4: %q", s, both)
+		}
+		last = at
+	}
+	compared := testutil.CountCases(t, 4)
+	for _, s := range rules[3:] {
+		t.Run(s, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			if got := strings.Count(both, s); got != 1 {
+				t.Errorf("steps 3 and 4 have %q %d times, want 1", s, got)
+			}
+		})
+	}
+}
+
+// TestCodingRulesOnce checks A30: the prompt of the developer holds the text
+// of each case of the red run rule and each rule of the order once, and the
+// fragment of the definition of done links steps 1, 3 and 4.
+func TestCodingRulesOnce(t *testing.T) {
+	t.Parallel()
+	prompt := fullPrompt(t, developer)
+	rules := append(redRunCases(), orderRules()...)
+	const wantRules = 11
+	if len(rules) != wantRules {
+		t.Fatalf("%d rules, want %d", len(rules), wantRules)
+	}
+	for _, r := range rules {
+		if got := strings.Count(prompt, r); got != 1 {
+			t.Errorf("developer prompt has %q %d times, want 1", r, got)
+		}
+	}
+	done := words(fragment(t, doneFragment))
+	for _, s := range []string{"step 1 of the coding workflow", "steps 3 and 4 of the coding workflow"} {
+		if !strings.Contains(done, s) {
+			t.Errorf("the definition of done lacks the link %q", s)
+		}
+	}
+}
+
+// roundRule is the member rule for the rounds of an output file (A32).
+const roundRule = "Write each new round of your output file as a new level-2 section that starts with its own " +
+	"field lines. Do not change an earlier round."
+
+// TestRoundRuleOnce checks A32 and R3-1: the prompt of each of the 4 core
+// members holds the round rule once, and the persona files of the reviewers do
+// not state it.
+func TestRoundRuleOnce(t *testing.T) {
+	t.Parallel()
+	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
+	compared := testutil.CountCases(t, 4)
+	for _, name := range []string{lead, developer, reviewer, adversarial} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			prompt := words(personaPrompt(t, member(t, team, name)))
+			if got := strings.Count(prompt, roundRule); got != 1 {
+				t.Errorf("prompt of %s has the round rule %d times, want 1", name, got)
+			}
+		})
+	}
+	for _, file := range []string{"personas/reviewer.yaml", "personas/adversarial-reviewer.yaml"} {
+		if strings.Contains(words(personaText(t, file)), "level-2 section") {
+			t.Errorf("%s states the round rule", file)
+		}
+	}
+}
+
+// The two sentences of the rubric that rank the red run (A16).
+const (
+	rubricP1 = "a change that needs a red run by the rule of step 1 of the coding workflow, " +
+		"and has none in its report, is P1."
+	rubricP2 = "A change that needs none by that rule, and has no line in the report with its reason, is P2."
+)
+
+// TestRubricRedRun checks A16: each of the two sentences is once in the prompt
+// of each reviewer, and in no other prompt; the rubric does not state the cases
+// of the rule.
+func TestRubricRedRun(t *testing.T) {
+	t.Parallel()
+	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
+	want := map[string]int{lead: 0, developer: 0, reviewer: 1, adversarial: 1}
+	compared := testutil.CountCases(t, 4)
+	for name, n := range want {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			prompt := words(personaPrompt(t, member(t, team, name)))
+			for _, s := range []string{rubricP1, rubricP2} {
+				if got := strings.Count(prompt, s); got != n {
+					t.Errorf("prompt of %s has %q %d times, want %d", name, s, got, n)
+				}
+			}
+		})
+	}
+	rubric := words(fragment(t, "fragments/review-rubric.md"))
+	for _, c := range redRunCases() {
+		if strings.Contains(rubric, c) {
+			t.Errorf("the rubric states the case %q", c)
+		}
+	}
+}
+
+// templatePath finds the names in {{team.task_templates_dir}}/<name>.md.
+var templatePath = regexp.MustCompile(`\{\{team\.task_templates_dir\}\}/([a-z-]+)\.md`)
+
+// TestPromptTemplateNamesExist checks C23: each template that a core persona
+// or fragment names is a core template, and the core text names each template.
+func TestPromptTemplateNamesExist(t *testing.T) {
+	t.Parallel()
+	seen := map[string]bool{}
+	files := 0
+	for _, glob := range []string{"personas/*.yaml", "fragments/*.md"} {
+		paths, err := fs.Glob(corelib.FS, glob)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range paths {
+			b, err := fs.ReadFile(corelib.FS, p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files++
+			for _, m := range templatePath.FindAllStringSubmatch(string(b), -1) {
+				seen[m[1]] = true
+				if !slices.Contains(templateNames(), m[1]) {
+					t.Errorf("%s names the template %s, which the core lacks", p, m[1])
+				}
+			}
+		}
+	}
+	const wantFiles = 14
+	if files != wantFiles {
+		t.Errorf("read %d files, want %d", files, wantFiles)
+	}
+	for _, name := range templateNames() {
+		if !seen[name] {
+			t.Errorf("no core persona or fragment names the template %s", name)
+		}
+	}
+}

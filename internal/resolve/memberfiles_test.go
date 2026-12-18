@@ -42,9 +42,15 @@ const genericBrief = "brief-<member>.md"
 // workflow. It names the brief of a developer in each prompt.
 const cleanupExample = "/<task id>/brief-developer.md'"
 
-// taskFiles returns each task file name in text, without the cleanup example.
+// templateFile matches the path of a task file template, and the name
+// task-brief.md, which belongs to the task and to no member.
+var templateFile = regexp.MustCompile(`[^\s'"` + "`" + `]*task-templates/[a-z-]+\.md|\btask-brief\.md`)
+
+// taskFiles returns each task file name in text, without the cleanup example,
+// the paths of the templates and task-brief.md.
 func taskFiles(text string) []string {
-	return taskFile.FindAllString(strings.ReplaceAll(text, cleanupExample, ""), -1)
+	text = templateFile.ReplaceAllString(strings.ReplaceAll(text, cleanupExample, ""), "")
+	return taskFile.FindAllString(text, -1)
 }
 
 // namesOf returns the task file names of the member called member, by kind.
@@ -123,6 +129,10 @@ func TestTaskFiles(t *testing.T) {
 	const wantTexts = 4
 	if compared != wantTexts {
 		t.Errorf("compared %d texts, want %d", compared, wantTexts)
+	}
+	// The templates excuse only their own paths and task-brief.md.
+	if got := taskFiles("`/s/m/task-templates/report.md`, task-brief.md, `report.md`, review-brief.md"); len(got) != 2 {
+		t.Errorf("taskFiles of templates = %q, want report.md and review-brief.md", got)
 	}
 }
 

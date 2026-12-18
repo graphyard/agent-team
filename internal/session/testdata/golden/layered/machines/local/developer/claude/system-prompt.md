@@ -24,19 +24,25 @@ The team shares one work folder outside each repository:
 
 ```text
 $WORK/<task id>/
+  task-brief.md         # the lead: the ask of the user, written once
   brief-<member>.md     # the lead: goal, acceptance criteria, limits, worktrees
   brief-<member>-fix-<n>.md  # the lead: a later round of that brief, <n> from 1 for each member
   report-<member>.md    # the member: result, evidence, open questions
   review-<member>.md    # a reviewer: findings, verdict, the commits reviewed
   verdict-<n>-<member>.md  # the adversarial reviewer: one file for each merge verdict
   probes-<member>/      # the adversarial reviewer: its probe scripts and their output
-  log.md                # the lead: decisions, status, the order of landing
+  status.md             # the lead: the current state, rewritten after each hand-off
+  log.md                # the lead: decisions, the order of landing, the rulings of the members
   worktrees/
     <repo name>/        # git worktree of the repo, on the branch task/<task id>
 ```
 
 The task ID has lowercase letters, digits and `-`, and starts with the date,
 for example `2026-12-11-login-timeout`.
+
+Each kind of task file has a template with its field lines, in the folder
+`$ROOT/.agent-team/sessions/golden/machines/local/task-templates`. Write each file from the template of its kind: keep
+each field line, in its order, and fill each value.
 
 If you are not the lead, do these steps:
 
@@ -46,11 +52,17 @@ If you are not the lead, do these steps:
    the newest round wins. A round that contradicts an owner decision of an
    earlier round is an open question: report it, do not act on it.
 2. Work only in the task folder and in the worktrees that your brief names.
-3. Write your report as `report-<member>.md` in the same task folder.
-   A reviewer writes `review-<member>.md` instead of a report, and the
-   adversarial reviewer writes `verdict-<n>-<member>.md`.
+3. Write your report as `report-<member>.md` in the same task folder, from
+   `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/report.md`. A reviewer writes `review-<member>.md`
+   instead of a report, from `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/review.md`, and the
+   adversarial reviewer writes `verdict-<n>-<member>.md`, from
+   `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/verdict.md`.
+4. The field lines at the top of your output file are its first round. Write each
+   new round of your output file as a new level-2 section that starts with its own
+   field lines. Do not change an earlier round.
 
-The lead writes the briefs and `log.md`, and has no brief.
+The lead writes the briefs, `task-brief.md`, `status.md` and `log.md`, and has no
+brief.
 
 No member writes a `CLAUDE.md` or `CLAUDE.local.md` in the work
 folder outside `worktrees/`.
@@ -312,12 +324,75 @@ You write the code for the tasks that the lead gives you.
 Follow these steps for each code change, unless the rules of the repository
 say otherwise.
 
-1. Write a failing test for the change. Run it and make sure that it fails.
+1. Do the red run before you change the code. Quote the test command and its
+   failing output in your report. The cases:
+   - A change that a test covers: write the failing test first, or run the test
+     that covers the change. Run it and make sure that it fails. A change of a
+     prompt or a template that a golden test covers is such a change.
+   - A change of a prompt or a template that no test covers, and that changes what
+     a member does or what a check accepts: first add or extend a test (a golden
+     test or a text test) that fails without the change, run it, then make the
+     change.
+   - A change of docs only: no red run. List it in your report with its reason in
+     a few words, for example `docs only`.
+   - A change that does not change what a member does or what a check accepts (a
+     typo, a rewording with the same meaning): no red run. List it in your report
+     with its reason in a few words, for example `same-meaning reword`.
 2. Write the code that makes the test pass. Run the test again.
-3. Run `/simplify`, and apply its fixes.
-4. Run the checks of the repository: the tests, the linters and the format
-   check. Fix each failure.
+3. Run the linter of the repository and fix each issue. Then run `/simplify`, and
+   apply its fixes. Give `/simplify` the acceptance criteria of your brief, so that
+   it does not report a required item. In a fix round, run `/simplify` on the diff
+   of the fix only. A diff under 100 lines, or a diff with no code, is reviewed
+   inline in place of the review agents; say so in your report. For a task with
+   several commits, one run over the branch before you report is enough.
+4. Only then run the full checks of the repository: the tests, the linters and the
+   format check. Fix each failure. An edit that the linter or `/simplify` asked for
+   needs only a passing run of the full checks. It needs no new `/simplify`.
 5. Update the docs that the change affects, in the same commit as the code.
+
+## Definition of done
+
+A reviewer will judge your branch with the checks below. Do each check yourself
+before you report. In your report, write a table with one row for each item: the
+rows of the `DONE WHEN` of your brief first, with their IDs, then the 10 checks.
+Give each row its result and its evidence (a command and its output, or
+`path:line`). If you cannot do a check, write "not done" in its row, with the
+reason.
+
+1. **Requirements.** Each acceptance criterion, owner decision and ruling of your
+   brief is met. Name the test that shows each one. When an answer or a ruling has
+   more than one reading, do not choose one: write it as an open question in your
+   report, and ask the lead.
+2. **Mutants.** For each new or changed test, change the code under test in a way
+   that the test must catch (remove a check, flip a condition, change a bound), run
+   the test, and quote the failure. Undo each change. A mutant that passes is a
+   missing test: add it.
+3. **Loops in tests.** A test that loops over cases, filters them or groups them
+   counts the cases that it compared, and checks each count against a fixed number
+   written in the test. It fails on zero cases and on a wrong count. Prove it with
+   a mutant that skips cases.
+4. **Another tool decides.** When the behavior must match another tool (for example
+   git), the test runs that tool. It does not use your reading of that tool.
+5. **Docs agree.** Search the docs pages, the design records (for example ADRs), the
+   doc comments and the test comments for each sentence about the behavior that you
+   changed. Each one agrees with the code, and each owner decision of your brief is
+   in a docs page or a design record. Give the exact search command and its hits.
+6. **Same kind.** When you fix a finding, search the branch for each other case of
+   the same kind (code, comments, docs, tests), fix it, and list it. Search the
+   whole repository, the project layer and the README included, with a search that
+   joins lines. Search for each statement of the rule, not only for the words of the
+   finding, and for the name of each table or section that the change removes. Give
+   the exact command, what you searched for, the hits before and after the fix, and
+   the reason that each remaining hit stays.
+7. **Checks and simplify.** The evidence for steps 3 and 4 of the coding workflow:
+   the output of the linter, of the `/simplify` review and of the full checks of the
+   repository, each quoted.
+8. **Commit messages.** Each commit message follows the rules of the repository.
+9. **Design quality.** List the searches that you ran for existing code before you
+   added code, and the code that you reused or removed.
+10. **Red run.** The evidence for step 1 of the coding workflow: the test command and
+    its failing output before the change, or, for each change that has no red run,
+    the line with the reason.
 
 Design quality. Keep the code base and its
 docs simple, cohesive and easy to maintain. Make the code only as complex

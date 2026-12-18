@@ -45,7 +45,8 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 				keyDeny: anys(append(claudeDeny()[1:], addedDeny(f.root, team, developer)...)...),
 			},
 			claudeOf(t, f, developer, "default") + "\n\n" + developerText + "\n\n" +
-				fragment(t, codingFragment) + "\n\n" + fragment(t, qualityFragment) + "\n",
+				fragment(t, codingFragment) + "\n\n" + fragment(t, doneFragment) + "\n\n" +
+				fragment(t, qualityFragment) + "\n",
 		},
 		{
 			reviewer, "core:personas/reviewer", model("opus", "high"),
@@ -126,7 +127,7 @@ func verdictRules(team *resolve.Team) []string {
 // [addedDeny]. root is the project root.
 func workTools(root string, team *resolve.Team) map[string]any {
 	return map[string]any{
-		keyAllow: anys(append(claudeAllow(), workRule(team))...),
+		keyAllow: anys(append(claudeAllow(), workRule(team), allowTaskCheck)...),
 		keyDeny:  anys(append(claudeDeny(), addedDeny(root, team, lead)...)...),
 	}
 }
@@ -192,7 +193,7 @@ func TestCorePersonaTools(t *testing.T) {
 		team        *resolve.Team
 		allow, deny []string
 	}{
-		{lead, team, allowed(workRule(team)), denied(addedDeny(f.root, team, lead)...)},
+		{lead, team, allowed(workRule(team), allowTaskCheck), denied(addedDeny(f.root, team, lead)...)},
 		{reviewer, team, allowed(reviewRule(team)), denied(addedDeny(f.root, team, reviewer)...)},
 		{
 			adversarial, withAdv, allowed(verdictRules(withAdv)...),
@@ -362,7 +363,7 @@ func TestCorePromptText(t *testing.T) {
 			[]string{
 				"{{team.work_dir}}", genericBrief, "report-<member>.md", "review-<member>.md",
 				"log.md", "<repo name>/", "rules 2 and 9",
-				"If you are not the lead", "A reviewer writes `review-<member>.md` instead",
+				"If you are not the lead", "A reviewer writes `review-<member>.md`",
 				"No member writes a `CLAUDE.md` or `CLAUDE.local.md` in the work\nfolder outside `worktrees/`",
 				"A `CLAUDE.md` of a repository in a worktree is part of the code",
 				"The main checkout of the home project is\n`{{repo.path}}`",
@@ -1306,7 +1307,7 @@ func TestDesignNamesPersonaRules(t *testing.T) {
 	}
 	// The rules that claude, developer, lead, reviewer and adversarial-reviewer
 	// write: the deny rules with an argument, and the others.
-	const wantADR, wantSection = 56, 19
+	const wantADR, wantSection = 56, 20
 	if inADR != wantADR || inSection != wantSection {
 		t.Errorf("compared %d rules in the ADR and %d in section 7, want %d and %d",
 			inADR, inSection, wantADR, wantSection)

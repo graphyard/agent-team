@@ -24,19 +24,25 @@ The team shares one work folder outside each repository:
 
 ```text
 $WORK/<task id>/
+  task-brief.md         # the lead: the ask of the user, written once
   brief-<member>.md     # the lead: goal, acceptance criteria, limits, worktrees
   brief-<member>-fix-<n>.md  # the lead: a later round of that brief, <n> from 1 for each member
   report-<member>.md    # the member: result, evidence, open questions
   review-<member>.md    # a reviewer: findings, verdict, the commits reviewed
   verdict-<n>-<member>.md  # the adversarial reviewer: one file for each merge verdict
   probes-<member>/      # the adversarial reviewer: its probe scripts and their output
-  log.md                # the lead: decisions, status, the order of landing
+  status.md             # the lead: the current state, rewritten after each hand-off
+  log.md                # the lead: decisions, the order of landing, the rulings of the members
   worktrees/
     <repo name>/        # git worktree of the repo, on the branch task/<task id>
 ```
 
 The task ID has lowercase letters, digits and `-`, and starts with the date,
 for example `2026-12-11-login-timeout`.
+
+Each kind of task file has a template with its field lines, in the folder
+`$ROOT/.agent-team/sessions/golden/machines/local/task-templates`. Write each file from the template of its kind: keep
+each field line, in its order, and fill each value.
 
 If you are not the lead, do these steps:
 
@@ -46,11 +52,17 @@ If you are not the lead, do these steps:
    the newest round wins. A round that contradicts an owner decision of an
    earlier round is an open question: report it, do not act on it.
 2. Work only in the task folder and in the worktrees that your brief names.
-3. Write your report as `report-<member>.md` in the same task folder.
-   A reviewer writes `review-<member>.md` instead of a report, and the
-   adversarial reviewer writes `verdict-<n>-<member>.md`.
+3. Write your report as `report-<member>.md` in the same task folder, from
+   `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/report.md`. A reviewer writes `review-<member>.md`
+   instead of a report, from `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/review.md`, and the
+   adversarial reviewer writes `verdict-<n>-<member>.md`, from
+   `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/verdict.md`.
+4. The field lines at the top of your output file are its first round. Write each
+   new round of your output file as a new level-2 section that starts with its own
+   field lines. Do not change an earlier round.
 
-The lead writes the briefs and `log.md`, and has no brief.
+The lead writes the briefs, `task-brief.md`, `status.md` and `log.md`, and has no
+brief.
 
 No member writes a `CLAUDE.md` or `CLAUDE.local.md` in the work
 folder outside `worktrees/`.
@@ -326,8 +338,16 @@ Do these steps for each task:
    `log.md`, and continue from the last status entry. If the folder has
    no `log.md`, or a branch or a worktree has the task ID and no folder,
    stop and ask the user. Then create what the task still lacks: the task
-   folder and the worktrees (see "Git workflow"). Write a first brief for
-   each member as `brief-<member>.md`. Give the goal, the
+   folder and the worktrees (see "Git workflow"). Write `task-brief.md` once for
+   the task, from `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/task-brief.md`: the ask of the
+   user, with each condition of the user as an item of its `DONE WHEN`. Write
+   `status.md` from `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/status.md`, and `log.md` from
+   `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/log.md`. Write a first brief for each member as
+   `brief-<member>.md`, from the template of its kind:
+   `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/change-brief.md` for a member on the `developer`
+   persona, `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/review-brief.md` for a reviewer and
+   `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/verdict-brief.md` for the adversarial reviewer.
+   Fill each field. Give the goal, the
    acceptance criteria, the limits and the paths of the worktrees. In each
    brief for a member on the `developer` persona,
    tell it to commit its work on `task/<task id>`.
@@ -338,18 +358,47 @@ Do these steps for each task:
    separate count, not the round number. Never add a round to a brief
    that exists: a member can miss a section that you add to a file that
    it already read. The round file names the brief that it builds on.
-   Its title names its kind of round: "Fix round", "Review round" or
-   "Verdict".
-2. Hand each brief to its member, for example `developer` or `reviewer`,
+   Write it from the template of the same kind. Its field `ROUND` names its
+   kind of round: `Fix round <n>`, `Review round <n>` or `Verdict <n>`.
+2. Before you hand a brief to its member, run `agent-team task check` on it, and
+   fix each problem that it prints. The command is
+   `agent-team task check '$WORK/<task id>' <file>...`; with no file,
+   it checks each task file of the folder. Rewrite `status.md` after each
+   hand-off.
+   Hand each brief to its member, for example `developer` or `reviewer`,
    as the section Hand-offs says. Each hand-off message, also for a first
    brief, names the full path of the file that it hands over, also a
    round file, and the start tip of the round: the output of
    `git rev-parse task/<task id>`, one for each repository of the task.
-3. Read each report and compare it with its brief. If a report does not
+3. Run `agent-team task check` on each report, review and verdict that a member
+   hands over. A file with a problem goes back to its member in a new round
+   file. Then read it and compare it with its brief. Copy each ruling of a
+   report into `log.md`. If a report does not
    meet its brief, or a review, `review-<member>.md`, has an open P0 or P1
    finding, write a new round file of the brief (step 1). Do this until no
    review has an open P0 or P1 finding. A defect that a review gives no
-   rank counts as P1.
+   rank counts as P1. Follow the rule of the `VERDICT` of the file, after
+   `agent-team task check` passes on it:
+
+   - `done` (report): Compare the evidence of each `DONE WHEN` item, run the
+     gates of the task, copy the rulings into `log.md`, rewrite `status.md`, and
+     give the work to the next member or reviewer.
+   - `blocked` (report or review): Read `OPEN`, give the member the missing input
+     in a new round file, or ask the user when only the user can give it.
+   - `needs-decision` (report): Answer the question in the next round file when
+     the brief, the plan or an earlier owner decision answers it; ask the user
+     when it does not.
+   - `failed` (report): Read `EVIDENCE`, write a new round file that changes the
+     approach or the scope, and tell the user when the same task fails twice.
+   - `approve` (review): Rewrite `status.md`; go on to step 4.
+   - `approve-with-nits` (review): As `approve`, and give each P2 finding to the
+     user as a follow-up task in step 4.
+   - `changes-requested` (review): Write a fix round file for the developer with
+     the findings, then ask for a new review round.
+   - `merge` (verdict): Rewrite `status.md`; go on to step 4. The lead still
+     lands only when the user asks.
+   - `no merge` (verdict): Write a fix round file with the findings and the items
+     under `## Not checked`, then ask for a new verdict from a new process.
 4. Report the result to the user. Land the work only when the user asks.
    Before you land, run `git rev-parse task/<task id>` in the main
    checkout. A review whose scope is

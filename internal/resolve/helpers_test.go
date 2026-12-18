@@ -112,9 +112,11 @@ func claudeOf(t *testing.T, f fixture, name, team string) string {
 }
 
 // withWorkRoot returns text with each {{team.work_dir}} replaced by the work
-// root of team in the fixture f, and each {{repo.path}} by the project root.
+// root of team in the fixture f, each {{repo.path}} by the project root, and
+// each {{team.task_templates_dir}} by the folder of the template copies.
 func withWorkRoot(f fixture, team, text string) string {
 	text = strings.ReplaceAll(text, "{{repo.path}}", f.root)
+	text = strings.ReplaceAll(text, "{{team.task_templates_dir}}", strings.TrimSuffix(templatesDir, "/"))
 	return strings.ReplaceAll(text, "{{team.work_dir}}", resolve.WorkRoot(f.env.DataDir, f.root, team))
 }
 
@@ -140,6 +142,7 @@ const (
 	extraFragment      = "fragments/extra.md"
 	rulesFragment      = "fragments/operating-rules.md"
 	codingFragment     = "fragments/claude-coding.md"
+	doneFragment       = "fragments/definition-of-done.md"
 	qualityFragment    = "fragments/design-quality.md"
 	searchFragment     = "fragments/codegraph.md"
 	workFragment       = "fragments/work-folder.md"
