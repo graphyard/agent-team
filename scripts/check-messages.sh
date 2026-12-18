@@ -57,8 +57,8 @@ for commit in $commits; do
 	message=$(git log -1 --format=%B "$commit" | tr '\r' '\n')
 	flag "an attribution line" -i -E -e '^[[:space:]]*co-authored-by:'
 	flag 'a "Generated with" line' -i -e 'generated with'
-	flag "a process word" -i -E -e '(^|[^[:alnum:]])(wave|round|slice|phase|batch|step|stage)[ -]?[0-9]+([^[:alnum:]]|$)'
-	flag "a process word" -E -e '(^|[^[:alnum:]])([IT]-[0-9]+|L-[0-9]{8}-[0-9a-f]{6})([^[:alnum:]]|$)'
+	flag "a process word" -i -E -e '(^|[^[:alnum:]])(wave|round|slice|phase|batch|stage)[ -]?[0-9]+([^[:alnum:]]|$)'
+	flag "a process word" -E -e '(^|[^[:alnum:]])T-[0-9]+([^[:alnum:]]|$)'
 done
 
 if [ "$problems" -ne 0 ]; then

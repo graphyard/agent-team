@@ -640,13 +640,14 @@ sh scripts/same-kind.sh '<pattern>'
 
 - `check-messages.sh` checks each commit in `<base>..HEAD`. It fails for a
   `Co-Authored-By` line in any letter case, a "Generated with" line, a process
-  word (`wave`, `round`, `slice`, `phase`, `batch`, `step` or `stage` with a
-  number, a lesson or owner decision ID such as `I-77` or `T-44`, or a trial
-  lesson ID such as `L-20261216-e03781`), a merge commit, a base that is not a
-  commit, and a range with no commit. A carriage return ends a line, so a CRLF
-  message is read as lines. It prints `check-messages: checked <n> commits` when
-  it passes. The words of the rule are a project choice, so the script is not in
-  the core library.
+  word (`wave`, `round`, `slice`, `phase`, `batch` or `stage` with a number, or
+  an owner decision ID such as `T-44`), a merge commit, a base that is not a
+  commit, and a range with no commit. It allows a step of a document, such as
+  `step 3`, and a lesson ID, such as `I-77` or `L-20261216-e03781`, because a
+  commit that updates a lesson names it. A carriage return ends a line, so a
+  CRLF message is read as lines. It prints
+  `check-messages: checked <n> commits` when it passes. The words of the rule
+  are a project choice, so the script is not in the core library.
 - `same-kind.sh` prints `<file>:<line>` for each hit of the pattern in the files
   that `git ls-files` lists, with the lines of each file joined, so that
   `\s+` between two words matches a line end. `<line>` is the line of the first
