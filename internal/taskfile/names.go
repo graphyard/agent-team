@@ -28,6 +28,15 @@ type taskFile struct {
 	round int
 }
 
+// The names of the templates that the file kinds follow. A report, a review and
+// a verdict file have the same word in their names.
+const (
+	templateTaskBrief = "task-brief"
+	templateReport    = "report"
+	templateReview    = "review"
+	templateVerdict   = "verdict"
+)
+
 const (
 	taskBriefName = "task-brief.md"
 	// memberForm is the form of a member name (the team schema) without the
@@ -56,6 +65,22 @@ func groups(re *regexp.Regexp, s string) []string {
 	return m[1:]
 }
 
+// named returns the named groups of the first match of re in s, or nil when s
+// does not match. A group that is not named is not in the result.
+func named(re *regexp.Regexp, s string) map[string]string {
+	m := re.FindStringSubmatch(s)
+	if m == nil {
+		return nil
+	}
+	out := map[string]string{}
+	for i, name := range re.SubexpNames() {
+		if name != "" {
+			out[name] = m[i]
+		}
+	}
+	return out
+}
+
 // memberOK reports whether name can be a member of a task file name: a member
 // name does not end in "-fix-" and digits, so each file name has one owner.
 func memberOK(name string) bool {
@@ -78,7 +103,7 @@ func parseFileName(name string) (taskFile, bool) {
 	}
 	if g := groups(ofMember, name); len(g) > 1 && memberOK(g[1]) {
 		kind := kindReport
-		if g[0] == "review" {
+		if g[0] == templateReview {
 			kind = kindReview
 		}
 		return taskFile{kind: kind, member: g[1]}, true
