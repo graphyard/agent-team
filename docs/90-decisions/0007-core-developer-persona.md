@@ -1,6 +1,6 @@
 # ADR 0007: Core developer persona and prompt fragments
 
-- Status: Accepted; amended by [ADR 0008](0008-provider-neutral-base-persona.md) (the parent and the tool lists of the core personas), [ADR 0010](0010-team-workflow.md) (the git step of the coding workflow, the tool lists of the core personas), [ADR 0018](0018-review-rules-in-core.md) (the prompt of the core `developer` also includes the design quality standard)
+- Status: Accepted; amended by [ADR 0008](0008-provider-neutral-base-persona.md) (the parent and the tool lists of the core personas), [ADR 0010](0010-team-workflow.md) (the git step of the coding workflow, the tool lists of the core personas), [ADR 0018](0018-review-rules-in-core.md) (the prompt of the core `developer` also includes the design quality standard), [ADR 0037](0037-task-file-templates.md) (the prompt of the core `developer` also includes the definition of done, and the coding workflow has a red run rule and an order of the checks)
 - Date: 2026-12-11
 
 ## Decision

@@ -701,12 +701,14 @@ its own review and merge, before S2a1: G1 to G4.
    of 2026-12-16; done:
    [ADR 0036](90-decisions/0036-round-files-and-start-of-a-task.md)).
 7. The templates task (R10, R11, R32), which also takes the developer
-   definition of done (`I-4`).
+   definition of done (`I-4`); done:
+   [ADR 0037](90-decisions/0037-task-file-templates.md).
 8. G4, the review and lead rules, moved as protocols: the
    `adversarial-reviewer` member of the core default team, the verdict gate
    of the lead and the other lead rules (part (3) of the backlog row "Move
    the review rules of the first dogfood run into the core library"). It is
-   the first backport with the protocols of the templates task.
+   the first backport of protocols: the templates task builds none, and the
+   templates and `task check` are ready for them.
 9. S2a1 and the other steps of this section, in their order.
 
 The templates task runs with one developer. It no longer carries the
@@ -1321,7 +1323,9 @@ approved their fixes on 2026-12-15.
 - The name of the persona setting for the team core (section 5.8).
 - The format of the start record and of the improve state file.
 - The remote, the branch and the time limit of `land`, and whether it reads
-  the commit from the verdict file once the report shape of R11 exists.
+  the commit from the verdict file (the `COMMIT` field of the `verdict`
+  template, see the
+  [task file templates](30-team-workflow.md#51-the-task-file-templates), holds it).
 - The exact deny rules of sections 5.5 and 5.6 and of M2 and M6, each with
   a live test.
 - The routing table of the orchestrator (R1), within R2.

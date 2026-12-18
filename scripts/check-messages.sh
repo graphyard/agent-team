@@ -4,20 +4,9 @@
 #   sh scripts/check-messages.sh <base>
 #
 # It checks each commit in <base>..HEAD of the git repository in the current
-# folder, and exits 1 for each of these:
-#
-#   - a Co-Authored-By line, in any letter case: an attribution trailer;
-#   - a "Generated with" line;
-#   - a process word: wave, round, slice, phase, batch, step or stage with a
-#     number ("Fix wave 7"), a lesson or owner decision ID ("I-77", "T-44")
-#     or a trial lesson ID ("L-20261216-e03781");
-#   - a merge commit, because the history stays linear;
-#   - a base that is not a commit;
-#   - no commit to check.
-#
-# A carriage return ends a line, so a CRLF message and a message with CR line
-# ends are read as lines. The rules are in docs/80-development/50-process-feedback.md,
-# section 4.1, check 8, and in the fragment commit-messages.md of the project layer.
+# folder, and exits 1 for a message that it refuses, for a merge commit, for a
+# base that is not a commit and when there is no commit to check. The refusals
+# are in docs/80-development/10-static-analysis.md, section 14.
 set -eu
 
 fail() {

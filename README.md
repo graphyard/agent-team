@@ -60,6 +60,7 @@ Run the commands from inside the project, or from a folder below it.
 | `agent-team validate [--team T]` | Merges and checks the schema without writing a session |
 | `agent-team build [--team T] [--session-file F] [--id ID]` | Fetches, writes the session folder and prints its path |
 | `agent-team explain [--team T] --member M` | Prints the merged persona, then the files that contributed to it |
+| `agent-team task check <task folder> [<file>...]` | Checks the task files of a task folder (the briefs, reports, reviews, verdicts, `task-brief.md` and `status.md`) against the task file templates, and prints each problem. Exit 1 if there is one |
 | `agent-team version` | Prints the version |
 
 Libraries are cached in `<user cache>/agent-team/libs/`. `<user cache>` is
@@ -330,7 +331,7 @@ its terminals. Do not close a space that has members in it.
 <project>/.agent-team/
   project.yaml            # libraries to use, default team
   agent-team.lock         # generated: exact commit for each library
-  personas/ teams/ fragments/ capabilities/ plugins/   # project layer
+  personas/ teams/ fragments/ capabilities/ plugins/ task-templates/   # project layer
   .gitignore              # generated: ignores sessions/ and state/
   sessions/               # generated output
   state/                  # generated: tool state for each team

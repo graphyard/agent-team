@@ -1,9 +1,9 @@
 # Process feedback
 
-> **Status:** Partly implemented.
-> Built: everything on this page except section 4.1.
-> Not yet: section 4.1, the split of the trial definition of done between the
-> core and the project layer ([ADR 0037](../90-decisions/0037-task-file-templates.md)).
+> **Status:** Implemented.
+> Built: everything on this page, including section 4.1, the split of the trial
+> definition of done between the core and the project layer
+> ([ADR 0037](../90-decisions/0037-task-file-templates.md)).
 
 This page describes how the team that develops agent-team captures feedback
 about its own way of working, and how that feedback becomes improvements:
@@ -132,7 +132,7 @@ splits each part by generality, as section 8.2 asks. The file stays as a patch o
 | Check 5, docs agree | Core and project | Core: the search of each page, record and comment, with the exact command and its hits, and the line that each owner decision of the brief is in a docs page or a design record (ADRs are an example); the text is in 5.2. Project: `agent-team lock`, the lock file in the commit, and the output of `agent-team validate` (`I-98`), because they name tools and files of this repository |
 | Check 6, same kind | Core and project | Core: the search of the whole repository, the project layer and the README, for each statement of the rule and for the name of each table or section that the change removes, with a search that joins lines, the list of what was searched, the exact command, the hits before and after, and the reason that each remaining hit stays; the text is in 5.2. Project: the Perl command and the note that `rg` is not installed, which become the script `scripts/same-kind.sh`; the search for the flags that agent-team gives a third-party tool (`I-106`) |
 | Check 7, lint, simplify, full checks | Core and project | Core: the order, the diff of the fix only in a fix round, the criteria for the review, the inline review of a diff under 100 lines or with no code, one review for a task with several commits, and the line that an edit asked for by the linter or the review needs only a passing run of the full checks. These rules move to steps 3 and 4 of `fragments/claude-coding.md`, their one home (T-37; the text is in [section 6](../30-team-workflow.md#6-fragments) of the team workflow); check 7 asks for the evidence of those steps (5.2). Project: the `make lint` and `make check` targets, and the mark `I-93` (dropped from the core) |
-| Check 8, commit messages | Core and project | Core: follow the rules of the repository. Project: no attribution line (the fragment `commit-messages.md`) and the script `scripts/check-messages.sh`, which fails on an attribution line, a "Generated with" line and process words, and fails when it checked no commit |
+| Check 8, commit messages | Core and project | Core: follow the rules of the repository. Project: no attribution line (the fragment `commit-messages.md`) and the script `scripts/check-messages.sh`, whose refusals are in [section 14 of the static analysis design](10-static-analysis.md#14-message-check-and-same-kind-search) |
 | Check 9, design quality | Core | General |
 | "If you cannot do a check, write not done with the reason" | Core | General |
 | The includes of the General core check, the task file kinds, the backlog rows and the process notes, and the sentence about the output file for process notes | Project | Features of this loop |

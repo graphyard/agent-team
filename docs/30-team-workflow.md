@@ -1,9 +1,9 @@
 # Team workflow
 
-> **Status:** Partly implemented (S3).
-> Built: everything on this page except the items below.
-> Not yet: the task file templates, the `agent-team task check` command and
-> the definition of done of the developer (sections 5.1 and 5.2,
+> **Status:** Implemented (S3).
+> Built: everything on this page, including the task file templates, the
+> `agent-team task check` command and the definition of done of the developer
+> (sections 5.1 and 5.2,
 > [ADR 0037](90-decisions/0037-task-file-templates.md)), and the `status.md`
 > file and the lead steps that use them (sections 5 and 7).
 
@@ -601,9 +601,9 @@ with the reason. The standard checks are these:
    hits before and after the fix, and the reason that each remaining hit stays.
 7. Checks and simplify: the evidence for steps 3 and 4 of the coding workflow
    ([section 6](#6-fragments)): the output of the linter, of the simplify review
-   and of the full checks of the repository, each quoted, and the line that says
-   that the review ran inline when it did. This check holds no rule of its own,
-   so that the order and the way of the runs have one home.
+   and of the full checks of the repository, each quoted. This check holds no
+   rule of its own, so that the order and the way of the runs (the inline review
+   of a small diff, and the report that says so) have one home.
 8. Commit messages follow the rules of the repository.
 9. Design quality: the searches for existing code that the developer ran, and the
    code that it reused or removed.
@@ -751,7 +751,7 @@ round). The rule has these cases:
   example `docs only`, `same-meaning reword`).
 
 Steps 3 and 4 of `fragments/claude-coding.md` are the one home of the order of the
-checks (owner decision T-37; the text changes in the code round). The order is:
+checks (owner decision T-37). The order is:
 the linter of the repository and its fixes, then the simplify review and its
 fixes, then the full checks of the repository (tests, linters and the format
 check). In a fix round the review is of the diff of the fix only. The review gets
@@ -1087,10 +1087,11 @@ user says so.
   It does not write `merge` after a read alone: at least one probe or test
   that it ran against the changed behavior, with its output, must stand
   behind a `merge`. If it ran none, it writes `no merge` and names the probe
-  that it needs under "Not checked". The verdict file `verdict-<n>-<member>.md` has the
-  sections Requirements, Facts, Comparison, Findings, Owner questions,
-  Checked, Not checked and Verdict, and names the full commit id and the
-  scope. It writes no `report-<member>.md`, puts its probes in
+  that it needs under "Not checked". The verdict file `verdict-<n>-<member>.md`
+  is written from the `verdict` template (section 5.1): its field lines
+  (`VERDICT`, `COMMIT` with the full commit id, `REVIEW SCOPE`) and the sections
+  Requirements, Facts, Comparison, Findings, Owner questions, Checked and Not
+  checked. It writes no `report-<member>.md`, puts its probes in
   `probes-<member>/` of the task folder and not in a worktree, changes no
   file in a worktree, and does not commit.
 - The rubric that `reviewer` and `adversarial-reviewer` share is the
