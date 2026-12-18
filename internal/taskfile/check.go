@@ -261,6 +261,9 @@ func (f *folder) checkBrief(s *sink, tf taskFile, data []byte) {
 	if builds := values[fieldBuildsOn]; tf.round > 0 && builds != "" {
 		f.checkBuildsOn(s, tf, builds)
 	}
+	if v, ok := values[fieldVerdictNumber]; ok {
+		f.checkVerdictNumber(s, tf, v)
+	}
 	if v, ok := values[fieldDoneWhen]; ok {
 		if l := briefItems(v, f.taskItemIDs()); len(l.bad) > 0 {
 			s.add(DoneWhen, strings.Join(l.bad, itemSep))
@@ -283,6 +286,29 @@ func (f *folder) checkBuildsOn(s *sink, tf taskFile, builds string) {
 	if b, ok := parseFileName(builds); ok && b.kind == kindBrief && b.member == tf.member && b.round >= tf.round {
 		s.addf(BadValue, "%s is %q, but a round file does not build on itself or on a later round of its member",
 			fieldBuildsOn, builds)
+	}
+}
+
+// checkVerdictNumber checks the VERDICT NUMBER of the brief tf: a number from 1
+// with no leading zero, which no earlier brief of its member has.
+func (f *folder) checkVerdictNumber(s *sink, tf taskFile, value string) {
+	if !isNumber(value) {
+		s.addf(BadValue, "%s is %q, which is not a number from 1 with no leading zero", fieldVerdictNumber, value)
+		return
+	}
+	for _, name := range f.briefs[tf.member] {
+		if name == s.file {
+			return
+		}
+		data, err := f.read(name)
+		if err != nil {
+			continue // the check of that brief reports it
+		}
+		if n, _ := firstValue(data, fieldVerdictNumber); n == value {
+			s.addf(BadValue, "%s is %q, which %s has too: give each verdict brief its own number",
+				fieldVerdictNumber, value, name)
+			return
+		}
 	}
 }
 
