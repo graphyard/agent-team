@@ -990,10 +990,11 @@ user says so.
      later round as a round file (the pointer in section 5 names the rules).
      Write `status.md` from its template, and keep it current: rewrite it after
      each hand-off.
-  2. Run `agent-team task check` on each brief. Then give each brief to its
-     member, for example `developer` or `reviewer`, as the generated section
-     Hand-offs of the prompt says
-     ([Messages between members](35-member-messages.md#8-prompts)).
+  2. Run `agent-team task check` on each brief that is handed over, and name its
+     file: the check of the whole folder can fail on an older output file until
+     its member writes the new round. Then give each brief to its member, for
+     example `developer` or `reviewer`, as the generated section Hand-offs of the
+     prompt says ([Messages between members](35-member-messages.md#8-prompts)).
   3. Check each report against its brief: run `agent-team task check` on the
      report, and compare the evidence of each `DONE WHEN` item. Copy each ruling
      of a report into `log.md`. Write a new round file until
