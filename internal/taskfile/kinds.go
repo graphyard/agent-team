@@ -21,7 +21,8 @@ type ProblemKind int
 // workflow design.
 const (
 	// FileName is a file name that does not follow the forms of the work
-	// folder, or a named file that the command cannot check.
+	// folder, a named file that the command does not check, or a file that it
+	// cannot read.
 	FileName ProblemKind = iota + 1
 	// MissingField is a field of the template that the file lacks.
 	MissingField
