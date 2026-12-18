@@ -12,7 +12,9 @@
   a new verdict from a new process after `no merge`, T-31),
   [ADR 0019](0019-general-core.md) (the General core rule covers templates),
   [ADR 0036](0036-round-files-and-start-of-a-task.md) (the field `ROUND` of a
-  brief, not its title, names the kind of a round)
+  brief, not its title, names the kind of a round, and at the start of a task
+  the lead reads `status.md` for the current state and no longer continues from
+  the last status entry of `log.md`)
 
 Each of these ADRs names this ADR in its status line and in the
 [index](README.md).
@@ -167,6 +169,12 @@ task files of the team workflow, and a command that checks them. The design is i
   same one. `task check` reports another form, and the later brief of two with
   one number, as `bad-value`. So the round file that sends a verdict file back
   has the next `VERDICT NUMBER` (T-59).
+- **The lead resumes a task from `status.md` (T-60).** When the task folder
+  exists, the lead reads `status.md` for the current state and `log.md` for the
+  history. In an older folder that has `log.md` and no `status.md`, it
+  continues from the last entry of `log.md`, then writes `status.md`. A folder
+  with no `log.md`, or a branch or a worktree with the task ID and no folder,
+  stops the lead: it asks the user (G3-9 of ADR 0036).
 - **The lead needs `agent-team` on its `PATH` (T-57)**, in a version that has
   `task check`. When it does not have one, it tells the user, and does not
   report the check as passed.
