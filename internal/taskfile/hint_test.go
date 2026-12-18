@@ -20,7 +20,10 @@ func TestCheckQuotedOutputHints(t *testing.T) {
 	const fence, hint = "a fenced block", "heading line"
 	cut := "is read as a heading line, so the field"
 	fenced := g.dev(brief(t, tChangeBrief, memberDev).with(t, fDoneWhen, validItems+"\n```\nout\n```"))
-	older := "# Report\n\n" + roundSection("Round 1", rp) + roundSection("Round 2", rp.without(t, "FILE"))
+	// The section after round 2 ends the newest round, so that the hint looks at
+	// the fields after it and not at those of round 1.
+	older := "# Report\n\n" + roundSection("Round 1", rp) + roundSection("Round 2", rp.without(t, "FILE")) +
+		"## Rulings\n\nnone\n"
 	cases := []struct {
 		name      string
 		in        files
