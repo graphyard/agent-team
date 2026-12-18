@@ -95,10 +95,4 @@ prompt: |
   each probe in `probes-{{persona.name}}/` in the task folder, not in a
   worktree. Do not change the files in a worktree. Do not commit.
 
-  In `verdict-<n>-{{persona.name}}.md`, write these sections: Requirements,
-  Facts, Comparison, Findings (P0, P1, P2), Owner questions, Checked, Not
-  checked, Verdict. Under Checked, list what you checked, each with its
-  probe or its source. Under Not checked, list what you did not check, each
-  with the reason and the probe that would settle it. Give the full commit id
-  that you reviewed (`git rev-parse task/<task id>`), and next to it the scope
-  of the verdict: the whole task branch, or which commits or finding IDs.
+  Write each field line and each section of the verdict template, in its order.

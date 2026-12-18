@@ -304,7 +304,7 @@ func TestFragmentsAreIncluded(t *testing.T) {
 	// claude-coding, codegraph, design-quality, git-workflow, operating-rules,
 	// review-rubric and work-folder. The project layer changes with the
 	// improve step, so its count is not fixed.
-	const wantCore = 7
+	const wantCore = 8
 	if scan.checked[libCore] != wantCore || scan.checked[libProject] == 0 {
 		t.Errorf("checked %d core and %d project fragments, want %d and at least 1",
 			scan.checked[libCore], scan.checked[libProject], wantCore)

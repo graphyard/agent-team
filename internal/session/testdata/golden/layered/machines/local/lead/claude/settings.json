@@ -27,6 +27,7 @@
       "$WORK"
     ],
     "allow": [
+      "Bash(agent-team task check:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",
       "Bash(git rev-parse:*)",

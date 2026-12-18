@@ -13,8 +13,10 @@ import (
 
 // The texts that mark each review rule in a prompt. Each rule has one home
 // in the core library, and a member that has the rule has its text once. The
-// review round protocol and the verdict gate are not in the core: markRounds
-// and markGate count 0 everywhere.
+// IDs and the check of each open finding of a review round, and the verdict
+// gate, are not in the core: markRounds and markGate count 0 everywhere. The
+// rule that each round of an output file is a new section is core text of
+// work-folder.md (TestRoundRuleOnce).
 const (
 	markRubric   = "**P0 Blocker.**"
 	markScaffold = "Test scaffolding:"
@@ -91,7 +93,7 @@ func TestAdversarialReviewerRules(t *testing.T) {
 		"6. **Verdict.**", "- **Code.**", "- **Tests.**", "- **Designs.**", "- **Docs.**",
 		"Report at most five P2 findings in a verdict.", "Group the P2 findings of one cause in one finding.",
 		"Do not write `merge` after a read alone.", "list it under \"Not checked\"",
-		"Owner questions, Checked, Not checked, Verdict.",
+		"Write each field line and each section of the verdict template, in its order.",
 		"`verdict-<n>-adversarial-reviewer.md`", "`probes-adversarial-reviewer/`",
 		"names no requirement or fact",
 		"write `no merge`, and under \"Not checked\" name the probe that you need",

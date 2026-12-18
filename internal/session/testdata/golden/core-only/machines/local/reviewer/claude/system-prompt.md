@@ -24,19 +24,25 @@ The team shares one work folder outside each repository:
 
 ```text
 $WORK/<task id>/
+  task-brief.md         # the lead: the ask of the user, written once
   brief-<member>.md     # the lead: goal, acceptance criteria, limits, worktrees
   brief-<member>-fix-<n>.md  # the lead: a later round of that brief, <n> from 1 for each member
   report-<member>.md    # the member: result, evidence, open questions
   review-<member>.md    # a reviewer: findings, verdict, the commits reviewed
   verdict-<n>-<member>.md  # the adversarial reviewer: one file for each merge verdict
   probes-<member>/      # the adversarial reviewer: its probe scripts and their output
-  log.md                # the lead: decisions, status, the order of landing
+  status.md             # the lead: the current state, rewritten after each hand-off
+  log.md                # the lead: decisions, the order of landing, the rulings of the members
   worktrees/
     <repo name>/        # git worktree of the repo, on the branch task/<task id>
 ```
 
 The task ID has lowercase letters, digits and `-`, and starts with the date,
 for example `2026-12-11-login-timeout`.
+
+Each kind of task file has a template with its field lines, in the folder
+`$ROOT/.agent-team/sessions/golden/machines/local/task-templates`. Write each file from the template of its kind: keep
+each field line, in its order, and fill each value.
 
 If you are not the lead, do these steps:
 
@@ -46,11 +52,17 @@ If you are not the lead, do these steps:
    the newest round wins. A round that contradicts an owner decision of an
    earlier round is an open question: report it, do not act on it.
 2. Work only in the task folder and in the worktrees that your brief names.
-3. Write your report as `report-<member>.md` in the same task folder.
-   A reviewer writes `review-<member>.md` instead of a report, and the
-   adversarial reviewer writes `verdict-<n>-<member>.md`.
+3. Write your report as `report-<member>.md` in the same task folder, from
+   `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/report.md`. A reviewer writes `review-<member>.md`
+   instead of a report, from `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/review.md`, and the
+   adversarial reviewer writes `verdict-<n>-<member>.md`, from
+   `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/verdict.md`.
+4. The field lines at the top of your output file are its first round. Write each
+   new round of your output file as a new level-2 section that starts with its own
+   field lines. Do not change an earlier round.
 
-The lead writes the briefs and `log.md`, and has no brief.
+The lead writes the briefs, `task-brief.md`, `status.md` and `log.md`, and has no
+brief.
 
 No member writes a `CLAUDE.md` or `CLAUDE.local.md` in the work
 folder outside `worktrees/`.
@@ -337,6 +349,10 @@ because they mislead the next change. A violation that was there before the
 change is P2, with a proposed follow-up task. Give the evidence: each
 `path:line` involved, and for a duplicate, the existing code that the
 change should use.
+
+Red run: a change that needs a red run by the rule of step 1 of the coding
+workflow, and has none in its report, is P1. A change that needs none by that
+rule, and has no line in the report with its reason, is P2.
 
 Drop a finding that has no evidence (`path:line` and a probe or command
 output), names no requirement or fact, or names no fix. A conflict with a

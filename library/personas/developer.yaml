@@ -25,4 +25,6 @@ prompt: |
 
   {{include "fragments/claude-coding.md"}}
 
+  {{include "fragments/definition-of-done.md"}}
+
   {{include "fragments/design-quality.md"}}
