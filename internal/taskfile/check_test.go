@@ -163,12 +163,14 @@ func TestCheckHeader(t *testing.T) {
 	}
 }
 
-// TestCheckZeroBytes checks C20: a task brief of 0 bytes lacks its 8 fields, and
-// a first brief of 0 bytes is skipped with a note, as is the report of its member.
+// TestCheckZeroBytes checks C20: a task brief of 0 bytes lacks its 8 fields,
+// and each of the 3 briefs gets the IDs that it lacks. A first brief of 0 bytes
+// is skipped with a note, as is the report of its member.
 func TestCheckZeroBytes(t *testing.T) {
 	t.Parallel()
 	r := run(t, goodFolder(t).with(fileTaskBrief, ""))
-	wantKinds(t, r, missing(fileTaskBrief, 8)...)
+	wantKinds(t, r, slices.Concat(missing(fileTaskBrief, 8), one(fileBriefDev, kDoneWhen),
+		one(fileBriefRev, kDoneWhen), one(fileBriefAdv, kDoneWhen))...)
 	r = run(t, goodFolder(t).with(fileBriefDev, ""))
 	wantKinds(t, r)
 	if len(r.Notes) != 2 || r.Checked != 7 {
