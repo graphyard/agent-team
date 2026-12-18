@@ -12,9 +12,13 @@ config:
 # repository and of the test fixture libraries are prompt text, not
 # documents. They have no heading. Golden files are the generated output of a
 # test, such as system prompts, not documents. The lesson files of the project
-# layer are records with a fixed line format, which TestLessonFiles checks.
+# layer are records with a fixed line format, which TestLessonFiles checks. The
+# task file templates are the text of a file that a member writes: their
+# placeholders are in angle brackets, and their field lines are not Markdown
+# lists.
 ignores:
   - "library/fragments/**"
+  - "library/task-templates/**"
   - ".agent-team/fragments/**"
   - ".agent-team/feedback/lessons/**"
   - "internal/*/testdata/*/fragments/**"

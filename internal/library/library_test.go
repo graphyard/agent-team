@@ -5,6 +5,7 @@ package library_test
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -13,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	corelib "github.com/graphyard/agent-team/library"
 
@@ -560,6 +562,77 @@ func TestEmbeddedCoreHasNoJunk(t *testing.T) {
 	})
 	if err != nil || n < 2 {
 		t.Fatalf("walked %d entries: %v", n, err)
+	}
+}
+
+// templateFolder is the folder of the task file templates in a library.
+const templateFolder = "task-templates"
+
+// coreTemplates lists the files of the template folder of the embedded core.
+func coreTemplates(t *testing.T) []string {
+	t.Helper()
+	entries, err := fs.ReadDir(corelib.FS, templateFolder)
+	if err != nil {
+		t.Fatalf("read %s: %v", templateFolder, err)
+	}
+	names := make([]string, len(entries))
+	for i, e := range entries {
+		names[i] = e.Name()
+	}
+	return names
+}
+
+// TestCoreHasTemplates checks that the embedded core library holds the 9 task
+// file templates.
+func TestCoreHasTemplates(t *testing.T) {
+	t.Parallel()
+	want := []string{
+		"change-brief.md", "log.md", "report.md", "review-brief.md", "review.md", "status.md", "task-brief.md",
+		"verdict-brief.md", "verdict.md",
+	}
+	if got := coreTemplates(t); !slices.Equal(got, want) {
+		t.Errorf("task-templates holds %q, want %q", got, want)
+	}
+}
+
+// TestCoreHashCoversTemplates checks that a changed byte in a template changes
+// the hash of the core library.
+func TestCoreHashCoversTemplates(t *testing.T) {
+	t.Parallel()
+	files := fstest.MapFS{}
+	err := fs.WalkDir(corelib.FS, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, rerr := fs.ReadFile(corelib.FS, p)
+		if rerr != nil {
+			return fmt.Errorf("read %s: %w", p, rerr)
+		}
+		files[p] = &fstest.MapFile{Data: data}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := library.HashOf(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := library.CoreHash()
+	if err != nil || before != want {
+		t.Fatalf("hash of the copy %q, want the core hash %q (%v)", before, want, err)
+	}
+	for _, name := range coreTemplates(t) {
+		file := files[templateFolder+"/"+name]
+		if file == nil || len(file.Data) == 0 {
+			t.Fatalf("template %s is not in the copy, or it is empty", name)
+		}
+		file.Data[0]++
+		after, herr := library.HashOf(files)
+		file.Data[0]--
+		if herr != nil || after == before {
+			t.Errorf("a changed byte of %s leaves the hash %q (%v)", name, after, herr)
+		}
 	}
 }
 
