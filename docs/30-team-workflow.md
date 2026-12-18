@@ -319,7 +319,8 @@ members from writing `task-brief.md`.
   column, with 1 to 6 `#` characters and then a blank, such as `## Round 2`. A
   line such as `#123` is not a heading line.
 - A field line is a line outside a fenced block that starts with a name in
-  capital letters and a colon, such as `SCOPE:`.
+  capital letters and a colon, and then a blank or the end of the line, such as
+  `SCOPE: the parser`. So `SCOPE:the parser` is not a field line.
 
 The value of a field is the rest of its line and the lines up to the next field
 line or the next heading line, whichever comes first, so the body of a file after
