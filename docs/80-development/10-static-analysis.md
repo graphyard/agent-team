@@ -651,9 +651,11 @@ sh scripts/same-kind.sh '<pattern>'
 - `same-kind.sh` prints `<file>:<line>` for each hit of the pattern in the files
   that `git ls-files` lists, with the lines of each file joined, so that
   `\s+` between two words matches a line end. `<line>` is the line of the first
-  character of the hit. It ignores letter case, skips a binary file and a file
-  that git does not list, and exits 0 when there is no hit. It needs `perl`: the
-  tool `rg` is not installed in the dev environment.
+  character of the hit. It ignores letter case, skips a binary file, a file that
+  git does not list and a file that is deleted in the working tree, and exits 0
+  when there is no hit. A tracked file that it cannot open, for example one that
+  the user may not read, is a failed search. It needs `perl`: the tool `rg` is
+  not installed in the dev environment.
 - `scripts_git_test.go` of `internal/tools` runs both scripts against `git` in
   temporary repositories. For `same-kind.sh` it compares the hits with those of
   the Perl command that the definition of done gave before the script.
