@@ -1189,10 +1189,11 @@ built.
      | Kind | A problem of | The rule is in section 5.1 at |
      |---|---|---|
      | `missing-field`, `unknown-field`, `field-order`, `empty-field`, `unfilled-field` | each checked file | Field lines; the header of a file; the rounds of an output file; the `DEPENDENTS` words; the parts of the task brief that may be `none` |
+     | `heading-before-header` | each checked file | A heading before the header (the one problem of such a file, T-41, T-47) |
      | `unknown-template` | a brief | The header of a brief (`TEMPLATE`) |
      | `bad-value` | each checked file | The header of a brief; the header of a report, a review and a verdict |
      | `done-when` | each checked file | DONE WHEN; the output `DONE WHEN`; the task brief |
-     | `no-first-brief`, `round-gap` | a round file | Round files |
+     | `no-first-brief`, `round-gap` | a round file (the one that the rule names) | The edge cases |
      | `no-brief` | an output file | The edge cases |
      | `no-task-brief` | the task folder | The edge cases |
      | `verdict-fit` | a review or a verdict | The table of `VERDICT` and counts |
