@@ -160,11 +160,16 @@ func messageCases() []messageCase {
 		refuse("generated with", "Generated with", "Add x\n\nGenerated with a tool\n"),
 		refuse("generated with in upper case", "Generated with", "Add x\n\nGENERATED WITH a tool\n"),
 		refuse("wave", wantProcess, "Fix wave 7\n"),
-		refuse("step", wantProcess, "Step 8: add the text\n"),
 		refuse("round", wantProcess, "Apply Round 3 fixes\n"),
-		refuse("lesson ID", wantProcess, "Apply I-77\n"),
+		refuse("slice", wantProcess, "Add the parser of slice 2\n"),
+		refuse("phase", wantProcess, "Phase-4 cleanup\n"),
+		refuse("batch", wantProcess, "Apply batch 12\n"),
+		refuse("stage", wantProcess, "Stage 3: add the text\n"),
 		refuse("owner decision ID", wantProcess, "Apply T-44\n"),
-		refuse("trial lesson ID", wantProcess, "Apply L-20261216-e03781\n"),
+		pass("a step with a number", "Add step 3\n"),
+		pass("a step of a document", "Step 1 of the coding workflow asks for a red run\n"),
+		pass("a lesson ID", "Set the lesson I-77 to backported\n"),
+		pass("a trial lesson ID", "Set the lesson L-20261216-e03781 to backported\n"),
 		refuse("CRLF trailer", wantAttribution, "Add x\r\n\r\n"+trailerLine+"\r\n"),
 		refuse("CR only trailer", wantAttribution, "Add x\r"+trailerLine+"\r"),
 		refuse("long with trailer", wantAttribution, "Add x\n\n"+long+"\n"+trailerLine+"\n"),
@@ -229,7 +234,7 @@ func buildMergeRepo(t *testing.T) messageRepo {
 func TestCheckMessagesScript(t *testing.T) {
 	t.Parallel()
 
-	const wantCases = 24
+	const wantCases = 29
 
 	cases := messageCases()
 	compared := countCases(t, wantCases)
