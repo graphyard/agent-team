@@ -158,8 +158,8 @@ These rules change with the trial, and do not change before it:
 - [Coding workflow fragment](../library/fragments/claude-coding.md), step 3:
   run `/simplify` and apply its fixes.
 - The
-  [trial rules of the developer](../.agent-team/personas/developer-done.yaml)
-  in this project: each developer runs `/simplify` before its report.
+  [developer patch](../.agent-team/personas/developer-done.yaml) of this
+  project: it keeps the `/simplify` skill (lesson `I-95`).
 - [Git workflow fragment](../library/fragments/git-workflow.md): one worktree
   for each repository of a task, and one member at a time writes in a
   worktree.
