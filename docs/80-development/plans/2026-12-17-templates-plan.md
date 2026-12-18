@@ -28,7 +28,7 @@ development (T-4).
 Design pages: [team workflow, sections 5.1 and 5.2](../../30-team-workflow.md#51-the-task-file-templates),
 [configuration generator, sections 7.1, 8, 9, 9.4, 10 and 10.1](../../20-config-generator.md),
 [process feedback, section 4.1](../50-process-feedback.md#41-the-definition-of-done-of-the-developer).
-ADR: [ADR 0037](../../90-decisions/0037-task-file-templates.md) (Proposed).
+ADR: [ADR 0037](../../90-decisions/0037-task-file-templates.md) (Accepted).
 Requirements: [R9 to R12 and R32](2026-12-13-orchestration-requirements.md).
 
 ## 2. Where each owner decision and requirement goes
@@ -243,14 +243,14 @@ the lead (edge cases 1 to 8) or a case that the design implies.
 | ID | Case | Result | Test |
 |---|---|---|---|
 | C1 | A brief with a field missing, empty, in another order, with an unknown field line, or with the placeholder text of the template | `missing-field`, `empty-field`, `field-order`, `unknown-field`, `unfilled-field` | `TestCheckFixtures` |
-| C2 | A brief that follows a project template that adds a field and keeps the core fields | passes; the added field is required | `TestCheckProjectTemplate` |
+| C2 | A brief that follows a project template that adds a field and keeps the core fields | passes; the added field is required | `TestTaskCheckProjectTemplate` |
 | C3 | `TEMPLATE` names a template that no library has, or one whose name does not end in `-brief` | `unknown-template` | `TestCheckFixtures` |
 | C4 | A round file: full header, `ROUND` that does not fit `-fix-<n>`, `BUILDS ON` of a file that does not exist | `bad-value` | `TestCheckRounds` |
 | C5 | A round file without its first brief; rounds 1 and 3 without 2 | `no-first-brief`, `round-gap` | `TestCheckRounds` |
 | C6 | A `DONE WHEN` condition with no kind, an unknown kind, an empty text, `D0`, `D01`, `D-1`, an ID that overflows, an ID twice | `done-when` | `TestCheckDoneWhenItems` (counts 8 bad items; the `serves` cases are C30) |
 | C7 | A report with `VERDICT: done` and a condition not met | `done-when` | `TestDoneWhenTable` |
 | C8 | A report with an ID that the brief does not have (a member changed or added a condition), or that lacks an ID | `done-when` | `TestDoneWhenTable` |
-| C9 | A report `VERDICT` outside the set (`finished`, `Done`, `done` with a trailing blank, a review value) | `bad-value` | `TestCheckFixtures` |
+| C9 | A report `VERDICT` outside the set (`finished`, `Done`, a review value) | `bad-value` | `TestCheckFixtures` |
 | C10 | A review with a verdict of a report, a verdict file with `approve`, `FINDINGS` of another form | `bad-value` | `TestCheckFixtures` |
 | C11 | A review or a verdict whose counts do not fit its `VERDICT` | `verdict-fit` | `TestVerdictFit` (A27) |
 | C12 | `needs-decision` or `blocked` with `OPEN: none` | `open-fit` (T-20) | `TestOpenFit` |
@@ -269,7 +269,7 @@ the lead (edge cases 1 to 8) or a case that the design implies.
 | C24 | `explain` and `validate` of a team: the variable shows the placeholder, `build` fills it | | `TestExplainTaskTemplatesDirPlaceholder` |
 | C25 | The commit message check: zero commits (the base is the tip), a merge commit, a base that is not a ref, a repository that is not this one, each attribution form in a different case, each of the six words with a number, an owner decision ID, a step of a document, a lesson ID, a message with a CR, a very long message | exit 1 for the first three, each attribution form, each word and the owner decision ID; exit 0 for a step and a lesson ID; the script works in any git repository | `TestCheckMessagesScript` |
 | C26 | The same-kind search: no pattern, a pattern that Perl rejects, a hit that spans two lines, a binary file, no hit | usage error; error; the line of the first word; skipped; exit 0 and no output | `TestSameKindScript` |
-| C27 | The hand-off text of a generated prompt, and a team with a member on `verdict` files | the generated text says "report, review or verdict" where a member can write a verdict | `TestGeneratedTextIsGeneral`, `TestHandoffTextNamesVerdict` |
+| C27 | The hand-off text of a generated prompt, and a team with a member on `verdict` files | the generated text says "report, review or verdict" where a member can write a verdict | `TestGeneratedTextIsGeneral`, `TestHandoffs` |
 | C28 | `DEPENDENTS` of each word `none`, `n/a`, `na`, `-`, `nothing`, `no` alone (6); `NONE`, `None.` and `n/a` with blanks around it (3); each of the six words followed by a colon and no reason (6); `none: none` (1); then `none: no name is added`, `no callers in the repo`, `nonexistent` and `nap` (4) | the first 16 give `empty-field` (counted: 16 refused); the last 4 pass (counted: 4 pass) | `TestCheckDependents` |
 | C29 | A task folder with `task-brief.md` only; with a brief that has a `TEMPLATE` field and no `task-brief.md`; with a brief that has no `TEMPLATE` field and no `task-brief.md`; with `task-brief.md` that lacks `STOP AT`, has a `T0`, `T01` or `T1` twice, or a `TASK ID` that is not the folder name | `ErrNoFiles` is not raised for the first; `no-task-brief` for the second; no `no-task-brief` for the third (its brief is skipped with a note, T-24); `missing-field`; `done-when` (3 cases); `bad-value` | `TestCheckTaskBrief` |
 | C30 | A member `DONE WHEN` item with no `serves` clause, `serves T9` when `task-brief.md` has T1 and T2, `serves` with no ID, `serves gates, T1`, `serves T1,T2` and `serves T1, T2` | `done-when` for the first three; the last two forms are in the list form and pass; `gates` mixed with an ID is refused (counted: 4 refused, 2 pass) | `TestCheckServes` |
