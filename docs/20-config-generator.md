@@ -1182,7 +1182,9 @@ built.
      not a regular file (for example a symbolic link), or is of a kind that the
      command does not check (for example `log.md`), is a problem too. A symbolic
      link that the command finds without a `<file>` is not read: it is not in
-     `<n>` and has no note.
+     `<n>` and has no note. Of the names that start with `task-brief`, a run
+     without a `<file>` reads only `task-brief.md`, so `file-name` reports
+     another such name only when it is a named `<file>`.
   2. The kinds of the other problems. The rule of each kind is in the
      [team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates),
      the one home of the shapes of the files. This list names the kinds and the
@@ -1200,6 +1202,10 @@ built.
      | `no-task-brief` | the task folder | The edge cases |
      | `verdict-fit` | a review or a verdict | The table of `VERDICT` and counts |
      | `open-fit` | a report | The edge cases |
+
+     `no-task-brief` comes only from a checked brief that has the field
+     `TEMPLATE`: a run that names only a report, a review or a verdict does not
+     report a missing `task-brief.md`.
 
      Which files get these checks, which are skipped with a note, and which
      round of an output file is checked are in section 5.1 (the
