@@ -22,7 +22,7 @@ Each of these ADRs names this ADR in its status line and in the
 ## Decision
 
 The owner decided (decisions T-1 to T-8 and S10 of the templates task, and the
-answers T-9 to T-63 of 2026-12-17 and 2026-12-18) that the core library gets templates for the
+answers T-9 to T-65 of 2026-12-17 and 2026-12-18) that the core library gets templates for the
 task files of the team workflow, and a command that checks them. The design is in the
 [team workflow](../30-team-workflow.md#51-the-task-file-templates) and in the
 [configuration generator design](../20-config-generator.md).
@@ -140,7 +140,7 @@ task files of the team workflow, and a command that checks them. The design is i
   search command and its hits. The red run rule has one home, the fragment
   `fragments/red-run.md`, which step 1 of `fragments/claude-coding.md` and the
   review rubric include (T-29, as T-52 amends it), and its cases (T-13, T-19,
-  T-23, T-62) are in the
+  T-23, T-62, T-64) are in the
   [team workflow, section 6](../30-team-workflow.md#6-fragments). Steps 3 and 4 of
   the same fragment are the one home of the order of the checks (T-37). Checks 7
   and 10 of the definition of done ask only for the evidence in the report: for
