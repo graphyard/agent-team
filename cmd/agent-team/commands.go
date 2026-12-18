@@ -51,6 +51,7 @@ var (
 	errNoMember      = errors.New("no such member")
 	errFolderNeeded  = errors.New("a task folder is required")
 	errFileHasSlash  = errors.New("a <file> is the name of a file in the task folder, with no /")
+	errFlagAfter     = errors.New("a flag after the task folder is not known")
 )
 
 // usageError is an error in the command line. run prints the usage line of
@@ -291,6 +292,10 @@ func cmdTaskCheck(c *call) error {
 	}
 	folder, names := c.rest[0], c.rest[1:]
 	for _, name := range names {
+		// The flag package stops at the folder, so it does not see a later flag.
+		if strings.HasPrefix(name, "-") {
+			return &usageError{fmt.Errorf("%w: %q", errFlagAfter, name)}
+		}
 		if strings.ContainsRune(name, '/') {
 			return &usageError{fmt.Errorf("%w: %q", errFileHasSlash, name)}
 		}

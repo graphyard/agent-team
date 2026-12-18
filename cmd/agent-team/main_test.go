@@ -30,6 +30,7 @@ const (
 	teamFlag   = "--team"
 	usageHead  = "usage: agent-team"
 	bogus      = "bogus"
+	bogusFlag  = "--" + bogus
 	extra      = "extra"
 	noLock     = "no agent-team.lock; run agent-team lock"
 )
@@ -124,7 +125,7 @@ func TestUsage(t *testing.T) {
 		{"fetch with argument", []string{nameFetch, extra}, []string{nameFetch}},
 		{"validate with argument", []string{nameValidate, extra}, []string{nameValidate}},
 		{"build with argument", []string{nameBuild, extra}, []string{nameBuild}},
-		{"unknown flag", []string{nameBuild, "--bogus"}, []string{bogus, "build [--team T]"}},
+		{"unknown flag", []string{nameBuild, bogusFlag}, []string{bogus, "build [--team T]"}},
 		{"explain without member", []string{nameExplain}, []string{memberFlag}},
 	}
 	for _, tt := range tests {
