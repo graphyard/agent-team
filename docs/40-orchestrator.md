@@ -716,12 +716,11 @@ its own review and merge, before S2a1: G1 to G4.
     uses the protocols that the task of item 8 builds.
 11. S2a1 and the other steps of this section, in their order.
 
-The templates task runs with one developer. It no longer carries the
+The templates task ran with one developer. It no longer carried the
 parallel-developer trial, which stays after the orchestrator (S3, section
 9.1). Its scope grew by two parts: the brief field "Dependents", and the
-merged prompts before and after each backport. So the templates task is done
-before S2c1 and S2c2, and the prerequisite of section 7.6 holds when S2c2
-starts.
+merged prompts before and after each backport. It is done before S2c2, so
+the prerequisite of section 7.6 holds when S2c2 starts.
 
 G1 and G2 move the general rules of the project patch of
 `core:personas/claude` (`.agent-team/personas/claude.yaml`) into the core.
