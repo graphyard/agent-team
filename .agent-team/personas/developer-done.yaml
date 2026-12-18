@@ -21,7 +21,7 @@ prompt: |
     flags, settings and environment that agent-team gives that tool (for
     example `--no-telemetry`). Make the new command keep them, or name the
     difference in the report. Run such a tool only with a scratch `HOME`.
-  - Check 7, checks and simplify. Trial `I-93`: the linter is `make lint` and
+  - Check 7, checks and simplify. The linter is `make lint` and
     the full checks are `make check`.
   - Check 8, commit messages. The rule "Commit messages" above holds. Run
     `sh scripts/check-messages.sh <remote>/<default branch>` and quote its
