@@ -4,6 +4,7 @@
 package taskfile_test
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -69,12 +70,20 @@ type roundCase struct {
 	msg  string // the missing numbers that the message of round-gap lists
 }
 
+// reviewRound is round file n of the reviewer, which builds on its first brief.
+func reviewRound(t *testing.T, n int) string {
+	t.Helper()
+	return brief(t, tReviewBrief, memberReviewer).with(t, "ROUND", "Review round "+strconv.Itoa(n)).
+		with(t, "BUILDS ON", fileBriefRev).text("Brief")
+}
+
 // roundCases are the folders of TestCheckRounds.
 func roundCases(t *testing.T) []roundCase {
 	t.Helper()
 	g := goodFolder(t)
 	const fix2, fix3 = "brief-developer-fix-2.md", "brief-developer-fix-3.md"
 	const fix13 = "brief-developer-fix-13.md"
+	const fixRev1, fixRev2 = "brief-reviewer-fix-1.md", "brief-reviewer-fix-2.md"
 	r1, b := round(t, 1, fileBriefDev), brief(t, tChangeBrief, memberDev)
 	text2 := round(t, 2, fileRoundOneDev).text("Brief")
 	noFirst := g.without(fileBriefDev).with(fileRoundOneDev, round(t, 1, fileTaskBrief).text("Brief"))
@@ -89,6 +98,13 @@ func roundCases(t *testing.T) []roundCase {
 		{"ROUND says first brief", inRound(r1.with(t, "ROUND", "first brief")), badRound, ""},
 		{"BUILDS ON a file that does not exist", inRound(r1.with(t, "BUILDS ON", "brief-ghost.md")), badRound, ""},
 		{"BUILDS ON none in a round file", inRound(r1.with(t, "BUILDS ON", noneValue)), badRound, ""},
+		{"BUILDS ON the round file itself", inRound(r1.with(t, "BUILDS ON", fileRoundOneDev)), badRound, ""},
+		{"BUILDS ON a later round", inRound(r1.with(t, "BUILDS ON", fix2)).with(fix2, text2), badRound, ""},
+		{"BUILDS ON a later round of another member", inRound(r1.with(t, "BUILDS ON", fixRev2)).
+			with(fixRev1, reviewRound(t, 1)).with(fixRev2, reviewRound(t, 2)), nil, ""},
+		{"BUILDS ON a verdict file with a higher number", g.with(verdict3, output(t, tVerdict).text("V")).
+			with(fileBriefAdvFix, brief(t, tVerdictBrief, memberAdversary).with(t, "ROUND", "Verdict 1").
+				with(t, "BUILDS ON", verdict3).with(t, "VERDICT NUMBER", "3").text("Brief")), nil, ""},
 		{"BUILDS ON a file in a folder", g.with("sub/brief-x.md", "x").with(fileRoundOneDev,
 			r1.with(t, "BUILDS ON", "sub/brief-x.md").text("B")), badRound, ""},
 		{"a first brief that builds on a file", g.dev(b.with(t, "BUILDS ON", fileReportDev)), badFirst, ""},
@@ -113,7 +129,7 @@ func roundCases(t *testing.T) []roundCase {
 func TestCheckRounds(t *testing.T) {
 	t.Parallel()
 	cases := roundCases(t)
-	compared := testutil.CountCases(t, 15)
+	compared := testutil.CountCases(t, 19)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
