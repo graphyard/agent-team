@@ -26,6 +26,7 @@ const usage = `usage: agent-team <command>
   validate [--team T]                               merge and check the schema without writing a session
   build [--team T] [--session-file F] [--id ID]     fetch, write the session folder and print its path
   explain [--team T] --member M                     print the merged persona and the files that contributed to it
+  task check <task folder> [<file>...]              check the task files of a task folder against the templates
   version                                           print the version
 `
 
@@ -63,9 +64,13 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, e environ
 	if len(args) == 0 {
 		return emit(stderr, exitUsage, usage)
 	}
-	name := args[0]
+	name, rest := args[0], args[1:]
+	if name == nameTask && len(rest) > 0 {
+		// "task check" is one command of two words.
+		name, rest = name+" "+rest[0], rest[1:]
+	}
 	if name == nameVersion {
-		if len(args) > 1 {
+		if len(rest) > 0 {
 			return emit(stderr, exitUsage, "agent-team version: takes no arguments\n"+usage)
 		}
 		return emit(stdout, 0, version.Version+"\n")
@@ -74,7 +79,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, e environ
 	if !ok {
 		return emit(stderr, exitUsage, fmt.Sprintf("agent-team: unknown command %q\n%s", name, usage))
 	}
-	c, err := s.parse(args[1:])
+	c, err := s.parse(rest)
 	if err == nil {
 		c.ctx, c.stdout, c.stderr, c.env = ctx, stdout, stderr, e
 		err = s.run(c)

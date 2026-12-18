@@ -1,0 +1,250 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"bytes"
+	"context"
+	"io/fs"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+
+	"github.com/graphyard/agent-team/internal/project"
+	corelib "github.com/graphyard/agent-team/library"
+)
+
+// Names and text that the task check tests use more than once.
+const (
+	taskCmd       = "task"
+	checkCmd      = "check"
+	taskFolder    = "task-demo"
+	fileTaskBrief = "task-brief.md"
+	fileOldBrief  = "brief-developer.md"
+	fileLog       = "log.md"
+	oldBriefText  = "# Brief\n\nDo the thing.\n"
+	summaryClean  = "checked 1 files, 0 problems\n"
+	noteOldBrief  = "brief-developer.md: note: has no TEMPLATE field: a brief from before the templates, " +
+		"not checked against a template\n"
+)
+
+// goodTaskBrief is a task brief that follows the template; its TASK ID is the
+// name of the folder of the tests.
+const goodTaskBrief = "# Task brief\n\nTASK ID: task-demo\nGOAL: Add the thing\nCONTEXT: none\nPERSONAS: none\n" +
+	"CONSTRAINTS: none\nSTOP AT: when it works\nDONE WHEN:\n- T1: it works\nREPORT: a summary\n"
+
+// newTaskFolder writes the files into a new folder named taskFolder and returns it.
+func newTaskFolder(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), taskFolder)
+	for name, text := range files {
+		write(t, filepath.Join(dir, name), text)
+	}
+	return dir
+}
+
+// lockedFixture returns a fixture whose project is locked.
+func lockedFixture(t *testing.T) fixture {
+	t.Helper()
+	f := newFixture(t, "v1")
+	f.mustOK(t, nameLock)
+	return f
+}
+
+// checkCase is a run of agent-team task check on a folder with the given files.
+type checkCase struct {
+	name   string
+	files  map[string]string
+	names  []string // the files that the command names
+	code   int
+	stdout string
+	// stderr is the whole standard error when it has one item, else the parts
+	// that it holds.
+	stderr []string
+}
+
+// taskCheckCases are the runs of TestTaskCheckCommand.
+func taskCheckCases() []checkCase {
+	const noStop, missingStop = "STOP AT: when it works\n", "task-brief.md: missing-field: lacks the field STOP AT\n"
+	good := map[string]string{fileTaskBrief: goodTaskBrief}
+	both := map[string]string{fileTaskBrief: goodTaskBrief, fileOldBrief: oldBriefText}
+	return []checkCase{
+		{"a good task brief", good, nil, 0, summaryClean, []string{""}},
+		{
+			"a missing field",
+			map[string]string{fileTaskBrief: strings.Replace(goodTaskBrief, noStop, "", 1)},
+			nil, 1, "",
+			[]string{missingStop, "checked 1 files, 1 problems\n"},
+		},
+		{"an older brief", map[string]string{fileOldBrief: oldBriefText}, nil, 0, summaryClean, []string{noteOldBrief}},
+		{
+			"a note and a problem",
+			map[string]string{fileOldBrief: oldBriefText, fileTaskBrief: "# Task brief\n"},
+			nil, 1, "",
+			[]string{
+				noteOldBrief, "task-brief.md: missing-field: lacks the field GOAL\n", "checked 2 files, 8 problems\n",
+			},
+		},
+		{"a named file", both, []string{fileTaskBrief}, 0, summaryClean, []string{""}},
+		{
+			"a named file that is not a task file",
+			map[string]string{fileTaskBrief: goodTaskBrief, fileLog: "x"},
+			[]string{fileLog},
+			1, "",
+			[]string{"log.md: file-name: is not the name of a task file", "checked 1 files, 1 problems\n"},
+		},
+	}
+}
+
+// TestTaskCheckCommand checks A5, A10 and A33: the output, the streams and the
+// exit code of agent-team task check.
+func TestTaskCheckCommand(t *testing.T) {
+	t.Parallel()
+	cases := taskCheckCases()
+	const wantCases = 6
+	if len(cases) != wantCases {
+		t.Fatalf("%d cases, want %d", len(cases), wantCases)
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			f := lockedFixture(t)
+			args := append([]string{taskCmd, checkCmd, newTaskFolder(t, c.files)}, c.names...)
+			r := f.exec(args...)
+			if r.code != c.code || r.stdout != c.stdout {
+				t.Errorf("code %d, stdout %q; want %d and %q (stderr %q)", r.code, r.stdout, c.code, c.stdout, r.stderr)
+			}
+			if len(c.stderr) == 1 && r.stderr != c.stderr[0] {
+				t.Errorf("stderr %q, want %q", r.stderr, c.stderr[0])
+			}
+			for _, part := range c.stderr {
+				if !strings.Contains(r.stderr, part) {
+					t.Errorf("stderr %q lacks %q", r.stderr, part)
+				}
+			}
+		})
+	}
+}
+
+// TestTaskCheckRelativeFolder checks that a folder that is not absolute is
+// relative to the folder where the command starts.
+func TestTaskCheckRelativeFolder(t *testing.T) {
+	t.Parallel()
+	f := lockedFixture(t)
+	write(t, filepath.Join(f.root, "tasks", taskFolder, fileTaskBrief), goodTaskBrief)
+	if out := f.mustOK(t, taskCmd, checkCmd, filepath.Join("tasks", taskFolder)); out != summaryClean {
+		t.Errorf("stdout %q, want %q", out, summaryClean)
+	}
+}
+
+// TestTaskCheckCommandNoFiles checks C13: a folder with no task file, and a
+// folder that cannot be read, exit 1 with a message that names the folder.
+func TestTaskCheckCommandNoFiles(t *testing.T) {
+	t.Parallel()
+	f := lockedFixture(t)
+	empty := newTaskFolder(t, map[string]string{fileLog: "x"})
+	r := f.exec(taskCmd, checkCmd, empty)
+	want := "agent-team: no task file to check in " + empty + "\n"
+	if r.code != 1 || r.stdout != "" || r.stderr != want {
+		t.Errorf("%+v, want exit 1 and stderr %q", r, want)
+	}
+	missing := filepath.Join(t.TempDir(), "nothing")
+	r = f.exec(taskCmd, checkCmd, missing)
+	named := strings.Contains(r.stderr, missing) && strings.Contains(r.stderr, syscall.ENOENT.Error())
+	if r.code != 1 || r.stdout != "" || !named {
+		t.Errorf("%+v, want exit 1 and stderr that names the folder and says that it does not exist", r)
+	}
+}
+
+// TestTaskCheckUsage checks A5: a usage error exits 2 with the usage line.
+func TestTaskCheckUsage(t *testing.T) {
+	t.Parallel()
+	const synopsis = "usage: agent-team task check <task folder> [<file>...]"
+	dir := newTaskFolder(t, map[string]string{fileTaskBrief: goodTaskBrief})
+	cases := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"no folder", []string{taskCmd, checkCmd}, synopsis},
+		{"an unknown flag", []string{taskCmd, checkCmd, "--bogus", dir}, synopsis},
+		{"a file with a slash", []string{taskCmd, checkCmd, dir, "a/" + fileTaskBrief}, synopsis},
+		{"task alone", []string{taskCmd}, `unknown command "task"`},
+		{"task with another word", []string{taskCmd, "bogus"}, `unknown command "task bogus"`},
+	}
+	const wantCases = 5
+	if len(cases) != wantCases {
+		t.Fatalf("%d cases, want %d", len(cases), wantCases)
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			var out, errb bytes.Buffer
+			code := run(context.Background(), c.args, &out, &errb, environment{})
+			if code != 2 || out.Len() != 0 || !strings.Contains(errb.String(), c.want) {
+				t.Errorf("code %d, stdout %q, stderr %q; want 2, none, %q", code, out.String(), errb.String(), c.want)
+			}
+		})
+	}
+}
+
+// TestTaskCheckNoProject checks that the command needs a project with a lock
+// file, as validate does.
+func TestTaskCheckNoProject(t *testing.T) {
+	t.Parallel()
+	dir := newTaskFolder(t, map[string]string{fileTaskBrief: goodTaskBrief})
+	t.Run("no project", func(t *testing.T) {
+		t.Parallel()
+		var out, errb bytes.Buffer
+		start := t.TempDir()
+		code := run(context.Background(), []string{taskCmd, checkCmd, dir}, &out, &errb,
+			environment{dir: start, cacheDir: t.TempDir()})
+		want := "agent-team: no .agent-team/project.yaml found from " + start + "\n"
+		if code != 1 || out.Len() != 0 || errb.String() != want {
+			t.Errorf("code=%d stdout=%q stderr=%q; want 1 and stderr %q", code, out.String(), errb.String(), want)
+		}
+	})
+	t.Run("no lock", func(t *testing.T) {
+		t.Parallel()
+		r := newFixture(t, "v1").exec(taskCmd, checkCmd, dir)
+		if r.code != 1 || r.stdout != "" || r.stderr != "agent-team: "+noLock+"\n" {
+			t.Errorf("%+v", r)
+		}
+	})
+}
+
+// TestTaskCheckProjectTemplate checks A9 in the command: the templates of the
+// project are the ones in effect, so a template that adds a field makes a file
+// without it fail.
+func TestTaskCheckProjectTemplate(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, "v1")
+	core, err := fs.ReadFile(corelib.FS, "task-templates/task-brief.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(f.root, project.DirName, "task-templates", "task-brief.md"),
+		string(core)+"AUDIENCE: <who reads the result>\n")
+	f.mustOK(t, nameLock)
+	dir := newTaskFolder(t, map[string]string{fileTaskBrief: goodTaskBrief})
+	r := f.exec(taskCmd, checkCmd, dir)
+	want := "task-brief.md: missing-field: lacks the field AUDIENCE\n"
+	if r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, want) {
+		t.Errorf("%+v, want exit 1 and stderr with %q", r, want)
+	}
+}
+
+// TestTaskCheckWriteFailure checks that a failed write of the summary exits 1.
+func TestTaskCheckWriteFailure(t *testing.T) {
+	t.Parallel()
+	f := lockedFixture(t)
+	dir := newTaskFolder(t, map[string]string{fileTaskBrief: goodTaskBrief})
+	var errb bytes.Buffer
+	e := environment{dir: f.root, cacheDir: f.cache, core: f.core}
+	code := run(context.Background(), []string{taskCmd, checkCmd, dir}, failWriter{}, &errb, e)
+	if code != 1 || !strings.Contains(errb.String(), errWrite.Error()) {
+		t.Errorf("code=%d stderr=%q; want 1 and the write failure", code, errb.String())
+	}
+}
