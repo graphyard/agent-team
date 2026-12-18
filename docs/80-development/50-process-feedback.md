@@ -138,7 +138,7 @@ splits each part by generality, as section 8.2 asks. The file stays as a patch o
 | The includes of the General core check, the task file kinds, the backlog rows and the process notes, and the sentence about the output file for process notes | Project | Features of this loop |
 | New: the results of the `DONE WHEN` only in the report field, and a table of the checks (S10a, as T-53 amends it) | Core | Part of the report shape |
 | The marks `Trial` and the lesson IDs (`I-93`, `I-98`, `I-100`, `I-106`, `L-20261216-e03781`) in each check | Dropped | The core holds no lesson ID and no "trial" word. The rules that the marks name stay in the rows above |
-| New: check 10, the evidence for the red run | Core | The report quotes the evidence, or one line for each change that has no red run, with its reason (T-35). The rule (T-4, T-13, T-19, T-23) has one home, `fragments/red-run.md` (T-52), which step 1 of the coding workflow and the review rubric include; section 6 of the team workflow gives its cases |
+| New: check 10, the evidence for the red run | Core | For each change, the report gives the evidence that the rule asks for: the quoted run, or the line with its reason (T-35, T-62). The rule (T-4, T-13, T-19, T-23, T-62) has one home, `fragments/red-run.md` (T-52), which step 1 of the coding workflow and the review rubric include; section 6 of the team workflow gives its cases |
 | New: the exact search command and its hits for checks 5 and 6 (S10b) | Core | General |
 
 The order of the checks stays, so that a lesson or a report that says "check 6"
