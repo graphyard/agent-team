@@ -433,6 +433,9 @@ func (r *resolver) member(t *Team, name string, st *memberState, v Vars) (*Membe
 		"persona.name":   name,
 		"repo.path":      r.env.Project.Root,
 		"machine":        t.Machine,
+		// The folder of the copies of the task file templates, as the build
+		// writes it (the session package).
+		"team.task_templates_dir": filepath.Join(v.SessionDir, "machines", t.Machine, TaskTemplateFolder),
 	}
 	if t.WorkRoot != "" {
 		vals["team.work_dir"] = t.WorkRoot

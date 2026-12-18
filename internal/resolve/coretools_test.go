@@ -47,7 +47,7 @@ func coreFixture(t *testing.T, files map[string]string) fixture {
 		capXFile: "env: {OWN: \"1\"}\n",
 		patchFile: "extends: core:personas/base\ncapabilities: [x]\n" +
 			"env: {FACTS_PRUNE: \"on\", OWN: \"2\"}\n",
-		"teams/t.yaml": "name: t\nmembers:\n  lead: {persona: p}\n",
+		teamTFile: "name: t\nmembers:\n  lead: {persona: p}\n",
 	}
 	maps.Copy(all, files)
 	for name, content := range all {
@@ -278,6 +278,48 @@ func TestPlaceholderVars(t *testing.T) {
 	m := member(t, team, lead)
 	if personaPrompt(t, m) != "{{session.id}} in {{session.dir}}\n" || m.Workdir != "{{session.dir}}/w" {
 		t.Errorf("Prompt = %q, Workdir = %q; want the literal placeholders", personaPrompt(t, m), m.Workdir)
+	}
+}
+
+// templatesDirPrompt is a persona patch that prints the folder of the task file
+// templates.
+const templatesDirPrompt = "extends: core:personas/base\nprompt: \"Templates: {{team.task_templates_dir}}\"\n"
+
+// TestTeamTaskTemplatesDir checks A3: {{team.task_templates_dir}} is the
+// folder task-templates of the machine of the team in the session folder, the
+// same for each member of the team. The schema allows only the machine local.
+func TestTeamTaskTemplatesDir(t *testing.T) {
+	t.Parallel()
+	f := coreFixture(t, map[string]string{
+		patchFile: templatesDirPrompt,
+		teamTFile: "name: t\nmembers:\n  lead: {persona: p}\n  second: {persona: p}\n",
+	})
+	team := build(t, f, coreTeam, "")
+	const wantMembers = 2
+	if len(team.Members) != wantMembers {
+		t.Fatalf("%d members, want %d", len(team.Members), wantMembers)
+	}
+	const want = "Templates: /sessions/s1/machines/local/task-templates\n"
+	for _, m := range team.Members {
+		if got := personaPrompt(t, m); got != want {
+			t.Errorf("member %s: prompt %q, want %q", m.Name, got, want)
+		}
+	}
+}
+
+// TestExplainTaskTemplatesDirPlaceholder checks A3 and C24: with the
+// placeholder variables of explain and validate, the folder is shown as
+// {{session.dir}}/machines/<machine>/task-templates.
+func TestExplainTaskTemplatesDirPlaceholder(t *testing.T) {
+	t.Parallel()
+	f := coreFixture(t, map[string]string{patchFile: templatesDirPrompt})
+	team, err := f.env.Team(coreTeam, "", resolve.PlaceholderVars())
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "Templates: {{session.dir}}/machines/local/task-templates\n"
+	if got := personaPrompt(t, member(t, team, lead)); got != want {
+		t.Errorf("prompt = %q, want %q", got, want)
 	}
 }
 

@@ -345,6 +345,37 @@ func TestCLITaskTemplatesChecked(t *testing.T) {
 	}
 }
 
+// templatesDirTeam is a team whose member prints the folder of the task file
+// templates in its prompt.
+const templatesDirTeam = "name: dev\nmembers:\n" +
+	"  tester: {persona: ext:personas/tester, with: {prompt: \"Templates: {{team.task_templates_dir}}\"}}\n"
+
+// TestValidateTaskTemplatesDirPlaceholder checks A3: validate accepts a team
+// that uses {{team.task_templates_dir}}, explain shows the placeholder folder,
+// and build gives the folder of the machine in the session.
+func TestValidateTaskTemplatesDirPlaceholder(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, "v1")
+	write(t, filepath.Join(f.root, project.DirName, "teams", "dev.yaml"), templatesDirTeam)
+	f.mustOK(t, nameLock)
+	if out := f.mustOK(t, nameValidate, teamFlag, "project:teams/dev"); out != "ok project:teams/dev\n" {
+		t.Errorf("validate printed %q", out)
+	}
+	out := f.mustOK(t, nameExplain, teamFlag, "project:teams/dev", memberFlag, "tester")
+	if want := "Templates: {{session.dir}}/machines/local/task-templates"; !strings.Contains(out, want) {
+		t.Errorf("explain output lacks %q:\n%s", want, out)
+	}
+	dir := strings.TrimSpace(f.mustOK(t, nameBuild, teamFlag, "project:teams/dev", idFlag, "tt"))
+	data, err := os.ReadFile(filepath.Join(dir, "manifest.json")) //nolint:gosec // a path in the test project
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "Templates: " + filepath.Join(dir, "machines", "local", "task-templates")
+	if !strings.Contains(string(data), want) {
+		t.Errorf("manifest lacks the filled value %q", want)
+	}
+}
+
 func TestCLIExplain(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, "v1")
