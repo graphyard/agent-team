@@ -503,8 +503,9 @@ above. A value that fails one of these is a `bad-value` problem.
 
 **Round files.** A round file `brief-<member>-fix-<n>.md` follows the same
 brief template as the first brief of the member, with every field filled in.
-`ROUND` and `BUILDS ON` say which round it is and which file it builds on. The
-newest round file is complete in itself. A member still reads the first brief and
+`ROUND` and `BUILDS ON` say which round it is and which file it builds on.
+`ROUND` is the one source of the kind of a round: the title does not name it
+(this amends ADR 0036). The newest round file is complete in itself. A member still reads the first brief and
 each round in order (section 5 and ADR 0036).
 
 **`status.md` and `log.md` (R9).** Only the lead writes both. `status.md` has the

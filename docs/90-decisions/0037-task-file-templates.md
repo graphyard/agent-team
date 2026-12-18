@@ -9,7 +9,9 @@
   review round protocol in the project layer: the round sections of an output file
   and "an earlier round stays as written" are now core text, and the finding IDs
   and the check of each fix stay in the project),
-  [ADR 0019](0019-general-core.md) (the General core rule covers templates)
+  [ADR 0019](0019-general-core.md) (the General core rule covers templates),
+  [ADR 0036](0036-round-files-and-start-of-a-task.md) (the field `ROUND` of a
+  brief, not its title, names the kind of a round)
 
 Each of these ADRs names this ADR in its status line and in the
 [index](README.md).
@@ -17,7 +19,7 @@ Each of these ADRs names this ADR in its status line and in the
 ## Decision
 
 The owner decided (decisions T-1 to T-8 and S10 of the templates task, and the
-answers T-9 to T-47 of 2026-12-17) that the core library gets templates for the
+answers T-9 to T-54 of 2026-12-17) that the core library gets templates for the
 task files of the team workflow, and a command that checks them. The design is in the
 [team workflow](../30-team-workflow.md#51-the-task-file-templates) and in the
 [configuration generator design](../20-config-generator.md).
@@ -97,7 +99,8 @@ task files of the team workflow, and a command that checks them. The design is i
 - **A round file has the full header.** A round file
   (`brief-<member>-fix-<n>.md`) is written from the same template as the first
   brief, with every field filled in, and two fields that say which round it is
-  and which file it builds on. The newest round is complete in itself.
+  and which file it builds on. The field `ROUND` names the kind of the round,
+  not the title. The newest round is complete in itself.
 - **An output file has one section for each round.** A field value ends at the
   next field line or the next heading line. A heading line and a fenced block are
   defined once in the team workflow, and one level-1 title line may come before

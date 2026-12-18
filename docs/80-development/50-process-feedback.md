@@ -416,7 +416,7 @@ form of a round file is in step 1 of the core lead (`library/personas/lead.yaml`
 |---|---|---|---|---|
 | `task-brief.md` | lead | none; written once for each task from the template `task-brief` ([team workflow, section 5.1](../30-team-workflow.md#51-the-task-file-templates)) | none | none |
 | `brief-<member>.md` | lead | the first brief of a member | none | "Fix briefs": each fix section in it, for a run before round files existed (lesson `I-23`) |
-| `brief-<member>-fix-<n>.md` | lead | a later round of the member. Its title names the kind: "Fix round", "Review round" or "Verdict" | none | "Fix briefs", only when its title is "Fix round". A round file of a review or a verdict counts in no measure: its round counts through its review section or its verdict file |
+| `brief-<member>-fix-<n>.md` | lead | a later round of the member. Its field `ROUND` names the kind: `Fix round <n>`, `Review round <n>` or `Verdict <n>` (a brief from before the templates: its title) | none | "Fix briefs", only when the kind is a fix round. A round file of a review or a verdict counts in no measure: its round counts through its review section or its verdict file |
 | `report-<member>.md` | developer, process steward | one report; a later round adds a section | `## Process notes` | none |
 | `review-<member>.md` | reviewer | one section for each review round | `### Process notes` at the end of each round | "Review rounds": one for each round section |
 | `verdict-<n>-<member>.md` | adversarial reviewer | one file for each verdict | `## Process notes`, after the section Verdict | "Verdicts": one for each file |

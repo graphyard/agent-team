@@ -365,8 +365,9 @@ updates this section. The three checks of the gate are:
   is the check that found V5-1 and two more removed texts in run
   developer-report-name (lesson `I-62`).
 - The rounds: the count of review rounds and verdicts of each member, from
-  the title kind of each brief file ("Fix round", "Review round",
-  "Verdict") and the verdict files (R4).
+  the field `ROUND` of each brief file ("Fix round", "Review round",
+  "Verdict"; the title of a brief from before the templates) and the verdict
+  files (R4).
 
 ### 5.3 A run
 
@@ -876,7 +877,7 @@ needs no `hc` and no probe, and it removes the `cd` of both coordinators
   `AskUserQuestion` and has the `Edit` deny rules for `status.md` and
   `log.md`. `task check` tests on fixture task folders: a removed line
   with an owner decision is listed, and the rounds are counted by the
-  title kind.
+  field `ROUND`.
   Dogfood run: the owner answers only in the pane of the orchestrator;
   `status.md` has evidence for each gate (R3 check); an orchestrator that
   is stopped in the middle of the task and started again with only the
