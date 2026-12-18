@@ -165,8 +165,9 @@ each criterion are in the last two columns. In the column "Design", 20, 30 and
 ## 4. Design rulings in the plan
 
 The brief asks the plan to say where each mechanical check lives (T-8) and to
-answer the edge cases of the lead. The rulings below are mine. A reviewer or the
-owner can change one; the cost if wrong is the last part of each.
+answer the edge cases of the lead. The rulings below are mine, but for those
+marked (lead). A reviewer or the owner can change one; the cost if wrong is the
+last part of each.
 
 - **Ruling R-1: round files have the full header.** Why: the newest file is then
   complete and `task check` has one rule; a merge of the first brief and the
@@ -252,9 +253,10 @@ owner can change one; the cost if wrong is the last part of each.
   a rename of one constant, its `String()` text and the rows of the docs.
 
 - **Ruling R-17 (lead): the `/dev/null` argument of `same-kind.sh` stays.** Why:
-  where `xargs` gives the command no standard input, the argument still ends the
-  switches of Perl, so that a name such as `--version` is read as a file
-  (`TestSameKindScriptNames`). Cost if wrong: one argument too many.
+  it ends the switches of Perl, so that a first name such as `--version` is read
+  as a file (`TestSameKindScriptNames` fails without it), and it keeps Perl from
+  reading the standard input where `xargs` passes it on. Cost if wrong: one
+  argument too many.
 - **Ruling R-18 (lead): an item such as `- T1:`, with no condition, gives its
   ID.** Why: the ID is there, so the one right message is that `T1` has no
   condition, and the run fails. Cost if wrong: a brief that serves `T1` gets no
