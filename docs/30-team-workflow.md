@@ -446,23 +446,42 @@ newest brief of the member, in the form `- D<n>: met: <evidence>` or
 `- D<n>: not met: <reason>`. It has no other ID. `VERDICT: done` is allowed only
 when each item is met.
 
-**Rounds of an output file (T-25).** A round section is a heading line of level 2
-(`## Round 2`, `## Fix round 2`, or the heading that the kind of file uses) whose
-first line that is not blank is a field line. Blank lines between the heading and
-the first field are allowed. The fields of the round are the field lines from
-there to the next heading line, with their own `VERDICT`, `COMMIT`, scope and the
-other fields. A level-2 heading that no field line follows is a section of the
-body, not a round (for example `## Not checked`, `## Rulings` or
-`## Process notes`). `task check` checks the newest round: the last round
-section, or the header at the top when the file has no round section. So a file
-with one round has its header at the top, and a file with several rounds keeps
-the header of its first round at the top or in a section. An earlier round stays
-as written and is not checked. A file with no round section and no header (a
-heading line other than the title comes before its first field line) gets
-`missing-field` for each field of its template, and the message names that
-heading line. The core has no other round protocol ([section 7](#7-personas)
-says which part stays in the project). ADR 0012 asks each review round to name
-its tip and scope, and each round has its own `COMMIT` and scope fields for that.
+**Rounds of an output file (T-25, T-45).** A round section is a heading line of
+level 2 (`## Round 2`, `## Fix round 2`, or the heading that the kind of file
+uses) whose first line that is not blank is a field line. Blank lines between the
+heading and the first field are allowed. The fields of the round are the field
+lines from there to the next heading line, with their own `VERDICT`, `COMMIT`,
+scope and the other fields. A level-2 heading that no field line follows is a
+section of the body, not a round (for example `## Not checked`, `## Rulings`,
+`## Process notes`, or a `## Round 1` that holds only text). A header at the top
+of the file counts as round 1, and each later round is a round section with its
+own header. `task check` checks the newest round: the last round section, or the
+header at the top when the file has no round section. An earlier round stays as
+written and is not checked. So the header at the top may be followed by later
+round sections, and a file with one round has its header at the top.
+
+A heading line between two fields of a header ends the header (T-36). If it is a
+level-2 heading that a field line follows, it starts a round section, and the
+fields before it are an earlier round that is not checked: the newest round is
+that section, and `task check` reports `missing-field` for each field that it
+lacks. Any other heading line leaves the fields after it out of the header, so
+`task check` reports `missing-field` for each of them.
+
+**A heading before the header (T-41, T-46, T-47).** A file has no header when a
+heading line other than the title comes before its first field line, or when it
+has no field line. A file that has no header and no round section, and has a
+heading line other than the title, gets one problem `heading-before-header`, and
+no `missing-field` problem. The message names the first such heading line. A file
+that has no header, no round section and no heading line other than the title (a
+file of 0 bytes, or text with no field line) gets `missing-field` for each field
+of its template. A round section with no field line before a later round section
+with field lines is not a problem, because the file has a round section.
+
+The core has no other round protocol ([section 7](#7-personas) says which part
+stays in the project). ADR 0012 asks each review round to name its tip and scope,
+and each round has its own `COMMIT` and scope fields for that. The rule that a
+member writes each round as a new section and does not change an earlier round
+has one home, `fragments/work-folder.md`, which each member reads (R3-1).
 
 The `report` template has a section `## Rulings` for the rulings of the member
 (R9): each ruling gives what, why and the cost if it is wrong. The lead copies
@@ -501,8 +520,9 @@ report before it accepts the report
 **Edge cases that the design answers.**
 
 - A project that replaces a template: the file that a brief follows is the
-  template in effect for the project. The replacement keeps each field of the
-  core template, so each core field is still checked.
+  template in effect for the project, and the library loader checks the
+  replacement (the rule is in the
+  [configuration generator design, section 8](20-config-generator.md#8-merge-rules)).
 - A project that adds a brief template with a new name: the library loader checks
   its header, so that R10, R11 and R32 hold for it too (T-28, T-32). The rule is in
   the [configuration generator design, section 8](20-config-generator.md#8-merge-rules).
@@ -535,9 +555,13 @@ report before it accepts the report
   written from the templates) and no `task-brief.md` is a problem. A folder of
   briefs that have no `TEMPLATE` field is not flagged for the missing
   `task-brief.md`.
-- A round file without its first brief, a gap in the round numbers, a report
-  without a brief of the same member, and a file name that looks like a task
-  file but does not follow the forms of section 5 are problems.
+- A round file without its first brief (`no-first-brief`, a problem of the round
+  file with the lowest number of the member), a gap in the round numbers of a
+  member (`round-gap`, one problem for the member, not one for each missing
+  number: it names the first round file after the gap, and its message lists the
+  missing numbers), a report without a brief of the same member, and a file name
+  that looks like a task file but does not follow the forms of section 5 are
+  problems.
 
 ### 5.2 The definition of done of the developer
 
@@ -613,6 +637,9 @@ provider-neutral.
   `report-<member>.md` in the same folder (a reviewer writes `review-<member>.md` instead, and the
   adversarial reviewer `verdict-<n>-<member>.md`), each from its template
   (`{{team.task_templates_dir}}`, section 5.1);
+- to write each new round of its output file as a new level-2 section that
+  starts with its own field lines, and not to change an earlier round (T-25,
+  section 5.1; R3-1: this is the one home of the rule, read by each member);
 - that rules 2 and 9 of the operating rules mean this task folder when they
   say "the task folder";
 - that no member writes a `CLAUDE.md` or `CLAUDE.local.md` in the work
@@ -1006,8 +1033,10 @@ user says so.
   Neither `lead` nor `reviewer` lists a bare `Write`, because it has no
   path limit. It runs on opus with high effort (owner decision of
   2026-12-15). The tip and the scope of a review are the rule of the Review
-  section of `fragments/git-workflow.md`. The round sections of a review file,
-  and that an earlier round stays as written, are core text since the templates
+  section of `fragments/git-workflow.md`. The round sections of an output file,
+  and that an earlier round stays as written, are core text since the templates:
+  the one home is `fragments/work-folder.md` (section 6), which each member reads,
+  so the `reviewer` prompt does not state it again
   ([section 5.1](#51-the-task-file-templates), T-25; ADR 0037 amends the ruling D15
   of [ADR 0018](90-decisions/0018-review-rules-in-core.md)). The rest of the round
   protocol (the IDs `R<round>-<number>`, the check of each open finding in

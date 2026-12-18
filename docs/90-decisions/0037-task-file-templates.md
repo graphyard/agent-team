@@ -17,7 +17,7 @@ commit (`.claude/rules/docs.md`, section ADRs).
 ## Decision
 
 The owner decided (decisions T-1 to T-8 and S10 of the templates task, and the
-answers T-9 to T-37 of 2026-12-17) that the core library gets templates for the
+answers T-9 to T-47 of 2026-12-17) that the core library gets templates for the
 task files of the team workflow, and a command that checks them. The design is in the
 [team workflow](../30-team-workflow.md#51-the-task-file-templates) and in the
 [configuration generator design](../20-config-generator.md).
@@ -103,7 +103,12 @@ task files of the team workflow, and a command that checks them. The design is i
   the header (T-36). A file with several rounds has a `## Round <n>` section (or
   the round heading of its kind) for each round, and each section starts with its
   own field lines. `task check` checks the newest round. An earlier round stays as
-  written. A file with one round has its header at the top (T-25).
+  written. A header at the top counts as round 1, and later round sections may
+  follow it (T-25, T-45). A file with no header and no round section that has a
+  heading line other than the title gets one problem of its own kind,
+  `heading-before-header`, and no `missing-field` problem (T-41, T-46, T-47). The
+  rule that a member writes each round as a new section has one home, the
+  fragment `work-folder.md`, which each member reads.
 - **Older files are skipped with a note.** A brief with no `TEMPLATE` field, and
   an output file of a member whose newest brief has none, get no template check.
   `task check` checks their names and rounds, prints a note line, and counts them
