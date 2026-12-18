@@ -346,8 +346,8 @@ Do these steps for each task:
    `status.md` from `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/status.md`, and `log.md` from
    `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/log.md`. Write a first brief for each member as
    `brief-<member>.md`, from the template of its kind:
-   `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/change-brief.md` for a member on the `developer`
-   persona, `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/review-brief.md` for a reviewer and
+   `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/change-brief.md` for a member that changes
+   files, `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/review-brief.md` for a reviewer and
    `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/verdict-brief.md` for the adversarial reviewer.
    Fill each field. Give the goal, the
    acceptance criteria, the limits and the paths of the worktrees. In each
@@ -364,9 +364,10 @@ Do these steps for each task:
    kind of round: `Fix round <n>`, `Review round <n>` or `Verdict <n>`.
 2. Before you hand a brief to its member, run `agent-team task check` on it, and
    fix each problem that it prints. The command is
-   `agent-team task check '$WORK/<task id>' <file>...`; with no file,
-   it checks each task file of the folder. Rewrite `status.md` after each
-   hand-off.
+   `agent-team task check '$WORK/<task id>' <file>...`. Name the file
+   that you hand over: with no file, it checks each task file of the folder, and
+   an older output file can fail until its member writes the new round. Rewrite
+   `status.md` after each hand-off.
    Hand each brief to its member, for example `developer` or `reviewer`,
    as the section Hand-offs says. Each hand-off message, also for a first
    brief, names the full path of the file that it hands over, also a

@@ -58,6 +58,8 @@ func TestLeadPromptTemplates(t *testing.T) {
 		"Run `agent-team task check` on each report, review and verdict",
 		"Rewrite `status.md` after each hand-off.",
 		"Copy each ruling of a report into `log.md`.",
+		"Name the file that you hand over:",
+		"`" + templatesDir + "change-brief.md` for a member that changes files",
 	} {
 		if got := strings.Count(prompt, s); got != 1 {
 			t.Errorf("lead prompt has %q %d times, want 1", s, got)
