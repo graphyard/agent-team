@@ -42,7 +42,10 @@ func TestParseFields(t *testing.T) {
 		in   string
 		want []fieldNV
 	}{
-		{"crlf", "VERDICT: done\r\nSUMMARY: x\r\n", []fieldNV{{fVerdict, "done"}, {fSummary, "x"}}},
+		{
+			"crlf", "VERDICT: done\r\nSUMMARY: x\r\nDONE WHEN:\r\n- T1: x\r\n",
+			[]fieldNV{{fVerdict, "done"}, {fSummary, "x"}, {fDoneWhen, "- T1: x"}},
+		},
 		{"bom", "\ufeffVERDICT: done", []fieldNV{{fVerdict, "done"}}},
 		{"lower case name", "verdict: done\nSUMMARY: a\nverdict: b", []fieldNV{{fSummary, "a\nverdict: b"}}},
 		{
