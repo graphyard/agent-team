@@ -7,13 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"regexp"
 	"slices"
-)
 
-// roundSuffix matches the end of a name that has the form of a round file
-// suffix: "-fix-" and digits.
-var roundSuffix = regexp.MustCompile(`-fix-\d+$`)
+	"github.com/graphyard/agent-team/internal/taskfile"
+)
 
 // ErrMemberName is the error when a member name ends in "-fix-" and digits.
 // [*MemberNameError] matches it.
@@ -51,7 +48,7 @@ func (*MemberNameError) Unwrap() error { return ErrMemberName }
 // this message.
 func checkMemberNames(members map[string]*memberState) error {
 	for _, name := range slices.Sorted(maps.Keys(members)) {
-		if roundSuffix.MatchString(name) {
+		if taskfile.HasRoundSuffix(name) {
 			return &MemberNameError{Name: name}
 		}
 	}

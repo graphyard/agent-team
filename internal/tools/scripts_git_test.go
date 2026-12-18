@@ -234,10 +234,6 @@ func TestCheckMessagesScript(t *testing.T) {
 	cases := messageCases()
 	compared := countCases(t, wantCases)
 
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
-
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

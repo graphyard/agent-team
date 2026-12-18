@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/project"
+	"github.com/graphyard/agent-team/internal/testutil"
 	corelib "github.com/graphyard/agent-team/library"
 )
 
@@ -103,13 +104,11 @@ func taskCheckCases() []checkCase {
 func TestTaskCheckCommand(t *testing.T) {
 	t.Parallel()
 	cases := taskCheckCases()
-	const wantCases = 6
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 6)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			f := lockedFixture(t)
 			args := append([]string{taskCmd, checkCmd, newTaskFolder(t, c.files)}, c.names...)
 			r := f.exec(args...)
@@ -174,13 +173,11 @@ func TestTaskCheckUsage(t *testing.T) {
 		{"task alone", []string{taskCmd}, `unknown command "task"`},
 		{"task with another word", []string{taskCmd, "bogus"}, `unknown command "task bogus"`},
 	}
-	const wantCases = 5
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 5)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			var out, errb bytes.Buffer
 			code := run(context.Background(), c.args, &out, &errb, environment{})
 			if code != 2 || out.Len() != 0 || !strings.Contains(errb.String(), c.want) {

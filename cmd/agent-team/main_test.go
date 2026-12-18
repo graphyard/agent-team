@@ -322,16 +322,13 @@ func TestCLITaskTemplatesChecked(t *testing.T) {
 		},
 		{"bad file name", "Notes.md", "x\n", "project:task-templates/Notes.md"},
 	}
-	const wantCases = 3
-	if len(tests) != wantCases {
-		t.Fatalf("%d cases, want %d", len(tests), wantCases)
-	}
+	compared := testutil.CountCases(t, 6)
 	for _, tt := range tests {
 		for _, command := range []string{nameValidate, nameBuild} {
 			t.Run(tt.name+" "+command, func(t *testing.T) {
 				t.Parallel()
-				f := newFixture(t, "v1")
-				f.mustOK(t, nameLock)
+				defer compared()
+				f := lockedFixture(t)
 				write(t, filepath.Join(f.root, project.DirName, "task-templates", tt.file), tt.body)
 				r := f.exec(command)
 				if r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, tt.want) {

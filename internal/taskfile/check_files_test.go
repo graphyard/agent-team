@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/taskfile"
+	"github.com/graphyard/agent-team/internal/testutil"
 )
 
 // TestCheckNoFiles checks C13: a folder with no task file gives ErrNoFiles.
@@ -63,15 +64,13 @@ func TestCheckNoTemplates(t *testing.T) {
 	without := coreTemplates(t)
 	delete(without, tReview)
 	cases := []map[string][]byte{nil, {}, without}
-	const wantCases = 3
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 3)
 	for _, templates := range cases {
 		_, err := taskfile.Check(dir, nil, templates)
 		if !errors.Is(err, taskfile.ErrNoTemplates) {
 			t.Errorf("%d templates: err = %v, want ErrNoTemplates", len(templates), err)
 		}
+		compared()
 	}
 }
 

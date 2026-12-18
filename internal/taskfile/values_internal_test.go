@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/graphyard/agent-team/internal/testutil"
+
 	corelib "github.com/graphyard/agent-team/library"
 )
 
@@ -27,13 +29,11 @@ func TestVerdictValuesMatchTemplates(t *testing.T) {
 		{templateReview, kindReview, 4},
 		{templateVerdict, kindVerdict, 2},
 	}
-	const wantCases = 3
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 3)
 	for _, c := range cases {
 		t.Run(c.template, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			data, err := fs.ReadFile(corelib.FS, "task-templates/"+c.template+".md")
 			if err != nil {
 				t.Fatal(err)
@@ -95,14 +95,12 @@ func TestFitProblem(t *testing.T) {
 		{verdictNoMerge, counts{0, 1, 0}, 0, true},
 		{verdictNoMerge, counts{1, 0, 0}, 0, true},
 	}
-	const wantCases = 17
-	if len(cases) != wantCases {
-		t.Fatalf("%d cases, want %d", len(cases), wantCases)
-	}
+	compared := testutil.CountCases(t, 17)
 	for _, c := range cases {
 		if fits := fitProblem(c.verdict, c.c, c.unchecked) == ""; fits != c.fits {
 			t.Errorf("fitProblem(%q, %v, %d) fits = %t, want %t", c.verdict, c.c, c.unchecked, fits, c.fits)
 		}
+		compared()
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -25,12 +26,11 @@ const TaskTemplateFolder = "task-templates"
 // templateExt is the extension of a task file template.
 const templateExt = ".md"
 
-// briefTemplateSuffix ends the name of a template for a brief, and
-// briefHeaderEnd is the last field of the header that each brief has.
+// briefHeaderEnd is the last field of the header that each brief has, and
+// briefHeaderSource is the core template that gives that header.
 const (
-	briefTemplateSuffix = "-brief"
-	briefHeaderEnd      = "HOW TO REPORT"
-	briefHeaderSource   = "change-brief"
+	briefHeaderEnd    = "HOW TO REPORT"
+	briefHeaderSource = "change-brief"
 )
 
 // templateName matches the name of a task file template, without its
@@ -140,14 +140,9 @@ func TaskTemplates(env *Env) ([]TaskTemplate, error) {
 	if env == nil || env.Libs == nil || env.Project == nil {
 		return nil, fmt.Errorf("task templates: %w", ErrNilArgument)
 	}
-	order := []string{projectLib}
-	for _, l := range env.Project.Libraries {
-		order = append(order, l.Name)
-	}
-	order = append(order, coreLib)
 	won := map[string]TaskTemplate{}
 	core := map[string]TaskTemplate{}
-	for _, name := range order {
+	for _, name := range lookupOrder(env.Project) {
 		lib, err := env.Libs.Get(name)
 		if err != nil {
 			continue
@@ -165,11 +160,7 @@ func TaskTemplates(env *Env) ([]TaskTemplate, error) {
 			}
 		}
 	}
-	names := make([]string, 0, len(won))
-	for name := range won {
-		names = append(names, name)
-	}
-	slices.Sort(names)
+	names := slices.Sorted(maps.Keys(won))
 	out := make([]TaskTemplate, len(names))
 	for i, name := range names {
 		out[i] = won[name]
@@ -216,17 +207,16 @@ func libraryTaskTemplates(libs *library.Set, lib *library.Library) ([]TaskTempla
 // core holds each template of the core library by name.
 func checkTaskTemplate(tt *TaskTemplate, core map[string]TaskTemplate) error {
 	follow, ok := core[tt.Name]
-	want := headerNames(follow.Data)
-	switch {
-	case ok:
-	case strings.HasSuffix(tt.Name, briefTemplateSuffix):
+	brief := !ok && taskfile.IsBriefTemplate(tt.Name)
+	if brief {
 		follow, ok = core[briefHeaderSource]
-		if !ok {
-			return nil
-		}
-		want = briefHeader(headerNames(follow.Data))
-	default:
+	}
+	if !ok {
 		return nil
+	}
+	want := headerNames(follow.Data)
+	if brief {
+		want = briefHeader(want)
 	}
 	field, kind := misplacedField(want, headerNames(tt.Data))
 	if kind == "" {
