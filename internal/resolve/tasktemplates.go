@@ -18,8 +18,9 @@ import (
 	"github.com/graphyard/agent-team/internal/taskfile"
 )
 
-// taskTemplateDir is the folder of the task file templates in a library.
-const taskTemplateDir = "task-templates"
+// TaskTemplateFolder is the name of the folder of the task file templates in
+// a library, and in the folder of a machine of a session.
+const TaskTemplateFolder = "task-templates"
 
 // templateExt is the extension of a task file template.
 const templateExt = ".md"
@@ -181,7 +182,7 @@ func TaskTemplates(env *Env) ([]TaskTemplate, error) {
 
 // libraryTaskTemplates reads the task-templates folder of lib.
 func libraryTaskTemplates(libs *library.Set, lib *library.Library) ([]TaskTemplate, error) {
-	entries, err := os.ReadDir(filepath.Join(lib.Root, taskTemplateDir))
+	entries, err := os.ReadDir(filepath.Join(lib.Root, TaskTemplateFolder))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -190,7 +191,7 @@ func libraryTaskTemplates(libs *library.Set, lib *library.Library) ([]TaskTempla
 	}
 	var out []TaskTemplate
 	for _, e := range entries {
-		rel := path.Join(taskTemplateDir, e.Name())
+		rel := path.Join(TaskTemplateFolder, e.Name())
 		name, ok := strings.CutSuffix(e.Name(), templateExt)
 		if !ok || e.IsDir() || !templateName.MatchString(name) {
 			return nil, &TaskTemplateNameError{File: lib.Name + ":" + rel}
