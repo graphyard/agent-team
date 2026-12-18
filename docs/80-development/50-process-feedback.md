@@ -419,7 +419,7 @@ form of a round file is in step 1 of the core lead (`library/personas/lead.yaml`
 | `brief-<member>-fix-<n>.md` | lead | a later round of the member. Its field `ROUND` names the kind: `Fix round <n>`, `Review round <n>` or `Verdict <n>` (a brief from before the templates: its title) | none | "Fix briefs", only when the kind is a fix round. A round file of a review or a verdict counts in no measure: its round counts through its review section or its verdict file |
 | `report-<member>.md` | developer, process steward | one report; a later round adds a section | `## Process notes` | none |
 | `review-<member>.md` | reviewer | one section for each review round | `### Process notes` at the end of each round | "Review rounds": one for each round section |
-| `verdict-<n>-<member>.md` | adversarial reviewer | one file for each verdict | `## Process notes`, after the section Verdict | "Verdicts": one for each file |
+| `verdict-<n>-<member>.md` | adversarial reviewer | one file for each verdict | `## Process notes`, at the end of the file, after the section `Not checked` | "Verdicts": one for each file |
 | `status.md` | lead | none; rewritten after each hand-off | none | none |
 | `log.md` | lead | none | `## Process notes` | owner questions, exceptions to the limits, time |
 | `findings.md` | lead | none | none | P0 and P1 findings |

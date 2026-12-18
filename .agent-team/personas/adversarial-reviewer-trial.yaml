@@ -29,7 +29,7 @@ prompt: |
 
   {{include "fragments/process-notes.md"}}
 
-  Your output file for process notes is `verdict-<n>-{{persona.name}}.md`, after the
-  section Verdict. For each finding, note the earlier step that should
+  Your output file for process notes is `verdict-<n>-{{persona.name}}.md`, at the
+  end of the file, after the section `Not checked`. For each finding, note the earlier step that should
   have found it: the developer checks, a review round, or the brief. Also
   note rules that slowed the verdict.
