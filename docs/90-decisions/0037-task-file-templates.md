@@ -8,7 +8,8 @@
   (the review rubric asks for a red run; the ruling D15 that kept the whole
   review round protocol in the project layer: the round sections of an output file
   and "an earlier round stays as written" are now core text, and the finding IDs
-  and the check of each fix stay in the project),
+  and the check of each fix stay in the project; and the core lead now asks for
+  a new verdict from a new process after `no merge`, T-31),
   [ADR 0019](0019-general-core.md) (the General core rule covers templates),
   [ADR 0036](0036-round-files-and-start-of-a-task.md) (the field `ROUND` of a
   brief, not its title, names the kind of a round)

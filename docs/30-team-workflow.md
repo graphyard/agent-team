@@ -150,11 +150,12 @@ runs move into the core library
 
 - The core library has the `adversarial-reviewer` persona (section 7). The
   default team has no member on it, and the core lead has no verdict gate:
-  the review is the only gate of the default team. A team that wants a merge
-  verdict adds a member on the persona and gives its lead the rules for the
-  verdict. This project does so in `.agent-team/`. The owner decided this on
-  2026-12-15 (ADR 0018, which reverses the first decision of the day to put
-  the member in the default team).
+  the review is the only gate of the default team. The core lead has the
+  template of the verdict brief and the action for each verdict (section 7).
+  A team that wants a merge verdict adds a member on the persona and gives its
+  lead the gate. This project does so in `.agent-team/`. The owner decided
+  this on 2026-12-15 (ADR 0018, which reverses the first decision of the day
+  to put the member in the default team).
 - The core `reviewer` runs on opus with high effort, like the lead.
 - Both reviewers rank their findings with one rubric (P0 to P3), and the
   `developer`, the `reviewer` and the adversarial reviewer share one design
@@ -1058,10 +1059,11 @@ user says so.
   of `I-3` are backported.
 - `adversarial-reviewer` gives the merge verdict of a task. The persona is in
   the core library, but the default team has no member on it, and the core
-  lead has no rule for it (section 3). A team that uses it adds the member
-  and gives its lead the rules for the verdict: when to ask for one, the
-  rule for what the lead may land, and what to do after `no merge`. The lead
-  gives the persona a brief that names the worktree, the commits, the design
+  lead has no verdict gate (section 3). The core lead has the template of the
+  verdict brief and the action for each value of the verdict, the new process
+  after `no merge` included (owner decision T-31). A team that uses the persona
+  adds the member and gives its lead the gate: when to ask for a verdict, and
+  that it lands only after `merge`. The lead gives the persona a brief that names the worktree, the commits, the design
   pages, the plan, the design records (for example ADRs), the decisions of
   the owner and the verdict number `<n>`, and no review, `log.md` or
   conclusion of the lead. For an item that the brief does not give, the
@@ -1079,9 +1081,10 @@ user says so.
   It judges
   each verdict from the files alone: it does not read a review, `log.md`,
   other notes of the lead or an earlier verdict, and it does not use an
-  earlier verdict that it holds in its own context. A new process for each
-  verdict is not part of the persona. This project asks for it in a trial
-  rule of the lead (lesson `I-92`). Its prompt gives this method:
+  earlier verdict that it holds in its own context. The persona does not ask
+  for a new process. The core lead asks for one for the verdict after a
+  `no merge`. A new process before each first verdict, and the limits on
+  verdicts, are trial rules of the lead of this project (lesson `I-92`). Its prompt gives this method:
   1. List the requirements from the design, the plan, the design records
      and the owner decisions (`Q1`, `Q2`, ...), each with its source.
   2. Find the facts from the code, by reading, running and probing, without
