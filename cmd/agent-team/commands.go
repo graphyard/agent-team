@@ -22,6 +22,7 @@ import (
 	"github.com/graphyard/agent-team/internal/resolve"
 	"github.com/graphyard/agent-team/internal/session"
 	"github.com/graphyard/agent-team/internal/sources"
+	"github.com/graphyard/agent-team/internal/taskfile"
 )
 
 // Command and flag names.
@@ -33,6 +34,9 @@ const (
 	nameBuild    = "build"
 	nameExplain  = "explain"
 	nameVersion  = "version"
+	// nameTask is the first word of the command "task check".
+	nameTask      = "task"
+	nameTaskCheck = nameTask + " check"
 
 	flagTeam        = "team"
 	flagSessionFile = "session-file"
@@ -45,6 +49,8 @@ var (
 	errUnexpectedArg = errors.New("unexpected argument")
 	errMemberNeeded  = errors.New("--member is required")
 	errNoMember      = errors.New("no such member")
+	errFolderNeeded  = errors.New("a task folder is required")
+	errFileHasSlash  = errors.New("a <file> is the name of a file in the task folder, with no /")
 )
 
 // usageError is an error in the command line. run prints the usage line of
@@ -87,6 +93,7 @@ func specs() map[string]spec {
 			synopsis: "explain [--team T] --member M",
 			flags:    []string{flagTeam, flagMember}, run: cmdExplain,
 		},
+		nameTaskCheck: {synopsis: nameTaskCheck + " <task folder> [<file>...]", positional: true, run: cmdTaskCheck},
 	}
 }
 
@@ -274,6 +281,68 @@ func cmdValidate(c *call) error {
 		return err
 	}
 	return put(c.stdout, "ok "+t.Ref+"\n")
+}
+
+// cmdTaskCheck checks the task files of a task folder against the templates in
+// effect for the project (section 10.1 of the design). It writes nothing.
+func cmdTaskCheck(c *call) error {
+	if len(c.rest) == 0 {
+		return &usageError{errFolderNeeded}
+	}
+	folder, names := c.rest[0], c.rest[1:]
+	for _, name := range names {
+		if strings.ContainsRune(name, '/') {
+			return &usageError{fmt.Errorf("%w: %q", errFileHasSlash, name)}
+		}
+	}
+	if !filepath.IsAbs(folder) {
+		folder = filepath.Join(c.env.dir, folder)
+	}
+	env, err := c.env.open(c.ctx, resolve.OpenNoFetch)
+	if err != nil {
+		return err
+	}
+	found, err := resolve.TaskTemplates(env)
+	if err != nil {
+		return err
+	}
+	templates := make(map[string][]byte, len(found))
+	for _, t := range found {
+		templates[t.Name] = t.Data
+	}
+	res, err := taskfile.Check(folder, names, templates)
+	if errors.Is(err, taskfile.ErrNoFiles) {
+		return fmt.Errorf("%w in %s", err, folder)
+	}
+	if err != nil {
+		return err
+	}
+	return c.printCheck(res)
+}
+
+// printCheck writes the notes and the problems of res to stderr, then the
+// summary: to stdout when there is no problem, else to stderr.
+func (c *call) printCheck(res *taskfile.Result) error {
+	lines := make([]string, 0, len(res.Notes)+len(res.Problems))
+	for _, n := range res.Notes {
+		lines = append(lines, fmt.Sprintln(n))
+	}
+	for _, p := range res.Problems {
+		lines = append(lines, fmt.Sprintln(p))
+	}
+	summary := fmt.Sprintf("checked %d files, %d problems\n", res.Checked, len(res.Problems))
+	if len(res.Problems) == 0 {
+		err := put(c.stderr, strings.Join(lines, ""))
+		if err != nil {
+			return err
+		}
+		return put(c.stdout, summary)
+	}
+	err := put(c.stderr, strings.Join(lines, "")+summary)
+	if err != nil {
+		return err
+	}
+	return errReported
 }
 
 func cmdBuild(c *call) error {
