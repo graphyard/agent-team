@@ -140,13 +140,14 @@ task files of the team workflow, and a command that checks them. The design is i
   search command and its hits. The red run rule has one home, the fragment
   `fragments/red-run.md`, which step 1 of `fragments/claude-coding.md` and the
   review rubric include (T-29, as T-52 amends it), and its cases (T-13, T-19,
-  T-23) are in the
+  T-23, T-62) are in the
   [team workflow, section 6](../30-team-workflow.md#6-fragments). Steps 3 and 4 of
   the same fragment are the one home of the order of the checks (T-37). Checks 7
-  and 10 of the definition of done ask only for the evidence in the report: for a
-  change that has no red run, one line with its reason (T-35). The rubric of the
-  core reviewers ranks a change that needs a red run and has none as P1, and a
-  change that needs none by the rule and has no reason line as P2. The parts that
+  and 10 of the definition of done ask only for the evidence in the report: for
+  check 10, the quoted run or the line with its reason (T-35, T-62). The rubric
+  of the core reviewers ranks a change that needs a red run as P1 when its report
+  has no run and no reason that the rule allows, and a change that needs none by
+  the rule and has no reason line as P2. The parts that
   name this repository (its tools, its paths, its `make` targets, the lock
   step) stay in its project layer.
 - **Mechanical checks become commands.** The check of the `DONE WHEN` items is
