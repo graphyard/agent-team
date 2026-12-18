@@ -374,6 +374,28 @@ func TestRoundRuleOnce(t *testing.T) {
 	}
 }
 
+// quotedRule is the member rule for quoted output in a task file.
+const quotedRule = "Put quoted output, such as the output of a command, in a fenced block (indented in a " +
+	"list item), so that no line of it is read as a field line or a heading line."
+
+// TestQuotedOutputRuleOnce checks that the prompt of each of the 4 core members
+// holds the rule for quoted output once.
+func TestQuotedOutputRuleOnce(t *testing.T) {
+	t.Parallel()
+	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
+	compared := testutil.CountCases(t, 4)
+	for _, name := range []string{lead, developer, reviewer, adversarial} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			prompt := words(personaPrompt(t, member(t, team, name)))
+			if got := strings.Count(prompt, quotedRule); got != 1 {
+				t.Errorf("prompt of %s has the quoted output rule %d times, want 1", name, got)
+			}
+		})
+	}
+}
+
 // The two sentences of the rubric that rank the red run (A16).
 const (
 	rubricP1 = "a change that needs a red run by the rule below, and has none in its report, is P1."
