@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/library"
@@ -412,9 +413,13 @@ func TestTaskTemplateNewBriefHeader(t *testing.T) {
 			"two fields swapped", tmplRelease, swapLines(t, header, "SCOPE:", "OUT OF SCOPE:"),
 			"template release-brief: " + file + " has the field OUT OF SCOPE out of order",
 		},
+		{
+			"the last field of the header removed", tmplRelease, dropLine(t, header, "HOW TO REPORT:"),
+			"template release-brief: " + file + " lacks the field HOW TO REPORT of " + core,
+		},
 		{"not a brief", "notes", "A note with no field.\n", ""},
 	}
-	compared := testutil.CountCases(t, 4)
+	compared := testutil.CountCases(t, 5)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -455,5 +460,76 @@ func TestTaskTemplatesIgnoreLosers(t *testing.T) {
 	_, err = os.Stat(filepath.Join(env.Project.Root, libOne, file))
 	if err != nil {
 		t.Errorf("the losing file is not in the fixture: %v", err)
+	}
+}
+
+// TestTaskTemplatesReadErrors checks that a task-templates folder that cannot
+// be read and a template that cannot be read are errors that name the library,
+// and that a library of project.yaml that the set lacks gives no template.
+func TestTaskTemplatesReadErrors(t *testing.T) {
+	t.Parallel()
+	const name = "status.md"
+	cases := []struct {
+		name  string
+		setup func(t *testing.T, dir string)
+		want  string
+		is    error
+	}{
+		{"a file in place of the folder", func(t *testing.T, dir string) {
+			t.Helper()
+			writeFiles(t, dir, libFiles{"task-templates": "x"})
+		}, "library project: ", syscall.ENOTDIR},
+		{"a link out of the library", func(t *testing.T, dir string) {
+			t.Helper()
+			outside := filepath.Join(t.TempDir(), name)
+			writeFiles(t, filepath.Dir(outside), libFiles{name: "x"})
+			link(t, outside, filepath.Join(dir, "task-templates", name))
+		}, "task template project:task-templates/status.md: ", nil},
+		{"an unreadable file", func(t *testing.T, dir string) {
+			t.Helper()
+			if os.Geteuid() == 0 {
+				t.Skip("root reads a file of mode 0")
+			}
+			writeFiles(t, dir, libFiles{"task-templates/" + name: "x"})
+			err := os.Chmod(filepath.Join(dir, "task-templates", name), 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}, "task template project:task-templates/status.md: ", fs.ErrPermission},
+	}
+	compared := testutil.CountCases(t, 3)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			env := templateEnv(t, nil, nil, nil)
+			c.setup(t, env.Project.Dir)
+			_, err := resolve.TaskTemplates(env)
+			if err == nil || !strings.Contains(err.Error(), c.want) || c.is != nil && !errors.Is(err, c.is) {
+				t.Errorf("err = %v, want %q matching %v", err, c.want, c.is)
+			}
+		})
+	}
+	t.Run("a library that the set lacks", func(t *testing.T) {
+		t.Parallel()
+		env := templateEnv(t, nil, nil, nil)
+		env.Project.Libraries = append(env.Project.Libraries, projectLib("gone"))
+		list, err := resolve.TaskTemplates(env)
+		const wantTemplates = 9
+		if err != nil || len(list) != wantTemplates {
+			t.Errorf("%d templates, err = %v; want %d and no error", len(list), err, wantTemplates)
+		}
+	})
+}
+
+// link makes a symbolic link at path to target.
+func link(t *testing.T, target, path string) {
+	t.Helper()
+	err := os.MkdirAll(filepath.Dir(path), 0o700)
+	if err == nil {
+		err = os.Symlink(target, path)
+	}
+	if err != nil {
+		t.Fatal(err)
 	}
 }

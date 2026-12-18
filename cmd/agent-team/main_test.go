@@ -303,9 +303,10 @@ func TestCLIValidate(t *testing.T) {
 	}
 }
 
-// TestCLITaskTemplatesChecked checks A2 and A29: validate and build load the
-// task file templates in effect, so a template that lacks a core field, a
-// new brief template with no header and a bad file name fail both commands.
+// TestCLITaskTemplatesChecked checks A2 and A29: validate, build and task
+// check load the task file templates in effect, so a template that lacks a
+// core field, a new brief template with no header and a bad file name fail each
+// command.
 func TestCLITaskTemplatesChecked(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -322,15 +323,17 @@ func TestCLITaskTemplatesChecked(t *testing.T) {
 		},
 		{"bad file name", "Notes.md", "x\n", "project:task-templates/Notes.md"},
 	}
-	compared := testutil.CountCases(t, 6)
+	compared := testutil.CountCases(t, 9)
+	commands := [][]string{{nameValidate}, {nameBuild}, {taskCmd, checkCmd, "."}}
 	for _, tt := range tests {
-		for _, command := range []string{nameValidate, nameBuild} {
+		for _, args := range commands {
+			command := args[0]
 			t.Run(tt.name+" "+command, func(t *testing.T) {
 				t.Parallel()
 				defer compared()
 				f := lockedFixture(t)
 				write(t, filepath.Join(f.root, project.DirName, "task-templates", tt.file), tt.body)
-				r := f.exec(command)
+				r := f.exec(args...)
 				if r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, tt.want) {
 					t.Fatalf("%s: %+v, want exit 1, no stdout and stderr with %q", command, r, tt.want)
 				}
@@ -616,6 +619,22 @@ type failWriter struct{}
 var errWrite = errors.New("write failed")
 
 func (failWriter) Write([]byte) (int, error) { return 0, errWrite }
+
+// failSecond fails the second write, and keeps the other writes. It does not
+// embed the buffer, whose WriteString would skip Write.
+type failSecond struct {
+	kept   bytes.Buffer
+	writes int
+}
+
+func (w *failSecond) Write(p []byte) (int, error) {
+	w.writes++
+	if w.writes == 2 {
+		return 0, errWrite
+	}
+	n, _ := w.kept.Write(p) // A Buffer returns no error.
+	return n, nil
+}
 
 func TestWriteFailureExitsOne(t *testing.T) {
 	t.Parallel()

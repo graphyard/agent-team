@@ -245,3 +245,28 @@ func TestTaskCheckWriteFailure(t *testing.T) {
 		t.Errorf("code=%d stderr=%q; want 1 and the write failure", code, errb.String())
 	}
 }
+
+// TestTaskCheckErrorStreamFailure checks that a failed write to stderr is
+// reported: the first write (the notes and the problems), so no summary follows,
+// and the write of the summary, whose error is printed after it.
+func TestTaskCheckErrorStreamFailure(t *testing.T) {
+	t.Parallel()
+	f := lockedFixture(t)
+	good := newTaskFolder(t, map[string]string{fileTaskBrief: goodTaskBrief})
+	bad := newTaskFolder(t, map[string]string{"notes.md": "x\n", fileTaskBrief: "# Task\n"})
+	e := environment{dir: f.root, cacheDir: f.cache, core: f.core}
+	var out bytes.Buffer
+	if code := run(context.Background(), []string{taskCmd, checkCmd, good}, &out, failWriter{}, e); code != 1 {
+		t.Errorf("first write fails: code=%d, want 1", code)
+	}
+	if out.Len() != 0 {
+		t.Errorf("first write fails: stdout=%q, want no summary", out.String())
+	}
+	errb := &failSecond{}
+	if code := run(context.Background(), []string{taskCmd, checkCmd, bad}, &out, errb, e); code != 1 {
+		t.Errorf("second write fails: code=%d, want 1", code)
+	}
+	if !strings.Contains(errb.kept.String(), errWrite.Error()) {
+		t.Errorf("second write fails: stderr=%q, want the write failure", errb.kept.String())
+	}
+}
