@@ -350,7 +350,7 @@ fields:
 | `TASK ID` | the task ID |
 | `MEMBER` | the member that gets the brief |
 | `LEAD` | the session name of the lead, where the member sends its hand-off |
-| `ROUND` | `first brief`, or the kind and number of a round file: `Fix round 2`, `Review round 2` or `Verdict 2` (ADR 0036) |
+| `ROUND` | `first brief`, or the kind of the round and the number of the file name: `Fix round 2`, `Review round 2` or `Verdict 2` in `brief-<member>-fix-2.md` (ADR 0036) |
 | `BUILDS ON` | the file that this round builds on, or `none` for a first brief |
 | `TASK GOAL` | the `GOAL` of `task-brief.md`, copied word for word (R6) |
 | `MEMBER GOAL` | the goal of this brief |
