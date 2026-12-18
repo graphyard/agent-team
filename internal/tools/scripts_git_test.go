@@ -432,6 +432,47 @@ func TestSameKindScript(t *testing.T) {
 	}
 }
 
+// TestSameKindScriptNames checks that the script takes each file name as it is:
+// no name runs a command, opens another file or is read as a switch of Perl. A
+// name with a newline is printed as it is, so its hit is on two lines.
+func TestSameKindScriptNames(t *testing.T) {
+	t.Parallel()
+
+	// Each name has a meaning to a two-argument open or to the command line.
+	names := []string{
+		"touch ran|", "|touch ran", ">kept.md", "<kept.md", " lead.md", "trail.md ",
+		"-", "--version", "two\nlines.md",
+	}
+	compared := countCases(t, 9)
+
+	for _, name := range names {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+
+			dir := newRepo(t)
+			writeFile(t, filepath.Join(dir, name), "same kind\n", 0o600)
+			writeFile(t, filepath.Join(dir, "kept.md"), "kept\n", 0o600)
+			git(t, dir, "add", ".")
+
+			r := runScript(t, dir, sameKindScript, "same")
+			if r.code != 0 || r.stdout != name+":1\n" || r.stderr != "" {
+				t.Errorf("exit %d, stdout %q, stderr %q; want 0, the hit of %q and no error",
+					r.code, r.stdout, r.stderr, name)
+			}
+
+			if kept := readText(t, filepath.Join(dir, "kept.md")); kept != "kept\n" {
+				t.Errorf("kept.md holds %q, want its own text", kept)
+			}
+
+			_, err := os.Lstat(filepath.Join(dir, "ran"))
+			if !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("a file name ran as a command: %v", err)
+			}
+		})
+	}
+}
+
 // twoFileRepo returns a repository with the tracked files a.md and b.md, which
 // hold the words that the pattern "same" hits.
 func twoFileRepo(t *testing.T) string {
