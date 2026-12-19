@@ -414,8 +414,8 @@ func TestCoreLibraryIsGeneral(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// library.yaml, 6 personas, 1 team and 3 capabilities; 11 fragments and 9
-	// task file templates; the patch of TokenEconomizer.
+	// library.yaml, 6 personas, 1 team and 3 capabilities; 11 fragments, 2
+	// protocols and 9 task file templates; the patch of TokenEconomizer.
 	checkScanned(t, scan, deny, map[string]int{".yaml": 11, extMarkdown: 22, ".patch": 1})
 }
 
