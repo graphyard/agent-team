@@ -4,7 +4,7 @@
 // Package taskfile reads the task files of a team work folder and checks them
 // against the task file templates. The line rules are in section 5.1 of the
 // team workflow design: a file is Markdown with field lines, heading lines and
-// fenced blocks.
+// fenced blocks. A protocol file has the same heading lines and fenced blocks.
 package taskfile
 
 import (
@@ -39,11 +39,21 @@ const (
 	roundLevel = 2
 )
 
-// heading is a heading line outside a fenced block.
+// Heading is a heading line outside a fenced block. The zero value has level
+// 0, which no heading line has. A Heading is safe for concurrent reads.
+type Heading struct {
+	// Level is the number of "#" of the line, from 1 to 6.
+	Level int
+	// Line is the line number, from 1.
+	Line int
+	// Text is the rest of the line, without the blanks at both ends.
+	Text string
+}
+
+// heading is a [Heading] as the rounds of a task file read it.
 type heading struct {
-	level int
-	text  string
-	line  int
+	Heading
+
 	// roundStart is true when the first line after the heading that is not
 	// blank is a field line.
 	roundStart bool
@@ -90,7 +100,7 @@ func (sc *scanner) end() {
 func (sc *scanner) line(line string, n int) {
 	if h := groups(headingLine, line); h != nil && !sc.inFence {
 		sc.end()
-		sc.out.headings = append(sc.out.headings, heading{level: len(h[0]), text: strings.TrimSpace(h[1]), line: n})
+		sc.out.headings = append(sc.out.headings, heading{Level: len(h[0]), Line: n, Text: strings.TrimSpace(h[1])})
 		sc.pending = len(sc.out.headings) - 1
 		return
 	}
@@ -113,12 +123,23 @@ func (sc *scanner) line(line string, n int) {
 	sc.add(line)
 }
 
-// scan reads the lines of data. A leading byte order mark and a CR at the end
-// of a line are dropped. A file that is not UTF-8 is read byte by byte.
+// Lines returns the lines of data, without a leading byte order mark and
+// without a CR at the end of a line. Nil or empty data gives one empty line.
+// Safe for concurrent use.
+func Lines(data []byte) []string {
+	lines := strings.Split(strings.TrimPrefix(string(data), "\ufeff"), "\n")
+	for i, l := range lines {
+		lines[i] = strings.TrimSuffix(l, "\r")
+	}
+	return lines
+}
+
+// scan reads the lines of data, as [Lines] splits them. A file that is not
+// UTF-8 is read byte by byte.
 func scan(data []byte) scanned {
 	sc := scanner{pending: -1}
-	for i, raw := range strings.Split(strings.TrimPrefix(string(data), "\ufeff"), "\n") {
-		sc.line(strings.TrimSuffix(raw, "\r"), i+1)
+	for i, line := range Lines(data) {
+		sc.line(line, i+1)
 	}
 	sc.end()
 	return sc.out
@@ -131,6 +152,21 @@ func scan(data []byte) scanned {
 // fields. Safe for concurrent use.
 func ParseFields(data []byte) []Field {
 	return scan(data).fields
+}
+
+// Headings returns the heading lines of data outside fenced blocks, in file
+// order. Nil or empty data, and data with no heading line, give nil. The line
+// rules are those of [ParseFields]. Safe for concurrent use.
+func Headings(data []byte) []Heading {
+	headings := scan(data).headings
+	if len(headings) == 0 {
+		return nil
+	}
+	out := make([]Heading, len(headings))
+	for i, h := range headings {
+		out[i] = h.Heading
+	}
+	return out
 }
 
 // unit is the header at the top of a file, or one round section.
@@ -151,8 +187,8 @@ type shape struct {
 // afterTitle returns the index of the first heading line that is not the title:
 // a heading line of level 1 that comes before the first field line.
 func (s scanned) afterTitle() int {
-	if len(s.headings) > 0 && s.headings[0].level == titleLevel &&
-		(len(s.fields) == 0 || s.headings[0].line < s.fields[0].Line) {
+	if len(s.headings) > 0 && s.headings[0].Level == titleLevel &&
+		(len(s.fields) == 0 || s.headings[0].Line < s.fields[0].Line) {
 		return 1
 	}
 	return 0
@@ -174,7 +210,7 @@ func (s scanned) fieldsBetween(after, before int) []Field {
 // index i, or the largest line number.
 func (s scanned) nextHeading(i int) int {
 	if i+1 < len(s.headings) {
-		return s.headings[i+1].line
+		return s.headings[i+1].Line
 	}
 	return math.MaxInt
 }
@@ -186,14 +222,14 @@ func (s scanned) nextHeading(i int) int {
 func (s scanned) shape() shape {
 	first, end, sh := s.afterTitle(), math.MaxInt, shape{}
 	if first < len(s.headings) {
-		end = s.headings[first].line
+		end = s.headings[first].Line
 	}
 	if top := s.fieldsBetween(0, end); len(top) > 0 {
 		sh.rounds = append(sh.rounds, unit{fields: top})
 	}
 	for i := first; i < len(s.headings); i++ {
-		if h := &s.headings[i]; h.level == roundLevel && h.roundStart {
-			sh.rounds = append(sh.rounds, unit{heading: h, fields: s.fieldsBetween(h.line, s.nextHeading(i))})
+		if h := &s.headings[i]; h.Level == roundLevel && h.roundStart {
+			sh.rounds = append(sh.rounds, unit{heading: h, fields: s.fieldsBetween(h.Line, s.nextHeading(i))})
 		}
 	}
 	if len(sh.rounds) == 0 && first < len(s.headings) {

@@ -33,9 +33,9 @@ const (
 	briefHeaderSource = "change-brief"
 )
 
-// templateName matches the name of a task file template, without its
-// extension.
-var templateName = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+// kebabName matches the name of a task file template or a protocol file,
+// without its extension, and the name of a role of a protocol.
+var kebabName = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 
 // ErrTaskTemplateFields matches the [*TaskTemplateFieldsError] for a task file
 // template that replaces a core template, or is a new template for a brief,
@@ -185,7 +185,7 @@ func libraryTaskTemplates(libs *library.Set, lib *library.Library) ([]TaskTempla
 	for _, e := range entries {
 		rel := path.Join(TaskTemplateFolder, e.Name())
 		name, ok := strings.CutSuffix(e.Name(), templateExt)
-		if !ok || e.IsDir() || !templateName.MatchString(name) {
+		if !ok || e.IsDir() || !kebabName.MatchString(name) {
 			return nil, &TaskTemplateNameError{File: lib.Name + ":" + rel}
 		}
 		abs, _, err := libs.File(library.Ref{Lib: lib.Name, Path: rel}, templateExt)

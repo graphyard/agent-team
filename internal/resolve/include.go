@@ -63,12 +63,13 @@ func (e *IncludeSyntaxError) Error() string {
 // Unwrap returns [ErrIncludeSyntax].
 func (*IncludeSyntaxError) Unwrap() error { return ErrIncludeSyntax }
 
-// ErrIncludeRepeat matches the [*IncludeRepeatError] for a fragment that one
-// prompt text includes more than once.
+// ErrIncludeRepeat matches the [*IncludeRepeatError] for a fragment or a
+// section of a protocol that one prompt text includes more than once.
 var ErrIncludeRepeat = errors.New("repeated include")
 
-// IncludeRepeatError reports a fragment that the includes of one prompt text
-// reach twice, directly or through other fragments. It matches
+// IncludeRepeatError reports a fragment or a section of a protocol that the
+// includes of one prompt text reach twice, directly or through other files. A
+// section has the name "<file>#<role>". It matches
 // [ErrIncludeRepeat]. The zero value names no file. A *IncludeRepeatError is
 // safe for concurrent reads.
 type IncludeRepeatError struct {
@@ -115,17 +116,24 @@ func includeSpec(candidate, file string) (string, error) {
 	return m[1], nil
 }
 
-// includers maps the path of each fragment that one call of
-// [resolver.expand] includes, with its symbolic links resolved, to its first
-// include.
-type includers map[string]firstInclude
+// includeKey is a fragment, or a section of a protocol: the path of the file,
+// with its symbolic links resolved, and the role of the section or "".
+type includeKey struct{ path, role string }
+
+// includers maps each fragment and section that one call of [resolver.expand]
+// includes to its first include.
+type includers map[includeKey]firstInclude
 
 // firstInclude holds the display names of a fragment, as its first include
 // names it, and of the file that has that include.
 type firstInclude struct{ fragment, file string }
 
 // expand replaces each {{include "path"}} in text with the content of the
-// fragment, expanded in turn, without its trailing newlines ("\n" and "\r").
+// fragment, and each {{include "path#role"}} of a protocol with the text of
+// the section of the role, expanded in turn, without its trailing newlines
+// ("\n" and "\r"). An include whose path and role do not name such a text is
+// an [*IncludeRoleError], and a protocol file with a defect is an error of
+// [parseProtocol].
 // dir is the folder of the file that holds text and lib is the library of
 // that file; a nil lib marks a file outside the libraries. chain holds the
 // absolute paths of the files that are being expanded, the file that holds
@@ -155,9 +163,14 @@ func (r *resolver) expandIn(
 		if err != nil {
 			return "", nil, err
 		}
-		abs, flib, err := library.IncludeFile(spec, dir, lib, r.env.Libs)
+		path, _, _ := library.SplitInclude(spec)
+		abs, flib, err := library.IncludeFile(path, dir, lib, r.env.Libs)
 		if err != nil {
 			return "", nil, fmt.Errorf(errWrap, self, err)
+		}
+		target, err := includeTargetOf(abs, flib, spec, self)
+		if err != nil {
+			return "", nil, err
 		}
 		key := resolved(abs)
 		if i := indexResolved(chain, abs, key); i >= 0 {
@@ -168,16 +181,17 @@ func (r *resolver) expandIn(
 			names = append(names, r.displayName(abs))
 			return "", nil, &IncludeCycleError{Chain: names}
 		}
-		name := r.displayName(abs)
-		if first, ok := seen[key]; ok {
+		name := sectionName(r.displayName(abs), target.role)
+		ik := includeKey{key, target.role}
+		if first, ok := seen[ik]; ok {
 			e := &IncludeRepeatError{Fragment: name, First: first.file, Second: self}
 			if first.fragment != name {
 				e.FirstFragment = first.fragment
 			}
 			return "", nil, e
 		}
-		seen[key] = firstInclude{fragment: name, file: self}
-		body, sub, err := r.fragment(seen, abs, flib, chain, self)
+		seen[ik] = firstInclude{fragment: name, file: self}
+		body, sub, err := r.fragment(seen, target, chain, self)
 		if err != nil {
 			return "", nil, err
 		}
@@ -189,18 +203,36 @@ func (r *resolver) expandIn(
 	return strings.Join(out, ""), srcs, nil
 }
 
-// fragment reads the fragment abs of library lib and expands its includes.
-// It returns the text without its trailing newlines, and the fragment and
-// the fragments that it includes. self is the display name of the file that
-// has the include.
-func (r *resolver) fragment(
-	seen includers, abs string, lib *library.Library, chain []string, self string,
-) (string, []Source, error) {
-	content, src, err := r.readSource(abs)
+// sectionName returns the name of an included text in error messages: file, or
+// "<file>#<role>" for the section of a role.
+func sectionName(file, role string) string {
+	if role == "" {
+		return file
+	}
+	return file + "#" + role
+}
+
+// fragment reads the file of the target t and expands the includes of its
+// text: the whole file, or, for a protocol, the section of the role. It
+// returns the text without its trailing newlines, and the file and the files
+// that it includes. self is the display name of the file that has the include.
+func (r *resolver) fragment(seen includers, t includeTarget, chain []string, self string) (string, []Source, error) {
+	content, src, err := r.readSource(t.abs)
 	if err != nil {
 		return "", nil, fmt.Errorf(errWrap, self, err)
 	}
-	body, sub, err := r.expandIn(seen, content, filepath.Dir(abs), lib, append(slices.Clip(chain), abs))
+	if t.protocol != "" {
+		texts, perr := parseProtocol(content, r.displayName(t.abs))
+		if perr != nil {
+			return "", nil, perr
+		}
+		text, ok := texts[t.role]
+		if !ok {
+			return "", nil, &IncludeRoleError{Kind: IncludeRoleNoSection, File: self, Path: t.path, Role: t.role}
+		}
+		content = text
+	}
+	body, sub, err := r.expandIn(seen, content, filepath.Dir(t.abs), t.lib, append(slices.Clip(chain), t.abs))
 	if err != nil {
 		return "", nil, err
 	}

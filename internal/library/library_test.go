@@ -20,6 +20,7 @@ import (
 
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/schema"
+	"github.com/graphyard/agent-team/internal/testutil"
 	"github.com/graphyard/agent-team/internal/version"
 )
 
@@ -221,6 +222,31 @@ func TestIncludeMissingFile(t *testing.T) {
 	_, err := library.IncludePath("zz:x.md", a.Root, a, set)
 	if !errors.Is(err, library.ErrNotFound) {
 		t.Errorf("unknown library: err = %v", err)
+	}
+}
+
+func TestSplitInclude(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		spec, path, role string
+		found            bool
+	}{
+		{spec: ""},
+		{spec: "a/b.md", path: "a/b.md"},
+		{spec: "protocols/x.md#lead", path: "protocols/x.md", role: "lead", found: true},
+		{spec: "core:protocols/x.md#", path: "core:protocols/x.md", found: true},
+		{spec: "#lead#dev", role: "lead#dev", found: true},
+	}
+	compared := testutil.CountCases(t, 5)
+	for _, tc := range cases {
+		t.Run(tc.spec, func(t *testing.T) {
+			t.Parallel()
+			compared()
+			file, role, found := library.SplitInclude(tc.spec)
+			if file != tc.path || role != tc.role || found != tc.found {
+				t.Fatalf("SplitInclude(%q) = %q, %q, %v", tc.spec, file, role, found)
+			}
+		})
 	}
 }
 
