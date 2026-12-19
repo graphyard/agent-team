@@ -1,8 +1,9 @@
 # Static analysis and code quality
 
 > **Status:** Implemented (S1).
-> Built also: the [commit check](#9-commit-check) and the
-> [orphan checks](#13-orphan-checks), which are not part of a slice.
+> Built also: the [commit check](#9-commit-check), the
+> [orphan checks](#13-orphan-checks) and the [phrase test](#15-phrase-test),
+> which are not part of a slice.
 
 This page is the design for the static analysis, test checks, and supply-chain
 checks of agent-team. The checks are in place before the code of the generator
@@ -577,27 +578,33 @@ The hook skips the checks, because the note is already written.
 
 ### 13. Orphan checks
 
-Four checks find a thing that nothing uses: a fragment, a docs page, a
-function that nothing calls, and a function that no test covers. They run in
+Four checks find a thing that nothing uses: a fragment or a role section of
+a protocol, a docs page, a function that nothing calls, and a function that no
+test covers. They run in
 `make lint` and `make test`, so they run in the pre-push hook and in CI
 ([ADR 0018](../90-decisions/0018-review-rules-in-core.md)).
 
 - **Fragments.** `TestFragmentsAreIncluded` in `internal/resolve` reads two
   folders of this repository: `library/` and `.agent-team/`. In each it reads
   the persona, team and capability files (`personas/*.yaml`, `teams/*.yaml`
-  and `capabilities/*.yaml`) and the fragments (`fragments/*.md`). It fails
-  for a fragment that no `{{include "path"}}` reaches. The test finds the
-  includes with the patterns of the expander (`resolve.IncludeMatches` in
-  `export_test.go`), so text that starts like an include and is not one is an
-  error. The paths resolve as the build resolves them
-  (`library.IncludePath`). A fragment counts as used
+  and `capabilities/*.yaml`), the fragments (`fragments/*.md`) and the role
+  sections of the protocols (`protocols/*.md`). It fails for a fragment that
+  no `{{include "path"}}` reaches, and for a section that no
+  `{{include "path#role"}}` reaches. The test finds the includes with the
+  patterns of the expander (`resolve.IncludeMatches` in `export_test.go`), so
+  text that starts like an include and is not one is an error. It takes each
+  include as the build does (`resolve.IncludeTarget`), so an include that the
+  build refuses, for example a protocol with no role, is an error too. A
+  fragment counts as used
   when a chain of includes that starts in a persona, team or capability file
   reaches it. So a fragment that only a used fragment includes is used, and
   a fragment that only an unused fragment includes is not: two fragments that
   include each other, and nothing else includes them, are both unused. A core
   fragment that only a project persona includes (`core:fragments/x.md`) is
-  used. The test counts the fragments that it checked. It fails if the count
-  of the core fragments is not 7, or if it checked no fragment of the project
+  used. A role section is used in the same way, and the includes of a section
+  count only when the section is used. The test counts the fragments and
+  sections that it checked. It fails if that count for the core library is not
+  the number that the test gives, or if it checked no fragment of the project
   layer. It does not read the project of a user of agent-team: it is a test
   of this repository.
 - **Docs pages.** The check "pages linked" of `TestDocsConsistency` fails for a
@@ -697,6 +704,27 @@ sh scripts/same-kind.sh '<pattern>'
   the Perl command that the definition of done gave before the script. That
   command opens a name as Perl's two-argument `open` reads it, so it is run only
   on the fixed names of the test.
+
+### 15. Phrase test
+
+`TestSharedPhrases` in `internal/resolve` checks that the core library states
+each rule in one place. It reads the embedded core library: each fragment
+(`fragments/**/*.md`), each role section of each protocol and the `prompt` of
+each persona. It reads a text as written: an include ends the run of words
+where it stands, and the included file is a text of its own. The titles and
+headings of a protocol and the other keys of a persona are not read.
+
+A word is a run of characters that are not blanks, in lower case, without the
+punctuation and code marks at its start and end. A list marker or a heading
+mark at the start of a line is not a word. A phrase is a run of 8 or more
+words that two texts share, taken as long as it goes.
+
+The test fails for a shared phrase that its allow list does not have. An
+entry gives the phrase, the two texts and a reason. The test also fails for an
+entry with no reason and for an entry that matches nothing. So a phrase that
+grows or goes needs a change of its entry. The test counts the texts and the
+pairs that it compared against fixed numbers. `TestSharedPhrasesScan` shows
+each rule of the scan on small texts.
 
 ## Decided by the user
 
