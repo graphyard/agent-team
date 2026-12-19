@@ -6,6 +6,8 @@ package resolve_test
 import (
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -35,7 +37,8 @@ func buildProjectLayer(t *testing.T) (map[string]string, *resolve.Team) {
 
 // TestTrialRulesNameCoreSections checks that each section that the trial rules
 // of the lead name by its heading is in the prompt of the lead of this
-// repository.
+// repository, and that each step number that they name is the step that they
+// mean.
 func TestTrialRulesNameCoreSections(t *testing.T) {
 	t.Parallel()
 
@@ -57,6 +60,61 @@ func TestTrialRulesNameCoreSections(t *testing.T) {
 				t.Errorf("the prompt of the lead has the heading %q %d times, want 1", name, got)
 			}
 		})
+	}
+
+	// after returns the text of the prompt after mark, which holds a list.
+	after := func(mark string) string {
+		_, list, _ := strings.Cut(prompt, mark)
+		return list
+	}
+	named := []struct {
+		phrase string         // words of the trial rules that name steps
+		times  int            // how often the trial rules have the phrase
+		list   string         // the text whose numbered list has the steps
+		steps  map[int]string // each step number and words of that step
+	}{
+		{
+			"win over steps 3 and 4 above", 1, after("Do these steps for each task:"),
+			map[int]string{3: "Check the output files of the members", 4: "Land the work only when the user asks."},
+		},
+		{
+			"cleanup step 5", 2, after("\n### Cleanup\n"),
+			map[int]string{5: "run `rm -f` on each file"},
+		},
+		{
+			`step 2 of "Push and merge"`, 1, after("\n### Push and merge\n"),
+			map[int]string{2: "`git push <remote> task/<task id>:<default branch>`"},
+		},
+		{
+			"section 8.2 step 4 of `docs/80-development/50-process-feedback.md`", 1,
+			designSection(t, "docs/80-development/50-process-feedback.md", "\n### 8.2 ", "\n### 8.3 "),
+			map[int]string{4: "The steward adds a backlog row"},
+		},
+	}
+
+	// A step number that no phrase of named holds is one that nothing checks.
+	const wantNamed = 5
+	if got := regexp.MustCompile(`(?i)\bsteps? \d`).FindAllString(trial, -1); len(got) != wantNamed {
+		t.Errorf("the trial rules of the lead name steps %d times (%q), want %d", len(got), got, wantNamed)
+	}
+
+	comparedSteps := testutil.CountCases(t, 5)
+
+	for _, r := range named {
+		if got := strings.Count(trial, r.phrase); got != r.times {
+			t.Errorf("the trial rules of the lead have %q %d times, want %d", r.phrase, got, r.times)
+		}
+
+		for n, has := range r.steps {
+			t.Run(r.phrase+"/"+strconv.Itoa(n), func(t *testing.T) {
+				t.Parallel()
+				defer comparedSteps()
+
+				if got := words(step(t, r.list, n)); !strings.Contains(got, has) {
+					t.Errorf("step %d is %q, want the words %q", n, got, has)
+				}
+			})
+		}
 	}
 }
 

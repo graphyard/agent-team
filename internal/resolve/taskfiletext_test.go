@@ -240,8 +240,8 @@ func orderRules() []string {
 	}
 }
 
-// step returns the text of step n of the coding workflow, from its number to
-// the number of the next step.
+// step returns the text of step n of the first numbered list of text, from its
+// number to the number of the next step.
 func step(t *testing.T, text string, n int) string {
 	t.Helper()
 	start := strings.Index(text, strconv.Itoa(n)+". ")
