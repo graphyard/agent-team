@@ -62,8 +62,9 @@ var (
 // childEnv returns base without the variables that tie a child to a herdr
 // core, to the XDG folders, to the calling Claude session or to a git
 // repository of the caller, with extra appended. It drops every HC_* variable,
-// and every GIT_ variable, because hc and claude run git. CLAUDE_CONFIG_DIR
-// stays: it names the personal setup that the isolation test must keep out.
+// and every GIT_ variable, so that a git command below hc or claude does not
+// take a repository of the caller. CLAUDE_CONFIG_DIR stays: it names the
+// personal setup that the isolation test must keep out.
 // The cost: the probe does not see Claude or git variables that the user sets
 // on purpose, while a real launch inherits the environment of the core.
 func childEnv(base []string, extra ...string) []string {

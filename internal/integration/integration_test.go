@@ -317,7 +317,9 @@ func TestTeamCoreStartsMember(t *testing.T) {
 func TestMembersSendMessages(t *testing.T) {
 	t.Parallel()
 	workdir := requireTools(t, "hc", "claude", "python3")
-	version, err := exec.CommandContext(t.Context(), "claude", "--version").Output()
+	versionCmd := exec.CommandContext(t.Context(), "claude", "--version")
+	versionCmd.Env = childEnv(os.Environ())
+	version, err := versionCmd.Output()
 	if err != nil {
 		t.Fatal(err)
 	}

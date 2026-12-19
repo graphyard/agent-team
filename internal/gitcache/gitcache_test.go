@@ -364,8 +364,8 @@ func TestHostileURLsRunNothing(t *testing.T) {
 }
 
 // victimState returns the HEAD commit and the short status of the repository
-// in dir. It runs git with [testutil.GitEnv], so that it reads dir and nothing
-// else.
+// in dir. It runs git with [testutil.GitEnv], so that no GIT_ variable of the
+// caller moves it from dir.
 func victimState(t *testing.T, dir string) string {
 	t.Helper()
 

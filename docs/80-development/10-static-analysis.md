@@ -349,22 +349,38 @@ CI does not run it again for a commit that the hook tested.
 - `testutil.CountCases` counts the cases of a test that loops over cases. Each
   case calls the function that it returns after it compared its result. When
   the test ends, it fails if the count is not the wanted number.
-- `testutil.GitEnv` gives the environment of the git commands of the tests.
-  It drops each `GIT_` variable of the caller (`testutil.WithoutGitVars`), so
-  that a test run below a git hook or `git rebase --exec`, which set
-  `GIT_DIR`, does not read or write the repository of the caller. It also
-  ignores the git configuration files of the user and fixes the author, the
-  committer and the dates. The tools module does not require the core module,
-  so its tests give git a fixed list of variables, with no `GIT_` variable of
-  the caller.
-- `TestTestsStartGitWithoutCallerVariables` in `internal/tools` fails for a
-  function of a test file or of `internal/testutil` that starts `git` by name
-  and can give it a `GIT_` variable of the caller. It does not see git that a
-  test starts through a variable or a shell.
+- `testutil.GitEnv` gives an environment for a git command of a test. It drops
+  each `GIT_` variable of the caller (`testutil.WithoutGitVars`), so that the
+  command does not take its repository from a variable such as `GIT_DIR`. A git
+  hook and `git rebase --exec` set `GIT_DIR` in a linked worktree, so a test run
+  below one of them needs this. It also ignores the git configuration files of
+  the user and fixes the author, the committer and the dates. The tools module
+  does not require the core module, so its tests give git fixed lists of
+  variables, with no `GIT_` variable of the caller.
+- `TestTestsStartGitWithoutCallerVariables` in `internal/tools` reads the syntax
+  of each function of a test file or of `internal/testutil`. A function starts
+  git here when it calls `exec.Command` or `exec.CommandContext` with the
+  program written as `"git"`. The sources of an environment are
+  `testutil.GitEnv`, `testutil.WithoutGitVars`, `childEnv` and `scriptEnv`. For
+  each such start, the function needs one value for an `Env` field that is a
+  call of a source, a list written in the function, a variable that `:=` or `=`
+  set to one of these, or an `append` to one of them. The test also fails when a
+  function that starts git, or a source, calls `Environ` outside the arguments
+  of a source. It trusts the names of the sources and the lists. It passes at
+  least these forms, each a case of `TestGitStartsPasses`:
+  - the program `git` from a shell or a variable, or as a path;
+  - `os/exec` imported under another name;
+  - an `exec.Cmd` written as a literal, and a start at package level;
+  - a list or an `append` that takes a variable of the caller, for example with
+    `os.Getenv`;
+  - a function with one of the trusted names that keeps the variables of its
+    argument;
+  - in one function: two commands where one gets two `Env` values and the other
+    none, an `Env` set after the start, and an `Env` set in one branch only.
 - When fuzz targets exist, CI runs each target for 30 seconds.
 - Tests that run `hc` or `claude` have the `live` build tag. `make test` does
-  not run them. They give `hc` and `claude` no `GIT_` variable of the caller,
-  because both run git.
+  not run them. They give each `hc` and `claude` that they start an environment
+  with no `GIT_` variable of the caller.
 
 ### 6. Security and supply chain
 

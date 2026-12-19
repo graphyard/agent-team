@@ -25,17 +25,17 @@ const (
 // WithoutGitVars returns a copy of environ without the entries whose names
 // start with GIT_, for example GIT_DIR, GIT_WORK_TREE and GIT_CONFIG_COUNT. A
 // git command with this environment does not take its repository or its
-// configuration from a variable of the caller. A nil environ gives nil. It is
-// safe for concurrent use.
+// configuration from a GIT_ variable of the caller. A nil environ gives nil. It
+// is safe for concurrent use.
 func WithoutGitVars(environ []string) []string {
 	return slices.DeleteFunc(slices.Clone(environ), func(kv string) bool { return strings.HasPrefix(kv, "GIT_") })
 }
 
-// GitEnv returns the environment of the git commands of the tests: the
-// environment of the process through [WithoutGitVars], with settings that ignore
-// the git configuration files of the user and fix the author, the committer and
-// the dates, so that the commit hashes do not change. It is safe for concurrent
-// use.
+// GitEnv returns an environment for a git command of a test: the environment of
+// the process through [WithoutGitVars], with settings that ignore the git
+// configuration files of the user and fix the author, the committer and the
+// dates, so that the commit hashes do not depend on them. It is safe for
+// concurrent use.
 func GitEnv() []string {
 	return append(WithoutGitVars(os.Environ()),
 		"GIT_CONFIG_GLOBAL=/dev/null",
