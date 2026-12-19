@@ -4,12 +4,15 @@
 package resolve_test
 
 import (
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/graphyard/agent-team/internal/testutil"
+	corelib "github.com/graphyard/agent-team/library"
 )
 
 // contractRule is one rule of the brief with report or of the review round,
@@ -19,7 +22,8 @@ type contractRule struct {
 	// (section 8). Row 31 is not in that table: it is the sentence of the
 	// design quality standard about protocols (section 11, step 8).
 	row int
-	// text is a sentence of the rule, or a part of one, with single spaces.
+	// text is a sentence of the rule, more than one, or a part of one, with
+	// single spaces.
 	text string
 	// members are those that have the text one time in their prompt. No
 	// other member has it.
@@ -27,72 +31,179 @@ type contractRule struct {
 }
 
 // contractRules returns the rules and the members of the core default team,
-// with the adversarial reviewer, that read each one.
+// with the adversarial reviewer, that read each one. Each sentence of the two
+// protocols is in a row in full, so that no condition of it can go:
+// TestContractRulesCoverProtocols.
 func contractRules() []contractRule {
-	all := []string{lead, developer, reviewer, adversarial}
-	l, d, r, a := []string{lead}, []string{developer}, []string{reviewer}, []string{adversarial}
-	ra := []string{reviewer, adversarial}
+	return slices.Concat(memberRules(), briefRules(), loopRules(), landingRules(), reviewerRules(), besideRules())
+}
+
+// memberRules returns the rules of the brief and the report that a member
+// follows.
+func memberRules() []contractRule {
+	all, d := coreMembers(), []string{developer}
 	return []contractRule{
+		{1, "If you are not the lead, do these steps:", all},
 		{1, "Read your first brief, `brief-<member>.md`, in the task folder. Then read each round file " +
 			"`brief-<member>-fix-<n>.md`, from the lowest `<n>` to the highest.", all},
+		{1, "`<member>` is your member name. Where the files differ, the newest round wins.", all},
 		{1, "A round that contradicts an owner decision of an earlier round is an open question: " +
 			"report it, do not act on it.", all},
 		{2, "Work only in the task folder and in the worktrees that your brief names.", all},
-		{3, "Write your report as `report-<member>.md` in the same task folder", all},
-		{3, "adversarial reviewer writes `verdict-<n>-<member>.md`, from", all},
+		{3, "Write your report as `report-<member>.md` in the same task folder, from `" + templatesDir +
+			"report.md`.", all},
+		{3, "A reviewer writes `review-<member>.md` instead of a report, from `" + templatesDir + "review.md`, " +
+			"and the adversarial reviewer writes `verdict-<n>-<member>.md`, from `" +
+			templatesDir + "verdict.md`.", all},
+		{4, "The field lines at the top of your output file are its first round.", all},
 		{4, roundRule, all},
 		{5, "You write the code for the tasks that the lead gives you.", d},
 		{6, "You commit your work on `task/<task id>` in your worktree. Each brief for you says so.", d},
 		{6, "A member that is not on the `developer` persona commits only when its brief says so.", all},
 		{6, "A member other than the lead must never push.", all},
-		{7, "Write a first brief for each member as `brief-<member>.md`, from the template of its kind:", l},
+	}
+}
+
+// briefRules returns the rules of the lead for a brief and an output file.
+func briefRules() []contractRule {
+	l := []string{lead}
+	return []contractRule{
+		{7, "Write a first brief for each member as `brief-<member>.md`, from the template of its kind: `" +
+			templatesDir + "change-brief.md` for a member that changes files, `" + templatesDir +
+			"review-brief.md` for a reviewer and `" + templatesDir +
+			"verdict-brief.md` for the adversarial reviewer.", l},
+		{7, "Fill each field. Give the goal, the acceptance criteria, the limits and the paths of the worktrees.", l},
+		{7, "In each brief for a member that changes files, tell it to commit its work on `task/<task id>`.", l},
 		{7, "Write each later round for a member (a fix round, a review round or a verdict) as a new file " +
 			"`brief-<member>-fix-<n>.md`.", l},
-		{7, "The round file names the brief that it builds on.", l},
-		{7, "tell it to commit its work on `task/<task id>`.", l},
-		{8, "Before you hand a brief to its member, run `agent-team task check` on it", l},
-		{8, "as the section Hand-offs says.", l},
-		{9, "A file with a problem goes back to its member in a new round file.", l},
+		{7, "`<n>` starts at 1 for each member and counts the later rounds of that member of all kinds.", l},
+		{7, "The verdict number `<n>` of `verdict-<n>-<member>.md` is a separate count, not the round number.", l},
+		{7, "Never add a round to a brief that exists: a member can miss a section that you add to a file " +
+			"that it already read.", l},
+		{7, "The round file names the brief that it builds on. Write it from the template of the same kind.", l},
+		{7, "Its field `ROUND` names its kind of round: `Fix round <n>`, `Review round <n>` or `Verdict <n>`.", l},
+		{8, "Before you hand a brief to its member, run `agent-team task check` on it, and fix each problem " +
+			"that it prints.", l},
+		// The path of the work folder stands between these two parts.
+		{8, "The command is `agent-team task check '", l},
+		{8, "/<task id>' <file>...`.", l},
+		{8, "Name the file that you hand over: with no file, it checks each task file of the folder, and an " +
+			"older output file can fail until its member writes the new round.", l},
+		{8, "Rewrite `status.md` after each hand-off.", l},
+		{8, "The command must be on your `PATH`, in a version that has `task check`.", l},
+		{8, "When `agent-team` is missing, or does not know `task check`, tell the user, and do not report " +
+			"the check as passed.", l},
+		{8, "Hand each brief to its member, for example `developer` or `reviewer`, as the section Hand-offs says.", l},
+		{8, "Each hand-off message, also for a first brief, names the full path of the file that it hands " +
+			"over, also a round file, and the start tip of the round: the output of " +
+			"`git rev-parse task/<task id>`, one for each repository of the task.", l},
+		{9, "Run `agent-team task check` on each report, review and verdict that a member hands over.", l},
+		{9, "A file with a problem goes back to its member in a new round file. For a verdict, that round " +
+			"file has the next `VERDICT NUMBER`.", l},
+		{9, "Read a file that passes, and compare it with its brief.", l},
 		{9, "Copy each ruling of a report into `log.md`.", l},
 		{9, "If a report does not meet its brief, write a new round file of the brief.", l},
-		{10, "If a review, `review-<member>.md`, has an open P0 or P1 finding, write a new round file", l},
-		{10, "Do this until no review has an open P0 or P1 finding", l},
+		{9, "Then follow the rule of the `VERDICT` of the file.", l},
+		{11, "For a report, and for a review that is `blocked`:", l},
+		{11, "`done` (report): Compare the evidence of each `DONE WHEN` item, run the gates of the task, " +
+			"rewrite `status.md`, and give the work to the next member or reviewer.", l},
+		{11, "`blocked` (report or review): Read `OPEN`, give the member the missing input in a new round " +
+			"file, or ask the user when only the user can give it.", l},
+		{11, "`needs-decision` (report): Answer the question in the next round file when the brief, the plan " +
+			"or an earlier owner decision answers it; ask the user when it does not.", l},
+		{11, "`failed` (report): Read `EVIDENCE`, write a new round file that changes the approach or the " +
+			"scope, and tell the user when the same task fails twice.", l},
+	}
+}
+
+// loopRules returns the rules of the lead for the review rounds and their
+// limit.
+func loopRules() []contractRule {
+	l := []string{lead}
+	return []contractRule{
+		{10, "If a review, `review-<member>.md`, has an open P0 or P1 finding, write a new round file " +
+			"(see \"Briefs and reports\").", l},
+		{10, "Do this until no review has an open P0 or P1 finding, or the limit on the review rounds stops it.", l},
 		{10, "A defect that a review gives no rank counts as P1.", l},
-		{11, "`done` (report): Compare the evidence of each `DONE WHEN` item", l},
-		{11, "`blocked` (report or review): Read `OPEN`", l},
-		{11, "`needs-decision` (report): Answer the question in the next round file", l},
-		{11, "`failed` (report): Read `EVIDENCE`", l},
-		{12, "`approve` (review): Rewrite `status.md`", l},
-		{12, "`approve-with-nits` (review): As `approve`", l},
-		{12, "`changes-requested` (review): Write a fix round file for the author of the change", l},
-		{12, "unless the limit on the review rounds stops it: then take the open findings to the user.", l},
+		{12, "These are the rules for the other values of the `VERDICT` of a review:", l},
+		{12, "`approve` (review): Rewrite `status.md`; go on to the landing check.", l},
+		{12, "`approve-with-nits` (review): As `approve`, and give each P2 finding to the user as a follow-up " +
+			"task in the landing check.", l},
+		{12, "`changes-requested` (review): Write a fix round file for the author of the change with the " +
+			"findings, then ask for a new review round, unless the limit on the review rounds stops it: then " +
+			"take the open findings to the user.", l},
 		{13, "`merge` (verdict): Rewrite `status.md`", l},
 		{13, "`no merge` (verdict): Write a fix round file with the findings", l},
+		{30, "Count the review rounds of each reviewer in a task.", l},
+		{30, "Each round of a review file is one round, also a scoped one.", l},
+		{30, "A round is a round for the plan when what it reviews is only the plan and the design, such as " +
+			"design pages and design records (for example ADRs). Each other round is a round for the code.", l},
+		{30, "When a reviewer has 3 rounds for the plan, or 3 rounds for the code, and a P0 or P1 finding of " +
+			"the task is still open, also one of another reviewer, do not start another round of that reviewer: " +
+			"take the open findings to the user.", l},
+		{30, "Go on only when the user allows more.", l},
+	}
+}
+
+// landingRules returns the rules of the landing check.
+func landingRules() []contractRule {
+	all, l := coreMembers(), []string{lead}
+	return []contractRule{
 		// The check had two copies, of the lead and of the git workflow, and
 		// now has one.
 		{14, "A review whose scope is the whole task branch must name this commit as reviewed", nil},
 		{14, "Before you land, do the landing check in each repository of the task: in the main checkout of " +
 			"that repository, run `git rev-parse task/<task id>`.", l},
-		{14, "If no review of the whole task branch names it, give a reviewer a new brief for such a review " +
-			"first.", l},
 		{14, "A review whose scope is the whole task branch, in a `review-<member>.md`, must name this commit " +
 			"id as reviewed, and no review may have an open P0 or P1 finding.", l},
+		{14, "A review of a slice, or another partial review, does not count for this commit id.", l},
+		{14, "If no review of the whole task branch names it, give a reviewer a new brief for such a review " +
+			"first.", l},
 		{14, "The lead lands a task only when the user asks, and only after the landing check of the review " +
 			"round.", all},
-		{15, "give the user each open P2 finding as a proposed follow-up task", l},
-		{15, "each owner question of a review, and land only after the user answers each owner question.", l},
-		{16, "with the full commit id of the tip that you reviewed", r},
+		{15, "Before you land, also give the user each open P2 finding as a proposed follow-up task, and each " +
+			"owner question of a review, and land only after the user answers each owner question.", l},
+	}
+}
+
+// reviewerRules returns the rules of a reviewer and of the adversarial
+// reviewer.
+func reviewerRules() []contractRule {
+	r, a := []string{reviewer}, []string{adversarial}
+	ra := []string{reviewer, adversarial}
+	return []contractRule{
+		{16, "Write there also your verdict and the commits that you reviewed, with the full commit id of the " +
+			"tip that you reviewed (`git rev-parse task/<task id>`).", r},
+		{16, "Next to that id, write the scope of the review: the whole task branch, or which commits or " +
+			"finding IDs.", r},
 		{16, "Each review round states its own tip and scope.", r},
 		{17, "Write your findings in `review-reviewer.md` in the task folder.", r},
-		{18, "Your brief names the worktree, the commits, the design pages, the plan,", a},
-		{18, "write \"not given\" for it under \"Not checked\" in the verdict", a},
+		{18, "Your brief names the worktree, the commits, the design pages, the plan, the design records (for " +
+			"example ADRs), the decisions of the owner and the verdict number `<n>`.", a},
+		{18, "If it does not give an item, write \"not given\" for it under \"Not checked\" in the verdict, " +
+			"and do not guess it.", a},
 		{19, "Write the verdict in the task folder as `verdict-<n>-adversarial-reviewer.md`.", a},
+		{19, "Do not write `report-<member>.md`.", a},
+		{19, "Put each probe in `probes-adversarial-reviewer/` in the task folder, not in a worktree.", a},
 		{19, "Write each field line and each section of the verdict template, in its order.", a},
 		{20, "Only P0 and P1 findings stop the merge.", ra},
 		{20, "Give a proposed follow-up task.", ra},
 		{20, "is a question for the owner, not a finding.", ra},
+	}
+}
+
+// besideRules returns the rules that stand beside the two contracts.
+func besideRules() []contractRule {
+	all := coreMembers()
+	d, a := []string{developer}, []string{adversarial}
+	ra := []string{reviewer, adversarial}
+	return []contractRule{
+		{21, "Each kind of task file has a template with its field lines, in the folder `" +
+			strings.TrimSuffix(templatesDir, "/") + "`.", all},
 		{21, "Write each file from the template of its kind: keep each field line, in its order, " +
 			"and fill each value.", all},
+		{21, "Put quoted output, such as the output of a command, in a fenced block (indented in a list item), " +
+			"so that no line of it is read as a field line or a heading line.", all},
 		{22, "The lead writes the briefs, `task-brief.md`, `status.md` and `log.md`, and has no brief.", all},
 		{23, "A brief from the lead that tells a member to commit on `task/<task id>` is the request of the " +
 			"user to commit there.", all},
@@ -106,10 +217,42 @@ func contractRules() []contractRule {
 		{28, "Name the script in your output file (report, review, verdict or log).", all},
 		{29, "Do not commit.", a},
 		{29, "Do not change the files in a worktree.", ra},
-		{30, "When a reviewer has 3 rounds for the plan, or 3 rounds for the code,", l},
-		{30, "do not start another round of that reviewer: take the open findings to the user. Go on only when " +
-			"the user allows more.", l},
 		{31, "A contract between members has one home, its protocol.", []string{developer, reviewer, adversarial}},
+	}
+}
+
+// TestContractRulesCoverProtocols checks that the rows hold each part of each
+// role section of the two protocols, so that a sentence that a later change adds
+// needs a row. Headings are not rules.
+func TestContractRulesCoverProtocols(t *testing.T) {
+	t.Parallel()
+
+	rules := contractRules()
+	heading := regexp.MustCompile(`(?m)^#.*$`)
+	compared := testutil.CountCases(t, 6)
+	for _, section := range phraseTexts(t, corelib.FS) {
+		_, role, ok := strings.Cut(section.name, "#")
+		if !ok {
+			continue
+		}
+		t.Run(section.name, func(t *testing.T) {
+			t.Parallel()
+			compared()
+			// The rows of the path of the work folder leave it out.
+			rest := words(strings.NewReplacer(
+				"{{team.task_templates_dir}}", strings.TrimSuffix(templatesDir, "/"),
+				"{{team.work_dir}}", "",
+				"{{persona.name}}", role,
+				"{{limit.plan_rounds}}", "3",
+				"{{limit.code_rounds}}", "3",
+			).Replace(heading.ReplaceAllString(section.text, "")))
+			for _, rule := range rules {
+				rest = strings.ReplaceAll(rest, rule.text, "|")
+			}
+			if strings.ContainsFunc(rest, unicode.IsLetter) {
+				t.Errorf("no row holds a part of the text: %q", rest)
+			}
+		})
 	}
 }
 
@@ -133,7 +276,7 @@ func TestContractRules(t *testing.T) {
 	if len(rows) != 31 {
 		t.Errorf("the rules cover %d rows, want 31", len(rows))
 	}
-	compared := testutil.CountCases(t, 64)
+	compared := testutil.CountCases(t, 91)
 	for i, rule := range rules {
 		t.Run(strconv.Itoa(rule.row)+"/"+strconv.Itoa(i), func(t *testing.T) {
 			t.Parallel()

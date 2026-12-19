@@ -325,8 +325,6 @@ func leadPhrases() []string {
 		"`review-<member>.md`", "only when the user asks", "Clean up",
 		"tell it to commit its work on `task/<task id>`",
 		"`task/<task id>:<default branch>`", "Do not merge or fast-forward in the main checkout",
-		"run `git rev-parse task/<task id>`", "give a reviewer a new brief for such a\nreview first",
-		"whose scope is the whole task branch", "does not count for this commit",
 		"Write literal paths in commands, not shell variables",
 		"This rule is about the `Edit` and `Write` tools\nand changes to code",
 		"The git and code search steps of the workflow are\nallowed",

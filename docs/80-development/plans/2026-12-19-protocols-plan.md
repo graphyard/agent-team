@@ -403,7 +403,10 @@ one or more sentences for each row and the members that have each sentence at
 the start tip. It passes on the old code for rows 1 to 29, which shows that the
 table is right. Then the member sets of rows 6, 14 and 16 change to the new
 ones, and row 30 is added, and the test fails. The move makes it pass. A sentence that the move loses fails the
-test. A row of the test also checks the exception of row 12. A sentence that
+test. Each sentence of the two protocols is in a row in full, so a cut of a
+sentence or of a condition of one fails the test too.
+`TestContractRulesCoverProtocols` fails for a part of a role section that no
+row holds. A row of the test also checks the exception of row 12. A sentence that
 the plan rewords (rows 6, 7, 9, 10, 12, 14 and 25) is in the report with its
 old and new text.
 
