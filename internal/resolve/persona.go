@@ -93,7 +93,8 @@ const keyPrompt = "prompt"
 type persona struct {
 	doc     map[string]any
 	sources []Source
-	// fragments holds the fragments that the prompts of the layers include.
+	// fragments holds the sources of the includes in the prompts of the layers,
+	// as [resolver.expand] returns them.
 	fragments []Source
 	// roles holds the roles of the sections in the prompt, as
 	// "<protocol>#<role>".
@@ -151,13 +152,13 @@ func (r *resolver) persona(ref library.Ref, written string, stack []frame) (*per
 	return p, nil
 }
 
-// apply merges the persona layer doc of file f over lower. It expands the
-// includes of the prompt of doc and appends the text to the prompt of lower,
-// or drops the prompt of lower when doc has prompt_mode: replace. It applies
-// each {add, remove} map of a tool list to the list of lower. It drops the
-// keys extends, patches and prompt_mode. It returns the fragments that the
-// prompt includes. A change of a tool list that cannot apply returns a
-// [*ListChangeError].
+// apply merges the persona layer doc of file f into p. It expands the includes
+// of the prompt of doc, appends the text to the prompt of p, and adds the
+// sources and the roles of the includes to p. With prompt_mode: replace it
+// first drops the prompt of p and its roles, and prompt: null drops them too.
+// It applies each {add, remove} map of a tool list to the list of p. It drops
+// the keys extends, patches and prompt_mode. A change of a tool list that
+// cannot apply returns a [*ListChangeError].
 func (r *resolver) apply(p *persona, doc map[string]any, f *layerFile) error {
 	lower := p.doc
 	layer := maps.Clone(doc)

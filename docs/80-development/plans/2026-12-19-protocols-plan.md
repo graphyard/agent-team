@@ -197,7 +197,7 @@ All are in `internal/resolve` unless said.
 | `ErrProtocol`, `ProtocolError{Kind, File, Line, Role, Limit}`, `ProtocolErrorKind` | A nil receiver gives the text of the sentinel; the zero kind is invalid; line 0 means that the message has no line |
 | `ErrProtocolMerge`, `ProtocolMergeError{Kind, Protocol, Role, Need, Limit, Files []string}`, `ProtocolMergeErrorKind` | The same; the error holds its own copy of `Files` |
 | `ErrProtocolName`, `ProtocolNameError{File}` | As `TaskTemplateNameError` |
-| `ErrIncludeRole`, `IncludeRoleError{Kind, File, Path, Role}`, `IncludeRoleKind` | The same as `ProtocolError` |
+| `ErrIncludeRole`, `IncludeRoleError{Kind, File, Spec, Role}`, `IncludeRoleKind` | The same as `ProtocolError` |
 | `ErrRoleNeed`, `RoleNeedError{Member, Protocol, Role, Need, Files []string}` | The same as `ProtocolMergeError` |
 | `Member.ProtocolRoles []string` | Nil when the member has no role, as `ToolSources` |
 | `claude.Effective.ProtocolRoles []string` (`protocol_roles`) | An empty list, not null |
