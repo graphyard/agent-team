@@ -8,7 +8,7 @@
 > file and the lead steps that use them (sections 5 and 7).
 > Not yet: what [ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md)
 > proposes: the red run rule with the test first, the approval of a change
-> with no test, the skills of `lead` and `developer`, and their texts
+> that no test can run, the skills of `lead` and `developer`, and their texts
 > (sections 5.2, 6 and 7). The core has the red run rule of ADR 0037 until
 > then.
 
@@ -789,42 +789,60 @@ T-19, and T-64, which replaces words of T-23, and decision O3 of
 [ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md), which makes the
 rule stricter). Step 1 of the
 coding workflow and the review rubric both include it, so that the developer
-does the red run and the reviewers rank by the same text. The rule has these
-cases:
+does the red run and the reviewers rank by the same text. The rule:
 
-- A change of behavior: the test comes first, and no code of the change is
-  written before its failing test. This holds for a new feature, a fix and each
-  other change of what the code or a member does, or of what a check accepts,
-  also in a prompt or a template. A test that covers the change is first changed
-  to expect the new behavior, or runs and fails as it is. Else a test is added
-  (for a prompt, a golden test or a text test). Code written before its failing
-  test, also to explore, is removed and written again.
+Each part of a change gets one case: the first of these cases that fits it.
+One commit can hold several parts, such as code and docs, or a prompt and its
+golden files. The tests of a change of behavior or of a refactoring are part
+of that change.
+
+- A change of docs only, also of the rules files of a repository: no red run.
+  A prompt or a template that the repository builds or ships is not docs. The
+  report lists it with its reason, for example `docs only`.
+- A typo, a rewording with the same meaning, or a comment: no red run. The
+  report lists it with its reason, for example `same-meaning reword`.
+- A file that a tool makes, such as generated code or a golden file: no run of
+  its own. The report lists it with its reason, for example `generated`. A
+  golden file that is written again after the code is not the failing test of
+  the change.
+- A change of tests only, also of their helpers: the report quotes a run of
+  each case that is new or checks something new, against code that the case
+  must reject (a mutant).
+  With no such case, it gives the reason, for example `tests tidied`. A test
+  that checks the repository itself, such as its docs or its file names, is
+  not this case when what it accepts changes.
+- A new version of a dependency or a tool to fix a fault that a check shows:
+  the report quotes that check, for example a vulnerability scan, before and
+  after the change.
+- A change that no test can run, for example of a CI file: the report quotes a
+  run that shows the old and the new behavior, or says why no run is possible,
+  and the lead approves it.
 - A refactoring (the code changes, its behavior does not), also the removal of
-  code that nothing uses and a new version of a dependency that is to change no
-  behavior: a test covers the code, and it passes before and after the change.
-  When no test covers the code, add one before the change and see it pass.
-- A change of tests only: no run before it. A run of the new test against code
-  that it must reject (a mutant) shows that the test can fail.
-- A change of docs only, and a change of text that changes no behavior and is no
-  refactoring (a typo, a rewording with the same meaning, a comment): no red
-  run. The report lists each such change with its reason in a few words (for
-  example `docs only`, `same-meaning reword`).
-- A change that no test can run (for example a CI file): the report quotes a run
-  that shows the old and the new behavior, or says why no run is possible, and
-  the lead approves it.
-- A tool can make files from the change, such as generated code or a golden
-  file. Such a file needs no run of its own, and a golden file that is written
-  again after the code is not the failing test of the change.
+  code that nothing uses and each other new version that changes no behavior:
+  a test covers it, and the report quotes its passing run before and after the
+  change. When no test covers it, add one before the change and see it pass.
+- Each other change, so each change of what the code or a member does, or of
+  what a check accepts, also in a prompt or a template: the test comes first,
+  and no code of the change is written before its failing test. Change a test
+  to expect the new behavior, or add one (for a prompt, a golden test or a
+  text test). For a test that checks the repository itself, first add a case
+  that it decides wrongly today. A test that does not compile is not the
+  failing test: you can first add an empty declaration, with no behavior, so
+  that it compiles. The failing test is the run that fails on its result. Code
+  written before its failing test, also to explore, is removed and written
+  again. The report quotes the failing run and the passing run.
 
 The approval of a change that no test can run is one contract between the
 lead, the member that changes files and the member that reviews. The member
-names the change in the field `OPEN` of its report. The lead reads it before
-it gives the work to a reviewer: it refuses a change that a test can run, and
-approves the others. It writes each approval in `log.md`, and in the brief of
-the review or the verdict, under `REQUIREMENT SOURCES`, so that a reviewer
-does not need `log.md`. The lead can also approve before the work, under
-`LEAD RULINGS` of the brief. A change that the brief of the reviewer does not
-name has no approval. The one home of this text is a protocol between members,
+names the change in the field `OPEN` of its report. When the lead reads the
+report, it approves or refuses the change, before it gives the work to another
+member or reports the result to the user. It refuses a change that a test can
+run. It writes each approval in `log.md`. When a member reviews the work, the
+lead names each approval in the brief of the review or the verdict, under
+`REQUIREMENT SOURCES`, so that a reviewer does not need `log.md`. The lead can
+also approve before the work, under `LEAD RULINGS` of the brief. A change that
+no test can run and that the brief of the reviewer does not list has no
+approval. The one home of this text is a protocol between members,
 `red-run-exception`, that `lead`, `developer` and the reviewers include.
 
 The fragment `fragments/skills.md` says that a skill changes no rule of the
@@ -1116,7 +1134,7 @@ user says so.
   before it says that work passes, and for `systematic-debugging` when a check
   fails and no report says why. "Your human partner" in a skill is the user.
   It says how to do each step without the skill. The lead approves or refuses
-  each change with no test (section 6).
+  each change that no test can run (section 6).
 - `reviewer` adds one `Edit` rule,
   `Edit(/{{team.work_dir}}/*/review-{{persona.name}}.md)`, so that in the
   `manual` mode it can write its own review and nothing else without a
@@ -1201,13 +1219,13 @@ user says so.
   P0 blocker, P1 must fix, P2 follow-up (with a proposed task), P3
   nit (not reported). Only P0 and P1 stop the merge. A gap in test code is
   P2 when the probes show that the product code is correct, and P1 only
-  when a probe shows a product defect that the gap lets through. A change that
-  needs a run by the red run rule (section 6) is P1 when its report has no
-  such run and no reason that the rule allows in its place, when its code was
-  written before its failing test, or when no test can run it and the lead did
-  not approve it. A commit with the test and without the code, at which the
-  test fails, shows the run too. A change that needs no run by that rule, and
-  has no line with its reason in the report, is P2. A finding
+  when a probe shows a product defect that the gap lets through. A change is P1
+  when its report lacks a run that its case of the red run rule (section 6)
+  asks for and gives no reason that the case allows in its place, when code of
+  a change of behavior was written before its failing test, or when no test can
+  run it and the lead did not approve it. A commit with the test and without
+  the code, at which the test fails, shows the failing run too. A change whose
+  case asks for a reason line and no run, and has none, is P2. A finding
   needs a requirement or fact, evidence and a fix. It also ranks the
   violations of the design quality standard, so the ranking has one home.
 - The design quality standard is the fragment `fragments/design-quality.md`.

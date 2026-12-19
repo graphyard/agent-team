@@ -2,15 +2,15 @@
 
 - Status: Proposed
 - Date: 2026-12-19
-- Amends: [ADR 0003](0003-tool-sources.md) (the format of a git source gets
-  `include`), [ADR 0007](0007-core-developer-persona.md) (the core `developer`
+- Amends: [ADR 0007](0007-core-developer-persona.md) (the core `developer`
   works with the `test-driven-development` skill),
-  [ADR 0010](0010-team-workflow.md) (the gates of the core lead, and the path of
-  an exception), [ADR 0018](0018-review-rules-in-core.md) (what the rubric ranks
-  for the red run), [ADR 0037](0037-task-file-templates.md) (the red run rule,
-  check 10 of the definition of done, and the steps of the coding workflow), and
-  ADR 0039, protocols between members, which lands before this decision (a third
-  core protocol, `red-run-exception`)
+  [ADR 0010](0010-team-workflow.md) (the gates of the core lead, and the
+  approval of a change that no test can run),
+  [ADR 0018](0018-review-rules-in-core.md) (what the rubric ranks for the red
+  run), [ADR 0037](0037-task-file-templates.md) (the red run rule, check 10 of
+  the definition of done, and the steps of the coding workflow), and ADR 0039,
+  protocols between members, which lands before this decision (a third core
+  protocol, `red-run-exception`)
 
 The amended ADRs get their mark when this decision is accepted.
 
@@ -38,15 +38,37 @@ The owner decided these points on 2026-12-19:
 - **O4. A design verdict first.** An adversarial reviewer judges the design
   before any code, and the owner gets its findings and questions.
 
-The design follows these points. The points that wait for an answer of the
-owner carry the question ID of the
-[plan](../80-development/plans/2026-12-19-tdd-skill-plan.md#10-owner-questions).
+The owner answered the questions of the first design verdict on the same day.
+The IDs are those of the
+[plan](../80-development/plans/2026-12-19-tdd-skill-plan.md#10-owner-answers).
+
+- **Q1.** No new key in the source format. The recipe uses `path` and `add`,
+  with no `exclude` entries. Two more manifest files in the copy are accepted.
+- **Q2.** When no run is possible, the report gives a reason in place of the
+  run, and the lead approves it.
+- **Q3.** A golden file that is written again after the code is not the failing
+  test.
+- **Q4.** A typo, a rewording with the same meaning and a comment need a reason
+  line and no red run.
+- **Q5.** The lead approves a change that no test can run after the work and
+  before the review, or earlier.
+- **Q6.** The approval is a protocol between members, `red-run-exception`.
+- **Q7.** A short rule for each. Tests only: the report shows that each new
+  case fails on wrong code. A test that checks the repository itself still goes
+  test first. Unused code and plain version updates: a test passes before and
+  after. A version that fixes a fault: the report quotes the check that found
+  it, before and after.
+- **N1.** A test that does not compile is not the failing test. The developer
+  can first add an empty declaration, with no behavior. The failing test is the
+  run that fails on its result.
+
+The design follows these points:
 
 - A tool source `superpowers` (`track: releases`, `min` and `tested` `v7.1.0`)
-  and a capability `superpowers`. The source names what the copy holds with a
-  new key, `include`: the plugin manifest, the license and the three skill
-  folders (`Q1`). The capability gives the plugin and an allow rule for each
-  skill. It is not a core tool.
+  and a capability `superpowers`. The source takes the folder of the plugin
+  manifest as `path`, and adds the manifest, the license and the three skill
+  folders with `add`. The capability gives the plugin and an allow rule for
+  each skill. It is not a core tool.
 - The core personas `lead` and `developer` name the capability. A list of a
   higher layer drops it without an error. The design page says so.
 - The developer writes each test and its code with `test-driven-development`.
@@ -55,18 +77,22 @@ owner carry the question ID of the
   passes, and `systematic-debugging` when a check fails with no known cause.
   Each prompt says how to go on without the skill. A fragment says that a skill
   changes no rule of the prompt or of the repository.
-- The red run rule: no code of a change of behavior before its failing test; a
-  refactoring with a test that passes before and after, also for unused code
-  and a new dependency version with no change of behavior, and a test-only
-  change with a mutant (`Q7`); docs only with a reason line; a change of text with no change of
-  behavior with a reason line (`Q4`); a change that no test can run with a
-  quoted run, or the reason when no run is possible (`Q2`), and the approval of
-  the lead. A golden file written after the code is not the failing test (`Q3`).
-- The approval of an exception is one contract, the protocol
-  `red-run-exception` (`Q6`). The member names the exception in its report. The
-  lead approves it after the work and before the review, or before the work
-  (`Q5`). It writes the approval in the brief of the review or the verdict, so
-  that a reviewer does not need `log.md`.
+- The red run rule gives each part of a change one case, the first that fits:
+  docs only; a typo, a rewording with the same meaning or a comment; a file
+  that a tool makes; tests only; a new version that fixes a fault that a check
+  shows; a change that no test can run; a refactoring; and each other change,
+  where the test comes first. Each case says what the report holds.
+  [Section 6 of the team workflow](../30-team-workflow.md#6-fragments) has the
+  words of the rule.
+- The approval of a change that no test can run is one contract, the protocol
+  `red-run-exception`. The member names the change in its report. The lead
+  approves it when it reads the report, also when no member reviews the work.
+  It writes the approval in the brief of the review or the verdict, so that a
+  reviewer does not need `log.md`.
+
+Open: a project can turn on the superpowers plugin of a marketplace, with its
+session start hook, in its own `.claude/settings.json`. Whether agent-team must
+turn that plugin off waits for a probe of Claude Code (`N2` of the plan).
 
 ## Rejected alternatives
 
@@ -81,8 +107,9 @@ owner carry the question ID of the
   ([ADR 0003](0003-tool-sources.md)).
 - **A long `exclude` list.** A new upstream skill or folder then reaches the
   members in silence.
-- **`path: .claude-plugin` with `add` and `exclude`.** It works with no new key,
-  but the recipe reads as if `.claude-plugin` were the tool (`Q1`).
+- **A new key, `include`, that lists what the copy gets.** The recipe would say
+  it more directly. It needs a change of the source format, of the preparation
+  and of its hash, and no other source needs it. The owner refused it (Q1).
 - **A commit of the failing test as the only evidence.** The git workflow asks
   for passing checks before a commit, and a rebase can lose the order.
 - **A new field in the review brief for the approval.** A project template must
@@ -97,15 +124,19 @@ of [ADR 0037](0037-task-file-templates.md). That rule asks for a failing
 test, but it lets the code come first when a golden test covers the change,
 and it says nothing of a refactoring. The new rule takes the order of the
 skill. It keeps the few cases where a test before the change is not possible
-or not useful, and a second member checks each one.
+or not useful, and the reviewer checks what each one says the report holds.
+
+The cases are in an order, so that no part of a change falls in two cases, and
+the last case takes what no other case takes.
 
 The cost: the lead and the developer get three more skill descriptions at the
 start of a session, and the text of a skill when they use it. A project that
-sets `capabilities` in its own list loses the
-skills without an error. A change that no test can run now needs the lead. A
-project with its own lead persona must include one more protocol section. Each
-project fetches the superpowers repository at `lock`, also when no member uses
-it.
+sets `capabilities` in its own list loses the skills without an error. A change
+that no test can run now needs the lead. A project with its own lead persona
+must include one more protocol section. Each project fetches the superpowers
+repository at `lock`, also when no member uses it. A newer release that puts a
+new entry in its `.claude-plugin/` folder gives it to the members, and only
+`make sources-check` finds that, not `update`.
 
 ## Related
 
