@@ -1,6 +1,11 @@
 # Tool sources: design
 
-> **Status:** Implemented (S1).
+> **Status:** Partly implemented (S1).
+> Built: the source format, the lock file, `lock`, `update`, `fetch` and the
+> preparation.
+> Not yet: the key `include` and the source `superpowers`, which
+> [ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md)
+> proposes (sections 6.1, 8 and 12).
 
 Date: 2026-12-10.
 Changes: [configuration generator design](20-config-generator.md), sections
@@ -14,7 +19,8 @@ copy of each plugin at a fixed commit, and codegraph is whatever program is on
 the `PATH` of the machine. To update a plugin, a developer copies the new
 version by hand, applies the changes of agent-team again, updates
 `SOURCES.md`, and releases agent-team. Nothing pins or records the version of
-codegraph.
+codegraph. The core capability `superpowers` also takes a tool from another
+project. It is not a core tool.
 
 This design replaces both with **tool sources**. The core library declares
 where each tool comes from. `lock` resolves each source to an exact version
@@ -112,6 +118,17 @@ sources:
     add: [LICENSE]             # files from the repository root
     exclude: [slash-commands/toolprune.md, slash-commands/untool.md]
     patches: [patches/tokeneconomizer/toolprune-off.patch]
+  superpowers:
+    git: https://github.com/obra/superpowers.git
+    track: releases
+    min: v7.1.0
+    tested: v7.1.0
+    include:                   # only these paths of the repository
+      - .claude-plugin/plugin.json
+      - LICENSE
+      - skills/systematic-debugging/
+      - skills/test-driven-development/
+      - skills/verification-before-completion/
   codegraph:
     release: https://github.com/colbymchenry/codegraph
     track: releases
@@ -151,10 +168,14 @@ Rules:
   default is the root.
 - `add` (git sources): files of the repository root that the prepared copy
   also gets, at the same path. For licence files outside `path`.
-- A `path` or an `add` entry is a relative slash path inside the
-  repository, such as `plugin` or `docs/NOTICE`. An absolute path, a path
-  with a `..` part or a `\`, a path that is not clean, and the `add` entry
-  `.` fail the validation of `library.yaml`.
+- `include` (git sources): paths relative to `path`. A path that ends with
+  `/` is a folder. With `include`, the prepared copy gets only these
+  entries of `path`, and the `add` files. An entry that matches nothing
+  fails the preparation. An empty list fails the validation.
+- A `path`, an `add` entry or an `include` entry is a relative slash path
+  inside the repository, such as `plugin` or `docs/NOTICE`. An absolute
+  path, a path with a `..` part or a `\`, a path that is not clean, and the
+  `add` or `include` entry `.` fail the validation of `library.yaml`.
 - `exclude` (git sources): paths relative to `path`. A path that ends with
   `/` is a folder. `.git/` is always left out. An `exclude` entry that
   matches nothing fails the preparation, so that a renamed upstream file
@@ -178,6 +199,16 @@ Rules:
   generator design). A schema 1 `agent-team.lock` reads as a lock with no
   sources, and `lock` adds them. A schema 1 `project.yaml` has no pins.
   *(Builder-check call.)*
+
+The source `superpowers` uses `include`, because agent-team takes a small
+part of the repository. Its copy holds the plugin manifest, the licence and
+the skills `test-driven-development`, `systematic-debugging` and
+`verification-before-completion`. It holds no hook, so nothing of the
+plugin runs at the start of a session. A newer release
+that adds a skill or a folder adds nothing to the copy. A newer release
+that renames or removes an included entry fails `update`. The capability
+that gives the skills to members is in
+[section 7.6 of the generator design](20-config-generator.md#76-capability).
 
 ### 6.2 Capabilities refer to sources
 
@@ -299,8 +330,10 @@ work on each `update`.
 **Git sources.** The fetch uses the git cache of libraries
 (`libs/<host>/<owner>/<repo>/<commit>/`). The preparation writes the
 prepared copy to `sources/<name>/<commit>-<prepare hash>/`. The prepare
-hash is the first 16 hex digits of the SHA-256 of `path`, `add`, `exclude`
-and the content of each patch. A changed recipe gives a new hash, so it
+hash is the first 16 hex digits of the SHA-256 of `path`, `add`, `exclude`,
+the content of each patch, and `include` when the source has it. So a
+source with no `include` keeps its hash. A changed recipe gives a new hash,
+so it
 writes a new copy and an older copy is not used. The checkout of the
 cache reads no system or global git configuration, and it turns off the
 line-ending conversion (`core.autocrlf=false`, `core.eol=lf`). So a setting
@@ -308,7 +341,10 @@ of the user does not change the bytes of the checkout. Only the
 `.gitattributes` of the repository applies. The clone keeps the
 configuration of the user, for credentials and `insteadOf`. Steps:
 
-1. Copy `path` and the `add` files out of the checkout.
+1. Copy `path` and the `add` files out of the checkout. With `include`,
+   copy only the included entries of `path`, and the `add` files. An entry
+   that matches nothing fails, with a message that names the source, the
+   entry and the version.
 2. Follow symbolic links. A link whose target is outside the repository
    fails the preparation. (Upstream, the TokenEconomizer
    `plugin/lib/tokeneconomizer` is a link to the package folder of the
@@ -410,7 +446,10 @@ repository does not change (section 12).
   and prepares each real source at its `tested` version and runs the hook
   test and the `te toolprune` test; a failure fails the target. Then it does
   the same for the newest version of each track, and reports a failure there
-  as a warning: an `update` would fail. It needs the network. CI runs it once
+  as a warning: an `update` would fail. For `superpowers` it also checks that
+  the copy holds exactly the three skill folders and no `hooks/` folder,
+  that the plugin manifest declares no component, and that
+  `find-polluter.sh` keeps its mode. It needs the network. CI runs it once
   a day, on Linux and on macOS, so that a broken upstream shows before a user runs `update`. To
   raise `tested`, a developer changes it, runs `make sources-check`, and
   releases agent-team. *(Builder-check call.)* Tests of `lock`, `update` and

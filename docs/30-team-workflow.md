@@ -1,11 +1,16 @@
 # Team workflow
 
-> **Status:** Implemented (S3).
-> Built: everything on this page, including the task file templates, the
-> `agent-team task check` command and the definition of done of the developer
-> (sections 5.1 and 5.2,
+> **Status:** Partly implemented (S3).
+> Built: everything on this page except the item below, including the task
+> file templates, the `agent-team task check` command and the definition of
+> done of the developer (sections 5.1 and 5.2,
 > [ADR 0037](90-decisions/0037-task-file-templates.md)), and the `status.md`
 > file and the lead steps that use them (sections 5 and 7).
+> Not yet: what [ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md)
+> proposes: the red run rule with the test first, the approval of a change
+> with no test, the skills of `lead` and `developer`, and their texts
+> (sections 5.2, 6 and 7). The core has the red run rule of ADR 0037 until
+> then.
 
 This page describes how the members of a core team work together on a task:
 the lead delegates, the members share a work folder, and each task has its
@@ -653,11 +658,11 @@ these:
 9. Design quality: the searches for existing code that the developer ran, and the
    code that it reused or removed.
 10. Red run: for each change, the evidence that the red run rule
-    ([section 6](#6-fragments)) asks for: the quoted run, or the line with its
+    ([section 6](#6-fragments)) asks for: each quoted run, or the line with its
     reason. This check holds no rule of its own, so that the rule
     has one home.
 
-The core reviewers rank a missing red run and a missing reason line by the rubric
+The core reviewers rank a broken red run rule by the rubric
 ([section 7](#7-personas), `fragments/review-rubric.md`). The mechanical parts of
 these checks are
 commands, not text: the check of the `DONE WHEN` items is part of `task check`.
@@ -780,24 +785,52 @@ provider-neutral.
 
 The fragment `fragments/red-run.md` is the one home of the red run rule (owner
 decisions T-13, T-19, T-23, T-35, T-52, which amends T-29, T-62, which extends
-T-19, and T-64, which replaces words of T-23). Step 1 of the
+T-19, and T-64, which replaces words of T-23, and decision O3 of
+[ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md), which makes the
+rule stricter). Step 1 of the
 coding workflow and the review rubric both include it, so that the developer
 does the red run and the reviewers rank by the same text. The rule has these
 cases:
 
-- A change that a test covers: write the failing test first (or run the test that
-  covers the change), run it, and make sure that it fails. A change of a prompt
-  or a template that a golden test covers is such a change.
-- Each change of behavior that no test covers, for example a change of a prompt
-  or a template that changes what a member does or what a check accepts: first
-  add or extend a test (for a prompt, a golden test or a text test) that fails
-  without the change, then make the change. When no test can run the change (for
-  example a CI file), the report quotes a run that shows the old and the new
-  behavior, or says why no run is possible.
-- A change that does not change behavior: what the code or a member does, or
-  what a check accepts (a typo, a rewording with the same meaning), and a change
-  of docs only: no red run. The report lists each such change with its reason in
-  a few words (for example `docs only`, `same-meaning reword`).
+- A change of behavior: the test comes first, and no code of the change is
+  written before its failing test. This holds for a new feature, a fix and each
+  other change of what the code or a member does, or of what a check accepts,
+  also in a prompt or a template. A test that covers the change is first changed
+  to expect the new behavior, or runs and fails as it is. Else a test is added
+  (for a prompt, a golden test or a text test). Code written before its failing
+  test, also to explore, is removed and written again.
+- A refactoring (the code changes, its behavior does not), also the removal of
+  code that nothing uses and a new version of a dependency that is to change no
+  behavior: a test covers the code, and it passes before and after the change.
+  When no test covers the code, the test comes first.
+- A change of tests only: no run before it. A run of the new test against code
+  that it must reject (a mutant) shows that the test can fail.
+- A change of docs only, and a change of text that changes no behavior and is no
+  refactoring (a typo, a rewording with the same meaning, a comment): no red
+  run. The report lists each such change with its reason in a few words (for
+  example `docs only`, `same-meaning reword`).
+- A change that no test can run (for example a CI file): the report quotes a run
+  that shows the old and the new behavior, or says why no run is possible, and
+  the lead approves it.
+- A tool can make files from the change, such as generated code or a golden
+  file. Such a file needs no run of its own, and a golden file that is written
+  again after the code is not the failing test of the change.
+
+The approval of a change that no test can run is one contract between the
+lead, the member that changes files and the member that reviews. The member
+names the change in the field `OPEN` of its report. The lead reads it before
+it gives the work to a reviewer: it refuses a change that a test can run, and
+approves the others. It writes each approval in `log.md`, and in the brief of
+the review or the verdict, under `REQUIREMENT SOURCES`, so that a reviewer
+does not need `log.md`. The lead can also approve before the work, under
+`LEAD RULINGS` of the brief. A change that the brief of the reviewer does not
+name has no approval. The one home of this text is a protocol between members,
+`red-run-exception`, that `lead`, `developer` and the reviewers include.
+
+The fragment `fragments/skills.md` says that a skill changes no rule of the
+prompt or of the repository. `lead` and `developer` include it, because they
+have the skills of the capability `superpowers`
+([generator design, section 7.6](20-config-generator.md#76-capability)).
 
 Steps 3 and 4 of `fragments/claude-coding.md` are the one home of the order of the
 checks (owner decision T-37). The order is:
@@ -811,9 +844,9 @@ over the branch before the report is enough. An edit that the linter or the revi
 asked for needs only a passing run of the full checks.
 
 The definition of done (section 5.2, checks 7 and 10) asks only for the evidence in
-the report, and the rubric of the reviewers (section 7) ranks a missing red run and
-a missing reason line. A test checks that the prompt of the developer states each of these two
-rules once.
+the report, and the rubric of the reviewers (section 7) ranks what breaks the red
+run rule. A test checks that the prompt of the developer states the order of the
+checks and the red run rule once each.
 
 ### 6.1 Code search in a worktree
 
@@ -994,7 +1027,10 @@ user says so.
   that can make git treat its folder as a repository.
 - No core member allows a bare `Skill`. Each allows the skill that its
   prompt names, `Skill(plain-english:simple-english)`, and `developer`
-  also allows `Skill(simplify)`. The checks of these rules are in
+  also allows `Skill(simplify)`. `lead` and `developer` get an allow rule
+  for each skill of the capability `superpowers`
+  ([generator design, section 7.6](20-config-generator.md#76-capability)).
+  The checks of these rules are in
   [ADR 0010](90-decisions/0010-team-workflow.md): both skills also run
   without an allow rule, so no question goes away or comes back.
 - `lead` adds to the lists of `claude` two allow rules,
@@ -1075,6 +1111,12 @@ user says so.
   and changes to code; the git and code search steps of the workflow
   (`git worktree add`, the copy of `.codegraph/`, `codegraph sync`) are
   allowed.
+
+  The prompt of `lead` asks for the skill `verification-before-completion`
+  before it says that work passes, and for `systematic-debugging` when a check
+  fails and no report says why. "Your human partner" in a skill is the user.
+  It says how to do each step without the skill. The lead approves or refuses
+  each change with no test (section 6).
 - `reviewer` adds one `Edit` rule,
   `Edit(/{{team.work_dir}}/*/review-{{persona.name}}.md)`, so that in the
   `manual` mode it can write its own review and nothing else without a
@@ -1160,9 +1202,12 @@ user says so.
   nit (not reported). Only P0 and P1 stop the merge. A gap in test code is
   P2 when the probes show that the product code is correct, and P1 only
   when a probe shows a product defect that the gap lets through. A change that
-  needs a red run by the red run rule (section 6) is P1 when its report has no
-  run and no reason that the rule allows. A change that needs none by that rule, and has no line with its reason in
-  the report, is P2. A finding
+  needs a run by the red run rule (section 6) is P1 when its report has no
+  such run and no reason that the rule allows in its place, when its code was
+  written before its failing test, or when no test can run it and the lead did
+  not approve it. A commit with the test and without the code, at which the
+  test fails, shows the run too. A change that needs no run by that rule, and
+  has no line with its reason in the report, is P2. A finding
   needs a requirement or fact, evidence and a fix. It also ranks the
   violations of the design quality standard, so the ranking has one home.
 - The design quality standard is the fragment `fragments/design-quality.md`.
@@ -1186,7 +1231,10 @@ user says so.
   because these reach each file of the user with no question (owner
   decisions of 2026-12-12). An `Edit` rule also covers `Write`. It gets the git,
   message and skill rules above. Its prompt includes the coding workflow, the
-  definition of done (section 5.2) and the design quality standard.
+  definition of done (section 5.2) and the design quality standard. It asks
+  for the skill `test-driven-development` for each test and its code, says
+  that "your human partner" in a skill is the lead, and says that the red run
+  rule holds without the skill.
 
   In the `auto` mode, only deny rules bind, so `developer` also denies each
   path that its prompt forbids and that a pattern can name: the main
