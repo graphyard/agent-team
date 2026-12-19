@@ -57,15 +57,6 @@ func allowedPhrases() []allowedPhrase {
 			contract,
 		},
 		{sharedPhrase{"if no review of the whole task branch names it", gitFragment, leadPersona}, contract},
-		{
-			sharedPhrase{
-				"change the code under test in a way that the test must catch remove a check " +
-					"flip a condition change a bound",
-				doneFragment, adversarialPersona,
-			},
-			contract,
-		},
-		{sharedPhrase{"do not change the files in a worktree", adversarialPersona, reviewPersona}, contract},
 	}
 }
 
@@ -241,7 +232,7 @@ func TestSharedPhrases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const wantTexts, wantPairs = 15, 105
+	const wantTexts, wantPairs = 17, 136
 	if len(texts) != wantTexts || pairs != wantPairs {
 		t.Errorf("compared %d pairs of %d texts, want %d of %d", pairs, len(texts), wantPairs, wantTexts)
 	}
