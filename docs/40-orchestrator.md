@@ -707,8 +707,8 @@ its own review and merge, before S2a1: G1 to G4.
 7. The templates task (R10, R11, R32), which also takes the developer
    definition of done (`I-4`); done:
    [ADR 0037](90-decisions/0037-task-file-templates.md).
-8. The protocols task: the [backlog](80-development/40-backlog.md) row
-   "Protocols between the members of a team" gives its content.
+8. The protocols task; done:
+   [ADR 0039](90-decisions/0039-protocols-between-members.md).
 9. The task of the `test-driven-development` skill of the developer: the
    [backlog](80-development/40-backlog.md) row "Add superpowers to the core
    library" gives its content.

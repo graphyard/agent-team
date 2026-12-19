@@ -1,6 +1,6 @@
 # ADR 0004: Inline prompts
 
-- Status: Accepted; amended by [ADR 0005](0005-inline-prompt-follow-ups.md) (the error for a list prompt, repeated includes), [ADR 0014](0014-member-messages.md) (the empty final prompt: each prompt ends with the generated section Hand-offs)
+- Status: Accepted; amended by [ADR 0005](0005-inline-prompt-follow-ups.md) (the error for a list prompt, repeated includes), [ADR 0014](0014-member-messages.md) (the empty final prompt: each prompt ends with the generated section Hand-offs), [ADR 0039](0039-protocols-between-members.md) (an include path with `#` names a role section, and the include fills in the limits of the section before the layers merge)
 - Date: 2026-12-10
 
 ## Decision

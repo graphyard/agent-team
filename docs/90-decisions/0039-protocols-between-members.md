@@ -1,6 +1,6 @@
 # ADR 0039: Protocols between members
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-19
 - Amends: [ADR 0004](0004-inline-prompts.md) (an include path with `#` names a
   role section, and the include fills in the limits of the section before the
@@ -12,9 +12,6 @@
   for round files, the reading order and the hand-offs),
   [ADR 0037](0037-task-file-templates.md) (the home of the rule for the rounds
   of an output file)
-
-The status lines of these ADRs and their rows in the [index](README.md) change
-when the owner accepts this ADR.
 
 ## Decision
 

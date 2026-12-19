@@ -16,7 +16,8 @@ import (
 // or a rule beside them that a member reads with them.
 type contractRule struct {
 	// row is the row of the table of the rules in the plan of the protocols
-	// (section 8).
+	// (section 8). Row 31 is not in that table: it is the sentence of the
+	// design quality standard about protocols (section 11, step 8).
 	row int
 	// text is a sentence of the rule, or a part of one, with single spaces.
 	text string
@@ -103,6 +104,7 @@ func contractRules() []contractRule {
 		{30, "When a reviewer has 3 rounds for the plan, or 3 rounds for the code,", l},
 		{30, "do not start another round of that reviewer: take the open findings to the user. Go on only when " +
 			"the user allows more.", l},
+		{31, "A contract between members has one home, its protocol.", []string{developer, reviewer, adversarial}},
 	}
 }
 
@@ -123,11 +125,11 @@ func TestContractRules(t *testing.T) {
 	for _, rule := range rules {
 		rows[rule.row] = true
 	}
-	// Each row of the table has at least one sentence.
-	if len(rows) != 30 {
-		t.Errorf("the rules cover %d rows of the table, want 30", len(rows))
+	// Each row has at least one sentence.
+	if len(rows) != 31 {
+		t.Errorf("the rules cover %d rows, want 31", len(rows))
 	}
-	compared := testutil.CountCases(t, 59)
+	compared := testutil.CountCases(t, 60)
 	for i, rule := range rules {
 		t.Run(strconv.Itoa(rule.row)+"/"+strconv.Itoa(i), func(t *testing.T) {
 			t.Parallel()

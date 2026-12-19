@@ -1,6 +1,6 @@
 # ADR 0037: Task file templates and the task check command
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0039](0039-protocols-between-members.md) (the home of the rule for the rounds of an output file)
 - Date: 2026-12-17
 - Amends: [ADR 0007](0007-core-developer-persona.md) (the core developer
   prompt gets a definition of done), [ADR 0010](0010-team-workflow.md) (the
