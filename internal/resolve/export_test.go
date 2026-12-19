@@ -3,7 +3,11 @@
 
 package resolve
 
-import "github.com/graphyard/agent-team/internal/library"
+import (
+	"fmt"
+
+	"github.com/graphyard/agent-team/internal/library"
+)
 
 // ReadRef parses a persona, team or capability reference as the resolver
 // does.
@@ -23,6 +27,32 @@ func Expand(
 // variables vals.
 func RenderVars(vals map[string]string, v any) (any, error) {
 	return renderValue(newVarSet(vals), v)
+}
+
+// ProtocolSections returns the text of each role section of the protocol file
+// data, called name in errors.
+func ProtocolSections(data, name string) (map[string]string, error) {
+	f, err := parseProtocol(data, name)
+	if err != nil {
+		return nil, err
+	}
+	return f.texts, nil
+}
+
+// IncludeTarget returns what the include written as spec in the file self, of
+// the folder dir of lib, names, as the build takes it: the path of the file, or
+// "<path>#<role>" for a role section.
+func IncludeTarget(spec, dir string, lib *library.Library, set *library.Set, self string) (string, error) {
+	path, _, _ := library.SplitInclude(spec)
+	abs, targetLib, err := library.IncludeFile(path, dir, lib, set)
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", self, err)
+	}
+	t, err := includeTargetOf(abs, targetLib, spec, self)
+	if err != nil {
+		return "", err
+	}
+	return sectionName(t.abs, t.role), nil
 }
 
 // IncludeMatch is one include of a text: its place and its path.
