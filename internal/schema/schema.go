@@ -37,6 +37,8 @@ const (
 	TeamLayer    Kind = "team-layer"
 	Team         Kind = "team"
 	Capability   Kind = "capability"
+	// Protocol is the header of a protocol file.
+	Protocol Kind = "protocol"
 )
 
 //go:embed schemas/*.json
@@ -97,7 +99,7 @@ func (*ValidationError) Unwrap() error { return ErrInvalid }
 
 // kinds lists each Kind, in the order of the files.
 func kinds() []Kind {
-	return []Kind{Library, Project, Lock, PersonaLayer, Persona, TeamLayer, Team, Capability}
+	return []Kind{Library, Project, Lock, PersonaLayer, Persona, TeamLayer, Team, Capability, Protocol}
 }
 
 func compileAll() (map[Kind]*jsonschema.Schema, error) {

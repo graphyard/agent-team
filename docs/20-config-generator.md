@@ -8,10 +8,13 @@
 > the session folder and the `task_templates` of the manifest (sections 9 and
 > 9.4) and the command `agent-team task check` (section 10.1)
 > ([ADR 0037](90-decisions/0037-task-file-templates.md)).
-> Not yet: protocols between members (section 7.9), the include of a role
-> and the variable `limit.<name>` (section 8) and `protocol_roles` in the
-> effective configuration (section 9.4)
-> ([ADR 0039](90-decisions/0039-protocols-between-members.md)); and the
+> Of the protocols between members (section 7.9,
+> [ADR 0039](90-decisions/0039-protocols-between-members.md)), built: the
+> protocol file and the include of a role (section 8).
+> Not yet: the merge of the files of a protocol, the limits and the variable
+> `limit.<name>` (section 8), the check of the file names, the roles of
+> members and the check of the team, and `protocol_roles` in the effective
+> configuration (section 9.4); and the
 > time measurements of section 11. The test times the session writing with
 > the libraries already open. No test times a cold fetch of a library or a
 > source.
@@ -814,7 +817,7 @@ first of these problems, in this order:
 |---|---|
 | The first line is not a `---` line | `*ProtocolError`: `<file>:1: no header; a protocol starts with a "---" line` |
 | No second `---` line | `*ProtocolError`: `<file>:1: the header has no closing "---" line` |
-| YAML that does not parse, a duplicate key, or text after a `...` line | `<file>: yaml: <message>`, with the line that the YAML library reports, which can be before the bad line |
+| YAML that does not parse, a duplicate key, or a second YAML document, such as text after a `...` line | `<file>: yaml: <message>`, with the line that the YAML library reports, which can be before the bad line. For a second document that parses, `<message>` is `the header has more than one document` |
 | A key that YAML does not read as a string, such as `true`, or a number that is not finite, such as `.inf` | `<file>: encode document: <message of encoding/json>`, as for each other YAML file |
 | A problem of the schema check | `*schema.ValidationError`: `<file>: <path>: <message>` |
 | A role that needs itself | `*ProtocolError`: `<file>: role <role> needs itself` |

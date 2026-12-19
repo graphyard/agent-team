@@ -122,12 +122,12 @@ func describe(sh shape) string {
 		}
 		label := "top"
 		if u.heading != nil {
-			label = "round[" + u.heading.text + "]"
+			label = "round[" + u.heading.Text + "]"
 		}
 		parts = append(parts, label+":"+strings.Join(names, ","))
 	}
 	if sh.stray != nil {
-		parts = append(parts, "stray="+sh.stray.text)
+		parts = append(parts, "stray="+sh.stray.Text)
 	}
 	if len(parts) == 0 {
 		return noRound

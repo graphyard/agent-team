@@ -126,6 +126,38 @@ func TestValidate(t *testing.T) {
 	}
 }
 
+// TestValidateProtocol checks the schema of a protocol header. A bad name is
+// also in a header that has both keys, so that the path of the message is the
+// right one. The schema library walks the keys of a map in a random order, so
+// each case runs many times.
+func TestValidateProtocol(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name, doc, wantErr string // an empty wantErr means valid
+	}{
+		{"full", `{roles: {lead: {}, reviewer: {needs: [lead]}}, limits: {plan_rounds: 3.0}}`, ""},
+		{"limits only", `{limits: {a: 1}}`, ""},
+		{"no key", `{}`, "/: minProperties: got 0, want 1"},
+		{
+			"bad role name with limits", `{roles: {Lead: {}}, limits: {a: 1}}`,
+			"/roles: additional properties 'Lead' not allowed",
+		},
+		{
+			"bad limit name with roles", `{roles: {lead: {}}, limits: {code-rounds: 1}}`,
+			"/limits: additional properties 'code-rounds' not allowed",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			for range 100 {
+				checkValidate(t, schema.Protocol, tt.doc, tt.wantErr)
+			}
+		})
+	}
+}
+
 func TestValidateCapability(t *testing.T) {
 	t.Parallel()
 

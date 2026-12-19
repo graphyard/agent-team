@@ -42,19 +42,19 @@ Write an ADR for each significant change. The criteria are in
 | `cmd/agent-team` | `docs/20-config-generator.md` (section 10) |
 | `internal/version` | `docs/20-config-generator.md` |
 | `internal/merge` | `docs/20-config-generator.md` (section 8) |
-| `internal/library` | `docs/20-config-generator.md` (sections 7.1, 7.2, 7.7, 8) |
+| `internal/library` | `docs/20-config-generator.md` (sections 7.1, 7.2, 7.7, 7.9, 8) |
 | `internal/sources` | `docs/25-tool-sources.md` |
 | `internal/gitcache` | `docs/20-config-generator.md` (sections 7.2, 10) |
 | `internal/locking` | `docs/20-config-generator.md` (sections 7.2, 10) |
 | `internal/project` | `docs/20-config-generator.md` (section 7.2) |
-| `internal/resolve` | `docs/20-config-generator.md` (sections 7.3–7.8, 8) |
+| `internal/resolve` | `docs/20-config-generator.md` (sections 7.3–7.9, 8) |
 | `internal/claude` | `docs/20-config-generator.md` (section 9.1) |
 | `internal/herdr` | `docs/20-config-generator.md` (section 9.3) |
 | `internal/session` | `docs/20-config-generator.md` (sections 9, 11) |
 | `internal/schema` | `docs/20-config-generator.md` (section 7) |
 | `internal/integration` | `docs/20-config-generator.md` (sections 9.1, 12) |
 | `internal/sourcescheck` | `docs/25-tool-sources.md` (section 12) |
-| `internal/taskfile` | `docs/20-config-generator.md` (section 10.1), `docs/30-team-workflow.md` (section 5.1) |
+| `internal/taskfile` | `docs/20-config-generator.md` (sections 7.9, 10.1), `docs/30-team-workflow.md` (section 5.1) |
 | `library` | `docs/20-config-generator.md` (sections 7.3, 7.4, 7.6, 7.7, 7.8) |
 | `internal/testutil`, `internal/tools` | `docs/80-development/10-static-analysis.md` |
 

@@ -181,7 +181,7 @@ func (s *sink) header(data []byte, want []Field) map[string]string {
 	got, stray := newest(data)
 	if stray != nil {
 		s.addf(HeadingBeforeHeader, "line %d: the heading %q comes before the first field line; "+
-			"put the fields at the top of the file, after the title", stray.line, stray.text)
+			"put the fields at the top of the file, after the title", stray.Line, stray.Text)
 		return nil
 	}
 	slots := map[string]slot{}
@@ -222,15 +222,15 @@ func cutOff(data []byte, got []Field, name string) string {
 	}
 	all := scan(data)
 	last := got[len(got)-1].Line
-	i := slices.IndexFunc(all.headings, func(h heading) bool { return h.line > last })
+	i := slices.IndexFunc(all.headings, func(h heading) bool { return h.Line > last })
 	if i < 0 {
 		return ""
 	}
 	end := all.headings[i]
-	for _, f := range all.fieldsBetween(end.line, math.MaxInt) {
+	for _, f := range all.fieldsBetween(end.Line, math.MaxInt) {
 		if f.Name == name {
 			return fmt.Sprintf(": line %d, %q, is read as a heading line, so the field at line %d "+
-				"is not part of the header%s", end.line, end.text, f.Line, quotedHint)
+				"is not part of the header%s", end.Line, end.Text, f.Line, quotedHint)
 		}
 	}
 	return ""

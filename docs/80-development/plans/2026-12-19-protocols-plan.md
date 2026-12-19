@@ -77,7 +77,7 @@ Each test is in `internal/resolve` unless the row says otherwise.
 
 | ID | Criterion | Test |
 |---|---|---|
-| C1 | One protocol file: each row of the header tables, those of `limits` included, and of the section table of section 7.9 gives its error with its exact text, up to the message of a library, in the order of the page, with one problem in each header. The two bad names are also in a header that has both keys. A header that declares a role with no section, a header with only `limits`, and a file with no section, are valid | `TestProtocolFile` (new `protocol_test.go`), `TestValidate` (`internal/schema`) |
+| C1 | One protocol file: each row of the header tables, those of `limits` included, and of the section table of section 7.9 gives its error with its exact text, up to the message of a library, in the order of the page, with one problem in each header. The two bad names are also in a header that has both keys. A header that declares a role with no section, a header with only `limits`, and a file with no section, are valid | `TestProtocolFile` (new `protocol_test.go`), `TestValidateProtocol` (`internal/schema`) |
 | C2 | An include of a role gets the text of that section only, with its includes and variables expanded. Each row of the include table has its exact text, and the checks come in the order of section 7.9. `../protocols/x.md`, `fragments/../protocols/x.md` and `protocols/./x.md` name the protocol `x`, with and without a role | `TestIncludeRole` (`protocol_test.go`) |
 | C3 | A member has the roles of the sections in its merged prompt: at any include depth, from each persona layer, patch, `with:` and session file; `prompt_mode: replace` and `prompt: null` drop lower roles; `prompt: ""` keeps them | `TestMemberRoles` |
 | C4 | One layer: one section one time (the repeat error names `<file>#<role>`), two roles of one file allowed, a section that includes its own file is a cycle; two layers can include one section | `TestIncludeRoleRepeat` |
@@ -194,7 +194,7 @@ All are in `internal/resolve` unless said.
 
 | Identifier | Nil and zero |
 |---|---|
-| `ErrProtocol`, `ProtocolError{Kind, File, Line, Role}`, `ProtocolErrorKind` | A nil receiver gives the text of the sentinel; the zero kind is invalid; line 0 means that the message has no line |
+| `ErrProtocol`, `ProtocolError{Kind, File, Line, Role, Limit}`, `ProtocolErrorKind` | A nil receiver gives the text of the sentinel; the zero kind is invalid; line 0 means that the message has no line |
 | `ErrProtocolMerge`, `ProtocolMergeError{Kind, Protocol, Role, Need, Limit, Files []string}`, `ProtocolMergeErrorKind` | The same; the error holds its own copy of `Files` |
 | `ErrProtocolName`, `ProtocolNameError{File}` | As `TaskTemplateNameError` |
 | `ErrIncludeRole`, `IncludeRoleError{Kind, File, Path, Role}`, `IncludeRoleKind` | The same as `ProtocolError` |
@@ -204,6 +204,7 @@ All are in `internal/resolve` unless said.
 | `library.SplitInclude(spec) (path, role string, found bool)` | An empty spec gives `"", "", false` |
 | `schema.Protocol` (the kind `protocol`) | A constant |
 | `taskfile.Heading{Level, Line int; Text string}`, `taskfile.Headings(data []byte) []Heading` | Nil and empty data give nil; safe for concurrent use |
+| `taskfile.Lines(data []byte) []string` | Nil and empty data give one empty line; safe for concurrent use |
 
 ## 7. Dependents
 
@@ -546,7 +547,7 @@ counts are estimates, without golden files.
 | Step | Content | Test that fails first | Files |
 |---|---|---|---|
 | 0 | Save the merged prompt of each member of this repository's team with `agent-team explain --member <member>`, outside the repository | none (no change) | 0 |
-| 1 | The protocol file and the include of a role: the schema with `limits`, `taskfile.Headings`, the header, the sections, `SplitInclude` | `TestValidate`, `TestHeadings`, `TestProtocolFile`, `TestIncludeRole`, `TestIncludeRoleRepeat` | 13 |
+| 1 | The protocol file and the include of a role: the schema with `limits`, `taskfile.Headings`, the header, the sections, `SplitInclude` | `TestValidateProtocol`, `TestHeadings`, `TestProtocolFile`, `TestIncludeRole`, `TestIncludeRoleRepeat` | 13 |
 | 2 | The merge with the limits, `{{limit.<name>}}`, the file names, the roles of members, the team check and the sources | `TestProtocolMerge`, `TestProtocolLimits`, `TestLimitVariables`, `TestProtocolNames`, `TestMemberRoles`, `TestRoleNeeds`, `TestProtocolSources`, `TestRoleNeedFailsCommands` | 11 |
 | 3 | `protocol_roles` | `TestExplainProtocolRoles`, the golden tests | 7 |
 | 4 | The phrase test, with an entry for each of the 7 phrases, the orphan check for roles, and `docs/80-development/10-static-analysis.md` | `TestSharedPhrases` with an empty allow list; a new row of `TestUnusedFragments` | 3 |

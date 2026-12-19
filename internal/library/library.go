@@ -317,6 +317,15 @@ func IncludePath(spec, fileDir string, lib *Library, s *Set) (string, error) {
 	return abs, err
 }
 
+// SplitInclude splits the text of an include at its first "#" into the path of
+// the file and the role of a protocol section. found is false when spec has no
+// "#". An empty spec gives "", "", false. Safe for concurrent use.
+//
+//nolint:nonamedreturns // the names tell the two strings apart
+func SplitInclude(spec string) (path, role string, found bool) {
+	return strings.Cut(spec, "#")
+}
+
 // IncludeFile resolves the include path spec of a file in fileDir. A spec
 // that starts with "./" or "../" is relative to fileDir. A "lib:path" spec is
 // relative to the root of the named library in s. Any other spec is relative
