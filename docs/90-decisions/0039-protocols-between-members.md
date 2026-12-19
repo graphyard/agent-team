@@ -28,19 +28,40 @@ The owner decided these points on 2026-12-19:
   The pair test of the review rules goes.
 - **The phrase test** reads fragments, protocols and personas. The task cuts
   each copy that can go and gives each other one an allow entry with a reason.
+- **The developer and the adversarial reviewer need a lead.** These are the
+  roles `developer` and `adversarial-reviewer` of `brief-report`. The owner saw
+  the cost: a team with only a core
+  developer stops building, and such a user writes a persona that extends
+  `core:personas/claude`.
+- **The name identifies a protocol.** A project can add a role, for example
+  `security-reviewer (needs lead)`, to a core contract, and the core lead
+  meets the need. The owner saw the cost: two unrelated libraries with one
+  protocol name share a contract.
+- **One member can meet a need by itself,** when it has both roles of a
+  contract. The cost: a reviewer can be its own lead, and no build error says
+  so.
+- **The section Hand-offs and the messages stay in Go code.** They are not
+  protocols.
+- **The phrase test reads only the prompt of a persona,** not its tool lists or
+  other keys.
+- **Two copies stay,** each with an allow entry and its reason: "stop a process
+  that you did not start" and "a second way to do what the package already
+  does".
 
 The design is in the
 [configuration generator design, section 7.9](../20-config-generator.md#79-protocols):
 
 - A protocol is `protocols/<name>.md` of a library, with one section for each
   role: `## <role>`, or `## <role> (needs <role>)` for a role that needs the
-  other side.
+  other side. The needed role is another role of the protocol.
 - `{{include "<path>#<role>"}}` gets one section and gives the member that
   role. No key of a persona or a team declares a role.
 - Each command that resolves a team checks that each need is met by some
   member, the same member included. The error names the member, the protocol,
-  the role and the missing role (`ErrRoleNeed`).
-- A protocol is identified by its name, in each library.
+  the role and the missing role (`ErrRoleNeed`). A misspelled need fails in
+  the same way.
+- The files of one name, in all libraries, are one protocol. So a file can hold
+  only a role that it adds, with a need that another file meets.
 - The effective configuration of a member lists its roles (`protocol_roles`),
   in `explain` and in `manifest.json`.
 - The section Hand-offs and the send-message hook stay in Go code, and so does
@@ -63,6 +84,9 @@ The design is in the
 - **The protocol identified by its file** (library and path). Then a project
   cannot add to a side of a core contract without a copy of the whole file and
   a change of each persona that includes it.
+- **A need that names a role of the same file only.** Then a project that adds
+  a role to a core contract also writes a section for the role that it needs,
+  which no prompt includes.
 - **The member text of `brief-report` in each persona but the lead.** A persona
   of a project that extends `claude` then loses it, with no error.
 - **A protocol for the section Hand-offs.** Its text depends on the session
@@ -77,12 +101,16 @@ Before this decision, a rule of one member read a file or a word that a rule of
 another member made, and nothing checked that both were in the team. Review
 rounds found rules that named an item of another member again and again, and
 the pair test of [ADR 0018](0018-review-rules-in-core.md) found only the pairs
-that someone listed in it. A protocol keeps both sides of a contract in one
-file, and the build checks that the team has both. It does not check that the
-two texts agree: a change of one section still needs a read of the others.
+that someone listed in it. A protocol gives the sides of a contract one home,
+and the build checks that the team has each side that a role needs. It does not
+check that the texts agree: a change of one section still needs a read of the
+others.
 
-The cost: a team with a reviewer or a developer and no lead stops building, and
-a project with its own lead persona must include the `lead` sections.
+The cost: a team with a reviewer, an adversarial reviewer or a developer and
+no lead stops building, and a project with its own lead persona must include
+the `lead` sections. The hand-off and the messages get no role check. The
+phrase test does not find a repeat in a tool list. The two phrases that stay
+have two places to change.
 
 ## Related
 
