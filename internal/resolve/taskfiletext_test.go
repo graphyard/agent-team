@@ -328,11 +328,15 @@ func corePrompts(t *testing.T) map[string]string {
 	t.Helper()
 	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
 	prompts := map[string]string{}
-	for _, name := range []string{lead, developer, reviewer, adversarial} {
+	for _, name := range coreMembers() {
 		prompts[name] = words(personaPrompt(t, member(t, team, name)))
 	}
 	return prompts
 }
+
+// coreMembers are the members of the core default team with the adversarial
+// reviewer.
+func coreMembers() []string { return []string{lead, developer, reviewer, adversarial} }
 
 // onceEach wants a text once in the prompt of each core member.
 func onceEach() map[string]int {
