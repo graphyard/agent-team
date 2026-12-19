@@ -48,11 +48,14 @@ func contractRules() []contractRule {
 		{7, "Write a first brief for each member as `brief-<member>.md`, from the template of its kind:", l},
 		{7, "Write each later round for a member (a fix round, a review round or a verdict) as a new file " +
 			"`brief-<member>-fix-<n>.md`.", l},
+		{7, "The round file names the brief that it builds on.", l},
 		{7, "tell it to commit its work on `task/<task id>`.", l},
 		{8, "Before you hand a brief to its member, run `agent-team task check` on it", l},
 		{8, "as the section Hand-offs says.", l},
 		{9, "A file with a problem goes back to its member in a new round file.", l},
 		{9, "Copy each ruling of a report into `log.md`.", l},
+		{9, "If a report does not meet its brief, write a new round file of the brief.", l},
+		{10, "If a review, `review-<member>.md`, has an open P0 or P1 finding, write a new round file", l},
 		{10, "Do this until no review has an open P0 or P1 finding", l},
 		{10, "A defect that a review gives no rank counts as P1.", l},
 		{11, "`done` (report): Compare the evidence of each `DONE WHEN` item", l},
@@ -127,7 +130,7 @@ func TestContractRules(t *testing.T) {
 	if len(rows) != 31 {
 		t.Errorf("the rules cover %d rows, want 31", len(rows))
 	}
-	compared := testutil.CountCases(t, 60)
+	compared := testutil.CountCases(t, 63)
 	for i, rule := range rules {
 		t.Run(strconv.Itoa(rule.row)+"/"+strconv.Itoa(i), func(t *testing.T) {
 			t.Parallel()
