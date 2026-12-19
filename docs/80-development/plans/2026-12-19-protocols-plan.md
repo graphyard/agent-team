@@ -3,9 +3,8 @@
 Date: 2026-12-19. Branch: `task/2026-12-19-protocols`. Start tip:
 `def0db40d6cf1aef0363702ac01b6dc3aa2aa30c`. The first part of the task is this
 plan, the design and ADR 0039, with no code. The owner answered its questions
-and added the limits on 2026-12-19 (O5 to O10 and O12 to O24, in ADR 0039). A
-reviewer checks the three, and the owner answers section 12, before the code
-round.
+and added the limits on 2026-12-19 (O5 to O10 and O12 to O26, in ADR 0039).
+Each code part gets its own review.
 
 ## 1. Goal
 
@@ -66,6 +65,8 @@ The design rules that the change touches:
 | O22 | The value is the project's, then the libraries', then the core's | C22 |
 | O23 | Only the text of the lead holds the limit | C9, C26 |
 | O24 | At the limit with an open P0 or P1, the lead asks the user | C9 |
+| O25 | Any open P0 or P1 finding of the task stops the next round | C9 |
+| O26 | `.claude/rules/quality.md`, section 5, names the round limits | C15 |
 
 O11 is replaced by O16. T6 (the work lands only when the user asks) is a rule
 of the lead and has no criterion.
@@ -76,8 +77,8 @@ Each test is in `internal/resolve` unless the row says otherwise.
 
 | ID | Criterion | Test |
 |---|---|---|
-| C1 | One protocol file: each row of the header tables, those of `limits` included, and of the section table of section 7.9 gives its error with its exact text, in the order of the page. A header that declares a role with no section, a header with only `limits`, and a file with no section, are valid | `TestProtocolFile` (new `protocol_test.go`), `TestValidate` (`internal/schema`) |
-| C2 | An include of a role gets the text of that section only, with its includes and variables expanded. Each row of the include table has its exact text, and the checks come in the order of section 7.9 | `TestIncludeRole` (`protocol_test.go`) |
+| C1 | One protocol file: each row of the header tables, those of `limits` included, and of the section table of section 7.9 gives its error with its exact text, up to the message of a library, in the order of the page, with one problem in each header. The two bad names are also in a header that has both keys. A header that declares a role with no section, a header with only `limits`, and a file with no section, are valid | `TestProtocolFile` (new `protocol_test.go`), `TestValidate` (`internal/schema`) |
+| C2 | An include of a role gets the text of that section only, with its includes and variables expanded. Each row of the include table has its exact text, and the checks come in the order of section 7.9. `../protocols/x.md`, `fragments/../protocols/x.md` and `protocols/./x.md` name the protocol `x`, with and without a role | `TestIncludeRole` (`protocol_test.go`) |
 | C3 | A member has the roles of the sections in its merged prompt: at any include depth, from each persona layer, patch, `with:` and session file; `prompt_mode: replace` and `prompt: null` drop lower roles; `prompt: ""` keeps them | `TestMemberRoles` |
 | C4 | One layer: one section one time (the repeat error names `<file>#<role>`), two roles of one file allowed, a section that includes its own file is a cycle; two layers can include one section | `TestIncludeRoleRepeat` |
 | C5 | The team check: an unmet need, a role with two needs and one met, the member itself counts, a member removed by `null` does not, `messages: null`, a team with one member, a session file that adds a role and one that drops it, the first error by member, protocol, role and need, and the files of the need in the message | `TestRoleNeeds` |
@@ -99,7 +100,7 @@ Each test is in `internal/resolve` unless the row says otherwise.
 | C21 | Heading lines and fenced blocks have one reader, `taskfile.Headings` | `TestHeadings` (`internal/taskfile`) |
 | C22 | Each limit gets the value of the project file, else of the first library in `project.yaml` order, else of the core, with two libraries in both orders. A limit that no file sets and a limit that no section names (a misspelled one) fail with their exact texts and files | `TestProtocolLimits` (`protocol_test.go`) |
 | C23 | `{{limit.<name>}}` is filled in a role section, also with blanks inside the braces and in a fenced block, with the merged value in a core section. In a fragment, a persona prompt, a `with:` prompt and another field it is an unknown variable. An included section of another protocol gets the limits of its own. `{{limit.plan-rounds}}` in a section fails | `TestLimitVariables` (`protocol_test.go`) |
-| C24 | A wrong name in `protocols/` of the core, a library or the project, a folder, a `README.md` and a `.DS_Store` file fail with the exact text, before the members. A valid name of a file that no member includes passes, also when its content is wrong. `protocols/./x.md` fails at the include | `TestProtocolNames` (`protocol_test.go`), `TestRoleNeedFailsCommands` |
+| C24 | A wrong name in `protocols/` of the core, a library or the project, a folder, a `README.md` and a `.DS_Store` file fail with the exact text, before the members. A valid name of a file that no member includes passes, also when its content is wrong | `TestProtocolNames` (`protocol_test.go`), `TestRoleNeedFailsCommands` |
 | C25 | The core `review-round` has `plan_rounds: 3` and `code_rounds: 3`, its `lead` section names both, and a project file with `limits: {code_rounds: 5}` puts 5 in the prompt of the lead | `TestCoreProtocols` |
 | C26 | No command reads a round count: `task check` does not change | the tests of `internal/taskfile`, with no change to them |
 
@@ -109,8 +110,7 @@ protocol." goes into `library/fragments/design-quality.md`. A row of
 
 ## 4. Rulings
 
-Each one is a choice of the plan that the owner did not decide. The question of
-section 12 is apart.
+Each one is a choice of the plan that the owner did not decide.
 
 | Ruling | Why | Cost if wrong |
 |---|---|---|
@@ -133,9 +133,9 @@ section 12 is apart.
 | The `sources` of a member list the files that give a need to its roles | A reader finds the file that makes a team fail | The manifest changes when such a file changes, also when no prompt changes |
 | A role counts from any include depth, a fragment too | It is the rule of each include, and `work-folder.md` can then include the member section where its text is today | A role is declared by a file that the persona does not show |
 | A role `member` of `brief-report`, with no need, holds the text that each member reads | A persona of a project that extends `claude` (here `process-steward`) keeps it | The lead has a role that is named for the other members |
-| A protocol is what the include path names below `protocols/`, as written | The same rule for the build and the orphan check | A symbolic link from `fragments/` to a protocol includes the whole file with no role |
+| A protocol is the cleaned include path below `protocols/`, before symbolic links are resolved | Each spelling of one path gives one protocol, in the build and the orphan check | A symbolic link from `fragments/` to a protocol includes the whole file with no role |
 | The library schema number does not change | An older agent-team checks no role and fails on a `#` include, and no release exists | A later release needs a clearer message |
-| `library/protocols/` and the protocols of test fixtures are out of the Markdown lint | They are prompt text, as fragments are, and the lint refuses them (section 7.1) | A broken table in a core protocol passes the lint |
+| `library/protocols/` is out of the Markdown lint | They are prompt text, as fragments are, and the lint refuses them (section 7.1) | A broken table in a core protocol passes the lint |
 | A rule moves to a protocol when it says what one member hands to another. A rule of how a member uses git or a tool stays where its procedure is | One test for the rows of section 8 | A reader of a protocol does not see each rule that a hand-over touches |
 | "A brief that tells a member to commit is the request of the user" stays in `git-workflow.md` (row 23) | It is one of the iron git rules, and that list is what wins over a rule of a repository | The `brief-report` file does not hold the whole contract of the commit |
 | The worktree path in a brief (row 24) and the commit rules on the report and the trailers (row 26) stay in `git-workflow.md` | Each is a step of a git procedure, read where the step is done | The same |
@@ -152,7 +152,8 @@ Each has a row in `TestProtocolFile`, `TestIncludeRole`, `TestProtocolMerge`,
 `TestProtocolLimits`, `TestLimitVariables`, `TestProtocolNames` or
 `TestRoleNeeds`.
 
-- Header: each row of the two header tables; a byte order mark; CRLF; blanks
+- Header: each row of the two header tables; a bad role name and a bad limit
+  name in a header with both keys; a byte order mark; CRLF; blanks
   after `---`; a first line `----`; a `---` line in a section; an alias
   (`lead: &a {}`, `reviewer: *a`), which is valid; `code_rounds: 3.0`, which
   counts as 3; `999999999` and `1000000000`; a header with only `limits`.
@@ -172,8 +173,8 @@ Each has a row in `TestProtocolFile`, `TestIncludeRole`, `TestProtocolMerge`,
   `## Lead` and `## a role`.
 - Include: `{{include "protocols/x.md#"}}` and `"protocols/x.md#a#b"`; a missing
   file below `protocols/` and elsewhere, with and without a role;
-  `protocols/./x.md`, `protocols/sub/../x.md` and, on a file system that
-  ignores case, `protocols/X.md`; a symbolic link in `protocols/` to a file of
+  `protocols/./x.md`, `protocols/sub/../x.md`, `../protocols/x.md` with and
+  without a role and, on a file system that ignores case, `protocols/X.md`; a symbolic link in `protocols/` to a file of
   the library, and one that leaves it; a path that is a folder; a session file with a qualified
   path and with a bare path.
 - Merge: a project file with a header only, which adds a need to a core role;
@@ -182,7 +183,8 @@ Each has a row in `TestProtocolFile`, `TestIncludeRole`, `TestProtocolMerge`,
   file; a declared role with no section anywhere; a misspelled need; a project
   file with its own text for a core role; a bad file of an included protocol
   (the team fails) and of a protocol that no member includes (the team
-  builds); a project root with `[`.
+  builds); a project root with `[`; an include in a layer that a higher layer
+  drops (the file is a source, and no role).
 - Team: two members on one role; two reviewers; a lead with another member
   name; a role with two needs, one of them met.
 
@@ -305,14 +307,15 @@ Teams that stop building in code that the probes did not run:
 | `library/fragments/work-folder.md`, `git-workflow.md`, `definition-of-done.md`, `design-quality.md`, new `mutants.md` and `no-worktree-change.md` | Sections 8 and 9 |
 | `library/personas/lead.yaml`, `developer.yaml`, `reviewer.yaml`, `adversarial-reviewer.yaml` | Sections 8 and 9 |
 | `.agent-team/personas/lead-trial.yaml`, `.agent-team/agent-team.lock` | Section 10, rule 4 included; the lock step of each commit that changes `library/` |
-| `.markdownlint-cli2.yaml` | Ignore `library/protocols/**` and `internal/*/testdata/*/protocols/**` |
-| `internal/resolve` tests | `reviewrules_test.go`; `persona_test.go` (also `TestPromptLayers` and `TestLiteralBracesKept`); `taskfiletext_test.go` (`TestPromptTemplateNamesExist` also reads `protocols/*.md`); `generalcore_test.go` (the file counts); `fragmentorphans_test.go` (protocols, and a path with `#`); `team_test.go`; `helpers_test.go` |
+| `.markdownlint-cli2.yaml` | Ignore `library/protocols/**`. The test fixtures are written in temporary folders, so no `testdata` ignore |
+| `internal/resolve` tests | `reviewrules_test.go`; `persona_test.go` (also `TestPromptLayers` and `TestLiteralBracesKept`); `taskfiletext_test.go` (`TestPromptTemplateNamesExist` also reads `protocols/*.md`); `generalcore_test.go` (the file counts); `taskfiletext_test.go` also `TestLeadRoutesVerdicts` (row 12); `fragmentorphans_test.go` (protocols, and a path with `#`); `team_test.go`; `helpers_test.go` |
 | `internal/integration/integration_test.go` | `buildTeam` drops the prompt of the prober with `prompt_mode: replace`, so the prober has no role. The owner runs the live test |
 | Golden trees of `internal/session` | New prompts, `protocol_roles` and sources |
 | `CLAUDE.md` | The package map: `internal/resolve`, `library`, `internal/schema` and `internal/taskfile` name section 7.9 |
 | `README.md` | A part "Protocols", with the include of a project reviewer (O18), and `protocols/` in "Project layout" |
-| Docs | `docs/20` (status line, 7.3), `docs/30` (line 247, sections 5.1, 6 and 7, and the review loop at lines 750 and 1030-1036), `docs/35` (section 8: step 2 of the lead, and a link to 7.9), `docs/40-orchestrator.md` item 8 and line 400 (the round limits are the `limits` of `review-round`), `docs/45` (line 163), `docs/80-development/10-static-analysis.md` (orphan check and the phrase test), `docs/80-development/50-process-feedback.md` (status line, lines 413 and 677) |
+| Docs | `docs/20` (status line, 7.3), `docs/30` (line 247, sections 5.1, 6 and 7, and the review loop at lines 750, 1030-1036 and 1057), `docs/35` (section 8: step 2 of the lead, and a link to 7.9), `docs/40-orchestrator.md` item 8 and line 400 (the round limits are the `limits` of `review-round`), `docs/45` (line 163), `docs/80-development/10-static-analysis.md` (orphan check and the phrase test), `docs/80-development/50-process-feedback.md` (status line, lines 413 and 677) |
 | ADRs | 0039 Accepted; status lines and index rows of 0004, 0005, 0018, 0036 and 0037; a dated note in ADR 0012 |
+| `.claude/rules/quality.md` | Section 5: in a team run the round limits of `review-round` hold, and at the limit the lead takes the open findings to the owner (O26) |
 | Backlog | Row 86 closes, with the note that the hand-off and the messages stay in Go code (O8), row 143 closes, row 68 and row 142 are narrowed, row 125 names the new place |
 
 The lead writes each other backlog row.
@@ -345,7 +348,7 @@ commit rule.
 | 9 | Run `task check` on each output file; a bad file or a report that does not meet its brief gets a new round file; copy the rulings | `lead.yaml:77-83` | `brief-report`, `lead` | Step 3 names the two headings | L, then L |
 | 10 | A review with an open P0 or P1 gets a new round file; a defect with no rank counts as P1 | `lead.yaml:83-86` | `review-round`, `lead`. "(step 1)" becomes "(see "Briefs and reports")", and "Do this until no review has an open P0 or P1 finding" gets "or the limit of row 30 stops it" | nothing | L, then L |
 | 11 | The next step for `done`, `blocked`, `needs-decision` and `failed` | `lead.yaml:86-98` | `brief-report`, `lead` | nothing | L, then L |
-| 12 | The next step for `approve`, `approve-with-nits` and `changes-requested` | `lead.yaml:99-103` | `review-round`, `lead`. "step 4" becomes "the landing check", and "for the developer" becomes "for the author of the change" | nothing | L, then L |
+| 12 | The next step for `approve`, `approve-with-nits` and `changes-requested` | `lead.yaml:99-103` | `review-round`, `lead`. "step 4" becomes "the landing check", "for the developer" becomes "for the author of the change", and "ask for a new review round" gets "unless the limit of row 30 stops it: then take the open findings to the user" | nothing | L, then L |
 | 13 | The next step for `merge` and `no merge` | `lead.yaml:104-107` | stays | `lead.yaml`, step 3 (G4) | L, then L |
 | 14 | The landing check: a review of the whole branch names the commit, no open P0 or P1, a partial review does not count | `lead.yaml:109-114` and `git-workflow.md:115-120` (two copies) | `review-round`, `lead` | Step 4 keeps the report, the push and no merge. "Push and merge" loses its step 1, and its first line says "only after the landing check of the review round" | all, then L |
 | 15 | Before landing, give the user each open P2 finding and each owner question | `lead.yaml:114-117` | `review-round`, `lead` | nothing | L, then L |
@@ -363,7 +366,7 @@ commit rule.
 | 27 | What the report of a developer holds, and a reading with two meanings is an open question | `fragments/definition-of-done.md:3-13` | stays | The definition of done | D, then D |
 | 28 | The output file names the script that made a change | `personas/claude.yaml:54-55` | stays | "File writes" | all, then all |
 | 29 | The adversarial reviewer changes no file of a worktree and does not commit | `adversarial-reviewer.yaml:96` | "Do not change ..." to `fragments/no-worktree-change.md` | "Do not commit." and the include of the fragment | A, then A |
-| 30 | **New (O20 to O24).** The limit of the review rounds, with the text below | none; the trial rule is `.agent-team/personas/lead-trial.yaml:25-27` | `review-round`, `lead` | Rule 4 of `lead-trial.yaml` becomes a pointer (section 10) | none, then L |
+| 30 | **New (O20 to O25).** The limit of the review rounds, with the text below | none; the trial rule is `.agent-team/personas/lead-trial.yaml:25-27` | `review-round`, `lead` | Rule 4 of `lead-trial.yaml` becomes a pointer (section 10) | none, then L |
 
 The text of row 30:
 
@@ -372,9 +375,10 @@ The text of row 30:
 > what it reviews is only the plan and the design, such as design pages and
 > design records (for example ADRs). Each other round is a round for the code.
 > When a reviewer has {{limit.plan_rounds}} rounds for the plan, or
-> {{limit.code_rounds}} rounds for the code, and a P0 or P1 finding is still
-> open, do not start another round: take the open findings to the user. Go on
-> only when the user allows more.
+> {{limit.code_rounds}} rounds for the code, and a P0 or P1 finding of the task
+> is still open, also one of another reviewer, do not start another round of
+> that reviewer: take the open findings to the user. Go on only when the user
+> allows more.
 
 The 11 pairs of `TestReviewRulePairs`
 (`internal/resolve/reviewrules_test.go:146-214`):
@@ -398,8 +402,9 @@ one or more sentences for each row and the members that have each sentence at
 the start tip. It passes on the old code for rows 1 to 29, which shows that the
 table is right. Then the member sets of rows 6, 14 and 16 change to the new
 ones, and row 30 is added, and the test fails. The move makes it pass. A sentence that the move loses fails the
-test. A sentence that the plan rewords (rows 6, 7, 9, 10, 12, 14 and 25) is in the
-report with its old and new text.
+test. A row of the test also checks the exception of row 12. A sentence that
+the plan rewords (rows 6, 7, 9, 10, 12, 14 and 25) is in the report with its
+old and new text.
 
 **No protocol section names a persona or a step of one,** because a persona of
 a project can take a role with another name and without the steps of the core
@@ -544,11 +549,11 @@ counts are estimates, without golden files.
 | 1 | The protocol file and the include of a role: the schema with `limits`, `taskfile.Headings`, the header, the sections, `SplitInclude` | `TestValidate`, `TestHeadings`, `TestProtocolFile`, `TestIncludeRole`, `TestIncludeRoleRepeat` | 13 |
 | 2 | The merge with the limits, `{{limit.<name>}}`, the file names, the roles of members, the team check and the sources | `TestProtocolMerge`, `TestProtocolLimits`, `TestLimitVariables`, `TestProtocolNames`, `TestMemberRoles`, `TestRoleNeeds`, `TestProtocolSources`, `TestRoleNeedFailsCommands` | 11 |
 | 3 | `protocol_roles` | `TestExplainProtocolRoles`, the golden tests | 7 |
-| 4 | The phrase test, with an entry for each of the 7 phrases, and the orphan check for roles | `TestSharedPhrases` with an empty allow list; a new row of `TestUnusedFragments` | 3 |
+| 4 | The phrase test, with an entry for each of the 7 phrases, the orphan check for roles, and `docs/80-development/10-static-analysis.md` | `TestSharedPhrases` with an empty allow list; a new row of `TestUnusedFragments` | 3 |
 | 5 | The fragments `mutants.md` and `no-worktree-change.md`; the file counts of `TestCoreLibraryIsGeneral` | `TestSharedPhrases` without the 2 entries | 9 |
 | 6 | `brief-report`, `embed.go`, the lint ignores, rows 1-9, 11, 18, 19, 21, 22, 25 and 29, section 10, the tests of section 7.1, `TestPromptTemplateNamesExist`, the file count, the docs of these rules | `TestContractRules` (the new member sets), `TestCoreProtocols`, `TestCoreTeamNeeds` (developer) | 22 |
-| 7 | `review-round` with its limits, rows 10, 12, 14-17 and 30, `TestReviewRulePairs` removed, `buildTeam`, section 10, the file count, the docs of these rules | `TestContractRules` (row 30 first), `TestCoreProtocols` (the limits), `TestCoreTeamNeeds`, `TestSharedPhrases` without the 3 landing entries | 14 |
-| 8 | The design quality sentence, the README, `CLAUDE.md`, the ADRs, the progress lines and backlog rows | `TestContractRules` (the sentence) | 14 |
+| 7 | `review-round` with its limits, rows 10, 12, 14-17 and 30, `TestReviewRulePairs` removed, `TestLeadRoutesVerdicts`, `buildTeam`, section 10, the file count, the docs of these rules | `TestContractRules` (row 30 first), `TestCoreProtocols` (the limits), `TestCoreTeamNeeds`, `TestSharedPhrases` without the 3 landing entries | 14 |
+| 8 | The design quality sentence, the README, `CLAUDE.md`, `.claude/rules/quality.md` (O26), the ADRs, the progress lines and backlog rows | `TestContractRules` (the sentence) | 14 |
 | 9 | Save the merged prompts again, put the difference for each member in the report, then `/simplify` and `make check` | none | 0 |
 
 Part 1 is about 40 files, and part 2 about 45, with some files in both and the
@@ -556,11 +561,4 @@ golden trees apart. Each part fits one developer context, one step at a time.
 
 ## 12. Questions for the owner
 
-1. **Which open finding stops the next round?** O24 says that the lead asks the
-   user when the rounds of a reviewer reach the limit "and a P0 or P1 finding
-   is still open". (a) Recommended: any open P0 or P1 finding of the task. The
-   text of row 30 and section 7.9 describe this. The cost: a reviewer at its
-   limit gets no further round without the user, also when the open finding is
-   of another reviewer. (b) Only a finding of that reviewer. The cost: the lead
-   keeps which reviewer gave each finding, and a reviewer at its limit can
-   check the fix of another reviewer's finding with no question.
+None. The owner answered the last one with O25.

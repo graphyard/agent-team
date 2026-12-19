@@ -85,10 +85,18 @@ The owner decided these points on 2026-12-19:
   for needs.
 - **The review rounds have limits:** 3 rounds for the plan and 3 for the code,
   as the default of the core. When the rounds of a reviewer for the plan or for
-  the code reach the limit and a P0 or P1 finding is still open, the lead takes
-  the open findings to the user, and goes on only when the user allows more.
-  This rule of the core lead is new. It is the one exception to the rule of
-  this task that no member gets a new rule.
+  the code reach the limit and a P0 or P1 finding of the task is still open,
+  the lead takes the open findings to the user, and goes on only when the user
+  allows more. This rule of the core lead is new. It is the one exception to
+  the rule of this task that no member gets a new rule.
+- **Any open finding stops the next round,** also a finding of another
+  reviewer. The cost: a reviewer at its limit needs the word of the user also
+  to check the fix of a finding that another reviewer gave.
+- **The project rule of this repository gets the limit.**
+  `.claude/rules/quality.md`, section 5, says that in a team run the round
+  limits of the protocol `review-round` hold, and that at the limit the lead
+  takes the open findings to the owner. No open P0 or P1 at the merge stays the
+  goal.
 - **Only the text of the lead holds the limit.** The lead counts the rounds,
   and `agent-team task check` does not check the limit. The cost: a lead can
   miscount, and nothing stops it.
