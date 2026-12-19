@@ -386,9 +386,10 @@ func TestFragmentsAreIncluded(t *testing.T) {
 	}
 	// claude-coding, codegraph, definition-of-done, design-quality,
 	// git-workflow, mutants, no-worktree-change, operating-rules, red-run,
-	// review-rubric and work-folder.
+	// review-rubric and work-folder, and the sections lead, member, developer
+	// and adversarial-reviewer of brief-report.
 	// The project layer changes with the improve step, so its count is not fixed.
-	const wantCore = 11
+	const wantCore = 15
 	if scan.checked[libCore] != wantCore || scan.checked[libProject] == 0 {
 		t.Errorf("checked %d core and %d project fragments, want %d and at least 1",
 			scan.checked[libCore], scan.checked[libProject], wantCore)

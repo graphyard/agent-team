@@ -435,13 +435,14 @@ func TestRubricRedRun(t *testing.T) {
 // templatePath finds the names in {{team.task_templates_dir}}/<name>.md.
 var templatePath = regexp.MustCompile(`\{\{team\.task_templates_dir\}\}/([a-z-]+)\.md`)
 
-// TestPromptTemplateNamesExist checks C23: each template that a core persona
-// or fragment names is a core template, and the core text names each template.
+// TestPromptTemplateNamesExist checks C23: each template that a core persona,
+// fragment or protocol names is a core template, and the core text names each
+// template.
 func TestPromptTemplateNamesExist(t *testing.T) {
 	t.Parallel()
 	seen := map[string]bool{}
 	files := 0
-	for _, glob := range []string{"personas/*.yaml", "fragments/*.md"} {
+	for _, glob := range []string{"personas/*.yaml", "fragments/*.md", "protocols/*.md"} {
 		paths, err := fs.Glob(corelib.FS, glob)
 		if err != nil {
 			t.Fatal(err)
@@ -460,13 +461,13 @@ func TestPromptTemplateNamesExist(t *testing.T) {
 			}
 		}
 	}
-	const wantFiles = 17
+	const wantFiles = 18
 	if files != wantFiles {
 		t.Errorf("read %d files, want %d", files, wantFiles)
 	}
 	for _, name := range templateNames() {
 		if !seen[name] {
-			t.Errorf("no core persona or fragment names the template %s", name)
+			t.Errorf("no core persona, fragment or protocol names the template %s", name)
 		}
 	}
 }

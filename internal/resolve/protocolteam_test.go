@@ -328,7 +328,9 @@ func entryCases() []entryCase {
 		},
 		{
 			name: "folder-cannot-be-searched", make: without("protocols", 0o400),
-			want: atDev + "project:protocols/x.md: not found", skipRoot: true,
+			// The first protocol that the developer includes is the core one.
+			want:     "member developer: core:fragments/work-folder.md: project:protocols/brief-report.md: not found",
+			skipRoot: true,
 		},
 		{
 			name: "folder-cannot-be-read", make: without("protocols", 0),
@@ -571,19 +573,23 @@ func TestMemberRoles(t *testing.T) {
 	replace := func(prompt string) string {
 		return "members:\n  developer:\n    with: {" + prompt + "}\n"
 	}
+	// The developer also takes two roles of the core protocol: developer in its
+	// persona, and member in the work folder text of the base persona.
+	const member1 = "brief-report#member"
+	both := []string{"brief-report#developer", member1, roleXDev, roleXLead}
 	cases := []struct {
 		name, session string
 		want          []string
 	}{
-		{"sorted-without-repeats", "", []string{roleXDev, roleXLead}},
+		{"sorted-without-repeats", "", both},
 		{"replaced-prompt", replace("prompt_mode: replace, prompt: bare"), nil},
 		{"null-prompt", replace("prompt: null"), nil},
 		{
 			"replaced-with-a-role", replace("prompt_mode: replace, prompt: " + includeText(coreX+mLead)),
 			[]string{roleXLead},
 		},
-		{"appended", replace("prompt: more"), []string{roleXDev, roleXLead}},
-		{"empty-prompt", replace(`prompt: ""`), []string{roleXDev, roleXLead}},
+		{"appended", replace("prompt: more"), both},
+		{"empty-prompt", replace(`prompt: ""`), both},
 	}
 	compared := testutil.CountCases(t, 6)
 	for _, tc := range cases {
@@ -598,7 +604,7 @@ func TestMemberRoles(t *testing.T) {
 			if !slices.Equal(dev.ProtocolRoles, tc.want) || (dev.ProtocolRoles == nil) != (tc.want == nil) {
 				t.Fatalf("roles %q, want %q", dev.ProtocolRoles, tc.want)
 			}
-			if got := member(t, tm, mReview).ProtocolRoles; got != nil {
+			if got := member(t, tm, mReview).ProtocolRoles; !slices.Equal(got, []string{member1}) {
 				t.Fatalf("roles of the reviewer %q", got)
 			}
 			// A dropped include still lists its file.
@@ -666,7 +672,8 @@ func TestRoleNeeds(t *testing.T) {
 		{"unmet", inc{mDev: {devInc}}, "", need(mDev, "x", mDev, mLead)},
 		{"met", inc{mDev: {devInc}, mLead: {leadInc}}, "", ""},
 		{"met-by-itself", inc{mDev: {leadInc, devInc}}, "", ""},
-		{"removed-member", inc{mDev: {devInc}, mLead: {leadInc}}, noHub, need(mDev, "x", mDev, mLead)},
+		// The developer also takes a core role, whose protocol comes first.
+		{"removed-member", inc{mDev: {devInc}, mLead: {leadInc}}, noHub, need(mDev, "brief-report", mDev, mLead)},
 		{"two-on-one-role", inc{mDev: {devInc}, mReview: {devInc}, mLead: {leadInc}}, "", ""},
 		{"another-name", inc{mDev: {devInc}, mReview: {leadInc}}, "", ""},
 		{"other-protocol-lead", inc{mDev: {devInc}, mReview: {zLead}}, "", need(mDev, "x", mDev, mLead)},
@@ -687,7 +694,7 @@ func TestRoleNeeds(t *testing.T) {
 		{
 			"one-member",
 			inc{mDev: {devInc}},
-			"messages: null\nmembers:\n  lead: null\n  reviewer: null\n", need(mDev, "x", mDev, mLead),
+			"messages: null\nmembers:\n  lead: null\n  reviewer: null\n", need(mDev, "brief-report", mDev, mLead),
 		},
 		{
 			"session-adds-the-role",

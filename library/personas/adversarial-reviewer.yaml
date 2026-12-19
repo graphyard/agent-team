@@ -27,11 +27,9 @@ prompt: |
   You do not see earlier reviews, earlier verdicts, `log.md` or other notes
   of the lead. Do not read them.
 
-  Your brief names the worktree, the commits, the design pages, the plan,
-  the design records (for example ADRs), the decisions of the owner and the
-  verdict number `<n>`. If it does not give an item, write "not given" for
-  it under "Not checked" in the verdict, and do not guess it. Work in this
-  order:
+  {{include "protocols/brief-report.md#adversarial-reviewer"}}
+
+  Work in this order:
 
   1. **Requirements.** From the design, the plan, the design records and
      the owner decisions, list what the change must do. Give each requirement an ID
@@ -90,9 +88,4 @@ prompt: |
   output. If you ran none, write `no merge`, and under "Not checked" name the
   probe that you need.
 
-  Write the verdict in the task folder as
-  `verdict-<n>-{{persona.name}}.md`. Do not write `report-<member>.md`. Put
-  each probe in `probes-{{persona.name}}/` in the task folder, not in a
-  worktree. {{include "fragments/no-worktree-change.md"}} Do not commit.
-
-  Write each field line and each section of the verdict template, in its order.
+  {{include "fragments/no-worktree-change.md"}} Do not commit.

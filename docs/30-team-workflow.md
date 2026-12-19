@@ -244,8 +244,10 @@ Each task has a folder in the work root:
   same folder name get a suffix `-2`, `-3` in the order the lead adds them.
 - Each member works only in the task folder and in the worktrees that its
   brief names.
-- The core lead (`library/personas/lead.yaml`, steps 1 and 2) and the work
-  folder fragment (`library/fragments/work-folder.md`) are the one home of
+- The core protocol `brief-report` (`library/protocols/brief-report.md`,
+  [configuration generator design, section
+  7.9](20-config-generator.md#79-protocols)) and step 1 of the core lead
+  (`library/personas/lead.yaml`) are the one home of
   the rules for the files of a later round of a brief (the line
   `brief-<member>-fix-<n>.md` of the tree), the reading order of a member,
   the start tip of a hand-off and the check for a task folder with the same
@@ -327,7 +329,7 @@ line or the next heading line, whichever comes first, so the body of a file afte
 its header is not part of the last field. A line of a value that starts with a
 capital word and a colon, such as `NOTE:`, is a field line, and `task check`
 reports it as an unknown field. An author puts quoted output in a fenced block
-(the member rule of `fragments/work-folder.md`, section 6), and the messages of
+(the role `member` of the core protocol `brief-report`, section 6), and the messages of
 the problems that quoted output causes say so. Text in angle brackets, such as
 `<the goal>`, is a placeholder.
 
@@ -501,7 +503,8 @@ The core has no other round protocol ([section 7](#7-personas) says which part
 stays in the project). ADR 0012 asks each review round to name its tip and scope,
 and each round has its own `COMMIT` and scope fields for that. The rule that a
 member writes each round as a new section and does not change an earlier round
-has one home, `fragments/work-folder.md`, which each member reads (R3-1).
+has one home, the role `member` of the core protocol `brief-report`, which
+each member reads (R3-1).
 
 The `report` template has a section `## Rulings` for the rulings of the member
 (R9): each ruling gives what, why and the cost if it is wrong. The lead copies
@@ -667,7 +670,8 @@ core and the project layer is in the
 `base` includes two new fragments, after the operating rules. Both are
 provider-neutral.
 
-`fragments/work-folder.md` tells each member:
+`fragments/work-folder.md`, with the role `member` of the core protocol
+`brief-report` that it includes, tells each member:
 
 - where the work root is (`{{team.work_dir}}`) and the layout of a task
   folder;
@@ -678,7 +682,7 @@ provider-neutral.
   (`{{team.task_templates_dir}}`, section 5.1);
 - to write each new round of its output file as a new level-2 section that
   starts with its own field lines, and not to change an earlier round (T-25,
-  section 5.1; R3-1: this is the one home of the rule, read by each member);
+  section 5.1; R3-1: the protocol is the one home of the rule);
 - that rules 2 and 9 of the operating rules mean this task folder when they
   say "the task folder";
 - that no member writes a `CLAUDE.md` or `CLAUDE.local.md` in the work
@@ -1082,7 +1086,8 @@ user says so.
   2026-12-15). The tip and the scope of a review are the rule of the Review
   section of `fragments/git-workflow.md`. The round sections of an output file,
   and that an earlier round stays as written, are core text since the templates:
-  the one home is `fragments/work-folder.md` (section 6), which each member reads,
+  the one home is the role `member` of the core protocol `brief-report`
+  (section 6), which each member reads,
   so the `reviewer` prompt does not state it again
   ([section 5.1](#51-the-task-file-templates), T-25; ADR 0037 amends the ruling D15
   of [ADR 0018](90-decisions/0018-review-rules-in-core.md)). The rest of the round

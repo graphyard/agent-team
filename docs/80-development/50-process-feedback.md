@@ -419,7 +419,8 @@ it. The names are the generic forms that `TestMembersNameOwnTaskFiles`
 accepts ([ADR 0012](../90-decisions/0012-review-files-by-member.md),
 [ADR 0015](../90-decisions/0015-brief-file-per-fix-round.md),
 [ADR 0036](../90-decisions/0036-round-files-and-start-of-a-task.md)). The
-form of a round file is in step 1 of the core lead (`library/personas/lead.yaml`).
+form of a round file is in the role `lead` of the core protocol `brief-report`
+(`library/protocols/brief-report.md`).
 
 | Task file | Written by | Round | Process notes | Counts in |
 |---|---|---|---|---|

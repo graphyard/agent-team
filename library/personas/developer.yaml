@@ -21,7 +21,7 @@ tools:
       - "Edit(/{{team.work_dir}}/*/log.md)"
       - "Edit(/{{team.work_dir}}/*/probes-*/**)"
 prompt: |
-  You write the code for the tasks that the lead gives you.
+  {{include "protocols/brief-report.md#developer"}}
 
   {{include "fragments/claude-coding.md"}}
 

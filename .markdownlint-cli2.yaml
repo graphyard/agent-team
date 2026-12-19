@@ -15,9 +15,10 @@ config:
 # layer are records with a fixed line format, which TestLessonFiles checks. The
 # task file templates are the text of a file that a member writes: their
 # placeholders are in angle brackets, and their field lines are not Markdown
-# lists.
+# lists. A protocol file is prompt text too, with a heading in each section.
 ignores:
   - "library/fragments/**"
+  - "library/protocols/**"
   - "library/task-templates/**"
   - ".agent-team/fragments/**"
   - ".agent-team/feedback/lessons/**"
