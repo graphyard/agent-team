@@ -548,11 +548,23 @@ test first") and `:104` (a failing test before each fix) already ask what the
 stricter rule asks, so they stay. `.claude/rules/go-code.md:134` is about
 golden files that a test must not regenerate to pass, so it stays.
 `docs/40-orchestrator.md:569` is a sentence about the fix flow of the
-orchestrator design, and it stays.
+orchestrator design, and it stays. Line 45 of ADR 0007 is the reason of an
+earlier decision, and the text of an accepted ADR stays. The lesson `I-96` and
+`internal/resolve/denyrules_test.go:33` are about other things.
 
-On the protocols branch, `library/fragments/red-run.md`, `claude-coding.md` and
-`review-rubric.md` are the same as on this branch (`diff` of `git show` of
+The same searches ran on a copy of the protocols branch at `06335da`. They find
+the same rule files, and no new place outside the test files of
+`internal/resolve` and the design pages that the branch moved. The backlog row
+of this task is at line 97 there, and item 9 of the orchestrator design at
+line 712. On that branch, `library/fragments/red-run.md`, `claude-coding.md`
+and `review-rubric.md` are the same as on this branch (`diff` of `git show` of
 each). `definition-of-done.md` differs only in check 2.
+
+The rebase of this branch onto the protocols branch conflicts in
+`docs/20-config-generator.md`, `docs/80-development/README.md` and
+`docs/90-decisions/README.md`
+(`git merge-tree --write-tree --name-only task/2026-12-19-protocols HEAD`). The
+code round keeps both sides of each.
 
 ### 7.2 Places that change in the code round, on the protocols branch
 
