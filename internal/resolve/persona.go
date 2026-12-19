@@ -95,6 +95,9 @@ type persona struct {
 	sources []Source
 	// fragments holds the fragments that the prompts of the layers include.
 	fragments []Source
+	// roles holds the roles of the sections in the prompt, as
+	// "<protocol>#<role>".
+	roles []string
 }
 
 // frame is one persona on the extends stack.
@@ -135,15 +138,14 @@ func (r *resolver) persona(ref library.Ref, written string, stack []frame) (*per
 			return nil, perr
 		}
 		p.doc, p.sources, p.fragments = pp.doc, slices.Clone(pp.sources), slices.Clone(pp.fragments)
+		p.roles = slices.Clone(pp.roles)
 	}
 	for _, l := range append([]*layerFile{f}, r.patches[key]...) {
-		var frags []Source
-		p.doc, frags, err = r.apply(p.doc, l.doc, l)
+		err = r.apply(p, l.doc, l)
 		if err != nil {
 			return nil, err
 		}
 		p.sources = append(p.sources, l.src)
-		p.fragments = append(p.fragments, frags...)
 	}
 	r.personas[key] = p
 	return p, nil
@@ -156,7 +158,8 @@ func (r *resolver) persona(ref library.Ref, written string, stack []frame) (*per
 // keys extends, patches and prompt_mode. It returns the fragments that the
 // prompt includes. A change of a tool list that cannot apply returns a
 // [*ListChangeError].
-func (r *resolver) apply(lower, doc map[string]any, f *layerFile) (map[string]any, []Source, error) {
+func (r *resolver) apply(p *persona, doc map[string]any, f *layerFile) error {
+	lower := p.doc
 	layer := maps.Clone(doc)
 	delete(layer, "extends")
 	delete(layer, "patches")
@@ -164,20 +167,27 @@ func (r *resolver) apply(lower, doc map[string]any, f *layerFile) (map[string]an
 	if doc["prompt_mode"] == "replace" {
 		lower = maps.Clone(lower)
 		delete(lower, keyPrompt)
+		p.roles = nil
+	}
+	if prompt, ok := doc[keyPrompt]; ok && prompt == nil {
+		p.roles = nil
 	}
 	err := changeToolLists(lower, layer, f.display)
 	if err != nil {
-		return nil, nil, err
+		return err
 	}
-	var frags []Source
 	if text, ok := doc[keyPrompt].(string); ok {
-		body, srcs, err := r.expand(text, filepath.Dir(f.abs), f.lib, []string{f.abs})
+		seen := includers{}
+		body, srcs, err := r.expand(seen, text, filepath.Dir(f.abs), f.lib, []string{f.abs})
 		if err != nil {
-			return nil, nil, err
+			return err
 		}
-		layer[keyPrompt], frags = joinPrompts(asString(lower[keyPrompt]), body), srcs
+		layer[keyPrompt] = joinPrompts(asString(lower[keyPrompt]), body)
+		p.fragments = append(p.fragments, srcs...)
+		p.roles = append(p.roles, seen.roles()...)
 	}
-	return merge.Merge(lower, layer), frags, nil
+	p.doc = merge.Merge(lower, layer)
+	return nil
 }
 
 // joinPrompts puts upper after lower with one empty line between them. Each

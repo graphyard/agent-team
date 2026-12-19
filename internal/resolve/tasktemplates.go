@@ -174,20 +174,15 @@ func TaskTemplates(env *Env) ([]TaskTemplate, error) {
 
 // libraryTaskTemplates reads the task-templates folder of lib.
 func libraryTaskTemplates(libs *library.Set, lib *library.Library) ([]TaskTemplate, error) {
-	entries, err := os.ReadDir(filepath.Join(lib.Root, TaskTemplateFolder))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
+	names, err := namedFiles(lib, TaskTemplateFolder, templateExt, func(file string) error {
+		return &TaskTemplateNameError{File: file}
+	})
 	if err != nil {
-		return nil, fmt.Errorf("library %s: %w", lib.Name, err)
+		return nil, err
 	}
 	var out []TaskTemplate
-	for _, e := range entries {
-		rel := path.Join(TaskTemplateFolder, e.Name())
-		name, ok := strings.CutSuffix(e.Name(), templateExt)
-		if !ok || e.IsDir() || !kebabName.MatchString(name) {
-			return nil, &TaskTemplateNameError{File: lib.Name + ":" + rel}
-		}
+	for _, name := range names {
+		rel := path.Join(TaskTemplateFolder, name+templateExt)
 		abs, _, err := libs.File(library.Ref{Lib: lib.Name, Path: rel}, templateExt)
 		if err != nil {
 			return nil, fmt.Errorf("task template %s:%s: %w", lib.Name, rel, err)
@@ -260,4 +255,27 @@ func misplacedField(want, got []string) (string, TaskTemplateFieldsKind) {
 		pos += i + 1
 	}
 	return "", ""
+}
+
+// namedFiles returns the names, without ext, of the files of folder of lib, in
+// file name order. Each entry of the folder is a file <name><ext> whose name
+// matches kebabName. The first other entry is the error refuse, which gets
+// "<library>:<path>". A missing folder has no files.
+func namedFiles(lib *library.Library, folder, ext string, refuse func(file string) error) ([]string, error) {
+	entries, err := os.ReadDir(filepath.Join(lib.Root, folder))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("library %s: %w", lib.Name, err)
+	}
+	var names []string
+	for _, e := range entries {
+		name, ok := strings.CutSuffix(e.Name(), ext)
+		if !ok || e.IsDir() || !kebabName.MatchString(name) {
+			return nil, refuse(library.Ref{Lib: lib.Name, Path: path.Join(folder, e.Name())}.String())
+		}
+		names = append(names, name)
+	}
+	return names, nil
 }

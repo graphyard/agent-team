@@ -125,15 +125,30 @@ type includeKey struct{ path, role string }
 type includers map[includeKey]firstInclude
 
 // firstInclude holds the display names of a fragment, as its first include
-// names it, and of the file that has that include.
-type firstInclude struct{ fragment, file string }
+// names it, and of the file that has that include, and the protocol of a
+// section.
+type firstInclude struct{ fragment, file, protocol string }
+
+// roles returns the roles of the included sections, as "<protocol>#<role>",
+// in no order.
+func (s includers) roles() []string {
+	var roles []string
+	for key, first := range s {
+		if first.protocol != "" {
+			roles = append(roles, sectionName(first.protocol, key.role))
+		}
+	}
+	return roles
+}
 
 // expand replaces each {{include "path"}} in text with the content of the
 // fragment, and each {{include "path#role"}} of a protocol with the text of
 // the section of the role, expanded in turn, without its trailing newlines
 // ("\n" and "\r"). An include whose path and role do not name such a text is
 // an [*IncludeRoleError], and a protocol file with a defect is an error of
-// [parseProtocol].
+// [parseProtocol]. The files of the protocol of a section merge at its first
+// include. seen holds the fragments and sections that were included before,
+// and takes each new one.
 // dir is the folder of the file that holds text and lib is the library of
 // that file; a nil lib marks a file outside the libraries. chain holds the
 // absolute paths of the files that are being expanded, the file that holds
@@ -145,11 +160,7 @@ type firstInclude struct{ fragment, file string }
 // include of a fragment, also through other fragments or a symbolic link, is
 // an [*IncludeRepeatError]. Text that starts like an include and is not one
 // is an [*IncludeSyntaxError]. These three errors name their files.
-func (r *resolver) expand(text, dir string, lib *library.Library, chain []string) (string, []Source, error) {
-	return r.expandIn(includers{}, text, dir, lib, chain)
-}
-
-func (r *resolver) expandIn(
+func (r *resolver) expand(
 	seen includers, text, dir string, lib *library.Library, chain []string,
 ) (string, []Source, error) {
 	var (
@@ -190,7 +201,7 @@ func (r *resolver) expandIn(
 			}
 			return "", nil, e
 		}
-		seen[ik] = firstInclude{fragment: name, file: self}
+		seen[ik] = firstInclude{fragment: name, file: self, protocol: target.protocol}
 		body, sub, err := r.fragment(seen, target, chain, self)
 		if err != nil {
 			return "", nil, err
@@ -204,7 +215,8 @@ func (r *resolver) expandIn(
 }
 
 // sectionName returns the name of an included text in error messages: file, or
-// "<file>#<role>" for the section of a role.
+// "<file>#<role>" for the section of a role. With the name of a protocol as
+// file, it gives the form of a role of a member.
 func sectionName(file, role string) string {
 	if role == "" {
 		return file
@@ -217,26 +229,29 @@ func sectionName(file, role string) string {
 // returns the text without its trailing newlines, and the file and the files
 // that it includes. self is the display name of the file that has the include.
 func (r *resolver) fragment(seen includers, t includeTarget, chain []string, self string) (string, []Source, error) {
+	content, srcs, err := r.included(t, self)
+	if err != nil {
+		return "", nil, err
+	}
+	body, sub, err := r.expand(seen, content, filepath.Dir(t.abs), t.lib, append(slices.Clip(chain), t.abs))
+	if err != nil {
+		return "", nil, err
+	}
+	return strings.TrimRight(body, "\r\n"), append(srcs, sub...), nil
+}
+
+// included returns the text of the target t and its sources: the whole file,
+// or the section of a role of a protocol. self is the display name of the file
+// that has the include.
+func (r *resolver) included(t includeTarget, self string) (string, []Source, error) {
+	if t.protocol != "" {
+		return r.section(t, self)
+	}
 	content, src, err := r.readSource(t.abs)
 	if err != nil {
 		return "", nil, fmt.Errorf(errWrap, self, err)
 	}
-	if t.protocol != "" {
-		texts, perr := parseProtocol(content, r.displayName(t.abs))
-		if perr != nil {
-			return "", nil, perr
-		}
-		text, ok := texts[t.role]
-		if !ok {
-			return "", nil, &IncludeRoleError{Kind: IncludeRoleNoSection, File: self, Path: t.path, Role: t.role}
-		}
-		content = text
-	}
-	body, sub, err := r.expandIn(seen, content, filepath.Dir(t.abs), t.lib, append(slices.Clip(chain), t.abs))
-	if err != nil {
-		return "", nil, err
-	}
-	return strings.TrimRight(body, "\r\n"), append([]Source{src}, sub...), nil
+	return content, []Source{src}, nil
 }
 
 // indexResolved returns the index of the first path of chain that is the same

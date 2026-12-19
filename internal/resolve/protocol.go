@@ -259,9 +259,18 @@ func includeTargetOf(abs string, lib *library.Library, spec, self string) (inclu
 	return t, nil
 }
 
+// protocolFile is a parsed protocol file.
+type protocolFile struct {
+	name   string // display name
+	src    Source
+	roles  map[string][]string // the needs of each role that the header declares
+	limits map[string]int
+	texts  map[string]string // the text of each role section
+}
+
 // parseProtocol checks the protocol file data, called name in errors, and
-// returns the text of each role section.
-func parseProtocol(data, name string) (map[string]string, error) {
+// returns its header and its role sections.
+func parseProtocol(data, name string) (*protocolFile, error) {
 	lines := taskfile.Lines([]byte(data))
 	isRule := func(l string) bool { return strings.TrimRight(l, " \t") == "---" }
 	if !isRule(lines[0]) {
@@ -271,17 +280,21 @@ func parseProtocol(data, name string) (map[string]string, error) {
 	if end == 0 {
 		return nil, &ProtocolError{Kind: ProtocolOpenHeader, File: name, Line: 1}
 	}
-	roles, err := parseHeader(strings.Join(lines[:end], newline)+newline, name)
+	f, err := parseHeader(strings.Join(lines[:end], newline)+newline, name)
 	if err != nil {
 		return nil, err
 	}
-	return sections(lines, end+1, roles, name)
+	f.texts, err = sections(lines, end+1, f.roles, name)
+	if err != nil {
+		return nil, err
+	}
+	return f, nil
 }
 
-// parseHeader checks the YAML header of the protocol file name and returns its
-// roles. header starts with the opening "---" line, so the line numbers of a
+// parseHeader checks the YAML header of the protocol file name and returns a
+// file with its roles and limits. header starts with the opening "---" line, so the line numbers of a
 // YAML error are those of the file.
-func parseHeader(header, name string) (map[string]any, error) {
+func parseHeader(header, name string) (*protocolFile, error) {
 	dec := yaml.NewDecoder(strings.NewReader(header))
 	var doc, more any
 	err := dec.Decode(&doc)
@@ -299,41 +312,46 @@ func parseHeader(header, name string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	f := &protocolFile{roles: map[string][]string{}, limits: map[string]int{}}
 	roles := asMap(asMap(doc)["roles"])
 	for _, role := range slices.Sorted(maps.Keys(roles)) {
-		if slices.Contains(stringList(asMap(roles[role])["needs"]), role) {
+		f.roles[role] = stringList(asMap(roles[role])["needs"])
+		if slices.Contains(f.roles[role], role) {
 			return nil, &ProtocolError{Kind: ProtocolSelfNeed, File: name, Role: role}
 		}
 	}
 	limits := asMap(asMap(doc)["limits"])
 	for _, limit := range slices.Sorted(maps.Keys(limits)) {
-		if tooLarge(limits[limit]) {
+		n, ok := limitValue(limits[limit])
+		if !ok {
 			return nil, &ProtocolError{Kind: ProtocolLimitTooLarge, File: name, Limit: limit}
 		}
+		f.limits[limit] = n
 	}
-	return roles, nil
+	return f, nil
 }
 
-// tooLarge reports whether the YAML number v, which the schema took as a whole
-// number, is more than maxLimit. The YAML library gives a large number as a
-// uint64 or a float64.
-func tooLarge(v any) bool {
+// limitValue returns the YAML number v, which the schema took as a whole
+// number from 1, and whether it is at most maxLimit. The YAML library gives a
+// number with a zero fraction as a float64, and a large number as a uint64 or
+// a float64.
+func limitValue(v any) (int, bool) {
 	switch n := v.(type) {
 	case int:
-		return n > maxLimit
+		return n, n <= maxLimit
 	case uint64:
-		return n > maxLimit
+		return int(min(n, maxLimit)), n <= maxLimit
 	case float64:
-		return n > maxLimit
+		return int(min(n, maxLimit)), n <= maxLimit
 	default:
-		return false
+		return 0, false
 	}
 }
 
 // sections returns the text of each role section of the lines of the protocol
 // file name, whose body starts at index start and whose header declares roles.
 // The first problem in line order is a [*ProtocolError].
-func sections(lines []string, start int, roles map[string]any, name string) (map[string]string, error) {
+func sections(lines []string, start int, roles map[string][]string, name string) (map[string]string, error) {
 	var twos []taskfile.Heading
 	title := -1 // the index of the title line
 	// The header is left out, so that a header comment is no heading.

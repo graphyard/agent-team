@@ -217,12 +217,17 @@ func newFixture(t *testing.T, files map[string]string) fixture {
 	p := &project.Project{Root: root, Dir: dir, Libraries: []project.LibSpec{{Name: libExt}}}
 	env := resolve.NewEnv(p, &project.Lock{}, set)
 	env.DataDir = tempDataDir(t)
-	// The folders of the core sources; resolution does not read them.
-	env.Sources = map[string]string{ //nolint:gosec // G101: source names and paths, not credentials
+	env.Sources = testSources()
+	return fixture{env: env, root: root, dir: dir}
+}
+
+// testSources are the folders of the core sources; resolution does not read
+// them.
+func testSources() map[string]string {
+	return map[string]string{ //nolint:gosec // G101: source names and paths, not credentials
 		"plain-english": "/cache/sources/plain-english", "tokeneconomizer": "/cache/sources/tokeneconomizer",
 		"codegraph": "/cache/releases/codegraph",
 	}
-	return fixture{env: env, root: root, dir: dir}
 }
 
 // includeText returns a YAML flow scalar for a prompt that includes path.

@@ -16,7 +16,7 @@ func ReadRef(s, defaultLib, dir string) (library.Ref, error) {
 func Expand(
 	e *Env, sessionFile, text, dir string, lib *library.Library, chain []string,
 ) (string, []Source, error) {
-	return newResolver(e, sessionFile).expand(text, dir, lib, chain)
+	return newResolver(e, sessionFile).expand(includers{}, text, dir, lib, chain)
 }
 
 // RenderVars runs the variable renderer of a member over v with the

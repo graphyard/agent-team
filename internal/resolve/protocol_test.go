@@ -212,28 +212,57 @@ func TestProtocolFileValid(t *testing.T) {
 	t.Parallel()
 
 	noSection := "lib:personas/p.yaml: include of protocols/x.md#lead: the file has no section for role lead"
+	// A core file gives the sections that a case declares without one.
+	dev := protocolFile("roles: {dev: {}}", "## dev\nV\n")
+	named := protocolFile(leadOnly, "## lead\n{{limit.a}}\n")
 	cases := []struct {
-		name, content, want, wantErr string
+		name, content, core, spec, want, wantErr string
 	}{
-		{"section", protocolFile(leadOnly, "# T\n\n## lead\n\n  A\n\nB\n\n\n"), "  A\n\nB", ""},
-		{"no-title", protocolFile(leadOnly, "\n## lead\nA"), "A", ""},
-		{"blanks-at-the-end", protocolFile(leadOnly, "## lead\n \t\nA\n  \n\t\n"), "A", ""},
-		{"bom-crlf", "\ufeff---\r\nroles: {lead: {}}\r\n---  \r\n## lead\r\nA\r\nB\r\n", "A\nB", ""},
-		{"header-comment", protocolFile("## dev\nroles: {lead: {}}", "## lead\nA"), "A", ""},
-		{"fenced-heading", protocolFile(leadOnly, "## lead\n```\n## dev\n```\n"), "```\n## dev\n```", ""},
-		{"rule-and-subheading", protocolFile(leadOnly, "## lead\n---\n### a\n# b\n"), "---\n### a\n# b", ""},
-		{"declared-without-section", protocolFile("roles: {lead: {}, dev: {}}", "## lead\nA\n"), "A", ""},
-		{"limits-only", protocolFile("limits: {a: 999999999}", ""), "", noSection},
-		{"no-section", protocolFile(leadOnly, "# T\n"), "", noSection},
-		{"whole-fraction", protocolFile("roles: {lead: {}}\nlimits: {a: 3.0}", "## lead\nA"), "A", ""},
+		{name: "section", content: protocolFile(leadOnly, "# T\n\n## lead\n\n  A\n\nB\n\n\n"), want: "  A\n\nB"},
+		{name: "no-title", content: protocolFile(leadOnly, "\n## lead\nA"), want: "A"},
+		{name: "blanks-at-the-end", content: protocolFile(leadOnly, "## lead\n \t\nA\n  \n\t\n"), want: "A"},
+		{name: "bom-crlf", content: "\ufeff---\r\nroles: {lead: {}}\r\n---  \r\n## lead\r\nA\r\nB\r\n", want: "A\nB"},
+		{name: "header-comment", content: protocolFile("## dev\nroles: {lead: {}}", "## lead\nA"), want: "A"},
+		{
+			name: "fenced-heading", content: protocolFile(leadOnly, "## lead\n```\n## dev\n```\n"),
+			want: "```\n## dev\n```",
+		},
+		{
+			name: "rule-and-subheading", content: protocolFile(leadOnly, "## lead\n---\n### a\n# b\n"),
+			want: "---\n### a\n# b",
+		},
+		{
+			name: "declared-without-section", content: protocolFile("roles: {lead: {}, dev: {}}", "## lead\nA\n"),
+			core: dev, want: "A",
+		},
+		{
+			name: "limits-only", content: protocolFile("limits: {a: 999999999}", ""), core: named,
+			spec: "core:" + protoPath, want: "999999999",
+		},
+		{
+			name: "lacks-the-section", content: protocolFile(leadOnly, "# T\n"),
+			core: protocolFile(leadOnly, "## lead\nL\n"), wantErr: noSection,
+		},
+		{
+			name: "whole-fraction", want: "3",
+			content: protocolFile("roles: {lead: {}}\nlimits: {a: 3.0}", "## lead\n{{limit.a}}"),
+		},
 	}
 	compared := testutil.CountCases(t, 11)
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			compared()
-			e := newIncludeEnv(t, map[string]string{protoPath: tc.content}, nil)
-			got, _, err := e.expand(includeOf(protoPath + "#lead"))
+			core := map[string]string{}
+			if tc.core != "" {
+				core[protoPath] = tc.core
+			}
+			e := newIncludeEnv(t, map[string]string{protoPath: tc.content}, core)
+			spec := tc.spec
+			if spec == "" {
+				spec = protoPath
+			}
+			got, _, err := e.expand(includeOf(spec + "#lead"))
 			if tc.wantErr != "" {
 				checkErr(t, err, tc.wantErr)
 				return
@@ -257,7 +286,7 @@ func includeRoleEnv(t *testing.T) includeEnv {
 		"protocols/x.txt":    two,
 		"protocols/bad.md":   "no header\n",
 		"protocols/own.md":   protocolFile(leadOnly, "## lead\n"+includeOf("./own.md#lead")),
-		"personas/p.yaml":    "{}",
+		patchFile:            "{}",
 		"personas/x.md":      two,
 		fragA:                "A",
 		fragX:                "X",
@@ -487,15 +516,28 @@ func TestProtocolErrors(t *testing.T) {
 			t.Errorf("token of no kind = %q", got)
 		}
 	}
+	merge := []string{"no-section", "unknown-need", "unset-limit", "unused-limit"}
+	for i, want := range merge {
+		if got := resolve.ProtocolMergeErrorKind(i + 1).String(); got != want {
+			t.Errorf("ProtocolMergeErrorKind(%d) = %q, want %q", i+1, got, want)
+		}
+	}
 	var (
 		perr *resolve.ProtocolError
 		rerr *resolve.IncludeRoleError
+		merr *resolve.ProtocolMergeError
+		nerr *resolve.ProtocolNameError
+		need *resolve.RoleNeedError
 	)
 	for _, tc := range []struct{ got, want string }{
 		{perr.Error(), resolve.ErrProtocol.Error()},
 		{(&resolve.ProtocolError{}).Error(), resolve.ErrProtocol.Error()},
 		{rerr.Error(), resolve.ErrIncludeRole.Error()},
 		{(&resolve.IncludeRoleError{}).Error(), resolve.ErrIncludeRole.Error()},
+		{merr.Error(), resolve.ErrProtocolMerge.Error()},
+		{(&resolve.ProtocolMergeError{}).Error(), resolve.ErrProtocolMerge.Error()},
+		{nerr.Error(), resolve.ErrProtocolName.Error()},
+		{need.Error(), resolve.ErrRoleNeed.Error()},
 	} {
 		if tc.got != tc.want {
 			t.Errorf("got %q, want %q", tc.got, tc.want)
