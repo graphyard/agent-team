@@ -338,8 +338,7 @@ Do these steps for each task:
    member, as "Briefs and reports" says.
 2. Check each brief and hand it to its member, as "Briefs and reports" says.
 3. Check the output files of the members, as "Briefs and reports" and "Review
-   round" say. Follow the rule of the `VERDICT` of a verdict, after
-   `agent-team task check` passes on it:
+   round" say. These are the rules for the `VERDICT` of a verdict:
 
    - `merge` (verdict): Rewrite `status.md`; go on to step 4. The lead still
      lands only when the user asks.
@@ -417,8 +416,8 @@ file of the brief. Then follow the rule of the `VERDICT` of the file, after
 If a review, `review-<member>.md`, has an open P0 or P1 finding, write a new
 round file (see "Briefs and reports"). Do this until no review has an open P0
 or P1 finding, or the limit on the review rounds stops it. A defect that a
-review gives no rank counts as P1. After `agent-team task check` passes
-on a review, follow the rule of its `VERDICT`:
+review gives no rank counts as P1. These are the rules for the other values of
+the `VERDICT` of a review:
 
 - `approve` (review): Rewrite `status.md`; go on to the landing check.
 - `approve-with-nits` (review): As `approve`, and give each P2 finding to the
