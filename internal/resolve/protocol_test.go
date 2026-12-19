@@ -86,6 +86,7 @@ func headerCases() []protocolCase {
 			file("yaml: the header has more than one document"),
 		},
 		{"bool-key", protocolFile("roles: {true: {}}", ""), file("encode document: ")},
+		{"null-key", protocolFile("roles: {null: {}}", ""), file("encode document: ")},
 		{"infinite", protocolFile("limits: {a: .inf}", ""), file("encode document: json: unsupported value: +Inf")},
 		{"self-need", protocolFile("roles: {lead: {needs: [lead]}}", ""), wantProtocolError{
 			msg: protoName + ": role lead needs itself", kind: resolve.ProtocolSelfNeed,
@@ -116,6 +117,7 @@ func schemaCases() []protocolCase {
 		{"roles-null", "roles:", "/roles: got null, want object"},
 		{"roles-empty", "roles: {}", "/roles: minProperties: got 0, want 1"},
 		{"roles-list", "roles: [lead]", "/roles: got array, want object"},
+		{"role-number", "roles: {1: {}}", "/roles: additional properties '1' not allowed"},
 		{"role-null", "roles: {lead: }", "/roles/lead: got null, want object"},
 		{"role-unknown-key", "roles: {lead: {want: 1}}", "/roles/lead: additional properties 'want' not allowed"},
 		{"needs-empty", "roles: {lead: {needs: []}}", "/roles/lead/needs: minItems: got 0, want 1"},
@@ -196,7 +198,7 @@ func TestProtocolFile(t *testing.T) {
 	t.Parallel()
 
 	cases := append(headerCases(), sectionCases()...)
-	compared := testutil.CountCases(t, 51)
+	compared := testutil.CountCases(t, 53)
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -379,7 +381,8 @@ func TestIncludeRole(t *testing.T) {
 }
 
 // checkIncludeRole fails t unless err has the message want, and is a
-// *resolve.IncludeRoleError of kind when kind is not 0.
+// *resolve.IncludeRoleError of kind when kind is not 0, whose Spec is the path
+// that the message names, without the role.
 func checkIncludeRole(t *testing.T, err error, want string, kind resolve.IncludeRoleKind) {
 	t.Helper()
 	checkErr(t, err, want)
@@ -388,7 +391,8 @@ func checkIncludeRole(t *testing.T, err error, want string, kind resolve.Include
 	if isRole != (kind != 0) || errors.Is(err, resolve.ErrIncludeRole) != isRole {
 		t.Fatalf("include role error = %v, want kind %v", isRole, kind)
 	}
-	if rerr != nil && (rerr.Kind != kind || rerr.File != layerName || err.Error() != want) {
+	if rerr != nil && (rerr.Kind != kind || rerr.File != layerName || err.Error() != want ||
+		strings.Contains(rerr.Spec, "#") || !strings.Contains(want, "include of "+rerr.Spec)) {
 		t.Fatalf("include role error = %+v (%q), want kind %v, %q", rerr, err, kind, want)
 	}
 }

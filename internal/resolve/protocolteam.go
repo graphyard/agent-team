@@ -6,8 +6,11 @@ package resolve
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
+	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -146,12 +149,22 @@ func (*RoleNeedError) Unwrap() error { return ErrRoleNeed }
 
 // checkProtocolNames returns a [*ProtocolNameError] for the first entry of a
 // protocols folder that is not a protocol file, in the lookup order of the
-// libraries. It reads no file.
+// libraries. It reads no file. A protocols folder that it cannot list, also
+// one that is a link to nothing, is an error that names the library.
 func (r *resolver) checkProtocolNames() error {
 	for _, name := range lookupOrder(r.env.Project) {
 		lib, err := r.env.Libs.Get(name)
 		if err != nil {
 			continue
+		}
+		// A link to nothing is not a missing folder: its files would be lost.
+		dir := filepath.Join(lib.Root, protocolFolder)
+		_, err = os.Lstat(dir)
+		if err == nil {
+			_, err = os.Stat(dir)
+			if err != nil {
+				return fmt.Errorf("library %s: %w", lib.Name, err)
+			}
 		}
 		_, err = namedFiles(lib, protocolFolder, protocolExt, func(file string) error {
 			return &ProtocolNameError{File: file}
@@ -200,32 +213,26 @@ func (r *resolver) protocolFile(abs, self string) (*protocolFile, error) {
 }
 
 // protocol returns the merge of the files of the protocol name: the
-// protocols/<name>.md of each library in the lookup order. It reads and checks
-// them one time, in the order of their display names. self is the display name
-// of the file that has the first include.
+// protocols/<name>.md of each library that has an entry of that name. It reads
+// and checks them one time, in the order of their display names, and an entry
+// that it cannot read is an error. self is the display name of the file that
+// has the first include.
 func (r *resolver) protocol(name, self string) (protocol, error) {
 	if p, ok := r.protocols[name]; ok {
 		return p, nil
-	}
-	spec := func(lib string) string {
-		return library.Ref{Lib: lib, Path: path.Join(protocolFolder, name+protocolExt)}.String()
 	}
 	libs := lookupOrder(r.env.Project)
 	p := protocol{name: name, needs: map[string][]string{}, limits: map[string]mergedLimit{}}
 	byLib := map[string]*protocolFile{}
 	for _, lib := range slices.SortedFunc(slices.Values(libs), func(a, b string) int {
-		return strings.Compare(spec(a), spec(b))
+		return strings.Compare(protocolSpec(a, name), protocolSpec(b, name))
 	}) {
-		abs, _, err := library.IncludeFile(spec(lib), "", nil, r.env.Libs)
-		if errors.Is(err, library.ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return protocol{}, fmt.Errorf(errWrap, self, err)
-		}
-		f, err := r.protocolFile(abs, self)
+		f, err := r.libraryProtocol(lib, name, self)
 		if err != nil {
 			return protocol{}, err
+		}
+		if f == nil {
+			continue
 		}
 		byLib[lib] = f
 		p.files = append(p.files, f)
@@ -254,6 +261,33 @@ func (r *resolver) protocol(name, self string) (protocol, error) {
 	}
 	r.protocols[name] = p
 	return p, nil
+}
+
+// protocolSpec returns the qualified include path of the file of the protocol
+// name of the library lib.
+func protocolSpec(lib, name string) string {
+	return library.Ref{Lib: lib, Path: path.Join(protocolFolder, name+protocolExt)}.String()
+}
+
+// libraryProtocol returns the file of the protocol name of the library lib, or
+// nil when lib has no entry protocols/<name>.md or is not in the environment.
+// self is the display name of the file that has the include.
+func (r *resolver) libraryProtocol(lib, name, self string) (*protocolFile, error) {
+	l, err := r.env.Libs.Get(lib)
+	if err != nil {
+		return nil, nil //nolint:nilerr,nilnil // an environment can have no project library
+	}
+	// Only a missing entry means that the library has no file: IncludeFile
+	// also reports a link to nothing as not found.
+	_, err = os.Lstat(filepath.Join(l.Root, protocolFolder, name+protocolExt))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil //nolint:nilnil // no file is not an error
+	}
+	abs, _, err := library.IncludeFile(protocolSpec(lib, name), "", nil, r.env.Libs)
+	if err != nil {
+		return nil, fmt.Errorf(errWrap, self, err)
+	}
+	return r.protocolFile(abs, self)
 }
 
 // check returns a [*ProtocolMergeError] for the first defect of the merge: by
@@ -386,7 +420,7 @@ func (r *resolver) section(t includeTarget, self string) (string, []Source, erro
 	}
 	text, ok := f.texts[t.role]
 	if !ok {
-		return "", nil, &IncludeRoleError{Kind: IncludeRoleNoSection, File: self, Path: t.path, Role: t.role}
+		return "", nil, &IncludeRoleError{Kind: IncludeRoleNoSection, File: self, Spec: t.path, Role: t.role}
 	}
 	srcs := []Source{f.src}
 	for _, g := range p.filesWhere(func(g *protocolFile) bool { return len(g.roles[t.role]) > 0 }) {

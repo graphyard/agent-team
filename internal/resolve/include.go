@@ -152,7 +152,8 @@ func (s includers) roles() []string {
 // dir is the folder of the file that holds text and lib is the library of
 // that file; a nil lib marks a file outside the libraries. chain holds the
 // absolute paths of the files that are being expanded, the file that holds
-// text last. It returns each fragment that it read, in reading order.
+// text last. It returns the sources of the included texts, in the order of the
+// includes: for each include, the sources that [resolver.fragment] returns.
 //
 // A path error of [library.IncludeFile], and a read error, is prefixed with
 // the display name of the file that has the include. An include of a file in
@@ -226,8 +227,9 @@ func sectionName(file, role string) string {
 
 // fragment reads the file of the target t and expands the includes of its
 // text: the whole file, or, for a protocol, the section of the role. It
-// returns the text without its trailing newlines, and the file and the files
-// that it includes. self is the display name of the file that has the include.
+// returns the text without its trailing newlines, and its sources: the file,
+// or for a section those that [resolver.section] returns, and then the sources
+// of its includes. self is the display name of the file that has the include.
 func (r *resolver) fragment(seen includers, t includeTarget, chain []string, self string) (string, []Source, error) {
 	content, srcs, err := r.included(t, self)
 	if err != nil {

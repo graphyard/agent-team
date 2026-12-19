@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -251,26 +252,121 @@ func (w mergeWant) check(t *testing.T, err error) {
 	}
 }
 
-// TestProtocolMergeLink shows that a file of the merge that leaves its library
-// is the error of a qualified include.
-func TestProtocolMergeLink(t *testing.T) {
+// entryCase is one entry of a protocols folder and the error of a team that
+// includes the protocol x of the core.
+type entryCase struct {
+	name string
+	// make makes the entry below the project layer, root[0], or below the
+	// library ext1, root[1].
+	make func(t *testing.T, root [2]string)
+	// want is the error, with {project} for the folder of the project layer,
+	// or empty.
+	want     string
+	skipRoot bool // the case takes a permission away, which root does not lose
+}
+
+func entryCases() []entryCase {
+	const (
+		project = 0
+		ext     = 1
+		atDev   = "member developer: project:personas/developer-roles.yaml: "
+	)
+	file := filepath.FromSlash(xPath)
+	linkTo := func(lib int, path, target string) func(*testing.T, [2]string) {
+		return func(t *testing.T, root [2]string) {
+			t.Helper()
+			link(t, filepath.Join(t.TempDir(), target), filepath.Join(root[lib], path))
+		}
+	}
+	// without writes the project file of x and then sets the mode of path.
+	without := func(path string, mode os.FileMode) func(*testing.T, [2]string) {
+		return func(t *testing.T, root [2]string) {
+			t.Helper()
+			writeFile(t, filepath.Join(root[project], file), protocolFile("limits: {a: 1}", ""))
+			p := filepath.Join(root[project], path)
+			err := os.Chmod(p, mode)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				err := os.Chmod(p, 0o700) //nolint:gosec // a folder needs the x bit
+				if err != nil {
+					t.Error(err)
+				}
+			})
+		}
+	}
+	return []entryCase{
+		{
+			name: "no-file-of-the-name",
+			make: func(t *testing.T, root [2]string) {
+				t.Helper()
+				writeFile(t, filepath.Join(root[project], "protocols", "y.md"), "no header\n")
+			},
+		},
+		{
+			name: "file-leaves-its-library",
+			make: func(t *testing.T, root [2]string) {
+				t.Helper()
+				outside := filepath.Join(t.TempDir(), "x.md")
+				writeFile(t, outside, twoRoles())
+				link(t, outside, filepath.Join(root[ext], file))
+			},
+			want: atDev + "ext1:protocols/x.md: outside library ext1",
+		},
+		{
+			name: "project-file-is-a-link-to-nothing", make: linkTo(project, file, "absent.md"),
+			want: atDev + "project:protocols/x.md: not found",
+		},
+		{
+			name: "library-file-is-a-link-to-nothing", make: linkTo(ext, file, "absent.md"),
+			want: atDev + "ext1:protocols/x.md: not found",
+		},
+		{
+			name: "folder-is-a-link-to-nothing", make: linkTo(project, "protocols", "absent"),
+			want: "library project: stat {project}/protocols: no such file or directory",
+		},
+		{
+			name: "folder-cannot-be-searched", make: without("protocols", 0o400),
+			want: atDev + "project:protocols/x.md: not found", skipRoot: true,
+		},
+		{
+			name: "folder-cannot-be-read", make: without("protocols", 0),
+			want: "library project: open {project}/protocols: permission denied", skipRoot: true,
+		},
+		{
+			name: "file-cannot-be-read", make: without(file, 0),
+			want: atDev + "read: open {project}/protocols/x.md: permission denied", skipRoot: true,
+		},
+	}
+}
+
+// TestProtocolMergeEntries shows that only a library with no entry of the name
+// of a protocol gives the merge no file. Each other entry that the build cannot
+// read is an error.
+func TestProtocolMergeEntries(t *testing.T) {
 	t.Parallel()
 
-	env := teamCase{
-		ext1: libFiles{"README": ""}, core: libFiles{xPath: twoRoles()},
-		includes: map[string][]string{mDev: {coreX + mDev}},
-	}.env(t)
-	ext, err := env.Libs.Get(libOne)
-	if err != nil {
-		t.Fatal(err)
-	}
-	outside := filepath.Join(t.TempDir(), "x.md")
-	writeFile(t, outside, twoRoles())
-	link(t, outside, filepath.Join(ext.Root, filepath.FromSlash(xPath)))
-	_, err = team(t, env, "")
-	const want = "member developer: project:personas/developer-roles.yaml: ext1:protocols/x.md: outside library ext1"
-	if err == nil || err.Error() != want {
-		t.Fatalf("error %v, want %q", err, want)
+	compared := testutil.CountCases(t, 8)
+	for _, tc := range entryCases() {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			if tc.skipRoot && os.Geteuid() == 0 {
+				t.Skip("root reads each file")
+			}
+			env := teamCase{
+				ext1: libFiles{"README": ""}, core: libFiles{xPath: twoRoles()},
+				includes: map[string][]string{mDev: {coreX + mDev}, mLead: {coreX + mLead}},
+			}.env(t)
+			ext, err := env.Libs.Get(libOne)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tc.make(t, [2]string{env.Project.Dir, ext.Root})
+			_, err = team(t, env, "")
+			checkErr(t, err, strings.ReplaceAll(tc.want, "{project}", env.Project.Dir))
+		})
 	}
 }
 
@@ -547,11 +643,13 @@ func TestRoleNeeds(t *testing.T) {
 		xPath: protocolFile("roles: {lead: {}, developer: {needs: [lead]}, reviewer: {needs: [lead, developer]}}",
 			"## lead\nL\n## developer\nD\n## reviewer\nR\n"),
 		"protocols/a.md": protocolFile("roles: {developer: {needs: [qa]}, qa: {}}", "## developer\nD\n## qa\nQ\n"),
+		"protocols/z.md": protocolFile("roles: {lead: {}}", "## lead\nZ\n"),
 	}
 	const (
 		devInc  = coreX + mDev
 		leadInc = coreX + mLead
 		revInc  = coreX + mReview
+		zLead   = "core:protocols/z.md#lead"
 	)
 	need := func(member, protocol, role, needed string) string {
 		return "member " + member + ": protocol " + protocol + ": role " + role + " needs a member with the role " +
@@ -571,6 +669,7 @@ func TestRoleNeeds(t *testing.T) {
 		{"removed-member", inc{mDev: {devInc}, mLead: {leadInc}}, noHub, need(mDev, "x", mDev, mLead)},
 		{"two-on-one-role", inc{mDev: {devInc}, mReview: {devInc}, mLead: {leadInc}}, "", ""},
 		{"another-name", inc{mDev: {devInc}, mReview: {leadInc}}, "", ""},
+		{"other-protocol-lead", inc{mDev: {devInc}, mReview: {zLead}}, "", need(mDev, "x", mDev, mLead)},
 		{"need-order", inc{mReview: {revInc}}, "", need(mReview, "x", mReview, mDev)},
 		{"two-needs-one-met", inc{mReview: {revInc}, mDev: {devInc}}, "", need(mDev, "x", mDev, mLead)},
 		{"member-order", inc{mReview: {revInc}, mDev: {devInc}, mLead: {}}, "", need(mDev, "x", mDev, mLead)},
@@ -596,7 +695,7 @@ func TestRoleNeeds(t *testing.T) {
 			"members:\n  lead:\n    with: {prompt: " + includeText(leadInc) + "}\n", "",
 		},
 	}
-	compared := testutil.CountCases(t, 13)
+	compared := testutil.CountCases(t, 14)
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -614,6 +713,34 @@ func TestRoleNeeds(t *testing.T) {
 			}
 			if nerr.Member == "" || nerr.Role == "" || nerr.Need == "" || len(nerr.Files) != 1 {
 				t.Fatalf("role need error = %+v", nerr)
+			}
+		})
+	}
+}
+
+// TestRoleNeedsBeforeRoots shows that the needs of the roles are checked
+// before the roots: the work root of each case is inside the project root.
+func TestRoleNeedsBeforeRoots(t *testing.T) {
+	t.Parallel()
+
+	compared := testutil.CountCases(t, 2)
+	for name, tc := range map[string]struct {
+		includes map[string][]string
+		want     error
+	}{
+		"need-not-met": {map[string][]string{mDev: {coreX + mDev}}, resolve.ErrRoleNeed},
+		"need-met": {
+			map[string][]string{mDev: {coreX + mDev}, mLead: {coreX + mLead}}, resolve.ErrWorkRootInRoot,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			compared()
+			env := teamCase{core: libFiles{xPath: twoRoles()}, includes: tc.includes}.env(t)
+			env.DataDir = filepath.Join(env.Project.Root, "data")
+			_, err := team(t, env, "")
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("error %v, want %v", err, tc.want)
 			}
 		})
 	}

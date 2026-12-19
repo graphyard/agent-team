@@ -821,7 +821,7 @@ first of these problems, in this order:
 | The first line is not a `---` line | `*ProtocolError`: `<file>:1: no header; a protocol starts with a "---" line` |
 | No second `---` line | `*ProtocolError`: `<file>:1: the header has no closing "---" line` |
 | YAML that does not parse, a duplicate key, or a second YAML document, such as text after a `...` line | `<file>: yaml: <message>`, with the line that the YAML library reports, which can be before the bad line. For a second document that parses, `<message>` is `the header has more than one document` |
-| A key that YAML does not read as a string, such as `true`, or a number that is not finite, such as `.inf` | `<file>: encode document: <message of encoding/json>`, as for each other YAML file |
+| A key such as `true` or `null`, which YAML does not read as a string, or a number that is not finite, such as `.inf` | `<file>: encode document: <message of encoding/json>`, as for each other YAML file |
 | A problem of the schema check | `*schema.ValidationError`: `<file>: <path>: <message>` |
 | A role that needs itself | `*ProtocolError`: `<file>: role <role> needs itself` |
 | A limit of more than 999999999 | `*ProtocolError`: `<file>: limit <limit> is more than 999999999` |
@@ -845,6 +845,7 @@ either order:
 | `needs: dev` | `/roles/lead/needs: got string, want array` |
 | The same need two times | `/roles/reviewer/needs: items at 0 and 1 are equal` |
 | A role name `Lead` | `/roles: additional properties 'Lead' not allowed` |
+| A role name that is a number, such as `1` | `/roles: additional properties '1' not allowed` |
 | A name `Lead` in `needs` | `/roles/reviewer/needs/0: 'Lead' does not match pattern '^[a-z][a-z0-9-]*$'` |
 | `limits:` with no value | `/limits: got null, want object` |
 | `limits: {}` | `/limits: minProperties: got 0, want 1` |
@@ -914,7 +915,10 @@ display names, also the file of a library whose personas the team does not use.
 So such a library can make a team fail, until the team gets the role that the
 library needs, or the project removes the library. The build reads no file of a
 protocol that no member includes. It reads a file of the merge as a qualified
-include reads it, so a link that leaves its library is the same error.
+include reads it, so a link that leaves its library is the same error. Only a
+library with no entry `protocols/<name>.md` has no file of the protocol: an
+entry that the build cannot read, such as a link to nothing, is the error of a
+qualified include.
 
 A file can hold its own text for a role that another file has. A persona gets
 the text of the file that its include names. The needs are the merged ones in
@@ -1049,7 +1053,8 @@ silence. The error is a `*ProtocolNameError` that matches `ErrProtocolName`:
 ```
 
 A folder in `protocols/` is refused, and so is a `README.md` or a `.DS_Store`
-file.
+file. A `protocols/` folder that the build cannot list is also an error, one
+that is a link to nothing too.
 
 #### The limits
 

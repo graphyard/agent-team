@@ -185,7 +185,7 @@ func (k IncludeRoleKind) String() string { return tokenOf(includeRoleKindNames()
 type IncludeRoleError struct {
 	Kind IncludeRoleKind // Kind is the kind of the defect.
 	File string          // File is the display name of the file that has the include.
-	Path string          // Path is the path of the include as written, without the role.
+	Spec string          // Spec is the path of the include as written, without the role.
 	Role string          // Role is the text after the first "#", or empty.
 }
 
@@ -196,17 +196,17 @@ func (e *IncludeRoleError) Error() string {
 	if e == nil {
 		return ErrIncludeRole.Error()
 	}
-	spec := e.Path
+	spec := e.Spec
 	var problem string
 	switch e.Kind {
 	case IncludeRoleFileName:
 		problem = `a protocol is protocols/<name>.md, with a name of lowercase letters, digits and "-"`
 	case IncludeRoleMissing:
-		problem = "a protocol needs a role, as " + e.Path + "#<role>"
+		problem = "a protocol needs a role, as " + e.Spec + "#<role>"
 	case IncludeRoleNotProtocol:
-		spec, problem = e.Path+"#"+e.Role, "only a protocol takes a role"
+		spec, problem = e.Spec+"#"+e.Role, "only a protocol takes a role"
 	case IncludeRoleNoSection:
-		spec, problem = e.Path+"#"+e.Role, "the file has no section for role "+e.Role
+		spec, problem = e.Spec+"#"+e.Role, "the file has no section for role "+e.Role
 	default:
 		return ErrIncludeRole.Error()
 	}
@@ -233,7 +233,7 @@ func includeTargetOf(abs string, lib *library.Library, spec, self string) (inclu
 	path, role, hasRole := library.SplitInclude(spec)
 	t := includeTarget{abs: abs, lib: lib, path: path, role: role}
 	fail := func(k IncludeRoleKind) (includeTarget, error) {
-		return includeTarget{}, &IncludeRoleError{Kind: k, File: self, Path: path, Role: role}
+		return includeTarget{}, &IncludeRoleError{Kind: k, File: self, Spec: path, Role: role}
 	}
 	name, below := "", false
 	if lib != nil {
