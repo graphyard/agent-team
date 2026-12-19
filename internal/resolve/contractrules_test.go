@@ -114,6 +114,10 @@ func contractRules() []contractRule {
 func TestContractRules(t *testing.T) {
 	t.Parallel()
 	prompts := corePrompts(t)
+	// Each rule is checked in each of the 4 prompts.
+	if len(prompts) != 4 {
+		t.Fatalf("read %d prompts, want 4", len(prompts))
+	}
 	rules := contractRules()
 	rows := map[int]bool{}
 	for _, rule := range rules {
