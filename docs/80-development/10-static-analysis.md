@@ -714,10 +714,9 @@ each persona. It reads a text as written: an include ends the run of words
 where it stands, and the included file is a text of its own. The titles and
 headings of a protocol and the other keys of a persona are not read.
 
-A word is a run of characters that are not blanks, in lower case, without the
-punctuation and code marks at its start and end. A list marker or a heading
-mark at the start of a line is not a word. A phrase is a run of 8 or more
-words that two texts share, taken as long as it goes.
+A word is a run of letters and digits, in lower case. Each other character ends
+a word. The number of a list item and a footnote mark are not words. A phrase
+is a run of 8 or more words that two texts share, taken as long as it goes.
 
 The test fails for a shared phrase that its allow list does not have. An
 entry gives the phrase, the two texts and a reason. The test also fails for an
