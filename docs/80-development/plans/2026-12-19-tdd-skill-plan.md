@@ -203,7 +203,8 @@ New (the whole file):
   - A refactoring (the code changes, its behavior does not), also the removal of
     code that nothing uses and a new version of a dependency that is to change
     no behavior: a test covers the code, and it passes before and after the
-    change. When no test covers the code, the test comes first.
+    change. When no test covers the code, add one before the change and see it
+    pass.
   - A change of tests only: no run before it. A run of the new test against code
     that it must reject (a mutant) shows that the test can fail.
   - A change of docs only: no red run. The report of the change lists it with its
