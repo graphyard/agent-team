@@ -33,14 +33,15 @@ is still open, also one of another reviewer, do not start another round of
 that reviewer: take the open findings to the user. Go on only when the user
 allows more.
 
-Before you land, do the landing check: run `git rev-parse task/<task id>` in
-the main checkout. A review whose scope is the whole task branch, in a
-`review-<member>.md`, must name this commit id as reviewed, and no review may
-have an open P0 or P1 finding. A review of a slice, or another partial review,
-does not count for this commit id. If no review of the whole task branch names
-it, send a brief for such a review first. Before you land, also give the user
-each open P2 finding as a proposed follow-up task, and each owner question of a
-review, and land only after the user answers each owner question.
+Before you land, do the landing check in each repository of the task: in the
+main checkout of that repository, run `git rev-parse task/<task id>`. A review
+whose scope is the whole task branch, in a `review-<member>.md`, must name this
+commit id as reviewed, and no review may have an open P0 or P1 finding. A review
+of a slice, or another partial review, does not count for this commit id. If no
+review of the whole task branch names it, give a reviewer a new brief for such a
+review first. Before you land, also give the user each open P2 finding as a
+proposed follow-up task, and each owner question of a review, and land only
+after the user answers each owner question.
 
 ## reviewer
 
