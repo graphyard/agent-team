@@ -531,7 +531,9 @@ func TestRoleTexts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	compared := testutil.CountCases(t, 2)
 	for name, want := range map[string]string{mDev: "\nD\n", mReview: "\nOwn text.\n"} {
+		compared()
 		if got := member(t, tm, name).Prompt; !strings.Contains(got, want) {
 			t.Errorf("%s: prompt lacks %q", name, want)
 		}
@@ -641,7 +643,9 @@ func TestProtocolSources(t *testing.T) {
 		mLead:   {libCore, libProject},
 		mReview: {libOne},
 	}
+	compared := testutil.CountCases(t, 3)
 	for name, libs := range want {
+		compared()
 		var got []string
 		for _, s := range member(t, tm, name).Sources {
 			if s.Path == xPath {

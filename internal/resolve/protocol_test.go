@@ -410,9 +410,15 @@ func TestIncludeRoleSession(t *testing.T) {
 	if err != nil || got != "C" {
 		t.Fatalf("qualified: got %q, %v", got, err)
 	}
+	refused := 0
 	for _, spec := range []string{protoPath + "#lead", "./" + protoPath + "#lead"} {
 		_, err = expand(spec)
 		checkErr(t, err, sessionFile+": include of "+spec+": only a protocol takes a role")
+		refused++
+	}
+	const wantRefused = 2
+	if refused != wantRefused {
+		t.Errorf("compared %d includes, want %d", refused, wantRefused)
 	}
 }
 
@@ -497,12 +503,15 @@ func TestProtocolErrors(t *testing.T) {
 		"heading-form", "undeclared-role", "second-section", "empty-section",
 	}
 	include := []string{"file-name", "missing-role", "not-protocol", "no-section"}
+	texts, tokens := 0, 0
 	for i, want := range protocol {
+		tokens++
 		if got := resolve.ProtocolErrorKind(i + 1).String(); got != want {
 			t.Errorf("ProtocolErrorKind(%d) = %q, want %q", i+1, got, want)
 		}
 	}
 	for i, want := range include {
+		tokens++
 		if got := resolve.IncludeRoleKind(i + 1).String(); got != want {
 			t.Errorf("IncludeRoleKind(%d) = %q, want %q", i+1, got, want)
 		}
@@ -518,6 +527,7 @@ func TestProtocolErrors(t *testing.T) {
 	}
 	merge := []string{"no-section", "unknown-need", "unset-limit", "unused-limit"}
 	for i, want := range merge {
+		tokens++
 		if got := resolve.ProtocolMergeErrorKind(i + 1).String(); got != want {
 			t.Errorf("ProtocolMergeErrorKind(%d) = %q, want %q", i+1, got, want)
 		}
@@ -542,6 +552,11 @@ func TestProtocolErrors(t *testing.T) {
 		if tc.got != tc.want {
 			t.Errorf("got %q, want %q", tc.got, tc.want)
 		}
+		texts++
+	}
+	const wantTexts, wantTokens = 8, 17
+	if texts != wantTexts || tokens != wantTokens {
+		t.Errorf("compared %d texts and %d tokens, want %d and %d", texts, tokens, wantTexts, wantTokens)
 	}
 	if errors.Is(perr, schema.ErrInvalid) {
 		t.Error("a protocol error is not a schema error")
