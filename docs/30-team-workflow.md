@@ -751,8 +751,8 @@ provider-neutral.
   else stop and report.
 - **Push and merge.** A member commits when its brief says so. A member
   other than the lead never pushes. The lead lands a task only when the
-  user asks, and only after the landing check of the review round (section
-  7). Then, in each repo, it runs `git fetch`, then
+  user asks, and only after the landing check of the review round in each
+  repo (section 7). Then, in each repo, it runs `git fetch`, then
   `git push <remote> task/<task id>:<default branch>`, a
   fast-forward only. If the push is refused, the lead asks the user and
   never forces it. The lead never switches branches, merges or
@@ -1039,11 +1039,12 @@ user says so.
      ([configuration generator design, section
      7.9](20-config-generator.md#79-protocols)). That protocol holds this
      loop and the landing check of step 4.
-  4. Report to the user, and land the work only when the user asks. First
-     check that a review of the whole task branch names the commit of
-     `git rev-parse task/<task id>` in the main checkout as reviewed, and
-     that no review has an open P0 or P1 finding; if not, send a new review
-     brief. Before the landing, give the user each open P2 finding as a
+  4. Report to the user, and land the work only when the user asks. First,
+     in each repo of the task, check that a review of the whole task branch
+     names the commit of `git rev-parse task/<task id>` in the main checkout
+     of that repo as reviewed, and that no review has an open P0 or P1
+     finding; if not, give a reviewer a new brief for such a review. Before
+     the landing, give the user each open P2 finding as a
      proposed follow-up task, and each owner question of a review, and land
      only after the user answers each owner question (owner decision of
      2026-12-15, [ADR 0018](90-decisions/0018-review-rules-in-core.md)). Then push

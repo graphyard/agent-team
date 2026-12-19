@@ -71,7 +71,10 @@ func contractRules() []contractRule {
 		// The check had two copies, of the lead and of the git workflow, and
 		// now has one.
 		{14, "A review whose scope is the whole task branch must name this commit as reviewed", nil},
-		{14, "send a brief for such a review first.", l},
+		{14, "Before you land, do the landing check in each repository of the task: in the main checkout of " +
+			"that repository, run `git rev-parse task/<task id>`.", l},
+		{14, "If no review of the whole task branch names it, give a reviewer a new brief for such a review " +
+			"first.", l},
 		{14, "A review whose scope is the whole task branch, in a `review-<member>.md`, must name this commit " +
 			"id as reviewed, and no review may have an open P0 or P1 finding.", l},
 		{14, "The lead lands a task only when the user asks, and only after the landing check of the review " +
@@ -130,7 +133,7 @@ func TestContractRules(t *testing.T) {
 	if len(rows) != 31 {
 		t.Errorf("the rules cover %d rows, want 31", len(rows))
 	}
-	compared := testutil.CountCases(t, 63)
+	compared := testutil.CountCases(t, 64)
 	for i, rule := range rules {
 		t.Run(strconv.Itoa(rule.row)+"/"+strconv.Itoa(i), func(t *testing.T) {
 			t.Parallel()
