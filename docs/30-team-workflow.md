@@ -1057,7 +1057,7 @@ user says so.
 
   | `VERDICT` | The lead does next |
   |---|---|
-  | `done` (report) | Compare the evidence of each `DONE WHEN` item, run the gates of the task, copy the rulings into `log.md`, rewrite `status.md`, and give the work to the next member or reviewer |
+  | `done` (report) | Compare the evidence of each `DONE WHEN` item, run the gates of the task, rewrite `status.md`, and give the work to the next member or reviewer |
   | `blocked` (report or review) | Read `OPEN`, give the member the missing input in a new round file, or ask the user when only the user can give it |
   | `needs-decision` (report) | Answer the question in the next round file when the brief, the plan or an earlier owner decision answers it; ask the user when it does not |
   | `failed` (report) | Read `EVIDENCE`, write a new round file that changes the approach or the scope, and tell the user when the same task fails twice |
