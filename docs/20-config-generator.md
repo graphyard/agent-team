@@ -1014,7 +1014,8 @@ the same all session.
 
 The integration test, `TestClaudeIsolation`, checks only `claude -p`. An
 interactive session loads more built-in plugins than `claude -p` shows, so a
-manual check on each Claude Code update finds later plugins
+manual check on each Claude Code update looks for later plugins, in the
+`/plugin` view of a member and in the Claude Code file
 ([backlog](80-development/40-backlog.md)).
 [ADR 0038](90-decisions/0038-built-in-plugins.md) records the probes.
 
