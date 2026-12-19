@@ -51,11 +51,11 @@ Write an ADR for each significant change. The criteria are in
 | `internal/claude` | `docs/20-config-generator.md` (section 9.1) |
 | `internal/herdr` | `docs/20-config-generator.md` (section 9.3) |
 | `internal/session` | `docs/20-config-generator.md` (sections 9, 11) |
-| `internal/schema` | `docs/20-config-generator.md` (section 7) |
+| `internal/schema` | `docs/20-config-generator.md` (sections 7, 7.9) |
 | `internal/integration` | `docs/20-config-generator.md` (sections 9.1, 12) |
 | `internal/sourcescheck` | `docs/25-tool-sources.md` (section 12) |
 | `internal/taskfile` | `docs/20-config-generator.md` (sections 7.9, 10.1), `docs/30-team-workflow.md` (section 5.1) |
-| `library` | `docs/20-config-generator.md` (sections 7.3, 7.4, 7.6, 7.7, 7.8) |
+| `library` | `docs/20-config-generator.md` (sections 7.3, 7.4, 7.6, 7.7, 7.8, 7.9) |
 | `internal/testutil`, `internal/tools` | `docs/80-development/10-static-analysis.md` |
 
 ## Commands

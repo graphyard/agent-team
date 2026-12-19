@@ -1,8 +1,6 @@
 # ADR 0036: Round files and the start of a task in the core
 
-- Status: Accepted; amended by [ADR 0037](0037-task-file-templates.md) (the
-  field `ROUND` of a brief, not its title, names the kind of a round; the lead
-  resumes a task from `status.md`)
+- Status: Accepted; amended by [ADR 0037](0037-task-file-templates.md) (the field `ROUND` of a brief, not its title, names the kind of a round; the lead resumes a task from `status.md`), [ADR 0039](0039-protocols-between-members.md) (the home of the rules for round files, the reading order and the hand-offs)
 - Date: 2026-12-17
 - Amends: [ADR 0015](0015-brief-file-per-fix-round.md) (the round file is in
   the core, and `validate` refuses a member name that clashes with it)

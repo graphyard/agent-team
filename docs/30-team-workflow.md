@@ -392,7 +392,9 @@ After the header, each brief template has the fields of its kind:
   and V1-1 of the second dogfood run: a change added a member that writes a
   verdict, and the generated hand-off text in `internal/resolve/handoffs.go`
   still said "report or review". Nobody had listed the text as a dependent. A
-  protocol between members (a later task) is one kind of dependent that the
+  protocol between members
+  ([configuration generator design, section
+  7.9](20-config-generator.md#79-protocols)) is one kind of dependent that the
   build checks.
 - `review-brief`: `REVIEW SCOPE` (the whole task branch, or which commits or
   finding IDs), `COMMIT` (the full commit id to review, one for each
@@ -499,8 +501,8 @@ file of 0 bytes, or text with no field line) gets `missing-field` for each field
 of its template. A round section with no field line before a later round section
 with field lines is not a problem, because the file has a round section.
 
-The core has no other round protocol ([section 7](#7-personas) says which part
-stays in the project). ADR 0012 asks each review round to name its tip and scope,
+The core has no rule for finding IDs or for the check of each open finding
+([section 7](#7-personas) says which part stays in the project). ADR 0012 asks each review round to name its tip and scope,
 and each round has its own `COMMIT` and scope fields for that. The rule that a
 member writes each round as a new section and does not change an earlier round
 has one home, the role `member` of the core protocol `brief-report`, which

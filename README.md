@@ -327,13 +327,48 @@ new space also opens a shell terminal.
 `app do space.close --id "$space" --confirmed true` closes the space and ends
 its terminals. Do not close a space that has members in it.
 
+## Protocols
+
+A protocol is one contract between the members of a team, such as the brief
+and the report, or the review round. Its file `protocols/<name>.md` has one
+section for each role of the contract. A persona takes a role when its prompt
+includes the section of that role. When a role needs another role, `build`
+fails for a team with no member that takes it.
+
+The core personas include their roles. A reviewer persona of your project
+that does not extend the core reviewer includes the role itself. Without it,
+the persona does not get the rule for its review file:
+
+```yaml
+# .agent-team/personas/security-reviewer.yaml
+extends: core:personas/claude
+model: {name: opus, effort: high}
+prompt: |
+  Review the change for security defects.
+
+  {{include "core:protocols/review-round.md#reviewer"}}
+```
+
+The review round has limits: the lead takes the open findings to you after 3
+rounds of a reviewer for the plan, or 3 rounds for the code. To change a
+limit, add the file `.agent-team/protocols/review-round.md`:
+
+```markdown
+---
+limits: {code_rounds: 5}
+---
+```
+
+[Protocols](docs/20-config-generator.md#79-protocols) has the file format and
+the rules of the merge.
+
 ## Project layout
 
 ```text
 <project>/.agent-team/
   project.yaml            # libraries to use, default team
   agent-team.lock         # generated: exact commit for each library
-  personas/ teams/ fragments/ capabilities/ plugins/ task-templates/   # project layer
+  personas/ teams/ fragments/ protocols/ capabilities/ plugins/ task-templates/   # project layer
   .gitignore              # generated: ignores sessions/ and state/
   sessions/               # generated output
   state/                  # generated: tool state for each team

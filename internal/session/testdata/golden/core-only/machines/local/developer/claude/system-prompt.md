@@ -396,7 +396,8 @@ Code:
 
 - **One home.** Each rule, constant, text and behavior has one place in the
   code. Before you add code, search for code that already does the same
-  thing. Use it or extend it. Do not copy code and change it a little.
+  thing. Use it or extend it. Do not copy code and change it a little. A
+  contract between members has one home, its protocol.
 - **No conflicts.** Two places in the code, the docs or the tests never
   state different rules for the same thing.
 - **Cohesive.** Each package, file and function has one purpose. Put new

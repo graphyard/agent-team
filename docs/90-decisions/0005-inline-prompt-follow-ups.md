@@ -1,6 +1,6 @@
 # ADR 0005: Inline prompt follow-ups
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0039](0039-protocols-between-members.md) (one layer reaches each role section of a protocol file at most once)
 - Date: 2026-12-10
 - Amends: [ADR 0004](0004-inline-prompts.md) (the error for a list prompt,
   repeated includes)

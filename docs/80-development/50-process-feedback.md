@@ -1,11 +1,11 @@
 # Process feedback
 
-> **Status:** Partly implemented.
-> Built: everything on this page but the item below, including section 4.1, the
-> split of the trial definition of done between the core and the project layer
-> ([ADR 0037](../90-decisions/0037-task-file-templates.md)).
-> Not yet: item 10 of section 8.2. The core has no protocols yet
-> ([ADR 0039](../90-decisions/0039-protocols-between-members.md)).
+> **Status:** Implemented.
+> Built: everything on this page, including section 4.1, the split of the trial
+> definition of done between the core and the project layer
+> ([ADR 0037](../90-decisions/0037-task-file-templates.md)), and item 10 of
+> section 8.2, with the core protocols of
+> [ADR 0039](../90-decisions/0039-protocols-between-members.md).
 
 This page describes how the team that develops agent-team captures feedback
 about its own way of working, and how that feedback becomes improvements:

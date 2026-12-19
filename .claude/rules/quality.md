@@ -111,7 +111,10 @@ meets each acceptance criterion and agrees with the design.
 - After the fixes, a scoped re-review examines each fix.
 - The merge verdict comes from a new reviewer. A reviewer that saw earlier
   rounds cannot give the final verdict.
-- Repeat until a new reviewer finds no P0 and no P1 finding.
+- Repeat until a new reviewer finds no P0 and no P1 finding. In a team run,
+  the round limits of the core protocol `review-round` hold
+  (`library/protocols/review-round.md`, and a project file that changes
+  them). At a limit, the lead takes the open findings to the owner.
 - If each new review finds a new case of the same kind, stop the loop. Add a
   systematic test, and tell the owner. Examples: an enumeration of all small
   inputs, a golden test over a set of fixtures, a fuzz target.

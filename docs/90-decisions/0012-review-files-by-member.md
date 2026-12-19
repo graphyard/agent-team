@@ -79,3 +79,8 @@ unique.
 - [Team workflow](../30-team-workflow.md): the design.
 - [ADR 0010](0010-team-workflow.md): the team workflow and its `Edit`
   rules.
+
+## Notes
+
+- 2026-12-19: the check before a landing that was step 1 of "Push and merge" is
+  now the landing check of the core protocol `review-round`, by ADR 0039.
