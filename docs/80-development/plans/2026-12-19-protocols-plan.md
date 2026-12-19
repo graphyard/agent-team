@@ -434,12 +434,11 @@ build shows that each role that a role needs has a member, and
 - **Includes.** A text is read as written, not expanded. An include ends the
   run of words where it stands, so no phrase crosses it. The included file is
   a text of its own.
-- **Words.** A leading list marker (`-`, `*`, `+` or `<n>.`) and a heading mark
-  are dropped from each line. A word is a run of characters that are not
-  blanks, in lower case, without the punctuation and code marks at its start
-  and end (`` ` * _ " ' . , : ; ! ? ( ) [ ] { } | < > ``). An empty word is
-  dropped. So `brief-<member>.md` is one word, and case, punctuation and line
-  ends (CRLF too) make no difference.
+- **Words.** A word is a run of letters and digits, in lower case. Each other
+  character ends a word, so case, punctuation, quotes, list markers, table
+  cells and line ends (CRLF too) make no difference, and `brief-<member>.md`
+  is three words. The number of a list item (`<n>.` or `<n>)` at the start of
+  a line) and a footnote mark (`[^<id>]`) are not words.
 - **Phrase.** A run of 8 or more words that two texts share, taken as long as it
   goes. Two places of one text are not compared.
 - **Allow list.** An entry has the phrase, the two texts and a reason. The test
@@ -449,15 +448,16 @@ build shows that each role that a role needs has a member, and
   against a fixed number.
 
 `TestSharedPhrasesScan` runs the scan on small texts: 7 and 8 words, case,
-punctuation, code marks, CRLF, list numbers, an include in a phrase, a repeat in
+digits, punctuation, code marks, quotes, a slash, a lone hyphen, a dash, `&`, CRLF,
+list numbers, a footnote mark, table cells, an include in a phrase, a repeat in
 one text, a persona whose other keys hold a phrase of its prompt, and each
 problem of the allow list.
 
 ### 9.2 The phrases at the start tip
 
 Found by this script, run with `python3 -I` at the root of the repository at the
-start tip. It applies the rules of section 9.1 and ends with
-`15 texts, 7 phrases`.
+start tip. It ends a word at blanks only, and not at each character that is not
+a letter or a digit as section 9.1 does. It ends with `15 texts, 7 phrases`.
 
 ```python
 import pathlib, re

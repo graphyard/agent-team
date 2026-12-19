@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"unicode"
 
 	"github.com/graphyard/agent-team/internal/resolve"
 	"github.com/graphyard/agent-team/internal/testutil"
@@ -98,8 +99,13 @@ func textsOf(t *testing.T, p string, data []byte) []phraseText {
 	}
 }
 
-// lineMarker matches a list marker or a heading mark at the start of a line.
-var lineMarker = regexp.MustCompile(`(?m)^[ \t]*(?:(?:[-*+]|\d+\.)|#+)[ \t]+`)
+// noWord matches the marks that hold letters or digits and are not words: the
+// number of a list item and a footnote mark.
+var noWord = regexp.MustCompile(`(?m)^[ \t#]*\d+[.)][ \t]+|\[\^[^\]\s]*\]`)
+
+// betweenWords reports whether r ends a word: each character that is not a
+// letter or a digit does.
+func betweenWords(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }
 
 // wordRuns returns the runs of words of text. An include ends a run, so no
 // phrase crosses it.
@@ -112,14 +118,8 @@ func wordRuns(text, name string) ([][]string, error) {
 	last := 0
 	// The text after the last include ends at the end of the text.
 	for _, inc := range append(includes, resolve.IncludeMatch{Start: len(text)}) {
-		var words []string
-		for f := range strings.FieldsSeq(lineMarker.ReplaceAllString(text[last:inc.Start], "")) {
-			word := strings.ToLower(strings.Trim(f, "`*_\"'.,:;!?()[]{}|<>"))
-			if word != "" {
-				words = append(words, word)
-			}
-		}
-		runs, last = append(runs, words), inc.End
+		part := strings.ToLower(noWord.ReplaceAllString(text[last:inc.Start], " "))
+		runs, last = append(runs, strings.FieldsFunc(part, betweenWords)), inc.End
 	}
 	return runs, nil
 }
@@ -238,6 +238,30 @@ type scanCase struct {
 	want  []string
 }
 
+// markCases returns a case for each text that holds the words of eight with
+// other marks between them or around them. frags makes the library of a case,
+// and want are the problems of the shared phrase.
+func markCases(eight string, frags func(x, y string) fstest.MapFS, want []string) []scanCase {
+	texts := []struct{ name, text string }{
+		{"case", strings.ToUpper(eight)},
+		{"punctuation-and-code-marks", "(one), \"two\" `three` **four** five: six; <seven> eight."},
+		{"crlf-and-list-numbers", "1. one two\r\n2. three four five\r\n- six seven\r\n## eight\r\n"},
+		{"list-numbers-with-a-parenthesis", "1) one two\n2) three four five\n3) six seven eight\n"},
+		{"slash", "one two three four five six seven/eight"},
+		{"lone-hyphen", "one two three four - five six seven eight"},
+		{"en-dash", "one two three four \u2013 five six seven eight"},
+		{"ampersand", "one two three four & five six seven eight"},
+		{"curly-quotes", "one \u201ctwo\u201d \u2018three\u2019 four five six seven eight"},
+		{"footnote-mark", "one two three four[^1] five six seven eight"},
+		{"table-cells", "|one two|three four|five six|seven eight|"},
+	}
+	out := make([]scanCase, len(texts))
+	for i, c := range texts {
+		out[i] = scanCase{c.name, frags(c.text, eight), nil, want}
+	}
+	return out
+}
+
 // scanCases show each rule of the phrase scan.
 func scanCases() []scanCase {
 	const (
@@ -252,20 +276,14 @@ func scanCases() []scanCase {
 	shared := func(words string) []string { return []string{`shared phrase: "` + words + `" in ` + a + " and " + b} }
 	entry := allowedPhrase{sharedPhrase{eight, a, b}, "r"}
 	noReason := allowedPhrase{sharedPhrase: entry.sharedPhrase}
-	return []scanCase{
+	return slices.Concat(markCases(eight, frags, shared(eight)), []scanCase{
 		{"seven-words", frags(seven+" x", seven+" y"), nil, nil},
 		{"eight-words", frags("x "+eight, "y "+eight), nil, shared(eight)},
 		{"as-long-as-it-goes", frags(eight+" nine", eight+" nine"), nil, shared(eight + " nine")},
-		{"case", frags(strings.ToUpper(eight), eight), nil, shared(eight)},
 		{
-			"punctuation-and-code-marks",
-			frags("(one), \"two\" `three` **four** five: six; <seven> eight.", eight), nil,
-			shared(eight),
-		},
-		{
-			"crlf-and-list-numbers",
-			frags("1. one two\r\n2. three four five\r\n- six seven\r\n## eight\r\n", eight), nil,
-			shared(eight),
+			"digits-are-words",
+			frags("one two three four five six seven 8", "one two three four five six seven 8"), nil,
+			shared("one two three four five six seven 8"),
 		},
 		{
 			"include-ends-a-run",
@@ -303,13 +321,13 @@ func scanCases() []scanCase {
 			[]allowedPhrase{noReason},
 			[]string{`no reason: "` + eight + `" of ` + a + " and " + b},
 		},
-	}
+	})
 }
 
 func TestSharedPhrasesScan(t *testing.T) {
 	t.Parallel()
 
-	compared := testutil.CountCases(t, 15)
+	compared := testutil.CountCases(t, 24)
 	for _, tc := range scanCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
