@@ -56,8 +56,9 @@ owner carry the question ID of the
   Each prompt says how to go on without the skill. A fragment says that a skill
   changes no rule of the prompt or of the repository.
 - The red run rule: no code of a change of behavior before its failing test; a
-  refactoring with a test that passes before and after; a test-only change with
-  a mutant; docs only with a reason line; a change of text with no change of
+  refactoring with a test that passes before and after, also for unused code
+  and a new dependency version with no change of behavior, and a test-only
+  change with a mutant (`Q7`); docs only with a reason line; a change of text with no change of
   behavior with a reason line (`Q4`); a change that no test can run with a
   quoted run, or the reason when no run is possible (`Q2`), and the approval of
   the lead. A golden file written after the code is not the failing test (`Q3`).

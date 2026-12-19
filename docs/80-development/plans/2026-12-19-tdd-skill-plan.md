@@ -10,7 +10,7 @@ landed. The texts of this plan are for that order. Section 7.3 lists what
 differs if this task lands first.
 
 Each text of this plan that depends on an open question uses the recommended
-answer and names the question (`Q1` to `Q6`).
+answer and names the question (`Q1` to `Q7`).
 
 ## 1. Goal
 
@@ -220,8 +220,9 @@ New (the whole file):
     again after the code is not the failing test of the change.
 ```
 
-`Q2` (no run is possible), `Q3` (golden files) and `Q4` (text with no change of
-behavior) change these lines.
+`Q2` (no run is possible), `Q3` (golden files), `Q4` (text with no change of
+behavior) and `Q7` (tests only, unused code, dependency versions) change these
+lines.
 
 #### `library/fragments/review-rubric.md`
 
@@ -513,9 +514,9 @@ which names the loaded plugins there.
 | R-2 | The capability has the name `superpowers`, the name of the source and of the plugin. | One name for one thing. | A rename changes the core, the project patches and the docs. |
 | R-3 | The skill rule is a fragment that only `lead` and `developer` include. | Two personas state it, and the phrase test refuses a repeat. | A project that gives the capability to another persona adds the include. |
 | R-4 | The evidence of the red run stays the quoted run of the report. A commit is accepted too. | The git workflow asks for passing checks before a commit. O3 says "commit order or a quoted red run". | A reviewer can refuse a squashed branch only when the report has no run. |
-| R-5 | A new dependency version that is to change no behavior is a refactoring. Else it is a change of behavior. | The brief asks the plan to decide it. | One line of the rule. |
-| R-6 | A test-only change has no run before it; a mutant shows that the test can fail. | No code changes, and check 2 already asks for the mutant. | One line of the rule. |
-| R-7 | The removal of code that nothing uses is a refactoring. | No behavior changes. | One line of the rule. |
+| R-5 | A new dependency version that is to change no behavior is a refactoring. Else it is a change of behavior. | The brief asks the plan to decide it. O3 does not name it, so the owner confirms it (`Q7`). | One line of the rule. |
+| R-6 | A test-only change has no run before it; a mutant shows that the test can fail. | No code changes, and check 2 already asks for the mutant. The owner confirms it (`Q7`). | One line of the rule. |
+| R-7 | The removal of code that nothing uses is a refactoring. | No behavior changes. The owner confirms it (`Q7`). | One line of the rule. |
 | R-8 | No new field in a task template for the approval. | A project template must keep each field line of the core one, so a new field breaks project templates. | The approval is less visible in the brief. |
 | R-9 | The ADRs that ADR 0040 amends get their mark in the commit of the code round that sets ADR 0040 to Accepted. | The status of ADR 0040 is Proposed now, and the rule of the docs marks an old ADR when the change is decided. This reads "in the same commit" of `.claude/rules/docs.md` as the commit that accepts the ADR. | The index is stale for one round. |
 
@@ -663,6 +664,7 @@ Each step starts with its failing test, and quotes its output.
 | Q4 | Does a change of text that changes no behavior (a typo, a rewording with the same meaning, a comment) stay with no red run and a reason line? O3 names only docs. | (a) yes, as today; (b) only comments and docs; a reworded prompt needs a run; (c) it needs the approval of the lead | (a) | (a) wrong: a rewording that changes behavior passes with a reason line, and a reviewer must see it. (c): an approval for each typo. |
 | Q5 | When does the lead approve an exception? | (a) after the work, when it reads the report, and before the reviewer; the lead can also approve before; (b) only before the change: the member asks first and waits | (a) | (a) wrong: the member makes a change that the lead then refuses, and does it again with a test. (b): each CI change stops the member for one round. |
 | Q6 | Where does the approval contract live? | (a) a new protocol `red-run-exception`; (b) sections of `brief-report` and a sentence in the rubric | (a) | (a): a project lead persona of its own must include one more section, or the team fails to build. (b): the contract has two homes. |
+| Q7 | O3 does not name a change of tests only, the removal of code that nothing uses, or a new dependency version. Which case does each one get? | (a) tests only: no run before, a mutant; unused code and a version with no change of behavior: a refactoring; (b) each one is a change that no test can run first, with the approval of the lead | (a) | (a) wrong: a removal or an update that changes behavior passes with no failing test. (b): an approval for each small change. |
 
 ## 11. When the older ADRs get their mark
 
