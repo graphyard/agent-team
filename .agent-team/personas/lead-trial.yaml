@@ -6,7 +6,8 @@ tools:
       - "Bash(date:*)"
       - "Bash(make tools)"
 prompt: |
-  Trial rules for review and merge (they win over step 3 and step 4 above):
+  Trial rules for review and merge (they win over steps 3 and 4 above, and
+  over "Briefs and reports"):
 
   1. Keep `findings.md` in the task folder: one row per finding, never
      deleted. Columns: ID, source, rank, requirement, evidence, change
@@ -27,9 +28,9 @@ prompt: |
   5. When no review has an open P0 or P1, write a brief for the
      adversarial reviewer that you start, where `<member>` is its member
      name: `brief-<member>.md` for its first verdict, and a new round file
-     (step 1 above) for each later verdict. Give the worktree, the commits,
-     the design pages, the plan, the ADRs and the owner decisions, and the
-     verdict number `<n>`.
+     (see "Briefs and reports") for each later verdict. Give the worktree, the
+     commits, the design pages, the plan, the ADRs and the owner decisions, and
+     the verdict number `<n>`.
      Do not give it a review, `findings.md`, `log.md` or your conclusions.
      Trial `I-92`: if the adversarial reviewer member has
      had no message in this run, send the brief to it. Otherwise ask the

@@ -493,8 +493,10 @@ the lead tells the user the path of each brief, the start tip of its round
 and the member that it is for, and the user passes them.
 
 The text of a persona that names the hand-off points at the section. For
-example, step 2 of the lead is "Hand each brief to its member, for example
-`developer` or `reviewer`, as the section Hand-offs says." The lead reports
+example, the role `lead` of the core protocol `brief-report`
+([protocols](20-config-generator.md#79-protocols)) says "Hand each brief to
+its member, for example `developer` or `reviewer`, as the section Hand-offs
+says." The lead reports
 to the user, and lands, asks owner questions and starts a `-process` task
 only as the [team workflow](30-team-workflow.md) says.
 

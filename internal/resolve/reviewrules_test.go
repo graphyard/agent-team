@@ -191,7 +191,7 @@ func TestReviewRulePairs(t *testing.T) {
 		},
 		{
 			"commit of a developer", lead, "tell it to commit its work on `task/<task id>`",
-			developer, "Each brief for such a member says so",
+			developer, "Each brief for you says so",
 		},
 	}
 	compared := testutil.CountCases(t, 11)

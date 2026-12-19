@@ -15,6 +15,40 @@ import (
 // projectTeam is the team file of the project layer of this repository.
 const projectTeam = "teams/default.yaml"
 
+// TestTrialRulesNameCoreSections checks that each section that the trial rules
+// of the lead name by its heading is in the prompt of the lead of this
+// repository.
+func TestTrialRulesNameCoreSections(t *testing.T) {
+	t.Parallel()
+
+	files := layerFiles(t)
+	trial := words(files["personas/lead-trial.yaml"])
+
+	team, err := os.ReadFile(filepath.Join(layerDir(), projectTeam))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	files[projectTeam] = string(team)
+	prompt := member(t, build(t, newFixture(t, files), defaultTeam, ""), lead).Prompt
+	compared := testutil.CountCases(t, 2)
+
+	for _, name := range []string{"Briefs and reports", "Push and merge"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+
+			if !strings.Contains(trial, `"`+name+`"`) {
+				t.Errorf("the trial rules of the lead do not name %q", name)
+			}
+
+			if got := strings.Count(prompt, "\n### "+name+"\n"); got != 1 {
+				t.Errorf("the prompt of the lead has the heading %q %d times, want 1", name, got)
+			}
+		})
+	}
+}
+
 // TestProjectPatchesBuild checks A22: the project layer of this repository
 // (its personas, fragments and team) builds on the core library, the developer
 // has the core definition of done once and only the project parts of it in its

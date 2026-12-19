@@ -13,8 +13,9 @@
 > protocol file, the include of a role, the merge of the files of a protocol,
 > the limits with the variable `limit.<name>` (section 8), the check of the
 > file names, the roles of members with their sources, `protocol_roles` in the
-> effective configuration (section 9.4) and the check of the team.
-> Not yet: the protocols of the core library (section 7.9); and the time
+> effective configuration (section 9.4), the check of the team and the core
+> protocol `brief-report`.
+> Not yet: the core protocol `review-round` (section 7.9); and the time
 > measurements of section 11. The test times the session writing with
 > the libraries already open. No test times a cold fetch of a library or a
 > source.

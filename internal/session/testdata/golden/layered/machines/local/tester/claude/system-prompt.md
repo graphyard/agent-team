@@ -109,8 +109,8 @@ only when the user asks.
 - A task across repositories uses the same branch name, `task/<task id>`,
   in each repository.
 - Members do not create or remove worktrees.
-- Members other than the lead work only in the worktrees of their brief.
-  They do not write in the main checkout of a repository.
+- Members other than the lead do not write in the main checkout of a
+  repository.
 - In the main checkout, the lead only runs git: to fetch, to add and
   remove worktrees, to check and land a task, and to clean up.
 - One member at a time writes in a worktree.
@@ -181,10 +181,8 @@ To put work aside, make a WIP commit.
 
 ### Push and merge
 
-- A member on the `developer` persona commits its work on `task/<task id>`
-  in its worktree. Each brief for such a member says so. Other members
-  commit only when their brief says so. A member other than the lead must
-  never push.
+- A member that is not on the `developer` persona commits only when its
+  brief says so. A member other than the lead must never push.
 - The lead lands a task only when the user asks. In each repository of the
   task:
   1. In the main checkout, run `git rev-parse task/<task id>`. A review whose

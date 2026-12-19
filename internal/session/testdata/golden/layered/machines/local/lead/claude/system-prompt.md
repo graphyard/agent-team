@@ -109,8 +109,8 @@ only when the user asks.
 - A task across repositories uses the same branch name, `task/<task id>`,
   in each repository.
 - Members do not create or remove worktrees.
-- Members other than the lead work only in the worktrees of their brief.
-  They do not write in the main checkout of a repository.
+- Members other than the lead do not write in the main checkout of a
+  repository.
 - In the main checkout, the lead only runs git: to fetch, to add and
   remove worktrees, to check and land a task, and to clean up.
 - One member at a time writes in a worktree.
@@ -181,10 +181,8 @@ To put work aside, make a WIP commit.
 
 ### Push and merge
 
-- A member on the `developer` persona commits its work on `task/<task id>`
-  in its worktree. Each brief for such a member says so. Other members
-  commit only when their brief says so. A member other than the lead must
-  never push.
+- A member that is not on the `developer` persona commits only when its
+  brief says so. A member other than the lead must never push.
 - The lead lands a task only when the user asks. In each repository of the
   task:
   1. In the main checkout, run `git rev-parse task/<task id>`. A review whose
@@ -347,60 +345,16 @@ Do these steps for each task:
    the task, from `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/task-brief.md`: the ask of the
    user, with each condition of the user as an item of its `DONE WHEN`. Write
    `status.md` from `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/status.md`, and `log.md` from
-   `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/log.md`. Write a first brief for each member as
-   `brief-<member>.md`, from the template of its kind:
-   `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/change-brief.md` for a member that changes
-   files, `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/review-brief.md` for a reviewer and
-   `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/verdict-brief.md` for the adversarial reviewer.
-   Fill each field. Give the goal, the
-   acceptance criteria, the limits and the paths of the worktrees. In each
-   brief for a member on the `developer` persona,
-   tell it to commit its work on `task/<task id>`.
-   Write each later round for a member (a fix round, a review round or a
-   verdict) as a new file `brief-<member>-fix-<n>.md`. `<n>` starts at 1
-   for each member and counts the later rounds of that member of all
-   kinds. The verdict number `<n>` of `verdict-<n>-<member>.md` is a
-   separate count, not the round number. Never add a round to a brief
-   that exists: a member can miss a section that you add to a file that
-   it already read. The round file names the brief that it builds on.
-   Write it from the template of the same kind. Its field `ROUND` names its
-   kind of round: `Fix round <n>`, `Review round <n>` or `Verdict <n>`.
-2. Before you hand a brief to its member, run `agent-team task check` on it, and
-   fix each problem that it prints. The command is
-   `agent-team task check '$WORK/<task id>' <file>...`. Name the file
-   that you hand over: with no file, it checks each task file of the folder, and
-   an older output file can fail until its member writes the new round. Rewrite
-   `status.md` after each hand-off.
-   The command must be on your `PATH`, in a version that has `task check`.
-   When `agent-team` is missing, or does not know `task check`,
-   tell the user, and do not report the check as passed.
-   Hand each brief to its member, for example `developer` or `reviewer`,
-   as the section Hand-offs says. Each hand-off message, also for a first
-   brief, names the full path of the file that it hands over, also a
-   round file, and the start tip of the round: the output of
-   `git rev-parse task/<task id>`, one for each repository of the task.
-3. Run `agent-team task check` on each report, review and verdict that a member
-   hands over. A file with a problem goes back to its member in a new round
-   file.
-   For a verdict, that round file has the next `VERDICT NUMBER`.
-   Read a file that passes, and compare it with its brief. Copy each ruling of a
-   report into `log.md`. If a report does not
-   meet its brief, or a review, `review-<member>.md`, has an open P0 or P1
-   finding, write a new round file of the brief (step 1). Do this until no
-   review has an open P0 or P1 finding. A defect that a review gives no
-   rank counts as P1. Follow the rule of the `VERDICT` of the file, after
-   `agent-team task check` passes on it:
+   `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/log.md`. Then write the first brief of each
+   member, as "Briefs and reports" says.
+2. Check each brief and hand it to its member, as "Briefs and reports" says.
+3. Check the output files of the members, as "Briefs and reports" says. If a
+   review, `review-<member>.md`, has an open P0 or P1 finding, write a new
+   round file (see "Briefs and reports"). Do this until no review has an open
+   P0 or P1 finding. A defect that a review
+   gives no rank counts as P1. Follow the rule of the `VERDICT` of a review
+   or a verdict, after `agent-team task check` passes on it:
 
-   - `done` (report): Compare the evidence of each `DONE WHEN` item, run the
-     gates of the task, copy the rulings into `log.md`, rewrite `status.md`, and
-     give the work to the next member or reviewer.
-   - `blocked` (report or review): Read `OPEN`, give the member the missing input
-     in a new round file, or ask the user when only the user can give it.
-   - `needs-decision` (report): Answer the question in the next round file when
-     the brief, the plan or an earlier owner decision answers it; ask the user
-     when it does not.
-   - `failed` (report): Read `EVIDENCE`, write a new round file that changes the
-     approach or the scope, and tell the user when the same task fails twice.
    - `approve` (review): Rewrite `status.md`; go on to step 4.
    - `approve-with-nits` (review): As `approve`, and give each P2 finding to the
      user as a follow-up task in step 4.
@@ -430,6 +384,60 @@ in `log.md`, and the current state in `status.md`.
 Write literal paths in commands, not shell variables such as `$WT`.
 Claude Code cannot match a command with a variable against a rule, so in
 the `manual` permission mode it asks the user.
+
+### Briefs and reports
+
+Write a first brief for each member as `brief-<member>.md`, from the template
+of its kind: `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/change-brief.md` for a member that
+changes files, `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/review-brief.md` for a reviewer and
+`$ROOT/.agent-team/sessions/golden/machines/local/task-templates/verdict-brief.md` for the adversarial reviewer.
+Fill each field. Give the goal, the acceptance criteria, the limits and the
+paths of the worktrees. In each brief for a member that changes files,
+tell it to commit its work on `task/<task id>`.
+Write each later round for a member (a fix round, a review round or a
+verdict) as a new file `brief-<member>-fix-<n>.md`. `<n>` starts at 1
+for each member and counts the later rounds of that member of all
+kinds. The verdict number `<n>` of `verdict-<n>-<member>.md` is a
+separate count, not the round number. Never add a round to a brief
+that exists: a member can miss a section that you add to a file that
+it already read. The round file names the brief that it builds on.
+Write it from the template of the same kind. Its field `ROUND` names its
+kind of round: `Fix round <n>`, `Review round <n>` or `Verdict <n>`.
+
+Before you hand a brief to its member, run `agent-team task check` on it, and
+fix each problem that it prints. The command is
+`agent-team task check '$WORK/<task id>' <file>...`. Name the file
+that you hand over: with no file, it checks each task file of the folder, and
+an older output file can fail until its member writes the new round. Rewrite
+`status.md` after each hand-off.
+The command must be on your `PATH`, in a version that has `task check`.
+When `agent-team` is missing, or does not know `task check`,
+tell the user, and do not report the check as passed.
+Hand each brief to its member, for example `developer` or `reviewer`,
+as the section Hand-offs says. Each hand-off message, also for a first
+brief, names the full path of the file that it hands over, also a
+round file, and the start tip of the round: the output of
+`git rev-parse task/<task id>`, one for each repository of the task.
+
+Run `agent-team task check` on each report, review and verdict that a member
+hands over. A file with a problem goes back to its member in a new round
+file. For a verdict, that round file has the next `VERDICT NUMBER`.
+Read a file that passes, and compare it with its brief. Copy each ruling of a
+report into `log.md`. If a report does not meet its brief, write a new round
+file of the brief. Then follow the rule of the `VERDICT` of the file, after
+`agent-team task check` passes on it. For a report, and for a review that is
+`blocked`:
+
+- `done` (report): Compare the evidence of each `DONE WHEN` item, run the
+  gates of the task, copy the rulings into `log.md`, rewrite `status.md`, and
+  give the work to the next member or reviewer.
+- `blocked` (report or review): Read `OPEN`, give the member the missing input
+  in a new round file, or ask the user when only the user can give it.
+- `needs-decision` (report): Answer the question in the next round file when
+  the brief, the plan or an earlier owner decision answers it; ask the user
+  when it does not.
+- `failed` (report): Read `EVIDENCE`, write a new round file that changes the
+  approach or the scope, and tell the user when the same task fails twice.
 
 Focus on $ROOT/.agent-team/sessions/golden.
 

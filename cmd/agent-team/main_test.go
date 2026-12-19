@@ -496,7 +496,7 @@ func TestExplainProtocolRoles(t *testing.T) {
 		dev  = "project:teams/dev"
 		team = "name: dev\nmembers:\n  tester: {persona: ext:personas/tester, " +
 			"with: {prompt: \"{{include \\\"project:protocols/x.md#tester\\\"}}\"}}\n" +
-			"  other: {persona: ext:personas/tester}\n"
+			"  other: {persona: ext:personas/tester, with: {prompt_mode: replace, prompt: bare}}\n"
 	)
 	f := newFixture(t, "v1")
 	dir := filepath.Join(f.root, project.DirName)
@@ -504,8 +504,13 @@ func TestExplainProtocolRoles(t *testing.T) {
 	write(t, filepath.Join(dir, "protocols", "x.md"), "---\nroles: {tester: {}}\n---\n## tester\nT\n")
 	f.mustOK(t, nameLock)
 
-	cases := map[string][]string{testerName: {"x#tester"}, "other": {}}
-	lists := map[string]string{testerName: "protocol_roles:\n        - x#tester\n", "other": "protocol_roles: []\n"}
+	// The tester also takes the role member of the core protocol, in the work
+	// folder text. The other member replaces its whole prompt, so it has none.
+	cases := map[string][]string{testerName: {"brief-report#member", "x#tester"}, "other": {}}
+	lists := map[string]string{
+		testerName: "protocol_roles:\n        - brief-report#member\n        - x#tester\n",
+		"other":    "protocol_roles: []\n",
+	}
 	compared := testutil.CountCases(t, 2)
 	session := strings.TrimSpace(f.mustOK(t, nameBuild, teamFlag, dev))
 	data, err := os.ReadFile(filepath.Join(session, "manifest.json")) //nolint:gosec // a file of the test session

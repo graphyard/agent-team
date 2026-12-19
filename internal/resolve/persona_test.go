@@ -35,7 +35,8 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 		{
 			lead, "core:personas/lead", model("opus", "high"),
 			workTools(f.root, team),
-			claudeOf(t, f, lead, "default") + "\n\n" + withWorkRoot(f, "default", personaText(t, leadPersona)) + "\n",
+			claudeOf(t, f, lead, "default") + "\n\n" +
+				withWorkRoot(f, "default", withFragments(t, personaText(t, leadPersona))) + "\n",
 		},
 		{
 			developer, "core:personas/developer", model("sonnet", "medium"),
@@ -44,7 +45,8 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 				// developer removes Agent.
 				keyDeny: anys(append(claudeDeny()[1:], addedDeny(f.root, team, developer)...)...),
 			},
-			claudeOf(t, f, developer, "default") + "\n\n" + developerText + "\n\n" +
+			claudeOf(t, f, developer, "default") + "\n\n" +
+				fragment(t, "protocols/brief-report.md#developer") + "\n\n" +
 				withFragments(t, fragment(t, codingFragment)) + "\n\n" +
 				withFragments(t, fragment(t, doneFragment)) + "\n\n" +
 				fragment(t, qualityFragment) + "\n",
@@ -56,7 +58,7 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 				keyDeny:  anys(append(claudeDeny(), addedDeny(f.root, team, reviewer)...)...),
 			},
 			claudeOf(t, f, reviewer, "default") + "\n\n" +
-				withFragments(t, asMember(personaText(t, reviewPersona), reviewer)) + "\n",
+				asMember(withFragments(t, personaText(t, reviewPersona)), reviewer) + "\n",
 		},
 		{
 			adversarial, "core:personas/adversarial-reviewer", model("opus", "high"),
@@ -65,7 +67,7 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 				keyDeny:  anys(append(claudeDeny(), addedDeny(f.root, team, adversarial)...)...),
 			},
 			claudeOf(t, f, adversarial, "default") + "\n\n" +
-				withFragments(t, asMember(personaText(t, adversarialPersona), adversarial)) + "\n",
+				asMember(withFragments(t, personaText(t, adversarialPersona)), adversarial) + "\n",
 		},
 	}
 	compared := testutil.CountCases(t, 4)
@@ -274,7 +276,7 @@ func gitWorkflowPhrases() []string {
 		"the reviewer runs `git fetch`, then\n`git diff <remote>/<default branch>...task/<task id>`",
 		"Use absolute paths",
 		"Do not stop a process that you did not start", "run `rm -f` on each file by its absolute path",
-		"`review-<member>.md`", "branch -d", "rmdir", "commits its work on `task/<task id>`",
+		"`review-<member>.md`", "branch -d", "rmdir", "A member that is not on the `developer` persona commits only",
 		"rebase onto `<remote>/<default branch>`", "In the main checkout, the lead only runs git",
 		"run each command of the task in its\n  worktree", "must print nothing",
 		"Run `cd '<worktree>'`, then\n   `git rev-parse --show-toplevel`", "Run `git fetch`, then\n",
@@ -330,7 +332,7 @@ func leadPhrases() []string {
 		"Write literal paths in commands, not shell variables",
 		"This rule is about the `Edit` and `Write` tools\nand changes to code",
 		"The git and code search steps of the workflow are\nallowed",
-		"Hand each brief to its member, for example `developer` or `reviewer`,\n   as the section Hand-offs says.",
+		"Hand each brief to its member, for example `developer` or `reviewer`,\nas the section Hand-offs says.",
 	}
 }
 
@@ -372,7 +374,7 @@ func TestCorePromptText(t *testing.T) {
 			[]string{"Commit", "push", "rebase"},
 		},
 		{
-			"lead", personaText(t, leadPersona),
+			"lead", withFragments(t, personaText(t, leadPersona)),
 			[]string{"1", "2", "3", "4", "5"},
 			leadPhrases(),
 			[]string{"The user gives it to that member", "Give each brief to its member"},
@@ -383,7 +385,7 @@ func TestCorePromptText(t *testing.T) {
 			nil,
 		},
 		{
-			"work folder", fragment(t, workFragment), nil,
+			"work folder", withFragments(t, fragment(t, workFragment)), nil,
 			[]string{
 				"{{team.work_dir}}", genericBrief, "report-<member>.md", "review-<member>.md",
 				"log.md", "<repo name>/", "rules 2 and 9",
@@ -441,9 +443,11 @@ func TestCorePromptText(t *testing.T) {
 func TestCorePromptsForbidOnly(t *testing.T) {
 	t.Parallel()
 	texts := map[string]string{
-		codingFragment: fragment(t, codingFragment), workFragment: fragment(t, workFragment),
-		gitFragment: fragment(t, gitFragment), searchFragment: fragment(t, searchFragment),
-		leadPersona: personaText(t, leadPersona), reviewPersona: personaText(t, reviewPersona),
+		codingFragment: fragment(t, codingFragment), gitFragment: fragment(t, gitFragment),
+		searchFragment: fragment(t, searchFragment),
+		workFragment:   withFragments(t, fragment(t, workFragment)),
+		leadPersona:    withFragments(t, personaText(t, leadPersona)),
+		reviewPersona:  withFragments(t, personaText(t, reviewPersona)),
 	}
 	danger := []string{rmRF, "git stash", "codegraph init", "codegraph unlock", "git branch -D", "--force"}
 	found := 0
@@ -508,7 +512,7 @@ func TestOwnAddDirsReplaceWorkRoot(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, map[string]string{
 		soloPersona: "extends: core:personas/developer\nadd_dirs: [/x]\n",
-		teamTFile:   soloTeamBody,
+		teamTFile:   soloTeamBody + "  lead: {persona: \"core:personas/lead\"}\n",
 	})
 	team := build(t, f, teamT, "")
 	if got := member(t, team, "solo").Persona["add_dirs"]; !reflect.DeepEqual(got, []any{"/x"}) {
@@ -588,22 +592,22 @@ func TestPromptLayers(t *testing.T) {
 			"    with: {prompt: WITH}\n",
 	})
 	team := build(t, f, teamT, with("{prompt: SESSION}"))
-	want := claudeOf(t, f, lead, "t") + "\n\n" + withWorkRoot(f, "t", personaText(t, leadPersona)) +
+	want := claudeOf(t, f, lead, "t") + "\n\n" + withWorkRoot(f, "t", withFragments(t, personaText(t, leadPersona))) +
 		"\n\nPATCH\n\nWITH\n\nSESSION\n"
 	if got := personaPrompt(t, member(t, team, lead)); got != want {
 		t.Errorf("Prompt = %q, want %q", got, want)
 	}
 	lower := claudeOf(t, f, lead, "default") + "\n\n" +
-		withWorkRoot(f, "default", personaText(t, leadPersona)) + "\n\nPATCH"
+		withWorkRoot(f, "default", withFragments(t, personaText(t, leadPersona))) + "\n\nPATCH"
 	tests := []struct {
 		name, session, want string
 	}{
-		{"replace", with("{prompt_mode: replace, prompt: ONLY}"), "ONLY\n"},
+		{"replace", loneLead("{prompt_mode: replace, prompt: ONLY}"), "ONLY\n"},
 		{"append", with("{prompt: MORE}"), lower + "\n\nMORE\n"},
-		{"replace with empty", with("{prompt_mode: replace, prompt: \"\"}"), ""},
+		{"replace with empty", loneLead("{prompt_mode: replace, prompt: \"\"}"), ""},
 		{"empty adds nothing", with("{prompt: \"\"}"), lower + "\n"},
-		{"null removes", with("{prompt: null}"), ""},
-		{"crlf lower", with("{prompt_mode: replace, prompt: \"A\\r\\n\"}"), "A\n"},
+		{"null removes", loneLead("{prompt: null}"), ""},
+		{"crlf lower", loneLead("{prompt_mode: replace, prompt: \"A\\r\\n\"}"), "A\n"},
 		{"block text", with("{prompt: \"MORE\\n\\n\\n\"}"), lower + "\n\nMORE\n"},
 	}
 	for _, tt := range tests {
@@ -907,7 +911,7 @@ func TestUnknownVariable(t *testing.T) {
 func TestLiteralBracesKept(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, nil)
-	team := build(t, f, "", with("{prompt_mode: replace, prompt: \"{{ .Foo }} {{Bar}}\"}"))
+	team := build(t, f, "", loneLead("{prompt_mode: replace, prompt: \"{{ .Foo }} {{Bar}}\"}"))
 	if got := personaPrompt(t, member(t, team, lead)); got != "{{ .Foo }} {{Bar}}\n" {
 		t.Errorf("Prompt = %q", got)
 	}
@@ -1171,7 +1175,7 @@ func TestPromptSourcesTwoMembersOnePersona(t *testing.T) {
 	want := []string{
 		libCore + ":" + basePersona, libCore + ":" + claudePersona,
 		libCore + ":personas/lead.yaml", libProject + ":" + teamTFile,
-		libCore + ":" + rulesFragment, libCore + ":" + workFragment,
+		libCore + ":" + rulesFragment, libCore + ":" + workFragment, libCore + ":" + briefProtocol,
 		libCore + ":" + gitFragment, libCore + ":" + searchFragment,
 		libCore + ":capabilities/plain-english.yaml", libCore + ":capabilities/tokeneconomizer.yaml",
 		libCore + ":capabilities/codegraph.yaml", // the core tools

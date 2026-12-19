@@ -22,20 +22,28 @@ import (
 // extCommit is the commit that the fixture library ext pretends to be at.
 const extCommit = "0123456789abcdef0123456789abcdef01234567"
 
-const (
-	baseText      = "You are %s on team %s. You start in %s."
-	developerText = "You write the code for the tasks that the lead gives you."
-)
+const baseText = "You are %s on team %s. You start in %s."
 
-// fragment returns the content of the core fragment path, without the
-// trailing newlines.
+// fragment returns the text of a core fragment without its trailing newlines.
+// For a path "<file>#<role>", it returns that role section of a core protocol.
 func fragment(t *testing.T, path string) string {
 	t.Helper()
-	b, err := fs.ReadFile(corelib.FS, path)
+	file, role, section := strings.Cut(path, "#")
+	b, err := fs.ReadFile(corelib.FS, file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return strings.TrimRight(string(b), "\n")
+	if !section {
+		return strings.TrimRight(string(b), "\n")
+	}
+	texts, err := resolve.ProtocolSections(string(b), file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if texts[role] == "" {
+		t.Fatalf("%s has no section %s", file, role)
+	}
+	return strings.TrimRight(texts[role], "\n")
 }
 
 // corePersona is the parent, the prompt and the tool lists of a persona
@@ -77,8 +85,8 @@ func personaText(t *testing.T, path string) string {
 }
 
 // withFragments returns text with each {{include "path"}} replaced by the core
-// fragment path, without its trailing newlines, and with the includes of the
-// fragment replaced too.
+// fragment or role section path, without its trailing newlines, and with the
+// includes of that text replaced too.
 func withFragments(t *testing.T, text string) string {
 	t.Helper()
 	matches, err := resolve.IncludeMatches(text, "text")
@@ -102,13 +110,13 @@ func asMember(text, name string) string {
 // name of team in the fixture f: the base text, the operating rules, the
 // work folder text, the git workflow and the code search text of the core
 // base persona, then the text of the claude persona, with the work root
-// filled in and without the trailing newline.
+// filled in and without the trailing newline, and with each include expanded.
 func claudeOf(t *testing.T, f fixture, name, team string) string {
 	t.Helper()
 	text := fmt.Sprintf(baseText, name, team, f.root) + "\n\n" + fragment(t, rulesFragment) +
 		"\n\n" + fragment(t, workFragment) + "\n\n" + fragment(t, gitFragment) +
 		"\n\n" + fragment(t, searchFragment) + "\n\n" + personaText(t, claudePersona)
-	return withWorkRoot(f, team, text)
+	return withWorkRoot(f, team, withFragments(t, text))
 }
 
 // withWorkRoot returns text with each {{team.work_dir}} replaced by the work
@@ -140,6 +148,7 @@ const (
 	patchFile          = "personas/p.yaml"
 	patchRef           = "project:personas/p.yaml"
 	extraFragment      = "fragments/extra.md"
+	briefProtocol      = "protocols/brief-report.md"
 	rulesFragment      = "fragments/operating-rules.md"
 	codingFragment     = "fragments/claude-coding.md"
 	doneFragment       = "fragments/definition-of-done.md"
@@ -253,6 +262,13 @@ func session(t *testing.T, content string) string {
 // layer body.
 func with(body string) string {
 	return "members:\n  lead:\n    with: " + body + "\n"
+}
+
+// loneLead is with for a default team of the lead only. A lead with a replaced
+// prompt takes no role of a protocol, so the developer and the reviewer, which
+// need one, leave the team.
+func loneLead(body string) string {
+	return with(body) + "  developer: null\n  reviewer: null\n"
 }
 
 func writeFile(t *testing.T, path, content string) {

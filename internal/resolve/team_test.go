@@ -331,6 +331,7 @@ func TestSourcesListed(t *testing.T) {
 		{"", "session.yaml", ""},
 		{libCore, rulesFragment, version.Version},
 		{libCore, workFragment, version.Version},
+		{libCore, briefProtocol, version.Version},
 		{libCore, gitFragment, version.Version},
 		{libCore, searchFragment, version.Version},
 		{libProject, extraFragment, ""},
@@ -564,7 +565,8 @@ func TestTeamRootBadChar(t *testing.T) {
 		"with hub":         messagesTeam("messages: {hub: lead}\n"),
 		"without messages": messagesTeam(""),
 		"hub alone":        hubAlone,
-		"core developer":   "name: t\nmembers:\n  developer: {persona: \"core:personas/developer\"}\n",
+		"core developer": "name: t\nmembers:\n  developer: {persona: \"core:personas/developer\"}\n" +
+			"  lead: {persona: \"core:personas/lead\"}\n",
 	}
 	refuses := map[string]bool{"with hub": true, "core developer": true}
 	compared := testutil.CountCases(t, 28)
@@ -662,8 +664,8 @@ type workRootCase struct {
 // workRootCases returns the rows of TestTeamWorkRootInRoot.
 func workRootCases() []workRootCase {
 	const (
-		developerTeam = "name: t\nmembers:\n  developer: {persona: \"core:personas/developer\"}\n"
 		leadTeam      = "name: t\nmembers:\n  lead: {persona: \"core:personas/lead\"}\n"
+		developerTeam = leadTeam + "  developer: {persona: \"core:personas/developer\"}\n"
 		memberTeam    = "name: t\nmembers:\n  m: {persona: pm}\n"
 		memberName    = "m"
 		extendsClaude = "extends: core:personas/claude\n"
