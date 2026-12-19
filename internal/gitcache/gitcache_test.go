@@ -364,24 +364,17 @@ func TestHostileURLsRunNothing(t *testing.T) {
 }
 
 // victimState returns the HEAD commit and the short status of the repository
-// in dir. It strips GIT_* variables, so that it reads dir and nothing else.
+// in dir. It runs git with [testutil.GitEnv], so that it reads dir and nothing
+// else.
 func victimState(t *testing.T, dir string) string {
 	t.Helper()
-
-	var env []string
-
-	for _, kv := range os.Environ() {
-		if !strings.HasPrefix(kv, "GIT_") {
-			env = append(env, kv)
-		}
-	}
 
 	out := make([]string, 0, 2)
 
 	for _, args := range [][]string{{"rev-parse", "HEAD"}, {"status", "--porcelain"}} {
 		cmd := exec.CommandContext(t.Context(), "git", args...) //nolint:gosec // fixed git, test arguments
 		cmd.Dir = dir
-		cmd.Env = env
+		cmd.Env = testutil.GitEnv()
 
 		b, err := cmd.CombinedOutput()
 		if err != nil {
@@ -413,8 +406,11 @@ func TestFetchIgnoresCallerRepository(t *testing.T) {
 			// commit, so a checkout of the library commit would succeed in it.
 			victim := filepath.Join(t.TempDir(), "victim")
 
-			out, err := exec.CommandContext(t.Context(), "git", "clone", "-q", //nolint:gosec // test arguments
-				strings.TrimPrefix(url, filePrefix), victim).CombinedOutput()
+			clone := exec.CommandContext(t.Context(), "git", "clone", "-q", //nolint:gosec // test arguments
+				strings.TrimPrefix(url, filePrefix), victim)
+			clone.Env = testutil.GitEnv()
+
+			out, err := clone.CombinedOutput()
 			if err != nil {
 				t.Fatalf("clone: %v\n%s", err, out)
 			}

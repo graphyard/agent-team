@@ -60,14 +60,15 @@ var (
 )
 
 // childEnv returns base without the variables that tie a child to a herdr
-// core, to the XDG folders or to the calling Claude session, with extra
-// appended. It drops every HC_* variable. CLAUDE_CONFIG_DIR stays: it names
-// the personal setup that the isolation test must keep out. The cost: the
-// probe does not see Claude variables that the user sets on purpose, while a
-// real launch inherits the environment of the core.
+// core, to the XDG folders, to the calling Claude session or to a git
+// repository of the caller, with extra appended. It drops every HC_* variable,
+// and every GIT_ variable, because hc and claude run git. CLAUDE_CONFIG_DIR
+// stays: it names the personal setup that the isolation test must keep out.
+// The cost: the probe does not see Claude or git variables that the user sets
+// on purpose, while a real launch inherits the environment of the core.
 func childEnv(base []string, extra ...string) []string {
 	var env []string
-	for _, kv := range base {
+	for _, kv := range testutil.WithoutGitVars(base) {
 		k, _, _ := strings.Cut(kv, "=")
 		drop := strings.HasPrefix(k, "HC_") || k == "XDG_CONFIG_HOME" || k == "XDG_STATE_HOME" ||
 			k == "AI_AGENT" || (strings.HasPrefix(k, "CLAUDE") && k != "CLAUDE_CONFIG_DIR")
@@ -453,7 +454,7 @@ func TestChildEnv(t *testing.T) {
 	base := []string{
 		envPath, "HC_SESSION=default", "HC_SOCKET=/s", "HC_TERMINAL_SOCKET=/t", "HC_TERMINAL_ID=t3",
 		"XDG_CONFIG_HOME=/c", "XDG_STATE_HOME=/s", "AI_AGENT=x", "CLAUDECODE=1", "CLAUDE_CODE_X=1",
-		"CLAUDE_CONFIG_DIR=/cfg",
+		"CLAUDE_CONFIG_DIR=/cfg", "GIT_DIR=/v/.git", "GIT_CONFIG_COUNT=1",
 	}
 	got := childEnv(base, hcSession+"=at-test-1")
 	want := []string{envPath, "CLAUDE_CONFIG_DIR=/cfg", hcSession + "=at-test-1"}

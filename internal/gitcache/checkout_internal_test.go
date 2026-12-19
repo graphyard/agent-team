@@ -51,7 +51,7 @@ func TestCheckoutIgnoresUserConfig(t *testing.T) {
 
 	var environ []string
 
-	for _, kv := range os.Environ() {
+	for _, kv := range testutil.WithoutGitVars(os.Environ()) {
 		if !strings.HasPrefix(kv, "HOME=") && !strings.HasPrefix(kv, "XDG_CONFIG_HOME=") {
 			environ = append(environ, kv)
 		}

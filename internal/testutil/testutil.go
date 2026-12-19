@@ -22,10 +22,22 @@ const (
 	failFormat  = "testutil: %v"
 )
 
-// gitEnv is the environment of the git commands of the fixtures. It ignores the
-// git configuration of the user, so the commit hashes do not change.
-func gitEnv() []string {
-	return append(os.Environ(),
+// WithoutGitVars returns a copy of environ without the entries whose names
+// start with GIT_, for example GIT_DIR, GIT_WORK_TREE and GIT_CONFIG_COUNT. A
+// git command with this environment does not take its repository or its
+// configuration from a variable of the caller. A nil environ gives nil. It is
+// safe for concurrent use.
+func WithoutGitVars(environ []string) []string {
+	return slices.DeleteFunc(slices.Clone(environ), func(kv string) bool { return strings.HasPrefix(kv, "GIT_") })
+}
+
+// GitEnv returns the environment of the git commands of the tests: the
+// environment of the process through [WithoutGitVars], with settings that ignore
+// the git configuration files of the user and fix the author, the committer and
+// the dates, so that the commit hashes do not change. It is safe for concurrent
+// use.
+func GitEnv() []string {
+	return append(WithoutGitVars(os.Environ()),
 		"GIT_CONFIG_GLOBAL=/dev/null",
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_TERMINAL_PROMPT=0",
@@ -49,7 +61,7 @@ func git(tb testing.TB, dir string, args ...string) string {
 	}, args...)
 	cmd := exec.CommandContext(tb.Context(), "git", full...) //nolint:gosec // git is fixed; the tests give args
 	cmd.Dir = dir
-	cmd.Env = gitEnv()
+	cmd.Env = GitEnv()
 
 	out, err := cmd.CombinedOutput()
 	if err != nil {
