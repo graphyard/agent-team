@@ -6,8 +6,13 @@
   role section, and the include fills in the limits of the section before the
   layers merge), [ADR 0005](0005-inline-prompt-follow-ups.md) (one layer
   reaches each role section of a protocol file at most once),
+  [ADR 0007](0007-core-developer-persona.md) (the text of a contract between
+  members is in a protocol file, not in the persona file),
+  [ADR 0010](0010-team-workflow.md) (the git rules are in `git-workflow.md`
+  only),
   [ADR 0018](0018-review-rules-in-core.md) (the home of the tip and the scope
-  of a review, and the pair test),
+  of a review, of the landing rules of the lead and of the file rules of the
+  adversarial reviewer, and the pair test),
   [ADR 0036](0036-round-files-and-start-of-a-task.md) (the home of the rules
   for round files, the reading order and the hand-offs),
   [ADR 0037](0037-task-file-templates.md) (the home of the rule for the rounds
