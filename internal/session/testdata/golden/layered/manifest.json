@@ -163,7 +163,8 @@
             ],
             "alwaysLoad": true
           }
-        }
+        },
+        "protocol_roles": []
       },
       "sources": [
         {
@@ -403,7 +404,8 @@
             ],
             "alwaysLoad": true
           }
-        }
+        },
+        "protocol_roles": []
       },
       "sources": [
         {
@@ -629,7 +631,8 @@
               "GRAPH_STATE": "$ROOT/.agent-team/sessions/golden/graph"
             }
           }
-        }
+        },
+        "protocol_roles": []
       },
       "sources": [
         {

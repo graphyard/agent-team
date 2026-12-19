@@ -259,6 +259,7 @@ func TestCapabilityOutputs(t *testing.T) {
 	m.Allow = []string{"mcp__graph__explore", toolRead}
 	m.Deny = []string{toolAgent}
 	m.Capabilities = []string{"graph", "core:facts"}
+	m.ProtocolRoles = []string{roleLead}
 	out, err := claude.Map(m, claude.Paths{SessionDir: sessionDir, MemberDir: dir})
 	if err != nil {
 		t.Fatal(err)
@@ -297,6 +298,8 @@ func TestCapabilityOutputs(t *testing.T) {
 		},
 		Env:        wantEnv,
 		MCPServers: testServers(),
+
+		ProtocolRoles: []string{roleLead},
 	}
 	if !reflect.DeepEqual(out.Effective, wantEff) {
 		t.Errorf("effective\n got %+v\nwant %+v", out.Effective, wantEff)
@@ -305,6 +308,10 @@ func TestCapabilityOutputs(t *testing.T) {
 	m.MCPServers[srvGraph].Args[0] = changed
 	m.MCPServers[srvGraph].Env["G"] = changed
 	m.Capabilities[0] = changed
+	m.ProtocolRoles[0] = changed
+	if out.Effective.ProtocolRoles[0] != roleLead {
+		t.Error("effective roles share the member list")
+	}
 	if out.Effective.Capabilities[0] != srvGraph {
 		t.Error("effective capabilities share the member list")
 	}
@@ -315,6 +322,9 @@ func TestCapabilityOutputs(t *testing.T) {
 		t.Errorf("effective MCP servers share the member servers: %+v", g)
 	}
 }
+
+// roleLead is a role of a member.
+const roleLead = "x#lead"
 
 // testServers returns two MCP servers, one with each setting.
 func testServers() map[string]resolve.MCPServer {
@@ -342,7 +352,7 @@ func TestEffectiveEmpty(t *testing.T) {
 	const want = `{"capabilities":[],"tools":{"allow":[],"deny":["ListAgents","SendMessage"]},` +
 		`"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1",` +
 		`"DISABLE_AUTOUPDATER":"1","GIT_CONFIG_COUNT":"1","GIT_CONFIG_KEY_0":"safe.bareRepository",` +
-		`"GIT_CONFIG_PARAMETERS":"","GIT_CONFIG_VALUE_0":"explicit"},"mcp_servers":{}}`
+		`"GIT_CONFIG_PARAMETERS":"","GIT_CONFIG_VALUE_0":"explicit"},"mcp_servers":{},"protocol_roles":[]}`
 	if string(got) != want {
 		t.Errorf("effective = %s, want %s", got, want)
 	}
