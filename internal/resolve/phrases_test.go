@@ -82,13 +82,13 @@ func textsOf(t *testing.T, p string, data []byte) []phraseText {
 	case folder == "fragments" && strings.HasSuffix(p, extMarkdown):
 		return []phraseText{{p, string(data)}}
 	case folder == "protocols":
-		sections, err := resolve.ProtocolSections(string(data), p)
+		protocol, err := resolve.ReadProtocol(string(data), p)
 		if err != nil {
 			t.Fatal(err)
 		}
 		var out []phraseText
-		for _, role := range slices.Sorted(maps.Keys(sections)) {
-			out = append(out, phraseText{p + "#" + role, sections[role]})
+		for _, role := range slices.Sorted(maps.Keys(protocol.Texts)) {
+			out = append(out, phraseText{p + "#" + role, protocol.Texts[role]})
 		}
 		return out
 	case folder == "personas":

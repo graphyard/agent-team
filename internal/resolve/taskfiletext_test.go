@@ -307,20 +307,31 @@ func TestRedRunRuleInPrompts(t *testing.T) {
 // each text the number of times that want gives for the member.
 func inCorePrompts(t *testing.T, want map[string]int, texts ...string) {
 	t.Helper()
-	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
+	prompts := corePrompts(t)
 	compared := testutil.CountCases(t, 4)
 	for name, n := range want {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			prompt := words(personaPrompt(t, member(t, team, name)))
 			for _, s := range texts {
-				if got := strings.Count(prompt, s); got != n {
+				if got := strings.Count(prompts[name], s); got != n {
 					t.Errorf("prompt of %s has %q %d times, want %d", name, s, got, n)
 				}
 			}
 		})
 	}
+}
+
+// corePrompts returns the prompt of each of the 4 core members, with single
+// spaces.
+func corePrompts(t *testing.T) map[string]string {
+	t.Helper()
+	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
+	prompts := map[string]string{}
+	for _, name := range []string{lead, developer, reviewer, adversarial} {
+		prompts[name] = words(personaPrompt(t, member(t, team, name)))
+	}
+	return prompts
 }
 
 // onceEach wants a text once in the prompt of each core member.

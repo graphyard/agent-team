@@ -1136,6 +1136,11 @@ personas needs no lead. No section names a persona or a step of one, because a
 persona of a project can take a role with another name and without the steps of
 the core persona.
 
+The section `lead` of `review-round` names "Briefs and reports", the heading of
+the section `lead` of `brief-report`, so a persona that includes the first
+includes both. A need names a role of its own protocol only, so the build does
+not check this.
+
 A persona of a project that reviews includes
 `core:protocols/review-round.md#reviewer`. Without it, the persona does not get
 the rule for the commit id and the scope of a review.

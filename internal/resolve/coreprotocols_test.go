@@ -25,10 +25,10 @@ func TestCoreProtocols(t *testing.T) {
 	t.Parallel()
 	needsLead := []string{mLead}
 	want := map[string]coreProtocol{
-		"protocols/brief-report.md": {
+		briefProtocol: {
 			roles: map[string][]string{mLead: nil, "member": nil, mDev: needsLead, adversarial: needsLead},
 		},
-		"protocols/review-round.md": {
+		reviewProtocol: {
 			roles:  map[string][]string{mLead: nil, mReview: needsLead},
 			limits: map[string]int{"plan_rounds": 3, "code_rounds": 3},
 		},
@@ -68,7 +68,7 @@ func TestCoreRoundLimits(t *testing.T) {
 		{"core-limits", nil, "has 3 rounds for the plan, or 3 rounds for the code,"},
 		{
 			"project-limit",
-			map[string]string{"protocols/review-round.md": "---\nlimits: {code_rounds: 5}\n---\n"},
+			map[string]string{reviewProtocol: "---\nlimits: {code_rounds: 5}\n---\n"},
 			"has 3 rounds for the plan, or 5 rounds for the code,",
 		},
 	}
@@ -97,35 +97,27 @@ func checkCoreProtocol(t *testing.T, file string, want coreProtocol) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	needs, err := resolve.ProtocolRoles(string(data), file)
+	protocol, err := resolve.ReadProtocol(string(data), file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	sections, err := resolve.ProtocolSections(string(data), file)
-	if err != nil {
-		t.Fatal(err)
+	if !maps.EqualFunc(protocol.Roles, want.roles, slices.Equal) {
+		t.Errorf("roles = %v, want %v", protocol.Roles, want.roles)
 	}
-	if !maps.EqualFunc(needs, want.roles, slices.Equal) {
-		t.Errorf("roles = %v, want %v", needs, want.roles)
+	if !maps.Equal(protocol.Limits, want.limits) {
+		t.Errorf("limits = %v, want %v", protocol.Limits, want.limits)
 	}
-	limits, err := resolve.ProtocolLimits(string(data), file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !maps.Equal(limits, want.limits) {
-		t.Errorf("limits = %v, want %v", limits, want.limits)
-	}
-	for role, needed := range needs {
-		if sections[role] == "" {
+	for role, needed := range protocol.Roles {
+		if protocol.Texts[role] == "" {
 			t.Errorf("role %s has no section", role)
 		}
 		for _, need := range needed {
-			if _, ok := needs[need]; !ok {
+			if _, ok := protocol.Roles[need]; !ok {
 				t.Errorf("role %s needs %s, which the file does not declare", role, need)
 			}
 		}
 	}
-	for role, text := range sections {
+	for role, text := range protocol.Texts {
 		if got := personaStep.FindString(text); got != "" {
 			t.Errorf("section %s names %q: a section names no persona and no step of one", role, got)
 		}
@@ -138,10 +130,10 @@ func checkCoreProtocol(t *testing.T, file string, want coreProtocol) {
 func TestCoreTeamNeeds(t *testing.T) {
 	t.Parallel()
 	noLead := "messages: null\nmembers:\n  lead: null\n"
+	// Each role of a core protocol has the name of its persona, and needs the
+	// role lead.
 	needs := func(member, protocol string) string {
-		return "member " + member + ": protocol " + protocol + ": role " + member +
-			" needs a member with the role lead, and the team has none; the need is in core:protocols/" +
-			protocol + ".md"
+		return roleNeed(member, protocol, member, mLead)
 	}
 	cases := []struct {
 		name, session string

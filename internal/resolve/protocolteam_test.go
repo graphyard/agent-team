@@ -658,10 +658,6 @@ func TestRoleNeeds(t *testing.T) {
 		revInc  = coreX + mReview
 		zLead   = "core:protocols/z.md#lead"
 	)
-	need := func(member, protocol, role, needed string) string {
-		return "member " + member + ": protocol " + protocol + ": role " + role + " needs a member with the role " +
-			needed + ", and the team has none; the need is in core:protocols/" + protocol + ".md"
-	}
 	noHub := "messages: null\nmembers:\n  lead: null\n"
 	type inc = map[string][]string
 	cases := []struct {
@@ -670,22 +666,22 @@ func TestRoleNeeds(t *testing.T) {
 		session  string
 		want     string
 	}{
-		{"unmet", inc{mDev: {devInc}}, "", need(mDev, "x", mDev, mLead)},
+		{"unmet", inc{mDev: {devInc}}, "", roleNeed(mDev, "x", mDev, mLead)},
 		{"met", inc{mDev: {devInc}, mLead: {leadInc}}, "", ""},
 		{"met-by-itself", inc{mDev: {leadInc, devInc}}, "", ""},
 		// The developer also takes a core role, whose protocol comes first.
-		{"removed-member", inc{mDev: {devInc}, mLead: {leadInc}}, noHub, need(mDev, "brief-report", mDev, mLead)},
+		{"removed-member", inc{mDev: {devInc}, mLead: {leadInc}}, noHub, roleNeed(mDev, "brief-report", mDev, mLead)},
 		{"two-on-one-role", inc{mDev: {devInc}, mReview: {devInc}, mLead: {leadInc}}, "", ""},
 		{"another-name", inc{mDev: {devInc}, mReview: {leadInc}}, "", ""},
-		{"other-protocol-lead", inc{mDev: {devInc}, mReview: {zLead}}, "", need(mDev, "x", mDev, mLead)},
-		{"need-order", inc{mReview: {revInc}}, "", need(mReview, "x", mReview, mDev)},
-		{"two-needs-one-met", inc{mReview: {revInc}, mDev: {devInc}}, "", need(mDev, "x", mDev, mLead)},
-		{"member-order", inc{mReview: {revInc}, mDev: {devInc}, mLead: {}}, "", need(mDev, "x", mDev, mLead)},
+		{"other-protocol-lead", inc{mDev: {devInc}, mReview: {zLead}}, "", roleNeed(mDev, "x", mDev, mLead)},
+		{"need-order", inc{mReview: {revInc}}, "", roleNeed(mReview, "x", mReview, mDev)},
+		{"two-needs-one-met", inc{mReview: {revInc}, mDev: {devInc}}, "", roleNeed(mDev, "x", mDev, mLead)},
+		{"member-order", inc{mReview: {revInc}, mDev: {devInc}, mLead: {}}, "", roleNeed(mDev, "x", mDev, mLead)},
 		{
 			"protocol-order",
 			inc{mDev: {devInc, "core:protocols/a.md#developer"}},
 			"",
-			need(mDev, "a", mDev, "qa"),
+			roleNeed(mDev, "a", mDev, "qa"),
 		},
 		{
 			"dropped-role",
@@ -695,7 +691,7 @@ func TestRoleNeeds(t *testing.T) {
 		{
 			"one-member",
 			inc{mDev: {devInc}},
-			"messages: null\nmembers:\n  lead: null\n  reviewer: null\n", need(mDev, "brief-report", mDev, mLead),
+			"messages: null\nmembers:\n  lead: null\n  reviewer: null\n", roleNeed(mDev, "brief-report", mDev, mLead),
 		},
 		{
 			"session-adds-the-role",

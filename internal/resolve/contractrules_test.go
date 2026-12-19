@@ -40,8 +40,7 @@ func contractRules() []contractRule {
 		{2, "Work only in the task folder and in the worktrees that your brief names.", all},
 		{3, "Write your report as `report-<member>.md` in the same task folder", all},
 		{3, "adversarial reviewer writes `verdict-<n>-<member>.md`, from", all},
-		{4, "new round of your output file as a new level-2 section that starts with its own field lines. " +
-			"Do not change an earlier round.", all},
+		{4, roundRule, all},
 		{5, "You write the code for the tasks that the lead gives you.", d},
 		{6, "You commit your work on `task/<task id>` in your worktree. Each brief for you says so.", d},
 		{6, "A member that is not on the `developer` persona commits only when its brief says so.", all},
@@ -114,12 +113,7 @@ func contractRules() []contractRule {
 // default team has none.
 func TestContractRules(t *testing.T) {
 	t.Parallel()
-	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
-	members := []string{lead, developer, reviewer, adversarial}
-	prompts := make(map[string]string, len(members))
-	for _, name := range members {
-		prompts[name] = words(personaPrompt(t, member(t, team, name)))
-	}
+	prompts := corePrompts(t)
 	rules := contractRules()
 	rows := map[int]bool{}
 	for _, rule := range rules {
@@ -134,12 +128,12 @@ func TestContractRules(t *testing.T) {
 		t.Run(strconv.Itoa(rule.row)+"/"+strconv.Itoa(i), func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			for _, name := range members {
+			for name, prompt := range prompts {
 				want := 0
 				if slices.Contains(rule.members, name) {
 					want = 1
 				}
-				if got := strings.Count(prompts[name], rule.text); got != want {
+				if got := strings.Count(prompt, rule.text); got != want {
 					t.Errorf("row %d: the prompt of %s has %q %d times, want %d", rule.row, name, rule.text, got, want)
 				}
 			}

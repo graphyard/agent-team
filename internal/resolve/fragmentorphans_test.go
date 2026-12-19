@@ -99,11 +99,11 @@ func (found *libraryIncludes) addSections(lib *library.Library, set *library.Set
 		if err != nil {
 			return err
 		}
-		sections, err := resolve.ProtocolSections(data, name)
+		protocol, err := resolve.ReadProtocol(data, name)
 		if err != nil {
 			return err
 		}
-		for role, text := range sections {
+		for role, text := range protocol.Texts {
 			section := name + "#" + role
 			found.includes[section], err = textIncludes(text, name, lib, set)
 			if err != nil {
