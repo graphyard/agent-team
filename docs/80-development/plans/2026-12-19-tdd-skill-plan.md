@@ -466,9 +466,18 @@ mkdir "$d/plugin" "$d/project"
 git -C "$d/src" archive HEAD .claude-plugin/plugin.json LICENSE \
   skills/systematic-debugging skills/test-driven-development \
   skills/verification-before-completion | tar -x -C "$d/plugin"
-(cd "$d/project" && claude -p 'Say ok.' --setting-sources project,local \
+(cd "$d/project" && DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 \
+  claude -p 'Say ok.' --setting-sources project,local --strict-mcp-config \
   --plugin-dir "$d/plugin" --output-format stream-json --verbose)
 ```
+
+The command keeps the flags and variables of a member that can change what
+loads. It differs from a member in these ways: it has no `--settings` file (so
+the built-in plugins that agent-team turns off stay on), no system prompt file
+and no tool rules. It runs with the home folder of the user, because F4 asks
+what the personal setup adds. After the code round, the launch script of a
+built session runs a member with each flag, and it is the better probe for F1 to
+F4.
 
 In the first message of the output (`"type":"system","subtype":"init"`):
 
