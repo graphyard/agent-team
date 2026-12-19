@@ -31,9 +31,9 @@ func TestTrialRulesNameCoreSections(t *testing.T) {
 
 	files[projectTeam] = string(team)
 	prompt := member(t, build(t, newFixture(t, files), defaultTeam, ""), lead).Prompt
-	compared := testutil.CountCases(t, 2)
+	compared := testutil.CountCases(t, 3)
 
-	for _, name := range []string{"Briefs and reports", "Push and merge"} {
+	for _, name := range []string{"Briefs and reports", "Review round", "Push and merge"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()

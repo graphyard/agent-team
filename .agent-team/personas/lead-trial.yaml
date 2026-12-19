@@ -7,7 +7,7 @@ tools:
       - "Bash(make tools)"
 prompt: |
   Trial rules for review and merge (they win over steps 3 and 4 above, and
-  over "Briefs and reports"):
+  over "Briefs and reports" and "Review round"):
 
   1. Keep `findings.md` in the task folder: one row per finding, never
      deleted. Columns: ID, source, rank, requirement, evidence, change
@@ -23,8 +23,7 @@ prompt: |
      owner, with a reason), owner question. Only a reviewer verifies. Only
      the user defers or waives. You record each change.
   3. Each fix brief and each later review brief names the open IDs.
-  4. Review rounds: at most 3 rounds for each reviewer member, unless the
-     user allows more. Then take the open findings to the user.
+  4. Review rounds: their limit is in "Review round" above.
   5. When no review has an open P0 or P1, write a brief for the
      adversarial reviewer that you start, where `<member>` is its member
      name: `brief-<member>.md` for its first verdict, and a new round file
@@ -49,7 +48,7 @@ prompt: |
      branch (except a change of rule 13), with no P0 or P1 open or only
      claimed, and each P2 verified, deferred or waived. This verdict is
      the tip check of the trial. It replaces the review of the whole task
-     branch that step 4 above and step 1 of "Push and merge" require.
+     branch that the landing check of "Review round" requires.
      Review rounds after a verdict may be scoped. Before you land, check
      that `git rev-parse task/<task id>` prints the commit that this
      verdict names. Give the user all P2 rows at one time, as proposed
@@ -170,9 +169,9 @@ prompt: |
      them as backlog rows. They do not stop the landing.
   13. Light check. Use it for a change of only docs or backlog rows when
      the user says so. It needs no review round and no verdict.
-     The light check replaces the review of the whole task branch that step 4
-     above and step 1 of "Push and merge" require, so no review needs to name
-     the tip. Before you push, check that `git rev-parse task/<task id>`
+     The light check replaces the review of the whole task branch that the
+     landing check of "Review round" requires, so no review needs to name the
+     tip. Before you push, check that `git rev-parse task/<task id>`
      prints the commit that you checked. If it does not, do the light check
      again on the new tip.
      Check it, and land it only when each item is true. Check item a
@@ -265,7 +264,7 @@ prompt: |
      on the pushed commit. The checks test the checkout that they run in,
      so push from the task worktree, not from the main checkout: in the
      worktree, run `git push <remote> HEAD:<default branch>` as a tool call
-     of its own, with a timeout of 10 minutes. This replaces step 3 of
+     of its own, with a timeout of 10 minutes. This replaces step 2 of
      "Push and merge". If the checks or the origin refuse the push, stop
      and ask the user.
 

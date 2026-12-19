@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -25,7 +26,8 @@ const extCommit = "0123456789abcdef0123456789abcdef01234567"
 const baseText = "You are %s on team %s. You start in %s."
 
 // fragment returns the text of a core fragment without its trailing newlines.
-// For a path "<file>#<role>", it returns that role section of a core protocol.
+// For a path "<file>#<role>", it returns that role section of a core protocol,
+// with the limits of the file filled in.
 func fragment(t *testing.T, path string) string {
 	t.Helper()
 	file, role, section := strings.Cut(path, "#")
@@ -40,10 +42,18 @@ func fragment(t *testing.T, path string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if texts[role] == "" {
+	text := texts[role]
+	if text == "" {
 		t.Fatalf("%s has no section %s", file, role)
 	}
-	return strings.TrimRight(texts[role], "\n")
+	limits, err := resolve.ProtocolLimits(string(b), file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, n := range limits {
+		text = strings.ReplaceAll(text, "{{limit."+name+"}}", strconv.Itoa(n))
+	}
+	return strings.TrimRight(text, "\n")
 }
 
 // corePersona is the parent, the prompt and the tool lists of a persona
@@ -149,6 +159,7 @@ const (
 	patchRef           = "project:personas/p.yaml"
 	extraFragment      = "fragments/extra.md"
 	briefProtocol      = "protocols/brief-report.md"
+	reviewProtocol     = "protocols/review-round.md"
 	rulesFragment      = "fragments/operating-rules.md"
 	codingFragment     = "fragments/claude-coding.md"
 	doneFragment       = "fragments/definition-of-done.md"

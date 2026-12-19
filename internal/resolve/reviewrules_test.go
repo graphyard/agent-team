@@ -38,10 +38,10 @@ func TestReviewRulesHaveOneHome(t *testing.T) {
 	// The number of times that the prompt of each member has each mark, in
 	// the order of marks.
 	want := map[string][]int{
-		lead:        {0, 0, 0, 0, 0, 0, 1},
-		developer:   {0, 0, 1, 0, 0, 0, 1},
+		lead:        {0, 0, 0, 0, 0, 0, 0},
+		developer:   {0, 0, 1, 0, 0, 0, 0},
 		reviewer:    {1, 1, 1, 0, 0, 0, 1},
-		adversarial: {1, 1, 1, 0, 1, 0, 1},
+		adversarial: {1, 1, 1, 0, 1, 0, 0},
 	}
 	compared := testutil.CountCases(t, 4)
 	for name, counts := range want {
@@ -133,77 +133,6 @@ func TestCorePromptsNeedNothingOfOthers(t *testing.T) {
 				if strings.Contains(prompt, b) {
 					t.Errorf("prompt of %s names %q, which no core rule makes or only this project has", name, b)
 				}
-			}
-		})
-	}
-}
-
-// TestReviewRulePairs checks each pair of a reader and a writer in the core
-// prompts. A rule of one member reads a file, a state or a word that a rule
-// of another member makes, and both phrases must be in the prompt of their
-// member. The test pins the pairs that the audit of this change found. It
-// does not find a new pair.
-func TestReviewRulePairs(t *testing.T) {
-	t.Parallel()
-	team := build(t, newFixture(t, nil), defaultTeam, "")
-	tests := []struct {
-		what, reader, read, writer, write string
-	}{
-		{
-			"open P0 or P1 finding", lead, "no review may have an open P0 or P1 finding",
-			reviewer, "Only P0 and P1 findings stop the merge.",
-		},
-		{
-			"open P2 finding", lead, "each open P2 finding as a proposed follow-up task",
-			reviewer, "Give a proposed follow-up task.",
-		},
-		{
-			"commit of a review", lead, "must name this commit as reviewed",
-			reviewer, "with the full commit id of the tip that it reviewed",
-		},
-		{
-			"review file", lead, "`review-<member>.md`, has an open P0 or P1 finding",
-			reviewer, "Write your findings in `review-reviewer.md`",
-		},
-		{
-			"owner question", lead, "each owner question of a review",
-			reviewer, "is a question for the owner, not a finding",
-		},
-		{
-			"brief of a review", lead, "send a brief for such a review first",
-			reviewer, "Read your first brief, `brief-<member>.md`",
-		},
-		{
-			"brief of a fix", lead, "write a new round file of the brief",
-			developer, "Read your first brief, `brief-<member>.md`",
-		},
-		{
-			"round file of a brief", lead, "as a new file `brief-<member>-fix-<n>.md`",
-			developer, "read each round file `brief-<member>-fix-<n>.md`",
-		},
-		{
-			"round that contradicts an owner decision", lead, "names the brief that it builds on",
-			developer, "is an open question: report it, do not act on it",
-		},
-		{
-			"round file of a review", lead, "a review round or a verdict) as a new file `brief-<member>-fix-<n>.md`",
-			reviewer, "read each round file `brief-<member>-fix-<n>.md`",
-		},
-		{
-			"commit of a developer", lead, "tell it to commit its work on `task/<task id>`",
-			developer, "Each brief for you says so",
-		},
-	}
-	compared := testutil.CountCases(t, 11)
-	for _, tt := range tests {
-		t.Run(tt.what, func(t *testing.T) {
-			t.Parallel()
-			defer compared()
-			if got := words(personaPrompt(t, member(t, team, tt.reader))); !strings.Contains(got, tt.read) {
-				t.Errorf("prompt of %s has no %q, which it reads from %s", tt.reader, tt.read, tt.writer)
-			}
-			if got := words(personaPrompt(t, member(t, team, tt.writer))); !strings.Contains(got, tt.write) {
-				t.Errorf("prompt of %s has no %q, which %s reads", tt.writer, tt.write, tt.reader)
 			}
 		})
 	}

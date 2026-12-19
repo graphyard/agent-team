@@ -114,8 +114,10 @@ func buildTeam(t *testing.T, workdir string) built {
 	root, cache := t.TempDir(), t.TempDir()
 	files := map[string]string{
 		"project.yaml": "libraries: []\n",
-		"personas/prober.yaml": fmt.Sprintf(
-			"extends: core:personas/reviewer\npermission_mode: %s\ncapabilities: [%s]\n", probeMode, probePlugin),
+		// The prompt is replaced, so that the only member of the team takes no
+		// role that needs another member.
+		"personas/prober.yaml": fmt.Sprintf("extends: core:personas/reviewer\npermission_mode: %s\n"+
+			"capabilities: [%s]\nprompt_mode: replace\nprompt: Answer the probe.\n", probeMode, probePlugin),
 		"capabilities/" + probePlugin + ".yaml": fmt.Sprintf(
 			"description: Probe plugin.\nclaude:\n  plugins: [plugins/%s]\n", probePlugin),
 		"plugins/" + probePlugin + "/.claude-plugin/plugin.json": fmt.Sprintf("{\"name\": %q}\n", probePlugin),

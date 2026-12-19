@@ -108,18 +108,12 @@ To put work aside, make a WIP commit.
 
 - A member that is not on the `developer` persona commits only when its
   brief says so. A member other than the lead must never push.
-- The lead lands a task only when the user asks. In each repository of the
-  task:
-  1. In the main checkout, run `git rev-parse task/<task id>`. A review whose
-     scope is the whole task branch, in a `review-<member>.md`, must name
-     this commit id as reviewed, and no review may have an open P0 or P1
-     finding. A review of a slice, or another partial review,
-     does not count for this commit id. If no review of the whole task
-     branch names it, give a reviewer a new brief for such a review first.
-  2. Run `git fetch`.
-  3. Run `git push <remote> task/<task id>:<default branch>`.
+- The lead lands a task only when the user asks, and only after the landing
+  check of the review round. In each repository of the task:
+  1. Run `git fetch`.
+  2. Run `git push <remote> task/<task id>:<default branch>`.
      The remote accepts this push only as a fast-forward.
-  4. If the push is refused, stop and ask the user. Never force the push.
+  3. If the push is refused, stop and ask the user. Never force the push.
 - The lead never switches branches, merges or fast-forwards in the main
   checkout. The local default branch can stay behind its remote.
 - For a task across repositories, the lead lands the repositories in the
@@ -130,12 +124,7 @@ To put work aside, make a WIP commit.
 In each worktree, the reviewer runs `git fetch`, then
 `git diff <remote>/<default branch>...task/<task id>`. Do not use the local
 default branch as the base, because it can be behind its remote. The
-reviewer writes its findings, its verdict and the commits that it
-reviewed in `review-<member>.md`, with the full commit id of the tip that it
-reviewed (`git rev-parse task/<task id>`). Next to that id, the reviewer
-writes the scope of the review: the whole task branch, or which commits or
-finding IDs. Each review round states its own tip and scope. The reviewer
-does not commit.
+reviewer does not commit.
 
 ### Cleanup
 

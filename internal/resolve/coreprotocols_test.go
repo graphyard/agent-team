@@ -9,6 +9,7 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/resolve"
@@ -23,9 +24,13 @@ import (
 func TestCoreProtocols(t *testing.T) {
 	t.Parallel()
 	needsLead := []string{mLead}
-	want := map[string]map[string][]string{
+	want := map[string]coreProtocol{
 		"protocols/brief-report.md": {
-			mLead: nil, "member": nil, mDev: needsLead, adversarial: needsLead,
+			roles: map[string][]string{mLead: nil, "member": nil, mDev: needsLead, adversarial: needsLead},
+		},
+		"protocols/review-round.md": {
+			roles:  map[string][]string{mLead: nil, mReview: needsLead},
+			limits: map[string]int{"plan_rounds": 3, "code_rounds": 3},
 		},
 	}
 	files, err := fs.Glob(corelib.FS, "protocols/*")
@@ -35,12 +40,47 @@ func TestCoreProtocols(t *testing.T) {
 	if names := slices.Sorted(maps.Keys(want)); !slices.Equal(files, names) {
 		t.Fatalf("the core protocols = %v, want %v", files, names)
 	}
-	compared := testutil.CountCases(t, 1)
-	for file, roles := range want {
+	compared := testutil.CountCases(t, 2)
+	for file, protocol := range want {
 		t.Run(file, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			checkCoreProtocol(t, file, roles)
+			checkCoreProtocol(t, file, protocol)
+		})
+	}
+}
+
+// coreProtocol is the header that a protocol of the core library declares.
+type coreProtocol struct {
+	roles  map[string][]string
+	limits map[string]int
+}
+
+// TestCoreRoundLimits checks that the prompt of the lead holds the limits of
+// the review rounds, and that a file of the project changes one of them.
+func TestCoreRoundLimits(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name  string
+		files map[string]string
+		want  string
+	}{
+		{"core-limits", nil, "has 3 rounds for the plan, or 3 rounds for the code,"},
+		{
+			"project-limit",
+			map[string]string{"protocols/review-round.md": "---\nlimits: {code_rounds: 5}\n---\n"},
+			"has 3 rounds for the plan, or 5 rounds for the code,",
+		},
+	}
+	compared := testutil.CountCases(t, 2)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			team := build(t, newFixture(t, tc.files), defaultTeam, "")
+			if got := words(personaPrompt(t, member(t, team, lead))); !strings.Contains(got, tc.want) {
+				t.Errorf("the prompt of the lead lacks %q", tc.want)
+			}
 		})
 	}
 }
@@ -49,9 +89,9 @@ func TestCoreProtocols(t *testing.T) {
 var personaStep = regexp.MustCompile("(?i)\\bsteps? \\d|`[a-z][a-z0-9-]*` persona")
 
 // checkCoreProtocol checks that the core protocol file declares the roles of
-// want with their needs, that each role has a section, that each need names a
-// role of the file and that no section names a persona or a step.
-func checkCoreProtocol(t *testing.T, file string, want map[string][]string) {
+// want with their needs and its limits, that each role has a section, that each
+// need names a role of the file and that no section names a persona or a step.
+func checkCoreProtocol(t *testing.T, file string, want coreProtocol) {
 	t.Helper()
 	data, err := fs.ReadFile(corelib.FS, file)
 	if err != nil {
@@ -65,8 +105,15 @@ func checkCoreProtocol(t *testing.T, file string, want map[string][]string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !maps.EqualFunc(needs, want, slices.Equal) {
-		t.Errorf("roles = %v, want %v", needs, want)
+	if !maps.EqualFunc(needs, want.roles, slices.Equal) {
+		t.Errorf("roles = %v, want %v", needs, want.roles)
+	}
+	limits, err := resolve.ProtocolLimits(string(data), file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !maps.Equal(limits, want.limits) {
+		t.Errorf("limits = %v, want %v", limits, want.limits)
 	}
 	for role, needed := range needs {
 		if sections[role] == "" {
@@ -118,8 +165,12 @@ func TestCoreTeamNeeds(t *testing.T) {
 				"  adversarial-reviewer: {persona: core:personas/adversarial-reviewer}\n",
 			want: resolve.ErrRoleNeed, text: needs(adversarial, "brief-report"),
 		},
+		{
+			name: "only-a-reviewer", session: noLead + "  developer: null\n",
+			want: resolve.ErrRoleNeed, text: needs(reviewer, "review-round"),
+		},
 	}
-	compared := testutil.CountCases(t, 7)
+	compared := testutil.CountCases(t, 8)
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
