@@ -25,7 +25,7 @@ const progressPattern = `\bS[0-9]{1,2}(?:[a-z][0-9]*)?\b|(?i)\bfor now\b|\bnot y
 // skippedDir reports whether name is a directory that holds no source of the two modules.
 func skippedDir(name string) bool {
 	switch name {
-	case ".git", ".worktrees", ".superpowers", "bin", "testdata", "node_modules":
+	case dotGit, ".worktrees", ".superpowers", "bin", "testdata", "node_modules":
 		return true
 	default:
 		return false

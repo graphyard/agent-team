@@ -99,8 +99,8 @@ func fixtures(t *testing.T) []string {
 	return []string{first, second, Commit(t, filePrefix+source, nil)}
 }
 
-// TestFixturesIgnoreCallerRepository sets each GIT_ variable that can move a
-// git command of a fixture to the repository of the caller, or make it run a
+// TestFixturesIgnoreCallerRepository sets GIT_ variables that move a git
+// command of a fixture to the repository of the caller, or make it run a
 // hook. The fixtures must get the same hashes, and no file of the repository of
 // the caller may change.
 //
