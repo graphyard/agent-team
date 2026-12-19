@@ -414,9 +414,11 @@ func TestCorePromptText(t *testing.T) {
 			[]string{"stop here", "sync <"},
 		},
 	}
+	compared := testutil.CountCases(t, 6)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
+			compared()
 			if tt.steps != nil && !slices.Equal(steps(tt.text), tt.steps) {
 				t.Errorf("steps = %v, want %v", steps(tt.text), tt.steps)
 			}
