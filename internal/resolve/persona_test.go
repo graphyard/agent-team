@@ -1014,12 +1014,17 @@ func TestKnownTools(t *testing.T) {
 	brief := []string{
 		toolAgent, "Bash", toolEdit, "Glob", "Grep", "NotebookEdit", toolRead,
 		"Skill", "TodoWrite", "WebFetch", toolSearch, toolWrite,
-		"McpTaskCheck", "PushNotification", "RemoteTrigger",
+		"McpTaskCheck", "PushNotification", "RemoteTrigger", "SavePlugin",
 	}
+	compared := 0
 	for _, want := range brief {
+		compared++
 		if !slices.Contains(got, want) {
 			t.Errorf("KnownTools lacks %s", want)
 		}
+	}
+	if compared != 16 {
+		t.Errorf("compared %d names, want 16", compared)
 	}
 	if !slices.IsSorted(got) {
 		t.Errorf("KnownTools is not sorted: %v", got)

@@ -39,9 +39,9 @@ func KnownTools() []string {
 		"Agent", "Bash", "CronCreate", "CronDelete", "CronList", "DesignSync",
 		"Edit", "EnterWorktree", "ExitWorktree", "Glob", "Grep", "ListAgents",
 		"McpTaskCheck", "Monitor", "NotebookEdit", "PushNotification", "Read",
-		"RemoteTrigger", "ReportFindings", "ScheduleWakeup", "SendMessage",
-		"Skill", "Task", "TaskStop", "TodoWrite", "ToolSearch", "WebFetch",
-		"WebSearch", "Workflow", "Write",
+		"RemoteTrigger", "ReportFindings", "SavePlugin", "ScheduleWakeup",
+		"SendMessage", "Skill", "Task", "TaskStop", "TodoWrite", "ToolSearch",
+		"WebFetch", "WebSearch", "Workflow", "Write",
 	}
 }
 
