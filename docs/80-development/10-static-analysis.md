@@ -349,9 +349,22 @@ CI does not run it again for a commit that the hook tested.
 - `testutil.CountCases` counts the cases of a test that loops over cases. Each
   case calls the function that it returns after it compared its result. When
   the test ends, it fails if the count is not the wanted number.
+- `testutil.GitEnv` gives the environment of the git commands of the tests.
+  It drops each `GIT_` variable of the caller (`testutil.WithoutGitVars`), so
+  that a test run below a git hook or `git rebase --exec`, which set
+  `GIT_DIR`, does not read or write the repository of the caller. It also
+  ignores the git configuration files of the user and fixes the author, the
+  committer and the dates. The tools module does not require the core module,
+  so its tests give git a fixed list of variables, with no `GIT_` variable of
+  the caller.
+- `TestTestsStartGitWithoutCallerVariables` in `internal/tools` fails for a
+  function of a test file or of `internal/testutil` that starts `git` by name
+  and can give it a `GIT_` variable of the caller. It does not see git that a
+  test starts through a variable or a shell.
 - When fuzz targets exist, CI runs each target for 30 seconds.
 - Tests that run `hc` or `claude` have the `live` build tag. `make test` does
-  not run them.
+  not run them. They give `hc` and `claude` no `GIT_` variable of the caller,
+  because both run git.
 
 ### 6. Security and supply chain
 
@@ -543,8 +556,8 @@ The hook skips the checks, because the note is already written.
 ### 12. First package
 
 - The first Go package is `internal/testutil`, with the leak checker, the
-  child runner, the golden-file helper and the case counter. It gives the
-  tools a package to analyze.
+  child runner, the golden-file helper, the case counter and the git fixtures.
+  It gives the tools a package to analyze.
 
 ### 13. Orphan checks
 

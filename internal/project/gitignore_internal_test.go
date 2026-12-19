@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/graphyard/agent-team/internal/gitcache"
+	"github.com/graphyard/agent-team/internal/testutil"
 )
 
 // ignoreCase is one .gitignore for the oracle test.
@@ -166,14 +166,14 @@ func TestIgnoreResultMismatch(t *testing.T) {
 }
 
 // gitRunner returns a function that runs git in dir, with stdin as its input,
-// and returns its output. git runs with the environment of the cache and
-// without the configuration files of the user.
+// and returns its output. git runs with [testutil.GitEnv].
 func gitRunner(t *testing.T, dir string) func(stdin string, args ...string) string {
 	t.Helper()
 	return func(stdin string, args ...string) string {
 		t.Helper()
-		cmd := gitcache.Command(t.Context(), dir, args...)
-		cmd.Env = append(cmd.Env, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull)
+		cmd := exec.CommandContext(t.Context(), "git", args...) //nolint:gosec // fixed git, test arguments
+		cmd.Dir = dir
+		cmd.Env = testutil.GitEnv()
 		cmd.Stdin = strings.NewReader(stdin)
 		var stderr bytes.Buffer
 		cmd.Stderr = &stderr

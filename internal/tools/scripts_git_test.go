@@ -45,17 +45,23 @@ func runIn(t *testing.T, dir, name string, args ...string) result {
 	return runWithInput(t, dir, "", name, args...)
 }
 
+// scriptEnv is the environment of git and of the scripts in dir. It holds no
+// GIT_ variable of the caller.
+func scriptEnv(dir string) []string {
+	return []string{
+		"PATH=" + os.Getenv("PATH"), "HOME=" + dir, "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
+		"GIT_AUTHOR_NAME=A", "GIT_AUTHOR_EMAIL=a@example.org", "GIT_COMMITTER_NAME=A",
+		"GIT_COMMITTER_EMAIL=a@example.org", "LC_ALL=C",
+	}
+}
+
 // runWithInput is runIn with input on the standard input.
 func runWithInput(t *testing.T, dir, input, name string, args ...string) result {
 	t.Helper()
 
 	cmd := exec.CommandContext(t.Context(), name, args...) //nolint:gosec // The tests name each command.
 	cmd.Dir = dir
-	cmd.Env = []string{
-		"PATH=" + os.Getenv("PATH"), "HOME=" + dir, "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
-		"GIT_AUTHOR_NAME=A", "GIT_AUTHOR_EMAIL=a@example.org", "GIT_COMMITTER_NAME=A",
-		"GIT_COMMITTER_EMAIL=a@example.org", "LC_ALL=C",
-	}
+	cmd.Env = scriptEnv(dir)
 
 	var stdout, stderr bytes.Buffer
 
@@ -382,7 +388,7 @@ func documentedSearch(t *testing.T, dir, pattern string) []string {
 		`print "$ARGV:$l\n"}' $(git ls-files -- . ':!*.bin' ':!a b.md')`
 	cmd := exec.CommandContext(t.Context(), "sh", "-c", command)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "P="+pattern, "GIT_CONFIG_GLOBAL=/dev/null")
+	cmd.Env = append(scriptEnv(dir), "P="+pattern)
 
 	out, err := cmd.Output()
 	if err != nil {
