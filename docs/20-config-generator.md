@@ -968,7 +968,7 @@ no format change. In the first version it is always `local`.
 | broker and capability MCP servers | `claude/mcp.json`, with `--mcp-config` and `--strict-mcp-config` |
 | `add_dirs` | `permissions.additionalDirectories` in `settings.json`, in the order of the persona; no key when the list is empty ([ADR 0016](90-decisions/0016-extra-folders-in-settings.md)) |
 | `budget_usd` | `--max-budget-usd` |
-| isolation | `--setting-sources project,local`, `--settings claude/settings.json` with `autoMemoryEnabled: false` and each Claude Code built-in plugin off in `enabledPlugins` |
+| isolation | `--setting-sources project,local`, `--settings claude/settings.json` with `autoMemoryEnabled: false` and each built-in plugin of Claude Code off in `enabledPlugins`, except two guards |
 | instance name | `--name <team>-<member>-<run>`, the session name of the member ([Messages between members](35-member-messages.md#5-names)) |
 | team `messages` ([Messages between members](35-member-messages.md#7-generated-output)) | for each member with recipients: `claude/hooks/send-message.py`, `crossSessionInbound: "accept"` and a `SendMessage` hook in `settings.json`, and a deny list without `SendMessage` and with `ListAgents` and the `Edit` rules of the session folder and the settings files; for each member without recipients: `SendMessage` and `ListAgents` in the deny list. The rules are in the linked section |
 
@@ -1005,6 +1005,19 @@ user copy is hidden by name, so the test needs a canary: another installed
 plugin or a skill of the user, which no core copy hides. The test fails
 when the user has no canary.
 
+`settings.json` turns off each built-in plugin that Claude Code 2.1.351 is
+known to have, except `cc-plugin-sec-default` and
+`cc-plugin-hipaa-default`, the guards that an organization controls. Two of
+the plugins that are off are feature-flag plugins. `cc-plugin-flag-gate`
+limits feature flags to official plugins, and `cc-plugin-flag` keeps a flag
+the same all session.
+
+The integration test, `TestClaudeIsolation`, checks only `claude -p`. An
+interactive session loads more built-in plugins than `claude -p` shows, so a
+manual check on each Claude Code update finds later plugins
+([backlog](80-development/40-backlog.md)).
+[ADR 0038](90-decisions/0038-built-in-plugins.md) records the probes.
+
 Settled point, verified with Claude Code 2.1.341: `CLAUDE.md` files still
 load when the `user` source is excluded, and the user accepts this (section
 3). User plugins and user skills stay out. The built-in plugins and auto
@@ -1013,7 +1026,8 @@ fallback: it reads no OAuth login, only `ANTHROPIC_API_KEY` or an
 `apiKeyHelper`. A separate Claude config folder also drops the login. The
 decision is [ADR 0001](90-decisions/0001-claude-isolation-for-team-members.md),
 amended by [ADR 0002](90-decisions/0002-core-tools.md) for the MCP servers of
-capabilities.
+capabilities and by [ADR 0038](90-decisions/0038-built-in-plugins.md) for the
+built-in plugins.
 
 ### 9.2 `launch`
 

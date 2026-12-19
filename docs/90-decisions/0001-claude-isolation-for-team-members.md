@@ -1,6 +1,6 @@
 # ADR 0001: Claude isolation for team members
 
-- Status: Accepted; amended by [ADR 0002](0002-core-tools.md) (MCP servers of capabilities), [ADR 0010](0010-team-workflow.md) (the launch environment: the `CLAUDE.md` files of added folders, the user `CLAUDE.md`), [ADR 0014](0014-member-messages.md) (inbound messages), [ADR 0016](0016-extra-folders-in-settings.md) (the launch environment: the `CLAUDE.md` files of added folders)
+- Status: Accepted; amended by [ADR 0002](0002-core-tools.md) (MCP servers of capabilities), [ADR 0010](0010-team-workflow.md) (the launch environment: the `CLAUDE.md` files of added folders, the user `CLAUDE.md`), [ADR 0014](0014-member-messages.md) (inbound messages), [ADR 0016](0016-extra-folders-in-settings.md) (the launch environment: the `CLAUDE.md` files of added folders), [ADR 0038](0038-built-in-plugins.md) (the built-in plugins)
 - Date: 2026-12-09
 
 ## Decision

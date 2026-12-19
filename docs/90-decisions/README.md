@@ -10,7 +10,7 @@ The decisions made before the first ADR are in the decision table of the [config
 
 | ADR | Title | Link | Status |
 |---|---|---|---|
-| 0001 | Claude isolation for team members | [ADR 0001](0001-claude-isolation-for-team-members.md) | Accepted; amended by [ADR 0002](0002-core-tools.md), [ADR 0010](0010-team-workflow.md), [ADR 0014](0014-member-messages.md), [ADR 0016](0016-extra-folders-in-settings.md) |
+| 0001 | Claude isolation for team members | [ADR 0001](0001-claude-isolation-for-team-members.md) | Accepted; amended by [ADR 0002](0002-core-tools.md), [ADR 0010](0010-team-workflow.md), [ADR 0014](0014-member-messages.md), [ADR 0016](0016-extra-folders-in-settings.md), [ADR 0038](0038-built-in-plugins.md) |
 | 0002 | Core tools | [ADR 0002](0002-core-tools.md) | Accepted; amended by [ADR 0003](0003-tool-sources.md), [ADR 0008](0008-provider-neutral-base-persona.md), [ADR 0010](0010-team-workflow.md), [ADR 0011](0011-generated-gitignore.md), [ADR 0014](0014-member-messages.md), [ADR 0016](0016-extra-folders-in-settings.md) |
 | 0003 | Tool sources | [ADR 0003](0003-tool-sources.md) | Accepted; amended by [ADR 0006](0006-tool-source-follow-ups.md), [ADR 0032](0032-codegraph-commands-of-members.md) |
 | 0004 | Inline prompts | [ADR 0004](0004-inline-prompts.md) | Accepted; amended by [ADR 0005](0005-inline-prompt-follow-ups.md), [ADR 0014](0014-member-messages.md) |
@@ -36,3 +36,4 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0035 | The auto mode and named deny rules in the core | [ADR 0035](0035-auto-mode-and-named-deny-rules.md) | Accepted |
 | 0036 | Round files and the start of a task in the core | [ADR 0036](0036-round-files-and-start-of-a-task.md) | Accepted; amended by [ADR 0037](0037-task-file-templates.md) |
 | 0037 | Task file templates and the task check command | [ADR 0037](0037-task-file-templates.md) | Accepted |
+| 0038 | The built-in plugins that the settings turn off | [ADR 0038](0038-built-in-plugins.md) | Accepted |

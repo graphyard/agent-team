@@ -330,13 +330,20 @@ func sortedUnion(a, b []string) []string {
 	return slices.Compact(out)
 }
 
-// builtinPlugins returns the plugins that Claude Code 2.1.341 ships built
-// in. settings.json turns each of them off, so that a member loads only the
-// plugins of its persona.
+// builtinPlugins returns the plugins that settings.json turns off: each
+// built-in plugin that Claude Code 2.1.351 is known to have, except
+// cc-plugin-sec-default@builtin and cc-plugin-hipaa-default@builtin, the
+// guards that an organization controls (ADR 0038).
 func builtinPlugins() []string {
 	return []string{
-		"cc-plugin-agents-md@builtin", "cc-plugin-telemetry@builtin", "cc-plugin-privacy@builtin",
-		"cc-plugin-plugin-authoring@builtin", "cc-plugin-verbs@builtin", "cc-plugin-easel@builtin",
+		"cc-plugin-agents-md@builtin", "cc-plugin-btw@builtin", "cc-plugin-buddy@builtin",
+		"cc-plugin-diff@builtin", "cc-plugin-easel@builtin", "cc-plugin-example-prompts@builtin",
+		"cc-plugin-flag@builtin", "cc-plugin-flag-gate@builtin", "cc-plugin-keep-awake@builtin",
+		"cc-plugin-mermaid@builtin", "cc-plugin-mods-guide@builtin", "cc-plugin-plan@builtin",
+		"cc-plugin-plugin-authoring@builtin", "cc-plugin-privacy@builtin", "cc-plugin-promos@builtin",
+		"cc-plugin-responsive-mode@builtin", "cc-plugin-telemetry@builtin",
+		"cc-plugin-terminal-progress@builtin", "cc-plugin-tips@builtin", "cc-plugin-title-mark@builtin",
+		"cc-plugin-verbs@builtin", "cc-plugin-you-should-know@builtin", "claude-platform@builtin",
 	}
 }
 
