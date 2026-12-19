@@ -38,19 +38,15 @@ func fragment(t *testing.T, path string) string {
 	if !section {
 		return strings.TrimRight(string(b), "\n")
 	}
-	texts, err := resolve.ProtocolSections(string(b), file)
+	protocol, err := resolve.ReadProtocol(string(b), file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := texts[role]
+	text := protocol.Texts[role]
 	if text == "" {
 		t.Fatalf("%s has no section %s", file, role)
 	}
-	limits, err := resolve.ProtocolLimits(string(b), file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, n := range limits {
+	for name, n := range protocol.Limits {
 		text = strings.ReplaceAll(text, "{{limit."+name+"}}", strconv.Itoa(n))
 	}
 	return strings.TrimRight(text, "\n")
@@ -334,6 +330,13 @@ func build(t *testing.T, f fixture, ref, sessionContent string) *resolve.Team {
 		t.Fatal(err)
 	}
 	return team
+}
+
+// roleNeed is the text of the error of a need that no member meets, when a
+// file of the core declares the need.
+func roleNeed(member, protocol, role, needed string) string {
+	return "member " + member + ": protocol " + protocol + ": role " + role + " needs a member with the role " +
+		needed + ", and the team has none; the need is in core:protocols/" + protocol + ".md"
 }
 
 // checkErr fails t unless err contains want, or is nil when want is empty.

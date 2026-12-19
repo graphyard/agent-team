@@ -46,7 +46,7 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 				keyDeny: anys(append(claudeDeny()[1:], addedDeny(f.root, team, developer)...)...),
 			},
 			claudeOf(t, f, developer, "default") + "\n\n" +
-				fragment(t, "protocols/brief-report.md#developer") + "\n\n" +
+				fragment(t, briefProtocol+"#developer") + "\n\n" +
 				withFragments(t, fragment(t, codingFragment)) + "\n\n" +
 				withFragments(t, fragment(t, doneFragment)) + "\n\n" +
 				fragment(t, qualityFragment) + "\n",

@@ -9,20 +9,19 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/graphyard/agent-team/internal/resolve"
 	"github.com/graphyard/agent-team/internal/testutil"
 )
 
 // projectTeam is the team file of the project layer of this repository.
 const projectTeam = "teams/default.yaml"
 
-// TestTrialRulesNameCoreSections checks that each section that the trial rules
-// of the lead name by its heading is in the prompt of the lead of this
-// repository.
-func TestTrialRulesNameCoreSections(t *testing.T) {
-	t.Parallel()
+// buildProjectLayer builds the core default team with the project layer of this
+// repository, whose team file patches it. It returns the files of the layer too.
+func buildProjectLayer(t *testing.T) (map[string]string, *resolve.Team) {
+	t.Helper()
 
 	files := layerFiles(t)
-	trial := words(files["personas/lead-trial.yaml"])
 
 	team, err := os.ReadFile(filepath.Join(layerDir(), projectTeam))
 	if err != nil {
@@ -30,7 +29,19 @@ func TestTrialRulesNameCoreSections(t *testing.T) {
 	}
 
 	files[projectTeam] = string(team)
-	prompt := member(t, build(t, newFixture(t, files), defaultTeam, ""), lead).Prompt
+
+	return files, build(t, newFixture(t, files), defaultTeam, "")
+}
+
+// TestTrialRulesNameCoreSections checks that each section that the trial rules
+// of the lead name by its heading is in the prompt of the lead of this
+// repository.
+func TestTrialRulesNameCoreSections(t *testing.T) {
+	t.Parallel()
+
+	files, team := buildProjectLayer(t)
+	trial := words(files["personas/lead-trial.yaml"])
+	prompt := member(t, team, lead).Prompt
 	compared := testutil.CountCases(t, 3)
 
 	for _, name := range []string{"Briefs and reports", "Review round", "Push and merge"} {
@@ -57,16 +68,7 @@ func TestTrialRulesNameCoreSections(t *testing.T) {
 func TestProjectPatchesBuild(t *testing.T) {
 	t.Parallel()
 
-	files := layerFiles(t)
-
-	team, err := os.ReadFile(filepath.Join(layerDir(), projectTeam))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	files[projectTeam] = string(team)
-	// The team file of the project patches the core default team.
-	built := build(t, newFixture(t, files), defaultTeam, "")
+	_, built := buildProjectLayer(t)
 
 	const wantMembers = 6
 	if len(built.Members) != wantMembers {

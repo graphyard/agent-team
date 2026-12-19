@@ -15,8 +15,8 @@ import (
 // in the core library, and a member that has the rule has its text once. The
 // IDs and the check of each open finding of a review round, and the verdict
 // gate, are not in the core: markRounds and markGate count 0 everywhere. The
-// rule that each round of an output file is a new section is core text of
-// work-folder.md (TestRoundRuleOnce).
+// rule that each round of an output file is a new section is core text of the
+// role member of the protocol brief-report (TestRoundRuleOnce).
 const (
 	markRubric   = "**P0 Blocker.**"
 	markScaffold = "Test scaffolding:"
@@ -28,8 +28,8 @@ const (
 )
 
 // TestReviewRulesHaveOneHome checks that each core member that has a review
-// rule has the text of the rule once, from its one fragment or persona, and
-// that no other member has it. The adversarial reviewer is a member of the
+// rule has the text of the rule once, from its one home, and that no other
+// member has it. The adversarial reviewer is a member of the
 // team here, because the core default team has none.
 func TestReviewRulesHaveOneHome(t *testing.T) {
 	t.Parallel()

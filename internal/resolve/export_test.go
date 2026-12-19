@@ -29,34 +29,23 @@ func RenderVars(vals map[string]string, v any) (any, error) {
 	return renderValue(newVarSet(vals), v)
 }
 
-// ProtocolSections returns the text of each role section of the protocol file
-// data, called name in errors.
-func ProtocolSections(data, name string) (map[string]string, error) {
-	f, err := parseProtocol(data, name)
-	if err != nil {
-		return nil, err
-	}
-	return f.texts, nil
+// ProtocolFile is what one protocol file declares and says.
+type ProtocolFile struct {
+	// Roles holds the needs of each role that the header declares.
+	Roles map[string][]string
+	// Limits holds each limit that the header sets.
+	Limits map[string]int
+	// Texts holds the text of each role section.
+	Texts map[string]string
 }
 
-// ProtocolRoles returns the needs of each role that the header of the protocol
-// file data, called name in errors, declares.
-func ProtocolRoles(data, name string) (map[string][]string, error) {
+// ReadProtocol reads the protocol file data, called name in errors.
+func ReadProtocol(data, name string) (ProtocolFile, error) {
 	f, err := parseProtocol(data, name)
 	if err != nil {
-		return nil, err
+		return ProtocolFile{}, err
 	}
-	return f.roles, nil
-}
-
-// ProtocolLimits returns each limit that the header of the protocol file data,
-// called name in errors, sets.
-func ProtocolLimits(data, name string) (map[string]int, error) {
-	f, err := parseProtocol(data, name)
-	if err != nil {
-		return nil, err
-	}
-	return f.limits, nil
+	return ProtocolFile{Roles: f.roles, Limits: f.limits, Texts: f.texts}, nil
 }
 
 // IncludeTarget returns what the include written as spec in the file self, of

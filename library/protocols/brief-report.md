@@ -48,13 +48,12 @@ hands over. A file with a problem goes back to its member in a new round
 file. For a verdict, that round file has the next `VERDICT NUMBER`.
 Read a file that passes, and compare it with its brief. Copy each ruling of a
 report into `log.md`. If a report does not meet its brief, write a new round
-file of the brief. Then follow the rule of the `VERDICT` of the file, after
-`agent-team task check` passes on it. For a report, and for a review that is
-`blocked`:
+file of the brief. Then follow the rule of the `VERDICT` of the file. For a
+report, and for a review that is `blocked`:
 
 - `done` (report): Compare the evidence of each `DONE WHEN` item, run the
-  gates of the task, copy the rulings into `log.md`, rewrite `status.md`, and
-  give the work to the next member or reviewer.
+  gates of the task, rewrite `status.md`, and give the work to the next member
+  or reviewer.
 - `blocked` (report or review): Read `OPEN`, give the member the missing input
   in a new round file, or ask the user when only the user can give it.
 - `needs-decision` (report): Answer the question in the next round file when
