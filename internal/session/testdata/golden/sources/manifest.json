@@ -54,7 +54,8 @@
               "serve"
             ]
           }
-        }
+        },
+        "protocol_roles": []
       },
       "sources": [
         {

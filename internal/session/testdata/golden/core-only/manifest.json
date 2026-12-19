@@ -157,7 +157,8 @@
             ],
             "alwaysLoad": true
           }
-        }
+        },
+        "protocol_roles": []
       },
       "sources": [
         {
@@ -392,7 +393,8 @@
             ],
             "alwaysLoad": true
           }
-        }
+        },
+        "protocol_roles": []
       },
       "sources": [
         {
@@ -613,7 +615,8 @@
             ],
             "alwaysLoad": true
           }
-        }
+        },
+        "protocol_roles": []
       },
       "sources": [
         {

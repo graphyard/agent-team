@@ -6,11 +6,13 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -27,6 +29,7 @@ const (
 	idFlag     = "--id"
 	memberFlag = "--member"
 	leadMember = "lead"
+	testerName = "tester"
 	teamFlag   = "--team"
 	usageHead  = "usage: agent-team"
 	bogus      = "bogus"
@@ -375,7 +378,7 @@ func TestRoleNeedFailsCommands(t *testing.T) {
 	commands := [][]string{
 		{nameValidate, teamFlag, dev},
 		{nameBuild, teamFlag, dev},
-		{nameExplain, teamFlag, dev, memberFlag, "tester"},
+		{nameExplain, teamFlag, dev, memberFlag, testerName},
 		{nameUpdate},
 	}
 	for _, tt := range tests {
@@ -471,6 +474,60 @@ func TestCLIExplainEffective(t *testing.T) {
 	} {
 		if !strings.Contains(effective, w) {
 			t.Errorf("effective section lacks %q:\n%s", w, effective)
+		}
+	}
+}
+
+// manifestRoles is the part of a manifest.json member with its roles.
+type manifestRoles struct {
+	Effective rolesOnly `json:"effective"`
+}
+
+// rolesOnly is the roles of an effective configuration.
+type rolesOnly struct {
+	ProtocolRoles []string `json:"protocol_roles"`
+}
+
+// TestExplainProtocolRoles checks that explain and manifest.json show the
+// roles of each member, also an empty list.
+func TestExplainProtocolRoles(t *testing.T) {
+	t.Parallel()
+	const (
+		dev  = "project:teams/dev"
+		team = "name: dev\nmembers:\n  tester: {persona: ext:personas/tester, " +
+			"with: {prompt: \"{{include \\\"project:protocols/x.md#tester\\\"}}\"}}\n" +
+			"  other: {persona: ext:personas/tester}\n"
+	)
+	f := newFixture(t, "v1")
+	dir := filepath.Join(f.root, project.DirName)
+	write(t, filepath.Join(dir, "teams", "dev.yaml"), team)
+	write(t, filepath.Join(dir, "protocols", "x.md"), "---\nroles: {tester: {}}\n---\n## tester\nT\n")
+	f.mustOK(t, nameLock)
+
+	cases := map[string][]string{testerName: {"x#tester"}, "other": {}}
+	lists := map[string]string{testerName: "protocol_roles:\n        - x#tester\n", "other": "protocol_roles: []\n"}
+	compared := testutil.CountCases(t, 2)
+	session := strings.TrimSpace(f.mustOK(t, nameBuild, teamFlag, dev))
+	data, err := os.ReadFile(filepath.Join(session, "manifest.json")) //nolint:gosec // a file of the test session
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest struct {
+		Members map[string]manifestRoles `json:"members"`
+	}
+	err = json.Unmarshal(data, &manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for member, want := range cases {
+		compared()
+		got := manifest.Members[member].Effective.ProtocolRoles
+		if got == nil || !slices.Equal(got, want) {
+			t.Errorf("manifest roles of %s: %q, want %q", member, got, want)
+		}
+		out := f.mustOK(t, nameExplain, teamFlag, dev, memberFlag, member)
+		if !strings.Contains(out, lists[member]) {
+			t.Errorf("explain of %s lacks %q:\n%s", member, lists[member], out)
 		}
 	}
 }

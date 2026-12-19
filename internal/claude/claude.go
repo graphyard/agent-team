@@ -65,6 +65,10 @@ type Effective struct {
 	Env map[string]string `json:"env" yaml:"env"`
 	// MCPServers holds the MCP servers of claude/mcp.json by name.
 	MCPServers map[string]resolve.MCPServer `json:"mcp_servers" yaml:"mcp_servers"`
+	// ProtocolRoles holds the roles of the member, as "<protocol>#<role>",
+	// sorted and without repeats; it is empty, not nil, when the member has
+	// none.
+	ProtocolRoles []string `json:"protocol_roles" yaml:"protocol_roles"`
 }
 
 // Tools holds the allow and deny rules of a member: the persona rules and
@@ -188,6 +192,8 @@ func Map(m *resolve.Member, p Paths) (*Output, error) {
 		Tools:        Tools{Allow: nonNil(allow), Deny: nonNil(deny)},
 		Env:          launchEnv(m.Env, env, m.CoreEnv),
 		MCPServers:   cloneServers(m.MCPServers),
+
+		ProtocolRoles: nonNil(slices.Clone(m.ProtocolRoles)),
 	}
 	return &Output{
 		Effective:    eff,
