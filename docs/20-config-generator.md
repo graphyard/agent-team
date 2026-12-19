@@ -770,9 +770,9 @@ limits: {plan_rounds: 3, code_rounds: 3}
 
 ## lead
 
-Before you land, check that a review names the commit. Ask the user before a
-reviewer has more than {{limit.plan_rounds}} rounds for the plan, or
-{{limit.code_rounds}} for the code.
+Before you land, check that a review names the commit. While a finding is
+open, ask the user before a reviewer gets more rounds than
+{{limit.plan_rounds}} for the plan, or {{limit.code_rounds}} for the code.
 
 ## reviewer
 
@@ -806,21 +806,23 @@ not change: an older agent-team checks no role, and it fails on an include with
 `#`.
 
 A JSON schema, `protocol` in `internal/schema`, checks the header, as it checks
-the other YAML files. The build reports the first of these problems, in this
-order:
+the other YAML files. In it, a name of another form is a key that the map does
+not allow, so that the message gives the right path. The build reports the
+first of these problems, in this order:
 
 | Problem of the header | Error |
 |---|---|
 | The first line is not a `---` line | `*ProtocolError`: `<file>:1: no header; a protocol starts with a "---" line` |
 | No second `---` line | `*ProtocolError`: `<file>:1: the header has no closing "---" line` |
-| YAML that does not parse, a duplicate key, or text after a `...` line | `<file>: yaml: <message>`, with the line numbers of the file |
-| A key that YAML does not read as a string, for example `true` | `*schema.ValidationError`: `<file>: <path>: a key is not a string` |
-| A number that is not finite, such as `.inf` or `.nan` | `*schema.ValidationError`: `<file>: <path>: a number is not finite` |
+| YAML that does not parse, a duplicate key, or text after a `...` line | `<file>: yaml: <message>`, with the line that the YAML library reports, which can be before the bad line |
+| A key that YAML does not read as a string, such as `true`, or a number that is not finite, such as `.inf` | `<file>: encode document: <message of encoding/json>`, as for each other YAML file |
 | A problem of the schema check | `*schema.ValidationError`: `<file>: <path>: <message>` |
 | A role that needs itself | `*ProtocolError`: `<file>: role <role> needs itself` |
 | A limit of more than 999999999 | `*ProtocolError`: `<file>: limit <limit> is more than 999999999` |
 
-The schema check gives these paths and messages:
+The schema check gives these paths and messages. A header with two problems
+gives one of them, and two names of one map that are not allowed can come in
+either order:
 
 | Header | Path and message |
 |---|---|
@@ -836,7 +838,7 @@ The schema check gives these paths and messages:
 | `needs:` with no value | `/roles/lead/needs: got null, want array` |
 | `needs: dev` | `/roles/lead/needs: got string, want array` |
 | The same need two times | `/roles/reviewer/needs: items at 0 and 1 are equal` |
-| A role name `Lead` | `/roles: invalid propertyName 'Lead'` |
+| A role name `Lead` | `/roles: additional properties 'Lead' not allowed` |
 | A name `Lead` in `needs` | `/roles/reviewer/needs/0: 'Lead' does not match pattern '^[a-z][a-z0-9-]*$'` |
 | `limits:` with no value | `/limits: got null, want object` |
 | `limits: {}` | `/limits: minProperties: got 0, want 1` |
@@ -846,7 +848,7 @@ The schema check gives these paths and messages:
 | `code_rounds: 1.5` | `/limits/code_rounds: got number, want integer` |
 | `code_rounds: '3'` | `/limits/code_rounds: got string, want integer` |
 | `code_rounds:` with no value | `/limits/code_rounds: got null, want integer` |
-| A limit name `code-rounds` | `/limits: invalid propertyName 'code-rounds'` |
+| A limit name `code-rounds` | `/limits: additional properties 'code-rounds' not allowed` |
 
 #### The sections
 
@@ -945,10 +947,14 @@ So the roles of a member are the sections whose text is in its prompt. An
 include in a fragment or in another protocol section counts in the same way. A
 layer with `prompt_mode: replace` or `prompt: null` drops the roles of the
 lower layers with their text. A higher layer cannot drop one role in another
-way.
+way. The build expands the includes of each layer, also of a layer that a
+higher layer drops. So such an include still reads the protocol and lists its
+files in the sources, but gives no role.
 
-A file is below `protocols/` when its path from the root of its library, as
-written, starts with `protocols/`. So a symbolic link has the name of the link.
+A file is below `protocols/` when its cleaned path from the root of its
+library, before symbolic links are resolved, starts with `protocols/`. So each
+spelling of one path gives one protocol, for example `../protocols/x.md` from a
+file in `personas/`, and a symbolic link has the name of the link.
 The build checks one include in this order: the path, the name of a protocol,
 the role, a cycle, a repeat, the files of the protocol and their merge, and
 then the section in the named file.
@@ -966,10 +972,9 @@ written, without the role. The last four errors are an `*IncludeRoleError`
 that matches `ErrIncludeRole`.
 
 The [check of the file names](#the-file-names) refuses a wrong name in each
-`protocols/` folder before a member is read. So the second row is for another
-spelling of a path: `protocols/./x.md`, or, on a file system that ignores case,
-`protocols/X.md` for the file `x.md`, which the build then reads as another
-protocol.
+`protocols/` folder before a member is read. So the second row is for a file
+system that ignores case: there `protocols/X.md` finds the file `x.md`, and the
+build would read it as another protocol.
 
 - A file whose path holds `#` cannot be included, because the text after the
   `#` is read as a role.
@@ -1019,7 +1024,9 @@ So the errors of a team come in this order:
 2. the [file names](#the-file-names) in the `protocols/` folders;
 3. each member by name, with the errors of its includes, of the files that they
    read and, at the first include of a protocol, of its merge;
-4. this check.
+4. this check;
+5. the checks of the roots: a character of the project root that a rule cannot
+   hold, and a work root inside the project (section 8).
 
 #### The file names
 
@@ -1101,8 +1108,9 @@ setting, and each persona gets them, also a persona that includes nothing.
 | `review-round` | `reviewer` | `lead` | the persona `reviewer` |
 
 `review-round` has the limits `plan_rounds: 3` and `code_rounds: 3`. Its
-section `lead` uses them: the lead asks the user before a reviewer gets more
-rounds than the limit while a P0 or P1 finding is open. A round is a round for
+section `lead` uses them: while a P0 or P1 finding of the task is open, also
+one of another reviewer, the lead asks the user before a reviewer gets more
+rounds than the limit. A round is a round for
 the plan when what it reviews is only the plan and the design, such as design
 pages and design records (for example ADRs). Each other round is a round for
 the code. A verdict is not a review round. The lead counts the rounds, and

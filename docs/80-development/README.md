@@ -18,4 +18,5 @@ Implementation plans are in [plans/](plans/):
 - [Member messages](plans/2026-12-13-member-messages-plan.md)
 - [Orchestration requirements](plans/2026-12-13-orchestration-requirements.md)
 - [Trust fix](plans/2026-12-14-trust-fix-plan.md)
+- [Task file templates](plans/2026-12-17-templates-plan.md)
 - [Protocols between members](plans/2026-12-19-protocols-plan.md)
