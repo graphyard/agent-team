@@ -46,8 +46,7 @@ prompt: |
      member, as "Briefs and reports" says.
   2. Check each brief and hand it to its member, as "Briefs and reports" says.
   3. Check the output files of the members, as "Briefs and reports" and "Review
-     round" say. Follow the rule of the `VERDICT` of a verdict, after
-     `agent-team task check` passes on it:
+     round" say. These are the rules for the `VERDICT` of a verdict:
 
      - `merge` (verdict): Rewrite `status.md`; go on to step 4. The lead still
        lands only when the user asks.

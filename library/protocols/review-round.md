@@ -13,8 +13,8 @@ limits: {plan_rounds: 3, code_rounds: 3}
 If a review, `review-<member>.md`, has an open P0 or P1 finding, write a new
 round file (see "Briefs and reports"). Do this until no review has an open P0
 or P1 finding, or the limit on the review rounds stops it. A defect that a
-review gives no rank counts as P1. After `agent-team task check` passes
-on a review, follow the rule of its `VERDICT`:
+review gives no rank counts as P1. These are the rules for the other values of
+the `VERDICT` of a review:
 
 - `approve` (review): Rewrite `status.md`; go on to the landing check.
 - `approve-with-nits` (review): As `approve`, and give each P2 finding to the
