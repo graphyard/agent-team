@@ -34,7 +34,6 @@ type allowedPhrase struct {
 
 // allowedPhrases are the phrases that the core library states two times.
 func allowedPhrases() []allowedPhrase {
-	const contract = "a rule of a contract between members, which moves to a protocol"
 	return []allowedPhrase{
 		{
 			sharedPhrase{"stop a process that you did not start", searchFragment, gitFragment},
@@ -47,16 +46,6 @@ func allowedPhrases() []allowedPhrase {
 			},
 			"the rubric names the violations of the standard that it ranks",
 		},
-		{sharedPhrase{"a review whose scope is the whole task branch", gitFragment, leadPersona}, contract},
-		{
-			sharedPhrase{
-				"as reviewed and no review may have an open p0 or p1 finding " +
-					"a review of a slice or another partial review does not count for this commit",
-				gitFragment, leadPersona,
-			},
-			contract,
-		},
-		{sharedPhrase{"if no review of the whole task branch names it", gitFragment, leadPersona}, contract},
 	}
 }
 
@@ -232,7 +221,7 @@ func TestSharedPhrases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const wantTexts, wantPairs = 21, 210
+	const wantTexts, wantPairs = 23, 253
 	if len(texts) != wantTexts || pairs != wantPairs {
 		t.Errorf("compared %d pairs of %d texts, want %d of %d", pairs, len(texts), wantPairs, wantTexts)
 	}

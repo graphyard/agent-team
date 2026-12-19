@@ -689,8 +689,10 @@ to the core or retire. Tallies and new `proposed` lessons need no approval.
 
   No review round and no verdict. The same light check applies to other
   changes of only docs or backlog rows, when the user says so. The light
-  check replaces the tip check of step 1 of "Push and merge" in the [team
-  workflow](../30-team-workflow.md), so no review needs to name the tip.
+  check replaces the landing check of the core protocol `review-round`
+  ([configuration generator design, section
+  7.9](../20-config-generator.md#79-protocols)), so no review needs to name the
+  tip.
   Before the push, the lead must still check that `git rev-parse task/<task id>`
   prints the commit that the lead checked. If it does not, the lead must do
   the light check again on the new tip.

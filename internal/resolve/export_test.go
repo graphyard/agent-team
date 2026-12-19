@@ -49,6 +49,16 @@ func ProtocolRoles(data, name string) (map[string][]string, error) {
 	return f.roles, nil
 }
 
+// ProtocolLimits returns each limit that the header of the protocol file data,
+// called name in errors, sets.
+func ProtocolLimits(data, name string) (map[string]int, error) {
+	f, err := parseProtocol(data, name)
+	if err != nil {
+		return nil, err
+	}
+	return f.limits, nil
+}
+
 // IncludeTarget returns what the include written as spec in the file self, of
 // the folder dir of lib, names, as the build takes it: the path of the file, or
 // "<path>#<role>" for a role section.

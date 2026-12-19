@@ -61,18 +61,22 @@ func contractRules() []contractRule {
 		{11, "`failed` (report): Read `EVIDENCE`", l},
 		{12, "`approve` (review): Rewrite `status.md`", l},
 		{12, "`approve-with-nits` (review): As `approve`", l},
-		{12, "`changes-requested` (review): Write a fix round file for", l},
+		{12, "`changes-requested` (review): Write a fix round file for the author of the change", l},
+		{12, "unless the limit on the review rounds stops it: then take the open findings to the user.", l},
 		{13, "`merge` (verdict): Rewrite `status.md`", l},
 		{13, "`no merge` (verdict): Write a fix round file with the findings", l},
-		{14, "A review whose scope is the whole task branch must name this commit as reviewed, and no review " +
-			"may have an open P0 or P1 finding.", l},
+		// The check had two copies, of the lead and of the git workflow, and
+		// now has one.
+		{14, "A review whose scope is the whole task branch must name this commit as reviewed", nil},
 		{14, "send a brief for such a review first.", l},
 		{14, "A review whose scope is the whole task branch, in a `review-<member>.md`, must name this commit " +
-			"id as reviewed", all},
+			"id as reviewed, and no review may have an open P0 or P1 finding.", l},
+		{14, "The lead lands a task only when the user asks, and only after the landing check of the review " +
+			"round.", all},
 		{15, "give the user each open P2 finding as a proposed follow-up task", l},
 		{15, "each owner question of a review, and land only after the user answers each owner question.", l},
-		{16, "with the full commit id of the tip that it reviewed", all},
-		{16, "Each review round states its own tip and scope.", all},
+		{16, "with the full commit id of the tip that you reviewed", r},
+		{16, "Each review round states its own tip and scope.", r},
 		{17, "Write your findings in `review-reviewer.md` in the task folder.", r},
 		{18, "Your brief names the worktree, the commits, the design pages, the plan,", a},
 		{18, "write \"not given\" for it under \"Not checked\" in the verdict", a},
@@ -96,6 +100,9 @@ func contractRules() []contractRule {
 		{28, "Name the script in your output file (report, review, verdict or log).", all},
 		{29, "Do not commit.", a},
 		{29, "Do not change the files in a worktree.", ra},
+		{30, "When a reviewer has 3 rounds for the plan, or 3 rounds for the code,", l},
+		{30, "do not start another round of that reviewer: take the open findings to the user. Go on only when " +
+			"the user allows more.", l},
 	}
 }
 
@@ -117,10 +124,10 @@ func TestContractRules(t *testing.T) {
 		rows[rule.row] = true
 	}
 	// Each row of the table has at least one sentence.
-	if len(rows) != 29 {
-		t.Errorf("the rules cover %d rows of the table, want 29", len(rows))
+	if len(rows) != 30 {
+		t.Errorf("the rules cover %d rows of the table, want 30", len(rows))
 	}
-	compared := testutil.CountCases(t, 55)
+	compared := testutil.CountCases(t, 59)
 	for i, rule := range rules {
 		t.Run(strconv.Itoa(rule.row)+"/"+strconv.Itoa(i), func(t *testing.T) {
 			t.Parallel()

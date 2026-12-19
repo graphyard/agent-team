@@ -749,10 +749,8 @@ provider-neutral.
   else stop and report.
 - **Push and merge.** A member commits when its brief says so. A member
   other than the lead never pushes. The lead lands a task only when the
-  user asks: in each repo, it checks that a review of the whole task
-  branch names the commit of `git rev-parse task/<task id>` in the main
-  checkout as reviewed and that no review has an open P0 or P1 finding (else
-  a new review brief first, section 3), then runs `git fetch`, then
+  user asks, and only after the landing check of the review round (section
+  7). Then, in each repo, it runs `git fetch`, then
   `git push <remote> task/<task id>:<default branch>`, a
   fast-forward only. If the push is refused, the lead asks the user and
   never forces it. The lead never switches branches, merges or
@@ -762,11 +760,11 @@ provider-neutral.
 - **Review.** In each worktree, the reviewer runs `git fetch` and reviews
   `git diff <remote>/<default branch>...task/<task id>`. It does not use the
   local default branch as the base, because that branch can be behind its
-  remote and then the diff shows commits of other work. It writes the
-  commits it reviewed in `review-<member>.md`, with the full commit id of
-  the tip that it reviewed (`git rev-parse task/<task id>`) and, next to
-  it, the scope of the round: the whole task branch, or which commits or
-  finding IDs. It does not commit.
+  remote and then the diff shows commits of other work. It does not commit.
+  What it writes in its review file, with the tip and the scope of each
+  round, is the role `reviewer` of the core protocol `review-round`
+  ([configuration generator design, section
+  7.9](20-config-generator.md#79-protocols)).
 - **Cleanup.** Cleanup is a step of each task, not a later job. See
   section 6.2.
 - **Repo rules first.** The rules of a repo win over this fragment, for
@@ -1033,7 +1031,12 @@ user says so.
      report, and compare the evidence of each `DONE WHEN` item. Copy each ruling
      of a report into `log.md`. Write a new round file until
      no review has an open P0 or P1 finding. A defect that a review gives
-     no rank counts as P1.
+     no rank counts as P1. The review rounds have limits, the `limits` of the
+     core protocol `review-round`: at a limit, the lead takes the open
+     findings to the user
+     ([configuration generator design, section
+     7.9](20-config-generator.md#79-protocols)). That protocol holds this
+     loop and the landing check of step 4.
   4. Report to the user, and land the work only when the user asks. First
      check that a review of the whole task branch names the commit of
      `git rev-parse task/<task id>` in the main checkout as reviewed, and
@@ -1056,9 +1059,9 @@ user says so.
   | `blocked` (report or review) | Read `OPEN`, give the member the missing input in a new round file, or ask the user when only the user can give it |
   | `needs-decision` (report) | Answer the question in the next round file when the brief, the plan or an earlier owner decision answers it; ask the user when it does not |
   | `failed` (report) | Read `EVIDENCE`, write a new round file that changes the approach or the scope, and tell the user when the same task fails twice |
-  | `approve` (review) | Rewrite `status.md`; go on to step 4 |
-  | `approve-with-nits` (review) | As `approve`, and give each P2 finding to the user as a follow-up task in step 4 |
-  | `changes-requested` (review) | Write a fix round file for the developer with the findings, then ask for a new review round |
+  | `approve` (review) | Rewrite `status.md`; go on to the landing check of step 4 |
+  | `approve-with-nits` (review) | As `approve`, and give each P2 finding to the user as a follow-up task in the landing check |
+  | `changes-requested` (review) | Write a fix round file for the author of the change with the findings, then ask for a new review round, unless the limit on the review rounds stops it: then take the open findings to the user |
   | `merge` (verdict) | Rewrite `status.md`; go on to step 4. The lead still lands only when the user asks |
   | `no merge` (verdict) | Write a fix round file with the findings and the items under `## Not checked`, then ask for a new verdict from a new process |
 
@@ -1083,8 +1086,8 @@ user says so.
   [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules).
   Neither `lead` nor `reviewer` lists a bare `Write`, because it has no
   path limit. It runs on opus with high effort (owner decision of
-  2026-12-15). The tip and the scope of a review are the rule of the Review
-  section of `fragments/git-workflow.md`. The round sections of an output file,
+  2026-12-15). The tip and the scope of a review are the rule of the role
+  `reviewer` of the core protocol `review-round`. The round sections of an output file,
   and that an earlier round stays as written, are core text since the templates:
   the one home is the role `member` of the core protocol `brief-report`
   (section 6), which each member reads,

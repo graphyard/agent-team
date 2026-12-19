@@ -398,7 +398,10 @@ updates this section. The three checks of the gate are:
 7. For a blocked member, the orchestrator reads its screen with
    `agent-team read` and tells the user which pane waits (R21).
 8. The orchestrator stops at the limits of R4, with the counts of
-   `task check`, and asks the user.
+   `task check`, and asks the user. The limits on review rounds of the core
+   team are the `limits` of the protocol `review-round`
+   ([configuration generator design, section
+   7.9](20-config-generator.md#79-protocols)).
 9. The development lead lands the tip that the verdict names, with `land`
    (C5). The run end follows (section 5.4).
 

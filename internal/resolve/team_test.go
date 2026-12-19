@@ -335,6 +335,7 @@ func TestSourcesListed(t *testing.T) {
 		{libCore, gitFragment, version.Version},
 		{libCore, searchFragment, version.Version},
 		{libProject, extraFragment, ""},
+		{libCore, reviewProtocol, version.Version},
 		{"", "focus.md", ""},
 		{libExt, "capabilities/review.yaml", extCommit},
 		{libCore, "capabilities/plain-english.yaml", version.Version},

@@ -113,9 +113,9 @@ func TestLeadRoutesVerdicts(t *testing.T) {
 		{"`blocked` (report or review)", "Read `OPEN`"},
 		{"`needs-decision` (report)", "Answer the question in the next round file"},
 		{"`failed` (report)", "write a new round file that changes the approach or the scope"},
-		{"`approve` (review)", "Rewrite `status.md`; go on to step 4"},
+		{"`approve` (review)", "Rewrite `status.md`; go on to the landing check"},
 		{"`approve-with-nits` (review)", "give each P2 finding to the user as a follow-up task"},
-		{"`changes-requested` (review)", "Write a fix round file for the developer with the findings"},
+		{"`changes-requested` (review)", "Write a fix round file for the author of the change with the findings"},
 		{"`merge` (verdict)", "The lead still lands only when the user asks"},
 		{"`no merge` (verdict)", "ask for a new verdict from a new process"},
 	}
@@ -461,7 +461,7 @@ func TestPromptTemplateNamesExist(t *testing.T) {
 			}
 		}
 	}
-	const wantFiles = 18
+	const wantFiles = 19
 	if files != wantFiles {
 		t.Errorf("read %d files, want %d", files, wantFiles)
 	}

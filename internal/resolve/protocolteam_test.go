@@ -604,8 +604,9 @@ func TestMemberRoles(t *testing.T) {
 			if !slices.Equal(dev.ProtocolRoles, tc.want) || (dev.ProtocolRoles == nil) != (tc.want == nil) {
 				t.Fatalf("roles %q, want %q", dev.ProtocolRoles, tc.want)
 			}
-			if got := member(t, tm, mReview).ProtocolRoles; !slices.Equal(got, []string{member1}) {
-				t.Fatalf("roles of the reviewer %q", got)
+			other := member(t, tm, mReview).ProtocolRoles
+			if !slices.Equal(other, []string{member1, "review-round#reviewer"}) {
+				t.Fatalf("roles of the reviewer %q", other)
 			}
 			// A dropped include still lists its file.
 			if !slices.ContainsFunc(dev.Sources, func(s resolve.Source) bool { return s.Path == xPath }) {
