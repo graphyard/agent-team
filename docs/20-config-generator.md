@@ -116,11 +116,12 @@ decision, 2026-12-09, [ADR 0001](90-decisions/0001-claude-isolation-for-team-mem
 
 | Term | Meaning |
 |---|---|
-| Library | A git repo (or a folder in this repo) that holds personas, teams, fragments and capabilities. The **core** library ships in `agent-team/library/`. **Extension** libraries are other repos. |
+| Library | A git repo (or a folder in this repo) that holds personas, teams, fragments, protocols and capabilities. The **core** library ships in `agent-team/library/`. **Extension** libraries are other repos. |
 | Project | A code repo where a team works. It holds `.agent-team/` with its own definitions and the lock file. |
 | Persona | One kind of team member: provider, model, tools, capabilities, prompt, herdr settings. |
 | Team | A named set of persona instances plus team-level settings (herdr core settings, broker connection). |
 | Fragment | A Markdown file of prompt text, included in a prompt with `{{include "path"}}`. |
+| Protocol | A Markdown file of one contract between the members of a team, with a section of prompt text for each role (section 7.9). |
 | Capability | A provider-neutral name (for example `code-review`) that each provider maps to its own mechanism. For Claude this is one or more plugins. |
 | Session | One run of a team. It has an ID and a generated folder. |
 
@@ -680,7 +681,7 @@ prepares them.
 ### 7.8 General core
 
 The core library serves any project. A project that uses agent-team gets
-each persona, fragment, capability, template and team of the core, whatever its
+each persona, fragment, protocol, capability, template and team of the core, whatever its
 language, its tools and the layout of its repository. So the files of the
 core are general ([ADR 0019](90-decisions/0019-general-core.md)). The rule
 also covers the text that agent-team writes for a member in its Go code: the
@@ -688,7 +689,7 @@ section Hand-offs of each prompt
 ([messages between members](35-member-messages.md#8-prompts)) and the reasons
 of the send-message hook.
 
-A core persona, fragment, capability, template or team may name a project
+A core persona, fragment, protocol, capability, template or team may name a project
 concept in two ways only:
 
 - **As an example.** The text says what the concept is for, and marks the
@@ -741,11 +742,12 @@ keep the core general:
 ### 7.9 Protocols
 
 A **protocol** is one contract between the members of a team. Its file
-`protocols/<name>.md` has a section for each role, and another library can add
-a role to it with a file of the same name. A persona takes a role when its
-prompt includes the section of that role. A section can say that its role
-needs another role. The team must then have a member with that role. A
-contract between members has one home, its protocol. The decision is
+`protocols/<name>.md` has a YAML header, which declares the roles of the
+contract and what each role needs, and a section of text for each role. Another
+library can add to the contract with a file of the same name. A persona takes a
+role when its prompt includes the section of that role. When a role needs
+another role, the team must have a member with that role. A contract between
+members has one home, its protocol. The decision is
 [ADR 0039](90-decisions/0039-protocols-between-members.md).
 
 #### The file
@@ -756,52 +758,143 @@ lowercase letters, digits and `-`. The folder is directly below the root of
 the library.
 
 ```markdown
+---
+roles:
+  lead: {}
+  reviewer: {needs: [lead]}
+---
 # Review round
 
 ## lead
 
-### Review round
-
 Before you land, check that a review names the commit.
 
-## reviewer (needs lead)
+## reviewer
 
 Write your findings in `review-{{persona.name}}.md` in the task folder.
 ```
 
-- **Sections.** A role section starts at a heading line `## <role>` or
-  `## <role> (needs <role>)`. It ends before the next heading line of level 2,
-  or at the end of the file. A role name has the form of a protocol name.
-  Each heading line of level 2 starts a role section, so another form of such
-  a line is an error.
-- **Needs.** `(needs <role>)` says that this role needs the other side. The
-  name is another role of the same protocol, and its section can be in another
-  file of the protocol. A section names at most one role, so a protocol with
-  more than two roles says for each role which one it needs. A section without
-  the words needs no other side.
-- **Text of a section.** It is the lines after the heading line, without the
-  blank lines at its start and at its end. The heading line is not part of
-  it. It can hold headings of level 3 and deeper, includes and variables.
-- **Text outside a section.** The file can start with one title line,
-  `# <title>`, and blank lines. No prompt gets them. Any other text before
-  the first role section is an error, so that no rule is lost in silence.
-- **Lines.** A heading line and a fenced block are those of the task files
-  ([team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates)).
-  So a `##` line in a fenced block is text. A CR before a line end is not part
-  of a heading line. A byte order mark at the start of the file is not part of
-  the first line.
+A byte order mark at the start of the file is not part of the first line. A CR
+before a line end is not part of a line.
 
-The build reads the format when a prompt includes a role of the file. It
-reports the first problem in file order, as a `*ProtocolError` that matches
-`ErrProtocol`:
+#### The header
+
+The header is YAML between two `---` lines at the top of the file. A `---`
+line is three hyphens, with no other text than blanks after them. The header
+has one key, `roles`: a map from a role name to a map. That map has one
+optional key, `needs`, a list of role names. A role name has the form of a
+protocol name.
+
+- `lead: {}` declares a role that needs no other role.
+- `reviewer: {needs: [lead]}` declares a role that needs the role `lead`. A
+  list of two names needs both.
+
+An unknown key is an error, so that a later version can add a key to a role.
+The header has no `schema` key, and the `schema` number of `library.yaml` does
+not change: an older agent-team checks no role, and it fails on an include with
+`#`.
+
+A JSON schema, `protocol` in `internal/schema`, checks the header, as it checks
+the other YAML files. The build reports the first of these problems, in this
+order:
+
+| Problem of the header | Error |
+|---|---|
+| The first line is not a `---` line | `*ProtocolError`: `<file>:1: no header; a protocol starts with a "---" line` |
+| No second `---` line | `*ProtocolError`: `<file>:1: the header has no closing "---" line` |
+| YAML that does not parse, a duplicate key, or text after a `...` line | `<file>: yaml: <message>`, with the line numbers of the file |
+| A key that YAML does not read as a string, for example `true` | `*schema.ValidationError`: `<file>: <path>: a key is not a string` |
+| A problem of the schema check | `*schema.ValidationError`: `<file>: <path>: <message>` |
+| A role that needs itself | `*ProtocolError`: `<file>: role <role> needs itself` |
+
+The schema check gives these paths and messages:
+
+| Header | Path and message |
+|---|---|
+| Empty | `/: got null, want object` |
+| No `roles` | `/: missing property 'roles'` |
+| An unknown key `other` | `/: additional properties 'other' not allowed` |
+| `roles:` with no value | `/roles: got null, want object` |
+| `roles: {}` | `/roles: minProperties: got 0, want 1` |
+| `roles: [lead]` | `/roles: got array, want object` |
+| `lead:` with no value | `/roles/lead: got null, want object` |
+| An unknown key `want` of a role | `/roles/lead: additional properties 'want' not allowed` |
+| `needs: []` | `/roles/lead/needs: minItems: got 0, want 1` |
+| `needs:` with no value | `/roles/lead/needs: got null, want array` |
+| `needs: dev` | `/roles/lead/needs: got string, want array` |
+| The same need two times | `/roles/reviewer/needs: items at 0 and 1 are equal` |
+| A role name `Lead` | `/roles: invalid propertyName 'Lead'` |
+| A name `Lead` in `needs` | `/roles/reviewer/needs/0: 'Lead' does not match pattern '^[a-z][a-z0-9-]*$'` |
+
+#### The sections
+
+The sections are below the header. A `---` line there is text.
+
+- A role section starts at a heading line `## <role>`. It ends before the next
+  heading line of level 2, or at the end of the file.
+- The header of the same file declares the role of each section. A header can
+  declare a role that has no section in its file.
+- The text of a section is the lines after its heading line, without the blank
+  lines at its start and at its end. It can hold headings of level 3 and
+  deeper, includes and variables.
+- Before the first section, a file can have one title line, `# <title>`, and
+  blank lines. No prompt gets them. Other text there is an error, so that no
+  rule is lost in silence.
+- A file can have no section. Then it only adds to the header of the protocol.
+- A heading line and a fenced block are those of the task files
+  ([team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates)).
+  So a `##` line in a fenced block is text.
+
+The first problem of the sections, in line order, is a `*ProtocolError`:
 
 | Problem | Message |
 |---|---|
-| Text before the first role section | `<file>:<line>: text before the first role section` |
-| A level-2 heading of another form | `<file>:<line>: a level-2 heading is "## <role>" or "## <role> (needs <role>)"` |
+| Text before the first section | `<file>:<line>: text before the first role section` |
+| A level-2 heading of another form | `<file>:<line>: a level-2 heading is "## <role>"` |
+| A section that the header does not declare | `<file>:<line>: the header does not declare the role <role>` |
 | Two sections of one role | `<file>:<line>: a second section of role <role>` |
 | A section with no text | `<file>:<line>: role <role> has no text` |
-| A need that names the role of its own section | `<file>:<line>: role <role> needs itself` |
+
+Each `*ProtocolError` matches `ErrProtocol`.
+
+#### The files of one protocol
+
+A protocol is identified by its name, the file name without `.md`. Its files
+are the `protocols/<name>.md` of the core, of each library of `project.yaml`
+and of the project layer. The build merges their headers:
+
+- The protocol has each role that a header declares.
+- The needs of a role are all the needs that the headers give it. No file can
+  drop a need, and the order of the libraries has no effect.
+- Each declared role must have a section in at least one of the files.
+- Each need must name a role that some file declares.
+
+The build reads the protocols that a member of the team includes. It reads each
+file of such a protocol, also the file of a library whose personas the team
+does not use. So such a library can make a team fail, until the team gets the
+role that the library needs, or the project removes the library. The build
+reads no file of a protocol that no member includes. It reads a file of the
+merge as a qualified include reads it, so a link that leaves its library is the
+same error.
+
+A file can hold its own text for a role that another file has. A persona gets
+the text of the file that its include names. The needs are the merged ones in
+both cases.
+
+A problem of the merge is a `*ProtocolMergeError`, which matches
+`ErrProtocolMerge`:
+
+| Problem | Message |
+|---|---|
+| A declared role with no section in any file | `protocol <protocol>: role <role> has no section in any file; it is declared in <files>` |
+| A need that no file declares as a role | `protocol <protocol>: role <role> needs <need>, which no file declares; the need is in <files>` |
+
+`<files>` names each file that declares the role, in the first message, or
+that gives the need, in the second. Each name is
+`<library>:protocols/<name>.md`, sorted and joined with a comma and a blank.
+The build checks the protocols by name. In one protocol, it reports the first
+role with no section, by role name. Then it reports the first need that no file
+declares, by role name and need.
 
 #### The include of a role
 
@@ -813,82 +906,91 @@ The path has the forms of each include (section 8): bare, relative or
 qualified. The text before the first `#` names the file, and the text after it
 names the role. The include gets the text of that section.
 
-The include is the only declaration of a role. No key of a persona or a team
-declares one. So the roles of a member are the sections whose text is in its
-prompt. An include in a fragment or in another protocol section counts in the
-same way. A layer with `prompt_mode: replace` or `prompt: null` drops the
-roles of the lower layers with their text. A higher layer cannot drop one
-role in another way.
+The include is the only way a member takes a role. No key of a persona or a
+team does that: a header says which roles a protocol has, not who takes them.
+So the roles of a member are the sections whose text is in its prompt. An
+include in a fragment or in another protocol section counts in the same way. A
+layer with `prompt_mode: replace` or `prompt: null` drops the roles of the
+lower layers with their text. A higher layer cannot drop one role in another
+way.
+
+A file is below `protocols/` when its path from the root of its library, as
+written, starts with `protocols/`. So a symbolic link has the name of the link.
+The build checks one include in this order: the path, the name of a protocol,
+the role, a cycle, a repeat, the file and then the section.
 
 | Include | Result |
 |---|---|
-| A role that the file does not have | `<file>: include of <path>#<role>: the file has no role <role>` |
+| A path that leaves the library, or a file that does not exist, with or without a role | the error of each include, for example `<file>: <path>: not found` |
+| A file below `protocols/` whose path is not `protocols/<name>.md` | `<file>: include of <path>: a protocol is protocols/<name>.md, with a name of lowercase letters, digits and "-"` |
 | A protocol with no role, or with an empty role | `<file>: include of <path>: a protocol needs a role, as <path>#<role>` |
-| `#` on a file that is not a protocol | `<file>: include of <path>#<role>: only a protocol takes a role` |
-| A file that does not exist | the error of each include: `<file>: <path>: not found` |
+| `#` on a file that is not below `protocols/` | `<file>: include of <path>#<role>: only a protocol takes a role` |
+| A role that has no section in the file | `<file>: include of <path>#<role>: the file has no section for role <role>` |
 
 `<file>` is the file that has the include, and `<path>` is the path as
-written, without the role. The first three errors are an `*IncludeRoleError`
+written, without the role. The last four errors are an `*IncludeRoleError`
 that matches `ErrIncludeRole`.
 
 - A file whose path holds `#` cannot be included, because the text after the
   `#` is read as a role.
-- A protocol is a file that the include path names as `protocols/<name>.md`
-  below the root of a library. The build reads the path as written: a
-  symbolic link in `protocols/` has the name of the link.
-- A session file has no library, so it names a protocol with a qualified path,
-  for example `core:protocols/review-round.md#lead`.
-- An include reads one file, not each file of the protocol. A bare path in a
-  file of the project reads the file of the project. So that file names a role
-  of the core file with the qualified path.
-- One layer can include two roles of one file. It can include one role only
-  one time (section 8). Two layers can include the same role, as they can
-  include the same fragment.
+- A session file has no library. So its bare and relative paths do not name a
+  protocol, and it uses a qualified path, for example
+  `core:protocols/review-round.md#lead`.
+- An include reads the text of one file, not of each file of the protocol. A
+  bare path in a file of the project reads the file of the project. So that
+  file names a section of the core file with the qualified path.
+- One layer can include two roles of one file. It can include one role of one
+  file only one time (section 8). Two layers can include the same section, as
+  they can include the same fragment.
 - A cycle is found by file: a section that includes a section of its own file
   is an include cycle.
 
 #### The check of the team
 
-After the layers of the team are merged and each member is resolved, the build
-checks each role of each member. For a role that needs another role, some
-member of the team must have that role of the same protocol. The same member
-counts: it then plays both sides. The check runs in each command that resolves
-a team: `validate`, `build`, `explain` and `update`. So it also runs in a
-command that builds a session, such as the designed `start` of the
-[orchestrator](40-orchestrator.md#52-commands).
-
-A protocol is identified by its name, the file name without `.md`. The files
-of one name, in all libraries, are one protocol. So a project or an extension
-library adds a role to a core protocol with a file that holds only the new
-section, for example `## security-reviewer (needs lead)`. A member with the
-role `lead` of the core file meets that need. Each need is the one of the
-section that the member includes.
-
-The check looks at the roles of the members, not at the files. So a need for
-a role that no file of the protocol has, for example a misspelled name, fails
-this check when a member takes the section with that need. The message names
-the needed role as the heading writes it.
+After the merge, the build checks each role of each member. For each need of
+the role, some member of the team must have that role of the same protocol.
+The same member counts: it then plays both sides. The check runs in each
+command that resolves a team: `validate`, `build`, `explain` and `update`. So
+it also runs in a command that builds a session, such as the designed `start`
+of the [orchestrator](40-orchestrator.md#52-commands).
 
 - Each member of the merged team counts. A member that a layer removes with
   `null` does not.
-- `messages` has no effect on the check: without messages, the user passes the
-  files.
+- `messages` has no effect on this check: without messages, the user passes the
+  files. The hub of `messages` must still be a member, and that check comes
+  first, as `ErrHub`.
 - A team with one member passes only when that member has each role that its
   roles need.
+- A session file holds no protocol file, so it adds no need and drops none.
+  Its `with:` can add a role with a qualified include, or drop roles with
+  `prompt_mode: replace` or `prompt: null`. It can also remove a member.
 
-The first role that is not met, by member name, then protocol, then role, is a
-`*RoleNeedError` that matches `ErrRoleNeed`:
+The first need that is not met, by member name, protocol, role and need, is a
+`*RoleNeedError` that matches `ErrRoleNeed`. It names each file that gives the
+need, because that file can be of a library that the member does not include:
 
 ```text
-member reviewer: protocol review-round: role reviewer needs a member with the role lead, and the team has none
+member reviewer: protocol review-round: role reviewer needs a member with the role security-reviewer, and the team has none; the need is in project:protocols/review-round.md
 ```
+
+So the errors of a team come in this order:
+
+1. the team file and the hub of `messages`;
+2. each member by name, with the errors of its includes and of the files that
+   they read;
+3. the merge;
+4. this check.
 
 #### The roles of a member
 
 The [effective configuration](#94-manifestjson) of a member lists its roles as
 `protocol_roles`: `<protocol>#<role>`, sorted, without repeats. `explain` and
-`manifest.json` show it. The prompt holds the text of a role but not its
-name, so without the list a reader cannot see which member takes which side.
+`manifest.json` show it. The prompt holds the text of a role but not its name,
+so without the list a reader cannot see which member takes which side.
+
+The `sources` of a member list each protocol file that it includes, and each
+file that gives a need to one of its roles. So a member that includes one role
+from two files lists the role one time, and both files.
 
 #### What stays in Go code
 
@@ -914,7 +1016,13 @@ the output file between the lead and the other members. `review-round` holds
 the contract of the review round. The role `member` of `brief-report` is the
 text that each member reads, the lead too, and it needs no other side. So a
 persona that extends `claude` or `base` keeps that text, and a team of such
-personas needs no lead.
+personas needs no lead. No section names a persona or a step of one, because a
+persona of a project can take a role with another name and without the steps of
+the core persona.
+
+A persona of a project that reviews includes
+`core:protocols/review-round.md#reviewer`. Without it, the persona does not get
+the rule for the commit id and the scope of a review.
 
 The merge verdict has no protocol: the default team has no member that writes
 one, and the rules of the lead for a verdict are in the persona `lead`.
@@ -922,27 +1030,53 @@ one, and the rules of the lead for a verdict are in the persona `lead`.
 #### A worked example: the review round
 
 The persona `lead` includes `protocols/review-round.md#lead`, and the persona
-`reviewer` includes `protocols/review-round.md#reviewer`.
+`reviewer` includes `protocols/review-round.md#reviewer`. The core team has the
+hub `lead` in `messages`.
 
 | Team | Result |
 |---|---|
 | `lead`, `developer`, `reviewer` | builds |
-| the same with `reviewer: null` | builds: no role of the lead needs a reviewer |
-| the same with `lead: null` | fails: `reviewer` and `developer` need a lead |
-| the default team and a member with `security-reviewer (needs lead)` of a project file `protocols/review-round.md` | builds: the core `lead` meets the need |
+| the same with `reviewer: null` | builds: no role needs a reviewer |
+| the same with `lead: null` | fails: `messages: hub lead is not a member` |
+| the same with `lead: null` and `messages: null` | fails: `developer` needs a lead, the first unmet need by member name |
 | a lead persona of the project that extends `core:personas/claude` | meets the needs only when its prompt includes the `lead` sections |
+
+A project can add to the contract. This file is
+`.agent-team/protocols/review-round.md`:
+
+```markdown
+---
+roles:
+  reviewer: {needs: [security-reviewer]}
+  security-reviewer: {needs: [lead]}
+---
+
+## security-reviewer
+
+Review the change for security defects.
+```
+
+The file declares two roles and has one section. The section of `reviewer` is
+in the core file, and the core file declares `lead`. So the merge gives
+`reviewer` the needs `lead` and `security-reviewer`.
+
+| Team | Result |
+|---|---|
+| the core team and a member whose persona includes `protocols/review-round.md#security-reviewer` | builds |
+| the core team with no such member | fails: `reviewer` needs `security-reviewer`, and the message names the project file |
+| a team with no member that includes `review-round` | builds: the file is not read |
 
 A change of one section of a protocol can need a change of the other
 sections. The field `DEPENDENTS` of a brief lists them
 ([team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates)).
-A protocol is one kind of dependent that the build checks: it checks that the
-other side is in the team. It does not check that the two texts agree.
+A protocol is one kind of dependent that the build checks: it checks that each
+role that a role needs is in the team. It does not check that the texts agree.
 
-To add a contract, add its file in `protocols/`, with a section for each role
-and the need of each, and include each section in the persona of that side. A
-contract of the core then reaches each team that uses those personas. To add a
-role to a contract, add a file with the name of the protocol, which holds the
-new section, and include it in the persona of the new role.
+To add a contract, add its file in `protocols/`, with each role in the header
+and a section for each, and include each section in the persona of that side.
+To add a role to a contract, add a file with the name of the protocol. Declare
+the role in its header, write its section, and include the section in the
+persona of the new role.
 
 ## 8. Merge rules
 
@@ -1072,8 +1206,8 @@ Rules:
   library for a qualified path). An include cycle is a build error that
   names the chain: `include cycle: <a> -> <b> -> <a>`. A path with `#`
   names a role section of a protocol (section 7.9). The includes of one
-  layer's prompt reach each fragment, and each role section of each protocol,
-  at most once, also through other fragments or a symbolic link. For a role
+  layer's prompt reach each fragment, and each role section of each protocol
+  file, at most once, also through other fragments or a symbolic link. For a role
   section, `<fragment>` in the message is `<file>#<role>`. A second include
   is a build error:
   `<second>: repeated include of <fragment>; <first> includes it first`,
