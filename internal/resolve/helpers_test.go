@@ -148,6 +148,8 @@ const (
 	searchFragment     = "fragments/codegraph.md"
 	workFragment       = "fragments/work-folder.md"
 	gitFragment        = "fragments/git-workflow.md"
+	mutantsFragment    = "fragments/mutants.md"
+	noChangeFragment   = "fragments/no-worktree-change.md"
 	leadPersona        = "personas/lead.yaml"
 	reviewPersona      = "personas/reviewer.yaml"
 	adversarialPersona = "personas/adversarial-reviewer.yaml"

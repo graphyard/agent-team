@@ -45,7 +45,8 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 				keyDeny: anys(append(claudeDeny()[1:], addedDeny(f.root, team, developer)...)...),
 			},
 			claudeOf(t, f, developer, "default") + "\n\n" + developerText + "\n\n" +
-				withFragments(t, fragment(t, codingFragment)) + "\n\n" + fragment(t, doneFragment) + "\n\n" +
+				withFragments(t, fragment(t, codingFragment)) + "\n\n" +
+				withFragments(t, fragment(t, doneFragment)) + "\n\n" +
 				fragment(t, qualityFragment) + "\n",
 		},
 		{
@@ -333,6 +334,29 @@ func leadPhrases() []string {
 	}
 }
 
+// TestRuleFragments checks that each text that states a shared rule includes
+// the fragment of the rule.
+func TestRuleFragments(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct{ name, text, fragment string }{
+		{"definition of done", fragment(t, doneFragment), mutantsFragment},
+		{"tests of the adversarial reviewer", personaText(t, adversarialPersona), mutantsFragment},
+		{"worktree of the adversarial reviewer", personaText(t, adversarialPersona), noChangeFragment},
+		{"worktree of the reviewer", personaText(t, reviewPersona), noChangeFragment},
+	}
+	compared := testutil.CountCases(t, 4)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			compared()
+			if !strings.Contains(tc.text, includeOf(tc.fragment)) {
+				t.Errorf("the text does not include %s", tc.fragment)
+			}
+		})
+	}
+}
+
 func TestCorePromptText(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -354,7 +378,7 @@ func TestCorePromptText(t *testing.T) {
 			[]string{"The user gives it to that member", "Give each brief to its member"},
 		},
 		{
-			"reviewer", personaText(t, reviewPersona), nil,
+			"reviewer", withFragments(t, personaText(t, reviewPersona)), nil,
 			[]string{reviewFile, "Do not change"},
 			nil,
 		},

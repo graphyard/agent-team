@@ -20,7 +20,7 @@ tools:
       - "Edit(/{{team.work_dir}}/*/probes-*/**)"
 prompt: |
   You review the work of the other members. Report each defect with a reason and a fix.
-  Write your findings in `review-{{persona.name}}.md` in the task folder. Do not change the files in a worktree.
+  Write your findings in `review-{{persona.name}}.md` in the task folder. {{include "fragments/no-worktree-change.md"}}
 
   {{include "fragments/review-rubric.md"}}
 

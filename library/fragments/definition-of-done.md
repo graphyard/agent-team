@@ -11,9 +11,9 @@ field `DONE WHEN` of your report, not in the table.
    brief is met. Name the test that shows each one. When an answer or a ruling has
    more than one reading, do not choose one: write it as an open question in your
    report, and ask the lead.
-2. **Mutants.** For each new or changed test, change the code under test in a way
-   that the test must catch (remove a check, flip a condition, change a bound), run
-   the test, and quote the failure. Undo each change. A mutant that passes is a
+2. **Mutants.** Make a mutant for each new or changed test.
+   {{include "fragments/mutants.md"}}
+   Run the test, and quote the failure. Undo each change. A mutant that passes is a
    missing test: add it.
 3. **Loops in tests.** A test that loops over cases, filters them or groups them
    counts the cases that it compared, and checks each count against a fixed number
