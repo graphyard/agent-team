@@ -740,11 +740,12 @@ keep the core general:
 
 ### 7.9 Protocols
 
-A **protocol** is one contract between the members of a team, in one file. It
-has a section for each role. A persona takes a role when its prompt includes
-the section of that role. A section can say that its role needs another role.
-The team must then have a member with that role. A contract between members
-has one home, its protocol. The decision is
+A **protocol** is one contract between the members of a team. Its file
+`protocols/<name>.md` has a section for each role, and another library can add
+a role to it with a file of the same name. A persona takes a role when its
+prompt includes the section of that role. A section can say that its role
+needs another role. The team must then have a member with that role. A
+contract between members has one home, its protocol. The decision is
 [ADR 0039](90-decisions/0039-protocols-between-members.md).
 
 #### The file
@@ -774,9 +775,10 @@ Write your findings in `review-{{persona.name}}.md` in the task folder.
   Each heading line of level 2 starts a role section, so another form of such
   a line is an error.
 - **Needs.** `(needs <role>)` says that this role needs the other side. The
-  name is another role of the same file. A section names at most one role, so
-  a protocol with more than two roles says for each role which one it needs.
-  A section without the words needs no other side.
+  name is another role of the same protocol, and its section can be in another
+  file of the protocol. A section names at most one role, so a protocol with
+  more than two roles says for each role which one it needs. A section without
+  the words needs no other side.
 - **Text of a section.** It is the lines after the heading line, without the
   blank lines at its start and at its end. The heading line is not part of
   it. It can hold headings of level 3 and deeper, includes and variables.
@@ -799,7 +801,7 @@ reports the first problem in file order, as a `*ProtocolError` that matches
 | A level-2 heading of another form | `<file>:<line>: a level-2 heading is "## <role>" or "## <role> (needs <role>)"` |
 | Two sections of one role | `<file>:<line>: a second section of role <role>` |
 | A section with no text | `<file>:<line>: role <role> has no text` |
-| A need that names no other role of the file | `<file>:<line>: role <role> needs <needs>, which is not another role of this protocol` |
+| A need that names the role of its own section | `<file>:<line>: role <role> needs itself` |
 
 #### The include of a role
 
@@ -820,7 +822,7 @@ role in another way.
 
 | Include | Result |
 |---|---|
-| A role that the file does not have | `<file>: include of <path>#<role>: the protocol has no role <role>` |
+| A role that the file does not have | `<file>: include of <path>#<role>: the file has no role <role>` |
 | A protocol with no role, or with an empty role | `<file>: include of <path>: a protocol needs a role, as <path>#<role>` |
 | `#` on a file that is not a protocol | `<file>: include of <path>#<role>: only a protocol takes a role` |
 | A file that does not exist | the error of each include: `<file>: <path>: not found` |
@@ -836,6 +838,9 @@ that matches `ErrIncludeRole`.
   symbolic link in `protocols/` has the name of the link.
 - A session file has no library, so it names a protocol with a qualified path,
   for example `core:protocols/review-round.md#lead`.
+- An include reads one file, not each file of the protocol. A bare path in a
+  file of the project reads the file of the project. So that file names a role
+  of the core file with the qualified path.
 - One layer can include two roles of one file. It can include one role only
   one time (section 8). Two layers can include the same role, as they can
   include the same fragment.
@@ -852,10 +857,17 @@ a team: `validate`, `build`, `explain` and `update`. So it also runs in a
 command that builds a session, such as the designed `start` of the
 [orchestrator](40-orchestrator.md#52-commands).
 
-A protocol is identified by its name, the file name without `.md`. So a
-project or an extension library that has a protocol with the name of a core
-protocol adds to the same contract: a role of one file meets a need of the
-other. Each need is the one of the file that the member includes.
+A protocol is identified by its name, the file name without `.md`. The files
+of one name, in all libraries, are one protocol. So a project or an extension
+library adds a role to a core protocol with a file that holds only the new
+section, for example `## security-reviewer (needs lead)`. A member with the
+role `lead` of the core file meets that need. Each need is the one of the
+section that the member includes.
+
+The check looks at the roles of the members, not at the files. So a need for
+a role that no file of the protocol has, for example a misspelled name, fails
+this check when a member takes the section with that need. The message names
+the needed role as the heading writes it.
 
 - Each member of the merged team counts. A member that a layer removes with
   `null` does not.
@@ -917,6 +929,7 @@ The persona `lead` includes `protocols/review-round.md#lead`, and the persona
 | `lead`, `developer`, `reviewer` | builds |
 | the same with `reviewer: null` | builds: no role of the lead needs a reviewer |
 | the same with `lead: null` | fails: `reviewer` and `developer` need a lead |
+| the default team and a member with `security-reviewer (needs lead)` of a project file `protocols/review-round.md` | builds: the core `lead` meets the need |
 | a lead persona of the project that extends `core:personas/claude` | meets the needs only when its prompt includes the `lead` sections |
 
 A change of one section of a protocol can need a change of the other
@@ -927,7 +940,9 @@ other side is in the team. It does not check that the two texts agree.
 
 To add a contract, add its file in `protocols/`, with a section for each role
 and the need of each, and include each section in the persona of that side. A
-contract of the core then reaches each team that uses those personas.
+contract of the core then reaches each team that uses those personas. To add a
+role to a contract, add a file with the name of the protocol, which holds the
+new section, and include it in the persona of the new role.
 
 ## 8. Merge rules
 

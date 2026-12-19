@@ -1,13 +1,14 @@
 # Plan: protocols between members
 
 Date: 2026-12-19. Branch: `task/2026-12-19-protocols`. Start tip:
-`bd5e09807bbf85b877a7d1c955ed31fd272ddad6`. Round 1 of the task is this plan,
-the design and ADR 0039, with no code. A reviewer checks them, and the owner
-answers the questions of section 12, before the code round.
+`bd5e09807bbf85b877a7d1c955ed31fd272ddad6`. The first part of the task is this
+plan, the design and ADR 0039, with no code. The owner answered its questions
+on 2026-12-19 (O5 to O10, in ADR 0039). A reviewer checks the three, and the
+owner answers section 12, before the code round.
 
 ## 1. Goal
 
-Make each contract between members one protocol file with a section for each
+Make each contract between members one protocol, with a section for each
 role. The build fails when a role that needs the other side has no member for
 it. Move the contract of the review round and the contract of the brief and the
 report into protocols of the core, and add a test that fails on a long phrase
@@ -43,6 +44,12 @@ The design rules that the change touches:
 | O2 | The include is the declaration | C2, C3 |
 | O3 | Review round and brief with report | C8, C9, C11 |
 | O4 | The phrase test reads fragments, protocols and personas | C13, C14 |
+| O5 | The developer and the adversarial reviewer need a lead | C8, C10 |
+| O6 | The name identifies a protocol, so a project can add a role to it | C1, C5 |
+| O7 | One member with both roles meets a need | C5 |
+| O8 | The section Hand-offs and the messages stay in Go code | C18 |
+| O9 | The phrase test reads only the prompt of a persona | C13 |
+| O10 | Two phrases stay, each with an allow entry | C14 |
 
 T6 (the work lands only when the user asks) is a rule of the lead and has no
 criterion.
@@ -53,23 +60,24 @@ Each test is in `internal/resolve` unless the row says otherwise.
 
 | ID | Criterion | Test |
 |---|---|---|
-| C1 | The file format of section 7.9 of the design: each of the 5 problems gives its `*ProtocolError` with its exact text | `TestProtocolFile` (new `protocol_test.go`) |
+| C1 | The file format of section 7.9 of the design: each of the 5 problems gives its `*ProtocolError` with its exact text; a file whose need names a role that the file does not hold is valid | `TestProtocolFile` (new `protocol_test.go`) |
 | C2 | An include of a role gets the text of that section only, with its includes and variables expanded; each of the 3 include errors has its exact text; a missing file gives the error of each include | `TestIncludeRole` (`protocol_test.go`) |
 | C3 | A member has the roles of the sections in its merged prompt: at any include depth, from each persona layer, patch, `with:` and session file; `prompt_mode: replace` and `prompt: null` drop lower roles; `prompt: ""` keeps them | `TestMemberRoles` |
 | C4 | One layer: one role one time (the repeat error names `<file>#<role>`), two roles of one file allowed, a section that includes its own file is a cycle; two layers may include one role | `TestIncludeRoleRepeat` |
-| C5 | The team check of section 7.9: unmet need, the member itself counts, a member removed by `null` does not, `messages: null`, a team with one member, a project protocol of the same name, the first error by member, protocol and role | `TestRoleNeeds` |
+| C5 | The team check of section 7.9: unmet need, the member itself counts, a member removed by `null` does not, `messages: null`, a team with one member, a project file that holds only a role that needs the core `lead` (met and not met), a misspelled need, the first error by member, protocol and role | `TestRoleNeeds` |
 | C6 | `validate`, `build`, `explain` and `update` fail on an unmet need | `TestRoleNeedFailsCommands` (`cmd/agent-team`) |
 | C7 | `explain` and `manifest.json` show `protocol_roles`, an empty list for a member with no role | `TestExplainProtocolRoles` (`cmd/agent-team`), the golden trees of `internal/session` |
-| C8 | The core has the 6 roles of the table of section 7.9, with those needs, each included from that place, and the embedded core holds `protocols/` | `TestCoreProtocols` |
+| C8 | The core has the 6 roles of the table of section 7.9, with those needs, each included from that place, each need of a core file names another role of the same file, and the embedded core holds `protocols/` | `TestCoreProtocols` |
 | C9 | Each rule of section 8 of this plan is in the prompt of each member that the table names, one time, and in no other | `TestContractRules` |
-| C10 | The core default team builds, also with `reviewer: null`; with `lead: null`, and as a team with only a reviewer, it fails | `TestCoreTeamNeeds` |
+| C10 | The core default team builds, also with `reviewer: null`; with `lead: null` it fails, and so does a team with only a reviewer, a developer or an adversarial reviewer; a persona that extends `core:personas/claude` builds alone | `TestCoreTeamNeeds` |
 | C11 | `TestReviewRulePairs` is removed, and the 11 pairs are rows of `TestContractRules` | `TestContractRules` |
 | C12 | The landing check has one home, the `lead` section of `review-round` | `TestContractRules`, `TestSharedPhrases` |
-| C13 | The phrase test of section 9: splitting rules, allow entry with a reason, an entry that matches nothing fails | `TestSharedPhrases`, `TestSharedPhrasesScan` (new `phrases_test.go`) |
-| C14 | Each phrase of section 9 is cut or has its allow entry | `TestSharedPhrases` |
+| C13 | The phrase test of section 9: splitting rules, only the `prompt` of a persona, allow entry with a reason, an entry that matches nothing fails | `TestSharedPhrases`, `TestSharedPhrasesScan` (new `phrases_test.go`) |
+| C14 | Each phrase of section 9 is cut, or is one of the 2 allow entries, each with its reason | `TestSharedPhrases` |
 | C15 | The pages of section 7.2 agree with the code; ADR 0039 is Accepted and the older ADRs are marked | `TestDocsConsistency` (`internal/tools`), review |
 | C16 | The orphan check fails for a role section of a protocol that no prompt includes | `TestUnusedFragments`, `TestFragmentsAreIncluded` |
 | C17 | Each name of a core step or section in `lead-trial.yaml` exists in the merged lead prompt | `TestTrialRulesFollowTemplates`, with new rows |
+| C18 | The section Hand-offs and the send-message hook do not change | `TestHandoffs`, `TestHandoffsEmptyPersona` and `TestHandoffsHubAlone`, with no change to them |
 
 The design quality sentence "A contract between members has one home, its
 protocol." goes into `library/fragments/design-quality.md`. A row of
@@ -96,6 +104,7 @@ section 12 are apart.
 ## 5. Corner cases
 
 Each has a row in `TestProtocolFile`, `TestIncludeRole` or `TestRoleNeeds`.
+`TestCoreProtocols` finds a misspelled need in a core file.
 
 - A title only, and a file with no role section: the include fails with "has no
   role".
@@ -111,7 +120,11 @@ Each has a row in `TestProtocolFile`, `TestIncludeRole` or `TestRoleNeeds`.
   the library (the existing outside error).
 - A protocol path that is a folder.
 - A session file with a qualified path, and with a bare path (not a protocol).
-- A project protocol with the name of a core one.
+- A project file that holds only a role that needs a role of the core file of
+  that name, with and without a member for the needed role.
+- A misspelled need, in a project file and in a core file.
+- A bare include path in a project file, for a role that only the core file
+  holds.
 - A team with two members on one role, and two reviewers.
 - A lead with another member name: the role counts, the name does not.
 
@@ -121,7 +134,7 @@ All are in `internal/resolve` unless said.
 
 | Identifier | Nil and zero |
 |---|---|
-| `ErrProtocol`, `ProtocolError{Kind, File, Line, Role, Needs}`, `ProtocolErrorKind` | A nil receiver gives the text of the sentinel; the zero kind is invalid |
+| `ErrProtocol`, `ProtocolError{Kind, File, Line, Role}`, `ProtocolErrorKind` | A nil receiver gives the text of the sentinel; the zero kind is invalid |
 | `ErrIncludeRole`, `IncludeRoleError{Kind, File, Path, Role}`, `IncludeRoleKind` | The same |
 | `ErrRoleNeed`, `RoleNeedError{Member, Protocol, Role, Needs}` | The same |
 | `Member.ProtocolRoles []string` | Nil when the member has no role, as `ToolSources` |
@@ -185,7 +198,7 @@ Run at the start tip.
 | `internal/integration/integration_test.go` | `buildTeam` drops the prompt of the prober with `prompt_mode: replace`, so the prober has no role. The owner runs the live test |
 | Golden trees of `internal/session` | New prompts and `protocol_roles` |
 | Docs | `docs/20` (status line, 7.3), `docs/30` (line 247 and sections 5.1, 6, 7), `docs/35` (section 8: step 2 of the lead, and a link to 7.9), `docs/40-orchestrator.md` item 8, `docs/45` (line 163), `docs/80-development/10-static-analysis.md` (orphan check and the phrase test), `docs/80-development/50-process-feedback.md` (status line, lines 413 and 677), `README.md` (a part "Protocols"), ADR status lines and the index |
-| Backlog | Row 86 closes, row 143 closes, row 68 and row 142 are narrowed, row 125 names the new place |
+| Backlog | Row 86 closes, with the note that the hand-off and the messages stay in Go code (O8), row 143 closes, row 68 and row 142 are narrowed, row 125 names the new place |
 
 The lead writes each other backlog row.
 
@@ -262,7 +275,7 @@ build shows that each role that a role needs has a member, and
 
 - **Texts.** Each file `fragments/**/*.md`, each role section of each
   `protocols/*.md`, and the `prompt` value of each `personas/*.yaml`. Tool
-  lists and other keys are data and are not read (question 5).
+  lists and other keys are data and are not read (O9).
 - **Includes.** A text is read as written, not expanded. An include ends the
   run of words where it stands, so no phrase crosses it. The included file is
   a text of its own.
@@ -282,7 +295,8 @@ build shows that each role that a role needs has a member, and
 
 `TestSharedPhrasesScan` runs the scan on small texts: 7 and 8 words, case,
 punctuation, code marks, CRLF, list numbers, an include in a phrase, a repeat in
-one text, and each problem of the allow list.
+one text, a persona whose other keys hold a phrase of its prompt, and each
+problem of the allow list.
 
 ### 9.2 The phrases at the start tip
 
@@ -331,9 +345,9 @@ print(len(texts), 'texts,', found, 'phrases')
 
 | Phrase | Places | End |
 |---|---|---|
-| "stop a process that you did not start" (8) | `fragments/codegraph.md:28`, `fragments/git-workflow.md:164` | Allow: two steps, the copy of an index and the removal of a worktree. Each needs the rule where it is read (question 6) |
+| "stop a process that you did not start" (8) | `fragments/codegraph.md:28`, `fragments/git-workflow.md:164` | Allow (O10): two steps, the copy of an index and the removal of a worktree. Each needs the rule where it is read |
 | "change the code under test in a way that the test must catch ..." (22) | `fragments/definition-of-done.md:14-15`, `personas/adversarial-reviewer.yaml:58-59` | Cut: a fragment `mutants.md` that both include |
-| "a second way to do what the package already does" (10) | `fragments/design-quality.md:17`, `fragments/review-rubric.md:24` | Allow: the rubric names the violations of the standard that it ranks P1. To cut it changes the ranks (question 6) |
+| "a second way to do what the package already does" (10) | `fragments/design-quality.md:17`, `fragments/review-rubric.md:24` | Allow (O10): the rubric names the violations of the standard that it ranks P1. To cut it changes the ranks (O10) |
 | "a review whose scope is the whole task branch" (9) | `fragments/git-workflow.md:115-116`, `personas/lead.yaml:110-111` | Cut: row 14 of section 8 |
 | "as reviewed and no review may have an open p0 or p1 finding ..." (28) | `git-workflow.md:117-119`, `lead.yaml:111-113` | Cut: row 14 |
 | "if no review of the whole task branch names it" (10) | `git-workflow.md:119-120`, `lead.yaml:113-114` | Cut: row 14 |
@@ -385,35 +399,12 @@ plan proposes one landing. If it does not fit, the split is after step 4: steps
 
 ## 12. Questions for the owner
 
-1. **Do the developer and the adversarial reviewer need a lead?** O1 names the
-   reviewer and the lead. (a) Both need a lead. A team with only a developer
-   stops building, and two tests change. (b) Only the reviewer roles need one. A
-   developer alone builds, and the build does not check its side of the brief.
-   (c) The `member` role needs a lead too. Then each team with no lead whose
-   personas extend `base` stops building, `process-steward` alone too.
-   Recommended: (a).
-2. **What identifies a protocol?** (a) Its name: a project can add to a side of
-   a core contract with a file of the same name, but two unrelated libraries
-   with one name share a contract. (b) Its file: no clash, but a project that
-   changes one side copies the whole file and changes each persona that includes
-   it. Recommended: (a).
-3. **Can one member with both roles meet a need?** O1 says "on the other side".
-   (a) Yes: a persona that includes both sides of a contract builds, also as a
-   team of one. (b) No: another member must have the role. Then such a persona
-   needs a second member, and the check has one more rule. No core persona has
-   both sides of a need today. Recommended: (a).
-4. **Do the hand-off and the messages stay in Go code?** The backlog row lists
-   them among the contracts, and O3 moves two others. (a) Keep them in Go:
-   no change, and the row closes with this note. (b) Make their fixed text a
-   protocol: the session names still come from Go, a persona that includes no
-   section gets no hand-off text, and the task grows by one format for data in
-   a protocol. Recommended: (a).
-5. **Does the phrase test read a persona file or its prompt?** (a) The prompt.
-   (b) The whole file: the persona files share 6 more runs of 8 or more words,
-   3 in the tool lists and 3 in the keys above them, which need allow entries
-   or a change of the lists.
-   Recommended: (a).
-6. **Keep two copies with allow entries?** (a) Keep the two "Allow" phrases of
-   section 9.2. (b) Cut them: the cleanup step loses its process rule or the
-   code search text must cover it, and the rubric loses or widens one rank.
-   Recommended: (a).
+1. **Does the build report a need that no file of the protocol holds?** With
+   O6, a file can need a role that another file holds, so the file alone cannot
+   show a misspelled need. (a) No: the team check fails when a member takes the
+   role, and says that the team has no member with the needed role. A test
+   checks the core files. A misspelled need in a role that no member takes
+   shows only when a member takes it. (b) Yes: the build also reads each file
+   of that name in each library, and fails with a message of its own when none
+   holds the needed role. The cost is one more error and a read of files that
+   no prompt includes. Recommended: (a), which section 7.9 describes.
