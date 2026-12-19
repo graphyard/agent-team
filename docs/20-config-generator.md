@@ -15,9 +15,12 @@
 > file names, the roles of members with their sources, `protocol_roles` in the
 > effective configuration (section 9.4), the check of the team and the core
 > protocols `brief-report` and `review-round`.
-> Not yet: the time measurements of section 11. The test times the session writing with
-> the libraries already open. No test times a cold fetch of a library or a
-> source.
+> Not yet: the time measurements of section 11. The test times the session
+> writing with the libraries already open. No test times a cold fetch of a
+> library or a source. Also the capability `superpowers` and the skill rule
+> of `lead` and `developer` (sections 7.3 and 7.6), which
+> [ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md)
+> proposes.
 
 Date: 2026-12-09. Approved.
 Research: [herdr baseline](10-research/10-herdr-baseline.md).
@@ -421,6 +424,10 @@ The coding workflow and the rubric both include the red run rule
 include the rule of a mutant (`fragments/mutants.md`), and `reviewer` and
 `adversarial-reviewer` include the rule that they change no file of a worktree
 (`fragments/no-worktree-change.md`).
+`lead` and `developer` name the capability
+`superpowers` (section 7.6), and include the skill rule
+(`fragments/skills.md`): a skill changes no rule of the prompt or of the
+repository.
 `claude` holds the tool rules that each of them gets. They add to its lists
 and remove from them with the map form of section 8, so each rule of
 `claude` is written one time. The rules of each core persona, and the
@@ -535,6 +542,18 @@ env:
   PYTHONDONTWRITEBYTECODE: "1"
 ```
 
+```yaml
+# core library: capabilities/superpowers.yaml
+description: Skills for test-driven development, systematic debugging and verification before completion.
+claude:
+  plugins: [source:superpowers]
+tools:
+  allow:
+    - "Skill(superpowers:test-driven-development)"
+    - "Skill(superpowers:systematic-debugging)"
+    - "Skill(superpowers:verification-before-completion)"
+```
+
 A capability can give plugin folders, MCP servers, environment variables and
 tool rules:
 
@@ -585,6 +604,20 @@ gives its tool rules in its own mapping of the capability
 ([ADR 0008](90-decisions/0008-provider-neutral-base-persona.md)).
 
 The decision is [ADR 0002](90-decisions/0002-core-tools.md).
+
+The core capability `superpowers` gives three skills of
+[superpowers](25-tool-sources.md#61-sources-in-the-core-library) and no
+hook. The core personas `lead` and `developer` name it, and no other core
+persona does. It is not a core tool (section 7.7). The developer works test
+first with `test-driven-development`. The lead uses
+`verification-before-completion` and `systematic-debugging` at its gates.
+
+A `capabilities` list replaces the list below it (section 8). So a patch of
+`lead` or `developer`, a persona that extends one of them, the `with` of a
+team member or a session file that sets `capabilities` removes `superpowers`
+from the member, and the build passes with no warning. To keep the skills,
+such a list names `superpowers` too. The prompt of each of the two personas
+says how to go on without the skills.
 
 ### 7.7 Core tools
 

@@ -38,3 +38,4 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0037 | Task file templates and the task check command | [ADR 0037](0037-task-file-templates.md) | Accepted; amended by [ADR 0039](0039-protocols-between-members.md) |
 | 0038 | The built-in plugins that the settings turn off | [ADR 0038](0038-built-in-plugins.md) | Accepted |
 | 0039 | Protocols between members | [ADR 0039](0039-protocols-between-members.md) | Accepted |
+| 0040 | Superpowers skills in the core, and the test comes first | [ADR 0040](0040-superpowers-skills-and-test-first.md) | Proposed |
