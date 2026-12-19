@@ -34,16 +34,18 @@ func TestProjectPatchesBuild(t *testing.T) {
 	// The team file of the project patches the core default team.
 	built := build(t, newFixture(t, files), defaultTeam, "")
 
-	const wantMembers = 5
+	const wantMembers = 6
 	if len(built.Members) != wantMembers {
 		t.Fatalf("the team has %d members, want %d", len(built.Members), wantMembers)
 	}
 
+	developerMarks := []string{
+		"10. **Red run.**", "- Check 5, docs agree. Trial `I-98`:", "- Check 6, same kind. Trial `I-100`:",
+		"`sh scripts/same-kind.sh '<pattern>'`", "`sh scripts/check-messages.sh <remote>/<default branch>`",
+	}
 	marks := map[string][]string{
-		developer: {
-			"10. **Red run.**", "- Check 5, docs agree. Trial `I-98`:", "- Check 6, same kind. Trial `I-100`:",
-			"`sh scripts/same-kind.sh '<pattern>'`", "`sh scripts/check-messages.sh <remote>/<default branch>`",
-		},
+		developer:     developerMarks,
+		"developer-2": developerMarks,
 		reviewer: {
 			"Write each new round of your output file as a new level-2 section",
 			"Review rounds: give each finding the ID",
