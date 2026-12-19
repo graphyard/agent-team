@@ -9,8 +9,9 @@
 > 9.4) and the command `agent-team task check` (section 10.1)
 > ([ADR 0037](90-decisions/0037-task-file-templates.md)).
 > Not yet: protocols between members (section 7.9), the include of a role
-> (section 8) and `protocol_roles` in the effective configuration (section
-> 9.4) ([ADR 0039](90-decisions/0039-protocols-between-members.md)); and the
+> and the variable `limit.<name>` (section 8) and `protocol_roles` in the
+> effective configuration (section 9.4)
+> ([ADR 0039](90-decisions/0039-protocols-between-members.md)); and the
 > time measurements of section 11. The test times the session writing with
 > the libraries already open. No test times a cold fetch of a library or a
 > source.
@@ -121,7 +122,7 @@ decision, 2026-12-09, [ADR 0001](90-decisions/0001-claude-isolation-for-team-mem
 | Persona | One kind of team member: provider, model, tools, capabilities, prompt, herdr settings. |
 | Team | A named set of persona instances plus team-level settings (herdr core settings, broker connection). |
 | Fragment | A Markdown file of prompt text, included in a prompt with `{{include "path"}}`. |
-| Protocol | A Markdown file of one contract between the members of a team, with a section of prompt text for each role (section 7.9). |
+| Protocol | A Markdown file of one contract between the members of a team, with a section of prompt text for each role and the limits of the contract (section 7.9). |
 | Capability | A provider-neutral name (for example `code-review`) that each provider maps to its own mechanism. For Claude this is one or more plugins. |
 | Session | One run of a team. It has an ID and a generated folder. |
 
@@ -743,8 +744,9 @@ keep the core general:
 
 A **protocol** is one contract between the members of a team. Its file
 `protocols/<name>.md` has a YAML header, which declares the roles of the
-contract and what each role needs, and a section of text for each role. Another
-library can add to the contract with a file of the same name. A persona takes a
+contract, what each role needs and the limits of the contract, and a section of
+text for each role. Another library can add to the contract with a file of the
+same name. A persona takes a
 role when its prompt includes the section of that role. When a role needs
 another role, the team must have a member with that role. A contract between
 members has one home, its protocol. The decision is
@@ -762,12 +764,15 @@ the library.
 roles:
   lead: {}
   reviewer: {needs: [lead]}
+limits: {plan_rounds: 3, code_rounds: 3}
 ---
 # Review round
 
 ## lead
 
-Before you land, check that a review names the commit.
+Before you land, check that a review names the commit. Ask the user before a
+reviewer has more than {{limit.plan_rounds}} rounds for the plan, or
+{{limit.code_rounds}} for the code.
 
 ## reviewer
 
@@ -781,13 +786,19 @@ before a line end is not part of a line.
 
 The header is YAML between two `---` lines at the top of the file. A `---`
 line is three hyphens, with no other text than blanks after them. The header
-has one key, `roles`: a map from a role name to a map. That map has one
-optional key, `needs`, a list of role names. A role name has the form of a
-protocol name.
+has two keys, `roles` and `limits`, and at least one of them.
+
+`roles` is a map from a role name to a map. That map has one optional key,
+`needs`, a list of role names. A role name has the form of a protocol name.
 
 - `lead: {}` declares a role that needs no other role.
 - `reviewer: {needs: [lead]}` declares a role that needs the role `lead`. A
   list of two names needs both.
+
+`limits` is a map from a limit name to a whole number from 1 to 999999999. A
+limit name is a lowercase letter, then lowercase letters, digits and `_`, so
+that `{{limit.<name>}}` has the form of a variable (section 8). A number with a
+zero fraction, such as `3.0`, counts as `3`.
 
 An unknown key is an error, so that a later version can add a key to a role.
 The header has no `schema` key, and the `schema` number of `library.yaml` does
@@ -804,15 +815,17 @@ order:
 | No second `---` line | `*ProtocolError`: `<file>:1: the header has no closing "---" line` |
 | YAML that does not parse, a duplicate key, or text after a `...` line | `<file>: yaml: <message>`, with the line numbers of the file |
 | A key that YAML does not read as a string, for example `true` | `*schema.ValidationError`: `<file>: <path>: a key is not a string` |
+| A number that is not finite, such as `.inf` or `.nan` | `*schema.ValidationError`: `<file>: <path>: a number is not finite` |
 | A problem of the schema check | `*schema.ValidationError`: `<file>: <path>: <message>` |
 | A role that needs itself | `*ProtocolError`: `<file>: role <role> needs itself` |
+| A limit of more than 999999999 | `*ProtocolError`: `<file>: limit <limit> is more than 999999999` |
 
 The schema check gives these paths and messages:
 
 | Header | Path and message |
 |---|---|
 | Empty | `/: got null, want object` |
-| No `roles` | `/: missing property 'roles'` |
+| `{}`, so neither key | `/: minProperties: got 0, want 1` |
 | An unknown key `other` | `/: additional properties 'other' not allowed` |
 | `roles:` with no value | `/roles: got null, want object` |
 | `roles: {}` | `/roles: minProperties: got 0, want 1` |
@@ -825,6 +838,15 @@ The schema check gives these paths and messages:
 | The same need two times | `/roles/reviewer/needs: items at 0 and 1 are equal` |
 | A role name `Lead` | `/roles: invalid propertyName 'Lead'` |
 | A name `Lead` in `needs` | `/roles/reviewer/needs/0: 'Lead' does not match pattern '^[a-z][a-z0-9-]*$'` |
+| `limits:` with no value | `/limits: got null, want object` |
+| `limits: {}` | `/limits: minProperties: got 0, want 1` |
+| `limits: [a]` | `/limits: got array, want object` |
+| `code_rounds: 0` | `/limits/code_rounds: minimum: got 0, want 1` |
+| `code_rounds: -1` | `/limits/code_rounds: minimum: got -1, want 1` |
+| `code_rounds: 1.5` | `/limits/code_rounds: got number, want integer` |
+| `code_rounds: '3'` | `/limits/code_rounds: got string, want integer` |
+| `code_rounds:` with no value | `/limits/code_rounds: got null, want integer` |
+| A limit name `code-rounds` | `/limits: invalid propertyName 'code-rounds'` |
 
 #### The sections
 
@@ -836,11 +858,12 @@ The sections are below the header. A `---` line there is text.
   declare a role that has no section in its file.
 - The text of a section is the lines after its heading line, without the blank
   lines at its start and at its end. It can hold headings of level 3 and
-  deeper, includes and variables.
+  deeper, includes, variables and limits.
 - Before the first section, a file can have one title line, `# <title>`, and
   blank lines. No prompt gets them. Other text there is an error, so that no
   rule is lost in silence.
-- A file can have no section. Then it only adds to the header of the protocol.
+- A file can have no section. Then it only adds to the header of the protocol,
+  or changes a limit.
 - A heading line and a fenced block are those of the task files
   ([team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates)).
   So a `##` line in a fenced block is text.
@@ -866,16 +889,24 @@ and of the project layer. The build merges their headers:
 - The protocol has each role that a header declares.
 - The needs of a role are all the needs that the headers give it. No file can
   drop a need, and the order of the libraries has no effect.
+- The value of each limit is the one of one file: the project file, else the
+  file of the first library in `project.yaml` order that sets it, else the core
+  file. Each limit counts by itself.
 - Each declared role must have a section in at least one of the files.
 - Each need must name a role that some file declares.
+- Each limit that a section names must be set by some file, and each limit that
+  a file sets must be named by some section.
 
-The build reads the protocols that a member of the team includes. It reads each
-file of such a protocol, also the file of a library whose personas the team
-does not use. So such a library can make a team fail, until the team gets the
-role that the library needs, or the project removes the library. The build
-reads no file of a protocol that no member includes. It reads a file of the
-merge as a qualified include reads it, so a link that leaves its library is the
-same error.
+The order counts for limits and not for needs, because needs only add: each one
+stays. A limit is one number, so one file must win.
+
+The build reads the protocols that a member of the team includes, each one at
+its first include. It reads each file of such a protocol, in the order of their
+display names, also the file of a library whose personas the team does not use.
+So such a library can make a team fail, until the team gets the role that the
+library needs, or the project removes the library. The build reads no file of a
+protocol that no member includes. It reads a file of the merge as a qualified
+include reads it, so a link that leaves its library is the same error.
 
 A file can hold its own text for a role that another file has. A persona gets
 the text of the file that its include names. The needs are the merged ones in
@@ -888,13 +919,15 @@ A problem of the merge is a `*ProtocolMergeError`, which matches
 |---|---|
 | A declared role with no section in any file | `protocol <protocol>: role <role> has no section in any file; it is declared in <files>` |
 | A need that no file declares as a role | `protocol <protocol>: role <role> needs <need>, which no file declares; the need is in <files>` |
+| A limit that a section names and no file sets | `protocol <protocol>: role <role> names the limit <limit>, which no file sets; the name is in <files>` |
+| A limit that no section names, for example a misspelled one | `protocol <protocol>: no section names the limit <limit>; it is set in <files>` |
 
-`<files>` names each file that declares the role, in the first message, or
-that gives the need, in the second. Each name is
-`<library>:protocols/<name>.md`, sorted and joined with a comma and a blank.
-The build checks the protocols by name. In one protocol, it reports the first
-role with no section, by role name. Then it reports the first need that no file
-declares, by role name and need.
+`<files>` names each file that declares the role, gives the need, names the
+limit or sets the limit, in the order of the table. Each name is
+`<library>:protocols/<name>.md`, sorted and joined with a comma and a blank. In
+one protocol, the build reports the problems in the order of the table, and the
+first of one kind by role name, then need or limit. The last kind has no role,
+so it goes by limit name.
 
 #### The include of a role
 
@@ -917,7 +950,8 @@ way.
 A file is below `protocols/` when its path from the root of its library, as
 written, starts with `protocols/`. So a symbolic link has the name of the link.
 The build checks one include in this order: the path, the name of a protocol,
-the role, a cycle, a repeat, the file and then the section.
+the role, a cycle, a repeat, the files of the protocol and their merge, and
+then the section in the named file.
 
 | Include | Result |
 |---|---|
@@ -930,6 +964,12 @@ the role, a cycle, a repeat, the file and then the section.
 `<file>` is the file that has the include, and `<path>` is the path as
 written, without the role. The last four errors are an `*IncludeRoleError`
 that matches `ErrIncludeRole`.
+
+The [check of the file names](#the-file-names) refuses a wrong name in each
+`protocols/` folder before a member is read. So the second row is for another
+spelling of a path: `protocols/./x.md`, or, on a file system that ignores case,
+`protocols/X.md` for the file `x.md`, which the build then reads as another
+protocol.
 
 - A file whose path holds `#` cannot be included, because the text after the
   `#` is read as a role.
@@ -947,12 +987,12 @@ that matches `ErrIncludeRole`.
 
 #### The check of the team
 
-After the merge, the build checks each role of each member. For each need of
-the role, some member of the team must have that role of the same protocol.
-The same member counts: it then plays both sides. The check runs in each
-command that resolves a team: `validate`, `build`, `explain` and `update`. So
-it also runs in a command that builds a session, such as the designed `start`
-of the [orchestrator](40-orchestrator.md#52-commands).
+After each member is resolved, the build checks each role of each member. For
+each need of the role, some member of the team must have that role of the same
+protocol. The same member counts: it then plays both sides. The check runs in
+each command that resolves a team: `validate`, `build`, `explain` and
+`update`. So it also runs in a command that builds a session, such as the
+designed `start` of the [orchestrator](40-orchestrator.md#52-commands).
 
 - Each member of the merged team counts. A member that a layer removes with
   `null` does not.
@@ -976,10 +1016,58 @@ member reviewer: protocol review-round: role reviewer needs a member with the ro
 So the errors of a team come in this order:
 
 1. the team file and the hub of `messages`;
-2. each member by name, with the errors of its includes and of the files that
-   they read;
-3. the merge;
+2. the [file names](#the-file-names) in the `protocols/` folders;
+3. each member by name, with the errors of its includes, of the files that they
+   read and, at the first include of a protocol, of its merge;
 4. this check.
+
+#### The file names
+
+Each command that resolves a team lists the `protocols/` folder of each
+library. It refuses an entry that is not a file `<name>.md` with a name of the
+form of a protocol name, as it does for `task-templates/`, in the same order of
+the libraries: the project, the libraries of `project.yaml`, then the core. It
+reads no file for this check. So a file with a wrong name, for example
+`protocols/review_round.md` in a project, cannot drop its needs and limits in
+silence. The error is a `*ProtocolNameError` that matches `ErrProtocolName`:
+
+```text
+<library>:protocols/<entry>: a protocol is a file <name>.md, with a name of lowercase letters, digits and "-" that starts with a letter
+```
+
+A folder in `protocols/` is refused, and so is a `README.md` or a `.DS_Store`
+file.
+
+#### The limits
+
+A limit is a number that the text of a protocol uses and that a project can
+change. A section names it as `{{limit.<name>}}`.
+
+- It works in the text of a role section of the protocol that has the limit,
+  and only there. The include of the section fills in the merged value, before
+  the includes of the section expand and before the layers merge. The other
+  variables are filled in after the merge.
+- In a fragment, also one that a section includes, in a persona prompt outside
+  a section and in each other field, it is an unknown variable:
+  `member <name>: unknown variable {{limit.<name>}}`.
+- A section that includes a section of another protocol has its own limits, and
+  the included section has those of its protocol.
+- In a section, each `{{limit.<x>}}` names a limit, also when no header can
+  have `<x>`, for example `{{limit.code-rounds}}`. So the build refuses it, and
+  it does not stay as text.
+
+A project changes a limit with a file that holds only `limits`, for example
+`.agent-team/protocols/review-round.md`:
+
+```markdown
+---
+limits: {code_rounds: 5}
+---
+```
+
+The sections of the core file then say 5 for the code, and 3 for the plan. A
+misspelled name does not pass: `limits: {code_round: 5}` gives
+`protocol review-round: no section names the limit code_round; it is set in project:protocols/review-round.md`.
 
 #### The roles of a member
 
@@ -988,8 +1076,9 @@ The [effective configuration](#94-manifestjson) of a member lists its roles as
 `manifest.json` show it. The prompt holds the text of a role but not its name,
 so without the list a reader cannot see which member takes which side.
 
-The `sources` of a member list each protocol file that it includes, and each
-file that gives a need to one of its roles. So a member that includes one role
+The `sources` of a member list each protocol file that it includes, each file
+that gives a need to one of its roles, and each file that gives the value of a
+limit that one of its sections names. So a member that includes one role
 from two files lists the role one time, and both files.
 
 #### What stays in Go code
@@ -1010,6 +1099,14 @@ setting, and each persona gets them, also a persona that includes nothing.
 | `brief-report` | `adversarial-reviewer` | `lead` | the persona `adversarial-reviewer` |
 | `review-round` | `lead` | | the persona `lead` |
 | `review-round` | `reviewer` | `lead` | the persona `reviewer` |
+
+`review-round` has the limits `plan_rounds: 3` and `code_rounds: 3`. Its
+section `lead` uses them: the lead asks the user before a reviewer gets more
+rounds than the limit while a P0 or P1 finding is open. A round is a round for
+the plan when what it reviews is only the plan and the design, such as design
+pages and design records (for example ADRs). Each other round is a round for
+the code. A verdict is not a review round. The lead counts the rounds, and
+`agent-team task check` does not check the limit.
 
 `brief-report` holds the contract of the brief, the round file, the commit and
 the output file between the lead and the other members. `review-round` holds
@@ -1162,7 +1259,9 @@ Rules:
   library, the error says instead that the library uses the old list form,
   and to run `update` or to ask its owner to convert it
   ([ADR 0005](90-decisions/0005-inline-prompt-follow-ups.md)).
-- `{{...}}` variables are filled in after merging. The set is fixed:
+- `{{...}}` variables are filled in after merging, except `limit.<name>`,
+  which works only in the text of a role section of a protocol and is filled in
+  by the include of the section (section 7.9). The set is fixed:
   `session.id`, `team.name`, `persona.name` (the instance name),
   `repo.path` (the project root: the folder that holds `.agent-team/`),
   `member.workdir` (the member's resolved `workdir`, default `repo.path`),
@@ -1177,7 +1276,8 @@ Rules:
   each tool source of the core library. `source.<name>` is the absolute
   path of the source in the cache: the prepared copy of a git source, or
   the unpacked release of a release source
-  ([tool sources](25-tool-sources.md#62-capabilities-refer-to-sources)).
+  ([tool sources](25-tool-sources.md#62-capabilities-refer-to-sources)). The
+  set also has `limit.<name>` for each limit of a protocol.
   A capability can use only the sources of its own library. A persona and
   its prompt can use every source of the core library. A variable name
   starts with a lowercase letter and has only lowercase letters, digits,

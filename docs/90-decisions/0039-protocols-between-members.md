@@ -3,7 +3,8 @@
 - Status: Proposed
 - Date: 2026-12-19
 - Amends: [ADR 0004](0004-inline-prompts.md) (an include path with `#` names a
-  role section), [ADR 0005](0005-inline-prompt-follow-ups.md) (one layer
+  role section, and the include fills in the limits of the section before the
+  layers merge), [ADR 0005](0005-inline-prompt-follow-ups.md) (one layer
   reaches each role section of a protocol file at most once),
   [ADR 0018](0018-review-rules-in-core.md) (the home of the tip and the scope
   of a review, and the pair test),
@@ -70,23 +71,52 @@ The owner decided these points on 2026-12-19:
 - **The rule for the commit id and the scope of a review moves** to the section
   `reviewer`. So a persona of a project that reviews includes
   `core:protocols/review-round.md#reviewer`.
+- **The file names in `protocols/` are checked,** as for `task-templates/`.
+  Each command that resolves a team refuses a name of another form, and does
+  not read unused files. The cost: one more error, and a `README.md` in that
+  folder is refused.
+- **A protocol has limits** in its header, a `limits` map from a name that the
+  protocol chooses to a whole number from 1. The text of a section names a
+  limit as `{{limit.<name>}}`, so that a later limit, such as one for verdicts,
+  needs no new code. The cost: a new kind of variable, and the build refuses a
+  limit that the text names and no file sets.
+- **The value of a limit is the project's, then the libraries', then the
+  core's.** The cost: the order of the libraries matters for limits, and not
+  for needs.
+- **The review rounds have limits:** 3 rounds for the plan and 3 for the code,
+  as the default of the core. When the rounds of a reviewer for the plan or for
+  the code reach the limit and a P0 or P1 finding is still open, the lead takes
+  the open findings to the user, and goes on only when the user allows more.
+  This rule of the core lead is new. It is the one exception to the rule of
+  this task that no member gets a new rule.
+- **Only the text of the lead holds the limit.** The lead counts the rounds,
+  and `agent-team task check` does not check the limit. The cost: a lead can
+  miscount, and nothing stops it.
 
 The design is in the
 [configuration generator design, section 7.9](../20-config-generator.md#79-protocols):
 
-- A protocol is `protocols/<name>.md` of a library: a YAML header with the one
-  key `roles`, then a section `## <role>` for each role that the file has text
-  for. The JSON schema `protocol` checks the header.
+- A protocol is `protocols/<name>.md` of a library: a YAML header with the keys
+  `roles` and `limits`, at least one of them, then a section `## <role>` for
+  each role that the file has text for. The JSON schema `protocol` checks the
+  header.
 - `{{include "<path>#<role>"}}` gets one section and gives the member that
   role. No key of a persona or a team gives a member a role.
 - The files of one name, in all the libraries, are one protocol. The build
-  merges the headers of the protocols that a member of the team includes.
+  merges the headers of the protocols that a member of the team includes, at the
+  first include of each. Each limit that a section names must be set by some
+  file, and each limit that a file sets must be named by some section, so that
+  a misspelled limit fails.
+- `{{limit.<name>}}` works only in the text of a role section of the protocol
+  that has the limit.
+- Each command that resolves a team lists each `protocols/` folder and refuses
+  a wrong name (`ErrProtocolName`), before it reads a member.
 - Each command that resolves a team checks that each need is met by some
   member, the same member included. The error names the member, the protocol,
   the role, the needed role and each file that gives the need (`ErrRoleNeed`).
 - The effective configuration of a member lists its roles (`protocol_roles`),
   in `explain` and in `manifest.json`. Its sources list the protocol files that
-  give a need to its roles.
+  give a need to its roles or the value of a limit that its sections name.
 - The section Hand-offs and the send-message hook stay in Go code, and so does
   `ErrHub`.
 - The core has the protocols `brief-report` and `review-round`. The library
@@ -119,6 +149,14 @@ The design is in the
   also one that includes nothing.
 - **A new library schema number.** An older `agent-team` checks no role, and it
   fails on an include with `#`. No release of agent-team exists.
+- **A round limit as text of a persona.** Then a project changes it only with a
+  replaced prompt, or with a second rule that contradicts the first.
+- **Limits filled in after the layers merge,** as the other variables. Then two
+  protocols with one limit name need two values for one variable.
+- **Limits in a fragment.** A fragment belongs to no protocol, so the build
+  cannot say which limit the text means.
+- **A check of the limit by `agent-team task check`.** The owner chose the text
+  of the lead alone.
 
 ## Rationale
 
@@ -136,7 +174,9 @@ no lead stops building, and a project with its own lead persona must include
 the `lead` sections. The hand-off and the messages get no role check. The
 phrase test does not find a repeat in a tool list. The two phrases that stay
 have two places to change. A protocol that no member includes is not read, so a
-mistake in it shows only when a member takes a role of it.
+mistake in its text or its header shows only when a member takes a role of it.
+Only its file name is checked. A limit of the review rounds is a rule that a
+lead reads and counts by itself, and nothing checks the count.
 
 ## Related
 
