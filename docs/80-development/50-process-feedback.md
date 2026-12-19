@@ -101,7 +101,14 @@ and the design quality standard are in the core since
 the core has no adversarial reviewer member and the core lead has no verdict
 gate, so this project adds the member in `.agent-team/teams/default.yaml` and
 keeps the verdict rules in `.agent-team/personas/lead-trial.yaml`, until the
-lead rules of lesson `I-3` are backported. What stays in the project layer
+lead rules of lesson `I-3` are backported. This project also adds
+`developer-2`, a second member on `core:personas/developer`, which works on
+another task at the same time as `developer` (owner decision, 2026-12-19).
+Each of the two has a task folder, a branch and a worktree of its own. They
+share the reviewer and the adversarial reviewer, whose briefs wait in a
+queue. Work on two tasks is not the trial of
+[parallel developers](../45-parallel-developers.md), which is about one
+task. What stays in the project layer
 for the reviewers is the review round protocol of lesson `I-2` without its round
 sections (the finding IDs and the check of each open finding are a trial until
 the lead rules of `I-3` are backported, because they need them; the round
