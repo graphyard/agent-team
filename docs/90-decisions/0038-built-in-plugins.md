@@ -17,8 +17,10 @@ The owner decided this on 2026-12-18.
 - An interactive session loads more built-in plugins than `claude -p` and
   `claude plugin list` show. So the live test `TestClaudeIsolation`, which runs
   `claude -p`, sees only a part of them.
-- A manual check on each Claude Code update finds later built-in plugins. The
-  steps are in the [backlog](../80-development/40-backlog.md).
+- A manual check on each Claude Code update looks for later built-in plugins.
+  It reads the `/plugin` view of a member, and it searches the Claude Code file
+  for `cc-plugin-` names. The steps are in the
+  [backlog](../80-development/40-backlog.md).
 
 ## Rejected alternatives
 
@@ -34,14 +36,18 @@ The owner decided this on 2026-12-18.
 
 ## Rationale
 
-The probes ran on 2026-12-18 with Claude Code 2.1.351. Each command form shows
-a different part of the built-in plugins.
+The probes ran on 2026-12-18, with Claude Code 2.1.351 unless a text names
+another version. Each command form shows a different part of the built-in
+plugins.
 
 [ADR 0001](0001-claude-isolation-for-team-members.md) says that the live test
 fails and names a new built-in plugin. That is true only for a plugin that
 `claude -p` loads. So a person also reads the `/plugin` view on each update.
-That check cannot find a plugin that no view shows, such as the seven IDs at
-the end of this section.
+No view showed seven of the IDs that `claude plugin disable` accepted. A search
+of the Claude Code file for `cc-plugin-` names shows each of the seven, but not
+each built-in plugin: the [backlog](../80-development/40-backlog.md) gives the
+command and its limits. So the manual check can miss a plugin that no view
+shows and that the search does not show.
 
 ### `claude plugin list --json`
 
@@ -106,6 +112,26 @@ prefix. The command also accepted seven IDs that no view showed:
 `cc-plugin-hipaa-default`, `cc-plugin-keep-awake`, `cc-plugin-mermaid`,
 `cc-plugin-mods-guide`, `cc-plugin-plan`, `cc-plugin-responsive-mode` and
 `cc-plugin-sec-default`.
+
+### The generated list
+
+The probes of the sections before ran before the change. None of them turned
+off the 23 names together, and the interactive member had only the six off.
+Later runs used the generated list. The live test built it from the code of the
+change, and the other runs took `enabledPlugins` from a golden `settings.json`
+of the change.
+
+- In an interactive session, `/plugin` showed no built-in plugin as on, and no
+  built-in plugin outside the 23. The list scrolled, so the captures hold only
+  17 of the 23 names, each one off. Diff is not one of the 17.
+- The plugin check of `TestClaudeIsolation`, which runs `claude -p`, gave no
+  error. The test failed on another check, because `resolve.KnownTools` did
+  not hold the tool `SavePlugin`. The list holds it now, and members keep the
+  tool. The [backlog](../80-development/40-backlog.md) holds the decision on a
+  deny rule for it.
+- Claude Code 2.1.346 and 2.1.348, with `claude -p` and a new, empty config
+  folder, loaded no plugin. They gave no message about the names that they do
+  not know.
 
 ## Related
 
