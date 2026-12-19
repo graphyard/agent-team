@@ -8,9 +8,12 @@
 > the session folder and the `task_templates` of the manifest (sections 9 and
 > 9.4) and the command `agent-team task check` (section 10.1)
 > ([ADR 0037](90-decisions/0037-task-file-templates.md)).
-> Not yet: the time measurements of section 11. The test times the session
-> writing with the libraries already open. No test times a cold fetch of a
-> library or a source.
+> Not yet: protocols between members (section 7.9), the include of a role
+> (section 8) and `protocol_roles` in the effective configuration (section
+> 9.4) ([ADR 0039](90-decisions/0039-protocols-between-members.md)); and the
+> time measurements of section 11. The test times the session writing with
+> the libraries already open. No test times a cold fetch of a library or a
+> source.
 
 Date: 2026-12-09. Approved.
 Research: [herdr baseline](10-research/10-herdr-baseline.md).
@@ -139,6 +142,7 @@ decision, 2026-12-09, [ADR 0001](90-decisions/0001-claude-isolation-for-team-mem
   personas/<name>.yaml
   teams/<name>.yaml
   fragments/**/*.md
+  protocols/<name>.md     # contracts between members, a section for each role (section 7.9)
   capabilities/<name>.yaml
   task-templates/<name>.md  # task file templates (section 8, team workflow 5.1)
   plugins/<name>/...      # Claude plugin folders, referenced by capabilities
@@ -167,7 +171,7 @@ The library name is how other files refer to it: `core:personas/reviewer`.
 <project>/.agent-team/
   project.yaml            # libraries to use, default team
   agent-team.lock         # generated: exact commit for each library, exact version of each tool source
-  personas/ teams/ fragments/ capabilities/ task-templates/ plugins/   # project layer, same layout as a library
+  personas/ teams/ fragments/ protocols/ capabilities/ task-templates/ plugins/   # project layer, same layout as a library
   .gitignore              # generated: ignores sessions/ and state/
   sessions/               # generated output (git-ignored)
   state/<team name>/      # state that core tools keep across sessions (git-ignored)
@@ -376,6 +380,9 @@ A second provider adds its own provider layer with its own tool names, and
 its own list of known names. A rule that the provider does not know is a
 build error, never silently dropped.
 
+A prompt takes one side of a contract between members with an include of a
+role section of a protocol (section 7.9).
+
 The core library has the personas `base`, `claude`, `lead`, `developer`,
 `reviewer` and `adversarial-reviewer`, and the default team has a member for
 `lead`, `developer` and `reviewer`. `adversarial-reviewer` is a persona for a
@@ -436,6 +443,9 @@ herdr:                          # team core settings -> config.toml
 broker: null                    # defined by the orchestrator project (below)
 machine: local                  # every member runs here in the first version
 ```
+
+Each role that the prompt of a member includes must be met in the team
+(section 7.9).
 
 `members` is a map keyed by instance name, not a list, so it merges like
 any other map. A higher layer can change one member, add one, or remove
@@ -728,6 +738,197 @@ keep the core general:
   for each branch of the section Hand-offs. The tests find only the terms of
   the list, so the review checks stay.
 
+### 7.9 Protocols
+
+A **protocol** is one contract between the members of a team, in one file. It
+has a section for each role. A persona takes a role when its prompt includes
+the section of that role. A section can say that its role needs another role.
+The team must then have a member with that role. A contract between members
+has one home, its protocol. The decision is
+[ADR 0039](90-decisions/0039-protocols-between-members.md).
+
+#### The file
+
+A protocol is a file `protocols/<name>.md` of a library: the core, an
+extension library or the project layer. `<name>` is a lowercase letter, then
+lowercase letters, digits and `-`. The folder is directly below the root of
+the library.
+
+```markdown
+# Review round
+
+## lead
+
+### Review round
+
+Before you land, check that a review names the commit.
+
+## reviewer (needs lead)
+
+Write your findings in `review-{{persona.name}}.md` in the task folder.
+```
+
+- **Sections.** A role section starts at a heading line `## <role>` or
+  `## <role> (needs <role>)`. It ends before the next heading line of level 2,
+  or at the end of the file. A role name has the form of a protocol name.
+  Each heading line of level 2 starts a role section, so another form of such
+  a line is an error.
+- **Needs.** `(needs <role>)` says that this role needs the other side. The
+  name is another role of the same file. A section names at most one role, so
+  a protocol with more than two roles says for each role which one it needs.
+  A section without the words needs no other side.
+- **Text of a section.** It is the lines after the heading line, without the
+  blank lines at its start and at its end. The heading line is not part of
+  it. It can hold headings of level 3 and deeper, includes and variables.
+- **Text outside a section.** The file can start with one title line,
+  `# <title>`, and blank lines. No prompt gets them. Any other text before
+  the first role section is an error, so that no rule is lost in silence.
+- **Lines.** A heading line and a fenced block are those of the task files
+  ([team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates)).
+  So a `##` line in a fenced block is text. A CR before a line end is not part
+  of a heading line. A byte order mark at the start of the file is not part of
+  the first line.
+
+The build reads the format when a prompt includes a role of the file. It
+reports the first problem in file order, as a `*ProtocolError` that matches
+`ErrProtocol`:
+
+| Problem | Message |
+|---|---|
+| Text before the first role section | `<file>:<line>: text before the first role section` |
+| A level-2 heading of another form | `<file>:<line>: a level-2 heading is "## <role>" or "## <role> (needs <role>)"` |
+| Two sections of one role | `<file>:<line>: a second section of role <role>` |
+| A section with no text | `<file>:<line>: role <role> has no text` |
+| A need that names no other role of the file | `<file>:<line>: role <role> needs <needs>, which is not another role of this protocol` |
+
+#### The include of a role
+
+```text
+{{include "protocols/review-round.md#lead"}}
+```
+
+The path has the forms of each include (section 8): bare, relative or
+qualified. The text before the first `#` names the file, and the text after it
+names the role. The include gets the text of that section.
+
+The include is the only declaration of a role. No key of a persona or a team
+declares one. So the roles of a member are the sections whose text is in its
+prompt. An include in a fragment or in another protocol section counts in the
+same way. A layer with `prompt_mode: replace` or `prompt: null` drops the
+roles of the lower layers with their text. A higher layer cannot drop one
+role in another way.
+
+| Include | Result |
+|---|---|
+| A role that the file does not have | `<file>: include of <path>#<role>: the protocol has no role <role>` |
+| A protocol with no role, or with an empty role | `<file>: include of <path>: a protocol needs a role, as <path>#<role>` |
+| `#` on a file that is not a protocol | `<file>: include of <path>#<role>: only a protocol takes a role` |
+| A file that does not exist | the error of each include: `<file>: <path>: not found` |
+
+`<file>` is the file that has the include, and `<path>` is the path as
+written, without the role. The first three errors are an `*IncludeRoleError`
+that matches `ErrIncludeRole`.
+
+- A file whose path holds `#` cannot be included, because the text after the
+  `#` is read as a role.
+- A protocol is a file that the include path names as `protocols/<name>.md`
+  below the root of a library. The build reads the path as written: a
+  symbolic link in `protocols/` has the name of the link.
+- A session file has no library, so it names a protocol with a qualified path,
+  for example `core:protocols/review-round.md#lead`.
+- One layer can include two roles of one file. It can include one role only
+  one time (section 8). Two layers can include the same role, as they can
+  include the same fragment.
+- A cycle is found by file: a section that includes a section of its own file
+  is an include cycle.
+
+#### The check of the team
+
+After the layers of the team are merged and each member is resolved, the build
+checks each role of each member. For a role that needs another role, some
+member of the team must have that role of the same protocol. The same member
+counts: it then plays both sides. The check runs in each command that resolves
+a team: `validate`, `build`, `explain` and `update`. So it also runs in a
+command that builds a session, such as the designed `start` of the
+[orchestrator](40-orchestrator.md#52-commands).
+
+A protocol is identified by its name, the file name without `.md`. So a
+project or an extension library that has a protocol with the name of a core
+protocol adds to the same contract: a role of one file meets a need of the
+other. Each need is the one of the file that the member includes.
+
+- Each member of the merged team counts. A member that a layer removes with
+  `null` does not.
+- `messages` has no effect on the check: without messages, the user passes the
+  files.
+- A team with one member passes only when that member has each role that its
+  roles need.
+
+The first role that is not met, by member name, then protocol, then role, is a
+`*RoleNeedError` that matches `ErrRoleNeed`:
+
+```text
+member reviewer: protocol review-round: role reviewer needs a member with the role lead, and the team has none
+```
+
+#### The roles of a member
+
+The [effective configuration](#94-manifestjson) of a member lists its roles as
+`protocol_roles`: `<protocol>#<role>`, sorted, without repeats. `explain` and
+`manifest.json` show it. The prompt holds the text of a role but not its
+name, so without the list a reader cannot see which member takes which side.
+
+#### What stays in Go code
+
+The section Hand-offs and the reasons of the send-message hook are not
+protocols ([messages between members](35-member-messages.md#8-prompts)). The
+build writes them for each member from the session names and the `messages`
+setting, and each persona gets them, also a persona that includes nothing.
+`ErrHub` checks a team setting, and the role check reads includes.
+
+#### The core protocols
+
+| Protocol | Role | Needs | The include is in |
+|---|---|---|---|
+| `brief-report` | `lead` | | the persona `lead` |
+| `brief-report` | `member` | | `fragments/work-folder.md`, so each persona that extends `base` |
+| `brief-report` | `developer` | `lead` | the persona `developer` |
+| `brief-report` | `adversarial-reviewer` | `lead` | the persona `adversarial-reviewer` |
+| `review-round` | `lead` | | the persona `lead` |
+| `review-round` | `reviewer` | `lead` | the persona `reviewer` |
+
+`brief-report` holds the contract of the brief, the round file, the commit and
+the output file between the lead and the other members. `review-round` holds
+the contract of the review round. The role `member` of `brief-report` is the
+text that each member reads, the lead too, and it needs no other side. So a
+persona that extends `claude` or `base` keeps that text, and a team of such
+personas needs no lead.
+
+The merge verdict has no protocol: the default team has no member that writes
+one, and the rules of the lead for a verdict are in the persona `lead`.
+
+#### A worked example: the review round
+
+The persona `lead` includes `protocols/review-round.md#lead`, and the persona
+`reviewer` includes `protocols/review-round.md#reviewer`.
+
+| Team | Result |
+|---|---|
+| `lead`, `developer`, `reviewer` | builds |
+| the same with `reviewer: null` | builds: no role of the lead needs a reviewer |
+| the same with `lead: null` | fails: `reviewer` and `developer` need a lead |
+| a lead persona of the project that extends `core:personas/claude` | meets the needs only when its prompt includes the `lead` sections |
+
+A change of one section of a protocol can need a change of the other
+sections. The field `DEPENDENTS` of a brief lists them
+([team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates)).
+A protocol is one kind of dependent that the build checks: it checks that the
+other side is in the team. It does not check that the two texts agree.
+
+To add a contract, add its file in `protocols/`, with a section for each role
+and the need of each, and include each section in the persona of that side. A
+contract of the core then reaches each team that uses those personas.
+
 ## 8. Merge rules
 
 A persona is resolved first, then the team. Layers apply in this order,
@@ -854,9 +1055,12 @@ Rules:
   is its own folder. An include in a fragment follows the same rules,
   relative to the fragment, in the library of the fragment (or the named
   library for a qualified path). An include cycle is a build error that
-  names the chain: `include cycle: <a> -> <b> -> <a>`. The includes of one
-  layer's prompt reach each fragment at most once, also through other
-  fragments or a symbolic link. A second include is a build error:
+  names the chain: `include cycle: <a> -> <b> -> <a>`. A path with `#`
+  names a role section of a protocol (section 7.9). The includes of one
+  layer's prompt reach each fragment, and each role section of each protocol,
+  at most once, also through other fragments or a symbolic link. For a role
+  section, `<fragment>` in the message is `<file>#<role>`. A second include
+  is a build error:
   `<second>: repeated include of <fragment>; <first> includes it first`,
   with `(the same file as <path>)` after `<fragment>` when the first
   include named it by another path.
@@ -1095,7 +1299,9 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
     `DISABLE_AUTOUPDATER`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY` and the four
     `GIT_CONFIG_*` variables with their fixed values;
   - `mcp_servers`: the servers of `claude/mcp.json`, each with `command`,
-    `args`, `env` and `alwaysLoad` (`always_load` in `explain`).
+    `args`, `env` and `alwaysLoad` (`always_load` in `explain`);
+  - `protocol_roles`: the roles of the member, as `<protocol>#<role>`, sorted,
+    without repeats; an empty list when it has none (section 7.9).
 - `explain` shows the same effective configuration. It writes no session,
   so a value that uses `{{session.id}}` or `{{session.dir}}` shows the
   placeholder, for example `{{session.dir}}/x`. The deny rule for the

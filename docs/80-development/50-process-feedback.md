@@ -1,9 +1,11 @@
 # Process feedback
 
-> **Status:** Implemented.
-> Built: everything on this page, including section 4.1, the split of the trial
-> definition of done between the core and the project layer
+> **Status:** Partly implemented.
+> Built: everything on this page but the item below, including section 4.1, the
+> split of the trial definition of done between the core and the project layer
 > ([ADR 0037](../90-decisions/0037-task-file-templates.md)).
+> Not yet: item 10 of section 8.2. The core has no protocols yet
+> ([ADR 0039](../90-decisions/0039-protocols-between-members.md)).
 
 This page describes how the team that develops agent-team captures feedback
 about its own way of working, and how that feedback becomes improvements:
@@ -571,6 +573,11 @@ The steward sets the destination of each proposal:
    `TestCoreLibraryIsGeneral` has a term for each of these words. The
    steward, the lead (in each backport brief and review) and each member
    that changes `library/` follow this item.
+10. A backport moves whole protocols, not personas. A rule of a contract
+    between members goes into the section of its role in the protocol of that
+    contract
+    ([configuration generator, section 7.9](../20-config-generator.md#79-protocols)),
+    and the rules that the other side needs move in the same change.
 
 A worked split, from the second dogfood run. The project text of the review
 rules said "the ADRs", "the status line, the index and the package map",
