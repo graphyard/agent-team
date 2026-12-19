@@ -10,12 +10,12 @@
 > ([ADR 0037](90-decisions/0037-task-file-templates.md)).
 > Of the protocols between members (section 7.9,
 > [ADR 0039](90-decisions/0039-protocols-between-members.md)), built: the
-> protocol file and the include of a role (section 8).
-> Not yet: the merge of the files of a protocol, the limits and the variable
-> `limit.<name>` (section 8), the check of the file names, the roles of
-> members and the check of the team, and `protocol_roles` in the effective
-> configuration (section 9.4); and the
-> time measurements of section 11. The test times the session writing with
+> protocol file, the include of a role, the merge of the files of a protocol,
+> the limits with the variable `limit.<name>` (section 8), the check of the
+> file names, the roles of members with their sources and the check of the
+> team.
+> Not yet: `protocol_roles` in the effective configuration (section 9.4); and
+> the time measurements of section 11. The test times the session writing with
 > the libraries already open. No test times a cold fetch of a library or a
 > source.
 

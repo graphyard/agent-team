@@ -64,7 +64,7 @@ func newIncludeEnv(t *testing.T, files, coreFiles map[string]string) includeEnv 
 	if err != nil {
 		t.Fatal(err)
 	}
-	env := resolve.NewEnv(&project.Project{}, &project.Lock{}, set)
+	env := resolve.NewEnv(&project.Project{Libraries: []project.LibSpec{projectLib("lib")}}, &project.Lock{}, set)
 	return includeEnv{env: env, lib: lib, core: core}
 }
 

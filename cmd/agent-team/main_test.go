@@ -347,6 +347,59 @@ func TestCLITaskTemplatesChecked(t *testing.T) {
 	}
 }
 
+// TestRoleNeedFailsCommands checks that each command that resolves a team
+// refuses a role whose need no member meets, a protocol whose files do not
+// merge, and a protocol file with a wrong name.
+func TestRoleNeedFailsCommands(t *testing.T) {
+	t.Parallel()
+	const (
+		roleTeam = "name: dev\nmembers:\n  tester: {persona: ext:personas/tester, " +
+			"with: {prompt: \"{{include \\\"project:protocols/x.md#tester\\\"}}\"}}\n"
+		needsQA = "---\nroles: {tester: {needs: [qa]}, qa: {}}\n---\n## tester\nT\n## qa\nQ\n"
+	)
+	tests := []struct {
+		name, protocol, extra, want string // extra is a second file in protocols
+	}{
+		{
+			"need", needsQA, "", "member tester: protocol x: role tester needs a member with the role qa, " +
+				"and the team has none; the need is in project:protocols/x.md",
+		},
+		{
+			"merge", "---\nroles: {tester: {needs: [qa]}}\n---\n## tester\nT\n", "",
+			"protocol x: role tester needs qa, which no file declares; the need is in project:protocols/x.md",
+		},
+		{"file name", needsQA, "X.md", "project:protocols/X.md: a protocol is a file <name>.md"},
+	}
+	compared := testutil.CountCases(t, 12)
+	const dev = "project:teams/dev"
+	commands := [][]string{
+		{nameValidate, teamFlag, dev},
+		{nameBuild, teamFlag, dev},
+		{nameExplain, teamFlag, dev, memberFlag, "tester"},
+		{nameUpdate},
+	}
+	for _, tt := range tests {
+		for _, args := range commands {
+			command := args[0]
+			t.Run(tt.name+" "+command, func(t *testing.T) {
+				t.Parallel()
+				defer compared()
+				f := lockedFixture(t)
+				dir := filepath.Join(f.root, project.DirName)
+				write(t, filepath.Join(dir, "teams", "dev.yaml"), roleTeam)
+				write(t, filepath.Join(dir, "protocols", "x.md"), tt.protocol)
+				if tt.extra != "" {
+					write(t, filepath.Join(dir, "protocols", tt.extra), needsQA)
+				}
+				r := f.exec(args...)
+				if r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, tt.want) {
+					t.Fatalf("%s: %+v, want exit 1, no stdout and stderr with %q", command, r, tt.want)
+				}
+			})
+		}
+	}
+}
+
 // templatesDirTeam is a team whose member prints the folder of the task file
 // templates in its prompt.
 const templatesDirTeam = "name: dev\nmembers:\n" +

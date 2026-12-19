@@ -228,13 +228,15 @@ type layerFile struct {
 
 // resolver holds the state of one Team call.
 type resolver struct {
-	env         *Env
-	sessionFile string                  // absolute path, or empty
-	sessionDir  string                  // folder of the session file, or empty
-	files       map[string]*layerFile   // by absolute path
-	patches     map[string][]*layerFile // project patches by target ref
-	patchFiles  map[string]bool         // absolute paths of project patch files
-	personas    map[string]*persona     // resolved personas by ref
+	env           *Env
+	sessionFile   string                   // absolute path, or empty
+	sessionDir    string                   // folder of the session file, or empty
+	files         map[string]*layerFile    // by absolute path
+	patches       map[string][]*layerFile  // project patches by target ref
+	patchFiles    map[string]bool          // absolute paths of project patch files
+	personas      map[string]*persona      // resolved personas by ref
+	protocolFiles map[string]*protocolFile // parsed protocol files by absolute path
+	protocols     map[string]protocol      // merged protocols by name
 }
 
 func newResolver(e *Env, sessionFile string) *resolver {
@@ -250,6 +252,9 @@ func newResolver(e *Env, sessionFile string) *resolver {
 		patches:     map[string][]*layerFile{},
 		patchFiles:  map[string]bool{},
 		personas:    map[string]*persona{},
+
+		protocolFiles: map[string]*protocolFile{},
+		protocols:     map[string]protocol{},
 	}
 }
 

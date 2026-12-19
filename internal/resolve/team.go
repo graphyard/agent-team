@@ -89,6 +89,9 @@ type Member struct {
 	// Sources lists each file that contributed, in contribution order,
 	// without repeats.
 	Sources []Source
+	// ProtocolRoles lists the roles of the protocol sections in the prompt, as
+	// "<protocol>#<role>", sorted and without repeats; nil when there is none.
+	ProtocolRoles []string
 	// ToolSources lists the names of the tool sources that the member uses,
 	// sorted: each source of a source:<name> plugin and of a
 	// {{source.<name>}} variable. It is nil when the member uses none.
@@ -208,6 +211,23 @@ func (r *resolver) teamLayers(ref, sessionFile string) ([]*layerFile, library.Re
 	return layers, tref, nil
 }
 
+// members resolves each member of states into t, in name order, and then
+// checks the needs of their roles.
+func (r *resolver) members(t *Team, states map[string]*memberState, v Vars) error {
+	for _, name := range slices.Sorted(maps.Keys(states)) {
+		st, ok := states[name]
+		if !ok {
+			continue
+		}
+		m, err := r.member(t, name, st, v)
+		if err != nil {
+			return fmt.Errorf("member %s: %w", name, err)
+		}
+		t.Members = append(t.Members, m)
+	}
+	return r.checkRoleNeeds(t)
+}
+
 // team merges the layers of a team and resolves each member.
 func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, error) {
 	t := &Team{Ref: tref.String()}
@@ -237,6 +257,10 @@ func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, e
 	if err != nil {
 		return nil, err
 	}
+	err = r.checkProtocolNames()
+	if err != nil {
+		return nil, err
+	}
 	t.Name = asString(doc["name"])
 	t.Machine = asString(doc["machine"])
 	if t.Machine == "" {
@@ -249,16 +273,9 @@ func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, e
 		t.WorkRoot = WorkRoot(r.env.DataDir, r.env.Project.Root, t.Name)
 	}
 	t.Herdr = asMap(doc["herdr"])
-	for _, name := range slices.Sorted(maps.Keys(members)) {
-		st, ok := members[name]
-		if !ok {
-			continue
-		}
-		m, err := r.member(t, name, st, v)
-		if err != nil {
-			return nil, fmt.Errorf("member %s: %w", name, err)
-		}
-		t.Members = append(t.Members, m)
+	err = r.members(t, members, v)
+	if err != nil {
+		return nil, err
 	}
 	for _, m := range t.Members {
 		m.Recipients = recipients(t, m)
@@ -411,20 +428,22 @@ func (r *resolver) member(t *Team, name string, st *memberState, v Vars) (*Membe
 		Name: name, PersonaRef: ref.String(), SessionName: sessionName(t.Name, name, v.SessionID),
 		Sources: slices.Clone(p.sources),
 	}
-	doc := p.doc
+	mp := &persona{doc: p.doc, roles: slices.Clone(p.roles)}
 	for _, f := range st.files {
 		m.Sources = append(m.Sources, f.src)
 	}
 	m.Sources = append(m.Sources, p.fragments...)
 	for _, f := range st.withs {
 		with := asMap(asMap(asMap(f.doc[keyMembers])[name])["with"])
-		var frags []Source
-		doc, frags, err = r.apply(doc, with, f)
+		err = r.apply(mp, with, f)
 		if err != nil {
 			return nil, err
 		}
-		m.Sources = append(m.Sources, frags...)
 	}
+	doc := mp.doc
+	m.Sources = append(m.Sources, mp.fragments...)
+	slices.Sort(mp.roles)
+	m.ProtocolRoles = slices.Compact(mp.roles)
 	vals := map[string]string{
 		"session.id":     v.SessionID,
 		"session.dir":    v.SessionDir,
