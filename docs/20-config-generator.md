@@ -1813,7 +1813,7 @@ folder above one of them.
 | `find` with `-delete`, or `-exec`, `-execdir`, `-ok` or `-okdir` with a command of this table or `rm` | unless each start folder is given, literal and not broad, and with no `-L`, `-H` or `-follow` |
 | `chmod`, `chown` or `chgrp` with `-R` | unless each target is literal and not broad |
 | `git clean` with `-f` and without `-n` | unless it names paths, each literal and not broad |
-| `rsync` with `--delete*` | unless the destination is literal and not broad |
+| `rsync` with `--del` or a long option that starts with `--delete` (not `--delay-updates`) | unless the destination is literal and not broad |
 | `dd` with `of=` | unless the value of `of=` is literal and not broad |
 | `shred` | unless each file is literal and not broad |
 | `docker system prune` | always |
