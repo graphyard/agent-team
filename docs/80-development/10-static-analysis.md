@@ -63,7 +63,7 @@ safety.
 | Pre-push hook | Format check, lint, Markdown lint, module checks, tests with the coverage ratchet | The push. **The hook is the enforced gate.** |
 | CI on each push and pull request | Lint, module checks, tests, `govulncheck`, workflow checks, docs checks. CI skips the tests for a commit that has a matching tested note from the pre-push hook. | Nothing. CI is advisory on the free plan. A failed run shows on the commit. |
 | CI on pushes to `main` only | Fuzz runs | Nothing |
-| CI daily schedule | `make sources-check`: the real sources of the core library at their tested and newest versions, on Linux and on macOS. On macOS also the tests of the root module, without the coverage ratchet | Nothing. A failure shows as a failed run. |
+| CI daily schedule | `make sources-check`: the real sources of the core library at their tested and newest versions, on Linux and on macOS. On macOS also the [tests](#5-tests) of the root module, without the coverage ratchet | Nothing. A failure shows as a failed run. |
 | CI weekly schedule | `govulncheck`, external link check | Nothing. A failure shows as a failed run. |
 
 CI stays light to save Actions minutes. Fuzz runs only on pushes to `main`.
@@ -294,6 +294,11 @@ CI does not run it again for a commit that the hook tested.
   skips the timing test `TestBuildUnder200ms` in that run, and runs it alone
   after it, because tests of other packages that run at the same time
   distort its measurement.
+- The macOS job of the Scheduled workflow runs the tests of the root module in
+  the same two runs, so that the timing test runs alone there too. It runs the
+  second one also after a failed first one. A test of `internal/tools` fails when
+  the job and the `Makefile` name the timing test differently, or when the name
+  matches no test.
 - The tests need `python3` 3.10 or later on `PATH`. A test of `internal/session`
   runs the hooks and the `te` command of the TokenEconomizer plugin copy in
   the core library, and fails when `python3` is missing. The tests only run
