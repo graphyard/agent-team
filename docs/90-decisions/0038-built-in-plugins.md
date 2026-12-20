@@ -1,6 +1,6 @@
 # ADR 0038: The built-in plugins that the settings turn off
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0041](0041-built-in-plugins-that-stay-on.md) (which built-in plugins the settings turn off)
 - Date: 2026-12-18
 - Amends: [ADR 0001](0001-claude-isolation-for-team-members.md) (the built-in
   plugins)

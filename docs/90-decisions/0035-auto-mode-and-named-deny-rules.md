@@ -1,6 +1,6 @@
 # ADR 0035: The auto mode and named deny rules in the core
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0041](0041-built-in-plugins-that-stay-on.md) (the files that members must not edit)
 - Date: 2026-12-16
 - Amends: [ADR 0008](0008-provider-neutral-base-persona.md) (the permission
   mode and the tool lists of `claude`),

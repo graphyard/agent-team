@@ -368,9 +368,10 @@ func builtinPlugins() map[string]bool {
 	}
 }
 
-// pluginConfigs returns the value of pluginConfigs in settings.json: the file
-// that cc-plugin-agents-md reads, set to the default, so that the user settings
-// of a person do not change it for a member (ADR 0041).
+// pluginConfigs returns the value of pluginConfigs in settings.json: which
+// instruction files cc-plugin-agents-md lets a member load, CLAUDE.md too. It
+// is set to the default, so that the user settings of a person do not change it
+// for a member (ADR 0041).
 func pluginConfigs() map[string]any {
 	return map[string]any{"cc-plugin-agents-md@builtin": map[string]any{
 		"options": map[string]any{"instructionFiles": "claude-md-or-agents-md"},

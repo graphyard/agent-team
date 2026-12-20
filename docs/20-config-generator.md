@@ -17,10 +17,7 @@
 > protocols `brief-report` and `review-round`.
 > Not yet: the time measurements of section 11. The test times the session
 > writing with the libraries already open. No test times a cold fetch of a
-> library or a source. Also the live checks of the three built-in plugins that
-> are on and of the option of one of them (section 9.1).
-> [ADR 0041](90-decisions/0041-built-in-plugins-that-stay-on.md) stays
-> proposed until they ran.
+> library or a source.
 
 Date: 2026-12-09. Approved.
 Research: [herdr baseline](10-research/10-herdr-baseline.md).
@@ -1527,8 +1524,9 @@ try to detect settings managed by your organization, because it cannot
 override them. The integration test checks the effective permission mode,
 the MCP servers, the loaded plugins, the auto memory and the skills, and
 fails if one is wrong. It expects the loaded plugins to be exactly the
-plugins of the persona and of the core tools, by name and path, and the MCP
-servers to be exactly the servers of its capabilities, each from
+plugins of the persona and of the core tools and the three built-in plugins
+that the settings turn on, by name and path, and the MCP servers to be exactly
+the servers of its capabilities, each from
 `--mcp-config` (source `dynamic`) and connected. Claude Code reports the
 permission mode `manual` as `default`.
 
@@ -1540,7 +1538,7 @@ when the user has no canary.
 
 `settings.json` names each built-in plugin that Claude Code 2.1.351 is known
 to have, but two. The file is passed with `--settings`, so that a project file
-cannot choose for them (a live check must still show this):
+cannot choose for them:
 
 - On: `cc-plugin-privacy`, `cc-plugin-flag-gate` and `cc-plugin-agents-md`.
   The text of the Claude Code file says that the first refuses a call that
@@ -1551,21 +1549,42 @@ cannot choose for them (a live check must still show this):
 - Off: each other one. `cc-plugin-flag`, which by that text keeps a flag the
   same all session, is off because it guards nothing.
 
-The two that it does not name are `cc-plugin-sec-default` and
+With Claude Code 2.1.353, the generated value won over a project file for
+`cc-plugin-agents-md` and `cc-plugin-verbs` (check L4). Without
+`enabledPlugins` in the `--settings` file, a project file turned
+`cc-plugin-agents-md` off, but not `cc-plugin-privacy` or
+`cc-plugin-flag-gate` (2.1.353, check L4). Why is not shown, so no run shows
+that the generated value is what keeps those two on.
+
+The two plugins that the file does not name are `cc-plugin-sec-default` and
 `cc-plugin-hipaa-default`, the guards that an organization controls. It also
 sets the option `instructionFiles` of `cc-plugin-agents-md` to
 `claude-md-or-agents-md`, its default, in `pluginConfigs`, so that the user
-settings of a person do not change it for a member (a live check must still
-show this).
+settings of a person do not change it for a member. The option governs the
+`CLAUDE.md` of a project too, which is a reason for the pinned value: with
+`managed-only` in the `--settings` file, a run of 2.1.353 got neither the
+`AGENTS.md` nor the `CLAUDE.md` of its project (checks L7b and L7f). With
+2.1.353, the pinned value won over `managed-only` in the user settings for an
+`AGENTS.md` (check L7d). That it also wins for a `CLAUDE.md` is an inference
+from checks L7d and L7f of 2.1.353.
 
-A probe shows that a member in a git repository with an `AGENTS.md` and no
-`CLAUDE.md` gets that file. Live checks must still show the rest: that the
-plugin reads parent folders and that a `CLAUDE.md` there stops the load, that
-neither the configuration folder of the user nor an added folder, such as the
-work root, gives an `AGENTS.md`, and that a folder that is not a git repository
-gives one
-([plan, section 13.6](80-development/plans/2026-12-19-tdd-skill-plan.md#136-live-checks-of-the-user)).
-[ADR 0041](90-decisions/0041-built-in-plugins-that-stay-on.md) records why.
+With Claude Code 2.1.353 and the settings of a member, the checks show this
+about an `AGENTS.md`:
+
+- The `AGENTS.md` of the project and that of a parent folder of it load
+  (check L2).
+- A `CLAUDE.md` in a parent folder stops the load of both (check L2).
+- The `AGENTS.md` of the configuration folder that `CLAUDE_CONFIG_DIR` names
+  does not load, and that of `~/.claude` does not load either (check L3).
+- The `AGENTS.md` of an added folder, such as the work root, does not load,
+  also after a `cd` into it and a read there (check L5).
+- A folder that is not a git repository gives its `AGENTS.md` (check L6).
+
+Check L8 is open: no run shows which built-in plugins a member in a team loads
+with these settings. The checks are in
+[plan, section 13.6](80-development/plans/2026-12-19-tdd-skill-plan.md#136-live-checks-of-the-user),
+and [ADR 0041](90-decisions/0041-built-in-plugins-that-stay-on.md) records
+their results and why the settings are so.
 
 The integration test, `TestClaudeIsolation`, checks only `claude -p`. An
 interactive session loads more built-in plugins than `claude -p` shows, so a
