@@ -70,6 +70,8 @@ prompt: |
 
   {{include "fragments/review-rubric.md"}}
 
+  {{include "protocols/red-run-exception.md#reviewer"}}
+
   Report at most five P2 findings in a verdict. Group the P2 findings of one
   cause in one finding. If more remain, name the group and the count, and
   give no more rows.

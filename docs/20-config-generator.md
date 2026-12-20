@@ -1167,6 +1167,9 @@ setting, and each persona gets them, also a persona that includes nothing.
 | `brief-report` | `adversarial-reviewer` | `lead` | the persona `adversarial-reviewer` |
 | `review-round` | `lead` | | the persona `lead` |
 | `review-round` | `reviewer` | `lead` | the persona `reviewer` |
+| `red-run-exception` | `lead` | | the persona `lead` |
+| `red-run-exception` | `developer` | `lead` | the persona `developer` |
+| `red-run-exception` | `reviewer` | `lead` | the personas `reviewer` and `adversarial-reviewer` |
 
 `review-round` has the limits `plan_rounds: 3` and `code_rounds: 3`. Its
 section `lead` uses them: while a P0 or P1 finding of the task is open, also
@@ -1179,7 +1182,10 @@ the code. A verdict is not a review round. The lead counts the rounds, and
 
 `brief-report` holds the contract of the brief, the round file, the commit and
 the output file between the lead and the other members. `review-round` holds
-the contract of the review round. The role `member` of `brief-report` is the
+the contract of the review round. `red-run-exception` holds the approval of a
+change that no test can run: the member that changes files names it, the lead
+approves it, and a reviewer reads the approval in its own brief. The role
+`member` of `brief-report` is the
 text that each member reads, the lead too, and it needs no other side. So a
 persona that extends `claude` or `base` keeps that text, and a team of such
 personas needs no lead. No section names a persona or a step of one, because a
@@ -1192,8 +1198,11 @@ includes both. A need names a role of its own protocol only, so the build does
 not check this.
 
 A persona of a project that reviews includes
-`core:protocols/review-round.md#reviewer`. Without it, the persona does not get
-the rule for the commit id and the scope of a review.
+`core:protocols/review-round.md#reviewer` and
+`core:protocols/red-run-exception.md#reviewer`. Without the first, the persona
+does not get the rule for the commit id and the scope of a review. Without the
+second, it does not get the rule for a change that lacks the approval of the
+lead.
 
 The merge verdict has no protocol: the default team has no member that writes
 one, and the rules of the lead for a verdict are in the persona `lead`.

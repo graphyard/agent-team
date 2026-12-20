@@ -315,6 +315,9 @@ id of the tip that you reviewed (`git rev-parse task/<task id>`). Next to that
 id, write the scope of the review: the whole task branch, or which commits or
 finding IDs. Each review round states its own tip and scope.
 
+Your brief lists each approval of the lead. A change that needs one by the red
+run rule, and that your brief does not list, has none.
+
 Rank each finding with this rubric. Rank by its result, not by the effort
 to fix it.
 

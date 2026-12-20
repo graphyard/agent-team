@@ -15,12 +15,14 @@ import (
 	corelib "github.com/graphyard/agent-team/library"
 )
 
-// contractRule is one rule of the brief with report or of the review round,
-// or a rule beside them that a member reads with them.
+// contractRule is one rule of the brief with report, of the review round or
+// of the exception of the red run rule, or a rule beside them that a member
+// reads with them.
 type contractRule struct {
 	// row is the row of the table of the rules in the plan of the protocols
 	// (section 8). Row 31 is not in that table: it is the sentence of the
-	// design quality standard about protocols (section 11, step 8).
+	// design quality standard about protocols (section 11, step 8). Row 32 is
+	// the protocol red-run-exception.
 	row int
 	// text is a sentence of the rule, more than one, or a part of one, with
 	// single spaces.
@@ -31,11 +33,12 @@ type contractRule struct {
 }
 
 // contractRules returns the rules and the members of the core default team,
-// with the adversarial reviewer, that read each one. Each sentence of the two
+// with the adversarial reviewer, that read each one. Each sentence of the three
 // protocols is in a row in full, so that no condition of it can go:
 // TestContractRulesCoverProtocols.
 func contractRules() []contractRule {
-	return slices.Concat(memberRules(), briefRules(), loopRules(), landingRules(), reviewerRules(), besideRules())
+	return slices.Concat(memberRules(), briefRules(), loopRules(), landingRules(), reviewerRules(),
+		exceptionRules(), besideRules())
 }
 
 // memberRules returns the rules of the brief and the report that a member
@@ -192,7 +195,33 @@ func reviewerRules() []contractRule {
 	}
 }
 
-// besideRules returns the rules that stand beside the two contracts.
+// exceptionRules returns the rules of the protocol red-run-exception: the
+// approval of the changes that no test can run.
+func exceptionRules() []contractRule {
+	l, d := []string{lead}, []string{developer}
+	ra := []string{reviewer, adversarial}
+	return []contractRule{
+		{32, "The report of a member that changes files names each change that takes the exception " +
+			"\"no test can run\" of the red run rule, with its runs or its reason.", l},
+		{32, "When you read that report, approve or refuse each one, before you give the work to another " +
+			"member or report the result to the user.", l},
+		{32, "Refuse one for which a test can fail on the old code, also a test that is hard to write: " +
+			"write a round file that asks for the test.", l},
+		{32, "Write each approval in `log.md`.", l},
+		{32, "When a member reviews the work, name each approval, with the report that shows it, in the " +
+			"brief of the review or the verdict, under `REQUIREMENT SOURCES`.", l},
+		{32, "You can approve one before the work, under `LEAD RULINGS` of the brief of the member that " +
+			"changes files.", l},
+		{32, "Name it for the reviewer in the same way.", l},
+		{32, "The red run rule asks for the approval of the lead for some changes.", d},
+		{32, "Name each such change in the field `OPEN` of your report, with its runs or its reason, " +
+			"also when the lead approved it before the work.", d},
+		{32, "Your brief lists each approval of the lead.", ra},
+		{32, "A change that needs one by the red run rule, and that your brief does not list, has none.", ra},
+	}
+}
+
+// besideRules returns the rules that stand beside the contracts.
 func besideRules() []contractRule {
 	all := coreMembers()
 	d, a := []string{developer}, []string{adversarial}
@@ -222,14 +251,14 @@ func besideRules() []contractRule {
 }
 
 // TestContractRulesCoverProtocols checks that the rows hold each part of each
-// role section of the two protocols, so that a sentence that a later change adds
+// role section of the protocols, so that a sentence that a later change adds
 // needs a row. Headings are not rules.
 func TestContractRulesCoverProtocols(t *testing.T) {
 	t.Parallel()
 
 	rules := contractRules()
 	heading := regexp.MustCompile(`(?m)^#.*$`)
-	compared := testutil.CountCases(t, 6)
+	compared := testutil.CountCases(t, 9)
 	for _, section := range phraseTexts(t, corelib.FS) {
 		_, role, ok := strings.Cut(section.name, "#")
 		if !ok {
@@ -256,7 +285,7 @@ func TestContractRulesCoverProtocols(t *testing.T) {
 	}
 }
 
-// TestContractRules checks that each rule of the two contracts is in the prompt
+// TestContractRules checks that each rule of the contracts is in the prompt
 // of each member that reads it, one time, and in the prompt of no other member.
 // The adversarial reviewer is a member of the team here, because the core
 // default team has none.
@@ -273,10 +302,10 @@ func TestContractRules(t *testing.T) {
 		rows[rule.row] = true
 	}
 	// Each row has at least one sentence.
-	if len(rows) != 31 {
-		t.Errorf("the rules cover %d rows, want 31", len(rows))
+	if len(rows) != 32 {
+		t.Errorf("the rules cover %d rows, want 32", len(rows))
 	}
-	compared := testutil.CountCases(t, 91)
+	compared := testutil.CountCases(t, 102)
 	for i, rule := range rules {
 		t.Run(strconv.Itoa(rule.row)+"/"+strconv.Itoa(i), func(t *testing.T) {
 			t.Parallel()

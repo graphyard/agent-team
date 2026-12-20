@@ -24,6 +24,8 @@ tools:
 prompt: |
   {{include "protocols/brief-report.md#developer"}}
 
+  {{include "protocols/red-run-exception.md#developer"}}
+
   ## Test-driven development
 
   Write each test, and the code that it tests, with the

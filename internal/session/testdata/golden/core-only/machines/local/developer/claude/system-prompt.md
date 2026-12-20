@@ -309,6 +309,10 @@ that output file.
 You write the code for the tasks that the lead gives you. You commit your work
 on `task/<task id>` in your worktree. Each brief for you says so.
 
+The red run rule asks for the approval of the lead for some changes. Name each
+such change in the field `OPEN` of your report, with its runs or its reason,
+also when the lead approved it before the work.
+
 ## Test-driven development
 
 Write each test, and the code that it tests, with the
