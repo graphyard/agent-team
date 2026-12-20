@@ -1716,8 +1716,8 @@ steward that works in a worktree. The other rules hold for each member.
 
 The plain form of a git command is `git [--no-pager] <subcommand> ...`, where
 `git` (or a path to it) is the first word of its command, with no variable
-before it, no wrapper (`command`, `env`, `timeout`, `xargs` and the like) and
-no other option before the subcommand. So `-C`, `-c`, `--git-dir` and
+before it, no wrapper (one of the list in **How the guard reads a command**)
+and no other option before the subcommand. So `-C`, `-c`, `--git-dir` and
 `--work-tree` are refused. `git --version` and `git --help` are plain, and the
 guard judges them as a subcommand. One exception: a `coordinator` can use
 `git -C '<folder>'` with a literal absolute path that is not in the home
@@ -1796,9 +1796,20 @@ from a `#` at the start of a word; the operators `;`, `&`, `&&`, `||`, `|`,
 substitutions `$( )`, backquotes, `<( )` and `>( )`; arithmetic `$(( ))` and
 `(( ))`; and `[[ ]]` and `case` patterns as words. In each command it skips
 assignments and shell keywords and finds the program. It reads each
-substitution as a command too, also inside double quotes. It reads the program
-behind a wrapper and behind `-exec` of `find`. A command that it cannot read
-this way is refused. A test compares the split with what bash prints.
+substitution as a command too, also inside double quotes.
+
+The guard reads the program of a command behind these programs only:
+
+- the wrappers `builtin`, `command`, `doas`, `env`, `exec`, `nice`, `nohup`,
+  `setsid`, `stdbuf`, `sudo`, `time`, `timeout` and `xargs`, with the options
+  that each takes;
+- the keywords `time` and `coproc`;
+- `-exec`, `-execdir`, `-ok` and `-okdir` of `find`.
+
+Of the shells `sh`, `bash`, `zsh`, `dash` and `ksh`, it refuses `-c` and a
+shell that reads its input. It also refuses `eval` and `env -S`. A command that it cannot read
+this way is refused. A test compares the split with what bash prints. The
+other forms stay open (see **What the guard does not see**).
 
 **Destructive commands on a built path.** A path is literal when each of its
 characters is plain or quoted text: no `$`, no backquote, no unquoted `*`,
@@ -1841,6 +1852,12 @@ folder of the member. The guard compares resolved paths as text, so a link
 does not get around it, and a glob character has no effect. A persona `env`
 that sets the variable changes what the member gets, and so what the guard
 protects.
+
+The guard checks the path of a redirection or `tee` only when it knows the
+path. A path that a variable, a substitution or a brace expansion builds is not
+checked, for each protected file above: with `CLAUDE_CONFIG_DIR` set,
+`echo x > "$CLAUDE_CONFIG_DIR/settings.json"` passes. The file tools check each
+path, because their input has the path as text.
 
 **Fail closed.** The command of each generated hook is:
 
@@ -1901,6 +1918,18 @@ shows whether the deny rule leaves the instructions or the skill of the
   and a `cat` that `find -exec` runs. Another command that shows a task file,
   such as `head`, `tail`, `awk` or `grep`, passes by decision (see **Task
   files**).
+- A program outside the lists of **How the guard reads a command** that runs
+  its arguments, such as `ionice`, `chrt`, `taskset`, `flock`, `parallel` and
+  `busybox`. The guard takes it as the program of the command, so the rules
+  for git, `rm` and the shells do not read what follows:
+  `ionice git -C '<folder>' status` and `flock <file> rm -rf "$D"` pass.
+- A string that a program runs as a command, with `trap`, `watch`, `flock -c`,
+  `busybox sh -c` or a shell outside the list, such as `fish -c`.
+- An exported `GIT_DIR` or `GIT_WORK_TREE`. After
+  `export GIT_DIR='<folder>/.git'; git status` the call passes, and
+  `GIT_DIR='<folder>/.git' git status` is refused as a variable before git.
+- A redirection or `tee` whose path a variable builds, for each protected file
+  (**Protected files**).
 - An alias of git, and an alias or a function that the shell of the member gets
   from the profile of the user.
 - An option or a setting of git that does the work of a refused command, such
