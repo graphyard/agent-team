@@ -32,6 +32,16 @@ below on 2026-12-20.
 - For a member with a git class, the guard refuses `git stash`, a forced
   push, a forced delete of a branch, and a push by a member other than the
   `coordinator`.
+- The guard refuses `cat <file>` and a `sed -n` that only prints, on a file
+  of the work folder (the rule `task-read`), with the reason "Read task files
+  with the Read tool, one file per call." These are the two forms that the
+  review of the `auto` mode was seen to refuse, and it gave no reason. The rule
+  refuses no command in a pipe, and no command whose output goes into a file
+  or a substitution. `head`, `tail`, `less`, `more`, `awk`, `grep`, `wc`, `jq`
+  and a script pass: members process the task files and the archive with them,
+  and the Read tool cannot do that. The rule can grow when the refusals of the
+  review are counted. A file below `<task>/worktrees/` or a probe folder is not
+  covered.
 - The guard protects the session folder of the team, the settings files, the
   refusal logs, the records of a `cd` and the folder that `CLAUDE_CONFIG_DIR`
   names, which it reads at each call.
@@ -51,6 +61,7 @@ below on 2026-12-20.
 | A destructive command on a built path | rule `destructive` on the parsed command, on the text before the shell expands it | A deny rule cannot say "a path with a variable", and it does not see `sh -c` or a heredoc to a shell (P7). The check of the text before expansion is the point: after it, `rm -rf "$D"` is one literal path | a script, an interpreter, `make` | the call is blocked |
 | An edit of the Claude config folder that `CLAUDE_CONFIG_DIR` names | rule `protected`, with the variable read from the environment of the hook at each call | A deny rule that the build writes would depend on the environment of the user at build time, so two builds of one lock file would differ. The hook also resolves links and has no glob characters | a command that writes the file itself, such as `cp` or a script (K10) | the call is blocked |
 | Hooks that fail closed, with a log of refusals | `command -p python3`, the wrapper that blocks on any non-zero exit, an alarm in the script, one log file for each member | A wrapper with `timeout` needs GNU coreutils on macOS; an absolute interpreter path from the build would make the output depend on the machine that builds | a disabled or managed hook, and a `python3` that hangs before the script starts | the call is blocked, and the line in the log can be missing when the log cannot be written |
+| A show of a task file that the review of the `auto` mode refuses with no reason | rule `task-read` on `cat` and a printing `sed -n`, on the parsed command | The model of the review gives no reason, so a prompt rule cannot say what to do. The hook can say "use the Read tool" before the review. Only the two forms that were seen refused are in the rule, so that it stops no processing of a task file | `head`, `tail`, `awk`, `grep`, a script, a path that a variable builds, a command in a pipe | the call is blocked |
 | No tool that acts outside the team or outlives the run | deny rules that the build adds, as for `ListAgents` | The persona list would not bind a project persona that replaces it, and `resolve.KnownTools` does not know these tools | a new tool of a later Claude Code that sends data outside | Claude Code refuses the call |
 
 ## Rejected alternatives
@@ -74,6 +85,10 @@ below on 2026-12-20.
 - **Refusing each script that a member runs.** A member writes a script with
   `Write` and runs it for a change in many places, so the refusal would stop a
   documented step.
+- **Refusing each command that shows a task file, or the end of a pipe.** The
+  owner narrowed the rule to `cat` and a printing `sed -n` in steps. `head`,
+  `tail`, `awk` and the rest process a task file in a way that the Read tool
+  cannot, and a pipe is such a processing too.
 - **A hook that returns `allow` for a call that it passes.** `allow` lets the
   call skip the review of the `auto` mode.
 - **No record of a `cd`.** A `cd` in a batch does not move the other calls, so

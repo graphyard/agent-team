@@ -273,6 +273,11 @@ func TestGuardLogInputs(t *testing.T) {
 	command := `A='plain value' B="plainvalue" rm -rf /x 1C=plainvalue`
 	secret := hookInput(t, guardBash, f.worktree, commandInput(command))
 	reason := refusalReason(t, g.guardHook, secret)
+	show := "cat '" + filepath.Join(f.task, "log.md") + "'"
+	hint := refusalReason(t, g.guardHook, hookInput(t, guardBash, f.worktree, commandInput(show)))
+	if hint != ruleTaskRead+": Read task files with the Read tool, one file per call." {
+		t.Errorf("reason of a shown task file = %q", hint)
+	}
 	lines := readRefusals(t, protected)
 	got := make([]string, 0, len(lines))
 	for _, r := range lines {
@@ -283,6 +288,7 @@ func TestGuardLogInputs(t *testing.T) {
 		"SendMessage recipient t-other-RUN",
 		"SendMessage recipient ",
 		"Bash destructive A=*** B=*** rm -rf /x 1C=***",
+		"Bash " + ruleTaskRead + " " + show[:min(len(show), refusalInput)],
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("log = %q, want %q", got, want)

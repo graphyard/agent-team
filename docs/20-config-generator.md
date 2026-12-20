@@ -1681,6 +1681,30 @@ The reason of a refusal starts with the name of its rule, for example
 | `sed` | `sed` with `-i` or `--in-place` |
 | `no-input` | `cat` with no file, no `<` and no pipe into it: it waits for input that never comes |
 | `protected` | an edit of a protected file (below) by a file tool, a redirection or `tee` |
+| `task-read` | for each member: `cat`, or `sed -n` with a script that only prints lines, on a file of the work folder (below) |
+
+**Task files.** The review of the `auto` mode can refuse a Bash call that
+shows a task file, and give no reason. The member then does not know what to
+change. Two forms were seen refused, so the rule `task-read` refuses only
+these: `cat <file>` and a printing `sed` (`-n`, and a script made only of
+print commands such as `1,40p`, `/a/,/b/p` or `5p;9p`, in `-e` or as the first
+word). The reason is `task-read: Read task files with the Read tool, one file
+per call.` A file is a task file when it is a file of the work folder, also in
+the archive of earlier tasks, except a file below `<task>/worktrees/` or
+`<task>/probes-<member>/` (a probe folder of any member). A file operand, a
+file after `<` and a glob that names a task file count. The guard follows a
+link to the file. The rule holds for each member, also one with no git class,
+and for `Bash` and `Monitor`.
+
+The rule refuses no command in a pipe, at no place in it (`cat <file> | head`,
+`git log | sed -n 1,5p`), and no `cat` or `sed` whose output goes into a file or
+into a substitution. `head`, `tail`, `less`, `more`, `awk`, `grep`, `wc`, `jq`
+and a script that reads a file pass, also on a task file: members process the
+task files and the archive with them, and the Read tool cannot do that. The
+rule can grow when the refusals of the `auto` mode are counted (the refusal log
+below counts the refusals of the rule). A path that the guard cannot know
+(`cat "$F"`), a `sed` that changes text, a `sed` with no `-n` and a script that
+the guard cannot read as print only pass.
 
 **Git class.** The persona key `guard.git` gives a member its class,
 `worktree` or `coordinator`. Another value is an error of the build. The core
@@ -1872,6 +1896,11 @@ shows whether the deny rule leaves the instructions or the skill of the
 - A program that an interpreter runs, such as `python3 -c`, `perl -e` or
   `awk`, a target of `make` and a script of `npm`, and what a program runs by
   itself, such as a git hook or `core.fsmonitor`.
+- For the rule `task-read`: a path from a variable, a substitution or a brace
+  expansion (a glob is expanded, which is a ruling of the guard), `$(<file)`,
+  and a `cat` that `find -exec` runs. Another command that shows a task file,
+  such as `head`, `tail`, `awk` or `grep`, passes by decision (see **Task
+  files**).
 - An alias of git, and an alias or a function that the shell of the member gets
   from the profile of the user.
 - An option or a setting of git that does the work of a refused command, such
