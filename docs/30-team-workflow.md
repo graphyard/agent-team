@@ -658,9 +658,8 @@ these:
 9. Design quality: the searches for existing code that the developer ran, and the
    code that it reused or removed.
 10. Red run: for each change, the evidence that the red run rule
-    ([section 6](#6-fragments)) asks for: each quoted run, or the line with its
-    reason. This check holds no rule of its own, so that the rule
-    has one home.
+    ([section 6](#6-fragments)) asks for: each quoted run and each line with a
+    reason. This check holds no rule of its own, so that the rule has one home.
 
 The core reviewers rank a broken red run rule by the rubric
 ([section 7](#7-personas), `fragments/review-rubric.md`). The mechanical parts of
@@ -797,20 +796,25 @@ golden files. The tests of a change of behavior or of a refactoring are part
 of that change.
 
 - A change of docs only, also of the rules files of a repository: no red run.
-  A prompt or a template that the repository builds or ships is not docs. The
-  report lists it with its reason, for example `docs only`.
-- A typo, a rewording with the same meaning, or a comment: no red run. The
-  report lists it with its reason, for example `same-meaning reword`.
-- A file that a tool makes, such as generated code or a golden file: no run of
-  its own. The report lists it with its reason, for example `generated`. A
-  golden file that is written again after the code is not the failing test of
-  the change.
+  A prompt or a template that the repository builds or ships is not docs, nor
+  is another file that its program reads. The report lists it with its reason,
+  for example `docs only`.
+- A typo, a rewording with the same meaning, or a comment, when it renames
+  nothing and changes nothing of what the code or a member does, or of what a
+  check accepts: no red run. The report lists it with its reason, for example
+  `same-meaning reword`.
+- A file that a tool makes from another part of the change, such as generated
+  code or a golden file: no run of its own. The report lists it with its
+  reason, for example `generated`. A golden file that is written again after
+  the code is not the failing test of the change. A lock file that takes a new
+  version is not this case.
 - A change of tests only, also of their helpers: the report quotes a run of
   each case that is new or checks something new, against code that the case
   must reject (a mutant).
-  With no such case, it gives the reason, for example `tests tidied`. A test
-  that checks the repository itself, such as its docs or its file names, is
-  not this case when what it accepts changes.
+  With no such case, it gives the reason, for example `tests tidied`. It also
+  gives the reason for each case that the change removes, turns off or makes
+  accept more. A test that checks the repository itself, such as its docs or
+  its file names, is not this case when what it accepts changes.
 - A new version of a dependency or a tool to fix a fault that a check shows:
   the report quotes that check, for example a vulnerability scan, before and
   after the change.
@@ -818,9 +822,11 @@ of that change.
   run that shows the old and the new behavior, or says why no run is possible,
   and the lead approves it.
 - A refactoring (the code changes, its behavior does not), also the removal of
-  code that nothing uses and each other new version that changes no behavior:
-  a test covers it, and the report quotes its passing run before and after the
-  change. When no test covers it, add one before the change and see it pass.
+  code that nothing uses and each other new version that changes no behavior
+  and is not to fix a fault: a test covers it, and the report quotes its
+  passing run before and after the change. When no test covers it, add one
+  before the change and see it pass. For code that nothing uses, that test
+  covers the code around it: add no test for the removed code.
 - Each other change, so each change of what the code or a member does, or of
   what a check accepts, also in a prompt or a template: the test comes first,
   and no code of the change is written before its failing test. Change a test
@@ -1224,8 +1230,8 @@ user says so.
   asks for and gives no reason that the case allows in its place, when code of
   a change of behavior was written before its failing test, or when no test can
   run it and the lead did not approve it. A commit with the test and without
-  the code, at which the test fails, shows the failing run too. A change whose
-  case asks for a reason line and no run, and has none, is P2. A finding
+  the code, at which the test fails, shows the failing run too. A change that
+  lacks a reason line that its case asks for is P2. A finding
   needs a requirement or fact, evidence and a fix. It also ranks the
   violations of the design quality standard, so the ranking has one home.
 - The design quality standard is the fragment `fragments/design-quality.md`.
