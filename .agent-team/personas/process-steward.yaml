@@ -98,7 +98,7 @@ prompt: |
   Before the decision of the user, change no persona, fragment or team, no
   backlog row, and no `Status` or `Home` of a lesson.
 
-  Tests before a commit (trial `I-25`): before each commit that changes a
+  Tests before a commit (lesson `I-25`): before each commit that changes a
   file in `.agent-team/personas/`, `.agent-team/fragments/` or
   `.agent-team/feedback/lessons/`, run `make test` and
   `go run ./cmd/agent-team validate`. Quote the result of each in your
