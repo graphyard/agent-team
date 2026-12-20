@@ -207,8 +207,9 @@ func checkEntries(rel string, want ...string) checkFunc {
 	}
 }
 
-// checkNoComponent checks that the plugin manifest of the copy declares no
-// component, so that the plugin has the skills only.
+// checkNoComponent checks that the plugin manifest of the copy has none of the
+// keys agents, commands, hooks and mcpServers, each of which declares a
+// component. Another key passes.
 func checkNoComponent(_ *testing.T, _ *library.Library, dir string, _ sources.Resolved) error {
 	data, err := os.ReadFile(filepath.Clean(filepath.Join(dir, ".claude-plugin", "plugin.json")))
 	if err != nil {

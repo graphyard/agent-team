@@ -57,8 +57,8 @@ whose decision text stays as it is.
   plugin that a project loads can then read feature flags.
 - Set no option of `cc-plugin-agents-md`. The debug log of a probe names the
   user settings as one place of the options, and the value `managed-only` drops
-  the `AGENTS.md` and the `CLAUDE.md` of a project (2.1.353, checks L7b and
-  L7f). Whether a member with no pinned value reads its user settings there is
+  the `AGENTS.md` of a project (2.1.353, check L7b) and the `CLAUDE.md` of a
+  project (2.1.353, check L7f). Whether a member with no pinned value reads its user settings there is
   not shown.
 - Add the rows to the table of ADR 0035. An accepted ADR keeps its decision
   text.
@@ -115,8 +115,8 @@ The user ran the checks L1 to L7 of the plan with Claude Code 2.1.353 on
 - L2: the `AGENTS.md` of a project and of its parent folder load. A
   `CLAUDE.md` in the parent folder stops the load of both.
 - L3: the configuration folder that `CLAUDE_CONFIG_DIR` named gave no
-  `AGENTS.md`. `~/.claude` gave none either, also with the project below the
-  home folder. No run had `CLAUDE_CONFIG_DIR` unset.
+  `AGENTS.md`. `~/.claude` gave none either, with the project below the home
+  folder. No run had `CLAUDE_CONFIG_DIR` unset.
 - L4: a project file set the three to `false` and `cc-plugin-verbs` to `true`.
   With the settings of a member, the three loaded and `cc-plugin-verbs` did
   not. With no `enabledPlugins` in the settings, the same file turned off
@@ -128,14 +128,14 @@ The user ran the checks L1 to L7 of the plan with Claude Code 2.1.353 on
 - L6: a folder below the home folder that is not a git repository gave its
   `AGENTS.md`.
 - L7: the option has an effect, by the ID `cc-plugin-agents-md@builtin`, so it
-  stays. `managed-only` in the `--settings` file dropped the `AGENTS.md` and
-  the `CLAUDE.md` of the project. The generated value in `--settings` won over
+  stays. `managed-only` in the `--settings` file dropped the `AGENTS.md` of
+  one project (L7b) and the `CLAUDE.md` of another (L7f). The generated value in `--settings` won over
   `managed-only` in the user settings for an `AGENTS.md`. That it also wins for
   a `CLAUDE.md` is an inference. What a member gets with no pinned value and
   `managed-only` in the user settings is not shown.
 - L7, a side effect: while `managed-only` was in the user settings, a session
   of the user that ran read its instructions again and dropped both `CLAUDE.md`
-  files of the user. So a change of this option in the user settings reaches a
+  files of the user. So a change of this option in the user settings can reach a
   session that runs. Nobody saw what a member that runs does.
 - L8 did not run. No run shows which built-in plugins a member in a team loads
   with these settings.

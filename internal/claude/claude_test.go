@@ -192,7 +192,8 @@ func TestAddDirsKeepOrderAndRepeats(t *testing.T) {
 }
 
 // isolationSettings is the part of each settings.json that turns off auto
-// memory and sets each Claude Code built-in plugin on or off.
+// memory and sets each Claude Code built-in plugin on or off, but the two
+// guards that an organization controls.
 const isolationSettings = `  "autoMemoryEnabled": false,
   "enabledPlugins": {
     "cc-plugin-agents-md@builtin": true,

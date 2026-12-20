@@ -1498,14 +1498,15 @@ no format change. In the first version it is always `local`.
 | broker and capability MCP servers | `claude/mcp.json`, with `--mcp-config` and `--strict-mcp-config` |
 | `add_dirs` | `permissions.additionalDirectories` in `settings.json`, in the order of the persona; no key when the list is empty ([ADR 0016](90-decisions/0016-extra-folders-in-settings.md)) |
 | `budget_usd` | `--max-budget-usd` |
-| isolation | `--setting-sources project,local`, `--settings claude/settings.json` with `autoMemoryEnabled: false`, the built-in plugins of Claude Code set in `enabledPlugins`, and one option of one of them in `pluginConfigs` |
+| isolation | `--setting-sources project,local`, `--settings claude/settings.json` with `autoMemoryEnabled: false`, the built-in plugins of Claude Code, but the two guards of organizations, set in `enabledPlugins`, and one option of one of them in `pluginConfigs` |
 | instance name | `--name <team>-<member>-<run>`, the session name of the member ([Messages between members](35-member-messages.md#5-names)) |
 | team `messages` ([Messages between members](35-member-messages.md#7-generated-output)) | for each member with recipients: `claude/hooks/send-message.py`, `crossSessionInbound: "accept"` and a `SendMessage` hook in `settings.json`, and a deny list without `SendMessage` and with `ListAgents` and the `Edit` rules of the session folder and the settings files; for each member without recipients: `SendMessage` and `ListAgents` in the deny list. The rules are in the linked section |
 
 **Behaviors always set explicitly** (never inherited) *(builder-check call)*:
 model and effort, permission mode, allowed and denied tools, MCP servers
 (`--strict-mcp-config`), setting sources, plugin folders, system prompt,
-built-in plugins, auto memory, and `DISABLE_AUTOUPDATER=1` and
+built-in plugins (but not the two guards that an organization controls),
+auto memory, and `DISABLE_AUTOUPDATER=1` and
 `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in the launch environment. An extra
 folder of `add_dirs` gives file access only: Claude Code 2.1.346 loads
 no `CLAUDE.md`, settings, skills, commands or agents from a folder in
@@ -1562,8 +1563,8 @@ sets the option `instructionFiles` of `cc-plugin-agents-md` to
 `claude-md-or-agents-md`, its default, in `pluginConfigs`, so that the user
 settings of a person do not change it for a member. The option governs the
 `CLAUDE.md` of a project too, which is a reason for the pinned value: with
-`managed-only` in the `--settings` file, a run of 2.1.353 got neither the
-`AGENTS.md` nor the `CLAUDE.md` of its project (checks L7b and L7f). With
+`managed-only` in the `--settings` file, runs of 2.1.353 got no `AGENTS.md`
+of their project (check L7b) and no `CLAUDE.md` of it (check L7f). With
 2.1.353, the pinned value won over `managed-only` in the user settings for an
 `AGENTS.md` (check L7d). That it also wins for a `CLAUDE.md` is an inference
 from checks L7d and L7f of 2.1.353.

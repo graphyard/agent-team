@@ -208,8 +208,9 @@ func Map(m *resolve.Member, p Paths) (*Output, error) {
 }
 
 // settingsJSON returns the content of claude/settings.json: auto memory
-// off, each built-in plugin on or off, the option of one of them, and the
-// permissions allow, mode and deny.
+// off, each built-in plugin on or off but the two guards that an organization
+// controls, the option of one of them, and the permissions allow, mode and
+// deny.
 // The add_dirs folders go to permissions.additionalDirectories, in their
 // order, when there is at least one: Claude Code then gives the member
 // these folders without the trust prompt that --add-dir asks at each
