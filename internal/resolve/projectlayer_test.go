@@ -175,7 +175,7 @@ func projectMarks() map[string][]string {
 			"- a backport: add a row to `docs/80-development/40-backlog.md` and set the lesson to " +
 				"`core candidate`; - another change that waits for a task: add a row there, " +
 				"or use one that exists, and set the lesson to `planned`;",
-			"8. Tell the lead that the branch is ready for its check.",
+			"8. Tell the lead, in the message with the path of your report, that the branch is ready for its check.",
 			// The text after the steps.
 			"no `Status` or `Home` of a lesson, except for a retired lesson whose mistake comes back",
 			"often a project file cannot fix it. The lesson is `planned`.",
