@@ -134,7 +134,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	}
 
 	developerMarks := []string{
-		"10. **Red run.**", "- Check 5, docs agree. Trial `I-98`:", "- Check 6, same kind. Trial `I-100`:",
+		"10. **Red run.**", "- Check 5, docs agree. Lesson `I-98`:", "- Check 6, same kind. Trial `I-100`:",
 		"`sh scripts/same-kind.sh '<pattern>'`", "`sh scripts/check-messages.sh <remote>/<default branch>`",
 	}
 	marks := map[string][]string{

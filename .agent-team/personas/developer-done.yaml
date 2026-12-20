@@ -10,7 +10,7 @@ prompt: |
   Project parts of the definition of done. They add to the checks above, with
   the same numbers.
 
-  - Check 5, docs agree. Trial `I-98`: after a change under `library/`, run
+  - Check 5, docs agree. Lesson `I-98`: after a change under `library/`, run
     `agent-team lock`, commit `.agent-team/agent-team.lock` with the change,
     and quote the output of `agent-team validate`.
   - Check 6, same kind. Trial `I-100`: run the search with
