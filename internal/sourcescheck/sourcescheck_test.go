@@ -6,10 +6,10 @@
 // Package sourcescheck_test checks the real sources of the core library. It
 // fetches and prepares each source at its tested version and at the newest
 // version of its track, and runs the tools: the TokenEconomizer SessionStart
-// hook, the te toolprune refusal, the file modes of the plugins, and
-// codegraph --version. A failure at the tested version fails the test. A
-// failure at the newest version is a warning line in the log: an update
-// would fail. The tests need the network, git and python3.
+// hook, the te toolprune refusal, the file modes of the plugins, the content
+// of the copy of superpowers, and codegraph --version. A failure at the tested
+// version fails the test. A failure at the newest version is a warning line in
+// the log: an update would fail. The tests need the network, git and python3.
 package sourcescheck_test
 
 import (
@@ -44,6 +44,7 @@ const (
 	plainEnglish    = "plain-english"
 	tokenEconomizer = "tokeneconomizer"
 	codegraph       = "codegraph"
+	superpowers     = "superpowers"
 	execMode        = 0o755
 	plainMode       = 0o644
 )
@@ -74,6 +75,12 @@ var checks = map[string][]checkFunc{ //nolint:gochecknoglobals // a fixed table 
 		checkToolpruneOff("restore", []string{"toolprune", "apply", "Read"}),
 	},
 	codegraph: {checkCodegraphVersion},
+	superpowers: {
+		checkEntries(".", ".claude-plugin", "LICENSE", "marketplace.json", "plugin.json", "skills"),
+		checkEntries("skills", "systematic-debugging", "test-driven-development", "verification-before-completion"),
+		checkNoComponent,
+		checkModes(map[string]fs.FileMode{"skills/systematic-debugging/find-polluter.sh": execMode}),
+	},
 }
 
 // pickFunc chooses the version of a source.
@@ -94,7 +101,7 @@ func TestSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	names := slices.Sorted(maps.Keys(lib.Sources))
-	want := []string{codegraph, plainEnglish, tokenEconomizer}
+	want := []string{codegraph, plainEnglish, superpowers, tokenEconomizer}
 	if !slices.Equal(names, want) {
 		t.Fatalf("core sources %v, want checks for exactly %v", names, want)
 	}
@@ -179,6 +186,46 @@ func checkModes(want map[string]fs.FileMode) checkFunc {
 		}
 		return errors.Join(errs...)
 	}
+}
+
+// checkEntries returns a check that the folder rel of the copy holds exactly
+// the entries of want, which is sorted.
+func checkEntries(rel string, want ...string) checkFunc {
+	return func(_ *testing.T, _ *library.Library, dir string, _ sources.Resolved) error {
+		entries, err := os.ReadDir(filepath.Join(dir, rel))
+		if err != nil {
+			return err //nolint:wrapcheck // the error names the folder
+		}
+		got := make([]string, 0, len(entries))
+		for _, e := range entries {
+			got = append(got, e.Name())
+		}
+		if !slices.Equal(got, want) {
+			return fmt.Errorf("%w: folder %s holds %q, want %q", errCheck, rel, got, want)
+		}
+		return nil
+	}
+}
+
+// checkNoComponent checks that the plugin manifest of the copy declares no
+// component, so that the plugin has the skills only.
+func checkNoComponent(_ *testing.T, _ *library.Library, dir string, _ sources.Resolved) error {
+	data, err := os.ReadFile(filepath.Clean(filepath.Join(dir, ".claude-plugin", "plugin.json")))
+	if err != nil {
+		return err //nolint:wrapcheck // the error names the file
+	}
+	var manifest map[string]json.RawMessage
+	err = json.Unmarshal(data, &manifest)
+	if err != nil {
+		return fmt.Errorf("plugin manifest: %w", err)
+	}
+	var errs []error
+	for _, key := range []string{"agents", "commands", "hooks", "mcpServers"} {
+		if _, ok := manifest[key]; ok {
+			errs = append(errs, fmt.Errorf("%w: the plugin manifest declares %s", errCheck, key))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // checkToolpruneCommandsLeftOut checks that no slash command of the copy
