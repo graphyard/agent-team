@@ -1041,9 +1041,12 @@ func TestCLILockSchema1AddsSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	l, err := project.ReadLock(p)
-	// The three sources of the fixture core, then tool and te.
-	if err != nil || len(l.Sources) != 5 {
+	// The four sources of the fixture core, then tool and te.
+	if err != nil || len(l.Sources) != 6 {
 		t.Fatalf("lock: %+v, %v", l, err)
+	}
+	if _, ok := l.Source("superpowers"); !ok {
+		t.Errorf("the lock has no source superpowers: %+v", l.Sources)
 	}
 }
 

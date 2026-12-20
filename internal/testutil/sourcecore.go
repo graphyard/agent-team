@@ -187,7 +187,10 @@ func CheckNoSources(tb testing.TB, cache string) {
 //     so that a lock prints no warning;
 //   - codegraph: a release source at v1.0.0 whose archive holds
 //     codegraph/bin/codegraph, with strip 1, for each platform of
-//     [SourcePlatforms].
+//     [SourcePlatforms];
+//   - superpowers: a git source at tag v1.0.0 with the recipe of the real one:
+//     the plugin manifest, LICENSE and three skills. The repository also holds
+//     a fourth skill, hooks/ and commands/, which the copy leaves out.
 //
 // The personas, teams, fragments and capabilities are those of the embedded
 // core. The URLs change from run to run, so the content hash of the core
@@ -224,6 +227,17 @@ func FixtureCore(tb testing.TB) fstest.MapFS {
 		"LICENSE":                            "MIT\n",
 	}, fixtureTag)
 
+	spURL := GitSource(tb, map[string]string{
+		".claude-plugin/plugin.json":                     "{\"name\": \"superpowers\"}\n",
+		"skills/systematic-debugging/SKILL.md":           "debug\n",
+		"skills/test-driven-development/SKILL.md":        "test first\n",
+		"skills/verification-before-completion/SKILL.md": "verify\n",
+		"skills/writing-plans/SKILL.md":                  "plan\n",
+		"hooks/hooks.json":                               "{}\n",
+		"commands/brainstorm.md":                         "ask\n",
+		"LICENSE":                                        "MIT\n",
+	}, fixtureTag)
+
 	archive := TarGz(tb, map[string]string{"codegraph/bin/codegraph": "#!/bin/sh\necho 1.0.0\n"})
 	assets := map[string][]byte{}
 
@@ -240,6 +254,9 @@ func FixtureCore(tb testing.TB) fstest.MapFS {
 	editSources(tb, core, "plain-english:\n  git: "+peURL+"\n  tested: v1.0.0\n  exclude: [.github/]\n"+
 		"tokeneconomizer:\n  git: "+teURL+"\n  tested: v1.0.0\n"+
 		"  path: plugin\n  add: [LICENSE]\n  exclude: [slash-commands/toolprune.md]\n"+
+		"superpowers:\n  git: "+spURL+"\n  tested: v1.0.0\n  path: .claude-plugin\n"+
+		"  add: [.claude-plugin/plugin.json, LICENSE, skills/systematic-debugging,"+
+		" skills/test-driven-development, skills/verification-before-completion]\n"+
 		"codegraph:\n  release: "+srv+"\n  tested: v1.0.0\n  checksums: SHA256SUMS\n  strip: 1\n"+
 		"  assets:\n"+decl.String(), func(sources, entries *yaml.Node) {
 		sources.Content = entries.Content

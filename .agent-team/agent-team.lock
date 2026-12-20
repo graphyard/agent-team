@@ -1,7 +1,7 @@
 schema: 2
 core:
     version: 0.1.0
-    content_hash: sha256:b714829cc64a10db904d6bfce3e05074d15a53bf633c726c174ef0cc26c99933
+    content_hash: sha256:10cfef1f9f5dc1868708cbb7ecd7d517840ebe40c7743b6185793b5b3dcfe1a3
 libraries: []
 sources:
     - name: codegraph
@@ -18,6 +18,11 @@ sources:
       version: v0.6.1
       commit: 1e1501e0e4da21d63b6611e2f258cf28c356a86c
       recipe: ca2dcfc4ad7ab69d13845dcd6ddab32d96c023e43ff1ffe890a5d5ea4bb29fa2
+    - name: superpowers
+      git: https://github.com/obra/superpowers.git
+      version: v7.1.0
+      commit: 522986dabe61efd8bee711a6ffe30df679cf6195
+      recipe: bb0360f1bfda6aa9e0a8282da4db95b4247cd3462a97f6be52b9ccf6bad5bf46
     - name: tokeneconomizer
       git: https://github.com/microsoft/TokenEconomizer.git
       track: branch

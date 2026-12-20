@@ -244,7 +244,7 @@ func newFixture(t *testing.T, files map[string]string) fixture {
 func testSources() map[string]string {
 	return map[string]string{ //nolint:gosec // G101: source names and paths, not credentials
 		"plain-english": "/cache/sources/plain-english", "tokeneconomizer": "/cache/sources/tokeneconomizer",
-		"codegraph": "/cache/releases/codegraph",
+		"codegraph": "/cache/releases/codegraph", "superpowers": "/cache/sources/superpowers",
 	}
 }
 
