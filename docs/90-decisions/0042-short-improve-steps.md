@@ -28,7 +28,11 @@ home of the rules, with their details.
 - **A status `planned`.** It is for an approved change that waits for a task or a
   backlog row, which `Home` names. `core candidate` is only for a rule that ran
   in this repository and that the owner approved to move to the core. The report
-  of the steward shows what waits for each task.
+  of the steward shows what waits for each task. When the row or the task closes,
+  the next improve step sets the new status, so a task needs no extra round for
+  it.
+- **A short check of the trials.** The report quotes the archive only for a trial
+  that a task used. The trials that a task did not use are one line.
 - **A count of notes.** `Tally` gets a last part, `notes <n>`. The ranking uses
   it. `runs`, `helped` and `broken` show only whether the rule helped.
 - **Merges.** The lesson that stays takes over the tally of the merged lesson. A
