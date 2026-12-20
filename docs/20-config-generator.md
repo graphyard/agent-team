@@ -1376,10 +1376,10 @@ Rules:
   `*TaskTemplateFieldsError`, so the failure is in `validate`, `build` and `task
   check`, which all load the templates in effect. A name that no library has is
   not an error of the build, because a prompt names a template by a path and not
-  by a variable. A test checks that each template that a core prompt or fragment
-  names by `{{team.task_templates_dir}}` is in the core library. `agent-team task
-  check` fails for a brief that names a template that no library has
-  ([section 10.1](#101-agent-team-task-check)).
+  by a variable. A test checks that each template that a core prompt, fragment
+  or protocol names by `{{team.task_templates_dir}}` is in the core library.
+  `agent-team task check` fails for a brief that names a template that no
+  library has ([section 10.1](#101-agent-team-task-check)).
 - The `tools.allow` and `tools.deny` lists of the capabilities merge into
   the lists of the persona: the union, sorted, without repeats.
 - Several project patches to the same persona or team apply in file-name
@@ -1777,14 +1777,15 @@ its own `go test` run after the other tests. Tests that run at the same time
   of a project replaces a core template by name, keeps its fields or fails with
   `ErrTaskTemplateFields`, and a bad file name fails with `ErrTaskTemplateName`. The
   fixed values of `VERDICT` in the code equal the values in the placeholder of
-  each core template. Each template that a core prompt or fragment names by
-  `{{team.task_templates_dir}}` is in the core. The tests count the templates and
-  the names that they compared. `task check` has a fixture task folder for
-  each problem kind of section 10.1, a fixture that passes, and a fixture of
-  older task files, with no `TEMPLATE` field, that passes with notes (T-24), one
-  of the same files with a gap in the round numbers that fails (T-34), and one
-  folder with an older first brief and a later round that has a `TEMPLATE` field.
-  Each fixture test counts the problems and the notes that it expects.
+  each core template. Each template that a core prompt, fragment or protocol
+  names by `{{team.task_templates_dir}}` is in the core. The tests count the
+  templates and the names that they compared. `task check` has a fixture task
+  folder for each problem kind of section 10.1, a fixture that passes, and a
+  fixture of older task files, with no `TEMPLATE` field, that passes with notes
+  (T-24), one of the same files with a gap in the round numbers that fails
+  (T-34), and one folder with an older first brief and a later round that has a
+  `TEMPLATE` field. Each fixture test counts the problems and the notes that it
+  expects.
 - Review rule tests: the prompt of each core member has the text of each
   review rule from its one home, once, and no other member has it. The
   prompt of the adversarial reviewer has the steps, the attack checklist,
