@@ -144,12 +144,19 @@ func projectMarks() map[string][]string {
 			"23. Dependents of a brief", "`agent-team explain --member <member>`",
 			"passes the \"General core\" check",
 			personalSettings,
+			// Items b and f of rule 13.
+			"b. Each change matches an item that the user approved, or is a record of the steward " +
+				"that section 9 of `docs/80-development/50-process-feedback.md` lists.",
+			"f. For a branch of the steward, item 6 of section 9 of " +
+				"`docs/80-development/50-process-feedback.md` holds.",
 			// Rules 14, 16, 17 and 24.
 			"At the end of a run, give the text of the new hand-off to the writer of the branch, " +
 				"who commits it one time",
 			"Log each question that you bring to the user on a line of its own, with its time and the stage",
 			"these kinds, of their measures and of the exceptions.",
-			"After each landing, write in `log.md` how many tasks landed since the last step. " +
+			"Section 6.1 of `docs/80-development/50-process-feedback.md` says when a step is due " +
+				"and how you start it. " +
+				"After each landing, write in `log.md` how many tasks landed since the last step. " +
 				"When the steward asks for the correct tag of a process note, ask the member that wrote the note. " +
 				"After a step that changes a prompt, ask the user to restart the team between two tasks.",
 		},
@@ -157,11 +164,15 @@ func projectMarks() map[string][]string {
 			// The text before the steps.
 			"In a short improve step after every two or three landed tasks, you collect the feedback",
 			"names the tasks of the step, in the order of their landings",
-			"is the one home of the format, the status values and each counting rule: " +
-				"notes, tally, merges and expiry. Read it before you count.",
+			"unless your brief names the file (section 6.2 of " +
+				"`docs/80-development/50-process-feedback.md`).",
+			"Section 8 of `docs/80-development/50-process-feedback.md` is the one home of the format, " +
+				"the status values and each counting rule: notes, tally, merges and expiry. " +
+				"Read it before you count.",
 			// Steps 1, 2, 3, 4, 6, 7 and 8.
 			"Then read `log.md` for slips and lesson IDs that no process note names.",
-			"If a lesson covers a note with the tag `new`, ask the lead for the correct tags, " +
+			"Count each note and each slip as section 8 says. " +
+				"If a lesson covers a note with the tag `new`, ask the lead for the correct tags, " +
 				"in one message for all such notes. This step is your brief to send it.",
 			"Put a single note in the list of your report, which takes over the list of the last report. " +
 				"For a second note of the same mistake, make a new lesson file with the status `proposed`.",
@@ -169,15 +180,17 @@ func projectMarks() map[string][]string {
 				"that expire, and for the `planned` lessons whose row or task closed.",
 			"write a recommendation in its `Measure` line: " +
 				"backport, adopt for the project only, continue the trial, or retire.",
-			"One part is the table of what waits for each task or backlog row. Another part is the batch " +
+			"with the parts that section 6.2 names. " +
+				"One part is the table of what waits for each task or backlog row. Another part is the batch " +
 				"for the user, as section 8.3 says: at most 5 new changes, grouped by theme, " +
 				"in dialogs of at most 4 questions.",
 			"- a backport: add a row to `docs/80-development/40-backlog.md` and set the lesson to " +
 				"`core candidate`; - another change that waits for a task: add a row there, " +
 				"or use one that exists, and set the lesson to `planned`;",
-			"8. Tell the lead, in the message with the path of your report, that the branch is ready for its check.",
+			"8. Tell the lead, in the message with the path of your report, that the branch is ready for its check. " +
+				"Section 9 of `docs/80-development/50-process-feedback.md` says which check it gets.",
 			// The text after the steps.
-			"no `Status` or `Home` of a lesson, except for a retired lesson whose mistake comes back",
+			"no `Status` or `Home` of a lesson, except for a retired lesson whose mistake comes back (section 8).",
 			"often a project file cannot fix it. The lesson is `planned`.",
 		},
 	}
@@ -202,7 +215,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 37)
+	comparedMarks := testutil.CountCases(t, 40)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {
