@@ -5,9 +5,11 @@ package sources_test
 
 import (
 	"errors"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -22,6 +24,7 @@ const (
 	filePerm  = 0o644
 	execPerm  = 0o755
 	modBody   = "x = 1\n"
+	licBody   = "license\n"
 	srcPrefix = "x: "
 	patchBody = "diff --git a/fix.txt b/fix.txt\n--- a/fix.txt\n+++ b/fix.txt\n@@ -1 +1 @@\n-old\n+new\n"
 )
@@ -40,7 +43,7 @@ func pluginRepo(t *testing.T, extra map[string]string) string {
 		"plugin/fix.txt":     "old\n",
 		"pkg/mod.py":         modBody,
 		"pkg/sub/deep.txt":   "deep\n",
-		licFile:              "license\n",
+		licFile:              licBody,
 		"plugin/lib/sibling": "-> te/mod.py",
 	}
 	maps.Copy(files, extra)
@@ -114,7 +117,7 @@ func TestPrepare(t *testing.T) {
 		{"root folder", ".", "", os.ModeDir | execPerm},
 		{"path content", "a.txt", "a\n", filePerm},
 		{"script", "run.sh", "#!/bin/sh\necho hi\n", execPerm},
-		{"add", licFile, "license\n", filePerm},
+		{"add", licFile, licBody, filePerm},
 		{"linked folder", "lib/te/mod.py", modBody, filePerm},
 		{"linked subfolder", "lib/te/sub/deep.txt", "deep\n", filePerm},
 		{"linked file", "lib/sibling", modBody, filePerm},
@@ -173,6 +176,90 @@ func checkPath(t *testing.T, dir string, w pathWant) {
 	if err != nil || string(data) != w.body {
 		t.Errorf("content %q (%v), want %q", data, err, w.body)
 	}
+}
+
+// TestPrepareAddFolders prepares a source whose path is the folder of the
+// plugin manifest and whose add takes the manifest, the license and three
+// folders, and no other folder of the repository.
+func TestPrepareAddFolders(t *testing.T) {
+	t.Parallel()
+
+	const (
+		manifest = ".claude-plugin/plugin.json"
+		market   = ".claude-plugin/marketplace.json"
+		script   = "skills/two/find.sh"
+	)
+
+	url := testutil.GitSource(t, map[string]string{
+		manifest:                 "{}\n",
+		market:                   "[]\n",
+		licFile:                  licBody,
+		"skills/one/SKILL.md":    "one\n",
+		"skills/two/SKILL.md":    "two\n",
+		script:                   "#!/bin/sh\necho find\n",
+		"skills/three/SKILL.md":  "three\n",
+		"skills/four/SKILL.md":   "four\n",
+		"hooks/hooks.json":       "{}\n",
+		"commands/brainstorm.md": "ask\n",
+	}, v100)
+	s := sources.Spec{
+		Name: srcName, Kind: sources.KindGit, URL: url, Track: sources.TrackReleases, Tested: v100,
+		Path: ".claude-plugin",
+		Add:  []string{manifest, licFile, "skills/one", "skills/two", "skills/three"},
+	}
+
+	t.Run("copy", func(t *testing.T) {
+		t.Parallel()
+
+		dir, err := newFetcher(t).Ensure(t.Context(), s, lockedAt(t, url), t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var got []string
+
+		err = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+
+			got = append(got, filepath.ToSlash(strings.TrimPrefix(p, dir+string(filepath.Separator))))
+
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		// The two files of the folder path are at the root of the copy, and add
+		// puts the manifest at its own place too.
+		want := []string{
+			manifest, licFile, "marketplace.json", "plugin.json", "skills/one/SKILL.md",
+			"skills/three/SKILL.md", "skills/two/SKILL.md", script,
+		}
+
+		if !slices.Equal(got, want) {
+			t.Errorf("files\n got %q\nwant %q", got, want)
+		}
+
+		checkPath(t, dir, pathWant{"script", script, "#!/bin/sh\necho find\n", execPerm})
+	})
+
+	t.Run("add matches nothing", func(t *testing.T) {
+		t.Parallel()
+
+		gone := s
+		gone.Add = []string{manifest, "skills/renamed"}
+
+		dir, err := newFetcher(t).Ensure(t.Context(), gone, lockedAt(t, url), t.TempDir())
+		if dir != "" || !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("got %q, %v", dir, err)
+		}
+
+		if msg := err.Error(); !strings.HasPrefix(msg, srcName+": ") || !strings.Contains(msg, "skills/renamed") {
+			t.Errorf("message %q does not name the source and the entry", msg)
+		}
+	})
 }
 
 func TestPrepareFailures(t *testing.T) {

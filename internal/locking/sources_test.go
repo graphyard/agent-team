@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
@@ -601,6 +602,30 @@ func TestUpdatePatchFails(t *testing.T) {
 	want := "tool: patch patches/tool.patch does not apply to v2.0.0; pin the source in project.yaml to keep v1.0.0"
 	if err.Error() != want {
 		t.Errorf("message %q, want %q", err, want)
+	}
+}
+
+// TestUpdateAddEntryGone moves a source to a version that lacks an entry of
+// add. update fails, so that the caller keeps the lock file.
+func TestUpdateAddEntryGone(t *testing.T) {
+	t.Parallel()
+	f := newSources(t)
+	gitURL := testutil.GitSource(t, map[string]string{
+		"plugin/a.txt": "a\n", "skills/one/SKILL.md": "one\n",
+	}, v100)
+	f.core[libFile] = &fstest.MapFile{Data: []byte("name: core\nschema: 2\nsources:\n" +
+		"  tool:\n    git: " + gitURL + "\n    tested: " + v100 + "\n    path: plugin\n    add: [skills/one]\n")}
+	old := f.lock(t, pins(), nil).Lock
+	gitIn(t, gitURL, "rm", "-q", "-r", "skills/one")
+	gitIn(t, gitURL, "commit", "-q", "-m", "remove the skill")
+	gitIn(t, gitURL, "tag", "v2.0.0")
+
+	res, err := locking.Update(t.Context(), pins(), old, f.o, []string{srcTool})
+	if res != nil || !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("got %v, %v", res, err)
+	}
+	if msg := err.Error(); !strings.HasPrefix(msg, srcTool+": ") || !strings.Contains(msg, "skills/one") {
+		t.Errorf("message %q does not name the source and the entry", msg)
 	}
 }
 

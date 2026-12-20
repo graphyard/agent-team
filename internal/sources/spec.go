@@ -69,8 +69,8 @@ type Spec struct {
 	// Path is the folder of the repository that is the tool; empty for the
 	// root. Git sources only.
 	Path string
-	// Add lists files of the repository root that the prepared copy also
-	// gets. Git sources only.
+	// Add lists files and folders of the repository root that the prepared
+	// copy also gets. Git sources only.
 	Add []string
 	// Exclude lists paths relative to Path that the prepared copy leaves
 	// out. Git sources only.

@@ -17,6 +17,22 @@ sources:
     add: [LICENSE]
     exclude: [slash-commands/toolprune.md, slash-commands/untool.md]
     patches: [patches/tokeneconomizer/toolprune-off.patch]
+  superpowers:
+    git: https://github.com/obra/superpowers.git
+    track: releases
+    min: v7.1.0
+    tested: v7.1.0
+    # path is the folder of the plugin manifest, so that the copy gets no other
+    # folder of the repository. add takes the manifest at its own place, the
+    # license and the three skill folders. A second copy of the manifest files
+    # of the folder stays at the root of the copy.
+    path: .claude-plugin
+    add:
+      - .claude-plugin/plugin.json
+      - LICENSE
+      - skills/systematic-debugging
+      - skills/test-driven-development
+      - skills/verification-before-completion
   codegraph:
     release: https://github.com/colbymchenry/codegraph
     track: releases

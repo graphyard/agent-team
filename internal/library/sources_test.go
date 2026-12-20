@@ -152,6 +152,7 @@ const (
 	srcPlainEnglish = "plain-english"
 	srcTE           = "tokeneconomizer"
 	srcCodegraph    = "codegraph"
+	srcSuperpowers  = "superpowers"
 )
 
 // TestCoreSources checks the sources that the embedded core declares, and
@@ -185,6 +186,15 @@ func TestCoreSources(t *testing.T) {
 				"darwin/arm64": "codegraph-darwin-arm64.tar.gz",
 			},
 			Checksums: "SHA256SUMS", Strip: 1,
+		},
+		srcSuperpowers: {
+			Name: srcSuperpowers, Kind: sources.KindGit, Track: sources.TrackReleases,
+			URL: "https://github.com/obra/superpowers.git",
+			Min: "v7.1.0", Tested: "v7.1.0", Path: ".claude-plugin",
+			Add: []string{
+				".claude-plugin/plugin.json", "LICENSE", "skills/systematic-debugging",
+				"skills/test-driven-development", "skills/verification-before-completion",
+			},
 		},
 	}
 	if !reflect.DeepEqual(l.Sources, want) {
