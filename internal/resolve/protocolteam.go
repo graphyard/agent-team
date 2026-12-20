@@ -149,8 +149,9 @@ func (*RoleNeedError) Unwrap() error { return ErrRoleNeed }
 
 // checkProtocolNames returns a [*ProtocolNameError] for the first entry of a
 // protocols folder that is not a protocol file, in the lookup order of the
-// libraries. It reads no file. A protocols folder that it cannot list, also
-// one that is a link to nothing, is an error that names the library.
+// libraries. It reads no file. A folder of the path to the protocols folder
+// that it cannot list, also a protocols folder that is a link to nothing, is an
+// error that names the library.
 func (r *resolver) checkProtocolNames() error {
 	for _, name := range lookupOrder(r.env.Project) {
 		lib, err := r.env.Libs.Get(name)
@@ -159,14 +160,14 @@ func (r *resolver) checkProtocolNames() error {
 		}
 		// A link to nothing is not a missing folder: its files would be lost.
 		dir := filepath.Join(lib.Root, protocolFolder)
-		_, err = os.Lstat(dir)
+		err = r.env.Libs.Exact(lib.Root, dir)
 		if err == nil {
 			_, err = os.Stat(dir)
 			if err != nil {
 				return fmt.Errorf("library %s: %w", lib.Name, err)
 			}
 		}
-		_, err = namedFiles(lib, protocolFolder, protocolExt, func(file string) error {
+		_, err = namedFiles(r.env.Libs, lib, protocolFolder, protocolExt, func(file string) error {
 			return &ProtocolNameError{File: file}
 		})
 		if err != nil {
@@ -277,9 +278,17 @@ func (r *resolver) libraryProtocol(lib, name, self string) (*protocolFile, error
 	if err != nil {
 		return nil, nil //nolint:nilerr,nilnil // an environment can have no project library
 	}
-	// Only a missing entry means that the library has no file: IncludeFile
-	// also reports a link to nothing as not found.
-	_, err = os.Lstat(filepath.Join(l.Root, protocolFolder, name+protocolExt))
+	// Only a missing entry means that the library has no file. So Lstat comes
+	// before IncludeFile, which also reports a link to nothing as not found.
+	// Lstat sees such a link as an entry, and in a folder that cannot be
+	// searched it fails with another error than for a missing entry. Exact then
+	// compares the name. A name that the disk finds in a folder that cannot be
+	// listed is an error.
+	file := filepath.Join(l.Root, protocolFolder, name+protocolExt)
+	_, err = os.Lstat(file)
+	if err == nil {
+		err = r.env.Libs.Exact(l.Root, file)
+	}
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil //nolint:nilnil // no file is not an error
 	}

@@ -6,6 +6,7 @@ package library
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -192,7 +193,8 @@ func (l *Library) Recipes() (map[string]string, error) {
 // Set is an ordered collection of libraries with unique names. Set is safe
 // for concurrent reads. The zero value is an empty set.
 type Set struct {
-	libs []*Library
+	libs    []*Library
+	readDir func(dir string) ([]fs.DirEntry, error) // nil means os.ReadDir
 }
 
 // NewSet returns a set of libs in the given order. Two libraries with the
@@ -242,7 +244,10 @@ func (s *Set) Names() []string {
 // File returns the absolute path of r in its library. When the last element
 // of the path has no extension, ext (for example ".yaml") is added. A missing
 // library or file returns an error that matches [ErrNotFound]; the file
-// message is "<ref> not found".
+// message is "<ref> not found". A file is missing when the disk does not find
+// it, and also when [Set.Exact] reports that a name of its path is not there.
+// File returns each other error of Exact, such as a folder that cannot be
+// listed, with the reference.
 func (s *Set) File(r Ref, ext string) (string, *Library, error) {
 	lib, err := s.Get(r.Lib)
 	if err != nil {
@@ -256,8 +261,11 @@ func (s *Set) File(r Ref, ext string) (string, *Library, error) {
 	if !within(lib.Root, abs) {
 		return "", nil, &OutsideError{Spec: r.String(), Library: lib.Name}
 	}
-	_, err = os.Stat(abs)
+	found, err := s.find(lib.Root, abs)
 	if err != nil {
+		return "", nil, fmt.Errorf(errFmt, r, err)
+	}
+	if !found {
 		return "", nil, fmt.Errorf("%s %w", r, ErrNotFound)
 	}
 	if !resolvedWithin(lib.Root, abs) {
@@ -309,9 +317,7 @@ func within(root, p string) bool {
 
 // IncludePath resolves the include path spec of a file in fileDir. It
 // returns the path that [IncludeFile] returns, and it takes the same inputs
-// and returns the same errors: an [*OutsideError] that matches
-// [ErrOutsideLibrary], or an error that matches [ErrNotFound] or
-// [ErrInvalidRef].
+// and returns the same errors.
 func IncludePath(spec, fileDir string, lib *Library, s *Set) (string, error) {
 	abs, _, err := IncludeFile(spec, fileDir, lib, s)
 	return abs, err
@@ -329,14 +335,21 @@ func SplitInclude(spec string) (path, role string, found bool) {
 // IncludeFile resolves the include path spec of a file in fileDir. A spec
 // that starts with "./" or "../" is relative to fileDir. A "lib:path" spec is
 // relative to the root of the named library in s. Any other spec is relative
-// to the root of lib. A nil lib marks a session file: its root is fileDir and
-// nothing is checked against a library root. A file of a library may not
-// resolve outside that library: the error is an [*OutsideError]. The result
-// must exist, or the error matches [ErrNotFound] and names spec.
+// to the root of lib. A nil lib marks a session file: its root is fileDir, and
+// only a "lib:path" spec is checked against a library root. A file of a library
+// may not resolve outside that library: the error is an [*OutsideError]. The
+// result must exist, or the error names spec. It exists only when [Set.Exact]
+// of s finds it. Exact starts at the root of the named library for a "lib:path"
+// spec, and else at the root of lib. For a session file with any other spec
+// there is no lib: Exact starts at fileDir and compares the names of the path
+// from fileDir to the file, also after a "..". When the disk does not find the
+// result, or Exact reports that a name is not there, the error matches
+// [ErrNotFound]. Each other error of Exact, such as a folder that cannot be
+// listed, is returned with spec.
 //
 // The returned library bounds the result: the named library for a qualified
-// spec, otherwise lib. It is nil for a session file that has no library, and
-// on an error.
+// spec, otherwise lib. So it is nil for a session file with a spec that is not
+// qualified, and it is nil on an error.
 func IncludeFile(spec, fileDir string, lib *Library, s *Set) (string, *Library, error) {
 	var abs string
 	target := lib // library whose root bounds the result
@@ -364,8 +377,15 @@ func IncludeFile(spec, fileDir string, lib *Library, s *Set) (string, *Library, 
 	if target != nil && !within(target.Root, abs) {
 		return "", nil, &OutsideError{Spec: spec, Library: target.Name}
 	}
-	_, err := os.Stat(abs)
+	root := fileDir
+	if target != nil {
+		root = target.Root
+	}
+	found, err := s.find(root, abs)
 	if err != nil {
+		return "", nil, fmt.Errorf(errFmt, spec, err)
+	}
+	if !found {
 		return "", nil, fmt.Errorf(errFmt, spec, ErrNotFound)
 	}
 	if target != nil && !resolvedWithin(target.Root, abs) {

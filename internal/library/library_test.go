@@ -114,7 +114,7 @@ func TestIncludePathRules(t *testing.T) {
 	tests := []struct{ name, spec, dir, want string }{
 		{"dot-relative", "./loc.md", filepath.Join(a.Root, "personas"), filepath.Join(a.Root, "personas", "loc.md")},
 		{"dotdot-relative", "../fragments/x.md", pers, filepath.Join(a.Root, "fragments", "x.md")},
-		{"bare", "fragments/x.md", filepath.Join(a.Root, "personas"), filepath.Join(a.Root, "fragments", "x.md")},
+		{"bare", fragmentX, filepath.Join(a.Root, "personas"), filepath.Join(a.Root, "fragments", "x.md")},
 		{"qualified", qualifiedSpec, pers, filepath.Join(b.Root, "fragments", "y.md")},
 	}
 	for _, tc := range tests {
@@ -476,6 +476,18 @@ func TestNilAndZeroValues(t *testing.T) {
 	var oe *library.OutsideError
 	if oe.Error() != library.ErrOutsideLibrary.Error() {
 		t.Errorf("nil OutsideError = %q", oe.Error())
+	}
+	root := mkLib(t, "a", "x.md").Root
+	entries, err := s.ReadDir(root, root)
+	if err != nil || len(entries) != 2 {
+		t.Errorf("ReadDir of a nil set = %v, %v; want the 2 files", entries, err)
+	}
+	err = s.Exact(root, filepath.Join(root, "x.md"))
+	if err != nil {
+		t.Errorf("Exact of a nil set: %v", err)
+	}
+	if empty := s.WithReadDir(nil); empty == nil || len(empty.Names()) != 0 || empty.Exact(root, root) != nil {
+		t.Errorf("WithReadDir(nil) of a nil set = %v", empty)
 	}
 	zero := &library.Set{}
 	if len(zero.Names()) != 0 {

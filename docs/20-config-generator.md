@@ -140,6 +140,35 @@ decision, 2026-12-09, [ADR 0001](90-decisions/0001-claude-isolation-for-team-mem
 
 ## 7. Inputs
 
+A name that a file or a user writes finds a file or a folder only when the name
+on the disk is the same, byte for byte. This also holds on a disk that ignores
+case, as the default disk of macOS does, or that takes another Unicode form of a
+name. So a library builds the same on each disk
+([ADR 0043](90-decisions/0043-exact-file-names.md)).
+
+- The rule covers each name below a root in a reference, an include and a plugin
+  path, in the field `BUILDS ON` and a file argument of
+  [`task check`](#101-agent-team-task-check), and the folders `personas`,
+  `teams`, `protocols` and `task-templates`. A path is cleaned first, so a name
+  that a `..` removes is not compared.
+- The root is the root of a library, the folder of the project, or for
+  `task check` the task folder. For an include or a plugin path `lib:path`, it
+  is the root of the named library. For another include or plugin path in a
+  file of a library, it is the root of that library. For another include of a
+  session file, it is the folder of that file. There, the names of the path from
+  that folder to the file are compared, also after a leading `../`.
+- A root itself, the path of a `--session` file, the task folder argument of
+  `task check`, a fixed file name such as `library.yaml` or `project.yaml`, and
+  the `path`, `add`, `exclude` and `patches` paths of a
+  [tool source](25-tool-sources.md) are found as the disk finds them.
+- A name of another case is a missing file or folder, when the lookup can list
+  its folder. The error is the error of a missing one, and it does not give the
+  right name.
+- The target of a symbolic link is not compared. The disk reads it.
+- A folder of a path that the process can open but not list is an error that
+  names the folder and the cause. A file that the disk does not find is still
+  "not found".
+
 ### 7.1 Library layout
 
 ```text
@@ -1029,9 +1058,10 @@ written, without the role. The last four errors are an `*IncludeRoleError`
 that matches `ErrIncludeRole`.
 
 The [check of the file names](#the-file-names) refuses a wrong name in each
-`protocols/` folder before a member is read. So the second row is for a file
-system that ignores case: there `protocols/X.md` finds the file `x.md`, and the
-build would read it as another protocol.
+`protocols/` folder before a member is read, and an include finds a file only by
+its [exact name](#7-inputs). So a build reaches the second row only through a
+symbolic link `protocols/<name>.md` that points at a folder, with a path such as
+`protocols/<name>.md/other.md`.
 
 - A file whose path holds `#` cannot be included, because the text after the
   `#` is read as a role.
@@ -1757,11 +1787,11 @@ that finds the folder from a session and a task ID, and the checks of its gates
 built.
 
 - **Arguments.** `<task folder>` is a folder, absolute or relative to the working
-  folder. Each `<file>` is the name of a file in it, with no `/`. A repeated name
-  is checked once. Without a `<file>`, the command checks each regular file at the
-  top of the folder whose name is `task-brief.md` or starts with `brief`,
-  `report`, `review` or `verdict` and ends in `.md`. Other files and folders are
-  not read. When a brief with the field `TEMPLATE` is checked, the command also
+  folder. Each `<file>` is the [exact name](#7-inputs) of a file in it, with no
+  `/`. A repeated name is checked once. Without a `<file>`, the command checks
+  each regular file at the top of the folder whose name is `task-brief.md` or
+  starts with `brief`, `report`, `review` or `verdict` and ends in `.md`. Other
+  files and folders are not read. When a brief with the field `TEMPLATE` is checked, the command also
   checks `task-brief.md`, and `<n>` counts it (the rule is in section 5.1 of the
   team workflow). A missing folder argument, an unknown flag or a `<file>` with a
   `/` is a usage error.

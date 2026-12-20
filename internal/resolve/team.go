@@ -533,7 +533,8 @@ func dedupe(srcs []Source) []Source {
 // Teams returns the reference of each team that the environment can build,
 // sorted: each file in teams/ of each library, and each project team file
 // without patches:. A project team file that cannot be read is listed, so
-// that a build of it reports the problem. A nil environment or library set
+// that a build of it reports the problem. A folder of the path to teams/ that
+// cannot be listed leaves its library out. A nil environment or library set
 // has no teams. Safe for concurrent use.
 func (e *Env) Teams() []string {
 	if e == nil || e.Libs == nil {
@@ -545,7 +546,7 @@ func (e *Env) Teams() []string {
 		if err != nil {
 			continue
 		}
-		files, err := yamlFiles(filepath.Join(lib.Root, "teams"))
+		files, err := yamlFiles(e.Libs, lib, "teams")
 		if err != nil {
 			continue
 		}
