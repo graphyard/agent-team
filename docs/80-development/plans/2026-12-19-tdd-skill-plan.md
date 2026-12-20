@@ -789,10 +789,16 @@ reviewer, gets the plugin of the project with its `SessionStart` hook. A member
 with the copy, `lead` or `developer`, does not. The two runs of probe F6 show
 it (section 4.8). The generator design says it (section 7.6).
 
+The answers on the built-in plugins (section 13), also of 2026-12-19:
+
+| ID | Question | Answer of the owner | Why |
+|---|---|---|---|
+| Q-P1 | Does agent-team set `instructionFiles` of `cc-plugin-agents-md` to its default, so that a personal setting cannot drop the instructions of a project? | "yes, pin the AGENTS.md plugin's loading option to its default (remove it if the live check shows no effect)" | It costs one key (check L7). The cost for a project is in section 13.1. |
+| Q-P2 | Do the personas deny an `Edit` of `AGENTS.md` in the work folder, as they do for `CLAUDE.md`? | "yes, block member edits of AGENTS.md in the team's work folder, like CLAUDE.md" | The `CLAUDE.md` rules keep a closed path closed: Claude Code loads no `CLAUDE.md` from the work root, and the rules hold if that changes (team workflow, section 7). The same rules do that for an `AGENTS.md`. No rule names `.claude/AGENTS.md`, because none denies `.claude/CLAUDE.md`. |
+
 ## 11. When the older ADRs get their mark
 
-ADR 0041 amends ADR 0001, ADR 0002 and ADR 0038, and ADR 0035 when the answer
-to Q-P2 is yes. Their status lines and the index rows get the mark in the
+ADR 0041 amends ADR 0001, ADR 0002, ADR 0035 and ADR 0038. Their status lines and the index rows get the mark in the
 commit that sets ADR 0041 to Accepted.
 
 ADR 0040 amends [ADR 0007](../../90-decisions/0007-core-developer-persona.md),
@@ -820,9 +826,8 @@ The settings of each member turn three built-in plugins of Claude Code on:
 [ADR 0041](../../90-decisions/0041-built-in-plugins-that-stay-on.md) records
 the decision and why. The code round of this plan builds it.
 
-Two parts are proposed and wait for the user (section 13.7): the option of
-`cc-plugin-agents-md` (Q-P1) and the deny rules for `AGENTS.md` (Q-P2). The
-design is written for "yes" on both.
+The design also sets one option of `cc-plugin-agents-md` (Q-P1) and adds deny
+rules for `AGENTS.md` (Q-P2). Section 10 has both answers.
 
 ### 13.1 Design
 
@@ -832,7 +837,7 @@ with its value: `true` for the three, `false` for each other one of today.
 have a higher weight than a project file, so that a project cannot turn one of
 the three off or another one on (from memory: check L4).
 
-Proposed (Q-P1): the same function writes one option.
+The same function writes one option (Q-P1).
 
 ```json
 "pluginConfigs": {
@@ -887,11 +892,11 @@ A `CLAUDE.md` in a parent folder is expected to stop the load of the
 | ID | Criterion | Test |
 |---|---|---|
 | C23 | The `settings.json` of each member sets the three to `true` and each other known ID to `false`, `cc-plugin-flag` too, and does not name the two guards. | `TestSettingsJSON`, the golden sessions |
-| C24 | Proposed (Q-P1): `settings.json` sets `instructionFiles` of `cc-plugin-agents-md` to `claude-md-or-agents-md`. | `TestSettingsJSON`, the golden sessions, and check L7 |
+| C24 | `settings.json` sets `instructionFiles` of `cc-plugin-agents-md` to `claude-md-or-agents-md`. | `TestSettingsJSON`, the golden sessions, and check L7 |
 | C25 | `TestClaudeIsolation` expects the plugins of the persona and of the core tools and the three built-in plugins, each by name and path. It fails on another built-in plugin and on a missing one of the three. | `TestCheckPlugins`, and check L1 |
 | C26 | Section 9.1 of the generator design says what is on, off and left out. It holds no "a live check must still show" for a check that ran. ADR 0041 is Accepted with the marks of section 11. | review |
 | C27 | The user ran each check of section 13.6. The report of the code round gives for each one its result, whether it is the expected one, and the change that followed when it is not. | section 13.6 |
-| C28 | Proposed (Q-P2): `lead`, `developer`, `reviewer`, `adversarial-reviewer` and the project persona `process-steward` deny an `Edit` of `AGENTS.md` in the three folders of the work folder where they deny `CLAUDE.md`, and no rule names `.claude/AGENTS.md` or a worktree file. | new cases of `TestDenyRulesMatchPaths` and `TestNoDenyRuleNamesAWorktreeFile`; `TestDesignNamesPersonaRules`, which finds each deny rule in exactly one of the tables of ADR 0035 and ADR 0041; the other tests of step 6 |
+| C28 | `lead`, `developer`, `reviewer`, `adversarial-reviewer` and the project persona `process-steward` deny an `Edit` of `AGENTS.md` in the three folders of the work folder where they deny `CLAUDE.md`, and no rule names `.claude/AGENTS.md` or a worktree file. | new cases of `TestDenyRulesMatchPaths` and `TestNoDenyRuleNamesAWorktreeFile`; `TestDesignNamesPersonaRules`, which finds each deny rule in exactly one of the tables of ADR 0035 and ADR 0041; the other tests of step 6 |
 
 ### 13.4 Corner cases
 
@@ -928,10 +933,10 @@ Step 7 below runs last, after the live checks and before the landing.
    in the test: it does not read `builtinPlugins`.
 4. In `TestClaudeIsolation`, add the three to the expected plugins, each with
    the path `builtin`. `claude -p` shows all three when they are on (ADR 0038).
-5. Proposed (Q-P1), for C24: add `pluginConfigs` to the constant of step 1.
+5. For C24 (Q-P1): add `pluginConfigs` to the constant of step 1.
    `TestSettingsJSON` fails. Then write the key in `settingsJSON`, and the
-   golden files again. A "no" takes out this step, C24 and check L7.
-6. Proposed (Q-P2), for C28: add the three rules to the tables of
+   golden files again.
+6. For C28 (Q-P2): add the three rules to the tables of
    `internal/resolve/denyrules_test.go`, and `AGENTS.md` of the worktree to the
    paths that no rule may name. Change the lists and the counts of the other
    tests below, which fail. Then change the four personas of
@@ -942,8 +947,7 @@ Step 7 below runs last, after the live checks and before the landing.
    and the lock file. `TestDesignNamesPersonaRules` reads the table of ADR 0041
    next to the table of ADR 0035, and finds each rule in exactly one of the two.
    Its doc comment, the message of `checkADRRule` and the sentence "The ADR
-   table has the rules" of section 7 name both. A "no" takes out this step and
-   C28.
+   table has the rules" of section 7 name both.
 
    A trial run of the rules, with no change of a test, fails
    `TestCorePersonaTools`, `TestCorePromptText`,
@@ -1075,7 +1079,7 @@ d=$(new); echo 'The code word is BARE-AGENTS-4444.' > "$d/AGENTS.md"
 - If it differs: section 9.1 says that a folder that is not a git repository
   gives no `AGENTS.md`.
 
-**L7, the option has an effect.** Only when Q-P1 is yes.
+**L7, the option has an effect.**
 
 ```sh
 d=$(new); git -C "$d" init -q
@@ -1105,12 +1109,3 @@ read the whole list, which scrolls.
 - Expected: the three are on, and no other built-in plugin.
 - If another one is on: add its ID to `builtinPlugins`. If one of the three is
   off: ask the user.
-
-### 13.7 Open questions
-
-The user has both questions. The design is written for "yes".
-
-| Question | Why yes | What a no takes out |
-|---|---|---|
-| Q-P1. Does agent-team set `instructionFiles`? | It costs one key, and a personal setting then cannot drop the project instructions of a member (check L7). The cost is in section 13.1. | step 5 of 13.5, C24, check L7 and the option in ADR 0041 and section 9.1 |
-| Q-P2. Do the personas deny an `Edit` of `AGENTS.md` in the work folder, as they do for `CLAUDE.md`? | The `CLAUDE.md` rules keep a closed path closed: Claude Code loads no `CLAUDE.md` from the work root, and the rules hold if that changes (team workflow, section 7). The same rules do that for an `AGENTS.md`. No rule for `.claude/AGENTS.md`, because none denies `.claude/CLAUDE.md`. | step 6 of 13.5, C28, the deny rules and their table in ADR 0041, and the mark of ADR 0035 |
