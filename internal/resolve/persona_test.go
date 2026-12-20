@@ -386,8 +386,9 @@ func TestCorePromptText(t *testing.T) {
 				"{{team.work_dir}}", genericBrief, "report-<member>.md", "review-<member>.md",
 				"log.md", "<repo name>/", "rules 2 and 9",
 				"If you are not the lead", "A reviewer writes `review-<member>.md`",
-				"No member writes a `CLAUDE.md` or `CLAUDE.local.md` in the work\nfolder outside `worktrees/`",
-				"A `CLAUDE.md` of a repository in a worktree is part of the code",
+				"No member writes a `CLAUDE.md`, `CLAUDE.local.md` or `AGENTS.md` in\n" +
+					"the work folder outside `worktrees/`",
+				"A `CLAUDE.md` or `AGENTS.md` of a repository in a worktree is part of\nthe code",
 				"The main checkout of the home project is\n`{{repo.path}}`",
 			},
 			nil,
@@ -1290,30 +1291,40 @@ func designSection(t *testing.T, path, start, end string) string {
 	return section
 }
 
-// checkADRRule checks that the deny rule of the persona file p is in the
-// table of ADR 0035 and not in section 7 of the team workflow design.
-func checkADRRule(t *testing.T, p, rule, section, adr string) {
+// checkADRRule checks that the deny rule of the persona file p is in exactly
+// one of the tables of the ADRs and not in section 7 of the team workflow
+// design.
+func checkADRRule(t *testing.T, p, rule, section string, tables []string) {
 	t.Helper()
 	name := "`" + rule + "`"
-	if !strings.Contains(adr, name) {
-		t.Errorf("the ADR table does not name %s rule %q", p, rule)
+	n := 0
+	for _, table := range tables {
+		if strings.Contains(table, name) {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("%d ADR tables name %s rule %q, want 1", n, p, rule)
 	}
 	if strings.Contains(section, name) {
-		t.Errorf("section 7 names %s rule %q, which the ADR table owns", p, rule)
+		t.Errorf("section 7 names %s rule %q, which an ADR table owns", p, rule)
 	}
 }
 
 // TestDesignNamesPersonaRules checks that the design names each tool rule of
-// each core persona in its one home: each deny rule with an argument in the
-// table of ADR 0035 and not in section 7, and each other rule in section 7 of
-// the team workflow design. It also checks that the tool lists of the `lead`
+// each core persona in its one home: each deny rule with an argument in one of
+// the tables of ADR 0035 and ADR 0041 and not in section 7, and each other rule
+// in section 7 of the team workflow design. It also checks that the tool lists of the `lead`
 // bullet name each rule of the lead that section 7 holds, other than the
 // shared git rules.
 func TestDesignNamesPersonaRules(t *testing.T) {
 	t.Parallel()
 	section := designSection(t, "docs/30-team-workflow.md", "\n## 7. Personas\n", "\n## 8.")
-	adr := designSection(t, "docs/90-decisions/0035-auto-mode-and-named-deny-rules.md", "\n### Boundaries and rules\n",
-		"\n### ")
+	const table = "\n### Boundaries and rules\n"
+	tables := []string{
+		designSection(t, "docs/90-decisions/0035-auto-mode-and-named-deny-rules.md", table, "\n### "),
+		designSection(t, "docs/90-decisions/0041-built-in-plugins-that-stay-on.md", table, "\n## "),
+	}
 	_, leadBullet, _ := strings.Cut(section, "\n- `lead` adds to the lists of `claude`")
 	leadBullet, _, _ = strings.Cut(leadBullet, "Its prompt gives")
 	if leadBullet == "" {
@@ -1324,7 +1335,7 @@ func TestDesignNamesPersonaRules(t *testing.T) {
 		for _, r := range personaRules(t, p) {
 			if r.adrDeny() {
 				inADR++
-				checkADRRule(t, p, r.rule, section, adr)
+				checkADRRule(t, p, r.rule, section, tables)
 				continue
 			}
 			inSection++
@@ -1339,9 +1350,9 @@ func TestDesignNamesPersonaRules(t *testing.T) {
 	}
 	// The rules that claude, developer, lead, reviewer and adversarial-reviewer
 	// write: the deny rules with an argument, and the others.
-	const wantADR, wantSection = 56, 20
+	const wantADR, wantSection = 68, 20
 	if inADR != wantADR || inSection != wantSection {
-		t.Errorf("compared %d rules in the ADR and %d in section 7, want %d and %d",
+		t.Errorf("compared %d rules in the ADRs and %d in section 7, want %d and %d",
 			inADR, inSection, wantADR, wantSection)
 	}
 }

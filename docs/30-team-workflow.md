@@ -691,9 +691,10 @@ provider-neutral.
   section 5.1; R3-1: the protocol is the one home of the rule);
 - that rules 2 and 9 of the operating rules mean this task folder when they
   say "the task folder";
-- that no member writes a `CLAUDE.md` or `CLAUDE.local.md` in the work
-  folder outside `worktrees/` (section 7). A `CLAUDE.md` of a repo in a
-  worktree is part of the code, and `developer` can change it.
+- that no member writes a `CLAUDE.md`, `CLAUDE.local.md` or `AGENTS.md` in
+  the work folder outside `worktrees/` (section 7). A `CLAUDE.md` or
+  `AGENTS.md` of a repo in a worktree is part of the code, and `developer`
+  can change it.
 
 `fragments/git-workflow.md` gives the git rules of the team:
 
@@ -1011,10 +1012,11 @@ user says so.
   without an allow rule, so no question goes away or comes back.
 - `lead` adds to the lists of `claude` two allow rules,
   `Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
-  each task folder, and `Bash(agent-team task check:*)` (section 5.1), and six
+  each task folder, and `Bash(agent-team task check:*)` (section 5.1), and nine
   deny rules. They keep it from writing a
-  `CLAUDE.md` or `CLAUDE.local.md` in the folders above a worktree: the work
-  folder, each task folder and each `worktrees/` folder. The build adds the
+  `CLAUDE.md`, `CLAUDE.local.md` or `AGENTS.md` in the folders above a
+  worktree: the work folder, each task folder and each `worktrees/` folder.
+  The build adds the
   rules for `SendMessage` and `ListAgents`, as above.
   `lead` has no deny rule for the main checkout for now
   ([ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md), owner
@@ -1100,8 +1102,9 @@ user says so.
   which can hold injected text, so it must not change a brief, a report
   or `log.md` without a question. Its other rules are those of `claude`.
   It also denies each path that its prompt forbids and that a pattern can
-  name: the main checkout (where it changes no file), the six `CLAUDE.md`
-  rules of the `lead`, and the other kinds of task file (a brief, a report,
+  name: the main checkout (where it changes no file), the nine rules of the
+  `lead` for the instruction files, and the other kinds of task file (a brief,
+  a report,
   a verdict, `log.md` and the probe folders). The rules, and the boundaries
   that no rule can name, are in the table of
   [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules).
@@ -1211,17 +1214,23 @@ user says so.
   In the `auto` mode, only deny rules bind, so `developer` also denies each
   path that its prompt forbids and that a pattern can name: the main
   checkout, a brief, a review, a verdict, `log.md` and the probe folders. It
-  has the same six `CLAUDE.md` rules as the `lead`. The rules, and the
-  report of another member that no rule can name, are in the table of
-  [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules).
-- The six `CLAUDE.md` deny rules of `lead`, `developer`, `reviewer` and
-  `adversarial-reviewer` keep a member from writing these files in the work
-  folder: the allow rule `*/*.md` of the lead matches `<task>/CLAUDE.md`,
-  and in the `auto` mode no allow rule binds. Claude Code loads no
-  `CLAUDE.md` from a folder in `additionalDirectories` (below), and the
-  rules keep that path closed if this changes. A deny wins over an allow.
-  The ADR table has the rules, why they name the folders above a worktree
-  and not `**`, and the project persona that has the same six.
+  has the same nine rules for the instruction files as the `lead`. The rules,
+  and the report of another member that no rule can name, are in the tables of
+  [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules)
+  and, for `AGENTS.md`, of
+  [ADR 0041](90-decisions/0041-built-in-plugins-that-stay-on.md#boundaries-and-rules).
+- The nine deny rules for the instruction files of `lead`, `developer`,
+  `reviewer` and `adversarial-reviewer` keep a member from writing
+  `CLAUDE.md`, `CLAUDE.local.md` and `AGENTS.md` in the work folder: the allow
+  rule `*/*.md` of the lead matches `<task>/CLAUDE.md`, and in the `auto` mode
+  no allow rule binds. Claude Code loads no `CLAUDE.md` from a folder in
+  `additionalDirectories` (below), and the rules keep that path closed if this
+  changes. They do the same for an `AGENTS.md`, which the built-in plugin
+  `cc-plugin-agents-md` loads where it finds no `CLAUDE.md`
+  ([generator design, section 9.1](20-config-generator.md#91-claude-provider-mapping)).
+  A deny wins over an allow. The two ADR tables have the rules, why they name
+  the folders above a worktree and not `**`, and the project persona that has
+  the same nine.
 
 The work root is in `permissions.additionalDirectories` of each member's
 `settings.json`, not in `--add-dir`

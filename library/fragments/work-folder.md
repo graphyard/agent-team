@@ -24,9 +24,10 @@ for example `2026-12-11-login-timeout`.
 
 {{include "protocols/brief-report.md#member"}}
 
-No member writes a `CLAUDE.md` or `CLAUDE.local.md` in the work
-folder outside `worktrees/`.
-A `CLAUDE.md` of a repository in a worktree is part of the code.
+No member writes a `CLAUDE.md`, `CLAUDE.local.md` or `AGENTS.md` in
+the work folder outside `worktrees/`.
+A `CLAUDE.md` or `AGENTS.md` of a repository in a worktree is part of
+the code.
 
 When the operating rules say "the task folder" (rules 2 and 9), they mean
 this task folder.
