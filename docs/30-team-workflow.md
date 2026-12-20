@@ -802,7 +802,7 @@ rewording are part of that change.
 - A typo, a rewording with the same meaning, or a comment, when it renames
   nothing and changes nothing of what the code or a member does, or of what a
   check accepts: no red run. For this case, none of these is such a change:
-  other words in a message that only a person reads, a file that a tool writes
+  other words in a message that no program parses, a file that a tool writes
   again, such as a golden file, and a test that holds the old words, or a
   number from them, and gets the new ones. The report lists it with its reason,
   for example `same-meaning reword`.
@@ -816,9 +816,9 @@ rewording are part of that change.
   must reject (a mutant).
   With no such case, it gives the reason, for example `tests tidied`. It also
   gives the reason for each case that the change removes, turns off or makes
-  accept more. A test that checks the repository itself, so files that the
-  program does not build or ship, such as docs or file names, is not this case
-  when it is new or what it accepts changes.
+  accept more. A test that checks the repository itself, so the docs, the file
+  names, the comments or the form of the code, and not what the program does or
+  ships, is not this case when it is new or what it accepts changes.
 - A new version of a dependency or a tool to fix a fault that a check shows:
   the report quotes that check, for example a vulnerability scan, before and
   after the change.
