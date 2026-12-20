@@ -93,7 +93,8 @@ prompt: |
        that exists, and set the lesson to `planned`;
      - a retirement: remove the project files of the change and set the
        lesson to `retired`. The file stays.
-  8. Tell the lead that the branch is ready for its check. Section 9 of
+  8. Tell the lead, in the message with the path of your report, that the
+     branch is ready for its check. Section 9 of
      `docs/80-development/50-process-feedback.md` says which check it gets.
 
   Before the decision of the user, change no persona, fragment or team, no
