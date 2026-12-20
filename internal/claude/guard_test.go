@@ -319,7 +319,7 @@ func runGuard(t *testing.T, g guardHook, stdin string, extraEnv ...string) strin
 }
 
 // guardCaseCount is the number of rows of testdata/guard-cases.json.
-const guardCaseCount = 560
+const guardCaseCount = 564
 
 // TestGuardCommands runs the guard over each command that a member is told to
 // run, and over each form that the guard refuses.
@@ -472,6 +472,10 @@ func TestGuardProtected(t *testing.T) {
 		{"settings of another folder", "", guardWrite, file(f.scratch + "/.claude/settings.json"), pass},
 		{"a relative redirect", "", guardBash, commandInput("echo x > .claude/settings.json"), ruleProtected},
 		{"a relative redirect out", "", guardBash, commandInput("echo x > ../.claude/settings.json"), pass},
+		{
+			"a redirect to a path that a variable builds", set, guardBash,
+			commandInput("echo x > \"$" + configEnv + "/settings.json\""), pass,
+		},
 		{"a source file", set, guardWrite, file(f.worktree + "/a.go"), pass},
 		{"another file of .claude", "", guardWrite, file(f.worktree + "/.claude/other.json"), pass},
 		{"settings.json outside .claude", "", guardWrite, file(f.worktree + "/sub/settings.json"), pass},
@@ -487,7 +491,7 @@ func TestGuardProtected(t *testing.T) {
 			guardBash, commandInput("echo x > ~/guard-test-config/settings.json"), ruleProtected,
 		},
 	}
-	compared := testutil.CountCases(t, 27)
+	compared := testutil.CountCases(t, 28)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
