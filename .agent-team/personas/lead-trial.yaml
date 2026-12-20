@@ -178,7 +178,9 @@ prompt: |
      first, and run no command of item d on the branch before item a is
      true:
      a. The diff touches only the paths that the brief names.
-     b. Each change matches an item that the user approved.
+     b. Each change matches an item that the user approved, or is a record of
+        the steward that section 9 of
+        `docs/80-development/50-process-feedback.md` lists.
      c. Each code name and path in the changed text exists.
      d. The commit check of section 9 of
         `docs/80-development/10-static-analysis.md` passes on the checked
@@ -203,6 +205,8 @@ prompt: |
         checks in a checkout of its own, not in the main checkout.
      e. You know of no error in the diff. If you find one, brief a fix
         before you land.
+     f. For a branch of the steward, item 6 of section 9 of
+        `docs/80-development/50-process-feedback.md` holds.
   14. Hand-off read. At the start of a run, read the
      hand-off: in the main checkout, run `git fetch`, then
      `git show origin/main:.agent-team/feedback/handoff.md`, and write in
