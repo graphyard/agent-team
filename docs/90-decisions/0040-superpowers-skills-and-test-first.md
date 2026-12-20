@@ -5,12 +5,12 @@
 - Amends: [ADR 0007](0007-core-developer-persona.md) (the core `developer`
   works with the `test-driven-development` skill),
   [ADR 0010](0010-team-workflow.md) (the gates of the core lead, and the
-  approval of a change that no test can run),
+  approval of the exception "no test can run"),
   [ADR 0018](0018-review-rules-in-core.md) (what the rubric ranks for the red
   run), [ADR 0037](0037-task-file-templates.md) (the red run rule, check 10 of
-  the definition of done, and the steps of the coding workflow), and ADR 0039,
-  protocols between members, which lands before this decision (a third core
-  protocol, `red-run-exception`)
+  the definition of done, and the steps of the coding workflow), and
+  [ADR 0039](0039-protocols-between-members.md) (a third core protocol,
+  `red-run-exception`)
 
 The amended ADRs get their mark when this decision is accepted.
 
@@ -61,6 +61,12 @@ The IDs are those of the
 - **N1.** A test that does not compile is not the failing test. The developer
   can first add an empty declaration, with no behavior. The failing test is the
   run that fails on its result.
+- **N2.** A project that turns on the superpowers plugin of a marketplace:
+  "leave it to the project; document it, no code".
+- **O6.** A test case that is removed or turned off needs a reason in the
+  report, and no approval of the lead.
+- **O7.** "A change where no test can fail on the old code may use the 'no test
+  can run' exception with the lead's approval."
 
 The design follows these points:
 
@@ -81,23 +87,22 @@ The design follows these points:
   docs only; a typo, a rewording with the same meaning or a comment that
   changes no behavior; a file that a tool makes from another part of the
   change; tests only; a new version that fixes a fault that a check shows; a
-  change that no test can run; a refactoring, with the removal of unused code
-  and a plain version update; and each other change, where the test comes
-  first. Each case says what the report holds. The words of the rule have one
-  home, `library/fragments/red-run.md`.
+  change that no test can run or fail on; a refactoring, with the removal of
+  unused code and a plain version update; and each other change, where the test
+  comes first. Each case says what the report holds. The words of the rule have
+  one home, `library/fragments/red-run.md`.
 - A new version to fix a fault that no check shows changes behavior, so it is
   no plain version update.
-- The approval of a change that no test can run is one contract, the protocol
+- The approval of the exception "no test can run" is one contract, the protocol
   `red-run-exception`. The member names the change in its report. The lead
   approves it when it reads the report, also when no member reviews the work.
   It writes the approval in the brief of the review or the verdict, so that a
   reviewer does not need `log.md`.
 
-Open: a project can turn on the superpowers plugin of a marketplace, with its
-session start hook, in its own `.claude/settings.json`. A probe shows that a
-member with the copy of agent-team does not get that plugin. It does not show
-what a member with no copy gets. Whether agent-team must turn that plugin off
-stays open (`N2` of the plan).
+A project can turn on the superpowers plugin of a marketplace in its own
+`.claude/settings.json`. Each member that has no copy of agent-team, such as a
+reviewer, then gets that plugin with its session start hook. A member with the
+copy does not. agent-team leaves it to the project (`N2`).
 
 ## Rejected alternatives
 
@@ -137,10 +142,11 @@ the last case takes what no other case takes.
 The cost: the lead and the developer get three more skill descriptions at the
 start of a session, and the text of a skill when they use it. A project that
 sets `capabilities` in its own list loses the skills without an error. A change
-that no test can run now needs the lead. A project with its own lead persona
-must include one more protocol section. Each project fetches the superpowers
-repository at `lock`, also when no member uses it. A newer release that puts a
-new entry in its `.claude-plugin/` folder gives it to the members, and only
+that no test can run or fail on now needs the lead. A project with its own
+lead persona must include one more protocol section. Each project fetches the
+superpowers repository at `lock`, also when no member uses it. A newer release
+that puts a new entry in its `.claude-plugin/` folder gives it to the members,
+and only
 `make sources-check` finds that, not `update`.
 
 ## Related

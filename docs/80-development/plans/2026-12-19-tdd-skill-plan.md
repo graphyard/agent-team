@@ -8,9 +8,9 @@ the code (O4). The code round starts after a rebase onto the protocols task.
 That task landed on `main` on 2026-12-19, so section 7.3, for the other order,
 no longer applies.
 
-The owner answered the questions of the first verdict on 2026-12-19 (section
-10). One question, `N2`, is still open. The probe for it ran, and section 10
-says what it shows.
+The user answered the questions of the first verdict, `N2` and the questions of
+the second fix round on 2026-12-19 (sections 2 and 10). Section 13 adds the
+built-in plugins (`O5`).
 
 ## 1. Goal
 
@@ -32,6 +32,9 @@ and [team workflow, sections 5.2, 6 and
 | O2 | The capability is on the core personas `lead` and `developer` only. The docs name the risk that a project persona with its own `capabilities` list loses it without an error. | C7 to C9 |
 | O3 | The stricter red run rule, with exceptions that the lead approves. "Your human partner" in the skill is the lead. | C10 to C17 |
 | O4 | An adversarial design verdict before any code, and the findings and questions to the owner first. | C19 |
+| O5 | Three built-in plugins of Claude Code go back on, in this task: one design, one verdict and one landing (section 13). | C23 to C27 |
+| O6 | A test case that is removed or turned off needs a reason in the report, and no approval of the lead. | C10 |
+| O7 | "A change where no test can fail on the old code may use the 'no test can run' exception with the lead's approval." | C10, C16 |
 
 Section 10 holds the answers `Q1` to `Q7` and `N1`.
 
@@ -49,7 +52,7 @@ The names of the tests are the names that the code round gives them. The IDs
 | C7 | `lead` and `developer` of the core have the capability, and no other core persona has it. Each gets the plugin and the three allow rules. | `TestSuperpowersMembers` (`internal/resolve`), over the core members |
 | C8 | A persona layer that sets its own `capabilities` list loses the capability, and the build passes. | `TestSuperpowersLostByList` (`internal/resolve`) |
 | C9 | The docs name that risk. | read of section 7.6 of the generator design (no test) |
-| C10 | `red-run.md` says that each part of a change gets the first case that fits, and holds the eight cases of section 4.4 in that order, each one time. Each case says what the report holds. A test that does not compile, a test that checks the repository and a golden file are in it. So are these conditions: a typo, a rewording or a comment renames nothing and changes nothing of what the code or a member does, or of what a check accepts; a lock file with a new version is not a tool-made file; a test case that is removed, turned off or loosened needs a reason; a version to fix a fault is no refactoring; and removed code gets no new test of its own. | `TestCodingWorkflowRedRun` and `redRunCases`, changed |
+| C10 | `red-run.md` says that each part of a change gets the first case that fits, and holds the eight cases of section 4.4 in that order, each one time. Each case says what the report holds. A test that does not compile, a test that checks the repository and a golden file are in it. So are these conditions: a typo, a rewording or a comment renames nothing and changes nothing of what the code or a member does, or of what a check accepts; a golden file that a tool writes again is no change of what a check accepts; a change of behavior that no test can fail on takes the exception, and a test that is only hard to write does not; a lock file with a new version is not a tool-made file; a test case that is removed, turned off or loosened needs a reason; a version to fix a fault is no refactoring; and removed code gets no new test of its own. | `TestCodingWorkflowRedRun` and `redRunCases`, changed |
 | C11 | Step 1 of the coding workflow asks for the run before the change when the case asks for one. Step 2 asks to do the run again, and a test or a check must pass. | `TestCodingWorkflowRedRun`, changed |
 | C12 | The rubric ranks a missing run, code before its failing test and a change with no approval as P1, and a missing reason line as P2. It asks for nothing that no case of the rule asks for. | `TestRubricRedRun`, with the new sentences |
 | C13 | Check 10 of the definition of done asks for each quoted run and each reason line, and states no case. | `TestDefinitionOfDone` |
@@ -215,8 +218,9 @@ New (the whole file):
      for example `docs only`.
    - A typo, a rewording with the same meaning, or a comment, when it renames
      nothing and changes nothing of what the code or a member does, or of what a
-     check accepts: no red run. The report lists it with its reason, for example
-     `same-meaning reword`.
+     check accepts: no red run. For this case, a golden file that a tool writes
+     again is no change of what a check accepts. The report lists it with its
+     reason, for example `same-meaning reword`.
    - A file that a tool makes from another part of the change, such as generated
      code or a golden file: no run of its own. The report lists it with its
      reason, for example `generated`. A golden file that is written again after
@@ -232,9 +236,12 @@ New (the whole file):
    - A new version of a dependency or a tool to fix a fault that a check shows:
      the report quotes that check, for example a vulnerability scan, before and
      after the change.
-   - A change that no test can run, for example of a CI file: the report quotes a
-     run that shows the old and the new behavior, or says why no run is possible,
-     and the lead approves it.
+   - A change that no test can run, for example of a CI file, and a change of
+     behavior for which no test can fail on the old code, such as the fix of a
+     fault that depends on timing: the report quotes a run that shows the old and
+     the new behavior, or says why no run is possible, and the lead approves it.
+     For the second kind, the report also says why no test can fail. A test that
+     is only hard to write makes neither kind.
    - A refactoring (the code changes, its behavior does not), also the removal of
      code that nothing uses and each other new version that changes no behavior
      and is not to fix a fault: a test covers it, and the report quotes its
@@ -272,10 +279,10 @@ New:
 Red run: the rule below gives each part of a change one case, and each case says
 what the report holds. A change is P1 when its report lacks a run that its case
 asks for and gives no reason that the case allows in its place, when code of a
-change of behavior was written before its failing test, or when no test can run
-it and the lead did not approve it. A commit with the test and without the code,
-at which the test fails, shows the failing run too. A change that lacks a reason
-line that its case asks for is P2. The rule:
+change whose case asks for a failing test was written before that test, or when
+its case asks for the approval of the lead and it has none. A commit with the
+test and without the code, at which the test fails, shows the failing run too. A
+change that lacks a reason line that its case asks for is P2. The rule:
 ```
 
 The core git workflow asks for passing checks before each commit. So a member
@@ -384,7 +391,7 @@ core prompt and keeps the capability. A team that adds the capability to a
 reviewer gets the skills and no rule of `skills.md`. Both are choices of the
 project.
 
-### 4.6 The approval of a change that no test can run (`Q5`, `Q6`)
+### 4.6 The approval of the exception "no test can run" (`Q5`, `Q6`, `O7`)
 
 The contract is between the lead, the member that changes files and the member
 that reviews. Its one home is a new protocol.
@@ -395,14 +402,15 @@ The path:
    the reason why no run is possible. It names the change in the field `OPEN` of
    its report.
 2. The lead reads the report. Before it gives the work to another member, or
-   reports the result to the user, it refuses a change that a test can run, in a
-   round file that asks for the test, and approves the others.
+   reports the result to the user, it refuses a change for which a test can fail
+   on the old code, in a round file that asks for the test, and approves the
+   others.
 3. The lead writes each approval in `log.md`. When a member reviews the work, it
    names each approval in the brief of the review or the verdict, under
    `REQUIREMENT SOURCES`. Each core template of those briefs has that field, so
    no template changes.
-4. The reviewer reads the approval in its own brief. A change that no test can
-   run and that its brief does not name has no approval, and the rubric ranks it
+4. The reviewer reads the approval in its own brief. A change that needs the
+   approval and that its brief does not name has none, and the rubric ranks it
    P1. A reviewer does not need `log.md`.
 
 The lead can approve a change before the work, in the field `LEAD RULINGS` of
@@ -424,10 +432,13 @@ roles:
 
 ### Changes that no test can run
 
-The report of a member that changes files names each change that no test can
-run, with its runs or its reason. When you read that report, approve or refuse
-each one, before you give the work to another member or report the result to the
-user. Refuse one that a test can run: write a round file that asks for the test.
+The report of a member that changes files names each change that takes the
+exception "no test can run" of the red run rule, with its runs or its reason. No
+test can run such a change, or it changes behavior and no test can fail on the
+old code. When you read that report, approve or refuse each one, before you give
+the work to another member or report the result to the user. Refuse one for
+which a test can fail on the old code, also a test that is hard to write: write
+a round file that asks for the test.
 Write each approval in `log.md`. When a member reviews the work, name each
 approval, with the report that shows it, in the brief of the review or the
 verdict, under `REQUIREMENT SOURCES`. You can approve one before the work, under
@@ -436,14 +447,14 @@ reviewer in the same way.
 
 ## developer
 
-A change that no test can run needs the approval of the lead. Name each one in
-the field `OPEN` of your report, with its runs or its reason, also when the lead
-approved it before the work.
+The red run rule asks for the approval of the lead for some changes. Name each
+such change in the field `OPEN` of your report, with its runs or its reason,
+also when the lead approved it before the work.
 
 ## reviewer
 
-Your brief lists each approval of the lead for a change that no test can run.
-Such a change that your brief does not list has no approval.
+Your brief lists each approval of the lead. A change that needs one by the red
+run rule, and that your brief does not list, has none.
 ```
 
 `lead.yaml` includes the `lead` section, `developer.yaml` the `developer`
@@ -563,7 +574,7 @@ A repository can set `enabledPlugins` in `.claude/settings.json`, and
 project then gets the plugin with its `SessionStart` hook, next to the three
 skills.
 
-The results, as the owner's record of the runs gives them:
+The results, as the user's records of the runs give them:
 
 | Probe | Result |
 |---|---|
@@ -572,7 +583,7 @@ The results, as the owner's record of the runs gives them:
 | F3 | Met: the copy shows no `SessionStart` hook event and no `You have superpowers`. The run of the whole repository shows both, and 15 skills. |
 | F4 | Met: the owner has the marketplace plugin turned on in the personal settings, and it did not load a second time. |
 | F5 | Two folders with a plugin of the name `superpowers`: `plugins` names it two times, with both paths. The three skills show one time each, with no warning. The first message does not say which copy gives them. |
-| F6 | With a project setting that turns on the marketplace plugin, and with `--plugin-dir` of the copy: no marketplace plugin, no hook and three skills. No run was made without `--plugin-dir`. |
+| F6 | A project setting turns on the marketplace plugin. With `--plugin-dir` of the copy (run `real-f6`): no marketplace plugin, no hook and three skills. Without it (run `real-f6-control`): the marketplace plugin with 15 skills, its `SessionStart` hook with exit 0 and `You have superpowers`. |
 
 A run with a new configuration folder gave the same first message and then
 stopped with "Not logged in". So the plugins load before the login.
@@ -592,13 +603,13 @@ is in `internal/claude/claude.go`.
 | R-9 | The ADRs that ADR 0040 amends get their mark in the commit of the code round that sets ADR 0040 to Accepted. | The status of ADR 0040 is Proposed now, and the rule of the docs marks an old ADR when the change is decided. This reads "in the same commit" of `.claude/rules/docs.md` as the commit that accepts the ADR. | The index is stale for one round. |
 | R-10 | The cases of the rule are in an order, and a part gets the first case that fits. | Each change then has one case, with no exception list in each case. | A reorder of the list. |
 | R-11 | A prompt or a template is not docs. | The first case would else take each prompt that is a Markdown file. | One sentence of the rule. |
-| R-12 | A new version to fix a fault that no check shows changes behavior. It is not case 7: it gets case 6, or case 8 with a failing test first. | The lead ruled it on 2026-12-19: O3 is the stricter rule, and `Q7` makes an exception only for a fault that a check shows. | One more test for a rare update. |
+| R-12 | A new version to fix a fault that no check shows changes behavior. It is not case 7: it gets case 6, when no test can run it or fail on the old code, or else case 8. | The lead ruled it on 2026-12-19: O3 is the stricter rule, and `Q7` makes an exception only for a fault that a check shows. | One more test for a rare update. |
 | R-13 | "Each new or changed case" of a tests-only change is each case that is new or checks something new. | A tidied case is changed text and checks the same thing. | One sentence of the rule. |
 | R-14 | The new entry in `.claude-plugin/` goes to a backlog row (section 4.1). | The owner decided it on 2026-12-19. | A future upstream release can add a component that `update` gives to members. |
 | R-15 | A rules file of a repository, such as `CLAUDE.md`, is docs. A prompt or a template that the repository builds or ships is not. | The owner confirmed it on 2026-12-19. O3 keeps a change of docs only exempt, and case 1 must say which files are prompts. | A new rule in a rules file lands with a reason line only. |
 | R-16 | A helper that only tests use is part of the tests (case 4). | A mutant of the helper shows that its new test can fail. | A helper that changes what tests accept lands with no run before the change. |
 | R-17 | Case 2 names three kinds of text only, and none that renames something. | An open form such as "a change of text" also takes a version line or a rename, which `Q7` and O3 give a run. A typo in a name that nothing outside reads is a rename, so it gets case 7. | A harmless change of a text of another kind needs a run. |
-| R-18 | A test case that is removed, turned off or loosened needs a reason line (case 4). | `Q7` names new cases only, so such a change would else show as `tests tidied`. | The owner wants more than a reason, such as the approval of the lead. |
+| R-18 | A test case that is removed, turned off or loosened needs a reason line (case 4). | `Q7` names new cases only, so such a change would else show as `tests tidied`. The user confirmed it (O6). | None: the user decided it. |
 | R-19 | A file that the program of the repository reads is not docs (case 1). | Such a file changes what the program does, also when its format is that of a docs page. | One sentence of the rule. |
 
 `R-5`, `R-6` and `R-7` became the answer to `Q7`.
@@ -613,6 +624,7 @@ is in `internal/claude/claude.go`.
 | A test that does not compile | Not the failing test. An empty declaration first (case 8). | C10 |
 | A covering test that exists | Case 8: it is changed to expect the new behavior. Case 7: it passes before and after. | C10 |
 | A rewording of a prompt with the same meaning, a typo, a comment, with no change of behavior | Case 2: a reason line. | C10 |
+| A golden file that a tool writes again after such a rewording | It is no change of what a check accepts, so the rewording stays case 2. The golden file is case 3. | C10 |
 | A directive such as `//go:build`, or a typo in a name that the code reads | Not case 2, because it changes what the code does or a check accepts. Case 4 in a test file, with the reason for each case that it turns off; else case 6 or case 8. | C10 |
 | A typo in a name that changes no behavior when it is fixed | Case 7: it renames, and the tests pass before and after. | C10 |
 | Text of a prompt that moves to a fragment | Case 7 when each member does the same, else case 8. | C10 |
@@ -625,8 +637,10 @@ is in `internal/claude/claude.go`.
 | Code and docs in one commit | The docs part is case 1, the code part its own case. | C10 |
 | A change that only removes code | A removal of behavior is case 8. Unused code is case 7: the tests of the code around it pass before and after, and its own tests go with it. | C10 |
 | A test case that is removed, turned off or loosened, with no change of the product | Case 4, with the reason (R-18). A test that checks the repository and now accepts more is case 8. When the whole check goes, no test can run its removal, so it is case 6. | C10 |
-| A new dependency version | Case 5 when it fixes a fault that a check shows; case 6 when no test can run it; case 7 when it changes no behavior and is not to fix a fault; else case 8. | C10 |
-| A new version to fix a fault that no check shows | Case 6 when no test can run it, else case 8 with a failing test first (R-12). | C10 |
+| A new dependency version | Case 5 when it fixes a fault that a check shows; case 6 when no test can run it, or it changes behavior and no test can fail on the old code; case 7 when it changes no behavior and is not to fix a fault; else case 8. | C10 |
+| A new version to fix a fault that no check shows | Case 6 when no test can run it or fail on the old code, else case 8 with a failing test first (R-12). | C10 |
+| A change of behavior that no test can fail on, such as the fix of a race | Case 6, with the approval of the lead, and why no test can fail (O7). | C10, C16 |
+| A test that is only hard to write | Not case 6: case 8, with the test first. | C10, C16 |
 | No run at all is possible | Case 6: the reason, with the approval of the lead. | C10, C16 |
 | Commits squashed or rebased | The quoted run of the report stands. | C12 |
 | A fix round that changes only tests | Case 4, or case 8 for a test that checks the repository. | C10 |
@@ -770,15 +784,12 @@ output.
 | Q6 | Where does the approval contract live? | In a protocol, `red-run-exception`. |
 | Q7 | Which case is a change of tests only, the removal of unused code, or a new version? | A short rule for each. Tests only: the report shows that each new case fails on wrong code. A test that checks the repository itself still goes test first. Unused code and plain version updates: a test passes before and after. A version that fixes a fault: the report quotes the check that found it, before and after. |
 | N1 | Is a test that does not compile the failing test? | No. The developer can first add an empty declaration, with no behavior. The failing test is the run that fails on its result. |
+| N2 | A project can turn on the superpowers plugin of a marketplace in its own settings, and a member reads that file. Is its hook in such a project a choice of the project, or must agent-team turn the plugin off? | "Leave it to the project; document it, no code." |
 
-**Open: N2.** O1 says "no hook". A project can turn on the superpowers plugin of
-a marketplace in its own `.claude/settings.json`, and a member reads that file.
-Is the hook in such a project a choice of the project, or must agent-team turn
-that plugin off, as it does for the built-in plugins (ADR 0038)? Probe F6 shows
-that a member with the copy of agent-team gets no marketplace plugin and no
-hook. It does not show what a member with no copy gets, because no run was made
-without `--plugin-dir`. Only `lead` and `developer` have the copy. The question
-does not change the code round, unless the owner wants the plugin off.
+What `N2` means for O1: a member that has no copy of agent-team, such as a
+reviewer, gets the plugin of the project with its `SessionStart` hook. A member
+with the copy, `lead` or `developer`, does not. The two runs of probe F6 show
+it (section 4.8). The generator design says it (section 7.6).
 
 ## 11. When the older ADRs get their mark
 

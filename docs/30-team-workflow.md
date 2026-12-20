@@ -7,8 +7,8 @@
 > [ADR 0037](90-decisions/0037-task-file-templates.md)), and the `status.md`
 > file and the lead steps that use them (sections 5 and 7).
 > Not yet: what [ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md)
-> proposes: the red run rule with the test first, the approval of a change
-> that no test can run, the skills of `lead` and `developer`, and their texts
+> proposes: the red run rule with the test first, the approval of the
+> exception "no test can run", the skills of `lead` and `developer`, and their texts
 > (sections 5.2, 6 and 7). The core has the red run rule of ADR 0037 until
 > then.
 
@@ -801,8 +801,9 @@ of that change.
   for example `docs only`.
 - A typo, a rewording with the same meaning, or a comment, when it renames
   nothing and changes nothing of what the code or a member does, or of what a
-  check accepts: no red run. The report lists it with its reason, for example
-  `same-meaning reword`.
+  check accepts: no red run. For this case, a golden file that a tool writes
+  again is no change of what a check accepts. The report lists it with its
+  reason, for example `same-meaning reword`.
 - A file that a tool makes from another part of the change, such as generated
   code or a golden file: no run of its own. The report lists it with its
   reason, for example `generated`. A golden file that is written again after
@@ -818,9 +819,12 @@ of that change.
 - A new version of a dependency or a tool to fix a fault that a check shows:
   the report quotes that check, for example a vulnerability scan, before and
   after the change.
-- A change that no test can run, for example of a CI file: the report quotes a
-  run that shows the old and the new behavior, or says why no run is possible,
-  and the lead approves it.
+- A change that no test can run, for example of a CI file, and a change of
+  behavior for which no test can fail on the old code, such as the fix of a
+  fault that depends on timing: the report quotes a run that shows the old and
+  the new behavior, or says why no run is possible, and the lead approves it.
+  For the second kind, the report also says why no test can fail. A test that
+  is only hard to write makes neither kind.
 - A refactoring (the code changes, its behavior does not), also the removal of
   code that nothing uses and each other new version that changes no behavior
   and is not to fix a fault: a test covers it, and the report quotes its
@@ -838,18 +842,19 @@ of that change.
   written before its failing test, also to explore, is removed and written
   again. The report quotes the failing run and the passing run.
 
-The approval of a change that no test can run is one contract between the
+The approval of the exception "no test can run" is one contract between the
 lead, the member that changes files and the member that reviews. The member
 names the change in the field `OPEN` of its report. When the lead reads the
 report, it approves or refuses the change, before it gives the work to another
-member or reports the result to the user. It refuses a change that a test can
-run. It writes each approval in `log.md`. When a member reviews the work, the
-lead names each approval in the brief of the review or the verdict, under
-`REQUIREMENT SOURCES`, so that a reviewer does not need `log.md`. The lead can
-also approve before the work, under `LEAD RULINGS` of the brief. A change that
-no test can run and that the brief of the reviewer does not list has no
-approval. The one home of this text is a protocol between members,
-`red-run-exception`, that `lead`, `developer` and the reviewers include.
+member or reports the result to the user. It refuses a change for which a test
+can fail on the old code, also a test that is hard to write. It writes each
+approval in `log.md`. When a member reviews the work, the lead names each
+approval in the brief of the review or the verdict, under `REQUIREMENT
+SOURCES`, so that a reviewer does not need `log.md`. The lead can also approve
+before the work, under `LEAD RULINGS` of the brief. A change that needs the
+approval and that the brief of the reviewer does not list has none. The one
+home of this text is a protocol between members, `red-run-exception`, that
+`lead`, `developer` and the reviewers include.
 
 The fragment `fragments/skills.md` says that a skill changes no rule of the
 prompt or of the repository. `lead` and `developer` include it, because they
@@ -1140,7 +1145,7 @@ user says so.
   before it says that work passes, and for `systematic-debugging` when a check
   fails and no report says why. "Your human partner" in a skill is the user.
   It says how to do each step without the skill. The lead approves or refuses
-  each change that no test can run (section 6).
+  each change that takes the exception "no test can run" (section 6).
 - `reviewer` adds one `Edit` rule,
   `Edit(/{{team.work_dir}}/*/review-{{persona.name}}.md)`, so that in the
   `manual` mode it can write its own review and nothing else without a
@@ -1228,10 +1233,10 @@ user says so.
   when a probe shows a product defect that the gap lets through. A change is P1
   when its report lacks a run that its case of the red run rule (section 6)
   asks for and gives no reason that the case allows in its place, when code of
-  a change of behavior was written before its failing test, or when no test can
-  run it and the lead did not approve it. A commit with the test and without
-  the code, at which the test fails, shows the failing run too. A change that
-  lacks a reason line that its case asks for is P2. A finding
+  a change whose case asks for a failing test was written before that test, or
+  when its case asks for the approval of the lead and it has none. A commit with
+  the test and without the code, at which the test fails, shows the failing run
+  too. A change that lacks a reason line that its case asks for is P2. A finding
   needs a requirement or fact, evidence and a fix. It also ranks the
   violations of the design quality standard, so the ranking has one home.
 - The design quality standard is the fragment `fragments/design-quality.md`.
