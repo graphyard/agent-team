@@ -622,6 +622,11 @@ from the member, and the build passes with no warning. To keep the skills,
 such a list names `superpowers` too. The prompt of each of the two personas
 says how to go on without the skills.
 
+The same rule also works from below. The list of `lead` and `developer`
+replaces a list of `base` or `claude`, so a capability that a patch of one of
+these gives to each member does not reach the two. A patch of `lead` and a
+patch of `developer` then name it, with `superpowers`.
+
 A project can turn on the superpowers plugin of a marketplace in its own
 `.claude/settings.json`, which each member reads. A member with no copy of
 agent-team then gets that plugin with its `SessionStart` hook: so does each

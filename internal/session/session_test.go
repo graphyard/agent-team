@@ -639,7 +639,9 @@ func TestPluginListingChanges(t *testing.T) {
 func TestPluginFolderPerMachine(t *testing.T) {
 	t.Parallel()
 	p := newProject(t, t.TempDir(), nil, map[string]string{
-		"personas/base.yaml":   "patches: core:personas/base\ncapabilities: [c1]\n",
+		"personas/base.yaml": "patches: core:personas/base\ncapabilities: [c1]\n",
+		// The list of lead replaces the list of base, so it names c1 too.
+		"personas/lead.yaml":   "patches: core:personas/lead\ncapabilities: [superpowers, c1]\n",
 		capC1:                  "claude: {plugins: [plugins/one/p]}\n",
 		"plugins/one/p/a.json": emptyJSON,
 	})
@@ -652,6 +654,7 @@ func TestPluginFolderPerMachine(t *testing.T) {
 	checkPluginHashes(t, dir, []string{
 		"machines/local/plugins/project/one/p",
 		"machines/local/plugins/source/plain-english",
+		"machines/local/plugins/source/superpowers",
 		"machines/local/plugins/source/tokeneconomizer",
 	})
 	for _, m := range []string{lead, "reviewer"} {

@@ -102,7 +102,7 @@ func TestSourcePlugin(t *testing.T) {
 	if !strings.HasPrefix(dir, filepath.Join(cache, "sources", srcTool)+string(filepath.Separator)) {
 		t.Fatalf("source dir = %q, want a folder in %s", dir, cache)
 	}
-	want := []resolve.Plugin{{Library: "source", Path: srcTool, Abs: dir}}
+	want := []resolve.Plugin{{Library: pluginSource, Path: srcTool, Abs: dir}}
 	if !reflect.DeepEqual(m.Plugins, want) {
 		t.Errorf("plugins = %+v, want %+v", m.Plugins, want)
 	}

@@ -19,7 +19,9 @@
         "add_dirs": [
           "$WORK"
         ],
-        "capabilities": [],
+        "capabilities": [
+          "superpowers"
+        ],
         "herdr": {
           "ready": "status"
         },
@@ -78,6 +80,7 @@
       },
       "effective": {
         "capabilities": [
+          "superpowers",
           "core:plain-english",
           "core:tokeneconomizer",
           "core:codegraph"
@@ -97,6 +100,9 @@
             "Read",
             "Skill(plain-english:simple-english)",
             "Skill(simplify)",
+            "Skill(superpowers:systematic-debugging)",
+            "Skill(superpowers:test-driven-development)",
+            "Skill(superpowers:verification-before-completion)",
             "mcp__codegraph__codegraph_explore"
           ],
           "deny": [
@@ -180,7 +186,7 @@
           "library": "core",
           "path": "personas/developer.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:d03cba1bf2c2fc4e2e93ac61d5ec4510a012ee28309fecea9fd14ae15852003e"
+          "content_hash": "sha256:d01d9618494e5c2d79dc944b4dc550c146d34ddae4149811bb003b9e07eac8b0"
         },
         {
           "library": "core",
@@ -250,6 +256,12 @@
         },
         {
           "library": "core",
+          "path": "capabilities/superpowers.yaml",
+          "version": "0.1.0",
+          "content_hash": "sha256:3dd408c4e8d174693c7c8e9a9ac8af08da22ed52583fb0270da493f053aef1c7"
+        },
+        {
+          "library": "core",
           "path": "capabilities/plain-english.yaml",
           "version": "0.1.0",
           "content_hash": "sha256:4677f99f5d08012f5541fbce7bab4946878b3cdc6b010bb26d73e3f5a8d39ebc"
@@ -282,7 +294,9 @@
         "add_dirs": [
           "$WORK"
         ],
-        "capabilities": [],
+        "capabilities": [
+          "superpowers"
+        ],
         "herdr": {
           "ready": "status"
         },
@@ -335,6 +349,7 @@
       },
       "effective": {
         "capabilities": [
+          "superpowers",
           "core:plain-english",
           "core:tokeneconomizer",
           "core:codegraph"
@@ -353,6 +368,9 @@
             "Grep",
             "Read",
             "Skill(plain-english:simple-english)",
+            "Skill(superpowers:systematic-debugging)",
+            "Skill(superpowers:test-driven-development)",
+            "Skill(superpowers:verification-before-completion)",
             "mcp__codegraph__codegraph_explore"
           ],
           "deny": [
@@ -432,7 +450,7 @@
           "library": "core",
           "path": "personas/lead.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:7a24f6855a7a5c873e5b9c1b2b30f1b1eaa30c54bf6075b5dce84f849bc7fcb5"
+          "content_hash": "sha256:3aa58a7fa197821f3104e7c274678f4588d4cf3d46a2425b0b918b5b907eedbd"
         },
         {
           "library": "core",
@@ -475,6 +493,12 @@
           "path": "protocols/review-round.md",
           "version": "0.1.0",
           "content_hash": "sha256:9c913d99a830fa3978e342dd9cad315ce39afe0718c60275d8abde1bbd26753e"
+        },
+        {
+          "library": "core",
+          "path": "capabilities/superpowers.yaml",
+          "version": "0.1.0",
+          "content_hash": "sha256:3dd408c4e8d174693c7c8e9a9ac8af08da22ed52583fb0270da493f053aef1c7"
         },
         {
           "library": "core",
@@ -782,6 +806,13 @@
       "commit": "be0582261310208a594ed1b5662cb392a4b3399f"
     },
     {
+      "name": "superpowers",
+      "kind": "git",
+      "track": "releases",
+      "version": "v1.0.0",
+      "commit": "52796669118c1ca4ea18336b54833114008090f8"
+    },
+    {
       "name": "tokeneconomizer",
       "kind": "git",
       "track": "releases",
@@ -791,6 +822,7 @@
   ],
   "plugins": {
     "machines/local/plugins/source/plain-english": "sha256:49e2c6dc85bfec503682073e9fda4da782528f3054e406ff953bad53ef22cac3",
+    "machines/local/plugins/source/superpowers": "sha256:371f2e50ff9ed6378fd4f32eb2b110cfcbe9d8bbc5a8757e535246a49bd04aca",
     "machines/local/plugins/source/tokeneconomizer": "sha256:5326b83d88867395085bd5c7b80720d882d0c55a1ab7e4aa21854c0e2ff9519c"
   },
   "task_templates": [

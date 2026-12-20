@@ -76,7 +76,9 @@ The design follows these points:
   folders with `add`. The capability gives the plugin and an allow rule for
   each skill. It is not a core tool.
 - The core personas `lead` and `developer` name the capability. A list of a
-  higher layer drops it without an error. The design page says so.
+  higher layer drops it without an error. Their list also replaces a list of
+  `base` or `claude`, so a capability that a project gives there does not reach
+  them. The design page says both.
 - The developer writes each test and its code with `test-driven-development`.
   "Your human partner" is the lead for the developer and the user for the lead.
   The lead uses `verification-before-completion` before it states that work

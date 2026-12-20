@@ -56,6 +56,9 @@
       "Grep",
       "Read",
       "Skill(plain-english:simple-english)",
+      "Skill(superpowers:systematic-debugging)",
+      "Skill(superpowers:test-driven-development)",
+      "Skill(superpowers:verification-before-completion)",
       "mcp__codegraph__codegraph_explore"
     ],
     "defaultMode": "auto",

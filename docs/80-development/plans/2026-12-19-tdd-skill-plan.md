@@ -665,6 +665,7 @@ is in `internal/claude/claude.go`.
 | Commits squashed or rebased | The quoted run of the report stands. | C12 |
 | A fix round that changes only tests | Case 4, or case 8 for a test that checks the repository. | C10 |
 | A project patch that sets `capabilities` | The member loses the skills, and its prompt says what to do. | C8, C14 |
+| A patch of `base` or `claude` that sets `capabilities` | `lead` and `developer` do not get that list, because their own list replaces it. A patch of each of the two names the capability. | C9 |
 | A project capability or plugin folder of the name `superpowers` | The project capability wins. A project plugin folder and the source copy have different paths in the session. Claude Code loads both, shows each skill one time and gives no warning (F5). | C8; probe F5 |
 | A new entry in `.claude-plugin/` upstream | It goes to the root of the copy. `make sources-check` finds it. The backlog row of R-14 asks `update` to name it. | C6 |
 | A skill names a skill that the copy lacks | The skill rule of `skills.md`. | C15 |
