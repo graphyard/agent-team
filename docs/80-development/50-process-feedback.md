@@ -522,10 +522,13 @@ regular `.md` files.
 
 **Planned lessons.** When the row or the task of a `planned` lesson closes, the
 next improve step sets the new status: `trial`, `adopted`, `backported` or
-`retired`. A row that closes with no change of the process gives `retired`. Only
-a task that puts the rule into a prompt changes the status on its own branch,
-because a test refuses a prompt that names a `planned` lesson. The steward makes
-this change there too.
+`retired`. A row that closes with no change of the process gives `retired`. The
+new status is in the batch that the user approves
+([section 8.3](#83-the-batch-of-the-owner),
+[section 9](#9-approvals-and-the-light-check)). Only a task that puts the rule
+into a prompt changes the status on its own branch, because a test refuses a
+prompt that names a `planned` lesson. The user approves the status with that
+task, and the steward makes this change there too.
 
 **New notes.** A note of a mistake that no lesson covers gets no file of its own
 at first (owner decision, 2026-12-20). It stays in a list in the report of the
