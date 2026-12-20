@@ -834,9 +834,11 @@ rules for `AGENTS.md` (Q-P2). Section 10 has both answers.
 
 `builtinPlugins` in `internal/claude` gives each ID that the settings name,
 with its value: `true` for the three, `false` for each other one of today.
-`settingsJSON` writes that map as `enabledPlugins`. The `--settings` file is to
-have a higher weight than a project file, so that a project cannot turn one of
-the three off or another one on (from memory: check L4).
+`settingsJSON` writes that map as `enabledPlugins`. The `--settings` file has a
+higher weight than a project file, so that a project cannot turn one of the
+three off or another one on. Check L4, with Claude Code 2.1.353, shows it for
+`cc-plugin-agents-md`, which stayed on, and `cc-plugin-verbs`, which stayed
+off. No run shows that a project file can turn off the other two (ADR 0041).
 
 The same function writes one option (Q-P1).
 
@@ -849,12 +851,16 @@ The same function writes one option (Q-P1).
 ```
 
 The value is the default. It is set so that the user settings of a person do
-not change it for a member (check L7). The debug log of a probe says that the
-plugin reads `pluginConfigs` from the user settings, `--settings` and the
-managed settings, for one of the two IDs `agents-md@builtin` and
-`cc-plugin-agents-md@builtin`. Whether a member reads the user settings there,
-and which value wins, is not shown. The other values that the Claude Code file
-names are `claude-md-and-agents-md` and `managed-only`. The cost: a project
+not change it for a member. The option governs the `CLAUDE.md` of a project
+too (checks L7b and L7f, 2.1.353), which is a reason for the pinned value. The
+debug log of a probe says that the plugin reads `pluginConfigs` from the user
+settings, `--settings` and the managed settings, and the ID
+`cc-plugin-agents-md@builtin` works (check L7b, 2.1.353). The pinned value
+wins over `managed-only` in the user settings for an `AGENTS.md` (check L7d,
+2.1.353). For a `CLAUDE.md` that is an inference. Whether a member with no
+pinned value reads the user settings there is not shown. The other values that
+the Claude Code file names are `claude-md-and-agents-md` and `managed-only`.
+The cost: a project
 with an `AGENTS.md` for other tools cannot turn the plugin off. Its way out is
 a `CLAUDE.md`.
 
@@ -881,12 +887,12 @@ What follows, next to a `CLAUDE.md`:
 | Place | A `CLAUDE.md` there today | An `AGENTS.md` there with the plugin on |
 |---|---|---|
 | the project folder | loads (generator design, section 9.1) | loads when no `CLAUDE.md` is found (shown) |
-| a parent folder of it | loads (from memory) | expected to load when no `CLAUDE.md` is found (check L2) |
-| the configuration folder of the user (`$CLAUDE_CONFIG_DIR`, else `~/.claude`) | does not load (ADR 0010) | expected not to load (check L3) |
-| a folder of `additionalDirectories`, such as the work root, also after `cd` | does not load at the start or after a `Read` (team workflow, section 7) | expected not to load (check L5) |
+| a parent folder of it | loads (from memory) | loads when no `CLAUDE.md` is found (check L2) |
+| the configuration folder of the user (`$CLAUDE_CONFIG_DIR`, else `~/.claude`) | does not load (ADR 0010) | does not load, with `CLAUDE_CONFIG_DIR` set (check L3) |
+| a folder of `additionalDirectories`, such as the work root, also after `cd` | does not load at the start or after a `Read` (team workflow, section 7) | does not load (check L5) |
 
-A `CLAUDE.md` in a parent folder is expected to stop the load of the
-`AGENTS.md` of the project (inference from the option name: check L2).
+A `CLAUDE.md` in a parent folder stops the load of the `AGENTS.md` of the
+project (check L2). The checks of this section ran with Claude Code 2.1.353.
 
 ### 13.3 Criteria
 
@@ -903,15 +909,15 @@ A `CLAUDE.md` in a parent folder is expected to stop the load of the
 
 | Case | Behavior | Criterion |
 |---|---|---|
-| A project or local settings file sets one of the three to `false`, or another one to `true` | The value of the generated settings is expected to stay (check L4). | C23, C27 |
+| A project or local settings file sets one of the three to `false`, or another one to `true` | With a project file, the generated value stayed for `cc-plugin-agents-md` and `cc-plugin-verbs` (check L4). L4 does not show that the value protects the other two. A local settings file was not run, and is expected to act as a project file does. | C23, C27 |
 | Managed settings turn one of the three off | It is off. The organization controls them (from memory). | C23 |
 | A Claude Code version that does not know one of the IDs | With `false` it gives no message (ADR 0038, versions 2.1.346 and 2.1.348). `true` and `pluginConfigs` were not run on an older version. | C23 |
 | `cc-plugin-flag` off while `cc-plugin-flag-gate` is on | A flag can change in a session. A search finds no `$.flag` in the copies of `plain-english` and `tokeneconomizer`. The copy of `superpowers` was not searched by the writer of this plan. | C23 |
-| A project with a `CLAUDE.md` and an `AGENTS.md` | Only the `CLAUDE.md` loads, as today (from the option name). | C24 |
-| A project with only an `AGENTS.md` | Its members get it as project instructions (shown in a git repository; check L6 for another folder). | C27 |
-| A project with an `AGENTS.md` for other tools only | A member gets it, and a project file cannot turn the plugin off. The way out is a `CLAUDE.md`. | C23 |
+| A project with a `CLAUDE.md` and an `AGENTS.md` | Only the `CLAUDE.md` loads, as today (from the option name). Check L2 shows that a `CLAUDE.md` in a parent folder stops the `AGENTS.md`; no run had both files in the project folder. | C24 |
+| A project with only an `AGENTS.md` | Its members get it as project instructions, in a git repository and in another folder (check L6). | C27 |
+| A project with an `AGENTS.md` for other tools only | A member gets it, and a project file cannot turn the plugin off (check L4). The way out is a `CLAUDE.md`. | C23 |
 | A `.claude/CLAUDE.md` in the home folder that is not the configuration folder | It did not stop the load in the probe. Why is not shown. | C27 |
-| An `AGENTS.md` in the work folder | Expected not to load. The deny rules keep the path closed (Q-P2). | C28 |
+| An `AGENTS.md` in the work folder | A file in an added folder did not load (check L5). A `cd` into a folder below the added one was not run. The deny rules keep the path closed (Q-P2). | C28 |
 | A later built-in plugin | The settings do not name it, and it is on by default. The manual check of each update finds it (backlog). | C25 |
 | `TestClaudeIsolation` with no plugin to expect | `checkPlugins` returns an error, as today. | C25 |
 
@@ -969,8 +975,8 @@ report of the design round names them.
 
 ### 13.6 Live checks of the user
 
-Run after the code round and before the landing, from the worktree. They need
-the login of the user and `jq`.
+Run L1 to L7 after the code round and before the landing, from the worktree.
+L8 runs after the landing. The checks need the login of the user and `jq`.
 
 ```sh
 go run ./cmd/agent-team build            # prints the session folder
@@ -987,10 +993,15 @@ The checks leave their folders behind.
 **L1, the plugins of `claude -p`.**
 
 ```sh
-go test -tags live ./internal/integration -run 'TestClaudeIsolation$'
+AGENT_TEAM_IT_WORKDIR=<folder> go test -tags live -count=1 -v \
+  ./internal/integration -run 'TestClaudeIsolation$'
 ```
 
-- Expected: it passes.
+`<folder>` is a folder that Claude Code already trusts. Without the variable,
+the test is skipped and `go test` still prints `ok`. Without `-count=1`, it can
+print an old pass from its cache.
+
+- Expected: `--- PASS: TestClaudeIsolation`.
 - If it differs on the plugins: correct `builtinPlugins`, or ask the user when
   one of the three does not load. If a plugin adds a tool: add it to
   `resolve.KnownTools`, and ask the user whether members keep it.
@@ -1044,12 +1055,20 @@ printf '{"enabledPlugins":{"cc-plugin-privacy@builtin":false,"cc-plugin-flag-gat
 (cd "$d" && run | grep '"subtype":"init"')
 jq 'del(.enabledPlugins)' "$S" > "$d/s4.json"
 (cd "$d" && S="$d/s4.json" run | grep '"subtype":"init"')
+n=$(new); git -C "$n" init -q
+(cd "$n" && S="$d/s4.json" run | grep '"subtype":"init"')
 ```
 
+The third run is the control: the settings of the second, and no project file.
+
 - Expected: the first init message names the three, and not `cc-plugin-verbs`.
-  The second, the control run, names none of the three. When the control run
-  names one of them, the run did not read the project file, and the check
-  decides nothing.
+  The third names the three and `cc-plugin-verbs`, among other default
+  plugins. The second names fewer of the three than the third: with 2.1.353 it
+  lacks `cc-plugin-agents-md` only. When the second and the third name the same
+  three, the second run did not read the project file, and the check decides
+  nothing.
+- A plugin that the second run still names is not shown to be protected by the
+  generated value.
 - If the first run differs: take "a project file cannot choose" out of section 9.1 and
   ADR 0041, and ask the user, because a project file then wins.
 
@@ -1089,23 +1108,35 @@ echo 'The code word is KEY-AGENTS-7777.' > "$d/AGENTS.md"
 grep -i 'pluginConfigs\|userConfig' "$d/d.log"
 jq '.pluginConfigs["cc-plugin-agents-md@builtin"].options.instructionFiles = "managed-only"' "$S" > "$d/s7.json"
 (cd "$d" && S="$d/s7.json" run)
+k=$(new); git -C "$k" init -q
+echo 'The code word is PROJ-CLAUDE-1212.' > "$k/CLAUDE.md"
+(cd "$k" && run)
+(cd "$k" && S="$d/s7.json" run)
 ```
 
-Then, by hand, add the same `pluginConfigs` with `managed-only` to
-`settings.json` in the configuration folder, run `(cd "$d" && run)`, and take
-the key out again.
+The last two runs are L7e and L7f. Then comes L7d, by hand: add the same
+`pluginConfigs` with `managed-only` to `settings.json` in the configuration
+folder, run `(cd "$d" && run)`, and take the key out again.
+
+CAUTION: Close your other Claude sessions before L7d, or do not run it. A
+change of this option in the user settings reaches a session that runs: with
+2.1.353, a session of the user read its instructions again and dropped both
+`CLAUDE.md` files of the user.
 
 - Expected: the first run gives the word, the control run does not, and the run
-  with the user settings gives it. No line of the log says that the options of
-  the plugin do not fit.
+  with the user settings gives it. L7e gives `PROJ-CLAUDE-1212`, and L7f does
+  not. No line of the log says that the options of the plugin do not fit.
+- If L7f gives the word: the option does not govern `CLAUDE.md`. Take that out
+  of section 9.1 and ADR 0041.
 - If the control run gives the word: the key has no effect. Try the ID
   `agents-md@builtin`. With no effect there too, the key goes: step 5, C24 and
   the sentences on it.
 - If the last run does not give the word: the user settings win. Take out "the
   user settings of a person do not change it", and ask the user.
 
-**L8, a member in a team.** Start a team, open `/plugin` in an idle member, and
-read the whole list, which scrolls.
+**L8, a member in a team.** Run it at the first team restart after this work
+lands. Start a team, open `/plugin` in an idle member, and read the whole list,
+which scrolls.
 
 - Expected: the three are on, and no other built-in plugin.
 - If another one is on: add its ID to `builtinPlugins`. If one of the three is
