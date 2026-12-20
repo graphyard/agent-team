@@ -60,8 +60,9 @@ Goals:
 - A member gets a fresh context from a new process, not from `/clear`.
 - Only the orchestrator talks to the user. The other members cannot open a
   question dialog.
-- A run is one task. It ends with a hand-off file on main (R33). An improve
-  step follows (R34).
+- A run is one task. It ends with a hand-off file on main (R33). A short
+  improve step runs after every two or three landed tasks (R34,
+  [ADR 0042](90-decisions/0042-short-improve-steps.md)).
 - Each repeated mistake of the lessons gets a mechanism: a command, a
   script, a test, a native deny rule or a herdr feature. A prompt rule is
   the last choice, and a deny rule that lists forbidden forms keeps its
@@ -118,7 +119,7 @@ Anti-goals:
 | Give a member a fresh context with `/clear`, or stop for the owner before a verdict. | Run 2026-12-12 (`.agent-team/feedback/runs/2026-12-12-agent-team-gitignore.md` at commit `e80ac81`) D15; run commit-check-script (`.agent-team/feedback/runs/2026-12-14-commit-check-script.md` at commit `e80ac81`) P-8; run additive-list-merge, analysis item 2 | `restart` (section 5.2) |
 | Answer the multi-tab question dialogs of the lead by keyboard. A stray text became the answer of one tab. | Run 2026-12-12 D6; run commit-check-script P-9 | one user channel (section 5.5) |
 | Route each hand-off and each dialog. | Run 2026-12-12, analysis "Manual orchestration" | the orchestrator (section 5.1) |
-| Restart the whole team after a persona change. | Run 2026-12-12 D8 | changes land only between runs (R33, R34) |
+| Restart the whole team after a persona change. | Run 2026-12-12 D8 | changes land in an improve step, after every two or three landed tasks, and the restart is between two tasks (R34, [ADR 0042](90-decisions/0042-short-improve-steps.md)) |
 | Archive and clean up a task with typed steps. The probe files were lost in two runs in a row. | Run 2026-12-12 D12, D26; run additive-list-merge, top of the record | `task archive`, `task clean` (section 5.2) |
 | `cd` into the task worktree for the landing push. | Run developer-report-name (`.agent-team/feedback/runs/2026-12-12-developer-report-name.md` at commit `e80ac81`), lead notes; lessons `I-61`, `I-96` | `land` (section 5.2) |
 | Write the hand-off file. | Hand-off 2026-12-14 and hand-off 2026-12-15 (`.agent-team/feedback/handoffs/2026-12-14.md` and `2026-12-15.md` at commit `e80ac81`) | the orchestrator (section 5.4) |
