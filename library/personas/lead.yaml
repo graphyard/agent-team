@@ -1,5 +1,6 @@
 extends: claude
 model: {name: opus, effort: high}
+capabilities: [superpowers]
 tools:
   allow:
     add:

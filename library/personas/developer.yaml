@@ -1,4 +1,5 @@
 extends: claude
+capabilities: [superpowers]
 tools:
   allow:
     add:

@@ -196,14 +196,17 @@ func TestCorePersonaTools(t *testing.T) {
 		team        *resolve.Team
 		allow, deny []string
 	}{
-		{lead, team, allowed(workRule(team), allowTaskCheck), denied(addedDeny(f.root, team, lead)...)},
+		{
+			lead, team, allowed(append(skillRules(), workRule(team), allowTaskCheck)...),
+			denied(addedDeny(f.root, team, lead)...),
+		},
 		{reviewer, team, allowed(reviewRule(team)), denied(addedDeny(f.root, team, reviewer)...)},
 		{
 			adversarial, withAdv, allowed(verdictRules(withAdv)...),
 			denied(addedDeny(f.root, withAdv, adversarial)...),
 		},
 		{
-			developer, team, allowed(append(devRules(team), toolSimplify)...),
+			developer, team, allowed(slices.Concat(devRules(team), skillRules(), []string{toolSimplify})...),
 			slices.DeleteFunc(denied(addedDeny(f.root, team, developer)...),
 				func(r string) bool { return r == toolAgent }),
 		},
@@ -1132,7 +1135,7 @@ func TestCapabilityLookupOrder(t *testing.T) {
 			// The plugins of the core tools come after those of the persona.
 			want := slices.Clone(tt.plugins)
 			for _, name := range []string{"plain-english", "tokeneconomizer"} {
-				want = append(want, resolve.Plugin{Library: "source", Path: name, Abs: f.env.Sources[name]})
+				want = append(want, resolve.Plugin{Library: pluginSource, Path: name, Abs: f.env.Sources[name]})
 			}
 			if got := member(t, team, lead).Plugins; !reflect.DeepEqual(got, want) {
 				t.Errorf("Plugins = %v, want %v", got, want)
@@ -1173,6 +1176,7 @@ func TestPromptSourcesTwoMembersOnePersona(t *testing.T) {
 		libCore + ":personas/lead.yaml", libProject + ":" + teamTFile,
 		libCore + ":" + rulesFragment, libCore + ":" + workFragment, libCore + ":" + briefProtocol,
 		libCore + ":" + gitFragment, libCore + ":" + searchFragment, libCore + ":" + reviewProtocol,
+		libCore + ":capabilities/superpowers.yaml",
 		libCore + ":capabilities/plain-english.yaml", libCore + ":capabilities/tokeneconomizer.yaml",
 		libCore + ":capabilities/codegraph.yaml", // the core tools
 	}
