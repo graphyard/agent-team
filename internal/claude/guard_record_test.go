@@ -148,6 +148,9 @@ func cdTargetSequences() []cdSequence {
 		{"a target that is a link", memberDev, []cdStep{
 			run(wt, "cd '{scratch}/link'", pass), run(wt, git, ruleCd), run(inner, git, pass),
 		}},
+		{"a shell in a link to the target", memberDev, []cdStep{
+			run(wt, "cd '{scratch}/link'", pass), run("{scratch}/link", git, pass),
+		}},
 		// bash keeps the name of a link in the path of a cd, and takes .. from
 		// that name, unless cd has -P.
 		{"a cd through a link and ..", memberDev, []cdStep{
@@ -177,7 +180,7 @@ func TestGuardCdRecord(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
 	cdFolders(t, f)
-	compared := testutil.CountCases(t, 27)
+	compared := testutil.CountCases(t, 28)
 	for _, c := range cdSequences() {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
