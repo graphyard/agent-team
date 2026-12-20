@@ -709,9 +709,8 @@ its own review and merge, before S2a1: G1 to G4.
    [ADR 0037](90-decisions/0037-task-file-templates.md).
 8. The protocols task; done:
    [ADR 0039](90-decisions/0039-protocols-between-members.md).
-9. The task of the `test-driven-development` skill of the developer: the
-   [backlog](80-development/40-backlog.md) row "Add superpowers to the core
-   library" gives its content.
+9. The task of the `test-driven-development` skill of the developer; done:
+   [ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md).
 10. G4, the review and lead rules, moved as protocols: the
     `adversarial-reviewer` member of the core default team, the verdict gate
     of the lead and the other lead rules (part (3) of the backlog row "Move

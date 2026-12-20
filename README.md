@@ -391,6 +391,11 @@ design is in [docs/25-tool-sources.md](docs/25-tool-sources.md).
 | plain-english | `github.com/b1rdmania/claude-plain-english-skill` | git, tagged releases | MIT, Copyright (c) 2025-2026 b1rdmania; it includes `AminBlg/SimpleEnglish`, MIT, Copyright (c) 2026 AminBlg |
 | tokeneconomizer | `github.com/microsoft/TokenEconomizer` | git, default branch | MIT, Copyright (c) 2026 Microsoft |
 | codegraph | `github.com/colbymchenry/codegraph` | release archive for each platform | MIT. The archive also holds a Node.js runtime and npm packages, each with its own licence. |
+| superpowers | `github.com/obra/superpowers` | git, tagged releases | MIT, Copyright (c) 2025 Jesse Vincent |
+
+agent-team takes three skills of superpowers (`test-driven-development`,
+`systematic-debugging` and `verification-before-completion`), its plugin
+manifest files and its license, and no hook.
 
 agent-team changes the TokenEconomizer copy with one patch,
 [library/patches/tokeneconomizer/toolprune-off.patch](library/patches/tokeneconomizer/toolprune-off.patch):

@@ -17,11 +17,8 @@
 > protocols `brief-report` and `review-round`.
 > Not yet: the time measurements of section 11. The test times the session
 > writing with the libraries already open. No test times a cold fetch of a
-> library or a source. Also the capability `superpowers` and the skill rule
-> of `lead` and `developer` (sections 7.3 and 7.6), which
-> [ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md)
-> proposes; and the live checks of the three built-in plugins that are on and
-> of the option of one of them (section 9.1).
+> library or a source. Also the live checks of the three built-in plugins that
+> are on and of the option of one of them (section 9.1).
 > [ADR 0041](90-decisions/0041-built-in-plugins-that-stay-on.md) stays
 > proposed until they ran.
 
