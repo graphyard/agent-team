@@ -218,12 +218,12 @@ func TestPrepareAddFolders(t *testing.T) {
 
 		var got []string
 
-		err = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		err = fs.WalkDir(os.DirFS(dir), ".", func(p string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
 				return err
 			}
 
-			got = append(got, filepath.ToSlash(strings.TrimPrefix(p, dir+string(filepath.Separator))))
+			got = append(got, p)
 
 			return nil
 		})
