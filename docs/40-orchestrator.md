@@ -180,6 +180,9 @@ Anti-goals:
   each fix round. In run commit-check-script, the context of the lead alone
   reached "4% until auto-compact" (P-10).
 
+The [owner decision of 2026-12-20](#owner-decision-on-the-two-coordinators-2026-12-20)
+changes this split.
+
 ### 4.5 Message routes
 
 - **Keep `messages: {hub: development-lead}` (chosen).** The orchestrator is
@@ -204,6 +207,10 @@ Anti-goals:
 ## 5. The design
 
 ### 5.1 Roles
+
+The owner changed this split on 2026-12-20
+([owner decision](#owner-decision-on-the-two-coordinators-2026-12-20)). The
+table and the sections that follow from it still show the split of 2026-12-13.
 
 | Member | Owns | Talks to |
 |---|---|---|
@@ -1220,6 +1227,10 @@ defect found after the landing; then (b).
 
 Owner decision of 2026-12-15: (a), then (b) after two runs with the orchestrator that land with no defect found after the landing.
 
+Changed by the [owner decision of 2026-12-20](#owner-decision-on-the-two-coordinators-2026-12-20):
+the orchestrator pushes to GitHub after the yes of the owner, and it is open if
+the hook still follows.
+
 ### Question 6: which models do the two coordinators use?
 
 The run records (at commit `e80ac81`) do not measure the
@@ -1285,7 +1296,45 @@ parallel-developer trial stays after the orchestrator (section 7).
 
 The design review also found that the "not ranked" rule of question 3
 would retire rows that the owner holds on purpose. Section 8.3 of the
-process feedback design exempts them.
+process feedback design exempts them. Changed by ADR 0042: the "not ranked"
+rule ended. Section 8 of that page says when an owner decision holds a lesson
+([ADR 0042](90-decisions/0042-short-improve-steps.md)).
+
+### Owner decision on the two coordinators (2026-12-20)
+
+The owner decided on 2026-12-20 that the development lead keeps the management
+of the development process. The orchestrator does not replace it.
+
+The orchestrator owns these parts:
+
+- the user channel: each question and dialog to the owner, and the answers
+  back;
+- the lifecycle of the members and the team: start, stop, a restart with a
+  fresh context, and a restart of the team;
+- the watch for stuck members and open dialogs;
+- the push to GitHub after the yes of the owner.
+
+The development lead owns these parts:
+
+- the briefs, the findings and the review loop;
+- the routing (R1, R2), and the gates and the limits on rounds and verdicts
+  (R3 to R5);
+- GOAL and DONE WHEN (R6 to R8), and `status.md` and `log.md` (R9);
+- `task archive`, `task clean` and the hand-off (R33);
+- the improve phase with the steward (R34).
+
+The development lead sends each question for the owner to the orchestrator.
+
+The decision covers the two reasons of the old split:
+
+- Context: the orchestrator restarts the lead with a fresh context between
+  tasks, and `status.md` lets the lead resume.
+- Checks of the gates: `agent-team task check` must check the limits and the
+  evidence of the gates in code. No other member judges them.
+
+The [backlog](80-development/40-backlog.md) has a row for this decision. The
+row names the places that must change and the open questions. The other
+sections of this page still show the split of 2026-12-13.
 
 ## 11. Review responses
 
