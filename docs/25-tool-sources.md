@@ -446,8 +446,9 @@ repository does not change (section 12).
   as a warning: an `update` would fail. For `superpowers` it also checks that
   the root of the copy holds only `.claude-plugin/`, `LICENSE`,
   `marketplace.json`, `plugin.json` and `skills/`, that `skills/` holds
-  exactly the three skill folders, that the plugin manifest declares no
-  component, and that `find-polluter.sh` keeps its mode. It needs the network. CI runs it once
+  exactly the three skill folders, that the plugin manifest has none of the
+  keys `agents`, `commands`, `hooks` and `mcpServers`, and that
+  `find-polluter.sh` keeps its mode. It needs the network. CI runs it once
   a day, on Linux and on macOS, so that a broken upstream shows before a user runs `update`. To
   raise `tested`, a developer changes it, runs `make sources-check`, and
   releases agent-team. *(Builder-check call.)* Tests of `lock`, `update` and

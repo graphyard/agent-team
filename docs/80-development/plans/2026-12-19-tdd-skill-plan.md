@@ -132,7 +132,8 @@ With a newer release:
 - **A new entry in `.claude-plugin/` goes to the root of the copy.** So a
   `hooks/`, `agents/`, `commands/` or `.mcp.json` that upstream puts there
   would be part of the plugin. A new manifest can also declare a component.
-- `make sources-check` finds both at `tested` (C6), and warns at the newest
+- `make sources-check` finds a new entry, and a component that the manifest
+  declares with one of the four keys of C6, at `tested`. It warns at the newest
   version. CI runs it once a day. `update` does not run it. So a member can get
   such an entry after an `update`, before the check of the maintainers warns.
   `lock` takes `tested`, which the check covers.
@@ -1119,7 +1120,7 @@ The last two runs are L7e and L7f. Then comes L7d, by hand: add the same
 folder, run `(cd "$d" && run)`, and take the key out again.
 
 CAUTION: Close your other Claude sessions before L7d, or do not run it. A
-change of this option in the user settings reaches a session that runs: with
+change of this option in the user settings can reach a session that runs: with
 2.1.353, a session of the user read its instructions again and dropped both
 `CLAUDE.md` files of the user.
 
