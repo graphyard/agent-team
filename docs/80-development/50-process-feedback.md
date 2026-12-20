@@ -595,7 +595,8 @@ becomes `retired`, with `Home: expired`. A single note leaves the list of the
 report by the same rule. An improve step does not count as a landed task. The
 steward counts the notes of a step before it looks for expiries, so a note in
 the sixth task starts the count again. A lesson does not expire while an owner
-decision in its `Decided` line holds it.
+decision in its `Decided` line holds it. A decision holds a lesson only when it
+says so and names when the hold ends.
 
 When a mistake comes back after its lesson retired, and the lesson was not
 merged, the steward sets the lesson to `proposed` again, with its old tally and
