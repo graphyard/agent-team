@@ -67,7 +67,8 @@ turn the plugin off, because the generated settings are to win over a project
 file. Its way out is a `CLAUDE.md`.
 
 The deny rules keep a closed path closed. Claude Code loads no `CLAUDE.md`
-from the work root, which a member gets from `additionalDirectories`, and the
+from the work root, which a member gets from `additionalDirectories` (a probe,
+[team workflow design, section 7](../30-team-workflow.md#7-personas)), and the
 `CLAUDE.md` rules hold if that changes. The new rules do the same for an
 `AGENTS.md`.
 
