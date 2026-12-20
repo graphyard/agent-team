@@ -257,8 +257,9 @@ One improve step is open at a time, so no two branches change one `Tally` line.
    `broken`.
 2. It counts each note as [section 8](#8-the-lesson-files) says. When a lesson
    covers a note with the tag `new`, the steward asks the lead for a correction
-   of the tag while the member still knows the case, and writes the answer in
-   its report. Then it checks in the archive whether each task used each lesson
+   of the tag while the member still knows the case. It asks for all such tags
+   in one message to the lead, and writes the answer in its report. Then it
+   checks in the archive whether each task used each lesson
    in `trial`, also with no note. It writes the check in its report: each trial
    that a task used, with a quote from the archive, and one line for each task
    with the IDs of the trials that the task did not use.

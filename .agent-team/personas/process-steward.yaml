@@ -62,10 +62,11 @@ prompt: |
      the order of their file names. Then read `log.md` for slips and lesson
      IDs that no process note names.
   2. Count each note and each slip as section 8 says. If a lesson covers a
-     note with the tag `new`, ask the lead for the correct tag. Put a single
-     note in the list of your report, which takes over the list of the last
-     report. For a second note of the same mistake, make a new lesson file
-     with the status `proposed`. Make its ID with the date and
+     note with the tag `new`, ask the lead for the correct tags, in one
+     message for all such notes. This step is your brief to send it. Put a
+     single note in the list of your report, which takes over the list of the
+     last report. For a second note of the same mistake, make a new lesson
+     file with the status `proposed`. Make its ID with the date and
      `openssl rand -hex 3`.
   3. Check each lesson in `trial` against each archive: did the task use
      it, also with no note? Quote the archive only for a trial that the task

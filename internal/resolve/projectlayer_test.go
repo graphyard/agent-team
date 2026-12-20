@@ -118,11 +118,77 @@ func TestTrialRulesNameCoreSections(t *testing.T) {
 	}
 }
 
+// projectMarks returns, for each member, the words that its prompt has one
+// time each.
+func projectMarks() map[string][]string {
+	// personalSettings is the rule of fragments/personal-settings.md.
+	const personalSettings = "Before the steps of a probe that changes the personal settings of the user, " +
+		"write a warning: each running session that reads these settings sees the change. " +
+		"Name these sessions, and ask the user to close them first. Say how the settings come back."
+
+	developerMarks := []string{
+		"10. **Red run.**", "- Check 5, docs agree. Lesson `I-98`:", "- Check 6, same kind. Trial `I-100`:",
+		"`sh scripts/same-kind.sh '<pattern>'`", "`sh scripts/check-messages.sh <remote>/<default branch>`",
+		personalSettings,
+	}
+	return map[string][]string{
+		developer:     developerMarks,
+		"developer-2": developerMarks,
+		reviewer: {
+			"Write each new round of your output file as a new level-2 section",
+			"Review rounds: give each finding the ID",
+			personalSettings,
+		},
+		adversarial: {personalSettings},
+		lead: {
+			"23. Dependents of a brief", "`agent-team explain --member <member>`",
+			"passes the \"General core\" check",
+			personalSettings,
+			// Rules 14, 16, 17 and 24.
+			"At the end of a run, give the text of the new hand-off to the writer of the branch, " +
+				"who commits it one time",
+			"Log each question that you bring to the user on a line of its own, with its time and the stage",
+			"these kinds, of their measures and of the exceptions.",
+			"After each landing, write in `log.md` how many tasks landed since the last step. " +
+				"When the steward asks for the correct tag of a process note, ask the member that wrote the note. " +
+				"After a step that changes a prompt, ask the user to restart the team between two tasks.",
+		},
+		"process-steward": {
+			// The text before the steps.
+			"In a short improve step after every two or three landed tasks, you collect the feedback",
+			"names the tasks of the step, in the order of their landings",
+			"is the one home of the format, the status values and each counting rule: " +
+				"notes, tally, merges and expiry. Read it before you count.",
+			// Steps 1, 2, 3, 4, 6, 7 and 8.
+			"Then read `log.md` for slips and lesson IDs that no process note names.",
+			"If a lesson covers a note with the tag `new`, ask the lead for the correct tags, " +
+				"in one message for all such notes. This step is your brief to send it.",
+			"Put a single note in the list of your report, which takes over the list of the last report. " +
+				"For a second note of the same mistake, make a new lesson file with the status `proposed`.",
+			"Quote the archive only for a trial that the task used. Then look for the lessons and single notes " +
+				"that expire, and for the `planned` lessons whose row or task closed.",
+			"write a recommendation in its `Measure` line: " +
+				"backport, adopt for the project only, continue the trial, or retire.",
+			"One part is the table of what waits for each task or backlog row. Another part is the batch " +
+				"for the user, as section 8.3 says: at most 5 new changes, grouped by theme, " +
+				"in dialogs of at most 4 questions.",
+			"- a backport: add a row to `docs/80-development/40-backlog.md` and set the lesson to " +
+				"`core candidate`; - another change that waits for a task: add a row there, " +
+				"or use one that exists, and set the lesson to `planned`;",
+			"8. Tell the lead that the branch is ready for its check.",
+			// The text after the steps.
+			"no `Status` or `Home` of a lesson, except for a retired lesson whose mistake comes back",
+			"often a project file cannot fix it. The lesson is `planned`.",
+		},
+	}
+}
+
 // TestProjectPatchesBuild checks A22: the project layer of this repository
 // (its personas, fragments and team) builds on the core library, the developer
 // has the core definition of done once and only the project parts of it in its
 // patch, the reviewer has the round rule of the core once and its own finding
-// IDs, and the lead has the guidance for DEPENDENTS.
+// IDs, and the lead has the guidance for DEPENDENTS. The other marks pin the
+// words of the project rules that say what a member does.
 func TestProjectPatchesBuild(t *testing.T) {
 	t.Parallel()
 
@@ -133,23 +199,10 @@ func TestProjectPatchesBuild(t *testing.T) {
 		t.Fatalf("the team has %d members, want %d", len(built.Members), wantMembers)
 	}
 
-	developerMarks := []string{
-		"10. **Red run.**", "- Check 5, docs agree. Lesson `I-98`:", "- Check 6, same kind. Trial `I-100`:",
-		"`sh scripts/same-kind.sh '<pattern>'`", "`sh scripts/check-messages.sh <remote>/<default branch>`",
-	}
-	marks := map[string][]string{
-		developer:     developerMarks,
-		"developer-2": developerMarks,
-		reviewer: {
-			"Write each new round of your output file as a new level-2 section",
-			"Review rounds: give each finding the ID",
-		},
-		lead: {
-			"23. Dependents of a brief", "`agent-team explain --member <member>`",
-			"passes the \"General core\" check",
-		},
-	}
+	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
+	// Each mark counts, so a member name with no match cannot hide its marks.
+	comparedMarks := testutil.CountCases(t, 37)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {
@@ -165,6 +218,8 @@ func TestProjectPatchesBuild(t *testing.T) {
 				if got := strings.Count(prompt, s); got != 1 {
 					t.Errorf("the prompt of %s has %q %d times, want 1", m.Name, s, got)
 				}
+
+				comparedMarks()
 			}
 		})
 	}
