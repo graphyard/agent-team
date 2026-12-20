@@ -39,4 +39,4 @@ field `DONE WHEN` of your report, not in the table.
 9. **Design quality.** List the searches that you ran for existing code before you
    added code, and the code that you reused or removed.
 10. **Red run.** For each change, the evidence that the red run rule asks for:
-    the quoted run, or the line with the reason.
+    each quoted run and each line with a reason.

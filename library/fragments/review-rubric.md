@@ -28,9 +28,13 @@ change is P2, with a proposed follow-up task. Give the evidence: each
 `path:line` involved, and for a duplicate, the existing code that the
 change should use.
 
-Red run: a change that needs a red run by the rule below is P1 when its report
-has no run and no reason that the rule allows. A change that needs none by that rule, and has no line in the
-report with its reason, is P2. The rule:
+Red run: the rule below gives each part of a change one case, and each case says
+what the report holds. A change is P1 when its report lacks a run that its case
+asks for and gives no reason that the case allows in its place, when code of a
+change whose case asks for a failing test was written before that test, or when
+its case asks for the approval of the lead and it has none. A commit with the
+test and without the code, at which the test fails, shows the failing run too. A
+change that lacks a reason line that its case asks for is P2. The rule:
 
 {{include "fragments/red-run.md"}}
 

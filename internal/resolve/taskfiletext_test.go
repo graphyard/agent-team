@@ -179,7 +179,8 @@ func checkDoneFragment(t *testing.T) {
 	if !strings.Contains(c7, "steps 3 and 4 of the coding workflow") {
 		t.Errorf("check 7 does not link steps 3 and 4: %q", c7)
 	}
-	if !strings.Contains(c10, "the red run rule") || !strings.Contains(c10, "the line with the reason") {
+	const evidence = "each quoted run and each line with a reason"
+	if !strings.Contains(c10, "the red run rule") || !strings.Contains(c10, evidence) {
 		t.Errorf("check 10 does not name the red run rule or ask for the reason line: %q", c10)
 	}
 	for _, rule := range append(redRunCases(), orderRules()...) {
@@ -216,14 +217,95 @@ func TestDefinitionOfDone(t *testing.T) {
 	checkDoneFragment(t)
 }
 
-// redRunCases returns the marks of the four cases of the red run rule (A17).
-func redRunCases() []string {
-	return []string{
-		"A change that a test covers:",
-		"Each change of behavior that no test covers",
-		"A change of docs only:",
-		"A change that does not change behavior",
+// redRunCase is one case of the red run rule: the mark that starts it and the
+// words that it holds.
+type redRunCase struct {
+	mark  string
+	holds []string
+}
+
+// redRunTable returns the eight cases of the red run rule in their order
+// (C10). Each case says what the report holds.
+func redRunTable() []redRunCase {
+	return []redRunCase{
+		{"A change of docs only,", []string{
+			"also of the rules files of a repository: no red run.",
+			"A prompt or a template that the repository builds or ships is not docs, nor is another file that " +
+				"its program reads.",
+			"for example `docs only`.",
+		}},
+		{"A typo, a rewording with the same meaning, or a comment,", []string{
+			"when it renames nothing and changes nothing of what the code or a member does, or of what a " +
+				"check accepts: no red run.",
+			"For this case, none of these is such a change: other words in a message that no program parses, " +
+				"a file that a tool writes again, such as a golden file, and a test that holds the old words, or " +
+				"a number from them, and gets the new ones.",
+			"for example `same-meaning reword`.",
+		}},
+		{"A file that a tool makes from another part of the change or from the tests,", []string{
+			"such as generated code, a golden file or a coverage baseline: no run of its own.",
+			"for example `generated`.",
+			"A golden file that is written again after the code is not the failing test of the change.",
+			"A lock file that takes a new version is not this case.",
+		}},
+		{"A change of tests only,", []string{
+			"the report quotes a run of each case that is new or checks something new, against code that the " +
+				"case must reject (a mutant).",
+			"for example `tests tidied`.",
+			"It also gives the reason for each case that the change removes, turns off or makes accept more.",
+			"A test that checks the repository itself, so the docs, the file names, the comments or the form " +
+				"of the code, and not what the program does or ships, is not this case when it is new or what " +
+				"it accepts changes.",
+		}},
+		{"A new version of a dependency or a tool to fix a fault that a check shows:", []string{
+			"the report quotes that check, for example a vulnerability scan, before and after the change.",
+		}},
+		{"A change that no test can run,", []string{
+			"and a change of behavior for which no test can fail on the old code,",
+			"the report quotes a run that shows the old and the new behavior, or says why no run is possible, " +
+				"and the lead approves it.",
+			"the report also says why no test can fail. A test that is only hard to write makes neither kind.",
+		}},
+		{"A refactoring (the code changes, its behavior does not),", []string{
+			"each other new version that changes no behavior and is not to fix a fault: a test covers it, " +
+				"and the report quotes its passing run before and after the change.",
+			"When no test covers it, add one before the change and see it pass.",
+			"add no test for the removed code.",
+		}},
+		{"Each other change,", []string{
+			"the test comes first, and no code of the change is written before its failing test.",
+			"For a test that checks the repository itself, first add a case that it decides wrongly today; " +
+				"for a new one, run it on a text that it must refuse.",
+			"A test that does not compile is not the failing test:",
+			"Code written before its failing test, also to explore, is removed and written again.",
+			"The report quotes the failing run and the passing run.",
+		}},
 	}
+}
+
+// redRunCases returns the marks of the cases of the red run rule.
+func redRunCases() []string {
+	cases := redRunTable()
+	out := make([]string, 0, len(cases))
+	for _, c := range cases {
+		out = append(out, c.mark)
+	}
+	return out
+}
+
+// caseBody returns the text of case i of cases in text: from its mark to the
+// mark of the next case. It fails the test when the next case is not after it.
+func caseBody(t *testing.T, text string, cases []redRunCase, i int) string {
+	t.Helper()
+	_, body, _ := strings.Cut(text, cases[i].mark)
+	if i+1 == len(cases) {
+		return body
+	}
+	body, _, found := strings.Cut(body, cases[i+1].mark)
+	if !found {
+		t.Fatalf("the case %q is not before the case %q", cases[i].mark, cases[i+1].mark)
+	}
+	return body
 }
 
 // orderRules returns the marks of the order of the checks (A30), in steps 3
@@ -254,45 +336,51 @@ func step(t *testing.T, text string, n int) string {
 	return text[start:]
 }
 
-// TestCodingWorkflowRedRun checks A17 and C33: step 1 includes the fragment of
-// the red run rule, and the fragment has the four cases, once each. The text of
-// steps 1 and 2 asks for a test only when the rule does.
+// TestCodingWorkflowRedRun checks C10 and C11: step 1 includes the fragment of
+// the red run rule, and the fragment has the eight cases in their order, once
+// each, with what each one holds. Steps 1 and 2 ask for a run before the
+// change only when the case does.
 func TestCodingWorkflowRedRun(t *testing.T) {
 	t.Parallel()
 	coding := words(fragment(t, codingFragment))
 	one := step(t, coding, 1)
 	lead := "1. Follow the red run rule for the change, and give in your report what it asks for. " +
-		"When it asks for a test, do the red run before you change the code, and quote the test command " +
-		"and its failing output. The rule: " + includeOf(redRunFragment)
+		"When it asks for a run before the change, do that run before you change the code, and quote the " +
+		"command and its output. The rule: " + includeOf(redRunFragment)
 	if !strings.HasPrefix(one, lead) {
 		t.Errorf("step 1 is %q, want the start %q", one, lead)
 	}
-	two := "2. Make the change. When step 1 ran a test, the change must make it pass: run the test again."
+	two := "2. Make the change. When step 1 did a run, do it again after the change: a test or a check " +
+		"must then pass."
 	if got := strings.TrimSpace(step(t, coding, 2)); got != two {
 		t.Errorf("step 2 is %q, want %q", got, two)
 	}
 	text := words(fragment(t, redRunFragment))
-	compared := testutil.CountCases(t, 4)
-	for _, c := range redRunCases() {
-		t.Run(c, func(t *testing.T) {
+	intro := "Each part of a change gets one case: the first of these cases that fits it. " +
+		"One commit can hold several parts, such as code and docs, or a prompt and its golden files. " +
+		"The tests of a change of behavior, of a refactoring or of a rewording are part of that change. - "
+	if !strings.HasPrefix(text, intro) {
+		t.Errorf("the fragment starts %.300q, want %q", text, intro)
+	}
+	cases := redRunTable()
+	compared := testutil.CountCases(t, 8)
+	for i, c := range cases {
+		t.Run(c.mark, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			if got := strings.Count(text, c); got != 1 {
-				t.Errorf("the fragment has %q %d times, want 1", c, got)
+			if got := strings.Count(text, c.mark); got != 1 {
+				t.Fatalf("the fragment has %q %d times, want 1", c.mark, got)
 			}
-			if strings.Contains(coding, c) {
-				t.Errorf("the coding workflow states the case %q itself", c)
+			if strings.Contains(coding, c.mark) {
+				t.Errorf("the coding workflow states the case %q itself", c.mark)
+			}
+			body := caseBody(t, text, cases, i)
+			for _, s := range c.holds {
+				if !strings.Contains(body, s) {
+					t.Errorf("the case %q lacks %q", c.mark, s)
+				}
 			}
 		})
-	}
-	for _, s := range []string{
-		"`docs only`", "`same-meaning reword`",
-		"When no test can run the change",
-		"the report quotes a run that shows the old and the new behavior, or says why no run is possible.",
-	} {
-		if !strings.Contains(text, s) {
-			t.Errorf("the fragment lacks %q", s)
-		}
 	}
 }
 
@@ -378,7 +466,7 @@ func TestCodingRulesOnce(t *testing.T) {
 	t.Parallel()
 	prompt := fullPrompt(t, developer)
 	rules := append(redRunCases(), orderRules()...)
-	const wantRules = 11
+	const wantRules = 15
 	if len(rules) != wantRules {
 		t.Fatalf("%d rules, want %d", len(rules), wantRules)
 	}
@@ -423,14 +511,17 @@ func TestQuotedOutputRuleOnce(t *testing.T) {
 	inCorePrompts(t, onceEach(), quotedRule)
 }
 
-// The two sentences of the rubric that rank the red run (A16).
+// The sentences of the rubric that rank the red run (C12).
 const (
-	rubricP1 = "a change that needs a red run by the rule below is P1 when its report has no run " +
-		"and no reason that the rule allows."
-	rubricP2 = "A change that needs none by that rule, and has no line in the report with its reason, is P2."
+	rubricP1 = "Red run: the rule below gives each part of a change one case, and each case says what the " +
+		"report holds. A change is P1 when its report lacks a run that its case asks for and gives no reason " +
+		"that the case allows in its place, when code of a change whose case asks for a failing test was " +
+		"written before that test, or when its case asks for the approval of the lead and it has none. " +
+		"A commit with the test and without the code, at which the test fails, shows the failing run too."
+	rubricP2 = "A change that lacks a reason line that its case asks for is P2."
 )
 
-// TestRubricRedRun checks A16: each of the two sentences is once in the prompt
+// TestRubricRedRun checks C12: each of the two texts is once in the prompt
 // of each reviewer, and in no other prompt; the rubric includes the rule and
 // states no case of it itself.
 func TestRubricRedRun(t *testing.T) {

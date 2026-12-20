@@ -4,11 +4,11 @@ Follow these steps for each code change, unless the rules of the repository
 say otherwise.
 
 1. Follow the red run rule for the change, and give in your report what it asks
-   for. When it asks for a test, do the red run before you change the code, and
-   quote the test command and its failing output. The rule:
+   for. When it asks for a run before the change, do that run before you change
+   the code, and quote the command and its output. The rule:
 {{include "fragments/red-run.md"}}
-2. Make the change. When step 1 ran a test, the change must make it pass: run
-   the test again.
+2. Make the change. When step 1 did a run, do it again after the change: a test
+   or a check must then pass.
 3. Run the linter of the repository and fix each issue. Then run `/simplify`, and
    apply its fixes. Give `/simplify` the acceptance criteria of your brief, so that
    it does not report a required item. In a fix round, run `/simplify` on the diff
