@@ -1,0 +1,561 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package claude_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/graphyard/agent-team/internal/claude"
+	"github.com/graphyard/agent-team/internal/resolve"
+	"github.com/graphyard/agent-team/internal/testutil"
+)
+
+const (
+	pass = "pass"
+
+	guardBash     = "Bash"
+	guardMonitor  = "Monitor"
+	guardEdit     = "Edit"
+	guardWrite    = "Write"
+	guardNotebook = "NotebookEdit"
+
+	memberLead   = "lead"
+	memberDev    = "developer"
+	memberAdv    = "adversarial-reviewer"
+	memberSolo   = "solo"
+	configEnv    = "CLAUDE_CONFIG_DIR"
+	refusalInput = 100
+
+	classWorktree   = "worktree"
+	modeAuto        = "auto"
+	eventPreTool    = "PreToolUse"
+	keyCommand      = "command"
+	ruleParse       = "parse"
+	ruleProtected   = "protected"
+	ruleDestructive = "destructive"
+	ruleCd          = "cd"
+
+	keyGuard    = "guard"
+	keyGit      = "git"
+	keyGuardGit = keyGuard + "." + keyGit
+	keyFilePath = "file_path"
+)
+
+var (
+	errNoHook   = errors.New("settings.json has no PreToolUse hook")
+	errNoScript = errors.New("no guard script")
+)
+
+// guardClass returns the folder class that the persona of the member name has,
+// or "" for a member with none.
+func guardClass(name string) string {
+	switch name {
+	case memberLead:
+		return "coordinator"
+	case memberDev, "reviewer", "process-steward", memberAdv:
+		return classWorktree
+	default:
+		return ""
+	}
+}
+
+// guardCase is one row of testdata/guard-cases.json: a member, the folder of
+// its shell, the call, and the decision: "pass" or the rule that refuses it.
+type guardCase struct {
+	Member  string `json:"member"`
+	Folder  string `json:"folder"`
+	Tool    string `json:"tool"`
+	Command string `json:"command"`
+	Want    string `json:"want"`
+	Why     string `json:"why"`
+}
+
+// guardFixture is the folders of the guard tests: a project repository, a work
+// root with a task and a worktree of the project, a scratch folder, another
+// repository, the session folder and the state folder.
+type guardFixture struct {
+	root, work, task, worktree, probes, scratch, other, session, state string
+}
+
+func newGuardFixture(t *testing.T) *guardFixture {
+	t.Helper()
+	f := &guardFixture{
+		root:    testutil.GitSource(t, map[string]string{"README.md": "x\n"}),
+		work:    filepath.Join(t.TempDir(), "work"),
+		scratch: t.TempDir(),
+		other:   testutil.GitSource(t, map[string]string{"README.md": "y\n"}),
+	}
+	f.task = filepath.Join(f.work, "t1")
+	f.worktree = filepath.Join(f.task, "worktrees", "proj")
+	f.probes = filepath.Join(f.task, "probes-"+memberAdv)
+	f.session = filepath.Join(f.root, ".agent-team", "sessions", "s1")
+	f.state = filepath.Join(f.root, ".agent-team", "state", "t")
+	mkdirs(t, f.probes, filepath.Join(f.probes, "sub"), f.session, f.state)
+	add := exec.CommandContext(t.Context(), "git", "-C", f.root, //nolint:gosec // G204: git on folders of the test
+		"worktree", "add", "--quiet", "--detach", f.worktree)
+	add.Env = testutil.GitEnv()
+	out, err := add.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git worktree add: %v\n%s", err, out)
+	}
+	return f
+}
+
+func mkdirs(t *testing.T, dirs ...string) {
+	t.Helper()
+	for _, dir := range dirs {
+		err := os.MkdirAll(dir, 0o750)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// folder returns the folder that a case names.
+func (f *guardFixture) folder(name string) string {
+	return map[string]string{
+		"main": f.root, "wt": f.worktree, "task": f.task, "probes": f.probes, "scratch": f.scratch,
+		"other": f.other, "outside": "/usr", "gone": filepath.Join(f.task, "worktrees", "removed"),
+		"session": f.session, "probesub": filepath.Join(f.probes, "sub"),
+	}[name]
+}
+
+// expand fills the placeholders of a command of a case.
+func (f *guardFixture) expand(command string) string {
+	return strings.NewReplacer(
+		"{main}", f.root, "{wt}", f.worktree, "{task}", f.task, "{probes}", f.probes,
+		"{scratch}", f.scratch, "{other}", f.other, "{work}", f.work, "{home}", os.Getenv("HOME"),
+	).Replace(command)
+}
+
+// guardMember returns the member name of the team t, with the folder class of
+// guardClass in its persona.
+func guardMember(f *guardFixture, name string) *resolve.Member {
+	m := hookMember()
+	m.Name, m.SessionName, m.Workdir = name, "t-"+name+"-RUN", f.root
+	if class := guardClass(name); class != "" {
+		m.Persona[keyGuard] = map[string]any{keyGit: class}
+	}
+	switch name {
+	case memberLead:
+		m.Recipients = []string{developer}
+	case memberSolo:
+		m.Recipients = nil
+	default:
+	}
+	return m
+}
+
+// guardMap returns the output of Map for the member name.
+func guardMap(f *guardFixture, name string) (*claude.Output, error) {
+	paths := claude.Paths{
+		SessionDir: f.session, MemberDir: filepath.Join(f.session, "machines", "local", name),
+		Root: f.root, WorkRoot: f.work, StateDir: f.state,
+	}
+	return claude.Map(guardMember(f, name), paths)
+}
+
+// preToolUse returns the command of the PreToolUse hook of settings that
+// matches tool.
+func preToolUse(t *testing.T, settings []byte, tool string) (string, error) {
+	t.Helper()
+	for _, entry := range readSettings(t, settings).Hooks[eventPreTool] {
+		if slices.Contains(strings.Split(entry.Matcher, "|"), tool) && len(entry.Hooks) == 1 {
+			if command, ok := entry.Hooks[0][keyCommand].(string); ok {
+				return command, nil
+			}
+		}
+	}
+	return "", fmt.Errorf("%w for %s", errNoHook, tool)
+}
+
+// pyFile finds the script path that a hook command names, in single quotes.
+var pyFile = regexp.MustCompile(`'([^']+\.py)'`)
+
+// guardHook is one hook of one member: its command and the path of its
+// script, which writeGuardHook wrote there.
+type guardHook struct {
+	command, script string
+}
+
+// newGuardHook writes the guard script of the member name where its settings
+// command names it.
+func newGuardHook(t *testing.T, f *guardFixture, name string) guardHook {
+	t.Helper()
+	out, err := guardMap(f, name)
+	if err != nil {
+		t.Fatalf("map %s: %v", name, err)
+	}
+	return writeGuardHook(t, out.Settings, guardBash, out.Guard)
+}
+
+// writeGuardHook writes script where the PreToolUse command of settings for
+// tool names it.
+func writeGuardHook(t *testing.T, settings []byte, tool string, script []byte) guardHook {
+	t.Helper()
+	command, err := preToolUse(t, settings, tool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := pyFile.FindStringSubmatch(command)
+	if len(path) != 2 || len(script) == 0 {
+		t.Fatalf("%v for the hook command %q", errNoScript, command)
+	}
+	mkdirs(t, filepath.Dir(path[1]))
+	writeFile(t, path[1], string(script))
+	return guardHook{command: command, script: path[1]}
+}
+
+// fresh returns a copy of f with its own session folder and state folder, so
+// that the files of its hooks are its own.
+func (f *guardFixture) fresh(t *testing.T) *guardFixture {
+	t.Helper()
+	c := *f
+	c.session, c.state = t.TempDir(), filepath.Join(t.TempDir(), "state")
+	return &c
+}
+
+// env returns the environment of a hook run with no CLAUDE_CONFIG_DIR but the
+// one in extra.
+func env(extra ...string) []string {
+	kept := slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, configEnv+"=") })
+	return append(kept, extra...)
+}
+
+// commandInput returns the tool input of a call that runs command.
+func commandInput(command string) map[string]string {
+	return map[string]string{keyCommand: command}
+}
+
+// hookInput returns the JSON that Claude Code gives a PreToolUse hook for a
+// call of tool with the input toolIn in the folder cwd. agent is the ID of the
+// subagent that makes the call, when one does.
+func hookInput[V any](t *testing.T, tool, cwd string, toolIn map[string]V, agent ...string) string {
+	t.Helper()
+	in := map[string]any{
+		"hook_event_name": eventPreTool, "tool_name": tool, "tool_input": toolIn, "cwd": cwd,
+		"permission_mode": "auto", "tool_use_id": "toolu_1",
+	}
+	for _, id := range agent {
+		in["agent_id"] = id
+	}
+	data, err := json.Marshal(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// decide runs cmd with stdin and returns "pass" when the hook printed nothing,
+// else the rule that the reason of its deny decision starts with. A decision
+// other than deny fails t.
+func decide(t *testing.T, cmd *exec.Cmd, stdin string) string {
+	t.Helper()
+	var stderr bytes.Buffer
+	cmd.Stdin, cmd.Stderr = strings.NewReader(stdin), &stderr
+	stdout, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("hook with input %s: %v\n%s", stdin, err, stderr.String())
+	}
+	if len(stdout) == 0 {
+		return pass
+	}
+	out := hookOutput(t, stdin, stdout)
+	if out["permissionDecision"] != deny {
+		t.Fatalf("hook with input %s printed %q: it must deny or print nothing", stdin, stdout)
+	}
+	rule, _, _ := strings.Cut(out["permissionDecisionReason"], ":")
+	return rule
+}
+
+// runGuard runs the guard script as the settings command does, with python3 -I.
+func runGuard(t *testing.T, g guardHook, stdin string, extraEnv ...string) string {
+	t.Helper()
+	cmd := hookProcess(t, g.script)
+	cmd.Env = env(extraEnv...)
+	return decide(t, cmd, stdin)
+}
+
+// guardCaseCount is the number of rows of testdata/guard-cases.json.
+const guardCaseCount = 415
+
+// TestGuardCommands runs the guard over each command that a member is told to
+// run, and over each form that the guard refuses.
+func TestGuardCommands(t *testing.T) {
+	t.Parallel()
+	data, err := os.ReadFile(filepath.Join("testdata", "guard-cases.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []guardCase
+	err = json.Unmarshal(data, &cases)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := newGuardFixture(t)
+	compared := testutil.CountCases(t, guardCaseCount)
+	for i, c := range cases {
+		t.Run(fmt.Sprintf("%03d %s %s %s", i, c.Member, c.Want, c.Command), func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			own := f.fresh(t)
+			checkGuardCase(t, own, newGuardHook(t, own, c.Member), &c)
+		})
+	}
+}
+
+func checkGuardCase(t *testing.T, f *guardFixture, g guardHook, c *guardCase) {
+	t.Helper()
+	tool := c.Tool
+	if tool == "" {
+		tool = guardBash
+	}
+	folder := f.folder(c.Folder)
+	if folder == "" {
+		t.Fatalf("no folder %q", c.Folder)
+	}
+	stdin := hookInput(t, tool, folder, commandInput(f.expand(c.Command)))
+	if got := runGuard(t, g, stdin); got != c.Want {
+		t.Errorf("decision = %q, want %q (%s)", got, c.Want, c.Why)
+	}
+}
+
+// TestGuardInput checks that the guard refuses a hook input that it cannot
+// read, and passes a tool that it does not guard.
+func TestGuardInput(t *testing.T) {
+	t.Parallel()
+	f := newGuardFixture(t)
+	g := newGuardHook(t, f, memberDev)
+	cases := []struct{ name, stdin, want string }{
+		{"empty input", "", ruleParse},
+		{"not JSON text", "x", ruleParse},
+		{"a list", "[]", ruleParse},
+		{"no command", hookInput(t, guardBash, f.worktree, map[string]string{}), ruleParse},
+		{"no folder", `{"tool_name": "Bash", "tool_input": {"command": "git status"}}`, "git-folder"},
+		{"another tool", hookInput(t, "Read", f.root, map[string]string{keyFilePath: f.root}), pass},
+		{
+			"a monitor of a socket",
+			`{"tool_name": "Monitor", "tool_input": {"ws": {"url": "ws://localhost"}, "description": "x"}}`, pass,
+		},
+		{"a monitor with no source", hookInput(t, guardMonitor, f.worktree, map[string]string{}), ruleParse},
+		{"a command that is not text", `{"tool_name": "Bash", "tool_input": {"command": 1}}`, ruleParse},
+		{"an input that is text", `{"tool_name": "Bash", "tool_input": "ls"}`, ruleParse},
+		{
+			"a folder that is not text",
+			`{"tool_name": "Bash", "tool_input": {"command": "git status"}, "cwd": 5}`, "git-folder",
+		},
+		{
+			"a monitor with a command and a socket",
+			`{"tool_name": "Monitor", "tool_input": {"command": "rm -rf x", "ws": {}}}`, ruleDestructive,
+		},
+		{"a shell call with a socket and no command", `{"tool_name": "Bash", "tool_input": {"ws": {}}}`, ruleParse},
+		{"a file tool with no path", hookInput(t, guardWrite, f.worktree, map[string]string{}), ruleParse},
+	}
+	compared := testutil.CountCases(t, 14)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			if got := runGuard(t, g, c.stdin); got != c.want {
+				t.Errorf("decision = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// TestGuardProtected checks that the guard refuses an edit of the files that a
+// member must not change: the Claude config folder that CLAUDE_CONFIG_DIR
+// names, the session folder, the settings files of the project and of each
+// worktree, and the refusal logs.
+func TestGuardProtected(t *testing.T) {
+	t.Parallel()
+	f := newGuardFixture(t)
+	g := newGuardHook(t, f, memberDev)
+	config := filepath.Join(t.TempDir(), "claude-config")
+	mkdirs(t, config)
+	link := filepath.Join(t.TempDir(), "link")
+	err := os.Symlink(config, link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := configEnv + "=" + config
+	file := func(path string) map[string]string { return map[string]string{keyFilePath: path} }
+	cases := []struct {
+		name, env, tool string
+		input           map[string]string
+		want            string
+	}{
+		{"edit config", set, guardEdit, file(config + "/settings.json"), ruleProtected},
+		{"write config", set, guardWrite, file(config + "/new"), ruleProtected},
+		{"notebook config", set, guardNotebook, map[string]string{"notebook_path": config + "/n.ipynb"}, ruleProtected},
+		{"through a link", set, guardWrite, file(link + "/x"), ruleProtected},
+		{"redirect", set, guardBash, commandInput("echo x > '" + config + "/settings.json'"), ruleProtected},
+		{"tee", set, guardBash, commandInput("echo x | tee -a '" + config + "/a'"), ruleProtected},
+		{"the folder of the config folder", set, guardWrite, file(config + "-other/x"), pass},
+		{"relative", configEnv + "=rel-config", guardWrite, file(f.root + "/rel-config/x"), ruleProtected},
+		{"unset", "", guardWrite, file(config + "/x"), pass},
+		{"empty", configEnv + "=", guardWrite, file(config + "/x"), pass},
+		{"project settings", "", guardEdit, file(f.root + "/.claude/settings.json"), ruleProtected},
+		{"worktree settings", "", guardEdit, file(f.worktree + "/.claude/settings.local.json"), ruleProtected},
+		{"a session file", "", guardWrite, file(f.session + "/machines/local/lead/mcp.json"), ruleProtected},
+		{"a refusal log", "", guardWrite, file(f.state + "/refusals-developer.log"), ruleProtected},
+		{"a record of a cd", "", guardWrite, file(f.state + "/cd-developer.json"), ruleProtected},
+		{"another file of the state folder", "", guardWrite, file(f.state + "/notes"), pass},
+		{"settings of another folder", "", guardWrite, file(f.scratch + "/.claude/settings.json"), pass},
+		{"a relative redirect", "", guardBash, commandInput("echo x > .claude/settings.json"), ruleProtected},
+		{"a relative redirect out", "", guardBash, commandInput("echo x > ../.claude/settings.json"), pass},
+		{"a source file", set, guardWrite, file(f.worktree + "/a.go"), pass},
+		{"another file of .claude", "", guardWrite, file(f.worktree + "/.claude/other.json"), pass},
+		{"settings.json outside .claude", "", guardWrite, file(f.worktree + "/sub/settings.json"), pass},
+		{"settings of a probe folder", "", guardWrite, file(f.probes + "/proj/.claude/settings.json"), pass},
+		{"a log name in another folder", "", guardWrite, file(f.scratch + "/refusals-x.log"), pass},
+		{
+			"a quoted tilde", configEnv + "=" + os.Getenv("HOME") + "/guard-test-config",
+			guardBash, commandInput("echo x > '~/guard-test-config/settings.json'"), pass,
+		},
+		{
+			"a path from the home folder", configEnv + "=" + os.Getenv("HOME") + "/guard-test-config",
+			guardBash, commandInput("echo x > ~/guard-test-config/settings.json"), ruleProtected,
+		},
+	}
+	compared := testutil.CountCases(t, 26)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			var extra []string
+			if c.env != "" {
+				extra = []string{c.env}
+			}
+			if got := runGuard(t, g, hookInput(t, c.tool, f.worktree, c.input), extra...); got != c.want {
+				t.Errorf("decision = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// refusal is one line of a refusal log.
+type refusal struct {
+	Time   string `json:"time"`
+	Member string `json:"member"`
+	Tool   string `json:"tool"`
+	Rule   string `json:"rule"`
+	Reason string `json:"reason"`
+	Input  string `json:"input"`
+}
+
+// TestGuardLog checks that each refusal adds one line to the log of the member,
+// with the fields of the design and a secret value masked, that a pass adds
+// none, and that the guard still refuses when it cannot write the log.
+func TestGuardLog(t *testing.T) {
+	t.Parallel()
+	f := newGuardFixture(t)
+	g := newGuardHook(t, f, memberDev)
+	log := filepath.Join(f.state, "refusals-developer.log")
+	long := "SETTING=plainvalue rm -rf /x/" + strings.Repeat("y", 2*refusalInput)
+	input := func(c string) string { return hookInput(t, guardBash, f.worktree, commandInput(c)) }
+	if got := runGuard(t, g, input("ls")); got != pass {
+		t.Fatalf("decision = %q, want pass", got)
+	}
+	_, err := os.Stat(log)
+	if !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a pass wrote the log: %v", err)
+	}
+	if got := runGuard(t, g, input(long)); got != ruleDestructive {
+		t.Fatalf("decision = %q, want destructive", got)
+	}
+	checkRefusalLog(t, log)
+	// A folder in the place of the log makes it unwritable.
+	err = os.Remove(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mkdirs(t, log)
+	if got := runGuard(t, g, input(long)); got != ruleDestructive {
+		t.Errorf("with an unwritable log: decision = %q, want destructive", got)
+	}
+}
+
+func checkRefusalLog(t *testing.T, log string) {
+	t.Helper()
+	lines := readRefusals(t, log)
+	if len(lines) != 1 {
+		t.Fatalf("log has %d lines, want 1: %+v", len(lines), lines)
+	}
+	r := lines[0]
+	if r.Time == "" || r.Reason == "" || r.Member != "t-developer-RUN" ||
+		r.Tool != guardBash || r.Rule != ruleDestructive {
+		t.Errorf("log line = %+v", r)
+	}
+	unmasked := strings.Contains(r.Input, "plainvalue") || !strings.HasPrefix(r.Input, "SETTING=")
+	if len([]rune(r.Input)) > refusalInput || unmasked {
+		t.Errorf("logged input = %q, want the first %d characters with the value masked", r.Input, refusalInput)
+	}
+}
+
+func writeFile(t *testing.T, path, content string) {
+	t.Helper()
+	err := os.WriteFile(path, []byte(content), 0o600) //nolint:gosec // G703: a file of the test
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// checkToolsDenied checks that the settings, the args and the effective
+// configuration of out deny each tool of denied.
+func checkToolsDenied(t *testing.T, out *claude.Output, denied []string) {
+	t.Helper()
+	s := readSettings(t, out.Settings)
+	i := slices.Index(out.Args, "--disallowed-tools")
+	if i < 0 || i+1 >= len(out.Args) {
+		t.Fatalf("args = %q have no --disallowed-tools", out.Args)
+	}
+	args := strings.Split(out.Args[i+1], ",")
+	for _, tool := range denied {
+		if !slices.Contains(s.Permissions.Deny, tool) || !slices.Contains(args, tool) ||
+			!slices.Contains(out.Effective.Tools.Deny, tool) {
+			t.Errorf("%s is not denied: settings %q, args %q", tool, s.Permissions.Deny, args)
+		}
+	}
+}
+
+// TestMapGuardSettings checks that each member, with recipients or not, gets
+// the deny rules of the tools that act outside the team, and the guard hook
+// for each tool that it guards.
+func TestMapGuardSettings(t *testing.T) {
+	t.Parallel()
+	f := newGuardFixture(t)
+	denied := outside()
+	if len(denied) != 15 {
+		t.Fatalf("%d tools to deny, want 15", len(denied))
+	}
+	compared := testutil.CountCases(t, 3)
+	for _, name := range []string{memberLead, memberDev, memberSolo} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			out, err := guardMap(f, name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkToolsDenied(t, out, denied)
+			for _, tool := range []string{guardBash, guardMonitor, guardEdit, guardWrite, guardNotebook} {
+				_, err := preToolUse(t, out.Settings, tool)
+				if err != nil {
+					t.Error(err)
+				}
+			}
+		})
+	}
+}

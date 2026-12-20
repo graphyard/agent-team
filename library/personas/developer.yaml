@@ -1,5 +1,6 @@
 extends: claude
 capabilities: [superpowers]
+guard: {git: worktree}
 tools:
   allow:
     add:

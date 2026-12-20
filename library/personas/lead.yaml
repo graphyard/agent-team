@@ -1,6 +1,7 @@
 extends: claude
 model: {name: opus, effort: high}
 capabilities: [superpowers]
+guard: {git: coordinator}
 tools:
   allow:
     add:

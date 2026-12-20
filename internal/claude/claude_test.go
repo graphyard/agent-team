@@ -133,7 +133,7 @@ func TestArgsMinimalPersona(t *testing.T) {
 	if !slices.Equal(out.Args, want) {
 		t.Errorf("args\n got %q\nwant %q", out.Args, want)
 	}
-	wantSettings := "{\n" + isolationSettings +
+	wantSettings := "{\n" + isolationSettings + guardHooks +
 		"  \"permissions\": {\n    \"allow\": [],\n    \"defaultMode\": \"manual\",\n" +
 		"    " + denyJSON(outside(toolSend)) + "\n  },\n" + pluginOptions + "}\n"
 	if string(out.Settings) != wantSettings {
@@ -222,6 +222,25 @@ const isolationSettings = `  "autoMemoryEnabled": false,
   },
 `
 
+// guardHooks is the hooks key of each settings.json of the member session
+// with no recipients and no state folder: the guard.
+const guardHooks = `  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "command -p python3 -I '/t/machines/local/dev/claude/hooks/guard.py' || ` +
+	`{ echo 't-dev-a1b2c3: the guard could not run' \u003e\u00262; exit 2; }",
+            "timeout": 30,
+            "type": "command"
+          }
+        ],
+        "matcher": "Bash|Monitor|Edit|Write|NotebookEdit"
+      }
+    ]
+  },
+`
+
 // denyJSON returns the deny key of the permissions of settings.json with rules.
 func denyJSON(rules []string) string {
 	return "\"deny\": [\n      \"" + strings.Join(rules, "\",\n      \"") + "\"\n    ]"
@@ -244,7 +263,7 @@ func TestSettingsJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "{\n" + isolationSettings + `  "permissions": {
+	want := "{\n" + isolationSettings + guardHooks + `  "permissions": {
     "additionalDirectories": [
       "/a",
       "/b"
@@ -536,6 +555,9 @@ func TestBadValues(t *testing.T) {
 		{"env type", "env", []any{"A"}},
 		{"env value", "env.A", map[string]any{"A": 1}},
 		{"mode type", keyMode, 4},
+		{"guard type", keyGuard, "x"},
+		{"guard git type", keyGuardGit, map[string]any{keyGit: 1}},
+		{"guard git class", keyGuardGit, map[string]any{keyGit: "lead"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

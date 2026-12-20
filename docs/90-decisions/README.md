@@ -22,7 +22,7 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0011 | agent-team writes `.agent-team/.gitignore` | [ADR 0011](0011-generated-gitignore.md) | Accepted |
 | 0012 | Review and verdict files by member | [ADR 0012](0012-review-files-by-member.md) | Accepted; amended by [ADR 0015](0015-brief-file-per-fix-round.md), [ADR 0018](0018-review-rules-in-core.md) |
 | 0013 | The lead runs plain git | [ADR 0013](0013-lead-runs-plain-git.md) | Accepted; amended by [ADR 0035](0035-auto-mode-and-named-deny-rules.md) |
-| 0014 | Messages between members | [ADR 0014](0014-member-messages.md) | Accepted; amended by [ADR 0018](0018-review-rules-in-core.md), [ADR 0020](0020-replies-and-general-core.md), [ADR 0035](0035-auto-mode-and-named-deny-rules.md) |
+| 0014 | Messages between members | [ADR 0014](0014-member-messages.md) | Accepted; amended by [ADR 0018](0018-review-rules-in-core.md), [ADR 0020](0020-replies-and-general-core.md), [ADR 0035](0035-auto-mode-and-named-deny-rules.md), [ADR 0044](0044-guard-hook-and-member-boundary.md) |
 | 0015 | A brief file for each fix round | [ADR 0015](0015-brief-file-per-fix-round.md) | Accepted; amended by [ADR 0031](0031-lesson-files-for-process-feedback.md), [ADR 0036](0036-round-files-and-start-of-a-task.md) |
 | 0016 | Extra folders in the settings of the member | [ADR 0016](0016-extra-folders-in-settings.md) | Accepted |
 | 0017 | Add and remove entries of a persona tool list | [ADR 0017](0017-additive-tool-lists.md) | Accepted; amended by [ADR 0035](0035-auto-mode-and-named-deny-rules.md) |
@@ -33,7 +33,7 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0032 | The codegraph of the commands of members | [ADR 0032](0032-codegraph-commands-of-members.md) | Accepted |
 | 0033 | Operating and git rules in the core | [ADR 0033](0033-operating-and-git-rules-in-core.md) | Accepted |
 | 0034 | The Claude Code rules in the core persona claude | [ADR 0034](0034-claude-code-rules-in-the-claude-persona.md) | Accepted; amended by [ADR 0035](0035-auto-mode-and-named-deny-rules.md) |
-| 0035 | The auto mode and named deny rules in the core | [ADR 0035](0035-auto-mode-and-named-deny-rules.md) | Accepted; amended by [ADR 0041](0041-built-in-plugins-that-stay-on.md) |
+| 0035 | The auto mode and named deny rules in the core | [ADR 0035](0035-auto-mode-and-named-deny-rules.md) | Accepted; amended by [ADR 0041](0041-built-in-plugins-that-stay-on.md), [ADR 0044](0044-guard-hook-and-member-boundary.md) |
 | 0036 | Round files and the start of a task in the core | [ADR 0036](0036-round-files-and-start-of-a-task.md) | Accepted; amended by [ADR 0037](0037-task-file-templates.md), [ADR 0039](0039-protocols-between-members.md) |
 | 0037 | Task file templates and the task check command | [ADR 0037](0037-task-file-templates.md) | Accepted; amended by [ADR 0039](0039-protocols-between-members.md), [ADR 0040](0040-superpowers-skills-and-test-first.md) |
 | 0038 | The built-in plugins that the settings turn off | [ADR 0038](0038-built-in-plugins.md) | Accepted; amended by [ADR 0041](0041-built-in-plugins-that-stay-on.md) |
@@ -42,4 +42,4 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0041 | Three built-in plugins are on for each member | [ADR 0041](0041-built-in-plugins-that-stay-on.md) | Accepted |
 | 0042 | Short improve steps and planned lessons | [ADR 0042](0042-short-improve-steps.md) | Accepted |
 | 0043 | A name finds a file only by its exact name | [ADR 0043](0043-exact-file-names.md) | Accepted |
-| 0044 | A guard hook and a member boundary | [ADR 0044](0044-guard-hook-and-member-boundary.md) | Proposed |
+| 0044 | A guard hook and a member boundary | [ADR 0044](0044-guard-hook-and-member-boundary.md) | Accepted |

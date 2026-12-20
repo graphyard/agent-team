@@ -1,34 +1,57 @@
 # ADR 0044: A guard hook and a member boundary
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-20
 - Amends: [ADR 0035](0035-auto-mode-and-named-deny-rules.md) (the Claude
   config folder that `CLAUDE_CONFIG_DIR` names, which its boundary table
-  marks as not expressible)
+  marks as not expressible), [ADR 0014](0014-member-messages.md) (the
+  command of the send-message hook)
 
 ## Decision
 
 The build gives each member a guard and a boundary. The
 [configuration generator design](../20-config-generator.md#the-guard-and-the-member-boundary)
-is the one home of their behavior and limits.
+is the one home of their behavior and limits. The owner decided the points
+below on 2026-12-20.
 
 - A `PreToolUse` hook, `claude/hooks/guard.py`, for `Bash`, `Monitor`,
   `Edit`, `Write` and `NotebookEdit`. It denies a call or prints nothing.
+  Each member of each team gets it.
 - The persona key `guard.git`, `worktree` or `coordinator`, says where a
   member may run git. A persona without it has no git rule.
+- For a member with a git class, the guard records each `cd` alone, and it
+  refuses git until the shell is in the target.
+- In the main checkout, a `worktree` member runs only
+  `git rev-parse --show-toplevel`. So git there is refused after the worktree
+  of the member is gone. A `coordinator` may use the main checkout.
+- A member may run git in each worktree of the work root, not only in those
+  of its task.
+- The guard refuses each heredoc and each `sed -i`, a `cat` that waits for
+  input, each recursive `rm`, `sh -c`, `bash -c`, `eval`, a shell that reads
+  its input, and a command that it cannot read. A script file runs.
+- For a member with a git class, the guard refuses `git stash`, a forced
+  push, a forced delete of a branch, and a push by a member other than the
+  `coordinator`.
+- The guard protects the session folder of the team, the settings files, the
+  refusal logs, the records of a `cd` and the folder that `CLAUDE_CONFIG_DIR`
+  names, which it reads at each call.
 - Each generated hook runs as `command -p python3 -I`, blocks on each
-  failure, and adds each refusal to a log of the member in the state folder of
-  the team.
-- The build denies `mcp__claude-in-chrome`, `SavePlugin` and `Artifact` for
-  each member.
+  failure, and adds each refusal to a log of the member in the state folder
+  of the team. The log holds the first 100 characters of the input, with each
+  `NAME=value` value masked.
+- The build denies `mcp__claude-in-chrome`, `SavePlugin`, `Artifact`,
+  `ArtifactCheck`, `ArtifactComments`, `ArtifactData`, `PushNotification`,
+  `RemoteTrigger`, `CronCreate`, `CronDelete`, `CronList`, `DesignSync`,
+  `SendToProject` and `SendToProjectContext` for each member, and no persona
+  turns one on again. `WebSearch` and `WebFetch` stay.
 
 | Task | Mechanism | Why this one | What it cannot see | When it fails |
 |---|---|---|---|---|
-| A git command in a folder that the member may not use, and a `cd` that can move a later command | rules `git-form`, `git-folder` and `cd`, from the folder in the hook input and the parsed command | Deny rules match a command, not the folder of the shell. A start in the task worktree (the [orchestrator design](../40-orchestrator.md), M1) needs a probe of the trust prompt and helps only a member that stays in the worktree | a `cd` of the same batch, when the old folder is one that the member may use; git that a script, a `make` target or an alias runs | the call is blocked (exit 2) |
+| A git command in a folder that the member may not use, and a `cd` that can move a later command | rules `git-form`, `git-folder` and `cd`, from the folder in the hook input, the parsed command and the record of the last `cd` | Deny rules match a command, not the folder of the shell. A start in the task worktree (the [orchestrator design](../40-orchestrator.md), M1) needs a probe of the trust prompt and helps only a member that stays in the worktree | a command other than git in a batch with a `cd`; git that a script, a `make` target or an alias runs | the call is blocked (exit 2); a record that cannot be read or written is not used |
 | A destructive command on a built path | rule `destructive` on the parsed command, on the text before the shell expands it | A deny rule cannot say "a path with a variable", and it does not see `sh -c` or a heredoc to a shell (P7). The check of the text before expansion is the point: after it, `rm -rf "$D"` is one literal path | a script, an interpreter, `make` | the call is blocked |
 | An edit of the Claude config folder that `CLAUDE_CONFIG_DIR` names | rule `protected`, with the variable read from the environment of the hook at each call | A deny rule that the build writes would depend on the environment of the user at build time, so two builds of one lock file would differ. The hook also resolves links and has no glob characters | a command that writes the file itself, such as `cp` or a script (K10) | the call is blocked |
 | Hooks that fail closed, with a log of refusals | `command -p python3`, the wrapper that blocks on any non-zero exit, an alarm in the script, one log file for each member | A wrapper with `timeout` needs GNU coreutils on macOS; an absolute interpreter path from the build would make the output depend on the machine that builds | a disabled or managed hook, and a `python3` that hangs before the script starts | the call is blocked, and the line in the log can be missing when the log cannot be written |
-| No tool of `claude-in-chrome`, `SavePlugin` or `Artifact` | deny rules that the build adds, as for `ListAgents`, and `--no-chrome` if the deny rule leaves text of the server in the prompt | The persona list would not bind a project persona that replaces it, and `resolve.KnownTools` does not know these tools | a new tool of a later Claude Code that sends data outside | Claude Code refuses the call |
+| No tool that acts outside the team or outlives the run | deny rules that the build adds, as for `ListAgents` | The persona list would not bind a project persona that replaces it, and `resolve.KnownTools` does not know these tools | a new tool of a later Claude Code that sends data outside | Claude Code refuses the call |
 
 ## Rejected alternatives
 
@@ -41,7 +64,7 @@ is the one home of their behavior and limits.
 - **A `worktree` rule from a deny rule or a protocol role.** The deny of the
   main checkout or the role `lead` could stand for the class, but it would tie
   the guard to a rule of another purpose. A persona key says what it means.
-- **A build rule for `CLAUDE_CONFIG_DIR`** (the form in the backlog row). The
+- **A build rule for `CLAUDE_CONFIG_DIR`** (the form that the backlog had). The
   output would depend on the shell of the user, and a variable that differs at
   the launch would leave the folder open.
 - **`timeout` around the hook command.** macOS does not have it without GNU
@@ -53,6 +76,16 @@ is the one home of their behavior and limits.
   documented step.
 - **A hook that returns `allow` for a call that it passes.** `allow` lets the
   call skip the review of the `auto` mode.
+- **No record of a `cd`.** A `cd` in a batch does not move the other calls, so
+  a git command of the batch ran in the old folder, and a `coordinator` may
+  use the main checkout. The record refuses it there too.
+- **Git rules only for a member with a task.** A scratch repository in a
+  temporary folder shares nothing, but one rule for each folder needs no
+  judgment of the folder.
+- **`--no-chrome` now.** No probe shows yet what the deny rule leaves in the
+  prompt, so the build does not pass the flag.
+- **Protect the session folders of other teams.** The owner chose the session
+  folder of the current team only.
 
 ## Rationale
 

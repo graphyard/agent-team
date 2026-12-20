@@ -5,7 +5,6 @@ package claude_test
 
 import (
 	"encoding/json"
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -75,8 +74,8 @@ func withSettings(rules ...string) []string {
 
 // hookEntry is one entry of hooks.PreToolUse in settings.json.
 type hookEntry struct {
-	Matcher string              `json:"matcher"`
-	Hooks   []map[string]string `json:"hooks"`
+	Matcher string           `json:"matcher"`
+	Hooks   []map[string]any `json:"hooks"`
 }
 
 // permissions holds the deny list of settings.json.
@@ -105,12 +104,23 @@ func readSettings(t *testing.T, data []byte) messageSettings {
 // hookCommand returns the command of the one SendMessage hook of s, or ""
 // when s does not have exactly one such hook.
 func hookCommand(s messageSettings) string {
-	pre := s.Hooks["PreToolUse"]
-	if len(s.Hooks) != 1 || len(pre) != 1 || pre[0].Matcher != toolSend || len(pre[0].Hooks) != 1 ||
-		pre[0].Hooks[0]["type"] != "command" {
+	var found []string
+	for _, entry := range s.Hooks["PreToolUse"] {
+		if entry.Matcher != toolSend {
+			continue
+		}
+		for _, h := range entry.Hooks {
+			command, ok := h["command"].(string)
+			if !ok || h["type"] != "command" {
+				return ""
+			}
+			found = append(found, command)
+		}
+	}
+	if len(s.Hooks) != 1 || len(found) != 1 {
 		return ""
 	}
-	return pre[0].Hooks[0]["command"]
+	return found[0]
 }
 
 // runHook runs cmd with stdin and returns the hookSpecificOutput of its
@@ -123,8 +133,15 @@ func runHook(t *testing.T, cmd *exec.Cmd, stdin string) map[string]string {
 	if err != nil {
 		t.Fatalf("hook with input %q: %v", stdin, err)
 	}
+	return hookOutput(t, stdin, stdout)
+}
+
+// hookOutput returns the hookSpecificOutput of the decision stdout of a hook
+// run with stdin.
+func hookOutput(t *testing.T, stdin string, stdout []byte) map[string]string {
+	t.Helper()
 	var d map[string]map[string]string
-	err = json.Unmarshal(stdout, &d)
+	err := json.Unmarshal(stdout, &d)
 	if err != nil {
 		t.Fatalf("hook with input %q printed %q: %v", stdin, stdout, err)
 	}
@@ -410,8 +427,8 @@ func checkMessageArgs(t *testing.T, args, wantDeny []string) {
 }
 
 // checkMessageSettings checks the settings.json and the hook of out: with
-// recipients, the inbound setting, the hook entry and the script; with no
-// recipients, none of them. The settings deny list must be wantDeny.
+// recipients, the inbound setting, the SendMessage hook entry and the script;
+// with no recipients, none of them. The settings deny list must be wantDeny.
 func checkMessageSettings(t *testing.T, out *claude.Output, recipients, wantDeny []string) {
 	t.Helper()
 	s := readSettings(t, out.Settings)
@@ -419,7 +436,8 @@ func checkMessageSettings(t *testing.T, out *claude.Output, recipients, wantDeny
 		t.Errorf("settings deny = %q, want %q", s.Permissions.Deny, wantDeny)
 	}
 	if len(recipients) == 0 {
-		if s.CrossSessionInbound != nil || s.Hooks != nil || out.Hook != nil {
+		send := slices.ContainsFunc(s.Hooks["PreToolUse"], func(e hookEntry) bool { return e.Matcher == toolSend })
+		if s.CrossSessionInbound != nil || send || out.Hook != nil {
 			t.Errorf("no recipients: settings %s, hook %q", out.Settings, out.Hook)
 		}
 		return
@@ -427,7 +445,8 @@ func checkMessageSettings(t *testing.T, out *claude.Output, recipients, wantDeny
 	if s.CrossSessionInbound == nil || *s.CrossSessionInbound != "accept" {
 		t.Errorf("crossSessionInbound = %v", s.CrossSessionInbound)
 	}
-	const want = "python3 -I '" + dir + "/claude/hooks/send-message.py' || exit 2"
+	const want = "command -p python3 -I '" + dir + "/claude/hooks/send-message.py' || " +
+		"{ echo 't-developer-RUN: the send-message hook could not run' >&2; exit 2; }"
 	if got := hookCommand(s); got != want {
 		t.Errorf("hook command = %q, want %q in %s", got, want, out.Settings)
 	}
@@ -467,26 +486,6 @@ func TestHookCommandQuoting(t *testing.T) {
 	got := runHook(t, cmd, sendInput(`"`+leadName+`"`, `"`+leadName+`"`))
 	if got["permissionDecision"] != allow {
 		t.Errorf("command %q: decision %v", command, got)
-	}
-}
-
-// TestHookCommandNoPython runs the settings command with sh -c and a PATH
-// without python3. The command exits 2, so Claude Code blocks the call.
-func TestHookCommandNoPython(t *testing.T) {
-	t.Parallel()
-	session := t.TempDir()
-	out, err := claude.Map(hookMember(), claude.Paths{SessionDir: session, MemberDir: filepath.Join(session, "dev")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	command := hookCommand(readSettings(t, out.Settings))
-	cmd := exec.CommandContext(t.Context(), "sh", "-c", command) //nolint:gosec // G204: the generated hook command
-	cmd.Env = []string{"PATH=" + t.TempDir()}
-	cmd.Stdin = strings.NewReader(sendInput(`"`+leadName+`"`, `"`+leadName+`"`))
-	err = cmd.Run()
-	exit, ok := errors.AsType[*exec.ExitError](err)
-	if !ok || exit.ExitCode() != 2 {
-		t.Errorf("command %q without python3: err = %v, want exit status 2", command, err)
 	}
 }
 

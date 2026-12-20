@@ -4,8 +4,8 @@ Research date: 2026-12-15. This note collects what the
 [orchestrator design](../40-orchestrator.md) relies on: the facts about
 herdr and Claude Code with their sources, the notes of the dogfood
 environment that the design uses, and the questions that a probe must
-settle. A later probe goes into a new research note; this note keeps what
-was known on its date.
+settle. A later probe of these subjects adds its facts here, with its date.
+Each other fact keeps what was known on the research date.
 
 ## 1. Sources
 

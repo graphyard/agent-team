@@ -15,7 +15,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/graphyard/agent-team/internal/herdr"
 	"github.com/graphyard/agent-team/internal/resolve"
 )
 
@@ -39,7 +38,9 @@ const (
 // "plugins/". The members of one machine share these copies. Hook is the
 // content of claude/hooks/send-message.py, the PreToolUse hook that limits
 // the recipients of SendMessage; it is nil for a member that cannot send
-// messages. An Output is safe for concurrent reads.
+// messages. Guard is the content of claude/hooks/guard.py, the PreToolUse
+// hook that refuses the slips of a member. An Output is safe for concurrent
+// reads.
 type Output struct {
 	Effective    Effective
 	Args         []string
@@ -49,6 +50,7 @@ type Output struct {
 	SystemPrompt []byte
 	Plugins      map[string]string
 	Hook         []byte
+	Guard        []byte
 }
 
 // Effective is the configuration that a member gets from its persona, its
@@ -81,8 +83,8 @@ type Tools struct {
 	Deny  []string `json:"deny"  yaml:"deny"`
 }
 
-// Paths holds the folders that [Map] writes into the Args and the deny
-// rules of a member. Each is absolute, or empty when it is not known;
+// Paths holds the folders that [Map] writes into the Args, the deny rules
+// and the hooks of a member. Each is absolute, or empty when it is not known;
 // agent-team explain passes the placeholder "{{session.dir}}" as
 // SessionDir. The zero value has no folder. A Paths is safe for concurrent reads.
 type Paths struct {
@@ -99,27 +101,41 @@ type Paths struct {
 	// WorkRoot is the work root of the team ([resolve.WorkRoot]). An empty
 	// WorkRoot gives no settings rule for its worktrees.
 	WorkRoot string
+	// StateDir is the folder of the logs and records of the hooks of the
+	// team, .agent-team/state/<team>. An empty StateDir gives hooks with no
+	// log and no record.
+	StateDir string
 }
 
 // Map builds the [Output] of member m with the folders p. The allow and
 // deny lists are the persona lists joined with m.Allow and m.Deny, sorted,
 // without repeats. --name passes m.SessionName and is left out when it is
-// empty. The deny list of each member gains ListAgents and the other tools
-// that act outside the team, and no persona rule removes them.
+// empty.
+//
+// Each member gets the guard: settings.json gets a PreToolUse hook for
+// Bash, Monitor, Edit, Write and NotebookEdit, and Guard holds its script.
+// The persona key guard.git gives the member a git class, "worktree" or
+// "coordinator"; a member without it has no git rules. The deny list of each
+// member gains ListAgents and the other tools that act outside the team, and
+// no persona rule removes them.
+//
+// Each hook runs with the python3 of the default PATH of the system. It exits
+// 2 when its script does not run, so that Claude Code blocks the call, and it
+// adds each refusal to <p.StateDir>/refusals-<m.Name>.log. An empty
+// p.StateDir gives no log.
 //
 // When [resolve.Member.HasRecipients] reports true for m, the member can
 // send messages. The deny list loses SendMessage and gains the Edit rules
-// that keep the member from changing the files that limit
-// its messages: Edit(/<p.SessionDir>/**), so the member cannot change the
-// settings or the hook of any member of the session; and an Edit rule for
+// that keep the member from changing the files that limit its messages:
+// Edit(/<p.SessionDir>/**), so the member cannot change the settings or a
+// hook of any member of the session; and an Edit rule for
 // .claude/settings.json and .claude/settings.local.json in p.Root and in
-// each worktree <p.WorkRoot>/*/worktrees/*, so it cannot turn off the hook
+// each worktree <p.WorkRoot>/*/worktrees/*, so it cannot turn off the hooks
 // with disableAllHooks. settings.json gets crossSessionInbound "accept" and
 // a PreToolUse hook for SendMessage that runs
-// <p.MemberDir>/claude/hooks/send-message.py with python3 -I and exits 2 when
-// python3 fails. Hook holds that script, which allows a message only to a
-// name of m.Recipients. A nil or empty m.Recipients gives no hook, and the
-// deny list gains SendMessage.
+// <p.MemberDir>/claude/hooks/send-message.py. Hook holds that script, which
+// allows a message only to a name of m.Recipients. A nil or empty
+// m.Recipients gives no such hook, and the deny list gains SendMessage.
 //
 // MCP is the JSON of m.MCPServers. Env is m.Env, then the persona env,
 // which wins over it, then m.CoreEnv, which wins over both, then the
@@ -130,7 +146,7 @@ type Paths struct {
 // persona value read here has the wrong type, or when permission_mode,
 // model.name or model.effort is missing or empty. Safe for concurrent use
 // if the caller does not change m.
-func Map(m *resolve.Member, p Paths) (*Output, error) {
+func Map(m *resolve.Member, p Paths) (*Output, error) { //nolint:gocritic // hugeParam: callers give a value
 	if m == nil {
 		m = &resolve.Member{}
 	}
@@ -140,17 +156,14 @@ func Map(m *resolve.Member, p Paths) (*Output, error) {
 	}
 	allow, deny, mode := sortedUnion(pv.allow, m.Allow), slices.Concat(pv.deny, m.Deny), pv.mode
 	cdir := filepath.Join(p.MemberDir, "claude")
-	var hook []byte
-	hookPath := ""
 	if m.HasRecipients() {
 		deny = slices.DeleteFunc(deny, func(tool string) bool { return tool == toolSendMessage })
-		deny = append(deny, messageRules(p)...)
-		hook = hookScript(m.SessionName, m.Recipients)
-		hookPath = filepath.Join(cdir, filepath.FromSlash(HookFile))
+		deny = append(deny, messageRules(&p)...)
 	} else {
 		deny = append(deny, toolSendMessage)
 	}
 	deny = sortedUnion(deny, outsideTools())
+	hooks := memberHooks(m, &p, pv.gitClass)
 	modelName, effort, fallback := pv.modelName, pv.effort, pv.fallback
 	addDirs, budget, hasBudget, env := pv.addDirs, pv.budget, pv.hasBudget, pv.env
 
@@ -184,7 +197,7 @@ func Map(m *resolve.Member, p Paths) (*Output, error) {
 		flag("--max-budget-usd", strconv.FormatFloat(budget, 'f', -1, bitSize))
 	}
 
-	settings, err := settingsJSON(allow, deny, addDirs, mode, hookPath)
+	settings, err := settingsJSON(allow, deny, addDirs, mode, hooks)
 	if err != nil {
 		return nil, err
 	}
@@ -205,8 +218,50 @@ func Map(m *resolve.Member, p Paths) (*Output, error) {
 		MCP:          mcpJSON(eff.MCPServers),
 		SystemPrompt: []byte(m.Prompt),
 		Plugins:      plugins,
-		Hook:         hook,
+		Hook:         hooks.send,
+		Guard:        hooks.guard,
 	}, nil
+}
+
+// outsideTools returns the tools that each member is denied: they act outside
+// the team, send data out of the machine or outlive the run.
+func outsideTools() []string {
+	return []string{
+		"Artifact", "ArtifactCheck", "ArtifactComments", "ArtifactData", "CronCreate", "CronDelete", "CronList",
+		"DesignSync", toolListAgents, "PushNotification", "RemoteTrigger", "SavePlugin", "SendToProject",
+		"SendToProjectContext", "mcp__claude-in-chrome",
+	}
+}
+
+// preToolUse is one PreToolUse hook of settings.json: the tools that it
+// matches and its command.
+type preToolUse struct{ matcher, command string }
+
+// hookSet holds the hooks of one member: the entries of settings.json and the
+// scripts that they run. send is nil for a member that cannot send messages.
+type hookSet struct {
+	entries     []preToolUse
+	guard, send []byte
+}
+
+// memberHooks returns the hooks of member m with the folders p and the git
+// class class: the guard, and the SendMessage hook when m has recipients.
+func memberHooks(m *resolve.Member, p *Paths, class string) hookSet {
+	cdir := filepath.Join(p.MemberDir, "claude")
+	log := ""
+	if p.StateDir != "" {
+		log = filepath.Join(p.StateDir, "refusals-"+m.Name+".log")
+	}
+	entry := func(matcher, hook, file string) preToolUse {
+		script := filepath.Join(cdir, filepath.FromSlash(file))
+		return preToolUse{matcher, hookCommand(m.SessionName, hook, script, log)}
+	}
+	set := hookSet{entries: []preToolUse{entry(guardMatcher, "guard", GuardFile)}, guard: guardScript(m, p, class, log)}
+	if m.HasRecipients() {
+		set.entries = append(set.entries, entry(toolSendMessage, "send-message hook", HookFile))
+		set.send = hookScript(m.SessionName, log, m.Recipients)
+	}
+	return set
 }
 
 // settingsJSON returns the content of claude/settings.json: auto memory
@@ -217,11 +272,9 @@ func Map(m *resolve.Member, p Paths) (*Output, error) {
 // order, when there is at least one: Claude Code then gives the member
 // these folders without the trust prompt that --add-dir asks at each
 // launch.
-// A hookPath that is not empty adds crossSessionInbound "accept" and a
-// PreToolUse hook for SendMessage that runs hookPath with python3 -I. The
-// hook command exits 2 when python3 fails, such as when it is not on the
-// PATH, so that Claude Code blocks the call.
-func settingsJSON(allow, deny, addDirs []string, mode, hookPath string) ([]byte, error) {
+// The PreToolUse entries of hooks come in their order, each with the timeout
+// hookTimeout. A SendMessage hook adds crossSessionInbound "accept".
+func settingsJSON(allow, deny, addDirs []string, mode string, hooks hookSet) ([]byte, error) {
 	permissions := map[string]any{
 		"allow":       nonNil(allow),
 		"defaultMode": mode,
@@ -236,14 +289,17 @@ func settingsJSON(allow, deny, addDirs []string, mode, hookPath string) ([]byte,
 		"permissions":       permissions,
 		"pluginConfigs":     pluginConfigs(),
 	}
-	if hookPath != "" {
+	if hooks.send != nil {
 		keys["crossSessionInbound"] = "accept"
-		command := "python3 -I " + herdr.ShellQuote(hookPath) + " || exit 2"
-		keys["hooks"] = map[string]any{"PreToolUse": []any{map[string]any{
-			"matcher": toolSendMessage,
-			"hooks":   []any{map[string]any{"type": "command", "command": command}},
-		}}}
 	}
+	entries := make([]any, 0, len(hooks.entries))
+	for _, h := range hooks.entries {
+		entries = append(entries, map[string]any{
+			"matcher": h.matcher,
+			"hooks":   []any{map[string]any{"type": "command", "command": h.command, "timeout": hookTimeout}},
+		})
+	}
+	keys["hooks"] = map[string]any{"PreToolUse": entries}
 	settings, err := json.MarshalIndent(keys, "", "  ")
 	if err != nil {
 		return nil, fmt.Errorf("encode settings: %w", err)
@@ -257,7 +313,7 @@ func settingsJSON(allow, deny, addDirs []string, mode, hookPath string) ([]byte,
 // of the worktrees of p.WorkRoot, as [Paths] describes. A rule writes an
 // absolute path with a leading "/", the form of an absolute path in a Claude
 // Code rule.
-func messageRules(p Paths) []string {
+func messageRules(p *Paths) []string {
 	rules := []string{editRule(p.SessionDir, "**")}
 	if p.Root != "" {
 		rules = append(rules, settingsRules(p.Root)...)
@@ -330,16 +386,6 @@ func cloneServers(servers map[string]resolve.MCPServer) map[string]resolve.MCPSe
 	return out
 }
 
-// outsideTools returns the tools that each member is denied: they act outside
-// the team, send data out of the machine or outlive the run.
-func outsideTools() []string {
-	return []string{
-		"Artifact", "ArtifactCheck", "ArtifactComments", "ArtifactData", "CronCreate", "CronDelete", "CronList",
-		"DesignSync", toolListAgents, "PushNotification", "RemoteTrigger", "SavePlugin", "SendToProject",
-		"SendToProjectContext", "mcp__claude-in-chrome",
-	}
-}
-
 // sortedUnion returns the elements of a and b, sorted, without repeats.
 func sortedUnion(a, b []string) []string {
 	out := slices.Concat(a, b)
@@ -400,6 +446,7 @@ type persona struct {
 	budget                      float64
 	hasBudget                   bool
 	env                         map[string]string
+	gitClass                    string
 }
 
 // readPersona reads and type-checks the persona values of m.
@@ -407,8 +454,8 @@ func readPersona(m *resolve.Member) (*persona, error) {
 	p := m.Persona
 	r := &reader{member: m.Name}
 	var v persona
-	model := r.obj(p, "", "model")
-	tools := r.obj(p, "", "tools")
+	model := r.obj(p, "model")
+	tools := r.obj(p, "tools")
 	v.allow, v.deny = r.list(tools, "tools.", "allow"), r.list(tools, "tools.", "deny")
 	v.mode = r.str(p, "", "permission_mode")
 	if v.mode == "" {
@@ -426,7 +473,7 @@ func readPersona(m *resolve.Member) (*persona, error) {
 	v.addDirs = r.list(p, "", "add_dirs")
 	v.budget, v.hasBudget = r.number(p, "", "budget_usd")
 	v.env = map[string]string{}
-	for k, e := range r.obj(p, "", "env") {
+	for k, e := range r.obj(p, "env") {
 		if e == nil {
 			continue
 		}
@@ -435,6 +482,12 @@ func readPersona(m *resolve.Member) (*persona, error) {
 			r.fail("env."+k, "a string")
 		}
 		v.env[k] = s
+	}
+	v.gitClass = r.str(r.obj(p, "guard"), "guard.", "git")
+	switch v.gitClass {
+	case "", gitWorktree, gitCoordinator:
+	default:
+		r.fail("guard.git", gitWorktree+" or "+gitCoordinator)
 	}
 	if r.err != nil {
 		return nil, r.err
@@ -455,14 +508,14 @@ func (r *reader) fail(key, want string) {
 }
 
 // obj returns the map at key in parent; nil when absent.
-func (r *reader) obj(parent map[string]any, path, key string) map[string]any {
+func (r *reader) obj(parent map[string]any, key string) map[string]any {
 	v := parent[key]
 	if v == nil {
 		return nil
 	}
 	o, ok := v.(map[string]any)
 	if !ok {
-		r.fail(path+key, "a mapping")
+		r.fail(key, "a mapping")
 	}
 	return o
 }

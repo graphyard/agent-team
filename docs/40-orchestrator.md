@@ -1,6 +1,10 @@
 # Orchestrator and team runs
 
-> **Status:** Designed.
+> **Status:** Partly implemented (S2g).
+> Built: the [guard and the member boundary](20-config-generator.md#the-guard-and-the-member-boundary)
+> of section 7.11.
+> Not yet: the other delivery steps, and the live test of each deny rule that
+> S2g names.
 
 This page describes how a team run starts and stops, how the state of each
 member reaches a person or the orchestrator, who talks to the user, how a run
@@ -1082,9 +1086,9 @@ plan, the slice plan of each step names its rows, and these moves apply:
 | "Guard the files of a team against a member of another team" | S2 | S2f |
 | "Keep the send-message hook on under managed settings" | S2 | S2f |
 | "A stricter `auto` mode boundary" | S2 | a documented limit (owner decision of 2026-12-15) |
-| "Generated hooks fail closed" | S2 follow-up | S2g |
-| "Add a guard for the folder of each git command" | Team workflow follow-up | S2g for the hook; S2b for the members that start in the worktree |
-| "Add a guard against the destructive commands" | Team workflow follow-up | S2g |
+| "Generated hooks fail closed" | S2 follow-up | done ([ADR 0044](90-decisions/0044-guard-hook-and-member-boundary.md)), so the row is closed |
+| "Add a guard for the folder of each git command" | Team workflow follow-up | the hook is done ([ADR 0044](90-decisions/0044-guard-hook-and-member-boundary.md)); S2b for the members that start in the worktree |
+| "Add a guard against the destructive commands" | Team workflow follow-up | done ([ADR 0044](90-decisions/0044-guard-hook-and-member-boundary.md)), so the row is closed |
 | "The orchestrator reads back the summary tab" | S2 | S2c2; it closes, because no one relays a dialog |
 | "Lighter paths for small changes" | Team workflow follow-up | S2c3 (R2) |
 | "Reserve more env names in the persona `env`" | an owner decision | S2f, for `HC_*` |

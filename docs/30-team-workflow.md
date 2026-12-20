@@ -989,10 +989,12 @@ user says so.
   folder, because the work folder is below the home folder by default. The
   two Claude config rules name the default folder `~/.claude/` and the file
   `~/.claude.json`. A session that
-  sets `CLAUDE_CONFIG_DIR` keeps its config in another folder, and no rule
-  names it: the launch script keeps the variable
+  sets `CLAUDE_CONFIG_DIR` keeps its config in another folder, and no deny
+  rule names it: the launch script keeps the variable
   ([ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md), owner
-  decision G2b-27). A backlog row tracks a build rule for it.
+  decision G2b-27). The
+  [guard](20-config-generator.md#the-guard-and-the-member-boundary) protects
+  that folder.
   The `.git` rules do not close the whole git config path. Git also uses a
   folder with `HEAD`, `config`, `objects/` and `refs/` as a repository, and
   these names match the worktree rule of `developer`. Two guards close this.

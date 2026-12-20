@@ -5,5 +5,5 @@ package claude
 
 // SendMessageHook calls hookScript for the tests.
 func SendMessageHook(member string, recipients []string) []byte {
-	return hookScript(member, recipients)
+	return hookScript(member, "", recipients)
 }

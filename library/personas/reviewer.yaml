@@ -1,5 +1,6 @@
 extends: claude
 model: {name: opus, effort: high}
+guard: {git: worktree}
 tools:
   allow:
     add:

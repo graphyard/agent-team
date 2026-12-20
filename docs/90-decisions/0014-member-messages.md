@@ -1,6 +1,6 @@
 # ADR 0014: Messages between members
 
-- Status: Accepted; amended by [ADR 0018](0018-review-rules-in-core.md) (the hand-off text names the verdict), [ADR 0020](0020-replies-and-general-core.md) (the reason for a `uds:` address, the reply by session name), [ADR 0035](0035-auto-mode-and-named-deny-rules.md) (the error for a project root with a glob character comes also with a tool rule that holds the root, not only with the message rules)
+- Status: Accepted; amended by [ADR 0018](0018-review-rules-in-core.md) (the hand-off text names the verdict), [ADR 0020](0020-replies-and-general-core.md) (the reason for a `uds:` address, the reply by session name), [ADR 0035](0035-auto-mode-and-named-deny-rules.md) (the error for a project root with a glob character comes also with a tool rule that holds the root, not only with the message rules), [ADR 0044](0044-guard-hook-and-member-boundary.md) (the command of the send-message hook)
 - Date: 2026-12-13
 - Amends: [ADR 0001](0001-claude-isolation-for-team-members.md) (inbound
   messages)

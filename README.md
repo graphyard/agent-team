@@ -215,9 +215,12 @@ the project.
    a pattern can name: for example, the developer and the reviewers cannot
    edit a file in the main checkout, the developer cannot edit a brief or a
    review, and no member can edit your `~/.claude/` folder or your shell
-   start files. A folder that `CLAUDE_CONFIG_DIR` names is not guarded, and
-   the lead has no main checkout rule for now. A
-   member that tries one of these edits with a file tool is refused. These deny rules are a
+   start files. The lead has no main checkout rule for now. A
+   member that tries one of these edits with a file tool is refused. A hook,
+   the guard, also refuses the edit of a folder that `CLAUDE_CONFIG_DIR`
+   names, git in a folder that the member may not use, and some commands that
+   destroy work
+   ([the guard and the member boundary](docs/20-config-generator.md#the-guard-and-the-member-boundary)). These deny rules are a
    guard, not a security boundary: a shell command can still write a file
    that the file tools cannot
    ([ADR 0035](docs/90-decisions/0035-auto-mode-and-named-deny-rules.md)).

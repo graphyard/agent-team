@@ -28,6 +28,9 @@
         "capabilities": [
           "superpowers"
         ],
+        "guard": {
+          "git": "worktree"
+        },
         "herdr": {
           "ready": "status"
         },
@@ -213,7 +216,7 @@
           "library": "core",
           "path": "personas/developer.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:0ae2bcfa2eefc774ad77d11827ab79e473a681cd4f590589e2834bd02e6e6fd2"
+          "content_hash": "sha256:19b0c34198e27c7b9f0a194380c8584152ed3a7d5c48399ee17d92a4ab92e18d"
         },
         {
           "library": "core",
@@ -320,7 +323,8 @@
       ],
       "outputs": {
         "herdr/config/herdr-core/templates/developer.md": "sha256:<varies>",
-        "machines/local/developer/claude/hooks/send-message.py": "sha256:4aef44a078562d8a77a94be560600fee5bb7d3ce1b813c55560abf4f47f6396e",
+        "machines/local/developer/claude/hooks/guard.py": "sha256:<varies>",
+        "machines/local/developer/claude/hooks/send-message.py": "sha256:<varies>",
         "machines/local/developer/claude/mcp.json": "sha256:<varies>",
         "machines/local/developer/claude/settings.json": "sha256:<varies>",
         "machines/local/developer/claude/system-prompt.md": "sha256:<varies>",
@@ -339,6 +343,9 @@
         ],
         "env": {
           "GREETING": "it's here"
+        },
+        "guard": {
+          "git": "coordinator"
         },
         "herdr": {
           "ready": "status"
@@ -515,7 +522,7 @@
           "library": "core",
           "path": "personas/lead.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:3c1c770ba7b74487500dd4962b14e4ecec1e21c988ba2607a45bc1b81037915f"
+          "content_hash": "sha256:ffe430256c34dcfc3d0d3ad9d627c7a561b1347c48ad518be153d9e35017bc3a"
         },
         {
           "library": "project",
@@ -611,7 +618,8 @@
       ],
       "outputs": {
         "herdr/config/herdr-core/templates/lead.md": "sha256:<varies>",
-        "machines/local/lead/claude/hooks/send-message.py": "sha256:3e3af39d83e86b0182f00cbb33c67858f496cd9a29181080aadeb5e96fe70e8a",
+        "machines/local/lead/claude/hooks/guard.py": "sha256:<varies>",
+        "machines/local/lead/claude/hooks/send-message.py": "sha256:<varies>",
         "machines/local/lead/claude/mcp.json": "sha256:<varies>",
         "machines/local/lead/claude/settings.json": "sha256:<varies>",
         "machines/local/lead/claude/system-prompt.md": "sha256:<varies>",
@@ -858,7 +866,8 @@
       ],
       "outputs": {
         "herdr/config/herdr-core/templates/tester.md": "sha256:<varies>",
-        "machines/local/tester/claude/hooks/send-message.py": "sha256:8736da0f57accfc2379e36989affd2e904ab9f02a19ccea8d24c7b8e49142d5c",
+        "machines/local/tester/claude/hooks/guard.py": "sha256:<varies>",
+        "machines/local/tester/claude/hooks/send-message.py": "sha256:<varies>",
         "machines/local/tester/claude/mcp.json": "sha256:<varies>",
         "machines/local/tester/claude/settings.json": "sha256:<varies>",
         "machines/local/tester/claude/system-prompt.md": "sha256:<varies>",

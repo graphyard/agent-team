@@ -16,10 +16,7 @@
 > effective configuration (section 9.4), the check of the team and the core
 > protocols `brief-report`, `review-round` and `red-run-exception`
 > ([ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md)).
-> Not yet: the guard hook of
-> [the guard and the member boundary](#the-guard-and-the-member-boundary)
-> of section 9.1 ([ADR 0044](90-decisions/0044-guard-hook-and-member-boundary.md)),
-> whose denied tools are built, and the time measurements of section 11. The test times the session
+> Not yet: the time measurements of section 11. The test times the session
 > writing with the libraries already open. No test times a cold fetch of a
 > library or a source.
 
@@ -1651,15 +1648,18 @@ Each member of each team gets a `PreToolUse` hook, the guard, and a list of
 denied tools ([ADR 0044](90-decisions/0044-guard-hook-and-member-boundary.md)).
 The guard refuses the slips that the runs of the team showed: a git command
 in a wrong folder, a destructive command on a built path, a file written with
-a heredoc or `sed -i`, and an edit of a file that holds a limit. It is a guard
-and not a boundary (K10): a member that wants to get around it can.
+a heredoc or `sed -i`, and an edit of a file that holds a limit. It also
+refuses the git commands that change shared history or the shared stash. It
+is a guard and not a boundary (K10): a member that wants to get around it can.
 
 The build writes the guard as `claude/hooks/guard.py` of the member, and a
 `hooks.PreToolUse` entry in `settings.json` with the matcher
 `Bash|Monitor|Edit|Write|NotebookEdit`. `Bash` and `Monitor` run a shell
-command. The three file tools are there for the protected files only. The
+command. A `Monitor` call with a `ws` source has no command, so the guard
+passes it. The three file tools are there for the protected files only. The
 hook gets the calls of these tools, with the command as the model wrote it
-and the file path as an absolute path ([facts K15](10-research/20-orchestrator-facts.md#3-claude-code)). A
+and the file path as an absolute path
+([facts K15](10-research/20-orchestrator-facts.md#3-claude-code)). A
 subagent of the member gets the hook too
 ([member messages](35-member-messages.md#4-facts-from-claude-code)).
 
@@ -1670,38 +1670,55 @@ The reason of a refusal starts with the name of its rule, for example
 
 | Rule | It refuses |
 |---|---|
-| `parse` | a hook input that is not JSON, or has no command, and a command that the guard cannot read, for example one with an open quote or substitution |
+| `parse` | a hook input that is not JSON, or has no command or path, and a command that the guard cannot read, for example one with an open quote or substitution |
 | `heredoc` | `<<` and `<<-` outside quotes, also inside `$(...)`. A commit message goes into a file that `Write` makes, then `git commit -F <file>` |
-| `shell` | `sh`, `bash`, `zsh`, `dash` or `ksh` with `-c`, or with no script file (it reads its standard input); `eval`; a program name that a variable, a substitution or a glob builds |
-| `cd` | `cd`, `pushd` or `popd` outside a subshell and a substitution, unless it is the only command of the call; a git command in a subshell or a substitution that holds a `cd` |
+| `shell` | `sh`, `bash`, `zsh`, `dash` or `ksh` with `-c`, or with no script file (it reads its standard input); `env -S`; `eval`; a program name that a variable, a substitution or a glob builds |
+| `cd` | `cd`, `pushd` or `popd` outside a subshell and a substitution, unless it is the only command of the call; a git command in a subshell or a substitution that holds a `cd`; a git command in a subshell or a substitution that follows a `cd` of the call; a git command while the record of a `cd` does not agree with the folder of the shell (below) |
 | `git-form` | for a member with a git class: a git command that is not the plain form (below) |
 | `git-folder` | for a member with a git class: git in a folder that the member may not use (below) |
+| `git-stash`, `git-push`, `git-force` | for a member with a git class: a git command on the shared history or the shared stash (below) |
 | `destructive` | a command of operating rule 1 on a built path (below) |
 | `sed` | `sed` with `-i` or `--in-place` |
 | `no-input` | `cat` with no file, no `<` and no pipe into it: it waits for input that never comes |
 | `protected` | an edit of a protected file (below) by a file tool, a redirection or `tee` |
 
-**Git class.** The persona key `guard.git` gives a member its class. The core
+**Git class.** The persona key `guard.git` gives a member its class,
+`worktree` or `coordinator`. Another value is an error of the build. The core
 personas `developer`, `reviewer` and `adversarial-reviewer` set `worktree`,
 and `lead` sets `coordinator`. A persona without the key, such as `claude`,
-has no class: it works in the project, and the guard applies neither git rule
-to it. A project persona sets the key for its own role, such as a process
+has no class: it works in the project, and the guard applies no git rule to
+it. A project persona sets the key for its own role, such as a process
 steward that works in a worktree. The other rules hold for each member.
 
 The plain form of a git command is `git [--no-pager] <subcommand> ...`, where
 `git` (or a path to it) is the first word of its command, with no variable
 before it, no wrapper (`command`, `env`, `timeout`, `xargs` and the like) and
 no other option before the subcommand. So `-C`, `-c`, `--git-dir` and
-`--work-tree` are refused. One exception: a `coordinator` can use
+`--work-tree` are refused. `git --version` and `git --help` are plain, and the
+guard judges them as a subcommand. One exception: a `coordinator` can use
 `git -C '<folder>'` with a literal absolute path that is not in the home
 repository, for another repository.
+
+**Shared history and the shared stash.** For a member with a git class, in
+each folder, also in a scratch repository, the guard refuses:
+
+| Rule | Command |
+|---|---|
+| `git-stash` | `git stash`, with each subcommand |
+| `git-push` | `git push` by a `worktree` member |
+| `git-force` | a `git push` of a `coordinator` with `-f`, `--force`, `--force-with-lease`, `--mirror` or a refspec that starts with `+`; `git branch -D`, or `git branch` with both `-d` and `--force` or `-f` |
+
+The guard reads the options as git does: in one word, such as `-fu`, and in a
+short form of a long option, such as `--forc`. A member with no git class
+keeps all of these commands.
 
 **Folders.** The guard reads the folder of the shell from `cwd` of the hook
 input, which is the folder before the call
 ([facts K12](10-research/20-orchestrator-facts.md#3-claude-code)). The guard
 resolves symlinks in each folder that it compares. A folder of the shell that
 is renamed reaches the hook with its new path
-([facts K17](10-research/20-orchestrator-facts.md#3-claude-code)). The guard checks the folders in this order:
+([facts K17](10-research/20-orchestrator-facts.md#3-claude-code)). The guard
+checks the folders in this order:
 
 | The folder of the shell is | `worktree` | `coordinator` |
 |---|---|---|
@@ -1714,18 +1731,39 @@ is renamed reaches the hook with its new path
 
 `git rev-parse --show-toplevel`, with no other argument, runs in each folder:
 it is the check after a `cd`
-([git workflow](30-team-workflow.md)).
+([git workflow](30-team-workflow.md)). The `-C` form of a `coordinator` names
+its folder, so the folder of the shell does not count for it.
 
-**A `cd` in a batch.** A `cd` in a parallel batch does not move the other
+**The record of a `cd`.** A `cd` in a parallel batch does not move the other
 calls of that batch. They run in the folder that their hook gets, and the
-`cd` takes effect after the batch ([facts K13](10-research/20-orchestrator-facts.md#3-claude-code)). So the guard
-judges each call by the folder where it runs. It does not know that two calls
-are in one batch: the transcript holds no call of the batch when the hook
-runs, and the guard keeps no record of a `cd`. So a member can believe that a
-later call of the batch runs in the new folder. A `worktree` member in the
-main checkout is refused there. A `coordinator` is not, because it may use
-that folder, and neither is a member that goes from a worktree to a temporary
-folder. The prompt rule stays the guard for this case (lesson `I-15`).
+`cd` takes effect after the batch
+([facts K13](10-research/20-orchestrator-facts.md#3-claude-code)). The hook
+cannot see that two calls are in one batch. So, for a member with a git class,
+the guard records the target of each `Bash` call that is a `cd` alone and that
+it passes. While a record holds a target that is not the folder of the shell,
+the guard refuses git (rule `cd`). The record ends when the shell is in the
+target one time. A later rename of that folder gives no false refusal.
+
+The reason of the refusal says how to go on: `cd '<folder of the shell>'`
+alone, to work there, or the `cd` that the member wants, with a literal
+folder, alone. The same holds when a `cd` failed, when Claude Code moved the
+shell back to the start folder after a `cd` outside its working folders, and
+when the guard cannot know the target, as with `cd "$DIR"`, `cd -`, `pushd`
+and `popd`. With two `cd` calls in one batch, the record holds the last one.
+
+- `git rev-parse --show-toplevel` and the `-C` form of a `coordinator` do not
+  read the record.
+- A `cd` of `Monitor`, a background call and a `cd ... &` write no record.
+- A subagent has its own shell, so it neither reads nor writes the record. A
+  record of an earlier run of the member does not count.
+- The record is the file `.agent-team/state/<team>/cd-<member>.json`, mode
+  0600. The guard replaces it with a rename, so a hook that runs at the same
+  time reads a whole record. When the record cannot be read or written, the
+  guard does not use it, and the call passes.
+
+The record covers git only. Another command, such as `make test`, in a batch
+with a `cd` still runs in the old folder, and the guard passes it. The prompt
+rule stays the guard for this case (lesson `I-15`).
 
 **How the guard reads a command.** It splits the command as bash does: words
 with `'...'`, `"..."`, `$'...'` and a backslash; a line continuation; a comment
@@ -1734,9 +1772,9 @@ from a `#` at the start of a word; the operators `;`, `&`, `&&`, `||`, `|`,
 substitutions `$( )`, backquotes, `<( )` and `>( )`; arithmetic `$(( ))` and
 `(( ))`; and `[[ ]]` and `case` patterns as words. In each command it skips
 assignments and shell keywords and finds the program. It reads each
-substitution as a command too, also inside double quotes. It checks a
-destructive command and `sed` behind a wrapper and behind `-exec` of `find`.
-A command that it cannot read this way is refused.
+substitution as a command too, also inside double quotes. It reads the program
+behind a wrapper and behind `-exec` of `find`. A command that it cannot read
+this way is refused. A test compares the split with what bash prints.
 
 **Destructive commands on a built path.** A path is literal when each of its
 characters is plain or quoted text: no `$`, no backquote, no unquoted `*`,
@@ -1748,9 +1786,9 @@ folder above one of them.
 | Command | It is refused |
 |---|---|
 | `rm` with `-r`, `-R` or `--recursive` | always |
-| `find` with `-delete`, or `-exec`, `-execdir` or `-ok` with a command of this table or `rm` | unless each start folder is given, literal and not broad, and with no `-L`, `-H` or `-follow` |
+| `find` with `-delete`, or `-exec`, `-execdir`, `-ok` or `-okdir` with a command of this table or `rm` | unless each start folder is given, literal and not broad, and with no `-L`, `-H` or `-follow` |
 | `chmod`, `chown` or `chgrp` with `-R` | unless each target is literal and not broad |
-| `git clean` with `-f` | unless it names paths, each literal and not broad |
+| `git clean` with `-f` and without `-n` | unless it names paths, each literal and not broad |
 | `rsync` with `--delete*` | unless the destination is literal and not broad |
 | `dd` with `of=` | unless the value of `of=` is literal and not broad |
 | `shred` | unless each file is literal and not broad |
@@ -1764,49 +1802,54 @@ path.
 **Protected files.** The guard refuses a `Write`, `Edit` or `NotebookEdit`,
 and a redirection or `tee`, on:
 
-- the session folder;
+- the session folder of the team;
 - `.claude/settings.json` and `.claude/settings.local.json` of the project
   root and of each worktree of the work root;
-- the refusal logs;
+- the refusal logs and the records of a `cd`;
 - the folder that `CLAUDE_CONFIG_DIR` names, and each file below it.
 
-The guard reads `CLAUDE_CONFIG_DIR` from its own environment at each call, so
-the build output does not depend on the environment of the user (section 2).
-An empty or unset value adds nothing: the deny rules of the core persona
-`claude` name the default folder `~/.claude`. A relative value is resolved
-against the start folder of the member. The guard compares resolved paths as
-text, so a link does not get around it, and a glob character has no effect. A
-persona `env` that sets the variable changes what the member gets, and so what
-the guard protects.
+The session folder of another team of the project is not protected. The guard
+reads `CLAUDE_CONFIG_DIR` from its own environment at each call, so the build
+output does not depend on the environment of the user (section 2). An empty or
+unset value adds nothing: the deny rules of the core persona `claude` name the
+default folder `~/.claude`. A relative value is resolved against the start
+folder of the member. The guard compares resolved paths as text, so a link
+does not get around it, and a glob character has no effect. A persona `env`
+that sets the variable changes what the member gets, and so what the guard
+protects.
 
-**Fail closed.** The command of the hook is:
+**Fail closed.** The command of each generated hook is:
 
 ```text
-command -p python3 -I '<guard.py>' || { <log one line>; echo '<member>: the guard could not run' >&2; exit 2; }
+command -p python3 -I '<script>' || { <one line into the log>; echo '<member>: the <hook> could not run' >&2; exit 2; }
 ```
 
 Claude Code blocks a call when a hook exits 2. So a missing script, a crash,
 and a missing `python3` block the call. `command -p` looks `python3` up in the
 default `PATH` of the system, so another `python3` that is first on the `PATH`
 of the member does not run. On macOS, `/usr/bin/python3` needs the Command Line
-Tools (from memory, probe PB10). A hook that runs past its timeout does not
-block the call ([facts K14](10-research/20-orchestrator-facts.md#3-claude-code)), so the guard stops itself after
-10 seconds with exit status 2, and the settings give the hook a timeout of 30
-seconds. It uses no `timeout` command, which macOS does not have without GNU
-coreutils (from memory). The script uses only the standard library and runs on
-Python 3.9. The `SendMessage` hook has the same command form and the same log.
+Tools (from memory). A hook that runs past its timeout does not block the call
+([facts K14](10-research/20-orchestrator-facts.md#3-claude-code)), so each
+script ends itself after 10 seconds, which the command turns into exit status
+2, and the settings give each hook a timeout of 30 seconds. The command uses
+no `timeout` program, which macOS does not have without GNU coreutils (from
+memory). The scripts use only the standard library and are written for Python
+3.9. The `SendMessage` hook has the same command form and the same log.
 
 **Refusal log.** Each refusal of the guard and of the `SendMessage` hook adds
 one line of JSON to `.agent-team/state/<team>/refusals-<member>.log`, one
 file for each member. The fields are `time` (UTC), `member` (the session name,
 which names the run), `tool`, `rule`, `reason` and `input`: the first 100
 characters of the command, of the file path or of the recipient, with the
-value of each `NAME=value` assignment masked. The guard writes the line with
-one append and creates the file with mode 0600. When it cannot write the log,
-it still refuses the call and says so in the reason. `.gitignore` of the
-project leaves out `state/`. The lead reads the logs for the run report and
-the process steward for an improve step. A run counts the lines of its
-members by rule, for example
+value of each `NAME=value` assignment masked. A reason that names the target
+of a `cd` masks it the same way. A script writes the line with one append and
+creates the file with mode 0600. When it cannot write the log, it still
+refuses the call and says so in the reason. The rule `recipient` is a refusal
+of the `SendMessage` hook. The rule `run` is a hook that did not run: the
+command of the hook writes that line, with an empty `tool` and `input`.
+`.gitignore` of the project leaves out `state/`. The lead reads the logs for
+the run report and the process steward for an improve step. A run counts the
+lines of its members by rule, for example
 `grep -c '"rule": "git-folder"' .agent-team/state/<team>/refusals-*.log`. A
 deny rule of Claude Code refuses a call before the hook, so such a refusal is
 not in the log.
@@ -1829,8 +1872,12 @@ shows whether the deny rule leaves the instructions or the skill of the
 - A program that an interpreter runs, such as `python3 -c`, `perl -e` or
   `awk`, a target of `make` and a script of `npm`, and what a program runs by
   itself, such as a git hook or `core.fsmonitor`.
-- An alias or a function that the shell of the member gets from the profile of
-  the user.
+- An alias of git, and an alias or a function that the shell of the member gets
+  from the profile of the user.
+- An option or a setting of git that does the work of a refused command, such
+  as `--autostash`, `rebase.autoStash` or a `push` refspec in the config of
+  the repository.
+- A `cd` that bash finds through `CDPATH`.
 - An MCP tool, and `PowerShell`.
 - A rewrite of the command by another `PreToolUse` hook: the guard gets the
   call as the model wrote it, and the rewritten command runs
@@ -1847,9 +1894,9 @@ shows whether the deny rule leaves the instructions or the skill of the
 - What a probe command that runs `claude` for a member does, when one exists
   ([backlog](80-development/40-backlog.md)).
 
-A call adds about 50 ms: the median of 100 runs of the `SendMessage` hook in
-the form of the settings command was 48 ms on Linux. The guard reads a command
-too, so its time is higher by the parse of the command.
+A call of the guard took a median of 60 ms for a short command and 65 ms for a
+command of 1400 characters (100 runs each, Linux, Python 3.14, in the form of
+the settings command). Python starts and compiles the script at each call.
 
 ### 9.2 `launch`
 

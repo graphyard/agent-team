@@ -39,6 +39,11 @@
     "workdir": {"type": ["string", "null"]},
     "add_dirs": {"type": ["array", "null"], "items": {"type": "string"}},
     "budget_usd": {"type": ["number", "null"], "exclusiveMinimum": 0},
+    "guard": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {"git": {"enum": ["worktree", "coordinator", null]}}
+    },
     "env": {
       "type": ["object", "null"],
       "patternProperties": {"^[A-Za-z_][A-Za-z0-9_]*$": {"type": ["string", "null"]}},
