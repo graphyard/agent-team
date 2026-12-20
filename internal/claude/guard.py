@@ -79,10 +79,13 @@ class Command:
 
     scope names the subshells and substitutions that hold it. fed is true when
     a pipe, or a redirection of a compound command around it, gives it input.
+    hidden is true when it is part of a pipe or a substitution, or its output
+    goes into a file.
     """
 
     def __init__(self, scope):
         self.scope, self.fed, self.background, self.assigned = scope, False, False, False
+        self.hidden = False
         self.words, self.redirects = [], []
 
 
@@ -123,6 +126,18 @@ class Parser:
         for command in self.commands[first:]:
             command.fed = True
 
+    def hide(self, first):
+        """Mark the commands from first on as hidden."""
+        for command in self.commands[first:]:
+            command.hidden = True
+
+    def substitution(self, ends, scope, parser=None):
+        """Read the commands of a substitution. Their output goes to the
+        command that holds it."""
+        first = len(self.commands)
+        (parser or self).read_list(ends, self.inner(scope))
+        self.hide(first)
+
     def read_list(self, ends, scope):
         """Read commands up to one of ends, and return it. None is the end of
         the text."""
@@ -149,6 +164,8 @@ class Parser:
                 self.feed(start)
             self.skip()
             op = self.operator()
+            if pipe or op in ("|", "|&"):
+                self.hide(start)
             pipe = op in ("|", "|&")
             if pipe or op in ("&&", "||"):
                 self.pos += len(op)
@@ -228,6 +245,8 @@ class Parser:
         if command.redirects:
             if any(op in READS for op, _ in command.redirects):
                 self.feed(first)
+            if command.hidden:
+                self.hide(first)
             self.commands.append(command)
         return None
 
@@ -247,7 +266,10 @@ class Parser:
                           "for a commit message, use `git commit -F <file>`")
         self.pos += len(op)
         self.skip()
-        command.redirects.append((op, self.word(command.scope)))
+        target = self.word(command.scope)
+        command.redirects.append((op, target))
+        if writes_file(op, target) and op != "<>" and (not fd or fd.group(1) == "1"):
+            command.hidden = True
         return True
 
     def parentheses(self):
@@ -294,7 +316,7 @@ class Parser:
             char = self.next()
             if char in "<>" and self.text.startswith("(", self.pos + 1):
                 self.pos += 2
-                self.read_list((")",), self.inner(scope))
+                self.substitution((")",), scope)
             elif char == "(" and arrays and ASSIGNMENT_WORD.fullmatch("".join(bare)):
                 self.pos += 1
                 self.array(scope)
@@ -375,7 +397,7 @@ class Parser:
             return True
         if self.at("$("):
             self.pos += 2
-            self.read_list((")",), self.inner(scope))
+            self.substitution((")",), scope)
             return True
         if self.at("${"):
             self.pos += 2
@@ -436,7 +458,7 @@ class Parser:
             raise unreadable("a backquote is open")
         self.pos = match.end()
         text = re.sub(r"\\([`\\$])", r"\1", match.group(1))
-        Parser(text, self.commands, self.scopes).read_list((None,), self.inner(scope))
+        self.substitution((None,), scope, Parser(text, self.commands, self.scopes))
 
     def array(self, scope):
         while True:
@@ -600,6 +622,12 @@ def absolute(word, cwd):
     if word.bare.startswith("~"):
         path = os.path.expanduser(path)
     return os.path.join(cwd, path)
+
+
+def writes_file(op, target):
+    """Report whether a redirection of this operator and target writes a file,
+    and does not copy a descriptor."""
+    return op in WRITES and not (op == ">&" and re.fullmatch(r"\d*-?", target.value))
 
 
 def check_write(word, cwd):
@@ -882,12 +910,89 @@ def check_sed(args):
         raise Refusal("sed", "do not use `sed -i`. Change a file with the Edit or Write tool")
 
 
+PRINT_ADDRESS = r"(?:\d+(?:~\d+)?|\$|/(?:\\.|[^\\/])*/[IM]?)"
+PRINT = re.compile(r"(?:%s(?:\s*,\s*(?:%s|[+~]\d+))?\s*)?(?:!\s*)?p" % (PRINT_ADDRESS, PRINT_ADDRESS))
+
+
+def printed_files(args):
+    """Return the files of a sed whose script only prints lines, as `sed -n
+    1,40p file` does. Return None for each other sed, and for a script that
+    the guard cannot read."""
+    quiet, scripts, files, i = False, [], [], 0
+    while i < len(args):
+        value = args[i].value
+        i += 1
+        if value == "--":
+            files += args[i:]
+            break
+        if value.startswith("--"):
+            name, equals, given = value.partition("=")
+            if long_option(name, "quiet", "silent"):
+                quiet = True
+            elif long_option(name, "file"):
+                return None
+            elif long_option(name, "expression", "line-length"):
+                if not equals:
+                    given, i = (args[i].value if i < len(args) else ""), i + 1
+                if long_option(name, "expression"):
+                    scripts.append(given)
+        elif value.startswith("-") and len(value) > 1:
+            for at, letter in enumerate(value[1:], 1):
+                quiet = quiet or letter == "n"
+                if letter in "efl":
+                    given = value[at + 1:]
+                    if not given:
+                        given, i = (args[i].value if i < len(args) else ""), i + 1
+                    if letter == "f":
+                        return None
+                    if letter == "e":
+                        scripts.append(given)
+                    break
+        else:
+            files.append(args[i - 1])
+    if not scripts:
+        if not files:
+            return None
+        scripts, files = [files[0].value], files[1:]
+    parts = [p for script in scripts for p in map(str.strip, re.split(r"[;\n]", script)) if p]
+    return files if quiet and parts and all(PRINT.fullmatch(p) for p in parts) else None
+
+
+def task_file(path):
+    """Report whether path is a file of the work folder that the members read
+    with the Read tool: each file of it, except one below the worktrees of a
+    task and one below a probe folder."""
+    parts = work_parts(real(path))
+    exempt = len(parts) > 2 and (parts[1] == "worktrees" or parts[1].startswith("probes-"))
+    return bool(parts) and not exempt and os.path.isfile(path)
+
+
+def check_task_read(command, files, cwd):
+    """Refuse a cat, or a sed that only prints, that shows a task file in the
+    output of the call. The auto mode of Claude Code can refuse such a read and
+    give no reason. A command in a pipe, a substitution or a file is not
+    refused: its output does not reach the call."""
+    if command.hidden:
+        return
+    for word in files + [target for op, target in command.redirects if op in ("<", "<>")]:
+        path = absolute(word, cwd)
+        paths = [path]
+        if word.built and re.search(r"[*?\[]", word.value):
+            import glob  # Only a glob needs it.
+
+            paths = glob.glob(path)
+        if any(task_file(p) for p in paths):
+            raise Refusal("task-read", "Read task files with the Read tool, one file per call.")
+
+
 def check_cat(command, args):
+    """Refuse a cat that waits for input. Return its files."""
     _, long, other = options_of(args, "")
     files = [w for w in other if w.value != "-"]
     fed = command.fed or any(op in READS for op, _ in command.redirects)
     if not files and not fed and not {"--help", "--version"} & set(long):
         raise Refusal("no-input", "`cat` with no file waits for input that never comes. Give it a file")
+    return files
 
 
 class Call:
@@ -913,7 +1018,7 @@ class Call:
             words, wrappers = unwrap(command.words)
             self.program(command, words, wrappers)
             for op, target in command.redirects:
-                if op in WRITES and not (op == ">&" and re.fullmatch(r"\d*-?", target.value)):
+                if writes_file(op, target):
                     check_write(target, self.cwd)
 
     def program(self, command, words, wrappers, in_find=False):
@@ -935,8 +1040,11 @@ class Call:
             self.find(command, args)
         elif name in ("sed", "gsed"):
             check_sed(args)
+            shown = printed_files(args)
+            if shown is not None:
+                check_task_read(command, shown, self.cwd)
         elif name == "cat" and not in_find:
-            check_cat(command, args)
+            check_task_read(command, check_cat(command, args), self.cwd)
         elif name == "tee":
             for word in options_of(args, "")[2]:
                 check_write(word, self.cwd)

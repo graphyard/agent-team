@@ -45,6 +45,7 @@ const (
 	ruleProtected   = "protected"
 	ruleDestructive = "destructive"
 	ruleCd          = "cd"
+	ruleTaskRead    = "task-read"
 
 	keyGuard    = "guard"
 	keyGit      = "git"
@@ -109,7 +110,35 @@ func newGuardFixture(t *testing.T) *guardFixture {
 	if err != nil {
 		t.Fatalf("git worktree add: %v\n%s", err, out)
 	}
+	writeShownFiles(t, f)
 	return f
+}
+
+// writeShownFiles writes the files that the rows of task-read name, and a link
+// to the log of the task. The files 5 and 1p of the task folder have the names
+// of an option value and of a sed script.
+func writeShownFiles(t *testing.T, f *guardFixture) {
+	t.Helper()
+	archive := filepath.Join(f.work, "archive", "t1")
+	other := filepath.Join(f.task, "probes-reviewer")
+	mkdirs(t, archive, other)
+	for _, path := range []string{
+		filepath.Join(archive, "log.md"), filepath.Join(f.probes, "out.txt"), filepath.Join(other, "out.txt"),
+		filepath.Join(f.work, "notes.md"),
+		filepath.Join(f.scratch, "x"), filepath.Join(f.scratch, "script.sed"),
+	} {
+		writeFile(t, path, "1p\n")
+	}
+	for _, name := range []string{
+		"brief-developer.md", "report-developer.md", "review-reviewer.md", "verdict-1-" + memberAdv + ".md",
+		"findings.md", "log.md", "status.md", "5", "1p", "-n", "probes-note.md",
+	} {
+		writeFile(t, filepath.Join(f.task, name), "1p\n")
+	}
+	err := os.Symlink(filepath.Join(f.task, "log.md"), filepath.Join(f.scratch, "tlink"))
+	if err != nil {
+		t.Fatal(err)
+	}
 }
 
 func mkdirs(t *testing.T, dirs ...string) {
@@ -288,7 +317,7 @@ func runGuard(t *testing.T, g guardHook, stdin string, extraEnv ...string) strin
 }
 
 // guardCaseCount is the number of rows of testdata/guard-cases.json.
-const guardCaseCount = 415
+const guardCaseCount = 551
 
 // TestGuardCommands runs the guard over each command that a member is told to
 // run, and over each form that the guard refuses.
