@@ -22,8 +22,9 @@ import (
 // bitSize is the float width that budget values format with.
 const bitSize = 64
 
-// The tools that the build denies: SendMessage for a member without
-// recipients, and ListAgents for each member.
+// The tools that the build denies by name: SendMessage for a member without
+// recipients, and ListAgents, one of the tools of outsideTools, for each
+// member.
 const (
 	toolListAgents  = "ListAgents"
 	toolSendMessage = "SendMessage"
@@ -103,11 +104,12 @@ type Paths struct {
 // Map builds the [Output] of member m with the folders p. The allow and
 // deny lists are the persona lists joined with m.Allow and m.Deny, sorted,
 // without repeats. --name passes m.SessionName and is left out when it is
-// empty.
+// empty. The deny list of each member gains ListAgents and the other tools
+// that act outside the team, and no persona rule removes them.
 //
 // When [resolve.Member.HasRecipients] reports true for m, the member can
-// send messages. The deny list loses SendMessage and gains ListAgents and
-// the Edit rules that keep the member from changing the files that limit
+// send messages. The deny list loses SendMessage and gains the Edit rules
+// that keep the member from changing the files that limit
 // its messages: Edit(/<p.SessionDir>/**), so the member cannot change the
 // settings or the hook of any member of the session; and an Edit rule for
 // .claude/settings.json and .claude/settings.local.json in p.Root and in
@@ -117,7 +119,7 @@ type Paths struct {
 // <p.MemberDir>/claude/hooks/send-message.py with python3 -I and exits 2 when
 // python3 fails. Hook holds that script, which allows a message only to a
 // name of m.Recipients. A nil or empty m.Recipients gives no hook, and the
-// deny list always gains SendMessage and ListAgents.
+// deny list gains SendMessage.
 //
 // MCP is the JSON of m.MCPServers. Env is m.Env, then the persona env,
 // which wins over it, then m.CoreEnv, which wins over both, then the
@@ -148,7 +150,7 @@ func Map(m *resolve.Member, p Paths) (*Output, error) {
 	} else {
 		deny = append(deny, toolSendMessage)
 	}
-	deny = sortedUnion(deny, []string{toolListAgents})
+	deny = sortedUnion(deny, outsideTools())
 	modelName, effort, fallback := pv.modelName, pv.effort, pv.fallback
 	addDirs, budget, hasBudget, env := pv.addDirs, pv.budget, pv.hasBudget, pv.env
 
@@ -326,6 +328,16 @@ func cloneServers(servers map[string]resolve.MCPServer) map[string]resolve.MCPSe
 		}
 	}
 	return out
+}
+
+// outsideTools returns the tools that each member is denied: they act outside
+// the team, send data out of the machine or outlive the run.
+func outsideTools() []string {
+	return []string{
+		"Artifact", "ArtifactCheck", "ArtifactComments", "ArtifactData", "CronCreate", "CronDelete", "CronList",
+		"DesignSync", toolListAgents, "PushNotification", "RemoteTrigger", "SavePlugin", "SendToProject",
+		"SendToProjectContext", "mcp__claude-in-chrome",
+	}
 }
 
 // sortedUnion returns the elements of a and b, sorted, without repeats.
