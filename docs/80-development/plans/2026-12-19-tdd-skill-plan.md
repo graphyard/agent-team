@@ -615,7 +615,7 @@ is in `internal/claude/claude.go`.
 | A rewording of a prompt with the same meaning, a typo, a comment, with no change of behavior | Case 2: a reason line. | C10 |
 | A directive such as `//go:build`, or a typo in a name that the code reads | Not case 2, because it changes what the code does or a check accepts. Case 4 in a test file, with the reason for each case that it turns off; else case 6 or case 8. | C10 |
 | A typo in a name that changes no behavior when it is fixed | Case 7: it renames, and the tests pass before and after. | C10 |
-| Text of a prompt that moves to a fragment | Case 8 when what a member does or a check accepts changes, else case 7. | C10 |
+| Text of a prompt that moves to a fragment | Case 7 when each member does the same, else case 8. | C10 |
 | A configuration or CI file | Case 8 when a test can run it, else case 6. | C10, C16 |
 | Generated code and golden files | Case 3; a golden file written again is not the failing test. | C10 |
 | A lock file that takes a new version | Not case 3: case 5, 6, 7 or 8, as the row of a new dependency version says. | C10 |
@@ -624,7 +624,7 @@ is in `internal/claude/claude.go`.
 | A helper of the tests | Case 4 when only tests change (R-16). In a refactoring or a change of behavior, it is part of that change. | C10 |
 | Code and docs in one commit | The docs part is case 1, the code part its own case. | C10 |
 | A change that only removes code | A removal of behavior is case 8. Unused code is case 7: the tests of the code around it pass before and after, and its own tests go with it. | C10 |
-| A test case that is removed, turned off or loosened, with no change of the product | Case 4, with the reason (R-18). Case 8 when the test checks the repository. | C10 |
+| A test case that is removed, turned off or loosened, with no change of the product | Case 4, with the reason (R-18). A test that checks the repository and now accepts more is case 8. When the whole check goes, no test can run its removal, so it is case 6. | C10 |
 | A new dependency version | Case 5 when it fixes a fault that a check shows; case 6 when no test can run it; case 7 when it changes no behavior and is not to fix a fault; else case 8. | C10 |
 | A new version to fix a fault that no check shows | Case 6 when no test can run it, else case 8 with a failing test first (R-12). | C10 |
 | No run at all is possible | Case 6: the reason, with the approval of the lead. | C10, C16 |
