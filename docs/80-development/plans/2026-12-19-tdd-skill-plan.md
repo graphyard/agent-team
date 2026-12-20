@@ -1,12 +1,11 @@
 # Plan: three superpowers skills in the core and the stricter red run rule
 
-Date: 2026-12-19. Branch: `task/2026-12-19-tdd-skill`, from `d07668c`. The
-design round of the task is this plan, the design pages and
+Date: 2026-12-19. Branch: `task/2026-12-19-tdd-skill`, on `main` at
+`da464dd`, which holds the protocols between members (ADR 0039). The design
+round of the task is this plan, the design pages and
 [ADR 0040](../../90-decisions/0040-superpowers-skills-and-test-first.md)
 (Proposed). It writes no code. An adversarial reviewer judges the design before
-the code (O4). The code round starts after a rebase onto the protocols task.
-That task landed on `main` on 2026-12-19, so section 7.3, for the other order,
-no longer applies.
+the code (O4).
 
 The user answered the questions of the first verdict, `N2` and the questions of
 the second fix round on 2026-12-19 (sections 2 and 10). Section 13 adds the
@@ -184,7 +183,7 @@ design).
 
 #### `library/fragments/red-run.md`
 
-Old (the whole file, the same on the protocols branch):
+Old (the whole file):
 
 ```text
    - A change that a test covers: a failing test comes first, or the test that
@@ -433,12 +432,11 @@ roles:
 ### Changes that no test can run
 
 The report of a member that changes files names each change that takes the
-exception "no test can run" of the red run rule, with its runs or its reason. No
-test can run such a change, or it changes behavior and no test can fail on the
-old code. When you read that report, approve or refuse each one, before you give
-the work to another member or report the result to the user. Refuse one for
-which a test can fail on the old code, also a test that is hard to write: write
-a round file that asks for the test.
+exception "no test can run" of the red run rule, with its runs or its reason.
+When you read that report, approve or refuse each one, before you give the work
+to another member or report the result to the user. Refuse one for which a test
+can fail on the old code, also a test that is hard to write: write a round file
+that asks for the test.
 Write each approval in `log.md`. When a member reviews the work, name each
 approval, with the report that shows it, in the brief of the review or the
 verdict, under `REQUIREMENT SOURCES`. You can approve one before the work, under
@@ -461,9 +459,10 @@ run rule, and that your brief does not list, has none.
 section, and `reviewer.yaml` and `adversarial-reviewer.yaml` the `reviewer`
 section.
 
-The team shapes of the worked example of section 7.9 on the protocols branch,
-with this protocol. Each result was run on a scratch copy of the protocols
-branch (`1dfba4d`) with the texts of this plan:
+The team shapes of the worked example of
+[section 7.9](../../20-config-generator.md#79-protocols), with this protocol.
+Each result comes from a test run on a scratch copy of this branch with the
+texts of this plan:
 
 | Team | Build | The approval |
 |---|---|---|
@@ -472,7 +471,7 @@ branch (`1dfba4d`) with the texts of this plan:
 | the same with `lead: null` | fails: `messages: hub lead is not a member` | no team |
 | the same with `lead: null` and `messages: null` | fails: `developer` needs a lead | no team |
 | a lead persona of the project that extends `core:personas/claude` | builds only when its prompt includes the `lead` sections, this one too | the same text |
-| a project patch of the core `lead` | builds: the include stays | the same text |
+| a lead persona of the project that extends `core:personas/lead` | builds: the include stays | the same text |
 | `lead`, `developer`, `adversarial-reviewer` | builds | the lead names each approval in the verdict brief |
 | `lead` and `reviewer`, with no member that changes files | builds | no report names a change, so there is nothing to approve |
 
@@ -658,9 +657,7 @@ is in `internal/claude/claude.go`.
 ### 7.1 Searches
 
 Run with `sh scripts/same-kind.sh '<pattern>'`, without
-`docs/80-development/plans/`, on this branch and on a copy of the protocols
-branch at `06335da`. The later commit `1dfba4d` of that branch changes lesson
-files only.
+`docs/80-development/plans/`, on this branch on `main` at `da464dd`.
 
 | Pattern | Hits outside golden files |
 |---|---|
@@ -677,23 +674,13 @@ and it stays. Line 45 of ADR 0007 is the reason of an earlier decision, and the
 text of an accepted ADR stays. The lesson `I-96` and
 `internal/resolve/denyrules_test.go:33` are about other things.
 
-On the protocols branch, `library/fragments/red-run.md`, `claude-coding.md` and
-`review-rubric.md` are the same as on this branch (`diff` of `git show` of
-each). `definition-of-done.md` differs only in check 2.
+### 7.2 Places that change in the code round
 
-The rebase of this branch onto the protocols branch conflicts in
-`docs/20-config-generator.md`, `docs/80-development/README.md` and
-`docs/90-decisions/README.md`
-(`git merge-tree --write-tree --name-only task/2026-12-19-protocols HEAD`). The
-code round keeps both sides of each.
+With the texts of section 4 and no change of a test, a trial run on a scratch
+copy of this branch fails tests of `internal/resolve`, `internal/session`,
+`internal/library` and `cmd/agent-team`. The table names each of them.
 
-The protocols task then landed on `main` at `c3d8f92d`, with more code commits
-after the commits that these searches read. So the first step of the code
-round runs the searches again, after the rebase, and corrects section 7.2.
-
-### 7.2 Places that change in the code round, on the protocols branch
-
-| Place (its text on the protocols branch) | Change |
+| Place | Change |
 |---|---|
 | `library/library.yaml`, `sources` | the source `superpowers` |
 | `library/capabilities/superpowers.yaml` | new |
@@ -710,7 +697,7 @@ round runs the searches again, after the rebase, and corrects section 7.2.
 | `internal/resolve/taskfiletext_test.go` (`redRunCases`, `TestCodingWorkflowRedRun`, `TestCodingRulesOnce`, `TestRedRunRuleInPrompts`, `TestRubricRedRun`, `rubricP1`, `rubricP2`, `checkDoneFragment`, the file count of `TestPromptTemplateNamesExist`) | the new texts |
 | `internal/resolve/helpers_test.go` (`testSources`) | the folder of the source `superpowers` |
 | `internal/resolve/persona_test.go` (`TestCorePersonaTools`, `TestExtendsChainBaseFirst`, `TestPromptSourcesTwoMembersOnePersona`) | the allow rules, the prompts and the new files |
-| `internal/resolve/fragmentorphans_test.go` (`TestFragmentsAreIncluded`: `wantCore` 17 to 21, for `skills.md` and three role sections), `coreprotocols_test.go` (`TestCoreProtocols`: a third protocol; `TestCoreTeamNeeds/only-a-reviewer`: the error names `red-run-exception` now), `contractrules_test.go` (a row of `contractRules` for each sentence of `red-run-exception.md`; `TestContractRulesCoverProtocols` counts 6 role sections at `c3d8f92d` and 9 with this protocol), `phrases_test.go` (`TestSharedPhrases`: the counts, 27 texts and 351 pairs), `generalcore_test.go` (`TestCoreLibraryIsGeneral`: the file counts), `protocolteam_test.go` (`TestMemberRoles`), `team_test.go` (`TestSourcesListed`) | the new roles and files |
+| `internal/resolve/fragmentorphans_test.go` (`TestFragmentsAreIncluded`: `wantCore` 17 to 21, for `skills.md` and three role sections), `coreprotocols_test.go` (`TestCoreProtocols`: a third protocol; `TestCoreTeamNeeds/only-a-reviewer`: the error names `red-run-exception` now), `contractrules_test.go` (a row of `contractRules` for each sentence of `red-run-exception.md`; `TestContractRulesCoverProtocols` counts 6 role sections and 9 with this protocol), `phrases_test.go` (`TestSharedPhrases`: the counts, 27 texts and 351 pairs), `generalcore_test.go` (`TestCoreLibraryIsGeneral`: the file counts), `protocolteam_test.go` (`TestMemberRoles`), `team_test.go` (`TestSourcesListed`) | the new roles and files |
 | `internal/library/sources_test.go` (`TestCoreSources`) | the source |
 | `internal/session/session_test.go` (`TestPluginFolderPerMachine`, the effective tool and plugin lists), `internal/session/testdata/golden/` (`TestGoldenCoreOnly`, `TestGoldenLayered`), `internal/integration/integration_test.go` (the plugin names of a member), `cmd/agent-team/main_test.go` (`TestCoreLibraryEmbedded`, and `TestCLILockSchema1AddsSources`: one more source) | the plugin, the rules, the source and the new files |
 | `.agent-team/agent-team.lock` | `agent-team lock` (trial `I-98` of this repository) |
@@ -728,21 +715,6 @@ decision text; its status line gets the mark (R-9).
 For each change under `library/`, the code round shows the merged prompt of
 `lead`, `developer` and `reviewer` before and after
 (`agent-team explain --member <member>`), and checks the General core rule.
-
-### 7.3 When this task lands first
-
-Then no protocol and no `mutants.md` exist. These places differ:
-
-- The three role texts of section 4.6 go into `lead.yaml`, `developer.yaml`
-  and `review-rubric.md` as paragraphs, not a protocol.
-- No team gets a new role error.
-- `wantCore` of `fragmentorphans_test.go` goes from 9 to 10, and no
-  `coreprotocols_test.go` change is needed.
-- Section 7.9 of the generator design has no row to add.
-
-The protocols task then has to move the three paragraphs into the protocol.
-The lead ruled that the code round waits for the protocols task, so this
-section is the fallback.
 
 ## 8. Steps of the code round
 
@@ -796,8 +768,9 @@ it (section 4.8). The generator design says it (section 7.6).
 ADR 0040 amends [ADR 0007](../../90-decisions/0007-core-developer-persona.md),
 [ADR 0010](../../90-decisions/0010-team-workflow.md),
 [ADR 0018](../../90-decisions/0018-review-rules-in-core.md),
-[ADR 0037](../../90-decisions/0037-task-file-templates.md) and ADR 0039, which
-is on the protocols branch. Their status lines and the index rows get the mark
+[ADR 0037](../../90-decisions/0037-task-file-templates.md) and
+[ADR 0039](../../90-decisions/0039-protocols-between-members.md). Their status
+lines and the index rows get the mark
 in the commit that sets ADR 0040 to Accepted (R-9). It does not amend
 [ADR 0003](../../90-decisions/0003-tool-sources.md): the source format does not
 change.
