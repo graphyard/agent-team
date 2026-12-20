@@ -619,6 +619,15 @@ from the member, and the build passes with no warning. To keep the skills,
 such a list names `superpowers` too. The prompt of each of the two personas
 says how to go on without the skills.
 
+A project can turn on the superpowers plugin of a marketplace in its own
+`.claude/settings.json`, which each member reads. A member with no copy of
+agent-team then gets that plugin with its `SessionStart` hook: so does each
+reviewer. A member with the copy, `lead` or `developer`, does not. agent-team
+leaves this to the project and turns nothing off. Two probe runs with Claude
+Code 2.1.353 show it: with the copy (`real-f6`), no marketplace plugin and no
+hook; without it (`real-f6-control`), the plugin with 15 skills and its hook
+([plan, section 4.8](80-development/plans/2026-12-19-tdd-skill-plan.md#48-facts-about-claude-code-that-no-member-may-check)).
+
 ### 7.7 Core tools
 
 Each member gets the core tools: capabilities of the core library that the
