@@ -5,13 +5,13 @@
 - Amends: [ADR 0001](0001-claude-isolation-for-team-members.md) (the built-in
   plugins), [ADR 0002](0002-core-tools.md) (the built-in plugins stay out),
   [ADR 0035](0035-auto-mode-and-named-deny-rules.md) (the files that members
-  must not edit, only with the second proposed point),
+  must not edit),
   [ADR 0038](0038-built-in-plugins.md) (which built-in plugins the settings
   turn off)
 
 ## Decision
 
-The user decided on 2026-12-19 which plugins are on.
+The user decided each point on 2026-12-19.
 
 - `settings.json` sets `cc-plugin-privacy@builtin`,
   `cc-plugin-flag-gate@builtin` and `cc-plugin-agents-md@builtin` to `true` in
@@ -21,18 +21,17 @@ The user decided on 2026-12-19 which plugins are on.
 - The two guards, `cc-plugin-sec-default` and `cc-plugin-hipaa-default`, stay
   out of `enabledPlugins`.
 
-Two points are proposed, and the user has not decided them.
-
 - `settings.json` sets the option `instructionFiles` of
   `cc-plugin-agents-md` to `claude-md-or-agents-md`, in `pluginConfigs`. It
-  sets no option of the other two.
+  sets no option of the other two. The option goes when the live check shows
+  that it has no effect.
 - `lead`, `developer`, `reviewer` and `adversarial-reviewer` deny an `Edit` of
   `AGENTS.md` in the three folders of the work folder where they deny
   `CLAUDE.md`. No rule names `.claude/AGENTS.md`.
 
 ### Boundaries and rules
 
-This table has the rules of the second proposed point. It reads as the table
+This table has the deny rules of the last point. It reads as the table
 of [ADR 0035](0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules),
 whose decision text stays as it is.
 
