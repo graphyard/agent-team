@@ -182,7 +182,7 @@ prompt: |
      c. Each code name and path in the changed text exists.
      d. The commit check of section 9 of
         `docs/80-development/10-static-analysis.md` passes on the checked
-        commit. It runs `make test` on each light check (trial
+        commit. It runs `make test` on each light check (lesson
          `I-25`). Item a sees only the committed diff. So the check
         runs in a fresh checkout of the commit, never in the worktree of a
         member (section 9 item 4 of
@@ -250,7 +250,7 @@ prompt: |
      done, compare each question of the probe row with the result. A
      probe that a brief asks for covers each path that the page will
      state as working, with the exact command order.
-  19. Tools in a new worktree (trial `I-25`). After you
+  19. Tools in a new worktree (lesson `I-25`). After you
      create a worktree of this repository and copy its code search index,
      and before the first brief, run `cd '<worktree>'`, the check of
      `git rev-parse --show-toplevel`, and then `make tools`, each as a
@@ -259,7 +259,7 @@ prompt: |
      `docs/80-development/50-process-feedback.md`). Item d of rule 13
      does not use this worktree. If `make tools` fails, stop and ask the
      user.
-  20. Landing push (trial `I-96`). The origin accepts a
+  20. Landing push (lesson `I-96`). The origin accepts a
      branch update only when the pre-push checks of the repository passed
      on the pushed commit. The checks test the checkout that they run in,
      so push from the task worktree, not from the main checkout: in the
