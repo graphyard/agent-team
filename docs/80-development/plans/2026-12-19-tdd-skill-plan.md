@@ -629,7 +629,7 @@ is in `internal/claude/claude.go`.
 | A directive such as `//go:build`, or a typo in a name that the code reads | Not case 2, because it changes what the code does or a check accepts. Case 4 in a test file, with the reason for each case that it turns off; else case 6 or case 8. | C10 |
 | A typo in a name that changes no behavior when it is fixed | Case 7: it renames, and the tests pass before and after. | C10 |
 | Text of a prompt that moves to a fragment | Case 7 when each member does the same, else case 8. | C10 |
-| A configuration or CI file | Case 8 when a test can run it, else case 6. | C10, C16 |
+| A configuration or CI file | Case 8 when a test can fail on the old code, else case 6. | C10, C16 |
 | Generated code and golden files | Case 3; a golden file written again is not the failing test. | C10 |
 | A lock file that takes a new version | Not case 3: case 5, 6, 7 or 8, as the row of a new dependency version says. | C10 |
 | A test that checks the repository | Case 8 when what it accepts changes, else case 4. | C10 |
@@ -881,7 +881,8 @@ These steps run after step 5 of section 8 and before step 7.
 
 1. Change the constant `isolationSettings` of `internal/claude/claude_test.go`
    to the new values. `TestSettingsJSON` fails. Then change `builtinPlugins`
-   and `settingsJSON` in `internal/claude/claude.go`. It passes.
+   and `settingsJSON` in `internal/claude/claude.go`, with their comments and
+   the comment of the constant. It passes.
 2. Write the golden `settings.json` files below
    `internal/session/testdata/golden/` again.
 3. Add the cases of `TestCheckPlugins` in
