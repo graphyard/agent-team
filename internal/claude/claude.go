@@ -208,7 +208,8 @@ func Map(m *resolve.Member, p Paths) (*Output, error) {
 }
 
 // settingsJSON returns the content of claude/settings.json: auto memory
-// off, each built-in plugin on or off, and the permissions allow, mode and deny.
+// off, each built-in plugin on or off, the option of one of them, and the
+// permissions allow, mode and deny.
 // The add_dirs folders go to permissions.additionalDirectories, in their
 // order, when there is at least one: Claude Code then gives the member
 // these folders without the trust prompt that --add-dir asks at each
@@ -230,6 +231,7 @@ func settingsJSON(allow, deny, addDirs []string, mode, hookPath string) ([]byte,
 		"autoMemoryEnabled": false,
 		"enabledPlugins":    builtinPlugins(),
 		"permissions":       permissions,
+		"pluginConfigs":     pluginConfigs(),
 	}
 	if hookPath != "" {
 		keys["crossSessionInbound"] = "accept"
@@ -364,6 +366,15 @@ func builtinPlugins() map[string]bool {
 		"cc-plugin-you-should-know@builtin":   false,
 		"claude-platform@builtin":             false,
 	}
+}
+
+// pluginConfigs returns the value of pluginConfigs in settings.json: the file
+// that cc-plugin-agents-md reads, set to the default, so that the user settings
+// of a person do not change it for a member (ADR 0041).
+func pluginConfigs() map[string]any {
+	return map[string]any{"cc-plugin-agents-md@builtin": map[string]any{
+		"options": map[string]any{"instructionFiles": "claude-md-or-agents-md"},
+	}}
 }
 
 // persona holds the persona values that Map reads.
