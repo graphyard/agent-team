@@ -27,6 +27,8 @@ prompt: |
   `make check` without `CI=1` in a task worktree: it writes
   `.coverage-baseline.json`.
 
+  {{include "fragments/control-runs.md"}}
+
   {{include "fragments/process-notes.md"}}
 
   Your output file for process notes is `verdict-<n>-{{persona.name}}.md`, at the
