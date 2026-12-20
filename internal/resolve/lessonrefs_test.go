@@ -128,8 +128,9 @@ func TestDeadRefs(t *testing.T) {
 		{name: "core candidate", id: newID, status: statusCandidate},
 		{name: "retired", id: oldID, status: statusRetired, want: `status is "retired"`},
 		{name: "retired new ID", id: newID, status: statusRetired, want: `status is "retired"`},
-		{name: "backported", id: oldID, status: "backported", want: `status is "backported"`},
+		{name: "backported", id: oldID, status: statusBackported, want: `status is "backported"`},
 		{name: "proposed", id: oldID, status: statusProposed, want: `status is "proposed"`},
+		{name: "planned", id: newID, status: statusPlanned, want: `status is "planned"`},
 		{name: "no file", id: oldID, want: "has no lesson file"},
 		{name: "no file, new ID", id: newID, want: "has no lesson file"},
 		{name: "leading zero", id: "I-012", want: "I-012, which has no lesson file"},
@@ -139,7 +140,7 @@ func TestDeadRefs(t *testing.T) {
 		{name: "short date", id: "L-2026121-a3f9c2", want: "L-2026121-a3f9c2, which has no lesson file"},
 		{name: "no hex", id: "L-20261216", want: "L-20261216, which has no lesson file"},
 	}
-	compared := testutil.CountCases(t, 15)
+	compared := testutil.CountCases(t, 16)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()

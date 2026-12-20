@@ -9,7 +9,7 @@
 > of [ADR 0042](../90-decisions/0042-short-improve-steps.md) in the
 > personas of the lead and of the steward.
 > Not yet: the status `planned` and the `notes` part of `Tally` (section 8) in
-> the lesson tests and in the lesson files.
+> the lesson files.
 
 This page describes how the team that develops agent-team captures feedback
 about its own way of working, and how that feedback becomes improvements:

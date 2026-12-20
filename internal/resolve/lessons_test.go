@@ -30,13 +30,18 @@ const (
 	minLessons = 105
 )
 
-// The values of the Status line that a test names.
+// The values of the Status line that a test names, and those of its Home that
+// name no file, row or task.
 const (
-	statusProposed  = "proposed"
-	statusTrial     = "trial"
-	statusAdopted   = "adopted"
-	statusCandidate = "core candidate"
-	statusRetired   = "retired"
+	statusProposed   = "proposed"
+	statusTrial      = "trial"
+	statusAdopted    = "adopted"
+	statusPlanned    = "planned"
+	statusCandidate  = "core candidate"
+	statusBackported = "backported"
+	statusRetired    = "retired"
+	homeNone         = "none"
+	homeExpired      = "expired"
 	// noDecision is the Decided value of a lesson with no decision.
 	noDecision = "none"
 )
@@ -48,6 +53,9 @@ type lesson struct {
 	destination string
 	runs        int
 	broken      int
+	notes       int
+	// hasNotes tells a Tally line with no notes part from one with "notes 0".
+	hasNotes bool
 }
 
 // lessonIDPattern matches the two ID forms: I-<n>, and L-<date>-<6 hex> with
@@ -73,12 +81,9 @@ func lessonHead() []lessonLine {
 		}},
 		{
 			name: "Status",
-			pattern: `^Status: (proposed|trial|adopted|core candidate|backported|retired)` +
-				` \((project|core|unsure)\) \| Home: \S.*$`,
-			read: func(l *lesson, m []string) string {
-				l.status, l.destination = m[1], m[2]
-				return ""
-			},
+			pattern: `^Status: (proposed|trial|adopted|planned|core candidate|backported|retired)` +
+				` \((project|core|unsure)\) \| Home: (\S(?:.*\S)?)$`,
+			read: readStatus,
 		},
 		{name: "Keywords", pattern: `^Keywords: (.+)$`, read: func(_ *lesson, m []string) string {
 			return checkKeywords(m[1])
@@ -101,7 +106,7 @@ func lessonHead() []lessonLine {
 		},
 		{
 			name:    "Tally",
-			pattern: `^Tally: runs (\d+), helped (\d+), broken (\d+)(?: \(([^()]*)\))?$`,
+			pattern: `^Tally: runs (\d+), helped (\d+), broken (\d+)(?: \(([^()]*)\))?(?:, notes (\d+))?$`,
 			read:    readTally,
 		},
 		{
@@ -182,9 +187,26 @@ func checkKeywords(list string) string {
 	return ""
 }
 
-// readTally keeps the runs and broken counts of a Tally line in l. helped is
-// at most runs, and each other run has at least one break. A member part, when
-// the line has one, adds up to broken.
+// readStatus keeps the status and destination of a Status line in l. Only a
+// retired lesson has the Home "expired", and the Home of a planned lesson names
+// what it waits for.
+func readStatus(l *lesson, m []string) string {
+	l.status, l.destination = m[1], m[2]
+	home := m[3]
+	switch {
+	case home == homeExpired && l.status != statusRetired:
+		return "Home expired is only for a retired lesson"
+	case l.status == statusPlanned && (home == homeNone || strings.HasPrefix(home, "merged into ")):
+		return fmt.Sprintf("the Home of a planned lesson names a backlog row or a task, not %q", home)
+	default:
+		return ""
+	}
+}
+
+// readTally keeps the runs, broken and notes counts of a Tally line in l.
+// helped is at most runs, and each other run has at least one break. A member
+// part, when the line has one, adds up to broken. The notes part is optional,
+// and no other count bounds it.
 func readTally(l *lesson, m []string) string {
 	runs, err := strconv.Atoi(m[1])
 	if err != nil {
@@ -199,6 +221,13 @@ func readTally(l *lesson, m []string) string {
 		return "broken: " + err.Error()
 	}
 	l.runs, l.broken = runs, broken
+	if m[5] != "" {
+		l.notes, err = strconv.Atoi(m[5])
+		if err != nil {
+			return "notes: " + err.Error()
+		}
+		l.hasNotes = true
+	}
 	if helped > runs || broken < runs-helped {
 		return fmt.Sprintf("want helped <= runs and broken >= runs - helped, not runs %d, helped %d, broken %d",
 			runs, helped, broken)
@@ -332,6 +361,11 @@ const (
 	wantWords  = "keywords"
 	wantEntry  = "Recent entry"
 	wantSum    = "member part"
+	wantTally  = "Tally line"
+	wantHome   = "Home"
+	// statusAndHome is the part of the Status line of baseLesson that
+	// statusCases change.
+	statusAndHome = "core candidate (project) | Home: .agent-team/fragments/cd-in-sequence.md"
 )
 
 // recentLines returns n Recent lines of one date.
@@ -352,21 +386,56 @@ type parseCase struct {
 // tallyCases returns the cases of TestParseLesson for the Tally line.
 func tallyCases() []parseCase {
 	return []parseCase{
-		{name: "negative count", old: "helped 5", new: "helped -1", want: "Tally line"},
+		{name: "negative count", old: "helped 5", new: "helped -1", want: wantTally},
 		{name: "member sum differs", old: broken9, new: "broken 9 (lead 5, developer 3)", want: wantSum},
-		{name: "missing part", old: "helped 5, ", new: "", want: "Tally line"},
+		{name: "missing part", old: "helped 5, ", new: "", want: wantTally},
 		{name: "each run helped", old: "helped 5, broken 9", new: "helped 14, broken 0"},
 		{name: "helped above runs", old: "helped 5", new: "helped 15", want: wantBounds},
 		{name: "a run with a break and no count", old: broken9, new: "broken 8", want: wantBounds},
 		{name: "member with no count", old: broken9, new: "broken 9 (lead)", want: wantSum},
 		{name: "empty member part", old: broken9, new: "broken 9 ()", want: wantSum},
+		{name: "notes with no member part", old: broken9, new: "broken 9, notes 38"},
+		{
+			name: "notes after the member part", old: broken9,
+			new: "broken 9 (lead 5, developer 3, reviewer 1), notes 12",
+		},
+		{name: "member sum differs before notes", old: broken9, new: "broken 9 (lead 5), notes 12", want: wantSum},
+		{name: "notes before the member part", old: broken9, new: "broken 9, notes 12 (lead 9)", want: wantTally},
+		{name: "notes with no number", old: broken9, new: "broken 9, notes", want: wantTally},
+		{name: "negative notes", old: broken9, new: "broken 9, notes -1", want: wantTally},
+		{name: "notes two times", old: broken9, new: "broken 9, notes 1, notes 2", want: wantTally},
+		{name: "notes too large", old: broken9, new: "broken 9, notes 99999999999999999999", want: "notes: "},
+	}
+}
+
+// statusCases returns the cases of TestParseLesson for the status and the Home
+// of the Status line.
+func statusCases() []parseCase {
+	line := func(name, status, home, want string) parseCase {
+		return parseCase{name: name, old: statusAndHome, new: status + " (project) | Home: " + home, want: want}
+	}
+	return []parseCase{
+		line("planned for a backlog row", statusPlanned, `backlog row "Write two scripts"`, ""),
+		line("planned for a task", statusPlanned, "task 2026-12-20-improve-rules", ""),
+		line("planned with no Home", statusPlanned, homeNone, wantHome),
+		line("planned and merged", statusPlanned, "merged into "+newID, wantHome),
+		line("retired and expired", statusRetired, homeExpired, ""),
+		line("retired with no Home", statusRetired, homeNone, ""),
+		line("retired and merged", statusRetired, "merged into "+newID, ""),
+		line("a space at the end of Home", statusTrial, homeExpired+" ", wantStatus),
+		line("expired and proposed", statusProposed, homeExpired, wantHome),
+		line("expired and trial", statusTrial, homeExpired, wantHome),
+		line("expired and adopted", statusAdopted, homeExpired, wantHome),
+		line("expired and planned", statusPlanned, homeExpired, wantHome),
+		line("expired and core candidate", statusCandidate, homeExpired, wantHome),
+		line("expired and backported", statusBackported, homeExpired, wantHome),
 	}
 }
 
 func TestParseLesson(t *testing.T) {
 	t.Parallel()
 	const recent = "- 2026-12-15 lead: cd and check in one batch, check ran first\n- 2026-12-16 lead: again\n"
-	tests := slices.Concat(tallyCases(), []parseCase{
+	tests := slices.Concat(tallyCases(), statusCases(), []parseCase{
 		{name: "base"},
 		{name: "a new ID form", old: titleID, new: "L-20261216-a3f9c2:"},
 		{name: "member part", old: broken9, new: "broken 9 (lead 5, developer 3, reviewer 1)"},
@@ -416,7 +485,7 @@ func TestParseLesson(t *testing.T) {
 		{name: "Recent with a bad date", old: "- 2026-12-16 lead", new: "- 2026-13-16 lead", want: wantDate},
 		{name: "Recent out of order", old: "- 2026-12-16 lead", new: "- 2026-12-14 lead", want: "oldest first"},
 	})
-	compared := testutil.CountCases(t, 51)
+	compared := testutil.CountCases(t, 73)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -438,14 +507,33 @@ func TestParseLesson(t *testing.T) {
 
 func TestParseLessonValues(t *testing.T) {
 	t.Parallel()
-	var got lesson
-	problem := parseLesson(baseLesson, &got)
-	if problem != "" {
-		t.Fatal(problem)
+	tests := []struct {
+		name, part string
+		notes      int
+		hasNotes   bool
+	}{
+		{name: "no notes part"},
+		{name: "notes 0", part: ", notes 0", hasNotes: true},
+		{name: "more notes than runs", part: ", notes 38", notes: 38, hasNotes: true},
 	}
-	want := lesson{id: "I-94", status: statusCandidate, destination: "project", runs: 14, broken: 9}
-	if got != want {
-		t.Errorf("parseLesson = %+v, want %+v", got, want)
+	compared := testutil.CountCases(t, 3)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			var got lesson
+			problem := parseLesson(strings.Replace(baseLesson, broken9, broken9+tt.part, 1), &got)
+			if problem != "" {
+				t.Fatal(problem)
+			}
+			want := lesson{
+				id: "I-94", status: statusCandidate, destination: "project", runs: 14, broken: 9,
+				notes: tt.notes, hasNotes: tt.hasNotes,
+			}
+			if got != want {
+				t.Errorf("parseLesson = %+v, want %+v", got, want)
+			}
+		})
 	}
 }
 
