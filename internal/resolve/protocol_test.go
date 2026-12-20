@@ -283,7 +283,7 @@ func includeRoleEnv(t *testing.T) includeEnv {
 		"# X\n\n## lead\nL "+includeOf(fragA)+" {{persona.name}}\n\n## dev\nD\n")
 	e := newIncludeEnv(t, map[string]string{
 		protoPath:            two,
-		"protocols/X.md":     two,
+		"protocols/Y.md":     two,
 		"protocols/sub/y.md": two,
 		"protocols/x.txt":    two,
 		"protocols/bad.md":   "no header\n",
@@ -336,8 +336,8 @@ func TestIncludeRole(t *testing.T) {
 		{spec: "protocols/none.md", wantErr: layerName + ": protocols/none.md: not found"},
 		{spec: "PROTOCOLS/x.md", wantErr: layerName + ": PROTOCOLS/x.md: not found"},
 		{spec: "../../nope.md#lead", wantErr: layerName + ": ../../nope.md: outside library lib"},
-		{spec: "protocols/X.md#lead", wantErr: name("protocols/X.md"), kind: resolve.IncludeRoleFileName},
-		{spec: "protocols/X.md", wantErr: name("protocols/X.md"), kind: resolve.IncludeRoleFileName},
+		{spec: "protocols/Y.md#lead", wantErr: name("protocols/Y.md"), kind: resolve.IncludeRoleFileName},
+		{spec: "protocols/Y.md", wantErr: name("protocols/Y.md"), kind: resolve.IncludeRoleFileName},
 		{spec: "protocols/sub/y.md#lead", wantErr: name("protocols/sub/y.md"), kind: resolve.IncludeRoleFileName},
 		{spec: "protocols/x.txt#lead", wantErr: name("protocols/x.txt"), kind: resolve.IncludeRoleFileName},
 		{spec: protoPath, wantErr: needsRole(protoPath), kind: resolve.IncludeRoleMissing},

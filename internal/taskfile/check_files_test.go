@@ -105,7 +105,7 @@ func TestCheckScanSkips(t *testing.T) {
 	good := goodFolder(t)
 	t.Run("files that are not read", func(t *testing.T) {
 		t.Parallel()
-		in := good.with("notes.md", "x").with("findings.md", "x").with("Task-Brief.md", "x").
+		in := good.with("notes.md", "x").with("findings.md", "x").with("Report-qa.md", "x").
 			with("task-brief-2.md", "x").with(fileLog, "x")
 		r := run(t, in)
 		wantKinds(t, r)
