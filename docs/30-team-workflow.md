@@ -1,16 +1,14 @@
 # Team workflow
 
-> **Status:** Partly implemented (S3).
-> Built: everything on this page except the item below, including the task
-> file templates, the `agent-team task check` command and the definition of
-> done of the developer (sections 5.1 and 5.2,
-> [ADR 0037](90-decisions/0037-task-file-templates.md)), and the `status.md`
-> file and the lead steps that use them (sections 5 and 7).
-> Not yet: what [ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md)
-> proposes: the red run rule with the test first, the approval of the
-> exception "no test can run", the skills of `lead` and `developer`, and their texts
-> (sections 5.2, 6 and 7). The core has the red run rule of ADR 0037 until
-> then.
+> **Status:** Implemented (S3).
+> Built: everything on this page, including the task file templates, the
+> `agent-team task check` command and the definition of done of the developer
+> (sections 5.1 and 5.2,
+> [ADR 0037](90-decisions/0037-task-file-templates.md)), the `status.md` file
+> and the lead steps that use them (sections 5 and 7), and the red run rule
+> with the test first, the approval of the exception "no test can run" and the
+> skills of `lead` and `developer` (sections 5.2, 6 and 7,
+> [ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md)).
 
 This page describes how the members of a core team work together on a task:
 the lead delegates, the members share a work folder, and each task has its

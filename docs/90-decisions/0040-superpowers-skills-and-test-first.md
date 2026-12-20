@@ -1,6 +1,6 @@
 # ADR 0040: Superpowers skills in the core, and the test comes first
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-19
 - Amends: [ADR 0007](0007-core-developer-persona.md) (the core `developer`
   works with the `test-driven-development` skill),
@@ -11,8 +11,6 @@
   the definition of done, and the steps of the coding workflow), and
   [ADR 0039](0039-protocols-between-members.md) (a third core protocol,
   `red-run-exception`)
-
-The amended ADRs get their mark when this decision is accepted.
 
 ## Decision
 

@@ -1,11 +1,9 @@
 # Tool sources: design
 
-> **Status:** Partly implemented (S1).
-> Built: the source format, the lock file, `lock`, `update`, `fetch` and the
-> preparation.
-> Not yet: the source `superpowers`, which
-> [ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md)
-> proposes (sections 6.1 and 12).
+> **Status:** Implemented (S1).
+> Built: the source format, the lock file, `lock`, `update`, `fetch`, the
+> preparation and the core sources, `superpowers` among them
+> ([ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md)).
 
 Date: 2026-12-10.
 Changes: [configuration generator design](20-config-generator.md), sections

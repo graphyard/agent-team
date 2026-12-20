@@ -1,6 +1,6 @@
 # ADR 0039: Protocols between members
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0040](0040-superpowers-skills-and-test-first.md) (a third core protocol, `red-run-exception`)
 - Date: 2026-12-19
 - Amends: [ADR 0004](0004-inline-prompts.md) (an include path with `#` names a
   role section, and the include fills in the limits of the section before the
