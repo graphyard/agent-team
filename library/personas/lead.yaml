@@ -69,3 +69,15 @@ prompt: |
   {{include "protocols/brief-report.md#lead"}}
 
   {{include "protocols/review-round.md#lead"}}
+
+  ## Skills at your gates
+
+  Before you tell the user or a member that work passes, is complete or is fixed,
+  use the `superpowers:verification-before-completion` skill. When a gate or a
+  check fails and no report says why, use the `superpowers:systematic-debugging`
+  skill to find the cause before you write the brief of the fix. In a skill, read
+  "your human partner" as the user. If you do not have one of these skills, do the
+  step without it: run the command and read its output before you state a result,
+  and find the cause before you ask for a fix.
+
+  {{include "fragments/skills.md"}}

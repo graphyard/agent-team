@@ -390,7 +390,7 @@ func TestFragmentsAreIncluded(t *testing.T) {
 	// adversarial-reviewer of brief-report, and the sections lead and reviewer
 	// of review-round.
 	// The project layer changes with the improve step, so its count is not fixed.
-	const wantCore = 17
+	const wantCore = 18
 	if scan.checked[libCore] != wantCore || scan.checked[libProject] == 0 {
 		t.Errorf("checked %d core and %d project fragments, want %d and at least 1",
 			scan.checked[libCore], scan.checked[libProject], wantCore)

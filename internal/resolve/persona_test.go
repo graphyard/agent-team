@@ -46,10 +46,7 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 				keyDeny: anys(append(claudeDeny()[1:], addedDeny(f.root, team, developer)...)...),
 			},
 			claudeOf(t, f, developer, "default") + "\n\n" +
-				fragment(t, briefProtocol+"#developer") + "\n\n" +
-				withFragments(t, fragment(t, codingFragment)) + "\n\n" +
-				withFragments(t, fragment(t, doneFragment)) + "\n\n" +
-				fragment(t, qualityFragment) + "\n",
+				withFragments(t, personaText(t, devPersona)) + "\n",
 		},
 		{
 			reviewer, "core:personas/reviewer", model("opus", "high"),
@@ -1176,7 +1173,7 @@ func TestPromptSourcesTwoMembersOnePersona(t *testing.T) {
 		libCore + ":personas/lead.yaml", libProject + ":" + teamTFile,
 		libCore + ":" + rulesFragment, libCore + ":" + workFragment, libCore + ":" + briefProtocol,
 		libCore + ":" + gitFragment, libCore + ":" + searchFragment, libCore + ":" + reviewProtocol,
-		libCore + ":capabilities/superpowers.yaml",
+		libCore + ":" + skillsFragment, libCore + ":capabilities/superpowers.yaml",
 		libCore + ":capabilities/plain-english.yaml", libCore + ":capabilities/tokeneconomizer.yaml",
 		libCore + ":capabilities/codegraph.yaml", // the core tools
 	}
