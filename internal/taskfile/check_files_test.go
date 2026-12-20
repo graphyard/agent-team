@@ -99,7 +99,8 @@ func TestCheckBadFileNames(t *testing.T) {
 }
 
 // TestCheckScanSkips checks C17: the default scan reads no other file than a
-// task file, and no link.
+// task file, no link and no folder. A link or a folder that the caller names is
+// not a regular file.
 func TestCheckScanSkips(t *testing.T) {
 	t.Parallel()
 	good := goodFolder(t)
@@ -113,9 +114,9 @@ func TestCheckScanSkips(t *testing.T) {
 			t.Errorf("checked %d, want %d", r.Checked, len(good))
 		}
 	})
-	t.Run("a symbolic link", func(t *testing.T) {
+	t.Run("a symbolic link and a folder", func(t *testing.T) {
 		t.Parallel()
-		dir := writeFolder(t, files{fileTaskBrief: taskBrief(t).text("Task brief")})
+		dir := writeFolder(t, files{fileTaskBrief: taskBrief(t).text("Task brief"), "report-dir.md/x": "x"})
 		err := os.Symlink(fileTaskBrief, filepath.Join(dir, "report-link.md"))
 		if err != nil {
 			t.Fatal(err)
@@ -124,12 +125,49 @@ func TestCheckScanSkips(t *testing.T) {
 		if err != nil || r.Checked != 1 || len(r.Problems) != 0 || len(r.Notes) != 0 {
 			t.Errorf("scan: %+v, %v; want 1 file checked, no problem and no note", r, err)
 		}
-		r, err = taskfile.Check(dir, []string{"report-link.md"}, coreTemplates(t))
+		r, err = taskfile.Check(dir, []string{"report-dir.md", "report-link.md"}, coreTemplates(t))
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantKinds(t, r, one("report-link.md", kFileName)...)
+		wantKinds(t, r, append(one("report-dir.md", kFileName), one("report-link.md", kFileName)...)...)
+		const msg = "is not a regular file"
+		if got := messages(r); got != msg+"\n"+msg {
+			t.Errorf("messages %q, want %q for each file", got, msg)
+		}
 	})
+}
+
+// TestCheckUnreadableFile checks the message for a file that cannot be read:
+// a checked file, and the brief of a checked report.
+func TestCheckUnreadableFile(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a file of mode 0")
+	}
+	cases := []struct{ name, file, msg string }{
+		{"a checked file", fileReportDev, "cannot be read: read " + fileReportDev},
+		{"the brief of a report", fileBriefDev, "cannot read its brief: read " + fileBriefDev},
+	}
+	compared := testutil.CountCases(t, 2)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			compared()
+			dir := writeFolder(t, goodFolder(t))
+			err := os.Chmod(filepath.Join(dir, c.file), 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r, err := taskfile.Check(dir, []string{fileReportDev}, coreTemplates(t))
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantKinds(t, r, one(fileReportDev, kFileName)...)
+			if !strings.Contains(messages(r), c.msg) {
+				t.Errorf("problems %q lack %q", messages(r), c.msg)
+			}
+		})
+	}
 }
 
 // TestCheckNamedFiles checks C18 and C34: the files that the caller names.
