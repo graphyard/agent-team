@@ -127,7 +127,8 @@ type TaskTemplate struct {
 // for each name that a library has, the file that wins in the order of the
 // lookup of a capability without a library (the project, the extension
 // libraries in project.yaml order, then core; the first match wins). A
-// library with no task-templates folder has no template. An entry of a
+// library with no task-templates folder has no template, but a folder of its
+// path that cannot be listed is an error that names the library. An entry of a
 // task-templates folder that is not a file <name>.md returns a
 // [*TaskTemplateNameError], also when a template of an earlier library
 // replaces it. A template that replaces a core template must have each field
@@ -174,7 +175,7 @@ func TaskTemplates(env *Env) ([]TaskTemplate, error) {
 
 // libraryTaskTemplates reads the task-templates folder of lib.
 func libraryTaskTemplates(libs *library.Set, lib *library.Library) ([]TaskTemplate, error) {
-	names, err := namedFiles(lib, TaskTemplateFolder, templateExt, func(file string) error {
+	names, err := namedFiles(libs, lib, TaskTemplateFolder, templateExt, func(file string) error {
 		return &TaskTemplateNameError{File: file}
 	})
 	if err != nil {
@@ -260,9 +261,12 @@ func misplacedField(want, got []string) (string, TaskTemplateFieldsKind) {
 // namedFiles returns the names, without ext, of the files of folder of lib, in
 // file name order. Each entry of the folder is a file <name><ext> whose name
 // matches kebabName. The first other entry is the error refuse, which gets
-// "<library>:<path>". A missing folder has no files.
-func namedFiles(lib *library.Library, folder, ext string, refuse func(file string) error) ([]string, error) {
-	entries, err := os.ReadDir(filepath.Join(lib.Root, folder))
+// "<library>:<path>". It returns no file when [library.Set.ReadDir] gives an
+// error that matches [fs.ErrNotExist], and else its error, wrapped.
+func namedFiles(
+	libs *library.Set, lib *library.Library, folder, ext string, refuse func(file string) error,
+) ([]string, error) {
+	entries, err := libs.ReadDir(lib.Root, filepath.Join(lib.Root, folder))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}

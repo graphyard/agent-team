@@ -5,7 +5,6 @@ package taskfile
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -39,8 +38,8 @@ type folder struct {
 	id        string
 	path      string
 	headers   map[string][]Field // by template name
+	entries   map[string]bool    // by name, each entry of the folder: true for a regular file
 	listing   []string           // the files that the default scan reads, by name
-	listed    map[string]bool
 	parsed    map[string]taskFile
 	briefs    map[string][]string // by member: the first brief, then the round files by number
 	cache     map[string][]byte
@@ -59,10 +58,17 @@ type folder struct {
 //
 // It returns [ErrNoTemplates] when a template that it needs is missing, and
 // [ErrNoFiles] when it has no file to check. An error that reads the folder is
-// returned as it is. A defect of a file is a [Problem] in the result, never an
-// error. Safe for concurrent use when the arguments are not changed.
+// wrapped and returned. A defect of a file is a [Problem] in the result, never
+// an error. Safe for concurrent use when the arguments are not changed.
 func Check(path string, names []string, templates map[string][]byte) (*Result, error) {
-	f, err := openFolder(path, templates)
+	return checkListed(path, names, templates, os.ReadDir)
+}
+
+// checkListed is [Check] with the listing of the folder.
+func checkListed(
+	path string, names []string, templates map[string][]byte, readDir func(dir string) ([]fs.DirEntry, error),
+) (*Result, error) {
+	f, err := openFolder(path, templates, readDir)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +97,7 @@ func Check(path string, names []string, templates map[string][]byte) (*Result, e
 func (f *folder) checkTaskBriefOfBriefs(res *Result, checked bool) {
 	s := &sink{file: taskBriefName, res: res}
 	switch {
-	case !f.listed[taskBriefName]:
+	case !f.entries[taskBriefName]:
 		s.addf(NoTaskBrief, "the folder has a brief from the templates and no %s: write it from the template %s",
 			taskBriefName, templateTaskBrief)
 	case !checked:
@@ -102,10 +108,12 @@ func (f *folder) checkTaskBriefOfBriefs(res *Result, checked bool) {
 }
 
 // openFolder reads the names in the folder and the headers of the templates.
-func openFolder(path string, templates map[string][]byte) (*folder, error) {
+func openFolder(
+	path string, templates map[string][]byte, readDir func(dir string) ([]fs.DirEntry, error),
+) (*folder, error) {
 	f := &folder{
-		path: path, headers: map[string][]Field{}, listed: map[string]bool{}, parsed: map[string]taskFile{},
-		briefs: map[string][]string{}, cache: map[string][]byte{},
+		path: path, headers: map[string][]Field{}, entries: map[string]bool{},
+		parsed: map[string]taskFile{}, briefs: map[string][]string{}, cache: map[string][]byte{},
 	}
 	for name, data := range templates {
 		f.headers[name] = HeaderFields(data)
@@ -120,7 +128,7 @@ func openFolder(path string, templates map[string][]byte) (*folder, error) {
 		return nil, fmt.Errorf("task folder: %w", err)
 	}
 	f.id = filepath.Base(abs)
-	entries, err := os.ReadDir(path)
+	entries, err := readDir(path)
 	if err != nil {
 		return nil, fmt.Errorf("read task folder: %w", err)
 	}
@@ -133,14 +141,15 @@ func openFolder(path string, templates map[string][]byte) (*folder, error) {
 	return f, nil
 }
 
-// add records a file of the folder that the default scan reads.
+// add records each entry of the folder, and lists the files that the default
+// scan reads.
 func (f *folder) add(e fs.DirEntry) {
-	name := e.Name()
-	if !e.Type().IsRegular() || !scansByDefault(name) {
+	name, regular := e.Name(), e.Type().IsRegular()
+	f.entries[name] = regular
+	if !regular || !scansByDefault(name) {
 		return
 	}
 	f.listing = append(f.listing, name)
-	f.listed[name] = true
 	if tf, ok := parseFileName(name); ok {
 		f.parsed[name] = tf
 		if tf.kind == kindBrief {
@@ -169,7 +178,7 @@ func (f *folder) checkFile(s *sink) {
 		s.addf(FileName, "is not the name of a task file: use %s", nameForms)
 		return
 	}
-	if !f.listed[s.file] {
+	if !f.entries[s.file] {
 		s.add(FileName, f.unreadable(s.file))
 		return
 	}
@@ -190,25 +199,13 @@ func (f *folder) checkFile(s *sink) {
 	}
 }
 
-// unreadable says why a named file is not a regular file of the folder.
+// unreadable says why a named file is not a regular file of the folder. It
+// takes name as the folder lists it, so a name of another case does not exist.
 func (f *folder) unreadable(name string) string {
-	_, err := os.Lstat(filepath.Join(f.path, name))
-	if errors.Is(err, fs.ErrNotExist) {
+	if _, ok := f.entries[name]; !ok {
 		return "does not exist"
 	}
 	return "is not a regular file"
-}
-
-// regularFile reports whether name is a regular file at the top of the folder.
-func (f *folder) regularFile(name string) bool {
-	if name == "" || filepath.Base(name) != name {
-		return false
-	}
-	info, err := os.Lstat(filepath.Join(f.path, name))
-	if err != nil {
-		return false
-	}
-	return info.Mode().IsRegular()
 }
 
 // checkTaskBrief checks task-brief.md.
@@ -233,7 +230,7 @@ func (f *folder) checkTaskID(s *sink, values map[string]string) {
 // which is empty when the file has no such item. It returns nil when the file
 // is missing or cannot be read: then no ID is known to be wrong.
 func (f *folder) taskItemIDs() map[string]bool {
-	if f.taskIDs != nil || !f.listed[taskBriefName] {
+	if f.taskIDs != nil || !f.entries[taskBriefName] {
 		return f.taskIDs
 	}
 	data, err := f.read(taskBriefName) // the check of task-brief.md reports err
@@ -291,10 +288,11 @@ func (f *folder) checkBrief(s *sink, tf taskFile, data []byte) {
 	}
 }
 
-// checkBuildsOn checks the file that the round file tf builds on: it is a file
-// of the folder, and it is not tf or a later round file of its member.
+// checkBuildsOn checks the file that the round file tf builds on: it is a
+// regular file at the top of the folder, by its exact name, and it is not tf or
+// a later round file of its member.
 func (f *folder) checkBuildsOn(s *sink, tf taskFile, builds string) {
-	if !f.regularFile(builds) {
+	if !f.entries[builds] {
 		s.addf(BadValue, "%s is %q, which is not a file of the task folder", fieldBuildsOn, builds)
 		return
 	}

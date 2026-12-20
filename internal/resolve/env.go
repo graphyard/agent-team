@@ -461,7 +461,7 @@ func (r *resolver) scanProject() error {
 		noun   string
 		schema schema.Kind
 	}{{"personas", "persona", schema.PersonaLayer}, {"teams", "team", schema.TeamLayer}} {
-		names, err := yamlFiles(filepath.Join(lib.Root, kind.dir))
+		names, err := yamlFiles(r.env.Libs, lib, kind.dir)
 		if err != nil {
 			return err
 		}
@@ -508,10 +508,12 @@ func patchTarget(f *layerFile, dir, noun string) (library.Ref, bool, error) {
 	return ref, true, nil
 }
 
-// yamlFiles returns the names of the .yaml files in dir, sorted. A missing
-// dir has none.
-func yamlFiles(dir string) ([]string, error) {
-	entries, err := os.ReadDir(dir)
+// yamlFiles returns the names of the .yaml files in folder of lib, sorted. It
+// returns none when [library.Set.ReadDir] gives an error that matches
+// [os.ErrNotExist], and else its error, wrapped.
+func yamlFiles(libs *library.Set, lib *library.Library, folder string) ([]string, error) {
+	dir := filepath.Join(lib.Root, folder)
+	entries, err := libs.ReadDir(lib.Root, dir)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
