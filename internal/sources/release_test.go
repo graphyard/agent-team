@@ -128,7 +128,7 @@ func TestInstall(t *testing.T) {
 		{"plain file", "README", "read me\n", filePerm},
 		{"no setuid", "setuid", "s", execPerm},
 		{"folder", "share", "", os.ModeDir | execPerm},
-		{"link", "bin/y", "", os.ModeSymlink | 0o777},
+		{"link", "bin/y", "", linkMode()},
 		{"download", "../../../downloads/" + sum(archive) + ".tar.gz", "", filePerm},
 	}
 
@@ -138,6 +138,15 @@ func TestInstall(t *testing.T) {
 			checkPath(t, dir, c)
 		})
 	}
+}
+
+// linkMode is the mode of a symbolic link that a test expects. The system sets
+// it: Linux gives 0777, and macOS takes the umask, here 022, away.
+func linkMode() os.FileMode {
+	if runtime.GOOS == "darwin" {
+		return os.ModeSymlink | 0o755
+	}
+	return os.ModeSymlink | 0o777
 }
 
 // installFailure is one case of TestInstallFailures.

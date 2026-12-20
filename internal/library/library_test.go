@@ -399,9 +399,15 @@ func TestCoreMaterializedOnce(t *testing.T) {
 func TestCacheDir(t *testing.T) {
 	// Not parallel: t.Setenv changes the environment.
 	t.Setenv("XDG_CACHE_HOME", "/x/cache")
+	t.Setenv("HOME", "/x/home")
+	want := "/x/cache/agent-team"
+	if runtime.GOOS == "darwin" {
+		// On macOS, os.UserCacheDir reads HOME and not XDG_CACHE_HOME.
+		want = "/x/home/Library/Caches/agent-team"
+	}
 	got, err := library.CacheDir()
-	if err != nil || got != "/x/cache/agent-team" {
-		t.Fatalf("got %q, %v", got, err)
+	if err != nil || got != want {
+		t.Fatalf("got %q, %v; want %q", got, err, want)
 	}
 }
 
