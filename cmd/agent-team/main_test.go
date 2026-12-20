@@ -371,7 +371,7 @@ func TestRoleNeedFailsCommands(t *testing.T) {
 			"merge", "---\nroles: {tester: {needs: [qa]}}\n---\n## tester\nT\n", "",
 			"protocol x: role tester needs qa, which no file declares; the need is in project:protocols/x.md",
 		},
-		{"file name", needsQA, "X.md", "project:protocols/X.md: a protocol is a file <name>.md"},
+		{"file name", needsQA, "Y.md", "project:protocols/Y.md: a protocol is a file <name>.md"},
 	}
 	compared := testutil.CountCases(t, 12)
 	const dev = "project:teams/dev"
