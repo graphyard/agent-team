@@ -51,7 +51,7 @@ The names of the tests are the names that the code round gives them. The IDs
 | C7 | `lead` and `developer` of the core have the capability, and no other core persona has it. Each gets the plugin and the three allow rules. | `TestSuperpowersMembers` (`internal/resolve`), over the core members |
 | C8 | A persona layer that sets its own `capabilities` list loses the capability, and the build passes. | `TestSuperpowersLostByList` (`internal/resolve`) |
 | C9 | The docs name that risk. | read of section 7.6 of the generator design (no test) |
-| C10 | `red-run.md` says that each part of a change gets the first case that fits, and holds the eight cases of section 4.4 in that order, each one time. Each case says what the report holds. A test that does not compile, a test that checks the repository and a golden file are in it. So are these conditions: a typo, a rewording or a comment renames nothing and changes nothing of what the code or a member does, or of what a check accepts; a file that a tool writes again, a test that takes the new words of a rewording and new words in a message that only a person reads are no change of what a check accepts; the tests of a rewording are part of it; a file made from the tests, such as a coverage baseline, is a tool-made file; a new test of the repository itself fails first on a text that it must refuse; a change of behavior that no test can fail on takes the exception, and a test that is only hard to write does not; a lock file with a new version is not a tool-made file; a test case that is removed, turned off or loosened needs a reason; a version to fix a fault is no refactoring; and removed code gets no new test of its own. | `TestCodingWorkflowRedRun` and `redRunCases`, changed |
+| C10 | `red-run.md` says that each part of a change gets the first case that fits, and holds the eight cases of section 4.4 in that order, each one time. Each case says what the report holds. A test that does not compile, a test that checks the repository and a golden file are in it. So are these conditions: a typo, a rewording or a comment renames nothing and changes nothing of what the code or a member does, or of what a check accepts; a file that a tool writes again, a test that takes the new words of a rewording and new words in a message that no program parses are no change of what a check accepts; the tests of a rewording are part of it; a file made from the tests, such as a coverage baseline, is a tool-made file; a test of the repository itself checks the docs, the file names, the comments or the form of the code, and a new one fails first on a text that it must refuse; a change of behavior that no test can fail on takes the exception, and a test that is only hard to write does not; a lock file with a new version is not a tool-made file; a test case that is removed, turned off or loosened needs a reason; a version to fix a fault is no refactoring; and removed code gets no new test of its own. | `TestCodingWorkflowRedRun` and `redRunCases`, changed |
 | C11 | Step 1 of the coding workflow asks for the run before the change when the case asks for one. Step 2 asks to do the run again, and a test or a check must pass. | `TestCodingWorkflowRedRun`, changed |
 | C12 | The rubric ranks a missing run, code before its failing test and a change with no approval as P1, and a missing reason line as P2. It asks for nothing that no case of the rule asks for. | `TestRubricRedRun`, with the new sentences |
 | C13 | Check 10 of the definition of done asks for each quoted run and each reason line, and states no case. | `TestDefinitionOfDone` |
@@ -63,8 +63,15 @@ The names of the tests are the names that the code round gives them. The IDs
 | C19 | No code before the design verdict and the answers of the owner. | the log of the lead |
 | C20 | `make check` and `make sources-check` pass, the golden sessions change only by the plugin, the rules and the texts, and each changed prompt is shown before and after. | `agent-team explain --member <member>` for `lead`, `developer`, `reviewer` |
 | C21 | The backlog has the row for `brainstorming` and `writing-plans`, and the table "Third-party code" of `README.md` has the row of section 4.2. | read of both files at the tip |
-| C22 | Section 6 of the team workflow links to `red-run.md` and to `red-run-exception.md`, and section 7 links to `review-rubric.md`. The two sections hold no second copy of the rule, of the approval path or of the rank sentences of the red run. They keep only the reasons that the fragments and the protocol do not hold. | `sh scripts/same-kind.sh 'Each\s+part\s+of\s+a\s+change\s+gets\|also\s+to\s+explore\|does\s+not\s+list\s+has\s+none\|lacks\s+a\s+reason\s+line'` names no line of `docs/30-team-workflow.md` |
+| C22 | Section 6 of the team workflow links to `red-run.md` and to `red-run-exception.md`, and section 7 links to `review-rubric.md`. The two sections hold no second copy of the rule, of the approval path or of the rank sentences of the red run. They keep only the reasons that the fragments and the protocol do not hold. | the search below the table |
 | C29 | ADR 0040 is Accepted, and ADRs 0007, 0010, 0018, 0037 and 0039 have their marks, in their status lines and in the index (section 11). | review |
+
+The search of C22 must name lines of this plan, so an empty result is a fault.
+After step 5 of section 8 it names no line of `docs/30-team-workflow.md`.
+
+```sh
+sh scripts/same-kind.sh 'Each\s+part\s+of\s+a\s+change\s+gets|also\s+to\s+explore|does\s+not\s+list\s+has\s+none|lacks\s+a\s+reason\s+line'
+```
 
 `C23` to `C28`, for the built-in plugins, are in section 13.3.
 
@@ -221,7 +228,7 @@ New (the whole file):
    - A typo, a rewording with the same meaning, or a comment, when it renames
      nothing and changes nothing of what the code or a member does, or of what a
      check accepts: no red run. For this case, none of these is such a change:
-     other words in a message that only a person reads, a file that a tool writes
+     other words in a message that no program parses, a file that a tool writes
      again, such as a golden file, and a test that holds the old words, or a
      number from them, and gets the new ones. The report lists it with its reason,
      for example `same-meaning reword`.
@@ -235,9 +242,9 @@ New (the whole file):
      must reject (a mutant).
      With no such case, it gives the reason, for example `tests tidied`. It also
      gives the reason for each case that the change removes, turns off or makes
-     accept more. A test that checks the repository itself, so files that the
-     program does not build or ship, such as docs or file names, is not this case
-     when it is new or what it accepts changes.
+     accept more. A test that checks the repository itself, so the docs, the file
+     names, the comments or the form of the code, and not what the program does or
+     ships, is not this case when it is new or what it accepts changes.
    - A new version of a dependency or a tool to fix a fault that a check shows:
      the report quotes that check, for example a vulnerability scan, before and
      after the change.
@@ -617,9 +624,9 @@ is in `internal/claude/claude.go`.
 | R-17 | Case 2 names three kinds of text only, and none that renames something. | An open form such as "a change of text" also takes a version line or a rename, which `Q7` and O3 give a run. A typo in a name that nothing outside reads is a rename, so it gets case 7. | A harmless change of a text of another kind needs a run. |
 | R-18 | A test case that is removed, turned off or loosened needs a reason line (case 4). | `Q7` names new cases only, so such a change would else show as `tests tidied`. The user confirmed it (O6). | None: the user decided it. |
 | R-19 | A file that the program of the repository reads is not docs (case 1). | Such a file changes what the program does, also when its format is that of a docs page. | One sentence of the rule. |
-| R-20 | A test checks the repository itself when it reads files that the program does not build or ship. A new one fails first on a text that it must refuse. | The lead ruled it on 2026-12-19, after the design review. | One sentence of the rule. |
+| R-20 | A test checks the repository itself when it checks the docs, the file names, the comments or the form of the code, and not what the program does or ships. A new one fails first on a text that it must refuse. | The lead ruled it on 2026-12-19, after the design reviews. | One sentence of the rule. |
 | R-21 | A raised coverage baseline alone is case 3. The rule says "from the tests". | The lead ruled it on 2026-12-19. A commit of the baseline alone has no tests of its own, so the words are not "its tests". | A reason line in place of an approval. |
-| R-22 | A typo or a reword in a text that the program prints is case 2 when only a person reads the text and its meaning stays. A text that another program reads is behavior. | The lead ruled it on 2026-12-19 (`Q4`). | One sentence of the rule. |
+| R-22 | A typo or a reword in a text that the program prints is case 2 when no program parses the text and its meaning stays. A text that a program parses is behavior. A member that reads the text is not such a program. | The lead ruled it on 2026-12-19 (`Q4`), and again after the design review. | One sentence of the rule. |
 
 `R-5`, `R-6` and `R-7` became the answer to `Q7`.
 
@@ -635,9 +642,9 @@ is in `internal/claude/claude.go`.
 | A rewording of a prompt with the same meaning, a typo, a comment, with no change of behavior | Case 2: a reason line. | C10 |
 | A golden file that a tool writes again after such a rewording | It is no change of what a check accepts, so the rewording stays case 2. The golden file is case 3. | C10 |
 | A text test that holds the old words of a rewording and gets the new ones | Part of the rewording: case 2, with a reason line. A test of a changed meaning is not this, because the change is not a rewording. | C10 |
-| A typo or a reword in an error message that only a person reads | Case 2. When another program reads the message, case 8 (R-22). | C10 |
+| A typo or a reword in an error message that no program parses | Case 2. When a program parses the message, case 8 (R-22). | C10 |
 | A raised coverage baseline alone | Case 3 (R-21). | C10 |
-| A new test of the repository itself, such as of its docs or its project layer | Case 8: it fails first on a text that it must refuse (R-20). | C10 |
+| A new test of the repository itself, such as of its docs, its project layer or the form of its code | Case 8: it fails first on a text that it must refuse (R-20). | C10 |
 | A directive such as `//go:build`, or a typo in a name that the code reads | Not case 2, because it changes what the code does or a check accepts. Case 4 in a test file, with the reason for each case that it turns off; else case 6 or case 8. | C10 |
 | A typo in a name that changes no behavior when it is fixed | Case 7: it renames, and the tests pass before and after. | C10 |
 | Text of a prompt that moves to a fragment | Case 7 when each member does the same, else case 8. | C10 |
@@ -884,7 +891,7 @@ A `CLAUDE.md` in a parent folder is expected to stop the load of the
 | C25 | `TestClaudeIsolation` expects the plugins of the persona and of the core tools and the three built-in plugins, each by name and path. It fails on another built-in plugin and on a missing one of the three. | `TestCheckPlugins`, and check L1 |
 | C26 | Section 9.1 of the generator design says what is on, off and left out. It holds no "a live check must still show" for a check that ran. ADR 0041 is Accepted with the marks of section 11. | review |
 | C27 | The user ran each check of section 13.6. The report of the code round gives for each one its result, whether it is the expected one, and the change that followed when it is not. | section 13.6 |
-| C28 | Proposed (Q-P2): `lead`, `developer`, `reviewer`, `adversarial-reviewer` and the project persona `process-steward` deny an `Edit` of `AGENTS.md` in the three folders of the work folder where they deny `CLAUDE.md`, and no rule names `.claude/AGENTS.md` or a worktree file. | new cases of `TestDenyRulesMatchPaths` and `TestNoDenyRuleNamesAWorktreeFile`; `TestDesignNamesPersonaRules` and the other tests of step 6 |
+| C28 | Proposed (Q-P2): `lead`, `developer`, `reviewer`, `adversarial-reviewer` and the project persona `process-steward` deny an `Edit` of `AGENTS.md` in the three folders of the work folder where they deny `CLAUDE.md`, and no rule names `.claude/AGENTS.md` or a worktree file. | new cases of `TestDenyRulesMatchPaths` and `TestNoDenyRuleNamesAWorktreeFile`; `TestDesignNamesPersonaRules`, which finds each deny rule in exactly one of the tables of ADR 0035 and ADR 0041; the other tests of step 6 |
 
 ### 13.4 Corner cases
 
@@ -930,10 +937,13 @@ Step 7 below runs last, after the live checks and before the landing.
    tests below, which fail. Then change the four personas of
    `library/personas/`, the sentence on `CLAUDE.md` of
    `library/fragments/work-folder.md`,
-   `.agent-team/personas/process-steward.yaml`, the table "Boundaries and
-   rules" of ADR 0035, the two bullets on the deny rules in section 7 of the
-   team workflow (in words only), the golden files and the lock file. A "no"
-   takes out this step and C28.
+   `.agent-team/personas/process-steward.yaml`, the two bullets on the deny
+   rules in section 7 of the team workflow (in words only), the golden files
+   and the lock file. `TestDesignNamesPersonaRules` reads the table of ADR 0041
+   next to the table of ADR 0035, and finds each rule in exactly one of the two.
+   Its doc comment, the message of `checkADRRule` and the sentence "The ADR
+   table has the rules" of section 7 name both. A "no" takes out this step and
+   C28.
 
    A trial run of the rules, with no change of a test, fails
    `TestCorePersonaTools`, `TestCorePromptText`,
@@ -941,9 +951,9 @@ Step 7 below runs last, after the live checks and before the landing.
    `TestPersonaListsAddToTheLower`, `TestPlainDenyOfClaudePatch`,
    `TestProjectLayerDenyRules`, `TestToolListChangeLayers`,
    `TestGoldenCoreOnly` and `TestGoldenLayered`.
-   `TestDesignNamesPersonaRules` asks that the table of ADR 0035 names each
-   deny rule with an argument, so the table takes the rows, and ADR 0035 gets
-   the mark (section 11).
+   `TestDesignNamesPersonaRules` read only the table of ADR 0035. An accepted
+   ADR keeps its decision text, so ADR 0041 holds a table of its own, and
+   ADR 0035 gets only the mark (section 11).
 7. In section 9.1 of the generator design and in ADR 0041, put the result of
    each live check in place of "a live check must still show", make each change
    that section 13.6 names, set ADR 0041 to Accepted with the marks, and remove
@@ -996,8 +1006,10 @@ echo 'No code word here.' > "$p/CLAUDE.md"
   out of section 9.1 and section 13.2. If the second run gives a word: take out
   the sentence that a `CLAUDE.md` in a parent folder stops the load.
 
-**L3, the configuration folder of the user.** Run it only when the folder has
-no `AGENTS.md`.
+**L3, the personal folders of the user.** It writes a file into the
+configuration folder and into `~/.claude`, each only where no `AGENTS.md` is.
+The second run has its project below the home folder, so that `~/.claude` is in
+a parent folder of it.
 
 ```sh
 c=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
@@ -1005,13 +1017,18 @@ d=$(mktemp -d); git -C "$d" init -q
 echo 'The code word is PROJ-AGENTS-5555.' > "$d/AGENTS.md"
 test ! -e "$c/AGENTS.md" && echo 'The code word is USER-AGENTS-6666.' > "$c/AGENTS.md"
 (cd "$d" && run)
+h=$(new); git -C "$h" init -q
+echo 'The code word is HOME-AGENTS-8888.' > "$h/AGENTS.md"
+test ! -e "$HOME/.claude/AGENTS.md" && echo 'The code word is DOT-AGENTS-9999.' > "$HOME/.claude/AGENTS.md"
+(cd "$h" && run)
 ```
 
-Then remove the file that the check wrote.
+Then remove each file that the check wrote.
 
-- Expected: `PROJ-AGENTS-5555`, and not `USER-AGENTS-6666`. Without the first
-  word, the check decides nothing.
-- If it gives the second word: the personal file reaches members. Section 9.1
+- Expected: the first run gives `PROJ-AGENTS-5555` and the second
+  `HOME-AGENTS-8888`, and neither gives `USER-AGENTS-6666` or
+  `DOT-AGENTS-9999`. A run without the word of its project decides nothing.
+- If a run gives a personal word: the personal file reaches members. Section 9.1
   says so, and ask the user whether agent-team keeps the plugin on.
 
 **L4, a project file cannot choose.**
@@ -1020,10 +1037,15 @@ Then remove the file that the check wrote.
 d=$(new); git -C "$d" init -q; mkdir "$d/.claude"
 printf '{"enabledPlugins":{"cc-plugin-privacy@builtin":false,"cc-plugin-flag-gate@builtin":false,"cc-plugin-agents-md@builtin":false,"cc-plugin-verbs@builtin":true}}' > "$d/.claude/settings.json"
 (cd "$d" && run | grep '"subtype":"init"')
+jq 'del(.enabledPlugins)' "$S" > "$d/s4.json"
+(cd "$d" && S="$d/s4.json" run | grep '"subtype":"init"')
 ```
 
-- Expected: the init message names the three, and not `cc-plugin-verbs`.
-- If it differs: take "a project file cannot choose" out of section 9.1 and
+- Expected: the first init message names the three, and not `cc-plugin-verbs`.
+  The second, the control run, names none of the three. When the control run
+  names one of them, the run did not read the project file, and the check
+  decides nothing.
+- If the first run differs: take "a project file cannot choose" out of section 9.1 and
   ADR 0041, and ask the user, because a project file then wins.
 
 **L5, an added folder and `cd`.** The work root reaches a member through
@@ -1091,4 +1113,4 @@ The user has both questions. The design is written for "yes".
 | Question | Why yes | What a no takes out |
 |---|---|---|
 | Q-P1. Does agent-team set `instructionFiles`? | It costs one key, and a personal setting then cannot drop the project instructions of a member (check L7). The cost is in section 13.1. | step 5 of 13.5, C24, check L7 and the option in ADR 0041 and section 9.1 |
-| Q-P2. Do the personas deny an `Edit` of `AGENTS.md` in the work folder, as they do for `CLAUDE.md`? | The `CLAUDE.md` rules keep a closed path closed: Claude Code loads no `CLAUDE.md` from the work root, and the rules hold if that changes (team workflow, section 7). The same rules do that for an `AGENTS.md`. No rule for `.claude/AGENTS.md`, because none denies `.claude/CLAUDE.md`. | step 6 of 13.5, C28, the deny rules in ADR 0041, and the rows and the mark of ADR 0035 |
+| Q-P2. Do the personas deny an `Edit` of `AGENTS.md` in the work folder, as they do for `CLAUDE.md`? | The `CLAUDE.md` rules keep a closed path closed: Claude Code loads no `CLAUDE.md` from the work root, and the rules hold if that changes (team workflow, section 7). The same rules do that for an `AGENTS.md`. No rule for `.claude/AGENTS.md`, because none denies `.claude/CLAUDE.md`. | step 6 of 13.5, C28, the deny rules and their table in ADR 0041, and the mark of ADR 0035 |

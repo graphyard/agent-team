@@ -30,6 +30,18 @@ Two points are proposed, and the user has not decided them.
   `AGENTS.md` in the three folders of the work folder where they deny
   `CLAUDE.md`. No rule names `.claude/AGENTS.md`.
 
+### Boundaries and rules
+
+This table has the rules of the second proposed point. It reads as the table
+of [ADR 0035](0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules),
+whose decision text stays as it is.
+
+| Persona | Boundary | Rule or reason |
+|---|---|---|
+| `lead`, `developer`, `reviewer`, `adversarial-reviewer` | an `AGENTS.md` above a worktree | `Edit(/{{team.work_dir}}/AGENTS.md)`, `Edit(/{{team.work_dir}}/*/AGENTS.md)` and `Edit(/{{team.work_dir}}/*/worktrees/AGENTS.md)`. No rule uses `**`, which also names the `AGENTS.md` of a repository in a worktree |
+| `lead`, `developer`, `reviewer`, `adversarial-reviewer` | an `AGENTS.md` in another folder of a task folder | not expressible: a pattern cannot say "not in `worktrees/`" |
+| `process-steward` (this project) | an `AGENTS.md` above a worktree | the three rules of the four core personas |
+
 ## Rejected alternatives
 
 - Leave the three out of `enabledPlugins`. Each is on by default, but a
@@ -44,6 +56,8 @@ Two points are proposed, and the user has not decided them.
   user settings as one place of the options, and the file of Claude Code has a
   value, `managed-only`, that drops the project instructions. Whether a member
   reads its user settings there is not shown.
+- Add the rows to the table of ADR 0035. An accepted ADR keeps its decision
+  text.
 - Deny `.claude/AGENTS.md` too. No rule denies `.claude/CLAUDE.md` in the work
   folder, so the two go together or not at all.
 

@@ -85,7 +85,7 @@ The design follows these points:
   changes no rule of the prompt or of the repository.
 - The red run rule gives each part of a change one case, the first that fits:
   docs only; a typo, a rewording with the same meaning or a comment that
-  changes no behavior, also in a message that only a person reads, with the
+  changes no behavior, also in a message that no program parses, with the
   text tests that take the new words; a file that a tool makes from the change
   or from the tests; tests only; a new version that fixes a fault that a check
   shows; a change that no test can run or fail on; a refactoring, with the
