@@ -270,13 +270,15 @@ func redRunTable() []redRunCase {
 			"each other new version that changes no behavior and is not to fix a fault: a test covers it, " +
 				"and the report quotes its passing run before and after the change.",
 			"When no test covers it, add one before the change and see it pass.",
-			"add no test for the removed code.",
+			"For code that nothing uses, that test covers the code around it: add no test for the removed code.",
 		}},
 		{"Each other change,", []string{
 			"the test comes first, and no code of the change is written before its failing test.",
+			"Change a test to expect the new behavior, or add one (for a prompt, a golden test or a text test).",
 			"For a test that checks the repository itself, first add a case that it decides wrongly today; " +
 				"for a new one, run it on a text that it must refuse.",
-			"A test that does not compile is not the failing test:",
+			"A test that does not compile is not the failing test: you can first add an empty declaration, " +
+				"with no behavior, so that it compiles. The failing test is the run that fails on its result.",
 			"Code written before its failing test, also to explore, is removed and written again.",
 			"The report quotes the failing run and the passing run.",
 		}},
