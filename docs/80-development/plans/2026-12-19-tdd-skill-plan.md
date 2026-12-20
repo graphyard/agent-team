@@ -644,7 +644,7 @@ is in `internal/claude/claude.go`.
 | A configuration or CI file | Case 8 when a test can fail on the old code, else case 6. | C10, C16 |
 | Generated code and golden files | Case 3; a golden file written again is not the failing test. | C10 |
 | A lock file that takes a new version | Not case 3: case 5, 6, 7 or 8, as the row of a new dependency version says. | C10 |
-| A test that checks the repository | Case 8 when what it accepts changes, else case 4. | C10 |
+| A test that checks the repository | Case 8 when it is new or what it accepts changes, else case 4. | C10 |
 | `CLAUDE.md` or another rules file | Case 1 (R-15). | C10 |
 | A helper of the tests | Case 4 when only tests change (R-16). In a refactoring or a change of behavior, it is part of that change. | C10 |
 | Code and docs in one commit | The docs part is case 1, the code part its own case. | C10 |
@@ -904,8 +904,8 @@ A `CLAUDE.md` in a parent folder is expected to stop the load of the
 
 ### 13.5 Steps and files of the code round
 
-Steps 1 to 6 run after step 5 of section 8 and before step 7. Step 7 runs
-last, after the live checks and before the landing.
+Steps 1 to 6 run after step 5 of section 8 and before step 7 of section 8.
+Step 7 below runs last, after the live checks and before the landing.
 
 1. Change the constant `isolationSettings` of `internal/claude/claude_test.go`
    to the new values of `enabledPlugins`. `TestSettingsJSON` fails. Then change

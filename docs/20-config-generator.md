@@ -1540,8 +1540,9 @@ cannot choose for them (a live check must still show this):
 - Off: each other one. `cc-plugin-flag`, which by that text keeps a flag the
   same all session, is off because it guards nothing.
 
-The two that it does not name are the guards that an organization controls. It
-also sets the option `instructionFiles` of `cc-plugin-agents-md` to
+The two that it does not name are `cc-plugin-sec-default` and
+`cc-plugin-hipaa-default`, the guards that an organization controls. It also
+sets the option `instructionFiles` of `cc-plugin-agents-md` to
 `claude-md-or-agents-md`, its default, in `pluginConfigs`, so that the user
 settings of a person do not change it for a member (a live check must still
 show this).
