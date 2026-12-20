@@ -884,7 +884,7 @@ A `CLAUDE.md` in a parent folder is expected to stop the load of the
 | C25 | `TestClaudeIsolation` expects the plugins of the persona and of the core tools and the three built-in plugins, each by name and path. It fails on another built-in plugin and on a missing one of the three. | `TestCheckPlugins`, and check L1 |
 | C26 | Section 9.1 of the generator design says what is on, off and left out. It holds no "a live check must still show" for a check that ran. ADR 0041 is Accepted with the marks of section 11. | review |
 | C27 | The user ran each check of section 13.6. The report of the code round gives for each one its result, whether it is the expected one, and the change that followed when it is not. | section 13.6 |
-| C28 | Proposed (Q-P2): `lead`, `developer`, `reviewer`, `adversarial-reviewer` and the project persona `process-steward` deny an `Edit` of `AGENTS.md` in the three folders of the work folder where they deny `CLAUDE.md`, and no rule names `.claude/AGENTS.md` or a worktree file. | `TestDenyRulesMatchPaths`, `TestNoDenyRuleNamesAWorktreeFile`, `TestProjectLayerDenyRules`, `TestCorePersonaTools` |
+| C28 | Proposed (Q-P2): `lead`, `developer`, `reviewer`, `adversarial-reviewer` and the project persona `process-steward` deny an `Edit` of `AGENTS.md` in the three folders of the work folder where they deny `CLAUDE.md`, and no rule names `.claude/AGENTS.md` or a worktree file. | new cases of `TestDenyRulesMatchPaths` and `TestNoDenyRuleNamesAWorktreeFile`; `TestDesignNamesPersonaRules` and the other tests of step 6 |
 
 ### 13.4 Corner cases
 
@@ -926,13 +926,24 @@ last, after the live checks and before the landing.
    golden files again. A "no" takes out this step, C24 and check L7.
 6. Proposed (Q-P2), for C28: add the three rules to the tables of
    `internal/resolve/denyrules_test.go`, and `AGENTS.md` of the worktree to the
-   paths that no rule may name. The tests fail. Then change the four personas
-   of `library/personas/`, the sentence on `CLAUDE.md` of
-   `library/fragments/work-folder.md`, `.agent-team/personas/process-steward.yaml`,
-   the two bullets on the deny rules in section 7 of the team workflow, the
-   golden files and the lock file. The table of ADR 0035 holds these rules. An
-   accepted ADR does not change its text, so ADR 0035 only gets the mark
-   (section 11). A "no" takes out this step and C28.
+   paths that no rule may name. Change the lists and the counts of the other
+   tests below, which fail. Then change the four personas of
+   `library/personas/`, the sentence on `CLAUDE.md` of
+   `library/fragments/work-folder.md`,
+   `.agent-team/personas/process-steward.yaml`, the table "Boundaries and
+   rules" of ADR 0035, the two bullets on the deny rules in section 7 of the
+   team workflow (in words only), the golden files and the lock file. A "no"
+   takes out this step and C28.
+
+   A trial run of the rules, with no change of a test, fails
+   `TestCorePersonaTools`, `TestCorePromptText`,
+   `TestDesignNamesPersonaRules`, `TestExtendsChainBaseFirst`,
+   `TestPersonaListsAddToTheLower`, `TestPlainDenyOfClaudePatch`,
+   `TestProjectLayerDenyRules`, `TestToolListChangeLayers`,
+   `TestGoldenCoreOnly` and `TestGoldenLayered`.
+   `TestDesignNamesPersonaRules` asks that the table of ADR 0035 names each
+   deny rule with an argument, so the table takes the rows, and ADR 0035 gets
+   the mark (section 11).
 7. In section 9.1 of the generator design and in ADR 0041, put the result of
    each live check in place of "a live check must still show", make each change
    that section 13.6 names, set ADR 0041 to Accepted with the marks, and remove
@@ -1080,4 +1091,4 @@ The user has both questions. The design is written for "yes".
 | Question | Why yes | What a no takes out |
 |---|---|---|
 | Q-P1. Does agent-team set `instructionFiles`? | It costs one key, and a personal setting then cannot drop the project instructions of a member (check L7). The cost is in section 13.1. | step 5 of 13.5, C24, check L7 and the option in ADR 0041 and section 9.1 |
-| Q-P2. Do the personas deny an `Edit` of `AGENTS.md` in the work folder, as they do for `CLAUDE.md`? | The `CLAUDE.md` rules keep a closed path closed: Claude Code loads no `CLAUDE.md` from the work root, and the rules hold if that changes (team workflow, section 7). The same rules do that for an `AGENTS.md`. No rule for `.claude/AGENTS.md`, because none denies `.claude/CLAUDE.md`. | step 6 of 13.5, C28, the deny rules in ADR 0041 and the mark of ADR 0035 |
+| Q-P2. Do the personas deny an `Edit` of `AGENTS.md` in the work folder, as they do for `CLAUDE.md`? | The `CLAUDE.md` rules keep a closed path closed: Claude Code loads no `CLAUDE.md` from the work root, and the rules hold if that changes (team workflow, section 7). The same rules do that for an `AGENTS.md`. No rule for `.claude/AGENTS.md`, because none denies `.claude/CLAUDE.md`. | step 6 of 13.5, C28, the deny rules in ADR 0041, and the rows and the mark of ADR 0035 |
