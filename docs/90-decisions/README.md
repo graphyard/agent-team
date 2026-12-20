@@ -29,7 +29,7 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0018 | Review rules and orphan checks in the core | [ADR 0018](0018-review-rules-in-core.md) | Accepted; amended by [ADR 0019](0019-general-core.md), [ADR 0031](0031-lesson-files-for-process-feedback.md), [ADR 0037](0037-task-file-templates.md), [ADR 0039](0039-protocols-between-members.md), [ADR 0040](0040-superpowers-skills-and-test-first.md) |
 | 0019 | The core library is general | [ADR 0019](0019-general-core.md) | Accepted; amended by [ADR 0020](0020-replies-and-general-core.md), [ADR 0031](0031-lesson-files-for-process-feedback.md), [ADR 0037](0037-task-file-templates.md) |
 | 0020 | Replies by session name, and the General core checks | [ADR 0020](0020-replies-and-general-core.md) | Accepted |
-| 0031 | Lesson files for process feedback | [ADR 0031](0031-lesson-files-for-process-feedback.md) | Accepted |
+| 0031 | Lesson files for process feedback | [ADR 0031](0031-lesson-files-for-process-feedback.md) | Accepted; amended by [ADR 0042](0042-short-improve-steps.md) |
 | 0032 | The codegraph of the commands of members | [ADR 0032](0032-codegraph-commands-of-members.md) | Accepted |
 | 0033 | Operating and git rules in the core | [ADR 0033](0033-operating-and-git-rules-in-core.md) | Accepted |
 | 0034 | The Claude Code rules in the core persona claude | [ADR 0034](0034-claude-code-rules-in-the-claude-persona.md) | Accepted; amended by [ADR 0035](0035-auto-mode-and-named-deny-rules.md) |
@@ -40,3 +40,4 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0039 | Protocols between members | [ADR 0039](0039-protocols-between-members.md) | Accepted; amended by [ADR 0040](0040-superpowers-skills-and-test-first.md) |
 | 0040 | Superpowers skills in the core, and the test comes first | [ADR 0040](0040-superpowers-skills-and-test-first.md) | Accepted |
 | 0041 | Three built-in plugins are on for each member | [ADR 0041](0041-built-in-plugins-that-stay-on.md) | Accepted |
+| 0042 | Short improve steps and planned lessons | [ADR 0042](0042-short-improve-steps.md) | Accepted |
