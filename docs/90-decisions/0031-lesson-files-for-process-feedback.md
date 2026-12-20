@@ -1,6 +1,6 @@
 # ADR 0031: Lesson files for process feedback
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0042](0042-short-improve-steps.md) (the status values, the tally, the lines of a lesson and when it gets a file)
 - Date: 2026-12-16
 - Amends: [ADR 0015](0015-brief-file-per-fix-round.md) (the record of the
   trial `I-23`), [ADR 0018](0018-review-rules-in-core.md) (the improvements

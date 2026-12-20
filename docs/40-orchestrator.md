@@ -2,11 +2,11 @@
 
 > **Status:** Designed.
 
-This page describes how a team run starts and stops, how the state of
-each member reaches a person or the orchestrator, who talks to the user,
-how a run ends with a hand-off, and how an improve step runs between two
-runs. It also describes how the members lose the second path to each
-other through `hc`.
+This page describes how a team run starts and stops, how the state of each
+member reaches a person or the orchestrator, who talks to the user, how a run
+ends with a hand-off, and how a short improve step runs after every two or
+three landed tasks. It also describes how the members lose the second path to
+each other through `hc`.
 
 Sections 1 to 5 describe the design. Sections 6 to 11 answer the
 questions of the design review and plan the delivery. These sections name
@@ -411,6 +411,16 @@ The owner decided on 2026-12-15 that the improve step runs as the last
 phase of the team that ends: after the hand-off, no new task starts, and
 the team stops after the improve phase.
 
+Changed by ADR 0042: the improve step runs after every two or three landed
+tasks, and not one time for each run
+([process feedback](80-development/50-process-feedback.md#61-when-it-runs),
+section 6.1; [ADR 0042](90-decisions/0042-short-improve-steps.md)). Steps 3 to 7
+are the improve step. When a step is due at the end of a run, it runs there, as
+the list says. When it is due earlier, it runs between two tasks, and the
+hand-off, step 8 and step 9 wait for the end of the run. After a step that
+changes a prompt, the team starts again from the new build, also between two
+tasks.
+
 1. After the landing, the orchestrator writes its last entries in
    `status.md` and `log.md`. Then it runs `task archive` and `task clean`.
    The archive is the last step that reads the task folder.
@@ -588,8 +598,8 @@ The process work shrinks in six ways:
    took 22 fix rounds and 7 verdicts; that path no longer exists.
 2. Process text gets no review rounds. The owner decides the exact text in
    one batch, and the check is mechanical (section 5.4, steps 6 and 7).
-3. No member acts on a process note during a run (R33). Notes go into the
-   reports, and the improve step reads them.
+3. No member acts on a process note outside an improve step. Notes go into the
+   reports, and the next improve step reads them.
 4. Lead rules retire when their mechanism lands: rules 5 and 6 (`restart`),
    rule 8 (`task archive`, `task clean`), rule 13 and rule 19 (the improve
    check of the orchestrator), rule 14 (`status.md`), the build commit of
@@ -607,12 +617,12 @@ The process work shrinks in six ways:
 
 ### 6.3 Trials and small vertical slices
 
-- **When a trial starts.** At the improve step after the owner approves it
-  (R34 step 4). A trial is project text or a native rule in
-  `.agent-team/`, so the improve commit carries it. No delivery step
-  carries a trial.
-- **When a trial needs code.** It becomes a backlog row and a core
-  candidate, and the delivery step that names the row carries it (section
+- **When a trial starts.** In the improve step in which the owner approves it.
+  It counts from the first build that has its text (R34, item 4). A trial is
+  project text or a native rule in `.agent-team/`, so the improve commit
+  carries it. No delivery step carries a trial.
+- **When a trial needs code.** It becomes a backlog row and a `planned`
+  lesson, and the delivery step that names the row carries it (section
   7). Its project text, if any, runs as a trial until then.
 - **How runs count.** Small vertical slices give more runs, so a trial
   reaches the two runs of a backport sooner. [Process
@@ -642,8 +652,8 @@ design](80-development/50-process-feedback.md#10-the-hand-off) says what the
 hand-off holds. Open work:
 
 - The orchestrator writes it, after the landing and after `task archive` and
-  `task clean` (section 5.4). Until the orchestrator exists, the outside
-  session writes it.
+  `task clean` (section 5.4). Until the orchestrator exists, the lead gives
+  its text.
 - The task file of `start` names it and the one queue item (section 5.7).
 - Queue items are IDs. The hand-offs up to the first one that the
   orchestrator writes may name a step of the roadmap, such as `S2a1`. The
@@ -656,9 +666,10 @@ design](80-development/50-process-feedback.md#6-the-process-steward)
 have the job of the steward, the batch of the owner and the retirement rules.
 Open work of the orchestrator:
 
-- It runs the step as the last phase of the team that ends, with a fresh
-  process steward and one brief (section 5.4; owner decision of 2026-12-15).
-  The inputs are the archive of the task, the hand-off, the measures of the
+- It runs the step after every two or three landed tasks
+  ([ADR 0042](90-decisions/0042-short-improve-steps.md)), with a fresh
+  process steward and one brief (section 5.4).
+  The inputs are the archives of these tasks, the hand-off, the measures of the
   process feedback design
   ([section 7.1](80-development/50-process-feedback.md#71-measures)), the
   tokens of each member (P17) and, when it exists, the log of refusals (R16).
@@ -943,9 +954,8 @@ backlog page.
   tokens in its report
   ([section 7.1](80-development/50-process-feedback.md#71-measures)); and a
   rewrite of
-  `process-steward.yaml`, whose allow rules and prompt name the `-process`
-  task.
-- Removes: the improve step by the outside session.
+  `process-steward.yaml` for the orchestrator.
+- Removes: the improve step that the lead starts and brings to the user.
 - Checks: the check of R34 in a dogfood cycle.
 - R-IDs: R34. Lessons: `I-14`, and the parts of `I-7` and `I-25` for
   the steward.
@@ -1093,8 +1103,8 @@ When the owner accepts the plan, these pages change with it:
 | Decision of 2026-12-15 | Home |
 |---|---|
 | Question 1: no broker process; the inherited path is cut | ADR 0027; the roadmap row of S2 |
-| Question 2: the improve step runs in the team that ends | the process feedback design (sections 6 and 11), at the backport of the improve phase (section 7.9); R33 (section 9.2) |
-| Question 3: the triage table and the "not ranked" rule | the process feedback design (section 8.3) and each lesson file |
+| Question 2: the improve step runs in the team that ends | the process feedback design (sections 6 and 11), at the backport of the improve phase (section 7.9); R33 (section 9.2). [ADR 0042](90-decisions/0042-short-improve-steps.md) changes when the step runs |
+| Question 3: the triage table and the "not ranked" rule | the process feedback design (section 8.3) and each lesson file. [ADR 0042](90-decisions/0042-short-improve-steps.md) replaces the "not ranked" rule with the expiry |
 | Question 4, and answers 2 and 4 to the review: the worktree start | ADR 0023 |
 | Question 5: the push to GitHub stays with the owner, then a hook of the dogfood origin after two runs with the orchestrator that land with no defect | the process feedback design (section 4, the project layer of this repository); the backlog row "Push main to GitHub from a hook of the dogfood origin" |
 | Question 6: opus for both coordinators, and a token measure | the model table of R25; the token measure (process feedback design, section 7.1) |
@@ -1146,6 +1156,9 @@ Recommendation: (a).
 
 Owner decision of 2026-12-15: (a).
 
+Changed by ADR 0042: the step runs after every two or three landed tasks
+([ADR 0042](90-decisions/0042-short-improve-steps.md)).
+
 ### Question 3: how do the 57 `proposed` rows close?
 
 - (a) The owner decides the table of section 6.2 (at commit `e80ac81`) in
@@ -1163,6 +1176,10 @@ Owner decision of 2026-12-15: (a).
 Recommendation: (a).
 
 Owner decision of 2026-12-15: (a).
+
+Changed by ADR 0042: a `proposed` lesson expires after six landed tasks with
+no new note, and the "not ranked" rule ends
+([ADR 0042](90-decisions/0042-short-improve-steps.md)).
 
 ### Question 4: do members start in the task worktree?
 

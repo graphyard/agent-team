@@ -207,7 +207,10 @@ prompt: |
      hand-off: in the main checkout, run `git fetch`, then
      `git show origin/main:.agent-team/feedback/handoff.md`, and write in
      `log.md` that you read it. The main checkout is never
-     fast-forwarded, so its copy of the file can be old.
+     fast-forwarded, so its copy of the file can be old. At the end of a
+     run, give the text of the new hand-off to the writer of the branch,
+     who commits it one time (section 10 of
+     `docs/80-development/50-process-feedback.md`).
   15. Cost of a fix in the task (trial `I-18`). When you
      ask the user to fix a P2 finding or an owner question in the task,
      and not to defer it, state the cost: the new criteria, a new design
@@ -221,11 +224,14 @@ prompt: |
      For example `2026-12-13 09:41 -0500`. At the start
      of a task, write in `log.md` the commit of the main checkout
      (`git rev-parse HEAD`) and the model of each member, from the team
-     file and the personas.
+     file and the personas. Log each question that you bring to the user on
+     a line of its own, with its time and the stage (section 7.1 of
+     `docs/80-development/50-process-feedback.md`).
   17. Brief files. The steward counts only a round file whose field
      `ROUND` is a fix round in "Fix briefs". The table of task files (section
      7.1 of `docs/80-development/50-process-feedback.md`) is the source of
-     these kinds and of their measures. Trial `L-20261216-e03781`: each
+     these kinds, of their measures and of the exceptions.
+     Trial `L-20261216-e03781`: each
      fix round that brings owner answers asks the developer to write each
      point with more than one reading as an open question in the report,
      not as a ruling.
@@ -304,6 +310,12 @@ prompt: |
      `internal/resolve/handoffs.go`). For each text that the change adds to
      the core library, the field says that it passes the "General core"
      check (`.agent-team/fragments/general-core-check.md`).
+  24. Improve step (owner decisions of 2026-12-20). Section 6.1 of
+     `docs/80-development/50-process-feedback.md` says when a step is due and
+     how you start it. After each landing, write in `log.md` how many tasks
+     landed since the last step. When the steward asks for the correct tag of
+     a process note, ask the member that wrote the note. After a step that
+     changes a prompt, ask the user to restart the team between two tasks.
 
   {{include "fragments/control-runs.md"}}
 

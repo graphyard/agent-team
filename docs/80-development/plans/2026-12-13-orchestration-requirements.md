@@ -126,6 +126,8 @@ During a run:
 
 Changed by ADR 0031: the hand-off is `.agent-team/feedback/handoff.md`, the current state only, which each run overwrites, and its queue and notes name lessons in place of register rows ([ADR 0031](../../90-decisions/0031-lesson-files-for-process-feedback.md)).
 
+Changed by ADR 0042: an improve step can also run during a run, between two tasks, and the steward acts on the process notes there ([ADR 0042](../../90-decisions/0042-short-improve-steps.md)).
+
 ### R34 An improve step between runs
 
 Between two runs, after the hand-off (R33) and before the next build, the
@@ -168,6 +170,8 @@ The improve step replaces the `-process` task after each task.
   (`docs/80-development/50-process-feedback.md`).
 
 Changed by ADR 0031: item 5 is replaced, and the improve step keeps one file for each lesson in place of the register and the run records ([ADR 0031](../../90-decisions/0031-lesson-files-for-process-feedback.md)).
+
+Changed by ADR 0042: the step runs after every two or three landed tasks, and not only between two runs. A change is counted by its theme. An approved change that waits for a task is `planned`, and `core candidate` is only for a rule that moves to the core. After a step that changes a prompt, the team starts again between two tasks, so the next run of item 4 is the next task on the new build ([ADR 0042](../../90-decisions/0042-short-improve-steps.md)).
 
 ## 2. The user's goal
 
