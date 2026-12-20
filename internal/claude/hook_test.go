@@ -55,12 +55,22 @@ func editSettings() []string {
 	}
 }
 
-// withSettings returns the sorted deny list of a member with recipients:
-// rules, editSession and editSettings.
-func withSettings(rules ...string) []string {
-	out := slices.Concat(rules, []string{editSession}, editSettings())
+// outside returns rules and the tools that each member is denied, sorted,
+// without repeats.
+func outside(rules ...string) []string {
+	out := slices.Concat(rules, []string{
+		"Artifact", "ArtifactCheck", "ArtifactComments", "ArtifactData", "CronCreate", "CronDelete", "CronList",
+		"DesignSync", toolList, "PushNotification", "RemoteTrigger", "SavePlugin", "SendToProject",
+		"SendToProjectContext", "mcp__claude-in-chrome",
+	})
 	slices.Sort(out)
-	return out
+	return slices.Compact(out)
+}
+
+// withSettings returns the sorted deny list of a member with recipients:
+// rules, editSession, editSettings and the tools of outside.
+func withSettings(rules ...string) []string {
+	return outside(slices.Concat(rules, []string{editSession}, editSettings())...)
 }
 
 // hookEntry is one entry of hooks.PreToolUse in settings.json.
@@ -318,16 +328,16 @@ func TestMapMessages(t *testing.T) {
 			"persona denies send",
 			[]any{toolSend, toolFetch},
 			[]string{leadName},
-			withSettings(toolList, toolFetch),
+			withSettings(toolFetch),
 		},
-		{"persona denies both", []any{toolList, toolSend}, []string{leadName}, withSettings(toolList)},
-		{"persona denies neither", []any{}, []string{memberA, memberB}, withSettings(toolList)},
-		{"persona denies session folder", []any{editSession}, []string{leadName}, withSettings(toolList)},
-		{"persona denies a settings file", []any{editSettings()[0]}, []string{leadName}, withSettings(toolList)},
-		{"no recipients", []any{toolSend, toolFetch}, nil, []string{toolList, toolSend, toolFetch}},
-		{"empty recipients", []any{toolSend, toolFetch}, []string{}, []string{toolList, toolSend, toolFetch}},
-		{"no recipients, no deny", []any{}, nil, []string{toolList, toolSend}},
-		{"no recipients, persona denies neither", []any{toolAgent}, nil, []string{toolAgent, toolList, toolSend}},
+		{"persona denies both", []any{toolList, toolSend}, []string{leadName}, withSettings()},
+		{"persona denies neither", []any{}, []string{memberA, memberB}, withSettings()},
+		{"persona denies session folder", []any{editSession}, []string{leadName}, withSettings()},
+		{"persona denies a settings file", []any{editSettings()[0]}, []string{leadName}, withSettings()},
+		{"no recipients", []any{toolSend, toolFetch}, nil, outside(toolSend, toolFetch)},
+		{"empty recipients", []any{toolSend, toolFetch}, []string{}, outside(toolSend, toolFetch)},
+		{"no recipients, no deny", []any{}, nil, outside(toolSend)},
+		{"no recipients, persona denies neither", []any{toolAgent}, nil, outside(toolAgent, toolSend)},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -359,9 +369,9 @@ func TestMapMessagesNoRoots(t *testing.T) {
 		name, root, work string
 		want             []string
 	}{
-		{"neither", "", "", []string{editSession, toolList}},
-		{"no work root", projectRoot, "", slices.Concat([]string{editSession, toolList}, editSettings()[:2])},
-		{"no root", "", workRoot, slices.Concat([]string{editSession, toolList}, editSettings()[2:])},
+		{"neither", "", "", outside(editSession)},
+		{"no work root", projectRoot, "", outside(slices.Concat([]string{editSession}, editSettings()[:2])...)},
+		{"no root", "", workRoot, outside(slices.Concat([]string{editSession}, editSettings()[2:])...)},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -496,7 +506,7 @@ func TestMapMessagesSessionDir(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := []string{c.rule, toolList}
+			want := outside(c.rule)
 			if !slices.Equal(out.Effective.Tools.Deny, want) {
 				t.Errorf("deny = %q, want %q", out.Effective.Tools.Deny, want)
 			}

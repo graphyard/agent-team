@@ -29,8 +29,22 @@
     "allow": [],
     "defaultMode": "manual",
     "deny": [
+      "Artifact",
+      "ArtifactCheck",
+      "ArtifactComments",
+      "ArtifactData",
+      "CronCreate",
+      "CronDelete",
+      "CronList",
+      "DesignSync",
       "ListAgents",
-      "SendMessage"
+      "PushNotification",
+      "RemoteTrigger",
+      "SavePlugin",
+      "SendMessage",
+      "SendToProject",
+      "SendToProjectContext",
+      "mcp__claude-in-chrome"
     ]
   },
   "pluginConfigs": {

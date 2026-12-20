@@ -16,9 +16,10 @@
 > effective configuration (section 9.4), the check of the team and the core
 > protocols `brief-report`, `review-round` and `red-run-exception`
 > ([ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md)).
-> Not yet: [the guard and the member boundary](#the-guard-and-the-member-boundary)
+> Not yet: the guard hook of
+> [the guard and the member boundary](#the-guard-and-the-member-boundary)
 > of section 9.1 ([ADR 0044](90-decisions/0044-guard-hook-and-member-boundary.md)),
-> and the time measurements of section 11. The test times the session
+> whose denied tools are built, and the time measurements of section 11. The test times the session
 > writing with the libraries already open. No test times a cold fetch of a
 > library or a source.
 
@@ -1646,7 +1647,7 @@ built-in plugins.
 
 #### The guard and the member boundary
 
-Each member of each team gets a `PreToolUse` hook, the guard, and three
+Each member of each team gets a `PreToolUse` hook, the guard, and a list of
 denied tools ([ADR 0044](90-decisions/0044-guard-hook-and-member-boundary.md)).
 The guard refuses the slips that the runs of the team showed: a git command
 in a wrong folder, a destructive command on a built path, a file written with
@@ -1810,11 +1811,15 @@ members by rule, for example
 deny rule of Claude Code refuses a call before the hook, so such a refusal is
 not in the log.
 
-**Denied tools.** The build adds `mcp__claude-in-chrome`, `SavePlugin` and
-`Artifact` to the deny list of each member, as it adds `ListAgents`. No
-persona can remove them. The build also passes `--no-chrome` if a probe shows
-that the deny rule leaves the instructions or the skill of the server in the
-prompt (probe PB9).
+**Denied tools.** The build adds these tools to the deny list of each member,
+as it adds `ListAgents`: `mcp__claude-in-chrome`, `SavePlugin`, `Artifact`,
+`ArtifactCheck`, `ArtifactComments`, `ArtifactData`, `PushNotification`,
+`RemoteTrigger`, `CronCreate`, `CronDelete`, `CronList`, `DesignSync`,
+`SendToProject` and `SendToProjectContext`. Each of them acts outside the team
+or outlives the run. No persona can remove them. `WebSearch` and `WebFetch`
+stay. The build passes no `--no-chrome`: a probe at the next start of a team
+shows whether the deny rule leaves the instructions or the skill of the
+`claude-in-chrome` server in the prompt ([backlog](80-development/40-backlog.md)).
 
 **What the guard does not see.**
 

@@ -91,7 +91,7 @@ func TestArgsFullPersona(t *testing.T) {
 		"--mcp-config", dir + "/claude/mcp.json",
 		"--system-prompt-file", dir + "/claude/system-prompt.md",
 		"--allowed-tools", "Bash(git:*),Read",
-		"--disallowed-tools", "ListAgents,SendMessage,WebFetch",
+		"--disallowed-tools", strings.Join(outside(toolSend, toolFetch), ","),
 		pluginDir, "/t/machines/local/plugins/lib/alpha",
 		pluginDir, "/t/machines/local/plugins/lib/zeta",
 		"--max-budget-usd", "2.5",
@@ -128,14 +128,14 @@ func TestArgsMinimalPersona(t *testing.T) {
 		"--strict-mcp-config",
 		"--mcp-config", dir + "/claude/mcp.json",
 		"--system-prompt-file", dir + "/claude/system-prompt.md",
-		"--disallowed-tools", "ListAgents,SendMessage",
+		"--disallowed-tools", strings.Join(outside(toolSend), ","),
 	}
 	if !slices.Equal(out.Args, want) {
 		t.Errorf("args\n got %q\nwant %q", out.Args, want)
 	}
-	const wantSettings = "{\n" + isolationSettings +
+	wantSettings := "{\n" + isolationSettings +
 		"  \"permissions\": {\n    \"allow\": [],\n    \"defaultMode\": \"manual\",\n" +
-		"    \"deny\": [\n      \"ListAgents\",\n      \"SendMessage\"\n    ]\n  },\n" + pluginOptions + "}\n"
+		"    " + denyJSON(outside(toolSend)) + "\n  },\n" + pluginOptions + "}\n"
 	if string(out.Settings) != wantSettings {
 		t.Errorf("settings = %q", out.Settings)
 	}
@@ -222,6 +222,11 @@ const isolationSettings = `  "autoMemoryEnabled": false,
   },
 `
 
+// denyJSON returns the deny key of the permissions of settings.json with rules.
+func denyJSON(rules []string) string {
+	return "\"deny\": [\n      \"" + strings.Join(rules, "\",\n      \"") + "\"\n    ]"
+}
+
 // pluginOptions is the last key of each settings.json: the option of a
 // built-in plugin.
 const pluginOptions = `  "pluginConfigs": {
@@ -249,11 +254,7 @@ func TestSettingsJSON(t *testing.T) {
       "Read"
     ],
     "defaultMode": "acceptEdits",
-    "deny": [
-      "ListAgents",
-      "SendMessage",
-      "WebFetch"
-    ]
+    ` + denyJSON(outside(toolSend, toolFetch)) + `
   },
 ` + pluginOptions + `}
 `
@@ -291,22 +292,17 @@ func TestCapabilityOutputs(t *testing.T) {
 	}
 	i := slices.Index(out.Args, "--allowed-tools")
 	if i < 0 || out.Args[i+1] != "Bash(git:*),Read,mcp__graph__explore" ||
-		out.Args[i+3] != "Agent,ListAgents,SendMessage,WebFetch" {
+		out.Args[i+3] != strings.Join(outside(toolAgent, toolSend, toolFetch), ",") {
 		t.Errorf("args = %q", out.Args)
 	}
-	if !strings.Contains(string(out.Settings), `"deny": [
-      "Agent",
-      "ListAgents",
-      "SendMessage",
-      "WebFetch"
-    ]`) {
+	if !strings.Contains(string(out.Settings), denyJSON(outside(toolAgent, toolSend, toolFetch))) {
 		t.Errorf("settings = %s", out.Settings)
 	}
 	wantEff := claude.Effective{
 		Capabilities: []string{"graph", "core:facts"},
 		Tools: claude.Tools{
 			Allow: []string{"Bash(git:*)", toolRead, "mcp__graph__explore"},
-			Deny:  []string{toolAgent, toolList, toolSend, toolFetch},
+			Deny:  outside(toolAgent, toolSend, toolFetch),
 		},
 		Env:        wantEnv,
 		MCPServers: testServers(),
@@ -361,7 +357,11 @@ func TestEffectiveEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `{"capabilities":[],"tools":{"allow":[],"deny":["ListAgents","SendMessage"]},` +
+	deny, err := json.Marshal(outside(toolSend))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"capabilities":[],"tools":{"allow":[],"deny":` + string(deny) + `},` +
 		`"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1",` +
 		`"DISABLE_AUTOUPDATER":"1","GIT_CONFIG_COUNT":"1","GIT_CONFIG_KEY_0":"safe.bareRepository",` +
 		`"GIT_CONFIG_PARAMETERS":"","GIT_CONFIG_VALUE_0":"explicit"},"mcp_servers":{},"protocol_roles":[]}`

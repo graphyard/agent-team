@@ -109,7 +109,15 @@
             "mcp__codegraph__codegraph_explore"
           ],
           "deny": [
+            "Artifact",
+            "ArtifactCheck",
+            "ArtifactComments",
+            "ArtifactData",
             "Bash(git * --output*)",
+            "CronCreate",
+            "CronDelete",
+            "CronList",
+            "DesignSync",
             "Edit(**/.git)",
             "Edit(**/.git/**)",
             "Edit(/$ROOT/**)",
@@ -142,7 +150,13 @@
             "Edit(~/.zprofile)",
             "Edit(~/.zshenv)",
             "Edit(~/.zshrc)",
-            "ListAgents"
+            "ListAgents",
+            "PushNotification",
+            "RemoteTrigger",
+            "SavePlugin",
+            "SendToProject",
+            "SendToProjectContext",
+            "mcp__claude-in-chrome"
           ]
         },
         "env": {
@@ -397,7 +411,15 @@
           ],
           "deny": [
             "Agent",
+            "Artifact",
+            "ArtifactCheck",
+            "ArtifactComments",
+            "ArtifactData",
             "Bash(git * --output*)",
+            "CronCreate",
+            "CronDelete",
+            "CronList",
+            "DesignSync",
             "Edit(**/.git)",
             "Edit(**/.git/**)",
             "Edit(/$ROOT/.agent-team/sessions/golden/**)",
@@ -424,7 +446,13 @@
             "Edit(~/.zprofile)",
             "Edit(~/.zshenv)",
             "Edit(~/.zshrc)",
-            "ListAgents"
+            "ListAgents",
+            "PushNotification",
+            "RemoteTrigger",
+            "SavePlugin",
+            "SendToProject",
+            "SendToProjectContext",
+            "mcp__claude-in-chrome"
           ]
         },
         "env": {
@@ -654,7 +682,15 @@
           ],
           "deny": [
             "Agent",
+            "Artifact",
+            "ArtifactCheck",
+            "ArtifactComments",
+            "ArtifactData",
             "Bash(git * --output*)",
+            "CronCreate",
+            "CronDelete",
+            "CronList",
+            "DesignSync",
             "Edit(**/.git)",
             "Edit(**/.git/**)",
             "Edit(/$ROOT/**)",
@@ -687,7 +723,13 @@
             "Edit(~/.zprofile)",
             "Edit(~/.zshenv)",
             "Edit(~/.zshrc)",
-            "ListAgents"
+            "ListAgents",
+            "PushNotification",
+            "RemoteTrigger",
+            "SavePlugin",
+            "SendToProject",
+            "SendToProjectContext",
+            "mcp__claude-in-chrome"
           ]
         },
         "env": {
