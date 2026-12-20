@@ -86,7 +86,7 @@
       "outputs": {
         "herdr/config/herdr-core/templates/lead.md": "sha256:<varies>",
         "machines/local/lead/claude/mcp.json": "sha256:<varies>",
-        "machines/local/lead/claude/settings.json": "sha256:6b4ec9bb30679bf2ca420e875f10b0ef576dc03c4283936f05918eec9fb5807d",
+        "machines/local/lead/claude/settings.json": "sha256:3f12bf08d46b47e80c5a36cec24db6ed5bedca3a191382c837da05003c3786ee",
         "machines/local/lead/claude/system-prompt.md": "sha256:e4b572dd84eb08c40a2836daf8766f4278988e30ea7e4c6fde0c6a4cfbdb3812",
         "machines/local/lead/launch": "sha256:<varies>"
       }

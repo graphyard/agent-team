@@ -208,7 +208,7 @@ func Map(m *resolve.Member, p Paths) (*Output, error) {
 }
 
 // settingsJSON returns the content of claude/settings.json: auto memory
-// and the built-in plugins off, and the permissions allow, mode and deny.
+// off, each built-in plugin on or off, and the permissions allow, mode and deny.
 // The add_dirs folders go to permissions.additionalDirectories, in their
 // order, when there is at least one: Claude Code then gives the member
 // these folders without the trust prompt that --add-dir asks at each
@@ -218,10 +218,6 @@ func Map(m *resolve.Member, p Paths) (*Output, error) {
 // hook command exits 2 when python3 fails, such as when it is not on the
 // PATH, so that Claude Code blocks the call.
 func settingsJSON(allow, deny, addDirs []string, mode, hookPath string) ([]byte, error) {
-	off := map[string]bool{}
-	for _, p := range builtinPlugins() {
-		off[p] = false
-	}
 	permissions := map[string]any{
 		"allow":       nonNil(allow),
 		"defaultMode": mode,
@@ -232,7 +228,7 @@ func settingsJSON(allow, deny, addDirs []string, mode, hookPath string) ([]byte,
 	}
 	keys := map[string]any{
 		"autoMemoryEnabled": false,
-		"enabledPlugins":    off,
+		"enabledPlugins":    builtinPlugins(),
 		"permissions":       permissions,
 	}
 	if hookPath != "" {
@@ -336,20 +332,37 @@ func sortedUnion(a, b []string) []string {
 	return slices.Compact(out)
 }
 
-// builtinPlugins returns the plugins that settings.json turns off: each
-// built-in plugin that Claude Code 2.1.351 is known to have, except
-// cc-plugin-sec-default@builtin and cc-plugin-hipaa-default@builtin, the
-// guards that an organization controls (ADR 0038).
-func builtinPlugins() []string {
-	return []string{
-		"cc-plugin-agents-md@builtin", "cc-plugin-btw@builtin", "cc-plugin-buddy@builtin",
-		"cc-plugin-diff@builtin", "cc-plugin-easel@builtin", "cc-plugin-example-prompts@builtin",
-		"cc-plugin-flag@builtin", "cc-plugin-flag-gate@builtin", "cc-plugin-keep-awake@builtin",
-		"cc-plugin-mermaid@builtin", "cc-plugin-mods-guide@builtin", "cc-plugin-plan@builtin",
-		"cc-plugin-plugin-authoring@builtin", "cc-plugin-privacy@builtin", "cc-plugin-promos@builtin",
-		"cc-plugin-responsive-mode@builtin", "cc-plugin-telemetry@builtin",
-		"cc-plugin-terminal-progress@builtin", "cc-plugin-tips@builtin", "cc-plugin-title-mark@builtin",
-		"cc-plugin-verbs@builtin", "cc-plugin-you-should-know@builtin", "claude-platform@builtin",
+// builtinPlugins returns the value in enabledPlugins of settings.json of each
+// built-in plugin that Claude Code 2.1.351 is known to have: true for
+// cc-plugin-agents-md, cc-plugin-flag-gate and cc-plugin-privacy, and false for
+// each other one (ADR 0041). It does not name cc-plugin-sec-default@builtin and
+// cc-plugin-hipaa-default@builtin, the guards that an organization controls
+// (ADR 0038).
+func builtinPlugins() map[string]bool {
+	return map[string]bool{
+		"cc-plugin-agents-md@builtin":         true,
+		"cc-plugin-btw@builtin":               false,
+		"cc-plugin-buddy@builtin":             false,
+		"cc-plugin-diff@builtin":              false,
+		"cc-plugin-easel@builtin":             false,
+		"cc-plugin-example-prompts@builtin":   false,
+		"cc-plugin-flag@builtin":              false,
+		"cc-plugin-flag-gate@builtin":         true,
+		"cc-plugin-keep-awake@builtin":        false,
+		"cc-plugin-mermaid@builtin":           false,
+		"cc-plugin-mods-guide@builtin":        false,
+		"cc-plugin-plan@builtin":              false,
+		"cc-plugin-plugin-authoring@builtin":  false,
+		"cc-plugin-privacy@builtin":           true,
+		"cc-plugin-promos@builtin":            false,
+		"cc-plugin-responsive-mode@builtin":   false,
+		"cc-plugin-telemetry@builtin":         false,
+		"cc-plugin-terminal-progress@builtin": false,
+		"cc-plugin-tips@builtin":              false,
+		"cc-plugin-title-mark@builtin":        false,
+		"cc-plugin-verbs@builtin":             false,
+		"cc-plugin-you-should-know@builtin":   false,
+		"claude-platform@builtin":             false,
 	}
 }
 

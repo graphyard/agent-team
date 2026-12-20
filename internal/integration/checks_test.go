@@ -40,7 +40,9 @@ const (
 	// sourceDynamic is the source of an MCP server from --mcp-config.
 	sourceDynamic   = "dynamic"
 	statusConnected = "connected"
-	codegraph       = "codegraph"
+	// pathBuiltin is the path of a built-in plugin in the Claude init message.
+	pathBuiltin = "builtin"
+	codegraph   = "codegraph"
 )
 
 // Errors of the checks.
@@ -136,6 +138,17 @@ func checkTools(tools, known []string) error {
 type plugin struct {
 	Name string `json:"name"`
 	Path string `json:"path"`
+}
+
+// builtinOn returns the built-in plugins that the settings of a member turn on,
+// as the Claude init message gives them (ADR 0041). The list is written here:
+// a check against the list of the code under test proves nothing.
+func builtinOn() []plugin {
+	return []plugin{
+		{"cc-plugin-agents-md", pathBuiltin},
+		{"cc-plugin-flag-gate", pathBuiltin},
+		{"cc-plugin-privacy", pathBuiltin},
+	}
 }
 
 // checkPlugins returns an error that matches errPlugins unless loaded is
@@ -523,6 +536,13 @@ func TestCheckPlugins(t *testing.T) {
 	t.Parallel()
 	own := plugin{probePlugin, "/s/plugins/project/probe"}
 	core := plugin{"tokeneconomizer", "/s/machines/local/plugins/source/tokeneconomizer"}
+	member := append([]plugin{own}, builtinOn()...)
+	without := func(name string) []plugin {
+		return slices.DeleteFunc(slices.Clone(member), func(p plugin) bool { return p.Name == name })
+	}
+	with := func(name string) []plugin {
+		return append(slices.Clone(member), plugin{name, pathBuiltin})
+	}
 	cases := []struct {
 		name         string
 		loaded, want []plugin
@@ -533,13 +553,21 @@ func TestCheckPlugins(t *testing.T) {
 		{"no expected plugin", nil, nil, false},
 		{"missing", nil, []plugin{own}, false},
 		{"one of two missing", []plugin{own}, []plugin{own, core}, false},
-		{"built-in extra", []plugin{own, {"cc-plugin-verbs", "builtin"}}, []plugin{own}, false},
+		{"built-in extra", []plugin{own, {"cc-plugin-verbs", pathBuiltin}}, []plugin{own}, false},
+		{"the built-ins that are on", member, member, true},
+		{"no agents-md", without("cc-plugin-agents-md"), member, false},
+		{"no flag-gate", without("cc-plugin-flag-gate"), member, false},
+		{"no privacy", without("cc-plugin-privacy"), member, false},
+		{"flag too", with("cc-plugin-flag"), member, false},
+		{"verbs too", with("cc-plugin-verbs"), member, false},
 		{"other path", []plugin{{probePlugin, "/home/u/plugins/probe"}}, []plugin{own}, false},
 		{"other name", []plugin{{"user-probe", own.Path}}, []plugin{own}, false},
 	}
+	compared := testutil.CountCases(t, 14)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			defer compared()
 			err := checkPlugins(c.loaded, c.want)
 			if c.ok != (err == nil) || (err != nil && !errors.Is(err, errPlugins)) {
 				t.Errorf("checkPlugins = %v, want ok %v", err, c.ok)
