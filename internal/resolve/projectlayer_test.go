@@ -146,7 +146,8 @@ func projectMarks() map[string][]string {
 			personalSettings,
 			// Items b and f of rule 13.
 			"b. Each change matches an item that the user approved, or is a record of the steward " +
-				"that section 9 of `docs/80-development/50-process-feedback.md` lists.",
+				"that section 9 of `docs/80-development/50-process-feedback.md` lists, " +
+				"or is the text of the hand-off that you gave (rule 14).",
 			"f. For a branch of the steward, item 6 of section 9 of " +
 				"`docs/80-development/50-process-feedback.md` holds.",
 			// Rules 14, 16, 17 and 24.
