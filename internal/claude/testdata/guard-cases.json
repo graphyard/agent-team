@@ -549,5 +549,9 @@
   {"member": "developer", "folder": "wt", "command": "{ cat '{task}/log.md'; } 2>/dev/null", "want": "task-read", "why": "a group with a redirection of the errors only"},
   {"member": "developer", "folder": "wt", "command": "(cd internal); git status", "want": "pass", "why": "the cd of a subshell does not move the next command"},
   {"member": "developer", "folder": "wt", "command": "sed -n --expression", "want": "pass", "why": "--expression with no value"},
-  {"member": "developer", "folder": "wt", "command": "cat '{task}'/log.m[d]", "want": "task-read", "why": "a glob with a bracket"}
+  {"member": "developer", "folder": "wt", "command": "cat '{task}'/log.m[d]", "want": "task-read", "why": "a glob with a bracket"},
+  {"member": "developer", "folder": "wt", "command": "rsync -a --delay-updates src/ dst/", "want": "pass", "why": "--delay-updates deletes nothing"},
+  {"member": "developer", "folder": "wt", "command": "rsync -a --del src/ \"$DST\"", "want": "destructive", "why": "--del is the short form of --delete-during"},
+  {"member": "developer", "folder": "wt", "command": "rsync -a --delete-missing-args src/ \"$DST\"", "want": "destructive", "why": "each long option that starts with --delete"},
+  {"member": "developer", "folder": "wt", "command": "rsync -a --dele src/ \"$DST\"", "want": "pass", "why": "rsync has no such option, and --del is the only short form"}
 ]

@@ -942,7 +942,9 @@ def destructive_paths(name, args):
         return other[first:] or ALWAYS
     if name == "rsync":
         short, long, other = options_of(args, "BefMT")
-        if not any(v.startswith("--del") for v in long):
+        # rsync takes no abbreviation of a long option. --del is the one short
+        # name that it has, and --delay-updates is another option.
+        if not any(v == "--del" or v.startswith("--delete") for v in long):
             return None
         return other[-1:] or ALWAYS
     if name == "dd":
