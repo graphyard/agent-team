@@ -305,6 +305,8 @@ prompt: |
      the core library, the field says that it passes the "General core"
      check (`.agent-team/fragments/general-core-check.md`).
 
+  {{include "fragments/control-runs.md"}}
+
   {{include "fragments/process-notes.md"}}
 
   Your output file for process notes is `log.md` of the task. Note owner
