@@ -592,7 +592,7 @@ func TestClaudeIsolation(t *testing.T) {
 	if !ok {
 		t.Fatalf("persona permission_mode = %v", s.member.Persona["permission_mode"])
 	}
-	wantPlugins := make([]plugin, 0, len(o.Plugins))
+	wantPlugins := builtinOn()
 	pluginNames := make([]string, 0, len(o.Plugins))
 	for rel := range o.Plugins {
 		name := path.Base(rel)
