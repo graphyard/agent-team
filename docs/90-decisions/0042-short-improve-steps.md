@@ -25,6 +25,10 @@ home of the rules, with their details.
 - **Expiry.** A `proposed` lesson that does not recur in six landed tasks is
   `retired` with `Home: expired`. This rule replaces the "not ranked" rule of
   2026-12-15.
+- **A returning mistake.** When the mistake of a retired lesson that was not
+  merged comes back, the lesson is `proposed` again. The steward writes this as
+  a record, with no approval, as for a new `proposed` lesson. Its report lists
+  each such lesson.
 - **A status `planned`.** It is for an approved change that waits for a task or a
   backlog row, which `Home` names. `core candidate` is only for a rule that ran
   in this repository and that the owner approved to move to the core. The report

@@ -29,7 +29,8 @@ it is the one home of its design:
    lesson that each note is about.
 2. A `process-steward` member keeps one file for each lesson, measures the
    tasks, and routes each improvement to its destination.
-3. The owner approves each change of status.
+3. The owner approves each change of status that is not a
+   [record of the steward](#9-approvals-and-the-light-check).
 4. Each change is tried in runs. A change that proves itself in at least
    two runs can be backported to the core library, when the owner decides.
 
@@ -273,13 +274,13 @@ One improve step is open at a time, so no two branches change one `Tally` line.
    so they need no approval (section 9).
 5. It writes its report: the tasks of the step in the order of their landings,
    the measures, the check of the trials, the list of single notes (section 8),
-   what waits, and the batch ([section 8.3](#83-the-batch-of-the-owner)). What
-   waits is a table with one row for each task or backlog row that the `Home` of
-   a `planned` lesson names, with the IDs of these lessons. The lead (after S2,
-   the orchestrator) brings the batch to the user. The steward does not ask the
-   user directly. Only its prompt holds this rule: the build does not let a
-   persona deny `AskUserQuestion`, and a [backlog](40-backlog.md) row tracks the
-   change.
+   what waits, each retired lesson that is `proposed` again, and the batch
+   ([section 8.3](#83-the-batch-of-the-owner)). What waits is a table with one
+   row for each task or backlog row that the `Home` of a `planned` lesson
+   names, with the IDs of these lessons. The lead (after S2, the orchestrator)
+   brings the batch to the user. The steward does not ask the user directly.
+   Only its prompt holds this rule: the build does not let a persona deny
+   `AskUserQuestion`, and a [backlog](40-backlog.md) row tracks the change.
 6. After the decisions of the user, it acts on each approved item, in a
    second commit, and writes the decision in the `Decided` line of each
    lesson:
@@ -602,9 +603,10 @@ When a mistake comes back after its lesson retired, and the lesson was not
 merged, the steward sets the lesson to `proposed` again, with its old tally and
 `Home: none`. A single note that left the list starts again as a single note.
 
-**Writers.** Any writer may add a new lesson file, on any branch. Only the
-process steward changes a file that exists, because two branches that change
-one `Tally` line conflict.
+**Writers.** A writer other than the process steward adds a new lesson file,
+on any branch, only for a second note of the same mistake, or when an owner
+decision asks for it. Only the steward changes a file that exists, because two
+branches that change one `Tally` line conflict.
 
 **Prompts.** A persona or fragment of the project names the lesson of its rule
 as "Trial `I-<n>`", or as "Lesson `I-<n>`" when the lesson is `adopted`, or with
@@ -709,7 +711,8 @@ keeps the project part from being forgotten.
 ### 8.3 The batch of the owner
 
 The owner approves only changes of status: start a trial, make a rule, move
-to the core or retire. Tallies and new `proposed` lessons need no approval.
+to the core, plan a change for a task or a backlog row, or retire. A record
+needs no approval ([section 9](#9-approvals-and-the-light-check)).
 
 - The improve step lists at most 5 new changes (R34) and the lessons whose
   status would change. A change is counted by its theme (owner decision,
@@ -736,9 +739,16 @@ to the core or retire. Tallies and new `proposed` lessons need no approval.
 
 - The steward changes no persona, fragment or team in `.agent-team/`, no
   backlog row and no `Status` or `Home` of a lesson before the user approves
-  the item. Tallies, `Recent` lines, new `proposed` lessons and a retired lesson
-  that is `proposed` again are records: the steward writes them before the
-  decisions (section 6.2).
+  the item. The one exception is a record. The steward writes these records
+  with no approval, before the decisions
+  ([section 6.2](#62-what-it-does)):
+  - a `Recent` line;
+  - a change of a tally, also the start of a `notes` part from the `Recent`
+    lines;
+  - a recommendation in a `Measure` line;
+  - a new lesson file with the status `proposed`;
+  - a retired lesson that is `proposed` again with `Home: none`, because its
+    mistake came back ([section 8](#8-the-lesson-files)).
 - The lead checks a branch of the steward with the light check when it
   changes only Markdown and YAML files of `.agent-team/` and the backlog
   page. When a brief lets the steward change another file (section 6.2),
@@ -749,10 +759,10 @@ to the core or retire. Tallies and new `proposed` lessons need no approval.
   1. The diff touches only those paths, and the page of a line that item 2
      allows.
   2. Each change of a persona, fragment, team, backlog row, `Status` or
-     `Home` matches an item that the user approved, as the round brief that
-     brought the decisions names it. The diff may also change a status or
-     progress line that an approved decision makes stale, when the user approved
-     the exact line.
+     `Home` is a record, or matches an item that the user approved, as the
+     round brief that brought the decisions names it. The diff may also change
+     a status or progress line that an approved decision makes stale, when the
+     user approved the exact line.
   3. Each code name and path in the changed text exists.
   4. The [commit check](10-static-analysis.md#9-commit-check) passes on
      the checked commit. It runs `make test` on each light check
@@ -788,7 +798,9 @@ to the core or retire. Tallies and new `proposed` lessons need no approval.
      fix before it lands.
   6. Each new `Recent` line and each change of a tally matches a note or a slip
      in a file of the archive, an entry of the trial check in the report of the
-     steward (section 6.2), or a merge that the user approved.
+     steward (section 6.2), or a merge that the user approved. The start of a
+     `notes` part is also right when its number is the count that
+     [section 8](#8-the-lesson-files) gives.
 
   No review round and no verdict. The same light check applies to other
   changes of only docs or backlog rows, when the user says so. The light
