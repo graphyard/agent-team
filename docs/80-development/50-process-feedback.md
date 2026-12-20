@@ -305,7 +305,7 @@ not bind: they name the tools that its work needs. Its deny rules bind.
   (`~/.claude/` and `~/.claude.json`; a folder that `CLAUDE_CONFIG_DIR`
   names is not named) and the shell start files of the user, for the
   archive, for the main checkout, and for the paths of the work folder that
-  the steward does not write: the six `CLAUDE.md` and `CLAUDE.local.md`
+  the steward does not write: the nine `CLAUDE.md`, `CLAUDE.local.md` and `AGENTS.md`
   rules of the folders above a worktree, the briefs, reviews and verdicts of
   the task folders, `log.md` and the probe folders (owner decision G2b-4,
   G2b-28);

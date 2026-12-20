@@ -41,20 +41,23 @@ func addedDeny(root string, team *resolve.Team, name string) []string {
 	}
 	repo := []string{"Edit(/" + root + "/**)"}
 	edit := func(rels ...string) []string { return rule(toolEdit, rels...) }
-	claudeMdAbove := edit(
+	// The instruction files above a worktree: CLAUDE.md and, as the plugin
+	// that reads AGENTS.md is on, AGENTS.md (ADR 0041).
+	above := edit(
 		"CLAUDE.md", "CLAUDE.local.md", "*/CLAUDE.md", "*/CLAUDE.local.md",
-		"*/worktrees/CLAUDE.md", "*/worktrees/CLAUDE.local.md")
+		"*/worktrees/CLAUDE.md", "*/worktrees/CLAUDE.local.md",
+		"AGENTS.md", "*/AGENTS.md", "*/worktrees/AGENTS.md")
 	switch name {
 	case lead:
-		return claudeMdAbove
+		return above
 	case developer:
-		return slices.Concat(repo, claudeMdAbove, edit(
+		return slices.Concat(repo, above, edit(
 			"*/brief-*.md", "*/review-*.md", "*/verdict-*.md", "*/log.md", "*/probes-*/**"))
 	case reviewer:
-		return slices.Concat(repo, claudeMdAbove, edit(
+		return slices.Concat(repo, above, edit(
 			"*/brief-*.md", "*/report-*.md", "*/verdict-*.md", "*/log.md", "*/probes-*/**"))
 	case adversarial:
-		return slices.Concat(repo, claudeMdAbove, edit(
+		return slices.Concat(repo, above, edit(
 			"*/brief-*.md", "*/report-*.md", "*/review-*.md", "*/log.md"),
 			rule(toolRead, "*/review-*.md", "*/log.md"))
 	}
@@ -169,8 +172,8 @@ func paths(tool string, list ...string) []ruledPath {
 
 // pathCase holds, for one core member, the paths that its deny list must
 // name, the paths that it must not name, and the gap paths that no pattern
-// can name (ADR 0035, K1). The gap paths match no rule, and the test fails
-// when a rule starts to name one, so that the ADR table and the test change
+// can name (ADR 0035, K1, and ADR 0041). The gap paths match no rule, and the test fails
+// when a rule starts to name one, so that the ADR tables and the test change
 // together. count is the number of paths of the three lists.
 type pathCase struct {
 	member               string
@@ -195,15 +198,16 @@ func pathCases(repo, work string) []pathCase {
 			member: lead,
 			denied: slices.Concat(userFiles, edit(
 				task+"CLAUDE.md", task+"CLAUDE.local.md", work+"CLAUDE.md",
-				task+"worktrees/CLAUDE.md", task+"worktrees/CLAUDE.local.md")),
+				task+"worktrees/CLAUDE.md", task+"worktrees/CLAUDE.local.md",
+				work+"AGENTS.md", task+"AGENTS.md", task+"worktrees/AGENTS.md")),
 			// The lead has no main checkout deny: it copies the index from
 			// there (ADR 0035, owner decision G2b-31).
 			allowed: slices.Concat(edit(
 				repo+"internal/x.go", repo+".codegraph/codegraph.db", task+"brief-developer.md", task+"log.md",
-				task+"findings.md", tree+"main.go", tree+"CLAUDE.md", probe+"a.sh"),
+				task+"findings.md", tree+"main.go", tree+"CLAUDE.md", tree+"AGENTS.md", probe+"a.sh"),
 				read(task+"log.md", tree+"main.go")),
-			gap:   edit(task + "sub/CLAUDE.md"),
-			count: 27,
+			gap:   edit(task+"sub/CLAUDE.md", task+"sub/AGENTS.md", task+".claude/AGENTS.md"),
+			count: 33,
 		},
 		{
 			member: developer,
@@ -211,35 +215,39 @@ func pathCases(repo, work string) []pathCase {
 				repo+"internal/x.go", work+"CLAUDE.md", work+"CLAUDE.local.md", task+"CLAUDE.md",
 				task+"CLAUDE.local.md", task+"worktrees/CLAUDE.md", task+"worktrees/CLAUDE.local.md",
 				task+"brief-developer.md", task+"review-reviewer.md", verdict, task+"log.md", probe+"a.sh",
-				tree+".git")),
+				tree+".git", work+"AGENTS.md", task+"AGENTS.md", task+"worktrees/AGENTS.md")),
 			allowed: slices.Concat(edit(
-				task+"report-developer.md", tree+"main.go", tree+"CLAUDE.md", tree+"CLAUDE.local.md",
+				task+"report-developer.md", tree+"main.go", tree+"CLAUDE.md", tree+"CLAUDE.local.md", tree+"AGENTS.md",
 				tree+"docs/a/CLAUDE.md", tree+".claude/rules/x.md"), read(task+"review-reviewer.md", tree+"main.go")),
-			gap:   edit(task+"report-lead.md", task+"report-reviewer.md", task+"sub/CLAUDE.md"),
-			count: 35,
+			gap: edit(task+"report-lead.md", task+"report-reviewer.md", task+"sub/CLAUDE.md",
+				task+"sub/AGENTS.md"),
+			count: 40,
 		},
 		{
 			member: reviewer,
 			denied: slices.Concat(userFiles, edit(
 				repo+"internal/x.go", task+"CLAUDE.md", work+"CLAUDE.local.md", task+"worktrees/CLAUDE.md",
-				task+"brief-reviewer.md", task+"report-developer.md", verdict, task+"log.md", probe+"a.sh")),
-			allowed: slices.Concat(edit(task+"review-reviewer.md", tree+"main.go", tree+"CLAUDE.md"),
+				task+"brief-reviewer.md", task+"report-developer.md", verdict, task+"log.md", probe+"a.sh",
+				work+"AGENTS.md", task+"AGENTS.md", task+"worktrees/AGENTS.md")),
+			allowed: slices.Concat(edit(task+"review-reviewer.md", tree+"main.go", tree+"CLAUDE.md", tree+"AGENTS.md"),
 				read(task+"log.md", task+"report-developer.md", tree+"main.go")),
-			gap:   edit(task+"review-"+otherReviewer+".md", task+"sub/CLAUDE.local.md"),
-			count: 28,
+			gap:   edit(task+"review-"+otherReviewer+".md", task+"sub/CLAUDE.local.md", task+"sub/AGENTS.md"),
+			count: 33,
 		},
 		{
 			member: adversarial,
 			denied: slices.Concat(userFiles, edit(
 				repo+"internal/x.go", task+"CLAUDE.md", task+"worktrees/CLAUDE.local.md",
 				task+"brief-adversarial-reviewer.md", task+"report-developer.md", task+"review-reviewer.md",
-				task+"log.md"), read(task+"review-reviewer.md", task+"log.md")),
-			allowed: slices.Concat(edit(verdict, probe+"a/b.sh", tree+"main.go", tree+"CLAUDE.md"), read(
+				task+"log.md", work+"AGENTS.md", task+"AGENTS.md", task+"worktrees/AGENTS.md"),
+				read(task+"review-reviewer.md", task+"log.md")),
+			allowed: slices.Concat(edit(
+				verdict, probe+"a/b.sh", tree+"main.go", tree+"CLAUDE.md", tree+"AGENTS.md"), read(
 				task+"brief-adversarial-reviewer.md", task+"report-developer.md", verdict, tree+"main.go",
 				repo+"internal/x.go")),
 			gap: slices.Concat(edit(task+"verdict-1-"+otherReviewer+".md", task+"probes-"+otherReviewer+"/a.sh",
-				probe+"copy/CLAUDE.md"), read(task+"verdict-0-"+otherReviewer+".md")),
-			count: 33,
+				probe+"copy/CLAUDE.md", task+"sub/AGENTS.md"), read(task+"verdict-0-"+otherReviewer+".md")),
+			count: 38,
 		},
 	}
 }
@@ -286,8 +294,9 @@ func TestDenyRulesMatchPaths(t *testing.T) {
 // rule can stop such a command, and which command it stops cannot be
 // predicted (probe round 2). The paths are the ones that the probes wrote:
 // the code search index that the lead copies into a worktree, the build output
-// of `make tools` and `make test`, the `CLAUDE.md` that `git worktree add`
-// checks out, and the files of a probe folder that the lead deletes. The
+// of `make tools` and `make test`, the `CLAUDE.md` and `AGENTS.md` that `git
+// worktree add` checks out, and the files of a probe folder that the lead
+// deletes. The
 // copy of a worktree or a repo in a probe folder holds such a `CLAUDE.md` too.
 func TestNoDenyRuleNamesAWorktreeFile(t *testing.T) {
 	t.Parallel()
@@ -299,7 +308,7 @@ func TestNoDenyRuleNamesAWorktreeFile(t *testing.T) {
 		tree + "main.go", tree + ".codegraph/codegraph.db", tree + "bin/tool", tree + "coverage.out",
 		tree + ".coverage-baseline.json", tree + "docs/a.md", tree + "a/.hidden/b/c/d.go",
 	}
-	checkedOut := []string{tree + "CLAUDE.md", tree + "CLAUDE.local.md"}
+	checkedOut := []string{tree + "CLAUDE.md", tree + "CLAUDE.local.md", tree + "AGENTS.md"}
 	probeCopy := []string{task + "probes-adversarial-reviewer/copy/CLAUDE.md"}
 	probes := []string{task + "probes-adversarial-reviewer/a.sh", task + "probes-adversarial-reviewer/out/b.txt"}
 	// The reviewer denies each probe folder, so it has no probe paths here.
@@ -308,9 +317,9 @@ func TestNoDenyRuleNamesAWorktreeFile(t *testing.T) {
 		paths  []string
 		count  int
 	}{
-		{lead, slices.Concat(commandOutput, checkedOut, probeCopy, probes), 12},
-		{reviewer, slices.Concat(commandOutput, checkedOut), 9},
-		{adversarial, slices.Concat(commandOutput, checkedOut, probeCopy), 10},
+		{lead, slices.Concat(commandOutput, checkedOut, probeCopy, probes), 13},
+		{reviewer, slices.Concat(commandOutput, checkedOut), 10},
+		{adversarial, slices.Concat(commandOutput, checkedOut, probeCopy), 11},
 	}
 	compared := testutil.CountCases(t, 3)
 	for _, tt := range tests {
@@ -351,6 +360,8 @@ func TestProjectLayerDenyRules(t *testing.T) {
 		"Edit(/{{team.work_dir}}/CLAUDE.md)", "Edit(/{{team.work_dir}}/CLAUDE.local.md)",
 		"Edit(/{{team.work_dir}}/*/CLAUDE.md)", "Edit(/{{team.work_dir}}/*/CLAUDE.local.md)",
 		"Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.md)", "Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.local.md)",
+		"Edit(/{{team.work_dir}}/AGENTS.md)", "Edit(/{{team.work_dir}}/*/AGENTS.md)",
+		"Edit(/{{team.work_dir}}/*/worktrees/AGENTS.md)",
 		"Edit(/{{team.work_dir}}/*/brief-*.md)", "Edit(/{{team.work_dir}}/*/review-*.md)",
 		"Edit(/{{team.work_dir}}/*/verdict-*.md)", "Edit(/{{team.work_dir}}/*/log.md)",
 		"Edit(/{{team.work_dir}}/*/probes-*/**)",
@@ -378,10 +389,12 @@ func TestProjectLayerDenyRules(t *testing.T) {
 	allowed := []string{
 		task + "report-process-steward.md", task + "worktrees/proj/.agent-team/feedback/lessons/I-1.md",
 		task + "worktrees/proj/docs/80-development/40-backlog.md", task + "worktrees/proj/CLAUDE.md",
+		task + "worktrees/proj/AGENTS.md",
 	}
 	denied := []string{
 		repo + "/x.go", work + "/archive/t1/log.md", task + "brief-process-steward.md", task + "log.md",
 		work + "/CLAUDE.md", task + "CLAUDE.local.md", task + "worktrees/CLAUDE.md",
+		work + "/AGENTS.md", task + "AGENTS.md", task + "worktrees/AGENTS.md",
 	}
 	n := 0
 	for _, p := range allowed {
@@ -396,7 +409,7 @@ func TestProjectLayerDenyRules(t *testing.T) {
 			t.Errorf("no process-steward deny rule names %s", p)
 		}
 	}
-	if n != 11 {
-		t.Errorf("compared %d paths, want 11", n)
+	if n != 15 {
+		t.Errorf("compared %d paths, want 15", n)
 	}
 }
