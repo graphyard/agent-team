@@ -4,6 +4,8 @@
 - Date: 2026-12-19
 - Amends: [ADR 0001](0001-claude-isolation-for-team-members.md) (the built-in
   plugins), [ADR 0002](0002-core-tools.md) (the built-in plugins stay out),
+  [ADR 0035](0035-auto-mode-and-named-deny-rules.md) (the files that members
+  must not edit, only with the second proposed point),
   [ADR 0038](0038-built-in-plugins.md) (which built-in plugins the settings
   turn off)
 
@@ -18,23 +20,32 @@ The user decided on 2026-12-19 which plugins are on.
   `cc-plugin-keep-awake` stays off until a later task.
 - The two guards, `cc-plugin-sec-default` and `cc-plugin-hipaa-default`, stay
   out of `enabledPlugins`.
+
+Two points are proposed, and the user has not decided them.
+
 - `settings.json` sets the option `instructionFiles` of
   `cc-plugin-agents-md` to `claude-md-or-agents-md`, in `pluginConfigs`. It
   sets no option of the other two.
+- `lead`, `developer`, `reviewer` and `adversarial-reviewer` deny an `Edit` of
+  `AGENTS.md` in the three folders of the work folder where they deny
+  `CLAUDE.md`. No rule names `.claude/AGENTS.md`.
 
 ## Rejected alternatives
 
 - Leave the three out of `enabledPlugins`. Each is on by default, but a
-  project file can then turn one off.
+  project file is then expected to turn one off.
 - Keep `cc-plugin-flag` on too. ADR 0038 rejected the two flag plugins
   together, because each member then loads two built-in plugins. The gate
   guards something. The other plugin only keeps the value of a flag the same
   for a session, for a plugin that reads a flag.
-- Keep `cc-plugin-flag-gate` off, as ADR 0038 does. A plugin that a project
-  loads can then read feature flags.
-- Set no option of `cc-plugin-agents-md`. The plugin reads its options also
-  from the user settings, which a member does not load for its other settings.
-  `instructionFiles` can drop the project instructions.
+- Keep `cc-plugin-flag-gate` off, as ADR 0038 does. By its description, a
+  plugin that a project loads can then read feature flags.
+- Set no option of `cc-plugin-agents-md`. The debug log of a probe names the
+  user settings as one place of the options, and the file of Claude Code has a
+  value, `managed-only`, that drops the project instructions. Whether a member
+  reads its user settings there is not shown.
+- Deny `.claude/AGENTS.md` too. No rule denies `.claude/CLAUDE.md` in the work
+  folder, so the two go together or not at all.
 
 ## Rationale
 
@@ -51,23 +62,43 @@ showed what each plugin refuses or limits.
   default where the project has no `CLAUDE.md`. A project that has only an
   `AGENTS.md` then gives a member its instructions.
 
+The cost: a project with an `AGENTS.md` that is for other tools only cannot
+turn the plugin off, because the generated settings are to win over a project
+file. Its way out is a `CLAUDE.md`.
+
+The deny rules keep a closed path closed. Claude Code loads no `CLAUDE.md`
+from the work root, which a member gets from `additionalDirectories`, and the
+`CLAUDE.md` rules hold if that changes. The new rules do the same for an
+`AGENTS.md`.
+
 Probes with Claude Code 2.1.353 on 2026-12-19:
 
 - With `cc-plugin-privacy` on, the three hooks of `tokeneconomizer` ended with
   exit 0, as they did with it off.
 - With `cc-plugin-agents-md` on, a member-like run in a git repository below
   the home folder loaded the `AGENTS.md` of the repository. Its search for
-  `CLAUDE.md` found none, although the home folder held `.claude/CLAUDE.md`.
+  `CLAUDE.md` found none, although the home folder holds `.claude/CLAUDE.md`.
+  Why is not shown.
 - A run in a folder below `/tmp` that is not a git repository did not report
   the `AGENTS.md`. No run changed only one thing, so the cause is not shown.
 - The debug log says that the plugin reads its options from the user
   settings, the `--settings` file and the managed settings, not from a project
   file.
 
-That `--settings` wins over a project file is not shown by a run. It is a live
-check of the plan.
+A live check must still show each of these:
+
+- the `--settings` file wins over a project file and over the user settings;
+- the option has an effect;
+- the plugin reads parent folders, and a `CLAUDE.md` there stops the load;
+- the configuration folder of the user and an added folder give no
+  `AGENTS.md`.
+
+The checks and what follows from each result are in the plan. When a check
+shows that the option has no effect, the option goes.
 
 ## Related
 
 - [Plan, section 13](../80-development/plans/2026-12-19-tdd-skill-plan.md#13-built-in-plugins-o5)
+- [Plan, section 13.6](../80-development/plans/2026-12-19-tdd-skill-plan.md#136-live-checks-of-the-user),
+  the live checks
 - [Configuration generator design, section 9.1](../20-config-generator.md#91-claude-provider-mapping)
