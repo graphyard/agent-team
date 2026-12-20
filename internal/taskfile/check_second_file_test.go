@@ -152,6 +152,11 @@ func (r taskBriefRun) check(t *testing.T, st taskBriefState, in files) {
 	if got := strings.Contains(messages(res), lacksT9); got != (r.reads && st.lacks) {
 		t.Errorf("problems %q: has %q is %t", messages(res), lacksT9, got)
 	}
+	// A task-brief.md that is a link or a folder is not read: it counts as none.
+	const noBrief = "has a brief from the templates and no " + fileTaskBrief
+	if got := strings.Contains(messages(res), noBrief); got != (r.reads && !st.found) {
+		t.Errorf("problems %q: has %q is %t", messages(res), noBrief, got)
+	}
 }
 
 // TestCheckTaskBriefStates checks C47 (T-66): a brief that serves T9, against

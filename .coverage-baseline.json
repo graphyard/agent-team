@@ -1,7 +1,7 @@
 {
   "floor": 80,
   "tolerance": 0.1,
-  "total": 96.8,
+  "total": 96.9,
   "packages": {
     "cmd/agent-team": 96.3,
     "internal/claude": 96.5,
@@ -15,6 +15,6 @@
     "internal/schema": 85.4,
     "internal/session": 95.6,
     "internal/sources": 96.5,
-    "internal/taskfile": 99
+    "internal/taskfile": 99.4
   }
 }
