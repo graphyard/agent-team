@@ -16,7 +16,9 @@
 > effective configuration (section 9.4), the check of the team and the core
 > protocols `brief-report`, `review-round` and `red-run-exception`
 > ([ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md)).
-> Not yet: the time measurements of section 11. The test times the session
+> Not yet: [the guard and the member boundary](#the-guard-and-the-member-boundary)
+> of section 9.1 ([ADR 0044](90-decisions/0044-guard-hook-and-member-boundary.md)),
+> and the time measurements of section 11. The test times the session
 > writing with the libraries already open. No test times a cold fetch of a
 > library or a source.
 
@@ -216,7 +218,8 @@ The work root of a team (`{{team.work_dir}}`) is not in the project. It is
 in the user data folder, so no repo needs to ignore it.
 
 The build does not create or write `state/`. A core tool writes there when
-it runs (section 7.7).
+it runs (section 7.7), and a generated hook writes its refusal log there
+([the guard and the member boundary](#the-guard-and-the-member-boundary)).
 
 `lock`, `update` and `build` write `.agent-team/.gitignore`, so that git
 ignores `sessions/` and `state/`
@@ -1496,6 +1499,7 @@ Rules:
       claude/mcp.json
       claude/system-prompt.md
       claude/hooks/send-message.py          # only for a member with recipients
+      claude/hooks/guard.py                 # the guard, for each member
 ```
 
 The members of a machine share one copy of each plugin folder. `<name>` is
@@ -1531,6 +1535,7 @@ no format change. In the first version it is always `local`.
 | broker and capability MCP servers | `claude/mcp.json`, with `--mcp-config` and `--strict-mcp-config` |
 | `add_dirs` | `permissions.additionalDirectories` in `settings.json`, in the order of the persona; no key when the list is empty ([ADR 0016](90-decisions/0016-extra-folders-in-settings.md)) |
 | `budget_usd` | `--max-budget-usd` |
+| `guard.git`, and each member | `claude/hooks/guard.py`, its `PreToolUse` hook in `settings.json` and the deny rules of [the guard and the member boundary](#the-guard-and-the-member-boundary) |
 | isolation | `--setting-sources project,local`, `--settings claude/settings.json` with `autoMemoryEnabled: false`, the built-in plugins of Claude Code, but the two guards of organizations, set in `enabledPlugins`, and one option of one of them in `pluginConfigs` |
 | instance name | `--name <team>-<member>-<run>`, the session name of the member ([Messages between members](35-member-messages.md#5-names)) |
 | team `messages` ([Messages between members](35-member-messages.md#7-generated-output)) | for each member with recipients: `claude/hooks/send-message.py`, `crossSessionInbound: "accept"` and a `SendMessage` hook in `settings.json`, and a deny list without `SendMessage` and with `ListAgents` and the `Edit` rules of the session folder and the settings files; for each member without recipients: `SendMessage` and `ListAgents` in the deny list. The rules are in the linked section |
@@ -1638,6 +1643,208 @@ amended by [ADR 0002](90-decisions/0002-core-tools.md) for the MCP servers of
 capabilities and by [ADR 0038](90-decisions/0038-built-in-plugins.md) and
 [ADR 0041](90-decisions/0041-built-in-plugins-that-stay-on.md) for the
 built-in plugins.
+
+#### The guard and the member boundary
+
+Each member of each team gets a `PreToolUse` hook, the guard, and three
+denied tools ([ADR 0044](90-decisions/0044-guard-hook-and-member-boundary.md)).
+The guard refuses the slips that the runs of the team showed: a git command
+in a wrong folder, a destructive command on a built path, a file written with
+a heredoc or `sed -i`, and an edit of a file that holds a limit. It is a guard
+and not a boundary (K10): a member that wants to get around it can.
+
+The build writes the guard as `claude/hooks/guard.py` of the member, and a
+`hooks.PreToolUse` entry in `settings.json` with the matcher
+`Bash|Monitor|Edit|Write|NotebookEdit`. `Bash` and `Monitor` run a shell
+command. The three file tools are there for the protected files only. The
+hook gets the calls of these tools, with the command as the model wrote it
+and the file path as an absolute path ([facts K15](10-research/20-orchestrator-facts.md#3-claude-code)). A
+subagent of the member gets the hook too
+([member messages](35-member-messages.md#4-facts-from-claude-code)).
+
+The guard denies a call, or prints nothing. It never returns `allow`, because
+a hook that returns `allow` lets the call skip the review of the `auto` mode.
+The reason of a refusal starts with the name of its rule, for example
+`heredoc: ...`, and says what to do instead.
+
+| Rule | It refuses |
+|---|---|
+| `parse` | a hook input that is not JSON, or has no command, and a command that the guard cannot read, for example one with an open quote or substitution |
+| `heredoc` | `<<` and `<<-` outside quotes, also inside `$(...)`. A commit message goes into a file that `Write` makes, then `git commit -F <file>` |
+| `shell` | `sh`, `bash`, `zsh`, `dash` or `ksh` with `-c`, or with no script file (it reads its standard input); `eval`; a program name that a variable, a substitution or a glob builds |
+| `cd` | `cd`, `pushd` or `popd` outside a subshell and a substitution, unless it is the only command of the call; a git command in a subshell or a substitution that holds a `cd` |
+| `git-form` | for a member with a git class: a git command that is not the plain form (below) |
+| `git-folder` | for a member with a git class: git in a folder that the member may not use (below) |
+| `destructive` | a command of operating rule 1 on a built path (below) |
+| `sed` | `sed` with `-i` or `--in-place` |
+| `no-input` | `cat` with no file, no `<` and no pipe into it: it waits for input that never comes |
+| `protected` | an edit of a protected file (below) by a file tool, a redirection or `tee` |
+
+**Git class.** The persona key `guard.git` gives a member its class. The core
+personas `developer`, `reviewer` and `adversarial-reviewer` set `worktree`,
+and `lead` sets `coordinator`. A persona without the key, such as `claude`,
+has no class: it works in the project, and the guard applies neither git rule
+to it. A project persona sets the key for its own role, such as a process
+steward that works in a worktree. The other rules hold for each member.
+
+The plain form of a git command is `git [--no-pager] <subcommand> ...`, where
+`git` (or a path to it) is the first word of its command, with no variable
+before it, no wrapper (`command`, `env`, `timeout`, `xargs` and the like) and
+no other option before the subcommand. So `-C`, `-c`, `--git-dir` and
+`--work-tree` are refused. One exception: a `coordinator` can use
+`git -C '<folder>'` with a literal absolute path that is not in the home
+repository, for another repository.
+
+**Folders.** The guard reads the folder of the shell from `cwd` of the hook
+input, which is the folder before the call
+([facts K12](10-research/20-orchestrator-facts.md#3-claude-code)). The guard
+resolves symlinks in each folder that it compares. A folder of the shell that
+is renamed reaches the hook with its new path
+([facts K17](10-research/20-orchestrator-facts.md#3-claude-code)). The guard checks the folders in this order:
+
+| The folder of the shell is | `worktree` | `coordinator` |
+|---|---|---|
+| a worktree of the work root, `<task>/worktrees/<repo>` or below | git runs | git runs |
+| the probe folder `<task>/probes-<member>` of the member | git runs | git runs |
+| another folder of the work root | refused | refused |
+| the main checkout or below | refused | git runs |
+| a temporary folder: `/tmp`, `/private/tmp` or the folder of `TMPDIR` | git runs | git runs |
+| another folder, a folder that does not exist, or no folder | refused | refused |
+
+`git rev-parse --show-toplevel`, with no other argument, runs in each folder:
+it is the check after a `cd`
+([git workflow](30-team-workflow.md)).
+
+**A `cd` in a batch.** A `cd` in a parallel batch does not move the other
+calls of that batch. They run in the folder that their hook gets, and the
+`cd` takes effect after the batch ([facts K13](10-research/20-orchestrator-facts.md#3-claude-code)). So the guard
+judges each call by the folder where it runs. It does not know that two calls
+are in one batch: the transcript holds no call of the batch when the hook
+runs, and the guard keeps no record of a `cd`. So a member can believe that a
+later call of the batch runs in the new folder. A `worktree` member in the
+main checkout is refused there. A `coordinator` is not, because it may use
+that folder, and neither is a member that goes from a worktree to a temporary
+folder. The prompt rule stays the guard for this case (lesson `I-15`).
+
+**How the guard reads a command.** It splits the command as bash does: words
+with `'...'`, `"..."`, `$'...'` and a backslash; a line continuation; a comment
+from a `#` at the start of a word; the operators `;`, `&`, `&&`, `||`, `|`,
+`|&` and a newline; subshells `( )` and groups `{ }`; redirections; the
+substitutions `$( )`, backquotes, `<( )` and `>( )`; arithmetic `$(( ))` and
+`(( ))`; and `[[ ]]` and `case` patterns as words. In each command it skips
+assignments and shell keywords and finds the program. It reads each
+substitution as a command too, also inside double quotes. It checks a
+destructive command and `sed` behind a wrapper and behind `-exec` of `find`.
+A command that it cannot read this way is refused.
+
+**Destructive commands on a built path.** A path is literal when each of its
+characters is plain or quoted text: no `$`, no backquote, no unquoted `*`,
+`?`, `[` or brace expansion, and no unquoted leading `~`. It must also be
+absolute. Each other path is built. A literal path is broad when it is `/`,
+the home folder, a temporary folder, the project root, the work root, or a
+folder above one of them.
+
+| Command | It is refused |
+|---|---|
+| `rm` with `-r`, `-R` or `--recursive` | always |
+| `find` with `-delete`, or `-exec`, `-execdir` or `-ok` with a command of this table or `rm` | unless each start folder is given, literal and not broad, and with no `-L`, `-H` or `-follow` |
+| `chmod`, `chown` or `chgrp` with `-R` | unless each target is literal and not broad |
+| `git clean` with `-f` | unless it names paths, each literal and not broad |
+| `rsync` with `--delete*` | unless the destination is literal and not broad |
+| `dd` with `of=` | unless the value of `of=` is literal and not broad |
+| `shred` | unless each file is literal and not broad |
+| `docker system prune` | always |
+| one of these behind `xargs` | always: the arguments are built when it runs |
+
+`find '<literal folder>' -mindepth 1 -depth -delete` of the cleanup and
+`rm -f '<file>'` run. `rm -f` with no `-r` is not checked, also on a built
+path.
+
+**Protected files.** The guard refuses a `Write`, `Edit` or `NotebookEdit`,
+and a redirection or `tee`, on:
+
+- the session folder;
+- `.claude/settings.json` and `.claude/settings.local.json` of the project
+  root and of each worktree of the work root;
+- the refusal logs;
+- the folder that `CLAUDE_CONFIG_DIR` names, and each file below it.
+
+The guard reads `CLAUDE_CONFIG_DIR` from its own environment at each call, so
+the build output does not depend on the environment of the user (section 2).
+An empty or unset value adds nothing: the deny rules of the core persona
+`claude` name the default folder `~/.claude`. A relative value is resolved
+against the start folder of the member. The guard compares resolved paths as
+text, so a link does not get around it, and a glob character has no effect. A
+persona `env` that sets the variable changes what the member gets, and so what
+the guard protects.
+
+**Fail closed.** The command of the hook is:
+
+```text
+command -p python3 -I '<guard.py>' || { <log one line>; echo '<member>: the guard could not run' >&2; exit 2; }
+```
+
+Claude Code blocks a call when a hook exits 2. So a missing script, a crash,
+and a missing `python3` block the call. `command -p` looks `python3` up in the
+default `PATH` of the system, so another `python3` that is first on the `PATH`
+of the member does not run. On macOS, `/usr/bin/python3` needs the Command Line
+Tools (from memory, probe PB10). A hook that runs past its timeout does not
+block the call ([facts K14](10-research/20-orchestrator-facts.md#3-claude-code)), so the guard stops itself after
+10 seconds with exit status 2, and the settings give the hook a timeout of 30
+seconds. It uses no `timeout` command, which macOS does not have without GNU
+coreutils (from memory). The script uses only the standard library and runs on
+Python 3.9. The `SendMessage` hook has the same command form and the same log.
+
+**Refusal log.** Each refusal of the guard and of the `SendMessage` hook adds
+one line of JSON to `.agent-team/state/<team>/refusals-<member>.log`, one
+file for each member. The fields are `time` (UTC), `member` (the session name,
+which names the run), `tool`, `rule`, `reason` and `input`: the first 100
+characters of the command, of the file path or of the recipient, with the
+value of each `NAME=value` assignment masked. The guard writes the line with
+one append and creates the file with mode 0600. When it cannot write the log,
+it still refuses the call and says so in the reason. `.gitignore` of the
+project leaves out `state/`. The lead reads the logs for the run report and
+the process steward for an improve step. A run counts the lines of its
+members by rule, for example
+`grep -c '"rule": "git-folder"' .agent-team/state/<team>/refusals-*.log`. A
+deny rule of Claude Code refuses a call before the hook, so such a refusal is
+not in the log.
+
+**Denied tools.** The build adds `mcp__claude-in-chrome`, `SavePlugin` and
+`Artifact` to the deny list of each member, as it adds `ListAgents`. No
+persona can remove them. The build also passes `--no-chrome` if a probe shows
+that the deny rule leaves the instructions or the skill of the server in the
+prompt (probe PB9).
+
+**What the guard does not see.**
+
+- A script that the member runs, also one that it wrote in this task:
+  `sh <file>`, `source <file>` and `./<file>`. A member writes a script and
+  runs it as a documented step, so these stay open.
+- A program that an interpreter runs, such as `python3 -c`, `perl -e` or
+  `awk`, a target of `make` and a script of `npm`, and what a program runs by
+  itself, such as a git hook or `core.fsmonitor`.
+- An alias or a function that the shell of the member gets from the profile of
+  the user.
+- An MCP tool, and `PowerShell`.
+- A rewrite of the command by another `PreToolUse` hook: the guard gets the
+  call as the model wrote it, and the rewritten command runs
+  ([facts K16](10-research/20-orchestrator-facts.md#3-claude-code)).
+  No plugin of the core capabilities has such a hook today. A settings file of
+  the project can add one.
+- `disableAllHooks` set before the launch, and managed settings, which can
+  turn off each hook ([facts K9](10-research/20-orchestrator-facts.md#3-claude-code)).
+- A persona `env` that sets `TMPDIR` or `HOME` changes the folders that the
+  guard trusts and protects
+  ([backlog](80-development/40-backlog.md)).
+- On a file system that ignores case, a path with another case can name a
+  protected file or folder ([backlog](80-development/40-backlog.md)).
+- What a probe command that runs `claude` for a member does, when one exists
+  ([backlog](80-development/40-backlog.md)).
+
+A call adds about 50 ms: the median of 100 runs of the `SendMessage` hook in
+the form of the settings command was 48 ms on Linux. The guard reads a command
+too, so its time is higher by the parse of the command.
 
 ### 9.2 `launch`
 

@@ -483,9 +483,9 @@ tasks.
   before it acts on it.
 - The orchestrator does not run `hc`. It uses `agent-team status`, `read`,
   `watch`, `restart` and `stop`. Deny rules for `hc` and `agent-team hc`
-  guard the plain form of each command; a path or a wrapper form can pass
-  them (K3, P7), so the prompt rule "never type into a member" (R21) stays
-  next to them.
+  see a path form and `command`, but a script, a shell that reads a heredoc
+  and `sh -c` pass them (K3, K11), so the prompt rule "never type into a
+  member" (R21) stays next to them.
 
 ### 5.6 Task files
 
@@ -584,13 +584,13 @@ the allow form with native rules. So each such guard keeps its prompt rule.
 
 | ID | Mistake | Evidence | Mechanism | Step |
 |---|---|---|---|---|
-| M1 | A `cd` in the same batch as its check; a shell reset after a `cd` outside the working folders. | Three members in run additive-list-merge (analysis item 4); the lead three times in run developer-report-name; K7 | For the members that write or review: they start in the task worktree (`restart --cwd`), if P8 shows no trust prompt; a reset then lands in the right folder. Else the git folder hook of `I-20`, with allow forms (R17), after P13. For the coordinators: `land` pushes by absolute path, and the orchestrator commits with `git -C <worktree>` in the run-end worktree (section 5.4, step 2), so it needs no `cd`. The `cd` rules of the core git workflow hold until then. | S2b; S2a2; S2g for the hook |
-| M2 | Cleanup with relative paths; a `rmdir` of the shell folder; probe files lost in the archive. | Run 2026-12-12 D12, D26; run additive-list-merge, top | `task archive` copies the whole folder and compares it; `task clean` deletes by absolute path. Members that do not write code get guards for the plain form of `rm -rf`, `find` with `-delete` and `git clean`, with the prompt rule kept. | S2a2; S2g |
+| M1 | A `cd` in the same batch as its check; a shell reset after a `cd` outside the working folders. | Three members in run additive-list-merge (analysis item 4); the lead three times in run developer-report-name; K7 | For the members that write or review: they start in the task worktree (`restart --cwd`), if P8 shows no trust prompt; a reset then lands in the right folder. The [guard](20-config-generator.md#the-guard-and-the-member-boundary) refuses git in a folder that the member may not use, with one allowed git form (R17). For the coordinators: `land` pushes by absolute path, and the orchestrator commits with `git -C <worktree>` in the run-end worktree (section 5.4, step 2), so it needs no `cd`. The `cd` rules of the core git workflow hold until then. | S2b; S2a2; S2g for the hook |
+| M2 | Cleanup with relative paths; a `rmdir` of the shell folder; probe files lost in the archive. | Run 2026-12-12 D12, D26; run additive-list-merge, top | `task archive` copies the whole folder and compares it; `task clean` deletes by absolute path. The [guard](20-config-generator.md#the-guard-and-the-member-boundary) refuses the destructive commands of rule 1 on a built path for each member, with the prompt rule kept. | S2a2; S2g |
 | M2b | A probe emptied `node_modules` of a task worktree through a link from its copy. | Run commit-check-script P-12; lesson `I-49` | No mechanism: `npm ci` is not a destructive command. The rule stays text (`I-89`, with `I-49` merged into it). | — |
 | M3 | No stop on a wrong check output: light checks passed a failing `make test`; an improve commit reached the dogfood origin with a failing test (`d905664`). | Run developer-report-name, lead notes; `improve-candidates.md` item 6 of the dogfood environment | Each check is a script that exits non-zero: the copy of `scripts/check-commit.sh` of the remote main, the pre-push hook that `land` runs, and the tested note that the dogfood origin requires. The orchestrator runs the improve check, not the author. | S2a2; S2e |
 | M4 | A fix removes an owner decision. | Run developer-report-name V5-1; lesson `I-62` | `task check`: the byte check of R6 and the list of removed lines that hold a decision, which the review gate must account for. | S2c2 for the removed lines; S2c3 for R6 |
 | M5 | Two rules conflict; a trial rule against an owner decision; a retired rule still in a prompt. | Lessons `I-63`, `I-67`; run additive-list-merge, `log.md:155-156` (lead rule 8 against R34); `lead-trial.yaml` rules 8 and 13 still name the `-process` task | A test: each lesson that a file of `.agent-team/` outside `feedback/` names is in `trial`, `adopted` or `core candidate` ([process feedback](80-development/50-process-feedback.md#8-the-lesson-files)). The one-home test of the tool lists ([ADR 0017](90-decisions/0017-additive-tool-lists.md), `00a74bc`). The first improve batch removes the `-process` text. A conflict between two prompt rules has no test; the owner batch shows each changed rule with the whole member prompt from `agent-team explain`. | before S2 |
-| M6 | A heredoc in `Bash`; `go clean -cache -modcache` ran from one. | Run commit-check-script; lessons `I-77`, `I-82` | A guard for the plain form of `go clean`, with two probes (lesson `I-82`). The heredoc case stays open until P7; K3 says a deny rule cannot match a redirection. | first improve batch; S2g |
+| M6 | A heredoc in `Bash`; `go clean -cache -modcache` ran from one. | Run commit-check-script; lessons `I-77`, `I-82` | A guard for the plain form of `go clean`, with two probes (lesson `I-82`). The [guard](20-config-generator.md#the-guard-and-the-member-boundary) refuses each heredoc; a deny rule cannot match a redirection (K3) and does not see a heredoc to a shell (K11). | first improve batch; S2g |
 | M7 | A member asks the user directly; dialogs in member panes. | Run 2026-12-12 D6, D23; backlog row on `AskUserQuestion` | `AskUserQuestion` denied for each member except the orchestrator. | S2c2 |
 | M8 | A fresh verdict by `/clear`, or a stop for the owner. | Run 2026-12-12 D15; run commit-check-script P-8; run additive-list-merge, analysis item 2 | `restart`. | S2b |
 | M9 | A missed relay; a member that stops with no message. | Run additive-list-merge, owner stops (c) and (e) | `watch` for each member that ends a turn, and the notes of herdr to the orchestrator. | S2b; S2c2 |
@@ -997,9 +997,11 @@ decision of 2026-12-15, question 7). The worktree start moved to S2b.
 
 - Goal: a guard that fails says so, and the plain forms of the destructive
   mistakes cannot run.
-- Ships: the wrapper of R15, the refusal log of R16 in `state/`, the guards
-  of M2 and M6 with their prompt rules, and the git folder hook of `I-20`
-  only if the worktree start was not built.
+- Ships: the [guard and the member boundary](20-config-generator.md#the-guard-and-the-member-boundary)
+  ([ADR 0044](90-decisions/0044-guard-hook-and-member-boundary.md)): the
+  wrapper of R15, the refusal log of R16 in `state/`, the guards of M2 and M6
+  with their prompt rules, and the git folder hook of `I-20`. The owner
+  brought this step forward on 2026-12-20 and added the member boundary.
 - Checks: the checks of R15 and R16; a live test for each deny rule, with
   one form that must be refused and one that must run (lesson
   `I-91`).
@@ -1049,8 +1051,7 @@ of the [research note](10-research/20-orchestrator-facts.md).
 | 0025 | The orchestrator member: the user channel, `AskUserQuestion` for it alone, the members as its children, the writers of `status.md` and `log.md`, `task check`. | S2c2 | amends ADR 0010 |
 | 0026 | The commit of the hand-off by the orchestrator, and the project commit in `manifest.json`. | S2d | — |
 | 0027 | Members without the team core; the refusals of `start`. | S2f | — |
-| 0028 | Generated hooks fail closed and log their refusals. | S2g | — |
-| 0029 | Guards for the plain form. | S2g | — |
+| 0044 | A guard hook and a member boundary: hooks that fail closed, the refusal log, the guards. | S2g | amends [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md) |
 | 0030 | Spaces in the herdr app. | S2h | — |
 
 S2c3 changes prompt text within R1, R2 and R6 to R8, and needs no ADR. The
@@ -1082,8 +1083,8 @@ plan, the slice plan of each step names its rows, and these moves apply:
 | "Keep the send-message hook on under managed settings" | S2 | S2f |
 | "A stricter `auto` mode boundary" | S2 | a documented limit (owner decision of 2026-12-15) |
 | "Generated hooks fail closed" | S2 follow-up | S2g |
-| "Add a guard for the folder of each git command" | Team workflow follow-up | S2b for the members that start in the worktree; S2g for the hook, if no worktree start |
-| "Add a guard against the destructive commands" | Team workflow follow-up | S2g, as guards for the plain form |
+| "Add a guard for the folder of each git command" | Team workflow follow-up | S2g for the hook; S2b for the members that start in the worktree |
+| "Add a guard against the destructive commands" | Team workflow follow-up | S2g |
 | "The orchestrator reads back the summary tab" | S2 | S2c2; it closes, because no one relays a dialog |
 | "Lighter paths for small changes" | Team workflow follow-up | S2c3 (R2) |
 | "Reserve more env names in the persona `env`" | an owner decision | S2f, for `HC_*` |
