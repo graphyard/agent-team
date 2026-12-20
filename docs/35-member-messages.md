@@ -1,6 +1,9 @@
 # Messages between members
 
-> **Status:** Implemented (S3).
+> **Status:** Partly implemented (S3).
+> Not yet: the changes of the [guard design](20-config-generator.md#the-guard-and-the-member-boundary)
+> to the hook command: the default `python3`, the time limit and the refusal
+> log.
 
 This page describes how the members of a team hand work to each other by
 message, and how a hook limits who can send a message to whom.
@@ -339,6 +342,9 @@ For each member with recipients, the build writes:
   `|| exit 2`, a missing `python3` (exit 127) or a crash of the interpreter
   (exit 1) lets the call through. With it, each failure of `python3` blocks
   the call.
+- The [guard](20-config-generator.md#the-guard-and-the-member-boundary)
+  gives this hook the same command form as its own: `command -p python3`, a
+  time limit, and one line in the refusal log of the member for each `deny`.
 - A build filter on the deny list, after the persona and capability lists
   are joined: it removes `SendMessage`, and adds `ListAgents` if it is not
   there (owner decision of 2026-12-13). The settings and
@@ -374,8 +380,10 @@ For each member with recipients, the build writes:
   parentheses and braces are allowed: the `Edit` rules hold with them
   (section 4).
 
-A member without recipients gets no hook and no inbound setting, and the
-build adds `SendMessage` and `ListAgents` to its deny list. This holds for
+A member without recipients gets no `SendMessage` hook and no inbound
+setting, and the build adds `SendMessage` and `ListAgents` to its deny list.
+It gets the [guard](20-config-generator.md#the-guard-and-the-member-boundary), which protects the settings
+files and the session folder of each member. This holds for
 each member of a team without `messages` and for a hub without other
 members. A plain persona deny list replaces the list of a lower layer, so a
 persona or a project patch that names neither tool, such as
@@ -437,10 +445,13 @@ Limits of the hook:
   can change the settings file and not match the rule ([backlog](80-development/40-backlog.md)).
 - The hook command runs the first `python3` on the `PATH` of the member.
   Another `python3` earlier on that `PATH` runs instead of the system one
-  ([backlog](80-development/40-backlog.md)).
-- If the hook does not end before the hook timeout of Claude Code, Claude
-  Code can treat the timeout as an error that does not block, and the call
-  goes through ([backlog](80-development/40-backlog.md)).
+  ([backlog](80-development/40-backlog.md)). The
+  [guard design](20-config-generator.md#the-guard-and-the-member-boundary)
+  closes this limit.
+- If the hook does not end before the hook timeout of Claude Code, the call
+  goes through ([facts K14](10-research/20-orchestrator-facts.md#3-claude-code),
+  [backlog](80-development/40-backlog.md)). The guard design
+  closes this limit too.
 - Managed settings can drop the hook: `allowManagedHooksOnly` runs only the
   hooks of the managed settings, and a managed `disableAllHooks` turns off
   each hook. The hook comes from the `--settings` file of the launch, so
