@@ -48,8 +48,8 @@ The IDs are those of the
   run, and the lead approves it.
 - **Q3.** A golden file that is written again after the code is not the failing
   test.
-- **Q4.** A typo, a rewording with the same meaning and a comment need a reason
-  line and no red run.
+- **Q4.** A change of text that changes no behavior (a typo, a rewording with
+  the same meaning, a comment) needs a reason line and no red run.
 - **Q5.** The lead approves a change that no test can run after the work and
   before the review, or earlier.
 - **Q6.** The approval is a protocol between members, `red-run-exception`.
@@ -78,12 +78,15 @@ The design follows these points:
   Each prompt says how to go on without the skill. A fragment says that a skill
   changes no rule of the prompt or of the repository.
 - The red run rule gives each part of a change one case, the first that fits:
-  docs only; a typo, a rewording with the same meaning or a comment; a file
-  that a tool makes; tests only; a new version that fixes a fault that a check
-  shows; a change that no test can run; a refactoring; and each other change,
-  where the test comes first. Each case says what the report holds.
-  [Section 6 of the team workflow](../30-team-workflow.md#6-fragments) has the
-  words of the rule.
+  docs only; a typo, a rewording with the same meaning or a comment that
+  changes no behavior; a file that a tool makes from another part of the
+  change; tests only; a new version that fixes a fault that a check shows; a
+  change that no test can run; a refactoring, with the removal of unused code
+  and a plain version update; and each other change, where the test comes
+  first. Each case says what the report holds. The words of the rule have one
+  home, `library/fragments/red-run.md`.
+- A new version to fix a fault that no check shows changes behavior, so it is
+  no plain version update.
 - The approval of a change that no test can run is one contract, the protocol
   `red-run-exception`. The member names the change in its report. The lead
   approves it when it reads the report, also when no member reviews the work.
@@ -91,8 +94,10 @@ The design follows these points:
   reviewer does not need `log.md`.
 
 Open: a project can turn on the superpowers plugin of a marketplace, with its
-session start hook, in its own `.claude/settings.json`. Whether agent-team must
-turn that plugin off waits for a probe of Claude Code (`N2` of the plan).
+session start hook, in its own `.claude/settings.json`. A probe shows that a
+member with the copy of agent-team does not get that plugin. It does not show
+what a member with no copy gets. Whether agent-team must turn that plugin off
+stays open (`N2` of the plan).
 
 ## Rejected alternatives
 
