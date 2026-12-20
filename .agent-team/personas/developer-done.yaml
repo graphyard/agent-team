@@ -35,6 +35,8 @@ prompt: |
 
   {{include "fragments/control-runs.md"}}
 
+  {{include "fragments/personal-settings.md"}}
+
   {{include "fragments/process-notes.md"}}
 
   Your output file for process notes is `report-{{persona.name}}.md`. Note the

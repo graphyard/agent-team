@@ -319,6 +319,8 @@ prompt: |
 
   {{include "fragments/control-runs.md"}}
 
+  {{include "fragments/personal-settings.md"}}
+
   {{include "fragments/process-notes.md"}}
 
   Your output file for process notes is `log.md` of the task. Note owner
