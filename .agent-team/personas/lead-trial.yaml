@@ -180,7 +180,8 @@ prompt: |
      a. The diff touches only the paths that the brief names.
      b. Each change matches an item that the user approved, or is a record of
         the steward that section 9 of
-        `docs/80-development/50-process-feedback.md` lists.
+        `docs/80-development/50-process-feedback.md` lists, or is the text of
+        the hand-off that you gave (rule 14).
      c. Each code name and path in the changed text exists.
      d. The commit check of section 9 of
         `docs/80-development/10-static-analysis.md` passes on the checked
