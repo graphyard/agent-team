@@ -135,7 +135,7 @@ func TestArgsMinimalPersona(t *testing.T) {
 	}
 	const wantSettings = "{\n" + isolationSettings +
 		"  \"permissions\": {\n    \"allow\": [],\n    \"defaultMode\": \"manual\",\n" +
-		"    \"deny\": [\n      \"ListAgents\",\n      \"SendMessage\"\n    ]\n  }\n}\n"
+		"    \"deny\": [\n      \"ListAgents\",\n      \"SendMessage\"\n    ]\n  },\n" + pluginOptions + "}\n"
 	if string(out.Settings) != wantSettings {
 		t.Errorf("settings = %q", out.Settings)
 	}
@@ -221,6 +221,17 @@ const isolationSettings = `  "autoMemoryEnabled": false,
   },
 `
 
+// pluginOptions is the last key of each settings.json: the option of a
+// built-in plugin.
+const pluginOptions = `  "pluginConfigs": {
+    "cc-plugin-agents-md@builtin": {
+      "options": {
+        "instructionFiles": "claude-md-or-agents-md"
+      }
+    }
+  }
+`
+
 func TestSettingsJSON(t *testing.T) {
 	t.Parallel()
 	out, err := claude.Map(full(), claude.Paths{SessionDir: sessionDir, MemberDir: dir})
@@ -242,8 +253,8 @@ func TestSettingsJSON(t *testing.T) {
       "SendMessage",
       "WebFetch"
     ]
-  }
-}
+  },
+` + pluginOptions + `}
 `
 	if string(out.Settings) != want {
 		t.Errorf("settings = %q", out.Settings)

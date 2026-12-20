@@ -32,5 +32,12 @@
       "ListAgents",
       "SendMessage"
     ]
+  },
+  "pluginConfigs": {
+    "cc-plugin-agents-md@builtin": {
+      "options": {
+        "instructionFiles": "claude-md-or-agents-md"
+      }
+    }
   }
 }
