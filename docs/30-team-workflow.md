@@ -796,18 +796,12 @@ passing checks before each commit, so a member does not have to commit a
 failing test. The quoted run of the report is the usual evidence.
 
 The approval of the exception "no test can run" is one contract between the
-lead, the member that changes files and the member that reviews. The member
-names the change in the field `OPEN` of its report. When the lead reads the
-report, it approves or refuses the change, before it gives the work to another
-member or reports the result to the user. It refuses a change for which a test
-can fail on the old code, also a test that is hard to write. It writes each
-approval in `log.md`. When a member reviews the work, the lead names each
-approval in the brief of the review or the verdict, under `REQUIREMENT
-SOURCES`, so that a reviewer does not need `log.md`. The lead can also approve
-before the work, under `LEAD RULINGS` of the brief. A change that needs the
-approval and that the brief of the reviewer does not list has none. The one
-home of this text is a protocol between members, `red-run-exception`, that
-`lead`, `developer` and the reviewers include.
+lead, the member that changes files and the member that reviews. Its one home
+is the protocol
+[`red-run-exception`](../library/protocols/red-run-exception.md). The lead
+approves when it reads the report, also when no member reviews the work, so the
+approval does not wait for a reviewer. It names each approval in the brief of
+the review, so that a reviewer does not need `log.md`.
 
 The fragment `fragments/skills.md` says that a skill changes no rule of the
 prompt or of the repository. `lead` and `developer` include it, because they

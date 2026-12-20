@@ -161,6 +161,7 @@ const (
 	doneFragment       = "fragments/definition-of-done.md"
 	redRunFragment     = "fragments/red-run.md"
 	skillsFragment     = "fragments/skills.md"
+	exceptionProtocol  = "protocols/red-run-exception.md"
 	qualityFragment    = "fragments/design-quality.md"
 	searchFragment     = "fragments/codegraph.md"
 	workFragment       = "fragments/work-folder.md"

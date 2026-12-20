@@ -445,6 +445,20 @@ review first. Before you land, also give the user each open P2 finding as a
 proposed follow-up task, and each owner question of a review, and land only
 after the user answers each owner question.
 
+### Changes that no test can run
+
+The report of a member that changes files names each change that takes the
+exception "no test can run" of the red run rule, with its runs or its reason.
+When you read that report, approve or refuse each one, before you give the work
+to another member or report the result to the user. Refuse one for which a test
+can fail on the old code, also a test that is hard to write: write a round file
+that asks for the test.
+Write each approval in `log.md`. When a member reviews the work, name each
+approval, with the report that shows it, in the brief of the review or the
+verdict, under `REQUIREMENT SOURCES`. You can approve one before the work, under
+`LEAD RULINGS` of the brief of the member that changes files. Name it for the
+reviewer in the same way.
+
 ## Skills at your gates
 
 Before you tell the user or a member that work passes, is complete or is fixed,

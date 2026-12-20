@@ -32,6 +32,9 @@ func TestCoreProtocols(t *testing.T) {
 			roles:  map[string][]string{mLead: nil, mReview: needsLead},
 			limits: map[string]int{"plan_rounds": 3, "code_rounds": 3},
 		},
+		exceptionProtocol: {
+			roles: map[string][]string{mLead: nil, mDev: needsLead, mReview: needsLead},
+		},
 	}
 	files, err := fs.Glob(corelib.FS, "protocols/*")
 	if err != nil {
@@ -40,7 +43,7 @@ func TestCoreProtocols(t *testing.T) {
 	if names := slices.Sorted(maps.Keys(want)); !slices.Equal(files, names) {
 		t.Fatalf("the core protocols = %v, want %v", files, names)
 	}
-	compared := testutil.CountCases(t, 2)
+	compared := testutil.CountCases(t, 3)
 	for file, protocol := range want {
 		t.Run(file, func(t *testing.T) {
 			t.Parallel()
@@ -159,10 +162,10 @@ func TestCoreTeamNeeds(t *testing.T) {
 		},
 		{
 			name: "only-a-reviewer", session: noLead + "  developer: null\n",
-			want: resolve.ErrRoleNeed, text: needs(reviewer, "review-round"),
+			want: resolve.ErrRoleNeed, text: needs(reviewer, "red-run-exception"),
 		},
 	}
-	compared := testutil.CountCases(t, 8)
+	compared := testutil.CountCases(t, 9)
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -184,5 +187,21 @@ func TestCoreTeamNeeds(t *testing.T) {
 			soloPersona: "extends: core:personas/claude\n", teamTFile: soloTeamBody,
 		})
 		build(t, f, teamT, "")
+	})
+	// A member with the developer section of the exception only, so that no
+	// other protocol asks for the lead.
+	t.Run("only-the-exception-of-a-developer", func(t *testing.T) {
+		t.Parallel()
+		defer compared()
+		f := newFixture(t, map[string]string{
+			soloPersona: "extends: core:personas/claude\nprompt: " +
+				includeText("core:"+exceptionProtocol+"#developer") + "\n",
+			teamTFile: soloTeamBody,
+		})
+		_, err := f.env.Team(teamT, "", vars())
+		want := roleNeed("solo", "red-run-exception", developer, mLead)
+		if !errors.Is(err, resolve.ErrRoleNeed) || err.Error() != want {
+			t.Errorf("error %v, want %q", err, want)
+		}
 	})
 }

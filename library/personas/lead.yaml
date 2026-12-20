@@ -70,6 +70,8 @@ prompt: |
 
   {{include "protocols/review-round.md#lead"}}
 
+  {{include "protocols/red-run-exception.md#lead"}}
+
   ## Skills at your gates
 
   Before you tell the user or a member that work passes, is complete or is fixed,

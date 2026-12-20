@@ -576,7 +576,7 @@ func TestMemberRoles(t *testing.T) {
 	// The developer also takes two roles of the core protocol: developer in its
 	// persona, and member in the work folder text of the base persona.
 	const member1 = "brief-report#member"
-	both := []string{"brief-report#developer", member1, roleXDev, roleXLead}
+	both := []string{"brief-report#developer", member1, "red-run-exception#developer", roleXDev, roleXLead}
 	cases := []struct {
 		name, session string
 		want          []string
@@ -605,7 +605,7 @@ func TestMemberRoles(t *testing.T) {
 				t.Fatalf("roles %q, want %q", dev.ProtocolRoles, tc.want)
 			}
 			other := member(t, tm, mReview).ProtocolRoles
-			if !slices.Equal(other, []string{member1, "review-round#reviewer"}) {
+			if !slices.Equal(other, []string{member1, "red-run-exception#reviewer", "review-round#reviewer"}) {
 				t.Fatalf("roles of the reviewer %q", other)
 			}
 			// A dropped include still lists its file.
