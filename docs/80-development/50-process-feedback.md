@@ -1,15 +1,12 @@
 # Process feedback
 
-> **Status:** Partly implemented.
-> Built: the loop of this page, including section 4.1, the split of the trial
+> **Status:** Implemented.
+> Built: everything on this page, including section 4.1, the split of the trial
 > definition of done between the core and the project layer
 > ([ADR 0037](../90-decisions/0037-task-file-templates.md)), item 10 of
 > section 8.2, with the core protocols of
 > [ADR 0039](../90-decisions/0039-protocols-between-members.md), and the rules
-> of [ADR 0042](../90-decisions/0042-short-improve-steps.md) in the
-> personas of the lead and of the steward.
-> Not yet: the status `planned` and the `notes` part of `Tally` (section 8) in
-> the lesson files.
+> of [ADR 0042](../90-decisions/0042-short-improve-steps.md).
 
 This page describes how the team that develops agent-team captures feedback
 about its own way of working, and how that feedback becomes improvements:
@@ -262,8 +259,9 @@ One improve step is open at a time, so no two branches change one `Tally` line.
    covers a note with the tag `new`, the steward asks the lead for a correction
    of the tag while the member still knows the case, and writes the answer in
    its report. Then it checks in the archive whether each task used each lesson
-   in `trial`, also with no note. It writes the check in its report: each lesson
-   in `trial`, used or not used, with a quote from the archive or the reason.
+   in `trial`, also with no note. It writes the check in its report: each trial
+   that a task used, with a quote from the archive, and one line for each task
+   with the IDs of the trials that the task did not use.
 3. It counts the measures of section 7.1 for each task. For each lesson in
    `trial` with at least two counted runs, it writes a recommendation in the
    `Measure` line of the lesson: backport, adopt for the project only, continue
@@ -522,10 +520,12 @@ regular `.md` files.
 | `backported` | In the core library. The project copy is removed, except a project part that `Home` names (section 8.2). |
 | `retired` | It did not help, was replaced, was merged or expired. The project copy is removed. |
 
-**Planned lessons.** The task that closes the row of a `planned` lesson sets
-the new status: `trial`, `adopted`, `backported` or `retired`. The steward
-makes this change, on the branch of that task. A row that closes with no
-change of the process gives `retired`.
+**Planned lessons.** When the row or the task of a `planned` lesson closes, the
+next improve step sets the new status: `trial`, `adopted`, `backported` or
+`retired`. A row that closes with no change of the process gives `retired`. Only
+a task that puts the rule into a prompt changes the status on its own branch,
+because a test refuses a prompt that names a `planned` lesson. The steward makes
+this change there too.
 
 **New notes.** A note of a mistake that no lesson covers gets no file of its own
 at first (owner decision, 2026-12-20). It stays in a list in the report of the
@@ -602,7 +602,8 @@ process steward changes a file that exists, because two branches that change
 one `Tally` line conflict.
 
 **Prompts.** A persona or fragment of the project names the lesson of its rule
-as "Trial `I-<n>`" or with the new ID form. A test
+as "Trial `I-<n>`", or as "Lesson `I-<n>`" when the lesson is `adopted`, or with
+the new ID form in the same way. A test
 (`internal/resolve/lessonrefs_test.go`) fails when such a file names a lesson
 that has no file, or whose status is not `trial`, `adopted` or
 `core candidate`, so a retired or a `planned` rule cannot stay in a prompt. A

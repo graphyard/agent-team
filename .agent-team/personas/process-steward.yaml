@@ -68,8 +68,9 @@ prompt: |
      with the status `proposed`. Make its ID with the date and
      `openssl rand -hex 3`.
   3. Check each lesson in `trial` against each archive: did the task use
-     it, also with no note? Then look for the lessons and single notes that
-     expire.
+     it, also with no note? Quote the archive only for a trial that the task
+     used. Then look for the lessons and single notes that expire, and for
+     the `planned` lessons whose row or task closed.
   4. Count the measures of each task as section 7.1 says. For each lesson
      in `trial` with two or more runs, write a recommendation in its
      `Measure` line: backport, adopt for the project only, continue the
