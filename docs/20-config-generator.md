@@ -14,7 +14,8 @@
 > the limits with the variable `limit.<name>` (section 8), the check of the
 > file names, the roles of members with their sources, `protocol_roles` in the
 > effective configuration (section 9.4), the check of the team and the core
-> protocols `brief-report` and `review-round`.
+> protocols `brief-report`, `review-round` and `red-run-exception`
+> ([ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md)).
 > Not yet: the time measurements of section 11. The test times the session
 > writing with the libraries already open. No test times a cold fetch of a
 > library or a source.
@@ -723,6 +724,8 @@ prepares them.
   the member env, and checks that they refuse and that the repository's
   settings file does not change. It checks the modes of the scripts, that
   no slash command runs `te toolprune apply`, and `codegraph --version`.
+  It also checks the content of the `superpowers` copy
+  ([tool sources, section 12](25-tool-sources.md#12-testing)).
 - `.gitattributes` sets `-text` on `library/patches/**`, so that git
   converts no line ending in a patch file.
 - `.gitignore` lists `__pycache__/`, `*.pyc` and `.DS_Store`, and a test
