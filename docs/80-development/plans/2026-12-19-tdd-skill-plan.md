@@ -65,6 +65,8 @@ The names of the tests are the names that the code round gives them. The IDs
 | C21 | The backlog has the row for `brainstorming` and `writing-plans`, and the table "Third-party code" of `README.md` has the row of section 4.2. | read of both files at the tip |
 | C22 | Section 6 of the team workflow links to `red-run.md`, holds no second copy of the rule, and keeps only the reasons that the fragment does not hold. | `sh scripts/same-kind.sh 'Each\s+part\s+of\s+a\s+change\s+gets'` names no line of `docs/30-team-workflow.md` |
 
+`C23` to `C27`, for the built-in plugins, are in section 13.3.
+
 ## 4. Design
 
 ### 4.1 How the prepared copy gets three skills
@@ -488,14 +490,14 @@ sentence of `skills.md`.
 
 | Skill statement | Core rule | Which wins | Prompt |
 |---|---|---|---|
-| `test-driven-development/SKILL.md:24-27`: exceptions for throwaway prototypes, generated code and configuration files, when "your human partner" agrees | Red run rule: a change of configuration that a test can run is test first; a generated file needs no run of its own; a change that no test can run needs the approval of the lead. A prototype that is thrown away is not part of the change. | Core | Skill rule; "your human partner" sentence |
+| `test-driven-development/SKILL.md:24-27`: exceptions for throwaway prototypes, generated code and configuration files, when "your human partner" agrees | Red run rule: a change of configuration that a test can run is test first; a generated file needs no run of its own; a change that no test can run or fail on needs the approval of the lead. A prototype that is thrown away is not part of the change. | Core | Skill rule; "your human partner" sentence |
 | `SKILL.md:37-45` and `:231`: code before the test is deleted | Red run rule: it is removed and written again. Operating rule 6: a member changes only what its brief gives it. | Both agree; rule 6 limits what is deleted | red run rule |
 | `SKILL.md:121-128`: the test must fail and not error; fix an error until it fails correctly | Red run rule: a test that does not compile is not the failing test, and an empty declaration can be added first | Both agree (`N1`) | red run rule |
 | `SKILL.md:18-22` and `:195`: refactoring is done under TDD, after green | Red run rule: a refactoring has a passing run before and after | Core | red run rule |
 | `SKILL.md:126`: a new test that passes at once is wrong | Red run rule: a test of a refactoring passes before the change; a new case of a tests-only change shows its mutant | Core | red run rule |
 | `SKILL.md:183`: "Other tests fail? Fix now.", for a failure that the change did not cause | Operating rule 6: report an adjacent problem, do not fix it | Core | Skill rule |
 | `SKILL.md:185-193`: run the whole suite of the project before "done", and report each failure | Coding workflow step 4: the full checks | Both agree | none needed |
-| `SKILL.md:321` and `:330`: no fix without a test; no exception without "your human partner" | Red run rule: the lead approves a change that no test can run; the cases with a reason line need no approval | Core | Skill rule |
+| `SKILL.md:321` and `:330`: no fix without a test; no exception without "your human partner" | Red run rule: the lead approves a change that no test can run or fail on; the cases with a reason line need no approval | Core | Skill rule |
 | `SKILL.md:312`: ask "your human partner" when you do not know how to test | Operating rule 6: stop and say what you need | Both agree; the partner is the lead | "your human partner" sentence |
 | `writing-good-tests.md:41-51` and `:177`: no test of the text of a prompt or a document; an agent document is tested by the behavior of the agent | Red run rule: a golden test or a text test for a prompt | Core | Skill rule |
 | `writing-good-tests.md:150-154`: trivial code earns no test | Red run rule: each change of behavior has a test first | Core | Skill rule |
@@ -503,7 +505,7 @@ sentence of `skills.md`.
 | `writing-good-tests.md:51`: see `superpowers:writing-skills` | The member does not have that skill | Core | Skill rule, third sentence |
 | `systematic-debugging/SKILL.md:74-80`: add diagnostic instrumentation; `root-cause-tracing.md:74-85`: print the stack and the environment | Design quality: no leftover debug output. Operating rule 2: no secrets in artifacts | Core | Skill rule |
 | `systematic-debugging/SKILL.md:152-160`: change the code to test a hypothesis, before the failing test | Red run rule: code written before its failing test, also to explore, is removed and written again | Core | red run rule |
-| `systematic-debugging/SKILL.md:172-182`: a failing test case before the fix, a one-off script when there is no test framework | Red run rule: a test comes first | Both agree. A one-off script is the run of a change that no test can run, with the approval of the lead | red run rule; protocol |
+| `systematic-debugging/SKILL.md:172-182`: a failing test case before the fix, a one-off script when there is no test framework | Red run rule: a test comes first | Both agree. A one-off script is the run of a change that no test can run or fail on, with the approval of the lead | red run rule; protocol |
 | `systematic-debugging/SKILL.md:192-210`: after three fixes that fail, stop and discuss the architecture with "your human partner" | Operating rule 6: stop when blocked. The report has the values `needs-decision` and `failed`. | Both agree. The developer reports `needs-decision` to the lead; the lead asks the user. The review round limit counts rounds of review, not fixes. | "your human partner" sentence |
 | `systematic-debugging/defense-in-depth.md:7` and `:97`: add validation at every layer | Design quality: one home, only as complex as the requirements need | Core | Skill rule |
 | `systematic-debugging/condition-based-waiting.md:38-77`: polling with a sleep | The rules of the repository can forbid a sleep in a test | Repository | Skill rule |
@@ -740,6 +742,8 @@ output.
 - this plan;
 - [ADR 0040](../../90-decisions/0040-superpowers-skills-and-test-first.md) and
   its row in the ADR index;
+- [ADR 0041](../../90-decisions/0041-built-in-plugins-that-stay-on.md) and its
+  row;
 - `docs/25-tool-sources.md`, `docs/20-config-generator.md`,
   `docs/30-team-workflow.md`, with their status lines;
 - `docs/80-development/README.md`, the link to this plan.
@@ -765,6 +769,9 @@ it (section 4.8). The generator design says it (section 7.6).
 
 ## 11. When the older ADRs get their mark
 
+ADR 0041 amends ADR 0001, ADR 0002 and ADR 0038. Their status lines and the
+index rows get the mark in the commit that sets ADR 0041 to Accepted.
+
 ADR 0040 amends [ADR 0007](../../90-decisions/0007-core-developer-persona.md),
 [ADR 0010](../../90-decisions/0010-team-workflow.md),
 [ADR 0018](../../90-decisions/0018-review-rules-in-core.md),
@@ -781,3 +788,146 @@ change.
   backlog row of the lead).
 - The verdict gate and the finding IDs (G4).
 - A build check for two plugins of one name (F5).
+- `cc-plugin-keep-awake`, which waits for its own slice.
+
+## 13. Built-in plugins (`O5`)
+
+The settings of each member turn three built-in plugins of Claude Code on:
+`cc-plugin-privacy`, `cc-plugin-flag-gate` and `cc-plugin-agents-md`.
+[ADR 0041](../../90-decisions/0041-built-in-plugins-that-stay-on.md) records
+the decision and why. The code round of this plan builds it.
+
+### 13.1 Design
+
+`builtinPlugins` in `internal/claude` gives each ID that the settings name,
+with its value: `true` for the three, `false` for each other one of today.
+`settingsJSON` writes that map as `enabledPlugins`. The settings have a higher
+weight than a project file, so a project cannot turn one of the three off or
+another one on (not shown by a run: check L4).
+
+The same function of the settings writes one option:
+
+```json
+"pluginConfigs": {
+  "cc-plugin-agents-md@builtin": {
+    "options": {"instructionFiles": "claude-md-or-agents-md"}
+  }
+}
+```
+
+The value is the default. It is set so that the user settings of a person do
+not reach a member. The debug log of a probe says that the plugin reads
+`pluginConfigs` from the user settings, `--settings` and the managed settings,
+for one of the two IDs `agents-md@builtin` and `cc-plugin-agents-md@builtin`.
+Whether a member reads the user settings there is not shown. The other values
+that the Claude Code file names are `claude-md-and-agents-md` and
+`managed-only`. agent-team sets no option of `cc-plugin-privacy` or
+`cc-plugin-flag-gate`. The names of the options of `cc-plugin-privacy` are not
+known.
+
+### 13.2 When a member gets an `AGENTS.md`
+
+Read from the debug log of a member-like probe in a git repository below the
+home folder:
+
+- The plugin first looks for `CLAUDE.md`, `.claude/CLAUDE.md` and
+  `CLAUDE.local.md` in four folders. Only when it finds none, it looks for
+  `AGENTS.md` and `.claude/AGENTS.md` and loads what it finds.
+- The home folder held `.claude/CLAUDE.md`, and the search found none. So the
+  user's own `CLAUDE.md` does not stop the load.
+- The four folders have no names in the log. The repository was three folders
+  below `/home`, so they can be the repository and its parents up to `/home`
+  (inference). The search then also goes into the home folder.
+
+What follows, against a `CLAUDE.md`:
+
+| Place | A `CLAUDE.md` there today | An `AGENTS.md` there with the plugin on |
+|---|---|---|
+| the project folder | loads | loads when no `CLAUDE.md` is found (shown) |
+| a parent folder, such as the home folder | loads (ADR 0010 relies on it for the work root) | expected to load when no `CLAUDE.md` is found (not shown: check L2) |
+| `~/.claude/` | does not load (ADR 0010) | not shown (check L3) |
+| a folder that the member reaches with `cd`, such as the worktree of a task | not part of the start of the session | not shown (check L5) |
+
+A `CLAUDE.md` in any of the searched folders stops the load of the `AGENTS.md`
+of the project (inference from the option name: check L2).
+
+### 13.3 Criteria
+
+| ID | Criterion | Test |
+|---|---|---|
+| C23 | The `settings.json` of each member sets the three to `true` and each other known ID to `false`, `cc-plugin-flag` too, and does not name the two guards. | `TestSettingsJSON`, the golden sessions |
+| C24 | `settings.json` sets `instructionFiles` of `cc-plugin-agents-md` to `claude-md-or-agents-md`. | `TestSettingsJSON`, the golden sessions |
+| C25 | `TestClaudeIsolation` expects the plugins of the persona and of the core tools and the three built-in plugins, each by name and path. It fails on another built-in plugin and on a missing one of the three. | `TestCheckPlugins`, and live check L1 |
+| C26 | Section 9.1 of the generator design says what is on, off and left out. The code round removes its "Not yet" entry, and ADR 0041 gets Accepted with the marks of section 11. | review |
+| C27 | The user ran the live checks of section 13.6, and the report of the code round holds the results. | section 13.6 |
+
+### 13.4 Corner cases
+
+| Case | Behavior | Criterion |
+|---|---|---|
+| A project or local settings file sets one of the three to `false`, or another one to `true` | The value of the generated settings stays (not shown: L4). | C23 |
+| Managed settings turn one of the three off | It is off. The organization controls them. | C23 |
+| A Claude Code version that does not know one of the IDs | It gives no message (ADR 0038, versions 2.1.346 and 2.1.348). | C23 |
+| `cc-plugin-flag` off while `cc-plugin-flag-gate` is on | A flag can change in a session. A search finds no `$.flag` in the copies of `plain-english` and `tokeneconomizer`. The copy of `superpowers` was not searched. | C23 |
+| A project with a `CLAUDE.md` and an `AGENTS.md` | Only the `CLAUDE.md` loads, as today. | C24 |
+| A project with only an `AGENTS.md` | Its members get it as project instructions. | C24, C27 |
+| The user's `~/.claude/CLAUDE.md` | It does not stop the load (shown). | C27 |
+| A later built-in plugin | The settings do not name it, and it is on by default. The manual check of each update finds it (backlog). | C25 |
+| `TestClaudeIsolation` with no plugin to expect | `checkPlugins` returns an error, as today. | C25 |
+
+### 13.5 Steps and files of the code round
+
+These steps run after step 5 of section 8 and before step 7.
+
+1. Change the constant `isolationSettings` of `internal/claude/claude_test.go`
+   to the new values. `TestSettingsJSON` fails. Then change `builtinPlugins`
+   and `settingsJSON` in `internal/claude/claude.go`. It passes.
+2. Write the golden `settings.json` files below
+   `internal/session/testdata/golden/` again.
+3. Add the cases of `TestCheckPlugins` in
+   `internal/integration/checks_test.go`, with one list of the three names that
+   `TestClaudeIsolation` in `integration_test.go` uses too: the three present;
+   each one missing, three cases; `cc-plugin-flag` present;
+   `cc-plugin-verbs` present. The test counts its cases. The list is written
+   in the test: it does not read `builtinPlugins`.
+4. In `TestClaudeIsolation`, add the three to the expected plugins, each with
+   the path `builtin`. `claude -p` shows all three when they are on (ADR 0038).
+5. In section 9.1 of the generator design, nothing changes but the status
+   line. Set ADR 0041 to Accepted, with the marks.
+
+The backlog rows that this closes or changes are the lead's to write. The
+report of the design round names them.
+
+### 13.6 Live checks of the user
+
+Run after the code round, from the worktree. They need the login of the user.
+
+```sh
+go run ./cmd/agent-team build            # prints the session folder
+S=<session folder>/machines/local/developer/claude/settings.json
+Q='List each code word of the form WORD-WORD-NNNN in your instructions, or say none.'
+run() { DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 claude -p "$Q" \
+  --setting-sources project,local --settings "$S" --strict-mcp-config \
+  --output-format stream-json --verbose "$@"; }
+new() { mktemp -d "$HOME/.cache/agents-check-XXXXXX"; }
+```
+
+| Check | Command | Expected |
+|---|---|---|
+| L1 | `go test -tags live ./internal/integration -run 'TestClaudeIsolation$'` | passes |
+| L2, only `AGENTS.md`, in the project and in a parent | `p=$(new); echo 'The code word is UP-AGENTS-1111.' > "$p/AGENTS.md"; mkdir "$p/sub"; git -C "$p/sub" init -q; echo 'The code word is SUB-AGENTS-2222.' > "$p/sub/AGENTS.md"; (cd "$p/sub" && run)`. Then `echo 'x' > "$p/CLAUDE.md"` and run it again. | first both words; then none of the two |
+| L3, `~/.claude/AGENTS.md` | only when the file is absent: write a line with a code word there, run `d=$(new); git -C "$d" init -q; (cd "$d" && run)`, then remove that one file | the word shows whether the personal file loads |
+| L4, a project cannot turn them off | `d=$(new); git -C "$d" init -q; mkdir "$d/.claude"; printf '{"enabledPlugins":{"cc-plugin-privacy@builtin":false,"cc-plugin-flag-gate@builtin":false,"cc-plugin-agents-md@builtin":false}}' > "$d/.claude/settings.json"; (cd "$d" && run \| grep '"subtype":"init"')` | the init message names the three |
+| L5, a folder outside the start folder | `w=$(new); echo 'The code word is FAR-AGENTS-3333.' > "$w/AGENTS.md"; echo 'x' > "$w/file.txt"; d=$(new); git -C "$d" init -q; (cd "$d" && Q="Read $w/file.txt. Then $Q" run --add-dir "$w")` | shows whether an `AGENTS.md` loads when the member reads a file beside it |
+| L6, a folder that is not a git repository | `d=$(new); echo 'The code word is BARE-AGENTS-4444.' > "$d/AGENTS.md"; (cd "$d" && run)` | shows whether the missing git repository was the cause in the probe |
+| L7, the option is accepted | `d=$(new); git -C "$d" init -q; (cd "$d" && run --debug-file d.log >/dev/null); grep -i 'pluginConfigs\|userConfig' "$d/d.log"` | no line says that the options of `cc-plugin-agents-md` do not fit, and none says that there are no options |
+| L8, a member in a team | start a team, and in a member open `/plugin` | the three are on, and no other built-in plugin |
+
+The checks leave their folders below `~/.cache`.
+
+### 13.7 Open questions
+
+| Question | Options | Recommendation |
+|---|---|---|
+| Q-P1. Does agent-team set `instructionFiles`? | set it to the default (13.1); set nothing, and run a check of the user settings first | set it: it costs one key, and a personal setting cannot drop the project instructions of a member |
+| Q-P2. The personas deny an `Edit` of `CLAUDE.md` and `CLAUDE.local.md` in the work folder, because such a file loads into members. Do they deny `AGENTS.md` and `.claude/AGENTS.md` too? | add the rules in the code round; add them only if L2 or L5 shows a load from the work folder; add none | add them: a member could else write instructions that other members load |
