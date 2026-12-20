@@ -10,8 +10,8 @@ The decisions made before the first ADR are in the decision table of the [config
 
 | ADR | Title | Link | Status |
 |---|---|---|---|
-| 0001 | Claude isolation for team members | [ADR 0001](0001-claude-isolation-for-team-members.md) | Accepted; amended by [ADR 0002](0002-core-tools.md), [ADR 0010](0010-team-workflow.md), [ADR 0014](0014-member-messages.md), [ADR 0016](0016-extra-folders-in-settings.md), [ADR 0038](0038-built-in-plugins.md) |
-| 0002 | Core tools | [ADR 0002](0002-core-tools.md) | Accepted; amended by [ADR 0003](0003-tool-sources.md), [ADR 0008](0008-provider-neutral-base-persona.md), [ADR 0010](0010-team-workflow.md), [ADR 0011](0011-generated-gitignore.md), [ADR 0014](0014-member-messages.md), [ADR 0016](0016-extra-folders-in-settings.md) |
+| 0001 | Claude isolation for team members | [ADR 0001](0001-claude-isolation-for-team-members.md) | Accepted; amended by [ADR 0002](0002-core-tools.md), [ADR 0010](0010-team-workflow.md), [ADR 0014](0014-member-messages.md), [ADR 0016](0016-extra-folders-in-settings.md), [ADR 0038](0038-built-in-plugins.md), [ADR 0041](0041-built-in-plugins-that-stay-on.md) |
+| 0002 | Core tools | [ADR 0002](0002-core-tools.md) | Accepted; amended by [ADR 0003](0003-tool-sources.md), [ADR 0008](0008-provider-neutral-base-persona.md), [ADR 0010](0010-team-workflow.md), [ADR 0011](0011-generated-gitignore.md), [ADR 0014](0014-member-messages.md), [ADR 0016](0016-extra-folders-in-settings.md), [ADR 0041](0041-built-in-plugins-that-stay-on.md) |
 | 0003 | Tool sources | [ADR 0003](0003-tool-sources.md) | Accepted; amended by [ADR 0006](0006-tool-source-follow-ups.md), [ADR 0032](0032-codegraph-commands-of-members.md) |
 | 0004 | Inline prompts | [ADR 0004](0004-inline-prompts.md) | Accepted; amended by [ADR 0005](0005-inline-prompt-follow-ups.md), [ADR 0014](0014-member-messages.md), [ADR 0039](0039-protocols-between-members.md) |
 | 0005 | Inline prompt follow-ups | [ADR 0005](0005-inline-prompt-follow-ups.md) | Accepted; amended by [ADR 0039](0039-protocols-between-members.md) |
@@ -33,10 +33,10 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0032 | The codegraph of the commands of members | [ADR 0032](0032-codegraph-commands-of-members.md) | Accepted |
 | 0033 | Operating and git rules in the core | [ADR 0033](0033-operating-and-git-rules-in-core.md) | Accepted |
 | 0034 | The Claude Code rules in the core persona claude | [ADR 0034](0034-claude-code-rules-in-the-claude-persona.md) | Accepted; amended by [ADR 0035](0035-auto-mode-and-named-deny-rules.md) |
-| 0035 | The auto mode and named deny rules in the core | [ADR 0035](0035-auto-mode-and-named-deny-rules.md) | Accepted |
+| 0035 | The auto mode and named deny rules in the core | [ADR 0035](0035-auto-mode-and-named-deny-rules.md) | Accepted; amended by [ADR 0041](0041-built-in-plugins-that-stay-on.md) |
 | 0036 | Round files and the start of a task in the core | [ADR 0036](0036-round-files-and-start-of-a-task.md) | Accepted; amended by [ADR 0037](0037-task-file-templates.md), [ADR 0039](0039-protocols-between-members.md) |
 | 0037 | Task file templates and the task check command | [ADR 0037](0037-task-file-templates.md) | Accepted; amended by [ADR 0039](0039-protocols-between-members.md), [ADR 0040](0040-superpowers-skills-and-test-first.md) |
-| 0038 | The built-in plugins that the settings turn off | [ADR 0038](0038-built-in-plugins.md) | Accepted |
+| 0038 | The built-in plugins that the settings turn off | [ADR 0038](0038-built-in-plugins.md) | Accepted; amended by [ADR 0041](0041-built-in-plugins-that-stay-on.md) |
 | 0039 | Protocols between members | [ADR 0039](0039-protocols-between-members.md) | Accepted; amended by [ADR 0040](0040-superpowers-skills-and-test-first.md) |
 | 0040 | Superpowers skills in the core, and the test comes first | [ADR 0040](0040-superpowers-skills-and-test-first.md) | Accepted |
-| 0041 | Three built-in plugins are on for each member | [ADR 0041](0041-built-in-plugins-that-stay-on.md) | Proposed |
+| 0041 | Three built-in plugins are on for each member | [ADR 0041](0041-built-in-plugins-that-stay-on.md) | Accepted |
