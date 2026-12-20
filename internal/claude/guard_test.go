@@ -45,6 +45,7 @@ const (
 	ruleProtected   = "protected"
 	ruleDestructive = "destructive"
 	ruleCd          = "cd"
+	ruleGitFolder   = "git-folder"
 	ruleTaskRead    = "task-read"
 
 	keyGuard    = "guard"
@@ -157,6 +158,7 @@ func (f *guardFixture) folder(name string) string {
 		"main": f.root, "wt": f.worktree, "task": f.task, "probes": f.probes, "scratch": f.scratch,
 		"other": f.other, "outside": "/usr", "gone": filepath.Join(f.task, "worktrees", "removed"),
 		"session": f.session, "probesub": filepath.Join(f.probes, "sub"),
+		"worktrees": filepath.Join(f.task, "worktrees"),
 	}[name]
 }
 
@@ -317,7 +319,7 @@ func runGuard(t *testing.T, g guardHook, stdin string, extraEnv ...string) strin
 }
 
 // guardCaseCount is the number of rows of testdata/guard-cases.json.
-const guardCaseCount = 555
+const guardCaseCount = 560
 
 // TestGuardCommands runs the guard over each command that a member is told to
 // run, and over each form that the guard refuses.
@@ -357,6 +359,32 @@ func checkGuardCase(t *testing.T, f *guardFixture, g guardHook, c *guardCase) {
 	stdin := hookInput(t, tool, folder, commandInput(f.expand(c.Command)))
 	if got := runGuard(t, g, stdin); got != c.Want {
 		t.Errorf("decision = %q, want %q (%s)", got, c.Want, c.Why)
+	}
+}
+
+// TestGuardTemporaryFolder checks that the folder that TMPDIR names is a
+// temporary folder: a member can use git in it, and a recursive delete of a
+// folder that holds it is refused.
+func TestGuardTemporaryFolder(t *testing.T) {
+	t.Parallel()
+	f := newGuardFixture(t)
+	g := newGuardHook(t, f, memberDev)
+	cases := []struct{ name, command, env, want string }{
+		{"git in the folder", "git status", "TMPDIR=/usr", pass},
+		{"git outside the folders", "git status", "TMPDIR=/usr/lib", ruleGitFolder},
+		{"a folder that holds it", "chmod -R u+w '{scratch}'", "TMPDIR={scratch}/t", ruleDestructive},
+		{"a folder that does not", "chmod -R u+w '{scratch}'", "TMPDIR=/usr", pass},
+	}
+	compared := testutil.CountCases(t, 4)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			stdin := hookInput(t, guardBash, "/usr", commandInput(f.expand(c.command)))
+			if got := runGuard(t, g, stdin, f.expand(c.env)); got != c.want {
+				t.Errorf("decision = %q, want %q", got, c.want)
+			}
+		})
 	}
 }
 
@@ -448,6 +476,7 @@ func TestGuardProtected(t *testing.T) {
 		{"another file of .claude", "", guardWrite, file(f.worktree + "/.claude/other.json"), pass},
 		{"settings.json outside .claude", "", guardWrite, file(f.worktree + "/sub/settings.json"), pass},
 		{"settings of a probe folder", "", guardWrite, file(f.probes + "/proj/.claude/settings.json"), pass},
+		{"settings below a worktree folder", "", guardWrite, file(f.worktree + "/sub/.claude/settings.json"), pass},
 		{"a log name in another folder", "", guardWrite, file(f.scratch + "/refusals-x.log"), pass},
 		{
 			"a quoted tilde", configEnv + "=" + os.Getenv("HOME") + "/guard-test-config",
@@ -458,7 +487,7 @@ func TestGuardProtected(t *testing.T) {
 			guardBash, commandInput("echo x > ~/guard-test-config/settings.json"), ruleProtected,
 		},
 	}
-	compared := testutil.CountCases(t, 26)
+	compared := testutil.CountCases(t, 27)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
