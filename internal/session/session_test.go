@@ -823,24 +823,35 @@ func runHookCommand(t *testing.T, env *resolve.Env, dir, sessionID string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	type hook struct {
+		Command string `json:"command"`
+	}
+	type entry struct {
+		Matcher string `json:"matcher"`
+		Hooks   []hook `json:"hooks"`
+	}
 	var s struct {
-		Hooks map[string][]map[string]json.RawMessage `json:"hooks"`
+		Hooks map[string][]entry `json:"hooks"`
 	}
 	err = json.Unmarshal(data, &s)
-	var hooks []map[string]string
-	if err == nil && len(s.Hooks["PreToolUse"]) == 1 {
-		err = json.Unmarshal(s.Hooks["PreToolUse"][0]["hooks"], &hooks)
-	}
-	if err != nil || len(hooks) != 1 {
+	if err != nil {
 		t.Fatalf("settings %s: %v", data, err)
+	}
+	command := ""
+	for _, entry := range s.Hooks["PreToolUse"] {
+		if entry.Matcher == "SendMessage" && len(entry.Hooks) == 1 {
+			command = entry.Hooks[0].Command
+		}
+	}
+	if command == "" {
+		t.Fatalf("settings %s: no SendMessage hook", data)
 	}
 	python, err := exec.LookPath("python3")
 	if err != nil {
 		t.Fatalf("the hook needs python3: %v", err)
 	}
 	for to, want := range map[string]string{m.Recipients[0]: "allow", m.SessionName: "deny"} {
-		//nolint:gosec // G204: the generated hook command of the test session
-		cmd := exec.CommandContext(t.Context(), "sh", "-c", hooks[0]["command"])
+		cmd := exec.CommandContext(t.Context(), "sh", "-c", command)
 		cmd.Env = []string{"PATH=" + filepath.Dir(python) + ":/usr/bin:/bin"}
 		cmd.Stdin = strings.NewReader(`{"tool_input": {"type": "message", "recipient_kind": "name", ` +
 			`"to": "` + to + `", "recipient": "` + to + `"}}`)

@@ -166,6 +166,7 @@ func Build(ctx context.Context, e *resolve.Env, o Options) (string, error) {
 	}
 	w := &writer{
 		tmp: tmp, final: final, id: id, root: e.Project.Root,
+		state:   filepath.Join(e.Project.Dir, project.StateDir),
 		plugins: map[string]string{}, pluginHashes: map[string]string{}, templates: templates,
 	}
 	err = w.session(ctx, e, team, built)
@@ -248,6 +249,7 @@ type writer struct {
 	final   string            // session folder after the rename
 	id      string            // session ID
 	root    string            // project root
+	state   string            // folder of the tool state of the project
 	plugins map[string]string // source folder of each plugin copy, by path relative to tmp
 
 	// pluginHashes holds the hash of the listing of each plugin copy, by
@@ -329,7 +331,10 @@ type memberOutput struct {
 func (w *writer) member(team *resolve.Team, m *resolve.Member, core string) (memberOutput, error) {
 	rel := filepath.Join("machines", team.Machine, m.Name)
 	dir := filepath.Join(w.final, rel)
-	out, err := claude.Map(m, claude.Paths{SessionDir: w.final, MemberDir: dir, Root: w.root, WorkRoot: team.WorkRoot})
+	out, err := claude.Map(m, claude.Paths{
+		SessionDir: w.final, MemberDir: dir, Root: w.root, WorkRoot: team.WorkRoot,
+		StateDir: filepath.Join(w.state, team.Name),
+	})
 	if err != nil {
 		return memberOutput{}, err
 	}
@@ -353,10 +358,11 @@ func (w *writer) member(team *resolve.Team, m *resolve.Member, core string) (mem
 		{filepath.Join(cdir, "settings.json"), out.Settings, filePerm},
 		{filepath.Join(cdir, "mcp.json"), out.MCP, filePerm},
 		{filepath.Join(cdir, "system-prompt.md"), out.SystemPrompt, filePerm},
+		// python3 -I runs each hook, so it needs no execute bit.
+		{filepath.Join(cdir, filepath.FromSlash(claude.GuardFile)), out.Guard, filePerm},
 		{filepath.Join(core, "templates", m.Name+".md"), tmpl, filePerm},
 	}
 	if out.Hook != nil {
-		// python3 -I runs the hook, so it needs no execute bit.
 		files = append(files, file{filepath.Join(cdir, filepath.FromSlash(claude.HookFile)), out.Hook, filePerm})
 	}
 	for _, f := range files {

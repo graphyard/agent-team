@@ -31,7 +31,18 @@
       {
         "hooks": [
           {
-            "command": "python3 -I '$ROOT/.agent-team/sessions/golden/machines/local/reviewer/claude/hooks/send-message.py' || exit 2",
+            "command": "command -p python3 -I '$ROOT/.agent-team/sessions/golden/machines/local/reviewer/claude/hooks/guard.py' || { command -p mkdir -p '$ROOT/.agent-team/state/default' 2\u003e/dev/null; (umask 077; printf '%s%s%s\\n' '{\"time\": \"' \"$(command -p date -u +%Y-%m-%dT%H:%M:%SZ)\" '\", \"member\": \"default-reviewer-dd56de\", \"tool\": \"\", \"rule\": \"run\", \"reason\": \"the guard could not run\", \"input\": \"\"}' \u003e\u003e'$ROOT/.agent-team/state/default/refusals-reviewer.log') 2\u003e/dev/null; echo 'default-reviewer-dd56de: the guard could not run' \u003e\u00262; exit 2; }",
+            "timeout": 30,
+            "type": "command"
+          }
+        ],
+        "matcher": "Bash|Monitor|Edit|Write|NotebookEdit"
+      },
+      {
+        "hooks": [
+          {
+            "command": "command -p python3 -I '$ROOT/.agent-team/sessions/golden/machines/local/reviewer/claude/hooks/send-message.py' || { command -p mkdir -p '$ROOT/.agent-team/state/default' 2\u003e/dev/null; (umask 077; printf '%s%s%s\\n' '{\"time\": \"' \"$(command -p date -u +%Y-%m-%dT%H:%M:%SZ)\" '\", \"member\": \"default-reviewer-dd56de\", \"tool\": \"\", \"rule\": \"run\", \"reason\": \"the send-message hook could not run\", \"input\": \"\"}' \u003e\u003e'$ROOT/.agent-team/state/default/refusals-reviewer.log') 2\u003e/dev/null; echo 'default-reviewer-dd56de: the send-message hook could not run' \u003e\u00262; exit 2; }",
+            "timeout": 30,
             "type": "command"
           }
         ],

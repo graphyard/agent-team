@@ -328,8 +328,8 @@ not bind: they name the tools that its work needs. Its deny rules bind.
   `git show`, as in each core persona
   ([ADR 0035](../90-decisions/0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules));
 - `Edit` rules for each `.git` folder, for the git config, the Claude config
-  (`~/.claude/` and `~/.claude.json`; a folder that `CLAUDE_CONFIG_DIR`
-  names is not named) and the shell start files of the user, for the
+  (`~/.claude/` and `~/.claude.json`; the guard protects a folder that
+  `CLAUDE_CONFIG_DIR` names) and the shell start files of the user, for the
   archive, for the main checkout, and for the paths of the work folder that
   the steward does not write: the nine `CLAUDE.md`, `CLAUDE.local.md` and `AGENTS.md`
   rules of the folders above a worktree, the briefs, reviews and verdicts of
