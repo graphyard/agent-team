@@ -1528,24 +1528,31 @@ plugin or a skill of the user, which no core copy hides. The test fails
 when the user has no canary.
 
 `settings.json` names each built-in plugin that Claude Code 2.1.351 is known
-to have, but two, so that a project file does not choose for them:
+to have, but two. The file is passed with `--settings`, so that a project file
+cannot choose for them (a live check must still show this):
 
-- On: `cc-plugin-privacy`, which refuses a call that sends the email address of
-  the user as the identity of a client; `cc-plugin-flag-gate`, which limits
-  feature flags to built-in and official plugins; and `cc-plugin-agents-md`,
-  which loads an `AGENTS.md` as project instructions.
-- Off: each other one. `cc-plugin-flag`, which keeps a flag the same all
-  session, is off because it guards nothing.
+- On: `cc-plugin-privacy`, `cc-plugin-flag-gate` and `cc-plugin-agents-md`.
+  The text of the Claude Code file says that the first refuses a call that
+  sends the email address of the user as the identity of a client, that the
+  second limits feature flags to built-in and official plugins, and that the
+  third loads an `AGENTS.md` as project instructions. No run shows what the
+  first two refuse or limit.
+- Off: each other one. `cc-plugin-flag`, which by that text keeps a flag the
+  same all session, is off because it guards nothing.
 
-The two that it does not name are `cc-plugin-sec-default` and
-`cc-plugin-hipaa-default`, the guards that an organization controls. It also
-sets the option `instructionFiles` of `cc-plugin-agents-md` to
-`claude-md-or-agents-md` in `pluginConfigs`, its default. So the user settings
-of a person cannot change it for a member. A project that has an `AGENTS.md`
-and no `CLAUDE.md` gives its members that file. The plugin also looks at the
-parent folders, and a `CLAUDE.md` that it finds stops the load. The
-`~/.claude/CLAUDE.md` of the user does not count
-([plan, section 13.2](80-development/plans/2026-12-19-tdd-skill-plan.md#132-when-a-member-gets-an-agentsmd)).
+The two that it does not name are the guards that an organization controls. It
+also sets the option `instructionFiles` of `cc-plugin-agents-md` to
+`claude-md-or-agents-md`, its default, in `pluginConfigs`, so that the user
+settings of a person do not change it for a member (a live check must still
+show this).
+
+A probe shows that a member in a git repository with an `AGENTS.md` and no
+`CLAUDE.md` gets that file. Live checks must still show the rest: that the
+plugin reads parent folders and that a `CLAUDE.md` there stops the load, that
+neither the configuration folder of the user nor an added folder, such as the
+work root, gives an `AGENTS.md`, and that a folder that is not a git repository
+gives one
+([plan, section 13.6](80-development/plans/2026-12-19-tdd-skill-plan.md#136-live-checks-of-the-user)).
 [ADR 0041](90-decisions/0041-built-in-plugins-that-stay-on.md) records why.
 
 The integration test, `TestClaudeIsolation`, checks only `claude -p`. An

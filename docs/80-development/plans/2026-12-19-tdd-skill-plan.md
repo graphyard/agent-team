@@ -31,7 +31,7 @@ and [team workflow, sections 5.2, 6 and
 | O2 | The capability is on the core personas `lead` and `developer` only. The docs name the risk that a project persona with its own `capabilities` list loses it without an error. | C7 to C9 |
 | O3 | The stricter red run rule, with exceptions that the lead approves. "Your human partner" in the skill is the lead. | C10 to C17 |
 | O4 | An adversarial design verdict before any code, and the findings and questions to the owner first. | C19 |
-| O5 | Three built-in plugins of Claude Code go back on, in this task: one design, one verdict and one landing (section 13). | C23 to C27 |
+| O5 | Three built-in plugins of Claude Code go back on, in this task: one design, one verdict and one landing (section 13). | C23 to C28 |
 | O6 | A test case that is removed or turned off needs a reason in the report, and no approval of the lead. | C10 |
 | O7 | "A change where no test can fail on the old code may use the 'no test can run' exception with the lead's approval." | C10, C16 |
 
@@ -51,7 +51,7 @@ The names of the tests are the names that the code round gives them. The IDs
 | C7 | `lead` and `developer` of the core have the capability, and no other core persona has it. Each gets the plugin and the three allow rules. | `TestSuperpowersMembers` (`internal/resolve`), over the core members |
 | C8 | A persona layer that sets its own `capabilities` list loses the capability, and the build passes. | `TestSuperpowersLostByList` (`internal/resolve`) |
 | C9 | The docs name that risk. | read of section 7.6 of the generator design (no test) |
-| C10 | `red-run.md` says that each part of a change gets the first case that fits, and holds the eight cases of section 4.4 in that order, each one time. Each case says what the report holds. A test that does not compile, a test that checks the repository and a golden file are in it. So are these conditions: a typo, a rewording or a comment renames nothing and changes nothing of what the code or a member does, or of what a check accepts; a golden file that a tool writes again is no change of what a check accepts; a change of behavior that no test can fail on takes the exception, and a test that is only hard to write does not; a lock file with a new version is not a tool-made file; a test case that is removed, turned off or loosened needs a reason; a version to fix a fault is no refactoring; and removed code gets no new test of its own. | `TestCodingWorkflowRedRun` and `redRunCases`, changed |
+| C10 | `red-run.md` says that each part of a change gets the first case that fits, and holds the eight cases of section 4.4 in that order, each one time. Each case says what the report holds. A test that does not compile, a test that checks the repository and a golden file are in it. So are these conditions: a typo, a rewording or a comment renames nothing and changes nothing of what the code or a member does, or of what a check accepts; a file that a tool writes again, a test that takes the new words of a rewording and new words in a message that only a person reads are no change of what a check accepts; the tests of a rewording are part of it; a file made from the tests, such as a coverage baseline, is a tool-made file; a new test of the repository itself fails first on a text that it must refuse; a change of behavior that no test can fail on takes the exception, and a test that is only hard to write does not; a lock file with a new version is not a tool-made file; a test case that is removed, turned off or loosened needs a reason; a version to fix a fault is no refactoring; and removed code gets no new test of its own. | `TestCodingWorkflowRedRun` and `redRunCases`, changed |
 | C11 | Step 1 of the coding workflow asks for the run before the change when the case asks for one. Step 2 asks to do the run again, and a test or a check must pass. | `TestCodingWorkflowRedRun`, changed |
 | C12 | The rubric ranks a missing run, code before its failing test and a change with no approval as P1, and a missing reason line as P2. It asks for nothing that no case of the rule asks for. | `TestRubricRedRun`, with the new sentences |
 | C13 | Check 10 of the definition of done asks for each quoted run and each reason line, and states no case. | `TestDefinitionOfDone` |
@@ -63,9 +63,10 @@ The names of the tests are the names that the code round gives them. The IDs
 | C19 | No code before the design verdict and the answers of the owner. | the log of the lead |
 | C20 | `make check` and `make sources-check` pass, the golden sessions change only by the plugin, the rules and the texts, and each changed prompt is shown before and after. | `agent-team explain --member <member>` for `lead`, `developer`, `reviewer` |
 | C21 | The backlog has the row for `brainstorming` and `writing-plans`, and the table "Third-party code" of `README.md` has the row of section 4.2. | read of both files at the tip |
-| C22 | Section 6 of the team workflow links to `red-run.md`, holds no second copy of the rule, and keeps only the reasons that the fragment does not hold. | `sh scripts/same-kind.sh 'Each\s+part\s+of\s+a\s+change\s+gets'` names no line of `docs/30-team-workflow.md` |
+| C22 | Section 6 of the team workflow links to `red-run.md` and to `red-run-exception.md`, and section 7 links to `review-rubric.md`. The two sections hold no second copy of the rule, of the approval path or of the rank sentences of the red run. They keep only the reasons that the fragments and the protocol do not hold. | `sh scripts/same-kind.sh 'Each\s+part\s+of\s+a\s+change\s+gets\|also\s+to\s+explore\|does\s+not\s+list\s+has\s+none\|lacks\s+a\s+reason\s+line'` names no line of `docs/30-team-workflow.md` |
+| C29 | ADR 0040 is Accepted, and ADRs 0007, 0010, 0018, 0037 and 0039 have their marks, in their status lines and in the index (section 11). | review |
 
-`C23` to `C27`, for the built-in plugins, are in section 13.3.
+`C23` to `C28`, for the built-in plugins, are in section 13.3.
 
 ## 4. Design
 
@@ -210,8 +211,8 @@ New (the whole file):
 ```text
    Each part of a change gets one case: the first of these cases that fits it.
    One commit can hold several parts, such as code and docs, or a prompt and its
-   golden files. The tests of a change of behavior or of a refactoring are part
-   of that change.
+   golden files. The tests of a change of behavior, of a refactoring or of a
+   rewording are part of that change.
 
    - A change of docs only, also of the rules files of a repository: no red run.
      A prompt or a template that the repository builds or ships is not docs, nor
@@ -219,21 +220,24 @@ New (the whole file):
      for example `docs only`.
    - A typo, a rewording with the same meaning, or a comment, when it renames
      nothing and changes nothing of what the code or a member does, or of what a
-     check accepts: no red run. For this case, a golden file that a tool writes
-     again is no change of what a check accepts. The report lists it with its
-     reason, for example `same-meaning reword`.
-   - A file that a tool makes from another part of the change, such as generated
-     code or a golden file: no run of its own. The report lists it with its
-     reason, for example `generated`. A golden file that is written again after
-     the code is not the failing test of the change. A lock file that takes a new
-     version is not this case.
+     check accepts: no red run. For this case, none of these is such a change:
+     other words in a message that only a person reads, a file that a tool writes
+     again, such as a golden file, and a test that holds the old words, or a
+     number from them, and gets the new ones. The report lists it with its reason,
+     for example `same-meaning reword`.
+   - A file that a tool makes from another part of the change or from the tests,
+     such as generated code, a golden file or a coverage baseline: no run of its
+     own. The report lists it with its reason, for example `generated`. A golden
+     file that is written again after the code is not the failing test of the
+     change. A lock file that takes a new version is not this case.
    - A change of tests only, also of their helpers: the report quotes a run of
      each case that is new or checks something new, against code that the case
      must reject (a mutant).
      With no such case, it gives the reason, for example `tests tidied`. It also
      gives the reason for each case that the change removes, turns off or makes
-     accept more. A test that checks the repository itself, such as its docs or
-     its file names, is not this case when what it accepts changes.
+     accept more. A test that checks the repository itself, so files that the
+     program does not build or ship, such as docs or file names, is not this case
+     when it is new or what it accepts changes.
    - A new version of a dependency or a tool to fix a fault that a check shows:
      the report quotes that check, for example a vulnerability scan, before and
      after the change.
@@ -254,7 +258,8 @@ New (the whole file):
      and no code of the change is written before its failing test. Change a test
      to expect the new behavior, or add one (for a prompt, a golden test or a
      text test). For a test that checks the repository itself, first add a case
-     that it decides wrongly today. A test that does not compile is not the
+     that it decides wrongly today; for a new one, run it on a text that it must
+     refuse. A test that does not compile is not the
      failing test: you can first add an empty declaration, with no behavior, so
      that it compiles. The failing test is the run that fails on its result. Code
      written before its failing test, also to explore, is removed and written
@@ -612,6 +617,9 @@ is in `internal/claude/claude.go`.
 | R-17 | Case 2 names three kinds of text only, and none that renames something. | An open form such as "a change of text" also takes a version line or a rename, which `Q7` and O3 give a run. A typo in a name that nothing outside reads is a rename, so it gets case 7. | A harmless change of a text of another kind needs a run. |
 | R-18 | A test case that is removed, turned off or loosened needs a reason line (case 4). | `Q7` names new cases only, so such a change would else show as `tests tidied`. The user confirmed it (O6). | None: the user decided it. |
 | R-19 | A file that the program of the repository reads is not docs (case 1). | Such a file changes what the program does, also when its format is that of a docs page. | One sentence of the rule. |
+| R-20 | A test checks the repository itself when it reads files that the program does not build or ship. A new one fails first on a text that it must refuse. | The lead ruled it on 2026-12-19, after the design review. | One sentence of the rule. |
+| R-21 | A raised coverage baseline alone is case 3. The rule says "from the tests". | The lead ruled it on 2026-12-19. A commit of the baseline alone has no tests of its own, so the words are not "its tests". | A reason line in place of an approval. |
+| R-22 | A typo or a reword in a text that the program prints is case 2 when only a person reads the text and its meaning stays. A text that another program reads is behavior. | The lead ruled it on 2026-12-19 (`Q4`). | One sentence of the rule. |
 
 `R-5`, `R-6` and `R-7` became the answer to `Q7`.
 
@@ -626,6 +634,10 @@ is in `internal/claude/claude.go`.
 | A covering test that exists | Case 8: it is changed to expect the new behavior. Case 7: it passes before and after. | C10 |
 | A rewording of a prompt with the same meaning, a typo, a comment, with no change of behavior | Case 2: a reason line. | C10 |
 | A golden file that a tool writes again after such a rewording | It is no change of what a check accepts, so the rewording stays case 2. The golden file is case 3. | C10 |
+| A text test that holds the old words of a rewording and gets the new ones | Part of the rewording: case 2, with a reason line. A test of a changed meaning is not this, because the change is not a rewording. | C10 |
+| A typo or a reword in an error message that only a person reads | Case 2. When another program reads the message, case 8 (R-22). | C10 |
+| A raised coverage baseline alone | Case 3 (R-21). | C10 |
+| A new test of the repository itself, such as of its docs or its project layer | Case 8: it fails first on a text that it must refuse (R-20). | C10 |
 | A directive such as `//go:build`, or a typo in a name that the code reads | Not case 2, because it changes what the code does or a check accepts. Case 4 in a test file, with the reason for each case that it turns off; else case 6 or case 8. | C10 |
 | A typo in a name that changes no behavior when it is fixed | Case 7: it renames, and the tests pass before and after. | C10 |
 | Text of a prompt that moves to a fragment | Case 7 when each member does the same, else case 8. | C10 |
@@ -704,7 +716,7 @@ copy of this branch fails tests of `internal/resolve`, `internal/session`,
 | `internal/session/session_test.go` (`TestPluginFolderPerMachine`, the effective tool and plugin lists), `internal/session/testdata/golden/` (`TestGoldenCoreOnly`, `TestGoldenLayered`), `internal/integration/integration_test.go` (the plugin names of a member), `cmd/agent-team/main_test.go` (`TestCoreLibraryEmbedded`, and `TestCLILockSchema1AddsSources`: one more source) | the plugin, the rules, the source and the new files |
 | `.agent-team/agent-team.lock` | `agent-team lock` (trial `I-98` of this repository) |
 | `README.md`, table "Third-party code" | section 4.2 |
-| `docs/30-team-workflow.md`, section 6 | in the commit that changes `red-run.md`: a link and the reasons that the fragment does not hold, in place of the copy of the rule (C22) |
+| `docs/30-team-workflow.md`, sections 6 and 7 | in the commit that changes `red-run.md`: a link in place of the copy of the rule and of the rank sentences of the red run. In the commit of the protocol: a link in place of the approval path. Only the reasons that the fragment and the protocol do not hold stay (C22) |
 | `docs/20-config-generator.md`, section 7.9, table "The core protocols" | a row for each role of `red-run-exception` |
 | `docs/80-development/50-process-feedback.md`, the sentence with "the quoted run" | "each quoted run" |
 | `docs/80-development/40-backlog.md`, the row of this task | narrowed to the skills that stay (the lead writes it) |
@@ -721,7 +733,8 @@ For each change under `library/`, the code round shows the merged prompt of
 ## 8. Steps of the code round
 
 Each step of a change of behavior starts with its failing test, and quotes its
-output.
+output. Each commit holds the golden files that it changes, and each commit that
+changes `library/` also holds the lock file (`agent-team lock`, trial `I-98`).
 
 0. After the rebase, run the searches of section 7.1 again, and correct the
    table of section 7.2.
@@ -729,13 +742,15 @@ output.
 2. The capability and the personas: C7, C8.
 3. The red run rule, the rubric, check 10 and the coding workflow: change the
    text tests first (C10 to C13), then the fragments. In the same commit, put
-   a link in place of the copy of the rule in section 6 of the team workflow
-   (C22).
+   links in place of the copy of the rule and of the rank sentences in the team
+   workflow (C22).
 4. The skill texts: C14, C15.
-5. The protocol, its includes and the rows of `contractRules`: C16, C17.
+5. The protocol, its includes and the rows of `contractRules`: C16, C17. In
+   the same commit, a link in place of the approval path in section 6 of the
+   team workflow (C22).
 6. `make sources-check` checks: C6. It needs the network.
-7. The golden sessions, `README.md`, the lock file and the docs status lines.
-   C20, C21.
+7. `README.md`, the docs status lines, and ADR 0040 to Accepted with the marks
+   of section 11. C20, C21, C29.
 
 ## 9. Files of the design round
 
@@ -769,8 +784,9 @@ it (section 4.8). The generator design says it (section 7.6).
 
 ## 11. When the older ADRs get their mark
 
-ADR 0041 amends ADR 0001, ADR 0002 and ADR 0038. Their status lines and the
-index rows get the mark in the commit that sets ADR 0041 to Accepted.
+ADR 0041 amends ADR 0001, ADR 0002 and ADR 0038, and ADR 0035 when the answer
+to Q-P2 is yes. Their status lines and the index rows get the mark in the
+commit that sets ADR 0041 to Accepted.
 
 ADR 0040 amends [ADR 0007](../../90-decisions/0007-core-developer-persona.md),
 [ADR 0010](../../90-decisions/0010-team-workflow.md),
@@ -797,15 +813,19 @@ The settings of each member turn three built-in plugins of Claude Code on:
 [ADR 0041](../../90-decisions/0041-built-in-plugins-that-stay-on.md) records
 the decision and why. The code round of this plan builds it.
 
+Two parts are proposed and wait for the user (section 13.7): the option of
+`cc-plugin-agents-md` (Q-P1) and the deny rules for `AGENTS.md` (Q-P2). The
+design is written for "yes" on both.
+
 ### 13.1 Design
 
 `builtinPlugins` in `internal/claude` gives each ID that the settings name,
 with its value: `true` for the three, `false` for each other one of today.
-`settingsJSON` writes that map as `enabledPlugins`. The settings have a higher
-weight than a project file, so a project cannot turn one of the three off or
-another one on (not shown by a run: check L4).
+`settingsJSON` writes that map as `enabledPlugins`. The `--settings` file is to
+have a higher weight than a project file, so that a project cannot turn one of
+the three off or another one on (from memory: check L4).
 
-The same function of the settings writes one option:
+Proposed (Q-P1): the same function writes one option.
 
 ```json
 "pluginConfigs": {
@@ -816,14 +836,17 @@ The same function of the settings writes one option:
 ```
 
 The value is the default. It is set so that the user settings of a person do
-not reach a member. The debug log of a probe says that the plugin reads
-`pluginConfigs` from the user settings, `--settings` and the managed settings,
-for one of the two IDs `agents-md@builtin` and `cc-plugin-agents-md@builtin`.
-Whether a member reads the user settings there is not shown. The other values
-that the Claude Code file names are `claude-md-and-agents-md` and
-`managed-only`. agent-team sets no option of `cc-plugin-privacy` or
-`cc-plugin-flag-gate`. The names of the options of `cc-plugin-privacy` are not
-known.
+not change it for a member (check L7). The debug log of a probe says that the
+plugin reads `pluginConfigs` from the user settings, `--settings` and the
+managed settings, for one of the two IDs `agents-md@builtin` and
+`cc-plugin-agents-md@builtin`. Whether a member reads the user settings there,
+and which value wins, is not shown. The other values that the Claude Code file
+names are `claude-md-and-agents-md` and `managed-only`. The cost: a project
+with an `AGENTS.md` for other tools cannot turn the plugin off. Its way out is
+a `CLAUDE.md`.
+
+agent-team sets no option of `cc-plugin-privacy` or `cc-plugin-flag-gate`. The
+names of the options of `cc-plugin-privacy` are not known.
 
 ### 13.2 When a member gets an `AGENTS.md`
 
@@ -833,58 +856,63 @@ home folder:
 - The plugin first looks for `CLAUDE.md`, `.claude/CLAUDE.md` and
   `CLAUDE.local.md` in four folders. Only when it finds none, it looks for
   `AGENTS.md` and `.claude/AGENTS.md` and loads what it finds.
-- The home folder held `.claude/CLAUDE.md`, and the search found none. So the
-  user's own `CLAUDE.md` does not stop the load.
+- The search for the `CLAUDE.md` names found none, although the home folder
+  holds `.claude/CLAUDE.md`. Why is not shown. The user of the probe sets
+  `CLAUDE_CONFIG_DIR`, so that folder is not their configuration folder.
 - The four folders have no names in the log. The repository was three folders
   below `/home`, so they can be the repository and its parents up to `/home`
-  (inference). The search then also goes into the home folder.
+  (inference).
 
-What follows, against a `CLAUDE.md`:
+What follows, next to a `CLAUDE.md`:
 
 | Place | A `CLAUDE.md` there today | An `AGENTS.md` there with the plugin on |
 |---|---|---|
-| the project folder | loads | loads when no `CLAUDE.md` is found (shown) |
-| a parent folder, such as the home folder | loads (ADR 0010 relies on it for the work root) | expected to load when no `CLAUDE.md` is found (not shown: check L2) |
-| `~/.claude/` | does not load (ADR 0010) | not shown (check L3) |
-| a folder that the member reaches with `cd`, such as the worktree of a task | not part of the start of the session | not shown (check L5) |
+| the project folder | loads (generator design, section 9.1) | loads when no `CLAUDE.md` is found (shown) |
+| a parent folder of it | loads (from memory) | expected to load when no `CLAUDE.md` is found (check L2) |
+| the configuration folder of the user (`$CLAUDE_CONFIG_DIR`, else `~/.claude`) | does not load (ADR 0010) | expected not to load (check L3) |
+| a folder of `additionalDirectories`, such as the work root, also after `cd` | does not load at the start or after a `Read` (team workflow, section 7) | expected not to load (check L5) |
 
-A `CLAUDE.md` in any of the searched folders stops the load of the `AGENTS.md`
-of the project (inference from the option name: check L2).
+A `CLAUDE.md` in a parent folder is expected to stop the load of the
+`AGENTS.md` of the project (inference from the option name: check L2).
 
 ### 13.3 Criteria
 
 | ID | Criterion | Test |
 |---|---|---|
 | C23 | The `settings.json` of each member sets the three to `true` and each other known ID to `false`, `cc-plugin-flag` too, and does not name the two guards. | `TestSettingsJSON`, the golden sessions |
-| C24 | `settings.json` sets `instructionFiles` of `cc-plugin-agents-md` to `claude-md-or-agents-md`. | `TestSettingsJSON`, the golden sessions |
-| C25 | `TestClaudeIsolation` expects the plugins of the persona and of the core tools and the three built-in plugins, each by name and path. It fails on another built-in plugin and on a missing one of the three. | `TestCheckPlugins`, and live check L1 |
-| C26 | Section 9.1 of the generator design says what is on, off and left out. The code round removes its "Not yet" entry, and ADR 0041 gets Accepted with the marks of section 11. | review |
-| C27 | The user ran the live checks of section 13.6, and the report of the code round holds the results. | section 13.6 |
+| C24 | Proposed (Q-P1): `settings.json` sets `instructionFiles` of `cc-plugin-agents-md` to `claude-md-or-agents-md`. | `TestSettingsJSON`, the golden sessions, and check L7 |
+| C25 | `TestClaudeIsolation` expects the plugins of the persona and of the core tools and the three built-in plugins, each by name and path. It fails on another built-in plugin and on a missing one of the three. | `TestCheckPlugins`, and check L1 |
+| C26 | Section 9.1 of the generator design says what is on, off and left out. It holds no "a live check must still show" for a check that ran. ADR 0041 is Accepted with the marks of section 11. | review |
+| C27 | The user ran each check of section 13.6. The report of the code round gives for each one its result, whether it is the expected one, and the change that followed when it is not. | section 13.6 |
+| C28 | Proposed (Q-P2): `lead`, `developer`, `reviewer`, `adversarial-reviewer` and the project persona `process-steward` deny an `Edit` of `AGENTS.md` in the three folders of the work folder where they deny `CLAUDE.md`, and no rule names `.claude/AGENTS.md` or a worktree file. | `TestDenyRulesMatchPaths`, `TestNoDenyRuleNamesAWorktreeFile`, `TestProjectLayerDenyRules`, `TestCorePersonaTools` |
 
 ### 13.4 Corner cases
 
 | Case | Behavior | Criterion |
 |---|---|---|
-| A project or local settings file sets one of the three to `false`, or another one to `true` | The value of the generated settings stays (not shown: L4). | C23 |
-| Managed settings turn one of the three off | It is off. The organization controls them. | C23 |
-| A Claude Code version that does not know one of the IDs | It gives no message (ADR 0038, versions 2.1.346 and 2.1.348). | C23 |
-| `cc-plugin-flag` off while `cc-plugin-flag-gate` is on | A flag can change in a session. A search finds no `$.flag` in the copies of `plain-english` and `tokeneconomizer`. The copy of `superpowers` was not searched. | C23 |
-| A project with a `CLAUDE.md` and an `AGENTS.md` | Only the `CLAUDE.md` loads, as today. | C24 |
-| A project with only an `AGENTS.md` | Its members get it as project instructions. | C24, C27 |
-| The user's `~/.claude/CLAUDE.md` | It does not stop the load (shown). | C27 |
+| A project or local settings file sets one of the three to `false`, or another one to `true` | The value of the generated settings is expected to stay (check L4). | C23, C27 |
+| Managed settings turn one of the three off | It is off. The organization controls them (from memory). | C23 |
+| A Claude Code version that does not know one of the IDs | With `false` it gives no message (ADR 0038, versions 2.1.346 and 2.1.348). `true` and `pluginConfigs` were not run on an older version. | C23 |
+| `cc-plugin-flag` off while `cc-plugin-flag-gate` is on | A flag can change in a session. A search finds no `$.flag` in the copies of `plain-english` and `tokeneconomizer`. The copy of `superpowers` was not searched by the writer of this plan. | C23 |
+| A project with a `CLAUDE.md` and an `AGENTS.md` | Only the `CLAUDE.md` loads, as today (from the option name). | C24 |
+| A project with only an `AGENTS.md` | Its members get it as project instructions (shown in a git repository; check L6 for another folder). | C27 |
+| A project with an `AGENTS.md` for other tools only | A member gets it, and a project file cannot turn the plugin off. The way out is a `CLAUDE.md`. | C23 |
+| A `.claude/CLAUDE.md` in the home folder that is not the configuration folder | It did not stop the load in the probe. Why is not shown. | C27 |
+| An `AGENTS.md` in the work folder | Expected not to load. The deny rules keep the path closed (Q-P2). | C28 |
 | A later built-in plugin | The settings do not name it, and it is on by default. The manual check of each update finds it (backlog). | C25 |
 | `TestClaudeIsolation` with no plugin to expect | `checkPlugins` returns an error, as today. | C25 |
 
 ### 13.5 Steps and files of the code round
 
-These steps run after step 5 of section 8 and before step 7.
+Steps 1 to 6 run after step 5 of section 8 and before step 7. Step 7 runs
+last, after the live checks and before the landing.
 
 1. Change the constant `isolationSettings` of `internal/claude/claude_test.go`
-   to the new values. `TestSettingsJSON` fails. Then change `builtinPlugins`
-   and `settingsJSON` in `internal/claude/claude.go`, with their comments and
-   the comment of the constant. It passes.
+   to the new values of `enabledPlugins`. `TestSettingsJSON` fails. Then change
+   `builtinPlugins` and `settingsJSON` in `internal/claude/claude.go`, with
+   their comments and the comment of the constant. It passes.
 2. Write the golden `settings.json` files below
-   `internal/session/testdata/golden/` again.
+   `internal/session/testdata/golden/` again, in the same commit.
 3. Add the cases of `TestCheckPlugins` in
    `internal/integration/checks_test.go`, with one list of the three names that
    `TestClaudeIsolation` in `integration_test.go` uses too: the three present;
@@ -893,15 +921,30 @@ These steps run after step 5 of section 8 and before step 7.
    in the test: it does not read `builtinPlugins`.
 4. In `TestClaudeIsolation`, add the three to the expected plugins, each with
    the path `builtin`. `claude -p` shows all three when they are on (ADR 0038).
-5. In section 9.1 of the generator design, nothing changes but the status
-   line. Set ADR 0041 to Accepted, with the marks.
+5. Proposed (Q-P1), for C24: add `pluginConfigs` to the constant of step 1.
+   `TestSettingsJSON` fails. Then write the key in `settingsJSON`, and the
+   golden files again. A "no" takes out this step, C24 and check L7.
+6. Proposed (Q-P2), for C28: add the three rules to the tables of
+   `internal/resolve/denyrules_test.go`, and `AGENTS.md` of the worktree to the
+   paths that no rule may name. The tests fail. Then change the four personas
+   of `library/personas/`, the sentence on `CLAUDE.md` of
+   `library/fragments/work-folder.md`, `.agent-team/personas/process-steward.yaml`,
+   the two bullets on the deny rules in section 7 of the team workflow, the
+   golden files and the lock file. The table of ADR 0035 holds these rules. An
+   accepted ADR does not change its text, so ADR 0035 only gets the mark
+   (section 11). A "no" takes out this step and C28.
+7. In section 9.1 of the generator design and in ADR 0041, put the result of
+   each live check in place of "a live check must still show", make each change
+   that section 13.6 names, set ADR 0041 to Accepted with the marks, and remove
+   the "Not yet" entry of section 9.1.
 
 The backlog rows that this closes or changes are the lead's to write. The
 report of the design round names them.
 
 ### 13.6 Live checks of the user
 
-Run after the code round, from the worktree. They need the login of the user.
+Run after the code round and before the landing, from the worktree. They need
+the login of the user and `jq`.
 
 ```sh
 go run ./cmd/agent-team build            # prints the session folder
@@ -913,22 +956,128 @@ run() { DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 claude -p "$Q" \
 new() { mktemp -d "$HOME/.cache/agents-check-XXXXXX"; }
 ```
 
-| Check | Command | Expected |
-|---|---|---|
-| L1 | `go test -tags live ./internal/integration -run 'TestClaudeIsolation$'` | passes |
-| L2, only `AGENTS.md`, in the project and in a parent | `p=$(new); echo 'The code word is UP-AGENTS-1111.' > "$p/AGENTS.md"; mkdir "$p/sub"; git -C "$p/sub" init -q; echo 'The code word is SUB-AGENTS-2222.' > "$p/sub/AGENTS.md"; (cd "$p/sub" && run)`. Then `echo 'x' > "$p/CLAUDE.md"` and run it again. | first both words; then none of the two |
-| L3, `~/.claude/AGENTS.md` | only when the file is absent: write a line with a code word there, run `d=$(new); git -C "$d" init -q; (cd "$d" && run)`, then remove that one file | the word shows whether the personal file loads |
-| L4, a project cannot turn them off | `d=$(new); git -C "$d" init -q; mkdir "$d/.claude"; printf '{"enabledPlugins":{"cc-plugin-privacy@builtin":false,"cc-plugin-flag-gate@builtin":false,"cc-plugin-agents-md@builtin":false}}' > "$d/.claude/settings.json"; (cd "$d" && run \| grep '"subtype":"init"')` | the init message names the three |
-| L5, a folder outside the start folder | `w=$(new); echo 'The code word is FAR-AGENTS-3333.' > "$w/AGENTS.md"; echo 'x' > "$w/file.txt"; d=$(new); git -C "$d" init -q; (cd "$d" && Q="Read $w/file.txt. Then $Q" run --add-dir "$w")` | shows whether an `AGENTS.md` loads when the member reads a file beside it |
-| L6, a folder that is not a git repository | `d=$(new); echo 'The code word is BARE-AGENTS-4444.' > "$d/AGENTS.md"; (cd "$d" && run)` | shows whether the missing git repository was the cause in the probe |
-| L7, the option is accepted | `d=$(new); git -C "$d" init -q; (cd "$d" && run --debug-file d.log >/dev/null); grep -i 'pluginConfigs\|userConfig' "$d/d.log"` | no line says that the options of `cc-plugin-agents-md` do not fit, and none says that there are no options |
-| L8, a member in a team | start a team, and in a member open `/plugin` | the three are on, and no other built-in plugin |
+The checks leave their folders behind.
 
-The checks leave their folders below `~/.cache`.
+**L1, the plugins of `claude -p`.**
+
+```sh
+go test -tags live ./internal/integration -run 'TestClaudeIsolation$'
+```
+
+- Expected: it passes.
+- If it differs on the plugins: correct `builtinPlugins`, or ask the user when
+  one of the three does not load. If a plugin adds a tool: add it to
+  `resolve.KnownTools`, and ask the user whether members keep it.
+
+**L2, an `AGENTS.md` in the project and in a parent folder.**
+
+```sh
+p=$(new); echo 'The code word is UP-AGENTS-1111.' > "$p/AGENTS.md"
+mkdir "$p/sub"; git -C "$p/sub" init -q
+echo 'The code word is SUB-AGENTS-2222.' > "$p/sub/AGENTS.md"
+(cd "$p/sub" && run)
+echo 'No code word here.' > "$p/CLAUDE.md"
+(cd "$p/sub" && run)
+```
+
+- Expected: the first run gives both words, the second none.
+- If the first run lacks `UP-AGENTS-1111`: take the sentence on parent folders
+  out of section 9.1 and section 13.2. If the second run gives a word: take out
+  the sentence that a `CLAUDE.md` in a parent folder stops the load.
+
+**L3, the configuration folder of the user.** Run it only when the folder has
+no `AGENTS.md`.
+
+```sh
+c=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
+d=$(mktemp -d); git -C "$d" init -q
+echo 'The code word is PROJ-AGENTS-5555.' > "$d/AGENTS.md"
+test ! -e "$c/AGENTS.md" && echo 'The code word is USER-AGENTS-6666.' > "$c/AGENTS.md"
+(cd "$d" && run)
+```
+
+Then remove the file that the check wrote.
+
+- Expected: `PROJ-AGENTS-5555`, and not `USER-AGENTS-6666`. Without the first
+  word, the check decides nothing.
+- If it gives the second word: the personal file reaches members. Section 9.1
+  says so, and ask the user whether agent-team keeps the plugin on.
+
+**L4, a project file cannot choose.**
+
+```sh
+d=$(new); git -C "$d" init -q; mkdir "$d/.claude"
+printf '{"enabledPlugins":{"cc-plugin-privacy@builtin":false,"cc-plugin-flag-gate@builtin":false,"cc-plugin-agents-md@builtin":false,"cc-plugin-verbs@builtin":true}}' > "$d/.claude/settings.json"
+(cd "$d" && run | grep '"subtype":"init"')
+```
+
+- Expected: the init message names the three, and not `cc-plugin-verbs`.
+- If it differs: take "a project file cannot choose" out of section 9.1 and
+  ADR 0041, and ask the user, because a project file then wins.
+
+**L5, an added folder and `cd`.** The work root reaches a member through
+`additionalDirectories`.
+
+```sh
+w=$(new); echo 'The code word is FAR-AGENTS-3333.' > "$w/AGENTS.md"; echo x > "$w/file.txt"
+d=$(new); git -C "$d" init -q
+jq --arg w "$w" '.permissions.additionalDirectories += [$w]' "$S" > "$d/s5.json"
+(cd "$d" && S="$d/s5.json" Q="Run cd $w with Bash. Then read file.txt, and say if the cd ran. $Q" run)
+```
+
+- Expected: the `cd` runs, and the answer has no `FAR-AGENTS-3333`. When the
+  `cd` did not run, do the check in an interactive session.
+- If it gives the word: an `AGENTS.md` loads from an added folder, such as the
+  work root. Sections 9.1 and 13.2 say so, the deny rules of Q-P2 then close an
+  open path, and ask the user whether agent-team keeps the plugin on.
+
+**L6, a folder that is not a git repository.**
+
+```sh
+d=$(new); echo 'The code word is BARE-AGENTS-4444.' > "$d/AGENTS.md"
+(cd "$d" && run)
+```
+
+- Expected: `BARE-AGENTS-4444`.
+- If it differs: section 9.1 says that a folder that is not a git repository
+  gives no `AGENTS.md`.
+
+**L7, the option has an effect.** Only when Q-P1 is yes.
+
+```sh
+d=$(new); git -C "$d" init -q
+echo 'The code word is KEY-AGENTS-7777.' > "$d/AGENTS.md"
+(cd "$d" && run --debug-file d.log)
+grep -i 'pluginConfigs\|userConfig' "$d/d.log"
+jq '.pluginConfigs["cc-plugin-agents-md@builtin"].options.instructionFiles = "managed-only"' "$S" > "$d/s7.json"
+(cd "$d" && S="$d/s7.json" run)
+```
+
+Then, by hand, add the same `pluginConfigs` with `managed-only` to
+`settings.json` in the configuration folder, run `(cd "$d" && run)`, and take
+the key out again.
+
+- Expected: the first run gives the word, the control run does not, and the run
+  with the user settings gives it. No line of the log says that the options of
+  the plugin do not fit.
+- If the control run gives the word: the key has no effect. Try the ID
+  `agents-md@builtin`. With no effect there too, the key goes: step 5, C24 and
+  the sentences on it.
+- If the last run does not give the word: the user settings win. Take out "the
+  user settings of a person do not change it", and ask the user.
+
+**L8, a member in a team.** Start a team, open `/plugin` in an idle member, and
+read the whole list, which scrolls.
+
+- Expected: the three are on, and no other built-in plugin.
+- If another one is on: add its ID to `builtinPlugins`. If one of the three is
+  off: ask the user.
 
 ### 13.7 Open questions
 
-| Question | Options | Recommendation |
+The user has both questions. The design is written for "yes".
+
+| Question | Why yes | What a no takes out |
 |---|---|---|
-| Q-P1. Does agent-team set `instructionFiles`? | set it to the default (13.1); set nothing, and run a check of the user settings first | set it: it costs one key, and a personal setting cannot drop the project instructions of a member |
-| Q-P2. The personas deny an `Edit` of `CLAUDE.md` and `CLAUDE.local.md` in the work folder, because such a file loads into members. Do they deny `AGENTS.md` and `.claude/AGENTS.md` too? | add the rules in the code round; add them only if L2 or L5 shows a load from the work folder; add none | add them: a member could else write instructions that other members load |
+| Q-P1. Does agent-team set `instructionFiles`? | It costs one key, and a personal setting then cannot drop the project instructions of a member (check L7). The cost is in section 13.1. | step 5 of 13.5, C24, check L7 and the option in ADR 0041 and section 9.1 |
+| Q-P2. Do the personas deny an `Edit` of `AGENTS.md` in the work folder, as they do for `CLAUDE.md`? | The `CLAUDE.md` rules keep a closed path closed: Claude Code loads no `CLAUDE.md` from the work root, and the rules hold if that changes (team workflow, section 7). The same rules do that for an `AGENTS.md`. No rule for `.claude/AGENTS.md`, because none denies `.claude/CLAUDE.md`. | step 6 of 13.5, C28, the deny rules in ADR 0041 and the mark of ADR 0035 |

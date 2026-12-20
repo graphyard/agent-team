@@ -85,12 +85,14 @@ The design follows these points:
   changes no rule of the prompt or of the repository.
 - The red run rule gives each part of a change one case, the first that fits:
   docs only; a typo, a rewording with the same meaning or a comment that
-  changes no behavior; a file that a tool makes from another part of the
-  change; tests only; a new version that fixes a fault that a check shows; a
-  change that no test can run or fail on; a refactoring, with the removal of
-  unused code and a plain version update; and each other change, where the test
-  comes first. Each case says what the report holds. The words of the rule have
-  one home, `library/fragments/red-run.md`.
+  changes no behavior, also in a message that only a person reads, with the
+  text tests that take the new words; a file that a tool makes from the change
+  or from the tests; tests only; a new version that fixes a fault that a check
+  shows; a change that no test can run or fail on; a refactoring, with the
+  removal of unused code and a plain version update; and each other change,
+  where the test comes first. A new test of the repository itself fails first
+  on a text that it must refuse. Each case says what the report holds. The
+  words of the rule have one home, `library/fragments/red-run.md`.
 - A new version to fix a fault that no check shows changes behavior, so it is
   no plain version update.
 - The approval of the exception "no test can run" is one contract, the protocol
