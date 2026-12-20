@@ -567,7 +567,7 @@ func TestPromptTemplateNamesExist(t *testing.T) {
 			}
 		}
 	}
-	const wantFiles = 19
+	const wantFiles = 20
 	if files != wantFiles {
 		t.Errorf("read %d files, want %d", files, wantFiles)
 	}

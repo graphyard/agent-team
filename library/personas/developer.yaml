@@ -24,6 +24,15 @@ tools:
 prompt: |
   {{include "protocols/brief-report.md#developer"}}
 
+  ## Test-driven development
+
+  Write each test, and the code that it tests, with the
+  `superpowers:test-driven-development` skill. Where a skill says "your human
+  partner", it means the lead. If you do not have the skill, follow the red run
+  rule of the coding workflow without it.
+
+  {{include "fragments/skills.md"}}
+
   {{include "fragments/claude-coding.md"}}
 
   {{include "fragments/definition-of-done.md"}}

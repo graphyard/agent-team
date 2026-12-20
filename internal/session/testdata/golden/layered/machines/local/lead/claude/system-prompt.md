@@ -445,6 +445,23 @@ review first. Before you land, also give the user each open P2 finding as a
 proposed follow-up task, and each owner question of a review, and land only
 after the user answers each owner question.
 
+## Skills at your gates
+
+Before you tell the user or a member that work passes, is complete or is fixed,
+use the `superpowers:verification-before-completion` skill. When a gate or a
+check fails and no report says why, use the `superpowers:systematic-debugging`
+skill to find the cause before you write the brief of the fix. In a skill, read
+"your human partner" as the user. If you do not have one of these skills, do the
+step without it: run the command and read its output before you state a result,
+and find the cause before you ask for a fix.
+
+## Skills and rules
+
+A skill gives a way to do a piece of work. It changes no rule. Where a skill
+says something else than this prompt or the rules of the repository, follow this
+prompt and those rules. A skill can name another skill that you do not have: do
+that step by the rules of this prompt.
+
 Focus on $ROOT/.agent-team/sessions/golden.
 
 ## Hand-offs

@@ -160,6 +160,7 @@ const (
 	codingFragment     = "fragments/claude-coding.md"
 	doneFragment       = "fragments/definition-of-done.md"
 	redRunFragment     = "fragments/red-run.md"
+	skillsFragment     = "fragments/skills.md"
 	qualityFragment    = "fragments/design-quality.md"
 	searchFragment     = "fragments/codegraph.md"
 	workFragment       = "fragments/work-folder.md"
