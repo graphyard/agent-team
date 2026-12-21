@@ -1,6 +1,6 @@
 # ADR 0042: Short improve steps and planned lessons
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0045](0045-governance-of-lessons-and-backlog.md) (the closing of a `planned` lesson, the work of the steward in a step and the counting of a lesson that waits on a code fix)
 - Date: 2026-12-20
 - Amends: [ADR 0031](0031-lesson-files-for-process-feedback.md) (the status
   values, the `Tally` line, the `Recent` lines, the tally of a merged lesson,

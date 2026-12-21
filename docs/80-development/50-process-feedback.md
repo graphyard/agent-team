@@ -1,12 +1,19 @@
 # Process feedback
 
-> **Status:** Implemented.
-> Built: everything on this page, including section 4.1, the split of the trial
-> definition of done between the core and the project layer
-> ([ADR 0037](../90-decisions/0037-task-file-templates.md)), item 10 of
-> section 8.2, with the core protocols of
+> **Status:** Partly implemented.
+> Built: everything on this page except the rules of
+> [ADR 0045](../90-decisions/0045-governance-of-lessons-and-backlog.md), including
+> section 4.1, the split of the trial definition of done between the core and the
+> project layer ([ADR 0037](../90-decisions/0037-task-file-templates.md)), item 10
+> of section 8.2, with the core protocols of
 > [ADR 0039](../90-decisions/0039-protocols-between-members.md), and the rules
 > of [ADR 0042](../90-decisions/0042-short-improve-steps.md).
+> Not yet: the rules of ADR 0045: section 6.4, the three lesson folders, the
+> status `done` with the `streak` part, the lesson index, the counting rule of
+> section 8 for a lesson that waits on a code fix, and the backlog items of
+> [the backlog design](60-backlog-and-indexes.md). Until the task
+> `2026-12-21-governance` lands, the lesson files are in one folder and the
+> backlog is a table of rows that the lead writes.
 
 This page describes how the team that develops agent-team captures feedback
 about its own way of working, and how that feedback becomes improvements:
@@ -94,7 +101,7 @@ the task, routes each improvement and acts on the approved ones (C).
 The repository commits its project layer in `.agent-team/`:
 
 - `project.yaml`, `teams/`, `personas/`, `fragments/` and `feedback/`, which
-  holds the [lesson files](#8-the-lesson-files) and the
+  holds the [lesson files](#8-the-lesson-files), their generated index and the
   [hand-off](#10-the-hand-off).
 - `.agent-team/.gitignore` keeps `sessions/` and `state/` out of git (ADR
   0011).
@@ -261,14 +268,18 @@ One improve step is open at a time, so no two branches change one `Tally` line.
    of the tag while the member still knows the case. It asks for all such tags
    in one message to the lead, and writes the answer in its report. Then it
    checks in the archive whether each task used each lesson
-   in `trial`, also with no note. It writes the check in its report: each trial
+   in `trial`, `adopted` or `backported`, also with no note. It writes the check in its report: each trial
    that a task used, with a quote from the archive, and one line for each task
    with the IDs of the trials that the task did not use.
 3. It counts the measures of section 7.1 for each task. For each lesson in
    `trial` with at least two counted runs, it writes a recommendation in the
    `Measure` line of the lesson: backport, adopt for the project only, continue
    the trial, or retire. The recommendation names the measures that support it,
-   where the files give them.
+   where the files give them. For each `adopted` or `backported` lesson whose
+   `streak` reaches 3, it proposes `done` ([section 8](#8-the-lesson-files)).
+   It also does the work of [section 6.4](#64-the-backlog-in-the-work-of-the-team)
+   for the backlog: the sort of the new items, the list for the owner and the
+   expiry of the P3 items.
 4. Before each commit that changes a lesson file, it runs `make test`. It
    commits the lesson files. These are records, not changes of the process,
    so they need no approval (section 9).
@@ -276,31 +287,38 @@ One improve step is open at a time, so no two branches change one `Tally` line.
    the measures, the check of the trials, the list of single notes (section 8),
    what waits, each retired lesson that is `proposed` again, and the batch
    ([section 8.3](#83-the-batch-of-the-owner)). What waits is a table with one
-   row for each task or backlog row that the `Home` of a `planned` lesson
+   row for each task or backlog item that the `Home` of a `planned` lesson
    names, with the IDs of these lessons. The lead (after S2, the orchestrator)
    brings the batch to the user. The steward does not ask the user directly.
    Only its prompt holds this rule: the build does not let a persona deny
-   `AskUserQuestion`, and a [backlog](40-backlog.md) row tracks the change.
+   `AskUserQuestion`, and a [backlog](40-backlog.md) item tracks the change.
 6. After the decisions of the user, it acts on each approved item, in a
    second commit, and writes the decision in the `Decided` line of each
    lesson:
    - a project change: it edits the files in `.agent-team/` and sets the
      lesson to `trial`;
-   - a backport: it adds a backlog row to
-     `docs/80-development/40-backlog.md` and sets the lesson to
-     `core candidate`;
+   - a backport: it adds a backlog item
+     ([section 6.4](#64-the-backlog-in-the-work-of-the-team)) and sets the
+     lesson to `core candidate`;
    - another change that waits for a task, such as a framework defect, a
-     missing feature or a script: it adds a backlog row, or uses one that
+     missing feature or a script: it adds a backlog item, or uses one that
      exists, and sets the lesson to `planned`;
-   - a retirement: it removes the project files of the change and sets the
-     lesson to `retired`. The file stays.
+   - a retirement: it removes the project files of the change, sets the
+     lesson to `retired` and moves its file to `lessons/retired/`. The file
+     stays;
+   - `done`: it moves the file to `lessons/done/` and sets the lesson to
+     `done`;
+   - for each change of a lesson or an item file, it runs `make index` before
+     the commit, so that the two indexes match the files.
 7. It reports to the lead, which checks the branch as
    [section 9](#9-approvals-and-the-light-check) says, and lands all its
    commits at one time. Then the lead cleans up the task of the step.
 
 The steward works on its own task branch and worktree, as the other
 writers do. In its worktree, the steward edits and commits no file outside
-`.agent-team/` and the backlog page, unless its brief names the file. Its
+`.agent-team/`, the backlog folder `docs/80-development/backlog/` and the
+backlog index `docs/80-development/40-backlog.md` (which `make index` writes),
+unless its brief names the file. Its
 commands also write other paths ([section 6.3](#63-its-tools)).
 
 ### 6.3 Its tools
@@ -308,14 +326,16 @@ commands also write other paths ([section 6.3](#63-its-tools)).
 The steward reads the work folder and the repository. Its `Edit` allow
 rules name these paths:
 
-- the lesson files and the other files in `.agent-team/` of its worktree;
-- `docs/80-development/40-backlog.md` in its worktree;
+- the lesson files, the lesson index and the other files in `.agent-team/` of
+  its worktree;
+- the item files in `docs/80-development/backlog/`, and
+  `docs/80-development/40-backlog.md`, in its worktree;
 - its report `report-<member>.md`, with its member name, in the folder
   of its task.
 
 Its `Bash` allow rules name the git commands that read and commit,
-`make test` in its bare form, and `go run ./cmd/agent-team validate` and
-`explain`. The steward does not run `make mdlint`: the lead runs it in
+`make test` and `make index` in their bare forms, and
+`go run ./cmd/agent-team validate` and `explain`. The steward does not run `make mdlint`: the lead runs it in
 its check (section 9). It makes the ID of a new lesson with `openssl rand`,
 which writes no file.
 
@@ -348,7 +368,7 @@ known ways around them, not a complete list:
   no `Edit` deny rule names, also outside the `Edit` allow rules. Only
   the prompt of the steward holds the paths of section 6.2 that no deny
   rule can name: the files of its worktree outside `.agent-team/` and the
-  backlog page, and the report of another member.
+  backlog files, and the report of another member.
 - In the `auto` mode, a redirection (`>`, `>>`, `tee`) writes a file, and
   an env prefix or `git -c` can make git run a program. The
   `.git/config` of a repository can make a plain `git status` or
@@ -375,8 +395,8 @@ known ways around them, not a complete list:
 
 The boundary is the check before the lead lands a branch of the steward
 (section 9). In the light check, the lead checks item 1 first: the diff
-touches only Markdown and YAML files of `.agent-team/` and the backlog
-page. Item 1 sees only the committed files. So item 4 runs the
+touches only Markdown and YAML files of `.agent-team/` and the backlog files
+(section 9 lists them). Item 1 sees only the committed files. So item 4 runs the
 [commit check](10-static-analysis.md#9-commit-check) on the checked
 commit, and not in the worktree of the steward. Section 9 item 4 gives
 the steps. The branch cannot change the script that checks it, but the
@@ -388,6 +408,9 @@ of item 4 can still import a module that such a file names (lesson
 The known write paths of the commands of the steward are:
 
 - in its worktree:
+  - `.agent-team/feedback/lessons-index.md` and
+    `docs/80-development/40-backlog.md`, from `make index`. Both are
+    committed files that the steward may change;
   - `coverage.out`, `coverage-funcs.out` and `coverage-funcs.txt`
     (ignored), from `make test`;
   - `.coverage-baseline.json`, from `make test` outside CI when the
@@ -418,6 +441,82 @@ The known write paths of the commands of the steward are:
 
 A change that gives the steward a new command adds the write paths of
 that command to this list.
+
+### 6.4 The backlog in the work of the team
+
+The backlog has one file for each item. The
+[backlog design](60-backlog-and-indexes.md) is the one home of the format, of the
+values of the fields and of the checks. This section gives the rules of the
+work: who writes, how a task closes an item, what each improve step does, and
+when a P3 item expires. The owner decided them on 2026-12-20 and 2026-12-21
+([ADR 0045](../90-decisions/0045-governance-of-lessons-and-backlog.md)).
+
+**Who writes an item.** The lead writes each new item from the report of a
+member (lead rule 21). The process steward writes the items of its own
+improve decisions. A task that closes or narrows an item edits that item with
+its other docs, and moves a closed item with `git mv` in the commit of the work.
+Each writer takes the next ID as the
+[backlog design](60-backlog-and-indexes.md#4-ids-and-links) says, sets `Kind`,
+`Priority` and `Target` from the tables of the design (P2 when it is not sure),
+and runs `make index`. A member other than these two does not add an item: it
+reports the needed item in its output file.
+
+**Small review findings.** A finding that a reviewer ranks P2 and whose fix is
+a few lines in one file, with no decision of the owner, is a small finding. It
+does not get an item of its own. The lead adds it, as one list item with its
+source, to the batch item of its area: one live item for each `Target`, titled
+`Small findings of <target>`, with `Kind` `bug` and `Priority` `P3`. A new
+small finding sets `Seen` to its date. When a task fixes some of them, it
+removes their list items, and when the list is empty the item is `done`. A P2
+finding that is not small gets its own item.
+
+**What a task closes.** The `task-brief.md` of a task has a line
+`Closes: B-<number>, ...`, or `Closes: none`, in its field `CONSTRAINTS`. Each
+brief that the lead writes for a member repeats the IDs that the member's work
+closes. In the landing check the lead runs `sh scripts/check-closes.sh
+origin/main task-brief.md` in the worktree. It must exit 0: the items that the
+branch moves into `done/` or `closed/` are exactly the IDs of the line. An item
+that the work closes only in part stays live, with its `What` and `Done when`
+narrowed.
+
+**Each improve step.** The steward does these things for the backlog, after
+the lessons:
+
+1. It sorts each item that was added since the last step: it checks `Kind`,
+   `Priority` and `Target` against the tables of the design and changes what is
+   wrong. The sort of an item into `P2` or `P3`, and a change of its kind or
+   target, is a record.
+2. It lists for the owner, in the batch ([section 8.3](#83-the-batch-of-the-owner)):
+   - each item with `Priority` `P0` or `P1` and a status other than `planned` (no
+     schedule), with its age and what it waits for;
+   - each item whose status or kind is `decision`;
+   - each change that needs the approval of the owner: an item set to `P0`, `P1`
+     or `decision`, a change of an item that has `P0` or `P1`, and the close of
+     an item as `merged` or `obsolete` (except an expiry that was listed one
+     step before, below). A `done` item is closed by the task that did the work.
+3. It lists the P3 items that expire (below).
+
+The owner approves the items in the dialogs of the batch. The steward makes the
+approved changes in the second commit, as for a lesson, and runs `make index`.
+
+**The expiry of a P3 item.** An item with `Priority` `P3` expires when six
+landed tasks since its `Seen` date, and since the landing of the task
+`2026-12-21-governance`, have brought no new source for it (owner decision GV-3,
+2026-12-21). An improve step is not a landed task, and the steward counts the
+new sources of a step before it looks for expiries, as for a lesson
+([section 8](#8-the-lesson-files)). The steward does two steps:
+
+1. In the step where an item first meets the rule, it lists the item in its
+   report, with its ID, its title and its `Seen`, as one question of the batch:
+   "these items expire at the next step". It changes nothing.
+2. In the next step, it closes each listed item that still has no new source:
+   `git mv` to `closed/`, `Status` `obsolete`, and `Closed` with the reason
+   `expired`. This is a record, because the owner saw the list. An item with a new
+   source, or one that the owner keeps, leaves the list; a kept item gets a new
+   `Seen`.
+
+A priority that changes from `P3` to another value ends the clock. The clock of
+each item that exists when the task lands starts at that landing.
 
 ## 7. Measures and task files
 
@@ -473,7 +572,24 @@ form of a round file is in the role `lead` of the core protocol `brief-report`
 ## 8. The lesson files
 
 A lesson is one change of the way that the team works. Each lesson has one
-file, `.agent-team/feedback/lessons/<ID>.md`, for life:
+file, `<ID>.md`, for life, in one of three folders of `.agent-team/feedback/`:
+
+| Folder | Statuses |
+|---|---|
+| `lessons/` | `proposed`, `trial`, `planned`, `adopted`, `core candidate`, `backported` |
+| `lessons/done/` | `done` |
+| `lessons/retired/` | `retired` |
+
+A change of status that crosses a folder moves the file with `git mv`, in the
+commit that changes its `Status`. A reopened lesson moves back the same way. The
+tests read the three folders, refuse a status in the wrong folder, and refuse
+one ID in two folders. The
+[backlog design](60-backlog-and-indexes.md#2-where-the-files-are) gives the rules
+for a folder that is missing or has an entry that is not a lesson file. A
+reader opens the generated index, `.agent-team/feedback/lessons-index.md`
+([section 6 of the backlog design](60-backlog-and-indexes.md#6-the-generated-indexes)),
+and not each file. A writer runs `make index` after a change of a lesson file.
+A file looks like this:
 
 ```markdown
 # I-<n>: run elsewhere in a subshell
@@ -494,12 +610,12 @@ and nothing after the last `Recent` line:
 | Line | Content |
 |---|---|
 | Title | `# <ID>: <title>`. The ID is the file name without `.md`. |
-| `Status` | a status below, the destination in parentheses (`project`, `core` or `unsure`, section 8.1), then `Home`: the files that hold the rule, the backlog row or the task that it waits for, `merged into <ID>`, `expired`, or `none` |
+| `Status` | a status below, the destination in parentheses (`project`, `core` or `unsure`, section 8.1), then `Home`: the files that hold the rule, the backlog item (by ID) or the task that it waits for, `merged into <ID>`, `expired`, or `none` |
 | `Keywords` | 2 to 5 words with no spaces, separated by a comma and a space |
 | `Rule` | what changes, on one line |
 | `Measure` | the latest recommendation of the steward and what it counts, on one line |
 | `Decided` | `<date> owner: <the newest decision>`, or `none` for a `proposed` lesson with no decision |
-| `Tally` | `runs <n>, helped <n>, broken <n>`, with an optional part `(<member> <n>, ...)` that adds up to `broken`, then `, notes <n>`. A file has no `notes` part until the steward changes its `Tally`. |
+| `Tally` | `runs <n>, helped <n>, broken <n>`, with an optional part `(<member> <n>, ...)` that adds up to `broken`, then `, notes <n>`, then for an `adopted`, `backported` or `done` lesson an optional `, streak <n>`. A file has no `notes` part until the steward changes its `Tally`, and no `streak` part until the steward counts a run for it. |
 | `First` | `<date> <member>, <origin>`: when the mistake or the need was first seen, by which member, and where (the task and the note, or the source). The member is `outside` for the session outside the team. |
 | `Recent` | 0 to 10 lines `- <date> <member>: <text>`, oldest first, one line for each task, also when the task has several notes. Adding an 11th drops the oldest. The date is that of the task. The member is the writer of the first note, or the steward for a line of its own check. A migrated line names the writer of the run record, whose text names the members. |
 
@@ -517,20 +633,53 @@ regular `.md` files.
 | `proposed` | Waits for the user. |
 | `trial` | In `.agent-team/` and used in runs. |
 | `adopted` | Kept for this project only. Never backported. |
-| `planned` | The user approved a change that waits for a task or a backlog row, which `Home` names. |
-| `core candidate` | A rule that ran here and that the user approved to move to the core. A backlog row tracks it. |
+| `planned` | The user approved a change that waits for a task or a backlog item, which `Home` names. |
+| `core candidate` | A rule that ran here and that the user approved to move to the core. A backlog item tracks it. |
 | `backported` | In the core library. The project copy is removed, except a project part that `Home` names (section 8.2). |
-| `retired` | It did not help, was replaced, was merged or expired. The project copy is removed. |
+| `done` | The rule works. A lesson that is `backported` or `adopted` gets it after 3 counted runs in a row with no break (below). Its file is in `lessons/done/`. |
+| `retired` | It did not help, was replaced, was merged or expired. The project copy is removed. Its file is in `lessons/retired/`. |
 
-**Planned lessons.** When the row or the task of a `planned` lesson closes, the
-next improve step sets the new status: `trial`, `adopted`, `backported` or
-`retired`. A row that closes with no change of the process gives `retired`. The
+**Planned lessons.** When the item or the task of a `planned` lesson closes (the
+item is in `backlog/done/` or `backlog/closed/`), the next improve step sets the
+new status: `trial`, `adopted`, `backported` or `retired`. An item that closes
+with no change of the process gives `retired`. The
 new status is in the batch that the user approves
 ([section 8.3](#83-the-batch-of-the-owner),
 [section 9](#9-approvals-and-the-light-check)). Only a task that puts the rule
 into a prompt changes the status on its own branch, because a test refuses a
 prompt that names a `planned` lesson. The user approves the status with that
 task, and the steward makes this change there too.
+
+**A lesson that waits on a code fix** (owner decision N4, 2026-12-20, moved here
+by N8). Once a lesson is planned on a code fix, members write no more notes for
+it, and the steward records "waits on `<item ID>`" instead of adding breaks;
+after the fix lands, the guard's refusals are the measure. A lesson waits on a
+code fix when its `Home` names an open backlog item of kind `safety`, `bug` or
+`tooling`, whatever its status. When the steward finds a slip of such a lesson
+in an archive, it adds the `Recent` line `<task id>: waits on <item ID>` and
+changes no number of the `Tally`, not `notes` either. After the fix lands, the
+`Measure` line of the lesson names the refusal log of the guard as its measure,
+and the steward counts that log, not notes. A member that writes a note for such
+a lesson anyway adds nothing to the count. The lessons `I-15` and `I-94` are
+covered while the fix of their guard rule is open.
+
+**Done and reopened.** The steward counts a run for each `adopted` and
+`backported` lesson that a task used, as for a lesson in `trial`: 1 to `runs`,
+and 1 to `helped` when no note of the run says `broken`. It also keeps the
+`streak` part of the `Tally`: 1 more for each counted run with no break, and 0
+after a break. A counted run with no note adds no `Recent` line for these two
+statuses. A `streak` starts at 0 when the task of the governance rules lands,
+and runs from before do not count (owner decision GV-2, 2026-12-21). When the
+`streak` of a lesson is 3, the steward proposes `done` in the batch
+([section 8.3](#83-the-batch-of-the-owner)). After the approval of the owner, it
+moves the file to `lessons/done/`, sets `Status` to `done`, and writes the
+decision in `Decided`. A `done` lesson keeps its `Home` and its tally, and the
+steward counts no more runs for it. A note that tags a `done` lesson `broken`,
+or a slip of its rule that the steward finds in an archive, reopens it. This is
+a record, with no approval, as for a retired lesson that comes back: the steward
+moves the file back to `lessons/`, sets `Status` to `proposed` with `Home: none`,
+removes the `streak` part, and keeps the other numbers. The next batch decides
+again.
 
 **New notes.** A note of a mistake that no lesson covers gets no file of its own
 at first (owner decision, 2026-12-20). It stays in a list in the report of the
@@ -548,8 +697,8 @@ the lesson.
 
 A note that tags the lesson ([section 5](#5-process-notes-of-each-persona))
 shows use. A task can also use a rule and write no note, so for each lesson
-in `trial` the steward also checks the archive (owner decision,
-2026-12-16). For each counted run, the steward adds:
+in `trial`, `adopted` or `backported` the steward also checks the archive
+(owner decision, 2026-12-16). For each counted run, the steward adds:
 
 - 1 to `runs`;
 - the number of each `broken` tag to `broken`, and to the member part when
@@ -601,28 +750,36 @@ says so and names when the hold ends.
 
 When a mistake comes back after its lesson retired, and the lesson was not
 merged, the steward sets the lesson to `proposed` again, with its old tally and
-`Home: none`. A single note that left the list starts again as a single note.
+`Home: none`, and moves its file back from `lessons/retired/` to `lessons/`. A
+single note that left the list starts again as a single note.
 
 **Writers.** A writer other than the process steward adds a new lesson file,
 on any branch, only for a second note of the same mistake, or when an owner
-decision asks for it. Only the steward changes a file that exists, because two
-branches that change one `Tally` line conflict.
+decision asks for it. Only the steward changes a file that exists, and moves
+it, because two branches that change one `Tally` line conflict. A writer that
+adds a lesson file runs `make index`. Two branches that add a lesson file both
+change the index, and a conflict there is solved by `make index` after the
+rebase.
 
 **Prompts.** A persona or fragment of the project names the lesson of its rule
-as "Trial `I-<n>`", or as "Lesson `I-<n>`" when the lesson is `adopted`, or with
-the new ID form in the same way. A test
+as "Trial `I-<n>`", or as "Lesson `I-<n>`" when the lesson is `adopted` or
+`done`, or with the new ID form in the same way. A test
 (`internal/resolve/lessonrefs_test.go`) fails when such a file names a lesson
-that has no file, or whose status is not `trial`, `adopted` or
-`core candidate`, so a retired or a `planned` rule cannot stay in a prompt. A
-second test (`internal/resolve/lessons_test.go`) checks the format of each file,
-and that each `Tally` has `helped` at most `runs` and `broken` at least
-`runs - helped`, because a run with a break has at least one.
+that has no file in any of the three folders, or whose status is not `trial`,
+`adopted`, `done` or `core candidate`, so a retired or a `planned` rule cannot
+stay in a prompt. A second test (`internal/resolve/lessons_test.go`) checks the
+format of each file, and that each `Tally` has `helped` at most `runs` and
+`broken` at least `runs - helped`, because a run with a break has at least one.
+It also checks that a `streak` is at most `helped`, and that
+`merged into <ID>` names a lesson, not itself, with no cycle. The
+[backlog design](60-backlog-and-indexes.md#7-the-checks) lists the other checks
+of the lesson files.
 
 ### 8.1 Routing
 
 The steward sets the destination of each proposal:
 
-- **`core`, as a backlog row at once:** a defect or a missing feature of
+- **`core`, as a backlog item at once:** a defect or a missing feature of
   the framework, for example the auto mode gap of the allow rules, or the
   `hc` path between members. It does not need a trial in the project
   layer, and often a project file cannot fix it. The lesson is `planned`.
@@ -630,7 +787,7 @@ The steward sets the destination of each proposal:
   fragment or a template. This includes a rule that could help each user
   of agent-team: it starts as a trial here, and it can reach the core only
   by a backport (section 8.2). A project change that needs a task of its own,
-  such as a script, is a backlog row, and the lesson is `planned`.
+  such as a script, is a backlog item, and the lesson is `planned`.
 - **`unsure`:** the steward asks the user.
 
 ### 8.2 Backports
@@ -640,9 +797,10 @@ The steward sets the destination of each proposal:
 2. The steward recommends a backport, with the measures.
 3. The user decides. A backport needs the decision of the user, also when
    the measures are good.
-4. The steward adds a backlog row "Backport `I-<number>`: …" (or with the
-   new ID form) with target "Team workflow follow-up" and sets the lesson to
-   `core candidate`.
+4. The steward adds a backlog row, an item
+   ([section 6.4](#64-the-backlog-in-the-work-of-the-team)), "Backport
+   `I-<number>`: …" (or with the new ID form) with `Kind` `process` and `Target`
+   `team-workflow`, and sets the lesson to `core candidate`.
 5. Split the change by generality. The core serves any project
    ([General core](../20-config-generator.md#78-general-core)), and a rule of
    this repository names its own paths, tools and conventions. The general
@@ -666,7 +824,7 @@ The steward sets the destination of each proposal:
    trial limits, and the improve step of the steward with its counting. A
    backport moves only the decided content of a rule into the core, written
    with no trial word, no lesson word or ID, and no `.agent-team/` path. An
-   ADR or a backlog row of this repository may cite the source lessons;
+   ADR or a backlog item of this repository may cite the source lessons;
    the text of `library/` may not. The deny list of
    `TestCoreLibraryIsGeneral` has a term for each of these words. The
    steward, the lead (in each backport brief and review) and each member
@@ -701,21 +859,27 @@ backport in three places:
   (`project: <file>`).
 - `Measure` says why that part stays and when it moves, for example the lead
   rules that it needs.
-- A backlog row holds the part that stays, with its trigger. A part that
-  item 9 keeps never moves, so no backlog row holds it, and the `Measure`
+- A backlog item holds the part that stays, with its trigger. A part that
+  item 9 keeps never moves, so no backlog item holds it, and the `Measure`
   of the lesson says so.
 
-The status follows the part that moved. The backlog row, not the status,
+The status follows the part that moved. The backlog item, not the status,
 keeps the project part from being forgotten.
 
 ### 8.3 The batch of the owner
 
 The owner approves only changes of status: start a trial, make a rule, move
-to the core, plan a change for a task or a backlog row, or retire. A record
-needs no approval ([section 9](#9-approvals-and-the-light-check)).
+to the core, plan a change for a task or a backlog item, mark a lesson `done`, or
+retire. It also approves the changes of the backlog that
+[section 6.4](#64-the-backlog-in-the-work-of-the-team) names. A record needs no
+approval ([section 9](#9-approvals-and-the-light-check)).
 
 - The improve step lists at most 5 new changes (R34) and the lessons whose
-  status would change. A change is counted by its theme (owner decision,
+  status would change. The lessons that would become `done`, the items for the
+  owner of section 6.4 (the P0 and P1 items with no schedule, the decision items,
+  the changes that need approval) and the P3 items that expire are not new
+  changes of the process, so they are not in the limit of 5, and each kind is
+  one question of the batch. A change is counted by its theme (owner decision,
   2026-12-20): the steward groups the lessons into themes first, and each change
   names every lesson that it closes. "Continue the trial" is the default and
   needs no decision. When more than 5 themes need a change, the steward ranks
@@ -738,27 +902,35 @@ needs no approval ([section 9](#9-approvals-and-the-light-check)).
 ## 9. Approvals and the light check
 
 - The steward changes no persona, fragment or team in `.agent-team/`, no
-  backlog row and no `Status` or `Home` of a lesson before the user approves
-  the item. The one exception is a record. The steward writes these records
-  with no approval, before the decisions
+  backlog item (except the records below) and no `Status` or `Home` of a lesson
+  before the user approves the item. The one exception is a record. The steward
+  writes these records with no approval, before the decisions
   ([section 6.2](#62-what-it-does)):
   - a `Recent` line;
   - a change of a tally, also the start of a `notes` part from the `Recent`
-    lines;
+    lines, and the `streak` part;
   - a recommendation in a `Measure` line;
   - a new lesson file with the status `proposed`;
-  - a retired lesson that is `proposed` again with `Home: none`, because its
-    mistake came back ([section 8](#8-the-lesson-files)).
+  - a retired or `done` lesson that is `proposed` again with `Home: none`,
+    because its mistake came back ([section 8](#8-the-lesson-files)), with the
+    move of its file;
+  - a new backlog item, and the sort of an item into `P2` or `P3` or a change of
+    its kind or target ([section 6.4](#64-the-backlog-in-the-work-of-the-team));
+  - the close of a P3 item that expired after the owner saw it in the list of the
+    step before;
+  - the two indexes, which `make index` writes.
 - The lead checks a branch of the steward with the light check when it
-  changes only Markdown and YAML files of `.agent-team/` and the backlog
-  page. When a brief lets the steward change another file (section 6.2),
+  changes only Markdown and YAML files of `.agent-team/`, the item files of
+  `docs/80-development/backlog/` and the backlog index
+  `docs/80-development/40-backlog.md`. When a brief lets the steward change
+  another file (section 6.2),
   the branch gets review rounds and a verdict, as another task does, and
   not the light check. The lead lands a branch of the light check only
   when each item is true. It checks item 1 first, and runs no command of
   item 4 on the branch before item 1 is true:
   1. The diff touches only those paths, and the page of a line that item 2
      allows.
-  2. Each change of a persona, fragment, team, backlog row, `Status` or
+  2. Each change of a persona, fragment, team, backlog item, `Status` or
      `Home` is a record, or matches an item that the user approved, as the
      round brief that brought the decisions names it. The diff may also change
      a status or progress line that an approved decision makes stale, when the
@@ -803,7 +975,7 @@ needs no approval ([section 9](#9-approvals-and-the-light-check)).
      [section 8](#8-the-lesson-files) gives.
 
   No review round and no verdict. The same light check applies to other
-  changes of only docs or backlog rows, when the user says so. The light
+  changes of only docs or backlog items, when the user says so. The light
   check replaces the landing check of the core protocol `review-round`
   ([configuration generator design, section
   7.9](../20-config-generator.md#79-protocols)), so no review needs to name the
@@ -817,7 +989,7 @@ needs no approval ([section 9](#9-approvals-and-the-light-check)).
 
 `.agent-team/feedback/handoff.md` holds the current state of the work, and
 only that: what landed, with the commit ids; the build commit that the team
-ran on; the open queue, with the IDs of backlog rows and lessons; the
+ran on; the open queue, with the IDs of backlog items and lessons; the
 decisions that wait for the user; and the open probes. Each run overwrites it
 (R33), and git keeps the old versions. No hand-off history is kept in the
 folder.
