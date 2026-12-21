@@ -805,13 +805,18 @@ def sweep(first, step):
     return ends
 
 
-def readings(words, at, unknown, ways, follow):
-    """Return the states after the option at words[at]. ways holds a pair of
-    the number of words that the option takes and whether the reading guessed
-    it, for each way to read the option. follow(place, unknown, guessed_value)
-    gives a state, where guessed_value says that the reading took a word as the
-    value of a guessed option."""
-    return [follow(at + 1 + takes, unknown + guessed, bool(guessed and takes)) for takes, guessed in sorted(ways)]
+# The ways to read an option that no table lists: it takes the next word, or none.
+GUESS = ((0, True), (1, True))
+
+
+def readings(words, at, unknown, ways):
+    """Return the places and the guess counts after the option at words[at].
+    ways holds a pair of the number of words that the option takes and whether
+    the reading guessed it, for each way to read the option. A guessed option
+    does not take the last word: that leaves nothing to judge, and the reading
+    that takes none judges it."""
+    return [(at + 1 + takes, unknown + guessed) for takes, guessed in sorted(ways)
+            if not (guessed and takes and at + 1 + takes >= len(words))]
 
 
 def option_step(name, words):
@@ -832,13 +837,13 @@ def option_step(name, words):
             if name == "env" and long_option(option, "split-string"):
                 raise shell_refusal()
             known = "=" in option or long_option(option, *long)
-            ways = [("=" not in option, False)] if known else [(0, True), (1, True)]
+            ways = [("=" not in option, False)] if known else GUESS
         else:
             reads = cluster_reads(option, short)
-            if name == "env" and any("S" in given for given, _ in reads):
+            if name == "env" and any(option[end] == "S" for end, _ in reads):
                 raise shell_refusal()
-            ways = {(takes_next, len(reads) > 1) for _, takes_next in reads}
-        return readings(words, at, unknown, ways, lambda place, n, _: (place, n, False))
+            ways = read_ways(reads)
+        return [(place, n, False) for place, n in readings(words, at, unknown, ways)]
 
     return step
 
@@ -849,20 +854,23 @@ def wrapper_ends(name, words, unknown):
     its options again after each assignment, and timeout after its duration,
     as the env and the timeout of uutils do."""
     step = option_step(name, words)
-    pending = [(at, n) for at, n, _ in sweep((1, unknown, False), step)]
-    ends = set()
+
+    def ends_from(at, n):
+        return [(a, m) for a, m, _ in sweep((at, n, False), step)]
+
+    pending, seen, ends = ends_from(1, unknown), set(), set()
     while pending:
         at, n = pending.pop()
+        if (at, n) in seen:
+            continue
+        seen.add((at, n))
         if name in ("env", "sudo") and at < len(words) and ASSIGNMENT_WORD.match(words[at].value):
-            if name == "env":
-                pending += [(a, m) for a, m, _ in sweep((at + 1, n, False), step)]
-            else:
-                pending.append((at + 1, n))
+            pending += ends_from(at + 1, n) if name == "env" else [(at + 1, n)]
         else:
             ends.add((at, n))
     before = WRAPPERS[name][2]
     if before:
-        ends = {(a, m) for at, n in ends for a, m, _ in sweep((at + before, n, False), step)}
+        ends = {end for at, n in ends for end in ends_from(at + before, n)}
     return sorted(ends)
 
 
@@ -872,19 +880,19 @@ def unwrap(words):
     that its table does not know gives two readings (see sweep), the one with
     the fewest words taken first. A command that only looks up a name has no
     reading."""
-    found, pending, best = [], [(words, (), 0)], {}
+    found, pending, best = {}, [(words, (), 0)], {}
     while pending:
-        words, wrappers, unknown = pending.pop()
-        if not words or words[0].built or name_of(words[0]) not in WRAPPERS:
-            found.append((words, wrappers))
+        current, wrappers, unknown = pending.pop()
+        if not current or current[0].built or name_of(current[0]) not in WRAPPERS:
+            found[len(current), wrappers] = current
             continue
-        name = name_of(words[0])
-        for at, n in wrapper_ends(name, words, unknown):
-            key = (len(words) - at, wrappers + (name,))
+        name = name_of(current[0])
+        for at, n in wrapper_ends(name, current, unknown):
+            key = (len(current) - at, wrappers + (name,))
             if best.get(key, -1) < n:
                 best[key] = n
-                pending.append((words[at:], wrappers + (name,), n))
-    return sorted(found, key=lambda reading: -len(reading[0]))
+                pending.append((current[at:], wrappers + (name,), n))
+    return [(current, wrappers) for (_, wrappers), current in sorted(found.items(), key=lambda item: -item[0][0])]
 
 
 def long_option(value, *names):
@@ -900,27 +908,24 @@ def has(short, long, letter, *names):
     return letter in short or any(long_option(v, *names) for v in long)
 
 
-def cluster(option, letters):
-    """Return the short option letters of option, up to one of letters, which
-    takes a value, and whether that value is the next word."""
-    for at, letter in enumerate(option[1:], 1):
-        if letter in letters:
-            return option[1:at + 1], at == len(option) - 1
-    return option[1:], False
-
-
 def cluster_reads(option, letters):
     """Return the ways to read the short option letters of option, as pairs of
-    the letters that the reading gives and whether its value is the next word.
-    A letter of letters takes a value and ends the cluster. A letter that no
-    table lists takes the rest of the cluster, or the next word when it is the
-    last, or takes none (see sweep)."""
+    the place of the last letter that the reading gives and whether its value
+    is the next word. A letter of letters takes a value and ends the cluster. A
+    letter that no table lists takes the rest of the cluster, or the next word
+    when it is the last, or takes none (see sweep)."""
     reads = []
     for at, letter in enumerate(option[1:], 1):
-        reads.append((option[1:at + 1], at == len(option) - 1))
+        reads.append((at, at == len(option) - 1))
         if letter in letters:
             return reads
-    return reads + [(option[1:], False)]
+    return reads + [(len(option) - 1, False)]
+
+
+def read_ways(reads):
+    """Return the ways to read an option from its cluster_reads: a reading
+    guessed it when there is more than one."""
+    return {(takes_next, len(reads) > 1) for _, takes_next in reads}
 
 
 def option_word(word, at):
@@ -951,7 +956,8 @@ def options_of(words, letters, names=(), values=None):
                 if values is not None:
                     values += [(name, w) for w in taken]
         elif value.startswith("-") and len(value) > 1:
-            given, takes_next = cluster(value, letters)
+            end, takes_next = cluster_reads(value, letters)[-1]
+            given = value[1:end + 1]
             short.update(given)
             if given[-1] in letters and values is not None:
                 taken = words[i:i + 1] if takes_next else [option_word(word, len(given) + 1)]
@@ -974,41 +980,37 @@ INPUT_FILE = re.compile(r"//?(dev/(stdin|fd/\d+)|proc/(\d+|self|thread-self)/(ta
 
 def shell_step(args):
     """Return the step of sweep for the options of a shell, with the states
-    (place, guesses, after --, reads its input, guessed the last word)."""
+    (place, guesses, after --, reads its input)."""
 
     def step(state):
-        at, unknown, closed, reads_input, guessed_last = state
+        at, unknown, closed, reads_input = state
         if closed or at >= len(args):
             return None
         value = args[at].value
         if value in ("--", "-"):
-            return [(at + 1, unknown, True, reads_input, guessed_last)]
+            return [(at + 1, unknown, True, reads_input)]
         if value in ("--help", "--version"):
             return []
         if len(value) < 2 or value[0] not in "-+":
             return None
         if value.startswith("--"):
             known = "=" in value or value in ("--init-file", "--rcfile")
-            ways = [(value in ("--init-file", "--rcfile"), False)] if known else [(0, True), (1, True)]
+            ways = [(value in ("--init-file", "--rcfile"), False)] if known else GUESS
         else:
             if value[0] == "-" and "c" in value:
                 raise shell_refusal()
             reads_input = reads_input or value[0] == "-" and "s" in value
-            reads = cluster_reads(value, "oO")
-            ways = {(takes_next, len(reads) > 1) for _, takes_next in reads}
-        return readings(args, at, unknown, ways, lambda place, n, took: (
-            place, n, False, reads_input, guessed_last or took and place == len(args)))
+            ways = read_ways(cluster_reads(value, "oO"))
+        return [(place, n, False, reads_input) for place, n in readings(args, at, unknown, ways)]
 
     return step
 
 
 def check_shell(args, cwd):
     """Refuse a shell with -c, with no script file, or with a script file that
-    is its input. An option that no table knows is read both ways (see sweep).
-    A reading in which such an option takes the last word has no script file,
-    and is not refused for it."""
-    for at, _, _, reads_input, guessed_last in sweep((0, 0, False, False, False), shell_step(args)):
-        if reads_input or at >= len(args) and not guessed_last:
+    is its input. An option that no table knows is read both ways (see sweep)."""
+    for at, _, _, reads_input in sweep((0, 0, False, False), shell_step(args)):
+        if reads_input or at >= len(args):
             raise shell_refusal()
         if at < len(args):
             check_script_file(args[at], cwd)
@@ -1032,8 +1034,8 @@ def source_step(args):
             return None
         if args[at].value == "--":
             return [(at + 1, unknown, True)]
-        ways = [(0, True)] if "=" in args[at].value else [(0, True), (1, True)]
-        return readings(args, at, unknown, ways, lambda place, n, _: (place, n, False))
+        ways = GUESS[:1] if "=" in args[at].value else GUESS
+        return [(place, n, False) for place, n in readings(args, at, unknown, ways)]
 
     return step
 
@@ -1216,20 +1218,21 @@ class Call:
     def __init__(self, commands, cwd, record):
         self.commands, self.cwd, self.record = commands, cwd, record
         self.top = [c for c in commands if not c.scope]
+        self.readings = {id(c): unwrap(c.words) for c in commands}
         self.cd_scopes = [c.scope for c in commands if c.scope and self.cd_words(c)]
         # The place of the first cd of the call that is not in a subshell. A
         # command of a subshell that follows it runs in the folder of the cd.
         self.cd_top = next((i for i, c in enumerate(commands) if not c.scope and self.cd_words(c)), len(commands))
 
     def cd_words(self, command):
-        return next((words for words, _ in unwrap(command.words) if words and words[0].value in CD), None)
+        return next((words for words, _ in self.readings[id(command)] if words and words[0].value in CD), None)
 
     def check(self):
         for command in self.commands:
             if not command.scope and len(self.top) > 1 and self.cd_words(command):
                 raise Refusal("cd", "run `cd` as the only command of its call, or run one command in "
                               "another folder with a subshell: `(cd '<folder>' && <command>)`")
-            for words, wrappers in unwrap(command.words):
+            for words, wrappers in self.readings[id(command)]:
                 self.program(command, words, wrappers)
             for op, target in command.redirects:
                 if writes_file(op, target):

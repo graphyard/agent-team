@@ -78,16 +78,22 @@ func (l guardLists) word(name string) string {
 	return name + strings.Repeat(" 5", l.Wrappers[name].Before)
 }
 
-// optionWords returns the words of each wrapper as words does, for a form that
-// gives the wrapper an option. At the start of a command, time is a keyword
-// that reads -p only, and bash runs any other option as the command, so it
-// goes behind command, where it is the program that reads its options.
+// optionWord returns the words of a wrapper as word does, for a form that gives
+// the wrapper an option. At the start of a command, time is a keyword that reads
+// -p only, and bash runs any other option as the command, so it goes behind
+// command, where it is the program that reads its options.
+func (l guardLists) optionWord(name string) string {
+	if name == "time" {
+		return "command " + l.word(name)
+	}
+	return l.word(name)
+}
+
+// optionWords returns the optionWord of each wrapper, in the order of words.
 func (l guardLists) optionWords() []string {
-	words := l.words()
-	for i, word := range words {
-		if strings.HasPrefix(word, "time") {
-			words[i] = "command " + word
-		}
+	words := make([]string, 0, len(l.Wrappers))
+	for _, name := range slices.Sorted(maps.Keys(l.Wrappers)) {
+		words = append(words, l.optionWord(name))
 	}
 	return words
 }
@@ -398,10 +404,7 @@ func valueOptionCases(lists guardLists, templates map[string][]formCase) []formC
 	var cases []formCase
 	for _, name := range slices.Sorted(maps.Keys(lists.Wrappers)) {
 		table := lists.Wrappers[name]
-		words := lists.word(name)
-		if name == "time" {
-			words = "command " + words
-		}
+		words := lists.optionWord(name)
 		for _, letter := range table.Short {
 			if name != envProgram || letter != 'S' {
 				cases = append(cases, replaceAll(templates["value-short"], "{w}", words, "{o}", string(letter))...)
