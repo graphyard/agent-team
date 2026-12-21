@@ -136,7 +136,14 @@ options of the programs that the guard judges by their words (`chmod`,
 limit. The options that take no value of `chmod`, `chown`, `chgrp`, `shred`
 and `git clean` are listed, so they keep one reading and a plain command is
 not refused. `rm`, `tee` and `cat` keep one reading, because a second
-reading can only refuse them less.
+reading can only refuse them less. The owner chose on 2026-12-21 that `read_options`
+reads a cluster of short options as the wrappers do: an unlisted letter takes
+the rest of the cluster, or the next word when it is the last letter, or takes
+none, and a listed letter ends the cluster. So `cp -Zt /tmp/a f` and `cp -Z -t
+/tmp/a f` get one decision. A generated test (`TestGuardClusters`) holds each
+reader to that for each short option that its table lists as taking a value.
+A cluster is one option in the count, so the limit is on the readings of a
+command: at most 2 to the power of 8.
 
 ## Rejected alternatives
 
