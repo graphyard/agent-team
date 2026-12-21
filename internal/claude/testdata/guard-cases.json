@@ -696,6 +696,7 @@
   {"member": "developer", "folder": "wt", "command": "env -i PATH=/usr/bin go test ./...", "want": "pass", "why": "assignments, then the program"},
   {"member": "developer", "folder": "wt", "command": "env X=1 -u Y rm -rf \"$D\"", "want": "destructive", "why": "the program after an option that follows an assignment is judged"},
   {"member": "developer", "folder": "wt", "command": "env X=1 -C . rm -rf \"$D\"", "want": "destructive", "why": "the chdir option after an assignment takes its value"},
+  {"member": "developer", "folder": "wt", "command": "sudo X=1 -u root rm -rf \"$D\"", "want": "pass", "why": "the guard reads the options of sudo only before its assignments (open form, not run with sudo)"},
   {"member": "developer", "folder": "wt", "command": "source /dev/stdin", "want": "shell", "why": "source reads its script file from the standard input"},
   {"member": "developer", "folder": "wt", "command": ". /dev/stdin", "want": "shell", "why": "a dot reads its script file from the standard input"},
   {"member": "developer", "folder": "wt", "command": "echo ls | source /dev/stdin", "want": "shell", "why": "a pipe into source of a stdin path"},
@@ -716,5 +717,9 @@
   {"member": "developer", "folder": "wt", "command": "ln '{main}/.claude/settings.json' '{scratch}/x'", "want": "pass", "why": "a hard link to a protected file passes: the source is only read"},
   {"member": "developer", "folder": "wt", "command": "cp -l '{main}/.claude/settings.json' '{scratch}/x'", "want": "pass", "why": "a hard link by cp -l passes: the source is only read"},
   {"member": "developer", "folder": "wt", "command": "cp --link '{main}/.claude/settings.json' '{scratch}/x'", "want": "pass", "why": "a hard link by cp --link passes: the source is only read"},
-  {"member": "developer", "folder": "wt", "command": "ln '{scratch}/x' '{main}/.claude/settings.json'", "want": "protected", "why": "a link over a protected file is refused"}
+  {"member": "developer", "folder": "wt", "command": "ln '{scratch}/x' '{main}/.claude/settings.json'", "want": "protected", "why": "a link over a protected file is refused"},
+  {"member": "developer", "folder": "wt", "command": "timeout 5 -k 1 rm -rf \"$D\"", "want": "pass", "why": "the guard reads the options of timeout before its duration only; the timeout of uutils reads -k after it (open form)"},
+  {"member": "developer", "folder": "wt", "command": "timeout 5 -s KILL git -C '{main}' status", "want": "pass", "why": "an option of timeout after its duration is read as the program (open form)"},
+  {"member": "developer", "folder": "wt", "command": "stdbuf -oL rm -rf \"$D\"", "want": "destructive", "why": "a wrapper with an option and a value"},
+  {"member": "developer", "folder": "wt", "command": "xargs -n 1 rm -rf \"$D\"", "want": "destructive", "why": "a wrapper with an option and a value"}
 ]
