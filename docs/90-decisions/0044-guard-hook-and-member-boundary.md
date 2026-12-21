@@ -128,7 +128,15 @@ word that such an option might take is a command that the guard refuses
 command and refuses more with the rule `parse`, so the readings are bounded.
 Such an option does not take the last word, because that leaves nothing to
 judge and the reading that takes none judges it, so `bash -e script.sh` passes
-and `bash -Q` is refused. A listed option keeps its one reading.
+and `bash -Q` is refused. A listed option keeps its one reading. The owner
+chose on 2026-12-21 to read the options of `git` before its subcommand and the
+options of the programs that the guard judges by their words (`chmod`,
+`chown`, `chgrp`, `rsync`, `shred`, `git clean`, `git push`, `git branch`,
+`sed`, `cp`, `mv`, `ln`, `install`, `truncate`) the same way, with the same
+limit. The options that take no value of `chmod`, `chown`, `chgrp`, `shred`
+and `git clean` are listed, so they keep one reading and a plain command is
+not refused. `rm`, `tee` and `cat` keep one reading, because a second
+reading can only refuse them less.
 
 ## Rejected alternatives
 
