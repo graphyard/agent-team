@@ -925,12 +925,9 @@ def wrapper_ends(name, words, unknown):
     def ends_from(at, n):
         return [(a, m) for a, m, _ in sweep((at, n, False), step)]
 
-    pending, seen, ends = ends_from(1, unknown), set(), set()
+    pending, ends = ends_from(1, unknown), set()
     while pending:
         at, n = pending.pop()
-        if (at, n) in seen:
-            continue
-        seen.add((at, n))
         if name in ("env", "sudo") and at < len(words) and ASSIGNMENT_WORD.match(words[at].value):
             pending += ends_from(at + 1, n) if name == "env" else [(at + 1, n)]
         else:
@@ -947,18 +944,14 @@ def unwrap(words):
     that its table does not know gives two readings (see sweep), the one with
     the fewest words taken first. A command that only looks up a name has no
     reading."""
-    found, pending, best = {}, [(words, (), 0)], {}
+    found, pending = {}, [(words, (), 0)]
     while pending:
         current, wrappers, unknown = pending.pop()
         if not current or current[0].built or name_of(current[0]) not in WRAPPERS:
             found[len(current), wrappers] = current
             continue
         name = name_of(current[0])
-        for at, n in wrapper_ends(name, current, unknown):
-            key = (len(current) - at, wrappers + (name,))
-            if best.get(key, -1) < n:
-                best[key] = n
-                pending.append((current[at:], wrappers + (name,), n))
+        pending += [(current[at:], wrappers + (name,), n) for at, n in wrapper_ends(name, current, unknown)]
     return [(current, wrappers) for (_, wrappers), current in sorted(found.items(), key=lambda item: -item[0][0])]
 
 
