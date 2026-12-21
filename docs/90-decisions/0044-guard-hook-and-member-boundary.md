@@ -31,6 +31,10 @@ below on 2026-12-20.
   its input (also with `/dev/stdin`, `/dev/fd/<n>`, `/proc/<pid>/fd/<n>` or
   `<(...)` as its script file), `env -S` (also in a cluster such as `-vS`, and
   as `--split-string`), and a command that it cannot read. A script file runs.
+- The guard refuses a destructive command of operating rule 1 on a built
+  path, and on a broad one: `/`, the home folder, a temporary folder, the
+  project root, the work root, the root of each worktree of the work root, and
+  a folder above one of them. A folder below a worktree root is not broad.
 - For a member with a git class, the guard refuses `git stash`, a forced
   push, a forced delete of a branch, and a push by a member other than the
   `coordinator`.

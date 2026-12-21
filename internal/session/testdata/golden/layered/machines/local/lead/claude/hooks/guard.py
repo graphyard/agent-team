@@ -613,13 +613,23 @@ def home():
     return os.path.expanduser("~")
 
 
+def worktree_roots():
+    """Return the folder of each worktree of each task in the work root."""
+    work = real(WORK)
+    if not work:
+        return []
+    import glob  # Only a destructive command needs it.
+
+    return [real(root) for root in glob.glob(os.path.join(glob.escape(work), "*", "worktrees", "*"))]
+
+
 def broad(word):
     """Report whether a destructive command must not have word as its path:
     a built path, a relative one, or one that holds much."""
     if word.built or not word.value.startswith("/"):
         return True
     path = real(word.value)
-    held = ["/", real(home()), real(ROOT), real(WORK)] + temporary_folders()
+    held = ["/", real(home()), real(ROOT), real(WORK)] + temporary_folders() + worktree_roots()
     return any(within(folder, path) for folder in held)
 
 

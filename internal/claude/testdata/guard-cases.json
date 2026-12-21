@@ -631,5 +631,19 @@
   {"member": "lead", "folder": "main", "command": "cp -R '{main}/.codegraph' '{wt}/.codegraph'", "want": "pass", "why": "the copy of the code search index"},
   {"member": "developer", "folder": "wt", "command": "install -d '{wt}/new'", "want": "pass", "why": "install -d on a folder of the worktree"},
   {"member": "developer", "folder": "wt", "command": "mv '{state}/refusals-developer.log' '{scratch}/y'", "want": "pass", "why": "mv of a protected file as a source: open, named in the design"},
-  {"member": "developer", "folder": "wt", "command": "rm -f '{state}/refusals-developer.log'", "want": "pass", "why": "rm -f of a protected file: open, named in the design"}
+  {"member": "developer", "folder": "wt", "command": "rm -f '{state}/refusals-developer.log'", "want": "pass", "why": "rm -f of a protected file: open, named in the design"},
+  {"member": "developer", "folder": "wt", "command": "git clean -fdx '{wt}'", "want": "destructive", "why": "a worktree root is a broad path"},
+  {"member": "developer", "folder": "wt", "command": "chmod -R u+w '{wt}'", "want": "destructive", "why": "a worktree root is a broad path for chmod"},
+  {"member": "developer", "folder": "wt", "command": "chown -R me '{wt}'", "want": "destructive", "why": "a worktree root is a broad path for chown"},
+  {"member": "developer", "folder": "wt", "command": "rsync -a --delete '{scratch}/a/' '{wt}/'", "want": "destructive", "why": "a worktree root as the destination of rsync --delete"},
+  {"member": "developer", "folder": "wt", "command": "find '{wt}' -name '*.o' -delete", "want": "destructive", "why": "a worktree root as the start folder of find -delete"},
+  {"member": "developer", "folder": "wt", "command": "git clean -fdx '{task}/worktrees'", "want": "destructive", "why": "the folder of the worktrees holds each worktree root"},
+  {"member": "developer", "folder": "wt", "command": "chmod -R u+w '{task}'", "want": "destructive", "why": "a task folder is above its worktree roots"},
+  {"member": "developer", "folder": "wt", "command": "git clean -fdx '{work}/t2/worktrees/proj'", "want": "destructive", "why": "the worktree root of another task is broad too"},
+  {"member": "lead", "folder": "main", "command": "chmod -R u+w '{wt}'", "want": "destructive", "why": "a worktree root is broad for the lead too"},
+  {"member": "developer", "folder": "wt", "command": "git clean -fdx '{wt}/build'", "want": "pass", "why": "a path below a worktree root is not broad"},
+  {"member": "developer", "folder": "wt", "command": "chmod -R u+w '{wt}/build'", "want": "pass", "why": "a path below a worktree root, for chmod"},
+  {"member": "developer", "folder": "wt", "command": "find '{wt}/build' -delete", "want": "pass", "why": "a start folder below a worktree root"},
+  {"member": "developer", "folder": "wt", "command": "rsync -a --delete '{scratch}/a/' '{wt}/build/'", "want": "pass", "why": "a destination below a worktree root"},
+  {"member": "developer", "folder": "wt", "command": "chmod -R u+w '{probes}'", "want": "pass", "why": "a probe folder is not a worktree root"}
 ]

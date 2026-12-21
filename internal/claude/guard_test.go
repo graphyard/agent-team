@@ -107,6 +107,8 @@ func newGuardFixture(t *testing.T) *guardFixture {
 	f.session = filepath.Join(f.root, ".agent-team", "sessions", "s1")
 	f.state = filepath.Join(f.root, ".agent-team", "state", "t")
 	mkdirs(t, f.probes, filepath.Join(f.probes, "sub"), f.session, f.state)
+	// A worktree of another task.
+	mkdirs(t, filepath.Join(f.work, "t2", "worktrees", "proj"))
 	add := exec.CommandContext(t.Context(), "git", "-C", f.root, //nolint:gosec // G204: git on folders of the test
 		"worktree", "add", "--quiet", "--detach", f.worktree)
 	add.Env = testutil.GitEnv()
@@ -323,7 +325,7 @@ func runGuard(t *testing.T, g guardHook, stdin string, extraEnv ...string) strin
 }
 
 // guardCaseCount is the number of rows of testdata/guard-cases.json.
-const guardCaseCount = 633
+const guardCaseCount = 647
 
 // TestGuardCommands runs the guard over each command that a member is told to
 // run, and over each form that the guard refuses.
