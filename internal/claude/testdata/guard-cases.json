@@ -718,9 +718,19 @@
   {"member": "developer", "folder": "wt", "command": "cp -l '{main}/.claude/settings.json' '{scratch}/x'", "want": "pass", "why": "a hard link by cp -l passes: the source is only read"},
   {"member": "developer", "folder": "wt", "command": "cp --link '{main}/.claude/settings.json' '{scratch}/x'", "want": "pass", "why": "a hard link by cp --link passes: the source is only read"},
   {"member": "developer", "folder": "wt", "command": "ln '{scratch}/x' '{main}/.claude/settings.json'", "want": "protected", "why": "a link over a protected file is refused"},
-  {"member": "developer", "folder": "wt", "command": "timeout 5 -k 1 rm -rf \"$D\"", "want": "pass", "why": "the guard reads the options of timeout before its duration only; the timeout of uutils reads -k after it (open form)"},
-  {"member": "developer", "folder": "wt", "command": "timeout 5 -s KILL git -C '{main}' status", "want": "pass", "why": "an option of timeout after its duration is read as the program (open form)"},
+  {"member": "developer", "folder": "wt", "command": "timeout 5 -k 1 rm -rf \"$D\"", "want": "destructive", "why": "the guard reads the options of timeout after its duration too, as the timeout of uutils does"},
+  {"member": "developer", "folder": "wt", "command": "timeout 5 -s KILL git -C '{main}' status", "want": "git-form", "why": "an option of timeout after its duration is skipped, so git is judged"},
   {"member": "developer", "folder": "wt", "command": "stdbuf -oL rm -rf \"$D\"", "want": "destructive", "why": "a wrapper with an option and a value"},
   {"member": "developer", "folder": "wt", "command": "xargs -n 1 rm -rf \"$D\"", "want": "destructive", "why": "a wrapper with an option and a value"},
-  {"member": "developer", "folder": "wt", "command": "sudo X=1 rm -rf \"$D\"", "want": "destructive", "why": "the program after the assignments of sudo is judged"}
+  {"member": "developer", "folder": "wt", "command": "sudo X=1 rm -rf \"$D\"", "want": "destructive", "why": "the program after the assignments of sudo is judged"},
+  {"member": "developer", "folder": "wt", "command": "timeout -k 1 5 -s KILL rm -rf \"$D\"", "want": "destructive", "why": "options of timeout before and after its duration"},
+  {"member": "developer", "folder": "wt", "command": "timeout 5 --kill-after=1 rm -rf \"$D\"", "want": "destructive", "why": "a long option with = after the duration"},
+  {"member": "developer", "folder": "wt", "command": "timeout 5 --kill-after 1 --signal KILL rm -rf \"$D\"", "want": "destructive", "why": "long options with values after the duration"},
+  {"member": "developer", "folder": "wt", "command": "timeout 5 --foreground --preserve-status rm -rf \"$D\"", "want": "destructive", "why": "long options with no value after the duration"},
+  {"member": "developer", "folder": "wt", "command": "timeout 5 -v rm -rf \"$D\"", "want": "destructive", "why": "a short option with no value after the duration"},
+  {"member": "developer", "folder": "wt", "command": "timeout 5 -- rm -rf \"$D\"", "want": "destructive", "why": "-- after the duration"},
+  {"member": "developer", "folder": "wt", "command": "timeout 5 -k 1 ls", "want": "pass", "why": "options after the duration, then a harmless program"},
+  {"member": "developer", "folder": "wt", "command": "timeout 5 go test ./...", "want": "pass", "why": "the workflow form of timeout"},
+  {"member": "developer", "folder": "wt", "command": "timeout -s KILL 5 go test ./...", "want": "pass", "why": "the workflow form of timeout with an option"},
+  {"member": "developer", "folder": "wt", "command": "timeout 5 ls -k 1", "want": "pass", "why": "an option after the program belongs to the program"}
 ]

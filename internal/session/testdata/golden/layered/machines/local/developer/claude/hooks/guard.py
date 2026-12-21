@@ -843,38 +843,48 @@ def name_of(word):
     return os.path.basename(word.value)
 
 
+def skip_options(name, words, i):
+    """Return the place after the options of the wrapper name that start at
+    words[i], or None for a command that only looks up a name."""
+    short, long, _ = WRAPPERS[name]
+    while i < len(words) and words[i].value.startswith("-"):
+        option = words[i].value
+        i += 1
+        if option == "--":
+            break
+        if name == "command" and re.match(r"-[pvV]*[vV]", option):
+            return None
+        if option.startswith("--"):
+            splits = long_option(option, "split-string")
+            i += "=" not in option and long_option(option, *long)
+        else:
+            letters, takes_next = cluster(option, short)
+            splits = "S" in letters
+            i += takes_next
+        if name == "env" and splits:
+            raise shell_refusal()
+    return i
+
+
 def unwrap(words):
-    """Return the command that words run behind wrappers, and the wrappers."""
+    """Return the command that words run behind wrappers, and the wrappers.
+    env reads its options again after each assignment, and timeout after its
+    duration, as the env and the timeout of uutils do."""
     wrappers = []
     while words and not words[0].built and name_of(words[0]) in WRAPPERS:
         name = name_of(words[0])
-        short, long, before = WRAPPERS[name]
-        i = 1
-        while True:
-            while i < len(words) and words[i].value.startswith("-"):
-                option = words[i].value
-                i += 1
-                if option == "--":
-                    break
-                if name == "command" and re.match(r"-[pvV]*[vV]", option):
-                    return [], wrappers
-                if option.startswith("--"):
-                    splits = long_option(option, "split-string")
-                    i += "=" not in option and long_option(option, *long)
-                else:
-                    letters, takes_next = cluster(option, short)
-                    splits = "S" in letters
-                    i += takes_next
-                if name == "env" and splits:
-                    raise shell_refusal()
-            assigned = i
-            while name in ("env", "sudo") and i < len(words) and ASSIGNMENT_WORD.match(words[i].value):
-                i += 1
-            # env reads its options again after an assignment.
-            if name != "env" or i == assigned:
-                break
+        i = skip_options(name, words, 1)
+        if i is None:
+            return [], wrappers
+        while name in ("env", "sudo") and i < len(words) and ASSIGNMENT_WORD.match(words[i].value):
+            i += 1
+            if name == "env":
+                i = skip_options(name, words, i)
         wrappers.append(name)
-        words = words[i + before:]
+        before = WRAPPERS[name][2]
+        if before:
+            i = skip_options(name, words, i + before)
+        words = words[i:]
     return words, wrappers
 
 

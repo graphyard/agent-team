@@ -107,11 +107,13 @@ whose script file is its input. A program outside these
 lists that runs its arguments, such as `ionice`, `chrt`, `taskset`, `flock`,
 `parallel` and `busybox`, is the program of its command, so the guard does
 not read what follows. The owner chose to name these forms and to add no code
-for them on 2026-12-20. The guard also reads the options of `timeout` only
-before its duration and the options of `sudo` only before its assignments, so
-an option after them hides the program: `timeout 5 -k 1 rm -rf "$D"` passes,
-and the `timeout` of uutils reads `-k` there. The review of the `auto` mode
-still reads each such call, because the guard never prints `allow`.
+for them on 2026-12-20. The guard reads the options of `env` after its
+assignments and the options of `timeout` after its duration, as the `env` and
+the `timeout` of uutils do (the owner put `timeout` in scope on 2026-12-20).
+It reads the options of `sudo` only before its assignments, so
+`sudo X=1 -u root rm -rf "$D"` passes; whether `sudo` reads an option there is
+not probed. The review of the `auto` mode still reads each such call, because
+the guard never prints `allow`.
 
 ## Rejected alternatives
 
