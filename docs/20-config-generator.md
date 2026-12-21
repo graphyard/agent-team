@@ -1827,8 +1827,12 @@ other forms stay open (see **What the guard does not see**).
 characters is plain or quoted text: no `$`, no backquote, no unquoted `*`,
 `?`, `[` or brace expansion, and no unquoted leading `~`. It must also be
 absolute. Each other path is built. A literal path is broad when it is `/`,
-the home folder, a temporary folder, the project root, the work root, or a
-folder above one of them.
+the home folder, a temporary folder, the project root, the work root, the root
+of a worktree of the work root (`<work root>/<task>/worktrees/<repo>`, for each
+task and each member, as the guard finds it at the call), or a folder above one
+of them. A folder below such a root is not broad, so
+`git clean -fdx '<worktree>/build'` runs and `git clean -fdx '<worktree>'` does
+not.
 
 | Command | It is refused |
 |---|---|
