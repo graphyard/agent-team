@@ -285,7 +285,9 @@ One improve step is open at a time, so no two branches change one `Tally` line.
    so they need no approval (section 9).
 5. It writes its report: the tasks of the step in the order of their landings,
    the measures, the check of the trials, the list of single notes (section 8),
-   what waits, each retired lesson that is `proposed` again, and the batch
+   the triage of the `proposed` lessons and the counts of lessons for each status
+   (section 8), what waits, each retired or `done` lesson that is `proposed`
+   again, and the batch
    ([section 8.3](#83-the-batch-of-the-owner)). What waits is a table with one
    row for each task or backlog item that the `Home` of a `planned` lesson
    names, with the IDs of these lessons. The lead (after S2, the orchestrator)
@@ -304,8 +306,9 @@ One improve step is open at a time, so no two branches change one `Tally` line.
      missing feature or a script: it adds a backlog item, or uses one that
      exists, and sets the lesson to `planned`;
    - a retirement: it removes the project files of the change, sets the
-     lesson to `retired` and moves its file to `lessons/retired/`. The file
-     stays;
+     lesson to `retired`, sets `Home` to where the rule went (`none`,
+     `merged into <ID>`, or the file that replaces it; rider B-116, GV-12) and
+     moves its file to `lessons/retired/`. The file stays;
    - `done`: it moves the file to `lessons/done/` and sets the lesson to
      `done`;
    - for each change of a lesson or an item file, it runs `make index` before
@@ -464,9 +467,12 @@ reports the needed item in its output file.
 **Small review findings.** A finding that a reviewer ranks P2 and whose fix is
 a few lines in one file, with no decision of the owner, is a small finding. It
 does not get an item of its own. The lead adds it, as one list item with its
-source, to the batch item of its area: one live item for each `Target`, titled
-`Small findings of <target>`, with `Kind` `bug` and `Priority` `P3`. A new
-small finding sets `Seen` to its date. When a task fixes some of them, it
+source, to the batch item of its area: one live item for each area, titled
+`Small findings of <area>`, with `Kind` `bug`, `Priority` `P3` and the `Target`
+of the area. An area is a package or a topic, such as the test gaps of the S1
+packages, or the checks of `agent-team task check` (the first list of areas is in
+the [plan of the governance task](plans/2026-12-21-governance-plan.md)). A finding that fits no
+area starts a new batch item. A new small finding sets `Seen` to its date. When a task fixes some of them, it
 removes their list items, and when the list is empty the item is `done`. A P2
 finding that is not small gets its own item.
 
@@ -502,9 +508,10 @@ approved changes in the second commit, as for a lesson, and runs `make index`.
 **The expiry of a P3 item.** An item with `Priority` `P3` expires when six
 landed tasks since its `Seen` date, and since the landing of the task
 `2026-12-21-governance`, have brought no new source for it (owner decision GV-3,
-2026-12-21). An improve step is not a landed task, and the steward counts the
-new sources of a step before it looks for expiries, as for a lesson
-([section 8](#8-the-lesson-files)). The steward does two steps:
+2026-12-21). An item with `Recurring` `yes` never expires, and the steward
+never lists it (GV-12, 2026-12-21). An improve step is not a landed task, and the
+steward counts the new sources of a step before it looks for expiries, as for a
+lesson ([section 8](#8-the-lesson-files)). The steward does two steps:
 
 1. In the step where an item first meets the rule, it lists the item in its
    report, with its ID, its title and its `Seen`, as one question of the batch:
@@ -655,13 +662,25 @@ by N8). Once a lesson is planned on a code fix, members write no more notes for
 it, and the steward records "waits on `<item ID>`" instead of adding breaks;
 after the fix lands, the guard's refusals are the measure. A lesson waits on a
 code fix when its `Home` names an open backlog item of kind `safety`, `bug` or
-`tooling`, whatever its status. When the steward finds a slip of such a lesson
+`tooling`, whatever its status (owner decision GV-11, 2026-12-21). When the
+steward finds a slip of such a lesson
 in an archive, it adds the `Recent` line `<task id>: waits on <item ID>` and
 changes no number of the `Tally`, not `notes` either. After the fix lands, the
 `Measure` line of the lesson names the refusal log of the guard as its measure,
 and the steward counts that log, not notes. A member that writes a note for such
-a lesson anyway adds nothing to the count. The lessons `I-15` and `I-94` are
-covered while the fix of their guard rule is open.
+a lesson anyway adds nothing to the count. The lessons `I-15` and `I-94` stay
+covered while their guard fix is open in `shellwarden` (GV-11).
+
+**Triage and counts** (rules 1 and 3 of the lifecycle rules, owner decision
+GV-12, 2026-12-21; rule 2 is the three folders above, and rule 4 is the
+[expiry](#8-the-lesson-files) below). In each step, after it counts the notes,
+the steward goes through each `proposed` lesson that is not in a theme of the
+batch. For each, its report has one line: the ID, the `First` date, `notes`, the
+step where it expires, and one word: `wait`, `merge into <ID>` (it states the
+same mistake as that lesson) or `retire` (its mistake is fixed or no longer
+applies, with the evidence). A merge and a retirement are proposals for the
+batch. The report also shows the count of lessons for each status and the oldest
+`proposed` lesson that waits, both from the lesson index.
 
 **Done and reopened.** The steward counts a run for each `adopted` and
 `backported` lesson that a task used, as for a lesson in `trial`: 1 to `runs`,
@@ -669,7 +688,9 @@ and 1 to `helped` when no note of the run says `broken`. It also keeps the
 `streak` part of the `Tally`: 1 more for each counted run with no break, and 0
 after a break. A counted run with no note adds no `Recent` line for these two
 statuses. A `streak` starts at 0 when the task of the governance rules lands,
-and runs from before do not count (owner decision GV-2, 2026-12-21). When the
+and runs from before do not count (owner decisions GV-2 and GV-10, 2026-12-21).
+A counted run is the same for these two statuses as for a lesson in `trial`: a
+task that used the rule, found by the note or by the check of the archive. When the
 `streak` of a lesson is 3, the steward proposes `done` in the batch
 ([section 8.3](#83-the-batch-of-the-owner)). After the approval of the owner, it
 moves the file to `lessons/done/`, sets `Status` to `done`, and writes the
@@ -895,9 +916,14 @@ approval ([section 9](#9-approvals-and-the-light-check)).
   `Measure` over the counted runs. A trial that conflicts with an owner decision
   retires at once.
 - A trial that no run used in three runs in a row, so its three newest
-  `Recent` lines are "not used" lines, gets a proposal to park it.
-- A `proposed` lesson leaves by its [expiry](#8-the-lesson-files) only, never
-  for its rank.
+  `Recent` lines are "not used" lines, gets a proposal in the batch: `adopted`
+  when its rule stays in the prompts and the owner wants it kept, or `retired`.
+  There is no status "parked": a lesson that no run uses is either a rule of the
+  project or a rule that is not needed (rider B-096 of the governance task, owner
+  decision GV-12, 2026-12-21).
+- A `proposed` lesson leaves by its [expiry](#8-the-lesson-files), or by a
+  merge or a retirement that the owner approved after the triage of section 8,
+  never for its rank.
 
 ## 9. Approvals and the light check
 
