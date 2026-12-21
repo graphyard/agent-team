@@ -1970,6 +1970,12 @@ shows whether the deny rule leaves the instructions or the skill of the
   `busybox`. The guard takes it as the program of the command, so the rules
   for git, `rm` and the shells do not read what follows:
   `ionice git -C '<folder>' status` and `flock <file> rm -rf "$D"` pass.
+- An option of a wrapper after its first operand, for `timeout` and `sudo`.
+  The guard reads the options of `timeout` before its duration and the
+  options of `sudo` before its assignments, so `timeout 5 -k 1 rm -rf "$D"`
+  passes. The `timeout` of uutils reads `-k` after the duration (checked with
+  `echo`); GNU `timeout` stops at the duration (*from memory*). The options of
+  `nice`, `stdbuf` and `xargs` stop at the program (checked with `echo`).
 - A string that a program runs as a command, with `trap`, `watch`, `flock -c`,
   `busybox sh -c` or a shell outside the list, such as `fish -c`.
 - An exported `GIT_DIR` or `GIT_WORK_TREE`. After
