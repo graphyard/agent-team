@@ -102,8 +102,8 @@ The guard reads the program of a command behind the wrappers `builtin`,
 `command`, `doas`, `env`, `exec`, `nice`, `nohup`, `setsid`, `stdbuf`, `sudo`,
 `time`, `timeout` and `xargs`, behind the keywords `time` and `coproc`, and
 behind `-exec`, `-execdir`, `-ok` and `-okdir` of `find`. It refuses `-c` of
-the shells `sh`, `bash`, `zsh`, `dash` and `ksh`, and a shell whose script
-file is its input. A program outside these
+the shells `sh`, `bash`, `zsh`, `dash` and `ksh`, and a shell, `source` or `.`
+whose script file is its input. A program outside these
 lists that runs its arguments, such as `ionice`, `chrt`, `taskset`, `flock`,
 `parallel` and `busybox`, is the program of its command, so the guard does
 not read what follows. The owner chose to name these forms and to add no code
