@@ -1895,8 +1895,10 @@ and `-r`, for example) and checks the same paths as for a redirection:
 - each file operand of `truncate`, except the value of `-r`, which it only
   reads.
 
-A source is only read, so `cp '<state>/refusals-x.log' /tmp/y` passes. A
-destination that a variable builds is not checked, and neither is a source that
+A source is only read, so `cp '<state>/refusals-x.log' /tmp/y` passes. This
+holds for a hard link too: `ln <file> <name>` without `-s`, `cp -l` and
+`cp --link` of a protected file pass, and a later write through the new name
+changes the protected file. A destination that a variable builds is not checked, and neither is a source that
 a variable builds when the destination is a folder, because its name is not
 known. A folder that holds a protected file deeper down is not protected
 (`cp -r <folder> <project root>/`).
@@ -1980,6 +1982,10 @@ shows whether the deny rule leaves the instructions or the skill of the
   `dd of=`, `rsync`, `tar`, `patch` or an interpreter. The guard checks the
   destination of `mv`, not its sources, and not `rm -f`, so `mv` or `rm -f` of
   a protected file passes.
+- A hard link to a protected file: `ln <file> <name>` without `-s`, `cp -l` and
+  `cp --link` pass, because the guard reads a source as only read. A write
+  through the new name changes the protected file, and `real()` cannot find
+  the file from the new name.
 - An alias of git, and an alias or a function that the shell of the member gets
   from the profile of the user.
 - An option or a setting of git that does the work of a refused command, such

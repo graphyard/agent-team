@@ -712,5 +712,9 @@
   {"member": "developer", "folder": "wt", "command": "source \"$f\"", "want": "pass", "why": "a script file that a variable names stays open"},
   {"member": "developer", "folder": "wt", "command": "source ./x.sh /dev/stdin", "want": "pass", "why": "a stdin path as an argument of the script is not its file"},
   {"member": "developer", "folder": "wt", "command": "source /dev/stdin.sh", "want": "pass", "why": "a file whose name starts like a stdin path"},
-  {"member": "developer", "folder": "wt", "command": "source", "want": "pass", "why": "source with no file is an error of the shell, not a command text"}
+  {"member": "developer", "folder": "wt", "command": "source", "want": "pass", "why": "source with no file is an error of the shell, not a command text"},
+  {"member": "developer", "folder": "wt", "command": "ln '{main}/.claude/settings.json' '{scratch}/x'", "want": "pass", "why": "a hard link to a protected file passes: the source is only read"},
+  {"member": "developer", "folder": "wt", "command": "cp -l '{main}/.claude/settings.json' '{scratch}/x'", "want": "pass", "why": "a hard link by cp -l passes: the source is only read"},
+  {"member": "developer", "folder": "wt", "command": "cp --link '{main}/.claude/settings.json' '{scratch}/x'", "want": "pass", "why": "a hard link by cp --link passes: the source is only read"},
+  {"member": "developer", "folder": "wt", "command": "ln '{scratch}/x' '{main}/.claude/settings.json'", "want": "protected", "why": "a link over a protected file is refused"}
 ]
