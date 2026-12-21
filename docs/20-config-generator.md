@@ -1883,13 +1883,22 @@ one or two assignments before it, with the options that take a value (`-C`,
 `--chdir`, `-u`, `--unset`) and `-0` before, between and after the
 assignments. `env -- X=1 -S 'ls'` is refused, because the guard reads the
 options again after an assignment; `env X=1 -- -S 'ls'` passes, because
-nothing after `--` is an option, and `env` rejects both. It gives each wrapper,
-alone and behind each other wrapper, plain words: a destructive command, a git
-command that is not the plain form, and two commands that pass. It gives
-`timeout` its options before and after its duration. It gives `source` and the
-dot, alone and behind each wrapper that lets a shell run a builtin, the forms
-of the standard input as a file and of `<( )`. So a shell or a wrapper that a
-change adds gets these cases. The forms outside the list of
+nothing after `--` is an option, and `env` rejects both. It gives plain words
+(a destructive command, a git command that is not the plain form, and two
+commands that pass) behind each wrapper, and behind each ordered pair of
+wrappers. It gives `timeout` its options before and after its duration. It
+gives `source` and the dot, alone and behind each wrapper that lets a shell run
+a builtin, the forms of the standard input as a file and of `<( )`.
+It also gives each wrapper, each shell, `source` and the dot an option that no
+table lists, short and long, with a value word and without one, before plain
+words, `-c`, each stdin path, `<( )` and a script file (`time` goes behind
+`command` there, because at the start of a command it is a keyword that reads
+only `-p`). For each option that a
+table lists as taking a value, it gives one form that is refused with either
+reading and one that passes only when the table lists the option, so a table
+that lacks the option fails. A golden file keeps the text of each form, so a
+change of one form shows in the diff. So a shell or a wrapper that a change
+adds gets these cases. The forms outside the list of
 **Scope of the shells and wrappers** are out of scope (see **What the guard
 does not see**).
 
