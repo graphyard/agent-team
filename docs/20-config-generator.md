@@ -1848,9 +1848,16 @@ leaves no command or script file to judge, and the reading that takes none
 judges it: `bash -e script.sh` passes, and `bash -Q` is refused. The cost is a refusal when the word that an
 unlisted option might take is a command that the guard refuses: `env -i echo
 rm -rf "$D"` is refused, because in one reading `-i` takes `echo` and `rm`
-runs. The guard reads at most 8 options that no table lists in one command
+runs. The guard reads at most 8 options that no table lists in one reading
 (`MAX_UNKNOWN`), each in two readings, and refuses a command with more with
-the rule `parse`. Readings that reach the same word merge. The options of
+the rule `parse`. The count goes through a chain of wrappers, and a word of the
+program counts as an option in the reading where the option before it takes the
+program: `env -1 -2 -3 -4 -5 -6 -7 -8 ls` passes, and `env -1 -2 -3 -4 -5 -6
+-7 -8 ls -l` is refused with `parse`, because in the reading where `-8` takes
+`ls`, `-l` is a ninth option. `env -1 -2 -3 -4 -- nice -1 -2 -3 -4 -5 ls` is
+refused too (9 options of 2 wrappers), and `env --zz=1 echo rm -rf "$D"`
+passes, because an option written with `=` takes no next word. Readings that
+reach the same word merge. The options of
 `sudo` after its assignments are the one place that stays open (see "What the
 guard does not see").
 

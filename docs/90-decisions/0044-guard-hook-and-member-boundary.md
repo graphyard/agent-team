@@ -126,6 +126,9 @@ none, and refuses when either reading refuses. The cost is a refusal when the
 word that such an option might take is a command that the guard refuses
 (`env -i echo rm -rf "$D"`). The guard reads at most 8 such options in one
 command and refuses more with the rule `parse`, so the readings are bounded.
+The limit counts the options in one reading: a word of the program counts as
+an option in the reading where the option before it takes the program, so `env
+-1 -2 -3 -4 -5 -6 -7 -8 ls` passes and the same with `ls -l` is refused.
 Such an option does not take the last word, because that leaves nothing to
 judge and the reading that takes none judges it, so `bash -e script.sh` passes
 and `bash -Q` is refused. A listed option keeps its one reading. The owner
@@ -135,8 +138,9 @@ options of the programs that the guard judges by their words (`chmod`,
 `sed`, `cp`, `mv`, `ln`, `install`, `truncate`) the same way, with the same
 limit. The options that take no value of `chmod`, `chown`, `chgrp`, `shred`
 and `git clean` are listed, so they keep one reading and a plain command is
-not refused. `rm`, `tee` and `cat` keep one reading, because a second
-reading can only refuse them less. The owner chose on 2026-12-21 that `read_options`
+not refused. `rm` and `tee` keep one reading, because a second reading can
+only refuse them less, and `cat` keeps one because it has no option that takes
+a value (see the design). The owner chose on 2026-12-21 that `read_options`
 reads a cluster of short options as the wrappers do: an unlisted letter takes
 the rest of the cluster, or the next word when it is the last letter, or takes
 none, and a listed letter ends the cluster. So `cp -Zt /tmp/a f` and `cp -Z -t
