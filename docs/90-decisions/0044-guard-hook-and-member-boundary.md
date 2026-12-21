@@ -74,6 +74,30 @@ below on 2026-12-20.
 | A show of a task file that the review of the `auto` mode refuses with no reason | rule `task-read` on `cat` and a printing `sed -n`, on the parsed command | The model of the review gives no reason, so a prompt rule cannot say what to do. The hook can say "use the Read tool" before the review. Only the two forms that were seen refused are in the rule, so that it stops no processing of a task file | `head`, `tail`, `awk`, `grep`, a script, a path that a variable builds, a command in a pipe | the call is blocked |
 | No tool that acts outside the team or outlives the run | deny rules that the build adds, as for `ListAgents` | The persona list would not bind a project persona that replaces it, and `resolve.KnownTools` does not know these tools | a new tool of a later Claude Code that sends data outside | Claude Code refuses the call |
 
+The guard catches honest slips and is not a security boundary. The review of
+the `auto` mode is the backstop. The owner decided a closed scope for its
+reading of shells and wrappers on 2026-12-20:
+
+- In scope: the shells `bash`, `sh`, `dash`, `zsh` and `ksh`, and `source` and
+  `.`; the 13 named wrappers (the list below); and the ways to pass command
+  text: plain words, a `-c` string, a script file path, a path of the standard
+  input (`/dev/stdin`, `/proc/self/fd/0`, a pipe into the shell), a process
+  substitution `<(...)`, and `env -S` or `--split-string` in any word order.
+  The generated test `TestGuardShellForms`, each entry times each way that
+  applies to it, is the contract. A form on the list that passes is a P1
+  defect.
+- Out of scope, never chased: a wrapper that is not on the list (`ionice`,
+  `flock`, `chrt`, `taskset`, `trap`, `watch`), another interpreter
+  (`python -c`, `perl -e`, `node -e`), `eval`, a command or a path that a
+  variable or an expansion builds, an alias, a function, a script that the
+  member wrote and then runs, a change of the environment such as
+  `export GIT_DIR`, and a hard link or a copy of a protected file. The guard
+  refuses `eval` and a built program name today, and each refusal stays; a
+  form of these items that passes is not a defect.
+- A passing form outside the list is not a finding, at most a note "out of
+  scope". The list grows only on evidence: a real slip in the refusal log or
+  in the archive, taken up at an improve step, not a new idea of a review.
+
 The guard reads the program of a command behind the wrappers `builtin`,
 `command`, `doas`, `env`, `exec`, `nice`, `nohup`, `setsid`, `stdbuf`, `sudo`,
 `time`, `timeout` and `xargs`, behind the keywords `time` and `coproc`, and
