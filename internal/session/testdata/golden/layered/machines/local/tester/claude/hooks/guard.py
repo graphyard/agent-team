@@ -850,24 +850,29 @@ def unwrap(words):
         name = name_of(words[0])
         short, long, before = WRAPPERS[name]
         i = 1
-        while i < len(words) and words[i].value.startswith("-"):
-            option = words[i].value
-            i += 1
-            if option == "--":
+        while True:
+            while i < len(words) and words[i].value.startswith("-"):
+                option = words[i].value
+                i += 1
+                if option == "--":
+                    break
+                if name == "command" and re.match(r"-[pvV]*[vV]", option):
+                    return [], wrappers
+                if option.startswith("--"):
+                    splits = long_option(option, "split-string")
+                    i += "=" not in option and long_option(option, *long)
+                else:
+                    letters, takes_next = cluster(option, short)
+                    splits = "S" in letters
+                    i += takes_next
+                if name == "env" and splits:
+                    raise shell_refusal()
+            assigned = i
+            while name in ("env", "sudo") and i < len(words) and ASSIGNMENT_WORD.match(words[i].value):
+                i += 1
+            # env reads its options again after an assignment.
+            if name != "env" or i == assigned:
                 break
-            if name == "command" and re.match(r"-[pvV]*[vV]", option):
-                return [], wrappers
-            if option.startswith("--"):
-                splits = long_option(option, "split-string")
-                i += "=" not in option and long_option(option, *long)
-            else:
-                letters, takes_next = cluster(option, short)
-                splits = "S" in letters
-                i += takes_next
-            if name == "env" and splits:
-                raise shell_refusal()
-        while name in ("env", "sudo") and i < len(words) and ASSIGNMENT_WORD.match(words[i].value):
-            i += 1
         wrappers.append(name)
         words = words[i + before:]
     return words, wrappers
