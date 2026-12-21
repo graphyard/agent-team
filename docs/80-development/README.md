@@ -6,6 +6,7 @@ This section describes the development process and tools for agent-team.
 2. [Doc comments](20-doc-comments.md)
 3. [Backlog](40-backlog.md)
 4. [Process feedback](50-process-feedback.md)
+5. [Backlog items and generated indexes](60-backlog-and-indexes.md)
 
 Implementation plans are in [plans/](plans/):
 
@@ -21,3 +22,4 @@ Implementation plans are in [plans/](plans/):
 - [Task file templates](plans/2026-12-17-templates-plan.md)
 - [Protocols between members](plans/2026-12-19-protocols-plan.md)
 - [Superpowers skills and test first](plans/2026-12-19-tdd-skill-plan.md)
+- [Governance of lessons and backlog](plans/2026-12-21-governance-plan.md)
