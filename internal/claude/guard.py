@@ -915,18 +915,17 @@ def cluster(option, letters):
     return option[1:], False
 
 
-def cluster_reads(option, letters, flags=""):
+def cluster_reads(option, letters):
     """Return the ways to read the short option letters of option, as pairs of
     the letters that the reading gives and whether its value is the next word.
-    A letter of letters takes a value, a letter of flags takes none, and a
-    letter that no table knows takes the rest of the cluster, or the next word
-    when it is the last, or takes none (see sweep)."""
+    A letter of letters takes a value and ends the cluster. A letter that no
+    table lists takes the rest of the cluster, or the next word when it is the
+    last, or takes none (see sweep)."""
     reads = []
     for at, letter in enumerate(option[1:], 1):
-        if letter not in flags:
-            reads.append((option[1:at + 1], at == len(option) - 1))
-            if letter in letters:
-                return reads
+        reads.append((option[1:at + 1], at == len(option) - 1))
+        if letter in letters:
+            return reads
     return reads + [(option[1:], False)]
 
 
@@ -1001,7 +1000,7 @@ def shell_step(args):
             if value[0] == "-" and "c" in value:
                 raise shell_refusal()
             reads_input = reads_input or value[0] == "-" and "s" in value
-            reads = cluster_reads(value, "oO", "s")
+            reads = cluster_reads(value, "oO")
             ways = {(takes_next, len(reads) > 1) for _, takes_next in reads}
         return readings(args, at, unknown, ways, lambda place, n, took: (
             place, n, False, reads_input, guessed_last or took and place == len(args)))
