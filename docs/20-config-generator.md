@@ -1697,7 +1697,7 @@ The reason of a refusal starts with the name of its rule, for example
 |---|---|
 | `parse` | a hook input that is not JSON, or has no command or path, and a command that the guard cannot read, for example one with an open quote or substitution |
 | `heredoc` | `<<` and `<<-` outside quotes, also inside `$(...)`. A commit message goes into a file that `Write` makes, then `git commit -F <file>` |
-| `shell` | `sh`, `bash`, `zsh`, `dash` or `ksh` with `-c`, with no script file (it reads its standard input), or with a script file that is its input (below); `env -S`; `eval`; a program name that a variable, a substitution or a glob builds |
+| `shell` | `sh`, `bash`, `zsh`, `dash` or `ksh` with `-c`, with no script file (it reads its standard input), or with a script file that is its input (below); `source` or `.` with such a script file; `env -S`, also after an assignment; `eval`; a program name that a variable, a substitution or a glob builds |
 | `cd` | `cd`, `pushd` or `popd` outside a subshell and a substitution, unless it is the only command of the call; a git command in a subshell or a substitution that holds a `cd`; a git command in a subshell or a substitution that follows a `cd` of the call; a git command while the record of a `cd` does not agree with the folder of the shell (below) |
 | `git-form` | for a member with a git class: a git command that is not the plain form (below) |
 | `git-folder` | for a member with a git class: git in a folder that the member may not use (below) |
