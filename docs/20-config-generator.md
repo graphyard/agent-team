@@ -1854,6 +1854,27 @@ the rule `parse`. Readings that reach the same word merge. The options of
 `sudo` after its assignments are the one place that stays open (see "What the
 guard does not see").
 
+The guard reads the options of `git` before its subcommand (`git_parts`) and
+the options of the programs that it judges by their words (`option_readings`,
+built on `read_options`) the same way, also in 2 readings of each option, with
+the same limit of 8 options in a reading. These programs are `chmod`, `chown`,
+`chgrp`, `rsync`, `shred`, `git clean`, `git push`, `git branch`, `sed`, and
+the file writers `cp`, `mv`, `ln`, `install` and `truncate`. A word that an
+option takes in one reading is not an operand there, so a reading can show a
+path, a subcommand or an option that the other hides: `git --attr-source HEAD
+clean -fdx` is refused for a member with no git class (in one reading the
+subcommand is `clean`), `chmod -R --zz 755 /srv/x` is refused (no path is left
+in one reading), `sed --zz -e -i f` is refused (in one reading `-i` is an
+option, not the script of `-e`), and `git push --x -o -f` is refused for the
+lead. Where a second reading would refuse a plain command, the options that
+take no value stay in one reading, as the program documents them (`-v` and
+`--verbose` of `chmod`, `chown` and `chgrp`, `-q` of `git clean`, `-v` and `-u`
+of `shred`), so `chmod -R --verbose 755 /srv/x` passes. A member with a git class is refused for each option of `git` except
+`--no-pager`, so the second reading changes no decision for it. `rm`, `tee`
+and `cat` read the options one way (`options_of`): a reading that takes a word
+sees fewer options and fewer operands, so it can only refuse less (`rm`,
+`tee`), and `cat` has no option that takes a value.
+
 Of the shells `sh`, `bash`, `zsh`, `dash` and `ksh`, it refuses `-c`, also in a
 cluster of options such as `-ec`, and a shell that reads its input: one with
 `-s`, one with no script file, and one whose script file is the input. The

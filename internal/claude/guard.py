@@ -660,25 +660,26 @@ FILE_WRITERS = {
 def check_file_writer(name, args, cwd):
     """Refuse a cp, mv, ln, install or truncate that writes a protected file:
     its destination, a file that it makes in a destination folder, or a file
-    of truncate. A path that a variable builds is not checked."""
+    of truncate. A path that a variable builds is not checked. An option that
+    no table lists is read both ways (see sweep)."""
     letters, names = FILE_WRITERS[name]
-    values = []
-    _, _, operands = options_of(args, letters, names, values)
-    target = next((w for o, w in values if o == "t" or o.startswith("--") and long_option(o, "target-directory")), None)
-    if name == "truncate":
-        destinations, sources = operands, []
-    elif target:
-        destinations, sources = [target], operands
-    else:
-        destinations, sources = operands[-1:], operands[:-1]
-    for word in destinations:
-        if word.built:
-            continue
-        path = absolute(word, cwd)
-        folder = target or word.value.endswith("/") or os.path.isdir(path)
-        made = [os.path.join(path, os.path.basename(s.value.rstrip("/"))) for s in sources if folder and not s.built]
-        if any(protected(p) for p in [path] + made):
-            refuse_protected()
+    for _, _, operands, values in option_readings(args, letters, names):
+        target = next((w for o, w in values if o == "t" or o.startswith("--") and long_option(o, "target-directory")),
+                      None)
+        if name == "truncate":
+            destinations, sources = operands, []
+        elif target:
+            destinations, sources = [target], operands
+        else:
+            destinations, sources = operands[-1:], operands[:-1]
+        for word in destinations:
+            if word.built:
+                continue
+            path = absolute(word, cwd)
+            folder = target or word.value.endswith("/") or os.path.isdir(path)
+            made = [os.path.join(path, os.path.basename(s.value.rstrip("/"))) for s in sources if folder and not s.built]
+            if any(protected(p) for p in [path] + made):
+                refuse_protected()
 
 
 def refuse_protected():
@@ -798,11 +799,36 @@ def sweep(first, step):
             continue
         for after in following:
             if after[1] > MAX_UNKNOWN:
-                raise unreadable("more than %d options that it does not know" % MAX_UNKNOWN)
+                raise too_many_options()
             if after not in seen:
                 seen.add(after)
                 pending.append(after)
     return ends
+
+
+def too_many_options():
+    return unreadable("more than %d options that it does not know" % MAX_UNKNOWN)
+
+
+def each_reading(read):
+    """Return each reading of words that hold options that no table lists, for
+    a reader of options that is not a sweep. read(taking) returns a reading, and
+    the places of the options in it that no table lists and that a word
+    follows; taking holds the places of the options that take that word. Each
+    such option is read both ways (see sweep), the reading with none first. A
+    reading with more than MAX_UNKNOWN such options is refused. Whether an
+    option is such a place depends only on the options before it, so adding the
+    places in order gives each reading once."""
+    found, pending = [], [()]
+    while pending:
+        taking = pending.pop()
+        reading, places = read(taking)
+        if len(places) > MAX_UNKNOWN:
+            raise too_many_options()
+        found.append(reading)
+        last = taking[-1] if taking else -1
+        pending += [taking + (place,) for place in places if place > last]
+    return found
 
 
 # The ways to read an option that no table lists: it takes the next word, or none.
@@ -926,15 +952,21 @@ def option_word(word, at):
     return Word(word.value[at:], word.bare[at:], word.built, word.quoted)
 
 
-def options_of(words, letters, names=(), values=None):
-    """Return the short option letters and the long options that words hold
-    before --, and the other words. A letter of letters takes a value, and so
-    does each long option of names. A list values gets a pair of each such
-    option, as the letter or as the long option written, and its value."""
-    short, long, other = set(), [], []
+def read_options(words, letters, names, taking, flags=("", ())):
+    """Return a reading of the options of words, and the places of the options
+    in it that no table lists and that a word follows (see each_reading). A
+    reading is the short option letters and the long options before --, the
+    other words, and a pair of each option with a value, as the letter or as
+    the long option written, and its value. A letter of letters takes a value,
+    and so does each long option of names. The letters and long options of
+    flags, a pair, are known to take no value, so they have one reading. An
+    option at a place of taking takes the next word, and no other option that
+    no table lists takes a word. Such an option does not take the last word."""
+    flag_letters, flag_names = flags
+    short, long, other, values, places = set(), [], [], [], []
     i = 0
     while i < len(words):
-        word = words[i]
+        at, word = i, words[i]
         value = word.value
         i += 1
         if value == "--":
@@ -946,19 +978,39 @@ def options_of(words, letters, names=(), values=None):
             if long_option(name, *names):
                 taken = [option_word(word, len(name) + 1)] if equals else words[i:i + 1]
                 i += not equals
-                if values is not None:
-                    values += [(name, w) for w in taken]
+                values += [(name, w) for w in taken]
+            elif not equals and i + 1 < len(words) and not long_option(name, *flag_names):
+                places.append(at)
+                i += at in taking
         elif value.startswith("-") and len(value) > 1:
             end, takes_next = cluster_reads(value, letters)[-1]
             given = value[1:end + 1]
             short.update(given)
-            if given[-1] in letters and values is not None:
+            if given[-1] in letters:
                 taken = words[i:i + 1] if takes_next else [option_word(word, len(given) + 1)]
                 values += [(given[-1], w) for w in taken]
+            elif i + 1 < len(words) and given[-1] not in flag_letters:
+                places.append(at)
+                i += at in taking
             i += takes_next
         else:
             other.append(word)
-    return short, long, other
+    return (short, long, other, values), places
+
+
+def options_of(words, letters, names=()):
+    """Return the reading of the options of words in which no option that no
+    table lists takes a word (see read_options), as the short options, the long
+    options and the other words. A caller that a second reading cannot change
+    uses it."""
+    return read_options(words, letters, names, ())[0][:3]
+
+
+def option_readings(words, letters, names=(), flags=("", ())):
+    """Return each reading of the options of words (see each_reading), each as
+    read_options gives it. A caller that must refuse a reading refuses when one
+    of them is refused."""
+    return each_reading(lambda taking: read_options(words, letters, names, taking, flags))
 
 
 def shell_refusal():
@@ -1042,68 +1094,95 @@ def check_source(args, cwd):
             check_script_file(args[at], cwd)
 
 
-def git_parts(args):
-    """Return the options of git before its subcommand, the subcommand and the
-    arguments of it."""
-    i = 0
+def read_git_options(args, taking):
+    """Return a reading of the options of git before its subcommand (see
+    read_options): the options, the subcommand and the arguments of it, and the
+    places of the options that no table lists and that a word follows."""
+    places, i = [], 0
     while i < len(args) and args[i].value.startswith("-") and args[i].value not in ("--help", "--version"):
-        i += 2 if args[i].value in ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env") else 1
+        value = args[i].value
+        if value in ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"):
+            i += 2
+        elif "=" in value or i + 2 >= len(args):
+            i += 1
+        else:
+            places.append(i)
+            i += 1 + (i in taking)
     if i >= len(args):
-        return args, None, []
-    return args[:i], args[i], args[i + 1:]
+        return (args, None, []), places
+    return (args[:i], args[i], args[i + 1:]), places
+
+
+def git_parts(args):
+    """Return each reading of the options of git before its subcommand, as the
+    options, the subcommand and the arguments of it. An option that no table
+    lists is read both ways (see sweep), and does not take the last word."""
+    return each_reading(lambda taking: read_git_options(args, taking))
 
 
 def forced_push(args):
-    short, long, other = options_of(args, "o", ("push-option", "repo", "receive-pack", "exec"))
-    return (has(short, long, "f", "force", "force-with-lease", "mirror")
-            or any(word.value.startswith("+") for word in other))
+    return any(has(short, long, "f", "force", "force-with-lease", "mirror")
+               or any(word.value.startswith("+") for word in other)
+               for short, long, other, _ in option_readings(args, "o", ("push-option", "repo", "receive-pack", "exec")))
 
 
 def forced_delete(args):
-    short, long, _ = options_of(args, "u", ("set-upstream-to", "sort", "format", "points-at"))
-    return "D" in short or has(short, long, "d", "delete") and has(short, long, "f", "force")
+    return any("D" in short or has(short, long, "d", "delete") and has(short, long, "f", "force")
+               for short, long, _, _ in option_readings(args, "u", ("set-upstream-to", "sort", "format", "points-at")))
 
 
 ALWAYS = "always"
 
+# The options of git clean that take no value (git clean -h of git 2.53.0).
+GIT_CLEAN_FLAGS = ("dfinqxX", ("quiet", "dry-run", "force", "interactive"))
+
+# The options of shred that take no value.
+SHRED_FLAGS = ("fuvxz", ("force", "remove", "verbose", "exact", "zero"))
+
+# The options of chmod, chown and chgrp that take no value.
+OWNER_FLAGS = ("cfvRhHLP", ("changes", "silent", "quiet", "verbose", "recursive", "preserve-root",
+                            "no-preserve-root", "dereference", "no-dereference"))
+
 
 def destructive_paths(name, args):
-    """Return None for a command that rule 1 does not name, ALWAYS for one
-    that is never allowed, else the paths that must be literal and not broad.
-    """
+    """Yield, for each reading of the options of args (see each_reading) that
+    rule 1 names, ALWAYS for one that is never allowed, else the paths that
+    must be literal and not broad. A command that no reading names yields
+    nothing."""
     if name == "rm":
         short, long, _ = options_of(args, "")
-        return ALWAYS if "r" in short or has(short, long, "R", "recursive") else None
-    if name in ("chmod", "chown", "chgrp"):
-        short, long, other = options_of(args, "")
+        if "r" in short or has(short, long, "R", "recursive"):
+            yield ALWAYS
+    elif name in ("chmod", "chown", "chgrp"):
         # A mode such as -w looks like options.
         mode_option = any(re.fullmatch(r"-[rwxXstugo,+=0-7]+", w.value) for w in args)
-        if not has(short, long, "R", "recursive"):
-            return None
-        first = 0 if mode_option or any(long_option(v, "reference") for v in long) else 1
-        return other[first:] or ALWAYS
-    if name == "rsync":
-        short, long, other = options_of(args, "BefMT")
-        # rsync takes no abbreviation of a long option. --del is the one short
-        # name that it has, and --delay-updates is another option.
-        if not any(v == "--del" or v.startswith("--delete") for v in long):
-            return None
-        return other[-1:] or ALWAYS
-    if name == "dd":
-        return [option_word(w, 3) for w in args if w.value.startswith("of=")] or None
-    if name == "shred":
-        return options_of(args, "ns", ("iterations", "size", "random-source"))[2] or ALWAYS
-    if name == "docker":
+        for short, long, other, _ in option_readings(args, "", (), OWNER_FLAGS):
+            if has(short, long, "R", "recursive"):
+                first = 0 if mode_option or any(long_option(v, "reference") for v in long) else 1
+                yield other[first:] or ALWAYS
+    elif name == "rsync":
+        for _, long, other, _ in option_readings(args, "BefMT"):
+            # rsync takes no abbreviation of a long option. --del is the one
+            # short name that it has, and --delay-updates is another option.
+            if any(v == "--del" or v.startswith("--delete") for v in long):
+                yield other[-1:] or ALWAYS
+    elif name == "dd":
+        paths = [option_word(w, 3) for w in args if w.value.startswith("of=")]
+        if paths:
+            yield paths
+    elif name == "shred":
+        for _, _, other, _ in option_readings(args, "ns", ("iterations", "size", "random-source"), SHRED_FLAGS):
+            yield other or ALWAYS
+    elif name == "docker":
         words = [w.value for w in args]
-        return ALWAYS if "system" in words and "prune" in words[words.index("system"):] else None
-    if name == "git":
-        _, subcommand, rest = git_parts(args)
-        if subcommand is None or subcommand.value != "clean":
-            return None
-        short, long, other = options_of(rest, "e", ("exclude",))
-        forced, dry = has(short, long, "f", "force"), has(short, long, "n", "dry-run")
-        return (other or ALWAYS) if forced and not dry else None
-    return None
+        if "system" in words and "prune" in words[words.index("system"):]:
+            yield ALWAYS
+    elif name == "git":
+        for _, subcommand, rest in git_parts(args):
+            if subcommand is not None and subcommand.value == "clean":
+                for short, long, other, _ in option_readings(rest, "e", ("exclude",), GIT_CLEAN_FLAGS):
+                    if has(short, long, "f", "force") and not has(short, long, "n", "dry-run"):
+                        yield other or ALWAYS
 
 
 def destructive_refusal(name):
@@ -1115,9 +1194,9 @@ def destructive_refusal(name):
 
 
 def check_sed(args):
-    short, long, _ = options_of(args, "efl", ("expression", "file", "line-length"))
-    if has(short, long, "i", "in-place"):
-        raise Refusal("sed", "do not use `sed -i`. Change a file with the Edit or Write tool")
+    for short, long, _, _ in option_readings(args, "efl", ("expression", "file", "line-length")):
+        if has(short, long, "i", "in-place"):
+            raise Refusal("sed", "do not use `sed -i`. Change a file with the Edit or Write tool")
 
 
 PRINT_ADDRESS = r"(?:\d+(?:~\d+)?|\$|/(?:\\.|[^\\/])*/[IM]?)"
@@ -1262,11 +1341,9 @@ class Call:
                 check_write(word, self.cwd)
         elif name in FILE_WRITERS:
             check_file_writer(name, args, self.cwd)
-        paths = destructive_paths(name, args)
-        if paths is None:
-            return
-        if paths == ALWAYS or "xargs" in wrappers or any(broad(p) for p in paths if not (in_find and p.value == "{}")):
-            raise destructive_refusal(name)
+        for paths in destructive_paths(name, args):
+            if paths == ALWAYS or "xargs" in wrappers or any(broad(p) for p in paths if not (in_find and p.value == "{}")):
+                raise destructive_refusal(name)
 
     def find(self, command, args):
         i, follows = 0, False
@@ -1287,7 +1364,8 @@ class Call:
                 while end < len(values) and values[end] != ";" and values[end - 1:end + 1] != ["{}", "+"]:
                     end += 1
                 for words, wrappers in unwrap(rest[at + 1:end]):
-                    removes = words and (name_of(words[0]) == "rm" or destructive_paths(name_of(words[0]), words[1:]))
+                    removes = words and (name_of(words[0]) == "rm"
+                                         or any(True for _ in destructive_paths(name_of(words[0]), words[1:])))
                     if removes and not safe:
                         raise destructive_refusal("find")
                     self.program(command, words, wrappers, in_find=True)
@@ -1303,7 +1381,9 @@ class Call:
         if self.commands.index(command) > self.cd_top or any(command.scope[:len(s)] == s for s in self.cd_scopes):
             raise Refusal("cd", "do not run git in a subshell that changes its folder. Run `cd '<folder>'` "
                           "alone, then run git")
-        options, subcommand, rest = git_parts(args)
+        # The reading that takes no word judges: an option that no table lists
+        # is refused as an option of git, so a second reading cannot change it.
+        options, subcommand, rest = git_parts(args)[0]
         options = [w for w in options if w.value != "--no-pager"]
         other = self.other_repository(options)
         if wrapped or options and not other or subcommand and subcommand.built:
