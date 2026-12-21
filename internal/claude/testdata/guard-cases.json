@@ -789,5 +789,6 @@
   {"member": "developer", "folder": "wt", "command": "env -1 -2 -3 -4 -5 env -1 -2 -3 -4 ls", "want": "parse", "why": "the limit counts each option of the command, not the readings that swallow one"},
   {"member": "developer", "folder": "wt", "command": "env -a", "want": "pass", "why": "an option with a value that is not there, and no command"},
   {"member": "developer", "folder": "wt", "command": "bash -Q", "want": "shell", "why": "an option that no table lists, with no word after it, and no script file"},
-  {"member": "developer", "folder": "wt", "command": "env -Z xargs nice rm -rf '{scratch}/x'", "want": "destructive", "why": "two readings reach the same word with different chains, and only one chain has xargs"}
+  {"member": "developer", "folder": "wt", "command": "env -Z xargs nice chmod -R 755 /srv/x", "want": "destructive", "why": "two readings reach the same word with different chains, and only one chain has xargs"},
+  {"member": "developer", "folder": "wt", "command": "env -Z nice chmod -R 755 /srv/x", "want": "pass", "why": "control of the row with xargs: no reading has xargs, and the path is literal"}
 ]
