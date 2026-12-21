@@ -325,7 +325,7 @@ func runGuard(t *testing.T, g guardHook, stdin string, extraEnv ...string) strin
 }
 
 // guardCaseCount is the number of rows of testdata/guard-cases.json.
-const guardCaseCount = 714
+const guardCaseCount = 718
 
 // TestGuardCommands runs the guard over each command that a member is told to
 // run, and over each form that the guard refuses.
