@@ -73,6 +73,7 @@ def refuse(tool, rule, reason, text):
 # START come before the shared part.
 import fnmatch
 import itertools
+import math
 
 FILE_TOOLS = {"Edit": "file_path", "Write": "file_path", "NotebookEdit": "notebook_path"}
 SHELL_TOOLS = ("Bash", "Monitor")
@@ -874,27 +875,30 @@ def sweep(first, step):
 
 
 def too_many_options():
-    return unreadable("more than %d options that it does not know" % MAX_UNKNOWN)
+    return unreadable("too many options that it does not know")
 
 
 def each_reading(read):
     """Return each reading of words that hold options that no table lists, for
     a reader of options that is not a sweep. read(taking) returns a reading, and
     the places of the options in it that no table lists and that a word
-    follows; taking holds the places of the options that take that word. Each
-    such option is read both ways (see sweep), the reading with none first. A
-    reading with more than MAX_UNKNOWN such options is refused. Whether an
+    follows, each with its number of other ways to read the option; taking maps
+    a place to the way that the reading takes there, from 1, and a place that it
+    does not hold has the way 0. Each such option is read each way (see
+    sweep), the reading with way 0 first. A reading whose options give more than
+    2 ** MAX_UNKNOWN readings is refused: that is, more than MAX_UNKNOWN
+    options that have two ways, and fewer when an option has more. Whether an
     option is such a place depends only on the options before it, so adding the
     places in order gives each reading once."""
     found, pending = [], [()]
     while pending:
-        taking = pending.pop()
-        reading, places = read(taking)
-        if len(places) > MAX_UNKNOWN:
+        chosen = pending.pop()
+        reading, places = read(dict(chosen))
+        if math.prod(ways + 1 for _, ways in places) > 1 << MAX_UNKNOWN:
             raise too_many_options()
         found.append(reading)
-        last = taking[-1] if taking else -1
-        pending += [taking + (place,) for place in places if place > last]
+        last = chosen[-1][0] if chosen else -1
+        pending += [chosen + ((place, way),) for place, ways in places if place > last for way in range(1, ways + 1)]
     return found
 
 
@@ -994,15 +998,17 @@ def has(short, long, letter, *names):
     return letter in short or any(long_option(v, *names) for v in long)
 
 
-def cluster_reads(option, letters):
+def cluster_reads(option, letters, known=""):
     """Return the ways to read the short option letters of option, as pairs of
     the place of the last letter that the reading gives and whether its value
     is the next word. A letter of letters takes a value and ends the cluster. A
-    letter that no table lists takes the rest of the cluster, or the next word
-    when it is the last, or takes none (see sweep)."""
+    letter of known takes none. A letter that no table lists takes the rest of
+    the cluster, or the next word when it is the last, or takes none (see
+    sweep). The last way is the one where no such letter takes a word."""
     reads = []
     for at, letter in enumerate(option[1:], 1):
-        reads.append((at, at == len(option) - 1))
+        if letter not in known:
+            reads.append((at, at == len(option) - 1))
         if letter in letters:
             return reads
     return reads + [(len(option) - 1, False)]
@@ -1026,9 +1032,13 @@ def read_options(words, letters, names, taking, flags=("", ())):
     other words, and a pair of each option with a value, as the letter or as
     the long option written, and its value. A letter of letters takes a value,
     and so does each long option of names. The letters and long options of
-    flags, a pair, are known to take no value, so they have one reading. An
-    option at a place of taking takes the next word, and no other option that
-    no table lists takes a word. Such an option does not take the last word."""
+    flags, a pair, are known to take no value, so they have one reading. A long
+    option at a place of taking takes the next word. A cluster of short options
+    is read as the wrappers read it (see cluster_reads): at a place of taking, the
+    way is the number of the read that gives the cluster its end, and a letter
+    that no table lists takes the rest of the cluster or the next word. No other
+    option that no table lists takes a word. Such an option does not take the
+    last word."""
     flag_letters, flag_names = flags
     short, long, other, values, places = set(), [], [], [], []
     i = 0
@@ -1047,18 +1057,19 @@ def read_options(words, letters, names, taking, flags=("", ())):
                 i += not equals
                 values += [(name, w) for w in taken]
             elif not equals and i + 1 < len(words) and not long_option(name, *flag_names):
-                places.append(at)
-                i += at in taking
+                places.append((at, 1))
+                i += taking.get(at, 0)
         elif value.startswith("-") and len(value) > 1:
-            end, takes_next = cluster_reads(value, letters)[-1]
+            reads = cluster_reads(value, letters, flag_letters)
+            guesses = [read for read in reads[:-1] if not (read[1] and i + 1 >= len(words))]
+            if guesses:
+                places.append((at, len(guesses)))
+            end, takes_next = guesses[taking[at] - 1] if at in taking else reads[-1]
             given = value[1:end + 1]
             short.update(given)
             if given[-1] in letters:
                 taken = words[i:i + 1] if takes_next else [option_word(word, len(given) + 1)]
                 values += [(given[-1], w) for w in taken]
-            elif i + 1 < len(words) and given[-1] not in flag_letters:
-                places.append(at)
-                i += at in taking
             i += takes_next
         else:
             other.append(word)
@@ -1070,7 +1081,7 @@ def options_of(words, letters, names=()):
     table lists takes a word (see read_options), as the short options, the long
     options and the other words. A caller that a second reading cannot change
     uses it."""
-    return read_options(words, letters, names, ())[0][:3]
+    return read_options(words, letters, names, {})[0][:3]
 
 
 def option_readings(words, letters, names=(), flags=("", ())):
@@ -1078,6 +1089,10 @@ def option_readings(words, letters, names=(), flags=("", ())):
     read_options gives it. A caller that must refuse a reading refuses when one
     of them is refused."""
     return each_reading(lambda taking: read_options(words, letters, names, taking, flags))
+
+
+# The short options of a shell that take a value.
+SHELL_VALUES = "oO"
 
 
 def shell_refusal():
@@ -1112,7 +1127,7 @@ def shell_step(args):
             if value[0] == "-" and "c" in value:
                 raise shell_refusal()
             reads_input = reads_input or value[0] == "-" and "s" in value
-            ways = read_ways(cluster_reads(value, "oO"))
+            ways = read_ways(cluster_reads(value, SHELL_VALUES))
         return [(place, n, False, reads_input) for place, n in readings(args, at, unknown, ways)]
 
     return step
@@ -1173,8 +1188,8 @@ def read_git_options(args, taking):
         elif "=" in value or i + 2 >= len(args):
             i += 1
         else:
-            places.append(i)
-            i += 1 + (i in taking)
+            places.append((i, 1))
+            i += 1 + taking.get(i, 0)
     if i >= len(args):
         return (args, None, []), places
     return (args[:i], args[i], args[i + 1:]), places
@@ -1190,17 +1205,19 @@ def git_parts(args):
 def forced_push(args):
     return any(has(short, long, "f", "force", "force-with-lease", "mirror")
                or any(word.value.startswith("+") for word in other)
-               for short, long, other, _ in option_readings(args, "o", ("push-option", "repo", "receive-pack", "exec")))
+               for short, long, other, _ in option_readings(args, *READERS["git push"]))
 
 
 def forced_delete(args):
     return any("D" in short or has(short, long, "d", "delete") and has(short, long, "f", "force")
-               for short, long, _, _ in option_readings(args, "u", ("set-upstream-to", "sort", "format", "points-at")))
+               for short, long, _, _ in option_readings(args, *READERS["git branch"]))
 
 
 ALWAYS = "always"
 
-# The options of git clean that take no value (git clean -h of git 2.53.0).
+# The options that take no value, of the programs that the guard knows them for:
+# a reading does not guess that such an option takes a word.
+# The options of git clean (git clean -h of git 2.53.0).
 GIT_CLEAN_FLAGS = ("dfinqxX", ("quiet", "dry-run", "force", "interactive"))
 
 # The options of shred that take no value.
@@ -1209,6 +1226,23 @@ SHRED_FLAGS = ("fuvxz", ("force", "remove", "verbose", "exact", "zero"))
 # The options of chmod, chown and chgrp that take no value.
 OWNER_FLAGS = ("cfvRhHLP", ("changes", "silent", "quiet", "verbose", "recursive", "preserve-root",
                             "no-preserve-root", "dereference", "no-dereference"))
+
+NO_FLAGS = ("", ())
+
+# The programs, other than the wrappers and FILE_WRITERS, and the subcommands of
+# git whose options the guard reads both ways: the short options and the long
+# options that take a value, and the options that take none.
+READERS = {
+    "chgrp": ("", (), OWNER_FLAGS),
+    "chmod": ("", (), OWNER_FLAGS),
+    "chown": ("", (), OWNER_FLAGS),
+    "git branch": ("u", ("set-upstream-to", "sort", "format", "points-at"), NO_FLAGS),
+    "git clean": ("e", ("exclude",), GIT_CLEAN_FLAGS),
+    "git push": ("o", ("push-option", "repo", "receive-pack", "exec"), NO_FLAGS),
+    "rsync": ("BefMT", (), NO_FLAGS),
+    "sed": ("efl", ("expression", "file", "line-length"), NO_FLAGS),
+    "shred": ("ns", ("iterations", "size", "random-source"), SHRED_FLAGS),
+}
 
 
 def destructive_paths(name, args):
@@ -1223,12 +1257,12 @@ def destructive_paths(name, args):
     elif name in ("chmod", "chown", "chgrp"):
         # A mode such as -w looks like options.
         mode_option = any(re.fullmatch(r"-[rwxXstugo,+=0-7]+", w.value) for w in args)
-        for short, long, other, _ in option_readings(args, "", (), OWNER_FLAGS):
+        for short, long, other, _ in option_readings(args, *READERS[name]):
             if has(short, long, "R", "recursive"):
                 first = 0 if mode_option or any(long_option(v, "reference") for v in long) else 1
                 yield other[first:] or ALWAYS
     elif name == "rsync":
-        for _, long, other, _ in option_readings(args, "BefMT"):
+        for _, long, other, _ in option_readings(args, *READERS[name]):
             # rsync takes no abbreviation of a long option. --del is the one
             # short name that it has, and --delay-updates is another option.
             if any(v == "--del" or v.startswith("--delete") for v in long):
@@ -1238,7 +1272,7 @@ def destructive_paths(name, args):
         if paths:
             yield paths
     elif name == "shred":
-        for _, _, other, _ in option_readings(args, "ns", ("iterations", "size", "random-source"), SHRED_FLAGS):
+        for _, _, other, _ in option_readings(args, *READERS[name]):
             yield other or ALWAYS
     elif name == "docker":
         words = [w.value for w in args]
@@ -1247,7 +1281,7 @@ def destructive_paths(name, args):
     elif name == "git":
         for _, subcommand, rest in git_parts(args):
             if subcommand is not None and subcommand.value == "clean":
-                for short, long, other, _ in option_readings(rest, "e", ("exclude",), GIT_CLEAN_FLAGS):
+                for short, long, other, _ in option_readings(rest, *READERS["git clean"]):
                     if has(short, long, "f", "force") and not has(short, long, "n", "dry-run"):
                         yield other or ALWAYS
 
@@ -1261,7 +1295,7 @@ def destructive_refusal(name):
 
 
 def check_sed(args):
-    for short, long, _, _ in option_readings(args, "efl", ("expression", "file", "line-length")):
+    for short, long, _, _ in option_readings(args, *READERS["sed"]):
         if has(short, long, "i", "in-place"):
             raise Refusal("sed", "do not use `sed -i`. Change a file with the Edit or Write tool")
 

@@ -1875,6 +1875,30 @@ and `cat` read the options one way (`options_of`): a reading that takes a word
 sees fewer options and fewer operands, so it can only refuse less (`rm`,
 `tee`), and `cat` has no option that takes a value.
 
+`read_options` reads a cluster of short options as the wrappers do
+(`cluster_reads`): an unlisted letter takes the rest of the cluster, or the next
+word when it is the last letter, or takes none, and a listed letter ends the
+cluster. So a cluster and its split spelling get one decision: `cp -Zt /tmp/a
+'<session>/f'` is refused as `cp -Z -t /tmp/a '<session>/f'` is (in one reading
+`-Z` takes the `t`, so `-t` takes no word and the last word is the
+destination), and `shred -Zn 3 /srv/x` is refused as `shred -Z -n 3 /srv/x` is
+(in one reading `3` is a path). A letter that the guard knows takes no value
+(`-v` of `shred`) is no place for a reading. A cluster is one option in the
+count of 8, with one way for each of its unlisted letters, so the limit is on
+the readings of a command: more than 2 to the power of 8 (256) readings are
+refused with `parse`. That is 9 options that have 2 ways, or fewer that have
+more: `cp -aRvufpLP -aRvufpLP a b` passes (100 readings), and the same with
+three such clusters (1000) is refused. `git` reads no cluster of options before
+its subcommand (`git -pP --version` prints `unknown option: -pP`, git 2.53.0),
+so `git_parts` reads each of them as one option. `TestGuardClusters` holds each
+reader to this: from the tables of the guard script, it makes for each wrapper,
+shell, file writer and other program (`READERS`), and for each short option
+that its table lists as taking a value, a cluster of that option after the
+letter `Z` and the same options split in words, and one cluster with two
+letters that no table lists, and requires the same decision for both, and the
+decision that the design gives. `source` and the dot list no option, so they
+have the cluster of two unlisted letters only.
+
 Of the shells `sh`, `bash`, `zsh`, `dash` and `ksh`, it refuses `-c`, also in a
 cluster of options such as `-ec`, and a shell that reads its input: one with
 `-s`, one with no script file, and one whose script file is the input. The

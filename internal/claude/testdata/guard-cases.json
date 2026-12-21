@@ -830,5 +830,18 @@
   {"member": "developer", "folder": "wt", "command": "sed -e --yy -e -i f", "want": "pass", "why": "control: no option that no table lists takes a word, and each -e takes its script"},
   {"member": "developer", "folder": "wt", "command": "sed -n -e -i f", "want": "sed", "why": "one reading of -n takes -e, and then -i is an option"},
   {"member": "developer", "folder": "wt", "command": "sed --zz=1 -e -i f", "want": "pass", "why": "control: an option written with = takes no next word"},
-  {"member": "solo", "folder": "main", "command": "git --foo=1 HEAD clean -fdx", "want": "pass", "why": "control: an option of git written with = takes no next word, so the subcommand is HEAD"}
+  {"member": "solo", "folder": "main", "command": "git --foo=1 HEAD clean -fdx", "want": "pass", "why": "control: an option of git written with = takes no next word, so the subcommand is HEAD"},
+  {"member": "developer", "folder": "wt", "command": "cp -Zt /tmp/a '{session}/f'", "want": "protected", "why": "one reading of -Z takes the rest of the cluster, so -t is no option and the last word is the destination"},
+  {"member": "developer", "folder": "wt", "command": "cp -Z -t /tmp/a '{session}/f'", "want": "protected", "why": "control: the split spelling of the row before gives the same decision"},
+  {"member": "developer", "folder": "wt", "command": "cp -t /tmp/a '{session}/f'", "want": "pass", "why": "control: -t takes /tmp/a as the destination, and the session file is a source"},
+  {"member": "developer", "folder": "wt", "command": "shred -Zn 3 '{scratch}/tree'", "want": "destructive", "why": "one reading of -Z takes the rest of the cluster, so -n takes no value and 3 is a path"},
+  {"member": "developer", "folder": "wt", "command": "shred -Z -n 3 '{scratch}/tree'", "want": "destructive", "why": "control: the split spelling of the row before gives the same decision"},
+  {"member": "developer", "folder": "wt", "command": "shred -n 3 '{scratch}/tree'", "want": "pass", "why": "control: -n takes 3, and the path is literal"},
+  {"member": "developer", "folder": "wt", "command": "cp -aRvufpLP -aRvufpLP -aRvufpLP '{scratch}/a' '{scratch}/b'", "want": "parse", "why": "three clusters of nine letters that no table lists give 1000 readings, more than the 256 of eight options"},
+  {"member": "developer", "folder": "wt", "command": "cp -aRvufpLP -aRvufpLP '{scratch}/a' '{scratch}/b'", "want": "pass", "why": "control: two such clusters give 100 readings, and none refuses"},
+  {"member": "developer", "folder": "wt", "command": "cp -abcdefg -abcdefg --x1 --x2 '{scratch}/a' '{scratch}/b'", "want": "pass", "why": "two clusters of seven letters (8 readings each) and two long options (2 each) give 256 readings, the limit"},
+  {"member": "developer", "folder": "wt", "command": "cp -abcdefg -abcdefg --x1 --x2 --x3 '{scratch}/a' '{scratch}/b'", "want": "parse", "why": "one more long option gives 512 readings"},
+  {"member": "developer", "folder": "wt", "command": "chmod -Rv 755 '{scratch}/tree'", "want": "pass", "why": "control: both letters of the cluster take no value, so it has one reading"},
+  {"member": "developer", "folder": "wt", "command": "shred -Z '{scratch}/tree'", "want": "pass", "why": "a letter that no table lists does not take the last word, which is the path"},
+  {"member": "developer", "folder": "wt", "command": "sed -nZ -e -i f", "want": "sed", "why": "one reading of the last letter Z takes -e, and then -i is an option"}
 ]
