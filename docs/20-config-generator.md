@@ -1812,7 +1812,8 @@ cluster of options such as `-ec`, and a shell that reads its input: one with
 script file is the input when it is `/dev/stdin`, `/dev/fd/<n>`,
 `/proc/<pid>/fd/<n>`, `/proc/self/fd/<n>` or `/proc/thread-self/fd/<n>` (the
 guard reads the path as bash does, with `.` and `..` resolved), or a process
-substitution `<(...)`. It also refuses `eval`, and `env` with `-S` as a letter
+substitution `<(...)`. It refuses `source` and the dot with such a script file
+by the same check, and it also refuses `eval`, and `env` with `-S` as a letter
 of a cluster of short options (`-S`, `-vS`, `-iS`, `-ivS`) or with the long
 option `--split-string` or a short form of it, with `=` or as two words. The
 guard reads the options of `env` again after each assignment, because the
@@ -1823,7 +1824,9 @@ reads the list of shells and the list of wrappers from the guard script. It
 gives each shell, alone and behind each wrapper, each way to pass a command text
 (`-c` alone and in a cluster, a pipe, `<<<`, a heredoc, the standard input as a
 file, `<( )`). It gives `env`, alone and behind each wrapper, each form of
-`-S` with no assignment and with one or two assignments before it. So a shell or
+`-S` with no assignment and with one or two assignments before it. It gives
+`source` and the dot, alone and behind each wrapper that lets a shell run a
+builtin, the forms of the standard input as a file and of `<( )`. So a shell or
 a wrapper that a change adds gets these cases. The other forms stay open (see
 **What the guard does not see**).
 

@@ -127,26 +127,55 @@ func envForms() []formCase {
 	}
 }
 
+// builtinWrappers are the wrappers that a shell lets run a builtin.
+func builtinWrappers() []string { return []string{"", "builtin", "command", "time"} }
+
+// sourceForms returns the ways to give source and the dot a script file that is
+// the standard input, and ways that look like them and do not. {src} is the
+// builtin, with the wrapper before it.
+func sourceForms() []formCase {
+	return []formCase{
+		{"{src} /dev/stdin", ruleShell},
+		{"echo ls | {src} /dev/stdin", ruleShell},
+		{"{src} /dev/fd/0", ruleShell},
+		{"{src} /proc/self/fd/0", ruleShell},
+		{"{src} <(echo ls)", ruleShell},
+		{"{src} -- /dev/stdin", ruleShell},
+		{"{src} ./x.sh", pass},
+		{"{src} \"$f\"", pass},
+		{"{src} ./x.sh /dev/stdin", pass},
+		{"{src} /dev/stdin.sh", pass},
+	}
+}
+
 // guardShellFormCases is the number of cases of TestGuardShellForms: each of
 // the 20 forms of shellForms for each of the 5 shells with no wrapper and
-// behind each of the 13 wrappers, and each of the 26 forms of envForms with no
-// wrapper and behind each of the 13 wrappers. A new shell or wrapper changes
-// it.
-const guardShellFormCases = 5*14*20 + 14*26
+// behind each of the 13 wrappers, each of the 26 forms of envForms with no
+// wrapper and behind each of the 13 wrappers, and each of the 10 forms of
+// sourceForms for source and the dot, with no wrapper and behind each of the 3
+// wrappers of builtinWrappers. A new shell or wrapper changes it.
+const guardShellFormCases = 5*14*20 + 14*26 + 2*4*10
 
 // TestGuardShellForms checks each shell and each wrapper that the guard lists,
 // from the guard script itself, with each way to give a command text: a shell
-// refuses each of them and runs a script file, and env refuses each form of -S
-// in each order of its words. A shell or a wrapper that a change adds to a list
-// gets these cases.
+// refuses each of them and runs a script file, env refuses each form of -S in
+// each order of its words, and source and the dot refuse a script file that is
+// the standard input. A shell or a wrapper that a change adds to a list gets
+// these cases.
 func TestGuardShellForms(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
 	g := newGuardHook(t, f, memberDev)
 	lists := readGuardLists(t, g)
+	for _, name := range builtinWrappers() {
+		if _, ok := lists.Wrappers[name]; name != "" && !ok {
+			t.Fatalf("the guard has no wrapper %q", name)
+		}
+	}
 	cases := slices.Concat(
 		expandForms(shellForms(), "{sh}", lists.Shells, lists.prefixes()),
 		expandForms(envForms(), "{env}", []string{envProgram}, lists.prefixes()),
+		expandForms(sourceForms(), "{src}", []string{"source", "."}, builtinWrappers()),
 	)
 	compared := testutil.CountCases(t, guardShellFormCases)
 	for _, c := range cases {

@@ -905,9 +905,23 @@ def check_shell(args, cwd):
         i += value[-1] in "oO"
     if reads_input or i >= len(args):
         raise shell_refusal()
-    script = args[i]
+    check_script_file(args[i], cwd)
+
+
+def check_script_file(script, cwd):
+    """Refuse a script file that is the standard input or a process
+    substitution. A path that a variable builds is not checked."""
     if script.built and script.value.startswith("<(") or INPUT_FILE.fullmatch(os.path.normpath(absolute(script, cwd))):
         raise shell_refusal()
+
+
+def check_source(args, cwd):
+    """Refuse source and the dot with a script file of a shell that reads its
+    input."""
+    if args[:1] and args[0].value == "--":
+        args = args[1:]
+    if args:
+        check_script_file(args[0], cwd)
 
 
 def git_parts(args):
@@ -1110,6 +1124,8 @@ class Call:
         name, args = name_of(words[0]), words[1:]
         if name in SHELLS:
             check_shell(args, self.cwd)
+        elif name in ("source", "."):
+            check_source(args, self.cwd)
         elif name == "eval":
             raise shell_refusal()
         elif name == "git":
