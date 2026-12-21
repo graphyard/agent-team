@@ -21,11 +21,20 @@ const (
 	envProgram  = "env"
 )
 
-// guardLists is what the test reads from the guard script itself: its shells,
-// and its wrappers with the number of words that each takes before its command.
+// wrapperTable is the table of a wrapper in the guard script: the short options
+// and the long options that take a value, and the number of words that the
+// wrapper takes before its command.
+type wrapperTable struct {
+	Short  string   `json:"short"`
+	Long   []string `json:"long"`
+	Before int      `json:"before"`
+}
+
+// guardLists is what the test reads from the guard script itself: its shells
+// and its wrappers.
 type guardLists struct {
-	Shells   []string       `json:"shells"`
-	Wrappers map[string]int `json:"wrappers"`
+	Shells   []string                `json:"shells"`
+	Wrappers map[string]wrapperTable `json:"wrappers"`
 }
 
 // listProgram prints the lists of a guard script as JSON. The script gives the
@@ -34,7 +43,8 @@ const listProgram = `import importlib.util, json, sys
 spec = importlib.util.spec_from_file_location("guard", sys.argv[1])
 guard = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(guard)
-print(json.dumps({"shells": guard.SHELLS, "wrappers": {n: w[2] for n, w in guard.WRAPPERS.items()}}))
+wrappers = {n: {"short": w[0], "long": list(w[1]), "before": w[2]} for n, w in guard.WRAPPERS.items()}
+print(json.dumps({"shells": guard.SHELLS, "wrappers": wrappers}))
 `
 
 func readGuardLists(t *testing.T, g guardHook) guardLists {
@@ -54,15 +64,36 @@ func readGuardLists(t *testing.T, g guardHook) guardLists {
 	return lists
 }
 
-// prefixes returns "" and, for each wrapper, the words that start a command
-// that it runs: the wrapper, and a value for each word that it takes first.
-func (l guardLists) prefixes() []string {
-	prefixes := make([]string, 1, len(l.Wrappers)+1)
+// words returns, for each wrapper, the words that start a command that it
+// runs: the wrapper, and a value for each word that it takes first.
+func (l guardLists) words() []string {
+	words := make([]string, 0, len(l.Wrappers))
 	for _, name := range slices.Sorted(maps.Keys(l.Wrappers)) {
-		prefixes = append(prefixes, name+strings.Repeat(" 5", l.Wrappers[name]))
+		words = append(words, l.word(name))
 	}
-	return prefixes
+	return words
 }
+
+func (l guardLists) word(name string) string {
+	return name + strings.Repeat(" 5", l.Wrappers[name].Before)
+}
+
+// optionWords returns the words of each wrapper as words does, for a form that
+// gives the wrapper an option. At the start of a command, time is a keyword
+// that reads -p only, and bash runs any other option as the command, so it
+// goes behind command, where it is the program that reads its options.
+func (l guardLists) optionWords() []string {
+	words := l.words()
+	for i, word := range words {
+		if strings.HasPrefix(word, "time") {
+			words[i] = "command " + word
+		}
+	}
+	return words
+}
+
+// prefixes returns "" and the words of each wrapper.
+func (l guardLists) prefixes() []string { return append([]string{""}, l.words()...) }
 
 // formCase is a command form and its decision.
 type formCase struct{ form, want string }
@@ -231,37 +262,206 @@ func sourceForms() []formCase {
 	}
 }
 
-// guardShellFormCases is the number of cases of TestGuardShellForms. With no
-// wrapper and behind each of the 13 wrappers (14 prefixes), it has: each of the
-// 20 forms of shellForms for each of the 5 shells, each of the 46 forms of
-// envForms, each of the 4 forms of wrapperForms, each of the 19 forms of
-// timeoutForms, and each of the 8 paths of stdinPaths for each of the 5 shells.
-// For source and the dot, it has each of the 10 forms of sourceForms and each
-// of the 8 paths, with no wrapper and behind each of the 3 wrappers of
-// builtinWrappers (4 prefixes). A new shell or wrapper changes it.
-const guardShellFormCases = 5*14*20 + 14*46 + 14*4 + 14*19 + 5*14*8 + 2*4*10 + 2*4*8
+// shellOptionForms returns a shell with an option that no table lists, with a
+// value word and without one, before -c, a stdin path, a process substitution
+// and a script file, and the options that its table lists, which keep their one
+// reading. {sh} is the shell, with the wrapper before it.
+func shellOptionForms() []formCase {
+	return []formCase{
+		{"{sh} -Q x -c 'ls'", ruleShell},
+		{"{sh} -Q -c 'ls'", ruleShell},
+		{"{sh} -ZY x -c 'ls'", ruleShell},
+		{"{sh} -Zo x -c 'ls'", ruleShell},
+		{"{sh} --zz x -c 'ls'", ruleShell},
+		{"{sh} --zz -c 'ls'", ruleShell},
+		{"{sh} -Q x /dev/stdin", ruleShell},
+		{"{sh} -Q /dev/stdin", ruleShell},
+		{"{sh} --zz x /dev/stdin", ruleShell},
+		{"{sh} --zz /dev/stdin", ruleShell},
+		{"{sh} -Q x <(echo ls)", ruleShell},
+		{"{sh} -Q", ruleShell},
+		{"{sh} -O extglob /dev/stdin", ruleShell},
+		{"{sh} --rcfile x -c 'ls'", ruleShell},
+		{"{sh} -Q x script.sh", pass},
+		{"{sh} -Q script.sh", pass},
+		{"{sh} --zz x script.sh", pass},
+		{"{sh} --zz script.sh", pass},
+		{"{sh} -o -c script.sh", pass},
+		{"{sh} -O -c script.sh", pass},
+		{"{sh} --rcfile -c script.sh", pass},
+		{"{sh} --init-file -c script.sh", pass},
+	}
+}
+
+// wrapperOptionForms returns a wrapper with an option that no table lists, with
+// a value word and without one, before plain words, a shell with -c, a stdin
+// path and a process substitution. {w} is the wrapper, with the words that it
+// takes first.
+func wrapperOptionForms() []formCase {
+	return []formCase{
+		{"{w} -Z rm -rf \"$D\"", ruleDestructive},
+		{"{w} -Z x rm -rf \"$D\"", ruleDestructive},
+		{"{w} -ZY x rm -rf \"$D\"", ruleDestructive},
+		{"{w} --zz rm -rf \"$D\"", ruleDestructive},
+		{"{w} --zz x rm -rf \"$D\"", ruleDestructive},
+		{"{w} -Z x git -C /x status", ruleGitForm},
+		{"{w} --zz x git -C /x status", ruleGitForm},
+		{"{w} -Z x bash -c 'ls'", ruleShell},
+		{"{w} --zz x bash -c 'ls'", ruleShell},
+		{"{w} -Z x bash /dev/stdin", ruleShell},
+		{"{w} -Z x bash <(echo ls)", ruleShell},
+		{"{w} -Z x ls", pass},
+		{"{w} --zz x ls", pass},
+		{"{w} -Z ls", pass},
+	}
+}
+
+// valueShortForms and valueLongForms return a short option and a long option
+// that a table lists as taking a value. {w} is the wrapper, and {o} the option
+// without its dashes. With the option as its value taker, the next word is its
+// value, so git behind it is not run in the form that the guard refuses.
+// With the option taking no value, that git would be refused, so the third form
+// of each fails when a table lacks the option.
+func valueShortForms() []formCase {
+	return []formCase{
+		{"{w} -{o} v rm -rf \"$D\"", ruleDestructive},
+		{"{w} -{o}v rm -rf \"$D\"", ruleDestructive},
+		{"{w} -{o} git -C /x status", pass},
+	}
+}
+
+func valueLongForms() []formCase {
+	return []formCase{
+		{"{w} --{o} v rm -rf \"$D\"", ruleDestructive},
+		{"{w} --{o}=v rm -rf \"$D\"", ruleDestructive},
+		{"{w} --{o} git -C /x status", pass},
+	}
+}
+
+// sourceOptionForms returns source and the dot with an option that no table
+// lists, with a value word and without one, and the option -p of bash. {src}
+// is the builtin, with the wrapper before it.
+func sourceOptionForms() []formCase {
+	return []formCase{
+		{"{src} -Z /dev/stdin", ruleShell},
+		{"{src} -Z x /dev/stdin", ruleShell},
+		{"{src} --zz x /dev/stdin", ruleShell},
+		{"{src} -Z x <(echo ls)", ruleShell},
+		{"{src} -p /x /dev/stdin", ruleShell},
+		{"{src} -p /x <(echo ls)", ruleShell},
+		{"{src} -Z x ./env.sh", pass},
+		{"{src} -Z ./env.sh", pass},
+		{"{src} --zz x ./env.sh", pass},
+		{"{src} -Z x ./env.sh /dev/stdin", pass},
+		{"{src} -p /x ./env.sh", pass},
+	}
+}
+
+// formTemplates returns each group of forms of TestGuardShellForms by its name.
+// The test writes them to a golden file, so that a swap of one form for another
+// shows, which the count of the cases does not.
+func formTemplates() map[string][]formCase {
+	return map[string][]formCase{
+		"shell":               shellForms(),
+		"shell-stdin":         stdinForms("{sh} {path}"),
+		"shell-option":        shellOptionForms(),
+		"shell-option-stdin":  stdinForms("{sh} -Q x {path}"),
+		"env-split":           envForms(),
+		"wrapper":             wrapperForms(),
+		"wrapper-option":      wrapperOptionForms(),
+		"value-short":         valueShortForms(),
+		"value-long":          valueLongForms(),
+		"timeout":             timeoutForms(),
+		"source":              sourceForms(),
+		"source-stdin":        stdinForms("{src} {path}"),
+		"source-option":       sourceOptionForms(),
+		"source-option-stdin": stdinForms("{src} -Z x {path}"),
+	}
+}
+
+// formsGolden returns the text of the golden file of formTemplates.
+func formsGolden(templates map[string][]formCase) []byte {
+	var lines []string
+	for _, name := range slices.Sorted(maps.Keys(templates)) {
+		lines = append(lines, "## "+name)
+		for _, c := range templates[name] {
+			lines = append(lines, c.want+"\t"+c.form)
+		}
+	}
+	return []byte(strings.Join(lines, "\n") + "\n")
+}
+
+// valueOptionCases returns, for each option that a wrapper table lists as taking
+// a value, the forms of valueShortForms or valueLongForms. The -S of env is the
+// shell rule of envForms.
+func valueOptionCases(lists guardLists, templates map[string][]formCase) []formCase {
+	var cases []formCase
+	for _, name := range slices.Sorted(maps.Keys(lists.Wrappers)) {
+		table := lists.Wrappers[name]
+		words := lists.word(name)
+		if name == "time" {
+			words = "command " + words
+		}
+		for _, letter := range table.Short {
+			if name != envProgram || letter != 'S' {
+				cases = append(cases, replaceAll(templates["value-short"], "{w}", words, "{o}", string(letter))...)
+			}
+		}
+		for _, long := range table.Long {
+			cases = append(cases, replaceAll(templates["value-long"], "{w}", words, "{o}", long)...)
+		}
+	}
+	return cases
+}
+
+// guardShellFormCases is the number of cases of TestGuardShellForms. Each of the
+// 5 shells, with no wrapper and behind each of the 13 wrappers (14 prefixes),
+// has the 20 forms of shellForms, the 8 stdin paths, the 22 forms of
+// shellOptionForms and the 8 stdin paths with an option. env has the 46 forms of
+// envForms behind each prefix. Each of the 14 programs (none, and each wrapper),
+// behind each prefix, has the 4 forms of wrapperForms. Each of the 13 wrappers
+// has the 14 forms of wrapperOptionForms, and each option of a table that takes
+// a value (34 short options without the -S of env, and 21 long) has 3 forms. A
+// timeout behind each prefix has the 19 forms of timeoutForms. source and the
+// dot, with no wrapper and behind each of the 3 wrappers of builtinWrappers (4
+// prefixes), have the 10 forms of sourceForms, the 8 stdin paths, the 11 forms
+// of sourceOptionForms and the 8 stdin paths with an option. A new shell,
+// wrapper or option of a table changes it.
+const guardShellFormCases = 5*14*(20+8+22+8) + 14*46 + 14*14*4 + 13*14 + 3*(34+21) + 14*19 + 2*4*(10+8+11+8)
 
 // TestGuardShellForms checks each shell and each wrapper that the guard lists,
 // from the guard script itself, with each way to give a command text: a shell
 // refuses each of them and runs a script file, env refuses each form of -S in
 // each order of its words, and source and the dot refuse a script file that is
-// the standard input. Each wrapper has plain words behind it, and timeout has
-// its options before and after its duration. A shell or a wrapper that a change
-// adds to a list gets these cases.
+// the standard input. Each wrapper has plain words behind each wrapper, and
+// timeout has its options before and after its duration. Each shell, wrapper,
+// source and the dot has an option that no table lists, with a value word and
+// without one, and each option that a table lists as taking a value has a form
+// that fails when the table lacks it. A shell or a wrapper that a change adds
+// to a list gets these cases. The forms are in a golden file, so a swap of one
+// for another shows.
 func TestGuardShellForms(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
 	g := newGuardHook(t, f, memberDev)
 	lists := readGuardLists(t, g)
-	prefixes, builtins := lists.prefixes(), builtinWrappers()
+	templates := formTemplates()
+	testutil.AssertGolden(t, "testdata/guard-shell-forms.golden", formsGolden(templates))
+	prefixes, builtins, sources := lists.prefixes(), builtinWrappers(), []string{"source", "."}
 	cases := slices.Concat(
-		expandForms(shellForms(), "{sh}", lists.Shells, prefixes),
-		expandForms(stdinForms("{sh} {path}"), "{sh}", lists.Shells, prefixes),
-		expandForms(envForms(), "{env}", []string{envProgram}, prefixes),
-		expandForms(wrapperForms(), "{w}", []string{""}, prefixes),
-		expandForms(timeoutForms(), "{timeout}", []string{"timeout"}, prefixes),
-		expandForms(sourceForms(), "{src}", []string{"source", "."}, builtins),
-		expandForms(stdinForms("{src} {path}"), "{src}", []string{"source", "."}, builtins),
+		expandForms(templates["shell"], "{sh}", lists.Shells, prefixes),
+		expandForms(templates["shell-stdin"], "{sh}", lists.Shells, prefixes),
+		expandForms(templates["shell-option"], "{sh}", lists.Shells, prefixes),
+		expandForms(templates["shell-option-stdin"], "{sh}", lists.Shells, prefixes),
+		expandForms(templates["env-split"], "{env}", []string{envProgram}, prefixes),
+		expandForms(templates["wrapper"], "{w}", slices.Concat([]string{""}, lists.words()), prefixes),
+		expandForms(templates["wrapper-option"], "{w}", lists.optionWords(), []string{""}),
+		valueOptionCases(lists, templates),
+		expandForms(templates["timeout"], "{timeout}", []string{"timeout"}, prefixes),
+		expandForms(templates["source"], "{src}", sources, builtins),
+		expandForms(templates["source-stdin"], "{src}", sources, builtins),
+		expandForms(templates["source-option"], "{src}", sources, builtins),
+		expandForms(templates["source-option-stdin"], "{src}", sources, builtins),
 	)
 	compared := testutil.CountCases(t, guardShellFormCases)
 	for _, c := range cases {
@@ -273,6 +473,17 @@ func TestGuardShellForms(t *testing.T) {
 			}
 		})
 	}
+}
+
+// replaceAll returns the forms with each old text of pairs replaced by the new
+// text that follows it.
+func replaceAll(forms []formCase, pairs ...string) []formCase {
+	replacer := strings.NewReplacer(pairs...)
+	cases := make([]formCase, 0, len(forms))
+	for _, c := range forms {
+		cases = append(cases, formCase{replacer.Replace(c.form), c.want})
+	}
+	return cases
 }
 
 // expandForms returns each form for each program behind each prefix, with the
