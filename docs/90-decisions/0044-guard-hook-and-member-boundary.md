@@ -29,9 +29,10 @@ below on 2026-12-20.
 - The guard refuses each heredoc and each `sed -i`, a `cat` that waits for
   input, each recursive `rm`, `sh -c`, `bash -c`, `eval`, a shell that reads
   its input (also with `/dev/stdin`, `/dev/fd/<n>`, `/proc/<pid>/fd/<n>` or
-  `<(...)` as its script file), `env -S` (also in a cluster such as `-vS`, as
-  `--split-string`, and after an assignment, as in `env X=1 -S 'ls'`), and a
-  command that it cannot read. A script file runs.
+  `<(...)` as its script file), `source` and the dot with such a script file,
+  `env -S` (also in a cluster such as `-vS`, as `--split-string`, and after an
+  assignment, as in `env X=1 -S 'ls'`), and a command that it cannot read. A
+  script file runs.
 - The guard refuses a destructive command of operating rule 1 on a built
   path, and on a broad one: `/`, the home folder, a temporary folder, the
   project root, the work root, the root of each worktree of the work root, and

@@ -695,5 +695,22 @@
   {"member": "developer", "folder": "wt", "command": "env X=1 -u Y ls", "want": "pass", "why": "an option with a value after an assignment is not -S"},
   {"member": "developer", "folder": "wt", "command": "env -i PATH=/usr/bin go test ./...", "want": "pass", "why": "assignments, then the program"},
   {"member": "developer", "folder": "wt", "command": "env X=1 -u Y rm -rf \"$D\"", "want": "destructive", "why": "the program after an option that follows an assignment is judged"},
-  {"member": "developer", "folder": "wt", "command": "env X=1 -C . rm -rf \"$D\"", "want": "destructive", "why": "the chdir option after an assignment takes its value"}
+  {"member": "developer", "folder": "wt", "command": "env X=1 -C . rm -rf \"$D\"", "want": "destructive", "why": "the chdir option after an assignment takes its value"},
+  {"member": "developer", "folder": "wt", "command": "source /dev/stdin", "want": "shell", "why": "source reads its script file from the standard input"},
+  {"member": "developer", "folder": "wt", "command": ". /dev/stdin", "want": "shell", "why": "a dot reads its script file from the standard input"},
+  {"member": "developer", "folder": "wt", "command": "echo ls | source /dev/stdin", "want": "shell", "why": "a pipe into source of a stdin path"},
+  {"member": "developer", "folder": "wt", "command": "source /dev/fd/0", "want": "shell", "why": "a descriptor path as the script file of source"},
+  {"member": "developer", "folder": "wt", "command": ". /proc/self/fd/0", "want": "shell", "why": "a proc descriptor path as the script file of a dot"},
+  {"member": "developer", "folder": "wt", "command": "source <(echo ls)", "want": "shell", "why": "a process substitution as the script file of source"},
+  {"member": "developer", "folder": "wt", "command": ". <(echo 'git -C x status')", "want": "shell", "why": "a process substitution as the script file of a dot"},
+  {"member": "developer", "folder": "wt", "command": "source -- /dev/stdin", "want": "shell", "why": "a stdin path after --"},
+  {"member": "developer", "folder": "wt", "command": "builtin source /dev/stdin", "want": "shell", "why": "source behind builtin"},
+  {"member": "developer", "folder": "wt", "command": "command . <(echo ls)", "want": "shell", "why": "a dot behind command"},
+  {"member": "developer", "folder": "wt", "command": "time source /dev/stdin", "want": "shell", "why": "source behind time"},
+  {"member": "developer", "folder": "wt", "command": "source ./x.sh", "want": "pass", "why": "a script file of source that a path names stays open"},
+  {"member": "developer", "folder": "wt", "command": ". ./env.sh", "want": "pass", "why": "a script file of a dot that a path names stays open"},
+  {"member": "developer", "folder": "wt", "command": "source \"$f\"", "want": "pass", "why": "a script file that a variable names stays open"},
+  {"member": "developer", "folder": "wt", "command": "source ./x.sh /dev/stdin", "want": "pass", "why": "a stdin path as an argument of the script is not its file"},
+  {"member": "developer", "folder": "wt", "command": "source /dev/stdin.sh", "want": "pass", "why": "a file whose name starts like a stdin path"},
+  {"member": "developer", "folder": "wt", "command": "source", "want": "pass", "why": "source with no file is an error of the shell, not a command text"}
 ]
