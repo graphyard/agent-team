@@ -167,6 +167,7 @@ func (f *guardFixture) expand(command string) string {
 	return strings.NewReplacer(
 		"{main}", f.root, "{wt}", f.worktree, "{task}", f.task, "{probes}", f.probes,
 		"{scratch}", f.scratch, "{other}", f.other, "{work}", f.work, "{home}", os.Getenv("HOME"),
+		"{session}", f.session, "{state}", f.state,
 	).Replace(command)
 }
 
@@ -319,7 +320,7 @@ func runGuard(t *testing.T, g guardHook, stdin string, extraEnv ...string) strin
 }
 
 // guardCaseCount is the number of rows of testdata/guard-cases.json.
-const guardCaseCount = 589
+const guardCaseCount = 633
 
 // TestGuardCommands runs the guard over each command that a member is told to
 // run, and over each form that the guard refuses.
@@ -446,13 +447,37 @@ func TestGuardProtected(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	cases := protectedCases(f, config, link)
+	compared := testutil.CountCases(t, 31)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			var extra []string
+			if c.env != "" {
+				extra = []string{c.env}
+			}
+			if got := runGuard(t, g, hookInput(t, c.tool, f.worktree, c.input), extra...); got != c.want {
+				t.Errorf("decision = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// protectedCase is one case of TestGuardProtected: the environment, the
+// tool and its input, and the decision.
+type protectedCase struct {
+	name, env, tool string
+	input           map[string]string
+	want            string
+}
+
+// protectedCases returns the cases of TestGuardProtected for the config folder
+// config and a link to it.
+func protectedCases(f *guardFixture, config, link string) []protectedCase {
 	set := configEnv + "=" + config
 	file := func(path string) map[string]string { return map[string]string{keyFilePath: path} }
-	cases := []struct {
-		name, env, tool string
-		input           map[string]string
-		want            string
-	}{
+	return []protectedCase{
 		{"edit config", set, guardEdit, file(config + "/settings.json"), ruleProtected},
 		{"write config", set, guardWrite, file(config + "/new"), ruleProtected},
 		{"notebook config", set, guardNotebook, map[string]string{"notebook_path": config + "/n.ipynb"}, ruleProtected},
@@ -476,6 +501,18 @@ func TestGuardProtected(t *testing.T) {
 			"a redirect to a path that a variable builds", set, guardBash,
 			commandInput("echo x > \"$" + configEnv + "/settings.json\""), pass,
 		},
+		{
+			"a copy into the config folder", set, guardBash,
+			commandInput("cp x '" + config + "/settings.json'"), ruleProtected,
+		},
+		{
+			"a copy to a path that a variable builds", set, guardBash,
+			commandInput("cp x \"$" + configEnv + "/settings.json\""), pass,
+		},
+		{
+			"a copy into a folder of the state with no slash", "", guardBash,
+			commandInput("cp /tmp/x/cd-developer.json '" + f.state + "'"), ruleProtected,
+		},
 		{"a source file", set, guardWrite, file(f.worktree + "/a.go"), pass},
 		{"another file of .claude", "", guardWrite, file(f.worktree + "/.claude/other.json"), pass},
 		{"settings.json outside .claude", "", guardWrite, file(f.worktree + "/sub/settings.json"), pass},
@@ -490,20 +527,6 @@ func TestGuardProtected(t *testing.T) {
 			"a path from the home folder", configEnv + "=" + os.Getenv("HOME") + "/guard-test-config",
 			guardBash, commandInput("echo x > ~/guard-test-config/settings.json"), ruleProtected,
 		},
-	}
-	compared := testutil.CountCases(t, 28)
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			defer compared()
-			var extra []string
-			if c.env != "" {
-				extra = []string{c.env}
-			}
-			if got := runGuard(t, g, hookInput(t, c.tool, f.worktree, c.input), extra...); got != c.want {
-				t.Errorf("decision = %q, want %q", got, c.want)
-			}
-		})
 	}
 }
 

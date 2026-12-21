@@ -1680,7 +1680,7 @@ The reason of a refusal starts with the name of its rule, for example
 | `destructive` | a command of operating rule 1 on a built path (below) |
 | `sed` | `sed` with `-i` or `--in-place` |
 | `no-input` | `cat` with no file, no `<` and no pipe into it: it waits for input that never comes |
-| `protected` | an edit of a protected file (below) by a file tool, a redirection or `tee` |
+| `protected` | an edit of a protected file (below) by a file tool, a redirection, `tee`, or the destination of `cp`, `mv`, `ln`, `install` or `truncate` |
 | `task-read` | for each member: `cat`, or `sed -n` with a script that only prints lines, on a file of the work folder (below) |
 
 **Task files.** The review of the `auto` mode can refuse a Bash call that
@@ -1847,7 +1847,8 @@ folder above one of them.
 path.
 
 **Protected files.** The guard refuses a `Write`, `Edit` or `NotebookEdit`,
-and a redirection or `tee`, on:
+a redirection or `tee`, and the destination of `cp`, `mv`, `ln`, `install` or
+`truncate` (below), on:
 
 - the session folder of the team;
 - `.claude/settings.json` and `.claude/settings.local.json` of the project
@@ -1870,6 +1871,24 @@ path. A path that a variable, a substitution or a brace expansion builds is not
 checked, for each protected file above: with `CLAUDE_CONFIG_DIR` set,
 `echo x > "$CLAUDE_CONFIG_DIR/settings.json"` passes. The file tools check each
 path, because their input has the path as text.
+
+For `cp`, `mv`, `ln`, `install` and `truncate` the guard reads the options that
+take a value (`-t` and `--target-directory`, or a short form of it, `-S`, `-s`
+and `-r`, for example) and checks the same paths as for a redirection:
+
+- the last operand, or the value of `-t` or `--target-directory`, when it is a
+  protected file or below a protected folder;
+- when that destination is a folder (the value of `-t`, a path that ends in
+  `/`, or a folder that exists), each file that a source would make in it, by
+  the name of the source: `cp refusals-x.log '<state>/'` is refused;
+- each file operand of `truncate`, except the value of `-r`, which it only
+  reads.
+
+A source is only read, so `cp '<state>/refusals-x.log' /tmp/y` passes. A
+destination that a variable builds is not checked, and neither is a source that
+a variable builds when the destination is a folder, because its name is not
+known. A folder that holds a protected file deeper down is not protected
+(`cp -r <folder> <project root>/`).
 
 **Fail closed.** The command of each generated hook is:
 
@@ -1942,8 +1961,13 @@ shows whether the deny rule leaves the instructions or the skill of the
 - An exported `GIT_DIR` or `GIT_WORK_TREE`. After
   `export GIT_DIR='<folder>/.git'; git status` the call passes, and
   `GIT_DIR='<folder>/.git' git status` is refused as a variable before git.
-- A redirection or `tee` whose path a variable builds, for each protected file
+- A redirection, `tee`, or destination of `cp`, `mv`, `ln`, `install` or
+  `truncate` whose path a variable builds, for each protected file
   (**Protected files**).
+- A program other than these that writes a protected file itself, such as `dd of=`,
+  `rsync`, `tar`, `patch` or an interpreter. The guard checks the destination
+  of `mv`, not its sources, and the removal by `rm -f`, so `mv` or `rm -f` of a
+  protected file passes.
 - An alias of git, and an alias or a function that the shell of the member gets
   from the profile of the user.
 - An option or a setting of git that does the work of a refused command, such

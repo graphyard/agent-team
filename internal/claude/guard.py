@@ -636,6 +636,41 @@ def check_write(word, cwd):
         refuse_protected()
 
 
+# The programs that write the files that their operands name, with the short
+# options and the long options that take a value.
+FILE_WRITERS = {
+    "cp": ("tS", ("target-directory", "suffix", "sparse", "no-preserve")),
+    "mv": ("tS", ("target-directory", "suffix")),
+    "ln": ("tS", ("target-directory", "suffix")),
+    "install": ("tSgmo", ("target-directory", "suffix", "group", "mode", "owner", "strip-program")),
+    "truncate": ("sr", ("size", "reference")),
+}
+
+
+def check_file_writer(name, args, cwd):
+    """Refuse a cp, mv, ln, install or truncate that writes a protected file:
+    its destination, a file that it makes in a destination folder, or a file
+    of truncate. A path that a variable builds is not checked."""
+    letters, names = FILE_WRITERS[name]
+    values = []
+    _, _, operands = options_of(args, letters, names, values)
+    target = next((w for o, w in values if o == "t" or o.startswith("--") and long_option(o, "target-directory")), None)
+    if name == "truncate":
+        destinations, sources = operands, []
+    elif target:
+        destinations, sources = [target], operands
+    else:
+        destinations, sources = operands[-1:], operands[:-1]
+    for word in destinations:
+        if word.built:
+            continue
+        path = absolute(word, cwd)
+        folder = target or word.value.endswith("/") or os.path.isdir(path)
+        made = [os.path.join(path, os.path.basename(s.value.rstrip("/"))) for s in sources if folder and not s.built]
+        if any(protected(p) for p in [path] + made):
+            refuse_protected()
+
+
 def refuse_protected():
     raise Refusal("protected", "this file holds a limit of the team, and no member changes it. "
                   "Ask the lead for the change that you need")
@@ -783,27 +818,42 @@ def cluster(option, letters):
     return option[1:], False
 
 
-def options_of(words, letters, names=()):
+def option_word(word, at):
+    """Return the part of word from the place at on, as a word."""
+    return Word(word.value[at:], word.bare[at:], word.built, word.quoted)
+
+
+def options_of(words, letters, names=(), values=None):
     """Return the short option letters and the long options that words hold
-    before --, and the other words. A letter of letters takes a value."""
+    before --, and the other words. A letter of letters takes a value, and so
+    does each long option of names. A list values gets a pair of each such
+    option, as the letter or as the long option written, and its value."""
     short, long, other = set(), [], []
     i = 0
     while i < len(words):
-        value = words[i].value
+        word = words[i]
+        value = word.value
         i += 1
         if value == "--":
             other += words[i:]
             break
         if value.startswith("--"):
             long.append(value)
-            if "=" not in value and long_option(value, *names):
-                i += 1
+            name, equals, _ = value.partition("=")
+            if long_option(name, *names):
+                taken = [option_word(word, len(name) + 1)] if equals else words[i:i + 1]
+                i += not equals
+                if values is not None:
+                    values += [(name, w) for w in taken]
         elif value.startswith("-") and len(value) > 1:
             given, takes_next = cluster(value, letters)
             short.update(given)
+            if given[-1] in letters and values is not None:
+                taken = words[i:i + 1] if takes_next else [option_word(word, len(given) + 1)]
+                values += [(given[-1], w) for w in taken]
             i += takes_next
         else:
-            other.append(words[i - 1])
+            other.append(word)
     return short, long, other
 
 
@@ -893,8 +943,7 @@ def destructive_paths(name, args):
             return None
         return other[-1:] or ALWAYS
     if name == "dd":
-        outputs = [w for w in args if w.value.startswith("of=")]
-        return [Word(w.value[3:], w.bare[3:], w.built, w.quoted) for w in outputs] or None
+        return [option_word(w, 3) for w in args if w.value.startswith("of=")] or None
     if name == "shred":
         return options_of(args, "ns", ("iterations", "size", "random-source"))[2] or ALWAYS
     if name == "docker":
@@ -1062,6 +1111,8 @@ class Call:
         elif name == "tee":
             for word in options_of(args, "")[2]:
                 check_write(word, self.cwd)
+        elif name in FILE_WRITERS:
+            check_file_writer(name, args, self.cwd)
         paths = destructive_paths(name, args)
         if paths is None:
             return
