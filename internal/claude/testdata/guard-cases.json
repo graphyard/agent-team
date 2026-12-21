@@ -675,6 +675,15 @@
   {"member": "developer", "folder": "wt", "command": "truncate --reference '{state}/refusals-developer.log' '{scratch}/x'", "want": "pass", "why": "the value of --reference as a word is only read"},
   {"member": "developer", "folder": "wt", "command": "cp -t '{state}' refusals-developer.log", "want": "protected", "why": "the value of -t is a folder, also when it has no slash and does not exist"},
   {"member": "developer", "folder": "wt", "command": "cp refusals-developer.log/ '{state}/'", "want": "protected", "why": "a source with a slash at its end makes the file of its name"},
-  {"member": "developer", "folder": "wt", "command": "cp x \"{session}/$f\"", "want": "pass", "why": "a destination that a variable builds is not checked, also below a protected folder"},
-  {"member": "developer", "folder": "wt", "command": "cp \"/tmp/refusals-$x.log\" '{state}/'", "want": "pass", "why": "a source that a variable builds has no known name"}
+  {"member": "developer", "folder": "wt", "command": "cp x {session}/$f", "want": "pass", "why": "a destination that a variable builds is not checked, also below a protected folder"},
+  {"member": "developer", "folder": "wt", "command": "cp /tmp/refusals-$x.log '{state}/'", "want": "pass", "why": "a source that a variable builds has no known name"},
+  {"member": "developer", "folder": "wt", "command": "bash \\<$f", "want": "pass", "why": "an escaped < that a variable builds: not a process substitution"},
+  {"member": "developer", "folder": "wt", "command": "bash /dev/stdin.sh", "want": "pass", "why": "a file whose name starts with a stdin path"},
+  {"member": "developer", "folder": "wt", "command": "mv --target-directory '{session}' x", "want": "protected", "why": "mv --target-directory and its value as a word"},
+  {"member": "developer", "folder": "wt", "command": "ln -s --target-directory='{session}' x", "want": "protected", "why": "ln --target-directory with ="},
+  {"member": "developer", "folder": "wt", "command": "install --target-directory '{session}' x", "want": "protected", "why": "install --target-directory and its value as a word"},
+  {"member": "developer", "folder": "wt", "command": "truncate --size '{state}/cd-developer.json' '{scratch}/x'", "want": "pass", "why": "the value of --size as a word is not a file"},
+  {"member": "developer", "folder": "wt", "command": "cp settings.json '{main}/.claude'", "want": "pass", "why": "a destination that is not a folder: only its own name counts"},
+  {"member": "developer", "folder": "wt", "command": "cp --target-directory={session}/$f x", "want": "pass", "why": "a target folder that a variable builds is not checked"},
+  {"member": "developer", "folder": "wt", "command": "dd if=/dev/zero of={scratch}/$F", "want": "destructive", "why": "an output path that a variable builds, below a literal folder"}
 ]
