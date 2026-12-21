@@ -447,11 +447,37 @@ func TestGuardShellForms(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
 	g := newGuardHook(t, f, memberDev)
+	testutil.AssertGolden(t, "testdata/guard-shell-forms.golden", formsGolden(formTemplates()))
+	cases := generatedForms(t, g)
+	inputs := make([]string, len(cases))
+	for i, c := range cases {
+		inputs[i] = hookInput(t, guardBash, f.worktree, commandInput(c.form))
+	}
+	results := runBatch(t, g.script, inputs)
+	compared := testutil.CountCases(t, guardShellFormCases)
+	for i, c := range cases {
+		t.Run(c.form, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			got, err := results[i].decision()
+			if err != nil {
+				t.Fatalf("form %q: %v", c.form, err)
+			}
+			if got != c.want {
+				t.Errorf("decision = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// generatedForms returns the cases of TestGuardShellForms: each form with the
+// decision that the design gives it. The lists come from the guard script g.
+func generatedForms(t *testing.T, g guardHook) []formCase {
+	t.Helper()
 	lists := readGuardLists(t, g)
 	templates := formTemplates()
-	testutil.AssertGolden(t, "testdata/guard-shell-forms.golden", formsGolden(templates))
 	prefixes, builtins, sources := lists.prefixes(), builtinWrappers(), []string{"source", "."}
-	cases := slices.Concat(
+	return slices.Concat(
 		expandForms(templates["shell"], "{sh}", lists.Shells, prefixes),
 		expandForms(templates["shell-stdin"], "{sh}", lists.Shells, prefixes),
 		expandForms(templates["shell-option"], "{sh}", lists.Shells, prefixes),
@@ -466,16 +492,6 @@ func TestGuardShellForms(t *testing.T) {
 		expandForms(templates["source-option"], "{src}", sources, builtins),
 		expandForms(templates["source-option-stdin"], "{src}", sources, builtins),
 	)
-	compared := testutil.CountCases(t, guardShellFormCases)
-	for _, c := range cases {
-		t.Run(c.form, func(t *testing.T) {
-			t.Parallel()
-			defer compared()
-			if got := runGuard(t, g, hookInput(t, guardBash, f.worktree, commandInput(c.form))); got != c.want {
-				t.Errorf("decision = %q, want %q", got, c.want)
-			}
-		})
-	}
 }
 
 // replaceAll returns the forms with each old text of pairs replaced by the new

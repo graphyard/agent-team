@@ -305,15 +305,31 @@ func decide(t *testing.T, cmd *exec.Cmd, stdin string) string {
 	if err != nil {
 		t.Fatalf("hook with input %s: %v\n%s", stdin, err, stderr.String())
 	}
-	if len(stdout) == 0 {
-		return pass
+	rule, err := decisionOf(stdout)
+	if err != nil {
+		t.Fatalf("hook with input %s printed %q: %v", stdin, stdout, err)
 	}
-	out := hookOutput(t, stdin, stdout)
+	return rule
+}
+
+var errNotDeny = errors.New("it must deny or print nothing")
+
+// decisionOf returns "pass" when stdout, the output of a hook, is empty, else
+// the rule that the reason of its deny decision starts with. Another output is
+// an error.
+func decisionOf(stdout []byte) (string, error) {
+	if len(stdout) == 0 {
+		return pass, nil
+	}
+	out, err := parseHookOutput(stdout)
+	if err != nil {
+		return "", err
+	}
 	if out["permissionDecision"] != deny {
-		t.Fatalf("hook with input %s printed %q: it must deny or print nothing", stdin, stdout)
+		return "", errNotDeny
 	}
 	rule, _, _ := strings.Cut(out["permissionDecisionReason"], ":")
-	return rule
+	return rule, nil
 }
 
 // runGuard runs the guard script as the settings command does, with python3 -I.
