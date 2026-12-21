@@ -1864,7 +1864,8 @@ guard does not see").
 The guard reads the options of `git` before its subcommand (`git_parts`) and
 the options of the programs that it judges by their words (`option_readings`,
 built on `read_options`) the same way, also in 2 readings of each option, with
-the same limit of 8 options in a reading. These programs are `chmod`, `chown`,
+the same limit of 8 options in a reading (a cluster of short options counts by
+its ways, see below). These programs are `chmod`, `chown`,
 `chgrp`, `rsync`, `shred`, `git clean`, `git push`, `git branch`, `sed`, and
 the file writers `cp`, `mv`, `ln`, `install` and `truncate`. A word that an
 option takes in one reading is not an operand there, so a reading can show a
