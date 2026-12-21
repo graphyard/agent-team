@@ -721,5 +721,6 @@
   {"member": "developer", "folder": "wt", "command": "timeout 5 -k 1 rm -rf \"$D\"", "want": "pass", "why": "the guard reads the options of timeout before its duration only; the timeout of uutils reads -k after it (open form)"},
   {"member": "developer", "folder": "wt", "command": "timeout 5 -s KILL git -C '{main}' status", "want": "pass", "why": "an option of timeout after its duration is read as the program (open form)"},
   {"member": "developer", "folder": "wt", "command": "stdbuf -oL rm -rf \"$D\"", "want": "destructive", "why": "a wrapper with an option and a value"},
-  {"member": "developer", "folder": "wt", "command": "xargs -n 1 rm -rf \"$D\"", "want": "destructive", "why": "a wrapper with an option and a value"}
+  {"member": "developer", "folder": "wt", "command": "xargs -n 1 rm -rf \"$D\"", "want": "destructive", "why": "a wrapper with an option and a value"},
+  {"member": "developer", "folder": "wt", "command": "sudo X=1 rm -rf \"$D\"", "want": "destructive", "why": "the program after the assignments of sudo is judged"}
 ]
