@@ -13,7 +13,8 @@ import (
 
 // TestGuardWorkRoot checks how the guard finds the worktree roots that are
 // broad paths, for a work root whose name holds glob characters, for a team
-// with no work root, and for a worktree root that is a link.
+// with no work root, for a worktree root that is a link, and for a work root
+// that holds no worktree.
 func TestGuardWorkRoot(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
@@ -21,7 +22,8 @@ func TestGuardWorkRoot(t *testing.T) {
 	globRoot := filepath.Join(glob, "t1", "worktrees", "proj")
 	linked := filepath.Join(f.work, "t3", "worktrees")
 	target := t.TempDir()
-	mkdirs(t, globRoot, linked)
+	bare := filepath.Join(t.TempDir(), "bare-work")
+	mkdirs(t, globRoot, linked, bare)
 	err := os.Symlink(target, filepath.Join(linked, "proj"))
 	if err != nil {
 		t.Fatal(err)
@@ -32,8 +34,10 @@ func TestGuardWorkRoot(t *testing.T) {
 		{"no work root", "", f.work, f.worktree, pass},
 		{"a worktree root that is a link", f.work, f.work, filepath.Join(linked, "proj"), ruleDestructive},
 		{"a worktree root of the fixture", f.work, f.work, f.worktree, ruleDestructive},
+		// No worktree root holds this folder, so only the work root itself does.
+		{"a work root that holds no worktree", bare, f.work, bare, ruleDestructive},
 	}
-	compared := testutil.CountCases(t, 4)
+	compared := testutil.CountCases(t, 5)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
