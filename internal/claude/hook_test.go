@@ -5,6 +5,8 @@ package claude_test
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -140,17 +142,29 @@ func runHook(t *testing.T, cmd *exec.Cmd, stdin string) map[string]string {
 // run with stdin.
 func hookOutput(t *testing.T, stdin string, stdout []byte) map[string]string {
 	t.Helper()
-	var d map[string]map[string]string
-	err := json.Unmarshal(stdout, &d)
+	out, err := parseHookOutput(stdout)
 	if err != nil {
 		t.Fatalf("hook with input %q printed %q: %v", stdin, stdout, err)
 	}
-	out := d["hookSpecificOutput"]
-	if out["hookEventName"] != "PreToolUse" {
-		t.Errorf("hook with input %q printed %q", stdin, stdout)
-	}
 	return out
 }
+
+// parseHookOutput returns the hookSpecificOutput of the decision stdout of a
+// hook. stdout must be one JSON object with the event PreToolUse.
+func parseHookOutput(stdout []byte) (map[string]string, error) {
+	var d map[string]map[string]string
+	err := json.Unmarshal(stdout, &d)
+	if err != nil {
+		return nil, fmt.Errorf("read the output as JSON: %w", err)
+	}
+	out := d["hookSpecificOutput"]
+	if out["hookEventName"] != "PreToolUse" {
+		return nil, fmt.Errorf("%w: %q", errNotPreToolUse, out["hookEventName"])
+	}
+	return out, nil
+}
+
+var errNotPreToolUse = errors.New("the event of the decision is not PreToolUse")
 
 // python returns the path of python3. It fails t when python3 is missing.
 func python(t *testing.T) string {

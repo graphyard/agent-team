@@ -1898,7 +1898,18 @@ table lists as taking a value, it gives one form that is refused with either
 reading and one that passes only when the table lists the option, so a table
 that lacks the option fails. A golden file keeps the text of each form, so a
 change of one form shows in the diff. So a shell or a wrapper that a change
-adds gets these cases. The forms outside the list of
+adds gets these cases. The test judges all its forms in one `python3` process:
+a driver in the test loads the guard script as a module and calls its `main`
+once for each form, with the standard input and output of that form. It starts
+each form with the state of a new process: it drops the record of a lone `cd`,
+sets the time limit again and uses a new output. The constants of the script
+and the environment are the same for all forms, as for two processes of one
+fixture. An error of one form (an exception, `SystemExit`, a time out, an
+output that is not one decision) fails that form. The driver is part of the
+test: the hook runs one call in one process, and nothing in its settings or in
+its input can start the driver. A second test judges a fixed sample of the
+forms and of the record of a lone `cd` both ways, with the driver and with one
+process for each form, and compares the decisions. The forms outside the list of
 **Scope of the shells and wrappers** are out of scope (see **What the guard
 does not see**).
 
