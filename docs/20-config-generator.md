@@ -1846,16 +1846,26 @@ guard reads the options of `env` again after each assignment, because the
 are refused, and `env X=1 -u Y ls` passes. It reads the options of `timeout`
 after its duration too, because the `timeout` of uutils reads `-k` there (GNU
 `timeout` stops at the duration, *from memory*): `timeout 5 -k 1 rm -rf "$D"`
-is refused as destructive, and `timeout 5 go test ./...` passes. A command that it cannot read this
-way is refused. A test compares the split with what bash prints. Another test
-reads the list of shells and the list of wrappers from the guard script. It
-gives each shell, alone and behind each wrapper, each way to pass a command text
-(`-c` alone and in a cluster, a pipe, `<<<`, a heredoc, the standard input as a
-file, `<( )`). It gives `env`, alone and behind each wrapper, each form of
-`-S` with no assignment and with one or two assignments before it. It gives
-`source` and the dot, alone and behind each wrapper that lets a shell run a
-builtin, the forms of the standard input as a file and of `<( )`. So a shell or
-a wrapper that a change adds gets these cases. The forms outside the list of
+is refused as destructive, and `timeout 5 go test ./...` passes. A command
+that it cannot read this way is refused. A test compares the split with what
+bash prints. Another test reads the list of shells and the list of wrappers
+from the guard script. It gives each shell, alone and behind each wrapper, each
+way to pass a command text (`-c` alone and in a cluster, a pipe, `<<<`, a
+heredoc, a script file, `<( )`) and each path of the standard input
+(`/dev/stdin`, `/dev/fd/<n>`, `/proc/self/fd/<n>`, `/proc/thread-self/fd/<n>`,
+`/proc/<pid>/fd/<n>` and `/proc/<pid>/task/<tid>/fd/<n>`). It gives `env`,
+alone and behind each wrapper, each form of `-S` with no assignment and with
+one or two assignments before it, with the options that take a value (`-C`,
+`--chdir`, `-u`, `--unset`) and `-0` before, between and after the
+assignments. `env -- X=1 -S 'ls'` is refused, because the guard reads the
+options again after an assignment; `env X=1 -- -S 'ls'` passes, because
+nothing after `--` is an option, and `env` rejects both. It gives each wrapper,
+alone and behind each other wrapper, plain words: a destructive command, a git
+command that is not the plain form, and two commands that pass. It gives
+`timeout` its options before and after its duration. It gives `source` and the
+dot, alone and behind each wrapper that lets a shell run a builtin, the forms
+of the standard input as a file and of `<( )`. So a shell or a wrapper that a
+change adds gets these cases. The forms outside the list of
 **Scope of the shells and wrappers** are out of scope (see **What the guard
 does not see**).
 
