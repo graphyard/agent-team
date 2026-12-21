@@ -1816,8 +1816,12 @@ substitution `<(...)`. It also refuses `eval`, and `env` with `-S` as a letter
 of a cluster of short options (`-S`, `-vS`, `-iS`, `-ivS`) or with the long
 option `--split-string` or a short form of it, with `=` or as two words. A
 command that it cannot read this way is refused. A test compares the split
-with what bash prints. The other forms stay open (see **What the guard does
-not see**).
+with what bash prints. Another test reads the list of shells and the list of
+wrappers from the guard script. It gives each shell, alone and behind each
+wrapper, each way to pass a command text (`-c` alone and in a cluster, a pipe,
+`<<<`, a heredoc, the standard input as a file, `<( )`), and each form of
+`env -S`, so a shell or a wrapper that a change adds gets these cases. The
+other forms stay open (see **What the guard does not see**).
 
 **Destructive commands on a built path.** A path is literal when each of its
 characters is plain or quoted text: no `$`, no backquote, no unquoted `*`,
