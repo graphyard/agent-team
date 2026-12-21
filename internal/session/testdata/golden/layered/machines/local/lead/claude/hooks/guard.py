@@ -820,13 +820,14 @@ def cd_target(words, cwd):
 # The rules for one program.
 
 # The programs that run the command of their arguments: the short options and
-# the long options that take a value, and the number of words before the
-# command. A long option is its name without the two dashes.
+# the long options that they take a value for, and the number of words before
+# the command. A long option is its name without the two dashes. The table is
+# not complete: the guard reads an option that it does not list both ways.
 WRAPPERS = {
     "builtin": ("", (), 0),
     "command": ("", (), 0),
     "doas": ("uC", (), 0),
-    "env": ("uCS", ("unset", "chdir"), 0),
+    "env": ("uCSaf", ("unset", "chdir", "argv0", "file"), 0),
     "exec": ("a", (), 0),
     "nice": ("n", ("adjustment",), 0),
     "nohup": ("", (), 0),
@@ -835,7 +836,7 @@ WRAPPERS = {
     "sudo": ("CDghpRrtTUu", ("user", "group", "chdir"), 0),
     "time": ("fo", ("format", "output"), 0),
     "timeout": ("ks", ("kill-after", "signal"), 1),
-    "xargs": ("adEILnPs", ("arg-file", "delimiter", "max-args", "max-procs", "max-chars"), 0),
+    "xargs": ("adEILnPs", ("arg-file", "delimiter", "max-args", "max-procs", "max-chars", "process-slot-var"), 0),
 }
 
 
@@ -843,49 +844,120 @@ def name_of(word):
     return os.path.basename(word.value)
 
 
-def skip_options(name, words, i):
-    """Return the place after the options of the wrapper name that start at
-    words[i], or None for a command that only looks up a name."""
+# The most options that no table knows that the guard reads in one command. It
+# reads each of them both ways, so each one can double the readings.
+MAX_UNKNOWN = 8
+
+
+def sweep(first, step):
+    """Return the states where the options end, from the state first. A state
+    is a tuple of the place of a word, the number of options that the reading
+    guessed, and more. step(state) returns None when the options end at the
+    state, or the states after the option at its place. An option that no
+    table knows gives two states: it takes the next word as its value, and it
+    takes none. A reading with more than MAX_UNKNOWN guesses is refused."""
+    ends, seen, pending = [], {first}, [first]
+    while pending:
+        state = pending.pop()
+        following = step(state)
+        if following is None:
+            ends.append(state)
+            continue
+        for after in following:
+            if after[1] > MAX_UNKNOWN:
+                raise unreadable("more than %d options that it does not know" % MAX_UNKNOWN)
+            if after not in seen:
+                seen.add(after)
+                pending.append(after)
+    return ends
+
+
+def readings(words, at, unknown, ways, follow):
+    """Return the states after the option at words[at]. ways holds a pair of
+    the number of words that the option takes and whether the reading guessed
+    it, for each way to read the option. A guessed value that is not there is
+    not a reading. follow(place, unknown, guessed_value) gives a state, where
+    guessed_value says that the reading took a word as the value of a guessed
+    option."""
+    states = []
+    for takes, guessed in sorted(ways):
+        end = at + 1 + takes
+        if not (guessed and end > len(words)):
+            states.append(follow(min(end, len(words)), unknown + guessed, bool(guessed and takes)))
+    return states
+
+
+def option_step(name, words):
+    """Return the step of sweep for the options of the wrapper name in words,
+    with the states (place, guesses, after --)."""
     short, long, _ = WRAPPERS[name]
-    while i < len(words) and words[i].value.startswith("-"):
-        option = words[i].value
-        i += 1
-        if option == "--":
-            break
-        if name == "command" and re.match(r"-[pvV]*[vV]", option):
+
+    def step(state):
+        at, unknown, closed = state
+        if closed or at >= len(words) or not words[at].value.startswith("-"):
             return None
+        option = words[at].value
+        if option == "--":
+            return [(at + 1, unknown, True)]
+        if name == "command" and re.match(r"-[pvV]*[vV]", option):
+            return []
         if option.startswith("--"):
-            splits = long_option(option, "split-string")
-            i += "=" not in option and long_option(option, *long)
+            if name == "env" and long_option(option, "split-string"):
+                raise shell_refusal()
+            known = "=" in option or long_option(option, *long)
+            ways = [("=" not in option, False)] if known else [(0, True), (1, True)]
         else:
-            letters, takes_next = cluster(option, short)
-            splits = "S" in letters
-            i += takes_next
-        if name == "env" and splits:
-            raise shell_refusal()
-    return i
+            reads = cluster_reads(option, short)
+            if name == "env" and any("S" in given for given, _ in reads):
+                raise shell_refusal()
+            ways = {(takes_next, len(reads) > 1) for _, takes_next in reads}
+        return readings(words, at, unknown, ways, lambda place, n, _: (place, n, False))
+
+    return step
+
+
+def wrapper_ends(name, words, unknown):
+    """Return the places where the words of the wrapper name end and its
+    command starts, each with the number of guesses of its reading. env reads
+    its options again after each assignment, and timeout after its duration,
+    as the env and the timeout of uutils do."""
+    step = option_step(name, words)
+    pending = [(at, n) for at, n, _ in sweep((1, unknown, False), step)]
+    ends = set()
+    while pending:
+        at, n = pending.pop()
+        if name in ("env", "sudo") and at < len(words) and ASSIGNMENT_WORD.match(words[at].value):
+            if name == "env":
+                pending += [(a, m) for a, m, _ in sweep((at + 1, n, False), step)]
+            else:
+                pending.append((at + 1, n))
+        else:
+            ends.add((at, n))
+    before = WRAPPERS[name][2]
+    if before:
+        ends = {(a, m) for at, n in ends for a, m, _ in sweep((min(at + before, len(words)), n, False), step)}
+    return sorted(ends)
 
 
 def unwrap(words):
-    """Return the command that words run behind wrappers, and the wrappers.
-    env reads its options again after each assignment, and timeout after its
-    duration, as the env and the timeout of uutils do."""
-    wrappers = []
-    while words and not words[0].built and name_of(words[0]) in WRAPPERS:
+    """Return each reading of the command that words run behind wrappers, as a
+    pair of the command and the tuple of the wrappers. An option of a wrapper
+    that its table does not know gives two readings (see sweep), the one with
+    the fewest words taken first. A command that only looks up a name has no
+    reading."""
+    found, pending, best = [], [(words, (), 0)], {}
+    while pending:
+        words, wrappers, unknown = pending.pop()
+        if not words or words[0].built or name_of(words[0]) not in WRAPPERS:
+            found.append((words, wrappers))
+            continue
         name = name_of(words[0])
-        i = skip_options(name, words, 1)
-        if i is None:
-            return [], wrappers
-        while name in ("env", "sudo") and i < len(words) and ASSIGNMENT_WORD.match(words[i].value):
-            i += 1
-            if name == "env":
-                i = skip_options(name, words, i)
-        wrappers.append(name)
-        before = WRAPPERS[name][2]
-        if before:
-            i = skip_options(name, words, i + before)
-        words = words[i:]
-    return words, wrappers
+        for at, n in wrapper_ends(name, words, unknown):
+            key = (len(words) - at, wrappers + (name,))
+            if best.get(key, -1) < n:
+                best[key] = n
+                pending.append((words[at:], wrappers + (name,), n))
+    return sorted(found, key=lambda reading: -len(reading[0]))
 
 
 def long_option(value, *names):
@@ -908,6 +980,21 @@ def cluster(option, letters):
         if letter in letters:
             return option[1:at + 1], at == len(option) - 1
     return option[1:], False
+
+
+def cluster_reads(option, letters, flags=""):
+    """Return the ways to read the short option letters of option, as pairs of
+    the letters that the reading gives and whether its value is the next word.
+    A letter of letters takes a value, a letter of flags takes none, and a
+    letter that no table knows takes the rest of the cluster, or the next word
+    when it is the last, or takes none (see sweep)."""
+    reads = []
+    for at, letter in enumerate(option[1:], 1):
+        if letter not in flags:
+            reads.append((option[1:at + 1], at == len(option) - 1))
+            if letter in letters:
+                return reads
+    return reads + [(option[1:], False)]
 
 
 def option_word(word, at):
@@ -959,30 +1046,46 @@ def shell_refusal():
 INPUT_FILE = re.compile(r"//?(dev/(stdin|fd/\d+)|proc/(\d+|self|thread-self)/(task/\d+/)?fd/\d+)")
 
 
+def shell_step(args):
+    """Return the step of sweep for the options of a shell, with the states
+    (place, guesses, after --, reads its input, guessed the last word)."""
+
+    def step(state):
+        at, unknown, closed, reads_input, guessed_last = state
+        if closed or at >= len(args):
+            return None
+        value = args[at].value
+        if value in ("--", "-"):
+            return [(at + 1, unknown, True, reads_input, guessed_last)]
+        if value in ("--help", "--version"):
+            return []
+        if len(value) < 2 or value[0] not in "-+":
+            return None
+        if value.startswith("--"):
+            known = "=" in value or value in ("--init-file", "--rcfile")
+            ways = [(value in ("--init-file", "--rcfile"), False)] if known else [(0, True), (1, True)]
+        else:
+            if value[0] == "-" and "c" in value:
+                raise shell_refusal()
+            reads_input = reads_input or value[0] == "-" and "s" in value
+            reads = cluster_reads(value, "oO", "s")
+            ways = {(takes_next, len(reads) > 1) for _, takes_next in reads}
+        return readings(args, at, unknown, ways, lambda place, n, took: (
+            place, n, False, reads_input, guessed_last or took and place == len(args)))
+
+    return step
+
+
 def check_shell(args, cwd):
     """Refuse a shell with -c, with no script file, or with a script file that
-    is its input."""
-    i, reads_input = 0, False
-    while i < len(args):
-        value = args[i].value
-        if value in ("--", "-"):
-            i += 1
-            break
-        if value in ("--help", "--version"):
-            return
-        if len(value) < 2 or value[0] not in "-+":
-            break
-        i += 1
-        if value.startswith("--"):
-            i += value in ("--init-file", "--rcfile")
-            continue
-        if value[0] == "-" and "c" in value:
+    is its input. An option that no table knows is read both ways (see sweep).
+    A reading in which such an option takes the last word has no script file,
+    and is not refused for it."""
+    for at, _, _, reads_input, guessed_last in sweep((0, 0, False, False, False), shell_step(args)):
+        if reads_input or at >= len(args) and not guessed_last:
             raise shell_refusal()
-        reads_input = reads_input or value[0] == "-" and "s" in value
-        i += value[-1] in "oO"
-    if reads_input or i >= len(args):
-        raise shell_refusal()
-    check_script_file(args[i], cwd)
+        if at < len(args):
+            check_script_file(args[at], cwd)
 
 
 def check_script_file(script, cwd):
@@ -992,13 +1095,30 @@ def check_script_file(script, cwd):
         raise shell_refusal()
 
 
+def source_step(args):
+    """Return the step of sweep for the options of source and the dot, with the
+    states (place, guesses, after --). No table knows an option of them, so each
+    option is read both ways."""
+
+    def step(state):
+        at, unknown, closed = state
+        if closed or at >= len(args) or len(args[at].value) < 2 or args[at].value[0] != "-":
+            return None
+        if args[at].value == "--":
+            return [(at + 1, unknown, True)]
+        ways = [(0, True)] if "=" in args[at].value else [(0, True), (1, True)]
+        return readings(args, at, unknown, ways, lambda place, n, _: (place, n, False))
+
+    return step
+
+
 def check_source(args, cwd):
     """Refuse source and the dot with a script file of a shell that reads its
-    input."""
-    if args[:1] and args[0].value == "--":
-        args = args[1:]
-    if args:
-        check_script_file(args[0], cwd)
+    input. The script file is the first word after the options, and an option
+    is read both ways (see sweep)."""
+    for at, _, _ in sweep((0, 0, False), source_step(args)):
+        if at < len(args):
+            check_script_file(args[at], cwd)
 
 
 def git_parts(args):
@@ -1176,16 +1296,15 @@ class Call:
         self.cd_top = next((i for i, c in enumerate(commands) if not c.scope and self.cd_words(c)), len(commands))
 
     def cd_words(self, command):
-        words, _ = unwrap(command.words)
-        return words if words and words[0].value in CD else None
+        return next((words for words, _ in unwrap(command.words) if words and words[0].value in CD), None)
 
     def check(self):
         for command in self.commands:
             if not command.scope and len(self.top) > 1 and self.cd_words(command):
                 raise Refusal("cd", "run `cd` as the only command of its call, or run one command in "
                               "another folder with a subshell: `(cd '<folder>' && <command>)`")
-            words, wrappers = unwrap(command.words)
-            self.program(command, words, wrappers)
+            for words, wrappers in unwrap(command.words):
+                self.program(command, words, wrappers)
             for op, target in command.redirects:
                 if writes_file(op, target):
                     check_write(target, self.cwd)
@@ -1245,11 +1364,11 @@ class Call:
                 end = at + 1
                 while end < len(values) and values[end] != ";" and values[end - 1:end + 1] != ["{}", "+"]:
                     end += 1
-                words, wrappers = unwrap(rest[at + 1:end])
-                removes = words and (name_of(words[0]) == "rm" or destructive_paths(name_of(words[0]), words[1:]))
-                if removes and not safe:
-                    raise destructive_refusal("find")
-                self.program(command, words, wrappers, in_find=True)
+                for words, wrappers in unwrap(rest[at + 1:end]):
+                    removes = words and (name_of(words[0]) == "rm" or destructive_paths(name_of(words[0]), words[1:]))
+                    if removes and not safe:
+                        raise destructive_refusal("find")
+                    self.program(command, words, wrappers, in_find=True)
                 at = end
             at += 1
         if "-delete" in values and not safe:

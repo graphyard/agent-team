@@ -1827,9 +1827,32 @@ The guard reads the program of a command behind these programs only:
 
 - the wrappers `builtin`, `command`, `doas`, `env`, `exec`, `nice`, `nohup`,
   `setsid`, `stdbuf`, `sudo`, `time`, `timeout` and `xargs`, with the options
-  that each takes;
+  that each takes a value for, as the tables of the guard list them;
 - the keywords `time` and `coproc`;
 - `-exec`, `-execdir`, `-ok` and `-okdir` of `find`.
+
+**An option that no table lists.** The tables cannot list each option of each
+implementation of each program, and one that is missing hides the program that
+follows it (`env -a x -S 'ls'`, `xargs --process-slot-var V rm -rf "$D"`,
+`source -p /x /dev/stdin`). So the guard reads each option of a wrapper, of a
+shell, of `source` and of `.` that its table does not list in both ways: the
+option takes the next word as its value, and it takes none. It judges the
+words after it in each reading, and refuses the call when either reading
+refuses, with the rule of that reading. When two readings refuse with two
+rules, it reports the reading that takes fewer words. A listed option keeps
+its one reading, and an option written with `=` takes no next word. In a
+cluster of short options, an unlisted letter takes the rest of the cluster, or
+the next word when it is the last letter, or takes none; the listed letters
+end the cluster. A shell reading in which an unlisted option takes the last
+word has no script file, and the guard does not refuse it for that, so
+`bash -e script.sh` passes. The cost is a refusal when the word that an
+unlisted option might take is a command that the guard refuses: `env -i echo
+rm -rf "$D"` is refused, because in one reading `-i` takes `echo` and `rm`
+runs. The guard reads at most 8 options that no table lists in one command
+(`MAX_UNKNOWN`), each in two readings, and refuses a command with more with
+the rule `parse`. Readings that reach the same word merge. The options of
+`sudo` after its assignments are the one place that stays open (see "What the
+guard does not see").
 
 Of the shells `sh`, `bash`, `zsh`, `dash` and `ksh`, it refuses `-c`, also in a
 cluster of options such as `-ec`, and a shell that reads its input: one with
@@ -1845,8 +1868,9 @@ guard reads the options of `env` again after each assignment, because the
 `env` of uutils reads them there: `env X=1 -S 'ls'` and `env -i X=1 Y=2 -vS 'ls'`
 are refused, and `env X=1 -u Y ls` passes. It reads the options of `timeout`
 after its duration too, because the `timeout` of uutils reads `-k` there (GNU
-`timeout` stops at the duration, *from memory*): `timeout 5 -k 1 rm -rf "$D"`
-is refused as destructive, and `timeout 5 go test ./...` passes. A command
+`timeout` 9.7 stops at the duration and fails to run `-k`, checked with
+`echo`): `timeout 5 -k 1 rm -rf "$D"` is refused as destructive, and
+`timeout 5 go test ./...` passes. A command
 that it cannot read this way is refused. A test compares the split with what
 bash prints. Another test reads the list of shells and the list of wrappers
 from the guard script. It gives each shell, alone and behind each wrapper, each
