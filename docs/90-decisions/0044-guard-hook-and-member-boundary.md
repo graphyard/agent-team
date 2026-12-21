@@ -115,6 +115,21 @@ It reads the options of `sudo` only before its assignments, so
 not probed. The review of the `auto` mode still reads each such call, because
 the guard never prints `allow`.
 
+The tables of the wrappers list the options that take a value, and a table
+that lacks one hides the program behind it. Three reviews found such an option
+(`env -a`, `xargs --process-slot-var`, `source -p`), and the owner chose on
+2026-12-20 to read the options that no table lists in both ways, because no
+table can list each option of each implementation of each program. For a
+wrapper, a shell, `source` or `.`, the guard reads an option that its table
+does not list as an option that takes the next word, and as one that takes
+none, and refuses when either reading refuses. The cost is a refusal when the
+word that such an option might take is a command that the guard refuses
+(`env -i echo rm -rf "$D"`). The guard reads at most 8 such options in one
+command and refuses more with the rule `parse`, so the readings are bounded.
+A shell reading in which such an option takes the last word has no script
+file, and is not refused for that, so `bash -e script.sh` passes. A listed
+option keeps its one reading.
+
 ## Rejected alternatives
 
 - **Deny rules only.** `Bash(...)` deny rules see each part of a compound
