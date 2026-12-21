@@ -19,22 +19,35 @@ const (
 	ruleHeredoc = "heredoc"
 	ruleGitForm = "git-form"
 	envProgram  = "env"
+	sourceWord  = "source"
 )
 
 // wrapperTable is the table of a wrapper in the guard script: the short options
 // and the long options that take a value, and the number of words that the
 // wrapper takes before its command.
 type wrapperTable struct {
-	Short  string   `json:"short"`
-	Long   []string `json:"long"`
-	Before int      `json:"before"`
+	optionTable
+
+	Before int `json:"before"`
 }
 
-// guardLists is what the test reads from the guard script itself: its shells
-// and its wrappers.
+// optionTable is the table of a program that the guard reads the options of:
+// the short options and the long options that take a value.
+type optionTable struct {
+	Short string   `json:"short"`
+	Long  []string `json:"long"`
+}
+
+// guardLists is what the test reads from the guard script itself: its shells,
+// the short options of a shell that take a value, its wrappers, the programs
+// that write files (FILE_WRITERS), and the other programs that it reads the
+// options of (READERS).
 type guardLists struct {
-	Shells   []string                `json:"shells"`
-	Wrappers map[string]wrapperTable `json:"wrappers"`
+	Shells      []string                `json:"shells"`
+	ShellValues string                  `json:"shell_values"`
+	Wrappers    map[string]wrapperTable `json:"wrappers"`
+	FileWriters map[string]optionTable  `json:"file_writers"`
+	Readers     map[string]optionTable  `json:"readers"`
 }
 
 // listProgram prints the lists of a guard script as JSON. The script gives the
@@ -44,7 +57,9 @@ spec = importlib.util.spec_from_file_location("guard", sys.argv[1])
 guard = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(guard)
 wrappers = {n: {"short": w[0], "long": list(w[1]), "before": w[2]} for n, w in guard.WRAPPERS.items()}
-print(json.dumps({"shells": guard.SHELLS, "wrappers": wrappers}))
+tables = lambda table: {n: {"short": w[0], "long": list(w[1])} for n, w in table.items()}
+print(json.dumps({"shells": guard.SHELLS, "shell_values": guard.SHELL_VALUES, "wrappers": wrappers,
+                  "file_writers": tables(guard.FILE_WRITERS), "readers": tables(guard.READERS)}))
 `
 
 func readGuardLists(t *testing.T, g guardHook) guardLists {
@@ -96,6 +111,15 @@ func (l guardLists) optionWords() []string {
 		words = append(words, l.optionWord(name))
 	}
 	return words
+}
+
+// valueLetters returns the short options of a wrapper that take a value, without
+// the -S of env, which is the shell rule of envForms.
+func (l guardLists) valueLetters(name string) string {
+	if name == envProgram {
+		return strings.ReplaceAll(l.Wrappers[name].Short, "S", "")
+	}
+	return l.Wrappers[name].Short
 }
 
 // prefixes returns "" and the words of each wrapper.
@@ -247,6 +271,9 @@ func stdinForms(form string) []formCase {
 	return forms
 }
 
+// sourcePrograms returns the builtins that run a script file in the shell.
+func sourcePrograms() []string { return []string{sourceWord, "."} }
+
 // builtinWrappers are the wrappers that a shell lets run a builtin.
 func builtinWrappers() []string { return []string{"", "builtin", "command", "time"} }
 
@@ -378,7 +405,7 @@ func formTemplates() map[string][]formCase {
 		"value-short":         valueShortForms(),
 		"value-long":          valueLongForms(),
 		"timeout":             timeoutForms(),
-		"source":              sourceForms(),
+		sourceWord:            sourceForms(),
 		"source-stdin":        stdinForms("{src} {path}"),
 		"source-option":       sourceOptionForms(),
 		"source-option-stdin": stdinForms("{src} -Z x {path}"),
@@ -405,10 +432,8 @@ func valueOptionCases(lists guardLists, templates map[string][]formCase) []formC
 	for _, name := range slices.Sorted(maps.Keys(lists.Wrappers)) {
 		table := lists.Wrappers[name]
 		words := lists.optionWord(name)
-		for _, letter := range table.Short {
-			if name != envProgram || letter != 'S' {
-				cases = append(cases, replaceAll(templates["value-short"], "{w}", words, "{o}", string(letter))...)
-			}
+		for _, letter := range lists.valueLetters(name) {
+			cases = append(cases, replaceAll(templates["value-short"], "{w}", words, "{o}", string(letter))...)
 		}
 		for _, long := range table.Long {
 			cases = append(cases, replaceAll(templates["value-long"], "{w}", words, "{o}", long)...)
@@ -476,7 +501,7 @@ func generatedForms(t *testing.T, g guardHook) []formCase {
 	t.Helper()
 	lists := readGuardLists(t, g)
 	templates := formTemplates()
-	prefixes, builtins, sources := lists.prefixes(), builtinWrappers(), []string{"source", "."}
+	prefixes, builtins, sources := lists.prefixes(), builtinWrappers(), sourcePrograms()
 	return slices.Concat(
 		expandForms(templates["shell"], "{sh}", lists.Shells, prefixes),
 		expandForms(templates["shell-stdin"], "{sh}", lists.Shells, prefixes),
@@ -487,7 +512,7 @@ func generatedForms(t *testing.T, g guardHook) []formCase {
 		expandForms(templates["wrapper-option"], "{w}", lists.optionWords(), []string{""}),
 		valueOptionCases(lists, templates),
 		expandForms(templates["timeout"], "{timeout}", []string{"timeout"}, prefixes),
-		expandForms(templates["source"], "{src}", sources, builtins),
+		expandForms(templates[sourceWord], "{src}", sources, builtins),
 		expandForms(templates["source-stdin"], "{src}", sources, builtins),
 		expandForms(templates["source-option"], "{src}", sources, builtins),
 		expandForms(templates["source-option-stdin"], "{src}", sources, builtins),
