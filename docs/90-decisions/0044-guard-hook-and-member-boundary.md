@@ -126,9 +126,9 @@ none, and refuses when either reading refuses. The cost is a refusal when the
 word that such an option might take is a command that the guard refuses
 (`env -i echo rm -rf "$D"`). The guard reads at most 8 such options in one
 command and refuses more with the rule `parse`, so the readings are bounded.
-A shell reading in which such an option takes the last word has no script
-file, and is not refused for that, so `bash -e script.sh` passes. A listed
-option keeps its one reading.
+Such an option does not take the last word, because that leaves nothing to
+judge and the reading that takes none judges it, so `bash -e script.sh` passes
+and `bash -Q` is refused. A listed option keeps its one reading.
 
 ## Rejected alternatives
 

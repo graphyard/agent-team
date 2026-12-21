@@ -1843,9 +1843,9 @@ rules, it reports the reading that takes fewer words. A listed option keeps
 its one reading, and an option written with `=` takes no next word. In a
 cluster of short options, an unlisted letter takes the rest of the cluster, or
 the next word when it is the last letter, or takes none; the listed letters
-end the cluster. A shell reading in which an unlisted option takes the last
-word has no script file, and the guard does not refuse it for that, so
-`bash -e script.sh` passes. The cost is a refusal when the word that an
+end the cluster. An unlisted option does not take the last word, because that
+leaves no command or script file to judge, and the reading that takes none
+judges it: `bash -e script.sh` passes, and `bash -Q` is refused. The cost is a refusal when the word that an
 unlisted option might take is a command that the guard refuses: `env -i echo
 rm -rf "$D"` is refused, because in one reading `-i` takes `echo` and `rm`
 runs. The guard reads at most 8 options that no table lists in one command
