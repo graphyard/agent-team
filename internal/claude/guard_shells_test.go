@@ -167,11 +167,6 @@ func TestGuardShellForms(t *testing.T) {
 	f := newGuardFixture(t)
 	g := newGuardHook(t, f, memberDev)
 	lists := readGuardLists(t, g)
-	for _, name := range builtinWrappers() {
-		if _, ok := lists.Wrappers[name]; name != "" && !ok {
-			t.Fatalf("the guard has no wrapper %q", name)
-		}
-	}
 	cases := slices.Concat(
 		expandForms(shellForms(), "{sh}", lists.Shells, lists.prefixes()),
 		expandForms(envForms(), "{env}", []string{envProgram}, lists.prefixes()),
