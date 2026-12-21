@@ -877,15 +877,15 @@ def unwrap(words):
     that its table does not know gives two readings (see sweep), the one with
     the fewest words taken first. A command that only looks up a name has no
     reading."""
-    found, pending = {}, [(words, (), 0)]
+    found, pending = [], [(words, (), 0)]
     while pending:
         current, wrappers, unknown = pending.pop()
         if not current or current[0].built or name_of(current[0]) not in WRAPPERS:
-            found[len(current), wrappers] = current
+            found.append((current, wrappers))
             continue
         name = name_of(current[0])
         pending += [(current[at:], wrappers + (name,), n) for at, n in wrapper_ends(name, current, unknown)]
-    return [(current, wrappers) for (_, wrappers), current in sorted(found.items(), key=lambda item: -item[0][0])]
+    return sorted(found, key=lambda reading: -len(reading[0]))
 
 
 def long_option(value, *names):
