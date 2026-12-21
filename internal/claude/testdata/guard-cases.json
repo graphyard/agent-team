@@ -685,5 +685,15 @@
   {"member": "developer", "folder": "wt", "command": "truncate --size '{state}/cd-developer.json' '{scratch}/x'", "want": "pass", "why": "the value of --size as a word is not a file"},
   {"member": "developer", "folder": "wt", "command": "cp settings.json '{main}/.claude'", "want": "pass", "why": "a destination that is not a folder: only its own name counts"},
   {"member": "developer", "folder": "wt", "command": "cp --target-directory={session}/$f x", "want": "pass", "why": "a target folder that a variable builds is not checked"},
-  {"member": "developer", "folder": "wt", "command": "dd if=/dev/zero of={scratch}/$F", "want": "destructive", "why": "an output path that a variable builds, below a literal folder"}
+  {"member": "developer", "folder": "wt", "command": "dd if=/dev/zero of={scratch}/$F", "want": "destructive", "why": "an output path that a variable builds, below a literal folder"},
+  {"member": "developer", "folder": "wt", "command": "env X=1 -S 'ls'", "want": "shell", "why": "env reads -S after an assignment"},
+  {"member": "developer", "folder": "wt", "command": "env X=1 --split-string='ls'", "want": "shell", "why": "env reads --split-string= after an assignment"},
+  {"member": "developer", "folder": "wt", "command": "env -i X=1 -vS 'ls'", "want": "shell", "why": "env reads S in a cluster after an assignment"},
+  {"member": "developer", "folder": "wt", "command": "env X=1 Y=2 -S 'ls'", "want": "shell", "why": "env reads -S after two assignments"},
+  {"member": "developer", "folder": "wt", "command": "env X=1 -u Y -S 'ls'", "want": "shell", "why": "env reads -S after an assignment and an option with a value"},
+  {"member": "developer", "folder": "wt", "command": "env -i X=1 -u Y Z=2 -S 'ls'", "want": "shell", "why": "env reads -S after options, assignments, an option and an assignment"},
+  {"member": "developer", "folder": "wt", "command": "env X=1 -u Y ls", "want": "pass", "why": "an option with a value after an assignment is not -S"},
+  {"member": "developer", "folder": "wt", "command": "env -i PATH=/usr/bin go test ./...", "want": "pass", "why": "assignments, then the program"},
+  {"member": "developer", "folder": "wt", "command": "env X=1 -u Y rm -rf \"$D\"", "want": "destructive", "why": "the program after an option that follows an assignment is judged"},
+  {"member": "developer", "folder": "wt", "command": "env X=1 -C . rm -rf \"$D\"", "want": "destructive", "why": "the chdir option after an assignment takes its value"}
 ]

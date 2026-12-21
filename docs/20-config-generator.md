@@ -1814,14 +1814,18 @@ script file is the input when it is `/dev/stdin`, `/dev/fd/<n>`,
 guard reads the path as bash does, with `.` and `..` resolved), or a process
 substitution `<(...)`. It also refuses `eval`, and `env` with `-S` as a letter
 of a cluster of short options (`-S`, `-vS`, `-iS`, `-ivS`) or with the long
-option `--split-string` or a short form of it, with `=` or as two words. A
-command that it cannot read this way is refused. A test compares the split
-with what bash prints. Another test reads the list of shells and the list of
-wrappers from the guard script. It gives each shell, alone and behind each
-wrapper, each way to pass a command text (`-c` alone and in a cluster, a pipe,
-`<<<`, a heredoc, the standard input as a file, `<( )`), and each form of
-`env -S`, so a shell or a wrapper that a change adds gets these cases. The
-other forms stay open (see **What the guard does not see**).
+option `--split-string` or a short form of it, with `=` or as two words. The
+guard reads the options of `env` again after each assignment, because the
+`env` of uutils reads them there: `env X=1 -S 'ls'` and `env -i X=1 Y=2 -vS 'ls'`
+are refused, and `env X=1 -u Y ls` passes. A command that it cannot read this
+way is refused. A test compares the split with what bash prints. Another test
+reads the list of shells and the list of wrappers from the guard script. It
+gives each shell, alone and behind each wrapper, each way to pass a command text
+(`-c` alone and in a cluster, a pipe, `<<<`, a heredoc, the standard input as a
+file, `<( )`). It gives `env`, alone and behind each wrapper, each form of
+`-S` with no assignment and with one or two assignments before it. So a shell or
+a wrapper that a change adds gets these cases. The other forms stay open (see
+**What the guard does not see**).
 
 **Destructive commands on a built path.** A path is literal when each of its
 characters is plain or quoted text: no `$`, no backquote, no unquoted `*`,

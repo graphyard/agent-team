@@ -17,6 +17,7 @@ import (
 const (
 	ruleShell   = "shell"
 	ruleHeredoc = "heredoc"
+	envProgram  = "env"
 )
 
 // guardLists is what the test reads from the guard script itself: its shells,
@@ -109,45 +110,67 @@ func envForms() []formCase {
 		{"{env} -uS ls", pass},
 		{"{env} -C . ls", pass},
 		{"{env} -i ls", pass},
+		// env reads its options again after an assignment.
+		{"{env} X=1 -S 'ls'", ruleShell},
+		{"{env} X=1 -vS 'ls'", ruleShell},
+		{"{env} X=1 --split-string='ls'", ruleShell},
+		{"{env} X=1 --split-string 'ls'", ruleShell},
+		{"{env} X=1 Y=2 -S 'ls'", ruleShell},
+		{"{env} -i X=1 -S 'ls'", ruleShell},
+		{"{env} -i X=1 -vS 'ls'", ruleShell},
+		{"{env} X=1 -u Y -S 'ls'", ruleShell},
+		{"{env} -i X=1 -u Y Z=2 -S 'ls'", ruleShell},
+		{"{env} X=1 -u S ls", pass},
+		{"{env} X=1 -i ls", pass},
+		{"{env} X=1 -C . ls", pass},
+		{"{env} X=1 ls", pass},
 	}
 }
 
 // guardShellFormCases is the number of cases of TestGuardShellForms: each of
 // the 20 forms of shellForms for each of the 5 shells with no wrapper and
-// behind each of the 13 wrappers, and each of the 13 forms of envForms with no
+// behind each of the 13 wrappers, and each of the 26 forms of envForms with no
 // wrapper and behind each of the 13 wrappers. A new shell or wrapper changes
 // it.
-const guardShellFormCases = 5*14*20 + 14*13
+const guardShellFormCases = 5*14*20 + 14*26
 
 // TestGuardShellForms checks each shell and each wrapper that the guard lists,
 // from the guard script itself, with each way to give a command text: a shell
-// refuses each of them and runs a script file, and env refuses each form of -S.
-// A shell or a wrapper that a change adds to a list gets these cases.
+// refuses each of them and runs a script file, and env refuses each form of -S
+// in each order of its words. A shell or a wrapper that a change adds to a list
+// gets these cases.
 func TestGuardShellForms(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
 	g := newGuardHook(t, f, memberDev)
 	lists := readGuardLists(t, g)
+	cases := slices.Concat(
+		expandForms(shellForms(), "{sh}", lists.Shells, lists.prefixes()),
+		expandForms(envForms(), "{env}", []string{envProgram}, lists.prefixes()),
+	)
 	compared := testutil.CountCases(t, guardShellFormCases)
-	check := func(command, want string) {
-		t.Run(command, func(t *testing.T) {
+	for _, c := range cases {
+		t.Run(c.form, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			if got := runGuard(t, g, hookInput(t, guardBash, f.worktree, commandInput(command))); got != want {
-				t.Errorf("decision = %q, want %q", got, want)
+			if got := runGuard(t, g, hookInput(t, guardBash, f.worktree, commandInput(c.form))); got != c.want {
+				t.Errorf("decision = %q, want %q", got, c.want)
 			}
 		})
 	}
-	for _, shell := range lists.Shells {
-		for _, prefix := range lists.prefixes() {
-			for _, c := range shellForms() {
-				check(strings.ReplaceAll(c.form, "{sh}", strings.TrimSpace(prefix+" "+shell)), c.want)
+}
+
+// expandForms returns each form for each program behind each prefix, with the
+// placeholder replaced by the prefix and the program.
+func expandForms(forms []formCase, placeholder string, programs, prefixes []string) []formCase {
+	cases := make([]formCase, 0, len(programs)*len(prefixes)*len(forms))
+	for _, program := range programs {
+		for _, prefix := range prefixes {
+			words := strings.TrimSpace(prefix + " " + program)
+			for _, c := range forms {
+				cases = append(cases, formCase{strings.ReplaceAll(c.form, placeholder, words), c.want})
 			}
 		}
 	}
-	for _, prefix := range lists.prefixes() {
-		for _, c := range envForms() {
-			check(strings.ReplaceAll(c.form, "{env}", strings.TrimSpace(prefix+" env")), c.want)
-		}
-	}
+	return cases
 }
