@@ -28,7 +28,9 @@ below on 2026-12-20.
   of its task.
 - The guard refuses each heredoc and each `sed -i`, a `cat` that waits for
   input, each recursive `rm`, `sh -c`, `bash -c`, `eval`, a shell that reads
-  its input, and a command that it cannot read. A script file runs.
+  its input (also with `/dev/stdin`, `/dev/fd/<n>`, `/proc/<pid>/fd/<n>` or
+  `<(...)` as its script file), `env -S` (also in a cluster such as `-vS`, and
+  as `--split-string`), and a command that it cannot read. A script file runs.
 - For a member with a git class, the guard refuses `git stash`, a forced
   push, a forced delete of a branch, and a push by a member other than the
   `coordinator`.
@@ -68,7 +70,8 @@ The guard reads the program of a command behind the wrappers `builtin`,
 `command`, `doas`, `env`, `exec`, `nice`, `nohup`, `setsid`, `stdbuf`, `sudo`,
 `time`, `timeout` and `xargs`, behind the keywords `time` and `coproc`, and
 behind `-exec`, `-execdir`, `-ok` and `-okdir` of `find`. It refuses `-c` of
-the shells `sh`, `bash`, `zsh`, `dash` and `ksh`. A program outside these
+the shells `sh`, `bash`, `zsh`, `dash` and `ksh`, and a shell whose script
+file is its input. A program outside these
 lists that runs its arguments, such as `ionice`, `chrt`, `taskset`, `flock`,
 `parallel` and `busybox`, is the program of its command, so the guard does
 not read what follows. The owner chose to name these forms and to add no code

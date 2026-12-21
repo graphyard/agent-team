@@ -1672,7 +1672,7 @@ The reason of a refusal starts with the name of its rule, for example
 |---|---|
 | `parse` | a hook input that is not JSON, or has no command or path, and a command that the guard cannot read, for example one with an open quote or substitution |
 | `heredoc` | `<<` and `<<-` outside quotes, also inside `$(...)`. A commit message goes into a file that `Write` makes, then `git commit -F <file>` |
-| `shell` | `sh`, `bash`, `zsh`, `dash` or `ksh` with `-c`, or with no script file (it reads its standard input); `env -S`; `eval`; a program name that a variable, a substitution or a glob builds |
+| `shell` | `sh`, `bash`, `zsh`, `dash` or `ksh` with `-c`, with no script file (it reads its standard input), or with a script file that is its input (below); `env -S`; `eval`; a program name that a variable, a substitution or a glob builds |
 | `cd` | `cd`, `pushd` or `popd` outside a subshell and a substitution, unless it is the only command of the call; a git command in a subshell or a substitution that holds a `cd`; a git command in a subshell or a substitution that follows a `cd` of the call; a git command while the record of a `cd` does not agree with the folder of the shell (below) |
 | `git-form` | for a member with a git class: a git command that is not the plain form (below) |
 | `git-folder` | for a member with a git class: git in a folder that the member may not use (below) |
@@ -1806,10 +1806,18 @@ The guard reads the program of a command behind these programs only:
 - the keywords `time` and `coproc`;
 - `-exec`, `-execdir`, `-ok` and `-okdir` of `find`.
 
-Of the shells `sh`, `bash`, `zsh`, `dash` and `ksh`, it refuses `-c` and a
-shell that reads its input. It also refuses `eval` and `env -S`. A command that it cannot read
-this way is refused. A test compares the split with what bash prints. The
-other forms stay open (see **What the guard does not see**).
+Of the shells `sh`, `bash`, `zsh`, `dash` and `ksh`, it refuses `-c`, also in a
+cluster of options such as `-ec`, and a shell that reads its input: one with
+`-s`, one with no script file, and one whose script file is the input. The
+script file is the input when it is `/dev/stdin`, `/dev/fd/<n>`,
+`/proc/<pid>/fd/<n>`, `/proc/self/fd/<n>` or `/proc/thread-self/fd/<n>` (the
+guard reads the path as bash does, with `.` and `..` resolved), or a process
+substitution `<(...)`. It also refuses `eval`, and `env` with `-S` as a letter
+of a cluster of short options (`-S`, `-vS`, `-iS`, `-ivS`) or with the long
+option `--split-string` or a short form of it, with `=` or as two words. A
+command that it cannot read this way is refused. A test compares the split
+with what bash prints. The other forms stay open (see **What the guard does
+not see**).
 
 **Destructive commands on a built path.** A path is literal when each of its
 characters is plain or quoted text: no `$`, no backquote, no unquoted `*`,
@@ -1918,6 +1926,8 @@ shows whether the deny rule leaves the instructions or the skill of the
   and a `cat` that `find -exec` runs. Another command that shows a task file,
   such as `head`, `tail`, `awk` or `grep`, passes by decision (see **Task
   files**).
+- A script file of a shell that a variable names (`bash "$f"`) or a link names
+  when it is the standard input. The guard reads the path as written.
 - A program outside the lists of **How the guard reads a command** that runs
   its arguments, such as `ionice`, `chrt`, `taskset`, `flock`, `parallel` and
   `busybox`. The guard takes it as the program of the command, so the rules

@@ -812,12 +812,15 @@ def unwrap(words):
                 break
             if name == "command" and re.match(r"-[pvV]*[vV]", option):
                 return [], wrappers
-            if name == "env" and re.match(r"-S|--split-string", option):
-                raise shell_refusal()
             if option.startswith("--"):
+                splits = long_option(option, "split-string")
                 i += "=" not in option and long_option(option, *long)
             else:
-                i += cluster(option, short)[1]
+                letters, takes_next = cluster(option, short)
+                splits = "S" in letters
+                i += takes_next
+            if name == "env" and splits:
+                raise shell_refusal()
         while name in ("env", "sudo") and i < len(words) and ASSIGNMENT_WORD.match(words[i].value):
             i += 1
         wrappers.append(name)
@@ -876,8 +879,14 @@ def shell_refusal():
                    "program name. Write the commands in the call, or put them in a script file and run it")
 
 
-def check_shell(args):
-    """Refuse a shell with -c, or with no script file."""
+# The files that give a program its standard input, or a descriptor that a
+# process substitution made.
+INPUT_FILE = re.compile(r"//?(dev/(stdin|fd/\d+)|proc/(\d+|self|thread-self)/(task/\d+/)?fd/\d+)")
+
+
+def check_shell(args, cwd):
+    """Refuse a shell with -c, with no script file, or with a script file that
+    is its input."""
     i, reads_input = 0, False
     while i < len(args):
         value = args[i].value
@@ -897,6 +906,9 @@ def check_shell(args):
         reads_input = reads_input or value[0] == "-" and "s" in value
         i += value[-1] in "oO"
     if reads_input or i >= len(args):
+        raise shell_refusal()
+    script = args[i]
+    if script.built and script.value.startswith("<(") or INPUT_FILE.fullmatch(os.path.normpath(absolute(script, cwd))):
         raise shell_refusal()
 
 
@@ -1100,7 +1112,7 @@ class Call:
             raise shell_refusal()
         name, args = name_of(words[0]), words[1:]
         if name in SHELLS:
-            check_shell(args)
+            check_shell(args, self.cwd)
         elif name == "eval":
             raise shell_refusal()
         elif name == "git":
