@@ -808,16 +808,10 @@ def sweep(first, step):
 def readings(words, at, unknown, ways, follow):
     """Return the states after the option at words[at]. ways holds a pair of
     the number of words that the option takes and whether the reading guessed
-    it, for each way to read the option. A guessed value that is not there is
-    not a reading. follow(place, unknown, guessed_value) gives a state, where
-    guessed_value says that the reading took a word as the value of a guessed
-    option."""
-    states = []
-    for takes, guessed in sorted(ways):
-        end = at + 1 + takes
-        if not (guessed and end > len(words)):
-            states.append(follow(min(end, len(words)), unknown + guessed, bool(guessed and takes)))
-    return states
+    it, for each way to read the option. follow(place, unknown, guessed_value)
+    gives a state, where guessed_value says that the reading took a word as the
+    value of a guessed option."""
+    return [follow(at + 1 + takes, unknown + guessed, bool(guessed and takes)) for takes, guessed in sorted(ways)]
 
 
 def option_step(name, words):
@@ -868,7 +862,7 @@ def wrapper_ends(name, words, unknown):
             ends.add((at, n))
     before = WRAPPERS[name][2]
     if before:
-        ends = {(a, m) for at, n in ends for a, m, _ in sweep((min(at + before, len(words)), n, False), step)}
+        ends = {(a, m) for at, n in ends for a, m, _ in sweep((at + before, n, False), step)}
     return sorted(ends)
 
 
