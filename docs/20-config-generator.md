@@ -1650,7 +1650,32 @@ The guard refuses the slips that the runs of the team showed: a git command
 in a wrong folder, a destructive command on a built path, a file written with
 a heredoc or `sed -i`, and an edit of a file that holds a limit. It also
 refuses the git commands that change shared history or the shared stash. It
-is a guard and not a boundary (K10): a member that wants to get around it can.
+catches honest slips. It is a guard and not a security boundary (K10): a
+member that wants to get around it can. The review of the `auto` mode is the
+backstop, because the guard never prints `allow`, so that review still reads
+each call that the guard passes.
+
+**Scope of the shells and wrappers.** The guard reads commands for shells and
+wrappers inside a closed list, and the owner decided it on 2026-12-20:
+
+- The shells `bash`, `sh`, `dash`, `zsh` and `ksh`, and `source` and `.`.
+- The named wrappers of the guard, 13 today, the list `WRAPPERS` of the guard
+  script: `builtin`, `command`, `doas`, `env`, `exec`, `nice`, `nohup`,
+  `setsid`, `stdbuf`, `sudo`, `time`, `timeout` and `xargs`.
+- These ways to pass command text: plain words, a `-c` string, a script file
+  path, a path of the standard input (`/dev/stdin`, `/proc/self/fd/0`, a pipe
+  into the shell), a process substitution `<(...)`, and `env -S` or
+  `--split-string` in any word order.
+
+The generated test `TestGuardShellForms`, each entry of the list times each
+way that applies to it, is the contract. A form on the list that passes is a P1
+defect. A passing form outside the list is not a finding, at most a note "out
+of scope" (the list in **What the guard does not see**). The list grows only on
+evidence: a real slip in the refusal log or in the archive, taken up at an
+improve step, not a new idea of a review. The guard also reads the keywords
+`time` and `coproc`, and `-exec`, `-execdir`, `-ok` and `-okdir` of `find`
+(below). They are not on the list, so a form of them that passes is not a
+defect.
 
 The build writes the guard as `claude/hooks/guard.py` of the member, and a
 `hooks.PreToolUse` entry in `settings.json` with the matcher
@@ -1827,8 +1852,9 @@ file, `<( )`). It gives `env`, alone and behind each wrapper, each form of
 `-S` with no assignment and with one or two assignments before it. It gives
 `source` and the dot, alone and behind each wrapper that lets a shell run a
 builtin, the forms of the standard input as a file and of `<( )`. So a shell or
-a wrapper that a change adds gets these cases. The other forms stay open (see
-**What the guard does not see**).
+a wrapper that a change adds gets these cases. The forms outside the list of
+**Scope of the shells and wrappers** are out of scope (see **What the guard
+does not see**).
 
 **Destructive commands on a built path.** A path is literal when each of its
 characters is plain or quoted text: no `$`, no backquote, no unquoted `*`,
@@ -1950,6 +1976,26 @@ shows whether the deny rule leaves the instructions or the skill of the
 `claude-in-chrome` server in the prompt ([backlog](80-development/40-backlog.md)).
 
 **What the guard does not see.**
+
+These forms are out of scope for the shells and wrappers of the guard, and the
+guard never chases them. A form of them that passes is not a defect:
+
+- A wrapper that is not on the list, such as `ionice`, `flock`, `chrt`,
+  `taskset`, `trap` and `watch`.
+- Another interpreter, such as `python -c`, `perl -e` and `node -e`.
+- `eval`, and a command or a path that a variable or an expansion builds. The
+  guard refuses `eval`, a program name that a variable builds, and a
+  destructive command on a built path today. Each refusal stays; a form of the
+  item that passes is not a defect.
+- An alias, and a function.
+- A script that the member wrote and then runs.
+- A change of the environment, such as `export GIT_DIR`.
+- A hard link or a copy of a protected file (backlog row B11).
+
+The review of the `auto` mode is the backstop for each of them. A form is
+added to the scope only on evidence (see **Scope of the shells and
+wrappers**). The items below give the detail of these forms and the other
+limits of the guard:
 
 - A script that the member runs, also one that it wrote in this task:
   `sh <file>`, `source <file>` and `./<file>`. A member writes a script and
