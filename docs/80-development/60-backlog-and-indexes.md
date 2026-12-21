@@ -74,6 +74,7 @@ are not). `B` is upper case. The index sorts by the number, not by the text, so
 - Priority: P2
 - Status: open
 - Target: tooling
+- Recurring: no
 - Source: 2026-12-18 S1 final review (M4, M6)
 - Seen: 2026-12-18
 - Closed: none
@@ -96,7 +97,7 @@ and one line end after the last line:
 
 - The title: `# <ID>: <title>`. The ID is the file name without `.md`. The title
   is one line, not empty, with no more than 100 characters.
-- A blank line, then the 7 field lines of the table below, one for each field, in
+- A blank line, then the 8 field lines of the table below, one for each field, in
   this order, with no blank line between them.
 - A blank line, then the three sections `## What`, `## Why it waits` and
   `## Done when`, in this order. Each has at least one line of text. `Done when`
@@ -113,6 +114,7 @@ second line is read as the next field and refused if it is not that field.
 | `Priority` | one of section 3.3 |
 | `Status` | one of section 3.3, and it matches the folder of the file |
 | `Target` | one of section 3.3 |
+| `Recurring` | `yes` or `no`. `yes` marks work that repeats, such as a check after each update of Claude Code. The expiry of a P3 item skips it and never closes it (owner decision GV-12, 2026-12-21). It is a label in GitHub (section 5) |
 | `Source` | where the item came from, on one line: a decision of the owner, a review finding, an ADR, a report or a task. It may name lessons and items by ID |
 | `Seen` | `<yyyy-mm-dd>`: the date of the newest source. A writer that finds a new source for the item sets it ([section 6.4](50-process-feedback.md#64-the-backlog-in-the-work-of-the-team) uses it for the expiry of a P3 item) |
 | `Closed` | `none` for a live item. For a done or closed item: `<yyyy-mm-dd> <by>: <reason>`. `<by>` is a task ID or `owner`. The reason of a `merged` item is `merged into B-<number>`, and the reason of an item that expired is `expired` |
@@ -132,7 +134,8 @@ The values are constants of the checks (section 7). A test makes sure that the
 tables below name exactly those constants, so the page and the code cannot
 differ.
 
-**Kind.** What the work is.
+**Kind.** What the work is. The owner decided the eight kinds on 2026-12-21
+(GV-9).
 
 | Value | Meaning |
 |---|---|
@@ -142,13 +145,15 @@ differ.
 | `tooling` | A script, a check, a build, a test tool or a test |
 | `docs` | A page, a comment or a record |
 | `decision` | The work is to decide: the owner chooses between designs, and the choice may make new items |
+| `feature` | A new capability, with no defect to fix |
+| `refactor` | A change of structure that keeps the behavior |
 
 **Priority.** How soon.
 
 | Value | Meaning |
 |---|---|
-| `P0` | A safety defect, or the team cannot work. Done before the next task |
-| `P1` | A defect or a gap that costs time in most runs, or that the owner asked for next |
+| `P0` | A safety defect with harm now, or the team cannot work. Done before the next task. The owner set no `P0` item at the first sort (GV-7, 2026-12-21) |
+| `P1` | A task of the order of the owner needs it, up to S2a1, or it is a safety gap with harm seen and no plan. The order is: governance, the subfolders of the task folder, G4, S2a1, then codegraph use by members and the scripts for names in a brief (GV-5 and GV-6, 2026-12-21). A later step of S2 is `P2`, also when it is planned |
 | `P2` | Wanted. No date |
 | `P3` | Small, or an idea. It expires ([section 6.4](50-process-feedback.md#64-the-backlog-in-the-work-of-the-team)) |
 
@@ -164,27 +169,47 @@ differ.
 | `merged` | `closed/` | The same work is in another item. `Closed` says `merged into B-<number>` |
 | `obsolete` | `closed/` | It will not be done. `Closed` gives the reason |
 
-**Target.** The place that takes the item. A slice is in the
+**Target.** The task, the step or the place that takes the item. The 28 values
+are the list that the process steward made from the 195 rows of the table at the
+first sort (lead ruling of 2026-12-21). A step of S2 is in the
+[orchestrator design](../40-orchestrator.md), and a slice in the
 [roadmap](../95-roadmap.md).
 
 | Value | Meaning |
 |---|---|
-| `S1` | A follow-up of the configuration generator |
-| `S2` | The orchestrator and the message broker, with its steps |
-| `S3` | The personas and workflows of the core library |
-| `team-workflow` | A follow-up of the team workflow and the core protocols |
-| `tool-sources` | A follow-up of the tool sources |
-| `tooling` | The build, the checks and the scripts of this repository |
-| `tests` | A gap in the tests of the product |
-| `refactor` | A change that keeps the behavior |
-| `docs` | A change of the docs only |
-| `shellwarden` | The Bash guard, which moves to the repository `graphyard/shellwarden`. The guard of this repository is frozen |
-| `second-provider` | The second provider of the base persona |
-| `later` | A later slice, with no date |
-| `owner` | No place is set. The owner chooses it |
+| `governance` | The task of the governance of lessons and backlog |
+| `subfolders` | The task of the subfolders of the task folder |
+| `codegraph-use` | The task "Codegraph use by members" |
+| `scripts` | The task of the scripts for names in a brief, moved rules, dependents and tokens |
+| `G4` | Group G4 of the backport |
+| `S2a1` | Step S2a1, start and stop |
+| `S2a2` | Step S2a2, task commands |
+| `S2b` | Step S2b, member commands |
+| `S2c1` | Step S2c1, the rename |
+| `S2c2` | Step S2c2, the orchestrator and one user channel |
+| `S2c3` | Step S2c3, routing and the goal of the user |
+| `S2d` | Step S2d, the hand-off |
+| `S2e` | Step S2e, the improve phase |
+| `S2f` | Step S2f, close the second path |
+| `S2h` | Step S2h, spaces in the herdr app |
+| `S2` | S2, the step is not set yet |
+| `S3` | Slice S3, personas and workflows |
+| `later` | A later slice, a second provider, or the orchestrator project |
+| `shellwarden` | The Bash guard work, in the repository `graphyard/shellwarden`. The guard of this repository is frozen |
+| `owner` | An owner choice or action, or a design task that the owner places |
+| `improve` | The next improve step |
+| `probe` | A live check by a person: a team restart, a quiet moment, macOS, root |
+| `claude-update` | Each update of Claude Code |
+| `product` | A product fix with no slice |
+| `tests` | A test gap with no slice |
+| `tooling` | The build setup, the hooks and the scripts, with no slice |
+| `refactor` | A refactor with no slice |
+| `docs` | A docs change with no slice |
 
-A new value needs an owner decision, and one commit that changes the constant,
-this table and the items that use it.
+`S2g` has no value: its guard work moved to `shellwarden`. A step with no item
+yet (`S2a2`, `S2d`) stays in the list for the items that a split makes. A new
+value needs an owner decision, and one commit that changes the constant, this
+table and the items that use it.
 
 ## 4. IDs and links
 
@@ -234,6 +259,7 @@ in each direction with no loss.
 | `Priority` | the label `priority:<value>` |
 | `Status` | the label `status:<value>`, and the state: open for `open`, `blocked`, `decision` and `planned`, closed as completed for `done`, closed as not planned for `merged` and `obsolete` |
 | `Target` | the label `target:<value>` |
+| `Recurring` | the label `recurring`, present when the value is `yes` |
 | `Source`, `Seen` | the first lines of the issue body, as `Source: ...` and `Seen: ...` |
 | `Closed` | the last comment of a closed issue, with the same text |
 | The three sections | the rest of the issue body, as they are |
@@ -257,10 +283,16 @@ LF line ends, one line end after the last line, no trailing space, and a clean
 so two runs give the same bytes.
 
 **The lesson index**, `.agent-team/feedback/lessons-index.md`. The title
-`# Lesson index`, one line that says that `make index` generates it, then one
-table for each folder: `## Live`, `## Done` and `## Retired`. A table has the
-columns ID (a link to the file), Status, Title, Keywords, Runs, Helped, Broken
-and Notes. The order: in the live table by status (`proposed`, `trial`,
+`# Lesson index`, one line that says that `make index` generates it, then
+`## Counts` (one line for each status, with the number of lessons, in the order
+of the table of section 8 of the process page, with 0 for a status that has none),
+then one table for each folder: `## Live`, `## Done` and `## Retired`. A table
+has the columns ID (a link to the file), Status (the status and, in parentheses,
+its destination), Title, Keywords, First (the date of the `First` line), Runs,
+Helped, Broken and Notes. The counts and the `First` column give the steward the
+numbers of rule 3 of the lifecycle rules (owner decision GV-12, 2026-12-21;
+[process feedback, section 8](50-process-feedback.md#8-the-lesson-files)): the
+count of lessons for each status, and the oldest `proposed` lesson. The order: in the live table by status (`proposed`, `trial`,
 `planned`, `core candidate`, `adopted`, `backported`), and in each table by ID.
 The order of IDs: the form `I-<n>` by the number, then the form
 `L-<yyyymmdd>-<hex>` by the date and then the hex. A reader finds a lesson in
@@ -300,7 +332,7 @@ Each check below refuses with the path and the reason:
 | Fields | a title that is empty or longer than 100 characters, a missing, unknown, repeated or misordered field, an empty value, a value with a space at an end, a tab or a carriage return, a value that is not in its list, a date that is not a date, and a `Closed` line that does not match the folder |
 | Sections | a missing, repeated or misordered section, an empty section, and a `Done when` with no list item |
 | Links | a relative link in an item file, and a relative link of a lesson file that does not resolve |
-| Merges | a `merged into <ID>` that names no file, the file itself, or a cycle of merges |
+| Merges | a `merged into <ID>` that names no file, the file itself, or a cycle of merges. A target that is `retired` or in `closed/` is valid, because a chain of merges can end there |
 | Dangling IDs | an ID that names no file, in the places of section 4 |
 | Old form | the words "row that starts" where section 4 forbids them |
 | Indexes | an index that differs from the generated one |
