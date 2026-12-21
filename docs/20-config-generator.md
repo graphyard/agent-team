@@ -1953,8 +1953,9 @@ shows whether the deny rule leaves the instructions or the skill of the
   and a `cat` that `find -exec` runs. Another command that shows a task file,
   such as `head`, `tail`, `awk` or `grep`, passes by decision (see **Task
   files**).
-- A script file of a shell that a variable names (`bash "$f"`) or a link names
-  when it is the standard input. The guard reads the path as written.
+- A script file of a shell that a variable builds (`bash "$f"`), and a link to
+  the standard input as a script file. The guard reads the path as written,
+  with no link followed.
 - A program outside the lists of **How the guard reads a command** that runs
   its arguments, such as `ionice`, `chrt`, `taskset`, `flock`, `parallel` and
   `busybox`. The guard takes it as the program of the command, so the rules
@@ -1968,10 +1969,10 @@ shows whether the deny rule leaves the instructions or the skill of the
 - A redirection, `tee`, or destination of `cp`, `mv`, `ln`, `install` or
   `truncate` whose path a variable builds, for each protected file
   (**Protected files**).
-- A program other than these that writes a protected file itself, such as `dd of=`,
-  `rsync`, `tar`, `patch` or an interpreter. The guard checks the destination
-  of `mv`, not its sources, and the removal by `rm -f`, so `mv` or `rm -f` of a
-  protected file passes.
+- A program other than these that writes a protected file itself, such as
+  `dd of=`, `rsync`, `tar`, `patch` or an interpreter. The guard checks the
+  destination of `mv`, not its sources, and not `rm -f`, so `mv` or `rm -f` of
+  a protected file passes.
 - An alias of git, and an alias or a function that the shell of the member gets
   from the profile of the user.
 - An option or a setting of git that does the work of a refused command, such
