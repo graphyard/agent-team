@@ -843,5 +843,9 @@
   {"member": "developer", "folder": "wt", "command": "cp -abcdefg -abcdefg --x1 --x2 --x3 '{scratch}/a' '{scratch}/b'", "want": "parse", "why": "one more long option gives 512 readings"},
   {"member": "developer", "folder": "wt", "command": "chmod -Rv 755 '{scratch}/tree'", "want": "pass", "why": "control: both letters of the cluster take no value, so it has one reading"},
   {"member": "developer", "folder": "wt", "command": "shred -Z '{scratch}/tree'", "want": "pass", "why": "a letter that no table lists does not take the last word, which is the path"},
-  {"member": "developer", "folder": "wt", "command": "sed -nZ -e -i f", "want": "sed", "why": "one reading of the last letter Z takes -e, and then -i is an option"}
+  {"member": "developer", "folder": "wt", "command": "sed -nZ -e -i f", "want": "sed", "why": "one reading of the last letter Z takes -e, and then -i is an option"},
+  {"member": "developer", "folder": "wt", "command": "env --zz=1 echo rm -rf \"$D\"", "want": "pass", "why": "an option written with = takes no next word, so echo is the command and rm is its argument"},
+  {"member": "developer", "folder": "wt", "command": "env -1 -2 -3 -4 -- nice -1 -2 -3 -4 -5 ls", "want": "parse", "why": "the limit counts the options of all wrappers of one command: 4 and 5 make 9"},
+  {"member": "developer", "folder": "wt", "command": "env -1 -2 -3 -4 -- nice -1 -2 -3 -4 ls", "want": "pass", "why": "control: 4 and 4 make 8, at the limit"},
+  {"member": "developer", "folder": "wt", "command": "env -1 -2 -3 -4 -5 -6 -7 -8 ls -l", "want": "parse", "why": "the limit counts a word of the program as a ninth option in the reading where the eighth option takes the program"}
 ]
