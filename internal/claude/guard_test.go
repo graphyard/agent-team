@@ -5,6 +5,7 @@ package claude_test
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -33,6 +34,7 @@ const (
 	memberLead   = "lead"
 	memberDev    = "developer"
 	memberAdv    = "adversarial-reviewer"
+	memberRev    = "reviewer"
 	memberSolo   = "solo"
 	configEnv    = "CLAUDE_CONFIG_DIR"
 	refusalInput = 100
@@ -65,7 +67,7 @@ func guardClass(name string) string {
 	switch name {
 	case memberLead:
 		return "coordinator"
-	case memberDev, "reviewer", "process-steward", memberAdv:
+	case memberDev, memberRev, "process-steward", memberAdv:
 		return classWorktree
 	default:
 		return ""
@@ -85,9 +87,10 @@ type guardCase struct {
 
 // guardFixture is the folders of the guard tests: a project repository, a work
 // root with a task and a worktree of the project, a scratch folder, another
-// repository, the session folder and the state folder.
+// repository, the session folder and the state folder. start is the start
+// folder of its members, or the project repository when it is empty.
 type guardFixture struct {
-	root, work, task, worktree, probes, scratch, other, session, state string
+	root, work, task, worktree, probes, scratch, other, session, state, start string
 }
 
 func newGuardFixture(t *testing.T) *guardFixture {
@@ -175,7 +178,7 @@ func (f *guardFixture) expand(command string) string {
 // guardClass in its persona.
 func guardMember(f *guardFixture, name string) *resolve.Member {
 	m := hookMember()
-	m.Name, m.SessionName, m.Workdir = name, "t-"+name+"-RUN", f.root
+	m.Name, m.SessionName, m.Workdir = name, "t-"+name+"-RUN", cmp.Or(f.start, f.root)
 	if class := guardClass(name); class != "" {
 		m.Persona[keyGuard] = map[string]any{keyGit: class}
 	}
@@ -447,9 +450,12 @@ func TestGuardProtected(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cases := protectedCases(f, config, link)
-	compared := testutil.CountCases(t, 31)
-	for _, c := range cases {
+	// A member that starts in the worktree, and not in the project root.
+	started := *f
+	started.start = f.worktree
+	gw := newGuardHook(t, &started, memberRev)
+	compared := testutil.CountCases(t, 33)
+	check := func(g guardHook, c protectedCase) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
@@ -462,6 +468,15 @@ func TestGuardProtected(t *testing.T) {
 			}
 		})
 	}
+	for _, c := range protectedCases(f, config, link) {
+		check(g, c)
+	}
+	file := func(path string) map[string]string { return map[string]string{keyFilePath: path} }
+	rel := configEnv + "=rel-config"
+	inWorktree := file(f.worktree + "/rel-config/x")
+	inRoot := file(f.root + "/rel-config/x")
+	check(gw, protectedCase{"relative to the start folder", rel, guardWrite, inWorktree, ruleProtected})
+	check(gw, protectedCase{"relative, not to the project root", rel, guardWrite, inRoot, pass})
 }
 
 // protectedCase is one case of TestGuardProtected: the environment, the
@@ -530,6 +545,10 @@ func protectedCases(f *guardFixture, config, link string) []protectedCase {
 	}
 }
 
+// noLogNote is what the reason of a refusal ends with when the guard could not
+// write its log.
+const noLogNote = " (the refusal log could not be written)"
+
 // refusal is one line of a refusal log.
 type refusal struct {
 	Time   string `json:"time"`
@@ -557,8 +576,9 @@ func TestGuardLog(t *testing.T) {
 	if !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("a pass wrote the log: %v", err)
 	}
-	if got := runGuard(t, g, input(long)); got != ruleDestructive {
-		t.Fatalf("decision = %q, want destructive", got)
+	reason := refusalReason(t, g, input(long))
+	if !strings.HasPrefix(reason, ruleDestructive+":") || strings.Contains(reason, noLogNote) {
+		t.Fatalf("reason = %q, want the rule, and no note on the log", reason)
 	}
 	checkRefusalLog(t, log)
 	// A folder in the place of the log makes it unwritable.
@@ -567,8 +587,9 @@ func TestGuardLog(t *testing.T) {
 		t.Fatal(err)
 	}
 	mkdirs(t, log)
-	if got := runGuard(t, g, input(long)); got != ruleDestructive {
-		t.Errorf("with an unwritable log: decision = %q, want destructive", got)
+	reason = refusalReason(t, g, input(long))
+	if !strings.HasPrefix(reason, ruleDestructive+":") || !strings.HasSuffix(reason, noLogNote) {
+		t.Errorf("with an unwritable log: reason = %q, want the rule, and the note on the log", reason)
 	}
 }
 
