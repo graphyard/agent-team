@@ -20,9 +20,8 @@ import (
 const (
 	backlogDir   = "docs/80-development/backlog"
 	closedFolder = "closed"
-	// minBacklogItems is the number of item files after the move of the rows
-	// (plan section 6, C20). An item file stays for life, so the count never
-	// goes down.
+	// minBacklogItems is the number of item files when the backlog became
+	// files. An item file stays for life, so the count never goes down.
 	minBacklogItems = 200
 	// maxItemTitle is the longest title of an item, in characters.
 	maxItemTitle = 100
@@ -316,7 +315,11 @@ func checkItemSection(h string, body []string) string {
 	if h == "## Done when" {
 		texts = texts[:0]
 		for _, line := range body {
-			if text, ok := strings.CutPrefix(line, "- "); ok {
+			text, ok := strings.CutPrefix(line, "-")
+			if ok && (text == "" || strings.HasPrefix(text, " ")) {
+				if strings.TrimSpace(text) == "" {
+					return "the section " + h + " has an empty list item"
+				}
 				texts = append(texts, strings.TrimSpace(text))
 			}
 		}

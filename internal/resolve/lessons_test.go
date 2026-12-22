@@ -59,9 +59,7 @@ type lesson struct {
 	// hasNotes tells a Tally line with no notes part from one with "notes 0".
 	hasNotes bool
 	home     string
-	// streak is the streak part of the Tally line, and hasStreak tells a line
-	// with no streak part from one with "streak 0".
-	streak    int
+	// hasStreak tells a Tally line with no streak part from one with "streak 0".
 	hasStreak bool
 	// path is the name of the file that readLessons read.
 	path string
@@ -235,7 +233,7 @@ func readStreak(l *lesson, part string, helped int) string {
 	if err != nil {
 		return "streak: " + err.Error()
 	}
-	l.streak, l.hasStreak = streak, true
+	l.hasStreak = true
 	switch {
 	case !slices.Contains([]string{statusAdopted, statusBackported, statusDone}, l.status):
 		return fmt.Sprintf("a streak part is only for an adopted, backported or done lesson, not %q", l.status)
@@ -538,8 +536,12 @@ func TestParseLesson(t *testing.T) {
 		{name: "Recent with no member", old: "16 lead: again", new: "16: again", want: wantEntry},
 		{name: "Recent with a bad date", old: "- 2026-12-16 lead", new: "- 2026-13-16 lead", want: wantDate},
 		{name: "Recent out of order", old: "- 2026-12-16 lead", new: "- 2026-12-14 lead", want: "oldest first"},
+		{
+			name: "the Recent line of a waiting lesson", old: "- 2026-12-16 lead: again",
+			new: "- 2026-12-16 process-steward: 2026-12-16-x: waits on B-097",
+		},
 	})
-	compared := testutil.CountCases(t, 73)
+	compared := testutil.CountCases(t, 74)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -689,12 +691,11 @@ func repoDir() string {
 	return filepath.Join("..", "..")
 }
 
-// filesMoved is false until the steward moves the files into their folders
-// (round 4 of the governance task, plan section 6). Until then 113 retired
-// lessons are in the live folder and the backlog is still a table, so
-// TestLessonFiles accepts exactly those lessons (preMoveProblems) and the tests
-// of the item files on disk skip. Round 4 sets it to true and deletes
-// preMoveProblems.
+// filesMoved is false while the lesson files of the statuses done and retired
+// are still in the live folder and the backlog is still a table of rows. While
+// it is false, TestLessonFiles accepts exactly those lessons (preMoveProblems)
+// and the tests of the item files on disk skip. When the files have moved, set
+// it to true and delete preMoveProblems.
 const filesMoved = false
 
 // preMoveProblems returns the misplaced lessons of f that are not a retired

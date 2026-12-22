@@ -5,6 +5,9 @@ package resolve_test
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -85,7 +88,7 @@ type waitCase struct {
 func waitingLesson(status string, streak int) lesson {
 	l := indexLesson("I-7", status)
 	l.home = "the item B-5 and the file `docs/x.md`"
-	l.hasStreak, l.streak = streak >= 0, max(streak, 0)
+	l.hasStreak = streak >= 0
 	return l
 }
 
@@ -216,6 +219,37 @@ func TestLessonHomeMergedItem(t *testing.T) {
 				t.Errorf("checkMergedHome = %q, want a problem that names B-2 and says name %s", got, tt.want)
 			}
 		})
+	}
+}
+
+// processFeedbackPage is the process page, which gives the Recent line of a
+// lesson that waits on a code fix.
+const processFeedbackPage = "docs/80-development/50-process-feedback.md"
+
+// waitsRecentLine matches the sentence of the process page that gives the whole
+// Recent line that the steward adds to a lesson that waits.
+var waitsRecentLine = regexp.MustCompile("(?s)adds\\s+the\\s+`Recent`\\s+line\\s+`([^`]+)`")
+
+// TestWaitsRecentLineOnPage checks that the Recent line that the process page
+// gives for a waiting lesson is a Recent entry that a lesson file may hold, once
+// its placeholders have values.
+func TestWaitsRecentLineOnPage(t *testing.T) {
+	t.Parallel()
+	b, err := os.ReadFile(filepath.Join(repoDir(), processFeedbackPage))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := waitsRecentLine.FindStringSubmatch(string(b))
+	if m == nil {
+		t.Fatalf("%s has no sentence \"adds the `Recent` line `...`\"", processFeedbackPage)
+	}
+	line := strings.NewReplacer("<date>", "2026-12-21", "<task id>", "2026-12-21-governance",
+		"<item ID>", itemB1).Replace(strings.Join(strings.Fields(m[1]), " "))
+	if problem := checkRecent([]string{line}, 0); problem != "" {
+		t.Errorf("the Recent line %q of the process page: %s", m[1], problem)
+	}
+	if !strings.Contains(line, ": waits on "+itemB1) {
+		t.Errorf("the Recent line %q does not say \"waits on <item ID>\"", m[1])
 	}
 }
 
