@@ -201,6 +201,7 @@ func itemSectionCases() []itemCase {
 		{name: "a section that is only n/a", text: change(textWhy, "n/a"), want: wantOnly},
 		{name: "a Done when item that is only TODO", text: change(textDone, "- TODO"), want: wantOnly},
 		{name: "an empty Done when item", text: change(textDone, textDone+"\n- "), want: wantEmptyItem},
+		{name: "a dash with no space is no list item", text: change(textDone, "-TODO"), want: "no list item"},
 		{name: "a bare dash in Done when", text: change(textDone, textDone+"\n-"), want: wantEmptyItem},
 		{name: "a Done when item of spaces", text: change(textDone, textDone+"\n-   "), want: wantEmptyItem},
 		{
@@ -299,7 +300,7 @@ func TestReadBacklog(t *testing.T) {
 	} {
 		tests = append(tests, list...)
 	}
-	compared := testutil.CountCases(t, 68)
+	compared := testutil.CountCases(t, 69)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
