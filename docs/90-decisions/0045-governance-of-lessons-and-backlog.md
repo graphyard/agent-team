@@ -10,28 +10,28 @@
 ## Decision
 
 The owner decided the design on 2026-12-20 (N4, N5, N7, N8) and 2026-12-21
-(GV-1 to GV-12). The [backlog design](../80-development/60-backlog-and-indexes.md)
+(GV-1 to GV-13). The [backlog design](../80-development/60-backlog-and-indexes.md)
 is the one home of the format of an item, of its values, of the checks and of
 the indexes. The [process feedback design](../80-development/50-process-feedback.md)
 is the one home of the rules of the work (section 6.4) and of the rules of the
 lessons (section 8).
 
-- **Three folders of lessons.** `.agent-team/feedback/lessons/` holds the live
-  statuses, `lessons/done/` holds `done`, and `lessons/retired/` holds
-  `retired`. A lesson moves with `git mv`, and a reopened lesson moves back. A
-  lesson keeps its ID and its file name.
+- **Three folders of lessons**: one for the live statuses, one for `done` and
+  one for `retired`. A lesson keeps its ID and its file name, and its file follows
+  its status. The folders and their rules are in section 8 of the process feedback
+  design.
 - **The status `done`.** A `backported` or `adopted` lesson gets it after 3
   counted runs in a row with no break. The steward proposes it in the improve
   batch, and the owner approves it there (GV-2). The steward checks the archive
   of each task for these lessons as for a `trial` lesson, and the streak starts at
   0 when this task lands (GV-10). The `Tally` has an optional last part
-  `streak <n>` for this count. A break in a `done` lesson reopens it as
-  `proposed`.
-- **Lifecycle rules of the lessons** (GV-12): a triage line for each `proposed`
-  lesson in each step, the counts of lessons for each status and the oldest
-  `proposed` lesson in the report, the `Home` of a retired lesson set to where
-  the rule went, and no status "parked" (a trial that no run uses is proposed
-  as `adopted` or `retired`).
+  `streak <n>` for this count. A break in a `done` lesson reopens it, as a record,
+  to the status that it had before `done`, with `streak 0`.
+- **Lifecycle rules of the lessons** (GV-12, GV-13): a triage line for each
+  `proposed` lesson in each step, the counts of lessons for each status and the
+  oldest `proposed` lesson in the report, the `Home` of a retired lesson set to
+  where the rule went, and no status "parked" (a trial that no run uses is
+  proposed as `adopted` or `retired`, and the owner chooses).
 - **One file for each backlog item**, `docs/80-development/backlog/B-<number>.md`,
   with a title and 8 fixed fields (`Kind`, `Priority`, `Status`, `Target`,
   `Recurring`, `Source`, `Seen`, `Closed`) and three sections (`What`,
@@ -51,9 +51,10 @@ lessons (section 8).
   starts". A dangling ID, a duplicate ID and an unknown value fail `make check`.
 - **The fields map one to one to GitHub issues** (title with the ID, labels,
   state and body). No integration is built.
-- **The work.** Small review findings go into one batch item for each area. A
-  task brief names the IDs that it closes (`Closes:`), and a script checks them
-  in the landing check. Each improve step sorts the new items and brings the
+- **The work.** Small review findings go into one batch item for each area. The
+  lead gives out each new ID. A task brief names the IDs that it closes, and a
+  script checks them in the landing check; an improve step names them in its round
+  brief. Each improve step sorts the new items and brings the
   owner the P0 and P1 items with no schedule, all decision items and each close.
   A P3 item expires after six landed tasks with no new source, is listed one step
   before it closes, and then closes as `obsolete` with the reason `expired`. The
@@ -61,10 +62,12 @@ lessons (section 8).
 - **The counting rule N4.** Once a lesson is planned on a code fix, members write
   no more notes for it, and the steward records "waits on `<item ID>`" instead of
   adding breaks; after the fix lands, the guard's refusals are the measure. It
-  covers each lesson whose `Home` names an open item of kind `safety`, `bug` or
-  `tooling`, whatever its status. `I-15` and `I-94` stay covered while their guard
-  fix is open in `shellwarden` (GV-11). This replaces the rulings of the improve
-  steps of 2026-12-20 and 2026-12-21.
+  covers each lesson whose `Home` names a live item (status `open`, `blocked`,
+  `decision` or `planned`) of kind `safety`, `bug` or `tooling`, whatever its
+  status. `I-15` and `I-94` stay covered while their guard fix is open in
+  `shellwarden` (GV-11), so the rule also takes a live item with the target
+  `shellwarden`. A covered lesson has no `streak` and no proposal of `done`. This
+  replaces the rulings of the improve steps of 2026-12-20 and 2026-12-21.
 - **The sort and the move.** The steward sorts each existing row, in parallel
   with the code. The owner approves the P0 and P1 items, the decision items and
   each close, and then the rows move (GV-1). The owner approved the 13 P1 items,
@@ -108,9 +111,9 @@ lessons (section 8).
 - **A priority above P3, or a target, for a recurring item.** It hides that the
   work repeats, and the expiry would still need a way to skip it. A field says it
   once, and it maps to one GitHub label (GV-12).
-- **A status `parked` for a lesson.** No lesson was parked in practice: each
-  case became `adopted` or stayed a trial. A status that nothing uses adds a
-  folder rule and a test (rider B-096).
+- **A status `parked` for a lesson.** It adds a folder rule and a test for a state
+  that is either a rule of the project or a rule that is not needed. The owner
+  chose to propose `adopted` or `retired` (GV-13, rider B-096).
 - **Six kinds only.** Of the 195 rows at the first sort, 47 are a new capability
   or a change of structure with no defect, and no kind of the six fits them. A
   forced kind hides what the item is (GV-9).

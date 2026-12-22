@@ -27,7 +27,7 @@ folder, and a reader must open each to learn its status.
 The design makes both small to read and safe to change:
 
 - One file for each item and for each lesson, so two writers rarely edit one
-  file (the lead is still the one writer of items, section 4).
+  file.
 - A name that never changes: `B-<number>` for an item, and the existing ID for a
   lesson. A link goes by ID.
 - A folder for work that is over, so the live list stays short.
@@ -39,31 +39,33 @@ The design makes both small to read and safe to change:
 
 | Files | Folder | Holds |
 |---|---|---|
-| Lessons, live | `.agent-team/feedback/lessons/` | the statuses `proposed`, `trial`, `planned`, `adopted`, `core candidate` and `backported` |
-| Lessons, done | `.agent-team/feedback/lessons/done/` | the status `done` |
-| Lessons, retired | `.agent-team/feedback/lessons/retired/` | the status `retired` |
-| Items, live | `docs/80-development/backlog/` | the statuses `open`, `blocked`, `decision` and `planned` |
+| Items, live | `docs/80-development/backlog/` | the statuses `open`, `blocked`, `decision` and `planned` (a live item) |
 | Items, done | `docs/80-development/backlog/done/` | the status `done` |
 | Items, closed | `docs/80-development/backlog/closed/` | the statuses `merged` and `obsolete` |
 | Lesson index | `.agent-team/feedback/lessons-index.md` | generated |
 | Backlog index | `docs/80-development/40-backlog.md` | generated |
 
-A file has the same name `<ID>.md` in each folder. Its ID is unique across the
-three folders of its kind. A change of status that crosses a folder moves the
-file with `git mv`, in the commit that changes its `Status`, so that git keeps
-its history. A reopened file moves back the same way.
+The three folders of the lesson files, and the rule that moves a lesson file, are
+in [section 8 of the process feedback design](50-process-feedback.md#8-the-lesson-files).
+An item file has the same name `B-<number>.md` in each folder, and its ID is
+unique across the three folders. An item whose status crosses a folder moves with
+`git mv`, in the commit that changes its `Status`, so that git keeps its history.
+A reopened item moves back the same way.
 
 Git does not track an empty folder. So a missing `done/`, `retired/` or
-`closed/` is an empty folder. A folder that is a file or a link is refused.
+`closed/` is an empty folder, for the lessons and for the items. A folder that is
+a file or a link is refused.
 
 ## 3. The item file
 
 ### 3.1 Name and ID
 
-The file is `B-<number>.md`. The number has at least 3 digits, with no leading
-zero beyond the first two (`B-007` and `B-1000` are valid, `B-0007` and `B-000`
-are not). `B` is upper case. The index sorts by the number, not by the text, so
-`B-1000` comes after `B-999`.
+The file is `B-<number>.md`, and the ID matches the pattern
+`^B-(00[1-9]|0[1-9][0-9]|[1-9][0-9]{2,})$`: three digits from `001` to `999`, or
+more digits with no leading zero. So `B-007`, `B-100` and `B-1000` are valid, and
+`B-000`, `B-0007` and `B-0101` are not, so a number has one name. `B` is upper
+case. The index sorts by the number, not by the text, so `B-1000` comes after
+`B-999`.
 
 ### 3.2 Layout
 
@@ -114,7 +116,7 @@ second line is read as the next field and refused if it is not that field.
 | `Priority` | one of section 3.3 |
 | `Status` | one of section 3.3, and it matches the folder of the file |
 | `Target` | one of section 3.3 |
-| `Recurring` | `yes` or `no`. `yes` marks work that repeats, such as a check after each update of Claude Code. The expiry of a P3 item skips it and never closes it (owner decision GV-12, 2026-12-21). It is a label in GitHub (section 5) |
+| `Recurring` | `yes` or `no`. `yes` marks work that repeats, such as a check after each update of Claude Code, and the expiry of a P3 item skips it ([section 6.4](50-process-feedback.md#64-the-backlog-in-the-work-of-the-team); owner decision GV-12, 2026-12-21). It is a label in GitHub (section 5) |
 | `Source` | where the item came from, on one line: a decision of the owner, a review finding, an ADR, a report or a task. It may name lessons and items by ID |
 | `Seen` | `<yyyy-mm-dd>`: the date of the newest source. A writer that finds a new source for the item sets it ([section 6.4](50-process-feedback.md#64-the-backlog-in-the-work-of-the-team) uses it for the expiry of a P3 item) |
 | `Closed` | `none` for a live item. For a done or closed item: `<yyyy-mm-dd> <by>: <reason>`. `<by>` is a task ID or `owner`. The reason of a `merged` item is `merged into B-<number>`, and the reason of an item that expired is `expired` |
@@ -122,11 +124,16 @@ second line is read as the next field and refused if it is not that field.
 A file in `done/` or `closed/` keeps its sections. A done item adds, in the
 reason of `Closed`, the task or the commit that did the work.
 
-An item file holds no link with a relative path (`](../` or `](docs/`). A link
-breaks when the file moves to another folder. A reference to a lesson or an
-item is its ID in a code span, for example `` `B-014` `` or `` `I-15` ``, and a
-reference to another file is its path in a code span, not a link. A link with
-an `https://` address is allowed.
+An item file holds no link except one whose address starts with `https://`: the
+check refuses each other `](`, so a path with `../`, a path from the root, a file
+in the same folder (`](B-014.md)`) and a bare anchor all fail. A link breaks when
+the file moves to another folder. A reference to a lesson or an item is its ID in
+a code span, for example `` `B-014` `` or `` `I-15` ``, and a reference to another
+file is its path from the root of the repository in a code span, with the anchor
+in the same span when the text needs one, for example
+`` `docs/20-config-generator.md#11-performance` ``. This rule is for items only: a
+lesson file may hold a relative link that resolves
+([section 8 of the process feedback design](50-process-feedback.md#8-the-lesson-files)).
 
 ### 3.3 The values
 
@@ -157,7 +164,9 @@ differ.
 | `P2` | Wanted. No date |
 | `P3` | Small, or an idea. It expires ([section 6.4](50-process-feedback.md#64-the-backlog-in-the-work-of-the-team)) |
 
-**Status.**
+**Status.** A live item has the status `open`, `blocked`, `decision` or `planned`.
+This is the meaning of "open" in the heading `## Open items` of the backlog index
+and in the counting rule of section 8 of the process page.
 
 | Value | Folder | Meaning |
 |---|---|---|
@@ -213,10 +222,14 @@ table and the items that use it.
 
 ## 4. IDs and links
 
-**Allocation.** The lead is the one writer of items (lead rule 21), and the
-process steward writes the items of its own improve decisions. Each takes the
-next number above the highest ID in `origin/main` and on each local `task/*`
-branch, in the three folders (`B-001` when none), with this command:
+**Allocation.** The lead gives out each new ID, also for the items of the process
+steward, which asks the lead for them
+([section 6.4](50-process-feedback.md#64-the-backlog-in-the-work-of-the-team)
+says who writes an item). The lead takes the next number above the highest ID in
+`origin/main` and on each local `task/*` branch, in the three folders (`B-001`
+when none), with this command. The lead runs it at the root of a worktree, not in
+the main checkout (where it runs only git), after `git fetch`. The branches are
+shared by all worktrees of the repository, so any worktree shows them:
 
 ```sh
 git for-each-ref --format='%(refname)' refs/heads/task refs/remotes/origin/main |
@@ -225,9 +238,10 @@ git for-each-ref --format='%(refname)' refs/heads/task refs/remotes/origin/main 
   done | grep -oE 'B-[0-9]+' | sort -t- -k2 -n -u | tail -1
 ```
 
-Two branches that write at the same moment can take one number. The check
-refuses a duplicate ID, so the second branch to land renumbers its item at its
-rebase, and changes each reference to it in the same commit.
+The lead gives a number to one branch only, so two branches take one number only
+by a mistake. The check refuses a duplicate ID, so the second branch to land
+renumbers its item at its rebase, and changes each reference to it in the same
+commit.
 
 **Links by ID.** A page, a lesson, a prompt or an item names an item or a lesson
 by its ID in a code span, and not by a link to its file and not by words such as
@@ -237,14 +251,24 @@ so the anchor `#open-items` stays valid too.
 
 **What counts as a dangling ID.** An ID that names no file in any of the three
 folders of its kind. A link to a done, closed or retired file is valid. The
-check reads the item files, the lesson files, and the files of the project
-layer (`.agent-team/`, except `feedback/`, which holds the lesson files). It
-does not read ADRs, plans, research notes and reports: they are dated records.
+check reads these places:
+
+- the item files and the lesson files;
+- the project layer: `.agent-team/` (also `feedback/handoff.md`), `CLAUDE.md` and
+  `.claude/`, for each form of ID;
+- each docs page, for the IDs `B-<number>` and `L-<yyyymmdd>-<hex>` only, because
+  `I-<number>` is also the form of the finding IDs of a review, and
+  `docs/40-orchestrator.md` has `I-12`, which is no lesson.
+
+It does not read the dated records, which keep the words of their day: ADRs,
+plans, research notes and reports. It does not read this page either: the IDs
+here are examples.
 
 **The word "row".** Text from before the move says "backlog row" and "the row
-that starts ...". A row means an item. A test refuses the second form in the
-project layer, the lesson files and the docs, except in ADRs, plans, research
-notes and reports.
+that starts ...". A row means an item. A test refuses the second form, and the
+form `backlog row` followed by a quoted text, in the project layer, the lesson
+files and the docs, except in ADRs, plans, research notes, reports and this page,
+which quote the old form.
 
 ## 5. The mapping to GitHub issues
 
@@ -272,29 +296,40 @@ them. The labels are the only fields that a person edits in the GitHub page.
 A test builds each index from the files and compares it with the committed file
 (the golden-file helper `testutil.AssertGolden`, with the environment variable
 `AGENT_TEAM_UPDATE_GOLDEN`). The make target `make index` runs the two tests with
-the variable set, so it writes the two files again. A writer runs it after each
+the variable set, so it writes the two files again. A writer runs it at the root
+of its worktree, as each `make` target, after each
 change of a lesson file or an item file, and after each rebase that touched
-either. `make test` and so `make check` fail when a committed index differs from
-the files, and the failure names `make index`.
+either; a conflict in an index is solved the same way and never by hand, because
+two branches that add a file both change the index. `make test` and so
+`make check` fail when a committed index differs from the files, and the failure
+names `make index`.
 
 An index has no time stamp and no other text that changes with the run. It has
 LF line ends, one line end after the last line, no trailing space, and a clean
 `make mdlint`. A `|` in a title becomes `\|`. The order of its entries is fixed,
 so two runs give the same bytes.
 
+**The order of the statuses.** One list gives the order of the counts and of the
+live table of the lesson index, and the tables of section 8 of the process page
+follow it: `proposed`, `trial`, `adopted`, `planned`, `core candidate`,
+`backported`, `done`, `retired` (8 statuses; the first 6 are live).
+
 **The lesson index**, `.agent-team/feedback/lessons-index.md`. The title
 `# Lesson index`, one line that says that `make index` generates it, then
-`## Counts` (one line for each status, with the number of lessons, in the order
-of the table of section 8 of the process page, with 0 for a status that has none),
-then one table for each folder: `## Live`, `## Done` and `## Retired`. A table
-has the columns ID (a link to the file), Status (the status and, in parentheses,
-its destination), Title, Keywords, First (the date of the `First` line), Runs,
-Helped, Broken and Notes. The counts and the `First` column give the steward the
-numbers of rule 3 of the lifecycle rules (owner decision GV-12, 2026-12-21;
-[process feedback, section 8](50-process-feedback.md#8-the-lesson-files)): the
-count of lessons for each status, and the oldest `proposed` lesson. The order: in the live table by status (`proposed`, `trial`,
-`planned`, `core candidate`, `adopted`, `backported`), and in each table by ID.
-The order of IDs: the form `I-<n>` by the number, then the form
+`## Counts` (one line for each of the 8 statuses, in the order above, with the
+number of lessons, and 0 for a status that has none), then one table for each
+folder: `## Live`, `## Done` and `## Retired`. A table has the columns ID (a link
+to the file), Status (the status and, in parentheses, its destination), Title,
+Keywords, First (the date of the `First` line), Runs, Helped, Broken, Notes and
+Waits on. `Waits on` holds the ID of the item that the lesson waits on for a code
+fix, by the rule of
+[section 8 of the process page](50-process-feedback.md#8-the-lesson-files), and
+it is empty for a lesson that waits on none. So a member, the lead and the steward
+see in one page which lessons the counting rule covers. The counts and the `First`
+column give the steward the numbers of rule 3 of the lifecycle rules (owner
+decision GV-12, 2026-12-21): the count of lessons for each status, and the oldest
+`proposed` lesson. The live table is sorted by status in the order above, and each
+table by ID. The order of IDs: the form `I-<n>` by the number, then the form
 `L-<yyyymmdd>-<hex>` by the date and then the hex. A reader finds a lesson in
 this page and opens its file only to change it or to quote it.
 
@@ -307,10 +342,6 @@ Title, Kind, Status, Target and Source. The tables of done and closed items have
 the columns ID, Title, Status and Closed. The order is by ID in each table. A
 priority with no item has the line `None.` The index links each item file, so
 the docs check for orphan pages finds each one.
-
-A generated index is a hot spot: two branches that add a file both change it.
-A conflict is solved by running `make index` again after the rebase, and never
-by hand.
 
 ## 7. The checks
 
@@ -331,26 +362,35 @@ Each check below refuses with the path and the reason:
 | Folder | a status that its folder does not hold (section 2) |
 | Fields | a title that is empty or longer than 100 characters, a missing, unknown, repeated or misordered field, an empty value, a value with a space at an end, a tab or a carriage return, a value that is not in its list, a date that is not a date, and a `Closed` line that does not match the folder |
 | Sections | a missing, repeated or misordered section, an empty section, and a `Done when` with no list item |
-| Links | a relative link in an item file, and a relative link of a lesson file that does not resolve |
-| Merges | a `merged into <ID>` that names no file, the file itself, or a cycle of merges. A target that is `retired` or in `closed/` is valid, because a chain of merges can end there |
+| Links | in an item file, each `](` that is not followed by `https://` (section 3.2), and in a lesson file, a relative link that does not resolve |
+| Merges | an item `merged into B-<number>` whose target names no item file, is the item itself, or makes a cycle. A target in `closed/` is valid, because a chain of merges can end there. The merges of lessons are in the lesson checks below |
 | Dangling IDs | an ID that names no file, in the places of section 4 |
-| Old form | the words "row that starts" where section 4 forbids them |
+| Old form | the words of the old form where section 4 forbids them |
+| Waiting lessons | a lesson that waits on a code fix (section 8 of the process page) and has a `streak` part or the status `done` |
 | Indexes | an index that differs from the generated one |
 | Values | a page of this design whose tables differ from the constants |
 | Count | fewer items than `minBacklogItems`, and fewer lessons than `minLessons`: a file stays for life |
 
 The lesson tests also keep their checks of the format (section 8 of the process
-page) and add: a status in the wrong folder, the `streak` part, and the status
-`done`.
+page, which holds the rules for the folders, `streak` and `merged into <ID>`) and
+add: a status in the wrong folder, the `streak` part, the status `done`, and the
+waiting lessons above.
 
 What the checks do not find: a priority, a kind or a target that is valid and
 wrong, a `Done when` that is vague, an ID in a place that section 4 does not
 read, a stale `Seen`, and an expiry (the steward counts it by hand).
 
-**The landing check of closed items.** The script is
-`scripts/check-closes.sh`, and it takes a base and the path of the task brief.
-It reads the line `Closes: B-<number>, ...` (or `Closes: none`) of the task
-brief, and lists the item files that the branch moves into `done/` or `closed/`
-since the base. It exits 1 when the two sets differ, and prints each ID of the
-difference and its side. The lead runs it in the landing check
-([section 6.4](50-process-feedback.md#64-the-backlog-in-the-work-of-the-team)).
+**The landing check of closed items.** The script is `scripts/check-closes.sh`.
+It takes a base and the path of one file that names the closes: the task brief,
+or the round brief of an improve step
+([section 6.4](50-process-feedback.md#64-the-backlog-in-the-work-of-the-team)
+gives the line and who runs the script). It compares two sets of IDs:
+
+- the IDs of the one line of its own that starts with `Closes:` in that file;
+- the item files that are in `done/` or `closed/` at the tip of the branch and
+  were not there at the base, so a file that is added there, moved there or
+  renamed there. A file that moves out of `done/` or `closed/` is a reopen, and
+  it is not in the set.
+
+It exits 1 when the sets differ, when the file has no such line, and when it has
+two. It prints each ID of the difference and its side.
