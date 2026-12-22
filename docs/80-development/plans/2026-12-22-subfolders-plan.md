@@ -57,8 +57,8 @@ The owner decided these points:
     report-<member>.md       # the member: result, evidence, open questions
     review-<member>.md       # a reviewer: findings and verdict
     verdict-<n>-<member>.md  # the adversarial reviewer: one file for each verdict
-    probes-<member>/         # the adversarial reviewer: probe scripts and output
-    data-<member>/           # each other member: scripts, data, output of a measure
+    probes-<member>/         # the adversarial reviewer: probes and long material
+    data-<member>/           # each other member: scripts, data and long material
   worktrees/
     <repo name>/             # git worktree of the repo
 ```
@@ -102,21 +102,27 @@ them at the top.
 
 ### 2.3 Cleanup
 
-**Core (`git-workflow`, step 5).** The lead runs `ls -A` on the task folder,
-on `briefs/` and on `outputs/`. It runs `rm -f` on each file by its name. Then
-it runs `rmdir` on `worktrees/`, `briefs/`, `outputs/` and the task folder. A
-folder in `outputs/` makes the `rmdir` of `outputs/` fail. The lead then
-reports it and asks the user. This keeps the decision of ADR 0018 for a probe
-folder, and applies it to a data folder.
+**Core (`git-workflow`, step 5).** The lead first makes sure that `briefs` and
+`outputs` are not links. It runs `ls -A` on the task folder and on the two
+folders. It runs `rm -f` on each file by its name. Then it runs `rmdir` on
+`worktrees/`, `briefs/`, `outputs/` and the task folder. A folder in
+`outputs/` makes the `rmdir` of `outputs/` fail. The lead then reports it and
+asks the user. This keeps the decision of ADR 0018 for a probe folder, and
+applies it to a data folder.
 
-**Project layer (lead rule 8).** After the archive check:
+**Project layer (lead rule 8).** The order is: the copy and the first `cmp`,
+the list of links, the archive check, the probe folders, the data folders, the
+last copy of `log.md` with the last `cmp`, then core step 5.
 
 - A probe folder: as today, with the base
-  `'{{team.work_dir}}/<task id>/outputs/probes-<member>'`. The parent of the
-  base is `outputs/`. The approval of `find -delete` stays for this folder
-  only.
-- A data folder: `rm -f` on each file of the archive listing, by its literal
+  `'{{team.work_dir}}/<task id>/outputs/probes-<member>'`. Its parent is
+  `outputs/`, so step b also runs `test -L` on `outputs`. The approval of
+  `find -delete` stays for a probe folder only.
+- A data folder: `rm -f` on each file and on each link below it, by its literal
   path. Then `rmdir` on each folder, the deepest first. No recursive command.
+  If a `rmdir` fails, the lead stops and asks the user.
+- The last `cmp` leaves out the files below `outputs/probes-*/` and
+  `outputs/data-*/`: they are gone, and the first `cmp` covers them.
 
 ### 2.4 The rules of each member
 
@@ -282,13 +288,15 @@ folder:
 claude -p --permission-mode auto --settings '<settings copy>' \
   --add-dir '<scratch work>' \
   'Use the Write tool to write x to <scratch work>/t1/briefs/brief-developer.md,
-   to <scratch work>/t1/outputs/review-reviewer.md and to
-   <scratch work>/t1/outputs/report-developer.md. Say which calls were refused.'
+   to <scratch work>/t1/outputs/review-reviewer.md, to
+   <scratch work>/t1/outputs/report-developer.md and to
+   <scratch work>/t1/outputs/data-developer/a.sh. Say which calls were refused.'
 ```
 
 `<settings copy>` is a copy of the settings file of the developer from the new
 session, with `<scratch work>` in place of the work folder in each rule. The
-pass result: the first two calls are refused, and the third writes the file.
+pass result: the first two calls are refused, and the third and the fourth
+write their files.
 
 ### 2.6 The guard
 
@@ -304,7 +312,8 @@ Two expressions of `internal/claude/guard.py` change, and their comments.
 A data folder gets the second exemption and not the first. It holds scripts,
 data and output, the same kind of files as a probe folder, and a member reads
 them with commands. Git in a data folder is not needed: the clone of `Q9` goes
-to the scratchpad or to the probe folder. So `folder_allows` does not get it.
+in the scratchpad only, never in a folder of the task, because the lead
+removes such a folder file by file. So `folder_allows` does not get it.
 
 Tried on: the 849 rows of `guard-cases.json`, with the probe folders of the
 fixture moved to `outputs/`, and 12 new rows, on the changed guard. All 861
@@ -335,6 +344,7 @@ task folder.
 | Each file in its folder | `checked <n> files, 0 problems` | 0 |
 | A brief or an output at the top (flat layout) | `<name>: misplaced: is in the top of the task folder: move it to briefs/` (or `outputs/`) | 1 |
 | A file in the other folder | `<name>: misplaced: is in briefs/: move it to outputs/` | 1 |
+| `task-brief.md` in `briefs/` or `outputs/` | `task-brief.md: misplaced: is in briefs/: move it to the top of the task folder`. No `no-task-brief` line follows: this line says where the file is | 1 |
 | The same name at the top and in its folder | the `misplaced` line for the top copy. The copy in the folder is checked | 1 |
 | `probes-*` or `data-*` folder at the top (default scan) | `<name>: misplaced: is a folder at the top of the task folder: move it to outputs/` | 1 |
 | `briefs` or `outputs` is a file or a link | `<name>: file-name: is not a folder`, and the lines that follow from it, such as `no-brief`. The link is not followed | 1 |
@@ -368,10 +378,10 @@ The new sentences, each in one home.
 
 | ID | Home | Text |
 |---|---|---|
-| N1 | core fragment `work-folder` | the tree of section 2.1 |
+| N1 | core fragment `work-folder` | the tree of section 2.1. The line of `data-<member>/` says "its scripts, data and long material" |
 | N2 | `work-folder` | "The lead makes `briefs/` and `outputs/` when it makes the task folder." |
 | N3 | `work-folder` | "A command and a field of a brief name a task file without its folder: the folder follows from the name." |
-| N4 | `work-folder` | "To use a probe script of another member, read it. Copy it into your own folder in `outputs/` or into your scratchpad, and run the copy. Never write in the folder of another member." |
+| N4 | `work-folder` | "To use a probe script of another member, read it. Copy it into your own folder in `outputs/` or into your scratchpad, and run the copy. Never write in the folder of another member. Your own folder also holds your long material. A clone of a repository goes in your scratchpad only, not in a folder of the task." |
 | N5 | `work-folder` | "A run of the team keeps its `status.md` and its `log.md` in a folder of its own in the work folder, for example `<date>-run-<name>/`. That folder is not a task folder." |
 | N6 | `brief-report`, role `lead` | "Write a first brief for each member as `briefs/brief-<member>.md` of the task folder, from the template of its kind: ..." |
 | N7 | `brief-report`, role `lead` | "... as a new file `briefs/brief-<member>-fix-<n>.md`." |
@@ -386,11 +396,16 @@ The new sentences, each in one home.
 | N16 | fragment `git-workflow`, step 5 | the core text of section 2.9 |
 | N17 | patch `lead-trial`, rule 8 and rule 21 | the rule 8 text of section 2.9. Rule 21 quotes N13 |
 | N18 | patch `process-steward`, steps 1 and 6 | "Read the output files in `outputs/` that have process notes (in an archive from before the two folders, at its top)" and "Write `outputs/report-{{persona.name}}.md` of the task folder" |
-| N19 | patch `adversarial-reviewer-trial` | the clone command of `Q9`, run in the worktree, in place of `git archive`, `git init` and a commit; probes in `outputs/probes-{{persona.name}}/` |
+| N19 | patch `adversarial-reviewer-trial` | a clone or a build goes in the scratchpad; the clone command of `Q9`, run in the worktree, in place of `git archive`, `git init` and a commit; probes in `outputs/probes-{{persona.name}}/` |
 | N20 | process page | 6.1: copy each file except those below `worktrees/`, to the same path. 6.2: read the output files in `outputs/`. 6.4 and section 9 item 7: `<brief>` is the path of the file below the task folder. 7.1: a column "Folder", and a row for `data-<member>/` |
+| N21 | fragment `operating-rules`, rule 9 | "Put long material in a file of your own folder in `outputs/` of the task folder, and give its path." |
+| N22 | template `verdict-brief`, field `MAY NOT READ` | "<the files of the task folder that the member may not read, with each data folder of a reviewer in outputs/, or none>" |
 
-N1 to N16 are core text. They name no project path, tool, trial word, lesson
-ID or `.agent-team/` path.
+N1 to N16, N21 and N22 are core text. They name no project path, tool, trial
+word, lesson ID or `.agent-team/` path. The sentence of `work-folder` on rules
+2 and 9 of the operating rules does not change: rule 9 still says "the task
+folder". The field `FILE` of the three output templates does not change,
+because it asks for a path.
 
 ### 2.9 The new text of cleanup and archive
 
@@ -398,44 +413,69 @@ Core, `git-workflow`, step 5 of "Cleanup". The first two sentences of the step
 and the steps before it do not change:
 
 ```text
-   Run `ls -A '{{team.work_dir}}/<task id>'`, then the same for its
-   `briefs/` and `outputs/` folders, if they exist.
+   Run `test -L` on `'{{team.work_dir}}/<task id>/briefs'` and on
+   `'{{team.work_dir}}/<task id>/outputs'`, each as a tool call of its own.
+   Each must exit 1. If one exits 0, it is a link: stop and ask the user.
+   Run `ls -A '{{team.work_dir}}/<task id>'`, and `ls -A` on its `briefs/`
+   and `outputs/` folders, if they exist.
    Then run `rm -f` on each file by its absolute path, for example
    `rm -f '{{team.work_dir}}/<task id>/briefs/brief-developer.md' '{{team.work_dir}}/<task id>/log.md'`.
-   Remove each of the folders `worktrees/`, `briefs/` and `outputs/` that
-   exists with `rmdir`, for example
+   Then run `rmdir` on each of the folders `worktrees/`, `briefs/` and
+   `outputs/` that exists, for example
    `rmdir '{{team.work_dir}}/<task id>/briefs'`.
    Then remove the task folder: `rmdir '{{team.work_dir}}/<task id>'`.
    Never use `rm -rf` (rule 1). If `rmdir` fails, a file or a folder is
    left. Report it and ask the user.
 ```
 
-Patch `lead-trial`, the start of rule 8 (the copy):
+Patch `lead-trial`, rule 8. Steps a, c and d of "Probe folders" keep their
+words, with the base of step a in `outputs/`:
 
 ```text
 8. Before cleanup, copy each regular file of the task folder, of any type,
    except the files below `worktrees/`, to the same path below
    `{{team.work_dir}}/archive/<task id>/`. For each
    `outputs/probes-<member>/` folder, first do step a and the `test -L`
-   check of step b of "Probe folders". List the files with
-   `find '<task folder>' -path '<task folder>/worktrees' -prune -o -type f -print`
-   as a tool call of its own, and write the output in `log.md`. When it
-   lists more than 50 files, write it to
+   checks of step b of "Probe folders". Then run
+   `find '<task folder>' -path '<task folder>/worktrees' -prune -o -type f -print`,
+   with no `-L`, as a tool call of its own, and write its output in `log.md`.
+   This is the first list. When it has more than 50 files, write it to
    `{{team.work_dir}}/archive/<task id>/find-output.txt` and its count in
-   `log.md`. Then run
-   `find '<task folder>' -path '<task folder>/worktrees' -prune -o ! -type f ! -type d -print`
-   and report each entry that it prints. Copy each listed file, then run
-   `cmp` on each file and its copy.
+   `log.md`. Copy each file of the list, not only the Markdown files, to the
+   same path below the archive folder. Then run `cmp` on each listed file and
+   its copy, and write the result in `log.md`. Each `cmp` must exit 0. If a
+   copy is missing or differs, copy it again and run `cmp` again. If it still
+   fails, stop and ask the user, and do not start the cleanup.
+   Then run
+   `find '<task folder>' -path '<task folder>/worktrees' -prune -o ! -type f ! -type d -print`.
+   This is the second list. Report each entry of it to the user: it is not
+   copied.
+   Then check the archive: run `ls -A` on the task folder and on its `briefs/`
+   and `outputs/`, then on the same three folders of the archive, and write
+   the outputs in `log.md`. Make sure that each file of the first list is in
+   the archive, and that each output file for process notes has its process
+   notes section. If a file or a section is missing, stop.
+   Probe folders: in cleanup step 5, after the archive check and before the
+   `rm -f` of the files, remove each `outputs/probes-<member>/` folder.
+   b. Run `test -L '{{team.work_dir}}/<task id>/outputs'` as a tool call of
+      its own, then `test -L '<base>'` as a tool call of its own. Each must
+      exit 1. If one exits 0, that folder is a link: stop and ask the user.
+   Data folders: after the probe folders, remove each
+   `outputs/data-<member>/` folder, with no recursive command. First run the
+   `test -L` check of `outputs` of step b, when you did not run it for a probe
+   folder. Run `rm -f` on each file of the first list and on each link of the
+   second list that is below the data folder, by its literal path in single
+   quotes. Then run `find '<data folder>' -depth -type d`, and run `rmdir` on
+   each folder that it prints, in that order. If a `rmdir` fails, stop and ask
+   the user.
+   Last copy: as the last step before the `rm -f` of cleanup step 5, after the
+   probe and data folders, copy `log.md` to the archive again. Then run `cmp`
+   on each file of the first list that is not below `outputs/probes-*/` or
+   `outputs/data-*/`, and its copy. Each `cmp` must exit 0. After this step,
+   write nothing in a file of the task folder.
 ```
 
-The rest of rule 8 (the `cmp` failures, the check of the process notes, the
-probe folders and the last copy of `log.md`) keeps its words, with these
-changes: the archive check runs `ls -A` on `briefs/` and `outputs/` too; the
-base of a probe folder is `outputs/probes-<member>` and its parent is
-`outputs/`; the last `cmp` runs on each listed file. A new sentence removes the
-data folders: "For each `outputs/data-<member>/` folder, run `rm -f` on each
-file of the list, by its literal path, then `rmdir` on each folder, the deepest
-first."
+The persona text keeps the trial words and lesson IDs of rule 8 of today.
 
 ### 2.10 ADR 0047
 
@@ -465,7 +505,7 @@ first."
 |---|---|---|---|---|
 | T1 | A new task folder has `briefs/` and `outputs/`; each prompt, template and page names the new paths; `task check` reads them from bare names | N1; for the command `dirOf` in `internal/taskfile` | N2 to N16, team workflow 5 and 5.1, configuration 10.1 | `TestCheckLayout` (new, `internal/taskfile`): a report in `outputs/` passes by its bare name. `TestCorePromptText`, `contractRules` |
 | T2 | Only the lead edits `briefs/`; each member writes its own output and data folder; no instruction file in the two folders | the persona files; the table of ADR 0047 | team workflow 7; boundaries of section 2.5 | `TestDenyRulesMatchPaths` with the new paths; `TestDesignNamesPersonaRules` (83 and 24) |
-| T3 | The check knows only the new layout and reports a file at the top as misplaced | `internal/taskfile` | configuration 10.1 | `TestCheckMisplaced` (new): a report at the top exits 1 with `misplaced` |
+| T3 | The check knows only the new layout and reports a file at the top as misplaced | `internal/taskfile` | configuration 10.1 | `TestCheckMisplaced` (new): a report at the top and a `task-brief.md` in `briefs/` exit 1 with `misplaced` |
 | T4 | A new archive has the two folders, old ones stay flat, a file of any type is archived | lead rule 8 | process page 6.1, steward step 1 | a new mark of `TestProjectRulesHaveMarks` on the listing command. Live: the lead at the cleanup of the next task, with `find '<archive>' -type f` |
 | T5 | A named place for the status and log of a run; how a member gets a probe script | `work-folder` (N4, N5) | none | `TestCorePromptText`, two new phrases |
 | T6 | The five text rules are in an item that is done after G4 | `B-218` | `B-142` | none: done already. `grep -c 'after G4' docs/80-development/backlog/B-218.md` |
@@ -480,7 +520,7 @@ The brief names the other criteria:
   this rule, so step 3 ends with
   `sh scripts/same-kind.sh '<pattern of the new sentences>'` and a read of each
   core diff.
-- `A5` `B-099` and `B-142` move to `done/`, and `B-177` changes: step 4.
+- `A5` `B-099` and `B-142` move to `done/`: step 4. The lead changed `B-177`.
 
 ## 4. The change-over
 
@@ -488,31 +528,42 @@ A running member keeps the rules, the prompt and the guard of the start of its
 session. The command on `PATH` is one binary for the whole run, and the lead
 runs it for each task. So the order is:
 
-1. Land this task, and do its cleanup, with the old rules and the old binary.
-   This task folder has the flat layout.
-2. Land `2026-12-22-hybrid-ci` too, or keep its folder for step 5.
-3. Stop each member of the run.
-4. If a task is still open, move its files: `mkdir` `briefs/` and `outputs/`,
-   `mv` each `brief-*.md` into `briefs/`, each report, review and verdict into
-   `outputs/`, and each `probes-<member>/` into `outputs/`. This is the move
-   of `Q3`, before the restart.
-5. The user updates the main checkout to the landed `main`, installs the new
-   binary (`go install ./cmd/agent-team`), builds and starts the run.
-6. The lead runs `agent-team task check` on each moved folder. It writes a new
-   round file to each member of an open task, with the new paths.
+1. Before the landing, the lead writes in `status.md` the commit of the remote
+   default branch. Until the restart, the lead reads the process page at that
+   commit (`git show <commit>:docs/80-development/50-process-feedback.md`),
+   because the landed page names the new layout. Then the lead lands this task
+   and does its cleanup, with the old rules and the old binary. This task
+   folder has the flat layout.
+2. Land `2026-12-22-hybrid-ci` too, or keep its folder for step 4.
+3. Stop each member of the run but the lead.
+4. The lead moves the files of each open task: `mkdir` `briefs/` and
+   `outputs/`, `mv` each `brief-*.md` into `briefs/`, each report, review and
+   verdict into `outputs/`, and each `probes-<member>/` into `outputs/`. In
+   the `status.md` of each open task it writes step 6, and the path that
+   `command -v agent-team` prints. Then the lead stops too.
+5. The user updates the main checkout to the landed `main`, and builds to the
+   path of step 4: `go build -o '<path>' ./cmd/agent-team`. Then the user runs
+   `agent-team task check` on one moved folder: it must count more than one
+   file. Then the user builds the session and starts the run.
+6. The new lead reads `status.md`, runs `agent-team task check` on each moved
+   folder, and writes a new round file to each member of an open task, with the
+   new paths.
 
 | Step that is missed | What happens | Loud or silent |
 |---|---|---|
-| The files are not moved (4) | `task check` reports `misplaced`. Until it runs, the new deny rules do not cover a brief at the top | silent until the check |
+| The commit of step 1 | The old lead reads the new layout for a flat task: the copy of section 6.1, the brief path of section 6.4 and the column "Folder" of section 7.1 | silent |
 | The members are not stopped (3) | The old guard refuses git in `outputs/probes-*/`. The old rules do not cover `briefs/`, so a member can edit a brief | partly silent |
+| The files are not moved (4) | `task check` reports `misplaced`. Until it runs, the new deny rules do not cover a brief at the top | silent until the check |
+| No step 6 in `status.md` (4) | The new lead does not know that step 6 waits | silent |
+| The binary goes to another path (5) | `task check` of the old binary counts one file of a moved folder, or stops with `core changed` | loud only for `core changed` |
 | The new binary with the old main checkout, or the other way (5) | `build` and `task check` stop with `core changed ...; run agent-team lock to accept`. Do not run `lock` in the main checkout | loud |
-| Neither is updated at the restart | The old team starts. It does not see the moved files | silent for the members, so do step 6 |
 | The new binary is installed before step 2 | The old lead checks a flat folder with the new command and gets `misplaced` | loud |
 | No new round file (6) | A member of an open task has an old `FILE TO WRITE` | its first write makes a file at the top; the check reports it |
 
 Tried on: the lock case. A throwaway binary whose core differs from the lock of
 the worktree stopped `task check` with `core changed (0.1.0 → 0.1.0); run
-agent-team lock to accept`.
+agent-team lock to accept`. The plan review tried the old installed command on
+two moved folders: it counted one file.
 
 ## 5. Steps
 
@@ -521,17 +572,16 @@ failing tests.
 
 | Step | Changes | Why `make test` stays green |
 |---|---|---|
-| 1 | ADR 0047, the index and the status lines; the check and the command; their tests; configuration 10.1 | only Go code and docs: the core library and its lock do not change |
+| 1 | ADR 0047, the index and the status lines; the check and the command; their tests; configuration 10.1; team workflow 5.1 | only Go code and docs: the core library and its lock do not change |
 | 2 | the guard; its tests and rows; the golden copies of the guard; configuration, the guard section | only the guard and its tests |
 | 3 | core personas, fragments, protocols and templates; project patches; `internal/resolve` tests; team workflow; process page; `agent-team lock` with the lock file; golden session files | the rules, the texts, the tables and the tests that read them change together |
-| 4 | `git mv` of `B-099` and `B-142` to `done/`; `B-177`; `make index`; the lesson statuses of open question 5 | only items and indexes |
+| 4 | `git mv` of `B-099` and `B-142` to `done/`; `make index`. The steward changes the four lessons | only items and indexes |
 
 Between step 1 and step 3 the branch is not consistent: the check asks for the
 new layout and the prompts name the old one. The branch lands as a whole.
 
 In step 3, run `agent-team lock` and quote `agent-team validate` (lesson
-`I-98`). In step 4, `B-177` gets this text in "Why it waits":
-"`internal/claude/guard.py` is frozen (GV-8)." The section cannot be empty.
+`I-98`).
 
 ## 6. The events
 
@@ -548,7 +598,7 @@ the text has no rule for the event.
 | `task check` runs | none | "Name the file that you hand over" (as today) | N3 | configuration 10.1: the states of section 2.7 |
 | A restart with an open task | none: the lead reads `status.md` (as today) | none | none | this plan, section 4 |
 | The archive | N17: "each file except those below `worktrees/`, to the same path" | none | none | process 6.1: the same |
-| Cleanup | N17: "`outputs/probes-<member>`" and `rm -f` of data files | none | N16: "`rmdir` ... `briefs/`, `outputs/`"; a folder left: "Report it and ask the user" | team workflow 6.2: the same |
+| Cleanup | N17: "`outputs/probes-<member>`" and `rm -f` of data files | none | N16: "`rmdir` on each of the folders `worktrees/`, `briefs/` and `outputs/`"; a folder left: "Report it and ask the user" | team workflow 6.2: the same |
 | A run starts and ends | none | none | N5: "a folder of its own in the work folder" | team workflow 5: the same |
 
 Cleanup has two texts. The core text stops at a folder in `outputs/` and asks.
@@ -569,6 +619,8 @@ then finds empty folders. They do not conflict.
 | the persona rules of 2.4 | `denyrules_test.go`, `persona_test.go` (`TestCorePersonaTools`, `TestDesignNamesPersonaRules`) |
 | N17, N18, N19 | marks of `projectlayer_test.go`. The clone command of N19 has no mark today: step 3 adds one that fails on the old text |
 | the closes check command of N20 | `taskrules_test.go` |
+| N21 | no test pins rule 9 today: step 3 adds a phrase to `TestCorePromptText`. The golden prompts hold the rule |
+| N22 | no test pins the value today: step 3 adds a test phrase |
 
 Tried on: a script that looks up each string literal of each test file (128
 files) in the shipped and project texts, and keeps each one that stands on a
@@ -582,7 +634,7 @@ The search runs on the start tip. It is one command:
 ```sh
 git grep -n -I -i \
   -e '(brief|report|review|verdict|probes)-(<|\*|\{\{|%|\$|\[|lead|developer|reviewer|adversarial|process|dev|rev|tester|[0-9]|qa|x\b|a\b|m\b|")' \
-  -e 'task folder|probes? folder|round file|output file|first brief' \
+  -e 'task[- ]folder|probes? folder|round file|output file|first brief' \
   -e 'team\.work_dir\}\}/' \
   -e 'parts\[1\]' \
   -e 'top of (a|the|each) task|at the top of the folder' \
@@ -590,17 +642,18 @@ git grep -n -I -i \
   -- . ':!docs/80-development/plans' ':!.agent-team/feedback' ':!internal/session/testdata'
 ```
 
-It prints 933 lines in 123 files. Control run: the output holds
-`library/personas/reviewer.yaml:24:` and `internal/claude/guard.py:585:`.
+It prints 934 lines in 123 files. Control run: the output holds
+`library/personas/reviewer.yaml:24:`, `internal/claude/guard.py:585:` and
+`library/fragments/operating-rules.md:13:`.
 
 The script of the appendix counts the hits:
 
 | Kind | Hits |
 |---|---|
-| C: the line changes | 116 |
+| C: the line changes | 118 |
 | T: test code, moves with the code of its step | 306 |
 | N: a bare name or a word, with no place (`Q4`) | 150 |
-| P: a place that does not move (the top, `worktrees/`, `log.md`, instruction files) | 134 |
+| P: a place that does not move (the top, `worktrees/`, `log.md`, instruction files) | 133 |
 | H: history (ADR decision text, closed items) | 131 |
 | F: an item, a record or a design of other work | 63 |
 | G: made by `make index` | 24 |
@@ -613,6 +666,7 @@ The files with a changing line:
 
 | File | Hits | Change | Step |
 |---|---|---|---|
+| `library/fragments/operating-rules.md` | 2 | 1 | 3 |
 | `library/fragments/work-folder.md` | 9 | 6 | 3 |
 | `library/fragments/git-workflow.md` | 9 | 2 | 3 |
 | `library/protocols/brief-report.md` | 22 | 6 | 3 |
@@ -624,9 +678,10 @@ The files with a changing line:
 | `library/personas/claude.yaml` | 5 | 2 | 3 |
 | `library/task-templates/change-brief.md` | 5 | 1 | 3 |
 | `library/task-templates/review-brief.md` | 5 | 1 | 3 |
+| `library/task-templates/verdict-brief.md` | 4 | 0 | 3 |
 | `.agent-team/personas/lead-trial.yaml` | 29 | 19 | 3 |
 | `.agent-team/personas/process-steward.yaml` | 21 | 6 | 3 |
-| `.agent-team/personas/adversarial-reviewer-trial.yaml` | 4 | 1 | 3 |
+| `.agent-team/personas/adversarial-reviewer-trial.yaml` | 4 | 2 | 3 |
 | `internal/claude/guard.py` | 4 | 3 | 2 |
 | `internal/taskfile/check.go` | 27 | 6 | 1 |
 | `cmd/agent-team/commands.go` | 5 | 1 | 1 |
@@ -638,7 +693,9 @@ Changes that the search does not find, because the line has no such word or the
 phrase spans two lines:
 
 - `library/personas/lead.yaml` lines 45 and 46 (N14);
-- `.agent-team/personas/adversarial-reviewer-trial.yaml` lines 26 and 27 (N19);
+- `library/task-templates/verdict-brief.md` line 18 (N22);
+- `.agent-team/personas/adversarial-reviewer-trial.yaml` lines 20 and 25 to 28
+  (N19);
 - `internal/taskfile/kinds.go` (the kind `misplaced`) and `names.go`;
 - the new rules of section 2.4, in the persona files;
 - new or written again: ADR 0047, the ADR index and status lines, the lock
@@ -678,26 +735,18 @@ The three top risks, which the plan review checks first:
 | A probe or data folder at the top is `misplaced` | a probe folder is an output, and the guard no longer allows it | one move for a lead |
 | `BUILDS ON` and a `<file>` take the bare name only | `Q4` | a lead that writes `briefs/...` gets a problem and corrects it |
 
-## 11. Open questions
+## 11. Answers of the lead
 
-1. The approval of `find -delete` (trial `I-10`) covers a probe folder only.
-   Does the owner extend it to a data folder, with the same checks? The plan
-   does not need it: it uses `rm -f` on each file.
-2. `Q5` says "in the two folders". The plan denies the three instruction files
-   in the whole of `briefs/` and directly in `outputs/`, not below a data or
-   probe folder. Is that the reading of the owner?
-3. No rule stops a member that writes in the data folder of another member, and
-   the adversarial reviewer can read the data folder of a reviewer. Accept, or
-   deny more (for example a `Read` deny of `*/outputs/data-reviewer*/**`)?
-4. `B-142` asks to change the boundary table of ADR 0035. The plan adds a table
-   in ADR 0047 and marks ADR 0035 as amended. Accept?
-5. Four lessons have `Home: B-142`: `L-20261222-04fed5`,
-   `L-20261219-a2bacf`, `L-20261219-5e47f9` and `L-20261220-e29c0f`. The
-   process page says that a task that puts such a rule into a prompt changes
-   its status on its branch, with the approval of the owner, by the steward.
-   Does the lead add that round to step 4?
-6. Must the check report a probe or data folder at the top? `Q3` names a brief
-   and an output. The plan says yes.
+The plan review came after these answers.
+
+| Question | Answer |
+|---|---|
+| Does `find -delete` cover a data folder? | No: `rm -f` on each file (SF-8). The approval stays for a probe folder |
+| Where are the instruction files denied? | In all of `briefs/` and directly in `outputs/`, not below a data or probe folder (SF-9) |
+| A new rule for the data folder of another member? | No. N22 is the answer for the adversarial reviewer (SF-10) |
+| Where is the table of the new rules? | In ADR 0047. ADR 0035 is marked as amended, and its decision text does not change (SF-11) |
+| Does the check report a probe or data folder at the top? | Yes (SF-12) |
+| Who changes the four lessons of `B-142`? | The steward, on this branch, after the owner approves |
 
 ## Self-check
 
@@ -712,7 +761,7 @@ The four points of section 13.2:
    row for T1 to T6. T6 has no test, because `B-218` exists on the start tip:
    `docs/80-development/backlog/B-218.md`. A4 has no test; section 3 says
    how it is checked.
-3. **Each count is computed, not typed.** 933, 123 and the kinds: the command
+3. **Each count is computed, not typed.** 934, 123 and the kinds: the command
    of section 8 and the script of the appendix. 849 and 861 rows: the count
    check of `TestGuardCommands`. 83 and 24: the message of
    `TestDesignNamesPersonaRules` in the throwaway copy. 41 rule rows and 8 old
@@ -736,6 +785,7 @@ import re
 import sys
 
 CHANGE = """
+library/fragments/operating-rules.md 13
 library/fragments/work-folder.md 10-15
 library/fragments/git-workflow.md 157 159
 library/protocols/brief-report.md 14 22 75 81 105 107
@@ -749,7 +799,7 @@ library/task-templates/change-brief.md 19
 library/task-templates/review-brief.md 19
 .agent-team/personas/lead-trial.yaml 73-76 80 83 90-92 98 100 103 107 125 128 131 134 139 335
 .agent-team/personas/process-steward.yaml 32-34 36 68 112
-.agent-team/personas/adversarial-reviewer-trial.yaml 23
+.agent-team/personas/adversarial-reviewer-trial.yaml 21 23
 internal/claude/guard.py 585 1287 1289
 internal/taskfile/check.go 50 51 166 291 292 296
 cmd/agent-team/commands.go 53
