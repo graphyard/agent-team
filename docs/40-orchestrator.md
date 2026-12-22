@@ -531,8 +531,8 @@ tasks.
   it. A request that the user makes during a run goes to the end of the
   queue with its date. At the hand-off, the orchestrator asks the user once
   where each new item goes.
-- Each queue item is an ID: a lesson, a backlog row with a stable
-  ID, or a step name of the roadmap. The queue holds no new work (R33).
+- Each queue item is an ID: a lesson, a backlog item with its ID
+  `B-<number>`, or a step name of the roadmap. The queue holds no new work (R33).
 
 ### 5.8 The second path
 
@@ -638,7 +638,8 @@ The process work shrinks in six ways:
 - **How runs count.** Small vertical slices give more runs, so a trial
   reaches the two runs of a backport sooner. [Process
   feedback](80-development/50-process-feedback.md#82-backports) says which
-  runs count, and when a trial is parked or retired.
+  runs count, and what happens to a trial that no run uses: it is adopted or
+  retired.
 - **How its text is reviewed.** The owner decides the exact text in the
   batch, and the improve check runs (section 5.4). The full cycle of a
   design update, an ADR, review rounds and a verdict runs once, at the
@@ -668,7 +669,8 @@ hand-off holds. Open work:
 - The task file of `start` names it and the one queue item (section 5.7).
 - Queue items are IDs. The hand-offs up to the first one that the
   orchestrator writes may name a step of the roadmap, such as `S2a1`. The
-  stable backlog IDs (`I-71`) ship before that first hand-off.
+  backlog IDs exist (`B-<number>`, from the governance task of lessons and
+  backlog).
 
 ### 6.5 The improve step (R34)
 
@@ -779,7 +781,7 @@ repository.
 - Goal: one command starts a team from its session folder, and one command
   stops it.
 - Ships: `start` (with `--task` and `--hc-prefix`, without the refusals of
-  step 2, the trust answer and `--check`), `stop` of the whole team, `hc`
+  step 2 and `--check`), `stop` of the whole team, `hc`
   with `--print-env`; the environment rule without the exception for a
   caller inside the team core; the core name; the start record. The README
   section "Run a team under herdr" shrinks to build, start and attach.
@@ -795,11 +797,25 @@ repository.
   first; a member that waits on a trust prompt makes `start` fail with its
   name and screen (P4a). The next dogfood run starts with
   `agent-team start --hc-prefix at-test-`.
-- R-IDs: R20, R22; R33 (the first brief by `--task`). Rows: "The
-  orchestrator answers the trust prompt" (in part), "Member lifecycle"
-  part (1).
+- R-IDs: R20, R22; R33 (the first brief by `--task`). Items: `B-195`,
+  `B-055` (part (1) of the member lifecycle).
 - Probes: P1, P11, P4a.
-- Leaves: the member commands, the trust answer, the refusals, the
+- Widened on 2026-12-21 (`B-195`, owner decision S2a1-W), after what failed
+  at the restart of the team that day. `start` also does four things:
+  1. It passes the agent environment of the caller into the herdr core
+     explicitly, at least `CLAUDE_CONFIG_DIR`, and later the variables of
+     other providers, and prints it. On 2026-12-21 the core started without
+     `CLAUDE_CONFIG_DIR`, so each member read `~/.claude.json` and stopped at
+     "Trust this folder?".
+  2. It answers the trust prompt for the `trust_paths` of the build (section
+     5.2, step 5 of `start`). This moves into S2a1 from S2b, because a team of
+     a new project meets the trust prompt at each new clone.
+  3. It makes the GUI space, gives each member the label `herdr.space`, opens
+     the `work` tab on the work folder (section 5.10), and puts the `bin/`
+     folder of the environment on the `PATH` of the members.
+  4. It waits until each member shows that it is ready (auto mode on), and
+     names each member that stops at a dialog, with its screen.
+- Leaves: the member commands, the refusals, the
   orchestrator.
 
 ### 7.3 S2a2: task commands
@@ -832,8 +848,8 @@ needs no `hc` and no probe, and it removes the `cd` of both coordinators
   and a member gets a fresh context, or starts in its task worktree, with
   one command.
 - Ships: `watch`, `restart` (with `--cwd` if P8 allows it, and the R23
-  count), `stop` of one member, `status`, `read`, the trust answer of
-  `start` step 5 for the paths in `trust_paths`, and `start --check`. The
+  count), `stop` of one member, `status`, `read`, and `start --check`. The trust
+  answer of `start` step 5 is in S2a1 (section 7.2). The
   owner decided on 2026-12-15 that the worktree start moves here from
   S2g.
 - Removes: the watch loop of the outside session (`improve-candidates.md`
@@ -938,9 +954,8 @@ needs no `hc` and no probe, and it removes the `cd` of both coordinators
   feedback](80-development/50-process-feedback.md#10-the-hand-off)) by the
   orchestrator with `land`; the orchestrator runs `task archive` and
   `task clean` after its
-  last write (section 5.4); the project commit in `manifest.json`; stable
-  IDs for the backlog rows (`I-71`), before the first hand-off of the
-  orchestrator.
+  last write (section 5.4); the project commit in `manifest.json`. The stable
+  backlog IDs `B-<number>` exist, so this step adds none.
 - Removes: the hand-off by the outside session.
 - Checks: dogfood run: main has `handoff.md` with each of its fields as the
   last commit of the run (R33 check); its build commit is the one of the
@@ -993,9 +1008,10 @@ backlog page.
 
 ### 7.11 S2g and S2h
 
-**S2g: hooks that fail closed, and guards for the plain form.** The target
-of its rows stays "S2 follow-up" and "Team workflow follow-up" (owner
-decision of 2026-12-15, question 7). The worktree start moved to S2b.
+**S2g: hooks that fail closed, and guards for the plain form.** The owner
+decision of 2026-12-15 (question 7) kept two targets for its rows, "S2
+follow-up" and "Team workflow follow-up". Since the sort of 2026-12-21 the
+guard rows have the target `shellwarden`. The worktree start moved to S2b.
 
 - Goal: a guard that fails says so, and the plain forms of the destructive
   mistakes cannot run.
@@ -1363,7 +1379,7 @@ changes", with 14 Important and 12 Minor findings.
 | M-1 | Done. `I-30`, `I-39` and `I-53` merge into trials; `I-40` stays in `proposed`. The count stays 57 (at commit `838757d`). |
 | M-2 | Done. S2e is not a delivery step and gets its ADR at the backport; it rewrites `process-steward.yaml`. |
 | M-3 | Done. The table of the six trials (at commit `838757d`) has a measure column. |
-| M-4 | Done. A roadmap step name is an ID; the stable backlog IDs ship in S2d, before the first hand-off of the orchestrator. |
+| M-4 | Done. A roadmap step name is an ID; the stable backlog IDs `B-<number>` shipped in the governance task. |
 | M-5 | Done. The steward writes its report file, and the orchestrator reads it after `watch` (section 5.4). |
 | M-6 | Done. `task check` counts by the kind of the round (the field `ROUND`, ADR 0037); the backport of `I-23` is done in group G3 ([ADR 0036](90-decisions/0036-round-files-and-start-of-a-task.md)). |
 | M-7 | Done in part. S2c is split into S2c1, S2c2 and S2c3. The owner decided on 2026-12-15 that S2c1 goes before the templates task; the templates task stays before S2c2. Later on 2026-12-15, after the second dogfood run, the owner moved the templates task before S2a1, with one developer and without the parallel-developer trial (section 7). |
