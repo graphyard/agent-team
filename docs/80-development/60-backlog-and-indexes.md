@@ -268,10 +268,14 @@ plans, research notes and reports. It does not read this page either: the IDs
 here are examples.
 
 **The word "row".** Text from before the move says "backlog row" and "the row
-that starts ...". A row means an item. A test refuses the second form, and the
-word `row` followed by a quoted text, in the project layer, the lesson
-files and the docs, except in ADRs, plans, research notes, reports and this page,
-which quote the old form.
+that starts ...". A row means an item. A test refuses two forms, in the project
+layer, the lesson files and the docs, except in ADRs, plans, research notes,
+reports and this page, which quote the old form: "row that starts", "rows that
+start", "one that starts" and "ones that start" (with a capital letter or not,
+and with or without "with"), when a quoted text follows; and the word `row` or
+`rows`, with a capital letter or not, with or without a colon, followed by a
+quoted text. The same words with no quote, such as "the one that starts the
+work", are plain English and valid.
 
 ## 5. The mapping to GitHub issues
 
