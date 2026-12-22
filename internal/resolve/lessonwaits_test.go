@@ -259,27 +259,15 @@ func TestWaitsRecentLineOnPage(t *testing.T) {
 // 2026-12-20 and 2026-12-21).
 func TestExpiryExcludesCountingTasks(t *testing.T) {
 	t.Parallel()
-	b, err := os.ReadFile(filepath.Join(repoDir(), processFeedbackPage))
-	if err != nil {
-		t.Fatal(err)
-	}
-	page := string(b)
 	compared := testutil.CountCases(t, 2)
-	for _, tt := range []struct{ name, start, want string }{
-		{"lesson", "**Expiry.**", "neither does a task in which the steward only counted notes"},
-		{"P3 item", "**The expiry of a P3 item.**", "neither is a task in which the steward only counted notes"},
+	for _, tt := range []struct{ start, want string }{
+		{"**Expiry.**", "neither does a task in which the steward only counted notes"},
+		{"**The expiry of a P3 item.**", "neither is a task in which the steward only counted notes"},
 	} {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			_, rest, found := strings.Cut(page, tt.start)
-			if !found {
-				t.Fatalf("%s has no paragraph %q", processFeedbackPage, tt.start)
-			}
-			paragraph, _, _ := strings.Cut(rest, "\n\n")
-			if !strings.Contains(strings.Join(strings.Fields(paragraph), " "), tt.want) {
-				t.Errorf("the paragraph %q has no sentence with %q", tt.start, tt.want)
-			}
-		})
+		paragraph := designSection(t, processFeedbackPage, tt.start, "\n\n")
+		if !strings.Contains(words(paragraph), tt.want) {
+			t.Errorf("the paragraph %q has no sentence with %q", tt.start, tt.want)
+		}
 		compared()
 	}
 }
