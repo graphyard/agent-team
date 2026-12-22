@@ -264,13 +264,15 @@ with two untracked patches.
    `.claude/settings.json` or `.claude/settings.local.json` of the
    project, or managed settings with `allowManagedHooksOnly` or
    `disableAllHooks` (P9).
-3. Run `hc server start`.
+3. Run `hc server start`, with the agent environment of the caller passed on
+   explicitly (S2a1, section 7.2, part 1).
 4. Start the members. In a team with an orchestrator, start only the
    orchestrator: it starts the others as its children (section 5.3). In a
    team with no orchestrator, start each member in the order of
    `members.json`. The task of `--task` goes into the `hc run` command of
    the first member that starts (R20, H5).
-5. Check each member that started, with `hc get` (P4a):
+5. Wait until each member that started shows that it is ready (auto mode on),
+   and check it with `hc get` (P4a, S2a1, section 7.2, part 4):
    `first_message.sent` is true when it got a task, and the status is not
    `blocked`. For a blocked member, read its screen (`hc read --lines 0`).
    When the screen is the trust prompt of Claude Code for a path in
@@ -279,7 +281,8 @@ with two untracked patches.
    for a path that exists only during a run, such as a task worktree, is
    never accepted (owner decision of 2026-12-15). Else stop, and print the
    member name and the screen. Never answer another dialog (R21).
-6. Write the start record. Print the command that attaches to the first
+6. Write the start record. When the herdr app runs for the team core, make
+   the team space (section 5.10). Print the command that attaches to the first
    member.
 
 With `--check`, `start` starts each member with no task in a core of its
@@ -567,8 +570,9 @@ coordinators.
 ### 5.10 Spaces in the herdr app
 
 When the herdr app runs for the team core (P10), `start` makes one team
-space on the main checkout and labels each member `herdr.space=<id>`, the
-orchestrator first (H12). Each task gets one space on its worktree, with no
+space on the main checkout, labels each member `herdr.space=<id>`, the
+orchestrator first (H12), and opens the tab `work` on the work folder (S2a1,
+section 7.2, part 3). Each task gets one space on its worktree (S2h), with no
 member in it, so that its Changes panel shows the work of the task.
 `task clean` closes the task space before it removes the worktree, because
 the close of a space ends its terminals (run 2026-12-12 D3).
@@ -797,11 +801,18 @@ repository.
   first; a trust prompt for a path in `trust_paths` is accepted; a member
   that waits on a trust prompt for a path outside `trust_paths` makes
   `start` fail with its name and screen, with the prompt still open
-  (P4a). The next dogfood run starts with
+  (P4a). Live tests of the other three parts of the widening below: the
+  core that `start` makes has the `CLAUDE_CONFIG_DIR` of the caller, and
+  `start` prints the agent environment (part 1); with the herdr app, the
+  team space has each member with the label `herdr.space` and the tab
+  `work` on the work folder, and the `PATH` of a member has the `bin/`
+  folder of the environment (part 3); `start` returns only when each member
+  is ready (auto mode on), and a member that stops at a dialog makes it
+  fail with its name and screen (part 4). The next dogfood run starts with
   `agent-team start --hc-prefix at-test-`.
 - R-IDs: R20, R22; R33 (the first brief by `--task`). Items: `B-195`,
   `B-055` (part (1) of the member lifecycle).
-- Probes: P1, P11, P4a, P4b.
+- Probes: P1, P11, P4a, P4b, P10 (for part 3).
 - Widened on 2026-12-21 (`B-195`, owner decision S2a1-W), after what failed
   at the restart of the team that day. `start` also does four things:
   1. It passes the agent environment of the caller into the herdr core
@@ -1019,15 +1030,17 @@ guard rows have the target `shellwarden`. The worktree start moved to S2b.
 - R-IDs: R15, R16, R17. Lessons: `I-20`, `I-21`, `I-77`, `I-82`.
 - Probes: P7, P13.
 
-**S2h: spaces in the herdr app.**
+**S2h: the task spaces in the herdr app.**
 
-- Goal: the team shows in the app with no setup by hand.
-- Ships: section 5.10.
-- Removes: the spaces and labels by hand (D2, D3, G7).
-- Checks: a live test with the app: each member is in the team space;
-  `task clean` closes the task space before the worktree goes.
-- R-IDs: `B-056`.
-- Probes: P10.
+- Goal: the work of each task shows in the app with no setup by hand. The
+  team space is part 3 of the widening of S2a1 (section 7.2).
+- Ships: the task spaces of section 5.10.
+- Removes: the task spaces and their labels by hand (D2, D3, G7).
+- Checks: a live test with the app: each task has a space on its worktree,
+  with no member in it; `task clean` closes the task space before the
+  worktree goes.
+- R-IDs: `B-056` (the task spaces).
+- Probes: P10 (run before S2a1).
 
 ### 7.12 Probes before planning
 
@@ -1039,7 +1052,7 @@ owner decision S2a1-W, and the note, a dated record, still says S2b.
 | Step | Probes |
 |---|---|
 | Before S2 (the first improve batch) | P17 |
-| S2a1 | P1, P11, P4a, P4b |
+| S2a1 | P1, P11, P4a, P4b, P10 |
 | S2a2 | none |
 | S2b | P2, P8 |
 | S2c1 | none |
@@ -1049,7 +1062,7 @@ owner decision S2a1-W, and the note, a dated record, still says S2b.
 | S2e | none |
 | S2f | P5, P9, P15 |
 | S2g | P7, P13 |
-| S2h | P10 |
+| S2h | P10 (run before S2a1) |
 
 ## 8. ADRs that the steps need
 
@@ -1057,7 +1070,7 @@ owner decision S2a1-W, and the note, a dated record, still says S2b.
 
 | ADR | Decision | Step | Changes |
 |---|---|---|---|
-| 0021 | The commands `start`, `stop` and `hc`; the environment rule; a core for each build; the start record; the trust answer for `trust_paths`. | S2a1 | — |
+| 0021 | The commands `start`, `stop` and `hc`; the environment rule; a core for each build; the start record; the trust answer for `trust_paths`; the team space and its `work` tab. | S2a1 | — |
 | 0022 | The commands `task archive`, `task clean` and `land`. | S2a2 | amends [ADR 0010](90-decisions/0010-team-workflow.md) (cleanup) and [ADR 0013](90-decisions/0013-lead-runs-plain-git.md) (the landing push) |
 | 0023 | The commands `watch`, `restart`, `status` and `read`, `stop` of one member, `start --check`; a fresh context is a new process; the worktree start. | S2b | amends ADR 0010 (where a member starts), if the worktree start ships |
 | 0024 | Rename `lead` to `development-lead`; `AskUserQuestion` is a known tool. | S2c1 | amends ADR 0010 and ADR 0013 (the name) |
@@ -1065,7 +1078,7 @@ owner decision S2a1-W, and the note, a dated record, still says S2b.
 | 0026 | The commit of the hand-off by the orchestrator, and the project commit in `manifest.json`. | S2d | — |
 | 0027 | Members without the team core; the refusals of `start`. | S2f | — |
 | 0044 | A guard hook and a member boundary: hooks that fail closed, the refusal log, the guards. | S2g | amends [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md) |
-| 0030 | Spaces in the herdr app. | S2h | — |
+| 0030 | The task spaces in the herdr app. | S2h | — |
 
 S2c3 changes prompt text within R1, R2 and R6 to R8, and needs no ADR. The
 improve phase gets its ADR at its backport (section 7.9).
