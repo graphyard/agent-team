@@ -120,7 +120,7 @@ second line is read as the next field and refused if it is not that field.
 | `Target` | one of section 3.3 |
 | `Recurring` | `yes` or `no`. `yes` marks work that repeats, such as a check after each update of Claude Code, and the expiry of a P3 item skips it ([section 6.4](50-process-feedback.md#64-the-backlog-in-the-work-of-the-team); owner decision GV-12, 2026-12-21). It is a label in GitHub (section 5) |
 | `Source` | where the item came from, on one line: a decision of the owner, a review finding, an ADR, a report or a task. It may name lessons and items by ID |
-| `Seen` | `<yyyy-mm-dd>`: the date of the newest source. A writer that finds a new source for the item sets it ([section 6.4](50-process-feedback.md#64-the-backlog-in-the-work-of-the-team) uses it for the expiry of a P3 item) |
+| `Seen` | `<yyyy-mm-dd>`: the date of the newest source, or of the decision of the owner to keep an item on the expiry list. A writer that finds a new source for the item sets it ([section 6.4](50-process-feedback.md#64-the-backlog-in-the-work-of-the-team) uses it for the expiry of a P3 item) |
 | `Closed` | `none` for a live item. For a done or closed item: `<yyyy-mm-dd> <by>: <reason>`. `<by>` is a task ID or `owner`. The reason of a `merged` item is `merged into B-<number>`, and the reason of an item that expired is `expired` |
 
 A file in `done/` or `closed/` keeps its sections. A done item adds, in the
@@ -162,9 +162,9 @@ differ.
 | Value | Meaning |
 |---|---|
 | `P0` | A safety defect with harm now, or the team cannot work. Done before the next task. The owner set no `P0` item at the first sort (GV-7, 2026-12-21) |
-| `P1` | A task of the order of the owner needs it, up to S2a1, or it is a safety gap with harm seen and no plan. The order is: governance, the subfolders of the task folder, G4, S2a1, then codegraph use by members and the scripts for names in a brief (GV-5 and GV-6, 2026-12-21). A later step of S2 is `P2`, also when it is planned |
+| `P1` | A task of the order of the owner needs it, up to S2a1, or it is a safety gap with harm seen and no plan. The order is: governance, process changes (GV-16), the subfolders of the task folder, G4, S2a1, then codegraph use by members and the scripts for names in a brief (GV-5 and GV-6, 2026-12-21). A later step of S2 is `P2`, also when it is planned |
 | `P2` | Wanted. No date |
-| `P3` | Small, or an idea. It expires ([section 6.4](50-process-feedback.md#64-the-backlog-in-the-work-of-the-team)) |
+| `P3` | Small, or an idea. It expires, unless `Recurring` is `yes` or the target is `shellwarden` ([section 6.4](50-process-feedback.md#64-the-backlog-in-the-work-of-the-team)) |
 
 **Status.** A live item has the status `open`, `blocked`, `decision` or `planned`.
 This is the meaning of "open" in the heading `## Open items` of the backlog index
