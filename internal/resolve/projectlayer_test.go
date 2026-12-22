@@ -21,6 +21,17 @@ import (
 // projectTeam is the team file of the project layer of this repository.
 const projectTeam = "teams/default.yaml"
 
+// The persona files of the project layer that patch a member, and the name of
+// the second developer.
+const (
+	leadTrialFile   = "personas/lead-trial.yaml"
+	developerFile   = "personas/developer-done.yaml"
+	stewardFile     = "personas/process-steward.yaml"
+	reviewerFile    = "personas/reviewer-trial.yaml"
+	adversarialFile = "personas/adversarial-reviewer-trial.yaml"
+	developer2      = "developer-2"
+)
+
 // buildProjectLayer builds the core default team with the project layer of this
 // repository, whose team file patches it. It returns the files of the layer too.
 func buildProjectLayer(t *testing.T) (map[string]string, *resolve.Team) {
@@ -46,7 +57,7 @@ func TestTrialRulesNameCoreSections(t *testing.T) {
 	t.Parallel()
 
 	files, team := buildProjectLayer(t)
-	trial := words(files["personas/lead-trial.yaml"])
+	trial := words(files[leadTrialFile])
 	prompt := member(t, team, lead).Prompt
 	compared := testutil.CountCases(t, 3)
 
@@ -127,8 +138,8 @@ const personalSettings = "Before the steps of a probe that changes the personal 
 	"Name these sessions, and ask the user to close them first. Say how the settings come back."
 
 // The rules that each member of the team has. The fragment control-runs.md has
-// the first two. The third is in probes-no-cleanup.md, for the reviewers, and in
-// developer-done.yaml, for the developers.
+// the first two. The third is in probe-environment.md, which the persona files
+// of the developers and of the reviewers include.
 const (
 	triedOn = "Tried on (trial `L-20261219-29bbac`): before a design rule, a ruling or an owner option " +
 		"that has cases goes out, its writer runs it on real input and adds one line, " +
@@ -157,8 +168,8 @@ func projectMarks() map[string][]string {
 	}, shared)
 
 	return map[string][]string{
-		developer:     developerMarks,
-		"developer-2": developerMarks,
+		developer:  developerMarks,
+		developer2: developerMarks,
 		reviewer: slices.Concat([]string{
 			"Write each new round of your output file as a new level-2 section",
 			"Review rounds: give each finding the ID",
@@ -181,9 +192,9 @@ func leadMarks() []string {
 			"at a load below 20, with one process for all cases.",
 		"26. Lint of a steward tip (trial `I-55`). When the process steward reports a commit that changes " +
 			"a Markdown file outside `.agent-team/feedback/lessons/`, run `make mdlint` on that tip " +
-			"before you write the next brief. Run it only after item a of rule 13 is true for that commit, " +
-			"because a config file in `.agent-team/` can run as code in `make mdlint` " +
-			"(section 6.3 of `docs/80-development/50-process-feedback.md`).",
+			"in the task worktree before you write the next brief. " +
+			"Run it only after item a of rule 13 is true for that commit. " +
+			"The reason is in section 6.3 of `docs/80-development/50-process-feedback.md`.",
 		// Items b and f of rule 13.
 		"b. Each change matches an item that the user approved, or is a record of the steward " +
 			"that section 9 of `docs/80-development/50-process-feedback.md` lists, " +
@@ -405,11 +416,11 @@ func TestProjectRulesHaveMarks(t *testing.T) {
 
 	// members are the members whose prompt has each persona file.
 	members := map[string][]string{
-		"personas/lead-trial.yaml":                 {lead},
-		"personas/developer-done.yaml":             {developer, "developer-2"},
-		"personas/process-steward.yaml":            {stewardName},
-		"personas/reviewer-trial.yaml":             {reviewer},
-		"personas/adversarial-reviewer-trial.yaml": {adversarial},
+		leadTrialFile:   {lead},
+		developerFile:   {developer, developer2},
+		stewardFile:     {stewardName},
+		reviewerFile:    {reviewer},
+		adversarialFile: {adversarial},
 	}
 
 	check := ruleProblems(t, layerFiles(t), members, projectMarks())
@@ -541,5 +552,69 @@ func TestRuleProblems(t *testing.T) {
 				t.Errorf("problems = %q, want %q", got.problems, tt.wantProblems)
 			}
 		})
+	}
+}
+
+// TestProjectRuleHomes checks that each rule of the project layer that two kinds
+// of member share has one home. The two probe rules are in the fragment
+// probe-environment.md and in no other file, and the persona files of the
+// developers and of the reviewers include that fragment and no other persona
+// file does. So the developers get no text of `I-89`, and the lead gets no probe
+// rule. Rule 26 of the lead links to section 6.3 of the process page and does
+// not copy its reason.
+func TestProjectRuleHomes(t *testing.T) {
+	t.Parallel()
+
+	files, built := buildProjectLayer(t)
+
+	const home = "fragments/probe-environment.md"
+	if got := words(files[home]); got != probeRules {
+		t.Errorf("%s = %q, want %q", home, got, probeRules)
+	}
+
+	// 2 rule IDs and 5 persona files.
+	compared := testutil.CountCases(t, 7)
+
+	for _, id := range []string{"L-20261221-c9bf40", "L-20261221-200dfb"} {
+		var in []string
+		for name, text := range files {
+			if strings.Contains(text, id) {
+				in = append(in, name)
+			}
+		}
+
+		if !slices.Equal(in, []string{home}) {
+			t.Errorf("%s is in %q, want only %q", id, in, home)
+		}
+
+		compared()
+	}
+
+	include := `{{include "` + home + `"}}`
+	for name, want := range map[string]int{
+		developerFile:   1,
+		reviewerFile:    1,
+		adversarialFile: 1,
+		leadTrialFile:   0,
+		stewardFile:     0,
+	} {
+		if got := strings.Count(files[name], include); got != want {
+			t.Errorf("%s has %q %d times, want %d", name, include, got, want)
+		}
+
+		compared()
+	}
+
+	// i89 is the first words of the rule of probes-no-cleanup.md.
+	const i89 = "Probes (trial `I-89`)"
+	for _, name := range []string{developer, developer2} {
+		if strings.Contains(words(member(t, built, name).Prompt), i89) {
+			t.Errorf("the prompt of %s has the text of I-89", name)
+		}
+	}
+
+	// A reason that section 6.3 gives is not copied into rule 26.
+	if prompt := words(member(t, built, lead).Prompt); strings.Contains(prompt, "run as code") {
+		t.Error("the prompt of the lead copies the reason of section 6.3 of the process page")
 	}
 }

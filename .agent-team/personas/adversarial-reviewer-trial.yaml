@@ -13,6 +13,8 @@ prompt: |
 
   {{include "fragments/probes-no-cleanup.md"}}
 
+  {{include "fragments/probe-environment.md"}}
+
   {{include "fragments/backlog-rows.md"}}
 
   Trial `I-10`: put a clone, a `git archive` copy or a
