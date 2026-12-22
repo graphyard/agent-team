@@ -44,8 +44,9 @@ func indexCell(text string) string {
 	return strings.ReplaceAll(text, "|", `\|`)
 }
 
-// lessonIndexRow returns the row of l in a table of the lesson index.
-func lessonIndexRow(l *lesson) string {
+// lessonIndexRow returns the row of l in a table of the lesson index. The last
+// cell is the ID of the item that l waits on for a code fix, or empty.
+func lessonIndexRow(l *lesson, items map[string]item) string {
 	notes := "-"
 	if l.hasNotes {
 		notes = strconv.Itoa(l.notes)
@@ -54,6 +55,7 @@ func lessonIndexRow(l *lesson) string {
 	cells := []string{
 		link, l.status + " (" + l.destination + ")", indexCell(l.title), indexCell(l.keywords), l.first,
 		strconv.Itoa(l.runs), strconv.Itoa(l.helped), strconv.Itoa(l.broken), notes,
+		waitsOn(l, items),
 	}
 	return "| " + strings.Join(cells, " | ") + " |"
 }
@@ -61,27 +63,29 @@ func lessonIndexRow(l *lesson) string {
 // lessonIndexTable returns the section of the lesson index with the heading
 // heading: the table of the lessons that have one of statuses, in the order of
 // statuses and then of the IDs, or the line None. for no lesson.
-func lessonIndexTable(heading string, byStatus map[string][]lesson, statuses []string) []string {
+func lessonIndexTable(heading string, byStatus map[string][]lesson, statuses []string,
+	items map[string]item,
+) []string {
 	section := []string{"", "## " + heading, ""}
 	var rows []string
 	for _, s := range statuses {
 		for i := range byStatus[s] {
-			rows = append(rows, lessonIndexRow(&byStatus[s][i]))
+			rows = append(rows, lessonIndexRow(&byStatus[s][i], items))
 		}
 	}
 	if len(rows) == 0 {
 		return append(section, "None.")
 	}
 	section = append(section,
-		"| ID | Status | Title | Keywords | First | Runs | Helped | Broken | Notes |",
-		"|---|---|---|---|---|---|---|---|---|")
+		"| ID | Status | Title | Keywords | First | Runs | Helped | Broken | Notes | Waits on |",
+		"|---|---|---|---|---|---|---|---|---|---|")
 	return append(section, rows...)
 }
 
 // buildLessonIndex returns the text of the lesson index for lessons: the counts
 // of the 8 statuses, then the tables of the live, the done and the retired
 // lessons. The order of the entries is fixed, so two runs give the same bytes.
-func buildLessonIndex(lessons map[string]lesson) string {
+func buildLessonIndex(lessons map[string]lesson, items map[string]item) string {
 	byStatus := map[string][]lesson{}
 	for id := range lessons {
 		byStatus[lessons[id].status] = append(byStatus[lessons[id].status], lessons[id])
@@ -99,9 +103,9 @@ func buildLessonIndex(lessons map[string]lesson) string {
 		lines = append(lines, fmt.Sprintf("- %s: %d", s, len(byStatus[s])))
 	}
 	live := slices.DeleteFunc(slices.Clone(statuses), func(s string) bool { return lessonFolderOf(s) != "" })
-	lines = append(lines, lessonIndexTable("Live", byStatus, live)...)
-	lines = append(lines, lessonIndexTable("Done", byStatus, []string{statusDone})...)
-	lines = append(lines, lessonIndexTable("Retired", byStatus, []string{statusRetired})...)
+	lines = append(lines, lessonIndexTable("Live", byStatus, live, items)...)
+	lines = append(lines, lessonIndexTable("Done", byStatus, []string{statusDone}, items)...)
+	lines = append(lines, lessonIndexTable("Retired", byStatus, []string{statusRetired}, items)...)
 	return strings.Join(lines, "\n") + "\n"
 }
 
@@ -121,7 +125,7 @@ func assertIndex(t *testing.T, name, got string) {
 // TestLessonIndex compares the lesson index with the lesson files.
 func TestLessonIndex(t *testing.T) {
 	t.Parallel()
-	assertIndex(t, lessonIndexFile, buildLessonIndex(diskLessons(t).lessons))
+	assertIndex(t, lessonIndexFile, buildLessonIndex(diskLessons(t).lessons, diskItems(t)))
 }
 
 // indexLesson returns a lesson for the index tests, in the folder of its status
@@ -144,7 +148,7 @@ func lessonsOf(list ...lesson) map[string]lesson {
 }
 
 // indexSection returns the lines of the section of index that starts at the
-// line heading, up to the next heading of the same level.
+// line heading, up to the next heading of the same or a higher level.
 func indexSection(index, heading string) []string {
 	lines := strings.Split(index, "\n")
 	start := slices.Index(lines, heading)
@@ -152,7 +156,11 @@ func indexSection(index, heading string) []string {
 		return nil
 	}
 	rest := lines[start+1:]
-	end := slices.IndexFunc(rest, func(l string) bool { return strings.HasPrefix(l, "## ") })
+	level := strings.Index(heading, " ")
+	end := slices.IndexFunc(rest, func(l string) bool {
+		hashes, _, isHeading := strings.Cut(l, " ")
+		return isHeading && strings.Trim(hashes, "#") == "" && len(hashes) <= level
+	})
 	if end < 0 {
 		end = len(rest)
 	}
@@ -227,11 +235,11 @@ func TestLessonIndexOrder(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			index := buildLessonIndex(lessonsOf(tt.lessons...))
+			index := buildLessonIndex(lessonsOf(tt.lessons...), nil)
 			for _, s := range []struct {
 				heading string
 				want    []string
-			}{{"## Live", tt.live}, {"## Done", tt.done}, {"## Retired", tt.retired}} {
+			}{{"## Live", tt.live}, {headingDone, tt.done}, {"## Retired", tt.retired}} {
 				section := indexSection(index, s.heading)
 				if got := tableIDs(section); !slices.Equal(got, s.want) {
 					t.Errorf("%s has the IDs %q, want %q", s.heading, got, s.want)
@@ -277,7 +285,7 @@ func TestLessonIndexCounts(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			section := indexSection(buildLessonIndex(lessonsOf(tt.lessons...)), "## Counts")
+			section := indexSection(buildLessonIndex(lessonsOf(tt.lessons...), nil), "## Counts")
 			got := slices.DeleteFunc(slices.Clone(section), func(l string) bool { return l == "" })
 			if !slices.Equal(got, tt.want) {
 				t.Errorf("Counts = %q, want %q", got, tt.want)
@@ -290,7 +298,7 @@ func TestLessonIndexCounts(t *testing.T) {
 // with the given status, title and Notes cell.
 func row(folder, status, title, notes string) string {
 	return "| [I-1](" + folder + "I-1.md) | " + status + " (project) | " + title +
-		" | one, two | 2026-12-01 | 4 | 1 | 3 | " + notes + " |"
+		" | one, two | 2026-12-01 | 4 | 1 | 3 | " + notes + " |  |"
 }
 
 // TestLessonIndexRow pins the cells of one row.
@@ -330,7 +338,7 @@ func TestLessonIndexRow(t *testing.T) {
 			defer compared()
 			l := indexLesson("I-1", statusTrial)
 			tt.change(&l)
-			index := buildLessonIndex(lessonsOf(l))
+			index := buildLessonIndex(lessonsOf(l), nil)
 			if !slices.Contains(strings.Split(index, "\n"), tt.want) {
 				t.Errorf("index has no row %q:\n%s", tt.want, index)
 			}
@@ -359,9 +367,9 @@ func TestLessonIndexFields(t *testing.T) {
 			t.Parallel()
 			defer compared()
 			l := indexLesson("I-1", statusTrial)
-			before := buildLessonIndex(lessonsOf(l))
+			before := buildLessonIndex(lessonsOf(l), nil)
 			tt.change(&l)
-			if after := buildLessonIndex(lessonsOf(l)); after == before {
+			if after := buildLessonIndex(lessonsOf(l), nil); after == before {
 				t.Errorf("a change of %s leaves the index as it was", tt.field)
 			}
 		})
@@ -371,7 +379,7 @@ func TestLessonIndexFields(t *testing.T) {
 // TestLessonIndexLayout pins the head of the index and its end.
 func TestLessonIndexLayout(t *testing.T) {
 	t.Parallel()
-	index := buildLessonIndex(lessonsOf(indexLesson("I-1", statusTrial)))
+	index := buildLessonIndex(lessonsOf(indexLesson("I-1", statusTrial)), nil)
 	lines := strings.Split(index, "\n")
 	if lines[0] != "# Lesson index" {
 		t.Errorf("first line = %q, want the title", lines[0])
@@ -390,7 +398,7 @@ func TestLessonIndexLayout(t *testing.T) {
 	if strings.Contains(index, "\r") {
 		t.Error("the index has a carriage return")
 	}
-	const header = "| ID | Status | Title | Keywords | First | Runs | Helped | Broken | Notes |"
+	const header = "| ID | Status | Title | Keywords | First | Runs | Helped | Broken | Notes | Waits on |"
 	if got := indexSection(index, "## Live"); !slices.Contains(got, header) {
 		t.Errorf("the Live table has no header %q: %q", header, got)
 	}
