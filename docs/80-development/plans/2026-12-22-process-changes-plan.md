@@ -83,10 +83,12 @@ Changed:
 - `.claude/rules/quality.md` (section 5) and `.claude/rules/docs.md` (section
   "Layout")
 - `docs/80-development/README.md` (the list of plans)
+- `docs/80-development/plans/2026-12-22-process-changes-plan.md` (new), this
+  plan
 - `docs/90-decisions/0046-rules-of-a-task.md` (new), `README.md`, the status
   lines of ADR 0042 and ADR 0045
 - `docs/80-development/backlog/B-209.md` (to `done/`), `B-162.md`, `B-206.md`,
-  `B-210.md` to `B-213.md` (new), and the two generated indexes
+  `B-210.md` to `B-214.md` (new), and the two generated indexes
 - `internal/resolve/`: `projectlayer_test.go`, `taskrules_test.go` (new),
   `lessons_test.go` (`minLessons`)
 
