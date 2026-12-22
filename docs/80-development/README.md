@@ -23,3 +23,4 @@ Implementation plans are in [plans/](plans/):
 - [Protocols between members](plans/2026-12-19-protocols-plan.md)
 - [Superpowers skills and test first](plans/2026-12-19-tdd-skill-plan.md)
 - [Governance of lessons and backlog](plans/2026-12-21-governance-plan.md)
+- [The rules of a task](plans/2026-12-22-process-changes-plan.md)

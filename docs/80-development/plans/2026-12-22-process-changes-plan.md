@@ -134,10 +134,11 @@ one script with a `-timeout`.
    process page.
 2. **Each task has a criterion and a test that fails first.** Section 2 gives
    the test of each rule. A9 is docs only, so it has no test.
-3. **Each count is computed.** `find .agent-team/feedback/lessons -name '*.md' |
-   wc -l` prints `220`, the new value of `minLessons`. `ls
-   docs/80-development/backlog docs/80-development/backlog/done
-   docs/80-development/backlog/closed | grep -c '^B-'` prints `211`. The counts
-   of the tests (cases, marks, rules) are the lengths of their tables, and a
-   run that prints a different number fails.
+3. **Each count is computed.** At `33da6f6`, the commit of this plan, `find
+   .agent-team/feedback/lessons -name '*.md' | wc -l` printed `220`, the new
+   value of `minLessons`, and `ls docs/80-development/backlog
+   docs/80-development/backlog/done docs/80-development/backlog/closed |
+   grep -c '^B-'` printed `211`. The counts of the tests (cases, marks, rules)
+   are the lengths of their tables, and a run that prints a different number
+   fails.
 4. **Each changed file and its dependents are listed.** Section 5.

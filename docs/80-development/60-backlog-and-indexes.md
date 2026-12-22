@@ -2,9 +2,9 @@
 
 > **Status:** Implemented.
 > Built: the lesson tests for the three folders, the lesson index and `make
-> index`, the item parser and the checks of the items, the 209 item files and
-> the generated backlog index, the check of the IDs and of the old forms on
-> disk, the waiting lessons and `scripts/check-closes.sh`
+> index`, the item parser and the checks of the items, the item files and the
+> generated backlog index, the check of the IDs and of the old forms on disk,
+> the waiting lessons and `scripts/check-closes.sh`
 > ([plan](plans/2026-12-21-governance-plan.md), the task
 > `2026-12-21-governance`).
 
