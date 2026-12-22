@@ -91,7 +91,7 @@ func TestTrialRulesNameCoreSections(t *testing.T) {
 		t.Errorf("the trial rules of the lead name steps %d times (%q), want %d", len(got), got, wantNamed)
 	}
 
-	comparedSteps := testutil.CountCases(t, 5)
+	comparedSteps := testutil.CountCases(t, wantNamed)
 	comparedPhrases := testutil.CountCases(t, 4)
 
 	for _, r := range named {
@@ -594,8 +594,8 @@ func TestRuleProblems(t *testing.T) {
 // probe-environment.md and in no other file, and the persona files of the
 // developers and of the reviewers include that fragment and no other persona
 // file does. So the developers get no text of `I-89`, and the lead gets no probe
-// rule. Each rule ID, each persona file and each developer is one parallel
-// subtest, and the test counts the cases that it compared.
+// rule. Each rule ID and each persona file is one parallel subtest, and the test
+// counts the cases that it compared.
 func TestProjectRuleHomes(t *testing.T) {
 	t.Parallel()
 
