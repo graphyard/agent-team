@@ -409,13 +409,19 @@ CI does not run it again for a commit that the hook tested.
   - A file in `docs/90-decisions/` has no row in the ADR index, or a row of the
     index names a file that does not exist.
   - A content page has no `> **Status:**` line below its title. ADRs, research
-    notes, plans, reports and `README.md` index pages need no status line.
+    notes, plans, reports, the item files of the backlog
+    (`docs/80-development/backlog/`) and `README.md` index pages need no status
+    line.
   - A relative link or a `#anchor` in `docs/`, `CLAUDE.md`, `README.md` or
     `.claude/rules/` does not resolve.
   - A Go package of the core module is not in the package map of `CLAUDE.md`, or
     the package map names a docs path that does not exist.
   - A page in `docs/` has no link from another file
     ([section 13](#13-orphan-checks)).
+- The Go tests of the lesson files, the item files and the two generated
+  indexes are in `internal/resolve` and run with `make test`. They are in
+  [Backlog items and generated indexes](60-backlog-and-indexes.md), the one home
+  of their rules. A failure of an index test names `make index`.
 - The Go test `TestDocComments` in `internal/tools` checks the doc comments of
   the exported API. The standard and the rules of the check are in
   [Doc comments](20-doc-comments.md).
@@ -555,6 +561,7 @@ sh scripts/check-commit.sh <commit>
 | `make test` | Run the tests with race detection, shuffle, and coverage, then the coverage ratchet and the function coverage check. |
 | `make vuln` | Run `govulncheck`. |
 | `make hooks` | Turn on the pre-push hook. |
+| `make index` | Write the lesson index and the backlog index again from the files. |
 | `make check` | Run `fmt` in check mode, `lint`, `mdlint`, `modcheck`, `test`, and `vuln`. |
 | `make push` | Run the checks of the pre-push hook, then `git push`. |
 
@@ -672,15 +679,16 @@ test covers. They run in
 
 ### 14. Message check and same-kind search
 
-Two scripts of this repository serve the definition of done of the developer
+Three scripts of this repository serve the definition of done of the developer
 ([process feedback design, section 4.1](50-process-feedback.md#41-the-definition-of-done-of-the-developer),
-checks 6 and 8). They are not part of `make check`. Each runs in the git
-repository of the current folder, prints its error as `<script>: <message>` on
-standard error, and exits 1 for each failure.
+checks 6 and 8) and the landing of a task. They are not part of `make check`.
+Each runs in the git repository of the current folder, prints its error as
+`<script>: <message>` on standard error, and exits 1 for each failure.
 
 ```sh
 sh scripts/check-messages.sh <base>
 sh scripts/same-kind.sh '<pattern>'
+sh scripts/check-closes.sh <base> <file>
 ```
 
 - `check-messages.sh` checks each commit in `<base>..HEAD`. It fails for a
@@ -708,7 +716,13 @@ sh scripts/same-kind.sh '<pattern>'
   is, so a name with a newline gives a hit on two lines. It needs `perl` 5.22 or
   later, for the `<<>>` operator: the tool `rg` is not installed in the dev
   environment.
-- `scripts_git_test.go` of `internal/tools` runs both scripts against `git` in
+- `check-closes.sh` compares the item IDs of the `Closes:` line of one file with
+  the item files that the branch adds to `done/` or `closed/`. The rules, the
+  output and the exit codes are in
+  [Backlog items and generated indexes](60-backlog-and-indexes.md#7-the-checks).
+  `scripts_closes_test.go` of `internal/tools` runs it against `git` in
+  temporary repositories, for 15 cases and the arguments.
+- `scripts_git_test.go` of `internal/tools` runs the other two scripts against `git` in
   temporary repositories. For `same-kind.sh` it compares the hits with those of
   the Perl command that the definition of done gave before the script. That
   command opens a name as Perl's two-argument `open` reads it, so it is run only

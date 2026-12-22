@@ -1,10 +1,14 @@
 # Backlog items and generated indexes
 
-> **Status:** Designed.
-> Not yet built: the item files, the lesson folders `done/` and `retired/`, the
-> checks and the two generated indexes. The [backlog](40-backlog.md) is still a
-> table until the task `2026-12-21-governance` lands
-> ([plan](plans/2026-12-21-governance-plan.md)).
+> **Status:** Partly implemented.
+> Built: the lesson tests for the three folders, the lesson index and `make
+> index`, the item parser and the checks of the items on fixtures, the backlog
+> index builder, the check of the IDs, the waiting lessons and
+> `scripts/check-closes.sh`.
+> Not yet: the item files and the lesson folders `done/` and `retired/` (the
+> on-disk tests of the items wait for them), the check of the old form, and the
+> backlog index, which stays a table until the move of the task
+> `2026-12-21-governance` ([plan](plans/2026-12-21-governance-plan.md)).
 
 This page is the one home of the format of a backlog item, of the values of its
 fields, of the checks that `make check` runs on the lesson files and the item
@@ -349,8 +353,9 @@ the docs check for orphan pages finds each one.
 The checks are Go tests of the root module. They add no dependency and no
 command. The lesson tests stay in `internal/resolve`, which holds the parser of
 the lesson files (`lessons_test.go`, `lessonrefs_test.go`), because a second
-parser would be a second home of the format. The item tests join them there, in
-`backlog_test.go`, with the same helpers. `make test` runs them, so `make check`
+parser would be a second home of the format. The item tests join them there
+(`backlogitem_test.go` holds the parser, `backlog_test.go` its cases), and the
+two kinds of file share one reader of the folders (`idfolders_test.go`). `make test` runs them, so `make check`
 and the pre-push hook run them. CI skips `make test` only for a commit with a
 tested note ([static analysis design](10-static-analysis.md)).
 
@@ -398,4 +403,7 @@ gives the line and who runs the script). It compares two sets of IDs:
   it is not in the set.
 
 It exits 1 when the sets differ, when the file has no such line, and when it has
-two. It prints each ID of the difference and its side.
+two. It prints each ID of the difference and its side. It also exits 1 for a word
+on the line that is no item ID (the one word `none` means no item), for a base
+that is not a commit and for a file that is not there. A carriage return at the
+end of the line does not change the IDs.
