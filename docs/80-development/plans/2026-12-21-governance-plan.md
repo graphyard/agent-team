@@ -410,7 +410,7 @@ use the line in their own brief, as the process page says.
 `projectMarks()` and a restart of the team after the landing. The marks are 15:
 C16 (3), C24 (1), C25 (1), C27 (1), C29 (4), C30 (4) and C33 (1). A mark that a fragment
 gives to several members counts once for each member, so `TestProjectPatchesBuild`
-compares 98 marks, not 92. Lead rule 21 and
+compares 99 marks. Lead rule 21 and
 the fragment `backlog-rows.md` name the item files, the IDs that the lead gives
 out, the `Closes:` line and the batch items (C29). The steward persona names the
 folders, `make index`, the sort, the owner list, the expiry, the triage and the
