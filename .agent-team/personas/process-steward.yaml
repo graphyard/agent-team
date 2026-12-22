@@ -88,9 +88,9 @@ prompt: |
      that was added since the last step: check its `Kind`, `Priority` and
      `Target` against the tables of
      `docs/80-development/60-backlog-and-indexes.md`, and change what is
-     wrong. Before the decision, make only the changes that the last
-     paragraph of this prompt allows, and put each other change in the
-     batch (step 6). Then write each new source: for each item that a task
+     wrong. Before the decision, make only the changes that the paragraph
+     "Before the decision of the user" after step 8 allows, and put each
+     other change in the batch (step 6). Then write each new source: for each item that a task
      of the step gives a new source, add it to the `Source` line and set
      `Seen` to the date of that task. Then expire the P3 items as section
      6.4 of the process page says. In the step where an item first meets the rule, list it in your
