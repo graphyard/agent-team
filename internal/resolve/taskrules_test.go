@@ -18,6 +18,7 @@ import (
 // root of the repository.
 const (
 	qualityRulesFile = ".claude/rules/quality.md"
+	docsRulesFile    = ".claude/rules/docs.md"
 	attackListPath   = ".agent-team/feedback/plan-attack-list.md"
 )
 
@@ -73,7 +74,7 @@ func checkPageTexts(t *testing.T, texts []pageText, want int32) {
 func TestRulesOfATask(t *testing.T) {
 	t.Parallel()
 
-	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules()), 67)
+	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules()), 76)
 }
 
 // oneToThreeRules returns the sentences of the rule of GV-18 and of parts 1 to
@@ -109,6 +110,8 @@ func oneToThreeRules() []pageText {
 		ruleSection("13.3 same round", "The developer fixes the P2 and lower findings in the same round, "+
 			"with a test where one fits, and there is no scoped re-review only for P2 findings."),
 		ruleSection("13.3 only P2", "A review with only P2 findings gets a fix round and no further review round."),
+		ruleSection("13.3 no merge", "After a `no merge` verdict, the developer fixes its P2 findings "+
+			"in the same round as the P0 and P1 findings."),
 		ruleSection("13.3 verdict", "The final verdict verifies the P2 fixes."),
 		ruleSection("13.3 verdict brief", "The brief of that verdict lists each fixed P2 finding as a statement "+
 			"to check: the place, what must be true now and its test, "+
@@ -116,8 +119,14 @@ func oneToThreeRules() []pageText {
 		ruleSection("13.3 defer", "The lead may defer a P2 finding with a backlog item, as a lead ruling, "+
 			"and lists it for the owner at the verdict."),
 		ruleSection("13.3 go", "The go of the owner to land approves the list."),
-		ruleSection("13.3 verdict P2", "This is also the way for a P2 finding of the final verdict, "+
-			"because its fix would need a new verdict."),
+		ruleSection("13.3 verdict P2", "This is also the way for a P2 finding of a `merge` verdict of the "+
+			"whole task branch, because its fix would need a new verdict."),
+		ruleSection("13.3 late item", "A backlog item that comes up after the `merge` verdict of the whole "+
+			"task branch, such as the item of a P2 finding of that verdict, does not go on the task branch, "+
+			"because a commit there would need a new verdict."),
+		ruleSection("13.3 next task", "It goes in the first commit of the next task, or in a backlog-only "+
+			"task, and until then its row in `findings.md` holds it."),
+		ruleSection("13.3 earlier items", "Each earlier item of a task goes on the task branch."),
 		ruleSection("13.3 waive", "Only the owner waives a finding, "+
 			"and nobody but the owner defers a P0 or P1 finding."),
 		ruleSection("13.3 no ask", "The lead does not ask the user to fix or defer a P2 finding during a task."),
@@ -142,15 +151,19 @@ func fourToSixRules() []pageText {
 			"in `log.md`, and lists them all for the owner at the verdict."),
 		ruleSection("13.5 during", "During a task, the lead asks the owner only for a safety change "+
 			"or a scope change."),
-		ruleSection("13.5 review question", "An owner question of a review or of a verdict is an edge case of "+
-			"this rule: the lead decides it as a lead ruling, and asks the owner at once only for a safety change "+
-			"or a scope change."),
+		ruleSection("13.5 question", "An owner question of a report (`needs-decision`), of a review or of a "+
+			"verdict is an edge case of this rule: the lead decides it as a lead ruling, and asks the owner at "+
+			"once only for a safety change or a scope change."),
+		ruleSection("13.5 core report", "This rule wins over the line `needs-decision` of the core protocol "+
+			"`brief-report`."),
 		ruleSection("13.5 core answer", "The answer of the owner to the list, in which the owner can change a "+
 			"ruling before the landing, answers each such question, as the core protocol `review-round` asks."),
 		ruleSection("13.5 stops", "This rule is about the open points of the design and the edge cases, "+
 			"so the stops that another decided rule names stay, for example a round or verdict limit, "+
 			"a new P1 of the same kind, a refused push or check, a git command that a rule tells the lead "+
 			"to ask about, the restart of a member and the go to land."),
+		ruleSection("13.5 user input", "An input that only the user can give is such a stop too: `blocked` "+
+			"with a missing access, or a probe that members may not run."),
 
 		ruleSection("13.6 who", "**Who and when:** the lead, after the self-check of the plan and before any code."),
 		ruleSection("13.6 lesson", "**Lesson:** `L-20261222-8105ce`."),
@@ -168,6 +181,11 @@ func fourToSixRules() []pageText {
 		ruleSection("13.6 names", "Each finding names the risk or the question that found it."),
 		ruleSection("13.6 bookkeeping", "Bookkeeping stays in the self-check and with the ordinary reviewer."),
 		ruleSection("13.6 merge", "`merge` says that the plan has no open P0 or P1 finding."),
+		ruleSection("13.6 merge probe", "A plan has no changed behavior yet, so a probe of a claim of the "+
+			"plan against the repository is the probe that a `merge` needs."),
+		ruleSection("13.6 after merge", "After `merge`, the developer starts the change."),
+		ruleSection("13.6 step 3", "The lines `merge` and `no merge` of step 3 of the lead are for a verdict "+
+			"on the code and do not apply to a plan review."),
 		ruleSection("13.6 no merge", "After `no merge`, the developer fixes the plan, no second plan review "+
 			"runs, and the first code review checks these fixes."),
 		ruleSection("13.6 limit", "The plan review does not count for the limit of whole-branch verdicts "+
@@ -282,7 +300,13 @@ func TestRulePointers(t *testing.T) {
 			"The final verdict verifies the P2 fixes, and no scoped re-review runs only for P2 findings " +
 				"([The rules of a task](../../docs/80-development/50-process-feedback.md#133-p2-findings)).",
 		},
-	}, 13)
+		{
+			"docs rules", docsRulesFile, "\n## Layout", "\n## Status line",
+			"An item that comes up after the `merge` verdict of the whole task branch goes where " +
+				"[section 13.3 of the process page]" +
+				"(../../docs/80-development/50-process-feedback.md#133-p2-findings) says.",
+		},
+	}, 14)
 }
 
 // TestRuleOneHome checks that the words of the two older rules are one time in

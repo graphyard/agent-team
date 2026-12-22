@@ -24,7 +24,10 @@ These rules apply when you write or change pages in `docs/`.
   writes it, so do not edit it by hand. When a review, a decision or a
   report defers work, add an item file on the same task branch, before it
   lands, and run `make index`. In a team run the lead adds the item (lead
-  trial rule 21) and a member reports it.
+  trial rule 21) and a member reports it. An item that comes up after the
+  `merge` verdict of the whole task branch goes where
+  [section 13.3 of the process page](../../docs/80-development/50-process-feedback.md#133-p2-findings)
+  says.
 
 ## Status line
 

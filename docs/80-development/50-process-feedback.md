@@ -1183,7 +1183,8 @@ Only a P0 or P1 finding forces another review round. A finding with no rank
 counts as P1, as the core protocol `review-round` says. The developer fixes the
 P2 and lower findings in the same round, with a test where one fits, and there is
 no scoped re-review only for P2 findings. A review with only P2 findings gets a
-fix round and no further review round.
+fix round and no further review round. After a `no merge` verdict, the developer
+fixes its P2 findings in the same round as the P0 and P1 findings.
 
 The final verdict verifies the P2 fixes. The brief of that verdict lists each
 fixed P2 finding as a statement to check: the place, what must be true now and
@@ -1191,11 +1192,17 @@ its test, with no finding ID, no reviewer and no conclusion.
 
 The lead may defer a P2 finding with a backlog item, as a lead ruling, and lists
 it for the owner at the verdict. The go of the owner to land approves the list.
-This is also the way for a P2 finding of the final verdict, because its fix would
-need a new verdict. Only the owner waives a finding, and nobody but the owner
-defers a P0 or P1 finding. The lead does not ask the user to fix or defer a P2
-finding during a task. Rule 15 of the lead says which fix goes to a task of its
-own (lesson `I-18`).
+This is also the way for a P2 finding of a `merge` verdict of the whole task
+branch, because its fix would need a new verdict. Only the owner waives a
+finding, and nobody but the owner defers a P0 or P1 finding. The lead does not
+ask the user to fix or defer a P2 finding during a task. Rule 15 of the lead
+says which fix goes to a task of its own (lesson `I-18`).
+
+A backlog item that comes up after the `merge` verdict of the whole task branch,
+such as the item of a P2 finding of that verdict, does not go on the task
+branch, because a commit there would need a new verdict. It goes in the first
+commit of the next task, or in a backlog-only task, and until then its row in
+`findings.md` holds it. Each earlier item of a task goes on the task branch.
 
 ### 13.4 The top risks of a task
 
@@ -1215,16 +1222,19 @@ Owner decisions come in one batch before the design, from the open questions of
 the design. After that, the lead decides the edge cases, logs each as a lead
 ruling in `log.md`, and lists them all for the owner at the verdict. During a
 task, the lead asks the owner only for a safety change or a scope change. An
-owner question of a review or of a verdict is an edge case of this rule: the
-lead decides it as a lead ruling, and asks the owner at once only for a safety
-change or a scope change. The answer of the owner to the list, in which the
-owner can change a ruling before the landing, answers each such question, as the
-core protocol `review-round` asks.
+owner question of a report (`needs-decision`), of a review or of a verdict is an
+edge case of this rule: the lead decides it as a lead ruling, and asks the owner
+at once only for a safety change or a scope change. This rule wins over the line
+`needs-decision` of the core protocol `brief-report`. The answer of the owner to
+the list, in which the owner can change a ruling before the landing, answers
+each such question, as the core protocol `review-round` asks.
 
 This rule is about the open points of the design and the edge cases, so the
 stops that another decided rule names stay, for example a round or verdict limit,
 a new P1 of the same kind, a refused push or check, a git command that a rule
-tells the lead to ask about, the restart of a member and the go to land.
+tells the lead to ask about, the restart of a member and the go to land. An
+input that only the user can give is such a stop too: `blocked` with a missing
+access, or a probe that members may not run.
 
 ### 13.6 The plan review
 
@@ -1244,11 +1254,15 @@ Its job is to break the design, not to proofread it: first the risks of section
 reads in its worktree. Each finding names the risk or the question that found it.
 Bookkeeping stays in the self-check and with the ordinary reviewer.
 
-`merge` says that the plan has no open P0 or P1 finding. After `no merge`, the
-developer fixes the plan, no second plan review runs, and the first code review
-checks these fixes. The plan review does not count for the limit of whole-branch
-verdicts and is never the verdict of the landing. A task with no plan, such as an
-improve step, a backlog-only task or a light check, has no plan review.
+`merge` says that the plan has no open P0 or P1 finding. A plan has no changed
+behavior yet, so a probe of a claim of the plan against the repository is the
+probe that a `merge` needs. After `merge`, the developer starts the change.
+After `no merge`, the developer fixes the plan, no second plan review runs, and
+the first code review checks these fixes. The lines `merge` and `no merge` of
+step 3 of the lead are for a verdict on the code and do not apply to a plan
+review. The plan review does not count for the limit of whole-branch verdicts
+and is never the verdict of the landing. A task with no plan, such as an improve
+step, a backlog-only task or a light check, has no plan review.
 
 The attack list grows only from a finding that escaped a plan review, and the
 improve step prunes a question that has stopped catching anything. The process
