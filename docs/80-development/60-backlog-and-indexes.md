@@ -315,9 +315,11 @@ follow it: `proposed`, `trial`, `adopted`, `planned`, `core candidate`,
 
 **The lesson index**, `.agent-team/feedback/lessons-index.md`. The title
 `# Lesson index`, one line that says that `make index` generates it, then
-`## Counts` (one line for each of the 8 statuses, in the order above, with the
-number of lessons, and 0 for a status that has none), then one table for each
-folder: `## Live`, `## Done` and `## Retired`. A table has the columns ID (a link
+`## Counts` (one list item `- <status>: <n>` for each of the 8 statuses, in the
+order above, with the number of lessons, and 0 for a status that has none), then
+one table for each folder: `## Live`, `## Done` and `## Retired`. A table with no
+lesson has the line `None.` A lesson is in the table of its status, which is the
+table of its folder once the files are in their folders. A table has the columns ID (a link
 to the file), Status (the status and, in parentheses, its destination), Title,
 Keywords, First (the date of the `First` line), Runs, Helped, Broken, Notes and
 Waits on. `Waits on` holds the ID of the item that the lesson waits on for a code
