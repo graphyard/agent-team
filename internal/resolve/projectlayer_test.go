@@ -227,7 +227,8 @@ const (
 		"report, with its ID, `First`, `notes`, the step where it expires, and `wait`, `merge into <ID>` or `retire`."
 	stewardSort = "Sort each backlog item that was added since the last step: check its `Kind`, `Priority` and " +
 		"`Target` against the tables of `docs/80-development/60-backlog-and-indexes.md`, and change what is wrong."
-	stewardSortLimit = "Before the decision, make only the changes that the last paragraph of this prompt allows, " +
+	stewardSortLimit = "Before the decision, make only the changes that the paragraph " +
+		"\"Before the decision of the user\" after step 8 allows, " +
 		"and put each other change in the batch (step 6)."
 	stewardNewSource = "Then write each new source: for each item that a task of the step gives a new source, " +
 		"add it to the `Source` line and set `Seen` to the date of that task."
