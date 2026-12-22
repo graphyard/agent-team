@@ -11,12 +11,13 @@
 > tests and the script of [the backlog design](60-backlog-and-indexes.md) check:
 > the three lesson folders, the status `done` with the `streak` part, the lesson
 > index and `make index`, the counting rule of section 8 for a lesson that waits
-> on a code fix (with the column `Waits on`), the format of an item file, and the
-> landing check `scripts/check-closes.sh` of section 6.4.
-> Not yet: the move of the task `2026-12-21-governance`. The lesson files are in
-> one folder, the backlog is a table of rows that the lead writes (no item file
-> exists), and the prompts do not yet say the rules of section 6.4 and section 8
-> for the item files and the lesson folders.
+> on a code fix (with the column `Waits on`), the format of an item file, the 208
+> item files with the generated backlog index, the landing check
+> `scripts/check-closes.sh` of section 6.4, and the prompts of the lead, the
+> steward and the fragments for the item files and the lesson folders.
+> Not yet: the move of the lesson files. They are still in one folder, and the
+> steward moves them into `done/` and `retired/` in its own step of the task
+> `2026-12-21-governance`.
 
 This page describes how the team that develops agent-team captures feedback
 about its own way of working, and how that feedback becomes improvements:
@@ -878,7 +879,7 @@ The steward sets the destination of each proposal:
 2. The steward recommends a backport, with the measures.
 3. The user decides. A backport needs the decision of the user, also when
    the measures are good.
-4. The steward adds a backlog row, an item
+4. The steward adds a backlog item
    ([section 6.4](#64-the-backlog-in-the-work-of-the-team)), "Backport
    `I-<number>`: …" (or with the new ID form) with `Kind` `process` and `Target`
    `improve`, and sets the lesson to `core candidate`. The target `improve` means

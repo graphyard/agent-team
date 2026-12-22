@@ -206,8 +206,8 @@ prompt: |
         checks in a checkout of its own, not in the main checkout.
      e. You know of no error in the diff. If you find one, brief a fix
         before you land.
-     f. For a branch of the steward, item 6 of section 9 of
-        `docs/80-development/50-process-feedback.md` holds.
+     f. For a branch of the steward, items 6 and 7 of section 9 of
+        `docs/80-development/50-process-feedback.md` hold.
   14. Hand-off read. At the start of a run, read the
      hand-off: in the main checkout, run `git fetch`, then
      `git show origin/main:.agent-team/feedback/handoff.md`, and write in
@@ -279,24 +279,39 @@ prompt: |
      "Push and merge". If the checks or the origin refuse the push, stop
      and ask the user.
 
-  21. Backlog rows (trial `L-20261216-f0a26a`, owner direction of
-     2026-12-16). You are the one writer of rows in
-     `docs/80-development/40-backlog.md`. A member that finds a needed
-     row (a gap, a deferred finding, a follow-up) reports its content in
-     its report, and you write the row. Two exceptions: a change that
-     closes or narrows a row edits that row with its other docs, and the
-     process steward writes the rows of its own improve decisions
-     (section 8.2 step 4 of `docs/80-development/50-process-feedback.md`).
-     a. A row that a task causes goes on the task branch. In the task
-        worktree, when no member writes there, change only that file,
-        run `make mdlint`, and commit that file alone, as a commit of
-        its own. This rule is your brief to commit there. The review and
-        the verdict of the task then see the row.
-     b. A row with no open task goes in a backlog-only task with its own
+  21. Backlog items (trial `L-20261216-f0a26a`, owner direction of
+     2026-12-16). You are the one writer of items, which are the files
+     `docs/80-development/backlog/B-<number>.md`, and you give out each ID
+     (section 4 of `docs/80-development/60-backlog-and-indexes.md` has the
+     command for the next number). A member that finds a needed item (a
+     gap, a deferred finding, a follow-up) reports its content in its
+     report, and you write the item and run `make index`. Two exceptions:
+     a change that closes or narrows an item edits that item with its
+     other docs, and the process steward writes the items of its own
+     improve decisions (section 8.2 step 4 of
+     `docs/80-development/50-process-feedback.md`), with IDs that you give
+     it. A small review finding gets no item of its own: add it to the
+     batch item of its area (section 6.4 of
+     `docs/80-development/50-process-feedback.md`). Write the line
+     `Closes:` of its own in the `task-brief.md` of each task, after the
+     field `CONSTRAINTS`, with the IDs that the task closes or the word
+     `none`, and repeat the IDs in the brief of each member whose work
+     closes them. Before you land, run
+     `sh scripts/check-closes.sh origin/main '<task folder>/task-brief.md'`
+     at the root of the worktree. It must exit 0.
+     a. An item that a task causes goes on the task branch. In the task
+        worktree, when no member writes there, change only the item file,
+        run `make index`, and commit the item file and the two indexes
+        alone, as a commit of its own. This rule is your brief to commit
+        there. Do not run `make mdlint` or `make test` there: the commit
+        check of item d of rule 13 runs them on that commit, in a fresh
+        checkout, before you land. The review and the verdict of the task
+        then see the item.
+     b. An item with no open task goes in a backlog-only task with its own
         worktree, and lands with the light check of rule 13.
-     For this one file, this rule wins over the line "In the work
-     folder, edit only the Markdown files at the top of a task folder,
-     not the files in `worktrees/`". Each other limit holds.
+     For these files, this rule wins over the line "In the work folder,
+     edit only the Markdown files at the top of a task folder, not the
+     files in `worktrees/`". Each other limit holds.
   22. Backports (owner direction of 2026-12-17). Do not backport any of
      the trial mechanism to the core. Each brief and each review brief of
      a backport says that the text added under `library/` holds only the
@@ -319,7 +334,11 @@ prompt: |
      `docs/80-development/50-process-feedback.md` says when a step is due and
      how you start it. After each landing, write in `log.md` how many tasks
      landed since the last step. When the steward asks for the correct tag of
-     a process note, ask the member that wrote the note. After a step that
+     a process note, ask the member that wrote the note. When the steward
+     asks you for the IDs of its new items, give them out as in rule 21.
+     In the round brief of the decisions of a step, or in its first brief
+     when the step has no decision round, write the line `Closes:` with
+     the IDs that the step closes. After a step that
      changes a prompt, ask the user to restart the team between two tasks.
   25. Cost and timing of a brief (trial `L-20261221-5b1b61`). A brief that
      adds a generated test, a mutant run or a probe over many cases has a
@@ -328,10 +347,9 @@ prompt: |
   26. Lint of a steward tip (trial `I-55`). When the process steward reports a
      commit that changes a Markdown file outside
      `.agent-team/feedback/lessons/`, run the commit check of item d of rule
-     13 on that tip before you write the next brief. That check runs `make
-     mdlint` in a fresh checkout of the commit, never in the task worktree.
-     Run the check only after item a of rule 13 is true for that commit. The
-     reason is in section 6.3 of `docs/80-development/50-process-feedback.md`.
+     13 on that tip before you write the next brief. Run the check only after
+     item a of rule 13 is true for that commit. The reason is in section 6.3
+     of `docs/80-development/50-process-feedback.md`.
 
   {{include "fragments/control-runs.md"}}
 
