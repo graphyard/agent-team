@@ -838,7 +838,7 @@ needs no `hc` and no probe, and it removes the `cd` of both coordinators
   land; `land` refuses a head that is not the named commit and a worktree
   with changes, and pushes only as a fast-forward. The next dogfood run
   archives its probe files.
-- R-IDs: C5. Rows: "Member lifecycle" part (3).
+- R-IDs: C5. Items: `B-197`.
 - Probes: none. It can be planned before S2a1.
 - Leaves: the closing of an app space (S2h).
 
@@ -864,10 +864,9 @@ needs no `hc` and no probe, and it removes the `cd` of both coordinators
   start with the prompt still open; `restart --cwd` refuses a folder that
   is not a worktree below the work root. In the next dogfood run, the
   owner answers no question in a pane that `watch` did not report.
-- R-IDs: R20, R21, R22, R23. Rows: "The orchestrator answers the trust
-  prompt", "Member lifecycle" parts (2) and (5), "Add a guard for the
-  folder of each git command" (for the members that start in the
-  worktree).
+- R-IDs: R20, R21, R22, R23. Items: `B-040`, `B-196`, and the guard of
+  the folder of each git command (ADR 0044) for the members that start in
+  the worktree.
 - Probes: P2, P4b, P8.
 - Leaves: the orchestrator.
 
@@ -889,8 +888,7 @@ needs no `hc` and no probe, and it removes the `cd` of both coordinators
 - Checks: build tests: a project patch of `core:personas/lead` fails with
   an error that names `development-lead`; a persona that denies
   `AskUserQuestion` builds.
-- R-IDs: rows "Rename the core persona `lead`", "Let a persona deny
-  `AskUserQuestion`" (the tool list part).
+- R-IDs: items `B-052` and `B-072` (the tool list part).
 - Probes: none.
 - Leaves: the orchestrator.
 
@@ -923,9 +921,8 @@ needs no `hc` and no probe, and it removes the `cd` of both coordinators
   always finds a defect stops the task after 3 scoped rounds with a
   question to the user (R4 check); a report with no evidence goes back
   (R5 check).
-- R-IDs: R3, R4, R5, R9, R20 to R25. Rows: "The orchestrator member", "Let
-  a persona deny `AskUserQuestion`", "The orchestrator reads back the
-  summary tab" (`I-88`), "Member lifecycle" part (4).
+- R-IDs: R3, R4, R5, R9, R20 to R25. Items: `B-051`
+  (with the summary tab of `I-88`), `B-072`, `B-198`.
 - Probes: P3, P6, P12, P16, P18.
 - Leaves: the routing table, R6 to R8 and the R6 check of `task check`.
 
@@ -943,7 +940,7 @@ needs no `hc` and no probe, and it removes the `cd` of both coordinators
   dogfood runs. The check of
   R8 that a prompt gives no persona more access than its class waits for
   R13.
-- R-IDs: R1, R2, R6, R7, R8. Row: "Lighter paths for small changes".
+- R-IDs: R1, R2, R6, R7, R8. Item: `B-073`.
 - Probes: none.
 - Leaves: R13 and R14.
 
@@ -960,7 +957,7 @@ needs no `hc` and no probe, and it removes the `cd` of both coordinators
 - Checks: dogfood run: main has `handoff.md` with each of its fields as the
   last commit of the run (R33 check); its build commit is the one of the
   manifest; its queue names only IDs.
-- R-IDs: R33. Rows: "Member lifecycle" part (6).
+- R-IDs: R33. Items: `B-199`.
 - Probes: P14.
 - Leaves: the improve phase.
 
@@ -998,11 +995,8 @@ backlog page.
   still work (P5); `start` refuses each setting with an error that names
   the file; a second team in the same project is refused; `start --check`
   still runs next to a running team.
-- R-IDs: C1, C2. Rows: "Close the second path between members", "Keep the
-  send-message hook on when the project turns hooks off" (in part), "Guard
-  the files of a team against a member of another team", "Keep the
-  send-message hook on under managed settings", "Reserve more env names in
-  the persona `env`" (the `HC_*` part).
+- R-IDs: C1, C2. Items: `B-053`, `B-054`
+  (in part), `B-078`, `B-080`, `B-007` (the `HC_*` part).
 - Probes: P5, P9, P15.
 - Leaves: a deliberate bypass.
 
@@ -1351,8 +1345,8 @@ The decision covers the two reasons of the old split:
 - Checks of the gates: `agent-team task check` must check the limits and the
   evidence of the gates in code. No other member judges them.
 
-The [backlog](80-development/40-backlog.md) has a row for this decision. The
-row names the places that must change and the open questions. The other
+The [backlog](80-development/40-backlog.md) has an item for this decision, `B-167`. The
+item names the places that must change and the open questions. The other
 sections of this page still show the split of 2026-12-13.
 
 ## 11. Review responses
