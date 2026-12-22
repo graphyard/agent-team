@@ -29,9 +29,9 @@ are in `internal/resolve`.
 |---|---|---|---|
 | A1: GV-15 parts 1 to 6 and GV-17, one section | section 13 (13.1 to 13.7) | the rows A2 to A6 | `TestRulesOfATask` |
 | A2: each persona reads its parts | section 13 | `lead-trial.yaml` rules 27 to 31, `developer-done.yaml`, `reviewer-trial.yaml`, `adversarial-reviewer-trial.yaml`, `process-steward.yaml` | `TestProjectPatchesBuild` (marks), `TestProjectRulesHaveMarks` |
-| A3: P2 findings (part 3) | section 13.3 | lead rules 2, 5, 6, 7, 12, 15 and 21; the developer, reviewer and adversarial-reviewer patches; `.claude/rules/quality.md` section 5 and `.claude/rules/docs.md` section "Layout"; section 6.4 "Small review findings" | `TestRulesOfATask`, the marks, `TestRulePointers` |
+| A3: P2 findings (part 3) | section 13.3 | lead rules 2, 5, 7, 12, 15 and 21; the developer, reviewer and adversarial-reviewer patches; `.claude/rules/quality.md` section 5 and `.claude/rules/docs.md` section "Layout"; section 6.4 "Small review findings" | `TestRulesOfATask`, the marks, `TestRulePointers` |
 | A4: owner decisions (part 5) | section 13.5 | lead rules 7, 9 and 15 | `TestRulesOfATask`, the marks |
-| A5: plan review (part 6) | section 13.6; the list in `.agent-team/feedback/plan-attack-list.md` | lead rule 30; the adversarial-reviewer and steward patches; the table of task files (7.1); section 9 | `TestRulesOfATask`, the marks, `TestPlanAttackList`, `TestMeasureRows`, `TestRulePointers` |
+| A5: plan review (part 6) | section 13.6; the list in `.agent-team/feedback/plan-attack-list.md` | lead rules 6 and 30; the adversarial-reviewer and steward patches; the table of task files (7.1); section 9 | `TestRulesOfATask`, the marks, `TestPlanAttackList`, `TestMeasureRows`, `TestRulePointers` |
 | A6: two tasks at one time (GV-17) | section 13.7 | lead rule 31; section 4; the team file member `reviewer-2` | `TestRulesOfATask`, the marks, `TestProjectPatchesBuild` (7 members), `TestRulePointers` |
 | A7: the measures | the table of section 7.1 | steward step 4 and step 6 (the parts of section 6.2); section 6.2 | `TestMeasureRows`, the marks |
 | A8a: which change of an item needs the owner | section 9 | section 6.4 ("Each improve step", items 1 and 2, and the expiry); section 8.3; steward step 6 and "Before the decision of the user" | `TestRuleHomeTexts`, `TestRuleOneHome`, `TestRulePointers`, the marks |
@@ -45,7 +45,7 @@ are in `internal/resolve`.
   13.7 is GV-17. The numbers of the other sections do not change.
 - A new numbered rule of the lead for each part that no older rule covers: 27
   (part 1), 28 (part 2), 29 (part 4), 30 (part 6), 31 (GV-17). Parts 3 and 5
-  change the older rules 2, 6, 7, 9, 12 and 15.
+  change the older rules 2, 5, 7, 9, 12, 15 and 21, and part 6 changes rule 6.
 - The test of the attack list checks its form and not its five questions,
   because the improve step adds and prunes them: one question or more, four
   cells in each row, no empty cell and no ID two times. Its checker has small
