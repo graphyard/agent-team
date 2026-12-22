@@ -325,12 +325,18 @@ func TestRulePointers(t *testing.T) {
 				"([The rules of a task](../../docs/80-development/50-process-feedback.md#133-p2-findings)).",
 		},
 		{
+			"quality fix test", qualityRulesFile, "\n## 5. Fixes", "\n## 6. ",
+			"For each P0 and P1 finding, write a failing test before the fix. Keep the test in the suite. " +
+				"For a P2 finding, follow [section 13.3 of the process page]" +
+				"(../../docs/80-development/50-process-feedback.md#133-p2-findings).",
+		},
+		{
 			"docs rules", docsRulesFile, "\n## Layout", "\n## Status line",
 			"An item that comes up after the `merge` verdict of the whole task branch goes where " +
 				"[section 13.3 of the process page]" +
 				"(../../docs/80-development/50-process-feedback.md#133-p2-findings) says.",
 		},
-	}, 15)
+	}, 16)
 }
 
 // TestRuleOneHome counts words of rules in the process page, the backlog design
