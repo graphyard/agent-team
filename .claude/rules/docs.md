@@ -26,8 +26,9 @@ These rules apply when you write or change pages in `docs/`.
 
 ## Status line
 
-Each docs page, except ADRs, research notes, plans, reports, and `README.md`
-index pages, starts with a status line below its title:
+Each docs page, except ADRs, research notes, plans, reports, the item files in
+`docs/80-development/backlog/`, and `README.md` index pages, starts with a
+status line below its title:
 
 ```markdown
 > **Status:** Designed.
@@ -48,8 +49,8 @@ The slice names come from the roadmap, `docs/95-roadmap.md`.
 Slice names and progress appear only in the status line. The body of a page
 describes the design and its behavior in the present tense, so that the page
 stays correct as slices land. This rule does not apply to the roadmap, the
-backlog (`docs/80-development/40-backlog.md`), ADRs, research notes, plans or
-reports.
+backlog (`docs/80-development/40-backlog.md` and the item files in
+`docs/80-development/backlog/`), ADRs, research notes, plans or reports.
 
 ## ADRs
 

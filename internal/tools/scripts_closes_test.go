@@ -12,7 +12,6 @@ import (
 
 const (
 	closesScript = repoRoot + "/scripts/check-closes.sh"
-	backlogPath  = "docs/80-development/backlog"
 )
 
 // closesCase is a run of the landing check of closed items. The base commit has
@@ -111,7 +110,7 @@ func buildClosesRepo(t *testing.T, c *closesCase) closesRepo {
 	writeFile(t, filepath.Join(dir, "README.md"), "x\n", 0o600)
 
 	for _, name := range c.base {
-		writeFile(t, filepath.Join(dir, backlogPath, name), "# item\n", 0o600)
+		writeFile(t, filepath.Join(dir, backlogDir, name), "# item\n", 0o600)
 	}
 
 	git(t, dir, "add", "-A")
@@ -124,11 +123,11 @@ func buildClosesRepo(t *testing.T, c *closesCase) closesRepo {
 
 		switch fields[0] {
 		case "add":
-			writeFile(t, filepath.Join(dir, backlogPath, fields[1]), "# item\n", 0o600)
+			writeFile(t, filepath.Join(dir, backlogDir, fields[1]), "# item\n", 0o600)
 		case "move":
-			mkdir(t, filepath.Join(dir, backlogPath, filepath.Dir(fields[2])))
+			mkdir(t, filepath.Join(dir, backlogDir, filepath.Dir(fields[2])))
 
-			git(t, dir, "mv", filepath.Join(backlogPath, fields[1]), filepath.Join(backlogPath, fields[2]))
+			git(t, dir, "mv", filepath.Join(backlogDir, fields[1]), filepath.Join(backlogDir, fields[2]))
 		default:
 			t.Fatalf("unknown step %q", step)
 		}

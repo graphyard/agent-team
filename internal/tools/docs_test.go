@@ -16,12 +16,13 @@ import (
 	"unicode"
 )
 
-// docsDir, decisionsDir, plansDir and researchDir are the docs folders,
-// relative to the repository root.
+// docsDir, decisionsDir, plansDir, backlogDir and researchDir are the docs
+// folders, relative to the repository root.
 const (
 	docsDir      = "docs"
 	decisionsDir = "docs/90-decisions"
 	plansDir     = "docs/80-development/plans"
+	backlogDir   = "docs/80-development/backlog"
 	researchDir  = "docs/10-research"
 	readmeName   = "README.md"
 )
@@ -296,11 +297,12 @@ func checkLinksResolve(t *testing.T) {
 }
 
 // statusExempt reports whether the page at rel needs no status line: an ADR,
-// a plan, a research note, a report or a README index page.
+// a plan, a research note, a report, an item file of the backlog or a README
+// index page.
 func statusExempt(rel string) bool {
 	return path.Base(rel) == readmeName || strings.HasPrefix(rel, decisionsDir+"/") ||
 		strings.HasPrefix(rel, plansDir+"/") || strings.HasPrefix(rel, researchDir+"/") ||
-		!strings.HasPrefix(rel, docsDir+"/")
+		strings.HasPrefix(rel, backlogDir+"/") || !strings.HasPrefix(rel, docsDir+"/")
 }
 
 func checkStatusLines(t *testing.T) {
