@@ -74,7 +74,7 @@ func checkPageTexts(t *testing.T, texts []pageText, want int32) {
 func TestRulesOfATask(t *testing.T) {
 	t.Parallel()
 
-	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules()), 76)
+	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules()), 80)
 }
 
 // oneToThreeRules returns the sentences of the rule of GV-18 and of parts 1 to
@@ -124,8 +124,11 @@ func oneToThreeRules() []pageText {
 		ruleSection("13.3 late item", "A backlog item that comes up after the `merge` verdict of the whole "+
 			"task branch, such as the item of a P2 finding of that verdict, does not go on the task branch, "+
 			"because a commit there would need a new verdict."),
-		ruleSection("13.3 next task", "It goes in the first commit of the next task, or in a backlog-only "+
-			"task, and until then its row in `findings.md` holds it."),
+		ruleSection("13.3 next task", "It goes in the first commit of the next task of the same run."),
+		ruleSection("13.3 no next task", "When no next task starts in the run, it goes in a backlog-only task "+
+			"before the run ends."),
+		ruleSection("13.3 late row", "Until then a row in `findings.md` holds it, and the lead adds that row "+
+			"also for a gap that is no finding."),
 		ruleSection("13.3 earlier items", "Each earlier item of a task goes on the task branch."),
 		ruleSection("13.3 waive", "Only the owner waives a finding, "+
 			"and nobody but the owner defers a P0 or P1 finding."),
@@ -164,6 +167,10 @@ func fourToSixRules() []pageText {
 			"to ask about, the restart of a member and the go to land."),
 		ruleSection("13.5 user input", "An input that only the user can give is such a stop too: `blocked` "+
 			"with a missing access, or a probe that members may not run."),
+		ruleSection("13.5 repo approval", "An approval of the owner that a file of `.claude/rules/` asks for "+
+			"while the code is written is such a stop too."),
+		ruleSection("13.5 design difference", "A case that the design does not decide is an edge case, and a "+
+			"significant difference from what the design decides is a change of the scope, which goes to the owner."),
 
 		ruleSection("13.6 who", "**Who and when:** the lead, after the self-check of the plan and before any code."),
 		ruleSection("13.6 lesson", "**Lesson:** `L-20261222-8105ce`."),

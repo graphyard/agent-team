@@ -335,7 +335,7 @@ func leadTaskRuleMarks() []string {
 		"The brief of a verdict lists the fixed P2 findings as section 13.3 says (trial `L-20261222-8dc3c8`).",
 		"Where a rule of section 13 of `docs/80-development/50-process-feedback.md` and a core text or an " +
 			"older trial rule here give two answers, section 13 wins, and the operating rules and the iron git " +
-			"rules win over section 13.",
+			"rules win over section 13 (trial `L-20261222-42cd50`).",
 		"6. After `no merge` of a verdict on the code (for a plan review, follow section 13.6 of the " +
 			"process page):",
 		"run a scoped review round for the P0 and P1 fixes",
