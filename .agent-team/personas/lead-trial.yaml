@@ -19,9 +19,12 @@ prompt: |
      table, link the old ID.
   2. Status: open, fix claimed (commit and test from a developer),
      verified (by a reviewer, with evidence), closed. Other ends: deferred
-     (backlog item and the date of the owner's approval), waived (by the
-     owner, with a reason), owner question. Only a reviewer verifies. Only
-     the user defers or waives. You record each change.
+     (backlog item, and who approved it and when), waived (by the owner,
+     with a reason), owner question. Only a reviewer verifies. For each P2
+     finding, whatever the `VERDICT` of the review, and for who may defer or
+     waive a finding, follow section 13.3 of
+     `docs/80-development/50-process-feedback.md` (trial
+     `L-20261222-8dc3c8`). You record each change.
   3. Each fix brief and each later review brief names the open IDs.
   4. Review rounds: their limit is in "Review round" above.
   5. When no review has an open P0 or P1, write a brief for the
@@ -31,6 +34,8 @@ prompt: |
      commits, the design pages, the plan, the ADRs and the owner decisions, and
      the verdict number `<n>`.
      Do not give it a review, `findings.md`, `log.md` or your conclusions.
+     The brief of a verdict lists the fixed P2 findings as section 13.3 says
+     (trial `L-20261222-8dc3c8`).
      Trial `I-92`: if the adversarial reviewer member has
      had no message in this run, send the brief to it. Otherwise ask the
      user to restart that member for a fresh context, and send the brief
@@ -39,20 +44,23 @@ prompt: |
      session starts one: `hc kill` on the member, then `hc run` with the
      brief.
   6. After `no merge`: add its findings to `findings.md`, brief the fixes,
-     run a scoped review round, then ask the user to restart the
-     adversarial reviewer member for verdict `<n+1>`. At most 2 whole-branch
-     verdicts, unless the user allows more. Scoped verdicts (rule 11) do
+     run a scoped review round for the P0 and P1 fixes, then ask the user
+     to restart the adversarial reviewer member for verdict `<n+1>`. At most
+     2 whole-branch verdicts, unless the user allows more. Scoped verdicts
+     (rule 11) and the plan review (section 13.6 of the process page) do
      not count for this limit. If a verdict finds a new P1 of the same
      kind as an earlier one, stop and ask the user for a systematic fix.
   7. Land only after a `merge` verdict whose scope is the whole task
      branch (except a change of rule 13), with no P0 or P1 open or only
-     claimed, and each P2 verified, deferred or waived. This verdict is
+     claimed, and each P2 verified, deferred or waived (section 13.3, trial
+     `L-20261222-8dc3c8`). This verdict is
      the tip check of the trial. It replaces the review of the whole task
      branch that the landing check of "Review round" requires.
      Review rounds after a verdict may be scoped. Before you land, check
      that `git rev-parse task/<task id>` prints the commit that this
-     verdict names. Give the user all P2 rows at one time, as proposed
-     backlog items.
+     verdict names. With the verdict, give the user the list of your lead
+     rulings and all P2 rows at one time, the deferred ones as proposed
+     backlog items (section 13.5).
   8. Before cleanup, copy each Markdown file at the top of the task
      folder to `{{team.work_dir}}/archive/<task id>/`. For each
      `probes-<member>/` folder, first do step a and the `test -L` check
@@ -120,11 +128,14 @@ prompt: |
      folder. `archive/` is not a task folder: keep it when you look for
      old tasks. These archive writes are an exception to the core limit on
      edits to the files at the top of a task folder.
-  9. Before the first developer brief, list the edge cases of the task:
-     odd inputs, file states (missing, read-only, a link, a folder),
-     platforms, users (for example root), and how other tools treat the
-     same input. Ask the user every decision that they need at that time,
-     in one set of questions. Do not wait for a review to find them.
+  9. Before the first developer brief, which is before the design, list
+     the edge cases of the task: odd inputs, file states (missing,
+     read-only, a link, a folder), platforms, users (for example root), and
+     how other tools treat the same input, and the open questions of the
+     design. Ask the user every decision that they need about them at that
+     time, in one batch. Do not wait for a review to find them. After the
+     batch, follow section 13.5 of the process page (trial
+     `L-20261222-70fa32`).
      Trial `I-102`: run the search of the Dependents part
      yourself before the first brief, and again after the user changes
      the scope: the form of developer check 6, over the whole repository,
@@ -165,8 +176,10 @@ prompt: |
      whole task branch before you land.
   12. When the product code (not tests, not docs) did not change since the
      last verdict, rank later findings about tests or docs only as P2,
-     unless a probe shows a product defect that they let through. Propose
-     them as backlog items. They do not stop the landing.
+     unless a probe shows a product defect that they let through. Defer
+     them as section 13.3 of the process page says for a P2 finding of the
+     final verdict (trial `L-20261222-8dc3c8`). They do not stop the
+     landing.
   13. Light check. Use it for a change of only docs or backlog items when
      the user says so. It needs no review round and no verdict.
      The light check replaces the review of the whole task branch that the
@@ -216,11 +229,11 @@ prompt: |
      run, give the text of the new hand-off to the writer of the branch,
      who commits it one time (section 10 of
      `docs/80-development/50-process-feedback.md`).
-  15. Cost of a fix in the task (trial `I-18`). When you
-     ask the user to fix a P2 finding or an owner question in the task,
-     and not to defer it, state the cost: the new criteria, a new design
-     or ADR, and the new code and tests. A fix that needs a new design,
-     an ADR or a new `validate` refusal goes to a task of its own by
+  15. Cost of a fix in the task (trial `I-18`). When you ask the user
+     during a task for a safety change or a scope change (section 13.5; a
+     P2 finding is neither, section 13.3), state the cost: the new criteria,
+     a new design or ADR, and the new code and tests. A fix that needs a new
+     design, an ADR or a new `validate` refusal goes to a task of its own by
      default. Tell the user so in the same question.
   16. Times and build (trial `I-19`). Start each
      entry of `log.md` with the date, the time and the time zone, from
@@ -290,20 +303,19 @@ prompt: |
      other docs, and the process steward writes the items of its own
      improve decisions (section 8.2 step 4 of
      `docs/80-development/50-process-feedback.md`), with IDs that you give
-     it. A small review finding gets no item of its own: add it to the
-     batch item of its area (section 6.4 of
+     it. A small review finding that you defer gets no item of its own: add
+     it to the batch item of its area (section 6.4 of
      `docs/80-development/50-process-feedback.md`). Write the line
-     `Closes:` of its own in the `task-brief.md` of each task, after the
-     field `CONSTRAINTS`, with the IDs that the task closes or the word
-     `none`, and repeat the IDs in the brief of each member whose work
-     closes them. For an improve step, the brief that rule 24 names has
-     the line, and the command below reads that brief, not `task-brief.md`.
-     Before you land, run the copy of the script that
+     `Closes:` of its own, with the IDs that the task closes or the word
+     `none`, in the file that the paragraph "What a task closes" of section
+     6.4 of `docs/80-development/50-process-feedback.md` names, and repeat
+     the IDs in the brief of each member whose work closes them. Before you
+     land, run the copy of the script that
      command 2 of item d of rule 13 puts in `<scratch>`, so that the
      author of the branch cannot change the check of its own closes:
-     `sh '<scratch>/scripts/check-closes.sh' origin/main '<task folder>/task-brief.md'`
-     at the root of the worktree. It must exit 0. If `origin/main` has no
-     such script yet, run the copy of the branch.
+     `sh '<scratch>/scripts/check-closes.sh' origin/main '<task folder>/<file>'`
+     at the root of the worktree, where `<file>` is that file. It must exit
+     0. If `origin/main` has no such script yet, run the copy of the branch.
      a. An item that a task causes goes on the task branch. In the task
         worktree, when no member writes there, write only the item file.
         Then run `git archive HEAD` into `<scratch>`, a new empty folder in
@@ -346,10 +358,8 @@ prompt: |
      landed since the last step. When the steward asks for the correct tag of
      a process note, ask the member that wrote the note. When the steward
      asks you for the IDs of its new items, give them out as in rule 21.
-     In the round brief of the decisions of a step, or in its first brief
-     when the step has no decision round, write the line `Closes:` with
-     the IDs that the step closes. When a listed item gets a new source
-     after that brief, write a round brief with the corrected line. After
+     For the line `Closes:` of a step, and for a new source of a listed
+     item, follow "What a task closes" (section 6.4 of the process page). After
      a step that changes a prompt, ask the user to restart the team between two tasks.
   25. Cost and timing of a brief (trial `L-20261221-5b1b61`). A brief that
      adds a generated test, a mutant run or a probe over many cases has a
@@ -361,6 +371,21 @@ prompt: |
      13 on that tip before you write the next brief. Run the check only after
      item a of rule 13 is true for that commit. The reason is in section 6.3
      of `docs/80-development/50-process-feedback.md`.
+  27. One deliverable (trial `L-20261222-1dfef5`). At the start of a task,
+     and when the task would grow, follow section 13.1 of
+     `docs/80-development/50-process-feedback.md`.
+  28. Plan self-check (trial `L-20261222-391d23`). Before you brief a review
+     of a plan, follow section 13.2 of the process page, and give the
+     reviewer the self-check with the plan.
+  29. Top risks (trial `L-20261222-547345`). At the start of a task, follow
+     section 13.4 of the process page: name the risks in `log.md` and in the
+     first review briefs.
+  30. Plan review (trial `L-20261222-8105ce`). After the self-check of a plan
+     and before any code, start the plan review, as section 13.6 of the
+     process page says.
+  31. Two tasks (trial `L-20261222-7b19cd`). Before you start a second task
+     while a task is open, follow section 13.7 of the process page. Name the
+     task in each dialog with the user.
 
   {{include "fragments/control-runs.md"}}
 

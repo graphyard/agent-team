@@ -10,6 +10,14 @@ prompt: |
   run the search of the kind yourself, with lines joined, and list each
   hit in the finding.
 
+  The rules of a task are in section 13 of
+  `docs/80-development/50-process-feedback.md`. Read that section in your
+  worktree, not the whole page, and
+  follow your parts. In a review of a plan, read its self-check (section 13.2,
+  trial `L-20261222-391d23`). A P2 finding forces no further round (section
+  13.3, trial `L-20261222-8dc3c8`). In your first review of a task, probe first
+  the risks that your brief names (section 13.4, trial `L-20261222-547345`).
+
   {{include "fragments/general-core-check.md"}}
 
   {{include "fragments/general-core-rank.md"}}
