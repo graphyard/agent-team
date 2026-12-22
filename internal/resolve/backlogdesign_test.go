@@ -4,6 +4,7 @@
 package resolve_test
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -112,23 +113,10 @@ func TestBacklogDesignValues(t *testing.T) {
 			}
 			got[r[0]] = folder
 		}
-		if len(got) != 7 || !mapsEqual(got, statusFolders) {
+		if len(got) != 7 || !maps.Equal(got, statusFolders) {
 			t.Errorf("the page maps %v, the code maps %v", got, statusFolders)
 		}
 	})
-}
-
-// mapsEqual reports whether a and b hold the same keys and values.
-func mapsEqual(a, b map[string]string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for k, v := range a {
-		if w, ok := b[k]; !ok || w != v {
-			return false
-		}
-	}
-	return true
 }
 
 // TestBacklogGitHubMapping checks that the table of section 5 of the design has

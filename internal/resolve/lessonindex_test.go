@@ -28,8 +28,7 @@ func compareLessonIDs(a, b string) int {
 	bn, bIsI := strings.CutPrefix(b, "I-")
 	switch {
 	case aIsI && bIsI:
-		// A number has no leading zero, so the longer one is the greater.
-		return cmp.Or(cmp.Compare(len(an), len(bn)), strings.Compare(an, bn))
+		return compareNumbers(an, bn)
 	case aIsI:
 		return -1
 	case bIsI:
@@ -44,20 +43,51 @@ func indexCell(text string) string {
 	return strings.ReplaceAll(text, "|", `\|`)
 }
 
-// lessonIndexRow returns the row of l in a table of the lesson index. The last
-// cell is the ID of the item that l waits on for a code fix, or empty.
-func lessonIndexRow(l *lesson, items map[string]item) string {
+// columnTitle is the heading of the column of the titles in both indexes.
+const columnTitle = "Title"
+
+// compareNumbers orders two numbers that are written with no leading zero:
+// the longer one is the greater.
+func compareNumbers(a, b string) int {
+	return cmp.Or(cmp.Compare(len(a), len(b)), strings.Compare(a, b))
+}
+
+// indexRow returns the row of a table of an index with the cells.
+func indexRow(cells ...string) string {
+	escaped := make([]string, len(cells))
+	for i, c := range cells {
+		escaped[i] = indexCell(c)
+	}
+	return "| " + strings.Join(escaped, " | ") + " |"
+}
+
+// indexTable returns the lines of a table of an index: the header with the
+// columns, a separator and a row for each of rows, or the line None. for no row.
+func indexTable(columns []string, rows [][]string) []string {
+	if len(rows) == 0 {
+		return []string{"None."}
+	}
+	lines := []string{indexRow(columns...), "|" + strings.Repeat("---|", len(columns))}
+	for _, r := range rows {
+		lines = append(lines, indexRow(r...))
+	}
+	return lines
+}
+
+// lessonIndexCells returns the cells of the row of l in a table of the lesson
+// index. The last cell is the ID of the item that l waits on for a code fix, or
+// empty.
+func lessonIndexCells(l *lesson, items map[string]item) []string {
 	notes := "-"
 	if l.hasNotes {
 		notes = strconv.Itoa(l.notes)
 	}
 	link := "[" + l.id + "](" + strings.TrimPrefix(l.path, path.Dir(lessonsDir)+"/") + ")"
-	cells := []string{
-		link, l.status + " (" + l.destination + ")", indexCell(l.title), indexCell(l.keywords), l.first,
+	return []string{
+		link, l.status + " (" + l.destination + ")", l.title, l.keywords, l.first,
 		strconv.Itoa(l.runs), strconv.Itoa(l.helped), strconv.Itoa(l.broken), notes,
 		waitsOn(l, items),
 	}
-	return "| " + strings.Join(cells, " | ") + " |"
 }
 
 // lessonIndexTable returns the section of the lesson index with the heading
@@ -66,20 +96,16 @@ func lessonIndexRow(l *lesson, items map[string]item) string {
 func lessonIndexTable(heading string, byStatus map[string][]lesson, statuses []string,
 	items map[string]item,
 ) []string {
-	section := []string{"", "## " + heading, ""}
-	var rows []string
+	var rows [][]string
 	for _, s := range statuses {
 		for i := range byStatus[s] {
-			rows = append(rows, lessonIndexRow(&byStatus[s][i], items))
+			rows = append(rows, lessonIndexCells(&byStatus[s][i], items))
 		}
 	}
-	if len(rows) == 0 {
-		return append(section, "None.")
+	columns := []string{
+		"ID", fieldStatus, columnTitle, "Keywords", "First", "Runs", "Helped", "Broken", "Notes", "Waits on",
 	}
-	section = append(section,
-		"| ID | Status | Title | Keywords | First | Runs | Helped | Broken | Notes | Waits on |",
-		"|---|---|---|---|---|---|---|---|---|---|")
-	return append(section, rows...)
+	return append([]string{"", "## " + heading, ""}, indexTable(columns, rows)...)
 }
 
 // buildLessonIndex returns the text of the lesson index for lessons: the counts

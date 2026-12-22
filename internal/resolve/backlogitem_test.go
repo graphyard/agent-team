@@ -50,8 +50,7 @@ const itemMerged = "merged"
 // item is the fields of an item file that the checks and the index read.
 type item struct {
 	id, title, kind, priority, status, target string
-	recurring                                 bool
-	source, seen, closed                      string
+	source, closed                            string
 	// mergedInto is the ID that the Closed line of a merged item names.
 	mergedInto string
 	path       string
@@ -230,12 +229,8 @@ func keepItemField(it *item, name, value string) {
 		it.status = value
 	case fieldTarget:
 		it.target = value
-	case fieldRecurring:
-		it.recurring = value == "yes"
 	case fieldSource:
 		it.source = value
-	case fieldSeen:
-		it.seen = value
 	case fieldClosed:
 		it.closed = value
 	default:

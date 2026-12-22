@@ -4,7 +4,6 @@
 package resolve_test
 
 import (
-	"cmp"
 	"maps"
 	"path"
 	"slices"
@@ -21,8 +20,7 @@ const backlogIndexFile = "docs/80-development/40-backlog.md"
 // compareItemIDs orders two item IDs by their number, so B-1000 follows B-999.
 func compareItemIDs(a, b string) int {
 	an, bn := strings.TrimPrefix(a, "B-"), strings.TrimPrefix(b, "B-")
-	// A number has no leading zero, so the longer one is the greater.
-	return cmp.Or(cmp.Compare(len(an), len(bn)), strings.Compare(an, bn))
+	return compareNumbers(an, bn)
 }
 
 // itemLink returns the Markdown link to the file of it, from the backlog index.
@@ -30,26 +28,15 @@ func itemLink(it *item) string {
 	return "[" + it.id + "](" + strings.TrimPrefix(it.path, path.Dir(backlogIndexFile)+"/") + ")"
 }
 
-// itemRow returns the row of a table of the backlog index with the cells.
-func itemRow(cells ...string) string {
-	for i := range cells {
-		cells[i] = indexCell(cells[i])
-	}
-	return "| " + strings.Join(cells, " | ") + " |"
-}
-
 // backlogTable returns the lines of a table of the backlog index: the header
 // with the columns, then a row for each item (its link, then the cells that row
 // returns), or the line None. for no item.
 func backlogTable(columns []string, items []item, row func(*item) []string) []string {
-	if len(items) == 0 {
-		return []string{"None."}
-	}
-	lines := []string{itemRow(columns...), "|" + strings.Repeat("---|", len(columns))}
+	rows := make([][]string, len(items))
 	for i := range items {
-		lines = append(lines, itemRow(append([]string{itemLink(&items[i])}, row(&items[i])...)...))
+		rows[i] = append([]string{itemLink(&items[i])}, row(&items[i])...)
 	}
-	return lines
+	return indexTable(columns, rows)
 }
 
 // The headings of the backlog index that more than one place names, and two
@@ -69,8 +56,9 @@ const (
 func buildBacklogIndex(items map[string]item) string {
 	all := slices.SortedFunc(maps.Values(items), func(a, b item) int { return compareItemIDs(a.id, b.id) })
 	var open, done, closed []item
+	folders := itemStatusFolders()
 	for i := range all {
-		switch itemStatusFolders()[all[i].status] {
+		switch folders[all[i].status] {
 		case "":
 			open = append(open, all[i])
 		case doneFolder:
@@ -89,11 +77,12 @@ func buildBacklogIndex(items map[string]item) string {
 	for _, priority := range itemPriorities() {
 		same := slices.DeleteFunc(slices.Clone(open), func(it item) bool { return it.priority != priority })
 		lines = append(lines, "", "### "+priority, "")
-		lines = append(lines, backlogTable([]string{"ID", "Title", "Kind", "Status", "Target", "Source"}, same,
+		columns := []string{"ID", columnTitle, fieldKind, fieldStatus, fieldTarget, fieldSource}
+		lines = append(lines, backlogTable(columns, same,
 			func(it *item) []string { return []string{it.title, it.kind, it.status, it.target, it.source} })...)
 	}
 	ended := func(it *item) []string { return []string{it.title, it.status, it.closed} }
-	columns := []string{"ID", "Title", "Status", "Closed"}
+	columns := []string{"ID", columnTitle, fieldStatus, fieldClosed}
 	lines = append(lines, "", headingDone, "")
 	lines = append(lines, backlogTable(columns, done, ended)...)
 	lines = append(lines, "", headingClosed, "")
@@ -101,9 +90,9 @@ func buildBacklogIndex(items map[string]item) string {
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// TestBacklogIndex compares the backlog index with the item files. It skips
-// until the files have moved (filesMoved): until then the backlog page is the
-// table, and make index must not write it.
+// TestBacklogIndex compares the backlog index with the item files. diskBacklog
+// skips it until the files have moved (filesMoved): until then the backlog page
+// is the table, and make index must not write it.
 func TestBacklogIndex(t *testing.T) {
 	t.Parallel()
 	assertIndex(t, backlogIndexFile, buildBacklogIndex(diskBacklog(t).items))
@@ -118,7 +107,7 @@ func indexItem(id, priority, status string) item {
 	}
 	return item{
 		id: id, title: "title of " + id, kind: kindBug, priority: priority, status: status, target: "tests",
-		source: "a review", seen: "2026-12-01", closed: closed, path: path.Join(backlogDir, folder, id+".md"),
+		source: "a review", closed: closed, path: path.Join(backlogDir, folder, id+".md"),
 	}
 }
 

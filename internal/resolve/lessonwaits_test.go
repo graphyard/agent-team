@@ -16,10 +16,11 @@ import (
 // target shellwarden, that the Home of l names, or "": the counting rule of
 // section 8 of the process page says that l waits on a code fix then.
 func waitsOn(l *lesson, items map[string]item) string {
+	folders := itemStatusFolders()
 	for _, id := range anyItemRef.FindAllString(l.home, -1) {
 		it, ok := items[id]
 		codeFix := slices.Contains([]string{kindSafety, kindBug, kindTooling}, it.kind) || it.target == "shellwarden"
-		if ok && itemStatusFolders()[it.status] == "" && codeFix {
+		if ok && folders[it.status] == "" && codeFix {
 			return id
 		}
 	}

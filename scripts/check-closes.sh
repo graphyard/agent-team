@@ -41,20 +41,24 @@ if [ "$(printf '%s\n' "$lines" | wc -l)" -ne 1 ]; then
 	fail "$2 has more than one line that starts with Closes:"
 fi
 
+set -f # A word on the Closes line is never a pattern for file names.
+id_re='B-(00[1-9]|0[1-9][0-9]|[1-9][0-9]{2,})'
 words=$(printf '%s\n' "$lines" | tr -d '\r' | sed 's/^Closes://' | tr ',' ' ')
 ids=
+none=0
 for word in $words; do
-	case $word in
-	none) ;;
-	B-*[!0-9]* | B-) fail "$word is not an item ID" ;;
-	B-*) ids="$ids$word
-" ;;
-	*) fail "$word is not an item ID" ;;
-	esac
+	if [ "$word" = none ]; then
+		none=1
+	elif printf '%s\n' "$word" | grep -q -E -x "$id_re"; then
+		ids="$ids$word
+"
+	else
+		fail "$word is not an item ID"
+	fi
 done
-case " $words " in
-*" none "*) [ -z "$ids" ] && [ "$(echo $words)" = none ] || fail "the word none has other words on the Closes line" ;;
-esac
+if [ "$none" -eq 1 ] && [ -n "$ids" ]; then
+	fail "the word none has other words on the Closes line"
+fi
 
 folders="docs/80-development/backlog/done docs/80-development/backlog/closed"
 
@@ -62,7 +66,7 @@ folders="docs/80-development/backlog/done docs/80-development/backlog/closed"
 ids_at() {
 	# shellcheck disable=SC2086 # The folders are two words.
 	files=$(git ls-tree -r --name-only "$1" -- $folders) || fail "cannot list the item files at $1"
-	printf '%s\n' "$files" | sed -n 's|^.*/\(B-[0-9][0-9]*\)\.md$|\1|p' | sort -u
+	printf '%s\n' "$files" | sed -n 's|^.*/\([^/]*\)\.md$|\1|p' | grep -E -x "$id_re" | sort -u || true
 }
 
 at_base=$(ids_at "$base")
@@ -71,7 +75,14 @@ named=$(printf '%s' "$ids" | sort -u)
 
 # in_list <id> <list>: succeed when the id is a line of the list.
 in_list() {
-	printf '%s\n' "$2" | grep -q -x -F -e "$1"
+	case "
+$2
+" in
+	*"
+$1
+"*) return 0 ;;
+	esac
+	return 1
 }
 
 problems=0

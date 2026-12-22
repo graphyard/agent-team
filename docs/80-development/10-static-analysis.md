@@ -721,7 +721,7 @@ sh scripts/check-closes.sh <base> <file>
   output and the exit codes are in
   [Backlog items and generated indexes](60-backlog-and-indexes.md#7-the-checks).
   `scripts_closes_test.go` of `internal/tools` runs it against `git` in
-  temporary repositories, for 15 cases and the arguments.
+  temporary repositories, for 17 cases and the arguments.
 - `scripts_git_test.go` of `internal/tools` runs the other two scripts against `git` in
   temporary repositories. For `same-kind.sh` it compares the hits with those of
   the Perl command that the definition of done gave before the script. That

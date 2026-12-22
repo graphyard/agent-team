@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -41,7 +40,7 @@ func refForms(name string) []*regexp.Regexp {
 	switch {
 	case !strings.HasSuffix(name, ".md") && !strings.HasPrefix(name, ".agent-team/"):
 		return nil
-	case strings.HasPrefix(name, "docs/"+path.Base(backlogDir)+"/"), strings.HasPrefix(name, backlogDir+"/"):
+	case strings.HasPrefix(name, backlogDir+"/"):
 		return all
 	case strings.HasPrefix(name, "docs/"):
 		skipped := []string{"docs/90-decisions/", "docs/80-development/plans/", "docs/10-research/"}
@@ -68,14 +67,16 @@ func danglingRefs(fsys fs.FS, ids map[string]bool) []string {
 				return err
 			case d.IsDir() && slices.Contains([]string{".agent-team/sessions", ".agent-team/state"}, name):
 				return fs.SkipDir
-			case d.IsDir(), refForms(name) == nil:
+			}
+			forms := refForms(name)
+			if d.IsDir() || forms == nil {
 				return nil
 			}
 			b, err := fs.ReadFile(fsys, name)
 			if err != nil {
 				return fmt.Errorf("read %s: %w", name, err)
 			}
-			problems = append(problems, danglingInText(name, string(b), refForms(name), ids)...)
+			problems = append(problems, danglingInText(name, string(b), forms, ids)...)
 			return nil
 		})
 		if err != nil {
