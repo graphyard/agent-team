@@ -1,0 +1,2 @@
+shell = ["/bin/bash"]
+wait_timeout = 600

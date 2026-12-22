@@ -1,0 +1,46 @@
+extends: claude
+capabilities: [superpowers]
+guard: {git: worktree}
+tools:
+  allow:
+    add:
+      - "Skill(simplify)"
+      - "Edit(/{{team.work_dir}}/*/report-{{persona.name}}.md)"
+      - "Edit(/{{team.work_dir}}/*/worktrees/*/**/*)"
+  deny:
+    remove: [Agent]
+    add:
+      - "Edit(/{{repo.path}}/**)"
+      - "Edit(/{{team.work_dir}}/CLAUDE.md)"
+      - "Edit(/{{team.work_dir}}/CLAUDE.local.md)"
+      - "Edit(/{{team.work_dir}}/*/CLAUDE.md)"
+      - "Edit(/{{team.work_dir}}/*/CLAUDE.local.md)"
+      - "Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.md)"
+      - "Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.local.md)"
+      - "Edit(/{{team.work_dir}}/AGENTS.md)"
+      - "Edit(/{{team.work_dir}}/*/AGENTS.md)"
+      - "Edit(/{{team.work_dir}}/*/worktrees/AGENTS.md)"
+      - "Edit(/{{team.work_dir}}/*/brief-*.md)"
+      - "Edit(/{{team.work_dir}}/*/review-*.md)"
+      - "Edit(/{{team.work_dir}}/*/verdict-*.md)"
+      - "Edit(/{{team.work_dir}}/*/log.md)"
+      - "Edit(/{{team.work_dir}}/*/probes-*/**)"
+prompt: |
+  {{include "protocols/brief-report.md#developer"}}
+
+  {{include "protocols/red-run-exception.md#developer"}}
+
+  ## Test-driven development
+
+  Write each test, and the code that it tests, with the
+  `superpowers:test-driven-development` skill. Where a skill says "your human
+  partner", it means the lead. If you do not have the skill, follow the red run
+  rule of the coding workflow without it.
+
+  {{include "fragments/skills.md"}}
+
+  {{include "fragments/claude-coding.md"}}
+
+  {{include "fragments/definition-of-done.md"}}
+
+  {{include "fragments/design-quality.md"}}

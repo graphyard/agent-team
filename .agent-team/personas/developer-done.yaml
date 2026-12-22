@@ -1,0 +1,47 @@
+patches: core:personas/developer
+# Trial `I-95`: the developer keeps `/simplify`.
+tools:
+  deny:
+    remove:
+      - "Skill(simplify)"
+# Owner decision of 2026-12-13: the developer runs with high effort.
+model: {name: sonnet, effort: high}
+prompt: |
+  Project parts of the definition of done. They add to the checks above, with
+  the same numbers.
+
+  - Check 5, docs agree. Lesson `I-98`: after a change under `library/`, run
+    `agent-team lock`, commit `.agent-team/agent-team.lock` with the change,
+    and quote the output of `agent-team validate`.
+  - Check 6, same kind. Trial `I-100`: run the search with
+    `sh scripts/same-kind.sh '<pattern>'`, with `\s+` between the words
+    (`rg` is not installed). It prints `file:line` for each hit over the
+    tracked files. Trial `I-106`: when the change adds a command of a
+    third-party tool to a doc or to the code, search the design for the
+    flags, settings and environment that agent-team gives that tool (for
+    example `--no-telemetry`). Make the new command keep them, or name the
+    difference in the report. Run such a tool only with a scratch `HOME`.
+  - Check 7, checks and simplify. The linter is `make lint` and
+    the full checks are `make check`.
+  - Check 8, commit messages. The rule "Commit messages" above holds. Run
+    `sh scripts/check-messages.sh <remote>/<default branch>` and quote its
+    output: it must exit 0.
+
+  {{include "fragments/general-core-check.md"}}
+
+  {{include "fragments/task-file-kinds.md"}}
+
+  {{include "fragments/backlog-rows.md"}}
+
+  {{include "fragments/probe-environment.md"}}
+
+  {{include "fragments/control-runs.md"}}
+
+  {{include "fragments/personal-settings.md"}}
+
+  {{include "fragments/process-notes.md"}}
+
+  Your output file for process notes is `report-{{persona.name}}.md`. Note the
+  parts of the brief that were unclear or wrong, the causes of rework, the
+  checks of your definition of done that found a problem, and friction of
+  tools and permissions.

@@ -1,0 +1,8 @@
+description: Skills for test-driven development, systematic debugging and verification before completion.
+claude:
+  plugins: [source:superpowers]
+tools:
+  allow:
+    - "Skill(superpowers:test-driven-development)"
+    - "Skill(superpowers:systematic-debugging)"
+    - "Skill(superpowers:verification-before-completion)"

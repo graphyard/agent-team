@@ -1,0 +1,47 @@
+name: core
+schema: 2
+requires: {}
+core_tools: [plain-english, tokeneconomizer, codegraph]
+sources:
+  plain-english:
+    git: https://github.com/b1rdmania/claude-plain-english-skill.git
+    track: releases
+    min: v0.6.1
+    tested: v0.6.1
+    exclude: [.github/]
+  tokeneconomizer:
+    git: https://github.com/microsoft/TokenEconomizer.git
+    track: branch
+    tested: 747b8016538c13da7ba9d455b89e5e6595bf5294
+    path: plugin
+    add: [LICENSE]
+    exclude: [slash-commands/toolprune.md, slash-commands/untool.md]
+    patches: [patches/tokeneconomizer/toolprune-off.patch]
+  superpowers:
+    git: https://github.com/obra/superpowers.git
+    track: releases
+    min: v7.1.0
+    tested: v7.1.0
+    # path is the folder of the plugin manifest, so that the copy gets no other
+    # folder of the repository. add takes the manifest at its own place, the
+    # license and the three skill folders. A second copy of the manifest files
+    # of the folder stays at the root of the copy.
+    path: .claude-plugin
+    add:
+      - .claude-plugin/plugin.json
+      - LICENSE
+      - skills/systematic-debugging
+      - skills/test-driven-development
+      - skills/verification-before-completion
+  codegraph:
+    release: https://github.com/colbymchenry/codegraph
+    track: releases
+    min: v1.6.7
+    tested: v1.6.7
+    assets:
+      linux/amd64: codegraph-linux-x64.tar.gz
+      linux/arm64: codegraph-linux-arm64.tar.gz
+      darwin/amd64: codegraph-darwin-x64.tar.gz
+      darwin/arm64: codegraph-darwin-arm64.tar.gz
+    checksums: SHA256SUMS
+    strip: 1

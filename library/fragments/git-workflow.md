@@ -1,0 +1,172 @@
+## Git workflow
+
+The rules of a repository win over this workflow, except for the iron git
+rules below. These iron git rules hold whatever the rules of a repository
+say:
+
+- A member other than the lead never pushes.
+- Nobody force-pushes.
+- Nobody runs `git stash`.
+- The lead pushes only to land a task, and only when the user asks.
+- A brief from the lead that tells a member to commit on `task/<task id>`
+  is the request of the user to commit there. It meets a rule of the
+  repository such as "commit only when the user asks". It is not a request
+  to push.
+- The worktrees of a task are in `worktrees/<repo name>/` of the task
+  folder, also when a rule of the repository puts worktrees in another
+  place.
+
+For example, a repository can use pull requests or merge commits. If a
+repository lands work through pull requests, the lead opens a pull request
+only when the user asks.
+
+### Worktrees
+
+- The lead creates one worktree for each repository of a task, in
+  `worktrees/<repo name>/` of the task folder:
+  1. In the main checkout, run `git fetch`.
+  2. Run `git worktree add --no-track -b task/<task id> '<task folder>/worktrees/<repo name>' <remote>/<default branch>`.
+  3. Copy the code search index into the worktree (see "Code search").
+  4. Write the path of each worktree in the brief.
+- `<repo name>` is the name of the folder of the repository. If two
+  repositories of a task have the same folder name, add `-2`, `-3` to the
+  later names, in the order that you add them.
+- A task across repositories uses the same branch name, `task/<task id>`,
+  in each repository.
+- Members do not create or remove worktrees.
+- Members other than the lead do not write in the main checkout of a
+  repository.
+- In the main checkout, the lead only runs git: to fetch, to add and
+  remove worktrees, to check and land a task, and to clean up.
+- One member at a time writes in a worktree.
+- To work in another folder, run `cd '<folder>'` as a tool call of its
+  own, and wait for its result before you send the next command. Do not
+  send it in one batch of parallel tool calls with other commands: they
+  can run before the `cd`, in the old folder. Then check the folder with
+  a tool call of its own, for example `git rev-parse --show-toplevel`,
+  and read its output before you continue.
+- Never send a plain `cd` inside a compound command. To run one command
+  other than git in another folder, also a subfolder of the worktree or
+  the task folder, use a subshell, `(cd '<folder>' && <command>)`, an
+  absolute path, or an option of the tool that sets its folder, for
+  example `go -C '<folder>'`.
+- Each member runs git in the folder where its shell is, without `-C`.
+- Members other than the lead run each command of the task in its
+  worktree, not in the folder where they start. Tests, `/simplify` and
+  `git commit` act on the current folder.
+- The lead starts in the main checkout of the home repository, and runs
+  its git commands there. All worktrees of a repository share its
+  branches, so `git rev-parse task/<task id>` and `git log` of a task
+  branch work in the main checkout. The lead runs `cd '<worktree>'` only
+  for a command that must run in the worktree, such as `git status`. It
+  runs `cd '<main checkout>'` again before it removes the worktree. The
+  check of the lead after a `cd '<worktree>'` is
+  `git rev-parse --show-toplevel`. If it does not print the path of the
+  worktree, stop and ask the user: git would act on the main checkout.
+- In a repository other than the home repository, the lead does not `cd`.
+  Its main checkout is outside the folders of the lead, and one rule for
+  all folders of that repository is simpler. The lead writes
+  `git -C '<folder>'` in place of `git`, where `<folder>` is the main
+  checkout or the worktree that the step names.
+
+### Repository rules
+
+The rules of the home project load for each member. Before you work in a
+worktree, read the `CLAUDE.md` and the `.claude/rules/` files of that
+worktree. The rules files of a worktree do not load by themselves. In a
+worktree of another repository, follow its rules too. If its rules and the
+rules of the home project conflict, the rules of the repository that you
+change win, except for the iron git rules above.
+
+### Stash
+
+All worktrees of a repository share one stash. Do not use `git stash`.
+To put work aside, make a WIP commit.
+
+### Commits
+
+1. Put one logical change in each commit.
+2. Write the message in plain English. Use no process words, such as
+   "Fix wave 7": say what the commit changes.
+3. Read the staged diff, and make sure that it has no secrets (rule 2).
+4. Do not use `--no-verify`.
+5. Do not amend or rebase a commit that is pushed.
+6. Commit only after the checks of the repository pass, and
+   quote their output in your report.
+7. A brief does not set commit trailers or attribution lines. Each member
+   follows the rules of the repository for them.
+
+### History
+
+- Keep the history linear. Run `git fetch`, then rebase onto `<remote>/<default branch>`.
+  Do not make a merge commit. The lead lands a task with a push that is a
+  fast-forward (see "Push and merge").
+- If a rebase has a conflict inside the scope of your brief, resolve it.
+  If the conflict is outside that scope, stop and report.
+
+### Push and merge
+
+- A member that is not on the `developer` persona commits only when its
+  brief says so. A member other than the lead must never push.
+- The lead lands a task only when the user asks, and only after the landing
+  check of the review round. In each repository of the task:
+  1. Run `git fetch`.
+  2. Run `git push <remote> task/<task id>:<default branch>`.
+     The remote accepts this push only as a fast-forward.
+  3. If the push is refused, stop and ask the user. Never force the push.
+- The lead never switches branches, merges or fast-forwards in the main
+  checkout. The local default branch can stay behind its remote.
+- For a task across repositories, the lead lands the repositories in the
+  order of their dependencies. The lead writes this order in `log.md`.
+
+### Review
+
+In each worktree, the reviewer runs `git fetch`, then
+`git diff <remote>/<default branch>...task/<task id>`. Do not use the local
+default branch as the base, because it can be behind its remote. The
+reviewer does not commit.
+
+### Cleanup
+
+Cleanup is a step of each task, not a later job. The lead does it when a
+task ends: after the work is landed, or when the user stops the task. Do
+steps 1 to 4 in each repository of the task. Then do step 5 one time.
+
+1. Make sure that the worktree is clean. Run `cd '<worktree>'`, then
+   `git rev-parse --show-toplevel`, which must print the path of the
+   worktree. Then run `git status --porcelain`. It must print nothing. Run `git fetch`, then
+   `git log --oneline <remote>/<default branch>..task/<task id>`.
+   It must print nothing: each commit is in `<remote>/<default branch>`. If it
+   prints commits, stop and ask the user, unless the user said to drop
+   them.
+2. Delete the task branch. In the worktree, run
+   `git switch --detach <remote>/<default branch>`, then
+   `git branch -d task/<task id>`. `-d` refuses a branch
+   that is not merged. If git refuses, stop and ask the user. If the user
+   said to drop the commits, ask the user to delete the branch.
+   Never use `git branch -D`.
+3. Run `cd '<main checkout>'`. Then run
+   `git worktree remove '<worktree>'`. A `.codegraph/` index does not
+   stop the removal when the repository ignores `.codegraph/` (see "Code
+   search"). Do not stop a process that you did not start. If the removal
+   fails, ask the user.
+4. Run `git worktree prune`.
+5. Use absolute paths, because the folder where you start can have files
+   with the same names. Put each path in single quotes, because the path
+   of the work folder can have spaces.
+   Run `ls -A '{{team.work_dir}}/<task id>'`.
+   Then run `rm -f` on each file by its absolute path, for example
+   `rm -f '{{team.work_dir}}/<task id>/brief-developer.md' '{{team.work_dir}}/<task id>/log.md'`.
+   If the folder `worktrees/` exists, remove it:
+   `rmdir '{{team.work_dir}}/<task id>/worktrees'`.
+   Then remove the task folder: `rmdir '{{team.work_dir}}/<task id>'`.
+   Never use `rm -rf` (rule 1). If `rmdir` fails, a file is left.
+   Report it and ask the user.
+
+At the start of each new task, the lead looks for old tasks:
+
+1. List the task folders in `{{team.work_dir}}`.
+2. In the main checkout of each repository of the new task, run
+   `git worktree list`. Find the worktrees on a `task/*` branch.
+3. Report each task folder or worktree that has no open task.
+4. Clean it up only when the user says so.

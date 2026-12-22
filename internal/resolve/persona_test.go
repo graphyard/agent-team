@@ -1,0 +1,1358 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package resolve_test
+
+import (
+	"errors"
+	"io/fs"
+	"maps"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/graphyard/agent-team/internal/resolve"
+	"github.com/graphyard/agent-team/internal/schema"
+	"github.com/graphyard/agent-team/internal/testutil"
+	corelib "github.com/graphyard/agent-team/library"
+)
+
+func TestExtendsChainBaseFirst(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, nil)
+	team := build(t, f, "core:teams/default", withAdversarial)
+	tests := []struct {
+		member, ref string
+		model       map[string]any
+		tools       map[string]any
+		prompt      string
+	}{
+		{
+			lead, "core:personas/lead", model("opus", "high"),
+			workTools(f.root, team),
+			claudeOf(t, f, lead, "default") + "\n\n" +
+				withWorkRoot(f, "default", withFragments(t, personaText(t, leadPersona))) + "\n",
+		},
+		{
+			developer, "core:personas/developer", model("sonnet", "medium"),
+			map[string]any{
+				keyAllow: anys(slices.Concat(claudeAllow(), []string{toolSimplify}, devRules(team))...),
+				// developer removes Agent.
+				keyDeny: anys(append(claudeDeny()[1:], addedDeny(f.root, team, developer)...)...),
+			},
+			claudeOf(t, f, developer, "default") + "\n\n" +
+				withFragments(t, personaText(t, devPersona)) + "\n",
+		},
+		{
+			reviewer, "core:personas/reviewer", model("opus", "high"),
+			map[string]any{
+				keyAllow: anys(append(claudeAllow(), reviewRule(team))...),
+				keyDeny:  anys(append(claudeDeny(), addedDeny(f.root, team, reviewer)...)...),
+			},
+			claudeOf(t, f, reviewer, "default") + "\n\n" +
+				asMember(withFragments(t, personaText(t, reviewPersona)), reviewer) + "\n",
+		},
+		{
+			adversarial, "core:personas/adversarial-reviewer", model("opus", "high"),
+			map[string]any{
+				keyAllow: anys(append(claudeAllow(), verdictRules(team)...)...),
+				keyDeny:  anys(append(claudeDeny(), addedDeny(f.root, team, adversarial)...)...),
+			},
+			claudeOf(t, f, adversarial, "default") + "\n\n" +
+				asMember(withFragments(t, personaText(t, adversarialPersona)), adversarial) + "\n",
+		},
+	}
+	compared := testutil.CountCases(t, 4)
+	for _, tt := range tests {
+		t.Run(tt.member, func(t *testing.T) {
+			t.Parallel()
+			m := member(t, team, tt.member)
+			if m.PersonaRef != tt.ref {
+				t.Errorf("PersonaRef = %q, want %q", m.PersonaRef, tt.ref)
+			}
+			if !reflect.DeepEqual(m.Persona["model"], tt.model) {
+				t.Errorf("model = %v, want %v", m.Persona["model"], tt.model)
+			}
+			if got := sub(t, m.Persona, "tools"); !reflect.DeepEqual(got, tt.tools) {
+				t.Errorf("tools = %v, want %v", got, tt.tools)
+			}
+			if personaPrompt(t, m) != tt.prompt {
+				t.Errorf("Prompt = %q, want %q", personaPrompt(t, m), tt.prompt)
+			}
+			if m.Workdir != f.root {
+				t.Errorf("Workdir = %q, want %q", m.Workdir, f.root)
+			}
+			if got := m.Sources[0].Path; got != basePersona {
+				t.Errorf("first source = %q, want the base persona", got)
+			}
+			compared()
+		})
+	}
+}
+
+// workRule returns the Edit rule of the core lead for the work root of
+// team: the Markdown files at the top of each task folder.
+func workRule(team *resolve.Team) string {
+	return "Edit(/" + team.WorkRoot + "/*/*.md)"
+}
+
+// devRules returns the edit rules of the core developer for the work root
+// of team: the report of the developer in each task folder, and each file
+// in a worktree.
+func devRules(team *resolve.Team) []string {
+	root := "Edit(/" + team.WorkRoot + "/*/"
+	return []string{root + "report-" + developer + ".md)", root + "worktrees/*/**/*)"}
+}
+
+// reviewRule returns the edit rule of the core reviewer for the work root
+// of team: the review file of the member reviewer in each task folder.
+func reviewRule(team *resolve.Team) string {
+	return "Edit(/" + team.WorkRoot + "/*/" + asMember(reviewFile, reviewer) + ")"
+}
+
+// verdictRules returns the allow rules that the core adversarial reviewer
+// adds for the work root of team: its verdict files and its probes folder.
+func verdictRules(team *resolve.Team) []string {
+	root := "Edit(/" + team.WorkRoot + "/*/"
+	return []string{root + "verdict-*-" + adversarial + ".md)", root + "probes-" + adversarial + "/**/*)"}
+}
+
+// workTools returns the tools value of the core lead persona: the lists of
+// the core claude persona plus [workRule] and the deny rules of
+// [addedDeny]. root is the project root.
+func workTools(root string, team *resolve.Team) map[string]any {
+	return map[string]any{
+		keyAllow: anys(append(claudeAllow(), workRule(team), allowTaskCheck)...),
+		keyDeny:  anys(append(claudeDeny(), addedDeny(root, team, lead)...)...),
+	}
+}
+
+// claudeAllow returns the allow rules of the core claude persona, in the
+// order of its file.
+func claudeAllow() []string {
+	return append([]string{toolRead, toolGrep, toolGlob, toolSimpleEnglish}, readGit()...)
+}
+
+// claudeDeny returns the deny rules of the core claude persona, in the order
+// of its file: Agent first.
+func claudeDeny() []string {
+	return slices.Concat(
+		[]string{toolAgent, denyGitOutput, denyGitPath, denyGitFiles, denyUserGit, denyUserGitDir}, userFileDeny())
+}
+
+// readGit returns the read-only git rules that each core member allows, in
+// the order of the persona files.
+func readGit() []string {
+	return []string{
+		"Bash(git status:*)", "Bash(git log:*)", "Bash(git diff:*)", "Bash(git show:*)",
+		"Bash(git rev-parse:*)", "Bash(git worktree list:*)",
+	}
+}
+
+// anys returns rules as a list of the persona format.
+func anys(rules ...string) []any {
+	out := make([]any, 0, len(rules))
+	for _, r := range rules {
+		out = append(out, r)
+	}
+	return out
+}
+
+func TestCorePersonaTools(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, nil)
+	team := build(t, f, defaultTeam, "")
+	withAdv := build(t, f, defaultTeam, withAdversarial)
+	if !strings.HasPrefix(workRule(team), "Edit(//") {
+		t.Fatalf("rule %q does not start with Edit(//", workRule(team))
+	}
+	const explore = "mcp__codegraph__codegraph_explore"
+	// Each core member reads git without a question and cannot write a
+	// file with git --output. The persona lists do not name SendMessage and
+	// ListAgents: claude.Map sets them.
+	allowed := func(rules ...string) []string {
+		out := slices.Concat(claudeAllow(), []string{explore}, rules)
+		slices.Sort(out)
+		return out
+	}
+	denied := func(rules ...string) []string {
+		out := append(claudeDeny(), rules...)
+		slices.Sort(out)
+		return out
+	}
+	solo := build(t, newFixture(t, map[string]string{
+		soloPersona: "extends: core:personas/claude\n", teamTFile: soloTeamBody,
+	}), teamT, "")
+	tests := []struct {
+		member      string
+		team        *resolve.Team
+		allow, deny []string
+	}{
+		{
+			lead, team, allowed(append(skillRules(), workRule(team), allowTaskCheck)...),
+			denied(addedDeny(f.root, team, lead)...),
+		},
+		{reviewer, team, allowed(reviewRule(team)), denied(addedDeny(f.root, team, reviewer)...)},
+		{
+			adversarial, withAdv, allowed(verdictRules(withAdv)...),
+			denied(addedDeny(f.root, withAdv, adversarial)...),
+		},
+		{
+			developer, team, allowed(slices.Concat(devRules(team), skillRules(), []string{toolSimplify})...),
+			slices.DeleteFunc(denied(addedDeny(f.root, team, developer)...),
+				func(r string) bool { return r == toolAgent }),
+		},
+		{"solo", solo, allowed(), denied()},
+	}
+	compared := testutil.CountCases(t, 5)
+	for _, tt := range tests {
+		t.Run(tt.member, func(t *testing.T) {
+			t.Parallel()
+			m := member(t, tt.team, tt.member)
+			tools := sub(t, m.Persona, "tools")
+			if got := effective(t, tools[keyAllow], m.Allow); !slices.Equal(got, tt.allow) {
+				t.Errorf("allow = %v, want %v", got, tt.allow)
+			}
+			if got := effective(t, tools[keyDeny], m.Deny); !slices.Equal(got, tt.deny) {
+				t.Errorf("deny = %v, want %v", got, tt.deny)
+			}
+			compared()
+		})
+	}
+}
+
+// effective returns the sorted union of the persona rules list and the
+// capability rules caps, as the Claude settings get them.
+func effective(t *testing.T, list any, caps []string) []string {
+	t.Helper()
+	out := append(ruleStrings(t, list), caps...)
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+func TestBaseAddDirs(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, nil)
+	team := build(t, f, defaultTeam, "")
+	if team.WorkRoot == "" {
+		t.Fatal("WorkRoot is empty")
+	}
+	for _, name := range []string{developer, lead, reviewer} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got := member(t, team, name).Persona["add_dirs"]
+			if !reflect.DeepEqual(got, []any{team.WorkRoot}) {
+				t.Errorf("add_dirs = %v, want [%s]", got, team.WorkRoot)
+			}
+		})
+	}
+}
+
+// steps returns the numbers of the numbered list items of text, in order.
+func steps(text string) []string {
+	var out []string
+	for line := range strings.Lines(text) {
+		n, _, ok := strings.Cut(line, ". ")
+		if ok && n != "" && strings.Trim(n, "0123456789") == "" {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// gitWorkflowPhrases returns the phrases that the git workflow fragment
+// must contain.
+func gitWorkflowPhrases() []string {
+	return []string{
+		"task/<task id>", "The lead creates one worktree", "One member at a time", "CLAUDE.md", ".claude/rules/",
+		"Do not use `git stash`", "WIP commit", "--no-verify", "secrets", "amend", "fast-forward",
+		"merge commit", "conflict", "never push", "order", "log.md", "force-push", "`-2`", "--no-track",
+		"Members do not create or remove worktrees", "If the removal\n   fails, ask the user",
+		"the reviewer runs `git fetch`, then\n`git diff <remote>/<default branch>...task/<task id>`",
+		"Use absolute paths",
+		"Do not stop a process that you did not start", "run `rm -f` on each file by its absolute path",
+		"branch -d", "rmdir", "A member that is not on the `developer` persona commits only",
+		"rebase onto `<remote>/<default branch>`", "In the main checkout, the lead only runs git",
+		"run each command of the task in its\n  worktree", "must print nothing",
+		"Run `cd '<worktree>'`, then\n   `git rev-parse --show-toplevel`", "Run `git fetch`, then\n",
+		"`git log --oneline <remote>/<default branch>..task/<task id>`",
+		"Run `git worktree prune`", "run\n   `git worktree list`", "In the main checkout, run `git fetch`.",
+		"Run `git worktree add --no-track -b task/<task id> '<task folder>/worktrees/<repo name>'",
+		"Each member runs git in the folder where its shell is, without `-C`",
+		"run `cd '<folder>'` as a tool call of its\n  own",
+		"The lead starts in the main checkout of the home repository",
+		"All worktrees of a repository share its\n  branches",
+		"Commit only after the checks", "quote their output in your report",
+		"A brief does not set commit trailers or attribution lines",
+		"follows the rules of the repository for them",
+		"`rm -f '{{team.work_dir}}/<task id>/",
+		"Put each path in single quotes", "If git refuses, stop and ask the user",
+		"If the folder `worktrees/` exists, remove it:\n   `rmdir '{{team.work_dir}}/<task id>/worktrees'`",
+		"`rmdir '{{team.work_dir}}/<task id>'`",
+		"These iron git rules hold whatever the rules of a repository\nsay", "Nobody force-pushes.",
+		"Nobody runs `git stash`", "A member other than the lead never pushes",
+		"The lead pushes only to land a task, and only when the user asks",
+		"opens a pull request\nonly when the user asks",
+		"Run `git push <remote> task/<task id>:<default branch>`",
+		"If the push is refused, stop and ask the user", "Never force the push",
+		"The lead never switches branches, merges or fast-forwards in the main\n  checkout",
+		"is the request of the user to commit there", "It is not a request",
+		"also when a rule of the repository puts worktrees in another",
+		"`git switch --detach <remote>/<default branch>`",
+		"`git switch --detach <remote>/<default branch>`, then\n   `git branch -d task/<task id>`",
+		"Never use `git branch -D`",
+		"3. Run `cd '<main checkout>'`. Then run\n   `git worktree remove '<worktree>'`",
+		"In a repository other than the home repository, the lead does not `cd`",
+		"check of the lead after a `cd '<worktree>'` is\n  `git rev-parse --show-toplevel`",
+		"If it does not print the path of the\n  worktree, stop and ask the user",
+		"`git -C '<folder>'` in place of `git`",
+		"Run `ls -A '{{team.work_dir}}/<task id>'`", "only after the landing\n  check of the review round",
+		"reviewer does not commit",
+		"The rules of the home project load for each member", "follow its rules too",
+		"the rules of the repository that you",
+	}
+}
+
+// leadPhrases returns the phrases that the lead prompt must contain.
+func leadPhrases() []string {
+	return []string{
+		"Do not write code", genericBrief, "`developer`", "`reviewer`",
+		"`review-<member>.md`", "only when the user asks", "Clean up",
+		"tell it to commit its work on `task/<task id>`",
+		"`task/<task id>:<default branch>`", "Do not merge or fast-forward in the main checkout",
+		"Write literal paths in commands, not shell variables",
+		"This rule is about the `Edit` and `Write` tools\nand changes to code",
+		"The git and code search steps of the workflow are\nallowed",
+		"Hand each brief to its member, for example `developer` or `reviewer`,\nas the section Hand-offs says.",
+	}
+}
+
+// TestRuleFragments checks that each text that states a shared rule includes
+// the fragment of the rule.
+func TestRuleFragments(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct{ name, text, fragment string }{
+		{"definition of done", fragment(t, doneFragment), mutantsFragment},
+		{"tests of the adversarial reviewer", personaText(t, adversarialPersona), mutantsFragment},
+		{"worktree of the adversarial reviewer", personaText(t, adversarialPersona), noChangeFragment},
+		{"worktree of the reviewer", personaText(t, reviewPersona), noChangeFragment},
+	}
+	compared := testutil.CountCases(t, 4)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			compared()
+			if !strings.Contains(tc.text, includeOf(tc.fragment)) {
+				t.Errorf("the text does not include %s", tc.fragment)
+			}
+		})
+	}
+}
+
+func TestCorePromptText(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, text string
+		steps      []string // numbered steps, or nil for no check
+		contains   []string
+		absent     []string
+	}{
+		{
+			"coding workflow", fragment(t, codingFragment),
+			[]string{"1", "2", "3", "4", "5"},
+			[]string{"/simplify"},
+			[]string{"Commit", "push", "rebase"},
+		},
+		{
+			"lead", withFragments(t, personaText(t, leadPersona)),
+			[]string{"1", "2", "3", "4", "5"},
+			leadPhrases(),
+			[]string{"The user gives it to that member", "Give each brief to its member"},
+		},
+		{
+			"reviewer", withFragments(t, personaText(t, reviewPersona)), nil,
+			[]string{reviewFile, "Do not change"},
+			nil,
+		},
+		{
+			"work folder", withFragments(t, fragment(t, workFragment)), nil,
+			[]string{
+				"{{team.work_dir}}", genericBrief, "report-<member>.md", "review-<member>.md",
+				"log.md", "<repo name>/", "rules 2 and 9",
+				"If you are not the lead", "A reviewer writes `review-<member>.md`",
+				"No member writes a `CLAUDE.md`, `CLAUDE.local.md` or `AGENTS.md` in\n" +
+					"the work folder outside `worktrees/`",
+				"A `CLAUDE.md` or `AGENTS.md` of a repository in a worktree is part of\nthe code",
+				"The main checkout of the home project is\n`{{repo.path}}`",
+			},
+			nil,
+		},
+		{
+			"git workflow", fragment(t, gitFragment), nil,
+			gitWorkflowPhrases(),
+			[]string{
+				"<default>...", "stop the process first", "brief-*.md", "(rule 8)", "force-pushes unless",
+				"You start in the main checkout", "unless the user asks.\n", "Run `ls '",
+				"The lead merges", "Bring work in with a fast-forward", "and to land the work",
+				"git -C <", "cd <", "git -C '<w", "git -C '<m", "and `git branch -d task/<task id>`",
+			},
+		},
+		{
+			"code search", fragment(t, searchFragment), nil,
+			[]string{
+				"projectPath", "`cp -R '<main checkout>/.codegraph' '<worktree>/.codegraph'`",
+				"`codegraph sync '<worktree>'`", "lock", "Read", "Grep",
+				"skip steps 2 to 4", "Never stop a process that you did not start", "codegraph serve",
+			},
+			[]string{"stop here", "sync <"},
+		},
+	}
+	compared := testutil.CountCases(t, 6)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			compared()
+			if tt.steps != nil && !slices.Equal(steps(tt.text), tt.steps) {
+				t.Errorf("steps = %v, want %v", steps(tt.text), tt.steps)
+			}
+			for _, w := range tt.contains {
+				if !strings.Contains(tt.text, w) {
+					t.Errorf("text has no %q", w)
+				}
+			}
+			for _, w := range tt.absent {
+				if strings.Contains(tt.text, w) {
+					t.Errorf("text has %q", w)
+				}
+			}
+		})
+	}
+}
+
+// TestCorePromptsForbidOnly makes sure that each core prompt names a
+// dangerous command only in a line that forbids it.
+func TestCorePromptsForbidOnly(t *testing.T) {
+	t.Parallel()
+	texts := map[string]string{
+		codingFragment: fragment(t, codingFragment), gitFragment: fragment(t, gitFragment),
+		searchFragment: fragment(t, searchFragment),
+		workFragment:   withFragments(t, fragment(t, workFragment)),
+		leadPersona:    withFragments(t, personaText(t, leadPersona)),
+		reviewPersona:  withFragments(t, personaText(t, reviewPersona)),
+	}
+	danger := []string{rmRF, "git stash", "codegraph init", "codegraph unlock", "git branch -D", "--force"}
+	found := 0
+	for name, text := range texts {
+		for line := range strings.Lines(text) {
+			for _, d := range danger {
+				if !strings.Contains(line, d) {
+					continue
+				}
+				found++
+				if !forbids(line, d) {
+					t.Errorf("%s: %q names %q but does not forbid it", name, strings.TrimSpace(line), d)
+				}
+			}
+		}
+	}
+	if found == 0 {
+		t.Error("no line names a dangerous command; the check compared nothing")
+	}
+}
+
+// rmRF is the recursive delete that the core prompts only forbid.
+const rmRF = "rm -rf"
+
+// forbids reports whether line forbids the command cmd: a word that forbids
+// comes before the first cmd in line.
+func forbids(line, cmd string) bool {
+	before, _, ok := strings.Cut(line, cmd)
+	if !ok {
+		return false
+	}
+	l := strings.ToLower(before)
+	return strings.Contains(l, "not ") || strings.Contains(l, "never") || strings.Contains(l, "nobody")
+}
+
+func TestForbids(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		line, cmd string
+		want      bool
+	}{
+		{"Run `rm -rf` on the folder.", rmRF, false},
+		{"Run `rm -rf x`, not `rm -f`.", rmRF, false},
+		{"Never write `rm -rf`.", rmRF, true},
+		{"Do not use `git stash`.", "git stash", true},
+		{"Nobody runs `codegraph init`.", "codegraph init", true},
+		{"Do not use `git stash`.", rmRF, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.line+" "+tt.cmd, func(t *testing.T) {
+			t.Parallel()
+			if got := forbids(tt.line, tt.cmd); got != tt.want {
+				t.Errorf("forbids(%q) = %v, want %v", tt.line, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestOwnAddDirsReplaceWorkRoot pins the list rule for add_dirs: a persona
+// that sets its own list replaces the list of base and loses the work root.
+func TestOwnAddDirsReplaceWorkRoot(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, map[string]string{
+		soloPersona: "extends: core:personas/developer\nadd_dirs: [/x]\n",
+		teamTFile:   soloTeamBody + "  lead: {persona: \"core:personas/lead\"}\n",
+	})
+	team := build(t, f, teamT, "")
+	if got := member(t, team, "solo").Persona["add_dirs"]; !reflect.DeepEqual(got, []any{"/x"}) {
+		t.Errorf("add_dirs = %v, want [/x] without the work root %s", got, team.WorkRoot)
+	}
+}
+
+func TestExtendsCycle(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, nil)
+	_, err := f.env.Team("ext:teams/cycle", "", vars())
+	checkErr(t, err, "member x: extends cycle: a -> b -> a")
+	if !errors.Is(err, resolve.ErrExtendsCycle) {
+		t.Error("err does not match ErrExtendsCycle")
+	}
+	ce, ok := errors.AsType[*resolve.CycleError](err)
+	if !ok || !reflect.DeepEqual(ce.Chain, []string{"a", "b", "a"}) {
+		t.Errorf("CycleError = %+v, want chain a b a", ce)
+	}
+}
+
+func TestProjectPatchAppliesInsideChain(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, map[string]string{
+		"personas/zz-claude.yaml": "patches: " + claudeRef + "\nbudget_usd: 3\nmodel: {effort: low}\n",
+	})
+	team := build(t, f, "core:teams/default", withAdversarial)
+	tests := []struct {
+		member string
+		effort string
+	}{
+		{lead, effortHigh},     // lead sets effort above the patched base
+		{reviewer, effortHigh}, // reviewer sets effort above the patched base
+		{developer, "low"},     // developer takes the patched base value
+		{adversarial, effortHigh},
+	}
+	compared := testutil.CountCases(t, 4)
+	for _, tt := range tests {
+		t.Run(tt.member, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			m := member(t, team, tt.member)
+			if m.Persona["budget_usd"] != 3 {
+				t.Errorf("budget_usd = %v, want 3 from the patch", m.Persona["budget_usd"])
+			}
+			if got := sub(t, m.Persona, "model")["effort"]; got != tt.effort {
+				t.Errorf("effort = %v, want %s", got, tt.effort)
+			}
+		})
+	}
+}
+
+func TestProjectPersonaWithoutPatches(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, map[string]string{
+		soloPersona: "extends: " + claudeRef + "\nmodel: {name: haiku}\n",
+		teamTFile:   soloTeamBody,
+	})
+	team := build(t, f, teamT, "")
+	m := member(t, team, "solo")
+	if m.PersonaRef != "project:personas/x" {
+		t.Errorf("PersonaRef = %q", m.PersonaRef)
+	}
+	if got := m.Persona["model"]; !reflect.DeepEqual(got, model("haiku", "medium")) {
+		t.Errorf("model = %v", got)
+	}
+	if team.Name != "t" || team.Ref != teamT {
+		t.Errorf("team = %s %s", team.Name, team.Ref)
+	}
+}
+
+func TestPromptLayers(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, map[string]string{
+		patchFile: "patches: core:personas/lead\nprompt: PATCH\n",
+		teamTFile: "name: t\nmembers:\n  lead:\n    persona: core:personas/lead\n" +
+			"    with: {prompt: WITH}\n",
+	})
+	team := build(t, f, teamT, with("{prompt: SESSION}"))
+	want := claudeOf(t, f, lead, "t") + "\n\n" + withWorkRoot(f, "t", withFragments(t, personaText(t, leadPersona))) +
+		"\n\nPATCH\n\nWITH\n\nSESSION\n"
+	if got := personaPrompt(t, member(t, team, lead)); got != want {
+		t.Errorf("Prompt = %q, want %q", got, want)
+	}
+	lower := claudeOf(t, f, lead, "default") + "\n\n" +
+		withWorkRoot(f, "default", withFragments(t, personaText(t, leadPersona))) + "\n\nPATCH"
+	tests := []struct {
+		name, session, want string
+	}{
+		{"replace", loneLead("{prompt_mode: replace, prompt: ONLY}"), "ONLY\n"},
+		{"append", with("{prompt: MORE}"), lower + "\n\nMORE\n"},
+		{"replace with empty", loneLead("{prompt_mode: replace, prompt: \"\"}"), ""},
+		{"empty adds nothing", with("{prompt: \"\"}"), lower + "\n"},
+		{"null removes", loneLead("{prompt: null}"), ""},
+		{"crlf lower", loneLead("{prompt_mode: replace, prompt: \"A\\r\\n\"}"), "A\n"},
+		{"block text", with("{prompt: \"MORE\\n\\n\\n\"}"), lower + "\n\nMORE\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := personaPrompt(t, member(t, build(t, f, "", tt.session), lead)); got != tt.want {
+				t.Errorf("Prompt = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestPromptListRejected(t *testing.T) {
+	t.Parallel()
+	const list = "prompt: [{text: X}]"
+	msg := func(file string) string {
+		return file + ": prompt is a list; write one text, for example:\n" +
+			"prompt: |\n  {{include \"fragments/base.md\"}}"
+	}
+	f := newFixture(t, map[string]string{teamTFile: "name: t\nmembers:\n  lead:\n    persona: core:personas/lead\n"})
+	patched := newFixture(t, map[string]string{patchFile: "patches: core:personas/lead\n" + list + "\n"})
+	teamWith := newFixture(t, map[string]string{
+		teamTFile: "name: t\nmembers:\n  lead:\n    persona: core:personas/lead\n    with: {" + list + "}\n",
+	})
+	sf := session(t, with("{"+list+"}"))
+	extFile := "ext:personas/oldlist.yaml"
+	extSF := session(t, "members:\n  old: {persona: \"ext:personas/oldlist\"}\n")
+	extMsg := extFile + ": prompt is a list; library ext uses the old list form." +
+		" Run update to move it to a newer version, or ask its owner to convert it"
+	tests := []struct {
+		name string
+		f    fixture
+		ref  string
+		sf   string
+		file string
+		lib  string
+	}{
+		{"project patch", patched, "", "", patchRef, ""},
+		{"team with", teamWith, teamT, "", "project:" + teamTFile, ""},
+		{"session with", f, teamT, sf, sf, ""},
+		{"extension library", f, "", extSF, extFile, libExt},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := tt.f.env.Team(tt.ref, tt.sf, vars())
+			if !errors.Is(err, resolve.ErrPromptList) {
+				t.Fatalf("err = %v, want ErrPromptList", err)
+			}
+			pe, ok := errors.AsType[*resolve.PromptListError](err)
+			if !ok || pe.File != tt.file || pe.Library != tt.lib {
+				t.Fatalf("PromptListError = %+v, want file %q, library %q", pe, tt.file, tt.lib)
+			}
+			want := msg(tt.file)
+			if tt.lib != "" {
+				want = extMsg
+			}
+			if got := pe.Error(); got != want {
+				t.Errorf("message = %q, want %q", got, want)
+			}
+			checkErr(t, err, want)
+		})
+	}
+}
+
+func TestPromptVariablesInFragment(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, map[string]string{
+		soloPersona: "extends: " + claudeRef + "\nprompt_mode: replace\n" +
+			"prompt: |\n  Before {{include \"project:fragments/v.md\"}} after.\n",
+		"fragments/v.md": "repo {{repo.path}} and {{ persona.name }}\n\n",
+		teamTFile:        soloTeamBody,
+	})
+	m := member(t, build(t, f, teamT, ""), "solo")
+	if want := "Before repo " + f.root + " and solo after.\n"; personaPrompt(t, m) != want {
+		t.Errorf("Prompt = %q, want %q", personaPrompt(t, m), want)
+	}
+	t.Run("value that looks like an include", func(t *testing.T) {
+		t.Parallel()
+		weird := newFixture(t, map[string]string{
+			soloPersona: "extends: " + claudeRef + "\nprompt_mode: replace\nprompt: \"Root: {{repo.path}}\"\n",
+			teamTFile:   soloTeamBody,
+		})
+		const name = `a{{include "x.md"}}b`
+		weird.env.Project.Root = filepath.Join(weird.root, name)
+		got := personaPrompt(t, member(t, build(t, weird, teamT, ""), "solo"))
+		if want := "Root: " + weird.env.Project.Root + "\n"; got != want {
+			t.Errorf("Prompt = %q, want %q", got, want)
+		}
+	})
+}
+
+func TestPromptSources(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, map[string]string{
+		soloPersona: "extends: " + claudeRef + "\nprompt_mode: replace\n" +
+			"prompt: |\n  {{include \"project:fragments/a.md\"}}\n",
+		fragA:     "A {{include \"./b.md\"}}\n",
+		fragB:     "B\n",
+		teamTFile: soloTeamBody,
+	})
+	m := member(t, build(t, f, teamT, ""), "solo")
+	if want := "A B\n"; personaPrompt(t, m) != want {
+		t.Errorf("Prompt = %q, want %q", personaPrompt(t, m), want)
+	}
+	n := map[string]int{}
+	for _, s := range m.Sources {
+		n[s.Path]++
+	}
+	for _, p := range []string{"fragments/a.md", "fragments/b.md"} {
+		if n[p] != 1 {
+			t.Errorf("source %s appears %d times, want 1", p, n[p])
+		}
+	}
+}
+
+// A repeated include in one layer is a build error. Two layers can include
+// the same fragment: each layer adds its text once.
+func TestPromptRepeatedInclude(t *testing.T) {
+	t.Parallel()
+	frag := includeOf("project:" + fragA)
+	tests := []struct {
+		name, prompt, want string
+		wantErr            bool
+	}{
+		{"one layer", frag + frag, "", true},
+		{"two layers", "Child " + frag, "Rule.\n\nChild Rule.\n", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, map[string]string{
+				"personas/parent.yaml": "extends: " + claudeRef + "\nprompt_mode: replace\n" +
+					"prompt: " + includeText("project:"+fragA) + "\n",
+				soloPersona: "extends: parent\nprompt: '" + tt.prompt + "'\n",
+				fragA:       "Rule.\n",
+				teamTFile:   soloTeamBody,
+			})
+			team, err := f.env.Team(teamT, "", vars())
+			if tt.wantErr {
+				if !errors.Is(err, resolve.ErrIncludeRepeat) {
+					t.Fatalf("err = %v, want ErrIncludeRepeat", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := personaPrompt(t, member(t, team, "solo")); got != tt.want {
+				t.Errorf("Prompt = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// An include expands only in prompt: in env it stays as text. The merged
+// prompt of the persona has no trailing newline; the member prompt ends
+// with one.
+func TestIncludeOnlyInPrompt(t *testing.T) {
+	t.Parallel()
+	inc := includeText("project:" + fragA)
+	f := newFixture(t, map[string]string{
+		soloPersona: "extends: " + claudeRef + "\nprompt_mode: replace\n" +
+			"prompt: " + inc + "\nenv: {NOTE: " + inc + "}\n",
+		fragA:     "A\n\n",
+		teamTFile: soloTeamBody,
+	})
+	m := member(t, build(t, f, teamT, ""), "solo")
+	env, ok := m.Persona["env"].(map[string]any)
+	if got, want := env["NOTE"], `{{include "project:fragments/a.md"}}`; !ok || got != want {
+		t.Errorf("env NOTE = %v, want %q", got, want)
+	}
+	if got := m.Persona["prompt"]; got != "A" {
+		t.Errorf("Persona prompt = %q, want %q", got, "A")
+	}
+	if personaPrompt(t, m) != "A\n" {
+		t.Errorf("Prompt = %q, want %q", personaPrompt(t, m), "A\n")
+	}
+}
+
+func TestNullRemovesKey(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, map[string]string{
+		patchFile: "patches: core:personas/base\nbudget_usd: 5\n",
+	})
+	team := build(t, f, "", with("{budget_usd: null}"))
+	tests := []struct {
+		member string
+		want   any
+	}{
+		{lead, nil},
+		{reviewer, 5},
+	}
+	for _, tt := range tests {
+		t.Run(tt.member, func(t *testing.T) {
+			t.Parallel()
+			got, ok := member(t, team, tt.member).Persona["budget_usd"]
+			if tt.want == nil && ok {
+				t.Errorf("budget_usd = %v, want no key", got)
+			}
+			if tt.want != nil && got != tt.want {
+				t.Errorf("budget_usd = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestMemberWithAndSessionOverride(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, map[string]string{
+		teamTFile: "name: t\nmembers:\n  lead:\n    persona: core:personas/lead\n" +
+			"    with: {model: {name: sonnet}}\n",
+	})
+	tests := []struct {
+		name, session string
+		want          map[string]any
+	}{
+		{"with", "", model("sonnet", "high")},
+		{"session", with("{model: {name: haiku}}"), model("haiku", "high")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got := member(t, build(t, f, teamT, tt.session), lead).Persona["model"]
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("model = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestVariables(t *testing.T) {
+	t.Parallel()
+	const all = "{{session.id}}|{{ session.dir }}|{{team.name}}|{{persona.name}}|" +
+		"{{repo.path}}|{{machine}}|{{member.workdir}}"
+	f := newFixture(t, map[string]string{
+		soloPersona: "extends: " + claudeRef + "\nworkdir: \"{{repo.path}}/sub\"\n" +
+			"env: {ALL: \"" + all + "\"}\n" +
+			"prompt_mode: replace\nprompt: |\n  " + all + "\n\n  {{include \"project:fragments/v.md\"}}\n",
+		"fragments/v.md": "fragment " + all + "\n\n\n",
+		teamTFile:        soloTeamBody,
+	})
+	m := member(t, build(t, f, teamT, ""), "solo")
+	want := "s1|/sessions/s1|t|solo|" + f.root + "|local|" + f.root + "/sub"
+	tests := []struct {
+		name string
+		got  any
+		want string
+	}{
+		{"env", sub(t, m.Persona, "env")["ALL"], want},
+		{"workdir", m.Persona["workdir"], f.root + "/sub"},
+		{"Workdir", m.Workdir, f.root + "/sub"},
+		{"prompt", personaPrompt(t, m), want + "\n\nfragment " + want + "\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if tt.got != tt.want {
+				t.Errorf("got %q, want %q", tt.got, tt.want)
+			}
+		})
+	}
+}
+
+func TestUnknownVariable(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		files   map[string]string
+		session string
+		want    string
+	}{
+		{"text", nil, with("{env: {A: \"{{nope}}\"}}"), "unknown variable {{nope}}"},
+		{
+			"fragment",
+			map[string]string{"fragments/f.md": "{{ also.nope }}\n"},
+			with("{prompt: \"{{include \\\"project:fragments/f.md\\\"}}\"}"), "unknown variable {{also.nope}}",
+		},
+		{
+			"workdir uses member.workdir", nil,
+			with("{workdir: \"{{member.workdir}}/x\"}"), "unknown variable {{member.workdir}}",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, tt.files)
+			_, err := f.env.Team("", session(t, tt.session), vars())
+			checkErr(t, err, "member lead: ")
+			checkErr(t, err, tt.want)
+			if !errors.Is(err, resolve.ErrUnknownVariable) {
+				t.Error("err does not match ErrUnknownVariable")
+			}
+			if _, ok := errors.AsType[*resolve.UnknownVariableError](err); !ok {
+				t.Error("err is not an *UnknownVariableError")
+			}
+		})
+	}
+}
+
+func TestLiteralBracesKept(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, nil)
+	team := build(t, f, "", loneLead("{prompt_mode: replace, prompt: \"{{ .Foo }} {{Bar}}\"}"))
+	if got := personaPrompt(t, member(t, team, lead)); got != "{{ .Foo }} {{Bar}}\n" {
+		t.Errorf("Prompt = %q", got)
+	}
+}
+
+func TestRender(t *testing.T) {
+	t.Parallel()
+	v := map[string]string{"a.b": "X", "c": "Y"}
+	tests := []struct {
+		name, in, want, err string
+		vars                map[string]string
+	}{
+		{"empty", "", "", "", v},
+		{"words", "no variables", "no variables", "", v},
+		{"two", "{{a.b}}-{{ c }}", "X-Y", "", v},
+		{"go template", "{{ .Foo }}", "{{ .Foo }}", "", v},
+		{"upper case", "{{A}}", "{{A}}", "", v},
+		{"unknown", "{{ d }}", "", "unknown variable {{d}}", v},
+		{"nil vars", "{{x}}", "", "unknown variable {{x}}", nil},
+		{"source hyphen", "{{source.x-y}}", "Z", "", map[string]string{"source.x-y": "Z"}},
+		{"unknown source hyphen", "{{ source.a-b }}", "", "unknown variable {{source.a-b}}", v},
+		{"text hyphen", "Use {{issue-number}} here.", "Use {{issue-number}} here.", "", v},
+		{"dotted hyphen", "{{x-y.z}}", "{{x-y.z}}", "", map[string]string{"x-y.z": "Z"}},
+		{"hyphen after dot", "{{a.b-c}}", "{{a.b-c}}", "", map[string]string{"a.b-c": "Z"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := resolve.Render(tt.in, tt.vars)
+			checkErr(t, err, tt.err)
+			if tt.err != "" && !errors.Is(err, resolve.ErrUnknownVariable) {
+				t.Errorf("err = %v, want ErrUnknownVariable", err)
+			}
+			if got != tt.want {
+				t.Errorf("Render = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestUnknownKeyInPersonaFile(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		files   map[string]string
+		session string
+		want    string
+	}{
+		{"library", nil, "members:\n  bad: {persona: \"ext:personas/bad\"}\n", "ext:personas/bad.yaml"},
+		{
+			libProject,
+			map[string]string{"personas/odd.yaml": "extends: " + claudeRef + "\nshade: blue\n"},
+			"members:\n  odd: {persona: odd}\n", "project:personas/odd.yaml",
+		},
+		{
+			"patch",
+			map[string]string{patchFile: "patches: core:personas/base\nshade: blue\n"},
+			"", patchRef,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, tt.files)
+			_, err := f.env.Team("", session(t, tt.session), vars())
+			checkErr(t, err, tt.want)
+			if !errors.Is(err, schema.ErrInvalid) {
+				t.Error("err does not match schema.ErrInvalid")
+			}
+		})
+	}
+}
+
+func TestUnknownTool(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, nil)
+	tests := []struct {
+		name, allow, err string
+	}{
+		{"misspelled", "[Bsh]", "member lead: unknown tool Bsh"},
+		{"pattern", "[\"Bash(git:*)\", \"Read(./src/**)\"]", ""},
+		{"bad pattern", "[\"Bsh(git:*)\"]", "unknown tool Bsh(git:*)"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := f.env.Team("", session(t, with("{tools: {allow: "+tt.allow+"}}")), vars())
+			checkErr(t, err, tt.err)
+			if tt.err != "" && !errors.Is(err, resolve.ErrUnknownTool) {
+				t.Error("err does not match ErrUnknownTool")
+			}
+		})
+	}
+}
+
+func TestCheckTools(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		rules   []string
+		servers []string
+		err     string
+	}{
+		{"none", nil, nil, ""},
+		{"known", []string{toolRead, "Bash(git:*)", toolAgent}, nil, ""},
+		{"unknown", []string{toolRead, "Bsh"}, nil, "unknown tool Bsh"},
+		{"mcp undeclared", []string{"mcp__x__y"}, nil, "tool mcp__x__y: MCP server x is not declared"},
+		{"mcp declared", []string{"mcp__x__y", "mcp__x__z(a)"}, []string{"x"}, ""},
+		{"mcp malformed", []string{"mcp__x"}, []string{"x"}, "unknown tool mcp__x"},
+		{"empty", []string{""}, nil, "unknown tool "},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			err := resolve.CheckTools(tt.rules, tt.servers)
+			checkErr(t, err, tt.err)
+			if tt.err == "" {
+				return
+			}
+			if _, ok := errors.AsType[*resolve.ToolError](err); !ok || !errors.Is(err, resolve.ErrUnknownTool) {
+				t.Error("err is not a *ToolError that matches ErrUnknownTool")
+			}
+		})
+	}
+}
+
+func TestKnownTools(t *testing.T) {
+	t.Parallel()
+	got := resolve.KnownTools()
+	brief := []string{
+		toolAgent, "Bash", toolEdit, "Glob", "Grep", "NotebookEdit", toolRead,
+		"Skill", "TodoWrite", "WebFetch", toolSearch, toolWrite,
+		"McpTaskCheck", "PushNotification", "RemoteTrigger", "SavePlugin",
+	}
+	compared := 0
+	for _, want := range brief {
+		compared++
+		if !slices.Contains(got, want) {
+			t.Errorf("KnownTools lacks %s", want)
+		}
+	}
+	if compared != 16 {
+		t.Errorf("compared %d names, want 16", compared)
+	}
+	if !slices.IsSorted(got) {
+		t.Errorf("KnownTools is not sorted: %v", got)
+	}
+	got[0] = changed
+	if resolve.KnownTools()[0] == changed {
+		t.Error("KnownTools returns shared data")
+	}
+}
+
+func TestMCPToolNeedsDeclaredServer(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, nil)
+	tests := []struct {
+		name, with, err string
+		servers         map[string]resolve.MCPServer
+	}{
+		{"undeclared", "{tools: {allow: [mcp__x__y]}}", "MCP server x is not declared", nil},
+		{
+			"declared", "{tools: {allow: [mcp__x__y]}, capabilities: [review], " + noCodegraph + "}", "",
+			map[string]resolve.MCPServer{"x": {Command: "x"}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			team, err := f.env.Team("", session(t, with(tt.with)), vars())
+			checkErr(t, err, tt.err)
+			if err != nil {
+				return
+			}
+			if got := member(t, team, lead).MCPServers; !reflect.DeepEqual(got, tt.servers) {
+				t.Errorf("MCPServers = %v, want %v", got, tt.servers)
+			}
+		})
+	}
+}
+
+func TestCapabilityWithoutClaudeMapping(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, nil)
+	_, err := f.env.Team("", session(t, with("{capabilities: [nomap]}")), vars())
+	checkErr(t, err, "member lead: capability nomap has no mapping for provider claude")
+	if !errors.Is(err, resolve.ErrNoMapping) {
+		t.Error("err does not match ErrNoMapping")
+	}
+	me, ok := errors.AsType[*resolve.MappingError](err)
+	if !ok || me.Capability != "nomap" || me.Provider != "claude" {
+		t.Errorf("MappingError = %+v", me)
+	}
+}
+
+func TestCapabilityLookupOrder(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, map[string]string{
+		"capabilities/shared.yaml":   "claude: {plugins: [plugins/shared]}\n",
+		"plugins/shared/plugin.json": "{}\n",
+	})
+	ext := extDir(t)
+	tests := []struct {
+		name, caps, err string
+		plugins         []resolve.Plugin
+	}{
+		{"project wins", "[shared]", "", []resolve.Plugin{{libProject, "plugins/shared", f.dir + "/plugins/shared"}}},
+		{"qualified", "[\"ext:shared\"]", "", []resolve.Plugin{{libExt, "plugins/shared", ext + "/plugins/shared"}}},
+		{"extension", "[review]", "", []resolve.Plugin{{libExt, "plugins/review", ext + "/plugins/review"}}},
+		{"repeated", "[review, review]", "", []resolve.Plugin{{libExt, "plugins/review", ext + "/plugins/review"}}},
+		{"missing", "[absent]", "capability absent not found", nil},
+		{"bad name", "[\"../x\"]", "capability ../x", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			team, err := f.env.Team("", session(t, with("{capabilities: "+tt.caps+"}")), vars())
+			checkErr(t, err, tt.err)
+			if err != nil {
+				return
+			}
+			// The plugins of the core tools come after those of the persona.
+			want := slices.Clone(tt.plugins)
+			for _, name := range []string{"plain-english", "tokeneconomizer"} {
+				want = append(want, resolve.Plugin{Library: pluginSource, Path: name, Abs: f.env.Sources[name]})
+			}
+			if got := member(t, team, lead).Plugins; !reflect.DeepEqual(got, want) {
+				t.Errorf("Plugins = %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+func TestMissingPermissionModeAfterMerge(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, nil)
+	tests := []struct {
+		name, session string
+	}{
+		{"persona without mode", "members:\n  odd: {persona: \"ext:personas/nomode\"}\n"},
+		{"mode removed", with("{permission_mode: null}")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := f.env.Team("", session(t, tt.session), vars())
+			checkErr(t, err, "permission_mode")
+			if !errors.Is(err, schema.ErrInvalid) {
+				t.Error("err does not match schema.ErrInvalid")
+			}
+		})
+	}
+}
+
+func TestPromptSourcesTwoMembersOnePersona(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, map[string]string{
+		teamTFile: "name: t\nmembers:\n  one: {persona: core:personas/lead}\n  two: {persona: core:personas/lead}\n",
+	})
+	team := build(t, f, teamT, "")
+	want := []string{
+		libCore + ":" + basePersona, libCore + ":" + claudePersona,
+		libCore + ":personas/lead.yaml", libProject + ":" + teamTFile,
+		libCore + ":" + rulesFragment, libCore + ":" + workFragment, libCore + ":" + briefProtocol,
+		libCore + ":" + gitFragment, libCore + ":" + searchFragment, libCore + ":" + reviewProtocol,
+		libCore + ":" + exceptionProtocol, libCore + ":" + skillsFragment, libCore + ":capabilities/superpowers.yaml",
+		libCore + ":capabilities/plain-english.yaml", libCore + ":capabilities/tokeneconomizer.yaml",
+		libCore + ":capabilities/codegraph.yaml", // the core tools
+	}
+	for _, name := range []string{"one", "two"} {
+		var got []string
+		for _, s := range member(t, team, name).Sources {
+			got = append(got, s.Library+":"+s.Path)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("member %s: sources =\n%v\nwant\n%v", name, got, want)
+		}
+	}
+}
+
+func TestPromptCRLFLayers(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, map[string]string{
+		soloPersona: "extends: " + claudeRef + "\nprompt_mode: replace\nprompt: \"A\\r\\n\"\n",
+		teamTFile:   "name: t\nmembers:\n  solo: {persona: x, with: {prompt: \"B\\r\\n\"}}\n",
+	})
+	if got, want := personaPrompt(t, member(t, build(t, f, teamT, ""), "solo")), "A\n\nB\n"; got != want {
+		t.Errorf("Prompt = %q, want %q", got, want)
+	}
+}
+
+// TestBasePersonaProviderNeutral pins ADR 0008: the core base persona sets
+// no provider key, so a persona that extends it without a provider fails.
+func TestBasePersonaProviderNeutral(t *testing.T) {
+	t.Parallel()
+	t.Run("keys", func(t *testing.T) {
+		t.Parallel()
+		raw, err := fs.ReadFile(corelib.FS, basePersona)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var doc map[string]any
+		err = yaml.Unmarshal(raw, &doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		keys := slices.Sorted(maps.Keys(doc))
+		if want := []string{"add_dirs", "capabilities", "herdr", "prompt", "workdir"}; !slices.Equal(keys, want) {
+			t.Errorf("base keys = %v, want %v", keys, want)
+		}
+	})
+	for _, tt := range []struct{ name, persona, want string }{
+		{
+			"extends base alone", "extends: core:personas/base\n",
+			"missing properties 'provider', 'permission_mode', 'model'",
+		},
+		{
+			"extends base with model and mode",
+			"extends: core:personas/base\npermission_mode: manual\nmodel: {name: sonnet, effort: medium}\n",
+			"missing property 'provider'",
+		},
+		{"provider null", "extends: " + claudeRef + "\nprovider: null\n", "missing property 'provider'"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, map[string]string{soloPersona: tt.persona})
+			_, err := f.env.Team("", session(t, "members:\n  solo: {persona: x}\n"), vars())
+			checkErr(t, err, tt.want)
+			if !errors.Is(err, schema.ErrInvalid) {
+				t.Error("err does not match schema.ErrInvalid")
+			}
+		})
+	}
+}
+
+// personaRule is a rule of a tool list of a core persona file.
+type personaRule struct {
+	list string // list is "allow" or "deny".
+	rule string
+}
+
+// adrDeny reports whether r is a deny rule that has an argument, such as an
+// Edit or Read rule for a path or a Bash rule. ADR 0035 names these rules
+// and not section 7 of the team workflow. A deny rule for a whole tool, such
+// as Agent, has no argument, and section 7 names it.
+func (r personaRule) adrDeny() bool {
+	return r.list == "deny" && strings.Contains(r.rule, "(")
+}
+
+// personaRules returns the allow and deny rules that the core persona file
+// path writes: a plain list, or the add and remove lists of a map.
+func personaRules(t *testing.T, path string) []personaRule {
+	t.Helper()
+	var out []personaRule
+	for list, v := range readPersona(t, path).Tools {
+		rules := written(t, v)
+		if m, ok := v.(map[string]any); ok && m["remove"] != nil {
+			rules = append(rules, ruleStrings(t, m["remove"])...)
+		}
+		for _, rule := range rules {
+			out = append(out, personaRule{list, rule})
+		}
+	}
+	return out
+}
+
+// designSection returns the text of the file path below the root of the
+// repository from the heading start to the heading end, or fails the test.
+func designSection(t *testing.T, path, start, end string) string {
+	t.Helper()
+	b, err := fs.ReadFile(os.DirFS(filepath.Join("..", "..")), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, section, _ := strings.Cut(string(b), start)
+	section, _, _ = strings.Cut(section, end)
+	if section == "" {
+		t.Fatalf("%s: section %q not found", path, start)
+	}
+	return section
+}
+
+// checkADRRule checks that the deny rule of the persona file p is in exactly
+// one of the tables of the ADRs and not in section 7 of the team workflow
+// design.
+func checkADRRule(t *testing.T, p, rule, section string, tables []string) {
+	t.Helper()
+	name := "`" + rule + "`"
+	n := 0
+	for _, table := range tables {
+		if strings.Contains(table, name) {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("%d ADR tables name %s rule %q, want 1", n, p, rule)
+	}
+	if strings.Contains(section, name) {
+		t.Errorf("section 7 names %s rule %q, which an ADR table owns", p, rule)
+	}
+}
+
+// TestDesignNamesPersonaRules checks that the design names each tool rule of
+// each core persona in its one home: each deny rule with an argument in one of
+// the tables of ADR 0035 and ADR 0041 and not in section 7, and each other rule
+// in section 7 of the team workflow design. It also checks that the tool lists of the `lead`
+// bullet name each rule of the lead that section 7 holds, other than the
+// shared git rules.
+func TestDesignNamesPersonaRules(t *testing.T) {
+	t.Parallel()
+	section := designSection(t, "docs/30-team-workflow.md", "\n## 7. Personas\n", "\n## 8.")
+	const table = "\n### Boundaries and rules\n"
+	tables := []string{
+		designSection(t, "docs/90-decisions/0035-auto-mode-and-named-deny-rules.md", table, "\n### "),
+		designSection(t, "docs/90-decisions/0041-built-in-plugins-that-stay-on.md", table, "\n## "),
+	}
+	_, leadBullet, _ := strings.Cut(section, "\n- `lead` adds to the lists of `claude`")
+	leadBullet, _, _ = strings.Cut(leadBullet, "Its prompt gives")
+	if leadBullet == "" {
+		t.Fatal("the lead bullet of section 7 not found")
+	}
+	var inSection, inADR int
+	for _, p := range []string{claudePersona, devPersona, leadPersona, reviewPersona, adversarialPersona} {
+		for _, r := range personaRules(t, p) {
+			if r.adrDeny() {
+				inADR++
+				checkADRRule(t, p, r.rule, section, tables)
+				continue
+			}
+			inSection++
+			name := "`" + r.rule + "`"
+			if !strings.Contains(section, name) {
+				t.Errorf("section 7 does not name %s rule %q", p, r.rule)
+			}
+			if p == leadPersona && !slices.Contains(readGit(), r.rule) && !strings.Contains(leadBullet, name) {
+				t.Errorf("the lead bullet does not name %q", r.rule)
+			}
+		}
+	}
+	// The rules that claude, developer, lead, reviewer and adversarial-reviewer
+	// write: the deny rules with an argument, and the others.
+	const wantADR, wantSection = 68, 20
+	if inADR != wantADR || inSection != wantSection {
+		t.Errorf("compared %d rules in the ADRs and %d in section 7, want %d and %d",
+			inADR, inSection, wantADR, wantSection)
+	}
+}

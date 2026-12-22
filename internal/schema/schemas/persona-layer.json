@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-team.invalid/schemas/persona-layer.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "extends": {"type": ["string", "null"]},
+    "patches": {"type": ["string", "null"]},
+    "prompt_mode": {"enum": ["replace", null]},
+    "provider": {"enum": ["claude", null]},
+    "model": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": ["string", "null"]},
+        "effort": {"enum": ["low", "medium", "high", "xhigh", "max", null]},
+        "fallback": {"type": ["string", "null"]}
+      }
+    },
+    "permission_mode": {"enum": ["acceptEdits", "auto", "bypassPermissions", "manual", "dontAsk", "plan", null]},
+    "tools": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(allow|deny)$": {
+          "type": ["array", "object", "null"],
+          "items": {"type": "string"},
+          "additionalProperties": false,
+          "properties": {
+            "add": {"type": ["array", "null"], "items": {"type": "string"}},
+            "remove": {"type": ["array", "null"], "items": {"type": "string"}}
+          }
+        }
+      }
+    },
+    "capabilities": {"type": ["array", "null"], "items": {"type": "string"}},
+    "core_tools": {"type": ["object", "null"], "additionalProperties": {"type": ["boolean", "null"]}},
+    "prompt": {"type": ["string", "null"]},
+    "workdir": {"type": ["string", "null"]},
+    "add_dirs": {"type": ["array", "null"], "items": {"type": "string"}},
+    "budget_usd": {"type": ["number", "null"], "exclusiveMinimum": 0},
+    "guard": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {"git": {"enum": ["worktree", "coordinator", null]}}
+    },
+    "env": {
+      "type": ["object", "null"],
+      "patternProperties": {"^[A-Za-z_][A-Za-z0-9_]*$": {"type": ["string", "null"]}},
+      "additionalProperties": false
+    },
+    "herdr": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "ready": {"type": ["string", "null"]},
+        "submit": {"type": ["string", "null"]},
+        "stop": {"type": ["string", "null"]},
+        "paste_gap_ms": {"type": ["integer", "null"], "minimum": 0},
+        "labels": {"type": ["object", "null"], "additionalProperties": {"type": ["string", "null"]}},
+        "outlive_parent": {"type": ["boolean", "null"]},
+        "notify": {"type": ["boolean", "null"]},
+        "keep": {"type": ["boolean", "null"]},
+        "timeout": {"type": ["integer", "null"], "minimum": 0}
+      }
+    }
+  }
+}

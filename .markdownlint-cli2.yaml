@@ -1,0 +1,26 @@
+# markdownlint-cli2 configuration. All default rules are on, except the rules
+# below. Each rule below conflicts with the style of the existing docs.
+config:
+  # Line length. Many docs put a paragraph or a list item on one line. The
+  # docs style does not wrap lines at a fixed width.
+  MD013: false
+  # Table column style. The docs use compact delimiter rows (|---|---|) with
+  # padded cells, which the rule reports as a mixed style.
+  MD060: false
+
+# Prompt fragments of the core library, of the project layer of this
+# repository and of the test fixture libraries are prompt text, not
+# documents. They have no heading. Golden files are the generated output of a
+# test, such as system prompts, not documents. The lesson files of the project
+# layer are records with a fixed line format, which TestLessonFiles checks. The
+# task file templates are the text of a file that a member writes: their
+# placeholders are in angle brackets, and their field lines are not Markdown
+# lists. A protocol file is prompt text too, with a heading in each section.
+ignores:
+  - "library/fragments/**"
+  - "library/protocols/**"
+  - "library/task-templates/**"
+  - ".agent-team/fragments/**"
+  - ".agent-team/feedback/lessons/**"
+  - "internal/*/testdata/*/fragments/**"
+  - "internal/*/testdata/golden/**"

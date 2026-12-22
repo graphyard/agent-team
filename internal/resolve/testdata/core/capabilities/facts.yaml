@@ -1,0 +1,4 @@
+description: An env core tool.
+env:
+  FACTS_HOME: "{{team.state_dir}}/facts"
+  FACTS_PRUNE: "off"

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-team.invalid/schemas/project.json",
+  "type": "object",
+  "dependentSchemas": {"sources": {"required": ["schema"], "properties": {"schema": {"minimum": 2}}}},
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"type": "integer", "minimum": 1},
+    "libraries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "git", "ref"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"},
+          "git": {"type": "string", "minLength": 1},
+          "ref": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "sources": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[a-z][a-z0-9-]*$"},
+      "additionalProperties": {
+        "type": "object",
+        "required": ["ref"],
+        "additionalProperties": false,
+        "properties": {"ref": {"type": "string", "minLength": 1}}
+      }
+    },
+    "default_team": {"type": "string", "minLength": 1}
+  }
+}

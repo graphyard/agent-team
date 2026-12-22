@@ -1,0 +1,18 @@
+# The project patch of core:personas/claude: the rules of this repository for
+# each member (owner decision O1 of 2026-12-15): two deny rules and the rules
+# for commit messages. The auto permission mode (owner decision of
+# 2026-12-13) is the default of the core persona now (ADR 0035), so this
+# patch does not set it.
+patches: core:personas/claude
+# Trial `I-95` (owner, 2026-12-15): only the developer runs
+# `/simplify`. Auto mode enforces deny rules, so the deny is the mechanism.
+# Trial `I-82` (owner, 2026-12-15): no member runs `go clean`.
+# Two probes check it: a plain `go clean -cache` is refused, and
+# `scripts/check-commit.sh`, which runs `go clean` itself, still runs.
+tools:
+  deny:
+    add:
+      - "Skill(simplify)"
+      - "Bash(go clean*)"
+prompt: |
+  {{include "fragments/commit-messages.md"}}

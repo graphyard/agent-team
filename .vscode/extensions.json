@@ -1,0 +1,7 @@
+{
+  "recommendations": [
+    "golang.go",
+    "DavidAnson.vscode-markdownlint",
+    "redhat.vscode-yaml"
+  ]
+}

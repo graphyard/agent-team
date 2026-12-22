@@ -1,0 +1,2530 @@
+# agent-team configuration generator: design
+
+> **Status:** Partly implemented (S1, S3).
+> Built: everything in this page except the item below, including the
+> parts of S3 that it holds: the [messages between members](35-member-messages.md),
+> and the `task-templates/` folder of a library (section 7.1), the
+> variable `{{team.task_templates_dir}}` (section 8), the `task-templates` of
+> the session folder and the `task_templates` of the manifest (sections 9 and
+> 9.4) and the command `agent-team task check` (section 10.1)
+> ([ADR 0037](90-decisions/0037-task-file-templates.md)).
+> Of the protocols between members (section 7.9,
+> [ADR 0039](90-decisions/0039-protocols-between-members.md)), built: the
+> protocol file, the include of a role, the merge of the files of a protocol,
+> the limits with the variable `limit.<name>` (section 8), the check of the
+> file names, the roles of members with their sources, `protocol_roles` in the
+> effective configuration (section 9.4), the check of the team and the core
+> protocols `brief-report`, `review-round` and `red-run-exception`
+> ([ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md)).
+> Not yet: the time measurements of section 11. The test times the session
+> writing with the libraries already open. No test times a cold fetch of a
+> library or a source.
+
+Date: 2026-12-09. Approved.
+Research: [herdr baseline](10-research/10-herdr-baseline.md).
+
+## 1. Intent
+
+agent-team runs a team of coding agents under an orchestrator. Each team
+member is a **persona**: a fixed provider, model, tool set and base prompt.
+Agents may talk only in fixed patterns, whatever their provider.
+
+This document covers the first of three projects:
+
+1. **Configuration generator** (this document). Turns persona and team
+   definitions into the exact files and commands that start each agent and
+   the team's herdr core.
+2. **Orchestrator and message broker** (later). Starts the session, launches
+   personas, and closes the second path between members through `hc`.
+3. **Personas and workflows** (later, a step at a time).
+
+Why a generator: each session must get a known, reviewable configuration.
+Agents must not inherit the user's personal Claude setup or global herdr
+setup. When an agent misbehaves, we must be able to see exactly what it got.
+
+## 2. Decisions already made
+
+| Decision | By |
+|---|---|
+| Build on herdr v2 (herdr-core, `hc`), not the v1 `herdr` TUI | User |
+| One herdr core per team, with a private config and state folder | User (spike-verified) |
+| Per-session generated provider config, not the user's shared config | User |
+| Sources are YAML plus Markdown fragments, with includes and layering; prompt format in [ADR 0004](90-decisions/0004-inline-prompts.md), changes of tool lists in [ADR 0017](90-decisions/0017-additive-tool-lists.md) | User |
+| herdr config and templates are generated outputs, not hand-written templates | User |
+| Shared definitions live in a **core library** (in this repo) plus **extension libraries** (other repos), pinned by a lock file | User |
+| Implementation language: Go | User |
+| Approach A: build a session folder before launch (section 6) | User |
+| Single machine first; formats and paths ready for multiple machines | User |
+| First provider: Claude Code. Others later. | User |
+| Library versions: minimum-version `requires:`, core checked against the lock file, Go-style `lock`/`update` (`update` checks the teams before it writes, [ADR 0006](90-decisions/0006-tool-source-follow-ups.md)), one schema-version rule, tags preferred (section 7.2) | User |
+
+## 3. Goals, non-goals, anti-goals
+
+Goals:
+
+- Define personas and teams once, in a provider-neutral format, and reuse
+  them across projects and sessions.
+- Layer definitions: core library, then extension libraries, then the
+  project, then the session. Each session can tailor prompts.
+- Produce, for each session, a folder that holds everything needed to start
+  the team, and a manifest that records where each piece came from.
+- Make builds reproducible: the same lock file and inputs give the same output.
+- Build fast enough that session start stays at about 1 to 2 seconds.
+
+Non-goals (for this project):
+
+- Starting agents, running the herdr core, answering trust prompts, or
+  routing messages. The orchestrator does these.
+- Enforcing communication rules at run time. The generator writes the hook
+  and the deny rules that Claude Code enforces
+  ([Messages between members](35-member-messages.md)), and the broker
+  closes the path through `hc` ([roadmap](95-roadmap.md)).
+- Providers other than Claude. The format must allow them; no second
+  provider is built now.
+- Running teams across several machines.
+
+Anti-goals (failure even if it works):
+
+- Any agent picks up the user's personal Claude settings, plugins, hooks,
+  skills or MCP servers.
+- A build changes anything outside the session folder and the library cache
+  (for example the user's herdr config or Claude trust list).
+- Merge rules that people cannot predict without reading the code.
+- A persona format that names Claude-specific files or flags.
+
+Agents may read `CLAUDE.md` files, the user's and the repository's (user
+decision, 2026-12-09, [ADR 0001](90-decisions/0001-claude-isolation-for-team-members.md)).
+
+## 4. Constraints (from research and spikes)
+
+- herdr v2 does no access control. Any process running as the user can
+  use any core. The generator gives no security by itself.
+- A team core reads `config.toml` and templates from
+  `$XDG_CONFIG_HOME/herdr-core/` when it is started with that variable.
+  `HC_SESSION` gives it its own socket. State goes to `$XDG_STATE_HOME`.
+  (Verified.)
+- Terminals inherit `XDG_CONFIG_HOME`, `XDG_STATE_HOME` and `HC_SESSION`
+  from the core. The persona launch wrapper must unset the two `XDG_*`
+  variables, or tools such as `gh` and `git` read the wrong config. (Verified.)
+- Claude Code reports its status to herdr itself (OSC 7501). Startup to
+  ready is 0.5 to 0.8 s. Three personas in parallel take about 0.55 s. (Measured.)
+- Claude asks to trust each new working folder, and records trust for exact
+  paths only. The prompt blocks startup. (Verified.)
+- Settings managed by your organization or synced from your account still
+  apply when user settings are excluded. (A test persona started in auto
+  permission mode.) The generator must set every behavior it depends on
+  explicitly. (Observed.)
+- Library fetch: about 0.5 s cold clone and 0.4 s fetch for each library.
+  (Measured.)
+
+## 5. Concepts
+
+| Term | Meaning |
+|---|---|
+| Library | A git repo (or a folder in this repo) that holds personas, teams, fragments, protocols and capabilities. The **core** library ships in `agent-team/library/`. **Extension** libraries are other repos. |
+| Project | A code repo where a team works. It holds `.agent-team/` with its own definitions and the lock file. |
+| Persona | One kind of team member: provider, model, tools, capabilities, prompt, herdr settings. |
+| Team | A named set of persona instances plus team-level settings (herdr core settings, broker connection). |
+| Fragment | A Markdown file of prompt text, included in a prompt with `{{include "path"}}`. |
+| Protocol | A Markdown file of one contract between the members of a team, with a section of prompt text for each role and the limits of the contract (section 7.9). |
+| Capability | A provider-neutral name (for example `code-review`) that each provider maps to its own mechanism. For Claude this is one or more plugins. |
+| Session | One run of a team. It has an ID and a generated folder. |
+
+## 6. Approaches considered
+
+| | Approach | Result |
+|---|---|---|
+| A | Build a session folder before launch. `agent-team build` writes the folder; the orchestrator later runs the same build and then starts the session. | **Chosen.** The output can be read, compared and tested, which is the reason for per-session config. |
+| B | Build only in memory inside the orchestrator | Rejected. No record of what each agent got. |
+| C | Thin pass-through of Claude's native formats | Rejected. Personas become Claude-specific. |
+
+## 7. Inputs
+
+A name that a file or a user writes finds a file or a folder only when the name
+on the disk is the same, byte for byte. This also holds on a disk that ignores
+case, as the default disk of macOS does, or that takes another Unicode form of a
+name. So a library builds the same on each disk
+([ADR 0043](90-decisions/0043-exact-file-names.md)).
+
+- The rule covers each name below a root in a reference, an include and a plugin
+  path, in the field `BUILDS ON` and a file argument of
+  [`task check`](#101-agent-team-task-check), and the folders `personas`,
+  `teams`, `protocols` and `task-templates`. A path is cleaned first, so a name
+  that a `..` removes is not compared.
+- The root is the root of a library, the folder of the project, or for
+  `task check` the task folder. For an include or a plugin path `lib:path`, it
+  is the root of the named library. For another include or plugin path in a
+  file of a library, it is the root of that library. For another include of a
+  session file, it is the folder of that file. There, the names of the path from
+  that folder to the file are compared, also after a leading `../`.
+- A root itself, the path of a `--session` file, the task folder argument of
+  `task check`, a fixed file name such as `library.yaml` or `project.yaml`, and
+  the `path`, `add`, `exclude` and `patches` paths of a
+  [tool source](25-tool-sources.md) are found as the disk finds them.
+- A name of another case is a missing file or folder, when the lookup can list
+  its folder. The error is the error of a missing one, and it does not give the
+  right name.
+- The target of a symbolic link is not compared. The disk reads it.
+- A folder of a path that the process can open but not list is an error that
+  names the folder and the cause. A file that the disk does not find is still
+  "not found".
+
+### 7.1 Library layout
+
+```text
+<library root>/
+  library.yaml            # name, schema version, requires; core only: core_tools, sources
+  personas/<name>.yaml
+  teams/<name>.yaml
+  fragments/**/*.md
+  protocols/<name>.md     # contracts between members, a section for each role (section 7.9)
+  capabilities/<name>.yaml
+  task-templates/<name>.md  # task file templates (section 8, team workflow 5.1)
+  plugins/<name>/...      # Claude plugin folders, referenced by capabilities
+  patches/<source>/*.patch  # core only: the patches of the tool sources
+```
+
+`task-templates/` holds only files `<name>.md` at its top level. The folder is
+not called `templates`, because the session folder already has the herdr
+templates of the members (section 9.3). A name is a
+lowercase letter, then lowercase letters, digits and `-`. A folder, a file with
+another extension or a file with another name form in `task-templates/` is a build
+error that names the file (`*TaskTemplateNameError`, which matches
+`ErrTaskTemplateName`). A template is a Markdown file that the build copies without
+change, so it holds no `{{...}}` variable. The fields of a template are the field
+lines of its header
+([team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates)).
+
+The core library holds no plugin folder. Its tools come from the
+[tool sources](25-tool-sources.md) that its `library.yaml` declares.
+
+The library name is how other files refer to it: `core:personas/reviewer`.
+
+### 7.2 Project files
+
+```text
+<project>/.agent-team/
+  project.yaml            # libraries to use, default team
+  agent-team.lock         # generated: exact commit for each library, exact version of each tool source
+  personas/ teams/ fragments/ protocols/ capabilities/ task-templates/ plugins/   # project layer, same layout as a library
+  .gitignore              # generated: ignores sessions/ and state/
+  sessions/               # generated output (git-ignored)
+  state/<team name>/      # state that core tools keep across sessions (git-ignored)
+```
+
+The work root of a team (`{{team.work_dir}}`) is not in the project. It is
+in the user data folder, so no repo needs to ignore it.
+
+The build does not create or write `state/`. A core tool writes there when
+it runs (section 7.7), and a generated hook writes its refusal log there
+([the guard and the member boundary](#the-guard-and-the-member-boundary)).
+
+`lock`, `update` and `build` write `.agent-team/.gitignore`, so that git
+ignores `sessions/` and `state/`
+([ADR 0011](90-decisions/0011-generated-gitignore.md)). `validate`,
+`explain`, `fetch` and `version` do not write it. A new file holds these
+lines:
+
+```gitignore
+# Written by agent-team.
+/sessions/
+/state/
+```
+
+- If the file exists, the command keeps its bytes and its mode bits. It
+  appends the comment line, then only the entries that are missing. If the
+  file does not end with a newline, the command adds one first. It does not
+  look for an earlier comment line, so each append adds one.
+- If the command replaces an existing file, it keeps only the mode bits. The
+  file owner, the group, the ACLs and the extended attributes of the old file
+  can be lost.
+- An entry is present when a line, with its line ending and its trailing
+  spaces removed, is `sessions/` or `/sessions/` (the same for `state/`). The
+  command reads a line as git does:
+  - A line ends at a line feed. One carriage return before the line feed, or
+    at the end of the file, is part of the line ending. A second carriage
+    return is part of the line.
+  - A UTF-8 byte order mark at the start of the file is not part of the first
+    line.
+  - Leading spaces are part of the line, so a line with spaces before
+    `sessions/` does not count.
+- A test compares this rule with `git check-ignore` for many variants of each
+  entry.
+- A later line that negates an entry, for example `!sessions/`, does not make
+  the entry missing. The command counts the entry as present and adds
+  nothing, and git does not ignore the folder. The owner accepted this on
+  2026-12-12.
+- If both entries are present, the command does not write the file. The
+  file can then be read-only.
+- If an entry is missing and the process cannot open the file for writing,
+  the command fails with an error that names the file. It does not replace
+  the file.
+- A process that runs as root can open a read-only file for writing. So the
+  command replaces the file and does not refuse it.
+- If the path is not a regular file, for example a symbolic link or a folder,
+  or if the write fails, the command fails with an error that names the file.
+- The command writes this file after the checks that run before its first
+  write. For `build`, these checks include the session ID and the team. The
+  command writes this file before the lock file and `sessions/`. So if this
+  write fails, both stay as they were. A check that fails after this write can
+  leave `.gitignore` and `sessions/`.
+
+`project.yaml`:
+
+```yaml
+libraries:
+  - name: security
+    git: git@github.com:graphyard/personas-security.git
+    ref: v1.2.0                # tag, branch or commit; resolved into the lock file
+default_team: core:teams/default
+sources:                       # optional pins of tool sources (schema 2)
+  codegraph: { ref: v1.6.7 }   # tag or full commit, never a branch
+```
+
+A pin keeps a tool source of the core library at one version. A pin of a
+name that the core does not declare, a branch pin and a pin below the
+`min` of the source fail `lock`. The format is in
+[tool sources](25-tool-sources.md#63-pins-in-the-project).
+
+**The core library** is always available and is not listed. It is embedded
+in the `agent-team` binary (`go:embed`) and written to the cache under
+`core/<agent-team version>-<content hash>-<format>/` on first use, so its plugin
+folders can be copied like any other library's. An embedded file has no
+mode, so the cache gives a file that starts with `#!` the mode `0755`, and
+each other file `0644`. `<format>` (now `f2`) names this rule, so that a
+cache folder that an older rule wrote is not used. The lock file and manifest
+record core as `{name: core, version, content_hash}` instead of a git
+commit. *(Builder-check call.)*
+
+**Library names and dependencies.** The `name` in `project.yaml` must equal
+the `name` in the library's `library.yaml`. Two libraries with the same
+name are an error. The names `core`, `project` and `source` are reserved:
+`project` names the project files, and `source` names the
+`source:<name>` plugins (section 7.6). A library declares the libraries it refers to in
+`library.yaml`. There is no transitive resolution in the first version:
+if a required library is not listed in `project.yaml`, the build fails
+and names the missing library. *(Builder-check call.)*
+
+**Library versions.** *(User decision.)*
+
+1. **Minimum versions in `requires:`.** Each entry names a library and an
+   optional minimum version:
+
+   ```yaml
+   # library.yaml
+   name: security
+   schema: 1
+   version: 1.2.0
+   requires:
+     core: ">=0.4"
+     foo: ">=1.2"
+   ```
+
+   A library's version is its `version` field. The core library's version
+   is the `agent-team` version. `lock`, `validate` and `build` check each
+   requirement and fail with a message naming the library, the version
+   required and the version locked. The tool never chooses versions: the
+   project picks every ref, and the check only says when they don't fit.
+
+2. **Core checked against the lock file.** If the core library embedded
+   in the binary has a different content hash from the one in
+   `agent-team.lock`, `build` fails with, for example, `core changed
+   (0.3.0 → 0.4.0); run agent-team lock to accept`. A binary upgrade is a
+   deliberate step, like moving any other library.
+
+3. **Locking like Go modules.** `lock` resolves only entries that are new
+   or changed in `project.yaml` (a different `ref` or `git`) and the core
+   library; locked entries that did not change keep their commit. To move
+   locked libraries, run `agent-team update [name...]`: it re-resolves the
+   named libraries (all of them if none are named), runs `validate` for
+   every team the project can build against the new lock, and writes the
+   lock file only when every team passes. So a broken update shows at once
+   and does not change the lock file
+   ([ADR 0006](90-decisions/0006-tool-source-follow-ups.md)).
+
+   Tool sources follow the same rule. The lock file has a `sources` list
+   with the exact version of each source of the core library. `lock`
+   resolves a source only when it is new, its pin changed, or its
+   declaration in the core changed (its `recipe` differs). Such a source
+   goes to its pin, or else to its `tested` version, never to the newest.
+   `update` moves each source that is not pinned to the newest version of
+   its track, and never moves a source back. `lock` and `update` prepare
+   each source that they resolve. If a step fails (resolve, fetch, prepare,
+   or the check of a team by `update`), the lock file does not change.
+   When a changed declaration or a removed pin takes an unpinned source to a
+   version that is not newer than the locked one, `lock` and `update` print
+   a line for it.
+   The rules are in
+   [tool sources](25-tool-sources.md#7-commands).
+
+4. **Schema versions.** Each format (`library.yaml`, persona, team,
+   capability, session file, lock file) has one schema version, carried
+   in `library.yaml` for library files and in `project.yaml` and the lock
+   file for project files. A binary reads its own schema version and older
+   ones. A newer one fails with `<file> uses schema N; this agent-team
+   reads up to M; upgrade agent-team`. No migrations in the first version.
+
+5. **Tags preferred, branches allowed.** A branch ref is locked to a commit
+   like any other ref. `lock` and `update` print a warning for each branch
+   ref, because `update` will move it. They also print a warning for each
+   tool source with `track: branch` that is not pinned.
+
+Version ranges resolved by the tool, and transitive dependencies, are out
+of scope for the first version.
+
+### 7.3 Persona
+
+```yaml
+# security library: personas/reviewer.yaml
+extends: core:personas/reviewer
+provider: claude                # required after merging
+model: { name: opus, effort: high, fallback: sonnet }  # name and effort required after merging
+permission_mode: manual         # required after merging; core:personas/claude sets auto, so this line changes it
+tools:                          # each list, or {add, remove} (section 8)
+  allow: [Read, Grep, Glob]
+  deny: [Bash, Agent]           # Agent = Claude's own subagents
+capabilities: [code-review, herdr-messaging]
+core_tools: { codegraph: false }  # turn off a core tool (section 7.7)
+prompt: |                       # one text; an include expands in place
+  {{include "fragments/security-focus.md"}}
+
+  Work only in {{repo.path}}.
+workdir: "{{repo.path}}"
+add_dirs: []
+budget_usd: 5                   # optional
+env: { }                        # extra variables for the agent process
+herdr:                          # per-terminal settings only (section 9)
+  ready: status
+  outlive_parent: false
+  labels: { tier: review }
+```
+
+Tool rules use the names and the rule syntax of the provider of the
+persona. A persona chain sets `provider` in one layer, and the tool lists
+belong in that layer or above it: the core keeps them in `claude`
+([ADR 0008](90-decisions/0008-provider-neutral-base-persona.md)). For Claude
+a tool rule is:
+
+- A known tool name (`Read`, `Bash`, `Agent`, ...). The known list is fixed
+  in the binary. An unknown name is a build error.
+- A name with an argument pattern, in Claude's rule syntax: `Bash(git:*)`,
+  `Read(./src/**)`. Only the name part is checked.
+- An MCP tool: `mcp__<server>__<tool>`. Accepted only when `<server>` is
+  the team broker or a server a capability declares.
+
+A second provider adds its own provider layer with its own tool names, and
+its own list of known names. A rule that the provider does not know is a
+build error, never silently dropped.
+
+A prompt takes one side of a contract between members with an include of a
+role section of a protocol (section 7.9).
+
+The core library has the personas `base`, `claude`, `lead`, `developer`,
+`reviewer` and `adversarial-reviewer`, and the default team has a member for
+`lead`, `developer` and `reviewer`. `adversarial-reviewer` is a persona for a
+team that adds the member and has its own lead rules
+([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
+Each core persona writes its prompt text in its own file. `base` is
+provider-neutral: it includes the operating rules
+(`fragments/operating-rules.md`), the work folder text
+(`fragments/work-folder.md`), the git workflow
+(`fragments/git-workflow.md`) and the code search text
+(`fragments/codegraph.md`), in this order. It sets
+`add_dirs: ["{{team.work_dir}}"]` and no provider, model, permission mode
+or tools. An `add_dirs` list replaces the list below, so a persona that sets
+its own `add_dirs` must keep `{{team.work_dir}}` in it. `claude` extends
+`base` and adds the Claude settings, the tool lists and the text that is true
+for Claude Code only
+([ADR 0008](90-decisions/0008-provider-neutral-base-persona.md),
+[ADR 0034](90-decisions/0034-claude-code-rules-in-the-claude-persona.md)).
+It sets the permission mode `auto`
+([ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md)): a team
+that wants another mode sets `permission_mode` in a patch of `claude`.
+`lead`, `developer`, `reviewer` and `adversarial-reviewer` extend `claude`.
+`developer` also includes the coding workflow (`fragments/claude-coding.md`)
+([ADR 0007](90-decisions/0007-core-developer-persona.md)). `developer`,
+`reviewer` and `adversarial-reviewer` include the design quality standard
+(`fragments/design-quality.md`), and `reviewer` and `adversarial-reviewer`
+include the review rubric (`fragments/review-rubric.md`), each as the one
+home of its text ([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
+The coding workflow and the rubric both include the red run rule
+(`fragments/red-run.md`). The definition of done and `adversarial-reviewer`
+include the rule of a mutant (`fragments/mutants.md`), and `reviewer` and
+`adversarial-reviewer` include the rule that they change no file of a worktree
+(`fragments/no-worktree-change.md`).
+`lead` and `developer` name the capability
+`superpowers` (section 7.6), and include the skill rule
+(`fragments/skills.md`): a skill changes no rule of the prompt or of the
+repository.
+`claude` holds the tool rules that each of them gets. They add to its lists
+and remove from them with the map form of section 8, so each rule of
+`claude` is written one time. The rules of each core persona, and the
+reasons for them, are in the
+[team workflow](30-team-workflow.md#7-personas)
+([ADR 0010](90-decisions/0010-team-workflow.md)).
+A persona of another library that extends `core:personas/base` gets no
+provider, model, permission mode or tool lists from it. Extend
+`core:personas/claude` instead, or set these keys in the persona.
+
+### 7.4 Team
+
+```yaml
+# core library: teams/default.yaml
+name: default
+members:                        # a map keyed by instance name: [a-z][a-z0-9_-]{0,31}
+  lead:
+    persona: core:personas/lead
+  reviewer:
+    persona: security:personas/reviewer
+    with: { model: { name: sonnet } }   # member-specific changes to the persona
+messages:                       # optional; null or absent: no member sends a message
+  hub: lead                     # a member name; it sends to all, the others send only to it
+herdr:                          # team core settings -> config.toml
+  shell: ["/bin/bash"]
+  draft_wait: 0
+  wait_timeout: 600
+broker: null                    # defined by the orchestrator project (below)
+machine: local                  # every member runs here in the first version
+```
+
+Each role that the prompt of a member includes must be met in the team
+(section 7.9).
+
+`members` is a map keyed by instance name, not a list, so it merges like
+any other map. A higher layer can change one member, add one, or remove
+one with `reviewer: null`. *(Builder-check call.)*
+
+An instance name cannot end in `-fix-` and digits, for example
+`developer-fix-1`. The first brief of a member is `brief-<member>.md`, and
+a later round is `brief-<member>-fix-<n>.md`
+([team workflow](30-team-workflow.md#5-the-work-folder)), so
+`brief-developer-fix-1.md` would name two files. `validate` and `build`
+return a `*MemberNameError` that matches `ErrMemberName` for the first such
+name of the merged team, by name order, after the layers and the `null`
+removals apply. The message is `member developer-fix-1: the name ends in
+"-fix-" and digits, so brief-developer-fix-1.md is also a round file of the
+form brief-<member>-fix-<n>.md`
+([ADR 0036](90-decisions/0036-round-files-and-start-of-a-task.md)).
+
+`messages` sets who can send a message to whom. Its rules, its merge and
+its errors are in
+[Messages between members](35-member-messages.md#6-the-team-setting).
+
+**Broker.** Until the orchestrator project defines it, `broker` is `null`
+and every member's `claude/mcp.json` is `{"mcpServers": {}}`, still loaded
+with `--strict-mcp-config`, so agents get no MCP servers at all. The
+orchestrator project will define the `broker` schema (an HTTP URL with a
+token for each member, or a stdio command) and the generator output for it.
+The broker is a team setting, not a capability. A capability such as
+`herdr-messaging` may only add skills or instructions on how to use it.
+*(Builder-check call.)*
+
+### 7.5 Session overrides
+
+`agent-team build --session-file <file>` takes a YAML file with the same
+shape as a team, applied last. It may be partial: only the keys it sets
+change. It can change, add or remove members. The merged result must be a
+valid team. It is how a session tailors prompts, for example:
+
+```yaml
+members:
+  reviewer:
+    with:
+      prompt: |
+        {{include "./notes/focus-auth.md"}}
+```
+
+### 7.6 Capability
+
+```yaml
+# core library: capabilities/code-review.yaml
+description: Review code changes and report findings.
+claude:
+  plugins: [plugins/code-review]   # folders in this library
+```
+
+```yaml
+# core library: capabilities/codegraph.yaml
+description: Code search over a codegraph index of the repository.
+mcp_servers:
+  codegraph:
+    command: "{{source.codegraph}}/bin/codegraph"
+    args: [serve, --mcp, --no-telemetry]
+    always_load: true
+env:
+  CODEGRAPH_NO_UPDATE_CHECK: "1"
+  CODEGRAPH_TELEMETRY: "0"
+tools:
+  allow: [mcp__codegraph__codegraph_explore]
+```
+
+```yaml
+# core library: capabilities/tokeneconomizer.yaml
+description: Repository facts from the environment, and a loop guard.
+claude:
+  plugins: [source:tokeneconomizer]
+env:
+  TOKENECONOMIZER_HOME: "{{team.state_dir}}/tokeneconomizer"
+  TE_MICROSKILLS: envfacts
+  TE_TOOLPRUNE: "off"
+  PYTHONDONTWRITEBYTECODE: "1"
+```
+
+```yaml
+# core library: capabilities/superpowers.yaml
+description: Skills for test-driven development, systematic debugging and verification before completion.
+claude:
+  plugins: [source:superpowers]
+tools:
+  allow:
+    - "Skill(superpowers:test-driven-development)"
+    - "Skill(superpowers:systematic-debugging)"
+    - "Skill(superpowers:verification-before-completion)"
+```
+
+A capability can give plugin folders, MCP servers, environment variables and
+tool rules:
+
+- `claude.plugins` lists plugin folders in the library of the capability.
+  `source:<name>` names the prepared copy of a git source of the library of
+  the capability. An unknown name fails the build with
+  `unknown source <name>` and names the capability file. A release source
+  is not a plugin: `source:<name>` of a release source fails the build with
+  `<capability file>: source <name> is a release; use {{source.<name>}}`.
+  The build copies the prepared copy
+  to `machines/<machine>/plugins/source/<name>/`
+  ([tool sources](25-tool-sources.md#62-capabilities-refer-to-sources)).
+- `mcp_servers` maps a server name to `{command, args, env, always_load}`.
+  `command` is required. The servers go into `claude/mcp.json` (section
+  9.1). `always_load: true` is written as `"alwaysLoad": true`, so that
+  Claude Code loads the tools of the server at the start and does not defer
+  them behind its tool search.
+- `env` adds variables to the launch script.
+- `tools.allow` and `tools.deny` add tool rules to the lists of the persona
+  (section 8).
+
+`{{...}}` variables (section 8) are filled in, in `env` and in the
+`command`, `args` and `env` of each MCP server. Each `env` key must be a
+shell variable name (a letter or `_`, then letters, digits or `_`). The
+same rule applies to the persona `env`. A file that breaks it fails the
+build with its file name.
+
+Two capabilities of one member that define the same server name with
+different settings fail the build. The error names both capabilities. The
+same definition twice is not an error. Two capabilities that set the same
+`env` variable to different values also fail the build.
+
+A persona's `env` wins over a capability's, but not over a core tool's
+(section 7.7): a persona value for a variable of a core tool is replaced by
+the value of the core tool. Neither can set the variables that section 9.1
+fixes (`DISABLE_AUTOUPDATER`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY`,
+`GIT_CONFIG_COUNT`,
+`GIT_CONFIG_KEY_0`, `GIT_CONFIG_VALUE_0`, `GIT_CONFIG_PARAMETERS`). A capability `env` that sets
+one of them fails the build. A persona `env` value for one of them is
+replaced by the fixed value.
+
+A persona that names a capability with no mapping for its provider fails
+the build, unless the capability gives `mcp_servers`, `env` or `tools`.
+`mcp_servers` and `env` do not depend on the provider. The `tools` rules use
+the names of the provider, like the tool lists of a persona (section 7.3).
+Claude is the only provider, so they are Claude rules. A later provider
+gives its tool rules in its own mapping of the capability
+([ADR 0008](90-decisions/0008-provider-neutral-base-persona.md)).
+
+The decision is [ADR 0002](90-decisions/0002-core-tools.md).
+
+The core capability `superpowers` gives three skills of
+[superpowers](25-tool-sources.md#61-sources-in-the-core-library) and no
+hook. The core personas `lead` and `developer` name it, and no other core
+persona does. It is not a core tool (section 7.7). The developer works test
+first with `test-driven-development`. The lead uses
+`verification-before-completion` and `systematic-debugging` at its gates.
+
+A `capabilities` list replaces the list below it (section 8). So a patch of
+`lead` or `developer`, a persona that extends one of them, the `with` of a
+team member or a session file that sets `capabilities` removes `superpowers`
+from the member, and the build passes with no warning. To keep the skills,
+such a list names `superpowers` too. The prompt of each of the two personas
+says how to go on without the skills.
+
+The same rule also works from below. The list of `lead` and `developer`
+replaces a list of `base` or `claude`, so a capability that a patch of one of
+these gives to each member does not reach the two. A patch of `lead` and a
+patch of `developer` then name it, with `superpowers`.
+
+A project can turn on the superpowers plugin of a marketplace in its own
+`.claude/settings.json`, which each member reads. A member with no copy of
+agent-team then gets that plugin with its `SessionStart` hook: so does each
+reviewer. A member with the copy, `lead` or `developer`, does not. agent-team
+leaves this to the project and turns nothing off. Two probe runs with Claude
+Code 2.1.353 show it: with the copy (`real-f6`), no marketplace plugin and no
+hook; without it (`real-f6-control`), the plugin with 15 skills and its hook
+([plan, section 4.8](80-development/plans/2026-12-19-tdd-skill-plan.md#48-facts-about-claude-code-that-no-member-may-check)).
+
+### 7.7 Core tools
+
+Each member gets the core tools: capabilities of the core library that the
+core `library.yaml` lists in `core_tools`.
+
+```yaml
+# core library: library.yaml
+name: core
+schema: 2
+core_tools: [plain-english, tokeneconomizer, codegraph]
+sources: { ... }   # see the tool sources design, section 6.1
+```
+
+| Capability | What it is | Source (`tested` version) |
+|---|---|---|
+| `plain-english` | Plugin with the `plain-english` and `simple-english` skills | git source `github.com/b1rdmania/claude-plain-english-skill`, tag `v0.6.1`, MIT |
+| `tokeneconomizer` | Plugin of hooks: repository facts, a loop guard | git source `github.com/microsoft/TokenEconomizer`, branch, commit `747b8016538c13da7ba9d455b89e5e6595bf5294`, MIT |
+| `codegraph` | MCP server `codegraph serve --mcp --no-telemetry` | release source `github.com/colbymchenry/codegraph`, `v1.6.7`, MIT |
+
+The [tool sources](25-tool-sources.md) design gives the format of the
+sources, how `lock` and `update` choose their versions, and how the cache
+prepares them.
+
+- Only a library named `core` can list `core_tools`. Each name is a
+  capability of the core library.
+- The core tools are always on. The generator adds them to each member,
+  after the capabilities of the persona, in the order of `core_tools`, as
+  `core:<name>`. A layer that sets its own `capabilities` list does not
+  remove them. The `base` persona does not list them.
+- A core tool is known by its file, `capabilities/<name>.yaml` of the core
+  library, not by how a list names it. A persona that names a core tool in
+  its own list, as `codegraph` (when no project or extension library has a
+  capability of that name) or as `core:codegraph`, gets it once, at that
+  place, as `core:codegraph`, with the env precedence of a core tool.
+- A persona layer turns one off by name with a map, which merges like other
+  maps (section 8): `core_tools: {codegraph: false}`. A later layer can set
+  it to `true` again, or remove the key with `null`. The opt-out also
+  removes a core tool that the `capabilities` list names: `core_tools` is
+  the only way to drop a core tool, and a persona cannot load a core tool
+  without its env precedence. A name in `core_tools` that the core library
+  does not list fails the build with `unknown core tool <name>`.
+- The `env` of a core tool wins over the persona `env` (section 7.6). So a
+  persona cannot turn TokenEconomizer tool pruning back on.
+- TokenEconomizer keeps its state for each team, across sessions, in
+  `{{team.state_dir}}/tokeneconomizer`, that is
+  `<repo.path>/.agent-team/state/<team name>/tokeneconomizer`. It learns
+  facts from the environment (`TE_MICROSKILLS: envfacts`, no model call).
+  Its loop guard is on, as upstream sets it; the judge of the loop guard
+  makes small `claude -p --safe-mode` calls on `haiku`. Tool pruning is off
+  (`TE_TOOLPRUNE: "off"`), because it writes deny rules into the
+  repository's `.claude/settings.local.json`, which the user's own sessions
+  also read. `PYTHONDONTWRITEBYTECODE: "1"` keeps Python from writing
+  `__pycache__` into the plugin copy. It needs `python3`.
+- plain-english gives skills only. No output style is set.
+- codegraph needs a `.codegraph/` index in the repository. The build does
+  not check it (section 4). The MCP server of each member runs the codegraph
+  of the locked release from the cache, `{{source.codegraph}}/bin/codegraph`.
+  `always_load` keeps its tools from being deferred. A command that a member
+  runs itself, such as `codegraph sync` (also in the index copy steps of the
+  lead), runs the `codegraph` on the `PATH`, which can be another version
+  ([ADR 0032](90-decisions/0032-codegraph-commands-of-members.md)). The `env`
+  of the core tool applies to the server and to these commands:
+  `CODEGRAPH_NO_UPDATE_CHECK: "1"` stops the update check and the advice to
+  run `codegraph upgrade`, and `CODEGRAPH_TELEMETRY: "0"` turns off the usage
+  data, also when the saved choice of the user is on. It does not change the
+  saved choice. The build fails for a member that has this core tool and a
+  capability that sets `CODEGRAPH_TELEMETRY` to another value (the rule of
+  section 7.6 for two capabilities). codegraph keeps the repository's
+  `.codegraph/` index in sync and writes shared state in `~/.codegraph/`;
+  this is accepted. A user's own codegraph uses the same index and state
+  (tool sources design, section 10).
+- The TokenEconomizer plugin is the upstream `plugin/` folder with symbolic
+  links followed, and the root `LICENSE` added. Its slash commands
+  `toolprune` and `untool` are left out, because upstream `te toolprune
+  apply` writes the repository's `.claude/settings.local.json` whatever
+  `TE_TOOLPRUNE` says. The patch
+  `patches/tokeneconomizer/toolprune-off.patch` changes `cli.py` so that `te
+  toolprune apply` and `te toolprune restore` exit non-zero and write
+  nothing when tool pruning is off; an agent can run `te` from Bash.
+  plain-english leaves out the `.github/` folder of its repository. Windows
+  launchers are out of scope. The README of agent-team names the sources,
+  their licences and the patch. The binary holds no third-party code.
+- The prepared copy of a git source gives each file the mode of git
+  (`0755` or `0644`), and the session copy keeps that mode.
+- `make sources-check` checks the real sources (section 12). It runs the
+  SessionStart hook of TokenEconomizer with the env of a member, and checks
+  that the hook writes its state files into `TOKENECONOMIZER_HOME` and
+  nothing into the plugin folder or `HOME`. A hook that cannot import its
+  package also prints `{}` and exits 0, so only the state files show that
+  it works. It runs `te toolprune apply` and `te toolprune restore` with
+  the member env, and checks that they refuse and that the repository's
+  settings file does not change. It checks the modes of the scripts, that
+  no slash command runs `te toolprune apply`, and `codegraph --version`.
+  It also checks the content of the `superpowers` copy
+  ([tool sources, section 12](25-tool-sources.md#12-testing)).
+- `.gitattributes` sets `-text` on `library/patches/**`, so that git
+  converts no line ending in a patch file.
+- `.gitignore` lists `__pycache__/`, `*.pyc` and `.DS_Store`, and a test
+  checks that the embedded core holds none of them, so that one version of
+  agent-team has one core hash.
+
+### 7.8 General core
+
+The core library serves any project. A project that uses agent-team gets
+each persona, fragment, protocol, capability, template and team of the core, whatever its
+language, its tools and the layout of its repository. So the files of the
+core are general ([ADR 0019](90-decisions/0019-general-core.md)). The rule
+also covers the text that agent-team writes for a member in its Go code: the
+section Hand-offs of each prompt
+([messages between members](35-member-messages.md#8-prompts)) and the reasons
+of the send-message hook.
+
+A core persona, fragment, protocol, capability, template or team may name a project
+concept in two ways only:
+
+- **As an example.** The text says what the concept is for, and marks the
+  name as one case: "design records (for example ADRs)".
+- **Through a variable that the project sets.** The text holds
+  `{{repo.path}}` or `{{team.work_dir}}` (section 8), not a path.
+
+It may not name the paths, tools, commands or conventions of one project. For
+example: the path of a docs page, a folder of the code, a make target, a
+linter, a coverage file, the ID of a trial rule, or the name of a
+repository.
+
+The text of one project stays in the project. It goes in its project layer
+(`.agent-team/`, section 7.2) as a patch of a core persona, a project
+fragment or a project persona, or needs nothing new when the rules of the
+repository (for example `CLAUDE.md`) already state it. A rule that has a
+general part and a project part is split. The general part is core text, and
+the project part stays in the project
+([backports](80-development/50-process-feedback.md#82-backports)).
+
+Only the agent-team repository changes the core library. So the checks of
+this rule are rules of that repository, and the core ships none of them
+([ADR 0020](90-decisions/0020-replies-and-general-core.md)). Three checks
+keep the core general:
+
+- Its project layer gives the author of a change a "General core" check
+  ([`general-core-check.md`](../.agent-team/fragments/general-core-check.md)):
+  the developer and both reviewers get it.
+- Its project layer ranks a project-specific statement in the core as a
+  design quality violation: P1 when the change adds it, P2 when it was there
+  before
+  ([`general-core-rank.md`](../.agent-team/fragments/general-core-rank.md)).
+  Both reviewers get it.
+- The test `TestCoreLibraryIsGeneral` of `internal/resolve` reads each file
+  that the core library ships (YAML, Markdown and the patch of
+  TokenEconomizer) and fails when one holds a term of its deny list: the
+  paths, tools and conventions of this repository, also the conventions that
+  a core rule may give only as an example ("the ADRs"), and the trial
+  mechanism of this repository: the words "trial" and "lesson", a lesson
+  ID, and a `.agent-team/` path
+  ([process feedback, backports](80-development/50-process-feedback.md#82-backports),
+  item 9). An entry of the allow
+  list (file, term and reason) lets one file hold one term. The test fails
+  for an entry that matches nothing and for an entry with no reason.
+  `TestGeneratedTextIsGeneral` scans the text that the Go code writes with
+  the same deny list: the prompt of each member and each send-message hook,
+  for each branch of the section Hand-offs. The tests find only the terms of
+  the list, so the review checks stay.
+
+### 7.9 Protocols
+
+A **protocol** is one contract between the members of a team. Its file
+`protocols/<name>.md` has a YAML header, which declares the roles of the
+contract, what each role needs and the limits of the contract, and a section of
+text for each role. Another library can add to the contract with a file of the
+same name. A persona takes a
+role when its prompt includes the section of that role. When a role needs
+another role, the team must have a member with that role. A contract between
+members has one home, its protocol. The decision is
+[ADR 0039](90-decisions/0039-protocols-between-members.md).
+
+#### The file
+
+A protocol is a file `protocols/<name>.md` of a library: the core, an
+extension library or the project layer. `<name>` is a lowercase letter, then
+lowercase letters, digits and `-`. The folder is directly below the root of
+the library.
+
+```markdown
+---
+roles:
+  lead: {}
+  reviewer: {needs: [lead]}
+limits: {plan_rounds: 3, code_rounds: 3}
+---
+# Review round
+
+## lead
+
+Before you land, check that a review names the commit. While a finding is
+open, ask the user before a reviewer gets more rounds than
+{{limit.plan_rounds}} for the plan, or {{limit.code_rounds}} for the code.
+
+## reviewer
+
+Write your findings in `review-{{persona.name}}.md` in the task folder.
+```
+
+A byte order mark at the start of the file is not part of the first line. A CR
+before a line end is not part of a line.
+
+#### The header
+
+The header is YAML between two `---` lines at the top of the file. A `---`
+line is three hyphens, with no other text than blanks after them. The header
+has two keys, `roles` and `limits`, and at least one of them.
+
+`roles` is a map from a role name to a map. That map has one optional key,
+`needs`, a list of role names. A role name has the form of a protocol name.
+
+- `lead: {}` declares a role that needs no other role.
+- `reviewer: {needs: [lead]}` declares a role that needs the role `lead`. A
+  list of two names needs both.
+
+`limits` is a map from a limit name to a whole number from 1 to 999999999. A
+limit name is a lowercase letter, then lowercase letters, digits and `_`, so
+that `{{limit.<name>}}` has the form of a variable (section 8). A number with a
+zero fraction, such as `3.0`, counts as `3`.
+
+An unknown key is an error, so that a later version can add a key to a role.
+The header has no `schema` key, and the `schema` number of `library.yaml` does
+not change: an older agent-team checks no role, and it fails on an include with
+`#`.
+
+A JSON schema, `protocol` in `internal/schema`, checks the header, as it checks
+the other YAML files. In it, a name of another form is a key that the map does
+not allow, so that the message gives the right path. The build reports the
+first of these problems, in this order:
+
+| Problem of the header | Error |
+|---|---|
+| The first line is not a `---` line | `*ProtocolError`: `<file>:1: no header; a protocol starts with a "---" line` |
+| No second `---` line | `*ProtocolError`: `<file>:1: the header has no closing "---" line` |
+| YAML that does not parse, a duplicate key, or a second YAML document, such as text after a `...` line | `<file>: yaml: <message>`, with the line that the YAML library reports, which can be before the bad line. For a second document that parses, `<message>` is `the header has more than one document` |
+| A key such as `true` or `null`, which YAML does not read as a string, or a number that is not finite, such as `.inf` | `<file>: encode document: <message of encoding/json>`, as for each other YAML file |
+| A problem of the schema check | `*schema.ValidationError`: `<file>: <path>: <message>` |
+| A role that needs itself | `*ProtocolError`: `<file>: role <role> needs itself` |
+| A limit of more than 999999999 | `*ProtocolError`: `<file>: limit <limit> is more than 999999999` |
+
+The schema check gives these paths and messages. A header with two problems
+gives one of them, and two names of one map that are not allowed can come in
+either order:
+
+| Header | Path and message |
+|---|---|
+| Empty | `/: got null, want object` |
+| `{}`, so neither key | `/: minProperties: got 0, want 1` |
+| An unknown key `other` | `/: additional properties 'other' not allowed` |
+| `roles:` with no value | `/roles: got null, want object` |
+| `roles: {}` | `/roles: minProperties: got 0, want 1` |
+| `roles: [lead]` | `/roles: got array, want object` |
+| `lead:` with no value | `/roles/lead: got null, want object` |
+| An unknown key `want` of a role | `/roles/lead: additional properties 'want' not allowed` |
+| `needs: []` | `/roles/lead/needs: minItems: got 0, want 1` |
+| `needs:` with no value | `/roles/lead/needs: got null, want array` |
+| `needs: dev` | `/roles/lead/needs: got string, want array` |
+| The same need two times | `/roles/reviewer/needs: items at 0 and 1 are equal` |
+| A role name `Lead` | `/roles: additional properties 'Lead' not allowed` |
+| A role name that is a number, such as `1` | `/roles: additional properties '1' not allowed` |
+| A name `Lead` in `needs` | `/roles/reviewer/needs/0: 'Lead' does not match pattern '^[a-z][a-z0-9-]*$'` |
+| `limits:` with no value | `/limits: got null, want object` |
+| `limits: {}` | `/limits: minProperties: got 0, want 1` |
+| `limits: [a]` | `/limits: got array, want object` |
+| `code_rounds: 0` | `/limits/code_rounds: minimum: got 0, want 1` |
+| `code_rounds: -1` | `/limits/code_rounds: minimum: got -1, want 1` |
+| `code_rounds: 1.5` | `/limits/code_rounds: got number, want integer` |
+| `code_rounds: '3'` | `/limits/code_rounds: got string, want integer` |
+| `code_rounds:` with no value | `/limits/code_rounds: got null, want integer` |
+| A limit name `code-rounds` | `/limits: additional properties 'code-rounds' not allowed` |
+
+#### The sections
+
+The sections are below the header. A `---` line there is text.
+
+- A role section starts at a heading line `## <role>`. It ends before the next
+  heading line of level 2, or at the end of the file.
+- The header of the same file declares the role of each section. A header can
+  declare a role that has no section in its file.
+- The text of a section is the lines after its heading line, without the blank
+  lines at its start and at its end. It can hold headings of level 3 and
+  deeper, includes, variables and limits.
+- Before the first section, a file can have one title line, `# <title>`, and
+  blank lines. No prompt gets them. Other text there is an error, so that no
+  rule is lost in silence.
+- A file can have no section. Then it only adds to the header of the protocol,
+  or changes a limit.
+- A heading line and a fenced block are those of the task files
+  ([team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates)).
+  So a `##` line in a fenced block is text.
+
+The first problem of the sections, in line order, is a `*ProtocolError`:
+
+| Problem | Message |
+|---|---|
+| Text before the first section | `<file>:<line>: text before the first role section` |
+| A level-2 heading of another form | `<file>:<line>: a level-2 heading is "## <role>"` |
+| A section that the header does not declare | `<file>:<line>: the header does not declare the role <role>` |
+| Two sections of one role | `<file>:<line>: a second section of role <role>` |
+| A section with no text | `<file>:<line>: role <role> has no text` |
+
+Each `*ProtocolError` matches `ErrProtocol`.
+
+#### The files of one protocol
+
+A protocol is identified by its name, the file name without `.md`. Its files
+are the `protocols/<name>.md` of the core, of each library of `project.yaml`
+and of the project layer. The build merges their headers:
+
+- The protocol has each role that a header declares.
+- The needs of a role are all the needs that the headers give it. No file can
+  drop a need, and the order of the libraries has no effect.
+- The value of each limit is the one of one file: the project file, else the
+  file of the first library in `project.yaml` order that sets it, else the core
+  file. Each limit counts by itself.
+- Each declared role must have a section in at least one of the files.
+- Each need must name a role that some file declares.
+- Each limit that a section names must be set by some file, and each limit that
+  a file sets must be named by some section.
+
+The order counts for limits and not for needs, because needs only add: each one
+stays. A limit is one number, so one file must win.
+
+The build reads the protocols that a member of the team includes, each one at
+its first include. It reads each file of such a protocol, in the order of their
+display names, also the file of a library whose personas the team does not use.
+So such a library can make a team fail, until the team gets the role that the
+library needs, or the project removes the library. The build reads no file of a
+protocol that no member includes. It reads a file of the merge as a qualified
+include reads it, so a link that leaves its library is the same error. Only a
+library with no entry `protocols/<name>.md` has no file of the protocol: an
+entry that the build cannot read, such as a link to nothing, is the error of a
+qualified include.
+
+A file can hold its own text for a role that another file has. A persona gets
+the text of the file that its include names. The needs are the merged ones in
+both cases.
+
+A problem of the merge is a `*ProtocolMergeError`, which matches
+`ErrProtocolMerge`:
+
+| Problem | Message |
+|---|---|
+| A declared role with no section in any file | `protocol <protocol>: role <role> has no section in any file; it is declared in <files>` |
+| A need that no file declares as a role | `protocol <protocol>: role <role> needs <need>, which no file declares; the need is in <files>` |
+| A limit that a section names and no file sets | `protocol <protocol>: role <role> names the limit <limit>, which no file sets; the name is in <files>` |
+| A limit that no section names, for example a misspelled one | `protocol <protocol>: no section names the limit <limit>; it is set in <files>` |
+
+`<files>` names each file that declares the role, gives the need, names the
+limit or sets the limit, in the order of the table. Each name is
+`<library>:protocols/<name>.md`, sorted and joined with a comma and a blank. In
+one protocol, the build reports the problems in the order of the table, and the
+first of one kind by role name, then need or limit. The last kind has no role,
+so it goes by limit name.
+
+#### The include of a role
+
+```text
+{{include "protocols/review-round.md#lead"}}
+```
+
+The path has the forms of each include (section 8): bare, relative or
+qualified. The text before the first `#` names the file, and the text after it
+names the role. The include gets the text of that section.
+
+The include is the only way a member takes a role. No key of a persona or a
+team does that: a header says which roles a protocol has, not who takes them.
+So the roles of a member are the sections whose text is in its prompt. An
+include in a fragment or in another protocol section counts in the same way. A
+layer with `prompt_mode: replace` or `prompt: null` drops the roles of the
+lower layers with their text. A higher layer cannot drop one role in another
+way. The build expands the includes of each layer, also of a layer that a
+higher layer drops. So such an include still reads the protocol and lists its
+files in the sources, but gives no role.
+
+A file is below `protocols/` when its cleaned path from the root of its
+library, before symbolic links are resolved, starts with `protocols/`. So each
+spelling of one path gives one protocol, for example `../protocols/x.md` from a
+file in `personas/`, and a symbolic link has the name of the link.
+The build checks one include in this order: the path, the name of a protocol,
+the role, a cycle, a repeat, the files of the protocol and their merge, and
+then the section in the named file.
+
+| Include | Result |
+|---|---|
+| A path that leaves the library, or a file that does not exist, with or without a role | the error of each include, for example `<file>: <path>: not found` |
+| A file below `protocols/` whose path is not `protocols/<name>.md` | `<file>: include of <path>: a protocol is protocols/<name>.md, with a name of lowercase letters, digits and "-"` |
+| A protocol with no role, or with an empty role | `<file>: include of <path>: a protocol needs a role, as <path>#<role>` |
+| `#` on a file that is not below `protocols/` | `<file>: include of <path>#<role>: only a protocol takes a role` |
+| A role that has no section in the file | `<file>: include of <path>#<role>: the file has no section for role <role>` |
+
+`<file>` is the file that has the include, and `<path>` is the path as
+written, without the role. The last four errors are an `*IncludeRoleError`
+that matches `ErrIncludeRole`.
+
+The [check of the file names](#the-file-names) refuses a wrong name in each
+`protocols/` folder before a member is read, and an include finds a file only by
+its [exact name](#7-inputs). So a build reaches the second row only through a
+symbolic link `protocols/<name>.md` that points at a folder, with a path such as
+`protocols/<name>.md/other.md`.
+
+- A file whose path holds `#` cannot be included, because the text after the
+  `#` is read as a role.
+- A session file has no library. So its bare and relative paths do not name a
+  protocol, and it uses a qualified path, for example
+  `core:protocols/review-round.md#lead`.
+- An include reads the text of one file, not of each file of the protocol. A
+  bare path in a file of the project reads the file of the project. So that
+  file names a section of the core file with the qualified path.
+- One layer can include two roles of one file. It can include one role of one
+  file only one time (section 8). Two layers can include the same section, as
+  they can include the same fragment.
+- A cycle is found by file: a section that includes a section of its own file
+  is an include cycle.
+
+#### The check of the team
+
+After each member is resolved, the build checks each role of each member. For
+each need of the role, some member of the team must have that role of the same
+protocol. The same member counts: it then plays both sides. The check runs in
+each command that resolves a team: `validate`, `build`, `explain` and
+`update`. So it also runs in a command that builds a session, such as the
+designed `start` of the [orchestrator](40-orchestrator.md#52-commands).
+
+- Each member of the merged team counts. A member that a layer removes with
+  `null` does not.
+- `messages` has no effect on this check: without messages, the user passes the
+  files. The hub of `messages` must still be a member, and that check comes
+  first, as `ErrHub`.
+- A team with one member passes only when that member has each role that its
+  roles need.
+- A session file holds no protocol file, so it adds no need and drops none.
+  Its `with:` can add a role with a qualified include, or drop roles with
+  `prompt_mode: replace` or `prompt: null`. It can also remove a member.
+
+The first need that is not met, by member name, protocol, role and need, is a
+`*RoleNeedError` that matches `ErrRoleNeed`. It names each file that gives the
+need, because that file can be of a library that the member does not include:
+
+```text
+member reviewer: protocol review-round: role reviewer needs a member with the role security-reviewer, and the team has none; the need is in project:protocols/review-round.md
+```
+
+So the errors of a team come in this order:
+
+1. the team file and the hub of `messages`;
+2. the [file names](#the-file-names) in the `protocols/` folders;
+3. each member by name, with the errors of its includes, of the files that they
+   read and, at the first include of a protocol, of its merge;
+4. this check;
+5. the checks of the roots: a character of the project root that a rule cannot
+   hold, and a work root inside the project (section 8).
+
+#### The file names
+
+Each command that resolves a team lists the `protocols/` folder of each
+library. It refuses an entry that is not a file `<name>.md` with a name of the
+form of a protocol name, as it does for `task-templates/`, in the same order of
+the libraries: the project, the libraries of `project.yaml`, then the core. It
+reads no file for this check. So a file with a wrong name, for example
+`protocols/review_round.md` in a project, cannot drop its needs and limits in
+silence. The error is a `*ProtocolNameError` that matches `ErrProtocolName`:
+
+```text
+<library>:protocols/<entry>: a protocol is a file <name>.md, with a name of lowercase letters, digits and "-" that starts with a letter
+```
+
+A folder in `protocols/` is refused, and so is a `README.md` or a `.DS_Store`
+file. A `protocols/` folder that the build cannot list is also an error, one
+that is a link to nothing too.
+
+#### The limits
+
+A limit is a number that the text of a protocol uses and that a project can
+change. A section names it as `{{limit.<name>}}`.
+
+- It works in the text of a role section of the protocol that has the limit,
+  and only there. The include of the section fills in the merged value, before
+  the includes of the section expand and before the layers merge. The other
+  variables are filled in after the merge.
+- In a fragment, also one that a section includes, in a persona prompt outside
+  a section and in each other field, it is an unknown variable:
+  `member <name>: unknown variable {{limit.<name>}}`.
+- A section that includes a section of another protocol has its own limits, and
+  the included section has those of its protocol.
+- In a section, each `{{limit.<x>}}` names a limit, also when no header can
+  have `<x>`, for example `{{limit.code-rounds}}`. So the build refuses it, and
+  it does not stay as text.
+
+A project changes a limit with a file that holds only `limits`, for example
+`.agent-team/protocols/review-round.md`:
+
+```markdown
+---
+limits: {code_rounds: 5}
+---
+```
+
+The sections of the core file then say 5 for the code, and 3 for the plan. A
+misspelled name does not pass: `limits: {code_round: 5}` gives
+`protocol review-round: no section names the limit code_round; it is set in project:protocols/review-round.md`.
+
+#### The roles of a member
+
+The [effective configuration](#94-manifestjson) of a member lists its roles as
+`protocol_roles`: `<protocol>#<role>`, sorted, without repeats. `explain` and
+`manifest.json` show it. The prompt holds the text of a role but not its name,
+so without the list a reader cannot see which member takes which side.
+
+The `sources` of a member list each protocol file that it includes, each file
+that gives a need to one of its roles, and each file that gives the value of a
+limit that one of its sections names. So a member that includes one role
+from two files lists the role one time, and both files.
+
+#### What stays in Go code
+
+The section Hand-offs and the reasons of the send-message hook are not
+protocols ([messages between members](35-member-messages.md#8-prompts)). The
+build writes them for each member from the session names and the `messages`
+setting, and each persona gets them, also a persona that includes nothing.
+`ErrHub` checks a team setting, and the role check reads includes.
+
+#### The core protocols
+
+| Protocol | Role | Needs | The include is in |
+|---|---|---|---|
+| `brief-report` | `lead` | | the persona `lead` |
+| `brief-report` | `member` | | `fragments/work-folder.md`, so each persona that extends `base` |
+| `brief-report` | `developer` | `lead` | the persona `developer` |
+| `brief-report` | `adversarial-reviewer` | `lead` | the persona `adversarial-reviewer` |
+| `review-round` | `lead` | | the persona `lead` |
+| `review-round` | `reviewer` | `lead` | the persona `reviewer` |
+| `red-run-exception` | `lead` | | the persona `lead` |
+| `red-run-exception` | `developer` | `lead` | the persona `developer` |
+| `red-run-exception` | `reviewer` | `lead` | the personas `reviewer` and `adversarial-reviewer` |
+
+`review-round` has the limits `plan_rounds: 3` and `code_rounds: 3`. Its
+section `lead` uses them: while a P0 or P1 finding of the task is open, also
+one of another reviewer, the lead asks the user before a reviewer gets more
+rounds than the limit. A round is a round for
+the plan when what it reviews is only the plan and the design, such as design
+pages and design records (for example ADRs). Each other round is a round for
+the code. A verdict is not a review round. The lead counts the rounds, and
+`agent-team task check` does not check the limit.
+
+`brief-report` holds the contract of the brief, the round file, the commit and
+the output file between the lead and the other members. `review-round` holds
+the contract of the review round. `red-run-exception` holds the approval of a
+change that no test can run: the member that changes files names it, the lead
+approves it, and a reviewer reads the approval in its own brief. The role
+`member` of `brief-report` is the
+text that each member reads, the lead too, and it needs no other side. So a
+persona that extends `claude` or `base` keeps that text, and a team of such
+personas needs no lead. No section names a persona or a step of one, because a
+persona of a project can take a role with another name and without the steps of
+the core persona.
+
+The section `lead` of `review-round` names "Briefs and reports", the heading of
+the section `lead` of `brief-report`, so a persona that includes the first
+includes both. A need names a role of its own protocol only, so the build does
+not check this.
+
+A persona of a project that reviews includes
+`core:protocols/review-round.md#reviewer` and
+`core:protocols/red-run-exception.md#reviewer`. Without the first, the persona
+does not get the rule for the commit id and the scope of a review. Without the
+second, it does not get the rule for a change that lacks the approval of the
+lead.
+
+The merge verdict has no protocol: the default team has no member that writes
+one, and the rules of the lead for a verdict are in the persona `lead`.
+
+#### A worked example: the review round
+
+The persona `lead` includes `protocols/review-round.md#lead`, and the persona
+`reviewer` includes `protocols/review-round.md#reviewer`. The core team has the
+hub `lead` in `messages`.
+
+| Team | Result |
+|---|---|
+| `lead`, `developer`, `reviewer` | builds |
+| the same with `reviewer: null` | builds: no role needs a reviewer |
+| the same with `lead: null` | fails: `messages: hub lead is not a member` |
+| the same with `lead: null` and `messages: null` | fails: `developer` needs a lead, the first unmet need by member name |
+| a lead persona of the project that extends `core:personas/claude` | meets the needs only when its prompt includes the `lead` sections |
+
+A project can add to the contract. This file is
+`.agent-team/protocols/review-round.md`:
+
+```markdown
+---
+roles:
+  reviewer: {needs: [security-reviewer]}
+  security-reviewer: {needs: [lead]}
+---
+
+## security-reviewer
+
+Review the change for security defects.
+```
+
+The file declares two roles and has one section. The section of `reviewer` is
+in the core file, and the core file declares `lead`. So the merge gives
+`reviewer` the needs `lead` and `security-reviewer`.
+
+| Team | Result |
+|---|---|
+| the core team and a member whose persona includes `protocols/review-round.md#security-reviewer` | builds |
+| the core team with no such member | fails: `reviewer` needs `security-reviewer`, and the message names the project file |
+| a team with no member that includes `review-round` | builds: the file is not read |
+
+A change of one section of a protocol can need a change of the other
+sections. The field `DEPENDENTS` of a brief lists them
+([team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates)).
+A protocol is one kind of dependent that the build checks: it checks that each
+role that a role needs is in the team. It does not check that the texts agree.
+
+To add a contract, add its file in `protocols/`, with each role in the header
+and a section for each, and include each section in the persona of that side.
+To add a role to a contract, add a file with the name of the protocol. Declare
+the role in its header, write its section, and include the section in the
+persona of the new role.
+
+## 8. Merge rules
+
+A persona is resolved first, then the team. Layers apply in this order,
+lowest first *(builder-check call: more specific beats more general)*:
+
+1. The `extends` chain, base first. A persona extends at most one parent.
+   Cycles are an error.
+2. Project patches to personas. A file in `.agent-team/personas/` (any
+   name) with `patches: security:personas/reviewer` changes that persona
+   everywhere it is used in this project, including inside other personas'
+   `extends` chains. A project file without `patches:` is a new persona,
+   named `project:personas/<name>`.
+3. The library team's member `with:` changes.
+4. Project patches to teams: a file in `.agent-team/teams/` with
+   `patches: core:teams/default`.
+5. Session file.
+
+`explain` and the manifest list every file from every layer that
+contributed to a member. They also show the effective configuration of the
+member: the persona values together with the contributions of its
+capabilities (section 9.4).
+
+Rules:
+
+- Maps merge key by key.
+- Scalars: the higher layer wins.
+- Lists replace, except as the next rule says. A `capabilities` list does
+  not remove the core tools (section 7.7).
+- In a persona layer, `tools.allow` and `tools.deny` can each be a map of
+  `add` and `remove` lists in place of a list:
+
+  ```yaml
+  tools:
+    allow: {add: ["Skill(simplify)"]}
+    deny: {remove: [Agent]}
+  ```
+
+  The result is the list of the lower layers without each `remove` entry,
+  followed by each `add` entry that this list does not have, in the order
+  of `add`. The entries of the lower list keep their order.
+  - Each layer that sets persona tools can use the map: the `extends`
+    chain, project patches to personas, the member `with:` changes, project
+    patches to teams and the session file.
+  - Entries match by their exact text, before the `{{...}}` variables are
+    filled in. A `remove` of `Bash(git:*)` does not remove
+    `Bash(git status:*)`. A `remove` takes each copy of its entry.
+  - A `remove` entry that the lower layers do not have is a build error:
+    `<file>: <list>: cannot remove <entry>: the lower layers do not have it`,
+    where `<list>` is `tools.allow` or `tools.deny`.
+  - So a plain list in a lower layer can drop an entry that a higher layer
+    removes, and the build then fails, also when the higher layer is a
+    library file. The core `developer` removes `Agent`
+    ([team workflow](30-team-workflow.md#7-personas)). Thus a plain
+    `tools.deny` list in a patch of `core:personas/claude` must keep
+    `Agent`, or the patch must use the map form. If neither is true, the
+    build of the core default team stops with
+    `member developer: core:personas/developer.yaml: tools.deny: cannot remove Agent: the lower layers do not have it`.
+  - The same entry in `add` and `remove` of one layer is a build error:
+    `<file>: <list>: <entry> is in add and in remove`.
+  - Without a lower list, `add` gives the list, and a `remove` entry is an
+    error.
+  - `{}`, an empty or null `add` and an empty or null `remove` change
+    nothing. `null` in place of the map removes the list. A plain list in a
+    higher layer replaces the result.
+  - An unknown key in the map, an entry that is not a string, or a value
+    that is not a list or a map fails the schema check, which names the
+    file.
+  - The merged persona holds plain lists, so `explain` and the manifest show
+    plain lists.
+  - The rules of the capabilities merge after the persona layers (see the
+    rule for them in this section). A persona `remove` does not remove a
+    rule that a capability adds.
+
+  The decision is [ADR 0017](90-decisions/0017-additive-tool-lists.md).
+- `null` removes a key that a lower layer set.
+- The `prompt` is one text. The text of each layer goes after the text of
+  the lower layer, with one empty line between them. To drop the lower text,
+  a layer sets `prompt_mode: replace`. `prompt: ""` adds nothing. A layer
+  cannot insert text in the middle of a lower prompt. A `prompt:` list is a
+  build error: `<file>: prompt is a list; write one text, for example:`
+  followed by an example with an include. In a file of an extension
+  library, the error says instead that the library uses the old list form,
+  and to run `update` or to ask its owner to convert it
+  ([ADR 0005](90-decisions/0005-inline-prompt-follow-ups.md)).
+- `{{...}}` variables are filled in after merging, except `limit.<name>`,
+  which works only in the text of a role section of a protocol and is filled in
+  by the include of the section (section 7.9). The set is fixed:
+  `session.id`, `team.name`, `persona.name` (the instance name),
+  `repo.path` (the project root: the folder that holds `.agent-team/`),
+  `member.workdir` (the member's resolved `workdir`, default `repo.path`),
+  `machine`, `session.dir`, `team.state_dir`
+  (`<repo.path>/.agent-team/state/<team name>`), `team.work_dir`
+  (the work root of the team, outside the project:
+  `<data home>/agent-team/work/<home id>/<team name>`; a data folder with
+  `*`, `?`, `[`, `]`, `\`, `,` or `'` fails the build; see
+  [the work folder](30-team-workflow.md#5-the-work-folder)), `team.task_templates_dir`
+  (the folder of the task file templates in the session folder,
+  `<session.dir>/machines/<machine>/task-templates`; every team has it), and `source.<name>` for
+  each tool source of the core library. `source.<name>` is the absolute
+  path of the source in the cache: the prepared copy of a git source, or
+  the unpacked release of a release source
+  ([tool sources](25-tool-sources.md#62-capabilities-refer-to-sources)). The
+  set also has `limit.<name>` for each limit of a protocol.
+  A capability can use only the sources of its own library. A persona and
+  its prompt can use every source of the core library. A variable name
+  starts with a lowercase letter and has only lowercase letters, digits,
+  `_` and `.`. Only the source name in `source.<name>` can also have `-`,
+  for example `{{source.plain-english}}`. Other text in double braces,
+  such as `{{ .Foo }}` or `{{issue-number}}`, stays as it is. An unknown
+  variable is a build error. `explain` and `validate` write no session, so they show
+  `{{session.id}}` and `{{session.dir}}` as these placeholders, and
+  `{{team.task_templates_dir}}` as `{{session.dir}}/machines/<machine>/task-templates`.
+  They show
+  `{{source.<name>}}` as its path in the cache, also when the source is not
+  in the cache yet. They do not fetch or prepare a source.
+  Members may have different working folders. All of them go into
+  `trust_paths`. The build creates no git worktree: the lead of a core team
+  creates the worktrees of each task with `git`
+  ([team workflow](30-team-workflow.md#6-fragments)). *(Builder-check call.)*
+- `{{include "path"}}` in a prompt expands before the variables are filled
+  in, so a fragment can use variables. The included text loses its trailing
+  newlines. The final prompt ends with one newline. A path starting with
+  `./` or `../` is relative to the file that has the include. A bare path
+  (`fragments/x.md`) is relative to that file's library root. A qualified
+  path (`core:fragments/x.md`) is relative to the named library's root.
+  Library files may not reach outside their library. A session file's root
+  is its own folder. An include in a fragment follows the same rules,
+  relative to the fragment, in the library of the fragment (or the named
+  library for a qualified path). An include cycle is a build error that
+  names the chain: `include cycle: <a> -> <b> -> <a>`. A path with `#`
+  names a role section of a protocol (section 7.9). The includes of one
+  layer's prompt reach each fragment, and each role section of each protocol
+  file, at most once, also through other fragments or a symbolic link. For a role
+  section, `<fragment>` in the message is `<file>#<role>`. A second include
+  is a build error:
+  `<second>: repeated include of <fragment>; <first> includes it first`,
+  with `(the same file as <path>)` after `<fragment>` when the first
+  include named it by another path.
+  Two layers can include the same fragment. So the text of each layer adds
+  at most its own text and the fragments that it includes, and a prompt has
+  no other size limit.
+  Text that starts like an include and is not one is a build error:
+  `<file>: malformed include <text>; write {{include "path"}}`. An include
+  expands only in `prompt`; in another field it stays as text. An unknown
+  variable in a fragment gives `member <name>: unknown variable {{x}}`,
+  without the fragment name. See
+  [ADR 0004](90-decisions/0004-inline-prompts.md) and
+  [ADR 0005](90-decisions/0005-inline-prompt-follow-ups.md).
+- A reference without a library (`persona:`, `extends:`) is in the library
+  of the file that has it. In a session file, and for a team named on the
+  command line or in `default_team`, it is in the project library. A
+  reference whose path has no `/` names a file in `personas/`, `teams/` or
+  `capabilities/`, as the field expects, so `extends: base` in the core
+  library is `core:personas/base`.
+- A capability without a library is looked up in the project, then in the
+  extension libraries in `project.yaml` order, then in core. The first
+  match wins. A capability can define MCP servers (section 7.6). An
+  `mcp__<server>__<tool>` rule is valid when a capability of the persona
+  defines `<server>` or the broker does.
+- A template is looked up by its name, in the project, then in the extension
+  libraries in `project.yaml` order, then in core, as a capability without a
+  library is (owner decision T-9). The first match wins, and it replaces the
+  other templates of that name. The set of templates in effect is each name that
+  any library has. A template that replaces a core template must have each field line of
+  the core template, in the same relative order, and may add field lines. If it
+  does not, `validate` and `build` fail with a `*TaskTemplateFieldsError` that
+  matches `ErrTaskTemplateFields`: `template <name>: <file> lacks the field
+  <FIELD> of <core file>` (or `has the field <FIELD> out of order`). A template
+  with a new name has no core template of that name to compare with, with one
+  rule, which has its one home here (owner decisions T-28 and T-32): a new name
+  that ends in `-brief` must start with the header fields of the core member
+  briefs, that is, the field lines of the core `change-brief` up to and including
+  `HOW TO REPORT`, in the same order. The loader of the libraries checks it, with
+  the code that checks a replacement, and it fails the same way, with a
+  `*TaskTemplateFieldsError`, so the failure is in `validate`, `build` and `task
+  check`, which all load the templates in effect. A name that no library has is
+  not an error of the build, because a prompt names a template by a path and not
+  by a variable. A test checks that each template that a core prompt, fragment
+  or protocol names by `{{team.task_templates_dir}}` is in the core library.
+  `agent-team task check` fails for a brief that names a template that no
+  library has ([section 10.1](#101-agent-team-task-check)).
+- The `tools.allow` and `tools.deny` lists of the capabilities merge into
+  the lists of the persona: the union, sorted, without repeats.
+- Several project patches to the same persona or team apply in file-name
+  order. A patch whose target does not exist is an error. A file in
+  `.agent-team/personas/` can patch only a persona, and a file in
+  `.agent-team/teams/` only a team.
+- A team without `machine` runs on `local`.
+- After merging, the result is checked against a JSON Schema embedded in
+  the binary. Unknown keys are errors.
+
+## 9. Outputs
+
+```text
+.agent-team/sessions/<session-id>/
+  manifest.json
+  herdr/
+    config/herdr-core/config.toml           # from team.herdr
+    config/herdr-core/templates/<member>.md # one per member
+    state/                                  # the core's XDG_STATE_HOME (empty at build)
+    members.json                            # hc run arguments for each member
+  machines/<machine>/
+    plugins/<library>/<name>/               # copied from the library cache, one copy for the machine
+    plugins/source/<name>/                  # copied from the prepared copy of a git source
+    task-templates/<name>.md                # the task file templates in effect, one copy for the machine
+    <member>/
+      launch                                # executable wrapper
+      claude/settings.json
+      claude/mcp.json
+      claude/system-prompt.md
+      claude/hooks/send-message.py          # only for a member with recipients
+      claude/hooks/guard.py                 # the guard, for each member
+```
+
+The members of a machine share one copy of each plugin folder. `<name>` is
+the path of the plugin folder in its library, without a leading
+`plugins/`. Two plugin folders of one machine whose copies have the same
+path, or where one copy is inside the other but its source folder is not at
+the same place in the other source folder, fail the build. Each entry of a
+copied plugin folder must be a regular file or a folder. A symbolic link or
+another special file fails the build. The copy keeps the mode of each file.
+
+The build writes the folder as `sessions/.tmp-<session-id>-<random>/` and
+renames it at the end, so a failed build leaves nothing. A session ID is
+1 to 63 lowercase letters, digits and hyphens, not starting with a hyphen;
+the default is `<team name>-<YYYYMMDD-HHMMSS>-<4 hex>` in UTC.
+
+The build copies each template in effect (section 8) to `task-templates/<name>.md`
+with the mode `0644`, without change. The members of a machine share this one
+copy. A member reads a template and writes its own file, never the copy.
+`{{team.task_templates_dir}}` is the folder of the copies.
+
+The `machines/<machine>/` level exists now so that multiple machines need
+no format change. In the first version it is always `local`.
+
+### 9.1 Claude provider mapping
+
+| Merged persona field | Claude Code output |
+|---|---|
+| `model.name`, `model.effort`, `model.fallback` | `--model`, `--effort` (both always passed), `--fallback-model` |
+| `prompt` (rendered), then the generated section Hand-offs ([Messages between members](35-member-messages.md#8-prompts)) | `claude/system-prompt.md`, passed with `--system-prompt-file` |
+| `tools.allow`, `tools.deny` | `--allowed-tools`, `--disallowed-tools`, and `permissions` in `settings.json` |
+| `permission_mode` | `--permission-mode` (always passed) |
+| `capabilities` and the core tools (section 7.7) | one `--plugin-dir` for each plugin folder, which names the copy in `machines/<machine>/plugins/`; MCP servers into `claude/mcp.json`, `always_load` as `alwaysLoad`; `env` into the launch script; `tools` into the allow and deny lists |
+| broker and capability MCP servers | `claude/mcp.json`, with `--mcp-config` and `--strict-mcp-config` |
+| `add_dirs` | `permissions.additionalDirectories` in `settings.json`, in the order of the persona; no key when the list is empty ([ADR 0016](90-decisions/0016-extra-folders-in-settings.md)) |
+| `budget_usd` | `--max-budget-usd` |
+| `guard.git`, and each member | `claude/hooks/guard.py`, its `PreToolUse` hook in `settings.json` and the deny rules of [the guard and the member boundary](#the-guard-and-the-member-boundary) |
+| isolation | `--setting-sources project,local`, `--settings claude/settings.json` with `autoMemoryEnabled: false`, the built-in plugins of Claude Code, but the two guards of organizations, set in `enabledPlugins`, and one option of one of them in `pluginConfigs` |
+| instance name | `--name <team>-<member>-<run>`, the session name of the member ([Messages between members](35-member-messages.md#5-names)) |
+| team `messages` ([Messages between members](35-member-messages.md#7-generated-output)) | for each member with recipients: `claude/hooks/send-message.py`, `crossSessionInbound: "accept"` and a `SendMessage` hook in `settings.json`, and a deny list without `SendMessage` and with `ListAgents` and the `Edit` rules of the session folder and the settings files; for each member without recipients: `SendMessage` and `ListAgents` in the deny list. The rules are in the linked section |
+
+**Behaviors always set explicitly** (never inherited) *(builder-check call)*:
+model and effort, permission mode, allowed and denied tools, MCP servers
+(`--strict-mcp-config`), setting sources, plugin folders, system prompt,
+built-in plugins (but not the two guards that an organization controls),
+auto memory, and `DISABLE_AUTOUPDATER=1` and
+`CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in the launch environment. An extra
+folder of `add_dirs` gives file access only: Claude Code 2.1.346 loads
+no `CLAUDE.md`, settings, skills, commands or agents from a folder in
+`additionalDirectories`, and asks no trust prompt for it
+([ADR 0016](90-decisions/0016-extra-folders-in-settings.md)). The launch environment also sets
+`GIT_CONFIG_COUNT=1`, `GIT_CONFIG_KEY_0=safe.bareRepository` and
+`GIT_CONFIG_VALUE_0=explicit`: git then does not use a bare repository
+that it finds in a folder, so a `core.fsmonitor` in a planted repository
+does not run (git 2.38 or later; older git ignores the key). It sets
+`GIT_CONFIG_PARAMETERS` (the variable of `git -c`) to empty, because a
+value there wins over `GIT_CONFIG_COUNT`. A `GIT_CONFIG_COUNT` of the
+user is replaced, not extended: its entries do not reach the members.
+The persona `env` cannot change these six variables, and a capability `env` that sets
+one of them fails the build. The build does not
+try to detect settings managed by your organization, because it cannot
+override them. The integration test checks the effective permission mode,
+the MCP servers, the loaded plugins, the auto memory and the skills, and
+fails if one is wrong. It expects the loaded plugins to be exactly the
+plugins of the persona and of the core tools and the three built-in plugins
+that the settings turn on, by name and path, and the MCP servers to be exactly
+the servers of its capabilities, each from
+`--mcp-config` (source `dynamic`) and connected. Claude Code reports the
+permission mode `manual` as `default`.
+
+The core copies of plain-english and tokeneconomizer, and the core
+`codegraph` server, have the names of the user's own copies. A leak of a
+user copy is hidden by name, so the test needs a canary: another installed
+plugin or a skill of the user, which no core copy hides. The test fails
+when the user has no canary.
+
+`settings.json` names each built-in plugin that Claude Code 2.1.351 is known
+to have, but two. The file is passed with `--settings`, so that a project file
+cannot choose for them:
+
+- On: `cc-plugin-privacy`, `cc-plugin-flag-gate` and `cc-plugin-agents-md`.
+  The text of the Claude Code file says that the first refuses a call that
+  sends the email address of the user as the identity of a client, that the
+  second limits feature flags to built-in and official plugins, and that the
+  third loads an `AGENTS.md` as project instructions. No run shows what the
+  first two refuse or limit.
+- Off: each other one. `cc-plugin-flag`, which by that text keeps a flag the
+  same all session, is off because it guards nothing.
+
+With Claude Code 2.1.353, the generated value won over a project file for
+`cc-plugin-agents-md` and `cc-plugin-verbs` (check L4). Without
+`enabledPlugins` in the `--settings` file, a project file turned
+`cc-plugin-agents-md` off, but not `cc-plugin-privacy` or
+`cc-plugin-flag-gate` (2.1.353, check L4). Why is not shown, so no run shows
+that the generated value is what keeps those two on.
+
+The two plugins that the file does not name are `cc-plugin-sec-default` and
+`cc-plugin-hipaa-default`, the guards that an organization controls. It also
+sets the option `instructionFiles` of `cc-plugin-agents-md` to
+`claude-md-or-agents-md`, its default, in `pluginConfigs`, so that the user
+settings of a person do not change it for a member. The option governs the
+`CLAUDE.md` of a project too, which is a reason for the pinned value: with
+`managed-only` in the `--settings` file, runs of 2.1.353 got no `AGENTS.md`
+of their project (check L7b) and no `CLAUDE.md` of it (check L7f). With
+2.1.353, the pinned value won over `managed-only` in the user settings for an
+`AGENTS.md` (check L7d). That it also wins for a `CLAUDE.md` is an inference
+from checks L7d and L7f of 2.1.353.
+
+With Claude Code 2.1.353 and the settings of a member, the checks show this
+about an `AGENTS.md`:
+
+- The `AGENTS.md` of the project and that of a parent folder of it load
+  (check L2).
+- A `CLAUDE.md` in a parent folder stops the load of both (check L2).
+- The `AGENTS.md` of the configuration folder that `CLAUDE_CONFIG_DIR` names
+  does not load, and that of `~/.claude` does not load either (check L3).
+- The `AGENTS.md` of an added folder, such as the work root, does not load,
+  also after a `cd` into it and a read there (check L5).
+- A folder that is not a git repository gives its `AGENTS.md` (check L6).
+
+Check L8 is open: no run shows which built-in plugins a member in a team loads
+with these settings. The checks are in
+[plan, section 13.6](80-development/plans/2026-12-19-tdd-skill-plan.md#136-live-checks-of-the-user),
+and [ADR 0041](90-decisions/0041-built-in-plugins-that-stay-on.md) records
+their results and why the settings are so.
+
+The integration test, `TestClaudeIsolation`, checks only `claude -p`. An
+interactive session loads more built-in plugins than `claude -p` shows, so a
+manual check on each Claude Code update looks for later plugins, in the
+`/plugin` view of a member and in the Claude Code file
+([backlog](80-development/40-backlog.md)).
+[ADR 0038](90-decisions/0038-built-in-plugins.md) records the probes.
+
+Settled point, verified with Claude Code 2.1.341: `CLAUDE.md` files still
+load when the `user` source is excluded, and the user accepts this (section
+3). User plugins and user skills stay out. The built-in plugins and auto
+memory load unless the settings above turn them off. `--bare` is not a
+fallback: it reads no OAuth login, only `ANTHROPIC_API_KEY` or an
+`apiKeyHelper`. A separate Claude config folder also drops the login. The
+decision is [ADR 0001](90-decisions/0001-claude-isolation-for-team-members.md),
+amended by [ADR 0002](90-decisions/0002-core-tools.md) for the MCP servers of
+capabilities and by [ADR 0038](90-decisions/0038-built-in-plugins.md) and
+[ADR 0041](90-decisions/0041-built-in-plugins-that-stay-on.md) for the
+built-in plugins.
+
+#### The guard and the member boundary
+
+Each member of each team gets a `PreToolUse` hook, the guard, and a list of
+denied tools ([ADR 0044](90-decisions/0044-guard-hook-and-member-boundary.md)).
+The guard refuses the slips that the runs of the team showed: a git command
+in a wrong folder, a destructive command on a built path, a file written with
+a heredoc or `sed -i`, and an edit of a file that holds a limit. It also
+refuses the git commands that change shared history or the shared stash. It
+catches honest slips. It is a guard and not a security boundary (K10): a
+member that wants to get around it can. The review of the `auto` mode is the
+backstop, because the guard never prints `allow`, so that review still reads
+each call that the guard passes.
+
+**Scope of the shells and wrappers.** The guard reads commands for shells and
+wrappers inside a closed list, and the owner decided it on 2026-12-20:
+
+- The shells `bash`, `sh`, `dash`, `zsh` and `ksh`, and `source` and `.`.
+- The named wrappers of the guard, 13 today, the list `WRAPPERS` of the guard
+  script: `builtin`, `command`, `doas`, `env`, `exec`, `nice`, `nohup`,
+  `setsid`, `stdbuf`, `sudo`, `time`, `timeout` and `xargs`.
+- These ways to pass command text: plain words, a `-c` string, a script file
+  path, a path of the standard input (`/dev/stdin`, `/proc/self/fd/0`, a pipe
+  into the shell), a process substitution `<(...)`, and `env -S` or
+  `--split-string` in any word order.
+
+The generated test `TestGuardShellForms`, each entry of the list times each
+way that applies to it, is the contract. A form on the list that passes is a P1
+defect. A passing form outside the list is not a finding, at most a note "out
+of scope" (the list in **What the guard does not see**). The list grows only on
+evidence: a real slip in the refusal log or in the archive, taken up at an
+improve step, not a new idea of a review. The guard also reads the keywords
+`time` and `coproc`, and `-exec`, `-execdir`, `-ok` and `-okdir` of `find`
+(below). They are not on the list, so a form of them that passes is not a
+defect.
+
+The build writes the guard as `claude/hooks/guard.py` of the member, and a
+`hooks.PreToolUse` entry in `settings.json` with the matcher
+`Bash|Monitor|Edit|Write|NotebookEdit`. `Bash` and `Monitor` run a shell
+command. A `Monitor` call with a `ws` source has no command, so the guard
+passes it. The three file tools are there for the protected files only. The
+hook gets the calls of these tools, with the command as the model wrote it
+and the file path as an absolute path
+([facts K15](10-research/20-orchestrator-facts.md#3-claude-code)). A
+subagent of the member gets the hook too
+([member messages](35-member-messages.md#4-facts-from-claude-code)).
+
+The guard denies a call, or prints nothing. It never returns `allow`, because
+a hook that returns `allow` lets the call skip the review of the `auto` mode.
+The reason of a refusal starts with the name of its rule, for example
+`heredoc: ...`, and says what to do instead.
+
+| Rule | It refuses |
+|---|---|
+| `parse` | a hook input that is not JSON, or has no command or path, and a command that the guard cannot read, for example one with an open quote or substitution |
+| `heredoc` | `<<` and `<<-` outside quotes, also inside `$(...)`. A commit message goes into a file that `Write` makes, then `git commit -F <file>` |
+| `shell` | `sh`, `bash`, `zsh`, `dash` or `ksh` with `-c`, with no script file (it reads its standard input), or with a script file that is its input (below); `source` or `.` with such a script file; `env -S`, also after an assignment; `eval`; a program name that a variable, a substitution or a glob builds |
+| `cd` | `cd`, `pushd` or `popd` outside a subshell and a substitution, unless it is the only command of the call; a git command in a subshell or a substitution that holds a `cd`; a git command in a subshell or a substitution that follows a `cd` of the call; a git command while the record of a `cd` does not agree with the folder of the shell (below) |
+| `git-form` | for a member with a git class: a git command that is not the plain form (below) |
+| `git-folder` | for a member with a git class: git in a folder that the member may not use (below) |
+| `git-stash`, `git-push`, `git-force` | for a member with a git class: a git command on the shared history or the shared stash (below) |
+| `destructive` | a command of operating rule 1 on a built path (below) |
+| `sed` | `sed` with `-i` or `--in-place` |
+| `no-input` | `cat` with no file, no `<` and no pipe into it: it waits for input that never comes |
+| `protected` | an edit of a protected file (below) by a file tool, a redirection, `tee`, or the destination of `cp`, `mv`, `ln`, `install` or `truncate` |
+| `task-read` | for each member: `cat`, or `sed -n` with a script that only prints lines, on a file of the work folder (below) |
+
+**Task files.** The review of the `auto` mode can refuse a Bash call that
+shows a task file, and give no reason. The member then does not know what to
+change. Two forms were seen refused, so the rule `task-read` refuses only
+these: `cat <file>` and a printing `sed` (`-n`, and a script made only of
+print commands such as `1,40p`, `/a/,/b/p` or `5p;9p`, in `-e` or as the first
+word). The reason is `task-read: Read task files with the Read tool, one file
+per call.` A file is a task file when it is a file of the work folder, also in
+the archive of earlier tasks, except a file below `<task>/worktrees/` or
+`<task>/probes-<member>/` (a probe folder of any member). A file operand, a
+file after `<` and a glob that names a task file count. The guard follows a
+link to the file. The rule holds for each member, also one with no git class,
+and for `Bash` and `Monitor`.
+
+The rule refuses no command in a pipe, at no place in it (`cat <file> | head`,
+`git log | sed -n 1,5p`), and no `cat` or `sed` whose output goes into a file or
+into a substitution. `head`, `tail`, `less`, `more`, `awk`, `grep`, `wc`, `jq`
+and a script that reads a file pass, also on a task file: members process the
+task files and the archive with them, and the Read tool cannot do that. The
+rule can grow when the refusals of the `auto` mode are counted (the refusal log
+below counts the refusals of the rule). A path that the guard cannot know
+(`cat "$F"`), a `sed` that changes text, a `sed` with no `-n` and a script that
+the guard cannot read as print only pass.
+
+**Git class.** The persona key `guard.git` gives a member its class,
+`worktree` or `coordinator`. Another value is an error of the build. The core
+personas `developer`, `reviewer` and `adversarial-reviewer` set `worktree`,
+and `lead` sets `coordinator`. A persona without the key, such as `claude`,
+has no class: it works in the project, and the guard applies no git rule to
+it. A project persona sets the key for its own role, such as a process
+steward that works in a worktree. The other rules hold for each member.
+
+The plain form of a git command is `git [--no-pager] <subcommand> ...`, where
+`git` (or a path to it) is the first word of its command, with no variable
+before it, no wrapper (one of the list in **How the guard reads a command**)
+and no other option before the subcommand. So `-C`, `-c`, `--git-dir` and
+`--work-tree` are refused. `git --version` and `git --help` are plain, and the
+guard judges them as a subcommand. One exception: a `coordinator` can use
+`git -C '<folder>'` with a literal absolute path that is not in the home
+repository, for another repository.
+
+**Shared history and the shared stash.** For a member with a git class, in
+each folder, also in a scratch repository, the guard refuses:
+
+| Rule | Command |
+|---|---|
+| `git-stash` | `git stash`, with each subcommand |
+| `git-push` | `git push` by a `worktree` member |
+| `git-force` | a `git push` of a `coordinator` with `-f`, `--force`, `--force-with-lease`, `--mirror` or a refspec that starts with `+`; `git branch -D`, or `git branch` with both `-d` and `--force` or `-f` |
+
+The guard reads the options as git does: in one word, such as `-fu`, and in a
+short form of a long option, such as `--forc`. A member with no git class
+keeps all of these commands.
+
+**Folders.** The guard reads the folder of the shell from `cwd` of the hook
+input, which is the folder before the call
+([facts K12](10-research/20-orchestrator-facts.md#3-claude-code)). The guard
+resolves symlinks in each folder that it compares. A folder of the shell that
+is renamed reaches the hook with its new path
+([facts K17](10-research/20-orchestrator-facts.md#3-claude-code)). The guard
+checks the folders in this order:
+
+| The folder of the shell is | `worktree` | `coordinator` |
+|---|---|---|
+| a worktree of the work root, `<task>/worktrees/<repo>` or below | git runs | git runs |
+| the probe folder `<task>/probes-<member>` of the member | git runs | git runs |
+| another folder of the work root | refused | refused |
+| the main checkout or below | refused | git runs |
+| a temporary folder: `/tmp`, `/private/tmp` or the folder of `TMPDIR` | git runs | git runs |
+| another folder, a folder that does not exist, or no folder | refused | refused |
+
+`git rev-parse --show-toplevel`, with no other argument, runs in each folder:
+it is the check after a `cd`
+([git workflow](30-team-workflow.md)). The `-C` form of a `coordinator` names
+its folder, so the folder of the shell does not count for it.
+
+**The record of a `cd`.** A `cd` in a parallel batch does not move the other
+calls of that batch. They run in the folder that their hook gets, and the
+`cd` takes effect after the batch
+([facts K13](10-research/20-orchestrator-facts.md#3-claude-code)). The hook
+cannot see that two calls are in one batch. So, for a member with a git class,
+the guard records the target of each `Bash` call that is a `cd` alone and that
+it passes. While a record holds a target that is not the folder of the shell,
+the guard refuses git (rule `cd`). The record ends when the shell is in the
+target one time. A later rename of that folder gives no false refusal.
+
+The reason of the refusal says how to go on: `cd '<folder of the shell>'`
+alone, to work there, or the `cd` that the member wants, with a literal
+folder, alone. The same holds when a `cd` failed, when Claude Code moved the
+shell back to the start folder after a `cd` outside its working folders, and
+when the guard cannot know the target, as with `cd "$DIR"`, `cd -`, `pushd`
+and `popd`. With two `cd` calls in one batch, the record holds the last one.
+
+- `git rev-parse --show-toplevel` and the `-C` form of a `coordinator` do not
+  read the record.
+- A `cd` of `Monitor`, a background call and a `cd ... &` write no record.
+- A subagent has its own shell, so it neither reads nor writes the record. A
+  record of an earlier run of the member does not count.
+- The record is the file `.agent-team/state/<team>/cd-<member>.json`, mode
+  0600. The guard replaces it with a rename, so a hook that runs at the same
+  time reads a whole record. When the record cannot be read or written, the
+  guard does not use it, and the call passes.
+
+The record covers git only. Another command, such as `make test`, in a batch
+with a `cd` still runs in the old folder, and the guard passes it. The prompt
+rule stays the guard for this case (lesson `I-15`).
+
+**How the guard reads a command.** It splits the command as bash does: words
+with `'...'`, `"..."`, `$'...'` and a backslash; a line continuation; a comment
+from a `#` at the start of a word; the operators `;`, `&`, `&&`, `||`, `|`,
+`|&` and a newline; subshells `( )` and groups `{ }`; redirections; the
+substitutions `$( )`, backquotes, `<( )` and `>( )`; arithmetic `$(( ))` and
+`(( ))`; and `[[ ]]` and `case` patterns as words. In each command it skips
+assignments and shell keywords and finds the program. It reads each
+substitution as a command too, also inside double quotes.
+
+The guard reads the program of a command behind these programs only:
+
+- the wrappers `builtin`, `command`, `doas`, `env`, `exec`, `nice`, `nohup`,
+  `setsid`, `stdbuf`, `sudo`, `time`, `timeout` and `xargs`, with the options
+  that each takes a value for, as the tables of the guard list them;
+- the keywords `time` and `coproc`;
+- `-exec`, `-execdir`, `-ok` and `-okdir` of `find`.
+
+**An option that no table lists.** The tables cannot list each option of each
+implementation of each program, and one that is missing hides the program that
+follows it (`env -a x -S 'ls'`, `xargs --process-slot-var V rm -rf "$D"`,
+`source -p /x /dev/stdin`). So the guard reads each option of a wrapper, of a
+shell, of `source` and of `.` that its table does not list in both ways: the
+option takes the next word as its value, and it takes none. It judges the
+words after it in each reading, and refuses the call when either reading
+refuses, with the rule of that reading. When two readings refuse with two
+rules, it reports the reading that takes fewer words. A listed option keeps
+its one reading, and an option written with `=` takes no next word. In a
+cluster of short options, an unlisted letter takes the rest of the cluster, or
+the next word when it is the last letter, or takes none; the listed letters
+end the cluster. An unlisted option does not take the last word, because that
+leaves no command or script file to judge, and the reading that takes none
+judges it: `bash -e script.sh` passes, and `bash -Q` is refused. The cost is a refusal when the word that an
+unlisted option might take is a command that the guard refuses: `env -i echo
+rm -rf "$D"` is refused, because in one reading `-i` takes `echo` and `rm`
+runs. The guard reads at most 8 options that no table lists in one reading
+(`MAX_UNKNOWN`), each in two readings, and refuses a command with more with
+the rule `parse`. The count goes through a chain of wrappers, and a word of the
+program counts as an option in the reading where the option before it takes the
+program: `env -1 -2 -3 -4 -5 -6 -7 -8 ls` passes, and `env -1 -2 -3 -4 -5 -6
+-7 -8 ls -l` is refused with `parse`, because in the reading where `-8` takes
+`ls`, `-l` is a ninth option. `env -1 -2 -3 -4 -- nice -1 -2 -3 -4 -5 ls` is
+refused too (9 options of 2 wrappers), and `env --zz=1 echo rm -rf "$D"`
+passes, because an option written with `=` takes no next word. Readings that
+reach the same word merge. The options of
+`sudo` after its assignments are the one place that stays open (see "What the
+guard does not see").
+
+The guard reads the options of `git` before its subcommand (`git_parts`) and
+the options of the programs that it judges by their words (`option_readings`,
+built on `read_options`) the same way, also in 2 readings of each option, with
+the same limit of 8 options in a reading (a cluster of short options counts by
+its ways, see below). These programs are `chmod`, `chown`,
+`chgrp`, `rsync`, `shred`, `git clean`, `git push`, `git branch`, `sed`, and
+the file writers `cp`, `mv`, `ln`, `install` and `truncate`. A word that an
+option takes in one reading is not an operand there, so a reading can show a
+path, a subcommand or an option that the other hides: `git --attr-source HEAD
+clean -fdx` is refused for a member with no git class (in one reading the
+subcommand is `clean`), `chmod -R --zz 755 /srv/x` is refused (no path is left
+in one reading), `sed --zz -e -i f` is refused (in one reading `-i` is an
+option, not the script of `-e`), and `git push --x -o -f` is refused for the
+lead. Where a second reading would refuse a plain command, the options that
+take no value stay in one reading, as the program documents them (`-v` and
+`--verbose` of `chmod`, `chown` and `chgrp`, `-q` of `git clean`, `-v` and `-u`
+of `shred`), so `chmod -R --verbose 755 /srv/x` passes. A member with a git class is refused for each option of `git` except
+`--no-pager`, so the second reading changes no decision for it. `rm`, `tee`
+and `cat` read the options one way (`options_of`): a reading that takes a word
+sees fewer options and fewer operands, so it can only refuse less (`rm`,
+`tee`), and `cat` has no option that takes a value.
+
+`read_options` reads a cluster of short options as the wrappers do
+(`cluster_reads`): an unlisted letter takes the rest of the cluster, or the next
+word when it is the last letter, or takes none, and a listed letter ends the
+cluster. So a cluster and its split spelling get one decision: `cp -Zt /tmp/a
+'<session>/f'` is refused as `cp -Z -t /tmp/a '<session>/f'` is (in one reading
+`-Z` takes the `t`, so `-t` takes no word and the last word is the
+destination), and `shred -Zn 3 /srv/x` is refused as `shred -Z -n 3 /srv/x` is
+(in one reading `3` is a path). A letter that the guard knows takes no value
+(`-v` of `shred`) is no place for a reading. A cluster is one option in the
+count of 8, with one way for each of its unlisted letters, so the limit is on
+the readings of a command: more than 2 to the power of 8 (256) readings are
+refused with `parse`. That is 9 options that have 2 ways, or fewer that have
+more: `cp -aRvufpLP -aRvufpLP a b` passes (100 readings), and the same with
+three such clusters (1000) is refused. `git` reads no cluster of options before
+its subcommand (`git -pP --version` prints `unknown option: -pP`, git 2.53.0),
+so `git_parts` reads each of them as one option. `TestGuardClusters` holds each
+reader to this: from the tables of the guard script, it makes for each wrapper,
+shell, file writer and other program (`READERS`), and for each short option
+that its table lists as taking a value, a cluster of that option after the
+letter `Z` and the same options split in words, and one cluster with two
+letters that no table lists, and requires the same decision for both, and the
+decision that the design gives. `source` and the dot list no option, so they
+have the cluster of two unlisted letters only.
+
+Of the shells `sh`, `bash`, `zsh`, `dash` and `ksh`, it refuses `-c`, also in a
+cluster of options such as `-ec`, and a shell that reads its input: one with
+`-s`, one with no script file, and one whose script file is the input. The
+script file is the input when it is `/dev/stdin`, `/dev/fd/<n>`,
+`/proc/<pid>/fd/<n>`, `/proc/self/fd/<n>` or `/proc/thread-self/fd/<n>` (the
+guard reads the path as bash does, with `.` and `..` resolved), or a process
+substitution `<(...)`. It refuses `source` and the dot with such a script file
+by the same check, and it also refuses `eval`, and `env` with `-S` as a letter
+of a cluster of short options (`-S`, `-vS`, `-iS`, `-ivS`) or with the long
+option `--split-string` or a short form of it, with `=` or as two words. The
+guard reads the options of `env` again after each assignment, because the
+`env` of uutils reads them there: `env X=1 -S 'ls'` and `env -i X=1 Y=2 -vS 'ls'`
+are refused, and `env X=1 -u Y ls` passes. It reads the options of `timeout`
+after its duration too, because the `timeout` of uutils reads `-k` there (GNU
+`timeout` 9.7 stops at the duration and fails to run `-k`, checked with
+`echo`): `timeout 5 -k 1 rm -rf "$D"` is refused as destructive, and
+`timeout 5 go test ./...` passes. A command
+that it cannot read this way is refused. A test compares the split with what
+bash prints. Another test reads the list of shells and the list of wrappers
+from the guard script. It gives each shell, alone and behind each wrapper, each
+way to pass a command text (`-c` alone and in a cluster, a pipe, `<<<`, a
+heredoc, a script file, `<( )`) and each path of the standard input
+(`/dev/stdin`, `/dev/fd/<n>`, `/proc/self/fd/<n>`, `/proc/thread-self/fd/<n>`,
+`/proc/<pid>/fd/<n>` and `/proc/<pid>/task/<tid>/fd/<n>`). It gives `env`,
+alone and behind each wrapper, each form of `-S` with no assignment and with
+one or two assignments before it, with the options that take a value (`-C`,
+`--chdir`, `-u`, `--unset`) and `-0` before, between and after the
+assignments. `env -- X=1 -S 'ls'` is refused, because the guard reads the
+options again after an assignment; `env X=1 -- -S 'ls'` passes, because
+nothing after `--` is an option, and `env` rejects both. It gives plain words
+(a destructive command, a git command that is not the plain form, and two
+commands that pass) behind each wrapper, and behind each ordered pair of
+wrappers. It gives `timeout` its options before and after its duration. It
+gives `source` and the dot, alone and behind each wrapper that lets a shell run
+a builtin, the forms of the standard input as a file and of `<( )`.
+It also gives each wrapper, each shell, `source` and the dot an option that no
+table lists, short and long, with a value word and without one, before plain
+words, `-c`, each stdin path, `<( )` and a script file (`time` goes behind
+`command` there, because at the start of a command it is a keyword that reads
+only `-p`). For each option that a
+table lists as taking a value, it gives one form that is refused with either
+reading and one that passes only when the table lists the option, so a table
+that lacks the option fails. A golden file keeps the text of each form, so a
+change of one form shows in the diff. So a shell or a wrapper that a change
+adds gets these cases. The test judges all its forms in one `python3` process:
+a driver in the test loads the guard script as a module and calls its `main`
+once for each form, with the standard input and output of that form. It starts
+each form with the state of a new process: it drops the record of a lone `cd`,
+sets the time limit again and uses a new output. The constants of the script
+and the environment are the same for all forms, as for two processes of one
+fixture. An error of one form (an exception, `SystemExit`, a time out, an
+output that is not one decision) fails that form. The driver is part of the
+test: the hook runs one call in one process, and nothing in its settings or in
+its input can start the driver. A second test judges a fixed sample of the
+forms and of the record of a lone `cd` both ways, with the driver and with one
+process for each form, and compares the decisions. The forms outside the list of
+**Scope of the shells and wrappers** are out of scope (see **What the guard
+does not see**).
+
+**Destructive commands on a built path.** A path is literal when each of its
+characters is plain or quoted text: no `$`, no backquote, no unquoted `*`,
+`?`, `[` or brace expansion, and no unquoted leading `~`. It must also be
+absolute. Each other path is built. A literal path is broad when it is `/`,
+the home folder, a temporary folder, the project root, the work root, the root
+of a worktree of the work root (`<work root>/<task>/worktrees/<repo>`, for each
+task and each member, as the guard finds it at the call), or a folder above one
+of them. A folder below such a root is not broad, so
+`git clean -fdx '<worktree>/build'` runs and `git clean -fdx '<worktree>'` does
+not.
+
+| Command | It is refused |
+|---|---|
+| `rm` with `-r`, `-R` or `--recursive` | always |
+| `find` with `-delete`, or `-exec`, `-execdir`, `-ok` or `-okdir` with a command of this table or `rm` | unless each start folder is given, literal and not broad, and with no `-L`, `-H` or `-follow` |
+| `chmod`, `chown` or `chgrp` with `-R` | unless each target is literal and not broad |
+| `git clean` with `-f` and without `-n` | unless it names paths, each literal and not broad |
+| `rsync` with `--del` or a long option that starts with `--delete` (not `--delay-updates`) | unless the destination is literal and not broad |
+| `dd` with `of=` | unless the value of `of=` is literal and not broad |
+| `shred` | unless each file is literal and not broad |
+| `docker system prune` | always |
+| one of these behind `xargs` | always: the arguments are built when it runs |
+
+`find '<literal folder>' -mindepth 1 -depth -delete` of the cleanup and
+`rm -f '<file>'` run. `rm -f` with no `-r` is not checked, also on a built
+path.
+
+**Protected files.** The guard refuses a `Write`, `Edit` or `NotebookEdit`,
+a redirection or `tee`, and the destination of `cp`, `mv`, `ln`, `install` or
+`truncate` (below), on:
+
+- the session folder of the team;
+- `.claude/settings.json` and `.claude/settings.local.json` of the project
+  root and of each worktree of the work root;
+- the refusal logs and the records of a `cd`;
+- the folder that `CLAUDE_CONFIG_DIR` names, and each file below it.
+
+The session folder of another team of the project is not protected. The guard
+reads `CLAUDE_CONFIG_DIR` from its own environment at each call, so the build
+output does not depend on the environment of the user (section 2). An empty or
+unset value adds nothing: the deny rules of the core persona `claude` name the
+default folder `~/.claude`. A relative value is resolved against the start
+folder of the member. The guard compares resolved paths as text, so a link
+does not get around it, and a glob character has no effect. A persona `env`
+that sets the variable changes what the member gets, and so what the guard
+protects.
+
+The guard checks the path of a redirection or `tee` only when it knows the
+path. A path that a variable, a substitution or a brace expansion builds is not
+checked, for each protected file above: with `CLAUDE_CONFIG_DIR` set,
+`echo x > "$CLAUDE_CONFIG_DIR/settings.json"` passes. The file tools check each
+path, because their input has the path as text.
+
+For `cp`, `mv`, `ln`, `install` and `truncate` the guard reads the options that
+take a value (`-t` and `--target-directory`, or a short form of it, `-S`, `-s`
+and `-r`, for example) and checks the same paths as for a redirection:
+
+- the last operand, or the value of `-t` or `--target-directory`, when it is a
+  protected file or below a protected folder;
+- when that destination is a folder (the value of `-t`, a path that ends in
+  `/`, or a folder that exists), each file that a source would make in it, by
+  the name of the source: `cp refusals-x.log '<state>/'` is refused;
+- each file operand of `truncate`, except the value of `-r`, which it only
+  reads.
+
+A source is only read, so `cp '<state>/refusals-x.log' /tmp/y` passes. This
+holds for a hard link too: `ln <file> <name>` without `-s`, `cp -l` and
+`cp --link` of a protected file pass, and a later write through the new name
+changes the protected file. A destination that a variable builds is not checked, and neither is a source that
+a variable builds when the destination is a folder, because its name is not
+known. A folder that holds a protected file deeper down is not protected
+(`cp -r <folder> <project root>/`).
+
+**Fail closed.** The command of each generated hook is:
+
+```text
+command -p python3 -I '<script>' || { <one line into the log>; echo '<member>: the <hook> could not run' >&2; exit 2; }
+```
+
+Claude Code blocks a call when a hook exits 2. So a missing script, a crash,
+and a missing `python3` block the call. `command -p` looks `python3` up in the
+default `PATH` of the system, so another `python3` that is first on the `PATH`
+of the member does not run. On macOS, `/usr/bin/python3` needs the Command Line
+Tools (from memory). A hook that runs past its timeout does not block the call
+([facts K14](10-research/20-orchestrator-facts.md#3-claude-code)), so each
+script ends itself after 10 seconds, which the command turns into exit status
+2, and the settings give each hook a timeout of 30 seconds. The command uses
+no `timeout` program, which macOS does not have without GNU coreutils (from
+memory). The scripts use only the standard library and are written for Python
+3.9. The `SendMessage` hook has the same command form and the same log.
+
+**Refusal log.** Each refusal of the guard and of the `SendMessage` hook adds
+one line of JSON to `.agent-team/state/<team>/refusals-<member>.log`, one
+file for each member. The fields are `time` (UTC), `member` (the session name,
+which names the run), `tool`, `rule`, `reason` and `input`: the first 100
+characters of the command, of the file path or of the recipient, with the
+value of each `NAME=value` assignment masked. A reason that names the target
+of a `cd` masks it the same way. A script writes the line with one append and
+creates the file with mode 0600. When it cannot write the log, it still
+refuses the call and says so in the reason. The rule `recipient` is a refusal
+of the `SendMessage` hook. The rule `run` is a hook that did not run: the
+command of the hook writes that line, with an empty `tool` and `input`.
+`.gitignore` of the project leaves out `state/`. The lead reads the logs for
+the run report and the process steward for an improve step. A run counts the
+lines of its members by rule, for example
+`grep -c '"rule": "git-folder"' .agent-team/state/<team>/refusals-*.log`. A
+deny rule of Claude Code refuses a call before the hook, so such a refusal is
+not in the log.
+
+**Denied tools.** The build adds these tools to the deny list of each member,
+as it adds `ListAgents`: `mcp__claude-in-chrome`, `SavePlugin`, `Artifact`,
+`ArtifactCheck`, `ArtifactComments`, `ArtifactData`, `PushNotification`,
+`RemoteTrigger`, `CronCreate`, `CronDelete`, `CronList`, `DesignSync`,
+`SendToProject` and `SendToProjectContext`. Each of them acts outside the team
+or outlives the run. No persona can remove them. `WebSearch` and `WebFetch`
+stay. The build passes no `--no-chrome`: a probe at the next start of a team
+shows whether the deny rule leaves the instructions or the skill of the
+`claude-in-chrome` server in the prompt ([backlog](80-development/40-backlog.md)).
+
+**What the guard does not see.**
+
+These forms are out of scope for the shells and wrappers of the guard, and the
+guard never chases them. A form of them that passes is not a defect:
+
+- A wrapper that is not on the list, such as `ionice`, `flock`, `chrt`,
+  `taskset`, `trap` and `watch`.
+- Another interpreter, such as `python -c`, `perl -e` and `node -e`.
+- `eval`, and a command or a path that a variable or an expansion builds. The
+  guard refuses `eval`, a program name that a variable builds, and a
+  destructive command on a built path today. Each refusal stays; a form of the
+  item that passes is not a defect.
+- An alias, and a function.
+- A script that the member wrote and then runs.
+- A change of the environment, such as `export GIT_DIR`.
+- A hard link or a copy of a protected file (`B-184`).
+
+The review of the `auto` mode is the backstop for each of them. A form is
+added to the scope only on evidence (see **Scope of the shells and
+wrappers**). The items below give the detail of these forms and the other
+limits of the guard:
+
+- A script that the member runs, also one that it wrote in this task:
+  `sh <file>`, `source <file>` and `./<file>`. A member writes a script and
+  runs it as a documented step, so these stay open.
+- A program that an interpreter runs, such as `python3 -c`, `perl -e` or
+  `awk`, a target of `make` and a script of `npm`, and what a program runs by
+  itself, such as a git hook or `core.fsmonitor`.
+- For the rule `task-read`: a path from a variable, a substitution or a brace
+  expansion (a glob is expanded, which is a ruling of the guard), `$(<file)`,
+  and a `cat` that `find -exec` runs. Another command that shows a task file,
+  such as `head`, `tail`, `awk` or `grep`, passes by decision (see **Task
+  files**).
+- A script file of a shell that a variable builds (`bash "$f"`), and a link to
+  the standard input as a script file. The guard reads the path as written,
+  with no link followed.
+- A program outside the lists of **How the guard reads a command** that runs
+  its arguments, such as `ionice`, `chrt`, `taskset`, `flock`, `parallel` and
+  `busybox`. The guard takes it as the program of the command, so the rules
+  for git, `rm` and the shells do not read what follows:
+  `ionice git -C '<folder>' status` and `flock <file> rm -rf "$D"` pass.
+- An option of `sudo` after its assignments. The guard reads the options of
+  `sudo` before its assignments only, so `sudo X=1 -u root rm -rf "$D"` passes.
+  Whether `sudo` reads an option there is not probed (backlog). The options
+  of `nice`, `stdbuf` and `xargs` stop at the program (checked with `echo`).
+- A string that a program runs as a command, with `trap`, `watch`, `flock -c`,
+  `busybox sh -c` or a shell outside the list, such as `fish -c`.
+- An exported `GIT_DIR` or `GIT_WORK_TREE`. After
+  `export GIT_DIR='<folder>/.git'; git status` the call passes, and
+  `GIT_DIR='<folder>/.git' git status` is refused as a variable before git.
+- A redirection, `tee`, or destination of `cp`, `mv`, `ln`, `install` or
+  `truncate` whose path a variable builds, for each protected file
+  (**Protected files**).
+- A program other than these that writes a protected file itself, such as
+  `dd of=`, `rsync`, `tar`, `patch` or an interpreter. The guard checks the
+  destination of `mv`, not its sources, and not `rm -f`, so `mv` or `rm -f` of
+  a protected file passes.
+- A hard link to a protected file: `ln <file> <name>` without `-s`, `cp -l` and
+  `cp --link` pass, because the guard reads a source as only read. A write
+  through the new name changes the protected file, and `real()` cannot find
+  the file from the new name.
+- An alias of git, and an alias or a function that the shell of the member gets
+  from the profile of the user.
+- An option or a setting of git that does the work of a refused command, such
+  as `--autostash`, `rebase.autoStash` or a `push` refspec in the config of
+  the repository.
+- A `cd` that bash finds through `CDPATH`.
+- An MCP tool, and `PowerShell`.
+- A rewrite of the command by another `PreToolUse` hook: the guard gets the
+  call as the model wrote it, and the rewritten command runs
+  ([facts K16](10-research/20-orchestrator-facts.md#3-claude-code)).
+  No plugin of the core capabilities has such a hook today. A settings file of
+  the project can add one.
+- `disableAllHooks` set before the launch, and managed settings, which can
+  turn off each hook ([facts K9](10-research/20-orchestrator-facts.md#3-claude-code)).
+- A persona `env` that sets `TMPDIR` or `HOME` changes the folders that the
+  guard trusts and protects
+  ([backlog](80-development/40-backlog.md)).
+- On a file system that ignores case, a path with another case can name a
+  protected file or folder ([backlog](80-development/40-backlog.md)).
+- What a probe command that runs `claude` for a member does, when one exists
+  ([backlog](80-development/40-backlog.md)).
+
+A call of the guard took a median of 60 ms for a short command and 65 ms for a
+command of 1400 characters (100 runs each, Linux, Python 3.14, in the form of
+the settings command). Python starts and compiles the script at each call.
+
+### 9.2 `launch`
+
+A POSIX shell script that:
+
+1. Unsets `XDG_CONFIG_HOME` and `XDG_STATE_HOME`.
+   Then, when the team has a work folder (`Team.WorkRoot`, not empty), runs
+   `mkdir -p -- <work root> || exit 1` with the path shell-quoted, so that
+   the folder exists before Claude starts, and the script stops when
+   `mkdir` fails. A team without a work folder has no such line.
+2. Exports `DISABLE_AUTOUPDATER=1`, then the other variables sorted by
+   name: `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` and the four `GIT_CONFIG_*`
+   variables (section 9.1) and the `env` of
+   the capabilities and of the persona. Where both set a variable, the
+   persona value is used, except for a variable of a core tool (section
+   7.7). Each `env` key must be a shell variable name (a
+   letter or `_`, then letters, digits or `_`), or the build fails.
+3. `exec`s the provider command with every argument from 9.1, using
+   absolute paths.
+
+It takes no input and has the same effect every time it runs.
+
+### 9.3 herdr outputs
+
+- `config.toml`: only keys from `team.herdr`. The schema rejects unknown keys.
+- `templates/<member>.md`: header `description`,
+  `command: <absolute path to launch>`, and `ready`, `submit`, `stop` or
+  `paste_gap_ms` when the persona sets them. The core `base` persona sets
+  `ready`.
+  The body is empty, because the prompt goes in through the provider.
+  The private config folder means names cannot collide with other teams.
+- `members.json`: for each member, the `hc run` arguments: `--name`,
+  `--cwd`, `--label team=<team>`, `--label role=<member>`, `herdr.labels`,
+  `--outlive-parent`, `--no-notify`, `--keep`, `--timeout`, and the template name.
+
+The persona `herdr` section accepts only per-terminal settings: `ready`,
+`submit`, `stop`, `paste_gap_ms`, `labels`, `outlive_parent`, `notify`,
+`keep`, `timeout`. Core-wide settings belong in `team.herdr`.
+
+### 9.4 `manifest.json`
+
+- Session ID, team, build time, agent-team version.
+- Each library: name, git URL, ref, resolved commit.
+- Each member: the merged persona as JSON (its `prompt` is the rendered
+  text, with the includes expanded and without a trailing newline), the
+  effective configuration,
+  the source files that contributed, and the hash of each file written for
+  the member: `launch`,
+  the files in `claude/`, and its herdr template. The shared files
+  `config.toml` and `members.json` have no hash. Each source file records
+  its library, path, version and content hash. The version is the commit
+  for an extension library and the agent-team version for the core library.
+  It is empty for project and session files.
+- The effective configuration of a member (`effective`) is what the member
+  gets from its persona and its capabilities together, with the deny list
+  changed for the `messages` key of its team
+  ([Messages between members](35-member-messages.md#7-generated-output)):
+  - `capabilities`: the capabilities in resolution order: the persona list,
+    then the core tools that it does not name; each core tool as
+    `core:<name>`;
+  - `tools.allow` and `tools.deny`: the rules as passed to Claude, sorted,
+    without repeats;
+  - `env`: each variable that `launch` exports, including
+    `DISABLE_AUTOUPDATER`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY` and the four
+    `GIT_CONFIG_*` variables with their fixed values;
+  - `mcp_servers`: the servers of `claude/mcp.json`, each with `command`,
+    `args`, `env` and `alwaysLoad` (`always_load` in `explain`);
+  - `protocol_roles`: the roles of the member, as `<protocol>#<role>`, sorted,
+    without repeats; an empty list when it has none (section 7.9).
+- `explain` shows the same effective configuration. It writes no session,
+  so a value that uses `{{session.id}}` or `{{session.dir}}` shows the
+  placeholder, for example `{{session.dir}}/x`. The deny rule for the
+  session folder of a member that can send a message shows as
+  `Edit(/{{session.dir}}/**)`.
+- `plugins`: one hash for each plugin copy of the machine, by its path in
+  the session folder. The hash is the SHA-256 of the listing of the copy:
+  one line for each file, sorted, with its path relative to the copy, its
+  mode in octal and the SHA-256 of its content. It records the content of
+  each plugin, also of a project plugin, which has no version.
+- `task_templates`: the task file templates in effect, sorted by name. Each entry has `name`,
+  the `library` and `path` of the file that won, its `version` (as for a source
+  file above) and the SHA-256 of its content.
+- `sources`: the tool sources that the members of the team use, sorted by
+  name. A member uses a source through a `source:<name>` plugin or a
+  `{{source.<name>}}` variable. Each entry has `name`, `kind` (`git` or
+  `release`), `track` (`releases` or `branch`), `version` (the tag, if there
+  is one) and `commit` (for a git source). A release source also has
+  `asset_sha256`: the SHA-256 of the archive of the platform of the build.
+  The list is empty when no member uses a source.
+- `trust_paths`: the working folders each member needs trusted, sorted,
+  without repeats. The orchestrator uses this to answer Claude's trust
+  prompt. Claude Code saves the answer for the project folder. The work
+  root of the team is not in the list: the members get it in
+  `additionalDirectories`, which asks no trust
+  ([ADR 0016](90-decisions/0016-extra-folders-in-settings.md)).
+
+## 10. Commands
+
+| Command | What it does |
+|---|---|
+| `agent-team lock` | Resolves new or changed library refs (and a changed core) to commits, checks `requires:`, resolves and prepares new or changed tool sources, and writes `agent-team.lock`. Locked entries that did not change are kept. Prints a line for each unpinned source that goes back to an older version. |
+| `agent-team update [name...]` | A name is a library or a tool source. Re-resolves the named libraries and moves the named sources that are not pinned to their newest version (all if none), prepares each moved source, validates every team, then writes the lock file and prints one line for each moved source. If a step fails, including the check of a team, it writes no lock file. |
+| `agent-team fetch` | Checks that the lock file is current, as `build` does, then makes sure each locked commit is in the cache, and prepares each locked tool source. Fetches in parallel. A stale lock file fails, and nothing is fetched. |
+| `agent-team validate [--team T]` | Merges and checks the schema without writing a session |
+| `agent-team build [--team T] [--session-file F] [--id ID]` | `fetch`, then writes the session folder and prints its path |
+| `agent-team explain [--team T] --member M` | Prints the merged persona, then its effective configuration (section 9.4), then the files that contributed to it |
+| `agent-team task check <task folder> [<file>...]` | Checks the task files of a task folder against the templates in effect (section 10.1). Writes nothing |
+| `agent-team version` | Prints the agent-team version |
+
+`lock`, `update` and `build` also write `.agent-team/.gitignore`
+(section 7.2).
+
+Without `--team`, a command uses `default_team` from `project.yaml`, or
+else `core:teams/default`.
+
+Cache: `<user cache>/agent-team/libs/<host>/<owner>/<repo>/<commit>/`.
+`<user cache>` is `$XDG_CACHE_HOME`, or `~/.cache` when it is not set, on
+Linux, and `~/Library/Caches` on macOS. A commit already in the cache needs
+no network access. The folders of tool sources are in
+[tool sources](25-tool-sources.md#8-fetching-and-preparing). Builds never
+fetch a ref that is not in the lock file. Run `update` to move a
+locked library, or `lock` after changing `project.yaml`.
+
+Git runs without the `GIT_` variables of the caller that select a
+repository or a configuration, for example `GIT_DIR`, `GIT_WORK_TREE`,
+`GIT_INDEX_FILE` and `GIT_CONFIG*`. It keeps only `GIT_ASKPASS` and the
+`GIT_SSH*`, `GIT_SSL_*`, `GIT_PROXY_*` and `GIT_HTTP_*` variables for
+authentication and transport. A fetch so works only in the cache, also
+when the caller runs inside another git repository.
+
+The `bin/agent-team` Bash launcher (herdr v1) was removed.
+
+### 10.1 `agent-team task check`
+
+`agent-team task check <task folder> [<file>...]` checks the task files of one
+task folder against the templates in effect for the project
+([team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates)
+gives the shapes). It writes nothing. The lead runs it before each hand-off and
+before it accepts a report.
+
+`task check` is one command with two groups of checks (owner decision T-10). The
+group of this section checks the task files against the templates, with the
+argument `<task folder>`. The
+[orchestrator design, section 5.2](40-orchestrator.md#52-commands) adds a form
+that finds the folder from a session and a task ID, and the checks of its gates
+(the byte check of R6, the removed lines and the rounds). That design is not
+built.
+
+- **Arguments.** `<task folder>` is a folder, absolute or relative to the working
+  folder. Each `<file>` is the [exact name](#7-inputs) of a file in it, with no
+  `/`. A repeated name is checked once. Without a `<file>`, the command checks
+  each regular file at the top of the folder whose name is `task-brief.md` or
+  starts with `brief`, `report`, `review` or `verdict` and ends in `.md`. Other
+  files and folders are not read. When a brief with the field `TEMPLATE` is checked, the command also
+  checks `task-brief.md`, and `<n>` counts it (the rule is in section 5.1 of the
+  team workflow). A missing folder argument, an unknown flag or a `<file>` with a
+  `/` is a usage error.
+- **The project.** The command finds the project from the working folder and
+  opens it as `validate` does, without a fetch. It reads the templates in effect
+  (section 8) from the core library, the locked extension libraries and the
+  project. It fails with the error of `validate` when the project, the lock file
+  or a library is not usable, and with the error of section 8 when a template
+  does not keep the fields of its core template, or when a new template with a
+  name that ends in `-brief` lacks the header of the core member briefs (T-32).
+- **The checks.** Each problem has a kind, a file and a message.
+  1. `file-name`: a file name that starts with `task-brief`, `brief`, `report`,
+     `review` or `verdict` and does not follow the forms of the
+     [work folder](30-team-workflow.md#5-the-work-folder) (`<member>` is a member
+     name, section 7.4, that does not end in `-fix-` and digits, and `<n>` is a
+     number from 1 with no leading zero). A named `<file>` that is not found, is
+     not a regular file (for example a symbolic link), or is of a kind that the
+     command does not check (for example `log.md`), is a problem too. So is a
+     file that the command cannot read: a checked file, the brief of an output
+     file, or an earlier brief of a verdict brief. A symbolic
+     link that the command finds without a `<file>` is not read: it is not in
+     `<n>` and has no note. Of the names that start with `task-brief`, a run
+     without a `<file>` reads only `task-brief.md`, so `file-name` reports
+     another such name only when it is a named `<file>`.
+  2. The kinds of the other problems. The rule of each kind is in the
+     [team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates),
+     the one home of the shapes of the files. This list names the kinds and the
+     file that each one can name.
+
+     | Kind | A problem of | The rule is in section 5.1 at |
+     |---|---|---|
+     | `missing-field`, `unknown-field`, `field-order`, `empty-field`, `unfilled-field` | each checked file | Field lines; the header of a file; the rounds of an output file; the `DEPENDENTS` words; the parts of the task brief that may be `none` |
+     | `heading-before-header` | each checked file | A heading before the header (the one problem of such a file, T-41, T-47) |
+     | `unknown-template` | a brief | The header of a brief (`TEMPLATE`) |
+     | `bad-value` | each checked file | The header of a brief; the header of a report, a review and a verdict |
+     | `done-when` | each checked file | DONE WHEN; the output `DONE WHEN`; the task brief |
+     | `no-first-brief`, `round-gap` | a round file (the one that the rule names) | The edge cases |
+     | `no-brief` | an output file | The edge cases |
+     | `no-task-brief` | the task folder | The edge cases |
+     | `verdict-fit` | a review or a verdict | The table of `VERDICT` and counts |
+     | `open-fit` | a report | The edge cases |
+
+     `no-task-brief` comes only from a checked brief that has the field
+     `TEMPLATE`: a run that names only a report, a review or a verdict does not
+     report a missing `task-brief.md`.
+
+     Which files get these checks, which are skipped with a note, and which
+     round of an output file is checked are in section 5.1 (the
+     [edge cases](30-team-workflow.md#51-the-task-file-templates), T-24, T-25, T-26
+     and T-34).
+- **Output.** For each problem, the command writes one line
+  `<file>: <kind>: <message>` to the error output. For a file that the command
+  skips (T-24, T-26) it writes one note line `<file>: note: <message>`, also to
+  the error output; a note is not a problem and is not in `<m>`. It then writes
+  the summary `checked <n> files, <m> problems` to the error output when `<m>` is
+  more than 0, and to the standard output when it is 0. A skipped file is in
+  `<n>`. The command reports each problem and does not stop at the first.
+- **Exit codes.** 0: the command checked at least one file (a skipped file counts)
+  and found no problem.
+  1: it found a problem, it checked no file (the error `no task file to check` that
+  names the folder), or it could not read the folder or open the project. 2: a
+  usage error, with the usage line.
+- **Go API.** The field line format and the checks are in the package
+  `internal/taskfile`. `resolve` uses its parser to compare a replacing template
+  with the core template. The entry point takes the folder, the names, and the
+  text of the templates in effect by name, and returns the problems, the notes of
+  the skipped files and an error. The parser reads the headings, so that it can end
+  a value and find the round sections of an output file.
+  The error is not nil only for a failure that is not a problem: an unreadable
+  folder, no template (`ErrNoTemplates`), and no file checked (`ErrNoFiles`). The
+  problem kinds are the typed constants of `ProblemKind`, with the tokens above.
+
+One run of the command takes the templates of one project. A project that
+replaces a template changes what `task check` accepts, and only on the fields
+that it adds.
+
+## 11. Performance
+
+Target: `build` under 200 ms for a five-member team when the cache is warm.
+Cold fetches run in parallel. Measure both in tests. A cold cache also
+downloads the codegraph release (about 300 MB unpacked, once for each
+version). The build copies each
+plugin folder once for each machine, not once for each member, to keep this
+target with the core plugins.
+
+The test measures the best of three builds with `-race`, and does not run in
+parallel with the other tests of its package. `make test` and the macOS job of
+the Scheduled workflow run it alone, in its own `go test` run after the other
+tests. Tests that run at the same time (Python subprocesses, other builds)
+distort the measurement.
+
+## 12. Testing
+
+- Golden tests: fixture libraries, projects and session files in; the
+  expected session folder out, compared file by file. A golden tree shows
+  each plugin folder as one listing file with the path, mode and SHA-256 of
+  each file, not the files. A test shows that one changed byte or mode
+  changes the listing. A test checks that the hash of each plugin copy in
+  `manifest.json` is the hash of its listing.
+- Merge rule tests: one per rule in section 8, including errors (cycles,
+  unknown variables, unknown keys, missing capability mappings).
+- Task file test: each persona of the core and of this repository gets two
+  members. The prompt and the allow rules of a member name only its own
+  brief, report, review, verdict and probes files, or the generic
+  `<member>` names. A later round of a brief is a file of its own,
+  `brief-<member>-fix-<n>.md`. A prompt can write `*` in place of `<n>`.
+  The test counts the personas and members that it compared
+  ([ADR 0012](90-decisions/0012-review-files-by-member.md),
+  [ADR 0015](90-decisions/0015-brief-file-per-fix-round.md)).
+  `validate` and `build` refuse a member name that ends in `-fix-` and
+  digits (section 7.4), so a round file name has one owner.
+  `TestTeamMemberNameRoundFile` tests the error.
+- Template tests: the core library has each template of the
+  [team workflow](30-team-workflow.md#51-the-task-file-templates), and the build
+  copies each template in effect and lists it in `manifest.json`. A template
+  of a project replaces a core template by name, keeps its fields or fails with
+  `ErrTaskTemplateFields`, and a bad file name fails with `ErrTaskTemplateName`. The
+  fixed values of `VERDICT` in the code equal the values in the placeholder of
+  each core template. Each template that a core prompt, fragment or protocol
+  names by `{{team.task_templates_dir}}` is in the core. The tests count the
+  templates and the names that they compared. `task check` has a fixture task
+  folder for each problem kind of section 10.1, a fixture that passes, and a
+  fixture of older task files, with no `TEMPLATE` field, that passes with notes
+  (T-24), one of the same files with a gap in the round numbers that fails
+  (T-34), and one folder with an older first brief and a later round that has a
+  `TEMPLATE` field. Each fixture test counts the problems and the notes that it
+  expects.
+- Review rule tests: the prompt of each core member has the text of each
+  review rule from its one home, once, and no other member has it. The
+  prompt of the adversarial reviewer has the steps, the attack checklist,
+  the limit of five P2 findings and the "Not checked" rule. The prompt of the
+  lead has no verdict gate, and the default team has no member on that
+  persona. No persona, fragment or team file of the core names a lesson,
+  a trial or a file of `.agent-team/`. The tests count the members and
+  the files that they compared
+  ([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
+- Version tests: an unmet `requires:` minimum, a core hash that differs
+  from the lock file, `lock` keeping unchanged entries, `update` moving
+  only the named libraries, a newer schema version, and the branch-ref
+  warning.
+- No test of `make test` uses the network. The tests that lock or build
+  the core team use a fixture core: the files of the embedded core, with
+  each source replaced by a local git repository or a local release server
+  of the same name.
+- `make sources-check` (build tag `sourcescheck`) fetches and prepares each
+  real source of the core at its `tested` version and at the newest version
+  of its track, and runs the checks of section 7.7. A failure at `tested`
+  fails the target; a failure at the newest version is a `warning:` line.
+  It needs the network, git and `python3`. CI runs it once a day, on Linux
+  and on macOS.
+- An integration test, skipped when `hc` or `claude` is missing, that
+  builds a one-member team, starts a scratch core with the generated
+  config (`HC_SESSION` and scratch XDG folders, as in the spikes), runs the
+  member, and checks that Claude reports idle. A dialog, such as a trust
+  prompt, fails the test, and so does a member that ends. It must never use the default core. The live tests
+  build with a temporary data folder, so the launch script writes no work
+  root into the data folder of the user.
+- A Claude isolation test, skipped when `claude` is missing. It starts the
+  generated member with an unknown model, so Claude writes its init message
+  and stops before a model call. The member uses a test persona with the
+  permission mode `plan` and one plugin, and gets the core tools. The test
+  checks the permission mode, the tools, the MCP servers, the plugins, the
+  auto memory and the skills in the init message (section 9.1). The hooks
+  of TokenEconomizer run in the probe. Its `TOKENECONOMIZER_HOME` is a
+  folder outside the test's temporary folder, and the test checks the state
+  files there. TokenEconomizer starts background processes that outlive
+  claude. Before the test removes a folder that they write, it waits up to
+  one minute until no process has that `TOKENECONOMIZER_HOME`. If they do
+  not end, the isolation test keeps its folder, and the team core test,
+  whose state folder is in its temporary project, fails.
+- A `CLAUDE.md` test, skipped when `claude` is missing or the user has no
+  `CLAUDE.md` in the Claude config folder. It starts the same member with
+  the model haiku in a new folder that holds a `CLAUDE.md`, and asks it for
+  the path of each `CLAUDE.md` file in its context. The answer must name
+  the file of the folder and must not name the user `CLAUDE.md`
+  ([ADR 0010](90-decisions/0010-team-workflow.md)). It costs one model call.
+- The live tests lock the embedded core, so they fetch the real sources at
+  their `tested` versions and need the network. The isolation test checks
+  that the codegraph MCP server is connected, runs from the cache, and gets
+  the `env` of the core tool (section 7.7). The live tests also need
+  `python3` on `PATH`. They do not skip without it: a member without a working core tool
+  fails the test.
+- A live test, skipped when `codegraph` is not on `PATH`, indexes a new
+  repository with that codegraph and reads the index with the codegraph of
+  the cache. Both run with a new `HOME`. It logs what each one wrote (tool
+  sources design, section 10).
+
+## 13. Left to the builder
+
+- Go module layout, and the YAML and JSON Schema libraries.
+- Session ID format (must be valid inside `HC_SESSION` and file names).
+- Exact JSON Schema wording and error message format.
+- Whether `explain` shows the source of each value or only each file.
+
+## 14. Open questions for later projects (not blocking)
+
+- How strictly to stop agents from calling herdr directly: provider tool
+  settings, or OS or container isolation. (Orchestrator project.)
+- Broker deployment: one HTTP container for each team (preferred) or a
+  stdio container for each persona. (Orchestrator project.)
+- Who answers Claude's trust prompt, using `trust_paths`. (Orchestrator project.)
+- Whether the desktop app can show a team core (for example as a hidden
+  `hc machine`). Untested; it would change the user's default core.

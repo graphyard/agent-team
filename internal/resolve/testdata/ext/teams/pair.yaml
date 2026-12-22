@@ -1,0 +1,4 @@
+name: pair
+members:
+  tester: {persona: tester}
+  lead: {persona: "core:personas/lead"}

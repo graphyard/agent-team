@@ -1,0 +1,534 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package taskfile
+
+import (
+	"cmp"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+const (
+	briefSuffix = "-brief"
+	// nameForms lists the names of the task files, for the message of file-name.
+	nameForms = "task-brief.md, brief-<member>.md, brief-<member>-fix-<n>.md, report-<member>.md, " +
+		"review-<member>.md or verdict-<n>-<member>.md"
+	// maxListed is the most missing round numbers that a message lists.
+	maxListed = 10
+	// listSep joins the names in a list, and itemSep the problems of one field.
+	listSep = ", "
+	itemSep = "; "
+)
+
+// IsBriefTemplate reports whether name is the name of a template of a brief of a
+// member: it ends in "-brief" and is not task-brief. Safe for concurrent use.
+func IsBriefTemplate(name string) bool {
+	return strings.HasSuffix(name, briefSuffix) && name != templateTaskBrief
+}
+
+// folder is a task folder that a check reads. It holds what the checks of one
+// file need to know about the other files.
+type folder struct {
+	id        string
+	path      string
+	headers   map[string][]Field // by template name
+	entries   map[string]bool    // by name, each entry of the folder: true for a regular file
+	listing   []string           // the files that the default scan reads, by name
+	parsed    map[string]taskFile
+	briefs    map[string][]string // by member: the first brief, then the round files by number
+	cache     map[string][]byte
+	taskIDs   map[string]bool // the IDs of the items of task-brief.md, once read
+	templated bool            // a brief with a TEMPLATE field is among the checked files
+}
+
+// Check checks the task files of a task folder against the templates. With no
+// names it checks each regular file at the top of the folder that is named
+// task-brief.md or starts with brief, report, review or verdict and ends in
+// .md; with names it checks those files, each one time. When a checked brief
+// has a TEMPLATE field, it also checks task-brief.md, which the conditions of
+// that brief name. templates holds the text of each template by name, as the
+// library loader gives it. The rules are in section 5.1 of the team workflow
+// design.
+//
+// It returns [ErrNoTemplates] when a template that it needs is missing, and
+// [ErrNoFiles] when it has no file to check. An error that reads the folder is
+// wrapped and returned. A defect of a file is a [Problem] in the result, never
+// an error. Safe for concurrent use when the arguments are not changed.
+func Check(path string, names []string, templates map[string][]byte) (*Result, error) {
+	return checkListed(path, names, templates, os.ReadDir)
+}
+
+// checkListed is [Check] with the listing of the folder.
+func checkListed(
+	path string, names []string, templates map[string][]byte, readDir func(dir string) ([]fs.DirEntry, error),
+) (*Result, error) {
+	f, err := openFolder(path, templates, readDir)
+	if err != nil {
+		return nil, err
+	}
+	selected := f.listing
+	if len(names) > 0 {
+		selected = slices.Compact(slices.Sorted(slices.Values(names)))
+	}
+	if len(selected) == 0 {
+		return nil, ErrNoFiles
+	}
+	res := &Result{Checked: len(selected)}
+	for _, name := range selected {
+		f.checkFile(&sink{file: name, res: res})
+	}
+	if f.templated {
+		f.checkTaskBriefOfBriefs(res, slices.Contains(selected, taskBriefName))
+		// The problems of the task brief come last: put them in the order of the files.
+		slices.SortStableFunc(res.Problems, func(a, b Problem) int { return cmp.Compare(a.File, b.File) })
+	}
+	return res, nil
+}
+
+// checkTaskBriefOfBriefs checks what a brief from the templates needs: the
+// folder has task-brief.md, and the file is checked and counted. checked
+// reports that it is one of the files that are checked already.
+func (f *folder) checkTaskBriefOfBriefs(res *Result, checked bool) {
+	s := &sink{file: taskBriefName, res: res}
+	switch {
+	case !f.entries[taskBriefName]:
+		s.addf(NoTaskBrief, "the folder has a brief from the templates and no %s: write it from the template %s",
+			taskBriefName, templateTaskBrief)
+	case !checked:
+		res.Checked++
+		f.checkFile(s)
+	default:
+	}
+}
+
+// openFolder reads the names in the folder and the headers of the templates.
+func openFolder(
+	path string, templates map[string][]byte, readDir func(dir string) ([]fs.DirEntry, error),
+) (*folder, error) {
+	f := &folder{
+		path: path, headers: map[string][]Field{}, entries: map[string]bool{},
+		parsed: map[string]taskFile{}, briefs: map[string][]string{}, cache: map[string][]byte{},
+	}
+	for name, data := range templates {
+		f.headers[name] = HeaderFields(data)
+	}
+	for _, name := range []string{templateTaskBrief, templateReport, templateReview, templateVerdict} {
+		if len(f.headers[name]) == 0 {
+			return nil, fmt.Errorf("%w: %s", ErrNoTemplates, name)
+		}
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return nil, fmt.Errorf("task folder: %w", err)
+	}
+	f.id = filepath.Base(abs)
+	entries, err := readDir(path)
+	if err != nil {
+		return nil, fmt.Errorf("read task folder: %w", err)
+	}
+	for _, e := range entries {
+		f.add(e)
+	}
+	for _, list := range f.briefs {
+		slices.SortFunc(list, func(a, b string) int { return cmp.Compare(f.parsed[a].round, f.parsed[b].round) })
+	}
+	return f, nil
+}
+
+// add records each entry of the folder, and lists the files that the default
+// scan reads.
+func (f *folder) add(e fs.DirEntry) {
+	name, regular := e.Name(), e.Type().IsRegular()
+	f.entries[name] = regular
+	if !regular || !scansByDefault(name) {
+		return
+	}
+	f.listing = append(f.listing, name)
+	if tf, ok := parseFileName(name); ok {
+		f.parsed[name] = tf
+		if tf.kind == kindBrief {
+			f.briefs[tf.member] = append(f.briefs[tf.member], name)
+		}
+	}
+}
+
+// read returns the content of a file of the folder. It reads each file one time.
+func (f *folder) read(name string) ([]byte, error) {
+	if data, ok := f.cache[name]; ok {
+		return data, nil
+	}
+	data, err := os.ReadFile(filepath.Join(f.path, name)) //nolint:gosec // a file of the task folder
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", name, err)
+	}
+	f.cache[name] = data
+	return data, nil
+}
+
+// checkFile checks the file that s names.
+func (f *folder) checkFile(s *sink) {
+	tf, ok := parseFileName(s.file)
+	if !ok {
+		s.addf(FileName, "is not the name of a task file: use %s", nameForms)
+		return
+	}
+	if !f.entries[s.file] {
+		s.add(FileName, f.unreadable(s.file))
+		return
+	}
+	data, err := f.read(s.file)
+	if err != nil {
+		s.addf(FileName, "cannot be read: %v", err)
+		return
+	}
+	switch tf.kind {
+	case kindTaskBrief:
+		f.checkTaskBrief(s, data)
+	case kindBrief:
+		f.checkBrief(s, tf, data)
+		f.checkSequence(s, tf)
+	case kindReport, kindReview, kindVerdict:
+		f.checkOutput(s, tf, data)
+	default:
+	}
+}
+
+// unreadable says why a named file is not a regular file of the folder. It
+// takes name as the folder lists it, so a name of another case does not exist.
+func (f *folder) unreadable(name string) string {
+	if _, ok := f.entries[name]; !ok {
+		return "does not exist"
+	}
+	return "is not a regular file"
+}
+
+// checkTaskBrief checks task-brief.md.
+func (f *folder) checkTaskBrief(s *sink, data []byte) {
+	values := s.header(data, f.headers[templateTaskBrief])
+	f.checkTaskID(s, values)
+	if v, ok := values[fieldDoneWhen]; ok {
+		if l := taskItems(v); len(l.bad) > 0 {
+			s.add(DoneWhen, strings.Join(l.bad, itemSep))
+		}
+	}
+}
+
+// checkTaskID checks that TASK ID is the name of the task folder.
+func (f *folder) checkTaskID(s *sink, values map[string]string) {
+	if v, ok := values[fieldTaskID]; ok && v != f.id {
+		s.addf(BadValue, "%s is %q, but the task folder is %q", fieldTaskID, v, f.id)
+	}
+}
+
+// taskItemIDs returns the IDs of the items of the DONE WHEN of task-brief.md,
+// which is empty when the file has no such item. It returns nil when the file
+// is missing or cannot be read: then no ID is known to be wrong.
+func (f *folder) taskItemIDs() map[string]bool {
+	if f.taskIDs != nil || !f.entries[taskBriefName] {
+		return f.taskIDs
+	}
+	data, err := f.read(taskBriefName) // the check of task-brief.md reports err
+	if err != nil {
+		return nil
+	}
+	v, _ := firstValue(data, fieldDoneWhen)
+	f.taskIDs = map[string]bool{}
+	for _, id := range taskItems(v).ids {
+		f.taskIDs[id] = true
+	}
+	return f.taskIDs
+}
+
+// firstValue returns the value of the first field with the name anywhere in data,
+// and whether the file has such a field. A brief that other files read for its
+// conditions needs no header of its own to give them: the problem of its header
+// is reported on the brief.
+func firstValue(data []byte, name string) (string, bool) {
+	return fieldValue(scan(data).fields, name)
+}
+
+// checkBrief checks a brief against the brief template that it names.
+func (f *folder) checkBrief(s *sink, tf taskFile, data []byte) {
+	name, ok := firstValue(data, fieldTemplate)
+	if !ok {
+		s.notef("has no %s field: a brief from before the templates, not checked against a template", fieldTemplate)
+		return
+	}
+	f.templated = true
+	want, known := f.headers[name]
+	if !known || !IsBriefTemplate(name) {
+		s.addf(UnknownTemplate, "%s is %q, which is not a brief template; the brief templates are %s",
+			fieldTemplate, name, strings.Join(f.briefTemplates(), listSep))
+		return
+	}
+	values := s.header(data, want)
+	f.checkTaskID(s, values)
+	checkBriefName(s, tf, values)
+	if builds := values[fieldBuildsOn]; tf.round > 0 && builds != "" {
+		f.checkBuildsOn(s, tf, builds)
+	}
+	if v, ok := values[fieldVerdictNumber]; ok {
+		f.checkVerdictNumber(s, tf, v)
+	}
+	if v, ok := values[fieldDoneWhen]; ok {
+		if l := briefItems(v, f.taskItemIDs()); len(l.bad) > 0 {
+			s.add(DoneWhen, strings.Join(l.bad, itemSep))
+		}
+	}
+	if v, ok := values[fieldDependents]; ok {
+		if msg := dependentsProblem(v); msg != "" {
+			s.addf(EmptyField, "%s %s", fieldDependents, msg)
+		}
+	}
+}
+
+// checkBuildsOn checks the file that the round file tf builds on: it is a
+// regular file at the top of the folder, by its exact name, and it is not tf or
+// a later round file of its member.
+func (f *folder) checkBuildsOn(s *sink, tf taskFile, builds string) {
+	if !f.entries[builds] {
+		s.addf(BadValue, "%s is %q, which is not a file of the task folder", fieldBuildsOn, builds)
+		return
+	}
+	if b, ok := parseFileName(builds); ok && b.kind == kindBrief && b.member == tf.member && b.round >= tf.round {
+		s.addf(BadValue, "%s is %q, but a round file does not build on itself or on a later round of its member",
+			fieldBuildsOn, builds)
+	}
+}
+
+// checkVerdictNumber checks the VERDICT NUMBER of the brief tf: a number from 1
+// with no leading zero, which no earlier brief of its member has.
+func (f *folder) checkVerdictNumber(s *sink, tf taskFile, value string) {
+	if !isNumber(value) {
+		s.addf(BadValue, "%s is %q, which is not a number from 1 with no leading zero", fieldVerdictNumber, value)
+		return
+	}
+	for _, name := range f.briefs[tf.member] {
+		if name == s.file {
+			return
+		}
+		data, err := f.read(name)
+		if err != nil {
+			s.addf(FileName, "cannot read an earlier brief of the member: %v", err)
+			return
+		}
+		if n, _ := firstValue(data, fieldVerdictNumber); n == value {
+			s.addf(BadValue, "%s is %q, which %s has too: give each verdict brief its own number",
+				fieldVerdictNumber, value, name)
+			return
+		}
+	}
+}
+
+// briefTemplates returns the names of the brief templates, sorted.
+func (f *folder) briefTemplates() []string {
+	var out []string
+	for name := range f.headers {
+		if IsBriefTemplate(name) {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// checkBriefName compares MEMBER, ROUND and BUILDS ON of a brief with its file
+// name. A first brief has the round "first brief" and builds on nothing; a round
+// file has the round of its name. Whether the file that it builds on exists is
+// not checked here.
+func checkBriefName(s *sink, tf taskFile, values map[string]string) {
+	if v, ok := values[fieldMember]; ok && v != tf.member {
+		s.addf(BadValue, "%s is %q, but the file name says %q", fieldMember, v, tf.member)
+	}
+	round, hasRound := values[fieldRound]
+	builds, hasBuilds := values[fieldBuildsOn]
+	if tf.round == 0 {
+		if hasRound && round != firstBriefValue {
+			s.addf(BadValue, "%s is %q, but a first brief has %q", fieldRound, round, firstBriefValue)
+		}
+		if hasBuilds && builds != noBuildsOn {
+			s.addf(BadValue, "%s is %q, but a first brief has %q", fieldBuildsOn, builds, noBuildsOn)
+		}
+		return
+	}
+	if n := named(roundForm, round)["n"]; hasRound && n != strconv.Itoa(tf.round) {
+		s.addf(BadValue,
+			"%s is %q, but the file name says round %d: use Fix round %[3]d, Review round %[3]d or Verdict %[3]d",
+			fieldRound, round, tf.round)
+	}
+}
+
+// checkSequence checks the round files of the member of a brief: the first brief
+// must exist, and the numbers must have no gap. It adds a problem only to the
+// file that the problem names.
+func (f *folder) checkSequence(s *sink, tf taskFile) {
+	var numbers []int
+	hasFirst := false
+	for _, name := range f.briefs[tf.member] {
+		if n := f.parsed[name].round; n == 0 {
+			hasFirst = true
+		} else {
+			numbers = append(numbers, n)
+		}
+	}
+	if len(numbers) == 0 {
+		return
+	}
+	if !hasFirst && tf.round == numbers[0] {
+		s.addf(NoFirstBrief, "is a round file, and its first brief brief-%s.md does not exist", tf.member)
+	}
+	if g := findGap(numbers); len(g.missing) > 0 && tf.round == g.after {
+		s.addf(RoundGap, "round numbers missing: %s; the round files of %s are numbered 1, 2, 3 with no gap",
+			strings.Join(g.missing, listSep), tf.member)
+	}
+}
+
+// gap is the first gap in the round numbers of a member.
+type gap struct {
+	missing []string // the numbers from 1 that are missing, at most maxListed of them
+	after   int      // the first number after the first gap; 0 when there is no gap
+}
+
+// findGap finds the numbers from 1 that numbers (sorted, with no repeat) lacks.
+func findGap(numbers []int) gap {
+	var g gap
+	expected := 1
+	for _, n := range numbers {
+		if n > expected && g.after == 0 {
+			g.after = n
+		}
+		for m := expected; m < n && len(g.missing) < maxListed; m++ {
+			g.missing = append(g.missing, strconv.Itoa(m))
+		}
+		expected = n + 1
+	}
+	return g
+}
+
+// outputBrief is the brief that an output file answers.
+type outputBrief struct {
+	name string
+	data []byte
+}
+
+// briefOf returns the brief that the output file tf answers: for a report and a
+// review the newest brief of the member, and for a verdict file the newest one
+// whose VERDICT NUMBER is the number of the file. When there is none, it adds
+// the problem or the note to s and returns false.
+func (f *folder) briefOf(s *sink, tf taskFile) (outputBrief, bool) {
+	briefs := f.briefs[tf.member]
+	if len(briefs) == 0 {
+		s.addf(NoBrief, "has no brief of the member %s: write brief-%[1]s.md first", tf.member)
+		return outputBrief{}, false
+	}
+	untemplated := false
+	for _, name := range slices.Backward(briefs) {
+		data, err := f.read(name)
+		if err != nil {
+			s.addf(FileName, "cannot read its brief: %v", err)
+			return outputBrief{}, false
+		}
+		if n, _ := firstValue(data, fieldVerdictNumber); tf.kind != kindVerdict || n == strconv.Itoa(tf.round) {
+			return outputBrief{name, data}, true
+		}
+		_, templated := firstValue(data, fieldTemplate)
+		untemplated = untemplated || !templated
+	}
+	if untemplated {
+		s.notef("no brief of %s has %s %d, and a brief of the member has no %s field: not checked against a template",
+			tf.member, fieldVerdictNumber, tf.round, fieldTemplate)
+	} else {
+		s.addf(NoBrief, "no brief of %s has %s %d: write the verdict brief with that number first",
+			tf.member, fieldVerdictNumber, tf.round)
+	}
+	return outputBrief{}, false
+}
+
+// checkOutput checks a report, a review or a verdict against the template of its
+// kind and against the brief that it answers.
+func (f *folder) checkOutput(s *sink, tf taskFile, data []byte) {
+	brief, ok := f.briefOf(s, tf)
+	if !ok {
+		return
+	}
+	if _, ok := firstValue(brief.data, fieldTemplate); !ok {
+		s.notef("its brief, %s, has no %s field: not checked against a template", brief.name, fieldTemplate)
+		return
+	}
+	values := s.header(data, f.headers[outputTemplate(tf.kind)])
+	checkVerdictValues(s, tf, data, values)
+	checkOutputDoneWhen(s, tf, values, brief)
+	checkOpenFit(s, tf, values)
+}
+
+// checkOpenFit checks that a report that is blocked or needs a decision has an
+// open question for the lead.
+func checkOpenFit(s *sink, tf taskFile, values map[string]string) {
+	verdict, open := values[fieldVerdict], values[fieldOpen]
+	if tf.kind == kindReport && (verdict == verdictBlocked || verdict == verdictNeeds) && isNoneWord(open) {
+		s.addf(OpenFit, "%s is %q, but %s %s needs an open question for the lead",
+			fieldOpen, open, fieldVerdict, verdict)
+	}
+}
+
+// checkVerdictValues checks VERDICT, FINDINGS and COMMIT of an output file, and
+// that the VERDICT fits the counts.
+func checkVerdictValues(s *sink, tf taskFile, data []byte, values map[string]string) {
+	verdict, hasVerdict := values[fieldVerdict]
+	if hasVerdict && !slices.Contains(verdictValues(tf.kind), verdict) {
+		s.addf(BadValue, "%s is %q, but a %s uses one of: %s", fieldVerdict, verdict, outputTemplate(tf.kind),
+			strings.Join(verdictValues(tf.kind), listSep))
+		hasVerdict = false
+	}
+	if v, ok := values[fieldCommit]; ok && !commitID.MatchString(v) {
+		s.addf(BadValue, "%s is %q, which has no full commit id", fieldCommit, v)
+	}
+	v, ok := values[fieldFindings]
+	if !ok {
+		return
+	}
+	c, valid := parseFindings(v)
+	if !valid {
+		s.addf(BadValue, "%s is %q, but the form is P0 <n>, P1 <n>, P2 <n>", fieldFindings, v)
+		return
+	}
+	if msg := fitProblem(verdict, c, uncheckedItems(data)); hasVerdict && msg != "" {
+		s.addf(VerdictFit, "%s %q does not fit %s %q: %s", fieldVerdict, verdict, fieldFindings, v, msg)
+	}
+}
+
+// checkOutputDoneWhen compares the DONE WHEN of an output file with the
+// conditions of the brief that it answers.
+func checkOutputDoneWhen(s *sink, tf taskFile, values map[string]string, brief outputBrief) {
+	v, ok := values[fieldDoneWhen]
+	if !ok {
+		return
+	}
+	want, _ := firstValue(brief.data, fieldDoneWhen)
+	wantIDs := briefItems(want, nil).ids
+	got := outputItems(v)
+	bad := got.bad
+	for _, id := range wantIDs {
+		if !slices.Contains(got.ids, id) {
+			bad = append(bad, fmt.Sprintf("lacks %s of %s", id, brief.name))
+		}
+	}
+	for _, id := range got.ids {
+		if !slices.Contains(wantIDs, id) {
+			bad = append(bad, fmt.Sprintf("%s is not a condition of %s", id, brief.name))
+		}
+	}
+	if values[fieldVerdict] == verdictDone && tf.kind == kindReport && len(got.unmet) > 0 {
+		bad = append(bad, fmt.Sprintf("%s is %s, but %s is not met",
+			fieldVerdict, verdictDone, strings.Join(got.unmet, listSep)))
+	}
+	if len(bad) > 0 {
+		s.add(DoneWhen, strings.Join(bad, itemSep))
+	}
+}

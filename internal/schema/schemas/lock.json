@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-team.invalid/schemas/lock.json",
+  "type": "object",
+  "dependentSchemas": {"sources": {"required": ["schema"], "properties": {"schema": {"minimum": 2}}}},
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"type": "integer", "minimum": 1},
+    "core": {
+      "type": "object",
+      "required": ["version", "content_hash"],
+      "additionalProperties": false,
+      "properties": {
+        "version": {"type": "string", "minLength": 1},
+        "content_hash": {"type": "string", "minLength": 1}
+      }
+    },
+    "libraries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "git", "ref", "kind", "commit"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"},
+          "git": {"type": "string", "minLength": 1},
+          "ref": {"type": "string", "minLength": 1},
+          "kind": {"enum": ["tag", "branch", "commit"]},
+          "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "additionalProperties": false,
+        "oneOf": [{"required": ["git"]}, {"required": ["release"]}],
+        "allOf": [
+          {"if": {"required": ["git"]}, "then": {"required": ["commit"]}, "else": {"required": ["assets"]}},
+          {
+            "if": {"required": ["track"], "properties": {"track": {"const": "branch"}}},
+            "else": {"required": ["version"]}
+          }
+        ],
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
+          "git": {"type": "string", "minLength": 1},
+          "release": {"type": "string", "minLength": 1},
+          "track": {"enum": ["releases", "branch"]},
+          "version": {"type": "string", "minLength": 1},
+          "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+          "assets": {
+            "type": "object",
+            "propertyNames": {"pattern": "^(linux|darwin)/(amd64|arm64)$"},
+            "additionalProperties": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+          },
+          "pinned": {"type": "boolean"},
+          "recipe": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+        }
+      }
+    }
+  }
+}

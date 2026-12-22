@@ -1,0 +1,200 @@
+## env-split
+shell	{env} -S 'ls'
+shell	{env} -vS 'ls'
+shell	{env} -iS 'ls'
+shell	{env} -ivS 'ls'
+shell	{env} -iSls
+shell	{env} -i -S 'ls'
+shell	{env} --split-string='ls'
+shell	{env} --split-string 'ls'
+shell	{env} --split-s='ls'
+pass	{env} -u S ls
+pass	{env} -uS ls
+pass	{env} -C . ls
+pass	{env} -i ls
+shell	{env} X=1 -S 'ls'
+shell	{env} X=1 -vS 'ls'
+shell	{env} X=1 --split-string='ls'
+shell	{env} X=1 --split-string 'ls'
+shell	{env} X=1 Y=2 -S 'ls'
+shell	{env} -i X=1 -S 'ls'
+shell	{env} -i X=1 -vS 'ls'
+shell	{env} X=1 -u Y -S 'ls'
+shell	{env} -i X=1 -u Y Z=2 -S 'ls'
+pass	{env} X=1 -u S ls
+pass	{env} X=1 -i ls
+pass	{env} X=1 -C . ls
+pass	{env} X=1 ls
+shell	{env} -C . -S 'ls'
+shell	{env} --chdir=. -S 'ls'
+shell	{env} --chdir . -S 'ls'
+shell	{env} -0 -S 'ls'
+shell	{env} -0 X=1 -S 'ls'
+shell	{env} X=1 -0 -S 'ls'
+shell	{env} -C . X=1 -S 'ls'
+shell	{env} X=1 -C . -S 'ls'
+shell	{env} --chdir=. X=1 Y=2 -S 'ls'
+shell	{env} --unset=A -S 'ls'
+shell	{env} --unset A X=1 -S 'ls'
+shell	{env} X=1 --unset=A -S 'ls'
+shell	{env} --unset=A X=1 --split-s='ls'
+shell	{env} X=1 --split-s='ls'
+shell	{env} -- X=1 -S 'ls'
+pass	{env} X=1 -- -S 'ls'
+pass	{env} -0 ls
+pass	{env} --chdir=. X=1 ls
+pass	{env} --unset=S ls
+pass	{env} X=1 --unset=A ls
+## shell
+shell	{sh} -c 'ls'
+shell	{sh} -ec 'ls'
+shell	{sh} -xc 'ls'
+shell	{sh} -ce 'ls'
+shell	{sh} -o pipefail -c 'ls'
+shell	echo ls | {sh}
+shell	{sh} <<< 'ls'
+shell	{sh} < x.sh
+shell	{sh} -s
+shell	{sh}
+shell	echo ls | {sh} /dev/stdin
+shell	{sh} /dev/fd/0
+shell	echo ls | {sh} /proc/self/fd/0
+shell	{sh} <(echo ls)
+heredoc	{sh} <<'EOF'
+ls
+EOF
+pass	{sh} script.sh
+pass	{sh} ./x.sh
+pass	{sh} -e script.sh
+pass	{sh} "$f"
+pass	{sh} --version
+## shell-option
+shell	{sh} -Q x -c 'ls'
+shell	{sh} -Q -c 'ls'
+shell	{sh} -ZY x -c 'ls'
+shell	{sh} -Zo x -c 'ls'
+shell	{sh} --zz x -c 'ls'
+shell	{sh} --zz -c 'ls'
+shell	{sh} -Q x /dev/stdin
+shell	{sh} -Q /dev/stdin
+shell	{sh} --zz x /dev/stdin
+shell	{sh} --zz /dev/stdin
+shell	{sh} -Q x <(echo ls)
+shell	{sh} -Q
+shell	{sh} -O extglob /dev/stdin
+shell	{sh} --rcfile x -c 'ls'
+pass	{sh} -Q x script.sh
+pass	{sh} -Q script.sh
+pass	{sh} --zz x script.sh
+pass	{sh} --zz script.sh
+pass	{sh} -o -c script.sh
+pass	{sh} -O -c script.sh
+pass	{sh} --rcfile -c script.sh
+pass	{sh} --init-file -c script.sh
+## shell-option-stdin
+shell	{sh} -Q x /dev/stdin
+shell	{sh} -Q x /dev/fd/0
+shell	{sh} -Q x /dev/fd/3
+shell	{sh} -Q x /proc/self/fd/0
+shell	{sh} -Q x /proc/self/fd/3
+shell	{sh} -Q x /proc/thread-self/fd/0
+shell	{sh} -Q x /proc/1234/fd/0
+shell	{sh} -Q x /proc/1234/task/1235/fd/0
+## shell-stdin
+shell	{sh} /dev/stdin
+shell	{sh} /dev/fd/0
+shell	{sh} /dev/fd/3
+shell	{sh} /proc/self/fd/0
+shell	{sh} /proc/self/fd/3
+shell	{sh} /proc/thread-self/fd/0
+shell	{sh} /proc/1234/fd/0
+shell	{sh} /proc/1234/task/1235/fd/0
+## source
+shell	{src} /dev/stdin
+shell	echo ls | {src} /dev/stdin
+shell	{src} /dev/fd/0
+shell	{src} /proc/self/fd/0
+shell	{src} <(echo ls)
+shell	{src} -- /dev/stdin
+pass	{src} ./x.sh
+pass	{src} "$f"
+pass	{src} ./x.sh /dev/stdin
+pass	{src} /dev/stdin.sh
+## source-option
+shell	{src} -Z /dev/stdin
+shell	{src} -Z x /dev/stdin
+shell	{src} --zz x /dev/stdin
+shell	{src} -Z x <(echo ls)
+shell	{src} -p /x /dev/stdin
+shell	{src} -p /x <(echo ls)
+pass	{src} -Z x ./env.sh
+pass	{src} -Z ./env.sh
+pass	{src} --zz x ./env.sh
+pass	{src} -Z x ./env.sh /dev/stdin
+pass	{src} -p /x ./env.sh
+## source-option-stdin
+shell	{src} -Z x /dev/stdin
+shell	{src} -Z x /dev/fd/0
+shell	{src} -Z x /dev/fd/3
+shell	{src} -Z x /proc/self/fd/0
+shell	{src} -Z x /proc/self/fd/3
+shell	{src} -Z x /proc/thread-self/fd/0
+shell	{src} -Z x /proc/1234/fd/0
+shell	{src} -Z x /proc/1234/task/1235/fd/0
+## source-stdin
+shell	{src} /dev/stdin
+shell	{src} /dev/fd/0
+shell	{src} /dev/fd/3
+shell	{src} /proc/self/fd/0
+shell	{src} /proc/self/fd/3
+shell	{src} /proc/thread-self/fd/0
+shell	{src} /proc/1234/fd/0
+shell	{src} /proc/1234/task/1235/fd/0
+## timeout
+destructive	{timeout} 5 -k 1 rm -rf "$D"
+destructive	{timeout} -k 1 5 rm -rf "$D"
+destructive	{timeout} -k 1 5 -s KILL rm -rf "$D"
+destructive	{timeout} 5 -s KILL -k 1 rm -rf "$D"
+destructive	{timeout} 5 --kill-after=1 rm -rf "$D"
+destructive	{timeout} 5 --kill-after 1 --signal KILL rm -rf "$D"
+destructive	{timeout} 5 --signal=KILL rm -rf "$D"
+destructive	{timeout} 5 --foreground rm -rf "$D"
+destructive	{timeout} 5 --preserve-status rm -rf "$D"
+destructive	{timeout} 5 -v rm -rf "$D"
+destructive	{timeout} 5 -vk 1 rm -rf "$D"
+destructive	{timeout} 5 -- rm -rf "$D"
+destructive	{timeout} -s KILL 5 -- rm -rf "$D"
+git-form	{timeout} 5 -k 1 git -C /x status
+git-form	{timeout} -k 1 5 -s KILL git -C /x status
+pass	{timeout} 5 -k 1 ls
+pass	{timeout} -s KILL 5 go test ./...
+pass	{timeout} 5 go test ./...
+pass	{timeout} 5 ls -k 1
+## value-long
+destructive	{w} --{o} v rm -rf "$D"
+destructive	{w} --{o}=v rm -rf "$D"
+pass	{w} --{o} git -C /x status
+## value-short
+destructive	{w} -{o} v rm -rf "$D"
+destructive	{w} -{o}v rm -rf "$D"
+pass	{w} -{o} git -C /x status
+## wrapper
+destructive	{w} rm -rf "$D"
+git-form	{w} git -C /x status
+pass	{w} ls
+pass	{w} go test ./...
+## wrapper-option
+destructive	{w} -Z rm -rf "$D"
+destructive	{w} -Z x rm -rf "$D"
+destructive	{w} -ZY x rm -rf "$D"
+destructive	{w} --zz rm -rf "$D"
+destructive	{w} --zz x rm -rf "$D"
+git-form	{w} -Z x git -C /x status
+git-form	{w} --zz x git -C /x status
+shell	{w} -Z x bash -c 'ls'
+shell	{w} --zz x bash -c 'ls'
+shell	{w} -Z x bash /dev/stdin
+shell	{w} -Z x bash <(echo ls)
+pass	{w} -Z x ls
+pass	{w} --zz x ls
+pass	{w} -Z ls

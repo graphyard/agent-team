@@ -1,0 +1,3 @@
+# Keep the bytes of the patches of the core sources: git apply needs them as
+# they are.
+library/patches/** -text
