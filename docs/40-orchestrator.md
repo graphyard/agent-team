@@ -786,20 +786,22 @@ repository.
   caller inside the team core; the core name; the start record. The README
   section "Run a team under herdr" shrinks to build, start and attach.
 - Removes: the edits of `team.sh` and `gui.sh` for each session, the member
-  loop of the README, and the stale core (G6). A member that is blocked at
-  the start is named with its screen, not found by a look at each pane
-  (G4).
+  loop of the README, the stale core (G6), and the clicks on trust prompts
+  (D5). A member that is blocked at the start is named with its screen,
+  not found by a look at each pane (G4).
 - Checks: unit tests of the environment (the `HC_*` variables of the caller
   are dropped, and `HC_SESSION` and the XDG folders are set) and of the
   core name. Live tests: each member of a fixture session is idle after
   `start`; with `--task`, `first_message.sent` is true; after `stop`, the
   core is down; a second build starts a second core and does not touch the
-  first; a member that waits on a trust prompt makes `start` fail with its
-  name and screen (P4a). The next dogfood run starts with
+  first; a trust prompt for a path in `trust_paths` is accepted; a member
+  that waits on a trust prompt for a path outside `trust_paths` makes
+  `start` fail with its name and screen, with the prompt still open
+  (P4a). The next dogfood run starts with
   `agent-team start --hc-prefix at-test-`.
 - R-IDs: R20, R22; R33 (the first brief by `--task`). Items: `B-195`,
   `B-055` (part (1) of the member lifecycle).
-- Probes: P1, P11, P4a.
+- Probes: P1, P11, P4a, P4b.
 - Widened on 2026-12-21 (`B-195`, owner decision S2a1-W), after what failed
   at the restart of the team that day. `start` also does four things:
   1. It passes the agent environment of the caller into the herdr core
@@ -854,20 +856,17 @@ needs no `hc` and no probe, and it removes the `cd` of both coordinators
   S2g.
 - Removes: the watch loop of the outside session (`improve-candidates.md`
   item 5), `/clear` and the owner stop before a verdict (`I-76`, `I-92`),
-  the clicks on trust prompts (D5), and the `cd` mistakes of the members
-  that start in the worktree (M1).
+  and the `cd` mistakes of the members that start in the worktree (M1).
 - Checks: live tests: after `restart`, the member is a new process with
   `first_message.sent` true; `watch` returns the blocked member and its
   screen, returns a member that went idle after work, and returns a
-  timeout when nothing happens; `watch` presses no key; a trust prompt for
-  a path in `trust_paths` is accepted, and one for another path stops the
-  start with the prompt still open; `restart --cwd` refuses a folder that
-  is not a worktree below the work root. In the next dogfood run, the
+  timeout when nothing happens; `watch` presses no key; `restart --cwd`
+  refuses a folder that is not a worktree below the work root. In the next dogfood run, the
   owner answers no question in a pane that `watch` did not report.
 - R-IDs: R20, R21, R22, R23. Items: `B-040`, `B-196`, and the guard of
   the folder of each git command (ADR 0044) for the members that start in
   the worktree.
-- Probes: P2, P4b, P8.
+- Probes: P2, P8.
 - Leaves: the orchestrator.
 
 ### 7.5 S2c1: the rename
@@ -1038,9 +1037,9 @@ of the [research note](10-research/20-orchestrator-facts.md).
 | Step | Probes |
 |---|---|
 | Before S2 (the first improve batch) | P17 |
-| S2a1 | P1, P11, P4a |
+| S2a1 | P1, P11, P4a, P4b |
 | S2a2 | none |
-| S2b | P2, P4b, P8 |
+| S2b | P2, P8 |
 | S2c1 | none |
 | S2c2 | P3, P6, P12, P16, P18 |
 | S2c3 | none |
@@ -1356,7 +1355,7 @@ changes", with 14 Important and 12 Minor findings.
 
 | Finding | Response |
 |---|---|
-| I-1 | Done. The research note gives each probe its step; section 7.12 lists them; S2a1 waits for P1, P11 and P4a. |
+| I-1 | Done. The research note gives each probe its step; section 7.12 lists them; S2a1 waits for P1, P11, P4a and P4b. |
 | I-2 | Done. `--check` moved to S2b, the project commit in the manifest to S2d, and the exception of the environment rule to S2c2. |
 | I-3 | Done. `restart --cwd` in S2b (owner answer 4); no trust answer for a worktree path (owner answer 2); `land` in S2a2 for the push of both coordinators. |
 | I-4 | Done. The deny rules are called guards for the plain form, with their prompt rules kept; P7 has the path and wrapper forms; `status` and `read` let the orchestrator run no `hc` at all. |

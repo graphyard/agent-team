@@ -276,8 +276,7 @@ func TestExpiryExcludesCountingTasks(t *testing.T) {
 }
 
 // TestLessonItemChecksOnDisk runs the checks of the waiting lessons and of the
-// merged Home on the files of this repository. Until the files have moved, the
-// items are none and no lesson waits.
+// merged Home on the files of this repository.
 func TestLessonItemChecksOnDisk(t *testing.T) {
 	t.Parallel()
 	lessons := diskLessons(t).lessons
