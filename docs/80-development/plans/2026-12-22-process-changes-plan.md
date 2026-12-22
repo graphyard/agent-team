@@ -29,14 +29,14 @@ are in `internal/resolve`.
 |---|---|---|---|
 | A1: GV-15 parts 1 to 6 and GV-17, one section | section 13 (13.1 to 13.7) | the rows A2 to A6 | `TestRulesOfATask` |
 | A2: each persona reads its parts | section 13 | `lead-trial.yaml` rules 27 to 31, `developer-done.yaml`, `reviewer-trial.yaml`, `adversarial-reviewer-trial.yaml`, `process-steward.yaml` | `TestProjectPatchesBuild` (marks), `TestProjectRulesHaveMarks` |
-| A3: P2 findings (part 3) | section 13.3 | lead rules 2, 6, 7, 12, 15 and 21; the developer, reviewer and adversarial-reviewer patches; `.claude/rules/quality.md` section 5 and `.claude/rules/docs.md` section "Layout"; section 6.4 "Small review findings" | `TestRulesOfATask`, the marks, `TestRulePointers` |
-| A4: owner decisions (part 5) | section 13.5 | lead rules 9 and 15 | `TestRulesOfATask`, the marks |
+| A3: P2 findings (part 3) | section 13.3 | lead rules 2, 5, 6, 7, 12, 15 and 21; the developer, reviewer and adversarial-reviewer patches; `.claude/rules/quality.md` section 5 and `.claude/rules/docs.md` section "Layout"; section 6.4 "Small review findings" | `TestRulesOfATask`, the marks, `TestRulePointers` |
+| A4: owner decisions (part 5) | section 13.5 | lead rules 7, 9 and 15 | `TestRulesOfATask`, the marks |
 | A5: plan review (part 6) | section 13.6; the list in `.agent-team/feedback/plan-attack-list.md` | lead rule 30; the adversarial-reviewer and steward patches; the table of task files (7.1); section 9 | `TestRulesOfATask`, the marks, `TestPlanAttackList`, `TestMeasureRows`, `TestRulePointers` |
 | A6: two tasks at one time (GV-17) | section 13.7 | lead rule 31; section 4; the team file member `reviewer-2` | `TestRulesOfATask`, the marks, `TestProjectPatchesBuild` (7 members), `TestRulePointers` |
-| A7: the measures | the table of section 7.1 | steward step 4; section 6.2 | `TestMeasureRows`, the marks |
+| A7: the measures | the table of section 7.1 | steward step 4 and step 6 (the parts of section 6.2); section 6.2 | `TestMeasureRows`, the marks |
 | A8a: which change of an item needs the owner | section 9 | section 6.4 ("Each improve step", items 1 and 2, and the expiry); section 8.3; steward step 6 and "Before the decision of the user" | `TestRuleHomeTexts`, `TestRuleOneHome`, `TestRulePointers`, the marks |
 | A8b: which file the closes check reads | section 6.4 "What a task closes" | section 9 item 7; backlog design section 7; lead rules 21 and 24 | `TestRuleHomeTexts`, `TestRuleOneHome`, `TestRulePointers`, the marks |
-| GV-18: a prompt points and does not restate | section 13, first paragraphs | the developer and steward patches | `TestRulesOfATask`, the marks |
+| GV-18: a prompt points and does not restate | section 13, first paragraphs | the developer and steward patches and the head of the lead patch | `TestRulesOfATask`, the marks, `TestRuleOneHome` |
 | A9: the decision record | `docs/90-decisions/0046-rules-of-a-task.md` | the index; ADR 0042 and ADR 0045 (status lines) | none: docs only |
 
 ## 3. Choices of this plan
@@ -70,21 +70,23 @@ are in `internal/resolve`.
 
 Changed:
 
-- `docs/80-development/50-process-feedback.md` (sections 1 status line, 4, 6.4,
-  7.1, 8.3, 9 and the new 13)
+- `docs/80-development/50-process-feedback.md` (the status line, sections 4, 6.2,
+  6.4, 7.1, 8.3, 9 and the new 13)
 - `docs/80-development/60-backlog-and-indexes.md` (section 7)
 - `.agent-team/personas/`: `lead-trial.yaml`, `developer-done.yaml`,
   `reviewer-trial.yaml`, `adversarial-reviewer-trial.yaml`,
   `process-steward.yaml`
 - `.agent-team/teams/default.yaml`
 - `.agent-team/feedback/plan-attack-list.md` (new)
+- `.agent-team/feedback/lessons/`: the eight files `L-20261222-*` (new) and
+  `I-18.md`, which the process steward wrote
 - `.claude/rules/quality.md` (section 5) and `.claude/rules/docs.md` (section
   "Layout")
 - `docs/80-development/README.md` (the list of plans)
 - `docs/90-decisions/0046-rules-of-a-task.md` (new), `README.md`, the status
   lines of ADR 0042 and ADR 0045
-- `docs/80-development/backlog/B-209.md` (to `done/`), `B-162.md`, and the two
-  generated indexes
+- `docs/80-development/backlog/B-209.md` (to `done/`), `B-162.md`, `B-206.md`,
+  `B-210.md` to `B-213.md` (new), and the two generated indexes
 - `internal/resolve/`: `projectlayer_test.go`, `taskrules_test.go` (new),
   `lessons_test.go` (`minLessons`)
 
@@ -97,7 +99,7 @@ Dependents of each change, found with `sh scripts/same-kind.sh` and
 | `otherReviewer = "reviewer-2"` in `denyrules_test.go` | a fixture team of the core; the new member of this repository is not in it, so no case compares a member with itself |
 | The deny rules of the adversarial reviewer for a review of `reviewer-2` | the core persona denies `review-*.md` by glob |
 | The marks of the steward for the moved rules | `stewardOwnerList`, `stewardLimit`; the `Closes:` marks of rule 21 and rule 24 of the lead |
-| The named steps of the lead rules | `TestTrialRulesNameCoreSections` (5 phrases that name a step; no new rule names a step) |
+| The named steps of the lead rules | `TestTrialRulesNameCoreSections` (4 phrases, which name 5 steps; no new rule names a step) |
 | The core texts that the trial rules override | `library/protocols/review-round.md` ("`approve-with-nits` ... follow-up task"), which stays: rule 2 of the lead points to 13.3 for each P2 |
 | The templates of the plan review | core `verdict-brief` and `verdict` (field `REVIEW SCOPE`), unchanged |
 | The test that reads the page | `TestProcessPageRules`, `designSection` users, `TestBacklogDesignValues` |
