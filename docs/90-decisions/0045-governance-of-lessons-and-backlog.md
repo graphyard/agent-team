@@ -1,6 +1,6 @@
 # ADR 0045: Governance of lessons and backlog
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0046](0046-rules-of-a-task.md) (which review findings go into a batch item, and the section of the page that holds the rule about an item change that needs the owner)
 - Date: 2026-12-21
 - Amends: [ADR 0031](0031-lesson-files-for-process-feedback.md) (the one folder
   of the lesson files, the status values, the `Tally` line and the checks),
