@@ -467,8 +467,8 @@ or narrows an item edits that item with its other docs, and moves a closed item
 with `git mv` in the commit of the work. Each writer sets `Kind`, `Priority` and
 `Target` from the tables of the design (P2 when it is not sure), and runs
 `make index`. The lead does not run it in a task worktree that another member
-wrote in: it runs it in a fresh copy of the tip and commits the two files that it
-writes (lead trial rule 21). A member other than these two does not add an item: it reports the
+wrote in: it runs it in a fresh copy of the tip with the new item file, and commits the item file and the two
+files that it writes as one commit (lead trial rule 21). A member other than these two does not add an item: it reports the
 needed item in its output file.
 
 **Small review findings.** A finding that a reviewer ranks P2 and whose fix is

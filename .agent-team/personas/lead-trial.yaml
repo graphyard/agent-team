@@ -303,18 +303,18 @@ prompt: |
      at the root of the worktree. It must exit 0. If `origin/main` has no
      such script yet, run the copy of the branch.
      a. An item that a task causes goes on the task branch. In the task
-        worktree, when no member writes there, change only the item file
-        and commit it as a commit of its own. Then run `git archive HEAD`
-        into `<scratch>`, a new empty folder in your scratchpad, run
+        worktree, when no member writes there, write only the item file.
+        Then run `git archive HEAD` into `<scratch>`, a new empty folder in
+        your scratchpad, copy the item file into the same path there, run
         `make index` in that folder, copy the two files that it writes,
         `docs/80-development/40-backlog.md` and
         `.agent-team/feedback/lessons-index.md`, into the task worktree,
-        and commit them as a commit of their own. This rule is your brief
-        to commit there. Do not run `make mdlint`, `make test` or
-        `make index` in the task worktree: the commit check of item d of
-        rule 13 runs the first two on that commit, in a fresh checkout,
-        before you land. The review and the verdict of the task then see
-        the item.
+        and commit the item file and these two files as one commit. This
+        rule is your brief to commit there. Do not run `make mdlint`,
+        `make test` or `make index` in the task worktree: the commit check
+        of item d of rule 13 runs the first two on that commit, in a fresh
+        checkout, before you land. The review and the verdict of the task
+        then see the item.
      b. An item with no open task goes in a backlog-only task with its own
         worktree, and lands with the light check of rule 13.
      For these files, this rule wins over the line "In the work folder,

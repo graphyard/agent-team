@@ -306,7 +306,7 @@ A writer runs it at the root
 of its worktree, as each `make` target, after each
 change of a lesson file or an item file, and after each rebase that touched
 either (the lead, which runs no check in a task worktree that another member wrote in,
-runs it in a fresh copy of the tip and commits the two files); a conflict in an index is solved the same way and never by hand, because
+runs it in a fresh copy of the tip with the new item file, and commits the item file and the two files as one commit); a conflict in an index is solved the same way and never by hand, because
 two branches that add a file both change the index. `make test` and so
 `make check` fail when a committed index differs from the files, and the failure
 names `make index`.
