@@ -569,10 +569,9 @@ The lead logs each question that it brings to the user in `log.md`, on one line
 for each question: the words "Owner question", the time, the stage of the task
 ("before the first brief" or "after the first brief") and the question.
 
-The [backlog](40-backlog.md) row that starts "Write two scripts that check the
-names in a brief" is the home of the token measure: where the transcripts are,
+The item `B-159` is the home of the token measure: where the transcripts are,
 how to match one to a member, and what is open for a session with more than one
-task (part (4) of the row).
+task (part (4) of the item).
 
 The table of task files is the one home of the kinds of files in a task
 folder, of their rounds and of their process notes. Lead rules 8 and 17

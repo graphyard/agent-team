@@ -38,18 +38,16 @@ The team of this run was built from `9c902e0`.
 
 ## Open queue, in the owner's order
 
-1. Templates task (R10, R11, R32), with one developer. The backlog row
-   "Turn off the codegraph usage data for the commands of the members"
-   comes before it.
-2. The verdict and Claude rules backport: part (3) of the backlog row "Move
-   the review rules of the first dogfood run into the core library", with
+1. Templates task (R10, R11, R32), with one developer. The task that turned
+   off the codegraph usage data for the commands of the members is done.
+2. The verdict and Claude rules backport: part (3) of `B-042`, with
    O2 (live facts `I-91` into rule 5 of
    `library/fragments/operating-rules.md`), O4 (the hotspot rule) and V1-2
    of the lesson files task (the `I-94` examples of
    `.agent-team/fragments/process-notes.md`), and the auto mode default.
    When it lands, tell the session that sets up a team for another project.
 3. S2a1, then the rest of section 7 of the orchestrator design. Before the
-   plan of S2a1: the backlog row on `start`, which checks a core by its
+   plan of S2a1: `B-041`, which makes `start` check a core by its
    process.
 
 ## Decisions that wait for the user
