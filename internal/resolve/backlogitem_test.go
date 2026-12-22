@@ -21,8 +21,9 @@ const (
 	backlogDir   = "docs/80-development/backlog"
 	closedFolder = "closed"
 	// minBacklogItems is the number of item files when the backlog became
-	// files. An item file stays for life, so the count never goes down.
-	minBacklogItems = 200
+	// files: 200 from the rows of the table and 8 that were new. An item file
+	// stays for life, so the count never goes down.
+	minBacklogItems = 208
 	// maxItemTitle is the longest title of an item, in characters.
 	maxItemTitle = 100
 	// itemIDPattern is the ID of an item: three digits from 001 to 999, or more

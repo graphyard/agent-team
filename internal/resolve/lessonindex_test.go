@@ -151,7 +151,7 @@ func assertIndex(t *testing.T, name, got string) {
 // TestLessonIndex compares the lesson index with the lesson files.
 func TestLessonIndex(t *testing.T) {
 	t.Parallel()
-	assertIndex(t, lessonIndexFile, buildLessonIndex(diskLessons(t).lessons, diskItems(t)))
+	assertIndex(t, lessonIndexFile, buildLessonIndex(diskLessons(t).lessons, diskBacklog(t).items))
 }
 
 // indexLesson returns a lesson for the index tests, in the folder of its status

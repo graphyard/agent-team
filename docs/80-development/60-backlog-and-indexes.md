@@ -2,13 +2,13 @@
 
 > **Status:** Partly implemented.
 > Built: the lesson tests for the three folders, the lesson index and `make
-> index`, the item parser and the checks of the items on fixtures, the backlog
-> index builder, the check of the IDs, the waiting lessons and
-> `scripts/check-closes.sh`.
-> Not yet: the item files and the lesson folders `done/` and `retired/` (the
-> on-disk tests of the items wait for them), the check of the old form, and the
-> backlog index, which stays a table until the move of the task
-> `2026-12-21-governance` ([plan](plans/2026-12-21-governance-plan.md)).
+> index`, the item parser and the checks of the items, the 208 item files and
+> the generated backlog index, the check of the IDs on fixtures, the waiting
+> lessons and `scripts/check-closes.sh`.
+> Not yet: the move of the lesson files into `done/` and `retired/`, and with it
+> the check of the IDs of the lesson files on disk and the check of the old form
+> ([plan](plans/2026-12-21-governance-plan.md), the task
+> `2026-12-21-governance`).
 
 This page is the one home of the format of a backlog item, of the values of its
 fields, of the checks that `make check` runs on the lesson files and the item

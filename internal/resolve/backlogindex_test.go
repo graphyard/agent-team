@@ -90,9 +90,7 @@ func buildBacklogIndex(items map[string]item) string {
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// TestBacklogIndex compares the backlog index with the item files. diskBacklog
-// skips it until the files have moved (filesMoved): until then the backlog page
-// is the table, and make index must not write it.
+// TestBacklogIndex compares the backlog index with the item files.
 func TestBacklogIndex(t *testing.T) {
 	t.Parallel()
 	assertIndex(t, backlogIndexFile, buildBacklogIndex(diskBacklog(t).items))
