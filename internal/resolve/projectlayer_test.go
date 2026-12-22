@@ -304,10 +304,11 @@ func leadMarks() []string {
 		"Write the line `Closes:` of its own in the `task-brief.md` of each task, after the field `CONSTRAINTS`, " +
 			"with the IDs that the task closes or the word `none`",
 		"A small review finding gets no item of its own: add it to the batch item of its area",
-		"Then run `git archive HEAD` into `<scratch>`, a new empty folder in your scratchpad, " +
+		"write only the item file. Then run `git archive HEAD` into `<scratch>`, " +
+			"a new empty folder in your scratchpad, copy the item file into the same path there, " +
 			"run `make index` in that folder, copy the two files that it writes, " +
 			"`docs/80-development/40-backlog.md` and `.agent-team/feedback/lessons-index.md`, " +
-			"into the task worktree, and commit them as a commit of their own.",
+			"into the task worktree, and commit the item file and these two files as one commit.",
 		"Do not run `make mdlint`, `make test` or `make index` in the task worktree: " +
 			"the commit check of item d of rule 13 runs the first two on that commit, " +
 			"in a fresh checkout, before you land.",
