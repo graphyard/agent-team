@@ -30,9 +30,10 @@ func oldRowForms() []*regexp.Regexp {
 // that the checks of the IDs read (refForms). The dated records and the design
 // page, which quote the old form, are not read.
 func oldRowRefs(fsys fs.FS) []string {
+	forms := oldRowForms()
 	return readRefFiles(fsys, func(name, text string, _ []*regexp.Regexp) []string {
 		var problems []string
-		for _, re := range oldRowForms() {
+		for _, re := range forms {
 			for _, loc := range re.FindAllStringIndex(text, -1) {
 				line := 1 + strings.Count(text[:loc[0]], "\n")
 				problems = append(problems, fmt.Sprintf("%s:%d: %q is the old form of a reference: use the ID",
