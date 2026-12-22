@@ -167,6 +167,10 @@ func itemClosedCases() []itemCase {
 			text: closedOf("governance: landed", "governance landed"),
 		},
 		{
+			name: "a Closed line with no reason", folder: doneFolder, want: fieldClosed,
+			text: closedOf("governance: landed in that task", "governance:"),
+		},
+		{
 			name: "a Closed line with an unknown member", folder: doneFolder, want: fieldClosed,
 			text: closedOf("2026-12-21-governance:", "nobody:"),
 		},
@@ -300,7 +304,7 @@ func TestReadBacklog(t *testing.T) {
 	} {
 		tests = append(tests, list...)
 	}
-	compared := testutil.CountCases(t, 69)
+	compared := testutil.CountCases(t, 70)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
