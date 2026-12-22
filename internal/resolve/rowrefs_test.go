@@ -17,12 +17,14 @@ import (
 
 // oldRowForms returns the forms of a reference from before the move, when a backlog
 // item was a row of a table: the words "row that starts" ("rows that start",
-// "the one that starts"), and the word "row" or "rows", with or without a colon,
-// followed by a quoted text (design section 4). Whitespace joins the words, so
-// a phrase that wraps over two lines is found.
+// "the one that starts", with or without "with") and the word "row" or "rows",
+// with or without a colon and a capital letter. Each is refused only when a
+// quoted text follows (design section 4), so that a sentence such as "the one
+// that starts the work" is valid. Whitespace joins the words, so a phrase that
+// wraps over two lines is found.
 func oldRowForms() []*regexp.Regexp {
 	return []*regexp.Regexp{
-		regexp.MustCompile(`\b(?:rows?|ones?)\s+that\s+starts?\b`),
+		regexp.MustCompile(`(?i)\b(?:rows?|ones?)\s+that\s+starts?\s+(?:with\s+)?[“"]`),
 		regexp.MustCompile(`\b[Rr]ows?\b:?\s+[“"]`),
 	}
 }
@@ -78,14 +80,19 @@ func TestNoRowReferences(t *testing.T) {
 		{name: "the plural and a quote", path: page, text: `see the rows "Add a guard" and "Fix a gap"`, want: true},
 		{name: "a colon and a quote", path: page, text: `Related rows: "Add a guard"`, want: true},
 		{name: "the one that starts", path: page, text: `the one that starts "Add a guard"`, want: true},
-		{name: "rows that start", path: page, text: "rows that start with the word Add", want: true},
-		{name: "ones that start", path: page, text: "the ones that start with the word Add", want: true},
+		{name: "rows that start and a quote", path: page, text: `the rows that start "Add a guard"`, want: true},
+		{name: "ones that start with a quote", path: page, text: `the ones that start with "Add a guard"`, want: true},
+		{name: "a capital, that starts, a quote", path: page, text: `Row that starts "Add a guard"`, want: true},
+		{name: "the one that starts, plain", path: page, text: "The first brief is the one that starts the work."},
+		{name: "rows that start, plain English", path: page, text: "The rows that start the table are headings."},
+		{name: "ones that start, plain English", path: page, text: "Take the ones that start with the word Add."},
+		{name: "a capital row that starts, plain English", path: page, text: "Row that starts the line wraps."},
 		{name: "a capital letter, a colon and a quote", path: page, text: `Rows: "Add a guard"`, want: true},
 		{name: "a phrase that wraps over two lines", path: page, text: "the row that\nstarts \"x\"", want: true},
 		{name: "the word row with no quote", path: page, text: "a backlog row of the old table"},
 		{name: "a session file", path: ".agent-team/sessions/s1/notes.md", text: starts},
 	}
-	compared := testutil.CountCases(t, 21)
+	compared := testutil.CountCases(t, 26)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
