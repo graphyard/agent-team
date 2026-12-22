@@ -260,15 +260,18 @@ func TestWaitsRecentLineOnPage(t *testing.T) {
 func TestExpiryExcludesCountingTasks(t *testing.T) {
 	t.Parallel()
 	compared := testutil.CountCases(t, 2)
-	for _, tt := range []struct{ start, want string }{
-		{"**Expiry.**", "neither does a task in which the steward only counted notes"},
-		{"**The expiry of a P3 item.**", "neither is a task in which the steward only counted notes"},
+	for _, tt := range []struct{ name, start, want string }{
+		{"lesson", "**Expiry.**", "neither does a task in which the steward only counted notes"},
+		{"P3 item", "**The expiry of a P3 item.**", "neither is a task in which the steward only counted notes"},
 	} {
-		paragraph := designSection(t, processFeedbackPage, tt.start, "\n\n")
-		if !strings.Contains(words(paragraph), tt.want) {
-			t.Errorf("the paragraph %q has no sentence with %q", tt.start, tt.want)
-		}
-		compared()
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			paragraph := designSection(t, processFeedbackPage, tt.start, "\n\n")
+			if !strings.Contains(words(paragraph), tt.want) {
+				t.Errorf("the paragraph %q has no sentence with %q", tt.start, tt.want)
+			}
+		})
 	}
 }
 
