@@ -37,7 +37,7 @@ lessons (section 8).
   with a title and 8 fixed fields (`Kind`, `Priority`, `Status`, `Target`,
   `Recurring`, `Source`, `Seen`, `Closed`) and three sections (`What`,
   `Why it waits`, `Done when`). The values of `Kind` (eight, GV-9), `Priority`,
-  `Status` and `Target` (28, from the first sort) come from fixed lists. The
+  `Status` and `Target` come from fixed lists. The
   field `Recurring` marks work that repeats, so the expiry of P3 items skips it
   (GV-12). Done items are in `backlog/done/`, and merged and obsolete items are in
   `backlog/closed/`. `P1` means that a task of the order of the owner needs the
