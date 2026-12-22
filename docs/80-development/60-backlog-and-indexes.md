@@ -366,6 +366,7 @@ Each check below refuses with the path and the reason:
 | Dangling IDs | an ID that names no file, in the places of section 4 |
 | Old form | the words of the old form where section 4 forbids them |
 | Waiting lessons | a lesson that waits on a code fix (section 8 of the process page) and has a `streak` part or the status `done` |
+| Merged Home | a live lesson (a status that the folder `lessons/` holds) whose `Home` names an item with the status `merged`. The message names the item that it merged into, which the steward moves the `Home` to ([section 8 of the process page](50-process-feedback.md#8-the-lesson-files)) |
 | Indexes | an index that differs from the generated one |
 | Values | a page of this design whose tables differ from the constants |
 | Count | fewer items than `minBacklogItems`, and fewer lessons than `minLessons`: a file stays for life |
@@ -379,8 +380,7 @@ What the checks do not find: a priority, a kind or a target that is valid and
 wrong, a `Done when` that is vague, a stale `Seen`, and an expiry (the steward
 counts it by hand). Also what section 4 skips: an ID or a word of the old form in
 a dated record or in this page, and an `I-<number>` in a docs page (a review
-finding has the same form). And a lesson whose `Home` still names an item that
-merged, which the steward moves (section 8 of the process page).
+finding has the same form).
 
 **The landing check of closed items.** The script is `scripts/check-closes.sh`.
 It takes a base and the path of one file that names the closes: the task brief,

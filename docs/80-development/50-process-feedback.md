@@ -705,7 +705,8 @@ item by ID, and these cases change what the lesson does:
 
 - An item that closes as `merged` has not done the work. In the commit of the
   merge, the steward moves the `Home` of each lesson that names it to the item
-  that it merged into, and changes nothing else. The lesson keeps its status, and
+  that it merged into, and changes nothing else. A test refuses a live lesson
+  whose `Home` names a merged item and names the item that it merged into. The lesson keeps its status, and
   it still waits if the new item is live. So a merged item never sets the new
   status of a `planned` lesson (above).
 - An item that closes as `obsolete` will not be fixed. The lesson no longer waits.
@@ -716,8 +717,9 @@ item by ID, and these cases change what the lesson does:
   `shellwarden`. A test then refuses the `streak` part or the status `done` of
   that lesson and names the lesson and the item. The writer of the change tells the
   lead in its output file, and the lead asks the steward to drop the `streak` part
-  in the same branch (for a `done` lesson, to reopen it as above), because only
-  the steward changes a lesson file.
+  in the same branch (for a `done` lesson, to reopen it to the status that its
+  `Decided` line names, with no `streak` part, because it waits), because only the
+  steward changes a lesson file.
 
 **Triage and counts** (rules 1 and 3 of the lifecycle rules, owner decision
 GV-12, 2026-12-21; rule 2 is the three folders above, and rule 4 is the
@@ -749,7 +751,8 @@ the steward counts no more runs for it. A note that tags a `done` lesson
 `broken`, or a slip of its rule that the steward finds in an archive, reopens it.
 This is a record, with no approval: the steward moves the file back to the live
 folder and sets `Status` to the status that the `Decided` line names, with
-`streak 0`, the same `Home` and the other numbers. So a prompt that names an
+`streak 0`, the same `Home` and the other numbers. A lesson that waits on a code
+fix (above) gets no `streak` part, so it is reopened with none. So a prompt that names an
 `adopted` lesson stays valid when the lesson is reopened. The steward counts runs
 for it again from 0.
 
@@ -993,8 +996,8 @@ approval ([section 9](#9-approvals-and-the-light-check)).
   - a recommendation in a `Measure` line;
   - a new lesson file with the status `proposed`;
   - a retired lesson that is `proposed` again with `Home: none`, and a `done`
-    lesson that is reopened to its status before `done` with `streak 0`, because
-    its mistake came back ([section 8](#8-the-lesson-files)), with the move of
+    lesson that is reopened to its status before `done` with `streak 0` (with no
+    `streak` part when it waits on a code fix), because its mistake came back ([section 8](#8-the-lesson-files)), with the move of
     its file;
   - a new backlog item, and the sort of an item into `P2` or `P3` or a change of
     its kind or target ([section 6.4](#64-the-backlog-in-the-work-of-the-team));
