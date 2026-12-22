@@ -1201,8 +1201,10 @@ says which fix goes to a task of its own (lesson `I-18`).
 A backlog item that comes up after the `merge` verdict of the whole task branch,
 such as the item of a P2 finding of that verdict, does not go on the task
 branch, because a commit there would need a new verdict. It goes in the first
-commit of the next task, or in a backlog-only task, and until then its row in
-`findings.md` holds it. Each earlier item of a task goes on the task branch.
+commit of the next task of the same run. When no next task starts in the run, it
+goes in a backlog-only task before the run ends. Until then a row in
+`findings.md` holds it, and the lead adds that row also for a gap that is no
+finding. Each earlier item of a task goes on the task branch.
 
 ### 13.4 The top risks of a task
 
@@ -1234,7 +1236,11 @@ stops that another decided rule names stay, for example a round or verdict limit
 a new P1 of the same kind, a refused push or check, a git command that a rule
 tells the lead to ask about, the restart of a member and the go to land. An
 input that only the user can give is such a stop too: `blocked` with a missing
-access, or a probe that members may not run.
+access, or a probe that members may not run. An approval of the owner that a
+file of `.claude/rules/` asks for while the code is written is such a stop too.
+A case that the design does not decide is an edge case, and a significant
+difference from what the design decides is a change of the scope, which goes to
+the owner.
 
 ### 13.6 The plan review
 
