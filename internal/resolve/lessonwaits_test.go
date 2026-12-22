@@ -275,6 +275,44 @@ func TestExpiryExcludesCountingTasks(t *testing.T) {
 	}
 }
 
+// TestProcessPageRules checks that the process page holds the sentences that
+// no other test reads: the counting rule N4 with its quoted text and its three
+// kinds, the number of counted runs for `done`, and the items that never
+// expire (owner decisions N4, GV-2 and GV-12, and the answer of 2026-12-22).
+func TestProcessPageRules(t *testing.T) {
+	t.Parallel()
+	compared := testutil.CountCases(t, 4)
+	for _, tt := range []struct{ name, start, want string }{
+		{
+			"N4 quoted text", "**A lesson that waits on a code fix**",
+			"Once a lesson is planned on a code fix, members write no more notes for it, " +
+				"and the steward records \"waits on `<item ID>`\" instead of adding breaks; " +
+				"after the fix lands, the guard's refusals are the measure.",
+		},
+		{
+			"N4 kinds and target", "**A lesson that waits on a code fix**",
+			"whose kind is `safety`, `bug` or `tooling`, or whose target is `shellwarden`",
+		},
+		{
+			"streak for done", "A counted run is the same for these two statuses",
+			"When the `streak` of a lesson is 3, the steward proposes `done` in the batch",
+		},
+		{
+			"items that never expire", "**The expiry of a P3 item.**",
+			"An item with `Recurring` `yes`, or with the target `shellwarden`, never expires",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			paragraph := designSection(t, processFeedbackPage, tt.start, "\n\n")
+			if !strings.Contains(words(paragraph), tt.want) {
+				t.Errorf("the paragraph %q has no sentence with %q", tt.start, tt.want)
+			}
+		})
+	}
+}
+
 // TestLessonItemChecksOnDisk runs the checks of the waiting lessons and of the
 // merged Home on the files of this repository.
 func TestLessonItemChecksOnDisk(t *testing.T) {
