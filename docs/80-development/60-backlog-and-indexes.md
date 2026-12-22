@@ -204,7 +204,7 @@ decision GV-16 added. A step of S2 is in the
 | `S2d` | Step S2d, the hand-off |
 | `S2e` | Step S2e, the improve phase |
 | `S2f` | Step S2f, close the second path |
-| `S2h` | Step S2h, spaces in the herdr app |
+| `S2h` | Step S2h, the task spaces in the herdr app |
 | `S2` | S2, the step is not set yet |
 | `S3` | Slice S3, personas and workflows |
 | `later` | A later slice, a second provider, or the orchestrator project |

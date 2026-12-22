@@ -790,8 +790,8 @@ repository.
   caller inside the team core; the core name; the start record. The README
   section "Run a team under herdr" shrinks to build, start and attach.
 - Removes: the edits of `team.sh` and `gui.sh` for each session, the member
-  loop of the README, the stale core (G6), and the clicks on trust prompts
-  (D5). A member that is blocked at the start is named with its screen,
+  loop of the README, the stale core (G6), the team space and the labels
+  by hand (D2, G7), and the clicks on trust prompts (D5). A member that is blocked at the start is named with its screen,
   not found by a look at each pane (G4).
 - Checks: unit tests of the environment (the `HC_*` variables of the caller
   are dropped, and `HC_SESSION` and the XDG folders are set) and of the
@@ -1035,7 +1035,7 @@ guard rows have the target `shellwarden`. The worktree start moved to S2b.
 - Goal: the work of each task shows in the app with no setup by hand. The
   team space is part 3 of the widening of S2a1 (section 7.2).
 - Ships: the task spaces of section 5.10.
-- Removes: the task spaces and their labels by hand (D2, D3, G7).
+- Removes: the task spaces by hand (D3).
 - Checks: a live test with the app: each task has a space on its worktree,
   with no member in it; `task clean` closes the task space before the
   worktree goes.
@@ -1370,7 +1370,7 @@ changes", with 14 Important and 12 Minor findings.
 
 | Finding | Response |
 |---|---|
-| I-1 | Done. The research note gives each probe its step; section 7.12 lists them; S2a1 waits for P1, P11, P4a and P4b. |
+| I-1 | Done. The research note gives each probe its step; section 7.12 lists them; S2a1 waits for P1, P11, P4a, P4b and P10. |
 | I-2 | Done. `--check` moved to S2b, the project commit in the manifest to S2d, and the exception of the environment rule to S2c2. |
 | I-3 | Done. `restart --cwd` in S2b (owner answer 4); no trust answer for a worktree path (owner answer 2); `land` in S2a2 for the push of both coordinators. |
 | I-4 | Done. The deny rules are called guards for the plain form, with their prompt rules kept; P7 has the path and wrapper forms; `status` and `read` let the orchestrator run no `hc` at all. |
