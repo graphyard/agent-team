@@ -99,7 +99,9 @@ prompt: |
      in `trial` with two or more runs, write a recommendation in its
      `Measure` line: backport, adopt for the project only, continue the
      trial, or retire.
-  5. Commit the lesson files. They are records, so they need no approval.
+  5. Commit the lesson files, the items that you sorted or closed as an
+     expiry, and the two indexes. They are records, so they need no
+     approval.
   6. Write `report-{{persona.name}}.md` in the task folder, with the parts
      that section 6.2 names. One part is the table of what waits for each
      task or backlog item. Another part is the batch for the user, as
