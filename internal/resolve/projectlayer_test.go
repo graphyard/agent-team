@@ -232,7 +232,9 @@ const (
 	stewardExpiryClose = "In the next step, close each listed item that has no new source: `git mv` it to " +
 		"`closed/`, set `Status` to `obsolete`, and set `Closed` with the reason `expired`."
 	stewardExpirySkip = "Never list or close an item with `Recurring` `yes`."
-	stewardOwnerList  = "Put in the batch each item with `Priority` `P0` or `P1` and a status other than `planned`, " +
+	stewardStreak     = "Put in the batch each `adopted` or `backported` lesson whose `streak` reaches 3, " +
+		"with the proposal `done`."
+	stewardOwnerList = "Put in the batch each item with `Priority` `P0` or `P1` and a status other than `planned`, " +
 		"each item whose status or kind is `decision`, and each change that needs the approval of the owner: " +
 		"an item set to `P0`, `P1` or `decision`, a change of an item that has `P0` or `P1`, " +
 		"and the close of an item as `merged` or `obsolete`."
@@ -314,6 +316,8 @@ func leadMarks() []string {
 			"in a fresh checkout, before you land.",
 		"Before you land, run the copy of the script that command 2 of item d of rule 13 puts in `<scratch>`, " +
 			"so that the author of the branch cannot change the check of its own closes",
+		"`sh '<scratch>/scripts/check-closes.sh' origin/main '<task folder>/task-brief.md'` " +
+			"at the root of the worktree. It must exit 0.",
 		"If `origin/main` has no such script yet, run the copy of the branch.",
 		// The lines of the lead that said "backlog row".
 		"(backlog item and the date of the owner's approval)",
@@ -347,9 +351,14 @@ func stewardMarks() []string {
 			"in one message for all such notes. This step is your brief to send it.",
 		"Put a single note in the list of your report, which takes over the list of the last report. " +
 			"For a second note of the same mistake, make a new lesson file with the status `proposed`.",
-		"Quote the archive only for a trial that the task used. Then look for the lessons and single notes " +
+		"3. Check each lesson in `trial`, `adopted` or `backported` against each archive: " +
+			"did the task use it, also with no note?",
+		"For an `adopted` or `backported` lesson, count the run and its `streak` as " +
+			"\"Done and reopened\" in section 8 says.",
+		"Quote the archive only for a lesson that the task used. Then look for the lessons and single notes " +
 			"that expire, and for the `planned` lessons whose item or task closed.",
 		stewardTriage, stewardSort, stewardExpiryList, stewardExpiryClose, stewardExpirySkip,
+		stewardStreak,
 		"write a recommendation in its `Measure` line: " +
 			"backport, adopt for the project only, continue the trial, or retire.",
 		"with the parts that section 6.2 names. " +
@@ -361,6 +370,12 @@ func stewardMarks() []string {
 			"- another change that waits for a task: add an item the same way, " +
 			"or use one that exists, and set the lesson to `planned`;",
 		stewardRetireHome, stewardMergedHome,
+		"and `git mv` the file to `lessons/retired/`. The file stays;",
+		"- `done`: `git mv` the file to `lessons/done/`, set the lesson to `done`, " +
+			"and write `done, was <former status>` in `Decided`;",
+		"Before a commit that changes a lesson file or an item file, also run `make index`.",
+		"edit and commit no file outside `.agent-team/`, `docs/80-development/backlog/` " +
+			"and `docs/80-development/40-backlog.md`, unless your brief names the file",
 		"8. Tell the lead, in the message with the path of your report, that the branch is ready for its check. " +
 			"Section 9 of `docs/80-development/50-process-feedback.md` says which check it gets.",
 		// The text after the steps.
@@ -390,7 +405,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 109)
+	comparedMarks := testutil.CountCases(t, 117)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {

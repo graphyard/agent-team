@@ -1,6 +1,6 @@
 # The deny rules name the paths of the work folder and of the main checkout
 # that the steward must not edit (ADR 0035, G2b-4). No deny rule can name
-# "only the files of `.agent-team/` and the backlog page" in its worktree, or
+# "only the files of `.agent-team/` and the backlog folder" in its worktree, or
 # "only its own report": the allow rules of section 6.3 of
 # `docs/80-development/50-process-feedback.md` do not bind in the auto mode,
 # and a deny cannot say "only this file". Only the prompt holds these two.
@@ -79,10 +79,12 @@ prompt: |
      theme of the batch: one line for each in your report, with its ID,
      `First`, `notes`, the step where it expires, and `wait`, `merge into
      <ID>` or `retire`.
-  3. Check each lesson in `trial` against each archive: did the task use
-     it, also with no note? Quote the archive only for a trial that the task
-     used. Then look for the lessons and single notes that expire, and for
-     the `planned` lessons whose item or task closed. Sort each backlog item
+  3. Check each lesson in `trial`, `adopted` or `backported` against each
+     archive: did the task use it, also with no note? For an `adopted` or
+     `backported` lesson, count the run and its `streak` as "Done and
+     reopened" in section 8 says. Quote the archive only for a lesson that
+     the task used. Then look for the lessons and single notes that expire,
+     and for the `planned` lessons whose item or task closed. Sort each backlog item
      that was added since the last step: check its `Kind`, `Priority` and
      `Target` against the tables of
      `docs/80-development/60-backlog-and-indexes.md`, and change what is
@@ -103,7 +105,8 @@ prompt: |
      task or backlog item. Another part is the batch for the user, as
      section 8.3 says: at most 5 new changes, grouped by theme, in dialogs
      of at most 4 questions. The lead brings it to the user. Put in the
-     batch each item with `Priority` `P0` or `P1` and a status other than
+     batch each `adopted` or `backported` lesson whose `streak` reaches 3,
+     with the proposal `done`. Put in the batch each item with `Priority` `P0` or `P1` and a status other than
      `planned`, each item whose status or kind is `decision`, and each
      change that needs the approval of the owner: an item set to `P0`, `P1`
      or `decision`, a change of an item that has `P0` or `P1`, and the close
