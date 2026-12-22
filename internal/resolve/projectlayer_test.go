@@ -4,6 +4,8 @@
 package resolve_test
 
 import (
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -383,9 +385,14 @@ func TestNumberedRules(t *testing.T) {
 		{"a numbered line with less indent", "prompt: |\n 1. Too shallow.\n", nil},
 		{"a number with no dot", "prompt: |\n  1 Not a rule.\n  A. Not a rule.\n", nil},
 		{"no prompt", "patches: core:personas/lead\n", nil},
+		{
+			"a paragraph break inside a rule",
+			"prompt: |\n  1. A rule\n\n     with a second paragraph.\n\n  Text of no rule.\n",
+			[]string{"1. A rule with a second paragraph."},
+		},
 	}
 
-	compared := testutil.CountCases(t, 6)
+	compared := testutil.CountCases(t, 7)
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -414,28 +421,135 @@ func TestProjectRulesHaveMarks(t *testing.T) {
 		"personas/reviewer-trial.yaml":             {reviewer},
 		"personas/adversarial-reviewer-trial.yaml": {adversarial},
 	}
-	marks := projectMarks()
-	// The lead has 26 rules, the process steward 8 steps and the developer 4 checks.
-	compared := testutil.CountCases(t, 38)
 
-	for name, text := range layerFiles(t) {
+	check := ruleProblems(layerFiles(t), members, projectMarks())
+	for _, p := range check.problems {
+		t.Error(p)
+	}
+
+	// The lead has 26 rules, the process steward 8 steps and the developer 4 checks.
+	const want = 38
+	if check.rules != want {
+		t.Errorf("compared %d numbered rules, want %d", check.rules, want)
+	}
+}
+
+// ruleCheck is the result of ruleProblems.
+type ruleCheck struct {
+	problems []string // each rule or file that fails the check
+	rules    int      // the number of numbered rules that it compared
+}
+
+// ruleProblems returns a problem for each numbered rule of a persona file in
+// files that has no mark in marks for a member in members[file], and for each
+// persona file with numbered rules and no member. A file outside personas/ is
+// not a persona file.
+func ruleProblems(files map[string]string, members, marks map[string][]string) ruleCheck {
+	var check ruleCheck
+
+	for _, name := range slices.Sorted(maps.Keys(files)) {
 		if !strings.HasPrefix(name, "personas/") {
 			continue
 		}
 
-		rules := numberedRules(text)
-		if len(rules) > 0 && len(members[name]) == 0 {
-			t.Errorf("%s has %d numbered rules and no member in this test", name, len(rules))
+		found := numberedRules(files[name])
+		if len(found) > 0 && len(members[name]) == 0 {
+			check.problems = append(check.problems,
+				fmt.Sprintf("%s has %d numbered rules and no member", name, len(found)))
 		}
 
-		for _, rule := range rules {
+		for _, rule := range found {
 			for _, who := range members[name] {
 				if !slices.ContainsFunc(marks[who], func(mark string) bool { return strings.Contains(rule, mark) }) {
-					t.Errorf("%s: no mark of %s in the rule %q", name, who, rule[:min(len(rule), 60)])
+					check.problems = append(check.problems,
+						fmt.Sprintf("%s: no mark of %s in the rule %q", name, who, rule[:min(len(rule), 60)]))
 				}
 			}
 
-			compared()
+			check.rules++
 		}
+	}
+
+	return check
+}
+
+func TestRuleProblems(t *testing.T) {
+	t.Parallel()
+
+	const (
+		first    = "First rule"
+		two      = "prompt: |\n  1. First rule.\n  2. Second rule.\n"
+		persona  = "personas/a.yaml"
+		fragment = "fragments/a.md"
+	)
+
+	tests := []struct {
+		name         string
+		files        map[string]string
+		members      map[string][]string
+		marks        map[string][]string
+		wantProblems []string // the start of each problem, in order
+		wantRules    int
+	}{
+		{
+			"each rule has a mark",
+			map[string]string{persona: two},
+			map[string][]string{persona: {"m"}},
+			map[string][]string{"m": {"1. First", "Second rule"}},
+			nil, 2,
+		},
+		{
+			"a rule with no mark",
+			map[string]string{persona: two},
+			map[string][]string{persona: {"m"}},
+			map[string][]string{"m": {first}},
+			[]string{"personas/a.yaml: no mark of m in the rule \"2. Second rule.\""},
+			2,
+		},
+		{
+			"a mark of another member",
+			map[string]string{persona: two},
+			map[string][]string{persona: {"m", "n"}},
+			map[string][]string{"m": {first, "Second rule"}, "n": {first}},
+			[]string{"personas/a.yaml: no mark of n in the rule \"2. Second rule.\""},
+			2,
+		},
+		{
+			"a rule and no member",
+			map[string]string{persona: two},
+			nil, nil,
+			[]string{"personas/a.yaml has 2 numbered rules and no member"},
+			2,
+		},
+		{
+			"numbered text outside personas",
+			map[string]string{fragment: "prompt: |\n  1. Not a rule of a persona.\n"},
+			nil, nil, nil, 0,
+		},
+		{"a persona with no numbered rule", map[string]string{persona: "prompt: |\n  Words.\n"}, nil, nil, nil, 0},
+	}
+
+	compared := testutil.CountCases(t, 6)
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+
+			got := ruleProblems(tt.files, tt.members, tt.marks)
+			if got.rules != tt.wantRules {
+				t.Errorf("compared %d rules, want %d", got.rules, tt.wantRules)
+			}
+
+			if len(got.problems) != len(tt.wantProblems) {
+				t.Fatalf("problems = %q, want %d starting %q", got.problems, len(tt.wantProblems), tt.wantProblems)
+			}
+
+			for i, p := range got.problems {
+				if !strings.HasPrefix(p, tt.wantProblems[i]) {
+					t.Errorf("problem %d = %q, want the start %q", i, p, tt.wantProblems[i])
+				}
+			}
+		})
 	}
 }
