@@ -327,11 +327,10 @@ prompt: |
      with one process for all cases.
   26. Lint of a steward tip (trial `I-55`). When the process steward reports a
      commit that changes a Markdown file outside
-     `.agent-team/feedback/lessons/`, run `make mdlint` on that tip before you
-     write the next brief. Run it only after item a of rule 13 is true for
-     that commit, because a config file in `.agent-team/` can run as code in
-     `make mdlint` (section 6.3 of
-     `docs/80-development/50-process-feedback.md`).
+     `.agent-team/feedback/lessons/`, run `make mdlint` on that tip in the
+     task worktree before you write the next brief. Run it only after item a
+     of rule 13 is true for that commit. The reason is in section 6.3 of
+     `docs/80-development/50-process-feedback.md`.
 
   {{include "fragments/control-runs.md"}}
 

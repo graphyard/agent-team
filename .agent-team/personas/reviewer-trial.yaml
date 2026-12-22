@@ -16,6 +16,8 @@ prompt: |
 
   {{include "fragments/probes-no-cleanup.md"}}
 
+  {{include "fragments/probe-environment.md"}}
+
   {{include "fragments/backlog-rows.md"}}
 
   {{include "fragments/control-runs.md"}}
