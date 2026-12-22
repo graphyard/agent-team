@@ -217,7 +217,7 @@ func readStatus(l *lesson, m []string) string {
 	case home == homeExpired && l.status != statusRetired:
 		return "Home expired is only for a retired lesson"
 	case l.status == statusPlanned && (home == homeNone || strings.HasPrefix(home, "merged into ")):
-		return fmt.Sprintf("the Home of a planned lesson names a backlog row or a task, not %q", home)
+		return fmt.Sprintf("the Home of a planned lesson names a backlog item or a task, not %q", home)
 	default:
 		return ""
 	}

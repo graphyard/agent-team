@@ -130,7 +130,7 @@ the lead rules of `I-3` are backported, because they need them; the round
 sections and "an earlier round stays as written" are core text since
 [ADR 0037](../90-decisions/0037-task-file-templates.md)), the
 trial text of lesson `I-89`, the process notes rule, which are features of
-this loop (section 2), the backlog rows rule of trial `L-20261216-f0a26a`
+this loop (section 2), the backlog items rule of trial `L-20261216-f0a26a`
 (`.agent-team/fragments/backlog-rows.md`, which the developer also
 includes), and the "General core" check and its rank, which are rules of
 this repository
@@ -157,7 +157,7 @@ splits each part by generality, as section 8.2 asks. The file stays as a patch o
 | Check 8, commit messages | Core and project | Core: follow the rules of the repository. Project: no attribution line (the fragment `commit-messages.md`) and the script `scripts/check-messages.sh`, whose refusals are in [section 14 of the static analysis design](10-static-analysis.md#14-message-check-and-same-kind-search) |
 | Check 9, design quality | Core | General |
 | "If you cannot do a check, write not done with the reason" | Core | General |
-| The includes of the General core check, the task file kinds, the backlog rows and the process notes, and the sentence about the output file for process notes | Project | Features of this loop |
+| The includes of the General core check, the task file kinds, the backlog items and the process notes, and the sentence about the output file for process notes | Project | Features of this loop |
 | New: the results of the `DONE WHEN` only in the report field, and a table of the checks (S10a, as T-53 amends it) | Core | Part of the report shape |
 | The marks `Trial` and the lesson IDs (`I-93`, `I-98`, `I-100`, `I-106`, `L-20261216-e03781`) in each check | Dropped | The core holds no lesson ID and no "trial" word. The rules that the marks name stay in the rows above |
 | New: check 10, the evidence for the red run | Core | For each change, the report gives the evidence that the rule asks for: each quoted run and each line with a reason (T-35, T-62, [ADR 0040](../90-decisions/0040-superpowers-skills-and-test-first.md)). The rule (T-4, T-13, T-19, T-23, T-62, T-64) has one home, `fragments/red-run.md` (T-52), which step 1 of the coding workflow and the review rubric include; section 6 of the team workflow gives the reasons for it |
