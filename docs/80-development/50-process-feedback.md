@@ -1,19 +1,22 @@
 # Process feedback
 
 > **Status:** Partly implemented.
-> Built: everything on this page except the rules of
-> [ADR 0045](../90-decisions/0045-governance-of-lessons-and-backlog.md), including
+> Built: everything on this page that code or a test checks, including
 > section 4.1, the split of the trial definition of done between the core and the
 > project layer ([ADR 0037](../90-decisions/0037-task-file-templates.md)), item 10
 > of section 8.2, with the core protocols of
-> [ADR 0039](../90-decisions/0039-protocols-between-members.md), and the rules
-> of [ADR 0042](../90-decisions/0042-short-improve-steps.md).
-> Not yet: the rules of ADR 0045: section 6.4, the three lesson folders, the
-> status `done` with the `streak` part, the lesson index, the counting rule of
-> section 8 for a lesson that waits on a code fix, and the backlog items of
-> [the backlog design](60-backlog-and-indexes.md). Until the task
-> `2026-12-21-governance` lands, the lesson files are in one folder and the
-> backlog is a table of rows that the lead writes.
+> [ADR 0039](../90-decisions/0039-protocols-between-members.md), the rules
+> of [ADR 0042](../90-decisions/0042-short-improve-steps.md), and the parts of
+> [ADR 0045](../90-decisions/0045-governance-of-lessons-and-backlog.md) that the
+> tests and the script of [the backlog design](60-backlog-and-indexes.md) check:
+> the three lesson folders, the status `done` with the `streak` part, the lesson
+> index and `make index`, the counting rule of section 8 for a lesson that waits
+> on a code fix (with the column `Waits on`), the format of an item file, and the
+> landing check `scripts/check-closes.sh` of section 6.4.
+> Not yet: the move of the task `2026-12-21-governance`. The lesson files are in
+> one folder, the backlog is a table of rows that the lead writes (no item file
+> exists), and the prompts do not yet say the rules of section 6.4 and section 8
+> for the item files and the lesson folders.
 
 This page describes how the team that develops agent-team captures feedback
 about its own way of working, and how that feedback becomes improvements:
@@ -686,8 +689,8 @@ whatever the status of the lesson (owner decision GV-11, 2026-12-21). The target
 there: their `Home` names the item `B-097`, a decision item. A lesson that waits
 has no `streak` part and gets no proposal of `done`, and a test refuses a
 `streak` part or the status `done` in it. When the steward finds a slip of such
-a lesson in an archive, it adds the `Recent` line `<task id>: waits on <item ID>`
-and changes no number of the `Tally`, not `notes` either. A member that writes a
+a lesson in an archive, it adds the `Recent` line
+`- <date> process-steward: <task id>: waits on <item ID>` and changes no number of the `Tally`, not `notes` either. A member that writes a
 note for such a lesson anyway adds nothing to the count. The column `Waits on` of
 the lesson index lists these lessons, so a member sees them before it writes a
 note.
