@@ -25,7 +25,8 @@ lessons (section 8).
   batch, and the owner approves it there (GV-2). The steward checks the archive
   of each task for these lessons as for a `trial` lesson, and the streak starts at
   0 when this task lands (GV-10). The `Tally` has an optional last part
-  `streak <n>` for this count. A break in a `done` lesson reopens it, as a record,
+  `streak <n>` for this count. A break in a `done` lesson, or a change of its item
+  that makes it wait on a code fix, reopens it, as a record,
   to the status that it had before `done`, with `streak 0` (with no `streak` part
   when it waits on a code fix).
 - **Lifecycle rules of the lessons** (GV-12, GV-13): a triage line for each

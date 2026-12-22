@@ -766,6 +766,8 @@ writes the decision in `Decided` with the status before it (`done, was adopted`
 or `done, was backported`). A `done` lesson keeps its `Home` and its tally, and
 the steward counts no more runs for it. A note that tags a `done` lesson
 `broken`, or a slip of its rule that the steward finds in an archive, reopens it.
+A change of its item that makes it wait on a code fix reopens it too (the paragraph "When the
+item of a lesson merges or changes").
 This is a record, with no approval: the steward moves the file back to the live
 folder and sets `Status` to the status that the `Decided` line names, with
 `streak 0`, the same `Home` and the other numbers. A lesson that waits on a code
@@ -1015,7 +1017,7 @@ approval ([section 9](#9-approvals-and-the-light-check)).
   - a new lesson file with the status `proposed`;
   - a retired lesson that is `proposed` again with `Home: none`, and a `done`
     lesson that is reopened to its status before `done` with `streak 0` (with no
-    `streak` part when it waits on a code fix), because its mistake came back or because its item is live again ([section 8](#8-the-lesson-files)),
+    `streak` part when it waits on a code fix), because its mistake came back or because it waits on a code fix again ([section 8](#8-the-lesson-files)),
     with the move of its file;
   - a new backlog item, and, for an item that has `P2` or `P3`, its sort into
     `P2` or `P3` and a change of its kind (not to `decision`) or target
