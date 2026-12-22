@@ -78,7 +78,7 @@ step:
   them too.
 - Section 9.2 of the orchestrator design plans "this page and the research
   note" for the overview (planned change, left by the owner).
-- The docs page check reads git-ignored files (backlog row). Push from a
+- The docs page check reads git-ignored files (backlog item). Push from a
   clean checkout until it is fixed.
 
 ## Open probes

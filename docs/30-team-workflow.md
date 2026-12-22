@@ -113,7 +113,7 @@ The owner decided these questions on 2026-12-11:
   `{{team.work_dir}}` (section 5). [ADR 0016](90-decisions/0016-extra-folders-in-settings.md)
   later took the work root out of `trust_paths`: it needs no trust.
 - **A project reached through a symlink** gets a different work root from
-  the same project at its real path. This stays a backlog row.
+  the same project at its real path. This stays a backlog item.
 
 The owner decided these questions later on 2026-12-11:
 
@@ -1021,7 +1021,7 @@ user says so.
   rules for `SendMessage` and `ListAgents`, as above.
   `lead` has no deny rule for the main checkout for now
   ([ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md), owner
-  decision G2b-31, with its backlog row). The prompt rule, no edit outside
+  decision G2b-31, with its backlog item). The prompt rule, no edit outside
   the work folder, stays. The lead writes no code, but its workflow writes
   files in a worktree and in a probe folder with commands. That the lead
   changes no file there is a prompt rule, and the ADR says which of these

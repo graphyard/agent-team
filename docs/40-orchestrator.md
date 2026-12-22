@@ -275,7 +275,7 @@ with two untracked patches.
    `blocked`. For a blocked member, read its screen (`hc read --lines 0`).
    When the screen is the trust prompt of Claude Code for a path in
    `trust_paths` of the build, accept it (owner decision D5 of the backlog
-   row on the trust prompt; keys from P4b) and check again. A trust prompt
+   item on the trust prompt; keys from P4b) and check again. A trust prompt
    for a path that exists only during a run, such as a task worktree, is
    never accepted (owner decision of 2026-12-15). Else stop, and print the
    member name and the screen. Never answer another dialog (R21).
@@ -594,7 +594,7 @@ the allow form with native rules. So each such guard keeps its prompt rule.
 | M4 | A fix removes an owner decision. | Run developer-report-name V5-1; lesson `I-62` | `task check`: the byte check of R6 and the list of removed lines that hold a decision, which the review gate must account for. | S2c2 for the removed lines; S2c3 for R6 |
 | M5 | Two rules conflict; a trial rule against an owner decision; a retired rule still in a prompt. | Lessons `I-63`, `I-67`; run additive-list-merge, `log.md:155-156` (lead rule 8 against R34); `lead-trial.yaml` rules 8 and 13 still name the `-process` task | A test: each lesson that a file of `.agent-team/` outside `feedback/` names is in `trial`, `adopted` or `core candidate` ([process feedback](80-development/50-process-feedback.md#8-the-lesson-files)). The one-home test of the tool lists ([ADR 0017](90-decisions/0017-additive-tool-lists.md), `109926f`). The first improve batch removes the `-process` text. A conflict between two prompt rules has no test; the owner batch shows each changed rule with the whole member prompt from `agent-team explain`. | before S2 |
 | M6 | A heredoc in `Bash`; `go clean -cache -modcache` ran from one. | Run commit-check-script; lessons `I-77`, `I-82` | A guard for the plain form of `go clean`, with two probes (lesson `I-82`). The [guard](20-config-generator.md#the-guard-and-the-member-boundary) refuses each heredoc; a deny rule cannot match a redirection (K3) and does not see a heredoc to a shell (K11). | first improve batch; S2g |
-| M7 | A member asks the user directly; dialogs in member panes. | Run 2026-12-12 D6, D23; backlog row on `AskUserQuestion` | `AskUserQuestion` denied for each member except the orchestrator. | S2c2 |
+| M7 | A member asks the user directly; dialogs in member panes. | Run 2026-12-12 D6, D23; backlog item on `AskUserQuestion` | `AskUserQuestion` denied for each member except the orchestrator. | S2c2 |
 | M8 | A fresh verdict by `/clear`, or a stop for the owner. | Run 2026-12-12 D15; run commit-check-script P-8; run additive-list-merge, analysis item 2 | `restart`. | S2b |
 | M9 | A missed relay; a member that stops with no message. | Run additive-list-merge, owner stops (c) and (e) | `watch` for each member that ends a turn, and the notes of herdr to the orchestrator. | S2b; S2c2 |
 | M10 | A stale core; a rebuild that does not reach the members. | G6; run 2026-12-12 D8 | A core for each build; `stop` checks that the core is down. | S2a1 |
@@ -632,8 +632,8 @@ The process work shrinks in six ways:
   It counts from the first build that has its text (R34, item 4). A trial is
   project text or a native rule in `.agent-team/`, so the improve commit
   carries it. No delivery step carries a trial.
-- **When a trial needs code.** It becomes a backlog row and a `planned`
-  lesson, and the delivery step that names the row carries it (section
+- **When a trial needs code.** It becomes a backlog item and a `planned`
+  lesson, and the delivery step that names the item carries it (section
   7). Its project text, if any, runs as a trial until then.
 - **How runs count.** Small vertical slices give more runs, so a trial
   reaches the two runs of a backport sooner. [Process
@@ -991,7 +991,7 @@ backlog page.
   the hook off.
 - Ships: the launch of section 5.8, the persona setting for the team core,
   and the refusals of `start` step 2.
-- Removes: no owner work. It removes the risk of D1 and of the backlog rows
+- Removes: no owner work. It removes the risk of D1 and of the backlog items
   on `disableAllHooks`, managed settings and two teams.
 - Checks: live tests: in a member, `hc ls` shows no team member and
   `hc send` to the orchestrator fails, while its status and `SendMessage`
@@ -1075,16 +1075,16 @@ of the [research note](10-research/20-orchestrator-facts.md).
 S2c3 changes prompt text within R1, R2 and R6 to R8, and needs no ADR. The
 improve phase gets its ADR at its backport (section 7.9).
 
-## 9. Backlog rows and other docs
+## 9. Backlog items and other docs
 
-### 9.1 Backlog rows
+### 9.1 Backlog items
 
-This revision adds two backlog rows: "Stop pinning the tool-list counts
+This revision adds two backlog items: "Stop pinning the tool-list counts
 of the project layer", for the owner decision of 2026-12-15 on the
 tool-list test (section 6.3), and "Push main to GitHub from a hook of the
 dogfood origin", for the second half of the decision on question 5. It
-changes no other row. When the owner accepts the
-plan, the slice plan of each step names its rows, and these moves apply:
+changes no other item. When the owner accepts the
+plan, the slice plan of each step names its items, and these moves apply:
 
 | Row (first words) | Today | Proposed |
 |---|---|---|
@@ -1136,7 +1136,7 @@ When the owner accepts the plan, these pages change with it:
 | Question 5: the push to GitHub stays with the owner, then a hook of the dogfood origin after two runs with the orchestrator that land with no defect | the process feedback design (section 4, the project layer of this repository); `B-108` |
 | Question 6: opus for both coordinators, and a token measure | the model table of R25; the token measure (process feedback design, section 7.1) |
 | Question 7, and answer 1 to the review: scope and order | the roadmap |
-| Answer 3 to the review: the tool-list test | the backlog row of section 9.1 |
+| Answer 3 to the review: the tool-list test | the backlog item of section 9.1 |
 
 ## 10. Questions for the owner
 
@@ -1370,7 +1370,7 @@ changes", with 14 Important and 12 Minor findings.
 | I-6 | Done, with one change. `task check` lists the removed lines that hold a decision (S2c2) and does the byte check of R6 (S2c3, N-4). It does not check that a decision ID is named in the newest brief: naming an ID does not show that a fix kept the decision, and the removed-line list is the check that found V5-1. `I-62` merges into `I-9` until then. |
 | I-7 | Done. The register reference test (at commit `838757d`) is in the change before S2 (section 7.1), and the first batch removes the `-process` text. |
 | I-8 | Done. P16; `watch` returns on each member that ends a turn after work; the orchestrator waits with `watch`; `notes = false` and `watch` are the fallbacks (section 4.2). |
-| I-9 | Done in part. Rows that an owner decision holds, or that a backlog row or a delivery step names, are exempt, and the rank counts the evidence of all runs. Not done: the status `core candidate` for `I-20` and `I-21`, because the owner decided on 2026-12-14 that they are not core candidates until refined more. |
+| I-9 | Done in part. Rows that an owner decision holds, or that a backlog item or a delivery step names, are exempt, and the rank counts the evidence of all runs. Not done: the status `core candidate` for `I-20` and `I-21`, because the owner decided on 2026-12-14 that they are not core candidates until refined more. |
 | I-10 | Done. Section 6.2, item 5. |
 | I-11 | Done. Section 6.3 names the check of the first batch; the owner decided the coupling (answer 3). |
 | I-12 | Done. Section 5.4: the orchestrator archives after its last write; the improve phase keeps its state in the work root; the hand-off gets the result line. |
@@ -1399,7 +1399,7 @@ approved their fixes on 2026-12-15.
 | N-2 | Done. Section 5.4, step 8: the result line is a commit of its own after step 7. |
 | N-3 | Done. Section 5.6 calls the `Edit` deny rules a guard for the plain form and keeps the prompt rule; K10 says what they stop; P18 probes the glob. |
 | N-4 | Done. The R6 check of `task check` moved to S2c3; S2c2 keeps the removed lines and the rounds. |
-| N-5 | Done. Sections 2, 3 and 9.3 hold both halves of question 5; a new backlog row holds the hook. |
+| N-5 | Done. Sections 2, 3 and 9.3 hold both halves of question 5; a new backlog item holds the hook. |
 | N-6 | Done. The first improve batch adds the token section of the run record template (at commit `838757d`); P17 moved to it. |
 | N-7 | Done. The update of the process feedback design waits for the backport of the improve phase (section 7.9). |
 | N-8 | Done. H14 cites the manual for `HC_SOCKET`; P15 asks what it selects. |
