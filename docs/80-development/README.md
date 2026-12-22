@@ -25,3 +25,4 @@ Implementation plans are in [plans/](plans/):
 - [Governance of lessons and backlog](plans/2026-12-21-governance-plan.md)
 - [The rules of a task](plans/2026-12-22-process-changes-plan.md)
 - [Hybrid CI](plans/2026-12-22-hybrid-ci-plan.md)
+- [The subfolders of the task folder](plans/2026-12-22-subfolders-plan.md)
