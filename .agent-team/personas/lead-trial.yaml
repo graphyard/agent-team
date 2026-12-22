@@ -258,7 +258,7 @@ prompt: |
      fix round that brings owner answers asks the developer to write each
      point with more than one reading as an open question in the report,
      not as a ruling.
-  18. Options for a record (trial `I-26`). Before you
+  18. Options for a record (lesson `I-26`). Before you
      offer the user options for a new task file name, a docs page or an
      ADR, read the rules and checks that cover it: `.claude/rules/docs.md`,
      the ADRs of the subject, and the tests that read the names, for
