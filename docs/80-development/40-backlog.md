@@ -45,7 +45,7 @@ None.
 | [B-052](backlog/B-052.md) | Rename the core persona lead to development-lead | feature | planned | S2c1 | Owner decision, 2026-12-13 |
 | [B-054](backlog/B-054.md) | Keep the send-message hook on when the project turns hooks off | safety | planned | S2f | Member messages final review (D2), owner decision 2026-12-13 |
 | [B-055](backlog/B-055.md) | Define the member lifecycle: a change of a persona reaches a member only with a new build | feature | planned | S2a1 | Dogfood run, 2026-12-12, owner decisions |
-| [B-056](backlog/B-056.md) | Give a team and each task a space in the herdr app | feature | planned | S2h | Dogfood run, 2026-12-12, owner decisions |
+| [B-056](backlog/B-056.md) | Give each task a space in the herdr app | feature | planned | S2h | Dogfood run, 2026-12-12, owner decisions |
 | [B-062](backlog/B-062.md) | Guard the task files of the templates task with deny rules and task check | safety | planned | S2c2 | Owner decisions T-6 and T-16, and the open question O2 of the code round, task 2026-12-17-templates; owner decision O3 of 2026-12-20, task 2026-12-20-improve-step-2 (parts (4) and (5)) |
 | [B-066](backlog/B-066.md) | Let the change brief name each copy of a changed rule | process | planned | G4 | Process steward report, task 2026-12-17-templates; owner decision O9 of 2026-12-20, task 2026-12-20-improve-step (change or keep) |
 | [B-069](backlog/B-069.md) | Do not read a failed git command as success in the older scripts | bug | open | tooling | Report of the developer, task 2026-12-17-templates, 2026-12-18 |
