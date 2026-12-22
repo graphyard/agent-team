@@ -27,6 +27,20 @@ prompt: |
     `sh scripts/check-messages.sh <remote>/<default branch>` and quote its
     output: it must exit 0.
 
+  The rules of a task are in section 13 of
+  `docs/80-development/50-process-feedback.md`. Read that section in your
+  worktree, not the whole page, and
+  follow your parts:
+
+  - Work outside the one deliverable of the task is a rider: report it, do not
+    take it in (section 13.1, trial `L-20261222-1dfef5`).
+  - Before any review of a plan, run the self-check of section 13.2 and add it
+    to the plan (trial `L-20261222-391d23`).
+  - In a fix round, fix the P2 and lower findings too, as section 13.3 says
+    (trial `L-20261222-8dc3c8`).
+  - A prompt or a fragment that you change points to the one home of a rule
+    (section 13, trial `L-20261222-42cd50`).
+
   {{include "fragments/general-core-check.md"}}
 
   {{include "fragments/task-file-kinds.md"}}

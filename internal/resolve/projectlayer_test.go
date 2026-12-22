@@ -193,20 +193,23 @@ func projectMarks() map[string][]string {
 		"`sh scripts/same-kind.sh '<pattern>'`",
 		"- Check 7, checks and simplify. The linter is `make lint` and the full checks are `make check`.",
 		"`sh scripts/check-messages.sh <remote>/<default branch>`",
-		probeRules,
+		probeRules, developerRulesRider, developerRulesSelfCheck, developerRulesP2, developerRulesPointer,
+	}, shared)
+
+	reviewerMarks := slices.Concat(items, []string{
+		"Write each new round of your output file as a new level-2 section",
+		"Review rounds: give each finding the ID",
+		probeRules, reviewerRulesSelfCheck, reviewerRulesP2, reviewerRulesRisks,
 	}, shared)
 
 	return map[string][]string{
-		developer:  developerMarks,
-		developer2: developerMarks,
-		reviewer: slices.Concat(items, []string{
-			"Write each new round of your output file as a new level-2 section",
-			"Review rounds: give each finding the ID",
-			probeRules,
-		}, shared),
-		adversarial: slices.Concat(items, []string{probeRules}, shared),
-		lead:        slices.Concat(leadMarks(), shared),
-		stewardName: slices.Concat(stewardMarks(), []string{waitsOnColumn, noteLessonID, noteSearchIndex}),
+		developer:     developerMarks,
+		developer2:    developerMarks,
+		reviewer:      reviewerMarks,
+		otherReviewer: reviewerMarks,
+		adversarial:   slices.Concat(items, []string{probeRules, adversarialPlanReview, adversarialP2}, shared),
+		lead:          slices.Concat(leadMarks(), shared),
+		stewardName:   slices.Concat(stewardMarks(), []string{waitsOnColumn, noteLessonID, noteSearchIndex}),
 	}
 }
 
@@ -241,14 +244,17 @@ const (
 	stewardStreak     = "Put in the batch each `adopted` or `backported` lesson whose `streak` reaches 3, " +
 		"with the proposal `done`."
 	stewardOwnerList = "Put in the batch each item with `Priority` `P0` or `P1` and a status other than `planned`, " +
-		"each item whose status or kind is `decision`, and each change that needs the approval of the owner: " +
-		"an item set to `P0`, `P1` or `decision`, a change of an item that has `P0` or `P1` except a new source, " +
-		"and the close of an item as `merged` or `obsolete`, except an expiry that you listed one step before."
-	stewardLimit = "Before the decision of the user, change no persona, fragment or team, no backlog item " +
-		"except the records that section 9 of `docs/80-development/50-process-feedback.md` lists " +
-		"(a new item; for an item that has `P2` or `P3`, its sort into `P2` or `P3` and a change of its kind " +
-		"(not to `decision`) or target; a new source, also of an item that has `P0` or `P1`; " +
-		"and the close of an item that expired after the owner saw it in the list of the step before), and"
+		"each item whose status or kind is `decision`, and each change that needs the approval of the owner, " +
+		"as section 9 of `docs/80-development/50-process-feedback.md` says."
+	stewardLimit = "Before the decision of the user, change no persona, fragment or team, " +
+		"no question of the attack list, no backlog item except the records that section 9 of " +
+		"`docs/80-development/50-process-feedback.md` lists, and"
+	stewardMeasures = "Count the measures of each task as section 7.1 says, " +
+		"and give each row of its table in your report."
+	stewardAttackList = "For the attack list of the plan review, propose each change in your batch, " +
+		"as section 13.6 says (trial `L-20261222-8105ce`)."
+	stewardPointer = "with the rule in one home and a pointer in each prompt " +
+		"(section 13, trial `L-20261222-42cd50`)"
 	stewardKept = "- a listed item that the owner keeps: set its `Seen` to the date of the decision, " +
 		"and change nothing else;"
 	stewardObsolete = "- the close of an item as `obsolete`: `git mv` it to `closed/`, set `Status` to `obsolete`, " +
@@ -280,6 +286,28 @@ const (
 		"(section 8 of `docs/80-development/50-process-feedback.md`)."
 )
 
+// The sentences of the project personas that point to the section "The rules
+// of a task" of the process page. Each is a mark of the prompts that have it.
+const (
+	developerRulesRider = "Work outside the one deliverable of the task is a rider: report it, " +
+		"do not take it in (section 13.1, trial `L-20261222-1dfef5`)."
+	developerRulesSelfCheck = "Before any review of a plan, run the self-check of section 13.2 " +
+		"and add it to the plan (trial `L-20261222-391d23`)."
+	developerRulesP2 = "In a fix round, fix the P2 and lower findings too, as section 13.3 says " +
+		"(trial `L-20261222-8dc3c8`)."
+	developerRulesPointer = "A prompt or a fragment that you change points to the one home of a rule " +
+		"(section 13, trial `L-20261222-42cd50`)."
+	reviewerRulesSelfCheck = "In a review of a plan, read its self-check (section 13.2, trial `L-20261222-391d23`)."
+	reviewerRulesP2        = "A P2 finding forces no further round (section 13.3, trial `L-20261222-8dc3c8`)."
+	reviewerRulesRisks     = "In your first review of a task, probe first the risks that your brief names " +
+		"(section 13.4, trial `L-20261222-547345`)."
+	adversarialPlanReview = "A brief with the field `REVIEW SCOPE: the plan` is a plan review: attack first " +
+		"the risks that it names, then the questions of `.agent-team/feedback/plan-attack-list.md` " +
+		"(section 13.6, trial `L-20261222-8105ce`)."
+	adversarialP2 = "In a final verdict, check each statement of a fixed P2 finding that your brief lists " +
+		"(section 13.3, trial `L-20261222-8dc3c8`)."
+)
+
 // leadRule21Marks returns the marks of the sentences of rule 21 of the lead that
 // the other marks of the rule do not cover.
 func leadRule21Marks() []string {
@@ -296,9 +324,41 @@ func leadRule21Marks() []string {
 	}
 }
 
+// leadTaskRuleMarks returns the marks of the sentences of the lead that point
+// to the section "The rules of a task" of the process page.
+func leadTaskRuleMarks() []string {
+	return []string{
+		"Only a reviewer verifies. For each P2 finding, whatever the `VERDICT` of the review, " +
+			"and for who may defer or waive a finding, follow section 13.3",
+		"The brief of a verdict lists the fixed P2 findings as section 13.3 says (trial `L-20261222-8dc3c8`).",
+		"run a scoped review round for the P0 and P1 fixes",
+		"Scoped verdicts (rule 11) and the plan review (section 13.6 of the process page) " +
+			"do not count for this limit.",
+		"and each P2 verified, deferred or waived (section 13.3, trial `L-20261222-8dc3c8`).",
+		"With the verdict, give the user the list of your lead rulings and all P2 rows at one time, " +
+			"the deferred ones as proposed backlog items (section 13.5).",
+		"After the batch, follow section 13.5 of the process page (trial `L-20261222-70fa32`).",
+		"When you ask the user during a task for a safety change or a scope change " +
+			"(section 13.5; a P2 finding is neither, section 13.3), state the cost",
+		"Defer them as section 13.3 of the process page says for a P2 finding of the final verdict " +
+			"(trial `L-20261222-8dc3c8`). They do not stop the landing.",
+		// Rules 27 to 31.
+		"27. One deliverable (trial `L-20261222-1dfef5`). At the start of a task, and when the task " +
+			"would grow, follow section 13.1 of `docs/80-development/50-process-feedback.md`.",
+		"28. Plan self-check (trial `L-20261222-391d23`). Before you brief a review of a plan, follow " +
+			"section 13.2 of the process page, and give the reviewer the self-check with the plan.",
+		"29. Top risks (trial `L-20261222-547345`). At the start of a task, follow section 13.4 of " +
+			"the process page: name the risks in `log.md` and in the first review briefs.",
+		"30. Plan review (trial `L-20261222-8105ce`). After the self-check of a plan and before any " +
+			"code, start the plan review, as section 13.6 of the process page says.",
+		"31. Two tasks (trial `L-20261222-7b19cd`). Before you start a second task while a task is " +
+			"open, follow section 13.7 of the process page. Name the task in each dialog with the user.",
+	}
+}
+
 // leadMarks returns the marks of the lead.
 func leadMarks() []string {
-	return slices.Concat(leadRule21Marks(), []string{
+	return slices.Concat(leadRule21Marks(), leadTaskRuleMarks(), []string{
 		"23. Dependents of a brief", "`agent-team explain --member <member>`",
 		"passes the \"General core\" check",
 		// Rules 25 and 26.
@@ -322,21 +382,20 @@ func leadMarks() []string {
 			"After each landing, write in `log.md` how many tasks landed since the last step. " +
 			"When the steward asks for the correct tag of a process note, ask the member that wrote the note. " +
 			"When the steward asks you for the IDs of its new items, give them out as in rule 21. " +
-			"In the round brief of the decisions of a step, " +
-			"or in its first brief when the step has no decision round, " +
-			"write the line `Closes:` with the IDs that the step closes. " +
-			"When a listed item gets a new source after that brief, " +
-			"write a round brief with the corrected line. " +
+			"For the line `Closes:` of a step, and for a new source of a listed item, follow " +
+			"\"What a task closes\" (section 6.4 of the process page). " +
 			"After a step that changes a prompt, ask the user to restart the team between two tasks.",
 		// Rules 1 to 12, 15 and 18 to 22.
 		"1. Keep `findings.md` in the task folder: one row per finding, never deleted.",
-		"Only a reviewer verifies. Only the user defers or waives. You record each change.",
+		"Other ends: deferred (backlog item, and who approved it and when)",
 		"Each fix brief and each later review brief names the open IDs.",
 		"4. Review rounds: their limit is in \"Review round\" above.",
 		"Do not give it a review, `findings.md`, `log.md` or your conclusions.",
 		"At most 2 whole-branch verdicts, unless the user allows more.",
 		"Land only after a `merge` verdict whose scope is the whole task branch",
 		"Then run `cmp` on each listed file and its copy, and write the result in `log.md`.",
+		"and the open questions of the design",
+		"Ask the user every decision that they need about them at that time, in one batch.",
 		"Do not wait for a review to find them.",
 		"Each fix brief says: fix the finding and every case of the same kind in code, comments, docs and tests",
 		"the fix brief tells the developer to apply it as written.",
@@ -347,9 +406,10 @@ func leadMarks() []string {
 		"push from the task worktree, not from the main checkout",
 		"You are the one writer of items, which are the files `docs/80-development/backlog/B-<number>.md`, " +
 			"and you give out each ID",
-		"Write the line `Closes:` of its own in the `task-brief.md` of each task, after the field `CONSTRAINTS`, " +
-			"with the IDs that the task closes or the word `none`",
-		"A small review finding gets no item of its own: add it to the batch item of its area",
+		"Write the line `Closes:` of its own, with the IDs that the task closes or the word `none`",
+		"A small review finding that you defer gets no item of its own: add it to the batch item of its area",
+		"in the file that the paragraph \"What a task closes\" of section 6.4 of " +
+			"`docs/80-development/50-process-feedback.md` names",
 		"write only the item file. Then run `git archive HEAD` into `<scratch>`, " +
 			"a new empty folder in your scratchpad, copy the item file into the same path there, " +
 			"run `make index` in that folder, copy the two files that it writes, " +
@@ -360,17 +420,12 @@ func leadMarks() []string {
 			"in a fresh checkout, before you land.",
 		"Before you land, run the copy of the script that command 2 of item d of rule 13 puts in `<scratch>`, " +
 			"so that the author of the branch cannot change the check of its own closes",
-		"`sh '<scratch>/scripts/check-closes.sh' origin/main '<task folder>/task-brief.md'` " +
-			"at the root of the worktree. It must exit 0.",
+		"`sh '<scratch>/scripts/check-closes.sh' origin/main '<task folder>/<file>'` " +
+			"at the root of the worktree, where `<file>` is that file. It must exit 0.",
 		"If `origin/main` has no such script yet, run the copy of the branch.",
-		"For an improve step, the brief that rule 24 names has the line, " +
-			"and the command below reads that brief, not `task-brief.md`.",
 		// The lines of the lead that said "backlog row".
-		"(backlog item and the date of the owner's approval)",
-		"Give the user all P2 rows at one time, as proposed backlog items.",
 		"search for the name of the task, of its backlog item and of its part",
 		"another place states (a backlog item, a page, a fragment, a test)",
-		"Propose them as backlog items. They do not stop the landing.",
 		"Use it for a change of only docs or backlog items when the user says so.",
 		"that the brief turns into a criterion (a backlog item, a plan, a probe row) " +
 			"is checked in the code or by a probe",
@@ -415,7 +470,7 @@ func stewardMarks() []string {
 			"that expire, and for the `planned` lessons whose item or task closed.",
 		stewardTriage, stewardSort, stewardSortLimit, stewardNewSource,
 		stewardExpiryList, stewardExpiryClose, stewardExpirySkip,
-		stewardStreak,
+		stewardStreak, stewardMeasures, stewardAttackList, stewardPointer,
 		"write a recommendation in its `Measure` line: " +
 			"backport, adopt for the project only, continue the trial, or retire.",
 		"with the parts that section 6.2 names. " +
@@ -455,7 +510,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 
 	_, built := buildProjectLayer(t)
 
-	const wantMembers = 6
+	const wantMembers = 7
 	if len(built.Members) != wantMembers {
 		t.Fatalf("the team has %d members, want %d", len(built.Members), wantMembers)
 	}
@@ -463,7 +518,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 162)
+	comparedMarks := testutil.CountCases(t, 208)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {
@@ -592,7 +647,7 @@ func TestProjectRulesHaveMarks(t *testing.T) {
 		leadTrialFile:    {lead},
 		developerFile:    {developer, developer2},
 		stewardFile:      {stewardName},
-		reviewerFile:     {reviewer},
+		reviewerFile:     {reviewer, otherReviewer},
 		adversarialTrial: {adversarial},
 	}
 
@@ -601,8 +656,8 @@ func TestProjectRulesHaveMarks(t *testing.T) {
 		t.Error(p)
 	}
 
-	// The lead has 26 rules, the process steward 8 steps and the developer 4 checks.
-	const want = 38
+	// The lead has 31 rules, the process steward 8 steps and the developer 4 checks.
+	const want = 43
 	if check.rules != want {
 		t.Errorf("compared %d numbered rules, want %d", check.rules, want)
 	}

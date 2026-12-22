@@ -399,11 +399,10 @@ a dated record or in this page, and an `I-<number>` in a docs page (a review
 finding has the same form).
 
 **The landing check of closed items.** The script is `scripts/check-closes.sh`.
-It takes a base and the path of one file that names the closes: the task brief,
-or for an improve step the brief of the steward that carries the line (the round
-brief of the decisions, or the first brief when the step has no decision round;
-[section 6.4](50-process-feedback.md#64-the-backlog-in-the-work-of-the-team)
-gives the line, and which copy of the script the lead runs). It compares two sets of IDs:
+It takes a base and the path of one file that names the closes:
+[section 6.4 of the process page](50-process-feedback.md#64-the-backlog-in-the-work-of-the-team),
+"What a task closes", says which file that is, and which copy of the script the
+lead runs. It compares two sets of IDs:
 
 - the IDs of the one line of its own that starts with `Closes:` in that file;
 - the item files that are in `done/` or `closed/` at the tip of the branch and

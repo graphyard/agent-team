@@ -34,8 +34,8 @@ are in `internal/resolve`.
 | A5: plan review (part 6) | section 13.6; the list in `.agent-team/feedback/plan-attack-list.md` | lead rule 30; the adversarial-reviewer and steward patches; the table of task files (7.1); section 9 | `TestRulesOfATask`, the marks, `TestPlanAttackList`, `TestMeasureRows`, `TestRulePointers` |
 | A6: two tasks at one time (GV-17) | section 13.7 | lead rule 31; section 4; the team file member `reviewer-2` | `TestRulesOfATask`, the marks, `TestProjectPatchesBuild` (7 members), `TestRulePointers` |
 | A7: the measures | the table of section 7.1 | steward step 4; section 6.2 | `TestMeasureRows`, the marks |
-| A8a: which change of an item needs the owner | section 9 | section 6.4 ("Each improve step", items 1 and 2, and the expiry); section 8.3; steward step 6 and "Before the decision of the user" | `TestRuleHomes`, `TestRulePointers`, the marks |
-| A8b: which file the closes check reads | section 6.4 "What a task closes" | section 9 item 7; backlog design section 7; lead rules 21 and 24 | `TestRuleHomes`, `TestRulePointers`, the marks |
+| A8a: which change of an item needs the owner | section 9 | section 6.4 ("Each improve step", items 1 and 2, and the expiry); section 8.3; steward step 6 and "Before the decision of the user" | `TestRuleHomeTexts`, `TestRuleOneHome`, `TestRulePointers`, the marks |
+| A8b: which file the closes check reads | section 6.4 "What a task closes" | section 9 item 7; backlog design section 7; lead rules 21 and 24 | `TestRuleHomeTexts`, `TestRuleOneHome`, `TestRulePointers`, the marks |
 | GV-18: a prompt points and does not restate | section 13, first paragraphs | the developer and steward patches | `TestRulesOfATask`, the marks |
 | A9: the decision record | `docs/90-decisions/0046-rules-of-a-task.md` | the index; ADR 0042 and ADR 0045 (status lines) | none: docs only |
 
@@ -47,9 +47,9 @@ are in `internal/resolve`.
   (part 1), 28 (part 2), 29 (part 4), 30 (part 6), 31 (GV-17). Parts 3 and 5
   change the older rules 2, 6, 7, 9, 12 and 15.
 - The test of the attack list checks its form and not its five questions,
-  because the improve step adds and prunes them. It counts the rows of its
-  fixtures against fixed numbers, and only asks for one row or more in the file
-  of the repository.
+  because the improve step adds and prunes them: one question or more, four
+  cells in each row, no empty cell and no ID two times. Its checker has small
+  fixtures, counted with a fixed number, with each fault in the second row.
 - A change of the attack list is a change of the process, so the steward puts it
   in the batch and makes it after the approval (open question 1).
 
@@ -57,7 +57,7 @@ are in `internal/resolve`.
 
 | Case | Ruling, on the page |
 |---|---|
-| A P2 finding with no rank | It counts as P1, as the core protocol `review-round` says (13.3) |
+| A finding with no rank | It counts as P1, as the core protocol `review-round` says (13.3) |
 | A P2 that the final verdict finds | The lead defers it with a backlog item (13.3, LR-5) |
 | A review with only P2 findings | A fix round and no further review round (13.3) |
 | Two tasks that both wait for the one adversarial reviewer | Plan reviews and verdicts run one at a time (13.7) |
@@ -125,16 +125,15 @@ one script with a `-timeout`.
 ## Self-check
 
 1. **Each rule has one home.** The table of section 2 names one home for each
-   rule. `TestRuleHomes` fails when a phrase of the two moved rules appears a
+   rule. `TestRuleOneHome` fails when a phrase of the two moved rules appears a
    second time in the process page, the backlog design, the lead prompt or the
-   steward prompt. Before the change, `sh scripts/same-kind.sh
-   'first\s+brief\s+of\s+the\s+steward'` prints two lines of the process page
-   (section 6.4 and section 9 item 7).
+   steward prompt. After the change, `sh scripts/same-kind.sh
+   'first\s+brief\s+of\s+the\s+steward'` prints one line, in section 6.4 of the
+   process page.
 2. **Each task has a criterion and a test that fails first.** Section 2 gives
    the test of each rule. A9 is docs only, so it has no test.
-3. **Each count is computed.** `ls .agent-team/feedback/lessons
-   .agent-team/feedback/lessons/done .agent-team/feedback/lessons/retired |
-   grep -c '\.md$'` prints `220`, the new value of `minLessons`. `ls
+3. **Each count is computed.** `find .agent-team/feedback/lessons -name '*.md' |
+   wc -l` prints `220`, the new value of `minLessons`. `ls
    docs/80-development/backlog docs/80-development/backlog/done
    docs/80-development/backlog/closed | grep -c '^B-'` prints `211`. The counts
    of the tests (cases, marks, rules) are the lengths of their tables, and a
