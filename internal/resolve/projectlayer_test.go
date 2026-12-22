@@ -314,6 +314,8 @@ func leadMarks() []string {
 			"In the round brief of the decisions of a step, " +
 			"or in its first brief when the step has no decision round, " +
 			"write the line `Closes:` with the IDs that the step closes. " +
+			"When a listed item gets a new source after that brief, " +
+			"write a round brief with the corrected line. " +
 			"After a step that changes a prompt, ask the user to restart the team between two tasks.",
 		// Rules 1 to 12, 15 and 18 to 22.
 		"1. Keep `findings.md` in the task folder: one row per finding, never deleted.",
@@ -384,7 +386,8 @@ func stewardMarks() []string {
 		"Then expire the P3 items as section 6.4 of the process page says.",
 		"- `core`, as a backlog item: a defect or a missing feature of the framework.",
 		// Steps 1 to 8.
-		"5. Commit the lesson files. They are records, so they need no approval.",
+		"5. Commit the lesson files, the items that you sorted or closed as an expiry, and the two indexes. " +
+			"They are records, so they need no approval.",
 		"Then read `log.md` for slips and lesson IDs that no process note names.",
 		"Count each note and each slip as section 8 says. " +
 			"If a lesson covers a note with the tag `new`, ask the lead for the correct tags, " +

@@ -282,7 +282,8 @@ One improve step is open at a time, so no two branches change one `Tally` line.
    for the backlog: the sort of the new items, the list for the owner and the
    expiry of the P3 items.
 4. Before each commit that changes a lesson file, it runs `make test`. It
-   commits the lesson files. These are records, not changes of the process,
+   commits the lesson files, the items that it sorted or closed as an expiry,
+   and the two indexes. These are records, not changes of the process,
    so they need no approval (section 9).
 5. It writes its report: the tasks of the step in the order of their landings,
    the measures, the check of the trials, the list of single notes (section 8),
@@ -1074,7 +1075,8 @@ approval ([section 9](#9-approvals-and-the-light-check)).
      exits 0, run at the root of the worktree, with the copy of the script that
      item 4 puts in `<scratch>`. The brief is the round brief that brought the
      decisions, or, for a step with no decision round, the first brief of the
-     steward ([section 6.4](#64-the-backlog-in-the-work-of-the-team), "What a
+     steward, or the round brief with the corrected line when a listed item got
+     a new source after that brief ([section 6.4](#64-the-backlog-in-the-work-of-the-team), "What a
      task closes"). A branch that closes no item has the line `Closes: none`.
 
   No review round and no verdict. The same light check applies to other

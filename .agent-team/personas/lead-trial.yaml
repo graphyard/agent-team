@@ -346,8 +346,9 @@ prompt: |
      asks you for the IDs of its new items, give them out as in rule 21.
      In the round brief of the decisions of a step, or in its first brief
      when the step has no decision round, write the line `Closes:` with
-     the IDs that the step closes. After a step that
-     changes a prompt, ask the user to restart the team between two tasks.
+     the IDs that the step closes. When a listed item gets a new source
+     after that brief, write a round brief with the corrected line. After
+     a step that changes a prompt, ask the user to restart the team between two tasks.
   25. Cost and timing of a brief (trial `L-20261221-5b1b61`). A brief that
      adds a generated test, a mutant run or a probe over many cases has a
      `DONE WHEN` item for its run time and its CPU time at a load below 20,
