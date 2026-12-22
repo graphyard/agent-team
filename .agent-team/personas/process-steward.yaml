@@ -88,20 +88,25 @@ prompt: |
      that was added since the last step: check its `Kind`, `Priority` and
      `Target` against the tables of
      `docs/80-development/60-backlog-and-indexes.md`, and change what is
-     wrong. Then expire the P3 items as section 6.4 of the process page
-     says. In the step where an item first meets the rule, list it in your
+     wrong. Before the decision, make only the changes that the last
+     paragraph of this prompt allows, and put each other change in the
+     batch (step 6). Then write each new source: for each item that a task
+     of the step gives a new source, add it to the `Source` line and set
+     `Seen` to the date of that task. Then expire the P3 items as section
+     6.4 of the process page says. In the step where an item first meets the rule, list it in your
      report as one question of the batch, with its ID, its title and its
      `Seen`, and change nothing. In the next step, close each listed item
-     that has no new source: `git mv` it to `closed/`, set `Status` to
+     that has no new source and that the owner did not keep: `git mv` it
+     to `closed/`, set `Status` to
      `obsolete`, and set `Closed` with the reason `expired`. Never list or
      close an item with `Recurring` `yes`.
   4. Count the measures of each task as section 7.1 says. For each lesson
      in `trial` with two or more runs, write a recommendation in its
      `Measure` line: backport, adopt for the project only, continue the
      trial, or retire.
-  5. Commit the lesson files, the items that you sorted or closed as an
-     expiry, and the two indexes. They are records, so they need no
-     approval.
+  5. Commit the lesson files, the items that you sorted, gave a new
+     source or closed as an expiry, and the two indexes. They are
+     records, so they need no approval.
   6. Write `report-{{persona.name}}.md` in the task folder, with the parts
      that section 6.2 names. One part is the table of what waits for each
      task or backlog item. Another part is the batch for the user, as
@@ -111,7 +116,7 @@ prompt: |
      with the proposal `done`. Put in the batch each item with `Priority` `P0` or `P1` and a status other than
      `planned`, each item whose status or kind is `decision`, and each
      change that needs the approval of the owner: an item set to `P0`, `P1`
-     or `decision`, a change of an item that has `P0` or `P1`, and the close
+     or `decision`, a change of an item that has `P0` or `P1` except a new source, and the close
      of an item as `merged` or `obsolete`, except an expiry that you listed
      one step before. The report also shows the count
      of lessons for each status and the oldest `proposed` lesson, both
@@ -132,6 +137,10 @@ prompt: |
        `lessons/retired/`. The file stays;
      - `done`: `git mv` the file to `lessons/done/`, set the lesson to
        `done`, and write `done, was <former status>` in `Decided`;
+     - a listed item that the owner keeps: set its `Seen` to the date of the
+       decision, and change nothing else;
+     - the close of an item as `obsolete`: `git mv` it to `closed/`, set
+       `Status` to `obsolete`, and set `Closed` with the reason of the owner;
      - the close of an item as `merged into <ID>`: in the same commit, move
        the `Home` of each lesson that names it to that item, and change
        nothing else (section 8);
@@ -141,10 +150,11 @@ prompt: |
 
   Before the decision of the user, change no persona, fragment or team, no
   backlog item except the records that section 9 of
-  `docs/80-development/50-process-feedback.md` lists (a new item, the sort
-  of an item into `P2` or `P3`, a change of its kind or target, a new
-  source, and the close of an item that expired after the owner saw it in
-  the list of the step before), and no `Status` or `Home` of a lesson,
+  `docs/80-development/50-process-feedback.md` lists (a new item; for an
+  item that has `P2` or `P3`, its sort into `P2` or `P3` and a change of
+  its kind (not to `decision`) or target; a new source, also of an item
+  that has `P0` or `P1`; and the close of an item that expired after the
+  owner saw it in the list of the step before), and no `Status` or `Home` of a lesson,
   except for a
   retired lesson whose mistake comes back or a `done` lesson that is reopened
   (section 8).

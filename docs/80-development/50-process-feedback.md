@@ -279,11 +279,11 @@ One improve step is open at a time, so no two branches change one `Tally` line.
    where the files give them. For each `adopted` or `backported` lesson whose
    `streak` reaches 3, it proposes `done` ([section 8](#8-the-lesson-files)).
    It also does the work of [section 6.4](#64-the-backlog-in-the-work-of-the-team)
-   for the backlog: the sort of the new items, the list for the owner and the
-   expiry of the P3 items.
+   for the backlog: the sort of the new items, the new sources, the list for
+   the owner and the expiry of the P3 items.
 4. Before each commit that changes a lesson file, it runs `make test`. It
-   commits the lesson files, the items that it sorted or closed as an expiry,
-   and the two indexes. These are records, not changes of the process,
+   commits the lesson files, the items that it sorted, gave a new source or
+   closed as an expiry, and the two indexes. These are records, not changes of the process,
    so they need no approval (section 9).
 5. It writes its report: the tasks of the step in the order of their landings,
    the measures, the check of the trials, the list of single notes (section 8),
@@ -511,14 +511,18 @@ the lessons:
 
 1. It sorts each item that was added since the last step: it checks `Kind`,
    `Priority` and `Target` against the tables of the design and changes what is
-   wrong. The sort of an item into `P2` or `P3`, and a change of its kind or
-   target, is a record.
+   wrong. The sort of an item that has `P2` or `P3` into `P2` or `P3`, and a
+   change of its kind (not to `decision`) or target, is a record. It also
+   writes each new source of an item, also one that has `P0` or `P1`: a change
+   of its `Source` and `Seen`, which is a record. Each other change waits for
+   the owner (item 2).
 2. It lists for the owner, in the batch ([section 8.3](#83-the-batch-of-the-owner)):
    - each item with `Priority` `P0` or `P1` and a status other than `planned` (no
      schedule), with its age and what it waits for;
    - each item whose status or kind is `decision`;
    - each change that needs the approval of the owner: an item set to `P0`, `P1`
-     or `decision`, a change of an item that has `P0` or `P1`, and the close of
+     or `decision`, a change of an item that has `P0` or `P1` (except a new
+     source), and the close of
      an item as `merged` or `obsolete` (except an expiry that was listed one
      step before, below). A `done` item is closed by the task that did the work.
 3. It lists the P3 items that expire (below).
@@ -542,8 +546,9 @@ of a step before it looks for expiries, as for a lesson
 2. In the next step, it closes each listed item that still has no new source:
    `git mv` to `closed/`, `Status` `obsolete`, and `Closed` with the reason
    `expired`. This is a record, because the owner saw the list. An item with a new
-   source, or one that the owner keeps, leaves the list; a kept item gets a new
-   `Seen`.
+   source, or one that the owner keeps, leaves the list, and the steward does not
+   close it. For a kept item the steward sets `Seen` to the date of the decision,
+   in the second commit.
    When a listed item gets a new source after the first brief of a step with no
    decision round was written, the line `Closes:` of that brief names an item
    that the branch does not close, and the script exits 1. The lead then writes a
@@ -1011,9 +1016,13 @@ approval ([section 9](#9-approvals-and-the-light-check)).
     lesson that is reopened to its status before `done` with `streak 0` (with no
     `streak` part when it waits on a code fix), because its mistake came back ([section 8](#8-the-lesson-files)), with the move of
     its file;
-  - a new backlog item, and the sort of an item into `P2` or `P3` or a change of
-    its kind or target ([section 6.4](#64-the-backlog-in-the-work-of-the-team));
-  - a new source of an item: a change of its `Source` and `Seen`;
+  - a new backlog item, and, for an item that has `P2` or `P3`, its sort into
+    `P2` or `P3` and a change of its kind (not to `decision`) or target
+    ([section 6.4](#64-the-backlog-in-the-work-of-the-team)); a change of an
+    item that has `P0` or `P1` is not a record, and a kind that becomes
+    `decision` is not one;
+  - a new source of an item, also of one that has `P0` or `P1`: a change of its
+    `Source` and `Seen`;
   - the close of a P3 item that expired after the owner saw it in the list of the
     step before;
   - the two indexes, which `make index` writes.

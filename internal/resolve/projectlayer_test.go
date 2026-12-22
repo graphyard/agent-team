@@ -227,21 +227,31 @@ const (
 		"report, with its ID, `First`, `notes`, the step where it expires, and `wait`, `merge into <ID>` or `retire`."
 	stewardSort = "Sort each backlog item that was added since the last step: check its `Kind`, `Priority` and " +
 		"`Target` against the tables of `docs/80-development/60-backlog-and-indexes.md`, and change what is wrong."
+	stewardSortLimit = "Before the decision, make only the changes that the last paragraph of this prompt allows, " +
+		"and put each other change in the batch (step 6)."
+	stewardNewSource = "Then write each new source: for each item that a task of the step gives a new source, " +
+		"add it to the `Source` line and set `Seen` to the date of that task."
 	stewardExpiryList = "In the step where an item first meets the rule, list it in your report as one question " +
 		"of the batch, with its ID, its title and its `Seen`, and change nothing."
-	stewardExpiryClose = "In the next step, close each listed item that has no new source: `git mv` it to " +
-		"`closed/`, set `Status` to `obsolete`, and set `Closed` with the reason `expired`."
+	stewardExpiryClose = "In the next step, close each listed item that has no new source and that the owner " +
+		"did not keep: `git mv` it to `closed/`, set `Status` to `obsolete`, " +
+		"and set `Closed` with the reason `expired`."
 	stewardExpirySkip = "Never list or close an item with `Recurring` `yes`."
 	stewardStreak     = "Put in the batch each `adopted` or `backported` lesson whose `streak` reaches 3, " +
 		"with the proposal `done`."
 	stewardOwnerList = "Put in the batch each item with `Priority` `P0` or `P1` and a status other than `planned`, " +
 		"each item whose status or kind is `decision`, and each change that needs the approval of the owner: " +
-		"an item set to `P0`, `P1` or `decision`, a change of an item that has `P0` or `P1`, " +
+		"an item set to `P0`, `P1` or `decision`, a change of an item that has `P0` or `P1` except a new source, " +
 		"and the close of an item as `merged` or `obsolete`, except an expiry that you listed one step before."
 	stewardLimit = "Before the decision of the user, change no persona, fragment or team, no backlog item " +
 		"except the records that section 9 of `docs/80-development/50-process-feedback.md` lists " +
-		"(a new item, the sort of an item into `P2` or `P3`, a change of its kind or target, a new source, " +
+		"(a new item; for an item that has `P2` or `P3`, its sort into `P2` or `P3` and a change of its kind " +
+		"(not to `decision`) or target; a new source, also of an item that has `P0` or `P1`; " +
 		"and the close of an item that expired after the owner saw it in the list of the step before), and"
+	stewardKept = "- a listed item that the owner keeps: set its `Seen` to the date of the decision, " +
+		"and change nothing else;"
+	stewardObsolete = "- the close of an item as `obsolete`: `git mv` it to `closed/`, set `Status` to `obsolete`, " +
+		"and set `Closed` with the reason of the owner;"
 	stewardCounts = "The report also shows the count of lessons for each status and the oldest `proposed` lesson, " +
 		"both quoted from the lesson index."
 	stewardRetireHome = "set `Home` to where the rule went (`none`, `merged into <ID>`, " +
@@ -386,8 +396,8 @@ func stewardMarks() []string {
 		"Then expire the P3 items as section 6.4 of the process page says.",
 		"- `core`, as a backlog item: a defect or a missing feature of the framework.",
 		// Steps 1 to 8.
-		"5. Commit the lesson files, the items that you sorted or closed as an expiry, and the two indexes. " +
-			"They are records, so they need no approval.",
+		"5. Commit the lesson files, the items that you sorted, gave a new source or closed as an expiry, " +
+			"and the two indexes. They are records, so they need no approval.",
 		"Then read `log.md` for slips and lesson IDs that no process note names.",
 		"Count each note and each slip as section 8 says. " +
 			"If a lesson covers a note with the tag `new`, ask the lead for the correct tags, " +
@@ -400,7 +410,8 @@ func stewardMarks() []string {
 			"\"Done and reopened\" in section 8 says.",
 		"Quote the archive only for a lesson that the task used. Then look for the lessons and single notes " +
 			"that expire, and for the `planned` lessons whose item or task closed.",
-		stewardTriage, stewardSort, stewardExpiryList, stewardExpiryClose, stewardExpirySkip,
+		stewardTriage, stewardSort, stewardSortLimit, stewardNewSource,
+		stewardExpiryList, stewardExpiryClose, stewardExpirySkip,
 		stewardStreak,
 		"write a recommendation in its `Measure` line: " +
 			"backport, adopt for the project only, continue the trial, or retire.",
@@ -412,7 +423,7 @@ func stewardMarks() []string {
 			"and set the lesson to `core candidate`; " +
 			"- another change that waits for a task: add an item the same way, " +
 			"or use one that exists, and set the lesson to `planned`;",
-		stewardRetireHome, stewardMergedHome,
+		stewardRetireHome, stewardMergedHome, stewardKept, stewardObsolete,
 		"and `git mv` the file to `lessons/retired/`. The file stays;",
 		"- `done`: `git mv` the file to `lessons/done/`, set the lesson to `done`, " +
 			"and write `done, was <former status>` in `Decided`;",
@@ -449,7 +460,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 157)
+	comparedMarks := testutil.CountCases(t, 161)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {
