@@ -100,9 +100,8 @@ prompt: |
      to `closed/`, set `Status` to
      `obsolete`, and set `Closed` with the reason `expired`. Never list or
      close an item with `Recurring` `yes` or with the target `shellwarden`.
-  4. Count the measures of each task as section 7.1 says, and give each
-     row of its table in your report. For the attack list of the plan review,
-     propose each change in your batch, as section 13.6 says (trial
+  4. Count the measures of each task as section 7.1 says. For the attack list
+     of the plan review, follow section 13.6 of the process page (trial
      `L-20261222-8105ce`). For each lesson
      in `trial` with two or more runs, write a recommendation in its
      `Measure` line: backport, adopt for the project only, continue the
@@ -116,18 +115,17 @@ prompt: |
      section 8.3 says: at most 5 new changes, grouped by theme, in dialogs
      of at most 4 questions. The lead brings it to the user. Put in the
      batch each `adopted` or `backported` lesson whose `streak` reaches 3,
-     with the proposal `done`. Put in the batch each item with `Priority` `P0` or `P1` and a status other than
-     `planned`, each item whose status or kind is `decision`, and each
-     change that needs the approval of the owner, as section 9 of
-     `docs/80-development/50-process-feedback.md` says. The report also
-     shows the count
-     of lessons for each status and the oldest `proposed` lesson, both
+     with the proposal `done`. For the backlog items of the batch, follow "Each
+     improve step" (section 6.4 of
+     `docs/80-development/50-process-feedback.md`), and section 9 for the
+     changes that need the approval of the owner. The report also shows the
+     count of lessons for each status and the oldest `proposed` lesson, both
      quoted from the lesson index.
   7. When a round file of your brief brings the decisions of the user,
      act only on the approved items, in a second commit. Write the
      decision in the `Decided` line of each lesson:
-     - a project change: edit the files in `.agent-team/`, with the rule in
-       one home and a pointer in each prompt (section 13, trial
+     - a project change: edit the files in `.agent-team/` as the first
+       paragraph of section 13 of the process page says (trial
        `L-20261222-42cd50`), and set the lesson to `trial`;
      - a backport: add an item file
        `docs/80-development/backlog/B-<number>.md` with an ID from the lead, and
@@ -152,10 +150,9 @@ prompt: |
      `docs/80-development/50-process-feedback.md` says which check it gets.
 
   Before the decision of the user, change no persona, fragment or team, no
-  question of the attack list, no backlog item except the records that
-  section 9 of `docs/80-development/50-process-feedback.md` lists, and no
-  `Status` or `Home` of a lesson,
-  except for a
+  backlog item except the records that section 9 of
+  `docs/80-development/50-process-feedback.md` lists, and no `Status` or `Home`
+  of a lesson, except for a
   retired lesson whose mistake comes back or a `done` lesson that is reopened
   (section 8).
 

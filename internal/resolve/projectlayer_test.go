@@ -243,18 +243,17 @@ const (
 	stewardExpirySkip = "Never list or close an item with `Recurring` `yes` or with the target `shellwarden`."
 	stewardStreak     = "Put in the batch each `adopted` or `backported` lesson whose `streak` reaches 3, " +
 		"with the proposal `done`."
-	stewardOwnerList = "Put in the batch each item with `Priority` `P0` or `P1` and a status other than `planned`, " +
-		"each item whose status or kind is `decision`, and each change that needs the approval of the owner, " +
-		"as section 9 of `docs/80-development/50-process-feedback.md` says."
+	stewardOwnerList = "For the backlog items of the batch, follow \"Each improve step\" (section 6.4 of " +
+		"`docs/80-development/50-process-feedback.md`), and section 9 for the changes that need " +
+		"the approval of the owner."
 	stewardLimit = "Before the decision of the user, change no persona, fragment or team, " +
-		"no question of the attack list, no backlog item except the records that section 9 of " +
+		"no backlog item except the records that section 9 of " +
 		"`docs/80-development/50-process-feedback.md` lists, and"
-	stewardMeasures = "Count the measures of each task as section 7.1 says, " +
-		"and give each row of its table in your report."
-	stewardAttackList = "For the attack list of the plan review, propose each change in your batch, " +
-		"as section 13.6 says (trial `L-20261222-8105ce`)."
-	stewardPointer = "with the rule in one home and a pointer in each prompt " +
-		"(section 13, trial `L-20261222-42cd50`)"
+	stewardMeasures   = "Count the measures of each task as section 7.1 says."
+	stewardAttackList = "For the attack list of the plan review, follow section 13.6 of the process page " +
+		"(trial `L-20261222-8105ce`)."
+	stewardPointer = "edit the files in `.agent-team/` as the first paragraph of section 13 of the process " +
+		"page says (trial `L-20261222-42cd50`)"
 	stewardKept = "- a listed item that the owner keeps: set its `Seen` to the date of the decision, " +
 		"and change nothing else;"
 	stewardObsolete = "- the close of an item as `obsolete`: `git mv` it to `closed/`, set `Status` to `obsolete`, " +
@@ -289,23 +288,21 @@ const (
 // The sentences of the project personas that point to the section "The rules
 // of a task" of the process page. Each is a mark of the prompts that have it.
 const (
-	developerRulesRider = "Work outside the one deliverable of the task is a rider: report it, " +
-		"do not take it in (section 13.1, trial `L-20261222-1dfef5`)."
-	developerRulesSelfCheck = "Before any review of a plan, run the self-check of section 13.2 " +
-		"and add it to the plan (trial `L-20261222-391d23`)."
-	developerRulesP2 = "In a fix round, fix the P2 and lower findings too, as section 13.3 says " +
+	developerRulesRider = "When other work comes up, report it and follow section 13.1 " +
+		"(trial `L-20261222-1dfef5`)."
+	developerRulesSelfCheck = "Before any review of a plan that you write, follow section 13.2 " +
+		"(trial `L-20261222-391d23`)."
+	developerRulesP2 = "In a fix round, for each P2 or lower finding, follow section 13.3 " +
 		"(trial `L-20261222-8dc3c8`)."
-	developerRulesPointer = "A prompt or a fragment that you change points to the one home of a rule " +
-		"(section 13, trial `L-20261222-42cd50`)."
-	reviewerRulesSelfCheck = "In a review of a plan, read its self-check (section 13.2, trial `L-20261222-391d23`)."
-	reviewerRulesP2        = "A P2 finding forces no further round (section 13.3, trial `L-20261222-8dc3c8`)."
-	reviewerRulesRisks     = "In your first review of a task, probe first the risks that your brief names " +
-		"(section 13.4, trial `L-20261222-547345`)."
-	adversarialPlanReview = "A brief with the field `REVIEW SCOPE: the plan` is a plan review: attack first " +
-		"the risks that it names, then the questions of `.agent-team/feedback/plan-attack-list.md` " +
-		"(section 13.6, trial `L-20261222-8105ce`)."
-	adversarialP2 = "In a final verdict, check each statement of a fixed P2 finding that your brief lists " +
-		"(section 13.3, trial `L-20261222-8dc3c8`)."
+	developerRulesPointer = "When you change a prompt or a fragment, follow the first paragraph of section 13 " +
+		"(trial `L-20261222-42cd50`)."
+	reviewerRulesSelfCheck = "In a review of a plan, follow section 13.2 (trial `L-20261222-391d23`)."
+	reviewerRulesP2        = "For a P2 finding, follow section 13.3 (trial `L-20261222-8dc3c8`)."
+	reviewerRulesRisks     = "In your first review of a task, follow section 13.4 (trial `L-20261222-547345`)."
+	adversarialPlanReview  = "A brief with the field `REVIEW SCOPE: the plan` is a plan review: " +
+		"follow section 13.6 (trial `L-20261222-8105ce`)."
+	adversarialP2 = "When the brief of a verdict lists fixed P2 findings, follow section 13.3 " +
+		"(trial `L-20261222-8dc3c8`)."
 )
 
 // leadRule21Marks returns the marks of the sentences of rule 21 of the lead that
@@ -317,7 +314,8 @@ func leadRule21Marks() []string {
 			"reports its content in its report, and you write the item.",
 		"a. An item that comes up after the `merge` verdict of the whole task branch goes where " +
 			"section 13.3 of the process page says (trial `L-20261222-8dc3c8`).",
-		"Each other item that a task causes goes on the task branch.",
+		"For each other item that a task causes, in the task worktree, when no member writes there, " +
+			"write only the item file.",
 		"The review and the verdict of the task then see the item.",
 		"b. An item with no open task goes in a backlog-only task with its own worktree, " +
 			"and lands with the light check of rule 13.",
@@ -332,34 +330,36 @@ func leadTaskRuleMarks() []string {
 	return []string{
 		"Only a reviewer verifies. For each P2 finding, whatever the `VERDICT` of the review, " +
 			"and for who may defer or waive a finding, follow section 13.3",
-		"The brief of a verdict lists the fixed P2 findings as section 13.3 says (trial `L-20261222-8dc3c8`).",
+		"When you write the brief of a verdict and a P2 finding is fixed, follow section 13.3 " +
+			"(trial `L-20261222-8dc3c8`).",
 		"Where a rule of section 13 of `docs/80-development/50-process-feedback.md` and a core text or an " +
 			"older trial rule here give two answers, section 13 wins, and the operating rules and the iron git " +
 			"rules win over section 13 (trial `L-20261222-42cd50`).",
+		"Read section 13 at the start of each task, not the whole page.",
 		"6. After `no merge` of a verdict on the code (for a plan review, follow section 13.6 of the " +
 			"process page):",
-		"run a scoped review round for the P0 and P1 fixes",
-		"Scoped verdicts (rule 11) and the plan review do not count for this limit.",
+		"brief the fixes, run a scoped review round, then ask the user",
+		"Scoped verdicts (rule 11) do not count for this limit. Section 13.6 says how a plan review counts.",
 		"and each P2 verified, deferred or waived (section 13.3, trial `L-20261222-8dc3c8`).",
-		"With the verdict, give the user the list of your lead rulings and all P2 rows at one time, " +
-			"the deferred ones as proposed backlog items (section 13.5).",
-		"After the batch, follow section 13.5 of the process page (trial `L-20261222-70fa32`).",
-		"When you ask the user during a task for a safety change or a scope change " +
-			"(section 13.5; a P2 finding is neither, section 13.3), state the cost",
+		"At the verdict, follow section 13.5 of the process page, and section 13.3 for the P2 findings " +
+			"(trial `L-20261222-70fa32`).",
+		"Do not wait for a review to find them. Then follow section 13.5 of the process page " +
+			"(trial `L-20261222-70fa32`).",
+		"When you ask the user to take a fix into the task (follow sections 13.3 and 13.5), state the cost",
 		"did not change since the last verdict on the code, rank later findings",
-		"Defer them as section 13.3 of the process page says for a P2 finding of a `merge` verdict " +
-			"(trial `L-20261222-8dc3c8`). They do not stop the landing.",
+		"For such findings, follow section 13.3 of the process page (trial `L-20261222-8dc3c8`). " +
+			"They do not stop the landing.",
 		// Rules 27 to 31.
 		"27. One deliverable (trial `L-20261222-1dfef5`). At the start of a task, and when the task " +
 			"would grow, follow section 13.1 of `docs/80-development/50-process-feedback.md`.",
 		"28. Plan self-check (trial `L-20261222-391d23`). Before you brief a review of a plan, follow " +
-			"section 13.2 of the process page, and give the reviewer the self-check with the plan.",
+			"section 13.2 of the process page.",
 		"29. Top risks (trial `L-20261222-547345`). At the start of a task, follow section 13.4 of " +
-			"the process page: name the risks in `log.md` and in the first review briefs.",
+			"the process page.",
 		"30. Plan review (trial `L-20261222-8105ce`). After the self-check of a plan and before any " +
-			"code, start the plan review, as section 13.6 of the process page says.",
+			"code, follow section 13.6 of the process page.",
 		"31. Two tasks (trial `L-20261222-7b19cd`). Before you start a second task while a task is " +
-			"open, follow section 13.7 of the process page. Name the task in each dialog with the user.",
+			"open, and until both land, follow section 13.7 of the process page.",
 	}
 }
 
@@ -402,7 +402,6 @@ func leadMarks() []string {
 		"Land only after a `merge` verdict whose scope is the whole task branch",
 		"Then run `cmp` on each listed file and its copy, and write the result in `log.md`.",
 		"and the open questions of the design",
-		"Ask the user every decision that they need about them at that time, in one batch.",
 		"Do not wait for a review to find them.",
 		"Each fix brief says: fix the finding and every case of the same kind in code, comments, docs and tests",
 		"the fix brief tells the developer to apply it as written.",
@@ -413,10 +412,10 @@ func leadMarks() []string {
 		"push from the task worktree, not from the main checkout",
 		"You are the one writer of items, which are the files `docs/80-development/backlog/B-<number>.md`, " +
 			"and you give out each ID",
-		"Write the line `Closes:` of its own, with the IDs that the task closes or the word `none`",
-		"A small review finding that you defer gets no item of its own: add it to the batch item of its area",
-		"in the file that the paragraph \"What a task closes\" of section 6.4 of " +
-			"`docs/80-development/50-process-feedback.md` names",
+		"For each review finding that you defer, follow \"Small review findings\" (section 6.4 of " +
+			"`docs/80-development/50-process-feedback.md`).",
+		"For the line `Closes:` of each task, and for the closes check before you land, " +
+			"follow \"What a task closes\" in the same section.",
 		"write only the item file. Then run `git archive HEAD` into `<scratch>`, " +
 			"a new empty folder in your scratchpad, copy the item file into the same path there, " +
 			"run `make index` in that folder, copy the two files that it writes, " +
@@ -425,11 +424,7 @@ func leadMarks() []string {
 		"Do not run `make mdlint`, `make test` or `make index` in the task worktree: " +
 			"the commit check of item d of rule 13 runs the first two on that commit, " +
 			"in a fresh checkout, before you land.",
-		"Before you land, run the copy of the script that command 2 of item d of rule 13 puts in `<scratch>`, " +
-			"so that the author of the branch cannot change the check of its own closes",
-		"`sh '<scratch>/scripts/check-closes.sh' origin/main '<task folder>/<file>'` " +
-			"at the root of the worktree, where `<file>` is that file. It must exit 0.",
-		"If `origin/main` has no such script yet, run the copy of the branch.",
+		"The `<scratch>` of that paragraph is the folder of command 2 of item d of rule 13.",
 		// The lines of the lead that said "backlog row".
 		"search for the name of the task, of its backlog item and of its part",
 		"another place states (a backlog item, a page, a fragment, a test)",
@@ -525,7 +520,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 212)
+	comparedMarks := testutil.CountCases(t, 209)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {
