@@ -145,7 +145,7 @@ const (
 	effortHigh         = "high"
 	lead               = "lead"
 	reviewer           = "reviewer"
-	steward            = "process-steward"
+	stewardName        = "process-steward"
 	libCore            = "core"
 	libExt             = "ext"
 	libProject         = "project"

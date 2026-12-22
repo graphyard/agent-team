@@ -146,25 +146,27 @@ const (
 // projectMarks returns, for each member, the words that its prompt has one
 // time each.
 func projectMarks() map[string][]string {
-	developerMarks := []string{
+	// shared are the marks that each member that has a project prompt has.
+	shared := []string{personalSettings, triedOn, loadAndCount}
+	developerMarks := slices.Concat([]string{
 		"10. **Red run.**", "- Check 5, docs agree. Lesson `I-98`:", "- Check 6, same kind. Trial `I-100`:",
 		"`sh scripts/same-kind.sh '<pattern>'`",
 		"- Check 7, checks and simplify. The linter is `make lint` and the full checks are `make check`.",
 		"`sh scripts/check-messages.sh <remote>/<default branch>`",
-		personalSettings, triedOn, loadAndCount, probeRules,
-	}
+		probeRules,
+	}, shared)
 
 	return map[string][]string{
 		developer:     developerMarks,
 		"developer-2": developerMarks,
-		reviewer: {
+		reviewer: slices.Concat([]string{
 			"Write each new round of your output file as a new level-2 section",
 			"Review rounds: give each finding the ID",
-			personalSettings, triedOn, loadAndCount, probeRules,
-		},
-		adversarial: {personalSettings, triedOn, loadAndCount, probeRules},
-		lead:        leadMarks(),
-		steward:     stewardMarks(),
+			probeRules,
+		}, shared),
+		adversarial: slices.Concat([]string{probeRules}, shared),
+		lead:        slices.Concat(leadMarks(), shared),
+		stewardName: stewardMarks(),
 	}
 }
 
@@ -173,7 +175,6 @@ func leadMarks() []string {
 	return []string{
 		"23. Dependents of a brief", "`agent-team explain --member <member>`",
 		"passes the \"General core\" check",
-		personalSettings, triedOn, loadAndCount,
 		// Rules 25 and 26.
 		"25. Cost and timing of a brief (trial `L-20261221-5b1b61`). A brief that adds a generated test, " +
 			"a mutant run or a probe over many cases has a `DONE WHEN` item for its run time and its CPU time " +
@@ -307,20 +308,15 @@ func TestProjectPatchesBuild(t *testing.T) {
 
 // numberedRules returns the text of each numbered rule, step or check at the top
 // level of the prompt of a persona file, with each run of white space as one
-// space. A top level item starts with two spaces and `<n>. ` or `- Check <n>, `.
-// It goes on until the next line that is not blank and has no more than two
-// spaces of indent. So a numbered list inside a rule is part of that rule, and
-// text with no number is no rule.
-func numberedRules(persona string) []string {
-	// promptStart is the line that opens the prompt, and ruleStart the first
-	// line of a top level rule, step or check.
-	promptStart := regexp.MustCompile(`(?m)^prompt: \|\n`)
-	ruleStart := regexp.MustCompile(`^ {2}(?:\d+\.|- Check \d+,) `)
+// space. A top level item starts in the first column of the prompt with `<n>. `
+// or `- Check <n>, `. It goes on until the next line that is not blank and not
+// indented. So a numbered list inside a rule is part of that rule, and text with
+// no number is no rule.
+func numberedRules(t *testing.T, persona string) []string {
+	t.Helper()
 
-	loc := promptStart.FindStringIndex(persona)
-	if loc == nil {
-		return nil
-	}
+	// ruleStart is the first line of a top level rule, step or check.
+	ruleStart := regexp.MustCompile(`^(?:\d+\.|- Check \d+,) `)
 
 	var (
 		rules []string
@@ -334,13 +330,13 @@ func numberedRules(persona string) []string {
 		}
 	}
 
-	for line := range strings.Lines(persona[loc[1]:]) {
+	for line := range strings.Lines(parsePersona(t, []byte(persona)).Prompt) {
 		switch {
 		case ruleStart.MatchString(line):
 			flush()
 
 			item = line
-		case item != "" && (strings.HasPrefix(line, "   ") || strings.TrimSpace(line) == ""):
+		case item != "" && (strings.HasPrefix(line, " ") || strings.TrimSpace(line) == ""):
 			item += line
 		default:
 			flush()
@@ -376,13 +372,7 @@ func TestNumberedRules(t *testing.T) {
 				"3. Third rule after a paragraph.",
 			},
 		},
-		{
-			"a numbered line before the prompt",
-			"note: |\n  1. Not a rule of the prompt.\nprompt: |\n  2. A rule.\n",
-			[]string{"2. A rule."},
-		},
-		{"a numbered line with more indent", "prompt: |\n    1. Too deep.\n", nil},
-		{"a numbered line with less indent", "prompt: |\n 1. Too shallow.\n", nil},
+		{"a numbered line with more indent", "prompt: |\n  Intro.\n    1. Too deep.\n", nil},
 		{"a number with no dot", "prompt: |\n  1 Not a rule.\n  A. Not a rule.\n", nil},
 		{"no prompt", "patches: core:personas/lead\n", nil},
 		{
@@ -392,14 +382,14 @@ func TestNumberedRules(t *testing.T) {
 		},
 	}
 
-	compared := testutil.CountCases(t, 7)
+	compared := testutil.CountCases(t, 5)
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
 
-			if got := numberedRules(tt.persona); !slices.Equal(got, tt.want) {
+			if got := numberedRules(t, tt.persona); !slices.Equal(got, tt.want) {
 				t.Errorf("numberedRules = %q, want %q", got, tt.want)
 			}
 		})
@@ -417,12 +407,12 @@ func TestProjectRulesHaveMarks(t *testing.T) {
 	members := map[string][]string{
 		"personas/lead-trial.yaml":                 {lead},
 		"personas/developer-done.yaml":             {developer, "developer-2"},
-		"personas/process-steward.yaml":            {steward},
+		"personas/process-steward.yaml":            {stewardName},
 		"personas/reviewer-trial.yaml":             {reviewer},
 		"personas/adversarial-reviewer-trial.yaml": {adversarial},
 	}
 
-	check := ruleProblems(layerFiles(t), members, projectMarks())
+	check := ruleProblems(t, layerFiles(t), members, projectMarks())
 	for _, p := range check.problems {
 		t.Error(p)
 	}
@@ -444,7 +434,9 @@ type ruleCheck struct {
 // files that has no mark in marks for a member in members[file], and for each
 // persona file with numbered rules and no member. A file outside personas/ is
 // not a persona file.
-func ruleProblems(files map[string]string, members, marks map[string][]string) ruleCheck {
+func ruleProblems(t *testing.T, files map[string]string, members, marks map[string][]string) ruleCheck {
+	t.Helper()
+
 	var check ruleCheck
 
 	for _, name := range slices.Sorted(maps.Keys(files)) {
@@ -452,7 +444,7 @@ func ruleProblems(files map[string]string, members, marks map[string][]string) r
 			continue
 		}
 
-		found := numberedRules(files[name])
+		found := numberedRules(t, files[name])
 		if len(found) > 0 && len(members[name]) == 0 {
 			check.problems = append(check.problems,
 				fmt.Sprintf("%s has %d numbered rules and no member", name, len(found)))
@@ -460,7 +452,7 @@ func ruleProblems(files map[string]string, members, marks map[string][]string) r
 
 		for _, rule := range found {
 			for _, who := range members[name] {
-				if !slices.ContainsFunc(marks[who], func(mark string) bool { return strings.Contains(rule, mark) }) {
+				if !hasMark(marks[who], rule) {
 					check.problems = append(check.problems,
 						fmt.Sprintf("%s: no mark of %s in the rule %q", name, who, rule[:min(len(rule), 60)]))
 				}
@@ -473,14 +465,18 @@ func ruleProblems(files map[string]string, members, marks map[string][]string) r
 	return check
 }
 
+// hasMark reports whether a mark is in rule.
+func hasMark(marks []string, rule string) bool {
+	return slices.ContainsFunc(marks, func(mark string) bool { return strings.Contains(rule, mark) })
+}
+
 func TestRuleProblems(t *testing.T) {
 	t.Parallel()
 
 	const (
-		first    = "First rule"
-		two      = "prompt: |\n  1. First rule.\n  2. Second rule.\n"
-		persona  = "personas/a.yaml"
-		fragment = "fragments/a.md"
+		first   = "First rule"
+		two     = "prompt: |\n  1. First rule.\n  2. Second rule.\n"
+		persona = "personas/a.yaml"
 	)
 
 	tests := []struct {
@@ -488,7 +484,7 @@ func TestRuleProblems(t *testing.T) {
 		files        map[string]string
 		members      map[string][]string
 		marks        map[string][]string
-		wantProblems []string // the start of each problem, in order
+		wantProblems []string
 		wantRules    int
 	}{
 		{
@@ -523,7 +519,7 @@ func TestRuleProblems(t *testing.T) {
 		},
 		{
 			"numbered text outside personas",
-			map[string]string{fragment: "prompt: |\n  1. Not a rule of a persona.\n"},
+			map[string]string{"fragments/a.md": "prompt: |\n  1. Not a rule of a persona.\n"},
 			nil, nil, nil, 0,
 		},
 		{"a persona with no numbered rule", map[string]string{persona: "prompt: |\n  Words.\n"}, nil, nil, nil, 0},
@@ -536,19 +532,13 @@ func TestRuleProblems(t *testing.T) {
 			t.Parallel()
 			defer compared()
 
-			got := ruleProblems(tt.files, tt.members, tt.marks)
+			got := ruleProblems(t, tt.files, tt.members, tt.marks)
 			if got.rules != tt.wantRules {
 				t.Errorf("compared %d rules, want %d", got.rules, tt.wantRules)
 			}
 
-			if len(got.problems) != len(tt.wantProblems) {
-				t.Fatalf("problems = %q, want %d starting %q", got.problems, len(tt.wantProblems), tt.wantProblems)
-			}
-
-			for i, p := range got.problems {
-				if !strings.HasPrefix(p, tt.wantProblems[i]) {
-					t.Errorf("problem %d = %q, want the start %q", i, p, tt.wantProblems[i])
-				}
+			if !slices.Equal(got.problems, tt.wantProblems) {
+				t.Errorf("problems = %q, want %q", got.problems, tt.wantProblems)
 			}
 		})
 	}
