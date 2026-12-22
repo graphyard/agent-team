@@ -285,7 +285,7 @@ func TestLessonItemChecksOnDisk(t *testing.T) {
 	for id := range lessons {
 		list = append(list, lessons[id])
 	}
-	items := diskItems(t)
+	items := diskBacklog(t).items
 	for _, p := range append(checkWaiting(list, items), checkMergedHome(list, items)...) {
 		t.Error(p)
 	}

@@ -314,28 +314,15 @@ func TestReadBacklog(t *testing.T) {
 	}
 }
 
-// diskBacklog reads the backlog folder of this repository, and skips t until
-// the files have moved (filesMoved).
+// diskBacklog reads the backlog folder of this repository and fails t on a
+// problem of the files.
 func diskBacklog(t *testing.T) backlogFolder {
 	t.Helper()
-	if !filesMoved {
-		t.Skip("the backlog is still a table of rows: no item file exists (filesMoved is false)")
-	}
 	folder := readBacklog(os.DirFS(repoDir()), backlogDir)
 	if len(folder.problems) > 0 {
 		t.Fatal(strings.Join(folder.problems, "\n"))
 	}
 	return folder
-}
-
-// diskItems returns the items of this repository, or none until the files have
-// moved (filesMoved), when the lesson tests that read the items still run.
-func diskItems(t *testing.T) map[string]item {
-	t.Helper()
-	if !filesMoved {
-		return nil
-	}
-	return diskBacklog(t).items
 }
 
 // TestBacklogFiles checks the format of each item file of this repository.
