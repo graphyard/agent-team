@@ -1234,7 +1234,11 @@ edge case of this rule: the lead decides it as a lead ruling, and asks the owner
 at once only for a safety change or a scope change. This rule wins over the line
 `needs-decision` of the core protocol `brief-report`. The answer of the owner to
 the list, in which the owner can change a ruling before the landing, answers
-each such question, as the core protocol `review-round` asks.
+each such question, as the core protocol `review-round` asks. The line "Find the
+open questions. Ask the owner. Do not choose for the owner." of section 1 of
+`.claude/rules/quality.md` asks for this one batch. An open question that comes
+up after the batch, also before the code of a plan task or of a fix, is an edge
+case, so the lead decides it.
 
 This rule is about the open points of the design and the edge cases, so the
 stops that another decided rule names stay, for example a round or verdict limit,
@@ -1242,7 +1246,8 @@ a new P1 of the same kind, a refused push or check, a git command that a rule
 tells the lead to ask about, the restart of a member and the go to land. An
 input that only the user can give is such a stop too: `blocked` with a missing
 access, or a probe that members may not run. An approval of the owner that a
-file of `.claude/rules/` asks for while the code is written is such a stop too.
+file of `.claude/rules/` asks for while the code is written is such a stop too,
+but the approval to defer a P2 finding is not one (section 13.3).
 A case that the design does not decide is an edge case, and a significant
 difference from what the design decides is a change of the scope, which goes to
 the owner. A plan step that is not done is in the list at the verdict with its
