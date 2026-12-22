@@ -528,9 +528,11 @@ approved changes in the second commit, as for a lesson, and runs `make index`.
 landed tasks since its `Seen` date, and since the landing of the task
 `2026-12-21-governance`, have brought no new source for it (owner decision GV-3,
 2026-12-21). An item with `Recurring` `yes` never expires, and the steward
-never lists it (GV-12, 2026-12-21). An improve step is not a landed task, and the
-steward counts the new sources of a step before it looks for expiries, as for a
-lesson ([section 8](#8-the-lesson-files)). The steward does two steps:
+never lists it (GV-12, 2026-12-21). An improve step is not a landed task, and
+neither is a task in which the steward only counted notes (owner decision,
+2026-12-21: the same rule as for a lesson). The steward counts the new sources
+of a step before it looks for expiries, as for a lesson
+([section 8](#8-the-lesson-files)). The steward does two steps:
 
 1. In the step where an item first meets the rule, it lists the item in its
    report, with its ID, its title and its `Seen`, as one question of the batch:
