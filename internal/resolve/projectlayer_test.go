@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -118,19 +119,22 @@ func TestTrialRulesNameCoreSections(t *testing.T) {
 	}
 }
 
+// personalSettings is the rule of fragments/personal-settings.md.
+const personalSettings = "Before the steps of a probe that changes the personal settings of the user, " +
+	"write a warning: each running session that reads these settings sees the change. " +
+	"Name these sessions, and ask the user to close them first. Say how the settings come back."
+
 // projectMarks returns, for each member, the words that its prompt has one
 // time each.
 func projectMarks() map[string][]string {
-	// personalSettings is the rule of fragments/personal-settings.md.
-	const personalSettings = "Before the steps of a probe that changes the personal settings of the user, " +
-		"write a warning: each running session that reads these settings sees the change. " +
-		"Name these sessions, and ask the user to close them first. Say how the settings come back."
-
 	developerMarks := []string{
 		"10. **Red run.**", "- Check 5, docs agree. Lesson `I-98`:", "- Check 6, same kind. Trial `I-100`:",
-		"`sh scripts/same-kind.sh '<pattern>'`", "`sh scripts/check-messages.sh <remote>/<default branch>`",
+		"`sh scripts/same-kind.sh '<pattern>'`",
+		"- Check 7, checks and simplify. The linter is `make lint` and the full checks are `make check`.",
+		"`sh scripts/check-messages.sh <remote>/<default branch>`",
 		personalSettings,
 	}
+
 	return map[string][]string{
 		developer:     developerMarks,
 		"developer-2": developerMarks,
@@ -140,60 +144,90 @@ func projectMarks() map[string][]string {
 			personalSettings,
 		},
 		adversarial: {personalSettings},
-		lead: {
-			"23. Dependents of a brief", "`agent-team explain --member <member>`",
-			"passes the \"General core\" check",
-			personalSettings,
-			// Items b and f of rule 13.
-			"b. Each change matches an item that the user approved, or is a record of the steward " +
-				"that section 9 of `docs/80-development/50-process-feedback.md` lists, " +
-				"or is the text of the hand-off that you gave (rule 14).",
-			"f. For a branch of the steward, item 6 of section 9 of " +
-				"`docs/80-development/50-process-feedback.md` holds.",
-			// Rules 14, 16, 17 and 24.
-			"At the end of a run, give the text of the new hand-off to the writer of the branch, " +
-				"who commits it one time",
-			"Log each question that you bring to the user on a line of its own, with its time and the stage",
-			"these kinds, of their measures and of the exceptions.",
-			"Section 6.1 of `docs/80-development/50-process-feedback.md` says when a step is due " +
-				"and how you start it. " +
-				"After each landing, write in `log.md` how many tasks landed since the last step. " +
-				"When the steward asks for the correct tag of a process note, ask the member that wrote the note. " +
-				"After a step that changes a prompt, ask the user to restart the team between two tasks.",
-		},
-		"process-steward": {
-			// The text before the steps.
-			"In a short improve step after every two or three landed tasks, you collect the feedback",
-			"names the tasks of the step, in the order of their landings",
-			"unless your brief names the file (section 6.2 of " +
-				"`docs/80-development/50-process-feedback.md`).",
-			"Section 8 of `docs/80-development/50-process-feedback.md` is the one home of the format, " +
-				"the status values and each counting rule: notes, tally, merges and expiry. " +
-				"Read it before you count.",
-			// Steps 1, 2, 3, 4, 6, 7 and 8.
-			"Then read `log.md` for slips and lesson IDs that no process note names.",
-			"Count each note and each slip as section 8 says. " +
-				"If a lesson covers a note with the tag `new`, ask the lead for the correct tags, " +
-				"in one message for all such notes. This step is your brief to send it.",
-			"Put a single note in the list of your report, which takes over the list of the last report. " +
-				"For a second note of the same mistake, make a new lesson file with the status `proposed`.",
-			"Quote the archive only for a trial that the task used. Then look for the lessons and single notes " +
-				"that expire, and for the `planned` lessons whose row or task closed.",
-			"write a recommendation in its `Measure` line: " +
-				"backport, adopt for the project only, continue the trial, or retire.",
-			"with the parts that section 6.2 names. " +
-				"One part is the table of what waits for each task or backlog row. Another part is the batch " +
-				"for the user, as section 8.3 says: at most 5 new changes, grouped by theme, " +
-				"in dialogs of at most 4 questions.",
-			"- a backport: add a row to `docs/80-development/40-backlog.md` and set the lesson to " +
-				"`core candidate`; - another change that waits for a task: add a row there, " +
-				"or use one that exists, and set the lesson to `planned`;",
-			"8. Tell the lead, in the message with the path of your report, that the branch is ready for its check. " +
-				"Section 9 of `docs/80-development/50-process-feedback.md` says which check it gets.",
-			// The text after the steps.
-			"no `Status` or `Home` of a lesson, except for a retired lesson whose mistake comes back (section 8).",
-			"often a project file cannot fix it. The lesson is `planned`.",
-		},
+		lead:        leadMarks(),
+		steward:     stewardMarks(),
+	}
+}
+
+// leadMarks returns the marks of the lead.
+func leadMarks() []string {
+	return []string{
+		"23. Dependents of a brief", "`agent-team explain --member <member>`",
+		"passes the \"General core\" check",
+		personalSettings,
+		// Items b and f of rule 13.
+		"b. Each change matches an item that the user approved, or is a record of the steward " +
+			"that section 9 of `docs/80-development/50-process-feedback.md` lists, " +
+			"or is the text of the hand-off that you gave (rule 14).",
+		"f. For a branch of the steward, item 6 of section 9 of " +
+			"`docs/80-development/50-process-feedback.md` holds.",
+		// Rules 14, 16, 17 and 24.
+		"At the end of a run, give the text of the new hand-off to the writer of the branch, " +
+			"who commits it one time",
+		"Log each question that you bring to the user on a line of its own, with its time and the stage",
+		"these kinds, of their measures and of the exceptions.",
+		"Section 6.1 of `docs/80-development/50-process-feedback.md` says when a step is due " +
+			"and how you start it. " +
+			"After each landing, write in `log.md` how many tasks landed since the last step. " +
+			"When the steward asks for the correct tag of a process note, ask the member that wrote the note. " +
+			"After a step that changes a prompt, ask the user to restart the team between two tasks.",
+		// Rules 1 to 12, 15 and 18 to 22.
+		"1. Keep `findings.md` in the task folder: one row per finding, never deleted.",
+		"Only a reviewer verifies. Only the user defers or waives. You record each change.",
+		"Each fix brief and each later review brief names the open IDs.",
+		"4. Review rounds: their limit is in \"Review round\" above.",
+		"Do not give it a review, `findings.md`, `log.md` or your conclusions.",
+		"At most 2 whole-branch verdicts, unless the user allows more.",
+		"Land only after a `merge` verdict whose scope is the whole task branch",
+		"Then run `cmp` on each listed file and its copy, and write the result in `log.md`.",
+		"Do not wait for a review to find them.",
+		"Each fix brief says: fix the finding and every case of the same kind in code, comments, docs and tests",
+		"the fix brief tells the developer to apply it as written.",
+		"rank later findings about tests or docs only as P2",
+		"state the cost: the new criteria, a new design or ADR, and the new code and tests.",
+		"Offer only the options that they allow, or name the conflict in the option.",
+		"and then `make tools`, each as a tool call of its own.",
+		"push from the task worktree, not from the main checkout",
+		"You are the one writer of rows in `docs/80-development/40-backlog.md`.",
+		"Do not backport any of the trial mechanism to the core.",
+	}
+}
+
+// stewardMarks returns the marks of the process steward.
+func stewardMarks() []string {
+	return []string{
+		// The text before the steps.
+		"In a short improve step after every two or three landed tasks, you collect the feedback",
+		"names the tasks of the step, in the order of their landings",
+		"unless your brief names the file (section 6.2 of " +
+			"`docs/80-development/50-process-feedback.md`).",
+		"Section 8 of `docs/80-development/50-process-feedback.md` is the one home of the format, " +
+			"the status values and each counting rule: notes, tally, merges and expiry. " +
+			"Read it before you count.",
+		// Steps 1 to 8.
+		"5. Commit the lesson files. They are records, so they need no approval.",
+		"Then read `log.md` for slips and lesson IDs that no process note names.",
+		"Count each note and each slip as section 8 says. " +
+			"If a lesson covers a note with the tag `new`, ask the lead for the correct tags, " +
+			"in one message for all such notes. This step is your brief to send it.",
+		"Put a single note in the list of your report, which takes over the list of the last report. " +
+			"For a second note of the same mistake, make a new lesson file with the status `proposed`.",
+		"Quote the archive only for a trial that the task used. Then look for the lessons and single notes " +
+			"that expire, and for the `planned` lessons whose row or task closed.",
+		"write a recommendation in its `Measure` line: " +
+			"backport, adopt for the project only, continue the trial, or retire.",
+		"with the parts that section 6.2 names. " +
+			"One part is the table of what waits for each task or backlog row. Another part is the batch " +
+			"for the user, as section 8.3 says: at most 5 new changes, grouped by theme, " +
+			"in dialogs of at most 4 questions.",
+		"- a backport: add a row to `docs/80-development/40-backlog.md` and set the lesson to " +
+			"`core candidate`; - another change that waits for a task: add a row there, " +
+			"or use one that exists, and set the lesson to `planned`;",
+		"8. Tell the lead, in the message with the path of your report, that the branch is ready for its check. " +
+			"Section 9 of `docs/80-development/50-process-feedback.md` says which check it gets.",
+		// The text after the steps.
+		"no `Status` or `Home` of a lesson, except for a retired lesson whose mistake comes back (section 8).",
+		"often a project file cannot fix it. The lesson is `planned`.",
 	}
 }
 
@@ -216,7 +250,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 40)
+	comparedMarks := testutil.CountCases(t, 61)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {
@@ -240,5 +274,142 @@ func TestProjectPatchesBuild(t *testing.T) {
 
 	if strings.Contains(words(member(t, built, developer).Prompt), "Definition of done (trial)") {
 		t.Error("the developer prompt has the trial text of the definition of done")
+	}
+}
+
+// numberedRules returns the text of each numbered rule, step or check at the top
+// level of the prompt of a persona file, with each run of white space as one
+// space. A top level item starts with two spaces and `<n>. ` or `- Check <n>, `.
+// It goes on until the next line that is not blank and has no more than two
+// spaces of indent. So a numbered list inside a rule is part of that rule, and
+// text with no number is no rule.
+func numberedRules(persona string) []string {
+	// promptStart is the line that opens the prompt, and ruleStart the first
+	// line of a top level rule, step or check.
+	promptStart := regexp.MustCompile(`(?m)^prompt: \|\n`)
+	ruleStart := regexp.MustCompile(`^ {2}(?:\d+\.|- Check \d+,) `)
+
+	loc := promptStart.FindStringIndex(persona)
+	if loc == nil {
+		return nil
+	}
+
+	var (
+		rules []string
+		item  string // the lines of the rule that is open, or "" when none is
+	)
+
+	flush := func() {
+		if item != "" {
+			rules = append(rules, words(item))
+			item = ""
+		}
+	}
+
+	for line := range strings.Lines(persona[loc[1]:]) {
+		switch {
+		case ruleStart.MatchString(line):
+			flush()
+
+			item = line
+		case item != "" && (strings.HasPrefix(line, "   ") || strings.TrimSpace(line) == ""):
+			item += line
+		default:
+			flush()
+		}
+	}
+
+	flush()
+
+	return rules
+}
+
+func TestNumberedRules(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name, persona string
+		want          []string
+	}{
+		{
+			"rules, a check, a nested list and a paragraph",
+			"patches: core:personas/lead\nprompt: |\n" +
+				"  Intro words.\n\n" +
+				"  1. First rule\n     goes on here.\n     Nested:\n        1. a nested step\n" +
+				"  2. Second rule.\n\n" +
+				"  - Check 5, docs agree. A check.\n    More of the check.\n" +
+				"  - Plain bullet.\n\n" +
+				"  {{include \"fragments/x.md\"}}\n\n" +
+				"  3. Third rule after a paragraph.\n",
+			[]string{
+				"1. First rule goes on here. Nested: 1. a nested step",
+				"2. Second rule.",
+				"- Check 5, docs agree. A check. More of the check.",
+				"3. Third rule after a paragraph.",
+			},
+		},
+		{
+			"a numbered line before the prompt",
+			"note: |\n  1. Not a rule of the prompt.\nprompt: |\n  2. A rule.\n",
+			[]string{"2. A rule."},
+		},
+		{"a numbered line with more indent", "prompt: |\n    1. Too deep.\n", nil},
+		{"a numbered line with less indent", "prompt: |\n 1. Too shallow.\n", nil},
+		{"a number with no dot", "prompt: |\n  1 Not a rule.\n  A. Not a rule.\n", nil},
+		{"no prompt", "patches: core:personas/lead\n", nil},
+	}
+
+	compared := testutil.CountCases(t, 6)
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+
+			if got := numberedRules(tt.persona); !slices.Equal(got, tt.want) {
+				t.Errorf("numberedRules = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestProjectRulesHaveMarks checks that each numbered rule, step or check of a
+// persona file of the project layer has a mark in projectMarks(), for each
+// member that has the file (owner decision O4, 2026-12-20). Text with no number,
+// such as a fragment, is not covered.
+func TestProjectRulesHaveMarks(t *testing.T) {
+	t.Parallel()
+
+	// members are the members whose prompt has each persona file.
+	members := map[string][]string{
+		"personas/lead-trial.yaml":                 {lead},
+		"personas/developer-done.yaml":             {developer, "developer-2"},
+		"personas/process-steward.yaml":            {steward},
+		"personas/reviewer-trial.yaml":             {reviewer},
+		"personas/adversarial-reviewer-trial.yaml": {adversarial},
+	}
+	marks := projectMarks()
+	// The lead has 24 rules, the process steward 8 steps and the developer 4 checks.
+	compared := testutil.CountCases(t, 36)
+
+	for name, text := range layerFiles(t) {
+		if !strings.HasPrefix(name, "personas/") {
+			continue
+		}
+
+		rules := numberedRules(text)
+		if len(rules) > 0 && len(members[name]) == 0 {
+			t.Errorf("%s has %d numbered rules and no member in this test", name, len(rules))
+		}
+
+		for _, rule := range rules {
+			for _, who := range members[name] {
+				if !slices.ContainsFunc(marks[who], func(mark string) bool { return strings.Contains(rule, mark) }) {
+					t.Errorf("%s: no mark of %s in the rule %q", name, who, rule[:min(len(rule), 60)])
+				}
+			}
+
+			compared()
+		}
 	}
 }
