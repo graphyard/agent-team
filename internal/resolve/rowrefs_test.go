@@ -16,13 +16,14 @@ import (
 )
 
 // oldRowForms returns the forms of a reference from before the move, when a backlog
-// item was a row of a table: the words "row that starts" and the word "row"
+// item was a row of a table: the words "row that starts" ("rows that start",
+// "the one that starts"), and the word "row" or "rows", with or without a colon,
 // followed by a quoted text (design section 4). Whitespace joins the words, so
 // a phrase that wraps over two lines is found.
 func oldRowForms() []*regexp.Regexp {
 	return []*regexp.Regexp{
-		regexp.MustCompile(`row\s+that\s+starts`),
-		regexp.MustCompile(`\brow\s+[“"]`),
+		regexp.MustCompile(`\b(?:rows?|ones?)\s+that\s+starts?\b`),
+		regexp.MustCompile(`\b[Rr]ows?\b:?\s+[“"]`),
 	}
 }
 
@@ -74,11 +75,15 @@ func TestNoRowReferences(t *testing.T) {
 		{name: "the design page, row that starts", path: backlogDesign, text: starts},
 		{name: "the design page, row and a quote", path: backlogDesign, text: quoted},
 		{name: "a typographic quote", path: page, text: "the row “Put three decisions”", want: true},
+		{name: "the plural and a quote", path: page, text: `see the rows "Add a guard" and "Fix a gap"`, want: true},
+		{name: "a colon and a quote", path: page, text: `Related rows: "Add a guard"`, want: true},
+		{name: "the one that starts", path: page, text: `the one that starts "Add a guard"`, want: true},
+		{name: "rows that start", path: page, text: "rows that start with the word Add", want: true},
 		{name: "a phrase that wraps over two lines", path: page, text: "the row that\nstarts \"x\"", want: true},
 		{name: "the word row with no quote", path: page, text: "a backlog row of the old table"},
 		{name: "a session file", path: ".agent-team/sessions/s1/notes.md", text: starts},
 	}
-	compared := testutil.CountCases(t, 15)
+	compared := testutil.CountCases(t, 19)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
