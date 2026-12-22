@@ -53,6 +53,7 @@ type lesson struct {
 	status      string
 	destination string
 	runs        int
+	helped      int
 	broken      int
 	notes       int
 	// hasNotes tells a Tally line with no notes part from one with "notes 0".
@@ -64,6 +65,9 @@ type lesson struct {
 	hasStreak bool
 	// path is the name of the file that readLessons read.
 	path string
+	// title is the text of the title line after the ID, keywords the Keywords
+	// line, and first the date of the First line. The lesson index shows them.
+	title, keywords, first string
 }
 
 // lessonIDPattern matches the two ID forms: I-<n>, and L-<date>-<6 hex> with
@@ -83,8 +87,8 @@ type lessonLine struct {
 // them, at most maxRecent Recent entries follow.
 func lessonHead() []lessonLine {
 	return []lessonLine{
-		{name: "title", pattern: `^# (\S+): \S.*$`, read: func(l *lesson, m []string) string {
-			l.id = m[1]
+		{name: "title", pattern: `^# (\S+): (\S.*)$`, read: func(l *lesson, m []string) string {
+			l.id, l.title = m[1], m[2]
 			return checkID(m[1])
 		}},
 		{
@@ -93,7 +97,8 @@ func lessonHead() []lessonLine {
 				` \((project|core|unsure)\) \| Home: (\S(?:.*\S)?)$`,
 			read: readStatus,
 		},
-		{name: "Keywords", pattern: `^Keywords: (.+)$`, read: func(_ *lesson, m []string) string {
+		{name: "Keywords", pattern: `^Keywords: (.+)$`, read: func(l *lesson, m []string) string {
+			l.keywords = m[1]
 			return checkKeywords(m[1])
 		}},
 		{name: "Rule", pattern: `^Rule: \S.*$`},
@@ -112,7 +117,8 @@ func lessonHead() []lessonLine {
 		{
 			name:    "First",
 			pattern: `^First: (\d{4}-\d\d-\d\d) [a-z][a-z0-9-]*, \S.*$`,
-			read: func(_ *lesson, m []string) string {
+			read: func(l *lesson, m []string) string {
+				l.first = m[1]
 				return checkDate(time.DateOnly, m[1])
 			},
 		},
@@ -262,7 +268,7 @@ func readTally(l *lesson, m []string) string {
 	if err != nil {
 		return "broken: " + err.Error()
 	}
-	l.runs, l.broken = runs, broken
+	l.runs, l.helped, l.broken = runs, helped, broken
 	if m[5] != "" {
 		l.notes, err = strconv.Atoi(m[5])
 		if err != nil {
@@ -656,8 +662,9 @@ func TestParseLessonValues(t *testing.T) {
 				t.Fatal(problem)
 			}
 			want := lesson{
-				id: "I-94", status: statusCandidate, destination: "project", runs: 14, broken: 9,
+				id: "I-94", status: statusCandidate, destination: "project", runs: 14, helped: 5, broken: 9,
 				notes: tt.notes, hasNotes: tt.hasNotes, home: ".agent-team/fragments/cd-in-sequence.md",
+				title: "cd and its check in sequence", keywords: "cd, batch, worktree", first: "2026-12-14",
 			}
 			if got != want {
 				t.Errorf("parseLesson = %+v, want %+v", got, want)

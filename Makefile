@@ -8,7 +8,7 @@ MDLINT := $(MDLINT_DIR)/node_modules/.bin/markdownlint-cli2
 # markdownlint-cli2 needs Node.js 22 or later, and npm installs it.
 NODE_CHECK := command -v npm >/dev/null && node -e 'process.exit(+(process.versions.node.split(".")[0] < 22))' 2>/dev/null || { echo "markdownlint-cli2 needs Node.js 22 or later and npm: install them first" >&2; exit 1; }
 
-.PHONY: tools lint mdlint fmt fmt-check modcheck test sources-check vuln hooks check push
+.PHONY: tools lint mdlint fmt fmt-check modcheck test sources-check vuln hooks index check push
 
 tools: $(LINT) $(DEADCODE) $(MDLINT)
 
@@ -114,6 +114,15 @@ vuln:
 
 hooks:
 	git config core.hooksPath .githooks
+
+# Write the generated indexes again: the lesson index and the backlog index.
+# Each is the golden file of a test, so the tests write it when
+# AGENT_TEAM_UPDATE_GOLDEN is 1. Run it after each change of a lesson file or
+# an item file (docs/80-development/60-backlog-and-indexes.md, section 6).
+INDEX_TESTS := ^(TestLessonIndex)$$
+
+index:
+	AGENT_TEAM_UPDATE_GOLDEN=1 go test -count=1 -run '$(INDEX_TESTS)' ./internal/resolve/
 
 # The full local gate: the checks of the pre-push hook, plus vuln.
 check: fmt-check lint mdlint modcheck test vuln
