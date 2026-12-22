@@ -151,8 +151,12 @@ func TestBacklogRefs(t *testing.T) {
 		{name: "an item ID with a leading zero", path: processPage, text: "see B-007", wants: "B-007"},
 		{name: "a file of a session", path: ".agent-team/sessions/default-1/notes.md", text: dangling},
 		{name: "a file of the state", path: ".agent-team/state/notes.md", text: dangling},
+		{
+			name: "the Recent line of a waiting lesson", path: lessonFile, wants: lessonFile,
+			text: "- 2026-12-21 process-steward: 2026-12-21-x: waits on " + dangling,
+		},
 	}
-	compared := testutil.CountCases(t, 14)
+	compared := testutil.CountCases(t, 15)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()

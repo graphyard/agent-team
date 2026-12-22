@@ -57,14 +57,15 @@ const (
 
 // What the cases look for in a problem.
 const (
-	wantPriority = "want the field Priority"
-	wantSpace    = "has a space at an end"
-	wantNotOneOf = "is not one of"
-	wantFolder   = "belongs in"
-	wantSections = "want the sections"
-	wantOnly     = "is only"
-	wantHTTPS    = "https://"
-	wantNotID    = "is not an item ID"
+	wantPriority  = "want the field Priority"
+	wantSpace     = "has a space at an end"
+	wantNotOneOf  = "is not one of"
+	wantFolder    = "belongs in"
+	wantSections  = "want the sections"
+	wantOnly      = "is only"
+	wantEmptyItem = "empty list item"
+	wantHTTPS     = "https://"
+	wantNotID     = "is not an item ID"
 )
 
 // editMissing starts the text that edit returns when old is not in the text, so
@@ -199,6 +200,9 @@ func itemSectionCases() []itemCase {
 		{name: "a section that is only none", text: change(textWhy, "None."), want: wantOnly},
 		{name: "a section that is only n/a", text: change(textWhy, "n/a"), want: wantOnly},
 		{name: "a Done when item that is only TODO", text: change(textDone, "- TODO"), want: wantOnly},
+		{name: "an empty Done when item", text: change(textDone, textDone+"\n- "), want: wantEmptyItem},
+		{name: "a bare dash in Done when", text: change(textDone, textDone+"\n-"), want: wantEmptyItem},
+		{name: "a Done when item of spaces", text: change(textDone, textDone+"\n-   "), want: wantEmptyItem},
 		{
 			name: "a link to a file in the same folder", want: wantHTTPS,
 			text: change(endOfWhat, endOfWhat+" See [x](B-015.md)."),
@@ -295,7 +299,7 @@ func TestReadBacklog(t *testing.T) {
 	} {
 		tests = append(tests, list...)
 	}
-	compared := testutil.CountCases(t, 65)
+	compared := testutil.CountCases(t, 68)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -310,7 +314,7 @@ func TestReadBacklog(t *testing.T) {
 func diskBacklog(t *testing.T) backlogFolder {
 	t.Helper()
 	if !filesMoved {
-		t.Skip("round 4 turns this on with the move of the rows (plan section 7)")
+		t.Skip("the backlog is still a table of rows: no item file exists (filesMoved is false)")
 	}
 	folder := readBacklog(os.DirFS(repoDir()), backlogDir)
 	if len(folder.problems) > 0 {

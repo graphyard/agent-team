@@ -21,10 +21,9 @@ const (
 )
 
 // streakCase is one case of TestParseLessonStreak. want is "" for a text that
-// parses. For such a text the streak part must read as streak and hasStreak.
+// parses. For such a text hasStreak tells whether the line has a streak part.
 type streakCase struct {
 	name, status, decided, tally, want string
-	streak                             int
 	hasStreak                          bool
 }
 
@@ -50,19 +49,19 @@ func TestParseLessonStreak(t *testing.T) {
 		{name: "streak on planned", status: statusPlanned, tally: streak2, want: wantStreak},
 		{name: "streak on core candidate", status: statusCandidate, tally: streak2, want: wantStreak},
 		{name: "streak on retired", status: statusRetired, tally: streak2, want: wantStreak},
-		{name: "streak on adopted", status: statusAdopted, tally: streak2, streak: 2, hasStreak: true},
-		{name: "streak on backported", status: statusBackported, tally: streak2, streak: 2, hasStreak: true},
+		{name: "streak on adopted", status: statusAdopted, tally: streak2, hasStreak: true},
+		{name: "streak on backported", status: statusBackported, tally: streak2, hasStreak: true},
 		{
 			name: "streak on done", status: statusDone, decided: decidedWasAdopted, tally: ", streak 3",
-			streak: 3, hasStreak: true,
+			hasStreak: true,
 		},
 		{name: "streak 0 on adopted", status: statusAdopted, tally: ", streak 0", hasStreak: true},
-		{name: "streak equal to helped", status: statusAdopted, tally: ", streak 5", streak: 5, hasStreak: true},
+		{name: "streak equal to helped", status: statusAdopted, tally: ", streak 5", hasStreak: true},
 		{name: "streak above helped", status: statusAdopted, tally: ", streak 6", want: wantStreak},
 		{name: "no streak on adopted", status: statusAdopted},
 		{
 			name: "streak after notes", status: statusAdopted, tally: ", notes 3, streak 2",
-			streak: 2, hasStreak: true,
+			hasStreak: true,
 		},
 		{name: "streak before notes", status: statusAdopted, tally: ", streak 2, notes 3", want: wantTally},
 		{name: "streak two times", status: statusAdopted, tally: ", streak 1, streak 2", want: wantTally},
@@ -82,8 +81,8 @@ func TestParseLessonStreak(t *testing.T) {
 			if (tt.want == "") != (problem == "") || !strings.Contains(problem, tt.want) {
 				t.Fatalf("parseLesson = %q, want %q", problem, tt.want)
 			}
-			if tt.want == "" && (got.streak != tt.streak || got.hasStreak != tt.hasStreak) {
-				t.Errorf("streak = %d (has %t), want %d (has %t)", got.streak, got.hasStreak, tt.streak, tt.hasStreak)
+			if tt.want == "" && got.hasStreak != tt.hasStreak {
+				t.Errorf("hasStreak = %t, want %t", got.hasStreak, tt.hasStreak)
 			}
 		})
 	}
