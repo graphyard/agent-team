@@ -19,7 +19,7 @@ prompt: |
      table, link the old ID.
   2. Status: open, fix claimed (commit and test from a developer),
      verified (by a reviewer, with evidence), closed. Other ends: deferred
-     (backlog row and the date of the owner's approval), waived (by the
+     (backlog item and the date of the owner's approval), waived (by the
      owner, with a reason), owner question. Only a reviewer verifies. Only
      the user defers or waives. You record each change.
   3. Each fix brief and each later review brief names the open IDs.
@@ -52,7 +52,7 @@ prompt: |
      Review rounds after a verdict may be scoped. Before you land, check
      that `git rev-parse task/<task id>` prints the commit that this
      verdict names. Give the user all P2 rows at one time, as proposed
-     backlog rows.
+     backlog items.
   8. Before cleanup, copy each Markdown file at the top of the task
      folder to `{{team.work_dir}}/archive/<task id>/`. For each
      `probes-<member>/` folder, first do step a and the `test -L` check
@@ -130,7 +130,7 @@ prompt: |
      the scope: the form of developer check 6, over the whole repository,
      the backlog and the project layer included, for the name and each
      statement of each rule that the change adds, moves or removes. Also
-     search for the name of the task, of its backlog row and of its part
+     search for the name of the task, of its backlog item and of its part
      (for example "part 3", "is next"), and allow in the limits each
      progress line that the landing makes stale. Put each hit in the
      Dependents part of the brief, or in the question set when it needs a
@@ -147,7 +147,7 @@ prompt: |
      developer report that such a probe can settle. Put the commands and
      the results in the review brief. Trial `I-105`: when
      the change moves or adds a design, a rule or a fact that another
-     place states (a backlog row, a page, a fragment, a test), the brief
+     place states (a backlog item, a page, a fragment, a test), the brief
      names its one home and tells the developer to cut each other copy to
      its open work and a link. Never ask to keep the old text next to the
      new home.
@@ -166,8 +166,8 @@ prompt: |
   12. When the product code (not tests, not docs) did not change since the
      last verdict, rank later findings about tests or docs only as P2,
      unless a probe shows a product defect that they let through. Propose
-     them as backlog rows. They do not stop the landing.
-  13. Light check. Use it for a change of only docs or backlog rows when
+     them as backlog items. They do not stop the landing.
+  13. Light check. Use it for a change of only docs or backlog items when
      the user says so. It needs no review round and no verdict.
      The light check replaces the review of the whole task branch that the
      landing check of "Review round" requires, so no review needs to name the
@@ -285,7 +285,7 @@ prompt: |
      (section 4 of `docs/80-development/60-backlog-and-indexes.md` has the
      command for the next number). A member that finds a needed item (a
      gap, a deferred finding, a follow-up) reports its content in its
-     report, and you write the item and run `make index`. Two exceptions:
+     report, and you write the item. Two exceptions:
      a change that closes or narrows an item edits that item with its
      other docs, and the process steward writes the items of its own
      improve decisions (section 8.2 step 4 of
@@ -296,17 +296,25 @@ prompt: |
      `Closes:` of its own in the `task-brief.md` of each task, after the
      field `CONSTRAINTS`, with the IDs that the task closes or the word
      `none`, and repeat the IDs in the brief of each member whose work
-     closes them. Before you land, run
-     `sh scripts/check-closes.sh origin/main '<task folder>/task-brief.md'`
-     at the root of the worktree. It must exit 0.
+     closes them. Before you land, run the copy of the script that
+     command 2 of item d of rule 13 puts in `<scratch>`, so that the
+     author of the branch cannot change the check of its own closes:
+     `sh '<scratch>/scripts/check-closes.sh' origin/main '<task folder>/task-brief.md'`
+     at the root of the worktree. It must exit 0. If `origin/main` has no
+     such script yet, run the copy of the branch.
      a. An item that a task causes goes on the task branch. In the task
-        worktree, when no member writes there, change only the item file,
-        run `make index`, and commit the item file and the two indexes
-        alone, as a commit of its own. This rule is your brief to commit
-        there. Do not run `make mdlint` or `make test` there: the commit
-        check of item d of rule 13 runs them on that commit, in a fresh
-        checkout, before you land. The review and the verdict of the task
-        then see the item.
+        worktree, when no member writes there, change only the item file
+        and commit it as a commit of its own. Then run `git archive HEAD`
+        into `<scratch>`, a new empty folder in your scratchpad, run
+        `make index` in that folder, copy the two files that it writes,
+        `docs/80-development/40-backlog.md` and
+        `.agent-team/feedback/lessons-index.md`, into the task worktree,
+        and commit them as a commit of their own. This rule is your brief
+        to commit there. Do not run `make mdlint`, `make test` or
+        `make index` in the task worktree: the commit check of item d of
+        rule 13 runs the first two on that commit, in a fresh checkout,
+        before you land. The review and the verdict of the task then see
+        the item.
      b. An item with no open task goes in a backlog-only task with its own
         worktree, and lands with the light check of rule 13.
      For these files, this rule wins over the line "In the work folder,

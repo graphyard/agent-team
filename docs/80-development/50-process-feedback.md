@@ -1,7 +1,7 @@
 # Process feedback
 
-> **Status:** Partly implemented.
-> Built: everything on this page that code or a test checks, including
+> **Status:** Implemented.
+> Built: everything on this page, including
 > section 4.1, the split of the trial definition of done between the core and the
 > project layer ([ADR 0037](../90-decisions/0037-task-file-templates.md)), item 10
 > of section 8.2, with the core protocols of
@@ -11,13 +11,10 @@
 > tests and the script of [the backlog design](60-backlog-and-indexes.md) check:
 > the three lesson folders, the status `done` with the `streak` part, the lesson
 > index and `make index`, the counting rule of section 8 for a lesson that waits
-> on a code fix (with the column `Waits on`), the format of an item file, the 208
+> on a code fix (with the column `Waits on`), the format of an item file, the 209
 > item files with the generated backlog index, the landing check
 > `scripts/check-closes.sh` of section 6.4, and the prompts of the lead, the
 > steward and the fragments for the item files and the lesson folders.
-> Not yet: the move of the lesson files. They are still in one folder, and the
-> steward moves them into `done/` and `retired/` in its own step of the task
-> `2026-12-21-governance`.
 
 This page describes how the team that develops agent-team captures feedback
 about its own way of working, and how that feedback becomes improvements:
@@ -469,7 +466,9 @@ number. A task that closes
 or narrows an item edits that item with its other docs, and moves a closed item
 with `git mv` in the commit of the work. Each writer sets `Kind`, `Priority` and
 `Target` from the tables of the design (P2 when it is not sure), and runs
-`make index`. A member other than these two does not add an item: it reports the
+`make index`. The lead does not run it in a task worktree that another member
+wrote in: it runs it in a fresh copy of the tip and commits the two files that it
+writes (lead trial rule 21). A member other than these two does not add an item: it reports the
 needed item in its output file.
 
 **Small review findings.** A finding that a reviewer ranks P2 and whose fix is
@@ -496,9 +495,10 @@ after its last field, `LIMITS`. The file is the round brief that brings the
 approved decisions to the steward. A step with no decision round has no such
 brief, and the file is the first brief of the steward, `brief-process-steward.md`:
 the closes of such a step are known at its start, from the list that the owner saw
-one step before (the expiry below). In the landing check the lead runs `sh
-scripts/check-closes.sh origin/main '<task folder>/task-brief.md'` at the root of
-the worktree. For a branch of the steward the file is its brief, and the light
+one step before (the expiry below). In the landing check the lead runs the copy of the script in `origin/main`, as the light check does (item 4 of
+[section 9](#9-approvals-and-the-light-check)), so that the author of a branch cannot change the check of its own
+closes: `sh '<scratch>/scripts/check-closes.sh' origin/main '<task folder>/task-brief.md'` at the root of the
+worktree. When `origin/main` has no such script yet, it runs the copy of the branch. For a branch of the steward the file is its brief, and the light
 check runs the script too ([section 9](#9-approvals-and-the-light-check), item 7). The script must exit 0:
 the items that the branch closes are exactly the IDs of the line
 ([backlog design](60-backlog-and-indexes.md#7-the-checks) gives the contract). An
