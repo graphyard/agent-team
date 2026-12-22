@@ -219,6 +219,8 @@ None.
 | [B-206](backlog/B-206.md) | Derive the members of TestProjectRulesHaveMarks from the build | tooling | open | tests | report-developer-2.md of the task 2026-12-21-governance, /simplify altitude finding of the first round |
 | [B-207](backlog/B-207.md) | Guard TestProjectRulesHaveMarks against another numbering style | tooling | open | tests | report-developer-2.md of the task 2026-12-21-governance, /simplify altitude finding of the first round |
 | [B-208](backlog/B-208.md) | Compare each whole-rule mark of a lead rule with its rule for equality | tooling | open | tests | report-developer-2.md of the task 2026-12-21-governance, question OQ9 of the first fix round |
+| [B-210](backlog/B-210.md) | Give the whole close of a merged item in step 7 of the steward prompt | docs | open | improve | finding 1 (V4-1) of verdict-4-adversarial-reviewer.md of the task 2026-12-21-governance |
+| [B-211](backlog/B-211.md) | Test the kind safety of a waiting lesson and the six tasks of the P3 expiry | tooling | open | tests | finding 2 (V4-2) of verdict-4-adversarial-reviewer.md of the task 2026-12-21-governance |
 
 ## Done
 
