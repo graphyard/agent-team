@@ -459,8 +459,9 @@ when a P3 item expires. The owner decided them on 2026-12-20 and 2026-12-21
 member (lead rule 21). The process steward writes the items of its own
 improve decisions. The lead gives out each new ID, also for the items of the
 steward, which asks the lead for the IDs of its items (lead ruling of
-2026-12-21; the command is in the
-[backlog design](60-backlog-and-indexes.md#4-ids-and-links)). A task that closes
+2026-12-21). The lead runs the command of the
+[backlog design](60-backlog-and-indexes.md#4-ids-and-links) to find the next
+number. A task that closes
 or narrows an item edits that item with its other docs, and moves a closed item
 with `git mv` in the commit of the work. Each writer sets `Kind`, `Priority` and
 `Target` from the tables of the design (P2 when it is not sure), and runs
@@ -486,12 +487,15 @@ word `none`. The words
 `Closes: ...` inside the value of `CONSTRAINTS` are not that line, and the script
 does not read them. Each brief that the lead writes for a member repeats the IDs
 that the member's work closes. The `task-brief.md` is written once, before the
-decisions of an improve step, so the round brief that brings the approved
-decisions to the steward has the line of its own, after its last field, `LIMITS`.
-In the landing check the lead runs `sh scripts/check-closes.sh origin/main
-'<task folder>/task-brief.md'` at the root of the worktree. For a branch of the steward the
-file is that round brief, and the light check runs the script too
-([section 9](#9-approvals-and-the-light-check), item 7). The script must exit 0:
+decisions of an improve step, so a brief of the steward has the line of its own,
+after its last field, `LIMITS`. The file is the round brief that brings the
+approved decisions to the steward. A step with no decision round has no such
+brief, and the file is the first brief of the steward, `brief-process-steward.md`:
+the closes of such a step are known at its start, from the list that the owner saw
+one step before (the expiry below). In the landing check the lead runs `sh
+scripts/check-closes.sh origin/main '<task folder>/task-brief.md'` at the root of
+the worktree. For a branch of the steward the file is its brief, and the light
+check runs the script too ([section 9](#9-approvals-and-the-light-check), item 7). The script must exit 0:
 the items that the branch closes are exactly the IDs of the line
 ([backlog design](60-backlog-and-indexes.md#7-the-checks) gives the contract). An
 item that the work closes only in part stays live, with its `What` and `Done when`
@@ -659,7 +663,8 @@ regular `.md` files.
 | `retired` | It did not help, was replaced, was merged or expired. The project copy is removed. |
 
 **Planned lessons.** When the item or the task of a `planned` lesson closes (the
-item is in `backlog/done/` or `backlog/closed/`), the next improve step sets the
+item is in `backlog/done/` or `backlog/closed/`, except a `merged` item, see
+"When the item of a lesson merges or changes" below), the next improve step sets the
 new status: `trial`, `adopted`, `backported` or `retired`. An item that closes
 with no change of the process gives `retired`. The
 new status is in the batch that the user approves
@@ -694,6 +699,25 @@ describes it); for another fix, the output of the fix, such as the failing check
 or the refusal of the script, by its path; and for a fix with no such output, the
 notes and the archive, as for any lesson. The `streak` of the lesson starts at 0
 from that day.
+
+**When the item of a lesson merges or changes.** The `Home` of a lesson names its
+item by ID, and these cases change what the lesson does:
+
+- An item that closes as `merged` has not done the work. In the commit of the
+  merge, the steward moves the `Home` of each lesson that names it to the item
+  that it merged into, and changes nothing else. The lesson keeps its status, and
+  it still waits if the new item is live. So a merged item never sets the new
+  status of a `planned` lesson (above).
+- An item that closes as `obsolete` will not be fixed. The lesson no longer waits.
+  The steward lists it in the batch with a proposal: `retire`, or a new item for
+  the fix. The owner decides.
+- A change of an item that makes a lesson wait is a reopened item (a task moves it
+  out of `done/`), or a new kind `safety`, `bug` or `tooling`, or a new target
+  `shellwarden`. A test then refuses the `streak` part or the status `done` of
+  that lesson and names the lesson and the item. The writer of the change tells the
+  lead in its output file, and the lead asks the steward to drop the `streak` part
+  in the same branch (for a `done` lesson, to reopen it as above), because only
+  the steward changes a lesson file.
 
 **Triage and counts** (rules 1 and 3 of the lifecycle rules, owner decision
 GV-12, 2026-12-21; rule 2 is the three folders above, and rule 4 is the
@@ -817,8 +841,10 @@ that has no file in any of the three folders, or whose status is not `trial`,
 stay in a prompt. A second test (`internal/resolve/lessons_test.go`) checks the
 format of each file, and that each `Tally` has `helped` at most `runs` and
 `broken` at least `runs - helped`, because a run with a break has at least one.
-It also checks that a `streak` is at most `helped`, and that
-`merged into <ID>` names a lesson, not itself, with no cycle. The
+It also checks that a `streak` is at most `helped`, that the `Decided` line of a
+`done` lesson names its former status (`done, was adopted` or `done, was
+backported`), and that `merged into <ID>` names a lesson, not itself, with no
+cycle. The
 [backlog design](60-backlog-and-indexes.md#7-the-checks) lists the other checks
 of the lesson files.
 
@@ -847,7 +873,10 @@ The steward sets the destination of each proposal:
 4. The steward adds a backlog row, an item
    ([section 6.4](#64-the-backlog-in-the-work-of-the-team)), "Backport
    `I-<number>`: …" (or with the new ID form) with `Kind` `process` and `Target`
-   `improve`, and sets the lesson to `core candidate`.
+   `improve`, and sets the lesson to `core candidate`. The target `improve` means
+   that the next improve step places the item in a task
+   ([backlog design, section 3.3](60-backlog-and-indexes.md#33-the-values)), because
+   a backport is a normal task (section 9).
 5. Split the change by generality. The core serves any project
    ([General core](../20-config-generator.md#78-general-core)), and a rule of
    this repository names its own paths, tools and conventions. The general
@@ -1026,11 +1055,12 @@ approval ([section 9](#9-approvals-and-the-light-check)).
      steward (section 6.2), or a merge that the user approved. The start of a
      `notes` part is also right when its number is the count that
      [section 8](#8-the-lesson-files) gives.
-  7. `sh '<scratch>/scripts/check-closes.sh' origin/main '<task folder>/<round brief>'`
+  7. `sh '<scratch>/scripts/check-closes.sh' origin/main '<task folder>/<brief>'`
      exits 0, run at the root of the worktree, with the copy of the script that
-     item 4 puts in `<scratch>` and the round brief that brought the decisions
-     ([section 6.4](#64-the-backlog-in-the-work-of-the-team), "What a task
-     closes"). A branch that closes no item has the line `Closes: none`.
+     item 4 puts in `<scratch>`. The brief is the round brief that brought the
+     decisions, or, for a step with no decision round, the first brief of the
+     steward ([section 6.4](#64-the-backlog-in-the-work-of-the-team), "What a
+     task closes"). A branch that closes no item has the line `Closes: none`.
 
   No review round and no verdict. The same light check applies to other
   changes of only docs or backlog items, when the user says so. The light
