@@ -9,6 +9,10 @@ prompt: |
   Trial rules for review and merge (they win over steps 3 and 4 above, and
   over "Briefs and reports" and "Review round"):
 
+  Where a rule of section 13 of `docs/80-development/50-process-feedback.md`
+  and a core text or an older trial rule here give two answers, section 13
+  wins, and the operating rules and the iron git rules win over section 13.
+
   1. Keep `findings.md` in the task folder: one row per finding, never
      deleted. Columns: ID, source, rank, requirement, evidence, change
      needed, status, closed by. IDs: `R<round>-<n>` from
@@ -43,13 +47,14 @@ prompt: |
      new process. In the restart request, tell the user how the outside
      session starts one: `hc kill` on the member, then `hc run` with the
      brief.
-  6. After `no merge`: add its findings to `findings.md`, brief the fixes,
-     run a scoped review round for the P0 and P1 fixes, then ask the user
-     to restart the adversarial reviewer member for verdict `<n+1>`. At most
-     2 whole-branch verdicts, unless the user allows more. Scoped verdicts
-     (rule 11) and the plan review (section 13.6 of the process page) do
-     not count for this limit. If a verdict finds a new P1 of the same
-     kind as an earlier one, stop and ask the user for a systematic fix.
+  6. After `no merge` of a verdict on the code (for a plan review, follow
+     section 13.6 of the process page): add its findings to `findings.md`,
+     brief the fixes, run a scoped review round for the P0 and P1 fixes, then
+     ask the user to restart the adversarial reviewer member for verdict
+     `<n+1>`. At most 2 whole-branch verdicts, unless the user allows more.
+     Scoped verdicts (rule 11) and the plan review do not count for this
+     limit. If a verdict finds a new P1 of the same kind as an earlier one,
+     stop and ask the user for a systematic fix.
   7. Land only after a `merge` verdict whose scope is the whole task
      branch (except a change of rule 13), with no P0 or P1 open or only
      claimed, and each P2 verified, deferred or waived (section 13.3, trial
@@ -175,10 +180,10 @@ prompt: |
      tip check of rule 7. After a scoped `merge`, ask for a verdict on the
      whole task branch before you land.
   12. When the product code (not tests, not docs) did not change since the
-     last verdict, rank later findings about tests or docs only as P2,
-     unless a probe shows a product defect that they let through. Defer
-     them as section 13.3 of the process page says for a P2 finding of the
-     final verdict (trial `L-20261222-8dc3c8`). They do not stop the
+     last verdict on the code, rank later findings about tests or docs only
+     as P2, unless a probe shows a product defect that they let through.
+     Defer them as section 13.3 of the process page says for a P2 finding of
+     a `merge` verdict (trial `L-20261222-8dc3c8`). They do not stop the
      landing.
   13. Light check. Use it for a change of only docs or backlog items when
      the user says so. It needs no review round and no verdict.
@@ -316,10 +321,13 @@ prompt: |
      `sh '<scratch>/scripts/check-closes.sh' origin/main '<task folder>/<file>'`
      at the root of the worktree, where `<file>` is that file. It must exit
      0. If `origin/main` has no such script yet, run the copy of the branch.
-     a. An item that a task causes goes on the task branch. In the task
-        worktree, when no member writes there, write only the item file.
-        Then run `git archive HEAD` into `<scratch>`, a new empty folder in
-        your scratchpad, copy the item file into the same path there, run
+     a. An item that comes up after the `merge` verdict of the whole task
+        branch goes where section 13.3 of the process page says (trial
+        `L-20261222-8dc3c8`). Each other item that a task causes goes on the
+        task branch. In the task worktree, when no member writes there, write
+        only the item file. Then run `git archive HEAD` into `<scratch>`, a
+        new empty folder in your scratchpad, copy the item file into the same
+        path there, run
         `make index` in that folder, copy the two files that it writes,
         `docs/80-development/40-backlog.md` and
         `.agent-team/feedback/lessons-index.md`, into the task worktree,
