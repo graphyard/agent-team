@@ -24,12 +24,11 @@ const projectTeam = "teams/default.yaml"
 // The persona files of the project layer that patch a member, and the name of
 // the second developer.
 const (
-	leadTrialFile   = "personas/lead-trial.yaml"
-	developerFile   = "personas/developer-done.yaml"
-	stewardFile     = "personas/process-steward.yaml"
-	reviewerFile    = "personas/reviewer-trial.yaml"
-	adversarialFile = "personas/adversarial-reviewer-trial.yaml"
-	developer2      = "developer-2"
+	leadTrialFile = "personas/lead-trial.yaml"
+	developerFile = "personas/developer-done.yaml"
+	stewardFile   = "personas/process-steward.yaml"
+	reviewerFile  = "personas/reviewer-trial.yaml"
+	developer2    = "developer-2"
 )
 
 // buildProjectLayer builds the core default team with the project layer of this
@@ -416,11 +415,11 @@ func TestProjectRulesHaveMarks(t *testing.T) {
 
 	// members are the members whose prompt has each persona file.
 	members := map[string][]string{
-		leadTrialFile:   {lead},
-		developerFile:   {developer, developer2},
-		stewardFile:     {stewardName},
-		reviewerFile:    {reviewer},
-		adversarialFile: {adversarial},
+		leadTrialFile:    {lead},
+		developerFile:    {developer, developer2},
+		stewardFile:      {stewardName},
+		reviewerFile:     {reviewer},
+		adversarialTrial: {adversarial},
 	}
 
 	check := ruleProblems(t, layerFiles(t), members, projectMarks())
@@ -590,13 +589,13 @@ func TestProjectRuleHomes(t *testing.T) {
 		compared()
 	}
 
-	include := `{{include "` + home + `"}}`
+	include := includeOf(home)
 	for name, want := range map[string]int{
-		developerFile:   1,
-		reviewerFile:    1,
-		adversarialFile: 1,
-		leadTrialFile:   0,
-		stewardFile:     0,
+		developerFile:    1,
+		reviewerFile:     1,
+		adversarialTrial: 1,
+		leadTrialFile:    0,
+		stewardFile:      0,
 	} {
 		if got := strings.Count(files[name], include); got != want {
 			t.Errorf("%s has %q %d times, want %d", name, include, got, want)
