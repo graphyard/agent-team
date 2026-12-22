@@ -63,12 +63,20 @@ safety.
 | Pre-push hook | Format check, lint, Markdown lint, module checks, tests with the coverage ratchet | The push. **The hook is the enforced gate.** |
 | CI on each push and pull request | Lint, module checks, tests, `govulncheck`, workflow checks, docs checks. CI skips the tests for a commit that has a matching tested note from the pre-push hook. | Nothing. CI is advisory on the free plan. A failed run shows on the commit. |
 | CI on pushes to `main` only | Fuzz runs | Nothing |
-| CI daily schedule | `make sources-check`: the real sources of the core library at their tested and newest versions, on Linux and on macOS. On macOS also the [tests](#5-tests) of the root module, without the coverage ratchet | Nothing. A failure shows as a failed run. |
-| CI weekly schedule | `govulncheck`, external link check | Nothing. A failure shows as a failed run. |
+| CI weekly schedule, and `scheduled.yml` started by hand | `make sources-check`: the real sources of the core library at their tested and newest versions. `govulncheck`, external link check. All on Linux | Nothing. A failure shows as a failed run. |
+| CI on macOS, only by hand (`platforms.yml`) | The [tests](#5-tests) of the root module, without the coverage ratchet, and `make sources-check` | Nothing. A failure shows as a failed run. |
 
 CI stays light to save Actions minutes. Fuzz runs only on pushes to `main`.
-The daily and weekly jobs are small. Both are in
-`.github/workflows/scheduled.yml`.
+The weekly jobs are small, and they are in `.github/workflows/scheduled.yml`.
+A minute on macOS costs more than a minute on Linux. So the checks of macOS are
+in `.github/workflows/platforms.yml`, which only a person starts
+([ADR 0048](../90-decisions/0048-macos-runs-only-by-hand.md)). That job does not
+read the tested notes. The [CI section of CLAUDE.md](../../CLAUDE.md#ci) says
+when a person starts it. A test of `internal/tools` pins the events, the
+permissions, the jobs and the skip by a tested note of the three workflows. It
+also refuses a job off Linux that an event other than a start by hand can
+start, a workflow that reads a secret, a second step of `ci.yml` that runs the
+tests, and a second YAML document.
 
 ### Tested notes
 
@@ -117,10 +125,10 @@ CI does not run it again for a commit that the hook tested.
   `git push` and a manual run. So a push that failed on the network, after
   the checks passed, needs no second run of the checks. To run the checks
   again on such a commit, run `make check`.
-  The hook still refuses a push while a file that the checks read has
-  uncommitted changes. It adds a line to `pre-push.log` and keeps the log of
-  the run that passed. If the remote already has the same notes, the hook
-  does not push them.
+  The hook still refuses a push while a file of the list in
+  [section 8](#8-pre-push-hook) has uncommitted changes. It adds a line to
+  `pre-push.log` and keeps the log of the run that passed. If the remote
+  already has the same notes, the hook does not push them.
 - The hook does not check git-ignored files. A git-ignored file can change
   the result of the tests, and the note does not show it.
 - The hook checks the working tree before and after the checks. A change that
@@ -294,7 +302,7 @@ CI does not run it again for a commit that the hook tested.
   skips the timing test `TestBuildUnder200ms` in that run, and runs it alone
   after it, because tests of other packages that run at the same time
   distort its measurement.
-- The macOS job of the Scheduled workflow runs the tests of the root module in
+- The macOS job of the Platforms workflow runs the tests of the root module in
   the same two runs, so that the timing test runs alone there too. It runs the
   second one also after a failed first one. A test of `internal/tools` fails when
   the job and the `Makefile` name the timing test differently, or when the name
@@ -452,11 +460,12 @@ CI does not run it again for a commit that the hook tested.
 - The hook is `.githooks/pre-push`, a POSIX shell script.
 - `make hooks` turns on the hook with `git config core.hooksPath .githooks`.
 - The checks run on the working tree. The working tree must agree with the pushed
-  commits. If a file that the checks read has uncommitted changes, or such a
-  file is untracked, the hook lists the files and stops the push. These files
-  are the `.go`, `go.mod`, `go.sum` and `.md` files, the markdownlint
-  configuration files, the `package.json` and `package-lock.json` of
-  `internal/tools/mdlint`, and `scripts/clean-env.sh`.
+  commits. If a file of this list has uncommitted changes, or such a file is
+  untracked, the hook lists the files and stops the push: the `.go`, `go.mod`,
+  `go.sum` and `.md` files, the markdownlint configuration files, the
+  `package.json` and `package-lock.json` of `internal/tools/mdlint`, and
+  `scripts/clean-env.sh`. The list does not have each file that the checks read.
+  For example, it has no workflow file.
 - The hook builds the lint binary and installs `markdownlint-cli2` with
   `make tools`. If this fails, the hook stops the push.
 - The hook runs the format check, the lint, the Markdown lint, the module

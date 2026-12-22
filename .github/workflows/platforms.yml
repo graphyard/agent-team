@@ -1,0 +1,38 @@
+# The checks of macOS, which only a person starts. The "CI" section of
+# CLAUDE.md says when to start it.
+name: Platforms
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # macOS is a supported platform. The tests run without the coverage
+  # ratchet, because its baseline comes from Linux. The job does not read the
+  # tested notes: a person who starts it wants the checks to run.
+  macos:
+    runs-on: macos-latest
+    # A run takes a few minutes. The limit stops a run that hangs.
+    timeout-minutes: 20
+    env:
+      # As in the Makefile; a test compares the two.
+      TIMING_TEST: ^TestBuildUnder200ms$
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - run: go test -race -shuffle=on -skip "$TIMING_TEST" ./...
+      # The timing test runs alone, as in make test: tests that run at the same
+      # time distort it. It also runs after a failed test, so that the time of
+      # the build is always in the log.
+      - if: success() || failure()
+        run: go test -race -count=1 -v -run "$TIMING_TEST" ./internal/session/
+      # A failed test does not hide the result of the sources on macOS.
+      - if: success() || failure()
+        run: make sources-check

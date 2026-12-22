@@ -2412,7 +2412,7 @@ target with the core plugins.
 
 The test measures the best of three builds with `-race`, and does not run in
 parallel with the other tests of its package. `make test` and the macOS job of
-the Scheduled workflow run it alone, in its own `go test` run after the other
+the Platforms workflow run it alone, in its own `go test` run after the other
 tests. Tests that run at the same time (Python subprocesses, other builds)
 distort the measurement.
 
@@ -2473,8 +2473,9 @@ distort the measurement.
   real source of the core at its `tested` version and at the newest version
   of its track, and runs the checks of section 7.7. A failure at `tested`
   fails the target; a failure at the newest version is a `warning:` line.
-  It needs the network, git and `python3`. CI runs it once a day, on Linux
-  and on macOS.
+  It needs the network, git and `python3`.
+  [Where the checks run](80-development/10-static-analysis.md#where-the-checks-run)
+  says when CI runs it.
 - An integration test, skipped when `hc` or `claude` is missing, that
   builds a one-member team, starts a scratch core with the generated
   config (`HC_SESSION` and scratch XDG folders, as in the spikes), runs the

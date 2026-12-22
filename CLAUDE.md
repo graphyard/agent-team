@@ -74,7 +74,7 @@ Run each command from the repository root. Before the first build, run
 | `make mdlint` | Lint all Markdown files with `markdownlint-cli2`. CI's `docs` job runs the same target. |
 | `make modcheck` | Check that `go.mod` and `go.sum` are tidy and verified, and that `.custom-gcl.yml` names the golangci-lint version of the tools module. |
 | `make test` | Run the tests of both modules with `-race` and `-shuffle=on`. Then run the coverage ratchet against `.coverage-baseline.json`, and raise the baseline if coverage went up. When `CI` is set, only check. Then fail on a function of the product with 0.0% coverage that `.coverage-funcs.json` does not allow. Uses no network: the tests that lock the core use a fixture core with local sources. |
-| `make sources-check` | Fetch and prepare each real source of the core library at its `tested` version and at the newest version of its track, then run its checks: the TokenEconomizer hook and `te toolprune` refusal, the file modes, the content of the `superpowers` copy, and `codegraph --version`. A failure at `tested` fails the target; a failure at the newest version prints a `warning:` line. Needs the network, git and `python3` 3.10 or later. CI runs it once a day, on Linux and on macOS. |
+| `make sources-check` | Fetch and prepare each real source of the core library at its `tested` version and at the newest version of its track, then run its checks: the TokenEconomizer hook and `te toolprune` refusal, the file modes, the content of the `superpowers` copy, and `codegraph --version`. A failure at `tested` fails the target; a failure at the newest version prints a `warning:` line. Needs the network, git and `python3` 3.10 or later. The [CI](#ci) section says where CI runs it. |
 | `make vuln` | Run `govulncheck` on both modules. |
 | `make check` | Run the checks of the pre-push hook, and then `vuln`. |
 | `sh scripts/check-commit.sh <commit>` | Run `make tools`, `CI=1 make test`, `make mdlint` and `agent-team validate` on one commit in a new detached checkout, with an empty home folder and empty caches, then remove the checkout and the Go caches of the run. Needs the network. The details are in `docs/80-development/10-static-analysis.md`. |
@@ -83,6 +83,31 @@ Run each command from the repository root. Before the first build, run
 | `sh scripts/same-kind.sh '<pattern>'` | Print `file:line` for each hit of a search with the lines of each tracked file joined (`\s+` between words matches a line end). Needs `perl`. The details are in `docs/80-development/10-static-analysis.md` (section 14). |
 | `make push` | Run the checks of the pre-push hook and write a local tested note, then `git push`. The hook of the push finds the note and skips the checks, so the connection to the remote is not open during the tests. Stops first if the hook is not on or the working tree has changes. |
 | `go test -tags live ./...` | Run the live tests. These tests run `hc` or `claude`, so both must be installed. They lock the real core sources, so they need the network and `python3`. |
+
+## CI
+
+CI only advises. The pre-push hook is the gate. The CI checks are in three
+files of `.github/workflows/`:
+
+| Workflow | When it runs | System | What runs |
+|---|---|---|---|
+| `ci.yml` | Each push and each pull request | Linux | Format check, lint, module checks, tests, the coverage baseline check, `govulncheck`, workflow checks and docs checks. It skips `make test` for a commit with a matching tested note of the pre-push hook. Fuzz runs only for a push to `main`. |
+| `scheduled.yml` | Each Monday at 06:00 UTC, and when a person starts it | Linux | `make sources-check`, `make vuln` and the link check |
+| `platforms.yml` | Only when a person starts it | macOS | The tests of the root module, the timing test alone, and `make sources-check`. It does not read the tested notes. |
+
+Start `platforms.yml` before a release, and for a change that macOS runs
+differently than Linux. A start costs money. Do not start it without the
+approval of the owner for that start. A re-run of `platforms.yml` is a start
+too.
+
+Start it on GitHub under Actions, or with
+`gh workflow run platforms.yml --repo graphyard/agent-team --ref <branch or tag>`.
+The branch or tag must be on GitHub. GitHub offers the workflow only when its
+file is on the default branch.
+
+GitHub can refuse to start a job for a billing reason. The run then looks like
+failed jobs. Before you look for a fault in the code, read the annotations with
+`gh run view <run id> --repo graphyard/agent-team`.
 
 ## Rule files
 
