@@ -319,6 +319,16 @@ func diskBacklog(t *testing.T) backlogFolder {
 	return folder
 }
 
+// diskItems returns the items of this repository, or none until the files have
+// moved (filesMoved), when the lesson tests that read the items still run.
+func diskItems(t *testing.T) map[string]item {
+	t.Helper()
+	if !filesMoved {
+		return nil
+	}
+	return diskBacklog(t).items
+}
+
 // TestBacklogFiles checks the format of each item file of this repository.
 func TestBacklogFiles(t *testing.T) {
 	t.Parallel()
@@ -339,19 +349,18 @@ func TestBacklogMergesOnDisk(t *testing.T) {
 
 func TestMergedItems(t *testing.T) {
 	t.Parallel()
-	const first, second = "B-1", "B-2"
 	tests := []struct {
 		name  string
 		items map[string]string
 		want  string
 	}{
-		{name: "a merge into an item", items: map[string]string{first: second, second: ""}},
+		{name: "a merge into an item", items: map[string]string{itemB1: itemB2, itemB2: ""}},
 		{
-			name: "a name with no item", items: map[string]string{first: "B-9"},
+			name: "a name with no item", items: map[string]string{itemB1: "B-9"},
 			want: "B-1: merged into B-9, which is no item",
 		},
-		{name: "the item itself", items: map[string]string{first: first}, want: "B-1: merged into itself"},
-		{name: "a cycle of two", items: map[string]string{first: second, second: first}, want: problemCycle},
+		{name: "the item itself", items: map[string]string{itemB1: itemB1}, want: "B-1: merged into itself"},
+		{name: "a cycle of two", items: map[string]string{itemB1: itemB2, itemB2: itemB1}, want: problemCycle},
 	}
 	compared := testutil.CountCases(t, 4)
 	for _, tt := range tests {

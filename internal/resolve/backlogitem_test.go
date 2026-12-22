@@ -66,8 +66,18 @@ func itemFields() []string {
 
 // itemKinds returns the values of the field Kind.
 func itemKinds() []string {
-	return []string{"safety", "bug", "process", "tooling", "docs", "decision", "feature", "refactor"}
+	return []string{kindSafety, kindBug, "process", kindTooling, kindDocs, kindDecision, "feature", "refactor"}
 }
+
+// The kinds that the checks name. A lesson that waits on an item of the kinds
+// safety, bug or tooling waits on a code fix.
+const (
+	kindSafety   = "safety"
+	kindBug      = "bug"
+	kindTooling  = "tooling"
+	kindDocs     = "docs"
+	kindDecision = "decision"
+)
 
 // itemPriorities returns the values of the field Priority.
 func itemPriorities() []string { return []string{"P0", "P1", "P2", "P3"} }

@@ -119,7 +119,7 @@ hooks:
 # Each is the golden file of a test, so the tests write it when
 # AGENT_TEAM_UPDATE_GOLDEN is 1. Run it after each change of a lesson file or
 # an item file (docs/80-development/60-backlog-and-indexes.md, section 6).
-INDEX_TESTS := ^(TestLessonIndex)$$
+INDEX_TESTS := ^(TestLessonIndex|TestBacklogIndex)$$
 
 index:
 	AGENT_TEAM_UPDATE_GOLDEN=1 go test -count=1 -run '$(INDEX_TESTS)' ./internal/resolve/
