@@ -316,12 +316,13 @@ func checkItemSection(h string, body []string) string {
 		texts = texts[:0]
 		for _, line := range body {
 			text, ok := strings.CutPrefix(line, "-")
-			if ok && (text == "" || strings.HasPrefix(text, " ")) {
-				if strings.TrimSpace(text) == "" {
-					return "the section " + h + " has an empty list item"
-				}
-				texts = append(texts, strings.TrimSpace(text))
+			if !ok || (text != "" && !strings.HasPrefix(text, " ")) {
+				continue
 			}
+			if text = strings.TrimSpace(text); text == "" {
+				return "the section " + h + " has an empty list item"
+			}
+			texts = append(texts, text)
 		}
 		if len(texts) == 0 {
 			return "the section " + h + " has no list item"
