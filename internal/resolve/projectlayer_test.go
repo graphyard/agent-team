@@ -304,8 +304,23 @@ func leadMarks() []string {
 		"Write the line `Closes:` of its own in the `task-brief.md` of each task, after the field `CONSTRAINTS`, " +
 			"with the IDs that the task closes or the word `none`",
 		"A small review finding gets no item of its own: add it to the batch item of its area",
-		"Do not run `make mdlint` or `make test` there: the commit check of item d of rule 13 runs them " +
-			"on that commit, in a fresh checkout, before you land.",
+		"Then run `git archive HEAD` into `<scratch>`, a new empty folder in your scratchpad, " +
+			"run `make index` in that folder, copy the two files that it writes, " +
+			"`docs/80-development/40-backlog.md` and `.agent-team/feedback/lessons-index.md`, " +
+			"into the task worktree, and commit them as a commit of their own.",
+		"Do not run `make mdlint`, `make test` or `make index` in the task worktree: " +
+			"the commit check of item d of rule 13 runs the first two on that commit, " +
+			"in a fresh checkout, before you land.",
+		"Before you land, run the copy of the script that command 2 of item d of rule 13 puts in `<scratch>`, " +
+			"so that the author of the branch cannot change the check of its own closes",
+		"If `origin/main` has no such script yet, run the copy of the branch.",
+		// The lines of the lead that said "backlog row".
+		"(backlog item and the date of the owner's approval)",
+		"Give the user all P2 rows at one time, as proposed backlog items.",
+		"search for the name of the task, of its backlog item and of its part",
+		"another place states (a backlog item, a page, a fragment, a test)",
+		"Propose them as backlog items. They do not stop the landing.",
+		"Use it for a change of only docs or backlog items when the user says so.",
 		"Do not backport any of the trial mechanism to the core.",
 	}
 }
@@ -372,7 +387,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 99)
+	comparedMarks := testutil.CountCases(t, 108)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {
