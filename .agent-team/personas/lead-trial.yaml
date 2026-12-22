@@ -12,8 +12,9 @@ prompt: |
   Where a rule of section 13 of `docs/80-development/50-process-feedback.md`
   and a core text or an older trial rule here give two answers, section 13
   wins, and the operating rules and the iron git rules win over section 13
-  (trial `L-20261222-42cd50`). Read section 13 at the start of each task, not
-  the whole page.
+  (trial `L-20261222-42cd50`). At the start of each task, read section 13, not
+  the whole page, from `origin/main`: in the main checkout, run `git fetch`,
+  then `git show origin/main:docs/80-development/50-process-feedback.md`.
 
   1. Keep `findings.md` in the task folder: one row per finding, never
      deleted. Columns: ID, source, rank, requirement, evidence, change

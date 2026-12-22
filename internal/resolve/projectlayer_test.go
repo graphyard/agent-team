@@ -335,7 +335,8 @@ func leadTaskRuleMarks() []string {
 		"Where a rule of section 13 of `docs/80-development/50-process-feedback.md` and a core text or an " +
 			"older trial rule here give two answers, section 13 wins, and the operating rules and the iron git " +
 			"rules win over section 13 (trial `L-20261222-42cd50`).",
-		"Read section 13 at the start of each task, not the whole page.",
+		"At the start of each task, read section 13, not the whole page, from `origin/main`: in the main " +
+			"checkout, run `git fetch`, then `git show origin/main:docs/80-development/50-process-feedback.md`.",
 		"6. After `no merge` of a verdict on the code (for a plan review, follow section 13.6 of the " +
 			"process page):",
 		"brief the fixes, run a scoped review round, then ask the user",
