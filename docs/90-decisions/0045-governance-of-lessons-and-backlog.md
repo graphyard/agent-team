@@ -75,7 +75,7 @@ lessons (section 8).
   the 11 decision items, seven merges and the close of one row as done (GV-6,
   GV-7, GV-12). The task takes the rows of the second and the third improve step
   with it (GV-4), and the guard rows of the rethink plan get the target
-  `shellwarden` and stay open. The subfolders task, not this task, changes the
+  `shellwarden` and are not closed. The subfolders task, not this task, changes the
   layout tests of the frozen `internal/claude/guard.py`, as a named exception to
   the freeze (GV-8).
 - **The checks are Go tests** of the root module, in `internal/resolve`, where

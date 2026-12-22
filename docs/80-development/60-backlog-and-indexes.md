@@ -1,12 +1,10 @@
 # Backlog items and generated indexes
 
-> **Status:** Partly implemented.
+> **Status:** Implemented.
 > Built: the lesson tests for the three folders, the lesson index and `make
-> index`, the item parser and the checks of the items, the 208 item files and
-> the generated backlog index, the check of the IDs on fixtures, the waiting
-> lessons and `scripts/check-closes.sh`.
-> Not yet: the move of the lesson files into `done/` and `retired/`, and with it
-> the check of the IDs of the lesson files on disk and the check of the old form
+> index`, the item parser and the checks of the items, the 209 item files and
+> the generated backlog index, the check of the IDs and of the old forms on
+> disk, the waiting lessons and `scripts/check-closes.sh`
 > ([plan](plans/2026-12-21-governance-plan.md), the task
 > `2026-12-21-governance`).
 
@@ -182,15 +180,17 @@ and in the counting rule of section 8 of the process page.
 | `merged` | `closed/` | The same work is in another item. `Closed` says `merged into B-<number>` |
 | `obsolete` | `closed/` | It will not be done. `Closed` gives the reason |
 
-**Target.** The task, the step or the place that takes the item. The 28 values
+**Target.** The task, the step or the place that takes the item. The 29 values
 are the list that the process steward made from the 195 rows of the table at the
-first sort (lead ruling of 2026-12-21). A step of S2 is in the
+first sort (lead ruling of 2026-12-21), and `process-changes`, which owner
+decision GV-16 added. A step of S2 is in the
 [orchestrator design](../40-orchestrator.md), and a slice in the
 [roadmap](../95-roadmap.md).
 
 | Value | Meaning |
 |---|---|
 | `governance` | The task of the governance of lessons and backlog |
+| `process-changes` | The task that puts the six process rules of GV-15 into the prompts |
 | `subfolders` | The task of the subfolders of the task folder |
 | `codegraph-use` | The task "Codegraph use by members" |
 | `scripts` | The task of the scripts for names in a brief, moved rules, dependents and tokens |
@@ -269,7 +269,7 @@ here are examples.
 
 **The word "row".** Text from before the move says "backlog row" and "the row
 that starts ...". A row means an item. A test refuses the second form, and the
-form `backlog row` followed by a quoted text, in the project layer, the lesson
+word `row` followed by a quoted text, in the project layer, the lesson
 files and the docs, except in ADRs, plans, research notes, reports and this page,
 which quote the old form.
 
@@ -305,7 +305,8 @@ not set the variable, runs another package, or selects other tests than the two.
 A writer runs it at the root
 of its worktree, as each `make` target, after each
 change of a lesson file or an item file, and after each rebase that touched
-either; a conflict in an index is solved the same way and never by hand, because
+either (the lead, which runs no check in a task worktree that another member wrote in,
+runs it in a fresh copy of the tip and commits the two files); a conflict in an index is solved the same way and never by hand, because
 two branches that add a file both change the index. `make test` and so
 `make check` fail when a committed index differs from the files, and the failure
 names `make index`.
@@ -397,7 +398,8 @@ It takes a base and the path of one file that names the closes: the task brief,
 or for an improve step the brief of the steward that carries the line (the round
 brief of the decisions, or the first brief when the step has no decision round;
 [section 6.4](50-process-feedback.md#64-the-backlog-in-the-work-of-the-team)
-gives the line and who runs the script). It compares two sets of IDs:
+gives the line and who runs the script). The lead runs the copy of the script in `origin/main`, so that a
+branch cannot change the check of its own closes, and the copy of the branch when `origin/main` has none. It compares two sets of IDs:
 
 - the IDs of the one line of its own that starts with `Closes:` in that file;
 - the item files that are in `done/` or `closed/` at the tip of the branch and

@@ -21,9 +21,9 @@ const (
 	backlogDir   = "docs/80-development/backlog"
 	closedFolder = "closed"
 	// minBacklogItems is the number of item files when the backlog became
-	// files: 200 from the rows of the table and 8 that were new. An item file
-	// stays for life, so the count never goes down.
-	minBacklogItems = 208
+	// files: 200 from the rows of the table, 8 that were new and the item of the
+	// process changes. An item file stays for life, so the count never goes down.
+	minBacklogItems = 209
 	// maxItemTitle is the longest title of an item, in characters.
 	maxItemTitle = 100
 	// itemIDPattern is the ID of an item: three digits from 001 to 999, or more
@@ -93,7 +93,8 @@ func itemStatusFolders() map[string]string {
 // itemTargets returns the values of the field Target.
 func itemTargets() []string {
 	return []string{
-		"governance", "subfolders", "codegraph-use", "scripts", "G4", "S2a1", "S2a2", "S2b", "S2c1", "S2c2", "S2c3",
+		"governance", "process-changes", "subfolders", "codegraph-use", "scripts", "G4",
+		"S2a1", "S2a2", "S2b", "S2c1", "S2c2", "S2c3",
 		"S2d", "S2e", "S2f", "S2h", "S2", "S3", "later", "shellwarden", "owner", "improve", "probe", "claude-update",
 		"product", "tests", "tooling", "refactor", "docs",
 	}

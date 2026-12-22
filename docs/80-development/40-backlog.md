@@ -25,6 +25,7 @@ None.
 | [B-158](backlog/B-158.md) | Decide the lifecycle rules of the lessons (triage, retired folder, counts) | process | planned | governance | Owner, task 2026-12-20-improve-step, 2026-12-20; owner decision O10 (c) of the same day (the expiry) |
 | [B-159](backlog/B-159.md) | Write the scripts for names in a brief, moved rules, dependents and tokens | tooling | planned | scripts | Owner decisions O3, O11 and O12 of 2026-12-20, task 2026-12-20-improve-step; owner decision O2 of 2026-12-20, task 2026-12-20-improve-step-2 (the dependents); owner decision O4 of 2026-12-21, task 2026-12-21-improve-step-3 (the comments); the check of `Home`: R1-4 of task 2026-12-20-improve-rules, owner decision of 2026-12-20 |
 | [B-195](backlog/B-195.md) | Widen S2a1: agent environment, trust answer, GUI space, wait for ready | feature | planned | S2a1 | Owner decision of 2026-12-21, at the restart of the team |
+| [B-209](backlog/B-209.md) | Put the six process rules of GV-15 and the two-task rule of GV-17 into the prompts | process | planned | process-changes | Owner decisions GV-15, GV-16 and GV-17 of 2026-12-21 |
 
 ### P2
 
@@ -56,7 +57,7 @@ None.
 | [B-081](backlog/B-081.md) | Give the auto mode a stricter boundary for code that a member runs | safety | planned | S2f | Member messages fix wave 6, owner decision 2026-12-13 |
 | [B-092](backlog/B-092.md) | Make the pre-push hook refuse any uncommitted change | tooling | open | tooling | Task 2026-12-14-commit-check-script, Fix round 1 open question 1, owner decision 2026-12-14; Task 2026-12-15-review-rules-backport, verdict 3 (V3-P2-2), owner decision 2026-12-15 |
 | [B-096](backlog/B-096.md) | Define what park sets for a lesson | decision | decision | governance | Owner decision D4 of the task 2026-12-16-lesson-files-process, 2026-12-16 |
-| [B-097](backlog/B-097.md) | Decide how to stop a command other than git after a cd in the same batch | decision | open | shellwarden | Lesson `I-20`; owner decision 2026-12-20, task 2026-12-20-bash-guard |
+| [B-097](backlog/B-097.md) | Decide how to stop a command other than git after a cd in the same batch | decision | decision | shellwarden | Lesson `I-20`; owner decision 2026-12-20, task 2026-12-20-bash-guard |
 | [B-099](backlog/B-099.md) | Say what happens to a file that is not Markdown at the top of a task folder | process | open | subfolders | Review round 4 of task 2026-12-12-developer-report-name-process, P2-e (finding R4-P2e) |
 | [B-104](backlog/B-104.md) | Let a reviewer read its brief, the diff and the design pages first | process | open | G4 | Lesson `I-75`; run record 2026-12-14-commit-check-script; owner decision, 2026-12-14 |
 | [B-116](backlog/B-116.md) | Let the retirement step of the steward set Home too | process | open | governance | Verdict 1 of task 2026-12-16-lesson-files, V1-1; owner deferral of 2026-12-16 |
@@ -205,9 +206,9 @@ None.
 | [B-182](backlog/B-182.md) | Give a parse limit of the guard its own rule in the refusal log | bug | open | shellwarden | Task 2026-12-20-bash-guard, review round 1 |
 | [B-185](backlog/B-185.md) | Follow a link to stdin as the script file of a shell, and bash "$f" | safety | open | shellwarden | Task 2026-12-20-bash-guard, report of developer-2 (Fix round 6) |
 | [B-186](backlog/B-186.md) | Decide if the guard refuses an abbreviation of env --split-string | safety | open | shellwarden | Task 2026-12-20-bash-guard, report of developer-2 (Fix rounds 6 and 9) |
-| [B-187](backlog/B-187.md) | Probe whether sudo and doas read options after assignments | tooling | open | shellwarden | Task 2026-12-20-bash-guard, report of developer-2 (Fix rounds 7, 9 and 10); owner decision G25 |
+| [B-187](backlog/B-187.md) | Probe whether sudo and doas read options after assignments | tooling | blocked | shellwarden | Task 2026-12-20-bash-guard, report of developer-2 (Fix rounds 7, 9 and 10); owner decision G25 |
 | [B-188](backlog/B-188.md) | Test the option lists of the guard against the programs of a machine | tooling | open | shellwarden | Task 2026-12-20-bash-guard, report of developer-2 (Fix rounds 10 and 11), owner question (a) of verdict 2 |
-| [B-189](backlog/B-189.md) | Probe on macOS the programs that the guard section names from memory | docs | open | shellwarden | Task 2026-12-20-bash-guard, report of developer-2 (Fix round 10) |
+| [B-189](backlog/B-189.md) | Probe on macOS the programs that the guard section names from memory | docs | blocked | shellwarden | Task 2026-12-20-bash-guard, report of developer-2 (Fix round 10) |
 | [B-190](backlog/B-190.md) | Give the option readers of guard.py one tokenizer | refactor | open | shellwarden | Task 2026-12-20-bash-guard, `/simplify` of Fix rounds 11 and 12 |
 | [B-191](backlog/B-191.md) | Add a TestGuardClusters case for each no-value letter (mutant R5) | tooling | open | shellwarden | Task 2026-12-20-bash-guard, report of developer-2 (Fix round 12, OPEN 4), and verdict 4, finding V4-2; owner decision of 2026-12-21 to defer it |
 | [B-192](backlog/B-192.md) | Name the two units of the guard limit on unknown options | docs | open | shellwarden | Task 2026-12-20-bash-guard, verdict 4, finding V4-1; owner decision of 2026-12-21 to defer it |

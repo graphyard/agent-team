@@ -85,7 +85,7 @@ func TestBacklogDesignValues(t *testing.T) {
 		{"**Kind.**", 8, itemKinds()},
 		{"**Priority.**", 4, itemPriorities()},
 		{"**Status.**", 7, statuses},
-		{"**Target.**", 28, itemTargets()},
+		{"**Target.**", 29, itemTargets()},
 	}
 	compared := testutil.CountCases(t, 4)
 	for _, tt := range tests {
