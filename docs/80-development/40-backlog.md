@@ -79,6 +79,7 @@ None.
 | [B-197](backlog/B-197.md) | Run the cleanup steps of a task from the team work folder | feature | planned | S2a2 | Dogfood run, 2026-12-12, owner decisions |
 | [B-198](backlog/B-198.md) | Give the user a path to allow more review rounds and verdicts | feature | planned | S2c2 | Dogfood run, 2026-12-12, owner decisions |
 | [B-199](backlog/B-199.md) | End a run with a hand-off file and start the next run from it | feature | planned | S2d | Dogfood run, 2026-12-12, owner decisions |
+| [B-212](backlog/B-212.md) | Give each other rule that a prompt restates one home on the process page | process | open | owner | Owner decision of 2026-12-22 on the scope of GV-18, task 2026-12-22-process-changes; report-developer.md of that task |
 
 ### P3
 
