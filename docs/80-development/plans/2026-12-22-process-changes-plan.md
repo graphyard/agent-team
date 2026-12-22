@@ -58,7 +58,7 @@ are in `internal/resolve`.
 | Case | Ruling, on the page |
 |---|---|
 | A finding with no rank | It counts as P1, as the core protocol `review-round` says (13.3) |
-| A P2 that a `merge` verdict of the whole branch finds | The lead defers it with a backlog item, which goes in the next task or in a backlog-only task (13.3, LR-5) |
+| A P2 that a `merge` verdict of the whole branch finds | The lead defers it with a backlog item, which goes in the next task of the run, or in a backlog-only task before the run ends (13.3, LR-5) |
 | A review with only P2 findings | A fix round and no further review round (13.3) |
 | Two tasks that both wait for the one adversarial reviewer | Plan reviews and verdicts run one at a time (13.7) |
 | Two file lists that start to overlap after the second task started | One of the two waits until the other lands (13.7), because GV-17 allows two tasks only while their files do not overlap |
