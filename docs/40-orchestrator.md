@@ -1062,9 +1062,9 @@ of the [research note](10-research/20-orchestrator-facts.md).
 
 | ADR | Decision | Step | Changes |
 |---|---|---|---|
-| 0021 | The commands `start`, `stop` and `hc`; the environment rule; a core for each build; the start record. | S2a1 | — |
+| 0021 | The commands `start`, `stop` and `hc`; the environment rule; a core for each build; the start record; the trust answer for `trust_paths`. | S2a1 | — |
 | 0022 | The commands `task archive`, `task clean` and `land`. | S2a2 | amends [ADR 0010](90-decisions/0010-team-workflow.md) (cleanup) and [ADR 0013](90-decisions/0013-lead-runs-plain-git.md) (the landing push) |
-| 0023 | The commands `watch`, `restart`, `status` and `read`, `stop` of one member, `start --check`; a fresh context is a new process; the trust answer for `trust_paths` only; the worktree start. | S2b | amends ADR 0010 (where a member starts), if the worktree start ships |
+| 0023 | The commands `watch`, `restart`, `status` and `read`, `stop` of one member, `start --check`; a fresh context is a new process; the worktree start. | S2b | amends ADR 0010 (where a member starts), if the worktree start ships |
 | 0024 | Rename `lead` to `development-lead`; `AskUserQuestion` is a known tool. | S2c1 | amends ADR 0010 and ADR 0013 (the name) |
 | 0025 | The orchestrator member: the user channel, `AskUserQuestion` for it alone, the members as its children, the writers of `status.md` and `log.md`, `task check`. | S2c2 | amends ADR 0010 |
 | 0026 | The commit of the hand-off by the orchestrator, and the project commit in `manifest.json`. | S2d | — |
