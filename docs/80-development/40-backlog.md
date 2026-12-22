@@ -222,6 +222,7 @@ None.
 | [B-210](backlog/B-210.md) | Give the whole close of a merged item in step 7 of the steward prompt | docs | open | improve | finding 1 (V4-1) of verdict-4-adversarial-reviewer.md of the task 2026-12-21-governance |
 | [B-211](backlog/B-211.md) | Test the kind safety of a waiting lesson and the six tasks of the P3 expiry | tooling | open | tests | finding 2 (V4-2) of verdict-4-adversarial-reviewer.md of the task 2026-12-21-governance |
 | [B-213](backlog/B-213.md) | Test that an amended ADR names the ADR that amends it | tooling | open | tests | report-developer.md of the task 2026-12-22-process-changes, section "Fix round 1" |
+| [B-214](backlog/B-214.md) | Small findings of the project layer | bug | open | tests | report-developer.md of the task 2026-12-22-process-changes, section "Fix round 7" |
 
 ## Done
 
