@@ -36,7 +36,7 @@ Windows.
 |---|---|---|---|
 | T1 | `platforms.yml` has the macOS checks of today, starts only by hand and does not read the tested notes. `scheduled.yml` has one weekly run on Linux: `make sources-check`, `vuln` and `links`. | `platforms.yml` (new), `scheduled.yml` | `TestWorkflows` (W): the folder has no `platforms.yml`, and the outline of `scheduled.yml` differs |
 | T2 | `ci.yml` keeps Linux on each push and pull request, with the skip by a tested note. | none: `ci.yml` does not change | `TestWorkflows` passes for `ci.yml` before the change. Its control runs are the mutants M15, M16, M21, M22 and M32 to M42 |
-| T3 | A test fails when a workflow can start a job off Linux with no person, when a trigger or a runner changes, or when the skip is lost. | W, `timing_test.go`, `internal/tools/go.mod` | `TestOnlyAStartByHandLeavesLinux` names the job `macos` of today's `scheduled.yml`. `TestOffLinux` fails with a function that returns no job |
+| T3 | A test fails when a workflow can start a job off Linux with no person, when a trigger or a runner changes, or when the skip is lost. | W, `timing_test.go`, `internal/tools/go.mod` | `TestOnlyAStartByHandLeavesLinux` names the job `macos` of today's `scheduled.yml`. The fixture tests of section 3.3 fail while their functions have no body |
 | T4 | One section of `CLAUDE.md` says where each CI check runs, when a person starts `platforms.yml`, that each start needs the owner, and what a billing refusal looks like. | `CLAUDE.md` | none: docs only. Check: `git grep -c '^## CI$' -- CLAUDE.md` finds no line on the base and `1` after |
 | T5 | An ADR records the end of the macOS run of each day and the weekly Linux run, with the accepted cost. No text of the docs promises a run each day. | ADR 0048, ADR 0006 (status line), the texts of section 3.6 | none: docs only. Check: the search of section 3.6 |
 | T6 | A backlog item holds the signed proofs, with the decision of the owner on a full run for 5% of the proofs of the team. | `B-219.md` | Done on the start tip: `git log -1 --format=%h -- docs/80-development/backlog/B-219.md` prints `894cd8b` |
@@ -182,155 +182,92 @@ No check is lost. C12 to C15 run less often.
 
 W reads the workflows with `go.yaml.in/yaml/v3`. `internal/tools/go.sum` has it
 already, and `internal/tools/go.mod` moves it from an indirect to a direct
-requirement. The root module does not change.
+requirement. The root module does not change. The reader refuses a file with a
+second YAML document, so no job can stand where the other checks do not look.
 
-W has two different jobs:
+W has four checks of the folder `.github/workflows/`:
 
-1. **The pin** (`TestWorkflows`). It says that nothing changed. The folder
-   `.github/workflows/` holds exactly `ci.yml`, `platforms.yml` and
-   `scheduled.yml`. The outline of each file equals the lines in the test.
-2. **The rule** (`TestOnlyAStartByHandLeavesLinux`). It holds also after a
-   person changes the pin. In each file of the folder, when an event other than
+1. **The pin** (`TestWorkflows`). It says that nothing changed. The folder holds
+   exactly `ci.yml`, `platforms.yml` and `scheduled.yml`. The outline of each
+   file equals the lines in the test.
+2. **The runners** (`TestOnlyAStartByHandLeavesLinux`). It holds also after a
+   person changes the pin. In each file, when an event other than
    `workflow_dispatch` can start the workflow, each job has a `runs-on` that is
-   a text that starts with `ubuntu-`.
+   one text that starts with `ubuntu-`. A start by hand is the map form of `on`
+   with that one key.
+3. **No secret** (`TestNoWorkflowReadsASecret`). No file of the folder has the
+   word `secrets`, in any case (`(?i)\bsecrets\b`). It reads each file, not a
+   list of names. A token from a secret can start another workflow, and so a
+   macOS job.
+4. **One step runs the tests** (`TestOneStepRunsTheTests`). Of all steps of all
+   jobs of `ci.yml`, exactly one runs `make` with the target `test` or `check`.
+   It is the step of the job `go` with the condition of the skip. The check
+   removes the text between quotes first, so an `echo` of the words does not
+   count.
 
-```go
-// outline returns the lines of a workflow that the test pins: each key of the
-// file but name and jobs, each job without its steps, and each step of the
-// jobs in stepsOf. A step has no version of its action, and a script of
-// several lines is its SHA-256.
-func outline(t *testing.T, text string, stepsOf ...string) []string {
-    t.Helper()
+The outline has one line for each key of the file but `name` and `jobs`, one for
+each job without its steps, and one for each step of these jobs: `go` of
+`ci.yml` (it has the skip), `macos` of `platforms.yml`, and the three jobs of
+`scheduled.yml`. A line writes its value as JSON, which quotes each text, so two
+different values never give one line. A step has no version of its action, and
+a script of several lines is its SHA-256 under the key `run sha256`.
 
-    var lines []string
-
-    workflow := parseWorkflow(t, text)
-
-    for _, key := range slices.Sorted(maps.Keys(workflow)) {
-        if key != "jobs" && key != "name" {
-            lines = append(lines, fmt.Sprintf("%s: %v", key, workflow[key]))
-        }
-    }
-
-    jobs := mapping(workflow["jobs"])
-
-    for _, name := range slices.Sorted(maps.Keys(jobs)) {
-        job := maps.Clone(mapping(jobs[name]))
-        steps, _ := job["steps"].([]any)
-        delete(job, "steps")
-        lines = append(lines, fmt.Sprintf("job %s: %v", name, job))
-
-        if !slices.Contains(stepsOf, name) {
-            continue
-        }
-
-        for _, value := range steps {
-            step := maps.Clone(mapping(value))
-            if uses, ok := step["uses"].(string); ok {
-                step["uses"], _, _ = strings.Cut(uses, "@")
-            }
-
-            if run, ok := step["run"].(string); ok && strings.Contains(run, "\n") {
-                step["run"] = fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(run)))
-            }
-
-            lines = append(lines, fmt.Sprintf("  step %v", step))
-        }
-    }
-
-    return lines
-}
-
-// offLinux returns the sorted names of the jobs that can start with no person
-// and whose runner is not a Linux label.
-func offLinux(t *testing.T, text string) []string {
-    t.Helper()
-
-    workflow := parseWorkflow(t, text)
-    events := mapping(workflow["on"])
-
-    if _, byHand := events["workflow_dispatch"]; byHand && len(events) == 1 {
-        return nil
-    }
-
-    var names []string
-
-    jobs := mapping(workflow["jobs"])
-
-    for _, name := range slices.Sorted(maps.Keys(jobs)) {
-        if label, _ := mapping(jobs[name])["runs-on"].(string); !strings.HasPrefix(label, "ubuntu-") {
-            names = append(names, name)
-        }
-    }
-
-    return names
-}
-```
-
-The pin reads steps of these jobs: `go` of `ci.yml` (it has the skip), `macos` of
-`platforms.yml`, and the three jobs of `scheduled.yml`. A text that is not YAML
-ends the test with its parse error.
-
-What the test expects, as the functions print it for the new files. For
-`ci.yml`:
+What the test expects for the new files. For `ci.yml`:
 
 ```text
-on: map[pull_request:<nil> push:<nil>]
-permissions: map[contents:read]
-job coverage-ratchet: map[runs-on:ubuntu-latest]
-job docs: map[runs-on:ubuntu-latest]
-job fuzz: map[if:github.ref == 'refs/heads/main' && github.event_name == 'push' runs-on:ubuntu-latest]
-job go: map[runs-on:ubuntu-latest]
-  step map[uses:actions/checkout with:map[persist-credentials:false]]
-  step map[uses:actions/setup-go with:map[cache-dependency-path:go.sum
-internal/tools/go.sum
- go-version-file:go.mod]]
-  step map[id:lintcache name:Cache the lint binary uses:actions/cache with:map[key:agent-team-lint-${{ runner.os }}-${{ hashFiles('.custom-gcl.yml', 'internal/tools/go.sum') }} path:bin]]
-  step map[if:steps.lintcache.outputs.cache-hit == 'true' name:Mark the cached lint binary as current run:touch bin/agent-team-lint]
-  step map[run:make fmt-check lint modcheck]
-  step map[continue-on-error:true name:Check out the tested notes uses:actions/checkout with:map[path:.tested-notes persist-credentials:false ref:refs/notes/tested]]
-  step map[env:map[NOTES_DIR:.tested-notes SHA:${{ github.sha }}] id:tested name:Look for a tested note run:sha256:7f944e94c2881cb7216ccb259ab5ae760bef89ed3ed0a2c290f422f8932656f3]
-  step map[if:steps.tested.outputs.skip != 'true' run:make test]
-  step map[if:${{ !cancelled() }} run:make vuln]
-job workflows: map[runs-on:ubuntu-latest]
+on: {"pull_request":null,"push":null}
+permissions: {"contents":"read"}
+job coverage-ratchet: {"runs-on":"ubuntu-latest"}
+job docs: {"runs-on":"ubuntu-latest"}
+job fuzz: {"if":"github.ref == 'refs/heads/main' && github.event_name == 'push'","runs-on":"ubuntu-latest"}
+job go: {"runs-on":"ubuntu-latest"}
+  step {"uses":"actions/checkout","with":{"persist-credentials":false}}
+  step {"uses":"actions/setup-go","with":{"cache-dependency-path":"go.sum\ninternal/tools/go.sum\n","go-version-file":"go.mod"}}
+  step {"id":"lintcache","name":"Cache the lint binary","uses":"actions/cache","with":{"key":"agent-team-lint-${{ runner.os }}-${{ hashFiles('.custom-gcl.yml', 'internal/tools/go.sum') }}","path":"bin"}}
+  step {"if":"steps.lintcache.outputs.cache-hit == 'true'","name":"Mark the cached lint binary as current","run":"touch bin/agent-team-lint"}
+  step {"run":"make fmt-check lint modcheck"}
+  step {"continue-on-error":true,"name":"Check out the tested notes","uses":"actions/checkout","with":{"path":".tested-notes","persist-credentials":false,"ref":"refs/notes/tested"}}
+  step {"env":{"NOTES_DIR":".tested-notes","SHA":"${{ github.sha }}"},"id":"tested","name":"Look for a tested note","run sha256":"7f944e94c2881cb7216ccb259ab5ae760bef89ed3ed0a2c290f422f8932656f3"}
+  step {"if":"steps.tested.outputs.skip != 'true'","run":"make test"}
+  step {"if":"${{ !cancelled() }}","run":"make vuln"}
+job workflows: {"runs-on":"ubuntu-latest"}
 ```
 
 For `platforms.yml`:
 
 ```text
-on: map[workflow_dispatch:<nil>]
-permissions: map[contents:read]
-job macos: map[env:map[TIMING_TEST:^TestBuildUnder200ms$] runs-on:macos-latest timeout-minutes:20]
-  step map[uses:actions/checkout with:map[persist-credentials:false]]
-  step map[uses:actions/setup-go with:map[cache-dependency-path:go.sum go-version-file:go.mod]]
-  step map[run:go test -race -shuffle=on -skip "$TIMING_TEST" ./...]
-  step map[if:success() || failure() run:go test -race -count=1 -v -run "$TIMING_TEST" ./internal/session/]
-  step map[if:success() || failure() run:make sources-check]
+on: {"workflow_dispatch":null}
+permissions: {"contents":"read"}
+job macos: {"env":{"TIMING_TEST":"^TestBuildUnder200ms$"},"runs-on":"macos-latest","timeout-minutes":20}
+  step {"uses":"actions/checkout","with":{"persist-credentials":false}}
+  step {"uses":"actions/setup-go","with":{"cache-dependency-path":"go.sum","go-version-file":"go.mod"}}
+  step {"run":"go test -race -shuffle=on -skip \"$TIMING_TEST\" ./..."}
+  step {"if":"success() || failure()","run":"go test -race -count=1 -v -run \"$TIMING_TEST\" ./internal/session/"}
+  step {"if":"success() || failure()","run":"make sources-check"}
 ```
 
 For `scheduled.yml`:
 
 ```text
-on: map[schedule:[map[cron:0 6 * * 1]] workflow_dispatch:<nil>]
-permissions: map[contents:read]
-job links: map[runs-on:ubuntu-latest]
-  step map[uses:actions/checkout with:map[persist-credentials:false]]
-  step map[name:Check local and external links uses:lycheeverse/lychee-action with:map[args:--no-progress --config lychee.toml './**/*.md']]
-job sources: map[runs-on:ubuntu-latest]
-  step map[uses:actions/checkout with:map[persist-credentials:false]]
-  step map[uses:actions/setup-go with:map[cache-dependency-path:go.sum go-version-file:go.mod]]
-  step map[run:make sources-check]
-job vuln: map[runs-on:ubuntu-latest]
-  step map[uses:actions/checkout with:map[persist-credentials:false]]
-  step map[uses:actions/setup-go with:map[cache-dependency-path:internal/tools/go.sum go-version-file:go.mod]]
-  step map[run:make vuln]
+on: {"schedule":[{"cron":"0 6 * * 1"}],"workflow_dispatch":null}
+permissions: {"contents":"read"}
+job links: {"runs-on":"ubuntu-latest"}
+  step {"uses":"actions/checkout","with":{"persist-credentials":false}}
+  step {"name":"Check local and external links","uses":"lycheeverse/lychee-action","with":{"args":"--no-progress --config lychee.toml './**/*.md'"}}
+job sources: {"runs-on":"ubuntu-latest"}
+  step {"uses":"actions/checkout","with":{"persist-credentials":false}}
+  step {"uses":"actions/setup-go","with":{"cache-dependency-path":"go.sum","go-version-file":"go.mod"}}
+  step {"run":"make sources-check"}
+job vuln: {"runs-on":"ubuntu-latest"}
+  step {"uses":"actions/checkout","with":{"persist-credentials":false}}
+  step {"uses":"actions/setup-go","with":{"cache-dependency-path":"internal/tools/go.sum","go-version-file":"go.mod"}}
+  step {"run":"make vuln"}
 ```
 
-`TestWorkflows` counts 3 files compared (`countCases`). An empty folder fails,
-because the set of names differs. `TestOnlyAStartByHandLeavesLinux` counts 3
-files too.
+Each test that loops counts what it compared against a fixed number. The
+three tests of the folder that loop count 3 files, so an empty folder fails.
 
-`TestOffLinux` has these fixtures and counts 18. "Job" means a job on macOS.
+`TestOffLinux` counts 20. "Job" means a job on macOS.
 
 | ID | Fixture | Jobs that the function returns |
 |---|---|---|
@@ -345,20 +282,73 @@ files too.
 | F9 | `push` beside a start by hand | the job |
 | F10 | no `on` | the job |
 | F11 | only `workflow_dispatch`, as a map | none |
-| F12 | only `workflow_dispatch`, as a text | the job: the rule reads only the map form |
+| F12 | only `workflow_dispatch`, as a text | the job: the check reads only the map form |
 | F13 | a Linux job on `push` | none |
 | F14 | a list of labels, `[ubuntu-latest]` | the job: a runner is one text |
 | F15 | a runner from a matrix | the job |
 | F16 | a runner from another expression | the job |
 | F17 | a call of another workflow (`uses`, no `runs-on`) | the job |
 | F18 | a Linux job and a macOS job | only the macOS job |
+| F19 | a Linux label with a version, `ubuntu-24.04` | none |
+| F20 | a label that only starts with `ubuntu`, `ubuntumac` | the job |
+
+`TestSecretsWord` counts 9.
+
+| ID | Text | Refused |
+|---|---|---|
+| G1 | `secrets.PAT` | yes |
+| G2 | `secrets['PAT']` | yes |
+| G3 | `SECRETS.PAT` | yes |
+| G4 | `fromJSON(toJSON(secrets)).PAT` | yes |
+| G5 | `secrets .PAT` | yes |
+| G6 | `secrets: inherit` | yes |
+| G7 | `github.token` | no |
+| G8 | `nosecrets.PAT` | no |
+| G9 | `secretsmanager` | no |
+
+`TestTestSteps` counts 11.
+
+| ID | Steps | Found |
+|---|---|---|
+| R1 | `make test` | yes |
+| R2 | `make check` | yes |
+| R3 | `CI=1 make -j4 lint test` | yes |
+| R4 | `true && make test; echo done` | yes |
+| R5 | a script whose second line is `make test` | yes |
+| R6 | `make fmt-check lint modcheck` | no |
+| R7 | `make testdata` | no |
+| R8 | `cmake test` | no |
+| R9 | `echo "make test runs"` | no |
+| R10 | `echo 'make check'` | no |
+| R11 | `make test` in two jobs, one with a condition | both, each with its condition |
+
+`TestDecodeWorkflow` counts 6.
+
+| ID | Text | Result |
+|---|---|---|
+| P1 | one document | read |
+| P2 | `---` before the one document | read |
+| P3 | an empty text | read, with no key |
+| P4 | a second document | refused |
+| P5 | an empty second document | refused |
+| P6 | a text that is not YAML | refused |
+
+**Other ways to run the tests.** The `run:` lines of the three workflows
+(`grep -n -E '^ +(- )?run:' .github/workflows/*.yml`) name these targets:
+`fmt-check`, `lint`, `modcheck`, `test`, `vuln`, `mdlint` and `sources-check`.
+The last one tests one package behind a build tag, and the fuzz step runs fuzz
+targets only. In the `Makefile`, `check` and `push` run `test`, and so do
+`.githooks/pre-push` and `scripts/check-commit.sh`. The fourth check covers
+`make test` and `make check`. It does not see `make push`, the two scripts, a
+`go test` step, another script or action that runs the tests, a target in quotes
+or in a variable, or `$(MAKE)`.
 
 ### 3.4 What the test refuses, and what it cannot see
 
-"Pin" is `TestWorkflows`. "Rule" names the jobs that
+"Pin" is `TestWorkflows`. "Runners" names the jobs that
 `TestOnlyAStartByHandLeavesLinux` returns for the mutant.
 
-| ID | File | Mutant | Pin | Rule |
+| ID | File | Mutant | Pin | Runners |
 |---|---|---|---|---|
 | M1 | platforms | add `push` | fails | `macos` |
 | M2 | platforms | add `schedule` | fails | `macos` |
@@ -403,31 +393,49 @@ files too.
 | M41 | ci | another `id` of the step `tested` | fails | none |
 | M42 | ci | a condition on the job `go` | fails | none |
 
-Tried on: a scratch module with the two functions above, the real `ci.yml` of
-the base and the two new texts, `go -C <scratch> test -count=1 -v ./...` prints
-`compared 42 of 42 mutants, refused by the pin 42`. The same module with
-`scheduled.yml` of the base prints `today scheduled.yml: offLinux=[macos]`. Three
-changes pass the pin, as they must (`compared 3 of 3`): a new version of an
-action, a new comment and a new name of a workflow.
+The pin reads no steps of four jobs of `ci.yml`. These changes pass it, and
+another check refuses each but the last:
 
-Two more cases are not in that probe, and the change runs them: a new file in
-the folder (the set of names differs) and an empty folder.
+| ID | Change | Refused by |
+|---|---|---|
+| X1 | `docs` starts `platforms.yml` with `secrets.PAT` | no secret |
+| X3 | the same with `SECRETS.PAT` | no secret |
+| X4 | the same with `fromJSON(toJSON(secrets)).PAT` | no secret |
+| X5 | the same with `secrets .PAT` | no secret |
+| X7 | `coverage-ratchet` runs `make test` with no condition | one step runs the tests |
+| X11 | the ref of the notes checkout stands inside the text of its path | the pin: JSON quotes each text |
+| X12 | a second YAML document with a macOS job | the reader |
+
+Two cases are of the folder: a new file (the set of names differs) and an empty
+folder.
+
+Tried on: a scratch module with the functions of the outline and of the
+runners, the real `ci.yml` of the base and the two new texts: the pin refuses
+42 of 42 mutants M1 to M42. The run of all mutants on the last tip of the change
+settles the whole set.
 
 The test cannot see these cases:
 
-- A step that starts `platforms.yml` with a personal token from a secret, in a
-  job of `ci.yml` whose steps the pin does not read (`coverage-ratchet`, `fuzz`,
-  `workflows`, `docs`). The token of a workflow itself cannot start it, because
-  the pin keeps `contents: read` and that token then has no `actions: write`
-  (from memory, not probed). No workflow reads a secret today
-  (`grep -rn 'secrets\.' .github` finds nothing).
-- A push to GitHub of a branch that adds a `push` trigger to `platforms.yml`.
-  GitHub starts the run from the pushed file, before a CI test result exists
-  (from memory, not probed). The
-  pre-push hook runs `make test` and refuses that push, unless a person skips
-  the hook or edits on GitHub.
-- A person or a member who starts the workflow without the owner. Only the rule
-  of `CLAUDE.md` covers this.
+- A token that no file names `secrets`: a repository variable (`vars`) that
+  holds a token, or the word written with a YAML escape. The token of a workflow
+  itself starts no run by hand here: each permission that a workflow does not
+  name is `none`, and the pin keeps `contents: read` (as the plan review read in
+  the GitHub docs).
+- A step of `coverage-ratchet`, `fuzz`, `workflows` or `docs` that is lost or
+  gets a condition, for example `docs` without `make mdlint`.
+- The other ways to run the tests of section 3.3.
+- A push to GitHub of a commit that adds a `push` trigger to `platforms.yml`.
+  GitHub starts the run from the pushed file (from memory, not probed). The
+  pre-push hook runs `make test` and refuses that push when `HEAD` and the
+  working tree have the bad file. It does not refuse when the fix is only in the
+  working tree, or when the pushed branch is not `HEAD`: the list of files of
+  the hook has no workflow. `B-092` holds that change. A person who skips the
+  hook or edits on GitHub is not refused either. Tried on: the real hook in new
+  scratch repositories with a stub `make` that refuses the bad file, `git push`
+  exit 1 for the plain case, 0 for the fix that is not committed, 0 for a branch
+  that is not `HEAD`, and 1 for an uncommitted change of a `.md` file.
+- A person or a member who starts or re-runs the workflow without the owner.
+  Only the rule of `CLAUDE.md` covers this.
 - A setting of the repository on GitHub, or an app, that starts a workflow.
 - A change of a make target that a workflow runs.
 - Whether the hook writes the line that the CI script looks for. No test covers
@@ -476,7 +484,8 @@ files of `.github/workflows/`:
 
 Start `platforms.yml` before a release, and for a change that macOS runs
 differently than Linux. A start costs money. Do not start it without the
-approval of the owner for that start.
+approval of the owner for that start. A re-run of `platforms.yml` is a start
+too.
 
 Start it on GitHub under Actions, or with
 `gh workflow run platforms.yml --repo graphyard/agent-team --ref <branch or tag>`.
@@ -503,8 +512,8 @@ of the Scheduled workflow:
 | S8 | `10-static-analysis.md`, table rows "CI daily schedule" and "CI weekly schedule" | two new rows, below this table |
 | S9 | `10-static-analysis.md` 69 to 71, the paragraph after the table | the paragraph below this table |
 | S10 | `10-static-analysis.md` 297: "The macOS job of the Scheduled workflow runs the tests" | "The macOS job of the Platforms workflow runs the tests" |
-| S11 | `B-091.md`, the title | "Run the script tests in the macOS job of the Platforms workflow" (the lead writes it, section 3.8) |
-| S12 | `B-091.md` 14: "the scheduled macOS job" | "the macOS job of the Platforms workflow" (the lead writes it) |
+| S11 | `B-091.md`, the title | done on this branch by the lead (section 3.8) |
+| S12 | `B-091.md` 14: "the scheduled macOS job" | done on this branch by the lead |
 | S13 | `B-189.md` 18: "the macOS job runs the tests of the guard" | stays: the job runs them. It now runs only by hand |
 | S14 | ADR 0006, line 53, decision text | stays. The status line and the index row get "amended by ADR 0048" |
 | S15 | ADR 0006, line 76, "One daily macOS run finds a break" | stays: the rationale of an accepted ADR does not change |
@@ -528,7 +537,8 @@ in `.github/workflows/platforms.yml`, which only a person starts
 ([ADR 0048](../90-decisions/0048-macos-runs-only-by-hand.md)). That job does not
 read the tested notes. The [CI section of CLAUDE.md](../../CLAUDE.md#ci) says
 when a person starts it. A test of `internal/tools` pins the events, the runners
-and the skip by a tested note of the three workflows.
+and the skip by a tested note of the three workflows. It also refuses a
+workflow that reads a secret, and a second step of `ci.yml` that runs the tests.
 ```
 
 The search for T5, run on the base and after the change:
@@ -563,7 +573,8 @@ macOS runs only when a person starts it". Status `Accepted`, date 2026-12-22,
   note.
 - Tests of `internal/tools` pin the events, the permissions, the jobs and the
   skip. They refuse a job off Linux in a workflow that any other event can
-  start. They read the workflows with `go.yaml.in/yaml/v3`, which becomes a
+  start, a workflow that reads a secret, a second step of `ci.yml` that runs
+  the tests, and a second YAML document. They read the workflows with `go.yaml.in/yaml/v3`, which becomes a
   direct dependency of the tools module. The root module does not change.
 
 **Rejected alternatives.**
@@ -597,9 +608,8 @@ belongs to the other open task.
 ### 3.8 Backlog items
 
 - `B-219` exists (T6).
-- `B-091` names the scheduled macOS job. Its title and first sentence change
-  (S11, S12), and `make index` writes the index again. A member does not change
-  an item file, so the lead writes this on the task branch.
+- The lead changed `B-091` (S11, S12) and added the workflow files to `B-092`
+  on this branch, and wrote the backlog index again.
 
 ## 4. Events and the text that answers each one
 
@@ -616,6 +626,7 @@ new section, SA means `10-static-analysis.md`, ADR means ADR 0048.
 | A release | no rule | no rule | "The "CI" section of CLAUDE.md says when to start it." | "Start `platforms.yml` before a release" | "The CI section of CLAUDE.md says when a person starts it." | "A person starts it before a release" |
 | A change that macOS runs differently | no rule | no rule | the same comment | "and for a change that macOS runs differently than Linux" | the same sentence | "and for a change that macOS runs differently than Linux" |
 | A billing refusal | no rule | no rule | no rule | "read the annotations" | no rule | no rule |
+| A re-run of `platforms.yml` | no rule | no rule | no rule | "A re-run of `platforms.yml` is a start too." | no rule | no rule |
 
 ## 5. Edge cases
 
@@ -632,6 +643,8 @@ new section, SA means `10-static-analysis.md`, ADR means ADR 0048.
 | The Go cache on macOS | `setup-go` restores it as today. After a quiet time the cache can be gone, and the run is slower. This is an inference, not measured |
 | Two starts at the same time | Both run and both cost money. No `concurrency` key, as in the other files. Each start has its own approval |
 | `permissions` of the new file | `contents: read`, as in the other two (M23) |
+| A re-run of `platforms.yml` | It costs money as a start does, so it needs the approval of the owner |
+| A second YAML document | Refused by the reader (P4, P5, X12) |
 
 ## 6. The proof run
 
@@ -675,8 +688,8 @@ Changed:
   section 5)
 - `docs/90-decisions/README.md`, the status line of ADR 0006
 - `docs/80-development/README.md` (the list of plans)
-- `docs/80-development/backlog/B-091.md` and the generated backlog index (the
-  lead)
+- `docs/80-development/backlog/B-091.md`, `B-092.md` and the generated backlog
+  index (the lead)
 
 Dependents, searched on the base:
 
@@ -690,20 +703,20 @@ Dependents, searched on the base:
 
 ## 8. Order of the work
 
-1. Tests first: W, the change of `timing_test.go`, and `go.mod`. `offLinux`
-   starts with no body, so that `TestOffLinux` compiles and fails on its result.
-   Red run:
-   `go -C internal/tools test -count=1 -run 'TestWorkflows|TestOnlyAStartByHandLeavesLinux|TestOffLinux|TestMacJobRunsTimingTestAlone' .`
-   Expected: the four tests fail. `TestOnlyAStartByHandLeavesLinux` names the
-   job `macos` of `scheduled.yml`.
-2. The two workflow files. The same command passes. Run `actionlint`.
-3. The docs, the ADR, `CLAUDE.md` and the `Makefile`. Run the search of section
+1. Tests first: W, the change of `timing_test.go`, and `go.mod`. The functions
+   under the fixtures (`offLinux`, `testSteps`, the word of a secret and the
+   refusal of a second document) start with no body. First red run, all of
+   `internal/tools`: each fixture test fails on its result.
+2. Give the functions their bodies. Second red run: the tests of the folder that
+   the files of the base break fail, and `TestOnlyAStartByHandLeavesLinux` names
+   the job `macos` of `scheduled.yml`. The fixture tests pass.
+3. The two workflow files. All tests pass. Run `actionlint`.
+4. The docs, the ADR, `CLAUDE.md` and the `Makefile`. Run the search of section
    3.6.
-4. Run the mutants M1 to M42 and the two cases of the folder on the last tip,
-   then the checks: `make lint`, `make check`,
+5. Run the mutants on the last tip, then the checks: `make check`,
    `sh scripts/check-messages.sh origin/main`.
 
-The change is one commit after the commit of this plan. `zizmor` runs only in
+The change is one commit after the commits of this plan. `zizmor` runs only in
 CI, so no local run checks `platforms.yml` with it.
 
 ## Self-check
@@ -718,6 +731,7 @@ The four points of section 13.2 of the process page.
 | Where the checks run, as a design | "Where the checks run" of SA | the sentences S6 and S7, and T5's texts |
 | The choice and its cost | ADR 0048 | SA paragraph, ADR 0006 status |
 | What must stay in the workflows | W | SA paragraph |
+| A re-run of `platforms.yml` | the CI section of `CLAUDE.md` | none |
 
 The CI section of `CLAUDE.md` also lists where the checks run, because the task
 asks for it (T4). The ADR records the decision. These three texts say the same
@@ -735,23 +749,24 @@ PLAN=docs/80-development/plans/2026-12-22-hybrid-ci-plan.md
 grep -h -E '^ +(- )?run:|uses: (lycheeverse|zizmorcore)/' \
   .github/workflows/ci.yml .github/workflows/scheduled.yml | wc -l  # 17 check steps (3.2)
 grep -c -E '^\| M[0-9]+ \|' "$PLAN"  # 42 mutants (3.4)
-grep -c -E '^\| F[0-9]+ \|' "$PLAN"  # 18 fixtures (3.3)
+grep -c -E '^\| X[0-9]+ \|' "$PLAN"  # 7 changes of the plan review (3.4)
+grep -c -E '^\| F[0-9]+ \|' "$PLAN"  # 20 fixtures (3.3)
+grep -c -E '^\| G[0-9]+ \|' "$PLAN"  # 9 fixtures (3.3)
+grep -c -E '^\| R[0-9]+ \|' "$PLAN"  # 11 fixtures (3.3)
+grep -c -E '^\| P[0-9]+ \|' "$PLAN"  # 6 fixtures (3.3)
 grep -c -E '^\| S[0-9]+ \|' "$PLAN"  # 17 sentences (3.6)
 ```
 
 The 16 lines of the base come from the search of section 3.6 with `| wc -l`.
-The counts 42 of 42 and 3 of 3 come from the scratch module of section 3.4.
+The count 42 of 42 comes from the scratch module of section 3.4.
 
 **Each changed file and its dependents are listed.** Section 7.
 
-## Open questions
+## Rulings of the lead on the open points
 
-1. The script of the step `tested` is pinned by its SHA-256, so each change of
-   it fails the test. Another choice: run the script in a temporary repository
-   with a matching note and with other notes. That tests the behavior and not
-   the text, adds about 50 lines, and comes near `B-001`.
-2. The pin reads no steps of four jobs of `ci.yml` (section 3.4, the first case
-   that the test cannot see). Pinning each step of `ci.yml` closes that case,
-   and then each change of a CI step changes the test too.
-3. `B-091` (S11, S12): the dependents of the task include it, and members do not
-   change item files. This plan gives the change to the lead.
+- The script of the step `tested` is pinned by its SHA-256 (HC-6).
+- The pin reads no steps of the four other jobs of `ci.yml`. In their place, a
+  workflow that reads a secret is refused, and only one step of `ci.yml` runs
+  the tests (HC-7).
+- The lead changes `B-091` (HC-8). The change of the hook waits in `B-092`
+  (HC-9).
