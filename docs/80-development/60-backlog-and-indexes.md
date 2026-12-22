@@ -206,7 +206,7 @@ first sort (lead ruling of 2026-12-21). A step of S2 is in the
 | `later` | A later slice, a second provider, or the orchestrator project |
 | `shellwarden` | The Bash guard work, in the repository `graphyard/shellwarden`. The guard of this repository is frozen |
 | `owner` | An owner choice or action, or a design task that the owner places |
-| `improve` | The next improve step |
+| `improve` | The next improve step does the item, or places it in a task. A backport item has this target ([section 8.2 of the process page](50-process-feedback.md#82-backports)) |
 | `probe` | A live check by a person: a team restart, a quiet moment, macOS, root |
 | `claude-update` | Each update of Claude Code |
 | `product` | A product fix with no slice |
@@ -222,14 +222,13 @@ table and the items that use it.
 
 ## 4. IDs and links
 
-**Allocation.** The lead gives out each new ID, also for the items of the process
-steward, which asks the lead for them
-([section 6.4](50-process-feedback.md#64-the-backlog-in-the-work-of-the-team)
-says who writes an item). The lead takes the next number above the highest ID in
-`origin/main` and on each local `task/*` branch, in the three folders (`B-001`
-when none), with this command. The lead runs it at the root of a worktree, not in
-the main checkout (where it runs only git), after `git fetch`. The branches are
-shared by all worktrees of the repository, so any worktree shows them:
+**Allocation.** A new ID is the next number above the highest ID in `origin/main`
+and on each local `task/*` branch, in the three folders (`B-001` when none). The
+command below finds it. [Section 6.4](50-process-feedback.md#64-the-backlog-in-the-work-of-the-team)
+of the process page says who gives out IDs and who runs the command. It runs at
+the root of a worktree, not in the main checkout (where the lead runs only git),
+after `git fetch`. The branches are shared by all worktrees of the repository, so
+any worktree shows them:
 
 ```sh
 git for-each-ref --format='%(refname)' refs/heads/task refs/remotes/origin/main |
@@ -238,7 +237,7 @@ git for-each-ref --format='%(refname)' refs/heads/task refs/remotes/origin/main 
   done | grep -oE 'B-[0-9]+' | sort -t- -k2 -n -u | tail -1
 ```
 
-The lead gives a number to one branch only, so two branches take one number only
+One giver gives a number to one branch only, so two branches take one number only
 by a mistake. The check refuses a duplicate ID, so the second branch to land
 renumbers its item at its rebase, and changes each reference to it in the same
 commit.
@@ -373,17 +372,21 @@ Each check below refuses with the path and the reason:
 
 The lesson tests also keep their checks of the format (section 8 of the process
 page, which holds the rules for the folders, `streak` and `merged into <ID>`) and
-add: a status in the wrong folder, the `streak` part, the status `done`, and the
-waiting lessons above.
+add: a status in the wrong folder, the `streak` part, the status `done` (with the
+former status in its `Decided` line), and the waiting lessons above.
 
 What the checks do not find: a priority, a kind or a target that is valid and
-wrong, a `Done when` that is vague, an ID in a place that section 4 does not
-read, a stale `Seen`, and an expiry (the steward counts it by hand).
+wrong, a `Done when` that is vague, a stale `Seen`, and an expiry (the steward
+counts it by hand). Also what section 4 skips: an ID or a word of the old form in
+a dated record or in this page, and an `I-<number>` in a docs page (a review
+finding has the same form). And a lesson whose `Home` still names an item that
+merged, which the steward moves (section 8 of the process page).
 
 **The landing check of closed items.** The script is `scripts/check-closes.sh`.
 It takes a base and the path of one file that names the closes: the task brief,
-or the round brief of an improve step
-([section 6.4](50-process-feedback.md#64-the-backlog-in-the-work-of-the-team)
+or for an improve step the brief of the steward that carries the line (the round
+brief of the decisions, or the first brief when the step has no decision round;
+[section 6.4](50-process-feedback.md#64-the-backlog-in-the-work-of-the-team)
 gives the line and who runs the script). It compares two sets of IDs:
 
 - the IDs of the one line of its own that starts with `Closes:` in that file;

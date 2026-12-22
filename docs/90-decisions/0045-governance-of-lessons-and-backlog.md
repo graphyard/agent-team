@@ -53,8 +53,8 @@ lessons (section 8).
   state and body). No integration is built.
 - **The work.** Small review findings go into one batch item for each area. The
   lead gives out each new ID. A task brief names the IDs that it closes, and a
-  script checks them in the landing check; an improve step names them in its round
-  brief. Each improve step sorts the new items and brings the
+  script checks them in the landing check; an improve step names them in a brief
+  of the steward. Each improve step sorts the new items and brings the
   owner the P0 and P1 items with no schedule, all decision items and each close.
   A P3 item expires after six landed tasks with no new source, is listed one step
   before it closes, and then closes as `obsolete` with the reason `expired`. The
