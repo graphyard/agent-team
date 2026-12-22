@@ -163,6 +163,10 @@ func itemClosedCases() []itemCase {
 			text: change(lineClosed, "- Closed: 2026-12-21 owner: no"),
 		},
 		{
+			name: "a Closed line with a date that is no date", folder: doneFolder, want: "bad date",
+			text: closedOf("2026-12-21 2026-12-21-governance", "2026-13-45 2026-12-21-governance"),
+		},
+		{
 			name: "a Closed line with no colon", folder: doneFolder, want: fieldClosed,
 			text: closedOf("governance: landed", "governance landed"),
 		},
@@ -304,7 +308,7 @@ func TestReadBacklog(t *testing.T) {
 	} {
 		tests = append(tests, list...)
 	}
-	compared := testutil.CountCases(t, 70)
+	compared := testutil.CountCases(t, 71)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()

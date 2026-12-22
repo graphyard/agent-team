@@ -25,9 +25,10 @@ import (
 const (
 	lessonsDir = ".agent-team/feedback/lessons"
 	maxRecent  = 10
-	// minLessons is the number of lessons when the lesson files began. A
-	// lesson file stays for life, so the count never goes down.
-	minLessons = 105
+	// minLessons is the number of lesson files in the three folders when the
+	// governance rules landed. A lesson file stays for life, so the count never
+	// goes down. Raise it when files are added.
+	minLessons = 212
 )
 
 // The values of the Status line that a test names, and those of its Home that
