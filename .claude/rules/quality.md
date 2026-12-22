@@ -101,8 +101,9 @@ meets each acceptance criterion and agrees with the design.
 
 ## 5. Fixes
 
-- For each finding, write a failing test before the fix. Keep the test in the
-  suite.
+- For each P0 and P1 finding, write a failing test before the fix. Keep the
+  test in the suite. For a P2 finding, follow
+  [section 13.3 of the process page](../../docs/80-development/50-process-feedback.md#133-p2-findings).
 - Fix each P0 and P1 finding before the merge. Fix each P2 finding, or get
   the approval of the owner to defer it.
 - When a change makes a test pass where it failed before, find out why. If an
