@@ -71,7 +71,7 @@ test can fail on it.
 | C7 | T1 | A `merged into <ID>` names a lesson, not itself, with no cycle. The same rule holds for an item (design section 3.3) | `TestMergedInto`, and `TestMergedItems` for the items | a name with no file, the lesson itself, and A to B to A |
 | C8 | T1 | The relative links of a lesson file resolve, so a move that does not change the depth of the links fails | `TestLessonLinksResolve` | move a file to `retired/` and keep `](../../../docs/...)`: must fail |
 | C9 | T3 | The item file has its name, ID, 8 fields in order (with `Recurring` `yes` or `no`), 3 sections and a `Done when` list. Each value is in its list | `TestReadBacklog`: one case for each refusal of the table in design section 7 (each edge case of section 5) and one valid case, counted | a field missing, a field repeated, `Priority: P9`, `Kind: Bug`, `Kind: feature` (valid), `Recurring: maybe`, `Seen: 2026-13-40`, `Closed: none` in `done/`. The ID cases: `B-0101` and `B-000` are refused (the pattern of design section 3.1), `B-001`, `B-100` and `B-1000` are valid. The link cases: `](B-014.md)`, `](../x.md)`, `](docs/x.md)` and `](#a)` are refused, `](https://example.org)` is valid. Mutant: skip the value list; mutant: accept `[0-9]{3,}` for the ID |
-| C10 | T3 | The values of the design tables are the constants of the code, and no more: 8 kinds, 4 priorities, 7 statuses and 28 targets | `TestBacklogDesignValues`: reads the tables of the design page, and counts 8, 4, 7 and 28 | add `Target: x` to the constants only: must fail. Remove a row from the page: must fail. Drop `feature` from the constants: must fail |
+| C10 | T3 | The values of the design tables are the constants of the code, and no more: 8 kinds, 4 priorities, 7 statuses and 29 targets | `TestBacklogDesignValues`: reads the tables of the design page, and counts 8, 4, 7 and 29 | add `Target: x` to the constants only: must fail. Remove a row from the page: must fail. Drop `feature` from the constants: must fail |
 | C11 | T3 | The backlog index is generated and compared, with the order of the design | `TestBacklogIndex` (golden), `TestBacklogIndexOrder` (`B-1000` after `B-999`, an empty priority prints `None.`, a `\|` in a title) | an item changed and no `make index`: must fail and name it |
 | C12 | T4 | `make check` refuses an unknown value, a duplicate ID and a dangling ID | the tests C9 and C13 run in `make test`, which `make check` runs | on the worktree: set `Priority: P9` in an item, copy an item to a second name with the same ID, name `B-999` in an item. Each: `make test` fails with its reason, and `make check` stops at it. Undo each |
 | C13 | T4 | A dangling ID and a duplicate ID are found in the places of design section 4: the items, the lessons, the project layer (`.agent-team/` with `feedback/handoff.md`, `CLAUDE.md`, `.claude/`) and the docs pages (for `B-` and `L-` IDs), and a link to a done, closed or retired file is valid | `TestBacklogRefs`: 15 cases, counted. The duplicate ID has no test of its own: both folder readers refuse it, and `TestReadBacklog` and `TestReadLessonFolders` hold the cases | `B-999` in `docs/80-development/50-process-feedback.md`, in `.agent-team/feedback/handoff.md` and in a lesson `Home`: each must fail. `B-999` in an ADR, in a plan and in the design page: each must pass. `I-12` in `docs/40-orchestrator.md`: must pass. A reference to a closed item: must pass. Mutant: skip the docs pages; mutant: skip `handoff.md` |
@@ -81,7 +81,7 @@ test can fail on it.
 | C17 | T7 | The fields map one to one to a GitHub issue, `Recurring` included (the label `recurring`) | `TestBacklogGitHubMapping`: each field of the code is in the mapping table, and each row of the table is a field or a part | add a field to the code only: must fail. Drop the `Recurring` row of the table: must fail |
 | C18 | T10 | The three parts of the row of the second improve step are done. The row has the ID `B-168`, the target `governance` and the status `planned`; it closes when this task lands (lead ruling 3 of the sort brief) | the existing `TestProjectPatchesBuild` and `projectMarks()` (part 1 and 2 add marks; part 2 adds a test that fails for an unmarked numbered rule); docs for part 3 | before the code: the test of part 2 fails for the 20 rules with no mark (the row names them). At the move, `B-168` is in `backlog/done/` with `Closed` naming this task |
 | C19 | T11 | The three parts of the row of the third improve step are done (`B-169`, the same ruling) | `TestProjectPatchesBuild` with the 11 new marks | a prompt rule with no mark: fails. At the move, `B-169` is in `backlog/done/` |
-| C20 | T8 | Each of the 195 rows of the old table has an item, with the kind, priority, status and target of the sort. The owner approved 13 `P1` items, 11 decision items, 7 merges and the close of `B-114`; there is no `P0` item. The two splits add 5 items (`B-196` to `B-199` for `B-055`, `B-200` for part 2 of `B-175`, R-4), so the move gives 200 item files. The count never goes down, and `minBacklogItems` is 209 (the 200 files of the move, the 8 new items `B-201` to `B-208` and `B-209`) | a one-time check of the move (section 6), and `minBacklogItems` in `TestBacklogFiles` | delete one item file: the count is 199 and fails. A split of `B-055` that makes 3 new items, not 4: 199 files, fails. The one-time check counts, with the commands of section 6, 195 rows at `b8add06` and after the move 200 files: 190 in the live folder (185 rows and the 5 split items), 3 in `done/` (`B-114`, `B-168` and `B-169`) and 7 in `closed/`. The counts by priority are P0 0, P1 13, P2 55 (the 51 rows and the 4 split items of `B-055`) and P3 132 (the 131 rows and part 2 of `B-175`) |
+| C20 | T8 | Each of the 195 rows of the old table has an item, with the kind, priority, status and target of the sort. The owner approved 13 `P1` items, 11 decision items, 7 merges and the close of `B-114`; there is no `P0` item. The two splits add 5 items (`B-196` to `B-199` for `B-055`, `B-200` for part 2 of `B-175`, R-4), so the move gives 200 item files. The count never goes down, and `minBacklogItems` is 209 (the 200 files of the move, the 8 new items `B-201` to `B-208` and `B-209`) | a one-time check of the move (section 6), and `minBacklogItems` in `TestBacklogFiles` | delete one item file: the count is 199 and fails. A split of `B-055` that makes 3 new items, not 4: 199 files, fails. The one-time check counts, with the commands of section 6, 195 rows at `b8add06` and after the move 200 files: 190 in the live folder (185 rows and the 5 split items), 3 in `done/` (`B-114`, `B-168` and `B-169`; with the four riders `B-096`, `B-116`, `B-117` and `B-158` it is 7) and 7 in `closed/`. The counts by priority are P0 0, P1 13, P2 55 (the 51 rows and the 4 split items of `B-055`) and P3 132 (the 131 rows and part 2 of `B-175`) |
 | C21 | T12 | Each of the 22 guard items has `Target: shellwarden` and is not closed, and keeps the status of the sort table (`B-097` is `decision`, `B-187` and `B-189` are `blocked`, the others are `open`): `B-097`, `B-176` to `B-194` without `B-178`, `B-088`, `B-098` and `B-173`. Part 2 of `B-175` (the protected files named in `guard.py`) is a new item with the target `shellwarden`, and `B-175` keeps part 1 | a one-time check with two lists, not one count: the IDs that `git grep -l -e '^- Target: shellwarden$' -- docs/80-development/backlog` prints (the file names, sorted) are compared with the list of this row plus the new ID of the split (`B-200`), and the status of each is compared with the sort table too. The count is 23 for the target (the 22 and the split item) | one item of the 22 with another target: the list has 22 names, and the comparison names the item that is missing. A wrong item in its place also fails, because the lists are compared by name. `B-097` is a `decision` item in the sort table and keeps the status `decision` (OQ-14) |
 | C22 | T1, T3 | `make index` writes both files, and a second run changes nothing | `make index` twice and `git status --porcelain` | none after the second run. Mutant: write the entries in the map order of the files, not in the order of the design: with 195 items the two runs differ (checked with the run repeated 5 times), so `git status --porcelain` shows the file after the second run |
 | C23 | T3 | An item file and a generated index are clean for `make mdlint`, and the docs checks find each item page linked | `make mdlint`, `TestDocsConsistency` | an item with a heading after a list and no blank line: `make mdlint` must fail |
@@ -170,7 +170,7 @@ Each ruling is `Ruling: what — why — cost if wrong`.
 - R-9. Ruling: the batch item for small findings has `Kind` `bug` and `Priority`
   `P3`, one for each area (a package or a topic, as the groups of the steward in
   its report), with the `Target` of the area. — The brief of the steward gives 13
-  such groups, and a target (28 values) is too wide for one batch. Each new small
+  such groups, and a target is too wide for one batch. Each new small
   finding renews the clock of its item. — Cost if wrong: a relabel of the batch
   items. This replaces the ruling of round 1 (one for each target).
 - R-11. Ruling: the marker of GV-12 is a field `Recurring` with the values `yes`
@@ -178,7 +178,7 @@ Each ruling is `Ruling: what — why — cost if wrong`.
   checked like the others and maps one to one (T7). A target or a priority would
   mix two things. — Cost if wrong: one field less, and a value of `Target`
   (`claude-update`) that names the same two items.
-- R-12. Ruling: the 28 targets are the list of the process steward, with its
+- R-12. Ruling: the targets are the list of the process steward, with its
   meanings, with no merge. — The lead checked the list against all 195 rows. I
   found no two values that one rule could merge: each one is a task, a step or a
   kind of place that an item waits for. `S2a2` and `S2d` have no item yet, and
@@ -309,13 +309,16 @@ the 195 rows and the header line (the delimiter line starts with `|-`, so it is
 not counted). The sort table of the steward has one line for each row, `B-001` to
 `B-195`, in page order. The files after the move are the 195 rows plus the 5
 items that the two splits add (R-4), so 200, in three folders: 190 live, 3 in
-`done/` and 7 in `closed/`. The 7 merged rows and the `B-114` close are not
+`done/` and 7 in `closed/`. The fix round for the review of the whole branch closed the four
+riders, so the folders then hold 186 live, 7 in `done/` and 7 in `closed/`. The 7 merged rows and the `B-114` close are not
 deleted, they move to `closed/` and `done/`. The rows `B-168` and `B-169` (T10,
 T11) stay in the table until the move, and close as `done` there, at the landing
 (lead ruling 3 of the sort brief), not in round 3.
 
 The commands, with the counts that they print at `a7ea538` (before the move) and
-the count that each prints after it. `R` is `report-process-steward.md` of the
+the count that each prints after it. The numbers of the table are for `B-001` to
+`B-200` (the move); the later items `B-201` to `B-209` and the close of the four
+riders change them. `R` is `report-process-steward.md` of the
 task folder:
 
 | Count | Command | Before the move | After the move |
@@ -374,7 +377,9 @@ scripts/check-closes.sh origin/main '<task folder>/<brief of round 4>'` at the r
 of the worktree. The line is `Closes: B-114, B-168, B-169, B-057, B-103, B-106,
 B-121, B-133, B-139, B-172`: the done items (E23: `B-114`, `B-168`, `B-169`) and
 the 7 merged items. The script finds the same 10 files that the branch adds in
-`done/` and `closed/` (C15), and exits 0. A later task, and a step of the steward,
+`done/` and `closed/` (C15), and exits 0. The riders `B-096`, `B-116`, `B-117` and
+`B-158` closed in the fix round for the review of the whole branch, so the line
+that the landing check reads is the one of that round brief, with 14 IDs. A later task, and a step of the steward,
 use the line in their own brief, as the process page says.
 
 **Round 2 in order.** Each step writes the failing test first and quotes its run.

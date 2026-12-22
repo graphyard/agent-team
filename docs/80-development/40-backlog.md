@@ -22,7 +22,6 @@ None.
 | [B-112](backlog/B-112.md) | Backport the review round protocol of the reviewer with the lead rules | process | planned | G4 | Task 2026-12-15-review-rules-backport, review round 4, owner decision 2026-12-15 |
 | [B-142](backlog/B-142.md) | Give the task folder the subfolders briefs/ and outputs/, with rules (a) to (h) | process | planned | subfolders | Owner decision 2026-12-19, during task 2026-12-19-protocols; owner decisions O8 and O11 of 2026-12-20, task 2026-12-20-improve-step; owner decision O5 of 2026-12-20, task 2026-12-20-improve-step-2 |
 | [B-148](backlog/B-148.md) | Keep the popup "Teach auto mode about your environment?" away from members | safety | open | product | The user, 2026-12-19, with findings of the outside session on Claude Code 2.1.353: the popup started the setup in the session of a lead, where the dialog was canceled, and it was on the screen of a reviewer |
-| [B-158](backlog/B-158.md) | Decide the lifecycle rules of the lessons (triage, retired folder, counts) | process | planned | governance | Owner, task 2026-12-20-improve-step, 2026-12-20; owner decision O10 (c) of the same day (the expiry) |
 | [B-159](backlog/B-159.md) | Write the scripts for names in a brief, moved rules, dependents and tokens | tooling | planned | scripts | Owner decisions O3, O11 and O12 of 2026-12-20, task 2026-12-20-improve-step; owner decision O2 of 2026-12-20, task 2026-12-20-improve-step-2 (the dependents); owner decision O4 of 2026-12-21, task 2026-12-21-improve-step-3 (the comments); the check of `Home`: R1-4 of task 2026-12-20-improve-rules, owner decision of 2026-12-20 |
 | [B-195](backlog/B-195.md) | Widen S2a1: agent environment, trust answer, GUI space, wait for ready | feature | planned | S2a1 | Owner decision of 2026-12-21, at the restart of the team |
 | [B-209](backlog/B-209.md) | Put the six process rules of GV-15 and the two-task rule of GV-17 into the prompts | process | planned | process-changes | Owner decisions GV-15, GV-16 and GV-17 of 2026-12-21 |
@@ -56,11 +55,9 @@ None.
 | [B-076](backlog/B-076.md) | Probe the Edit rules on a file system that ignores case (macOS) | safety | blocked | probe | Member messages fix wave 3 (F), owner decision 2026-12-13 |
 | [B-081](backlog/B-081.md) | Give the auto mode a stricter boundary for code that a member runs | safety | planned | S2f | Member messages fix wave 6, owner decision 2026-12-13 |
 | [B-092](backlog/B-092.md) | Make the pre-push hook refuse any uncommitted change | tooling | open | tooling | Task 2026-12-14-commit-check-script, Fix round 1 open question 1, owner decision 2026-12-14; Task 2026-12-15-review-rules-backport, verdict 3 (V3-P2-2), owner decision 2026-12-15 |
-| [B-096](backlog/B-096.md) | Define what park sets for a lesson | decision | decision | governance | Owner decision D4 of the task 2026-12-16-lesson-files-process, 2026-12-16 |
 | [B-097](backlog/B-097.md) | Decide how to stop a command other than git after a cd in the same batch | decision | decision | shellwarden | Lesson `I-20`; owner decision 2026-12-20, task 2026-12-20-bash-guard |
 | [B-099](backlog/B-099.md) | Say what happens to a file that is not Markdown at the top of a task folder | process | open | subfolders | Review round 4 of task 2026-12-12-developer-report-name-process, P2-e (finding R4-P2e) |
 | [B-104](backlog/B-104.md) | Let a reviewer read its brief, the diff and the design pages first | process | open | G4 | Lesson `I-75`; run record 2026-12-14-commit-check-script; owner decision, 2026-12-14 |
-| [B-116](backlog/B-116.md) | Let the retirement step of the steward set Home too | process | open | governance | Verdict 1 of task 2026-12-16-lesson-files, V1-1; owner deferral of 2026-12-16 |
 | [B-119](backlog/B-119.md) | Remove old session folders (stop removes, prune proposed) | feature | planned | S2a1 | Owner, 2026-12-16, task 2026-12-16-backport-g1 (S11) |
 | [B-126](backlog/B-126.md) | Probe the worktree settings deny rules against the worktree steps of the lead | safety | open | probe | Owner decision G2b-19 of 2026-12-16, task 2026-12-16-backport-g2b (open question 2 of the developer report, fix round 1) |
 | [B-127](backlog/B-127.md) | Let the orchestrator prepare the code search index of each task worktree | feature | open | S2b | Owner decision G2b-31 and owner note of 2026-12-16, task 2026-12-16-backport-g2b (probe row N1) |
@@ -164,7 +161,6 @@ None.
 | [B-111](backlog/B-111.md) | Consider the General core rule for an extension library | feature | open | later | Owner decision of 2026-12-15, review question Q2 of task 2026-12-15-general-core |
 | [B-113](backlog/B-113.md) | Let the fragment orphan check read its roots from the prompt fields only | tooling | open | tests | Task 2026-12-15-review-rules-backport, verdict 3 (V3-P2-1), owner decision 2026-12-15 |
 | [B-115](backlog/B-115.md) | Use one test helper to count the cases of a test loop in both modules | refactor | open | tests | Owner decision of 2026-12-15 (D12 of docs run part 2): task 2026-12-15-docs-run-part-2, verdict 1 (V1-P2-1) |
-| [B-117](backlog/B-117.md) | Remove the parts of the lesson test that only the removed copy test needed | tooling | open | governance | Verdict 1 of task 2026-12-16-lesson-files, V1-3; owner deferral of 2026-12-16 |
 | [B-118](backlog/B-118.md) | Make section 6.3 of the process feedback design agree with explain | docs | open | docs | Verdict 1 of task 2026-12-16-lesson-files, V1-4; owner deferral of 2026-12-16 |
 | [B-120](backlog/B-120.md) | Check the member commands of codegraph when the tested version moves | tooling | open | tooling | Owner decision of 2026-12-16, task 2026-12-16-backport-g1 (A9) |
 | [B-122](backlog/B-122.md) | Warn when a team uses codegraph and the project has no .codegraph index | feature | open | codegraph-use | Owner, 2026-12-16, task 2026-12-16-backport-g1 (G1-4) |
@@ -228,7 +224,11 @@ None.
 
 | ID | Title | Status | Closed |
 |---|---|---|---|
+| [B-096](backlog/done/B-096.md) | Define what park sets for a lesson | done | 2026-12-21 2026-12-21-governance: section 8.3 of the process page says that there is no status parked, and a trial that no run uses becomes `adopted` or `retired` (C26) |
 | [B-114](backlog/done/B-114.md) | Fix the core hand-off text "Send no other message unless your brief says so" | done | 2026-12-21 2026-12-21-governance: the core brief templates have the field HOW TO REPORT (`library/task-templates/change-brief.md:20`) |
+| [B-116](backlog/done/B-116.md) | Let the retirement step of the steward set Home too | done | 2026-12-21 2026-12-21-governance: step 7 of `process-steward.yaml` and step 6 of section 6.2 of the process page set `Home` of a retired lesson (C27) |
+| [B-117](backlog/done/B-117.md) | Remove the parts of the lesson test that only the removed copy test needed | done | 2026-12-21 2026-12-21-governance: the five fields that only `TestParseLessonValues` read are removed, and the index reads the fields that stay (C28) |
+| [B-158](backlog/done/B-158.md) | Decide the lifecycle rules of the lessons (triage, retired folder, counts) | done | 2026-12-21 2026-12-21-governance: rules 1 to 3 are in the steward prompt and the process page, the lesson folders `done/` and `retired/` exist, and the expiry rule is in section 8 (C24, C25, C29) |
 | [B-168](backlog/done/B-168.md) | Put three decisions of the second improve step into the project layer | done | 2026-12-21 2026-12-21-governance: the marks of the rules of the second improve step and the test of the marks of project rules landed with this task |
 | [B-169](backlog/done/B-169.md) | Put three decisions of the third improve step into the project layer | done | 2026-12-21 2026-12-21-governance: the marks of the rules of the third improve step landed with this task |
 
