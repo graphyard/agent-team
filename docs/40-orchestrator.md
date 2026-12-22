@@ -1032,7 +1032,9 @@ guard rows have the target `shellwarden`. The worktree start moved to S2b.
 ### 7.12 Probes before planning
 
 A step is planned only after its probes ran. The questions are in section 5
-of the [research note](10-research/20-orchestrator-facts.md).
+of the [research note](10-research/20-orchestrator-facts.md). This table wins
+over the column "Step" of that note: probe P4b moved from S2b to S2a1 with the
+owner decision S2a1-W, and the note, a dated record, still says S2b.
 
 | Step | Probes |
 |---|---|
