@@ -23,7 +23,7 @@ import (
 // The lesson files of this repository. Their design is section 8 of
 // docs/80-development/50-process-feedback.md.
 const (
-	lessonsDir = "feedback/lessons"
+	lessonsDir = ".agent-team/feedback/lessons"
 	maxRecent  = 10
 	// minLessons is the number of lessons when the lesson files began. A
 	// lesson file stays for life, so the count never goes down.
@@ -39,6 +39,7 @@ const (
 	statusPlanned    = "planned"
 	statusCandidate  = "core candidate"
 	statusBackported = "backported"
+	statusDone       = "done"
 	statusRetired    = "retired"
 	homeNone         = "none"
 	homeExpired      = "expired"
@@ -56,6 +57,13 @@ type lesson struct {
 	notes       int
 	// hasNotes tells a Tally line with no notes part from one with "notes 0".
 	hasNotes bool
+	home     string
+	// streak is the streak part of the Tally line, and hasStreak tells a line
+	// with no streak part from one with "streak 0".
+	streak    int
+	hasStreak bool
+	// path is the name of the file that readLessons read.
+	path string
 }
 
 // lessonIDPattern matches the two ID forms: I-<n>, and L-<date>-<6 hex> with
@@ -81,7 +89,7 @@ func lessonHead() []lessonLine {
 		}},
 		{
 			name: "Status",
-			pattern: `^Status: (proposed|trial|adopted|planned|core candidate|backported|retired)` +
+			pattern: `^Status: (proposed|trial|adopted|planned|core candidate|backported|done|retired)` +
 				` \((project|core|unsure)\) \| Home: (\S(?:.*\S)?)$`,
 			read: readStatus,
 		},
@@ -91,23 +99,15 @@ func lessonHead() []lessonLine {
 		{name: "Rule", pattern: `^Rule: \S.*$`},
 		{name: "Measure", pattern: `^Measure: \S.*$`},
 		{
-			name:    "Decided",
+			name:    decidedName,
 			pattern: `^Decided: (?:none|(\d{4}-\d\d-\d\d) owner: \S.*)$`,
-			read: func(l *lesson, m []string) string {
-				switch {
-				case m[1] != "":
-					return checkDate(time.DateOnly, m[1])
-				case l.status != statusProposed:
-					return "Decided none is only for a proposed lesson"
-				default:
-					return ""
-				}
-			},
+			read:    readDecided,
 		},
 		{
-			name:    "Tally",
-			pattern: `^Tally: runs (\d+), helped (\d+), broken (\d+)(?: \(([^()]*)\))?(?:, notes (\d+))?$`,
-			read:    readTally,
+			name: "Tally",
+			pattern: `^Tally: runs (\d+), helped (\d+), broken (\d+)(?: \(([^()]*)\))?(?:, notes (\d+))?` +
+				`(?:, streak (\d+))?$`,
+			read: readTally,
 		},
 		{
 			name:    "First",
@@ -187,17 +187,59 @@ func checkKeywords(list string) string {
 	return ""
 }
 
-// readStatus keeps the status and destination of a Status line in l. Only a
-// retired lesson has the Home "expired", and the Home of a planned lesson names
-// what it waits for.
+// doneWas matches the part of the Decided line of a done lesson that names its
+// former status. The reopen rule of the process page reads it.
+var doneWas = regexp.MustCompile(`\bdone, was (?:adopted|backported)\b`)
+
+// readDecided checks the Decided line. Only a proposed lesson has no decision,
+// and a done lesson names the status that it had before, so that the steward
+// can reopen it to that status.
+func readDecided(l *lesson, m []string) string {
+	switch {
+	case m[1] == "" && l.status != statusProposed:
+		return "Decided none is only for a proposed lesson"
+	case m[1] == "":
+		return ""
+	case l.status == statusDone && !doneWas.MatchString(m[0]):
+		return "the Decided line of a done lesson names its former status: done, was adopted or done, was backported"
+	default:
+		return checkDate(time.DateOnly, m[1])
+	}
+}
+
+// readStatus keeps the status, destination and Home of a Status line in l. Only
+// a retired lesson has the Home "expired", and the Home of a planned lesson
+// names what it waits for.
 func readStatus(l *lesson, m []string) string {
 	l.status, l.destination = m[1], m[2]
 	home := m[3]
+	l.home = home
 	switch {
 	case home == homeExpired && l.status != statusRetired:
 		return "Home expired is only for a retired lesson"
 	case l.status == statusPlanned && (home == homeNone || strings.HasPrefix(home, "merged into ")):
 		return fmt.Sprintf("the Home of a planned lesson names a backlog row or a task, not %q", home)
+	default:
+		return ""
+	}
+}
+
+// readStreak keeps the streak part of a Tally line in l. Only an adopted,
+// backported or done lesson has one, and it is at most helped.
+func readStreak(l *lesson, part string, helped int) string {
+	if part == "" {
+		return ""
+	}
+	streak, err := strconv.Atoi(part)
+	if err != nil {
+		return "streak: " + err.Error()
+	}
+	l.streak, l.hasStreak = streak, true
+	switch {
+	case !slices.Contains([]string{statusAdopted, statusBackported, statusDone}, l.status):
+		return fmt.Sprintf("a streak part is only for an adopted, backported or done lesson, not %q", l.status)
+	case streak > helped:
+		return fmt.Sprintf("want streak <= helped, not streak %d, helped %d", streak, helped)
 	default:
 		return ""
 	}
@@ -231,6 +273,9 @@ func readTally(l *lesson, m []string) string {
 	if helped > runs || broken < runs-helped {
 		return fmt.Sprintf("want helped <= runs and broken >= runs - helped, not runs %d, helped %d, broken %d",
 			runs, helped, broken)
+	}
+	if problem := readStreak(l, m[6], helped); problem != "" {
+		return problem
 	}
 	if !strings.Contains(m[0], "(") {
 		return ""
@@ -279,60 +324,138 @@ func checkRecent(lines []string, offset int) string {
 	return ""
 }
 
-// lessonFolder is what readLessons found: each lesson that parses, by ID, and
-// each problem.
+// lessonFolder is what readLessons found: each lesson that parses, by ID, each
+// problem, and each lesson that is in the folder of another status. misplaced
+// is apart from problems so that TestLessonFiles can tell the lessons that wait
+// for the move (lessonsMoved) from a real mistake.
 type lessonFolder struct {
-	lessons  map[string]lesson
-	problems []string
+	lessons   map[string]lesson
+	problems  []string
+	misplaced []string
 }
 
-// readLessons reads the folder dir of fsys, which holds one file for each
-// lesson.
+// The two folders of the lesson folder that hold the lessons that are over.
+const (
+	doneFolder    = "done"
+	retiredFolder = "retired"
+)
+
+// lessonFolderOf returns the folder below the lesson folder that holds status:
+// "" for a live status.
+func lessonFolderOf(status string) string {
+	switch status {
+	case statusDone:
+		return doneFolder
+	case statusRetired:
+		return retiredFolder
+	default:
+		return ""
+	}
+}
+
+// lessonReader collects the lessons of the folders that readLessons reads. seen
+// maps the lower-case ID of each file to its name, across the folders.
+type lessonReader struct {
+	fsys fs.FS
+	dir  string
+	seen map[string]string
+	out  lessonFolder
+}
+
+// readLessons reads the lesson folder dir of fsys: one file for each lesson,
+// and the folders done and retired, which hold the lessons of those statuses.
+// A missing done or retired folder is an empty one.
 func readLessons(fsys fs.FS, dir string) lessonFolder {
 	entries, err := fs.ReadDir(fsys, dir)
 	if err != nil {
 		return lessonFolder{problems: []string{err.Error()}}
 	}
-	lessons := map[string]lesson{}
-	var problems []string
-	lower := map[string]string{}
+	r := lessonReader{
+		fsys: fsys, dir: dir, seen: map[string]string{},
+		out: lessonFolder{lessons: map[string]lesson{}},
+	}
+	r.readFolder("", entries)
+	for _, sub := range []string{doneFolder, retiredFolder} {
+		i := slices.IndexFunc(entries, func(e fs.DirEntry) bool { return e.Name() == sub })
+		if i < 0 {
+			continue
+		}
+		name := path.Join(dir, sub)
+		if !entries[i].IsDir() {
+			r.out.problems = append(r.out.problems, name+": not a folder")
+			continue
+		}
+		subEntries, err := fs.ReadDir(fsys, name)
+		if err != nil {
+			r.out.problems = append(r.out.problems, err.Error())
+			continue
+		}
+		r.readFolder(sub, subEntries)
+	}
+	if len(r.out.lessons) == 0 && len(r.out.problems) == 0 {
+		r.out.problems = append(r.out.problems, dir+": no lesson file")
+	}
+	return r.out
+}
+
+// readFolder reads the entries of the folder sub of the lesson folder ("" for
+// the lesson folder itself). The lesson folder skips the entries done and
+// retired, which readLessons checks as folders.
+func (r *lessonReader) readFolder(sub string, entries []fs.DirEntry) {
 	for _, e := range entries {
-		name := path.Join(dir, e.Name())
+		if sub == "" && slices.Contains([]string{doneFolder, retiredFolder}, e.Name()) {
+			continue
+		}
+		name := path.Join(r.dir, sub, e.Name())
 		id, isMarkdown := strings.CutSuffix(e.Name(), ".md")
 		switch {
 		case !e.Type().IsRegular():
-			problems = append(problems, name+": not a regular file")
-			continue
+			r.problem(name + ": not a regular file")
 		case !isMarkdown:
-			problems = append(problems, name+": not a .md file")
-			continue
+			r.problem(name + ": not a .md file")
 		default:
-		}
-		if other, ok := lower[strings.ToLower(id)]; ok {
-			problems = append(problems, name+": differs only in case from "+other)
-			continue
-		}
-		lower[strings.ToLower(id)] = name
-		b, err := fs.ReadFile(fsys, name)
-		if err != nil {
-			problems = append(problems, err.Error())
-			continue
-		}
-		var l lesson
-		problem := parseLesson(string(b), &l)
-		switch {
-		case problem != "":
-			problems = append(problems, name+": "+problem)
-		case l.id != id:
-			problems = append(problems, name+": the title ID "+l.id+" does not equal the file name")
-		default:
-			lessons[id] = l
+			r.readFile(sub, name, id)
 		}
 	}
-	if len(lessons) == 0 && len(problems) == 0 {
-		problems = append(problems, dir+": no lesson file")
+}
+
+// readFile reads the lesson file name, whose name without .md is id.
+func (r *lessonReader) readFile(sub, name, id string) {
+	if other, ok := r.seen[strings.ToLower(id)]; ok {
+		if strings.TrimSuffix(path.Base(other), ".md") == id {
+			r.problem(name + ": " + id + " is also in " + other)
+		} else {
+			r.problem(name + ": differs only in case from " + other)
+		}
+		return
 	}
-	return lessonFolder{lessons: lessons, problems: problems}
+	r.seen[strings.ToLower(id)] = name
+	b, err := fs.ReadFile(r.fsys, name)
+	if err != nil {
+		r.problem(err.Error())
+		return
+	}
+	l := lesson{path: name}
+	problem := parseLesson(string(b), &l)
+	switch {
+	case problem != "":
+		r.problem(name + ": " + problem)
+		return
+	case l.id != id:
+		r.problem(name + ": the title ID " + l.id + " does not equal the file name")
+		return
+	default:
+	}
+	r.out.lessons[id] = l
+	if want := lessonFolderOf(l.status); want != sub {
+		r.out.misplaced = append(r.out.misplaced, fmt.Sprintf("%s: the status %q belongs in %s, not in %s",
+			name, l.status, path.Join(r.dir, want)+"/", path.Join(r.dir, sub)+"/"))
+	}
+}
+
+// problem adds a problem to the result.
+func (r *lessonReader) problem(text string) {
+	r.out.problems = append(r.out.problems, text)
 }
 
 // baseLesson is a valid lesson file. The cases of TestParseLesson change it.
@@ -363,6 +486,12 @@ const (
 	wantSum    = "member part"
 	wantTally  = "Tally line"
 	wantHome   = "Home"
+	// wantNotMarkdown and wantNotRegular are the problems of an entry that is not
+	// a lesson file.
+	wantNotMarkdown = "not a .md file"
+	wantNotRegular  = "not a regular file"
+	// decidedName names the Decided line, and a problem with it.
+	decidedName = "Decided"
 	// statusAndHome is the part of the Status line of baseLesson that
 	// statusCases change.
 	statusAndHome = "core candidate (project) | Home: .agent-team/fragments/cd-in-sequence.md"
@@ -465,7 +594,7 @@ func TestParseLesson(t *testing.T) {
 		{name: "upper case hex", old: titleID, new: "L-20261216-A3F9C2:", want: "ID"},
 		{name: "5 hex", old: titleID, new: "L-20261216-a3f9c:", want: "ID"},
 		{name: "7 hex", old: titleID, new: "L-20261216-a3f9c21:", want: "ID"},
-		{name: "unknown status", old: statusCandidate, new: "done", want: wantStatus},
+		{name: "unknown status", old: statusCandidate, new: "finished", want: wantStatus},
 		{name: "unknown destination", old: "(project)", new: "(other)", want: wantStatus},
 		{name: "no destination", old: " (project)", new: "", want: wantStatus},
 		{name: "no Home", old: "Home: .agent-team/fragments/cd-in-sequence.md", new: "Home: ", want: wantStatus},
@@ -528,7 +657,7 @@ func TestParseLessonValues(t *testing.T) {
 			}
 			want := lesson{
 				id: "I-94", status: statusCandidate, destination: "project", runs: 14, broken: 9,
-				notes: tt.notes, hasNotes: tt.hasNotes,
+				notes: tt.notes, hasNotes: tt.hasNotes, home: ".agent-team/fragments/cd-in-sequence.md",
 			}
 			if got != want {
 				t.Errorf("parseLesson = %+v, want %+v", got, want)
@@ -570,16 +699,16 @@ func TestReadLessons(t *testing.T) {
 		{name: "a bad file", fsys: fstest.MapFS{i94File: {Data: []byte("x\n")}}, want: "l/I-94.md: line 1"},
 		{
 			name: "not a .md file", fsys: fstest.MapFS{i94File: lessonNamed("I-94"), "l/notes.txt": {}},
-			want: "not a .md file", parsed: 1,
+			want: wantNotMarkdown, parsed: 1,
 		},
 		{
 			name: "a folder", fsys: fstest.MapFS{i94File: lessonNamed("I-94"), "l/old/I-2.md": lessonNamed("I-2")},
-			want: "not a regular file", parsed: 1,
+			want: wantNotRegular, parsed: 1,
 		},
 		{name: "a link", fsys: fstest.MapFS{
 			i94File:    lessonNamed("I-94"),
 			"l/I-2.md": {Mode: fs.ModeSymlink, Data: []byte("I-94.md")},
-		}, want: "not a regular file", parsed: 1},
+		}, want: wantNotRegular, parsed: 1},
 	}
 	compared := testutil.CountCases(t, 10)
 	for _, tt := range tests {
@@ -629,14 +758,121 @@ func checkLessonFolder(t *testing.T, fsys fs.FS, want string, parsed int) {
 	}
 }
 
-// TestLessonFiles checks the format of each lesson file of this repository.
+// repoDir is the root of this repository, from this package.
+func repoDir() string {
+	return filepath.Join("..", "..")
+}
+
+// lessonsMoved is false until the steward moves the done and retired lessons
+// into their folders (round 4 of the governance task, plan section 6). Until
+// then 113 retired lessons are in the live folder, and TestLessonFiles accepts
+// exactly those (preMoveProblems). Round 4 sets it to true and deletes
+// preMoveProblems.
+const lessonsMoved = false
+
+// preMoveProblems returns the misplaced lessons of f that are not a retired
+// lesson in the live folder dir, which is the layout before the move.
+func preMoveProblems(f lessonFolder, dir string) []string {
+	var problems []string
+	for _, p := range f.misplaced {
+		name, _, _ := strings.Cut(p, ": ")
+		l := f.lessons[strings.TrimSuffix(path.Base(name), ".md")]
+		if l.status != statusRetired || path.Dir(name) != dir {
+			problems = append(problems, p)
+		}
+	}
+	return problems
+}
+
+// TestLessonFiles checks the format of each lesson file of this repository, and
+// that each lesson is in the folder of its status once the files have moved.
 func TestLessonFiles(t *testing.T) {
 	t.Parallel()
-	got := readLessons(os.DirFS(layerDir()), lessonsDir)
+	got := readLessons(os.DirFS(repoDir()), lessonsDir)
 	for _, p := range got.problems {
+		t.Error(p)
+	}
+	misplaced := got.misplaced
+	if !lessonsMoved {
+		misplaced = preMoveProblems(got, lessonsDir)
+	}
+	for _, p := range misplaced {
 		t.Error(p)
 	}
 	if len(got.lessons) < minLessons {
 		t.Errorf("read %d lessons, want at least %d", len(got.lessons), minLessons)
+	}
+}
+
+// TestPreMoveProblems checks that the exception for the lessons that have not
+// moved excuses a retired lesson in the live folder and nothing else.
+func TestPreMoveProblems(t *testing.T) {
+	t.Parallel()
+	const (
+		dir = "lessons"
+		one = "lessons/I-1.md"
+		two = "lessons/I-2.md"
+	)
+	tests := []struct {
+		name  string
+		files fstest.MapFS
+		want  int
+	}{
+		{name: "no lesson is misplaced", files: fstest.MapFS{one: lessonOf("I-1", statusTrial)}},
+		{name: "a retired lesson in the live folder", files: fstest.MapFS{
+			one: lessonOf("I-1", statusRetired), two: lessonOf("I-2", statusRetired),
+		}},
+		{name: "a done lesson in the live folder", want: 1, files: fstest.MapFS{
+			one: lessonOf("I-1", statusRetired), two: lessonOf("I-2", statusDone),
+		}},
+		{name: "a retired lesson in the done folder", want: 1, files: fstest.MapFS{
+			"lessons/done/I-1.md": lessonOf("I-1", statusRetired),
+		}},
+		{name: "a live lesson in the retired folder", want: 1, files: fstest.MapFS{
+			"lessons/retired/I-1.md": lessonOf("I-1", statusTrial), two: lessonOf("I-2", statusRetired),
+		}},
+	}
+	compared := testutil.CountCases(t, 5)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			f := readLessons(tt.files, dir)
+			if len(f.problems) > 0 {
+				t.Fatal(f.problems)
+			}
+			if got := preMoveProblems(f, dir); len(got) != tt.want {
+				t.Errorf("preMoveProblems = %q, want %d problems", got, tt.want)
+			}
+		})
+	}
+}
+
+// diskLessons reads the lesson folder of this repository, and fails t if it
+// cannot read it.
+func diskLessons(t *testing.T) lessonFolder {
+	t.Helper()
+	folder := readLessons(os.DirFS(repoDir()), lessonsDir)
+	if len(folder.problems) > 0 {
+		t.Fatal(strings.Join(folder.problems, "\n"))
+	}
+	return folder
+}
+
+// TestLessonMergesOnDisk checks the merges of the lesson files of this
+// repository.
+func TestLessonMergesOnDisk(t *testing.T) {
+	t.Parallel()
+	for _, p := range checkMerges(diskLessons(t).lessons) {
+		t.Error(p)
+	}
+}
+
+// TestLessonLinksOnDisk checks the links of the lesson files of this
+// repository.
+func TestLessonLinksOnDisk(t *testing.T) {
+	t.Parallel()
+	for _, p := range brokenLessonLinks(os.DirFS(repoDir()), lessonsDir) {
+		t.Error(p)
 	}
 }

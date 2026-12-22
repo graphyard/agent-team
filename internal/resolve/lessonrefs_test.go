@@ -30,13 +30,10 @@ var lessonRef = regexp.MustCompile(`\b(?:I-\d\w*|L-\d\w*(?:-\w+)?)\b`)
 // lessonStatuses reads the status of each lesson file of this repository.
 func lessonStatuses(t *testing.T) map[string]string {
 	t.Helper()
-	folder := readLessons(os.DirFS(layerDir()), lessonsDir)
-	if len(folder.problems) > 0 {
-		t.Fatal(strings.Join(folder.problems, "\n"))
-	}
 	out := map[string]string{}
-	for id, l := range folder.lessons {
-		out[id] = l.status
+	lessons := diskLessons(t).lessons
+	for id := range lessons {
+		out[id] = lessons[id].status
 	}
 	return out
 }
@@ -74,7 +71,7 @@ func layerRefs(layer fs.FS) (map[string][]string, error) {
 // deadRefs returns a problem for each ID of refs that has no lesson, or whose
 // lesson is not live. status maps each lesson ID to its status.
 func deadRefs(status map[string]string, refs map[string][]string) []string {
-	live := []string{statusTrial, statusAdopted, statusCandidate}
+	live := []string{statusTrial, statusAdopted, statusDone, statusCandidate}
 	var problems []string
 	for name, ids := range refs {
 		for _, id := range ids {
@@ -125,6 +122,7 @@ func TestDeadRefs(t *testing.T) {
 	}{
 		{name: "trial", id: oldID, status: statusTrial},
 		{name: "adopted", id: oldID, status: statusAdopted},
+		{name: "done", id: oldID, status: statusDone},
 		{name: "core candidate", id: newID, status: statusCandidate},
 		{name: "retired", id: oldID, status: statusRetired, want: `status is "retired"`},
 		{name: "retired new ID", id: newID, status: statusRetired, want: `status is "retired"`},
@@ -140,7 +138,7 @@ func TestDeadRefs(t *testing.T) {
 		{name: "short date", id: "L-2026121-a3f9c2", want: "L-2026121-a3f9c2, which has no lesson file"},
 		{name: "no hex", id: "L-20261216", want: "L-20261216, which has no lesson file"},
 	}
-	compared := testutil.CountCases(t, 16)
+	compared := testutil.CountCases(t, 17)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
