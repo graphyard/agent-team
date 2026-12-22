@@ -296,7 +296,9 @@ prompt: |
      `Closes:` of its own in the `task-brief.md` of each task, after the
      field `CONSTRAINTS`, with the IDs that the task closes or the word
      `none`, and repeat the IDs in the brief of each member whose work
-     closes them. Before you land, run the copy of the script that
+     closes them. For an improve step, the brief that rule 24 names has
+     the line, and the command below reads that brief, not `task-brief.md`.
+     Before you land, run the copy of the script that
      command 2 of item d of rule 13 puts in `<scratch>`, so that the
      author of the branch cannot change the check of its own closes:
      `sh '<scratch>/scripts/check-closes.sh' origin/main '<task folder>/task-brief.md'`

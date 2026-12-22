@@ -237,7 +237,7 @@ const (
 	stewardExpiryClose = "In the next step, close each listed item that has no new source and that the owner " +
 		"did not keep: `git mv` it to `closed/`, set `Status` to `obsolete`, " +
 		"and set `Closed` with the reason `expired`."
-	stewardExpirySkip = "Never list or close an item with `Recurring` `yes`."
+	stewardExpirySkip = "Never list or close an item with `Recurring` `yes` or with the target `shellwarden`."
 	stewardStreak     = "Put in the batch each `adopted` or `backported` lesson whose `streak` reaches 3, " +
 		"with the proposal `done`."
 	stewardOwnerList = "Put in the batch each item with `Priority` `P0` or `P1` and a status other than `planned`, " +
@@ -363,6 +363,8 @@ func leadMarks() []string {
 		"`sh '<scratch>/scripts/check-closes.sh' origin/main '<task folder>/task-brief.md'` " +
 			"at the root of the worktree. It must exit 0.",
 		"If `origin/main` has no such script yet, run the copy of the branch.",
+		"For an improve step, the brief that rule 24 names has the line, " +
+			"and the command below reads that brief, not `task-brief.md`.",
 		// The lines of the lead that said "backlog row".
 		"(backlog item and the date of the owner's approval)",
 		"Give the user all P2 rows at one time, as proposed backlog items.",
@@ -461,7 +463,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 161)
+	comparedMarks := testutil.CountCases(t, 162)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {

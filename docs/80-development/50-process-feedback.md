@@ -533,8 +533,9 @@ approved changes in the second commit, as for a lesson, and runs `make index`.
 **The expiry of a P3 item.** An item with `Priority` `P3` expires when six
 landed tasks since its `Seen` date, and since the landing of the task
 `2026-12-21-governance`, have brought no new source for it (owner decision GV-3,
-2026-12-21). An item with `Recurring` `yes` never expires, and the steward
-never lists it (GV-12, 2026-12-21). An improve step is not a landed task, and
+2026-12-21). An item with `Recurring` `yes`, or with the target `shellwarden`, never expires, and the
+steward never lists it (GV-12, 2026-12-21; owner answer of 2026-12-22 for `shellwarden`: those items stay
+open until the guard integration slices take them). An improve step is not a landed task, and
 neither is a task in which the steward only counted notes (owner decision,
 2026-12-21: the same rule as for a lesson). The steward counts the new sources
 of a step before it looks for expiries, as for a lesson
@@ -679,7 +680,7 @@ regular `.md` files.
 | `retired` | It did not help, was replaced, was merged or expired. The project copy is removed. |
 
 **Planned lessons.** When the item or the task of a `planned` lesson closes (the
-item is in `backlog/done/` or `backlog/closed/`, except a `merged` item, see
+item is in `backlog/done/` or `backlog/closed/`, except a `merged` or an `obsolete` item, see
 "When the item of a lesson merges or changes" below), the next improve step sets the
 new status: `trial`, `adopted`, `backported` or `retired`. An item that closes
 with no change of the process gives `retired`. The
@@ -1014,8 +1015,8 @@ approval ([section 9](#9-approvals-and-the-light-check)).
   - a new lesson file with the status `proposed`;
   - a retired lesson that is `proposed` again with `Home: none`, and a `done`
     lesson that is reopened to its status before `done` with `streak 0` (with no
-    `streak` part when it waits on a code fix), because its mistake came back ([section 8](#8-the-lesson-files)), with the move of
-    its file;
+    `streak` part when it waits on a code fix), because its mistake came back or because its item is live again ([section 8](#8-the-lesson-files)),
+    with the move of its file;
   - a new backlog item, and, for an item that has `P2` or `P3`, its sort into
     `P2` or `P3` and a change of its kind (not to `decision`) or target
     ([section 6.4](#64-the-backlog-in-the-work-of-the-team)); a change of an

@@ -99,7 +99,7 @@ prompt: |
      that has no new source and that the owner did not keep: `git mv` it
      to `closed/`, set `Status` to
      `obsolete`, and set `Closed` with the reason `expired`. Never list or
-     close an item with `Recurring` `yes`.
+     close an item with `Recurring` `yes` or with the target `shellwarden`.
   4. Count the measures of each task as section 7.1 says. For each lesson
      in `trial` with two or more runs, write a recommendation in its
      `Measure` line: backport, adopt for the project only, continue the
