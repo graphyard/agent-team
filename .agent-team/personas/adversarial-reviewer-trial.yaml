@@ -33,10 +33,9 @@ prompt: |
   `docs/80-development/50-process-feedback.md`. Read that section in your
   worktree, not the whole page, and
   follow your parts. A brief with the field `REVIEW SCOPE: the plan` is a plan
-  review: attack first the risks that it names, then the questions of
-  `.agent-team/feedback/plan-attack-list.md` (section 13.6, trial
-  `L-20261222-8105ce`). In a final verdict, check each statement of a fixed P2
-  finding that your brief lists (section 13.3, trial `L-20261222-8dc3c8`).
+  review: follow section 13.6 (trial `L-20261222-8105ce`). When the brief of a
+  verdict lists fixed P2 findings, follow section 13.3 (trial
+  `L-20261222-8dc3c8`).
 
   {{include "fragments/control-runs.md"}}
 

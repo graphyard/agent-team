@@ -36,6 +36,12 @@ func ruleSection(name, want string) pageText {
 	return pageText{name, processFeedbackPage, "\n## 13. The rules of a task", "\n## 14. ", want}
 }
 
+// ruleIntro returns the sentence of the first part of the section, before 13.1,
+// which the prompts of the developer and the process steward point to.
+func ruleIntro(name, want string) pageText {
+	return pageText{name, processFeedbackPage, "\n## 13. The rules of a task", "\n### 13.1 ", want}
+}
+
 // approvalsText returns a pageText in section 9, the one home of which change
 // of a backlog item needs the owner.
 func approvalsText(name, want string) pageText {
@@ -74,15 +80,17 @@ func checkPageTexts(t *testing.T, texts []pageText, want int32) {
 func TestRulesOfATask(t *testing.T) {
 	t.Parallel()
 
-	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules()), 81)
+	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules()), 83)
 }
 
 // oneToThreeRules returns the sentences of the rule of GV-18 and of parts 1 to
 // 3 of the section.
 func oneToThreeRules() []pageText {
 	return []pageText{
-		ruleSection("pointers", "A prompt points to a part of this section and does not restate it "+
+		ruleIntro("pointers", "A prompt points to a part of this section and does not restate it "+
 			"(lesson `L-20261222-42cd50`)."),
+		ruleIntro("later rules", "The same holds for a rule that a later change writes: it has one home, "+
+			"and a prompt points to it."),
 
 		ruleSection("13.1 who", "**Who and when:** the lead, at the start of a task and when the task would grow."),
 		ruleSection("13.1 lesson", "**Lesson:** `L-20261222-1dfef5`."),
@@ -100,7 +108,7 @@ func oneToThreeRules() []pageText {
 		ruleSection("13.2 files", "- each changed file and its dependents are listed."),
 		ruleSection("13.2 result", "The writer gives the result as the section `## Self-check` of the plan, "+
 			"with the evidence of each item."),
-		ruleSection("13.2 reviewer", "The reviewer gets the self-check with the plan."),
+		ruleSection("13.2 reviewer", "The reviewer gets the self-check with the plan and reads it."),
 
 		ruleSection("13.3 who", "**Who and when:** the lead, the developer and the reviewers, "+
 			"in each review round and verdict."),
@@ -119,6 +127,8 @@ func oneToThreeRules() []pageText {
 		ruleSection("13.3 defer", "The lead may defer a P2 finding with a backlog item, as a lead ruling, "+
 			"and lists it for the owner at the verdict."),
 		ruleSection("13.3 go", "The go of the owner to land approves the list."),
+		ruleSection("13.3 all rows", "That list has all P2 rows of `findings.md` at one time, "+
+			"the deferred ones as proposed backlog items."),
 		ruleSection("13.3 verdict P2", "This is also the way for a P2 finding of a `merge` verdict of the "+
 			"whole task branch, because its fix would need a new verdict."),
 		ruleSection("13.3 late item", "A backlog item that comes up after the `merge` verdict of the whole "+
@@ -149,7 +159,7 @@ func fourToSixRules() []pageText {
 		ruleSection("13.5 who", "**Who and when:** the lead, from before the design to the verdict."),
 		ruleSection("13.5 lesson", "**Lesson:** `L-20261222-70fa32`."),
 		ruleSection("13.5 batch", "Owner decisions come in one batch before the design, "+
-			"from the open questions of the design."),
+			"from the open questions of the design and from the edge cases that the lead lists then."),
 		ruleSection("13.5 rulings", "After that, the lead decides the edge cases, logs each as a lead ruling "+
 			"in `log.md`, and lists them all for the owner at the verdict."),
 		ruleSection("13.5 during", "During a task, the lead asks the owner only for a safety change "+
@@ -260,7 +270,9 @@ func TestRuleHomeTexts(t *testing.T) {
 			"brief of the steward, `brief-process-steward.md`"),
 		closesText("corrected line", "The lead then writes a round brief with the corrected line, "+
 			"and the check reads that brief."),
-	}, 9)
+		closesText("command", "`sh '<scratch>/scripts/check-closes.sh' origin/main '<task folder>/<brief>'` "+
+			"at the root of the worktree, where `<brief>` is the file of this paragraph."),
+	}, 10)
 }
 
 // TestRulePointers checks that each other place that states one of the rules of
@@ -279,6 +291,8 @@ func TestRulePointers(t *testing.T) {
 		page("owner list", "**Each improve step.**", "**The expiry of a P3 item.**",
 			"each change that needs the approval of the owner "+
 				"([section 9](#9-approvals-and-the-light-check))."),
+		page("owner list decision", "**Each improve step.**", "**The expiry of a P3 item.**",
+			"- each item whose status or kind is `decision`;"),
 		page("expiry record", "**The expiry of a P3 item.**", "\n## 7. ",
 			"This is a record ([section 9](#9-approvals-and-the-light-check))."),
 		page("batch", "\n### 8.3 ", "\n## 9. ",
@@ -316,17 +330,19 @@ func TestRulePointers(t *testing.T) {
 				"[section 13.3 of the process page]" +
 				"(../../docs/80-development/50-process-feedback.md#133-p2-findings) says.",
 		},
-	}, 14)
+	}, 15)
 }
 
-// TestRuleOneHome checks that the words of the two older rules are one time in
-// the process page, the backlog design and the prompts of the lead and the
-// process steward. TestRuleHomeTexts checks that this place is their home.
+// TestRuleOneHome counts words of rules in the process page, the backlog design
+// and the five project prompts. Words that a home says are there one time, and
+// TestRuleHomeTexts, TestRulesOfATask and TestRulePointers check that the home
+// has them. Words that a prompt once said in place of a pointer are nowhere.
 func TestRuleOneHome(t *testing.T) {
 	t.Parallel()
 
 	paths := []string{
 		processFeedbackPage, backlogDesign, ".agent-team/" + leadTrialFile, ".agent-team/" + stewardFile,
+		".agent-team/" + developerFile, ".agent-team/" + reviewerFile, ".agent-team/" + adversarialTrial,
 	}
 
 	texts := make([]string, 0, len(paths))
@@ -342,16 +358,45 @@ func TestRuleOneHome(t *testing.T) {
 
 	all := strings.Join(texts, "\n")
 
-	compared := testutil.CountCases(t, 3)
-
-	for _, phrase := range []string{
+	// atHome are words that only the home of their rule has.
+	atHome := []string{
 		"set to `P0`, `P1` or `decision`", "as `merged` or `obsolete`", "no decision round",
-	} {
-		if got := strings.Count(all, phrase); got != 1 {
-			t.Errorf("%q is %d times in the files, want 1", phrase, got)
-		}
+		"all P2 rows", "no question of the attack list,", "each item whose status or kind is `decision`",
+	}
+	// restated are words with which a prompt gave the answer of a rule.
+	restated := []string{
+		// The developer.
+		"do not take it in", "add it to the plan", "fix the P2 and lower findings",
+		"points to the one home of a rule",
+		// The reviewers.
+		"read its self-check", "A P2 finding forces no further round", "probe first the risks",
+		"attack first the risks that it names", "check each statement of a fixed P2 finding",
+		// The lead.
+		"waived (by the owner", "lists the fixed P2 findings", "for the P0 and P1 fixes",
+		"and the plan review do not count", "give the user the list of your lead rulings",
+		"which is before the design", "at that time, in one batch", "Defer them as section 13.3",
+		"a P2 finding is neither", "gets no item of its own", "repeat the IDs in the brief of each member",
+		"item that a task causes goes on the task branch", "give the reviewer the self-check",
+		"in the first review briefs", "start the plan review", "Name the task in each dialog",
+		"with the IDs that the task closes or the word", "run the copy of the script that",
+		"has no such script yet, run the copy",
+		// The process steward.
+		"give each row of its table", "propose each change in your batch", "with the rule in one home",
+	}
 
-		compared()
+	compared := testutil.CountCases(t, 37)
+
+	for _, group := range []struct {
+		want    int
+		phrases []string
+	}{{0, restated}, {1, atHome}} {
+		for _, phrase := range group.phrases {
+			if got := strings.Count(all, phrase); got != group.want {
+				t.Errorf("%q is %d times in the files, want %d", phrase, got, group.want)
+			}
+
+			compared()
+		}
 	}
 }
 

@@ -1144,8 +1144,9 @@ design](../40-orchestrator.md#54-the-run-end-and-the-improve-phase)).
 The owner decided these rules on 2026-12-21 and 2026-12-22 (GV-15, GV-16,
 GV-17, GV-18). Each rule is a trial [lesson](#8-the-lesson-files). This section
 is their one home. A prompt points to a part of this section and does not restate
-it (lesson `L-20261222-42cd50`). The group G4 of the backport moves the rules to
-protocols later.
+it (lesson `L-20261222-42cd50`). The same holds for a rule that a later change
+writes: it has one home, and a prompt points to it. The group G4 of the
+backport moves the rules to protocols later.
 [ADR 0046](../90-decisions/0046-rules-of-a-task.md) records the choice.
 
 ### 13.1 One deliverable
@@ -1171,7 +1172,8 @@ checklist and not a script (GV-16):
 - each changed file and its dependents are listed.
 
 The writer gives the result as the section `## Self-check` of the plan, with the
-evidence of each item. The reviewer gets the self-check with the plan.
+evidence of each item. The reviewer gets the self-check with the plan and reads
+it.
 
 ### 13.3 P2 findings
 
@@ -1191,12 +1193,14 @@ fixed P2 finding as a statement to check: the place, what must be true now and
 its test, with no finding ID, no reviewer and no conclusion.
 
 The lead may defer a P2 finding with a backlog item, as a lead ruling, and lists
-it for the owner at the verdict. The go of the owner to land approves the list.
-This is also the way for a P2 finding of a `merge` verdict of the whole task
-branch, because its fix would need a new verdict. Only the owner waives a
-finding, and nobody but the owner defers a P0 or P1 finding. The lead does not
-ask the user to fix or defer a P2 finding during a task. Rule 15 of the lead
-says which fix goes to a task of its own (lesson `I-18`).
+it for the owner at the verdict. That list has all P2 rows of `findings.md` at
+one time, the deferred ones as proposed backlog items. The go of the owner to
+land approves the list. This is also the way for a P2 finding of a `merge`
+verdict of the whole task branch, because its fix would need a new verdict.
+Only the owner waives a finding, and nobody but the owner defers a P0 or P1
+finding. The lead does not ask the user to fix or defer a P2 finding during a
+task. Rule 15 of the lead says which fix goes to a task of its own (lesson
+`I-18`).
 
 A backlog item that comes up after the `merge` verdict of the whole task branch,
 such as the item of a P2 finding of that verdict, does not go on the task
@@ -1221,7 +1225,8 @@ The first review probes these risks first, before the rest.
 **Lesson:** `L-20261222-70fa32`.
 
 Owner decisions come in one batch before the design, from the open questions of
-the design. After that, the lead decides the edge cases, logs each as a lead
+the design and from the edge cases that the lead lists then. After that, the
+lead decides the edge cases, logs each as a lead
 ruling in `log.md`, and lists them all for the owner at the verdict. During a
 task, the lead asks the owner only for a safety change or a scope change. An
 owner question of a report (`needs-decision`), of a review or of a verdict is an
