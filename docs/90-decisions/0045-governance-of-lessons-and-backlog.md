@@ -59,7 +59,10 @@ lessons (section 8).
   owner the P0 and P1 items with no schedule, all decision items and each close.
   A P3 item expires after six landed tasks with no new source, is listed one step
   before it closes, and then closes as `obsolete` with the reason `expired`. The
-  clock starts at the landing of this task (GV-3).
+  clock starts at the landing of this task (GV-3). An item with `Recurring` `yes`
+  or with the target `shellwarden` never expires (GV-12, and the owner answer of
+  2026-12-22 for the guard items, which stay open until the guard integration
+  slices take them).
 - **The counting rule N4.** Once a lesson is planned on a code fix, members write
   no more notes for it, and the steward records "waits on `<item ID>`" instead of
   adding breaks; after the fix lands, the guard's refusals are the measure. It
