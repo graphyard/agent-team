@@ -17,3 +17,14 @@ checks and mutants.
   text, first write the golden files again, so that a text test must catch it.
 - A claim that a mutant is equivalent names each job of the code that the
   mutant removes, and gives one probe for each job.
+
+Tried on (trial `L-20261219-29bbac`): before a design rule, a ruling or an
+owner option that has cases goes out, its writer runs it on real input and
+adds one line, `Tried on: <input, command, result>`. The line says which
+files or cases the writer used, the exact command or reader that it ran on
+them, and what came out.
+
+Trial `L-20261221-f6fb41`: write the load (`/proc/loadavg`) next to each
+timing that you report. Trial `L-20261221-edd576`: run the tests of
+`internal/tools` with `-count=1`, so that the Go test cache cannot give an old
+result.

@@ -124,6 +124,23 @@ const personalSettings = "Before the steps of a probe that changes the personal 
 	"write a warning: each running session that reads these settings sees the change. " +
 	"Name these sessions, and ask the user to close them first. Say how the settings come back."
 
+// The rules that each member of the team has. The fragment control-runs.md has
+// the first two. The third is in probes-no-cleanup.md, for the reviewers, and in
+// developer-done.yaml, for the developers.
+const (
+	triedOn = "Tried on (trial `L-20261219-29bbac`): before a design rule, a ruling or an owner option " +
+		"that has cases goes out, its writer runs it on real input and adds one line, " +
+		"`Tried on: <input, command, result>`. The line says which files or cases the writer used, " +
+		"the exact command or reader that it ran on them, and what came out."
+	loadAndCount = "Trial `L-20261221-f6fb41`: write the load (`/proc/loadavg`) next to each timing that you report. " +
+		"Trial `L-20261221-edd576`: run the tests of `internal/tools` with `-count=1`, " +
+		"so that the Go test cache cannot give an old result."
+	probeRules = "Trial `L-20261221-c9bf40`: a probe never writes the session environment to a file. " +
+		"Use `env -i`, or name the variables. " +
+		"Trial `L-20261221-200dfb`: run a generated script only from a scratch folder, " +
+		"never with a task worktree as the current folder."
+)
+
 // projectMarks returns, for each member, the words that its prompt has one
 // time each.
 func projectMarks() map[string][]string {
@@ -132,7 +149,7 @@ func projectMarks() map[string][]string {
 		"`sh scripts/same-kind.sh '<pattern>'`",
 		"- Check 7, checks and simplify. The linter is `make lint` and the full checks are `make check`.",
 		"`sh scripts/check-messages.sh <remote>/<default branch>`",
-		personalSettings,
+		personalSettings, triedOn, loadAndCount, probeRules,
 	}
 
 	return map[string][]string{
@@ -141,9 +158,9 @@ func projectMarks() map[string][]string {
 		reviewer: {
 			"Write each new round of your output file as a new level-2 section",
 			"Review rounds: give each finding the ID",
-			personalSettings,
+			personalSettings, triedOn, loadAndCount, probeRules,
 		},
-		adversarial: {personalSettings},
+		adversarial: {personalSettings, triedOn, loadAndCount, probeRules},
 		lead:        leadMarks(),
 		steward:     stewardMarks(),
 	}
@@ -154,7 +171,16 @@ func leadMarks() []string {
 	return []string{
 		"23. Dependents of a brief", "`agent-team explain --member <member>`",
 		"passes the \"General core\" check",
-		personalSettings,
+		personalSettings, triedOn, loadAndCount,
+		// Rules 25 and 26.
+		"25. Cost and timing of a brief (trial `L-20261221-5b1b61`). A brief that adds a generated test, " +
+			"a mutant run or a probe over many cases has a `DONE WHEN` item for its run time and its CPU time " +
+			"at a load below 20, with one process for all cases.",
+		"26. Lint of a steward tip (trial `I-55`). When the process steward reports a commit that changes " +
+			"a Markdown file outside `.agent-team/feedback/lessons/`, run `make mdlint` on that tip " +
+			"before you write the next brief. Run it only after item a of rule 13 is true for that commit, " +
+			"because a config file in `.agent-team/` can run as code in `make mdlint` " +
+			"(section 6.3 of `docs/80-development/50-process-feedback.md`).",
 		// Items b and f of rule 13.
 		"b. Each change matches an item that the user approved, or is a record of the steward " +
 			"that section 9 of `docs/80-development/50-process-feedback.md` lists, " +
@@ -250,7 +276,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 61)
+	comparedMarks := testutil.CountCases(t, 77)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {
@@ -389,8 +415,8 @@ func TestProjectRulesHaveMarks(t *testing.T) {
 		"personas/adversarial-reviewer-trial.yaml": {adversarial},
 	}
 	marks := projectMarks()
-	// The lead has 24 rules, the process steward 8 steps and the developer 4 checks.
-	compared := testutil.CountCases(t, 36)
+	// The lead has 26 rules, the process steward 8 steps and the developer 4 checks.
+	compared := testutil.CountCases(t, 38)
 
 	for name, text := range layerFiles(t) {
 		if !strings.HasPrefix(name, "personas/") {
