@@ -309,9 +309,10 @@ not set the variable, runs another package, or selects other tests than the two.
 A writer runs it at the root
 of its worktree, as each `make` target, after each
 change of a lesson file or an item file, and after each rebase that touched
-either (the lead, which runs no check in a task worktree that another member wrote in,
-runs it in a fresh copy of the tip with the new item file, and commits the item file and the two files as one commit); a conflict in an index is solved the same way and never by hand, because
-two branches that add a file both change the index. `make test` and so
+either; a conflict in an index is solved the same way and never by hand, because
+two branches that add a file both change the index. How the lead does it, in a
+fresh copy of the tip, is in [section 6.4 of the process
+page](50-process-feedback.md#64-the-backlog-in-the-work-of-the-team). `make test` and so
 `make check` fail when a committed index differs from the files, and the failure
 names `make index`.
 
@@ -402,8 +403,7 @@ It takes a base and the path of one file that names the closes: the task brief,
 or for an improve step the brief of the steward that carries the line (the round
 brief of the decisions, or the first brief when the step has no decision round;
 [section 6.4](50-process-feedback.md#64-the-backlog-in-the-work-of-the-team)
-gives the line and who runs the script). The lead runs the copy of the script in `origin/main`, so that a
-branch cannot change the check of its own closes, and the copy of the branch when `origin/main` has none. It compares two sets of IDs:
+gives the line, and which copy of the script the lead runs). It compares two sets of IDs:
 
 - the IDs of the one line of its own that starts with `Closes:` in that file;
 - the item files that are in `done/` or `closed/` at the tip of the branch and
