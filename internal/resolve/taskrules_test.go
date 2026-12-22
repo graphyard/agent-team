@@ -54,6 +54,12 @@ func closesText(name, want string) pageText {
 	return pageText{name, processFeedbackPage, "**What a task closes.**", "**Each improve step.**", want}
 }
 
+// smallFindingText returns a pageText in the paragraph "Small review
+// findings", the one home of where a small finding that the lead defers goes.
+func smallFindingText(name, want string) pageText {
+	return pageText{name, processFeedbackPage, "**Small review findings.**", "**What a task closes.**", want}
+}
+
 // checkPageTexts checks that each text is in its part of its page exactly one
 // time, and that it compared want texts.
 func checkPageTexts(t *testing.T, texts []pageText, want int32) {
@@ -251,10 +257,11 @@ func twoTaskRules() []pageText {
 	}
 }
 
-// TestRuleHomeTexts checks the sentences of the one home of each of the two
-// older rules that had two: which change of a backlog item needs the approval of
-// the owner (section 9 of the process page), and which file the closes check
-// reads (section 6.4, "What a task closes").
+// TestRuleHomeTexts checks the sentences of the home of each older rule that a
+// prompt points to in place of its own copy: which change of a backlog item needs
+// the approval of the owner (section 9 of the process page), and, in section 6.4,
+// what a task closes, with the file that the closes check reads, and where a
+// small review finding goes.
 func TestRuleHomeTexts(t *testing.T) {
 	t.Parallel()
 
@@ -279,7 +286,31 @@ func TestRuleHomeTexts(t *testing.T) {
 			"and the check reads that brief."),
 		closesText("command", "`sh '<scratch>/scripts/check-closes.sh' origin/main '<task folder>/<brief>'` "+
 			"at the root of the worktree, where `<brief>` is the file of this paragraph."),
-	}, 10)
+		closesText("line", "The `task-brief.md` of a task has a line of its own, after the field `CONSTRAINTS`, "+
+			"that starts with `Closes:` and holds the IDs `B-<number>` with a comma and a space between them "+
+			"(`Closes: B-014, B-021`), or the word `none`."),
+		closesText("member brief", "Each brief that the lead writes for a member repeats the IDs that the "+
+			"member's work closes."),
+		closesText("known at start", "the closes of such a step are known at its start, from the list that "+
+			"the owner saw one step before (the expiry below)."),
+		closesText("new source", "When a listed item gets a new source after that first brief was written, "+
+			"the line `Closes:` of that brief names an item that the branch does not close, and the script "+
+			"exits 1."),
+		closesText("copy", "In the landing check the lead runs the copy of the script in `origin/main`, as the "+
+			"light check does (item 4 of [section 9](#9-approvals-and-the-light-check)), so that the author of "+
+			"a branch cannot change the check of its own closes:"),
+		closesText("no script", "When `origin/main` has no such script yet, it runs the copy of the branch."),
+		closesText("light check", "The light check runs the script too "+
+			"([section 9](#9-approvals-and-the-light-check), item 7)."),
+		closesText("exit", "The script must exit 0: the items that the branch closes are exactly the IDs of the "+
+			"line ([backlog design](60-backlog-and-indexes.md#7-the-checks) gives the contract)."),
+		closesText("in part", "An item that the work closes only in part stays live, with its `What` and "+
+			"`Done when` narrowed."),
+		smallFindingText("no item", "It does not get an item of its own."),
+		smallFindingText("batch item", "The lead adds it, as one list item with its source, to the batch item "+
+			"of its area:"),
+		smallFindingText("own item", "A deferred P2 finding that is not small gets its own item."),
+	}, 22)
 }
 
 // TestRulePointers checks that each other place that states one of the rules of
@@ -298,6 +329,11 @@ func TestRulePointers(t *testing.T) {
 		page("owner list", "**Each improve step.**", "**The expiry of a P3 item.**",
 			"each change that needs the approval of the owner "+
 				"([section 9](#9-approvals-and-the-light-check))."),
+		page("new source step", "**Each improve step.**", "**The expiry of a P3 item.**",
+			"It also writes each new source of an item: a change of its `Source` and `Seen`."),
+		page("owner list schedule", "**Each improve step.**", "**The expiry of a P3 item.**",
+			"- each item with `Priority` `P0` or `P1` and a status other than `planned` (no schedule), "+
+				"with its age and what it waits for;"),
 		page("owner list decision", "**Each improve step.**", "**The expiry of a P3 item.**",
 			"- each item whose status or kind is `decision`;"),
 		page("expiry record", "**The expiry of a P3 item.**", "\n## 7. ",
@@ -312,9 +348,9 @@ func TestRulePointers(t *testing.T) {
 			"Each change of a persona, fragment, team, attack list, backlog item, `Status` or `Home` is a record"),
 		approvalsText("no list change",
 			"The steward changes no persona, fragment or team in `.agent-team/`, no question of the attack list,"),
-		page("small findings", "**Small review findings.**", "**What a task closes.**",
-			"A P2 finding that the lead defers ([section 13.3](#133-p2-findings)) and whose fix is a few lines "+
-				"in one file, with no decision of the owner, is a small finding."),
+		smallFindingText("small findings", "A P2 finding that the lead defers "+
+			"([section 13.3](#133-p2-findings)) and whose fix is a few lines in one file, "+
+			"with no decision of the owner, is a small finding."),
 		page("team", "\n## 4. ", "\n### 4.1 ",
 			"[Section 13.7](#137-two-tasks-at-one-time) gives the rule for two tasks."),
 		page("reviewers of two tasks", "\n## 4. ", "\n### 4.1 ",
@@ -332,7 +368,8 @@ func TestRulePointers(t *testing.T) {
 		},
 		{
 			"quality rules", qualityRulesFile, "\n## 5. Fixes", "\n## 6. ",
-			"The final verdict verifies the P2 fixes, and no scoped re-review runs only for P2 findings " +
+			"After the fixes of the P0 and P1 findings, a scoped re-review examines each of them. " +
+				"The final verdict verifies the P2 fixes, and no scoped re-review runs only for P2 findings " +
 				"([The rules of a task](../../docs/80-development/50-process-feedback.md#133-p2-findings)).",
 		},
 		{
@@ -347,7 +384,7 @@ func TestRulePointers(t *testing.T) {
 				"[section 13.3 of the process page]" +
 				"(../../docs/80-development/50-process-feedback.md#133-p2-findings) says.",
 		},
-	}, 17)
+	}, 19)
 }
 
 // TestRuleOneHome counts words of rules in the process page, the backlog design
