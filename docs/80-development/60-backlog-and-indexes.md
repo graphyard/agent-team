@@ -237,7 +237,7 @@ any worktree shows them:
 ```sh
 git for-each-ref --format='%(refname)' refs/heads/task refs/remotes/origin/main |
   while read -r ref; do
-    git ls-tree -r --name-only "$ref" -- docs/80-development/backlog
+    git ls-tree -r --name-only --full-tree "$ref" -- docs/80-development/backlog
   done | grep -oE 'B-[0-9]+' | sort -t- -k2 -n -u | tail -1
 ```
 
@@ -299,7 +299,10 @@ them. The labels are the only fields that a person edits in the GitHub page.
 A test builds each index from the files and compares it with the committed file
 (the golden-file helper `testutil.AssertGolden`, with the environment variable
 `AGENT_TEAM_UPDATE_GOLDEN`). The make target `make index` runs the two tests with
-the variable set, so it writes the two files again. A writer runs it at the root
+the variable set, so it writes the two files again. A test (`TestMakeIndexTarget`)
+reads the command of the target with `make -n` and fails when the command does
+not set the variable, runs another package, or selects other tests than the two.
+A writer runs it at the root
 of its worktree, as each `make` target, after each
 change of a lesson file or an item file, and after each rebase that touched
 either; a conflict in an index is solved the same way and never by hand, because
@@ -367,7 +370,7 @@ Each check below refuses with the path and the reason:
 | Duplicates | one ID in two files, also in two folders |
 | Folder | a status that its folder does not hold (section 2) |
 | Fields | a title that is empty or longer than 100 characters, a missing, unknown, repeated or misordered field, an empty value, a value with a space at an end, a tab or a carriage return, a value that is not in its list, a date that is not a date, and a `Closed` line that does not match the folder |
-| Sections | a missing, repeated or misordered section, an empty section, and a `Done when` with no list item |
+| Sections | a missing, repeated or misordered section, an empty section, and a `Done when` with no list item or with an empty one |
 | Links | in an item file, each `](` that is not followed by `https://` (section 3.2), and in a lesson file, a relative link that does not resolve |
 | Merges | an item `merged into B-<number>` whose target names no item file, is the item itself, or makes a cycle. A target in `closed/` is valid, because a chain of merges can end there. The merges of lessons are in the lesson checks below |
 | Dangling IDs | an ID that names no file, in the places of section 4 |
@@ -403,7 +406,8 @@ gives the line and who runs the script). It compares two sets of IDs:
   it is not in the set.
 
 It exits 1 when the sets differ, when the file has no such line, and when it has
-two. It prints each ID of the difference and its side. It also exits 1 for a word
-on the line that is no item ID (the one word `none` means no item), for a base
-that is not a commit and for a file that is not there. A carriage return at the
-end of the line does not change the IDs.
+two. It prints each ID of the difference and its side. It also exits 1 for a line
+with no word, for a word on the line that is no item ID (the one word `none`
+means no item), for a base that is not a commit and for a file that is not there.
+A carriage return at the end of the line does not change the IDs, and the result
+is the same in each folder of the repository.
