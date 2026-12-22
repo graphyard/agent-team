@@ -342,6 +342,23 @@ func TestNoDenyRuleNamesAWorktreeFile(t *testing.T) {
 	}
 }
 
+// TestProjectStewardAllowRules checks the allow rules that the project persona
+// process-steward adds: the commands that its steps run. The steward runs
+// make index to write the lesson index and the backlog index again.
+func TestProjectStewardAllowRules(t *testing.T) {
+	t.Parallel()
+
+	files := layerFiles(t)
+	got := written(t, parsePersona(t, []byte(files["personas/process-steward.yaml"])).Tools[keyAllow])
+	want := []string{
+		"Bash(git add:*)", "Bash(git commit:*)", "Bash(make test)", "Bash(make index)",
+		"Bash(go run ./cmd/agent-team validate:*)", "Bash(go run ./cmd/agent-team explain:*)",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("process-steward allow = %v, want %v", got, want)
+	}
+}
+
 // TestProjectLayerDenyRules checks the deny rules that this repository adds
 // in its project layer (ADR 0035): the findings.md read deny of the
 // adversarial reviewer, which is a trial file of this project and so never in
