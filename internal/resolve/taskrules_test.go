@@ -80,7 +80,7 @@ func checkPageTexts(t *testing.T, texts []pageText, want int32) {
 func TestRulesOfATask(t *testing.T) {
 	t.Parallel()
 
-	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules()), 85)
+	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules()), 86)
 }
 
 // oneToThreeRules returns the sentences of the rule of GV-18 and of parts 1 to
@@ -198,8 +198,10 @@ func fourToSixRules() []pageText {
 		ruleSection("13.6 reads", "It reads the plan with its self-check, the design pages, the design records, "+
 			"the owner decisions and the named risks, and, as for a verdict, no review, `findings.md` "+
 			"or `log.md`."),
-		ruleSection("13.6 template", "Its brief is from the template `verdict-brief` with the field "+
-			"`REVIEW SCOPE: the plan`, and its output file is `verdict-<n>-<member>.md`."),
+		ruleSection("13.6 template", "Its brief is from the template `verdict-brief`, and its output file "+
+			"is `verdict-<n>-<member>.md`."),
+		ruleSection("13.6 scope field", "The brief and the output file both have the field "+
+			"`REVIEW SCOPE: the plan`."),
 		ruleSection("13.6 job", "Its job is to break the design, not to proofread it: first the risks of "+
 			"section 13.4, then the questions of `.agent-team/feedback/plan-attack-list.md`, "+
 			"which it reads in its worktree."),

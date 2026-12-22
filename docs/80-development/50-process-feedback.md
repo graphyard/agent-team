@@ -1265,8 +1265,8 @@ the adversarial reviewer fresh for it, as for a verdict (trials `I-92` and
 `I-76`). It reads the plan with its self-check, the design pages, the design
 records, the owner decisions and the named risks, and, as for a verdict, no
 review, `findings.md` or `log.md`. Its brief is from the template
-`verdict-brief` with the field `REVIEW SCOPE: the plan`, and its output file is
-`verdict-<n>-<member>.md`.
+`verdict-brief`, and its output file is `verdict-<n>-<member>.md`. The brief and
+the output file both have the field `REVIEW SCOPE: the plan`.
 
 Its job is to break the design, not to proofread it: first the risks of section
 13.4, then the questions of `.agent-team/feedback/plan-attack-list.md`, which it
