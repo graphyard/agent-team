@@ -1214,7 +1214,12 @@ The first review probes these risks first, before the rest.
 Owner decisions come in one batch before the design, from the open questions of
 the design. After that, the lead decides the edge cases, logs each as a lead
 ruling in `log.md`, and lists them all for the owner at the verdict. During a
-task, the lead asks the owner only for a safety change or a scope change.
+task, the lead asks the owner only for a safety change or a scope change. An
+owner question of a review or of a verdict is an edge case of this rule: the
+lead decides it as a lead ruling, and asks the owner at once only for a safety
+change or a scope change. The answer of the owner to the list, in which the
+owner can change a ruling before the landing, answers each such question, as the
+core protocol `review-round` asks.
 
 This rule is about the open points of the design and the edge cases, so the
 stops that another decided rule names stay, for example a round or verdict limit,

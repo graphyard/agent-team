@@ -73,7 +73,7 @@ func checkPageTexts(t *testing.T, texts []pageText, want int32) {
 func TestRulesOfATask(t *testing.T) {
 	t.Parallel()
 
-	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules()), 65)
+	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules()), 67)
 }
 
 // oneToThreeRules returns the sentences of the rule of GV-18 and of parts 1 to
@@ -142,6 +142,11 @@ func fourToSixRules() []pageText {
 			"in `log.md`, and lists them all for the owner at the verdict."),
 		ruleSection("13.5 during", "During a task, the lead asks the owner only for a safety change "+
 			"or a scope change."),
+		ruleSection("13.5 review question", "An owner question of a review or of a verdict is an edge case of "+
+			"this rule: the lead decides it as a lead ruling, and asks the owner at once only for a safety change "+
+			"or a scope change."),
+		ruleSection("13.5 core answer", "The answer of the owner to the list, in which the owner can change a "+
+			"ruling before the landing, answers each such question, as the core protocol `review-round` asks."),
 		ruleSection("13.5 stops", "This rule is about the open points of the design and the edge cases, "+
 			"so the stops that another decided rule names stay, for example a round or verdict limit, "+
 			"a new P1 of the same kind, a refused push or check, a git command that a rule tells the lead "+
