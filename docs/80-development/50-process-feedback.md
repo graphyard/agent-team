@@ -817,11 +817,12 @@ later, its tally already has these numbers, and they are not added again.
 **Expiry.** A `proposed` lesson expires when six landed tasks in a row after
 its newest note bring no note of its mistake (owner decision, 2026-12-20). It
 becomes `retired`, with `Home: expired`. A single note leaves the list of the
-report by the same rule. An improve step does not count as a landed task. The
-steward counts the notes of a step before it looks for expiries, so a note in
-the sixth task starts the count again. A lesson does not expire while an owner
-decision in its `Decided` line holds it. A decision holds a lesson only when it
-says so and names when the hold ends.
+report by the same rule. An improve step does not count as a landed task, and
+neither does a task in which the steward only counted notes (owner decision,
+2026-12-20). The steward counts the notes of a step before it looks for
+expiries, so a note in the sixth task starts the count again. A lesson does not
+expire while an owner decision in its `Decided` line holds it. A decision holds
+a lesson only when it says so and names when the hold ends.
 
 When a mistake comes back after its lesson retired, and the lesson was not
 merged, the steward sets the lesson to `proposed` again, with its old tally and
