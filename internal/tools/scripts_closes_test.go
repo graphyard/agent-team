@@ -26,6 +26,9 @@ type closesCase struct {
 	wantCode int
 	wantOut  string
 	wantErr  string
+	// subdir is a folder of the repository that the script runs in, or "" for
+	// the top.
+	subdir string
 }
 
 // briefWith returns a brief with the lines between its first lines and the
@@ -83,6 +86,19 @@ func closesCases() []closesCase {
 			wantCode: 1, wantErr: "none",
 		},
 		{name: "an ID with a leading zero", brief: closes("B-0007"), wantCode: 1, wantErr: "B-0007 is not an item ID"},
+		{
+			name: "run from a subfolder", brief: closes("B-020"), subdir: "docs/80-development",
+			steps: []string{"add done/B-020.md"},
+		},
+		{
+			name: "run from a subfolder, an item not named", brief: closes("none"), subdir: "docs/80-development",
+			steps: []string{"add done/B-021.md"}, wantCode: 1, wantOut: "B-021",
+		},
+		{name: "a Closes line with no word", brief: briefWith("Closes:"), wantCode: 1, wantErr: "names no item"},
+		{
+			name: "a Closes line with only commas", brief: briefWith("Closes: , ,"),
+			wantCode: 1, wantErr: "names no item",
+		},
 		{name: "a star is no pattern for file names", brief: closes("*"), wantCode: 1, wantErr: "* is not an item ID"},
 		{
 			name: "an ID with a letter", brief: closes("B-12x"), wantCode: 1, wantErr: "B-12x",
@@ -160,7 +176,7 @@ func mkdir(t *testing.T, dir string) {
 func TestCheckClosesScript(t *testing.T) {
 	t.Parallel()
 
-	const wantCases = 17
+	const wantCases = 21
 
 	compared := countCases(t, wantCases)
 
@@ -170,7 +186,8 @@ func TestCheckClosesScript(t *testing.T) {
 			defer compared()
 
 			repo := buildClosesRepo(t, &c)
-			r := runScript(t, repo.dir, closesScript, repo.base, repo.brief)
+			dir := filepath.Join(repo.dir, c.subdir)
+			r := runScript(t, dir, closesScript, repo.base, repo.brief)
 
 			if r.code != c.wantCode {
 				t.Fatalf("exit %d, want %d; stdout %q, stderr %q", r.code, c.wantCode, r.stdout, r.stderr)
