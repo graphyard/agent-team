@@ -16,7 +16,7 @@ prompt: |
   - Check 6, same kind. Trial `I-100`: run the search with
     `sh scripts/same-kind.sh '<pattern>'`, with `\s+` between the words
     (`rg` is not installed). It prints `file:line` for each hit over the
-    tracked files. Trial `I-106`: when the change adds a command of a
+    tracked files. Lesson `I-106`: when the change adds a command of a
     third-party tool to a doc or to the code, search the design for the
     flags, settings and environment that agent-team gives that tool (for
     example `--no-telemetry`). Make the new command keep them, or name the
