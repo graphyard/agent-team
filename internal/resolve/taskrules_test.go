@@ -74,7 +74,7 @@ func checkPageTexts(t *testing.T, texts []pageText, want int32) {
 func TestRulesOfATask(t *testing.T) {
 	t.Parallel()
 
-	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules()), 80)
+	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules()), 81)
 }
 
 // oneToThreeRules returns the sentences of the rule of GV-18 and of parts 1 to
@@ -171,6 +171,9 @@ func fourToSixRules() []pageText {
 			"while the code is written is such a stop too."),
 		ruleSection("13.5 design difference", "A case that the design does not decide is an edge case, and a "+
 			"significant difference from what the design decides is a change of the scope, which goes to the owner."),
+		ruleSection("13.5 step not done", "A plan step that is not done is in the list at the verdict with its "+
+			"reason, and the go of the owner to land approves it, but when the step changes the scope of the task, "+
+			"for example because a `DONE WHEN` item of the task is not met, the lead asks the owner at once."),
 
 		ruleSection("13.6 who", "**Who and when:** the lead, after the self-check of the plan and before any code."),
 		ruleSection("13.6 lesson", "**Lesson:** `L-20261222-8105ce`."),

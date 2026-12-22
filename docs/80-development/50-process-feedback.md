@@ -1240,7 +1240,10 @@ access, or a probe that members may not run. An approval of the owner that a
 file of `.claude/rules/` asks for while the code is written is such a stop too.
 A case that the design does not decide is an edge case, and a significant
 difference from what the design decides is a change of the scope, which goes to
-the owner.
+the owner. A plan step that is not done is in the list at the verdict with its
+reason, and the go of the owner to land approves it, but when the step changes
+the scope of the task, for example because a `DONE WHEN` item of the task is not
+met, the lead asks the owner at once.
 
 ### 13.6 The plan review
 
