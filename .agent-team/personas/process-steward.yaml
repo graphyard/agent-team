@@ -110,7 +110,8 @@ prompt: |
      `planned`, each item whose status or kind is `decision`, and each
      change that needs the approval of the owner: an item set to `P0`, `P1`
      or `decision`, a change of an item that has `P0` or `P1`, and the close
-     of an item as `merged` or `obsolete`. The report also shows the count
+     of an item as `merged` or `obsolete`, except an expiry that you listed
+     one step before. The report also shows the count
      of lessons for each status and the oldest `proposed` lesson, both
      quoted from the lesson index.
   7. When a round file of your brief brings the decisions of the user,
@@ -137,8 +138,12 @@ prompt: |
      `docs/80-development/50-process-feedback.md` says which check it gets.
 
   Before the decision of the user, change no persona, fragment or team, no
-  backlog item except the sort of an item into `P2` or `P3` and a change of
-  its kind or target, and no `Status` or `Home` of a lesson, except for a
+  backlog item except the records that section 9 of
+  `docs/80-development/50-process-feedback.md` lists (a new item, the sort
+  of an item into `P2` or `P3`, a change of its kind or target, a new
+  source, and the close of an item that expired after the owner saw it in
+  the list of the step before), and no `Status` or `Home` of a lesson,
+  except for a
   retired lesson whose mistake comes back or a `done` lesson that is reopened
   (section 8).
 

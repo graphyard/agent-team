@@ -237,7 +237,11 @@ const (
 	stewardOwnerList = "Put in the batch each item with `Priority` `P0` or `P1` and a status other than `planned`, " +
 		"each item whose status or kind is `decision`, and each change that needs the approval of the owner: " +
 		"an item set to `P0`, `P1` or `decision`, a change of an item that has `P0` or `P1`, " +
-		"and the close of an item as `merged` or `obsolete`."
+		"and the close of an item as `merged` or `obsolete`, except an expiry that you listed one step before."
+	stewardLimit = "Before the decision of the user, change no persona, fragment or team, no backlog item " +
+		"except the records that section 9 of `docs/80-development/50-process-feedback.md` lists " +
+		"(a new item, the sort of an item into `P2` or `P3`, a change of its kind or target, a new source, " +
+		"and the close of an item that expired after the owner saw it in the list of the step before), and"
 	stewardCounts = "The report also shows the count of lessons for each status and the oldest `proposed` lesson, " +
 		"both quoted from the lesson index."
 	stewardRetireHome = "set `Home` to where the rule went (`none`, `merged into <ID>`, " +
@@ -379,6 +383,7 @@ func stewardMarks() []string {
 		"8. Tell the lead, in the message with the path of your report, that the branch is ready for its check. " +
 			"Section 9 of `docs/80-development/50-process-feedback.md` says which check it gets.",
 		// The text after the steps.
+		stewardLimit,
 		"no `Status` or `Home` of a lesson, except for a retired lesson whose mistake comes back " +
 			"or a `done` lesson that is reopened (section 8).",
 		stewardOwnerList, stewardCounts,
@@ -405,7 +410,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 117)
+	comparedMarks := testutil.CountCases(t, 118)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {
