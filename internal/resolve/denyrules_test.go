@@ -390,6 +390,11 @@ func TestProjectLayerDenyRules(t *testing.T) {
 		task + "report-process-steward.md", task + "worktrees/proj/.agent-team/feedback/lessons/I-1.md",
 		task + "worktrees/proj/docs/80-development/40-backlog.md", task + "worktrees/proj/CLAUDE.md",
 		task + "worktrees/proj/AGENTS.md",
+		// The item files, the two folders of the lessons that left the live folder, and the lesson index.
+		task + "worktrees/proj/docs/80-development/backlog/B-001.md",
+		task + "worktrees/proj/.agent-team/feedback/lessons/done/I-1.md",
+		task + "worktrees/proj/.agent-team/feedback/lessons/retired/I-1.md",
+		task + "worktrees/proj/.agent-team/feedback/lessons-index.md",
 	}
 	denied := []string{
 		repo + "/x.go", work + "/archive/t1/log.md", task + "brief-process-steward.md", task + "log.md",
@@ -409,7 +414,7 @@ func TestProjectLayerDenyRules(t *testing.T) {
 			t.Errorf("no process-steward deny rule names %s", p)
 		}
 	}
-	if n != 15 {
-		t.Errorf("compared %d paths, want 15", n)
+	if n != 19 {
+		t.Errorf("compared %d paths, want 19", n)
 	}
 }

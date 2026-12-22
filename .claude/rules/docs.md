@@ -19,10 +19,12 @@ These rules apply when you write or change pages in `docs/`.
 - Plans are in `docs/80-development/plans/`. Run reports are written next to
   their plan. Reports are git-ignored. Never commit a report.
 - Outstanding work that is smaller than a slice, or that waits for a slice,
-  is in `docs/80-development/40-backlog.md`. When a review, a decision or a
-  report defers work, add a row there on the same task branch, before it
-  lands. In a team run the lead adds the row (lead trial rule 21) and a
-  member reports it.
+  is one file for each item, `docs/80-development/backlog/B-<number>.md`.
+  `docs/80-development/40-backlog.md` is the index of them, and `make index`
+  writes it, so do not edit it by hand. When a review, a decision or a
+  report defers work, add an item file on the same task branch, before it
+  lands, and run `make index`. In a team run the lead adds the item (lead
+  trial rule 21) and a member reports it.
 
 ## Status line
 

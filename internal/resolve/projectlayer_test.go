@@ -154,7 +154,7 @@ func namedStepRules(t *testing.T, prompt string) []namedStepRule {
 		{
 			"section 8.2 step 4 of `docs/80-development/50-process-feedback.md`", 1,
 			designSection(t, "docs/80-development/50-process-feedback.md", "\n### 8.2 ", "\n### 8.3 "),
-			map[int]string{4: "The steward adds a backlog row"},
+			map[int]string{4: "The steward adds a backlog item"},
 		},
 	}
 }
@@ -185,8 +185,10 @@ const (
 // time each.
 func projectMarks() map[string][]string {
 	// shared are the marks that each member that has a project prompt has.
-	shared := []string{personalSettings, triedOn, loadAndCount}
-	developerMarks := slices.Concat([]string{
+	shared := []string{personalSettings, triedOn, loadAndCount, waitsOnColumn}
+	// items are the marks of the fragment backlog-rows.md, which the lead does not include.
+	items := []string{itemLessonWait}
+	developerMarks := slices.Concat(items, []string{
 		"10. **Red run.**", "- Check 5, docs agree. Lesson `I-98`:", "- Check 6, same kind. Trial `I-100`:",
 		"`sh scripts/same-kind.sh '<pattern>'`",
 		"- Check 7, checks and simplify. The linter is `make lint` and the full checks are `make check`.",
@@ -197,27 +199,58 @@ func projectMarks() map[string][]string {
 	return map[string][]string{
 		developer:  developerMarks,
 		developer2: developerMarks,
-		reviewer: slices.Concat([]string{
+		reviewer: slices.Concat(items, []string{
 			"Write each new round of your output file as a new level-2 section",
 			"Review rounds: give each finding the ID",
 			probeRules,
 		}, shared),
-		adversarial: slices.Concat([]string{probeRules}, shared),
+		adversarial: slices.Concat(items, []string{probeRules}, shared),
 		lead:        slices.Concat(leadMarks(), shared),
-		stewardName: stewardMarks(),
+		stewardName: append(stewardMarks(), waitsOnColumn),
 	}
 }
 
 // rule26 is the whole of rule 26 of the lead. It names item d of rule 13 as the
-// one home of the steps of the commit check, and links to section 6.3 of the
-// process page for the reason, so it copies none of them.
+// one home of the commit check and of the place where it runs, and links to
+// section 6.3 of the process page for the reason, so it copies none of them.
 // TestLeadRule26IsItsMark compares the rule with this text for equality.
 const rule26 = "26. Lint of a steward tip (trial `I-55`). When the process steward reports a commit that changes " +
 	"a Markdown file outside `.agent-team/feedback/lessons/`, run the commit check of item d of rule 13 " +
-	"on that tip before you write the next brief. That check runs `make mdlint` in a fresh checkout " +
-	"of the commit, never in the task worktree. " +
+	"on that tip before you write the next brief. " +
 	"Run the check only after item a of rule 13 is true for that commit. " +
 	"The reason is in section 6.3 of `docs/80-development/50-process-feedback.md`."
+
+// The sentences of the process steward and of the fragments about the backlog
+// items and the lessons. Each is a mark of the prompts that have it.
+const (
+	stewardTriage = "Triage the `proposed` lessons that are not in a theme of the batch: one line for each in your " +
+		"report, with its ID, `First`, `notes`, the step where it expires, and `wait`, `merge into <ID>` or `retire`."
+	stewardSort = "Sort each backlog item that was added since the last step: check its `Kind`, `Priority` and " +
+		"`Target` against the tables of `docs/80-development/60-backlog-and-indexes.md`, and change what is wrong."
+	stewardExpiryList = "In the step where an item first meets the rule, list it in your report as one question " +
+		"of the batch, with its ID, its title and its `Seen`, and change nothing."
+	stewardExpiryClose = "In the next step, close each listed item that has no new source: `git mv` it to " +
+		"`closed/`, set `Status` to `obsolete`, and set `Closed` with the reason `expired`."
+	stewardExpirySkip = "Never list or close an item with `Recurring` `yes`."
+	stewardOwnerList  = "Put in the batch each item with `Priority` `P0` or `P1` and a status other than `planned`, " +
+		"each item whose status or kind is `decision`, and each change that needs the approval of the owner: " +
+		"an item set to `P0`, `P1` or `decision`, a change of an item that has `P0` or `P1`, " +
+		"and the close of an item as `merged` or `obsolete`."
+	stewardCounts = "The report also shows the count of lessons for each status and the oldest `proposed` lesson, " +
+		"both quoted from the lesson index."
+	stewardRetireHome = "set `Home` to where the rule went (`none`, `merged into <ID>`, " +
+		"or the file that replaces it)"
+	stewardMergedHome = "- the close of an item as `merged into <ID>`: in the same commit, move the `Home` of " +
+		"each lesson that names it to that item, and change nothing else (section 8);"
+	// itemLessonWait is in the fragment backlog-rows.md.
+	itemLessonWait = "If a change of yours makes a lesson wait on a code fix, and a test fails for the `streak` part " +
+		"or the status `done` of that lesson, tell the lead in your output file: " +
+		"the lead asks the steward to fix the lesson on the same branch."
+	// waitsOnColumn is in the fragment process-notes.md.
+	waitsOnColumn = "Before you write a note for a lesson, read the column `Waits on` of the lesson index " +
+		"`.agent-team/feedback/lessons-index.md`: a lesson that waits on a code fix gets no note " +
+		"(section 8 of `docs/80-development/50-process-feedback.md`)."
+)
 
 // leadMarks returns the marks of the lead.
 func leadMarks() []string {
@@ -233,8 +266,8 @@ func leadMarks() []string {
 		"b. Each change matches an item that the user approved, or is a record of the steward " +
 			"that section 9 of `docs/80-development/50-process-feedback.md` lists, " +
 			"or is the text of the hand-off that you gave (rule 14).",
-		"f. For a branch of the steward, item 6 of section 9 of " +
-			"`docs/80-development/50-process-feedback.md` holds.",
+		"f. For a branch of the steward, items 6 and 7 of section 9 of " +
+			"`docs/80-development/50-process-feedback.md` hold.",
 		// Rules 14, 16, 17 and 24.
 		"At the end of a run, give the text of the new hand-off to the writer of the branch, " +
 			"who commits it one time",
@@ -244,6 +277,10 @@ func leadMarks() []string {
 			"and how you start it. " +
 			"After each landing, write in `log.md` how many tasks landed since the last step. " +
 			"When the steward asks for the correct tag of a process note, ask the member that wrote the note. " +
+			"When the steward asks you for the IDs of its new items, give them out as in rule 21. " +
+			"In the round brief of the decisions of a step, " +
+			"or in its first brief when the step has no decision round, " +
+			"write the line `Closes:` with the IDs that the step closes. " +
 			"After a step that changes a prompt, ask the user to restart the team between two tasks.",
 		// Rules 1 to 12, 15 and 18 to 22.
 		"1. Keep `findings.md` in the task folder: one row per finding, never deleted.",
@@ -262,7 +299,11 @@ func leadMarks() []string {
 		"Offer only the options that they allow, or name the conflict in the option.",
 		"and then `make tools`, each as a tool call of its own.",
 		"push from the task worktree, not from the main checkout",
-		"You are the one writer of rows in `docs/80-development/40-backlog.md`.",
+		"You are the one writer of items, which are the files `docs/80-development/backlog/B-<number>.md`, " +
+			"and you give out each ID",
+		"Write the line `Closes:` of its own in the `task-brief.md` of each task, after the field `CONSTRAINTS`, " +
+			"with the IDs that the task closes or the word `none`",
+		"A small review finding gets no item of its own: add it to the batch item of its area",
 		"Do not backport any of the trial mechanism to the core.",
 	}
 }
@@ -287,20 +328,25 @@ func stewardMarks() []string {
 		"Put a single note in the list of your report, which takes over the list of the last report. " +
 			"For a second note of the same mistake, make a new lesson file with the status `proposed`.",
 		"Quote the archive only for a trial that the task used. Then look for the lessons and single notes " +
-			"that expire, and for the `planned` lessons whose row or task closed.",
+			"that expire, and for the `planned` lessons whose item or task closed.",
+		stewardTriage, stewardSort, stewardExpiryList, stewardExpiryClose, stewardExpirySkip,
 		"write a recommendation in its `Measure` line: " +
 			"backport, adopt for the project only, continue the trial, or retire.",
 		"with the parts that section 6.2 names. " +
-			"One part is the table of what waits for each task or backlog row. Another part is the batch " +
+			"One part is the table of what waits for each task or backlog item. Another part is the batch " +
 			"for the user, as section 8.3 says: at most 5 new changes, grouped by theme, " +
 			"in dialogs of at most 4 questions.",
-		"- a backport: add a row to `docs/80-development/40-backlog.md` and set the lesson to " +
-			"`core candidate`; - another change that waits for a task: add a row there, " +
+		"- a backport: add an item file `docs/80-development/backlog/B-<number>.md` with an ID from the lead, " +
+			"and set the lesson to `core candidate`; " +
+			"- another change that waits for a task: add an item the same way, " +
 			"or use one that exists, and set the lesson to `planned`;",
+		stewardRetireHome, stewardMergedHome,
 		"8. Tell the lead, in the message with the path of your report, that the branch is ready for its check. " +
 			"Section 9 of `docs/80-development/50-process-feedback.md` says which check it gets.",
 		// The text after the steps.
-		"no `Status` or `Home` of a lesson, except for a retired lesson whose mistake comes back (section 8).",
+		"no `Status` or `Home` of a lesson, except for a retired lesson whose mistake comes back " +
+			"or a `done` lesson that is reopened (section 8).",
+		stewardOwnerList, stewardCounts,
 		"often a project file cannot fix it. The lesson is `planned`.",
 	}
 }
@@ -324,7 +370,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 77)
+	comparedMarks := testutil.CountCases(t, 98)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {
