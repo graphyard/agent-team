@@ -80,7 +80,7 @@ func checkPageTexts(t *testing.T, texts []pageText, want int32) {
 func TestRulesOfATask(t *testing.T) {
 	t.Parallel()
 
-	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules()), 83)
+	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules()), 85)
 }
 
 // oneToThreeRules returns the sentences of the rule of GV-18 and of parts 1 to
@@ -169,6 +169,10 @@ func fourToSixRules() []pageText {
 			"once only for a safety change or a scope change."),
 		ruleSection("13.5 core report", "This rule wins over the line `needs-decision` of the core protocol "+
 			"`brief-report`."),
+		ruleSection("13.5 quality batch", "The line \"Find the open questions. Ask the owner. Do not choose "+
+			"for the owner.\" of section 1 of `.claude/rules/quality.md` asks for this one batch."),
+		ruleSection("13.5 later question", "An open question that comes up after the batch, also before the "+
+			"code of a plan task or of a fix, is an edge case, so the lead decides it."),
 		ruleSection("13.5 core answer", "The answer of the owner to the list, in which the owner can change a "+
 			"ruling before the landing, answers each such question, as the core protocol `review-round` asks."),
 		ruleSection("13.5 stops", "This rule is about the open points of the design and the edge cases, "+
@@ -178,7 +182,8 @@ func fourToSixRules() []pageText {
 		ruleSection("13.5 user input", "An input that only the user can give is such a stop too: `blocked` "+
 			"with a missing access, or a probe that members may not run."),
 		ruleSection("13.5 repo approval", "An approval of the owner that a file of `.claude/rules/` asks for "+
-			"while the code is written is such a stop too."),
+			"while the code is written is such a stop too, but the approval to defer a P2 finding is not one "+
+			"(section 13.3)."),
 		ruleSection("13.5 design difference", "A case that the design does not decide is an edge case, and a "+
 			"significant difference from what the design decides is a change of the scope, which goes to the owner."),
 		ruleSection("13.5 step not done", "A plan step that is not done is in the list at the verdict with its "+
@@ -320,6 +325,10 @@ func TestRulePointers(t *testing.T) {
 				"\"What a task closes\", says which file that is, and which copy of the script the lead runs.",
 		},
 		{
+			"quality batch line", qualityRulesFile, "\n## 1. Before you write code", "\n## 2. ",
+			"- Find the open questions. Ask the owner. Do not choose for the owner.",
+		},
+		{
 			"quality rules", qualityRulesFile, "\n## 5. Fixes", "\n## 6. ",
 			"The final verdict verifies the P2 fixes, and no scoped re-review runs only for P2 findings " +
 				"([The rules of a task](../../docs/80-development/50-process-feedback.md#133-p2-findings)).",
@@ -336,7 +345,7 @@ func TestRulePointers(t *testing.T) {
 				"[section 13.3 of the process page]" +
 				"(../../docs/80-development/50-process-feedback.md#133-p2-findings) says.",
 		},
-	}, 16)
+	}, 17)
 }
 
 // TestRuleOneHome counts words of rules in the process page, the backlog design
