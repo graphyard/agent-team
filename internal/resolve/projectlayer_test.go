@@ -304,6 +304,8 @@ func leadMarks() []string {
 		"Write the line `Closes:` of its own in the `task-brief.md` of each task, after the field `CONSTRAINTS`, " +
 			"with the IDs that the task closes or the word `none`",
 		"A small review finding gets no item of its own: add it to the batch item of its area",
+		"Do not run `make mdlint` or `make test` there: the commit check of item d of rule 13 runs them " +
+			"on that commit, in a fresh checkout, before you land.",
 		"Do not backport any of the trial mechanism to the core.",
 	}
 }
@@ -370,7 +372,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 98)
+	comparedMarks := testutil.CountCases(t, 99)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {
