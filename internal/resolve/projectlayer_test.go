@@ -48,11 +48,9 @@ func buildProjectLayer(t *testing.T) (map[string]string, *resolve.Team) {
 	return files, build(t, newFixture(t, files), defaultTeam, "")
 }
 
-// TestTrialRulesNameCoreSections checks that each section that the trial rules
-// of the lead name by its heading is in the prompt of the lead of this
-// repository, and that each step number that they name is the step that they
-// mean.
-func TestTrialRulesNameCoreSections(t *testing.T) {
+// TestTrialRulesNameHeadings checks that each section that the trial rules of
+// the lead name by its heading is in the prompt of the lead of this repository.
+func TestTrialRulesNameHeadings(t *testing.T) {
 	t.Parallel()
 
 	files, team := buildProjectLayer(t)
@@ -74,18 +72,73 @@ func TestTrialRulesNameCoreSections(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestTrialRulesNameCoreSections checks that each phrase of the trial rules of
+// the lead that names steps of a core section or of the process page is there
+// as often as it should be, and that each step number that it names is the step
+// that it means (TestTrialRulesNameHeadings checks the headings that they name).
+func TestTrialRulesNameCoreSections(t *testing.T) {
+	t.Parallel()
+
+	files, team := buildProjectLayer(t)
+	trial := words(files[leadTrialFile])
+	named := namedStepRules(t, member(t, team, lead).Prompt)
+
+	// A step number that no phrase of named holds is one that nothing checks.
+	const wantNamed = 5
+	if got := regexp.MustCompile(`(?i)\bsteps? \d`).FindAllString(trial, -1); len(got) != wantNamed {
+		t.Errorf("the trial rules of the lead name steps %d times (%q), want %d", len(got), got, wantNamed)
+	}
+
+	comparedSteps := testutil.CountCases(t, 5)
+	comparedPhrases := testutil.CountCases(t, 4)
+
+	for _, r := range named {
+		t.Run(r.phrase+"/times", func(t *testing.T) {
+			t.Parallel()
+			defer comparedPhrases()
+
+			if got := strings.Count(trial, r.phrase); got != r.times {
+				t.Errorf("the trial rules of the lead have %q %d times, want %d", r.phrase, got, r.times)
+			}
+		})
+
+		for n, has := range r.steps {
+			t.Run(r.phrase+"/"+strconv.Itoa(n), func(t *testing.T) {
+				t.Parallel()
+				defer comparedSteps()
+
+				if got := words(step(t, r.list, n)); !strings.Contains(got, has) {
+					t.Errorf("step %d is %q, want the words %q", n, got, has)
+				}
+			})
+		}
+	}
+}
+
+// namedStepRule is a phrase of the trial rules of the lead that names steps of
+// another text.
+type namedStepRule struct {
+	phrase string         // words of the trial rules that name steps
+	times  int            // how often the trial rules have the phrase
+	list   string         // the text whose numbered list has the steps
+	steps  map[int]string // each step number and words of that step
+}
+
+// namedStepRules returns the phrases of the trial rules of the lead that name
+// steps, with the steps that they mean in prompt, the prompt of the lead, and in
+// the process page.
+func namedStepRules(t *testing.T, prompt string) []namedStepRule {
+	t.Helper()
 
 	// after returns the text of the prompt after mark, which holds a list.
 	after := func(mark string) string {
 		_, list, _ := strings.Cut(prompt, mark)
 		return list
 	}
-	named := []struct {
-		phrase string         // words of the trial rules that name steps
-		times  int            // how often the trial rules have the phrase
-		list   string         // the text whose numbered list has the steps
-		steps  map[int]string // each step number and words of that step
-	}{
+
+	return []namedStepRule{
 		{
 			"win over steps 3 and 4 above", 1, after("Do these steps for each task:"),
 			map[int]string{3: "Check the output files of the members", 4: "Land the work only when the user asks."},
@@ -103,31 +156,6 @@ func TestTrialRulesNameCoreSections(t *testing.T) {
 			designSection(t, "docs/80-development/50-process-feedback.md", "\n### 8.2 ", "\n### 8.3 "),
 			map[int]string{4: "The steward adds a backlog row"},
 		},
-	}
-
-	// A step number that no phrase of named holds is one that nothing checks.
-	const wantNamed = 5
-	if got := regexp.MustCompile(`(?i)\bsteps? \d`).FindAllString(trial, -1); len(got) != wantNamed {
-		t.Errorf("the trial rules of the lead name steps %d times (%q), want %d", len(got), got, wantNamed)
-	}
-
-	comparedSteps := testutil.CountCases(t, 5)
-
-	for _, r := range named {
-		if got := strings.Count(trial, r.phrase); got != r.times {
-			t.Errorf("the trial rules of the lead have %q %d times, want %d", r.phrase, got, r.times)
-		}
-
-		for n, has := range r.steps {
-			t.Run(r.phrase+"/"+strconv.Itoa(n), func(t *testing.T) {
-				t.Parallel()
-				defer comparedSteps()
-
-				if got := words(step(t, r.list, n)); !strings.Contains(got, has) {
-					t.Errorf("step %d is %q, want the words %q", n, got, has)
-				}
-			})
-		}
 	}
 }
 
@@ -180,6 +208,17 @@ func projectMarks() map[string][]string {
 	}
 }
 
+// rule26 is the whole of rule 26 of the lead. It names item d of rule 13 as the
+// one home of the steps of the commit check, and links to section 6.3 of the
+// process page for the reason, so it copies none of them.
+// TestLeadRule26IsItsMark compares the rule with this text for equality.
+const rule26 = "26. Lint of a steward tip (trial `I-55`). When the process steward reports a commit that changes " +
+	"a Markdown file outside `.agent-team/feedback/lessons/`, run the commit check of item d of rule 13 " +
+	"on that tip before you write the next brief. That check runs `make mdlint` in a fresh checkout " +
+	"of the commit, never in the task worktree. " +
+	"Run the check only after item a of rule 13 is true for that commit. " +
+	"The reason is in section 6.3 of `docs/80-development/50-process-feedback.md`."
+
 // leadMarks returns the marks of the lead.
 func leadMarks() []string {
 	return []string{
@@ -189,11 +228,7 @@ func leadMarks() []string {
 		"25. Cost and timing of a brief (trial `L-20261221-5b1b61`). A brief that adds a generated test, " +
 			"a mutant run or a probe over many cases has a `DONE WHEN` item for its run time and its CPU time " +
 			"at a load below 20, with one process for all cases.",
-		"26. Lint of a steward tip (trial `I-55`). When the process steward reports a commit that changes " +
-			"a Markdown file outside `.agent-team/feedback/lessons/`, run `make mdlint` on that tip " +
-			"in the task worktree before you write the next brief. " +
-			"Run it only after item a of rule 13 is true for that commit. " +
-			"The reason is in section 6.3 of `docs/80-development/50-process-feedback.md`.",
+		rule26,
 		// Items b and f of rule 13.
 		"b. Each change matches an item that the user approved, or is a record of the steward " +
 			"that section 9 of `docs/80-development/50-process-feedback.md` lists, " +
@@ -559,12 +594,12 @@ func TestRuleProblems(t *testing.T) {
 // probe-environment.md and in no other file, and the persona files of the
 // developers and of the reviewers include that fragment and no other persona
 // file does. So the developers get no text of `I-89`, and the lead gets no probe
-// rule. The mark of rule 26 pins the whole rule, so a copy of the reason of
-// section 6.3 of the process page in it fails TestProjectRulesHaveMarks.
+// rule. Each rule ID, each persona file and each developer is one parallel
+// subtest, and the test counts the cases that it compared.
 func TestProjectRuleHomes(t *testing.T) {
 	t.Parallel()
 
-	files, built := buildProjectLayer(t)
+	files, _ := buildProjectLayer(t)
 
 	const home = "fragments/probe-environment.md"
 	if got := words(files[home]); got != probeRules {
@@ -575,18 +610,21 @@ func TestProjectRuleHomes(t *testing.T) {
 	compared := testutil.CountCases(t, 7)
 
 	for _, id := range []string{"L-20261221-c9bf40", "L-20261221-200dfb"} {
-		var in []string
-		for name, text := range files {
-			if strings.Contains(text, id) {
-				in = append(in, name)
+		t.Run(id, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+
+			var in []string
+			for name, text := range files {
+				if strings.Contains(text, id) {
+					in = append(in, name)
+				}
 			}
-		}
 
-		if !slices.Equal(in, []string{home}) {
-			t.Errorf("%s is in %q, want only %q", id, in, home)
-		}
-
-		compared()
+			if !slices.Equal(in, []string{home}) {
+				t.Errorf("%s is in %q, want only %q", id, in, home)
+			}
+		})
 	}
 
 	include := includeOf(home)
@@ -597,18 +635,56 @@ func TestProjectRuleHomes(t *testing.T) {
 		leadTrialFile:    0,
 		stewardFile:      0,
 	} {
-		if got := strings.Count(files[name], include); got != want {
-			t.Errorf("%s has %q %d times, want %d", name, include, got, want)
-		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
 
-		compared()
+			if got := strings.Count(files[name], include); got != want {
+				t.Errorf("%s has %q %d times, want %d", name, include, got, want)
+			}
+		})
 	}
+}
+
+// TestDevelopersHaveNoI89 checks that the prompts of the developers have no text
+// of the rule `I-89`, which is in probes-no-cleanup.md for the reviewers.
+func TestDevelopersHaveNoI89(t *testing.T) {
+	t.Parallel()
+
+	_, built := buildProjectLayer(t)
 
 	// i89 is the first words of the rule of probes-no-cleanup.md.
 	const i89 = "Probes (trial `I-89`)"
+
+	compared := testutil.CountCases(t, 2)
+
 	for _, name := range []string{developer, developer2} {
-		if strings.Contains(words(member(t, built, name).Prompt), i89) {
-			t.Errorf("the prompt of %s has the text of I-89", name)
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+
+			if strings.Contains(words(member(t, built, name).Prompt), i89) {
+				t.Errorf("the prompt of %s has the text of I-89", name)
+			}
+		})
+	}
+}
+
+// TestLeadRule26IsItsMark checks that rule 26 of the lead is the text of rule26
+// and nothing more. A mark only has to be in a rule, so this check is the one
+// that fails when text, such as a copy of the reason of section 6.3 of the
+// process page, is added at the end of the rule.
+func TestLeadRule26IsItsMark(t *testing.T) {
+	t.Parallel()
+
+	var found []string
+	for _, rule := range numberedRules(t, layerFiles(t)[leadTrialFile]) {
+		if strings.HasPrefix(rule, "26. ") {
+			found = append(found, rule)
 		}
+	}
+
+	if !slices.Equal(found, []string{rule26}) {
+		t.Errorf("rule 26 of %s = %q, want %q", leadTrialFile, found, rule26)
 	}
 }
