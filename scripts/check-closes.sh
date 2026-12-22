@@ -8,8 +8,9 @@
 # item files in backlog/done/ and backlog/closed/ at HEAD that are not there at
 # <base>. It prints each ID of the difference with its side and exits 1 when the
 # two sets differ. It also exits 1 for a file with no such line or with more than
-# one, for a word that is no item ID, for a base that is not a commit and for a
-# file that is not there. An item file that moves out of done/ or closed/ is a
+# one, for a line with no word, for a word that is no item ID, for a base that is
+# not a commit and for a file that is not there. It gives the same result in each
+# folder of the repository. An item file that moves out of done/ or closed/ is a
 # reopen: it is in no set. The design is in
 # docs/80-development/60-backlog-and-indexes.md.
 set -eu
@@ -56,6 +57,9 @@ for word in $words; do
 		fail "$word is not an item ID"
 	fi
 done
+if [ "$none" -eq 0 ] && [ -z "$ids" ]; then
+	fail "the Closes line of $2 names no item: write none for no item"
+fi
 if [ "$none" -eq 1 ] && [ -n "$ids" ]; then
 	fail "the word none has other words on the Closes line"
 fi
@@ -65,7 +69,7 @@ folders="docs/80-development/backlog/done docs/80-development/backlog/closed"
 # ids_at <rev>: print the IDs of the item files in the folders at the revision.
 ids_at() {
 	# shellcheck disable=SC2086 # The folders are two words.
-	files=$(git ls-tree -r --name-only "$1" -- $folders) || fail "cannot list the item files at $1"
+	files=$(git ls-tree -r --name-only --full-tree "$1" -- $folders) || fail "cannot list the item files at $1"
 	printf '%s\n' "$files" | sed -n 's|^.*/\([^/]*\)\.md$|\1|p' | grep -E -x "$id_re" | sort -u || true
 }
 
