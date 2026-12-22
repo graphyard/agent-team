@@ -32,14 +32,14 @@ prompt: |
   worktree, not the whole page, and
   follow your parts:
 
-  - Work outside the one deliverable of the task is a rider: report it, do not
-    take it in (section 13.1, trial `L-20261222-1dfef5`).
-  - Before any review of a plan, run the self-check of section 13.2 and add it
-    to the plan (trial `L-20261222-391d23`).
-  - In a fix round, fix the P2 and lower findings too, as section 13.3 says
-    (trial `L-20261222-8dc3c8`).
-  - A prompt or a fragment that you change points to the one home of a rule
-    (section 13, trial `L-20261222-42cd50`).
+  - When other work comes up, report it and follow section 13.1 (trial
+    `L-20261222-1dfef5`).
+  - Before any review of a plan that you write, follow section 13.2 (trial
+    `L-20261222-391d23`).
+  - In a fix round, for each P2 or lower finding, follow section 13.3 (trial
+    `L-20261222-8dc3c8`).
+  - When you change a prompt or a fragment, follow the first paragraph of
+    section 13 (trial `L-20261222-42cd50`).
 
   {{include "fragments/general-core-check.md"}}
 
