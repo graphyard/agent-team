@@ -147,8 +147,11 @@ func TestBacklogRefs(t *testing.T) {
 			name: "a dated lesson ID in a docs page", path: processPage, text: "see " + datedID,
 			wants: datedID,
 		},
+		{name: "an item ID with a leading zero", path: processPage, text: "see B-007", wants: "B-007"},
+		{name: "a file of a session", path: ".agent-team/sessions/default-1/notes.md", text: dangling},
+		{name: "a file of the state", path: ".agent-team/state/notes.md", text: dangling},
 	}
-	compared := testutil.CountCases(t, 11)
+	compared := testutil.CountCases(t, 14)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()

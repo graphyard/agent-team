@@ -211,8 +211,8 @@ func TestLessonHomeMergedItem(t *testing.T) {
 			if tt.want == "" && got != "" {
 				t.Errorf("checkMergedHome = %q, want none", got)
 			}
-			if tt.want != "" && (!strings.Contains(got, tt.want) || !strings.Contains(got, itemB2)) {
-				t.Errorf("checkMergedHome = %q, want a problem that names B-2 and %s", got, tt.want)
+			if tt.want != "" && (!strings.Contains(got, ": name "+tt.want) || !strings.Contains(got, itemB2)) {
+				t.Errorf("checkMergedHome = %q, want a problem that names B-2 and says name %s", got, tt.want)
 			}
 		})
 	}
