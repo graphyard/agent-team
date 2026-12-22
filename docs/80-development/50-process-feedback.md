@@ -543,6 +543,11 @@ of a step before it looks for expiries, as for a lesson
    `expired`. This is a record, because the owner saw the list. An item with a new
    source, or one that the owner keeps, leaves the list; a kept item gets a new
    `Seen`.
+   When a listed item gets a new source after the first brief of a step with no
+   decision round was written, the line `Closes:` of that brief names an item
+   that the branch does not close, and the script exits 1. The lead then writes a
+   round brief with the corrected line, and the landing check runs the script on
+   that brief.
 
 A priority that changes from `P3` to another value ends the clock. The clock of
 each item that exists when the task lands starts at that landing.
@@ -1007,6 +1012,7 @@ approval ([section 9](#9-approvals-and-the-light-check)).
     its file;
   - a new backlog item, and the sort of an item into `P2` or `P3` or a change of
     its kind or target ([section 6.4](#64-the-backlog-in-the-work-of-the-team));
+  - a new source of an item: a change of its `Source` and `Seen`;
   - the close of a P3 item that expired after the owner saw it in the list of the
     step before;
   - the two indexes, which `make index` writes.
