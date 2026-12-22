@@ -25,9 +25,12 @@ var (
 	datedLessonRef = regexp.MustCompile(`\bL-\d{8}-[0-9a-f]{6}\b`)
 )
 
+// claudeMD is the file of the project rules that the check of the IDs reads.
+const claudeMD = "CLAUDE.md"
+
 // refRoots are the places that the check of the IDs reads: the project layer,
 // the Claude rules and the docs. CLAUDE.md is read as a file.
-func refRoots() []string { return []string{".agent-team", ".claude", "docs", "CLAUDE.md"} }
+func refRoots() []string { return []string{".agent-team", ".claude", "docs", claudeMD} }
 
 // refForms returns the forms of an ID that the file name is read for, or nil for
 // a file that is not read (design section 4). The item files and the lesson
@@ -144,6 +147,13 @@ func TestBacklogRefs(t *testing.T) {
 		wants string
 	}{
 		{name: "a docs page", path: processPage, text: "waits on " + dangling, wants: processPage},
+		{name: "an item file", path: backlogDir + "/B-001.md", text: "waits on " + dangling, wants: "B-001.md"},
+		{name: "CLAUDE.md", path: claudeMD, text: "waits on " + dangling, wants: claudeMD},
+		{
+			name: "a file of .claude", path: ".claude/rules/workflow.md", text: "waits on " + dangling,
+			wants: ".claude/rules/workflow.md",
+		},
+		{name: "a report", path: "docs/80-development/x-report.md", text: "waits on " + dangling},
 		{name: "the hand-off", path: handoff, text: "see " + dangling, wants: handoff},
 		{name: "a lesson Home", path: lessonFile, text: "Home: " + dangling, wants: lessonFile},
 		{name: "an ADR", path: "docs/90-decisions/0045-x.md", text: dangling},
@@ -165,7 +175,7 @@ func TestBacklogRefs(t *testing.T) {
 			text: "- 2026-12-21 process-steward: 2026-12-21-x: waits on " + dangling,
 		},
 	}
-	compared := testutil.CountCases(t, 15)
+	compared := testutil.CountCases(t, 19)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()

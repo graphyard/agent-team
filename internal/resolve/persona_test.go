@@ -269,7 +269,7 @@ func steps(text string) []string {
 // must contain.
 func gitWorkflowPhrases() []string {
 	return []string{
-		"task/<task id>", "The lead creates one worktree", "One member at a time", "CLAUDE.md", ".claude/rules/",
+		"task/<task id>", "The lead creates one worktree", "One member at a time", claudeMD, ".claude/rules/",
 		"Do not use `git stash`", "WIP commit", "--no-verify", "secrets", "amend", "fast-forward",
 		"merge commit", "conflict", "never push", "order", "log.md", "force-push", "`-2`", "--no-track",
 		"Members do not create or remove worktrees", "If the removal\n   fails, ask the user",
