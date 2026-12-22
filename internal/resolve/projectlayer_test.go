@@ -560,8 +560,8 @@ func TestRuleProblems(t *testing.T) {
 // probe-environment.md and in no other file, and the persona files of the
 // developers and of the reviewers include that fragment and no other persona
 // file does. So the developers get no text of `I-89`, and the lead gets no probe
-// rule. Rule 26 of the lead links to section 6.3 of the process page and does
-// not copy its reason.
+// rule. The mark of rule 26 pins the whole rule, so a copy of the reason of
+// section 6.3 of the process page in it fails TestProjectRulesHaveMarks.
 func TestProjectRuleHomes(t *testing.T) {
 	t.Parallel()
 
@@ -611,10 +611,5 @@ func TestProjectRuleHomes(t *testing.T) {
 		if strings.Contains(words(member(t, built, name).Prompt), i89) {
 			t.Errorf("the prompt of %s has the text of I-89", name)
 		}
-	}
-
-	// A reason that section 6.3 gives is not copied into rule 26.
-	if prompt := words(member(t, built, lead).Prompt); strings.Contains(prompt, "run as code") {
-		t.Error("the prompt of the lead copies the reason of section 6.3 of the process page")
 	}
 }
