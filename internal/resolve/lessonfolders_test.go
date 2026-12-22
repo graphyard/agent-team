@@ -87,7 +87,7 @@ func listFolderCases() []folderCase {
 			fsys: fstest.MapFS{live: trial, in(doneFolder, "I-94.md"): lessonOf("I-94", statusDone)},
 		},
 		{
-			name: "names that differ only in case in two folders", parsed: 1, want: "differs only in case",
+			name: "names that differ only in case in two folders", parsed: 1, want: problemCase,
 			fsys: fstest.MapFS{live: trial, in(retiredFolder, "i-94.md"): lessonOf("I-94", statusRetired)},
 		},
 		{

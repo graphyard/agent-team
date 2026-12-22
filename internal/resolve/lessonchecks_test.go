@@ -24,19 +24,34 @@ const mergedPrefix = "merged into "
 // <ID>" and whose ID names no lesson, is the lesson itself, or leads to a
 // cycle of merges. The problems come in the order of the lesson IDs.
 func checkMerges(lessons map[string]lesson) []string {
-	var problems []string
-	for _, id := range slices.Sorted(maps.Keys(lessons)) {
-		target, merged := strings.CutPrefix(lessons[id].home, mergedPrefix)
-		if !merged {
-			continue
+	targets := make(map[string]string, len(lessons))
+	for id := range lessons {
+		if target, merged := strings.CutPrefix(lessons[id].home, mergedPrefix); merged {
+			targets[id] = target
+		} else {
+			targets[id] = ""
 		}
-		switch _, ok := lessons[target]; {
+	}
+	return mergeProblems("lesson", targets)
+}
+
+// mergeProblems returns a problem for each ID of targets whose target, which
+// is "" for an ID that merges into none, is not a key of targets (noun names
+// what the keys are), is the ID itself, or leads to a cycle of merges. The
+// problems come in the order of the IDs.
+func mergeProblems(noun string, targets map[string]string) []string {
+	var problems []string
+	for _, id := range slices.Sorted(maps.Keys(targets)) {
+		target := targets[id]
+		_, exists := targets[target]
+		switch {
+		case target == "":
 		case target == id:
 			problems = append(problems, id+": merged into itself")
-		case !ok:
-			problems = append(problems, id+": merged into "+target+", which is no lesson")
-		case mergeCycle(lessons, id):
-			problems = append(problems, id+": merged into "+target+", which leads to a cycle of merges")
+		case !exists:
+			problems = append(problems, id+": merged into "+target+", which is no "+noun)
+		case mergeCycle(targets, id):
+			problems = append(problems, id+": merged into "+target+", which leads to "+problemCycle)
 		default:
 		}
 	}
@@ -44,16 +59,16 @@ func checkMerges(lessons map[string]lesson) []string {
 }
 
 // mergeCycle reports whether the chain of merges that starts at id comes back
-// to a lesson that it already passed.
-func mergeCycle(lessons map[string]lesson, id string) bool {
+// to an ID that it already passed.
+func mergeCycle(targets map[string]string, id string) bool {
 	passed := map[string]bool{}
 	for {
 		if passed[id] {
 			return true
 		}
 		passed[id] = true
-		next, merged := strings.CutPrefix(lessons[id].home, mergedPrefix)
-		if _, ok := lessons[next]; !merged || !ok {
+		next := targets[id]
+		if _, ok := targets[next]; next == "" || !ok {
 			return false
 		}
 		id = next
@@ -122,13 +137,13 @@ func TestMergedInto(t *testing.T) {
 		{name: "the lesson itself", lessons: merged("I-1", "merged into I-1"), want: "I-1: merged into itself"},
 		{
 			name:    "a cycle of two",
-			lessons: merged("I-1", "merged into I-2", "I-2", "merged into I-1"), want: "a cycle of merges",
+			lessons: merged("I-1", "merged into I-2", "I-2", "merged into I-1"), want: problemCycle,
 		},
 		{
 			name: "a cycle of three that a chain leads to",
 			lessons: merged("I-1", "merged into I-2", "I-2", "merged into I-3", "I-3", "merged into I-4",
 				"I-4", "merged into I-2"),
-			want: "a cycle of merges",
+			want: problemCycle,
 		},
 	}
 	compared := testutil.CountCases(t, 7)
