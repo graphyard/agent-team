@@ -193,13 +193,14 @@ func projectMarks() map[string][]string {
 		"`sh scripts/same-kind.sh '<pattern>'`",
 		"- Check 7, checks and simplify. The linter is `make lint` and the full checks are `make check`.",
 		"`sh scripts/check-messages.sh <remote>/<default branch>`",
-		probeRules, developerRulesRider, developerRulesSelfCheck, developerRulesP2, developerRulesPointer,
+		probeRules, rulesInWorktree, developerRulesRider, developerRulesSelfCheck, developerRulesP2,
+		developerRulesPointer,
 	}, shared)
 
 	reviewerMarks := slices.Concat(items, []string{
 		"Write each new round of your output file as a new level-2 section",
 		"Review rounds: give each finding the ID",
-		probeRules, reviewerRulesSelfCheck, reviewerRulesP2, reviewerRulesRisks,
+		probeRules, rulesInWorktree, reviewerRulesSelfCheck, reviewerRulesP2, reviewerRulesRisks,
 	}, shared)
 
 	return map[string][]string{
@@ -207,9 +208,10 @@ func projectMarks() map[string][]string {
 		developer2:    developerMarks,
 		reviewer:      reviewerMarks,
 		otherReviewer: reviewerMarks,
-		adversarial:   slices.Concat(items, []string{probeRules, adversarialPlanReview, adversarialP2}, shared),
-		lead:          slices.Concat(leadMarks(), shared),
-		stewardName:   slices.Concat(stewardMarks(), []string{waitsOnColumn, noteLessonID, noteSearchIndex}),
+		adversarial: slices.Concat(items,
+			[]string{probeRules, rulesInWorktree, adversarialPlanReview, adversarialP2}, shared),
+		lead:        slices.Concat(leadMarks(), shared),
+		stewardName: slices.Concat(stewardMarks(), []string{waitsOnColumn, noteLessonID, noteSearchIndex}),
 	}
 }
 
@@ -288,6 +290,8 @@ const (
 // The sentences of the project personas that point to the section "The rules
 // of a task" of the process page. Each is a mark of the prompts that have it.
 const (
+	rulesInWorktree = "The rules of a task are in section 13 of `docs/80-development/50-process-feedback.md`. " +
+		"Read that section in your worktree, not the whole page, and follow your parts"
 	developerRulesRider = "When other work comes up, report it and follow section 13.1 " +
 		"(trial `L-20261222-1dfef5`)."
 	developerRulesSelfCheck = "Before any review of a plan that you write, follow section 13.2 " +
@@ -330,6 +334,7 @@ func leadTaskRuleMarks() []string {
 	return []string{
 		"Only a reviewer verifies. For each P2 finding, whatever the `VERDICT` of the review, " +
 			"and for who may defer or waive a finding, follow section 13.3",
+		"You record each change.",
 		"When you write the brief of a verdict and a P2 finding is fixed, follow section 13.3 " +
 			"(trial `L-20261222-8dc3c8`).",
 		"Where a rule of section 13 of `docs/80-development/50-process-feedback.md` and a core text or an " +
@@ -522,7 +527,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 209)
+	comparedMarks := testutil.CountCases(t, 215)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {
