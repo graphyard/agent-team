@@ -227,6 +227,7 @@ None.
 | [B-213](backlog/B-213.md) | Test that an amended ADR names the ADR that amends it | tooling | open | tests | report-developer.md of the task 2026-12-22-process-changes, section "Fix round 1" |
 | [B-214](backlog/B-214.md) | Small findings of the project layer | bug | open | tests | report-developer.md of the task 2026-12-22-process-changes, section "Fix round 7" |
 | [B-217](backlog/B-217.md) | Let the lint wait for the lint run of another project | tooling | open | tooling | Owner decision O5 of 2026-12-22, task 2026-12-22-improve-step-4; two process notes of the task 2026-12-22-process-changes |
+| [B-219](backlog/B-219.md) | Sign the proof of a local test run, in place of the tested note | tooling | blocked | shellwarden | Owner direction of 2026-12-22, task 2026-12-22-hybrid-ci |
 
 ## Done
 
