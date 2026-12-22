@@ -24,7 +24,6 @@ None.
 | [B-148](backlog/B-148.md) | Keep the popup "Teach auto mode about your environment?" away from members | safety | open | product | The user, 2026-12-19, with findings of the outside session on Claude Code 2.1.353: the popup started the setup in the session of a lead, where the dialog was canceled, and it was on the screen of a reviewer |
 | [B-159](backlog/B-159.md) | Write the scripts for names in a brief, moved rules, dependents and tokens | tooling | planned | scripts | Owner decisions O3, O11 and O12 of 2026-12-20, task 2026-12-20-improve-step; owner decision O2 of 2026-12-20, task 2026-12-20-improve-step-2 (the dependents); owner decision O4 of 2026-12-21, task 2026-12-21-improve-step-3 (the comments); the check of `Home`: R1-4 of task 2026-12-20-improve-rules, owner decision of 2026-12-20 |
 | [B-195](backlog/B-195.md) | Widen S2a1: agent environment, trust answer, GUI space, wait for ready | feature | planned | S2a1 | Owner decision of 2026-12-21, at the restart of the team |
-| [B-209](backlog/B-209.md) | Put the six process rules of GV-15 and the two-task rule of GV-17 into the prompts | process | planned | process-changes | Owner decisions GV-15, GV-16 and GV-17 of 2026-12-21 |
 
 ### P2
 
@@ -66,7 +65,7 @@ None.
 | [B-149](backlog/B-149.md) | Record the results of the probes P2, P3, P15 and P17 in the probe page | docs | planned | S2b | The user, 2026-12-19: probes of the outside session with hc 0.1.23 and Claude Code 2.1.353. The full results are `P2-result.md` and `P3-P15-P17-result.md` in the folder `2026-12-16-run-r34/` of the team work folder |
 | [B-156](backlog/B-156.md) | Run check L8 of ADR 0041 (the /plugin view of a member in a team) | safety | open | probe | Task 2026-12-19-tdd-skill, owner decision on L8, 2026-12-19 |
 | [B-160](backlog/B-160.md) | Compare ROUND with VERDICT NUMBER of a verdict brief in task check | bug | planned | G4 | Owner decision O9 of 2026-12-20, task 2026-12-20-improve-step |
-| [B-162](backlog/B-162.md) | Let a run hold an ordered list of tasks (design) | feature | open | owner | Owner decisions D5 to D7 of 2026-12-16, run of the same day; O9 of 2026-12-20, task 2026-12-20-improve-step |
+| [B-162](backlog/B-162.md) | Let a run hold an ordered list of tasks (design) | feature | open | owner | Owner decisions D5 to D7 of 2026-12-16, run of the same day; O9 of 2026-12-20, task 2026-12-20-improve-step; owner decision GV-17 of 2026-12-21, task 2026-12-22-process-changes |
 | [B-163](backlog/B-163.md) | Start members on demand, with a new developer for each task (design) | feature | open | owner | Owner decisions D8, D8a and D8b of 2026-12-16; O9 of 2026-12-20, task 2026-12-20-improve-step |
 | [B-164](backlog/B-164.md) | Size a task by the context of the developer (design) | process | open | owner | Owner decision D9 of 2026-12-16; O9 of 2026-12-20, task 2026-12-20-improve-step |
 | [B-166](backlog/B-166.md) | Say how a short improve step runs between two tasks (worktree, members) | docs | planned | S2e | Review round 1 of task 2026-12-20-improve-rules, R1-7; owner deferral of 2026-12-20 |
@@ -233,6 +232,7 @@ None.
 | [B-158](backlog/done/B-158.md) | Decide the lifecycle rules of the lessons (triage, retired folder, counts) | done | 2026-12-21 2026-12-21-governance: rules 1 to 3 are in the steward prompt and the process page, the lesson folders `done/` and `retired/` exist, and the expiry rule is in section 8 (C1, C24, C25) |
 | [B-168](backlog/done/B-168.md) | Put three decisions of the second improve step into the project layer | done | 2026-12-21 2026-12-21-governance: the marks of the rules of the second improve step and the test of the marks of project rules landed with this task |
 | [B-169](backlog/done/B-169.md) | Put three decisions of the third improve step into the project layer | done | 2026-12-21 2026-12-21-governance: the marks of the rules of the third improve step landed with this task |
+| [B-209](backlog/done/B-209.md) | Put the six process rules of GV-15 and the two-task rule of GV-17 into the prompts | done | 2026-12-22 2026-12-22-process-changes: the section "The rules of a task" of the process page, the prompts that point to it, the attack list of the plan review and the member reviewer-2 |
 
 ## Closed
 

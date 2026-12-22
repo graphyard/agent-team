@@ -13,8 +13,10 @@
 > index and `make index`, the counting rule of section 8 for a lesson that waits
 > on a code fix (with the column `Waits on`), the format of an item file, the 209
 > item files with the generated backlog index, the landing check
-> `scripts/check-closes.sh` of section 6.4, and the prompts of the lead, the
-> steward and the fragments for the item files and the lesson folders.
+> `scripts/check-closes.sh` of section 6.4, the prompts of the lead, the
+> steward and the fragments for the item files and the lesson folders, and the
+> rules of a task of section 13
+> ([ADR 0046](../90-decisions/0046-rules-of-a-task.md)).
 
 This page describes how the team that develops agent-team captures feedback
 about its own way of working, and how that feedback becomes improvements:
@@ -119,9 +121,12 @@ keeps the verdict rules in `.agent-team/personas/lead-trial.yaml`, until the
 lead rules of lesson `I-3` are backported. This project also adds
 `developer-2`, a second member on `core:personas/developer`, which works on
 another task at the same time as `developer` (owner decision, 2026-12-19).
-Each of the two has a task folder, a branch and a worktree of its own. They
-share the reviewer and the adversarial reviewer, whose briefs wait in a
-queue. Work on two tasks is not the trial of
+Each of the two has a task folder, a branch and a worktree of its own. For two
+tasks at one time, this project also adds `reviewer-2`, a second member on
+`core:personas/reviewer` (owner decision GV-17). They share the one adversarial
+reviewer, whose briefs wait in a queue, and use `reviewer` and `reviewer-2`.
+[Section 13.7](#137-two-tasks-at-one-time) gives the rule for two tasks. Work on
+two tasks is not the trial of
 [parallel developers](../45-parallel-developers.md), which is about one
 task. What stays in the project layer
 for the reviewers is the review round protocol of lesson `I-2` without its round
@@ -286,7 +291,7 @@ One improve step is open at a time, so no two branches change one `Tally` line.
    closed as an expiry, and the two indexes. These are records, not changes of the process,
    so they need no approval (section 9).
 5. It writes its report: the tasks of the step in the order of their landings,
-   the measures, the check of the trials, the list of single notes (section 8),
+   the measures of section 7.1, the check of the trials, the list of single notes (section 8),
    the triage of the `proposed` lessons and the counts of lessons for each status
    (section 8), what waits, each retired lesson that is `proposed` again, each
    `done` lesson that is reopened, and the batch
@@ -472,17 +477,18 @@ wrote in: it runs it in a fresh copy of the tip with the new item file, and comm
 files that it writes as one commit (lead trial rule 21). A member other than these two does not add an item: it reports the
 needed item in its output file.
 
-**Small review findings.** A finding that a reviewer ranks P2 and whose fix is
-a few lines in one file, with no decision of the owner, is a small finding. It
-does not get an item of its own. The lead adds it, as one list item with its
+**Small review findings.** A P2 finding that the lead defers
+([section 13.3](#133-p2-findings)) and whose fix is a few lines in one file, with
+no decision of the owner, is a small finding. It does not get an item of its
+own. The lead adds it, as one list item with its
 source, to the batch item of its area: one live item for each area, titled
 `Small findings of <area>`, with `Kind` `bug`, `Priority` `P3` and the `Target`
 of the area. An area is a package or a topic, such as the test gaps of the S1
 packages, or the checks of `agent-team task check` (the first list of areas is in
 the [plan of the governance task](plans/2026-12-21-governance-plan.md)). A finding that fits no
 area starts a new batch item. A new small finding sets `Seen` to its date. When a task fixes some of them, it
-removes their list items, and when the list is empty the item is `done`. A P2
-finding that is not small gets its own item.
+removes their list items, and when the list is empty the item is `done`. A
+deferred P2 finding that is not small gets its own item.
 
 **What a task closes.** The `task-brief.md` of a task has a line of its own, after
 the field `CONSTRAINTS`, that starts with `Closes:` and holds the IDs
@@ -492,39 +498,46 @@ word `none`. The words
 does not read them. Each brief that the lead writes for a member repeats the IDs
 that the member's work closes. The `task-brief.md` is written once, before the
 decisions of an improve step, so a brief of the steward has the line of its own,
-after its last field, `LIMITS`. The file is the round brief that brings the
-approved decisions to the steward. A step with no decision round has no such
-brief, and the file is the first brief of the steward, `brief-process-steward.md`:
-the closes of such a step are known at its start, from the list that the owner saw
-one step before (the expiry below). In the landing check the lead runs the copy of the script in `origin/main`, as the light check does (item 4 of
-[section 9](#9-approvals-and-the-light-check)), so that the author of a branch cannot change the check of its own
-closes: `sh '<scratch>/scripts/check-closes.sh' origin/main '<task folder>/task-brief.md'` at the root of the
-worktree. When `origin/main` has no such script yet, it runs the copy of the branch. For a branch of the steward the file is its brief, and the light
-check runs the script too ([section 9](#9-approvals-and-the-light-check), item 7). The script must exit 0:
-the items that the branch closes are exactly the IDs of the line
-([backlog design](60-backlog-and-indexes.md#7-the-checks) gives the contract). An
-item that the work closes only in part stays live, with its `What` and `Done when`
-narrowed.
+after its last field, `LIMITS`.
+
+For a task that is not an improve step, the file that the closes check reads is
+its `task-brief.md`. For an improve step, the file is the round brief that brings
+the approved decisions to the steward. A step with no decision round has no such
+brief, and the file is the first brief of the steward,
+`brief-process-steward.md`: the closes of such a step are known at its start,
+from the list that the owner saw one step before (the expiry below). When a
+listed item gets a new source after that first brief was written, the line
+`Closes:` of that brief names an item that the branch does not close, and the
+script exits 1. The lead then writes a round brief with the corrected line, and
+the check reads that brief.
+
+In the landing check the lead runs the copy of the script in `origin/main`, as
+the light check does (item 4 of
+[section 9](#9-approvals-and-the-light-check)), so that the author of a branch
+cannot change the check of its own closes:
+`sh '<scratch>/scripts/check-closes.sh' origin/main '<task folder>/<brief>'` at
+the root of the worktree, where `<brief>` is the file of this paragraph. When
+`origin/main` has no such script yet, it runs the copy of the branch. The light
+check runs the script too ([section 9](#9-approvals-and-the-light-check), item
+7). The script must exit 0: the items that the branch closes are exactly the IDs
+of the line ([backlog design](60-backlog-and-indexes.md#7-the-checks) gives the
+contract). An item that the work closes only in part stays live, with its `What`
+and `Done when` narrowed.
 
 **Each improve step.** The steward does these things for the backlog, after
 the lessons:
 
 1. It sorts each item that was added since the last step: it checks `Kind`,
    `Priority` and `Target` against the tables of the design and changes what is
-   wrong. The sort of an item that has `P2` or `P3` into `P2` or `P3`, and a
-   change of its kind (not to `decision`) or target, is a record. It also
-   writes each new source of an item, also one that has `P0` or `P1`: a change
-   of its `Source` and `Seen`, which is a record. Each other change waits for
-   the owner (item 2).
+   wrong. It also writes each new source of an item: a change of its `Source` and
+   `Seen`. [Section 9](#9-approvals-and-the-light-check) says which of these
+   changes are records and which wait for the owner.
 2. It lists for the owner, in the batch ([section 8.3](#83-the-batch-of-the-owner)):
    - each item with `Priority` `P0` or `P1` and a status other than `planned` (no
      schedule), with its age and what it waits for;
    - each item whose status or kind is `decision`;
-   - each change that needs the approval of the owner: an item set to `P0`, `P1`
-     or `decision`, a change of an item that has `P0` or `P1` (except a new
-     source), and the close of
-     an item as `merged` or `obsolete` (except an expiry that was listed one
-     step before, below). A `done` item is closed by the task that did the work.
+   - each change that needs the approval of the owner
+     ([section 9](#9-approvals-and-the-light-check)).
 3. It lists the P3 items that expire (below).
 
 The owner approves the items in the dialogs of the batch. The steward makes the
@@ -546,15 +559,10 @@ of a step before it looks for expiries, as for a lesson
    "these items expire at the next step". It changes nothing.
 2. In the next step, it closes each listed item that still has no new source:
    `git mv` to `closed/`, `Status` `obsolete`, and `Closed` with the reason
-   `expired`. This is a record, because the owner saw the list. An item with a new
-   source, or one that the owner keeps, leaves the list, and the steward does not
-   close it. For a kept item the steward sets `Seen` to the date of the decision,
-   in the second commit.
-   When a listed item gets a new source after the first brief of a step with no
-   decision round was written, the line `Closes:` of that brief names an item
-   that the branch does not close, and the script exits 1. The lead then writes a
-   round brief with the corrected line, and the landing check runs the script on
-   that brief.
+   `expired`. This is a record ([section 9](#9-approvals-and-the-light-check)).
+   An item with a new source, or one that the owner keeps, leaves the list, and
+   the steward does not close it. For a kept item the steward sets `Seen` to the
+   date of the decision, in the second commit.
 
 A priority that changes from `P3` to another value ends the clock. The clock of
 each item that exists when the task lands starts at that landing.
@@ -569,11 +577,11 @@ writes them in its report. It does not estimate them.
 | Measure | Source |
 |---|---|
 | Fix briefs, for each member | the files and sections of a fix round, from the table of task files below |
-| Review rounds and verdicts, for each member | the review rounds and the verdict files, from the table of task files below |
-| P0 and P1 findings, by source (review round or verdict) | `findings.md` |
+| Review rounds and verdicts, for each member, with the plan review apart | the review rounds, the verdict files and the plan review, from the table of task files below |
+| P0, P1 and P2 findings, for each review round and verdict, with the plan review apart | `findings.md`: the `Rank` of each row, grouped by the round or verdict that its ID names |
 | Findings that a check of the developer's definition of done should have found | the verdicts and the reviews, against the checks |
-| Owner questions before the first brief and after it | the question lines of `log.md` |
-| Time from the first brief to the landing | `log.md` |
+| Owner dialogs, and the questions in them, before the first brief and after it | the question lines of `log.md`; lines with the same time are one dialog |
+| Hours from the start to the landing | `log.md`: from the time of its first entry, the task start, to the time of the entry that records the landing push; a wait for the owner is inside them |
 | Tokens of each member: model and effort, input, output, cache read and cache write | the transcript files of the session of each member (P17); else "not measured", with the reason |
 
 When a measure cannot be counted, the report says so and why.
@@ -602,11 +610,11 @@ form of a round file is in the role `lead` of the core protocol `brief-report`
 | `brief-<member>.md` | lead | the first brief of a member | none | "Fix briefs": each fix section in it, for a run before round files existed (lesson `I-23`) |
 | `brief-<member>-fix-<n>.md` | lead | a later round of the member. Its field `ROUND` names the kind: `Fix round <n>`, `Review round <n>` or `Verdict <n>` (a brief from before the templates: its title) | none | "Fix briefs", only when the kind is a fix round. A round file that brings decisions of the owner and closes no finding (its field `OPEN FINDINGS` is `none`) is not a fix brief in this measure. A round file of a review or a verdict counts in no measure: its round counts through its review section or its verdict file |
 | `report-<member>.md` | developer, process steward | one report; a later round adds a section | `## Process notes` | none |
-| `review-<member>.md` | reviewer | one section for each review round | `### Process notes` at the end of each round | "Review rounds": one for each round section |
-| `verdict-<n>-<member>.md` | adversarial reviewer | one file for each verdict | `## Process notes`, at the end of the file, after the section `Not checked` | "Verdicts": one for each file |
+| `review-<member>.md` | reviewer | one section for each review round | `### Process notes` at the end of each round | "Review rounds": one for the first round at the top and one for each round section |
+| `verdict-<n>-<member>.md` | adversarial reviewer | one file for each verdict, and one for the plan review ([section 13.6](#136-the-plan-review)) | `## Process notes`, at the end of the file, after the section `Not checked` | "Verdicts": one for each file, except a plan review, whose field `REVIEW SCOPE` is `the plan`: it counts as "Plan review" |
 | `status.md` | lead | none; rewritten after each hand-off | none | none |
 | `log.md` | lead | none | `## Process notes` | owner questions, exceptions to the limits, time |
-| `findings.md` | lead | none | none | P0 and P1 findings |
+| `findings.md` | lead | none | none | P0, P1 and P2 findings |
 | `probes-<member>/` | adversarial reviewer | none | none | none |
 
 ## 8. The lesson files
@@ -969,9 +977,10 @@ keeps the project part from being forgotten.
 
 The owner approves only changes of status: start a trial, make a rule, move
 to the core, plan a change for a task or a backlog item, mark a lesson `done`, or
-retire. It also approves the changes of the backlog that
-[section 6.4](#64-the-backlog-in-the-work-of-the-team) names. A record needs no
-approval ([section 9](#9-approvals-and-the-light-check)).
+retire. It also approves the changes of the backlog items that need its approval
+([section 9](#9-approvals-and-the-light-check)) and the changes of the attack
+list ([section 13.6](#136-the-plan-review)). A record needs no approval
+([section 9](#9-approvals-and-the-light-check)).
 
 - The improve step lists at most 5 new changes (R34) and the lessons whose
   status would change. The lessons that would become `done`, the items for the
@@ -1006,8 +1015,8 @@ approval ([section 9](#9-approvals-and-the-light-check)).
 ## 9. Approvals and the light check
 
 - The steward changes no persona, fragment or team in `.agent-team/`, no
-  backlog item (except the records below) and no `Status` or `Home` of a lesson
-  before the user approves the item. The one exception is a record. The steward
+  question of the attack list, no backlog item (except the records below) and no
+  `Status` or `Home` of a lesson before the user approves the item. The one exception is a record. The steward
   writes these records with no approval, before the decisions
   ([section 6.2](#62-what-it-does)):
   - a `Recent` line;
@@ -1021,14 +1030,17 @@ approval ([section 9](#9-approvals-and-the-light-check)).
     with the move of its file;
   - a new backlog item, and, for an item that has `P2` or `P3`, its sort into
     `P2` or `P3` and a change of its kind (not to `decision`) or target
-    ([section 6.4](#64-the-backlog-in-the-work-of-the-team)); a change of an
-    item that has `P0` or `P1` is not a record, and a kind that becomes
-    `decision` is not one;
+    ([section 6.4](#64-the-backlog-in-the-work-of-the-team));
   - a new source of an item, also of one that has `P0` or `P1`: a change of its
     `Source` and `Seen`;
   - the close of a P3 item that expired after the owner saw it in the list of the
     step before;
   - the two indexes, which `make index` writes.
+
+  Each other change of a backlog item by the steward needs the approval of the
+  owner, for example an item set to `P0`, `P1` or `decision`, a change of an item
+  that has `P0` or `P1`, and the close of an item as `merged` or `obsolete`. A
+  `done` item is closed by the task that did the work.
 - The lead checks a branch of the steward with the light check when it
   changes only Markdown and YAML files of `.agent-team/`, the item files of
   `docs/80-development/backlog/` and the backlog index
@@ -1040,8 +1052,8 @@ approval ([section 9](#9-approvals-and-the-light-check)).
   item 4 on the branch before item 1 is true:
   1. The diff touches only those paths, and the page of a line that item 2
      allows.
-  2. Each change of a persona, fragment, team, backlog item, `Status` or
-     `Home` is a record, or matches an item that the user approved, as the
+  2. Each change of a persona, fragment, team, attack list, backlog item,
+     `Status` or `Home` is a record, or matches an item that the user approved, as the
      round brief that brought the decisions names it. The diff may also change
      a status or progress line that an approved decision makes stale, when the
      user approved the exact line.
@@ -1085,11 +1097,9 @@ approval ([section 9](#9-approvals-and-the-light-check)).
      [section 8](#8-the-lesson-files) gives.
   7. `sh '<scratch>/scripts/check-closes.sh' origin/main '<task folder>/<brief>'`
      exits 0, run at the root of the worktree, with the copy of the script that
-     item 4 puts in `<scratch>`. The brief is the round brief that brought the
-     decisions, or, for a step with no decision round, the first brief of the
-     steward, or the round brief with the corrected line when a listed item got
-     a new source after that brief ([section 6.4](#64-the-backlog-in-the-work-of-the-team), "What a
-     task closes"). A branch that closes no item has the line `Closes: none`.
+     item 4 puts in `<scratch>`. The brief is the file that
+     [section 6.4](#64-the-backlog-in-the-work-of-the-team) names in "What a task
+     closes". A branch that closes no item has the line `Closes: none`.
 
   No review round and no verdict. The same light check applies to other
   changes of only docs or backlog items, when the user says so. The light
@@ -1128,3 +1138,137 @@ design](../40-orchestrator.md#54-the-run-end-and-the-improve-phase)).
 ## 12. Left to the builder
 
 - The exact text of each persona and of `fragments/process-notes.md`.
+
+## 13. The rules of a task
+
+The owner decided these rules on 2026-12-21 and 2026-12-22 (GV-15, GV-16,
+GV-17, GV-18). Each rule is a trial [lesson](#8-the-lesson-files). This section
+is their one home. A prompt points to a part of this section and does not restate
+it (lesson `L-20261222-42cd50`). The group G4 of the backport moves the rules to
+protocols later.
+[ADR 0046](../90-decisions/0046-rules-of-a-task.md) records the choice.
+
+### 13.1 One deliverable
+
+**Who and when:** the lead, at the start of a task and when the task would grow.
+**Lesson:** `L-20261222-1dfef5`.
+
+Each task has one deliverable. A rider, which is other work that comes up,
+becomes its own next task. A task that grows past one deliverable is split, not
+widened.
+
+### 13.2 The self-check of a plan
+
+**Who and when:** the writer of a plan, before any review of the plan.
+**Lesson:** `L-20261222-391d23`.
+
+The plan passes a self-check before any review, and the self-check is a
+checklist and not a script (GV-16):
+
+- each rule has one home;
+- each task has a criterion and a test that fails first;
+- each count is computed, not typed;
+- each changed file and its dependents are listed.
+
+The writer gives the result as the section `## Self-check` of the plan, with the
+evidence of each item. The reviewer gets the self-check with the plan.
+
+### 13.3 P2 findings
+
+**Who and when:** the lead, the developer and the reviewers, in each review round
+and verdict.
+**Lesson:** `L-20261222-8dc3c8`.
+
+Only a P0 or P1 finding forces another review round. A finding with no rank
+counts as P1, as the core protocol `review-round` says. The developer fixes the
+P2 and lower findings in the same round, with a test where one fits, and there is
+no scoped re-review only for P2 findings. A review with only P2 findings gets a
+fix round and no further review round.
+
+The final verdict verifies the P2 fixes. The brief of that verdict lists each
+fixed P2 finding as a statement to check: the place, what must be true now and
+its test, with no finding ID, no reviewer and no conclusion.
+
+The lead may defer a P2 finding with a backlog item, as a lead ruling, and lists
+it for the owner at the verdict. The go of the owner to land approves the list.
+This is also the way for a P2 finding of the final verdict, because its fix would
+need a new verdict. Only the owner waives a finding, and nobody but the owner
+defers a P0 or P1 finding. The lead does not ask the user to fix or defer a P2
+finding during a task. Rule 15 of the lead says which fix goes to a task of its
+own (lesson `I-18`).
+
+### 13.4 The top risks of a task
+
+**Who and when:** the lead at the start of a task, and the first reviewer.
+**Lesson:** `L-20261222-547345`.
+
+At the start of a task, the lead names the top 2 or 3 risks of the task in
+`log.md`, in the brief of the plan review and in the brief of the first review.
+The first review probes these risks first, before the rest.
+
+### 13.5 Owner decisions
+
+**Who and when:** the lead, from before the design to the verdict.
+**Lesson:** `L-20261222-70fa32`.
+
+Owner decisions come in one batch before the design, from the open questions of
+the design. After that, the lead decides the edge cases, logs each as a lead
+ruling in `log.md`, and lists them all for the owner at the verdict. During a
+task, the lead asks the owner only for a safety change or a scope change.
+
+This rule is about the open points of the design and the edge cases, so the
+stops that another decided rule names stay, for example a round or verdict limit,
+a new P1 of the same kind, a refused push or check, a git command that a rule
+tells the lead to ask about, the restart of a member and the go to land.
+
+### 13.6 The plan review
+
+**Who and when:** the lead, after the self-check of the plan and before any code.
+**Lesson:** `L-20261222-8105ce`.
+
+Each plan gets one fresh adversarial review, a single round. The lead restarts
+the adversarial reviewer fresh for it, as for a verdict (trials `I-92` and
+`I-76`). It reads the plan with its self-check, the design pages, the design
+records, the owner decisions and the named risks, and, as for a verdict, no
+review, `findings.md` or `log.md`. Its brief is from the template
+`verdict-brief` with the field `REVIEW SCOPE: the plan`, and its output file is
+`verdict-<n>-<member>.md`.
+
+Its job is to break the design, not to proofread it: first the risks of section
+13.4, then the questions of `.agent-team/feedback/plan-attack-list.md`, which it
+reads in its worktree. Each finding names the risk or the question that found it.
+Bookkeeping stays in the self-check and with the ordinary reviewer.
+
+`merge` says that the plan has no open P0 or P1 finding. After `no merge`, the
+developer fixes the plan, no second plan review runs, and the first code review
+checks these fixes. The plan review does not count for the limit of whole-branch
+verdicts and is never the verdict of the landing. A task with no plan, such as an
+improve step, a backlog-only task or a light check, has no plan review.
+
+The attack list grows only from a finding that escaped a plan review, and the
+improve step prunes a question that has stopped catching anything. The process
+steward proposes each change of the list in the batch and makes it after the user
+approves it.
+
+### 13.7 Two tasks at one time
+
+**Who and when:** the lead, before it starts a second task and until both land.
+**Lesson:** `L-20261222-7b19cd`.
+
+One lead may run two tasks at the same time when their files do not overlap. Each
+task has its own worktree, task folder, status file, log, findings and reviewer
+slot (`reviewer` and `reviewer-2`; a fresh adversarial reviewer for each
+verdict). The team has one adversarial reviewer, so the plan reviews and verdicts
+of the two tasks run one at a time.
+
+Before the lead starts the second task, it lists in `log.md` the files that each
+task will change and confirms that the two lists do not overlap, except for small
+shared lines that the second one to land rebases. Examples of small shared lines
+are the two generated indexes, a row that each task adds to an index page, and a
+count in a test. If the second task cannot rebase such a line without a decision
+on its content, the files overlap. If the lists start to overlap after the second
+task started, one of the two tasks waits until the other lands.
+
+Landing stays one at a time, fast-forward only: the second task rebases on the
+first and runs its checks again before its verdict. Owner dialogs name their
+task.

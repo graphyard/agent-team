@@ -108,7 +108,10 @@ meets each acceptance criterion and agrees with the design.
 - When a change makes a test pass where it failed before, find out why. If an
   exclusion, a skip, or a wider acceptance makes it pass, the change is not a
   fix. Section 2 has the rules for exclusions.
-- After the fixes, a scoped re-review examines each fix.
+- After the fixes of the P0 and P1 findings, a scoped re-review examines each of
+  them. The final verdict verifies the P2 fixes, and no scoped re-review runs
+  only for P2 findings
+  ([The rules of a task](../../docs/80-development/50-process-feedback.md#133-p2-findings)).
 - The merge verdict comes from a new reviewer. A reviewer that saw earlier
   rounds cannot give the final verdict.
 - Repeat until a new reviewer finds no P0 and no P1 finding. In a team run,
