@@ -180,7 +180,7 @@ and in the counting rule of section 8 of the process page.
 | `merged` | `closed/` | The same work is in another item. `Closed` says `merged into B-<number>` |
 | `obsolete` | `closed/` | It will not be done. `Closed` gives the reason |
 
-**Target.** The task, the step or the place that takes the item. The 29 values
+**Target.** The task, the step or the place that takes the item. The values
 are the list that the process steward made from the 195 rows of the table at the
 first sort (lead ruling of 2026-12-21), and `process-changes`, which owner
 decision GV-16 added. A step of S2 is in the
