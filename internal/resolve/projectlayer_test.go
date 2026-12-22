@@ -321,6 +321,8 @@ func leadMarks() []string {
 		"another place states (a backlog item, a page, a fragment, a test)",
 		"Propose them as backlog items. They do not stop the landing.",
 		"Use it for a change of only docs or backlog items when the user says so.",
+		"that the brief turns into a criterion (a backlog item, a plan, a probe row) " +
+			"is checked in the code or by a probe",
 		"Do not backport any of the trial mechanism to the core.",
 	}
 }
@@ -387,7 +389,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 108)
+	comparedMarks := testutil.CountCases(t, 109)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {
