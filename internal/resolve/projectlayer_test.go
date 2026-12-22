@@ -315,7 +315,9 @@ func leadRule21Marks() []string {
 		"21. Backlog items (trial `L-20261216-f0a26a`, owner direction of 2026-12-16).",
 		"A member that finds a needed item (a gap, a deferred finding, a follow-up) " +
 			"reports its content in its report, and you write the item.",
-		"a. An item that a task causes goes on the task branch.",
+		"a. An item that comes up after the `merge` verdict of the whole task branch goes where " +
+			"section 13.3 of the process page says (trial `L-20261222-8dc3c8`).",
+		"Each other item that a task causes goes on the task branch.",
 		"The review and the verdict of the task then see the item.",
 		"b. An item with no open task goes in a backlog-only task with its own worktree, " +
 			"and lands with the light check of rule 13.",
@@ -331,16 +333,21 @@ func leadTaskRuleMarks() []string {
 		"Only a reviewer verifies. For each P2 finding, whatever the `VERDICT` of the review, " +
 			"and for who may defer or waive a finding, follow section 13.3",
 		"The brief of a verdict lists the fixed P2 findings as section 13.3 says (trial `L-20261222-8dc3c8`).",
+		"Where a rule of section 13 of `docs/80-development/50-process-feedback.md` and a core text or an " +
+			"older trial rule here give two answers, section 13 wins, and the operating rules and the iron git " +
+			"rules win over section 13.",
+		"6. After `no merge` of a verdict on the code (for a plan review, follow section 13.6 of the " +
+			"process page):",
 		"run a scoped review round for the P0 and P1 fixes",
-		"Scoped verdicts (rule 11) and the plan review (section 13.6 of the process page) " +
-			"do not count for this limit.",
+		"Scoped verdicts (rule 11) and the plan review do not count for this limit.",
 		"and each P2 verified, deferred or waived (section 13.3, trial `L-20261222-8dc3c8`).",
 		"With the verdict, give the user the list of your lead rulings and all P2 rows at one time, " +
 			"the deferred ones as proposed backlog items (section 13.5).",
 		"After the batch, follow section 13.5 of the process page (trial `L-20261222-70fa32`).",
 		"When you ask the user during a task for a safety change or a scope change " +
 			"(section 13.5; a P2 finding is neither, section 13.3), state the cost",
-		"Defer them as section 13.3 of the process page says for a P2 finding of the final verdict " +
+		"did not change since the last verdict on the code, rank later findings",
+		"Defer them as section 13.3 of the process page says for a P2 finding of a `merge` verdict " +
 			"(trial `L-20261222-8dc3c8`). They do not stop the landing.",
 		// Rules 27 to 31.
 		"27. One deliverable (trial `L-20261222-1dfef5`). At the start of a task, and when the task " +
@@ -518,7 +525,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 208)
+	comparedMarks := testutil.CountCases(t, 212)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {

@@ -29,7 +29,7 @@ are in `internal/resolve`.
 |---|---|---|---|
 | A1: GV-15 parts 1 to 6 and GV-17, one section | section 13 (13.1 to 13.7) | the rows A2 to A6 | `TestRulesOfATask` |
 | A2: each persona reads its parts | section 13 | `lead-trial.yaml` rules 27 to 31, `developer-done.yaml`, `reviewer-trial.yaml`, `adversarial-reviewer-trial.yaml`, `process-steward.yaml` | `TestProjectPatchesBuild` (marks), `TestProjectRulesHaveMarks` |
-| A3: P2 findings (part 3) | section 13.3 | lead rules 2, 6, 7, 12, 15; the developer, reviewer and adversarial-reviewer patches; `.claude/rules/quality.md` section 5; section 6.4 "Small review findings" | `TestRulesOfATask`, the marks, `TestRulePointers` |
+| A3: P2 findings (part 3) | section 13.3 | lead rules 2, 6, 7, 12, 15 and 21; the developer, reviewer and adversarial-reviewer patches; `.claude/rules/quality.md` section 5 and `.claude/rules/docs.md` section "Layout"; section 6.4 "Small review findings" | `TestRulesOfATask`, the marks, `TestRulePointers` |
 | A4: owner decisions (part 5) | section 13.5 | lead rules 9 and 15 | `TestRulesOfATask`, the marks |
 | A5: plan review (part 6) | section 13.6; the list in `.agent-team/feedback/plan-attack-list.md` | lead rule 30; the adversarial-reviewer and steward patches; the table of task files (7.1); section 9 | `TestRulesOfATask`, the marks, `TestPlanAttackList`, `TestMeasureRows`, `TestRulePointers` |
 | A6: two tasks at one time (GV-17) | section 13.7 | lead rule 31; section 4; the team file member `reviewer-2` | `TestRulesOfATask`, the marks, `TestProjectPatchesBuild` (7 members), `TestRulePointers` |
@@ -58,7 +58,7 @@ are in `internal/resolve`.
 | Case | Ruling, on the page |
 |---|---|
 | A finding with no rank | It counts as P1, as the core protocol `review-round` says (13.3) |
-| A P2 that the final verdict finds | The lead defers it with a backlog item (13.3, LR-5) |
+| A P2 that a `merge` verdict of the whole branch finds | The lead defers it with a backlog item, which goes in the next task or in a backlog-only task (13.3, LR-5) |
 | A review with only P2 findings | A fix round and no further review round (13.3) |
 | Two tasks that both wait for the one adversarial reviewer | Plan reviews and verdicts run one at a time (13.7) |
 | Two file lists that start to overlap after the second task started | One of the two waits until the other lands (13.7), because GV-17 allows two tasks only while their files do not overlap |
@@ -78,7 +78,9 @@ Changed:
   `process-steward.yaml`
 - `.agent-team/teams/default.yaml`
 - `.agent-team/feedback/plan-attack-list.md` (new)
-- `.claude/rules/quality.md` (section 5)
+- `.claude/rules/quality.md` (section 5) and `.claude/rules/docs.md` (section
+  "Layout")
+- `docs/80-development/README.md` (the list of plans)
 - `docs/90-decisions/0046-rules-of-a-task.md` (new), `README.md`, the status
   lines of ADR 0042 and ADR 0045
 - `docs/80-development/backlog/B-209.md` (to `done/`), `B-162.md`, and the two
