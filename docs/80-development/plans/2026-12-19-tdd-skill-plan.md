@@ -686,7 +686,7 @@ Run with `sh scripts/same-kind.sh '<pattern>'`, without
 |---|---|
 | `red[\s-]+run` | `docs/20-config-generator.md`, `docs/30-team-workflow.md` (5.2, 6, 7), the backlog row of this task, `docs/80-development/50-process-feedback.md`, ADRs 0007, 0018, 0037, `library/fragments/claude-coding.md`, `definition-of-done.md`, `review-rubric.md`, `red-run.md`, test files of `internal/resolve`, `internal/tools/scripts_git_test.go:183` (not about the rule) |
 | `reason\s+line\|line\s+with\s+(the\|its)\s+reason` | `docs/30-team-workflow.md`, `docs/80-development/50-process-feedback.md`, ADR 0037, `definition-of-done.md`, `taskfiletext_test.go` |
-| `failing\s+test\|test\s+first\|test-first` | also `.claude/rules/go-code.md:134`, `.claude/rules/quality.md:27` and `:104`, `docs/40-orchestrator.md`, ADR 0007, `.agent-team/feedback/lessons/I-96.md:8` |
+| `failing\s+test\|test\s+first\|test-first` | also `.claude/rules/go-code.md:134`, `.claude/rules/quality.md:27` and `:104`, `docs/40-orchestrator.md`, ADR 0007, lesson `I-96` (line 8 of its file when this plan was written) |
 
 The rules of this repository: `.claude/rules/quality.md:27` ("Write the failing
 test first") and `:104` (a failing test before each fix) already ask what the

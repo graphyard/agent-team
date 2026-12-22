@@ -85,8 +85,7 @@ Goals:
 
 Non-goals:
 
-- [Parallel developers](45-parallel-developers.md) (backlog row "Parallel
-  developers on vertical slices", R29). One task runs at a time, and its
+- [Parallel developers](45-parallel-developers.md) (`B-059`, R29). One task runs at a time, and its
   members work in order.
 - Two teams in one project at the same time. The start refuses it.
 - A hard security boundary between the members. herdr has no access
@@ -547,7 +546,7 @@ refusals of `start`, and to run no broker process.
   default core of the user (H11).
 - A persona setting names the members that keep the team core. The core
   persona `orchestrator` sets it. A persona `env` cannot set `HC_*` back
-  (backlog row "Reserve more env names in the persona `env`").
+  (`B-007`).
 - A member that sets `HC_SESSION` to the name of the team core on purpose
   still reaches it (H2). This design closes the inherited path, not a
   deliberate one.
@@ -650,8 +649,8 @@ The process work shrinks in six ways:
   step needs a Go change, as `00a74bc` did. The owner decided on 2026-12-15
   that the test keeps the one-home check for the project files but pins
   counts only for the core files. A small change before S2 carries it,
-  with the lesson reference test of M5 (backlog row "Stop pinning the
-  tool-list counts of the project layer").
+  with the lesson reference test of M5 (done on 2026-12-15, with
+  the pin of the tool-list counts of the core only).
 
 The six trials that the owner approved on 2026-12-14, and the retirements
 of section 6.2, landed before any delivery step. The lesson files hold
@@ -736,8 +735,7 @@ its own review and merge, before S2a1: G1 to G4.
    [ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md).
 10. G4, the review and lead rules, moved as protocols: the
     `adversarial-reviewer` member of the core default team, the verdict gate
-    of the lead and the other lead rules (part (3) of the backlog row "Move
-    the review rules of the first dogfood run into the core library"). It
+    of the lead and the other lead rules (part (3) of `B-042`). It
     uses the protocols that the task of item 8 builds.
 11. S2a1 and the other steps of this section, in their order.
 
@@ -1019,7 +1017,7 @@ decision of 2026-12-15, question 7). The worktree start moved to S2b.
 - Removes: the spaces and labels by hand (D2, D3, G7).
 - Checks: a live test with the app: each member is in the team space;
   `task clean` closes the task space before the worktree goes.
-- R-IDs: row "Spaces of the herdr app for a team".
+- R-IDs: `B-056`.
 - Probes: P10.
 
 ### 7.12 Probes before planning
@@ -1119,7 +1117,7 @@ When the owner accepts the plan, these pages change with it:
 | Question 2: the improve step runs in the team that ends | the process feedback design (sections 6 and 11), at the backport of the improve phase (section 7.9); R33 (section 9.2). [ADR 0042](90-decisions/0042-short-improve-steps.md) changes when the step runs |
 | Question 3: the triage table and the "not ranked" rule | the process feedback design (section 8.3) and each lesson file. [ADR 0042](90-decisions/0042-short-improve-steps.md) replaces the "not ranked" rule with the expiry |
 | Question 4, and answers 2 and 4 to the review: the worktree start | ADR 0023 |
-| Question 5: the push to GitHub stays with the owner, then a hook of the dogfood origin after two runs with the orchestrator that land with no defect | the process feedback design (section 4, the project layer of this repository); the backlog row "Push main to GitHub from a hook of the dogfood origin" |
+| Question 5: the push to GitHub stays with the owner, then a hook of the dogfood origin after two runs with the orchestrator that land with no defect | the process feedback design (section 4, the project layer of this repository); `B-108` |
 | Question 6: opus for both coordinators, and a token measure | the model table of R25; the token measure (process feedback design, section 7.1) |
 | Question 7, and answer 1 to the review: scope and order | the roadmap |
 | Answer 3 to the review: the tool-list test | the backlog row of section 9.1 |

@@ -2100,7 +2100,7 @@ guard never chases them. A form of them that passes is not a defect:
 - An alias, and a function.
 - A script that the member wrote and then runs.
 - A change of the environment, such as `export GIT_DIR`.
-- A hard link or a copy of a protected file (backlog row B11).
+- A hard link or a copy of a protected file (`B-184`).
 
 The review of the `auto` mode is the backstop for each of them. A form is
 added to the scope only on evidence (see **Scope of the shells and
