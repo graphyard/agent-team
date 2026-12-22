@@ -448,9 +448,10 @@ repository does not change (section 12).
   `marketplace.json`, `plugin.json` and `skills/`, that `skills/` holds
   exactly the three skill folders, that the plugin manifest has none of the
   keys `agents`, `commands`, `hooks` and `mcpServers`, and that
-  `find-polluter.sh` keeps its mode. It needs the network. CI runs it once
-  a day, on Linux and on macOS, so that a broken upstream shows before a user runs `update`. To
-  raise `tested`, a developer changes it, runs `make sources-check`, and
+  `find-polluter.sh` keeps its mode. It needs the network. CI runs it each
+  week, so a broken upstream release can go unseen for up to a week
+  ([where the checks run](80-development/10-static-analysis.md#where-the-checks-run)).
+  To raise `tested`, a developer changes it, runs `make sources-check`, and
   releases agent-team. *(Builder-check call.)* Tests of `lock`, `update` and
   `fetch` use local git repositories as git sources, and an `httptest`
   server for release sources: tags, a branch, `SHA256SUMS`, archives.

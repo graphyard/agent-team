@@ -15,7 +15,7 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0003 | Tool sources | [ADR 0003](0003-tool-sources.md) | Accepted; amended by [ADR 0006](0006-tool-source-follow-ups.md), [ADR 0032](0032-codegraph-commands-of-members.md) |
 | 0004 | Inline prompts | [ADR 0004](0004-inline-prompts.md) | Accepted; amended by [ADR 0005](0005-inline-prompt-follow-ups.md), [ADR 0014](0014-member-messages.md), [ADR 0039](0039-protocols-between-members.md) |
 | 0005 | Inline prompt follow-ups | [ADR 0005](0005-inline-prompt-follow-ups.md) | Accepted; amended by [ADR 0039](0039-protocols-between-members.md) |
-| 0006 | Tool source follow-ups | [ADR 0006](0006-tool-source-follow-ups.md) | Accepted |
+| 0006 | Tool source follow-ups | [ADR 0006](0006-tool-source-follow-ups.md) | Accepted; amended by [ADR 0048](0048-macos-runs-only-by-hand.md) |
 | 0007 | Core developer persona and prompt fragments | [ADR 0007](0007-core-developer-persona.md) | Accepted; amended by [ADR 0008](0008-provider-neutral-base-persona.md), [ADR 0010](0010-team-workflow.md), [ADR 0018](0018-review-rules-in-core.md), [ADR 0037](0037-task-file-templates.md), [ADR 0039](0039-protocols-between-members.md), [ADR 0040](0040-superpowers-skills-and-test-first.md) |
 | 0008 | Provider-neutral base persona | [ADR 0008](0008-provider-neutral-base-persona.md) | Accepted; amended by [ADR 0010](0010-team-workflow.md), [ADR 0017](0017-additive-tool-lists.md), [ADR 0034](0034-claude-code-rules-in-the-claude-persona.md), [ADR 0035](0035-auto-mode-and-named-deny-rules.md) |
 | 0010 | Team workflow | [ADR 0010](0010-team-workflow.md) | Accepted; amended by [ADR 0012](0012-review-files-by-member.md), [ADR 0013](0013-lead-runs-plain-git.md), [ADR 0014](0014-member-messages.md), [ADR 0016](0016-extra-folders-in-settings.md), [ADR 0017](0017-additive-tool-lists.md), [ADR 0018](0018-review-rules-in-core.md), [ADR 0033](0033-operating-and-git-rules-in-core.md), [ADR 0034](0034-claude-code-rules-in-the-claude-persona.md), [ADR 0035](0035-auto-mode-and-named-deny-rules.md), [ADR 0037](0037-task-file-templates.md), [ADR 0039](0039-protocols-between-members.md), [ADR 0040](0040-superpowers-skills-and-test-first.md) |
@@ -45,3 +45,4 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0044 | A guard hook and a member boundary | [ADR 0044](0044-guard-hook-and-member-boundary.md) | Accepted |
 | 0045 | Governance of lessons and backlog | [ADR 0045](0045-governance-of-lessons-and-backlog.md) | Accepted; amended by [ADR 0046](0046-rules-of-a-task.md) |
 | 0046 | The rules of a task | [ADR 0046](0046-rules-of-a-task.md) | Accepted |
+| 0048 | macOS runs only when a person starts it | [ADR 0048](0048-macos-runs-only-by-hand.md) | Accepted |

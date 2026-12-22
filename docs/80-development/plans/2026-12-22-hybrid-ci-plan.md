@@ -306,7 +306,7 @@ three tests of the folder that loop count 3 files, so an empty folder fails.
 | G8 | `nosecrets.PAT` | no |
 | G9 | `secretsmanager` | no |
 
-`TestTestSteps` counts 11.
+`TestTestSteps` counts 13.
 
 | ID | Steps | Found |
 |---|---|---|
@@ -321,6 +321,8 @@ three tests of the folder that loop count 3 files, so an empty folder fails.
 | R9 | `echo "make test runs"` | no |
 | R10 | `echo 'make check'` | no |
 | R11 | `make test` in two jobs, one with a condition | both, each with its condition |
+| R12 | `make test>out.log` | yes |
+| R13 | `make test-data` | no |
 
 `TestDecodeWorkflow` counts 6.
 
@@ -461,10 +463,10 @@ A missing file and a missing job both end with that message, because
 
 The test keeps three cases: the `env` value `TIMING_TEST` of the job equals the
 value of the `Makefile`, and the two lines of the `Makefile`. It keeps the check
-that the pattern matches one test of `internal/session`. The count goes from 7
-to 3. It drops the four cases on the text of the job (the two `run` steps, the
-count of `go test` and the count of `TIMING_TEST:`), because the pin holds the
-whole job and each of its steps.
+that the pattern matches one test of `internal/session`. It counts the two
+lines that it loops over. It drops the four cases on the text of the job (the
+two `run` steps, the count of `go test` and the count of `TIMING_TEST:`),
+because the pin holds the whole job and each of its steps.
 
 ### 3.6 Texts that change
 
@@ -536,9 +538,11 @@ A minute on macOS costs more than a minute on Linux. So the checks of macOS are
 in `.github/workflows/platforms.yml`, which only a person starts
 ([ADR 0048](../90-decisions/0048-macos-runs-only-by-hand.md)). That job does not
 read the tested notes. The [CI section of CLAUDE.md](../../CLAUDE.md#ci) says
-when a person starts it. A test of `internal/tools` pins the events, the runners
-and the skip by a tested note of the three workflows. It also refuses a
-workflow that reads a secret, and a second step of `ci.yml` that runs the tests.
+when a person starts it. A test of `internal/tools` pins the events, the
+permissions, the jobs and the skip by a tested note of the three workflows. It
+also refuses a job off Linux that an event other than a start by hand can
+start, a workflow that reads a secret, a second step of `ci.yml` that runs the
+tests, and a second YAML document.
 ```
 
 The search for T5, run on the base and after the change:
@@ -752,7 +756,7 @@ grep -c -E '^\| M[0-9]+ \|' "$PLAN"  # 42 mutants (3.4)
 grep -c -E '^\| X[0-9]+ \|' "$PLAN"  # 7 changes of the plan review (3.4)
 grep -c -E '^\| F[0-9]+ \|' "$PLAN"  # 20 fixtures (3.3)
 grep -c -E '^\| G[0-9]+ \|' "$PLAN"  # 9 fixtures (3.3)
-grep -c -E '^\| R[0-9]+ \|' "$PLAN"  # 11 fixtures (3.3)
+grep -c -E '^\| R[0-9]+ \|' "$PLAN"  # 13 fixtures (3.3)
 grep -c -E '^\| P[0-9]+ \|' "$PLAN"  # 6 fixtures (3.3)
 grep -c -E '^\| S[0-9]+ \|' "$PLAN"  # 17 sentences (3.6)
 ```
