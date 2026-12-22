@@ -10,9 +10,7 @@ import (
 	"testing"
 )
 
-const (
-	closesScript = repoRoot + "/scripts/check-closes.sh"
-)
+const closesScript = repoRoot + "/scripts/check-closes.sh"
 
 // closesCase is a run of the landing check of closed items. The base commit has
 // the item files in base (names below the backlog folder). Each step then
@@ -84,6 +82,8 @@ func closesCases() []closesCase {
 			name: "none next to an ID", brief: closes("none B-017"), steps: []string{"add done/B-017.md"},
 			wantCode: 1, wantErr: "none",
 		},
+		{name: "an ID with a leading zero", brief: closes("B-0007"), wantCode: 1, wantErr: "B-0007 is not an item ID"},
+		{name: "a star is no pattern for file names", brief: closes("*"), wantCode: 1, wantErr: "* is not an item ID"},
 		{
 			name: "an ID with a letter", brief: closes("B-12x"), wantCode: 1, wantErr: "B-12x",
 		},
@@ -160,7 +160,7 @@ func mkdir(t *testing.T, dir string) {
 func TestCheckClosesScript(t *testing.T) {
 	t.Parallel()
 
-	const wantCases = 15
+	const wantCases = 17
 
 	compared := countCases(t, wantCases)
 

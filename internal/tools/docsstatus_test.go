@@ -27,7 +27,7 @@ func TestStatusExempt(t *testing.T) {
 		{"a plan", plansDir + "/2026-12-21-x-plan.md", true},
 		{"a research note", researchDir + "/x.md", true},
 		{"a README page", "docs/80-development/README.md", true},
-		{"a file outside docs", "CLAUDE.md", true},
+		{"a file outside docs", ".claude/rules/docs.md", true},
 		{"a design page", "docs/20-config-generator.md", false},
 	}
 	compared := countCases(t, 12)
