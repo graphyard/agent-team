@@ -11,7 +11,7 @@
 > tests and the script of [the backlog design](60-backlog-and-indexes.md) check:
 > the three lesson folders, the status `done` with the `streak` part, the lesson
 > index and `make index`, the counting rule of section 8 for a lesson that waits
-> on a code fix (with the column `Waits on`), the format of an item file, the 209
+> on a code fix (with the column `Waits on`), the format of an item file, the
 > item files with the generated backlog index, the landing check
 > `scripts/check-closes.sh` of section 6.4, the prompts of the lead, the
 > steward and the fragments for the item files and the lesson folders, and the
