@@ -54,9 +54,10 @@ func refForms(name string) []*regexp.Regexp {
 	}
 }
 
-// danglingRefs returns a problem for each ID in the places that section 4 of the
-// design reads that is not a key of ids.
-func danglingRefs(fsys fs.FS, ids map[string]bool) []string {
+// readRefFiles calls visit with the name, the text and the forms of each file
+// that the checks of references read (refForms). It returns the problems that
+// visit gives, and a problem for each file that it cannot read.
+func readRefFiles(fsys fs.FS, visit func(name, text string, forms []*regexp.Regexp) []string) []string {
 	var problems []string
 	for _, root := range refRoots() {
 		err := fs.WalkDir(fsys, root, func(name string, d fs.DirEntry, err error) error {
@@ -76,7 +77,7 @@ func danglingRefs(fsys fs.FS, ids map[string]bool) []string {
 			if err != nil {
 				return fmt.Errorf("read %s: %w", name, err)
 			}
-			problems = append(problems, danglingInText(name, string(b), forms, ids)...)
+			problems = append(problems, visit(name, string(b), forms)...)
 			return nil
 		})
 		if err != nil {
@@ -84,6 +85,14 @@ func danglingRefs(fsys fs.FS, ids map[string]bool) []string {
 		}
 	}
 	return problems
+}
+
+// danglingRefs returns a problem for each ID in the places that section 4 of the
+// design reads that is not a key of ids.
+func danglingRefs(fsys fs.FS, ids map[string]bool) []string {
+	return readRefFiles(fsys, func(name, text string, forms []*regexp.Regexp) []string {
+		return danglingInText(name, text, forms, ids)
+	})
 }
 
 // danglingInText returns a problem for each ID of the forms in the text of the
@@ -174,14 +183,9 @@ func TestBacklogRefs(t *testing.T) {
 	}
 }
 
-// TestBacklogRefsOnDisk checks the IDs of this repository. It waits for the move
-// of the lesson files (filesMoved), because three of them name IDs that no file
-// has.
+// TestBacklogRefsOnDisk checks the IDs of this repository.
 func TestBacklogRefsOnDisk(t *testing.T) {
 	t.Parallel()
-	if !filesMoved {
-		t.Skip("the lesson files have not moved yet (filesMoved is false)")
-	}
 	items := diskBacklog(t).items
 	for _, p := range danglingRefs(os.DirFS(repoDir()), refIDs(items, diskLessons(t).lessons)) {
 		t.Error(p)

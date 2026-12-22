@@ -324,9 +324,7 @@ func checkRecent(lines []string, offset int) string {
 }
 
 // lessonFolder is what readLessons found: each lesson that parses, by ID, each
-// problem, and each lesson that is in the folder of another status. misplaced
-// is apart from problems so that TestLessonFiles can tell the lessons that wait
-// for the move (filesMoved) from a real mistake.
+// problem, and each lesson that is in the folder of another status.
 type lessonFolder struct {
 	lessons   map[string]lesson
 	problems  []string
@@ -691,88 +689,16 @@ func repoDir() string {
 	return filepath.Join("..", "..")
 }
 
-// filesMoved is false while the lesson files of the statuses done and retired
-// are still in the live folder and the backlog is still a table of rows. While
-// it is false, TestLessonFiles accepts exactly those lessons (preMoveProblems)
-// and the tests of the item files on disk skip. When the files have moved, set
-// it to true and delete preMoveProblems.
-const filesMoved = false
-
-// preMoveProblems returns the misplaced lessons of f that are not a retired
-// lesson in the live folder dir, which is the layout before the move.
-func preMoveProblems(f lessonFolder, dir string) []string {
-	var problems []string
-	for _, p := range f.misplaced {
-		name, _, _ := strings.Cut(p, ": ")
-		l := f.lessons[strings.TrimSuffix(path.Base(name), ".md")]
-		if l.status != statusRetired || path.Dir(name) != dir {
-			problems = append(problems, p)
-		}
-	}
-	return problems
-}
-
 // TestLessonFiles checks the format of each lesson file of this repository, and
-// that each lesson is in the folder of its status once the files have moved.
+// that each lesson is in the folder of its status.
 func TestLessonFiles(t *testing.T) {
 	t.Parallel()
 	got := readLessons(os.DirFS(repoDir()), lessonsDir)
-	for _, p := range got.problems {
-		t.Error(p)
-	}
-	misplaced := got.misplaced
-	if !filesMoved {
-		misplaced = preMoveProblems(got, lessonsDir)
-	}
-	for _, p := range misplaced {
+	for _, p := range slices.Concat(got.problems, got.misplaced) {
 		t.Error(p)
 	}
 	if len(got.lessons) < minLessons {
 		t.Errorf("read %d lessons, want at least %d", len(got.lessons), minLessons)
-	}
-}
-
-// TestPreMoveProblems checks that the exception for the lessons that have not
-// moved excuses a retired lesson in the live folder and nothing else.
-func TestPreMoveProblems(t *testing.T) {
-	t.Parallel()
-	const (
-		dir = "lessons"
-		one = "lessons/I-1.md"
-		two = "lessons/I-2.md"
-	)
-	tests := []struct {
-		name  string
-		files fstest.MapFS
-		want  int
-	}{
-		{name: "no lesson is misplaced", files: fstest.MapFS{one: lessonOf("I-1", statusTrial)}},
-		{name: "a retired lesson in the live folder", files: fstest.MapFS{
-			one: lessonOf("I-1", statusRetired), two: lessonOf("I-2", statusRetired),
-		}},
-		{name: "a done lesson in the live folder", want: 1, files: fstest.MapFS{
-			one: lessonOf("I-1", statusRetired), two: lessonOf("I-2", statusDone),
-		}},
-		{name: "a retired lesson in the done folder", want: 1, files: fstest.MapFS{
-			"lessons/done/I-1.md": lessonOf("I-1", statusRetired),
-		}},
-		{name: "a live lesson in the retired folder", want: 1, files: fstest.MapFS{
-			"lessons/retired/I-1.md": lessonOf("I-1", statusTrial), two: lessonOf("I-2", statusRetired),
-		}},
-	}
-	compared := testutil.CountCases(t, 5)
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			defer compared()
-			f := readLessons(tt.files, dir)
-			if len(f.problems) > 0 {
-				t.Fatal(f.problems)
-			}
-			if got := preMoveProblems(f, dir); len(got) != tt.want {
-				t.Errorf("preMoveProblems = %q, want %d problems", got, tt.want)
-			}
-		})
 	}
 }
 
