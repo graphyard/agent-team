@@ -185,9 +185,9 @@ const (
 // time each.
 func projectMarks() map[string][]string {
 	// shared are the marks that each member that has a project prompt has.
-	shared := []string{personalSettings, triedOn, loadAndCount, waitsOnColumn}
+	shared := []string{personalSettings, triedOn, loadAndCount, waitsOnColumn, noteLessonID, noteSearchIndex}
 	// items are the marks of the fragment backlog-rows.md, which the lead does not include.
-	items := []string{itemLessonWait}
+	items := []string{itemNoWrite, itemReport, itemBriefConflict, itemException, itemLessonWait}
 	developerMarks := slices.Concat(items, []string{
 		"10. **Red run.**", "- Check 5, docs agree. Lesson `I-98`:", "- Check 6, same kind. Trial `I-100`:",
 		"`sh scripts/same-kind.sh '<pattern>'`",
@@ -206,7 +206,7 @@ func projectMarks() map[string][]string {
 		}, shared),
 		adversarial: slices.Concat(items, []string{probeRules}, shared),
 		lead:        slices.Concat(leadMarks(), shared),
-		stewardName: append(stewardMarks(), waitsOnColumn),
+		stewardName: slices.Concat(stewardMarks(), []string{waitsOnColumn, noteLessonID, noteSearchIndex}),
 	}
 }
 
@@ -248,19 +248,46 @@ const (
 		"or the file that replaces it)"
 	stewardMergedHome = "- the close of an item as `merged into <ID>`: in the same commit, move the `Home` of " +
 		"each lesson that names it to that item, and change nothing else (section 8);"
+	// itemNoWrite to itemException are in the fragment backlog-rows.md.
+	itemNoWrite = "Do not add or change an item file in `docs/80-development/backlog/`, " +
+		"or the page `docs/80-development/40-backlog.md`."
+	itemReport = "Report each needed item (a gap, a deferred finding, a follow-up) in your output file, " +
+		"with its text and its source. The lead writes it and gives it its ID."
+	itemBriefConflict = "Do this also when a brief asks you to write an item, " +
+		"and say in your output file that the brief conflicts with this rule."
+	itemException = "One exception: a change that closes or narrows an item edits that item with its other docs."
 	// itemLessonWait is in the fragment backlog-rows.md.
 	itemLessonWait = "If a change of yours makes a lesson wait on a code fix, and a test fails for the `streak` part " +
 		"or the status `done` of that lesson, tell the lead in your output file: " +
 		"the lead asks the steward to fix the lesson on the same branch."
-	// waitsOnColumn is in the fragment process-notes.md.
-	waitsOnColumn = "Before you write a note for a lesson, read the column `Waits on` of the lesson index " +
+	// noteLessonID, noteSearchIndex and waitsOnColumn are in the fragment process-notes.md.
+	noteLessonID = "the ID of the lesson in `.agent-team/feedback/lessons-index.md` that the note is about, " +
+		"and whether its rule helped or was broken, or `new` when no lesson covers the note."
+	noteSearchIndex = "Search the index for its keywords."
+	waitsOnColumn   = "Before you write a note for a lesson, read the column `Waits on` of the lesson index " +
 		"`.agent-team/feedback/lessons-index.md`: a lesson that waits on a code fix gets no note " +
 		"(section 8 of `docs/80-development/50-process-feedback.md`)."
 )
 
+// leadRule21Marks returns the marks of the sentences of rule 21 of the lead that
+// the other marks of the rule do not cover.
+func leadRule21Marks() []string {
+	return []string{
+		"21. Backlog items (trial `L-20261216-f0a26a`, owner direction of 2026-12-16).",
+		"A member that finds a needed item (a gap, a deferred finding, a follow-up) " +
+			"reports its content in its report, and you write the item.",
+		"a. An item that a task causes goes on the task branch.",
+		"The review and the verdict of the task then see the item.",
+		"b. An item with no open task goes in a backlog-only task with its own worktree, " +
+			"and lands with the light check of rule 13.",
+		"For these files, this rule wins over the line \"In the work folder, edit only the Markdown files " +
+			"at the top of a task folder, not the files in `worktrees/`\".",
+	}
+}
+
 // leadMarks returns the marks of the lead.
 func leadMarks() []string {
-	return []string{
+	return slices.Concat(leadRule21Marks(), []string{
 		"23. Dependents of a brief", "`agent-team explain --member <member>`",
 		"passes the \"General core\" check",
 		// Rules 25 and 26.
@@ -333,7 +360,7 @@ func leadMarks() []string {
 		"that the brief turns into a criterion (a backlog item, a plan, a probe row) " +
 			"is checked in the code or by a probe",
 		"Do not backport any of the trial mechanism to the core.",
-	}
+	})
 }
 
 // stewardMarks returns the marks of the process steward.
@@ -347,6 +374,15 @@ func stewardMarks() []string {
 		"Section 8 of `docs/80-development/50-process-feedback.md` is the one home of the format, " +
 			"the status values and each counting rule: notes, tally, merges and expiry. " +
 			"Read it before you count.",
+		"The lessons are in three folders of your worktree: `.agent-team/feedback/lessons/` " +
+			"(the statuses `proposed`, `trial`, `adopted`, `planned`, `core candidate` and `backported`), " +
+			"`lessons/done/` and `lessons/retired/`, one file for each lesson.",
+		"The backlog items are the files `docs/80-development/backlog/B-<number>.md`, " +
+			"with `done/` and `closed/` for the items that are over.",
+		"`make index` writes the lesson index `.agent-team/feedback/lessons-index.md` " +
+			"and the backlog index `docs/80-development/40-backlog.md`.",
+		"Then expire the P3 items as section 6.4 of the process page says.",
+		"- `core`, as a backlog item: a defect or a missing feature of the framework.",
 		// Steps 1 to 8.
 		"5. Commit the lesson files. They are records, so they need no approval.",
 		"Then read `log.md` for slips and lesson IDs that no process note names.",
@@ -410,7 +446,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 118)
+	comparedMarks := testutil.CountCases(t, 157)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {
