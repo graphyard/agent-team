@@ -253,6 +253,37 @@ func TestWaitsRecentLineOnPage(t *testing.T) {
 	}
 }
 
+// TestExpiryExcludesCountingTasks checks that the process page says, for the
+// expiry of a lesson and for the expiry of a P3 item, that a task in which the
+// steward only counted notes is not a landed task (owner decisions of
+// 2026-12-20 and 2026-12-21).
+func TestExpiryExcludesCountingTasks(t *testing.T) {
+	t.Parallel()
+	b, err := os.ReadFile(filepath.Join(repoDir(), processFeedbackPage))
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(b)
+	compared := testutil.CountCases(t, 2)
+	for _, tt := range []struct{ name, start, want string }{
+		{"lesson", "**Expiry.**", "neither does a task in which the steward only counted notes"},
+		{"P3 item", "**The expiry of a P3 item.**", "neither is a task in which the steward only counted notes"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			_, rest, found := strings.Cut(page, tt.start)
+			if !found {
+				t.Fatalf("%s has no paragraph %q", processFeedbackPage, tt.start)
+			}
+			paragraph, _, _ := strings.Cut(rest, "\n\n")
+			if !strings.Contains(strings.Join(strings.Fields(paragraph), " "), tt.want) {
+				t.Errorf("the paragraph %q has no sentence with %q", tt.start, tt.want)
+			}
+		})
+		compared()
+	}
+}
+
 // TestLessonItemChecksOnDisk runs the checks of the waiting lessons and of the
 // merged Home on the files of this repository. Until the files have moved, the
 // items are none and no lesson waits.
