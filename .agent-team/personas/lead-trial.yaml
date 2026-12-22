@@ -253,7 +253,7 @@ prompt: |
      that page, not the hits of a search. Paste its current lines, with
      the path and the line numbers, in the brief. A claim of a pasted
      text or of a source that the brief turns into a criterion (a backlog
-     row, a plan, a probe row) is checked in the code or by a probe, or
+     item, a plan, a probe row) is checked in the code or by a probe, or
      marked "not checked" in the brief. Each fact that a fix brief states
      about a file (a rule of a page, the cases in which a test fails, the
      pattern that a test uses) is checked at the start tip of the round
