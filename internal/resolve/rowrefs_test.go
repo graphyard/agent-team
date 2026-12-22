@@ -79,11 +79,13 @@ func TestNoRowReferences(t *testing.T) {
 		{name: "a colon and a quote", path: page, text: `Related rows: "Add a guard"`, want: true},
 		{name: "the one that starts", path: page, text: `the one that starts "Add a guard"`, want: true},
 		{name: "rows that start", path: page, text: "rows that start with the word Add", want: true},
+		{name: "ones that start", path: page, text: "the ones that start with the word Add", want: true},
+		{name: "a capital letter, a colon and a quote", path: page, text: `Rows: "Add a guard"`, want: true},
 		{name: "a phrase that wraps over two lines", path: page, text: "the row that\nstarts \"x\"", want: true},
 		{name: "the word row with no quote", path: page, text: "a backlog row of the old table"},
 		{name: "a session file", path: ".agent-team/sessions/s1/notes.md", text: starts},
 	}
-	compared := testutil.CountCases(t, 19)
+	compared := testutil.CountCases(t, 21)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
