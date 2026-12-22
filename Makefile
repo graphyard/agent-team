@@ -103,7 +103,8 @@ test: $(LINT)
 # version and at the newest version of its track, and run its tools. A
 # failure at the tested version fails the target; a failure at the newest
 # version prints a "warning:" line. -v prints those lines. It needs the
-# network, git and python3. CI runs it once a day.
+# network, git and python3. The "CI" section of CLAUDE.md says where CI runs
+# it.
 sources-check:
 	go test -tags sourcescheck -count=1 -v ./internal/sourcescheck/
 

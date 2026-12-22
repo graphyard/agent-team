@@ -10,48 +10,37 @@ import (
 	"testing"
 )
 
-// TestMacJobRunsTimingTestAlone checks lines of the macOS job of the Scheduled
-// workflow and of the Makefile. Both files have a -race run of ./... that skips
-// the timing test, and a -race run of that test alone. The job names the test
-// as the Makefile does, has the run of the test alone in a step of its own that
-// also runs after a failed step, and has the text go test only in these two
-// runs. The name matches one test of internal/session: go test -run passes when
-// no test matches.
+// TestMacJobRunsTimingTestAlone checks that the macOS job of the Platforms
+// workflow names the timing test as the Makefile does, and that the Makefile
+// has a -race run of ./... that skips that test and a -race run of it alone.
+// TestWorkflows pins the steps of the job. The pattern matches one test of
+// internal/session: go test -run passes when no test matches.
 func TestMacJobRunsTimingTestAlone(t *testing.T) {
 	t.Parallel()
 
 	pattern := strings.ReplaceAll(makeVariable(t, "TIMING_TEST"), "$$", "$")
-	workflow := readText(t, repoRoot+"/.github/workflows/scheduled.yml")
+	platforms := parseWorkflow(t, readText(t, workflowsDir+"/"+platformsWorkflow))
 
-	job := regexp.MustCompile(`(?s)\n {2}macos:\n(.*?)\n {2}[a-z]+:\n`).FindStringSubmatch(workflow)
+	job := mapping(mapping(platforms[jobsKey])["macos"])
 	if job == nil {
-		t.Fatal("scheduled.yml has no macos job")
+		t.Fatalf("%s has no macos job", platformsWorkflow)
 	}
 
-	const inJob, inMake = "macos job", "Makefile"
-
-	texts := map[string]string{inJob: job[1], inMake: readText(t, makefile)}
-	wants := []struct {
-		in, text string
-		count    int
-	}{
-		{inJob, "\n      TIMING_TEST: " + pattern + "\n", 1},
-		{inJob, "\n      - run: go test -race -shuffle=on -skip \"$TIMING_TEST\" ./...\n", 1},
-		{inJob, "\n      - if: success() || failure()\n" +
-			"        run: go test -race -count=1 -v -run \"$TIMING_TEST\" ./internal/session/\n", 1},
-		{inJob, "go test", 2},      // only the two runs hold it
-		{inJob, "TIMING_TEST:", 1}, // only the env of the job holds it
-		{inMake, "\n\tgo test -race -shuffle=on -count=1 -coverprofile=coverage.out" +
-			" -skip '$(TIMING_TEST)' ./...\n", 1},
-		{inMake, "\n\tgo test -race -count=1 -run '$(TIMING_TEST)' ./internal/session/\n", 1},
+	if got := mapping(job["env"])["TIMING_TEST"]; got != pattern {
+		t.Errorf("the macos job has TIMING_TEST %q, want %q", got, pattern)
 	}
-	compared := countCases(t, 7)
 
-	for _, want := range wants {
+	text := readText(t, makefile)
+	compared := countCases(t, 2)
+
+	for _, line := range []string{
+		"\n\tgo test -race -shuffle=on -count=1 -coverprofile=coverage.out -skip '$(TIMING_TEST)' ./...\n",
+		"\n\tgo test -race -count=1 -run '$(TIMING_TEST)' ./internal/session/\n",
+	} {
 		compared()
 
-		if got := strings.Count(texts[want.in], want.text); got != want.count {
-			t.Errorf("the %s has %q %d times, want %d", want.in, want.text, got, want.count)
+		if got := strings.Count(text, line); got != 1 {
+			t.Errorf("the Makefile has %q %d times, want 1", line, got)
 		}
 	}
 
