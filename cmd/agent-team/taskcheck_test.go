@@ -7,7 +7,10 @@ import (
 	"bytes"
 	"context"
 	"io/fs"
+	"maps"
+	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -30,6 +33,7 @@ const (
 	landingFlag   = "--landing"
 	oldBriefText  = "# Brief\n\nDo the thing.\n"
 	summaryClean  = "checked 1 files, 0 problems\n"
+	synopsis      = "agent-team task check [--landing] <task folder> [<file>...]" // TestTaskCheckUsage compares it
 	summaryOne    = "checked 1 files, 1 problems\n"
 	noteOldBrief  = "brief-developer.md: note: has no TEMPLATE field: a brief from before the templates, " +
 		"not checked against a template\n"
@@ -199,20 +203,52 @@ func TestTaskCheckCommandNoFiles(t *testing.T) {
 	}
 }
 
+// TestPagesGiveTaskCheck checks each page that gives the arguments of the command:
+// README.md and the design pages have the usage line, or the form for the landing.
+func TestPagesGiveTaskCheck(t *testing.T) {
+	t.Parallel()
+	root := os.DirFS(filepath.Join("..", ".."))
+	pages, err := fs.Glob(root, "docs/*.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	form := regexp.MustCompile("`(agent-team task check [^`]*<task folder>[^`]*)`")
+	got := map[string]int{}
+	for _, page := range append(pages, "README.md") {
+		data, err := fs.ReadFile(root, page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range form.FindAllStringSubmatch(strings.Join(strings.Fields(string(data)), " "), -1) {
+			switch m[1] {
+			case synopsis:
+				got[page]++
+			case "agent-team task check --landing <task folder>":
+			default:
+				t.Errorf("%s gives the command as %q, want %q", page, m[1], synopsis)
+			}
+		}
+	}
+	want := map[string]int{"README.md": 1, "docs/20-config-generator.md": 2, "docs/30-team-workflow.md": 1}
+	if !maps.Equal(got, want) {
+		t.Errorf("the pages with the usage line: %v, want %v", got, want)
+	}
+}
+
 // TestTaskCheckUsage checks A5: a usage error exits 2 with the usage line.
 func TestTaskCheckUsage(t *testing.T) {
 	t.Parallel()
-	const synopsis = "usage: agent-team task check [--landing] <task folder> [<file>...]"
+	const usage = "usage: " + synopsis + "\n"
 	dir := newTaskFolder(t, map[string]string{fileTaskBrief: goodTaskBrief})
 	cases := []struct {
 		name string
 		args []string
 		want string
 	}{
-		{"no folder", []string{taskCmd, checkCmd}, synopsis},
-		{"an unknown flag", []string{taskCmd, checkCmd, bogusFlag, dir}, synopsis},
-		{"a flag after the folder", []string{taskCmd, checkCmd, dir, bogusFlag}, synopsis},
-		{"a short flag after the folder", []string{taskCmd, checkCmd, dir, "-x"}, synopsis},
+		{"no folder", []string{taskCmd, checkCmd}, usage},
+		{"an unknown flag", []string{taskCmd, checkCmd, bogusFlag, dir}, usage},
+		{"a flag after the folder", []string{taskCmd, checkCmd, dir, bogusFlag}, usage},
+		{"a short flag after the folder", []string{taskCmd, checkCmd, dir, "-x"}, usage},
 		{
 			"a file with a slash",
 			[]string{taskCmd, checkCmd, dir, "a/" + fileTaskBrief},
@@ -221,7 +257,7 @@ func TestTaskCheckUsage(t *testing.T) {
 		{
 			"--landing and a file",
 			[]string{taskCmd, checkCmd, landingFlag, dir, fileFindings},
-			"--landing takes no <file>\n" + synopsis,
+			"--landing takes no <file>\n" + usage,
 		},
 		{"task alone", []string{taskCmd}, `unknown command "task"`},
 		{"task with another word", []string{taskCmd, "bogus"}, `unknown command "task bogus"`},

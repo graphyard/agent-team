@@ -49,6 +49,8 @@ const (
 	// rule on the end of the name, which memberOK checks.
 	memberForm = `[a-z][a-z0-9_-]{0,31}`
 	numberForm = `[1-9]\d*`
+	// scanWords are the words that start the name of a file that the default scan reads.
+	scanWords = `brief|report|review|verdict`
 )
 
 var (
@@ -58,7 +60,7 @@ var (
 	verdictRe  = regexp.MustCompile(`^verdict-(` + numberForm + `)-(` + memberForm + `)\.md$`)
 	roundTail  = regexp.MustCompile(`-fix-\d+$`)
 	numberRe   = regexp.MustCompile(`^` + numberForm + `$`)
-	scanRe     = regexp.MustCompile(`^(brief|report|review|verdict).*\.md$`)
+	scanRe     = regexp.MustCompile(`^(` + scanWords + `).*\.md$`)
 )
 
 // groups returns the groups of the first match of re in s, or nil when s does
@@ -148,7 +150,7 @@ func isNumber(s string) bool {
 }
 
 // scansByDefault reports whether the default scan reads name: a name of leadFiles,
-// or a name that starts with brief, report, review or verdict and ends in .md.
+// or a name that starts with one of scanWords and ends in .md.
 func scansByDefault(name string) bool {
 	_, isLeadFile := leadFiles()[name]
 	return isLeadFile || scanRe.MatchString(name)
