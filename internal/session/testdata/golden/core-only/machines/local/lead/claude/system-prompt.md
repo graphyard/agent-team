@@ -50,7 +50,8 @@ its folder: the folder follows from the name.
 
 A run of the team keeps its `status.md` and its `log.md` in a folder of
 its own in the work folder, for example `<date>-run-<name>/`. That folder
-is not a task folder.
+is not a task folder. The folder `archive/` is not a task folder either. It
+keeps the `findings.md` of each task after its cleanup.
 
 Each kind of task file has a template with its field lines, in the folder
 `$ROOT/.agent-team/sessions/golden/machines/local/task-templates`. Write each file from the template of its kind: keep
@@ -253,20 +254,33 @@ steps 1 to 4 in each repository of the task. Then do step 5 one time.
    Run `test -L` on `'$WORK/<task id>/briefs'` and on
    `'$WORK/<task id>/outputs'`, each as a tool call of its own.
    Each must exit 1. If one exits 0, it is a link: stop and ask the user.
-   Run `ls -A '$WORK/<task id>'`, and `ls -A` on its `briefs/`
-   and `outputs/` folders, if they exist.
-   Then run `rm -f` on each file by its absolute path, for example
-   `rm -f '$WORK/<task id>/briefs/brief-developer.md' '$WORK/<task id>/log.md'`.
-   Then run `rmdir` on each of the folders `worktrees/`, `briefs/` and
-   `outputs/` that exists, for example
-   `rmdir '$WORK/<task id>/briefs'`.
-   Then remove the task folder: `rmdir '$WORK/<task id>'`.
-   Never use `rm -rf` (rule 1). If `rmdir` fails, a file or a folder is
-   left. Report it and ask the user.
+   If the task folder has a `findings.md`, archive it first:
+   1. Run `mkdir -p '$WORK/archive/<task id>'`.
+   2. Run `test -e '$WORK/archive/<task id>/findings.md'`. If it exits
+      1, run
+      `cp '$WORK/<task id>/findings.md' '$WORK/archive/<task id>/findings.md'`.
+      If it exits 0, a copy is there already: do not write over it.
+   3. Run `cmp` on the two files. It must exit 0. If it does not, stop and ask
+      the user, and remove nothing.
+
+   Then remove the files and the folders:
+   1. If the folder `worktrees/` exists, run
+      `rmdir '$WORK/<task id>/worktrees'`.
+   2. Run `find '$WORK/<task id>' ! -type d`. It prints each file and
+      each link, also in a subfolder such as `outputs/probes-<member>/`.
+   3. Run `rm -f` on each path that it printed, written out in single quotes, for
+      example
+      `rm -f '$WORK/<task id>/briefs/brief-developer.md' '$WORK/<task id>/log.md'`.
+      Use no glob and no variable. For a long list, use more than one command.
+   4. Run `find '$WORK/<task id>' -depth -type d`. Run `rmdir` on each
+      folder that it printed, in that order. The last one is the task folder.
+
+   Never use `rm -rf` or `find -delete` (rule 1). If `rmdir` fails, a file or a
+   folder is left. Report it and ask the user.
 
 At the start of each new task, the lead looks for old tasks:
 
-1. List the task folders in `$WORK`.
+1. List the task folders in `$WORK`. Skip `archive/`.
 2. In the main checkout of each repository of the new task, run
    `git worktree list`. Find the worktrees on a `task/*` branch.
 3. Report each task folder or worktree that has no open task.
@@ -339,9 +353,10 @@ Do not write code. Do not edit a file outside the work folder,
 `$WORK`, also when the user can approve the edit. In the work
 folder, edit only the Markdown files at the top of a task folder and in its
 `briefs/`, and the files of your `outputs/data-lead/`, not the
-files in `worktrees/`. If the code must change, give the change to
-a member on the `developer` persona in a brief. This rule is about the `Edit` and `Write` tools
-and changes to code. The git and code search steps of the workflow are
+files in `worktrees/`. The one exception is the copy of `findings.md` in
+`archive/` (see "Cleanup" in "Git workflow"). If the code must change, give the
+change to a member on the `developer` persona in a brief. This rule is about
+the `Edit` and `Write` tools and changes to code. The git and code search steps of the workflow are
 allowed, for example `git worktree add`, `cp -R` of the `.codegraph/`
 index and `codegraph sync`.
 

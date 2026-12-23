@@ -33,9 +33,7 @@ prompt: |
      (trial `L-20261222-8dc3c8`).
   8. Before cleanup, copy each regular file of the task folder, of any type,
      except the files below `worktrees/`, to the same path below
-     `{{team.work_dir}}/archive/<task id>/` (trial `I-83`). For each
-     `outputs/probes-<member>/` folder, first do step a and the `test -L`
-     checks of step b of "Probe folders" (below). Then run
+     `{{team.work_dir}}/archive/<task id>/` (trial `I-83`). Run
      `find '<task folder>' -path '<task folder>/worktrees' -prune -o -type f -print`,
      with no `-L`, as a tool call of its own, and write its output in `log.md`.
      This is the first list. When it has more than 50 files, write it to
@@ -58,57 +56,13 @@ prompt: |
      (section 7.1 of `docs/80-development/50-process-feedback.md`). If a file
      or a section is missing, stop: add it or ask the member for it, and do not
      start the cleanup.
-     Probe folders (trial `I-10`): in cleanup step 5, after
-     the archive check and before the `rm -f` of the files, remove each
-     `outputs/probes-<member>/` folder with `find`, from a safe base directory:
-     a. Write the base directory as a literal absolute path in single
-        quotes, with no `/` at the end:
-        `'{{team.work_dir}}/<task id>/outputs/probes-<member>'`, with the task
-        ID and the member name written out. With a `/` at the end, `find`
-        and `test` follow a link to its target. Do not use a variable,
-        `$(...)`, a glob or a relative path. Its last part starts with
-        `probes-`, and its parent is the `outputs` folder of the task folder.
-        Each command of this rule on the folder uses this form.
-     b. Run `test -L '{{team.work_dir}}/<task id>/outputs'` as a tool call of
-        its own, then `test -L '<base>'` as a tool call of its own. Each must
-        exit 1. If one exits 0, that folder is a link: stop and ask the user.
-        This check holds only for the form with no `/`: for the form with a
-        `/`, `test -L` exits 1 for a link too.
-        Then run `find '<base>' -maxdepth 0 -type d` as a tool call of its
-        own. It must print the base directory and nothing else. If it
-        prints nothing, the base is a link, a file or missing: stop and
-        ask the user.
-        Then run `find '<base>' -mindepth 1 | head -n 20` and
-        `find '<base>' -mindepth 1 | wc -l` as tool calls of their own.
-        Read the output. Make sure that each path starts with the base
-        directory, and write the count in `log.md`.
-     c. Run `find '<base>' -mindepth 1 -depth -delete`. Do not add `-L`
-        or `-follow`: `find` then removes a link, not its target. The
-        user approved this step with the `I-10` trial (2026-12-13). That
-        approval is the "ask" of rule 1 of the operating rules, only for
-        an `outputs/probes-<member>/` folder that passed the checks of steps
-        a and b.
-     d. Run `rmdir '<base>'`. If it fails, stop and ask the user.
-     Use this only for a `probes-<member>/` folder of `outputs/` of the task
-     folder. For each other path, rule 1 of the operating rules holds.
-     Data folders: after the probe folders, remove each
-     `outputs/data-<member>/` folder, with no recursive command. First run the
-     `test -L` check of `outputs` of step b, when you did not run it for a
-     probe folder. Run `rm -f` on each file of the first list and on each link
-     of the second list that is below the data folder, by its literal path in
-     single quotes. Then run `find '<data folder>' -depth -type d`, and run
-     `rmdir` on each folder that it prints, in that order. If a `rmdir` fails,
-     stop and ask the user.
      Last copy (trial `I-13`): as the last step before the
-     `rm -f` of cleanup step 5, after the probe and data folders, copy `log.md`
-     to the archive again. The archive then has the outputs of the archive
-     check and the counts of step b. Then run `cmp` on each file of the first
-     list that is not below `outputs/probes-*/` or `outputs/data-*/`, and its
-     copy. Each `cmp` must exit 0. If one does not, copy that file again and
-     run `cmp` again. After this step, write nothing in a file of the task
-     folder. `archive/` is not a task folder: keep it when you look for
-     old tasks. These archive writes are an exception to the core limit on
-     edits to the files of a task folder.
+     first `rm -f` of cleanup step 5, copy `log.md` to the archive again. The
+     archive then has the outputs of the archive check. Then run `cmp` on each
+     file of the first list and its copy. Each `cmp` must exit 0. If one does
+     not, copy that file again and run `cmp` again. After this step, write
+     nothing in a file of the task folder. These archive writes are an exception
+     to the core limit on edits to the files of a task folder.
   9. Before the first developer brief, list the edge cases of the task:
      odd inputs, file states (missing,
      read-only, a link, a folder), platforms, users (for example root), and

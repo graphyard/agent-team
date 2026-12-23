@@ -89,12 +89,13 @@ func TestTrialRulesNameCoreSections(t *testing.T) {
 	named := namedStepRules(t, member(t, team, lead).Prompt)
 
 	// A step number that no phrase of named holds is one that nothing checks.
-	const wantNamed = 5
+	const wantNamed = 4
 	if got := regexp.MustCompile(`(?i)\bsteps? \d`).FindAllString(trial, -1); len(got) != wantNamed {
 		t.Errorf("the trial rules of the lead name steps %d times (%q), want %d", len(got), got, wantNamed)
 	}
 
-	comparedSteps := testutil.CountCases(t, wantNamed)
+	// The phrase "steps 3 and 4" names two steps.
+	comparedSteps := testutil.CountCases(t, wantNamed+1)
 	comparedPhrases := testutil.CountCases(t, 4)
 
 	for _, r := range named {
@@ -147,8 +148,8 @@ func namedStepRules(t *testing.T, prompt string) []namedStepRule {
 			map[int]string{3: "Check the output files of the members", 4: "Land the work only when the user asks."},
 		},
 		{
-			"cleanup step 5", 2, after("\n### Cleanup\n"),
-			map[int]string{5: "run `rm -f` on each file"},
+			"cleanup step 5", 1, after("\n### Cleanup\n"),
+			map[int]string{5: "Run `rm -f` on each path that it printed"},
 		},
 		{
 			`step 2 of "Push and merge"`, 1, after("\n### Push and merge\n"),
@@ -370,8 +371,8 @@ func leadTaskRuleMarks() []string {
 	}
 }
 
-// leadRule8Marks returns the marks of rule 8 of the lead: the two folders of a
-// task folder, the archive of each file, and the probe and data folders.
+// leadRule8Marks returns the marks of rule 8 of the lead: the archive of each
+// file of a task folder. The core has the removal of the files.
 func leadRule8Marks() []string {
 	return []string{
 		"8. Before cleanup, copy each regular file of the task folder, of any type, " +
@@ -379,13 +380,9 @@ func leadRule8Marks() []string {
 		"`find '<task folder>' -path '<task folder>/worktrees' -prune -o -type f -print`, with no `-L`",
 		"`find '<task folder>' -path '<task folder>/worktrees' -prune -o ! -type f ! -type d -print`. " +
 			"This is the second list. Report each entry of it to the user: it is not copied.",
-		"remove each `outputs/data-<member>/` folder, with no recursive command.",
-		"Run `rm -f` on each file of the first list and on each link of the second list that is below " +
-			"the data folder, by its literal path in single quotes.",
-		"Then run `cmp` on each file of the first list that is not below `outputs/probes-*/` or " +
-			"`outputs/data-*/`, and its copy.",
-		"For each `outputs/probes-<member>/` folder, first do step a and the `test -L` checks of step b " +
-			"of \"Probe folders\" (below).",
+		"Last copy (trial `I-13`): as the last step before the first `rm -f` of cleanup step 5, " +
+			"copy `log.md` to the archive again.",
+		"Then run `cmp` on each file of the first list and its copy.",
 		"This is the first list. When it has more than 50 files, write it to `",
 		"/archive/<task id>/find-output.txt` and its count in `log.md` (trial `I-10`). " +
 			"Copy each file of the list, not only the Markdown files, to the same path below the archive folder.",
@@ -394,17 +391,6 @@ func leadRule8Marks() []string {
 			"Make sure that each file of the first list is in the archive, and that each output file for " +
 			"process notes has its process notes section, as the table of task files names them " +
 			"(section 7.1 of `docs/80-development/50-process-feedback.md`).",
-		// The probe folders are in outputs/, and outputs/ is no link.
-		"remove each `outputs/probes-<member>/` folder with `find`, from a safe base directory:",
-		"/<task id>/outputs/probes-<member>'`, with the task ID and the member name written out.",
-		"Its last part starts with `probes-`, and its parent is the `outputs` folder of the task folder.",
-		"/<task id>/outputs'` as a tool call of its own, then `test -L '<base>'` as a tool call of its own. " +
-			"Each must exit 1. If one exits 0, that folder is a link: stop and ask the user.",
-		"only for an `outputs/probes-<member>/` folder that passed the checks of steps a and b.",
-		"Use this only for a `probes-<member>/` folder of `outputs/` of the task folder.",
-		"First run the `test -L` check of `outputs` of step b, when you did not run it for a probe folder.",
-		"Then run `find '<data folder>' -depth -type d`, and run `rmdir` on each folder that it prints, " +
-			"in that order. If a `rmdir` fails, stop and ask the user.",
 		"These archive writes are an exception to the core limit on edits to the files of a task folder.",
 	}
 }
@@ -565,7 +551,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 222)
+	comparedMarks := testutil.CountCases(t, 212)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {

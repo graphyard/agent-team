@@ -106,8 +106,9 @@ the project.
    folder for each task, with the briefs, reports, reviews, log and git
    worktrees of the task
    ([Team workflow](docs/30-team-workflow.md#5-the-work-folder)). The lead
-   removes a task folder when the task ends. A project layer can also keep an
-   archive of finished tasks in `archive/` of the work folder, as the project
+   removes a task folder when the task ends, and keeps a copy of its register of
+   findings in `archive/` of the work folder. A project layer can also keep an
+   archive of each file of a finished task there, as the project
    layer of this repository does.
 
 2. Build the session and keep its path:

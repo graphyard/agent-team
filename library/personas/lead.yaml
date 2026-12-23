@@ -35,9 +35,10 @@ prompt: |
   `{{team.work_dir}}`, also when the user can approve the edit. In the work
   folder, edit only the Markdown files at the top of a task folder and in its
   `briefs/`, and the files of your `outputs/data-{{persona.name}}/`, not the
-  files in `worktrees/`. If the code must change, give the change to
-  a member on the `developer` persona in a brief. This rule is about the `Edit` and `Write` tools
-  and changes to code. The git and code search steps of the workflow are
+  files in `worktrees/`. The one exception is the copy of `findings.md` in
+  `archive/` (see "Cleanup" in "Git workflow"). If the code must change, give the
+  change to a member on the `developer` persona in a brief. This rule is about
+  the `Edit` and `Write` tools and changes to code. The git and code search steps of the workflow are
   allowed, for example `git worktree add`, `cp -R` of the `.codegraph/`
   index and `codegraph sync`.
 

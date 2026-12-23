@@ -157,20 +157,33 @@ steps 1 to 4 in each repository of the task. Then do step 5 one time.
    Run `test -L` on `'{{team.work_dir}}/<task id>/briefs'` and on
    `'{{team.work_dir}}/<task id>/outputs'`, each as a tool call of its own.
    Each must exit 1. If one exits 0, it is a link: stop and ask the user.
-   Run `ls -A '{{team.work_dir}}/<task id>'`, and `ls -A` on its `briefs/`
-   and `outputs/` folders, if they exist.
-   Then run `rm -f` on each file by its absolute path, for example
-   `rm -f '{{team.work_dir}}/<task id>/briefs/brief-developer.md' '{{team.work_dir}}/<task id>/log.md'`.
-   Then run `rmdir` on each of the folders `worktrees/`, `briefs/` and
-   `outputs/` that exists, for example
-   `rmdir '{{team.work_dir}}/<task id>/briefs'`.
-   Then remove the task folder: `rmdir '{{team.work_dir}}/<task id>'`.
-   Never use `rm -rf` (rule 1). If `rmdir` fails, a file or a folder is
-   left. Report it and ask the user.
+   If the task folder has a `findings.md`, archive it first:
+   1. Run `mkdir -p '{{team.work_dir}}/archive/<task id>'`.
+   2. Run `test -e '{{team.work_dir}}/archive/<task id>/findings.md'`. If it exits
+      1, run
+      `cp '{{team.work_dir}}/<task id>/findings.md' '{{team.work_dir}}/archive/<task id>/findings.md'`.
+      If it exits 0, a copy is there already: do not write over it.
+   3. Run `cmp` on the two files. It must exit 0. If it does not, stop and ask
+      the user, and remove nothing.
+
+   Then remove the files and the folders:
+   1. If the folder `worktrees/` exists, run
+      `rmdir '{{team.work_dir}}/<task id>/worktrees'`.
+   2. Run `find '{{team.work_dir}}/<task id>' ! -type d`. It prints each file and
+      each link, also in a subfolder such as `outputs/probes-<member>/`.
+   3. Run `rm -f` on each path that it printed, written out in single quotes, for
+      example
+      `rm -f '{{team.work_dir}}/<task id>/briefs/brief-developer.md' '{{team.work_dir}}/<task id>/log.md'`.
+      Use no glob and no variable. For a long list, use more than one command.
+   4. Run `find '{{team.work_dir}}/<task id>' -depth -type d`. Run `rmdir` on each
+      folder that it printed, in that order. The last one is the task folder.
+
+   Never use `rm -rf` or `find -delete` (rule 1). If `rmdir` fails, a file or a
+   folder is left. Report it and ask the user.
 
 At the start of each new task, the lead looks for old tasks:
 
-1. List the task folders in `{{team.work_dir}}`.
+1. List the task folders in `{{team.work_dir}}`. Skip `archive/`.
 2. In the main checkout of each repository of the new task, run
    `git worktree list`. Find the worktrees on a `task/*` branch.
 3. Report each task folder or worktree that has no open task.
