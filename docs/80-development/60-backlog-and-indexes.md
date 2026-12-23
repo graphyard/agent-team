@@ -194,7 +194,7 @@ decision GV-16 added. A step of S2 is in the
 | `subfolders` | The task of the subfolders of the task folder |
 | `codegraph-use` | The task "Codegraph use by members" |
 | `scripts` | The task of the scripts for names in a brief, moved rules, dependents and tokens |
-| `G4` | Group G4 of the backport |
+| `G4` | Group G4 of the backport. Its first part, the merge gate, is done |
 | `S2a1` | Step S2a1, start and stop |
 | `S2a2` | Step S2a2, task commands |
 | `S2b` | Step S2b, member commands |
