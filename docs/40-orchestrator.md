@@ -615,7 +615,7 @@ The process work shrinks in six ways:
    one batch, and the check is mechanical (section 5.4, steps 6 and 7).
 3. No member acts on a process note outside an improve step. Notes go into the
    reports, and the next improve step reads them.
-4. Lead rules retire when their mechanism lands: rules 5 and 6 (`restart`),
+4. Lead rules retire when their mechanism lands: rule 5 (`restart`),
    rule 8 (`task archive`, `task clean`), rule 13 and rule 19 (the improve
    check of the orchestrator), rule 14 (`status.md`), the build commit of
    rule 16 (the start record and the manifest), and rule 20 (`land`). Four

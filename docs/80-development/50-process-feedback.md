@@ -127,13 +127,10 @@ reviewer, whose briefs wait in a queue, and use `reviewer` and `reviewer-2`.
 [Section 13.7](#137-two-tasks-at-one-time) gives the rule for two tasks. Work on
 two tasks is not the trial of
 [parallel developers](../45-parallel-developers.md), which is about one
-task. What stays in the project layer
-for the reviewers is the process notes rule, which is a feature of this loop
-(section 2), the backlog items rule of trial `L-20261216-f0a26a`
-(`.agent-team/fragments/backlog-rows.md`, which the developer also
-includes), and the "General core" check and its rank, which are rules of
-this repository
-([General core](../20-config-generator.md#78-general-core)).
+task. The project layer holds the other rules of the reviewers, in the patch files
+[`reviewer-trial.yaml`](../../.agent-team/personas/reviewer-trial.yaml) and
+[`adversarial-reviewer-trial.yaml`](../../.agent-team/personas/adversarial-reviewer-trial.yaml)
+and in the fragments that they include.
 
 ### 4.1 The definition of done of the developer
 
@@ -147,7 +144,7 @@ splits each part by generality, as section 8.2 asks. The file stays as a patch o
 | Part of the trial text | Goes to | Reason |
 |---|---|---|
 | The patch header, the tool change for `Skill(simplify)` (`I-95`) and the model line | Project | Choices of this repository |
-| The opening paragraph (a fresh reviewer judges the branch; the table with one row for each check) | Core | General. The words "trial" and "adversarial" are dropped: the default team has no adversarial member |
+| The opening paragraph (a fresh reviewer judges the branch; the table with one row for each check) | Core | General. The words "trial" and "adversarial" are dropped: a team can have no adversarial reviewer |
 | Check 1, requirements, and the rule that an answer with more than one reading is an open question | Core | General. The lesson ID is dropped. The rule about such an answer moves before its trial has two counted runs: an exception of the owner to [section 8.2](#82-backports) (T-58) |
 | Checks 2, 3 and 4: mutants, loops in tests, another tool decides | Core | General, with the lines "a mutant that passes is a missing test: add it" (check 2) and "fails on zero cases and on a wrong count" (check 3). Git stays as an example. The text is in section 5.2 of the team workflow |
 | Check 5, docs agree | Core and project | Core: the search of each page, record and comment, with the exact command and its hits, and the line that each owner decision of the brief is in a docs page or a design record (ADRs are an example); the text is in 5.2. Project: `agent-team lock`, the lock file in the commit, and the output of `agent-team validate` (`I-98`), because they name tools and files of this repository |
