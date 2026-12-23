@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"gopkg.in/yaml.v3"
 
@@ -327,9 +328,7 @@ func TestCleanupOrder(t *testing.T) {
 	_, cleanup, _ := strings.Cut(fragment(t, gitFragment), "\n### Cleanup\n")
 	_, five, _ := strings.Cut(cleanup, "\n5. ")
 	const task, archive = "'{{team.work_dir}}/<task id>", "'{{team.work_dir}}/archive/<task id>"
-	last := -1
-	compared := testutil.CountCases(t, 10)
-	for _, command := range []string{
+	checkInOrder(t, words(five), 10, []string{
 		"Run `test -L` on `" + task + "/briefs'`",
 		"If the task folder has a `findings.md`, archive it first:",
 		"Run `mkdir -p " + archive + "'`.",
@@ -340,39 +339,33 @@ func TestCleanupOrder(t *testing.T) {
 		"Run `find " + task + "' ! -type d`. It prints each file and each link,",
 		"Run `rm -f` on each path that it printed, written out in single quotes,",
 		"Run `find " + task + "' -depth -type d`. Run `rmdir` on each folder that it printed, in that order.",
-	} {
-		compared()
-		at := strings.Index(words(five), command)
-		if at < 0 {
-			t.Errorf("step 5 has no %q", command)
-			continue
-		}
-		if at < last {
-			t.Errorf("step 5 has %q before the step that comes before it", command)
-		}
-		last = at
-	}
+	})
 }
 
 // TestNoRecursiveDelete checks that no file of the core library and no persona or
 // fragment of the project layer tells a member to remove files with find -delete.
 func TestNoRecursiveDelete(t *testing.T) {
 	t.Parallel()
-	const command = `-depth\s+-delete`
-	scan, err := scanGeneral(corelib.FS, []denyTerm{{command, "find -depth -delete"}}, nil)
-	if err != nil {
-		t.Fatal(err)
+	const command = "find\\s[^`]*-delete"
+	const forbids = "it forbids the command"
+	layer := fstest.MapFS{}
+	for name, text := range layerFiles(t) {
+		layer[name] = &fstest.MapFile{Data: []byte(text)}
 	}
-	if len(scan.problems) > 0 {
-		t.Errorf("the core removes files with find -delete: %v", scan.problems)
-	}
-	texts := layerFiles(t)
-	if len(texts) == 0 {
-		t.Error("read no file of the project layer")
-	}
-	for name, text := range texts {
-		if strings.Contains(words(text), "-depth -delete") {
-			t.Errorf("%s removes files with find -delete", name)
+	for _, tt := range []struct {
+		name  string
+		files fs.FS
+		allow []allowEntry
+	}{
+		{libCore, corelib.FS, []allowEntry{{gitFragment, command, forbids}, {rulesFragment, command, forbids}}},
+		{libProject, layer, nil},
+	} {
+		scan, err := scanGeneral(tt.files, []denyTerm{{command, "find . -type f -delete"}}, tt.allow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(scan.problems) > 0 {
+			t.Errorf("%s: %v", tt.name, scan.problems)
 		}
 	}
 }

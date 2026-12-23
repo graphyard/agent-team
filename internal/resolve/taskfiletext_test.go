@@ -198,16 +198,11 @@ func TestDefinitionOfDone(t *testing.T) {
 	t.Parallel()
 	team := build(t, newFixture(t, nil), defaultTeam, "")
 	prompt := words(personaPrompt(t, member(t, team, developer)))
-	last := -1
-	for i, c := range doneChecks() {
+	checkInOrder(t, prompt, 10, doneChecks())
+	for _, c := range doneChecks() {
 		if got := strings.Count(prompt, c); got != 1 {
 			t.Errorf("developer prompt has %q %d times, want 1", c, got)
 		}
-		at := strings.Index(prompt, c)
-		if at <= last {
-			t.Errorf("check %d is not after check %d", i+1, i)
-		}
-		last = at
 	}
 	for _, name := range []string{lead, reviewer, adversarial} {
 		if strings.Contains(words(personaPrompt(t, member(t, team, name))), "## Definition of done") {
@@ -424,6 +419,22 @@ func corePrompts(t *testing.T) map[string]string {
 	return prompts
 }
 
+// checkInOrder checks that text has each of the phrases, in their order, and that
+// there are count phrases.
+func checkInOrder(t *testing.T, text string, count int32, phrases []string) {
+	t.Helper()
+	compared := testutil.CountCases(t, count)
+	last := -1
+	for _, s := range phrases {
+		compared()
+		at := strings.Index(text, s)
+		if at <= last {
+			t.Errorf("%q is missing or out of order in %q", s, text)
+		}
+		last = max(last, at)
+	}
+}
+
 // coreMembers are the members of the core default team.
 func coreMembers() []string { return []string{lead, developer, reviewer, adversarial} }
 
@@ -440,14 +451,7 @@ func TestCodingWorkflowCheckOrder(t *testing.T) {
 	three, four := step(t, text, 3), step(t, text, 4)
 	both := three + " " + four
 	rules := orderRules()
-	last := -1
-	for _, s := range rules[:3] {
-		at := strings.Index(both, s)
-		if at < 0 || at <= last {
-			t.Errorf("%q is missing or out of order in steps 3 and 4: %q", s, both)
-		}
-		last = at
-	}
+	checkInOrder(t, both, 3, rules[:3])
 	compared := testutil.CountCases(t, 4)
 	for _, s := range rules[3:] {
 		t.Run(s, func(t *testing.T) {
