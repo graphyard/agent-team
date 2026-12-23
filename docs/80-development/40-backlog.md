@@ -227,6 +227,8 @@ None.
 | [B-217](backlog/B-217.md) | Let the lint wait for the lint run of another project | tooling | open | tooling | Owner decision O5 of 2026-12-22, task 2026-12-22-improve-step-4; two process notes of the task 2026-12-22-process-changes |
 | [B-219](backlog/B-219.md) | Sign the proof of a local test run, in place of the tested note | tooling | blocked | shellwarden | Owner direction of 2026-12-22, task 2026-12-22-hybrid-ci |
 | [B-220](backlog/B-220.md) | Join a continued line as the shell does in the check for a second test run | tooling | open | tests | Task 2026-12-22-hybrid-ci, verdict 3 (V3-1), deferred by the lead, 2026-12-22 |
+| [B-221](backlog/B-221.md) | Correct the texts that the subfolders of the task folder left | docs | open | docs | Task 2026-12-22-subfolders, verdict 2 (V2-1, V2-4) and the live check of the owner, deferred with the approval of the owner, 2026-12-22 |
+| [B-222](backlog/B-222.md) | Test the archive allow rules of the lead patch | tooling | open | tests | Task 2026-12-22-subfolders, verdict 2 (V2-3), deferred with the approval of the owner, 2026-12-22 |
 
 ## Done
 
