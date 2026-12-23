@@ -4,8 +4,8 @@ tools:
   deny:
     remove:
       - "Skill(simplify)"
-# Owner decision of 2026-12-13: the developer runs with high effort.
-model: {name: sonnet, effort: high}
+# Owner decision of 2026-12-23: the developers run on opus with medium effort.
+model: {name: opus, effort: medium}
 prompt: |
   Project parts of the definition of done. They add to the checks above, with
   the same numbers.
