@@ -27,6 +27,7 @@ const (
 	stateOpen    = "open"
 	stateClaimed = "fix claimed"
 	stateDone    = "verified"
+	noTable      = "has no table with the columns of the template findings"
 	// registerHead is the start of a register: its rows start at line 5.
 	registerHead = "# Findings\n\n| ID | Rank | Kind | Finding | State | Evidence |\n|---|---|---|---|---|---|\n"
 	// olderHead is the start of a register from before the template.
@@ -79,7 +80,6 @@ func TestCheckRegister(t *testing.T) {
 	form := func(message string) []string { return []string{"findings.md: register-form: " + message} }
 	noKind := func(line int) string { return "line " + strconv.Itoa(line) + ": the column kind is empty" }
 	good := row("R1-1", kindLimit, stateOpen, "")
-	const noTable = "has no table with the columns of the template findings"
 	const badCells = `line 5: the row has another number of cells than the header: write \| for a | in a cell`
 	const badState = "line 5: the state does not start with open, fix claimed, verified, deferred or waived"
 	cases := []lineCase{
@@ -145,7 +145,6 @@ func TestFindingsTemplateColumns(t *testing.T) {
 	if len(r.Notes) != 0 {
 		t.Errorf("notes %v, want none", r.Notes)
 	}
-	const noTable = "has no table with the columns of the template findings"
 	cases := map[string]string{
 		"ID": noTable, "State": noTable, "Rank": "lacks the column rank", "Finding": "lacks the column finding",
 		"Evidence": "lacks the column evidence", "Kind": "",
@@ -393,10 +392,8 @@ func landingFolders(t *testing.T) []landingFolder {
 		return "findings.md: not-verified: " + ids + " is " + state +
 			": no landing before it is verified, deferred or waived"
 	}
-	noProof := func(ids string) string {
-		return "findings.md: not-verified: " + ids +
-			" is verified, but its evidence names no review or verdict file of the task folder"
-	}
+	const noProof = "findings.md: not-verified: R1-1 is verified, but its evidence names no review or verdict " +
+		"file of the task folder"
 	review := files{fileReviewRev: "x\n", fileVerdictAdv: "x\n"}
 	found := output(t, tReview).with(t, "VERDICT", vNits).with(t, "FINDINGS", "P0 0, P1 0, P2 1").text("Review")
 	later := found + "\n" + roundSection("Round 2", output(t, tReview))
@@ -417,12 +414,14 @@ func landingFolders(t *testing.T) []landingFolder {
 			"verified with no file name",
 			review.with(fileFindings, registerHead+row("R1-1", "k", stateDone, "round 2")),
 			1,
-			[]string{noProof("R1-1")},
+			[]string{noProof},
 		},
 		{"verified by a report", review.with(fileReportDev, "x\n").with(fileFindings, registerHead+
-			row("R1-1", "k", stateDone, fileReportDev)), 1, []string{noProof("R1-1")}},
+			row("R1-1", "k", stateDone, fileReportDev)), 1, []string{noProof}},
 		{"verified by a file that is not there", files{fileFindings: registerHead +
-			row("R1-1", "k", stateDone, fileReviewRev)}, 1, []string{noProof("R1-1")}},
+			row("R1-1", "k", stateDone, fileReviewRev)}, 1, []string{noProof}},
+		{"verified by a longer name", review.with(fileFindings, registerHead+
+			row("R1-1", "k", stateDone, "old-"+fileReviewRev)), 1, []string{noProof}},
 		{"an older register", files{fileFindings: olderHead + "| R1-1 | r | P1 | t | verified | - |\n" +
 			"| R1-2 | r | P1 | t | fix claimed | - |\n"}, 1, []string{notReady("R1-2", stateClaimed)}},
 		{
@@ -457,7 +456,7 @@ func landingFolders(t *testing.T) []landingFolder {
 // TestCheckLanding checks which findings stop a landing.
 func TestCheckLanding(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 12)
+	compared := testutil.CountCases(t, 13)
 	for _, c := range landingFolders(t) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

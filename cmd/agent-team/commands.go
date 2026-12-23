@@ -112,12 +112,13 @@ func (s spec) parse(args []string) (*call, error) {
 	targets := map[string]*string{
 		flagTeam: &c.team, flagSessionFile: &c.sessionFile, flagID: &c.id, flagMember: &c.member,
 	}
+	switches := map[string]*bool{flagLanding: &c.landing}
 	for _, n := range s.flags {
-		if n == flagLanding {
-			fs.BoolVar(&c.landing, n, false, "")
-			continue
+		if target, isSwitch := switches[n]; isSwitch {
+			fs.BoolVar(target, n, false, "")
+		} else {
+			fs.StringVar(targets[n], n, "", "")
 		}
-		fs.StringVar(targets[n], n, "", "")
 	}
 	err := fs.Parse(args)
 	if err != nil {

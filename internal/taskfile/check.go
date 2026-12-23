@@ -498,9 +498,8 @@ func checkBriefName(s *sink, tf taskFile, values map[string]string) {
 		return
 	}
 	// checkVerdictNumber reports a value that is not a number.
-	if isNumber(number) && round != verdictRound+number {
-		s.addf(BadValue, "%s is %q, but %s is %s: write %s%[4]s", fieldRound, round, fieldVerdictNumber, number,
-			verdictRound)
+	if want := verdictRound + number; isNumber(number) && round != want {
+		s.addf(BadValue, "%s is %q, but %s is %s: write %s", fieldRound, round, fieldVerdictNumber, number, want)
 	}
 }
 

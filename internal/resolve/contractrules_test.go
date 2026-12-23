@@ -183,8 +183,8 @@ func landingRules() []contractRule {
 		{15, "If the task has a `findings.md`, a review or a verdict, run `agent-team task check --landing '", l},
 		{15, "/<task id>'`. It prints each finding that is still `open` or `fix claimed`, and each `verified` one " +
 			"whose evidence names no review and no verdict.", l},
-		{15, "With a reviewer or an adversarial reviewer, correct each problem before you land.", l},
-		{15, "With neither, its output is your list of the findings that are not verified.", l},
+		{15, corrects, l},
+		{15, givesLines, l},
 		{15, "Then give the user the list of all P2 findings with their states, with " +
 			"each deferred one as a proposed follow-up task, and the list of your lead rulings, with each owner " +
 			"question of a review or a verdict.", l},
