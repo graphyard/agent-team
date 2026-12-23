@@ -582,7 +582,7 @@ def folder_allows(cwd):
         return False
     parts = work_parts(path)
     if parts:
-        return len(parts) > 2 and parts[1] == "worktrees" or len(parts) > 1 and parts[1] == "probes-" + MEMBER
+        return len(parts) > 2 and parts[1] == "worktrees" or parts[1:3] == ["outputs", "probes-" + MEMBER]
     if within(path, real(ROOT)):
         return GIT_CLASS == COORDINATOR
     return any(within(path, folder) for folder in temporary_folders())
@@ -1284,9 +1284,10 @@ def printed_files(args):
 def task_file(path):
     """Report whether path is a file of the work folder that the members read
     with the Read tool: each file of it, except one below the worktrees of a
-    task and one below a probe folder."""
+    task and one below a probe or data folder of its outputs folder."""
     parts = work_parts(real(path))
-    exempt = len(parts) > 2 and (parts[1] == "worktrees" or parts[1].startswith("probes-"))
+    exempt = (len(parts) > 2 and parts[1] == "worktrees"
+              or len(parts) > 3 and parts[1] == "outputs" and parts[2].startswith(("probes-", "data-")))
     return bool(parts) and not exempt and os.path.isfile(path)
 
 

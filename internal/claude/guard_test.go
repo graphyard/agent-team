@@ -103,7 +103,7 @@ func newGuardFixture(t *testing.T) *guardFixture {
 	}
 	f.task = filepath.Join(f.work, "t1")
 	f.worktree = filepath.Join(f.task, "worktrees", "proj")
-	f.probes = filepath.Join(f.task, "probes-"+memberAdv)
+	f.probes = filepath.Join(f.task, "outputs", "probes-"+memberAdv)
 	f.session = filepath.Join(f.root, ".agent-team", "sessions", "s1")
 	f.state = filepath.Join(f.root, ".agent-team", "state", "t")
 	mkdirs(t, f.probes, filepath.Join(f.probes, "sub"), f.session, f.state)
@@ -126,9 +126,12 @@ func newGuardFixture(t *testing.T) *guardFixture {
 func writeShownFiles(t *testing.T, f *guardFixture) {
 	t.Helper()
 	archive := filepath.Join(f.work, "archive", "t1")
-	other := filepath.Join(f.task, "probes-reviewer")
-	mkdirs(t, archive, other)
+	other := filepath.Join(f.task, "outputs", "probes-reviewer")
+	mkdirs(t, archive, other, f.folder("data"), f.folder("oldprobes"), filepath.Join(f.task, "briefs"))
 	for _, path := range []string{
+		filepath.Join(f.folder("data"), "out.txt"), filepath.Join(f.folder("oldprobes"), "out.txt"),
+		filepath.Join(f.task, "briefs", "brief-developer.md"), filepath.Join(f.task, "outputs", "report-developer.md"),
+		filepath.Join(f.task, "outputs", "data-notes.md"),
 		filepath.Join(archive, "log.md"), filepath.Join(f.probes, "out.txt"), filepath.Join(other, "out.txt"),
 		filepath.Join(f.work, "notes.md"),
 		filepath.Join(f.scratch, "x"), filepath.Join(f.scratch, "script.sed"),
@@ -164,6 +167,8 @@ func (f *guardFixture) folder(name string) string {
 		"other": f.other, "outside": "/usr", "gone": filepath.Join(f.task, "worktrees", "removed"),
 		"session": f.session, "probesub": filepath.Join(f.probes, "sub"),
 		"worktrees": filepath.Join(f.task, "worktrees"),
+		"data":      filepath.Join(f.task, "outputs", "data-developer"),
+		"oldprobes": filepath.Join(f.task, "probes-"+memberAdv),
 	}[name]
 }
 
@@ -341,7 +346,7 @@ func runGuard(t *testing.T, g guardHook, stdin string, extraEnv ...string) strin
 }
 
 // guardCaseCount is the number of rows of testdata/guard-cases.json.
-const guardCaseCount = 849
+const guardCaseCount = 864
 
 // TestGuardCommands runs the guard over each command that a member is told to
 // run, and over each form that the guard refuses.
