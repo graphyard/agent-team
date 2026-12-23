@@ -202,7 +202,8 @@ W has four checks of the folder `.github/workflows/`:
 4. **One step runs the tests** (`TestOneStepRunsTheTests`). Of all steps of all
    jobs of `ci.yml`, exactly one runs `make` with the target `test` or `check`.
    It is the step of the job `go` with the condition of the skip. The check
-   removes the text between quotes first, so an `echo` of the words does not
+   first joins each continued line with the next one, as the shell does. Then
+   it removes the text between quotes, so an `echo` of the words does not
    count.
 
 The outline has one line for each key of the file but `name` and `jobs`, one for
@@ -306,7 +307,7 @@ three tests of the folder that loop count 3 files, so an empty folder fails.
 | G8 | `nosecrets.PAT` | no |
 | G9 | `secretsmanager` | no |
 
-`TestTestSteps` counts 13.
+`TestTestSteps` counts 14.
 
 | ID | Steps | Found |
 |---|---|---|
@@ -323,6 +324,7 @@ three tests of the folder that loop count 3 files, so an empty folder fails.
 | R11 | `make test` in two jobs, one with a condition | both, each with its condition |
 | R12 | `make test>out.log` | yes |
 | R13 | `make test-data` | no |
+| R14 | `make lint \`, then `test` on the next line, and in a second job the same words in double quotes | only the first job |
 
 `TestDecodeWorkflow` counts 6.
 
@@ -343,7 +345,9 @@ targets only. In the `Makefile`, `check` and `push` run `test`, and so do
 `.githooks/pre-push` and `scripts/check-commit.sh`. The fourth check covers
 `make test` and `make check`. It does not see `make push`, the two scripts, a
 `go test` step, another script or action that runs the tests, a target in quotes
-or in a variable, or `$(MAKE)`.
+or in a variable, or `$(MAKE)`. It also does not see `gmake`, a whole command
+in quotes (`bash -c "make test"`), or `make test` between two apostrophes on
+one line.
 
 ### 3.4 What the test refuses, and what it cannot see
 
@@ -756,7 +760,7 @@ grep -c -E '^\| M[0-9]+ \|' "$PLAN"  # 42 mutants (3.4)
 grep -c -E '^\| X[0-9]+ \|' "$PLAN"  # 7 changes of the plan review (3.4)
 grep -c -E '^\| F[0-9]+ \|' "$PLAN"  # 20 fixtures (3.3)
 grep -c -E '^\| G[0-9]+ \|' "$PLAN"  # 9 fixtures (3.3)
-grep -c -E '^\| R[0-9]+ \|' "$PLAN"  # 13 fixtures (3.3)
+grep -c -E '^\| R[0-9]+ \|' "$PLAN"  # 14 fixtures (3.3)
 grep -c -E '^\| P[0-9]+ \|' "$PLAN"  # 6 fixtures (3.3)
 grep -c -E '^\| S[0-9]+ \|' "$PLAN"  # 17 sentences (3.6)
 ```
