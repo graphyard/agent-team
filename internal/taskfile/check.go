@@ -26,20 +26,58 @@ const (
 	itemSep = "; "
 )
 
+// The folders of a task folder that hold task files. The task brief stays at the
+// top. A probe or data folder of a member is in outputsDir.
+const (
+	topDir       = ""
+	briefsDir    = "briefs"
+	outputsDir   = "outputs"
+	probesPrefix = "probes-"
+	dataPrefix   = "data-"
+)
+
+// dirOf returns the folder of the file name in a task folder: the folder of its
+// kind, and the top for task-brief.md and for a name that is not a task file.
+func dirOf(name string) string {
+	tf, _ := parseFileName(name)
+	if tf.kind == kindBrief {
+		return briefsDir
+	}
+	if tf.kind == kindReport || tf.kind == kindReview || tf.kind == kindVerdict {
+		return outputsDir
+	}
+	return topDir
+}
+
+// placeText says where the folder dir is, for a message.
+func placeText(dir string) string {
+	if dir == topDir {
+		return "the top of the task folder"
+	}
+	return dir + "/"
+}
+
 // IsBriefTemplate reports whether name is the name of a template of a brief of a
 // member: it ends in "-brief" and is not task-brief. Safe for concurrent use.
 func IsBriefTemplate(name string) bool {
 	return strings.HasSuffix(name, briefSuffix) && name != templateTaskBrief
 }
 
+// entryKey names an entry of the top of a task folder, of briefsDir or of
+// outputsDir.
+type entryKey struct{ dir, name string }
+
 // folder is a task folder that a check reads. It holds what the checks of one
 // file need to know about the other files.
 type folder struct {
-	id        string
-	path      string
-	headers   map[string][]Field // by template name
-	entries   map[string]bool    // by name, each entry of the folder: true for a regular file
-	listing   []string           // the files that the default scan reads, by name
+	id      string
+	path    string
+	headers map[string][]Field // by template name
+	entries map[entryKey]bool  // true for a regular file
+	// stray are the problems of the default scan that are not about the content
+	// of a file: a folder in a wrong place or with a wrong name.
+	stray     []Problem
+	listing   []string // the files that the default scan reads, sorted by name
 	parsed    map[string]taskFile
 	briefs    map[string][]string // by member: the first brief, then the round files by number
 	cache     map[string][]byte
@@ -47,10 +85,13 @@ type folder struct {
 	templated bool            // a brief with a TEMPLATE field is among the checked files
 }
 
-// Check checks the task files of a task folder against the templates. With no
-// names it checks each regular file at the top of the folder that is named
-// task-brief.md or starts with brief, report, review or verdict and ends in
-// .md; with names it checks those files, each one time. When a checked brief
+// Check checks the task files of a task folder against the templates. The task
+// brief is at the top of the folder, a brief in briefs/ and a report, a review
+// or a verdict in outputs/; a file in another of these places is misplaced. A
+// name is the bare name of a file. With no names it checks each regular file of
+// these three places that is named task-brief.md or starts with brief, report,
+// review or verdict and ends in .md, and it reports a probe or data folder at
+// the top; with names it checks those files, each one time. When a checked brief
 // has a TEMPLATE field, it also checks task-brief.md, which the conditions of
 // that brief name. templates holds the text of each template by name, as the
 // library loader gives it. The rules are in section 5.1 of the team workflow
@@ -72,22 +113,22 @@ func checkListed(
 	if err != nil {
 		return nil, err
 	}
-	selected := f.listing
+	selected, stray := f.listing, f.stray
 	if len(names) > 0 {
-		selected = slices.Compact(slices.Sorted(slices.Values(names)))
+		selected, stray = slices.Compact(slices.Sorted(slices.Values(names))), nil
 	}
-	if len(selected) == 0 {
+	if len(selected)+len(stray) == 0 {
 		return nil, ErrNoFiles
 	}
-	res := &Result{Checked: len(selected)}
+	res := &Result{Checked: len(selected) + len(stray), Problems: stray}
 	for _, name := range selected {
 		f.checkFile(&sink{file: name, res: res})
 	}
 	if f.templated {
 		f.checkTaskBriefOfBriefs(res, slices.Contains(selected, taskBriefName))
-		// The problems of the task brief come last: put them in the order of the files.
-		slices.SortStableFunc(res.Problems, func(a, b Problem) int { return cmp.Compare(a.File, b.File) })
 	}
+	// The problems of a stray folder and of the task brief are out of order.
+	slices.SortStableFunc(res.Problems, func(a, b Problem) int { return cmp.Compare(a.File, b.File) })
 	return res, nil
 }
 
@@ -97,7 +138,7 @@ func checkListed(
 func (f *folder) checkTaskBriefOfBriefs(res *Result, checked bool) {
 	s := &sink{file: taskBriefName, res: res}
 	switch {
-	case !f.entries[taskBriefName]:
+	case len(f.places(taskBriefName)) == 0:
 		s.addf(NoTaskBrief, "the folder has a brief from the templates and no %s: write it from the template %s",
 			taskBriefName, templateTaskBrief)
 	case !checked:
@@ -112,7 +153,7 @@ func openFolder(
 	path string, templates map[string][]byte, readDir func(dir string) ([]fs.DirEntry, error),
 ) (*folder, error) {
 	f := &folder{
-		path: path, headers: map[string][]Field{}, entries: map[string]bool{},
+		path: path, headers: map[string][]Field{}, entries: map[entryKey]bool{},
 		parsed: map[string]taskFile{}, briefs: map[string][]string{}, cache: map[string][]byte{},
 	}
 	for name, data := range templates {
@@ -128,34 +169,81 @@ func openFolder(
 		return nil, fmt.Errorf("task folder: %w", err)
 	}
 	f.id = filepath.Base(abs)
-	entries, err := readDir(path)
+	err = f.scan(readDir)
 	if err != nil {
 		return nil, fmt.Errorf("read task folder: %w", err)
 	}
-	for _, e := range entries {
-		f.add(e)
-	}
+	slices.Sort(f.listing)
+	f.listing = slices.Compact(f.listing) // a name can be in two places
 	for _, list := range f.briefs {
 		slices.SortFunc(list, func(a, b string) int { return cmp.Compare(f.parsed[a].round, f.parsed[b].round) })
 	}
 	return f, nil
 }
 
-// add records each entry of the folder, and lists the files that the default
-// scan reads.
-func (f *folder) add(e fs.DirEntry) {
+// scan records the entries of the top of the folder, of briefs/ and of
+// outputs/. It reads no other folder, and it follows no link.
+func (f *folder) scan(readDir func(dir string) ([]fs.DirEntry, error)) error {
+	top, err := readDir(f.path)
+	if err != nil {
+		return err
+	}
+	for _, e := range top {
+		name := e.Name()
+		switch {
+		case name == briefsDir || name == outputsDir:
+			if !e.IsDir() {
+				f.addStray(name, FileName, "is not a folder")
+				continue
+			}
+			sub, err := readDir(filepath.Join(f.path, name))
+			if err != nil {
+				return err
+			}
+			for _, entry := range sub {
+				f.add(name, entry)
+			}
+		case e.IsDir() && (strings.EqualFold(name, briefsDir) || strings.EqualFold(name, outputsDir)):
+			f.addStray(name, FileName, "is not the folder "+strings.ToLower(name)+"/: rename it")
+		case e.IsDir() && (strings.HasPrefix(name, probesPrefix) || strings.HasPrefix(name, dataPrefix)):
+			f.addStray(name, Misplaced, "is a folder at "+placeText(topDir)+": move it to "+placeText(outputsDir))
+		default:
+			f.add(topDir, e)
+		}
+	}
+	return nil
+}
+
+// addStray records a problem of the default scan that names an entry of the top.
+func (f *folder) addStray(name string, kind ProblemKind, message string) {
+	f.stray = append(f.stray, Problem{File: name, Kind: kind, Message: message})
+}
+
+// add records an entry of the folder dir, and lists the files that the default
+// scan reads. Only a brief in briefs/ is a brief of its member.
+func (f *folder) add(dir string, e fs.DirEntry) {
 	name, regular := e.Name(), e.Type().IsRegular()
-	f.entries[name] = regular
+	f.entries[entryKey{dir, name}] = regular
 	if !regular || !scansByDefault(name) {
 		return
 	}
 	f.listing = append(f.listing, name)
 	if tf, ok := parseFileName(name); ok {
 		f.parsed[name] = tf
-		if tf.kind == kindBrief {
+		if tf.kind == kindBrief && dir == briefsDir {
 			f.briefs[tf.member] = append(f.briefs[tf.member], name)
 		}
 	}
+}
+
+// has reports whether the file name is a regular file in its folder.
+func (f *folder) has(name string) bool { return f.entries[entryKey{dirOf(name), name}] }
+
+// places returns each folder of the task folder that holds a regular file name.
+func (f *folder) places(name string) []string {
+	return slices.DeleteFunc([]string{topDir, briefsDir, outputsDir}, func(dir string) bool {
+		return !f.entries[entryKey{dir, name}]
+	})
 }
 
 // read returns the content of a file of the folder. It reads each file one time.
@@ -163,7 +251,7 @@ func (f *folder) read(name string) ([]byte, error) {
 	if data, ok := f.cache[name]; ok {
 		return data, nil
 	}
-	data, err := os.ReadFile(filepath.Join(f.path, name)) //nolint:gosec // a file of the task folder
+	data, err := os.ReadFile(filepath.Join(f.path, dirOf(name), name)) //nolint:gosec // a file of the task folder
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", name, err)
 	}
@@ -178,8 +266,17 @@ func (f *folder) checkFile(s *sink) {
 		s.addf(FileName, "is not the name of a task file: use %s", nameForms)
 		return
 	}
-	if !f.entries[s.file] {
-		s.add(FileName, f.unreadable(s.file))
+	dir, found := dirOf(s.file), f.places(s.file)
+	for _, other := range found {
+		if other != dir {
+			s.addf(Misplaced, "is in %s: move it to %s", placeText(other), placeText(dir))
+		}
+	}
+	if !f.has(s.file) {
+		// The line of a misplaced file says where it is.
+		if _, there := f.entries[entryKey{dir, s.file}]; there || len(found) == 0 {
+			s.add(FileName, f.unreadable(s.file))
+		}
 		return
 	}
 	data, err := f.read(s.file)
@@ -199,13 +296,17 @@ func (f *folder) checkFile(s *sink) {
 	}
 }
 
-// unreadable says why a named file is not a regular file of the folder. It
+// unreadable says why a named file is not a regular file of its folder. It
 // takes name as the folder lists it, so a name of another case does not exist.
 func (f *folder) unreadable(name string) string {
-	if _, ok := f.entries[name]; !ok {
+	dir := dirOf(name)
+	if _, ok := f.entries[entryKey{dir, name}]; ok {
+		return "is not a regular file"
+	}
+	if dir == topDir {
 		return "does not exist"
 	}
-	return "is not a regular file"
+	return "does not exist in " + placeText(dir)
 }
 
 // checkTaskBrief checks task-brief.md.
@@ -230,7 +331,7 @@ func (f *folder) checkTaskID(s *sink, values map[string]string) {
 // which is empty when the file has no such item. It returns nil when the file
 // is missing or cannot be read: then no ID is known to be wrong.
 func (f *folder) taskItemIDs() map[string]bool {
-	if f.taskIDs != nil || !f.entries[taskBriefName] {
+	if f.taskIDs != nil || !f.has(taskBriefName) {
 		return f.taskIDs
 	}
 	data, err := f.read(taskBriefName) // the check of task-brief.md reports err
@@ -289,11 +390,15 @@ func (f *folder) checkBrief(s *sink, tf taskFile, data []byte) {
 }
 
 // checkBuildsOn checks the file that the round file tf builds on: it is a
-// regular file at the top of the folder, by its exact name, and it is not tf or
+// regular file in the folder of its kind, by its exact name, and it is not tf or
 // a later round file of its member.
 func (f *folder) checkBuildsOn(s *sink, tf taskFile, builds string) {
-	if !f.entries[builds] {
-		s.addf(BadValue, "%s is %q, which is not a file of the task folder", fieldBuildsOn, builds)
+	if !f.has(builds) {
+		in := "the task folder"
+		if dir := dirOf(builds); dir != topDir {
+			in = placeText(dir)
+		}
+		s.addf(BadValue, "%s is %q, which is not a file of %s", fieldBuildsOn, builds, in)
 		return
 	}
 	if b, ok := parseFileName(builds); ok && b.kind == kindBrief && b.member == tf.member && b.round >= tf.round {

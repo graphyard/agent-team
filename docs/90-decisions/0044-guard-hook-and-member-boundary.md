@@ -1,6 +1,6 @@
 # ADR 0044: A guard hook and a member boundary
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0047](0047-subfolders-of-a-task-folder.md) (the folders where git runs, and the files that `task-read` leaves out)
 - Date: 2026-12-20
 - Amends: [ADR 0035](0035-auto-mode-and-named-deny-rules.md) (the Claude
   config folder that `CLAUDE_CONFIG_DIR` names, which its boundary table

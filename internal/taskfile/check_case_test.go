@@ -19,7 +19,7 @@ func checkIgnoringCase(t *testing.T, in files, aliases []string, names ...string
 	dir := writeFolder(t, in)
 	paths := make([]string, len(aliases))
 	for i, a := range aliases {
-		paths[i] = filepath.Join(dir, a)
+		paths[i] = filepath.Join(dir, pathOf(a))
 	}
 	r, err := taskfile.CheckWith(testutil.IgnoreCase(t, paths...), dir, names, coreTemplates(t))
 	if err != nil {
@@ -28,7 +28,7 @@ func checkIgnoringCase(t *testing.T, in files, aliases []string, names ...string
 	return r
 }
 
-// folderReport is a folder of the task folder with the name of a report.
+// folderReport is a folder of outputs/ with the name of a report.
 const folderReport = "report-qa.md"
 
 // TestCheckBuildsOnExactName checks that BUILDS ON names a file only by its
@@ -41,7 +41,7 @@ func TestCheckBuildsOnExactName(t *testing.T) {
 	}{
 		{builds: fileBriefDev},
 		{builds: fileLog},
-		{builds: "Brief-developer.md", alias: "Brief-developer.md", bad: true},
+		{builds: "Brief-developer.md", alias: "briefs/Brief-developer.md", bad: true},
 		{builds: "Log.md", alias: "Log.md", bad: true},
 		{builds: folderReport, bad: true},
 	}
@@ -50,7 +50,7 @@ func TestCheckBuildsOnExactName(t *testing.T) {
 		t.Run(tc.builds, func(t *testing.T) {
 			t.Parallel()
 			compared()
-			in := goodFolder(t).with(fileLog, "x").with(folderReport+"/x", "x").
+			in := goodFolder(t).with(fileLog, "x").with("outputs/"+folderReport+"/x", "x").
 				with(fileRoundOneDev, round(t, 1, tc.builds).text("Brief"))
 			var aliases []string
 			if tc.alias != "" {
@@ -71,7 +71,7 @@ func TestCheckBuildsOnExactName(t *testing.T) {
 func TestCheckArgumentExactName(t *testing.T) {
 	t.Parallel()
 	const onDisk = "Report-developer.md"
-	in := goodFolder(t).without(fileReportDev).with(onDisk, "x")
+	in := goodFolder(t).without(fileReportDev).with("outputs/"+onDisk, "x")
 	r := checkIgnoringCase(t, in, []string{fileReportDev}, fileReportDev)
 	wantKinds(t, r, one(fileReportDev, kFileName)...)
 	if len(r.Problems) != 1 || !strings.Contains(r.Problems[0].Message, "does not exist") {

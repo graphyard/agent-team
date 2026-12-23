@@ -50,7 +50,7 @@ var (
 	errMemberNeeded  = errors.New("--member is required")
 	errNoMember      = errors.New("no such member")
 	errFolderNeeded  = errors.New("a task folder is required")
-	errFileHasSlash  = errors.New("a <file> is the name of a file in the task folder, with no /")
+	errFileHasSlash  = errors.New("a <file> is the name of a task file, with no /: the command finds its folder")
 	errFlagAfter     = errors.New("a flag after the task folder is not known")
 )
 

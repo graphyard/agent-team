@@ -267,7 +267,7 @@ func TestCheckVerdictNumberUnreadable(t *testing.T) {
 	}
 	second := verdictRound(t, fileBriefAdv, "1").text("Brief")
 	dir := writeFolder(t, goodFolder(t).without(fileVerdictAdv).with(fileBriefAdvFix, second))
-	err := os.Chmod(filepath.Join(dir, fileBriefAdv), 0)
+	err := os.Chmod(filepath.Join(dir, pathOf(fileBriefAdv)), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
