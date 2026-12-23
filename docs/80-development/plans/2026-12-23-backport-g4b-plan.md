@@ -632,8 +632,9 @@ rules for the content.
   states and all ranks count. With 2 or more such rows, `OPEN FINDINGS` must have a
   line `Generated test for <ID>: <the test or the check>` for one of the named
   findings of that kind. Kinds are compared without case and extra blanks. The round
-  of a row is its first ID without the part after the last `-`. An ID `N<n>` names no
-  round, so all rows with such a first ID are one round.
+  of a row is its first ID without the member name and without the part after the last
+  `-`: `reviewer:R1-1` and `reviewer-2:R1-2` are both in the round `R1`. An ID `N<n>`
+  names no round, so all rows with such a first ID are one round.
 - **`status.md`** (`stale-status`, `missing-field`). When `OPEN FINDINGS` starts with
   `none`, it names each finding of `findings.md` that is `open` or `fix claimed` by its
   ID, for example `none of rank P0 or P1. P2: R1-2`. One ID of a row with two IDs is
@@ -891,7 +892,7 @@ because a table cell cannot show it well.
 | What confirms a claimed fix | a review names the ID. A verdict gets no ID, so its `met` for the item of `DONE WHEN` of that fix confirms it, and the lead writes the name of the verdict file in the row. `merge-verdict` does not change here |
 | What the adversarial reviewer sees | the core text tells it to name its own file. A run without a name prints line numbers, IDs and states, and no text of a finding |
 | What counts for a kind | rows from other rounds before the last named row, with each state and each rank. The finding of the brief and the rows of its own round do not count. Each kind of a brief is counted alone. Two rows of one earlier round are enough |
-| The round of an ID | the ID without the part after the last `-`: `R1-1` has the round `R1`, `reviewer-2:R1-1` has `reviewer-2:R1`, and `V1-1` has `V1`. An ID `N<n>` names no round, so all such rows are one round. For a row with IDs from two rounds, the first ID counts (G4b-R16) |
+| The round of an ID | the ID without the part after the last `-`: `R1-1` has the round `R1`, and `V1-1` has `V1`. The member name does not count: `reviewer:R1-1` and `reviewer-2:R1-1` are both in the round `R1` (G4b-R21). An ID `N<n>` names no round, so all such rows are one round. For a row with IDs from two rounds, the first ID counts (G4b-R16) |
 | An ID in a text (`OPEN FINDINGS`, the line for the test) | the whole ID, with its member name. `R1-1` is not in `R1-10` or in `reviewer-2:R1-1`. One ID of a row with two IDs is enough |
 | A status in the middle of a task | `none open; R1-1 is fix claimed` is right. When the value starts with `none`, only a finding that it does not name is a problem |
 | Plan review and merge verdict | one series of `VERDICT NUMBER` for both. A plan review needs a fresh context, does not count for the limit, and never lets a task land |
@@ -1029,7 +1030,8 @@ have, because it does not say who confirmed the fix.
   register has; a test that is named and does not exist. A register of the older forms.
 - `no-control`: a search with another command that is not in an item `Search:`; a place that
   the search does not find; one search for two lists; a hit with no "change" or "keep".
-- `repeated-kind` too: `N<n>` rows of two different reports, which count as one round; a row
+- `repeated-kind` too: `N<n>` rows of two different reports, which count as one round; the first
+  review of a second reviewer that comes after a fix, which counts as round 1; a row
   with IDs from two rounds, which counts for the first one only.
 - `no-control` can refuse an item that is no search: a dependent that itself calls such a
   command, for example `` `scripts/find.sh:4` calls `git grep -n limit`: change ``. The lead

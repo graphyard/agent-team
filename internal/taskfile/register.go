@@ -98,12 +98,14 @@ func (f finding) kind() string {
 	return strings.ToLower(strings.Join(strings.Fields(f.cells[columnKind]), " "))
 }
 
-// round returns the part of the first ID that names its round: R1 of R1-2.
+// round returns the part of the first ID that names its round: R1 of
+// reviewer:R1-2. The member does not count: the first reviews of two reviewers are
+// one round.
 func (f finding) round() string {
 	if len(f.ids) == 0 {
 		return ""
 	}
-	id := f.ids[0]
+	id := f.ids[0][strings.LastIndex(f.ids[0], ":")+1:]
 	if aloneID.MatchString(id) {
 		return numberedAlone
 	}

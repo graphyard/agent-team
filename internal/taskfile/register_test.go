@@ -297,8 +297,73 @@ func repeatedCases() []repeatedCase {
 			"rows with no ID, then a verdict", registerHead + openRows("-", "-", "V2-1"), "V2-1",
 			[]string{repeatedLine("V2-1", "2", "5, 6")},
 		},
+		{
+			"the first reviews of two reviewers",
+			registerHead + openRows("reviewer:R1-1", "reviewer:R1-2", "reviewer-2:R1-1"),
+			"reviewer:R1-1, reviewer:R1-2, reviewer-2:R1-1", nil,
+		},
 		{"no finding", three, noneValue, nil},
 		{"an older register", olderHead + "| R1-1 | r | P1 | t | open | x |\n", "R1-1", nil},
+	}
+}
+
+// idForm is a form of the ID of a finding.
+type idForm struct {
+	letter string // R for a review, V for a verdict, N for a finding of a report
+	member string // with its colon, or empty
+	round  int
+}
+
+// id returns the ID of the finding with the number n. An ID N<n> has no place for
+// its round, so the round is only a part of its number.
+func (f idForm) id(n int) string {
+	dash := "-"
+	if f.letter == "N" {
+		dash = ""
+	}
+	return f.member + f.letter + strconv.Itoa(f.round) + dash + strconv.Itoa(n)
+}
+
+// sameRound reports whether two forms are one round: the member does not count,
+// and all IDs N<n> are one round.
+func (f idForm) sameRound(other idForm) bool {
+	return f.letter == other.letter && (f.letter == "N" || f.round == other.round)
+}
+
+// TestRoundOfEachID checks each pair of the forms of an ID: with two rows of the
+// first form and one of the second, the kind is repeated only when the forms are
+// two rounds.
+func TestRoundOfEachID(t *testing.T) {
+	t.Parallel()
+	forms := make([]idForm, 0, 18)
+	for _, letter := range []string{"R", "V", "N"} {
+		for _, name := range []string{"", "reviewer:", "reviewer-2:"} {
+			for _, n := range []int{1, 2} {
+				forms = append(forms, idForm{letter, name, n})
+			}
+		}
+	}
+	base := goodFolder(t)
+	pairs := map[bool]int{} // by: the two forms are one round
+	for i, first := range forms {
+		for _, second := range forms[i:] {
+			same := first.sameRound(second)
+			pairs[same]++
+			ids := []string{first.id(1), first.id(2), second.id(3)}
+			var want []string
+			if !same {
+				want = []string{repeatedLine(ids[2], "2", "5, 6")}
+			}
+			fix := round(t, 1, fileBriefDev).with(t, fOpenFinding, ids[2]).text("Brief")
+			in := base.with(fileRoundOneDev, fix).with(fileFindings, registerHead+openRows(ids...))
+			if got := lines(run(t, in, fileRoundOneDev)); !slices.Equal(got, want) {
+				t.Errorf("%v: problems %q, want %q", ids, got, want)
+			}
+		}
+	}
+	// 18 forms: 3 letters, 3 names, 2 rounds.
+	if pairs[true] != 45 || pairs[false] != 126 {
+		t.Errorf("compared %d pairs of one round and %d of two, want 45 and 126", pairs[true], pairs[false])
 	}
 }
 
@@ -306,7 +371,7 @@ func repeatedCases() []repeatedCase {
 // more rows from earlier rounds names the generated test.
 func TestCheckRepeatedKind(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 36)
+	compared := testutil.CountCases(t, 37)
 	for _, c := range slices.Concat(repeatedCases(), testLineCases()) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

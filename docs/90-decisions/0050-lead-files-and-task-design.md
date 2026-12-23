@@ -74,6 +74,7 @@ is the one home of the rules of the checks.
 | A template `findings` with six columns | The form was only a sentence, so a command could not read it. A table is one line for each finding | The eight columns of the older registers: Source repeats the ID, and three columns say what Finding and Evidence can say. A file for each finding: only the lead writes them, so there is no conflict to avoid |
 | The column Kind, in free words | A count of a mistake is only possible when the row names it. In one task a kind had 4 rows in 3 rounds, and two written rules did not stop it | A fixed list of kinds: the core cannot know the mistakes of a project |
 | The limit of 2 earlier rows, from one or more other rounds | Two earlier rows show that the mistake was in two places, and the new one shows that the fixes did not find each place. It does not matter if one round or two rounds found the first two | 1 row: the first time that a mistake comes back would already ask for a generated test. Rounds in place of rows: two finds in the first review and one in the second would pass. Rows of the same round too: the first review alone could ask for it |
+| The member name does not count for the round | The first reviews of two reviewers look at the same commit, so the fix round after them is the first one | The member name counts: the check refuses a good first fix round of a team with two reviewers |
 | All `N<n>` rows are one round | The ID names no round. Three rows of one report are one look at the work | Each `N` row is a round: the check refuses a good brief after one report. A column for the round: the lead fills it for each row, only for this case |
 | All states and ranks count | A deferred row or a P2 row is the same mistake | Only open P0 and P1 rows: a kind with deferred rows would start at 0 |
 | The line `Generated test for <ID>:` in `OPEN FINDINGS` | The field is there, and it names the findings already | A new field: each older brief and each project template would lack it |
@@ -96,8 +97,10 @@ is the one home of the rules of the checks.
 - `repeated-kind`: a kind with other words. A finding that `OPEN FINDINGS` does not name
   by its whole ID, for example in the range `R1-1 to R1-4`, or without the member name
   that the register has. A named test that does not exist. A register with no column
-  Kind. The `N<n>` rows of two reports count as one round. A row with IDs from two
-  rounds counts for the round of the first ID only.
+  Kind. The `N<n>` rows of two reports count as one round. The member name does not
+  count for the round, so the first review of a second reviewer that comes after a fix
+  counts as round 1. A row with IDs from two rounds counts for the round of the first ID
+  only.
 - `no-control`: a search with another command that is not in an item `Search:`. A place
   that the search does not find. One search for two lists, and two searches in one item. A hit with no "change" and no
   "keep". The check can also refuse an item that is no search, when a dependent itself
