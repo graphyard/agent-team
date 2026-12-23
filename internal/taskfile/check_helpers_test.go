@@ -245,7 +245,24 @@ func (f files) report(fl fields) files { return f.with(fileReportDev, fl.text("R
 // review returns a copy of f with the review of the reviewer set to fl.
 func (f files) review(fl fields) files { return f.with(fileReviewRev, fl.text("Review")) }
 
-// writeFolder writes the files into a new task folder and returns its path.
+// pathOf returns the path in a task folder of the file name: a brief is in
+// briefs/, an output file in outputs/ and another file at the top. A name with a
+// slash is a path already.
+func pathOf(name string) string {
+	switch {
+	case strings.Contains(name, "/"):
+		return name
+	case strings.HasPrefix(name, "brief"):
+		return "briefs/" + name
+	case strings.HasPrefix(name, "report"), strings.HasPrefix(name, "review"), strings.HasPrefix(name, "verdict"):
+		return "outputs/" + name
+	default:
+		return name
+	}
+}
+
+// writeFolder writes the files into a new task folder, each at its path, and
+// returns the path of the folder.
 func writeFolder(t *testing.T, in files) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), folderName)
@@ -254,9 +271,10 @@ func writeFolder(t *testing.T, in files) string {
 		t.Fatal(err)
 	}
 	for name, text := range in {
-		err = os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o750)
+		path := filepath.Join(dir, pathOf(name))
+		err = os.MkdirAll(filepath.Dir(path), 0o750)
 		if err == nil {
-			err = os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600)
+			err = os.WriteFile(path, []byte(text), 0o600)
 		}
 		if err != nil {
 			t.Fatal(err)
@@ -282,15 +300,23 @@ func run(t *testing.T, in files, names ...string) *taskfile.Result {
 	return r
 }
 
-// kinds returns "<file>: <kind>" for each problem of r, sorted.
-func kinds(r *taskfile.Result) []string {
+// problemTexts returns the text of each problem of r, sorted.
+func problemTexts(r *taskfile.Result, text func(taskfile.Problem) string) []string {
 	out := make([]string, len(r.Problems))
 	for i, p := range r.Problems {
-		out[i] = p.File + ": " + p.Kind.String()
+		out[i] = text(p)
 	}
 	slices.Sort(out)
 	return out
 }
+
+// kinds returns "<file>: <kind>" for each problem of r, sorted.
+func kinds(r *taskfile.Result) []string {
+	return problemTexts(r, func(p taskfile.Problem) string { return p.File + ": " + p.Kind.String() })
+}
+
+// lines returns the whole line of each problem of r, sorted.
+func lines(r *taskfile.Result) []string { return problemTexts(r, taskfile.Problem.String) }
 
 // wantKinds fails t unless the problems of r are exactly want, in any order.
 func wantKinds(t *testing.T, r *taskfile.Result, want ...string) {

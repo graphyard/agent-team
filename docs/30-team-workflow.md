@@ -519,8 +519,9 @@ each ruling into `log.md`.
 task folder, `MEMBER` is the member of the file name, and `ROUND` and `BUILDS ON`
 fit the file name (a file `brief-<member>.md` has `first brief` and `none`; a file
 `brief-<member>-fix-<n>.md` names its kind and number, and the file that it builds
-on exists, by its [exact name](20-config-generator.md#7-inputs), and is not that
-round file or a later round file of its member). In an
+on exists in the folder of its kind, by its
+[exact name](20-config-generator.md#7-inputs), and is not that round file or a
+later round file of its member). In an
 output file, `FINDINGS` has the form `P0 <n>, P1 <n>, P2 <n>`
 and `COMMIT` has at least one full commit id. `VERDICT` is one value of the table
 above. A value that fails one of these is a `bad-value` problem.
@@ -549,8 +550,12 @@ their use by the orchestrator, belong to the
 
 **The command.** `agent-team task check <task folder> [<file>...]` checks the
 task brief and the brief, report, review and verdict files of a task folder
-against the templates in effect. The lead runs it on a file before it hands the file over, and on a
-report before it accepts the report
+against the templates in effect. The folder of a file follows from its name:
+`task-brief.md` is at the top, a brief is in `briefs/`, and a report, a review
+and a verdict are in `outputs/`
+([ADR 0047](90-decisions/0047-subfolders-of-a-task-folder.md)). A `<file>` is
+the bare name. The lead runs the command on a file before it hands the file
+over, and on a report before it accepts the report
 ([configuration generator design, section 10.1](20-config-generator.md#101-agent-team-task-check)).
 The lead needs `agent-team` on its `PATH`, in a version that has `task check`.
 When the command is missing, or does not know `task check`, the lead tells the
@@ -558,6 +563,12 @@ user, and does not report the check as passed (T-57).
 
 **Edge cases that the design answers.**
 
+- A brief or an output file that is in another of the three places of the task
+  folder, also `task-brief.md` in `briefs/` or `outputs/`, gets the problem
+  `misplaced`, which says where to move it. It is not checked, and a brief that
+  is misplaced is not the brief of an output file. So a task folder with all its
+  files at the top fails until the lead moves them. A probe folder or a data
+  folder at the top gets `misplaced` too, in a run of the whole folder.
 - A project that replaces a template: the file that a brief follows is the
   template in effect for the project, and the library loader checks the
   replacement (the rule is in the

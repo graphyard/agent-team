@@ -6,8 +6,8 @@ package taskfile
 import "errors"
 
 // ErrNoFiles is returned by [Check] when the folder has no task file to check
-// and no name was given that fails as a problem. The task folder of a team has
-// at least one task file.
+// and no folder to report, and no name was given that fails as a problem. The
+// task folder of a team has at least one task file.
 var ErrNoFiles = errors.New("no task file to check")
 
 // ErrNoTemplates is returned by [Check] when it gets no template.
@@ -56,6 +56,9 @@ const (
 	OpenFit
 	// HeadingBeforeHeader is a file that has a heading line before its first field line.
 	HeadingBeforeHeader
+	// Misplaced is a task file, or a probe or data folder, that is not in its
+	// place in the task folder.
+	Misplaced
 )
 
 // kindNames are the tokens of the problem kinds, in the order of the constants.
@@ -63,7 +66,7 @@ func kindNames() []string {
 	return []string{
 		"file-name", "missing-field", "unknown-field", "field-order", "empty-field", "unfilled-field",
 		"unknown-template", "bad-value", "done-when", "no-first-brief", "round-gap", "no-brief", "verdict-fit",
-		"no-task-brief", "open-fit", "heading-before-header",
+		"no-task-brief", "open-fit", "heading-before-header", "misplaced",
 	}
 }
 
@@ -101,7 +104,7 @@ func (n Note) String() string { return n.File + ": note: " + n.Message }
 // Result is the outcome of [Check]. The zero value is an empty result.
 type Result struct {
 	// Checked is the number of files that the command checked. A skipped file
-	// counts.
+	// counts, and so does a folder of the default scan that has a problem.
 	Checked int
 	// Problems are the defects, in the order of the files by name and then in
 	// the order of the checks.

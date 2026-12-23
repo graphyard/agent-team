@@ -2320,14 +2320,16 @@ that finds the folder from a session and a task ID, and the checks of its gates
 built.
 
 - **Arguments.** `<task folder>` is a folder, absolute or relative to the working
-  folder. Each `<file>` is the [exact name](#7-inputs) of a file in it, with no
-  `/`. A repeated name is checked once. Without a `<file>`, the command checks
-  each regular file at the top of the folder whose name is `task-brief.md` or
-  starts with `brief`, `report`, `review` or `verdict` and ends in `.md`. Other
-  files and folders are not read. When a brief with the field `TEMPLATE` is checked, the command also
-  checks `task-brief.md`, and `<n>` counts it (the rule is in section 5.1 of the
-  team workflow). A missing folder argument, an unknown flag or a `<file>` with a
-  `/` is a usage error.
+  folder. Each `<file>` is the [exact name](#7-inputs) of a task file, with no
+  `/`: the folder of a file follows from its name
+  ([team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates)).
+  A repeated name is checked once. Without a `<file>`, the command checks each
+  regular file at the top, in `briefs/` and in `outputs/` whose name is
+  `task-brief.md` or starts with `brief`, `report`, `review` or `verdict` and
+  ends in `.md`. It reads no other folder. When a brief with the field `TEMPLATE`
+  is checked, the command also checks `task-brief.md`, and `<n>` counts it (the
+  rule is in section 5.1 of the team workflow). A missing folder argument, an
+  unknown flag or a `<file>` with a `/` is a usage error.
 - **The project.** The command finds the project from the working folder and
   opens it as `validate` does, without a fetch. It reads the templates in effect
   (section 8) from the core library, the locked extension libraries and the
@@ -2348,7 +2350,10 @@ built.
      link that the command finds without a `<file>` is not read: it is not in
      `<n>` and has no note. Of the names that start with `task-brief`, a run
      without a `<file>` reads only `task-brief.md`, so `file-name` reports
-     another such name only when it is a named `<file>`.
+     another such name only when it is a named `<file>`. An entry `briefs` or
+     `outputs` that is not a folder, and a folder whose name differs from these
+     only in case, is a `file-name` problem too. The command does not follow a
+     link to a folder.
   2. The kinds of the other problems. The rule of each kind is in the
      [team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates),
      the one home of the shapes of the files. This list names the kinds and the
@@ -2364,6 +2369,7 @@ built.
      | `no-first-brief`, `round-gap` | a round file (the one that the rule names) | The edge cases |
      | `no-brief` | an output file | The edge cases |
      | `no-task-brief` | the task folder | The edge cases |
+     | `misplaced` | a task file that is not in its place; a probe or data folder at the top | The edge cases |
      | `verdict-fit` | a review or a verdict | The table of `VERDICT` and counts |
      | `open-fit` | a report | The edge cases |
 
@@ -2385,8 +2391,9 @@ built.
 - **Exit codes.** 0: the command checked at least one file (a skipped file counts)
   and found no problem.
   1: it found a problem, it checked no file (the error `no task file to check` that
-  names the folder), or it could not read the folder or open the project. 2: a
-  usage error, with the usage line.
+  names the folder), it could not read the task folder, `briefs/` or `outputs/`,
+  or it could not open the project. A missing or empty `briefs/` or `outputs/` is
+  a normal state. 2: a usage error, with the usage line.
 - **Go API.** The field line format and the checks are in the package
   `internal/taskfile`. `resolve` uses its parser to compare a replacing template
   with the core template. The entry point takes the folder, the names, and the

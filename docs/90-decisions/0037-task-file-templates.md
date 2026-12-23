@@ -1,6 +1,6 @@
 # ADR 0037: Task file templates and the task check command
 
-- Status: Accepted; amended by [ADR 0039](0039-protocols-between-members.md) (the home of the rule for the rounds of an output file), [ADR 0040](0040-superpowers-skills-and-test-first.md) (the red run rule, check 10 of the definition of done, and the steps of the coding workflow)
+- Status: Accepted; amended by [ADR 0039](0039-protocols-between-members.md) (the home of the rule for the rounds of an output file), [ADR 0040](0040-superpowers-skills-and-test-first.md) (the red run rule, check 10 of the definition of done, and the steps of the coding workflow), [ADR 0047](0047-subfolders-of-a-task-folder.md) (where `task check` looks, and its problem kinds)
 - Date: 2026-12-17
 - Amends: [ADR 0007](0007-core-developer-persona.md) (the core developer
   prompt gets a definition of done), [ADR 0010](0010-team-workflow.md) (the

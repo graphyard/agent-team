@@ -116,8 +116,8 @@ func TestCheckScanSkips(t *testing.T) {
 	})
 	t.Run("a symbolic link and a folder", func(t *testing.T) {
 		t.Parallel()
-		dir := writeFolder(t, files{fileTaskBrief: taskBrief(t).text("Task brief"), "report-dir.md/x": "x"})
-		err := os.Symlink(fileTaskBrief, filepath.Join(dir, "report-link.md"))
+		dir := writeFolder(t, files{fileTaskBrief: taskBrief(t).text("Task brief"), "outputs/report-dir.md/x": "x"})
+		err := os.Symlink("../"+fileTaskBrief, filepath.Join(dir, "outputs", "report-link.md"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -154,7 +154,7 @@ func TestCheckUnreadableFile(t *testing.T) {
 			t.Parallel()
 			compared()
 			dir := writeFolder(t, goodFolder(t))
-			err := os.Chmod(filepath.Join(dir, c.file), 0)
+			err := os.Chmod(filepath.Join(dir, pathOf(c.file)), 0)
 			if err != nil {
 				t.Fatal(err)
 			}

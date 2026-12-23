@@ -23,10 +23,11 @@ const (
 	checkCmd      = "check"
 	taskFolder    = "task-demo"
 	fileTaskBrief = "task-brief.md"
-	fileOldBrief  = "brief-developer.md"
+	fileOldBrief  = "briefs/brief-developer.md" // the path in a task folder
 	fileLog       = "log.md"
 	oldBriefText  = "# Brief\n\nDo the thing.\n"
 	summaryClean  = "checked 1 files, 0 problems\n"
+	summaryOne    = "checked 1 files, 1 problems\n"
 	noteOldBrief  = "brief-developer.md: note: has no TEMPLATE field: a brief from before the templates, " +
 		"not checked against a template\n"
 )
@@ -77,7 +78,7 @@ func taskCheckCases() []checkCase {
 			"a missing field",
 			map[string]string{fileTaskBrief: strings.Replace(goodTaskBrief, noStop, "", 1)},
 			nil, 1, "",
-			[]string{missingStop, "checked 1 files, 1 problems\n"},
+			[]string{missingStop, summaryOne},
 		},
 		{"an older brief", map[string]string{fileOldBrief: oldBriefText}, nil, 0, summaryClean, []string{noteOldBrief}},
 		{
@@ -90,11 +91,20 @@ func taskCheckCases() []checkCase {
 		},
 		{"a named file", both, []string{fileTaskBrief}, 0, summaryClean, []string{""}},
 		{
+			"a brief at the top",
+			map[string]string{"brief-developer.md": oldBriefText},
+			nil, 1, "",
+			[]string{
+				"brief-developer.md: misplaced: is in the top of the task folder: move it to briefs/\n",
+				summaryOne,
+			},
+		},
+		{
 			"a named file that is not a task file",
 			map[string]string{fileTaskBrief: goodTaskBrief, fileLog: "x"},
 			[]string{fileLog},
 			1, "",
-			[]string{"log.md: file-name: is not the name of a task file", "checked 1 files, 1 problems\n"},
+			[]string{"log.md: file-name: is not the name of a task file", summaryOne},
 		},
 	}
 }
@@ -104,7 +114,7 @@ func taskCheckCases() []checkCase {
 func TestTaskCheckCommand(t *testing.T) {
 	t.Parallel()
 	cases := taskCheckCases()
-	compared := testutil.CountCases(t, 6)
+	compared := testutil.CountCases(t, 7)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -171,7 +181,11 @@ func TestTaskCheckUsage(t *testing.T) {
 		{"an unknown flag", []string{taskCmd, checkCmd, bogusFlag, dir}, synopsis},
 		{"a flag after the folder", []string{taskCmd, checkCmd, dir, bogusFlag}, synopsis},
 		{"a short flag after the folder", []string{taskCmd, checkCmd, dir, "-x"}, synopsis},
-		{"a file with a slash", []string{taskCmd, checkCmd, dir, "a/" + fileTaskBrief}, synopsis},
+		{
+			"a file with a slash",
+			[]string{taskCmd, checkCmd, dir, "a/" + fileTaskBrief},
+			"a <file> is the name of a task file, with no /: the command finds its folder",
+		},
 		{"task alone", []string{taskCmd}, `unknown command "task"`},
 		{"task with another word", []string{taskCmd, "bogus"}, `unknown command "task bogus"`},
 	}
