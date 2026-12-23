@@ -139,7 +139,8 @@ that can review a plan:
 
 ```text
 When your brief says `REVIEW SCOPE: the plan`, you review a plan before any code.
-Break the design, do not proofread it. After the risks, ask these questions:
+Write the same `REVIEW SCOPE` in your output file. Break the design, do not
+proofread it. After the risks, ask these questions:
 
 - **The scope boundary.** Where does the change stop, and what is explicitly out?
 - **A different place.** Does it work from a fresh checkout, from a subfolder and on
@@ -1336,6 +1337,10 @@ The changed files are those of section 2, the 16 goldens,
 - `internal/taskfile/`: the new files `register.go`, `leadfiles.go` and `landing.go`; `check.go`, `items.go`, `names.go`,
   `kinds.go` and `values.go`.
 - `cmd/agent-team/commands.go` and `main.go`: the flag and the usage line.
+- `README.md`: the usage line, the files that the command reads, the includes of a reviewer and of a
+  lead persona of a project, and what the lead asks the user.
+- The four templates with the field `REVIEW SCOPE`, and the rule for the scope in the role
+  `reviewer` of `review-round`: both name the plan too.
 - `docs/90-decisions/0050-lead-files-and-task-design.md` and the index of the ADRs.
 - The items `B-042`, `B-061`, `B-066`, `B-151` and `B-160`, which move to `done/`, and the two
   indexes from `make index`.

@@ -101,6 +101,7 @@ func planReviewerRules() []contractRule {
 		{43, "If your brief names the top risks of the task, probe them first, before the rest of the review.", r},
 		{43, "When you attack the work, start with the top risks that your brief names.", a},
 		{44, "When your brief says `REVIEW SCOPE: the plan`, you review a plan before any code.", ra},
+		{44, "Write the same `REVIEW SCOPE` in your output file.", ra},
 		{44, "Break the design, do not proofread it. After the risks, ask these questions:", ra},
 		{44, "**The scope boundary.** Where does the change stop, and what is explicitly out?", ra},
 		{44, "**A different place.** Does it work from a fresh checkout, from a subfolder and on each platform " +

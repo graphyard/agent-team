@@ -1,5 +1,6 @@
 When your brief says `REVIEW SCOPE: the plan`, you review a plan before any code.
-Break the design, do not proofread it. After the risks, ask these questions:
+Write the same `REVIEW SCOPE` in your output file. Break the design, do not
+proofread it. After the risks, ask these questions:
 
 - **The scope boundary.** Where does the change stop, and what is explicitly out?
 - **A different place.** Does it work from a fresh checkout, from a subfolder and on

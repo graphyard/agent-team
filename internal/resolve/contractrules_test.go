@@ -202,7 +202,7 @@ func reviewerRules() []contractRule {
 	return []contractRule{
 		{16, "Write there also your verdict and the commits that you reviewed, with the full commit id of the " +
 			"tip that you reviewed (`git rev-parse task/<task id>`).", r},
-		{16, "Next to that id, write the scope of the review: the whole task branch, or which commits or " +
+		{16, "Next to that id, write the scope of the review: the plan, the whole task branch, or which commits or " +
 			"finding IDs.", r},
 		{16, "Each review round states its own tip and scope.", r},
 		{17, "Write your findings in `outputs/review-reviewer.md` of the task folder.", r},
@@ -334,7 +334,7 @@ func TestContractRules(t *testing.T) {
 	if len(rows) != 46 {
 		t.Errorf("the rules cover %d rows, want 46", len(rows))
 	}
-	compared := testutil.CountCases(t, 237)
+	compared := testutil.CountCases(t, 238)
 	for i, rule := range rules {
 		t.Run(strconv.Itoa(rule.row)+"/"+strconv.Itoa(i), func(t *testing.T) {
 			t.Parallel()

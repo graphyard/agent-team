@@ -9,7 +9,7 @@ NEXT: <what you suggest that the lead does next>
 DONE WHEN:
 - D<n>: <met | not met>: <the evidence, or the reason>
 COMMIT: <the full commit id that you reviewed, one for each repository>
-REVIEW SCOPE: <the whole task branch, or which commits or finding IDs>
+REVIEW SCOPE: <the plan, the whole task branch, or which commits or finding IDs>
 FINDINGS: P0 <n>, P1 <n>, P2 <n>
 
 ## Findings

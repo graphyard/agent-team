@@ -18,7 +18,7 @@ DONE WHEN:
 MAY NOT READ: <the files of the task folder that the member may not read, or none>
 FILE TO WRITE: <the name of the output file of the member, without its folder>
 HOW TO REPORT: <how the member hands off: the message and its content>
-REVIEW SCOPE: <the whole task branch, or which commits or finding IDs>
+REVIEW SCOPE: <the plan, the whole task branch, or which commits or finding IDs>
 COMMIT: <the full commit id to review, one for each repository>
 REQUIREMENT SOURCES: <the plan, the design pages, the design records and the owner decisions>
 OPEN FINDINGS: <the findings that this round checks, or none>

@@ -417,7 +417,7 @@ After the header, each brief template has the fields of its kind:
   ([configuration generator design, section
   7.9](20-config-generator.md#79-protocols)) is one kind of dependent that the
   build checks.
-- `review-brief`: `REVIEW SCOPE` (the whole task branch, or which commits or
+- `review-brief`: `REVIEW SCOPE` (the plan, the whole task branch, or which commits or
   finding IDs), `COMMIT` (the full commit id to review, one for each
   repository), `REQUIREMENT SOURCES` (the plan, the design pages, the design
   records and the owner decisions), `OPEN FINDINGS` and `LIMITS`.
