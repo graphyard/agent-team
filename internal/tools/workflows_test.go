@@ -210,7 +210,8 @@ func offLinux(t *testing.T, text string) []string {
 
 // testSteps returns, for each step of all jobs that runs the tests with make,
 // the job and the condition of the step. An echo of the words runs nothing, so
-// the text between quotes does not count.
+// the text between quotes does not count. The shell joins a continued line with
+// the next one, also inside quotes, so the check joins them first.
 func testSteps(t *testing.T, text string) []string {
 	t.Helper()
 
@@ -221,7 +222,9 @@ func testSteps(t *testing.T, text string) []string {
 	for _, name := range slices.Sorted(maps.Keys(jobs)) {
 		for _, value := range list(mapping(jobs[name])[stepsKey]) {
 			step := mapping(value)
-			if makeRunsTests.MatchString(quotedText.ReplaceAllString(scalar(step[runKey]), `""`)) {
+
+			script := strings.ReplaceAll(scalar(step[runKey]), "\\\n", " ")
+			if makeRunsTests.MatchString(quotedText.ReplaceAllString(script, `""`)) {
 				found = append(found, name+": "+quoted(t, step["if"]))
 			}
 		}
@@ -498,8 +501,16 @@ func TestTestSteps(t *testing.T) {
 				"      - if: always()\n        run: make test\n",
 			`a: "always()", b: null`,
 		},
+		{
+			// The second job only prints: the shell joins the lines of a text in
+			// double quotes too.
+			"a line continuation",
+			step("make lint \\\n          test") +
+				"  k:\n    steps:\n      - run: |\n          echo \"make \\\n          test\"\n",
+			found,
+		},
 	}
-	compared := countCases(t, 13)
+	compared := countCases(t, 14)
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
