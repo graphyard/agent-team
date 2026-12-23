@@ -215,6 +215,8 @@ func testLineCases() []repeatedCase {
 		{"the line with the word none", three, idThree + testLine + "R3-1: none", third},
 		{"the line with no test", three, idThree + testLine + "R3-1:", third},
 		{"the test on the next line", three, idThree + testLine + "R3-1:\n  TestLimits", nil},
+		{"a test of two lines", three, idThree + testLine + "R3-1: TestLimits\n  and TestRounds", nil},
+		{"the label in a sentence", three, idThree + "\n- No Generated test for R3-1: TestLimits", third},
 		{"the test in a nested item", three, idThree + testLine + "R3-1:\n  - TestLimits", nil},
 		{"a line break in the label", three, idThree + "\n- Generated test\n  for R3-1: TestLimits", nil},
 		{"the line with no test before another item", three, idThree + testLine + "R3-1:\n- R2-1", third},
@@ -287,6 +289,10 @@ func repeatedCases() []repeatedCase {
 		{
 			"a row with two IDs is in the round of the first", registerHead + openRows("N1", "N2", "N3, R3-1"),
 			idThree, nil,
+		},
+		{
+			"IDs with two dashes", registerHead + openRows("F-1-1", "F-1-2", "F-2-1"), "F-2-1",
+			[]string{repeatedLine("F-2-1", "2", "5, 6")},
 		},
 		{"a longer ID", three, "R3-10", nil},
 		{
@@ -371,7 +377,7 @@ func TestRoundOfEachID(t *testing.T) {
 // more rows from earlier rounds names the generated test.
 func TestCheckRepeatedKind(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 37)
+	compared := testutil.CountCases(t, 40)
 	for _, c := range slices.Concat(repeatedCases(), testLineCases()) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
