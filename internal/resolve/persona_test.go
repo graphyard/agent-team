@@ -328,12 +328,13 @@ func TestCleanupOrder(t *testing.T) {
 	_, cleanup, _ := strings.Cut(fragment(t, gitFragment), "\n### Cleanup\n")
 	_, five, _ := strings.Cut(cleanup, "\n5. ")
 	const task, archive = "'{{team.work_dir}}/<task id>", "'{{team.work_dir}}/archive/<task id>"
-	checkInOrder(t, words(five), 10, []string{
+	checkInOrder(t, words(five), 11, []string{
 		"Run `test -L` on `" + task + "/briefs'`",
 		"If the task folder has a `findings.md`, archive it first:",
 		"Run `mkdir -p " + archive + "'`.",
 		"Run `test -e " + archive + "/findings.md'`. If it exits 1, run",
 		"`cp " + task + "/findings.md' " + archive + "/findings.md'`.",
+		"If it exits 0, a copy is there already: do not write over it.",
 		"Run `cmp` on the two files. It must exit 0. If it does not, stop and ask the user, and remove nothing.",
 		"`rmdir " + task + "/worktrees'`.",
 		"Run `find " + task + "' ! -type d`. It prints each file and each link,",
