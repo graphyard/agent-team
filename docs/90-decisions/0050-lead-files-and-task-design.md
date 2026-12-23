@@ -86,6 +86,7 @@ is the one home of the rules of the checks.
 | `stale-status` lets a value name its open findings after `none` | 12 of 24 archived status files write it so, for example `none of rank P0 or P1`. A named finding is not lost | Only the exact word `none` counts: a real stale status has more text, and would pass. Each value that starts with `none` counts: it refuses good files |
 | Messages with lines, IDs and states only | The adversarial reviewer can run the command, and it may not read the findings | The text of the finding in a message: the command goes around a deny rule |
 | A line that names a finding is a row, a line in the body of another table, or a problem | A row that the command does not read lets an open finding land. An ID and a state in two cells are what a reader takes for a finding | Read only the lines of one table: a blank line, a text or a line of dashes hides the rows near it. Refuse each line with a pipe outside a table: it stops a text that has a pipe |
+| With no register, `--landing` reads each `FINDINGS` of a review or a verdict | A later round with a text above its fields is no round for the command, and it can count an open finding | Only the rounds: such a round lands with no message |
 | A note in the other checks when the register has a problem | The lead can check `status.md` or a brief alone, and does not see then that a row is not read | A problem: a good brief fails for a mistake in another file. Nothing: the check passes and can miss a finding |
 | A fenced block that does not end is a problem in `findings.md` and `log.md`, and a note in each other file | It hides each line below it: a row, an entry or a round. The rows and the entries are what the check of these two files reads. In another file, the newest round can be above the block and be good | A problem in each file: it can stop a good file. Nothing: a newer round is not read, and the older one passes |
 | A note for a register with no column Kind | An open task still lands with its older register | A refusal: it stops each open task at the upgrade |
@@ -126,6 +127,9 @@ is the one home of the rules of the checks.
   that. It also does not read the commit, the scope or the `VERDICT` of a verdict. The
   lead does that in the landing check. With no register, a round with no `FINDINGS` next
   to a round that has it.
+- The newest round of a report, a review or a verdict: a later section that is no round,
+  because a text is above its fields or its heading is not of level 2. A run without
+  `--landing` then checks the round before it, with no message.
 - `--landing` with no register: a file whose name starts like a review or a verdict and is
   not in the form of its name. A run without `--landing` reports such a name.
 - Each check of a file that is not named: a symbolic link has no message.

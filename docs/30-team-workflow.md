@@ -575,8 +575,9 @@ rules for the content.
   `fix claimed` are right states, so only this form refuses them. It also refuses a
   `verified` row whose evidence names no review or verdict file that is in the task
   folder. When `findings.md` does not exist, each review and each verdict must have no
-  finding. A `FINDINGS` that counts one or that is not in its form is a problem, and so
-  is a fenced block that does not end, a review or a verdict in a wrong folder, and one
+  finding. Each field `FINDINGS` of the file counts, also in a section that is no round.
+  One that counts a finding or that is not in its form is a problem. These are problems
+  too: a fenced block that does not end, a review or a verdict in a wrong folder, and one
   that is not a regular file. A file with no `FINDINGS` gets a note.
   When the folder has no register, no review and no verdict, the command fails
   with `no task file to check`.

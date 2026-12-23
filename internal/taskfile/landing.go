@@ -17,8 +17,9 @@ var markdownName = regexp.MustCompile(`[\w-]+\.md\b`)
 // checks findings.md as [Check] does, and each finding in it: none is open or fix
 // claimed, and the evidence of a verified one names a review or a verdict file of
 // the folder. It also checks status.md when the folder has one. With no
-// findings.md, no review and no verdict of the folder has a finding in a round. It
-// reads no other file. The rules are in section 5.1 of the team workflow design.
+// findings.md, no field FINDINGS of a review or a verdict of the folder counts a
+// finding. It reads no other file. The rules are in section 5.1 of the team workflow
+// design.
 //
 // It returns [ErrNoFiles] when the folder has no findings.md, no review and no
 // verdict. The other errors are those of [Check]. Safe for concurrent use when
@@ -80,8 +81,8 @@ func (f *folder) hasReview(name string) bool {
 	return (kind == kindReview || kind == kindVerdict) && f.has(name)
 }
 
-// checkNoFindings checks that no round of a review or a verdict of the folder has a
-// finding, because the folder has no findings.md.
+// checkNoFindings checks that no review and no verdict of the folder has a finding,
+// because the folder has no findings.md.
 func (f *folder) checkNoFindings(s *sink) {
 	names := map[string]bool{} // also the links, and the files in a wrong folder
 	for key := range f.entries {
@@ -104,27 +105,26 @@ func (f *folder) checkNoFindings(s *sink) {
 			s.addf(FileName, "does not exist, and the fenced block at line %d of %s does not end: "+
 				"a round below it is not read", line, name)
 		}
-		checkCounts(s, name, scan(data).shape().rounds)
+		checkCounts(s, name, ParseFields(data))
 	}
 }
 
-// checkCounts checks that the FINDINGS of each round of the file name count no
-// finding. A value in another form can hide one, so it is a problem too.
-func checkCounts(s *sink, name string, rounds []unit) {
+// checkCounts checks that each FINDINGS of the fields of the file name counts no
+// finding, also one in a section that is no round. A value in another form can hide a
+// finding, so it is a problem too.
+func checkCounts(s *sink, name string, fields []Field) {
 	read, found := false, false
-	for _, u := range rounds {
-		for _, field := range u.fields {
-			if field.Name != fieldFindings {
-				continue
-			}
-			read = true
-			c, ok := parseFindings(field.Value)
-			if !ok {
-				s.addf(FileName, "does not exist, and %s at line %d of %s is not in the form P0 <n>, P1 <n>, P2 <n>",
-					fieldFindings, field.Line, name)
-			}
-			found = found || c != counts{}
+	for _, field := range fields {
+		if field.Name != fieldFindings {
+			continue
 		}
+		read = true
+		c, ok := parseFindings(field.Value)
+		if !ok {
+			s.addf(FileName, "does not exist, and %s at line %d of %s is not in the form P0 <n>, P1 <n>, P2 <n>",
+				fieldFindings, field.Line, name)
+		}
+		found = found || c != counts{}
 	}
 	if found {
 		s.addf(FileName, "does not exist, and %s has findings", name)
