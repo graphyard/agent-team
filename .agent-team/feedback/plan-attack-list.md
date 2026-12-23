@@ -12,3 +12,4 @@ says who adds and removes a question, and when.
 | c | empty or malformed input | What does an empty line or section do, or a form with two readings? | owner, 2026-12-21 |
 | d | real data | Does each new check pass on the repository as it is today, not only on the fixtures? | owner, 2026-12-21 |
 | e | what it breaks | Which existing rule, test or persona does it contradict? | owner, 2026-12-21 |
+| f | the procedure to its end | Does each new or changed procedure run to its end, with each step in the state that the step before it leaves, and also when there is nothing to do? | owner, 2026-12-23 |
