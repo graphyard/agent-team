@@ -33,7 +33,7 @@ type pageText struct {
 
 // ruleSection returns a pageText in the section "The rules of a task".
 func ruleSection(name, want string) pageText {
-	return pageText{name, processFeedbackPage, "\n## 13. The rules of a task", "\n## 14. ", want}
+	return pageText{name, processFeedbackPage, "\n## 13. The rules of a task", "", want}
 }
 
 // ruleIntro returns the sentence of the first part of the section, before 13.1,
@@ -72,7 +72,7 @@ func checkPageTexts(t *testing.T, texts []pageText, want int32) {
 			t.Parallel()
 			defer compared()
 
-			part := words(designSection(t, tt.page, tt.start, tt.end))
+			part := words(testutil.PagePart(t, tt.page, tt.start, tt.end))
 			if got := strings.Count(part, tt.want); got != 1 {
 				t.Errorf("%s from %q has %q %d times, want 1", tt.page, tt.start, tt.want, got)
 			}
@@ -450,7 +450,7 @@ func TestMeasureRows(t *testing.T) {
 		row("findings file", "| `findings.md` | top | lead | `findings` | none | P0, P1 and P2 findings |"),
 	}, 7)
 
-	section := words(designSection(t, processFeedbackPage, "\n### 7.1 Measures", "\n## 8. "))
+	section := words(testutil.PagePart(t, processFeedbackPage, "\n### 7.1 Measures", "\n## 8. "))
 	compared := testutil.CountCases(t, 3)
 
 	for _, old := range []string{

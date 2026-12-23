@@ -158,7 +158,7 @@ func namedStepRules(t *testing.T, prompt string) []namedStepRule {
 		},
 		{
 			"section 8.2 step 4 of `docs/80-development/50-process-feedback.md`", 1,
-			designSection(t, "docs/80-development/50-process-feedback.md", "\n### 8.2 ", "\n### 8.3 "),
+			testutil.PagePart(t, "docs/80-development/50-process-feedback.md", "\n### 8.2 ", "\n### 8.3 "),
 			map[int]string{4: "The steward adds a backlog item"},
 		},
 	}

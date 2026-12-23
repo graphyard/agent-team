@@ -417,7 +417,7 @@ func TestQualityRulesNameTheVerdictPersona(t *testing.T) {
 			"The merge verdict comes from a new reviewer that follows the persona of section 4. "+
 				"A reviewer that saw earlier rounds cannot give the final verdict."),
 		{
-			"merge", qualityRulesFile, "\n## 6. Before the merge", "\n## 7. ",
+			"merge", qualityRulesFile, "\n## 6. Before the merge", "",
 			"A new reviewer that follows the persona of section 4 gave the verdict `merge` on the commit that lands.",
 		},
 	}, 3)
