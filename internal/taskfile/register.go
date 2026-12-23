@@ -45,8 +45,10 @@ var (
 	// not an ID.
 	findingID = regexp.MustCompile(`(?:[\w-]+:)?[\w-]*\d[\w-]*`)
 	aloneID   = regexp.MustCompile(`^N\d+$`)
-	stateForm = regexp.MustCompile("(?i)^[*`]*(open|fix claimed|verified|deferred|waived)\\b")
-	rankForm  = regexp.MustCompile("^[*`]*P[012][*`]*$")
+	// blockStart matches a heading or a list item: as in Markdown, it ends a table.
+	blockStart = regexp.MustCompile(`^\s*(?:#+|[-*+]|\d+[.)])\s`)
+	stateForm  = regexp.MustCompile("(?i)^[*`]*(open|fix claimed|verified|deferred|waived)\\b")
+	rankForm   = regexp.MustCompile("^[*`]*P[012][*`]*$")
 	// testLabel starts the text of OPEN FINDINGS that names the generated test for a
 	// kind of finding, and testText matches what follows it: the IDs and the test.
 	testLabel = regexp.MustCompile(`(?m)^Generated\s+test\s+for\s+`)
@@ -67,7 +69,8 @@ type finding struct {
 type register struct {
 	columns  []string // of the first table; nil when the file has no table
 	findings []finding
-	loose    []int // the lines that name a finding and are in no table, or are the header of another one
+	loose    []int // the lines that name a finding and are no row
+	fenced   []int // the lines in a closed fenced block that name a finding
 }
 
 // hasKinds reports whether the register has the column Kind. A register from
@@ -183,30 +186,53 @@ func namesFinding(line string) bool {
 
 // startsTable reports whether the first of lines is the header of a table.
 func startsTable(lines []string) bool {
-	return len(lines) > 1 && isSeparator(lines[1]) && !isSeparator(lines[0])
+	return len(lines) > 1 && isSeparator(lines[1]) && hasPipe(lines[0]) && !isSeparator(lines[0])
+}
+
+// endsTable reports whether line is outside the table above it.
+func endsTable(line string) bool { return !hasPipe(line) || blockStart.MatchString(line) }
+
+// fencedFindings returns the numbers of the lines in a closed fenced block that name a
+// finding. text is what unfenced gives for lines.
+func fencedFindings(lines []string, text plainText) []int {
+	if text.openFence > 0 {
+		lines = lines[:text.openFence-1]
+	}
+	var out []int
+	for i, line := range lines {
+		if text.lines[i] == "" && namesFinding(line) {
+			out = append(out, i+1)
+		}
+	}
+	return out
 }
 
 // parseRegister reads the rows of each table of data that has the columns ID and
-// State. As in Markdown, a line with a pipe above a separator starts a table, and each
-// further line with a pipe is a row of it, also a row of dashes. A table in a fenced
-// block is text. No line that names a finding is lost: a line of no table that starts
-// with a pipe or names a finding is a row of the register before it, so that no row
-// below a blank line is lost, and with no register before it, it is a loose line.
+// State. A line with a pipe above a separator starts a table, and each further line with
+// a pipe is a row of it, also a row of dashes, up to a heading or a list item. Below a
+// register and a blank line, a line that starts with a pipe or names a finding is a row
+// too. No line that names a finding is lost: outside a closed fenced block, it is a row
+// or a loose line, whatever table it is in.
 func parseRegister(data []byte) *register {
-	r, lines := &register{}, unfenced(Lines(data)).lines
+	all := Lines(data)
+	text := unfenced(all)
+	r := &register{fenced: fencedFindings(all, text)}
 	var columns []string            // of the last header; nil when its table is not a register
 	inTable, separator := false, -1 // separator is the index of the line below the last header
-	for i, line := range lines {
-		switch {
-		case !hasPipe(line):
+	for i, line := range text.lines {
+		if i == separator {
+			continue // it has only dashes
+		}
+		if endsTable(line) {
 			inTable = false
-		case !inTable && startsTable(lines[i:]):
+		}
+		switch {
+		case !inTable && startsTable(text.lines[i:]):
 			inTable, separator, columns = true, i+1, registerColumns(line)
 			if r.columns == nil {
 				r.columns = columns
 			}
 			r.addLoose(line, i+1)
-		case i == separator, inTable && columns == nil: // a row of another table is no finding
 		case columns != nil && (inTable || strings.HasPrefix(strings.TrimSpace(line), "|") || namesFinding(line)):
 			inTable = true
 			r.findings = append(r.findings, newFinding(line, i+1, columns))
@@ -262,7 +288,11 @@ func (f *folder) registerFor(s *sink) *register {
 func checkRegister(s *sink, r *register) {
 	for _, line := range r.loose {
 		s.addf(RegisterForm, "line %d: has the ID and the state of a finding, and is no row of the register: "+
-			"write it below the rows, with no line of dashes below it", line)
+			"write it below the rows, with no line of dashes below it, or move its table to another file", line)
+	}
+	for _, line := range r.fenced {
+		s.notef("line %d: has the ID and the state of a finding, and is in a fenced block, so it is not read: "+
+			"if the finding has no row, write it below the rows", line)
 	}
 	if r.columns == nil {
 		s.add(RegisterForm, "has no table with the columns of the template findings")

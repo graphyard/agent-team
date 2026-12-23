@@ -862,7 +862,8 @@ The home of the rules is [team workflow, section 5.1](../../30-team-workflow.md#
 | `register-form` | `line <l>: the row has another number of cells than the header: write \| for a pipe in a cell` | a pipe written as `\|`; CRLF line ends |
 | `register-form` | `line <l>: the column <column> is empty` (`id` and `kind`) | an empty evidence cell |
 | `register-form` | `line <l>: an earlier row has its ID <ID>` | a row with two IDs; an ID with a member name before it |
-| `register-form` | `line <l>: has the ID and the state of a finding, and is no row of the register: write it below the rows, with no line of dashes below it` | a text with a pipe and no ID or no state; a row of another table |
+| `register-form` | `line <l>: has the ID and the state of a finding, and is no row of the register: write it below the rows, with no line of dashes below it, or move its table to another file` | a text with a pipe and no ID or no state; a heading or a list item with a pipe right below the register |
+| note | `line <l>: has the ID and the state of a finding, and is in a fenced block, so it is not read: if the finding has no row, write it below the rows` (`findings.md`) | a block with no such line |
 | `register-form`, `log-order`, and a note in each other file | `line <l>: the fenced block does not end, so no row, field or heading below it is read: write its end` | a fenced block that ends |
 | note | `findings.md has a problem, so this check can miss a finding: check findings.md too` (`status.md` and a round file) | a register with no problem |
 | `register-form` | `line <l>: the rank is not P0, P1 or P2` | |

@@ -85,7 +85,8 @@ is the one home of the rules of the checks.
 | The smallest checks for `status.md` and `log.md` | Each one finds a real mistake: a status that was not updated, and an entry that is not at the end | A check of each template field: all status files of this repository have the fields, so it would find nothing |
 | `stale-status` lets a value name its open findings after `none` | 12 of 24 archived status files write it so, for example `none of rank P0 or P1`. A named finding is not lost | Only the exact word `none` counts: a real stale status has more text, and would pass. Each value that starts with `none` counts: it refuses good files |
 | Messages with lines, IDs and states only | The adversarial reviewer can run the command, and it may not read the findings | The text of the finding in a message: the command goes around a deny rule |
-| A line that names a finding is a row, a line in the body of another table, or a problem | A row that the command does not read lets an open finding land. An ID and a state in two cells are what a reader takes for a finding | Read only the lines of one table: a blank line, a text or a line of dashes hides the rows near it. Refuse each line with a pipe outside a table: it stops a text that has a pipe |
+| A line that names a finding is a row or a problem, whatever table it is in (owner decision G4b-D5) | A row that the command does not read lets an open finding land. An ID and a state in two cells are what a reader takes for a finding. The cost: `findings.md` can have no second table with an ID and a state in one row | Leave the body of another table free: the command and Markdown do not agree on where a table starts and ends, so an open row can be lost. Read only the lines of one table: a blank line, a text or a line of dashes hides the rows near it. Refuse each line with a pipe outside a table: it stops a text that has a pipe |
+| A note for a line in a closed fenced block that names a finding | A register can quote an old row. But a fence in a fence can end a block at another line than in Markdown, and then a real row is in it | A problem: it stops a good file. Nothing: an open row lands with no message |
 | With no register, `--landing` reads each `FINDINGS` of a review or a verdict | A later round with a text above its fields is no round for the command, and it can count an open finding | Only the rounds: such a round lands with no message |
 | A note in the other checks when the register has a problem | The lead can check `status.md` or a brief alone, and does not see then that a row is not read | A problem: a good brief fails for a mistake in another file. Nothing: the check passes and can miss a finding |
 | A fenced block that does not end is a problem in `findings.md` and `log.md`, and a note in each other file | It hides each line below it: a row, an entry or a round. The rows and the entries are what the check of these two files reads. In another file, the newest round can be above the block and be good | A problem in each file: it can stop a good file. Nothing: a newer round is not read, and the older one passes |
@@ -99,12 +100,12 @@ is the one home of the rules of the checks.
 
 - `register-form`: a wrong rank, a wrong kind, and a finding with no row. More text in the
   cell of the ID can hide an ID or make one: `R1-1 (P1)` has the IDs `R1-1` and `P1`,
-  `R3-1:2 places` has the ID `R3-1:2`, and `_R3-1_` has the ID `_R3-1_`. A line that
-  names a finding in the body of another table, in a fenced block, or with the ID or the
-  state in no cell of its own, for example a list item with no pipe. A header with a
+  `R3-1:2 places` has the ID `R3-1:2`, and `_R3-1_` has the ID `_R3-1_`. A line
+  with the ID or the state in no cell of its own, for example a list item with no pipe. A
+  real row in a closed fenced block: its note does not stop a landing. A header with a
   column two times: the last one counts. With no column Kind, a row that a line break
   cuts between the ID and the state, and a state that is not one of the five words or is
-  in underscores.
+  in underscores, also when another cell of the row starts with a state.
 - `repeated-kind`: a kind with other words. A finding that `OPEN FINDINGS` does not name
   by its whole ID, for example in the range `R1-1 to R1-4`, or without the member name
   that the register has. A named test that does not exist. A register with no column
