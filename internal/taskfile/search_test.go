@@ -72,11 +72,15 @@ func TestCheckDependentsSearch(t *testing.T) {
 			"a line with no indent, after an item that follows a blank line",
 			"- The rule\n\n- Search: `sh find.sh x`; hits: 2;\nmust find: docs/a.md", nil,
 		},
+		{
+			"a place below another item", "- Search: `sh find.sh x`\n- The rule:\n  - must find: docs/a.md",
+			problem(" in item 1"),
+		},
 		{"a nested item with a tab", "- Search: `sh find.sh x`\n\t- must find: docs/a.md", nil},
 		{"the place none on the next line", "- Search: `sh find.sh x`; must find:\n  none", problem(" in item 1")},
 		{"an empty place", "- Search: `sh find.sh x`; must find: ; hits: 0", problem(" in item 1")},
 	}
-	compared := testutil.CountCases(t, 28)
+	compared := testutil.CountCases(t, 29)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
