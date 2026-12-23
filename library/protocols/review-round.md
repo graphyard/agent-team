@@ -22,8 +22,10 @@ finding. Only you write it. Give each finding one row, and never delete a row.
 - A finding that is in the table already gets no second row. Add its new ID to
   the row, and keep the higher rank.
 - A finding of a review or a verdict with no rank counts as P1. Give a finding
-  `N<n>` its rank yourself: P1 when an item of the `DONE WHEN` of
-  `task-brief.md` is not met because of it, else P2.
+  `N<n>` its rank yourself: P1 when, because of it, an item of the `DONE WHEN`
+  of `task-brief.md` is not met, or the change behaves wrongly, can lose data,
+  can leak a secret, or can run a command or change the context of another
+  member without a question; else P2.
 
 Each finding has one of these states:
 
