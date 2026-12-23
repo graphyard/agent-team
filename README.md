@@ -340,8 +340,9 @@ includes the section of that role. When a role needs another role, `build`
 fails for a team with no member that takes it.
 
 The core personas include their roles. A reviewer persona of your project
-that does not extend the core reviewer includes the role itself. Without it,
-the persona does not get the rule for its review file:
+that does not extend the core reviewer includes its role of each protocol
+itself. Without them, the persona does not get the rules for its review file,
+for the review of a plan, and for a change that no test can run:
 
 ```yaml
 # .agent-team/personas/security-reviewer.yaml
@@ -351,6 +352,10 @@ prompt: |
   Review the change for security defects.
 
   {{include "core:protocols/review-round.md#reviewer"}}
+
+  {{include "core:protocols/task-design.md#reviewer"}}
+
+  {{include "core:protocols/red-run-exception.md#reviewer"}}
 ```
 
 The review round has limits: the lead takes the open findings to you after 3
@@ -380,9 +385,36 @@ members:
 
 A review of the whole task branch is then the check before a landing.
 
-If your project has its own lead persona, `build` can fail with
-`role adversarial-reviewer needs a member with the role lead`. Include
-`core:protocols/merge-verdict.md#lead` in that persona, or take the member away.
+At the start of a task, the lead asks you the open questions of the design in one
+batch. After that, it decides each open point itself and writes the decision in
+`log.md`. It asks you again only when a decision changes the safety or the scope of
+the task or an earlier decision of yours, when only you can give the input, or when
+another rule tells it to ask. Before a landing, it gives you the list of its decisions
+and of the P2 findings.
+
+If your project has its own lead persona that does not extend `core:personas/lead`,
+`build` can fail with an error that has the text `needs a member with the role lead`.
+Include the section `lead` of each core protocol in that persona:
+
+```yaml
+# .agent-team/personas/my-lead.yaml
+extends: core:personas/claude
+prompt: |
+  Lead the team.
+
+  {{include "core:protocols/brief-report.md#lead"}}
+
+  {{include "core:protocols/task-design.md#lead"}}
+
+  {{include "core:protocols/review-round.md#lead"}}
+
+  {{include "core:protocols/merge-verdict.md#lead"}}
+
+  {{include "core:protocols/red-run-exception.md#lead"}}
+```
+
+These sections name each other. So include all of them also when the team has no
+adversarial reviewer or no reviewer.
 
 ## Project layout
 

@@ -105,10 +105,8 @@ func TestCoreRoundLimits(t *testing.T) {
 // personaStep finds a step of a persona or the name of one in a section.
 var personaStep = regexp.MustCompile("(?i)\\bsteps? \\d|`[a-z][a-z0-9-]*` persona")
 
-// checkCoreProtocol checks that the core protocol file declares the roles of
-// want with their needs and its limits, that each role has a section, that each
-// need names a role of the file and that no section names a persona or a step.
-func checkCoreProtocol(t *testing.T, file string, want coreProtocol) {
+// readProtocol returns the protocol of the core library in file.
+func readProtocol(t *testing.T, file string) resolve.ProtocolFile {
 	t.Helper()
 	data, err := fs.ReadFile(corelib.FS, file)
 	if err != nil {
@@ -118,6 +116,15 @@ func checkCoreProtocol(t *testing.T, file string, want coreProtocol) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return protocol
+}
+
+// checkCoreProtocol checks that the core protocol file declares the roles of
+// want with their needs and its limits, that each role has a section, that each
+// need names a role of the file and that no section names a persona or a step.
+func checkCoreProtocol(t *testing.T, file string, want coreProtocol) {
+	t.Helper()
+	protocol := readProtocol(t, file)
 	if !maps.EqualFunc(protocol.Roles, want.roles, slices.Equal) {
 		t.Errorf("roles = %v, want %v", protocol.Roles, want.roles)
 	}
@@ -220,12 +227,14 @@ func TestCoreTeamNeeds(t *testing.T) {
 	})
 }
 
+// useOwnLead gives the default team the lead persona soloPersona.
+const useOwnLead = "members:\n  lead: {persona: project:personas/x}\n"
+
 // TestCoreNeedsOfProjectPersonas shows what a project with personas of its own
 // sees when it gets the protocols merge-verdict (ADR 0049, "Upgrade of a
 // project") and task-design (ADR 0050).
 func TestCoreNeedsOfProjectPersonas(t *testing.T) {
 	t.Parallel()
-	const useOwnLead = "members:\n  lead: {persona: project:personas/x}\n"
 	// A project whose own lead persona has the roles of the core before the
 	// protocol merge-verdict, without and with the two new includes, and one whose
 	// own persona takes the role adversarial-reviewer from the protocol that had

@@ -1241,14 +1241,16 @@ includes all four. A need names a role of its own protocol only, so the build do
 not check this.
 
 A persona of a project that reviews includes
-`core:protocols/review-round.md#reviewer` and
+`core:protocols/review-round.md#reviewer`,
+`core:protocols/task-design.md#reviewer` and
 `core:protocols/red-run-exception.md#reviewer`. Without the first, the persona
 does not get the rules for the commit id and the scope of a review and for the
-finding IDs. Without the
-second, it does not get the rule for a change that lacks the approval of the
-lead. A persona that gives the merge verdict extends
+finding IDs. Without the second, it does not get the top risks and the questions
+for a plan. Without the third, it does not get the rule for a change that lacks the
+approval of the lead. A persona that gives the merge verdict extends
 `core:personas/adversarial-reviewer`, or includes
-`core:protocols/merge-verdict.md#adversarial-reviewer`.
+`core:protocols/merge-verdict.md#adversarial-reviewer` and
+`core:protocols/task-design.md#adversarial-reviewer`.
 
 #### A worked example: the review round
 
