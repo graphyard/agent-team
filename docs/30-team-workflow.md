@@ -541,17 +541,21 @@ rules for the content.
   `waived`, with any text after it. A table with no row passes. A register with no
   column Kind is from before the template: it gets a note, and its form and its kinds
   are not checked.
-- **No finding is lost in `findings.md`** (`register-form`). As in Markdown, a line with
-  a pipe above a separator (dashes with a pipe) is the header of a table, and each
-  further line with a pipe is a row of it, also a row of dashes, and with or without a
-  pipe at its start. A blank line does not end the register: a line below it is a row too
-  when it starts with a pipe, or when it names a finding. A line names a finding when it has an ID in one cell and a state at
-  the start of another cell. Outside a fenced block, the command reads such a line as a
-  row, or it is in the body of another table, or it is a problem with its line number.
-  So it is a problem above the register, below another table and a blank line, and as
-  the header of another table. A fenced block that does not end is a problem too. All
-  this holds also for a register with no column Kind, where a row that names a finding
-  and has another number of cells than the header is a problem too. A text with a pipe and with no ID or no state is free.
+- **No finding is lost in `findings.md`** (`register-form`). A line names a finding when
+  it has an ID in one cell and a state at the start of another cell. Outside a fenced
+  block, the command reads such a line as a row, or it is a problem with its line number,
+  whatever table it is in. So `findings.md` has no second table with an ID and a state in
+  one row: such a table goes in another file. In a fenced block, such a line gets a note
+  and no problem, because a register can quote an old row. A fenced block that does not
+  end is a problem.
+- **The rows of `findings.md`.** A line with a pipe above a separator (dashes with a pipe)
+  is the header of a table, and each further line with a pipe is a row of it, also a row
+  of dashes, and with or without a pipe at its start. A line with no pipe, a heading or a
+  list item ends the table. Below that, a line is still a row of the register when it
+  starts with a pipe or names a finding, up to the header of another table. Each other
+  text with a pipe is free there. All this holds also for a register with no column Kind,
+  where a row that names a finding and has another number of cells than the header is a
+  problem too.
 - **A repeated kind** (`repeated-kind`). A round file from `change-brief` names
   findings in `OPEN FINDINGS`. For each kind of these findings, the command counts the
   rows of that kind that are before the last named one and from another round. All

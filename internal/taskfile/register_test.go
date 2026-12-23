@@ -28,7 +28,6 @@ const (
 	stateClaimed = "fix claimed"
 	stateDone    = "verified"
 	noTable      = "has no table with the columns of the template findings"
-	badState     = "line 5: the state does not start with open, fix claimed, verified, deferred or waived"
 	// registerHead is the start of a register: its rows start at line 5.
 	registerHead = "# Findings\n\n" + headerRow + separatorRow
 	separatorRow = "|---|---|---|---|---|---|\n"
@@ -39,8 +38,17 @@ const (
 		"so its form and its kinds are not checked"
 )
 
-// badCells is the message for a row at line 5 that is not as long as the header.
-const badCells = `line 5: the row has another number of cells than the header: write \| for a | in a cell`
+// badCells is the message for a row that is not as long as the header.
+func badCells(line int) string {
+	return "line " + strconv.Itoa(line) + ": the row has another number of cells than the header: " +
+		`write \| for a | in a cell`
+}
+
+// badState is the message for a row whose state is not one of the five.
+func badState(line int) string {
+	return "line " + strconv.Itoa(line) +
+		": the state does not start with open, fix claimed, verified, deferred or waived"
+}
 
 // dashRow is a row whose cells are all dashes, as the line below a header.
 const dashRow = "| - | - | - | - | - | - |\n"
@@ -49,7 +57,7 @@ const dashRow = "| - | - | - | - | - | - |\n"
 func dashProblems(n int) []string {
 	at := "line " + strconv.Itoa(n) + ": "
 	return slices.Concat(formProblem(at+"the column id has no ID"), formProblem(at+"the rank is not P0, P1 or P2"),
-		formProblem(at+strings.TrimPrefix(badState, "line 5: ")))
+		formProblem(badState(n)))
 }
 
 // row is a row of a register in the columns of registerHead, with rank P1.
@@ -131,7 +139,13 @@ func separatorCases() []lineCase {
 // loose is the message for a line that names a finding and is no row.
 func loose(line int) string {
 	return "line " + strconv.Itoa(line) + ": has the ID and the state of a finding, and is no row of the register: " +
-		"write it below the rows, with no line of dashes below it"
+		"write it below the rows, with no line of dashes below it, or move its table to another file"
+}
+
+// fencedNote is the note for a line in a fenced block that names a finding.
+func fencedNote(line int) string {
+	return "findings.md: note: line " + strconv.Itoa(line) + ": has the ID and the state of a finding, and is in a " +
+		"fenced block, so it is not read: if the finding has no row, write it below the rows"
 }
 
 // noEnd is the end of the message for a fenced block with no end.
@@ -147,8 +161,31 @@ func looseCases() []lineCase {
 			"a row above a line of dashes, below a blank line",
 			registerHead + good + "\n" + bad + dashRow, formProblem(loose(7)),
 		},
-		{"another table whose row has an ID and a state", registerHead + other, nil},
-		{"a row below another table and a blank line", registerHead + other + "\n" + bad, formProblem(loose(11))},
+		{"another table whose row has an ID and a state", registerHead + other, formProblem(loose(9))},
+		{
+			"a row below another table and a blank line", registerHead + other + "\n" + bad,
+			append(formProblem(loose(9)), formProblem(loose(11))...),
+		},
+		{"a register below another table and a heading with a pipe", registerHead + good +
+			"\n| Task | Who |\n|---|---|\n## Round 2 | reviewer\n" + headerRow + separatorRow + bad, noKind(12)},
+		{"a row below a text with a pipe and a line of dashes", registerHead + good +
+			"\nA text with a | in it.\n" + separatorRow + bad, formProblem(loose(9))},
+		{"a heading with a pipe right below a row", registerHead + good + "## Notes | round 2\n\nA text.\n", nil},
+		{"a list item with a pipe right below a row", registerHead + good + "  - Run `a | b`.\n", nil},
+		{"a list item with a star right below a row", registerHead + good + "* Run `a | b`.\n", nil},
+		{"a list item with a plus right below a row", registerHead + good + "+ Run `a | b`.\n", nil},
+		{"a numbered item right below a row", registerHead + good + "12. Run `a | b`.\n", nil},
+		{"a numbered item with a parenthesis right below a row", registerHead + good + "1) Run `a | b`.\n", nil},
+		{
+			"a text with a dash in it right below a row", registerHead + good + "A text - with a | b.\n",
+			formProblem(badCells(6)),
+		},
+		{
+			"a word with a mark and no blank right below a row", registerHead + good + "#a -b | c\n",
+			formProblem(badCells(6)),
+		},
+		{"a separator that starts like a list item", "ID | Rank | Kind | Finding | State | Evidence\n" +
+			"- | - | - | - | - | -\n" + strings.TrimPrefix(bad, "| "), formProblem("line 3: the column kind is empty")},
 		{"a row above the register", bad + "\n" + registerHead + good, formProblem(loose(1))},
 		{
 			"a row with no pipe at its start, below a blank line",
@@ -160,7 +197,7 @@ func looseCases() []lineCase {
 			formProblem("line 3: the column kind is empty"),
 		},
 		{"another table with no pipe at the start of its lines", registerHead + good +
-			"\nTask | Who\n---|---\nR1-9 | open\n", nil},
+			"\nTask | Who\n---|---\nR1-9 | open\n", formProblem(loose(9))},
 		{"a text right above the header", "A | b\n" + headerRow + separatorRow + good, nil},
 		{"a row above a line of dashes with no pipe", registerHead + good + "\n" + bad + "---\n", noKind(7)},
 		{
@@ -170,12 +207,12 @@ func looseCases() []lineCase {
 		{"a register that ends with the line below its header", strings.TrimSpace(registerHead), nil},
 		{
 			"a text with a pipe right below a row", registerHead + good + "A text with a | in it.\n",
-			formProblem(strings.Replace(badCells, "line 5", "line 6", 1)),
+			formProblem(badCells(6)),
 		},
 		{
 			"a row with an indent and no state, below a blank line",
 			registerHead + good + "\n  " + row("R1-2", "k", "closed", "x"),
-			formProblem(strings.Replace(badState, "line 5", "line 7", 1)),
+			formProblem(badState(7)),
 		},
 		{"a text with a pipe and an ID", registerHead + good + "\nR1-1 is a | b\n", nil},
 		{"a text with a pipe and a state", registerHead + good + "\nA text | open\n", nil},
@@ -208,9 +245,9 @@ func cellCases() []lineCase {
 		{"a rank with another number", registerHead + ranked("R1-1", "P3"), formProblem(badRank)},
 		{"a rank after another word", registerHead + ranked("R1-1", "not P1"), formProblem(badRank)},
 		{"a rank before another word", registerHead + ranked("R1-1", "P1 or P2"), formProblem(badRank)},
-		{"a state after another word", registerHead + row("R1-1", "k", "not open", "x"), formProblem(badState)},
-		{"a state that is unknown", registerHead + row("R1-1", "k", "closed", "x"), formProblem(badState)},
-		{"a word that starts like a state", registerHead + row("R1-1", "k", "opened", "x"), formProblem(badState)},
+		{"a state after another word", registerHead + row("R1-1", "k", "not open", "x"), formProblem(badState(5))},
+		{"a state that is unknown", registerHead + row("R1-1", "k", "closed", "x"), formProblem(badState(5))},
+		{"a word that starts like a state", registerHead + row("R1-1", "k", "opened", "x"), formProblem(badState(5))},
 	}
 }
 
@@ -237,7 +274,6 @@ func TestCheckRegister(t *testing.T) {
 		},
 		{"an escaped pipe and CRLF", strings.ReplaceAll(registerHead+
 			row("R1-1", `a \| b`, stateOpen, "x"), "\n", "\r\n"), nil},
-		{"a table in a fenced block", registerHead + good + "\n```text\n" + registerHead + good + "```\n", nil},
 		{"a row below a blank line", registerHead + good + "\n" + row("R1-2", "", stateOpen, "x"), noKind(7)},
 		{"a row with a blank before it", registerHead + good + "  " + row("R1-2", "", stateOpen, "x"), noKind(6)},
 		{"an empty file", "", formProblem(noTable)},
@@ -247,8 +283,8 @@ func TestCheckRegister(t *testing.T) {
 		{"no column for the rank", "| ID | Kind | Finding | State | Evidence |\n|---|---|---|---|---|\n" +
 			"| R1-1 | k | f | open | x |\n", formProblem("lacks the column rank")},
 		{"a header with no line below it", headerRow + good, append(formProblem(noTable), formProblem(loose(2))...)},
-		{"a pipe in a cell", registerHead + row("R1-1", "a | b", stateOpen, "x"), formProblem(badCells)},
-		{"a row that a line break cuts", registerHead + "| R1-1 | P1 | k |\n", formProblem(badCells)},
+		{"a pipe in a cell", registerHead + row("R1-1", "a | b", stateOpen, "x"), formProblem(badCells(5))},
+		{"a row that a line break cuts", registerHead + "| R1-1 | P1 | k |\n", formProblem(badCells(5))},
 		{"no ID", registerHead + openRows("-"), formProblem("line 5: the column id has no ID")},
 		{"no kind", registerHead + row("R1-1", "", stateOpen, "x"), noKind(5)},
 		{
@@ -260,7 +296,7 @@ func TestCheckRegister(t *testing.T) {
 			formProblem("line 6: an earlier row has its ID P1"),
 		},
 	}
-	compared := testutil.CountCases(t, 58)
+	compared := testutil.CountCases(t, 68)
 	for _, c := range slices.Concat(cases, separatorCases(), cellCases(), looseCases()) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -281,12 +317,13 @@ func TestOlderRegisterLosesNoRow(t *testing.T) {
 	const open = "| R1-2 | r | P1 | t | open | x |\n"
 	cases := []lineCase{
 		{"a good row and a state of its own", olderHead + open + "| R1-3 | r | P1 | Open it | closed | x |\n", nil},
-		{"a row that is cut", olderHead + "| R1-2 | r | a | b | open | x | y |\n", formProblem(badCells)},
+		{"a row that is cut", olderHead + "| R1-2 | r | a | b | open | x | y |\n", formProblem(badCells(5))},
 		{"a short row that names no finding", olderHead + "| a text |\n", nil},
 		{"a line in no table", open + "\n" + olderHead, formProblem(loose(1))},
+		{"a row of another table", olderHead + "\n| Task | Who |\n|---|---|\n" + open, formProblem(loose(8))},
 		{"a fence with no end, older", olderHead + "```\n" + open, formProblem("line 5" + noEnd)},
 	}
-	compared := testutil.CountCases(t, 5)
+	compared := testutil.CountCases(t, 6)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -294,6 +331,39 @@ func TestOlderRegisterLosesNoRow(t *testing.T) {
 			r := run(t, files{fileFindings: c.text})
 			wantLines(t, r, c.want)
 			wantNotes(t, r, noteOlder)
+		})
+	}
+}
+
+// TestFencedFindingNote checks that a line in a closed fenced block that names a finding
+// gives a note and no problem, because a register can quote an old row.
+func TestFencedFindingNote(t *testing.T) {
+	t.Parallel()
+	good := row("R1-1", kindLimit, stateDone, fileReviewRev)
+	quoted := "\n```text\nA text with a | in it.\n" + openRows("R1-2") + "```\n"
+	cases := []struct {
+		name, text string
+		problems   []string
+		notes      []string
+	}{
+		{"a row", registerHead + good + quoted, nil, []string{fencedNote(9)}},
+		{"two blocks", registerHead + good + quoted + quoted, nil, []string{fencedNote(9), fencedNote(14)}},
+		{"no register", quoted, formProblem(noTable), []string{fencedNote(4)}},
+		{"a register with no column Kind", olderHead + quoted, nil, []string{fencedNote(8), noteOlder}},
+		{
+			"a row below a block with no end", registerHead + good + quoted + "```\n" + openRows("R1-3"),
+			formProblem("line 11" + noEnd),
+			[]string{fencedNote(9)},
+		},
+	}
+	compared := testutil.CountCases(t, 5)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			r := run(t, files{fileFindings: c.text})
+			wantLines(t, r, c.problems)
+			wantNotes(t, r, c.notes...)
 		})
 	}
 }
@@ -855,7 +925,7 @@ func landingFolders(t *testing.T) []landingFolder {
 			"a register that is not in its form",
 			files{fileFindings: registerHead + row("R1-1", "k", "closed", "x")},
 			1,
-			formProblem(badState),
+			formProblem(badState(5)),
 		},
 		{"a stale status", files{
 			fileFindings: registerHead + row("R1-1", "k", stateOpen, "x"),
@@ -1119,7 +1189,8 @@ func TestRegisterMessagesHideFindings(t *testing.T) {
 		"| R2-1 | " + secret + " | " + secret + " | " + secret + " | " + secret + " | " + secret + " |\n" +
 		"| R3-1 | P1 | " + secret + " | " + secret + " | verified " + secret + " | " + secret + " |\n" +
 		"| R3-1 | P1 | | " + secret + " | " + secret + " | " + secret + " | " + secret + " |\n" +
-		"\n| R4-1 | " + secret + " | open " + secret + " |\n|---|---|---|\n\n```" + secret + "\n"
+		"\n| R4-1 | " + secret + " | open " + secret + " |\n|---|---|---|\n" +
+		"\n```\n| R5-1 | " + secret + " | open " + secret + " |\n```\n\n```" + secret + "\n"
 	fix := round(t, 1, fileBriefDev).with(t, fOpenFinding, idThree).text("Brief")
 	in := goodFolder(t).with(fileFindings, register).with(fileStatus, statusNone).with(fileRoundOneDev, fix)
 	landing, err := land(t, in)
