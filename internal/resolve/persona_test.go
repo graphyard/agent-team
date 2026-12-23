@@ -343,29 +343,22 @@ func TestCleanupOrder(t *testing.T) {
 }
 
 // TestNoRecursiveDelete checks that no file of the core library and no persona or
-// fragment of the project layer tells a member to remove files with find -delete.
+// fragment of the project layer tells a member to run find with -delete on a
+// folder. A rule that forbids it names the command with no folder.
 func TestNoRecursiveDelete(t *testing.T) {
 	t.Parallel()
-	const command = "find\\s[^`]*-delete"
-	const forbids = "it forbids the command"
+	deny := []denyTerm{{"find\\s[^`]+\\s-delete", "find . -type f -delete"}}
 	layer := fstest.MapFS{}
 	for name, text := range layerFiles(t) {
 		layer[name] = &fstest.MapFile{Data: []byte(text)}
 	}
-	for _, tt := range []struct {
-		name  string
-		files fs.FS
-		allow []allowEntry
-	}{
-		{libCore, corelib.FS, []allowEntry{{gitFragment, command, forbids}, {rulesFragment, command, forbids}}},
-		{libProject, layer, nil},
-	} {
-		scan, err := scanGeneral(tt.files, []denyTerm{{command, "find . -type f -delete"}}, tt.allow)
+	for name, files := range map[string]fs.FS{libCore: corelib.FS, libProject: layer} {
+		scan, err := scanGeneral(files, deny, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if len(scan.problems) > 0 {
-			t.Errorf("%s: %v", tt.name, scan.problems)
+			t.Errorf("%s: %v", name, scan.problems)
 		}
 	}
 }
@@ -487,8 +480,22 @@ func folderPromptCases(t *testing.T) []promptCase {
 			},
 			nil,
 		},
+		{
+			"review template", words(fragment(t, "task-templates/review.md")), nil,
+			[]string{findingForm},
+			nil,
+		},
+		{
+			"verdict template", words(fragment(t, "task-templates/verdict.md")), nil,
+			[]string{findingForm},
+			nil,
+		},
 	}
 }
+
+// findingForm starts the line of the section Findings in the template of a
+// review and of a verdict.
+const findingForm = "Write each finding with its ID, its rank (P0, P1 or P2), its "
 
 func TestCorePromptText(t *testing.T) {
 	t.Parallel()
@@ -543,7 +550,7 @@ func TestCorePromptText(t *testing.T) {
 			[]string{"stop here", "sync <"},
 		},
 	}
-	compared := testutil.CountCases(t, 12)
+	compared := testutil.CountCases(t, 14)
 	for _, tt := range append(tests, folderPromptCases(t)...) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
