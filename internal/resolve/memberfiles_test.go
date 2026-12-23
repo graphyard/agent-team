@@ -22,9 +22,11 @@ import (
 )
 
 // taskFile matches the name of a file or folder of a task folder that belongs
-// to one member: brief, report, review, verdict and probes.
+// to one member: brief, report, review, verdict, probes and data. A data
+// folder has a name after "data-", so that the folder "data/" is none.
 var taskFile = regexp.MustCompile(`\b(?:(?:brief|report|review|verdict)` +
-	`(?:-(?:<[a-z ]+>|\*|[A-Za-z0-9_]+))*\.md|probes(?:-(?:<[a-z ]+>|[A-Za-z0-9_]+))*/)`)
+	`(?:-(?:<[a-z ]+>|\*|[A-Za-z0-9_]+))*\.md|probes(?:-(?:<[a-z ]+>|[A-Za-z0-9_]+))*/` +
+	`|data(?:-(?:<[a-z ]+>|[A-Za-z0-9_]+))+/)`)
 
 // The kinds of task files that belong to one member.
 const (
@@ -33,10 +35,14 @@ const (
 	kindReview  = "review"
 	kindVerdict = "verdict"
 	kindProbes  = "probes"
+	kindData    = "data"
 )
 
 // genericBrief is the brief of any member, as the core prompts write it.
 const genericBrief = "brief-<member>.md"
+
+// suffixed is a member whose name starts with the name of another member, "a".
+const suffixed = "a-2"
 
 // cleanupExample is the generic example of the cleanup step of the git
 // workflow. It names the brief of a developer in each prompt.
@@ -64,6 +70,7 @@ func namesOf(member string) map[string][]string {
 		kindReview:  {"review-" + member + ".md"},
 		kindVerdict: {"verdict-<n>-" + member + ".md", "verdict-*-" + member + ".md"},
 		kindProbes:  {"probes-" + member + "/"},
+		kindData:    {"data-" + member + "/"},
 	}
 }
 
@@ -106,10 +113,12 @@ func TestTaskFiles(t *testing.T) {
 	t.Parallel()
 	text := "`review.md`, `verdict-<n>.md`, verdict-*.md, `brief-developer.md`,\n" +
 		"`probes-{x}/`, probes-a-2/**, rm '/w/<task id>/briefs/brief-developer.md' and code-review/merge, " +
-		"`brief-a-fix-<n>.md`, brief-a-2-fix-*.md, `brief-<member>-fix-<n>.md`"
+		"`brief-a-fix-<n>.md`, brief-a-2-fix-*.md, `brief-<member>-fix-<n>.md`, " +
+		"`outputs/data-a-2/**`, data-<member>/, data-<name>/, a data-driven word and a/data/b"
 	want := []string{
 		"review.md", "verdict-<n>.md", "verdict-*.md", "brief-developer.md", "probes-a-2/",
 		"brief-a-fix-<n>.md", "brief-a-2-fix-*.md", "brief-<member>-fix-<n>.md",
+		"data-a-2/", "data-<member>/", "data-<name>/",
 	}
 	if got := taskFiles(text); !slices.Equal(got, want) {
 		t.Errorf("taskFiles = %q, want %q", got, want)
@@ -165,13 +174,17 @@ func TestOwnKind(t *testing.T) {
 		{"verdict-<n>.md", kindVerdict, false},
 		{"verdict-*.md", kindVerdict, false},
 		{"probes-a/", kindProbes, false},
+		{"data-a-2/", kindData, true},
+		{"data-<member>/", "", true},
+		{"data-a/", kindData, false},
+		{"data-<name>/", kindData, false},
 	}
-	compared := testutil.CountCases(t, 22)
+	compared := testutil.CountCases(t, 26)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			if kind, ok := ownKind(tt.name, "a-2"); kind != tt.kind || ok != tt.ok {
+			if kind, ok := ownKind(tt.name, suffixed); kind != tt.kind || ok != tt.ok {
 				t.Errorf("ownKind = %q, %t, want %q, %t", kind, ok, tt.kind, tt.ok)
 			}
 		})
@@ -229,8 +242,11 @@ func TestMemberFiles(t *testing.T) {
 			[]string{kindBrief},
 			nil,
 		},
+		{"own data folder", suffixed, "`outputs/data-a-2/`", []string{kindData}, nil},
+		{"data folder of a shorter name", suffixed, "`outputs/data-a/`", nil, []string{"data-a/"}},
+		{"generic data folder", suffixed, "`outputs/data-<member>/`", nil, nil},
 	}
-	compared := testutil.CountCases(t, 8)
+	compared := testutil.CountCases(t, 11)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -408,11 +424,11 @@ func TestMembersNameOwnTaskFiles(t *testing.T) {
 	// The kinds of own files that each persona names.
 	kinds := map[string][]string{
 		"claude":               nil,
-		"lead":                 nil,
-		"developer":            {kindReport},
-		"reviewer":             {kindReview},
+		"lead":                 {kindData},
+		"developer":            {kindData, kindReport},
+		"reviewer":             {kindData, kindReview},
 		"adversarial-reviewer": {kindProbes, kindVerdict},
-		"process-steward":      {kindBrief, kindReport},
+		"process-steward":      {kindBrief, kindData, kindReport},
 	}
 	team := twoMembersEach(t)
 

@@ -2435,8 +2435,8 @@ distort the measurement.
   unknown variables, unknown keys, missing capability mappings).
 - Task file test: each persona of the core and of this repository gets two
   members. The prompt and the allow rules of a member name only its own
-  brief, report, review, verdict and probes files, or the generic
-  `<member>` names. A later round of a brief is a file of its own,
+  brief, report, review and verdict files and its own probes and data
+  folders, or the generic `<member>` names. A later round of a brief is a file of its own,
   `brief-<member>-fix-<n>.md`. A prompt can write `*` in place of `<n>`.
   The test counts the personas and members that it compared
   ([ADR 0012](90-decisions/0012-review-files-by-member.md),
