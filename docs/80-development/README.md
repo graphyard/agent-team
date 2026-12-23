@@ -27,3 +27,4 @@ Implementation plans are in [plans/](plans/):
 - [Hybrid CI](plans/2026-12-22-hybrid-ci-plan.md)
 - [The subfolders of the task folder](plans/2026-12-22-subfolders-plan.md)
 - [The merge gate in the core library](plans/2026-12-23-backport-g4a-plan.md)
+- [The lead rules and the task file checks in the core library](plans/2026-12-23-backport-g4b-plan.md)
