@@ -535,8 +535,9 @@ rules for the content.
   digit), the column Kind is not empty, no ID is in two rows, the rank is `P0`, `P1`
   or `P2`, and the state starts with `open`, `fix claimed`, `verified`, `deferred` or
   `waived`, with any text after it. A table with no row passes. A blank line does not
-  end the table, so the command also reads a row below it. A register with no column Kind is from before the template: it
-  gets a note, and its form and its kinds are not checked.
+  end the table, so the command also reads a row below it. A row of dashes is a row, and
+  so is a line with a pipe right below a row. A register with no column Kind is from
+  before the template: it gets a note, and its form and its kinds are not checked.
 - **A repeated kind** (`repeated-kind`). A round file from `change-brief` names
   findings in `OPEN FINDINGS`. For each kind of these findings, the command counts the
   rows of that kind that are before the last named one and from another round. All

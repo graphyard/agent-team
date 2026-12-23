@@ -155,25 +155,31 @@ func newFinding(line string, number int, columns []string) finding {
 
 // parseRegister reads the rows of each table of data that has the columns ID and
 // State. A table in a fenced block is text. A line that is not a row does not end a
-// table, so that no row below a blank line is lost.
+// table, so that no row below a blank line is lost. Only the first line of a table is
+// a header, so a row of dashes is a row, and a line with a pipe right below a row is a
+// row too, as in Markdown.
 func parseRegister(data []byte) register {
 	var r register
 	var columns []string // of the last header; nil when its table is not a register
 	inFence, lines := false, Lines(data)
+	inTable, header := false, -1 // the line before is one of a table; the line of the last header
 	for i, line := range lines {
 		if isFence(line) {
 			inFence = !inFence
 		}
-		if inFence || !strings.HasPrefix(strings.TrimSpace(line), "|") {
+		first := !inTable
+		inTable = !inFence &&
+			(strings.HasPrefix(strings.TrimSpace(line), "|") || inTable && strings.Contains(line, "|"))
+		if !inTable {
 			continue
 		}
 		switch {
-		case i+1 < len(lines) && separator.MatchString(lines[i+1]):
-			columns = registerColumns(line)
+		case first && i+1 < len(lines) && separator.MatchString(lines[i+1]):
+			header, columns = i, registerColumns(line)
 			if r.columns == nil {
 				r.columns = columns
 			}
-		case columns != nil && !separator.MatchString(line):
+		case columns != nil && i != header+1:
 			r.findings = append(r.findings, newFinding(line, i+1, columns))
 		default:
 		}
