@@ -6,7 +6,6 @@ package taskfile_test
 import (
 	"regexp"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/taskfile"
@@ -19,8 +18,8 @@ import (
 func TestPagesListTaskFiles(t *testing.T) {
 	t.Parallel()
 	pages := []struct{ page, start, end string }{
-		{"README.md", "\n| `agent-team task check ", "\n"},
-		{"docs/30-team-workflow.md", "\n**The command.** ", "\n\n"},
+		{"README.md", "\n| `agent-team task check ", ". With "},
+		{"docs/30-team-workflow.md", "\n**The command.** ", "in `outputs/`"},
 		{"docs/20-config-generator.md", " Without a `<file>`, the command checks each", " It reads no other folder."},
 	}
 	names, words := taskfile.TopNames(), taskfile.ScanWords()
@@ -42,8 +41,9 @@ func TestPagesListTaskFiles(t *testing.T) {
 			if got = slices.Compact(got); !slices.Equal(got, names) {
 				t.Errorf("the page names %q, want %q", got, names)
 			}
+			rest := fileName.ReplaceAllString(part, "") // task-brief.md also has the word brief
 			for _, word := range words {
-				if !strings.Contains(part, word) {
+				if !regexp.MustCompile(`\b` + word + `\b`).MatchString(rest) {
 					t.Errorf("the page does not name the files that start with %q", word)
 				}
 			}
