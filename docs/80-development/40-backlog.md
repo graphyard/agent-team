@@ -120,7 +120,7 @@ None.
 | [B-058](backlog/B-058.md) | Find what usage data the herdr app collects, and how to turn it off | safety | blocked | probe | Probe U10, 2026-12-15 |
 | [B-059](backlog/B-059.md) | Run the first trial of parallel developers after the orchestrator | feature | blocked | S3 | Dogfood run, 2026-12-12, owner decisions |
 | [B-060](backlog/B-060.md) | Add a product-manager persona | feature | blocked | S3 | Dogfood run, 2026-12-12, owner decisions |
-| [B-063](backlog/B-063.md) | Give better hints in four messages of agent-team task check | bug | open | product | Review round 5, finding R5-3, task 2026-12-17-templates (cases 31 to 40 of its probe) |
+| [B-063](backlog/B-063.md) | Give better hints in three messages of agent-team task check | bug | open | product | Review round 5, finding R5-3, task 2026-12-17-templates (cases 31 to 40 of its probe) |
 | [B-064](backlog/B-064.md) | Test the borders of four rules of agent-team task check | tooling | open | tests | Merge verdict of task 2026-12-17-templates, finding V3-1 |
 | [B-065](backlog/B-065.md) | Walk over the fenced blocks of a task file in one place | refactor | open | refactor | Merge verdict of task 2026-12-17-templates, finding V3-2 |
 | [B-067](backlog/B-067.md) | Find why a test of check-commit.sh failed one time (execvp failed) | bug | open | tests | Report of the developer, task 2026-12-17-templates, 2026-12-18; task 2026-12-22-hybrid-ci, verdict 3; task 2026-12-23-backport-g4a, `report-developer.md`, point O4 of Fix round 1 (`TestCheckCommitCacheWarnings/go_clean_fails_passed` failed one time with `env: unknown error: execvp failed`, in a full run at a load between 40 and 54); task 2026-12-23-backport-g4b, `report-developer.md`, Fix round 1 |
