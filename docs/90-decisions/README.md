@@ -35,7 +35,7 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0034 | The Claude Code rules in the core persona claude | [ADR 0034](0034-claude-code-rules-in-the-claude-persona.md) | Accepted; amended by [ADR 0035](0035-auto-mode-and-named-deny-rules.md) |
 | 0035 | The auto mode and named deny rules in the core | [ADR 0035](0035-auto-mode-and-named-deny-rules.md) | Accepted; amended by [ADR 0041](0041-built-in-plugins-that-stay-on.md), [ADR 0044](0044-guard-hook-and-member-boundary.md), [ADR 0047](0047-subfolders-of-a-task-folder.md), [ADR 0049](0049-merge-gate-in-core.md) |
 | 0036 | Round files and the start of a task in the core | [ADR 0036](0036-round-files-and-start-of-a-task.md) | Accepted; amended by [ADR 0037](0037-task-file-templates.md), [ADR 0039](0039-protocols-between-members.md), [ADR 0047](0047-subfolders-of-a-task-folder.md) |
-| 0037 | Task file templates and the task check command | [ADR 0037](0037-task-file-templates.md) | Accepted; amended by [ADR 0039](0039-protocols-between-members.md), [ADR 0040](0040-superpowers-skills-and-test-first.md), [ADR 0047](0047-subfolders-of-a-task-folder.md), [ADR 0049](0049-merge-gate-in-core.md) |
+| 0037 | Task file templates and the task check command | [ADR 0037](0037-task-file-templates.md) | Accepted; amended by [ADR 0039](0039-protocols-between-members.md), [ADR 0040](0040-superpowers-skills-and-test-first.md), [ADR 0047](0047-subfolders-of-a-task-folder.md), [ADR 0049](0049-merge-gate-in-core.md), [ADR 0050](0050-lead-files-and-task-design.md) |
 | 0038 | The built-in plugins that the settings turn off | [ADR 0038](0038-built-in-plugins.md) | Accepted; amended by [ADR 0041](0041-built-in-plugins-that-stay-on.md) |
 | 0039 | Protocols between members | [ADR 0039](0039-protocols-between-members.md) | Accepted; amended by [ADR 0040](0040-superpowers-skills-and-test-first.md), [ADR 0049](0049-merge-gate-in-core.md) |
 | 0040 | Superpowers skills in the core, and the test comes first | [ADR 0040](0040-superpowers-skills-and-test-first.md) | Accepted |
@@ -47,4 +47,5 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0046 | The rules of a task | [ADR 0046](0046-rules-of-a-task.md) | Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md) |
 | 0047 | The subfolders of a task folder | [ADR 0047](0047-subfolders-of-a-task-folder.md) | Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md) |
 | 0048 | macOS runs only when a person starts it | [ADR 0048](0048-macos-runs-only-by-hand.md) | Accepted |
-| 0049 | The merge gate in the core | [ADR 0049](0049-merge-gate-in-core.md) | Accepted |
+| 0049 | The merge gate in the core | [ADR 0049](0049-merge-gate-in-core.md) | Accepted; amended by [ADR 0050](0050-lead-files-and-task-design.md) |
+| 0050 | The files of the lead and the design of a task | [ADR 0050](0050-lead-files-and-task-design.md) | Accepted |

@@ -6,11 +6,12 @@ package taskfile
 import "errors"
 
 // ErrNoFiles is returned by [Check] when the folder has no task file to check
-// and no folder to report, and no name was given that fails as a problem. The
-// task folder of a team has at least one task file.
+// and no folder to report, and no name was given that fails as a problem, and by
+// [CheckLanding] when the folder has no file with findings to check. The task
+// folder of a team has at least one task file.
 var ErrNoFiles = errors.New("no task file to check")
 
-// ErrNoTemplates is returned by [Check] when it gets no template.
+// ErrNoTemplates is returned by [Check] and [CheckLanding] when they get no template.
 var ErrNoTemplates = errors.New("no task file template")
 
 // ProblemKind is the kind of a [Problem]. The zero value is not a valid kind.
@@ -59,6 +60,19 @@ const (
 	// Misplaced is a task file, or a probe or data folder, that is not in its
 	// place in the task folder.
 	Misplaced
+	// RegisterForm is a table of findings.md that is not in its form.
+	RegisterForm
+	// NotVerified is a finding that is not ready for the landing.
+	NotVerified
+	// RepeatedKind is a fix brief for a kind of finding that comes back, with no
+	// generated test.
+	RepeatedKind
+	// NoControl is a search of DEPENDENTS with no place that it must find.
+	NoControl
+	// StaleStatus is a status.md that does not agree with findings.md.
+	StaleStatus
+	// LogOrder is an entry of log.md that is not at the end.
+	LogOrder
 )
 
 // kindNames are the tokens of the problem kinds, in the order of the constants.
@@ -66,7 +80,8 @@ func kindNames() []string {
 	return []string{
 		"file-name", "missing-field", "unknown-field", "field-order", "empty-field", "unfilled-field",
 		"unknown-template", "bad-value", "done-when", "no-first-brief", "round-gap", "no-brief", "verdict-fit",
-		"no-task-brief", "open-fit", "heading-before-header", "misplaced",
+		"no-task-brief", "open-fit", "heading-before-header", "misplaced", "register-form", "not-verified",
+		"repeated-kind", "no-control", "stale-status", "log-order",
 	}
 }
 
@@ -101,7 +116,7 @@ type Note struct {
 // String returns "<file>: note: <message>".
 func (n Note) String() string { return n.File + ": note: " + n.Message }
 
-// Result is the outcome of [Check]. The zero value is an empty result.
+// Result is the outcome of [Check] and of [CheckLanding]. The zero value is an empty result.
 type Result struct {
 	// Checked is the number of files that the command checked. A skipped file
 	// counts, and so does a folder of the default scan that has a problem.

@@ -130,8 +130,8 @@ func TestBuildCopiesTemplates(t *testing.T) {
 		map[string]string{logFile: projectLog})
 	dir := build(t, open(t, p, t.TempDir()), session.Options{ID: goldenID, Now: fixedNow})
 	want := []string{
-		"change-brief.md", "log.md", "report.md", "review-brief.md", "review.md", "status.md", "task-brief.md",
-		"verdict-brief.md", "verdict.md",
+		"change-brief.md", "findings.md", "log.md", "report.md", "review-brief.md", "review.md", "status.md",
+		"task-brief.md", "verdict-brief.md", "verdict.md",
 	}
 	if got := copyFolder(t, dir); !slices.Equal(got, want) {
 		t.Fatalf("copies %q, want %q", got, want)
@@ -170,7 +170,7 @@ func TestManifestTaskTemplates(t *testing.T) {
 		map[string]string{logFile: "# Log\n"})
 	dir := build(t, open(t, p, t.TempDir()), session.Options{ID: goldenID, Now: fixedNow})
 	got, _ := readTemplates(t, dir)
-	const wantTemplates = 9
+	const wantTemplates = 10
 	if len(got) != wantTemplates {
 		t.Fatalf("%d entries, want %d: %+v", len(got), wantTemplates, got)
 	}

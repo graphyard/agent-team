@@ -104,23 +104,23 @@ func TestFitProblem(t *testing.T) {
 	}
 }
 
-// TestProblemKinds checks the 17 kinds: each has a token in kebab case, and a
+// TestProblemKinds checks the 23 kinds: each has a token in kebab case, and a
 // value that is not a kind reads "unknown".
 func TestProblemKinds(t *testing.T) {
 	t.Parallel()
-	const wantKinds = 17
+	const wantKinds = 23
 	seen := map[string]bool{}
-	for k := FileName; k <= Misplaced; k++ {
+	for k := FileName; k <= LogOrder; k++ {
 		name := k.String()
 		if name == "unknown" || strings.ToLower(name) != name || strings.ContainsAny(name, " _") || seen[name] {
 			t.Errorf("kind %d has the token %q", k, name)
 		}
 		seen[name] = true
 	}
-	if len(seen) != wantKinds || int(Misplaced) != wantKinds {
-		t.Errorf("%d kinds, last is %d, want %d", len(seen), Misplaced, wantKinds)
+	if len(seen) != wantKinds || int(LogOrder) != wantKinds {
+		t.Errorf("%d kinds, last is %d, want %d", len(seen), LogOrder, wantKinds)
 	}
-	for _, k := range []ProblemKind{0, -1, Misplaced + 1} {
+	for _, k := range []ProblemKind{0, -1, LogOrder + 1} {
 		if got := k.String(); got != "unknown" {
 			t.Errorf("ProblemKind(%d).String() = %q, want unknown", k, got)
 		}

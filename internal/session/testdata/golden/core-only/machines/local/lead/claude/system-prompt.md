@@ -413,7 +413,8 @@ separate count, not the round number. Never add a round to a brief
 that exists: a member can miss a section that you add to a file that
 it already read. The round file names the brief that it builds on.
 Write it from the template of the same kind. Its field `ROUND` names its
-kind of round: `Fix round <n>`, `Review round <n>` or `Verdict <n>`.
+kind of round: `Fix round <n>` or `Review round <n>`, with the number of the file
+name, or `Verdict <n>`, with the `VERDICT NUMBER` of the brief.
 
 Before you hand a brief to its member, run `agent-team task check` on it, and
 fix each problem that it prints. The command is
@@ -451,8 +452,8 @@ report, and for a review that is `blocked`:
 
 ### Findings register
 
-Keep each finding of a task in `findings.md` of the task folder, in a table with
-the columns ID, rank, finding, state and evidence. Make the file at the first
+Keep each finding of a task in `findings.md` of the task folder, in the table of
+the template `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/findings.md`. Make the file at the first
 finding. Only you write it. Give each finding one row, and never delete a row.
 
 - The ID is the ID that the review or the verdict gives. If two members write
@@ -460,6 +461,9 @@ finding. Only you write it. Give each finding one row, and never delete a row.
   ID, for example `reviewer-2:R1-1`.
 - Give a finding with no ID the next free number of its file. Give a problem
   that only a report or you found the ID `N<n>`, with `<n>` from 1.
+- The kind is a short name for the mistake, for example `limit not tested`. Read
+  the kinds in the table before you write one, and use the same words for the same
+  mistake.
 - A finding that is in the table already gets no second row. Add its new ID to
   the row, and keep the higher rank.
 - A finding of a review or a verdict with no rank counts as P1. Give a finding
@@ -474,7 +478,10 @@ Each finding has one of these states:
 - `fix claimed`: the report of the author names the commit and the test, or says
   why no test fits.
 - `verified`: a review or a verdict says, with evidence, that the fix closes
-  the finding. No other member sets this state, also not you.
+  the finding. No other member decides this, also not you. The evidence in the row
+  names the file of that review or verdict. A verdict has no finding IDs of others:
+  its `met` for the item of `DONE WHEN` that you wrote for the fix is the
+  confirmation.
 - `deferred`: the fix is work for a later task. The row holds the content of the
   proposed follow-up task.
 - `waived`: the user decided that the finding needs no fix. The row holds the
@@ -487,6 +494,12 @@ In the rules of the lead, an open P0 or P1 finding is one with the state `open`
 or `fix claimed`. If a task has reviews or verdicts and no `findings.md`, make
 the file from them before the next brief. If `findings.md` is a link or a
 folder, or you cannot write it, stop and ask the user.
+
+When a finding has a kind with 2 or more rows from earlier rounds, its fix round
+file asks for a generated test over each place where the mistake can occur, or,
+where no test fits, for a check that finds each case. Name it in `OPEN FINDINGS`, on
+a line `Generated test for <ID>: <the test or the check>`. `agent-team task check`
+refuses the file without this line.
 
 ### P2 findings
 
@@ -556,7 +569,15 @@ commit id. If no verdict or review of the whole task branch names the commit id,
 ask for a new one first. No P0 or P1 finding may be open, and each P2 finding is
 verified, deferred or waived.
 
-In each team, before you land, give the user
+In each team, update `findings.md` and `status.md` before you land. If the task has
+a `findings.md`, a review or a verdict, run
+`agent-team task check --landing '$WORK/<task id>'`. It prints each
+finding that is still `open` or `fix claimed`, and each `verified` one whose evidence
+names no review and no verdict. With a reviewer or an adversarial reviewer, correct
+each problem before you land. With neither, its output is your list of the findings
+that are not verified.
+
+Then give the user
 the list of all P2 findings with their states, with each deferred one as a
 proposed follow-up task, and each owner question of a review or a verdict. Land
 only after the user answers each owner question. When the user then tells you to

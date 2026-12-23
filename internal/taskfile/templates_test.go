@@ -23,6 +23,7 @@ const (
 	tReport       = "report"
 	tReview       = "review"
 	tVerdict      = "verdict"
+	tFindings     = "findings"
 )
 
 // Names of fields that the tests use more than once.
@@ -30,6 +31,7 @@ const (
 	fTaskID      = "TASK ID"
 	fDoneWhen    = "DONE WHEN"
 	fOpenFinding = "OPEN FINDINGS"
+	fDependents  = "DEPENDENTS"
 	fLimits      = "LIMITS"
 	fReviewScope = "REVIEW SCOPE"
 	fCommit      = "COMMIT"
@@ -125,7 +127,7 @@ func TestBriefTemplatesShareHeader(t *testing.T) {
 func TestChangeBriefFields(t *testing.T) {
 	t.Parallel()
 	wantHeader(t, tChangeBrief, briefHeader(), []string{
-		"ACCEPTANCE CRITERIA", "OWNER DECISIONS", "LEAD RULINGS", fOpenFinding, "DEPENDENTS", "CHECKS", fLimits,
+		"ACCEPTANCE CRITERIA", "OWNER DECISIONS", "LEAD RULINGS", fOpenFinding, fDependents, "CHECKS", fLimits,
 	})
 }
 
@@ -239,13 +241,14 @@ func coreTemplateFiles(t *testing.T) []string {
 	return names
 }
 
-// TestTemplateNamesAreKinds checks A8: the core has the 9 templates, named by
+// TestTemplateNamesAreKinds checks A8: the core has the 10 templates, named by
 // the kind of file, with no member or persona name.
 func TestTemplateNamesAreKinds(t *testing.T) {
 	t.Parallel()
 	names := coreTemplateFiles(t)
 	want := []string{
 		tChangeBrief, "log", tReport, tReviewBrief, tReview, "status", tTaskBrief, tVerdictBrief, tVerdict,
+		tFindings,
 	}
 	slices.Sort(want)
 	slices.Sort(names)
@@ -276,7 +279,7 @@ func TestTemplateNamesAreKinds(t *testing.T) {
 func TestTemplatesHaveNoVariables(t *testing.T) {
 	t.Parallel()
 	names := coreTemplateFiles(t)
-	const wantTemplates = 9
+	const wantTemplates = 10
 	if len(names) != wantTemplates {
 		t.Fatalf("%d templates, want %d", len(names), wantTemplates)
 	}
@@ -287,13 +290,13 @@ func TestTemplatesHaveNoVariables(t *testing.T) {
 	}
 }
 
-// TestTemplatesStartWithTitle checks R3-6: each of the 9 core templates starts
+// TestTemplatesStartWithTitle checks R3-6: each of the 10 core templates starts
 // with one level-1 title line, and has no other.
 func TestTemplatesStartWithTitle(t *testing.T) {
 	t.Parallel()
 	titleRe := regexp.MustCompile(`(?m)^# `)
 	names := coreTemplateFiles(t)
-	const wantTemplates = 9
+	const wantTemplates = 10
 	if len(names) != wantTemplates {
 		t.Fatalf("%d templates, want %d", len(names), wantTemplates)
 	}

@@ -81,14 +81,15 @@ func layoutCases(t *testing.T) []layoutCase {
 			name: "other files and folders are not read",
 			in: good.with("outputs/notes.txt", "x").with("outputs/data-developer/report-qa.md", "x").
 				with("outputs/probes-reviewer/brief-qa.md", "x").with("briefs/old/brief-qa.md", "x").
-				with("findings.md", "x"),
+				with(fileNotes, "x"),
 			checked: 3,
 		},
 		{
 			name: "a wrong name in outputs", in: good.with("outputs/report.md", "x"), checked: 4,
 			want: []string{
 				"report.md: file-name: is not the name of a task file: use task-brief.md, brief-<member>.md, " +
-					"brief-<member>-fix-<n>.md, report-<member>.md, review-<member>.md or verdict-<n>-<member>.md",
+					"brief-<member>-fix-<n>.md, report-<member>.md, review-<member>.md, verdict-<n>-<member>.md, " +
+					"findings.md, status.md or log.md",
 			},
 		},
 		{
@@ -258,8 +259,8 @@ func strayCases(t *testing.T) []layoutCase {
 			in: good.with("probes-adversarial-reviewer/a.sh", "x"),
 			want: []string{
 				"probes-adversarial-reviewer: file-name: is not the name of a task file: use task-brief.md, " +
-					"brief-<member>.md, brief-<member>-fix-<n>.md, report-<member>.md, review-<member>.md " +
-					"or verdict-<n>-<member>.md",
+					"brief-<member>.md, brief-<member>-fix-<n>.md, report-<member>.md, review-<member>.md, " +
+					"verdict-<n>-<member>.md, findings.md, status.md or log.md",
 			},
 		},
 		{

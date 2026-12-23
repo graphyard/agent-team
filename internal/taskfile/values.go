@@ -30,11 +30,14 @@ const (
 	fieldOpen       = "OPEN"
 	// fieldVerdictNumber is a field of a verdict brief.
 	fieldVerdictNumber = "VERDICT NUMBER"
+	// fieldOpenFindings is a field of a brief and of status.md.
+	fieldOpenFindings = "OPEN FINDINGS"
 )
 
 // Values that the checks compare.
 const (
 	firstBriefValue = "first brief"
+	verdictRound    = "Verdict " // before the VERDICT NUMBER
 	noBuildsOn      = "none"
 	verdictDone     = "done"
 	verdictBlocked  = "blocked"

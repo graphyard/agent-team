@@ -18,7 +18,7 @@ import (
 // TestCheckNoFiles checks C13: a folder with no task file gives ErrNoFiles.
 func TestCheckNoFiles(t *testing.T) {
 	t.Parallel()
-	other := files{fileLog: "x", "status.md": "x", "notes.md": "x", "findings.md": "x"}
+	other := files{fileNotes: "x", "handoff.md": "x"}
 	for _, in := range []files{{}, other} {
 		_, err := runIn(t, in)
 		if !errors.Is(err, taskfile.ErrNoFiles) {
@@ -106,8 +106,7 @@ func TestCheckScanSkips(t *testing.T) {
 	good := goodFolder(t)
 	t.Run("files that are not read", func(t *testing.T) {
 		t.Parallel()
-		in := good.with("notes.md", "x").with("findings.md", "x").with("Report-qa.md", "x").
-			with("task-brief-2.md", "x").with(fileLog, "x")
+		in := good.with(fileNotes, "x").with("Report-qa.md", "x").with("task-brief-2.md", "x")
 		r := run(t, in)
 		wantKinds(t, r)
 		if r.Checked != len(good) {
@@ -173,11 +172,11 @@ func TestCheckUnreadableFile(t *testing.T) {
 // TestCheckNamedFiles checks C18 and C34: the files that the caller names.
 func TestCheckNamedFiles(t *testing.T) {
 	t.Parallel()
-	good := goodFolder(t).with(fileLog, "x").with("task-brief-2.md", "x")
+	good := goodFolder(t).with(fileNotes, "x").with("task-brief-2.md", "x")
 	const notName = "is not the name of a task file"
 	named := []struct{ name, file, msg string }{
 		{"a file that does not exist", "report-nothere.md", "does not exist"},
-		{"log.md", fileLog, notName},
+		{fileNotes, fileNotes, notName},
 		{"task-brief-2.md", "task-brief-2.md", notName},
 		{"a name with a slash", "a/b.md", notName},
 		{"an empty name", "", notName},

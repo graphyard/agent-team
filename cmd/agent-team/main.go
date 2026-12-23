@@ -26,7 +26,7 @@ const usage = `usage: agent-team <command>
   validate [--team T]                               merge and check the schema without writing a session
   build [--team T] [--session-file F] [--id ID]     fetch, write the session folder and print its path
   explain [--team T] --member M                     print the merged persona and the files that contributed to it
-  task check <task folder> [<file>...]              check the task files of a task folder against the templates
+  task check [--landing] <task folder> [<file>...]  check the task files of a task folder against the templates
   version                                           print the version
 `
 

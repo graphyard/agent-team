@@ -88,7 +88,8 @@ func briefRules() []contractRule {
 		{7, "Never add a round to a brief that exists: a member can miss a section that you add to a file " +
 			"that it already read.", l},
 		{7, "The round file names the brief that it builds on. Write it from the template of the same kind.", l},
-		{7, "Its field `ROUND` names its kind of round: `Fix round <n>`, `Review round <n>` or `Verdict <n>`.", l},
+		{7, "Its field `ROUND` names its kind of round: `Fix round <n>` or `Review round <n>`, with the number of " +
+			"the file name, or `Verdict <n>`, with the `VERDICT NUMBER` of the brief.", l},
 		{8, "Before you hand a brief to its member, run `agent-team task check` on it, and fix each problem " +
 			"that it prints.", l},
 		// The path of the work folder stands between these two parts.
@@ -171,7 +172,14 @@ func landingRules() []contractRule {
 		{14, "If no verdict or review of the whole task branch names the commit id, ask for a new one first.", l},
 		{14, "No P0 or P1 finding may be open, and each P2 finding is verified, deferred or waived.", l},
 		{14, "The lead lands a task only when the user asks, and only after the landing check.", all},
-		{15, "In each team, before you land, give the user the list of all P2 findings with their states, with " +
+		{15, "In each team, update `findings.md` and `status.md` before you land.", l},
+		// The path of the work folder stands between these two parts.
+		{15, "If the task has a `findings.md`, a review or a verdict, run `agent-team task check --landing '", l},
+		{15, "/<task id>'`. It prints each finding that is still `open` or `fix claimed`, and each `verified` one " +
+			"whose evidence names no review and no verdict.", l},
+		{15, "With a reviewer or an adversarial reviewer, correct each problem before you land.", l},
+		{15, "With neither, its output is your list of the findings that are not verified.", l},
+		{15, "Then give the user the list of all P2 findings with their states, with " +
 			"each deferred one as a proposed follow-up task, and each owner question of a review or a verdict.", l},
 		{15, "Land only after the user answers each owner question.", l},
 		{15, "When the user then tells you to land, that also approves the list.", l},
@@ -199,6 +207,8 @@ func reviewerRules() []contractRule {
 		{19, "Put each probe in `outputs/probes-adversarial-reviewer/` of the task folder, " +
 			"not in a worktree.", a},
 		{19, "Write each field line and each section of the verdict template, in its order.", a},
+		{19, "When you run `agent-team task check`, name your verdict file: a check of the whole folder also " +
+			"reads files that you may not read.", a},
 		{20, "Only P0 and P1 findings stop the merge.", ra},
 		{20, "is a question for the owner, not a finding.", ra},
 	}
@@ -316,7 +326,7 @@ func TestContractRules(t *testing.T) {
 	if len(rows) != 39 {
 		t.Errorf("the rules cover %d rows, want 39", len(rows))
 	}
-	compared := testutil.CountCases(t, 172)
+	compared := testutil.CountCases(t, 182)
 	for i, rule := range rules {
 		t.Run(strconv.Itoa(rule.row)+"/"+strconv.Itoa(i), func(t *testing.T) {
 			t.Parallel()

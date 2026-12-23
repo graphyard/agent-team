@@ -21,6 +21,8 @@ var (
 	outputItem = regexp.MustCompile(`(?s)^D(?P<n>[1-9]\d*): (?P<state>met|not met):[ \t]*(?P<text>.*)$`)
 	servesID   = regexp.MustCompile(`^T[1-9]\d*$`)
 	listItem   = regexp.MustCompile(`^(?:[-*]|\d+\.)[ \t]+(?P<text>.*)$`)
+	searchForm = regexp.MustCompile("(?i)^search:|`(?:git grep|grep|rg)[ \\t]")
+	mustFind   = regexp.MustCompile(`(?i)must find:[ \t]*(?P<place>[^\s;][^;\n]*)`)
 )
 
 // The names of the groups of the item forms.
@@ -37,6 +39,7 @@ const (
 	gatesWord      = "gates"
 	notCheckedHead = "## Not checked"
 	itemMark       = "- "
+	lineEnd        = "\n"
 	statusNotMet   = "not met"
 	// The forms of an item, for the messages.
 	taskForm   = "- T<n>: <condition>, with n from 1 and no leading zero"
@@ -56,14 +59,14 @@ type splitLines struct {
 // neither is stray.
 func splitItems(value string) splitLines {
 	var out splitLines
-	for line := range strings.SplitSeq(value, "\n") {
+	for line := range strings.SplitSeq(value, lineEnd) {
 		text, isItem := strings.CutPrefix(line, itemMark)
 		switch {
 		case strings.TrimSpace(line) == "":
 		case isItem:
 			out.items = append(out.items, strings.TrimSpace(text))
 		case len(out.items) > 0 && (line[0] == ' ' || line[0] == '\t'):
-			out.items[len(out.items)-1] += "\n" + strings.TrimSpace(line)
+			out.items[len(out.items)-1] += lineEnd + strings.TrimSpace(line)
 		default:
 			out.stray = append(out.stray, line)
 		}
@@ -226,13 +229,43 @@ func dependentsProblem(value string) string {
 	return ""
 }
 
+// searchProblem returns what is wrong with the searches of a DEPENDENTS value, or
+// "". A search is a list item, or the text of a value with no list, that starts
+// with "Search:" or has git grep, grep or rg as a command in backticks. Each one
+// names a place that it must find: a search with a wrong pattern has no hit and
+// looks like a good one.
+func searchProblem(value string) string {
+	items := []string{""} // the text before the first item, then the items
+	for line := range strings.SplitSeq(value, lineEnd) {
+		if m := named(listItem, line); m != nil {
+			items = append(items, m[groupText])
+			continue
+		}
+		items[len(items)-1] += line + lineEnd
+	}
+	where, bad := "", []string{}
+	for i, item := range items {
+		if place := named(mustFind, item)["place"]; !searchForm.MatchString(item) || place != "" && !isNoneWord(place) {
+			continue
+		}
+		bad = append(bad, strconv.Itoa(i))
+	}
+	if len(bad) == 0 {
+		return ""
+	}
+	if bad = slices.DeleteFunc(bad, func(n string) bool { return n == "0" }); len(bad) > 0 {
+		where = " in item " + strings.Join(bad, listSep)
+	}
+	return "has a search" + where + ` that names no place that it must find: add "must find: <place>" to the item`
+}
+
 // uncheckedItems returns the number of list items with text in the section
 // "## Not checked" of data: a heading line that is exactly that, outside a
 // fenced block, up to the next heading line of level 1 or 2. An item whose text
 // is a word for none does not count.
 func uncheckedItems(data []byte) int {
 	count, in, fenced := 0, false, false
-	for raw := range strings.SplitSeq(string(data), "\n") {
+	for raw := range strings.SplitSeq(string(data), lineEnd) {
 		line := strings.TrimSuffix(raw, "\r")
 		if isFence(line) {
 			fenced = !fenced

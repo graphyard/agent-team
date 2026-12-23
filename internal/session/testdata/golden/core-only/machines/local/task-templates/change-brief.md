@@ -23,6 +23,6 @@ ACCEPTANCE CRITERIA:
 OWNER DECISIONS: <the decisions of the owner that apply, or none>
 LEAD RULINGS: <the rulings of the lead that apply, or none>
 OPEN FINDINGS: <the findings that this round must close, or none>
-DEPENDENTS: <for each thing that the change adds, moves, renames or removes: what depends on it and where each change goes, with the search command and its hits, or none: <reason>>
+DEPENDENTS: <for each thing that the change adds, changes, moves, renames or removes, also each copy of a changed rule and each other use of a name: what depends on it, with "change" or "keep: <reason>" for each hit. One search for one list, each as an item "- Search: <command>; hits: <count at the start tip>; must find: <a place that the search must find>". Or none: <reason>>
 CHECKS: <the checks to run before the member reports>
-LIMITS: <the limits of the member: the files it may change, the commands it may run>
+LIMITS: <the limits of the member: the files it may change, the commands it may run, and, for a folder that is out of bounds, the files in it that may still change>

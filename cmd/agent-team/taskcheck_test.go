@@ -8,6 +8,7 @@ import (
 	"context"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -24,7 +25,9 @@ const (
 	taskFolder    = "task-demo"
 	fileTaskBrief = "task-brief.md"
 	fileOldBrief  = "briefs/brief-developer.md" // the path in a task folder
-	fileLog       = "log.md"
+	fileNotes     = "notes.md"                  // not a task file
+	fileFindings  = "findings.md"
+	landingFlag   = "--landing"
 	oldBriefText  = "# Brief\n\nDo the thing.\n"
 	summaryClean  = "checked 1 files, 0 problems\n"
 	summaryOne    = "checked 1 files, 1 problems\n"
@@ -59,6 +62,7 @@ func lockedFixture(t *testing.T) fixture {
 type checkCase struct {
 	name   string
 	files  map[string]string
+	flags  []string // before the folder
 	names  []string // the files that the command names
 	code   int
 	stdout string
@@ -72,28 +76,36 @@ func taskCheckCases() []checkCase {
 	const noStop, missingStop = "STOP AT: when it works\n", "task-brief.md: missing-field: lacks the field STOP AT\n"
 	good := map[string]string{fileTaskBrief: goodTaskBrief}
 	both := map[string]string{fileTaskBrief: goodTaskBrief, fileOldBrief: oldBriefText}
+	const register = "| ID | Rank | Kind | Finding | State | Evidence |\n|---|---|---|---|---|---|\n" +
+		"| R1-1 | P2 | k | f | "
+	landing := []string{landingFlag}
 	return []checkCase{
-		{"a good task brief", good, nil, 0, summaryClean, []string{""}},
+		{"a good task brief", good, nil, nil, 0, summaryClean, []string{""}},
 		{
 			"a missing field",
 			map[string]string{fileTaskBrief: strings.Replace(goodTaskBrief, noStop, "", 1)},
-			nil, 1, "",
+			nil, nil, 1, "",
 			[]string{missingStop, summaryOne},
 		},
-		{"an older brief", map[string]string{fileOldBrief: oldBriefText}, nil, 0, summaryClean, []string{noteOldBrief}},
+		{
+			"an older brief",
+			map[string]string{fileOldBrief: oldBriefText},
+			nil, nil, 0, summaryClean,
+			[]string{noteOldBrief},
+		},
 		{
 			"a note and a problem",
 			map[string]string{fileOldBrief: oldBriefText, fileTaskBrief: "# Task brief\n"},
-			nil, 1, "",
+			nil, nil, 1, "",
 			[]string{
 				noteOldBrief, "task-brief.md: missing-field: lacks the field GOAL\n", "checked 2 files, 8 problems\n",
 			},
 		},
-		{"a named file", both, []string{fileTaskBrief}, 0, summaryClean, []string{""}},
+		{"a named file", both, nil, []string{fileTaskBrief}, 0, summaryClean, []string{""}},
 		{
 			"a brief at the top",
 			map[string]string{"brief-developer.md": oldBriefText},
-			nil, 1, "",
+			nil, nil, 1, "",
 			[]string{
 				"brief-developer.md: misplaced: is in the top of the task folder: move it to briefs/\n",
 				summaryOne,
@@ -101,10 +113,30 @@ func taskCheckCases() []checkCase {
 		},
 		{
 			"a named file that is not a task file",
-			map[string]string{fileTaskBrief: goodTaskBrief, fileLog: "x"},
-			[]string{fileLog},
+			map[string]string{fileTaskBrief: goodTaskBrief, fileNotes: "x"},
+			nil,
+			[]string{fileNotes},
 			1, "",
-			[]string{"log.md: file-name: is not the name of a task file", summaryOne},
+			[]string{"notes.md: file-name: is not the name of a task file", summaryOne},
+		},
+		{
+			"an open finding without --landing",
+			map[string]string{fileFindings: register + "open | - |\n"},
+			nil, nil, 0, summaryClean,
+			[]string{""},
+		},
+		{
+			"an open finding at the landing",
+			map[string]string{fileFindings: register + "open | - |\n", fileTaskBrief: "not read"},
+			landing, nil, 1, "",
+			[]string{"findings.md: not-verified: R1-1 is open: no landing before it is verified, deferred or waived\n" +
+				summaryOne},
+		},
+		{
+			"a landing that is ready",
+			map[string]string{fileFindings: register + "deferred | - |\n"},
+			landing, nil, 0, summaryClean,
+			[]string{""},
 		},
 	}
 }
@@ -114,13 +146,13 @@ func taskCheckCases() []checkCase {
 func TestTaskCheckCommand(t *testing.T) {
 	t.Parallel()
 	cases := taskCheckCases()
-	compared := testutil.CountCases(t, 7)
+	compared := testutil.CountCases(t, 10)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
 			f := lockedFixture(t)
-			args := append([]string{taskCmd, checkCmd, newTaskFolder(t, c.files)}, c.names...)
+			args := slices.Concat([]string{taskCmd, checkCmd}, c.flags, []string{newTaskFolder(t, c.files)}, c.names)
 			r := f.exec(args...)
 			if r.code != c.code || r.stdout != c.stdout {
 				t.Errorf("code %d, stdout %q; want %d and %q (stderr %q)", r.code, r.stdout, c.code, c.stdout, r.stderr)
@@ -153,7 +185,7 @@ func TestTaskCheckRelativeFolder(t *testing.T) {
 func TestTaskCheckCommandNoFiles(t *testing.T) {
 	t.Parallel()
 	f := lockedFixture(t)
-	empty := newTaskFolder(t, map[string]string{fileLog: "x"})
+	empty := newTaskFolder(t, map[string]string{fileNotes: "x"})
 	r := f.exec(taskCmd, checkCmd, empty)
 	want := "agent-team: no task file to check in " + empty + "\n"
 	if r.code != 1 || r.stdout != "" || r.stderr != want {
@@ -170,7 +202,7 @@ func TestTaskCheckCommandNoFiles(t *testing.T) {
 // TestTaskCheckUsage checks A5: a usage error exits 2 with the usage line.
 func TestTaskCheckUsage(t *testing.T) {
 	t.Parallel()
-	const synopsis = "usage: agent-team task check <task folder> [<file>...]"
+	const synopsis = "usage: agent-team task check [--landing] <task folder> [<file>...]"
 	dir := newTaskFolder(t, map[string]string{fileTaskBrief: goodTaskBrief})
 	cases := []struct {
 		name string
@@ -186,10 +218,15 @@ func TestTaskCheckUsage(t *testing.T) {
 			[]string{taskCmd, checkCmd, dir, "a/" + fileTaskBrief},
 			"a <file> is the name of a task file, with no /: the command finds its folder",
 		},
+		{
+			"--landing and a file",
+			[]string{taskCmd, checkCmd, landingFlag, dir, fileFindings},
+			"--landing takes no <file>\n" + synopsis,
+		},
 		{"task alone", []string{taskCmd}, `unknown command "task"`},
 		{"task with another word", []string{taskCmd, "bogus"}, `unknown command "task bogus"`},
 	}
-	compared := testutil.CountCases(t, 7)
+	compared := testutil.CountCases(t, 8)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -283,7 +320,7 @@ func TestTaskCheckErrorStreamFailure(t *testing.T) {
 	t.Parallel()
 	f := lockedFixture(t)
 	good := newTaskFolder(t, map[string]string{fileTaskBrief: goodTaskBrief})
-	bad := newTaskFolder(t, map[string]string{"notes.md": "x\n", fileTaskBrief: "# Task\n"})
+	bad := newTaskFolder(t, map[string]string{fileNotes: "x\n", fileTaskBrief: "# Task\n"})
 	e := environment{dir: f.root, cacheDir: f.cache, core: f.core}
 	var out bytes.Buffer
 	if code := run(context.Background(), []string{taskCmd, checkCmd, good}, &out, failWriter{}, e); code != 1 {

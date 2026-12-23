@@ -22,10 +22,11 @@ const (
 	allowTaskCheck = "Bash(agent-team task check:*)"
 )
 
-// templateNames returns the names of the 9 core task file templates.
+// templateNames returns the names of the 10 core task file templates.
 func templateNames() []string {
 	return []string{
 		"task-brief", "change-brief", "review-brief", "verdict-brief", "report", "review", "verdict", "status", "log",
+		"findings",
 	}
 }
 
@@ -37,12 +38,12 @@ func fullPrompt(t *testing.T, name string) string {
 }
 
 // TestLeadPromptTemplates checks A14 and A25: the lead prompt names each of the
-// 9 templates once, names the command, and has the rules for status.md and
+// 10 templates once, names the command, and has the rules for status.md and
 // log.md.
 func TestLeadPromptTemplates(t *testing.T) {
 	t.Parallel()
 	prompt := fullPrompt(t, lead)
-	compared := testutil.CountCases(t, 9)
+	compared := testutil.CountCases(t, 10)
 	for _, name := range templateNames() {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

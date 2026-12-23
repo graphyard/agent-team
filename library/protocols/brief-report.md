@@ -26,7 +26,8 @@ separate count, not the round number. Never add a round to a brief
 that exists: a member can miss a section that you add to a file that
 it already read. The round file names the brief that it builds on.
 Write it from the template of the same kind. Its field `ROUND` names its
-kind of round: `Fix round <n>`, `Review round <n>` or `Verdict <n>`.
+kind of round: `Fix round <n>` or `Review round <n>`, with the number of the file
+name, or `Verdict <n>`, with the `VERDICT NUMBER` of the brief.
 
 Before you hand a brief to its member, run `agent-team task check` on it, and
 fix each problem that it prints. The command is

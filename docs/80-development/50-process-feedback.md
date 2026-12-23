@@ -611,7 +611,7 @@ form of a round file is in the role `lead` of the core protocol `brief-report`
 | `verdict-<n>-<member>.md` | `outputs/` | adversarial reviewer | one file for each verdict, and one for the plan review ([section 13.6](#136-the-plan-review)) | `## Process notes`, at the end of the file, after the section `Not checked` | "Verdicts": one for each file, except a plan review, whose field `REVIEW SCOPE` is `the plan`: it counts as "Plan review" |
 | `status.md` | top | lead | none; rewritten after each hand-off | none | none |
 | `log.md` | top | lead | none | `## Process notes` | owner questions, exceptions to the limits, time |
-| `findings.md` | top | lead | none | none | P0, P1 and P2 findings |
+| `findings.md` | top | lead | `findings` | none | P0, P1 and P2 findings |
 | `probes-<member>/` | `outputs/` | adversarial reviewer | none | none | none |
 | `data-<member>/` | `outputs/` | a member with no probes folder | none | none | none |
 

@@ -18,7 +18,7 @@ const (
 	briefSuffix = "-brief"
 	// nameForms lists the names of the task files, for the message of file-name.
 	nameForms = "task-brief.md, brief-<member>.md, brief-<member>-fix-<n>.md, report-<member>.md, " +
-		"review-<member>.md or verdict-<n>-<member>.md"
+		"review-<member>.md, verdict-<n>-<member>.md, findings.md, status.md or log.md"
 	// maxListed is the most missing round numbers that a message lists.
 	maxListed = 10
 	// listSep joins the names in a list, and itemSep the problems of one field.
@@ -37,7 +37,7 @@ const (
 )
 
 // dirOf returns the folder of the file name in a task folder: the folder of its
-// kind, and the top for task-brief.md and for a name that is not a task file.
+// kind, and the top for a file of the lead and for a name that is not a task file.
 func dirOf(name string) string {
 	tf, _ := parseFileName(name)
 	if tf.kind == kindBrief {
@@ -86,12 +86,13 @@ type folder struct {
 }
 
 // Check checks the task files of a task folder against the templates. The task
-// brief is at the top of the folder, a brief in briefs/ and a report, a review
-// or a verdict in outputs/; a file in another of these places is misplaced. A
-// name is the bare name of a file. With no names it checks each regular file of
-// these three places that is named task-brief.md or starts with brief, report,
-// review or verdict and ends in .md, and it reports a probe or data folder at
-// the top; with names it checks those files, each one time. When a checked brief
+// brief, findings.md, status.md and log.md are at the top of the folder, a brief
+// in briefs/ and a report, a review or a verdict in outputs/; a file in another
+// of these places is misplaced. A name is the bare name of a file. With no names
+// it checks each regular file of these three places that has a name of the first
+// four files, or starts with brief, report, review or verdict and ends in .md,
+// and it reports a probe or data folder at the top; with names it checks those
+// files, each one time. When a checked brief
 // has a TEMPLATE field, it also checks task-brief.md, which the conditions of
 // that brief name. templates holds the text of each template by name, as the
 // library loader gives it. The rules are in section 5.1 of the team workflow
@@ -292,6 +293,12 @@ func (f *folder) checkFile(s *sink) {
 		f.checkSequence(s, tf)
 	case kindReport, kindReview, kindVerdict:
 		f.checkOutput(s, tf, data)
+	case kindFindings:
+		checkRegister(s, parseRegister(data))
+	case kindStatus:
+		f.checkStatus(s, data)
+	case kindLog:
+		checkLog(s, data)
 	default:
 	}
 }
@@ -383,9 +390,26 @@ func (f *folder) checkBrief(s *sink, tf taskFile, data []byte) {
 		}
 	}
 	if v, ok := values[fieldDependents]; ok {
-		if msg := dependentsProblem(v); msg != "" {
-			s.addf(EmptyField, "%s %s", fieldDependents, msg)
+		checkDependents(s, v)
+		// Only a brief for a change has DEPENDENTS, and only a change fixes a finding.
+		if tf.round > 0 {
+			f.checkRepeatedKinds(s, values[fieldOpenFindings])
 		}
+	}
+}
+
+// checkDependents checks a DEPENDENTS value. A value "none: <reason>" has no
+// search to check.
+func checkDependents(s *sink, value string) {
+	if msg := dependentsProblem(value); msg != "" {
+		s.addf(EmptyField, "%s %s", fieldDependents, msg)
+		return
+	}
+	if word, _, _ := strings.Cut(value, ":"); isNoneWord(word) {
+		return
+	}
+	if msg := searchProblem(value); msg != "" {
+		s.addf(NoControl, "%s %s", fieldDependents, msg)
 	}
 }
 
@@ -445,8 +469,8 @@ func (f *folder) briefTemplates() []string {
 
 // checkBriefName compares MEMBER, ROUND and BUILDS ON of a brief with its file
 // name. A first brief has the round "first brief" and builds on nothing; a round
-// file has the round of its name. Whether the file that it builds on exists is
-// not checked here.
+// file has the round of its name, and with a VERDICT NUMBER the round "Verdict "
+// and that number. Whether the file that it builds on exists is not checked here.
 func checkBriefName(s *sink, tf taskFile, values map[string]string) {
 	if v, ok := values[fieldMember]; ok && v != tf.member {
 		s.addf(BadValue, "%s is %q, but the file name says %q", fieldMember, v, tf.member)
@@ -462,10 +486,21 @@ func checkBriefName(s *sink, tf taskFile, values map[string]string) {
 		}
 		return
 	}
-	if n := named(roundForm, round)["n"]; hasRound && n != strconv.Itoa(tf.round) {
-		s.addf(BadValue,
-			"%s is %q, but the file name says round %d: use Fix round %[3]d, Review round %[3]d or Verdict %[3]d",
-			fieldRound, round, tf.round)
+	if !hasRound {
+		return
+	}
+	number, isVerdict := values[fieldVerdictNumber]
+	if !isVerdict {
+		if n := named(roundForm, round)[groupN]; n != strconv.Itoa(tf.round) {
+			s.addf(BadValue, "%s is %q, but the file name says round %d: use Fix round %[3]d or Review round %[3]d",
+				fieldRound, round, tf.round)
+		}
+		return
+	}
+	// checkVerdictNumber reports a value that is not a number.
+	if isNumber(number) && round != verdictRound+number {
+		s.addf(BadValue, "%s is %q, but %s is %s: write %s%[4]s", fieldRound, round, fieldVerdictNumber, number,
+			verdictRound)
 	}
 }
 

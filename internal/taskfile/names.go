@@ -17,6 +17,9 @@ const (
 	kindReport
 	kindReview
 	kindVerdict
+	kindFindings
+	kindStatus
+	kindLog
 )
 
 // taskFile is a task file name read by the forms of the work folder.
@@ -39,6 +42,9 @@ const (
 
 const (
 	taskBriefName = "task-brief.md"
+	findingsName  = "findings.md"
+	statusName    = "status.md"
+	logName       = "log.md"
 	// memberForm is the form of a member name (the team schema) without the
 	// rule on the end of the name, which memberOK checks.
 	memberForm = `[a-z][a-z0-9_-]{0,31}`
@@ -88,13 +94,21 @@ func HasRoundSuffix(name string) bool {
 	return roundTail.MatchString(name)
 }
 
-// parseFileName reads name by the forms of the work folder: task-brief.md,
+// leadFiles returns the kinds of the files at the top of a task folder, by name.
+// The lead writes them.
+func leadFiles() map[string]fileKind {
+	return map[string]fileKind{
+		taskBriefName: kindTaskBrief, findingsName: kindFindings, statusName: kindStatus, logName: kindLog,
+	}
+}
+
+// parseFileName reads name by the forms of the work folder: a name of leadFiles,
 // brief-<member>.md, brief-<member>-fix-<n>.md, report-<member>.md,
 // review-<member>.md and verdict-<n>-<member>.md. A number is from 1, with no
 // leading zero, and fits an int.
 func parseFileName(name string) (taskFile, bool) {
-	if name == taskBriefName {
-		return taskFile{kind: kindTaskBrief}, true
+	if kind, ok := leadFiles()[name]; ok {
+		return taskFile{kind: kind}, true
 	}
 	if g := groups(roundBrief, name); len(g) > 1 && !HasRoundSuffix(g[0]) {
 		return numbered(taskFile{kind: kindBrief, member: g[0]}, g[1])
@@ -133,8 +147,9 @@ func isNumber(s string) bool {
 	return fits && numberRe.MatchString(s)
 }
 
-// scansByDefault reports whether the default scan reads name: task-brief.md,
+// scansByDefault reports whether the default scan reads name: a name of leadFiles,
 // or a name that starts with brief, report, review or verdict and ends in .md.
 func scansByDefault(name string) bool {
-	return name == taskBriefName || scanRe.MatchString(name)
+	_, isLeadFile := leadFiles()[name]
+	return isLeadFile || scanRe.MatchString(name)
 }
