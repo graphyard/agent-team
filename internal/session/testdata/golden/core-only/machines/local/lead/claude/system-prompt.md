@@ -79,10 +79,11 @@ The lead writes the briefs, `task-brief.md`, `status.md` and `log.md`, and has n
 brief.
 
 To use a probe script of another member, read it. Copy it into your own
-folder in `outputs/` or into your scratchpad, and run the copy. Never
-write in the folder of another member. Your own folder also holds your
-long material. A clone of a repository goes in your scratchpad only, not
-in a folder of the task.
+folder in `outputs/` or into a scratch folder outside the work folder,
+and run the copy. Never write in the folder of another member. Your own
+folder also holds your long material. A clone of a repository goes in a
+scratch folder outside the work folder only, not in a folder of the
+task.
 
 No member writes a `CLAUDE.md`, `CLAUDE.local.md` or `AGENTS.md` in
 the work folder outside `worktrees/`.

@@ -313,8 +313,8 @@ const (
 		"(trial `L-20261222-8dc3c8`)."
 	// Where a clone and a probe of the adversarial reviewer go.
 	adversarialScratch = "Trial `I-10`: put a clone or a build that a probe needs in your scratchpad, " +
-		"not in a folder of the task. Put only the scripts of a probe and their outputs in " +
-		"`outputs/probes-adversarial-reviewer/`."
+		"not in a folder of the task. Put the scripts of a probe, their outputs and your long material in " +
+		"`outputs/probes-adversarial-reviewer/`, and no clone or build."
 	// The one way to make a copy of the repository for the checks.
 	adversarialClone = "`git clone --no-hardlinks --branch task/<task id> . '<copy>'`"
 )

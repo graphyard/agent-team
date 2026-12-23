@@ -257,7 +257,8 @@ Each task has a folder in the work root:
 - A member puts its scripts, data and long material in its own
   `outputs/data-<member>/` folder. It reads a probe script of another member
   and runs a copy of it, and it writes nothing in the folder of another
-  member. A clone of a repo goes in the scratchpad only.
+  member. A clone of a repo goes in a scratch folder outside the work folder
+  only.
 - A run of the team keeps its `status.md` and `log.md` in a folder of its own
   in the work root, which is not a task folder.
 - The core protocol `brief-report` (`library/protocols/brief-report.md`,
@@ -704,8 +705,12 @@ provider-neutral.
 `fragments/work-folder.md`, with the role `member` of the core protocol
 `brief-report` that it includes, tells each member:
 
-- where the work root is (`{{team.work_dir}}`) and the layout of a task
-  folder;
+- where the work root is (`{{team.work_dir}}`), the layout of a task
+  folder and the form of a task ID;
+- who makes `briefs/` and `outputs/`, how to name a task file, where a run
+  keeps its status and log, how to use a probe script of another member,
+  what goes in its own folder and where a clone goes
+  ([section 5](#5-the-work-folder));
 - where the main checkout of the home project is (`{{repo.path}}`);
 - to read its first brief and each round file in `briefs/`, and to write its
   report as `report-<member>.md` in `outputs/` (a reviewer writes
