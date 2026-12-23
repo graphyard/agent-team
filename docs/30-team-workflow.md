@@ -598,7 +598,7 @@ user, and does not report the check as passed (T-57).
   member. A verdict file whose number no brief of the member has is skipped in the
   same way when a brief of the member has no `TEMPLATE` field. It prints one note
   line for the file, and counts the
-  file as checked, so that an older task folder exits 0 when nothing else fails.
+  file as checked, so that a skipped file does not make the command fail.
   The round checks stay for a skipped brief (T-34), so an archived folder with a
   real gap in its round numbers fails: `task check` is meant for open task
   folders. `task-brief.md` has no `TEMPLATE` field and is never skipped.
