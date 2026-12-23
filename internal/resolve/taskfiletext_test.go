@@ -69,6 +69,8 @@ func TestLeadPromptTemplates(t *testing.T) {
 		"Write your decisions, the rulings of the members and the order of landing in `log.md`, " +
 			"and the current state in `status.md`.",
 		"`" + templatesDir + "change-brief.md` for a member that changes files",
+		"Then do \"Edge cases, risks and questions\". Then write the first brief of each member, " +
+			"as \"Briefs and reports\" and \"Plan review\" say.",
 	} {
 		if got := strings.Count(prompt, s); got != 1 {
 			t.Errorf("lead prompt has %q %d times, want 1", s, got)

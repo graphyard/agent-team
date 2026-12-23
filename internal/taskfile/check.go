@@ -403,7 +403,6 @@ func (f *folder) checkBrief(s *sink, tf taskFile, data []byte) {
 func checkDependents(s *sink, value string) {
 	if msg := dependentsProblem(value); msg != "" {
 		s.addf(EmptyField, "%s %s", fieldDependents, msg)
-		return
 	}
 	if word, _, _ := strings.Cut(value, ":"); isNoneWord(word) {
 		return

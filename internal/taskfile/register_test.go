@@ -105,6 +105,11 @@ func TestCheckRegister(t *testing.T) {
 		{"a row below a blank line", registerHead + good + "\n" + row("R1-2", "", stateOpen, "x"), form(noKind(7))},
 		{"a row with a blank before it", registerHead + good + "  " + row("R1-2", "", stateOpen, "x"), form(noKind(6))},
 		{"an empty file", "", form(noTable)},
+		{"a header on the last line", "| ID | Rank | Kind | Finding | State | Evidence |", form(noTable)},
+		{"a column Status next to the State", "| State | ID | Rank | Kind | Finding | Evidence | Status |\n" +
+			"|---|---|---|---|---|---|---|\n| open | R1-1 | P1 | k | f | x | closed |\n", nil},
+		{"no column for the rank", "| ID | Kind | Finding | State | Evidence |\n|---|---|---|---|---|\n" +
+			"| R1-1 | k | f | open | x |\n", form("lacks the column rank")},
 		{"a header with no line below it", "| ID | Rank | Kind | Finding | State | Evidence |\n" + good, form(noTable)},
 		{"a pipe in a cell", registerHead + row("R1-1", "a | b", stateOpen, "x"), form(badCells)},
 		{"a row that a line break cuts", registerHead + "| R1-1 | P1 | k |\n", form(badCells)},
@@ -121,7 +126,7 @@ func TestCheckRegister(t *testing.T) {
 		{"a state that is unknown", registerHead + row("R1-1", "k", "closed", "x"), form(badState)},
 		{"a word that starts like a state", registerHead + row("R1-1", "k", "opened", "x"), form(badState)},
 	}
-	compared := testutil.CountCases(t, 21)
+	compared := testutil.CountCases(t, 24)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -140,6 +145,14 @@ func TestCheckRegister(t *testing.T) {
 func TestFindingsTemplateColumns(t *testing.T) {
 	t.Parallel()
 	text := template(t, tFindings)
+	for _, s := range []string{
+		"Write one row for each finding, on one line, and write `\\|` for a `|` in a cell.",
+		`"Findings register" in the prompt of the lead has the rules for each column.`,
+	} {
+		if !strings.Contains(text, s) {
+			t.Errorf("the template lacks %q", s)
+		}
+	}
 	r := run(t, files{fileFindings: text})
 	wantLines(t, r, nil)
 	if len(r.Notes) != 0 {
@@ -222,6 +235,16 @@ func repeatedCases() []repeatedCase {
 			[]string{repeatedLine("reviewer:R2-1", "2", "5, 6")},
 		},
 		{
+			"a member name with a dash",
+			registerHead + openRows("reviewer-2:R1-1", "reviewer-2:R2-1", "reviewer-2:R3-1"), "reviewer-2:R3-1",
+			[]string{repeatedLine("reviewer-2:R3-1", "2", "5, 6")},
+		},
+		{
+			"rows with no kind", registerHead + row("R1-1", "", stateOpen, "x") + row("R2-1", "", stateOpen, "x") +
+				row(idThree, "", stateOpen, "x"),
+			idThree, nil,
+		},
+		{
 			"an ID without its member name",
 			registerHead + openRows("reviewer:R1-1", "reviewer:R2-1", "reviewer-2:R3-1"),
 			idThree, nil,
@@ -261,7 +284,7 @@ func repeatedCases() []repeatedCase {
 // more rows from earlier rounds names the generated test.
 func TestCheckRepeatedKind(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 26)
+	compared := testutil.CountCases(t, 28)
 	for _, c := range repeatedCases() {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -351,9 +374,18 @@ func TestCheckLog(t *testing.T) {
 		{"a date in a fenced block", first + "```text\n## 2029-01-01 lead\n```\n", nil},
 		{"an empty file", "", nil},
 		{"an earlier day", first + "## 2030-01-01 11:00 lead\n", after("2030-01-01 11:00", "2030-01-02 10:00", "5")},
+		{
+			"an earlier day after a heading with no date", first + "## Notes\n\n## 2030-01-01 lead\n",
+			after("2030-01-01", "2030-01-02 10:00", "7"),
+		},
+		{
+			"an earlier day than the entry before it", first + second + "## 2030-01-02 lead\n",
+			[]string{"log.md: log-order: line 8: the entry of 2030-01-02 comes after the entry of 2030-01-03 " +
+				"at line 5: add each entry at the end"},
+		},
 		{"an earlier time", first + "## 2030-01-02 09:59 lead\n", after("2030-01-02 09:59", "2030-01-02 10:00", "5")},
 	}
-	compared := testutil.CountCases(t, 8)
+	compared := testutil.CountCases(t, 10)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -405,6 +437,12 @@ func landingFolders(t *testing.T) []landingFolder {
 			1,
 			[]string{notReady("R1-1", stateOpen), notReady("N1, V1-1", stateClaimed)},
 		},
+		{
+			"a state in capitals",
+			files{fileFindings: registerHead + row("R1-1", "k", "OPEN", "x")},
+			1,
+			[]string{notReady("R1-1", stateOpen)},
+		},
 		{"deferred and waived", files{fileFindings: registerHead + row("R1-1", "k", "deferred", "x") +
 			row("R1-2", "k", "waived", "x")}, 1, nil},
 		{"verified by a review and by a verdict", review.with(fileFindings, registerHead+
@@ -420,6 +458,10 @@ func landingFolders(t *testing.T) []landingFolder {
 			row("R1-1", "k", stateDone, fileReportDev)), 1, []string{noProof}},
 		{"verified by a file that is not there", files{fileFindings: registerHead +
 			row("R1-1", "k", stateDone, fileReviewRev)}, 1, []string{noProof}},
+		{"verified by a review in a wrong folder", files{
+			"briefs/" + fileReviewRev: "x\n",
+			fileFindings:              registerHead + row("R1-1", "k", stateDone, fileReviewRev),
+		}, 1, []string{noProof}},
 		{"verified by a longer name", review.with(fileFindings, registerHead+
 			row("R1-1", "k", stateDone, "old-"+fileReviewRev)), 1, []string{noProof}},
 		{"an older register", files{fileFindings: olderHead + "| R1-1 | r | P1 | t | verified | - |\n" +
@@ -456,7 +498,7 @@ func landingFolders(t *testing.T) []landingFolder {
 // TestCheckLanding checks which findings stop a landing.
 func TestCheckLanding(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 13)
+	compared := testutil.CountCases(t, 15)
 	for _, c := range landingFolders(t) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -549,7 +591,7 @@ func TestRegisterUnreadable(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root reads a file of mode 0")
 	}
-	fix := round(t, 1, fileBriefDev).with(t, fOpenFinding, "R1-1").text("Brief")
+	fix := round(t, 1, fileBriefDev).with(t, fOpenFinding, noneValue).text("Brief")
 	in := goodFolder(t).with(fileFindings, registerHead).with(fileStatus, statusNone).
 		with(fileRoundOneDev, fix)
 	const cannot = ": file-name: cannot read the register: read findings.md"

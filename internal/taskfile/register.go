@@ -268,15 +268,9 @@ func testedIDs(open string) []string {
 // row, the value names the generated test.
 func (f *folder) checkRepeatedKinds(s *sink, open string) {
 	ids, tested := findingIDs(open), testedIDs(open)
-	if len(ids) == 0 {
-		return
-	}
 	r := f.registerFor(s)
-	if !r.hasKinds() {
-		return
-	}
 	last := map[string]int{}             // the last named row of each kind
-	hasTest := map[string]bool{"": true} // a row with no kind has a problem of its own
+	hasTest := map[string]bool{"": true} // no kind: a problem of the register, or an older one
 	for i, row := range r.findings {
 		if row.hasID(ids) {
 			last[row.kind()] = i
@@ -286,7 +280,8 @@ func (f *folder) checkRepeatedKinds(s *sink, open string) {
 		}
 	}
 	for i, row := range r.findings {
-		if n, isNamed := last[row.kind()]; !isNamed || n != i || hasTest[row.kind()] {
+		// A kind that no named row has gives 0: the first row has no earlier one.
+		if last[row.kind()] != i || hasTest[row.kind()] {
 			continue
 		}
 		var lines []string
