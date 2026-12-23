@@ -126,6 +126,8 @@ is the one home of the rules of the checks.
   that. It also does not read the commit, the scope or the `VERDICT` of a verdict. The
   lead does that in the landing check. With no register, a round with no `FINDINGS` next
   to a round that has it.
+- `--landing` with no register: a file whose name starts like a review or a verdict and is
+  not in the form of its name. A run without `--landing` reports such a name.
 - Each check of a file that is not named: a symbolic link has no message.
 - The words for none: a word in underscores (`_none_`), and in `OPEN FINDINGS` of
   `status.md` also a word after a number (`1. none`).
