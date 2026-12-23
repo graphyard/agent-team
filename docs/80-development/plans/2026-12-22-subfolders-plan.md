@@ -526,36 +526,52 @@ The brief names the other criteria:
 
 A running member keeps the rules, the prompt and the guard of the start of its
 session. The command on `PATH` is one binary for the whole run, and the lead
-runs it for each task. So the order is:
+runs it for each task. The lead keeps the values of the change-over in the
+`status.md` of the run, in the folder of the run in the work folder, because
+a cleanup removes the `status.md` of a task. So the order is:
 
-1. Before the landing, the lead writes in `status.md` the commit of the remote
-   default branch. Until the restart, the lead reads the process page at that
-   commit (`git show <commit>:docs/80-development/50-process-feedback.md`),
-   because the landed page names the new layout. Then the lead lands this task
-   and does its cleanup, with the old rules and the old binary. This task
-   folder has the flat layout.
+1. Before the landing, the lead writes in the `status.md` of the run the
+   commit of the remote default branch and the path of this plan. Until the
+   restart, the lead reads the process page at that commit
+   (`git show <commit>:docs/80-development/50-process-feedback.md`), because
+   the landed page names the new layout. Then the lead lands this task and
+   does its cleanup, with the old rules and the old binary. This task folder
+   has the flat layout.
 2. Land `2026-12-22-hybrid-ci` too, or keep its folder for step 4.
 3. Stop each member of the run but the lead.
 4. The lead moves the files of each open task: `mkdir` `briefs/` and
    `outputs/`, `mv` each `brief-*.md` into `briefs/`, each report, review and
-   verdict into `outputs/`, and each `probes-<member>/` into `outputs/`. In
-   the `status.md` of each open task it writes step 6, and the path that
-   `command -v agent-team` prints. Then the lead stops too.
+   verdict into `outputs/`, and each `probes-<member>/` into `outputs/`. The
+   `status.md` of an open task keeps the state of that task, which its members
+   need, and gets one line with the path of the `status.md` of the run. The
+   two preparation folders, `2026-12-19-g4-prep` and
+   `2026-12-19-next-tasks-prep`, are not open tasks: their reports are done,
+   they have no worktree and no branch, and they wait only as input of later
+   tasks. The lead archives each one in the flat layout, and removes the
+   folder when the owner says so. If the owner wants to keep one in the work
+   folder, the lead moves its files as for an open task. In the `status.md`
+   of the run it then writes: the path that `command -v agent-team` prints,
+   the commit of the remote default branch after the last landing, each
+   folder that it moved, or `none`, and step 6. Then it tells the user the
+   folder of the run, and stops too.
 5. The user updates the main checkout to the landed `main`, and builds to the
-   path of step 4: `go build -o '<path>' ./cmd/agent-team`. Then the user runs
-   `agent-team task check` on one moved folder: it must count more than one
-   file. Then the user builds the session and starts the run.
-6. The new lead reads `status.md`, runs `agent-team task check` on each moved
-   folder, and writes a new round file to each member of an open task, with the
-   new paths.
+   path that step 4 wrote: `go build -o '<path>' ./cmd/agent-team`. Then the
+   user runs `go version -m '<path>'`: the line `vcs.revision` must have the
+   commit that step 4 wrote. If step 4 moved a folder, the user also runs
+   `agent-team task check` on one: it must count more than one file. Then the
+   user builds the session, starts the run and gives the new lead the folder
+   of the old run.
+6. The new lead reads the `status.md` in that folder. For each folder that it
+   names as moved, the new lead runs `agent-team task check`, and writes a new
+   round file to each member of that task, with the new paths.
 
 | Step that is missed | What happens | Loud or silent |
 |---|---|---|
 | The commit of step 1 | The old lead reads the new layout for a flat task: the copy of section 6.1, the brief path of section 6.4 and the column "Folder" of section 7.1 | silent |
 | The members are not stopped (3) | The old guard refuses git in `outputs/probes-*/`. The old rules do not cover `briefs/`, so a member can edit a brief | partly silent |
 | The files are not moved (4) | `task check` reports `misplaced`. Until it runs, the new deny rules do not cover a brief at the top | silent until the check |
-| No step 6 in `status.md` (4) | The new lead does not know that step 6 waits | silent |
-| The binary goes to another path (5) | `task check` of the old binary counts one file of a moved folder, or stops with `core changed` | loud only for `core changed` |
+| No step 6 in the `status.md` of the run (4) | The new lead does not know that step 6 waits | silent |
+| The binary goes to another path (5) | The old binary stays at the path: `go version -m` of step 5 prints another commit | loud at step 5 |
 | The new binary with the old main checkout, or the other way (5) | `build` and `task check` stop with `core changed ...; run agent-team lock to accept`. Do not run `lock` in the main checkout | loud |
 | The new binary is installed before step 2 | The old lead checks a flat folder with the new command and gets `misplaced` | loud |
 | No new round file (6) | A member of an open task has an old `FILE TO WRITE` | its first write makes a file at the top; the check reports it |
@@ -563,7 +579,9 @@ runs it for each task. So the order is:
 Tried on: the lock case. A throwaway binary whose core differs from the lock of
 the worktree stopped `task check` with `core changed (0.1.0 → 0.1.0); run
 agent-team lock to accept`. The plan review tried the old installed command on
-two moved folders: it counted one file.
+two moved folders: it counted one file. `go version -m` on a binary that was
+built from the worktree printed `build vcs.revision=` with the commit that
+`git rev-parse HEAD` printed there.
 
 ## 5. Steps
 
