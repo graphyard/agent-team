@@ -820,8 +820,7 @@ func TestRuleProblems(t *testing.T) {
 // of member share has one home. The two probe rules are in the fragment
 // probe-environment.md and in no other file, and the persona files of the
 // developers and of the reviewers include that fragment and no other persona
-// file does. So the developers get no text of `I-89`, and the lead gets no probe
-// rule. Each rule ID and each persona file is one parallel subtest, and the test
+// file does. So the lead gets no probe rule. Each rule ID and each persona file is one parallel subtest, and the test
 // counts the cases that it compared.
 func TestProjectRuleHomes(t *testing.T) {
 	t.Parallel()
@@ -868,30 +867,6 @@ func TestProjectRuleHomes(t *testing.T) {
 
 			if got := strings.Count(files[name], include); got != want {
 				t.Errorf("%s has %q %d times, want %d", name, include, got, want)
-			}
-		})
-	}
-}
-
-// TestDevelopersHaveNoI89 checks that the prompts of the developers have no text
-// of the rule `I-89`, which is in probes-no-cleanup.md for the reviewers.
-func TestDevelopersHaveNoI89(t *testing.T) {
-	t.Parallel()
-
-	_, built := buildProjectLayer(t)
-
-	// i89 is the first words of the rule of probes-no-cleanup.md.
-	const i89 = "Probes (trial `I-89`)"
-
-	compared := testutil.CountCases(t, 2)
-
-	for _, name := range []string{developer, developer2} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			defer compared()
-
-			if strings.Contains(words(member(t, built, name).Prompt), i89) {
-				t.Errorf("the prompt of %s has the text of I-89", name)
 			}
 		})
 	}

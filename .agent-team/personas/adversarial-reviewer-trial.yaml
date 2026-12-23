@@ -4,8 +4,6 @@ prompt: |
 
   {{include "fragments/general-core-rank.md"}}
 
-  {{include "fragments/probes-no-cleanup.md"}}
-
   {{include "fragments/probe-environment.md"}}
 
   {{include "fragments/backlog-rows.md"}}

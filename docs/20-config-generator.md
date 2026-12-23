@@ -451,7 +451,7 @@ The coding workflow and the rubric both include the red run rule
 (`fragments/red-run.md`). The definition of done and `adversarial-reviewer`
 include the rule of a mutant (`fragments/mutants.md`), and `reviewer` and
 `adversarial-reviewer` include the rule that they change no file of a worktree
-(`fragments/no-worktree-change.md`). Both also take the rule that they write
+and run no cleanup step there in a probe (`fragments/no-worktree-change.md`). Both also take the rule that they write
 their own findings first (`fragments/own-findings-first.md`) through their
 protocols.
 `lead` and `developer` name the capability
