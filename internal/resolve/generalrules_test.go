@@ -64,7 +64,7 @@ func TestBaseHasNoMovedClaudeRule(t *testing.T) {
 // persona has.
 func TestGeneralRulesReachEachMember(t *testing.T) {
 	t.Parallel()
-	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
+	team := build(t, newFixture(t, nil), defaultTeam, "")
 	// The number of times that each prompt has the text.
 	rules := map[string]int{
 		"run `cd '<folder>'` as a tool call of its own":      1,

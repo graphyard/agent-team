@@ -40,7 +40,7 @@ func hasPlugin(m *resolve.Member, name string) bool {
 func TestSuperpowersMembers(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, nil)
-	team := build(t, f, "core:teams/default", withAdversarial)
+	team := build(t, f, "core:teams/default", "")
 	want := map[string]bool{lead: true, developer: true, reviewer: false, adversarial: false}
 	compared := testutil.CountCases(t, 4)
 	for _, m := range team.Members {
@@ -68,7 +68,7 @@ func TestSuperpowersMembers(t *testing.T) {
 
 // TestSuperpowersHidesLowerList checks that the list of a lead or a developer
 // replaces a list of a lower layer: a capability that a patch of claude gives
-// reaches the reviewer and not the developer or the lead.
+// reaches the two reviewers and not the developer or the lead.
 func TestSuperpowersHidesLowerList(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, map[string]string{
@@ -76,8 +76,8 @@ func TestSuperpowersHidesLowerList(t *testing.T) {
 		"capabilities/c1.yaml": "tools: {allow: [Read]}\n",
 	})
 	team := build(t, f, "core:teams/default", "")
-	want := map[string]bool{lead: false, developer: false, reviewer: true}
-	compared := testutil.CountCases(t, 3)
+	want := map[string]bool{lead: false, developer: false, reviewer: true, adversarial: true}
+	compared := testutil.CountCases(t, 4)
 	for _, m := range team.Members {
 		t.Run(m.Name, func(t *testing.T) {
 			t.Parallel()

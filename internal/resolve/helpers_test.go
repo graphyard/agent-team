@@ -134,11 +134,6 @@ func withWorkRoot(f fixture, team, text string) string {
 	return strings.ReplaceAll(text, "{{team.work_dir}}", resolve.WorkRoot(f.env.DataDir, f.root, team))
 }
 
-// withAdversarial is a session file body that adds the adversarial reviewer
-// to a team: the core default team has no such member, and a team that wants
-// one names the core persona.
-const withAdversarial = "members:\n  adversarial-reviewer: {persona: core:personas/adversarial-reviewer}\n"
-
 // Names that the tests repeat.
 const (
 	adversarial        = "adversarial-reviewer"
@@ -157,6 +152,7 @@ const (
 	extraFragment      = "fragments/extra.md"
 	briefProtocol      = "protocols/brief-report.md"
 	reviewProtocol     = "protocols/review-round.md"
+	verdictProtocol    = "protocols/merge-verdict.md"
 	rulesFragment      = "fragments/operating-rules.md"
 	codingFragment     = "fragments/claude-coding.md"
 	doneFragment       = "fragments/definition-of-done.md"
@@ -169,6 +165,7 @@ const (
 	gitFragment        = "fragments/git-workflow.md"
 	mutantsFragment    = "fragments/mutants.md"
 	noChangeFragment   = "fragments/no-worktree-change.md"
+	findingsFragment   = "fragments/own-findings-first.md"
 	leadPersona        = "personas/lead.yaml"
 	reviewPersona      = "personas/reviewer.yaml"
 	adversarialPersona = "personas/adversarial-reviewer.yaml"
@@ -275,10 +272,10 @@ func with(body string) string {
 }
 
 // loneLead is with for a default team of the lead only. A lead with a replaced
-// prompt takes no role of a protocol, so the developer and the reviewer, which
-// need one, leave the team.
+// prompt takes no role of a protocol, so the other members, which need one, leave
+// the team.
 func loneLead(body string) string {
-	return with(body) + "  developer: null\n  reviewer: null\n"
+	return with(body) + "  adversarial-reviewer: null\n  developer: null\n  reviewer: null\n"
 }
 
 func writeFile(t *testing.T, path, content string) {

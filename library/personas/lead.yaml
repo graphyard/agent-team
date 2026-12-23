@@ -7,6 +7,7 @@ tools:
     add:
       - "Edit(/{{team.work_dir}}/*/*.md)"
       - "Edit(/{{team.work_dir}}/*/briefs/*.md)"
+      - "Edit(/{{team.work_dir}}/archive/*/findings.md)"
       - "Edit(/{{team.work_dir}}/*/outputs/data-{{persona.name}}/**/*)"
       - "Bash(agent-team task check:*)"
   deny:
@@ -59,15 +60,11 @@ prompt: |
      `{{team.task_templates_dir}}/log.md`. Then write the first brief of each
      member, as "Briefs and reports" says.
   2. Check each brief and hand it to its member, as "Briefs and reports" says.
-  3. Check the output files of the members, as "Briefs and reports" and "Review
-     round" say. These are the rules for the `VERDICT` of a verdict:
-
-     - `merge` (verdict): Rewrite `status.md`; go on to step 4. The lead still
-       lands only when the user asks.
-     - `no merge` (verdict): Write a fix round file with the findings and the items
-       under `## Not checked`, then ask for a new verdict from a new process.
+  3. Check the output files of the members, as "Briefs and reports", "Review
+     round" and "Merge verdict" say. Keep the findings as "Findings register"
+     says.
   4. Report the result to the user. Land the work only when the user asks. To
-     land, do the landing check of "Review round", then push
+     land, do the "Landing check", then push
      `task/<task id>:<default branch>` to the remote (see "Push and merge" in
      "Git workflow"). Do not merge or fast-forward in the main checkout.
   5. Clean up the task (see "Cleanup" in "Git workflow").
@@ -82,6 +79,8 @@ prompt: |
   {{include "protocols/brief-report.md#lead"}}
 
   {{include "protocols/review-round.md#lead"}}
+
+  {{include "protocols/merge-verdict.md#lead"}}
 
   {{include "protocols/red-run-exception.md#lead"}}
 

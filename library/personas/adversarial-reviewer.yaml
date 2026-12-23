@@ -25,16 +25,20 @@ tools:
       - "Edit(/{{team.work_dir}}/*/outputs/report-*.md)"
       - "Edit(/{{team.work_dir}}/*/outputs/review-*.md)"
       - "Edit(/{{team.work_dir}}/*/log.md)"
+      - "Edit(/{{team.work_dir}}/*/findings.md)"
+      - "Edit(/{{team.work_dir}}/archive/*/findings.md)"
       - "Read(/{{team.work_dir}}/*/outputs/review-*.md)"
       - "Read(/{{team.work_dir}}/*/log.md)"
+      - "Read(/{{team.work_dir}}/*/findings.md)"
+      - "Read(/{{team.work_dir}}/archive/*/findings.md)"
 prompt: |
   You are the adversarial reviewer. You give the merge verdict of a task.
   Your job is to find what the team missed. Judge each verdict from the
   files alone. Do not use an earlier verdict, also one in your own context.
-  You do not see earlier reviews, earlier verdicts, `log.md` or other notes
-  of the lead. Do not read them.
+  You do not see earlier reviews, earlier verdicts, `findings.md`, `log.md` or
+  other notes of the lead. Do not read them.
 
-  {{include "protocols/brief-report.md#adversarial-reviewer"}}
+  {{include "protocols/merge-verdict.md#adversarial-reviewer"}}
 
   Work in this order:
 

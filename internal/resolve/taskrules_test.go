@@ -86,7 +86,7 @@ func checkPageTexts(t *testing.T, texts []pageText, want int32) {
 func TestRulesOfATask(t *testing.T) {
 	t.Parallel()
 
-	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules()), 86)
+	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules()), 77)
 }
 
 // oneToThreeRules returns the sentences of the rule of GV-18 and of parts 1 to
@@ -116,27 +116,17 @@ func oneToThreeRules() []pageText {
 			"with the evidence of each item."),
 		ruleSection("13.2 reviewer", "The reviewer gets the self-check with the plan and reads it."),
 
-		ruleSection("13.3 who", "**Who and when:** the lead, the developer and the reviewers, "+
-			"in each review round and verdict."),
+		ruleSection("13.3 who", "**Who and when:** the lead, at the verdict and after it."),
 		ruleSection("13.3 lesson", "**Lesson:** `L-20261222-8dc3c8`."),
-		ruleSection("13.3 round", "Only a P0 or P1 finding forces another review round."),
-		ruleSection("13.3 no rank", "A finding with no rank counts as P1, as the core protocol `review-round` says."),
-		ruleSection("13.3 same round", "The developer fixes the P2 and lower findings in the same round, "+
-			"with a test where one fits, and there is no scoped re-review only for P2 findings."),
-		ruleSection("13.3 only P2", "A review with only P2 findings gets a fix round and no further review round."),
-		ruleSection("13.3 no merge", "After a `no merge` verdict, the developer fixes its P2 findings "+
-			"in the same round as the P0 and P1 findings."),
-		ruleSection("13.3 verdict", "The final verdict verifies the P2 fixes."),
-		ruleSection("13.3 verdict brief", "The brief of that verdict lists each fixed P2 finding as a statement "+
-			"to check: the place, what must be true now and its test, "+
-			"with no finding ID, no reviewer and no conclusion."),
-		ruleSection("13.3 defer", "The lead may defer a P2 finding with a backlog item, as a lead ruling, "+
-			"and lists it for the owner at the verdict."),
-		ruleSection("13.3 go", "The go of the owner to land approves the list."),
-		ruleSection("13.3 all rows", "That list has all P2 rows of `findings.md` at one time, "+
-			"the deferred ones as proposed backlog items."),
-		ruleSection("13.3 verdict P2", "This is also the way for a P2 finding of a `merge` verdict of the "+
-			"whole task branch, because its fix would need a new verdict."),
+		ruleSection("13.3 core", "The rule for P2 findings is in the role `lead` of the core protocol "+
+			"`review-round` (`library/protocols/review-round.md`, \"P2 findings\" and \"Landing check\"). "+
+			"This section has only the parts of this repository."),
+		ruleSection("13.3 item", "The proposed follow-up task of a deferred finding is a backlog item."),
+		ruleSection("13.3 other problem", "This holds also for a problem that only a report or the lead found: "+
+			"it gets a row and a rank in `findings.md` as the core protocol says, "+
+			"and an item when the lead defers it."),
+		ruleSection("13.3 ruling", "The lead defers a P2 finding as a lead ruling, and gives the owner the "+
+			"list of the P2 findings at the verdict, with the list of its rulings (section 13.5)."),
 		ruleSection("13.3 late item", "A backlog item that comes up after the `merge` verdict of the whole "+
 			"task branch, such as the item of a P2 finding of that verdict, does not go on the task branch, "+
 			"because a commit there would need a new verdict."),
@@ -146,9 +136,6 @@ func oneToThreeRules() []pageText {
 		ruleSection("13.3 late row", "Until then a row in `findings.md` holds it, and the lead adds that row "+
 			"also for a gap that is no finding."),
 		ruleSection("13.3 earlier items", "Each earlier item of a task goes on the task branch."),
-		ruleSection("13.3 waive", "Only the owner waives a finding, "+
-			"and nobody but the owner defers a P0 or P1 finding."),
-		ruleSection("13.3 no ask", "The lead does not ask the user to fix or defer a P2 finding during a task."),
 		ruleSection("13.3 own task", "Rule 15 of the lead says which fix goes to a task of its own (lesson `I-18`)."),
 	}
 }
@@ -200,7 +187,7 @@ func fourToSixRules() []pageText {
 		ruleSection("13.6 lesson", "**Lesson:** `L-20261222-8105ce`."),
 		ruleSection("13.6 one", "Each plan gets one fresh adversarial review, a single round."),
 		ruleSection("13.6 restart", "The lead restarts the adversarial reviewer fresh for it, as for a verdict "+
-			"(trials `I-92` and `I-76`)."),
+			"(the core protocol `merge-verdict`, and trial `I-76`)."),
 		ruleSection("13.6 reads", "It reads the plan with its self-check, the design pages, the design records, "+
 			"the owner decisions and the named risks, and, as for a verdict, no review, `findings.md` "+
 			"or `log.md`."),
@@ -217,8 +204,8 @@ func fourToSixRules() []pageText {
 		ruleSection("13.6 merge probe", "A plan has no changed behavior yet, so a probe of a claim of the "+
 			"plan against the repository is the probe that a `merge` needs."),
 		ruleSection("13.6 after merge", "After `merge`, the developer starts the change."),
-		ruleSection("13.6 step 3", "The lines `merge` and `no merge` of step 3 of the lead are for a verdict "+
-			"on the code and do not apply to a plan review."),
+		ruleSection("13.6 core", "The rules of the core protocol `merge-verdict` for `merge` and `no merge` are "+
+			"for a verdict on the code and do not apply to a plan review."),
 		ruleSection("13.6 no merge", "After `no merge`, the developer fixes the plan, no second plan review "+
 			"runs, and the first code review checks these fixes."),
 		ruleSection("13.6 limit", "The plan review does not count for the limit of whole-branch verdicts "+
@@ -416,7 +403,7 @@ func TestRuleOneHome(t *testing.T) {
 	// atHome are words that only the home of their rule has.
 	atHome := []string{
 		"set to `P0`, `P1` or `decision`", "as `merged` or `obsolete`", "no decision round",
-		"all P2 rows", "no question of the attack list,", "each item whose status or kind is `decision`",
+		"no question of the attack list,", "each item whose status or kind is `decision`",
 	}
 	// restated are words with which a prompt gave the answer of a rule.
 	restated := []string{
@@ -426,6 +413,9 @@ func TestRuleOneHome(t *testing.T) {
 		// The reviewers.
 		"read its self-check", "A P2 finding forces no further round", "probe first the risks",
 		"attack first the risks that it names", "check each statement of a fixed P2 finding",
+		// The rules that are in the core now.
+		"forces another review round", "one row per finding", "Only a reviewer verifies",
+		"At most 2 whole-branch verdicts", "no scoped re-review only for P2 findings",
 		// The lead.
 		"waived (by the owner", "lists the fixed P2 findings", "for the P0 and P1 fixes",
 		"and the plan review do not count", "give the user the list of your lead rulings",
@@ -439,7 +429,7 @@ func TestRuleOneHome(t *testing.T) {
 		"give each row of its table", "propose each change in your batch", "with the rule in one home",
 	}
 
-	compared := testutil.CountCases(t, 37)
+	compared := testutil.CountCases(t, 41)
 
 	for _, group := range []struct {
 		want    int

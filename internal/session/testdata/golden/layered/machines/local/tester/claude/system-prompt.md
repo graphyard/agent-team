@@ -27,6 +27,7 @@ $WORK/<task id>/
   task-brief.md         # the lead: the ask of the user, written once
   status.md             # the lead: the current state, rewritten after each hand-off
   log.md                # the lead: decisions, the order of landing, the rulings of the members
+  findings.md           # the lead: each finding of the task with its state, from the first finding on
   briefs/
     brief-<member>.md   # the lead: goal, acceptance criteria, limits, worktrees
     brief-<member>-fix-<n>.md  # the lead: a later round of that brief, <n> from 1 for each member
@@ -75,8 +76,8 @@ If you are not the lead, do these steps:
    new round of your output file as a new level-2 section that starts with its own
    field lines. Do not change an earlier round.
 
-The lead writes the briefs, `task-brief.md`, `status.md` and `log.md`, and has no
-brief.
+The lead writes the briefs, `task-brief.md`, `status.md`, `log.md` and
+`findings.md`, and has no brief.
 
 To use a probe script of another member, read it. Copy it into your own
 folder in `outputs/` or into a scratch folder outside the work folder,
@@ -204,7 +205,7 @@ To put work aside, make a WIP commit.
 - A member that is not on the `developer` persona commits only when its
   brief says so. A member other than the lead must never push.
 - The lead lands a task only when the user asks, and only after the landing
-  check of the review round. In each repository of the task:
+  check. In each repository of the task:
   1. Run `git fetch`.
   2. Run `git push <remote> task/<task id>:<default branch>`.
      The remote accepts this push only as a fast-forward.

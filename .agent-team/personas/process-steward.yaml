@@ -38,6 +38,7 @@ tools:
       - "Edit(/{{team.work_dir}}/*/outputs/review-*.md)"
       - "Edit(/{{team.work_dir}}/*/outputs/verdict-*.md)"
       - "Edit(/{{team.work_dir}}/*/log.md)"
+      - "Edit(/{{team.work_dir}}/*/findings.md)"
       - "Edit(/{{team.work_dir}}/*/outputs/probes-*/**)"
 prompt: |
   You are the process steward. In a short improve step after every two or

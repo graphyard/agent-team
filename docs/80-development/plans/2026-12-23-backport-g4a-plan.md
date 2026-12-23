@@ -987,7 +987,7 @@ first" says why the test fails on the start tip.
 | C9 | T5 | The cleanup has the copy, `cmp`, the two `find` lists, `rm -f` and `rmdir`, in this order | `TestCorePromptText`, case "git workflow": the old sentences |
 | C10 | T5 | No core text and no project text tells a member to run `find` with `-delete` | `TestNoRecursiveDelete`, new: it counts "-depth -delete" in both and wants 0. Rule 8 has it today |
 | C11 | T6 | Sections 4 to 6 of `quality.md` name the persona | `TestQualityRulesNameTheVerdictPersona`, new, 3 counted sections: no section has the name |
-| C12 | T7 | The limit is 2, and a project file with only `limits` changes it | `TestNoMergeLimit`, new: the protocol does not exist |
+| C12 | T7 | The limit is 2, and a project file with only `limits` changes it | `TestCoreRoundLimits`, two new cases: the protocol does not exist |
 | C13 | T7 | The fresh context and "own findings first" are in the prompts that need them, and in no other | `TestContractRules`, new rows with their members |
 | C14 | T7 | The deny and allow rules of section 5 | `TestDenyRulesMatchPaths` and `TestProjectLayerDenyRules`: no rule matches the new paths |
 | C15 | T7 | The verdict brief may not name `findings.md` as a file to read | `TestCorePromptText`, case "verdict brief": the template does not name it |
@@ -995,7 +995,7 @@ first" says why the test fails on the start tip.
 | C17 | T10 | The core has no project text, and no phrase two times | `TestCoreLibraryIsGeneral` and `TestSharedPhrases`. They pass on the start tip, so their red run is a mutant: a trial word in the new protocol, and a sentence of one protocol copied to the other |
 | C18 | T10 | The project copies are gone, and the rules that stay have a mark | `TestProjectRulesHaveMarks` and `TestProjectPatchesBuild` with the new marks: the old text has none of them |
 | C19 | T1, T7 | ADR 0049, and the docs of section 11 | `TestDesignNamesPersonaRules`: no ADR table names the new rules. For the other sentences no test can fail, because they are docs only |
-| C20 | T1 | The two failures of section 8 have the errors of the table | `TestCoreTeamNeeds`, new cases: the protocol does not exist |
+| C20 | T1 | The two failures of section 8 have the errors of the table | `TestCoreTeamNeeds`, new wanted errors, and `TestCoreNeedsOfProjectPersonas`, new: the protocol does not exist |
 
 T8 is done in the first commit of this branch. T11 needs no change: the sentences
 "Land the work only when the user asks" and "Never force the push" stay, and
@@ -1144,7 +1144,7 @@ change and 59 stay. `DATA/build_plan.py` fails on a file with no row.
 | `internal/resolve/persona_test.go` | change | C9, C15, C19 |
 | `internal/resolve/projectlayer_test.go` | change | C10, C18 |
 | `internal/resolve/protocolteam_test.go` | change | Section 10.1 |
-| `internal/resolve/reviewrules_test.go` | change | C1, C4, C5, C6 |
+| `internal/resolve/reviewrules_test.go` | change | C5, and the old test of C1 goes |
 | `internal/resolve/taskfiletext_test.go` | change | Section 10.2 |
 | `internal/resolve/taskrules_test.go` | change | C7, C11 |
 | `internal/resolve/toollists_test.go` | change | Section 10.2 |
@@ -1165,8 +1165,9 @@ These files have no hit and change too: `library/teams/default.yaml`,
 `README.md` (the section "Protocols"), and the tests `generatedtext_test.go`,
 `generalcore_test.go`, `phrases_test.go`, `superpowers_test.go` and
 `team_test.go`. The new files are `library/protocols/merge-verdict.md`,
-`library/fragments/own-findings-first.md` and
-`docs/90-decisions/0049-merge-gate-in-core.md`.
+`library/fragments/own-findings-first.md`,
+`docs/90-decisions/0049-merge-gate-in-core.md` and
+`internal/resolve/gaterules_test.go` (C1, C2, C4, C6 and the rows of the gate).
 
 ADR 0049 amends the seven records with a mark in this table. `sh dependents.sh adrs`
 finds them, and its output is `DATA/dependents-adrs.txt`. Each one gets its mark in

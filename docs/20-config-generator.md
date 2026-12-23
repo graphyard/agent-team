@@ -14,8 +14,9 @@
 > the limits with the variable `limit.<name>` (section 8), the check of the
 > file names, the roles of members with their sources, `protocol_roles` in the
 > effective configuration (section 9.4), the check of the team and the core
-> protocols `brief-report`, `review-round` and `red-run-exception`
-> ([ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md)).
+> protocols `brief-report`, `review-round`, `merge-verdict` and `red-run-exception`
+> ([ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md),
+> [ADR 0049](90-decisions/0049-merge-gate-in-core.md)).
 > Not yet: the time measurements of section 11. The test times the session
 > writing with the libraries already open. No test times a cold fetch of a
 > library or a source.
@@ -421,9 +422,8 @@ role section of a protocol (section 7.9).
 
 The core library has the personas `base`, `claude`, `lead`, `developer`,
 `reviewer` and `adversarial-reviewer`, and the default team has a member for
-`lead`, `developer` and `reviewer`. `adversarial-reviewer` is a persona for a
-team that adds the member and has its own lead rules
-([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
+each of the last four
+([ADR 0049](90-decisions/0049-merge-gate-in-core.md)).
 Each core persona writes its prompt text in its own file. `base` is
 provider-neutral: it includes the operating rules
 (`fragments/operating-rules.md`), the work folder text
@@ -451,7 +451,9 @@ The coding workflow and the rubric both include the red run rule
 (`fragments/red-run.md`). The definition of done and `adversarial-reviewer`
 include the rule of a mutant (`fragments/mutants.md`), and `reviewer` and
 `adversarial-reviewer` include the rule that they change no file of a worktree
-(`fragments/no-worktree-change.md`).
+(`fragments/no-worktree-change.md`). Both also take the rule that they write
+their own findings first (`fragments/own-findings-first.md`) through their
+protocols.
 `lead` and `developer` name the capability
 `superpowers` (section 7.6), and include the skill rule
 (`fragments/skills.md`): a skill changes no rule of the prompt or of the
@@ -1192,9 +1194,10 @@ setting, and each persona gets them, also a persona that includes nothing.
 | `brief-report` | `lead` | | the persona `lead` |
 | `brief-report` | `member` | | `fragments/work-folder.md`, so each persona that extends `base` |
 | `brief-report` | `developer` | `lead` | the persona `developer` |
-| `brief-report` | `adversarial-reviewer` | `lead` | the persona `adversarial-reviewer` |
 | `review-round` | `lead` | | the persona `lead` |
 | `review-round` | `reviewer` | `lead` | the persona `reviewer` |
+| `merge-verdict` | `lead` | | the persona `lead` |
+| `merge-verdict` | `adversarial-reviewer` | `lead` | the persona `adversarial-reviewer` |
 | `red-run-exception` | `lead` | | the persona `lead` |
 | `red-run-exception` | `developer` | `lead` | the persona `developer` |
 | `red-run-exception` | `reviewer` | `lead` | the personas `reviewer` and `adversarial-reviewer` |
@@ -1205,12 +1208,16 @@ one of another reviewer, the lead asks the user before a reviewer gets more
 rounds than the limit. A round is a round for
 the plan when what it reviews is only the plan and the design, such as design
 pages and design records (for example ADRs). Each other round is a round for
-the code. A verdict is not a review round. The lead counts the rounds, and
-`agent-team task check` does not check the limit.
+the code. A verdict is not a review round. The lead counts, and
+`agent-team task check` checks no limit.
 
 `brief-report` holds the contract of the brief, the round file, the commit and
 the output file between the lead and the other members. `review-round` holds
-the contract of the review round. `red-run-exception` holds the approval of a
+the contract of the review round, the findings register, the rule for P2 findings
+and the landing check. `merge-verdict` holds the contract of the verdict on the
+whole task branch. Its limit `no_merge_verdicts: 2` is the number of `no merge`
+verdicts in a row after which the lead asks the user before each further
+verdict. `red-run-exception` holds the approval of a
 change that no test can run: the member that changes files names it, the lead
 approves it, and a reviewer reads the approval in its own brief. The role
 `member` of `brief-report` is the
@@ -1220,20 +1227,20 @@ personas needs no lead. No section names a persona or a step of one, because a
 persona of a project can take a role with another name and without the steps of
 the core persona.
 
-The section `lead` of `review-round` names "Briefs and reports", the heading of
-the section `lead` of `brief-report`, so a persona that includes the first
-includes both. A need names a role of its own protocol only, so the build does
+The sections `lead` of `brief-report`, `review-round` and `merge-verdict` name
+headings of each other, so a persona that includes one of them includes all
+three. A need names a role of its own protocol only, so the build does
 not check this.
 
 A persona of a project that reviews includes
 `core:protocols/review-round.md#reviewer` and
 `core:protocols/red-run-exception.md#reviewer`. Without the first, the persona
-does not get the rule for the commit id and the scope of a review. Without the
+does not get the rules for the commit id and the scope of a review and for the
+finding IDs. Without the
 second, it does not get the rule for a change that lacks the approval of the
-lead.
-
-The merge verdict has no protocol: the default team has no member that writes
-one, and the rules of the lead for a verdict are in the persona `lead`.
+lead. A persona that gives the merge verdict extends
+`core:personas/adversarial-reviewer`, or includes
+`core:protocols/merge-verdict.md#adversarial-reviewer`.
 
 #### A worked example: the review round
 
@@ -1243,11 +1250,11 @@ hub `lead` in `messages`.
 
 | Team | Result |
 |---|---|
-| `lead`, `developer`, `reviewer` | builds |
-| the same with `reviewer: null` | builds: no role needs a reviewer |
+| `lead`, `developer`, `reviewer`, `adversarial-reviewer` | builds |
+| the same with `reviewer: null`, `adversarial-reviewer: null`, or both | builds: no role needs one of them |
 | the same with `lead: null` | fails: `messages: hub lead is not a member` |
-| the same with `lead: null` and `messages: null` | fails: `developer` needs a lead, the first unmet need by member name |
-| a lead persona of the project that extends `core:personas/claude` | meets the needs only when its prompt includes the `lead` sections |
+| the same with `lead: null` and `messages: null` | fails: `adversarial-reviewer` needs a lead, the first unmet need by member name |
+| a lead persona of the project that extends `core:personas/claude` | meets the needs only when its prompt includes the `lead` sections, also the one of `merge-verdict` |
 
 A project can add to the contract. This file is
 `.agent-team/protocols/review-round.md`:
@@ -1785,8 +1792,8 @@ its folder, so the folder of the shell does not count for it.
 
 **The record of a `cd`.** A `cd` in a parallel batch does not move the other
 calls of that batch. They run in the folder that their hook gets, and the
-`cd` takes effect after the batch
-([facts K13](10-research/20-orchestrator-facts.md#3-claude-code)). The hook
+`cd` takes effect after the batch, but a late call can already run in the new
+folder ([facts K13 and K18](10-research/20-orchestrator-facts.md#3-claude-code)). The hook
 cannot see that two calls are in one batch. So, for a member with a git class,
 the guard records the target of each `Bash` call that is a `cd` alone and that
 it passes. While a record holds a target that is not the folder of the shell,
@@ -2462,12 +2469,14 @@ distort the measurement.
 - Review rule tests: the prompt of each core member has the text of each
   review rule from its one home, once, and no other member has it. The
   prompt of the adversarial reviewer has the steps, the attack checklist,
-  the limit of five P2 findings and the "Not checked" rule. The prompt of the
-  lead has no verdict gate, and the default team has no member on that
-  persona. No persona, fragment or team file of the core names a lesson,
+  the limit of five P2 findings and the "Not checked" rule. The landing check
+  gives each of seven teams its own gate, and none that asks for the work of a
+  member that the team does not have. The states of a finding and the rule for
+  P2 findings are each in one text. No persona, fragment or team file of the core names a lesson,
   a trial or a file of `.agent-team/`. The tests count the members and
   the files that they compared
-  ([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
+  ([ADR 0018](90-decisions/0018-review-rules-in-core.md),
+  [ADR 0049](90-decisions/0049-merge-gate-in-core.md)).
 - Version tests: an unmet `requires:` minimum, a core hash that differs
   from the lock file, `lock` keeping unchanged entries, `update` moving
   only the named libraries, a newer schema version, and the branch-ref

@@ -30,10 +30,10 @@ func templateNames() []string {
 }
 
 // fullPrompt returns the merged prompt of the member name of the core default
-// team, with the adversarial reviewer, in one line of words.
+// team, in one line of words.
 func fullPrompt(t *testing.T, name string) string {
 	t.Helper()
-	return words(personaPrompt(t, member(t, build(t, newFixture(t, nil), defaultTeam, withAdversarial), name)))
+	return words(personaPrompt(t, member(t, build(t, newFixture(t, nil), defaultTeam, ""), name)))
 }
 
 // TestLeadPromptTemplates checks A14 and A25: the lead prompt names each of the
@@ -82,7 +82,7 @@ func TestLeadPromptTemplates(t *testing.T) {
 // allow rule for agent-team task check.
 func TestLeadAllowsTaskCheck(t *testing.T) {
 	t.Parallel()
-	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
+	team := build(t, newFixture(t, nil), defaultTeam, "")
 	want := map[string]int{lead: 1, developer: 0, reviewer: 0, adversarial: 0}
 	compared := testutil.CountCases(t, 4)
 	for name, n := range want {
@@ -114,10 +114,10 @@ func TestLeadRoutesVerdicts(t *testing.T) {
 		{"`needs-decision` (report)", "Answer the question in the next round file"},
 		{"`failed` (report)", "write a new round file that changes the approach or the scope"},
 		{"`approve` (review)", "Rewrite `status.md`; go on to the landing check"},
-		{"`approve-with-nits` (review)", "give each P2 finding to the user as a follow-up task"},
+		{"`approve-with-nits` (review)", "Do what \"P2 findings\" says"},
 		{"`changes-requested` (review)", "Write a fix round file for the author of the change with the findings"},
 		{"`merge` (verdict)", "The lead still lands only when the user asks"},
-		{"`no merge` (verdict)", "ask for a new verdict from a new process"},
+		{"`no merge` (verdict)", "Then ask for a new verdict on the whole task branch"},
 	}
 	compared := testutil.CountCases(t, 9)
 	for _, r := range rows {
@@ -196,7 +196,7 @@ func checkDoneFragment(t *testing.T) {
 // them.
 func TestDefinitionOfDone(t *testing.T) {
 	t.Parallel()
-	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
+	team := build(t, newFixture(t, nil), defaultTeam, "")
 	prompt := words(personaPrompt(t, member(t, team, developer)))
 	last := -1
 	for i, c := range doneChecks() {
@@ -416,7 +416,7 @@ func inCorePrompts(t *testing.T, want map[string]int, texts ...string) {
 // spaces.
 func corePrompts(t *testing.T) map[string]string {
 	t.Helper()
-	team := build(t, newFixture(t, nil), defaultTeam, withAdversarial)
+	team := build(t, newFixture(t, nil), defaultTeam, "")
 	prompts := map[string]string{}
 	for _, name := range coreMembers() {
 		prompts[name] = words(personaPrompt(t, member(t, team, name)))
@@ -424,8 +424,7 @@ func corePrompts(t *testing.T) map[string]string {
 	return prompts
 }
 
-// coreMembers are the members of the core default team with the adversarial
-// reviewer.
+// coreMembers are the members of the core default team.
 func coreMembers() []string { return []string{lead, developer, reviewer, adversarial} }
 
 // onceEach wants a text once in the prompt of each core member.
@@ -569,7 +568,7 @@ func TestPromptTemplateNamesExist(t *testing.T) {
 			}
 		}
 	}
-	const wantFiles = 21
+	const wantFiles = 23
 	if files != wantFiles {
 		t.Errorf("read %d files, want %d", files, wantFiles)
 	}

@@ -26,11 +26,15 @@ func TestCoreProtocols(t *testing.T) {
 	needsLead := []string{mLead}
 	want := map[string]coreProtocol{
 		briefProtocol: {
-			roles: map[string][]string{mLead: nil, "member": nil, mDev: needsLead, adversarial: needsLead},
+			roles: map[string][]string{mLead: nil, "member": nil, mDev: needsLead},
 		},
 		reviewProtocol: {
 			roles:  map[string][]string{mLead: nil, mReview: needsLead},
 			limits: map[string]int{"plan_rounds": 3, "code_rounds": 3},
+		},
+		verdictProtocol: {
+			roles:  map[string][]string{mLead: nil, adversarial: needsLead},
+			limits: map[string]int{"no_merge_verdicts": 2},
 		},
 		exceptionProtocol: {
 			roles: map[string][]string{mLead: nil, mDev: needsLead, mReview: needsLead},
@@ -43,7 +47,7 @@ func TestCoreProtocols(t *testing.T) {
 	if names := slices.Sorted(maps.Keys(want)); !slices.Equal(files, names) {
 		t.Fatalf("the core protocols = %v, want %v", files, names)
 	}
-	compared := testutil.CountCases(t, 3)
+	compared := testutil.CountCases(t, 4)
 	for file, protocol := range want {
 		t.Run(file, func(t *testing.T) {
 			t.Parallel()
@@ -60,7 +64,8 @@ type coreProtocol struct {
 }
 
 // TestCoreRoundLimits checks that the prompt of the lead holds the limits of
-// the review rounds, and that a file of the project changes one of them.
+// the review rounds and of the verdicts, and that a file of the project changes
+// one of them.
 func TestCoreRoundLimits(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -74,8 +79,14 @@ func TestCoreRoundLimits(t *testing.T) {
 			map[string]string{reviewProtocol: "---\nlimits: {code_rounds: 5}\n---\n"},
 			"has 3 rounds for the plan, or 5 rounds for the code,",
 		},
+		{"core-verdict-limit", nil, "When the count is 2 or more, ask the user"},
+		{
+			"project-verdict-limit",
+			map[string]string{verdictProtocol: "---\nlimits: {no_merge_verdicts: 4}\n---\n"},
+			"When the count is 4 or more, ask the user",
+		},
 	}
-	compared := testutil.CountCases(t, 2)
+	compared := testutil.CountCases(t, 4)
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -145,27 +156,27 @@ func TestCoreTeamNeeds(t *testing.T) {
 	}{
 		{name: "default-team"},
 		{name: "no-reviewer", session: "members:\n  reviewer: null\n"},
+		{name: "no-adversarial-reviewer", session: "members:\n  adversarial-reviewer: null\n"},
 		{name: "no-lead", session: "members:\n  lead: null\n", want: resolve.ErrHub},
 		{
 			name: "no-lead-no-messages", session: noLead,
+			want: resolve.ErrRoleNeed, text: needs(adversarial, "merge-verdict"),
+		},
+		{
+			name: "only-a-developer", session: noLead + "  reviewer: null\n  adversarial-reviewer: null\n",
 			want: resolve.ErrRoleNeed, text: needs(developer, "brief-report"),
 		},
 		{
-			name: "only-a-developer", session: noLead + "  reviewer: null\n",
-			want: resolve.ErrRoleNeed, text: needs(developer, "brief-report"),
+			name:    "only-an-adversarial-reviewer",
+			session: noLead + "  reviewer: null\n  developer: null\n",
+			want:    resolve.ErrRoleNeed, text: needs(adversarial, "merge-verdict"),
 		},
 		{
-			name: "only-an-adversarial-reviewer",
-			session: noLead + "  reviewer: null\n  developer: null\n" +
-				"  adversarial-reviewer: {persona: core:personas/adversarial-reviewer}\n",
-			want: resolve.ErrRoleNeed, text: needs(adversarial, "brief-report"),
-		},
-		{
-			name: "only-a-reviewer", session: noLead + "  developer: null\n",
+			name: "only-a-reviewer", session: noLead + "  developer: null\n  adversarial-reviewer: null\n",
 			want: resolve.ErrRoleNeed, text: needs(reviewer, "red-run-exception"),
 		},
 	}
-	compared := testutil.CountCases(t, 9)
+	compared := testutil.CountCases(t, 10)
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -204,4 +215,42 @@ func TestCoreTeamNeeds(t *testing.T) {
 			t.Errorf("error %v, want %q", err, want)
 		}
 	})
+}
+
+// TestCoreNeedsOfProjectPersonas shows what a project with personas of its own
+// sees when it gets the protocol merge-verdict (ADR 0049, "Upgrade of a
+// project").
+func TestCoreNeedsOfProjectPersonas(t *testing.T) {
+	t.Parallel()
+	// A project whose own lead persona has the roles of the core before the
+	// protocol merge-verdict, and one whose own persona takes the role
+	// adversarial-reviewer from the protocol that had it.
+	ownLead := "extends: core:personas/claude\nprompt: |\n  " + includeOf("core:"+briefProtocol+"#lead") +
+		"\n\n  " + includeOf("core:"+reviewProtocol+"#lead") +
+		"\n\n  " + includeOf("core:"+exceptionProtocol+"#lead") + "\n"
+	judge := "extends: core:personas/claude\nprompt: |\n  " +
+		includeOf("core:"+briefProtocol+"#"+adversarial) + "\n"
+	compared := testutil.CountCases(t, 3)
+	for _, tc := range []struct{ name, persona, session, text string }{
+		{
+			"own-lead", ownLead, "members:\n  lead: {persona: project:personas/x}\n",
+			roleNeed(adversarial, "merge-verdict", adversarial, mLead),
+		},
+		{
+			"own-lead-and-no-verdict", ownLead,
+			"members:\n  lead: {persona: project:personas/x}\n  adversarial-reviewer: null\n", "",
+		},
+		{
+			"role-that-moved", judge, "members:\n  judge: {persona: project:personas/x}\n",
+			"the file has no section for role " + adversarial,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			f := newFixture(t, map[string]string{soloPersona: tc.persona})
+			_, err := f.env.Team(defaultTeam, session(t, tc.session), vars())
+			checkErr(t, err, tc.text)
+		})
+	}
 }

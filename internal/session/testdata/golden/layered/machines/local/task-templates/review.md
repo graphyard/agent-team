@@ -14,7 +14,7 @@ FINDINGS: P0 <n>, P1 <n>, P2 <n>
 
 ## Findings
 
-Write each finding with its rank (P0, P1 or P2), its evidence and the change that fixes it.
+Write each finding with its ID, its rank (P0, P1 or P2), its evidence and the change that fixes it.
 
 ## Owner questions
 

@@ -86,8 +86,8 @@ tip of the task branch
 judges the merged branch as a whole, and names the tip that it reviewed
 (D18).
 
-The findings register of a team that keeps one (`findings.md`) has a column
-that names the slice of each finding.
+The findings register (`findings.md`) has one more column, which names the slice
+of each finding.
 
 ### 3.4 Integration
 

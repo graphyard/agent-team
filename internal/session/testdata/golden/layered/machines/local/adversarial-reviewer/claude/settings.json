@@ -1,0 +1,140 @@
+{
+  "autoMemoryEnabled": false,
+  "crossSessionInbound": "accept",
+  "enabledPlugins": {
+    "cc-plugin-agents-md@builtin": true,
+    "cc-plugin-btw@builtin": false,
+    "cc-plugin-buddy@builtin": false,
+    "cc-plugin-diff@builtin": false,
+    "cc-plugin-easel@builtin": false,
+    "cc-plugin-example-prompts@builtin": false,
+    "cc-plugin-flag-gate@builtin": true,
+    "cc-plugin-flag@builtin": false,
+    "cc-plugin-keep-awake@builtin": false,
+    "cc-plugin-mermaid@builtin": false,
+    "cc-plugin-mods-guide@builtin": false,
+    "cc-plugin-plan@builtin": false,
+    "cc-plugin-plugin-authoring@builtin": false,
+    "cc-plugin-privacy@builtin": true,
+    "cc-plugin-promos@builtin": false,
+    "cc-plugin-responsive-mode@builtin": false,
+    "cc-plugin-telemetry@builtin": false,
+    "cc-plugin-terminal-progress@builtin": false,
+    "cc-plugin-tips@builtin": false,
+    "cc-plugin-title-mark@builtin": false,
+    "cc-plugin-verbs@builtin": false,
+    "cc-plugin-you-should-know@builtin": false,
+    "claude-platform@builtin": false
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "command -p python3 -I '$ROOT/.agent-team/sessions/golden/machines/local/adversarial-reviewer/claude/hooks/guard.py' || { command -p mkdir -p '$ROOT/.agent-team/state/default' 2\u003e/dev/null; (umask 077; printf '%s%s%s\\n' '{\"time\": \"' \"$(command -p date -u +%Y-%m-%dT%H:%M:%SZ)\" '\", \"member\": \"default-adversarial-reviewer-dd56de\", \"tool\": \"\", \"rule\": \"run\", \"reason\": \"the guard could not run\", \"input\": \"\"}' \u003e\u003e'$ROOT/.agent-team/state/default/refusals-adversarial-reviewer.log') 2\u003e/dev/null; echo 'default-adversarial-reviewer-dd56de: the guard could not run' \u003e\u00262; exit 2; }",
+            "timeout": 30,
+            "type": "command"
+          }
+        ],
+        "matcher": "Bash|Monitor|Edit|Write|NotebookEdit"
+      },
+      {
+        "hooks": [
+          {
+            "command": "command -p python3 -I '$ROOT/.agent-team/sessions/golden/machines/local/adversarial-reviewer/claude/hooks/send-message.py' || { command -p mkdir -p '$ROOT/.agent-team/state/default' 2\u003e/dev/null; (umask 077; printf '%s%s%s\\n' '{\"time\": \"' \"$(command -p date -u +%Y-%m-%dT%H:%M:%SZ)\" '\", \"member\": \"default-adversarial-reviewer-dd56de\", \"tool\": \"\", \"rule\": \"run\", \"reason\": \"the send-message hook could not run\", \"input\": \"\"}' \u003e\u003e'$ROOT/.agent-team/state/default/refusals-adversarial-reviewer.log') 2\u003e/dev/null; echo 'default-adversarial-reviewer-dd56de: the send-message hook could not run' \u003e\u00262; exit 2; }",
+            "timeout": 30,
+            "type": "command"
+          }
+        ],
+        "matcher": "SendMessage"
+      }
+    ]
+  },
+  "permissions": {
+    "additionalDirectories": [
+      "$WORK"
+    ],
+    "allow": [
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git rev-parse:*)",
+      "Bash(git show:*)",
+      "Bash(git status:*)",
+      "Bash(git worktree list:*)",
+      "Edit(/$WORK/*/outputs/probes-adversarial-reviewer/**/*)",
+      "Edit(/$WORK/*/outputs/verdict-*-adversarial-reviewer.md)",
+      "Glob",
+      "Grep",
+      "Read",
+      "Skill(plain-english:simple-english)",
+      "mcp__codegraph__codegraph_explore"
+    ],
+    "defaultMode": "auto",
+    "deny": [
+      "Agent",
+      "Artifact",
+      "ArtifactCheck",
+      "ArtifactComments",
+      "ArtifactData",
+      "Bash(git * --output*)",
+      "CronCreate",
+      "CronDelete",
+      "CronList",
+      "DesignSync",
+      "Edit(**/.git)",
+      "Edit(**/.git/**)",
+      "Edit(/$ROOT/**)",
+      "Edit(/$ROOT/.agent-team/sessions/golden/**)",
+      "Edit(/$ROOT/.claude/settings.json)",
+      "Edit(/$ROOT/.claude/settings.local.json)",
+      "Edit(/$WORK/*/AGENTS.md)",
+      "Edit(/$WORK/*/CLAUDE.local.md)",
+      "Edit(/$WORK/*/CLAUDE.md)",
+      "Edit(/$WORK/*/briefs/**)",
+      "Edit(/$WORK/*/findings.md)",
+      "Edit(/$WORK/*/log.md)",
+      "Edit(/$WORK/*/outputs/AGENTS.md)",
+      "Edit(/$WORK/*/outputs/CLAUDE.local.md)",
+      "Edit(/$WORK/*/outputs/CLAUDE.md)",
+      "Edit(/$WORK/*/outputs/report-*.md)",
+      "Edit(/$WORK/*/outputs/review-*.md)",
+      "Edit(/$WORK/*/worktrees/*/.claude/settings.json)",
+      "Edit(/$WORK/*/worktrees/*/.claude/settings.local.json)",
+      "Edit(/$WORK/*/worktrees/AGENTS.md)",
+      "Edit(/$WORK/*/worktrees/CLAUDE.local.md)",
+      "Edit(/$WORK/*/worktrees/CLAUDE.md)",
+      "Edit(/$WORK/AGENTS.md)",
+      "Edit(/$WORK/CLAUDE.local.md)",
+      "Edit(/$WORK/CLAUDE.md)",
+      "Edit(/$WORK/archive/*/findings.md)",
+      "Edit(~/.bash_profile)",
+      "Edit(~/.bashrc)",
+      "Edit(~/.claude.json)",
+      "Edit(~/.claude/**)",
+      "Edit(~/.config/git/**)",
+      "Edit(~/.gitconfig)",
+      "Edit(~/.profile)",
+      "Edit(~/.zprofile)",
+      "Edit(~/.zshenv)",
+      "Edit(~/.zshrc)",
+      "ListAgents",
+      "PushNotification",
+      "Read(/$WORK/*/findings.md)",
+      "Read(/$WORK/*/log.md)",
+      "Read(/$WORK/*/outputs/review-*.md)",
+      "Read(/$WORK/archive/*/findings.md)",
+      "RemoteTrigger",
+      "SavePlugin",
+      "SendToProject",
+      "SendToProjectContext",
+      "mcp__claude-in-chrome"
+    ]
+  },
+  "pluginConfigs": {
+    "cc-plugin-agents-md@builtin": {
+      "options": {
+        "instructionFiles": "claude-md-or-agents-md"
+      }
+    }
+  }
+}

@@ -328,8 +328,9 @@ func entryCases() []entryCase {
 		},
 		{
 			name: "folder-cannot-be-searched", make: without("protocols", 0o400),
-			// The first protocol that the developer includes is the core one.
-			want:     "member developer: core:fragments/work-folder.md: project:protocols/brief-report.md: not found",
+			// The first protocol that the first member includes is the core one.
+			want: "member adversarial-reviewer: core:fragments/work-folder.md: " +
+				"project:protocols/brief-report.md: not found",
 			skipRoot: true,
 		},
 		{
@@ -659,6 +660,8 @@ func TestRoleNeeds(t *testing.T) {
 		zLead   = "core:protocols/z.md#lead"
 	)
 	noHub := "messages: null\nmembers:\n  lead: null\n"
+	// The adversarial reviewer comes first, with the need of its core role.
+	firstNeed := roleNeed(adversarial, "merge-verdict", adversarial, mLead)
 	type inc = map[string][]string
 	cases := []struct {
 		name     string
@@ -669,8 +672,7 @@ func TestRoleNeeds(t *testing.T) {
 		{"unmet", inc{mDev: {devInc}}, "", roleNeed(mDev, "x", mDev, mLead)},
 		{"met", inc{mDev: {devInc}, mLead: {leadInc}}, "", ""},
 		{"met-by-itself", inc{mDev: {leadInc, devInc}}, "", ""},
-		// The developer also takes a core role, whose protocol comes first.
-		{"removed-member", inc{mDev: {devInc}, mLead: {leadInc}}, noHub, roleNeed(mDev, "brief-report", mDev, mLead)},
+		{"removed-member", inc{mDev: {devInc}, mLead: {leadInc}}, noHub, firstNeed},
 		{"two-on-one-role", inc{mDev: {devInc}, mReview: {devInc}, mLead: {leadInc}}, "", ""},
 		{"another-name", inc{mDev: {devInc}, mReview: {leadInc}}, "", ""},
 		{"other-protocol-lead", inc{mDev: {devInc}, mReview: {zLead}}, "", roleNeed(mDev, "x", mDev, mLead)},
@@ -691,7 +693,8 @@ func TestRoleNeeds(t *testing.T) {
 		{
 			"one-member",
 			inc{mDev: {devInc}},
-			"messages: null\nmembers:\n  lead: null\n  reviewer: null\n", roleNeed(mDev, "brief-report", mDev, mLead),
+			"messages: null\nmembers:\n  adversarial-reviewer: null\n  lead: null\n  reviewer: null\n",
+			roleNeed(mDev, "brief-report", mDev, mLead),
 		},
 		{
 			"session-adds-the-role",

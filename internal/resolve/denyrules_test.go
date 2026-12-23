@@ -54,20 +54,24 @@ func addedDeny(root string, team *resolve.Team, name string) []string {
 	// The lead writes the files of briefs/, so it denies only the instruction
 	// files there. Each other member denies the whole folder.
 	briefs := edit("*/briefs/**")
+	// The findings register of the lead, also in the archive.
+	register := []string{"*/findings.md", "archive/*/findings.md"}
 	switch name {
 	case lead:
 		return slices.Concat(above,
 			edit("*/briefs/**/CLAUDE.md", "*/briefs/**/CLAUDE.local.md", "*/briefs/**/AGENTS.md"), outputs)
 	case developer:
 		return slices.Concat(repo, above, outputs, briefs, edit(
-			"*/outputs/review-*.md", "*/outputs/verdict-*.md", "*/log.md", "*/outputs/probes-*/**"))
+			"*/outputs/review-*.md", "*/outputs/verdict-*.md", "*/log.md"), edit(register...),
+			edit("*/outputs/probes-*/**"))
 	case reviewer:
 		return slices.Concat(repo, above, outputs, briefs, edit(
-			"*/outputs/report-*.md", "*/outputs/verdict-*.md", "*/log.md", "*/outputs/probes-*/**"))
+			"*/outputs/report-*.md", "*/outputs/verdict-*.md", "*/log.md"), edit(register...),
+			edit("*/outputs/probes-*/**"))
 	case adversarial:
 		return slices.Concat(repo, above, outputs, briefs, edit(
-			"*/outputs/report-*.md", "*/outputs/review-*.md", "*/log.md"),
-			rootRules(team, toolRead, "*/outputs/review-*.md", "*/log.md"))
+			"*/outputs/report-*.md", "*/outputs/review-*.md", "*/log.md"), edit(register...),
+			rootRules(team, toolRead, "*/outputs/review-*.md", "*/log.md"), rootRules(team, toolRead, register...))
 	}
 	return nil
 }
@@ -180,9 +184,9 @@ func paths(tool string, list ...string) []ruledPath {
 
 // pathCase holds, for one core member, the paths that its deny list must
 // name, the paths that it must not name, and the gap paths that no pattern
-// can name (ADR 0035, K1, and ADR 0041). The gap paths match no rule, and the test fails
-// when a rule starts to name one, so that the ADR tables and the test change
-// together. count is the number of paths of the three lists.
+// can name (ADR 0035, K1, and ADR 0041). The gap paths match no rule, and the
+// test fails when a rule starts to name one, so that the ADR tables and the test
+// change together. count is the number of paths of the three lists.
 // A copy of a repository below a data or probe folder can hold an instruction
 // file, so no rule of the instruction files names one there.
 type pathCase struct {
@@ -210,14 +214,13 @@ func pathCases(repo, work string) []pathCase {
 	out := task + "outputs/"
 	edit := func(list ...string) []ruledPath { return paths(toolEdit, list...) }
 	read := func(list ...string) []ruledPath { return paths(toolRead, list...) }
-	userFiles := userPaths(repo)
-	brief := briefs + "brief-developer.md"
-	probe := out + "probes-adversarial-reviewer/"
-	verdict := out + "verdict-1-adversarial-reviewer.md"
-	report := out + "report-developer.md"
-	review := out + "review-reviewer.md"
+	userFiles, brief, review := userPaths(repo), briefs+"brief-developer.md", out+"review-reviewer.md"
+	verdict, report := out+"verdict-1-adversarial-reviewer.md", out+"report-developer.md"
 	outInstructions := edit(out+"CLAUDE.md", out+"CLAUDE.local.md", out+"AGENTS.md")
-	probeCopy := probe + "copy/CLAUDE.md"
+	probe := out + "probes-adversarial-reviewer/"
+	// The findings register with its copy in the archive, and a file of the repository.
+	register, repoFindings := []string{task + "findings.md", work + "archive/t1/findings.md"}, tree+"findings.md"
+	notLead := slices.Concat(outInstructions, edit(register...))
 	data := func(name string) string { return out + "data-" + name + "/a.sh" }
 	copied := func(name string) string { return out + "data-" + name + "/copy/CLAUDE.md" }
 	return []pathCase{
@@ -232,11 +235,11 @@ func pathCases(repo, work string) []pathCase {
 			// there (ADR 0035, owner decision G2b-31).
 			allowed: slices.Concat(edit(
 				repo+"internal/x.go", repo+".codegraph/codegraph.db", brief, task+"log.md",
-				task+"findings.md", tree+"main.go", tree+"CLAUDE.md", tree+"AGENTS.md", probe+"a.sh",
-				data(lead), copied(lead), probeCopy),
+				tree+"main.go", tree+"CLAUDE.md", tree+"AGENTS.md", probe+"a.sh",
+				data(lead), copied(lead), probe+"copy/CLAUDE.md"), edit(register...),
 				read(task+"log.md", tree+"main.go")),
 			gap:   edit(task+"sub/CLAUDE.md", task+"sub/AGENTS.md", task+".claude/AGENTS.md", data(developer), report),
-			count: 44,
+			count: 45,
 		},
 		{
 			member: developer,
@@ -244,26 +247,26 @@ func pathCases(repo, work string) []pathCase {
 				repo+"internal/x.go", work+"CLAUDE.md", work+"CLAUDE.local.md", task+"CLAUDE.md",
 				task+"CLAUDE.local.md", task+"worktrees/CLAUDE.md", task+"worktrees/CLAUDE.local.md",
 				brief, briefs+"CLAUDE.md", review, verdict, task+"log.md", probe+"a.sh",
-				tree+".git", work+"AGENTS.md", task+"AGENTS.md", task+"worktrees/AGENTS.md"), outInstructions),
+				tree+".git", work+"AGENTS.md", task+"AGENTS.md", task+"worktrees/AGENTS.md"), notLead),
 			allowed: slices.Concat(edit(
 				report, data(developer), tree+"main.go", tree+"CLAUDE.md", tree+"CLAUDE.local.md", tree+"AGENTS.md",
-				tree+"docs/a/CLAUDE.md", tree+".claude/rules/x.md", copied(developer)),
+				tree+"docs/a/CLAUDE.md", tree+".claude/rules/x.md", copied(developer), repoFindings),
 				read(review, tree+"main.go")),
 			gap: edit(out+"report-lead.md", out+"report-reviewer.md", task+"sub/CLAUDE.md",
 				task+"sub/AGENTS.md", data(reviewer)),
-			count: 47,
+			count: 50,
 		},
 		{
 			member: reviewer,
 			denied: slices.Concat(userFiles, edit(
 				repo+"internal/x.go", task+"CLAUDE.md", work+"CLAUDE.local.md", task+"worktrees/CLAUDE.md",
 				briefs+"brief-reviewer.md", report, verdict, task+"log.md", probe+"a.sh",
-				work+"AGENTS.md", task+"AGENTS.md", task+"worktrees/AGENTS.md"), outInstructions),
+				work+"AGENTS.md", task+"AGENTS.md", task+"worktrees/AGENTS.md"), notLead),
 			allowed: slices.Concat(edit(review, data(reviewer), copied(reviewer), tree+"main.go", tree+"CLAUDE.md",
-				tree+"AGENTS.md"), read(task+"log.md", report, tree+"main.go")),
+				tree+"AGENTS.md", repoFindings), read(task+"log.md", report, tree+"main.go"), read(register...)),
 			gap: edit(out+"review-"+otherReviewer+".md", task+"sub/CLAUDE.local.md", task+"sub/AGENTS.md",
 				data(developer)),
-			count: 39,
+			count: 44,
 		},
 		{
 			member: adversarial,
@@ -271,17 +274,18 @@ func pathCases(repo, work string) []pathCase {
 				repo+"internal/x.go", task+"CLAUDE.md", task+"worktrees/CLAUDE.local.md",
 				briefs+"brief-adversarial-reviewer.md", report, review,
 				task+"log.md", work+"AGENTS.md", task+"AGENTS.md", task+"worktrees/AGENTS.md"),
-				outInstructions, read(review, task+"log.md")),
+				notLead, read(review, task+"log.md"), read(register...)),
 			allowed: slices.Concat(edit(
-				verdict, probe+"a/b.sh", probeCopy, tree+"main.go", tree+"CLAUDE.md", tree+"AGENTS.md"), read(
-				briefs+"brief-adversarial-reviewer.md", report, verdict, tree+"main.go",
-				repo+"internal/x.go")),
+				verdict, probe+"a/b.sh", probe+"copy/CLAUDE.md", tree+"main.go", tree+"CLAUDE.md", tree+"AGENTS.md",
+				repoFindings),
+				read(repoFindings, briefs+"brief-adversarial-reviewer.md", report, verdict, tree+"main.go",
+					repo+"internal/x.go")),
 			// The adversarial reviewer can read a data folder of a reviewer: no
 			// rule names it, and its brief says that it may not (plan 2.5).
 			gap: slices.Concat(edit(out+"verdict-1-"+otherReviewer+".md", out+"probes-"+otherReviewer+"/a.sh",
 				task+"sub/AGENTS.md", data(developer)),
 				read(out+"verdict-0-"+otherReviewer+".md", data(reviewer))),
-			count: 43,
+			count: 49,
 		},
 	}
 }
@@ -293,7 +297,7 @@ func pathCases(repo, work string) []pathCase {
 func TestDenyRulesMatchPaths(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, nil)
-	team := build(t, f, defaultTeam, withAdversarial)
+	team := build(t, f, defaultTeam, "")
 	cases := pathCases(f.root+"/", team.WorkRoot+"/")
 	compared := testutil.CountCases(t, 4)
 	for _, tt := range cases {
@@ -335,7 +339,7 @@ func TestDenyRulesMatchPaths(t *testing.T) {
 func TestNoDenyRuleNamesAWorktreeFile(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, nil)
-	team := build(t, f, defaultTeam, withAdversarial)
+	team := build(t, f, defaultTeam, "")
 	task := team.WorkRoot + "/t1/"
 	tree := task + "worktrees/agent-team/"
 	commandOutput := []string{
@@ -398,9 +402,8 @@ func TestProjectStewardAllowRules(t *testing.T) {
 }
 
 // TestProjectLayerDenyRules checks the deny rules that this repository adds
-// in its project layer (ADR 0035): the findings.md read deny of the
-// adversarial reviewer, which is a trial file of this project and so never in
-// the core, and the rules of the project persona process-steward. The
+// in its project layer (ADR 0035): the rules of the project persona
+// process-steward. The core has the rules for findings.md (ADR 0049). The
 // project patch of claude no longer sets the permission mode.
 func TestProjectLayerDenyRules(t *testing.T) {
 	t.Parallel()
@@ -420,11 +423,12 @@ func TestProjectLayerDenyRules(t *testing.T) {
 		"Edit(/{{team.work_dir}}/*/outputs/CLAUDE.md)", "Edit(/{{team.work_dir}}/*/outputs/CLAUDE.local.md)",
 		"Edit(/{{team.work_dir}}/*/outputs/AGENTS.md)", "Edit(/{{team.work_dir}}/*/briefs/**)",
 		"Edit(/{{team.work_dir}}/*/outputs/review-*.md)", "Edit(/{{team.work_dir}}/*/outputs/verdict-*.md)",
-		"Edit(/{{team.work_dir}}/*/log.md)", "Edit(/{{team.work_dir}}/*/outputs/probes-*/**)",
+		"Edit(/{{team.work_dir}}/*/log.md)", "Edit(/{{team.work_dir}}/*/findings.md)",
+		"Edit(/{{team.work_dir}}/*/outputs/probes-*/**)",
 	}
 	other := map[string][]string{
 		"personas/process-steward.yaml": wantSteward,
-		adversarialTrial:                {"Read(/{{team.work_dir}}/*/findings.md)"},
+		adversarialTrial:                nil,
 		"personas/claude.yaml":          {"Skill(simplify)", "Bash(go clean*)"},
 	}
 	for file, want := range other {
@@ -455,7 +459,8 @@ func TestProjectLayerDenyRules(t *testing.T) {
 	}
 	denied := []string{
 		repo + "/x.go", work + "/archive/t1/outputs/report-developer.md", task + "briefs/brief-process-steward.md",
-		task + "log.md", task + "outputs/review-reviewer.md", task + "outputs/verdict-1-adversarial-reviewer.md",
+		task + "log.md", task + "findings.md",
+		task + "outputs/review-reviewer.md", task + "outputs/verdict-1-adversarial-reviewer.md",
 		task + "outputs/probes-adversarial-reviewer/a.sh", task + "outputs/AGENTS.md",
 		work + "/CLAUDE.md", task + "CLAUDE.local.md", task + "worktrees/CLAUDE.md",
 		work + "/AGENTS.md", task + "AGENTS.md", task + "worktrees/AGENTS.md",
@@ -473,7 +478,7 @@ func TestProjectLayerDenyRules(t *testing.T) {
 			t.Errorf("no process-steward deny rule names %s", p)
 		}
 	}
-	if n != 24 {
-		t.Errorf("compared %d paths, want 24", n)
+	if n != 25 {
+		t.Errorf("compared %d paths, want 25", n)
 	}
 }

@@ -109,7 +109,7 @@ To put work aside, make a WIP commit.
 - A member that is not on the `developer` persona commits only when its
   brief says so. A member other than the lead must never push.
 - The lead lands a task only when the user asks, and only after the landing
-  check of the review round. In each repository of the task:
+  check. In each repository of the task:
   1. Run `git fetch`.
   2. Run `git push <remote> task/<task id>:<default branch>`.
      The remote accepts this push only as a fast-forward.
