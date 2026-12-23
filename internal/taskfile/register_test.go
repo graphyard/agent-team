@@ -197,14 +197,45 @@ type repeatedCase struct {
 	want                 []string
 }
 
-// repeatedCases are the cases of TestCheckRepeatedKind: each form of an ID, the
-// rounds, the states and the line for the test.
+// testLine starts the line for the test after the IDs of OPEN FINDINGS.
+const testLine = "\n- Generated test for "
+
+// testLineCases are the cases of TestCheckRepeatedKind for the line that names the
+// generated test.
+func testLineCases() []repeatedCase {
+	three := registerHead + openRows("R1-1", "R2-1", idThree)
+	third := []string{repeatedLine(idThree, "2", "5, 6")}
+	return []repeatedCase{
+		{"the line for the test", three, idThree + testLine + "R3-1: TestLimits", nil},
+		{
+			"the line for the test of an ID with a member name",
+			registerHead + openRows("reviewer:R1-1", "reviewer:R2-1", "reviewer:R3-1"),
+			"reviewer:R3-1" + testLine + "reviewer:R3-1: TestLimits", nil,
+		},
+		{"the line with the word none", three, idThree + testLine + "R3-1: none", third},
+		{"the line with no test", three, idThree + testLine + "R3-1:", third},
+		{"the test on the next line", three, idThree + testLine + "R3-1:\n  TestLimits", nil},
+		{"the test in a nested item", three, idThree + testLine + "R3-1:\n  - TestLimits", nil},
+		{"a line break in the label", three, idThree + "\n- Generated test\n  for R3-1: TestLimits", nil},
+		{"the line with no test before another item", three, idThree + testLine + "R3-1:\n- R2-1", third},
+		{"the line with no test before a paragraph", three, idThree + testLine + "R3-1:\n\nFix each one.", third},
+		{"the word none on the next line", three, idThree + testLine + "R3-1:\n  none\n  because", third},
+		{"the word none with a reason", three, idThree + testLine + "R3-1: none, no test fits", third},
+		{
+			"two lines with no list mark", three,
+			idThree + "\nGenerated test for R1-9:\nGenerated test for R3-1: TestLimits", nil,
+		},
+		{"the line for another finding", three, idThree + testLine + "R1-9: covers R3-1", third},
+	}
+}
+
+// repeatedCases are the other cases of TestCheckRepeatedKind: each form of an ID,
+// the rounds and the states.
 func repeatedCases() []repeatedCase {
 	three := registerHead + openRows("R1-1", "R2-1", idThree)
 	third := []string{repeatedLine(idThree, "2", "5, 6")}
 	mixed := registerHead + row("R1-1", "Limit  not tested", "deferred: later", "x") +
 		strings.Replace(row("R2-1", kindLimit, "waived", "x"), "P1", "P2", 1) + openRows(idThree)
-	const testLine = "\n- Generated test for "
 	return []repeatedCase{
 		{"the third round", three, idThree, third},
 		{"the second round", three, "R2-1", nil},
@@ -266,15 +297,6 @@ func repeatedCases() []repeatedCase {
 			"rows with no ID, then a verdict", registerHead + openRows("-", "-", "V2-1"), "V2-1",
 			[]string{repeatedLine("V2-1", "2", "5, 6")},
 		},
-		{"the line for the test", three, idThree + testLine + "R3-1: TestLimits", nil},
-		{
-			"the line for the test of an ID with a member name",
-			registerHead + openRows("reviewer:R1-1", "reviewer:R2-1", "reviewer:R3-1"),
-			"reviewer:R3-1" + testLine + "reviewer:R3-1: TestLimits", nil,
-		},
-		{"the line with the word none", three, idThree + testLine + "R3-1: none", third},
-		{"the line with no test", three, idThree + testLine + "R3-1:", third},
-		{"the line for another finding", three, idThree + testLine + "R1-9: covers R3-1", third},
 		{"no finding", three, noneValue, nil},
 		{"an older register", olderHead + "| R1-1 | r | P1 | t | open | x |\n", "R1-1", nil},
 	}
@@ -284,8 +306,8 @@ func repeatedCases() []repeatedCase {
 // more rows from earlier rounds names the generated test.
 func TestCheckRepeatedKind(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 28)
-	for _, c := range repeatedCases() {
+	compared := testutil.CountCases(t, 36)
+	for _, c := range slices.Concat(repeatedCases(), testLineCases()) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()

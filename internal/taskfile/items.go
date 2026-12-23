@@ -21,8 +21,10 @@ var (
 	outputItem = regexp.MustCompile(`(?s)^D(?P<n>[1-9]\d*): (?P<state>met|not met):[ \t]*(?P<text>.*)$`)
 	servesID   = regexp.MustCompile(`^T[1-9]\d*$`)
 	listItem   = regexp.MustCompile(`^(?:[-*]|\d+\.)[ \t]+(?P<text>.*)$`)
-	searchForm = regexp.MustCompile("(?i)^search:|`(?:git grep|grep|rg)[ \\t]")
-	mustFind   = regexp.MustCompile(`(?i)must find:[ \t]*(?P<place>[^;\n]*)`)
+	searchForm = regexp.MustCompile("(?i)^search:|`(?:git\\s+grep|grep|rg)\\s")
+	mustFind   = regexp.MustCompile(`(?i)must\s+find:\s*(?P<place>[^;]*)`)
+	// saysNone matches a value that starts with the word none.
+	saysNone = regexp.MustCompile(`(?i)^(?:[-*][ \t]+)?none\b`)
 )
 
 // The names of the groups of the item forms.
@@ -229,30 +231,79 @@ func dependentsProblem(value string) string {
 	return ""
 }
 
-// searchProblem returns what is wrong with the searches of a DEPENDENTS value, or
-// "". A search is a list item, or the text of a value with no list, that starts
-// with "Search:" or has git grep, grep or rg as a command in backticks. Each one
-// names a place that it must find: a search with a wrong pattern has no hit and
-// looks like a good one.
-func searchProblem(value string) string {
-	items := []string{""} // the text before the first item, then the items
+// namesNothing reports whether s is only a word for none, or starts with none, for
+// example "none, the rule is new".
+func namesNothing(s string) bool { return isNoneWord(s) || saysNone.MatchString(s) }
+
+// textItem is a list item of a value, or a paragraph outside the list.
+type textItem struct {
+	number int    // from 1, or 0 for a paragraph
+	nested bool   // the mark of the item is indented
+	text   string // its lines with no indent, so that a form can match over a line end
+}
+
+// textItems splits value into its list items and its paragraphs. Each list mark
+// starts an item, also an indented one. A line with no mark goes on with the item
+// before it, unless it has no indent and comes after a blank line.
+func textItems(value string) []textItem {
+	var items []textItem
+	count, blank := 0, false // blank: the line before is blank
 	for line := range strings.SplitSeq(value, lineEnd) {
-		if m := named(listItem, line); m != nil {
-			items = append(items, m[groupText])
+		text := strings.TrimSpace(line)
+		if text == "" {
+			blank = true
 			continue
 		}
-		items[len(items)-1] += line + lineEnd
+		nested := line[0] == ' ' || line[0] == '\t'
+		m := named(listItem, text)
+		switch {
+		case m != nil:
+			count++
+			items = append(items, textItem{number: count, nested: nested, text: m[groupText]})
+		case len(items) == 0 || blank && !nested:
+			items = append(items, textItem{text: text})
+		default:
+			items[len(items)-1].text += lineEnd + text
+		}
+		blank = false
 	}
+	return items
+}
+
+// labeled returns the items and paragraphs of value that match label. The nested
+// items after one that do not match label are parts of it.
+func labeled(value string, label *regexp.Regexp) []textItem {
+	var out []textItem
+	open := false // the last one can go on
+	for _, item := range textItems(value) {
+		switch {
+		case label.MatchString(item.text):
+			out = append(out, item)
+			open = true
+		case open && item.nested && len(out) > 0:
+			out[len(out)-1].text += lineEnd + item.text
+		default:
+			open = false
+		}
+	}
+	return out
+}
+
+// searchProblem returns what is wrong with the searches of a DEPENDENTS value, or
+// "". A search is an item or a paragraph that starts with "Search:" or has git grep,
+// grep or rg as a command in backticks. Each one names a place that it must find: a
+// search with a wrong pattern has no hit and looks like a good one.
+func searchProblem(value string) string {
 	found := false
 	var bad []string // the numbers of the items
-	for i, item := range items {
-		place := named(mustFind, item)["place"]
-		if !searchForm.MatchString(item) || place != "" && !isNoneWord(place) {
+	for _, search := range labeled(value, searchForm) {
+		place := named(mustFind, search.text)["place"]
+		if place != "" && !namesNothing(place) {
 			continue
 		}
 		found = true
-		if i > 0 {
-			bad = append(bad, strconv.Itoa(i))
+		if search.number > 0 {
+			bad = append(bad, strconv.Itoa(search.number))
 		}
 	}
 	if !found {

@@ -38,9 +38,31 @@ func TestCheckDependentsSearch(t *testing.T) {
 			problem(" in item 2, 4"),
 		},
 		{"the place none", "- Search: `sh find.sh x`; hits: 0; must find: none", problem(" in item 1")},
+		{
+			"a place on the third line",
+			"- Search: `git grep -n x`;\n  hits: 2; must find:\n  `docs/a.md:3`", nil,
+		},
+		{"a line break in the label", "- Search: `sh find.sh x`; hits: 2; must\n  find: `docs/a.md:3`", nil},
+		{
+			"a nested list, the second search with no place",
+			"- The rule:\n  " + good + "\n  - Search: `sh find.sh y`; hits: 0", problem(" in item 3"),
+		},
+		{
+			"the parts of a search in a nested list",
+			"- Search: `sh find.sh x`\n  - hits: 2\n  - must find: docs/a.md", nil,
+		},
+		{
+			"the place none, and a reason on the next line",
+			"- Search: `sh find.sh x`; hits: 0; must find: none\n  because the rule is new", problem(" in item 1"),
+		},
+		{
+			"the place none with a reason", "- Search: `sh find.sh x`; hits: 0; must find: none, the rule is new",
+			problem(" in item 1"),
+		},
+		{"the place none on the next line", "- Search: `sh find.sh x`; must find:\n  none", problem(" in item 1")},
 		{"an empty place", "- Search: `sh find.sh x`; must find: ; hits: 0", problem(" in item 1")},
 	}
-	compared := testutil.CountCases(t, 16)
+	compared := testutil.CountCases(t, 23)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
