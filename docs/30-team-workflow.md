@@ -544,8 +544,9 @@ rules for the content.
   line `Generated test for <ID>: <the test or the check>` for one of the named
   findings of that kind. The test can be on the next line of the same item or in an item nested in it, and a text
   that starts with `none` names no test. Kinds are compared without case and extra blanks. The round
-  of a row is its first ID without the part after the last `-`. An ID `N<n>` names no
-  round, so all rows with such a first ID are one round.
+  of a row is its first ID without the member name and without the part after the last
+  `-`: `reviewer:R1-1` and `reviewer-2:R1-2` are both in the round `R1`. An ID `N<n>`
+  names no round, so all rows with such a first ID are one round.
 - **`status.md`** (`stale-status`, `missing-field`). When `OPEN FINDINGS` starts with
   `none`, it names each finding of `findings.md` that is `open` or `fix claimed` by its
   ID, for example `none of rank P0 or P1. P2: R1-2`. One ID of a row with two IDs is
@@ -563,7 +564,7 @@ rules for the content.
 An ID in a text is the whole ID, with the member name when the register has one: the
 commands do not read a range (`R1-1 to R1-4`) or an ID without its member name. These
 are more things that the checks miss: `N` rows of two different reports count as one
-round. `--landing` passes a P0 or P1 finding that is `deferred` or `waived`, and does not
+round. The first review of a second reviewer that comes after a fix counts as round 1. `--landing` passes a P0 or P1 finding that is `deferred` or `waived`, and does not
 read if the user decided that. It also does not read what the named review or verdict
 says about the finding. [ADR 0050](90-decisions/0050-lead-files-and-task-design.md) has
 the full list.
