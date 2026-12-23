@@ -155,7 +155,7 @@ func buildsOnCases(t *testing.T) []layoutCase {
 // brief of an output.
 func TestCheckMisplaced(t *testing.T) {
 	t.Parallel()
-	runLayoutCases(t, append(misplacedCases(t), strayCases(t)...), 13)
+	runLayoutCases(t, append(misplacedCases(t), strayCases(t)...), 14)
 }
 
 // The lines of the report of the developer at the top, and with no brief.
@@ -271,6 +271,10 @@ func strayCases(t *testing.T) []layoutCase {
 			name: "a folder outputs in another case", checked: 3,
 			in:   good.without(fileReportDev).with("OUTPUTS/"+fileReportDev, report),
 			want: []string{"OUTPUTS: file-name: is not the folder outputs/: rename it"},
+		},
+		{
+			name: "a file with the name of a folder in another case", checked: 2,
+			in: good.without(fileReportDev).with("OUTPUTS", "x"),
 		},
 	}
 }
