@@ -7,7 +7,8 @@
 > variable `{{team.task_templates_dir}}` (section 8), the `task-templates` of
 > the session folder and the `task_templates` of the manifest (sections 9 and
 > 9.4) and the command `agent-team task check` (section 10.1)
-> ([ADR 0037](90-decisions/0037-task-file-templates.md)).
+> ([ADR 0037](90-decisions/0037-task-file-templates.md),
+> [ADR 0050](90-decisions/0050-lead-files-and-task-design.md)).
 > Of the protocols between members (section 7.9,
 > [ADR 0039](90-decisions/0039-protocols-between-members.md)), built: the
 > protocol file, the include of a role, the merge of the files of a protocol,
@@ -2283,7 +2284,7 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 | `agent-team validate [--team T]` | Merges and checks the schema without writing a session |
 | `agent-team build [--team T] [--session-file F] [--id ID]` | `fetch`, then writes the session folder and prints its path |
 | `agent-team explain [--team T] --member M` | Prints the merged persona, then its effective configuration (section 9.4), then the files that contributed to it |
-| `agent-team task check <task folder> [<file>...]` | Checks the task files of a task folder against the templates in effect (section 10.1). Writes nothing |
+| `agent-team task check [--landing] <task folder> [<file>...]` | Checks the task files of a task folder against the templates in effect, or, with `--landing`, if its findings let the task land (section 10.1). Writes nothing |
 | `agent-team version` | Prints the agent-team version |
 
 `lock`, `update` and `build` also write `.agent-team/.gitignore`
@@ -2331,8 +2332,9 @@ built.
   ([team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates)).
   A repeated name is checked once. Without a `<file>`, the command checks each
   regular file at the top, in `briefs/` and in `outputs/` whose name is
-  `task-brief.md` or starts with `brief`, `report`, `review` or `verdict` and
-  ends in `.md`. It reads no other folder. When a brief with the field `TEMPLATE`
+  `task-brief.md`, `findings.md`, `status.md` or `log.md`, or starts with `brief`,
+  `report`, `review` or `verdict` and ends in `.md`. It reads no other folder.
+  When a brief with the field `TEMPLATE`
   is checked, the command also checks `task-brief.md`, and `<n>` counts it (the
   rule is in section 5.1 of the team workflow). A missing folder argument, an
   unknown flag or a `<file>` with a `/` is a usage error.
@@ -2350,9 +2352,10 @@ built.
      name, section 7.4, that does not end in `-fix-` and digits, and `<n>` is a
      number from 1 with no leading zero). A named `<file>` that is not found, is
      not a regular file (for example a symbolic link), or is of a kind that the
-     command does not check (for example `log.md`), is a problem too. So is a
+     command does not check (for example `notes.md`), is a problem too. So is a
      file that the command cannot read: a checked file, the brief of an output
-     file, or an earlier brief of a verdict brief. A symbolic
+     file, an earlier brief of a verdict brief, or `findings.md` for the check of
+     a brief or of `status.md`. A symbolic
      link that the command finds without a `<file>` is not read: it is not in
      `<n>` and has no note. Of the names that start with `task-brief`, a run
      without a `<file>` reads only `task-brief.md`, so `file-name` reports
@@ -2378,6 +2381,12 @@ built.
      | `misplaced` | a task file that is not in its place; a probe or data folder at the top | The edge cases |
      | `verdict-fit` | a review or a verdict | The table of `VERDICT` and counts |
      | `open-fit` | a report | The edge cases |
+     | `no-control` | a brief from `change-brief` | The fields of a brief for one kind of member (`DEPENDENTS`) |
+     | `repeated-kind` | a round file from `change-brief` | The three files of the lead |
+     | `register-form` | `findings.md` | The three files of the lead |
+     | `stale-status` | `status.md` | The three files of the lead |
+     | `log-order` | `log.md` | The three files of the lead |
+     | `not-verified` | `findings.md`, only with `--landing` | The three files of the lead |
 
      `no-task-brief` comes only from a checked brief that has the field
      `TEMPLATE`: a run that names only a report, a review or a verdict does not
@@ -2387,6 +2396,11 @@ built.
      round of an output file is checked are in section 5.1 (the
      [edge cases](30-team-workflow.md#51-the-task-file-templates), T-24, T-25, T-26
      and T-34).
+- **The landing.** `--landing` comes before `<task folder>` and takes no `<file>`. The
+  command then checks only `findings.md` and `status.md`
+  ([team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates), "The
+  three files of the lead"). The lead runs it in the landing check of the core protocol
+  `review-round`.
 - **Output.** For each problem, the command writes one line
   `<file>: <kind>: <message>` to the error output. For a file that the command
   skips (T-24, T-26) it writes one note line `<file>: note: <message>`, also to
@@ -2404,7 +2418,9 @@ built.
   `internal/taskfile`. `resolve` uses its parser to compare a replacing template
   with the core template. The entry point takes the folder, the names, and the
   text of the templates in effect by name, and returns the problems, the notes of
-  the skipped files and an error. The parser reads the headings, so that it can end
+  the skipped files and an error. A second entry point, `CheckLanding`, takes the
+  folder and the templates, for `--landing`. The parser reads the headings, so that
+  it can end
   a value and find the round sections of an output file.
   The error is not nil only for a failure that is not a problem: an unreadable
   folder, no template (`ErrNoTemplates`), and no file checked (`ErrNoFiles`). The

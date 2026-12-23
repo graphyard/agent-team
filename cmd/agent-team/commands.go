@@ -42,6 +42,7 @@ const (
 	flagSessionFile = "session-file"
 	flagID          = "id"
 	flagMember      = "member"
+	flagLanding     = "landing"
 )
 
 // Errors that the commands return.
@@ -51,7 +52,8 @@ var (
 	errNoMember      = errors.New("no such member")
 	errFolderNeeded  = errors.New("a task folder is required")
 	errFileHasSlash  = errors.New("a <file> is the name of a task file, with no /: the command finds its folder")
-	errFlagAfter     = errors.New("a flag after the task folder is not known")
+	errFlagAfter     = errors.New("a flag goes before the task folder")
+	errLandingFile   = errors.New("--landing takes no <file>")
 )
 
 // usageError is an error in the command line. run prints the usage line of
@@ -69,6 +71,7 @@ type call struct {
 
 	team, sessionFile, id, member string
 	rest                          []string
+	landing                       bool
 }
 
 // spec describes one command.
@@ -94,7 +97,10 @@ func specs() map[string]spec {
 			synopsis: "explain [--team T] --member M",
 			flags:    []string{flagTeam, flagMember}, run: cmdExplain,
 		},
-		nameTaskCheck: {synopsis: nameTaskCheck + " <task folder> [<file>...]", positional: true, run: cmdTaskCheck},
+		nameTaskCheck: {
+			synopsis: nameTaskCheck + " [--landing] <task folder> [<file>...]",
+			flags:    []string{flagLanding}, positional: true, run: cmdTaskCheck,
+		},
 	}
 }
 
@@ -107,6 +113,10 @@ func (s spec) parse(args []string) (*call, error) {
 		flagTeam: &c.team, flagSessionFile: &c.sessionFile, flagID: &c.id, flagMember: &c.member,
 	}
 	for _, n := range s.flags {
+		if n == flagLanding {
+			fs.BoolVar(&c.landing, n, false, "")
+			continue
+		}
 		fs.StringVar(targets[n], n, "", "")
 	}
 	err := fs.Parse(args)
@@ -285,12 +295,16 @@ func cmdValidate(c *call) error {
 }
 
 // cmdTaskCheck checks the task files of a task folder against the templates in
-// effect for the project (section 10.1 of the design). It writes nothing.
+// effect for the project, or with --landing its findings before a landing (section
+// 10.1 of the design). It writes nothing.
 func cmdTaskCheck(c *call) error {
 	if len(c.rest) == 0 {
 		return &usageError{errFolderNeeded}
 	}
 	folder, names := c.rest[0], c.rest[1:]
+	if c.landing && len(names) > 0 {
+		return &usageError{errLandingFile}
+	}
 	for _, name := range names {
 		// The flag package stops at the folder, so it does not see a later flag.
 		if strings.HasPrefix(name, "-") {
@@ -315,7 +329,12 @@ func cmdTaskCheck(c *call) error {
 	for _, t := range found {
 		templates[t.Name] = t.Data
 	}
-	res, err := taskfile.Check(folder, names, templates)
+	var res *taskfile.Result
+	if c.landing {
+		res, err = taskfile.CheckLanding(folder, templates)
+	} else {
+		res, err = taskfile.Check(folder, names, templates)
+	}
 	if errors.Is(err, taskfile.ErrNoFiles) {
 		return fmt.Errorf("%w in %s", err, folder)
 	}

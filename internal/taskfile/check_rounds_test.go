@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/graphyard/agent-team/internal/taskfile"
 	"github.com/graphyard/agent-team/internal/testutil"
 )
 
@@ -67,7 +66,7 @@ type roundCase struct {
 	name string
 	in   files
 	want []string
-	msg  string // the missing numbers that the message of round-gap lists
+	msg  string // text that the message of a problem must hold
 }
 
 // reviewRound is round file n of the reviewer, which builds on its first brief.
@@ -78,10 +77,10 @@ func reviewRound(t *testing.T, n int) fields {
 }
 
 // verdictRound is the first round file of the adversarial reviewer, for verdict
-// number, which builds on the file builds.
+// number, which builds on the file builds. Its ROUND has the number of the verdict.
 func verdictRound(t *testing.T, builds, number string) fields {
 	t.Helper()
-	return brief(t, tVerdictBrief, memberAdversary).with(t, "ROUND", "Verdict 1").
+	return brief(t, tVerdictBrief, memberAdversary).with(t, "ROUND", "Verdict "+number).
 		with(t, "BUILDS ON", builds).with(t, "VERDICT NUMBER", number)
 }
 
@@ -100,9 +99,12 @@ func roundCases(t *testing.T) []roundCase {
 	inRound := func(f fields) files { return g.with(fileRoundOneDev, f.text("B")) }
 	badRound, badFirst := one(fileRoundOneDev, kBadValue), one(fileBriefDev, kBadValue)
 	const verdict3 = "verdict-3-adversarial-reviewer.md"
+	v3, badVerdict := verdictRound(t, fileBriefAdv, "3"), one(fileBriefAdvFix, kBadValue)
+	verdictFix := func(f fields) files { return g.with(fileBriefAdvFix, f.text("Brief")) }
 	return []roundCase{
 		{"a correct round file", inRound(r1), nil, ""},
 		{"ROUND names another number", inRound(r1.with(t, "ROUND", "Fix round 2")), badRound, ""},
+		{"no ROUND in a round file", inRound(r1.without(t, "ROUND")), one(fileRoundOneDev, kMissing), ""},
 		{"ROUND says first brief", inRound(r1.with(t, "ROUND", "first brief")), badRound, ""},
 		{"BUILDS ON a file that does not exist", inRound(r1.with(t, "BUILDS ON", "brief-ghost.md")), badRound, ""},
 		{"BUILDS ON none in a round file", inRound(r1.with(t, "BUILDS ON", noneValue)), badRound, ""},
@@ -116,17 +118,38 @@ func roundCases(t *testing.T) []roundCase {
 			r1.with(t, "BUILDS ON", "sub/brief-x.md").text("B")), badRound, ""},
 		{"a first brief that builds on a file", g.dev(b.with(t, "BUILDS ON", fileReportDev)), badFirst, ""},
 		{"a first brief with a round ROUND", g.dev(b.with(t, "ROUND", "Fix round 1")), badFirst, ""},
-		{"rounds 1 and 3", inRound(r1).with(fix3, round(t, 3, fileRoundOneDev).text("B")), one(fix3, "round-gap"), "2"},
-		{"round 3 only", g.with(fix3, round(t, 3, fileBriefDev).text("B")), one(fix3, "round-gap"), "1, 2"},
+		{
+			"rounds 1 and 3", inRound(r1).with(fix3, round(t, 3, fileRoundOneDev).text("B")),
+			one(fix3, "round-gap"), "missing: 2;",
+		},
+		{"round 3 only", g.with(fix3, round(t, 3, fileBriefDev).text("B")), one(fix3, "round-gap"), "missing: 1, 2;"},
 		{
 			"a message lists at most 10 missing numbers", g.with(fix13, round(t, 13, fileBriefDev).text("B")),
-			one(fix13, "round-gap"), "1, 2, 3, 4, 5, 6, 7, 8, 9, 10;",
+			one(fix13, "round-gap"), "missing: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10;",
 		},
 		{"rounds 1 to 3", inRound(r1).with(fix2, text2).with(fix3, round(t, 3, fix2).text("B")), nil, ""},
 		{"rounds 1 and 2, no first brief", noFirst.with(fix2, text2), one(fileRoundOneDev, "no-first-brief"), ""},
-		{"rounds 2 and 3, no first brief", noFirst2, []string{fix2 + ": no-first-brief", fix2 + ": round-gap"}, "1"},
+		{
+			"rounds 2 and 3, no first brief", noFirst2,
+			[]string{fix2 + ": no-first-brief", fix2 + ": round-gap"},
+			"missing: 1;",
+		},
 		{"a second verdict number", g.with(verdict3, output(t, tVerdict).text("V")).
 			with(fileBriefAdvFix, verdictRound(t, fileBriefAdv, "3").text("Brief")), nil, ""},
+		{
+			"a verdict round with the number of its file", verdictFix(v3.with(t, "ROUND", "Verdict 1")), badVerdict,
+			`ROUND is "Verdict 1", but VERDICT NUMBER is 3: write Verdict 3`,
+		},
+		{
+			"a verdict round with the words of a fix round", verdictFix(v3.with(t, "ROUND", "Fix round 3")), badVerdict,
+			`ROUND is "Fix round 3", but VERDICT NUMBER is 3: write Verdict 3`,
+		},
+		{
+			"a VERDICT NUMBER that is no number", verdictFix(v3.with(t, "VERDICT NUMBER", "three")), badVerdict,
+			`VERDICT NUMBER is "three"`,
+		},
+		{"a first verdict brief with a later number", g.without(fileVerdictAdv).with(fileBriefAdv,
+			brief(t, tVerdictBrief, memberAdversary).with(t, "VERDICT NUMBER", "2").text("Brief")), nil, ""},
 	}
 }
 
@@ -135,24 +158,15 @@ func roundCases(t *testing.T) []roundCase {
 func TestCheckRounds(t *testing.T) {
 	t.Parallel()
 	cases := roundCases(t)
-	compared := testutil.CountCases(t, 19)
+	compared := testutil.CountCases(t, 24)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
 			r := run(t, c.in)
 			wantKinds(t, r, c.want...)
-			if c.msg == "" {
-				return
-			}
-			var msg string
-			for _, p := range r.Problems {
-				if p.Kind == taskfile.RoundGap {
-					msg = p.Message
-				}
-			}
-			if !strings.Contains(msg, "missing: "+c.msg) {
-				t.Errorf("round-gap message %q lacks the missing numbers %q", msg, c.msg)
+			if !strings.Contains(messages(r), c.msg) {
+				t.Errorf("problems %q lack %q", messages(r), c.msg)
 			}
 		})
 	}
@@ -202,8 +216,9 @@ func TestCheckSkipsOlderFiles(t *testing.T) {
 		},
 		{"the files of an older task folder", files{
 			fileBriefDev: oldBrief, fileBriefRev: oldBrief, fileBriefAdv: oldBrief, fileReportDev: oldBrief,
-			fileReviewRev: oldBrief, fileVerdictAdv: oldBrief, fileLog: "# Log\n", "status.md": "# Status\n",
-		}, nil, 6, 6},
+			fileReviewRev: oldBrief, fileVerdictAdv: oldBrief, fileLog: "# Log\n",
+			"status.md": "# Status\n\nOPEN FINDINGS: none\n",
+		}, nil, 6, 8},
 	}
 	compared := testutil.CountCases(t, 7)
 	for _, c := range cases {

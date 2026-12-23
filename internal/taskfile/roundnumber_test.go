@@ -11,17 +11,21 @@ import (
 )
 
 // TestRoundNumberIsNamed checks that the placeholder of ROUND in each brief
-// template, and the message of a wrong ROUND, say that the number is that of the
-// round file.
+// template, and the message of a wrong ROUND, say which number it has: that of the
+// round file, and in a verdict brief the VERDICT NUMBER.
 func TestRoundNumberIsNamed(t *testing.T) {
 	t.Parallel()
-	kinds := map[string]string{tChangeBrief: "Fix round", tReviewBrief: "Review round", tVerdictBrief: "Verdict"}
+	const ofFile = " <k> for the round file brief-<member>-fix-<k>.md>"
+	kinds := map[string]string{
+		tChangeBrief: "Fix round" + ofFile, tReviewBrief: "Review round" + ofFile,
+		tVerdictBrief: "Verdict <n> for a round file, where <n> is the VERDICT NUMBER>",
+	}
 	compared := testutil.CountCases(t, 3)
 	for tmpl, kind := range kinds {
 		t.Run(tmpl, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			want := "<first brief, or " + kind + " <k> for the round file brief-<member>-fix-<k>.md>"
+			want := "<first brief, or " + kind
 			if got := value(t, tmpl, "ROUND"); got != want {
 				t.Errorf("ROUND = %q, want %q", got, want)
 			}
@@ -29,7 +33,7 @@ func TestRoundNumberIsNamed(t *testing.T) {
 	}
 	wrong := round(t, 1, fileBriefDev).with(t, "ROUND", "Fix round 2").text("Brief")
 	r := run(t, goodFolder(t).with(fileRoundOneDev, wrong))
-	want := "use Fix round 1, Review round 1 or Verdict 1"
+	want := "use Fix round 1 or Review round 1"
 	if got := messages(r); !strings.Contains(got, want) {
 		t.Errorf("message %q lacks %q", got, want)
 	}

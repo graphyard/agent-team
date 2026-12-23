@@ -50,7 +50,7 @@ func verdictFolders(t *testing.T) []verdictFolder {
 		},
 		{
 			"a verdict file with two briefs of its number", two.with(fileBriefAdvFix,
-				second.with(t, "VERDICT NUMBER", "1").text("Brief")),
+				verdictRound(t, fileBriefAdv, "1").with(t, fDoneWhen, otherBrief).text("Brief")),
 			[]string{fileBriefAdvFix + ": bad-value", fileVerdictAdv + ": done-when"},
 			0, "of " + fileBriefAdvFix,
 		},

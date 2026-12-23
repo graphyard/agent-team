@@ -46,6 +46,9 @@ func nameCases() []nameCase {
 			true,
 		},
 		{"verdict-23-x.md", classValid, taskFile{kind: kindVerdict, member: "x", round: 23}, true},
+		{"findings.md", classValid, taskFile{kind: kindFindings}, true},
+		{"status.md", classValid, taskFile{kind: kindStatus}, true},
+		{"log.md", classValid, taskFile{kind: kindLog}, true},
 
 		{"report.md", classBad, taskFile{}, true},
 		{"brief.md", classBad, taskFile{}, true},
@@ -62,9 +65,7 @@ func nameCases() []nameCase {
 		{"briefing.md", classBad, taskFile{}, true},
 
 		{"notes.md", classOther, taskFile{}, false},
-		{"findings.md", classOther, taskFile{}, false},
-		{"log.md", classOther, taskFile{}, false},
-		{"status.md", classOther, taskFile{}, false},
+		{"Findings.md", classOther, taskFile{}, false},
 		{"Task-Brief.md", classOther, taskFile{}, false},
 		{"Report-x.md", classOther, taskFile{}, false},
 		{"brief-x.txt", classBad, taskFile{}, false},
@@ -90,7 +91,7 @@ func TestParseTaskFileName(t *testing.T) {
 			}
 		})
 	}
-	want := map[string]int{classValid: 8, classBad: 14, classOther: 6}
+	want := map[string]int{classValid: 11, classBad: 14, classOther: 4}
 	for class, n := range want {
 		if count[class] != n {
 			t.Errorf("%d %s names, want %d", count[class], class, n)

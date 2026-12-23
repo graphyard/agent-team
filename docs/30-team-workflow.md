@@ -10,7 +10,9 @@
 > skills of `lead` and `developer` (sections 5.2, 6 and 7,
 > [ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md)), and the
 > merge gate with the findings register (sections 3 and 7,
-> [ADR 0049](90-decisions/0049-merge-gate-in-core.md)).
+> [ADR 0049](90-decisions/0049-merge-gate-in-core.md)), and the checks of
+> `findings.md`, `status.md` and `log.md` (section 5.1,
+> [ADR 0050](90-decisions/0050-lead-files-and-task-design.md)).
 
 This page describes how the members of a core team work together on a task:
 the lead delegates, the members share a work folder, and each task has its
@@ -296,8 +298,9 @@ persona (R12). The file that a template produces keeps the name of its member
 | `report` | `report-<member>.md` | a member that writes no review and no verdict | lead, `task check` |
 | `review` | `review-<member>.md` | a reviewer | lead, `task check` |
 | `verdict` | `verdict-<n>-<member>.md` | an adversarial reviewer | lead, `task check` |
-| `status` | `status.md` | lead | lead (to resume), the user |
-| `log` | `log.md` | lead | lead |
+| `status` | `status.md` | lead | lead (to resume), the user, `task check` |
+| `log` | `log.md` | lead | lead, `task check` |
+| `findings` | `findings.md` | lead | lead, `task check` |
 
 A brief template ends in `-brief`, so that no template name has the form
 `brief-<member>.md` of a task file. The `TEMPLATE` of a brief for a member names
@@ -361,7 +364,7 @@ fields:
 | `TASK ID` | the task ID |
 | `MEMBER` | the member that gets the brief |
 | `LEAD` | the session name of the lead, where the member sends its hand-off |
-| `ROUND` | `first brief`, or the kind of the round and the number of the file name: `Fix round 2`, `Review round 2` or `Verdict 2` in `brief-<member>-fix-2.md` (ADR 0036) |
+| `ROUND` | `first brief`, or the kind of the round and its number: `Fix round 2` or `Review round 2` in `brief-<member>-fix-2.md`, and `Verdict 3` in the round file whose `VERDICT NUMBER` is 3 (ADR 0036, ADR 0050) |
 | `BUILDS ON` | the file that this round builds on, or `none` for a first brief |
 | `TASK GOAL` | the `GOAL` of `task-brief.md`, copied word for word (R6) |
 | `MEMBER GOAL` | the goal of this brief |
@@ -388,11 +391,18 @@ After the header, each brief template has the fields of its kind:
   `none: no name is added`. The reason is not empty and is not one of the words
   itself. Another field needs only text that is not empty and is not the
   placeholder. For each thing
-  that the change adds, moves, renames or removes, it lists what depends on it
-  (the other side of each interface, each list or enum that names it, the
-  callers, the docs, the config and the data) and where each change goes. It
-  gives, as evidence, a search of the repository for the name of the thing, with
-  the exact command and its hits. For a change of generated output (for example
+  that the change adds, changes, moves, renames or removes, it lists what depends on it
+  (the other side of each interface, each list or enum that names it, each copy of a
+  changed rule, each other use of a name, the callers, the docs, the config and the
+  data), with "change", or "keep" and its reason, for each hit. It gives, as evidence, one
+  search for one list, each as an item
+  `- Search: <command>; hits: <count>; must find: <place>`. `task check` refuses an item
+  that starts with `Search:`, or that has a command `git grep`, `grep` or `rg` in
+  backticks, when the item has no `must find:` with a place (`no-control`). A search
+  that finds nothing needs such a place too, because it can be a wrong search. A list
+  in another file is text, and passes. When a dependent itself calls such a command,
+  name its place and leave out the command: else the item reads as a search. For a
+  change of generated output (for example
   files that a test compares with golden files), it names the output before and
   after the change. A project adds its own guidance for the field to the prompt
   of its lead with a persona patch. The field exists because of findings R1-1
@@ -509,8 +519,51 @@ file of 0 bytes, or text with no field line) gets `missing-field` for each field
 of its template. A round section with no field line before a later round section
 with field lines is not a problem, because the file has a round section.
 
-`agent-team task check` does not read the finding IDs or `findings.md`. The core
-protocols `review-round` and `merge-verdict` have the rules for both. ADR 0012 asks each review round to name its tip and scope,
+**The three files of the lead.** `agent-team task check` also reads `findings.md`,
+`status.md` and `log.md`. Each message gives a line number or a finding ID and never
+the text of a finding, so that a member that may not read the register learns
+nothing from it. The core protocols `review-round` and `merge-verdict` have the
+rules for the content.
+
+- **The form of `findings.md`** (`register-form`). The file has a table with the
+  columns of the template `findings`, in any order. Each row has as many cells as the
+  header, with `\|` for a `|` in a cell. The column ID has an ID (a word with a
+  digit), the column Kind is not empty, no ID is in two rows, the rank is `P0`, `P1`
+  or `P2`, and the state starts with `open`, `fix claimed`, `verified`, `deferred` or
+  `waived`, with any text after it. A table with no row passes. A blank line does not
+  end the table, so the command also reads a row below it. A register with no column Kind is from before the template: it
+  gets a note, and its form and its kinds are not checked.
+- **A repeated kind** (`repeated-kind`). A round file from `change-brief` names
+  findings in `OPEN FINDINGS`. For each kind of these findings, the command counts the
+  rows of that kind that are before the last named one and from another round. All
+  states and all ranks count. With 2 or more such rows, `OPEN FINDINGS` must have a
+  line `Generated test for <ID>: <the test or the check>` for one of the named
+  findings of that kind. Kinds are compared without case and extra blanks. The round
+  of a row is its first ID without the part after the last `-`. An ID `N<n>` names no
+  round, so all rows with such a first ID are one round.
+- **`status.md`** (`stale-status`, `missing-field`). When `OPEN FINDINGS` starts with
+  `none`, it names each finding of `findings.md` that is `open` or `fix claimed` by its
+  ID, for example `none of rank P0 or P1. P2: R1-2`. One ID of a row with two IDs is
+  enough. The mistake that it finds: a register or a status that was not updated.
+- **`log.md`** (`log-order`). The dates of the level-2 headings that start with a date
+  do not go back. The mistake that it finds: an entry that is not at the end.
+- **The landing** (`not-verified`). `agent-team task check --landing <task folder>`
+  checks only `findings.md` and `status.md`. In the middle of a task, `open` and
+  `fix claimed` are right states, so only this form refuses them. It also refuses a
+  `verified` row whose evidence names no review or verdict file that is in the task
+  folder. When `findings.md` does not exist, each review and each verdict must have no
+  finding. When the folder has no register, no review and no verdict, the command fails
+  with `no task file to check`.
+
+An ID in a text is the whole ID, with the member name when the register has one: the
+commands do not read a range (`R1-1 to R1-4`) or an ID without its member name. These
+are more things that the checks miss: `N` rows of two different reports count as one
+round. `--landing` passes a P0 or P1 finding that is `deferred` or `waived`, and does not
+read if the user decided that. It also does not read what the named review or verdict
+says about the finding. [ADR 0050](90-decisions/0050-lead-files-and-task-design.md) has
+the full list.
+
+ADR 0012 asks each review round to name its tip and scope,
 and each round has its own `COMMIT` and scope fields for that. The rule that a
 member writes each round as a new section and does not change an earlier round
 has one home, the role `member` of the core protocol `brief-report`, which
@@ -523,7 +576,8 @@ each ruling into `log.md`.
 **Values that `task check` compares with the file.** `TASK ID` is the name of the
 task folder, `MEMBER` is the member of the file name, and `ROUND` and `BUILDS ON`
 fit the file name (a file `brief-<member>.md` has `first brief` and `none`; a file
-`brief-<member>-fix-<n>.md` names its kind and number, and the file that it builds
+`brief-<member>-fix-<n>.md` names its kind and number, where the number of a verdict
+is its `VERDICT NUMBER` and not the number of the file, and the file that it builds
 on exists in the folder of its kind, by its
 [exact name](20-config-generator.md#7-inputs), and is not that round file or a
 later round file of its member). In an
@@ -548,8 +602,8 @@ task folder. How the lead resumes is a rule of step 1 of the core lead
 [ADR 0037](90-decisions/0037-task-file-templates.md) amends it). `log.md` is append-only: dated entries with their author, the order
 of landing, and the rulings of the members. Its template shows one example entry
 under a heading that marks it as an example, and a task log leaves it out, so
-that a lead writes dated entries and not sections by topic (T-51). `task check`
-does not check these two files. Their deny rules for the other members, and
+that a lead writes dated entries and not sections by topic (T-51). "The three files
+of the lead" says what `task check` checks in them. Their deny rules for the other members, and
 their use by the orchestrator, belong to the
 [orchestrator design](40-orchestrator.md#56-task-files).
 

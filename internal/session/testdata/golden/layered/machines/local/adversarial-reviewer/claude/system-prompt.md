@@ -362,6 +362,8 @@ folder. Do not write `report-<member>.md`. Put each probe in
 `outputs/probes-adversarial-reviewer/` of the task folder, not in a worktree.
 
 Write each field line and each section of the verdict template, in its order.
+When you run `agent-team task check`, name your verdict file: a check of the whole
+folder also reads files that you may not read.
 
 Give each finding the ID `V<n>-<k>`: `<n>` is the verdict number, and `<k>`
 counts the findings of the verdict.

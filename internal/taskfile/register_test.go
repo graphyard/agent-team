@@ -1,0 +1,626 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package taskfile_test
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/graphyard/agent-team/internal/taskfile"
+	"github.com/graphyard/agent-team/internal/testutil"
+)
+
+// Names and values of the three files of the lead that the tests use more than
+// once.
+const (
+	fileFindings = "findings.md"
+	fileStatus   = "status.md"
+	kindLimit    = "limit not tested"
+	idThree      = "R3-1"
+	statusNone   = "OPEN FINDINGS: none\n"
+	stateOpen    = "open"
+	stateClaimed = "fix claimed"
+	stateDone    = "verified"
+	// registerHead is the start of a register: its rows start at line 5.
+	registerHead = "# Findings\n\n| ID | Rank | Kind | Finding | State | Evidence |\n|---|---|---|---|---|---|\n"
+	// olderHead is the start of a register from before the template.
+	olderHead = "# Findings\n\n| ID | Source | Rank | Finding | Status | Closed by |\n|---|---|---|---|---|---|\n"
+	noteOlder = "findings.md: note: has no column Kind: a register from before the template, " +
+		"so its form and its kinds are not checked"
+)
+
+// row is a row of a register in the columns of registerHead, with rank P1.
+func row(id, kind, state, evidence string) string {
+	return "| " + id + " | P1 | " + kind + " | text | " + state + " | " + evidence + " |\n"
+}
+
+// openRows returns one open row of the kind kindLimit for each ID.
+func openRows(ids ...string) string {
+	rows := make([]string, len(ids))
+	for i, id := range ids {
+		rows[i] = row(id, kindLimit, stateOpen, "report")
+	}
+	return strings.Join(rows, "")
+}
+
+// noteLines returns the whole line of each note of r.
+func noteLines(r *taskfile.Result) []string {
+	out := make([]string, len(r.Notes))
+	for i, n := range r.Notes {
+		out[i] = n.String()
+	}
+	return out
+}
+
+// lineCase is a file, or a value of a field, and the lines that the check prints.
+type lineCase struct {
+	name, text string
+	want       []string
+}
+
+// wantLines fails t unless the problems of r are exactly the lines want.
+func wantLines(t *testing.T, r *taskfile.Result, want []string) {
+	t.Helper()
+	if got := lines(r); !slices.Equal(got, slices.Sorted(slices.Values(want))) {
+		t.Errorf("problems\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// TestCheckRegister checks the form of findings.md: each message, and each
+// form that passes.
+func TestCheckRegister(t *testing.T) {
+	t.Parallel()
+	form := func(message string) []string { return []string{"findings.md: register-form: " + message} }
+	noKind := func(line int) string { return "line " + strconv.Itoa(line) + ": the column kind is empty" }
+	good := row("R1-1", kindLimit, stateOpen, "")
+	const noTable = "has no table with the columns of the template findings"
+	const badCells = `line 5: the row has another number of cells than the header: write \| for a | in a cell`
+	const badState = "line 5: the state does not start with open, fix claimed, verified, deferred or waived"
+	cases := []lineCase{
+		{"no row", registerHead, nil},
+		{"an empty evidence cell", registerHead + good, nil},
+		{"each state, with text after it", registerHead + good + row("R1-2", "k", "fix claimed (abc)", "x") +
+			row("R1-3", "k", "**verified**: yes", "x") + row("R1-4", "k", "Deferred: next task", "x") +
+			row("R1-5", "k", "waived (user, 2030-01-01)", "x"), nil},
+		{
+			"each form of an ID",
+			registerHead + openRows("R1-1", "reviewer-2:R1-1", "V1-1", "N1", "N2, R2-1", "`R2-2`"), nil,
+		},
+		{"two IDs with a word between them", registerHead + openRows("R1-1 and V1-1", "R1-2 and V1-2"), nil},
+		{
+			"the columns in another order, and one more",
+			"| State | More | Evidence | Finding | Kind | Rank | ID |\n|---|:-:|---|---|---|---|---|\n" +
+				"| open | m | e | f | k | P2 | R1-1 |\n", nil,
+		},
+		{"an escaped pipe and CRLF", strings.ReplaceAll(registerHead+
+			row("R1-1", `a \| b`, stateOpen, "x"), "\n", "\r\n"), nil},
+		{"another table with an ID", registerHead + good + "\n| ID | Task |\n|---|---|\n| R1-1 | later |\n", nil},
+		{"a table in a fenced block", registerHead + good + "\n```text\n" + registerHead + good + "```\n", nil},
+		{"a row below a blank line", registerHead + good + "\n" + row("R1-2", "", stateOpen, "x"), form(noKind(7))},
+		{"a row with a blank before it", registerHead + good + "  " + row("R1-2", "", stateOpen, "x"), form(noKind(6))},
+		{"an empty file", "", form(noTable)},
+		{"a header with no line below it", "| ID | Rank | Kind | Finding | State | Evidence |\n" + good, form(noTable)},
+		{"a pipe in a cell", registerHead + row("R1-1", "a | b", stateOpen, "x"), form(badCells)},
+		{"a row that a line break cuts", registerHead + "| R1-1 | P1 | k |\n", form(badCells)},
+		{"no ID", registerHead + openRows("-"), form("line 5: the column id has no ID")},
+		{"no kind", registerHead + row("R1-1", "", stateOpen, "x"), form(noKind(5))},
+		{
+			"an ID in two rows", registerHead + openRows("R1-1", "V1-1, R1-1"),
+			form("line 6: an earlier row has one of its IDs"),
+		},
+		{
+			"a rank that is unknown", registerHead + strings.Replace(good, "P1", "high", 1),
+			form("line 5: the rank is not P0, P1 or P2"),
+		},
+		{"a state that is unknown", registerHead + row("R1-1", "k", "closed", "x"), form(badState)},
+		{"a word that starts like a state", registerHead + row("R1-1", "k", "opened", "x"), form(badState)},
+	}
+	compared := testutil.CountCases(t, 21)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			r := run(t, files{fileFindings: c.text})
+			wantLines(t, r, c.want)
+			if r.Checked != 1 || len(r.Notes) != 0 {
+				t.Errorf("checked %d, notes %v; want 1 and none", r.Checked, r.Notes)
+			}
+		})
+	}
+}
+
+// TestFindingsTemplateColumns checks that the template findings has the columns
+// that the check asks for: it passes as it is, and it fails without each one.
+func TestFindingsTemplateColumns(t *testing.T) {
+	t.Parallel()
+	text := template(t, tFindings)
+	r := run(t, files{fileFindings: text})
+	wantLines(t, r, nil)
+	if len(r.Notes) != 0 {
+		t.Errorf("notes %v, want none", r.Notes)
+	}
+	const noTable = "has no table with the columns of the template findings"
+	cases := map[string]string{
+		"ID": noTable, "State": noTable, "Rank": "lacks the column rank", "Finding": "lacks the column finding",
+		"Evidence": "lacks the column evidence", "Kind": "",
+	}
+	compared := testutil.CountCases(t, 6)
+	for column, message := range cases {
+		t.Run(column, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			cell := "| " + column + " "
+			if strings.Count(text, cell) != 1 {
+				t.Fatalf("the template has %q %d times, want 1", cell, strings.Count(text, cell))
+			}
+			r := run(t, files{fileFindings: strings.Replace(text, cell, "| Other ", 1)})
+			if message == "" { // a register with no Kind is an older one
+				wantLines(t, r, nil)
+				if got := noteLines(r); !slices.Equal(got, []string{noteOlder}) {
+					t.Errorf("notes %q, want %q", got, noteOlder)
+				}
+				return
+			}
+			wantLines(t, r, []string{"findings.md: register-form: " + message})
+		})
+	}
+}
+
+// repeatedLine is the line of the check for a kind that comes back.
+func repeatedLine(ids, count, at string) string {
+	return "brief-developer-fix-1.md: repeated-kind: the kind of " + ids + " has " + count +
+		" rows from earlier rounds in findings.md (lines " + at + "): add the line \"Generated test for " + ids +
+		": <the test or the check>\" to OPEN FINDINGS"
+}
+
+// repeatedCase is a register and the OPEN FINDINGS of a fix round file.
+type repeatedCase struct {
+	name, register, open string
+	want                 []string
+}
+
+// repeatedCases are the cases of TestCheckRepeatedKind: each form of an ID, the
+// rounds, the states and the line for the test.
+func repeatedCases() []repeatedCase {
+	three := registerHead + openRows("R1-1", "R2-1", idThree)
+	third := []string{repeatedLine(idThree, "2", "5, 6")}
+	mixed := registerHead + row("R1-1", "Limit  not tested", "deferred: later", "x") +
+		strings.Replace(row("R2-1", kindLimit, "waived", "x"), "P1", "P2", 1) + openRows(idThree)
+	const testLine = "\n- Generated test for "
+	return []repeatedCase{
+		{"the third round", three, idThree, third},
+		{"the second round", three, "R2-1", nil},
+		{"the fourth round", three + openRows("R4-1"), "R4-1", []string{repeatedLine("R4-1", "3", "5, 6, 7")}},
+		{"two named rows: the last one counts", three, "R1-1, R3-1", third},
+		{"each state and each rank counts, and case and blanks do not", mixed, idThree, third},
+		{"another kind", registerHead + openRows("R1-1", "R2-1") + row(idThree, "other", stateOpen, "x"), idThree, nil},
+		{
+			"two kinds, one with its test", three +
+				row("R1-2", "b", stateOpen, "x") + row("R2-2", "b", stateOpen, "x") + row("R3-2", "b", stateOpen, "x"),
+			"R3-1, R3-2" + testLine + "R3-1: TestLimits",
+			[]string{repeatedLine("R3-2", "2", "8, 9")},
+		},
+		{"three rows of one review", registerHead + openRows("R1-1", "R1-2", "R1-3"), "R1-1, R1-2, R1-3", nil},
+		{"three rows of one verdict", registerHead + openRows("V1-1", "V1-2", "V1-3"), "V1-1, V1-2, V1-3", nil},
+		{"three N rows of one report", registerHead + openRows("N1", "N2", "N3"), "N1, N2, N3", nil},
+		{
+			"N rows, then a review", registerHead + openRows("N1", "N2", "R1-1"), "R1-1",
+			[]string{repeatedLine("R1-1", "2", "5, 6")},
+		},
+		{
+			"two rows of one earlier round", registerHead + openRows("R1-1", "R1-2", "V1-1"), "V1-1",
+			[]string{repeatedLine("V1-1", "2", "5, 6")},
+		},
+		{
+			"two members in one round", registerHead + openRows("reviewer:R1-1", "reviewer-2:R1-1", "reviewer:R2-1"),
+			"reviewer:R2-1",
+			[]string{repeatedLine("reviewer:R2-1", "2", "5, 6")},
+		},
+		{
+			"an ID without its member name",
+			registerHead + openRows("reviewer:R1-1", "reviewer:R2-1", "reviewer-2:R3-1"),
+			idThree, nil,
+		},
+		{
+			"a row with two IDs, named by the second", registerHead + openRows("R1-1", "R2-1", "N1, R3-1"), idThree,
+			[]string{repeatedLine("N1, R3-1", "2", "5, 6")},
+		},
+		{
+			"a row with two IDs is in the round of the first", registerHead + openRows("N1", "N2", "N3, R3-1"),
+			idThree, nil,
+		},
+		{"a longer ID", three, "R3-10", nil},
+		{
+			"IDs that name no round", registerHead + openRows("F1", "F2", "F3"), "F3",
+			[]string{repeatedLine("F3", "2", "5, 6")},
+		},
+		{
+			"rows with no ID, then a verdict", registerHead + openRows("-", "-", "V2-1"), "V2-1",
+			[]string{repeatedLine("V2-1", "2", "5, 6")},
+		},
+		{"the line for the test", three, idThree + testLine + "R3-1: TestLimits", nil},
+		{
+			"the line for the test of an ID with a member name",
+			registerHead + openRows("reviewer:R1-1", "reviewer:R2-1", "reviewer:R3-1"),
+			"reviewer:R3-1" + testLine + "reviewer:R3-1: TestLimits", nil,
+		},
+		{"the line with the word none", three, idThree + testLine + "R3-1: none", third},
+		{"the line with no test", three, idThree + testLine + "R3-1:", third},
+		{"the line for another finding", three, idThree + testLine + "R1-9: covers R3-1", third},
+		{"no finding", three, noneValue, nil},
+		{"an older register", olderHead + "| R1-1 | r | P1 | t | open | x |\n", "R1-1", nil},
+	}
+}
+
+// TestCheckRepeatedKind checks that a fix round file for a kind that has 2 or
+// more rows from earlier rounds names the generated test.
+func TestCheckRepeatedKind(t *testing.T) {
+	t.Parallel()
+	compared := testutil.CountCases(t, 26)
+	for _, c := range repeatedCases() {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			fix := round(t, 1, fileBriefDev).with(t, fOpenFinding, c.open).text("Brief")
+			in := goodFolder(t).with(fileRoundOneDev, fix).with(fileFindings, c.register)
+			wantLines(t, run(t, in, fileRoundOneDev), c.want)
+		})
+	}
+	t.Run("a review round", func(t *testing.T) {
+		t.Parallel()
+		review := reviewRound(t, 1).with(t, fOpenFinding, idThree).text("Brief")
+		in := goodFolder(t).with("brief-reviewer-fix-1.md", review).
+			with(fileFindings, registerHead+openRows("R1-1", "R2-1", idThree))
+		wantLines(t, run(t, in, "brief-reviewer-fix-1.md"), nil)
+	})
+	t.Run("a first brief and a folder with no register", func(t *testing.T) {
+		t.Parallel()
+		first := brief(t, tChangeBrief, memberDev).with(t, fOpenFinding, idThree).text("Brief")
+		in := goodFolder(t).with(fileBriefDev, first)
+		wantLines(t, run(t, in.with(fileFindings, registerHead+openRows("R1-1", "R2-1", idThree)), fileBriefDev), nil)
+		fix := round(t, 1, fileBriefDev).with(t, fOpenFinding, idThree).text("Brief")
+		wantLines(t, run(t, in.with(fileRoundOneDev, fix), fileRoundOneDev), nil)
+	})
+}
+
+// TestCheckStatus checks OPEN FINDINGS of status.md against findings.md, also in
+// the middle of a task, where a finding is open and the value names it.
+func TestCheckStatus(t *testing.T) {
+	t.Parallel()
+	stale := func(ids string) []string {
+		return []string{"status.md: stale-status: OPEN FINDINGS says none and does not name these findings, " +
+			"which are open or fix claimed in findings.md: " + ids}
+	}
+	register := registerHead + row("R1-1", "k", stateClaimed, "x") + row("reviewer-2:R1-2", "k", stateOpen, "x") +
+		row("N1, V1-1", "k", stateOpen, "x") + row("R1-9", "k", "verified", "x")
+	const all = "R1-1, reviewer-2:R1-2, N1"
+	cases := []lineCase{
+		{"none", noneValue, stale("R1-1, reviewer-2:R1-2, N1/V1-1")},
+		{"none, with more text", "None. All fixed.", stale("R1-1, reviewer-2:R1-2, N1/V1-1")},
+		{"a list item none", "\n- none", stale("R1-1, reviewer-2:R1-2, N1/V1-1")},
+		{"none open, and each finding", "none open; " + all + ": fix claimed, review round 2", nil},
+		{"none of a rank, and each finding", "none of rank P0 or P1. P2: " + all + ".", nil},
+		{"one ID of the row with two", "none of rank P0: R1-1, reviewer-2:R1-2, V1-1", nil},
+		{"one finding is not named", "none open; R1-1, V1-1", stale("reviewer-2:R1-2")},
+		{"longer IDs", "none; R1-10, reviewer-2:R1-2, N12, V1-1", stale("R1-1")},
+		{"an ID without its member name", "none; R1-1, R1-2, N1", stale("reviewer-2:R1-2")},
+		{"a value that does not say none", "R1-1 (P1, developer)", nil},
+	}
+	compared := testutil.CountCases(t, 10)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			text := "# Status\n\nSTAGE: x\nOPEN FINDINGS: " + c.text + "\nSTOP AT: x\n"
+			wantLines(t, run(t, files{fileStatus: text, fileFindings: register}, fileStatus), c.want)
+		})
+	}
+	t.Run("no register, no open row and an older register", func(t *testing.T) {
+		t.Parallel()
+		in := files{fileStatus: statusNone}
+		wantLines(t, run(t, in), nil)
+		wantLines(t, run(t, in.with(fileFindings, registerHead+row("R1-1", "k", "deferred", "x"))), nil)
+		older := in.with(fileFindings, olderHead+"| F-1 | r | P1 | t | open | x |\n")
+		wantLines(t, run(t, older), stale("F-1"))
+	})
+	t.Run("no field", func(t *testing.T) {
+		t.Parallel()
+		wantLines(t, run(t, files{fileStatus: "# Status\n"}),
+			[]string{"status.md: missing-field: lacks the field OPEN FINDINGS"})
+	})
+}
+
+// TestCheckLog checks the order of the entries of log.md.
+func TestCheckLog(t *testing.T) {
+	t.Parallel()
+	const first, second = "## 2030-01-02 10:00 lead\n\na\n\n", "## 2030-01-03 lead\n\nb\n"
+	after := func(late, early, line string) []string {
+		return []string{"log.md: log-order: line " + line + ": the entry of " + late + " comes after the entry of " +
+			early + " at line 1: add each entry at the end"}
+	}
+	cases := []lineCase{
+		{"entries in order", first + second, nil},
+		{"a date with no time on the same day", first + "## 2030-01-02 lead\n\nb\n", nil},
+		{"a heading with no date", first + "## Notes\n\nb\n\n" + second, nil},
+		{"an example and a lower heading", first + "## Example: 2029-01-31 lead\n\n### 2029-01-01\n", nil},
+		{"a date in a fenced block", first + "```text\n## 2029-01-01 lead\n```\n", nil},
+		{"an empty file", "", nil},
+		{"an earlier day", first + "## 2030-01-01 11:00 lead\n", after("2030-01-01 11:00", "2030-01-02 10:00", "5")},
+		{"an earlier time", first + "## 2030-01-02 09:59 lead\n", after("2030-01-02 09:59", "2030-01-02 10:00", "5")},
+	}
+	compared := testutil.CountCases(t, 8)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			wantLines(t, run(t, files{fileLog: c.text}), c.want)
+		})
+	}
+}
+
+// wantErr fails t unless err matches want.
+func wantErr(t *testing.T, err, want error) {
+	t.Helper()
+	if !errors.Is(err, want) {
+		t.Errorf("err = %v, want %v", err, want)
+	}
+}
+
+// land writes the files into a new task folder and runs CheckLanding.
+func land(t *testing.T, in files) (*taskfile.Result, error) {
+	t.Helper()
+	return taskfile.CheckLanding(writeFolder(t, in), coreTemplates(t))
+}
+
+// landingFolder is a task folder, and what CheckLanding gives for it.
+type landingFolder struct {
+	name    string
+	in      files
+	checked int
+	want    []string
+}
+
+// landingFolders are the folders of TestCheckLanding.
+func landingFolders(t *testing.T) []landingFolder {
+	t.Helper()
+	notReady := func(ids, state string) string {
+		return "findings.md: not-verified: " + ids + " is " + state +
+			": no landing before it is verified, deferred or waived"
+	}
+	noProof := func(ids string) string {
+		return "findings.md: not-verified: " + ids +
+			" is verified, but its evidence names no review or verdict file of the task folder"
+	}
+	review := files{fileReviewRev: "x\n", fileVerdictAdv: "x\n"}
+	found := output(t, tReview).with(t, "VERDICT", vNits).with(t, "FINDINGS", "P0 0, P1 0, P2 1").text("Review")
+	later := found + "\n" + roundSection("Round 2", output(t, tReview))
+	return []landingFolder{
+		{
+			"open and fix claimed",
+			files{fileFindings: registerHead + row("R1-1", "k", stateOpen, "x") +
+				row("N1, V1-1", "k", stateClaimed, "x")},
+			1,
+			[]string{notReady("R1-1", stateOpen), notReady("N1, V1-1", stateClaimed)},
+		},
+		{"deferred and waived", files{fileFindings: registerHead + row("R1-1", "k", "deferred", "x") +
+			row("R1-2", "k", "waived", "x")}, 1, nil},
+		{"verified by a review and by a verdict", review.with(fileFindings, registerHead+
+			row("R1-1", "k", stateDone, "`"+fileReviewRev+"`, round 2")+
+			row("R1-2", "k", stateDone, "see "+fileVerdictAdv+", D2")), 1, nil},
+		{
+			"verified with no file name",
+			review.with(fileFindings, registerHead+row("R1-1", "k", stateDone, "round 2")),
+			1,
+			[]string{noProof("R1-1")},
+		},
+		{"verified by a report", review.with(fileReportDev, "x\n").with(fileFindings, registerHead+
+			row("R1-1", "k", stateDone, fileReportDev)), 1, []string{noProof("R1-1")}},
+		{"verified by a file that is not there", files{fileFindings: registerHead +
+			row("R1-1", "k", stateDone, fileReviewRev)}, 1, []string{noProof("R1-1")}},
+		{"an older register", files{fileFindings: olderHead + "| R1-1 | r | P1 | t | verified | - |\n" +
+			"| R1-2 | r | P1 | t | fix claimed | - |\n"}, 1, []string{notReady("R1-2", stateClaimed)}},
+		{
+			"a register that is not in its form",
+			files{fileFindings: registerHead + row("R1-1", "k", "closed", "x")},
+			1,
+			[]string{"findings.md: register-form: line 5: the state does not start with open, fix claimed, " +
+				"verified, deferred or waived"},
+		},
+		{"a stale status", files{
+			fileFindings: registerHead + row("R1-1", "k", stateOpen, "x"),
+			fileStatus:   statusNone,
+		}, 2, []string{
+			notReady("R1-1", stateOpen),
+			"status.md: stale-status: OPEN FINDINGS says none and does not name these findings, " +
+				"which are open or fix claimed in findings.md: R1-1",
+		}},
+		{"no register, and a review with no finding", files{fileReviewRev: output(t, tReview).text("Review")}, 1, nil},
+		{
+			"no register, and a finding in an earlier round",
+			files{fileReviewRev: later, fileStatus: statusNone},
+			2,
+			[]string{"findings.md: file-name: does not exist, and " + fileReviewRev + " has findings"},
+		},
+		{"a bad log and a bad brief are not read", files{
+			fileFindings: registerHead, fileBriefDev: "x",
+			fileLog: "## 2030-01-02\n\n## 2030-01-01\n",
+		}, 1, nil},
+	}
+}
+
+// TestCheckLanding checks which findings stop a landing.
+func TestCheckLanding(t *testing.T) {
+	t.Parallel()
+	compared := testutil.CountCases(t, 12)
+	for _, c := range landingFolders(t) {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			r, err := land(t, c.in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantLines(t, r, c.want)
+			if r.Checked != c.checked {
+				t.Errorf("checked %d files, want %d", r.Checked, c.checked)
+			}
+		})
+	}
+}
+
+// TestCheckLandingNoFiles checks that a landing with nothing to check is an error
+// and not a pass, and that a folder or a template that is missing is one.
+func TestCheckLandingNoFiles(t *testing.T) {
+	t.Parallel()
+	cases := []files{{}, {fileStatus: statusNone, fileLog: "x", fileTaskBrief: "x", fileReportDev: "x"}}
+	compared := testutil.CountCases(t, 2)
+	for _, in := range cases {
+		compared()
+		_, err := land(t, in)
+		wantErr(t, err, taskfile.ErrNoFiles)
+	}
+	_, err := taskfile.CheckLanding(filepath.Join(t.TempDir(), "nothing"), coreTemplates(t))
+	wantErr(t, err, os.ErrNotExist)
+	_, err = taskfile.CheckLanding(t.TempDir(), nil)
+	wantErr(t, err, taskfile.ErrNoTemplates)
+}
+
+// TestLeadFilesNotRegular checks findings.md that is a link, a folder, missing
+// or in another folder, and that a read-only file passes.
+func TestLeadFilesNotRegular(t *testing.T) {
+	t.Parallel()
+	const notRegular = "findings.md: file-name: is not a regular file"
+	linked := writeFolder(t, files{"x.md": registerHead})
+	err := os.Symlink("x.md", filepath.Join(linked, fileFindings))
+	if err != nil {
+		t.Fatal(err)
+	}
+	readOnly := writeFolder(t, files{fileFindings: registerHead})
+	err = os.Chmod(filepath.Join(readOnly, fileFindings), 0o400)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name, dir string
+		want      []string
+		landing   bool // the landing gives the same lines
+	}{
+		{"a link", linked, []string{notRegular}, true},
+		{"a folder", writeFolder(t, files{"findings.md/x": "x"}), []string{notRegular}, true},
+		{"missing", writeFolder(t, files{fileLog: "x"}), []string{"findings.md: file-name: does not exist"}, false},
+		{
+			"misplaced", writeFolder(t, files{"outputs/findings.md": registerHead}),
+			[]string{"findings.md: misplaced: is in outputs/: move it to the top of the task folder"},
+			true,
+		},
+		{"read-only", readOnly, nil, true},
+	}
+	compared := testutil.CountCases(t, 5)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			r, err := taskfile.Check(c.dir, []string{fileFindings}, coreTemplates(t))
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantLines(t, r, c.want)
+			if !c.landing {
+				return
+			}
+			r, err = taskfile.CheckLanding(c.dir, coreTemplates(t))
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantLines(t, r, c.want)
+		})
+	}
+}
+
+// TestRegisterUnreadable checks the files whose check reads a file that cannot
+// be read: the problem names it, and no check passes for that reason.
+func TestRegisterUnreadable(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a file of mode 0")
+	}
+	fix := round(t, 1, fileBriefDev).with(t, fOpenFinding, "R1-1").text("Brief")
+	in := goodFolder(t).with(fileFindings, registerHead).with(fileStatus, statusNone).
+		with(fileRoundOneDev, fix)
+	const cannot = ": file-name: cannot read the register: read findings.md"
+	cases := []struct {
+		file, named, want string
+	}{
+		{fileFindings, fileFindings, "findings.md: file-name: cannot be read: read findings.md"},
+		{fileFindings, fileStatus, fileStatus + cannot},
+		{fileFindings, fileRoundOneDev, fileRoundOneDev + cannot},
+		{fileFindings, "", "findings.md: file-name: cannot be read: read findings.md"},
+		{fileReviewRev, "", "findings.md: file-name: cannot read review-reviewer.md: read review-reviewer.md"},
+	}
+	compared := testutil.CountCases(t, 5)
+	for _, c := range cases {
+		t.Run(c.file+" for "+c.named, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			content := in
+			if c.file == fileReviewRev {
+				content = in.without(fileFindings)
+			}
+			dir := writeFolder(t, content)
+			err := os.Chmod(filepath.Join(dir, pathOf(c.file)), 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var r *taskfile.Result
+			if c.named == "" { // the landing
+				r, err = taskfile.CheckLanding(dir, coreTemplates(t))
+			} else {
+				r, err = taskfile.Check(dir, []string{c.named}, coreTemplates(t))
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := lines(r); len(got) == 0 || !strings.HasPrefix(got[0], c.want) {
+				t.Errorf("problems %q, want the first to start with %q", got, c.want)
+			}
+		})
+	}
+}
+
+// TestRegisterMessagesHideFindings checks that no line that the command prints
+// has the text of a finding, of its kind, its state or its evidence: a member
+// that may not read findings.md can run the command.
+func TestRegisterMessagesHideFindings(t *testing.T) {
+	t.Parallel()
+	const secret = "hidden"
+	register := registerHead +
+		"| R1-1 | P1 | " + secret + " | " + secret + " | open " + secret + " | " + secret + " |\n" +
+		"| R2-1 | " + secret + " | " + secret + " | " + secret + " | " + secret + " | " + secret + " |\n" +
+		"| R3-1 | P1 | " + secret + " | " + secret + " | verified " + secret + " | " + secret + " |\n" +
+		"| R3-1 | P1 | | " + secret + " | " + secret + " | " + secret + " | " + secret + " |\n"
+	fix := round(t, 1, fileBriefDev).with(t, fOpenFinding, idThree).text("Brief")
+	in := goodFolder(t).with(fileFindings, register).with(fileStatus, statusNone).with(fileRoundOneDev, fix)
+	landing, err := land(t, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := slices.Concat(lines(run(t, in)), lines(landing))
+	seen := map[string]bool{}
+	for _, l := range all {
+		seen[strings.Split(l, ": ")[1]] = true
+		if strings.Contains(l, secret) {
+			t.Errorf("a line has the text of a finding: %s", l)
+		}
+	}
+	for _, kind := range []string{"register-form", "repeated-kind", "stale-status", "not-verified"} {
+		if !seen[kind] {
+			t.Errorf("no line of the kind %s, so its message is not checked: %q", kind, all)
+		}
+	}
+}

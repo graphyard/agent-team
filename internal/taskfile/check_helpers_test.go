@@ -32,6 +32,7 @@ const (
 	fileBriefAdv    = "brief-adversarial-reviewer.md"
 	fileVerdictAdv  = "verdict-1-adversarial-reviewer.md"
 	fileLog         = "log.md"
+	fileNotes       = "notes.md" // not a task file
 )
 
 // Values that the tests use more than once.
@@ -135,7 +136,7 @@ func (f fields) text(title string) string {
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// coreTemplates returns the 9 templates of the core library by name.
+// coreTemplates returns the 10 templates of the core library by name.
 func coreTemplates(t *testing.T) map[string][]byte {
 	t.Helper()
 	out := map[string][]byte{}
@@ -176,7 +177,7 @@ func brief(t *testing.T, tmpl, member string) fields {
 	return filled(t, tmpl, map[string]string{
 		"TEMPLATE": tmpl, fTaskID: folderName, "MEMBER": member, "ROUND": "first brief", "BUILDS ON": noneValue,
 		"TASK GOAL": "Add the thing", "TASK DONE WHEN": taskItems, fDoneWhen: validItems,
-		"DEPENDENTS": "none: no name is added", fCommit: someCommit, "VERDICT NUMBER": "1",
+		fDependents: "none: no name is added", fCommit: someCommit, "VERDICT NUMBER": "1",
 	})
 }
 

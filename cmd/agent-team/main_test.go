@@ -120,7 +120,7 @@ func TestUsage(t *testing.T) {
 		{"no arguments", nil, []string{
 			usageHead, nameLock, "update [name...]", nameFetch, "validate [--team T]",
 			"build [--team T] [--session-file F] [--id ID]", "explain [--team T] --member M",
-			"task check <task folder> [<file>...]", nameVersion,
+			"task check [--landing] <task folder> [<file>...]", nameVersion,
 		}},
 		{"unknown command", []string{bogus}, []string{`unknown command "bogus"`, usageHead, nameBuild}},
 		{"version with argument", []string{nameVersion, extra}, []string{nameVersion, usageHead}},

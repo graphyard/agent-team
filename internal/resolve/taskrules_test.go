@@ -464,7 +464,7 @@ func TestMeasureRows(t *testing.T) {
 		row("review file", "\"Review rounds\": one for the first round at the top and one for each round section |"),
 		row("verdict file", "\"Verdicts\": one for each file, except a plan review, whose field "+
 			"`REVIEW SCOPE` is `the plan`: it counts as \"Plan review\" |"),
-		row("findings file", "| `findings.md` | top | lead | none | none | P0, P1 and P2 findings |"),
+		row("findings file", "| `findings.md` | top | lead | `findings` | none | P0, P1 and P2 findings |"),
 	}, 7)
 
 	section := words(designSection(t, processFeedbackPage, "\n### 7.1 Measures", "\n## 8. "))
