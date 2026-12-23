@@ -38,6 +38,16 @@ const (
 		"so its form and its kinds are not checked"
 )
 
+// dashRow is a row whose cells are all dashes, as the line below a header.
+const dashRow = "| - | - | - | - | - | - |\n"
+
+// dashProblems returns the lines of the check for dashRow at the line n.
+func dashProblems(n int) []string {
+	at := "line " + strconv.Itoa(n) + ": "
+	return slices.Concat(formProblem(at+"the column id has no ID"), formProblem(at+"the rank is not P0, P1 or P2"),
+		formProblem(at+strings.TrimPrefix(badState, "line 5: ")))
+}
+
 // row is a row of a register in the columns of registerHead, with rank P1.
 func row(id, kind, state, evidence string) string {
 	return "| " + id + " | P1 | " + kind + " | text | " + state + " | " + evidence + " |\n"
@@ -94,6 +104,11 @@ func separatorCases() []lineCase {
 		{"a separator with an empty first cell", headerRow + "| |---|---|---|---|---|\n" + good, nil},
 		{"another table with one column and one dash", registerHead + good + "\n| Task |\n|-\n| later |\n", nil},
 		{"a line of dashes below a row", registerHead + row("R1-1", "", stateOpen, "x") + "---\n", noKind(5)},
+		{"a row of dashes", registerHead + dashRow + good, dashProblems(5)},
+		{
+			"a row with no pipe at its start",
+			registerHead + good + strings.TrimPrefix(row("R1-2", "", stateOpen, "x"), "| "), noKind(6),
+		},
 		{"a header with an empty row below it", headerRow + "| | | | | | |\n" + good, formProblem(noTable)},
 	}
 }
@@ -164,7 +179,7 @@ func TestCheckRegister(t *testing.T) {
 			formProblem("line 6: an earlier row has one of its IDs"),
 		},
 	}
-	compared := testutil.CountCases(t, 37)
+	compared := testutil.CountCases(t, 39)
 	for _, c := range slices.Concat(cases, separatorCases(), cellCases()) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -637,6 +652,8 @@ func landingFolders(t *testing.T) []landingFolder {
 			1,
 			[]string{notReady("R1-1", stateOpen)},
 		},
+		{"open, above a row of dashes", files{fileFindings: registerHead + openRows("R1-1") +
+			dashRow}, 1, append(dashProblems(6), notReady("R1-1", stateOpen))},
 		{"deferred and waived", files{fileFindings: registerHead + row("R1-1", "k", "deferred", "x") +
 			row("R1-2", "k", "waived", "x")}, 1, nil},
 		{"verified by a review and by a verdict", review.with(fileFindings, registerHead+
@@ -693,7 +710,7 @@ func landingFolders(t *testing.T) []landingFolder {
 // TestCheckLanding checks which findings stop a landing.
 func TestCheckLanding(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 16)
+	compared := testutil.CountCases(t, 17)
 	for _, c := range landingFolders(t) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
