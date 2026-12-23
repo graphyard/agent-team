@@ -1331,7 +1331,7 @@ counts the words of the output of `explain`.
 The changed files are those of section 2, the 16 goldens,
 `.agent-team/agent-team.lock`, the tests of section 10, and these:
 
-- `internal/taskfile/`: a new file `register.go`; `check.go`, `items.go`, `names.go`,
+- `internal/taskfile/`: the new files `register.go`, `leadfiles.go` and `landing.go`; `check.go`, `items.go`, `names.go`,
   `kinds.go` and `values.go`.
 - `cmd/agent-team/commands.go` and `main.go`: the flag and the usage line.
 - `docs/90-decisions/0050-lead-files-and-task-design.md` and the index of the ADRs.

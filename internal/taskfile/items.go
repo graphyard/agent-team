@@ -243,17 +243,23 @@ func searchProblem(value string) string {
 		}
 		items[len(items)-1] += line + lineEnd
 	}
-	where, bad := "", []string{}
+	found := false
+	var bad []string // the numbers of the items
 	for i, item := range items {
-		if place := named(mustFind, item)["place"]; !searchForm.MatchString(item) || place != "" && !isNoneWord(place) {
+		place := named(mustFind, item)["place"]
+		if !searchForm.MatchString(item) || place != "" && !isNoneWord(place) {
 			continue
 		}
-		bad = append(bad, strconv.Itoa(i))
+		found = true
+		if i > 0 {
+			bad = append(bad, strconv.Itoa(i))
+		}
 	}
-	if len(bad) == 0 {
+	if !found {
 		return ""
 	}
-	if bad = slices.DeleteFunc(bad, func(n string) bool { return n == "0" }); len(bad) > 0 {
+	where := ""
+	if len(bad) > 0 {
 		where = " in item " + strings.Join(bad, listSep)
 	}
 	return "has a search" + where + ` that names no place that it must find: add "must find: <place>" to the item`

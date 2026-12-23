@@ -48,7 +48,7 @@ var (
 	// generatedTest matches the line of OPEN FINDINGS that names the generated test
 	// for a kind of finding.
 	generatedTest = regexp.MustCompile(
-		`(?m)^[ \t]*(?:[-*][ \t]+)?Generated test for (?P<ids>.+?):[ \t]+(?P<text>\S.*)$`)
+		`(?m)^[ \t]*(?:[-*][ \t]+)?Generated test for (.+?):[ \t]+(\S.*)$`)
 )
 
 // finding is a row of the register.
@@ -192,13 +192,13 @@ func (f *folder) register() (register, error) {
 }
 
 // registerFor is register for the check of another file, which gets the problem
-// of a register that cannot be read.
-func (f *folder) registerFor(s *sink) (register, bool) {
+// of a register that cannot be read. Such a register is the zero one.
+func (f *folder) registerFor(s *sink) register {
 	r, err := f.register()
 	if err != nil {
 		s.addf(FileName, "cannot read the register: %v", err)
 	}
-	return r, err == nil
+	return r
 }
 
 // checkRegister checks the form of findings.md. A message never has the text of a
@@ -254,9 +254,9 @@ func checkFinding(s *sink, row finding) {
 // generated test.
 func testedIDs(open string) []string {
 	var ids []string
-	for _, line := range generatedTest.FindAllString(open, -1) {
-		if m := named(generatedTest, line); !isNoneWord(m[groupText]) {
-			ids = append(ids, findingIDs(m["ids"])...)
+	for _, m := range generatedTest.FindAllStringSubmatch(open, -1) {
+		if text := m[len(m)-1]; !isNoneWord(text) {
+			ids = append(ids, findingIDs(m[1])...)
 		}
 	}
 	return ids
@@ -271,21 +271,27 @@ func (f *folder) checkRepeatedKinds(s *sink, open string) {
 	if len(ids) == 0 {
 		return
 	}
-	r, ok := f.registerFor(s)
-	if !ok || !r.hasKinds() {
+	r := f.registerFor(s)
+	if !r.hasKinds() {
 		return
 	}
+	last := map[string]int{}             // the last named row of each kind
+	hasTest := map[string]bool{"": true} // a row with no kind has a problem of its own
 	for i, row := range r.findings {
-		sameKind := func(other finding) bool { return other.kind() == row.kind() }
-		isLater := func(other finding) bool { return sameKind(other) && other.hasID(ids) }
-		hasTest := func(other finding) bool { return sameKind(other) && other.hasID(tested) }
-		if row.kind() == "" || !row.hasID(ids) || slices.ContainsFunc(r.findings[i+1:], isLater) ||
-			slices.ContainsFunc(r.findings, hasTest) {
+		if row.hasID(ids) {
+			last[row.kind()] = i
+		}
+		if row.hasID(tested) {
+			hasTest[row.kind()] = true
+		}
+	}
+	for i, row := range r.findings {
+		if n, isNamed := last[row.kind()]; !isNamed || n != i || hasTest[row.kind()] {
 			continue
 		}
 		var lines []string
 		for _, earlier := range r.findings[:i] {
-			if sameKind(earlier) && earlier.round() != row.round() {
+			if earlier.kind() == row.kind() && earlier.round() != row.round() {
 				lines = append(lines, strconv.Itoa(earlier.line))
 			}
 		}

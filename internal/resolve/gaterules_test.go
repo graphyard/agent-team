@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/graphyard/agent-team/internal/resolve"
 	"github.com/graphyard/agent-team/internal/testutil"
 	corelib "github.com/graphyard/agent-team/library"
 )
@@ -284,6 +285,16 @@ func landingCases() []landingCase {
 	}
 }
 
+// lead builds the team of the case, checks its members and returns its lead.
+func (c *landingCase) lead(t *testing.T) *resolve.Member {
+	t.Helper()
+	team := build(t, newFixture(t, c.files), defaultTeam, c.session)
+	if got := memberNames(team); !slices.Equal(got, c.members) {
+		t.Fatalf("members = %v, want %v", got, c.members)
+	}
+	return member(t, team, lead)
+}
+
 // landingParts returns the parts of the landing check, each with the gates of
 // the teams that it holds for. It must hold for no other team.
 func landingParts() map[string][]string {
@@ -311,11 +322,7 @@ func TestLandingCheckNamesEachTeam(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			team := build(t, newFixture(t, tt.files), defaultTeam, tt.session)
-			if got := memberNames(team); !slices.Equal(got, tt.members) {
-				t.Fatalf("members = %v, want %v", got, tt.members)
-			}
-			m := member(t, team, lead)
+			m := tt.lead(t)
 			check := landingFor(t, personaPrompt(t, m), tt.gate)
 			for part, gates := range landingParts() {
 				texts()

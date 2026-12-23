@@ -4,7 +4,6 @@
 package resolve_test
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
@@ -191,11 +190,7 @@ func TestPlanReviewInEachTeam(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			team := build(t, newFixture(t, tt.files), defaultTeam, tt.session)
-			if got := memberNames(team); !slices.Equal(got, tt.members) {
-				t.Fatalf("members = %v, want %v", got, tt.members)
-			}
-			prompt := personaPrompt(t, member(t, team, lead))
+			prompt := personaPrompt(t, tt.lead(t))
 			sentence, steps := planFor(tt.gate)
 			checkCount(t, words(prompt), sentence, 1)
 			for _, step := range steps {
@@ -212,8 +207,8 @@ func TestPlanReviewInEachTeam(t *testing.T) {
 	}
 }
 
-// stopForKind finds a stop at a new finding of the same kind, or a fixed limit
-// of the review rounds of a slice. Both are rules of this repository only.
+// stopForKind finds a stop at a new finding of the same kind, which is a rule of
+// this repository only.
 const stopForKind = `(?i)new P1 (?:finding )?of the same kind|same kind as an earlier|systematic fix`
 
 // TestCoreHasNoStopForKind checks that the core library does not tell the lead

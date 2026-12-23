@@ -120,9 +120,9 @@ func TestLeadRoutesVerdicts(t *testing.T) {
 		{"`changes-requested` (review)", "Write a fix round file for the author of the change with the findings"},
 		{"`merge` (verdict)", "The lead still lands only when the user asks"},
 		{"`no merge` (verdict)", "Then ask for a new verdict on the whole task branch"},
-		{"`merge`, `approve` or `approve-with-nits` (plan)", "start the change"},
-		{"`changes-requested` (plan)", "ask for the next round for the plan"},
-		{"`no merge` (plan)", "Ask for no second plan review"},
+		{"`merge`, `approve` or `approve-with-nits` (plan)", planStart},
+		{"`changes-requested` (plan)", planNextRound},
+		{"`no merge` (plan)", planFixAndStart},
 	}
 	compared := testutil.CountCases(t, 12)
 	for _, r := range rows {

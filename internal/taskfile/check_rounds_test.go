@@ -217,7 +217,7 @@ func TestCheckSkipsOlderFiles(t *testing.T) {
 		{"the files of an older task folder", files{
 			fileBriefDev: oldBrief, fileBriefRev: oldBrief, fileBriefAdv: oldBrief, fileReportDev: oldBrief,
 			fileReviewRev: oldBrief, fileVerdictAdv: oldBrief, fileLog: "# Log\n",
-			"status.md": "# Status\n\nOPEN FINDINGS: none\n",
+			fileStatus: "# Status\n\nOPEN FINDINGS: none\n",
 		}, nil, 6, 8},
 	}
 	compared := testutil.CountCases(t, 7)
