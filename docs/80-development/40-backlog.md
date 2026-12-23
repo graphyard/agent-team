@@ -223,6 +223,7 @@ None.
 | [B-221](backlog/B-221.md) | Correct the texts that the subfolders of the task folder left | docs | open | docs | Task 2026-12-22-subfolders, verdict 2 (V2-1, V2-4) and the live check of the owner, deferred with the approval of the owner, 2026-12-22 |
 | [B-222](backlog/B-222.md) | Test the archive allow rules of the lead patch | tooling | open | tests | Task 2026-12-22-subfolders, verdict 2 (V2-3), deferred with the approval of the owner, 2026-12-22 |
 | [B-224](backlog/B-224.md) | Give the cleanup steps of the git workflow to the lead only | process | open | owner | Task 2026-12-23-backport-g4a, report of the developer (choice P8 of the plan), lead ruling G4-R19, 2026-12-23 |
+| [B-228](backlog/B-228.md) | Decide about the parts of two lessons that no text has | decision | decision | owner | Process steward report, task 2026-12-23-backport-g4b, questions Q3 and Q4 (`report-process-steward.md`) |
 
 ## Done
 
