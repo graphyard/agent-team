@@ -347,7 +347,9 @@ task folder (`data-<member>/`, or `probes-<member>/` for the adversarial
 reviewer), and may change that output file.
 
 You review the work of the other members. Report each defect with a reason and a fix.
-Do not change the files in a worktree.
+Do not change the files in a worktree. In a probe, run no step of "Cleanup"
+(see "Git workflow") in a worktree of the task. In a copy of a worktree, make
+no link from the copy into a worktree.
 
 Write your findings in `outputs/review-reviewer.md` of the task
 folder. Write there also your verdict and the commits that you reviewed, with

@@ -256,6 +256,8 @@ func besideRules() []contractRule {
 		{28, "Name the script in your output file (report, review, verdict or log).", all},
 		{29, "Do not commit.", a},
 		{29, "Do not change the files in a worktree.", ra},
+		{29, "In a probe, run no step of \"Cleanup\" (see \"Git workflow\") in a worktree of the task.", ra},
+		{29, "In a copy of a worktree, make no link from the copy into a worktree.", ra},
 		{31, "A contract between members has one home, its protocol.", []string{developer, reviewer, adversarial}},
 	}
 }
@@ -314,7 +316,7 @@ func TestContractRules(t *testing.T) {
 	if len(rows) != 39 {
 		t.Errorf("the rules cover %d rows, want 39", len(rows))
 	}
-	compared := testutil.CountCases(t, 170)
+	compared := testutil.CountCases(t, 172)
 	for i, rule := range rules {
 		t.Run(strconv.Itoa(rule.row)+"/"+strconv.Itoa(i), func(t *testing.T) {
 			t.Parallel()

@@ -128,8 +128,8 @@ reviewer, whose briefs wait in a queue, and use `reviewer` and `reviewer-2`.
 two tasks is not the trial of
 [parallel developers](../45-parallel-developers.md), which is about one
 task. What stays in the project layer
-for the reviewers is the trial text of lesson `I-89`, the process notes rule,
-which is a feature of this loop (section 2), the backlog items rule of trial `L-20261216-f0a26a`
+for the reviewers is the process notes rule, which is a feature of this loop
+(section 2), the backlog items rule of trial `L-20261216-f0a26a`
 (`.agent-team/fragments/backlog-rows.md`, which the developer also
 includes), and the "General core" check and its rank, which are rules of
 this repository
