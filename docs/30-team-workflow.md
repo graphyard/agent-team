@@ -327,7 +327,9 @@ members from writing `task-brief.md`.
 - A fenced block is the text from a line that starts with three backticks or
   three tildes to the next such line, or to the end of the file. `task check`
   reads no field line, heading line or `## Not checked` line inside a fenced
-  block.
+  block. A block that does not end hides each line below it, for example a new round.
+  So `task check` gives a note with its line, and a problem in `findings.md` and
+  `log.md`.
 - A heading line is a line outside a fenced block that starts, in its first
   column, with 1 to 6 `#` characters and then a blank, such as `## Round 2`. A
   line such as `#123` is not a heading line.
@@ -534,10 +536,20 @@ rules for the content.
   header, with `\|` for a `|` in a cell. The column ID has an ID (a word with a
   digit), the column Kind is not empty, no ID is in two rows, the rank is `P0`, `P1`
   or `P2`, and the state starts with `open`, `fix claimed`, `verified`, `deferred` or
-  `waived`, with any text after it. A table with no row passes. A blank line does not
-  end the table, so the command also reads a row below it. A row of dashes is a row, and
-  so is a line with a pipe right below a row. A register with no column Kind is from
-  before the template: it gets a note, and its form and its kinds are not checked.
+  `waived`, with any text after it. A table with no row passes. A register with no
+  column Kind is from before the template: it gets a note, and its form and its kinds
+  are not checked.
+- **No finding is lost in `findings.md`** (`register-form`). As in Markdown, a line with
+  a pipe above a separator (dashes with a pipe) is the header of a table, and each
+  further line with a pipe is a row of it, also a row of dashes, and with or without a
+  pipe at its start. A blank line does not end the register: a line below it is a row too
+  when it starts with a pipe, or when it names a finding. A line names a finding when it has an ID in one cell and a state at
+  the start of another cell. Outside a fenced block, the command reads such a line as a
+  row, or it is in the body of another table, or it is a problem with its line number.
+  So it is a problem above the register, below another table and a blank line, and as
+  the header of another table. A fenced block that does not end is a problem too. All
+  this holds also for a register with no column Kind, where a row that names a finding
+  and has another number of cells than the header is a problem too. A text with a pipe and with no ID or no state is free.
 - **A repeated kind** (`repeated-kind`). A round file from `change-brief` names
   findings in `OPEN FINDINGS`. For each kind of these findings, the command counts the
   rows of that kind that are before the last named one and from another round. All
@@ -551,7 +563,9 @@ rules for the content.
 - **`status.md`** (`stale-status`, `missing-field`). When `OPEN FINDINGS` starts with
   `none`, it names each finding of `findings.md` that is `open` or `fix claimed` by its
   ID, for example `none of rank P0 or P1. P2: R1-2`. One ID of a row with two IDs is
-  enough. The mistake that it finds: a register or a status that was not updated.
+  enough. The mistake that it finds: a register or a status that was not updated. This
+  check and the one for a repeated kind read `findings.md`. When it has a problem,
+  they give a note, because they can miss a finding.
 - **`log.md`** (`log-order`). The dates of the level-2 headings that start with a date
   do not go back. The mistake that it finds: an entry that is not at the end.
 - **The landing** (`not-verified`). `agent-team task check --landing <task folder>`
@@ -559,7 +573,10 @@ rules for the content.
   `fix claimed` are right states, so only this form refuses them. It also refuses a
   `verified` row whose evidence names no review or verdict file that is in the task
   folder. When `findings.md` does not exist, each review and each verdict must have no
-  finding. When the folder has no register, no review and no verdict, the command fails
+  finding. A `FINDINGS` that counts one or that is not in its form is a problem, and so
+  is a fenced block that does not end, a review or a verdict in a wrong folder, and one
+  that is not a regular file. A file with no `FINDINGS` gets a note.
+  When the folder has no register, no review and no verdict, the command fails
   with `no task file to check`.
 
 An ID in a text is the whole ID, with the member name when the register has one: the

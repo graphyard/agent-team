@@ -4,6 +4,7 @@
 package taskfile
 
 import (
+	"maps"
 	"os"
 	"regexp"
 	"slices"
@@ -29,7 +30,7 @@ func CheckLanding(path string, templates map[string][]byte) (*Result, error) {
 	}
 	res := &Result{}
 	s := &sink{file: findingsName, res: res}
-	if _, there := f.entries[entryKey{topDir, findingsName}]; there || len(f.places(findingsName)) > 0 {
+	if f.holds(findingsName) {
 		res.Checked++
 		f.checkFile(s)
 		f.checkVerified(s)
@@ -39,11 +40,18 @@ func CheckLanding(path string, templates map[string][]byte) (*Result, error) {
 	if res.Checked == 0 {
 		return nil, ErrNoFiles
 	}
-	if f.has(statusName) {
+	if f.holds(statusName) {
 		res.Checked++
 		f.checkFile(&sink{file: statusName, res: res})
 	}
 	return res, nil
+}
+
+// holds reports whether the folder has a file of the lead, also one that is in a wrong
+// folder or that is not a regular file. checkFile reports such a file.
+func (f *folder) holds(name string) bool {
+	_, there := f.entries[entryKey{topDir, name}]
+	return there || len(f.places(name)) > 0
 }
 
 // checkVerified checks that each finding of the register is ready for the landing.
@@ -75,25 +83,53 @@ func (f *folder) hasReview(name string) bool {
 // checkNoFindings checks that no round of a review or a verdict of the folder has a
 // finding, because the folder has no findings.md.
 func (f *folder) checkNoFindings(s *sink) {
-	for _, name := range f.listing {
-		if !f.hasReview(name) {
+	names := map[string]bool{} // also the links, and the files in a wrong folder
+	for key := range f.entries {
+		if tf, ok := parseFileName(key.name); ok && (tf.kind == kindReview || tf.kind == kindVerdict) {
+			names[key.name] = true
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(names)) {
+		s.res.Checked++
+		if !f.has(name) {
+			f.checkFile(&sink{file: name, res: s.res})
 			continue
 		}
-		s.res.Checked++
 		data, err := f.read(name)
 		if err != nil {
 			s.addf(FileName, "cannot read %s: %v", name, err)
 			continue
 		}
-		if slices.ContainsFunc(scan(data).shape().rounds, hasFindings) {
-			s.addf(FileName, "does not exist, and %s has findings", name)
+		if line := unfenced(Lines(data)).openFence; line > 0 {
+			s.addf(FileName, "does not exist, and the fenced block at line %d of %s does not end: "+
+				"a round below it is not read", line, name)
 		}
+		checkCounts(s, name, scan(data).shape().rounds)
 	}
 }
 
-// hasFindings reports whether the FINDINGS of a round count a finding.
-func hasFindings(u unit) bool {
-	v, _ := fieldValue(u.fields, fieldFindings)
-	c, _ := parseFindings(v)
-	return c != counts{}
+// checkCounts checks that the FINDINGS of each round of the file name count no
+// finding. A value in another form can hide one, so it is a problem too.
+func checkCounts(s *sink, name string, rounds []unit) {
+	read, found := false, false
+	for _, u := range rounds {
+		for _, field := range u.fields {
+			if field.Name != fieldFindings {
+				continue
+			}
+			read = true
+			c, ok := parseFindings(field.Value)
+			if !ok {
+				s.addf(FileName, "does not exist, and %s at line %d of %s is not in the form P0 <n>, P1 <n>, P2 <n>",
+					fieldFindings, field.Line, name)
+			}
+			found = found || c != counts{}
+		}
+	}
+	if found {
+		s.addf(FileName, "does not exist, and %s has findings", name)
+	}
+	if !read {
+		s.notef("does not exist, and %s has no field %s: read its findings", name, fieldFindings)
+	}
 }

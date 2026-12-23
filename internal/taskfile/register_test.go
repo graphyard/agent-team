@@ -30,13 +30,17 @@ const (
 	noTable      = "has no table with the columns of the template findings"
 	badState     = "line 5: the state does not start with open, fix claimed, verified, deferred or waived"
 	// registerHead is the start of a register: its rows start at line 5.
-	registerHead = "# Findings\n\n" + headerRow + "|---|---|---|---|---|---|\n"
+	registerHead = "# Findings\n\n" + headerRow + separatorRow
+	separatorRow = "|---|---|---|---|---|---|\n"
 	headerRow    = "| ID | Rank | Kind | Finding | State | Evidence |\n"
 	// olderHead is the start of a register from before the template.
 	olderHead = "# Findings\n\n| ID | Source | Rank | Finding | Status | Closed by |\n|---|---|---|---|---|---|\n"
 	noteOlder = "findings.md: note: has no column Kind: a register from before the template, " +
 		"so its form and its kinds are not checked"
 )
+
+// badCells is the message for a row at line 5 that is not as long as the header.
+const badCells = `line 5: the row has another number of cells than the header: write \| for a | in a cell`
 
 // dashRow is a row whose cells are all dashes, as the line below a header.
 const dashRow = "| - | - | - | - | - | - |\n"
@@ -69,6 +73,14 @@ func noteLines(r *taskfile.Result) []string {
 		out[i] = n.String()
 	}
 	return out
+}
+
+// wantNotes checks the whole line of each note of r.
+func wantNotes(t *testing.T, r *taskfile.Result, want ...string) {
+	t.Helper()
+	if got := noteLines(r); !slices.Equal(got, want) {
+		t.Errorf("notes %q, want %q", got, want)
+	}
 }
 
 // lineCase is a file, or a value of a field, and the lines that the check prints.
@@ -109,7 +121,59 @@ func separatorCases() []lineCase {
 			"a row with no pipe at its start",
 			registerHead + good + strings.TrimPrefix(row("R1-2", "", stateOpen, "x"), "| "), noKind(6),
 		},
-		{"a header with an empty row below it", headerRow + "| | | | | | |\n" + good, formProblem(noTable)},
+		{
+			"a header with an empty row below it", headerRow + "| | | | | | |\n" + good,
+			append(formProblem(noTable), formProblem(loose(3))...),
+		},
+	}
+}
+
+// loose is the message for a line that names a finding and is no row.
+func loose(line int) string {
+	return "line " + strconv.Itoa(line) + ": has the ID and the state of a finding, and is no row of the register: " +
+		"write it below the rows, with no line of dashes below it"
+}
+
+// noEnd is the end of the message for a fenced block with no end.
+const noEnd = ": the fenced block does not end, so no row, field or heading below it is read: write its end"
+
+// looseCases are the cases of TestCheckRegister for the lines outside the table.
+func looseCases() []lineCase {
+	good := row("R1-1", kindLimit, stateOpen, "")
+	bad := row("R1-2", "", stateOpen, "x") // it has no kind, so the check names its line when it reads it
+	other := good + "\n| ID | Task |\n|---|---|\n| R1-1 | open |\n"
+	return []lineCase{
+		{
+			"a row above a line of dashes, below a blank line",
+			registerHead + good + "\n" + bad + dashRow, formProblem(loose(7)),
+		},
+		{"another table whose row has an ID and a state", registerHead + other, nil},
+		{"a row below another table and a blank line", registerHead + other + "\n" + bad, formProblem(loose(11))},
+		{"a row above the register", bad + "\n" + registerHead + good, formProblem(loose(1))},
+		{
+			"a row with no pipe at its start, below a blank line",
+			registerHead + good + "\n" + strings.TrimPrefix(bad, "| "), noKind(7),
+		},
+		{
+			"a register with no pipe at the start of its lines",
+			"ID | Rank | Kind | Finding | State | Evidence\n---|---|---|---|---|---\n" + strings.TrimPrefix(bad, "| "),
+			formProblem("line 3: the column kind is empty"),
+		},
+		{"another table with no pipe at the start of its lines", registerHead + good +
+			"\nTask | Who\n---|---\nR1-9 | open\n", nil},
+		{"a text right above the header", "A | b\n" + headerRow + separatorRow + good, nil},
+		{"a text with a pipe and an ID", registerHead + good + "\nR1-1 is a | b\n", nil},
+		{"a text with a pipe and a state", registerHead + good + "\nA text | open\n", nil},
+		{"a text with an ID and a state in one cell", registerHead + good + "\nOpen: R1-1 | a text\n", nil},
+		{
+			"two rows of dashes below a blank line", registerHead + good + "\n" + dashRow + dashRow,
+			slices.Concat(dashProblems(7), dashProblems(8)),
+		},
+		{"a fence with no end", registerHead + good + "```\n" + bad, formProblem("line 6" + noEnd)},
+		{
+			"a fenced block with no end after one with an end", registerHead + good + "```\n```\n\n~~~\n" + bad,
+			formProblem("line 9" + noEnd),
+		},
 	}
 }
 
@@ -140,7 +204,6 @@ func cellCases() []lineCase {
 func TestCheckRegister(t *testing.T) {
 	t.Parallel()
 	good := row("R1-1", kindLimit, stateOpen, "")
-	const badCells = `line 5: the row has another number of cells than the header: write \| for a | in a cell`
 	cases := []lineCase{
 		{"no row", registerHead, nil},
 		{"an empty evidence cell", registerHead + good, nil},
@@ -159,7 +222,6 @@ func TestCheckRegister(t *testing.T) {
 		},
 		{"an escaped pipe and CRLF", strings.ReplaceAll(registerHead+
 			row("R1-1", `a \| b`, stateOpen, "x"), "\n", "\r\n"), nil},
-		{"another table with an ID", registerHead + good + "\n| ID | Task |\n|---|---|\n| R1-1 | later |\n", nil},
 		{"a table in a fenced block", registerHead + good + "\n```text\n" + registerHead + good + "```\n", nil},
 		{"a row below a blank line", registerHead + good + "\n" + row("R1-2", "", stateOpen, "x"), noKind(7)},
 		{"a row with a blank before it", registerHead + good + "  " + row("R1-2", "", stateOpen, "x"), noKind(6)},
@@ -169,7 +231,7 @@ func TestCheckRegister(t *testing.T) {
 			"|---|---|---|---|---|---|---|\n| open | R1-1 | P1 | k | f | x | closed |\n", nil},
 		{"no column for the rank", "| ID | Kind | Finding | State | Evidence |\n|---|---|---|---|---|\n" +
 			"| R1-1 | k | f | open | x |\n", formProblem("lacks the column rank")},
-		{"a header with no line below it", headerRow + good, formProblem(noTable)},
+		{"a header with no line below it", headerRow + good, append(formProblem(noTable), formProblem(loose(2))...)},
 		{"a pipe in a cell", registerHead + row("R1-1", "a | b", stateOpen, "x"), formProblem(badCells)},
 		{"a row that a line break cuts", registerHead + "| R1-1 | P1 | k |\n", formProblem(badCells)},
 		{"no ID", registerHead + openRows("-"), formProblem("line 5: the column id has no ID")},
@@ -179,8 +241,8 @@ func TestCheckRegister(t *testing.T) {
 			formProblem("line 6: an earlier row has one of its IDs"),
 		},
 	}
-	compared := testutil.CountCases(t, 39)
-	for _, c := range slices.Concat(cases, separatorCases(), cellCases()) {
+	compared := testutil.CountCases(t, 52)
+	for _, c := range slices.Concat(cases, separatorCases(), cellCases(), looseCases()) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
@@ -189,6 +251,88 @@ func TestCheckRegister(t *testing.T) {
 			if r.Checked != 1 || len(r.Notes) != 0 {
 				t.Errorf("checked %d, notes %v; want 1 and none", r.Checked, r.Notes)
 			}
+		})
+	}
+}
+
+// TestOlderRegisterLosesNoRow checks that a register with no column Kind has a
+// problem for each line that names a finding and is not read.
+func TestOlderRegisterLosesNoRow(t *testing.T) {
+	t.Parallel()
+	const open = "| R1-2 | r | P1 | t | open | x |\n"
+	cases := []lineCase{
+		{"a good row and a state of its own", olderHead + open + "| R1-3 | r | P1 | Open it | closed | x |\n", nil},
+		{"a row that is cut", olderHead + "| R1-2 | r | a | b | open | x | y |\n", formProblem(badCells)},
+		{"a short row that names no finding", olderHead + "| a text |\n", nil},
+		{"a line in no table", open + "\n" + olderHead, formProblem(loose(1))},
+		{"a fence with no end, older", olderHead + "```\n" + open, formProblem("line 5" + noEnd)},
+	}
+	compared := testutil.CountCases(t, 5)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			r := run(t, files{fileFindings: c.text})
+			wantLines(t, r, c.want)
+			wantNotes(t, r, noteOlder)
+		})
+	}
+}
+
+// TestBrokenRegisterNote checks that the checks of status.md and of a fix round say
+// that findings.md has a problem, and do not refuse the file for it.
+func TestBrokenRegisterNote(t *testing.T) {
+	t.Parallel()
+	const note = ": note: findings.md has a problem, so this check can miss a finding: check findings.md too"
+	fix := round(t, 1, fileBriefDev).with(t, fOpenFinding, idThree).text("Brief")
+	in := goodFolder(t).with(fileStatus, statusNone).with(fileRoundOneDev, fix)
+	good := registerHead + row("R1-1", "k", "verified", "x")
+	const misplaced = "outputs/" + fileFindings
+	folders := []struct {
+		name   string
+		in     files
+		broken bool
+	}{
+		{"no register", in, false},
+		{"a good register", in.with(fileFindings, good), false},
+		{"a fence with no end", in.with(fileFindings, good+"```\n"+openRows("R1-2", idThree)), true},
+		{"an unknown state", in.with(fileFindings, registerHead+row("R1-1", "k", "closed", "x")), true},
+		{"a register in a wrong folder", in.with(misplaced, registerHead+openRows(idThree)), true},
+	}
+	compared := testutil.CountCases(t, 10)
+	for _, c := range folders {
+		for _, name := range []string{fileStatus, fileRoundOneDev} {
+			t.Run(c.name+", "+name, func(t *testing.T) {
+				t.Parallel()
+				defer compared()
+				r := run(t, c.in, name)
+				wantLines(t, r, nil)
+				if c.broken {
+					wantNotes(t, r, name+note)
+				} else {
+					wantNotes(t, r)
+				}
+			})
+		}
+	}
+}
+
+// TestOpenFenceNote checks that each other task file gets a note for a fenced block that
+// does not end: a round below it is not read.
+func TestOpenFenceNote(t *testing.T) {
+	t.Parallel()
+	in := goodFolder(t).with(fileStatus, "# Status\n\nOPEN FINDINGS: R1-1\n")
+	names := []string{fileTaskBrief, fileBriefDev, fileReportDev, fileReviewRev, fileVerdictAdv, fileStatus}
+	compared := testutil.CountCases(t, 6)
+	for _, name := range names {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			closed := in[name] + "\n## Body\n\n```\ntext\n```\n"
+			wantNotes(t, run(t, in.with(name, closed), name))
+			r := run(t, in.with(name, closed+"```\n## Round 2\n\nVERDICT: x\n"), name)
+			wantLines(t, r, nil)
+			wantNotes(t, r, name+": note: line "+strconv.Itoa(strings.Count(closed, "\n")+1)+noEnd)
 		})
 	}
 }
@@ -227,9 +371,7 @@ func TestFindingsTemplateColumns(t *testing.T) {
 			r := run(t, files{fileFindings: strings.Replace(text, cell, "| Other ", 1)})
 			if message == "" { // a register with no Kind is an older one
 				wantLines(t, r, nil)
-				if got := noteLines(r); !slices.Equal(got, []string{noteOlder}) {
-					t.Errorf("notes %q, want %q", got, noteOlder)
-				}
+				wantNotes(t, r, noteOlder)
 				return
 			}
 			wantLines(t, r, formProblem(message))
@@ -581,6 +723,10 @@ func TestCheckLog(t *testing.T) {
 		},
 		{"only the first time counts", first + "## 2030-01-02 10:00 11:00\n\n## 2030-01-02 10:00 10:30\n", nil},
 		{"a date in a fenced block", first + "```text\n## 2029-01-01 lead\n```\n", nil},
+		{
+			"a fenced block with no end", first + "```\n" + second,
+			[]string{"log.md: log-order: line 5" + noEnd},
+		},
 		{"an empty file", "", nil},
 		{"an earlier day", first + "## 2030-01-01 11:00 lead\n", after("2030-01-01 11:00", "2030-01-02 10:00", "5")},
 		{
@@ -594,7 +740,7 @@ func TestCheckLog(t *testing.T) {
 		},
 		{"an earlier time", first + "## 2030-01-02 09:59 lead\n", after("2030-01-02 09:59", "2030-01-02 10:00", "5")},
 	}
-	compared := testutil.CountCases(t, 13)
+	compared := testutil.CountCases(t, 14)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -626,6 +772,12 @@ type landingFolder struct {
 	want    []string
 }
 
+// lineOf returns the number of the first line of text that starts with start.
+func lineOf(text, start string) string {
+	before, _, _ := strings.Cut("\n"+text, "\n"+start)
+	return strconv.Itoa(strings.Count(before, "\n") + 1)
+}
+
 // landingFolders are the folders of TestCheckLanding.
 func landingFolders(t *testing.T) []landingFolder {
 	t.Helper()
@@ -636,8 +788,6 @@ func landingFolders(t *testing.T) []landingFolder {
 	const noProof = "findings.md: not-verified: R1-1 is verified, but its evidence names no review or verdict " +
 		"file of the task folder"
 	review := files{fileReviewRev: "x\n", fileVerdictAdv: "x\n"}
-	found := output(t, tReview).with(t, "VERDICT", vNits).with(t, "FINDINGS", "P0 0, P1 0, P2 1").text("Review")
-	later := found + "\n" + roundSection("Round 2", output(t, tReview))
 	return []landingFolder{
 		{
 			"open and fix claimed",
@@ -693,12 +843,11 @@ func landingFolders(t *testing.T) []landingFolder {
 			"status.md: stale-status: OPEN FINDINGS says none and does not name these findings, " +
 				"which are open or fix claimed in findings.md: R1-1",
 		}},
-		{"no register, and a review with no finding", files{fileReviewRev: output(t, tReview).text("Review")}, 1, nil},
 		{
-			"no register, and a finding in an earlier round",
-			files{fileReviewRev: later, fileStatus: statusNone},
+			"a status in a wrong folder",
+			files{fileFindings: registerHead, "briefs/" + fileStatus: statusNone},
 			2,
-			[]string{"findings.md: file-name: does not exist, and " + fileReviewRev + " has findings"},
+			[]string{"status.md: misplaced: is in briefs/: move it to the top of the task folder"},
 		},
 		{"a bad log and a bad brief are not read", files{
 			fileFindings: registerHead, fileBriefDev: "x",
@@ -707,11 +856,51 @@ func landingFolders(t *testing.T) []landingFolder {
 	}
 }
 
+// noRegisterFolders are the folders of TestCheckLanding with no findings.md.
+func noRegisterFolders(t *testing.T) []landingFolder {
+	t.Helper()
+	const oneP2 = "P0 0, P1 0, P2 1"
+	found := output(t, tReview).with(t, "VERDICT", vNits).with(t, "FINDINGS", oneP2).text("Review")
+	later := found + "\n" + roundSection("Round 2", output(t, tReview))
+	const fence = "\n## Body\n\n```\n"
+	badForm := strings.Replace(found, oneP2, "P1 1", 1)
+	return []landingFolder{
+		{
+			"no register, and a finding below a fence with no end",
+			files{fileReviewRev: output(t, tReview).text("Review") + fence + found},
+			1,
+			[]string{"findings.md: file-name: does not exist, and the fenced block at line " +
+				lineOf(output(t, tReview).text("Review")+fence, "```") + " of " + fileReviewRev +
+				" does not end: a round below it is not read"},
+		},
+		{
+			"no register, and a verdict in a wrong folder",
+			files{fileReviewRev: output(t, tReview).text("Review"), "briefs/" + fileVerdictAdv: "x\n"},
+			2,
+			[]string{fileVerdictAdv + ": misplaced: is in briefs/: move it to outputs/"},
+		},
+		{"no register, and a review with no finding", files{fileReviewRev: output(t, tReview).text("Review")}, 1, nil},
+		{
+			"no register, and a finding in an earlier round",
+			files{fileReviewRev: later, fileStatus: statusNone},
+			2,
+			[]string{"findings.md: file-name: does not exist, and " + fileReviewRev + " has findings"},
+		},
+		{
+			"no register, and a finding in another form",
+			files{fileReviewRev: badForm},
+			1,
+			[]string{"findings.md: file-name: does not exist, and FINDINGS at line " + lineOf(found, "FINDINGS:") +
+				" of " + fileReviewRev + " is not in the form P0 <n>, P1 <n>, P2 <n>"},
+		},
+	}
+}
+
 // TestCheckLanding checks which findings stop a landing.
 func TestCheckLanding(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 17)
-	for _, c := range landingFolders(t) {
+	compared := testutil.CountCases(t, 21)
+	for _, c := range slices.Concat(landingFolders(t), noRegisterFolders(t)) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
@@ -725,6 +914,36 @@ func TestCheckLanding(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestCheckLandingUnreadReview checks that a landing with no register names a review
+// that has no FINDINGS, and does not refuse it.
+func TestCheckLandingUnreadReview(t *testing.T) {
+	t.Parallel()
+	r, err := land(t, files{
+		fileReviewRev: "# Review\n\nP1: a text.\n", fileVerdictAdv: output(t, tVerdict).text("Verdict"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLines(t, r, nil)
+	wantNotes(t, r, "findings.md: note: does not exist, and "+fileReviewRev+" has no field FINDINGS: read its findings")
+}
+
+// TestCheckLandingLinkedReview checks that a landing with no register names a review that
+// is a link, which it does not read.
+func TestCheckLandingLinkedReview(t *testing.T) {
+	t.Parallel()
+	dir := writeFolder(t, files{fileVerdictAdv: output(t, tVerdict).text("Verdict")})
+	err := os.Symlink(fileVerdictAdv, filepath.Join(dir, pathOf(fileReviewRev)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := taskfile.CheckLanding(dir, coreTemplates(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLines(t, r, []string{fileReviewRev + ": file-name: is not a regular file"})
 }
 
 // TestCheckLandingNoFiles checks that a landing with nothing to check is an error
@@ -856,7 +1075,8 @@ func TestRegisterMessagesHideFindings(t *testing.T) {
 		"| R1-1 | P1 | " + secret + " | " + secret + " | open " + secret + " | " + secret + " |\n" +
 		"| R2-1 | " + secret + " | " + secret + " | " + secret + " | " + secret + " | " + secret + " |\n" +
 		"| R3-1 | P1 | " + secret + " | " + secret + " | verified " + secret + " | " + secret + " |\n" +
-		"| R3-1 | P1 | | " + secret + " | " + secret + " | " + secret + " | " + secret + " |\n"
+		"| R3-1 | P1 | | " + secret + " | " + secret + " | " + secret + " | " + secret + " |\n" +
+		"\n| R4-1 | " + secret + " | open " + secret + " |\n|---|---|---|\n\n```" + secret + "\n"
 	fix := round(t, 1, fileBriefDev).with(t, fOpenFinding, idThree).text("Brief")
 	in := goodFolder(t).with(fileFindings, register).with(fileStatus, statusNone).with(fileRoundOneDev, fix)
 	landing, err := land(t, in)
@@ -865,6 +1085,9 @@ func TestRegisterMessagesHideFindings(t *testing.T) {
 	}
 	all := slices.Concat(lines(run(t, in)), lines(landing))
 	seen := map[string]bool{}
+	if all = append(all, noteLines(landing)...); len(landing.Notes) == 0 {
+		t.Error("no note, so the text of a note is not checked")
+	}
 	for _, l := range all {
 		seen[strings.Split(l, ": ")[1]] = true
 		if strings.Contains(l, secret) {

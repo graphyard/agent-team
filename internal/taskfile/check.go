@@ -285,6 +285,7 @@ func (f *folder) checkFile(s *sink) {
 		s.addf(FileName, "cannot be read: %v", err)
 		return
 	}
+	checkFence(s, tf.kind, data)
 	switch tf.kind {
 	case kindTaskBrief:
 		f.checkTaskBrief(s, data)
@@ -300,6 +301,23 @@ func (f *folder) checkFile(s *sink) {
 	case kindLog:
 		checkLog(s, data)
 	default:
+	}
+}
+
+// checkFence checks that the last fenced block of a file ends: it hides each line below
+// it. That is a problem of findings.md and of log.md, where a row or an entry is lost.
+// Another file gets a note, because its newest round can be there and be good.
+func checkFence(s *sink, kind fileKind, data []byte) {
+	const text = "line %d: the fenced block does not end, so no row, field or heading below it is read: write its end"
+	line := unfenced(Lines(data)).openFence
+	switch {
+	case line == 0:
+	case kind == kindFindings:
+		s.addf(RegisterForm, text, line)
+	case kind == kindLog:
+		s.addf(LogOrder, text, line)
+	default:
+		s.notef(text, line)
 	}
 }
 
