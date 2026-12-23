@@ -45,10 +45,10 @@ var (
 	stateForm = regexp.MustCompile("(?i)^[*`]*(open|fix claimed|verified|deferred|waived)\\b")
 	rankForm  = regexp.MustCompile("^[*`]*P[012][*`]*$")
 	separator = regexp.MustCompile(`^[ \t]*\|[ \t:|-]*-[ \t:|-]*$`)
-	// generatedTest matches the line of OPEN FINDINGS that names the generated test
-	// for a kind of finding.
-	generatedTest = regexp.MustCompile(
-		`(?m)^[ \t]*(?:[-*][ \t]+)?Generated test for (.+?):[ \t]+(\S.*)$`)
+	// testLabel starts the text of OPEN FINDINGS that names the generated test for a
+	// kind of finding, and testText matches what follows it: the IDs and the test.
+	testLabel = regexp.MustCompile(`(?m)^Generated\s+test\s+for\s+`)
+	testText  = regexp.MustCompile(`(?s)^(.+?):\s+(.+)$`)
 )
 
 // finding is a row of the register.
@@ -254,9 +254,11 @@ func checkFinding(s *sink, row finding) {
 // generated test.
 func testedIDs(open string) []string {
 	var ids []string
-	for _, m := range generatedTest.FindAllStringSubmatch(open, -1) {
-		if text := m[len(m)-1]; !isNoneWord(text) {
-			ids = append(ids, findingIDs(m[1])...)
+	for _, item := range labeled(open, testLabel) {
+		for _, part := range testLabel.Split(item.text, -1)[1:] {
+			if m := groups(testText, part); len(m) > 1 && !namesNothing(m[1]) {
+				ids = append(ids, findingIDs(m[0])...)
+			}
 		}
 	}
 	return ids

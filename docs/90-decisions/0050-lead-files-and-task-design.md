@@ -99,7 +99,7 @@ is the one home of the rules of the checks.
   Kind. The `N<n>` rows of two reports count as one round. A row with IDs from two
   rounds counts for the round of the first ID only.
 - `no-control`: a search with another command that is not in an item `Search:`. A place
-  that the search does not find. One search for two lists. A hit with no "change" and no
+  that the search does not find. One search for two lists, and two searches in one item. A hit with no "change" and no
   "keep". The check can also refuse an item that is no search, when a dependent itself
   calls such a command. The lead then names the place and leaves out the command.
 - `stale-status`: a value that does not start with `none` and lacks an open finding, a

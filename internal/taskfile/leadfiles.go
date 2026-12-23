@@ -8,13 +8,9 @@ import (
 	"strings"
 )
 
-var (
-	// saysNone matches a value that starts with the word none.
-	saysNone = regexp.MustCompile(`(?i)^(?:[-*][ \t]+)?none\b`)
-	// entryDate matches the start of the heading of a log entry: a date, and a time
-	// if the entry has one.
-	entryDate = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?`)
-)
+// entryDate matches the start of the heading of a log entry: a date, and a time
+// if the entry has one.
+var entryDate = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?`)
 
 // checkStatus checks OPEN FINDINGS of status.md: a value that starts with none
 // names each finding that is open or fix claimed in the register. The other fields

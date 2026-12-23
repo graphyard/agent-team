@@ -399,7 +399,10 @@ After the header, each brief template has the fields of its kind:
   search for one list, each as an item
   `- Search: <command>; hits: <count>; must find: <place>`. `task check` refuses an item
   that starts with `Search:`, or that has a command `git grep`, `grep` or `rg` in
-  backticks, when the item has no `must find:` with a place (`no-control`). A search
+  backticks, when the item has no `must find:` with a place (`no-control`). Each list mark
+  starts an item, also an indented one, and the lines of an item are read as one text, so a
+  line break changes nothing. A nested item that is no search belongs to the search before
+  it. A place that starts with `none` is no place. A search
   that finds nothing needs such a place too, because it can be a wrong search. A list
   in another file is text, and passes. When a dependent itself calls such a command,
   name its place and leave out the command: else the item reads as a search. For a
@@ -539,7 +542,8 @@ rules for the content.
   rows of that kind that are before the last named one and from another round. All
   states and all ranks count. With 2 or more such rows, `OPEN FINDINGS` must have a
   line `Generated test for <ID>: <the test or the check>` for one of the named
-  findings of that kind. Kinds are compared without case and extra blanks. The round
+  findings of that kind. The test can be on the next line of the same item or in an item nested in it, and a text
+  that starts with `none` names no test. Kinds are compared without case and extra blanks. The round
   of a row is its first ID without the part after the last `-`. An ID `N<n>` names no
   round, so all rows with such a first ID are one round.
 - **`status.md`** (`stale-status`, `missing-field`). When `OPEN FINDINGS` starts with
