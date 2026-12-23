@@ -7,7 +7,6 @@ import (
 	"errors"
 	"io/fs"
 	"maps"
-	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -1415,22 +1414,6 @@ func personaRules(t *testing.T, path string) []personaRule {
 	return out
 }
 
-// designSection returns the text of the file path below the root of the
-// repository from the heading start to the heading end, or fails the test.
-func designSection(t *testing.T, path, start, end string) string {
-	t.Helper()
-	b, err := fs.ReadFile(os.DirFS(filepath.Join("..", "..")), path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, section, _ := strings.Cut(string(b), start)
-	section, _, _ = strings.Cut(section, end)
-	if section == "" {
-		t.Fatalf("%s: section %q not found", path, start)
-	}
-	return section
-}
-
 // checkADRRule checks that the deny rule of the persona file p is in exactly
 // one of the tables of the ADRs and not in section 7 of the team workflow
 // design.
@@ -1459,13 +1442,13 @@ func checkADRRule(t *testing.T, p, rule, section string, tables []string) {
 // section 7 holds, other than the shared git rules.
 func TestDesignNamesPersonaRules(t *testing.T) {
 	t.Parallel()
-	section := designSection(t, "docs/30-team-workflow.md", "\n## 7. Personas\n", "\n## 8.")
+	section := testutil.PagePart(t, "docs/30-team-workflow.md", "\n## 7. Personas\n", "\n## 8.")
 	const table = "\n### Boundaries and rules\n"
 	tables := []string{
-		designSection(t, "docs/90-decisions/0035-auto-mode-and-named-deny-rules.md", table, "\n### "),
-		designSection(t, "docs/90-decisions/0041-built-in-plugins-that-stay-on.md", table, "\n## "),
-		designSection(t, "docs/90-decisions/0047-subfolders-of-a-task-folder.md", table, "\n## "),
-		designSection(t, "docs/90-decisions/0049-merge-gate-in-core.md", table, "\n## "),
+		testutil.PagePart(t, "docs/90-decisions/0035-auto-mode-and-named-deny-rules.md", table, "\n### "),
+		testutil.PagePart(t, "docs/90-decisions/0041-built-in-plugins-that-stay-on.md", table, "\n## "),
+		testutil.PagePart(t, "docs/90-decisions/0047-subfolders-of-a-task-folder.md", table, "\n## "),
+		testutil.PagePart(t, "docs/90-decisions/0049-merge-gate-in-core.md", table, "\n## "),
 	}
 	_, leadBullet, _ := strings.Cut(section, "\n- `lead` adds to the lists of `claude`")
 	leadBullet, _, _ = strings.Cut(leadBullet, "Its prompt gives")

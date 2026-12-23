@@ -267,7 +267,7 @@ func TestExpiryExcludesCountingTasks(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			paragraph := designSection(t, processFeedbackPage, tt.start, "\n\n")
+			paragraph := testutil.PagePart(t, processFeedbackPage, tt.start, "\n\n")
 			if !strings.Contains(words(paragraph), tt.want) {
 				t.Errorf("the paragraph %q has no sentence with %q", tt.start, tt.want)
 			}
@@ -305,7 +305,7 @@ func TestProcessPageRules(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			paragraph := designSection(t, processFeedbackPage, tt.start, "\n\n")
+			paragraph := testutil.PagePart(t, processFeedbackPage, tt.start, "\n\n")
 			if !strings.Contains(words(paragraph), tt.want) {
 				t.Errorf("the paragraph %q has no sentence with %q", tt.start, tt.want)
 			}

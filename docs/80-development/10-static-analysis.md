@@ -363,6 +363,9 @@ CI does not run it again for a commit that the hook tested.
 - `testutil.CountCases` counts the cases of a test that loops over cases. Each
   case calls the function that it returns after it compared its result. When
   the test ends, it fails if the count is not the wanted number.
+- `testutil.PagePart` returns a part of a page of the repository, for a test that
+  compares the page with the code. It fails when the start or the end of the part
+  is not on the page.
 - `testutil.IgnoreCase` gives a test a disk that ignores case, also on Linux. It
   links each name of another case that the test passes to the entry on the disk,
   and it returns a folder listing without these links. On a disk that ignores
