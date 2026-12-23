@@ -269,11 +269,9 @@ Each task has a folder in the work root:
   one persona do not share a file
   ([ADR 0012](90-decisions/0012-review-files-by-member.md)). The
   adversarial reviewer writes its probes in `outputs/probes-<member>/` of the
-  task folder, never in a worktree. Cleanup (section 6.2) removes only files
-  and empty folders, so a data or probe folder stops the `rmdir` of
-  `outputs/`. The lead then reports it and asks the user, as step 5 says for
-  anything that is left
-  ([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
+  task folder, never in a worktree.
+- The folder `archive/` of the work root is not a task folder. It keeps the
+  `findings.md` of each task after its cleanup (section 6.2).
 
 ### 5.1 The task file templates
 
@@ -913,20 +911,23 @@ a worktree (section 6).
    did not start (the code search fragment). If the removal fails, the lead asks the user.
 4. It runs `git worktree prune`.
 5. It runs `test -L` on `briefs/` and on `outputs/` of the task folder: if
-   one is a link, it stops and asks the user. It lists the task folder,
-   `briefs/` and `outputs/` with `ls -A`, so that it also sees files whose
-   names start with `.`, removes each file by its name with
-   `rm -f` (operating rule 1 allows `rm -f` on literal file names, not a
-   glob), then the empty folders with `rmdir`: `worktrees/`, `briefs/` and
-   `outputs/` if they exist, then the task folder. Each path is absolute and starts with
+   one is a link, it stops and asks the user. It copies `findings.md`, if there is
+   one, to `archive/<task id>/` of the work root, and compares the two files with
+   `cmp`. It never writes over a copy that is there already. When the files
+   differ, it asks the user and removes nothing. Then it lists each file and each
+   link of the task folder with `find`, also in a data or probe folder, removes
+   each one by its name with `rm -f` (operating rule 1 allows `rm -f` on literal
+   file names, not a glob), and removes the empty folders with `rmdir`, the
+   deepest one first. It removes `worktrees/` before the list, so a worktree
+   that is left stops the cleanup. Each path is absolute and starts with
    `{{team.work_dir}}/<task id>`, because the folder where the lead
    starts can have files with the same names. Each path is in
    single quotes, because the work root can have spaces. Never
-   `rm -rf` (rule 1). If `rmdir` fails, a file or a folder is left: the lead
-   reports it and asks the user.
+   `rm -rf` or `find -delete` (rule 1). If `rmdir` fails, a file or a folder is
+   left: the lead reports it and asks the user.
 
 At the start of each new task, the lead lists the task folders in the work
-root and the `task/*` worktrees of each repo it uses
+root, without `archive/`, and the `task/*` worktrees of each repo it uses
 (`git worktree list` in the main checkout of each repo).
 It reports each one that has no open task, and cleans it up only when the
 user says so.

@@ -273,8 +273,8 @@ func gitWorkflowPhrases() []string {
 		"Members do not create or remove worktrees", "If the removal\n   fails, ask the user",
 		"the reviewer runs `git fetch`, then\n`git diff <remote>/<default branch>...task/<task id>`",
 		"Use absolute paths",
-		"Do not stop a process that you did not start", "run `rm -f` on each file by its absolute path",
-		"branch -d", "rmdir", "A member that is not on the `developer` persona commits only",
+		"Do not stop a process that you did not start",
+		"branch -d", "A member that is not on the `developer` persona commits only",
 		"rebase onto `<remote>/<default branch>`", "In the main checkout, the lead only runs git",
 		"run each command of the task in its\n  worktree", "must print nothing",
 		"Run `cd '<worktree>'`, then\n   `git rev-parse --show-toplevel`", "Run `git fetch`, then\n",
@@ -288,16 +288,13 @@ func gitWorkflowPhrases() []string {
 		"Commit only after the checks", "quote their output in your report",
 		"A brief does not set commit trailers or attribution lines",
 		"follows the rules of the repository for them",
-		"`rm -f '{{team.work_dir}}/<task id>/",
 		"Put each path in single quotes", "If git refuses, stop and ask the user",
 		"Run `test -L` on `'{{team.work_dir}}/<task id>/briefs'` and on\n" +
 			"   `'{{team.work_dir}}/<task id>/outputs'`, each as a tool call of its own.\n" +
 			"   Each must exit 1. If one exits 0, it is a link: stop and ask the user.",
-		"and `ls -A` on its `briefs/`\n   and `outputs/` folders, if they exist.",
-		"Then run `rmdir` on each of the folders `worktrees/`, `briefs/` and\n" +
-			"   `outputs/` that exists, for example\n   `rmdir '{{team.work_dir}}/<task id>/briefs'`.",
-		"If `rmdir` fails, a file or a folder is\n   left. Report it and ask the user.",
-		"`rmdir '{{team.work_dir}}/<task id>'`",
+		"Never use `rm -rf` or `find -delete` (rule 1). If `rmdir` fails, a file or a\n" +
+			"   folder is left. Report it and ask the user.",
+		"1. List the task folders in `{{team.work_dir}}`. Skip `archive/`.",
 		"These iron git rules hold whatever the rules of a repository\nsay", "Nobody force-pushes.",
 		"Nobody runs `git stash`", "A member other than the lead never pushes",
 		"The lead pushes only to land a task, and only when the user asks",
@@ -315,11 +312,68 @@ func gitWorkflowPhrases() []string {
 		"check of the lead after a `cd '<worktree>'` is\n  `git rev-parse --show-toplevel`",
 		"If it does not print the path of the\n  worktree, stop and ask the user",
 		"`git -C '<folder>'` in place of `git`",
-		"Run `ls -A '{{team.work_dir}}/<task id>'`", "`rm -f '{{team.work_dir}}/<task id>/briefs/",
 		"only after the landing\n  check. In each repository",
 		"reviewer does not commit",
 		"The rules of the home project load for each member", "follow its rules too",
 		"the rules of the repository that you",
+	}
+}
+
+// TestCleanupOrder checks the order of step 5 of the cleanup: the copy of the
+// findings register is made and compared before the first file goes, and each
+// file goes before its folder.
+func TestCleanupOrder(t *testing.T) {
+	t.Parallel()
+	_, cleanup, _ := strings.Cut(fragment(t, gitFragment), "\n### Cleanup\n")
+	_, five, _ := strings.Cut(cleanup, "\n5. ")
+	const task, archive = "'{{team.work_dir}}/<task id>", "'{{team.work_dir}}/archive/<task id>"
+	last := -1
+	compared := testutil.CountCases(t, 10)
+	for _, command := range []string{
+		"Run `test -L` on `" + task + "/briefs'`",
+		"If the task folder has a `findings.md`, archive it first:",
+		"Run `mkdir -p " + archive + "'`.",
+		"Run `test -e " + archive + "/findings.md'`. If it exits 1, run",
+		"`cp " + task + "/findings.md' " + archive + "/findings.md'`.",
+		"Run `cmp` on the two files. It must exit 0. If it does not, stop and ask the user, and remove nothing.",
+		"`rmdir " + task + "/worktrees'`.",
+		"Run `find " + task + "' ! -type d`. It prints each file and each link,",
+		"Run `rm -f` on each path that it printed, written out in single quotes,",
+		"Run `find " + task + "' -depth -type d`. Run `rmdir` on each folder that it printed, in that order.",
+	} {
+		compared()
+		at := strings.Index(words(five), command)
+		if at < 0 {
+			t.Errorf("step 5 has no %q", command)
+			continue
+		}
+		if at < last {
+			t.Errorf("step 5 has %q before the step that comes before it", command)
+		}
+		last = at
+	}
+}
+
+// TestNoRecursiveDelete checks that no file of the core library and no persona or
+// fragment of the project layer tells a member to remove files with find -delete.
+func TestNoRecursiveDelete(t *testing.T) {
+	t.Parallel()
+	const command = `-depth\s+-delete`
+	scan, err := scanGeneral(corelib.FS, []denyTerm{{command, "find -depth -delete"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(scan.problems) > 0 {
+		t.Errorf("the core removes files with find -delete: %v", scan.problems)
+	}
+	texts := layerFiles(t)
+	if len(texts) == 0 {
+		t.Error("read no file of the project layer")
+	}
+	for name, text := range texts {
+		if strings.Contains(words(text), "-depth -delete") {
+			t.Errorf("%s removes files with find -delete", name)
+		}
 	}
 }
 
@@ -331,7 +385,7 @@ func leadPhrases() []string {
 		"tell it to commit its work on `task/<task id>`",
 		"`task/<task id>:<default branch>`", "Do not merge or fast-forward in the main checkout",
 		"Write literal paths in commands, not shell variables",
-		"This rule is about the `Edit` and `Write` tools\nand changes to code",
+		"This rule is about\nthe `Edit` and `Write` tools and changes to code.",
 		"The git and code search steps of the workflow are\nallowed",
 		"Hand each brief to its member, for example `developer` or `reviewer`,\nas the section Hand-offs says.",
 	}
@@ -392,7 +446,9 @@ func folderPromptCases(t *testing.T) []promptCase {
 					"A clone of a repository goes in a scratch folder outside the work folder only, " +
 					"not in a folder of the task.",
 				"A run of the team keeps its `status.md` and its `log.md` in a folder of its own in the " +
-					"work folder, for example `<date>-run-<name>/`. That folder is not a task folder.",
+					"work folder, for example `<date>-run-<name>/`. That folder is not a task folder. " +
+					"The folder `archive/` is not a task folder either. " +
+					"It keeps the `findings.md` of each task after its cleanup.",
 			},
 			nil,
 		},
@@ -401,7 +457,8 @@ func folderPromptCases(t *testing.T) []promptCase {
 			[]string{
 				"In the work folder, edit only the Markdown files at the top of a task folder and in its " +
 					"`briefs/`, and the files of your `outputs/data-{{persona.name}}/`, " +
-					"not the files in `worktrees/`.",
+					"not the files in `worktrees/`. The one exception is the copy of `findings.md` in " +
+					"`archive/` (see \"Cleanup\" in \"Git workflow\").",
 				"the task folder with its `briefs/` and `outputs/`, and the worktrees",
 			},
 			nil,

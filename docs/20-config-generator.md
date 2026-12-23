@@ -1996,9 +1996,8 @@ not.
 | `docker system prune` | always |
 | one of these behind `xargs` | always: the arguments are built when it runs |
 
-`find '<literal folder>' -mindepth 1 -depth -delete` of the cleanup and
-`rm -f '<file>'` run. `rm -f` with no `-r` is not checked, also on a built
-path.
+`find '<literal folder>' -mindepth 1 -depth -delete` and `rm -f '<file>'` run.
+`rm -f` with no `-r` is not checked, also on a built path.
 
 **Protected files.** The guard refuses a `Write`, `Edit` or `NotebookEdit`,
 a redirection or `tee`, and the destination of `cp`, `mv`, `ln`, `install` or
