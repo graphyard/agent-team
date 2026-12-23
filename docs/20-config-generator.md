@@ -859,7 +859,7 @@ open, ask the user before a reviewer gets more rounds than
 
 ## reviewer
 
-Write your findings in `review-{{persona.name}}.md` in the task folder.
+Write your findings in `outputs/review-{{persona.name}}.md` of the task folder.
 ```
 
 A byte order mark at the start of the file is not part of the first line. A CR
