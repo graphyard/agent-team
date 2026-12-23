@@ -105,7 +105,8 @@ func TestLeadAllowsTaskCheck(t *testing.T) {
 }
 
 // TestLeadRoutesVerdicts checks A31: the lead prompt has one rule for each of
-// the 9 values of VERDICT, with its next step.
+// the 9 values of VERDICT, with its next step, and for the values of a plan
+// review, whose steps differ.
 func TestLeadRoutesVerdicts(t *testing.T) {
 	t.Parallel()
 	prompt := fullPrompt(t, lead)
@@ -119,8 +120,11 @@ func TestLeadRoutesVerdicts(t *testing.T) {
 		{"`changes-requested` (review)", "Write a fix round file for the author of the change with the findings"},
 		{"`merge` (verdict)", "The lead still lands only when the user asks"},
 		{"`no merge` (verdict)", "Then ask for a new verdict on the whole task branch"},
+		{"`merge`, `approve` or `approve-with-nits` (plan)", "start the change"},
+		{"`changes-requested` (plan)", "ask for the next round for the plan"},
+		{"`no merge` (plan)", "Ask for no second plan review"},
 	}
-	compared := testutil.CountCases(t, 9)
+	compared := testutil.CountCases(t, 12)
 	for _, r := range rows {
 		t.Run(r.value, func(t *testing.T) {
 			t.Parallel()
@@ -573,7 +577,7 @@ func TestPromptTemplateNamesExist(t *testing.T) {
 			}
 		}
 	}
-	const wantFiles = 23
+	const wantFiles = 25
 	if files != wantFiles {
 		t.Errorf("read %d files, want %d", files, wantFiles)
 	}

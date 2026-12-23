@@ -56,9 +56,10 @@ func TestTrialRulesNameHeadings(t *testing.T) {
 	files, team := buildProjectLayer(t)
 	trial := words(files[leadTrialFile])
 	prompt := member(t, team, lead).Prompt
-	compared := testutil.CountCases(t, 7)
+	compared := testutil.CountCases(t, 9)
 
 	for _, name := range []string{
+		"Edge cases, risks and questions", "Plan review",
 		"Briefs and reports", "Findings register", "P2 findings", "Review round", "Landing check", "Merge verdict",
 		"Push and merge",
 	} {
@@ -203,7 +204,7 @@ func projectMarks() map[string][]string {
 	reviewerMarks := slices.Concat(items, []string{
 		"Write each new round of your output file as a new level-2 section",
 		"In a round whose scope is a fix, report on the changed code only P0 and P1 findings that the fix caused.",
-		probeRules, rulesInWorktree, reviewerRulesSelfCheck, reviewerRulesRisks,
+		probeRules, rulesInWorktree, reviewerRulesSelfCheck,
 	}, shared)
 
 	return map[string][]string{
@@ -254,9 +255,11 @@ const (
 	stewardOwnerList = "For the backlog items of the batch, follow \"Each improve step\" (section 6.4 of " +
 		"`docs/80-development/50-process-feedback.md`), and section 9 for the changes that need " +
 		"the approval of the owner."
-	stewardLimit = "Before the decision of the user, change no persona, fragment or team, " +
+	stewardLimit = "Before the decision of the user, change no persona, fragment, protocol or team, " +
 		"no backlog item except the records that section 9 of " +
 		"`docs/80-development/50-process-feedback.md` lists, and"
+	stewardItems = "You write the items of the approved batch yourself: they are decisions, " +
+		"not follow-up items that you report to the lead."
 	stewardMeasures   = "Count the measures of each task as section 7.1 says."
 	stewardAttackList = "For the attack list of the plan review, follow section 13.6 of the process page " +
 		"(trial `L-20261222-8105ce`)."
@@ -274,10 +277,9 @@ const (
 		"each lesson that names it to that item, and change nothing else (section 8);"
 	// itemNoWrite to itemException are in the fragment backlog-rows.md.
 	itemNoWrite = "Do not add or change an item file in `docs/80-development/backlog/`, " +
-		"or the page `docs/80-development/40-backlog.md`."
-	itemReport = "Report each needed item (a gap, a deferred finding, a follow-up) in your output file, " +
-		"with its text and its source. The lead writes it and gives it its ID."
-	itemBriefConflict = "Do this also when a brief asks you to write an item, " +
+		"or the page `docs/80-development/40-backlog.md`: they are the list of open work of this project."
+	itemReport        = "The lead writes each item and gives it its ID."
+	itemBriefConflict = "When a brief asks you to write an item, report the item, " +
 		"and say in your output file that the brief conflicts with this rule."
 	itemException = "One exception: a change that closes or narrows an item edits that item with its other docs."
 	// itemLessonWait is in the fragment backlog-rows.md.
@@ -305,9 +307,7 @@ const (
 	developerRulesPointer = "When you change a prompt or a fragment, follow the first paragraph of section 13 " +
 		"(trial `L-20261222-42cd50`)."
 	reviewerRulesSelfCheck = "In a review of a plan, follow section 13.2 (trial `L-20261222-391d23`)."
-	reviewerRulesRisks     = "In your first review of a task, follow section 13.4 (trial `L-20261222-547345`)."
-	adversarialPlanReview  = "A brief with the field `REVIEW SCOPE: the plan` is a plan review: " +
-		"follow section 13.6 (trial `L-20261222-8105ce`)."
+	adversarialPlanReview  = "In a plan review, also follow section 13.6 (trial `L-20261222-8105ce`)."
 	// Where a clone and a probe of the adversarial reviewer go.
 	adversarialScratch = "Trial `I-10`: put a clone or a build that a probe needs in your scratchpad, " +
 		"not in a folder of the task. Put the scripts of a probe, their outputs and your long material in " +
@@ -321,8 +321,7 @@ const (
 func leadRule21Marks() []string {
 	return []string{
 		"21. Backlog items (trial `L-20261216-f0a26a`, owner direction of 2026-12-16).",
-		"A member that finds a needed item (a gap, a deferred finding, a follow-up) " +
-			"reports its content in its report, and you write the item as section 13.3 of the process page says.",
+		"For each follow-up item that a member reports, write the item as section 13.3 of the process page says.",
 		"a. An item that comes up after the `merge` verdict of the whole task branch goes where " +
 			"section 13.3 of the process page says (trial `L-20261222-8dc3c8`).",
 		"For each other item that a task causes, in the task worktree, when no member writes there, " +
@@ -340,7 +339,7 @@ func leadRule21Marks() []string {
 // to the section "The rules of a task" of the process page.
 func leadTaskRuleMarks() []string {
 	return []string{
-		"The core has rules 1 to 4 and 11 now, and the numbers of the other rules stay, " +
+		"The core has rules 1 to 4, 11 and 29 now, and the numbers of the other rules stay, " +
 			"because other files name them:",
 		"Where a rule of section 13 of `docs/80-development/50-process-feedback.md` and a core text or an " +
 			"older trial rule here give two answers, section 13 wins, and the operating rules and the iron git " +
@@ -349,23 +348,21 @@ func leadTaskRuleMarks() []string {
 			"page that this prompt names from `origin/main`: in the main checkout, run `git fetch`, then " +
 			"`git show origin/main:docs/80-development/50-process-feedback.md`.",
 		"6. If a verdict finds a new P1 of the same kind as an earlier one, stop and ask the user for a " +
-			"systematic fix. A plan review follows section 13.6 of the process page, not \"Merge verdict\".",
+			"systematic fix.",
 		"7. At the verdict, follow section 13.5 of the process page (trial `L-20261222-70fa32`), " +
 			"and section 13.3 for the list of the P2 findings (trial `L-20261222-8dc3c8`).",
-		"Do not wait for a review to find them. Then follow section 13.5 of the process page " +
+		"9. For \"Edge cases, risks and questions\", also follow section 13.5 of the process page " +
 			"(trial `L-20261222-70fa32`).",
 		"When you ask the user to take a fix into the task (follow sections 13.3 and 13.5), state the cost",
 		"did not change since the last verdict on the code, rank later findings",
 		"For such findings, follow \"P2 findings\". They do not stop the landing.",
-		// Rules 27 to 31.
+		// Rules 27, 28, 30 and 31.
 		"27. One deliverable (trial `L-20261222-1dfef5`). At the start of a task, and when the task " +
 			"would grow, follow section 13.1 of `docs/80-development/50-process-feedback.md`.",
 		"28. Plan self-check (trial `L-20261222-391d23`). Before you brief a review of a plan, follow " +
 			"section 13.2 of the process page.",
-		"29. Top risks (trial `L-20261222-547345`). At the start of a task, follow section 13.4 of " +
+		"30. Plan review (trial `L-20261222-8105ce`). For \"Plan review\", also follow section 13.6 of " +
 			"the process page.",
-		"30. Plan review (trial `L-20261222-8105ce`). After the self-check of a plan and before any " +
-			"code, follow section 13.6 of the process page.",
 		"31. Two tasks (trial `L-20261222-7b19cd`). Before you start a second task while a task is " +
 			"open, and until both land, follow section 13.7 of the process page.",
 	}
@@ -430,9 +427,8 @@ func leadMarks() []string {
 			"(trial `I-76`).",
 		"The light check replaces the verdict that \"Landing check\" requires, so no verdict needs to name the tip.",
 		"Then run `cmp` on each listed file and its copy, and write the result in `log.md`.",
-		"and the open questions of the design",
-		"Do not wait for a review to find them.",
-		"Each fix brief says: fix the finding and every case of the same kind in code, comments, docs and tests",
+		"10. Trial `I-100`: a fix round file gives the exact search command for the cases of the same kind, " +
+			"in the form of developer check 6.",
 		"rank later findings about tests or docs only as P2",
 		"state the cost: the new criteria, a new design or ADR, and the new code and tests.",
 		"Offer only the options that they allow, or name the conflict in the option.",
@@ -524,7 +520,7 @@ func stewardMarks() []string {
 		"8. Tell the lead, in the message with the path of your report, that the branch is ready for its check. " +
 			"Section 9 of `docs/80-development/50-process-feedback.md` says which check it gets.",
 		// The text after the steps.
-		stewardLimit,
+		stewardLimit, stewardItems,
 		"no `Status` or `Home` of a lesson, except for a retired lesson whose mistake comes back " +
 			"or a `done` lesson that is reopened (section 8).",
 		stewardOwnerList, stewardCounts,
@@ -551,7 +547,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 212)
+	comparedMarks := testutil.CountCases(t, 208)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {
@@ -690,7 +686,7 @@ func TestProjectRulesHaveMarks(t *testing.T) {
 	}
 
 	// The lead has 26 rules, the process steward 8 steps and the developer 4 checks.
-	const want = 38
+	const want = 37
 	if check.rules != want {
 		t.Errorf("compared %d numbered rules, want %d", check.rules, want)
 	}

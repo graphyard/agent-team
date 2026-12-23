@@ -1011,7 +1011,7 @@ list ([section 13.6](#136-the-plan-review)). A record needs no approval
 
 ## 9. Approvals and the light check
 
-- The steward changes no persona, fragment or team in `.agent-team/`, no
+- The steward changes no persona, fragment, protocol or team in `.agent-team/`, no
   question of the attack list, no backlog item (except the records below) and no
   `Status` or `Home` of a lesson before the user approves the item. The one exception is a record. The steward
   writes these records with no approval, before the decisions
@@ -1049,7 +1049,7 @@ list ([section 13.6](#136-the-plan-review)). A record needs no approval
   item 4 on the branch before item 1 is true:
   1. The diff touches only those paths, and the page of a line that item 2
      allows.
-  2. Each change of a persona, fragment, team, attack list, backlog item,
+  2. Each change of a persona, fragment, protocol, team, attack list, backlog item,
      `Status` or `Home` is a record, or matches an item that the user approved, as the
      round brief that brought the decisions names it. The diff may also change
      a status or progress line that an approved decision makes stale, when the
@@ -1202,78 +1202,52 @@ finding. Each earlier item of a task goes on the task branch.
 **Who and when:** the lead at the start of a task, and the first reviewer.
 **Lesson:** `L-20261222-547345`.
 
-At the start of a task, the lead names the top 2 or 3 risks of the task in
-`log.md`, in the brief of the plan review and in the brief of the first review.
-The first review probes these risks first, before the rest.
+The rule is in the core protocol `task-design` (`library/protocols/task-design.md`).
+This repository adds nothing to it.
 
 ### 13.5 Owner decisions
 
 **Who and when:** the lead, from before the design to the verdict.
 **Lesson:** `L-20261222-70fa32`.
 
-Owner decisions come in one batch before the design, from the open questions of
-the design and from the edge cases that the lead lists then. After that, the
-lead decides the edge cases, logs each as a lead
-ruling in `log.md`, and lists them all for the owner at the verdict. During a
-task, the lead asks the owner only for a safety change or a scope change. An
-owner question of a report (`needs-decision`), of a review or of a verdict is an
-edge case of this rule: the lead decides it as a lead ruling, and asks the owner
-at once only for a safety change or a scope change. This rule wins over the line
-`needs-decision` of the core protocol `brief-report`. The answer of the owner to
-the list, in which the owner can change a ruling before the landing, answers
-each such question, as the core protocol `review-round` asks. The line "Find the
-open questions. Ask the owner. Do not choose for the owner." of section 1 of
-`.claude/rules/quality.md` asks for this one batch. An open question that comes
-up after the batch, also before the code of a plan task or of a fix, is an edge
-case, so the lead decides it.
+The rule is in the core protocol `task-design` (`library/protocols/task-design.md`,
+"Edge cases, risks and questions" and "Questions after the batch"). This section
+has only the parts of this repository.
 
-This rule is about the open points of the design and the edge cases, so the
-stops that another decided rule names stay, for example a round or verdict limit,
-a new P1 of the same kind, a refused push or check, a git command that a rule
-tells the lead to ask about, the restart of a member and the go to land. An
-input that only the user can give is such a stop too: `blocked` with a missing
-access, or a probe that members may not run. An approval of the owner that a
-file of `.claude/rules/` asks for while the code is written is such a stop too,
-but the approval to defer a P2 finding is not one (section 13.3).
-A case that the design does not decide is an edge case, and a significant
-difference from what the design decides is a change of the scope, which goes to
-the owner. A plan step that is not done is in the list at the verdict with its
-reason, and the go of the owner to land approves it, but when the step changes
-the scope of the task, for example because a `DONE WHEN` item of the task is not
-met, the lead asks the owner at once.
+The line "Find the open questions. Ask the owner. Do not choose for the owner." of
+section 1 of `.claude/rules/quality.md` asks for the one batch. An open question
+that comes up after the batch, also before the code of a plan task or of a fix, is
+for the lead to decide.
+
+These are inputs that only the user can give: a missing access, and a probe that
+members may not run. An approval of the owner that a file of `.claude/rules/` asks
+for while the code is written is a rule that tells the lead to ask, but the approval
+to defer a P2 finding is not one (section 13.3). A significant difference from what
+the design decides is a change of the scope. A plan step that is not done is in the
+list of the lead rulings with its reason, and the go of the owner to land approves
+it, but when the step changes the scope of the task, for example because a
+`DONE WHEN` item of the task is not met, the lead asks the owner at once.
 
 ### 13.6 The plan review
 
 **Who and when:** the lead, after the self-check of the plan and before any code.
 **Lesson:** `L-20261222-8105ce`.
 
-Each plan gets one fresh adversarial review, a single round. The lead restarts
-the adversarial reviewer fresh for it, as for a verdict (the core protocol
-`merge-verdict`, and trial `I-76`). It reads the plan with its self-check, the design pages, the design
-records, the owner decisions and the named risks, and, as for a verdict, no
-review, `findings.md` or `log.md`. Its brief is from the template
-`verdict-brief`, and its output file is `verdict-<n>-<member>.md`. The brief and
-the output file both have the field `REVIEW SCOPE: the plan`.
+The rule is in the core protocol `task-design` (`library/protocols/task-design.md`,
+"Plan review"), and the questions are in the core fragment `plan-questions`. This
+section has only the parts of this repository.
 
-Its job is to break the design, not to proofread it: first the risks of section
-13.4, then the questions of `.agent-team/feedback/plan-attack-list.md`, which it
-reads in its worktree. Each finding names the risk or the question that found it.
-Bookkeeping stays in the self-check and with the ordinary reviewer.
-
-`merge` says that the plan has no open P0 or P1 finding. A plan has no changed
-behavior yet, so a probe of a claim of the plan against the repository is the
-probe that a `merge` needs. After `merge`, the developer starts the change.
-After `no merge`, the developer fixes the plan, no second plan review runs, and
-the first code review checks these fixes. The rules of the core protocol
-`merge-verdict` for `merge` and `no merge` are for a verdict on the code and do
-not apply to a plan review. The plan review does not count for the limit of whole-branch verdicts
-and is never the verdict of the landing. A task with no plan, such as an improve
-step, a backlog-only task or a light check, has no plan review.
+The lead starts the plan review only after the self-check of the plan (section
+13.2), and trial `I-76` says how it restarts the adversarial reviewer. After the
+questions of the core, the adversarial reviewer asks those of
+`.agent-team/feedback/plan-attack-list.md`, which it reads in its worktree.
+Bookkeeping stays in the self-check and with the ordinary reviewer. An improve step,
+a backlog-only task and a light check have no plan, so they have no plan review.
 
 The attack list grows only from a finding that escaped a plan review, and the
 improve step prunes a question that has stopped catching anything. The process
 steward proposes each change of the list in the batch and makes it after the user
-approves it.
+approves it. A change of a question of the core is a change of the core.
 
 ### 13.7 Two tasks at one time
 

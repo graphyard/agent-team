@@ -2,12 +2,35 @@
 
 - Status: Accepted
 - Date: 2026-12-23
-- Amends: [ADR 0037](0037-task-file-templates.md) (`ROUND` of a verdict brief, the
+- Amends: [ADR 0018](0018-review-rules-in-core.md) (the lead decides an owner question
+  after the batch, and lists its rulings before a landing),
+  [ADR 0037](0037-task-file-templates.md) (`ROUND` of a verdict brief, the
   text of `DEPENDENTS`, a template for `findings.md`, and `task check` reads the
-  three files of the lead), [ADR 0049](0049-merge-gate-in-core.md) (the columns of
-  the findings register, and what confirms a claimed fix)
+  three files of the lead), [ADR 0039](0039-protocols-between-members.md) (a fifth
+  core protocol, `task-design`), [ADR 0046](0046-rules-of-a-task.md) (the home of the
+  rules for the top risks, the owner decisions and the plan review),
+  [ADR 0049](0049-merge-gate-in-core.md) (the columns of the findings register, what
+  confirms a claimed fix, and the lists before the landing)
 
 ## Decision
+
+The core protocol `task-design` (`library/protocols/task-design.md`) is the one home of
+the rules for the start of a task and for the review of a plan.
+
+- **The start.** The lead lists the edge cases and the 2 or 3 top risks in `log.md`, then
+  asks the user all questions of the design in one batch.
+- **After the batch.** The lead decides each open point as a lead ruling. A question goes to
+  the user at once only for the safety or the scope of the task, for an input that only the
+  user can give, or when another rule says so. Before the landing, the user gets the list of
+  the rulings and can change each one.
+- **The plan review.** Each plan gets its review before any code. The members of the team
+  decide who does it, and each value of its `VERDICT` has its own rule.
+- **The questions.** The six questions for a plan are in the core fragment
+  `plan-questions`. A project keeps only the questions that it adds.
+- **The same kind.** Each fix round file asks for each other case of the same kind.
+- **The follow-up items.** A member reports an item, and the lead records it.
+- **The answers of the user.** The member that gets them reports each point with more than
+  one reading as an open question, not as a ruling.
 
 The command `agent-team task check` checks more of the rules that a member can
 forget. The [team workflow, section 5.1](../30-team-workflow.md#51-the-task-file-templates)
@@ -32,6 +55,22 @@ is the one home of the rules of the checks.
 
 | Choice | Why this one | The other way, and what fails with it |
 |---|---|---|
+| A new file `protocols/task-design.md` with three roles | A plan review has other rules for the words `merge` and `no merge` than a verdict on the change. Each has its own section, so one word has one rule | More text in `merge-verdict`: two rules for one `VERDICT` in one section. A fragment: it cannot say that a reviewer needs a lead. The cost is one more include for a project with its own lead persona |
+| Edge cases and risks before the first brief of a member that changes files | A case that the lead finds late changes the design and the brief again. The risks tell the reviewers where to look first | A list from the first review: the code is written then, and each case is a fix round |
+| Risks in the field `MEMBER GOAL` | Each brief has the field, so no format changes | A new field `RISKS`: each template of a project that replaces a core one would fail until it has the field |
+| One batch of questions, then lead rulings | Each late question stops the task until the user answers. The list before the landing keeps the last word with the user | Ask each question when it comes: many stops. Never ask: the lead would change the safety or the scope alone |
+| A plan review only when there is a plan, and the lead decides if there is one | The review finds a wrong design before code depends on it. A small task has no design to attack | A plan for each task: a small fix would need a plan, a fresh context and a review |
+| One plan verdict, and none after `no merge` | The first review of the change reads the same places again, so it can check the fixes | A verdict until `merge`: rounds on a text before any code runs, and each needs a new process |
+| With no adversarial reviewer, the reviewer gets rounds for the plan up to `plan_rounds` | A reviewer needs no new process for the next round, and it knows its findings. So a round costs less than wrong code | One round only: the limit `plan_rounds` would have no use. No rule for this team: an approved plan would lead to the landing check |
+| The rules for a plan say `(plan)`, also for the values of a review | The lead reads one value and finds one rule | The rules of "Review round" for a plan too: `approve` there means "go on to the landing check" |
+| The questions are a fragment that two roles include | Both can review a plan, and the questions have one home | The questions in each role: two copies. Only in the role of the adversarial reviewer: a team without it asks none |
+| The plan review is a `verdict-brief` with `REVIEW SCOPE: the plan` | The template, the output file and its deny rules are there already | A template of its own: a new kind of file, with new names, checks and permissions for the same fields |
+| A plan review does not count for `no_merge_verdicts` | The limit is about a branch that does not get ready. A plan has no such history | Counting it: one bad plan and one bad verdict would stop the task at the user |
+| Six questions in the core, and a project file that can be empty | They hold for each plan. The file is the place where this project adds a question after a finding escapes | All in the project file: a core team has no questions. No project file: a new question of one project would need a change of the core |
+| Each fix round file asks for each case of the same kind | A fix of one place leaves the other places for the next round | Only the developer has the rule: a brief that limits the fix to one file then says something else |
+| A member reports a follow-up item, and the lead records it as a row | One writer, so no two members change one list. The row is there in each team, and a backlog page is not | Each member writes the list of the project: edits of one file on two branches, and a page that a core team may not have |
+| Answers of the user: more than one reading is an open question | A ruling of the member on an answer replaces the decision of the user | A ruling in the report: the lead sees it after the work is done |
+| The steward of this repository needs the owner to change a protocol | A protocol file of the project changes the prompts of several members, as a persona does | No rule: the three lists would allow a change of a prompt as a record |
 | A template `findings` with six columns | The form was only a sentence, so a command could not read it. A table is one line for each finding | The eight columns of the older registers: Source repeats the ID, and three columns say what Finding and Evidence can say. A file for each finding: only the lead writes them, so there is no conflict to avoid |
 | The column Kind, in free words | A count of a mistake is only possible when the row names it. In one task a kind had 4 rows in 3 rounds, and two written rules did not stop it | A fixed list of kinds: the core cannot know the mistakes of a project |
 | The limit of 2 earlier rows, from one or more other rounds | Two earlier rows show that the mistake was in two places, and the new one shows that the fixes did not find each place. It does not matter if one round or two rounds found the first two | 1 row: the first time that a mistake comes back would already ask for a generated test. Rounds in place of rows: two finds in the first review and one in the second would pass. Rows of the same round too: the first review alone could ask for it |
@@ -75,6 +114,10 @@ is the one home of the rules of the checks.
 
 ### Upgrade of a project
 
+- A project whose own lead persona does not extend `core:personas/lead` gets an error at
+  `validate`: a member with the role `reviewer` or `adversarial-reviewer` of `task-design`
+  needs a member with the role `lead`. The repair is one more include,
+  `core:protocols/task-design.md#lead`.
 - A register without the column Kind gets a note. `--landing` still refuses its `open`
   and `fix claimed` rows.
 - A brief from before this change can fail `no-control`, or `bad-value` for its `ROUND`,
@@ -87,6 +130,10 @@ The third column of "The choices" has each one, with what fails.
 
 ## Rationale
 
+The rules for the risks, the owner decisions and the plan review hold for each project, so
+they are core text, and each has one home. The parts that name a page, an item file or a
+trial of this repository stay in its project layer.
+
 The rules for the register, for a repeated kind and for a claimed fix were sentences in
 a prompt, and each one was broken in a real task. A check of the form costs one command
 and does not depend on the memory of the lead. The checks read only forms: a member still
@@ -94,6 +141,7 @@ judges the content.
 
 ## Related
 
-- [Team workflow](../30-team-workflow.md): section 5.1.
-- [Generator design](../20-config-generator.md): section 10.1.
+- [Team workflow](../30-team-workflow.md): sections 5.1 and 7.
+- [Generator design](../20-config-generator.md): sections 7.9 and 10.1.
+- [Process feedback](../80-development/50-process-feedback.md): sections 13.4 to 13.6.
 - [Plan of this change](../80-development/plans/2026-12-23-backport-g4b-plan.md).

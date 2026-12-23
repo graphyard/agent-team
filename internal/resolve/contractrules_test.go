@@ -16,15 +16,19 @@ import (
 )
 
 // contractRule is one rule of the brief with report, of the review round, of the
-// merge verdict or of the exception of the red run rule, or a rule beside them
-// that a member reads with them.
+// merge verdict, of the design of a task or of the exception of the red run
+// rule, or a rule beside them that a member reads with them.
 type contractRule struct {
 	// row is the row of the table of the rules in the plan of the protocols
 	// (section 8). Row 31 is not in that table: it is the sentence of the
 	// design quality standard about protocols (section 11, step 8). Row 32 is
 	// the protocol red-run-exception. Rows 33 to 39 are the merge gate: the
 	// findings register, the P2 findings, the verdict, a tested fix, the limit,
-	// the IDs with the later rounds, and the order in which a reviewer reads.
+	// the IDs with the later rounds, and the order in which a reviewer reads. Rows
+	// 40 to 46 are the design of a task: the edge cases with the risks and the
+	// batch of questions, the questions after it, the plan review, the risks for a
+	// reviewer, the questions for a plan, the fix of each case of the same kind,
+	// and the follow-up items.
 	row int
 	// text is a sentence of the rule, more than one, or a part of one, with
 	// single spaces.
@@ -35,11 +39,12 @@ type contractRule struct {
 }
 
 // contractRules returns the rules and the members of the core default team that
-// read each one. Each sentence of the four protocols is in a row in full, so that
+// read each one. Each sentence of the five protocols is in a row in full, so that
 // no condition of it can go: TestContractRulesCoverProtocols.
 func contractRules() []contractRule {
 	return slices.Concat(memberRules(), briefRules(), loopRules(), landingRules(), reviewerRules(),
-		exceptionRules(), besideRules(), registerRules(), p2Rules(), mergeVerdictRules(), findingRules())
+		exceptionRules(), besideRules(), registerRules(), p2Rules(), mergeVerdictRules(), findingRules(),
+		taskStartRules(), planReviewRules(), planReviewerRules(), sameKindRules())
 }
 
 // memberRules returns the rules of the brief and the report that a member
@@ -117,8 +122,8 @@ func briefRules() []contractRule {
 			"rewrite `status.md`, and give the work to the next member or reviewer.", l},
 		{11, "`blocked` (report or review): Read `OPEN`, give the member the missing input in a new round " +
 			"file, or ask the user when only the user can give it.", l},
-		{11, "`needs-decision` (report): Answer the question in the next round file when the brief, the plan " +
-			"or an earlier owner decision answers it; ask the user when it does not.", l},
+		{11, "`needs-decision` (report): Answer the question in the next round file. When the brief, the plan " +
+			"and the earlier owner decisions do not answer it, follow \"Questions after the batch\".", l},
 		{11, "`failed` (report): Read `EVIDENCE`, write a new round file that changes the approach or the " +
 			"scope, and tell the user when the same task fails twice.", l},
 	}
@@ -134,7 +139,8 @@ func loopRules() []contractRule {
 		{10, "Do this until no review has an open P0 or P1 finding, or the limit on the review rounds stops it.", l},
 		{10, "In each fix round file and each later review brief, give the IDs of the findings in " +
 			"`OPEN FINDINGS`.", l},
-		{12, "These are the rules for the other values of the `VERDICT` of a review:", l},
+		{12, "These are the rules for the other values of the `VERDICT` of a review of the change. " +
+			"For a review of a plan, \"Plan review\" has them:", l},
 		{12, "`approve` (review): Rewrite `status.md`; go on to the landing check.", l},
 		{12, "`approve-with-nits` (review): Do what \"P2 findings\" says. Then go on to the landing check.", l},
 		{12, "`changes-requested` (review): Write a fix round file for the author of the change with the " +
@@ -180,9 +186,11 @@ func landingRules() []contractRule {
 		{15, "With a reviewer or an adversarial reviewer, correct each problem before you land.", l},
 		{15, "With neither, its output is your list of the findings that are not verified.", l},
 		{15, "Then give the user the list of all P2 findings with their states, with " +
-			"each deferred one as a proposed follow-up task, and each owner question of a review or a verdict.", l},
-		{15, "Land only after the user answers each owner question.", l},
-		{15, "When the user then tells you to land, that also approves the list.", l},
+			"each deferred one as a proposed follow-up task, and the list of your lead rulings, with each owner " +
+			"question of a review or a verdict.", l},
+		{15, "The user can change a ruling before the landing.", l},
+		{15, leftToUser, l},
+		{15, "When the user then tells you to land, that also approves both lists.", l},
 	}
 }
 
@@ -280,7 +288,7 @@ func TestContractRulesCoverProtocols(t *testing.T) {
 
 	rules := contractRules()
 	heading := regexp.MustCompile(`(?m)^#.*$`)
-	compared := testutil.CountCases(t, 10)
+	compared := testutil.CountCases(t, 13)
 	for _, section := range phraseTexts(t, corelib.FS) {
 		_, role, ok := strings.Cut(section.name, "#")
 		if !ok {
@@ -323,10 +331,10 @@ func TestContractRules(t *testing.T) {
 		rows[rule.row] = true
 	}
 	// Each row has at least one sentence.
-	if len(rows) != 39 {
-		t.Errorf("the rules cover %d rows, want 39", len(rows))
+	if len(rows) != 46 {
+		t.Errorf("the rules cover %d rows, want 46", len(rows))
 	}
-	compared := testutil.CountCases(t, 182)
+	compared := testutil.CountCases(t, 237)
 	for i, rule := range rules {
 		t.Run(strconv.Itoa(rule.row)+"/"+strconv.Itoa(i), func(t *testing.T) {
 			t.Parallel()

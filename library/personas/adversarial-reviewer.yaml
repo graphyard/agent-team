@@ -40,6 +40,8 @@ prompt: |
 
   {{include "protocols/merge-verdict.md#adversarial-reviewer"}}
 
+  {{include "protocols/task-design.md#adversarial-reviewer"}}
+
   Work in this order:
 
   1. **Requirements.** From the design, the plan, the design records and

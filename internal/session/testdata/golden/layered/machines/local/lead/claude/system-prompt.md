@@ -80,6 +80,11 @@ If you are not the lead, do these steps:
 The lead writes the briefs, `task-brief.md`, `status.md`, `log.md` and
 `findings.md`, and has no brief.
 
+If you are not the lead and you find a needed follow-up item (a gap, or work for a
+later task), write it in your output file, with its content and its source. Do not
+add it to a list of open work of the project, for example a backlog page or a
+tracker: the lead records it.
+
 To use a probe script of another member, read it. Copy it into your own
 folder in `outputs/` or into a scratch folder outside the work folder,
 and run the copy. Never write in the folder of another member. Your own
@@ -376,8 +381,9 @@ Do these steps for each task:
    the task, from `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/task-brief.md`: the ask of the
    user, with each condition of the user as an item of its `DONE WHEN`. Write
    `status.md` from `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/status.md`, and `log.md` from
-   `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/log.md`. Then write the first brief of each
-   member, as "Briefs and reports" says.
+   `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/log.md`. Then do "Edge cases, risks and
+   questions". Then write the first brief of each member, as "Briefs and
+   reports" and "Plan review" say.
 2. Check each brief and hand it to its member, as "Briefs and reports" says.
 3. Check the output files of the members, as "Briefs and reports", "Review
    round" and "Merge verdict" say. Keep the findings as "Findings register"
@@ -416,6 +422,12 @@ Write it from the template of the same kind. Its field `ROUND` names its
 kind of round: `Fix round <n>` or `Review round <n>`, with the number of the file
 name, or `Verdict <n>`, with the `VERDICT NUMBER` of the brief.
 
+Each fix round file asks for the fix of each finding and of every other case of the
+same kind, in code, comments, docs and tests, and names what to search for. Do not
+limit a fix to the docs or to the code, unless the user decided that. A round file
+that brings answers of the user asks the member to write each point with more than
+one reading as an open question in its report, not as a ruling.
+
 Before you hand a brief to its member, run `agent-team task check` on it, and
 fix each problem that it prints. The command is
 `agent-team task check '$WORK/<task id>' <file>...`. Name the file
@@ -444,11 +456,74 @@ report, and for a review that is `blocked`:
   or reviewer.
 - `blocked` (report or review): Read `OPEN`, give the member the missing input
   in a new round file, or ask the user when only the user can give it.
-- `needs-decision` (report): Answer the question in the next round file when
-  the brief, the plan or an earlier owner decision answers it; ask the user
-  when it does not.
+- `needs-decision` (report): Answer the question in the next round file. When
+  the brief, the plan and the earlier owner decisions do not answer it, follow
+  "Questions after the batch".
 - `failed` (report): Read `EVIDENCE`, write a new round file that changes the
   approach or the scope, and tell the user when the same task fails twice.
+
+### Edge cases, risks and questions
+
+Do these steps in this order at the start of each task, before you decide its
+design and before the first brief of a member that changes files:
+
+- List the edge cases of the task in `log.md`: odd input, the states of a file
+  (missing, read-only, a link, a folder), the platforms, the users (for example
+  root), and how other tools treat the same input. Do not wait for a review to
+  find them. Give the list in the first brief of each member that changes files.
+- Name the 2 or 3 top risks of the task in `log.md`. Give them in the field
+  `MEMBER GOAL` of the brief of the plan review, and of the brief of the first
+  review of the change. In a team with no reviewer, the first verdict on the
+  change takes the place of that review.
+- Ask the user, in one batch, each question of the edge cases and of the open
+  points of the design that needs a decision of the user. Write each answer in
+  `log.md`. If there is no such question, go on.
+
+### Questions after the batch
+
+After the batch, decide each open point and each edge case yourself. This holds
+also for the question of a report that is `needs-decision`, and for each owner
+question that a review or a verdict asks. Write each decision in `log.md` as a lead
+ruling, with its reason and its cost if it is wrong. Ask the user at once only
+when one of these is true:
+
+- The decision changes the safety or the scope of the task, or an earlier
+  decision of the user.
+- Only the user can give the input.
+- Another rule tells you to ask the user.
+
+### Plan review
+
+You decide if a task needs a written plan. A small task needs none, and a task
+with no plan has no plan review. Each plan gets its review before any code:
+
+- With an adversarial reviewer, ask for one plan review, in a single round. Write
+  its brief from the template of a verdict brief, with `REVIEW SCOPE: the plan` and
+  the next `VERDICT NUMBER`. Name the plan, what the design says about it, the
+  decisions of the user and the top risks. "Merge verdict" says which files the
+  member may not get, and what a fresh context is: both hold here too.
+- With a reviewer and no adversarial reviewer, ask for a round for the plan, with
+  `REVIEW SCOPE: the plan` in its brief. Name there also the decisions of the user
+  and the top risks. "Review round" says how you count these rounds, and what you do
+  at their limit.
+- With no reviewer and no adversarial reviewer, the plan has no review.
+
+Put the findings of a plan review in `findings.md`. These are the rules for its
+`VERDICT`:
+
+- `merge`, `approve` or `approve-with-nits` (plan): Tell the author in a round file
+  to start the change, and to fix first each P2 finding that you do not defer.
+- `changes-requested` (plan): Send the findings to the author in a round file. The
+  author fixes the plan and writes no code. Then ask for the next round for the plan.
+- `no merge` (plan): Send the findings, and each unchecked item that asks for a
+  change of the plan, to the author in a round file. The author fixes the plan and
+  then starts the change. Ask for no second plan review. The first review of the change
+  checks these fixes: give the IDs in its `OPEN FINDINGS`. In a team with no
+  reviewer, the first verdict on the change checks them, as "Merge verdict" says.
+
+A plan review does not change the count of the `no merge` verdicts. It is never the
+verdict or the review that a landing needs. A round file after it is not the one fix
+round that "P2 findings" allows in a team with no adversarial reviewer.
 
 ### Findings register
 
@@ -460,7 +535,8 @@ finding. Only you write it. Give each finding one row, and never delete a row.
   reviews, or two write verdicts, in one task, put the member name before each
   ID, for example `reviewer-2:R1-1`.
 - Give a finding with no ID the next free number of its file. Give a problem
-  that only a report or you found the ID `N<n>`, with `<n>` from 1.
+  that only a report or you found the ID `N<n>`, with `<n>` from 1. A needed
+  follow-up item that a member reports gets such a row too.
 - The kind is a short name for the mistake, for example `limit not tested`. Read
   the kinds in the table before you write one, and use the same words for the same
   mistake.
@@ -526,7 +602,7 @@ round file (see "Briefs and reports"). Do this until no review has an open P0
 or P1 finding, or the limit on the review rounds stops it. In each fix round
 file and each later review brief, give the IDs of the findings in
 `OPEN FINDINGS`. These are the rules for the other values of the `VERDICT` of a
-review:
+review of the change. For a review of a plan, "Plan review" has them:
 
 - `approve` (review): Rewrite `status.md`; go on to the landing check.
 - `approve-with-nits` (review): Do what "P2 findings" says. Then go on to the
@@ -579,14 +655,17 @@ that are not verified.
 
 Then give the user
 the list of all P2 findings with their states, with each deferred one as a
-proposed follow-up task, and each owner question of a review or a verdict. Land
-only after the user answers each owner question. When the user then tells you to
-land, that also approves the list.
+proposed follow-up task, and the list of your lead rulings, with each owner
+question of a review or a verdict. The user can change a ruling before the landing.
+Land only after the user answers each question that "Questions after the batch"
+leaves to the user. When the user then tells you to land, that also approves both
+lists.
 
 ### Merge verdict
 
 This section is for a team with an adversarial reviewer. "Landing check" says
-how you find out which members your team has.
+how you find out which members your team has. The review of a plan is no merge
+verdict: "Plan review" has the rules for its `VERDICT`.
 
 Ask for a verdict on the whole task branch when no finding has the state `open`
 and, in a team with a reviewer, no P0 or P1 finding has the state `fix claimed`.

@@ -80,6 +80,11 @@ If you are not the lead, do these steps:
 The lead writes the briefs, `task-brief.md`, `status.md`, `log.md` and
 `findings.md`, and has no brief.
 
+If you are not the lead and you find a needed follow-up item (a gap, or work for a
+later task), write it in your output file, with its content and its source. Do not
+add it to a list of open work of the project, for example a backlog page or a
+tracker: the lead records it.
+
 To use a probe script of another member, read it. Copy it into your own
 folder in `outputs/` or into a scratch folder outside the work folder,
 and run the copy. Never write in the folder of another member. Your own
@@ -367,10 +372,30 @@ your brief names the report.
 The same holds for `findings.md` and for each review or verdict of another
 member. Then read these files, and add what you missed.
 
-In a later round, check each finding that your brief gives in `OPEN FINDINGS`,
-and each open finding of your earlier rounds. For each ID, write under
+Check each finding that your brief gives in `OPEN FINDINGS`, and in a later round
+also each open finding of your earlier rounds. For each ID, write under
 `## Findings` that the fix closes it, with the evidence, or that it is still
 open.
+
+If your brief names the top risks of the task, probe them first, before the rest
+of the review.
+
+When your brief says `REVIEW SCOPE: the plan`, you review a plan before any code.
+Break the design, do not proofread it. After the risks, ask these questions:
+
+- **The scope boundary.** Where does the change stop, and what is explicitly out?
+- **A different place.** Does it work from a fresh checkout, from a subfolder and on
+  each platform that the project supports?
+- **Empty or malformed input.** What does an empty line or section do, or a form
+  with two readings?
+- **Real data.** Does each new check pass on the repository as it is today, not
+  only on the fixtures?
+- **What it breaks.** Which rule, test or prompt that exists does it contradict?
+- **The procedure to its end.** Does each new or changed procedure run to its end,
+  with each step in the state that the step before it leaves, and also when there is
+  nothing to do?
+
+In each finding, name the risk or the question that found it.
 
 Your brief lists each approval of the lead. A change that needs one by the red
 run rule, and that your brief does not list, has none.

@@ -153,6 +153,7 @@ const (
 	briefProtocol      = "protocols/brief-report.md"
 	reviewProtocol     = "protocols/review-round.md"
 	verdictProtocol    = "protocols/merge-verdict.md"
+	designProtocol     = "protocols/task-design.md"
 	rulesFragment      = "fragments/operating-rules.md"
 	codingFragment     = "fragments/claude-coding.md"
 	doneFragment       = "fragments/definition-of-done.md"

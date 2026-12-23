@@ -15,9 +15,11 @@
 > the limits with the variable `limit.<name>` (section 8), the check of the
 > file names, the roles of members with their sources, `protocol_roles` in the
 > effective configuration (section 9.4), the check of the team and the core
-> protocols `brief-report`, `review-round`, `merge-verdict` and `red-run-exception`
+> protocols `brief-report`, `review-round`, `merge-verdict`, `task-design` and
+> `red-run-exception`
 > ([ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md),
-> [ADR 0049](90-decisions/0049-merge-gate-in-core.md)).
+> [ADR 0049](90-decisions/0049-merge-gate-in-core.md),
+> [ADR 0050](90-decisions/0050-lead-files-and-task-design.md)).
 > Not yet: the time measurements of section 11. The test times the session
 > writing with the libraries already open. No test times a cold fetch of a
 > library or a source.
@@ -453,8 +455,8 @@ The coding workflow and the rubric both include the red run rule
 include the rule of a mutant (`fragments/mutants.md`), and `reviewer` and
 `adversarial-reviewer` include the rule that they change no file of a worktree
 and run no cleanup step there in a probe (`fragments/no-worktree-change.md`). Both also take the rule that they write
-their own findings first (`fragments/own-findings-first.md`) through their
-protocols.
+their own findings first (`fragments/own-findings-first.md`) and the questions for the
+review of a plan (`fragments/plan-questions.md`) through their protocols.
 `lead` and `developer` name the capability
 `superpowers` (section 7.6), and include the skill rule
 (`fragments/skills.md`): a skill changes no rule of the prompt or of the
@@ -1199,6 +1201,9 @@ setting, and each persona gets them, also a persona that includes nothing.
 | `review-round` | `reviewer` | `lead` | the persona `reviewer` |
 | `merge-verdict` | `lead` | | the persona `lead` |
 | `merge-verdict` | `adversarial-reviewer` | `lead` | the persona `adversarial-reviewer` |
+| `task-design` | `lead` | | the persona `lead` |
+| `task-design` | `reviewer` | `lead` | the persona `reviewer` |
+| `task-design` | `adversarial-reviewer` | `lead` | the persona `adversarial-reviewer` |
 | `red-run-exception` | `lead` | | the persona `lead` |
 | `red-run-exception` | `developer` | `lead` | the persona `developer` |
 | `red-run-exception` | `reviewer` | `lead` | the personas `reviewer` and `adversarial-reviewer` |
@@ -1218,7 +1223,9 @@ the contract of the review round, the findings register, the rule for P2 finding
 and the landing check. `merge-verdict` holds the contract of the verdict on the
 whole task branch. Its limit `no_merge_verdicts: 2` is the number of `no merge`
 verdicts in a row after which the lead asks the user before each further
-verdict. `red-run-exception` holds the approval of a
+verdict. `task-design` holds what comes before the first brief: the edge cases, the top
+risks, the one batch of questions for the user, and the review of a plan.
+`red-run-exception` holds the approval of a
 change that no test can run: the member that changes files names it, the lead
 approves it, and a reviewer reads the approval in its own brief. The role
 `member` of `brief-report` is the
@@ -1228,9 +1235,9 @@ personas needs no lead. No section names a persona or a step of one, because a
 persona of a project can take a role with another name and without the steps of
 the core persona.
 
-The sections `lead` of `brief-report`, `review-round` and `merge-verdict` name
-headings of each other, so a persona that includes one of them includes all
-three. A need names a role of its own protocol only, so the build does
+The sections `lead` of `brief-report`, `review-round`, `merge-verdict` and
+`task-design` name headings of each other, so a persona that includes one of them
+includes all four. A need names a role of its own protocol only, so the build does
 not check this.
 
 A persona of a project that reviews includes
@@ -2487,7 +2494,7 @@ distort the measurement.
   the limit of five P2 findings and the "Not checked" rule. The landing check
   gives each of seven teams its own gate, and none that asks for the work of a
   member that the team does not have. The states of a finding and the rule for
-  P2 findings are each in one text. No persona, fragment or team file of the core names a lesson,
+  P2 findings are each in one text. No persona, fragment, protocol or team file of the core names a lesson,
   a trial or a file of `.agent-team/`. The tests count the members and
   the files that they compared
   ([ADR 0018](90-decisions/0018-review-rules-in-core.md),

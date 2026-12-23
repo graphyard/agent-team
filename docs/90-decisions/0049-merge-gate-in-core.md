@@ -1,6 +1,6 @@
 # ADR 0049: The merge gate in the core
 
-- Status: Accepted; amended by [ADR 0050](0050-lead-files-and-task-design.md) (the columns of the findings register, and what confirms a claimed fix)
+- Status: Accepted; amended by [ADR 0050](0050-lead-files-and-task-design.md) (the columns of the findings register, what confirms a claimed fix, and the lists before the landing)
 - Date: 2026-12-23
 - Amends: [ADR 0012](0012-review-files-by-member.md) (the form of the finding
   IDs, and the verdict that names the tip),

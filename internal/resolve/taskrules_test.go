@@ -20,6 +20,7 @@ const (
 	qualityRulesFile = ".claude/rules/quality.md"
 	docsRulesFile    = ".claude/rules/docs.md"
 	attackListPath   = ".agent-team/feedback/plan-attack-list.md"
+	attackListHead   = "| ID | Name | Question | Added by |"
 )
 
 // pageText is a sentence or a table row that a part of a page holds.
@@ -86,7 +87,7 @@ func checkPageTexts(t *testing.T, texts []pageText, want int32) {
 func TestRulesOfATask(t *testing.T) {
 	t.Parallel()
 
-	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules()), 77)
+	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules()), 61)
 }
 
 // oneToThreeRules returns the sentences of the rule of GV-18 and of parts 1 to
@@ -145,77 +146,46 @@ func fourToSixRules() []pageText {
 	return []pageText{
 		ruleSection("13.4 who", "**Who and when:** the lead at the start of a task, and the first reviewer."),
 		ruleSection("13.4 lesson", "**Lesson:** `L-20261222-547345`."),
-		ruleSection("13.4 name", "At the start of a task, the lead names the top 2 or 3 risks of the task in "+
-			"`log.md`, in the brief of the plan review and in the brief of the first review."),
-		ruleSection("13.4 first", "The first review probes these risks first, before the rest."),
+		ruleSection("13.4 core", "The rule is in the core protocol `task-design` "+
+			"(`library/protocols/task-design.md`). This repository adds nothing to it."),
 
 		ruleSection("13.5 who", "**Who and when:** the lead, from before the design to the verdict."),
 		ruleSection("13.5 lesson", "**Lesson:** `L-20261222-70fa32`."),
-		ruleSection("13.5 batch", "Owner decisions come in one batch before the design, "+
-			"from the open questions of the design and from the edge cases that the lead lists then."),
-		ruleSection("13.5 rulings", "After that, the lead decides the edge cases, logs each as a lead ruling "+
-			"in `log.md`, and lists them all for the owner at the verdict."),
-		ruleSection("13.5 during", "During a task, the lead asks the owner only for a safety change "+
-			"or a scope change."),
-		ruleSection("13.5 question", "An owner question of a report (`needs-decision`), of a review or of a "+
-			"verdict is an edge case of this rule: the lead decides it as a lead ruling, and asks the owner at "+
-			"once only for a safety change or a scope change."),
-		ruleSection("13.5 core report", "This rule wins over the line `needs-decision` of the core protocol "+
-			"`brief-report`."),
+		ruleSection("13.5 core", "The rule is in the core protocol `task-design` "+
+			"(`library/protocols/task-design.md`, \"Edge cases, risks and questions\" and "+
+			"\"Questions after the batch\"). This section has only the parts of this repository."),
 		ruleSection("13.5 quality batch", "The line \"Find the open questions. Ask the owner. Do not choose "+
-			"for the owner.\" of section 1 of `.claude/rules/quality.md` asks for this one batch."),
+			"for the owner.\" of section 1 of `.claude/rules/quality.md` asks for the one batch."),
 		ruleSection("13.5 later question", "An open question that comes up after the batch, also before the "+
-			"code of a plan task or of a fix, is an edge case, so the lead decides it."),
-		ruleSection("13.5 core answer", "The answer of the owner to the list, in which the owner can change a "+
-			"ruling before the landing, answers each such question, as the core protocol `review-round` asks."),
-		ruleSection("13.5 stops", "This rule is about the open points of the design and the edge cases, "+
-			"so the stops that another decided rule names stay, for example a round or verdict limit, "+
-			"a new P1 of the same kind, a refused push or check, a git command that a rule tells the lead "+
-			"to ask about, the restart of a member and the go to land."),
-		ruleSection("13.5 user input", "An input that only the user can give is such a stop too: `blocked` "+
-			"with a missing access, or a probe that members may not run."),
+			"code of a plan task or of a fix, is for the lead to decide."),
+		ruleSection("13.5 user input", "These are inputs that only the user can give: a missing access, and a "+
+			"probe that members may not run."),
 		ruleSection("13.5 repo approval", "An approval of the owner that a file of `.claude/rules/` asks for "+
-			"while the code is written is such a stop too, but the approval to defer a P2 finding is not one "+
-			"(section 13.3)."),
-		ruleSection("13.5 design difference", "A case that the design does not decide is an edge case, and a "+
-			"significant difference from what the design decides is a change of the scope, which goes to the owner."),
-		ruleSection("13.5 step not done", "A plan step that is not done is in the list at the verdict with its "+
-			"reason, and the go of the owner to land approves it, but when the step changes the scope of the task, "+
-			"for example because a `DONE WHEN` item of the task is not met, the lead asks the owner at once."),
+			"while the code is written is a rule that tells the lead to ask, but the approval to defer a P2 "+
+			"finding is not one (section 13.3)."),
+		ruleSection("13.5 design difference", "A significant difference from what the design decides is a change "+
+			"of the scope."),
+		ruleSection("13.5 step not done", "A plan step that is not done is in the list of the lead rulings with "+
+			"its reason, and the go of the owner to land approves it, but when the step changes the scope of the "+
+			"task, for example because a `DONE WHEN` item of the task is not met, the lead asks the owner at once."),
 
 		ruleSection("13.6 who", "**Who and when:** the lead, after the self-check of the plan and before any code."),
 		ruleSection("13.6 lesson", "**Lesson:** `L-20261222-8105ce`."),
-		ruleSection("13.6 one", "Each plan gets one fresh adversarial review, a single round."),
-		ruleSection("13.6 restart", "The lead restarts the adversarial reviewer fresh for it, as for a verdict "+
-			"(the core protocol `merge-verdict`, and trial `I-76`)."),
-		ruleSection("13.6 reads", "It reads the plan with its self-check, the design pages, the design records, "+
-			"the owner decisions and the named risks, and, as for a verdict, no review, `findings.md` "+
-			"or `log.md`."),
-		ruleSection("13.6 template", "Its brief is from the template `verdict-brief`, and its output file "+
-			"is `verdict-<n>-<member>.md`."),
-		ruleSection("13.6 scope field", "The brief and the output file both have the field "+
-			"`REVIEW SCOPE: the plan`."),
-		ruleSection("13.6 job", "Its job is to break the design, not to proofread it: first the risks of "+
-			"section 13.4, then the questions of `.agent-team/feedback/plan-attack-list.md`, "+
-			"which it reads in its worktree."),
-		ruleSection("13.6 names", "Each finding names the risk or the question that found it."),
+		ruleSection("13.6 core", "The rule is in the core protocol `task-design` "+
+			"(`library/protocols/task-design.md`, \"Plan review\"), and the questions are in the core fragment "+
+			"`plan-questions`. This section has only the parts of this repository."),
+		ruleSection("13.6 start", "The lead starts the plan review only after the self-check of the plan "+
+			"(section 13.2), and trial `I-76` says how it restarts the adversarial reviewer."),
+		ruleSection("13.6 questions", "After the questions of the core, the adversarial reviewer asks those of "+
+			"`.agent-team/feedback/plan-attack-list.md`, which it reads in its worktree."),
 		ruleSection("13.6 bookkeeping", "Bookkeeping stays in the self-check and with the ordinary reviewer."),
-		ruleSection("13.6 merge", "`merge` says that the plan has no open P0 or P1 finding."),
-		ruleSection("13.6 merge probe", "A plan has no changed behavior yet, so a probe of a claim of the "+
-			"plan against the repository is the probe that a `merge` needs."),
-		ruleSection("13.6 after merge", "After `merge`, the developer starts the change."),
-		ruleSection("13.6 core", "The rules of the core protocol `merge-verdict` for `merge` and `no merge` are "+
-			"for a verdict on the code and do not apply to a plan review."),
-		ruleSection("13.6 no merge", "After `no merge`, the developer fixes the plan, no second plan review "+
-			"runs, and the first code review checks these fixes."),
-		ruleSection("13.6 limit", "The plan review does not count for the limit of whole-branch verdicts "+
-			"and is never the verdict of the landing."),
-		ruleSection("13.6 no plan", "A task with no plan, such as an improve step, a backlog-only task or "+
-			"a light check, has no plan review."),
+		ruleSection("13.6 no plan", "An improve step, a backlog-only task and a light check have no plan, so "+
+			"they have no plan review."),
 		ruleSection("13.6 list", "The attack list grows only from a finding that escaped a plan review, "+
 			"and the improve step prunes a question that has stopped catching anything."),
 		ruleSection("13.6 steward", "The process steward proposes each change of the list in the batch "+
 			"and makes it after the user approves it."),
+		ruleSection("13.6 core list", "A change of a question of the core is a change of the core."),
 	}
 }
 
@@ -333,9 +303,11 @@ func TestRulePointers(t *testing.T) {
 			"The brief is the file that [section 6.4](#64-the-backlog-in-the-work-of-the-team) names "+
 				"in \"What a task closes\"."),
 		approvalsText("light check list",
-			"Each change of a persona, fragment, team, attack list, backlog item, `Status` or `Home` is a record"),
+			"Each change of a persona, fragment, protocol, team, attack list, backlog item, `Status` or `Home` "+
+				"is a record"),
 		approvalsText("no list change",
-			"The steward changes no persona, fragment or team in `.agent-team/`, no question of the attack list,"),
+			"The steward changes no persona, fragment, protocol or team in `.agent-team/`, no question of the "+
+				"attack list,"),
 		smallFindingText("small findings", "A P2 finding that the lead defers "+
 			"([section 13.3](#133-p2-findings)) and whose fix is a few lines in one file, "+
 			"with no decision of the owner, is a small finding."),
@@ -412,6 +384,12 @@ func TestRuleOneHome(t *testing.T) {
 		// The rules that are in the core now.
 		"forces another review round", "one row per finding", "Only a reviewer verifies",
 		"At most 2 whole-branch verdicts", "no scoped re-review only for P2 findings",
+		"names the top 2 or 3 risks", "come in one batch before the design", "This rule wins over the line",
+		"Each plan gets one fresh adversarial review", "break the design, not to proofread it",
+		"A plan has no changed behavior yet", "no second plan review runs", "does not count for the limit",
+		"list the edge cases of the task", "Do not wait for a review to find them",
+		"every case of the same kind in code", "with more than one reading as an open question",
+		"needed item (a gap", "In your first review of a task",
 		// The lead.
 		"waived (by the owner", "lists the fixed P2 findings", "for the P0 and P1 fixes",
 		"and the plan review do not count", "give the user the list of your lead rulings",
@@ -425,7 +403,7 @@ func TestRuleOneHome(t *testing.T) {
 		"give each row of its table", "propose each change in your batch", "with the rule in one home",
 	}
 
-	compared := testutil.CountCases(t, 41)
+	compared := testutil.CountCases(t, 55)
 
 	for _, group := range []struct {
 		want    int
@@ -483,13 +461,13 @@ func TestMeasureRows(t *testing.T) {
 }
 
 // attackListProblems returns a problem for each fault of the text of the attack
-// list. The list is the table below the title: it has a question, each row has an
-// ID, a name, a text and the finding that added it, and no two rows have the
-// same ID.
+// list. The list is the table below the title: each row has an ID, a name, a text
+// and the finding that added it, and no two rows have the same ID. The table can
+// have no row, because the core has the questions of each project.
 func attackListProblems(text string) []string {
 	rows := designTable(text, "# ")
-	if len(rows) == 0 {
-		return []string{"the file has no table with a question below its title"}
+	if !strings.Contains(text, "\n"+attackListHead) {
+		return []string{"the file has no table with the header " + attackListHead}
 	}
 
 	var problems []string
@@ -520,7 +498,7 @@ func attackListProblems(text string) []string {
 func TestAttackListProblems(t *testing.T) {
 	t.Parallel()
 
-	const head = "# L\n\n| ID | Name | Question | Added by |\n|---|---|---|---|\n"
+	const head = "# L\n\n" + attackListHead + "\n|---|---|---|---|\n"
 
 	const first = head + "| a | n | q | owner, 2026-12-21 |\n"
 
@@ -529,13 +507,14 @@ func TestAttackListProblems(t *testing.T) {
 		problems   []string
 	}{
 		{"two questions", first + "| b | n | q | V1-1 |\n\nWords.\n", nil},
-		{"no question", head, []string{"the file has no table with a question below its title"}},
+		{"no question", head, nil},
+		{"no table", "# L\n\nWords.\n", []string{"the file has no table with the header " + attackListHead}},
 		{"empty cell", first + "| b |  | q | x |\n", []string{`a row has an empty cell: ["b" "" "q" "x"]`}},
 		{"ID two times", first + "| a | n | q | x |\n", []string{`the ID "a" is used two times`}},
 		{"three cells", first + "| b | n | q |\n", []string{`a row has 3 cells, not 4: ["b" "n" "q"]`}},
 	}
 
-	compared := testutil.CountCases(t, 5)
+	compared := testutil.CountCases(t, 6)
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

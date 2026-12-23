@@ -34,6 +34,8 @@ prompt: |
 
   {{include "protocols/review-round.md#reviewer"}}
 
+  {{include "protocols/task-design.md#reviewer"}}
+
   {{include "protocols/red-run-exception.md#reviewer"}}
 
   {{include "fragments/review-rubric.md"}}

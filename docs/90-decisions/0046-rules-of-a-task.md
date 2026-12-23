@@ -1,6 +1,6 @@
 # ADR 0046: The rules of a task
 
-- Status: Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md) (the home of the rule for P2 findings)
+- Status: Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md) (the home of the rule for P2 findings), [ADR 0050](0050-lead-files-and-task-design.md) (the home of the rules for the top risks, the owner decisions and the plan review)
 - Date: 2026-12-22
 - Amends: [ADR 0042](0042-short-improve-steps.md) (the work of the steward in a
   step: the attack list of the plan review),

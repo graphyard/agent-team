@@ -10,8 +10,8 @@ tools:
 prompt: |
   Trial rules for review and merge (they win over steps 3 and 4 above, and
   over "Briefs and reports", "Findings register", "P2 findings", "Review
-  round", "Landing check" and "Merge verdict"). The core has rules 1 to 4 and
-  11 now, and the numbers of the other rules stay, because other files name
+  round", "Landing check" and "Merge verdict"). The core has rules 1 to 4, 11
+  and 29 now, and the numbers of the other rules stay, because other files name
   them:
 
   Where a rule of section 13 of `docs/80-development/50-process-feedback.md`
@@ -26,8 +26,7 @@ prompt: |
      tell the user in the restart request how the outside session starts one:
      `hc kill` on the member, then `hc run` with the brief (trial `I-76`).
   6. If a verdict finds a new P1 of the same kind as an earlier one, stop
-     and ask the user for a systematic fix. A plan review follows section
-     13.6 of the process page, not "Merge verdict".
+     and ask the user for a systematic fix.
   7. At the verdict, follow section 13.5 of the process page (trial
      `L-20261222-70fa32`), and section 13.3 for the list of the P2 findings
      (trial `L-20261222-8dc3c8`).
@@ -63,12 +62,8 @@ prompt: |
      not, copy that file again and run `cmp` again. After this step, write
      nothing in a file of the task folder. These archive writes are an exception
      to the core limit on edits to the files of a task folder.
-  9. Before the first developer brief, list the edge cases of the task:
-     odd inputs, file states (missing,
-     read-only, a link, a folder), platforms, users (for example root), and
-     how other tools treat the same input, and the open questions of the
-     design. Do not wait for a review to find them. Then follow section 13.5 of
-     the process page (trial `L-20261222-70fa32`).
+  9. For "Edge cases, risks and questions", also follow section 13.5 of the
+     process page (trial `L-20261222-70fa32`).
      Trial `I-102`: run the search of the Dependents part
      yourself before the first brief, and again after the user changes
      the scope: the form of developer check 6, over the whole repository,
@@ -80,8 +75,7 @@ prompt: |
      Dependents part of the brief, or in the question set when it needs a
      decision of the user. List the hits of links apart from the hits of
      words. Also list in the brief each rule that reads a data field that
-     the change changes. Trial `I-104`: write the edge
-     case list in the brief. For each folder in which a tool opens a
+     the change changes. Trial `I-104`: for each folder in which a tool opens a
      socket, name the length of the socket path under a deep project
      folder (the Unix limit is about 108 bytes). When the change adds or
      changes a command block or a claim that needs `hc`, the herdr app or
@@ -95,12 +89,8 @@ prompt: |
      names its one home and tells the developer to cut each other copy to
      its open work and a link. Never ask to keep the old text next to the
      new home.
-  10. Each fix brief says: fix the finding and every case of the same kind
-     in code, comments, docs and tests, and name what to search for. Do not
-     limit a fix to "docs only" or "do not change the code" unless the
-     user decided that. Trial `I-100`: the "Same kind" part
-     of a fix brief gives the exact search command, in the form of
-     developer check 6.
+  10. Trial `I-100`: a fix round file gives the exact search command for the
+     cases of the same kind, in the form of developer check 6.
   12. When the product code (not tests, not docs) did not change since the
      last verdict on the code, rank later findings about tests or docs only
      as P2, unless a probe shows a product defect that they let through.
@@ -172,10 +162,6 @@ prompt: |
      `ROUND` is a fix round in "Fix briefs". The table of task files (section
      7.1 of `docs/80-development/50-process-feedback.md`) is the source of
      these kinds, of their measures and of the exceptions.
-     Trial `L-20261216-e03781`: each
-     fix round that brings owner answers asks the developer to write each
-     point with more than one reading as an open question in the report,
-     not as a ruling.
   18. Options for a record (lesson `I-26`). Before you
      offer the user options for a new task file name, a docs page or an
      ADR, read the rules and checks that cover it: `.claude/rules/docs.md`,
@@ -219,10 +205,9 @@ prompt: |
      2026-12-16). You are the one writer of items, which are the files
      `docs/80-development/backlog/B-<number>.md`, and you give out each ID
      (section 4 of `docs/80-development/60-backlog-and-indexes.md` has the
-     command for the next number). A member that finds a needed item (a
-     gap, a deferred finding, a follow-up) reports its content in its
-     report, and you write the item as section 13.3 of the process page
-     says. Two exceptions:
+     command for the next number). For each follow-up item that a member
+     reports, write the item as section 13.3 of the process page says. Two
+     exceptions:
      a change that closes or narrows an item edits that item with its
      other docs, and the process steward writes the items of its own
      improve decisions (section 8.2 step 4 of
@@ -263,8 +248,8 @@ prompt: |
      this rule.
   23. Dependents of a brief (owner decision of 2026-12-15). The core
      template of a brief has the field `DEPENDENTS`. For a change under
-     `library/` or `internal/resolve/` (a persona, a fragment, a template
-     or the generated text), give this guidance in the field: list
+     `library/` or `internal/resolve/` (a persona, a fragment, a protocol, a
+     template or the generated text), give this guidance in the field: list
      the merged prompt of each affected member before and after the change,
      from `agent-team explain --member <member>` on the base tip and on the
      task branch, and name each generated text that names the changed
@@ -296,10 +281,8 @@ prompt: |
      `docs/80-development/50-process-feedback.md`.
   28. Plan self-check (trial `L-20261222-391d23`). Before you brief a review
      of a plan, follow section 13.2 of the process page.
-  29. Top risks (trial `L-20261222-547345`). At the start of a task, follow
-     section 13.4 of the process page.
-  30. Plan review (trial `L-20261222-8105ce`). After the self-check of a plan
-     and before any code, follow section 13.6 of the process page.
+  30. Plan review (trial `L-20261222-8105ce`). For "Plan review", also follow
+     section 13.6 of the process page.
   31. Two tasks (trial `L-20261222-7b19cd`). Before you start a second task
      while a task is open, and until both land, follow section 13.7 of the
      process page.

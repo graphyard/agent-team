@@ -36,6 +36,9 @@ func TestCoreProtocols(t *testing.T) {
 			roles:  map[string][]string{mLead: nil, adversarial: needsLead},
 			limits: map[string]int{"no_merge_verdicts": 2},
 		},
+		designProtocol: {
+			roles: map[string][]string{mLead: nil, mReview: needsLead, adversarial: needsLead},
+		},
 		exceptionProtocol: {
 			roles: map[string][]string{mLead: nil, mDev: needsLead, mReview: needsLead},
 		},
@@ -47,7 +50,7 @@ func TestCoreProtocols(t *testing.T) {
 	if names := slices.Sorted(maps.Keys(want)); !slices.Equal(files, names) {
 		t.Fatalf("the core protocols = %v, want %v", files, names)
 	}
-	compared := testutil.CountCases(t, 4)
+	compared := testutil.CountCases(t, 5)
 	for file, protocol := range want {
 		t.Run(file, func(t *testing.T) {
 			t.Parallel()
@@ -218,27 +221,39 @@ func TestCoreTeamNeeds(t *testing.T) {
 }
 
 // TestCoreNeedsOfProjectPersonas shows what a project with personas of its own
-// sees when it gets the protocol merge-verdict (ADR 0049, "Upgrade of a
-// project").
+// sees when it gets the protocols merge-verdict (ADR 0049, "Upgrade of a
+// project") and task-design (ADR 0050).
 func TestCoreNeedsOfProjectPersonas(t *testing.T) {
 	t.Parallel()
+	const useOwnLead = "members:\n  lead: {persona: project:personas/x}\n"
 	// A project whose own lead persona has the roles of the core before the
-	// protocol merge-verdict, and one whose own persona takes the role
-	// adversarial-reviewer from the protocol that had it.
+	// protocol merge-verdict, without and with the two new includes, and one whose
+	// own persona takes the role adversarial-reviewer from the protocol that had
+	// it.
 	ownLead := "extends: core:personas/claude\nprompt: |\n  " + includeOf("core:"+briefProtocol+"#lead") +
 		"\n\n  " + includeOf("core:"+reviewProtocol+"#lead") +
 		"\n\n  " + includeOf("core:"+exceptionProtocol+"#lead") + "\n"
+	withVerdict := ownLead + "\n  " + includeOf("core:"+verdictProtocol+"#lead") + "\n"
 	judge := "extends: core:personas/claude\nprompt: |\n  " +
 		includeOf("core:"+briefProtocol+"#"+adversarial) + "\n"
-	compared := testutil.CountCases(t, 3)
+	compared := testutil.CountCases(t, 5)
 	for _, tc := range []struct{ name, persona, session, text string }{
 		{
-			"own-lead", ownLead, "members:\n  lead: {persona: project:personas/x}\n",
+			"own-lead", ownLead, useOwnLead,
 			roleNeed(adversarial, "merge-verdict", adversarial, mLead),
 		},
 		{
 			"own-lead-and-no-verdict", ownLead,
-			"members:\n  lead: {persona: project:personas/x}\n  adversarial-reviewer: null\n", "",
+			useOwnLead + "  adversarial-reviewer: null\n",
+			roleNeed(mReview, "task-design", mReview, mLead),
+		},
+		{
+			"own-lead-with-the-verdict", withVerdict, useOwnLead,
+			roleNeed(adversarial, "task-design", adversarial, mLead),
+		},
+		{
+			"own-lead-with-both", withVerdict + "\n  " + includeOf("core:"+designProtocol+"#lead") + "\n",
+			useOwnLead, "",
 		},
 		{
 			"role-that-moved", judge, "members:\n  judge: {persona: project:personas/x}\n",

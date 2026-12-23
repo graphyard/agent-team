@@ -18,7 +18,8 @@ finding. Only you write it. Give each finding one row, and never delete a row.
   reviews, or two write verdicts, in one task, put the member name before each
   ID, for example `reviewer-2:R1-1`.
 - Give a finding with no ID the next free number of its file. Give a problem
-  that only a report or you found the ID `N<n>`, with `<n>` from 1.
+  that only a report or you found the ID `N<n>`, with `<n>` from 1. A needed
+  follow-up item that a member reports gets such a row too.
 - The kind is a short name for the mistake, for example `limit not tested`. Read
   the kinds in the table before you write one, and use the same words for the same
   mistake.
@@ -84,7 +85,7 @@ round file (see "Briefs and reports"). Do this until no review has an open P0
 or P1 finding, or the limit on the review rounds stops it. In each fix round
 file and each later review brief, give the IDs of the findings in
 `OPEN FINDINGS`. These are the rules for the other values of the `VERDICT` of a
-review:
+review of the change. For a review of a plan, "Plan review" has them:
 
 - `approve` (review): Rewrite `status.md`; go on to the landing check.
 - `approve-with-nits` (review): Do what "P2 findings" says. Then go on to the
@@ -137,9 +138,11 @@ that are not verified.
 
 Then give the user
 the list of all P2 findings with their states, with each deferred one as a
-proposed follow-up task, and each owner question of a review or a verdict. Land
-only after the user answers each owner question. When the user then tells you to
-land, that also approves the list.
+proposed follow-up task, and the list of your lead rulings, with each owner
+question of a review or a verdict. The user can change a ruling before the landing.
+Land only after the user answers each question that "Questions after the batch"
+leaves to the user. When the user then tells you to land, that also approves both
+lists.
 
 ## reviewer
 
@@ -158,7 +161,7 @@ field `ROUND` of your brief. `<n>` counts the findings of the round from 1.
 The same holds for `findings.md` and for each review or verdict of another
 member. Then read these files, and add what you missed.
 
-In a later round, check each finding that your brief gives in `OPEN FINDINGS`,
-and each open finding of your earlier rounds. For each ID, write under
+Check each finding that your brief gives in `OPEN FINDINGS`, and in a later round
+also each open finding of your earlier rounds. For each ID, write under
 `## Findings` that the fix closes it, with the evidence, or that it is still
 open.

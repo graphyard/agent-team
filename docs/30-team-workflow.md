@@ -11,7 +11,8 @@
 > [ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md)), and the
 > merge gate with the findings register (sections 3 and 7,
 > [ADR 0049](90-decisions/0049-merge-gate-in-core.md)), and the checks of
-> `findings.md`, `status.md` and `log.md` (section 5.1,
+> `findings.md`, `status.md` and `log.md`, with the design of a task and the
+> review of a plan (sections 5.1 and 7,
 > [ADR 0050](90-decisions/0050-lead-files-and-task-design.md)).
 
 This page describes how the members of a core team work together on a task:
@@ -1122,6 +1123,9 @@ user says so.
      later round as a round file (the pointer in section 5 names the rules).
      Write `status.md` from its template, and keep it current: rewrite it after
      each hand-off.
+     Before the first brief of a member that changes files, do what the core protocol
+     `task-design` says: the edge cases, the top risks and the one batch of questions
+     for the user. Each plan gets its review before any code.
   2. Run `agent-team task check` on each brief that is handed over, and name its
      file: the check of the whole folder can fail on an older output file until
      its member writes the new round. Then give each brief to its member, for
@@ -1150,10 +1154,11 @@ user says so.
   |---|---|
   | `done` (report) | Compare the evidence of each `DONE WHEN` item, run the gates of the task, rewrite `status.md`, and give the work to the next member or reviewer |
   | `blocked` (report or review) | Read `OPEN`, give the member the missing input in a new round file, or ask the user when only the user can give it |
-  | `needs-decision` (report) | Answer the question in the next round file when the brief, the plan or an earlier owner decision answers it; ask the user when it does not |
+  | `needs-decision` (report) | Answer the question in the next round file. When the brief, the plan and the earlier owner decisions do not answer it, "Questions after the batch" of the core protocol `task-design` says who decides |
   | `failed` (report) | Read `EVIDENCE`, write a new round file that changes the approach or the scope, and tell the user when the same task fails twice |
   | a value of a review | What "Review round" of the core protocol `review-round` says |
   | a value of a verdict | What "Merge verdict" of the core protocol `merge-verdict` says |
+  | a value of a review or a verdict with `REVIEW SCOPE: the plan` | What "Plan review" of the core protocol `task-design` says |
 
   The prompt also says: do not write code, do not accept an edit
   outside the work root, and write literal paths in commands, not shell
@@ -1187,7 +1192,7 @@ user says so.
   Neither `lead` nor `reviewer` lists a bare `Write`, because it has no
   path limit. It runs on opus with high effort (owner decision of
   2026-12-15). The tip and the scope of a review, the IDs of its findings and the
-  check of each open finding in a later round are rules of the role `reviewer` of
+  check of each open finding are rules of the role `reviewer` of
   the core protocol `review-round`. The round sections of an output file,
   and that an earlier round stays as written, are core text since the templates:
   the one home is the role `member` of the core protocol `brief-report`

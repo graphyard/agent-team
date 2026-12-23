@@ -26,7 +26,7 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0015 | A brief file for each fix round | [ADR 0015](0015-brief-file-per-fix-round.md) | Accepted; amended by [ADR 0031](0031-lesson-files-for-process-feedback.md), [ADR 0036](0036-round-files-and-start-of-a-task.md), [ADR 0047](0047-subfolders-of-a-task-folder.md) |
 | 0016 | Extra folders in the settings of the member | [ADR 0016](0016-extra-folders-in-settings.md) | Accepted |
 | 0017 | Add and remove entries of a persona tool list | [ADR 0017](0017-additive-tool-lists.md) | Accepted; amended by [ADR 0035](0035-auto-mode-and-named-deny-rules.md) |
-| 0018 | Review rules and orphan checks in the core | [ADR 0018](0018-review-rules-in-core.md) | Accepted; amended by [ADR 0019](0019-general-core.md), [ADR 0031](0031-lesson-files-for-process-feedback.md), [ADR 0037](0037-task-file-templates.md), [ADR 0039](0039-protocols-between-members.md), [ADR 0040](0040-superpowers-skills-and-test-first.md), [ADR 0047](0047-subfolders-of-a-task-folder.md), [ADR 0049](0049-merge-gate-in-core.md) |
+| 0018 | Review rules and orphan checks in the core | [ADR 0018](0018-review-rules-in-core.md) | Accepted; amended by [ADR 0019](0019-general-core.md), [ADR 0031](0031-lesson-files-for-process-feedback.md), [ADR 0037](0037-task-file-templates.md), [ADR 0039](0039-protocols-between-members.md), [ADR 0040](0040-superpowers-skills-and-test-first.md), [ADR 0047](0047-subfolders-of-a-task-folder.md), [ADR 0049](0049-merge-gate-in-core.md), [ADR 0050](0050-lead-files-and-task-design.md) |
 | 0019 | The core library is general | [ADR 0019](0019-general-core.md) | Accepted; amended by [ADR 0020](0020-replies-and-general-core.md), [ADR 0031](0031-lesson-files-for-process-feedback.md), [ADR 0037](0037-task-file-templates.md) |
 | 0020 | Replies by session name, and the General core checks | [ADR 0020](0020-replies-and-general-core.md) | Accepted |
 | 0031 | Lesson files for process feedback | [ADR 0031](0031-lesson-files-for-process-feedback.md) | Accepted; amended by [ADR 0042](0042-short-improve-steps.md), [ADR 0045](0045-governance-of-lessons-and-backlog.md) |
@@ -37,14 +37,14 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0036 | Round files and the start of a task in the core | [ADR 0036](0036-round-files-and-start-of-a-task.md) | Accepted; amended by [ADR 0037](0037-task-file-templates.md), [ADR 0039](0039-protocols-between-members.md), [ADR 0047](0047-subfolders-of-a-task-folder.md) |
 | 0037 | Task file templates and the task check command | [ADR 0037](0037-task-file-templates.md) | Accepted; amended by [ADR 0039](0039-protocols-between-members.md), [ADR 0040](0040-superpowers-skills-and-test-first.md), [ADR 0047](0047-subfolders-of-a-task-folder.md), [ADR 0049](0049-merge-gate-in-core.md), [ADR 0050](0050-lead-files-and-task-design.md) |
 | 0038 | The built-in plugins that the settings turn off | [ADR 0038](0038-built-in-plugins.md) | Accepted; amended by [ADR 0041](0041-built-in-plugins-that-stay-on.md) |
-| 0039 | Protocols between members | [ADR 0039](0039-protocols-between-members.md) | Accepted; amended by [ADR 0040](0040-superpowers-skills-and-test-first.md), [ADR 0049](0049-merge-gate-in-core.md) |
+| 0039 | Protocols between members | [ADR 0039](0039-protocols-between-members.md) | Accepted; amended by [ADR 0040](0040-superpowers-skills-and-test-first.md), [ADR 0049](0049-merge-gate-in-core.md), [ADR 0050](0050-lead-files-and-task-design.md) |
 | 0040 | Superpowers skills in the core, and the test comes first | [ADR 0040](0040-superpowers-skills-and-test-first.md) | Accepted |
 | 0041 | Three built-in plugins are on for each member | [ADR 0041](0041-built-in-plugins-that-stay-on.md) | Accepted |
 | 0042 | Short improve steps and planned lessons | [ADR 0042](0042-short-improve-steps.md) | Accepted; amended by [ADR 0045](0045-governance-of-lessons-and-backlog.md), [ADR 0046](0046-rules-of-a-task.md) |
 | 0043 | A name finds a file only by its exact name | [ADR 0043](0043-exact-file-names.md) | Accepted |
 | 0044 | A guard hook and a member boundary | [ADR 0044](0044-guard-hook-and-member-boundary.md) | Accepted; amended by [ADR 0047](0047-subfolders-of-a-task-folder.md) |
 | 0045 | Governance of lessons and backlog | [ADR 0045](0045-governance-of-lessons-and-backlog.md) | Accepted; amended by [ADR 0046](0046-rules-of-a-task.md) |
-| 0046 | The rules of a task | [ADR 0046](0046-rules-of-a-task.md) | Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md) |
+| 0046 | The rules of a task | [ADR 0046](0046-rules-of-a-task.md) | Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md), [ADR 0050](0050-lead-files-and-task-design.md) |
 | 0047 | The subfolders of a task folder | [ADR 0047](0047-subfolders-of-a-task-folder.md) | Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md) |
 | 0048 | macOS runs only when a person starts it | [ADR 0048](0048-macos-runs-only-by-hand.md) | Accepted |
 | 0049 | The merge gate in the core | [ADR 0049](0049-merge-gate-in-core.md) | Accepted; amended by [ADR 0050](0050-lead-files-and-task-design.md) |

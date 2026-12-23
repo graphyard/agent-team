@@ -88,6 +88,7 @@ func mergeVerdictRules() []contractRule {
 	return []contractRule{
 		{35, "This section is for a team with an adversarial reviewer. \"Landing check\" says how you find out " +
 			"which members your team has.", l},
+		{35, "The review of a plan is no merge verdict: \"Plan review\" has the rules for its `VERDICT`.", l},
 		{35, "Ask for a verdict on the whole task branch when no finding has the state `open` and, in a team " +
 			"with a reviewer, no P0 or P1 finding has the state `fix claimed`.", l},
 		{35, "In the brief, list each finding with the state `fix claimed` as an item of `DONE WHEN`: the place, " +
@@ -135,7 +136,7 @@ func findingRules() []contractRule {
 			"goes up by 1 with each later review.", r},
 		{38, "It is not the number in the field `ROUND` of your brief. `<n>` counts the findings of the round " +
 			"from 1.", r},
-		{38, "In a later round, check each finding that your brief gives in `OPEN FINDINGS`, and each open " +
+		{38, "Check each finding that your brief gives in `OPEN FINDINGS`, and in a later round also each open " +
 			"finding of your earlier rounds.", r},
 		{38, "For each ID, write under `## Findings` that the fix closes it, with the evidence, or that it is " +
 			"still open.", r},
@@ -181,7 +182,10 @@ const (
 	noOpenFindings = "No P0 or P1 finding may be open, and each P2 finding is verified, deferred or waived."
 	asksUser       = "If it has no list, or a name does not show what the member does, ask the user before the " +
 		"first brief"
-	givesList  = "give the user the list of all P2 findings with their states"
+	givesList    = "give the user the list of all P2 findings with their states"
+	givesRulings = "and the list of your lead rulings, with each owner question of a review or a verdict."
+	leftToUser   = "Land only after the user answers each question that \"Questions after the batch\" leaves " +
+		"to the user."
 	runsCheck  = "run `agent-team task check --landing '"
 	corrects   = "With a reviewer or an adversarial reviewer, correct each problem before you land."
 	givesLines = "With neither, its output is your list of the findings that are not verified."
@@ -237,7 +241,8 @@ type landingCase struct {
 	noList        bool // Hand-offs has no list of the members
 }
 
-// landingCases returns the seven teams of the landing check.
+// landingCases returns the eight teams of the landing check and of the plan
+// review.
 func landingCases() []landingCase {
 	const ownName = "security-verdict"
 	return []landingCase{
@@ -253,6 +258,10 @@ func landingCases() []landingCase {
 		{
 			name: "neither", session: "members:\n  reviewer: null\n  adversarial-reviewer: null\n",
 			members: []string{developer, lead}, gate: gateUser,
+		},
+		{
+			name: "two reviewers", session: "members:\n  second: {persona: core:personas/reviewer}\n",
+			members: []string{adversarial, developer, lead, reviewer, "second"}, gate: gateVerdict,
 		},
 		{
 			name:    "two adversarial reviewers",
@@ -283,7 +292,7 @@ func landingParts() map[string][]string {
 	return map[string][]string{
 		needsVerdict: {gateVerdict}, needsReview: {gateReview}, needsUser: {gateUser}, needsUserGo: {gateUser},
 		namesCommit: member, asksForNewOne: member, noOpenFindings: member,
-		givesList: each, asksUser: each,
+		givesList: each, givesRulings: each, leftToUser: each, asksUser: each,
 		// This paragraph is for each team, and it names the team of each step.
 		runsCheck: each, corrects: each, givesLines: each,
 	}
@@ -295,8 +304,8 @@ func landingParts() map[string][]string {
 // section Hand-offs, or asks the user.
 func TestLandingCheckNamesEachTeam(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 7)
-	texts := testutil.CountCases(t, 109)
+	compared := testutil.CountCases(t, 8)
+	texts := testutil.CountCases(t, 142)
 	once := map[bool]int{true: 1}
 	for _, tt := range landingCases() {
 		t.Run(tt.name, func(t *testing.T) {
