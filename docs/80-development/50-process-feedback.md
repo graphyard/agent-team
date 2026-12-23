@@ -1139,11 +1139,13 @@ design](../40-orchestrator.md#54-the-run-end-and-the-improve-phase)).
 ## 13. The rules of a task
 
 The owner decided these rules on 2026-12-21 and 2026-12-22 (GV-15, GV-16,
-GV-17, GV-18). Each rule is a trial [lesson](#8-the-lesson-files). This section
-is their one home, except for the rule for P2 findings, which is in the core
-(section 13.3). A prompt points to a part of this section and does not restate
-it (lesson `L-20261222-42cd50`). The same holds for a rule that a later change
-writes: it has one home, and a prompt points to it.
+GV-17, GV-18). Each part names the [lesson](#8-the-lesson-files) of its rule, and
+the lesson file has the status of the rule. This section is the one home of each
+rule, except where a part names a core text, as sections 13.3 to 13.6 do. The
+core then has the rule, and the part has only what this repository adds. A prompt
+points to a part of this section and does not restate it (lesson
+`L-20261222-42cd50`). The same holds for a rule that a later change writes: it has
+one home, and a prompt points to it.
 [ADR 0046](../90-decisions/0046-rules-of-a-task.md) records the choice.
 
 ### 13.1 One deliverable

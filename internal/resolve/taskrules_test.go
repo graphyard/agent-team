@@ -31,8 +31,7 @@ type pageText struct {
 	want       string
 }
 
-// ruleSection returns a pageText in the section "The rules of a task", the one
-// home of the rules of GV-15 and GV-17.
+// ruleSection returns a pageText in the section "The rules of a task".
 func ruleSection(name, want string) pageText {
 	return pageText{name, processFeedbackPage, "\n## 13. The rules of a task", "\n## 14. ", want}
 }
@@ -82,18 +81,24 @@ func checkPageTexts(t *testing.T, texts []pageText, want int32) {
 }
 
 // TestRulesOfATask checks that the section "The rules of a task" of the process
-// page holds each sentence of the decided rules: the six rules of GV-15 (13.1
-// to 13.6), the two-task rule of GV-17 (13.7) and the rule of GV-18.
+// page holds each sentence of the decided rules that is in this repository: the
+// rules of GV-15 (13.1 to 13.6), the two-task rule of GV-17 (13.7) and the rule of
+// GV-18. A part whose rule is in the core points to it.
 func TestRulesOfATask(t *testing.T) {
 	t.Parallel()
 
-	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules()), 61)
+	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules()), 64)
 }
 
 // oneToThreeRules returns the sentences of the rule of GV-18 and of parts 1 to
 // 3 of the section.
 func oneToThreeRules() []pageText {
 	return []pageText{
+		ruleIntro("status", "Each part names the [lesson](#8-the-lesson-files) of its rule, and the lesson file has "+
+			"the status of the rule."),
+		ruleIntro("home", "This section is the one home of each rule, except where a part names a core text, "+
+			"as sections 13.3 to 13.6 do."),
+		ruleIntro("core", "The core then has the rule, and the part has only what this repository adds."),
 		ruleIntro("pointers", "A prompt points to a part of this section and does not restate it "+
 			"(lesson `L-20261222-42cd50`)."),
 		ruleIntro("later rules", "The same holds for a rule that a later change writes: it has one home, "+
