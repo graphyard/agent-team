@@ -1,6 +1,6 @@
 # ADR 0012: Review and verdict files by member
 
-- Status: Accepted; amended by [ADR 0015](0015-brief-file-per-fix-round.md) (the brief files), [ADR 0018](0018-review-rules-in-core.md) (the verdict file is written by a core persona, and the gate is an open P0 or P1 finding), [ADR 0047](0047-subfolders-of-a-task-folder.md) (the place of the review and verdict files and their allow rules)
+- Status: Accepted; amended by [ADR 0015](0015-brief-file-per-fix-round.md) (the brief files), [ADR 0018](0018-review-rules-in-core.md) (the verdict file is written by a core persona, and the gate is an open P0 or P1 finding), [ADR 0047](0047-subfolders-of-a-task-folder.md) (the place of the review and verdict files and their allow rules), [ADR 0049](0049-merge-gate-in-core.md) (the form of the finding IDs, and the verdict that names the tip)
 - Date: 2026-12-12
 - Amends: [ADR 0010](0010-team-workflow.md) (the review file, the `Edit`
   rule of the core `reviewer`, and the landing check)

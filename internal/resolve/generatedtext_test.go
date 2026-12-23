@@ -39,14 +39,14 @@ func generatedCases() []generatedCase {
 	return []generatedCase{
 		{
 			name: "messages", ref: defaultTeam,
-			kinds:    map[string]int{extMarkdown: 3, ".py": 3},
-			branches: map[string]int{branchHub: 1, branchMember: 2},
+			kinds:    map[string]int{extMarkdown: 4, ".py": 4},
+			branches: map[string]int{branchHub: 1, branchMember: 3},
 		},
 		{
 			name: "messages off", ref: defaultTeam,
 			files:    map[string]string{teamPatchFile: "patches: core:teams/default\nmessages: null\n"},
-			kinds:    map[string]int{extMarkdown: 3},
-			branches: map[string]int{branchNoMessages: 3},
+			kinds:    map[string]int{extMarkdown: 4},
+			branches: map[string]int{branchNoMessages: 4},
 		},
 		{
 			name: "lone member", ref: teamT,

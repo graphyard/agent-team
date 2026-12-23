@@ -3,7 +3,6 @@ roles:
   lead: {}
   member: {}
   developer: {needs: [lead]}
-  adversarial-reviewer: {needs: [lead]}
 ---
 # Brief with report
 
@@ -89,23 +88,10 @@ If you are not the lead, do these steps:
    new round of your output file as a new level-2 section that starts with its own
    field lines. Do not change an earlier round.
 
-The lead writes the briefs, `task-brief.md`, `status.md` and `log.md`, and has no
-brief.
+The lead writes the briefs, `task-brief.md`, `status.md`, `log.md` and
+`findings.md`, and has no brief.
 
 ## developer
 
 You write the code for the tasks that the lead gives you. You commit your work
 on `task/<task id>` in your worktree. Each brief for you says so.
-
-## adversarial-reviewer
-
-Your brief names the worktree, the commits, the design pages, the plan,
-the design records (for example ADRs), the decisions of the owner and the
-verdict number `<n>`. If it does not give an item, write "not given" for
-it under "Not checked" in the verdict, and do not guess it.
-
-Write the verdict as `outputs/verdict-<n>-{{persona.name}}.md` of the task
-folder. Do not write `report-<member>.md`. Put each probe in
-`outputs/probes-{{persona.name}}/` of the task folder, not in a worktree.
-
-Write each field line and each section of the verdict template, in its order.

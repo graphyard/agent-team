@@ -15,14 +15,16 @@ import (
 	corelib "github.com/graphyard/agent-team/library"
 )
 
-// contractRule is one rule of the brief with report, of the review round or
-// of the exception of the red run rule, or a rule beside them that a member
-// reads with them.
+// contractRule is one rule of the brief with report, of the review round, of the
+// merge verdict or of the exception of the red run rule, or a rule beside them
+// that a member reads with them.
 type contractRule struct {
 	// row is the row of the table of the rules in the plan of the protocols
 	// (section 8). Row 31 is not in that table: it is the sentence of the
 	// design quality standard about protocols (section 11, step 8). Row 32 is
-	// the protocol red-run-exception.
+	// the protocol red-run-exception. Rows 33 to 39 are the merge gate: the
+	// findings register, the P2 findings, the verdict, a tested fix, the limit,
+	// the IDs with the later rounds, and the order in which a reviewer reads.
 	row int
 	// text is a sentence of the rule, more than one, or a part of one, with
 	// single spaces.
@@ -32,13 +34,12 @@ type contractRule struct {
 	members []string
 }
 
-// contractRules returns the rules and the members of the core default team,
-// with the adversarial reviewer, that read each one. Each sentence of the three
-// protocols is in a row in full, so that no condition of it can go:
-// TestContractRulesCoverProtocols.
+// contractRules returns the rules and the members of the core default team that
+// read each one. Each sentence of the four protocols is in a row in full, so that
+// no condition of it can go: TestContractRulesCoverProtocols.
 func contractRules() []contractRule {
 	return slices.Concat(memberRules(), briefRules(), loopRules(), landingRules(), reviewerRules(),
-		exceptionRules(), besideRules())
+		exceptionRules(), besideRules(), registerRules(), p2Rules(), mergeVerdictRules(), findingRules())
 }
 
 // memberRules returns the rules of the brief and the report that a member
@@ -130,16 +131,14 @@ func loopRules() []contractRule {
 		{10, "If a review, `review-<member>.md`, has an open P0 or P1 finding, write a new round file " +
 			"(see \"Briefs and reports\").", l},
 		{10, "Do this until no review has an open P0 or P1 finding, or the limit on the review rounds stops it.", l},
-		{10, "A defect that a review gives no rank counts as P1.", l},
+		{10, "In each fix round file and each later review brief, give the IDs of the findings in " +
+			"`OPEN FINDINGS`.", l},
 		{12, "These are the rules for the other values of the `VERDICT` of a review:", l},
 		{12, "`approve` (review): Rewrite `status.md`; go on to the landing check.", l},
-		{12, "`approve-with-nits` (review): As `approve`, and give each P2 finding to the user as a follow-up " +
-			"task in the landing check.", l},
+		{12, "`approve-with-nits` (review): Do what \"P2 findings\" says. Then go on to the landing check.", l},
 		{12, "`changes-requested` (review): Write a fix round file for the author of the change with the " +
 			"findings, then ask for a new review round, unless the limit on the review rounds stops it: then " +
 			"take the open findings to the user.", l},
-		{13, "`merge` (verdict): Rewrite `status.md`", l},
-		{13, "`no merge` (verdict): Write a fix round file with the findings", l},
 		{30, "Count the review rounds of each reviewer in a task.", l},
 		{30, "Each round of a review file is one round, also a scoped one.", l},
 		{30, "A round is a round for the plan when what it reviews is only the plan and the design, such as " +
@@ -155,20 +154,27 @@ func loopRules() []contractRule {
 func landingRules() []contractRule {
 	all, l := coreMembers(), []string{lead}
 	return []contractRule{
-		// The check had two copies, of the lead and of the git workflow, and
-		// now has one.
-		{14, "A review whose scope is the whole task branch must name this commit as reviewed", nil},
-		{14, "Before you land, do the landing check in each repository of the task: in the main checkout of " +
-			"that repository, run `git rev-parse task/<task id>`.", l},
-		{14, "A review whose scope is the whole task branch, in a `review-<member>.md`, must name this commit " +
-			"id as reviewed, and no review may have an open P0 or P1 finding.", l},
-		{14, "A review of a slice, or another partial review, does not count for this commit id.", l},
-		{14, "If no review of the whole task branch names it, give a reviewer a new brief for such a review " +
-			"first.", l},
-		{14, "The lead lands a task only when the user asks, and only after the landing check of the review " +
-			"round.", all},
-		{15, "Before you land, also give the user each open P2 finding as a proposed follow-up task, and each " +
-			"owner question of a review, and land only after the user answers each owner question.", l},
+		{14, "The members of your team decide which check a landing needs. The section Hand-offs lists them.", l},
+		{14, "If it has no list, or a name does not show what the member does, ask the user before the first " +
+			"brief, and write the answer in `log.md`.", l},
+		{14, "With an adversarial reviewer, a landing needs a `merge` verdict whose scope is the whole task " +
+			"branch (see \"Merge verdict\").", l},
+		{14, "With a reviewer and no adversarial reviewer, a landing needs a review whose scope is the whole " +
+			"task branch, in a `review-<member>.md`, with no P0 or P1 finding.", l},
+		{14, "With no reviewer and no adversarial reviewer, tell the user that no member checked the work, and " +
+			"list each finding that is not verified. Land only when the user then says so.", l},
+		{14, "With a reviewer or an adversarial reviewer, do the check in each repository of the task: in the " +
+			"main checkout of that repository, run `git rev-parse task/<task id>`.", l},
+		{14, "The verdict or the review must name this commit id as reviewed.", l},
+		{14, "A verdict or a review of a slice, or another partial one, does not count for this commit id.", l},
+		{14, "A new commit or a rebase after it changes the commit id.", l},
+		{14, "If no verdict or review of the whole task branch names the commit id, ask for a new one first.", l},
+		{14, "No P0 or P1 finding may be open, and each P2 finding is verified, deferred or waived.", l},
+		{14, "The lead lands a task only when the user asks, and only after the landing check.", all},
+		{15, "In each team, before you land, give the user the list of all P2 findings with their states, with " +
+			"each deferred one as a proposed follow-up task, and each owner question of a review or a verdict.", l},
+		{15, "Land only after the user answers each owner question.", l},
+		{15, "When the user then tells you to land, that also approves the list.", l},
 	}
 }
 
@@ -194,7 +200,6 @@ func reviewerRules() []contractRule {
 			"not in a worktree.", a},
 		{19, "Write each field line and each section of the verdict template, in its order.", a},
 		{20, "Only P0 and P1 findings stop the merge.", ra},
-		{20, "Give a proposed follow-up task.", ra},
 		{20, "is a question for the owner, not a finding.", ra},
 	}
 }
@@ -237,7 +242,8 @@ func besideRules() []contractRule {
 			"and fill each value.", all},
 		{21, "Put quoted output, such as the output of a command, in a fenced block (indented in a list item), " +
 			"so that no line of it is read as a field line or a heading line.", all},
-		{22, "The lead writes the briefs, `task-brief.md`, `status.md` and `log.md`, and has no brief.", all},
+		{22, "The lead writes the briefs, `task-brief.md`, `status.md`, `log.md` and `findings.md`, " +
+			"and has no brief.", all},
 		{23, "A brief from the lead that tells a member to commit on `task/<task id>` is the request of the " +
 			"user to commit there.", all},
 		{24, "Write the path of each worktree in the brief.", all},
@@ -262,7 +268,7 @@ func TestContractRulesCoverProtocols(t *testing.T) {
 
 	rules := contractRules()
 	heading := regexp.MustCompile(`(?m)^#.*$`)
-	compared := testutil.CountCases(t, 9)
+	compared := testutil.CountCases(t, 10)
 	for _, section := range phraseTexts(t, corelib.FS) {
 		_, role, ok := strings.Cut(section.name, "#")
 		if !ok {
@@ -278,7 +284,8 @@ func TestContractRulesCoverProtocols(t *testing.T) {
 				"{{persona.name}}", role,
 				"{{limit.plan_rounds}}", "3",
 				"{{limit.code_rounds}}", "3",
-			).Replace(heading.ReplaceAllString(section.text, "")))
+				"{{limit.no_merge_verdicts}}", "2",
+			).Replace(heading.ReplaceAllString(withFragments(t, section.text), "")))
 			for _, rule := range rules {
 				rest = strings.ReplaceAll(rest, rule.text, "|")
 			}
@@ -291,8 +298,6 @@ func TestContractRulesCoverProtocols(t *testing.T) {
 
 // TestContractRules checks that each rule of the contracts is in the prompt
 // of each member that reads it, one time, and in the prompt of no other member.
-// The adversarial reviewer is a member of the team here, because the core
-// default team has none.
 func TestContractRules(t *testing.T) {
 	t.Parallel()
 	prompts := corePrompts(t)
@@ -306,10 +311,10 @@ func TestContractRules(t *testing.T) {
 		rows[rule.row] = true
 	}
 	// Each row has at least one sentence.
-	if len(rows) != 32 {
-		t.Errorf("the rules cover %d rows, want 32", len(rows))
+	if len(rows) != 39 {
+		t.Errorf("the rules cover %d rows, want 39", len(rows))
 	}
-	compared := testutil.CountCases(t, 102)
+	compared := testutil.CountCases(t, 170)
 	for i, rule := range rules {
 		t.Run(strconv.Itoa(rule.row)+"/"+strconv.Itoa(i), func(t *testing.T) {
 			t.Parallel()

@@ -235,7 +235,9 @@ func TestCodegraphTelemetryOff(t *testing.T) {
 		got[name] = fmt.Sprintf("manifest %t %q, launch %q", set, value, exports)
 	}
 	const off = `manifest true "0", launch ["export CODEGRAPH_TELEMETRY='0'"]`
-	want := map[string]string{lead: off, reviewer: off, developer: `manifest false "", launch []`}
+	want := map[string]string{
+		lead: off, reviewer: off, "adversarial-reviewer": off, developer: `manifest false "", launch []`,
+	}
 	if !maps.Equal(got, want) {
 		t.Errorf("CODEGRAPH_TELEMETRY = %v, want %v", got, want)
 	}
@@ -1390,7 +1392,7 @@ func TestPermissionModeOfCoreClaude(t *testing.T) {
 			}
 			env := open(t, newProject(t, t.TempDir(), nil, files), t.TempDir())
 			dir := build(t, env, session.Options{ID: "mode", Now: fixedNow})
-			for _, name := range []string{lead, developer, reviewer} {
+			for _, name := range []string{lead, developer, reviewer, "adversarial-reviewer"} {
 				checkModeFiles(t, filepath.Join(dir, "machines", "local", name), tt.mode)
 			}
 			compared()

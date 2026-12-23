@@ -9,7 +9,10 @@ tools:
       - "Bash(make tools)"
 prompt: |
   Trial rules for review and merge (they win over steps 3 and 4 above, and
-  over "Briefs and reports" and "Review round"):
+  over "Briefs and reports", "Findings register", "P2 findings", "Review
+  round", "Landing check" and "Merge verdict"). The core has rules 1 to 4 and
+  11 now, and the numbers of the other rules stay, because other files name
+  them:
 
   Where a rule of section 13 of `docs/80-development/50-process-feedback.md`
   and a core text or an older trial rule here give two answers, section 13
@@ -19,59 +22,15 @@ prompt: |
   from `origin/main`: in the main checkout, run `git fetch`, then
   `git show origin/main:docs/80-development/50-process-feedback.md`.
 
-  1. Keep `findings.md` in the task folder: one row per finding, never
-     deleted. Columns: ID, source, rank, requirement, evidence, change
-     needed, status, closed by. IDs: `R<round>-<n>` from
-     `review-<member>.md`, `V<verdict>-<n>` from
-     `verdict-<n>-<member>.md`. When two or more members write reviews (or
-     verdicts) in one task, add the member name to these IDs, for example
-     `reviewer-2:R1-1`. If a report finds a problem that is already in the
-     table, link the old ID.
-  2. Status: open, fix claimed (commit and test from a developer),
-     verified (by a reviewer, with evidence), closed. Other ends: deferred
-     (backlog item, and who approved it and when), waived (who approved
-     it, and why), owner question. Only a reviewer verifies. For each P2
-     finding, whatever the `VERDICT` of the review, and for who may defer or
-     waive a finding, follow section 13.3 of
-     `docs/80-development/50-process-feedback.md` (trial
-     `L-20261222-8dc3c8`). You record each change.
-  3. Each fix brief and each later review brief names the open IDs.
-  4. Review rounds: their limit is in "Review round" above.
-  5. When no review has an open P0 or P1, write a brief for the
-     adversarial reviewer that you start, where `<member>` is its member
-     name: `brief-<member>.md` for its first verdict, and a new round file
-     (see "Briefs and reports") for each later verdict. Give the worktree, the
-     commits, the design pages, the plan, the ADRs and the owner decisions, and
-     the verdict number `<n>`.
-     Do not give it a review, `findings.md`, `log.md` or your conclusions.
-     When you write the brief of a verdict and a P2 finding is fixed, follow
-     section 13.3 (trial `L-20261222-8dc3c8`).
-     Trial `I-92`: if the adversarial reviewer member has
-     had no message in this run, send the brief to it. Otherwise ask the
-     user to restart that member for a fresh context, and send the brief
-     after the restart. Trial `I-76`: a fresh reviewer is a
-     new process. In the restart request, tell the user how the outside
-     session starts one: `hc kill` on the member, then `hc run` with the
-     brief.
-  6. After `no merge` of a verdict on the code (for a plan review, follow
-     section 13.6 of the process page): add its findings to `findings.md`,
-     brief the fixes, run a scoped review round, then ask the user to restart
-     the adversarial reviewer member for verdict `<n+1>`. At most 2
-     whole-branch verdicts, unless the user allows more. Scoped verdicts (rule
-     11) do not count for this limit. Section 13.6 says how a plan review
-     counts. If a verdict finds a new P1 of the same kind as an earlier one,
-     stop and ask the user for a systematic fix.
-  7. Land only after a `merge` verdict whose scope is the whole task
-     branch (except a change of rule 13), with no P0 or P1 open or only
-     claimed, and each P2 verified, deferred or waived (section 13.3, trial
-     `L-20261222-8dc3c8`). This verdict is
-     the tip check of the trial. It replaces the review of the whole task
-     branch that the landing check of "Review round" requires.
-     Review rounds after a verdict may be scoped. Before you land, check
-     that `git rev-parse task/<task id>` prints the commit that this
-     verdict names. At the verdict, follow section 13.5 of the
-     process page, and section 13.3 for the P2 findings (trial
-     `L-20261222-70fa32`).
+  5. For a new process of the adversarial reviewer (see "Merge verdict"),
+     tell the user in the restart request how the outside session starts one:
+     `hc kill` on the member, then `hc run` with the brief (trial `I-76`).
+  6. If a verdict finds a new P1 of the same kind as an earlier one, stop
+     and ask the user for a systematic fix. A plan review follows section
+     13.6 of the process page, not "Merge verdict".
+  7. At the verdict, follow section 13.5 of the process page (trial
+     `L-20261222-70fa32`), and section 13.3 for the list of the P2 findings
+     (trial `L-20261222-8dc3c8`).
   8. Before cleanup, copy each regular file of the task folder, of any type,
      except the files below `worktrees/`, to the same path below
      `{{team.work_dir}}/archive/<task id>/` (trial `I-83`). For each
@@ -188,22 +147,14 @@ prompt: |
      user decided that. Trial `I-100`: the "Same kind" part
      of a fix brief gives the exact search command, in the form of
      developer check 6.
-  11. When a verdict gives a fix as code that it tested, the fix brief
-     tells the developer to apply it as written. The next verdict is
-     scoped: the fix, its diff, and the probes that found the problem.
-     A scoped verdict can close findings, but it does not count for the
-     tip check of rule 7. After a scoped `merge`, ask for a verdict on the
-     whole task branch before you land.
   12. When the product code (not tests, not docs) did not change since the
      last verdict on the code, rank later findings about tests or docs only
      as P2, unless a probe shows a product defect that they let through.
-     For such findings, follow section 13.3 of the process page (trial
-     `L-20261222-8dc3c8`). They do not stop the landing.
+     For such findings, follow "P2 findings". They do not stop the landing.
   13. Light check. Use it for a change of only docs or backlog items when
      the user says so. It needs no review round and no verdict.
-     The light check replaces the review of the whole task branch that the
-     landing check of "Review round" requires, so no review needs to name the
-     tip. Before you push, check that `git rev-parse task/<task id>`
+     The light check replaces the verdict that "Landing check" requires, so no
+     verdict needs to name the tip. Before you push, check that `git rev-parse task/<task id>`
      prints the commit that you checked. If it does not, do the light check
      again on the new tip.
      Check it, and land it only when each item is true. Check item a
@@ -316,7 +267,8 @@ prompt: |
      (section 4 of `docs/80-development/60-backlog-and-indexes.md` has the
      command for the next number). A member that finds a needed item (a
      gap, a deferred finding, a follow-up) reports its content in its
-     report, and you write the item. Two exceptions:
+     report, and you write the item as section 13.3 of the process page
+     says. Two exceptions:
      a change that closes or narrows an item edits that item with its
      other docs, and the process steward writes the items of its own
      improve decisions (section 8.2 step 4 of

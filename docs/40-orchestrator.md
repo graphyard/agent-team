@@ -739,10 +739,11 @@ its own review and merge, before S2a1: G1 to G4.
    [ADR 0039](90-decisions/0039-protocols-between-members.md).
 9. The task of the `test-driven-development` skill of the developer; done:
    [ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md).
-10. G4, the review and lead rules, moved as protocols: the
-    `adversarial-reviewer` member of the core default team, the verdict gate
-    of the lead and the other lead rules (part (3) of `B-042`). It
-    uses the protocols that the task of item 8 builds.
+10. G4, the review and lead rules, moved as protocols, in two tasks. The merge
+    gate is done: the `adversarial-reviewer` member of the core default team, the
+    verdict, the findings register and the rule for P2 findings
+    ([ADR 0049](90-decisions/0049-merge-gate-in-core.md)). The other lead rules are
+    open (`B-042`).
 11. S2a1 and the other steps of this section, in their order.
 
 The templates task ran with one developer. It no longer carried the

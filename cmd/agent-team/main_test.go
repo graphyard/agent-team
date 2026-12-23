@@ -715,7 +715,7 @@ func TestCoreLibraryEmbedded(t *testing.T) {
 		"capabilities/codegraph.yaml", "capabilities/plain-english.yaml", "capabilities/tokeneconomizer.yaml",
 		"fragments/claude-coding.md", "fragments/codegraph.md", "fragments/design-quality.md",
 		"fragments/git-workflow.md", "fragments/operating-rules.md", "fragments/review-rubric.md",
-		"fragments/work-folder.md",
+		"fragments/own-findings-first.md", "fragments/work-folder.md", "protocols/merge-verdict.md",
 		"patches/tokeneconomizer/toolprune-off.patch",
 	}
 	for _, p := range files {

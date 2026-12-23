@@ -385,13 +385,14 @@ func TestFragmentsAreIncluded(t *testing.T) {
 		t.Errorf("no persona, team, capability or used fragment includes %s", u)
 	}
 	// claude-coding, codegraph, definition-of-done, design-quality,
-	// git-workflow, mutants, no-worktree-change, operating-rules, red-run,
-	// review-rubric, skills and work-folder, the sections lead, member,
-	// developer and adversarial-reviewer of brief-report, the sections lead,
-	// developer and reviewer of red-run-exception, and the sections lead and
-	// reviewer of review-round.
+	// git-workflow, mutants, no-worktree-change, operating-rules,
+	// own-findings-first, red-run, review-rubric, skills and work-folder, the
+	// sections lead, member and developer of brief-report, the sections lead,
+	// developer and reviewer of red-run-exception, the sections lead and
+	// reviewer of review-round, and the sections lead and adversarial-reviewer
+	// of merge-verdict.
 	// The project layer changes with the improve step, so its count is not fixed.
-	const wantCore = 21
+	const wantCore = 23
 	if scan.checked[libCore] != wantCore || scan.checked[libProject] == 0 {
 		t.Errorf("checked %d core and %d project fragments, want %d and at least 1",
 			scan.checked[libCore], scan.checked[libProject], wantCore)

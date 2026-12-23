@@ -65,6 +65,7 @@
       "Edit(/$WORK/*/*.md)",
       "Edit(/$WORK/*/briefs/*.md)",
       "Edit(/$WORK/*/outputs/data-lead/**/*)",
+      "Edit(/$WORK/archive/*/findings.md)",
       "Glob",
       "Grep",
       "Read",

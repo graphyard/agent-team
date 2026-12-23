@@ -114,11 +114,10 @@ such as `process-steward`. The first content is the set of personas that the
 first dogfood run tried. A backport (section 8.2) removes its project copy,
 except a project part. The adversarial reviewer persona, the review rubric
 and the design quality standard are in the core since
-[ADR 0018](../90-decisions/0018-review-rules-in-core.md). The default team of
-the core has no adversarial reviewer member and the core lead has no verdict
-gate, so this project adds the member in `.agent-team/teams/default.yaml` and
-keeps the verdict rules in `.agent-team/personas/lead-trial.yaml`, until the
-lead rules of lesson `I-3` are backported. This project also adds
+[ADR 0018](../90-decisions/0018-review-rules-in-core.md). The member
+`adversarial-reviewer`, the merge verdict, the findings register and the rounds of
+a reviewer are in the core since
+[ADR 0049](../90-decisions/0049-merge-gate-in-core.md). This project adds
 `developer-2`, a second member on `core:personas/developer`, which works on
 another task at the same time as `developer` (owner decision, 2026-12-19).
 Each of the two has a task folder, a branch and a worktree of its own. For two
@@ -129,13 +128,8 @@ reviewer, whose briefs wait in a queue, and use `reviewer` and `reviewer-2`.
 two tasks is not the trial of
 [parallel developers](../45-parallel-developers.md), which is about one
 task. What stays in the project layer
-for the reviewers is the review round protocol of lesson `I-2` without its round
-sections (the finding IDs and the check of each open finding are a trial until
-the lead rules of `I-3` are backported, because they need them; the round
-sections and "an earlier round stays as written" are core text since
-[ADR 0037](../90-decisions/0037-task-file-templates.md)), the
-trial text of lesson `I-89`, the process notes rule, which are features of
-this loop (section 2), the backlog items rule of trial `L-20261216-f0a26a`
+for the reviewers is the trial text of lesson `I-89`, the process notes rule,
+which is a feature of this loop (section 2), the backlog items rule of trial `L-20261216-f0a26a`
 (`.agent-team/fragments/backlog-rows.md`, which the developer also
 includes), and the "General core" check and its rank, which are rules of
 this repository
@@ -710,8 +704,7 @@ code fix when its `Home` names a live item (the status `open`, `blocked`,
 `decision` or `planned`; [backlog design, section 3.3](60-backlog-and-indexes.md#33-the-values))
 whose kind is `safety`, `bug` or `tooling`, or whose target is `shellwarden`,
 whatever the status of the lesson (owner decision GV-11, 2026-12-21). The target
-`shellwarden` keeps `I-15` and `I-94` in the rule while their guard fix is open
-there: their `Home` names the item `B-097`, a decision item. A lesson that waits
+`shellwarden` counts for each kind of item, also for a decision item. A lesson that waits
 has no `streak` part and gets no proposal of `done`, and a test refuses a
 `streak` part or the status `done` in it. When the steward finds a slip of such
 a lesson in an archive, it adds the `Recent` line
@@ -1106,10 +1099,10 @@ list ([section 13.6](#136-the-plan-review)). A record needs no approval
 
   No review round and no verdict. The same light check applies to other
   changes of only docs or backlog items, when the user says so. The light
-  check replaces the landing check of the core protocol `review-round`
+  check replaces the verdict that the landing check of the core protocol `review-round` asks for
   ([configuration generator design, section
-  7.9](../20-config-generator.md#79-protocols)), so no review needs to name the
-  tip.
+  7.9](../20-config-generator.md#79-protocols)), so no review and no verdict needs
+  to name the tip.
   Before the push, the lead must still check that `git rev-parse task/<task id>`
   prints the commit that the lead checked. If it does not, the lead must do
   the light check again on the new tip.
@@ -1146,10 +1139,10 @@ design](../40-orchestrator.md#54-the-run-end-and-the-improve-phase)).
 
 The owner decided these rules on 2026-12-21 and 2026-12-22 (GV-15, GV-16,
 GV-17, GV-18). Each rule is a trial [lesson](#8-the-lesson-files). This section
-is their one home. A prompt points to a part of this section and does not restate
+is their one home, except for the rule for P2 findings, which is in the core
+(section 13.3). A prompt points to a part of this section and does not restate
 it (lesson `L-20261222-42cd50`). The same holds for a rule that a later change
-writes: it has one home, and a prompt points to it. The group G4 of the
-backport moves the rules to protocols later.
+writes: it has one home, and a prompt points to it.
 [ADR 0046](../90-decisions/0046-rules-of-a-task.md) records the choice.
 
 ### 13.1 One deliverable
@@ -1180,30 +1173,20 @@ it.
 
 ### 13.3 P2 findings
 
-**Who and when:** the lead, the developer and the reviewers, in each review round
-and verdict.
+**Who and when:** the lead, at the verdict and after it.
 **Lesson:** `L-20261222-8dc3c8`.
 
-Only a P0 or P1 finding forces another review round. A finding with no rank
-counts as P1, as the core protocol `review-round` says. The developer fixes the
-P2 and lower findings in the same round, with a test where one fits, and there is
-no scoped re-review only for P2 findings. A review with only P2 findings gets a
-fix round and no further review round. After a `no merge` verdict, the developer
-fixes its P2 findings in the same round as the P0 and P1 findings.
+The rule for P2 findings is in the role `lead` of the core protocol
+`review-round` (`library/protocols/review-round.md`, "P2 findings" and "Landing
+check"). This section has only the parts of this repository.
 
-The final verdict verifies the P2 fixes. The brief of that verdict lists each
-fixed P2 finding as a statement to check: the place, what must be true now and
-its test, with no finding ID, no reviewer and no conclusion.
-
-The lead may defer a P2 finding with a backlog item, as a lead ruling, and lists
-it for the owner at the verdict. That list has all P2 rows of `findings.md` at
-one time, the deferred ones as proposed backlog items. The go of the owner to
-land approves the list. This is also the way for a P2 finding of a `merge`
-verdict of the whole task branch, because its fix would need a new verdict.
-Only the owner waives a finding, and nobody but the owner defers a P0 or P1
-finding. The lead does not ask the user to fix or defer a P2 finding during a
-task. Rule 15 of the lead says which fix goes to a task of its own (lesson
-`I-18`).
+The proposed follow-up task of a deferred finding is a backlog item. This holds
+also for a problem that only a report or the lead found: it gets a row and a
+rank in `findings.md` as the core protocol says, and an item when the lead
+defers it. The lead defers a P2 finding as a lead ruling, and gives the owner
+the list of the P2 findings at the verdict, with the list of its rulings
+(section 13.5). Rule 15 of the lead says which fix goes to a task of its own
+(lesson `I-18`).
 
 A backlog item that comes up after the `merge` verdict of the whole task branch,
 such as the item of a P2 finding of that verdict, does not go on the task
@@ -1264,8 +1247,8 @@ met, the lead asks the owner at once.
 **Lesson:** `L-20261222-8105ce`.
 
 Each plan gets one fresh adversarial review, a single round. The lead restarts
-the adversarial reviewer fresh for it, as for a verdict (trials `I-92` and
-`I-76`). It reads the plan with its self-check, the design pages, the design
+the adversarial reviewer fresh for it, as for a verdict (the core protocol
+`merge-verdict`, and trial `I-76`). It reads the plan with its self-check, the design pages, the design
 records, the owner decisions and the named risks, and, as for a verdict, no
 review, `findings.md` or `log.md`. Its brief is from the template
 `verdict-brief`, and its output file is `verdict-<n>-<member>.md`. The brief and
@@ -1280,9 +1263,9 @@ Bookkeeping stays in the self-check and with the ordinary reviewer.
 behavior yet, so a probe of a claim of the plan against the repository is the
 probe that a `merge` needs. After `merge`, the developer starts the change.
 After `no merge`, the developer fixes the plan, no second plan review runs, and
-the first code review checks these fixes. The lines `merge` and `no merge` of
-step 3 of the lead are for a verdict on the code and do not apply to a plan
-review. The plan review does not count for the limit of whole-branch verdicts
+the first code review checks these fixes. The rules of the core protocol
+`merge-verdict` for `merge` and `no merge` are for a verdict on the code and do
+not apply to a plan review. The plan review does not count for the limit of whole-branch verdicts
 and is never the verdict of the landing. A task with no plan, such as an improve
 step, a backlog-only task or a light check, has no plan review.
 

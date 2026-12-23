@@ -9,13 +9,13 @@ BUILDS ON: <the file that this round builds on, or none for a first brief>
 TASK GOAL: <the GOAL of task-brief.md, copied word for word>
 MEMBER GOAL: <the goal of this brief>
 WORKTREES: <the path and the branch of each worktree that the member may use, or none>
-READ FIRST: <the files to read first>
+READ FIRST: <the files to read before the member writes its own findings: no report>
 SCOPE: <what the member may do>
 OUT OF SCOPE: <what the member may not do>
 TASK DONE WHEN: <the items of the DONE WHEN of task-brief.md, copied word for word>
 DONE WHEN:
 - D<n> [<kind>] serves <T-IDs>: <condition>
-MAY NOT READ: <the review files, log.md, status.md, the notes of the lead, each earlier verdict and each data folder of a reviewer in outputs/>
+MAY NOT READ: <the review files, findings.md, log.md, status.md, the notes of the lead, each earlier verdict and each data folder of a reviewer in outputs/>
 FILE TO WRITE: <verdict-<n>-<member>.md>
 HOW TO REPORT: <how the member hands off: the message and its content>
 VERDICT NUMBER: <the number n of the verdict, from 1>

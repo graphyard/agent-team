@@ -26,7 +26,7 @@ Match each requirement with the facts. Name each requirement that no fact meets,
 
 ## Findings
 
-Write each finding with its rank (P0, P1 or P2), its requirement or fact, its evidence and the change that fixes it.
+Write each finding with its ID, its rank (P0, P1 or P2), its requirement or fact, its evidence and the change that fixes it.
 
 ## Owner questions
 

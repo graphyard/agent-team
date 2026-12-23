@@ -8,7 +8,9 @@
 > and the lead steps that use them (sections 5 and 7), and the red run rule
 > with the test first, the approval of the exception "no test can run" and the
 > skills of `lead` and `developer` (sections 5.2, 6 and 7,
-> [ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md)).
+> [ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md)), and the
+> merge gate with the findings register (sections 3 and 7,
+> [ADR 0049](90-decisions/0049-merge-gate-in-core.md)).
 
 This page describes how the members of a core team work together on a task:
 the lead delegates, the members share a work folder, and each task has its
@@ -128,37 +130,25 @@ The owner decided these questions later on 2026-12-11:
   worktree, it detaches the worktree at `<remote>/<default branch>` and
   runs `git branch -d` there, so `-d` checks the merge against the remote
   branch and not against the local default branch (section 6.2).
-- **Land only the reviewed commit.** Before it lands a task, the lead
-  checks that a review names the commit of
-  `git rev-parse task/<task id>` as reviewed. If not, it gives a reviewer a
-  new brief first. The reviewer writes the full commit id of the tip that
-  it reviewed.
+- **Land only the reviewed commit.** The verdict or the review that the gate
+  of the team asks for names the full commit id of the tip that the lead lands.
 
 [ADR 0010](90-decisions/0010-team-workflow.md) records these decisions.
 
-The owner decided on 2026-12-12 which review counts for the landing check
-([ADR 0012](90-decisions/0012-review-files-by-member.md)). A review whose
-scope is the whole task branch must name the tip of the branch as reviewed,
-and no review may have an open defect. The owner decided on 2026-12-15 that
-the gate is an open P0 or P1 finding, and that a defect that a review gives
-no rank counts as P1, so a team without the rubric blocks on each defect
-([ADR 0018](90-decisions/0018-review-rules-in-core.md)). A review of a
-slice, or another partial review, does not count for the tip. So that the
-lead can apply the rule, each review round states its scope next to the
-commit id: the whole task branch, or which commits or finding IDs.
+The members of a team decide which check a landing needs
+([ADR 0049](90-decisions/0049-merge-gate-in-core.md)): a `merge` verdict of an
+adversarial reviewer, as in the default team, else a review, else the word of
+the user. Each round states its scope next to the commit id
+([ADR 0012](90-decisions/0012-review-files-by-member.md)). A finding with no rank
+counts as P1, so a team without the rubric stops on each finding
+([ADR 0018](90-decisions/0018-review-rules-in-core.md)). The core protocols
+`review-round` and `merge-verdict` are the one home of these rules, of the
+findings register and of the rule for P2 findings
+([configuration generator design, section
+7.9](20-config-generator.md#79-protocols)).
 
-The owner decided on 2026-12-15 that the review rules of the first dogfood
-runs move into the core library
-([ADR 0018](90-decisions/0018-review-rules-in-core.md)):
+Two more review rules are in the core library:
 
-- The core library has the `adversarial-reviewer` persona (section 7). The
-  default team has no member on it, and the core lead has no verdict gate:
-  the review is the only gate of the default team. The core lead has the
-  template of the verdict brief and the action for each verdict (section 7).
-  A team that wants a merge verdict adds a member on the persona and gives its
-  lead the gate. This project does so in `.agent-team/`. The owner decided
-  this on 2026-12-15 (ADR 0018, which reverses the first decision of the day
-  to put the member in the default team).
 - The core `reviewer` runs on opus with high effort, like the lead.
 - Both reviewers rank their findings with one rubric (P0 to P3), and the
   `developer`, the `reviewer` and the adversarial reviewer share one design
@@ -230,6 +220,7 @@ Each task has a folder in the work root:
   task-brief.md         # the lead: the ask of the user, written once (R6, R9)
   status.md             # the lead: the current state, rewritten after each hand-off
   log.md                # the lead: decisions, the order of landing, the rulings of the members
+  findings.md           # the lead: each finding of the task with its state, from the first finding on
   briefs/
     brief-<member>.md   # the lead: goal, acceptance criteria, limits, worktrees
     brief-<member>-fix-<n>.md  # the lead: a later round of that brief, <n> from 1 for each member
@@ -420,7 +411,7 @@ After the header, each brief template has the fields of its kind:
   records and the owner decisions), `OPEN FINDINGS` and `LIMITS`.
 - `verdict-brief`: `VERDICT NUMBER`, `REVIEW SCOPE`, `COMMIT`,
   `REQUIREMENT SOURCES` and `LIMITS`. `MAY NOT READ` names the review files,
-  `log.md`, `status.md`, the notes of the lead, each earlier verdict and each
+  `findings.md`, `log.md`, `status.md`, the notes of the lead, each earlier verdict and each
   data folder of a reviewer in `outputs/`.
 
 **DONE WHEN (R32).** The `DONE WHEN` of a brief is a list of conditions, one
@@ -520,8 +511,8 @@ file of 0 bytes, or text with no field line) gets `missing-field` for each field
 of its template. A round section with no field line before a later round section
 with field lines is not a problem, because the file has a round section.
 
-The core has no rule for finding IDs or for the check of each open finding
-([section 7](#7-personas) says which part stays in the project). ADR 0012 asks each review round to name its tip and scope,
+`agent-team task check` does not read the finding IDs or `findings.md`. The core
+protocols `review-round` and `merge-verdict` have the rules for both. ADR 0012 asks each review round to name its tip and scope,
 and each round has its own `COMMIT` and scope fields for that. The rule that a
 member writes each round as a new section and does not change an earlier round
 has one home, the role `member` of the core protocol `brief-report`, which
@@ -787,8 +778,7 @@ provider-neutral.
   else stop and report.
 - **Push and merge.** A member commits when its brief says so. A member
   other than the lead never pushes. The lead lands a task only when the
-  user asks, and only after the landing check of the review round in each
-  repo (section 7). Then, in each repo, it runs `git fetch`, then
+  user asks, and only after the landing check in each repo (section 7). Then, in each repo, it runs `git fetch`, then
   `git push <remote> task/<task id>:<default branch>`, a
   fast-forward only. If the push is refused, the lead asks the user and
   never forces it. The lead never switches branches, merges or
@@ -1045,10 +1035,11 @@ user says so.
   The checks of these rules are in
   [ADR 0010](90-decisions/0010-team-workflow.md): both skills also run
   without an allow rule, so no question goes away or comes back.
-- `lead` adds to the lists of `claude` four allow rules,
+- `lead` adds to the lists of `claude` five allow rules,
   `Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
   each task folder, `Edit(/{{team.work_dir}}/*/briefs/*.md)`, for its
-  briefs, `Edit(/{{team.work_dir}}/*/outputs/data-{{persona.name}}/**/*)`,
+  briefs, `Edit(/{{team.work_dir}}/archive/*/findings.md)`, for the copy of the
+  findings register, `Edit(/{{team.work_dir}}/*/outputs/data-{{persona.name}}/**/*)`,
   for its data folder, and `Bash(agent-team task check:*)` (section 5.1), and
   fifteen deny rules. They keep it from writing a `CLAUDE.md`,
   `CLAUDE.local.md` or `AGENTS.md` in the folders above a worktree (the work
@@ -1084,22 +1075,14 @@ user says so.
   3. Check each report against its brief: run `agent-team task check` on the
      report, and compare the evidence of each `DONE WHEN` item. Copy each ruling
      of a report into `log.md`. Write a new round file until
-     no review has an open P0 or P1 finding. A defect that a review gives
-     no rank counts as P1. The review rounds have limits, the `limits` of the
-     core protocol `review-round`: at a limit, the lead takes the open
-     findings to the user
+     no review has an open P0 or P1 finding, then ask for the merge verdict.
+     Keep each finding with its state in `findings.md`. The core protocols
+     `review-round` and `merge-verdict` hold this loop, its limits, the register
+     and the landing check of step 4
      ([configuration generator design, section
-     7.9](20-config-generator.md#79-protocols)). That protocol holds this
-     loop and the landing check of step 4.
-  4. Report to the user, and land the work only when the user asks. First,
-     in each repo of the task, check that a review of the whole task branch
-     names the commit of `git rev-parse task/<task id>` in the main checkout
-     of that repo as reviewed, and that no review has an open P0 or P1
-     finding; if not, give a reviewer a new brief for such a review. Before
-     the landing, give the user each open P2 finding as a
-     proposed follow-up task, and each owner question of a review, and land
-     only after the user answers each owner question (owner decision of
-     2026-12-15, [ADR 0018](90-decisions/0018-review-rules-in-core.md)). Then push
+     7.9](20-config-generator.md#79-protocols)).
+  4. Report to the user, and land the work only when the user asks. First do
+     the landing check (section 3) in each repo of the task. Then push
      `task/<task id>` to `<default branch>` of the remote (section 6). Do not
      merge or fast-forward in the main checkout.
   5. Clean up the task (section 6.2).
@@ -1114,11 +1097,8 @@ user says so.
   | `blocked` (report or review) | Read `OPEN`, give the member the missing input in a new round file, or ask the user when only the user can give it |
   | `needs-decision` (report) | Answer the question in the next round file when the brief, the plan or an earlier owner decision answers it; ask the user when it does not |
   | `failed` (report) | Read `EVIDENCE`, write a new round file that changes the approach or the scope, and tell the user when the same task fails twice |
-  | `approve` (review) | Rewrite `status.md`; go on to the landing check of step 4 |
-  | `approve-with-nits` (review) | As `approve`, and give each P2 finding to the user as a follow-up task in the landing check |
-  | `changes-requested` (review) | Write a fix round file for the author of the change with the findings, then ask for a new review round, unless the limit on the review rounds stops it: then take the open findings to the user |
-  | `merge` (verdict) | Rewrite `status.md`; go on to step 4. The lead still lands only when the user asks |
-  | `no merge` (verdict) | Write a fix round file with the findings and the items under `## Not checked`, then ask for a new verdict from a new process |
+  | a value of a review | What "Review round" of the core protocol `review-round` says |
+  | a value of a verdict | What "Merge verdict" of the core protocol `merge-verdict` says |
 
   The prompt also says: do not write code, do not accept an edit
   outside the work root, and write literal paths in commands, not shell
@@ -1143,34 +1123,31 @@ user says so.
   It also denies each path that its prompt forbids and that a pattern can
   name: the main checkout (where it changes no file), the instruction files
   above a worktree and directly in `outputs/`, `briefs/`, and the other kinds
-  of task file (a report, a verdict, `log.md` and the probe folders). The
+  of task file (a report, a verdict, `log.md`, `findings.md` and the probe folders). The
   rules, and the boundaries that no rule can name, are in the tables of
   [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules)
-  and [ADR 0047](90-decisions/0047-subfolders-of-a-task-folder.md#boundaries-and-rules).
+  and [ADR 0047](90-decisions/0047-subfolders-of-a-task-folder.md#boundaries-and-rules),
+  and, for `findings.md`, in the table of
+  [ADR 0049](90-decisions/0049-merge-gate-in-core.md#boundaries-and-rules).
   Neither `lead` nor `reviewer` lists a bare `Write`, because it has no
   path limit. It runs on opus with high effort (owner decision of
-  2026-12-15). The tip and the scope of a review are the rule of the role
-  `reviewer` of the core protocol `review-round`. The round sections of an output file,
+  2026-12-15). The tip and the scope of a review, the IDs of its findings and the
+  check of each open finding in a later round are rules of the role `reviewer` of
+  the core protocol `review-round`. The round sections of an output file,
   and that an earlier round stays as written, are core text since the templates:
   the one home is the role `member` of the core protocol `brief-report`
   (section 6), which each member reads,
   so the `reviewer` prompt does not state it again
   ([section 5.1](#51-the-task-file-templates), T-25; ADR 0037 amends the ruling D15
-  of [ADR 0018](90-decisions/0018-review-rules-in-core.md)). The rest of the round
-  protocol (the IDs `R<round>-<number>`, the check of each open finding in
-  round 2 and later) is not in the core prompt: it needs lead rules that the core
-  does not have, so it stays trial text of the project layer
-  (`.agent-team/personas/reviewer-trial.yaml`, lesson `I-2`) until the lead rules
-  of `I-3` are backported.
-- `adversarial-reviewer` gives the merge verdict of a task. The persona is in
-  the core library, but the default team has no member on it, and the core
-  lead has no verdict gate (section 3). The core lead has the template of the
-  verdict brief and the action for each value of the verdict, the new process
-  after `no merge` included (owner decision T-31). A team that uses the persona
-  adds the member and gives its lead the gate: when to ask for a verdict, and
-  that it lands only after `merge`. The lead gives the persona a brief that names the worktree, the commits, the design
+  of [ADR 0018](90-decisions/0018-review-rules-in-core.md)). A reviewer writes its
+  own findings before it reads a report or the register: the fragment
+  [`own-findings-first.md`](../library/fragments/own-findings-first.md) holds the
+  part that it shares with the adversarial reviewer.
+- `adversarial-reviewer` gives the merge verdict of a task. The default team has a
+  member on it. The core protocol `merge-verdict` says when the lead asks for a
+  verdict and what it does next. The lead gives the persona a brief that names the worktree, the commits, the design
   pages, the plan, the design records (for example ADRs), the decisions of
-  the owner and the verdict number `<n>`, and no review, `log.md` or
+  the owner and the verdict number `<n>`, and no review, `findings.md`, `log.md` or
   conclusion of the lead. For an item that the brief does not give, the
   verdict says "not given" under "Not checked". The persona runs on opus
   with high effort. It adds two `Edit` rules,
@@ -1179,18 +1156,18 @@ user says so.
   for its probes, and no more. Its other rules are those of `claude`. Its deny
   rules are those of `reviewer`, except that it denies the reviews and not
   the verdicts and probes, because those patterns also match its own files.
-  It also denies two reads, of a review and of `log.md`, because its prompt
+  It also denies the read of a review, of `log.md` and of `findings.md`, because its prompt
   forbids it to read them. The rules, what no rule can name, and the probe of
   these rules in the `auto` mode are in
   [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules)
-  and [ADR 0047](90-decisions/0047-subfolders-of-a-task-folder.md#boundaries-and-rules).
+  and [ADR 0047](90-decisions/0047-subfolders-of-a-task-folder.md#boundaries-and-rules),
+  and, for `findings.md`, in the table of
+  [ADR 0049](90-decisions/0049-merge-gate-in-core.md#boundaries-and-rules).
   It judges
-  each verdict from the files alone: it does not read a review, `log.md`,
+  each verdict from the files alone: it does not read a review, `findings.md`, `log.md`,
   other notes of the lead or an earlier verdict, and it does not use an
   earlier verdict that it holds in its own context. The persona does not ask
-  for a new process. The core lead asks for one for the verdict after a
-  `no merge`. A new process before each first verdict, and the limits on
-  verdicts, are trial rules of the lead of this project (lesson `I-92`). Its prompt gives this method:
+  for a new process: the lead gives each verdict a fresh context. Its prompt gives this method:
   1. List the requirements from the design, the plan, the design records
      and the owner decisions (`Q1`, `Q2`, ...), each with its source.
   2. Find the facts from the code, by reading, running and probing, without
@@ -1217,7 +1194,7 @@ user says so.
   changes no file in a worktree, and does not commit.
 - The rubric that `reviewer` and `adversarial-reviewer` share is the
   fragment `fragments/review-rubric.md`. It ranks a finding by its result:
-  P0 blocker, P1 must fix, P2 follow-up (with a proposed task), P3
+  P0 blocker, P1 must fix, P2 fix or defer (the lead decides), P3
   nit (not reported). Only P0 and P1 stop the merge. A gap in test code is
   P2 when the probes show that the product code is correct, and P1 only
   when a probe shows a product defect that the gap lets through. The fragment
@@ -1242,7 +1219,7 @@ user says so.
   `*/worktrees/*/**` matched in a check. In the `manual` mode, each other
   edit asks the user:
   a file in the work folder outside a worktree (a brief, `log.md`,
-  a review, a `CLAUDE.md` or a `.claude/` file), a file in the main checkout and a file of the user, for
+  `findings.md`, a review, a `CLAUDE.md` or a `.claude/` file), a file in the main checkout and a file of the user, for
   example a shell start file. It does not allow a bare `Edit` or `Write`,
   because these reach each file of the user with no question (owner
   decisions of 2026-12-12). An `Edit` rule also covers `Write`. It gets the git,
@@ -1254,15 +1231,17 @@ user says so.
 
   In the `auto` mode, only deny rules bind, so `developer` also denies each
   path that its prompt forbids and that a pattern can name: the main
-  checkout, `briefs/`, a review, a verdict, `log.md` and the probe folders.
+  checkout, `briefs/`, a review, a verdict, `log.md`, `findings.md` and the probe folders.
   It has the same rules for the instruction files above a worktree as the
   `lead`, and three for those files directly in `outputs/`. The rules, and the
   report of another member that no rule can name, are in the tables of
   [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules),
   for `AGENTS.md`, of
   [ADR 0041](90-decisions/0041-built-in-plugins-that-stay-on.md#boundaries-and-rules),
-  and, for `briefs/` and `outputs/`, of
-  [ADR 0047](90-decisions/0047-subfolders-of-a-task-folder.md#boundaries-and-rules).
+  for `briefs/` and `outputs/`, of
+  [ADR 0047](90-decisions/0047-subfolders-of-a-task-folder.md#boundaries-and-rules),
+  and, for `findings.md`, of
+  [ADR 0049](90-decisions/0049-merge-gate-in-core.md#boundaries-and-rules).
 - The nine deny rules for the instruction files of `lead`, `developer`,
   `reviewer` and `adversarial-reviewer` keep a member from writing
   `CLAUDE.md`, `CLAUDE.local.md` and `AGENTS.md` in the work folder: the allow

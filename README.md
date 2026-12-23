@@ -333,7 +333,7 @@ its terminals. Do not close a space that has members in it.
 ## Protocols
 
 A protocol is one contract between the members of a team, such as the brief
-and the report, or the review round. Its file `protocols/<name>.md` has one
+and the report, the review round, or the merge verdict. Its file `protocols/<name>.md` has one
 section for each role of the contract. A persona takes a role when its prompt
 includes the section of that role. When a role needs another role, `build`
 fails for a team with no member that takes it.
@@ -364,6 +364,24 @@ limits: {code_rounds: 5}
 
 [Protocols](docs/20-config-generator.md#79-protocols) has the file format and
 the rules of the merge.
+
+The default team has an adversarial reviewer. The lead lands a task only after its
+`merge` verdict on the whole task branch. After 2 `no merge` verdicts in a row, the
+lead asks you before each further one. To change the number, set
+`limits: {no_merge_verdicts: 3}` in `.agent-team/protocols/merge-verdict.md`. To
+work without this member, take it away in `.agent-team/teams/default.yaml`:
+
+```yaml
+patches: core:teams/default
+members:
+  adversarial-reviewer: null
+```
+
+A review of the whole task branch is then the check before a landing.
+
+If your project has its own lead persona, `build` can fail with
+`role adversarial-reviewer needs a member with the role lead`. Include
+`core:protocols/merge-verdict.md#lead` in that persona, or take the member away.
 
 ## Project layout
 

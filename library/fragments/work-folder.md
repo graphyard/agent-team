@@ -9,6 +9,7 @@ The team shares one work folder outside each repository:
   task-brief.md         # the lead: the ask of the user, written once
   status.md             # the lead: the current state, rewritten after each hand-off
   log.md                # the lead: decisions, the order of landing, the rulings of the members
+  findings.md           # the lead: each finding of the task with its state, from the first finding on
   briefs/
     brief-<member>.md   # the lead: goal, acceptance criteria, limits, worktrees
     brief-<member>-fix-<n>.md  # the lead: a later round of that brief, <n> from 1 for each member
