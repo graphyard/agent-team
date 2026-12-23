@@ -820,8 +820,8 @@ func TestRuleProblems(t *testing.T) {
 // of member share has one home. The two probe rules are in the fragment
 // probe-environment.md and in no other file, and the persona files of the
 // developers and of the reviewers include that fragment and no other persona
-// file does. So the lead gets no probe rule. Each rule ID and each persona file is one parallel subtest, and the test
-// counts the cases that it compared.
+// file does. So the lead gets no probe rule. Each rule ID and each persona file is
+// one parallel subtest, and the test counts the cases that it compared.
 func TestProjectRuleHomes(t *testing.T) {
 	t.Parallel()
 

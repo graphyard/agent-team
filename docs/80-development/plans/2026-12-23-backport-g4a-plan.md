@@ -1052,6 +1052,8 @@ Tried on: `go test ./...` on a copy with `DATA/apply_core.py` and
 | `TestPromptSourcesTwoMembersOnePersona` | The new files go in the wanted sources |
 | `TestPromptTemplateNamesExist` | It reads one file more |
 | `TestRuleOneHome` | C7. The phrase "all P2 rows" goes |
+| `TestCleanupOrder` and `TestNoRecursiveDelete`, new | C9 and C10: the order of step 5, and no `find -delete` |
+| `TestDevelopersHaveNoI89` | It goes with its fragment. Row 29 of `TestContractRules` says who has the rule |
 | `TestRulePointers` | The two cases for `quality.md` get the new pointer to `review-round` |
 | `TestRulesOfATask` | C7. The cases of the moved sentences go, and the sentences are rows of `TestContractRules` |
 | `TestSharedPhrases` | Only its two counts change. It found 4 shared phrases in the first draft and 1 in the second, and finds none now |
@@ -1121,7 +1123,7 @@ change and 59 stay. `DATA/build_plan.py` fails on a file with no row.
 | `docs/45-parallel-developers.md` | change | "of a team that keeps one" goes: each core team keeps the register |
 | `docs/10-research/20-orchestrator-facts.md` | keep | The first commit wrote its row, and the other hits are probe IDs |
 | `docs/80-development/50-process-feedback.md` | change | Section 4 (the member and the gate are core now), section 13.3 and section 13.6 |
-| `docs/80-development/60-backlog-and-indexes.md` | change | The progress lines that name G4 |
+| `docs/80-development/60-backlog-and-indexes.md` | keep | It defines the target G4 and has no progress of it |
 | `docs/80-development/backlog/B-033.md` | change | Closes: C11 |
 | `docs/80-development/backlog/B-042.md` | change | Narrows to G4b |
 | `docs/80-development/backlog/B-095.md` | change | Its reason quotes rule 8, which loses that text |
