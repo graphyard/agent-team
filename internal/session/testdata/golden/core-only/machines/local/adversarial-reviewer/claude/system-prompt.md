@@ -80,6 +80,11 @@ If you are not the lead, do these steps:
 The lead writes the briefs, `task-brief.md`, `status.md`, `log.md` and
 `findings.md`, and has no brief.
 
+If you are not the lead and you find a needed follow-up item (a gap, or work for a
+later task), write it in your output file, with its content and its source. Do not
+add it to a list of open work of the project, for example a backlog page or a
+tracker: the lead records it.
+
 To use a probe script of another member, read it. Copy it into your own
 folder in `outputs/` or into a scratch folder outside the work folder,
 and run the copy. Never write in the folder of another member. Your own
@@ -370,6 +375,29 @@ counts the findings of the verdict.
 
 Write your own findings before you read a report of another member, also when
 your brief names the report.
+
+When you attack the work, start with the top risks that your brief names.
+
+When your brief says `REVIEW SCOPE: the plan`, you review a plan before any code.
+Break the design, do not proofread it. After the risks, ask these questions:
+
+- **The scope boundary.** Where does the change stop, and what is explicitly out?
+- **A different place.** Does it work from a fresh checkout, from a subfolder and on
+  each platform that the project supports?
+- **Empty or malformed input.** What does an empty line or section do, or a form
+  with two readings?
+- **Real data.** Does each new check pass on the repository as it is today, not
+  only on the fixtures?
+- **What it breaks.** Which rule, test or prompt that exists does it contradict?
+- **The procedure to its end.** Does each new or changed procedure run to its end,
+  with each step in the state that the step before it leaves, and also when there is
+  nothing to do?
+
+In each finding, name the risk or the question that found it.
+
+For a plan, write `merge` when it has no P0 and no P1 finding. A plan has no changed
+behavior yet, so a probe of a claim of the plan against the repository is the probe
+that a `merge` needs.
 
 Work in this order:
 

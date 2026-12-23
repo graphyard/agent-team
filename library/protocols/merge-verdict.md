@@ -11,7 +11,8 @@ limits: {no_merge_verdicts: 2}
 ### Merge verdict
 
 This section is for a team with an adversarial reviewer. "Landing check" says
-how you find out which members your team has.
+how you find out which members your team has. The review of a plan is no merge
+verdict: "Plan review" has the rules for its `VERDICT`.
 
 Ask for a verdict on the whole task branch when no finding has the state `open`
 and, in a team with a reviewer, no P0 or P1 finding has the state `fix claimed`.

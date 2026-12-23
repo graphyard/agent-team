@@ -126,7 +126,7 @@ of the review.
 
 ## adversarial-reviewer
 
-In step 2 of your order, attack the top risks that your brief names first.
+When you attack the work, start with the top risks that your brief names.
 
 {{include "fragments/plan-questions.md"}}
 
@@ -1103,7 +1103,7 @@ event.
 | `no merge` of a plan review | The author fixes the plan and starts. No second plan review. The first review of the change checks the fixes | task-design: "Ask for no second plan review." | merge-verdict: ""Plan review" has the rules for its `VERDICT`" | no rule | no rule | no rule |
 | The plan review and the limit of verdicts | It does not count, and it is never the verdict or the review of a landing | task-design: "A plan review does not change the count of the `no merge` verdicts" | merge-verdict: "Count the `no merge` verdicts on the whole task branch in a row." | no rule | no rule | no rule |
 | The first review | The risks first. It also checks the findings that its brief gives | task-design: "probe them first, before the rest of the review" | review-round: "Check each finding that your brief gives in `OPEN FINDINGS`, and in a later round also" | no rule | 50-process-feedback: "This repository adds nothing to it." | no rule |
-| The first verdict in a team with no reviewer | The order of the verdict, with the risks first in step 2 | task-design: "In step 2 of your order, attack the top risks that your brief names first." | adversarial-reviewer: "Work in this order:" | no rule | no rule | no rule |
+| The first verdict in a team with no reviewer | The order of the verdict, with the risks first when it attacks the work | task-design: "When you attack the work, start with the top risks that your brief names." | adversarial-reviewer: "Work in this order:" | no rule | no rule | no rule |
 | A fix round | Each finding and every other case of its kind. Here also the exact search command | no rule | brief-report: "asks for the fix of each finding and of every other case of the same kind" | lead-trial: "a fix round file gives the exact search command" | no rule | quality: "For each P0 and P1 finding, write a failing test before the fix." |
 | A fix round with answers of the user | Each point with more than one reading is an open question | no rule | brief-report: "write each point with more than one reading as an open question in its report"; definition-of-done: "more than one reading, do not choose one" | no rule | no rule | no rule |
 | A second finding of one kind | Fix it. Here a new P1 of the same kind in a verdict also stops the lead | task-design: "Another rule tells you to ask the user." | review-round: "When a finding has a kind with 2 or more rows from earlier rounds" | lead-trial: "If a verdict finds a new P1 of the same kind as an earlier one, stop" | no rule | no rule |
@@ -1171,7 +1171,7 @@ team with only the core does not have.
 | 44 | task-design | It is never the verdict or the review that a landing needs. | "Landing check" | `review-round#lead` |
 | 45 | task-design | A round file after it is not the one fix round that "P2 findings" allows in a team with no adversarial reviewer. | "P2 findings" | `review-round#lead` |
 | 46 | task-design | If your brief names the top risks of the task, probe them first, before the rest of the review. | a brief; "if" or "that your brief names" | `task-design#lead` |
-| 47 | task-design | In step 2 of your order, attack the top risks that your brief names first. | a brief; "if" or "that your brief names" | `task-design#lead` |
+| 47 | task-design | When you attack the work, start with the top risks that your brief names. | a brief; "if" or "that your brief names" | `task-design#lead` |
 | 48 | task-design | For a plan, write `merge` when it has no P0 and no P1 finding. | a `merge` and its probe | the persona `adversarial-reviewer` |
 | 49 | task-design | A plan has no changed behavior yet, so a probe of a claim of the plan against the repository is the probe that a `merge` needs. | a `merge` and its probe | the persona `adversarial-reviewer` |
 | 50 | plan-questions | When your brief says `REVIEW SCOPE: the plan`, you review a plan before any code. | the field `REVIEW SCOPE` | templates `verdict-brief`, `review-brief` |
@@ -1248,7 +1248,7 @@ Each test is written first and fails on the start tip. "New" is a new test.
 |---|---|---|---|
 | C1 | T2 | The lead lists the edge cases and the 2 or 3 top risks before the first brief of a member that changes files | `TestContractRules`, rows for `task-design#lead`: the text is not there |
 | C2 | T2 | The first review and the plan review probe the risks first | `TestContractRules`, rows for the two other roles |
-| C3 | T2, T4 | The text is right in each of the six teams of section 5, with one next step for each value of the `VERDICT` of a plan review | `TestPlanReviewInEachTeam` (new): for each team, it finds the sentence of section 5 and the step of each value that its member can write. It counts 6 teams and 12 pairs of a team and a value |
+| C3 | T2, T4 | The text is right in each of the six teams of section 5, with one next step for each value of the `VERDICT` of a plan review | `TestPlanReviewInEachTeam` (new): for each team, it finds the sentence of section 5 and the step of each value that its member can write. It runs on the team table of `TestLandingCheckNamesEachTeam`, which has these six teams and two more, and counts 8 teams and 16 pairs of a team and a value |
 | C4 | T3 | One batch before the design, then lead rulings, and three cases for the user | `TestContractRules`; `TestLandingCheckNamesEachTeam` for the list of rulings |
 | C5 | T4 | Each plan gets one review before code, with a rule for each value of its `VERDICT` | `TestContractRules`; `TestLeadRoutesVerdicts` gets the three rules of a plan |
 | C6 | T4 | The six questions are in the core, in the prompt of each role that can review a plan, and the project list can be empty | `TestContractRules`; `TestAttackListProblems` with a table that has no row |
@@ -1428,7 +1428,7 @@ near its rule and do not state it.
 | `internal/schema/schema_test.go` | 146 | keep: the limit does not change |
 | `internal/resolve/coreprotocols_test.go` | 33 | keep: the limit does not change |
 | `internal/resolve/taskfiletext_test.go` | 116 | keep: the value of a review of the change |
-| `library/personas/adversarial-reviewer.yaml` | 43 | keep: `task-design` names its step 2 (V1-7) |
+| `library/personas/adversarial-reviewer.yaml` | 43 | keep: the attack is in step 2 of the order, and `task-design` says what comes first in it (V1-7) |
 | `library/protocols/review-round.md` | 77, 78 | keep: the sentence before them names the review of the change (V1-1) |
 | `library/protocols/review-round.md` | 85, 88 | keep: "Plan review" points to it |
 | `library/protocols/review-round.md` | 141 | change: each round, not only a later one (V1-4) |
@@ -1568,7 +1568,7 @@ The four items are those of section 13.2 of the process page. The fifth is the e
 - **Each count is computed, not typed.** `DATA/build_plan.py` fills in the counts of sections 2, 4.3,
   6, 7, 10 and 11. It stops when section 10 does not list the same tests as the run. I typed the
   49 briefs and the 7 phrases of the first draft from its outputs, the "38 to 37" rules from the
-  test message, and the 6 teams with their 12 pairs.
+  test message, and the 8 teams with their 16 pairs.
 - **Each changed file and its dependents are listed.** Sections 2 and 11. The script stops when
   the table does not have the same places as the field `DEPENDENTS`. The failing tests are the
   second check. Both miss a text that states a rule in other words and that no test reads.

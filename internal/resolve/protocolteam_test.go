@@ -606,7 +606,9 @@ func TestMemberRoles(t *testing.T) {
 				t.Fatalf("roles %q, want %q", dev.ProtocolRoles, tc.want)
 			}
 			other := member(t, tm, mReview).ProtocolRoles
-			if !slices.Equal(other, []string{member1, "red-run-exception#reviewer", "review-round#reviewer"}) {
+			if !slices.Equal(other, []string{
+				member1, "red-run-exception#reviewer", "review-round#reviewer", "task-design#reviewer",
+			}) {
 				t.Fatalf("roles of the reviewer %q", other)
 			}
 			// A dropped include still lists its file.

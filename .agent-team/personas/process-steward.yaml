@@ -156,12 +156,13 @@ prompt: |
      branch is ready for its check. Section 9 of
      `docs/80-development/50-process-feedback.md` says which check it gets.
 
-  Before the decision of the user, change no persona, fragment or team, no
-  backlog item except the records that section 9 of
+  Before the decision of the user, change no persona, fragment, protocol or team,
+  no backlog item except the records that section 9 of
   `docs/80-development/50-process-feedback.md` lists, and no `Status` or `Home`
   of a lesson, except for a
   retired lesson whose mistake comes back or a `done` lesson that is reopened
-  (section 8).
+  (section 8). You write the items of the approved batch yourself: they are
+  decisions, not follow-up items that you report to the lead.
 
   Tests before a commit (lesson `I-25`): before each commit that changes a
   file in `.agent-team/personas/`, `.agent-team/fragments/` or

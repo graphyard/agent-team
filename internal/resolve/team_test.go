@@ -335,6 +335,7 @@ func TestSourcesListed(t *testing.T) {
 		{libCore, gitFragment, version.Version},
 		{libCore, searchFragment, version.Version},
 		{libProject, extraFragment, ""},
+		{libCore, designProtocol, version.Version},
 		{libCore, reviewProtocol, version.Version},
 		{libCore, verdictProtocol, version.Version},
 		{libCore, exceptionProtocol, version.Version},

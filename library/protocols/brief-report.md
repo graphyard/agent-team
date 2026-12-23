@@ -29,6 +29,12 @@ Write it from the template of the same kind. Its field `ROUND` names its
 kind of round: `Fix round <n>` or `Review round <n>`, with the number of the file
 name, or `Verdict <n>`, with the `VERDICT NUMBER` of the brief.
 
+Each fix round file asks for the fix of each finding and of every other case of the
+same kind, in code, comments, docs and tests, and names what to search for. Do not
+limit a fix to the docs or to the code, unless the user decided that. A round file
+that brings answers of the user asks the member to write each point with more than
+one reading as an open question in its report, not as a ruling.
+
 Before you hand a brief to its member, run `agent-team task check` on it, and
 fix each problem that it prints. The command is
 `agent-team task check '{{team.work_dir}}/<task id>' <file>...`. Name the file
@@ -57,9 +63,9 @@ report, and for a review that is `blocked`:
   or reviewer.
 - `blocked` (report or review): Read `OPEN`, give the member the missing input
   in a new round file, or ask the user when only the user can give it.
-- `needs-decision` (report): Answer the question in the next round file when
-  the brief, the plan or an earlier owner decision answers it; ask the user
-  when it does not.
+- `needs-decision` (report): Answer the question in the next round file. When
+  the brief, the plan and the earlier owner decisions do not answer it, follow
+  "Questions after the batch".
 - `failed` (report): Read `EVIDENCE`, write a new round file that changes the
   approach or the scope, and tell the user when the same task fails twice.
 
@@ -91,6 +97,11 @@ If you are not the lead, do these steps:
 
 The lead writes the briefs, `task-brief.md`, `status.md`, `log.md` and
 `findings.md`, and has no brief.
+
+If you are not the lead and you find a needed follow-up item (a gap, or work for a
+later task), write it in your output file, with its content and its source. Do not
+add it to a list of open work of the project, for example a backlog page or a
+tracker: the lead records it.
 
 ## developer
 

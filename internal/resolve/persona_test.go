@@ -1312,8 +1312,8 @@ func TestPromptSourcesTwoMembersOnePersona(t *testing.T) {
 		libCore + ":" + basePersona, libCore + ":" + claudePersona,
 		libCore + ":personas/lead.yaml", libProject + ":" + teamTFile,
 		libCore + ":" + rulesFragment, libCore + ":" + workFragment, libCore + ":" + briefProtocol,
-		libCore + ":" + gitFragment, libCore + ":" + searchFragment, libCore + ":" + reviewProtocol,
-		libCore + ":" + verdictProtocol,
+		libCore + ":" + gitFragment, libCore + ":" + searchFragment, libCore + ":" + designProtocol,
+		libCore + ":" + reviewProtocol, libCore + ":" + verdictProtocol,
 		libCore + ":" + exceptionProtocol, libCore + ":" + skillsFragment, libCore + ":capabilities/superpowers.yaml",
 		libCore + ":capabilities/plain-english.yaml", libCore + ":capabilities/tokeneconomizer.yaml",
 		libCore + ":capabilities/codegraph.yaml", // the core tools

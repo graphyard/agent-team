@@ -742,8 +742,9 @@ its own review and merge, before S2a1: G1 to G4.
 10. G4, the review and lead rules, moved as protocols, in two tasks. The merge
     gate is done: the `adversarial-reviewer` member of the core default team, the
     verdict, the findings register and the rule for P2 findings
-    ([ADR 0049](90-decisions/0049-merge-gate-in-core.md)). The other lead rules are
-    open (`B-042`).
+    ([ADR 0049](90-decisions/0049-merge-gate-in-core.md)). The other lead rules and the
+    checks of the task files are done
+    ([ADR 0050](90-decisions/0050-lead-files-and-task-design.md)).
 11. S2a1 and the other steps of this section, in their order.
 
 The templates task ran with one developer. It no longer carried the

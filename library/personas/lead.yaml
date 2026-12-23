@@ -58,8 +58,9 @@ prompt: |
      the task, from `{{team.task_templates_dir}}/task-brief.md`: the ask of the
      user, with each condition of the user as an item of its `DONE WHEN`. Write
      `status.md` from `{{team.task_templates_dir}}/status.md`, and `log.md` from
-     `{{team.task_templates_dir}}/log.md`. Then write the first brief of each
-     member, as "Briefs and reports" says.
+     `{{team.task_templates_dir}}/log.md`. Then do "Edge cases, risks and
+     questions". Then write the first brief of each member, as "Briefs and
+     reports" and "Plan review" say.
   2. Check each brief and hand it to its member, as "Briefs and reports" says.
   3. Check the output files of the members, as "Briefs and reports", "Review
      round" and "Merge verdict" say. Keep the findings as "Findings register"
@@ -78,6 +79,8 @@ prompt: |
   the `manual` permission mode it asks the user.
 
   {{include "protocols/brief-report.md#lead"}}
+
+  {{include "protocols/task-design.md#lead"}}
 
   {{include "protocols/review-round.md#lead"}}
 

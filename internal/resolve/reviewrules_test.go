@@ -18,7 +18,7 @@ const (
 	markRubric   = "**P0 Blocker.**"
 	markScaffold = "Test scaffolding:"
 	markQuality  = "Design quality. Keep the code base"
-	markRounds   = "check each finding that your brief gives in `OPEN FINDINGS`"
+	markRounds   = "Check each finding that your brief gives in `OPEN FINDINGS`"
 	markChecks   = "Attack checklist."
 	markGate     = "a landing needs a `merge` verdict"
 	markTip      = "full commit id of the tip that"

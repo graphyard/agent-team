@@ -80,6 +80,11 @@ If you are not the lead, do these steps:
 The lead writes the briefs, `task-brief.md`, `status.md`, `log.md` and
 `findings.md`, and has no brief.
 
+If you are not the lead and you find a needed follow-up item (a gap, or work for a
+later task), write it in your output file, with its content and its source. Do not
+add it to a list of open work of the project, for example a backlog page or a
+tracker: the lead records it.
+
 To use a probe script of another member, read it. Copy it into your own
 folder in `outputs/` or into a scratch folder outside the work folder,
 and run the copy. Never write in the folder of another member. Your own

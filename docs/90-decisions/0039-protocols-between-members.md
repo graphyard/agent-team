@@ -1,6 +1,6 @@
 # ADR 0039: Protocols between members
 
-- Status: Accepted; amended by [ADR 0040](0040-superpowers-skills-and-test-first.md) (a third core protocol, `red-run-exception`), [ADR 0049](0049-merge-gate-in-core.md) (the merge verdict has a protocol)
+- Status: Accepted; amended by [ADR 0040](0040-superpowers-skills-and-test-first.md) (a third core protocol, `red-run-exception`), [ADR 0049](0049-merge-gate-in-core.md) (the merge verdict has a protocol), [ADR 0050](0050-lead-files-and-task-design.md) (a fifth core protocol, `task-design`)
 - Date: 2026-12-19
 - Amends: [ADR 0004](0004-inline-prompts.md) (an include path with `#` names a
   role section, and the include fills in the limits of the section before the
