@@ -20,11 +20,12 @@ func TestPagePart(t *testing.T) {
 	if got := testutil.PagePart(t, page, start, ""); !strings.Contains(got, "\n## ") {
 		t.Errorf("the part to the end of the page has no section: %q", got)
 	}
-	compared := testutil.CountCases(t, 3)
+	compared := testutil.CountCases(t, 4)
 	for name, args := range map[string][3]string{
-		"no page":  {"no-page.md", start, "\n"},
-		"no start": {page, "\nno such start", "\n"},
-		"no end":   {page, start, "\nno such end"},
+		"no page":                        {"no-page.md", start, "\n"},
+		"no start":                       {page, "\nno such start", "\n"},
+		"no end":                         {page, start, "\nno such end"},
+		"no start, and no end asked for": {page, "\nno such start", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

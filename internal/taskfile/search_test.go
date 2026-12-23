@@ -59,10 +59,24 @@ func TestCheckDependentsSearch(t *testing.T) {
 			"the place none with a reason", "- Search: `sh find.sh x`; hits: 0; must find: none, the rule is new",
 			problem(" in item 1"),
 		},
+		{
+			"a word for none, and a reason on the next line",
+			"- Search: `sh find.sh x`; hits: 0; must find: n/a\n  because the rule is new", problem(" in item 1"),
+		},
+		{
+			"the place none with a reason on the next line",
+			"- Search: `sh find.sh x`; must find:\n  none, the rule is new", problem(" in item 1"),
+		},
+		{"an indented line after a blank line", "- Search: `sh find.sh x`; hits: 2\n\n  must find: docs/a.md", nil},
+		{
+			"a line with no indent, after an item that follows a blank line",
+			"- The rule\n\n- Search: `sh find.sh x`; hits: 2;\nmust find: docs/a.md", nil,
+		},
+		{"a nested item with a tab", "- Search: `sh find.sh x`\n\t- must find: docs/a.md", nil},
 		{"the place none on the next line", "- Search: `sh find.sh x`; must find:\n  none", problem(" in item 1")},
 		{"an empty place", "- Search: `sh find.sh x`; must find: ; hits: 0", problem(" in item 1")},
 	}
-	compared := testutil.CountCases(t, 23)
+	compared := testutil.CountCases(t, 28)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

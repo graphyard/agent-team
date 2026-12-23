@@ -22,7 +22,7 @@ var (
 	servesID   = regexp.MustCompile(`^T[1-9]\d*$`)
 	listItem   = regexp.MustCompile(`^(?:[-*]|\d+\.)[ \t]+(?P<text>.*)$`)
 	searchForm = regexp.MustCompile("(?i)^search:|`(?:git\\s+grep|grep|rg)\\s")
-	mustFind   = regexp.MustCompile(`(?i)must\s+find:\s*(?P<place>[^;]*)`)
+	mustFind   = regexp.MustCompile(`(?i)must\s+find:\s*(?P<place>[^;\n]*)`)
 	// saysNone matches a value that starts with the word none.
 	saysNone = regexp.MustCompile(`(?i)^(?:[-*][ \t]+)?none\b`)
 )
