@@ -2319,7 +2319,7 @@ The `bin/agent-team` Bash launcher (herdr v1) was removed.
 
 ### 10.1 `agent-team task check`
 
-`agent-team task check <task folder> [<file>...]` checks the task files of one
+`agent-team task check [--landing] <task folder> [<file>...]` checks the task files of one
 task folder against the templates in effect for the project
 ([team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates)
 gives the shapes). It writes nothing. The lead runs it before each hand-off and

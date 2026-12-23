@@ -613,12 +613,13 @@ of the lead" says what `task check` checks in them. Their deny rules for the oth
 their use by the orchestrator, belong to the
 [orchestrator design](40-orchestrator.md#56-task-files).
 
-**The command.** `agent-team task check <task folder> [<file>...]` checks the
-task brief and the brief, report, review and verdict files of a task folder
-against the templates in effect. The folder of a file follows from its name:
-`task-brief.md` is at the top, a brief is in `briefs/`, and a report, a review
-and a verdict are in `outputs/`
-([ADR 0047](90-decisions/0047-subfolders-of-a-task-folder.md)). A `<file>` is
+**The command.** `agent-team task check [--landing] <task folder> [<file>...]`
+checks the task files of a task folder against the templates in effect and the
+rules for the three files of the lead. The folder of a file follows from its name:
+`task-brief.md`, `findings.md`, `status.md` and `log.md` are at the top, a brief is
+in `briefs/`, and a report, a review and a verdict are in `outputs/`
+([ADR 0047](90-decisions/0047-subfolders-of-a-task-folder.md)). `--landing` is the
+form for a landing ("The three files of the lead"). A `<file>` is
 the bare name. The lead runs the command on a file before it hands the file
 over, and on a report before it accepts the report
 ([configuration generator design, section 10.1](20-config-generator.md#101-agent-team-task-check)).

@@ -62,7 +62,7 @@ Run the commands from inside the project, or from a folder below it.
 | `agent-team validate [--team T]` | Merges and checks the schema without writing a session |
 | `agent-team build [--team T] [--session-file F] [--id ID]` | Fetches, writes the session folder and prints its path |
 | `agent-team explain [--team T] --member M` | Prints the merged persona, then the files that contributed to it |
-| `agent-team task check <task folder> [<file>...]` | Checks the task files of a task folder (the briefs, reports, reviews, verdicts and `task-brief.md`) against the task file templates, and prints each problem. Exit 1 if there is one |
+| `agent-team task check [--landing] <task folder> [<file>...]` | Checks the task files of a task folder (`task-brief.md`, `findings.md`, `status.md`, `log.md`, and each brief, report, review and verdict) against the task file templates and the rules for the files of the lead, and prints each problem. With `--landing`, it checks only `findings.md` and `status.md`, and refuses a finding that is not ready for a landing. Exit 1 if there is a problem |
 | `agent-team version` | Prints the version |
 
 Libraries are cached in `<user cache>/agent-team/libs/`. `<user cache>` is
