@@ -4,20 +4,46 @@
 package taskfile_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/testutil"
 )
 
+// noPlace is the line of the check for a search with no place.
+func noPlace(where string) []string {
+	return []string{"brief-developer.md: no-control: DEPENDENTS has a search" + where +
+		" that names no place that it must find: add \"must find: <place>\" to the item"}
+}
+
+// searchFormCases are the cases of TestCheckDependentsSearch for the parts of the
+// forms that find a search and its place.
+func searchFormCases() []lineCase {
+	firstItem := noPlace(" in item 1")
+	return []lineCase{
+		{"the label after another word", "- The old search: `docs/a.md`: change", nil},
+		{"a word that starts like the label", "- `docs/a.md`: change\n- search.go: change", nil},
+		{"a command with no backtick", "- the hits of git grep in the old page: change", nil},
+		{"a command that is one word", "- `gitgrep x`: change", nil},
+		{"a line break between git and grep", "- the hits of `git\n  grep -n x`", firstItem},
+		{"two blanks between git and grep", "- the hits of `git  grep -n x`", firstItem},
+		{"a line break after the command", "- `rg\n  x`: 2 hits", firstItem},
+		{"two blanks in the label", "- Search: `sh find.sh x`; hits: 2; must  find: docs/a.md", nil},
+		{"no blank in the label", "- Search: `sh find.sh x`; hits: 2; mustfind: docs/a.md", firstItem},
+		{"no blank before the place", "- Search: `sh find.sh x`; hits: 2; must find:docs/a.md", nil},
+		{
+			"two blanks before the place none with a reason",
+			"- Search: `sh find.sh x`; hits: 0; must find:  none, the rule is new", firstItem,
+		},
+	}
+}
+
 // TestCheckDependentsSearch checks that each search of DEPENDENTS names a place
 // that it must find, and that a text that is no search passes.
 func TestCheckDependentsSearch(t *testing.T) {
 	t.Parallel()
-	problem := func(where string) []string {
-		return []string{"brief-developer.md: no-control: DEPENDENTS has a search" + where +
-			" that names no place that it must find: add \"must find: <place>\" to the item"}
-	}
+	firstItem := noPlace(" in item 1")
 	const good = "- Search: `git grep -n x -- docs`; hits: 2; must find: `docs/a.md:3`"
 	cases := []lineCase{
 		{"a search with a place", good, nil},
@@ -26,18 +52,18 @@ func TestCheckDependentsSearch(t *testing.T) {
 		{"a pointer to a plan", "section 7 of the plan. Run the searches of 7.1 again.", nil},
 		{"a place with its answer", "- `docs/a.md:3`: change\n- `docs/b.md:4`: keep, because it is a record", nil},
 		{"a command that is no search", "- `scripts/find.sh` calls `grepper -n`: change", nil},
-		{"the label and no place", "- Search: `sh find.sh x`; hits: 2", problem(" in item 1")},
-		{"a numbered item", "1. Search: `sh find.sh x`; hits: 2", problem(" in item 1")},
-		{"a command and no label", "- the hits of `git grep -n x`", problem(" in item 1")},
-		{"the command grep", "- `grep -rn x docs`: 2 hits", problem(" in item 1")},
-		{"the command rg", "- `rg x`: 2 hits", problem(" in item 1")},
-		{"no list", "the hits of `git grep -n x`", problem("")},
-		{"text, then an item", "These depend on it:\n- Search: `sh find.sh x`", problem(" in item 1")},
+		{"the label and no place", "- Search: `sh find.sh x`; hits: 2", firstItem},
+		{"a numbered item", "1. Search: `sh find.sh x`; hits: 2", firstItem},
+		{"a command and no label", "- the hits of `git grep -n x`", firstItem},
+		{"the command grep", "- `grep -rn x docs`: 2 hits", firstItem},
+		{"the command rg", "- `rg x`: 2 hits", firstItem},
+		{"no list", "the hits of `git grep -n x`", noPlace("")},
+		{"text, then an item", "These depend on it:\n- Search: `sh find.sh x`", firstItem},
 		{
 			"the second and the fourth search", good + "\n- Search: `sh a.sh`\n" + good + "\n- Search: `sh b.sh`",
-			problem(" in item 2, 4"),
+			noPlace(" in item 2, 4"),
 		},
-		{"the place none", "- Search: `sh find.sh x`; hits: 0; must find: none", problem(" in item 1")},
+		{"the place none", "- Search: `sh find.sh x`; hits: 0; must find: none", firstItem},
 		{
 			"a place on the third line",
 			"- Search: `git grep -n x`;\n  hits: 2; must find:\n  `docs/a.md:3`", nil,
@@ -45,7 +71,7 @@ func TestCheckDependentsSearch(t *testing.T) {
 		{"a line break in the label", "- Search: `sh find.sh x`; hits: 2; must\n  find: `docs/a.md:3`", nil},
 		{
 			"a nested list, the second search with no place",
-			"- The rule:\n  " + good + "\n  - Search: `sh find.sh y`; hits: 0", problem(" in item 3"),
+			"- The rule:\n  " + good + "\n  - Search: `sh find.sh y`; hits: 0", noPlace(" in item 3"),
 		},
 		{
 			"the parts of a search in a nested list",
@@ -53,19 +79,19 @@ func TestCheckDependentsSearch(t *testing.T) {
 		},
 		{
 			"the place none, and a reason on the next line",
-			"- Search: `sh find.sh x`; hits: 0; must find: none\n  because the rule is new", problem(" in item 1"),
+			"- Search: `sh find.sh x`; hits: 0; must find: none\n  because the rule is new", firstItem,
 		},
 		{
 			"the place none with a reason", "- Search: `sh find.sh x`; hits: 0; must find: none, the rule is new",
-			problem(" in item 1"),
+			firstItem,
 		},
 		{
 			"a word for none, and a reason on the next line",
-			"- Search: `sh find.sh x`; hits: 0; must find: n/a\n  because the rule is new", problem(" in item 1"),
+			"- Search: `sh find.sh x`; hits: 0; must find: n/a\n  because the rule is new", firstItem,
 		},
 		{
 			"the place none with a reason on the next line",
-			"- Search: `sh find.sh x`; must find:\n  none, the rule is new", problem(" in item 1"),
+			"- Search: `sh find.sh x`; must find:\n  none, the rule is new", firstItem,
 		},
 		{"an indented line after a blank line", "- Search: `sh find.sh x`; hits: 2\n\n  must find: docs/a.md", nil},
 		{
@@ -74,14 +100,14 @@ func TestCheckDependentsSearch(t *testing.T) {
 		},
 		{
 			"a place below another item", "- Search: `sh find.sh x`\n- The rule:\n  - must find: docs/a.md",
-			problem(" in item 1"),
+			firstItem,
 		},
 		{"a nested item with a tab", "- Search: `sh find.sh x`\n\t- must find: docs/a.md", nil},
-		{"the place none on the next line", "- Search: `sh find.sh x`; must find:\n  none", problem(" in item 1")},
-		{"an empty place", "- Search: `sh find.sh x`; must find: ; hits: 0", problem(" in item 1")},
+		{"the place none on the next line", "- Search: `sh find.sh x`; must find:\n  none", firstItem},
+		{"an empty place", "- Search: `sh find.sh x`; must find: ; hits: 0", firstItem},
 	}
-	compared := testutil.CountCases(t, 29)
-	for _, c := range cases {
+	compared := testutil.CountCases(t, 40)
+	for _, c := range slices.Concat(cases, searchFormCases()) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()

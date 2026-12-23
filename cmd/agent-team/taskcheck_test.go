@@ -213,25 +213,23 @@ func TestPagesGiveTaskCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	form := regexp.MustCompile("`(agent-team task check [^`]*<task folder>[^`]*)`")
-	got := map[string]int{}
+	got := map[[2]string]int{} // by the page and the form
 	for _, page := range append(pages, "README.md") {
 		data, err := fs.ReadFile(root, page)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, m := range form.FindAllStringSubmatch(strings.Join(strings.Fields(string(data)), " "), -1) {
-			switch m[1] {
-			case synopsis:
-				got[page]++
-			case "agent-team task check --landing <task folder>":
-			default:
-				t.Errorf("%s gives the command as %q, want %q", page, m[1], synopsis)
-			}
+			got[[2]string{page, m[1]}]++
 		}
 	}
-	want := map[string]int{"README.md": 1, "docs/20-config-generator.md": 2, "docs/30-team-workflow.md": 1}
+	const workflow = "docs/30-team-workflow.md"
+	want := map[[2]string]int{
+		{"README.md", synopsis}: 1, {"docs/20-config-generator.md", synopsis}: 2, {workflow, synopsis}: 1,
+		{workflow, "agent-team task check --landing <task folder>"}: 1,
+	}
 	if !maps.Equal(got, want) {
-		t.Errorf("the pages with the usage line: %v, want %v", got, want)
+		t.Errorf("the forms of the command on the pages: %v, want %v", got, want)
 	}
 }
 

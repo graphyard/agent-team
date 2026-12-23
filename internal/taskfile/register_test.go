@@ -28,8 +28,10 @@ const (
 	stateClaimed = "fix claimed"
 	stateDone    = "verified"
 	noTable      = "has no table with the columns of the template findings"
+	badState     = "line 5: the state does not start with open, fix claimed, verified, deferred or waived"
 	// registerHead is the start of a register: its rows start at line 5.
-	registerHead = "# Findings\n\n| ID | Rank | Kind | Finding | State | Evidence |\n|---|---|---|---|---|---|\n"
+	registerHead = "# Findings\n\n" + headerRow + "|---|---|---|---|---|---|\n"
+	headerRow    = "| ID | Rank | Kind | Finding | State | Evidence |\n"
 	// olderHead is the start of a register from before the template.
 	olderHead = "# Findings\n\n| ID | Source | Rank | Finding | Status | Closed by |\n|---|---|---|---|---|---|\n"
 	noteOlder = "findings.md: note: has no column Kind: a register from before the template, " +
@@ -73,15 +75,57 @@ func wantLines(t *testing.T, r *taskfile.Result, want []string) {
 	}
 }
 
+// formProblem is the line of the check for a register that is not in its form.
+func formProblem(message string) []string { return []string{"findings.md: register-form: " + message} }
+
+// noKind is the line of the check for a row with no kind.
+func noKind(line int) []string {
+	return formProblem("line " + strconv.Itoa(line) + ": the column kind is empty")
+}
+
+// separatorCases are the cases of TestCheckRegister for the line below a header.
+func separatorCases() []lineCase {
+	good := row("R1-1", kindLimit, stateOpen, "")
+	return []lineCase{
+		{
+			"a separator with an indent, blanks, tabs and colons",
+			headerRow + " \t| \t:---|---|---|---|---|---: \t|\n" + good, nil,
+		},
+		{"a separator with an empty first cell", headerRow + "| |---|---|---|---|---|\n" + good, nil},
+		{"another table with one column and one dash", registerHead + good + "\n| Task |\n|-\n| later |\n", nil},
+		{"a line of dashes below a row", registerHead + row("R1-1", "", stateOpen, "x") + "---\n", noKind(5)},
+		{"a header with an empty row below it", headerRow + "| | | | | | |\n" + good, formProblem(noTable)},
+	}
+}
+
+// cellCases are the cases of TestCheckRegister for the ID, the rank and the state.
+func cellCases() []lineCase {
+	const badRank = "line 5: the rank is not P0, P1 or P2"
+	ranked := func(id, rank string) string {
+		return strings.Replace(row(id, kindLimit, stateOpen, ""), "| P1 |", "| "+rank+" |", 1)
+	}
+	return []lineCase{
+		{"an ID that is a number", registerHead + openRows("7"), nil},
+		{"IDs that end with a letter", registerHead + openRows("R1-a", "R1-b"), nil},
+		{"a state in backticks", registerHead + row("R1-1", "k", "`open`", "x"), nil},
+		{"each rank, also in bold and in backticks", registerHead + ranked("R1-1", "P0") + ranked("R1-2", "**P1**") +
+			ranked("R1-3", "`P2`"), nil},
+		{"a rank that is unknown", registerHead + ranked("R1-1", "high"), formProblem(badRank)},
+		{"a rank with another number", registerHead + ranked("R1-1", "P3"), formProblem(badRank)},
+		{"a rank after another word", registerHead + ranked("R1-1", "not P1"), formProblem(badRank)},
+		{"a rank before another word", registerHead + ranked("R1-1", "P1 or P2"), formProblem(badRank)},
+		{"a state after another word", registerHead + row("R1-1", "k", "not open", "x"), formProblem(badState)},
+		{"a state that is unknown", registerHead + row("R1-1", "k", "closed", "x"), formProblem(badState)},
+		{"a word that starts like a state", registerHead + row("R1-1", "k", "opened", "x"), formProblem(badState)},
+	}
+}
+
 // TestCheckRegister checks the form of findings.md: each message, and each
 // form that passes.
 func TestCheckRegister(t *testing.T) {
 	t.Parallel()
-	form := func(message string) []string { return []string{"findings.md: register-form: " + message} }
-	noKind := func(line int) string { return "line " + strconv.Itoa(line) + ": the column kind is empty" }
 	good := row("R1-1", kindLimit, stateOpen, "")
 	const badCells = `line 5: the row has another number of cells than the header: write \| for a | in a cell`
-	const badState = "line 5: the state does not start with open, fix claimed, verified, deferred or waived"
 	cases := []lineCase{
 		{"no row", registerHead, nil},
 		{"an empty evidence cell", registerHead + good, nil},
@@ -102,32 +146,26 @@ func TestCheckRegister(t *testing.T) {
 			row("R1-1", `a \| b`, stateOpen, "x"), "\n", "\r\n"), nil},
 		{"another table with an ID", registerHead + good + "\n| ID | Task |\n|---|---|\n| R1-1 | later |\n", nil},
 		{"a table in a fenced block", registerHead + good + "\n```text\n" + registerHead + good + "```\n", nil},
-		{"a row below a blank line", registerHead + good + "\n" + row("R1-2", "", stateOpen, "x"), form(noKind(7))},
-		{"a row with a blank before it", registerHead + good + "  " + row("R1-2", "", stateOpen, "x"), form(noKind(6))},
-		{"an empty file", "", form(noTable)},
-		{"a header on the last line", "| ID | Rank | Kind | Finding | State | Evidence |", form(noTable)},
+		{"a row below a blank line", registerHead + good + "\n" + row("R1-2", "", stateOpen, "x"), noKind(7)},
+		{"a row with a blank before it", registerHead + good + "  " + row("R1-2", "", stateOpen, "x"), noKind(6)},
+		{"an empty file", "", formProblem(noTable)},
+		{"a header on the last line", strings.TrimSpace(headerRow), formProblem(noTable)},
 		{"a column Status next to the State", "| State | ID | Rank | Kind | Finding | Evidence | Status |\n" +
 			"|---|---|---|---|---|---|---|\n| open | R1-1 | P1 | k | f | x | closed |\n", nil},
 		{"no column for the rank", "| ID | Kind | Finding | State | Evidence |\n|---|---|---|---|---|\n" +
-			"| R1-1 | k | f | open | x |\n", form("lacks the column rank")},
-		{"a header with no line below it", "| ID | Rank | Kind | Finding | State | Evidence |\n" + good, form(noTable)},
-		{"a pipe in a cell", registerHead + row("R1-1", "a | b", stateOpen, "x"), form(badCells)},
-		{"a row that a line break cuts", registerHead + "| R1-1 | P1 | k |\n", form(badCells)},
-		{"no ID", registerHead + openRows("-"), form("line 5: the column id has no ID")},
-		{"no kind", registerHead + row("R1-1", "", stateOpen, "x"), form(noKind(5))},
+			"| R1-1 | k | f | open | x |\n", formProblem("lacks the column rank")},
+		{"a header with no line below it", headerRow + good, formProblem(noTable)},
+		{"a pipe in a cell", registerHead + row("R1-1", "a | b", stateOpen, "x"), formProblem(badCells)},
+		{"a row that a line break cuts", registerHead + "| R1-1 | P1 | k |\n", formProblem(badCells)},
+		{"no ID", registerHead + openRows("-"), formProblem("line 5: the column id has no ID")},
+		{"no kind", registerHead + row("R1-1", "", stateOpen, "x"), noKind(5)},
 		{
 			"an ID in two rows", registerHead + openRows("R1-1", "V1-1, R1-1"),
-			form("line 6: an earlier row has one of its IDs"),
+			formProblem("line 6: an earlier row has one of its IDs"),
 		},
-		{
-			"a rank that is unknown", registerHead + strings.Replace(good, "P1", "high", 1),
-			form("line 5: the rank is not P0, P1 or P2"),
-		},
-		{"a state that is unknown", registerHead + row("R1-1", "k", "closed", "x"), form(badState)},
-		{"a word that starts like a state", registerHead + row("R1-1", "k", "opened", "x"), form(badState)},
 	}
-	compared := testutil.CountCases(t, 24)
-	for _, c := range cases {
+	compared := testutil.CountCases(t, 37)
+	for _, c := range slices.Concat(cases, separatorCases(), cellCases()) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
@@ -179,7 +217,7 @@ func TestFindingsTemplateColumns(t *testing.T) {
 				}
 				return
 			}
-			wantLines(t, r, []string{"findings.md: register-form: " + message})
+			wantLines(t, r, formProblem(message))
 		})
 	}
 }
@@ -197,14 +235,19 @@ type repeatedCase struct {
 	want                 []string
 }
 
+// threeRounds returns a register with one kind in three rounds.
+func threeRounds() string { return registerHead + openRows("R1-1", "R2-1", idThree) }
+
+// thirdRound is the line of the check for the last finding of threeRounds.
+func thirdRound() []string { return []string{repeatedLine(idThree, "2", "5, 6")} }
+
 // testLine starts the line for the test after the IDs of OPEN FINDINGS.
 const testLine = "\n- Generated test for "
 
 // testLineCases are the cases of TestCheckRepeatedKind for the line that names the
 // generated test.
 func testLineCases() []repeatedCase {
-	three := registerHead + openRows("R1-1", "R2-1", idThree)
-	third := []string{repeatedLine(idThree, "2", "5, 6")}
+	three, third := threeRounds(), thirdRound()
 	return []repeatedCase{
 		{"the line for the test", three, idThree + testLine + "R3-1: TestLimits", nil},
 		{
@@ -234,8 +277,7 @@ func testLineCases() []repeatedCase {
 // repeatedCases are the other cases of TestCheckRepeatedKind: each form of an ID,
 // the rounds and the states.
 func repeatedCases() []repeatedCase {
-	three := registerHead + openRows("R1-1", "R2-1", idThree)
-	third := []string{repeatedLine(idThree, "2", "5, 6")}
+	three, third := threeRounds(), thirdRound()
 	mixed := registerHead + row("R1-1", "Limit  not tested", "deferred: later", "x") +
 		strings.Replace(row("R2-1", kindLimit, "waived", "x"), "P1", "P2", 1) + openRows(idThree)
 	return []repeatedCase{
@@ -313,6 +355,48 @@ func repeatedCases() []repeatedCase {
 	}
 }
 
+// idAndLabelCases are the cases of TestCheckRepeatedKind for the parts of the forms
+// that find an ID and the line for the test.
+func idAndLabelCases() []repeatedCase {
+	three, third := threeRounds(), thirdRound()
+	return []repeatedCase{
+		{"an ID after a colon", three, "(P1):R3-1", third},
+		{
+			"a word with a colon before the member name",
+			registerHead + openRows("reviewer:R1-1", "reviewer:R2-1", "reviewer:R3-1"), "ID:reviewer:R3-1",
+			[]string{repeatedLine("reviewer:R3-1", "2", "5, 6")},
+		},
+		{
+			"IDs that end like an N ID", registerHead + openRows("FN1", "FN2", "FN3"), "FN3",
+			[]string{repeatedLine("FN3", "2", "5, 6")},
+		},
+		{
+			"IDs that start like an N ID", registerHead + openRows("N1-1", "N1-2", "N2-1"), "N2-1",
+			[]string{repeatedLine("N2-1", "2", "5, 6")},
+		},
+		{
+			"two blanks between the words of the label", three,
+			idThree + "\n- Generated  test  for  R3-1: TestLimits", nil,
+		},
+		{
+			"a line break after the first and the last word of the label", three,
+			idThree + "\n- Generated\n  test for\n  R3-1: TestLimits", nil,
+		},
+		{
+			"no blank between two words of the label", three,
+			idThree + "\n- Generatedtest for R3-1: a\n- Generated testfor R3-1: a\n- Generated test forR3-1: a", third,
+		},
+		{"a line break between two IDs", three, idThree + testLine + "R1-9,\n  R3-1: TestLimits", nil},
+		{"two blanks and a colon before the IDs", three, idThree + testLine + " : R3-1: TestLimits", nil},
+		{"the finding after a second colon", three, idThree + testLine + "R1-9: covers R3-1: yes", third},
+		{"two blanks before the word none", three, idThree + testLine + "R3-1:  none, no test fits", third},
+		{
+			"no list mark, and no test before the next label", three,
+			idThree + "\nGenerated test for R3-1:\nGenerated test for R1-9: TestLimits", third,
+		},
+	}
+}
+
 // idForm is a form of the ID of a finding.
 type idForm struct {
 	letter string // R for a review, V for a verdict, N for a finding of a report
@@ -377,8 +461,8 @@ func TestRoundOfEachID(t *testing.T) {
 // more rows from earlier rounds names the generated test.
 func TestCheckRepeatedKind(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 40)
-	for _, c := range slices.Concat(repeatedCases(), testLineCases()) {
+	compared := testutil.CountCases(t, 52)
+	for _, c := range slices.Concat(repeatedCases(), testLineCases(), idAndLabelCases()) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
@@ -415,10 +499,18 @@ func TestCheckStatus(t *testing.T) {
 	register := registerHead + row("R1-1", "k", stateClaimed, "x") + row("reviewer-2:R1-2", "k", stateOpen, "x") +
 		row("N1, V1-1", "k", stateOpen, "x") + row("R1-9", "k", "verified", "x")
 	const all = "R1-1, reviewer-2:R1-2, N1"
+	allStale := stale("R1-1, reviewer-2:R1-2, N1/V1-1")
 	cases := []lineCase{
-		{"none", noneValue, stale("R1-1, reviewer-2:R1-2, N1/V1-1")},
-		{"none, with more text", "None. All fixed.", stale("R1-1, reviewer-2:R1-2, N1/V1-1")},
-		{"a list item none", "\n- none", stale("R1-1, reviewer-2:R1-2, N1/V1-1")},
+		{"none", noneValue, allStale},
+		{"none, with more text", "None. All fixed.", allStale},
+		{"a list item none", "\n- none", allStale},
+		{"the list mark *", "\n* none", allStale},
+		{"a tab after the list mark", "\n-\tnone", allStale},
+		{"two blanks after the list mark", "\n-  none", allStale},
+		{"a dash with no blank after it", "-none", nil},
+		{"two list marks", "\n- - none", nil},
+		{"none after another word", "R1-1 is open, and none is of rank P0", nil},
+		{"a word that starts like none", "nonetheless R1-1 is open", nil},
 		{"none open, and each finding", "none open; " + all + ": fix claimed, review round 2", nil},
 		{"none of a rank, and each finding", "none of rank P0 or P1. P2: " + all + ".", nil},
 		{"one ID of the row with two", "none of rank P0: R1-1, reviewer-2:R1-2, V1-1", nil},
@@ -427,7 +519,7 @@ func TestCheckStatus(t *testing.T) {
 		{"an ID without its member name", "none; R1-1, R1-2, N1", stale("reviewer-2:R1-2")},
 		{"a value that does not say none", "R1-1 (P1, developer)", nil},
 	}
-	compared := testutil.CountCases(t, 10)
+	compared := testutil.CountCases(t, 17)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -464,6 +556,15 @@ func TestCheckLog(t *testing.T) {
 		{"a date with no time on the same day", first + "## 2030-01-02 lead\n\nb\n", nil},
 		{"a heading with no date", first + "## Notes\n\nb\n\n" + second, nil},
 		{"an example and a lower heading", first + "## Example: 2029-01-31 lead\n\n### 2029-01-01\n", nil},
+		{
+			"a year, a month and a day with a digit less are no dates",
+			first + "## 203-01-01\n\n## 2030-1-01\n\n" + second + "## 2030-01-1\n\n## 2030-01-03\n", nil,
+		},
+		{
+			"an hour and a minute with one digit are no times",
+			first + "## 2030-01-02 9:59\n\n## 2030-01-02 10:30\n\n## 2030-01-02 10:5\n\n## 2030-01-02 10:30\n", nil,
+		},
+		{"only the first time counts", first + "## 2030-01-02 10:00 11:00\n\n## 2030-01-02 10:00 10:30\n", nil},
 		{"a date in a fenced block", first + "```text\n## 2029-01-01 lead\n```\n", nil},
 		{"an empty file", "", nil},
 		{"an earlier day", first + "## 2030-01-01 11:00 lead\n", after("2030-01-01 11:00", "2030-01-02 10:00", "5")},
@@ -478,7 +579,7 @@ func TestCheckLog(t *testing.T) {
 		},
 		{"an earlier time", first + "## 2030-01-02 09:59 lead\n", after("2030-01-02 09:59", "2030-01-02 10:00", "5")},
 	}
-	compared := testutil.CountCases(t, 10)
+	compared := testutil.CountCases(t, 13)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -557,14 +658,15 @@ func landingFolders(t *testing.T) []landingFolder {
 		}, 1, []string{noProof}},
 		{"verified by a longer name", review.with(fileFindings, registerHead+
 			row("R1-1", "k", stateDone, "old-"+fileReviewRev)), 1, []string{noProof}},
+		{"verified by a name that goes on", review.with(fileFindings, registerHead+
+			row("R1-1", "k", stateDone, fileReviewRev+"x")), 1, []string{noProof}},
 		{"an older register", files{fileFindings: olderHead + "| R1-1 | r | P1 | t | verified | - |\n" +
 			"| R1-2 | r | P1 | t | fix claimed | - |\n"}, 1, []string{notReady("R1-2", stateClaimed)}},
 		{
 			"a register that is not in its form",
 			files{fileFindings: registerHead + row("R1-1", "k", "closed", "x")},
 			1,
-			[]string{"findings.md: register-form: line 5: the state does not start with open, fix claimed, " +
-				"verified, deferred or waived"},
+			formProblem(badState),
 		},
 		{"a stale status", files{
 			fileFindings: registerHead + row("R1-1", "k", stateOpen, "x"),
@@ -591,7 +693,7 @@ func landingFolders(t *testing.T) []landingFolder {
 // TestCheckLanding checks which findings stop a landing.
 func TestCheckLanding(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 15)
+	compared := testutil.CountCases(t, 16)
 	for _, c := range landingFolders(t) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
