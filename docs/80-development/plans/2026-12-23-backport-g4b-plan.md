@@ -94,33 +94,50 @@ with no plan has no plan review. Each plan gets its review before any code:
   the next `VERDICT NUMBER`. Name the plan, what the design says about it, the
   decisions of the user and the top risks. "Merge verdict" says which files the
   member may not get, and what a fresh context is: both hold here too.
-- With a reviewer and no adversarial reviewer, the plan gets a review round
-  (see "Review round").
+- With a reviewer and no adversarial reviewer, ask for a round for the plan, with
+  `REVIEW SCOPE: the plan` in its brief. Name there also the decisions of the user
+  and the top risks. "Review round" says how you count these rounds, and what you do
+  at their limit.
 - With no reviewer and no adversarial reviewer, the plan has no review.
 
 Put the findings of a plan review in `findings.md`. These are the rules for its
 `VERDICT`:
 
-- `merge` (plan): Tell the author in a round file to start the change, and to fix
-  first each P2 finding that you do not defer.
+- `merge`, `approve` or `approve-with-nits` (plan): Tell the author in a round file
+  to start the change, and to fix first each P2 finding that you do not defer.
+- `changes-requested` (plan): Send the findings to the author in a round file. The
+  author fixes the plan and writes no code. Then ask for the next round for the plan.
 - `no merge` (plan): Send the findings, and each unchecked item that asks for a
   change of the plan, to the author in a round file. The author fixes the plan and
   then starts the change. Ask for no second plan review. The first review of the change
   checks these fixes: give the IDs in its `OPEN FINDINGS`. In a team with no
   reviewer, the first verdict on the change checks them, as "Merge verdict" says.
 
-A plan review does not change the count of the `no merge` verdicts, and it is
-never the verdict that a landing needs.
+A plan review does not change the count of the `no merge` verdicts. It is never the
+verdict or the review that a landing needs. A round file after it is not the one fix
+round that "P2 findings" allows in a team with no adversarial reviewer.
 
 ## reviewer
 
 If your brief names the top risks of the task, probe them first, before the rest
 of the review.
 
+{{include "fragments/plan-questions.md"}}
+
 ## adversarial-reviewer
 
-Attack the top risks that your brief names before anything else.
+In step 2 of your order, attack the top risks that your brief names first.
 
+{{include "fragments/plan-questions.md"}}
+
+For a plan, write `merge` when it has no P0 and no P1 finding. A plan has no changed behavior yet, so a probe
+of a claim of the plan against the repository is the probe that a `merge` needs.
+```
+
+The new fragment `library/fragments/plan-questions.md` has the questions for both roles
+that can review a plan:
+
+```text
 When your brief says `REVIEW SCOPE: the plan`, you review a plan before any code.
 Break the design, do not proofread it. After the risks, ask these questions:
 
@@ -136,9 +153,7 @@ Break the design, do not proofread it. After the risks, ask these questions:
   with each step in the state that the step before it leaves, and also when there is
   nothing to do?
 
-In each finding, name the risk or the question that found it. Write `merge` when
-the plan has no P0 and no P1 finding. A plan has no changed behavior yet, so a probe
-of a claim of the plan against the repository is the probe that a `merge` needs.
+In each finding, name the risk or the question that found it.
 ```
 
 Two questions of the attack list have other words, because the core serves each
@@ -159,7 +174,9 @@ Write one row for each finding, on one line, and write `\|` for a `|` in a cell.
 
 ### 2.3 The other core files
 
-There are 17 edits.
+There are 22 edits.
+
+Step 1 of section 12 has 10 of them:
 
 `library/protocols/review-round.md`, lines 13 to 15 become:
 
@@ -169,15 +186,13 @@ the template `{{team.task_templates_dir}}/findings.md`. Make the file at the fir
 finding. Only you write it. Give each finding one row, and never delete a row.
 ```
 
-`library/protocols/review-round.md`, lines 20 to 21 become:
+`library/protocols/review-round.md`, line 22 becomes:
 
 ```text
-- Give a finding with no ID the next free number of its file. Give a problem
-  that only a report or you found the ID `N<n>`, with `<n>` from 1. A needed
-  follow-up item that a member reports gets such a row too.
 - The kind is a short name for the mistake, for example `limit not tested`. Read
   the kinds in the table before you write one, and use the same words for the same
   mistake.
+- A finding that is in the table already gets no second row. Add its new ID to
 ```
 
 `library/protocols/review-round.md`, lines 35 to 36 become:
@@ -204,7 +219,7 @@ refuses the file without this line.
 Only a P0 or P1 finding asks for another review round. The author fixes each P2
 ```
 
-`library/protocols/review-round.md`, lines 118 to 122 become:
+`library/protocols/review-round.md`, line 118 becomes:
 
 ```text
 In each team, update `findings.md` and `status.md` before you land. If the task has
@@ -215,12 +230,7 @@ names no review and no verdict. With a reviewer or an adversarial reviewer, corr
 each problem before you land. With neither, its output is your list of the findings
 that are not verified.
 
-Then give the user the list of all P2 findings with their states, with each
-deferred one as a proposed follow-up task, and the list of your lead rulings, with
-each owner question of a review or a verdict. The user can change a ruling before
-the landing. Land only after the user answers each question that "Questions after
-the batch" leaves to the user. When the user then tells you to land, that also
-approves both lists.
+Then give the user
 ```
 
 `library/protocols/brief-report.md`, line 29 becomes:
@@ -228,12 +238,78 @@ approves both lists.
 ```text
 kind of round: `Fix round <n>` or `Review round <n>`, with the number of the file
 name, or `Verdict <n>`, with the `VERDICT NUMBER` of the brief.
+```
 
+`library/protocols/merge-verdict.md`, line 67 becomes:
+
+```text
+Write each field line and each section of the verdict template, in its order.
+When you run `agent-team task check`, name your verdict file: a check of the whole
+folder also reads files that you may not read.
+```
+
+`library/task-templates/change-brief.md`, line 26 becomes:
+
+```text
+DEPENDENTS: <for each thing that the change adds, changes, moves, renames or removes, also each copy of a changed rule and each other use of a name: what depends on it, with "change" or "keep: <reason>" for each hit. One search for one list, each as an item "- Search: <command>; hits: <count at the start tip>; must find: <a place that the search must find>". Or none: <reason>>
+```
+
+`library/task-templates/change-brief.md`, line 28 becomes:
+
+```text
+LIMITS: <the limits of the member: the files it may change, the commands it may run, and, for a folder that is out of bounds, the files in it that may still change>
+```
+
+`library/task-templates/verdict-brief.md`, line 7 becomes:
+
+```text
+ROUND: <first brief, or Verdict <n> for a round file, where <n> is the VERDICT NUMBER>
+```
+
+Step 2 has the other 12:
+
+`library/protocols/review-round.md`, lines 20 to 21 become:
+
+```text
+- Give a finding with no ID the next free number of its file. Give a problem
+  that only a report or you found the ID `N<n>`, with `<n>` from 1. A needed
+  follow-up item that a member reports gets such a row too.
+```
+
+`library/protocols/review-round.md`, lines 74 to 75 become:
+
+```text
+`OPEN FINDINGS`. These are the rules for the other values of the `VERDICT` of a
+review of the change. For a review of a plan, "Plan review" has them:
+```
+
+`library/protocols/review-round.md`, lines 141 to 142 become:
+
+```text
+Check each finding that your brief gives in `OPEN FINDINGS`, and in a later round
+also each open finding of your earlier rounds. For each ID, write under
+```
+
+`library/protocols/review-round.md`, lines 119 to 122 become:
+
+```text
+the list of all P2 findings with their states, with each deferred one as a
+proposed follow-up task, and the list of your lead rulings, with each owner
+question of a review or a verdict. The user can change a ruling before the landing. Land only after the user answers each question that "Questions after the batch"
+leaves to the user. When the user then tells you to land, that also approves both
+lists.
+```
+
+`library/protocols/brief-report.md`, line 31 becomes:
+
+```text
 Each fix round file asks for the fix of each finding and of every other case of the
 same kind, in code, comments, docs and tests, and names what to search for. Do not
 limit a fix to the docs or to the code, unless the user decided that. A round file
 that brings answers of the user asks the member to write each point with more than
 one reading as an open question in its report, not as a ruling.
+
+Before you hand a brief to its member, run `agent-team task check` on it, and
 ```
 
 `library/protocols/brief-report.md`, lines 59 to 61 become:
@@ -262,14 +338,6 @@ tracker: the lead records it.
 This section is for a team with an adversarial reviewer. "Landing check" says
 how you find out which members your team has. The review of a plan is no merge
 verdict: "Plan review" has the rules for its `VERDICT`.
-```
-
-`library/protocols/merge-verdict.md`, line 67 becomes:
-
-```text
-Write each field line and each section of the verdict template, in its order.
-When you run `agent-team task check`, name your verdict file: a check of the whole
-folder also reads files that you may not read.
 ```
 
 `library/personas/lead.yaml`, lines 61 to 62 become:
@@ -304,28 +372,20 @@ folder also reads files that you may not read.
   {{include "protocols/task-design.md#adversarial-reviewer"}}
 ```
 
-`library/task-templates/change-brief.md`, line 26 becomes:
-
-```text
-DEPENDENTS: <for each thing that the change adds, changes, moves, renames or removes, also each copy of a changed rule and each other use of a name: what depends on it, with "change" or "keep: <reason>" for each hit. One search for one list, each as an item "- Search: <command>; hits: <count at the start tip>; must find: <a place that the search must find>". Or none: <reason>>
-```
-
-`library/task-templates/change-brief.md`, line 28 becomes:
-
-```text
-LIMITS: <the limits of the member: the files it may change, the commands it may run, and, for a folder that is out of bounds, the files in it that may still change>
-```
-
-`library/task-templates/verdict-brief.md`, line 7 becomes:
-
-```text
-ROUND: <first brief, or Verdict <n> for a round file, where <n> is the VERDICT NUMBER>
-```
-
 ### 2.4 The project layer and the process page
 
 There are 24 edits. The last lines of the table "Review rule tests" (G4-D7)
 are here too.
+
+Step 1 of section 12 has 1 of them:
+
+`docs/80-development/50-process-feedback.md`, line 614 becomes:
+
+```text
+| `findings.md` | top | lead | `findings` | none | P0, P1 and P2 findings |
+```
+
+Step 2 has the other 23:
 
 `.agent-team/personas/lead-trial.yaml`, lines 13 to 15 become:
 
@@ -421,12 +481,6 @@ are here too.
   not follow-up items that you report to the lead.
 ```
 
-`docs/80-development/50-process-feedback.md`, line 614 becomes:
-
-```text
-| `findings.md` | top | lead | `findings` | none | P0, P1 and P2 findings |
-```
-
 `docs/20-config-generator.md`, line 2474 becomes:
 
 ```text
@@ -445,8 +499,8 @@ in your output file that the brief conflicts with this rule. One exception: a ch
 `.agent-team/feedback/plan-attack-list.md`, lines 3 to 4 become:
 
 ```text
-The core protocol `task-design` (`library/protocols/task-design.md`) has the six
-questions that each plan review asks. This file has the questions that this
+The core fragment `plan-questions` (`library/fragments/plan-questions.md`) has the
+six questions that each plan review asks. This file has the questions that this
 project adds. The plan review asks them after the six. The section
 ```
 
@@ -485,12 +539,12 @@ it, but when the step changes the scope of the task, for example because a
 
 ```text
 The rule is in the core protocol `task-design` (`library/protocols/task-design.md`,
-"Plan review", and its role `adversarial-reviewer`). This section has only the parts
-of this repository.
+"Plan review"), and the questions are in the core fragment `plan-questions`. This
+section has only the parts of this repository.
 
 The lead starts the plan review only after the self-check of the plan (section
 13.2), and trial `I-76` says how it restarts the adversarial reviewer. After the
-questions of the core protocol, the adversarial reviewer asks those of
+questions of the core, the adversarial reviewer asks those of
 `.agent-team/feedback/plan-attack-list.md`, which it reads in its worktree.
 Bookkeeping stays in the self-check and with the ordinary reviewer. An improve step,
 a backlog-only task and a light check have no plan, so they have no plan review.
@@ -498,7 +552,7 @@ a backlog-only task and a light check have no plan, so they have no plan review.
 The attack list grows only from a finding that escaped a plan review, and the
 improve step prunes a question that has stopped catching anything. The process
 steward proposes each change of the list in the batch and makes it after the user
-approves it. A change of a question of the core protocol is a change of the core.
+approves it. A change of a question of the core is a change of the core.
 ```
 
 `docs/80-development/50-process-feedback.md`, line 1014 becomes:
@@ -515,8 +569,10 @@ approves it. A change of a question of the core protocol is a change of the core
 
 ### 2.5 The design pages
 
-There are 18 edits. Rule 23 of the lead, the steward prompt with section 9, and
+There are 21 edits. Rule 23 of the lead, the steward prompt with section 9, and
 "Review rule tests" are the three lists of `B-151`. They are in section 2.4.
+
+Step 1 of section 12 has 12 of them:
 
 `docs/30-team-workflow.md`, line 300 becomes:
 
@@ -550,7 +606,8 @@ There are 18 edits. Rule 23 of the lead, the steward prompt with section 9, and
   that starts with `Search:`, or that has a command `git grep`, `grep` or `rg` in
   backticks, when the item has no `must find:` with a place (`no-control`). A search
   that finds nothing needs such a place too, because it can be a wrong search. A list
-  in another file is text, and passes. For a change of generated output (for example
+  in another file is text, and passes. When a dependent itself calls such a command,
+  name its place and leave out the command: else the item reads as a search. For a change of generated output (for example
 ```
 
 `docs/30-team-workflow.md`, lines 512 to 513 become:
@@ -575,10 +632,12 @@ rules for the content.
   states and all ranks count. With 2 or more such rows, `OPEN FINDINGS` must have a
   line `Generated test for <ID>: <the test or the check>` for one of the named
   findings of that kind. Kinds are compared without case and extra blanks. The round
-  of a row is its first ID without the part after the last `-`.
+  of a row is its first ID without the part after the last `-`. An ID `N<n>` names no
+  round, so all rows with such a first ID are one round.
 - **`status.md`** (`stale-status`, `missing-field`). When `OPEN FINDINGS` starts with
-  `none`, `findings.md` has no row that is `open` or `fix claimed`. The mistake that
-  it finds: a register or a status that was not updated.
+  `none`, it names each finding of `findings.md` that is `open` or `fix claimed` by its
+  ID, for example `none of rank P0 or P1. P2: R1-2`. One ID of a row with two IDs is
+  enough. The mistake that it finds: a register or a status that was not updated.
 - **`log.md`** (`log-order`). The dates of the level-2 headings that start with a date
   do not go back. The mistake that it finds: an entry that is not at the end.
 - **The landing** (`not-verified`). `agent-team task check --landing <task folder>`
@@ -587,6 +646,14 @@ rules for the content.
   `verified` row whose evidence names no review or verdict file that is in the task
   folder. When `findings.md` does not exist, each review and each verdict must have no
   finding. With none of these files, the command fails with `no task file to check`.
+
+An ID in a text is the whole ID, with the member name when the register has one: the
+commands do not read a range (`R1-1 to R1-4`) or an ID without its member name. These
+are more things that the checks miss: `N` rows of two different reports count as one
+round. `--landing` passes a P0 or P1 finding that is `deferred` or `waived`, and does not
+read if the user decided that. It also does not read what the named review or verdict
+says about the finding. [ADR 0050](90-decisions/0050-lead-files-and-task-design.md) has
+the full list.
 
 ADR 0012 asks each review round to name its tip and scope,
 ```
@@ -603,21 +670,6 @@ is its `VERDICT NUMBER` and not the number of the file, and the file that it bui
 ```text
 that a lead writes dated entries and not sections by topic (T-51). "The three files
 of the lead" says what `task check` checks in them. Their deny rules for the other members, and
-```
-
-`docs/30-team-workflow.md`, line 1099 becomes:
-
-```text
-  | `needs-decision` (report) | Answer the question in the next round file. When the brief, the plan and the earlier owner decisions do not answer it, "Questions after the batch" of the core protocol `task-design` says who decides |
-```
-
-`docs/30-team-workflow.md`, line 1071 becomes:
-
-```text
-     Before the first brief of a member that changes files, do what the core protocol
-     `task-design` says: the edge cases, the top risks and the one batch of questions
-     for the user. Each plan gets its review before any code.
-  2. Run `agent-team task check` on each brief that is handed over, and name its
 ```
 
 `docs/20-config-generator.md`, line 2286 becomes:
@@ -662,6 +714,45 @@ of the lead" says what `task check` checks in them. Their deny rules for the oth
 - **Output.** For each problem, the command writes one line
 ```
 
+Step 2 has the other 9:
+
+`docs/30-team-workflow.md`, line 1099 becomes:
+
+```text
+  | `needs-decision` (report) | Answer the question in the next round file. When the brief, the plan and the earlier owner decisions do not answer it, "Questions after the batch" of the core protocol `task-design` says who decides |
+```
+
+`docs/30-team-workflow.md`, line 1071 becomes:
+
+```text
+     Before the first brief of a member that changes files, do what the core protocol
+     `task-design` says: the edge cases, the top risks and the one batch of questions
+     for the user. Each plan gets its review before any code.
+  2. Run `agent-team task check` on each brief that is handed over, and name its
+```
+
+`docs/30-team-workflow.md`, lines 1135 to 1136 become:
+
+```text
+  2026-12-15). The tip and the scope of a review, the IDs of its findings and the
+  check of each open finding are rules of the role `reviewer` of
+```
+
+`docs/30-team-workflow.md`, lines 1101 to 1102 become:
+
+```text
+  | a value of a review | What "Review round" of the core protocol `review-round` says |
+  | a value of a verdict | What "Merge verdict" of the core protocol `merge-verdict` says |
+  | a value of a review or a verdict with `REVIEW SCOPE: the plan` | What "Plan review" of the core protocol `task-design` says |
+```
+
+`docs/20-config-generator.md`, lines 455 to 456 become:
+
+```text
+their own findings first (`fragments/own-findings-first.md`) and the questions for the
+review of a plan (`fragments/plan-questions.md`) through their protocols.
+```
+
 `docs/20-config-generator.md`, line 1201 becomes:
 
 ```text
@@ -694,7 +785,7 @@ includes all four. A need names a role of its own protocol only, so the build do
     verdict, the findings register and the rule for P2 findings
     ([ADR 0049](90-decisions/0049-merge-gate-in-core.md)). The other lead rules and the
     checks of the task files are done
-    ([ADR 0050](90-decisions/0050-task-design-in-core.md)).
+    ([ADR 0050](90-decisions/0050-lead-files-and-task-design.md)).
 ```
 
 The change also adds a status line entry for ADR 0050 to both design pages, and the
@@ -772,9 +863,9 @@ The home of the rules is [team workflow, section 5.1](../../30-team-workflow.md#
 | `register-form` | `line <l>: the rank is not P0, P1 or P2` | |
 | `register-form` | `line <l>: the state does not start with open, fix claimed, verified, deferred or waived` | `deferred: the next task` |
 | note | `has no column Kind: a register from before the template, so its form and its kinds are not checked` | it is a note and no problem |
-| `repeated-kind` | `the kind of <ID> has <n> rows from earlier rounds in findings.md (lines <l>, <l>): add the line "Generated test for <ID>: <the test or the check>" to OPEN FINDINGS` | one earlier round; three rows of one round; a round file with the line; no register |
+| `repeated-kind` | `the kind of <ID> has <n> rows from earlier rounds in findings.md (lines <l>, <l>): add the line "Generated test for <ID>: <the test or the check>" to OPEN FINDINGS` | two rows with one from an earlier round; three rows of one round, also three `N<n>` rows; a round file with the line; no register |
 | `no-control` | `DEPENDENTS has a search in item <n> that names no place that it must find: add "must find: <place>" to the item` | `none: <reason>`; a pointer to a plan or to a file; a list of places |
-| `stale-status` | `OPEN FINDINGS says none, but findings.md has rows that are open or fix claimed: <n>` | no register |
+| `stale-status` | `OPEN FINDINGS says none and does not name these findings, which are open or fix claimed in findings.md: <ID>, <ID>` | no register; a value such as `none open; R1-1 is fix claimed`, which names each such finding |
 | `missing-field` | `lacks the field OPEN FINDINGS` | other fields in `status.md` are not checked |
 | `log-order` | `line <l>: the entry of <date> comes after the entry of <date> at line <l>: add each entry at the end` | a heading with no date; a date with no time on the same day |
 | `bad-value` | `ROUND is "<round>", but VERDICT NUMBER is <n>: write Verdict <n>` | `first brief` in the first brief, with any number |
@@ -799,7 +890,10 @@ because a table cell cannot show it well.
 | "fix claimed" in the middle of a task | right. Only `--landing` refuses it. The flag is a change of the command line and goes into ADR 0050 |
 | What confirms a claimed fix | a review names the ID. A verdict gets no ID, so its `met` for the item of `DONE WHEN` of that fix confirms it, and the lead writes the name of the verdict file in the row. `merge-verdict` does not change here |
 | What the adversarial reviewer sees | the core text tells it to name its own file. A run without a name prints line numbers, IDs and states, and no text of a finding |
-| What counts for a kind | rows from other rounds before the last named row, with each state and each rank. The finding of the brief and the rows of its own round do not count. Each kind of a brief is counted alone |
+| What counts for a kind | rows from other rounds before the last named row, with each state and each rank. The finding of the brief and the rows of its own round do not count. Each kind of a brief is counted alone. Two rows of one earlier round are enough |
+| The round of an ID | the ID without the part after the last `-`: `R1-1` has the round `R1`, `reviewer-2:R1-1` has `reviewer-2:R1`, and `V1-1` has `V1`. An ID `N<n>` names no round, so all such rows are one round. For a row with IDs from two rounds, the first ID counts (G4b-R16) |
+| An ID in a text (`OPEN FINDINGS`, the line for the test) | the whole ID, with its member name. `R1-1` is not in `R1-10` or in `reviewer-2:R1-1`. One ID of a row with two IDs is enough |
+| A status in the middle of a task | `none open; R1-1 is fix claimed` is right. When the value starts with `none`, only a finding that it does not name is a problem |
 | Plan review and merge verdict | one series of `VERDICT NUMBER` for both. A plan review needs a fresh context, does not count for the limit, and never lets a task land |
 | `ROUND` and `VERDICT NUMBER` | the first brief has `first brief`. Each later one has `Verdict <number>`, so a verdict that failed the form check and a plan review before it need no other rule |
 | A search | an item that starts with `Search:`, or an item with `git grep`, `grep` or `rg` in backticks. The core does not know the search script of a project |
@@ -823,11 +917,11 @@ binary> <new copy> <work folder> <scratch>`, output in `DATA/run-checks.txt`. Th
 copies each file to the folder of its kind, because older folders have all files at the
 top. It prints a line when only the new command gives it.
 
-Result: 45 folders and 663 files.
+Result: 45 folders and 667 files.
 
 | New line | Count | Why |
 |---|---|---|
-| note | 28 | each archived register is from before the template. No file is refused for it |
+| note | 29 | each archived register, and the one of this task, is from before the template. No file is refused for it |
 | `bad-value` | 19 | each later verdict brief of the archive has two different numbers. The template of today asks for that, and `B-160` is about it |
 | `no-control` | 24 | the briefs have a search command and no place that it must find, or they say it in other words. The rule is new |
 | `stale-status` | 1 | `2026-12-20-macos-tests`: `status.md` said `none` and R4-1 was `fix claimed`. A real mistake |
@@ -836,7 +930,11 @@ Result: 45 folders and 663 files.
 The first draft of `no-control` looked for the word "search". It refused 49 briefs, and
 among them pointers such as "Run the searches of 7.1 again". So the rule is narrower now.
 
-`--landing` on the same folders gives 46 lines `not-verified`:
+An archived folder is the state after the landing. `status.md` and `findings.md` are also read
+in the middle of a task, where other states are right (V1-2). So the controls below have such
+states, and the change runs on a copy of the folder of this task, which is still open.
+
+`--landing` on the same folders gives 54 lines `not-verified`:
 
 | Folder | Lines |
 |---|---|
@@ -847,9 +945,12 @@ among them pointers such as "Run the searches of 7.1 again". So the rule is narr
 | `2026-12-16-backport-g2b` | 1 |
 | `2026-12-16-event-log` | 9 |
 | `2026-12-20-macos-tests` | 1 |
+| `2026-12-23-backport-g4b` | 8 |
 
-The folder `2026-12-20-macos-tests` is the case of `L-20261220-8fe88d`. The others are from
-2026-12-12 to 2026-12-16, and landed or stopped before the rule. 17 folders have no
+The folder `2026-12-20-macos-tests` is the case of `L-20261220-8fe88d`. This task
+(`2026-12-23-backport-g4b`) is open, and its lines are the findings of the plan review: a
+landing now would be wrong. The others are from 2026-12-12 to 2026-12-16, and landed or stopped
+before the rule. 16 folders have no
 register, no review and no verdict, and the command fails there with
 `no task file to check`. The core text asks for the command only when one of them is there.
 
@@ -868,6 +969,10 @@ ok    third round, with the test: exit 0; no problem
 ok    third round, test none: exit 1; brief-developer-fix-1.md: repeated-kind: the kind of R3-1 has 2 rows from earlier rounds in findings.md (lines 5, 6): add the line "Generated test for R3-1: <the test or the check>" to OPEN FI
 ok    second round of a kind: exit 0; no problem
 ok    three rows of one round: exit 0; no problem
+ok    three N rows of one report: exit 0; no problem
+ok    N rows, then two reviews: exit 1; brief-developer-fix-1.md: repeated-kind: the kind of R2-1 has 2 rows from earlier rounds in findings.md (lines 5, 6): add the line "Generated test for R2-1: <the test or the check>" to OPEN 
+ok    two rows in the first round: exit 1; brief-developer-fix-1.md: repeated-kind: the kind of V1-1 has 2 rows from earlier rounds in findings.md (lines 5, 6): add the line "Generated test for V1-1: <the test or the check>" to OP
+ok    row with two IDs, named by the second: exit 1; brief-developer-fix-1.md: repeated-kind: the kind of N1, R3-1 has 2 rows from earlier rounds in findings.md (lines 5, 6): add the line "Generated test for N1, R3-1: <the test or
 ok    two kinds, one repeated: exit 1; brief-developer-fix-1.md: repeated-kind: the kind of R3-1 has 2 rows from earlier rounds in findings.md (lines 5, 6): add the line "Generated test for R3-1: <the test or the check>" to OPEN F
 ok    member names in the IDs: exit 1; brief-developer-fix-1.md: repeated-kind: the kind of reviewer:R2-1 has 2 rows from earlier rounds in findings.md (lines 5, 6): add the line "Generated test for reviewer:R2-1: <the test or the
 ok    pipe in a cell: exit 1; findings.md: register-form: line 5: the row has another number of cells than the header: write \| for a | in a cell
@@ -879,7 +984,11 @@ ok    ID two times: exit 1; findings.md: register-form: line 6: an earlier row h
 ok    register with no row: exit 0; no problem
 ok    register with no table: exit 1; findings.md: register-form: has no table with the columns of the template findings
 ok    open in the middle of a task: exit 0; no problem
-ok    status says none: exit 1; status.md: stale-status: OPEN FINDINGS says none, but findings.md has rows that are open or fix claimed: 1
+ok    status says none: exit 1; status.md: stale-status: OPEN FINDINGS says none and does not name these findings, which are open or fix claimed in findings.md: R1-1
+ok    status, none open, names the finding: exit 0; no problem
+ok    status, none of P0 or P1: exit 0; no problem
+ok    status names one of two: exit 1; status.md: stale-status: OPEN FINDINGS says none and does not name these findings, which are open or fix claimed in findings.md: N1
+ok    status names a longer ID: exit 1; status.md: stale-status: OPEN FINDINGS says none and does not name these findings, which are open or fix claimed in findings.md: R1-1
 ok    log entry not at the end: exit 1; log.md: log-order: line 7: the entry of 2030-01-01 09:00 comes after the entry of 2030-01-02 10:00 at line 3: add each entry at the end
 ok    log with a date only: exit 0; no problem
 ok    landing, fix claimed: exit 1; findings.md: not-verified: R1-1 is fix claimed: no landing before it is verified, deferred or waived
@@ -894,10 +1003,10 @@ ok    register is a link: exit 1; findings.md: file-name: is not a regular file
 ok    landing register is a link: exit 1; findings.md: file-name: is not a regular file
 ok    register is a folder: exit 1; findings.md: file-name: is not a regular file
 ok    register does not exist: exit 1; findings.md: file-name: does not exist
-ok    landing with an empty folder: exit 1; agent-team: no task file to check in /tmp/claude-1000/s/527569334141/scratchpad/controls6/landing-with-an-empty-folder
+ok    landing with an empty folder: exit 1; agent-team: no task file to check in /tmp/claude-1000/s/527569334141/scratchpad/trial7/controls/landing-with-an-empty-folder
 ok    register is read-only: exit 0; no problem
 ok    landing with a file name: exit 2; agent-team task check: --landing takes no <file> // usage: agent-team task check [--landing] <task folder> [<file>...]
-41 controls, 27 must be refused, 0 wrong
+49 controls, 32 must be refused, 0 wrong
 ```
 
 The last part of that run puts the real registers in the new columns:
@@ -920,10 +1029,19 @@ have, because it does not say who confirmed the fix.
   register has; a test that is named and does not exist. A register of the older forms.
 - `no-control`: a search with another command that is not in an item `Search:`; a place that
   the search does not find; one search for two lists; a hit with no "change" or "keep".
-- `stale-status`: a status that names the wrong open findings; the other fields.
+- `repeated-kind` too: `N<n>` rows of two different reports, which count as one round; a row
+  with IDs from two rounds, which counts for the first one only.
+- `no-control` can refuse an item that is no search: a dependent that itself calls such a
+  command, for example `` `scripts/find.sh:4` calls `git grep -n limit`: change ``. The lead
+  names the place and leaves out the command. The archive has no such item.
+- `stale-status`: a status that does not start with `none` and lacks an open finding; a wrong
+  rank or owner of a named finding; the other fields. It refuses a status that names a finding
+  in a range, or without its member name.
 - `log-order`: an entry with a wrong time; an entry that was changed later.
 - `not-verified`: a named file that does not confirm the fix; a state word of an old
   register that is not one of the five; a row that is missing.
+- `--landing` passes a P0 or P1 finding that is `deferred` or `waived`, and does not read if the
+  user decided that, as "P2 findings" of `review-round` asks.
 - `--landing` does not read the commit, the scope or the `VERDICT` of a verdict. The lead
   does that in the landing check.
 
@@ -934,18 +1052,31 @@ The prompt of the lead is the same in each team. These sentences decide.
 | Team | The risks go to | The plan review | The fixes after `no merge` (plan) | `--landing` |
 |---|---|---|---|---|
 | default | the plan review and the first review | "With an adversarial reviewer, ask for one plan review, in a single round." | "The first review of the change checks these fixes" | "correct each problem before you land" |
-| no adversarial reviewer | the round for the plan, and the first review of the change | "With a reviewer and no adversarial reviewer, the plan gets a review round" | no plan verdict; "Review round" holds | the same |
+| no adversarial reviewer | the round for the plan, and the first review of the change | "With a reviewer and no adversarial reviewer, ask for a round for the plan" | no plan verdict. `changes-requested` brings the next round for the plan | the same |
 | no reviewer | "the first verdict on the change takes the place of that review" | as default | "In a team with no reviewer, the first verdict on the change checks them" | the same |
 | neither | no brief of a review exists. They stay in `log.md` | "With no reviewer and no adversarial reviewer, the plan has no review." | none | "With neither, its output is your list of the findings that are not verified." |
 | two reviewers | the first brief of the first review. "Findings register" puts the member name before each ID | as default | the first review of any of them | as default |
 | two adversarial reviewers | as default | "ask for one plan review": one member does it | as default | as default |
+
+The step after each value of the `VERDICT` of a plan review. The two members have different
+values, so a team has the rows of its member only:
+
+| Value | Who can write it | The teams | The next step |
+|---|---|---|---|
+| `merge` | adversarial reviewer | default, no reviewer, two reviewers, two adversarial reviewers | the change starts, with each P2 finding that is not deferred first |
+| `no merge` | adversarial reviewer | the same four | the author fixes the plan and starts. No second plan review |
+| `approve`, `approve-with-nits` | reviewer | no adversarial reviewer | as `merge` |
+| `changes-requested` | reviewer | no adversarial reviewer | the author fixes the plan only, then the next round for the plan. At the limit `plan_rounds`, the user decides |
+| `blocked` | reviewer | no adversarial reviewer | "Briefs and reports": the missing input, in a new round file |
+
+The team with neither has no plan review, so it has no value.
 
 "Merge verdict" asks for a fresh context. So after a plan review, the first verdict on the
 change needs a new process, or the second adversarial reviewer.
 
 ## 6. The events
 
-The table has 20 events and 57 quotes. `DATA/build_plan.py` stops when a
+The table has 30 events and 74 quotes. `DATA/build_plan.py` stops when a
 quote is not in the file with the design. "No rule" means that the text has no rule for the
 event.
 
@@ -960,9 +1091,19 @@ event.
 | A task that needs no plan | No plan review | task-design: "a task with no plan has no plan review" | no rule | no rule | 50-process-feedback: "have no plan, so they have no plan review" | no rule |
 | The self-check of a plan | A rule of this project only | no rule | no rule | lead-trial: "28. Plan self-check"; developer-done: "Before any review of a plan that you write, follow section 13.2" | 50-process-feedback: "The plan passes a self-check before any review" | no rule |
 | `merge` of a plan review | The author starts the change, and first fixes each P2 finding that is not deferred | task-design: "Tell the author in a round file to start the change" | merge-verdict: "The review of a plan is no merge verdict" | no rule | no rule | no rule |
+| `approve` or `approve-with-nits` for a plan | Only in a team with a reviewer and no adversarial reviewer. The author starts the change, and first fixes each P2 finding that is not deferred | task-design: "`merge`, `approve` or `approve-with-nits` (plan): Tell the author in a round file to start the change" | review-round: "For a review of a plan, "Plan review" has them" | no rule | no rule | no rule |
+| `changes-requested` for a plan | In the same team. The author fixes the plan and writes no code, then the next round for the plan. At the limit, the user decides | task-design: "The author fixes the plan and writes no code. Then ask for the next round for the plan" | review-round: "rounds for the plan, or" | no rule | no rule | no rule |
+| A `blocked` review, of a plan or of the change | The lead gives the missing input, or asks the user | no rule | brief-report: "`blocked` (report or review): Read `OPEN`" | no rule | no rule | no rule |
+| `approve` for the change | On to the landing check | task-design: "It is never the verdict or the review that a landing needs" | review-round: "`approve` (review): Rewrite `status.md`; go on to the landing check." | no rule | no rule | no rule |
+| `approve-with-nits` for the change | The rule for P2 findings, then the landing check | no rule | review-round: "`approve-with-nits` (review): Do what "P2 findings" says." | no rule | no rule | no rule |
+| `changes-requested` for the change | A fix round, then a review round, up to the limit | no rule | review-round: "`changes-requested` (review): Write a fix round file for the author of the change" | no rule | no rule | no rule |
+| `merge` for the change | The landing check | no rule | merge-verdict: "defer its P2 findings (see "P2 findings") and do the "Landing check"" | no rule | no rule | no rule |
+| `no merge` for the change | A fix round, then a review round if there is a reviewer, then a new verdict | no rule | merge-verdict: "Then ask for a new verdict on the whole task branch." | lead-trial: "If a verdict finds a new P1 of the same kind as an earlier one, stop" | no rule | no rule |
+| `done` or `failed` in a report | `done`: the next member. `failed`: a round file with another approach | no rule | brief-report: "give the work to the next member or reviewer"; brief-report: "`failed` (report): Read `EVIDENCE`" | no rule | no rule | no rule |
 | `no merge` of a plan review | The author fixes the plan and starts. No second plan review. The first review of the change checks the fixes | task-design: "Ask for no second plan review." | merge-verdict: ""Plan review" has the rules for its `VERDICT`" | no rule | no rule | no rule |
-| The plan review and the limit of verdicts | It does not count, and it is never the verdict of a landing | task-design: "A plan review does not change the count of the `no merge` verdicts" | merge-verdict: "Count the `no merge` verdicts on the whole task branch in a row." | no rule | no rule | no rule |
-| The first review | The risks first | task-design: "probe them first, before the rest of the review" | no rule | no rule | 50-process-feedback: "This repository adds nothing to it." | no rule |
+| The plan review and the limit of verdicts | It does not count, and it is never the verdict or the review of a landing | task-design: "A plan review does not change the count of the `no merge` verdicts" | merge-verdict: "Count the `no merge` verdicts on the whole task branch in a row." | no rule | no rule | no rule |
+| The first review | The risks first. It also checks the findings that its brief gives | task-design: "probe them first, before the rest of the review" | review-round: "Check each finding that your brief gives in `OPEN FINDINGS`, and in a later round also" | no rule | 50-process-feedback: "This repository adds nothing to it." | no rule |
+| The first verdict in a team with no reviewer | The order of the verdict, with the risks first in step 2 | task-design: "In step 2 of your order, attack the top risks that your brief names first." | adversarial-reviewer: "Work in this order:" | no rule | no rule | no rule |
 | A fix round | Each finding and every other case of its kind. Here also the exact search command | no rule | brief-report: "asks for the fix of each finding and of every other case of the same kind" | lead-trial: "a fix round file gives the exact search command" | no rule | quality: "For each P0 and P1 finding, write a failing test before the fix." |
 | A fix round with answers of the user | Each point with more than one reading is an open question | no rule | brief-report: "write each point with more than one reading as an open question in its report"; definition-of-done: "more than one reading, do not choose one" | no rule | no rule | no rule |
 | A second finding of one kind | Fix it. Here a new P1 of the same kind in a verdict also stops the lead | task-design: "Another rule tells you to ask the user." | review-round: "When a finding has a kind with 2 or more rows from earlier rounds" | lead-trial: "If a verdict finds a new P1 of the same kind as an earlier one, stop" | no rule | no rule |
@@ -978,7 +1119,7 @@ project text adds to a core text, both hold, and the answer names the added part
 
 ## 7. What each added sentence needs
 
-The table has the 90 sentences and list items that the change adds to
+The table has the 102 sentences and list items that the change adds to
 `library/`. `DATA/sentences.py` finds them. No row needs a file, a member or a rule that a
 team with only the core does not have.
 
@@ -1008,72 +1149,84 @@ team with only the core does not have.
 | 22 | task-design | Write its brief from the template of a verdict brief, with `REVIEW SCOPE: the plan` and the next `VERDICT NUMBER`. | the template `verdict-brief` and its two fields | `library/task-templates/verdict-brief.md` |
 | 23 | task-design | Name the plan, what the design says about it, the decisions of the user and the top risks. | the plan and the decisions | template `verdict-brief` |
 | 24 | task-design | "Merge verdict" says which files the member may not get, and what a fresh context is: both hold here too. | "Merge verdict" | `merge-verdict#lead`, included by the same persona |
-| 25 | task-design | With a reviewer and no adversarial reviewer, the plan gets a review round (see "Review round"). | a reviewer; the bullet says so | `review-round#lead`, limit `plan_rounds` |
-| 26 | task-design | With no reviewer and no adversarial reviewer, the plan has no review. | nothing | none needed |
-| 27 | task-design | Put the findings of a plan review in `findings.md`. | `findings.md` | `review-round#lead` |
-| 28 | task-design | These are the rules for its `VERDICT`: | a round file | `brief-report#lead` |
-| 29 | task-design | `merge` (plan): | a round file | `brief-report#lead` |
-| 30 | task-design | Tell the author in a round file to start the change, and to fix first each P2 finding that you do not defer. | a round file | `brief-report#lead` |
-| 31 | task-design | `no merge` (plan): | a round file | `brief-report#lead` |
-| 32 | task-design | Send the findings, and each unchecked item that asks for a change of the plan, to the author in a round file. | a round file | `brief-report#lead` |
-| 33 | task-design | The author fixes the plan and then starts the change. | a round file | `brief-report#lead` |
-| 34 | task-design | Ask for no second plan review. | nothing | none needed |
-| 35 | task-design | The first review of the change checks these fixes: give the IDs in its `OPEN FINDINGS`. | a review brief with `OPEN FINDINGS` | template `review-brief` |
-| 36 | task-design | In a team with no reviewer, the first verdict on the change checks them, as "Merge verdict" says. | a verdict; the sentence names the team | `merge-verdict#lead` |
-| 37 | task-design | A plan review does not change the count of the `no merge` verdicts, and it is never the verdict that a landing needs. | the count | `merge-verdict#lead`, limit `no_merge_verdicts` |
-| 38 | task-design | If your brief names the top risks of the task, probe them first, before the rest of the review. | a brief; "if" or "that your brief names" | `task-design#lead` |
-| 39 | task-design | Attack the top risks that your brief names before anything else. | a brief; "if" or "that your brief names" | `task-design#lead` |
-| 40 | task-design | When your brief says `REVIEW SCOPE: the plan`, you review a plan before any code. | the field `REVIEW SCOPE` | template `verdict-brief` |
-| 41 | task-design | Break the design, do not proofread it. | nothing | none needed |
-| 42 | task-design | After the risks, ask these questions: | nothing | none needed |
-| 43 | task-design | **The scope boundary.** Where does the change stop, and what is explicitly out? | a repository and a plan | `task-design#lead` |
-| 44 | task-design | **A different place.** Does it work from a fresh checkout, from a subfolder and on each platform that the project supports? | a repository and a plan | `task-design#lead` |
-| 45 | task-design | **Empty or malformed input.** What does an empty line or section do, or a form with two readings? | a repository and a plan | `task-design#lead` |
-| 46 | task-design | **Real data.** Does each new check pass on the repository as it is today, not only on the fixtures? | a repository and a plan | `task-design#lead` |
-| 47 | task-design | **What it breaks.** Which rule, test or prompt that exists does it contradict? | a repository and a plan | `task-design#lead` |
-| 48 | task-design | **The procedure to its end.** Does each new or changed procedure run to its end, with each step in the state that the step before it leaves, and also when there is nothing to do? | a repository and a plan | `task-design#lead` |
-| 49 | task-design | In each finding, name the risk or the question that found it. | nothing | none needed |
-| 50 | task-design | Write `merge` when the plan has no P0 and no P1 finding. | the rule that a `merge` needs a probe | the persona `adversarial-reviewer` |
-| 51 | task-design | A plan has no changed behavior yet, so a probe of a claim of the plan against the repository is the probe that a `merge` needs. | the rule that a `merge` needs a probe | the persona `adversarial-reviewer` |
-| 52 | findings | Write one row for each finding, on one line, and write a backslash and a pipe for a pipe in a cell. | nothing | none needed |
-| 53 | findings | "Findings register" in the prompt of the lead has the rules for each column. | "Findings register" | `review-round#lead` |
-| 54 | review-round | Keep each finding of a task in `findings.md` of the task folder, in the table of the template `{{team.task_templates_dir}}/findings.md`. | the template `findings` | this change |
-| 55 | review-round | A needed follow-up item that a member reports gets such a row too. | the report of a member | `brief-report#member` |
-| 56 | review-round | The kind is a short name for the mistake, for example `limit not tested`. | the column Kind | template `findings` |
-| 57 | review-round | Read the kinds in the table before you write one, and use the same words for the same mistake. | the column Kind | template `findings` |
-| 58 | review-round | No other member decides this, also not you. | a review or a verdict file | `review-round#reviewer`, `merge-verdict#adversarial-reviewer` |
-| 59 | review-round | The evidence in the row names the file of that review or verdict. | a review or a verdict file | `review-round#reviewer`, `merge-verdict#adversarial-reviewer` |
-| 60 | review-round | A verdict has no finding IDs of others: its `met` for the item of `DONE WHEN` that you wrote for the fix is the confirmation. | the `DONE WHEN` of a verdict brief | `merge-verdict#lead` |
-| 61 | review-round | When a finding has a kind with 2 or more rows from earlier rounds, its fix round file asks for a generated test over each place where the mistake can occur, or, where no test fits, for a check that finds each case. | the field `OPEN FINDINGS` of a round file | template `change-brief` |
-| 62 | review-round | Name it in `OPEN FINDINGS`, on a line `Generated test for <ID>: <the test or the check>`. | the field `OPEN FINDINGS` of a round file | template `change-brief` |
-| 63 | review-round | `agent-team task check` refuses the file without this line. | `agent-team task check` | `brief-report#lead`: on the `PATH` |
-| 64 | review-round | In each team, update `findings.md` and `status.md` before you land. | `findings.md`, `status.md` | `review-round#lead`; template `status` |
-| 65 | review-round | If the task has a `findings.md`, a review or a verdict, run `agent-team task check --landing '{{team.work_dir}}/<task id>'`. | `agent-team task check --landing` | this change |
-| 66 | review-round | It prints each finding that is still `open` or `fix claimed`, and each `verified` one whose evidence names no review and no verdict. | `agent-team task check --landing` | this change |
-| 67 | review-round | With a reviewer or an adversarial reviewer, correct each problem before you land. | a reviewer or an adversarial reviewer; the sentence says so | "Landing check" |
-| 68 | review-round | With neither, its output is your list of the findings that are not verified. | nothing | none needed |
-| 69 | review-round | Then give the user the list of all P2 findings with their states, with each deferred one as a proposed follow-up task, and the list of your lead rulings, with each owner question of a review or a verdict. | the rulings in `log.md`, and a user | `task-design#lead` |
-| 70 | review-round | The user can change a ruling before the landing. | the rulings in `log.md`, and a user | `task-design#lead` |
-| 71 | review-round | Land only after the user answers each question that "Questions after the batch" leaves to the user. | the rulings in `log.md`, and a user | `task-design#lead` |
-| 72 | review-round | When the user then tells you to land, that also approves both lists. | the rulings in `log.md`, and a user | `task-design#lead` |
-| 73 | brief-report | `Fix round <n>` or `Review round <n>`, with the number of the file name, or `Verdict <n>`, with the `VERDICT NUMBER` of the brief. | the two fields | templates `change-brief`, `review-brief`, `verdict-brief` |
-| 74 | brief-report | Each fix round file asks for the fix of each finding and of every other case of the same kind, in code, comments, docs and tests, and names what to search for. | a round file | `brief-report#lead` |
-| 75 | brief-report | Do not limit a fix to the docs or to the code, unless the user decided that. | a round file | `brief-report#lead` |
-| 76 | brief-report | A round file that brings answers of the user asks the member to write each point with more than one reading as an open question in its report, not as a ruling. | a round file | `brief-report#lead` |
-| 77 | brief-report | Answer the question in the next round file. | "Questions after the batch" | `task-design#lead` |
-| 78 | brief-report | When the brief, the plan and the earlier owner decisions do not answer it, follow "Questions after the batch". | "Questions after the batch" | `task-design#lead` |
-| 79 | brief-report | If you are not the lead and you find a needed follow-up item (a gap, or work for a later task), write it in your output file, with its content and its source. | an output file | `brief-report#member` |
-| 80 | brief-report | Do not add it to a list of open work of the project, for example a backlog page or a tracker: the lead records it. | nothing: the page and the tracker are examples | none needed |
-| 81 | merge-verdict | The review of a plan is no merge verdict: | "Plan review" | `task-design#lead` |
-| 82 | merge-verdict | "Plan review" has the rules for its `VERDICT`. | "Plan review" | `task-design#lead` |
-| 83 | merge-verdict | When you run `agent-team task check`, name your verdict file: a check of the whole folder also reads files that you may not read. | the deny rules of the persona | the persona `adversarial-reviewer` |
-| 84 | lead.yaml | Then do "Edge cases, risks and questions". | the headings of the protocols | the includes of `lead.yaml` |
-| 85 | lead.yaml | Then write the first brief of each member, as "Briefs and reports" and "Plan review" say. | the headings of the protocols | the includes of `lead.yaml` |
-| 86 | change-brief | DEPENDENTS: <for each thing that the change adds, changes, moves, renames or removes, also each copy of a changed rule and each other use of a name: what depends on it, with "change" or "keep: (reason)" for each hit. | the header of a brief | the brief templates |
-| 87 | change-brief | One search for one list, each as an item "- Search: (command); hits: (count at the start tip); must find: (a place that the search must find)". | the header of a brief | the brief templates |
-| 88 | change-brief | Or none: (reason)> | the header of a brief | the brief templates |
-| 89 | change-brief | LIMITS: (the limits of the member: the files it may change, the commands it may run, and, for a folder that is out of bounds, the files in it that may still change) | the header of a brief | the brief templates |
-| 90 | verdict-brief | ROUND: <first brief, or Verdict (n) for a round file, where (n) is the VERDICT NUMBER> | the header of a brief | the brief templates |
+| 25 | task-design | With a reviewer and no adversarial reviewer, ask for a round for the plan, with `REVIEW SCOPE: the plan` in its brief. | a reviewer; the bullet says so | template `review-brief`, field `REVIEW SCOPE` |
+| 26 | task-design | Name there also the decisions of the user and the top risks. | a reviewer; the bullet says so | template `review-brief`, field `REVIEW SCOPE` |
+| 27 | task-design | "Review round" says how you count these rounds, and what you do at their limit. | "Review round" | `review-round#lead`, limit `plan_rounds` |
+| 28 | task-design | With no reviewer and no adversarial reviewer, the plan has no review. | nothing | none needed |
+| 29 | task-design | Put the findings of a plan review in `findings.md`. | `findings.md` | `review-round#lead` |
+| 30 | task-design | These are the rules for its `VERDICT`: | a round file | `brief-report#lead` |
+| 31 | task-design | `merge`, `approve` or `approve-with-nits` (plan): | a round file | `brief-report#lead` |
+| 32 | task-design | Tell the author in a round file to start the change, and to fix first each P2 finding that you do not defer. | a round file | `brief-report#lead` |
+| 33 | task-design | `changes-requested` (plan): | a round file | `brief-report#lead` |
+| 34 | task-design | Send the findings to the author in a round file. | a round file | `brief-report#lead` |
+| 35 | task-design | The author fixes the plan and writes no code. | a round file | `brief-report#lead` |
+| 36 | task-design | Then ask for the next round for the plan. | a reviewer; only it writes this value | `review-round#lead` |
+| 37 | task-design | `no merge` (plan): | a round file | `brief-report#lead` |
+| 38 | task-design | Send the findings, and each unchecked item that asks for a change of the plan, to the author in a round file. | a round file | `brief-report#lead` |
+| 39 | task-design | The author fixes the plan and then starts the change. | a round file | `brief-report#lead` |
+| 40 | task-design | Ask for no second plan review. | nothing | none needed |
+| 41 | task-design | The first review of the change checks these fixes: give the IDs in its `OPEN FINDINGS`. | a review brief with `OPEN FINDINGS` | template `review-brief` |
+| 42 | task-design | In a team with no reviewer, the first verdict on the change checks them, as "Merge verdict" says. | a verdict; the sentence names the team | `merge-verdict#lead` |
+| 43 | task-design | A plan review does not change the count of the `no merge` verdicts. | the count | `merge-verdict#lead`, limit `no_merge_verdicts` |
+| 44 | task-design | It is never the verdict or the review that a landing needs. | "Landing check" | `review-round#lead` |
+| 45 | task-design | A round file after it is not the one fix round that "P2 findings" allows in a team with no adversarial reviewer. | "P2 findings" | `review-round#lead` |
+| 46 | task-design | If your brief names the top risks of the task, probe them first, before the rest of the review. | a brief; "if" or "that your brief names" | `task-design#lead` |
+| 47 | task-design | In step 2 of your order, attack the top risks that your brief names first. | a brief; "if" or "that your brief names" | `task-design#lead` |
+| 48 | task-design | For a plan, write `merge` when it has no P0 and no P1 finding. | a `merge` and its probe | the persona `adversarial-reviewer` |
+| 49 | task-design | A plan has no changed behavior yet, so a probe of a claim of the plan against the repository is the probe that a `merge` needs. | a `merge` and its probe | the persona `adversarial-reviewer` |
+| 50 | plan-questions | When your brief says `REVIEW SCOPE: the plan`, you review a plan before any code. | the field `REVIEW SCOPE` | templates `verdict-brief`, `review-brief` |
+| 51 | plan-questions | Break the design, do not proofread it. | nothing | none needed |
+| 52 | plan-questions | After the risks, ask these questions: | a repository and a plan | `task-design#lead` |
+| 53 | plan-questions | **The scope boundary.** Where does the change stop, and what is explicitly out? | a repository and a plan | `task-design#lead` |
+| 54 | plan-questions | **A different place.** Does it work from a fresh checkout, from a subfolder and on each platform that the project supports? | a repository and a plan | `task-design#lead` |
+| 55 | plan-questions | **Empty or malformed input.** What does an empty line or section do, or a form with two readings? | a repository and a plan | `task-design#lead` |
+| 56 | plan-questions | **Real data.** Does each new check pass on the repository as it is today, not only on the fixtures? | a repository and a plan | `task-design#lead` |
+| 57 | plan-questions | **What it breaks.** Which rule, test or prompt that exists does it contradict? | a repository and a plan | `task-design#lead` |
+| 58 | plan-questions | **The procedure to its end.** Does each new or changed procedure run to its end, with each step in the state that the step before it leaves, and also when there is nothing to do? | a repository and a plan | `task-design#lead` |
+| 59 | plan-questions | In each finding, name the risk or the question that found it. | nothing | none needed |
+| 60 | findings | Write one row for each finding, on one line, and write a backslash and a pipe for a pipe in a cell. | nothing | none needed |
+| 61 | findings | "Findings register" in the prompt of the lead has the rules for each column. | "Findings register" | `review-round#lead` |
+| 62 | review-round | Keep each finding of a task in `findings.md` of the task folder, in the table of the template `{{team.task_templates_dir}}/findings.md`. | the template `findings` | this change |
+| 63 | review-round | A needed follow-up item that a member reports gets such a row too. | the report of a member | `brief-report#member` |
+| 64 | review-round | The kind is a short name for the mistake, for example `limit not tested`. | the column Kind | template `findings` |
+| 65 | review-round | Read the kinds in the table before you write one, and use the same words for the same mistake. | the column Kind | template `findings` |
+| 66 | review-round | No other member decides this, also not you. | a review or a verdict file | `review-round#reviewer`, `merge-verdict#adversarial-reviewer` |
+| 67 | review-round | The evidence in the row names the file of that review or verdict. | a review or a verdict file | `review-round#reviewer`, `merge-verdict#adversarial-reviewer` |
+| 68 | review-round | A verdict has no finding IDs of others: its `met` for the item of `DONE WHEN` that you wrote for the fix is the confirmation. | the `DONE WHEN` of a verdict brief | `merge-verdict#lead` |
+| 69 | review-round | When a finding has a kind with 2 or more rows from earlier rounds, its fix round file asks for a generated test over each place where the mistake can occur, or, where no test fits, for a check that finds each case. | the field `OPEN FINDINGS` of a round file | template `change-brief` |
+| 70 | review-round | Name it in `OPEN FINDINGS`, on a line `Generated test for <ID>: <the test or the check>`. | the field `OPEN FINDINGS` of a round file | template `change-brief` |
+| 71 | review-round | `agent-team task check` refuses the file without this line. | `agent-team task check` | `brief-report#lead`: on the `PATH` |
+| 72 | review-round | These are the rules for the other values of the `VERDICT` of a review of the change. | "Plan review" | `task-design#lead` |
+| 73 | review-round | For a review of a plan, "Plan review" has them: | "Plan review" | `task-design#lead` |
+| 74 | review-round | Check each finding that your brief gives in `OPEN FINDINGS`, and in a later round also each open finding of your earlier rounds. | the field `OPEN FINDINGS` | template `review-brief` |
+| 75 | review-round | In each team, update `findings.md` and `status.md` before you land. | `findings.md`, `status.md` | `review-round#lead`; template `status` |
+| 76 | review-round | If the task has a `findings.md`, a review or a verdict, run `agent-team task check --landing '{{team.work_dir}}/<task id>'`. | `agent-team task check --landing` | this change |
+| 77 | review-round | It prints each finding that is still `open` or `fix claimed`, and each `verified` one whose evidence names no review and no verdict. | `agent-team task check --landing` | this change |
+| 78 | review-round | With a reviewer or an adversarial reviewer, correct each problem before you land. | a reviewer or an adversarial reviewer; the sentence says so | "Landing check" |
+| 79 | review-round | With neither, its output is your list of the findings that are not verified. | nothing | none needed |
+| 80 | review-round | Then give the user | the rulings in `log.md`, and a user | `task-design#lead` |
+| 81 | review-round | the list of all P2 findings with their states, with each deferred one as a proposed follow-up task, and the list of your lead rulings, with each owner question of a review or a verdict. | the rulings in `log.md`, and a user | `task-design#lead` |
+| 82 | review-round | The user can change a ruling before the landing. | the rulings in `log.md`, and a user | `task-design#lead` |
+| 83 | review-round | Land only after the user answers each question that "Questions after the batch" leaves to the user. | the rulings in `log.md`, and a user | `task-design#lead` |
+| 84 | review-round | When the user then tells you to land, that also approves both lists. | the rulings in `log.md`, and a user | `task-design#lead` |
+| 85 | brief-report | `Fix round <n>` or `Review round <n>`, with the number of the file name, or `Verdict <n>`, with the `VERDICT NUMBER` of the brief. | the two fields | templates `change-brief`, `review-brief`, `verdict-brief` |
+| 86 | brief-report | Each fix round file asks for the fix of each finding and of every other case of the same kind, in code, comments, docs and tests, and names what to search for. | a round file | `brief-report#lead` |
+| 87 | brief-report | Do not limit a fix to the docs or to the code, unless the user decided that. | a round file | `brief-report#lead` |
+| 88 | brief-report | A round file that brings answers of the user asks the member to write each point with more than one reading as an open question in its report, not as a ruling. | a round file | `brief-report#lead` |
+| 89 | brief-report | Answer the question in the next round file. | "Questions after the batch" | `task-design#lead` |
+| 90 | brief-report | When the brief, the plan and the earlier owner decisions do not answer it, follow "Questions after the batch". | "Questions after the batch" | `task-design#lead` |
+| 91 | brief-report | If you are not the lead and you find a needed follow-up item (a gap, or work for a later task), write it in your output file, with its content and its source. | an output file | `brief-report#member` |
+| 92 | brief-report | Do not add it to a list of open work of the project, for example a backlog page or a tracker: the lead records it. | nothing: the page and the tracker are examples | none needed |
+| 93 | merge-verdict | The review of a plan is no merge verdict: | "Plan review" | `task-design#lead` |
+| 94 | merge-verdict | "Plan review" has the rules for its `VERDICT`. | "Plan review" | `task-design#lead` |
+| 95 | merge-verdict | When you run `agent-team task check`, name your verdict file: a check of the whole folder also reads files that you may not read. | the deny rules of the persona | the persona `adversarial-reviewer` |
+| 96 | lead.yaml | Then do "Edge cases, risks and questions". | the headings of the protocols | the includes of `lead.yaml` |
+| 97 | lead.yaml | Then write the first brief of each member, as "Briefs and reports" and "Plan review" say. | the headings of the protocols | the includes of `lead.yaml` |
+| 98 | change-brief | DEPENDENTS: <for each thing that the change adds, changes, moves, renames or removes, also each copy of a changed rule and each other use of a name: what depends on it, with "change" or "keep: (reason)" for each hit. | the header of a brief | the brief templates |
+| 99 | change-brief | One search for one list, each as an item "- Search: (command); hits: (count at the start tip); must find: (a place that the search must find)". | the header of a brief | the brief templates |
+| 100 | change-brief | Or none: (reason)> | the header of a brief | the brief templates |
+| 101 | change-brief | LIMITS: (the limits of the member: the files it may change, the commands it may run, and, for a folder that is out of bounds, the files in it that may still change) | the header of a brief | the brief templates |
+| 102 | verdict-brief | ROUND: <first brief, or Verdict (n) for a round file, where (n) is the VERDICT NUMBER> | the header of a brief | the brief templates |
 
 ## 8. The upgrade of another project
 
@@ -1095,18 +1248,18 @@ Each test is written first and fails on the start tip. "New" is a new test.
 |---|---|---|---|
 | C1 | T2 | The lead lists the edge cases and the 2 or 3 top risks before the first brief of a member that changes files | `TestContractRules`, rows for `task-design#lead`: the text is not there |
 | C2 | T2 | The first review and the plan review probe the risks first | `TestContractRules`, rows for the two other roles |
-| C3 | T2, T4 | The text is right in each of the six teams of section 5 | `TestTaskDesignNamesEachTeam` (new): for each team, it finds the sentence of section 5, and it counts 6 teams |
+| C3 | T2, T4 | The text is right in each of the six teams of section 5, with one next step for each value of the `VERDICT` of a plan review | `TestPlanReviewInEachTeam` (new): for each team, it finds the sentence of section 5 and the step of each value that its member can write. It counts 6 teams and 12 pairs of a team and a value |
 | C4 | T3 | One batch before the design, then lead rulings, and three cases for the user | `TestContractRules`; `TestLandingCheckNamesEachTeam` for the list of rulings |
-| C5 | T4 | Each plan gets one review before code, with a rule for `merge` and `no merge` | `TestContractRules`; `TestLeadRoutesVerdicts` gets the two values of a plan |
-| C6 | T4 | The six questions are in the core, and the project list can be empty | `TestContractRules`; `TestAttackListProblems` with a table that has no row |
+| C5 | T4 | Each plan gets one review before code, with a rule for each value of its `VERDICT` | `TestContractRules`; `TestLeadRoutesVerdicts` gets the three rules of a plan |
+| C6 | T4 | The six questions are in the core, in the prompt of each role that can review a plan, and the project list can be empty | `TestContractRules`; `TestAttackListProblems` with a table that has no row |
 | C7 | T5 | A fix round file asks for each case of the same kind | `TestContractRules`, `brief-report#lead` |
 | C8 | T6 | A member reports a follow-up item, and the lead records it | `TestContractRules`, `brief-report#member` and `review-round#lead` |
 | C9 | T6 | Answers of the user: each point with more than one reading is an open question | `TestContractRules`, `brief-report#lead` |
 | C10 | T7 | The stop of rule 6 and the limit `I-2` are in the project, and not in the core | `TestCoreHasNoStopForKind` (new) passes on the start tip, because the core has no such text. So its red run is a mutant that adds the sentence to `review-round` |
 | C11 | T8 | The core has the template `findings` with the six columns | `TestCoreHasTemplates`, and `TestFindingsTemplateColumns` (new), which compares the template with the columns of the code |
 | C12 | T8 | The form of the register | `TestCheckRegister` (new): one case for each message and each "must pass" of section 4.1 |
-| C13 | T8 | A repeated kind needs the line for the test | `TestCheckRepeatedKind` (new): the cases of section 4.3 |
-| C14 | T8 | `status.md` and `log.md` | `TestCheckStatus` and `TestCheckLog` (new) |
+| C13 | T8 | A repeated kind needs the line for the test | `TestCheckRepeatedKind` (new): the cases of section 4.3, with each form of an ID |
+| C14 | T8 | `status.md` and `log.md`, also in the middle of a task | `TestCheckStatus` and `TestCheckLog` (new) |
 | C15 | T8 | `--landing` finds each `open` and `fix claimed` row, and a `verified` row with no file | `TestCheckLanding` (new), and `TestTaskCheckCommand` for the flag, its usage error and the exit codes |
 | C16 | T8 | No message has the text of a finding | `TestRegisterMessagesHideFindings` (new): a register with a marked word in each finding, and the word is in no message |
 | C17 | T9 | The template asks for each copy, "change" or "keep", and one search for one list | `TestChangeBriefDependents` (new): it fails when a part of the text is missing |
@@ -1120,7 +1273,8 @@ T1 is done (`57549d1a`). T13 is a step of the lead.
 
 ## 10. The tests that fail, the goldens and the prompts
 
-`go test ./...` on the copy with the whole design has 44 failing tests
+`go test -skip '^TestBuildUnder200ms$' ./...` (the timing test depends on the load) on the copy with
+the whole design has 45 failing tests
 (`DATA/design-tests.txt`). No other test fails.
 
 | Tests | Why | What changes |
@@ -1129,6 +1283,7 @@ T1 is done (`57549d1a`). T13 is a step of the lead.
 | `TestCoreHasTemplates`, `TestTaskTemplatesCore`, `TestTaskTemplatesReadErrors`, `TestTaskTemplateNewBriefHeader`, `TestTemplatesOverrideByName`, `TestTemplateNamesAreKinds`, `TestTemplatesHaveNoVariables`, `TestTemplatesStartWithTitle`, `TestPromptTemplateNamesExist`, `TestManifestTaskTemplates`, `TestBuildCopiesTemplates` | 10 templates and not 9 | the list and the count |
 | `TestCoreProtocols`, `TestFragmentsAreIncluded`, `TestCoreLibraryIsGeneral`, `TestSharedPhrases`, `TestSourcesListed`, `TestPromptSourcesTwoMembersOnePersona`, `TestMemberRoles` | a fifth protocol file with three sections | the list and the count |
 | `TestCoreNeedsOfProjectPersonas` | a project with its own lead persona needs the new role | the case shows the new error, and a case shows the repair |
+| `TestReviewRulesHaveOneHome` | the sentence on `OPEN FINDINGS` starts with a capital letter now (V1-4) | the mark of the sentence |
 | `TestContractRules`, `TestContractRulesCoverProtocols` | changed and new sentences | the rows; written first, they are the red run of the text |
 | `TestLandingCheckNamesEachTeam` | the landing check has 7 paragraphs and not 6 | the count, and the two sentences for a team with and without a reviewing member |
 | `TestProjectPatchesBuild`, `TestProjectRulesHaveMarks` | project rules that go or get shorter | the marks and the count of rules (38 to 37) |
@@ -1163,12 +1318,12 @@ counts the words of the output of `explain`.
 
 | Member | Before | After |
 |---|---|---|
-| `lead` | 10707 | 11540 |
+| `lead` | 10707 | 11644 |
 | `developer` | 7201 | 7249 |
 | `developer-2` | 7200 | 7248 |
-| `reviewer` | 6796 | 6856 |
-| `reviewer-2` | 6795 | 6855 |
-| `adversarial-reviewer` | 7376 | 7659 |
+| `reviewer` | 6796 | 7025 |
+| `reviewer-2` | 6795 | 7024 |
+| `adversarial-reviewer` | 7376 | 7668 |
 | `process-steward` | 5725 | 5805 |
 
 ## 11. The files
@@ -1179,7 +1334,7 @@ The changed files are those of section 2, the 16 goldens,
 - `internal/taskfile/`: a new file `register.go`; `check.go`, `items.go`, `names.go`,
   `kinds.go` and `values.go`.
 - `cmd/agent-team/commands.go` and `main.go`: the flag and the usage line.
-- `docs/90-decisions/0050-task-design-in-core.md` and the index of the ADRs.
+- `docs/90-decisions/0050-lead-files-and-task-design.md` and the index of the ADRs.
 - The items `B-042`, `B-061`, `B-066`, `B-151` and `B-160`, which move to `done/`, and the two
   indexes from `make index`.
 
@@ -1199,8 +1354,8 @@ holds the reason and the rejected way, from the table of section 13 (G4b-R10). I
 ADR 0035 does not change, because no deny or allow rule changes: the lead may run
 `agent-team task check:*` already. ADR 0047 does not change: no file gets another place.
 
-The places of the field `DEPENDENTS` are 144 lines: 54 change and
-90 stay. `DATA/live-hits.txt` has the text of each line. Some lines of the field are
+The places of the field `DEPENDENTS` are 167 lines: 57 change and
+110 stay. `DATA/live-hits.txt` has the text of each line. Some lines of the field are
 near its rule and do not state it.
 
 | File | Lines | Answer |
@@ -1217,6 +1372,7 @@ near its rule and do not state it.
 | `.agent-team/personas/lead-trial.yaml` | 266 | change: names the protocols (G4-D7) |
 | `.agent-team/personas/lead-trial.yaml` | 299 | change: rule 29 goes |
 | `.agent-team/personas/lead-trial.yaml` | 313 | keep: what a process note is about |
+| `.agent-team/personas/process-steward.yaml` | 72 | keep: the order of the steward |
 | `.agent-team/personas/process-steward.yaml` | 159 | change: names the protocols, and says who writes the items of a batch |
 | `.agent-team/personas/developer-done.yaml` | 17 | keep: `I-100` |
 | `.agent-team/fragments/backlog-rows.md` | 3 | change: the core has the report of an item |
@@ -1240,6 +1396,7 @@ near its rule and do not state it.
 | `docs/80-development/50-process-feedback.md` | 1245 | keep: the heading |
 | `docs/80-development/50-process-feedback.md` | 1253 | change: moves |
 | `docs/80-development/50-process-feedback.md` | 1286 | keep: 13.7 stays |
+| `docs/20-config-generator.md` | 852, 860, 1205, 1208 | keep: the limit does not change |
 | `docs/20-config-generator.md` | 1285 | keep |
 | `docs/20-config-generator.md` | 2370, 2375, 2388 | keep: the rows; the new kinds get rows of their own |
 | `docs/30-team-workflow.md` | 223 | keep |
@@ -1254,6 +1411,7 @@ near its rule and do not state it.
 | `docs/30-team-workflow.md` | 733 | keep: another meaning of "batch" |
 | `docs/30-team-workflow.md` | 1063 | keep |
 | `docs/30-team-workflow.md` | 1099 | change: the rule for `needs-decision` |
+| `docs/30-team-workflow.md` | 1136 | change: each round (V1-4) |
 | `docs/40-orchestrator.md` | 220, 221, 439, 458, 506, 512, 615, 630, 1201 | keep: a design that is not built, or a record |
 | `docs/40-orchestrator.md` | 742 | change: G4 is done |
 | `docs/40-orchestrator.md` | 747 | keep |
@@ -1264,6 +1422,16 @@ near its rule and do not state it.
 | `docs/80-development/backlog/B-212.md` | 27 | keep |
 | `docs/80-development/backlog/B-216.md` | 23 | keep |
 | `docs/80-development/backlog/B-218.md` | 25 | keep |
+| `.agent-team/feedback/lessons/done/I-93.md` | 15 | keep: a record |
+| `docs/80-development/40-backlog.md` | 241 | keep: a record |
+| `docs/80-development/backlog/B-137.md` | 14 | keep: another item |
+| `internal/schema/schema_test.go` | 146 | keep: the limit does not change |
+| `internal/resolve/coreprotocols_test.go` | 33 | keep: the limit does not change |
+| `internal/resolve/taskfiletext_test.go` | 116 | keep: the value of a review of the change |
+| `library/personas/adversarial-reviewer.yaml` | 43 | keep: `task-design` names its step 2 (V1-7) |
+| `library/protocols/review-round.md` | 77, 78 | keep: the sentence before them names the review of the change (V1-1) |
+| `library/protocols/review-round.md` | 85, 88 | keep: "Plan review" points to it |
+| `library/protocols/review-round.md` | 141 | change: each round, not only a later one (V1-4) |
 | `library/protocols/review-round.md` | 5 | keep: a reviewer has plan rounds in a team with no adversarial reviewer |
 | `library/protocols/review-round.md` | 13 | change: the template |
 | `library/protocols/review-round.md` | 36 | change: what counts as the confirmation |
@@ -1287,7 +1455,9 @@ near its rule and do not state it.
 | `internal/taskfile/check_layout_test.go` | 84 | change |
 | `internal/taskfile/check_rounds_test.go` | 85, 128 | change: the fixture gets one number |
 | `internal/resolve/contractrules_test.go` | 119 | change |
+| `internal/resolve/contractrules_test.go` | 137, 138, 144, 287 | keep |
 | `internal/resolve/gaterules_test.go` | 39, 350, 363 | keep |
+| `internal/resolve/gaterules_test.go` | 129 | change: each round (V1-4) |
 | `internal/resolve/projectlayer_test.go` | 261 | keep |
 | `internal/resolve/projectlayer_test.go` | 278, 324, 365, 367 | change: the marks follow the text |
 | `internal/resolve/projectlayer_test.go` | 401, 441, 539 | keep |
@@ -1304,14 +1474,22 @@ builds: `L-20261222-547345`, `L-20261222-70fa32`, `L-20261222-8105ce`, `L-202612
 
 ## 12. Steps
 
-Each step starts with its failing tests. After each step, `make check` passes.
+Each step starts with its failing tests. After each step, `make check` passes. Section 2
+says for each edit which step it is in.
 
-1. The checks and the templates, in one commit: C11 to C19, sections 2.2 and 2.5, the two
-   template edits and the sentence about `ROUND` in `brief-report`. Also ADR 0050.
-2. The core text and the project text, in one commit: C1 to C10 and C20 to C22, sections 2.1,
-   2.3 and 2.4. The project copy goes in the same commit as the core text comes. So no commit has
-   two rules for one event.
+1. The checks, in one commit: C11 to C19, the template `findings.md`, the text of "Findings
+   register", the kind and the paragraph on `--landing` in `review-round`, the sentence on
+   `ROUND` in `brief-report`, the two template edits, the sentence on `task check` in
+   `merge-verdict`, and the pages that describe them. ADR 0050 comes with the parts on the
+   checks, and with the marks of ADR 0037 and ADR 0049.
+2. The rules of the lead, in one commit: C1 to C10 and C20 to C22, `task-design` with its
+   fragment, the other core text, the project text, and the pages that name `task-design`. ADR
+   0050 gets the parts on these rules, and ADR 0018, ADR 0039 and ADR 0046 their marks. The
+   project copy goes in the same commit as the core text comes.
 3. The five items and the two indexes, in one commit.
+
+So no commit has two rules for one event, and no page describes a file that its commit does
+not have.
 
 Steps 1 and 2 each run `agent-team lock`, write the goldens again, and quote
 `agent-team validate`.
@@ -1324,13 +1502,16 @@ The first mutants, one for each new condition of the code:
 | rows of the same round count | `TestCheckRepeatedKind`, three rows of one round |
 | `deferred` rows do not count | `TestCheckRepeatedKind` |
 | the first named row counts in place of the last | `TestCheckRepeatedKind`, two named rows |
+| an ID `N<n>` is a round of its own | `TestCheckRepeatedKind`, three `N` rows |
+| a status that names its open finding is refused | `TestCheckStatus` |
+| `R1-1` is found in `R1-10` | `TestCheckStatus`, a longer ID |
 | `fix claimed` passes with `--landing` | `TestCheckLanding` |
 | any file name is evidence, also of a file that is not there | `TestCheckLanding` |
 | `must find: none` passes | `TestCheckDependentsSearch` |
 | only the first item is checked | `TestCheckDependentsSearch`, the second search |
 | the number of the file name counts for a verdict | `TestCheckRounds` |
 | a message prints the cell of the finding | `TestRegisterMessagesHideFindings` |
-| the sentence for the team with no reviewer goes | `TestTaskDesignNamesEachTeam` |
+| the rule for `changes-requested` of a plan goes | `TestPlanReviewInEachTeam` |
 
 ## 13. Choices
 
@@ -1343,7 +1524,10 @@ ADR 0050 will hold this table, with the reasons.
 | Risks in the field `MEMBER GOAL` | Each brief has the field, so no format changes | A new field `RISKS`: each template of a project that replaces a core one would fail until it has the field |
 | One batch of questions, then lead rulings | Each late question stops the task until the user answers. The list before the landing keeps the last word with the user | Ask each question when it comes: many stops. Never ask: the lead would change the safety or the scope alone, so three cases still go to the user |
 | A plan review only when there is a plan, and the lead decides if there is one | The review finds a wrong design before code depends on it. A small task has no design to attack | A plan for each task: a small fix would need a plan, a fresh context and a review |
-| One plan review, and none after `no merge` | The first review of the change reads the same places again, so it can check the fixes | A review until `merge`: rounds on a text before any code runs, and each needs a new process |
+| One plan verdict, and none after `no merge` | The first review of the change reads the same places again, so it can check the fixes | A verdict until `merge`: rounds on a text before any code runs, and each needs a new process |
+| With no adversarial reviewer, the reviewer gets rounds for the plan up to `plan_rounds` | A reviewer needs no new process for the next round, and it knows its findings. So a round costs less than wrong code | One round only: the limit `plan_rounds` would have no use. No rule for this team: an approved plan led to the landing check (V1-1) |
+| The rules for a plan say `(plan)`, also for the values of a review | The lead reads one value and finds one rule | The rules of "Review round" for a plan too: `approve` there means "go on to the landing check" |
+| The questions are a fragment that two roles include | Both can review a plan, and the questions have one home | The questions in each role: two copies. Only in the role of the adversarial reviewer: a team without it asks none |
 | The plan review is a `verdict-brief` with `REVIEW SCOPE: the plan` | The template, the output file and its deny rules are there already | A template of its own: a new kind of file, with new names, checks and permissions for the same fields |
 | A plan review does not count for `no_merge_verdicts` | The limit is about a branch that does not get ready. A plan has no such history | Counting it: one bad plan and one bad verdict would stop the task at the user |
 | Six questions in the core, and an empty project file | They hold for each plan. The file is the place where this project adds a question after a finding escapes | All in the project file: a core team has no questions. No project file: a new question of one project would need a change of the core |
@@ -1352,14 +1536,16 @@ ADR 0050 will hold this table, with the reasons.
 | Answers of the user: more than one reading is an open question | A ruling of the member on an answer replaces the decision of the user | A ruling in the report: the lead sees it after the work is done |
 | A template `findings` with six columns | The form was only a sentence, so a command could not read it. A table is one line for each finding | The eight columns of the archive: Source repeats the ID, and three columns say what Finding and Evidence can say. A file for each finding: only the lead writes them, so there is no conflict to avoid |
 | The column Kind, in free words | A count of the mistake is only possible when the row names it. In one task a kind had 4 rows in 3 rounds, and two written rules did not stop it (`B-061`) | A fixed list of kinds: the core cannot know the mistakes of a project |
-| The limit of 2 earlier rows, from other rounds | The third round of one mistake shows that single fixes do not end it. Two rows of one round are one look at the code | 1 row: a second find would always ask for a generated test. Rows of the same round count: the first review could ask for it |
-| All states and ranks count | A deferred or a P2 row is the same mistake | Only open P0 and P1 rows: a kind with deferred rows would start at 0 |
+| The limit of 2 earlier rows, from one or more other rounds | Two earlier rows show that the mistake was in two places, and the new one shows that the fixes did not find each place. It does not matter if one round or two rounds found the first two | 1 row: the first time that a mistake comes back would already ask for a generated test. Count rounds and not rows: two finds in the first review and one in the second would pass, and `B-061` asks for rows. Rows of the same round count too: the first review alone could ask for it |
+| All `N<n>` rows are one round | The ID names no round. Three rows of one report are one look at the work | Each `N` row is a round: the check refuses a good brief after one report (V1-3). A column for the round: the lead fills it for each row, only for this case |
+| All states and ranks count | A deferred or a P2 row is the same mistake, also a follow-up item that was deferred | Only open P0 and P1 rows: a kind with deferred rows would start at 0 |
 | The line `Generated test for <ID>:` in `OPEN FINDINGS` | The field is there, and it names the findings already | A new field: each older brief and each project template would lack it |
 | The flag `--landing` | "fix claimed" is right in the middle of a task and wrong at its end. Only the caller knows which it is | A stage in `status.md`: the lead can forget to change it, and the check passes then. A refusal in each run: it stops good files. A new command: out of scope, and it reads the same files |
 | `verified` needs the name of a review or verdict file that is there | One task landed with three fixes that were only claimed (`B-061`). A name can be checked | The finding ID in the verdict: the brief of a verdict gives no ID, so that the member is not led by an earlier review |
 | `--landing` fails when there is nothing to check | A run over no file is no check | Exit 0: a wrong path to the folder would look like a pass |
-| A plain run reads the three files too | The lead runs it at each hand-off, so a wrong row shows early | Only with `--landing`: all problems come at the end |
+| A run without `--landing` reads the three files too | They are task files, and a run with no name checks each task file. The lead can also name one of them after a change | Only with `--landing`: the lead has no way to see a wrong row before the end |
 | The smallest checks for `status.md` and `log.md` | Each finds a mistake: a status that was not updated, and an entry that is not at the end | A check of each template field: all archived `status.md` files have the fields, so it would find nothing |
+| `stale-status` lets a value name its open findings after `none` | 12 of 24 archived status files write it so, for example `none of rank P0 or P1`. A named finding is not lost | Only the exact word `none` counts: the real case of `2026-12-20-macos-tests` has more text, and would pass. Each value that starts with `none` counts: it refuses good files (V1-2) |
 | Messages with lines, IDs and states only | The adversarial reviewer can run the command, and it may not read the findings | The text of the finding in a message: the command goes around a deny rule |
 | A note for a register with no column Kind | An open task still lands with its older register | A refusal: it stops each open task at the upgrade (RK3) |
 | `ROUND` of a verdict follows `VERDICT NUMBER` | Today one brief shows two numbers, and a reader must find out which is right. That is so in 19 archived briefs | The number of the file for both: a plan review and a file that failed the form check make the two numbers differ |
@@ -1373,7 +1559,7 @@ ADR 0050 will hold this table, with the reasons.
 The four items are those of section 13.2 of the process page. The fifth is the event table.
 
 - **Each rule has one home.** `TestSharedPhrases` on the copy with the design finds no shared
-  phrase. Its two counts differ, because the core has three more texts. It does not read the
+  phrase. Its two counts differ, because the core has four more texts. It does not read the
   project layer. For that, sections 3.1 to 3.3 have one answer for each rule, part and question.
   The first draft had 7 shared phrases, and the text is shorter for it.
 - **Each task has a criterion and a test that fails first.** Section 9 has C1 to C22. T2 to T12
@@ -1382,11 +1568,16 @@ The four items are those of section 13.2 of the process page. The fifth is the e
 - **Each count is computed, not typed.** `DATA/build_plan.py` fills in the counts of sections 2, 4.3,
   6, 7, 10 and 11. It stops when section 10 does not list the same tests as the run. I typed the
   49 briefs and the 7 phrases of the first draft from its outputs, the "38 to 37" rules from the
-  test message, and the 6 teams.
+  test message, and the 6 teams with their 12 pairs.
 - **Each changed file and its dependents are listed.** Sections 2 and 11. The script stops when
   the table does not have the same places as the field `DEPENDENTS`. The failing tests are the
   second check. Both miss a text that states a rule in other words and that no test reads.
-- **The event table.** Section 6 has 20 events and 57 quotes. The script
+- **The event table.** Section 6 has 30 events and 74 quotes. The script
   checks that each quote is in its text. It does not check that two quotes agree: I read each row
   for that. This reading found one conflict: the core sentence that the lead records each item,
   and the steward that writes the items of a batch. The steward prompt has a sentence for it now.
+  It did not find V1-1, because the table had no event for an approved plan. Now it has one
+  event for each value of the `VERDICT` of a report, a review and a verdict, for a plan and for
+  the change.
+- **Each reason of section 13 agrees with its rule.** I read each row again after V1-5. Two
+  reasons were wrong: the limit of 2 rows, and why a run without `--landing` reads the three files.
