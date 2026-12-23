@@ -862,5 +862,6 @@
   {"member": "developer", "folder": "wt", "command": "cat '{task}/outputs/data-developer/out.txt'", "want": "pass", "why": "a file below a data folder"},
   {"member": "developer", "folder": "wt", "command": "cat '{task}/outputs/probes-adversarial-reviewer/out.txt'", "want": "pass", "why": "a file below a probe folder"},
   {"member": "developer", "folder": "wt", "command": "cat '{task}/outputs/data-notes.md'", "want": "task-read", "why": "a file of outputs, not a data folder"},
+  {"member": "developer", "folder": "wt", "command": "cat '{task}/briefs/data-old/out.txt'", "want": "task-read", "why": "a data folder outside outputs is not exempt"},
   {"member": "developer", "folder": "wt", "command": "cat '{task}/probes-adversarial-reviewer/out.txt'", "want": "task-read", "why": "a probe folder at the top of a task folder"}
 ]

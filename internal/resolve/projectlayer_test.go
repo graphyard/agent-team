@@ -209,7 +209,10 @@ func projectMarks() map[string][]string {
 		reviewer:      reviewerMarks,
 		otherReviewer: reviewerMarks,
 		adversarial: slices.Concat(items,
-			[]string{probeRules, rulesInWorktree, adversarialPlanReview, adversarialP2, adversarialClone},
+			[]string{
+				probeRules, rulesInWorktree, adversarialPlanReview, adversarialP2,
+				adversarialScratch, adversarialClone,
+			},
 			shared),
 		lead:        slices.Concat(leadMarks(), shared),
 		stewardName: slices.Concat(stewardMarks(), []string{waitsOnColumn, noteLessonID, noteSearchIndex}),
@@ -308,6 +311,10 @@ const (
 		"follow section 13.6 (trial `L-20261222-8105ce`)."
 	adversarialP2 = "When the brief of a verdict lists fixed P2 findings, follow section 13.3 " +
 		"(trial `L-20261222-8dc3c8`)."
+	// Where a clone and a probe of the adversarial reviewer go.
+	adversarialScratch = "Trial `I-10`: put a clone or a build that a probe needs in your scratchpad, " +
+		"not in a folder of the task. Put only the scripts of a probe and their outputs in " +
+		"`outputs/probes-adversarial-reviewer/`."
 	// The one way to make a copy of the repository for the checks.
 	adversarialClone = "`git clone --no-hardlinks --branch task/<task id> . '<copy>'`"
 )
@@ -374,9 +381,48 @@ func leadTaskRuleMarks() []string {
 	}
 }
 
+// leadRule8Marks returns the marks of rule 8 of the lead: the two folders of a
+// task folder, the archive of each file, and the probe and data folders.
+func leadRule8Marks() []string {
+	return []string{
+		"8. Before cleanup, copy each regular file of the task folder, of any type, " +
+			"except the files below `worktrees/`, to the same path below",
+		"`find '<task folder>' -path '<task folder>/worktrees' -prune -o -type f -print`, with no `-L`",
+		"`find '<task folder>' -path '<task folder>/worktrees' -prune -o ! -type f ! -type d -print`. " +
+			"This is the second list. Report each entry of it to the user: it is not copied.",
+		"remove each `outputs/data-<member>/` folder, with no recursive command.",
+		"Run `rm -f` on each file of the first list and on each link of the second list that is below " +
+			"the data folder, by its literal path in single quotes.",
+		"Then run `cmp` on each file of the first list that is not below `outputs/probes-*/` or " +
+			"`outputs/data-*/`, and its copy.",
+		"For each `outputs/probes-<member>/` folder, first do step a and the `test -L` checks of step b " +
+			"of \"Probe folders\" (below).",
+		"This is the first list. When it has more than 50 files, write it to `",
+		"/archive/<task id>/find-output.txt` and its count in `log.md` (trial `I-10`). " +
+			"Copy each file of the list, not only the Markdown files, to the same path below the archive folder.",
+		"Then check the archive (trial `I-13`): run `ls -A` on the task folder and on its `briefs/` and " +
+			"`outputs/`, then on the same three folders of the archive, and write the outputs in `log.md`. " +
+			"Make sure that each file of the first list is in the archive, and that each output file for " +
+			"process notes has its process notes section, as the table of task files names them " +
+			"(section 7.1 of `docs/80-development/50-process-feedback.md`).",
+		// The probe folders are in outputs/, and outputs/ is no link.
+		"remove each `outputs/probes-<member>/` folder with `find`, from a safe base directory:",
+		"/<task id>/outputs/probes-<member>'`, with the task ID and the member name written out.",
+		"Its last part starts with `probes-`, and its parent is the `outputs` folder of the task folder.",
+		"/<task id>/outputs'` as a tool call of its own, then `test -L '<base>'` as a tool call of its own. " +
+			"Each must exit 1. If one exits 0, that folder is a link: stop and ask the user.",
+		"only for an `outputs/probes-<member>/` folder that passed the checks of steps a and b.",
+		"Use this only for a `probes-<member>/` folder of `outputs/` of the task folder.",
+		"First run the `test -L` check of `outputs` of step b, when you did not run it for a probe folder.",
+		"Then run `find '<data folder>' -depth -type d`, and run `rmdir` on each folder that it prints, " +
+			"in that order. If a `rmdir` fails, stop and ask the user.",
+		"These archive writes are an exception to the core limit on edits to the files of a task folder.",
+	}
+}
+
 // leadMarks returns the marks of the lead.
 func leadMarks() []string {
-	return slices.Concat(leadRule21Marks(), leadTaskRuleMarks(), []string{
+	return slices.Concat(leadRule8Marks(), leadRule21Marks(), leadTaskRuleMarks(), []string{
 		"23. Dependents of a brief", "`agent-team explain --member <member>`",
 		"passes the \"General core\" check",
 		// Rules 25 and 26.
@@ -412,17 +458,6 @@ func leadMarks() []string {
 		"At most 2 whole-branch verdicts, unless the user allows more.",
 		"Land only after a `merge` verdict whose scope is the whole task branch",
 		"Then run `cmp` on each listed file and its copy, and write the result in `log.md`.",
-		// Rule 8: the two folders, the archive of each file and the data folders.
-		"8. Before cleanup, copy each regular file of the task folder, of any type, " +
-			"except the files below `worktrees/`, to the same path below",
-		"`find '<task folder>' -path '<task folder>/worktrees' -prune -o -type f -print`, with no `-L`",
-		"`find '<task folder>' -path '<task folder>/worktrees' -prune -o ! -type f ! -type d -print`. " +
-			"This is the second list. Report each entry of it to the user: it is not copied.",
-		"remove each `outputs/data-<member>/` folder, with no recursive command.",
-		"Run `rm -f` on each file of the first list and on each link of the second list that is below " +
-			"the data folder, by its literal path in single quotes.",
-		"Then run `cmp` on each file of the first list that is not below `outputs/probes-*/` or " +
-			"`outputs/data-*/`, and its copy.",
 		"and the open questions of the design",
 		"Do not wait for a review to find them.",
 		"Each fix brief says: fix the finding and every case of the same kind in code, comments, docs and tests",
@@ -545,7 +580,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 224)
+	comparedMarks := testutil.CountCases(t, 238)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {

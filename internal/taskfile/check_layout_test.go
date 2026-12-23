@@ -64,7 +64,7 @@ func runLayoutCases(t *testing.T, cases []layoutCase, n int32) {
 // file from its bare name, and it reads no other folder.
 func TestCheckLayout(t *testing.T) {
 	t.Parallel()
-	runLayoutCases(t, append(layoutCases(t), buildsOnCases(t)...), 15)
+	runLayoutCases(t, append(layoutCases(t), buildsOnCases(t)...), 16)
 }
 
 // layoutCases are the folders of TestCheckLayout with no round file.
@@ -144,6 +144,11 @@ func buildsOnCases(t *testing.T) []layoutCase {
 			want: []string{notIn(fileLog, noTaskFolderFile)},
 		},
 		{
+			name: "a round file that builds on a report at the top", checked: 4,
+			in:   withRound(fileReportDev).without(fileReportDev).with("./"+fileReportDev, good[fileReportDev]),
+			want: []string{reportAtTop, notIn(fileReportDev, "outputs/")},
+		},
+		{
 			name: "a round file that builds on a path", in: withRound("outputs/" + fileReportDev), checked: 4,
 			want: []string{notIn("outputs/"+fileReportDev, noTaskFolderFile)},
 		},
@@ -155,7 +160,7 @@ func buildsOnCases(t *testing.T) []layoutCase {
 // brief of an output.
 func TestCheckMisplaced(t *testing.T) {
 	t.Parallel()
-	runLayoutCases(t, append(misplacedCases(t), strayCases(t)...), 14)
+	runLayoutCases(t, append(misplacedCases(t), strayCases(t)...), 15)
 }
 
 // The lines of the report of the developer at the top, and with no brief.
@@ -216,6 +221,12 @@ func misplacedCases(t *testing.T) []layoutCase {
 				reportAtTop,
 				"report-developer.md: missing-field: lacks the field OPEN",
 			},
+		},
+		{
+			name: "a name at the top, and a folder in its place", checked: 3,
+			in: good.without(fileReportDev).with("./"+fileReportDev, report).
+				with("outputs/"+fileReportDev+"/x", "x"),
+			want: []string{reportAtTop, "report-developer.md: file-name: is not a regular file"},
 		},
 	}
 }
@@ -295,6 +306,31 @@ func TestCheckLinkedFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"outputs: file-name: is not a folder"}
+	if got := lines(r); !slices.Equal(got, want) || r.Checked != 3 {
+		t.Errorf("problems %q with %d files checked, want %q with 3", got, r.Checked, want)
+	}
+}
+
+// TestCheckLinkedTaskBrief checks that the check does not follow a link in
+// place of task-brief.md to get the item IDs of the task.
+func TestCheckLinkedTaskBrief(t *testing.T) {
+	t.Parallel()
+	good := devFolder(t)
+	dir := writeFolder(t, good.without(fileTaskBrief).with("briefs/"+fileTaskBrief, good[fileTaskBrief]))
+	// The target of the link names no item.
+	other := writeFolder(t, files{fileTaskBrief: "DONE WHEN:\n"})
+	err := os.Symlink(filepath.Join(other, fileTaskBrief), filepath.Join(dir, fileTaskBrief))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := taskfile.Check(dir, nil, coreTemplates(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"task-brief.md: file-name: is not a regular file",
+		"task-brief.md: misplaced: is in briefs/: move it to the top of the task folder",
+	}
 	if got := lines(r); !slices.Equal(got, want) || r.Checked != 3 {
 		t.Errorf("problems %q with %d files checked, want %q with 3", got, r.Checked, want)
 	}
