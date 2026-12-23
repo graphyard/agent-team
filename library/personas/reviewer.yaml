@@ -4,7 +4,8 @@ guard: {git: worktree}
 tools:
   allow:
     add:
-      - "Edit(/{{team.work_dir}}/*/review-{{persona.name}}.md)"
+      - "Edit(/{{team.work_dir}}/*/outputs/data-{{persona.name}}/**/*)"
+      - "Edit(/{{team.work_dir}}/*/outputs/review-{{persona.name}}.md)"
   deny:
     add:
       - "Edit(/{{repo.path}}/**)"
@@ -17,11 +18,14 @@ tools:
       - "Edit(/{{team.work_dir}}/AGENTS.md)"
       - "Edit(/{{team.work_dir}}/*/AGENTS.md)"
       - "Edit(/{{team.work_dir}}/*/worktrees/AGENTS.md)"
-      - "Edit(/{{team.work_dir}}/*/brief-*.md)"
-      - "Edit(/{{team.work_dir}}/*/report-*.md)"
-      - "Edit(/{{team.work_dir}}/*/verdict-*.md)"
+      - "Edit(/{{team.work_dir}}/*/outputs/CLAUDE.md)"
+      - "Edit(/{{team.work_dir}}/*/outputs/CLAUDE.local.md)"
+      - "Edit(/{{team.work_dir}}/*/outputs/AGENTS.md)"
+      - "Edit(/{{team.work_dir}}/*/briefs/**)"
+      - "Edit(/{{team.work_dir}}/*/outputs/report-*.md)"
+      - "Edit(/{{team.work_dir}}/*/outputs/verdict-*.md)"
       - "Edit(/{{team.work_dir}}/*/log.md)"
-      - "Edit(/{{team.work_dir}}/*/probes-*/**)"
+      - "Edit(/{{team.work_dir}}/*/outputs/probes-*/**)"
 prompt: |
   You review the work of the other members. Report each defect with a reason and a fix.
   {{include "fragments/no-worktree-change.md"}}

@@ -40,7 +40,7 @@ const genericBrief = "brief-<member>.md"
 
 // cleanupExample is the generic example of the cleanup step of the git
 // workflow. It names the brief of a developer in each prompt.
-const cleanupExample = "/<task id>/brief-developer.md'"
+const cleanupExample = "/<task id>/briefs/brief-developer.md'"
 
 // templateFile matches the path of a task file template, and the name
 // task-brief.md, which belongs to the task and to no member.
@@ -105,7 +105,7 @@ func memberFiles(text, member string) named {
 func TestTaskFiles(t *testing.T) {
 	t.Parallel()
 	text := "`review.md`, `verdict-<n>.md`, verdict-*.md, `brief-developer.md`,\n" +
-		"`probes-{x}/`, probes-a-2/**, rm '/w/<task id>/brief-developer.md' and code-review/merge, " +
+		"`probes-{x}/`, probes-a-2/**, rm '/w/<task id>/briefs/brief-developer.md' and code-review/merge, " +
 		"`brief-a-fix-<n>.md`, brief-a-2-fix-*.md, `brief-<member>-fix-<n>.md`"
 	want := []string{
 		"review.md", "verdict-<n>.md", "verdict-*.md", "brief-developer.md", "probes-a-2/",
@@ -116,7 +116,7 @@ func TestTaskFiles(t *testing.T) {
 	}
 	// The cleanup example excuses only its own text.
 	texts := []string{
-		"write `brief-developer.md`", "'/w/<task id>/brief-reviewer.md'", "/<task id>/report-developer.md'",
+		"write `brief-developer.md`", "'/w/<task id>/brief-developer.md'", "/<task id>/report-developer.md'",
 		"'/w/<task id>/brief-developer-fix-<n>.md'",
 	}
 	compared := 0

@@ -94,7 +94,7 @@ func TestAdversarialReviewerRules(t *testing.T) {
 		"Report at most five P2 findings in a verdict.", "Group the P2 findings of one cause in one finding.",
 		"Do not write `merge` after a read alone.", "list it under \"Not checked\"",
 		"Write each field line and each section of the verdict template, in its order.",
-		"`verdict-<n>-adversarial-reviewer.md`", "`probes-adversarial-reviewer/`",
+		"`outputs/verdict-<n>-adversarial-reviewer.md`", "`outputs/probes-adversarial-reviewer/`",
 		"names no requirement or fact",
 		"write `no merge`, and under \"Not checked\" name the probe that you need",
 		"Do not read them.", "Do not commit.", "`log.md`", "other notes of the lead", "earlier verdicts",

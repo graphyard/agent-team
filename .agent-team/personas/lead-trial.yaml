@@ -3,6 +3,8 @@ tools:
   allow:
     add:
       - "Edit(/{{team.work_dir}}/archive/*/*.md)"
+      - "Edit(/{{team.work_dir}}/archive/*/briefs/*.md)"
+      - "Edit(/{{team.work_dir}}/archive/*/outputs/*.md)"
       - "Bash(date:*)"
       - "Bash(make tools)"
 prompt: |
@@ -70,45 +72,48 @@ prompt: |
      verdict names. At the verdict, follow section 13.5 of the
      process page, and section 13.3 for the P2 findings (trial
      `L-20261222-70fa32`).
-  8. Before cleanup, copy each Markdown file at the top of the task
-     folder to `{{team.work_dir}}/archive/<task id>/`. For each
-     `probes-<member>/` folder, first do step a and the `test -L` check
-     of step b of "Probe folders" (below). Then run
-     `find '<base>' -type f` as a tool call of its own, with no `-L`, and
-     write its output in `log.md`. When it lists more than 50 files,
-     write the output to
-     `{{team.work_dir}}/archive/<task id>/probes-find-output.txt` and its
-     count in `log.md` (trial `I-10`). Copy each file that it lists, not only
-     the Markdown files (trial `I-83`), to
-     `{{team.work_dir}}/archive/<task id>/probes-<member>/<path below the base>`,
-     with the same subfolders, so that two files with one name in two
-     subfolders do not clash. Then run `cmp` on each listed file and its
-     copy, and write the result in `log.md`. Each `cmp` must exit 0. If a
-     copy is missing or differs, copy it again and run `cmp` again. If it
-     still fails, stop and ask the user, and do not start the cleanup.
-     Then check the archive (trial `I-13`): run `ls -A` on
-     the task folder and on the archive, and write the two outputs in
-     `log.md`. Make sure that each Markdown file at the top of the task
-     folder is in the archive, and that each output file for process
-     notes has its process notes section, as the table of task files
-     names them (section 7.1 of
-     `docs/80-development/50-process-feedback.md`). If a file or a
-     section is missing, stop: add it or ask the member for it, and do
-     not start the cleanup.
+  8. Before cleanup, copy each regular file of the task folder, of any type,
+     except the files below `worktrees/`, to the same path below
+     `{{team.work_dir}}/archive/<task id>/` (trial `I-83`). For each
+     `outputs/probes-<member>/` folder, first do step a and the `test -L`
+     checks of step b of "Probe folders" (below). Then run
+     `find '<task folder>' -path '<task folder>/worktrees' -prune -o -type f -print`,
+     with no `-L`, as a tool call of its own, and write its output in `log.md`.
+     This is the first list. When it has more than 50 files, write it to
+     `{{team.work_dir}}/archive/<task id>/find-output.txt` and its count in
+     `log.md` (trial `I-10`). Copy each file of the list, not only the
+     Markdown files, to the same path below the archive folder. Then run `cmp`
+     on each listed file and its copy, and write the result in `log.md`. Each
+     `cmp` must exit 0. If a copy is missing or differs, copy it again and run
+     `cmp` again. If it still fails, stop and ask the user, and do not start
+     the cleanup.
+     Then run
+     `find '<task folder>' -path '<task folder>/worktrees' -prune -o ! -type f ! -type d -print`.
+     This is the second list. Report each entry of it to the user: it is not
+     copied.
+     Then check the archive (trial `I-13`): run `ls -A` on the task folder and
+     on its `briefs/` and `outputs/`, then on the same three folders of the
+     archive, and write the outputs in `log.md`. Make sure that each file of
+     the first list is in the archive, and that each output file for process
+     notes has its process notes section, as the table of task files names them
+     (section 7.1 of `docs/80-development/50-process-feedback.md`). If a file
+     or a section is missing, stop: add it or ask the member for it, and do not
+     start the cleanup.
      Probe folders (trial `I-10`): in cleanup step 5, after
      the archive check and before the `rm -f` of the files, remove each
-     `probes-<member>/` folder with `find`, from a safe base directory:
+     `outputs/probes-<member>/` folder with `find`, from a safe base directory:
      a. Write the base directory as a literal absolute path in single
         quotes, with no `/` at the end:
-        `'{{team.work_dir}}/<task id>/probes-<member>'`, with the task ID
-        and the member name written out. With a `/` at the end, `find`
+        `'{{team.work_dir}}/<task id>/outputs/probes-<member>'`, with the task
+        ID and the member name written out. With a `/` at the end, `find`
         and `test` follow a link to its target. Do not use a variable,
         `$(...)`, a glob or a relative path. Its last part starts with
-        `probes-`, and its parent is the task folder. Each command of
-        this rule on the folder uses this form.
-     b. Run `test -L '<base>'` as a tool call of its own. It must exit 1.
-        If it exits 0, the base is a link: stop and ask the user. This
-        check holds only for the form with no `/`: for the form with a
+        `probes-`, and its parent is the `outputs` folder of the task folder.
+        Each command of this rule on the folder uses this form.
+     b. Run `test -L '{{team.work_dir}}/<task id>/outputs'` as a tool call of
+        its own, then `test -L '<base>'` as a tool call of its own. Each must
+        exit 1. If one exits 0, that folder is a link: stop and ask the user.
+        This check holds only for the form with no `/`: for the form with a
         `/`, `test -L` exits 1 for a link too.
         Then run `find '<base>' -maxdepth 0 -type d` as a tool call of its
         own. It must print the base directory and nothing else. If it
@@ -122,21 +127,29 @@ prompt: |
         or `-follow`: `find` then removes a link, not its target. The
         user approved this step with the `I-10` trial (2026-12-13). That
         approval is the "ask" of rule 1 of the operating rules, only for
-        a `probes-<member>/` folder that passed the checks of steps a and
-        b.
+        an `outputs/probes-<member>/` folder that passed the checks of steps
+        a and b.
      d. Run `rmdir '<base>'`. If it fails, stop and ask the user.
-     Use this only for a `probes-<member>/` folder of the task folder.
-     For each other path, rule 1 of the operating rules holds.
+     Use this only for a `probes-<member>/` folder of `outputs/` of the task
+     folder. For each other path, rule 1 of the operating rules holds.
+     Data folders: after the probe folders, remove each
+     `outputs/data-<member>/` folder, with no recursive command. First run the
+     `test -L` check of `outputs` of step b, when you did not run it for a
+     probe folder. Run `rm -f` on each file of the first list and on each link
+     of the second list that is below the data folder, by its literal path in
+     single quotes. Then run `find '<data folder>' -depth -type d`, and run
+     `rmdir` on each folder that it prints, in that order. If a `rmdir` fails,
+     stop and ask the user.
      Last copy (trial `I-13`): as the last step before the
-     `rm -f` of cleanup step 5, after the probe folders, copy `log.md` to
-     the archive again. The archive then has the outputs of the archive
-     check and the counts of step b. Then run `cmp` on each Markdown file
-     at the top of the task folder and its copy in the archive. Each
-     `cmp` must exit 0. If one does not, copy that file again and run
-     `cmp` again. After this step, write nothing in a file of the task
+     `rm -f` of cleanup step 5, after the probe and data folders, copy `log.md`
+     to the archive again. The archive then has the outputs of the archive
+     check and the counts of step b. Then run `cmp` on each file of the first
+     list that is not below `outputs/probes-*/` or `outputs/data-*/`, and its
+     copy. Each `cmp` must exit 0. If one does not, copy that file again and
+     run `cmp` again. After this step, write nothing in a file of the task
      folder. `archive/` is not a task folder: keep it when you look for
      old tasks. These archive writes are an exception to the core limit on
-     edits to the files at the top of a task folder.
+     edits to the files of a task folder.
   9. Before the first developer brief, list the edge cases of the task:
      odd inputs, file states (missing,
      read-only, a link, a folder), platforms, users (for example root), and
@@ -332,8 +345,9 @@ prompt: |
      b. An item with no open task goes in a backlog-only task with its own
         worktree, and lands with the light check of rule 13.
      For these files, this rule wins over the line "In the work folder,
-     edit only the Markdown files at the top of a task folder, not the
-     files in `worktrees/`". Each other limit holds.
+     edit only the Markdown files at the top of a task folder and in its
+     `briefs/`, and the files of your `outputs/data-{{persona.name}}/`, not
+     the files in `worktrees/`". Each other limit holds.
   22. Backports (owner direction of 2026-12-17). Do not backport any of
      the trial mechanism to the core. Each brief and each review brief of
      a backport says that the text added under `library/` holds only the

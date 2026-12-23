@@ -16,7 +16,7 @@ TASK DONE WHEN: <the items of the DONE WHEN of task-brief.md, copied word for wo
 DONE WHEN:
 - D<n> [<kind>] serves <T-IDs>: <condition>
 MAY NOT READ: <the files of the task folder that the member may not read, or none>
-FILE TO WRITE: <the output file of the member>
+FILE TO WRITE: <the name of the output file of the member, without its folder>
 HOW TO REPORT: <how the member hands off: the message and its content>
 ACCEPTANCE CRITERIA:
 - A1: <criterion>

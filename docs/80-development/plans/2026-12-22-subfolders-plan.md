@@ -398,8 +398,8 @@ The new sentences, each in one home.
 | N18 | patch `process-steward`, steps 1 and 6 | "Read the output files in `outputs/` that have process notes (in an archive from before the two folders, at its top)" and "Write `outputs/report-{{persona.name}}.md` of the task folder" |
 | N19 | patch `adversarial-reviewer-trial` | a clone or a build goes in the scratchpad; the clone command of `Q9`, run in the worktree, in place of `git archive`, `git init` and a commit; probes in `outputs/probes-{{persona.name}}/` |
 | N20 | process page | 6.1: copy each file except those below `worktrees/`, to the same path. 6.2: read the output files in `outputs/`. 6.4 and section 9 item 7: `<brief>` is the path of the file below the task folder. 7.1: a column "Folder", and a row for `data-<member>/` |
-| N21 | fragment `operating-rules`, rule 9 | "Put long material in a file of your own folder in `outputs/` of the task folder, and give its path." |
-| N22 | template `verdict-brief`, field `MAY NOT READ` | "<the files of the task folder that the member may not read, with each data folder of a reviewer in outputs/, or none>" |
+| N21 | fragment `operating-rules`, rule 9 | "Put long material in your own folder under `outputs/` in the task folder, and give the path of the file." The wording differs from N12, because no two core files may share a long phrase |
+| N22 | template `verdict-brief`, field `MAY NOT READ` | "<the review files, log.md, status.md, the notes of the lead, each earlier verdict and each data folder of a reviewer in outputs/>" |
 
 N1 to N16, N21 and N22 are core text. They name no project path, tool, trial
 word, lesson ID or `.agent-team/` path. The sentence of `work-folder` on rules

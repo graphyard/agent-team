@@ -17,17 +17,16 @@ prompt: |
 
   {{include "fragments/backlog-rows.md"}}
 
-  Trial `I-10`: put a clone, a `git archive` copy or a
-  build that a probe needs in a scratch folder outside the task folder.
-  Put only the scripts of a probe and their outputs in
-  `probes-{{persona.name}}/`.
+  Trial `I-10`: put a clone or a build that a probe needs in your
+  scratchpad, not in a folder of the task. Put only the scripts of a probe
+  and their outputs in `outputs/probes-{{persona.name}}/`.
 
-  Trial `I-10`: to run the checks of this repository, make
-  a copy in a scratch folder: `git archive <tip> | tar -x -C '<copy>'`,
-  then `git init`, `git add` and a commit in the copy, then `make tools`
-  there. Run `CI=1 make check` in the copy. Never run `make test` or
-  `make check` without `CI=1` in a task worktree: it writes
-  `.coverage-baseline.json`.
+  Trial `I-10`: to run the checks of this repository, make a copy in your
+  scratchpad: in the worktree, run
+  `git clone --no-hardlinks --branch task/<task id> . '<copy>'`, where
+  `<copy>` is a new folder of your scratchpad, then `make tools` there. Run
+  `CI=1 make check` in the copy. Never run `make test` or `make check`
+  without `CI=1` in a task worktree: it writes `.coverage-baseline.json`.
 
   The rules of a task are in section 13 of
   `docs/80-development/50-process-feedback.md`. Read that section in your

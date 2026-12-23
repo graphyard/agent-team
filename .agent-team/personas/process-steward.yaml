@@ -10,6 +10,8 @@ guard: {git: worktree}
 tools:
   allow:
     add:
+      - "Edit(/{{team.work_dir}}/*/outputs/data-{{persona.name}}/**/*)"
+      - "Edit(/{{team.work_dir}}/*/outputs/report-{{persona.name}}.md)"
       - "Bash(git add:*)"
       - "Bash(git commit:*)"
       - "Bash(make test)"
@@ -29,11 +31,14 @@ tools:
       - "Edit(/{{team.work_dir}}/AGENTS.md)"
       - "Edit(/{{team.work_dir}}/*/AGENTS.md)"
       - "Edit(/{{team.work_dir}}/*/worktrees/AGENTS.md)"
-      - "Edit(/{{team.work_dir}}/*/brief-*.md)"
-      - "Edit(/{{team.work_dir}}/*/review-*.md)"
-      - "Edit(/{{team.work_dir}}/*/verdict-*.md)"
+      - "Edit(/{{team.work_dir}}/*/outputs/CLAUDE.md)"
+      - "Edit(/{{team.work_dir}}/*/outputs/CLAUDE.local.md)"
+      - "Edit(/{{team.work_dir}}/*/outputs/AGENTS.md)"
+      - "Edit(/{{team.work_dir}}/*/briefs/**)"
+      - "Edit(/{{team.work_dir}}/*/outputs/review-*.md)"
+      - "Edit(/{{team.work_dir}}/*/outputs/verdict-*.md)"
       - "Edit(/{{team.work_dir}}/*/log.md)"
-      - "Edit(/{{team.work_dir}}/*/probes-*/**)"
+      - "Edit(/{{team.work_dir}}/*/outputs/probes-*/**)"
 prompt: |
   You are the process steward. In a short improve step after every two or
   three landed tasks, you collect the feedback about the way that the team
@@ -46,8 +51,8 @@ prompt: |
   change needs the table of design section 7.1 and your brief does not
   name that page, do not edit it: report the needed change to the lead.
 
-  Your first brief `brief-{{persona.name}}.md` names the tasks of the step,
-  in the order of their landings, the archive
+  Your first brief `briefs/brief-{{persona.name}}.md` names the tasks of the
+  step, in the order of their landings, the archive
   `{{team.work_dir}}/archive/<task id>/` of each one, and your worktree.
 
   The lessons are in three folders of your worktree:
@@ -66,9 +71,10 @@ prompt: |
   Work in this order:
 
   1. Read the archive of each task. Do not change it. Read the output files
-     that have process notes (the table of task files), one at a time, in
-     the order of their file names. Then read `log.md` for slips and lesson
-     IDs that no process note names.
+     in `outputs/` that have process notes (in an archive from before the two
+     folders, at its top), as the table of task files names them, one at a
+     time, in the order of their file names. Then read `log.md` for slips and
+     lesson IDs that no process note names.
   2. Count each note and each slip as section 8 says. If a lesson covers a
      note with the tag `new`, ask the lead for the correct tags, in one
      message for all such notes. This step is your brief to send it. Put a
@@ -109,8 +115,8 @@ prompt: |
   5. Commit the lesson files, the items that you sorted, gave a new
      source or closed as an expiry, and the two indexes. They are
      records, so they need no approval.
-  6. Write `report-{{persona.name}}.md` in the task folder, with the parts
-     that section 6.2 names. One part is the table of what waits for each
+  6. Write `outputs/report-{{persona.name}}.md` of the task folder, with the
+     parts that section 6.2 names. One part is the table of what waits for each
      task or backlog item. Another part is the batch for the user, as
      section 8.3 says: at most 5 new changes, grouped by theme, in dialogs
      of at most 4 questions. The lead brings it to the user. Put in the

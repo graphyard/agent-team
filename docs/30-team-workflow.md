@@ -66,10 +66,10 @@ ask, allow, and the first match decides;
 could not write its briefs with option 1 as is. Of the three ways out,
 the owner chose A:
 
-- A. The lead allows one `Edit` rule for the work folder, and denies
+- A. The lead allows `Edit` rules for the work folder, and denies
   neither `Write` nor `Edit`. In the `manual` mode, each other edit asks
-  the user. Chosen. The allow covers only the Markdown files at the top of
-  a task folder, not the worktrees in it (section 7). One rule is enough
+  the user. Chosen. The allows cover only the files of the lead in a task
+  folder, not the worktrees in it (section 7). `Edit` rules are enough
   because Claude Code matches file writes against `Edit` rules only, and an
   `Edit` rule covers `Write`
   ([permissions](https://code.claude.com/docs/en/permissions#read-and-edit)).
@@ -228,14 +228,17 @@ Each task has a folder in the work root:
 ```text
 <work root>/<task id>/
   task-brief.md         # the lead: the ask of the user, written once (R6, R9)
-  brief-<member>.md     # the lead: goal, acceptance criteria, limits, worktrees
-  brief-<member>-fix-<n>.md  # the lead: a later round of that brief, <n> from 1 for each member
-  report-<member>.md    # the member: result, evidence, open questions
-  review-<member>.md    # a reviewer: findings, verdict, the commits reviewed
-  verdict-<n>-<member>.md  # the adversarial reviewer: one file for each merge verdict
-  probes-<member>/      # the adversarial reviewer: its probe scripts and their output
   status.md             # the lead: the current state, rewritten after each hand-off
   log.md                # the lead: decisions, the order of landing, the rulings of the members
+  briefs/
+    brief-<member>.md   # the lead: goal, acceptance criteria, limits, worktrees
+    brief-<member>-fix-<n>.md  # the lead: a later round of that brief, <n> from 1 for each member
+  outputs/
+    report-<member>.md  # the member: result, evidence, open questions
+    review-<member>.md  # a reviewer: findings, verdict, the commits reviewed
+    verdict-<n>-<member>.md  # the adversarial reviewer: one file for each merge verdict
+    data-<member>/      # each other member: its scripts, data and long material
+    probes-<member>/    # the adversarial reviewer: its probe scripts, their output and long material
   worktrees/
     <repo name>/        # git worktree of the repo, on the branch task/<task id>
 ```
@@ -247,6 +250,16 @@ Each task has a folder in the work root:
   same folder name get a suffix `-2`, `-3` in the order the lead adds them.
 - Each member works only in the task folder and in the worktrees that its
   brief names.
+- The lead makes `briefs/` and `outputs/` with the task folder.
+  `agent-team task check` and a field of a brief name a task file without its
+  folder, because the folder follows from the name (section 5.1,
+  [ADR 0047](90-decisions/0047-subfolders-of-a-task-folder.md)).
+- A member puts its scripts, data and long material in its own
+  `outputs/data-<member>/` folder. It reads a probe script of another member
+  and runs a copy of it, and it writes nothing in the folder of another
+  member. A clone of a repo goes in the scratchpad only.
+- A run of the team keeps its `status.md` and `log.md` in a folder of its own
+  in the work root, which is not a task folder.
 - The core protocol `brief-report` (`library/protocols/brief-report.md`,
   [configuration generator design, section
   7.9](20-config-generator.md#79-protocols)) and step 1 of the core lead
@@ -263,11 +276,12 @@ Each task has a folder in the work root:
 - A file that one member writes has its member name, so that two members on
   one persona do not share a file
   ([ADR 0012](90-decisions/0012-review-files-by-member.md)). The
-  adversarial reviewer writes its probes in `probes-<member>/` of the task
-  folder, never in a worktree. Cleanup (section 6.2) removes only files and
-  empty folders, so a `probes-<member>/` folder stops its `rmdir`. The lead
-  then reports it and asks the user, as step 5 says for any file that is
-  left ([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
+  adversarial reviewer writes its probes in `outputs/probes-<member>/` of the
+  task folder, never in a worktree. Cleanup (section 6.2) removes only files
+  and empty folders, so a data or probe folder stops the `rmdir` of
+  `outputs/`. The lead then reports it and asks the user, as step 5 says for
+  anything that is left
+  ([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
 
 ### 5.1 The task file templates
 
@@ -368,7 +382,7 @@ fields:
 | `TASK DONE WHEN` | the items of the `DONE WHEN` of `task-brief.md`, copied word for word (R6) |
 | `DONE WHEN` | the conditions that end this brief (below) |
 | `MAY NOT READ` | the files of the task folder that the member may not read, or `none` |
-| `FILE TO WRITE` | the output file of the member |
+| `FILE TO WRITE` | the name of the output file of the member, without its folder |
 | `HOW TO REPORT` | how the member hands off: the message and its content |
 
 After the header, each brief template has the fields of its kind:
@@ -405,7 +419,8 @@ After the header, each brief template has the fields of its kind:
   records and the owner decisions), `OPEN FINDINGS` and `LIMITS`.
 - `verdict-brief`: `VERDICT NUMBER`, `REVIEW SCOPE`, `COMMIT`,
   `REQUIREMENT SOURCES` and `LIMITS`. `MAY NOT READ` names the review files,
-  `log.md`, `status.md`, the notes of the lead and each earlier verdict.
+  `log.md`, `status.md`, the notes of the lead, each earlier verdict and each
+  data folder of a reviewer in `outputs/`.
 
 **DONE WHEN (R32).** The `DONE WHEN` of a brief is a list of conditions, one
 item for each condition, in the form
@@ -692,9 +707,10 @@ provider-neutral.
 - where the work root is (`{{team.work_dir}}`) and the layout of a task
   folder;
 - where the main checkout of the home project is (`{{repo.path}}`);
-- to read its first brief and each round file, and to write its report as
-  `report-<member>.md` in the same folder (a reviewer writes `review-<member>.md` instead, and the
-  adversarial reviewer `verdict-<n>-<member>.md`), each from its template
+- to read its first brief and each round file in `briefs/`, and to write its
+  report as `report-<member>.md` in `outputs/` (a reviewer writes
+  `review-<member>.md` instead, and the adversarial reviewer
+  `verdict-<n>-<member>.md`), each from its template
   (`{{team.task_templates_dir}}`, section 5.1);
 - to write each new round of its output file as a new level-2 section that
   starts with its own field lines, and not to change an earlier round (T-25,
@@ -901,16 +917,18 @@ a worktree (section 6).
    `.codegraph/` (section 6.1). The lead does not stop a process that it
    did not start (the code search fragment). If the removal fails, the lead asks the user.
 4. It runs `git worktree prune`.
-5. It lists the task folder with `ls -A`, so that it also sees files whose
+5. It runs `test -L` on `briefs/` and on `outputs/` of the task folder: if
+   one is a link, it stops and asks the user. It lists the task folder,
+   `briefs/` and `outputs/` with `ls -A`, so that it also sees files whose
    names start with `.`, removes each file by its name with
    `rm -f` (operating rule 1 allows `rm -f` on literal file names, not a
-   glob), then the empty folders with `rmdir`: `worktrees/` if it exists,
-   then the task folder. Each path is absolute and starts with
+   glob), then the empty folders with `rmdir`: `worktrees/`, `briefs/` and
+   `outputs/` if they exist, then the task folder. Each path is absolute and starts with
    `{{team.work_dir}}/<task id>`, because the folder where the lead
    starts can have files with the same names. Each path is in
    single quotes, because the work root can have spaces. Never
-   `rm -rf` (rule 1). If `rmdir` fails, a file is left: the lead reports
-   it and asks the user.
+   `rm -rf` (rule 1). If `rmdir` fails, a file or a folder is left: the lead
+   reports it and asks the user.
 
 At the start of each new task, the lead lists the task folders in the work
 root and the `task/*` worktrees of each repo it uses
@@ -1022,13 +1040,15 @@ user says so.
   The checks of these rules are in
   [ADR 0010](90-decisions/0010-team-workflow.md): both skills also run
   without an allow rule, so no question goes away or comes back.
-- `lead` adds to the lists of `claude` two allow rules,
+- `lead` adds to the lists of `claude` four allow rules,
   `Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
-  each task folder, and `Bash(agent-team task check:*)` (section 5.1), and nine
-  deny rules. They keep it from writing a
-  `CLAUDE.md`, `CLAUDE.local.md` or `AGENTS.md` in the folders above a
-  worktree: the work folder, each task folder and each `worktrees/` folder.
-  The build adds the
+  each task folder, `Edit(/{{team.work_dir}}/*/briefs/*.md)`, for its
+  briefs, `Edit(/{{team.work_dir}}/*/outputs/data-{{persona.name}}/**/*)`,
+  for its data folder, and `Bash(agent-team task check:*)` (section 5.1), and
+  fifteen deny rules. They keep it from writing a `CLAUDE.md`,
+  `CLAUDE.local.md` or `AGENTS.md` in the folders above a worktree (the work
+  folder, each task folder and each `worktrees/` folder), in `briefs/` and
+  directly in `outputs/`. The build adds the
   rules for `SendMessage` and `ListAgents`, as above.
   `lead` has no deny rule for the main checkout for now
   ([ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md), owner
@@ -1044,7 +1064,8 @@ user says so.
   delegation workflow:
   1. Look for a task folder with the same task ID, and resume the task that
      it holds (section 5.1, `status.md` and `log.md`). Then create what the
-     task lacks: the task folder and the worktrees. Write `task-brief.md`
+     task lacks: the task folder with its `briefs/` and `outputs/`, and the
+     worktrees. Write `task-brief.md`
      once, from its template (section 5.1). Write a first brief for
      each member from its template: fill each field. Write each
      later round as a round file (the pointer in section 5 names the rules).
@@ -1107,19 +1128,20 @@ user says so.
   fails and no report says why. "Your human partner" in a skill is the user.
   It says how to do each step without the skill. The lead approves or refuses
   each change that takes the exception "no test can run" (section 6).
-- `reviewer` adds one `Edit` rule,
-  `Edit(/{{team.work_dir}}/*/review-{{persona.name}}.md)`, so that in the
-  `manual` mode it can write its own review and nothing else without a
-  question (owner decisions of 2026-12-12). It reads the diff of the developer,
+- `reviewer` adds two `Edit` rules,
+  `Edit(/{{team.work_dir}}/*/outputs/data-{{persona.name}}/**/*)` and
+  `Edit(/{{team.work_dir}}/*/outputs/review-{{persona.name}}.md)`, so that in
+  the `manual` mode it can write its own data folder and review and nothing
+  else without a question (owner decisions of 2026-12-12, ADR 0047). It reads the diff of the developer,
   which can hold injected text, so it must not change a brief, a report
   or `log.md` without a question. Its other rules are those of `claude`.
   It also denies each path that its prompt forbids and that a pattern can
-  name: the main checkout (where it changes no file), the nine rules of the
-  `lead` for the instruction files, and the other kinds of task file (a brief,
-  a report,
-  a verdict, `log.md` and the probe folders). The rules, and the boundaries
-  that no rule can name, are in the table of
-  [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules).
+  name: the main checkout (where it changes no file), the instruction files
+  above a worktree and directly in `outputs/`, `briefs/`, and the other kinds
+  of task file (a report, a verdict, `log.md` and the probe folders). The
+  rules, and the boundaries that no rule can name, are in the tables of
+  [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules)
+  and [ADR 0047](90-decisions/0047-subfolders-of-a-task-folder.md#boundaries-and-rules).
   Neither `lead` nor `reviewer` lists a bare `Write`, because it has no
   path limit. It runs on opus with high effort (owner decision of
   2026-12-15). The tip and the scope of a review are the rule of the role
@@ -1147,15 +1169,16 @@ user says so.
   conclusion of the lead. For an item that the brief does not give, the
   verdict says "not given" under "Not checked". The persona runs on opus
   with high effort. It adds two `Edit` rules,
-  `Edit(/{{team.work_dir}}/*/verdict-*-{{persona.name}}.md)` for its
-  verdicts and `Edit(/{{team.work_dir}}/*/probes-{{persona.name}}/**/*)` for
-  its probes, and no more. Its other rules are those of `claude`. Its deny
+  `Edit(/{{team.work_dir}}/*/outputs/verdict-*-{{persona.name}}.md)` for its
+  verdicts and `Edit(/{{team.work_dir}}/*/outputs/probes-{{persona.name}}/**/*)`
+  for its probes, and no more. Its other rules are those of `claude`. Its deny
   rules are those of `reviewer`, except that it denies the reviews and not
   the verdicts and probes, because those patterns also match its own files.
   It also denies two reads, of a review and of `log.md`, because its prompt
   forbids it to read them. The rules, what no rule can name, and the probe of
   these rules in the `auto` mode are in
-  [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules).
+  [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules)
+  and [ADR 0047](90-decisions/0047-subfolders-of-a-task-folder.md#boundaries-and-rules).
   It judges
   each verdict from the files alone: it does not read a review, `log.md`,
   other notes of the lead or an earlier verdict, and it does not use an
@@ -1185,8 +1208,8 @@ user says so.
   (`VERDICT`, `COMMIT` with the full commit id, `REVIEW SCOPE`) and the sections
   Requirements, Facts, Comparison, Findings, Owner questions, Checked and Not
   checked. It writes no `report-<member>.md`, puts its probes in
-  `probes-<member>/` of the task folder and not in a worktree, changes no
-  file in a worktree, and does not commit.
+  `outputs/probes-<member>/` of the task folder and not in a worktree,
+  changes no file in a worktree, and does not commit.
 - The rubric that `reviewer` and `adversarial-reviewer` share is the
   fragment `fragments/review-rubric.md`. It ranks a finding by its result:
   P0 blocker, P1 must fix, P2 follow-up (with a proposed task), P3
@@ -1204,9 +1227,10 @@ user says so.
   the complexity that the requirements need, aligned and cohesive docs, no
   orphans and no filler.
 - `developer` removes `Agent` from the deny list of `claude`, adds
-  `Skill(simplify)`, and adds two `Edit` rules:
-  `Edit(/{{team.work_dir}}/*/report-{{persona.name}}.md)` for its report
-  (`persona.name` is the member name), and
+  `Skill(simplify)`, and adds three `Edit` rules:
+  `Edit(/{{team.work_dir}}/*/outputs/data-{{persona.name}}/**/*)` for its data
+  folder, `Edit(/{{team.work_dir}}/*/outputs/report-{{persona.name}}.md)` for
+  its report (`persona.name` is the member name), and
   `Edit(/{{team.work_dir}}/*/worktrees/*/**/*)` for each file in a
   worktree, also the `CLAUDE.md` of the repo, which is part of the code.
   The last `/*` makes the rule skip a file directly in `worktrees/`, which
@@ -1225,12 +1249,15 @@ user says so.
 
   In the `auto` mode, only deny rules bind, so `developer` also denies each
   path that its prompt forbids and that a pattern can name: the main
-  checkout, a brief, a review, a verdict, `log.md` and the probe folders. It
-  has the same nine rules for the instruction files as the `lead`. The rules,
-  and the report of another member that no rule can name, are in the tables of
-  [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules)
-  and, for `AGENTS.md`, of
-  [ADR 0041](90-decisions/0041-built-in-plugins-that-stay-on.md#boundaries-and-rules).
+  checkout, `briefs/`, a review, a verdict, `log.md` and the probe folders.
+  It has the same rules for the instruction files above a worktree as the
+  `lead`, and three for those files directly in `outputs/`. The rules, and the
+  report of another member that no rule can name, are in the tables of
+  [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules),
+  for `AGENTS.md`, of
+  [ADR 0041](90-decisions/0041-built-in-plugins-that-stay-on.md#boundaries-and-rules),
+  and, for `briefs/` and `outputs/`, of
+  [ADR 0047](90-decisions/0047-subfolders-of-a-task-folder.md#boundaries-and-rules).
 - The nine deny rules for the instruction files of `lead`, `developer`,
   `reviewer` and `adversarial-reviewer` keep a member from writing
   `CLAUDE.md`, `CLAUDE.local.md` and `AGENTS.md` in the work folder: the allow
@@ -1240,9 +1267,11 @@ user says so.
   changes. They do the same for an `AGENTS.md`, which the built-in plugin
   `cc-plugin-agents-md` loads where it finds no `CLAUDE.md`
   ([generator design, section 9.1](20-config-generator.md#91-claude-provider-mapping)).
-  A deny wins over an allow. The two ADR tables have the rules, why they name
-  the folders above a worktree and not `**`, and the project persona that has
-  the same nine.
+  A deny wins over an allow. Further rules keep the three files out of
+  `briefs/` and `outputs/`. No rule names such a file below a data or a probe
+  folder. The tables of ADR 0035, ADR 0041 and ADR 0047 have the rules, why
+  they name the folders above a worktree and not `**`, and the project persona
+  that has them.
 
 The work root is in `permissions.additionalDirectories` of each member's
 `settings.json`, not in `--add-dir`

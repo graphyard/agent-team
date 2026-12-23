@@ -209,7 +209,8 @@ func projectMarks() map[string][]string {
 		reviewer:      reviewerMarks,
 		otherReviewer: reviewerMarks,
 		adversarial: slices.Concat(items,
-			[]string{probeRules, rulesInWorktree, adversarialPlanReview, adversarialP2}, shared),
+			[]string{probeRules, rulesInWorktree, adversarialPlanReview, adversarialP2, adversarialClone},
+			shared),
 		lead:        slices.Concat(leadMarks(), shared),
 		stewardName: slices.Concat(stewardMarks(), []string{waitsOnColumn, noteLessonID, noteSearchIndex}),
 	}
@@ -307,6 +308,8 @@ const (
 		"follow section 13.6 (trial `L-20261222-8105ce`)."
 	adversarialP2 = "When the brief of a verdict lists fixed P2 findings, follow section 13.3 " +
 		"(trial `L-20261222-8dc3c8`)."
+	// The one way to make a copy of the repository for the checks.
+	adversarialClone = "`git clone --no-hardlinks --branch task/<task id> . '<copy>'`"
 )
 
 // leadRule21Marks returns the marks of the sentences of rule 21 of the lead that
@@ -324,7 +327,8 @@ func leadRule21Marks() []string {
 		"b. An item with no open task goes in a backlog-only task with its own worktree, " +
 			"and lands with the light check of rule 13.",
 		"For these files, this rule wins over the line \"In the work folder, edit only the Markdown files " +
-			"at the top of a task folder, not the files in `worktrees/`\".",
+			"at the top of a task folder and in its `briefs/`, and the files of your `outputs/data-lead/`, " +
+			"not the files in `worktrees/`\".",
 	}
 }
 
@@ -408,6 +412,17 @@ func leadMarks() []string {
 		"At most 2 whole-branch verdicts, unless the user allows more.",
 		"Land only after a `merge` verdict whose scope is the whole task branch",
 		"Then run `cmp` on each listed file and its copy, and write the result in `log.md`.",
+		// Rule 8: the two folders, the archive of each file and the data folders.
+		"8. Before cleanup, copy each regular file of the task folder, of any type, " +
+			"except the files below `worktrees/`, to the same path below",
+		"`find '<task folder>' -path '<task folder>/worktrees' -prune -o -type f -print`, with no `-L`",
+		"`find '<task folder>' -path '<task folder>/worktrees' -prune -o ! -type f ! -type d -print`. " +
+			"This is the second list. Report each entry of it to the user: it is not copied.",
+		"remove each `outputs/data-<member>/` folder, with no recursive command.",
+		"Run `rm -f` on each file of the first list and on each link of the second list that is below " +
+			"the data folder, by its literal path in single quotes.",
+		"Then run `cmp` on each file of the first list that is not below `outputs/probes-*/` or " +
+			"`outputs/data-*/`, and its copy.",
 		"and the open questions of the design",
 		"Do not wait for a review to find them.",
 		"Each fix brief says: fix the finding and every case of the same kind in code, comments, docs and tests",
@@ -491,6 +506,9 @@ func stewardMarks() []string {
 			"- another change that waits for a task: add an item the same way, " +
 			"or use one that exists, and set the lesson to `planned`;",
 		stewardRetireHome, stewardMergedHome, stewardKept, stewardObsolete,
+		"Read the output files in `outputs/` that have process notes " +
+			"(in an archive from before the two folders, at its top)",
+		"Write `outputs/report-process-steward.md` of the task folder",
 		"and `git mv` the file to `lessons/retired/`. The file stays;",
 		"- `done`: `git mv` the file to `lessons/done/`, set the lesson to `done`, " +
 			"and write `done, was <former status>` in `Decided`;",
@@ -527,7 +545,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 215)
+	comparedMarks := testutil.CountCases(t, 224)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {

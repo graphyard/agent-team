@@ -45,8 +45,9 @@ after the user answers each owner question.
 
 ## reviewer
 
-Write your findings in `review-{{persona.name}}.md` in the task folder. Write
-there also your verdict and the commits that you reviewed, with the full commit
-id of the tip that you reviewed (`git rev-parse task/<task id>`). Next to that
-id, write the scope of the review: the whole task branch, or which commits or
-finding IDs. Each review round states its own tip and scope.
+Write your findings in `outputs/review-{{persona.name}}.md` of the task
+folder. Write there also your verdict and the commits that you reviewed, with
+the full commit id of the tip that you reviewed
+(`git rev-parse task/<task id>`). Next to that id, write the scope of the
+review: the whole task branch, or which commits or finding IDs. Each review
+round states its own tip and scope.

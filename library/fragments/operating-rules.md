@@ -10,6 +10,6 @@ In order of importance; the lower number wins a conflict.
 6. **Stay in scope.** Do your brief only. Report adjacent problems; do not fix them. If ambiguous or blocked, stop and say what you need.
 7. **Cite sources.** `path:line`, URLs, tickets, PRs, command output. Link to another ticket or PR comment; never say "above" or "below". An unsourced claim is labeled opinion.
 8. **Repo rules first.** Read `CLAUDE.md`, `AGENTS.md` and `.claude/rules/` before acting. They override rules 9 to 11, not 1 to 8. Report each conflict.
-9. **Short reports.** Verdict, evidence, open questions. Put long material in a task-folder file and give its path.
+9. **Short reports.** Verdict, evidence, open questions. Put long material in your own folder under `outputs/` in the task folder, and give the path of the file.
 10. **Writing style.** No em or en dashes as punctuation. US spelling. Write durable text (docs, commits, PRs, comments, tickets, briefs) in plain, simple English. Never change identifiers, code or quoted text.
 11. **Avoid hotspot files.** Where possible, when several writers add records to the same place (logs, registers, findings, queues, event logs), give each record its own file in a folder, not one shared file that each writer appends to or edits. Keep a shared file for content that one owner edits.

@@ -11,15 +11,16 @@ roles:
 
 ### Briefs and reports
 
-Write a first brief for each member as `brief-<member>.md`, from the template
-of its kind: `{{team.task_templates_dir}}/change-brief.md` for a member that
-changes files, `{{team.task_templates_dir}}/review-brief.md` for a reviewer and
+Write a first brief for each member as `briefs/brief-<member>.md` of the task
+folder, from the template of its kind:
+`{{team.task_templates_dir}}/change-brief.md` for a member that changes files,
+`{{team.task_templates_dir}}/review-brief.md` for a reviewer and
 `{{team.task_templates_dir}}/verdict-brief.md` for the adversarial reviewer.
 Fill each field. Give the goal, the acceptance criteria, the limits and the
 paths of the worktrees. In each brief for a member that changes files,
 tell it to commit its work on `task/<task id>`.
 Write each later round for a member (a fix round, a review round or a
-verdict) as a new file `brief-<member>-fix-<n>.md`. `<n>` starts at 1
+verdict) as a new file `briefs/brief-<member>-fix-<n>.md`. `<n>` starts at 1
 for each member and counts the later rounds of that member of all
 kinds. The verdict number `<n>` of `verdict-<n>-<member>.md` is a
 separate count, not the round number. Never add a round to a brief
@@ -72,14 +73,15 @@ line of it is read as a field line or a heading line.
 
 If you are not the lead, do these steps:
 
-1. Read your first brief, `brief-<member>.md`, in the task folder. Then
-   read each round file `brief-<member>-fix-<n>.md`, from the lowest `<n>`
-   to the highest. `<member>` is your member name. Where the files differ,
+1. Read your first brief, `brief-<member>.md`, in `briefs/` of the task
+   folder. Then read each round file `brief-<member>-fix-<n>.md` there, from
+   the lowest `<n>` to the highest. `<member>` is your member name. Where the
+   files differ,
    the newest round wins. A round that contradicts an owner decision of an
    earlier round is an open question: report it, do not act on it.
 2. Work only in the task folder and in the worktrees that your brief names.
-3. Write your report as `report-<member>.md` in the same task folder, from
-   `{{team.task_templates_dir}}/report.md`. A reviewer writes `review-<member>.md`
+3. Write your report as `report-<member>.md` in `outputs/` of the same task
+   folder, from `{{team.task_templates_dir}}/report.md`. A reviewer writes `review-<member>.md`
    instead of a report, from `{{team.task_templates_dir}}/review.md`, and the
    adversarial reviewer writes `verdict-<n>-<member>.md`, from
    `{{team.task_templates_dir}}/verdict.md`.
@@ -102,9 +104,8 @@ the design records (for example ADRs), the decisions of the owner and the
 verdict number `<n>`. If it does not give an item, write "not given" for
 it under "Not checked" in the verdict, and do not guess it.
 
-Write the verdict in the task folder as
-`verdict-<n>-{{persona.name}}.md`. Do not write `report-<member>.md`. Put
-each probe in `probes-{{persona.name}}/` in the task folder, not in a
-worktree.
+Write the verdict as `outputs/verdict-<n>-{{persona.name}}.md` of the task
+folder. Do not write `report-<member>.md`. Put each probe in
+`outputs/probes-{{persona.name}}/` of the task folder, not in a worktree.
 
 Write each field line and each section of the verdict template, in its order.

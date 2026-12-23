@@ -27,7 +27,8 @@ func claudeSentences() []string {
 		"The rule covers each file of a worktree, of the task folder and of a scratch copy of the repository, " +
 			"and each script that you run.",
 		"A command may write its own output into a file of your scratchpad (for example `> out.txt`), " +
-			"or into a file of your probes folder, `probes-<member>/` of the task folder, when you have one, " +
+			"or into a file of your own folder in `outputs/` of the task folder " +
+			"(`data-<member>/`, or `probes-<member>/` for the adversarial reviewer), " +
 			"and may change that output file.",
 	}
 }

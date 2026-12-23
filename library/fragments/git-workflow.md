@@ -154,14 +154,19 @@ steps 1 to 4 in each repository of the task. Then do step 5 one time.
 5. Use absolute paths, because the folder where you start can have files
    with the same names. Put each path in single quotes, because the path
    of the work folder can have spaces.
-   Run `ls -A '{{team.work_dir}}/<task id>'`.
+   Run `test -L` on `'{{team.work_dir}}/<task id>/briefs'` and on
+   `'{{team.work_dir}}/<task id>/outputs'`, each as a tool call of its own.
+   Each must exit 1. If one exits 0, it is a link: stop and ask the user.
+   Run `ls -A '{{team.work_dir}}/<task id>'`, and `ls -A` on its `briefs/`
+   and `outputs/` folders, if they exist.
    Then run `rm -f` on each file by its absolute path, for example
-   `rm -f '{{team.work_dir}}/<task id>/brief-developer.md' '{{team.work_dir}}/<task id>/log.md'`.
-   If the folder `worktrees/` exists, remove it:
-   `rmdir '{{team.work_dir}}/<task id>/worktrees'`.
+   `rm -f '{{team.work_dir}}/<task id>/briefs/brief-developer.md' '{{team.work_dir}}/<task id>/log.md'`.
+   Then run `rmdir` on each of the folders `worktrees/`, `briefs/` and
+   `outputs/` that exists, for example
+   `rmdir '{{team.work_dir}}/<task id>/briefs'`.
    Then remove the task folder: `rmdir '{{team.work_dir}}/<task id>'`.
-   Never use `rm -rf` (rule 1). If `rmdir` fails, a file is left.
-   Report it and ask the user.
+   Never use `rm -rf` (rule 1). If `rmdir` fails, a file or a folder is
+   left. Report it and ask the user.
 
 At the start of each new task, the lead looks for old tasks:
 

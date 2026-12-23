@@ -47,13 +47,15 @@ func memberRules() []contractRule {
 	all, d := coreMembers(), []string{developer}
 	return []contractRule{
 		{1, "If you are not the lead, do these steps:", all},
-		{1, "Read your first brief, `brief-<member>.md`, in the task folder. Then read each round file " +
-			"`brief-<member>-fix-<n>.md`, from the lowest `<n>` to the highest.", all},
+		{1, "Read your first brief, `brief-<member>.md`, in `briefs/` of the task folder. " +
+			"Then read each round file `brief-<member>-fix-<n>.md` there, " +
+			"from the lowest `<n>` to the highest.", all},
 		{1, "`<member>` is your member name. Where the files differ, the newest round wins.", all},
 		{1, "A round that contradicts an owner decision of an earlier round is an open question: " +
 			"report it, do not act on it.", all},
 		{2, "Work only in the task folder and in the worktrees that your brief names.", all},
-		{3, "Write your report as `report-<member>.md` in the same task folder, from `" + templatesDir +
+		{3, "Write your report as `report-<member>.md` in `outputs/` of the same task folder, from `" +
+			templatesDir +
 			"report.md`.", all},
 		{3, "A reviewer writes `review-<member>.md` instead of a report, from `" + templatesDir + "review.md`, " +
 			"and the adversarial reviewer writes `verdict-<n>-<member>.md`, from `" +
@@ -71,14 +73,15 @@ func memberRules() []contractRule {
 func briefRules() []contractRule {
 	l := []string{lead}
 	return []contractRule{
-		{7, "Write a first brief for each member as `brief-<member>.md`, from the template of its kind: `" +
+		{7, "Write a first brief for each member as `briefs/brief-<member>.md` of the task folder, " +
+			"from the template of its kind: `" +
 			templatesDir + "change-brief.md` for a member that changes files, `" + templatesDir +
 			"review-brief.md` for a reviewer and `" + templatesDir +
 			"verdict-brief.md` for the adversarial reviewer.", l},
 		{7, "Fill each field. Give the goal, the acceptance criteria, the limits and the paths of the worktrees.", l},
 		{7, "In each brief for a member that changes files, tell it to commit its work on `task/<task id>`.", l},
 		{7, "Write each later round for a member (a fix round, a review round or a verdict) as a new file " +
-			"`brief-<member>-fix-<n>.md`.", l},
+			"`briefs/brief-<member>-fix-<n>.md`.", l},
 		{7, "`<n>` starts at 1 for each member and counts the later rounds of that member of all kinds.", l},
 		{7, "The verdict number `<n>` of `verdict-<n>-<member>.md` is a separate count, not the round number.", l},
 		{7, "Never add a round to a brief that exists: a member can miss a section that you add to a file " +
@@ -180,14 +183,15 @@ func reviewerRules() []contractRule {
 		{16, "Next to that id, write the scope of the review: the whole task branch, or which commits or " +
 			"finding IDs.", r},
 		{16, "Each review round states its own tip and scope.", r},
-		{17, "Write your findings in `review-reviewer.md` in the task folder.", r},
+		{17, "Write your findings in `outputs/review-reviewer.md` of the task folder.", r},
 		{18, "Your brief names the worktree, the commits, the design pages, the plan, the design records (for " +
 			"example ADRs), the decisions of the owner and the verdict number `<n>`.", a},
 		{18, "If it does not give an item, write \"not given\" for it under \"Not checked\" in the verdict, " +
 			"and do not guess it.", a},
-		{19, "Write the verdict in the task folder as `verdict-<n>-adversarial-reviewer.md`.", a},
+		{19, "Write the verdict as `outputs/verdict-<n>-adversarial-reviewer.md` of the task folder.", a},
 		{19, "Do not write `report-<member>.md`.", a},
-		{19, "Put each probe in `probes-adversarial-reviewer/` in the task folder, not in a worktree.", a},
+		{19, "Put each probe in `outputs/probes-adversarial-reviewer/` of the task folder, " +
+			"not in a worktree.", a},
 		{19, "Write each field line and each section of the verdict template, in its order.", a},
 		{20, "Only P0 and P1 findings stop the merge.", ra},
 		{20, "Give a proposed follow-up task.", ra},
