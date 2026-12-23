@@ -360,7 +360,7 @@ Write your findings in `outputs/review-reviewer.md` of the task
 folder. Write there also your verdict and the commits that you reviewed, with
 the full commit id of the tip that you reviewed
 (`git rev-parse task/<task id>`). Next to that id, write the scope of the
-review: the whole task branch, or which commits or finding IDs. Each review
+review: the plan, the whole task branch, or which commits or finding IDs. Each review
 round states its own tip and scope.
 
 Give each finding the ID `R<round>-<n>`. `<round>` is 1 for your first review of
@@ -381,7 +381,8 @@ If your brief names the top risks of the task, probe them first, before the rest
 of the review.
 
 When your brief says `REVIEW SCOPE: the plan`, you review a plan before any code.
-Break the design, do not proofread it. After the risks, ask these questions:
+Write the same `REVIEW SCOPE` in your output file. Break the design, do not
+proofread it. After the risks, ask these questions:
 
 - **The scope boundary.** Where does the change stop, and what is explicitly out?
 - **A different place.** Does it work from a fresh checkout, from a subfolder and on

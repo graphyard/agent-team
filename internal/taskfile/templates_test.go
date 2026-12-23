@@ -290,6 +290,17 @@ func TestTemplatesHaveNoVariables(t *testing.T) {
 	}
 }
 
+// TestReviewScopeNamesThePlan checks that each template with a scope of a review
+// offers the scope of a plan review, which the protocol task-design reads.
+func TestReviewScopeNamesThePlan(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{tReviewBrief, tReview, tVerdictBrief, tVerdict} {
+		if got := value(t, name, fReviewScope); !strings.HasPrefix(got, "<the plan, ") {
+			t.Errorf("template %s: %s is %q, want the plan as the first choice", name, fReviewScope, got)
+		}
+	}
+}
+
 // TestTemplatesStartWithTitle checks R3-6: each of the 10 core templates starts
 // with one level-1 title line, and has no other.
 func TestTemplatesStartWithTitle(t *testing.T) {

@@ -19,7 +19,7 @@ MAY NOT READ: <the review files, findings.md, log.md, status.md, the notes of th
 FILE TO WRITE: <verdict-<n>-<member>.md>
 HOW TO REPORT: <how the member hands off: the message and its content>
 VERDICT NUMBER: <the number n of the verdict, from 1>
-REVIEW SCOPE: <the whole task branch, or which commits or finding IDs>
+REVIEW SCOPE: <the plan, the whole task branch, or which commits or finding IDs>
 COMMIT: <the full commit id to judge, one for each repository>
 REQUIREMENT SOURCES: <the plan, the design pages, the design records and the owner decisions>
 LIMITS: <the limits of the member: the files it may read, the commands it may run>

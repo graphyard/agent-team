@@ -150,7 +150,7 @@ Write your findings in `outputs/review-{{persona.name}}.md` of the task
 folder. Write there also your verdict and the commits that you reviewed, with
 the full commit id of the tip that you reviewed
 (`git rev-parse task/<task id>`). Next to that id, write the scope of the
-review: the whole task branch, or which commits or finding IDs. Each review
+review: the plan, the whole task branch, or which commits or finding IDs. Each review
 round states its own tip and scope.
 
 Give each finding the ID `R<round>-<n>`. `<round>` is 1 for your first review of
