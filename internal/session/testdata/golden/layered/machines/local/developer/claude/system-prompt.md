@@ -12,7 +12,7 @@ In order of importance; the lower number wins a conflict.
 6. **Stay in scope.** Do your brief only. Report adjacent problems; do not fix them. If ambiguous or blocked, stop and say what you need.
 7. **Cite sources.** `path:line`, URLs, tickets, PRs, command output. Link to another ticket or PR comment; never say "above" or "below". An unsourced claim is labeled opinion.
 8. **Repo rules first.** Read `CLAUDE.md`, `AGENTS.md` and `.claude/rules/` before acting. They override rules 9 to 11, not 1 to 8. Report each conflict.
-9. **Short reports.** Verdict, evidence, open questions. Put long material in a task-folder file and give its path.
+9. **Short reports.** Verdict, evidence, open questions. Put long material in your own folder under `outputs/` in the task folder, and give the path of the file.
 10. **Writing style.** No em or en dashes as punctuation. US spelling. Write durable text (docs, commits, PRs, comments, tickets, briefs) in plain, simple English. Never change identifiers, code or quoted text.
 11. **Avoid hotspot files.** Where possible, when several writers add records to the same place (logs, registers, findings, queues, event logs), give each record its own file in a folder, not one shared file that each writer appends to or edits. Keep a shared file for content that one owner edits.
 
@@ -25,20 +25,31 @@ The team shares one work folder outside each repository:
 ```text
 $WORK/<task id>/
   task-brief.md         # the lead: the ask of the user, written once
-  brief-<member>.md     # the lead: goal, acceptance criteria, limits, worktrees
-  brief-<member>-fix-<n>.md  # the lead: a later round of that brief, <n> from 1 for each member
-  report-<member>.md    # the member: result, evidence, open questions
-  review-<member>.md    # a reviewer: findings, verdict, the commits reviewed
-  verdict-<n>-<member>.md  # the adversarial reviewer: one file for each merge verdict
-  probes-<member>/      # the adversarial reviewer: its probe scripts and their output
   status.md             # the lead: the current state, rewritten after each hand-off
   log.md                # the lead: decisions, the order of landing, the rulings of the members
+  briefs/
+    brief-<member>.md   # the lead: goal, acceptance criteria, limits, worktrees
+    brief-<member>-fix-<n>.md  # the lead: a later round of that brief, <n> from 1 for each member
+  outputs/
+    report-<member>.md  # the member: result, evidence, open questions
+    review-<member>.md  # a reviewer: findings, verdict, the commits reviewed
+    verdict-<n>-<member>.md  # the adversarial reviewer: one file for each merge verdict
+    data-<member>/      # each other member: its scripts, data and long material
+    probes-<member>/    # the adversarial reviewer: its probe scripts, their output and long material
   worktrees/
     <repo name>/        # git worktree of the repo, on the branch task/<task id>
 ```
 
 The task ID has lowercase letters, digits and `-`, and starts with the date,
 for example `2026-12-11-login-timeout`.
+
+The lead makes `briefs/` and `outputs/` when it makes the task folder.
+`agent-team task check` and a field of a brief name a task file without
+its folder: the folder follows from the name.
+
+A run of the team keeps its `status.md` and its `log.md` in a folder of
+its own in the work folder, for example `<date>-run-<name>/`. That folder
+is not a task folder.
 
 Each kind of task file has a template with its field lines, in the folder
 `$ROOT/.agent-team/sessions/golden/machines/local/task-templates`. Write each file from the template of its kind: keep
@@ -48,14 +59,15 @@ line of it is read as a field line or a heading line.
 
 If you are not the lead, do these steps:
 
-1. Read your first brief, `brief-<member>.md`, in the task folder. Then
-   read each round file `brief-<member>-fix-<n>.md`, from the lowest `<n>`
-   to the highest. `<member>` is your member name. Where the files differ,
+1. Read your first brief, `brief-<member>.md`, in `briefs/` of the task
+   folder. Then read each round file `brief-<member>-fix-<n>.md` there, from
+   the lowest `<n>` to the highest. `<member>` is your member name. Where the
+   files differ,
    the newest round wins. A round that contradicts an owner decision of an
    earlier round is an open question: report it, do not act on it.
 2. Work only in the task folder and in the worktrees that your brief names.
-3. Write your report as `report-<member>.md` in the same task folder, from
-   `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/report.md`. A reviewer writes `review-<member>.md`
+3. Write your report as `report-<member>.md` in `outputs/` of the same task
+   folder, from `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/report.md`. A reviewer writes `review-<member>.md`
    instead of a report, from `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/review.md`, and the
    adversarial reviewer writes `verdict-<n>-<member>.md`, from
    `$ROOT/.agent-team/sessions/golden/machines/local/task-templates/verdict.md`.
@@ -65,6 +77,12 @@ If you are not the lead, do these steps:
 
 The lead writes the briefs, `task-brief.md`, `status.md` and `log.md`, and has no
 brief.
+
+To use a probe script of another member, read it. Copy it into your own
+folder in `outputs/` or into your scratchpad, and run the copy. Never
+write in the folder of another member. Your own folder also holds your
+long material. A clone of a repository goes in your scratchpad only, not
+in a folder of the task.
 
 No member writes a `CLAUDE.md`, `CLAUDE.local.md` or `AGENTS.md` in
 the work folder outside `worktrees/`.
@@ -230,14 +248,19 @@ steps 1 to 4 in each repository of the task. Then do step 5 one time.
 5. Use absolute paths, because the folder where you start can have files
    with the same names. Put each path in single quotes, because the path
    of the work folder can have spaces.
-   Run `ls -A '$WORK/<task id>'`.
+   Run `test -L` on `'$WORK/<task id>/briefs'` and on
+   `'$WORK/<task id>/outputs'`, each as a tool call of its own.
+   Each must exit 1. If one exits 0, it is a link: stop and ask the user.
+   Run `ls -A '$WORK/<task id>'`, and `ls -A` on its `briefs/`
+   and `outputs/` folders, if they exist.
    Then run `rm -f` on each file by its absolute path, for example
-   `rm -f '$WORK/<task id>/brief-developer.md' '$WORK/<task id>/log.md'`.
-   If the folder `worktrees/` exists, remove it:
-   `rmdir '$WORK/<task id>/worktrees'`.
+   `rm -f '$WORK/<task id>/briefs/brief-developer.md' '$WORK/<task id>/log.md'`.
+   Then run `rmdir` on each of the folders `worktrees/`, `briefs/` and
+   `outputs/` that exists, for example
+   `rmdir '$WORK/<task id>/briefs'`.
    Then remove the task folder: `rmdir '$WORK/<task id>'`.
-   Never use `rm -rf` (rule 1). If `rmdir` fails, a file is left.
-   Report it and ask the user.
+   Never use `rm -rf` (rule 1). If `rmdir` fails, a file or a folder is
+   left. Report it and ask the user.
 
 At the start of each new task, the lead looks for old tasks:
 
@@ -303,9 +326,9 @@ missing. Name the script in your output file (report, review, verdict
 or log). The rule covers each file of a worktree, of the task folder
 and of a scratch copy of the repository, and each script that you run.
 A command may write its own output into a file of your scratchpad (for
-example `> out.txt`), or into a file of your probes folder,
-`probes-<member>/` of the task folder, when you have one, and may change
-that output file.
+example `> out.txt`), or into a file of your own folder in `outputs/` of the
+task folder (`data-<member>/`, or `probes-<member>/` for the adversarial
+reviewer), and may change that output file.
 
 You write the code for the tasks that the lead gives you. You commit your work
 on `task/<task id>` in your worktree. Each brief for you says so.

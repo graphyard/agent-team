@@ -36,7 +36,7 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 			lead, "core:personas/lead", model("opus", "high"),
 			workTools(f.root, team),
 			claudeOf(t, f, lead, "default") + "\n\n" +
-				withWorkRoot(f, "default", withFragments(t, personaText(t, leadPersona))) + "\n",
+				asMember(withWorkRoot(f, "default", withFragments(t, personaText(t, leadPersona))), lead) + "\n",
 		},
 		{
 			developer, "core:personas/developer", model("sonnet", "medium"),
@@ -51,7 +51,7 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 		{
 			reviewer, "core:personas/reviewer", model("opus", "high"),
 			map[string]any{
-				keyAllow: anys(append(claudeAllow(), reviewRule(team))...),
+				keyAllow: anys(append(claudeAllow(), reviewRules(team)...)...),
 				keyDeny:  anys(append(claudeDeny(), addedDeny(f.root, team, reviewer)...)...),
 			},
 			claudeOf(t, f, reviewer, "default") + "\n\n" +
@@ -95,39 +95,40 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 	}
 }
 
-// workRule returns the Edit rule of the core lead for the work root of
-// team: the Markdown files at the top of each task folder.
-func workRule(team *resolve.Team) string {
-	return "Edit(/" + team.WorkRoot + "/*/*.md)"
+// workRules returns the Edit rules of the core lead for the work root of
+// team: the Markdown files at the top of each task folder and in its briefs/,
+// and the data folder of the lead.
+func workRules(team *resolve.Team) []string {
+	return rootRules(team, toolEdit, "*/*.md", "*/briefs/*.md", "*/outputs/data-"+lead+"/**/*")
 }
 
 // devRules returns the edit rules of the core developer for the work root
-// of team: the report of the developer in each task folder, and each file
+// of team: its data folder and its report in each task folder, and each file
 // in a worktree.
 func devRules(team *resolve.Team) []string {
-	root := "Edit(/" + team.WorkRoot + "/*/"
-	return []string{root + "report-" + developer + ".md)", root + "worktrees/*/**/*)"}
+	return rootRules(team, toolEdit,
+		"*/outputs/data-"+developer+"/**/*", "*/outputs/report-"+developer+".md", "*/worktrees/*/**/*")
 }
 
-// reviewRule returns the edit rule of the core reviewer for the work root
-// of team: the review file of the member reviewer in each task folder.
-func reviewRule(team *resolve.Team) string {
-	return "Edit(/" + team.WorkRoot + "/*/" + asMember(reviewFile, reviewer) + ")"
+// reviewRules returns the edit rules of the core reviewer for the work root
+// of team: its data folder and its review file in each task folder.
+func reviewRules(team *resolve.Team) []string {
+	return rootRules(team, toolEdit, "*/outputs/data-"+reviewer+"/**/*", "*/outputs/"+asMember(reviewFile, reviewer))
 }
 
 // verdictRules returns the allow rules that the core adversarial reviewer
 // adds for the work root of team: its verdict files and its probes folder.
 func verdictRules(team *resolve.Team) []string {
-	root := "Edit(/" + team.WorkRoot + "/*/"
-	return []string{root + "verdict-*-" + adversarial + ".md)", root + "probes-" + adversarial + "/**/*)"}
+	return rootRules(team, toolEdit,
+		"*/outputs/verdict-*-"+adversarial+".md", "*/outputs/probes-"+adversarial+"/**/*")
 }
 
 // workTools returns the tools value of the core lead persona: the lists of
-// the core claude persona plus [workRule] and the deny rules of
+// the core claude persona plus [workRules] and the deny rules of
 // [addedDeny]. root is the project root.
 func workTools(root string, team *resolve.Team) map[string]any {
 	return map[string]any{
-		keyAllow: anys(append(claudeAllow(), workRule(team), allowTaskCheck)...),
+		keyAllow: anys(slices.Concat(claudeAllow(), workRules(team), []string{allowTaskCheck})...),
 		keyDeny:  anys(append(claudeDeny(), addedDeny(root, team, lead)...)...),
 	}
 }
@@ -168,8 +169,8 @@ func TestCorePersonaTools(t *testing.T) {
 	f := newFixture(t, nil)
 	team := build(t, f, defaultTeam, "")
 	withAdv := build(t, f, defaultTeam, withAdversarial)
-	if !strings.HasPrefix(workRule(team), "Edit(//") {
-		t.Fatalf("rule %q does not start with Edit(//", workRule(team))
+	if !strings.HasPrefix(workRules(team)[0], "Edit(//") {
+		t.Fatalf("rule %q does not start with Edit(//", workRules(team)[0])
 	}
 	const explore = "mcp__codegraph__codegraph_explore"
 	// Each core member reads git without a question and cannot write a
@@ -194,10 +195,10 @@ func TestCorePersonaTools(t *testing.T) {
 		allow, deny []string
 	}{
 		{
-			lead, team, allowed(append(skillRules(), workRule(team), allowTaskCheck)...),
+			lead, team, allowed(slices.Concat(skillRules(), workRules(team), []string{allowTaskCheck})...),
 			denied(addedDeny(f.root, team, lead)...),
 		},
-		{reviewer, team, allowed(reviewRule(team)), denied(addedDeny(f.root, team, reviewer)...)},
+		{reviewer, team, allowed(reviewRules(team)...), denied(addedDeny(f.root, team, reviewer)...)},
 		{
 			adversarial, withAdv, allowed(verdictRules(withAdv)...),
 			denied(addedDeny(f.root, withAdv, adversarial)...),
@@ -292,7 +293,13 @@ func gitWorkflowPhrases() []string {
 		"follows the rules of the repository for them",
 		"`rm -f '{{team.work_dir}}/<task id>/",
 		"Put each path in single quotes", "If git refuses, stop and ask the user",
-		"If the folder `worktrees/` exists, remove it:\n   `rmdir '{{team.work_dir}}/<task id>/worktrees'`",
+		"Run `test -L` on `'{{team.work_dir}}/<task id>/briefs'` and on\n" +
+			"   `'{{team.work_dir}}/<task id>/outputs'`, each as a tool call of its own.\n" +
+			"   Each must exit 1. If one exits 0, it is a link: stop and ask the user.",
+		"and `ls -A` on its `briefs/`\n   and `outputs/` folders, if they exist.",
+		"Then run `rmdir` on each of the folders `worktrees/`, `briefs/` and\n" +
+			"   `outputs/` that exists, for example\n   `rmdir '{{team.work_dir}}/<task id>/briefs'`.",
+		"If `rmdir` fails, a file or a folder is\n   left. Report it and ask the user.",
 		"`rmdir '{{team.work_dir}}/<task id>'`",
 		"These iron git rules hold whatever the rules of a repository\nsay", "Nobody force-pushes.",
 		"Nobody runs `git stash`", "A member other than the lead never pushes",
@@ -311,7 +318,8 @@ func gitWorkflowPhrases() []string {
 		"check of the lead after a `cd '<worktree>'` is\n  `git rev-parse --show-toplevel`",
 		"If it does not print the path of the\n  worktree, stop and ask the user",
 		"`git -C '<folder>'` in place of `git`",
-		"Run `ls -A '{{team.work_dir}}/<task id>'`", "only after the landing\n  check of the review round",
+		"Run `ls -A '{{team.work_dir}}/<task id>'`", "`rm -f '{{team.work_dir}}/<task id>/briefs/",
+		"only after the landing\n  check of the review round",
 		"reviewer does not commit",
 		"The rules of the home project load for each member", "follow its rules too",
 		"the rules of the repository that you",
@@ -355,14 +363,80 @@ func TestRuleFragments(t *testing.T) {
 	}
 }
 
+// promptCase is a text of the core library: the steps that it numbers, the
+// phrases that it must hold and those that it must not hold.
+type promptCase struct {
+	name, text string
+	steps      []string // numbered steps, or nil for no check
+	contains   []string
+	absent     []string
+}
+
+// folderPromptCases returns the cases of the texts that name the folders of a
+// task folder.
+func folderPromptCases(t *testing.T) []promptCase {
+	t.Helper()
+	return []promptCase{
+		{
+			"work folder layout", words(withFragments(t, fragment(t, workFragment))), nil,
+			[]string{
+				"briefs/ brief-<member>.md", "outputs/ report-<member>.md",
+				"data-<member>/ # each other member: its scripts, data and long material",
+				"probes-<member>/ # the adversarial reviewer: its probe scripts, their output and long material",
+				"The lead makes `briefs/` and `outputs/` when it makes the task folder.",
+				"`agent-team task check` and a field of a brief name a task file without its folder: " +
+					"the folder follows from the name.",
+				"To use a probe script of another member, read it. Copy it into your own folder in `outputs/` " +
+					"or into your scratchpad, and run the copy. Never write in the folder of another member. " +
+					"Your own folder also holds your long material. A clone of a repository goes in your " +
+					"scratchpad only, not in a folder of the task.",
+				"A run of the team keeps its `status.md` and its `log.md` in a folder of its own in the " +
+					"work folder, for example `<date>-run-<name>/`. That folder is not a task folder.",
+			},
+			nil,
+		},
+		{
+			"lead folders", words(personaText(t, leadPersona)), nil,
+			[]string{
+				"In the work folder, edit only the Markdown files at the top of a task folder and in its " +
+					"`briefs/`, and the files of your `outputs/data-{{persona.name}}/`, " +
+					"not the files in `worktrees/`.",
+				"the task folder with its `briefs/` and `outputs/`, and the worktrees",
+			},
+			nil,
+		},
+		{
+			"long material", words(fragment(t, rulesFragment)), nil,
+			[]string{
+				"Put long material in your own folder under `outputs/` in the task folder, " +
+					"and give the path of the file.",
+			},
+			nil,
+		},
+		{
+			"change brief", words(fragment(t, "task-templates/change-brief.md")), nil,
+			[]string{"FILE TO WRITE: <the name of the output file of the member, without its folder>"},
+			nil,
+		},
+		{
+			"review brief", words(fragment(t, "task-templates/review-brief.md")), nil,
+			[]string{"FILE TO WRITE: <the name of the output file of the member, without its folder>"},
+			nil,
+		},
+		{
+			"verdict brief", words(fragment(t, "task-templates/verdict-brief.md")), nil,
+			[]string{
+				"MAY NOT READ: <the review files, log.md, status.md, the notes of the lead, " +
+					"each earlier verdict and each data folder of a reviewer in outputs/>",
+			},
+			nil,
+		},
+	}
+}
+
 func TestCorePromptText(t *testing.T) {
 	t.Parallel()
-	tests := []struct {
-		name, text string
-		steps      []string // numbered steps, or nil for no check
-		contains   []string
-		absent     []string
-	}{
+	tests := []promptCase{
 		{
 			"coding workflow", fragment(t, codingFragment),
 			[]string{"1", "2", "3", "4", "5"},
@@ -413,8 +487,8 @@ func TestCorePromptText(t *testing.T) {
 			[]string{"stop here", "sync <"},
 		},
 	}
-	compared := testutil.CountCases(t, 6)
-	for _, tt := range tests {
+	compared := testutil.CountCases(t, 12)
+	for _, tt := range append(tests, folderPromptCases(t)...) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			compared()
@@ -589,13 +663,14 @@ func TestPromptLayers(t *testing.T) {
 			"    with: {prompt: WITH}\n",
 	})
 	team := build(t, f, teamT, with("{prompt: SESSION}"))
-	want := claudeOf(t, f, lead, "t") + "\n\n" + withWorkRoot(f, "t", withFragments(t, personaText(t, leadPersona))) +
+	want := claudeOf(t, f, lead, "t") + "\n\n" +
+		asMember(withWorkRoot(f, "t", withFragments(t, personaText(t, leadPersona))), lead) +
 		"\n\nPATCH\n\nWITH\n\nSESSION\n"
 	if got := personaPrompt(t, member(t, team, lead)); got != want {
 		t.Errorf("Prompt = %q, want %q", got, want)
 	}
 	lower := claudeOf(t, f, lead, "default") + "\n\n" +
-		withWorkRoot(f, "default", withFragments(t, personaText(t, leadPersona))) + "\n\nPATCH"
+		asMember(withWorkRoot(f, "default", withFragments(t, personaText(t, leadPersona))), lead) + "\n\nPATCH"
 	tests := []struct {
 		name, session, want string
 	}{
@@ -1313,7 +1388,7 @@ func checkADRRule(t *testing.T, p, rule, section string, tables []string) {
 
 // TestDesignNamesPersonaRules checks that the design names each tool rule of
 // each core persona in its one home: each deny rule with an argument in one of
-// the tables of ADR 0035 and ADR 0041 and not in section 7, and each other rule
+// the tables of ADR 0035, ADR 0041 and ADR 0047 and not in section 7, and each other rule
 // in section 7 of the team workflow design. It also checks that the tool lists of the `lead`
 // bullet name each rule of the lead that section 7 holds, other than the
 // shared git rules.
@@ -1324,6 +1399,7 @@ func TestDesignNamesPersonaRules(t *testing.T) {
 	tables := []string{
 		designSection(t, "docs/90-decisions/0035-auto-mode-and-named-deny-rules.md", table, "\n### "),
 		designSection(t, "docs/90-decisions/0041-built-in-plugins-that-stay-on.md", table, "\n## "),
+		designSection(t, "docs/90-decisions/0047-subfolders-of-a-task-folder.md", table, "\n## "),
 	}
 	_, leadBullet, _ := strings.Cut(section, "\n- `lead` adds to the lists of `claude`")
 	leadBullet, _, _ = strings.Cut(leadBullet, "Its prompt gives")
@@ -1350,7 +1426,7 @@ func TestDesignNamesPersonaRules(t *testing.T) {
 	}
 	// The rules that claude, developer, lead, reviewer and adversarial-reviewer
 	// write: the deny rules with an argument, and the others.
-	const wantADR, wantSection = 68, 20
+	const wantADR, wantSection = 83, 24
 	if inADR != wantADR || inSection != wantSection {
 		t.Errorf("compared %d rules in the ADRs and %d in section 7, want %d and %d",
 			inADR, inSection, wantADR, wantSection)

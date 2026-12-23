@@ -243,12 +243,11 @@ step.
 The order of the work:
 
 1. At cleanup, before the lead deletes the task folder, the lead copies
-   each Markdown file of the task folder to
-   `{{team.work_dir}}/archive/<task id>/`, also each one below a
-   `probes-<member>/` folder, with its path below that folder, and checks
-   the copy (lead rule 8 of `.agent-team/personas/lead-trial.yaml`). The notes
-   and the tags of a stopped task go into the archive of that task, not into the
-   log of another one.
+   each file of the task folder, except those below `worktrees/`, to the same
+   path below `{{team.work_dir}}/archive/<task id>/`, and checks the copy (lead
+   rule 8 of `.agent-team/personas/lead-trial.yaml`). The notes and the tags
+   of a stopped task go into the archive of that task, not into the log of
+   another one.
 2. When a step is due, the lead creates its task: a task folder, and a worktree
    on the branch `task/<task id>` from the default branch. The brief of the
    steward names the tasks of the step, in the order of their landings, and the
@@ -265,7 +264,8 @@ One improve step is open at a time, so no two branches change one `Tally` line.
 ### 6.2 What it does
 
 1. For each task of the step, it reads the output files that have process
-   notes, in the order of their file names. It also reads `log.md` for slips and
+   notes, in `outputs/` of the archive (in an archive from before the two
+   folders, at its top), in the order of their file names. It also reads `log.md` for slips and
    lesson IDs that no process note names. Each of them counts as a note of the
    steward, with its place. A slip against the rule of a lesson has the tag
    `broken`.
@@ -341,8 +341,8 @@ rules name these paths:
   its worktree;
 - the item files in `docs/80-development/backlog/`, and
   `docs/80-development/40-backlog.md`, in its worktree;
-- its report `report-<member>.md`, with its member name, in the folder
-  of its task.
+- its report `outputs/report-<member>.md` and its data folder
+  `outputs/data-<member>/`, with its member name, in the folder of its task.
 
 Its `Bash` allow rules name the git commands that read and commit,
 `make test` and `make index` in their bare forms, and
@@ -362,10 +362,11 @@ not bind: they name the tools that its work needs. Its deny rules bind.
   (`~/.claude/` and `~/.claude.json`; the guard protects a folder that
   `CLAUDE_CONFIG_DIR` names) and the shell start files of the user, for the
   archive, for the main checkout, and for the paths of the work folder that
-  the steward does not write: the nine `CLAUDE.md`, `CLAUDE.local.md` and `AGENTS.md`
-  rules of the folders above a worktree, the briefs, reviews and verdicts of
-  the task folders, `log.md` and the probe folders (owner decision G2b-4,
-  G2b-28);
+  the steward does not write: the `CLAUDE.md`, `CLAUDE.local.md` and `AGENTS.md`
+  rules of the folders above a worktree and directly in `outputs/`, `briefs/`,
+  the reviews and verdicts of the task folders, `log.md` and the probe folders
+  (owner decision G2b-4, G2b-28,
+  [ADR 0047](../90-decisions/0047-subfolders-of-a-task-folder.md));
 - the `Edit` rules that the build adds for a member with recipients:
   the session folder, and `.claude/settings.json` and
   `.claude/settings.local.json` of the project and of each worktree
@@ -504,7 +505,7 @@ For a task that is not an improve step, the file that the closes check reads is
 its `task-brief.md`. For an improve step, the file is the round brief that brings
 the approved decisions to the steward. A step with no decision round has no such
 brief, and the file is the first brief of the steward,
-`brief-process-steward.md`: the closes of such a step are known at its start,
+`briefs/brief-process-steward.md`: the closes of such a step are known at its start,
 from the list that the owner saw one step before (the expiry below). When a
 listed item gets a new source after that first brief was written, the line
 `Closes:` of that brief names an item that the branch does not close, and the
@@ -516,7 +517,8 @@ the light check does (item 4 of
 [section 9](#9-approvals-and-the-light-check)), so that the author of a branch
 cannot change the check of its own closes:
 `sh '<scratch>/scripts/check-closes.sh' origin/main '<task folder>/<brief>'` at
-the root of the worktree, where `<brief>` is the file of this paragraph. When
+the root of the worktree, where `<brief>` is the path of the file of this
+paragraph below the task folder. When
 `origin/main` has no such script yet, it runs the copy of the branch. The light
 check runs the script too ([section 9](#9-approvals-and-the-light-check), item
 7). The script must exit 0: the items that the branch closes are exactly the IDs
@@ -604,18 +606,19 @@ accepts ([ADR 0012](../90-decisions/0012-review-files-by-member.md),
 form of a round file is in the role `lead` of the core protocol `brief-report`
 (`library/protocols/brief-report.md`).
 
-| Task file | Written by | Round | Process notes | Counts in |
-|---|---|---|---|---|
-| `task-brief.md` | lead | none; written once for each task from the template `task-brief` ([team workflow, section 5.1](../30-team-workflow.md#51-the-task-file-templates)) | none | none |
-| `brief-<member>.md` | lead | the first brief of a member | none | "Fix briefs": each fix section in it, for a run before round files existed (lesson `I-23`) |
-| `brief-<member>-fix-<n>.md` | lead | a later round of the member. Its field `ROUND` names the kind: `Fix round <n>`, `Review round <n>` or `Verdict <n>` (a brief from before the templates: its title) | none | "Fix briefs", only when the kind is a fix round. A round file that brings decisions of the owner and closes no finding (its field `OPEN FINDINGS` is `none`) is not a fix brief in this measure. A round file of a review or a verdict counts in no measure: its round counts through its review section or its verdict file |
-| `report-<member>.md` | developer, process steward | one report; a later round adds a section | `## Process notes` | none |
-| `review-<member>.md` | reviewer | one section for each review round | `### Process notes` at the end of each round | "Review rounds": one for the first round at the top and one for each round section |
-| `verdict-<n>-<member>.md` | adversarial reviewer | one file for each verdict, and one for the plan review ([section 13.6](#136-the-plan-review)) | `## Process notes`, at the end of the file, after the section `Not checked` | "Verdicts": one for each file, except a plan review, whose field `REVIEW SCOPE` is `the plan`: it counts as "Plan review" |
-| `status.md` | lead | none; rewritten after each hand-off | none | none |
-| `log.md` | lead | none | `## Process notes` | owner questions, exceptions to the limits, time |
-| `findings.md` | lead | none | none | P0, P1 and P2 findings |
-| `probes-<member>/` | adversarial reviewer | none | none | none |
+| Task file | Folder | Written by | Round | Process notes | Counts in |
+|---|---|---|---|---|---|
+| `task-brief.md` | top | lead | none; written once for each task from the template `task-brief` ([team workflow, section 5.1](../30-team-workflow.md#51-the-task-file-templates)) | none | none |
+| `brief-<member>.md` | `briefs/` | lead | the first brief of a member | none | "Fix briefs": each fix section in it, for a run before round files existed (lesson `I-23`) |
+| `brief-<member>-fix-<n>.md` | `briefs/` | lead | a later round of the member. Its field `ROUND` names the kind: `Fix round <n>`, `Review round <n>` or `Verdict <n>` (a brief from before the templates: its title) | none | "Fix briefs", only when the kind is a fix round. A round file that brings decisions of the owner and closes no finding (its field `OPEN FINDINGS` is `none`) is not a fix brief in this measure. A round file of a review or a verdict counts in no measure: its round counts through its review section or its verdict file |
+| `report-<member>.md` | `outputs/` | developer, process steward | one report; a later round adds a section | `## Process notes` | none |
+| `review-<member>.md` | `outputs/` | reviewer | one section for each review round | `### Process notes` at the end of each round | "Review rounds": one for the first round at the top and one for each round section |
+| `verdict-<n>-<member>.md` | `outputs/` | adversarial reviewer | one file for each verdict, and one for the plan review ([section 13.6](#136-the-plan-review)) | `## Process notes`, at the end of the file, after the section `Not checked` | "Verdicts": one for each file, except a plan review, whose field `REVIEW SCOPE` is `the plan`: it counts as "Plan review" |
+| `status.md` | top | lead | none; rewritten after each hand-off | none | none |
+| `log.md` | top | lead | none | `## Process notes` | owner questions, exceptions to the limits, time |
+| `findings.md` | top | lead | none | none | P0, P1 and P2 findings |
+| `probes-<member>/` | `outputs/` | adversarial reviewer | none | none | none |
+| `data-<member>/` | `outputs/` | a member with no probes folder | none | none | none |
 
 ## 8. The lesson files
 

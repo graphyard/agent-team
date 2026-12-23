@@ -281,11 +281,12 @@ func TestRuleHomeTexts(t *testing.T) {
 		closesText("round brief", "For an improve step, the file is the round brief that brings "+
 			"the approved decisions to the steward."),
 		closesText("first brief", "A step with no decision round has no such brief, and the file is the first "+
-			"brief of the steward, `brief-process-steward.md`"),
+			"brief of the steward, `briefs/brief-process-steward.md`"),
 		closesText("corrected line", "The lead then writes a round brief with the corrected line, "+
 			"and the check reads that brief."),
 		closesText("command", "`sh '<scratch>/scripts/check-closes.sh' origin/main '<task folder>/<brief>'` "+
-			"at the root of the worktree, where `<brief>` is the file of this paragraph."),
+			"at the root of the worktree, where `<brief>` is the path of the file of this paragraph "+
+			"below the task folder."),
 		closesText("line", "The `task-brief.md` of a task has a line of its own, after the field `CONSTRAINTS`, "+
 			"that starts with `Closes:` and holds the IDs `B-<number>` with a comma and a space between them "+
 			"(`Closes: B-014, B-021`), or the word `none`."),
@@ -477,7 +478,7 @@ func TestMeasureRows(t *testing.T) {
 		row("review file", "\"Review rounds\": one for the first round at the top and one for each round section |"),
 		row("verdict file", "\"Verdicts\": one for each file, except a plan review, whose field "+
 			"`REVIEW SCOPE` is `the plan`: it counts as \"Plan review\" |"),
-		row("findings file", "| `findings.md` | lead | none | none | P0, P1 and P2 findings |"),
+		row("findings file", "| `findings.md` | top | lead | none | none | P0, P1 and P2 findings |"),
 	}, 7)
 
 	section := words(designSection(t, processFeedbackPage, "\n### 7.1 Measures", "\n## 8. "))

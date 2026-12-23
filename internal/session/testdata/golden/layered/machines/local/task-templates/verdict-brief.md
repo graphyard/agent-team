@@ -15,7 +15,7 @@ OUT OF SCOPE: <what the member may not do>
 TASK DONE WHEN: <the items of the DONE WHEN of task-brief.md, copied word for word>
 DONE WHEN:
 - D<n> [<kind>] serves <T-IDs>: <condition>
-MAY NOT READ: <the review files, log.md, status.md, the notes of the lead and each earlier verdict>
+MAY NOT READ: <the review files, log.md, status.md, the notes of the lead, each earlier verdict and each data folder of a reviewer in outputs/>
 FILE TO WRITE: <verdict-<n>-<member>.md>
 HOW TO REPORT: <how the member hands off: the message and its content>
 VERDICT NUMBER: <the number n of the verdict, from 1>
