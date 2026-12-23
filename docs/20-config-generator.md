@@ -2411,9 +2411,11 @@ built.
   three files of the lead"). The lead runs it in the landing check of the core protocol
   `review-round`.
 - **Output.** For each problem, the command writes one line
-  `<file>: <kind>: <message>` to the error output. For a file that the command
-  skips (T-24, T-26) it writes one note line `<file>: note: <message>`, also to
-  the error output; a note is not a problem and is not in `<m>`. It then writes
+  `<file>: <kind>: <message>` to the error output. For each note it writes one line
+  `<file>: note: <message>`, also to the error output: a file that the command skips
+  (T-24, T-26) has a note, and
+  [team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates), names the
+  others. A note is not a problem and is not in `<m>`. It then writes
   the summary `checked <n> files, <m> problems` to the error output when `<m>` is
   more than 0, and to the standard output when it is 0. A skipped file is in
   `<n>`. The command reports each problem and does not stop at the first.
@@ -2426,8 +2428,8 @@ built.
 - **Go API.** The field line format and the checks are in the package
   `internal/taskfile`. `resolve` uses its parser to compare a replacing template
   with the core template. The entry point takes the folder, the names, and the
-  text of the templates in effect by name, and returns the problems, the notes of
-  the skipped files and an error. A second entry point, `CheckLanding`, takes the
+  text of the templates in effect by name, and returns the problems, the notes
+  and an error. A second entry point, `CheckLanding`, takes the
   folder and the templates, for `--landing`. The parser reads the headings, so that
   it can end
   a value and find the round sections of an output file.

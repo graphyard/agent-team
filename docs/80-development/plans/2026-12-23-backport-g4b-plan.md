@@ -862,6 +862,9 @@ The home of the rules is [team workflow, section 5.1](../../30-team-workflow.md#
 | `register-form` | `line <l>: the row has another number of cells than the header: write \| for a pipe in a cell` | a pipe written as `\|`; CRLF line ends |
 | `register-form` | `line <l>: the column <column> is empty` (`id` and `kind`) | an empty evidence cell |
 | `register-form` | `line <l>: an earlier row has one of its IDs` | a row with two IDs; an ID with a member name before it |
+| `register-form` | `line <l>: has the ID and the state of a finding, and is no row of the register: write it below the rows, with no line of dashes below it` | a text with a pipe and no ID or no state; a row of another table |
+| `register-form`, `log-order`, and a note in each other file | `line <l>: the fenced block does not end, so no row, field or heading below it is read: write its end` | a fenced block that ends |
+| note | `findings.md has a problem, so this check can miss a finding: check findings.md too` (`status.md` and a round file) | a register with no problem |
 | `register-form` | `line <l>: the rank is not P0, P1 or P2` | |
 | `register-form` | `line <l>: the state does not start with open, fix claimed, verified, deferred or waived` | `deferred: the next task` |
 | note | `has no column Kind: a register from before the template, so its form and its kinds are not checked` | it is a note and no problem |
@@ -874,6 +877,9 @@ The home of the rules is [team workflow, section 5.1](../../30-team-workflow.md#
 | `not-verified` | `<ID> is <state>: no landing before it is verified, deferred or waived` | `open` and `fix claimed` without `--landing` |
 | `not-verified` | `<ID> is verified, but its evidence names no review or verdict file of the task folder` | a file name with more text around it |
 | `file-name` | `does not exist, and <file> has findings` (only `--landing`) | reviews and verdicts with no finding |
+| `file-name` | `does not exist, and FINDINGS at line <l> of <file> is not in the form P0 <n>, P1 <n>, P2 <n>` (only `--landing`) | reviews and verdicts with no finding |
+| `file-name` | `does not exist, and the fenced block at line <l> of <file> does not end: a round below it is not read` (only `--landing`) | a fenced block that ends |
+| note | `does not exist, and <file> has no field FINDINGS: read its findings` (only `--landing`) | |
 | `file-name` | `is not a regular file`, `does not exist`, `cannot be read: <error>`, `cannot read <file>: <error>`, `cannot read findings.md for the kinds of its findings: <error>` | a read-only file |
 | usage, exit 2 | `--landing takes no <file>` | |
 
@@ -1025,28 +1031,8 @@ have, because it does not say who confirmed the fix.
 
 ### 4.4 What the checks miss
 
-- `register-form`: a wrong rank, a wrong kind, a finding with no row.
-- `repeated-kind`: a kind with other words; a finding that `OPEN FINDINGS` does not name
-  by its ID, for example in a range `R1-1 to R1-4`; an ID without the member name that the
-  register has; a test that is named and does not exist. A register of the older forms.
-- `no-control`: a search with another command that is not in an item `Search:`; a place that
-  the search does not find; one search for two lists; a hit with no "change" or "keep".
-- `repeated-kind` too: `N<n>` rows of two different reports, which count as one round; the first
-  review of a second reviewer that comes after a fix, which counts as round 1; a row
-  with IDs from two rounds, which counts for the first one only.
-- `no-control` can refuse an item that is no search: a dependent that itself calls such a
-  command, for example `` `scripts/find.sh:4` calls `git grep -n limit`: change ``. The lead
-  names the place and leaves out the command. The archive has no such item.
-- `stale-status`: a status that does not start with `none` and lacks an open finding; a wrong
-  rank or owner of a named finding; the other fields. It refuses a status that names a finding
-  in a range, or without its member name.
-- `log-order`: an entry with a wrong time; an entry that was changed later.
-- `not-verified`: a named file that does not confirm the fix; a state word of an old
-  register that is not one of the five; a row that is missing.
-- `--landing` passes a P0 or P1 finding that is `deferred` or `waived`, and does not read if the
-  user decided that, as "P2 findings" of `review-round` asks.
-- `--landing` does not read the commit, the scope or the `VERDICT` of a verdict. The lead
-  does that in the landing check.
+[ADR 0050](../../90-decisions/0050-lead-files-and-task-design.md#what-the-checks-miss) has
+the list.
 
 ## 5. The teams
 

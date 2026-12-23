@@ -32,6 +32,9 @@ const (
 // round needs a generated test.
 const maxRepeats = 2
 
+// badCellsText is the message for a row that is not as long as the header.
+const badCellsText = `line %d: the row has another number of cells than the header: write \| for a | in a cell`
+
 // numberedAlone is the round of each ID of the form N<n>: such an ID names no
 // round.
 const numberedAlone = "N"
@@ -44,7 +47,6 @@ var (
 	aloneID   = regexp.MustCompile(`^N\d+$`)
 	stateForm = regexp.MustCompile("(?i)^[*`]*(open|fix claimed|verified|deferred|waived)\\b")
 	rankForm  = regexp.MustCompile("^[*`]*P[012][*`]*$")
-	separator = regexp.MustCompile(`^[ \t]*\|[ \t:|-]*-[ \t:|-]*$`)
 	// testLabel starts the text of OPEN FINDINGS that names the generated test for a
 	// kind of finding, and testText matches what follows it: the IDs and the test.
 	testLabel = regexp.MustCompile(`(?m)^Generated\s+test\s+for\s+`)
@@ -57,6 +59,7 @@ type finding struct {
 	ids   []string
 	cells map[string]string // by the name of the column
 	whole bool              // the row has as many cells as the header
+	cut   bool              // the row is not whole, and names a finding in any of its cells
 }
 
 // register is the tables of findings.md. The zero value is a folder with no
@@ -64,11 +67,12 @@ type finding struct {
 type register struct {
 	columns  []string // of the first table; nil when the file has no table
 	findings []finding
+	loose    []int // the lines that name a finding and are in no table, or are the header of another one
 }
 
 // hasKinds reports whether the register has the column Kind. A register from
 // before the template has none.
-func (r register) hasKinds() bool { return slices.Contains(r.columns, columnKind) }
+func (r *register) hasKinds() bool { return slices.Contains(r.columns, columnKind) }
 
 // findingIDs returns the IDs of findings in text.
 func findingIDs(text string) []string { return findingID.FindAllString(text, -1) }
@@ -144,6 +148,7 @@ func registerColumns(header string) []string {
 func newFinding(line string, number int, columns []string) finding {
 	cells := tableCells(line)
 	f := finding{line: number, cells: map[string]string{}, whole: len(cells) == len(columns)}
+	f.cut = !f.whole && namesFinding(line)
 	for i, c := range cells {
 		if i < len(columns) {
 			f.cells[columns[i]] = c
@@ -153,71 +158,123 @@ func newFinding(line string, number int, columns []string) finding {
 	return f
 }
 
+// hasPipe reports whether line can be a line of a table.
+func hasPipe(line string) bool { return strings.Contains(line, "|") }
+
+// isSeparator reports whether line can be the line below a header: it has a dash and
+// a pipe, and nothing else but colons and blanks.
+func isSeparator(line string) bool {
+	return hasPipe(line) && strings.Contains(line, "-") && strings.Trim(line, " \t:|-") == ""
+}
+
+// namesFinding reports whether a line has a cell with an ID and another cell that
+// starts with a state, as a row of a register has.
+func namesFinding(line string) bool {
+	hasID, hasState := false, false
+	for _, c := range tableCells(line) {
+		id, state := findingID.MatchString(c), stateForm.MatchString(c)
+		if id && hasState || state && hasID {
+			return true
+		}
+		hasID, hasState = hasID || id, hasState || state
+	}
+	return false
+}
+
+// startsTable reports whether the first of lines is the header of a table.
+func startsTable(lines []string) bool {
+	return len(lines) > 1 && isSeparator(lines[1]) && !isSeparator(lines[0])
+}
+
 // parseRegister reads the rows of each table of data that has the columns ID and
-// State. A table in a fenced block is text. A line that is not a row does not end a
-// table, so that no row below a blank line is lost. Only the first line of a table is
-// a header, so a row of dashes is a row, and a line with a pipe right below a row is a
-// row too, as in Markdown.
-func parseRegister(data []byte) register {
-	var r register
-	var columns []string // of the last header; nil when its table is not a register
-	inFence, lines := false, Lines(data)
-	inTable, header := false, -1 // the line before is one of a table; the line of the last header
+// State. As in Markdown, a line with a pipe above a separator starts a table, and each
+// further line with a pipe is a row of it, also a row of dashes. A table in a fenced
+// block is text. No line that names a finding is lost: a line of no table that starts
+// with a pipe or names a finding is a row of the register before it, so that no row
+// below a blank line is lost, and with no register before it, it is a loose line.
+func parseRegister(data []byte) *register {
+	r, lines := &register{}, unfenced(Lines(data)).lines
+	var columns []string            // of the last header; nil when its table is not a register
+	inTable, separator := false, -1 // separator is the index of the line below the last header
 	for i, line := range lines {
-		if isFence(line) {
-			inFence = !inFence
-		}
-		first := !inTable
-		inTable = !inFence &&
-			(strings.HasPrefix(strings.TrimSpace(line), "|") || inTable && strings.Contains(line, "|"))
-		if !inTable {
-			continue
-		}
 		switch {
-		case first && i+1 < len(lines) && separator.MatchString(lines[i+1]):
-			header, columns = i, registerColumns(line)
+		case !hasPipe(line):
+			inTable = false
+		case !inTable && startsTable(lines[i:]):
+			inTable, separator, columns = true, i+1, registerColumns(line)
 			if r.columns == nil {
 				r.columns = columns
 			}
-		case columns != nil && i != header+1:
+			r.addLoose(line, i+1)
+		case i == separator, inTable && columns == nil: // a row of another table is no finding
+		case columns != nil && (inTable || strings.HasPrefix(strings.TrimSpace(line), "|") || namesFinding(line)):
+			inTable = true
 			r.findings = append(r.findings, newFinding(line, i+1, columns))
 		default:
+			r.addLoose(line, i+1)
 		}
 	}
 	return r
 }
 
+// addLoose records the number of a line that is no row of a register, if it names a
+// finding.
+func (r *register) addLoose(line string, number int) {
+	if namesFinding(line) {
+		r.loose = append(r.loose, number)
+	}
+}
+
 // register reads findings.md. A folder with no such file has the zero register.
-func (f *folder) register() (register, error) {
+func (f *folder) register() (*register, error) {
 	if !f.has(findingsName) {
-		return register{}, nil
+		return &register{}, nil
 	}
 	data, err := f.read(findingsName)
 	if err != nil {
-		return register{}, err
+		return nil, err
 	}
 	return parseRegister(data), nil
 }
 
 // registerFor is register for the check of another file, which gets the problem
-// of a register that cannot be read. Such a register is the zero one.
-func (f *folder) registerFor(s *sink) register {
+// of a register that cannot be read, and a note for one that has another problem.
+// A register that cannot be read is the zero one.
+func (f *folder) registerFor(s *sink) *register {
 	r, err := f.register()
 	if err != nil {
 		s.addf(FileName, "cannot read the register: %v", err)
+		return &register{}
+	}
+	if !f.holds(findingsName) {
+		return r
+	}
+	own := &Result{}
+	f.checkFile(&sink{file: findingsName, res: own})
+	if len(own.Problems) > 0 {
+		s.notef("%s has a problem, so this check can miss a finding: check %[1]s too", findingsName)
 	}
 	return r
 }
 
 // checkRegister checks the form of findings.md. A message never has the text of a
 // cell other than the ID: a member that may not read the file can run the check.
-func checkRegister(s *sink, r register) {
+func checkRegister(s *sink, r *register) {
+	for _, line := range r.loose {
+		s.addf(RegisterForm, "line %d: has the ID and the state of a finding, and is no row of the register: "+
+			"write it below the rows, with no line of dashes below it", line)
+	}
 	if r.columns == nil {
 		s.add(RegisterForm, "has no table with the columns of the template findings")
 		return
 	}
 	if !r.hasKinds() {
 		s.notef("has no column Kind: a register from before the template, so its form and its kinds are not checked")
+		for _, row := range r.findings {
+			if row.cut {
+				s.addf(RegisterForm, badCellsText, row.line)
+			}
+		}
 		return
 	}
 	for _, c := range []string{columnID, columnRank, columnKind, "finding", columnState, columnEvidence} {
@@ -228,8 +285,7 @@ func checkRegister(s *sink, r register) {
 	var seen []string
 	for _, row := range r.findings {
 		if !row.whole {
-			s.addf(RegisterForm,
-				`line %d: the row has another number of cells than the header: write \| for a | in a cell`, row.line)
+			s.addf(RegisterForm, badCellsText, row.line)
 			continue
 		}
 		checkFinding(s, row)

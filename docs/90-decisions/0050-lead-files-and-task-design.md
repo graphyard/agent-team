@@ -85,6 +85,9 @@ is the one home of the rules of the checks.
 | The smallest checks for `status.md` and `log.md` | Each one finds a real mistake: a status that was not updated, and an entry that is not at the end | A check of each template field: all status files of this repository have the fields, so it would find nothing |
 | `stale-status` lets a value name its open findings after `none` | 12 of 24 archived status files write it so, for example `none of rank P0 or P1`. A named finding is not lost | Only the exact word `none` counts: a real stale status has more text, and would pass. Each value that starts with `none` counts: it refuses good files |
 | Messages with lines, IDs and states only | The adversarial reviewer can run the command, and it may not read the findings | The text of the finding in a message: the command goes around a deny rule |
+| A line that names a finding is a row, a line in the body of another table, or a problem | A row that the command does not read lets an open finding land. An ID and a state in two cells are what a reader takes for a finding | Read only the lines of one table: a blank line, a text or a line of dashes hides the rows near it. Refuse each line with a pipe outside a table: it stops a text that has a pipe |
+| A note in the other checks when the register has a problem | The lead can check `status.md` or a brief alone, and does not see then that a row is not read | A problem: a good brief fails for a mistake in another file. Nothing: the check passes and can miss a finding |
+| A fenced block that does not end is a problem in `findings.md` and `log.md`, and a note in each other file | It hides each line below it: a row, an entry or a round. The rows and the entries are what the check of these two files reads. In another file, the newest round can be above the block and be good | A problem in each file: it can stop a good file. Nothing: a newer round is not read, and the older one passes |
 | A note for a register with no column Kind | An open task still lands with its older register | A refusal: it stops each open task at the upgrade |
 | `ROUND` of a verdict follows `VERDICT NUMBER` | One brief showed two numbers, and a reader had to find out which one was right. That is so in 19 archived briefs | The number of the file for both: a plan review, and a file that failed the form check, make the two numbers differ |
 | `Search:` and `must find:` as fixed words | A search with a wrong pattern finds nothing and looks like "no dependents". A known place shows that it works | A guess from free text: a first draft refused good briefs. No check: the rule is a sentence that nobody tests |
@@ -93,7 +96,12 @@ is the one home of the rules of the checks.
 
 ### What the checks miss
 
-- `register-form`: a wrong rank, a wrong kind, and a finding with no row.
+- `register-form`: a wrong rank, a wrong kind, and a finding with no row. A line that
+  names a finding in the body of another table, in a fenced block, or with the ID or the
+  state in no cell of its own, for example a list item with no pipe. A header with a
+  column two times: the last one counts. With no column Kind, a row that a line break
+  cuts between the ID and the state, and a state that is not one of the five words or is
+  in underscores.
 - `repeated-kind`: a kind with other words. A finding that `OPEN FINDINGS` does not name
   by its whole ID, for example in the range `R1-1 to R1-4`, or without the member name
   that the register has. A named test that does not exist. A register with no column
@@ -108,12 +116,15 @@ is the one home of the rules of the checks.
 - `stale-status`: a value that does not start with `none` and lacks an open finding, a
   wrong rank or owner of a named finding, and the other fields. It refuses a value that
   starts with `none` and names a finding in a range or without its member name.
-- `log-order`: an entry with a wrong time, and an entry that was changed later.
+- `log-order`: an entry with a wrong time, an entry that was changed later, and an entry
+  whose date is not at the start of a level-2 heading.
 - `not-verified`: a named file that does not confirm the fix, a state word of an older
   register that is not one of the five, and a row that is missing. A P0 or P1 finding
   that is `deferred` or `waived` passes: the command does not read if the user decided
   that. It also does not read the commit, the scope or the `VERDICT` of a verdict. The
-  lead does that in the landing check.
+  lead does that in the landing check. With no register, a round with no `FINDINGS` next
+  to a round that has it.
+- Each check of a file that is not named: a symbolic link has no message.
 
 ### Upgrade of a project
 

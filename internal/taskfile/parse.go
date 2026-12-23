@@ -70,6 +70,29 @@ func isFence(line string) bool {
 	return strings.HasPrefix(line, "```") || strings.HasPrefix(line, "~~~")
 }
 
+// plainText is the lines of a file with an empty line for each line of a fenced block.
+type plainText struct {
+	lines     []string
+	openFence int // the number of the line that starts a block with no end, or 0
+}
+
+// unfenced reads the fenced blocks of lines.
+func unfenced(lines []string) plainText {
+	out, open := make([]string, len(lines)), 0
+	for i, line := range lines {
+		switch {
+		case isFence(line) && open == 0:
+			open = i + 1
+		case isFence(line):
+			open = 0
+		case open == 0:
+			out[i] = line
+		default:
+		}
+	}
+	return plainText{lines: out, openFence: open}
+}
+
 // scanner holds the state of a scan: whether a fenced block is open, the lines
 // of the value of the open field line, and the heading line that no line that is
 // not blank has followed yet.

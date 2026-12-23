@@ -321,16 +321,8 @@ func searchProblem(value string) string {
 // fenced block, up to the next heading line of level 1 or 2. An item whose text
 // is a word for none does not count.
 func uncheckedItems(data []byte) int {
-	count, in, fenced := 0, false, false
-	for raw := range strings.SplitSeq(string(data), lineEnd) {
-		line := strings.TrimSuffix(raw, "\r")
-		if isFence(line) {
-			fenced = !fenced
-			continue
-		}
-		if fenced {
-			continue
-		}
+	count, in := 0, false
+	for _, line := range unfenced(Lines(data)).lines {
 		if h := groups(headingLine, line); h != nil {
 			if len(h[0]) <= roundLevel {
 				in = line == notCheckedHead
