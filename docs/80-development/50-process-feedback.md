@@ -577,6 +577,10 @@ writes them in its report. It does not estimate them.
 | Hours from the start to the landing | `log.md`: from the time of its first entry, the task start, to the time of the entry that records the landing push; a wait for the owner is inside them |
 | Tokens of each member: model and effort, input, output, cache read and cache write | the transcript files of the session of each member (P17); else "not measured", with the reason |
 
+In the measure of the findings, a row of `findings.md` with more than one ID counts
+for its first ID. The rows with an ID `N<n>` are a group of their own, because this
+ID names no round and no verdict.
+
 When a measure cannot be counted, the report says so and why.
 
 The lead logs each question that it brings to the user in `log.md`, on one line
