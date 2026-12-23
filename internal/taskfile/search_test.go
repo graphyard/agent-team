@@ -29,6 +29,13 @@ func searchFormCases() []lineCase {
 		{"a line break between git and grep", "- the hits of `git\n  grep -n x`", firstItem},
 		{"two blanks between git and grep", "- the hits of `git  grep -n x`", firstItem},
 		{"a line break after the command", "- `rg\n  x`: 2 hits", firstItem},
+		{"the place none in backticks", "- Search: `sh find.sh x`; hits: 0; must find: `none`", firstItem},
+		{
+			"the place none in backticks with a reason",
+			"- Search: `sh find.sh x`; hits: 0; must find: `none`, the rule is new", firstItem,
+		},
+		{"the place none in bold", "- Search: `sh find.sh x`; hits: 0; must find: **none**.", firstItem},
+		{"the place n/a in backticks", "- Search: `sh find.sh x`; hits: 0; must find: `n/a`", firstItem},
 		{"two blanks in the label", "- Search: `sh find.sh x`; hits: 2; must  find: docs/a.md", nil},
 		{"no blank in the label", "- Search: `sh find.sh x`; hits: 2; mustfind: docs/a.md", firstItem},
 		{"no blank before the place", "- Search: `sh find.sh x`; hits: 2; must find:docs/a.md", nil},
@@ -106,7 +113,7 @@ func TestCheckDependentsSearch(t *testing.T) {
 		{"the place none on the next line", "- Search: `sh find.sh x`; must find:\n  none", firstItem},
 		{"an empty place", "- Search: `sh find.sh x`; must find: ; hits: 0", firstItem},
 	}
-	compared := testutil.CountCases(t, 40)
+	compared := testutil.CountCases(t, 44)
 	for _, c := range slices.Concat(cases, searchFormCases()) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

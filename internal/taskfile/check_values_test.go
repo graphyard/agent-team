@@ -141,16 +141,17 @@ func TestCheckTaskBrief(t *testing.T) {
 }
 
 // TestCheckDependents checks C28 and A13: DEPENDENTS is not only a word for
-// none. 23 values are refused and 8 pass.
+// none. 26 values are refused and 8 pass.
 func TestCheckDependents(t *testing.T) {
 	t.Parallel()
 	words := []string{"none", "n/a", "na", "-", "nothing", "no"}
 	refused := append(slices.Clone(words), "NONE", "None.", "  n/a  ", "none: none",
-		"- none", "* none", "12. None.", "- -", "- none:", "- none: none", "none:\n- none")
+		"- none", "* none", "12. None.", "- -", "- none:", "- none: none", "none:\n- none",
+		"`none`", "- **None**.", "`none.`")
 	for _, w := range words {
 		refused = append(refused, w+":")
 	}
-	const wantRefused = 23
+	const wantRefused = 26
 	if len(refused) != wantRefused {
 		t.Fatalf("%d refused values, want %d", len(refused), wantRefused)
 	}
@@ -226,6 +227,7 @@ func noMergeCases() []verdictCase {
 		no("no merge, an empty section", zeroCounts, section, false),
 		no("no merge, the item none", zeroCounts, section+"- none\n", false),
 		no("no merge, the item n/a", zeroCounts, section+"- n/a\n", false),
+		no("no merge, the item none in backticks", zeroCounts, section+"- `none`\n", false),
 		no("no merge, the section in a fence", zeroCounts, "\n## Body\n\n```\n## Not checked\n\n- x\n```\n", false),
 		no("no merge, level 3 heading", zeroCounts, "\n### Not checked\n\n- x\n", false),
 		no("no merge, lower case heading", zeroCounts, "\n## not checked\n\n- x\n", false),
@@ -243,7 +245,7 @@ func noMergeCases() []verdictCase {
 func TestVerdictFit(t *testing.T) {
 	t.Parallel()
 	cases := slices.Concat(reviewCases(), noMergeCases())
-	compared := testutil.CountCases(t, 28)
+	compared := testutil.CountCases(t, 29)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -361,11 +363,12 @@ func TestOpenFit(t *testing.T) {
 		{"blocked, none", vBlocked, noneValue, false},
 		{"blocked, none as a list item", vBlocked, "- none", false},
 		{"needs-decision, None.", vNeeds, "None.", false},
+		{"blocked, none in backticks", vBlocked, "`none`", false},
 		{"blocked, a question", vBlocked, "which file?", true},
 		{"failed, none", vFailed, noneValue, true},
 		{"needs-decision, a question", vNeeds, "Which?", true},
 	}
-	compared := testutil.CountCases(t, 6)
+	compared := testutil.CountCases(t, 7)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

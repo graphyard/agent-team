@@ -861,7 +861,7 @@ The home of the rules is [team workflow, section 5.1](../../30-team-workflow.md#
 | `register-form` | `lacks the column <column>` | the columns in another order; a further column |
 | `register-form` | `line <l>: the row has another number of cells than the header: write \| for a pipe in a cell` | a pipe written as `\|`; CRLF line ends |
 | `register-form` | `line <l>: the column <column> is empty` (`id` and `kind`) | an empty evidence cell |
-| `register-form` | `line <l>: an earlier row has one of its IDs` | a row with two IDs; an ID with a member name before it |
+| `register-form` | `line <l>: an earlier row has its ID <ID>` | a row with two IDs; an ID with a member name before it |
 | `register-form` | `line <l>: has the ID and the state of a finding, and is no row of the register: write it below the rows, with no line of dashes below it` | a text with a pipe and no ID or no state; a row of another table |
 | `register-form`, `log-order`, and a note in each other file | `line <l>: the fenced block does not end, so no row, field or heading below it is read: write its end` | a fenced block that ends |
 | note | `findings.md has a problem, so this check can miss a finding: check findings.md too` (`status.md` and a round file) | a register with no problem |
@@ -988,7 +988,7 @@ ok    escaped pipe and CRLF: exit 0; no problem
 ok    row with no kind: exit 1; findings.md: register-form: line 5: the column kind is empty
 ok    state that is unknown: exit 1; findings.md: register-form: line 5: the state does not start with open, fix claimed, verified, deferred or waived
 ok    rank that is unknown: exit 1; findings.md: register-form: line 5: the rank is not P0, P1 or P2
-ok    ID two times: exit 1; findings.md: register-form: line 6: an earlier row has one of its IDs
+ok    ID two times: exit 1; findings.md: register-form: line 6: an earlier row has its ID R1-1
 ok    register with no row: exit 0; no problem
 ok    register with no table: exit 1; findings.md: register-form: has no table with the columns of the template findings
 ok    open in the middle of a task: exit 0; no problem

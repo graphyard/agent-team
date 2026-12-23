@@ -23,8 +23,8 @@ var (
 	listItem   = regexp.MustCompile(`^(?:[-*]|\d+\.)[ \t]+(?P<text>.*)$`)
 	searchForm = regexp.MustCompile("(?i)^search:|`(?:git\\s+grep|grep|rg)\\s")
 	mustFind   = regexp.MustCompile(`(?i)must\s+find:\s*(?P<place>[^;\n]*)`)
-	// saysNone matches a value that starts with the word none.
-	saysNone = regexp.MustCompile(`(?i)^(?:[-*][ \t]+)?none\b`)
+	// saysNone matches a value that starts with the word none, also in backticks or in bold.
+	saysNone = regexp.MustCompile("(?i)^(?:[-*][ \t]+)?[*`]*none\\b")
 )
 
 // The names of the groups of the item forms.
@@ -200,15 +200,16 @@ func outputItems(value string) itemList {
 }
 
 // isNoneWord reports whether s is a word that says "nothing" and says nothing
-// else: none, n/a, na, -, nothing or no, in any case, with blanks and a final
-// full stop around it, alone or as one list item.
+// else: none, n/a, na, -, nothing or no, in any case, with blanks, backticks, stars
+// and a final full stop around it, alone or as one list item.
 func isNoneWord(s string) bool {
+	const marks = "*` \t"
 	s = strings.TrimSpace(s)
 	if item := named(listItem, s); item != nil {
 		s = item[groupText]
 	}
-	s = strings.TrimSpace(strings.TrimSuffix(strings.ToLower(s), "."))
-	switch s {
+	s = strings.Trim(strings.TrimSuffix(strings.Trim(s, marks), "."), marks)
+	switch strings.ToLower(s) {
 	case "none", "n/a", "na", "-", "nothing", "no":
 		return true
 	default:

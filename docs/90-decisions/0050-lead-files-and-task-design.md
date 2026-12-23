@@ -96,7 +96,9 @@ is the one home of the rules of the checks.
 
 ### What the checks miss
 
-- `register-form`: a wrong rank, a wrong kind, and a finding with no row. A line that
+- `register-form`: a wrong rank, a wrong kind, and a finding with no row. More text in the
+  cell of the ID can hide an ID or make one: `R1-1 (P1)` has the IDs `R1-1` and `P1`,
+  `R3-1:2 places` has the ID `R3-1:2`, and `_R3-1_` has the ID `_R3-1_`. A line that
   names a finding in the body of another table, in a fenced block, or with the ID or the
   state in no cell of its own, for example a list item with no pipe. A header with a
   column two times: the last one counts. With no column Kind, a row that a line break
@@ -125,6 +127,8 @@ is the one home of the rules of the checks.
   lead does that in the landing check. With no register, a round with no `FINDINGS` next
   to a round that has it.
 - Each check of a file that is not named: a symbolic link has no message.
+- The words for none: a word in underscores (`_none_`), and in `OPEN FINDINGS` of
+  `status.md` also a word after a number (`1. none`).
 
 ### Upgrade of a project
 
