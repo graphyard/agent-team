@@ -141,17 +141,17 @@ func TestCheckTaskBrief(t *testing.T) {
 }
 
 // TestCheckDependents checks C28 and A13: DEPENDENTS is not only a word for
-// none. 26 values are refused and 8 pass.
+// none. 27 values are refused and 8 pass.
 func TestCheckDependents(t *testing.T) {
 	t.Parallel()
 	words := []string{"none", "n/a", "na", "-", "nothing", "no"}
 	refused := append(slices.Clone(words), "NONE", "None.", "  n/a  ", "none: none",
 		"- none", "* none", "12. None.", "- -", "- none:", "- none: none", "none:\n- none",
-		"`none`", "- **None**.", "`none.`")
+		"`none`", "- **None**.", "`none.`", "` none\t`")
 	for _, w := range words {
 		refused = append(refused, w+":")
 	}
-	const wantRefused = 26
+	const wantRefused = 27
 	if len(refused) != wantRefused {
 		t.Fatalf("%d refused values, want %d", len(refused), wantRefused)
 	}
