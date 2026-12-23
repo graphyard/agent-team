@@ -886,6 +886,8 @@ func noRegisterFolders(t *testing.T) []landingFolder {
 	later := found + "\n" + roundSection("Round 2", output(t, tReview))
 	const fence = "\n## Body\n\n```\n"
 	badForm := strings.Replace(found, oneP2, "P1 1", 1)
+	clean, badField := output(t, tReview).text("Review"), "FINDINGS: P0 0, P1 1, P2 0\n"
+	hasFindings := []string{"findings.md: file-name: does not exist, and " + fileReviewRev + " has findings"}
 	return []landingFolder{
 		{
 			"no register, and a finding below a fence with no end",
@@ -905,8 +907,27 @@ func noRegisterFolders(t *testing.T) []landingFolder {
 		{
 			"no register, and a finding in an earlier round",
 			files{fileReviewRev: later, fileStatus: statusNone},
-			2,
-			[]string{"findings.md: file-name: does not exist, and " + fileReviewRev + " has findings"},
+			2, hasFindings,
+		},
+		{
+			"no register, and a finding below a text in a later round",
+			files{fileReviewRev: clean + "\n## Round 2\n\nA text.\n\n" + badField},
+			1, hasFindings,
+		},
+		{
+			"no register, and a finding below a heading of level 3",
+			files{fileReviewRev: clean + "\n### Round 2\n\n" + badField},
+			1, hasFindings,
+		},
+		{
+			"no register, and a finding below a second title",
+			files{fileReviewRev: clean + "\n# Round 2\n\n" + badField},
+			1, hasFindings,
+		},
+		{
+			"no register, and a finding only in a fenced block",
+			files{fileReviewRev: clean + "\n## Round 2\n\n```\n" + badField + "```\n"},
+			1, nil,
 		},
 		{
 			"no register, and a finding in another form",
@@ -921,7 +942,7 @@ func noRegisterFolders(t *testing.T) []landingFolder {
 // TestCheckLanding checks which findings stop a landing.
 func TestCheckLanding(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 21)
+	compared := testutil.CountCases(t, 25)
 	for _, c := range slices.Concat(landingFolders(t), noRegisterFolders(t)) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
