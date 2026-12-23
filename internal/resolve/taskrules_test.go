@@ -354,18 +354,14 @@ func TestRulePointers(t *testing.T) {
 			"quality batch line", qualityRulesFile, "\n## 1. Before you write code", "\n## 2. ",
 			"- Find the open questions. Ask the owner. Do not choose for the owner.",
 		},
-		{
-			"quality rules", qualityRulesFile, "\n## 5. Fixes", "\n## 6. ",
-			"After the fixes of the P0 and P1 findings, a scoped re-review examines each of them. " +
-				"The final verdict verifies the P2 fixes, and no scoped re-review runs only for P2 findings " +
-				"([The rules of a task](../../docs/80-development/50-process-feedback.md#133-p2-findings)).",
-		},
-		{
-			"quality fix test", qualityRulesFile, "\n## 5. Fixes", "\n## 6. ",
-			"For each P0 and P1 finding, write a failing test before the fix. Keep the test in the suite. " +
-				"For a P2 finding, follow [section 13.3 of the process page]" +
-				"(../../docs/80-development/50-process-feedback.md#133-p2-findings).",
-		},
+		fixesText("quality rules",
+			"After the fixes of the P0 and P1 findings, a scoped re-review examines each of them. "+
+				"When a verdict gave the fixes as code that it tested, a scoped verdict examines them instead "+
+				"(the core protocol [merge-verdict](../../library/protocols/merge-verdict.md))."),
+		fixesText("quality fix test",
+			"For each P0 and P1 finding, write a failing test before the fix. Keep the test in the suite. "+
+				"For a P2 finding, follow \"P2 findings\" of the core protocol "+
+				"[review-round](../../library/protocols/review-round.md)."),
 		{
 			"docs rules", docsRulesFile, "\n## Layout", "\n## Status line",
 			"An item that comes up after the `merge` verdict of the whole task branch goes where " +

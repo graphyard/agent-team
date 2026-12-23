@@ -37,7 +37,6 @@ None.
 | [B-018](backlog/B-018.md) | Let build prepare only the tool sources that the members use | bug | open | product | ADR 0006 (`docs/90-decisions/0006-tool-source-follow-ups.md`), owner decision, 2026-12-11 |
 | [B-029](backlog/B-029.md) | Unset the TE_* variables of the user in the launch script | safety | open | product | Core tools plan review (M7), ADR 0002 (`docs/90-decisions/0002-core-tools.md`) |
 | [B-032](backlog/B-032.md) | Let member commands run the pinned codegraph binary | bug | open | codegraph-use | Owner decision D3, 2026-12-16, ADR 0032 (`docs/90-decisions/0032-codegraph-commands-of-members.md`) |
-| [B-033](backlog/B-033.md) | Decide if only the adversarial method gives the merge verdict in quality.md | decision | decision | G4 | Process feedback implementation, 2026-12-12, adversarial verdict 1 |
 | [B-040](backlog/B-040.md) | Let the orchestrator check the screen of a member for a dialog before a send | feature | open | S2b | Live run of the team workflow, 2026-12-11 (F1, F8); owner decision D5 |
 | [B-051](backlog/B-051.md) | Build the orchestrator member (routing, gates, user channel) | feature | planned | S2c2 | Dogfood run, 2026-12-12, owner decisions; owner decision of 2026-12-15 (improve phase) |
 | [B-052](backlog/B-052.md) | Rename the core persona lead to development-lead | feature | planned | S2c1 | Owner decision, 2026-12-13 |
@@ -236,6 +235,7 @@ None.
 
 | ID | Title | Status | Closed |
 |---|---|---|---|
+| [B-033](backlog/done/B-033.md) | Decide if only the adversarial method gives the merge verdict in quality.md | done | 2026-12-23 2026-12-23-backport-g4a: the owner decided that `.claude/rules/quality.md` links to the persona (G4-D6); its sections 4 to 6 take the merge verdict only from a reviewer that follows the persona `adversarial-reviewer` |
 | [B-096](backlog/done/B-096.md) | Define what park sets for a lesson | done | 2026-12-21 2026-12-21-governance: section 8.3 of the process page says that there is no status parked, and a trial that no run uses becomes `adopted` or `retired` (C26) |
 | [B-097](backlog/done/B-097.md) | Decide how to stop a command other than git after a cd in the same batch | done | 2026-12-23 2026-12-23-backport-g4a: the owner decided that the guard refuses only git while a `cd` is open, and that it gets no rule for a command with no purpose (G4-D9); the decision is in fact K18 of `docs/10-research/20-orchestrator-facts.md` |
 | [B-099](backlog/done/B-099.md) | Say what happens to a file that is not Markdown at the top of a task folder | done | 2026-12-22 2026-12-22-subfolders: lead rule 8 copies each regular file of the task folder, of any type, to the archive |

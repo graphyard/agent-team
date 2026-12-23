@@ -98,34 +98,37 @@ meets each acceptance criterion and agrees with the design.
   [General core rank](../../.agent-team/fragments/general-core-rank.md) of
   the project layer. The reviewer reports the findings, the
   decisions for the owner, and a verdict: ready to merge or not.
+- The merge verdict comes from a reviewer that follows the persona
+  [adversarial reviewer](../../library/personas/adversarial-reviewer.yaml), also
+  in work outside a team run.
 
 ## 5. Fixes
 
 - For each P0 and P1 finding, write a failing test before the fix. Keep the
-  test in the suite. For a P2 finding, follow
-  [section 13.3 of the process page](../../docs/80-development/50-process-feedback.md#133-p2-findings).
-- Fix each P0 and P1 finding before the merge. Fix each P2 finding, or get
-  the approval of the owner to defer it.
+  test in the suite. For a P2 finding, follow "P2 findings" of the core protocol
+  [review-round](../../library/protocols/review-round.md).
+- Fix each P0 and P1 finding before the merge.
 - When a change makes a test pass where it failed before, find out why. If an
   exclusion, a skip, or a wider acceptance makes it pass, the change is not a
   fix. Section 2 has the rules for exclusions.
 - After the fixes of the P0 and P1 findings, a scoped re-review examines each of
-  them. The final verdict verifies the P2 fixes, and no scoped re-review runs
-  only for P2 findings
-  ([The rules of a task](../../docs/80-development/50-process-feedback.md#133-p2-findings)).
-- The merge verdict comes from a new reviewer. A reviewer that saw earlier
-  rounds cannot give the final verdict.
+  them. When a verdict gave the fixes as code that it tested, a scoped verdict
+  examines them instead (the core protocol
+  [merge-verdict](../../library/protocols/merge-verdict.md)).
+- The merge verdict comes from a new reviewer that follows the persona of section
+  4. A reviewer that saw earlier rounds cannot give the final verdict.
 - Repeat until a new reviewer finds no P0 and no P1 finding. In a team run,
-  the round limits of the core protocol `review-round` hold
-  (`library/protocols/review-round.md`, and a project file that changes
-  them). At a limit, the lead takes the open findings to the owner.
+  the limits of the core protocols `review-round` and `merge-verdict` hold
+  (`library/protocols/`, and a project file that changes them). At a limit, the
+  lead takes the open findings to the owner.
 - If each new review finds a new case of the same kind, stop the loop. Add a
   systematic test, and tell the owner. Examples: an enumeration of all small
   inputs, a golden test over a set of fixtures, a fuzz target.
 
 ## 6. Before the merge
 
-- [ ] A new reviewer gave the verdict "ready to merge".
+- [ ] A new reviewer that follows the persona of section 4 gave the verdict
+      `merge` on the commit that lands.
 - [ ] Each decision of the owner is in a docs page or an ADR.
 - [ ] Each earlier ADR that a new ADR of the branch changes is marked as
       superseded or amended, in its status line and in the index

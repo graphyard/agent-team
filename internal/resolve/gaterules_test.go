@@ -364,3 +364,30 @@ func TestOneRuleForP2(t *testing.T) {
 		t.Errorf("%s has the phrase %d times, want 2", reviewProtocol, n)
 	}
 }
+
+// fixesText is a text of section 5 of the quality rules.
+func fixesText(name, want string) pageText {
+	return pageText{name, qualityRulesFile, "\n## 5. Fixes", "\n## 6. ", want}
+}
+
+// TestQualityRulesNameTheVerdictPersona checks that the quality rules of this
+// repository take the merge verdict from the adversarial reviewer alone, in each
+// section that names the verdict: a verdict from another new reviewer is none.
+func TestQualityRulesNameTheVerdictPersona(t *testing.T) {
+	t.Parallel()
+	checkPageTexts(t, []pageText{
+		{
+			"review", qualityRulesFile, "\n## 4. Independent review", "\n## 5. ",
+			"The merge verdict comes from a reviewer that follows the persona " +
+				"[adversarial reviewer](../../library/personas/adversarial-reviewer.yaml), " +
+				"also in work outside a team run.",
+		},
+		fixesText("fixes",
+			"The merge verdict comes from a new reviewer that follows the persona of section 4. "+
+				"A reviewer that saw earlier rounds cannot give the final verdict."),
+		{
+			"merge", qualityRulesFile, "\n## 6. Before the merge", "\n## 7. ",
+			"A new reviewer that follows the persona of section 4 gave the verdict `merge` on the commit that lands.",
+		},
+	}, 3)
+}
