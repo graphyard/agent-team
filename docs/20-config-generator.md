@@ -1715,11 +1715,11 @@ these: `cat <file>` and a printing `sed` (`-n`, and a script made only of
 print commands such as `1,40p`, `/a/,/b/p` or `5p;9p`, in `-e` or as the first
 word). The reason is `task-read: Read task files with the Read tool, one file
 per call.` A file is a task file when it is a file of the work folder, also in
-the archive of earlier tasks, except a file below `<task>/worktrees/` or
-`<task>/probes-<member>/` (a probe folder of any member). A file operand, a
-file after `<` and a glob that names a task file count. The guard follows a
-link to the file. The rule holds for each member, also one with no git class,
-and for `Bash` and `Monitor`.
+the archive of earlier tasks, except a file below `<task>/worktrees/`,
+`<task>/outputs/probes-<member>/` or `<task>/outputs/data-<member>/` (a probe
+or data folder of any member). A file operand, a file after `<` and a glob that
+names a task file count. The guard follows a link to the file. The rule holds
+for each member, also one with no git class, and for `Bash` and `Monitor`.
 
 The rule refuses no command in a pipe, at no place in it (`cat <file> | head`,
 `git log | sed -n 1,5p`), and no `cat` or `sed` whose output goes into a file or
@@ -1772,7 +1772,7 @@ checks the folders in this order:
 | The folder of the shell is | `worktree` | `coordinator` |
 |---|---|---|
 | a worktree of the work root, `<task>/worktrees/<repo>` or below | git runs | git runs |
-| the probe folder `<task>/probes-<member>` of the member | git runs | git runs |
+| the probe folder `<task>/outputs/probes-<member>` of the member | git runs | git runs |
 | another folder of the work root | refused | refused |
 | the main checkout or below | refused | git runs |
 | a temporary folder: `/tmp`, `/private/tmp` or the folder of `TMPDIR` | git runs | git runs |
