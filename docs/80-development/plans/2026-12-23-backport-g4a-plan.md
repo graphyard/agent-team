@@ -985,7 +985,7 @@ first" says why the test fails on the start tip.
 | C7 | T3, T10 | Section 13.3 has only the parts of this repository | `TestRulesOfATask`: the cases for the new sentences. `TestRuleOneHome`: the moved sentences get the count 0 in the project files |
 | C8 | T4 | A tested fix gets one scoped verdict, which does not count for the landing | `TestContractRules`, new rows for `merge-verdict#lead`: no such sentence |
 | C9 | T5 | The cleanup has the copy, `cmp`, the two `find` lists, `rm -f` and `rmdir`, in this order | `TestCorePromptText`, case "git workflow": the old sentences |
-| C10 | T5 | No core text and no project text tells a member to run `find` with `-delete` | `TestNoRecursiveDelete`, new: it counts "-depth -delete" in both and wants 0. Rule 8 has it today |
+| C10 | T5 | No core text and no project text tells a member to run `find` with `-delete` | `TestNoRecursiveDelete`, new: it wants no `find` on a folder with `-delete` in both. Rule 8 has it today |
 | C11 | T6 | Sections 4 to 6 of `quality.md` name the persona | `TestQualityRulesNameTheVerdictPersona`, new, 3 counted sections: no section has the name |
 | C12 | T7 | The limit is 2, and a project file with only `limits` changes it | `TestCoreRoundLimits`, two new cases: the protocol does not exist |
 | C13 | T7 | The fresh context and "own findings first" are in the prompts that need them, and in no other | `TestContractRules`, new rows with their members |
