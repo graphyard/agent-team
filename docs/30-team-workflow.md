@@ -387,7 +387,8 @@ After the header, each brief template has the fields of its kind:
   `OWNER DECISIONS`, `LEAD RULINGS`, `OPEN FINDINGS`, `DEPENDENTS`, `CHECKS`
   and `LIMITS`. `DEPENDENTS` is required. A value that is only one of the words
   `none`, `n/a`, `na`, `-`, `nothing` or `no` is refused. The comparison ignores
-  the case of letters, the blanks around the value and a final full stop, and
+  the case of letters, the blanks around the value and a final full stop, the
+  backticks and the stars around the word, and
   the mark of a value that is one list item (`- none`). So
   an item `- none` next to a real item, or two such items, passes (T-65). The
   value may use such a word only in the form `<word>: <reason>`, for example
@@ -404,7 +405,8 @@ After the header, each brief template has the fields of its kind:
   backticks, when the item has no `must find:` with a place (`no-control`). Each list mark
   starts an item, also an indented one, and the lines of an item are read as one text, so a
   line break changes nothing. A nested item that is no search belongs to the search before
-  it. A place that starts with `none` is no place. A search
+  it. A place that is only such a word, or that starts with `none`, is no place, also in
+  backticks or in bold. A search
   that finds nothing needs such a place too, because it can be a wrong search. A list
   in another file is text, and passes. When a dependent itself calls such a command,
   name its place and leave out the command: else the item reads as a search. For a
@@ -1226,8 +1228,13 @@ user says so.
   of [ADR 0018](90-decisions/0018-review-rules-in-core.md)). A reviewer writes its
   own findings before it reads a report or the register: the fragment
   [`own-findings-first.md`](../library/fragments/own-findings-first.md) holds the
-  part that it shares with the adversarial reviewer.
-- `adversarial-reviewer` gives the merge verdict of a task. The default team has a
+  part that it shares with the adversarial reviewer. The prompt also asks for the review
+  of a plan, and for the top risks of the brief first: the role `reviewer` of the core
+  protocol [`task-design`](../library/protocols/task-design.md) has the rules.
+- `adversarial-reviewer` gives the merge verdict of a task, and the review of a plan. Its
+  prompt asks for the top risks of the brief first: the role `adversarial-reviewer` of
+  the core protocol [`task-design`](../library/protocols/task-design.md) has the rules
+  for both. The default team has a
   member on it. The core protocol `merge-verdict` says when the lead asks for a
   verdict and what it does next. The lead gives the persona a brief that names the worktree, the commits, the design
   pages, the plan, the design records (for example ADRs), the decisions of

@@ -289,8 +289,8 @@ func checkRegister(s *sink, r *register) {
 			continue
 		}
 		checkFinding(s, row)
-		if row.hasID(seen) {
-			s.addf(RegisterForm, "line %d: an earlier row has one of its IDs", row.line)
+		if i := slices.IndexFunc(row.ids, func(id string) bool { return slices.Contains(seen, id) }); i >= 0 {
+			s.addf(RegisterForm, "line %d: an earlier row has its ID %s", row.line, row.ids[i])
 		}
 		seen = append(seen, row.ids...)
 	}

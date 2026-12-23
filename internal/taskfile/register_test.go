@@ -238,10 +238,14 @@ func TestCheckRegister(t *testing.T) {
 		{"no kind", registerHead + row("R1-1", "", stateOpen, "x"), noKind(5)},
 		{
 			"an ID in two rows", registerHead + openRows("R1-1", "V1-1, R1-1"),
-			formProblem("line 6: an earlier row has one of its IDs"),
+			formProblem("line 6: an earlier row has its ID R1-1"),
+		},
+		{
+			"a rank in the cells of two IDs", registerHead + openRows("R1-1 (P1)", "R1-2 (P1)"),
+			formProblem("line 6: an earlier row has its ID P1"),
 		},
 	}
-	compared := testutil.CountCases(t, 52)
+	compared := testutil.CountCases(t, 53)
 	for _, c := range slices.Concat(cases, separatorCases(), cellCases(), looseCases()) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -546,6 +550,7 @@ func idAndLabelCases() []repeatedCase {
 		{"a line break between two IDs", three, idThree + testLine + "R1-9,\n  R3-1: TestLimits", nil},
 		{"two blanks and a colon before the IDs", three, idThree + testLine + " : R3-1: TestLimits", nil},
 		{"the finding after a second colon", three, idThree + testLine + "R1-9: covers R3-1: yes", third},
+		{"the word none in backticks", three, idThree + testLine + "R3-1: `none`", third},
 		{"two blanks before the word none", three, idThree + testLine + "R3-1:  none, no test fits", third},
 		{
 			"no list mark, and no test before the next label", three,
@@ -618,7 +623,7 @@ func TestRoundOfEachID(t *testing.T) {
 // more rows from earlier rounds names the generated test.
 func TestCheckRepeatedKind(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 52)
+	compared := testutil.CountCases(t, 53)
 	for _, c := range slices.Concat(repeatedCases(), testLineCases(), idAndLabelCases()) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -664,6 +669,8 @@ func TestCheckStatus(t *testing.T) {
 		{"the list mark *", "\n* none", allStale},
 		{"a tab after the list mark", "\n-\tnone", allStale},
 		{"two blanks after the list mark", "\n-  none", allStale},
+		{"none in backticks", "`none`", allStale},
+		{"a list item none in bold, with more text", "\n- **none** open", allStale},
 		{"a dash with no blank after it", "-none", nil},
 		{"two list marks", "\n- - none", nil},
 		{"none after another word", "R1-1 is open, and none is of rank P0", nil},
@@ -676,7 +683,7 @@ func TestCheckStatus(t *testing.T) {
 		{"an ID without its member name", "none; R1-1, R1-2, N1", stale("reviewer-2:R1-2")},
 		{"a value that does not say none", "R1-1 (P1, developer)", nil},
 	}
-	compared := testutil.CountCases(t, 17)
+	compared := testutil.CountCases(t, 19)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
