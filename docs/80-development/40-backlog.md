@@ -129,7 +129,7 @@ None.
 | [B-063](backlog/B-063.md) | Give better hints in four messages of agent-team task check | bug | open | product | Review round 5, finding R5-3, task 2026-12-17-templates (cases 31 to 40 of its probe) |
 | [B-064](backlog/B-064.md) | Test the borders of four rules of agent-team task check | tooling | open | tests | Merge verdict of task 2026-12-17-templates, finding V3-1 |
 | [B-065](backlog/B-065.md) | Walk over the fenced blocks of a task file in one place | refactor | open | refactor | Merge verdict of task 2026-12-17-templates, finding V3-2 |
-| [B-067](backlog/B-067.md) | Find why a test of check-commit.sh failed one time (execvp failed) | bug | open | tests | Report of the developer, task 2026-12-17-templates, 2026-12-18 |
+| [B-067](backlog/B-067.md) | Find why a test of check-commit.sh failed one time (execvp failed) | bug | open | tests | Report of the developer, task 2026-12-17-templates, 2026-12-18; task 2026-12-22-hybrid-ci, verdict 3 |
 | [B-068](backlog/B-068.md) | Refuse a task-templates folder that is a link to a missing folder | bug | open | product | Review of the reviewer, task 2026-12-17-templates, finding R8-4 |
 | [B-070](backlog/B-070.md) | Refuse a flag after a name in agent-team update | bug | open | product | Developer report, fix round 8, task 2026-12-17-templates |
 | [B-071](backlog/B-071.md) | Add the superpowers skills brainstorming and writing-plans to the core | feature | open | S3 | Owner decision, 2026-12-12; owner decision O1, task 2026-12-19-tdd-skill |
@@ -226,6 +226,7 @@ None.
 | [B-214](backlog/B-214.md) | Small findings of the project layer | bug | open | tests | report-developer.md of the task 2026-12-22-process-changes, section "Fix round 7" |
 | [B-217](backlog/B-217.md) | Let the lint wait for the lint run of another project | tooling | open | tooling | Owner decision O5 of 2026-12-22, task 2026-12-22-improve-step-4; two process notes of the task 2026-12-22-process-changes |
 | [B-219](backlog/B-219.md) | Sign the proof of a local test run, in place of the tested note | tooling | blocked | shellwarden | Owner direction of 2026-12-22, task 2026-12-22-hybrid-ci |
+| [B-220](backlog/B-220.md) | Join a continued line as the shell does in the check for a second test run | tooling | open | tests | Task 2026-12-22-hybrid-ci, verdict 3 (V3-1), deferred by the lead, 2026-12-22 |
 
 ## Done
 
