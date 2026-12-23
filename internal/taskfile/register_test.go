@@ -162,6 +162,21 @@ func looseCases() []lineCase {
 		{"another table with no pipe at the start of its lines", registerHead + good +
 			"\nTask | Who\n---|---\nR1-9 | open\n", nil},
 		{"a text right above the header", "A | b\n" + headerRow + separatorRow + good, nil},
+		{"a row above a line of dashes with no pipe", registerHead + good + "\n" + bad + "---\n", noKind(7)},
+		{
+			"the state before the ID, above the register",
+			"| open | R1-2 |\n\n" + registerHead + good, formProblem(loose(1)),
+		},
+		{"a register that ends with the line below its header", strings.TrimSpace(registerHead), nil},
+		{
+			"a text with a pipe right below a row", registerHead + good + "A text with a | in it.\n",
+			formProblem(strings.Replace(badCells, "line 5", "line 6", 1)),
+		},
+		{
+			"a row with an indent and no state, below a blank line",
+			registerHead + good + "\n  " + row("R1-2", "k", "closed", "x"),
+			formProblem(strings.Replace(badState, "line 5", "line 7", 1)),
+		},
 		{"a text with a pipe and an ID", registerHead + good + "\nR1-1 is a | b\n", nil},
 		{"a text with a pipe and a state", registerHead + good + "\nA text | open\n", nil},
 		{"a text with an ID and a state in one cell", registerHead + good + "\nOpen: R1-1 | a text\n", nil},
@@ -245,7 +260,7 @@ func TestCheckRegister(t *testing.T) {
 			formProblem("line 6: an earlier row has its ID P1"),
 		},
 	}
-	compared := testutil.CountCases(t, 53)
+	compared := testutil.CountCases(t, 58)
 	for _, c := range slices.Concat(cases, separatorCases(), cellCases(), looseCases()) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
