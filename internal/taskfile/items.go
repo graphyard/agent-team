@@ -22,7 +22,7 @@ var (
 	servesID   = regexp.MustCompile(`^T[1-9]\d*$`)
 	listItem   = regexp.MustCompile(`^(?:[-*]|\d+\.)[ \t]+(?P<text>.*)$`)
 	searchForm = regexp.MustCompile("(?i)^search:|`(?:git grep|grep|rg)[ \\t]")
-	mustFind   = regexp.MustCompile(`(?i)must find:[ \t]*(?P<place>[^\s;][^;\n]*)`)
+	mustFind   = regexp.MustCompile(`(?i)must find:[ \t]*(?P<place>[^;\n]*)`)
 )
 
 // The names of the groups of the item forms.
