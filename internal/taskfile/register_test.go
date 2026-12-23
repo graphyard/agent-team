@@ -177,6 +177,10 @@ func looseCases() []lineCase {
 		{"a numbered item right below a row", registerHead + good + "12. Run `a | b`.\n", nil},
 		{"a numbered item with a parenthesis right below a row", registerHead + good + "1) Run `a | b`.\n", nil},
 		{
+			"a text with a pipe below a row that is below a blank line",
+			registerHead + good + "\n" + row("R1-2", "k", stateDone, "x") + "A text with a | in it.\n", nil,
+		},
+		{
 			"a text with a dash in it right below a row", registerHead + good + "A text - with a | b.\n",
 			formProblem(badCells(6)),
 		},
@@ -296,7 +300,7 @@ func TestCheckRegister(t *testing.T) {
 			formProblem("line 6: an earlier row has its ID P1"),
 		},
 	}
-	compared := testutil.CountCases(t, 68)
+	compared := testutil.CountCases(t, 69)
 	for _, c := range slices.Concat(cases, separatorCases(), cellCases(), looseCases()) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -351,7 +355,7 @@ func TestFencedFindingNote(t *testing.T) {
 		{"no register", quoted, formProblem(noTable), []string{fencedNote(4)}},
 		{"a register with no column Kind", olderHead + quoted, nil, []string{fencedNote(8), noteOlder}},
 		{
-			"a row below a block with no end", registerHead + good + quoted + "```\n" + openRows("R1-3"),
+			"a row below a block with no end", registerHead + good + quoted + "``` R1-4 | open\n" + openRows("R1-3"),
 			formProblem("line 11" + noEnd),
 			[]string{fencedNote(9)},
 		},

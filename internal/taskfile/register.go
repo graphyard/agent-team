@@ -234,7 +234,6 @@ func parseRegister(data []byte) *register {
 			}
 			r.addLoose(line, i+1)
 		case columns != nil && (inTable || strings.HasPrefix(strings.TrimSpace(line), "|") || namesFinding(line)):
-			inTable = true
 			r.findings = append(r.findings, newFinding(line, i+1, columns))
 		default:
 			r.addLoose(line, i+1)
