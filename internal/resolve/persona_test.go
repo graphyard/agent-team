@@ -387,9 +387,10 @@ func folderPromptCases(t *testing.T) []promptCase {
 				"`agent-team task check` and a field of a brief name a task file without its folder: " +
 					"the folder follows from the name.",
 				"To use a probe script of another member, read it. Copy it into your own folder in `outputs/` " +
-					"or into your scratchpad, and run the copy. Never write in the folder of another member. " +
-					"Your own folder also holds your long material. A clone of a repository goes in your " +
-					"scratchpad only, not in a folder of the task.",
+					"or into a scratch folder outside the work folder, and run the copy. " +
+					"Never write in the folder of another member. Your own folder also holds your long material. " +
+					"A clone of a repository goes in a scratch folder outside the work folder only, " +
+					"not in a folder of the task.",
 				"A run of the team keeps its `status.md` and its `log.md` in a folder of its own in the " +
 					"work folder, for example `<date>-run-<name>/`. That folder is not a task folder.",
 			},
