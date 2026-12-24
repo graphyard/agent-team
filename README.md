@@ -198,6 +198,9 @@ or your herdr config. Run these steps in bash, from the root of the project.
    guard, not a security boundary: a shell command can still write a file
    that the file tools cannot
    ([ADR 0035](docs/90-decisions/0035-auto-mode-and-named-deny-rules.md)).
+   The guard also refuses a member that reads the environment of a process or
+   a login file, writes a git config, or runs `hc`. A script that a member
+   runs can still do each of these.
    Each member runs git without `-C`, and the lead too.
 
    To run each member in the `manual` mode, add a project patch, for

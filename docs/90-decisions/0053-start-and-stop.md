@@ -3,7 +3,8 @@
 - Status: Accepted
 - Date: 2026-12-24
 - Amends: [ADR 0001](0001-claude-isolation-for-team-members.md) (the login, and a config folder of its own),
-  [ADR 0044](0044-guard-hook-and-member-boundary.md) (the folder of the user's Claude config)
+  [ADR 0044](0044-guard-hook-and-member-boundary.md) (the folder of the user's Claude config, the tools that the
+  guard reads, and three rules)
 
 ## Decision
 
@@ -15,6 +16,11 @@
 - **The environment.** `start` gives the core the environment of the caller without the `HC_*` variables, and
   prints no value that can be a secret. There is no setting for the `PATH`: the one of the caller has the `bin/`
   folder of the environment already, and no rule of a single project goes into the command.
+- **Three rules of the guard**, for the direct calls of a member: it does not read the environment of a process or a login file, it does not
+  write a git config or a hook, and it does not run herdr or control the team. The token of the members lives for one year, a git config can hold a command that
+  runs as the user, and a member that types into another one speaks with the voice of the user. For the first two rules, a test runs many
+  forms of a command and compares what they do with the decision of the guard: a form that leaks or writes is refused, or the docs list it as not covered.
+  [The guard](../20-config-generator.md#the-guard-and-the-member-boundary) has the forms.
 - **The record.** `run.json` has the core name. The start time, the model and the effort of each member, which
   the design asked for, are not in it: `manifest.json` has the model and the effort, and no command reads the
   three. A field can come with the command that reads it.
@@ -63,6 +69,9 @@
 - A change of a persona reaches a member only with a new build and a new start.
 - With no `/proc`, `stop` cannot confirm the end of the core, so it removes nothing.
 - The three keys of the config are not in the docs of Claude Code. When they change, `start` fails with the screen.
+- **What these rules do not stop.** They are no boundary. They stop the direct call of a member that makes a mistake or follows a bad
+  text. A script, `make`, a test or an interpreter that a member runs can still read each file and each process of the user, write each git config, and call `hc`
+  with the name of the team. Only a sandbox of the operating system stops that, and it is open work.
 - Each process of the same user can read the token from the environment of the core or of a member, as it can read
   the login file today. The token lives for one year. A Bash command of a member did not have it. A plain shell of the
   core has it (*inference*). It allows no Remote Control and no claude.ai connectors (the docs of Claude Code).
@@ -79,6 +88,7 @@
 ## Rejected alternatives
 
 - **`hc server status` as the check.** It starts the core that it looks for.
+- **A broker for `hc`.** herdr checks no client, so it adds a process and no limit.
 - **The core name as the only check.** `stop` could end the core of another folder.
 - **End the core when a member is not ready.** The next start meets the dialog again.
 - **Write the trust entries into the Claude config of the user.** It is the home of the user.

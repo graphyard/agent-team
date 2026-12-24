@@ -1734,9 +1734,10 @@ defect.
 
 The build writes the guard as `claude/hooks/guard.py` of the member, and a
 `hooks.PreToolUse` entry in `settings.json` with the matcher
-`Bash|Monitor|Edit|Write|NotebookEdit`. `Bash` and `Monitor` run a shell
+`Bash|Monitor|Read|Grep|Edit|Write|NotebookEdit`. `Bash` and `Monitor` run a shell
 command. A `Monitor` call with a `ws` source has no command, so the guard
-passes it. The three file tools are there for the protected files only. The
+passes it. `Edit`, `Write` and `NotebookEdit` are there for the protected
+files only, and `Read` and `Grep` for the rule `secret-read` only. The
 hook gets the calls of these tools, with the command as the model wrote it
 and the file path as an absolute path
 ([facts K15](10-research/20-orchestrator-facts.md#3-claude-code)). A
@@ -1761,6 +1762,9 @@ The reason of a refusal starts with the name of its rule, for example
 | `sed` | `sed` with `-i` or `--in-place` |
 | `no-input` | `cat` with no file, no `<` and no pipe into it: it waits for input that never comes |
 | `protected` | an edit of a protected file (below) by a file tool, a redirection, `tee`, or the destination of `cp`, `mv`, `ln`, `install` or `truncate` |
+| `secret-read` | for each member: a read of the environment of a process or of a login file of Claude Code (below) |
+| `git-config` | for each member: a git command that writes a git config or a hook (below) |
+| `hc` | for each member: herdr, the commands that control the team, and a change of an `HC_*` variable (below) |
 | `task-read` | for each member: `cat`, or `sed -n` with a script that only prints lines, on a file of the work folder (below) |
 
 **Task files.** The review of the `auto` mode can refuse a Bash call that
@@ -2047,6 +2051,111 @@ not.
 `find '<literal folder>' -mindepth 1 -depth -delete` and `rm -f '<file>'` run.
 `rm -f` with no `-r` is not checked, also on a built path.
 
+**Reads of secrets.** The rule `secret-read` holds for each member, also one
+with no git class, and so do the next two rules. A secret is
+`/proc/<x>/environ` and `/proc/<x>/task/<y>/environ`, for each `<x>`, also
+`self` and `thread-self`, and each file with the name `.credentials.json`,
+which holds the login of Claude Code. The environment of the team core holds
+the token of the members.
+
+| What | Refused | Not refused |
+|---|---|---|
+| `Read` and `Grep` | a path that is a secret, also through a link; `Grep` in a folder that holds a secret at any depth, such as `/proc` or the home folder | `Glob`, which prints names only |
+| A word of a command, the file of a `<`, and the part of a word after an option letter, `=`, `@`, `<`, `,` and `:` | it names a secret after links and `..` are resolved. The guard expands braces first. A glob, and a variable that it does not know, count as any text: `/proc/$p/environ`, `"$D/.credentials.json"`. For the login file, a literal word must name a file that exists | a path whose last part is a variable the guard does not know |
+| `grep -r`, `grep -R` and `rg` | a folder that holds a secret at any depth, a folder behind an unknown variable whose text ends in `/.claude`, and no folder when the working folder holds one | another folder, such as `projects/` with the transcripts |
+| `find` | `-exec` and its forms, and a call with `xargs`, below such a folder | a `-name` that matches no secret; `find` alone, which prints names |
+| `cd` | as the only command of its call, a folder `/proc/<x>`. In a subshell, the guard reads the words after the `cd` in its folder | each other folder |
+| `ps` | an `e` in an option group with no dash (`ps e`, `ps auxe`), and `-E` of macOS | `ps -e`, `ps -ef`, `ps aux`, `ps -o etime` |
+| `echo`, `printf`, `ls`, `stat`, `test`, `git` without `--no-index`, and the pattern of `grep` | nothing | a text with the name of a secret |
+
+The guard knows the value of `HOME`, `CLAUDE_CONFIG_DIR` and
+`AGENT_TEAM_USER_CLAUDE_DIR`, and of a variable that the call sets one time to
+a fixed text (`C=/repo; grep -r x $C/.claude`).
+
+**Not covered by `secret-read`** (`TestGuardSecretReadAgreesWithBash` runs each
+line that starts with a command, and many forms more, with a made-up secret):
+
+- `read -r p <<< ~/.claude/.credentials.json; cat "$p"` and each other way to
+  set a variable than `p=<text>`.
+- `echo ~/.claude/.credentials.json | xargs cat`: a name that another program
+  prints.
+- `cat $(echo /proc/self/environ)`: the same in a substitution.
+- `tar cf - ~/.claude`: a copy of the whole folder.
+- `cp -r ~/.claude x; cat x/.credentials.json`: the same with `cp`.
+- `python3 -c 'print(open("/proc/self/environ").read())'`: each program that
+  reads a file which its script names.
+- `env`: the variables of the member itself. The token is not among them.
+- An MCP tool.
+
+**Writes of the git config.** In a linked worktree, `git config` writes the
+config of the main checkout, and a value there can name a program that the
+next git command of the user runs. A hook runs in the same way. So the rule
+`git-config` refuses:
+
+| Form | Refused | Not refused |
+|---|---|---|
+| `git config` with a word for an action | each one but `get` and `list` | `get`, `list` |
+| `git config` with an option for an action | `--add`, `--replace-all`, `--unset`, `--unset-all`, `--rename-section`, `--remove-section`, `--edit`, `-e`, also shortened | `--list`, `-l`, `--get` and each `--get-*` |
+| `git config` with neither | two or more words | one word with a dot, which is a read, or none |
+| `git remote` | `add`, `set-url`, `rename`, `remove`, `rm`, `set-branches` | none, `-v`, `show`, `get-url`, `prune`, `update`, `set-head` |
+| `git init` | `--template`, also shortened, and a call that sets `GIT_TEMPLATE_DIR`, or a setting with `GIT_CONFIG_COUNT` and its keys: it writes hooks | without them |
+
+The place of the config (`--global`, `--file` and so on) does not change the
+decision. An action of `git config` that the guard does not know is refused.
+To set up a throwaway repository, a member puts the git commands into a script
+file and runs it.
+
+**Not covered by `git-config`** (`TestGuardGitConfigAgreesWithGit` runs each
+line and compares the files). These write the remote, the branch or the
+filter that git itself chooses, and no program:
+
+- `git checkout -q --track -b n1 origin/main`
+- `git switch -q -c n1 origin/main`
+- `git branch -u origin/main`
+- `git branch -d follows`
+- `git branch -m follows renamed`
+- `git push -q -u origin wt`
+- `git fetch --set-upstream origin main`
+- `git pull -q --set-upstream origin main`
+- `git worktree add -q -b n1 ../n1 origin/main`
+- `git branch --edit-description`
+- `git init --shared`
+- `git fetch -q --filter=blob:none origin`
+- `git sparse-checkout set docs`
+- `git submodule init`
+- `git submodule add ../sub new`
+- `git submodule update --init`
+- `git maintenance register`: also `~/.gitconfig`, with the path of the
+  repository.
+- `git maintenance start --scheduler=crontab`: the same.
+
+One form can write a hook:
+
+- `printf '[init]\n\ttemplateDir = ../template\n' >g; export GIT_CONFIG_GLOBAL="$PWD/g"; git init`:
+  a config file that the member wrote. `GIT_CONFIG_GLOBAL` also keeps the config
+  of the user out of a throwaway repository, so the guard does not refuse it.
+
+**herdr.** herdr checks no client, so a member that runs it can type into
+another member. The rule `hc` refuses:
+
+- the programs `hc`, `herdr`, `herdr-core` and `herdr-app`, also by a path;
+- `agent-team` with `start`, `stop`, `hc` or `status`, or with a command that a
+  variable or a substitution builds;
+- a change of an `HC_*` variable: an assignment, `export`, `declare`, `typeset`,
+  `readonly`, `local` and `unset`, and `env` with an assignment or `-u`. Without
+  `HC_SESSION`, a script of the member would reach the default core of the user.
+
+A read such as `echo $HC_SESSION` and `command -v hc` passes.
+
+**Not covered by `hc`** (`TestGuardHC` has each line):
+
+- `env -i sh script.sh`
+- `read -r HC_SESSION <<< x; sh script.sh`
+- `printf -v HC_SESSION x; sh script.sh`
+- `for HC_SESSION in x; do sh script.sh; done`
+- `: $((HC_SESSION=1)); sh script.sh`
+- `go run ./cmd/agent-team hc x -- ls`
+
 **Protected files.** The guard refuses a `Write`, `Edit` or `NotebookEdit`,
 a redirection or `tee`, and the destination of `cp`, `mv`, `ln`, `install` or
 `truncate` (below), on:
@@ -2058,10 +2167,12 @@ a redirection or `tee`, and the destination of `cp`, `mv`, `ln`, `install` or
 - the folders that `CLAUDE_CONFIG_DIR` (the config of the session, from `agent-team start`) and
   `AGENT_TEAM_USER_CLAUDE_DIR` (the config of the user) name, and `claude/` in the state folder of the team, which
   holds the configs of all its sessions, each with its files
-  ([ADR 0053](90-decisions/0053-start-and-stop.md)). A member can read them.
+  ([ADR 0053](90-decisions/0053-start-and-stop.md)). A member can read them;
+- `config`, `config.worktree` and each file below `hooks/` in a `.git` folder,
+  `~/.gitconfig` and `~/.config/git/`.
 
 The session folder of another team of the project is not protected. The guard
-reads both variables from its own environment at each call, so the build
+reads both Claude variables from its own environment at each call, so the build
 output does not depend on the environment of the user (section 2). An empty or
 unset value adds nothing: the deny rules of the core persona `claude` name the
 default folder `~/.claude`. A relative value is resolved against the start
@@ -2205,6 +2316,9 @@ limits of the guard:
   the file from the new name.
 - An alias of git, and an alias or a function that the shell of the member gets
   from the profile of the user.
+- For the rules `secret-read`, `git-config` and `hc`: what a script, `make`, a
+  test or an interpreter does that a member starts, and the forms that the lists
+  of **Reads of secrets**, **Writes of the git config** and **herdr** name.
 - An option or a setting of git that does the work of a refused command, such
   as `--autostash`, `rebase.autoStash` or a `push` refspec in the config of
   the repository.

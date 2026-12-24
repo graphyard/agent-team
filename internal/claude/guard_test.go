@@ -777,7 +777,9 @@ func TestMapGuardSettings(t *testing.T) {
 				t.Fatal(err)
 			}
 			checkToolsDenied(t, out, denied)
-			for _, tool := range []string{guardBash, guardMonitor, guardEdit, guardWrite, guardNotebook} {
+			for _, tool := range []string{
+				guardBash, guardMonitor, guardRead, guardGrep, guardEdit, guardWrite, guardNotebook,
+			} {
 				_, err := preToolUse(t, out.Settings, tool)
 				if err != nil {
 					t.Error(err)

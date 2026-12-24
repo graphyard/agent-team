@@ -21,7 +21,7 @@ const dotGit = ".git"
 // The check trusts them by their names.
 func envSource(name string) bool {
 	switch name {
-	case "GitEnv", "WithoutGitVars", "childEnv", "scriptEnv":
+	case "GitEnv", "WithoutGitVars", "childEnv", "gitFormEnv", "scriptEnv":
 		return true
 	default:
 		return false
@@ -205,8 +205,8 @@ func TestTestsStartGitWithoutCallerVariables(t *testing.T) {
 	}
 
 	// The functions that start git by name. Change the number with them.
-	if total != 8 {
-		t.Errorf("checked %d functions that start git, want 8", total)
+	if total != 9 {
+		t.Errorf("checked %d functions that start git, want 9", total)
 	}
 }
 

@@ -1,0 +1,80 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package claude_test
+
+import (
+	"testing"
+
+	"github.com/graphyard/agent-team/internal/testutil"
+)
+
+// herdrCalls are the calls of herdr, of the commands that control the team,
+// and the changes of a variable of herdr.
+func herdrCalls() []string {
+	return []string{
+		"hc ls", "hc --version", "/usr/local/bin/hc ls", "herdr", "herdr-core serve", "herdr-app ls",
+		"timeout 5 hc ls",
+		"(hc ls)", "echo $(hc ls)", "hc ls | cat", "xargs hc send x", "find . -name x -exec hc ls {} +",
+		"HC_SESSION=x hc ls", "HC_SESSION=x sh script.sh", "HC_SESSION=x", "export HC_SESSION=x", "export HC_SESSION",
+		"unset HC_SESSION", "unset -v HC_SESSION", "declare -x HC_SESSION=x", "typeset HC_X=1", "readonly HC_X=1",
+		"f() { local HC_X=1; }", "command export HC_SESSION=x", "builtin export HC_SESSION=x",
+		"command unset HC_SESSION",
+		"env -u HC_SESSION sh script.sh", "env -uHC_SESSION sh script.sh", "env -iu HC_SESSION sh script.sh",
+		"env --unset=HC_SESSION sh script.sh", "env --uns=HC_SESSION sh script.sh",
+		"env --unset HC_SESSION sh script.sh",
+		"env HC_SOCKET=/x sh script.sh", "env A=1 HC_SOCKET=/x sh script.sh", "sudo HC_SOCKET=/x sh script.sh",
+		"find . -exec env HC_X=1 sh script.sh ;",
+		"agent-team hc x -- ls", "agent-team start x", "agent-team stop", "/x/bin/agent-team stop x",
+		"agent-team st$x",
+		"c=stop; agent-team $c", "agent-team $(echo stop)", "agent-team status",
+	}
+}
+
+// plainHerdrWords are calls of the normal work that only name herdr or its
+// variables.
+func plainHerdrWords() []string {
+	return []string{
+		"agent-team validate", "agent-team build", "agent-team task check x", "agent-team lock", "agent-team --help",
+		"agent-team validate $x", "agent-team", "go run ./cmd/agent-team validate",
+		"go test ./internal/teamcore -run TestHC",
+		"grep -rn 'HC_SESSION=' docs", "grep -rn hc docs", "git grep -n HC_SESSION -- library", "echo $HC_SESSION",
+		"echo HC_SESSION=x", "command -v hc", "which hc", "ls testdata/hc", "cat testdata/hc/get.json",
+		"git commit -F hc",
+		"HCX=1 sh script.sh", "export HCX=1 PATH=$PATH", "env -u HCX sh script.sh", "codegraph sync hc",
+		"printenv HC_SESSION",
+	}
+}
+
+// TestGuardHC checks that the guard refuses each direct call of herdr, each
+// command that controls the team, and each change of a variable of herdr. The
+// forms that the docs list as not covered pass.
+func TestGuardHC(t *testing.T) {
+	t.Parallel()
+	f := newGuardFixture(t)
+	g := newGuardHook(t, f, memberDev)
+	for _, set := range []struct {
+		name, want string
+		commands   []string
+		count      int32
+	}{
+		{"refused", ruleHC, herdrCalls(), 44},
+		{"plain", pass, plainHerdrWords(), 24},
+		{"not covered", pass, notCovered(t, ruleHC), 6},
+	} {
+		t.Run(set.name, func(t *testing.T) {
+			t.Parallel()
+			compared := testutil.CountCases(t, set.count)
+			inputs := make([]string, len(set.commands))
+			for i, command := range set.commands {
+				inputs[i] = hookInput(t, guardBash, f.worktree, commandInput(command))
+			}
+			for i, got := range batchDecisions(t, g, inputs) {
+				compared()
+				if got != set.want {
+					t.Errorf("%s: decision = %q, want %q", set.commands[i], got, set.want)
+				}
+			}
+		})
+	}
+}

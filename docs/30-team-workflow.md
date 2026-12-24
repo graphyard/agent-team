@@ -1090,7 +1090,9 @@ is missing, the lead tells the user and removes nothing by hand
   `git -C x push origin status`.
 - The `.git` deny rules of `claude` mean
   that no core member can write the git config, a hook or the `.git` file of
-  a worktree with `Edit` or `Write`. Without these rules, `developer` could
+  a worktree with `Edit` or `Write`. The guard refuses `git config` with a
+  write, `git remote add` and the like, and a redirection into these files.
+  Without these rules, `developer` could
   set `core.fsmonitor` or `diff.external`, and the allowed `git status` or
   `git diff` would run that command with no question. The rules have no `/`
   at the start, so they match a `.git` path anywhere, also the main checkout
