@@ -64,7 +64,7 @@ func TestStartUsesLockedSession(t *testing.T) {
 	if len(got) != 2 || !strings.HasSuffix(got[1], " "+lead+" the task") {
 		t.Errorf("runs %q, want the new hub last, with the task", got)
 	}
-	hasParts(t, "stdout", tm.out.String(), "-- attach "+lead)
+	hasParts(t, "stdout", tm.out.String(), "-- attach t2\n")
 }
 
 // TestStartRefusesChangedSession checks a manifest that start must refuse after

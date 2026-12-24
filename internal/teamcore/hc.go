@@ -86,9 +86,9 @@ func started(dir string) (*session.Session, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	name, err := readRecord(s)
+	last, err := readRecord(s)
 	if err != nil {
 		return nil, "", err
 	}
-	return s, name, nil
+	return s, last.Core, nil
 }

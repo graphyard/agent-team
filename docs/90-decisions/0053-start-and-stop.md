@@ -28,7 +28,7 @@
   forms of a command and compares what they do with the decision of the guard: a form that leaks or writes is refused, or the docs list it as not covered.
   [The guard](../20-config-generator.md#the-guard-and-the-member-boundary) has the forms.
 - **The key `guard.status`** lets a member run `agent-team status`. It is no part of the git class, which says where a member uses git.
-- **The record.** `run.json` has the core name. The start time, the model and the effort of each member, which
+- **The record.** `run.json` has the core name and the address of each member that started. The start time, the model and the effort of each member, which
   the design asked for, are not in it: `manifest.json` has the model and the effort, and no command reads the
   three. A field can come with the command that reads it.
 - **A Claude config for each session**, in `.agent-team/state/<team>/claude/<session id>/`. It says that the

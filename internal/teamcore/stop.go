@@ -64,18 +64,18 @@ func (h *Host) stopTeam(ctx context.Context, dir string) error {
 		return err
 	}
 	defer unlock()
-	name, err := readRecord(s)
+	last, err := readRecord(s)
 	if err != nil && !errors.Is(err, errNotStarted) {
 		return err
 	}
-	state, c, err := findCore(h.Proc, name, s.ConfigHome)
+	state, c, err := findCore(h.Proc, last.Core, s.ConfigHome)
 	if errors.Is(err, errNoProc) {
-		return h.stopBlind(ctx, s, name)
+		return h.stopBlind(ctx, s, last.Core)
 	}
 	if err != nil {
 		return err
 	}
-	line, err := h.endTeam(ctx, s, name, state, c)
+	line, err := h.endTeam(ctx, s, last.Core, state, c)
 	if err != nil {
 		return err
 	}
