@@ -1341,8 +1341,8 @@ user says so.
   the complexity that the requirements need, aligned and cohesive docs, no
   orphans and no filler. It includes the fragment
   [`recorded-reasons.md`](../library/fragments/recorded-reasons.md): what a design
-  choice is, and where its reason stands. A persona that writes a report or a
-  review and does not include the standard includes that fragment.
+  choice is, and where its reason stands. The [README](../README.md#protocols) says
+  when a persona of a project includes that fragment itself.
 - `developer` removes `Agent` from the deny list of `claude`, adds
   `Skill(simplify)`, and adds three `Edit` rules:
   `Edit(/{{team.work_dir}}/*/outputs/data-{{persona.name}}/**/*)` for its data

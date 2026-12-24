@@ -54,13 +54,15 @@ func (f *folder) checkChoices(s *sink, values map[string]string) {
 	trees, skipped := f.worktrees(), false
 	for _, item := range textItems(value) {
 		c := readChoice(item, values[fieldVerdict])
-		if c.path != "" && len(trees) == 0 {
-			skipped = true
-		} else if c.path != "" && !f.inTree(trees, c.path) {
-			c.problem = c.place + " is no file in a worktree of the task" + placeForm
-		}
-		if c.problem != "" {
+		switch {
+		case c.problem != "":
 			s.add(BadValue, fieldChoices+": "+c.problem)
+		case c.path == "": // the place open, or an address
+		case len(trees) == 0:
+			skipped = true
+		case !f.inTree(trees, c.path):
+			s.add(BadValue, fieldChoices+": "+c.place+" is no file in a worktree of the task"+placeForm)
+		default:
 		}
 	}
 	if skipped {
@@ -112,18 +114,15 @@ func readChoice(item textItem, verdict string) choice {
 	place = strings.Trim(place, "` \t\n")
 	where += fmt.Sprintf(": the place %q", place)
 	path, heading, _ := strings.Cut(place, "#") // the heading is not looked up
+	isOpen := strings.EqualFold(place, openPlace)
 	switch {
-	case strings.EqualFold(place, openPlace):
-		if verdict == verdictDone {
-			return choice{problem: where + " does not go with VERDICT done: write the place of the reason, " +
-				"or report needs-decision and ask for it in OPEN"}
-		}
+	case isOpen && verdict == verdictDone:
+		return choice{problem: where + " does not go with VERDICT done: write the place of the reason, " +
+			"or report needs-decision and ask for it in OPEN"}
+	case isOpen, addressForm.MatchString(place):
 		return choice{}
 	case strings.HasPrefix(place, addressScheme):
-		if !addressForm.MatchString(place) {
-			return choice{problem: where + " is no address" + placeForm}
-		}
-		return choice{}
+		return choice{problem: where + " is no address" + placeForm}
 	case !fs.ValidPath(path):
 		return choice{problem: where + " is no path from the root of a repository" + placeForm}
 	case strings.ContainsAny(heading, " \t\n"):

@@ -374,7 +374,7 @@ Each test runs before its code and fails, except where the table says so.
 | C9 | T2 | A bad place in an older round passes, and one in the newest round is refused | new `TestDesignChoicesRounds` | the newest round passes | read the first round |
 | C11 | T2 | A project template with no such field gives `TaskTemplateFieldsMissing` with the field and the core file | a new case of `TestTaskTemplateFieldsError` | `dropLine` stops: the core template has no such line | remove the field line from the core template |
 | C12 | T1 | The texts hold in each project | `TestCoreLibraryIsGeneral` and `TestCorePromptsForbidOnly`, no new case | they pass before and after | none: no test changes |
-| C13 | T1 | The steward prompt has the rule once and the sentence of section 2.5 | new marks of `stewardMarks`, and new `TestStewardRecordedReasons` | the prompt lacks both | remove the sentence; remove the include |
+| C13 | T1 | The steward prompt has the rule once and the sentence of section 2.5 | new marks of the steward in `TestProjectPatchesBuild` | the prompt lacks both | remove the sentence; remove the include |
 | C14 | T4 | ADR 0051, its row in the index, and the notes in ADR 0018, 0037 and 0043 | docs only. The docs checks of `internal/tools` pass | docs only | none |
 
 The tests that exist and change with the template: `TestOutputTemplatesHeader`,
@@ -382,7 +382,7 @@ The tests that exist and change with the template: `TestOutputTemplatesHeader`,
 become 5). The helper `output` gives the field the value `none: a bug fix only`. The
 counts of `TestFragmentsAreIncluded`, `TestPromptTemplateNamesExist`, `TestSharedPhrases`
 and `TestCoreLibraryIsGeneral` go up for the new fragment, and the count of
-`TestProjectPatchesBuild` for the new mark of the steward. `TestPagesListTaskFiles` gets the new sentence of section 10.1.
+`TestProjectPatchesBuild` for the new marks of the steward. `TestPagesListTaskFiles` gets the new sentence of section 10.1.
 
 The move of the word for none into a function of its own is a refactoring.
 `TestCheckDependents` covers it, before and after.
@@ -434,7 +434,7 @@ ADR 0051 takes this table. The report names each choice, with the ADR as its pla
 | A field, and not a section of the report | `task check` finds a missing field, and reads its value | A section: the command does not check the body of a file |
 | A field in the core template, although it stops a project that replaces `report` | No report can leave the choices out. The build error names the field and the file, and the repair is one line. ADR 0050 rejected a field `RISKS` for this cost, because the brief had a field for risks already. No field of a report holds choices | A section that the template only suggests: a forgotten list looks like "no choice" |
 | Only a report has the field | Only its writer changes files. A reviewer writes its list in its own text | The field in all three: a copy of the field of the report would pass as the list of the reviewer |
-| `; reason: <place>` in each item | A choice can hold a colon, and an address has one. The form is like `; must find: <place>` of `DEPENDENTS` | `<choice>: <place>`: the command cannot tell where the place starts |
+| A label before the place in each item, `reason:` after a semicolon | A choice can hold a colon, and an address has one. The form is like `; must find: <place>` of `DEPENDENTS` | `<choice>: <place>`: the command cannot tell where the place starts |
 | One item can name more than one choice, and has one place | Choices with one reason are one line, so the lists stay short | One item for each choice: 40 lines that name one place. More than one place in an item: the command looks up the last one, and a missing file before it passes |
 | Each list mark starts an item | A nested list is a normal way to write, and each place in it is looked up | Only `-` in the first column: a missing file in a nested item passes |
 | The newest round has the choices of all rounds | `task check` reads only that round, so a file that moved is refused | Only the new choices: a reviewer has to read each round |

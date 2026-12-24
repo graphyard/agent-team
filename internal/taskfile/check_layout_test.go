@@ -61,7 +61,7 @@ func runLayoutCases(t *testing.T, cases []layoutCase, n int32) {
 }
 
 // TestCheckLayout checks the places of the task files: the check finds each
-// file from its bare name, and it reads no other folder.
+// file from its bare name, and it checks the files of no other folder.
 func TestCheckLayout(t *testing.T) {
 	t.Parallel()
 	runLayoutCases(t, append(layoutCases(t), buildsOnCases(t)...), 16)
