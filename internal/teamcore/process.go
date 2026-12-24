@@ -4,6 +4,7 @@
 package teamcore
 
 import (
+	"bytes"
 	"cmp"
 	"errors"
 	"fmt"
@@ -19,6 +20,9 @@ import (
 // errNoProc marks a system that has no folder with its processes, such as
 // macOS.
 var errNoProc = errors.New("no process folder")
+
+// errNoParent marks a process whose stat file has no parent.
+var errNoParent = errors.New("no parent of the process")
 
 // Process is a running process. The zero value is no process. A Process is safe
 // for concurrent reads.
@@ -95,6 +99,26 @@ func readList(file string) ([]string, error) {
 		return nil, nil
 	}
 	return strings.Split(text, "\x00"), nil
+}
+
+// parent returns the PID of the parent of the process pid. The name of the
+// program stands before it in parentheses, and can have blanks and parentheses
+// itself.
+func parent(proc string, pid int) (int, error) {
+	data, err := os.ReadFile(filepath.Join(proc, strconv.Itoa(pid), "stat")) //nolint:gosec // G304: a proc file.
+	if err != nil {
+		return 0, fmt.Errorf("read process: %w", err)
+	}
+	fields := strings.Fields(string(data[bytes.LastIndexByte(data, ')')+1:]))
+	const state = 1 // the state of the process stands before the parent
+	if len(fields) <= state {
+		return 0, fmt.Errorf("%w: %d", errNoParent, pid)
+	}
+	ppid, err := strconv.Atoi(fields[state])
+	if err != nil {
+		return 0, fmt.Errorf("%w: %d", errNoParent, pid)
+	}
+	return ppid, nil
 }
 
 // own reports whether the proc file status names this user as the one that runs

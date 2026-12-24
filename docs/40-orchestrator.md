@@ -312,7 +312,7 @@ R19 asks `agent-team smoke` for that, with one cheap turn.
 With a member, `agent-team stop <session> <member>` ends that member only (`hc kill`,
 `hc rm`).
 
-`agent-team stop [--keep] <session>`: refuse from a terminal of the core, and
+`agent-team stop [--keep] <session>`: refuse from a terminal of the core, which the chain of parents of the command shows, and
 while a window of the herdr app is open on it, because the window starts the core
 again (U3). Remove the link of the viewer (section 5.10). End the core of this session
 with `hc server stop`. Then confirm that its processes are gone, and remove the session
