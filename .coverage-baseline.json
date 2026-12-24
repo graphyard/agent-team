@@ -15,7 +15,7 @@
     "internal/schema": 85.4,
     "internal/session": 95.6,
     "internal/sources": 96.5,
-    "internal/taskclean": 98.2,
+    "internal/taskclean": 98.3,
     "internal/taskfile": 99.6
   }
 }
