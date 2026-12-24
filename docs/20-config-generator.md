@@ -414,7 +414,7 @@ prompt: |                       # one text; an include expands in place
 workdir: "{{repo.path}}"
 add_dirs: []
 budget_usd: 5                   # optional
-env: { }                        # extra variables for the agent process
+env: { }                        # extra variables for the agent process (names: section 7.6)
 guard: {git: worktree, status: false}  # what the guard lets the member do (section 9.1)
 herdr:                          # per-terminal settings only (section 9)
   ready: status
@@ -647,7 +647,11 @@ fixes (`DISABLE_AUTOUPDATER`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY`,
 `GIT_CONFIG_COUNT`,
 `GIT_CONFIG_KEY_0`, `GIT_CONFIG_VALUE_0`, `GIT_CONFIG_PARAMETERS`). A capability `env` that sets
 one of them fails the build. A persona `env` value for one of them is
-replaced by the fixed value.
+replaced by the fixed value. The build also refuses `HC_*`,
+`CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_OAUTH_TOKEN` in the `env` of a capability
+and of a persona: the launch or `agent-team start` sets them for the member, so
+a value there would do nothing, or take the config or the login of the member
+away ([ADR 0053](90-decisions/0053-start-and-stop.md)).
 
 A persona that names a capability with no mapping for its provider fails
 the build, unless the capability gives `mcp_servers`, `env` or `tools`.

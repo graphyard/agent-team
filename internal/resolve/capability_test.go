@@ -7,9 +7,11 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/resolve"
+	"github.com/graphyard/agent-team/internal/testutil"
 )
 
 // Names that the capability tests repeat.
@@ -202,6 +204,44 @@ func TestCapabilityReservedEnv(t *testing.T) {
 				t.Errorf("ReservedEnvError = %+v", re)
 			}
 		})
+	}
+}
+
+// TestReservedEnv checks that neither a persona nor a capability can set a
+// variable that the launch or agent-team start sets, and that a name that only
+// starts like one passes.
+func TestReservedEnv(t *testing.T) {
+	t.Parallel()
+	names := []string{"HC_X", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "HCX"}
+	capabilityOf := func(name string) string { return strings.ToLower(strings.ReplaceAll(name, "_", "-")) }
+	files := map[string]string{teamTFile: listTeamLead}
+	for _, name := range names {
+		files["capabilities/"+capabilityOf(name)+".yaml"] = "env: {" + name + ": x}\n"
+	}
+	f := newFixture(t, files)
+	compared := testutil.CountCases(t, 8)
+	for _, name := range names {
+		capability := capabilityOf(name)
+		for by, layer := range map[string]string{
+			"the persona":              "{env: {" + name + ": x}}",
+			"capability " + capability: "{capabilities: [" + capability + "]}",
+		} {
+			t.Run(by+" "+name, func(t *testing.T) {
+				t.Parallel()
+				defer compared()
+				_, err := f.env.Team(teamT, session(t, with(layer)), vars())
+				if name == "HCX" {
+					if err != nil {
+						t.Errorf("err = %v, want none", err)
+					}
+					return
+				}
+				want := "member lead: " + by + ": env " + name + " is reserved"
+				if err == nil || err.Error() != want || !errors.Is(err, resolve.ErrReservedEnv) {
+					t.Errorf("err = %v, want %q", err, want)
+				}
+			})
+		}
 	}
 }
 
