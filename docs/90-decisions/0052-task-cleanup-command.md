@@ -34,7 +34,7 @@ which follows from them:
   from the commit. `git status` calls a file clean when its filter drops a line of it.
 - **`rebuilt_files`.** The project names the ignored files that a rebuild makes again.
   The core knows only `.codegraph/`. The reason of the owner: a folder such as `bin/`
-  holds real scripts in many projects.
+  holds real scripts in many projects. A file goes only when git ignores it too.
 - **No way by hand.** When the command is missing or refuses, the lead tells the user.
 
 The [generator design](../20-config-generator.md#102-agent-team-task-cleanup) has the
@@ -68,7 +68,9 @@ form, for example with `go run`, does not match it.
 | `cleanup.part`, then a hard link to the real name | A stop leaves no half copy under a real name | A new file under the real name: the next run refuses. A rename: it writes over a file |
 | The bytes of each file, compared with the blob or with `git cat-file --filters` | It proves that git makes the file again, with no bit, time or filter in between | `git status`, also with a new index: it calls a file clean whose filter drops a line |
 | The attributes of the commit (`--attr-source=HEAD`) | They are there after a stop, too | Those of the folder: a second run refuses good files. An order in which `.gitattributes` goes last: one more rule for the walk |
-| The list `rebuilt_files` decides about each file that is not in the commit | It says the same after `.gitignore` went | `git status`: a second run is refused, and so is each repository that does not ignore `.codegraph/` |
+| A file that is not in the commit goes when the list `rebuilt_files` names it and git ignores it | A person wrote a pattern for the files that exist then. A new file that matches it later has no copy | The list alone: `coverage*` also takes the new file `internal/coverage_extra.go`. `.gitignore` alone: it also names settings and notes that nothing makes again |
+| `.gitignore` goes after each other file in and below its folder | git says the same about each file that is left after a stop, with one small rule for the walk | The alphabet: a second run refuses `bin/`. The word of a record: it names folders, so a new file in them is lost |
+| `.codegraph/` needs no line in `.gitignore` | agent-team makes this folder in each worktree | A refusal: a repository that does not ignore `.codegraph/` has no cleanup |
 | The work root with its links resolved | The system and git name real paths | The path as typed: a mount is missed, and a worktree of the task looks like a foreign one |
 | A made-up file name tests `rebuilt_files` | git says what a pattern means | A rule for the characters of a pattern: `[a-z]*` passes it |
 | git reads the patterns | Users know the syntax, and one program decides | A matcher of our own: it differs from `.gitignore` in some case |

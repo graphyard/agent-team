@@ -22,12 +22,18 @@ import (
 )
 
 // TestStopAndGoOnWithGit stops a run before each step from the record on, on a
-// worktree with a filter and behind a link. A stop before the record leaves
-// everything of git as it was, and TestStopAndGoOn has those stops.
+// worktree with a filter and behind a link. Its list names more than its
+// .gitignore, and cache/ is ignored only by a .gitignore of its own. A stop
+// before the record leaves everything of git as it was, and TestStopAndGoOn has
+// those stops.
 func TestStopAndGoOnWithGit(t *testing.T) {
 	t.Parallel()
 	build := func() *world {
-		w := newFilteredWorld(t, nil)
+		w := newFilteredWorld(t, widerList())
+		coverageOut(t, w)
+		put(t, w.tree("cache/"+gitIgnore), "*\n")
+		put(t, w.tree("cache/data/made"), "built\n")
+		put(t, w.tree("cache/made"), "built\n")
 		w.useLink(t)
 		return w
 	}
@@ -37,10 +43,10 @@ func TestStopAndGoOnWithGit(t *testing.T) {
 	first := slices.IndexFunc(list, isRecord)
 	// 24 steps come before the record. The task folder has 23 steps from the
 	// record on, and worktrees/ 3 more: two entries and its removal. The worktree
-	// has 12 files with .git, and 7 folders. For it, worktrees/ is entered one
-	// time, each folder two times, and its top once more for .git: 16. The
-	// removals: 19. The commit, the entry in the repository and the branch: 3.
-	const stops = 23 + 3 + 16 + 19 + 3
+	// has 16 files with .git, and 9 folders. For it, worktrees/ is entered one
+	// time, each folder two times, and its top once more for .git: 20. The
+	// removals: 25. The commit, the entry in the repository and the branch: 3.
+	const stops = 23 + 3 + 20 + 25 + 3
 	if first != 24 || len(list) != first+stops {
 		t.Fatalf("%d steps, the record is step %d; want %d and 24: %q", len(list), first, 24+stops, list)
 	}
@@ -58,9 +64,9 @@ func TestStopAndGoOnWithGit(t *testing.T) {
 }
 
 // gitCalls is the count of the git commands in the cleanup of a new git world:
-// 16 in each of the two checks, 1 for the list of the rebuilt files, and 5 in
+// 17 in each of the two checks, 1 for the list of the rebuilt files, and 5 in
 // the removal.
-const gitCalls = 38
+const gitCalls = 40
 
 // failGit returns a hook in which act decides about the n-th git command,
 // counted from 0. act returns other arguments for it.

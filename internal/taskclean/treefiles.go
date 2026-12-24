@@ -27,16 +27,19 @@ func (c *cleanup) checkFiles(p *plan, t *tree) error {
 		return err
 	}
 	t.takeLink()
+	t.putIgnoreLast()
 	rebuilt, err := c.listOthers(t, "--ignored", c.fromList())
 	if err != nil {
 		return err
 	}
-	tracked, others := c.sortFiles(p, t, rebuilt)
-	untracked, err := c.sortOthers(t, others, changed)
+	untracked, err := c.listOthers(t, "--exclude-standard")
 	if err != nil {
 		return err
 	}
-	changed = append(changed, untracked...)
+	tracked, others := c.sortFiles(p, t, func(rel string) bool {
+		return rebuilt.has(rel) && (inIndexFolder(rel) || !untracked.has(rel))
+	})
+	changed = append(changed, t.sortOthers(others, untracked, changed)...)
 	if len(changed) > 0 {
 		p.refusef(ruleChanged, "%s has changes: %v", t.path, some(changed))
 	}
@@ -49,12 +52,12 @@ func (c *cleanup) checkFiles(p *plan, t *tree) error {
 	return c.compareBytes(p, t, tracked)
 }
 
-// sortFiles marks each file of the worktree that a rebuild makes again, and
-// refuses what is no file and no link. It returns the files of the commit, and
-// the other files.
+// sortFiles marks each file of the worktree that a rebuild makes again, as
+// isRebuilt says for its path, and refuses what is no file and no link. It
+// returns the files of the commit, and the other files.
 //
 //nolint:nonamedreturns // the names tell the two lists apart
-func (c *cleanup) sortFiles(p *plan, t *tree, rebuilt names) (tracked, others []*entry) {
+func (c *cleanup) sortFiles(p *plan, t *tree, isRebuilt func(rel string) bool) (tracked, others []*entry) {
 	t.entry.walk(func(e *entry) {
 		rel := t.rel(e)
 		_, inCommit := t.blobs[rel]
@@ -65,7 +68,7 @@ func (c *cleanup) sortFiles(p *plan, t *tree, rebuilt names) (tracked, others []
 			tracked = append(tracked, e)
 		case !e.info.Mode().IsRegular() && !isLink(e):
 			refuseKind(p, c.task, e.path, e.info.Mode())
-		case rebuilt.has(rel):
+		case isRebuilt(rel):
 			e.rebuilt = true
 		default:
 			others = append(others, e)
@@ -74,26 +77,19 @@ func (c *cleanup) sortFiles(p *plan, t *tree, rebuilt names) (tracked, others []
 	return tracked, others
 }
 
-// sortOthers returns the paths of the untracked files of others, and marks each
-// one that git ignores. A new file that is staged is in changed.
-func (c *cleanup) sortOthers(t *tree, others []*entry, changed []string) ([]string, error) {
-	if len(others) == 0 {
-		return nil, nil
-	}
-	list, err := c.listOthers(t, "--exclude-standard")
-	if err != nil {
-		return nil, err
-	}
-	var untracked []string
+// sortOthers returns the paths of others that are in untracked, and marks each
+// other one that git ignores. A new file that is staged is in changed.
+func (t *tree) sortOthers(others []*entry, untracked names, changed []string) []string {
+	var found []string
 	for _, e := range others {
 		rel := t.rel(e)
-		isUntracked := list.has(rel)
+		isUntracked := untracked.has(rel)
 		e.unnamed = !isUntracked && !slices.Contains(changed, rel)
 		if isUntracked {
-			untracked = append(untracked, rel)
+			found = append(found, rel)
 		}
 	}
-	return untracked, nil
+	return found
 }
 
 func isLink(e *entry) bool { return e.info.Mode().Type() == os.ModeSymlink }
@@ -107,6 +103,19 @@ func (t *tree) takeLink() {
 		}
 		t.link = e
 		return true
+	})
+}
+
+// putIgnoreLast puts the file .gitignore at the end of each folder. So the walk
+// removes it after each file that it can ignore, and after a stop git still says
+// the same about the files that are left.
+func (t *tree) putIgnoreLast() {
+	t.entry.walk(func(e *entry) {
+		i := slices.IndexFunc(e.children, func(child *entry) bool { return child.name == ".gitignore" })
+		if i >= 0 {
+			last := e.children[i]
+			e.children = append(slices.Delete(e.children, i, i+1), last)
+		}
 	})
 }
 

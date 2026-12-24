@@ -4,9 +4,12 @@
 package taskclean_test
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -30,6 +33,21 @@ type treeCase struct {
 // attributes gives the text files of a repository an attribute.
 func attributes(line string) map[string]string {
 	return map[string]string{gitAttributes: "*.txt " + line + "\n"}
+}
+
+// widerList gives a repository a list that names more files than its
+// .gitignore.
+func widerList() map[string]string {
+	return map[string]string{
+		projectFile: "rebuilt_files: [\"bin/\", \"coverage*\", \"cache/\"]\n",
+		gitIgnore:   "bin/\n*.log\nlocal/\ncoverage.out\n",
+	}
+}
+
+// coverageOut is a file that .gitignore and the list of widerList name.
+func coverageOut(tb testing.TB, w *world) {
+	tb.Helper()
+	put(tb, w.tree("coverage.out"), "built\n")
 }
 
 // checkoutAgain writes each file of the worktree again, with the filters that
@@ -112,6 +130,11 @@ func goodFiles() []treeCase {
 		{name: "a link in bin/", make: func(tb testing.TB, w *world) {
 			tb.Helper()
 			check(tb, os.Symlink("/", w.tree("bin/root")))
+		}},
+		{name: "a list that names more than .gitignore", extra: widerList(), make: coverageOut},
+		{name: "an index of the code search in a folder", make: func(tb testing.TB, w *world) {
+			tb.Helper()
+			put(tb, w.tree("src/.codegraph/codegraph.db"), "index\n")
 		}},
 		{name: "an empty folder", make: func(tb testing.TB, w *world) {
 			tb.Helper()
@@ -202,6 +225,11 @@ func badFiles() []treeCase {
 // list.
 func unnamedFiles() []treeCase {
 	return []treeCase{
+		{name: "a new file that the list names", extra: widerList(), make: func(tb testing.TB, w *world) {
+			tb.Helper()
+			coverageOut(tb, w)
+			put(tb, w.tree("internal/coverage_extra.go"), "new\n")
+		}, rules: []int{20}, texts: "BASETREE has changes: internal/coverage_extra.go"},
 		{name: "an untracked file", make: func(tb testing.TB, w *world) {
 			tb.Helper()
 			put(tb, w.tree("src/new.txt"), "new\n")
@@ -298,7 +326,7 @@ func runTree(t *testing.T, tc *treeCase, opts func(*taskclean.Options), gone ...
 func TestWorktreeFiles(t *testing.T) {
 	t.Parallel()
 	good, bad := goodFiles(), slices.Concat(badFiles(), unnamedFiles())
-	compared := testutil.CountCases(t, 11+22)
+	compared := testutil.CountCases(t, 13+23)
 	for _, tc := range slices.Concat(good, bad) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -306,8 +334,61 @@ func TestWorktreeFiles(t *testing.T) {
 			runTree(t, &tc, nil, branchRef)
 		})
 	}
-	if len(good) != 11 || len(bad) != 22 {
-		t.Errorf("%d good and %d bad worktrees, want 11 and 22", len(good), len(bad))
+	if len(good) != 13 || len(bad) != 23 {
+		t.Errorf("%d good and %d bad worktrees, want 13 and 23", len(good), len(bad))
+	}
+}
+
+// listedPatterns returns the patterns of rebuilt_files in the text of a page or
+// of a project file.
+func listedPatterns(tb testing.TB, path string) []string {
+	tb.Helper()
+	match := regexp.MustCompile(`(?m)^rebuilt_files: (\[.*?\])`).FindStringSubmatch(text(tb, path))
+	if match == nil {
+		tb.Fatalf("%s has no rebuilt_files", path)
+	}
+	var patterns []string
+	check(tb, json.Unmarshal([]byte(match[1]), &patterns))
+	return patterns
+}
+
+// TestListedFileMustBeIgnored takes each pattern of this project and of the
+// docs, and some wide ones. A file that the pattern names goes when .gitignore
+// has the pattern too, and stops the cleanup when git calls it a new file.
+func TestListedFileMustBeIgnored(t *testing.T) {
+	t.Parallel()
+	patterns := slices.Concat(
+		listedPatterns(t, "../../.agent-team/project.yaml"), listedPatterns(t, "../../docs/20-config-generator.md"),
+		[]string{"coverage*", "*.md", "*.codegraph/"},
+	)
+	compared := testutil.CountCases(t, 2*9)
+	for n, pattern := range patterns {
+		// A file that the pattern names: "bin/" gives bin/made.
+		file := strings.ReplaceAll(strings.TrimPrefix(pattern, "/"), "*", "x")
+		if strings.HasSuffix(file, "/") {
+			file += "made"
+		}
+		for _, ignored := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%d %s, ignored %t", n, file, ignored), func(t *testing.T) {
+				t.Parallel()
+				defer compared()
+				list, err := json.Marshal([]string{"bin/sub/", pattern})
+				check(t, err)
+				tc := treeCase{extra: map[string]string{
+					projectFile: "rebuilt_files: " + string(list) + "\n",
+					gitIgnore:   "bin/sub/\n",
+				}, make: func(tb testing.TB, w *world) {
+					tb.Helper()
+					put(tb, w.tree(file), "made\n")
+				}}
+				if ignored {
+					tc.extra[gitIgnore] += pattern + "\n"
+				} else {
+					tc.rules, tc.texts = []int{20}, "BASETREE has changes: "+file
+				}
+				runTree(t, &tc, nil, branchRef)
+			})
+		}
 	}
 }
 
@@ -345,6 +426,14 @@ func TestWorktreeOfAStoppedRun(t *testing.T) {
 			tb.Helper()
 			put(tb, w.tree("src/new.txt"), "new\n")
 		}, rules: []int{20}, texts: "has changes: src/new.txt"},
+		{name: "a new file that the list names", after: gitAttributes, make: func(tb testing.TB, w *world) {
+			tb.Helper()
+			put(tb, w.tree("src/coverage_extra.go"), "new\n")
+		}, rules: []int{20}, texts: "has changes: src/coverage_extra.go"},
+		{name: "the same after .gitignore", after: gitIgnore, make: func(tb testing.TB, w *world) {
+			tb.Helper()
+			put(tb, w.tree("src/coverage_extra.go"), "new\n")
+		}, rules: []int{20}, texts: "has changes: src/coverage_extra.go"},
 		{name: "a new ignored file", after: gitAttributes, make: func(tb testing.TB, w *world) {
 			tb.Helper()
 			put(tb, w.tree("src/a.log"), "new\n")
@@ -354,12 +443,12 @@ func TestWorktreeOfAStoppedRun(t *testing.T) {
 			put(tb, w.tree(deepFile), otherText)
 		}, rules: []int{20, 32}, texts: "has changes: " + deepFile},
 	}
-	compared := testutil.CountCases(t, 5)
+	compared := testutil.CountCases(t, 7)
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			w := newFilteredWorld(t, nil)
+			w := newFilteredWorld(t, widerList())
 			before, refsBefore := w.outside(t), refs(t, w.project)
 			_, err := w.clean(t, taskclean.Hooks{Before: func(string, string) error {
 				if exists(w.tree(tc.after)) || exists(w.task) == exists(w.archived("x")) {

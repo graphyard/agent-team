@@ -28,6 +28,7 @@ const (
 	// The two files of git that a repository of a test has.
 	gitIgnore     = ".gitignore"
 	gitAttributes = ".gitattributes"
+	projectFile   = ".agent-team/project.yaml"
 )
 
 // gitCommand is the git command of the package, without the settings of the
@@ -47,10 +48,10 @@ func git(tb testing.TB, dir string, args ...string) string {
 // projectFiles returns the files of the first commit of a repository.
 func projectFiles() map[string]string {
 	return map[string]string{
-		".agent-team/project.yaml": "rebuilt_files: [\"bin/\"]\n",
-		gitIgnore:                  "bin/\n*.log\nlocal/\n",
-		"src/main.txt":             "main\n",
-		deepFile:                   "deep\n",
+		projectFile:    "rebuilt_files: [\"bin/\"]\n",
+		gitIgnore:      "bin/\n*.log\nlocal/\n",
+		"src/main.txt": "main\n",
+		deepFile:       "deep\n",
 	}
 }
 
