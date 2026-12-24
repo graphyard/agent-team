@@ -67,15 +67,17 @@ type finding struct {
 // register is the tables of findings.md. The zero value is a folder with no
 // register.
 type register struct {
-	columns  []string // of the first table; nil when the file has no table
+	tables   [][]string // the columns of each table with an ID and a state
 	findings []finding
 	loose    []int // the lines that name a finding and are no row
 	fenced   []int // the lines in a closed fenced block that name a finding
 }
 
-// hasKinds reports whether the register has the column Kind. A register from
-// before the template has none.
-func (r *register) hasKinds() bool { return slices.Contains(r.columns, columnKind) }
+// hasKinds reports whether the first table of the register has the column Kind. A
+// register from before the template has none.
+func (r *register) hasKinds() bool {
+	return len(r.tables) > 0 && slices.Contains(r.tables[0], columnKind)
+}
 
 // findingIDs returns the IDs of findings in text.
 func findingIDs(text string) []string { return findingID.FindAllString(text, -1) }
@@ -229,8 +231,8 @@ func parseRegister(data []byte) *register {
 		switch {
 		case !inTable && startsTable(text.lines[i:]):
 			inTable, separator, columns = true, i+1, registerColumns(line)
-			if r.columns == nil {
-				r.columns = columns
+			if columns != nil {
+				r.tables = append(r.tables, columns)
 			}
 			r.addLoose(line, i+1)
 		case columns != nil && (inTable || strings.HasPrefix(strings.TrimSpace(line), "|") || namesFinding(line)):
@@ -293,7 +295,7 @@ func checkRegister(s *sink, r *register) {
 		s.notef("line %d: has the ID and the state of a finding, and is in a fenced block, so it is not read: "+
 			"if the finding has no row, write it below the rows", line)
 	}
-	if r.columns == nil {
+	if len(r.tables) == 0 {
 		s.add(RegisterForm, "has no table with the columns of the template findings")
 		return
 	}
@@ -306,9 +308,11 @@ func checkRegister(s *sink, r *register) {
 		}
 		return
 	}
-	for _, c := range []string{columnID, columnRank, columnKind, "finding", columnState, columnEvidence} {
-		if !slices.Contains(r.columns, c) {
-			s.addf(RegisterForm, "lacks the column %s", c)
+	for _, columns := range r.tables {
+		for _, c := range []string{columnRank, columnKind, "finding", columnEvidence} {
+			if !slices.Contains(columns, c) {
+				s.addf(RegisterForm, "a table lacks the column %s", c)
+			}
 		}
 	}
 	var seen []string

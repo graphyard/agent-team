@@ -535,21 +535,20 @@ the text of a finding, so that a member that may not read the register learns
 nothing from it. The core protocols `review-round` and `merge-verdict` have the
 rules for the content.
 
-- **The form of `findings.md`** (`register-form`). The file has a table with the
-  columns of the template `findings`, in any order. Each row has as many cells as the
-  header, with `\|` for a `|` in a cell. The column ID has an ID (a word with a
-  digit), the column Kind is not empty, no ID is in two rows, the rank is `P0`, `P1`
-  or `P2`, and the state starts with `open`, `fix claimed`, `verified`, `deferred` or
+- **The form of `findings.md`** (`register-form`). The file has a table with an
+  ID and a state. Each such table has the columns of the template `findings`, in any
+  order. Each row has as many cells as the header, with `\|` for a `|` in a cell. The
+  column ID has an ID (a word with a digit), the column Kind is not empty, no ID is in
+  two rows, the rank is `P0`, `P1` or `P2`, and the state starts with `open`, `fix claimed`, `verified`, `deferred` or
   `waived`, with any text after it. A table with no row passes. A register with no
   column Kind is from before the template: it gets a note, and its form and its kinds
   are not checked.
 - **No finding is lost in `findings.md`** (`register-form`). A line names a finding when
   it has an ID in one cell and a state at the start of another cell. Outside a fenced
   block, the command reads such a line as a row, or it is a problem with its line number,
-  whatever table it is in. So `findings.md` has no second table with an ID and a state in
-  one row: such a table goes in another file. In a fenced block, such a line gets a note
-  and no problem, because a register can quote an old row. A fenced block that does not
-  end is a problem.
+  whatever table it is in. So a table of another kind with an ID and a state in one row
+  goes in another file. In a fenced block, such a line gets a note and no problem,
+  because a register can quote an old row. A fenced block that does not end is a problem.
 - **The rows of `findings.md`.** A line with a pipe above a separator (dashes with a pipe)
   is the header of a table, and each further line with a pipe is a row of it, also a row
   of dashes, and with or without a pipe at its start. A line with no pipe, a heading or a
@@ -568,14 +567,16 @@ rules for the content.
   of a row is its first ID without the member name and without the part after the last
   `-`: `reviewer:R1-1` and `reviewer-2:R1-2` are both in the round `R1`. An ID `N<n>`
   names no round, so all rows with such a first ID are one round.
-- **`status.md`** (`stale-status`, `missing-field`). When `OPEN FINDINGS` starts with
-  `none`, it names each finding of `findings.md` that is `open` or `fix claimed` by its
-  ID, for example `none of rank P0 or P1. P2: R1-2`. One ID of a row with two IDs is
-  enough. The mistake that it finds: a register or a status that was not updated. This
-  check and the one for a repeated kind read `findings.md`. When it has a problem,
+- **`status.md`** (`stale-status`, `missing-field`). Each field `OPEN FINDINGS` that
+  starts with `none` names each finding of `findings.md` that is `open` or `fix claimed`
+  by its ID, for example `none of rank P0 or P1. P2: R1-2`. One ID of a
+  row with two IDs is enough. The mistake that it finds: a register or a status that was
+  not updated. This check and the one for a repeated kind read `findings.md`. When it has a problem,
   they give a note, because they can miss a finding.
 - **`log.md`** (`log-order`). The dates of the level-2 headings that start with a date
-  do not go back. The mistake that it finds: an entry that is not at the end.
+  do not go back. An entry with no time is compared only by its day, and a time below it
+  is compared with the time above it. The mistake that it finds: an entry that is not at
+  the end.
 - **The landing** (`not-verified`). `agent-team task check --landing <task folder>`
   checks only `findings.md` and `status.md`. In the middle of a task, `open` and
   `fix claimed` are right states, so only this form refuses them. It also refuses a
