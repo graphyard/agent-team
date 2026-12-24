@@ -54,8 +54,8 @@ func checkLog(s *sink, data []byte) {
 	before, line := "", 0
 	for _, h := range Headings(data) {
 		date := entryDate.FindString(h.Text)
-		if h.Level != roundLevel || date == "" || strings.HasPrefix(before, date) {
-			continue
+		if h.Level != roundLevel || strings.HasPrefix(before, date) {
+			continue // also a heading with no date: each text starts with ""
 		}
 		if n := min(len(date), len(before)); date[:n] < before[:n] {
 			s.addf(LogOrder,
