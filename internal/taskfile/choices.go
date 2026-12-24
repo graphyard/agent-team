@@ -21,7 +21,8 @@ const (
 )
 
 const (
-	worktreesDir = "worktrees"
+	// WorktreesDir is the folder of the worktrees of a task folder.
+	WorktreesDir = "worktrees"
 	// openPlace is the place of a reason that nobody knows yet.
 	openPlace     = "open"
 	addressScheme = "https://"
@@ -66,7 +67,7 @@ func (f *folder) checkChoices(s *sink, values map[string]string) {
 		}
 	}
 	if skipped {
-		s.notef("%s/ has no worktree that can be read, so no path in %s was looked up", worktreesDir, fieldChoices)
+		s.notef("%s/ has no worktree that can be read, so no path in %s was looked up", WorktreesDir, fieldChoices)
 	}
 }
 
@@ -135,7 +136,7 @@ func readChoice(item textItem, verdict string) choice {
 // worktrees returns the folders in worktrees/ of the task folder: nil when it has
 // none, or cannot be listed.
 func (f *folder) worktrees() []string {
-	dir := filepath.Join(f.path, worktreesDir)
+	dir := filepath.Join(f.path, WorktreesDir)
 	entries, err := f.names.ReadDir(f.path, dir)
 	if err != nil {
 		return nil

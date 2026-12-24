@@ -21,7 +21,8 @@
 > ([ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md),
 > [ADR 0049](90-decisions/0049-merge-gate-in-core.md),
 > [ADR 0050](90-decisions/0050-lead-files-and-task-design.md)).
-> Not yet: the time measurements of section 11. The test times the session
+> Not yet: the command `agent-team task cleanup` (section 10.2), and the time
+> measurements of section 11. The test times the session
 > writing with the libraries already open. No test times a cold fetch of a
 > library or a source.
 
@@ -2455,6 +2456,14 @@ built.
 One run of the command takes the templates of one project. A project that
 replaces a template changes what `task check` accepts, and only on the fields
 that it adds.
+
+### 10.2 `agent-team task cleanup`
+
+The command is not built yet. The package `internal/taskclean` has its part
+with no git: it checks a task folder, copies each file to `archive/<task id>/`
+of the work root, writes a record of the run there, and removes the folder. It
+refuses a task folder with a worktree. The design is in the
+[plan](80-development/plans/2026-12-24-task-cleanup-plan.md).
 
 ## 11. Performance
 

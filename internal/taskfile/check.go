@@ -31,8 +31,9 @@ const (
 // The folders of a task folder that hold task files. The task brief stays at the
 // top. A probe or data folder of a member is in outputsDir.
 const (
-	topDir       = ""
-	briefsDir    = "briefs"
+	topDir = ""
+	// BriefsDir is the folder of the briefs.
+	BriefsDir    = "briefs"
 	outputsDir   = "outputs"
 	probesPrefix = "probes-"
 	dataPrefix   = "data-"
@@ -43,7 +44,7 @@ const (
 func dirOf(name string) string {
 	tf, _ := parseFileName(name)
 	if tf.kind == kindBrief {
-		return briefsDir
+		return BriefsDir
 	}
 	if tf.kind == kindReport || tf.kind == kindReview || tf.kind == kindVerdict {
 		return outputsDir
@@ -65,7 +66,7 @@ func IsBriefTemplate(name string) bool {
 	return strings.HasSuffix(name, briefSuffix) && name != templateTaskBrief
 }
 
-// entryKey names an entry of the top of a task folder, of briefsDir or of
+// entryKey names an entry of the top of a task folder, of BriefsDir or of
 // outputsDir.
 type entryKey struct{ dir, name string }
 
@@ -130,7 +131,7 @@ func checkListed(
 		f.checkFile(&sink{file: name, res: res})
 	}
 	if f.templated {
-		f.checkTaskBriefOfBriefs(res, slices.Contains(selected, taskBriefName))
+		f.checkTaskBriefOfBriefs(res, slices.Contains(selected, TaskBriefName))
 	}
 	// The problems of a stray folder and of the task brief are out of order.
 	slices.SortStableFunc(res.Problems, func(a, b Problem) int { return cmp.Compare(a.File, b.File) })
@@ -141,11 +142,11 @@ func checkListed(
 // folder has task-brief.md, and the file is checked and counted. checked
 // reports that it is one of the files that are checked already.
 func (f *folder) checkTaskBriefOfBriefs(res *Result, checked bool) {
-	s := &sink{file: taskBriefName, res: res}
+	s := &sink{file: TaskBriefName, res: res}
 	switch {
-	case len(f.places(taskBriefName)) == 0:
+	case len(f.places(TaskBriefName)) == 0:
 		s.addf(NoTaskBrief, "the folder has a brief from the templates and no %s: write it from the template %s",
-			taskBriefName, templateTaskBrief)
+			TaskBriefName, templateTaskBrief)
 	case !checked:
 		res.Checked++
 		f.checkFile(s)
@@ -197,7 +198,7 @@ func (f *folder) scan(readDir func(dir string) ([]fs.DirEntry, error)) error {
 	for _, e := range top {
 		name := e.Name()
 		switch {
-		case name == briefsDir || name == outputsDir:
+		case name == BriefsDir || name == outputsDir:
 			if !e.IsDir() {
 				f.addStray(name, FileName, "is not a folder")
 				continue
@@ -209,7 +210,7 @@ func (f *folder) scan(readDir func(dir string) ([]fs.DirEntry, error)) error {
 			for _, entry := range sub {
 				f.add(name, entry)
 			}
-		case e.IsDir() && (strings.EqualFold(name, briefsDir) || strings.EqualFold(name, outputsDir)):
+		case e.IsDir() && (strings.EqualFold(name, BriefsDir) || strings.EqualFold(name, outputsDir)):
 			f.addStray(name, FileName, "is not the folder "+strings.ToLower(name)+"/: rename it")
 		case e.IsDir() && (strings.HasPrefix(name, probesPrefix) || strings.HasPrefix(name, dataPrefix)):
 			f.addStray(name, Misplaced, "is a folder at "+placeText(topDir)+": move it to "+placeText(outputsDir))
@@ -236,7 +237,7 @@ func (f *folder) add(dir string, e fs.DirEntry) {
 	f.listing = append(f.listing, name)
 	if tf, ok := parseFileName(name); ok {
 		f.parsed[name] = tf
-		if tf.kind == kindBrief && dir == briefsDir {
+		if tf.kind == kindBrief && dir == BriefsDir {
 			f.briefs[tf.member] = append(f.briefs[tf.member], name)
 		}
 	}
@@ -247,7 +248,7 @@ func (f *folder) has(name string) bool { return f.entries[entryKey{dirOf(name), 
 
 // places returns each folder of the task folder that holds a regular file name.
 func (f *folder) places(name string) []string {
-	return slices.DeleteFunc([]string{topDir, briefsDir, outputsDir}, func(dir string) bool {
+	return slices.DeleteFunc([]string{topDir, BriefsDir, outputsDir}, func(dir string) bool {
 		return !f.entries[entryKey{dir, name}]
 	})
 }
@@ -361,10 +362,10 @@ func (f *folder) checkTaskID(s *sink, values map[string]string) {
 // which is empty when the file has no such item. It returns nil when the file
 // is missing or cannot be read: then no ID is known to be wrong.
 func (f *folder) taskItemIDs() map[string]bool {
-	if f.taskIDs != nil || !f.has(taskBriefName) {
+	if f.taskIDs != nil || !f.has(TaskBriefName) {
 		return f.taskIDs
 	}
-	data, err := f.read(taskBriefName) // the check of task-brief.md reports err
+	data, err := f.read(TaskBriefName) // the check of task-brief.md reports err
 	if err != nil {
 		return nil
 	}
