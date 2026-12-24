@@ -128,12 +128,9 @@ func (r *run) wait(ctx context.Context) {
 	defer tick.Stop()
 	for {
 		for _, m := range r.pending() {
-			if !r.look(limited, m) {
-				// Each other call of hc would start an empty core.
-				r.ended = true
-				for _, all := range r.members {
-					all.address, all.ready, all.reason = "", false, "the core ended during the start"
-				}
+			r.look(limited, m)
+			if m.reason != "" && r.coreEnded() {
+				r.end()
 				return
 			}
 		}
@@ -155,41 +152,45 @@ func (r *run) wait(ctx context.Context) {
 	}
 }
 
+// end marks each member of a core that ended. Without an address, no later call
+// of hc starts an empty core.
+func (r *run) end() {
+	r.ended = true
+	for _, m := range r.members {
+		m.address, m.ready, m.reason = "", false, "the core ended during the start"
+	}
+}
+
 // pending returns the members that are not ready and have no reason why not.
 func (r *run) pending() []*member {
 	return slices.DeleteFunc(slices.Clone(r.members), func(m *member) bool { return m.ready || m.reason != "" })
 }
 
-// look reads the state of m once, and sets ready or reason when it decides. It
-// returns false when the core ended.
-func (r *run) look(ctx context.Context, m *member) bool {
+// look reads the state of m once, and sets ready or reason when it decides.
+func (r *run) look(ctx context.Context, m *member) {
 	a := r.ask(ctx, r.hc, r.env, "get", "--json", m.address)
 	if a.code == exitNotFound {
 		m.address, m.reason = "", "its terminal is gone"
-		return !r.coreEnded()
+		return
 	}
 	var t terminal
 	err := json.Unmarshal([]byte(a.stdout), &t)
 	if ctx.Err() != nil {
-		return true
+		return
 	}
 	if a.code != 0 || err != nil {
 		m.status = a.text() // The next look can work.
-		return true
+		return
 	}
 	m.status = string(t.Status)
 	if t.State != "live" {
-		if r.coreEnded() {
-			return false
-		}
 		m.reason = "its program ended by a signal"
 		if t.ExitCode != nil {
 			m.reason = fmt.Sprintf("its program ended with exit code %d", *t.ExitCode)
 		}
-		return true
+		return
 	}
 	r.judge(ctx, m, t.Status)
-	return true
 }
 
 // coreEnded reports whether the core that serve started is gone. Each call of hc

@@ -6,7 +6,9 @@ package teamcore
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 
@@ -22,7 +24,7 @@ func TestLockReadsAgain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tm.manifest("hub", lead)
+	tm.manifest(keyHub, lead)
 	s, unlock, err := lock(old)
 	if err != nil {
 		t.Fatal(err)
@@ -30,6 +32,60 @@ func TestLockReadsAgain(t *testing.T) {
 	defer unlock()
 	if old.Hub != dev || s.Hub != lead {
 		t.Errorf("hub %q before the lock and %q after it, want %q and %q", old.Hub, s.Hub, dev, lead)
+	}
+}
+
+// startChanged starts tm with a task and changes the manifest after start opened
+// the session and before it has the lock: the task file is a pipe, which holds
+// start there.
+func (tm *team) startChanged(key string, v any) error {
+	tm.t.Helper()
+	pipe := filepath.Join(tm.t.TempDir(), "task")
+	tm.check(syscall.Mkfifo(pipe, filePerm))
+	done := make(chan error)
+	go func() { done <- tm.start(StartOptions{TaskFile: pipe}) }()
+	// The open waits until start opens the pipe.
+	f, err := os.OpenFile(pipe, os.O_WRONLY, 0) //nolint:gosec // G304: a file of the test.
+	tm.check(err)
+	tm.manifest(key, v)
+	_, err = f.WriteString("the task")
+	tm.check(err)
+	tm.check(f.Close())
+	return <-done
+}
+
+// TestStartUsesLockedSession checks that start uses the manifest that it reads
+// after the lock.
+func TestStartUsesLockedSession(t *testing.T) {
+	t.Parallel()
+	tm := twoMembers(t)
+	tm.check(tm.startChanged(keyHub, lead))
+	got := slices.DeleteFunc(tm.fake.lines(), func(l string) bool { return !strings.HasPrefix(l, "hc run") })
+	if len(got) != 2 || !strings.HasSuffix(got[1], " "+lead+" the task") {
+		t.Errorf("runs %q, want the new hub last, with the task", got)
+	}
+	hasParts(t, "stdout", tm.out.String(), "-- attach "+lead)
+}
+
+// TestStartRefusesChangedSession checks a manifest that start must refuse after
+// the lock. A second start gets the lock, so the first one freed it.
+func TestStartRefusesChangedSession(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		key  string
+		v    any
+		want string
+	}{{keyHub, "", "--task needs a hub"}, {keySchema, 2, "schema 2"}} {
+		t.Run(c.key, func(t *testing.T) {
+			t.Parallel()
+			tm := twoMembers(t)
+			tm.failed(tm.startChanged(c.key, c.v), c.want)
+			if tm.left() != hasLock || len(tm.fake.lines()) > 0 {
+				t.Errorf("left %q after the calls %q, want only the lock", tm.left(), tm.fake.lines())
+			}
+			tm.manifest(c.key, map[string]any{keyHub: dev, keySchema: 1}[c.key])
+			tm.check(tm.start(StartOptions{}))
+		})
 	}
 }
 

@@ -114,8 +114,13 @@ func (h *Host) startTeam(ctx context.Context, dir string, o StartOptions) error 
 	if err != nil {
 		return err
 	}
-	r := &run{Host: h, s: s}
-	p, err := r.check(o)
+	task, err := readTask(o.TaskFile)
+	if err != nil {
+		return err
+	}
+	// The first check refuses before the lock writes a file. The second one uses
+	// the session as it is after the lock.
+	_, err = (&run{Host: h, s: s}).check(o.Prefix, task)
 	if err != nil {
 		return err
 	}
@@ -124,7 +129,11 @@ func (h *Host) startTeam(ctx context.Context, dir string, o StartOptions) error 
 		return err
 	}
 	defer unlock()
-	r.s = s
+	r := &run{Host: h, s: s}
+	p, err := r.check(o.Prefix, task)
+	if err != nil {
+		return err
+	}
 	state, c, err := findCore(h.Proc, r.core, s.ConfigHome)
 	if err == nil {
 		err = c.refusal(state)
@@ -161,8 +170,7 @@ func (h *Host) startTeam(ctx context.Context, dir string, o StartOptions) error 
 
 // check does each check that needs no lock, and fills r. It writes nothing and
 // runs nothing.
-func (r *run) check(o StartOptions) (*plan, error) {
-	prefix := o.Prefix
+func (r *run) check(prefix, task string) (*plan, error) {
 	if prefix == "" {
 		prefix = defaultPrefix
 	}
@@ -180,10 +188,6 @@ func (r *run) check(o StartOptions) (*plan, error) {
 	}
 	p := &plan{}
 	p.trust, err = realPaths(r.s.TrustPaths)
-	if err != nil {
-		return nil, err
-	}
-	task, err := readTask(o.TaskFile)
 	if err != nil {
 		return nil, err
 	}
@@ -253,11 +257,12 @@ func (r *run) order(task string) error {
 	return nil
 }
 
-// lock takes the lock of the session s, and returns the session as it is then and
-// the function that frees the lock. It does not wait. It reads the folder again,
-// because the command that had the lock can have changed it. The function frees the lock itself and does
-// not only close the file: a program that starts at the same time has a copy of
-// the open file until its exec, and the copy would keep the lock.
+// lock takes the lock of the session s, and returns the session as it is then
+// and the function that frees the lock. It does not wait. It reads the folder
+// again, because the command that had the lock can have changed it. The function
+// frees the lock itself and does not only close the file: a program that starts
+// at the same time has a copy of the open file until its exec, and the copy
+// would keep the lock.
 func lock(s *session.Session) (*session.Session, func(), error) {
 	f, err := os.OpenFile(filepath.Join(s.Dir, lockFile), os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, filePerm)
 	if err != nil {
