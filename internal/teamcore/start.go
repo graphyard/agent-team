@@ -67,20 +67,26 @@ type record struct {
 	Members map[string]string `json:"members"`
 }
 
-// run is one start of a session.
-type run struct {
+// connection is the way to the core of a session with hc.
+type connection struct {
 	*Host
 
-	s       *session.Session
-	core    string   // core is the name of the core.
-	hc      string   // hc is the path of the program.
-	env     []string // env is the environment for hc, without the token.
-	version string   // version is the version of hc.
+	s    *session.Session
+	core string   // core is the name of the core.
+	hc   string   // hc is the path of the program.
+	env  []string // env is the environment for hc, without the token.
+	pid  int      // pid is the PID of the core.
+}
+
+// run is one start of a session.
+type run struct {
+	connection
+
+	version string // version is the version of hc.
 	// claudeVersion is the version of claude.
 	claudeVersion string
 	members       []*member
 	attach        *member // attach is the member to attach to: the hub, or the first one.
-	pid           int     // pid is the PID of the core.
 	ended         bool    // ended tells that the core with this PID ended during the start.
 }
 
@@ -332,26 +338,21 @@ func (r *run) serve(ctx context.Context) error {
 // Members that stopped at the same screen for the same reason share one text.
 func (r *run) report(ctx context.Context) error {
 	ready, failed := "", 0
-	var texts []string
-	names := map[string][]string{}
+	var reasons sharedTexts
 	for _, m := range r.members {
 		if m.ready {
 			ready += "ready " + m.Name + "\n"
 			continue
 		}
 		failed++
-		text := m.reason + "\n" + r.screen(ctx, m)
-		if names[text] == nil {
-			texts = append(texts, text)
-		}
-		names[text] = append(names[text], m.Name)
+		reasons.add(m.reason+"\n"+r.screen(ctx, m), m.Name)
 	}
-	for _, text := range texts {
-		verb := "is"
-		if len(names[text]) > 1 {
+	for _, text := range reasons.texts {
+		names, verb := reasons.names[text], "is"
+		if len(names) > 1 {
 			verb = "are"
 		}
-		sayf(r.Stderr, "%s %s not ready: %s", strings.Join(names[text], ", "), verb, text)
+		sayf(r.Stderr, "%s %s not ready: %s", strings.Join(names, ", "), verb, text)
 	}
 	if failed == 0 {
 		_, err := fmt.Fprint(r.Stdout, ready+

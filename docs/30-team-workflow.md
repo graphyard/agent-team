@@ -1132,12 +1132,13 @@ is missing, the lead tells the user and removes nothing by hand
   The checks of these rules are in
   [ADR 0010](90-decisions/0010-team-workflow.md): both skills also run
   without an allow rule, so no question goes away or comes back.
-- `lead` adds to the lists of `claude` five allow rules,
+- `lead` adds to the lists of `claude` six allow rules,
   `Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
   each task folder, `Edit(/{{team.work_dir}}/*/briefs/*.md)`, for its
   briefs, `Edit(/{{team.work_dir}}/*/outputs/data-{{persona.name}}/**/*)`,
-  for its data folder, `Bash(agent-team task check:*)` (section 5.1) and
-  `Bash(agent-team task cleanup:*)` (section 6.2), and
+  for its data folder, `Bash(agent-team task check:*)` (section 5.1),
+  `Bash(agent-team task cleanup:*)` (section 6.2) and
+  `Bash(agent-team status:*)` ([ADR 0053](90-decisions/0053-start-and-stop.md)), and
   fifteen deny rules. They keep it from writing a `CLAUDE.md`,
   `CLAUDE.local.md` or `AGENTS.md` in the folders above a worktree (the work
   folder, each task folder and each `worktrees/` folder), in `briefs/` and

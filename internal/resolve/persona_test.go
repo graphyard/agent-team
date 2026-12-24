@@ -103,7 +103,7 @@ func workRules(team *resolve.Team) []string {
 
 // commandRules returns the rules of the core lead for the commands of
 // agent-team.
-func commandRules() []string { return []string{allowTaskCheck, allowCleanup} }
+func commandRules() []string { return []string{allowTaskCheck, allowCleanup, allowStatus} }
 
 // rulesBut returns the rules other than rule.
 func rulesBut(rules []string, rule string) []string {
@@ -1529,7 +1529,7 @@ func TestDesignNamesPersonaRules(t *testing.T) {
 	}
 	// The rules that claude, developer, lead, reviewer and adversarial-reviewer
 	// write: the deny rules with an argument, and the others.
-	const wantADR, wantSection = 98, 25
+	const wantADR, wantSection = 98, 26
 	if inADR != wantADR || inSection != wantSection {
 		t.Errorf("compared %d rules in the ADRs and %d in section 7, want %d and %d",
 			inADR, inSection, wantADR, wantSection)

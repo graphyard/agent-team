@@ -266,7 +266,7 @@ var (
 	errOtherName  = errors.New("a core with another name runs on this session")
 	errHolder     = errors.New("a holder of terminals of this session runs with no core")
 	errUnreadable = errors.New("cannot read the environment of herdr-core")
-	errNoCore     = errors.New("the core does not run")
+	errNoCore     = errors.New("the team does not run")
 )
 
 // refusal returns the error of a command that c in the state s stops. It is nil

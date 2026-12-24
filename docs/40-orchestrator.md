@@ -3,7 +3,7 @@
 > **Status:** Partly implemented (S2g).
 > Built: the [guard and the member boundary](20-config-generator.md#the-guard-and-the-member-boundary)
 > of section 7.11, and the commands `agent-team task cleanup`, and `agent-team
-> start`, `stop` and `hc` of section 5.2
+> start`, `stop`, `hc` and `status` of section 5.2
 > ([ADR 0053](90-decisions/0053-start-and-stop.md)).
 > Not yet: of section 5.2, the removal of the session folder with `stop --keep`,
 > `start --app`, `start --check`, step 2 of `start`, `stop` of one member and the
@@ -337,9 +337,13 @@ would start an empty one. The `--` is required: without it, `agent-team hc ls` w
 the variables, so that a shell function or the start of the herdr app can
 use them.
 
-`agent-team status <session>` prints each member and its status.
-`agent-team read <session> <member>` prints the visible screen of a member.
-With them, a member that must not run `hc` can still see the team (section
+`agent-team status [<session>]`: print one line for each member with a fixed word, the time since when, and a detail, and the
+screen of each member that waits, failed or ended. The words are `idle`, `working`, `done`, `blocked`, `error`, `no status`, `ended`, `gone`,
+`not started` and `unknown`. A time on another day has its date. The detail `no turn yet` shows a new process: a member that somebody started again
+has no brief. `status` sends nothing. The user and the lead run it.
+
+`agent-team read <session> <member>` prints the visible screen of one member (S2b).
+With both, a member that must not run `hc` can still see the team (section
 5.5).
 
 `agent-team watch <session> [--timeout <seconds>]`: one call waits until
@@ -509,10 +513,10 @@ tasks.
 - The orchestrator asks for decisions, not for permission to follow the
   rules (R24). It writes each answer in the owner decisions of `status.md`
   before it acts on it.
-- The orchestrator does not run `hc`. It uses `agent-team status`, `read`,
-  `watch`, `restart` and `stop`. Deny rules for `hc` and `agent-team hc`
-  see a path form and `command`, but a script, a shell that reads a heredoc
-  and `sh -c` pass them (K3, K11), so the prompt rule "never type into a
+- The orchestrator does not run `hc`. It uses `agent-team status` (built in S2a1), `read`,
+  `watch`, `restart` and `stop`. A rule of the
+  [guard](20-config-generator.md#the-guard-and-the-member-boundary) refuses `hc` and `agent-team hc`,
+  but a script passes it, so the prompt rule "never type into a
   member" (R21) stays next to them.
 
 ### 5.6 Task files

@@ -55,6 +55,7 @@
       "$WORK"
     ],
     "allow": [
+      "Bash(agent-team status:*)",
       "Bash(agent-team task check:*)",
       "Bash(agent-team task cleanup:*)",
       "Bash(git diff:*)",

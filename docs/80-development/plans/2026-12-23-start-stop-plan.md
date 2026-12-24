@@ -640,7 +640,7 @@ It prints one line for each member, in the order of `members.json`: the name, on
 | `not started` | It has no live terminal, and the record has no address for it | 2.5 | | No |
 | `unknown` | Each other answer of `hc get` | | The answer | Yes |
 
-- **Since when** is the local time of `status_ms` in the output of `hc get`, and of `finished_ms` for `ended`. With `null` it is left out. That `status_ms` is the time of the last change is *inference* from its name and the record of N5: the contract test looks at it.
+- **Since when** (with the date when it is not today: a team can run for days) is the local time of `status_ms` in the output of `hc get`, and of `finished_ms` for `ended`. With `null` it is left out. That `status_ms` is the time of the last change is *inference* from its name and the record of N5: the contract test looks at it.
 - **Which terminal** (L93). `hc ls --json` lists the terminals. A member is the live one with its name: after a restart it has a new address, and the recorded one names the ended terminal. A live name is there one time (N7). With no live one, the recorded address gives `ended` or `gone`. A terminal of a plain shell has no `name`, and is skipped.
 - **No turn yet** (L90). `hc get` has `turn`, the count of the turns. 0 in a live member means that its process is new: after a restart, the lead sees that it has no brief yet. A detail that is there already comes first, with a comma.
 - **The steps.** Find the session (2.4), and look for the core (3.1). Only for "ours" go on: each other state is exit 1 with its text of 3.1, and "down" is `the team does not run: agent-team start <session>`. Then one `hc ls --json`, and `hc get` and `hc read` by address. If the core has another

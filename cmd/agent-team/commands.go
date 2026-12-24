@@ -40,6 +40,7 @@ const (
 	nameStart    = "start"
 	nameStop     = "stop"
 	nameHC       = "hc"
+	nameStatus   = "status"
 	// nameTask is the first word of the commands of two words.
 	nameTask        = "task"
 	nameTaskCheck   = nameTask + " check"
@@ -123,7 +124,8 @@ func specs() map[string]spec {
 			synopsis: "start [--task F] [--hc-prefix P] <session>",
 			flags:    []string{flagTask, flagHCPrefix}, positional: true, run: cmdStart,
 		},
-		nameStop: {synopsis: "stop [<session>]", positional: true, run: cmdStop},
+		nameStop:   {synopsis: "stop [<session>]", positional: true, run: cmdStop},
+		nameStatus: {synopsis: "status [<session>]", positional: true, run: cmdStatus},
 		nameHC: {
 			synopsis: "hc [--print-env] [<session>] [-- <args>]",
 			flags:    []string{flagPrintEnv}, positional: true, passes: true, run: cmdHC,
@@ -532,6 +534,14 @@ func cmdStop(c *call) error {
 		return err
 	}
 	return c.host().Stop(c.ctx, dir)
+}
+
+func cmdStatus(c *call) error {
+	dir, err := c.sessionOrRunning(c.stdout)
+	if err != nil {
+		return err
+	}
+	return c.host().Status(c.ctx, dir)
 }
 
 // cmdHC runs hc on the core of a session and ends with its exit code, or prints

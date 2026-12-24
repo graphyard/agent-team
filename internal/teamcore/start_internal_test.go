@@ -56,6 +56,9 @@ const (
 	sshSocket   = "SSH_AUTH_SOCK"
 	proxy       = "HTTPS_PROXY"
 	notSet      = "not set"
+	outName     = "stdout"
+	errName     = "stderr"
+	noProc      = "no process folder"
 )
 
 // memberSpec is one member of a test team. An empty mode is auto, and an empty
@@ -300,7 +303,7 @@ func TestStartStartsEachMember(t *testing.T) {
 		}
 	}
 	tm.hasRecord(map[string]string{lead: "t1", dev: "t2"})
-	hasParts(t, "stdout", tm.out.String(), coreName, "0.1.23", tm.configDir(), "ready "+lead+"\n", "ready "+dev+"\n",
+	hasParts(t, outName, tm.out.String(), coreName, "0.1.23", tm.configDir(), "ready "+lead+"\n", "ready "+dev+"\n",
 		"agent-team hc '"+tm.dir+"' -- attach t2\n", "agent-team stop '"+tm.dir+"'\n")
 	if tm.err.Len() > 0 {
 		t.Errorf("stderr:\n%s", &tm.err)
@@ -422,7 +425,7 @@ func TestStartPassEnv(t *testing.T) {
 			}
 			tm.set(c.vars...)
 			tm.check(tm.start(StartOptions{}))
-			hasParts(t, "stdout", tm.out.String(), tm.configDir()+"\n"+c.want+"ready ")
+			hasParts(t, outName, tm.out.String(), tm.configDir()+"\n"+c.want+"ready ")
 			if strings.Contains(tm.out.String()+tm.err.String(), marked) {
 				t.Errorf("a value is in the output:\n%s%s", &tm.out, &tm.err)
 			}
@@ -787,7 +790,7 @@ func TestStartSaysTokenNotChecked(t *testing.T) {
 	t.Parallel()
 	tm := twoMembers(t)
 	tm.check(tm.start(StartOptions{}))
-	hasParts(t, "stdout", tm.out.String(),
+	hasParts(t, outName, tm.out.String(),
 		"the token was not checked: a wrong or expired one shows at the first turn\n")
 }
 
@@ -849,6 +852,9 @@ func (tm *team) addFiles(texts map[string]string) {
 		texts[path] = string(data)
 		return nil
 	}))
+	if len(texts) < 6 {
+		tm.t.Errorf("found only %d texts", len(texts))
+	}
 }
 
 // noToken checks that no text has a part of secret.
@@ -862,6 +868,22 @@ func noToken(t *testing.T, secret string, texts map[string]string) {
 			}
 		}
 	}
+}
+
+// statusHidesToken checks that status prints no token of a member, for a caller
+// whose variables include vars and no other token.
+func (tm *team) statusHidesToken(vars []string) {
+	tm.t.Helper()
+	tm.host.Environ = append(without(tm.host.Environ, func(n string) bool { return n == varToken }), vars...)
+	*tm.term(dev) = fakeTerm{
+		Address: "t2", Name: dev, State: stLive,
+		Status: `{"app":"claude-code","state":"error","msg":"` + token + `"}`,
+		Screen: "│ " + token[:9] + " │\n│ " + token[9:] + " is not valid, and look at it\n",
+	}
+	tm.check(tm.status())
+	texts := map[string]string{outName: tm.out.String(), errName: tm.err.String()}
+	noToken(tm.t, token, texts)
+	hasParts(tm.t, outName, texts[outName], "msg: "+tokenMark, "│ "+tokenMark+" is not valid, and look at it\n")
 }
 
 // TestTokenNowhere checks that no part of the token is in an output or in a file
@@ -899,7 +921,14 @@ func TestTokenNowhere(t *testing.T) {
 			tokenMark + " is not valid, and look at it\n",
 		},
 	}
-	compared := testutil.CountCases(t, 8)
+	compared := testutil.CountCases(t, 10)
+	for name, vars := range map[string][]string{"status": {varToken + "=" + token}, "status with no token": nil} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			running(t).statusHidesToken(vars)
+		})
+	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -910,18 +939,15 @@ func TestTokenNowhere(t *testing.T) {
 			if (err != nil) != c.fails {
 				t.Fatalf("start = %v, want an error: %v", err, c.fails)
 			}
-			texts := map[string]string{"stdout": tm.out.String(), "stderr": tm.err.String(), "error": fmt.Sprint(err)}
-			if c.fails && !strings.Contains(texts["stderr"]+texts["error"], tokenMark) {
+			texts := map[string]string{outName: tm.out.String(), errName: tm.err.String(), stateError: fmt.Sprint(err)}
+			if c.fails && !strings.Contains(texts[errName]+texts[stateError], tokenMark) {
 				t.Errorf("no %s in %q", tokenMark, texts)
 			}
-			hasParts(t, "stderr", texts["stderr"], c.stays)
+			hasParts(t, errName, texts[errName], c.stays)
 			tm.addFiles(texts)
-			if len(texts) < 6 {
-				t.Errorf("compared only %d texts", len(texts))
-			}
 			noToken(t, token, texts)
 			noToken(t, other, texts)
-			if core := tm.fake.state.Cores[coreName]; core != nil && value(core.Env, varToken) != token {
+			if tm.fake.state.Cores[coreName] != nil && value(tm.core().Env, varToken) != token {
 				t.Error("the core has no token")
 			}
 		})
@@ -1017,9 +1043,9 @@ func TestStartReadsFirstMessage(t *testing.T) {
 		first, status, screen string
 		want                  string // want is in stderr; "" is ready.
 	}{
-		"idle":           {sent, statusIdle, recorded(idle), ""},
-		"working":        {sent, statusWorking, recorded(done), ""},
-		"done":           {sent, statusDone, recorded(done), ""},
+		stateIdle:        {sent, statusIdle, recorded(idle), ""},
+		stateWorking:     {sent, statusWorking, recorded(done), ""},
+		stateDone:        {sent, statusDone, recorded(done), ""},
 		"no footer":      {sent, statusDone, "the screen\n", notInTime},
 		"auto mode only": {sent, statusDone, "the screen\nauto mode only\n", notInTime},
 		"not sent": {
@@ -1042,13 +1068,13 @@ func TestStartReadsFirstMessage(t *testing.T) {
 				tm.oneRun()
 				if c.want == "" {
 					tm.check(err)
-					hasParts(t, "stdout", tm.out.String(), "ready "+dev)
+					hasParts(t, outName, tm.out.String(), "ready "+dev)
 					return
 				}
 				tm.failed(err, "1 of 1 members")
-				hasParts(t, "stderr", tm.err.String(), dev, c.want, "the screen")
+				hasParts(t, errName, tm.err.String(), dev, c.want, "the screen")
 				if name == "no field" {
-					hasParts(t, "stderr", tm.err.String(), "0.1.23")
+					hasParts(t, errName, tm.err.String(), "0.1.23")
 				}
 			})
 		})
@@ -1126,7 +1152,7 @@ func (c *memberState) show(tm *team) {
 		}
 	}
 	if c.get != 0 {
-		tm.fake.answer = answers("hc get", "", `{"error":{"kind":"not_found"}}`, c.get)
+		tm.fake.answer = answers("hc get", "", `{stateError:{"kind":"not_found"}}`, c.get)
 	}
 	if c.later == nil {
 		return
@@ -1159,11 +1185,11 @@ func (c *memberState) check(t *testing.T) {
 	}
 	if c.want == "" {
 		tm.check(err)
-		hasParts(t, "stdout", tm.out.String(), "ready "+dev)
+		hasParts(t, outName, tm.out.String(), "ready "+dev)
 		return
 	}
 	tm.failed(err, "1 of 1 members")
-	hasParts(t, "stderr", tm.err.String(), dev, c.want, c.screen, coreName+" runs", "agent-team stop")
+	hasParts(t, errName, tm.err.String(), dev, c.want, c.screen, coreName+" runs", "agent-team stop")
 	if strings.Contains(tm.out.String(), "ready "+dev) {
 		t.Errorf("stdout says ready:\n%s", &tm.out)
 	}
@@ -1214,9 +1240,9 @@ func TestMemberStates(t *testing.T) {
 		"task not sent":         {unsent: true, status: statusIdle, screen: screen + footer, want: "not sent"},
 		"dialog":                {status: statusTrust, screen: screen, want: dialog},
 		"dialog with no status": {mode: manual, status: statusNull, screen: screen, want: notInTime},
-		"error":                 {status: statusError, screen: screen + footer, want: reported},
+		stateError:              {status: statusError, screen: screen + footer, want: reported},
 		"ended":                 {state: stEnded, exit: 3, status: statusNull, screen: screen, want: "exit code 3"},
-		"gone":                  {get: 3, status: statusIdle, want: "its terminal is gone"},
+		wordGone:                {get: 3, status: statusIdle, want: "its terminal is gone"},
 		"auto, no footer":       {status: statusIdle, later: banner, want: noWords, after: 10 * time.Second},
 		"auto, only": {
 			status: statusIdle, screen: screen + "auto mode only", want: noWords, after: 10 * time.Second,
@@ -1427,7 +1453,7 @@ func TestStartExitCodeOfRun(t *testing.T) {
 		return code, err
 	}
 	tm.check(tm.start(StartOptions{}))
-	hasParts(t, "stdout", tm.out.String(), "ready "+dev)
+	hasParts(t, outName, tm.out.String(), "ready "+dev)
 }
 
 func TestStartReadsServerStart(t *testing.T) {
@@ -1522,7 +1548,7 @@ func TestStartCoreEnds(t *testing.T) {
 		"only the terminal is gone":            {false, exitNotFound, false},
 		"the core is new, and has no terminal": {true, exitNotFound, false},
 		"the core is new, and has an old one":  {true, 0, false},
-		"no process folder":                    {false, exitNotFound, true},
+		noProc:                                 {false, exitNotFound, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -1547,8 +1573,8 @@ func TestStartCoreEnds(t *testing.T) {
 				return
 			}
 			tm.failed(err, "1 of 3 members")
-			hasParts(t, "stdout", tm.out.String(), "ready "+dev, "ready "+reviewer)
-			hasParts(t, "stderr", tm.err.String(), lead+" is not ready: its terminal is gone", coreName+" runs")
+			hasParts(t, outName, tm.out.String(), "ready "+dev, "ready "+reviewer)
+			hasParts(t, errName, tm.err.String(), lead+" is not ready: its terminal is gone", coreName+" runs")
 		})
 	}
 }
@@ -1557,7 +1583,7 @@ func TestStartCoreEnds(t *testing.T) {
 func (tm *team) coreEnded(err error, last string) {
 	tm.t.Helper()
 	tm.failed(err, "3 of 3 members")
-	hasParts(tm.t, "stderr", tm.err.String(), "the core "+coreName+" ended during the start",
+	hasParts(tm.t, errName, tm.err.String(), "the core "+coreName+" ended during the start",
 		"agent-team stop '"+tm.dir)
 	if text := tm.out.String() + tm.err.String(); strings.Contains(text, "ready "+dev) ||
 		strings.Contains(text, coreName+" runs") || strings.Contains(text, "attach") {
@@ -1583,7 +1609,7 @@ func TestStartInterrupted(t *testing.T) {
 	}
 	tm.fake.ready = func(term *fakeTerm, _ string) { term.Status = statusNull }
 	tm.failed(tm.host.Start(ctx, tm.dir, StartOptions{}), "1 of 1 members")
-	hasParts(t, "stderr", tm.err.String(), "interrupted", coreName+" runs", "agent-team stop")
+	hasParts(t, errName, tm.err.String(), "interrupted", coreName+" runs", "agent-team stop")
 	if lines := tm.fake.lines(); !strings.HasPrefix(lines[len(lines)-1], "hc get") {
 		t.Errorf("calls %q, want none after the interrupt", lines)
 	}
@@ -1602,7 +1628,7 @@ func TestStartStopsAtMember(t *testing.T) {
 		return noRoom(line, p)
 	}
 	tm.failed(tm.start(StartOptions{}), "3 of 3 members")
-	hasParts(t, "stderr", tm.err.String(),
+	hasParts(t, errName, tm.err.String(),
 		dev+" is not ready: start did not look at it, because "+lead+" did not start",
 		lead+" is not ready: hc run gave no address, with exit code 1: no room",
 		reviewer+" is not ready: it did not start, because "+lead+" did not start",
@@ -1655,10 +1681,11 @@ func TestStartOnNoProc(t *testing.T) {
 // no session, and runs nothing.
 func TestCommandsCheckTheSession(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 4)
+	compared := testutil.CountCases(t, 5)
 	for name, command := range map[string]func(*Host, string) error{
-		"start": func(h *Host, dir string) error { return h.Start(context.Background(), dir, StartOptions{}) },
-		"stop":  func(h *Host, dir string) error { return h.Stop(context.Background(), dir) },
+		"status": func(h *Host, dir string) error { return h.Status(context.Background(), dir) },
+		"start":  func(h *Host, dir string) error { return h.Start(context.Background(), dir, StartOptions{}) },
+		"stop":   func(h *Host, dir string) error { return h.Stop(context.Background(), dir) },
 		"hc": func(h *Host, dir string) error {
 			_, err := h.HC(context.Background(), dir, []string{"ls"})
 			return err
