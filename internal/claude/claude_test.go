@@ -246,14 +246,17 @@ func denyJSON(rules []string) string {
 	return "\"deny\": [\n      \"" + strings.Join(rules, "\",\n      \"") + "\"\n    ]"
 }
 
-// pluginOptions is the last key of each settings.json: the option of a
-// built-in plugin.
+// pluginOptions is the last two keys of each settings.json: the option of a
+// built-in plugin, and the skill that is off.
 const pluginOptions = `  "pluginConfigs": {
     "cc-plugin-agents-md@builtin": {
       "options": {
         "instructionFiles": "claude-md-or-agents-md"
       }
     }
+  },
+  "skillOverrides": {
+    "auto-mode-setup": "off"
   }
 `
 

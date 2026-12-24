@@ -1570,7 +1570,7 @@ no format change. In the first version it is always `local`.
 | `add_dirs` | `permissions.additionalDirectories` in `settings.json`, in the order of the persona; no key when the list is empty ([ADR 0016](90-decisions/0016-extra-folders-in-settings.md)) |
 | `budget_usd` | `--max-budget-usd` |
 | `guard.git`, and each member | `claude/hooks/guard.py`, its `PreToolUse` hook in `settings.json` and the deny rules of [the guard and the member boundary](#the-guard-and-the-member-boundary) |
-| isolation | `--setting-sources project,local`, `--settings claude/settings.json` with `autoMemoryEnabled: false`, the built-in plugins of Claude Code, but the two guards of organizations, set in `enabledPlugins`, and one option of one of them in `pluginConfigs` |
+| isolation | `--setting-sources project,local`, `--settings claude/settings.json` with `autoMemoryEnabled: false`, the built-in plugins of Claude Code, but the two guards of organizations, set in `enabledPlugins`, one option of one of them in `pluginConfigs`, and `skillOverrides` with `auto-mode-setup` off ([ADR 0053](90-decisions/0053-start-and-stop.md)) |
 | instance name | `--name <team>-<member>-<run>`, the session name of the member ([Messages between members](35-member-messages.md#5-names)) |
 | team `messages` ([Messages between members](35-member-messages.md#7-generated-output)) | for each member with recipients: `claude/hooks/send-message.py`, `crossSessionInbound: "accept"` and a `SendMessage` hook in `settings.json`, and a deny list without `SendMessage` and with `ListAgents` and the `Edit` rules of the session folder and the settings files; for each member without recipients: `SendMessage` and `ListAgents` in the deny list. The rules are in the linked section |
 

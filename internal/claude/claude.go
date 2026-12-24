@@ -266,8 +266,9 @@ func memberHooks(m *resolve.Member, p *Paths, class string) hookSet {
 
 // settingsJSON returns the content of claude/settings.json: auto memory
 // off, each built-in plugin on or off but the two guards that an organization
-// controls, the option of one of them, and the permissions allow, mode and
-// deny.
+// controls, the option of one of them, the skill auto-mode-setup off, so that
+// its popup does not take the input of a member (ADR 0053), and the
+// permissions allow, mode and deny.
 // The add_dirs folders go to permissions.additionalDirectories, in their
 // order, when there is at least one: Claude Code then gives the member
 // these folders without the trust prompt that --add-dir asks at each
@@ -288,6 +289,7 @@ func settingsJSON(allow, deny, addDirs []string, mode string, hooks hookSet) ([]
 		"enabledPlugins":    builtinPlugins(),
 		"permissions":       permissions,
 		"pluginConfigs":     pluginConfigs(),
+		"skillOverrides":    map[string]string{"auto-mode-setup": "off"},
 	}
 	if hooks.send != nil {
 		keys["crossSessionInbound"] = "accept"
