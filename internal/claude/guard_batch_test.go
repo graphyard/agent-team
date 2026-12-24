@@ -19,8 +19,9 @@ import (
 
 // batchProgram gives each hook input of its standard input to main of the guard
 // script at its first argument, in one python3 process, and prints a JSON list
-// with the output and the error of each call. It is a driver of the tests: the
-// guard script does not know it, and the hook runs one call in one process.
+// with the output and the error of each call, and the number of times that the
+// call listed a folder. It is a driver of the tests: the guard script does not
+// know it, and the hook runs one call in one process.
 //
 // A call must not see another one, so each call starts with the state that a
 // new process has: the record of a lone cd is dropped, the standard input and
@@ -42,10 +43,18 @@ def too_slow(signum, frame):
     raise TimeoutError("the guard ran past its time limit")
 
 
+def note_list(event, args):
+    if event in ("os.scandir", "os.listdir"):
+        listed.append(event)
+
+
+listed = []
+sys.addaudithook(note_list)
 signal.signal(signal.SIGALRM, too_slow)
 results = []
 for text in inputs:
     guard.drop(guard.record_path())
+    listed.clear()
     sys.stdin, out, error = io.StringIO(text), io.StringIO(), ""
     signal.alarm(guard.TIME_LIMIT)
     try:
@@ -53,16 +62,17 @@ for text in inputs:
             guard.main()
     except BaseException as exc:
         error = repr(exc)
-    results.append({"stdout": out.getvalue(), "error": error})
+    results.append({"stdout": out.getvalue(), "error": error, "lists": len(listed)})
 sys.stdin = sys.__stdin__
 print(json.dumps(results))
 `
 
-// batchResult is what batchProgram returns for one call: what main printed, and
-// the error that it raised.
+// batchResult is what batchProgram returns for one call: what main printed, the
+// error that it raised, and how many times it listed a folder.
 type batchResult struct {
 	Stdout string `json:"stdout"`
 	Error  string `json:"error"`
+	Lists  int    `json:"lists"`
 }
 
 // runBatch runs the guard script with each of inputs in one process and returns

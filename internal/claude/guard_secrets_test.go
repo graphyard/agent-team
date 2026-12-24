@@ -228,6 +228,56 @@ func TestGuardSecretRead(t *testing.T) {
 	}
 }
 
+// TestGuardListsNoFolderForQuotedGlob checks that the guard lists a folder for a
+// glob, and not for a quoted glob character. A long quoted text would else take
+// one look for each word, up to the time limit of the guard. Each place that
+// lists a folder for a word has a control with a real glob: the words of a
+// reader (head), the folders of a search (grep -r), and the files that a cat
+// shows.
+func TestGuardListsNoFolderForQuotedGlob(t *testing.T) {
+	t.Parallel()
+	f := newSecretFixture(t)
+	compared := testutil.CountCases(t, 11)
+	cases := []struct {
+		tool, text string
+		lists      int
+	}{
+		{guardBash, "head a*b", 1},
+		{guardBash, "head 'a*b'", 0},
+		{guardBash, `head "a?b"`, 0},
+		{guardBash, `head a\*b`, 0},
+		{guardBash, "head '[a]b'", 0},
+		// The words of the command, and then the folders of the search.
+		{guardBash, "grep -r x a*b", 2},
+		{guardBash, "grep -r x 'a*b'", 0},
+		// The words of the command, and then the files of the cat.
+		{guardBash, "cat a*b", 2},
+		{guardBash, "cat 'a*b'", 0},
+		{guardBash, "cat < 'a*b'", 0},
+		// The tool takes its path as it is.
+		{guardGrep, "a*b", 0},
+	}
+	inputs := make([]string, len(cases))
+	for i, c := range cases {
+		input := commandInput(c.text)
+		if c.tool == guardGrep {
+			input = map[string]string{"path": c.text}
+		}
+		inputs[i] = hookInput(t, c.tool, f.folder, input)
+	}
+	for i, result := range runBatch(t, f.guard.script, inputs, f.env...) {
+		compared()
+		got, err := result.decision()
+		if err != nil || got != pass {
+			t.Errorf("%s %s: decision = %q, %v, want %q", cases[i].tool, cases[i].text, got, err, pass)
+		}
+		if result.Lists != cases[i].lists {
+			t.Errorf("%s %s: the guard listed a folder %d times, want %d",
+				cases[i].tool, cases[i].text, result.Lists, cases[i].lists)
+		}
+	}
+}
+
 // TestGuardSecretReadTools checks the calls of the tools Read and Grep.
 func TestGuardSecretReadTools(t *testing.T) {
 	t.Parallel()
