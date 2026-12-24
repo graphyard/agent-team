@@ -292,6 +292,11 @@ func TestCheckRegister(t *testing.T) {
 			formProblem("a table lacks the column rank"),
 		},
 		{
+			"a first table with no column for the rank", "| ID | Kind | Finding | State | Evidence |\n" +
+				"|---|---|---|---|---|\n| R1-2 | k | f | open | x |\n\n" + registerHead + good,
+			formProblem("a table lacks the column rank"),
+		},
+		{
 			"a second table with no column for the kind", registerHead + good +
 				"\n| ID | Rank | Finding | State | Evidence |\n|---|---|---|---|---|\n",
 			formProblem("a table lacks the column kind"),
@@ -310,7 +315,7 @@ func TestCheckRegister(t *testing.T) {
 			formProblem("line 6: an earlier row has its ID P1"),
 		},
 	}
-	compared := testutil.CountCases(t, 71)
+	compared := testutil.CountCases(t, 72)
 	for _, c := range slices.Concat(cases, separatorCases(), cellCases(), looseCases()) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
