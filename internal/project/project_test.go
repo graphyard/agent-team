@@ -426,6 +426,32 @@ func TestCheckCurrentProjectChanged(t *testing.T) {
 	}
 }
 
+// TestPassEnv checks that the names are sorted, and that a name that would pass
+// a login or that agent-team sets is refused with the file, the name and the
+// reason.
+func TestPassEnv(t *testing.T) {
+	t.Parallel()
+	p := mkProject(t, "pass_env: [SSH_AUTH_SOCK, HTTPS_PROXY]\n")
+	if !slices.Equal(p.PassEnv, []string{"HTTPS_PROXY", "SSH_AUTH_SOCK"}) {
+		t.Errorf("PassEnv = %q, want the two names, sorted", p.PassEnv)
+	}
+	compared := testutil.CountCases(t, 2)
+	for name, reason := range map[string]string{"AI_AGENT": "a login or a setting", "XDG_STATE_HOME": "sets it"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			root := t.TempDir()
+			file := filepath.Join(root, project.DirName, "project.yaml")
+			writeFile(t, file, "pass_env: ["+name+"]\n")
+			_, err := project.Find(root)
+			if !errors.Is(err, project.ErrInvalidProject) ||
+				!strings.Contains(err.Error(), file+": pass_env has "+name) || !strings.Contains(err.Error(), reason) {
+				t.Errorf("Find = %v, want the file, %s and %q", err, name, reason)
+			}
+		})
+	}
+}
+
 func TestProjectPins(t *testing.T) {
 	t.Parallel()
 	p := mkProject(t, "schema: 2\nsources:\n  x: {ref: v1}\n  y: {ref: "+strings.Repeat("a", 40)+"}\n")

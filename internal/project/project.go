@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -42,7 +44,8 @@ var ErrNoProject = errors.New("no .agent-team/project.yaml found")
 var ErrNilArgument = errors.New("nil argument")
 
 // ErrInvalidProject matches the [*LibraryNameError] that [Find] returns for a
-// library name that is reserved or listed twice.
+// library name that is reserved or listed twice, and its error for a name in
+// pass_env that the members cannot get.
 var ErrInvalidProject = errors.New("invalid project")
 
 // LibraryNameError reports a library name in project.yaml that is reserved or
@@ -87,6 +90,9 @@ type Project struct {
 	Libraries []LibSpec
 	// DefaultTeam is the default team reference, or empty.
 	DefaultTeam string
+	// PassEnv holds the names of pass_env, sorted: variables of the shell that
+	// agent-team start passes to the members.
+	PassEnv []string
 	// Pins maps a source name to the tag or commit that project.yaml pins it
 	// to; nil when there are no pins.
 	Pins map[string]string
@@ -105,6 +111,7 @@ type libDoc struct {
 type projectDoc struct {
 	Libraries   []libDoc `yaml:"libraries"`
 	DefaultTeam string   `yaml:"default_team"`
+	PassEnv     []string `yaml:"pass_env"`
 	Sources     map[string]struct {
 		Ref string `yaml:"ref"`
 	} `yaml:"sources"`
@@ -144,8 +151,10 @@ func decode(kind schema.Kind, file string, data []byte, out any) error {
 
 // Find looks for .agent-team/project.yaml in start and each parent folder,
 // and reads the first one it finds. A relative start is made absolute. The
-// file must match the project schema, and the library names must not be
-// "core", "project" or "source" and must be unique. A missing file gives the error
+// file must match the project schema, the library names must not be
+// "core", "project" or "source" and must be unique, and pass_env must not have a
+// name that agent-team sets for the members or keeps from them, which gives an
+// error that matches [ErrInvalidProject]. A missing file gives the error
 // "no .agent-team/project.yaml found from <start>"; a schema problem gives a
 // [*schema.ValidationError] or [*schema.VersionError]; a bad name gives a
 // [*LibraryNameError]. Safe for concurrent use.
@@ -171,6 +180,21 @@ func Find(start string) (*Project, error) {
 	}
 }
 
+// notPassed returns the reason why the members cannot get the variable name of
+// the caller, or "" (ADR 0053).
+func notPassed(name string) string {
+	starts := func(prefix string) bool { return strings.HasPrefix(name, prefix) }
+	switch {
+	case starts("HC_"), starts("CLAUDE"), starts("ANTHROPIC_"), name == "AI_AGENT":
+		return "it is a login or a setting of the Claude session or the core of the caller"
+	case starts("GIT_CONFIG_"), name == "XDG_CONFIG_HOME", name == "XDG_STATE_HOME",
+		name == "AGENT_TEAM_USER_CLAUDE_DIR", name == "DISABLE_AUTOUPDATER":
+		return "agent-team sets it for each member"
+	default:
+		return ""
+	}
+}
+
 func parse(root, file string, data []byte) (*Project, error) {
 	var doc projectDoc
 	err := decode(schema.Project, file, data, &doc)
@@ -185,6 +209,12 @@ func parse(root, file string, data []byte) (*Project, error) {
 			p.Pins = map[string]string{}
 		}
 		p.Pins[name] = pin.Ref
+	}
+	p.PassEnv = slices.Sorted(slices.Values(doc.PassEnv))
+	for _, name := range p.PassEnv {
+		if reason := notPassed(name); reason != "" {
+			return nil, fmt.Errorf("%w: %s: pass_env has %s: %s", ErrInvalidProject, file, name, reason)
+		}
 	}
 	seen := map[string]bool{}
 	for _, l := range doc.Libraries {

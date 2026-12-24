@@ -81,8 +81,9 @@ type run struct {
 
 // plan is what the checks of a start give.
 type plan struct {
-	claude      string
-	trust, left []string
+	claude string
+	trust  []string
+	vars   string // vars tells the user which variables the members get.
 }
 
 // Start starts the core of the session folder dir and each of its members, and
@@ -92,7 +93,8 @@ type plan struct {
 //
 // Start returns an error that matches [session.ErrFolder] for a dir that is no
 // session. It also returns an error, before it starts anything, when the
-// environment or the settings have another login, or when the core runs. When a
+// settings have another login, or when the core runs. The members get only listed
+// variables of the caller and those of pass_env, and Start prints their names. When a
 // member is not ready after two minutes, or shows a dialog, Start prints its
 // screen and returns an error. It never ends what it started, and it presses no
 // key in a member. No text that it prints has the token. An end of ctx ends the
@@ -158,10 +160,7 @@ func (h *Host) startTeam(ctx context.Context, dir string, o StartOptions) error 
 	if err != nil {
 		return err
 	}
-	sayf(h.Stdout, "core %s (hc %s)\nClaude config %s\n", r.core, r.version, claudeConfigDir(s))
-	if len(p.left) > 0 {
-		sayf(h.Stdout, "not passed from this Claude session: %s\n", strings.Join(p.left, ", "))
-	}
+	sayf(h.Stdout, "core %s (hc %s)\nClaude config %s\n%s", r.core, r.version, claudeConfigDir(s), p.vars)
 	if r.runMembers(ctx) {
 		r.wait(ctx)
 	}
@@ -196,7 +195,7 @@ func (r *run) check(prefix, task string) (*plan, error) {
 		return nil, err
 	}
 	env := membersEnv(r.Environ, r.s, r.core, user)
-	r.env, p.left = env.vars, env.left
+	r.env, p.vars = env.vars, env.text
 	r.hc, err = r.find(progHC)
 	if err != nil {
 		return nil, err

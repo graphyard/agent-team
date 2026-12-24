@@ -241,11 +241,11 @@ b), so the development lead stays a member that does not write code.
 Each command but `task cleanup` takes the session folder that `agent-team build` printed.
 
 **The environment of `hc`.** The commands run `hc` with `HC_SESSION` of the
-team core, `XDG_CONFIG_HOME` and `XDG_STATE_HOME` of the session, and no
-other `HC_*` variable of the caller (H10, P1). The live tests use the same
-rule (`internal/integration/checks_test.go`). One exception: when the
-caller is a terminal of the team core (its `HC_SESSION` is the name of the
-team core), the commands keep its `HC_TERMINAL_ID`, so that each member
+team core, `XDG_CONFIG_HOME` and `XDG_STATE_HOME` of the session, no
+other `HC_*` variable of the caller (H10, P1), and no token. The live tests use the same
+rule (`internal/integration/checks_test.go`). `start` passes only listed variables
+([the variables of the members](20-config-generator.md#72-project-files)). One exception comes with the
+orchestrator: the commands keep the `HC_TERMINAL_ID` of a member that keeps the team core, so that each member
 that it starts is its child (H7, P3).
 
 **The core name.** The name is a prefix and the session ID. The prefix is
@@ -278,11 +278,11 @@ ask `hc`, which starts a stopped core
    `disableAllHooks` (P9).
 3. Make the Claude config of the session, which trusts the `trust_paths` of the build, and write the start
    record. The text of a config that is there stays, and `start` refuses one that is no regular file or does not trust
-   each of these paths. Run `hc server start` with the environment of the caller, without its `HC_*` variables, and with
+   each of these paths. Run `hc server start` with the listed variables and the token, and with
    `CLAUDE_CONFIG_DIR` set to that config. The members log in with `CLAUDE_CODE_OAUTH_TOKEN`: refuse without it.
-   Refuse with a login that Claude Code takes first: a value of `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, or
-   `CLAUDE_CODE_USE_` with `BEDROCK`, `VERTEX`, `FOUNDRY`, `ANTHROPIC_AWS`, `ANTHROPIC_GOOGLE_CLOUD` or `MANTLE`, in the
-   environment or in `env` of the project or local settings of a working folder, or `apiKeyHelper` there (ADR 0053). Refuse when the output has live terminals, or a process
+   Refuse with a login in the settings that Claude Code takes first: a value of `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, or
+   `CLAUDE_CODE_USE_` with `BEDROCK`, `VERTEX`, `FOUNDRY`, `ANTHROPIC_AWS`, `ANTHROPIC_GOOGLE_CLOUD` or `MANTLE`, in
+   `env` of the project or local settings of a working folder, or `apiKeyHelper` there (ADR 0053). Refuse when the output has live terminals, or a process
    that is not the core of this session.
 4. Start the members. In a team with an orchestrator, start only the orchestrator: it starts
    the others as its children (section 5.3), and it gets the task of `--task`. In a team with
@@ -819,8 +819,8 @@ repository.
   loop of the README, the stale core (G6), the team space and the labels
   by hand (D2, G7), and the trust prompts (D5). A member that is blocked at the start is named with its screen,
   not found by a look at each pane (G4).
-- Checks: unit tests of the environment (the `HC_*` variables of the caller
-  are dropped, and `HC_SESSION` and the XDG folders are set) and of the
+- Checks: unit tests of the environment (the core gets only the listed variables,
+  and `HC_SESSION` and the XDG folders are set) and of the
   core name. Live tests: each member of a fixture session is idle after
   `start`; with `--task`, `first_message.sent` is true in the output of `hc run`; after `stop`, the
   core is down; a second build starts a second core and does not touch the

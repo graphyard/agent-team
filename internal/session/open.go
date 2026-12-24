@@ -43,6 +43,8 @@ type Session struct {
 	Hub string
 	// TrustPaths holds the working folders of the members.
 	TrustPaths []string
+	// PassEnv holds the sorted names of pass_env of the project.
+	PassEnv []string
 	// Members holds the members in the order of members.json.
 	Members []Member
 }
@@ -79,7 +81,7 @@ func Open(dir string) (*Session, error) {
 	if m.Schema != manifestSchema {
 		return refuse("%s: schema %d, want %d", filepath.Join(abs, manifestFile), m.Schema, manifestSchema)
 	}
-	if m.SessionDir == "" {
+	if m.SessionDir == "" || m.PassEnv == nil {
 		return refuse("%s: built by an older agent-team: build again", abs)
 	}
 	built, err := os.Stat(m.SessionDir)
@@ -101,7 +103,7 @@ func Open(dir string) (*Session, error) {
 		return refuse("%s has no member", file)
 	}
 	s := &Session{
-		ID: m.SessionID, Dir: m.SessionDir, Hub: m.Hub, TrustPaths: m.TrustPaths,
+		ID: m.SessionID, Dir: m.SessionDir, Hub: m.Hub, TrustPaths: m.TrustPaths, PassEnv: m.PassEnv,
 		ConfigHome: filepath.Join(m.SessionDir, herdrDir, configDir),
 		StateHome:  filepath.Join(m.SessionDir, herdrDir, stateDir),
 		StateDir:   project.TeamStateDir(filepath.Dir(filepath.Dir(m.SessionDir)), m.TeamName),

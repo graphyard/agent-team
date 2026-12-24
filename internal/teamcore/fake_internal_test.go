@@ -39,9 +39,10 @@ import (
 
 const (
 	varFakeDir = "AT_FAKE_DIR"
-	// varFakeFault names a fault of the fake process. Set it by hand for a control
-	// run of the live tests on the fake, which must then fail.
-	varFakeFault = "AT_FAKE_FAULT"
+	// fakeFault is a file in that folder with the name of a fault of the fake
+	// process. Write it by hand for a control run of the live tests on the fake,
+	// which must then fail.
+	fakeFault = "fault"
 	// fakeCoreLife ends a fake core that nobody stopped.
 	fakeCoreLife = 10 * time.Minute
 
@@ -74,6 +75,13 @@ const (
 func TestMain(m *testing.M) {
 	switch name := filepath.Base(os.Args[0]); name {
 	case progHC, progClaude:
+		// A program of start gets only the listed variables, and has a full path.
+		if os.Getenv(varFakeDir) == "" {
+			err := os.Setenv(varFakeDir, filepath.Dir(os.Args[0]))
+			if err != nil {
+				panic(err)
+			}
+		}
 		os.Exit(fakeProcess(name, os.Args[1:]))
 	case progCore:
 		time.Sleep(fakeCoreLife)
@@ -503,7 +511,11 @@ func fakeProcess(name string, args []string) int {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		panic(err)
 	}
-	f.ready = faults(os.Getenv(varFakeFault))
+	fault, err := os.ReadFile(filepath.Join(dir, fakeFault)) //nolint:gosec // G304: a file of the test.
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		panic(err)
+	}
+	f.ready = faults(strings.TrimSpace(string(fault)))
 	code, err := f.run(context.Background(), &program{
 		path: name, args: args, env: os.Environ(), stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr,
 	})

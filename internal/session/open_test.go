@@ -125,6 +125,7 @@ func openRefusals() map[string]openRefusal {
 		"no JSON":        {file("manifest.json", "x"), "manifest.json: invalid character"},
 		"another schema": {set("schema", 2), "manifest.json: schema 2, want 1"},
 		"no session_dir": {set("session_dir", ""), "built by an older agent-team: build again"},
+		"no pass_env":    {set("pass_env", nil), "built by an older agent-team: build again"},
 		"moved":          {move, "the folder was moved or copied from "},
 		"another ID":     {set("session_id", "other"), `session_id "other" is not the name of the folder, "refused"`},
 		"invalid ID": {
@@ -156,7 +157,7 @@ func TestOpenRefuses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	compared := testutil.CountCases(t, 12)
+	compared := testutil.CountCases(t, 13)
 	for _, name := range slices.Sorted(maps.Keys(cases)) {
 		c := cases[name]
 		t.Run(name, func(t *testing.T) {

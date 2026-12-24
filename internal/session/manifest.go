@@ -35,6 +35,7 @@ type manifest struct {
 	Plugins          map[string]string         `json:"plugins"`
 	TaskTemplates    []manifestTemplate        `json:"task_templates"`
 	TrustPaths       []string                  `json:"trust_paths"`
+	PassEnv          []string                  `json:"pass_env"`
 }
 
 // manifestTemplate records one task file template in effect: its name and the
@@ -139,6 +140,7 @@ func manifestJSON(
 		Plugins:          plugins,
 		TaskTemplates:    templates,
 		TrustPaths:       slices.Compact(trust),
+		PassEnv:          append([]string{}, e.Project.PassEnv...),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("encode manifest.json: %w", err)

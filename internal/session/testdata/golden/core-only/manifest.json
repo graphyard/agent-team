@@ -1468,5 +1468,6 @@
   ],
   "trust_paths": [
     "$ROOT"
-  ]
+  ],
+  "pass_env": []
 }

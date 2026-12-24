@@ -21,8 +21,8 @@ func TestLiveContract(t *testing.T) {
 		t.Skipf("%s is not set", varToken)
 	}
 	environ := without(os.Environ(), func(n string) bool {
-		return n == varAgent || strings.HasPrefix(n, "ANTHROPIC_") ||
-			(strings.HasPrefix(n, prefixClaude) && n != varToken)
+		return n == "AI_AGENT" || strings.HasPrefix(n, "ANTHROPIC_") ||
+			(strings.HasPrefix(n, "CLAUDE") && n != varToken)
 	})
 	runContract(t, append(environ, varHome+"="+t.TempDir()))
 }

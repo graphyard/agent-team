@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/graphyard/agent-team/internal/project"
+	"github.com/graphyard/agent-team/internal/session"
 	"github.com/graphyard/agent-team/internal/teamcore"
 	"github.com/graphyard/agent-team/internal/testutil"
 )
@@ -84,6 +86,58 @@ func TestTeamCommandUsage(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestPassEnvRefusals checks that lock, validate and build refuse a name in
+// pass_env that start or the launch sets, or that would pass a login, and that
+// the session of a build has the other names, sorted.
+func TestPassEnvRefusals(t *testing.T) {
+	t.Parallel()
+	const caller = "a login or a setting of the Claude session or the core of the caller"
+	const sets = "sets it for each member"
+	file := func(f fixture) string { return filepath.Join(f.root, project.DirName, "project.yaml") }
+	compared := testutil.CountCases(t, 34)
+	for names, want := range map[string]string{
+		"HC_X":                       "pass_env has HC_X: it is " + caller,
+		"CLAUDE_X":                   "pass_env has CLAUDE_X: it is " + caller,
+		"ANTHROPIC_X":                "pass_env has ANTHROPIC_X: it is " + caller,
+		"AI_AGENT":                   "pass_env has AI_AGENT: it is " + caller,
+		"GIT_CONFIG_X":               "pass_env has GIT_CONFIG_X: agent-team " + sets,
+		"XDG_CONFIG_HOME":            "pass_env has XDG_CONFIG_HOME: agent-team " + sets,
+		"XDG_STATE_HOME":             "pass_env has XDG_STATE_HOME: agent-team " + sets,
+		"AGENT_TEAM_USER_CLAUDE_DIR": "pass_env has AGENT_TEAM_USER_CLAUDE_DIR: agent-team " + sets,
+		"DISABLE_AUTOUPDATER":        "pass_env has DISABLE_AUTOUPDATER: agent-team " + sets,
+		"A=B":                        "/pass_env/0",
+		"A, A":                       "/pass_env",
+	} {
+		for _, command := range []string{nameLock, nameValidate, nameBuild} {
+			t.Run(names+" "+command, func(t *testing.T) {
+				t.Parallel()
+				defer compared()
+				f := newFixture(t, "v1")
+				write(t, file(f), readFile(t, file(f))+"pass_env: ["+names+"]\n")
+				r := f.exec(command)
+				if r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, file(f)) ||
+					!strings.Contains(r.stderr, want) {
+					t.Errorf("%+v, want code 1 with the file and %q", r, want)
+				}
+			})
+		}
+	}
+	t.Run("names that pass", func(t *testing.T) {
+		t.Parallel()
+		defer compared()
+		f := newFixture(t, "v1")
+		write(t, file(f), readFile(t, file(f))+"pass_env: [SSH_AUTH_SOCK, HCX]\n")
+		f.mustOK(t, nameLock)
+		s, err := session.Open(strings.TrimSpace(f.mustOK(t, nameBuild)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := []string{"HCX", "SSH_AUTH_SOCK"}; !slices.Equal(s.PassEnv, want) {
+			t.Errorf("PassEnv = %q, want %q", s.PassEnv, want)
+		}
+	})
 }
 
 // TestStartCommand checks that the command passes its flags on: each error comes

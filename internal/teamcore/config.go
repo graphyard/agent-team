@@ -12,10 +12,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 
-	"github.com/graphyard/agent-team/internal/herdr"
 	"github.com/graphyard/agent-team/internal/project"
 	"github.com/graphyard/agent-team/internal/session"
 )
@@ -23,7 +21,6 @@ import (
 // Errors of the login and of the Claude config.
 var (
 	errNoToken      = errors.New("has no value: make a token with claude setup-token, and export it")
-	errOtherLogin   = errors.New("another login is set, and Claude Code takes it before the token of the members")
 	errLoginSetting = errors.New("the settings have a login that Claude Code takes before the token of the members")
 	errRelative     = errors.New("is relative, and it must be an absolute path")
 	errNoHome       = errors.New("HOME has no value, so the Claude config folder of the user is not known")
@@ -49,11 +46,6 @@ func otherLogins() []string {
 func checkLogin(env []string, s *session.Session) error {
 	if value(env, varToken) == "" {
 		return fmt.Errorf("%s %w", varToken, errNoToken)
-	}
-	names := slices.DeleteFunc(otherLogins(), func(name string) bool { return value(env, name) == "" })
-	if len(names) > 0 {
-		return fmt.Errorf("%w: run env -u %s agent-team start %s", errOtherLogin, strings.Join(names, " -u "),
-			herdr.ShellQuote(s.Dir))
 	}
 	for _, dir := range s.TrustPaths {
 		for _, name := range []string{"settings.json", "settings.local.json"} {
@@ -221,28 +213,4 @@ func writeJSON(file string, v any) error {
 		return fmt.Errorf("encode %s: %w", file, err)
 	}
 	return project.WriteFile(file, append(data, '\n'), filePerm)
-}
-
-// memberEnv is the environment of a core and so of its members. left has the
-// names of the variables that are not in it because the caller is a Claude
-// session.
-type memberEnv struct{ vars, left []string }
-
-// membersEnv returns the environment of the core of s with the name name.
-func membersEnv(env []string, s *session.Session, name, user string) memberEnv {
-	var left []string
-	if value(env, varInClaude) != "" {
-		env = without(env, func(n string) bool {
-			tied := n == varAgent || strings.HasPrefix(n, prefixClaude)
-			if tied && n != varConfigDir && n != varToken {
-				left = append(left, n)
-			}
-			return tied
-		})
-	}
-	slices.Sort(left)
-	env = without(env, func(n string) bool { return n == varConfigDir || n == varUserConfig })
-	return memberEnv{
-		append(coreEnv(env, s, name), entry(varConfigDir, claudeConfigDir(s)), entry(varUserConfig, user)), left,
-	}
 }
