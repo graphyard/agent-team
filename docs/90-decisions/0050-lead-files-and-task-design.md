@@ -105,7 +105,10 @@ is the one home of the rules of the checks.
   real row in a closed fenced block: its note does not stop a landing. A header with a
   column two times: the last one counts. With no column Kind, a row that a line break
   cuts between the ID and the state, and a state that is not one of the five words or is
-  in underscores, also when another cell of the row starts with a state.
+  in underscores, also when another cell of the row starts with a state. With or without
+  the column Kind, a line whose state is not written as one of the five words, when the
+  line is in another table, or is below a blank line and has no pipe at its start. Two
+  such states are `reopened`, and `fix claimed` with two blanks between its words.
 - `repeated-kind`: a kind with other words. A finding that `OPEN FINDINGS` does not name
   by its whole ID, for example in the range `R1-1 to R1-4`, or without the member name
   that the register has. A named test that does not exist. A register with no column
@@ -127,7 +130,10 @@ is the one home of the rules of the checks.
   that is `deferred` or `waived` passes: the command does not read if the user decided
   that. It also does not read the commit, the scope or the `VERDICT` of a verdict. The
   lead does that in the landing check. With no register, a round with no `FINDINGS` next
-  to a round that has it.
+  to a round that has it. With no register, also a round of a review or a verdict between
+  two fenced blocks that Markdown ends at another line than the command, or between two
+  lines that start with inline code in three backticks. The command reads the round as
+  text in a block, and gives no message (`B-063`).
 - The newest round of a report, a review or a verdict: a later section that is no round,
   because a text is above its fields or its heading is not of level 2. A run without
   `--landing` then checks the round before it, with no message.
