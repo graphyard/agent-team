@@ -3,8 +3,8 @@
 Probe date: 2026-12-23. hc 0.1.23, herdr-app 0.1.21, Claude Code 2.1.357,
 Linux. The probes settle P4b and P10 of the
 [facts note](20-orchestrator-facts.md) and the question of `B-148`, for step
-S2a1 of the [orchestrator design](../40-orchestrator.md). The last probe tried one
-window of the app for several cores.
+S2a1 of the [orchestrator design](../40-orchestrator.md). Two later probes tried
+one window of the app for several cores, and the start and the end of a core.
 
 The user ran these probes outside the team. Each probe had its own core with an
 `at-test-*` name and scratch XDG folders. The cores are stopped. The running
@@ -107,8 +107,29 @@ belongs to the machine and its core, so a new core needs a new space.
 Not shown: the label `herdr.space` on a terminal of another machine, because the probe
 used `terminal.show`.
 
+## The start and the end of a core
+
+hc 0.1.23, Linux. No Claude Code ran. N1 to N7 ran in the core `at-test-pr1`, and N8 in
+`at-test-pr5`. `<runtime>` is `/run/user/1000/herdr-core`.
+
+| ID | Action | Result |
+|---|---|---|
+| N1 | `hc server start` on a stopped core, then again with one terminal | Both exit 0 and print one JSON object. `core` has an `id` and a `name`, and the name is the host name, not the name of the core. First: `live` 0, `holder` null, `uptime_ms` 5. Then: the same `pid`, `live` 1, `holder` with its own `pid`, `uptime_ms` 103. Other fields: `finished`, `holders`, `installed_by`, `keeps_running_after_logout`, `logout_linger_user` (a user name) and `version`. |
+| N2 | A terminal prints a variable of the shell that ran `hc server start`, and compares `PATH` | The variable is there, and `PATH` is the same. |
+| N3 | `hc server start` with a core name of 100 characters | Exit 2, `kind: usage`: "the socket path for session ... is too long here (147 bytes; this system allows 107)". The hint is "use a shorter HC_SESSION (or socket in the config)". No core process was there. `hc server stop` gave the same error. |
+| N4 | `ps` on the core | `herdr-core serve`, and `herdr-core hold --socket <runtime>/at-test-pr1.holder.d82100f2.sock`. Each one leads its own process group and session. |
+| N5 | `hc run --bg --name m2 -- sh -c 'echo bye; exit 3'` | `hc run` printed `state: live`. One second later, `hc get` had `state: finished`, `exit_code: 3`, `reason: exited`, `status: null`, `keep: false`, `cols: 200` and `rows: 120`. `hc read` still printed the screen, `bye`. |
+| N6 | `hc server stop` with two live terminals, then a look at the processes 6 times | `{"stopped":true}`. At the first look, about 0.2 seconds after the look before the stop, `serve` and `hold` were both gone. None came back until the last look, 3.4 seconds later. |
+| N7 | `hc server start` again, then `hc run --bg --name m1` with a name of the first start | The same `core.id`, a new `pid`, `live` 0, `finished` 3. The name was free: exit 0, with the new address `t4`. |
+| N8 | `systemd-inhibit --what=idle:sleep ... sleep infinity` in a terminal | `systemd-inhibit --list` had the hold. One second after `hc server stop` it was gone. |
+| N9 | The length in N3 | Computed: `<runtime>/<name>.sock` has 131 bytes, and `<runtime>/<name>.holder.<8 hex>.sock` has 147. So `hc` counts the path of the holder. With the limit of 107, a core name has at most 60 characters. No probe ran a name of 60 or 61. |
+
+N6 ran on an idle machine with two small terminals. It does not say how long a core with
+a real team takes.
+
 ## What stays open
 
 - macOS: no probe ran there. macOS has no `/proc`.
-- The time from `hc server stop` to the end of the core process.
+- The end of a core on a loaded machine, or with a real team.
+- A `herdr-core hold` with no `herdr-core serve`, for example after a crash.
 - The delivery of a first message to a member that waits on the trust prompt.
