@@ -52,6 +52,24 @@ func TestOpen(t *testing.T) {
 	}
 }
 
+// TestDirOf checks the session folder of a config folder of herdr.
+func TestDirOf(t *testing.T) {
+	t.Parallel()
+	compared := testutil.CountCases(t, 5)
+	for config, want := range map[string]string{
+		"/p/s/herdr/config":       "/p/s",
+		"/p/s/x/../herdr/config/": "/p/s",
+		"p/s/herdr/config":        "",
+		"/p/s/herdr/state":        "",
+		"":                        "",
+	} {
+		if got := session.DirOf(config); got != want {
+			t.Errorf("DirOf(%q) = %q, want %q", config, got, want)
+		}
+		compared()
+	}
+}
+
 // opened is a session folder that a case of TestOpenRefuses changes.
 type opened struct {
 	dir      string

@@ -312,7 +312,13 @@ R19 asks `agent-team smoke` for that, with one cheap turn.
 With a member, `agent-team stop <session> <member>` ends that member only (`hc kill`,
 `hc rm`).
 
-`agent-team stop [--keep] <session>`: refuse from a terminal of the core, which the chain of parents of the command shows, and
+`stop`, `hc` and `status` also run without `<session>`. They then use the one team of the project that runs. The project is the one of
+the working folder. A running team is a core, or a holder of terminals, whose `XDG_CONFIG_HOME` is `herdr/config` in a session folder of the
+project. Its name plays no part. `stop` and `status` print `session: <folder>` first, and `hc` does not, because its output can go into a
+program. With no such team, with more than one, or with a core whose environment cannot be read, the command does nothing and lists the
+teams that it found: a guess could end the wrong team. `start` always needs the folder: no core tells which build to start.
+
+`agent-team stop [--keep] [<session>]`: refuse from a terminal of the core, which the chain of parents of the command shows, and
 while a window of the herdr app is open on it, because the window starts the core
 again (U3). Remove the link of the viewer (section 5.10). End the core of this session
 with `hc server stop`. Then confirm that its processes are gone, and remove the session
@@ -322,9 +328,9 @@ command always ends the team, and no data is lost without the word of the user. 
 session stays: it holds the transcripts, which the improve step counts. The command also ends the cores that members started with a
 private name (section 5.8), after the core of the team is gone.
 
-`agent-team hc <session> -- <hc arguments>`: run `hc` against the team core
+`agent-team hc [<session>] -- <hc arguments>`: run `hc` against the team core
 with the environment above. It refuses when the core does not run, because `hc`
-would start an empty one. `agent-team hc --print-env <session>` prints
+would start an empty one. The `--` is required: without it, `agent-team hc ls` would name a session. `agent-team hc --print-env [<session>]` prints
 the variables, so that a shell function or the start of the herdr app can
 use them.
 

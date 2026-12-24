@@ -9,7 +9,8 @@
 
 ## Decision
 
-- **Three commands.** `agent-team start`, `stop` and `hc` take a session folder. They replace the shell
+- **Three commands.** `agent-team start`, `stop` and `hc` take a session folder. `stop` and `hc` also run without one: they use the one
+  team of the project that runs, and not the newest build, which can be another one. `start` needs the folder, because no core names it. They replace the shell
   functions that each user wrote.
 - **A core for each build.** The core name is a prefix and the session ID. The commands know a core by the
   session folder in the environment of its process, not by its name alone, and never ask `hc`, which starts a

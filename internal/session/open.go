@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/graphyard/agent-team/internal/herdr"
 	"github.com/graphyard/agent-team/internal/project"
@@ -36,6 +37,8 @@ type Session struct {
 	// Dir is the folder as the build wrote it: the files of the session hold
 	// this path.
 	Dir string
+	// Team is the name of the team.
+	Team string
 	// ConfigHome and StateHome are the XDG_CONFIG_HOME and the XDG_STATE_HOME
 	// of the core of the session.
 	ConfigHome, StateHome string
@@ -102,12 +105,22 @@ func Open(dir string) (*Session, error) {
 		return refuse("%v", err)
 	}
 	return &Session{
-		ID: m.SessionID, Dir: m.SessionDir, Hub: m.Hub, TrustPaths: m.TrustPaths, PassEnv: m.PassEnv,
+		ID: m.SessionID, Dir: m.SessionDir, Team: m.TeamName, Hub: m.Hub, TrustPaths: m.TrustPaths, PassEnv: m.PassEnv,
 		ConfigHome: filepath.Join(m.SessionDir, herdrDir, configDir),
 		StateHome:  filepath.Join(m.SessionDir, herdrDir, stateDir),
 		StateDir:   project.TeamStateDir(filepath.Dir(filepath.Dir(m.SessionDir)), m.TeamName),
 		Members:    members,
 	}, nil
+}
+
+// DirOf returns the session folder whose [Session.ConfigHome] has the path
+// config, or "" for a path of another form. The folder need not exist.
+func DirOf(config string) string {
+	dir, ok := strings.CutSuffix(filepath.Clean(config), string(filepath.Separator)+filepath.Join(herdrDir, configDir))
+	if !ok || !filepath.IsAbs(dir) {
+		return ""
+	}
+	return dir
 }
 
 // readMembers returns the members of the session folder dir with the manifest m,

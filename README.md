@@ -63,8 +63,8 @@ Run the commands from inside the project, or from a folder below it.
 | `agent-team build [--team T] [--session-file F] [--id ID]` | Fetches, writes the session folder and prints its path |
 | `agent-team explain [--team T] --member M` | Prints the merged persona, then the files that contributed to it |
 | `agent-team start [--task F] [--hc-prefix P] <session>` | Starts the herdr core and the members of a session, and returns when each member is ready. The hub gets the text of the file `F` |
-| `agent-team stop <session>` | Ends the team and its core. The session folder stays |
-| `agent-team hc [--print-env] <session> [-- <args>]` | Runs `hc` against the core of a session, or prints its environment |
+| `agent-team stop [<session>]` | Ends the team and its core. The session folder stays |
+| `agent-team hc [--print-env] [<session>] [-- <args>]` | Runs `hc` against the core of a session, or prints its environment |
 | `agent-team task check [--landing] <task folder> [<file>...]` | Checks the task files of a task folder (`task-brief.md`, `findings.md`, `status.md`, `log.md`, and each brief, report, review and verdict) against the task file templates and the rules for the files of the lead, and prints each problem. With `--landing`, it checks only `findings.md` and `status.md`, and refuses a finding that is not ready for a landing. Exit 1 if there is a problem |
 | `agent-team task cleanup [--apply] [--keep-branch] <task folder>` | Prints what the cleanup of a finished task removes, and why it may go. With `--apply`, it copies the task files to `archive/` of the work folder, and removes the task folder, its worktrees and its branch. It removes nothing that has no copy in the archive, at the remote or by a rebuild. `--keep-branch` keeps a branch that did not land. Exit 1 if it refuses |
 | `agent-team version` | Prints the version |
@@ -168,12 +168,14 @@ or your herdr config. Run these steps in bash, from the root of the project.
    fails. The core still runs. Attach to the member and answer, or stop the
    team.
 
-4. Attach to a member (ctrl+\ detaches), or send it a message:
+4. Attach to a member (ctrl+\ detaches), or send it a message. In a folder of
+   the project, `hc` and `stop` find the team that runs. When more than one
+   runs, name the session folder first: `agent-team hc "$dir" -- ls`.
 
    ```bash
-   agent-team hc "$dir" -- ls
-   agent-team hc "$dir" -- attach lead
-   agent-team hc "$dir" -- send lead "Review the open changes."
+   agent-team hc -- ls
+   agent-team hc -- attach lead
+   agent-team hc -- send lead "Review the open changes."
    ```
 
    In a team with `messages`, such as the core team `default`, the members
@@ -184,7 +186,7 @@ or your herdr config. Run these steps in bash, from the root of the project.
 
    Do not press ctrl+c twice in a member: it ends Claude. If your terminal
    takes ctrl+\, close the terminal tab or window to detach; the member
-   keeps running in the core. `agent-team hc "$dir" -- read lead` shows the
+   keeps running in the core. `agent-team hc -- read lead` shows the
    screen of a member without an attach.
 
    Each member runs in the `auto` permission mode. In this mode Claude Code
@@ -221,7 +223,7 @@ or your herdr config. Run these steps in bash, from the root of the project.
    question; an edit of another file, also in the main checkout, asks.
 
    A member that asks waits until you answer. Answer in its pane, after
-   `agent-team hc "$dir" -- attach <member>`, or in the [herdr app](#watch-the-team-in-the-herdr-app).
+   `agent-team hc -- attach <member>`, or in the [herdr app](#watch-the-team-in-the-herdr-app).
    For example, in the `manual` mode, for a shell command that reaches a
    folder outside the project, the dialog has these options:
 
@@ -242,7 +244,7 @@ or your herdr config. Run these steps in bash, from the root of the project.
    starts the core again, and then `stop` fails and says so.
 
    ```bash
-   agent-team stop "$dir"
+   agent-team stop
    ```
 
    To change a persona, stop the team, build again and start the new session.
