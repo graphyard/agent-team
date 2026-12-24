@@ -182,13 +182,14 @@ Read on 2026-12-24, and not run. The pages of Claude Code are
 
 | ID | Source | What it says |
 |---|---|---|
-| W1 | Authentication, "Authentication precedence" | Cloud provider variables, `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_API_KEY` come before `CLAUDE_CODE_OAUTH_TOKEN`. |
+| W1 | Authentication, "Authentication precedence", the whole list | 1: the cloud providers. 2: `ANTHROPIC_AUTH_TOKEN`. 3: `ANTHROPIC_API_KEY`. 4: `apiKeyHelper`. 5: `CLAUDE_CODE_OAUTH_TOKEN`. 6: the profiles with `ANTHROPIC_PROFILE`. 7: the login of `/login`. |
 | W2 | The same section, on the API key | "In interactive mode, you are prompted once to approve or decline the key, and your choice is remembered." |
 | W3 | Authentication | The token of `claude setup-token` lives for one year, and "authenticates with your Claude subscription". It allows no Remote Control and no claude.ai connectors. |
 | W4 | Environment variables, on a refresh token in a variable | "A refresh token works once, because the exchange replaces it". For the login file, this is an *inference*. |
 | W5 | Environment variables | `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` also removes `CLAUDE_CONFIG_DIR` from hooks. |
 | W6 | `hc schema` of hc 0.1.23, `Terminal` and `RunResult` | In `Terminal`, which `hc get` prints, `first_message` is "A template first message that was not sent; retained for later inspection." In `RunResult`, which `hc run` prints, it says "whether the first message went in". |
 | W7 | Authentication, on a login of its own for each config folder | The login ends at a fixed time, and use does not extend it. |
+| W8 | Environment variables (read up to character 200000 of 201816), and the settings page of the same docs | Seven names start with `CLAUDE_CODE_USE_`. Six select a provider: `BEDROCK`, `VERTEX`, `FOUNDRY`, `ANTHROPIC_AWS`, `ANTHROPIC_GOOGLE_CLOUD` and `MANTLE`. The seventh, `POWERSHELL_TOOL`, is no login. That the last two of the six belong to item 1 of W1 is an *inference*. `apiKeyHelper` can stand in any settings file. |
 
 ## Probes to run before landing C
 
