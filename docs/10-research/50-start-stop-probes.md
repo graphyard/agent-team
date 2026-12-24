@@ -5,7 +5,8 @@ Linux. The probes settle P4b and P10 of the
 [facts note](20-orchestrator-facts.md) and the question of `B-148`, for step
 S2a1 of the [orchestrator design](../40-orchestrator.md). Later probes tried one window of
 the app for several cores, the start and the end of a core, and, on 2026-12-24, a first
-message to a member on the trust prompt, and members with a Claude config of their own.
+message to a member on the trust prompt, members with a Claude config of their own, members with a private herdr name
+and listed variables, and `claude auth status`.
 
 The user ran these probes outside the team. Each probe had its own core with an
 `at-test-*` name and scratch XDG folders. The cores are stopped. The running
@@ -174,6 +175,39 @@ config was a new folder that `CLAUDE_CONFIG_DIR` named. Y1, Y2 and Y12 ran a bar
 Result: a config with three keys and a token in the environment of the core give a member that is
 ready with no dialog. After a success, `hc get` does not say that the first message went in.
 
+## Listed variables and a private herdr name
+
+hc 0.1.23, Claude Code 2.1.358, Linux, 2026-12-24. The setup was that of Y3 to Y11, with two changes. The core got
+14 variables: `CLAUDE_CONFIG_DIR`, `COLORTERM`, `HC_SESSION`, `HOME`, `LANG`, `LOGNAME`, `PATH`, `SHELL`, `TERM`, `USER`,
+`XDG_CONFIG_HOME`, `XDG_RUNTIME_DIR`, `XDG_STATE_HOME` and the token. Each launch removed `HC_TERMINAL_SOCKET`,
+`HC_TERMINAL_ID`, `HC_SCOPE` and `HC_SOCKET`, and set `HC_SESSION` to `<core>-<member>`.
+
+| ID | What ran | What happened |
+|---|---|---|
+| Z1 | The start of `developer` | `idle` with "auto mode on" after 2.1 seconds, at a load of 125. The status reached the team core. |
+| Z2 | The start of `lead` with a first message, which asks for a message to `developer` and its reply | Both messages arrived. The team core showed `working`, `idle` and `done`. The output of `hc run --bg` had `"first_message":{"sent":true,"started":true,"turn":0}`. |
+| Z3 | The `HC_*` variables of the processes | The `sh` that herdr starts for a member has the name of the team core and the other three. `claude` and its process `MainThread` have only the private name. |
+| Z4 | `hc ls --json` with the private name | Exit 0, and no terminal. With the name of the team core, the same command showed both members. The probe found no process of a core with the private name after the call. `hc server stop` with that name then gave exit 0 and `"stopped":true`. |
+| Z5 | The screen of a member that is `idle` | A part of the banner is an animation. The last line is the footer. |
+
+Result: a member needs none of the variables of herdr and none of the other variables of the user. Whether the
+call of Z4 left a core for a time is not settled.
+
+## What `claude auth status` says
+
+Claude Code 2.1.358, Linux, 2026-12-24. Each of the 15 cases had a throwaway config and a JSON answer on stdout, and nothing on stderr.
+
+| ID | Case | Exit | `loggedIn`, `authMethod`, `apiProvider` |
+|---|---|---|---|
+| Q1 | No login | 1 | false, `none`, `firstParty` |
+| Q2 | A real token of `claude setup-token`, also with an empty `ANTHROPIC_API_KEY` | 0 | true, `oauth_token`, `firstParty` |
+| Q3 | A made-up token | 0 | The same as Q2 |
+| Q4 | The token and `ANTHROPIC_AUTH_TOKEN` | 0 | The same as Q2 |
+| Q5 | The token and another login | 0 | `ANTHROPIC_API_KEY`: `api_key`. `apiKeyHelper` in `.claude/settings.json` or `.claude/settings.local.json` of the folder: `api_key_helper`. Each of the six names of W8, and `CLAUDE_CODE_USE_BEDROCK` in `env` of `.claude/settings.json`: `third_party`, with the provider. |
+| Q6 | The time of a call, and a search for the token in the files of the throwaway folder | | 0.1 to 0.2 seconds. It is in no file. |
+
+Result: the command shows which login wins, except `ANTHROPIC_AUTH_TOKEN`. It does not say if a token is valid.
+
 ## What the docs and the schema say
 
 Read on 2026-12-24, and not run. The pages of Claude Code are
@@ -260,8 +294,9 @@ view hc server stop; sleep 5; cores
 - The end of a core on a loaded machine, or with a real team.
 - A `herdr-core hold` with no `herdr-core serve`, for example after a crash.
 - An `hc send` to a member after its trust prompt was accepted, and the exit code of X1.
-- The output of `hc run --bg` after a first message that went in (Y4).
-- A token that is expired or wrong, and a start with a login of W1.
+- What a member with an expired or wrong token does. `claude auth status` does not show it (Q3).
+- Whether `status_ms` of `hc get` is the time of the last change of the status.
+- Whether a `Read` deny rule of Claude Code covers `/proc/<pid>/environ` and a login file through a link.
 - A second start with the config that the first one left, and a refresh of the login of Y12.
 - Whether a hook gets each variable of the core. Y7 is a Bash command.
 - The longest path that the trust prompt shows on one line.
