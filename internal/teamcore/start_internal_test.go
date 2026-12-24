@@ -24,10 +24,11 @@ import (
 )
 
 const (
-	dev    = "developer"
-	lead   = "lead"
-	auto   = "auto"
-	manual = "manual"
+	dev      = "developer"
+	lead     = "lead"
+	reviewer = "reviewer"
+	auto     = "auto"
+	manual   = "manual"
 	// token is a marked token with the form of a real one.
 	token = "sk-ant-marked-ABCDEFGHIJ-0123456789_xyz" //nolint:gosec // G101: a made-up token.
 	// marked is a value that no output has.
@@ -46,6 +47,8 @@ const (
 	// otherConfig is the config folder of a core that is not ours.
 	otherConfig = "/other/config"
 	members     = "members"
+	keyHub      = "hub"
+	keySchema   = "schema"
 )
 
 // memberSpec is one member of a test team. An empty mode is auto, and an empty
@@ -93,7 +96,7 @@ func newTeam(t *testing.T, hub string, specs ...memberSpec) *team {
 	}
 	slices.Sort(trust)
 	tm.writeJSON(filepath.Join(tm.dir, "manifest.json"), map[string]any{
-		"schema": 1, "session_id": sessionID, "session_dir": tm.dir, "team_name": "t", "hub": hub,
+		keySchema: 1, "session_id": sessionID, "session_dir": tm.dir, "team_name": "t", keyHub: hub,
 		members: personas, "trust_paths": slices.Compact(trust),
 	})
 	tm.writeJSON(filepath.Join(tm.dir, "herdr", "members.json"), map[string]any{members: args})
@@ -289,7 +292,7 @@ func TestStartStartsEachMember(t *testing.T) {
 	record, err := os.ReadFile(filepath.Join(tm.dir, "run.json"))
 	var fields map[string]any
 	if err != nil || json.Unmarshal(record, &fields) != nil ||
-		!maps.Equal(fields, map[string]any{"schema": 1.0, "core": coreName}) {
+		!maps.Equal(fields, map[string]any{keySchema: 1.0, "core": coreName}) {
 		t.Errorf("record %s, %v; want only schema 1 and core %s", record, err, coreName)
 	}
 	hasParts(t, "stdout", tm.out.String(), coreName, "0.1.23", tm.configDir(), "ready "+lead+"\n", "ready "+dev+"\n",
@@ -356,7 +359,7 @@ func (c *configCase) run(t *testing.T) {
 	} else if tm.exists(tm.configFile()) {
 		t.Error("there is a .claude.json")
 	}
-	if tm.left() == hasRecord || tm.exists(filepath.Join(tm.dir, "run.json")) {
+	if tm.exists(filepath.Join(tm.dir, "run.json")) {
 		t.Error("there is a record")
 	}
 }
@@ -524,15 +527,8 @@ func (tm *team) modes() {
 // folder that is a link.
 func checkNewConfig(tm *team) {
 	tm.t.Helper()
-	for file, mode := range map[string]fs.FileMode{tm.configDir(): 0o700, tm.configFile(): 0o600} {
-		info, err := os.Lstat(file)
-		if err != nil {
-			tm.t.Fatal(err)
-		}
-		if info.Mode().Perm() != mode {
-			tm.t.Errorf("%s has the mode %o, want %o", file, info.Mode().Perm(), mode)
-		}
-	}
+	tm.modes()
+
 	data, err := os.ReadFile(tm.configFile())
 	tm.check(err)
 	var got, want map[string]any
@@ -888,11 +884,11 @@ func TestStartGivesTaskToHub(t *testing.T) {
 		return slices.DeleteFunc(tm.fake.lines(), func(l string) bool { return !strings.HasPrefix(l, "hc run") })
 	}
 	compared := testutil.CountCases(t, 3)
-	t.Run("hub", func(t *testing.T) {
+	t.Run(keyHub, func(t *testing.T) {
 		t.Parallel()
 		defer compared()
 		for _, task := range []string{"", text} {
-			tm := newTeam(t, lead, memberSpec{name: dev}, memberSpec{name: lead}, memberSpec{name: "reviewer"})
+			tm := newTeam(t, lead, memberSpec{name: dev}, memberSpec{name: lead}, memberSpec{name: reviewer})
 			if task == "" {
 				tm.check(tm.start(StartOptions{}))
 			} else {
@@ -1278,7 +1274,7 @@ func TestStartCoreEnds(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			tm := newTeam(t, "", memberSpec{name: dev}, memberSpec{name: lead}, memberSpec{name: "reviewer"})
+			tm := newTeam(t, "", memberSpec{name: dev}, memberSpec{name: lead}, memberSpec{name: reviewer})
 			if c.noProc {
 				tm.host.Proc = filepath.Join(t.TempDir(), "none")
 			}
@@ -1298,7 +1294,7 @@ func TestStartCoreEnds(t *testing.T) {
 				return
 			}
 			tm.failed(err, "1 of 3 members")
-			hasParts(t, "stdout", tm.out.String(), "ready "+dev, "ready reviewer")
+			hasParts(t, "stdout", tm.out.String(), "ready "+dev, "ready "+reviewer)
 			hasParts(t, "stderr", tm.err.String(), lead+" is not ready: its terminal is gone", coreName+" runs")
 		})
 	}
@@ -1335,6 +1331,27 @@ func TestStartInterrupted(t *testing.T) {
 	tm.fake.ready = func(term *fakeTerm, _ string) { term.Status = statusNull }
 	tm.failed(tm.host.Start(ctx, tm.dir, StartOptions{}), "1 of 1 members")
 	hasParts(t, "stderr", tm.err.String(), "interrupted", coreName+" runs", "agent-team stop")
+	if lines := tm.fake.lines(); !strings.HasPrefix(lines[len(lines)-1], "hc get") {
+		t.Errorf("calls %q, want none after the interrupt", lines)
+	}
+}
+
+// TestStartStopsAtMember checks a member that does not start: start starts and
+// looks at no other one.
+func TestStartStopsAtMember(t *testing.T) {
+	t.Parallel()
+	tm := newTeam(t, "", memberSpec{name: dev}, memberSpec{name: lead}, memberSpec{name: reviewer})
+	tm.fake.answer = answers("hc run --bg --name "+lead, "", "no room", 1)
+	tm.failed(tm.start(StartOptions{}), "3 of 3 members")
+	hasParts(t, "stderr", tm.err.String(),
+		dev+" is not ready: start did not look at it, because "+lead+" did not start",
+		lead+" is not ready: hc run gave no address, with exit code 1: no room",
+		reviewer+" is not ready: it did not start, because "+lead+" did not start")
+	for _, line := range tm.fake.lines() {
+		if strings.HasPrefix(line, "hc get") || strings.Contains(line, "--name "+reviewer) {
+			t.Errorf("call %q", line)
+		}
+	}
 }
 
 // TestStartLooksAgain checks an answer of hc get that is no JSON: the next look

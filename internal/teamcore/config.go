@@ -150,8 +150,8 @@ type projectConfig struct {
 
 // writeConfig makes the Claude config folder dir, which trusts the folders of
 // trust and no other. It leaves the text of a config that is there as it is,
-// because Claude Code wrote it since. The program claude runs with env, whose varConfigDir is
-// dir, to give its version.
+// because Claude Code wrote it since. The program claude runs with env, whose
+// varConfigDir is dir, to give its version.
 func (h *Host) writeConfig(ctx context.Context, dir string, trust []string, claude string, env []string) error {
 	for _, d := range []string{filepath.Dir(dir), dir} {
 		info, err := os.Lstat(d)
@@ -160,16 +160,16 @@ func (h *Host) writeConfig(ctx context.Context, dir string, trust []string, clau
 		}
 	}
 	file := filepath.Join(dir, ".claude.json")
-	info, err := os.Lstat(file)
-	if err == nil {
-		return checkConfig(file, info.Mode(), trust)
-	}
-	err = os.MkdirAll(dir, dirPerm)
+	err := os.MkdirAll(dir, dirPerm)
 	if err == nil {
 		err = os.Chmod(dir, dirPerm)
 	}
 	if err != nil {
 		return fmt.Errorf("make the Claude config: %w", err)
+	}
+	info, err := os.Lstat(file)
+	if err == nil {
+		return checkConfig(file, info.Mode(), trust)
 	}
 	a := h.ask(ctx, claude, env, "--version")
 	version, _, _ := strings.Cut(strings.TrimSpace(a.stdout), " ")
@@ -183,9 +183,9 @@ func (h *Host) writeConfig(ctx context.Context, dir string, trust []string, clau
 	return writeJSON(file, config)
 }
 
-// checkConfig checks the config file, with the mode mode, of an earlier start:
-// it must trust each folder of trust, or a member stops at the trust prompt. It
-// sets the modes of the file and of its folder.
+// checkConfig checks the config file of an earlier start: it must be a regular
+// file that trusts each folder of trust, or a member stops at the trust prompt.
+// It sets the mode of the file.
 func checkConfig(file string, mode fs.FileMode, trust []string) error {
 	if !mode.IsRegular() {
 		err := errNoFile
@@ -195,9 +195,6 @@ func checkConfig(file string, mode fs.FileMode, trust []string) error {
 		return fmt.Errorf("%s %w", file, err)
 	}
 	data, err := os.ReadFile(file) //nolint:gosec // G304: the config of the session.
-	if err == nil {
-		err = os.Chmod(filepath.Dir(file), dirPerm)
-	}
 	if err == nil {
 		err = os.Chmod(file, filePerm)
 	}

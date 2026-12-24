@@ -153,8 +153,8 @@ func TestCoreFolder(t *testing.T) {
 		tm.fake.stop(coreName)
 		gone := filepath.Join(t.TempDir(), "gone")
 		tm.addCore(9, roleServe, coreName, gone)
-		tm.failed(tm.stop(), coreName)
-		if len(tm.cores()) != 1 {
+		tm.failed(tm.stop(), "another core has the name "+coreName)
+		if len(tm.cores()) != 1 || len(tm.fake.lines()) > 0 {
 			t.Errorf("processes %v, want the other core", tm.cores())
 		}
 	})
