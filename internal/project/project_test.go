@@ -11,12 +11,14 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/project"
 	"github.com/graphyard/agent-team/internal/schema"
 	"github.com/graphyard/agent-team/internal/sources"
+	"github.com/graphyard/agent-team/internal/testutil"
 )
 
 func writeFile(t *testing.T, p, content string) {
@@ -127,6 +129,53 @@ func TestFindInvalid(t *testing.T) {
 			}
 			if !strings.Contains(err.Error(), tc.msg) {
 				t.Errorf("err = %q, want it to contain %q", err, tc.msg)
+			}
+		})
+	}
+}
+
+func TestRebuiltFiles(t *testing.T) {
+	t.Parallel()
+	const first = "/rebuilt_files/0"
+	compared := testutil.CountCases(t, 9)
+	tests := []struct {
+		name string
+		yaml string
+		want []string
+		msg  string // the error holds it; empty means no error
+	}{
+		{"no key", "{}\n", nil, ""},
+		{"an empty list", "rebuilt_files: []\n", nil, ""},
+		{
+			"a good list, in its order", "rebuilt_files: [\"bin/\", \"coverage*\", \"!bin/keep\"]\n",
+			[]string{"bin/", "coverage*", "!bin/keep"},
+			"",
+		},
+		{"a # that is not first", "rebuilt_files: [\"a#b\"]\n", []string{"a#b"}, ""},
+		{"an empty pattern", "rebuilt_files: [\"\"]\n", nil, first},
+		{"a line end", "rebuilt_files: [\"bin/\\n*\"]\n", nil, first},
+		{"a comment of git", "rebuilt_files: [\"bin/\", \"#bin/\"]\n", nil, "/rebuilt_files/1"},
+		{"a number", "rebuilt_files: [1]\n", nil, first},
+		{"no list", "rebuilt_files: bin/\n", nil, "/rebuilt_files"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			root := t.TempDir()
+			writeFile(t, filepath.Join(root, ".agent-team", "project.yaml"), tc.yaml)
+			p, err := project.Find(root)
+			if tc.msg != "" {
+				if !errors.Is(err, schema.ErrInvalid) || !strings.Contains(err.Error(), tc.msg) {
+					t.Errorf("err = %v, want an ErrInvalid that holds %q", err, tc.msg)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(p.RebuiltFiles, tc.want) {
+				t.Errorf("RebuiltFiles = %q, want %q", p.RebuiltFiles, tc.want)
 			}
 		})
 	}
