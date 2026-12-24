@@ -31,8 +31,8 @@ const usage = `usage: agent-team <command>
   build [--team T] [--session-file F] [--id ID]         fetch, write the session folder and print its path
   explain [--team T] --member M                         print the merged persona and the files that contributed to it
   start [--task F] [--hc-prefix P] <session>            start the team of a session folder and wait until it is ready
-  stop <session>                                        end the team of a session folder and its herdr core
-  hc [--print-env] <session> [-- <args>]                run hc on the core of a session, or print its environment
+  stop [<session>]                                      end the team of a session folder and its herdr core
+  hc [--print-env] [<session>] [-- <args>]              run hc on the core of a session, or print its environment
   task check [--landing] <task folder> [<file>...]      check the task files of a task folder against the templates
   task cleanup [--apply] [--keep-branch] <task folder>  print what the cleanup of a task does; do it with --apply
   version                                               print the version

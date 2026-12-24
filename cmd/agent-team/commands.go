@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -66,8 +67,8 @@ var (
 	errFlagAfter     = errors.New("a flag goes before the task folder")
 	errLandingFile   = errors.New("--landing takes no <file>")
 	errOneSession    = errors.New("give one session folder, after the flags")
-	errHCArgs        = errors.New("give the arguments of hc after the session folder and --")
-	errEnvArgs       = errors.New("--print-env takes one session folder and no arguments of hc")
+	errHCArgs        = errors.New("give the arguments of hc after --")
+	errEnvArgs       = errors.New("--print-env takes no arguments of hc")
 )
 
 // usageError is an error in the command line. run prints the usage line of
@@ -88,6 +89,8 @@ type call struct {
 	rest                          []string
 	landing, apply, keepBranch    bool
 	printEnv                      bool
+	// passed holds the arguments after the first "--" of a spec with passes.
+	passed []string
 }
 
 // spec describes one command.
@@ -95,7 +98,10 @@ type spec struct {
 	synopsis   string
 	flags      []string
 	positional bool
-	run        func(c *call) error
+	// passes tells that the arguments after the first "--" go to another
+	// program.
+	passes bool
+	run    func(c *call) error
 }
 
 // specs returns the commands other than version, by name.
@@ -117,10 +123,10 @@ func specs() map[string]spec {
 			synopsis: "start [--task F] [--hc-prefix P] <session>",
 			flags:    []string{flagTask, flagHCPrefix}, positional: true, run: cmdStart,
 		},
-		nameStop: {synopsis: "stop <session>", positional: true, run: cmdStop},
+		nameStop: {synopsis: "stop [<session>]", positional: true, run: cmdStop},
 		nameHC: {
-			synopsis: "hc [--print-env] <session> [-- <args>]",
-			flags:    []string{flagPrintEnv}, positional: true, run: cmdHC,
+			synopsis: "hc [--print-env] [<session>] [-- <args>]",
+			flags:    []string{flagPrintEnv}, positional: true, passes: true, run: cmdHC,
 		},
 		nameTaskCheck: {
 			synopsis: nameTaskCheck + " [--landing] <task folder> [<file>...]",
@@ -152,6 +158,10 @@ func (s spec) parse(args []string) (*call, error) {
 			fs.StringVar(targets[n], n, "", "")
 		}
 	}
+	// The flag package drops a "--" that comes first, so the cut is before it.
+	if i := slices.Index(args, "--"); s.passes && i >= 0 {
+		args, c.passed = args[:i], args[i+1:]
+	}
 	err := fs.Parse(args)
 	if err != nil {
 		return nil, &usageError{err}
@@ -175,14 +185,19 @@ func (e environment) startDir() (string, error) {
 	return dir, nil
 }
 
+// project finds the project of the working folder.
+func (e environment) project() (*project.Project, error) {
+	dir, err := e.startDir()
+	if err != nil {
+		return nil, err
+	}
+	return project.Find(dir)
+}
+
 // findProject finds the project and returns it with the options of
 // locking: the core library and the cache folder.
 func (e environment) findProject() (*project.Project, locking.Options, error) {
-	dir, err := e.startDir()
-	if err != nil {
-		return nil, locking.Options{}, err
-	}
-	p, err := project.Find(dir)
+	p, err := e.project()
 	if err != nil {
 		return nil, locking.Options{}, err
 	}
@@ -485,6 +500,24 @@ func (c *call) session() (string, error) {
 	return c.path(c.rest[0]), nil
 }
 
+// sessionOrRunning returns the session folder of the command line, or the one of
+// the team of the project that runs. For a folder that it found, it writes the
+// line "session: <folder>" to say.
+func (c *call) sessionOrRunning(say io.Writer) (string, error) {
+	if len(c.rest) > 0 {
+		return c.session()
+	}
+	p, err := c.env.project()
+	if err != nil {
+		return "", err
+	}
+	dir, err := c.host().RunningTeam(p.Root)
+	if err != nil {
+		return "", err
+	}
+	return dir, put(say, fmt.Sprintln("session:", dir))
+}
+
 func cmdStart(c *call) error {
 	dir, err := c.session()
 	if err != nil {
@@ -494,7 +527,7 @@ func cmdStart(c *call) error {
 }
 
 func cmdStop(c *call) error {
-	dir, err := c.session()
+	dir, err := c.sessionOrRunning(c.stdout)
 	if err != nil {
 		return err
 	}
@@ -504,18 +537,22 @@ func cmdStop(c *call) error {
 // cmdHC runs hc on the core of a session and ends with its exit code, or prints
 // the environment for it.
 func cmdHC(c *call) error {
+	switch {
+	case c.printEnv && len(c.passed) > 0:
+		return &usageError{errEnvArgs}
+	case !c.printEnv && len(c.passed) == 0:
+		return &usageError{errHCArgs}
+	default:
+	}
+	// The output can go into a program, so it has no line about the session.
+	dir, err := c.sessionOrRunning(io.Discard)
+	if err != nil {
+		return err
+	}
 	if c.printEnv {
-		dir, err := c.session()
-		if err != nil {
-			return &usageError{errEnvArgs}
-		}
 		return c.host().PrintEnv(dir)
 	}
-	const before = 2 // the session folder and --
-	if len(c.rest) <= before || c.rest[1] != "--" {
-		return &usageError{errHCArgs}
-	}
-	code, err := c.host().HC(c.ctx, c.path(c.rest[0]), c.rest[before:])
+	code, err := c.host().HC(c.ctx, dir, c.passed)
 	if err != nil {
 		return err
 	}

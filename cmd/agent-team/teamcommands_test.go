@@ -5,10 +5,12 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -32,26 +34,42 @@ const (
 type builtTeam struct {
 	dir  string
 	exec func(args ...string) result
+	// proc is the folder of the processes, and root the one of the project.
+	proc, root string
+	// from returns exec for the working folder dir.
+	from func(dir string) func(args ...string) result
 }
 
 // builtSession builds the session "mine" of the fixture, with a proc folder and
 // the environment vars for its commands.
-func builtSession(t *testing.T, vars ...string) builtTeam {
+func builtSession(t *testing.T, vars ...string) *builtTeam {
 	t.Helper()
 	f := lockedFixture(t)
 	dir := strings.TrimSpace(f.mustOK(t, nameBuild, idFlag, mySession))
-	proc := filepath.Join(f.root, "proc")
-	write(t, filepath.Join(proc, "5", "cmdline"), "/bin/herdr-core\x00serve\x00")
-	write(t, filepath.Join(proc, "5", "environ"),
-		"HC_SESSION=c-mine\x00XDG_CONFIG_HOME="+filepath.Join(dir, "herdr", "config")+"\x00")
-	return builtTeam{dir, func(args ...string) result {
-		var out, errb bytes.Buffer
-		code := run(context.Background(), args, &out, &errb, environment{
-			dir:  filepath.Dir(dir),
-			host: &teamcore.Host{Environ: vars, Proc: proc, Stdin: strings.NewReader("input")},
-		})
-		return result{code, out.String(), errb.String()}
-	}}
+	b := &builtTeam{dir: dir, root: f.root, proc: filepath.Join(f.root, "proc")}
+	b.core(t, 5, "serve", "c-mine", dir)
+	b.from = func(folder string) func(args ...string) result {
+		return func(args ...string) result {
+			var out, errb bytes.Buffer
+			code := run(context.Background(), args, &out, &errb, environment{
+				dir:  folder,
+				host: &teamcore.Host{Environ: vars, Proc: b.proc, Stdin: strings.NewReader("input")},
+			})
+			return result{code, out.String(), errb.String()}
+		}
+	}
+	b.exec = b.from(filepath.Dir(dir))
+	return b
+}
+
+// core adds a process of the core name with the folders of the session folder
+// dir.
+func (b *builtTeam) core(t *testing.T, pid int, role, name, dir string) {
+	t.Helper()
+	folder := filepath.Join(b.proc, strconv.Itoa(pid))
+	write(t, filepath.Join(folder, "cmdline"), "/bin/herdr-core\x00"+role+"\x00")
+	write(t, filepath.Join(folder, "environ"),
+		"HC_SESSION="+name+"\x00XDG_CONFIG_HOME="+filepath.Join(dir, "herdr", "config")+"\x00")
 }
 
 // TestTeamCommandUsage checks each error in the command line.
@@ -62,7 +80,6 @@ func TestTeamCommandUsage(t *testing.T) {
 		{nameStart, "s", extra},
 		{nameStart, "s", taskFlag, "f"},
 		{nameStart, "--app", "s"},
-		{nameStop},
 		{nameStop, "s", extra},
 		{nameStop, "--keep", "s"},
 		{nameHC},
@@ -70,10 +87,13 @@ func TestTeamCommandUsage(t *testing.T) {
 		{nameHC, "s", dashes},
 		{nameHC, "s", "ls"},
 		{nameHC, "s", "ls", dashes},
-		{nameHC, envFlag},
+		{nameHC, "ls"},
+		{nameHC, dashes},
+		{nameHC, "s", extra, dashes, "ls"},
+		{nameHC, envFlag, "s", extra},
 		{nameHC, envFlag, "s", dashes, "ls"},
 	}
-	compared := testutil.CountCases(t, 14)
+	compared := testutil.CountCases(t, 16)
 	for _, args := range cases {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			t.Parallel()
@@ -212,9 +232,141 @@ func TestHCCommand(t *testing.T) {
 	if want := (result{9, "ls --all\ninput", "no\n"}); r != want {
 		t.Errorf("%+v, want %+v", r, want)
 	}
-	r = command(nameHC, envFlag, dir)
-	if r.code != 0 || !strings.HasPrefix(r.stdout, "unset HC_SCOPE\nexport HC_SESSION='c-mine'\n") {
-		t.Errorf("%+v, want the environment", r)
+	// Without the folder, and with an argument of hc that has the name of a flag
+	// of the command.
+	for _, folder := range [][]string{{}, {mySession}} {
+		r = command(slices.Concat([]string{nameHC}, folder, []string{dashes, "ls", envFlag})...)
+		if want := (result{9, "ls --print-env\ninput", "no\n"}); r != want {
+			t.Errorf("%q: %+v, want %+v", folder, r, want)
+		}
+	}
+	for _, folder := range [][]string{{}, {dir}} {
+		r = command(append([]string{nameHC, envFlag}, folder...)...)
+		if r.code != 0 || !strings.HasPrefix(r.stdout, "unset HC_SCOPE\nexport HC_SESSION='c-mine'\n") {
+			t.Errorf("%q: %+v, want the environment", folder, r)
+		}
+	}
+}
+
+// findCase is a set of running cores for a command without a session.
+type findCase struct {
+	// prepare changes the cores, and returns the working folder and the end of
+	// the error; "" is the error of the session b.dir, which was found.
+	prepare func(t *testing.T, b *builtTeam) (string, string)
+}
+
+// findCases returns the cases of TestFindSession by their names. The core of the
+// team c-mine runs before each one.
+func findCases() map[string]findCase {
+	stopMine := func(t *testing.T, b *builtTeam) {
+		t.Helper()
+		remove(t, filepath.Join(b.proc, "5", "cmdline"))
+	}
+	none := func(root string) string { return "no team of " + root + " runs\n" }
+	return map[string]findCase{
+		"one": {func(_ *testing.T, b *builtTeam) (string, string) { return b.root, "" }},
+		"none": {func(t *testing.T, b *builtTeam) (string, string) {
+			t.Helper()
+			stopMine(t, b)
+			return b.root, none(b.root)
+		}},
+		"two": {func(t *testing.T, b *builtTeam) (string, string) {
+			t.Helper()
+			other := filepath.Join(filepath.Dir(b.dir), "other")
+			b.core(t, 6, "hold", "c-other", other)
+			return b.root, "more than one team of " + b.root + " runs: name the session\n" +
+				b.dir + " (team default, core c-mine)\n" + other + " (core c-other)\n"
+		}},
+		"of another project": {func(t *testing.T, b *builtTeam) (string, string) {
+			t.Helper()
+			stopMine(t, b)
+			other := filepath.Join(t.TempDir(), project.DirName, "sessions", "theirs")
+			b.core(t, 6, "serve", "c-theirs", other)
+			// A core that a person made in another folder is no team.
+			b.core(t, 7, "serve", "c-hand", t.TempDir())
+			return b.root, none(b.root) + "other projects:\n" + other + " (core c-theirs)\n"
+		}},
+		"unreadable": {func(t *testing.T, b *builtTeam) (string, string) {
+			t.Helper()
+			skipRoot(t)
+			b.core(t, 6, "serve", "c-x", "/x")
+			write(t, filepath.Join(b.proc, "6", "status"), "Uid:\t"+strconv.Itoa(os.Getuid())+"\t0\t0\t0\n")
+			chmod(t, filepath.Join(b.proc, "6", "environ"), 0, filePerm)
+			return b.root, "cannot read the environment of herdr-core (PID 6), so its team is not known\n"
+		}},
+		"the folder is gone": {func(t *testing.T, b *builtTeam) (string, string) {
+			t.Helper()
+			stopMine(t, b)
+			gone := filepath.Join(filepath.Dir(b.dir), "gone")
+			b.core(t, 6, "serve", "c-gone", gone)
+			return b.root, gone + " is not a session folder\n"
+		}},
+		"no process folder": {func(t *testing.T, b *builtTeam) (string, string) {
+			t.Helper()
+			b.proc = filepath.Join(t.TempDir(), "none")
+			return b.root, "cannot look for the team on this system: name the session\n"
+		}},
+		"through a link": {func(t *testing.T, b *builtTeam) (string, string) {
+			t.Helper()
+			link := filepath.Join(t.TempDir(), "link")
+			err := os.Symlink(b.root, link)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rel, err := filepath.Rel(b.root, b.dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			b.core(t, 5, "serve", "c-mine", filepath.Join(link, rel))
+			return b.root, ""
+		}},
+		"from a worktree": {func(t *testing.T, b *builtTeam) (string, string) {
+			t.Helper()
+			tree := t.TempDir()
+			write(t, filepath.Join(tree, project.DirName, "project.yaml"), "default_team: project:teams/dev\n")
+			return tree, none(tree) + "other projects:\n" + b.dir + " (team default, core c-mine)\n"
+		}},
+	}
+}
+
+// TestFindSession checks the session that a command uses when the command line
+// names none: the one team of the project that runs.
+func TestFindSession(t *testing.T) {
+	t.Parallel()
+	commands := map[string][]string{nameStop: {nameStop}, nameHC: {nameHC, dashes, "ls"}}
+	compared := testutil.CountCases(t, 9*2)
+	for name, c := range findCases() {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := builtSession(t)
+			write(t, filepath.Join(b.dir, "run.json"), runRecord)
+			folder, want := c.prepare(t, b)
+			for command, args := range commands {
+				out := ""
+				if want == "" || strings.HasSuffix(want, "gone is not a session folder\n") {
+					found := cmp.Or(strings.TrimSuffix(want, " is not a session folder\n"), b.dir)
+					if command != nameHC {
+						out = "session: " + found + "\n"
+					}
+				}
+				// The host of the test has no program hc.
+				err := cmp.Or(want, "hc is not on the PATH\n")
+				if r := b.from(folder)(args...); r != (result{1, out, "agent-team: " + err}) {
+					t.Errorf("%s: %+v, want %q and the error %q", command, r, out, err)
+				}
+				compared()
+			}
+		})
+	}
+}
+
+// TestFindSessionNeedsProject checks a command with no session in a folder of
+// no project.
+func TestFindSessionNeedsProject(t *testing.T) {
+	t.Parallel()
+	r := builtSession(t).from(t.TempDir())(nameStop)
+	if r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, project.DirName) {
+		t.Errorf("stop outside a project: %+v, want an error that names %s", r, project.DirName)
 	}
 }
 

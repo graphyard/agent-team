@@ -2497,8 +2497,8 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 | `agent-team build [--team T] [--session-file F] [--id ID]` | `fetch`, then writes the session folder and prints its path |
 | `agent-team explain [--team T] --member M` | Prints the merged persona, then its effective configuration (section 9.4), then the files that contributed to it |
 | `agent-team start [--task F] [--hc-prefix P] <session>` | Starts the herdr core and the members of a session, and returns when each member is ready. The hub gets the text of the file `F` ([design](40-orchestrator.md#52-commands)) |
-| `agent-team stop <session>` | Ends the team and its core. The session folder stays |
-| `agent-team hc [--print-env] <session> [-- <args>]` | Runs `hc` against the core of a session, or prints its environment |
+| `agent-team stop [<session>]` | Ends the team and its core. The session folder stays |
+| `agent-team hc [--print-env] [<session>] [-- <args>]` | Runs `hc` against the core of a session, or prints its environment |
 | `agent-team task check [--landing] <task folder> [<file>...]` | Checks the task files of a task folder against the templates in effect, or, with `--landing`, if its findings let the task land (section 10.1). Writes nothing |
 | `agent-team task cleanup [--apply] [--keep-branch] <task folder>` | Prints what the cleanup of a finished task removes, and why it may go. With `--apply`, it copies the task files to the archive, and removes the task folder, its worktrees and its branch (section 10.2) |
 | `agent-team version` | Prints the agent-team version |
@@ -2508,6 +2508,9 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 
 Without `--team`, a command uses `default_team` from `project.yaml`, or
 else `core:teams/default`.
+
+Without `<session>`, a command uses the one running team of the project
+([design](40-orchestrator.md#52-commands)).
 
 Cache: `<user cache>/agent-team/libs/<host>/<owner>/<repo>/<commit>/`.
 `<user cache>` is `$XDG_CACHE_HOME`, or `~/.cache` when it is not set, on
