@@ -104,7 +104,8 @@ func goodChoices() []string {
 		"- the flag; Reason: `docs/a.md`", "- the flag;\n  reason: docs/a.md", "- the flag\n  ; reason: docs/a.md",
 		"- the flag\nand the limit; reason: docs/a.md", "- the flag, the limit; reason: docs/a.md",
 		"- the flag: its default; reason: docs/a.md", "- all; reason: docs/a.md", "- ?; reason: docs/a.md",
-		"- none, the rule is new; reason: docs/a.md",
+		"- none, the rule is new; reason: docs/a.md", "- the flag <name>; reason: docs/a.md",
+		"- <name> is a new flag; reason: docs/a.md",
 		item + "docs/a.md#any-text", item + "docs/a.md#a#b", item + "docs/a.md#", item + "main.go#L3",
 		item + "docs/my page.md", item + "docs/empty.md", item + "link.md", item + "out.md",
 		item + "https://example.com/t/1", item + "https://example.com/a#b", item + "https://localhost",
@@ -160,6 +161,7 @@ func refusedForms() []refusedChoice {
 		{"- ; reason: docs/a.md", kBadValue, nobody},
 		{"- none; reason: docs/a.md", kBadValue, nobody},
 		{"- <choices>; reason: docs/a.md", kBadValue, ": item 1" + text},
+		{"- <choices> ; reason: docs/a.md", kBadValue, ": item 1" + text},
 	}
 }
 
@@ -196,7 +198,7 @@ func refusedPlaces() []refusedChoice {
 func TestDesignChoicesValues(t *testing.T) {
 	t.Parallel()
 	refused := slices.Concat(refusedForms(), refusedPlaces())
-	const wantPasses, wantRefused = 35, 61
+	const wantPasses, wantRefused = 37, 62
 	if len(goodChoices()) != wantPasses || len(refused) != wantRefused {
 		t.Fatalf("%d values pass and %d are refused, want %d and %d",
 			len(goodChoices()), len(refused), wantPasses, wantRefused)
