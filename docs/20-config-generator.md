@@ -10,7 +10,8 @@
 > ([ADR 0037](90-decisions/0037-task-file-templates.md),
 > [ADR 0050](90-decisions/0050-lead-files-and-task-design.md),
 > [ADR 0051](90-decisions/0051-recorded-design-reasons.md)) and the command
-> `agent-team task cleanup` (section 10.2).
+> `agent-team task cleanup` (section 10.2,
+> [ADR 0052](90-decisions/0052-task-cleanup-command.md)).
 > Of the protocols between members (section 7.9,
 > [ADR 0039](90-decisions/0039-protocols-between-members.md)), built: the
 > protocol file, the include of a role, the merge of the files of a protocol,
@@ -299,7 +300,9 @@ name that the core does not declare, a branch pin and a pin below the
 files that git ignores and that a rebuild makes again, so that nobody needs a
 copy of them. The schema refuses an empty pattern, a line end, and a leading `#`,
 which git reads as a comment. The schema version stays 2: an older `agent-team`
-refuses the unknown key.
+refuses the unknown key. git reads the patterns, and the list counts for each
+worktree of a task. A list that names each file is a refusal of
+`agent-team task cleanup` ([section 10.2](#102-agent-team-task-cleanup), R34).
 
 **The core library** is always available and is not listed. It is embedded
 in the `agent-team` binary (`go:embed`) and written to the cache under
@@ -467,7 +470,7 @@ design choice (`fragments/recorded-reasons.md`,
 [ADR 0051](90-decisions/0051-recorded-design-reasons.md)). The definition of done and `adversarial-reviewer`
 include the rule of a mutant (`fragments/mutants.md`), and `reviewer` and
 `adversarial-reviewer` include the rule that they change no file of a worktree
-and run no cleanup step there in a probe (`fragments/no-worktree-change.md`). Both also take the rule that they write
+and remove nothing of the task in a probe (`fragments/no-worktree-change.md`). Both also take the rule that they write
 their own findings first (`fragments/own-findings-first.md`) and the questions for the
 review of a plan (`fragments/plan-questions.md`) through their protocols.
 `lead` and `developer` name the capability
@@ -2461,12 +2464,183 @@ that it adds.
 
 ### 10.2 `agent-team task cleanup`
 
-`agent-team task cleanup [--apply] [--keep-branch] <task folder>` checks a task
-folder with its worktrees and branches, and prints the plan. With `--apply` it
-copies each file but those of the worktrees to `archive/<task id>/` of the work
-root, writes a record of the run there, and removes the worktrees, the branches
-that landed and the folder. The design is in the
-[plan](80-development/plans/2026-12-24-task-cleanup-plan.md).
+`agent-team task cleanup [--apply] [--keep-branch] <task folder>` archives a finished
+task and removes its folder, its worktrees and its branch. The flags come before the
+folder. Without `--apply`, the command checks and prints the plan. It then writes no
+file outside git, and in git only what a fetch writes: new objects and
+`refs/remotes/<remote>/<default branch>`.
+[ADR 0052](90-decisions/0052-task-cleanup-command.md) has the reason for each choice.
+The [plan](80-development/plans/2026-12-24-task-cleanup-plan.md) has the probes behind
+the statements about git and the system.
+
+| Thing | How the command finds it |
+|---|---|
+| The project | From the working folder, as `task check` does. It reads no lock file and no library |
+| The work root | The parent of the task folder. It must be the work root of this project for a team with the name of that folder. The command resolves the links of both paths one time, and then uses only the resolved path |
+| The task ID | The name of the folder: a date, `-`, then lowercase letters, digits and `-`, as the listing of the work root has it |
+| The repositories | The repository of the project, that of each folder in `worktrees/`, and each one that a record of this task names |
+| The remote | `origin`, or the only remote. The command needs it only when the repository has a commit to prove: a worktree in the task folder, or the branch `task/<task id>` |
+| The default branch | The answer of `git ls-remote --symref <remote> HEAD`, and not the local record of it |
+| "Landed" | After a fetch, the commit is in `refs/remotes/<remote>/<default branch>` |
+| The rebuilt paths | `.codegraph/`, and `rebuilt_files` of the `project.yaml` of the home project (section 7.2), for each worktree |
+
+**The output.** The plan has one line for each path that goes, with the reason. For a
+worktree, it has the folder, the number of files that are in the commit, and each
+topmost rebuilt path:
+
+```text
+copy      briefs/brief-developer.md   to the archive, then remove
+worktree  worktrees/proj              812 files are in commit 1a2b3c4d, which is in origin/main
+rebuilt   worktrees/proj/.codegraph/  agent-team rebuilds it
+branch    task/2026-12-11-login       1a2b3c4d is in origin/main
+folder    /data/.../2026-12-11-login  and 6 folders below it
+to do this, run the command again with --apply
+```
+
+**The exit code.** 0: the command printed the plan, did the cleanup, or found nothing
+to do. 1: a refusal, an error, or a stop after a change. 2: a usage error, with the
+usage line. `agent-team task` alone, or with a word that is no command, is a usage
+error too, and names the two commands of `task`.
+
+**The steps.**
+
+| Step | What it does | When it stops here | A second run |
+|---|---|---|---|
+| 1 | Checks the working folder, the project, the work root and the ID | Nothing changed | Starts again |
+| 2 | Goes through the task folder and each worktree. Writes the manifest in memory: path, kind, identity, size, SHA-256 | Nothing changed | Starts again |
+| 3 | Fetches, and checks each repository, worktree and branch | Only new remote refs | Starts again |
+| 4 | Compares the manifest with the archive. Prints all refusals, or the plan. The run without `--apply` ends here | Nothing changed | Starts again |
+| 5 | Locks the task folder with `flock`, or the archive when the folder is gone. Does steps 2 to 4 again. Stops when the plan is not the one that this run printed | Nothing changed | Starts again |
+| 6 | Copies each file that the archive lacks, and syncs it to the disk | A part of the archive, and maybe `cleanup.part` | Sees the good copies, removes `cleanup.part`, copies the rest |
+| 7 | Writes the record of this run, `cleanup-<n>.txt`, into the archive, and syncs it | A full archive, and maybe `cleanup.part` | Writes a record of its own with the next number |
+| 8 | For each worktree: removes its files, then `.git`, then its folders, then its registration with `git worktree remove` | A worktree with fewer files, or only a registration | Goes on: a record names the worktree, so a missing file is no change |
+| 9 | For each branch that landed: `git update-ref --no-deref -d refs/heads/task/<task id> <commit>` | No worktree | Finds the repository in a record, and removes the branch |
+| 10 | Hashes each file of the task folder and its copy, compares both with the manifest, and removes the file by its name | Fewer files. Each missing one is in the archive | Goes on |
+| 11 | Removes the folders, the deepest first, and the task folder last | Fewer folders | Goes on |
+| 12 | Adds `result done` to the record, and prints `cleanup done` with the path of the archive | No task folder | Prints `nothing to do`, and exits 0 |
+
+- **A run after the end.** With no task folder and a record, the command looks for what
+  the records name. When nothing is left, it prints `nothing to do`, and exits 0. With no
+  folder and no record, it exits 1: the caller can have typed a wrong ID.
+- **ctrl+c.** The command looks for a stop before each file and each step. The git
+  commands of steps 8 and 9 run in a process group of their own, so ctrl+c does not end
+  them half way.
+- **A changed file.** The command stops at the first one and names it. The file stays.
+- **The order.** The files of a worktree go before the branch, and all git work comes
+  before the task folder. So a missing task folder means that all the rest is gone.
+
+**The archive.** The command writes each copy to a new file `cleanup.part`, gives it its
+right name with a hard link, and then removes `cleanup.part`. A link fails when the name
+exists, so a copy never goes over a file, and a stop never leaves half a copy under a
+real name.
+
+**The record.** Each run writes its own record before the first removal, in the same way.
+A run reads all records of the archive, and the newest one wins. The last word of a
+`branch` line is `landed` or `kept`:
+
+```text
+run 2026-12-24T11:02:03Z agent-team <version>
+file <SHA-256> <size> "briefs/brief-developer.md"
+worktree "/data/.../worktrees/proj" commit <id> repository "/home/u/proj/.git"
+rebuilt "/data/.../worktrees/proj/bin/"
+branch "task/<task id>" commit <id> repository "/home/u/proj/.git" landed
+result done 2026-12-24T11:02:09Z
+```
+
+#### The refusals
+
+The command prints all refusals of steps 1 to 4, but for two: R1 comes alone, and R2 and
+R3 end step 1. When there is a refusal, it changes nothing. No flag skips one.
+`--keep-branch` keeps the branch, so R25 has no loss to refuse, and R28 and R29 do not
+come: R26 then proves the commit of each worktree.
+
+| ID | Case | How the command sees it | What the user does |
+|---|---|---|---|
+| R1 | The shell of the caller is in the task folder or a worktree | The working folder, with its links resolved | Runs `cd` to the main checkout |
+| R2 | The folder is not a child of the work root | The table of this section | Gives the right path, or changes to the right project |
+| R3 | `archive/`, or another name that is no task ID | The form of the ID | Nothing: the folder is no task |
+| R4 | A run folder | No `task-brief.md`, no `brief-*.md` at the top or in `briefs/`, and no record in the archive | Removes it by hand, if it is old |
+| R5 | No folder and no record. The message names the archive folder when it exists | The listing of the work root and of the archive | Looks at the ID |
+| R6 | A link, a pipe, a socket or a device, also in place of the task folder. In a worktree, a link of the commit or in a rebuilt path is fine | The kind of each entry | Removes it, or puts a real file there |
+| R7 | A mount at or below the folder | The list of mounts of the system | Unmounts it |
+| R8 | The list of mounts cannot be read | An error of the read | Repairs the cause, for example a system with no `/proc` |
+| R9 | A file with no read right | The hash fails | Runs `chmod` on that file |
+| R10 | A read-only folder | `access(2)` on the work root, the task folder and each folder in it that is not empty | Runs `chmod` on that folder |
+| R11 | A task file at the top with the name `cleanup.part` or `cleanup-<number>.txt` | The name | Renames it |
+| R12 | `archive/`, `archive/<task id>/` or a folder in it is a link or a file | The kind of each part | Repairs the archive |
+| R13 | An archive entry of the name is no regular file, or a record has a full line of no known form | The kind; the reader of the records | Repairs the archive |
+| R14 | The archive has the file with another content | The SHA-256 | Renames the old copy in the archive |
+| R15 | No `git` | Not on `PATH`, and the project is in a repository or `worktrees/` has an entry | Installs git |
+| R16 | git fails on a repository | A `.git` exists, and git exits with an error | Repairs the repository |
+| R17 | An entry of `worktrees/` that git does not know as a worktree | `git rev-parse` in it, and `git worktree list` | Looks at it, and moves it out |
+| R18 | A worktree in another place of the task folder | A `.git` file outside `worktrees/<name>/`, or a path of `git worktree list` | Runs `git worktree remove` on it |
+| R19 | A branch that goes is in use in a worktree outside the task folder, or in the main checkout | `git worktree list` | Switches that worktree to another branch |
+| R20 | A changed, staged, missing or untracked file, at most 20 of them and the count | `git status`, and for an untracked file the list of rebuilt paths | Commits it, or moves it out |
+| R21 | An ignored file that no rebuild makes again. One line for each file, or for a folder that holds only such files | The list of rebuilt paths | Moves it out, adds the pattern to `rebuilt_files`, or updates the main checkout |
+| R22 | A locked worktree | `git worktree list` | Runs `git worktree unlock` |
+| R23 | An open merge, rebase, cherry-pick, revert or bisect, or a ref of this worktree only | The files of its git folder, and its own refs | Ends it |
+| R24 | A submodule | The commit, or a folder `modules` in its git folder | Removes the worktree by hand |
+| R25 | A branch with commits that did not land, at most 20 of them and the count | "Landed" of this section | Lands them, or uses `--keep-branch` |
+| R26 | A worktree on no branch, with a commit that no branch, tag or remote ref holds | `git for-each-ref --contains` | Makes a branch for it |
+| R27 | A worktree whose folder is gone, with a staged change | `git diff-index --cached HEAD` in its git folder | Decides about the change |
+| R28 | No remote, or some and none is `origin`, and there is a commit to prove | `git remote` | Names the remote `origin` |
+| R29 | The remote names no default branch, and there is a commit to prove | The answer has no `ref:` line | Sets it at the remote |
+| R30 | No network, or another failure of the fetch, and there is a commit to prove | `git ls-remote` or `git fetch` fails | Tries again |
+| R31 | A second run at the same time | `flock` fails in step 5 | Waits |
+| R32 | A tracked file that git cannot make again, or a filter that fails | The bytes (step 3 of the next section) | Copies the file out, or repairs the filter |
+| R33 | The branch `task/<task id>` is a symbolic ref | `git symbolic-ref -q` | Runs `git symbolic-ref --delete` |
+| R34 | `rebuilt_files` names each file | git calls a file with a random name a rebuilt path | Corrects the list |
+
+#### The proof that nothing is lost
+
+**The walk.** One function of `internal/taskclean` removes a file or a folder, by one name
+in the handle of its folder. The walk goes down one folder at a time, and compares the
+identity of each folder that it opens with the manifest. So a link that takes the place of
+a folder is not followed. An entry that is not in the manifest stays, and the command stops
+and names it.
+
+**The mounts.** The handle of a folder does not stop at a mount, so the command reads the
+list of mounts of the system. A mount that comes after the check changes the identity of
+its folder, and the walk stops.
+
+**A worktree.** Its files go through the same walk. `git worktree remove` gets the call only
+when the folder is gone, and then it removes only the registration. With files in the
+folder, it removes ignored files, files behind an index bit and an open merge with no word.
+The command knows that git or a rebuild can make each file again:
+
+1. The walk hashes each file of the commit. Of a file in no commit, it takes the kind and
+   the identity.
+2. `git status` shows no staged and no changed file. A file that is missing in the folder
+   only is fine when a record names this worktree.
+3. **Bytes decide, not git.** Each file of the commit has the bytes of its blob, or those
+   that `git cat-file --filters` makes with the attributes of the commit. A link has the
+   target that is in its blob.
+4. **The list decides about each other file.** It must be a rebuilt path. The command does
+   not read `.gitignore` for this, so it says the same after the walk removed that file.
+5. The commit is in the default branch of the remote, or a ref holds it.
+6. Right before the removal, the walk hashes each file of the commit again. Right before
+   `.git` goes, it reads HEAD again, and stops when HEAD is another commit.
+
+**The branch.** `git update-ref` removes the ref only when it still has the commit that was
+checked. Right before it, the command looks again if a worktree uses the branch (R19) and
+if the branch is a symbolic ref (R33).
+
+**What the proof does not cover:**
+
+- A program that writes into a file, or puts another one in its place, between the last
+  comparison and the removal. All members have stopped at that point.
+- A file in a rebuilt path. Nobody compares it: the project says that a rebuild makes it.
+- A wrong pattern in `rebuilt_files`, for example `*.md`. The plan shows each path.
+- A filter that takes its text from another place than the commit.
+- A commit in a worktree on no branch between the last look at HEAD and the removal of
+  `.git`.
+- Commits that only the log of a worktree or of a removed branch names, for example from
+  before an amend.
+- `config.worktree`, the text of a commit message that was not used, and modes, owners,
+  times and extended attributes. The archive keeps the content and the `x` bit.
+- A folder that is moved while the walk has it open. Its files go, and each one has its
+  copy.
+- A disk that says "synced" and loses the data.
 
 ## 11. Performance
 
