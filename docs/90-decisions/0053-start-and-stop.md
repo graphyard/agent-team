@@ -5,7 +5,7 @@
 - Amends: [ADR 0001](0001-claude-isolation-for-team-members.md) (the login, and a config folder of its own),
   [ADR 0044](0044-guard-hook-and-member-boundary.md) (the folder of the user's Claude config, the tools that the
   guard reads, three rules, and the key `guard.status`),
-  [ADR 0035](0035-auto-mode-and-named-deny-rules.md) (two `Read` deny rules)
+  [ADR 0035](0035-auto-mode-and-named-deny-rules.md) (two `Read` deny rules, and an allow rule of the lead)
 
 ## Decision
 
@@ -139,8 +139,8 @@ the name of the login file in any folder.
 Each team was started by hand, with shell functions that each user wrote. A core of an older build stayed in use, each
 member stopped at a trust prompt, and a member that waited on a dialog was found by a look at each pane. The facts about
 herdr and Claude Code come from probes ([Probes for starting and stopping a team](../10-research/50-start-stop-probes.md)).
-The owner decided the landings, the end of a team, the viewer and the Claude config on 2026-12-23 and 2026-12-24
-(SS-1 to SS-12 of the plan).
+The owner decided the landings, the end of a team, the viewer, the Claude config, the listed variables, the private names, the rules
+of the guard and `status` on 2026-12-23 and 2026-12-24 (SS-1 to SS-17 of the plan).
 
 ## Related
 

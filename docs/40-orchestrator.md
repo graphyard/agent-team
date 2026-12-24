@@ -635,7 +635,7 @@ the allow form with native rules. So each such guard keeps its prompt rule.
 | M9 | A missed relay; a member that stops with no message. | Run additive-list-merge, owner stops (c) and (e) | `watch` for each member that ends a turn, and the notes of herdr to the orchestrator. | S2b; S2c2 |
 | M10 | A stale core; a rebuild that does not reach the members. | G6; run 2026-12-12 D8 | A core for each build; `stop` checks that the core is down. | S2a1 |
 | M11 | The context of the lead fills up; one session runs for days. | Run commit-check-script P-10; R33 "Why" | At most one task in each of two lanes (R33); resume from `status.md` (R9). | S2c2; S2d |
-| M12 | A member types into another member through `hc`. | Run 2026-12-12 D1 | The launch cuts the inherited `hc` path. | S2f |
+| M12 | A member types into another member through `hc`. | Run 2026-12-12 D1 | The launch cuts the inherited `hc` path, and the guard refuses a direct call. | S2a1 |
 
 ### 6.2 A leaner process workflow
 
@@ -820,10 +820,12 @@ repository.
   stops it.
 - Ships: `start` (with `--task` and `--hc-prefix`, without the refusals of
   step 2 and `--check`), `stop` of the whole team, `hc`
-  with `--print-env`; the environment rule without the exception for a
-  caller inside the team core; the core name; the start record. The README
+  with `--print-env`, `status`; the listed variables, without the exception for a
+  caller inside the team core; the core name; the start record; the private herdr name of each
+  member (section 5.8); the three rules of the
+  [guard](20-config-generator.md#the-guard-and-the-member-boundary) on secrets, the git config and herdr. The README
   section "Run a team under herdr" shrinks to build, start and attach. The step has three
-  landings: the three commands, then the removal of the session folder, then the
+  landings: the four commands, then the removal of the session folder, then the
   viewer of section 5.10 and the hold.
 - Removes: the edits of `team.sh` and `gui.sh` for each session, the member
   loop of the README, the stale core (G6), the team space and the labels
@@ -894,8 +896,8 @@ needs no `hc` and no probe, and it removes the `cd` of both coordinators
   and a member gets a fresh context, or starts in its task worktree, with
   one command.
 - Ships: `watch`, `restart` (with `--cwd` if P8 allows it, and the R23
-  count), `stop` of one member, `status`, `read`, and `start --check`. The Claude
-  config of a session is in S2a1 (section 7.2). The
+  count), `stop` of one member, `read`, and `start --check`. The Claude
+  config of a session and `status` are in S2a1 (section 7.2). The
   owner decided on 2026-12-15 that the worktree start moves here from
   S2g.
 - Removes: the watch loop of the outside session (`improve-candidates.md`
@@ -1028,17 +1030,15 @@ backlog page.
 
 - Goal: only the orchestrator reaches the team core, and no start runs with
   the hook off.
-- Ships: the launch of section 5.8, the persona setting for the team core,
-  and the refusals of `start` step 2.
+- Ships: the persona setting for the team core, and the refusals of `start`
+  step 2. The private name of section 5.8 is in S2a1.
 - Removes: no owner work. It removes the risk of D1 and of the backlog items
   on `disableAllHooks`, managed settings and two teams.
-- Checks: live tests: in a member, `hc ls` shows no team member and
-  `hc send` to the orchestrator fails, while its status and `SendMessage`
-  still work (P5); `start` refuses each setting with an error that names
+- Checks: live tests: `start` refuses each setting with an error that names
   the file; a second team in the same project is refused; `start --check`
   still runs next to a running team.
 - R-IDs: C1, C2. Items: `B-053`, `B-054`
-  (in part), `B-078`, `B-080`, `B-007` (the `HC_*` part).
+  (in part), `B-078`, `B-080`.
 - Probes: P5, P9, P15.
 - Leaves: a deliberate bypass.
 
@@ -1100,13 +1100,13 @@ owner decision S2a1-W, and the note, a dated record, still says S2b.
 
 | ADR | Decision | Step | Changes |
 |---|---|---|---|
-| [0053](90-decisions/0053-start-and-stop.md) | The commands `start`, `stop` and `hc`; the environment rule; a core for each build; the start record; the Claude config of a session; one window through a viewer core. | S2a1 | amends [ADR 0001](90-decisions/0001-claude-isolation-for-team-members.md) and [ADR 0044](90-decisions/0044-guard-hook-and-member-boundary.md) |
+| [0053](90-decisions/0053-start-and-stop.md) | The commands `start`, `stop`, `hc` and `status`; the listed variables; the private herdr name of each member; three rules of the guard; a core for each build; the start record; the Claude config of a session; one window through a viewer core. | S2a1 | amends [ADR 0001](90-decisions/0001-claude-isolation-for-team-members.md) and [ADR 0044](90-decisions/0044-guard-hook-and-member-boundary.md) |
 | [0052](90-decisions/0052-task-cleanup-command.md) | The command `task cleanup`. `land` gets its own ADR. | S2a2 | amends [ADR 0010](90-decisions/0010-team-workflow.md), [ADR 0013](90-decisions/0013-lead-runs-plain-git.md), [ADR 0018](90-decisions/0018-review-rules-in-core.md), [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md), [ADR 0047](90-decisions/0047-subfolders-of-a-task-folder.md) and [ADR 0049](90-decisions/0049-merge-gate-in-core.md) |
-| later | The commands `watch`, `restart`, `status` and `read`, `stop` of one member, `start --check`; a fresh context is a new process; the worktree start. | S2b | amends ADR 0010 (where a member starts), if the worktree start ships |
+| later | The commands `watch`, `restart` and `read`, `stop` of one member, `start --check`; a fresh context is a new process; the worktree start. | S2b | amends ADR 0010 (where a member starts), if the worktree start ships |
 | later | Rename `lead` to `development-lead`; `AskUserQuestion` is a known tool. | S2c1 | amends ADR 0010 and ADR 0013 (the name) |
 | later | The orchestrator member: the user channel, `AskUserQuestion` for it alone, the members as its children, the writers of `status.md` and `log.md`, `task check`. | S2c2 | amends ADR 0010 |
 | later | The commit of the hand-off by the orchestrator, and the project commit in `manifest.json`. | S2d | — |
-| later | Members without the team core; the refusals of `start`. | S2f | — |
+| later | The member that keeps the team core; the refusals of `start`. | S2f | — |
 | 0044 | A guard hook and a member boundary: hooks that fail closed, the refusal log, the guards. | S2g | amends [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md) |
 | later | The task spaces in the herdr app. | S2h | — |
 
@@ -1143,7 +1143,7 @@ plan, the slice plan of each step names its items, and these moves apply:
 | "Add a guard against the destructive commands" | Team workflow follow-up | done ([ADR 0044](90-decisions/0044-guard-hook-and-member-boundary.md)), so the row is closed |
 | "The orchestrator reads back the summary tab" | S2 | S2c2; it closes, because no one relays a dialog |
 | "Lighter paths for small changes" | Team workflow follow-up | S2c3 (R2) |
-| "Reserve more env names in the persona `env`" | an owner decision | S2f, for `HC_*` |
+| "Reserve more env names in the persona `env`" | an owner decision | S2a1, for `HC_*`, `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_OAUTH_TOKEN` |
 | "Backport `I-23`" | Team workflow follow-up | done in group G3, so the row is closed ([ADR 0036](90-decisions/0036-round-files-and-start-of-a-task.md)); it was before S2c2 |
 | "The commands `agent-team doctor` and `agent-team smoke`" | Team workflow follow-up | unchanged; `start --check` is the smaller check until then |
 
@@ -1447,8 +1447,6 @@ approved their fixes on 2026-12-15.
 
 - The exit codes and the output format of `watch`, and the event fields
   (P2).
-- How a command that a member runs finds its session folder: from
-  `HC_SESSION` and the start records, or from a variable of the launch.
 - The name of the persona setting for the team core (section 5.8).
 - The format of the improve state file.
 - The remote, the branch and the time limit of `land`, and whether it reads
