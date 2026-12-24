@@ -411,8 +411,8 @@ func TestPlainDenyOfClaudePatch(t *testing.T) {
 	const rm = "Bash(rm:*)"
 	tests := []struct {
 		name, deny string
-		below      []string // the deny list of the developer below its own rules; nil for the error
-		want       string   // the start of the error
+		below      []string // the deny list of the developer below its own rules
+		wantErr    string   // the start of the error; "" for none
 	}{
 		{
 			"plain list without Agent", `["Bash(agent-team task cleanup*)", "Bash(rm:*)"]`, nil,
@@ -427,7 +427,7 @@ func TestPlainDenyOfClaudePatch(t *testing.T) {
 			[]string{denyCleanup, rm},
 			"",
 		},
-		{"map form", `{add: ["Bash(rm:*)"]}`, append(claudeDeny()[1:], rm), ""},
+		{"map form", `{add: ["Bash(rm:*)"]}`, append(rulesBut(claudeDeny(), toolAgent), rm), ""},
 	}
 	compared := testutil.CountCases(t, 4)
 	for _, tt := range tests {
@@ -438,8 +438,8 @@ func TestPlainDenyOfClaudePatch(t *testing.T) {
 			})
 			team, err := f.env.Team(defaultTeam, "", vars())
 			switch {
-			case tt.below == nil:
-				want := tt.want + ": the lower layers do not have it"
+			case tt.wantErr != "":
+				want := tt.wantErr + ": the lower layers do not have it"
 				if err == nil || err.Error() != want || !errors.Is(err, resolve.ErrListChange) {
 					t.Errorf("err = %v, want %q", err, want)
 				}

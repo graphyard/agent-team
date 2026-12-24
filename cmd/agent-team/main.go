@@ -51,14 +51,13 @@ const (
 var errReported = errors.New("reported")
 
 // environment holds the place a command works in. The zero value uses the
-// working folder and the user cache folder.
+// working folder, and the cache folder and the data folder of the user.
 type environment struct {
 	// dir is the folder where the search for the project starts.
 	dir string
 	// cacheDir is the library cache folder.
 	cacheDir string
-	// dataDir is the data folder of agent-team, which holds the work roots; "" is
-	// the one of the user.
+	// dataDir is the data folder of agent-team. Only "task cleanup" reads it.
 	dataDir string
 	// core holds the files of the core library; nil is the embedded core
 	// library. Tests set a fixture core here.

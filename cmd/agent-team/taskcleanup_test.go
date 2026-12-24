@@ -18,11 +18,8 @@ import (
 
 // Names that the cleanup tests use more than once.
 const (
-	cleanupCmd      = "cleanup"
-	applyFlag       = "--apply"
-	keepFlag        = "--keep-branch"
-	cleanupID       = "2026-12-11-login"
-	cleanupSynopsis = "agent-team task cleanup [--apply] [--keep-branch] <task folder>"
+	applyFlag = "--apply"
+	cleanupID = "2026-12-11-login"
 )
 
 // cleanupWorld is a project in no repository, with a task folder.
@@ -50,7 +47,7 @@ func newCleanupWorld(t *testing.T) *cleanupWorld {
 
 func (w *cleanupWorld) exec(ctx context.Context, args ...string) result {
 	var out, errb bytes.Buffer
-	code := run(ctx, append([]string{taskCmd, cleanupCmd}, args...), &out, &errb, w.env)
+	code := run(ctx, append([]string{taskCmd, "cleanup"}, args...), &out, &errb, w.env)
 	return result{code, out.String(), errb.String()}
 }
 
@@ -141,10 +138,7 @@ func TestTaskCleanupDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir(gone)
-	err = os.Remove(gone)
-	if err != nil {
-		t.Fatal(err)
-	}
+	remove(t, gone)
 	r = w.exec(t.Context(), applyFlag, w.task)
 	if r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, "working folder: ") || !isThere(w.task) {
 		t.Errorf("in a removed folder: %+v", r)
@@ -163,7 +157,7 @@ func TestTaskCleanupKeepBranch(t *testing.T) {
 	if r.code != 1 || !strings.Contains(r.stderr, "has no remote origin") {
 		t.Errorf("without the flag: %+v", r)
 	}
-	r = w.exec(t.Context(), keepFlag, w.task)
+	r = w.exec(t.Context(), "--keep-branch", w.task)
 	if r.code != 0 || r.stderr != "" || !strings.Contains(r.stdout, "it stays") {
 		t.Errorf("with the flag: %+v", r)
 	}
@@ -172,7 +166,7 @@ func TestTaskCleanupKeepBranch(t *testing.T) {
 func TestTaskCleanupUsage(t *testing.T) {
 	t.Parallel()
 	w := newCleanupWorld(t)
-	const usageLine = "usage: " + cleanupSynopsis + "\n"
+	const usageLine = "usage: agent-team task cleanup [--apply] [--keep-branch] <task folder>\n"
 	cases := []struct {
 		name string
 		args []string

@@ -318,8 +318,8 @@ func gitWorkflowPhrases() []string {
 func TestCleanupOrder(t *testing.T) {
 	t.Parallel()
 	prompt := personaText(t, leadPersona)
-	_, after, found := strings.Cut(prompt, "{{include \"protocols/red-run-exception.md#lead\"}}")
-	if !found || !strings.HasPrefix(strings.TrimSpace(after), "{{include \""+cleanupFragment+"\"}}") {
+	_, after, found := strings.Cut(prompt, includeOf("protocols/red-run-exception.md#lead"))
+	if !found || !strings.HasPrefix(strings.TrimSpace(after), includeOf(cleanupFragment)) {
 		t.Errorf("the lead does not include %s after its protocols", cleanupFragment)
 	}
 	const task = "'{{team.work_dir}}/<task id>'"
