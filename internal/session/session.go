@@ -349,7 +349,7 @@ func (w *writer) member(team *resolve.Team, m *resolve.Member, core string) (mem
 	if err != nil {
 		return memberOutput{}, err
 	}
-	launch, err := launchScript(w.id, m.Name, team.WorkRoot, out)
+	launch, err := launchScript(w.id, m.Name, m.SessionName, team.WorkRoot, out)
 	if err != nil {
 		return memberOutput{}, err
 	}

@@ -162,24 +162,36 @@ const (
 	coreUnreadable                  // a core that cannot be read
 )
 
-// findCore looks for the core name of the session folder with the config folder
-// config. The name "" is not known. The first state in this order counts: a
-// core that cannot be read, ours, another name, a name that is taken, a holder.
-func findCore(proc, name, config string) (coreState, core, error) {
+// cores returns each core and each holder that runs.
+func cores(proc string) ([]core, error) {
 	all, err := herdrProcesses(proc)
 	if err != nil {
-		return coreDown, core{}, err
+		return nil, err
 	}
-	found := make(map[coreState]core)
+	found := make([]core, 0, len(all))
 	for _, p := range all {
 		role := p.role()
 		if role != roleServe && role != roleHold {
 			continue
 		}
-		c := core{
+		found = append(found, core{
 			pid: p.PID, serve: role == roleServe, unreadable: p.Unreadable,
 			name: value(p.Env, varSession), config: value(p.Env, varConfigHome), state: value(p.Env, varStateHome),
-		}
+		})
+	}
+	return found, nil
+}
+
+// findCore looks for the core name of the session folder with the config folder
+// config. The name "" is not known. The first state in this order counts: a
+// core that cannot be read, ours, another name, a name that is taken, a holder.
+func findCore(proc, name, config string) (coreState, core, error) {
+	all, err := cores(proc)
+	if err != nil {
+		return coreDown, core{}, err
+	}
+	found := make(map[coreState]core)
+	for _, c := range all {
 		s := c.stateFor(name, config)
 		if _, there := found[s]; !there {
 			found[s] = c

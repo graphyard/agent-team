@@ -19,6 +19,8 @@
   sees them in a review. It holds names and no values, because the file is in git. `start` prints the names that it passed, that are not set,
   and that members often need and did not get. It prints no value. There is no setting for the `PATH`: the one of the caller has the `bin/`
   folder of the environment already, and no rule of a single project goes into the command.
+- **A private herdr name for each member.** Its launch sets `HC_SESSION` to its own name and removes the other variables of herdr.
+  So `hc` in a script of a member reaches an empty core, and not the team and not the core of the user. `stop` ends such cores too.
 - **Three rules of the guard**, for the direct calls of a member: it does not read the environment of a process or a login file, it does not
   write a git config or a hook, and it does not run herdr or control the team. The token of the members lives for one year, a git config can hold a command that
   runs as the user, and a member that types into another one speaks with the voice of the user. For the first two rules, a test runs many

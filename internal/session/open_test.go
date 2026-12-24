@@ -74,8 +74,22 @@ type openRefusal struct {
 	want   string
 }
 
+// noPrivateName takes the private name of one member out of the manifest.
+func noPrivateName(t *testing.T, o *opened) string {
+	t.Helper()
+	all, _ := o.manifest["members"].(map[string]any) //nolint:errcheck,revive // nil fails below.
+	member, ok := all["reviewer"].(map[string]any)
+	if !ok {
+		t.Fatal("the manifest has no reviewer")
+	}
+	delete(member, "hc_session")
+	o.save(t)
+	return o.dir
+}
+
 // openRefusals returns the cases of TestOpenRefuses by their names.
 func openRefusals() map[string]openRefusal {
+	const older = "built by an older agent-team: build again"
 	move := func(t *testing.T, o *opened) string {
 		t.Helper()
 		to := filepath.Join(filepath.Dir(o.dir), "moved")
@@ -124,8 +138,9 @@ func openRefusals() map[string]openRefusal {
 		},
 		"no JSON":        {file("manifest.json", "x"), "manifest.json: invalid character"},
 		"another schema": {set("schema", 2), "manifest.json: schema 2, want 1"},
-		"no session_dir": {set("session_dir", ""), "built by an older agent-team: build again"},
-		"no pass_env":    {set("pass_env", nil), "built by an older agent-team: build again"},
+		"no session_dir": {set("session_dir", ""), older},
+		"no hc_session":  {noPrivateName, older},
+		"no pass_env":    {set("pass_env", nil), older},
 		"moved":          {move, "the folder was moved or copied from "},
 		"another ID":     {set("session_id", "other"), `session_id "other" is not the name of the folder, "refused"`},
 		"invalid ID": {
@@ -157,7 +172,7 @@ func TestOpenRefuses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	compared := testutil.CountCases(t, 13)
+	compared := testutil.CountCases(t, 14)
 	for _, name := range slices.Sorted(maps.Keys(cases)) {
 		c := cases[name]
 		t.Run(name, func(t *testing.T) {

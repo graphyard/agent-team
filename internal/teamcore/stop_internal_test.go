@@ -201,6 +201,109 @@ func TestStopRefuses(t *testing.T) {
 	}
 }
 
+// privateCase is a stop of a team with cores that members started.
+type privateCase struct {
+	prepare func(tm *team)
+	stops   []string // stops are the names of the cores that hc server stop gets.
+	homes   []string // homes are the XDG folders of the last stop.
+	stays   int      // stays is the number of cores that run after it.
+	fails   []string // fails is in the error; nil is a stop.
+}
+
+// privateCases returns the cases of TestStopEndsPrivateCores by their names.
+func privateCases() map[string]privateCase {
+	plain := func(tm *team, name string) { tm.fake.start(name, []string{varSession + "=" + name}) }
+	// The folders of the user, as a member has them when its script sets them.
+	folders := []string{varConfigHome + "=/u/config", varStateHome + "=/u/state"}
+	return map[string]privateCase{
+		"one": {func(tm *team) { plain(tm, private(dev)) }, []string{coreName, private(dev)}, nil, 0, nil},
+		"two": {
+			func(tm *team) {
+				plain(tm, private(dev))
+				tm.fake.start(private(lead), append([]string{varSession + "=" + private(lead)}, folders...))
+			}, []string{coreName, private(dev), private(lead)}, folders, 0, nil,
+		},
+		"started during the stop": {
+			func(tm *team) {
+				tm.fake.answer = func(_ string, p *program) (int, bool) {
+					if value(p.env, varSession) == coreName {
+						plain(tm, private(dev))
+					}
+					return 0, false
+				}
+			}, []string{coreName, private(dev)}, nil, 0, nil,
+		},
+		"it stays": {
+			func(tm *team) {
+				plain(tm, private(dev))
+				tm.fake.answer = func(_ string, p *program) (int, bool) {
+					return 0, value(p.env, varSession) != coreName
+				}
+			},
+			[]string{coreName, private(dev)},
+			nil, 1,
+			[]string{private(dev), "still runs (PID ", "agent-team stop '", sessionID + "'"},
+		},
+		"of another session": {
+			func(tm *team) { plain(tm, "t-"+dev+"-zz99") }, []string{coreName}, nil, 1, nil,
+		},
+	}
+}
+
+// check compares the calls and the output of a stop that gave err.
+func (c *privateCase) check(tm *team, err error) {
+	tm.t.Helper()
+	if c.fails == nil {
+		tm.check(err)
+		want := append(make([]string, 0, len(c.stops)+1), "stopped "+c.stops[0])
+		for _, name := range c.stops[1:] {
+			want = append(want, "stopped "+name+" (a core that a member started)")
+		}
+		hasParts(tm.t, "stdout", tm.out.String(), strings.Join(append(want, "kept "+tm.dir), "\n")+"\n")
+	} else {
+		tm.failed(err, c.fails...)
+	}
+	stops := make([]string, 0, len(tm.fake.calls))
+	var homes []string
+	for _, call := range tm.fake.calls {
+		if call.line != callStop {
+			tm.t.Errorf("call %q", call.line)
+		}
+		stops = append(stops, value(call.env, varSession))
+		homes = slices.DeleteFunc(slices.Clone(call.env), func(kv string) bool {
+			return !strings.HasPrefix(kv, varConfigHome+"=") && !strings.HasPrefix(kv, varStateHome+"=")
+		})
+	}
+	if !slices.Equal(stops, c.stops) {
+		tm.t.Errorf("stops %q, want %q", stops, c.stops)
+	}
+	if len(c.stops) > 1 && !slices.Equal(homes, c.homes) {
+		tm.t.Errorf("the last stop has the folders %q, want %q", homes, c.homes)
+	}
+	if len(tm.cores()) != c.stays {
+		tm.t.Errorf("processes %v, want %d", tm.cores(), c.stays)
+	}
+}
+
+// TestStopEndsPrivateCores checks the cores that members started with their
+// private names: stop ends each one after the core of the team, with the
+// folders of that core.
+func TestStopEndsPrivateCores(t *testing.T) {
+	t.Parallel()
+	compared := testutil.CountCases(t, 5)
+	for name, c := range privateCases() {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			synctest.Test(t, func(t *testing.T) {
+				tm := running(t)
+				c.prepare(tm)
+				c.check(tm, tm.stop())
+			})
+		})
+	}
+}
+
 // comeBack makes the fake start the core pid with the environment vars again,
 // at the time after its stop.
 func (tm *team) comeBack(pid int, after time.Duration, vars []string) {

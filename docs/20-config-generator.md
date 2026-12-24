@@ -2397,6 +2397,11 @@ A POSIX shell script that:
    persona value is used, except for a variable of a core tool (section
    7.7). Each `env` key must be a shell variable name (a
    letter or `_`, then letters, digits or `_`), or the build fails.
+   Then it unsets `HC_SOCKET`, `HC_SCOPE`, `HC_TERMINAL_ID` and
+   `HC_TERMINAL_SOCKET`, and exports `HC_SESSION`, the private herdr name of
+   the member, which is the name of its Claude session. So `hc` in a script of
+   a member never reaches the core of the team
+   ([ADR 0053](90-decisions/0053-start-and-stop.md)).
 3. `exec`s the provider command with every argument from 9.1, using
    absolute paths.
 
@@ -2428,7 +2433,7 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 - `pass_env`: the sorted names of `pass_env` of the project, or an empty list
   ([the variables of the members](#72-project-files)).
 - Each library: name, git URL, ref, resolved commit.
-- Each member: the merged persona as JSON (its `prompt` is the rendered
+- Each member: `hc_session`, its private herdr name (section 9.2); the merged persona as JSON (its `prompt` is the rendered
   text, with the includes expanded and without a trailing newline), the
   effective configuration,
   the source files that contributed, and the hash of each file written for
@@ -2447,7 +2452,7 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
     `core:<name>`;
   - `tools.allow` and `tools.deny`: the rules as passed to Claude, sorted,
     without repeats;
-  - `env`: each variable that `launch` exports, including
+  - `env`: each variable that `launch` exports but `HC_SESSION`, including
     `DISABLE_AUTOUPDATER`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY` and the four
     `GIT_CONFIG_*` variables with their fixed values;
   - `mcp_servers`: the servers of `claude/mcp.json`, each with `command`,

@@ -17,6 +17,7 @@
   "members": {
     "lead": {
       "persona_ref": "core:personas/lead",
+      "hc_session": "default-lead-dd56de",
       "persona": {
         "capabilities": [
           "tool",

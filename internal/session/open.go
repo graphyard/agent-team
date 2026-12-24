@@ -18,6 +18,9 @@ import (
 // as the build wrote it, in its place.
 var ErrFolder = errors.New("not a usable session folder")
 
+// errOlder is the reason for a session that has not each field of its manifest.
+const errOlder = "%s: built by an older agent-team: build again"
+
 // folderError is the reason of an [ErrFolder], without the text of ErrFolder.
 type folderError string
 
@@ -55,6 +58,9 @@ type Member struct {
 	Name string   // Name is the name of the member.
 	Mode string   // Mode is the permission mode of its persona.
 	Args []string // Args holds the arguments of hc run, without --bg.
+	// HCSession is the private herdr name of the member: hc in the member uses
+	// the core with this name, and not the core of the team.
+	HCSession string
 }
 
 // Open reads the session folder dir. It returns an error that matches
@@ -82,7 +88,7 @@ func Open(dir string) (*Session, error) {
 		return refuse("%s: schema %d, want %d", filepath.Join(abs, manifestFile), m.Schema, manifestSchema)
 	}
 	if m.SessionDir == "" || m.PassEnv == nil {
-		return refuse("%s: built by an older agent-team: build again", abs)
+		return refuse(errOlder, abs)
 	}
 	built, err := os.Stat(m.SessionDir)
 	if err != nil || !os.SameFile(info, built) {
@@ -91,28 +97,43 @@ func Open(dir string) (*Session, error) {
 	if name := filepath.Base(abs); m.SessionID != name || !ValidID(name) {
 		return refuse("%s: session_id %q is not the name of the folder, %q, or is not valid", abs, m.SessionID, name)
 	}
-	var doc struct {
-		Members []herdr.RunSpec `json:"members"`
-	}
-	file := filepath.Join(abs, herdrDir, membersFile)
-	err = readJSON(file, &doc)
+	members, err := readMembers(abs, &m)
 	if err != nil {
 		return refuse("%v", err)
 	}
-	if len(doc.Members) == 0 {
-		return refuse("%s has no member", file)
-	}
-	s := &Session{
+	return &Session{
 		ID: m.SessionID, Dir: m.SessionDir, Hub: m.Hub, TrustPaths: m.TrustPaths, PassEnv: m.PassEnv,
 		ConfigHome: filepath.Join(m.SessionDir, herdrDir, configDir),
 		StateHome:  filepath.Join(m.SessionDir, herdrDir, stateDir),
 		StateDir:   project.TeamStateDir(filepath.Dir(filepath.Dir(m.SessionDir)), m.TeamName),
+		Members:    members,
+	}, nil
+}
+
+// readMembers returns the members of the session folder dir with the manifest m,
+// in the order of members.json.
+func readMembers(dir string, m *manifest) ([]Member, error) {
+	var doc struct {
+		Members []herdr.RunSpec `json:"members"`
 	}
+	file := filepath.Join(dir, herdrDir, membersFile)
+	err := readJSON(file, &doc)
+	if err != nil {
+		return nil, err
+	}
+	if len(doc.Members) == 0 {
+		return nil, folderError(file + " has no member")
+	}
+	members := make([]Member, 0, len(doc.Members))
 	for _, r := range doc.Members {
+		private := m.Members[r.Name].HCSession
+		if private == "" {
+			return nil, folderError(fmt.Sprintf(errOlder, dir))
+		}
 		mode, _ := m.Members[r.Name].Persona["permission_mode"].(string) //nolint:errcheck,revive // "" is no mode.
-		s.Members = append(s.Members, Member{Name: r.Name, Mode: mode, Args: r.Args})
+		members = append(members, Member{Name: r.Name, Mode: mode, Args: r.Args, HCSession: private})
 	}
-	return s, nil
+	return members, nil
 }
 
 // readJSON reads the JSON file into v. The error names the file.

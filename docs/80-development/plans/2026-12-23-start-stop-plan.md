@@ -1080,8 +1080,8 @@ The hits of the two searches of round 12, run again on the tip of the round (69 
   the refused names (2.1 of this plan). The list of the other variables is there too: it is their home, and the README and the design link to it.
 - Section 7.3: the key `guard.status`: "`true` lets the member run `agent-team status`. In the core team, only `lead` has it." The `env` of a persona: "The build refuses `HC_*`,
   `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_OAUTH_TOKEN`, which the launch or `agent-team start` sets." Section 7.6 says the same for a capability by a link.
-- Section 9.2: point 1 becomes "Unsets `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `HC_SOCKET`, `HC_SCOPE`, `HC_TERMINAL_ID` and `HC_TERMINAL_SOCKET`." Point 2 ends with: "The last export is
-  `HC_SESSION`, the private herdr name of the member, which is the name of its Claude session. So `hc` in a script of a member never reaches the team." Then a link to `90-decisions/0053-start-and-stop.md`.
+- Section 9.2: point 2 ends with: "Then it unsets `HC_SOCKET`, `HC_SCOPE`, `HC_TERMINAL_ID` and `HC_TERMINAL_SOCKET`, and exports
+  `HC_SESSION`, the private herdr name of the member, which is the name of its Claude session. So `hc` in a script of a member never reaches the core of the team." Then a link to `90-decisions/0053-start-and-stop.md`.
 - The guard section, line 1723: the matcher `Bash|Monitor|Read|Grep|Edit|Write|NotebookEdit`. "The three file tools are there for the protected files only. `Read` and `Grep` are there for `secret-read` only."
 - The guard section, after "Protected files": the three parts **Reads of secrets**, **Writes of the git config** and **herdr**, with the tables, the forms that are not covered and the
   refusals of 2.3 of this plan. The text names no path of one person. "Protected files" gets a point: "`config`, `config.worktree` and `hooks/` in each `.git` folder, `~/.gitconfig` and `~/.config/git/`". The list of what the

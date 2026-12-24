@@ -17,6 +17,7 @@
   "members": {
     "adversarial-reviewer": {
       "persona_ref": "core:personas/adversarial-reviewer",
+      "hc_session": "default-adversarial-reviewer-dd56de",
       "persona": {
         "add_dirs": [
           "$WORK"
@@ -370,6 +371,7 @@
     },
     "developer": {
       "persona_ref": "core:personas/developer",
+      "hc_session": "default-developer-dd56de",
       "persona": {
         "add_dirs": [
           "$WORK"
@@ -706,6 +708,7 @@
     },
     "lead": {
       "persona_ref": "core:personas/lead",
+      "hc_session": "default-lead-dd56de",
       "persona": {
         "add_dirs": [
           "$WORK"
@@ -1025,6 +1028,7 @@
     },
     "reviewer": {
       "persona_ref": "core:personas/reviewer",
+      "hc_session": "default-reviewer-dd56de",
       "persona": {
         "add_dirs": [
           "$WORK"
