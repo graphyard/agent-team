@@ -2349,8 +2349,8 @@ built.
   `task-brief.md`, `findings.md`, `status.md` or `log.md`, or starts with `brief`,
   `report`, `review` or `verdict` and ends in `.md`. It checks the files of no
   other folder. For a path in `DESIGN CHOICES` it looks in `worktrees/`: it
-  follows a link in the path of the file, and a link in place of a worktree is no
-  worktree.
+  follows a link in the path of the file, and a link in place of `worktrees/` itself.
+  A link in place of one worktree is no worktree.
   When a brief with the field `TEMPLATE`
   is checked, the command also checks `task-brief.md`, and `<n>` counts it (the
   rule is in section 5.1 of the team workflow). A missing folder argument, an

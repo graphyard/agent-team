@@ -516,17 +516,19 @@ A place is one of these:
   have `#` and a text with no blank, for example the anchor of a heading. `task check`
   looks for the file by its [exact name](20-config-generator.md#7-inputs) in each
   folder of `worktrees/`, and one worktree that has it is enough. It follows a link in
-  this path, but a link in place of a worktree is no worktree. It does not read the text
+  this path, and a link in place of `worktrees/` itself, because git makes real worktrees
+  behind it. A link in place of one worktree is no worktree. It does not read the text
   after `#`, so a wrong heading passes. A path that holds a `#` itself is not found.
 - An `https://` address. `task check` does not open it.
 - `open`, for a reason that the member asks for in the field `OPEN`. It does not go with
   `VERDICT: done`.
 
 When the task folder has no worktree, as in an archive, or its `worktrees/` does not
-list, `task check` looks for no file and prints a note. A problem is
-`empty-field` for a word for none with no cause, and `bad-value` for each other one. The newest round has the choices of all rounds of the
-member, because `task check` reads no other round. The command cannot see if a place
-gives a reason: the reviewers open it (`fragments/review-rubric.md`).
+list, `task check` looks for no file and prints a note. A problem is `empty-field` for a
+word for none with no cause, and `bad-value` for each other one. The newest round has the
+choices of all rounds of the member, because `task check` reads no other round. The
+command cannot see if a place gives a reason: the reviewers open it
+(`fragments/review-rubric.md`).
 [ADR 0051](90-decisions/0051-recorded-design-reasons.md) has the reasons, and the values
 that pass and are wrong.
 
