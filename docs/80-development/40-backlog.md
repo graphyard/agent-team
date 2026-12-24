@@ -233,6 +233,7 @@ None.
 | [B-221](backlog/B-221.md) | Correct the texts that the subfolders of the task folder left | docs | open | docs | Task 2026-12-22-subfolders, verdict 2 (V2-1, V2-4) and the live check of the owner, deferred with the approval of the owner, 2026-12-22 |
 | [B-222](backlog/B-222.md) | Test the archive allow rules of the lead patch | tooling | open | tests | Task 2026-12-22-subfolders, verdict 2 (V2-3), deferred with the approval of the owner, 2026-12-22 |
 | [B-229](backlog/B-229.md) | Small findings of the checks of agent-team task check | bug | open | product | report-developer.md of the task 2026-12-23-backport-g4b, section "Fix round 4"; finding V4-2 of the same task |
+| [B-233](backlog/B-233.md) | Let the timing test build again before it fails on a very busy machine | bug | open | tests | V1-1 of verdict-1-adversarial-reviewer.md, task 2026-12-23-timing-test (deferred by the lead, approved with the landing) |
 | [B-234](backlog/B-234.md) | Make the Done and Closed sections of the backlog index easier to read | docs | planned | owner | Owner question of 2026-12-23 on the difference between done and closed; owner decision O8 of 2026-12-24, task 2026-12-24-improve-step-7 (the place in the order) |
 | [B-255](backlog/B-255.md) | Small findings of the cleanup command | bug | open | product | Task 2026-12-24-task-cleanup, `review-reviewer.md`, R2-1 of "Review round 2" |
 
@@ -262,7 +263,7 @@ None.
 | [B-209](backlog/done/B-209.md) | Put the six process rules of GV-15 and the two-task rule of GV-17 into the prompts | done | 2026-12-22 2026-12-22-process-changes: the section "The rules of a task" of the process page, the prompts that point to it, the attack list of the plan review and the member reviewer-2 |
 | [B-224](backlog/done/B-224.md) | Give the cleanup steps of the git workflow to the lead only | done | 2026-12-24 2026-12-24-task-cleanup: only the prompt of the lead has the cleanup steps, in the fragment `task-cleanup` |
 | [B-227](backlog/done/B-227.md) | Ask for a recorded reason for each design choice, as a core rule | done | 2026-12-23 2026-12-23-design-reasons: the core fragment `recorded-reasons` has the rule, a report has the field `DESIGN CHOICES`, which `agent-team task check` reads, and the review rubric has the ranks; the check looks only for the file of a place (owner, 2026-12-23); ADR 0051 (`docs/90-decisions/0051-recorded-design-reasons.md`) |
-| [B-230](backlog/done/B-230.md) | Make the timing test of the build fail only for a slow build | done | 2026-12-23 2026-12-23-timing-test: the timing test runs without the race detector, and the limit of 200 ms and the best of three builds stay (owner decision of 2026-12-23) |
+| [B-230](backlog/done/B-230.md) | Make the timing test of the build fail only for a slow build | done | 2026-12-23 2026-12-23-timing-test: the timing test runs without the race detector, and the limit of 200 ms stays (owner decision of 2026-12-23). The best of three builds stays too (ruling of the lead). On a very busy machine the test can still fail: `B-233` |
 
 ## Closed
 
