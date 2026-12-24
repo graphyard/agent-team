@@ -45,7 +45,7 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0044 | A guard hook and a member boundary | [ADR 0044](0044-guard-hook-and-member-boundary.md) | Accepted; amended by [ADR 0047](0047-subfolders-of-a-task-folder.md) |
 | 0045 | Governance of lessons and backlog | [ADR 0045](0045-governance-of-lessons-and-backlog.md) | Accepted; amended by [ADR 0046](0046-rules-of-a-task.md) |
 | 0046 | The rules of a task | [ADR 0046](0046-rules-of-a-task.md) | Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md), [ADR 0050](0050-lead-files-and-task-design.md) |
-| 0047 | The subfolders of a task folder | [ADR 0047](0047-subfolders-of-a-task-folder.md) | Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md) |
+| 0047 | The subfolders of a task folder | [ADR 0047](0047-subfolders-of-a-task-folder.md) | Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md), [ADR 0051](0051-recorded-design-reasons.md) |
 | 0048 | macOS runs only when a person starts it | [ADR 0048](0048-macos-runs-only-by-hand.md) | Accepted |
 | 0049 | The merge gate in the core | [ADR 0049](0049-merge-gate-in-core.md) | Accepted; amended by [ADR 0050](0050-lead-files-and-task-design.md) |
 | 0050 | The files of the lead and the design of a task | [ADR 0050](0050-lead-files-and-task-design.md) | Accepted |

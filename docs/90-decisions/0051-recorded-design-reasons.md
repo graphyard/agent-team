@@ -6,7 +6,9 @@
   with no recorded reason, and the design quality standard asks for the reason),
   [ADR 0037](0037-task-file-templates.md) (a report has the field `DESIGN CHOICES`),
   [ADR 0043](0043-exact-file-names.md) (`task check` calls `Set.Exact` for a path in
-  that field, and there a folder that does not list counts as a missing one)
+  that field, and there a folder that does not list counts as a missing one),
+  [ADR 0047](0047-subfolders-of-a-task-folder.md) (`task check` follows a link in the path
+  of a place in that field)
 
 ## Decision
 
@@ -87,6 +89,8 @@ The owner decided these points on 2026-12-23, or on the date that a point names:
 | The lookup follows a link, also out of the worktree | A page can be a link in the repository, and it is then a right place for its reader. The lookup asks only if the file exists, so it shows nothing of a target outside. | A link is refused: a report that names such a page fails, although a reader can open it |
 | One worktree that has the file is enough, and the item does not name its repository | Almost each task has one repository, so the name would be one more part in each item that says nothing. | Each item names its repository: the form gets longer for each report. The cost of this choice: with two repositories, a file that exists only in the wrong one passes |
 | The field is the last one, after `DONE WHEN` | A new field at the end moves no field that the members know, and a project that replaces the template adds one line at the end. | A place between two other fields: the fields after it move, and the project has to find the place of the line. Such a position would work too |
+| A link in place of a worktree is no worktree | The lead makes each worktree of a task with `git worktree add`, which makes a real folder. So a link there is not a worktree of the task | A link is followed: a file in another folder, for example an old checkout, passes as a place |
+| `open` is a fixed word: it counts in any case, and a file with this name at the root is no place | The words for none in this field count in any case too, and the word has one meaning | Only `open`: `Open` is looked up as a file, and the message names a missing file. A file with this name is a place: the command cannot tell the two apart |
 
 ### What the check misses
 
