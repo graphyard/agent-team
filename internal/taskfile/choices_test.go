@@ -4,6 +4,7 @@
 package taskfile_test
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -30,7 +31,7 @@ const (
 	// worktree and with none.
 	goneLine = `report-developer.md: bad-value: DESIGN CHOICES: item 1: the place "docs/gone.md" ` +
 		"is no file in a worktree of the task" + placeForm
-	noteLine = "report-developer.md: note: worktrees/ has no folder to look in, " +
+	noteLine = "report-developer.md: note: worktrees/ has no worktree that can be read, " +
 		"so no path in DESIGN CHOICES was looked up"
 	emptyValue = "empty-field"
 	appTree    = "worktrees/app/"
@@ -296,6 +297,65 @@ func TestDesignChoicesExactName(t *testing.T) {
 	const other = "docs/A.md"
 	r := checkIgnoringCase(t, withTree(choicesFolder(t, doneValue, item+other)), []string{appTree + other})
 	wantChecked(t, r, strings.Replace(goneLine, "docs/gone.md", other, 1))
+}
+
+// TestDesignChoicesUnlisted checks a folder that the process cannot list: a
+// worktrees/ that does not list gives the note, and a file in a folder that does not
+// list is no file.
+func TestDesignChoicesUnlisted(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		folder string
+		notes  []string
+		want   []string
+	}{
+		{"worktrees", []string{noteLine}, nil},
+		{"docs", nil, []string{strings.Replace(goneLine, "docs/gone.md", docA, 1)}},
+	}
+	compared := testutil.CountCases(t, 2)
+	for _, c := range cases {
+		t.Run(c.folder, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			listing := func(dir string) ([]fs.DirEntry, error) {
+				if filepath.Base(dir) == c.folder {
+					return nil, &fs.PathError{Op: "open", Path: dir, Err: fs.ErrPermission}
+				}
+				return os.ReadDir(dir)
+			}
+			dir := writeFolder(t, withTree(choicesFolder(t, doneValue, goodChoice)))
+			r, err := taskfile.CheckWith(listing, dir, nil, coreTemplates(t))
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantLines(t, r, c.want)
+			wantNotes(t, r, c.notes...)
+		})
+	}
+}
+
+// TestDesignChoicesLinks checks that a link in the path of a file is followed, and
+// that a link in place of a worktree is no worktree.
+func TestDesignChoicesLinks(t *testing.T) {
+	t.Parallel()
+	value := item + "linked/a.md\n- the limit; reason: linked/b.md"
+	dir := writeFolder(t, withTree(choicesFolder(t, doneValue, value)))
+	other := t.TempDir()
+	for _, err := range []error{
+		os.Symlink("docs", filepath.Join(dir, appTree, "linked")),
+		os.Mkdir(filepath.Join(other, "linked"), 0o750),
+		os.WriteFile(filepath.Join(other, "linked", "b.md"), nil, 0o600),
+		os.Symlink(other, filepath.Join(dir, "worktrees", "lib")),
+	} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err := taskfile.Check(dir, nil, coreTemplates(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantChecked(t, r, strings.NewReplacer("item 1", "item 2", "docs/gone.md", "linked/b.md").Replace(goneLine))
 }
 
 // TestDesignChoicesOpen checks the place open with each VERDICT of a report: a

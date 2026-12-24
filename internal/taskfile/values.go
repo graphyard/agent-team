@@ -146,7 +146,7 @@ func (s *sink) addf(kind ProblemKind, format string, args ...any) {
 	s.add(kind, fmt.Sprintf(format, args...))
 }
 
-// notef records that the file is not checked against a template.
+// notef records what the command did not check.
 func (s *sink) notef(format string, args ...any) {
 	s.res.Notes = append(s.res.Notes, Note{File: s.file, Message: fmt.Sprintf(format, args...)})
 }
