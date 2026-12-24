@@ -173,7 +173,7 @@ func (tm *team) left() string {
 	for _, f := range []struct{ name, path string }{
 		{hasLock, filepath.Join(tm.dir, "run.lock")},
 		{"config", tm.configFile()},
-		{"record", filepath.Join(tm.dir, "run.json")},
+		{"record", filepath.Join(tm.dir, recordFile)},
 	} {
 		if tm.exists(f.path) {
 			parts = append(parts, f.name)
@@ -289,7 +289,7 @@ func TestStartStartsEachMember(t *testing.T) {
 			tm.checkEnv(c)
 		}
 	}
-	record, err := os.ReadFile(filepath.Join(tm.dir, "run.json"))
+	record, err := os.ReadFile(filepath.Join(tm.dir, recordFile))
 	var fields map[string]any
 	if err != nil || json.Unmarshal(record, &fields) != nil ||
 		!maps.Equal(fields, map[string]any{keySchema: 1.0, "core": coreName}) {
@@ -359,7 +359,7 @@ func (c *configCase) run(t *testing.T) {
 	} else if tm.exists(tm.configFile()) {
 		t.Error("there is a .claude.json")
 	}
-	if tm.exists(filepath.Join(tm.dir, "run.json")) {
+	if tm.exists(filepath.Join(tm.dir, recordFile)) {
 		t.Error("there is a record")
 	}
 }
@@ -977,14 +977,16 @@ func (c *memberState) check(t *testing.T) {
 func TestMemberStates(t *testing.T) {
 	t.Parallel()
 	const screen = "the screen\n"
+	const dialog = "it shows a dialog\nstatus: " + statusTrust
+	const reported = "it reports an error\nstatus: " + statusError
 	cases := map[string]memberState{
 		"starting":               {status: statusNull, screen: screen, want: notInTime},
 		"ready":                  {status: statusIdle, screen: screen + footer},
 		"ready with a task":      {task: true, status: statusWorking, screen: screen + footer},
 		"task not sent":          {unsent: true, status: statusIdle, screen: screen + footer, want: "not sent"},
-		"dialog":                 {status: statusTrust, screen: screen, want: "trust this folder"},
+		"dialog":                 {status: statusTrust, screen: screen, want: dialog},
 		"dialog with no status":  {mode: manual, status: statusNull, screen: screen, want: notInTime},
-		"error":                  {status: statusError, screen: screen + footer, want: `"error"`},
+		"error":                  {status: statusError, screen: screen + footer, want: reported},
 		"ended":                  {state: stEnded, exit: 3, status: statusNull, screen: screen, want: "exit code 3"},
 		"gone":                   {get: 3, status: statusIdle, want: "its terminal is gone"},
 		"auto, no footer":        {status: statusIdle, screen: screen, want: notInTime},

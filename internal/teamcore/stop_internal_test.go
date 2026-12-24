@@ -401,7 +401,7 @@ func TestConfigFolderFails(t *testing.T) {
 	tm := twoMembers(t)
 	tm.write(filepath.Dir(tm.configDir()), "")
 	tm.failed(tm.start(StartOptions{}), "make the Claude config")
-	if tm.exists(filepath.Join(tm.dir, "run.json")) || len(tm.fake.lines()) > 0 {
+	if tm.exists(filepath.Join(tm.dir, recordFile)) || len(tm.fake.lines()) > 0 {
 		t.Errorf("calls %q, want no record and no call", tm.fake.lines())
 	}
 }
@@ -410,7 +410,7 @@ func TestConfigFolderFails(t *testing.T) {
 func TestStopBadRecord(t *testing.T) {
 	t.Parallel()
 	tm := running(t)
-	file := filepath.Join(tm.dir, "run.json")
+	file := filepath.Join(tm.dir, recordFile)
 	tm.check(os.Remove(file))
 	tm.check(os.Mkdir(file, 0o750))
 	tm.failed(tm.stop(), "run.json")
@@ -459,7 +459,7 @@ func TestStopOnNoProc(t *testing.T) {
 	calls := len(tm.fake.lines())
 	tm.set("HC_SESSION=" + coreName)
 	tm.failed(tm.stop(), "run stop from a terminal outside the team")
-	tm.check(os.Remove(filepath.Join(tm.dir, "run.json")))
+	tm.check(os.Remove(filepath.Join(tm.dir, recordFile)))
 	tm.failed(tm.stop(), "the team did not start")
 	if len(tm.fake.lines()) != calls {
 		t.Errorf("calls %q, want no new one", tm.fake.lines())
@@ -492,18 +492,21 @@ func TestHCPassesThrough(t *testing.T) {
 
 func TestHCStartsNoCore(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 4)
+	compared := testutil.CountCases(t, 5)
 	for name, c := range map[string]struct {
 		prepare func(tm *team)
 		want    string
 	}{
 		"stopped": {func(tm *team) { tm.fake.stop(coreName) }, "does not run"},
 		"never started": {
-			func(tm *team) { tm.check(os.Remove(filepath.Join(tm.dir, "run.json"))) },
+			func(tm *team) { tm.check(os.Remove(filepath.Join(tm.dir, recordFile))) },
 			"the team did not start: run agent-team start",
 		},
-		"a record that is no JSON": {
-			func(tm *team) { tm.write(filepath.Join(tm.dir, "run.json"), "{}") }, "run.json",
+		"a record with no schema": {
+			func(tm *team) { tm.write(filepath.Join(tm.dir, recordFile), `{"core":"c"}`) }, recordFile,
+		},
+		"a record with no core": {
+			func(tm *team) { tm.write(filepath.Join(tm.dir, recordFile), `{"schema":1}`) }, recordFile,
 		},
 		"another core": {func(tm *team) {
 			tm.fake.stop(coreName)
@@ -535,7 +538,7 @@ func TestPrintEnv(t *testing.T) {
 	tm.dir = strings.Replace(tm.dir, tm.root, odd, 1)
 	tm.manifest("session_dir", tm.dir)
 	tm.failed(tm.host.PrintEnv(tm.dir), "the team did not start")
-	tm.write(filepath.Join(tm.dir, "run.json"), `{"schema":1,"core":"`+coreName+`"}`)
+	tm.write(filepath.Join(tm.dir, recordFile), `{"schema":1,"core":"`+coreName+`"}`)
 	tm.out.Reset()
 	caller := []string{"HC_SOCKET=/s", "HC_SCOPE=x", "HC_BAD;touch /tmp/x=1", "HC_SESSION=old", "KEPT=1"}
 	tm.set(caller...)
