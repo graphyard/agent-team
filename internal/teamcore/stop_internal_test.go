@@ -201,6 +201,19 @@ func TestStopRefuses(t *testing.T) {
 	}
 }
 
+// TestStopMasksToken checks that an error of hc server stop is printed with no
+// token, also when the caller has none.
+func TestStopMasksToken(t *testing.T) {
+	t.Parallel()
+	tm := running(t)
+	tm.host.Environ = without(tm.host.Environ, func(n string) bool { return n == varToken })
+	tm.host.Proc = filepath.Join(t.TempDir(), "none")
+	tm.fake.answer = answers(callStop, "", "no core for "+token+" here\n", 1)
+	tm.failed(tm.stop(), "no core for "+tokenMark+" here")
+	noToken(t, token, map[string]string{"stdout": tm.out.String(), "stderr": tm.err.String()})
+	hasParts(t, "stderr", tm.err.String(), tokenMark)
+}
+
 // parent writes the parent of the process pid with the program name prog.
 func (tm *team) parent(pid int, prog string, ppid int) {
 	tm.t.Helper()

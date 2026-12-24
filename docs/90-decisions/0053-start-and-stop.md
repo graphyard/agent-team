@@ -36,7 +36,8 @@
   for them, and `start` presses no key: the words of the prompt change between versions, herdr does not type a
   first task into it, and the answer would go into the config of the user.
 - **The members log in with a token** of `claude setup-token`, in `CLAUDE_CODE_OAUTH_TOKEN`, because a new
-  config has no login. agent-team writes it into no file and prints it nowhere. `start` refuses when it is
+  config has no login. agent-team writes it into no file and prints it nowhere: in each text from `hc`, from `claude` or from a
+  screen, `<token>` stands in its place, and in the place of each text that starts as a token of Claude does, because the lead has no token to compare. `start` refuses when it is
   missing: the members would stop at a dialog. It asks `claude auth status` in each working folder, and refuses each
   login but the token, because the members would use another account. A list of names would miss the next login of Claude Code. Two names in the
   settings stay a check of `start`, because that command does not show them. It gives the same answer for a wrong token, so `start` says that the

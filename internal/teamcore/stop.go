@@ -50,7 +50,11 @@ var (
 // error when the core still runs after 10 seconds, or when it comes back. An
 // end of ctx ends the wait. A nil ctx never ends.
 func (h *Host) Stop(ctx context.Context, dir string) error {
-	ctx, h = orBackground(ctx), h.withDefaults()
+	return h.masked(func(h *Host) error { return h.stopTeam(orBackground(ctx), dir) })
+}
+
+// stopTeam is Stop with streams that mask the token.
+func (h *Host) stopTeam(ctx context.Context, dir string) error {
 	s, err := session.Open(dir)
 	if err != nil {
 		return err

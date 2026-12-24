@@ -838,12 +838,12 @@ func (tm *team) addFiles(texts map[string]string) {
 	}))
 }
 
-// noToken checks that no text has a part of the token.
-func noToken(t *testing.T, texts map[string]string) {
+// noToken checks that no text has a part of secret.
+func noToken(t *testing.T, secret string, texts map[string]string) {
 	t.Helper()
 	const size = 5
 	for where, text := range texts {
-		for part := range slices.Chunk([]byte(token), size) {
+		for part := range slices.Chunk([]byte(secret), size) {
 			if len(part) == size && strings.Contains(text, string(part)) {
 				t.Errorf("%s has %q of the token:\n%s", where, part, text)
 			}
@@ -863,20 +863,30 @@ func TestTokenNowhere(t *testing.T) {
 			}
 		}
 	}
+	const other = "sk-ant-another-0123456789_xyz-ABCDEFGHIJ" // a made-up token
 	cases := map[string]struct {
 		prepare func(tm *team)
 		fails   bool
+		stays   string // stays is a part of the leak that is in stderr.
 	}{
-		"success":      {func(*team) {}, false},
-		"server start": {func(tm *team) { tm.fake.answer = answers(callStart, "", leak, 1) }, true},
-		"run":          {func(tm *team) { tm.fake.answer = answers("hc run", leak, leak, 1) }, true},
-		"claude":       {func(tm *team) { tm.fake.answer = answers("claude", leak, leak, 0) }, true},
-		"screen":       {screen(leak), true},
+		"success":      {func(*team) {}, false, ""},
+		"server start": {func(tm *team) { tm.fake.answer = answers(callStart, "", leak, 1) }, true, ""},
+		"run":          {func(tm *team) { tm.fake.answer = answers("hc run", leak, leak, 1) }, true, ""},
+		"claude": {func(tm *team) {
+			// The program has no token, but a token can come from another place.
+			tm.fake.answer = answers(callVersion, leak, leak, 0)
+		}, true, ""},
+		"claude auth status": {func(tm *team) { tm.fake.answer = answers(callAuth, leak, leak, 0) }, true, ""},
+		"screen":             {screen(leak), true, ""},
 		"wrapped": {
-			screen("│ token " + token[:5] + " │\n│ " + token[5:20] + "\n\n  │ " + token[20:] + "\n"), true,
+			screen("│ token " + token[:5] + " │\n│ " + token[5:20] + " \n  │ " + token[20:] + "\n"), true, "",
+		},
+		"not the one of the caller": {
+			screen("│ " + other[:9] + " │\n│ " + other[9:] + " is not valid, and look at it\n"), true,
+			tokenMark + " is not valid, and look at it\n",
 		},
 	}
-	compared := testutil.CountCases(t, 6)
+	compared := testutil.CountCases(t, 8)
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -891,11 +901,13 @@ func TestTokenNowhere(t *testing.T) {
 			if c.fails && !strings.Contains(texts["stderr"]+texts["error"], tokenMark) {
 				t.Errorf("no %s in %q", tokenMark, texts)
 			}
+			hasParts(t, "stderr", texts["stderr"], c.stays)
 			tm.addFiles(texts)
 			if len(texts) < 6 {
 				t.Errorf("compared only %d texts", len(texts))
 			}
-			noToken(t, texts)
+			noToken(t, token, texts)
+			noToken(t, other, texts)
 			if core := tm.fake.state.Cores[coreName]; core != nil && value(core.Env, varToken) != token {
 				t.Error("the core has no token")
 			}

@@ -213,18 +213,40 @@ func withoutCore(env []string) []string {
 	})
 }
 
-// mask replaces the token in text, also when a screen wrapped it: with blanks,
-// line ends and frame characters between its characters. An empty token
-// replaces nothing.
+// mask replaces each token in text: the token of the caller, unless it is "",
+// and each text with the form of a token of Claude, because a member can show
+// another one. A screen can wrap a token: one line end, with blanks and frame
+// characters around it, can stand between two of its characters. A blank inside
+// a line ends the token, so the words after it stay.
 func mask(text, token string) string {
-	if token == "" {
-		return text
+	const (
+		wrap  = `(?:[ \t│]*\n[ \t│]*)?`
+		start = "sk-ant-"
+	)
+	wrapped := func(s string) string {
+		chars := strings.Split(s, "")
+		for i, c := range chars {
+			chars[i] = regexp.QuoteMeta(c)
+		}
+		return strings.Join(chars, wrap)
 	}
-	chars := strings.Split(token, "")
-	for i, c := range chars {
-		chars[i] = regexp.QuoteMeta(c)
+	if token != "" {
+		text = regexp.MustCompile(wrapped(token)).ReplaceAllLiteralString(text, tokenMark)
 	}
-	return regexp.MustCompile(strings.Join(chars, `[\s│]*`)).ReplaceAllLiteralString(text, tokenMark)
+	return regexp.MustCompile(wrapped(start)+`(?:`+wrap+`[A-Za-z0-9_-])*`).ReplaceAllLiteralString(text, tokenMark)
+}
+
+// masked runs do with a copy of h whose streams mask the token. The error of do
+// masks it too.
+func (h *Host) masked(do func(h *Host) error) error {
+	h = h.withDefaults()
+	token := value(h.Environ, varToken)
+	h.Stdout, h.Stderr = maskWriter{h.Stdout, token}, maskWriter{h.Stderr, token}
+	err := do(h)
+	if err != nil {
+		return &maskedError{err, token}
+	}
+	return nil
 }
 
 // maskWriter masks the token in each text that goes to w. Each text comes in

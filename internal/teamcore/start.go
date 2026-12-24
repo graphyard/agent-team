@@ -102,14 +102,7 @@ type plan struct {
 // key in a member. No text that it prints has the token. An end of ctx ends the
 // wait. A nil ctx never ends.
 func (h *Host) Start(ctx context.Context, dir string, o StartOptions) error {
-	h = h.withDefaults()
-	token := value(h.Environ, varToken)
-	h.Stdout, h.Stderr = maskWriter{h.Stdout, token}, maskWriter{h.Stderr, token}
-	err := h.startTeam(orBackground(ctx), dir, o)
-	if err != nil {
-		return &maskedError{err, token}
-	}
-	return nil
+	return h.masked(func(h *Host) error { return h.startTeam(orBackground(ctx), dir, o) })
 }
 
 // startTeam is Start with streams that mask the token.
