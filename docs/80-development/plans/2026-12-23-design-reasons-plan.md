@@ -156,17 +156,19 @@ A place is one of these:
   have `#` and a text with no blank, for example the anchor of a heading. `task check`
   looks for the file by its [exact name](20-config-generator.md#7-inputs) in each
   folder of `worktrees/`, and one worktree that has it is enough. It follows a link in
-  this path, but a link in place of a worktree is no worktree. It does not read the text
+  this path, and a link in place of `worktrees/` itself, because git makes real worktrees
+  behind it. A link in place of one worktree is no worktree. It does not read the text
   after `#`, so a wrong heading passes. A path that holds a `#` itself is not found.
 - An `https://` address. `task check` does not open it.
 - `open`, for a reason that the member asks for in the field `OPEN`. It does not go with
   `VERDICT: done`.
 
 When the task folder has no worktree, as in an archive, or its `worktrees/` does not
-list, `task check` looks for no file and prints a note. A problem is `empty-field` for a word for none with no cause, and
-`bad-value` for each other one. The newest round has the choices of all rounds of the
-member, because `task check` reads no other round. The command cannot see if a place
-gives a reason: the reviewers open it (`fragments/review-rubric.md`).
+list, `task check` looks for no file and prints a note. A problem is `empty-field` for a
+word for none with no cause, and `bad-value` for each other one. The newest round has the
+choices of all rounds of the member, because `task check` reads no other round. The
+command cannot see if a place gives a reason: the reviewers open it
+(`fragments/review-rubric.md`).
 [ADR 0051](90-decisions/0051-recorded-design-reasons.md) has the reasons, and the values
 that pass and are wrong.
 ```
@@ -176,7 +178,7 @@ These sentences change too, because the change makes them false:
 | Place | New text |
 |---|---|
 | `docs/30-team-workflow.md`, `DEPENDENTS` | "Each other field of a brief needs only text that is not empty and is not the placeholder", in place of "Another field needs only text ..." |
-| `docs/20-config-generator.md`, section 10.1 | "It checks the files of no other folder. For a path in `DESIGN CHOICES` it looks in `worktrees/`: it follows a link in the path of the file, and a link in place of a worktree is no worktree", in place of "It reads no other folder" |
+| `docs/20-config-generator.md`, section 10.1 | "It checks the files of no other folder. For a path in `DESIGN CHOICES` it looks in `worktrees/`: it follows a link in the path of the file, and a link in place of `worktrees/` itself. A link in place of one worktree is no worktree", in place of "It reads no other folder" |
 | The comment of `scan` in `internal/taskfile/check.go` | "It lists no other folder, and it follows no link" |
 | Section 7 of the generator design | A path in the field `DESIGN CHOICES` is a name that the exact rule covers, and its root is the worktree. A folder of it that does not list counts as a missing one |
 | Section 7.3 of the generator design, and section 7 of the team workflow | The standard includes the fragment `recorded-reasons`. The rubric "also ranks a design choice with no recorded reason" |
@@ -477,6 +479,10 @@ ADR 0051 takes this table. The report names each choice, with the ADR as its pla
 | The field is the last one, after `DONE WHEN` | A new field at the end moves no field that the members know, and a project that replaces the template adds one line at the end. | A place between two other fields: the fields after it move, and the project has to find the place of the line. Such a position would work too |
 | A link in place of a worktree is no worktree | The lead makes each worktree of a task with `git worktree add`, which makes a real folder. So a link there is not a worktree of the task | A link is followed: a file in another folder, for example an old checkout, passes as a place |
 | `open` is a fixed word: it counts in any case, and a file with this name at the root is no place | The words for none in this field count in any case too, and the word has one meaning | Only `open`: `Open` is looked up as a file, and the message names a missing file. A file with this name is a place: the command cannot tell the two apart |
+| A link in place of `worktrees/` itself is followed | `git worktree add` makes a real worktree through such a link, so the folder can be on another disk, for example a larger one. A link in place of one worktree is another case: there the link stands for the worktree itself | The link counts as no worktree: the command looks for no file, although the worktrees are there. The cost of this choice: a link to a folder with old checkouts passes too |
+| The path ends at the first `#`, so a file with a `#` in its name is no place | An address on the web has the same rule, so `docs/a.md#heading` reads as each writer expects. A page with a `#` in its name is rare | The longest path that exists: a wrong path and a wrong heading give the same message |
+| The label `reason:` counts in any case, and a place can stand in backticks | A writer puts a path in backticks by habit, and starts a word with a capital. Neither one can hide a wrong place | Only the exact form: a good report fails for its form |
+| A folder is no place | A reason is a text, and a reviewer opens the place to read it. A folder does not say which of its files has the reason | A folder counts: `docs/90-decisions` passes for each choice |
 
 ## 10. The steps
 
