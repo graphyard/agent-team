@@ -8,4 +8,4 @@ says who adds and removes a question, and when.
 
 | ID | Name | Question | Added by |
 |---|---|---|---|
-| a | A bad input with no message | Which bad input does each new or changed check pass with no message? For each place where the check ends early or skips input, name one bad input whose mistake comes after that place. For a check that reads a file format, name another reader of the format that gives the expected result. | V2-1, R3-2 and V3-1 of `2026-12-23-backport-g4b` |
+| a | A bad input with no message | Which bad input does each new or changed check pass with no message? For each place where the check ends early or skips input, name one bad input whose mistake comes after that place. For a check that reads a file format, name another reader of the format that gives the expected result. That reader, or a list of each form of the format, also chooses the inputs, good and bad, and not the output of the check itself. | V2-1, R3-2 and V3-1 of `2026-12-23-backport-g4b` |
