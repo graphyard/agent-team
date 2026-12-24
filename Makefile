@@ -75,7 +75,8 @@ COVER_EXCLUDE := internal/testutil/
 # sets CI, so CI only checks and never writes the file. The lint-config test
 # in the tools module needs the lint binary. The timing test runs alone,
 # after the other tests, because tests of other packages that run at the
-# same time distort its measurement.
+# same time distort its measurement. It runs without -race, because the race
+# detector adds several times the time of the build.
 #
 # The function check fails if a function of the product has 0.0% coverage and
 # .coverage-funcs.json does not name it. It reads a second profile, in which
@@ -91,7 +92,7 @@ test: $(LINT)
 	go test -race -shuffle=on -count=1 -coverprofile=coverage.out -skip '$(TIMING_TEST)' ./...
 	go test -count=1 -coverpkg=./... -coverprofile=coverage-funcs.out -skip '$(TIMING_TEST)' ./...
 	go tool cover -func=coverage-funcs.out -o coverage-funcs.txt
-	go test -race -count=1 -run '$(TIMING_TEST)' ./internal/session/
+	go test -count=1 -run '$(TIMING_TEST)' ./internal/session/
 	go -C internal/tools test -race -shuffle=on -count=1 ./...
 	go -C internal/tools run ./cmd/covercheck -profile ../../coverage.out \
 		-baseline ../../.coverage-baseline.json -module github.com/graphyard/agent-team \

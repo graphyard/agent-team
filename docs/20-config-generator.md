@@ -2450,11 +2450,17 @@ version). The build copies each
 plugin folder once for each machine, not once for each member, to keep this
 target with the core plugins.
 
-The test measures the best of three builds with `-race`, and does not run in
-parallel with the other tests of its package. `make test` and the macOS job of
-the Platforms workflow run it alone, in its own `go test` run after the other
-tests. Tests that run at the same time (Python subprocesses, other builds)
-distort the measurement.
+The test measures the best of three builds, and does not run in parallel with
+the other tests of its package. `make test` and the macOS job of the Platforms
+workflow run it alone, in its own `go test` run after the other tests. Tests
+that run at the same time (Python subprocesses, other builds) distort the
+measurement.
+
+That run has no `-race`. The target is the time of the build that a user runs,
+and the race detector adds several times that time. Without it, the build is far
+under the target, so other programs on a busy machine rarely fail the test. The
+test does not find each slower build: a build that takes several times longer
+than before and is still under the target passes.
 
 ## 12. Testing
 

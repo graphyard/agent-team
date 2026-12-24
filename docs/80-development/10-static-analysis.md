@@ -301,7 +301,8 @@ CI does not run it again for a commit that the hook tested.
 - Tests run with `go test -race -shuffle=on -count=1 ./...`. `make test`
   skips the timing test `TestBuildUnder200ms` in that run, and runs it alone
   after it, because tests of other packages that run at the same time
-  distort its measurement.
+  distort its measurement. The run of the timing test has no `-race`
+  ([Performance](../20-config-generator.md#11-performance) gives the reason).
 - The macOS job of the Platforms workflow runs the tests of the root module in
   the same two runs, so that the timing test runs alone there too. It runs the
   second one also after a failed first one. A test of `internal/tools` fails when

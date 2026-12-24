@@ -1260,6 +1260,13 @@ func BenchmarkBuildFiveMembers(b *testing.B) {
 	}
 }
 
+// TestBuildUnder200ms measures the build without the race detector, which adds
+// several times the time of the build:
+//
+//	go test -count=1 -run '^TestBuildUnder200ms$' ./internal/session/
+//
+// With -race it can fail on a busy machine. The flag -short skips it.
+//
 //nolint:paralleltest // timing test: parallel siblings (python subprocesses, builds) distort the measurement
 func TestBuildUnder200ms(t *testing.T) {
 	if testing.Short() {

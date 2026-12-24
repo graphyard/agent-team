@@ -295,7 +295,7 @@ func pinnedWorkflows() map[string]workflowPin {
 			`  step {"uses":"actions/setup-go","with":{"cache-dependency-path":"go.sum","go-version-file":"go.mod"}}`,
 			`  step {"run":"go test -race -shuffle=on -skip \"$TIMING_TEST\" ./..."}`,
 			`  step {"if":"success() || failure()",` +
-				`"run":"go test -race -count=1 -v -run \"$TIMING_TEST\" ./internal/session/"}`,
+				`"run":"go test -count=1 -v -run \"$TIMING_TEST\" ./internal/session/"}`,
 			`  step {"if":"success() || failure()","run":"make sources-check"}`,
 		}},
 		scheduledWorkflow: {[]string{"links", "sources", "vuln"}, []string{
