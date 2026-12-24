@@ -106,10 +106,25 @@ func (h *Host) endTeam(ctx context.Context, s *session.Session, name string, sta
 	}
 }
 
+// inTerminal reports whether this process runs in a terminal of the core name of
+// s: one of its parents is a process of a core with the folder of s. A member
+// has a HC_SESSION of its own, so the variable decides only when the chain of
+// parents cannot be read.
+func (h *Host) inTerminal(s *session.Session, name string) bool {
+	all, err := cores(h.Proc)
+	for pid := os.Getpid(); err == nil && pid > 1; {
+		pid, err = parent(h.Proc, pid)
+		if slices.ContainsFunc(all, func(c core) bool { return c.pid == pid && sameFolder(c.config, s.ConfigHome) }) {
+			return true
+		}
+	}
+	return err != nil && value(h.Environ, varSession) == name
+}
+
 // end ends the core c of s. After hc server stop it calls hc no more, because
 // each other call starts the core again.
 func (h *Host) end(ctx context.Context, s *session.Session, c core) error {
-	if value(h.Environ, varSession) == c.name {
+	if h.inTerminal(s, c.name) {
 		return errOwnTerminal
 	}
 	before, err := h.window(c.name)

@@ -201,6 +201,75 @@ func TestStopRefuses(t *testing.T) {
 	}
 }
 
+// parent writes the parent of the process pid with the program name prog.
+func (tm *team) parent(pid int, prog string, ppid int) {
+	tm.t.Helper()
+	tm.write(filepath.Join(tm.host.Proc, strconv.Itoa(pid), "stat"),
+		fmt.Sprintf("%d (%s) S %d %d 0 34816 0 4194304 100\n", pid, prog, ppid, pid))
+}
+
+// TestStopFindsOwnTerminal checks that stop refuses in a terminal of the core,
+// which the chain of parents shows. A member has a private HC_SESSION, so the
+// variable decides only when the chain cannot be read.
+func TestStopFindsOwnTerminal(t *testing.T) {
+	t.Parallel()
+	const shell, claude, another = 501, 502, 503
+	self := os.Getpid()
+	below := func(tm *team, prog string, ancestor int) {
+		tm.set(varSession + "=" + private(dev))
+		tm.parent(self, "agent-team", shell)
+		tm.parent(shell, prog, claude)
+		tm.parent(claude, progClaude, ancestor)
+		tm.parent(ancestor, progCore, 1)
+		tm.parent(1, "init", 0)
+	}
+	compared := testutil.CountCases(t, 6)
+	for name, c := range map[string]struct {
+		prepare func(tm *team)
+		stops   bool
+	}{
+		"the holder": {func(tm *team) { below(tm, "sh", tm.core().Hold) }, false},
+		"the core":   {func(tm *team) { below(tm, "sh", tm.core().Serve) }, false},
+		"the holder of another core": {
+			func(tm *team) {
+				tm.addCore(another, roleHold, "other", otherConfig)
+				below(tm, "sh", another)
+			}, true,
+		},
+		"a program name with a parenthesis": {func(tm *team) { below(tm, "a) b (c", tm.core().Hold) }, false},
+		"a file of the chain is missing": {
+			func(tm *team) {
+				tm.set(varSession + "=" + coreName)
+				tm.parent(self, "agent-team", shell)
+			}, false,
+		},
+		"no process folder": {
+			func(tm *team) {
+				tm.set(varSession + "=" + coreName)
+				tm.host.Proc = filepath.Join(tm.t.TempDir(), "none")
+			}, false,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			synctest.Test(t, func(t *testing.T) {
+				tm := running(t)
+				c.prepare(tm)
+				err := tm.stop()
+				if c.stops {
+					tm.check(err)
+					return
+				}
+				tm.failed(err, "run stop from a terminal outside the team")
+				if len(tm.fake.lines()) > 0 || tm.core().Serve == 0 {
+					t.Errorf("calls %q, want none and a core that runs", tm.fake.lines())
+				}
+			})
+		})
+	}
+}
+
 // privateCase is a stop of a team with cores that members started.
 type privateCase struct {
 	prepare func(tm *team)
