@@ -1,36 +1,38 @@
 # Plan: a recorded reason for each design choice
 
-Date: 2026-12-23. Branch: `task/2026-12-23-design-reasons`, start tip
-`d47aa877aeece5b7dab470efb6b8b515adf97503`. The item is `B-227`.
+Date: 2026-12-23. Branch: `task/2026-12-23-design-reasons`. The item is `B-227`.
 
-This plan is no product code. Its texts and a throwaway form of the check ran in a
-scratch clone. The change is written again, after its failing tests. The scripts and
-their outputs are in `outputs/data-developer/` of the task folder, called `DATA` here.
+The scripts of the plan and their outputs are in `outputs/data-developer/` of the task
+folder, called `DATA` here. A throwaway form of the check ran in a scratch clone. The
+change is written again, after its failing tests.
 
 Design pages: [team workflow](../../30-team-workflow.md) (sections 5.1 and 7),
-[configuration generator](../../20-config-generator.md) (sections 7, 7.8, 7.9 and 10.1).
+[configuration generator](../../20-config-generator.md) (sections 7, 7.3, 7.8 and 10.1).
 
 ## 1. Goal and limits
 
 Each design choice of a change has a recorded reason. A member lists its choices in its
-report, `agent-team task check` looks up each place, and each reviewer makes a list of
-its own first.
+report, `agent-team task check` looks for the file of each place, and each reviewer makes
+a list of its own first.
 
-In scope: the rule, the field, the check, the ranks, the two templates of the reviewers
-and ADR 0051. Out of scope: a repair of old choices, `B-218`, `B-197` and `B-212`.
+Out of scope: a repair of old choices (`B-232`), `B-218`, `B-197` and `B-212`.
 
-| Decision | Where this plan has it |
+| Decision of the owner | Where this plan has it |
 |---|---|
 | DC-1, the trigger | Section 2.1 |
 | DC-2, the home, the field, the check and the list of the reviewers | Sections 2.1 to 2.4 and 3 |
 | DC-3, the ranks | Section 2.3 |
 | DC-4, an ADR and no trial | Section 2.7 |
+| Q1: a bug fix that adds, changes, moves or removes a listed thing needs a reason | Section 2.1 |
+| OQ1: a change of a value counts | Section 2.1, "adds, changes, moves or removes" |
+| OQ2: the user was asked and gave no reason: recorded with the date, and P2 | Sections 2.1 and 2.3 |
+| V1-3: the check looks only for the file | Sections 2.6 and 3 |
 
 ## 2. The texts, word for word
 
 | Subject | Its one home |
 |---|---|
-| What a design choice is, what a reason says, and where it stands | `library/fragments/design-quality.md` |
+| What a design choice is, what a reason says, and where it stands | `library/fragments/recorded-reasons.md` |
 | The ranks, and the list that a reviewer makes first | `library/fragments/review-rubric.md` |
 | The field that a member fills | `library/task-templates/report.md` |
 | The grammar of the field, and what the check does | Section 5.1 of the team workflow |
@@ -38,27 +40,32 @@ and ADR 0051. Out of scope: a repair of old choices, `B-218`, `B-197` and `B-212
 
 ### 2.1 The rule
 
-A new last point under "Docs:" of `library/fragments/design-quality.md`:
+The new fragment `library/fragments/recorded-reasons.md`:
 
 ```text
-- **Recorded reasons.** Each design choice of a change has a recorded reason. A
-  change that adds, moves or removes one of these is a design choice: a folder
-  or a file that the program or a member reads or writes; a setting, a flag, a
-  field, a format, a default or a limit; a dependency; a permission or a
-  boundary; a rule for members. So is each case where another reasonable way was
-  rejected. These are no design choice: private code names, tests, a bug fix, and
-  the use of a pattern whose reason is recorded.
-  The reason says what problem the choice solves, or what fails with the obvious
-  other way. "The owner chose it" alone is no reason. If you do not know the
-  reason, ask for it. Do not invent one. The reason stands in a design record (for
-  example an ADR) or a design page, and the page that describes the thing links to
-  it. In a project with neither, it stands in the text that describes the thing,
-  for example a README or a comment. In a round that writes only a plan, it stands
-  in the plan.
+**Recorded reasons.** Each design choice of a change has a recorded reason. A
+change that adds, changes, moves or removes one of these is a design choice: a
+folder or a file that the program or a member reads or writes; a setting, a
+flag, a field, a format, a default or a limit; a dependency; a permission or a
+boundary; a rule for members. So is each case where another reasonable way was
+rejected. These are no design choice: private code names, tests, and the use of
+a pattern whose reason is recorded. A bug fix is no design choice only when it
+adds, changes, moves or removes none of the things of that list.
+
+The reason says what problem the choice solves, or what fails with the obvious
+other way. "The user chose it" alone is no reason. If you do not know the
+reason, ask for it in your report, with the place `open` until you have it. Do
+not invent one. When the user was asked and gave no reason, the record says so,
+with the date.
+
+The reason stands in a design record (for example an ADR) or a design page, and
+the page that describes the thing links to it. In a project with neither, it
+stands in the text that describes the thing, for example a README or a comment.
+In a round that writes only a plan, it stands in the plan.
 ```
 
-The list and the exceptions are the words of DC-1. Question Q1 of section 11 asks
-which one wins when both fit.
+`library/fragments/design-quality.md` includes it at its end, after "Slop:". So the
+`developer`, the `reviewer` and the `adversarial-reviewer` get it one time.
 
 ### 2.2 The field
 
@@ -66,7 +73,7 @@ A new last field line of `library/task-templates/report.md`, after `DONE WHEN`, 
 line:
 
 ```text
-DESIGN CHOICES: <the design choices of all your rounds in this task, as items "- <one or more choices>; reason: <the path of a file, with #<anchor of a heading>, or an https:// address>", or "none: <cause>">
+DESIGN CHOICES: <the design choices of all your rounds in this task, as items "- <choices>; reason: <place>", or "none: <cause>"; a place is the path of a file from the root of its repository, with an optional #<heading>, an https:// address, or open when you ask for the reason in OPEN>
 ```
 
 ### 2.3 The ranks
@@ -77,10 +84,14 @@ A new paragraph of `library/fragments/review-rubric.md`, before "Red run:":
 Design choices: before you read the field `DESIGN CHOICES` of a report, list the
 design choices of the work under review yourself, by "Recorded reasons" of the
 design quality standard. Take them from the diff, or from the plan in a review of
-a plan. Then compare your list with the report, and open the place of each reason.
-A choice of the change with no recorded reason is P1, also when the report names a
-place that gives none. A choice from before the change with no recorded reason is
-P2. A choice with a recorded reason that the report leaves out is P2.
+a plan. Then compare your list with the report, and open the place of each reason:
+the command sees only that its file exists. A choice of the change with no
+recorded reason is P1, also when the report names a place that gives none. A
+choice from before the change with no recorded reason is P2. A choice is P2 too
+when its record says that the user was asked and gave no reason. A recorded reason
+is P2 when the page that describes the thing neither holds it nor links to it. A
+choice with a recorded reason that the report leaves out is P2. An item that names
+no choice, such as "all", leaves out each of its choices.
 ```
 
 ### 2.4 The review and the verdict
@@ -93,54 +104,77 @@ One sentence, as a paragraph of its own. It is the first one under `## Findings`
 List first each design choice of the diff with the place of its reason, as the review rubric says.
 ```
 
-### 2.5 The process steward of this project
+### 2.5 Members with no design quality standard
 
-The steward writes a report and does not get the design quality standard. Its prompt,
-`.agent-team/personas/process-steward.yaml`, gets this sentence at the end of step 6:
+- The process steward of this project writes a report. Its prompt,
+  `.agent-team/personas/process-steward.yaml`, includes `core:fragments/recorded-reasons.md`
+  after its other fragments, and gets this sentence at the end of step 6:
 
-```text
-     In the field `DESIGN CHOICES`, the place of the reason of a lesson
-     decision is the lesson file.
-```
+  ```text
+  In the field `DESIGN CHOICES`, the place of the reason of a lesson decision is
+  the lesson file.
+  ```
+
+- `README.md` tells a project to do the same, after the example of a reviewer persona:
+
+  ```text
+  A persona that writes a report, a review or a verdict lists design choices. When it
+  does not extend a core persona with that rule, include the rule too:
+  `{{include "core:fragments/recorded-reasons.md"}}`. For a reviewer, include
+  `core:fragments/design-quality.md`, which holds that rule, and
+  `core:fragments/review-rubric.md`, which ranks a missing reason.
+  ```
 
 ### 2.6 Section 5.1 of the team workflow
 
 The table of the output files gets `DESIGN CHOICES` in the row `report`, in place of
-`none`. After "The brief of an output file", section 5.1 gets this paragraph:
+`none`. After "The brief of an output file", section 5.1 gets this text:
 
 ```text
 **DESIGN CHOICES.** Only a report has this field, because only a member that changes
-files writes a report. The design quality standard (section 7) says what a design
+files writes a report. The fragment `recorded-reasons` (section 7) says what a design
 choice is. The value has one of two forms:
 
 - `none: <cause>`, for a member with no design choice. The words for none are those
-  of `DEPENDENTS`.
-- A list with one item `- <choices>; reason: <place>` for each place. One item can
-  name more than one choice. The last `; reason:` of an item starts its place, and a
-  further line of an item starts with a blank.
+  of `DEPENDENTS`. No list and no `; reason:` comes with it.
+- A list with one item `- <choices>; reason: <place>` for each place. One item can name
+  more than one choice, and it has one place. Each list mark starts an item, also an
+  indented one, and the lines of an item are read as one text.
 
-A place is an `https://` address, or the path of a file from the root of a repository
-of the task. After the path of a file that ends in `.md`, it can have `#` and the
-anchor of a heading, in the form that GitHub gives it. `task check` looks for the file,
-by its [exact name](20-config-generator.md#7-inputs), and for the heading, in each
-folder of `worktrees/`. One worktree that has both is enough. It opens no address. When
-the task folder has no worktree, as in an archive, it checks the form and prints a note.
-A problem is `empty-field` for a word for none with no cause, and `bad-value` for each
-other one. The newest round has the choices of all rounds of the member, because
-`task check` reads no other round. The command cannot see if a place gives a reason:
-the reviewers open it (`fragments/review-rubric.md`).
-[ADR 0051](90-decisions/0051-recorded-design-reasons.md) has the reasons.
+A place is one of these:
+
+- The path of a file from the root of a repository of the task. After the path, it can
+  have `#` and a text with no blank, for example the anchor of a heading. `task check`
+  looks for the file by its [exact name](20-config-generator.md#7-inputs) in each
+  folder of `worktrees/`, and one worktree that has it is enough. It follows a link. It
+  does not read the text after `#`, so a wrong heading passes. A path that holds a `#`
+  itself is not found.
+- An `https://` address. `task check` does not open it.
+- `open`, for a reason that the member asks for in the field `OPEN`. It does not go with
+  `VERDICT: done`.
+
+When the task folder has no worktree, as in an archive, `task check` looks for no file
+and prints a note. A problem is `empty-field` for a word for none with no cause, and
+`bad-value` for each other one. The newest round has the choices of all rounds of the
+member, because `task check` reads no other round. The command cannot see if a place
+gives a reason: the reviewers open it (`fragments/review-rubric.md`).
+[ADR 0051](90-decisions/0051-recorded-design-reasons.md) has the reasons, and the values
+that pass and are wrong.
 ```
 
-Section 7 of that page gets one clause in each of two bullets. The rubric "also ranks a
-design choice with no recorded reason". The standard asks for "a recorded reason for
-each design choice". Section 7 of the generator design adds "a place in
-`DESIGN CHOICES`" to the names that the exact rule covers, and the worktree as its root.
+These sentences change too, because the change makes them false:
+
+| Place | New text |
+|---|---|
+| `docs/30-team-workflow.md`, `DEPENDENTS` | "Each other field of a brief needs only text that is not empty and is not the placeholder", in place of "Another field needs only text ..." |
+| `docs/20-config-generator.md`, section 10.1 | "It checks the files of no other folder. For a path in `DESIGN CHOICES` it looks in `worktrees/`, and it follows a link there", in place of "It reads no other folder" |
+| The comment of `scan` in `internal/taskfile/check.go` | "It lists no other folder, and it follows no link" |
+| Section 7 of the generator design | A path in the field `DESIGN CHOICES` is a name that the exact rule covers, and its root is the worktree |
+| Section 7.3 of the generator design, and section 7 of the team workflow | The standard includes the fragment `recorded-reasons`. The rubric "also ranks a design choice with no recorded reason" |
 
 ### 2.7 ADR 0051
 
-`docs/90-decisions/0051-recorded-design-reasons.md`. The code round changes only the
-date, if it is another day:
+`docs/90-decisions/0051-recorded-design-reasons.md`:
 
 ```text
 # ADR 0051: A recorded reason for each design choice
@@ -150,21 +184,12 @@ date, if it is another day:
 - Amends: [ADR 0018](0018-review-rules-in-core.md) (the rubric ranks a design choice
   with no recorded reason, and the design quality standard asks for the reason),
   [ADR 0037](0037-task-file-templates.md) (a report has the field `DESIGN CHOICES`),
-  [ADR 0043](0043-exact-file-names.md) (`task check` calls `Set.Exact` for a place)
+  [ADR 0043](0043-exact-file-names.md) (`task check` calls `Set.Exact` for a path in
+  that field)
 
 ## Decision
 
-The owner decided on 2026-12-23 that each design choice has a recorded reason.
-
-- **The rule** is the point "Recorded reasons" of `library/fragments/design-quality.md`.
-- **The field** `DESIGN CHOICES` of a report lists each choice with the place of its
-  reason, or `none` with the cause.
-- **The check.** `agent-team task check` refuses a report with no such field, and a
-  place that does not exist. The form is in
-  [section 5.1 of the team workflow](../30-team-workflow.md#51-the-task-file-templates).
-- **The reviewers** make their own list before they read the field, and open each place.
-- **The ranks.** A choice of the change with no recorded reason is P1. One from before
-  the change is P2.
+<the decisions of the owner of section 1, one item for each, with its date>
 
 ### The choices
 
@@ -176,10 +201,13 @@ The owner decided on 2026-12-23 that each design choice has a recorded reason.
 
 ### Upgrade of a project
 
-- A project that replaces the template `report` gets a build error that names the field
-  and the core file. It adds the field line after `DONE WHEN`.
-- A report that is open at the upgrade gets `missing-field`. Its member adds the field to
-  its newest round.
+1. Run `agent-team lock`, as for each new core.
+2. A project that replaces the template `report` gets a build error that names the field
+   and the core file. Add the field line after `DONE WHEN`.
+3. A persona of the project that writes a report, a review or a verdict and extends no
+   core persona with the rule includes the fragment (README, "Protocols").
+4. A report that is open at the upgrade gets `missing-field`, with the form of the field.
+   Its member adds the field to its newest round.
 
 ## Rejected alternatives
 
@@ -189,8 +217,8 @@ The third column of "The choices" has each one, with what fails.
 
 Some choices had a reason that nobody could find, for example the limit of 2 verdicts
 `no merge`. A later change then cannot know if it may change them. In four finished
-tasks, 9 of 25 listed places gave no reason. A command sees only that a place exists,
-so the reviewers have to read it.
+tasks, 9 of 25 listed places gave no reason. A command sees only that a file exists, so
+the reviewers have to read it.
 
 ## Related
 
@@ -200,51 +228,57 @@ so the reviewers have to read it.
 
 ## 3. The grammar of the field
 
-`DATA/fixture_proto.py` ran 54 values, each with worktrees and with none
-(`DATA/values.txt`). With worktrees, 16 pass and 38 are refused. With none, 4 pass, 25
-get the note and 25 are refused. `docs/a.md` exists and has two headings `The choices`.
-Each message starts with `DESIGN CHOICES`. FORM is `- <the choice>; reason: <place>`.
+`docs/a.md` exists, and `docs/gone.md` does not. A message about the value starts with
+`DESIGN CHOICES`, and a message about an item with `DESIGN CHOICES: item <n>`. FORM is
+`write "- <choices>; reason: <place>" for each place, or "none: <cause>"`. PLACE is
+`write the path of a file from the root of a repository of the task, with an optional #<heading>, an https:// address, or open`.
 
 | Value | Result | Message |
 |---|---|---|
-| no field | `missing-field` | `lacks the field DESIGN CHOICES` |
-| the text of the template | `unfilled-field` | the message of today |
-| `none`, `none.`, `- none`, `n/a` | `empty-field` | `is only a word for none: list each choice as "FORM", or write "none: <cause>"` |
-| `none:`, `none: none` | `empty-field` | `gives no reason after the word for none: ...` (the same end) |
-| `none: a bug fix only`, also as one list item or on two lines | passes | |
-| `none: <cause>`, then a list | `bad-value` | `starts with "none" and has a list too: write one of the two` |
-| `- the flag; reason: docs/a.md#the-choices` | passes | |
-| two items with one place; one item with two choices; the place in backticks; `Reason:`; an item on two lines | passes | |
-| `no choice was made`, or an item with no list mark | `bad-value` | `: "<line>" is not in the form FORM` |
-| `- the flag: docs/a.md`, or an item with no choice | `bad-value` | `: item 1 is not in the form FORM` |
-| place empty, `none`, `/etc/hosts`, `../x.md`, `./docs/a.md`, `#the-choices`, `http://...` | `bad-value` | `: item 1: the place "..." is not a path from the root of the repository, with an optional #<anchor of a heading>, or an https:// address` |
-| `docs/b.md`, `Docs/a.md`, a folder, a dead link, `docs/a.md:12`, `docs/a.md.`, `[a](docs/a.md)`, `T-12`, `the owner chose it` | `bad-value` | `: item 1: the place "..." is no file in a worktree of the task: write a path ...` (the same end) |
-| `docs/a.md#the-choices-1` (the second of two equal headings) | passes | |
-| `docs/a.md#the-choices-2`, `#The-choices`, a heading in a fenced block | `bad-value` | `: item 1: the place "..." names no heading of docs/a.md` |
-| `docs/a.md#`, `main.go#L3` | `bad-value` | `: item 1: the place "..." needs a Markdown file and the anchor of a heading of it` |
-| `main.go`, a file that only the second worktree has, a link to a file | passes | |
-| `https://example.com/t/1` | passes | |
-| `https://`, an address with a blank | `bad-value` | `: item 1: the place "..." is not an address` |
-| a good path, and no worktree | passes with a note | `the task folder has no worktree, so no path in DESIGN CHOICES was looked up` |
+| no field | `missing-field` | `lacks the field DESIGN CHOICES: FORM` |
+| empty | `empty-field` | `the field DESIGN CHOICES has no value: FORM` |
+| the text of the template | `unfilled-field` | `the field DESIGN CHOICES still has the text of the template: FORM` |
+| `none`, `None.`, `- none`, `n/a` | `empty-field` | `is only a word for none: FORM` |
+| `none:`, `none: none` | `empty-field` | `gives no reason after the word for none: FORM` |
+| `none: <cause>` as it stands | `bad-value` | `still has the text of the form: FORM` |
+| `none: a bug fix only`, also as one list item, on two lines, or with a second paragraph | passes | |
+| `none: see the list`, then an item with `-`, `*` or `1.`, also an indented one | `bad-value` | `has a list or a reason after the word for none: FORM` |
+| `none: see below; reason: docs/gone.md` | `bad-value` | the same |
+| `no choice was made`, `none, a bug fix only`, or a paragraph before or after a list | `bad-value` | `: "<its first line>" is no item of a list: FORM` |
+| `- the flag; reason: docs/a.md`, also with `*`, `1.` or an indent, with the place in backticks, with `Reason:`, or on two lines | passes | |
+| two items with one place; one item with two choices | passes | |
+| `- the flag: docs/a.md`, or a nested list below `- the flag` | `bad-value` | `has no "; reason: <place>": FORM` |
+| `- the flag; reason: docs/gone.md; reason: docs/a.md`, also with a second choice between them | `bad-value` | `has more than one "; reason:": FORM` |
+| `- ; reason: docs/a.md`, `- none; reason: docs/a.md` | `bad-value` | `names no choice: FORM` |
+| `- <choices>; reason: docs/a.md` | `bad-value` | `still has the text of the form: FORM` |
+| place `docs/gone.md`, `Docs/a.md`, a folder, a dead link, `docs/a.md:12`, `docs/a.md.`, `[a](docs/a.md)`, `T-12`, `the user chose it`, `none`, `docs/gone.md#x` | `bad-value` | `: the place "..." is no file in a worktree of the task: PLACE` |
+| place empty, `/etc/hosts`, `../x.md`, `./docs/a.md`, `#x`, `http://example.com` | `bad-value` | `: the place "..." is no path from the root of a repository: PLACE` |
+| place `docs/a.md#the choices` | `bad-value` | `: the place "..." has a blank after the "#": PLACE` |
+| place `docs/a.md#any-text`, `main.go#L3`, `docs/a.md#` | passes | |
+| place `https://example.com/t/1` | passes | |
+| place `https://`, or an address with a blank | `bad-value` | `: the place "..." is no address: PLACE` |
+| place `open` or `OPEN`, and `VERDICT` is `blocked`, `needs-decision` or `failed` | passes | |
+| place `open`, and `VERDICT: done` | `bad-value` | `: the place "open" does not go with VERDICT done: write the place of the reason, or report needs-decision and ask for it in OPEN` |
+| a path, and no worktree | passes with a note | `worktrees/ has no folder to look in, so no path in DESIGN CHOICES was looked up` |
+
+A form problem is found with no worktree too.
 
 **What passes with no message:**
 
 - A place that exists and gives no reason. The trial has 9 of them.
-- A choice that the list leaves out, and a wrong `none: <cause>`, for example
-  `none: the owner chose it`.
-- A choice with no list mark in a later line of `none: <cause>`.
+- A choice that the list leaves out, and an item that names no choice, such as
+  `- all; reason: docs/a.md` or `- ?; reason: docs/a.md`.
+- A wrong or weak `none: <cause>`, for example `none: the user chose it` or `none: todo`.
+- A heading that does not exist, and each other text after `#`.
 - An address that does not exist.
-- A file that is in the worktree and in no commit.
+- A file that is in the worktree and in no commit, that git ignores, or that is empty,
+  and a link to a file outside the worktree.
 - A path that exists in another repository of the task than the one that the writer means.
+- `open` with no question about the reason in `OPEN`. For `blocked` and
+  `needs-decision`, `open-fit` refuses an `OPEN` that is only a word for none.
 - An old place in an earlier round. The newest round has each choice, so it counts.
 
-The reviewers find the first two: they make the list from the diff and open each place.
-
-**Anchors.** `DATA/anchors_proto.py` compared the anchors with rule MD051 of
-markdownlint on 637 pages. MD051 refused each of the 637 invented anchors (the control)
-and accepted 2311 of 2314 real ones. The other 3 are one heading, `## <date> <author>`,
-in three copies of the template `log`, which markdownlint reads as HTML. Each of the 340
-links with an anchor between these pages finds its heading.
+The reviewers find the first four: they make the list from the diff and open each place.
 
 ## 4. The trial on real reports
 
@@ -254,39 +288,47 @@ reading, and a reader can judge a case in another way.
 
 | Report | Items | The place gives a reason | It gives none |
 |---|---|---|---|
-| `2026-12-22-hybrid-ci`, `report-developer-2.md` | 5 | 2 in ADR 0048: the start by hand; no tested notes | 3 in ADR 0048: the weekly run on Linux ("The owner chose one weekly run"); the limit of 20 minutes; the new direct dependency |
-| `2026-12-22-subfolders`, `report-developer.md` | 8 | 6 in ADR 0047: the two folders; the data folder; `misplaced`; one deny rule for each path; no git in a data folder; the removal by file | 2 in ADR 0047: `task-read` leaves out a data folder; the archive of each file type |
-| `2026-12-23-backport-g4a`, `report-developer.md` | 11 | 7 in ADR 0049: the member; the protocol; its need of a lead; the scoped verdict; the one P2 round; the deny rules; the removal by name | 4 in ADR 0049: the limit of 2; the five states; the archive of the register; own findings first |
+| `2026-12-22-hybrid-ci`, `report-developer-2.md` | 5 | 2 in ADR 0048 | 3 in ADR 0048: the weekly run on Linux; the limit of 20 minutes; the new direct dependency |
+| `2026-12-22-subfolders`, `report-developer.md` | 8 | 6 in ADR 0047 | 2 in ADR 0047: `task-read` leaves out a data folder; the archive of each file type |
+| `2026-12-23-backport-g4a`, `report-developer.md` | 11 | 7 in ADR 0049 | 4 in ADR 0049: the limit of 2; the five states; the archive of the register; own findings first |
 | `2026-12-23-backport-g4b`, `report-developer.md` | 1, for 40 choices | 1: "The choices" of ADR 0050 | 0 |
 
-What the check prints, the same for each of the four:
+In the first trial, the item of G4b was `the 40 choices of the table`. It names no
+choice, so by section 2.3 a reviewer counts each of the 40 as left out. With the 40 names
+it is one item of about 2350 characters.
+
+What the check prints for each of the four, and for the last report of the process
+steward (`2026-12-23-improve-step-6`) with a lesson file as the place:
 
 | Run | Output |
 |---|---|
-| the report as it is | `missing-field: lacks the field DESIGN CHOICES` |
+| the report as it is | `missing-field`, with the form |
 | with the field, and the tree of its last commit as the worktree | 0 problems, also for the 9 places with no reason |
 | with the field, and no worktree | the note, 0 problems |
 | control: one more item, `docs/90-decisions/0099-invented.md#rationale` | 1 problem `bad-value`, "is no file in a worktree of the task" |
 
-So the lists stay short: 1 to 11 items, with at most 1183 characters. One item for one
-place keeps the 40 choices of G4b in one line. The check alone would have stopped none of
-the 9, so top risk 1 is the work of the reviewers.
+The check alone would have stopped none of the 9, so top risk 1 is the work of the
+reviewers.
 
 ## 5. The events
 
 "No rule" means that the text says nothing about the event.
 
-| Event | The standard | The field of the report | The rubric | Template `review` | Template `verdict` |
-|---|---|---|---|---|---|
-| A new change | "Each design choice of a change has a recorded reason" | "the design choices of all your rounds in this task" | "A choice of the change with no recorded reason is P1" | no rule | no rule |
-| A fix round | the same sentence | "of all your rounds in this task" | the same sentence | no rule | no rule |
-| A plan round | "In a round that writes only a plan, it stands in the plan" | "the path of a file": the plan | "or from the plan in a review of a plan" | no rule | no rule |
-| A review | no rule | no rule | "list the design choices of the work under review yourself" | "List first each design choice of the diff with the place of its reason, as the review rubric says." | no rule |
-| A verdict | no rule | no rule | the same sentence | no rule | "List first each design choice of the diff with the place of its reason, as the review rubric says." |
-| A task with no change | no rule: there is no change | "`none: <cause>`" | "Take them from the diff": it has none | the same sentence: the list is empty | the same sentence: the list is empty |
+| Event | The fragment `recorded-reasons` | The field of the report | The rubric | Templates `review` and `verdict` |
+|---|---|---|---|---|
+| A new change | "Each design choice of a change has a recorded reason" | "the design choices of all your rounds in this task" | "A choice of the change with no recorded reason is P1" | no rule |
+| A change of a value, also in a bug fix | "adds, changes, moves or removes" | the same | the same | no rule |
+| A fix round | the first sentence | "of all your rounds in this task" | the same | no rule |
+| A plan round | "In a round that writes only a plan, it stands in the plan" | "the path of a file": the plan | "or from the plan in a review of a plan" | no rule |
+| The reason is not known | "ask for it in your report, with the place `open` until you have it" | "or open when you ask for the reason in OPEN" | "A choice of the change with no recorded reason is P1" | no rule |
+| The user was asked and gave none | "the record says so, with the date" | the path of that record | "A choice is P2 too when its record says that the user was asked and gave no reason" | no rule |
+| The link is missing | "the page that describes the thing links to it" | no rule | "A recorded reason is P2 when the page that describes the thing neither holds it nor links to it" | no rule |
+| A review or a verdict | no rule | no rule | "list the design choices of the work under review yourself" | "List first each design choice of the diff with the place of its reason, as the review rubric says." |
+| A member with no standard | its prompt includes the fragment (section 2.5) | the same as for a new change | the prompt of a reviewer includes the rubric (section 2.5) | "as the review rubric says" |
+| A task with no change | no rule: there is no change | "`none: <cause>`" | "Take them from the diff": it has none | the list is empty |
 
 No row has two different answers. In a review of a plan, the templates say "the diff",
-and the diff of such a round is the plan. A bug fix that adds a limit is the case of Q1.
+and the diff of such a round is the plan.
 
 ## 6. The edge cases
 
@@ -294,24 +336,24 @@ The test IDs are those of section 7.
 
 | Edge case | Answer | Test |
 |---|---|---|
-| A report of a member that is no developer | The field is in the template of each report. The steward names the lesson file (section 2.5) | C13 |
+| A report of a member that is no developer | The template has the field, and section 2.5 gives the member the rule | C13 |
 | A report with no design choice | One line, `none: <cause>` | C6 |
 | A plan round | The place is a section of the plan. When the code comes, the newest round names the design record | C1 |
 | A round of fixes | The newest round has the choices of all rounds | C9 |
-| A choice of the lead or the owner | The author of the change lists it and records the reason. When nobody gave a reason, the author asks in `OPEN` | C1 |
+| A choice of the lead or the owner | The author of the change lists it and records the reason. When it is not known, the place is `open`. When the user gives none, the record says so | C1, C8 |
 | A project with no design records | The reason stands in the text that describes the thing, and a path to any file passes | C1, C6 |
-| A page with an anchor | The check looks for the heading | C6, C10 |
-| A file of another repository, or a ticket | An `https://` address. The check does not open it | C6 |
-| A report that is open at the upgrade | `missing-field` names the field, only in the newest round | C5 |
-| `B-218` | It adds lines to the same templates and the rubric. This change adds one paragraph to each, so `B-218` rebases with no conflict of rules | none: no shared rule |
-| The list of P1 faults in the rubric | It stays. The new paragraph has the one rank of this rule | C2 |
+| A page with an anchor | The check looks for the file only | C6 |
+| A file of another repository, or a ticket | An `https://` address | C6 |
+| A report that is open at the upgrade | `missing-field` gives the form, only for the newest round | C5 |
+| `B-218` | It adds other lines to the same templates and the rubric | none: no shared rule |
+| The list of P1 faults in the rubric | It stays. The new paragraph has the ranks of this rule | C2 |
 | `workflow.md` and `docs.md` in `.claude/rules/` | They stay. They say when an ADR is needed and its form. A choice that needs no ADR has its reason on a design page | none: no change |
 | A project with its own `report.md` | The build names the missing field and the core file. ADR 0051 has the repair | C11 |
-| Two repositories in one task | One worktree that has the file and the heading is enough | C8 |
+| Two repositories in one task | One worktree that has the file is enough | C7 |
 | A place in a file that the same change adds | The check reads the worktree, so it finds the file | C6 |
-| A place that moves in a later round | The newest round has all choices, so an old place in it is refused | C9 |
+| A place that moves in a later round | The newest round has all choices, so an old path in it is refused | C9 |
 | The same reason for two choices | One item for both, or two items with one place | C6 |
-| A choice that the change removes | The removal is a choice (DC-1: "adds, moves or removes"). Its reason is in the record that removes it. A choice that a later round takes back leaves the list | C1 |
+| A choice that the change removes | The removal is a choice, and its reason is in the record that removes it. A choice that a later round takes back leaves the list | C1 |
 | A report of the steward | The place is the lesson file | C13 |
 
 ## 7. The criteria, the tests and the mutants
@@ -321,24 +363,24 @@ Each test runs before its code and fails, except where the table says so.
 | ID | For | Criterion | Test | It fails first because | Mutant |
 |---|---|---|---|---|---|
 | C1 | T1 | Each sentence of the rule is once in the prompts of `developer`, `reviewer` and `adversarial-reviewer`, and not in the prompt of `lead` | new `TestRecordedReasons` (`internal/resolve`) | no prompt has the rule | remove one sentence, one for each |
-| C2 | T3 | Each sentence of the rubric paragraph is once in the prompt of each reviewer, and the rubric does not hold the list of DC-1 | new `TestRubricDesignChoices` | no prompt has it | swap P1 and P2; remove "before you read the field" |
-| C3 | T3 | The sentence is under `## Findings` of `review` and `## Facts` of `verdict` | new `TestListsChoicesFirst` (`internal/taskfile`) | no template has it | remove it from one template |
+| C2 | T3 | Each sentence of the rubric paragraph is once in the prompt of each reviewer, and the rubric does not hold the list of DC-1 | new `TestRubricDesignChoices` | no prompt has it | remove one sentence, one for each; put the list in the rubric |
+| C3 | T3 | The sentence is the first text under `## Findings` of `review` and `## Facts` of `verdict` | new `TestListsChoicesFirst` (`internal/taskfile`) | no template has it | remove it from one template, one for each |
 | C4 | T2 | Only `report` has the field, as its last one | `TestOutputTemplatesHeader` | the template lacks it | add the field to `review` |
-| C5 | T2 | A report with no field gets `missing-field`, also when an older round has it | a new case of the output fixtures | today it passes | the check of the field skips a missing one in the header |
-| C6 | T2 | Each value of section 3 has its result and its whole message | new `TestCheckDesignChoices`, 54 cases | each refused value passes the check or is an unknown field | one for each condition of the check |
-| C7 | T2 | With no worktree, an empty `worktrees/`, or one that is a file: the form is checked, with one note | new `TestCheckDesignChoicesNoWorktree` | there is no note | no note; a refusal in place of the note |
-| C8 | T2 | Two worktrees: the first, the second or none has the file, or only one has the heading | new `TestCheckDesignChoicesTwoRepositories` | as C6 | read only the first worktree; stop at the first file |
-| C9 | T2 | A bad place in an older round passes, and one in the newest round is refused | two new cases of `TestCheckOutputRounds` | the newest round passes today | read the first round |
-| C10 | T2 | The anchors of a fixed page: equal headings, code, a link, punctuation, an underscore, letters with accents. The wanted values come from markdownlint | new `TestAnchors` | the function is empty | no count for equal headings; no lower case; keep the link target |
-| C11 | T2 | A project template with no such field gives `TaskTemplateFieldsMissing` with the field and the core file | a new case of `TestTaskTemplateFieldsError` | the core lacks the field, so the template passes | remove the field line from the core template |
+| C5 | T2 | A report with no field, an empty one and one with the text of the template get the whole message with the form, also when an older round has the field | new `TestDesignChoicesField` | the messages have no form | no form in one message, one for each |
+| C6 | T2 | Each value of section 3 has its result and its whole message | new `TestDesignChoicesValues` | each refused value passes | one for each condition of the check |
+| C7 | T2 | No `worktrees/`, an empty one, or one that is a file: the form is checked, with one note. Two worktrees: the first, the second or none has the file | new `TestDesignChoicesWorktrees` | there is no note | no note; a refusal in place of the note; read only the first worktree |
+| C8 | T2 | The place `open` with each value of `VERDICT` | new `TestDesignChoicesOpen` | `done` passes | drop the condition on `done` |
+| C9 | T2 | A bad place in an older round passes, and one in the newest round is refused | new `TestDesignChoicesRounds` | the newest round passes | read the first round |
+| C11 | T2 | A project template with no such field gives `TaskTemplateFieldsMissing` with the field and the core file | a new case of `TestTaskTemplateFieldsError` | `dropLine` stops: the core template has no such line | remove the field line from the core template |
 | C12 | T1 | The texts hold in each project | `TestCoreLibraryIsGeneral` and `TestCorePromptsForbidOnly`, no new case | they pass before and after | none: no test changes |
-| C13 | T2 | The steward prompt has the sentence of section 2.5 | a new mark of the project layer tests | the prompt lacks it | remove the sentence |
+| C13 | T1 | The steward prompt has the rule once and the sentence of section 2.5 | new marks of `stewardMarks`, and new `TestStewardRecordedReasons` | the prompt lacks both | remove the sentence; remove the include |
 | C14 | T4 | ADR 0051, its row in the index, and the notes in ADR 0018, 0037 and 0043 | docs only. The docs checks of `internal/tools` pass | docs only | none |
 
-In the clone, three tests that exist fail when the template gets the field:
-`TestOutputTemplatesHeader`, `TestCheckHeader` (7 fields become 8) and
-`TestCheckQuotedOutputHints` (4 missing fields become 5). They change with C4 and C5. The
-helper `output` gives the field the value `none: a bug fix only`.
+The tests that exist and change with the template: `TestOutputTemplatesHeader`,
+`TestCheckHeader` (7 fields become 8) and `TestCheckQuotedOutputHints` (4 missing fields
+become 5). The helper `output` gives the field the value `none: a bug fix only`. The
+counts of `TestFragmentsAreIncluded` and `TestPromptTemplateNamesExist` go up by one, for
+the new fragment. `TestPagesListTaskFiles` gets the new sentence of section 10.1.
 
 The move of the word for none into a function of its own is a refactoring.
 `TestCheckDependents` covers it, before and after.
@@ -347,121 +389,101 @@ The move of the word for none into a function of its own is a refactoring.
 
 | File | Change |
 |---|---|
-| `library/fragments/design-quality.md`, `library/fragments/review-rubric.md` | Sections 2.1 and 2.3 |
+| `library/fragments/recorded-reasons.md` (new), `design-quality.md`, `review-rubric.md` | Sections 2.1 and 2.3 |
 | `library/task-templates/report.md`, `review.md`, `verdict.md` | Sections 2.2 and 2.4 |
-| `internal/taskfile/choices.go` (new) | The check of the value, the lookup of a place, the anchors |
-| `internal/taskfile/check.go`, `values.go`, `items.go`, `kinds.go` | One call in `checkOutput`; the field name; `noneProblem`, which `dependentsProblem` calls too; the comment of `EmptyField` |
+| `internal/taskfile/choices.go` (new) | The check of the value and the lookup of a file |
+| `internal/taskfile/check.go`, `values.go`, `items.go`, `kinds.go` | One call in `checkOutput`; the field name; the form in three messages; `noneProblem`, which `dependentsProblem` calls too; the comments |
 | `internal/taskfile/*_test.go`, `internal/resolve/*_test.go` | Section 7 |
-| `internal/session/testdata/golden/` | `generated`: 13 files, the prompts, the templates and the manifests |
+| `internal/session/testdata/golden/` | `generated` |
 | `.agent-team/personas/process-steward.yaml`, `.agent-team/agent-team.lock` | Section 2.5; `agent-team lock` |
-| `docs/30-team-workflow.md`, `docs/20-config-generator.md` | Section 2.6, the status lines, and `DESIGN CHOICES` in the row of `bad-value` in section 10.1 |
+| `README.md` | Section 2.5 |
+| `docs/30-team-workflow.md`, `docs/20-config-generator.md` | Section 2.6, the status lines, and `DESIGN CHOICES` in the rows of the kinds in section 10.1 |
 | `docs/90-decisions/` | ADR 0051, the index, and the status lines of ADR 0018, 0037 and 0043 |
-| `docs/80-development/backlog/B-227.md` and the backlog index | Closed by the change |
+| `docs/80-development/backlog/`, `docs/80-development/40-backlog.md` | `B-227` moves to `done/` |
 
-The code reuses `splitItems`, `named`, `isNoneWord`, `namesNothing` and `Headings` of
-the package, and `Set.Exact` of `internal/library`. `internal/library` does not import
-`internal/taskfile`, so there is no cycle. The function `slug` of
-`internal/tools/docs_test.go` makes anchors too. It is test code of another module that
-cannot use this package, so it stays.
+The code reuses `textItems`, `named`, `isNoneWord` and `noneProblem` of the package,
+`fs.ValidPath` of the standard library, and `Set.Exact` of `internal/library`, which does
+not import `internal/taskfile`.
 
-The searches ran on the start tip:
+The searches of the first brief ran on `d47aa877`, and the others on `79f76c06`:
 
 | Search | Hits | Change | Keep, with the reason |
 |---|---|---|---|
-| `design-quality` (the command of the brief) | 14 | `docs/30-team-workflow.md:1305` | 3 includes, 3 lines of tests and 1 of `.claude/rules/quality.md` name the file, which stays. `docs/20-config-generator.md:450` names who includes it. ADR 0018, ADR 0019 and a retired lesson are records. `B-227` has 2, and closes |
+| `design-quality` (the command of the brief) | 14 | `docs/30-team-workflow.md:1305`, `docs/20-config-generator.md:450` | 3 includes, 3 lines of tests and 1 of `.claude/rules/quality.md` name the file, which stays. ADR 0018, ADR 0019 and a retired lesson are records. `B-227` closes |
 | `review-rubric` (the command of the brief) | 17 | `docs/30-team-workflow.md:1295` and `1300`, one bullet | The includes, the tests, `quality.md`, line 451 of the generator design and line 769 name the file. The ADRs and the lessons are records. `B-218` changes the file later. `B-227` closes |
 | `report` template (the command of the brief) | 15 | `internal/resolve/tasktemplates_test.go:284-300` gets a case | `cmd/agent-team/main_test.go:321` and `internal/session/session_test.go:1039` look for the first missing field, `SUMMARY`. The other hits name the template |
 | `B-227` (the command of the brief) | 4 | the item itself | `B-052`, `B-195` and `B-197` name the order of the tasks |
+| `Another field needs only text`, `It reads no other folder`, `does not call it` | 5 | `docs/30-team-workflow.md`, `docs/20-config-generator.md`, `check.go:186`, `pages_test.go:23` | ADR 0043 gets only a note in its status line |
+| `red-run\.md` | 10 | `docs/20-config-generator.md:454` gets the new fragment next to it | The others name the red run rule |
+| `wantCore` in `internal/resolve` | 6 | 3 of `fragmentorphans_test.go`: the count and its comment | 3 of `coretools_test.go` are another variable |
 | `sh scripts/same-kind.sh 'bad-value\|empty-field'` | 15, without the plans | `docs/20-config-generator.md:2385`, `docs/30-team-workflow.md:620`, the comment in `kinds.go` | The tests and the ADRs use the tokens, which stay |
-| `git grep -n 'does not call it'` | 1 | ADR 0043 gets a note in its status line | Its decision text does not change |
 
-Characters that the change adds, from the golden files of the core team
-(`DATA/prompt-size.txt`):
-
-| Prompt | Before | Added |
-|---|---|---|
-| `lead` | 43231 | 0 |
-| `developer` | 31952 | 1026 |
-| `reviewer` | 31752 | 1587 |
-| `adversarial-reviewer` | 35069 | 1587 |
-| template `report` | 513 | 208 |
-| templates `review` and `verdict` | 940 and 1404 | 100 each |
+The report has the size of each prompt before and after.
 
 ## 9. Design choices
 
-In the form of the field, tried with the check on this plan:
-
-```text
-DESIGN CHOICES:
-- the field, its place and its form, the lookup of a place, the note, the ranks, the list of the reviewers, the sentence of the steward; reason: docs/80-development/plans/2026-12-23-design-reasons-plan.md#9-design-choices
-```
-
-ADR 0051 takes this table.
+ADR 0051 takes this table. The report names each choice, with the ADR as its place.
 
 | Choice | Why this one | The other way, and what fails with it |
 |---|---|---|
-| The rule is a point of the design quality standard | Three personas include it already, so one text reaches the author and both reviewers | A fragment of its own: three more includes, and each project persona needs a fourth. A protocol: it is a rule for a change, not a contract |
+| The rule is a fragment of its own, and the design quality standard includes it | The three core personas get it through the standard with no new include, and the steward or a persona of a project can take the rule alone | A point only in the standard: a member that writes a report and no code gets the field with no definition, or about 2000 characters on code |
+| The word "changes" in the trigger | A limit that goes from 2 to 3 needs a reason as much as a new one | "adds, moves or removes": a new value of a default lands with no reason |
+| A bug fix counts when it touches a listed thing | A limit that a fix adds is as hard to understand later as another one | Each bug fix is left out: a time limit lands with no reason |
 | A field, and not a section of the report | `task check` finds a missing field, and reads its value | A section: the command does not check the body of a file |
-| A field in the core template, although it stops a project that replaces `report` | The owner decided it (DC-2) so that no report can leave the choices out. The build error names the field and the file, and the repair is one line. ADR 0050 rejected a field `RISKS` for this cost, because the brief had a field for risks already. No field of a report holds choices | A section that the template only suggests: a forgotten list looks like "no choice" |
-| Only a report has the field | Only its writer changes files. A reviewer writes its list in its own text | The field in all three: the reviewers need their list before they compare, and a copy of the field of the report would pass |
-| `; reason: <place>` in each item | A choice can hold a colon, and an address has one. The form is like `; must find: <place>` of `DEPENDENTS` | `<choice>: <place>`: the command cannot tell where the place starts. A table: a cell needs more marks, and a value of a field is a list today |
-| One item can name more than one choice | 40 choices of one table are one line (section 4), so the readers go on reading | One item for each choice: 40 lines that name one place |
-| The newest round has the choices of all rounds | `task check` reads only that round, so a place that moved is refused | Only the new choices: an old place stays wrong, and a reviewer has to read each round |
-| `none` needs a cause | The writer has to look at the change once, and the reviewer can disagree with a cause | `none` alone: it is the fastest answer, and it looks like a checked one |
-| A place is looked up in the worktrees | The place can be in a file that the change adds, and only the worktree has it | The main checkout: it lacks each new file. The commit: the command would have to run git |
+| A field in the core template, although it stops a project that replaces `report` | No report can leave the choices out. The build error names the field and the file, and the repair is one line. ADR 0050 rejected a field `RISKS` for this cost, because the brief had a field for risks already. No field of a report holds choices | A section that the template only suggests: a forgotten list looks like "no choice" |
+| Only a report has the field | Only its writer changes files. A reviewer writes its list in its own text | The field in all three: a copy of the field of the report would pass as the list of the reviewer |
+| `; reason: <place>` in each item | A choice can hold a colon, and an address has one. The form is like `; must find: <place>` of `DEPENDENTS` | `<choice>: <place>`: the command cannot tell where the place starts |
+| One item can name more than one choice, and has one place | Choices with one reason are one line, so the lists stay short | One item for each choice: 40 lines that name one place. More than one place in an item: the command looks up the last one, and a missing file before it passes |
+| Each list mark starts an item | A nested list is a normal way to write, and each place in it is looked up | Only `-` in the first column: a missing file in a nested item passes |
+| The newest round has the choices of all rounds | `task check` reads only that round, so a file that moved is refused | Only the new choices: a reviewer has to read each round |
+| `none` needs a cause, and no list comes with it | The writer has to look at the change once, and the reviewer can disagree with a cause. A list after it is a second answer | `none` alone: it is the fastest answer, and it looks like a checked one |
+| The place `open`, not with `VERDICT: done` | A member that does not know the reason has a true value, so it does not name a page that gives none | No such place: the member leaves the choice out or invents a place. `open` with `done`: a change lands with no reason. A check of the field `OPEN` too: the lead reads that field anyway |
+| A place is looked up in the worktrees | The file can be new in the change, and only the worktree has it | The main checkout: it lacks each new file. The commit: the command would have to run git |
 | A path from the root, by its exact name | It is right in each folder where the command runs, and on a disk that ignores case (ADR 0043) | A relative link: a report is in no folder of the repository |
-| An anchor is optional | A file of code or a short page needs none | A required anchor: a comment in a file has no heading |
-| Anchors as GitHub makes them | The links of a page use them, so a writer can copy one | The text of the heading: it can hold `;` and `#`. A line number: it moves with each edit |
+| The text after `#` is not read | The reviewers open each place, and see a wrong heading | A lookup of the heading: a simple reader refused 6 of 9 real anchors in a probe, and 305 of 1757 pages of other projects have a heading that such a reader can get wrong |
 | An address is not opened, and only `https://` is one | The command uses no network, and a private ticket would fail. A plain address has no protection on its way | Open it: a slow site stops a hand-off |
-| A note with no worktree, not a problem | An archive has none, and its reports are good | A problem: each archived report fails. Nothing: the lead believes that the places were looked up |
+| A note with no worktree, not a problem | An archive has none, and its reports are good | A problem: each archived report fails. Nothing: the lead believes that the files were looked up |
 | The kinds `bad-value` and `empty-field` | They mean this already, for the other fields | A new kind: one more name for the same repair |
+| Each message has the form that is right | A report from before the upgrade has a template with no such field, and its message is all that its writer gets | Only the name of the field: the writer finds the form with a second, wrong try |
 | The reviewers list the choices before they read the field | A list that they read first hides what it leaves out | Compare only: a choice that is missing in the report is found by luck |
 | A place with no reason is P1 | The check cannot see it: 9 of 25 in the trial | Only a missing place is P1: a writer can name any file |
-| A choice that only the report leaves out is P2 | The reason is there, so the next change is not misled | P1: a second round for one line of a report. No rank: the lists get worse |
-| The steward gets one sentence | Its choices are lesson decisions, and a lesson file has the reason | The whole standard: about 3000 characters about code that it does not write |
-| "Do not invent one" | A member that does not know why the owner chose a thing writes a likely story, and it then looks like a fact | No sentence: the field pushes a member to fill it |
+| A choice for which the user gave no reason is P2 | The next change sees that nobody knows a reason, and no work of a member can add one | P1: the change can never land. No record: the next member asks again |
+| A missing link, and a choice that only the report leaves out, are P2 | The reason is there, so the next change is not misled | P1: a new round for one line. No rank: the links and the lists get worse |
+| "Do not invent one" | A member that does not know why the user chose a thing writes a likely story, and it then looks like a fact | No sentence: the field pushes a member to fill it |
 
 ## 10. The steps
 
-Each step has its failing tests first.
+Each commit passes `go test ./internal/taskfile ./internal/resolve ./internal/session`,
+the tests of `internal/tools`, and `agent-team validate` built from it. Each change of
+`library/` has its golden files and its lock file in the same commit.
 
-1. C4, C5 and C11: the field in the template.
-2. The refactoring of the word for none. Then C6 to C10: the check, with sections 2.6
-   and 10.1 of the docs, in the same commit.
-3. C1, C2, C3 and C13: the texts, the golden files and the lock file.
-4. ADR 0051 with its index row and notes, and the close of `B-227`.
-5. The mutants, `/simplify`, then `make check`.
+1. The rule: C1 and C13, the fragment with its includes, the README, the standard on the
+   design pages.
+2. The field: C2 to C9 and C11, the template, the check, the ranks, the sentences of the
+   reviewers, sections 2.6 and 10.1 of the docs, and ADR 0051 with its index row and notes.
+3. The close of `B-227`.
 
-At step 2, the own report of the task gets the field. The team uses the new template
-only after its restart, so until then the lead checks that report with the build of the
-branch.
+Then the mutants on the last tip, `/simplify` and `make check`.
+
+The team uses the new template only after its restart. So the report of this task has its
+choices in a section `## Design choices`, and the check of the branch reads them in a copy.
 
 ## 11. Questions for the owner
 
-- **Q1.** DC-1 says that a bug fix is no design choice, and that a new limit or default
-  is one. Which one wins for a bug fix that adds a time limit of 30 seconds? DC-1 can be
-  read both ways. My proposal: the thing wins. The rule then says "a bug fix that adds,
-  moves or removes none of these" in place of "a bug fix". The other answer keeps the
-  words of section 2.1, and such a limit can land with no reason. The cost of the
-  proposal is one more item in the report of some fixes.
-
-No other question. The rank P2 for a choice that only the report leaves out, and the
-sentence of the steward, are rulings of this plan that the lead can change.
+None. Q1, OQ1, OQ2 and the lookup of a heading have their answers in section 1.
 
 ## Self-check
 
-- **Each rule has one home.** The table of section 2. Only `design-quality.md` holds the
-  list of DC-1. C2 tests that the rubric does not. Section 2.5 names a place for lesson
-  decisions and no trigger.
-- **Each task has a criterion and a test that fails first.** T1: C1 and C12. T2: C4 to
-  C11 and C13. T3: C2 and C3. T4: C14, which is docs only.
-- **Each count is computed.** 54 values with 16, 38, 4, 25 and 25: `grep -c` on
-  `DATA/values.txt`. 25 items with 16 and 9: `DATA/trial.py`. 40 choices: the rows of the
-  table of ADR 0050, by `awk`. 637, 2314, 3 and 340: `DATA/anchors_proto.py`. The
-  characters: `wc -m` on the golden files. The hits: the commands of section 8.
+- **Each rule has one home.** The table of section 2. Only `recorded-reasons.md` holds the
+  list of DC-1. C2 tests that the rubric does not.
+- **Each task has a criterion and a test that fails first.** T1: C1, C12 and C13. T2: C4 to
+  C9 and C11. T3: C2 and C3. T4: C14, which is docs only.
+- **Each count is computed.** 25 items with 16 and 9: `DATA/trial.py`. 40 choices and
+  about 2350 characters: `awk` on the table of ADR 0050. 6 of 9 anchors and 305 of 1757
+  pages: facts F6 and F7 of the first verdict. The hits: the commands of section 8.
 - **Each changed file and its dependents are listed.** Section 8.
-- **The texts pass the checks of the core.** With the texts in the clone,
-  `go test ./internal/resolve` passes, with `TestCoreLibraryIsGeneral` in it. I read the
-  texts for a project with no design records and no `docs/`: the rule names the README or
-  a comment for it, and a path to any file passes the check.
-- **Open questions that only the owner can answer:** Q1 of section 11.
+- **Each finding of the first verdict has its place.** V1-1: section 3, the list after
+  `none:`, more than one `; reason:`, and no choice. V1-2: the place `open`. V1-3: no
+  lookup of a heading. V1-4: section 10, and the first failure of C11. V1-5: section 2.3.
+  V1-6: sections 2.1 and 2.5. V1-7: the first rows of section 3. V1-8: section 2.6.
+- **Open questions that only the owner can answer:** none.
