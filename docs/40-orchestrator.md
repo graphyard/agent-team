@@ -333,7 +333,8 @@ private name (section 5.8), after the core of the team is gone.
 
 `agent-team hc [<session>] -- <hc arguments>`: run `hc` against the team core
 with the environment above. It refuses when the core does not run, because `hc`
-would start an empty one. The `--` is required: without it, `agent-team hc ls` would name a session. `agent-team hc --print-env [<session>]` prints
+would start an empty one. It does not change the output of `hc`, because `attach` shows a whole window. So a token on a
+screen stays there, while `start`, `stop` and `status` put `<token>` in its place. The `--` is required: without it, `agent-team hc ls` would name a session. `agent-team hc --print-env [<session>]` prints
 the variables, so that a shell function or the start of the herdr app can
 use them. It also unsets the token of the members, which a shell of the app does not need.
 
