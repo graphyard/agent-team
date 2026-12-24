@@ -18,6 +18,7 @@ import (
 	"strings"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/graphyard/agent-team/internal/session"
 	"github.com/graphyard/agent-team/internal/testutil"
@@ -1096,6 +1097,9 @@ type memberState struct {
 	task, unsent                bool   // task gives it a task, and unsent one that does not arrive.
 	exit, get                   int    // get is an exit code of hc get, or 0.
 	want                        string // want is in stderr; "" is ready.
+	// later returns the screen for the time since the start; nil is screen.
+	later func(time.Duration) string
+	after time.Duration // after is the time of the end; 0 is at once.
 }
 
 // show puts the state into the answers of the fake.
@@ -1112,6 +1116,17 @@ func (c *memberState) show(tm *team) {
 	if c.get != 0 {
 		tm.fake.answer = answers("hc get", "", `{"error":{"kind":"not_found"}}`, c.get)
 	}
+	if c.later == nil {
+		return
+	}
+	start := time.Now()
+	tm.fake.answer = func(line string, p *program) (int, bool) {
+		if !strings.HasPrefix(line, "hc read") {
+			return 0, false
+		}
+		sayf(p.stdout, "%s", c.later(time.Since(start)))
+		return 0, true
+	}
 }
 
 // check starts a member in the state c.
@@ -1119,6 +1134,7 @@ func (c *memberState) check(t *testing.T) {
 	t.Helper()
 	tm := newTeam(t, "", memberSpec{name: dev, mode: c.mode})
 	c.show(tm)
+	began := time.Now()
 	var err error
 	if c.task || c.unsent {
 		err = tm.startTask("x")
@@ -1126,6 +1142,9 @@ func (c *memberState) check(t *testing.T) {
 		err = tm.start(StartOptions{})
 	}
 	tm.oneRun()
+	if took := time.Since(began); took < c.after || took > c.after+readyPoll {
+		t.Errorf("start took %v, want %v", took, c.after)
+	}
 	if c.want == "" {
 		tm.check(err)
 		hasParts(t, "stdout", tm.out.String(), "ready "+dev)
@@ -1138,32 +1157,84 @@ func (c *memberState) check(t *testing.T) {
 	}
 }
 
+// TestStartPrintsEqualScreensOnce checks that members that stop at the same
+// screen for the same reason share one text.
+func TestStartPrintsEqualScreensOnce(t *testing.T) {
+	t.Parallel()
+	tm := newTeam(t, "", memberSpec{name: "a"}, memberSpec{name: "b"}, memberSpec{name: "c"}, memberSpec{name: "d"},
+		memberSpec{name: "e"})
+	const first, second = "Choose the text style\n", "Another dialog\n"
+	tm.fake.ready = func(term *fakeTerm, _ string) {
+		term.Status, term.Screen = statusTrust, first
+		switch term.Name {
+		case "b":
+			term.Screen = second
+		case "c":
+			term.Screen = "Choose the text style  \n\n"
+		case "e":
+			term.Status = statusError
+		default:
+		}
+	}
+	tm.failed(tm.start(StartOptions{}), "5 of 5 members are not ready")
+	const dialog = " not ready: it shows a dialog\nstatus: " + statusTrust + "\n"
+	want := "a, c, d are" + dialog + first + "b is" + dialog + second +
+		"e is not ready: it reports an error\nstatus: " + statusError + "\n" + first + "the core "
+	if got := tm.err.String(); !strings.HasPrefix(got, want) {
+		t.Errorf("stderr:\n%s\nwant first:\n%s", got, want)
+	}
+}
+
 // TestMemberStates checks each state of a member, and that start presses no key.
 func TestMemberStates(t *testing.T) {
 	t.Parallel()
 	const screen = "the screen\n"
 	const dialog = "it shows a dialog\nstatus: " + statusTrust
 	const reported = "it reports an error\nstatus: " + statusError
+	const noWords = `it is idle, and its screen does not say "auto mode on". ` +
+		"Is this a new version of Claude Code (2.1.358)?\nstatus: " + statusIdle
+	// The banner of Claude Code moves, and the words stand in the last line.
+	banner := func(d time.Duration) string { return fmt.Sprintf("banner %d\n%s", d.Milliseconds(), screen) }
 	cases := map[string]memberState{
-		"starting":               {status: statusNull, screen: screen, want: notInTime},
-		"ready":                  {status: statusIdle, screen: screen + footer},
-		"ready with a task":      {task: true, status: statusWorking, screen: screen + footer},
-		"task not sent":          {unsent: true, status: statusIdle, screen: screen + footer, want: "not sent"},
-		"dialog":                 {status: statusTrust, screen: screen, want: dialog},
-		"dialog with no status":  {mode: manual, status: statusNull, screen: screen, want: notInTime},
-		"error":                  {status: statusError, screen: screen + footer, want: reported},
-		"ended":                  {state: stEnded, exit: 3, status: statusNull, screen: screen, want: "exit code 3"},
-		"gone":                   {get: 3, status: statusIdle, want: "its terminal is gone"},
-		"auto, no footer":        {status: statusIdle, screen: screen, want: notInTime},
-		"auto, only":             {status: statusIdle, screen: screen + "auto mode only", want: notInTime},
+		"starting":              {status: statusNull, screen: screen, want: notInTime},
+		"ready":                 {status: statusIdle, screen: screen + footer},
+		"ready with a task":     {task: true, status: statusWorking, screen: screen + footer},
+		"task not sent":         {unsent: true, status: statusIdle, screen: screen + footer, want: "not sent"},
+		"dialog":                {status: statusTrust, screen: screen, want: dialog},
+		"dialog with no status": {mode: manual, status: statusNull, screen: screen, want: notInTime},
+		"error":                 {status: statusError, screen: screen + footer, want: reported},
+		"ended":                 {state: stEnded, exit: 3, status: statusNull, screen: screen, want: "exit code 3"},
+		"gone":                  {get: 3, status: statusIdle, want: "its terminal is gone"},
+		"auto, no footer":       {status: statusIdle, later: banner, want: noWords, after: 10 * time.Second},
+		"auto, only": {
+			status: statusIdle, screen: screen + "auto mode only", want: noWords, after: 10 * time.Second,
+		},
+		"auto, a last line that changes": {
+			status: statusIdle, want: notInTime, after: readyLimit,
+			later: func(d time.Duration) string {
+				return fmt.Sprintf("%s\nworks for %d s\n\n", screen, int(d.Seconds()))
+			},
+		},
+		"auto, late footer": {
+			status: statusIdle, after: 9 * time.Second,
+			later: func(d time.Duration) string {
+				if d < 9*time.Second {
+					return screen
+				}
+				return screen + footer
+			},
+		},
 		"manual, without footer": {mode: manual, status: statusIdle, screen: screen},
 	}
-	compared := testutil.CountCases(t, 12)
+	compared := testutil.CountCases(t, 14)
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
 			synctest.Test(t, func(t *testing.T) {
+				if c.want == notInTime {
+					c.after = readyLimit
+				}
 				c.check(t)
 			})
 		})
@@ -1356,7 +1427,10 @@ func TestStartReadsServerStart(t *testing.T) {
 		want           []string
 	}{
 		"live terminals": {
-			"", with("server-start-again.json", "pid", "1001"), []string{"a core ran already", "build again"},
+			"", with("server-start-again.json", "pid", "1001"),
+			[]string{
+				"1 terminals of an earlier start of this session came back", "Stop the team and build a new session",
+			},
 		},
 		"another core": {"", with("server-start.json", "pid", "555"), []string{"555"}},
 		"no pid":       {"", `{"live":0,"version":"0.9"}`, []string{"pid", "0.9"}},
@@ -1554,7 +1628,7 @@ func TestStartOnNoProc(t *testing.T) {
 	tm.host.Proc = filepath.Join(t.TempDir(), "none")
 	tm.check(tm.start(StartOptions{}))
 	again := tm.start(StartOptions{})
-	tm.failed(again, "a core ran already")
+	tm.failed(again, "2 terminals of an earlier start of this session came back")
 }
 
 // TestCommandsCheckTheSession checks that each command refuses a folder that is

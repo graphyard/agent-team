@@ -20,6 +20,10 @@ const (
 	readyLimit = 2 * time.Minute
 	// readyPoll is the time between two looks at the members.
 	readyPoll = 250 * time.Millisecond
+	// wordsLimit is the time that an idle member gets to show the words of its
+	// mode while the last line of its screen stays the same. A member showed
+	// them after 2.1 seconds.
+	wordsLimit = 10 * time.Second
 
 	// exitNotFound is the exit code of hc for a terminal that is not there.
 	exitNotFound = 3
@@ -40,6 +44,10 @@ type member struct {
 	ready   bool
 	reason  string // reason tells why the member is not ready; "" while start waits.
 	status  string // status is the last status that hc gave, as JSON.
+	// line is the last line of the screen of an idle member without the words of
+	// its mode, since the time since.
+	line  string
+	since time.Time
 }
 
 // terminal holds the fields of hc get --json that start reads.
@@ -213,8 +221,30 @@ func (r *run) judge(ctx context.Context, m *member, report json.RawMessage) {
 	case s.State == "error":
 		m.reason = "it reports an error"
 	case s.App == appClaude && (s.State == "idle" || (m.task != "" && (s.State == "working" || s.State == "done"))):
-		m.ready = m.Mode != modeAuto || showsAuto(r.read(ctx, m))
+		screen := ""
+		if m.Mode == modeAuto {
+			screen = r.read(ctx, m)
+		}
+		m.ready = m.Mode != modeAuto || showsAuto(screen)
+		if !m.ready && s.State == "idle" {
+			r.noWords(m, screen)
+		}
 	default:
+	}
+}
+
+// noWords gives m a reason when its screen stands still without the words of
+// the mode: a new version of Claude Code can have other words. Only the last
+// line counts, where the words stand, because a banner above it can move.
+func (r *run) noWords(m *member, screen string) {
+	line := strings.TrimSpace(screen)
+	line = line[strings.LastIndexByte(line, '\n')+1:]
+	if m.since.IsZero() || line != m.line {
+		m.line, m.since = line, time.Now()
+	}
+	if time.Since(m.since) >= wordsLimit {
+		m.reason = "it is idle, and its screen does not say \"auto mode on\". Is this a new version of Claude Code (" +
+			r.claudeVersion + ")?"
 	}
 }
 
@@ -235,7 +265,7 @@ func (r *run) screen(ctx context.Context, m *member) string {
 	}
 	text := "status: " + m.status + "\n"
 	if ctx.Err() == nil {
-		text += strings.TrimRight(r.read(ctx, m), " \n") + "\n"
+		text += regexp.MustCompile(` +\n`).ReplaceAllLiteralString(strings.TrimRight(r.read(ctx, m), " \n")+"\n", "\n")
 	}
 	return text
 }

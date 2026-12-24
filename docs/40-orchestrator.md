@@ -294,7 +294,9 @@ ask `hc`, which starts a stopped core
    `first_message.sent` is true in the output of `hc run`. `hc get`
    shows this field only for a message that was not sent. Never answer a dialog (R21). A trust prompt
    comes only for a path that is not in `trust_paths` (owner decision of 2026-12-15).
-6. If a member is not ready, print its name and its screen, and fail. The core stays, so
+   When the status is `idle` and the words are missing for 10 seconds while the last line of the screen stays the same, fail and name the
+   version of `claude`: its words can be new, and nobody should wait two minutes for that.
+6. If a member is not ready, print its name and its screen, and fail. Members with the same screen and the same reason share one text. The core stays, so
    that a person can answer. When the process of the core is gone, say so, name only `stop`, and call `hc` no more: its next
    call starts an empty core with the same name. Else print the command that attaches to the hub,
    or with no hub to the first member.

@@ -38,7 +38,7 @@ var (
 	errNoHub       = errors.New("--task needs a hub: set messages.hub in the team, and build again")
 	errLocked      = errors.New("another agent-team command has the session: wait for its end, or end it with ctrl+c")
 	errServer      = errors.New("hc server start failed")
-	errRanAlready  = errors.New("a core ran already with terminals of this session: build again")
+	errCameBack    = errors.New("terminals of an earlier start of this session came back")
 	errOutput      = errors.New("the output of hc server start does not fit")
 	errNotReady    = errors.New("members are not ready")
 	errRecord      = errors.New("cannot use the record of the start")
@@ -317,22 +317,37 @@ func (r *run) serve(ctx context.Context) error {
 		return fmt.Errorf("%w: PID %d is not the core %s of this session", errOutput, *doc.PID, r.core)
 	}
 	if *doc.Live != 0 {
-		return fmt.Errorf("%w (%d live)", errRanAlready, *doc.Live)
+		return fmt.Errorf("%d %w, for example because the herdr app kept them. Stop the team and build a new session",
+			*doc.Live, errCameBack)
 	}
 	return nil
 }
 
 // report prints each ready member and the ways to go on. For the members that
 // are not ready it prints the reason and the screen, and returns an error.
+// Members that stopped at the same screen for the same reason share one text.
 func (r *run) report(ctx context.Context) error {
 	ready, failed := "", 0
+	var texts []string
+	names := map[string][]string{}
 	for _, m := range r.members {
 		if m.ready {
 			ready += "ready " + m.Name + "\n"
 			continue
 		}
 		failed++
-		sayf(r.Stderr, "%s is not ready: %s\n%s", m.Name, m.reason, r.screen(ctx, m))
+		text := m.reason + "\n" + r.screen(ctx, m)
+		if names[text] == nil {
+			texts = append(texts, text)
+		}
+		names[text] = append(names[text], m.Name)
+	}
+	for _, text := range texts {
+		verb := "is"
+		if len(names[text]) > 1 {
+			verb = "are"
+		}
+		sayf(r.Stderr, "%s %s not ready: %s", strings.Join(names[text], ", "), verb, text)
 	}
 	if failed == 0 {
 		_, err := fmt.Fprint(r.Stdout, ready+
