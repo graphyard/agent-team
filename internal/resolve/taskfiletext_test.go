@@ -4,6 +4,7 @@
 package resolve_test
 
 import (
+	"fmt"
 	"io/fs"
 	"regexp"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/graphyard/agent-team/internal/resolve"
 	"github.com/graphyard/agent-team/internal/testutil"
 	corelib "github.com/graphyard/agent-team/library"
 )
@@ -20,6 +22,7 @@ import (
 const (
 	templatesDir   = "/sessions/s1/machines/local/task-templates/"
 	allowTaskCheck = "Bash(agent-team task check:*)"
+	allowStatus    = "Bash(agent-team status:*)"
 )
 
 // templateNames returns the names of the 10 core task file templates.
@@ -85,23 +88,47 @@ func TestLeadPromptTemplates(t *testing.T) {
 // allow rule for agent-team task check.
 func TestLeadAllowsTaskCheck(t *testing.T) {
 	t.Parallel()
+	checkOnlyLeadAllows(t, allowTaskCheck, func(*testing.T, *resolve.Member, bool) {})
+}
+
+// TestOnlyLeadRunsStatus checks that in the core team the lead alone has the
+// allow rule for agent-team status and the persona key with which the guard
+// passes it.
+func TestOnlyLeadRunsStatus(t *testing.T) {
+	t.Parallel()
+	checkOnlyLeadAllows(t, allowStatus, func(t *testing.T, m *resolve.Member, isLead bool) {
+		t.Helper()
+		guard := sub(t, m.Persona, "guard")
+		if got := fmt.Sprint(guard["status"]) == "true"; got != isLead {
+			t.Errorf("guard = %v, status is true: %t, want %t", guard, got, isLead)
+		}
+	})
+}
+
+// checkOnlyLeadAllows checks that in the core team only the lead has the allow
+// rule rule, one time, and calls more for each member.
+func checkOnlyLeadAllows(t *testing.T, rule string, more func(t *testing.T, m *resolve.Member, isLead bool)) {
+	t.Helper()
 	team := build(t, newFixture(t, nil), defaultTeam, "")
-	want := map[string]int{lead: 1, developer: 0, reviewer: 0, adversarial: 0}
 	compared := testutil.CountCases(t, 4)
-	for name, n := range want {
-		t.Run(name, func(t *testing.T) {
+	for _, m := range team.Members {
+		t.Run(m.Name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
+			want := 0
+			if m.Name == lead {
+				want = 1
+			}
 			got := 0
-			m := member(t, team, name)
-			for _, rule := range effective(t, sub(t, m.Persona, "tools")[keyAllow], m.Allow) {
-				if rule == allowTaskCheck {
+			for _, r := range effective(t, sub(t, m.Persona, "tools")[keyAllow], m.Allow) {
+				if r == rule {
 					got++
 				}
 			}
-			if got != n {
-				t.Errorf("%s has the rule %s %d times, want %d", name, allowTaskCheck, got, n)
+			if got != want {
+				t.Errorf("%s has the rule %s %d times, want %d", m.Name, rule, got, want)
 			}
+			more(t, m, m.Name == lead)
 		})
 	}
 }

@@ -55,12 +55,63 @@ type terminal struct {
 	State    string          `json:"state"`
 	ExitCode *int            `json:"exit_code"`
 	Status   json.RawMessage `json:"status"`
+	// StatusMS and FinishedMS are times in milliseconds: of the last change of
+	// the status, and of the end of the program.
+	StatusMS   *int64 `json:"status_ms"`
+	FinishedMS *int64 `json:"finished_ms"`
+	Turn       *int   `json:"turn"` // Turn counts the turns of the program.
+}
+
+// terminals holds the fields of hc ls --json that status reads.
+type terminals struct {
+	Terminals []listedTerminal `json:"terminals"`
+}
+
+// listedTerminal is one terminal of a list. One with a plain shell has no Name.
+type listedTerminal struct {
+	Address string `json:"address"`
+	Name    string `json:"name"`
+	State   string `json:"state"`
 }
 
 // status is the report of the program in a terminal.
 type status struct {
 	App   string `json:"app"`
 	State string `json:"state"`
+	Kind  string `json:"kind"`
+	Msg   string `json:"msg"`
+}
+
+// The states of a terminal.
+const (
+	stateLive     = "live"
+	stateFinished = "finished"
+)
+
+// The states of a status of Claude Code.
+const (
+	stateIdle    = "idle"
+	stateWorking = "working"
+	stateDone    = "done"
+	stateBlocked = "blocked"
+	stateError   = "error"
+)
+
+// sharedTexts holds texts in the order of add, each one time, with the names of
+// the members that share it.
+type sharedTexts struct {
+	texts []string
+	names map[string][]string
+}
+
+func (s *sharedTexts) add(text, name string) {
+	if s.names == nil {
+		s.names = map[string][]string{}
+	}
+	if s.names[text] == nil {
+		s.texts = append(s.texts, text)
+	}
+	s.names[text] = append(s.names[text], name)
 }
 
 // runOutput holds the fields of the output of hc run that start reads.
@@ -196,22 +247,27 @@ func (r *run) look(ctx context.Context, m *member) {
 		return
 	}
 	m.status = string(t.Status)
-	if t.State != "live" {
-		m.reason = "its program ended by a signal"
-		if t.ExitCode != nil {
-			m.reason = fmt.Sprintf("its program ended with exit code %d", *t.ExitCode)
-		}
+	if t.State != stateLive {
+		m.reason = "its program ended: " + t.end()
 		return
 	}
 	r.judge(ctx, m, t.Status)
 }
 
-// coreEnded reports whether the core that serve started is gone. Each call of hc
+// end tells how the program of t ended.
+func (t *terminal) end() string {
+	if t.ExitCode == nil {
+		return "a signal"
+	}
+	return fmt.Sprintf("exit code %d", *t.ExitCode)
+}
+
+// coreEnded reports whether the core with the PID of c is gone. Each call of hc
 // starts a core that is down, with the same name and folder, so only the PID
 // tells it. Without a process folder nobody knows, and the answer is false.
-func (r *run) coreEnded() bool {
-	state, c, err := findCore(r.Proc, r.core, r.s.ConfigHome)
-	return err == nil && state != coreUnreadable && (state != coreOurs || c.pid != r.pid)
+func (c *connection) coreEnded() bool {
+	state, now, err := findCore(c.Proc, c.core, c.s.ConfigHome)
+	return err == nil && state != coreUnreadable && (state != coreOurs || now.pid != c.pid)
 }
 
 // judge sets ready or reason of m from the status of a program that runs. A
@@ -221,17 +277,18 @@ func (r *run) judge(ctx context.Context, m *member, report json.RawMessage) {
 	err := json.Unmarshal(report, &s)
 	switch {
 	case err != nil:
-	case s.State == "blocked":
+	case s.State == stateBlocked:
 		m.reason = "it shows a dialog"
-	case s.State == "error":
+	case s.State == stateError:
 		m.reason = "it reports an error"
-	case s.App == appClaude && (s.State == "idle" || (m.task != "" && (s.State == "working" || s.State == "done"))):
+	case s.App == appClaude && (s.State == stateIdle ||
+		(m.task != "" && (s.State == stateWorking || s.State == stateDone))):
 		screen := ""
 		if m.Mode == modeAuto {
 			screen = r.read(ctx, m)
 		}
 		m.ready = m.Mode != modeAuto || showsAuto(screen)
-		if !m.ready && s.State == "idle" {
+		if !m.ready && s.State == stateIdle {
 			r.noWords(m, screen)
 		}
 	default:
@@ -270,7 +327,13 @@ func (r *run) screen(ctx context.Context, m *member) string {
 	}
 	text := "status: " + m.status + "\n"
 	if ctx.Err() == nil {
-		text += regexp.MustCompile(` +\n`).ReplaceAllLiteralString(strings.TrimRight(r.read(ctx, m), " \n")+"\n", "\n")
+		text += trimScreen(r.read(ctx, m))
 	}
 	return text
+}
+
+// trimScreen returns a screen without the blanks at the line ends and the empty
+// lines at its end, so that two equal screens are the same text.
+func trimScreen(screen string) string {
+	return regexp.MustCompile(` +\n`).ReplaceAllLiteralString(strings.TrimRight(screen, " \n")+"\n", "\n")
 }

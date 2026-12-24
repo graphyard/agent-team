@@ -26,7 +26,7 @@ const (
 	envFlag    = "--print-env"
 	dashes     = "--"
 	mySession  = "mine"
-	runRecord  = `{"schema":1,"core":"c-mine"}`
+	runRecord  = `{"schema":1,"core":"c-mine","members":{"reviewer":"t1"}}`
 )
 
 // builtTeam is a built session: its folder, and the run of a command that works
@@ -82,6 +82,7 @@ func TestTeamCommandUsage(t *testing.T) {
 		{nameStart, "--app", "s"},
 		{nameStop, "s", extra},
 		{nameStop, "--keep", "s"},
+		{nameStatus, "s", extra},
 		{nameHC},
 		{nameHC, "s"},
 		{nameHC, "s", dashes},
@@ -93,7 +94,7 @@ func TestTeamCommandUsage(t *testing.T) {
 		{nameHC, envFlag, "s", extra},
 		{nameHC, envFlag, "s", dashes, "ls"},
 	}
-	compared := testutil.CountCases(t, 16)
+	compared := testutil.CountCases(t, 17)
 	for _, args := range cases {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			t.Parallel()
@@ -248,6 +249,42 @@ func TestHCCommand(t *testing.T) {
 	}
 }
 
+// TestStatusCommand checks that status finds the team and names its folder, and
+// that a member that ended is no failure of the command.
+func TestStatusCommand(t *testing.T) {
+	t.Parallel()
+	bin := t.TempDir()
+	const script = `#!/bin/sh
+case $1 in
+ls) echo '{"terminals":[],"hidden_finished":1}' ;;
+get) echo '{"state":"finished","exit_code":4,"finished_ms":null,"status":null}' ;;
+*) echo bye ;;
+esac
+`
+	err := os.WriteFile(filepath.Join(bin, nameHC), []byte(script), 0o700) //nolint:gosec // G306: a program
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := builtSession(t, "PATH="+bin)
+	write(t, filepath.Join(b.dir, "run.json"), runRecord)
+	r := b.exec(nameStatus)
+	if r.code != 0 || r.stderr != "" || !strings.HasPrefix(r.stdout, "session: "+b.dir+"\n") {
+		t.Errorf("%+v, want code 0 and the folder first", r)
+	}
+	for _, part := range []string{
+		"\nlead                  not started\n", "\nreviewer              ended        exit code 4\n",
+		"\n== reviewer\nbye\n",
+	} {
+		if !strings.Contains(r.stdout, part) {
+			t.Errorf("stdout has no %q:\n%s", part, r.stdout)
+		}
+	}
+	given := b.exec(nameStatus, b.dir)
+	if "session: "+b.dir+"\n"+given.stdout != r.stdout {
+		t.Errorf("with the folder: %+v, want the same lines after the first", given)
+	}
+}
+
 // findCase is a set of running cores for a command without a session.
 type findCase struct {
 	// prepare changes the cores, and returns the working folder and the end of
@@ -333,8 +370,10 @@ func findCases() map[string]findCase {
 // names none: the one team of the project that runs.
 func TestFindSession(t *testing.T) {
 	t.Parallel()
-	commands := map[string][]string{nameStop: {nameStop}, nameHC: {nameHC, dashes, "ls"}}
-	compared := testutil.CountCases(t, 9*2)
+	commands := map[string][]string{
+		nameStop: {nameStop}, nameStatus: {nameStatus}, nameHC: {nameHC, dashes, "ls"},
+	}
+	compared := testutil.CountCases(t, 9*3)
 	for name, c := range findCases() {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -410,8 +449,8 @@ func TestCommandsInDocs(t *testing.T) {
 			}
 		}
 	}
-	if compared != 33 {
-		t.Errorf("compared %d lines, want 33: 11 commands in 3 texts", compared)
+	if compared != 36 {
+		t.Errorf("compared %d lines, want 36: 12 commands in 3 texts", compared)
 	}
 }
 

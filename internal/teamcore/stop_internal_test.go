@@ -74,7 +74,7 @@ func TestStopCallsNoHCAfterServerStop(t *testing.T) {
 		if took := time.Since(begin); took > 0 || len(tm.fake.lines()) != 1 {
 			t.Errorf("the second stop took %v, after the calls %q", took, tm.fake.lines())
 		}
-		hasParts(t, "stdout", tm.out.String(), coreName+" was not running\n")
+		hasParts(t, outName, tm.out.String(), coreName+" was not running\n")
 	})
 }
 
@@ -128,7 +128,7 @@ func TestCoreFolder(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			tm := byHand(t)
 			tm.check(tm.stop())
-			hasParts(t, "stdout", tm.out.String(), "stopped by-hand\n")
+			hasParts(t, outName, tm.out.String(), "stopped by-hand\n")
 			if len(tm.cores()) > 0 {
 				t.Errorf("processes %v, want none", tm.cores())
 			}
@@ -210,8 +210,8 @@ func TestStopMasksToken(t *testing.T) {
 	tm.host.Proc = filepath.Join(t.TempDir(), "none")
 	tm.fake.answer = answers(callStop, "", "no core for "+token+" here\n", 1)
 	tm.failed(tm.stop(), "no core for "+tokenMark+" here")
-	noToken(t, token, map[string]string{"stdout": tm.out.String(), "stderr": tm.err.String()})
-	hasParts(t, "stderr", tm.err.String(), tokenMark)
+	noToken(t, token, map[string]string{outName: tm.out.String(), errName: tm.err.String()})
+	hasParts(t, errName, tm.err.String(), tokenMark)
 }
 
 // parent writes the parent of the process pid with the program name prog.
@@ -256,7 +256,7 @@ func TestStopFindsOwnTerminal(t *testing.T) {
 				tm.parent(self, "agent-team", shell)
 			}, false,
 		},
-		"no process folder": {
+		noProc: {
 			func(tm *team) {
 				tm.set(varSession + "=" + coreName)
 				tm.host.Proc = filepath.Join(tm.t.TempDir(), "none")
@@ -341,7 +341,7 @@ func (c *privateCase) check(tm *team, err error) {
 		for _, name := range c.stops[1:] {
 			want = append(want, "stopped "+name+" (a core that a member started)")
 		}
-		hasParts(tm.t, "stdout", tm.out.String(), strings.Join(append(want, "kept "+tm.dir), "\n")+"\n")
+		hasParts(tm.t, outName, tm.out.String(), strings.Join(append(want, "kept "+tm.dir), "\n")+"\n")
 	} else {
 		tm.failed(err, c.fails...)
 	}
@@ -470,7 +470,7 @@ func TestStopCoreComesBack(t *testing.T) {
 			if took := time.Since(begin); took < 10*time.Second || took > 11*time.Second {
 				t.Errorf("took %v, want 10 seconds", took)
 			}
-			hasParts(t, "stderr", tm.err.String(), "no answer")
+			hasParts(t, errName, tm.err.String(), "no answer")
 		})
 	})
 }
@@ -519,6 +519,7 @@ func TestOutputFails(t *testing.T) {
 		"a start":   func(tm *team) error { return tm.start(StartOptions{}) },
 		"stop":      func(tm *team) error { return tm.stop() },
 		"print-env": func(tm *team) error { return tm.host.PrintEnv(tm.dir) },
+		"a status":  func(tm *team) error { return tm.status() },
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -682,7 +683,7 @@ func TestHCStartsNoCore(t *testing.T) {
 		prepare func(tm *team)
 		want    string
 	}{
-		"stopped": {func(tm *team) { tm.fake.stop(coreName) }, "does not run"},
+		"stopped": {func(tm *team) { tm.fake.stop(coreName) }, "the team does not run: agent-team start '"},
 		"never started": {
 			func(tm *team) { tm.check(os.Remove(filepath.Join(tm.dir, recordFile))) },
 			"the team did not start: run agent-team start",

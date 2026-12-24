@@ -9,7 +9,7 @@
 
 ## Decision
 
-- **Three commands.** `agent-team start`, `stop` and `hc` take a session folder. `stop` and `hc` also run without one: they use the one
+- **Four commands.** `agent-team start`, `stop`, `hc` and `status` take a session folder. The last three also run without one: they use the one
   team of the project that runs, and not the newest build, which can be another one. `start` needs the folder, because no core names it. They replace the shell
   functions that each user wrote.
 - **A core for each build.** The core name is a prefix and the session ID. The commands know a core by the
@@ -27,7 +27,10 @@
   runs as the user, and a member that types into another one speaks with the voice of the user. For the first two rules, a test runs many
   forms of a command and compares what they do with the decision of the guard: a form that leaks or writes is refused, or the docs list it as not covered.
   [The guard](../20-config-generator.md#the-guard-and-the-member-boundary) has the forms.
-- **The key `guard.status`** lets a member run `agent-team status`. It is no part of the git class, which says where a member uses git.
+- **`status` is for the user and the lead.** It shows each member and the screen of one that waits, and sends nothing. The lead could not see
+  before why a member is silent. The persona key `guard.status` gives the permission. It is no part of the git class, which says where a member uses
+  git. A blocked member gives the exit code 0: it is news, and with another code the lead would see a command that failed. `status` takes the
+  live terminal with the name of the member, because the address in `run.json` is old after somebody started the member again.
 - **The record.** `run.json` has the core name and the address of each member that started. The start time, the model and the effort of each member, which
   the design asked for, are not in it: `manifest.json` has the model and the effort, and no command reads the
   three. A field can come with the command that reads it.

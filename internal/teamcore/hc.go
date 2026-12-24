@@ -22,28 +22,40 @@ import (
 // hc. A nil ctx never ends.
 func (h *Host) HC(ctx context.Context, dir string, args []string) (int, error) {
 	h = h.withDefaults()
-	s, name, err := started(dir)
+	s, last, err := started(dir)
 	if err != nil {
 		return 1, err
 	}
-	state, c, err := findCore(h.Proc, name, s.ConfigHome)
-	switch {
-	case errors.Is(err, errNoProc): // Only a look at the processes can tell it.
-	case err != nil:
+	_, err = h.runningCore(s, last.Core)
+	if err != nil {
 		return 1, err
-	case state == coreDown:
-		return 1, fmt.Errorf("%w: %s. Run agent-team start", errNoCore, name)
-	case state != coreOurs:
-		return 1, c.refusal(state)
-	default:
 	}
 	hc, err := h.find(progHC)
 	if err != nil {
 		return 1, err
 	}
 	return h.run(orBackground(ctx), &program{
-		path: hc, args: args, env: coreEnv(h.Environ, s, name), stdin: h.Stdin, stdout: h.Stdout, stderr: h.Stderr,
+		path: hc, args: args, env: coreEnv(h.Environ, s, last.Core), stdin: h.Stdin, stdout: h.Stdout, stderr: h.Stderr,
 	})
+}
+
+// runningCore returns the PID of the core name of s. It returns an error unless
+// that core runs, because each call of hc would start an empty one. Without a
+// process folder nobody knows, and the PID is 0.
+func (h *Host) runningCore(s *session.Session, name string) (int, error) {
+	state, c, err := findCore(h.Proc, name, s.ConfigHome)
+	switch {
+	case errors.Is(err, errNoProc):
+		return 0, nil
+	case err != nil:
+		return 0, err
+	case state == coreDown:
+		return 0, fmt.Errorf("%w: agent-team start %s", errNoCore, herdr.ShellQuote(s.Dir))
+	case state != coreOurs:
+		return 0, c.refusal(state)
+	default:
+		return c.pid, nil
+	}
 }
 
 // PrintEnv prints shell lines that make hc and herdr-app use the core of the
@@ -52,7 +64,7 @@ func (h *Host) HC(ctx context.Context, dir string, args []string) (int, error) {
 // is no session.
 func (h *Host) PrintEnv(dir string) error {
 	h = h.withDefaults()
-	s, name, err := started(dir)
+	s, last, err := started(dir)
 	if err != nil {
 		return err
 	}
@@ -71,7 +83,7 @@ func (h *Host) PrintEnv(dir string) error {
 		drop = "unset " + strings.Join(slices.Compact(unset), " ") + "\n"
 	}
 	_, err = fmt.Fprintf(h.Stdout, "%sexport %s\nexport %s\nexport %s\n", drop,
-		entry(varSession, herdr.ShellQuote(name)), entry(varConfigHome, herdr.ShellQuote(s.ConfigHome)),
+		entry(varSession, herdr.ShellQuote(last.Core)), entry(varConfigHome, herdr.ShellQuote(s.ConfigHome)),
 		entry(varStateHome, herdr.ShellQuote(s.StateHome)))
 	if err != nil {
 		return fmt.Errorf("print the environment: %w", err)
@@ -79,16 +91,15 @@ func (h *Host) PrintEnv(dir string) error {
 	return nil
 }
 
-// started opens the session folder dir and returns the name of the core that
-// its last start wrote.
-func started(dir string) (*session.Session, string, error) {
+// started opens the session folder dir and returns the record of its last start.
+func started(dir string) (*session.Session, record, error) {
 	s, err := session.Open(dir)
 	if err != nil {
-		return nil, "", err
+		return nil, record{}, err
 	}
 	last, err := readRecord(s)
 	if err != nil {
-		return nil, "", err
+		return nil, record{}, err
 	}
-	return s, last.Core, nil
+	return s, last, nil
 }

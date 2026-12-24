@@ -64,6 +64,7 @@ Run the commands from inside the project, or from a folder below it.
 | `agent-team explain [--team T] --member M` | Prints the merged persona, then the files that contributed to it |
 | `agent-team start [--task F] [--hc-prefix P] <session>` | Starts the herdr core and the members of a session, and returns when each member is ready. The hub gets the text of the file `F` |
 | `agent-team stop [<session>]` | Ends the team and its core. The session folder stays |
+| `agent-team status [<session>]` | Prints the state of each member, and the screen of each one that waits |
 | `agent-team hc [--print-env] [<session>] [-- <args>]` | Runs `hc` against the core of a session, or prints its environment |
 | `agent-team task check [--landing] <task folder> [<file>...]` | Checks the task files of a task folder (`task-brief.md`, `findings.md`, `status.md`, `log.md`, and each brief, report, review and verdict) against the task file templates and the rules for the files of the lead, and prints each problem. With `--landing`, it checks only `findings.md` and `status.md`, and refuses a finding that is not ready for a landing. Exit 1 if there is a problem |
 | `agent-team task cleanup [--apply] [--keep-branch] <task folder>` | Prints what the cleanup of a finished task removes, and why it may go. With `--apply`, it copies the task files to `archive/` of the work folder, and removes the task folder, its worktrees and its branch. It removes nothing that has no copy in the archive, at the remote or by a rebuild. `--keep-branch` keeps a branch that did not land. Exit 1 if it refuses |
@@ -170,12 +171,13 @@ or your herdr config. Run these steps in bash, from the root of the project.
    fails. The core still runs. Attach to the member and answer, or stop the
    team.
 
-4. Attach to a member (ctrl+\ detaches), or send it a message. In a folder of
-   the project, `hc` and `stop` find the team that runs. When more than one
-   runs, name the session folder first: `agent-team hc "$dir" -- ls`.
+4. See the team, attach to a member (ctrl+\ detaches), or send it a message.
+   In a folder of the project, `status`, `hc` and `stop` find the team that
+   runs. When more than one runs, name the session folder:
+   `agent-team status "$dir"`.
 
    ```bash
-   agent-team hc -- ls
+   agent-team status
    agent-team hc -- attach lead
    agent-team hc -- send lead "Review the open changes."
    ```

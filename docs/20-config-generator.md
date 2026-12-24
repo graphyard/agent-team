@@ -1834,7 +1834,7 @@ has no class: it works in the project, and the guard applies no git rule to
 it. A project persona sets the key for its own role, such as a process
 steward that works in a worktree. The other rules hold for each member.
 The key `guard.status` is no part of the class: `true` lets the member run
-`agent-team status`. The default is `false`.
+`agent-team status`. The default is `false`. In the core team, only `lead` has it.
 
 The plain form of a git command is `git [--no-pager] <subcommand> ...`, where
 `git` (or a path to it) is the first word of its command, with no variable
@@ -2498,6 +2498,7 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 | `agent-team explain [--team T] --member M` | Prints the merged persona, then its effective configuration (section 9.4), then the files that contributed to it |
 | `agent-team start [--task F] [--hc-prefix P] <session>` | Starts the herdr core and the members of a session, and returns when each member is ready. The hub gets the text of the file `F` ([design](40-orchestrator.md#52-commands)) |
 | `agent-team stop [<session>]` | Ends the team and its core. The session folder stays |
+| `agent-team status [<session>]` | Prints the state of each member, and the screen of each one that waits |
 | `agent-team hc [--print-env] [<session>] [-- <args>]` | Runs `hc` against the core of a session, or prints its environment |
 | `agent-team task check [--landing] <task folder> [<file>...]` | Checks the task files of a task folder against the templates in effect, or, with `--landing`, if its findings let the task land (section 10.1). Writes nothing |
 | `agent-team task cleanup [--apply] [--keep-branch] <task folder>` | Prints what the cleanup of a finished task removes, and why it may go. With `--apply`, it copies the task files to the archive, and removes the task folder, its worktrees and its branch (section 10.2) |

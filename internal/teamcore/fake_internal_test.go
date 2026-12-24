@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -71,6 +72,7 @@ const (
 	faultFooter = "footer"
 	stLive      = "live"
 	stEnded     = "finished"
+	byeScreen   = "bye\n"
 )
 
 func TestMain(m *testing.M) {
@@ -99,6 +101,9 @@ type fakeTerm struct {
 	Exit    int    `json:"exit"`
 	Status  string `json:"status"` // Status is the JSON value of the status.
 	Screen  string `json:"screen"`
+	Since   int64  `json:"since"` // Since is the time of the last change, in ms.
+	Turn    int    `json:"turn"`
+	Looks   int    `json:"looks"` // Looks counts the calls of hc get.
 	// FirstMessage is the JSON value in hc run, or "".
 	FirstMessage string `json:"first_message"`
 }
@@ -145,6 +150,9 @@ type fake struct {
 	// answer replaces the answer to a call. Its bool is false for a call that
 	// it leaves to the fake.
 	answer func(line string, p *program) (int, bool)
+	// turnLooks is the number of looks at a member that works after which its
+	// turn ends; 0 is never.
+	turnLooks int
 }
 
 func newFake(proc string) *fake {
@@ -270,7 +278,9 @@ func (f *fake) hc(p *program) int {
 	case cmdRun:
 		return f.runTerm(core, p)
 	case "get", "read":
-		return core.show(p)
+		return f.show(core, p)
+	case "ls":
+		return core.list(p)
 	case "machine":
 		if p.args[1] == "rm" {
 			delete(f.state.Links, p.args[2])
@@ -286,8 +296,8 @@ func (f *fake) hc(p *program) int {
 
 func (c *fakeCore) live() int {
 	n := 0
-	for _, t := range c.Terms {
-		if t.State == stLive {
+	for i := range c.Terms {
+		if c.Terms[i].State == stLive {
 			n++
 		}
 	}
@@ -374,7 +384,8 @@ func writeProcess(proc string, pid int, args, env []string) {
 // runTerm is hc run --bg. It answers before the program can report a status, but
 // for a first message (X1, Y4).
 func (f *fake) runTerm(core *fakeCore, p *program) int {
-	cwd, term, rest := "", fakeTerm{State: stLive, Status: statusNull}, p.args[1:]
+	term := fakeTerm{State: stLive, Status: statusNull, Since: time.Now().UnixMilli()}
+	cwd, rest := "", p.args[1:]
 	for len(rest) > 0 && strings.HasPrefix(rest[0], "-") && rest[0] != "--" {
 		switch rest[0] {
 		case argBG, "--outlive-parent", "--no-notify", "--keep":
@@ -420,7 +431,7 @@ func (t *fakeTerm) program(argv []string) {
 		if err != nil {
 			panic(err)
 		}
-		t.State, t.Exit, t.Screen = stEnded, code, "bye\n"
+		t.State, t.Exit, t.Screen = stEnded, code, byeScreen
 	}
 }
 
@@ -484,10 +495,42 @@ func runTask(env []string, cwd, task string) {
 	}
 }
 
+// list is hc ls --json: the live terminals. One with no name has no name in it.
+func (c *fakeCore) list(p *program) int {
+	var list struct {
+		Terminals []map[string]any `json:"terminals"`
+	}
+	err := json.Unmarshal([]byte(recorded("ls.json")), &list)
+	if err != nil {
+		panic(err)
+	}
+	all := list.Terminals // a plain shell
+	for i := range c.Terms {
+		t := &c.Terms[i]
+		if t.State != stLive {
+			continue
+		}
+		entry := maps.Clone(list.Terminals[0])
+		entry["address"], entry["turn"], entry["status"] = t.Address, t.Turn, json.RawMessage(t.Status)
+		if t.Name != "" {
+			entry[keyName] = t.Name
+		}
+		all = append(all, entry)
+	}
+	terminals, err := json.Marshal(all)
+	if err != nil {
+		panic(err)
+	}
+	sayf(p.stdout, "%s", with("ls.json", "terminals", string(terminals),
+		"hidden_finished", strconv.Itoa(len(c.Terms)-c.live())))
+	return 0
+}
+
 // show is hc get and hc read. The terminal is the last argument.
-func (c *fakeCore) show(p *program) int {
+func (f *fake) show(c *fakeCore, p *program) int {
 	want := p.args[len(p.args)-1]
-	for _, t := range slices.Backward(c.Terms) {
+	for i := range slices.Backward(c.Terms) {
+		t := &c.Terms[i]
 		if t.Address != want && t.Name != want {
 			continue
 		}
@@ -495,9 +538,15 @@ func (c *fakeCore) show(p *program) int {
 			sayf(p.stdout, "%s", t.Screen)
 			return 0
 		}
-		exit := statusNull
+		t.Looks++
+		if t.Looks == f.turnLooks && t.Status == statusWorking {
+			t.Status, t.Since, t.Turn = statusDone, time.Now().UnixMilli(), t.Turn+1
+		}
+		exit, since, finished := statusNull, statusNull, statusNull
 		if t.State == stEnded {
-			exit = strconv.Itoa(t.Exit)
+			exit, finished = strconv.Itoa(t.Exit), strconv.FormatInt(t.Since, 10)
+		} else if t.Status != statusNull {
+			since = strconv.FormatInt(t.Since, 10)
 		}
 		first := statusNull // Y5: only a message that was not sent stays
 		if strings.Contains(t.FirstMessage, "false") {
@@ -505,7 +554,8 @@ func (c *fakeCore) show(p *program) int {
 		}
 		sayf(p.stdout, "%s", with("get-finished.json",
 			"address", strconv.Quote(t.Address), keyName, strconv.Quote(t.Name), "state", strconv.Quote(t.State),
-			"exit_code", exit, "status", t.Status, "first_message", first))
+			"exit_code", exit, "status", t.Status, "first_message", first, "status_ms", since,
+			"finished_ms", finished, "turn", strconv.Itoa(t.Turn)))
 		return 0
 	}
 	sayf(p.stderr, `{"error":{"kind":"not_found","message":"no terminal %s"}}`+"\n", want)
@@ -541,6 +591,7 @@ func fakeProcess(name string, args []string) int {
 		panic(err)
 	}
 	f.ready = faults(strings.TrimSpace(string(fault)))
+	f.turnLooks = 8
 	code, err := f.run(context.Background(), &program{
 		path: name, args: args, env: os.Environ(), stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr,
 	})

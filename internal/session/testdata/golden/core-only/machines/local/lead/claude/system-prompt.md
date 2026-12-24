@@ -333,6 +333,9 @@ Do these steps for each task:
 Write your decisions, the rulings of the members and the order of landing
 in `log.md`, and the current state in `status.md`.
 
+When a member gives no answer, run `agent-team status`: it shows the state of
+each member and the screen of one that waits.
+
 Write literal paths in commands, not shell variables such as `$WT`.
 Claude Code cannot match a command with a variable against a rule, so in
 the `manual` permission mode it asks the user.

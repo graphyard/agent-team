@@ -22,7 +22,7 @@ import (
 )
 
 // facts is the number of facts that runContract checks.
-const facts = 19
+const facts = 21
 
 // contract is one run of the facts on the programs hc and claude of a PATH.
 type contract struct {
@@ -151,17 +151,24 @@ func runContract(t *testing.T, environ []string) {
 // terminals checks the facts of terminals with no agent in a core that runs.
 func (c *contract) terminals() {
 	c.t.Helper()
-	_, first := c.state()
+	_, running := c.state()
 
-	a := c.hc("run", "--bg", "--name", "plain", "--", "sleep", "60")
-	c.fact("hc run --bg prints address and state live", strings.Contains(a.stdout, `"address":"t`) &&
-		strings.Contains(a.stdout, `"state":"live"`), a.text())
+	first := c.hc("run", "--bg", "--name", "plain", "--", "sleep", "60")
+	c.fact("hc run --bg prints address and state live", strings.Contains(first.stdout, `"address":"t`) &&
+		strings.Contains(first.stdout, `"state":"live"`), first.text())
 	c.fact("a holder with our folder runs", c.holder(), "")
 	a, ok := c.poll("plain", func(state, status string) bool { return state == stLive && status == "" })
 	c.fact("a program that reports nothing has the status null", ok, a.text())
+	a = c.hc("ls", "--json")
+	var list terminals
+	err := json.Unmarshal([]byte(a.stdout), &list)
+	c.fact("hc ls --json has a live terminal with its address, name and state", err == nil &&
+		slices.ContainsFunc(list.Terminals, func(l listedTerminal) bool {
+			return l.Name == "plain" && l.State == stLive && strings.Contains(first.stdout, `"address":"`+l.Address+`"`)
+		}), a.text())
 	a = c.hc("server", "start")
 	c.fact("a second hc server start exits 0, with the same pid and live 1", a.code == 0 &&
-		strings.Contains(a.stdout, `"pid":`+strconv.Itoa(first.pid)+",") &&
+		strings.Contains(a.stdout, `"pid":`+strconv.Itoa(running.pid)+",") &&
 		strings.Contains(a.stdout, `"live":1,`), a.text())
 	c.hc("run", "--bg", "--name", "ended", "--", "sh", "-c", "echo bye; exit 3")
 	a, ok = c.poll("ended", func(state, _ string) bool { return state == stEnded })
@@ -214,19 +221,38 @@ func (c *contract) member(dir string) {
 		a.code == 0 && strings.Contains(a.stdout, `"sent":true`), a.text())
 	screen, footers := "", 0
 	a, ok := c.poll("m1", func(_, status string) bool {
-		if status == "working" {
+		if status == stateWorking {
 			screen = c.hc("read", "--lines", "0", "m1").stdout
 			if showsAuto(screen) {
 				footers++
 			}
 		}
-		return footers > 0 || status == "done"
+		return footers > 0 || status == stateDone
 	})
 	c.fact("a member with a task is working", ok && screen != "", a.text())
 	c.fact("the screen of a member that works has auto mode on", footers > 0, screen)
 	a = c.hc("get", "--json", "m1")
 	c.fact("hc get has first_message null after a success", strings.Contains(a.stdout, `"first_message":null`) ||
 		!strings.Contains(a.stdout, "first_message"), a.text())
+	c.statusTime()
+}
+
+// statusTime checks when status_ms of the member m1 changes, which works.
+func (c *contract) statusTime() {
+	c.t.Helper()
+	since := func(a answer) int64 {
+		var doc terminal
+		if json.Unmarshal([]byte(a.stdout), &doc) != nil || doc.StatusMS == nil {
+			return 0
+		}
+		return *doc.StatusMS
+	}
+	works, one := c.poll("m1", func(_, status string) bool { return status == stateWorking })
+	again, two := c.poll("m1", func(_, status string) bool { return status == stateWorking })
+	done, ok := c.poll("m1", func(_, status string) bool { return status == stateDone || status == stateIdle })
+	c.fact("status_ms is the time of the last change of the status",
+		one && two && ok && since(works) > 0 && since(again) == since(works) && since(done) > since(works),
+		works.text()+"\n"+again.text()+"\n"+done.text())
 }
 
 // holder reports whether a holder with our folder runs.
