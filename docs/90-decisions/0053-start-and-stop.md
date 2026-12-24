@@ -1,0 +1,111 @@
+# ADR 0053: Start and stop a team with agent-team
+
+- Status: Accepted
+- Date: 2026-12-24
+- Amends: [ADR 0001](0001-claude-isolation-for-team-members.md) (the login, and a config folder of its own),
+  [ADR 0044](0044-guard-hook-and-member-boundary.md) (the folder of the user's Claude config)
+
+## Decision
+
+- **Three commands.** `agent-team start`, `stop` and `hc` take a session folder. They replace the shell
+  functions that each user wrote.
+- **A core for each build.** The core name is a prefix and the session ID. The commands know a core by the
+  session folder in the environment of its process, not by its name alone, and never ask `hc`, which starts a
+  stopped core.
+- **The environment.** `start` gives the core the environment of the caller without the `HC_*` variables, and
+  prints no value that can be a secret. There is no setting for the `PATH`: the one of the caller has the `bin/`
+  folder of the environment already, and no rule of a single project goes into the command.
+- **The record.** `run.json` has the core name. The start time, the model and the effort of each member, which
+  the design asked for, are not in it: `manifest.json` has the model and the effort, and no command reads the
+  three. A field can come with the command that reads it.
+- **A Claude config for each session**, in `.agent-team/state/<team>/claude/<session id>/`. It says that the
+  onboarding is done, and it trusts the `trust_paths` of the build and nothing else. So no trust prompt comes
+  for them, and `start` presses no key: the words of the prompt change between versions, herdr does not type a
+  first task into it, and the answer would go into the config of the user.
+- **The members log in with a token** of `claude setup-token`, in `CLAUDE_CODE_OAUTH_TOKEN`, because a new
+  config has no login. agent-team writes it into no file and prints it nowhere. `start` refuses when it is
+  missing: the members would stop at a dialog. It also refuses when the environment or the project settings of a
+  working folder have a login that Claude Code takes first, because the members would use another account. The
+  list is in [section 5.2 of the design](../40-orchestrator.md#52-commands). `start` does not check the token: a wrong or expired one shows at the first turn.
+- **ADR 0001 is amended.** It rejected a config folder of its own, because that drops the login and each team
+  would need one. One token is the login of each team.
+- **ADR 0044 is amended.** `CLAUDE_CONFIG_DIR` now names the config of the session, so the guard would lose a
+  folder of the user such as `~/.claude-work`. `start` names it in `AGENT_TEAM_USER_CLAUDE_DIR`, and the guard
+  protects both. `start` keeps a value that is there: in a shell of a core, `CLAUDE_CONFIG_DIR` names an old session.
+  The guard also protects the configs of all sessions of the team, which hold their transcripts.
+- **The first task.** It goes into the launch, because herdr can drop a message to an agent that starts. The
+  output of `hc run` says if it went in. `start` never sends it again.
+- **The hub gets the task**, because it hands out the work. The manifest names it. With no hub, only a team of
+  one member takes a task. The hub starts last: with a task it works at once, and it hands work to members that
+  must exist by then.
+- **Ready.** `start` returns 0 only when each member is ready. In the mode `auto`, this needs the words of the footer,
+  with a task too: the status does not show the mode. After a failure, the core stays, so a person can answer the dialog.
+- **The end.** `stop` ends the core, confirms by its process that it is gone, and removes the session folder.
+  Each build makes a new folder, and if the removal needed a flag, they would pile up. `--keep` is for looking
+  at a session that failed. `stop` always ends the team. When the folder has an entry that neither the build nor
+  the core wrote, it keeps the whole folder and names the entry, so no data is lost without the word of the
+  user.
+- **One window.** The herdr app opens only with `start --app`. One window shows each team that started so, in
+  all projects, and each team keeps its own core. The window is open on a viewer core with its own folders and
+  no agents. Each team is a machine of it, and the machine entries are only in its config. The viewer stays when
+  the last team stops, because its window can be open and its shell can hold work of the user.
+- **The link.** `stop` removes the team from the viewer before it ends the core, because the link starts a
+  stopped core again. The link runs `agent-team link`, which refuses when the core is down. The machine name has
+  the project folder, the team and a hash of the session path, so `stop` removes only its own link.
+- **A space for each build.** `start --app` makes the team space again for each new build, because the app keeps
+  a space by the machine and its core. Each member has a tab with its name, so a member that is blocked is one
+  click away. The conversations do not come back: the hand-off carries the work.
+- **The popup of the auto mode.** The settings of each member turn the skill `auto-mode-setup` off, so that its
+  popup does not take the input of a member.
+
+### Consequences
+
+- A change of a persona reaches a member only with a new build and a new start.
+- With no `/proc`, `stop` cannot confirm the end of the core, so it removes nothing.
+- The three keys of the config are not in the docs of Claude Code. When they change, `start` fails with the screen.
+- Each process of the same user can read the token from the environment of the core or of a member, as it can read
+  the login file today. The token lives for one year. A Bash command of a member did not have it. A plain shell of the
+  core has it (*inference*). It allows no Remote Control and no claude.ai connectors (the docs of Claude Code).
+- `hc server restart` and `hc update` keep the environment of the core through a private handoff (the manual of `hc`), so a file can have the token.
+- `start` works only for a subscription. An API key or a cloud provider is a later task. It does not see a login in
+  settings that an administrator manages, or a sign-in to a gateway: the members then use that account.
+- The transcripts of a session are in its config. `stop` keeps them, so the configs grow until a person removes them.
+- Sessions outside the team have another config, so they do not find the members by name (*inference*).
+- The viewer reaches every team. No member inherits its `HC_SESSION`. herdr has no access
+  control, so a member that sets that name on purpose reaches every team.
+- That the setting turns off the popup rests on the docs of Claude Code. A probe showed it
+  only for the command.
+
+## Rejected alternatives
+
+- **`hc server status` as the check.** It starts the core that it looks for.
+- **The core name as the only check.** `stop` could end the core of another folder.
+- **End the core when a member is not ready.** The next start meets the dialog again.
+- **Write the trust entries into the Claude config of the user.** It is the home of the user.
+- **A copy of the login file.** *Inference:* its first refresh logs the other one out, because a refresh token works once (the docs).
+- **A login of its own.** The user logs in by hand for each config, and it ends at a date that use does not extend.
+- **One config for each team.** `start` and a member that runs could write `.claude.json` at the same time.
+- **A config in the session folder.** The removal would delete the transcripts, which the improve step counts.
+- **`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`, to hide the token.** The guard would lose `CLAUDE_CONFIG_DIR` too (the docs).
+- **The first member gets the task.** It is only the first name of the alphabet: a silent choice gives the work to a wrong member.
+- **`hc kill` for each member.** Each `hc` call can start a core again.
+- **One window for each team core.** Each build then needs a new window.
+- **One shared core with labels.** The orchestrators of the teams have no isolation.
+- **`HC_SCOPE` as the boundary between teams.** It is none.
+- **Take over the last core, to keep its space.** Its members and its config are old.
+- **Remove each entry of the session folder.** Other programs can write there.
+- **"Don't show again" in the popup.** Each session has a new config, so the popup would come again.
+
+## Rationale
+
+Each team was started by hand, with shell functions that each user wrote. A core of an older build stayed in use, each
+member stopped at a trust prompt, and a member that waited on a dialog was found by a look at each pane. The facts about
+herdr and Claude Code come from probes ([Probes for starting and stopping a team](../10-research/50-start-stop-probes.md)).
+The owner decided the landings, the end of a team, the viewer and the Claude config on 2026-12-23 and 2026-12-24
+(SS-1 to SS-12 of the plan).
+
+## Related
+
+- [Orchestrator and team runs](../40-orchestrator.md): sections 5.2 and 5.10.
+- [Generator design](../20-config-generator.md): sections 9 and 10.
+- [Plan of this change](../80-development/plans/2026-12-23-start-stop-plan.md): each design choice with its reason.

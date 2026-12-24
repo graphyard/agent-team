@@ -10,7 +10,7 @@ The decisions made before the first ADR are in the decision table of the [config
 
 | ADR | Title | Link | Status |
 |---|---|---|---|
-| 0001 | Claude isolation for team members | [ADR 0001](0001-claude-isolation-for-team-members.md) | Accepted; amended by [ADR 0002](0002-core-tools.md), [ADR 0010](0010-team-workflow.md), [ADR 0014](0014-member-messages.md), [ADR 0016](0016-extra-folders-in-settings.md), [ADR 0038](0038-built-in-plugins.md), [ADR 0041](0041-built-in-plugins-that-stay-on.md) |
+| 0001 | Claude isolation for team members | [ADR 0001](0001-claude-isolation-for-team-members.md) | Accepted; amended by [ADR 0002](0002-core-tools.md), [ADR 0010](0010-team-workflow.md), [ADR 0014](0014-member-messages.md), [ADR 0016](0016-extra-folders-in-settings.md), [ADR 0038](0038-built-in-plugins.md), [ADR 0041](0041-built-in-plugins-that-stay-on.md), [ADR 0053](0053-start-and-stop.md) |
 | 0002 | Core tools | [ADR 0002](0002-core-tools.md) | Accepted; amended by [ADR 0003](0003-tool-sources.md), [ADR 0008](0008-provider-neutral-base-persona.md), [ADR 0010](0010-team-workflow.md), [ADR 0011](0011-generated-gitignore.md), [ADR 0014](0014-member-messages.md), [ADR 0016](0016-extra-folders-in-settings.md), [ADR 0041](0041-built-in-plugins-that-stay-on.md) |
 | 0003 | Tool sources | [ADR 0003](0003-tool-sources.md) | Accepted; amended by [ADR 0006](0006-tool-source-follow-ups.md), [ADR 0032](0032-codegraph-commands-of-members.md) |
 | 0004 | Inline prompts | [ADR 0004](0004-inline-prompts.md) | Accepted; amended by [ADR 0005](0005-inline-prompt-follow-ups.md), [ADR 0014](0014-member-messages.md), [ADR 0039](0039-protocols-between-members.md) |
@@ -42,7 +42,7 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0041 | Three built-in plugins are on for each member | [ADR 0041](0041-built-in-plugins-that-stay-on.md) | Accepted |
 | 0042 | Short improve steps and planned lessons | [ADR 0042](0042-short-improve-steps.md) | Accepted; amended by [ADR 0045](0045-governance-of-lessons-and-backlog.md), [ADR 0046](0046-rules-of-a-task.md) |
 | 0043 | A name finds a file only by its exact name | [ADR 0043](0043-exact-file-names.md) | Accepted; amended by [ADR 0051](0051-recorded-design-reasons.md) |
-| 0044 | A guard hook and a member boundary | [ADR 0044](0044-guard-hook-and-member-boundary.md) | Accepted; amended by [ADR 0047](0047-subfolders-of-a-task-folder.md) |
+| 0044 | A guard hook and a member boundary | [ADR 0044](0044-guard-hook-and-member-boundary.md) | Accepted; amended by [ADR 0047](0047-subfolders-of-a-task-folder.md), [ADR 0053](0053-start-and-stop.md) |
 | 0045 | Governance of lessons and backlog | [ADR 0045](0045-governance-of-lessons-and-backlog.md) | Accepted; amended by [ADR 0046](0046-rules-of-a-task.md) |
 | 0046 | The rules of a task | [ADR 0046](0046-rules-of-a-task.md) | Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md), [ADR 0050](0050-lead-files-and-task-design.md) |
 | 0047 | The subfolders of a task folder | [ADR 0047](0047-subfolders-of-a-task-folder.md) | Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md), [ADR 0051](0051-recorded-design-reasons.md), [ADR 0052](0052-task-cleanup-command.md) |
@@ -51,3 +51,4 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0050 | The files of the lead and the design of a task | [ADR 0050](0050-lead-files-and-task-design.md) | Accepted |
 | 0051 | A recorded reason for each design choice | [ADR 0051](0051-recorded-design-reasons.md) | Accepted |
 | 0052 | One command archives and removes a finished task | [ADR 0052](0052-task-cleanup-command.md) | Accepted |
+| 0053 | Start and stop a team with agent-team | [ADR 0053](0053-start-and-stop.md) | Accepted |
