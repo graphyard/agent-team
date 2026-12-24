@@ -39,17 +39,23 @@ func TestFolderStops(t *testing.T) {
 	}
 	t.Cleanup(dir.close)
 	info := func(name string) fs.FileInfo {
-		got, err := dir.dir.Lstat(name)
-		if err != nil {
-			t.Fatal(err)
+		got, statErr := dir.dir.Lstat(name)
+		if statErr != nil {
+			t.Fatal(statErr)
 		}
 		return got
 	}
 	a, b := info(aFile), info("b")
 	hash := func(name string, want fs.FileInfo) error {
-		_, err := dir.hash(name, want)
-		return err
+		_, hashErr := dir.hash(name, want)
+		return hashErr
 	}
+	other, err := dir.dir.Open("b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = other.Close() }) //nolint:errcheck // the file is only read
+	_, swapped := dir.hashOpen(other, aFile, a)
 	tests := []struct {
 		name string
 		err  error
@@ -62,10 +68,11 @@ func TestFolderStops(t *testing.T) {
 		{"the hash of the file", hash(aFile, a), false},
 		{"the hash of a file with no known one", hash(aFile, nil), false},
 		{"the hash of another file with the same text", hash(aFile, b), true},
+		{"the hash of an open file that is another one", swapped, true},
 		{"the hash of a link", hash(aLink, nil), true},
 		{"the hash of a folder", hash(aDir, nil), true},
 	}
-	compared := testutil.CountCases(t, 9)
+	compared := testutil.CountCases(t, 10)
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

@@ -97,9 +97,15 @@ func (f *folder) hash(name string, want fs.FileInfo) (string, error) {
 		return "", err //nolint:wrapcheck // the callers name the path
 	}
 	defer file.Close() //nolint:errcheck // the file is only read
+	return f.hashOpen(file, name, info)
+}
+
+// hashOpen returns the SHA-256 of file, which was opened by name and must be the
+// file of want.
+func (f *folder) hashOpen(file *os.File, name string, want fs.FileInfo) (string, error) {
 	opened, err := file.Stat()
 	if err == nil {
-		err = f.isStill(name, opened, info)
+		err = f.isStill(name, opened, want)
 	}
 	if err != nil {
 		return "", err

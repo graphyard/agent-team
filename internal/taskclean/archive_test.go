@@ -141,6 +141,19 @@ func TestArchiveHasEachFile(t *testing.T) {
 	}
 }
 
+// TestNoCopyOfAChangedFile changes a file between the check and its copy. The
+// archive must not get the new text under the name of the file.
+func TestNoCopyOfAChangedFile(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, taskFiles())
+	mustStop(t, w, taskclean.StepCopy, 0, func(path string) error {
+		return os.WriteFile(path, []byte(otherText), 0o600)
+	}, taskclean.ErrStopped)
+	if text(t, filepath.Join(w.task, briefFile)) != otherText || exists(w.archived(briefFile)) {
+		t.Error("the changed file has a copy, or another file changed")
+	}
+}
+
 func TestSyncBeforeRemoval(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, taskFiles())
