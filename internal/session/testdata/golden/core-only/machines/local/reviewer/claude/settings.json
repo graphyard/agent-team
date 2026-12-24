@@ -134,5 +134,8 @@
         "instructionFiles": "claude-md-or-agents-md"
       }
     }
+  },
+  "skillOverrides": {
+    "auto-mode-setup": "off"
   }
 }

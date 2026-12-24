@@ -41,6 +41,7 @@ const (
 	lead      = "lead"
 	developer = "developer"
 	reviewer  = "reviewer"
+	adversary = "adversarial-reviewer"
 	tester    = "tester"
 	dirPerm   = 0o750
 	filePerm  = 0o600
@@ -236,7 +237,7 @@ func TestCodegraphTelemetryOff(t *testing.T) {
 	}
 	const off = `manifest true "0", launch ["export CODEGRAPH_TELEMETRY='0'"]`
 	want := map[string]string{
-		lead: off, reviewer: off, "adversarial-reviewer": off, developer: `manifest false "", launch []`,
+		lead: off, reviewer: off, adversary: off, developer: `manifest false "", launch []`,
 	}
 	if !maps.Equal(got, want) {
 		t.Errorf("CODEGRAPH_TELEMETRY = %v, want %v", got, want)
@@ -1399,10 +1400,41 @@ func TestPermissionModeOfCoreClaude(t *testing.T) {
 			}
 			env := open(t, newProject(t, t.TempDir(), nil, files), t.TempDir())
 			dir := build(t, env, session.Options{ID: "mode", Now: fixedNow})
-			for _, name := range []string{lead, developer, reviewer, "adversarial-reviewer"} {
+			for _, name := range []string{lead, developer, reviewer, adversary} {
 				checkModeFiles(t, filepath.Join(dir, "machines", "local", name), tt.mode)
 			}
 			compared()
+		})
+	}
+}
+
+// TestSettingsTurnOffAutoModeSetup checks that the settings of each member
+// turn off the skill auto-mode-setup, whose popup takes the input of a member
+// (ADR 0053).
+func TestSettingsTurnOffAutoModeSetup(t *testing.T) {
+	t.Parallel()
+	env := open(t, newProject(t, t.TempDir(), nil, nil), t.TempDir())
+	dir := build(t, env, session.Options{ID: "popup", Now: fixedNow})
+	compared := testutil.CountCases(t, 4)
+	for _, name := range []string{lead, developer, reviewer, adversary} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			path := filepath.Join(dir, "machines", "local", name, "claude", "settings.json")
+			data, err := os.ReadFile(path) //nolint:gosec // G304: dir is a test folder.
+			if err != nil {
+				t.Fatal(err)
+			}
+			var settings struct {
+				SkillOverrides map[string]string `json:"skillOverrides"` //nolint:tagliatelle // Claude's key.
+			}
+			err = json.Unmarshal(data, &settings)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := map[string]string{"auto-mode-setup": "off"}; !maps.Equal(settings.SkillOverrides, want) {
+				t.Errorf("skillOverrides = %v, want %v", settings.SkillOverrides, want)
+			}
 		})
 	}
 }
