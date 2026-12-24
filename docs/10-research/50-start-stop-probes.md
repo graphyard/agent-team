@@ -5,7 +5,7 @@ Linux. The probes settle P4b and P10 of the
 [facts note](20-orchestrator-facts.md) and the question of `B-148`, for step
 S2a1 of the [orchestrator design](../40-orchestrator.md). Later probes tried one window of
 the app for several cores, the start and the end of a core, and, on 2026-12-24, a first
-message to a member on the trust prompt.
+message to a member on the trust prompt, and members with a Claude config of their own.
 
 The user ran these probes outside the team. Each probe had its own core with an
 `at-test-*` name and scratch XDG folders. The cores are stopped. The running
@@ -147,10 +147,120 @@ template `m` had the command `claude --strict-mcp-config` and no text.
 Result: herdr does not type a first message into the trust prompt, and does not send it after
 the prompt is answered. The path on the prompt has its links resolved, and can be on two lines.
 
+## A Claude config of its own
+
+hc 0.1.23, Claude Code 2.1.358, Linux, 2026-12-24. The core had a throwaway `HOME`, and each
+config was a new folder that `CLAUDE_CONFIG_DIR` named. Y1, Y2 and Y12 ran a bare `claude` with
+`--strict-mcp-config`. Y3 to Y11 ran two members of a real build of the core team, `lead` and
+`developer`, with their generated launch and one shared config. The settings of each member had
+`skillOverrides` with `auto-mode-setup` off. The token was one of `claude setup-token`, in
+`CLAUDE_CODE_OAUTH_TOKEN` of `hc server start`, and not in the environment of `hc run`.
+
+| ID | Action | Result |
+|---|---|---|
+| Y1 | An empty config, with the token | The member stopped at the first-run screen, "Let's get started. Choose the text style". The status was `null`. |
+| Y2 | A config with a `.claude.json` of three keys: `hasCompletedOnboarding` true, `lastOnboardingVersion` with the version of `claude --version`, and `hasTrustDialogAccepted` true in `projects.<real path of the working folder>`. A `settings.json` with `skillOverrides`, `auto-mode-setup` off. The token, and one plugin with `--plugin-dir`. | No trust prompt and no other dialog. The first message was answered. The trust entry was still there after the run, and no `.credentials.json` was written. |
+| Y3 | The start of a built member with the `.claude.json` of Y2, no `settings.json` in the config, and the token | `idle` after 2.1 seconds, with "auto mode on" and no dialog. The model and the effort were those of the persona. |
+| Y4 | `hc run --bg` of the second member with a first message | Exit 0. The member worked on the message at once. The probe did not print the output of `hc run`. |
+| Y5 | `hc get` of that member, after its message went in | `first_message` is `null`. |
+| Y6 | Each member sends a message to the other one with `SendMessage` | Both arrived. |
+| Y7 | A Bash command of a member looks at its environment | `CLAUDE_CONFIG_DIR` is there. `CLAUDE_CODE_OAUTH_TOKEN` is not. |
+| Y8 | The environment of each process of the core | The two `herdr-core` processes have the token, and the `sh` and the `claude` of each member. A process `MainThread` of each member does not. |
+| Y9 | `/status` and `/usage` in a member | "Auth token: CLAUDE_CODE_OAUTH_TOKEN". The weekly limit for all models shows, and "Other limits and usage credits aren't shown for this sign-in." |
+| Y10 | A search for the token in the files of the throwaway folder | It is in no file. |
+| Y11 | The entries of the config after the run | Claude Code wrote its own state there, for example `projects`, `sessions`, `file-history`, `history.jsonl` and `plugins`. |
+| Y12 | The config of Y2 with a copy of the login file, and no token | The same as Y2. The access token of the copy was still valid, so no refresh ran. |
+
+Result: a config with three keys and a token in the environment of the core give a member that is
+ready with no dialog. After a success, `hc get` does not say that the first message went in.
+
+## What the docs and the schema say
+
+Read on 2026-12-24, and not run. The pages of Claude Code are
+[authentication](https://code.claude.com/docs/en/authentication) and
+[environment variables](https://code.claude.com/docs/en/env-vars).
+
+| ID | Source | What it says |
+|---|---|---|
+| W1 | Authentication, "Authentication precedence" | Cloud provider variables, `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_API_KEY` come before `CLAUDE_CODE_OAUTH_TOKEN`. |
+| W2 | The same section, on the API key | "In interactive mode, you are prompted once to approve or decline the key, and your choice is remembered." |
+| W3 | Authentication | The token of `claude setup-token` lives for one year, and "authenticates with your Claude subscription". It allows no Remote Control and no claude.ai connectors. |
+| W4 | Environment variables, on a refresh token in a variable | "A refresh token works once, because the exchange replaces it". For the login file, this is an *inference*. |
+| W5 | Environment variables | `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` also removes `CLAUDE_CONFIG_DIR` from hooks. |
+| W6 | `hc schema` of hc 0.1.23, `Terminal` and `RunResult` | In `Terminal`, which `hc get` prints, `first_message` is "A template first message that was not sent; retained for later inspection." In `RunResult`, which `hc run` prints, it says "whether the first message went in". |
+| W7 | Authentication, on a login of its own for each config folder | The login ends at a fixed time, and use does not extend it. |
+
+## Probes to run before landing C
+
+The [plan of S2a1](../80-development/plans/2026-12-23-start-stop-plan.md#6-live-probes-for-the-owner-before-the-task-of-landing-c)
+says what each result changes. They run on Linux, in one bash shell outside the team.
+
+```bash
+base=$(mktemp -d /tmp/at-probe.XXXXXX); mkdir -p "$base"/{v,t}/{c,s} "$base/app" "$base/w"; echo "$base"
+on() { local n=${1:?} d=${2:?}; shift 2; env -u HC_SOCKET -u HC_SCOPE -u HC_TERMINAL_ID -u HC_TERMINAL_SOCKET \
+  HC_SESSION="$n" XDG_CONFIG_HOME="$d/c" XDG_STATE_HOME="$d/s" "$@"; }
+view() { on at-test-pc-view "$base/v" "$@"; }; team() { on at-test-pc-team "$base/t" "$@"; }
+app() { view env "HERDR_APP_HOME=$base/app" herdr-app "$@"; }
+cores() { for p in $(pgrep -x herdr-core); do grep -qzE '^HC_SESSION=at-test-pc-' "/proc/$p/environ" 2>/dev/null &&
+  { ps -o pid=,args= -p "$p"; tr '\0' '\n' <"/proc/$p/environ" | grep -E '^(HC_SESSION|XDG_CONFIG_HOME)='; }; done; date +%T; }
+watch30() { for i in $(seq 10); do cores; sleep 3; done; }
+cat > "$base/link" <<EOF
+#!/bin/sh
+echo "\$(date +%T) \$1" >> '$base/link.log'
+for p in \$(pgrep -x herdr-core); do
+  grep -qzx serve "/proc/\$p/cmdline" && grep -qzx HC_SESSION=at-test-pc-team "/proc/\$p/environ" &&
+    exec env HC_SESSION=at-test-pc-team XDG_CONFIG_HOME='$base/t/c' XDG_STATE_HOME='$base/t/s' sh -c "\$1"
+done
+exit 1
+EOF
+chmod +x "$base/link"; long=agent-team-dogfood-project-default-ab12
+
+# PC1: a link with a guard, and a machine name of more than 32 characters
+view hc server start; team hc server start; team hc run --bg --name m1 -- sleep 3600
+view hc machine add --via "$base/link" --name "$long" --session at-test-pc-team; echo "exit $?"
+sleep 3; view hc machine ls --json; cat "$base/link.log"
+
+# PC2: the team core stops with the guarded link in place, then starts again
+team hc server stop; watch30; view hc machine ls --json; cat "$base/link.log"
+team hc server start; team hc run --bg --name m1 -- sleep 3600; sleep 30; view hc machine ls --json
+
+# PC3: the same with a plain link, as a person makes it: how soon, and with which folders
+view hc machine rm "$long"; echo "exit $?"; view hc machine rm "$long"; echo "exit $?"
+view hc machine add --via 'sh -c' --name plain --session at-test-pc-team; sleep 3
+team hc server stop; watch30
+view hc machine rm plain; team hc server stop; sleep 5; cores
+
+# PC4: the window, the space, the labels and the shell without the folders of the session
+team hc server start; team hc run --bg --name m1 -- sleep 3600; team hc run --bg --name m2 -- sleep 3600
+view hc machine add --via "$base/link" --name "$long" --session at-test-pc-team
+app status; echo "exit $?"; (app >/dev/null 2>&1 &); sleep 10; app status; echo "exit $?"
+sh='["env","-u","XDG_CONFIG_HOME","-u","XDG_STATE_HOME","bash"]'
+app do space.new "{\"name\":\"probe\",\"machine\":\"$long\",\"folder\":\"$base/w\",\"argv\":$sh}"; echo "exit $?"
+read -rp 'space ID without the part before "/": ' id
+team hc label m1 "herdr.space=${id:?}"; team hc label m2 "herdr.space=$id"; sleep 2; app ls
+read -rp 'tab ID of m1, as ls shows it: ' tab; app do tab.rename "{\"id\":\"${tab:?}\",\"name\":\"m1\"}"; echo "exit $?"
+app do tab.new "{\"name\":\"work\",\"space\":\"$long/$id\",\"folder\":\"$base/w\",\"argv\":$sh,\"focus\":false}"; echo "exit $?"
+app ls; team hc ls --json; view hc ls --json
+# In the new shell in the window, type: env | grep -E '^(HC_SESSION|XDG_)'
+# Close the window, then open it again: one space, with the same tabs?
+(app >/dev/null 2>&1 &); sleep 10; app ls
+
+# PC5: the order of stop with the window open, and what comes back in the same session
+view hc machine rm "$long"; team hc server stop; watch30; app ls
+team hc server start; team hc ls --json; team hc run --bg --name m1 -- sleep 5; echo "exit $?"
+team hc server stop
+# Close the window, then:
+view hc server stop; sleep 5; cores
+```
+
 ## What stays open
 
 - macOS: no probe ran there. macOS has no `/proc`.
 - The end of a core on a loaded machine, or with a real team.
 - A `herdr-core hold` with no `herdr-core serve`, for example after a crash.
 - An `hc send` to a member after its trust prompt was accepted, and the exit code of X1.
+- The output of `hc run --bg` after a first message that went in (Y4).
+- A token that is expired or wrong, and a start with a login of W1.
+- A second start with the config that the first one left, and a refresh of the login of Y12.
+- Whether a hook gets each variable of the core. Y7 is a Bash command.
 - The longest path that the trust prompt shows on one line.
