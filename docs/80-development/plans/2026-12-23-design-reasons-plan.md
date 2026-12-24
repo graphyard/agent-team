@@ -88,10 +88,10 @@ a plan. Then compare your list with the report, and open the place of each reaso
 the command sees only that its file exists. A choice of the change with no
 recorded reason is P1, also when the report names a place that gives none. A
 choice from before the change with no recorded reason is P2. A choice is P2 too
-when its record says that the user was asked and gave no reason. A recorded reason
-is P2 when the page that describes the thing neither holds it nor links to it. A
-choice with a recorded reason that the report leaves out is P2. An item that names
-no choice, such as "all", leaves out each of its choices.
+when its record says that the user was asked for the reason and gave none. A
+recorded reason is P2 when the page that describes the thing neither holds it nor
+links to it. A choice with a recorded reason that the report leaves out is P2. An
+item that names no choice, such as "all", leaves out each of its choices.
 ```
 
 ### 2.4 The review and the verdict
@@ -203,7 +203,7 @@ These sentences change too, because the change makes them false:
 
 1. Run `agent-team lock`, as for each new core.
 2. A project that replaces the template `report` gets a build error that names the field
-   and the core file. Add the field line after `DONE WHEN`.
+   and the core file. Copy the field line of the core template, after `DONE WHEN`.
 3. A persona of the project that writes a report, a review or a verdict and extends no
    core persona with the rule includes the fragment (README, "Protocols").
 4. A report that is open at the upgrade gets `missing-field`, with the form of the field.
@@ -223,6 +223,7 @@ the reviewers have to read it.
 ## Related
 
 - [Team workflow](../30-team-workflow.md): sections 5.1 and 7.
+- [Configuration generator design](../20-config-generator.md): sections 7, 7.3 and 10.1.
 - [Plan of this change](../80-development/plans/2026-12-23-design-reasons-plan.md).
 ```
 
@@ -321,7 +322,7 @@ reviewers.
 | A fix round | the first sentence | "of all your rounds in this task" | the same | no rule |
 | A plan round | "In a round that writes only a plan, it stands in the plan" | "the path of a file": the plan | "or from the plan in a review of a plan" | no rule |
 | The reason is not known | "ask for it in your report, with the place `open` until you have it" | "or open when you ask for the reason in OPEN" | "A choice of the change with no recorded reason is P1" | no rule |
-| The user was asked and gave none | "the record says so, with the date" | the path of that record | "A choice is P2 too when its record says that the user was asked and gave no reason" | no rule |
+| The user was asked and gave none | "the record says so, with the date" | the path of that record | "A choice is P2 too when its record says that the user was asked for the reason and gave none" | no rule |
 | The link is missing | "the page that describes the thing links to it" | no rule | "A recorded reason is P2 when the page that describes the thing neither holds it nor links to it" | no rule |
 | A review or a verdict | no rule | no rule | "list the design choices of the work under review yourself" | "List first each design choice of the diff with the place of its reason, as the review rubric says." |
 | A member with no standard | its prompt includes the fragment (section 2.5) | the same as for a new change | the prompt of a reviewer includes the rubric (section 2.5) | "as the review rubric says" |
@@ -393,7 +394,7 @@ The move of the word for none into a function of its own is a refactoring.
 | `library/fragments/recorded-reasons.md` (new), `design-quality.md`, `review-rubric.md` | Sections 2.1 and 2.3 |
 | `library/task-templates/report.md`, `review.md`, `verdict.md` | Sections 2.2 and 2.4 |
 | `internal/taskfile/choices.go` (new) | The check of the value and the lookup of a file |
-| `internal/taskfile/check.go`, `values.go`, `items.go`, `kinds.go` | One call in `checkOutput`; the field name; the form in three messages; `noneProblem`, which `dependentsProblem` calls too; the comments |
+| `internal/taskfile/check.go`, `values.go`, `items.go`, `kinds.go` | One call in `checkOutput`; the field name; the form in three messages; `noneProblem`, which takes the place of `dependentsProblem` and which `checkDependents` calls too; the comments |
 | `internal/taskfile/*_test.go`, `internal/resolve/*_test.go` | Section 7 |
 | `internal/session/testdata/golden/` | `generated` |
 | `.agent-team/personas/process-steward.yaml`, `.agent-team/agent-team.lock` | Section 2.5; `agent-team lock` |
@@ -402,7 +403,7 @@ The move of the word for none into a function of its own is a refactoring.
 | `docs/90-decisions/` | ADR 0051, the index, and the status lines of ADR 0018, 0037 and 0043 |
 | `docs/80-development/backlog/`, `docs/80-development/40-backlog.md` | `B-227` moves to `done/` |
 
-The code reuses `textItems`, `named`, `isNoneWord` and `noneProblem` of the package,
+The code reuses `textItems`, `isNoneWord` and `noneProblem` of the package,
 `fs.ValidPath` of the standard library, and `Set.Exact` of `internal/library`, which does
 not import `internal/taskfile`.
 

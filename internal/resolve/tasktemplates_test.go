@@ -290,6 +290,11 @@ func TestTaskTemplateFieldsError(t *testing.T) {
 			"template report: " + reportFile + " lacks the field FILE of " + coreReport,
 		},
 		{
+			"a template from before DESIGN CHOICES", tmplReport, dropLine(t, report, "DESIGN CHOICES:"),
+			resolve.TaskTemplateFieldsMissing, "DESIGN CHOICES", coreReport,
+			"template report: " + reportFile + " lacks the field DESIGN CHOICES of " + coreReport,
+		},
+		{
 			"fields out of order", tmplReport, swapLines(t, report, "SUMMARY:", "EVIDENCE:"),
 			resolve.TaskTemplateFieldsOutOfOrder, "EVIDENCE", coreReport,
 			"template report: " + reportFile + " has the field EVIDENCE out of order",
@@ -305,7 +310,7 @@ func TestTaskTemplateFieldsError(t *testing.T) {
 			"template status: project:task-templates/status.md lacks the field STAGE of core:task-templates/status.md",
 		},
 	}
-	compared := testutil.CountCases(t, 4)
+	compared := testutil.CountCases(t, 5)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

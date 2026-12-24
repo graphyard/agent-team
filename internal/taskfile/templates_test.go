@@ -35,6 +35,7 @@ const (
 	fLimits      = "LIMITS"
 	fReviewScope = "REVIEW SCOPE"
 	fCommit      = "COMMIT"
+	fChoices     = "DESIGN CHOICES"
 )
 
 // briefHeader returns the header that the three brief templates share (R10).
@@ -174,11 +175,12 @@ func sections(t *testing.T, name string) []string {
 }
 
 // TestOutputTemplatesHeader checks A6: report, review and verdict start with
-// the fields of R11, review and verdict add 3 fields, and each has its sections.
+// the fields of R11, report adds DESIGN CHOICES, review and verdict add 3 fields,
+// and each has its sections.
 func TestOutputTemplatesHeader(t *testing.T) {
 	t.Parallel()
 	own := []string{fCommit, fReviewScope, "FINDINGS"}
-	wantHeader(t, tReport, outputHeader(), nil)
+	wantHeader(t, tReport, outputHeader(), []string{fChoices})
 	wantHeader(t, tReview, outputHeader(), own)
 	wantHeader(t, tVerdict, outputHeader(), own)
 	if got, want := sections(t, tReport), []string{"Rulings"}; !slices.Equal(got, want) {

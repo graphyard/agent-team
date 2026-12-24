@@ -1,0 +1,107 @@
+# ADR 0051: A recorded reason for each design choice
+
+- Status: Accepted
+- Date: 2026-12-23
+- Amends: [ADR 0018](0018-review-rules-in-core.md) (the rubric ranks a design choice
+  with no recorded reason, and the design quality standard asks for the reason),
+  [ADR 0037](0037-task-file-templates.md) (a report has the field `DESIGN CHOICES`),
+  [ADR 0043](0043-exact-file-names.md) (`task check` calls `Set.Exact` for a path in
+  that field)
+
+## Decision
+
+The owner decided these points on 2026-12-23:
+
+- **The rule.** Each design choice of a change has a recorded reason. The fragment
+  `library/fragments/recorded-reasons.md` is the one home of what a design choice is,
+  what its reason says and where the reason stands.
+- **A change of a value counts**, and a bug fix that adds, changes, moves or removes a
+  listed thing needs a reason too.
+- **The field.** A report lists each choice with the place of its reason, or `none` with
+  the cause. `agent-team task check` refuses a report with no such field, and a place
+  whose file does not exist. It looks only for the file, and not for a heading.
+  [Section 5.1 of the team workflow](../30-team-workflow.md#51-the-task-file-templates)
+  has the form.
+- **The reviewers** make a list of their own from the diff first, and then compare it with
+  the report.
+- **The ranks.** A choice of the change with no recorded reason is P1. One from before the
+  change is P2.
+- **No reason to give.** When the user was asked for a reason and gave none, the record
+  says so, with the date, and the rank is P2. When nobody asked, the rank stays P1.
+- **No trial.** The rule goes into the core library at once.
+
+### The choices
+
+| Choice | Why this one | The other way, and what fails with it |
+|---|---|---|
+| The rule is a fragment of its own, and the design quality standard includes it | The three core personas get it through the standard with no new include, and the steward or a persona of a project can take the rule alone | A point only in the standard: a member that writes a report and no code gets the field with no definition, or about 2000 characters on code |
+| The word "changes" in the trigger | A limit that goes from 2 to 3 needs a reason as much as a new one | "adds, moves or removes": a new value of a default lands with no reason |
+| A bug fix counts when it touches a listed thing | A limit that a fix adds is as hard to understand later as another one | Each bug fix is left out: a time limit lands with no reason |
+| A field, and not a section of the report | `task check` finds a missing field, and reads its value | A section: the command does not check the body of a file |
+| A field in the core template, although it stops a project that replaces `report` | No report can leave the choices out. The build error names the field and the file, and the repair is one line. ADR 0050 rejected a field `RISKS` for this cost, because the brief had a field for risks already. No field of a report holds choices | A section that the template only suggests: a forgotten list looks like "no choice" |
+| Only a report has the field | Only its writer changes files. A reviewer writes its list in its own text | The field in all three: a copy of the field of the report would pass as the list of the reviewer |
+| `; reason: <place>` in each item | A choice can hold a colon, and an address has one. The form is like `; must find: <place>` of `DEPENDENTS` | `<choice>: <place>`: the command cannot tell where the place starts |
+| One item can name more than one choice, and has one place | Choices with one reason are one line, so the lists stay short | One item for each choice: 40 lines that name one place. More than one place in an item: the command looks up the last one, and a missing file before it passes |
+| Each list mark starts an item | A nested list is a normal way to write, and each place in it is looked up | Only `-` in the first column: a missing file in a nested item passes |
+| The newest round has the choices of all rounds | `task check` reads only that round, so a file that moved is refused | Only the new choices: a reviewer has to read each round |
+| `none` needs a cause, and no list comes with it | The writer has to look at the change once, and the reviewer can disagree with a cause. A list after it is a second answer | `none` alone: it is the fastest answer, and it looks like a checked one |
+| The place `open`, not with `VERDICT: done` | A member that does not know the reason has a true value, so it does not name a page that gives none | No such place: the member leaves the choice out or invents a place. `open` with `done`: a change lands with no reason. A check of the field `OPEN` too: the lead reads that field anyway |
+| A place is looked up in the worktrees | The file can be new in the change, and only the worktree has it | The main checkout: it lacks each new file. The commit: the command would have to run git |
+| A path from the root, by its exact name | It is right in each folder where the command runs, and on a disk that ignores case (ADR 0043) | A relative link: a report is in no folder of the repository |
+| The text after `#` is not read | The reviewers open each place, and see a wrong heading | A lookup of the heading: a simple reader refused 6 of 9 real anchors in a probe, and 305 of 1757 pages of other projects have a heading that such a reader can get wrong |
+| An address is not opened, and only `https://` is one | The command uses no network, and a private ticket would fail. A plain address has no protection on its way | Open it: a slow site stops a hand-off |
+| A note with no worktree, not a problem | An archive has none, and its reports are good | A problem: each archived report fails. Nothing: the lead believes that the files were looked up |
+| The kinds `bad-value` and `empty-field` | They mean this already, for the other fields | A new kind: one more name for the same repair |
+| Each message has the form that is right | A report from before the upgrade has a template with no such field, and its message is all that its writer gets | Only the name of the field: the writer finds the form with a second, wrong try |
+| The reviewers list the choices before they read the field | A list that they read first hides what it leaves out | Compare only: a choice that is missing in the report is found by luck |
+| A place with no reason is P1 | The check cannot see it: 9 of 25 in the trial | Only a missing place is P1: a writer can name any file |
+| A choice for which the user gave no reason is P2 | The next change sees that nobody knows a reason, and no work of a member can add one | P1: the change can never land. No record: the next member asks again |
+| A missing link, and a choice that only the report leaves out, are P2 | The reason is there, so the next change is not misled | P1: a new round for one line. No rank: the links and the lists get worse |
+| "Do not invent one" | A member that does not know why the user chose a thing writes a likely story, and it then looks like a fact | No sentence: the field pushes a member to fill it |
+
+### What the check misses
+
+These values pass with no message:
+
+- A place that exists and gives no reason. The section Rationale has a count.
+- A choice that the list leaves out, and an item that names no choice, such as
+  `- all; reason: docs/a.md` or `- ?; reason: docs/a.md`.
+- A wrong or weak `none: <cause>`, for example `none: the user chose it` or `none: todo`.
+- A heading that does not exist, and each other text after `#`.
+- An address that does not exist.
+- A file that is in the worktree and in no commit, that git ignores, or that is empty,
+  and a link to a file outside the worktree.
+- A path that exists in another repository of the task than the one that the writer means.
+- `open` with no question about the reason in `OPEN`. For `blocked` and
+  `needs-decision`, `open-fit` refuses an `OPEN` that is only a word for none.
+- An old place in an earlier round. The newest round has each choice, so it counts.
+
+The reviewers find the first four: they make the list from the diff and open each place.
+
+### Upgrade of a project
+
+1. Run `agent-team lock`, as for each new core.
+2. A project that replaces the template `report` gets a build error that names the field
+   and the core file. Copy the field line of the core template, after `DONE WHEN`.
+3. A persona of the project that writes a report, a review or a verdict and extends no
+   core persona with the rule includes the fragment
+   ([README, "Protocols"](../../README.md#protocols)).
+4. A report that is open at the upgrade gets `missing-field`, with the form of the field.
+   Its member adds the field to its newest round.
+
+## Rejected alternatives
+
+The third column of "The choices" has each one, with what fails.
+
+## Rationale
+
+Some choices had a reason that nobody could find, for example the limit of 2 verdicts
+`no merge`. A later change then cannot know if it may change them. In four finished
+tasks, 9 of 25 listed places gave no reason. A command sees only that a file exists, so
+the reviewers have to read it.
+
+## Related
+
+- [Team workflow](../30-team-workflow.md): sections 5.1 and 7.
+- [Configuration generator design](../20-config-generator.md): sections 7, 7.3 and 10.1.
+- [Plan of this change](../80-development/plans/2026-12-23-design-reasons-plan.md).

@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/graphyard/agent-team/internal/library"
 )
 
 const (
@@ -81,6 +83,7 @@ type folder struct {
 	parsed    map[string]taskFile
 	briefs    map[string][]string // by member: the first brief, then the round files by number
 	cache     map[string][]byte
+	names     *library.Set    // compares the names of a path with the listing of the folders
 	taskIDs   map[string]bool // the IDs of the items of task-brief.md, once read
 	templated bool            // a brief with a TEMPLATE field is among the checked files
 }
@@ -94,9 +97,10 @@ type folder struct {
 // and it reports a probe or data folder at the top; with names it checks those
 // files, each one time. When a checked brief
 // has a TEMPLATE field, it also checks task-brief.md, which the conditions of
-// that brief name. templates holds the text of each template by name, as the
-// library loader gives it. The rules are in section 5.1 of the team workflow
-// design.
+// that brief name. For a path in the DESIGN CHOICES of a report it looks for the
+// file in each folder of worktrees/. templates holds the text of each template by
+// name, as the library loader gives it. The rules are in section 5.1 of the team
+// workflow design.
 //
 // It returns [ErrNoTemplates] when a template that it needs is missing, and
 // [ErrNoFiles] when it has no file to check. An error that reads the folder is
@@ -156,6 +160,7 @@ func openFolder(
 	f := &folder{
 		path: path, headers: map[string][]Field{}, entries: map[entryKey]bool{},
 		parsed: map[string]taskFile{}, briefs: map[string][]string{}, cache: map[string][]byte{},
+		names: new(library.Set).WithReadDir(readDir),
 	}
 	for name, data := range templates {
 		f.headers[name] = HeaderFields(data)
@@ -183,7 +188,7 @@ func openFolder(
 }
 
 // scan records the entries of the top of the folder, of briefs/ and of
-// outputs/. It reads no other folder, and it follows no link.
+// outputs/. It lists no other folder, and it follows no link.
 func (f *folder) scan(readDir func(dir string) ([]fs.DirEntry, error)) error {
 	top, err := readDir(f.path)
 	if err != nil {
@@ -418,8 +423,9 @@ func (f *folder) checkBrief(s *sink, tf taskFile, data []byte) {
 
 // checkDependents checks a DEPENDENTS value.
 func checkDependents(s *sink, value string) {
-	if msg := dependentsProblem(value); msg != "" {
-		s.addf(EmptyField, "%s %s", fieldDependents, msg)
+	if msg := noneProblem(value); msg != "" {
+		s.addf(EmptyField, `%s %s: write what depends on each thing that the change touches, or "none: <reason>"`,
+			fieldDependents, msg)
 	}
 	if msg := searchProblem(value); msg != "" {
 		s.addf(NoControl, "%s %s", fieldDependents, msg)
@@ -617,6 +623,7 @@ func (f *folder) checkOutput(s *sink, tf taskFile, data []byte) {
 	checkVerdictValues(s, tf, data, values)
 	checkOutputDoneWhen(s, tf, values, brief)
 	checkOpenFit(s, tf, values)
+	f.checkChoices(s, values)
 }
 
 // checkOpenFit checks that a report that is blocked or needs a decision has an

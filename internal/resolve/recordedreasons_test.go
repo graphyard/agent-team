@@ -43,6 +43,35 @@ func TestRecordedReasons(t *testing.T) {
 	inCorePrompts(t, map[string]int{lead: 0, developer: 1, reviewer: 1, adversarial: 1}, reasonSentences()...)
 }
 
+// choiceRanks returns the sentences of the rubric for the design choices, in their
+// order.
+func choiceRanks() []string {
+	return []string{
+		"Design choices: before you read the field `DESIGN CHOICES` of a report, list the design choices of the work " +
+			"under review yourself, by \"Recorded reasons\" of the design quality standard.",
+		"Take them from the diff, or from the plan in a review of a plan.",
+		"Then compare your list with the report, and open the place of each reason: " +
+			"the command sees only that its file exists.",
+		"A choice of the change with no recorded reason is P1, also when the report names a place that gives none.",
+		"A choice from before the change with no recorded reason is P2.",
+		"A choice is P2 too when its record says that the user was asked for the reason and gave none.",
+		"A recorded reason is P2 when the page that describes the thing neither holds it nor links to it.",
+		"A choice with a recorded reason that the report leaves out is P2.",
+		"An item that names no choice, such as \"all\", leaves out each of its choices.",
+	}
+}
+
+// TestRubricDesignChoices checks that each reviewer of the core team has each
+// sentence of the rubric for the design choices once, and that the rubric does not
+// say itself what a design choice is.
+func TestRubricDesignChoices(t *testing.T) {
+	t.Parallel()
+	inCorePrompts(t, map[string]int{lead: 0, developer: 0, reviewer: 1, adversarial: 1}, choiceRanks()...)
+	if strings.Contains(words(fragment(t, "fragments/review-rubric.md")), choiceList) {
+		t.Errorf("the rubric states %q", choiceList)
+	}
+}
+
 // TestStewardRecordedReasons checks that the process steward of this repository,
 // which writes a report and has no design quality standard, has the rule once.
 func TestStewardRecordedReasons(t *testing.T) {

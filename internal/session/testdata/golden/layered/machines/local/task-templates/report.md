@@ -8,6 +8,7 @@ OPEN: <the questions for the lead, or none>
 NEXT: <what you suggest that the lead does next>
 DONE WHEN:
 - D<n>: <met | not met>: <the evidence, or the reason>
+DESIGN CHOICES: <the design choices of all your rounds in this task, as items "- <choices>; reason: <place>", or "none: <cause>"; a place is the path of a file from the root of its repository, with an optional #<heading>, an https:// address, or open when you ask for the reason in OPEN>
 
 ## Rulings
 

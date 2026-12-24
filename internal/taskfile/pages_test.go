@@ -20,7 +20,7 @@ func TestPagesListTaskFiles(t *testing.T) {
 	pages := []struct{ page, start, end string }{
 		{"README.md", "\n| `agent-team task check ", ". With "},
 		{"docs/30-team-workflow.md", "\n**The command.** ", "in `outputs/`"},
-		{"docs/20-config-generator.md", " Without a `<file>`, the command checks each", " It reads no other folder."},
+		{"docs/20-config-generator.md", " Without a `<file>`, the command checks each", " It checks the files of no"},
 	}
 	names, words := taskfile.TopNames(), taskfile.ScanWords()
 	if len(names) != 4 || len(words) != 4 {

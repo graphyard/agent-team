@@ -4,6 +4,7 @@
 package taskfile
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"regexp"
@@ -28,6 +29,7 @@ const (
 	fieldFindings   = "FINDINGS"
 	fieldCommit     = "COMMIT"
 	fieldOpen       = "OPEN"
+	fieldChoices    = "DESIGN CHOICES"
 	// fieldVerdictNumber is a field of a verdict brief.
 	fieldVerdictNumber = "VERDICT NUMBER"
 	// fieldOpenFindings is a field of a brief and of status.md.
@@ -210,10 +212,19 @@ func (s *sink) header(data []byte, want []Field) map[string]string {
 	}
 	for _, w := range want {
 		if !seen[w.Name] {
-			s.addf(MissingField, "lacks the field %s%s", w.Name, cutOff(data, got, w.Name))
+			s.addf(MissingField, "lacks the field %s%s", w.Name, cmp.Or(cutOff(data, got, w.Name), fieldForm(w.Name)))
 		}
 	}
 	return usable
+}
+
+// fieldForm returns the end of a message that gives the form of the field name, or
+// "". A report from before DESIGN CHOICES has a template that does not give it.
+func fieldForm(name string) string {
+	if name == fieldChoices {
+		return choicesForm
+	}
+	return ""
 }
 
 // cutOff returns the hint for a missing field whose field line follows the
@@ -244,9 +255,9 @@ func cutOff(data []byte, got []Field, name string) string {
 func (s *sink) value(f, w Field, usable map[string]string) {
 	switch {
 	case f.Value == "":
-		s.addf(EmptyField, "the field %s has no value", f.Name)
+		s.addf(EmptyField, "the field %s has no value%s", f.Name, fieldForm(f.Name))
 	case f.Value == w.Value && strings.Contains(w.Value, "<"):
-		s.addf(UnfilledField, "the field %s still has the text of the template", f.Name)
+		s.addf(UnfilledField, "the field %s still has the text of the template%s", f.Name, fieldForm(f.Name))
 	default:
 		usable[f.Name] = f.Value
 	}

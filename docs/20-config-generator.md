@@ -8,7 +8,8 @@
 > the session folder and the `task_templates` of the manifest (sections 9 and
 > 9.4) and the command `agent-team task check` (section 10.1)
 > ([ADR 0037](90-decisions/0037-task-file-templates.md),
-> [ADR 0050](90-decisions/0050-lead-files-and-task-design.md)).
+> [ADR 0050](90-decisions/0050-lead-files-and-task-design.md),
+> [ADR 0051](90-decisions/0051-recorded-design-reasons.md)).
 > Of the protocols between members (section 7.9,
 > [ADR 0039](90-decisions/0039-protocols-between-members.md)), built: the
 > protocol file, the include of a role, the merge of the files of a protocol,
@@ -151,12 +152,12 @@ name. So a library builds the same on each disk
 ([ADR 0043](90-decisions/0043-exact-file-names.md)).
 
 - The rule covers each name below a root in a reference, an include and a plugin
-  path, in the field `BUILDS ON` and a file argument of
-  [`task check`](#101-agent-team-task-check), and the folders `personas`,
-  `teams`, `protocols` and `task-templates`. A path is cleaned first, so a name
+  path, in the field `BUILDS ON`, a path in the field `DESIGN CHOICES` and a file
+  argument of [`task check`](#101-agent-team-task-check), and the folders
+  `personas`, `teams`, `protocols` and `task-templates`. A path is cleaned first, so a name
   that a `..` removes is not compared.
 - The root is the root of a library, the folder of the project, or for
-  `task check` the task folder. For an include or a plugin path `lib:path`, it
+  `task check` the task folder, or a worktree for a path in `DESIGN CHOICES`. For an include or a plugin path `lib:path`, it
   is the root of the named library. For another include or plugin path in a
   file of a library, it is the root of that library. For another include of a
   session file, it is the folder of that file. There, the names of the path from
@@ -452,7 +453,8 @@ include the review rubric (`fragments/review-rubric.md`), each as the one
 home of its text ([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
 The coding workflow and the rubric both include the red run rule
 (`fragments/red-run.md`). The standard includes the rule for the reason of a
-design choice (`fragments/recorded-reasons.md`). The definition of done and `adversarial-reviewer`
+design choice (`fragments/recorded-reasons.md`,
+[ADR 0051](90-decisions/0051-recorded-design-reasons.md)). The definition of done and `adversarial-reviewer`
 include the rule of a mutant (`fragments/mutants.md`), and `reviewer` and
 `adversarial-reviewer` include the rule that they change no file of a worktree
 and run no cleanup step there in a probe (`fragments/no-worktree-change.md`). Both also take the rule that they write
@@ -2343,7 +2345,9 @@ built.
   A repeated name is checked once. Without a `<file>`, the command checks each
   regular file at the top, in `briefs/` and in `outputs/` whose name is
   `task-brief.md`, `findings.md`, `status.md` or `log.md`, or starts with `brief`,
-  `report`, `review` or `verdict` and ends in `.md`. It reads no other folder.
+  `report`, `review` or `verdict` and ends in `.md`. It checks the files of no
+  other folder. For a path in `DESIGN CHOICES` it looks in `worktrees/`, and it
+  follows a link there.
   When a brief with the field `TEMPLATE`
   is checked, the command also checks `task-brief.md`, and `<n>` counts it (the
   rule is in section 5.1 of the team workflow). A missing folder argument, an
@@ -2380,10 +2384,10 @@ built.
 
      | Kind | A problem of | The rule is in section 5.1 at |
      |---|---|---|
-     | `missing-field`, `unknown-field`, `field-order`, `empty-field`, `unfilled-field` | each checked file | Field lines; the header of a file; the rounds of an output file; the `DEPENDENTS` words; the parts of the task brief that may be `none` |
+     | `missing-field`, `unknown-field`, `field-order`, `empty-field`, `unfilled-field` | each checked file | Field lines; the header of a file; the rounds of an output file; the `DEPENDENTS` words; DESIGN CHOICES; the parts of the task brief that may be `none` |
      | `heading-before-header` | each checked file | A heading before the header (the one problem of such a file, T-41, T-47) |
      | `unknown-template` | a brief | The header of a brief (`TEMPLATE`) |
-     | `bad-value` | each checked file | The header of a brief; the header of a report, a review and a verdict |
+     | `bad-value` | each checked file | The header of a brief; the header of a report, a review and a verdict; DESIGN CHOICES |
      | `done-when` | each checked file | DONE WHEN; the output `DONE WHEN`; the task brief |
      | `no-first-brief`, `round-gap` | a round file (the one that the rule names) | The edge cases |
      | `no-brief` | an output file | The edge cases |

@@ -31,8 +31,8 @@ const (
 	UnknownField
 	// FieldOrder is a field that is repeated or out of the order of the template.
 	FieldOrder
-	// EmptyField is a field with no value, or a DEPENDENTS value that is only a
-	// word for none.
+	// EmptyField is a field with no value, or a DEPENDENTS or DESIGN CHOICES value
+	// that is only a word for none.
 	EmptyField
 	// UnfilledField is a field that still has the placeholder text of the template.
 	UnfilledField
@@ -106,10 +106,10 @@ type Problem struct {
 // String returns "<file>: <kind>: <message>".
 func (p Problem) String() string { return p.File + ": " + p.Kind.String() + ": " + p.Message }
 
-// Note says that a file was not checked against a template. It is not a
-// problem. The zero value has no file. A Note is safe for concurrent reads.
+// Note says what the command did not check, for example a file with no template. It
+// is not a problem. The zero value has no file. A Note is safe for concurrent reads.
 type Note struct {
-	File    string // File is the name of the file that was skipped.
+	File    string // File is the name of the file that the note is about.
 	Message string // Message says why.
 }
 
@@ -124,6 +124,6 @@ type Result struct {
 	// Problems are the defects, in the order of the files by name and then in
 	// the order of the checks.
 	Problems []Problem
-	// Notes are the files that the command skipped.
+	// Notes say what the command did not check.
 	Notes []Note
 }

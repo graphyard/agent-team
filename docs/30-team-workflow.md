@@ -13,7 +13,9 @@
 > [ADR 0049](90-decisions/0049-merge-gate-in-core.md)), and the checks of
 > `findings.md`, `status.md` and `log.md`, with the design of a task and the
 > review of a plan (sections 5.1 and 7,
-> [ADR 0050](90-decisions/0050-lead-files-and-task-design.md)).
+> [ADR 0050](90-decisions/0050-lead-files-and-task-design.md)), and the recorded
+> reason for each design choice (sections 5.1 and 7,
+> [ADR 0051](90-decisions/0051-recorded-design-reasons.md)).
 
 This page describes how the members of a core team work together on a task:
 the lead delegates, the members share a work folder, and each task has its
@@ -393,8 +395,8 @@ After the header, each brief template has the fields of its kind:
   an item `- none` next to a real item, or two such items, passes (T-65). The
   value may use such a word only in the form `<word>: <reason>`, for example
   `none: no name is added`. The reason is not empty and is not one of the words
-  itself. Another field needs only text that is not empty and is not the
-  placeholder. For each thing
+  itself. Each other field of a brief needs only text that is not empty and is not
+  the placeholder. For each thing
   that the change adds, changes, moves, renames or removes, it lists what depends on it
   (the other side of each interface, each list or enum that names it, each copy of a
   changed rule, each other use of a name, the callers, the docs, the config and the
@@ -456,7 +458,7 @@ lead, or `none`), `NEXT` and `DONE WHEN`. The values of `VERDICT` are fixed:
 
 | File | Values of `VERDICT` | More fields |
 |---|---|---|
-| report | `done`, `blocked`, `needs-decision`, `failed` | none |
+| report | `done`, `blocked`, `needs-decision`, `failed` | `DESIGN CHOICES` |
 | review | `approve`, `approve-with-nits`, `changes-requested`, `blocked` | `COMMIT`, `REVIEW SCOPE`, `FINDINGS` (`P0 <n>, P1 <n>, P2 <n>`) |
 | verdict | `merge`, `no merge` | `COMMIT`, `REVIEW SCOPE`, `FINDINGS` |
 
@@ -497,6 +499,36 @@ The `DONE WHEN` of an output file has one item for each condition ID of the
 brief that it answers, in the form `- D<n>: met: <evidence>` or
 `- D<n>: not met: <reason>`. It has no other ID. `VERDICT: done` is allowed only
 when each item is met.
+
+**DESIGN CHOICES.** Only a report has this field, because only a member that changes
+files writes a report. The fragment `recorded-reasons` (section 7) says what a design
+choice is. The value has one of two forms:
+
+- `none: <cause>`, for a member with no design choice. The words for none are those
+  of `DEPENDENTS`. No list and no `; reason:` comes with it.
+- A list with one item `- <choices>; reason: <place>` for each place. One item can name
+  more than one choice, and it has one place. Each list mark starts an item, also an
+  indented one, and the lines of an item are read as one text.
+
+A place is one of these:
+
+- The path of a file from the root of a repository of the task. After the path, it can
+  have `#` and a text with no blank, for example the anchor of a heading. `task check`
+  looks for the file by its [exact name](20-config-generator.md#7-inputs) in each
+  folder of `worktrees/`, and one worktree that has it is enough. It follows a link. It
+  does not read the text after `#`, so a wrong heading passes. A path that holds a `#`
+  itself is not found.
+- An `https://` address. `task check` does not open it.
+- `open`, for a reason that the member asks for in the field `OPEN`. It does not go with
+  `VERDICT: done`.
+
+When the task folder has no worktree, as in an archive, `task check` looks for no file
+and prints a note. A problem is `empty-field` for a word for none with no cause, and
+`bad-value` for each other one. The newest round has the choices of all rounds of the
+member, because `task check` reads no other round. The command cannot see if a place
+gives a reason: the reviewers open it (`fragments/review-rubric.md`).
+[ADR 0051](90-decisions/0051-recorded-design-reasons.md) has the reasons, and the values
+that pass and are wrong.
 
 **Rounds of an output file (T-25, T-45).** A round section is a heading line of
 level 2 (`## Round 2`, `## Fix round 2`, or the heading that the kind of file
@@ -617,7 +649,8 @@ on exists in the folder of its kind, by its
 later round file of its member). In an
 output file, `FINDINGS` has the form `P0 <n>, P1 <n>, P2 <n>`
 and `COMMIT` has at least one full commit id. `VERDICT` is one value of the table
-above. A value that fails one of these is a `bad-value` problem.
+above. A value that fails one of these is a `bad-value` problem. The paragraph
+"DESIGN CHOICES" has the values of that field.
 
 **Round files.** A round file `brief-<member>-fix-<n>.md` follows the same
 brief template as the first brief of the member, with every field filled in.
@@ -1300,8 +1333,8 @@ user says so.
   [`review-rubric.md`](../library/fragments/review-rubric.md) also ranks a
   change that does not keep the red run rule (section 6), and includes that
   rule. A finding needs a requirement or fact, evidence and a fix. It also
-  ranks the violations of the design quality standard, so the ranking has one
-  home.
+  ranks the violations of the design quality standard and a design choice with no
+  recorded reason, so the ranking has one home.
 - The design quality standard is the fragment `fragments/design-quality.md`.
   `developer`, `reviewer` and `adversarial-reviewer` include it. It asks for
   one home for each rule, no conflicts, cohesive and not disjoint code, only

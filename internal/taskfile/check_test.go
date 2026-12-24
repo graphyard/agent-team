@@ -127,7 +127,7 @@ func TestCheckFixtures(t *testing.T) {
 func TestCheckHeader(t *testing.T) {
 	t.Parallel()
 	report := output(t, tReport)
-	const wantFields = 7
+	const wantFields = 8
 	if len(report) != wantFields {
 		t.Fatalf("a report has %d fields, want %d", len(report), wantFields)
 	}
@@ -148,8 +148,8 @@ func TestCheckHeader(t *testing.T) {
 		{"two titles", "# Report\n\n# Second title\n\n" + report.text(""), one(fileReportDev, kHeading)},
 		{"heading with no title", "## Overview\n\ntext\n\n" + report.text(""), one(fileReportDev, kHeading)},
 		{"level 2 between two fields", head + "## Notes\n\n" + tail, missing(fileReportDev, 2)},
-		{"level 3 between two fields", head + "### Notes\n\n" + tail, missing(fileReportDev, 5)},
-		{"a second level 1 between two fields", head + "# Notes\n\n" + tail, missing(fileReportDev, 5)},
+		{"level 3 between two fields", head + "### Notes\n\n" + tail, missing(fileReportDev, 6)},
+		{"a second level 1 between two fields", head + "# Notes\n\n" + tail, missing(fileReportDev, 6)},
 		{"a file of 0 bytes", "", missing(fileReportDev, wantFields)},
 		{"title and text only", "# Report\n\nNothing else.\n", missing(fileReportDev, wantFields)},
 	}
