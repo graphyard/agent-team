@@ -37,9 +37,10 @@
   first task into it, and the answer would go into the config of the user.
 - **The members log in with a token** of `claude setup-token`, in `CLAUDE_CODE_OAUTH_TOKEN`, because a new
   config has no login. agent-team writes it into no file and prints it nowhere. `start` refuses when it is
-  missing: the members would stop at a dialog. It also refuses when the project settings of a
-  working folder have a login that Claude Code takes first, because the members would use another account. The
-  list is in [section 5.2 of the design](../40-orchestrator.md#52-commands). `start` does not check the token: a wrong or expired one shows at the first turn.
+  missing: the members would stop at a dialog. It asks `claude auth status` in each working folder, and refuses each
+  login but the token, because the members would use another account. A list of names would miss the next login of Claude Code. Two names in the
+  settings stay a check of `start`, because that command does not show them. It gives the same answer for a wrong token, so `start` says that the
+  token was not checked: a wrong or expired one shows at the first turn.
 - **ADR 0001 is amended.** It rejected a config folder of its own, because that drops the login and each team
   would need one. One token is the login of each team.
 - **ADR 0044 is amended.** `CLAUDE_CONFIG_DIR` now names the config of the session, so the guard would lose a

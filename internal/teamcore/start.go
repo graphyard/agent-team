@@ -12,7 +12,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"syscall"
 
@@ -73,10 +72,12 @@ type run struct {
 	hc      string   // hc is the path of the program.
 	env     []string // env is the environment for hc, without the token.
 	version string   // version is the version of hc.
-	members []*member
-	attach  string // attach is the member to attach to: the hub, or the first one.
-	pid     int    // pid is the PID of the core.
-	ended   bool   // ended tells that the core with this PID ended during the start.
+	// claudeVersion is the version of claude.
+	claudeVersion string
+	members       []*member
+	attach        string // attach is the member to attach to: the hub, or the first one.
+	pid           int    // pid is the PID of the core.
+	ended         bool   // ended tells that the core with this PID ended during the start.
 }
 
 // plan is what the checks of a start give.
@@ -92,8 +93,9 @@ type plan struct {
 // success it prints how to attach to the team and how to stop it.
 //
 // Start returns an error that matches [session.ErrFolder] for a dir that is no
-// session. It also returns an error, before it starts anything, when the
-// settings have another login, or when the core runs. The members get only listed
+// session. It also returns an error, before it starts the core, when the members
+// would use another login, or when the core runs. It does not know whether the
+// token is valid. The members get only listed
 // variables of the caller and those of pass_env, and Start prints their names. When a
 // member is not ready after two minutes, or shows a dialog, Start prints its
 // screen and returns an error. It never ends what it started, and it presses no
@@ -146,7 +148,11 @@ func (h *Host) startTeam(ctx context.Context, dir string, o StartOptions) error 
 	if err != nil && !errors.Is(err, errNoProc) {
 		return err
 	}
-	err = h.writeConfig(ctx, claudeConfigDir(s), p.trust, p.claude, r.env)
+	err = r.writeConfig(ctx, p.trust, p.claude)
+	if err != nil {
+		return err
+	}
+	err = r.checkLogin(ctx, p.claude, p.trust)
 	if err != nil {
 		return err
 	}
@@ -177,7 +183,7 @@ func (r *run) check(prefix, task string) (*plan, error) {
 		return nil, fmt.Errorf("%w: %q", errPrefix, prefix)
 	}
 	r.core = prefix + r.s.ID
-	err := checkLogin(r.Environ, r.s)
+	err := checkToken(r.Environ, r.s)
 	if err != nil {
 		return nil, err
 	}
@@ -292,8 +298,7 @@ func lock(s *session.Session) (*session.Session, func(), error) {
 // whether the core ran before, and the output names the host and not the core.
 // So the process with the PID of the output must be ours, with no terminal.
 func (r *run) serve(ctx context.Context) error {
-	env := append(slices.Clone(r.env), entry(varToken, value(r.Environ, varToken)))
-	a := r.ask(ctx, r.hc, env, cmdServer, "start")
+	a := r.ask(ctx, r.hc, r.withToken(), cmdServer, "start")
 	if a.code != 0 {
 		err := fmt.Errorf("%w with exit code %d: %s", errServer, a.code, a.text())
 		if strings.Contains(a.stderr, "too long") {
@@ -337,7 +342,8 @@ func (r *run) report(ctx context.Context) error {
 		sayf(r.Stderr, "%s is not ready: %s\n%s", m.Name, m.reason, r.screen(ctx, m))
 	}
 	if failed == 0 {
-		_, err := fmt.Fprint(r.Stdout, ready+r.next()+"\n")
+		_, err := fmt.Fprint(r.Stdout, ready+
+			"the token was not checked: a wrong or expired one shows at the first turn\n"+r.next()+"\n")
 		if err != nil {
 			return fmt.Errorf("print the result: %w", err)
 		}

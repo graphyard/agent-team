@@ -77,6 +77,7 @@ type Host struct {
 type program struct {
 	path           string
 	args, env      []string
+	dir            string // dir is the working folder; "" is the one of the caller.
 	stdin          io.Reader
 	stdout, stderr io.Writer
 }
@@ -121,7 +122,7 @@ func orBackground(ctx context.Context) context.Context {
 // error is not nil when p did not run, or when a signal ended it.
 func runProgram(ctx context.Context, p *program) (int, error) {
 	cmd := exec.CommandContext(ctx, p.path, p.args...) //nolint:gosec // G204: hc or claude from the PATH.
-	cmd.Env, cmd.Stdin, cmd.Stdout, cmd.Stderr = p.env, p.stdin, p.stdout, p.stderr
+	cmd.Env, cmd.Dir, cmd.Stdin, cmd.Stdout, cmd.Stderr = p.env, p.dir, p.stdin, p.stdout, p.stderr
 	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
 	cmd.WaitDelay = killDelay
 	err := cmd.Run()
@@ -147,8 +148,13 @@ func (a answer) text() string { return strings.TrimSpace(a.stderr + a.stdout) }
 
 // ask runs the program path and returns its answer.
 func (h *Host) ask(ctx context.Context, path string, env []string, args ...string) answer {
+	return h.askIn(ctx, "", path, env, args...)
+}
+
+// askIn is ask in the working folder dir.
+func (h *Host) askIn(ctx context.Context, dir, path string, env []string, args ...string) answer {
 	var out, errOut bytes.Buffer
-	code, err := h.run(ctx, &program{path: path, args: args, env: env, stdout: &out, stderr: &errOut})
+	code, err := h.run(ctx, &program{path: path, args: args, env: env, dir: dir, stdout: &out, stderr: &errOut})
 	if err != nil {
 		sayf(&errOut, "%v\n", err)
 	}

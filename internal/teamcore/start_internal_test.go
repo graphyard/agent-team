@@ -36,10 +36,11 @@ const (
 
 	sessionID = "t-20261224-120000-ab12"
 	coreName  = "agent-team-" + sessionID
-	apiKey    = "ANTHROPIC_API_KEY" //nolint:gosec // G101: the name of a variable.
-	keyHelper = "apiKeyHelper"
+	authToken = "ANTHROPIC_AUTH_TOKEN" //nolint:gosec // G101: the name of a variable.
+	baseURL   = "ANTHROPIC_BASE_URL"
 	projFile  = ".claude/settings.json"
 	localFile = ".claude/settings.local.json"
+	authFile  = "auth-status.json"
 	hasLock   = "lock"
 	hasRecord = "lock config record"
 	notInTime = "not ready after 2m0s"
@@ -281,7 +282,7 @@ func TestStartStartsEachMember(t *testing.T) {
 		return "hc run --bg --name " + name + " --cwd " + tm.root + " --label role=" + name + " " + name
 	}
 	got := tm.fake.lines()
-	want := []string{callVersion, callStart, args(lead), args(dev)}
+	want := []string{callVersion, callAuth, callStart, args(lead), args(dev)}
 	if len(got) < len(want) || !slices.Equal(got[:len(want)], want) {
 		t.Errorf("calls %q, want first %q", got, want)
 	}
@@ -320,7 +321,7 @@ func TestStartPassesListedVariables(t *testing.T) {
 		"COLORTERM", "TMPDIR", "XDG_RUNTIME_DIR", "XDG_DATA_HOME", "XDG_CACHE_HOME",
 	}
 	others := []string{
-		"ANTHROPIC_AUTH_TOKEN", apiKey, "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY",
+		authToken, "ANTHROPIC_API_KEY", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY",
 		"CLAUDE_CODE_USE_ANTHROPIC_AWS", "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD", "CLAUDE_CODE_USE_MANTLE",
 		"CLAUDECODE", "AI_AGENT", "CLAUDE_CODE_SESSION_ID", "HC_SOCKET", sshSocket, "MARKED",
 	}
@@ -339,7 +340,7 @@ func TestStartPassesListedVariables(t *testing.T) {
 		}
 		slices.Sort(names)
 		gets := slices.Clone(want)
-		if c.line == callStart {
+		if c.line == callStart || c.line == callAuth {
 			gets = append(gets, varToken)
 		}
 		slices.Sort(gets)
@@ -355,9 +356,9 @@ func TestStartPassesListedVariables(t *testing.T) {
 		calls[strings.Join(strings.Fields(c.line)[:2], " ")]++
 	}
 	// hc get and hc read run one time for each member, which is ready at once.
-	kinds := map[string]int{callVersion: 1, "hc server": 1, "hc run": 2, "hc get": 2, "hc read": 2}
-	if !maps.Equal(calls, kinds) || values != 8*16 {
-		t.Errorf("compared the calls %v with %d values, want %v with 128", calls, values, kinds)
+	kinds := map[string]int{callVersion: 1, "claude auth": 1, "hc server": 1, "hc run": 2, "hc get": 2, "hc read": 2}
+	if !maps.Equal(calls, kinds) || values != 9*16 {
+		t.Errorf("compared the calls %v with %d values, want %v with 144", calls, values, kinds)
 	}
 }
 
@@ -681,24 +682,114 @@ func TestStartNeedsToken(t *testing.T) {
 			defer compared()
 			tm := twoMembers(t)
 			change(tm)
-			tm.refused(tm.start(StartOptions{}), varToken, "claude setup-token")
+			tm.refused(tm.start(StartOptions{}), varToken, "claude setup-token", "also when you are logged in")
 		})
 	}
 }
 
+// loginAnswer returns an answer of a fake that is text and code for claude auth
+// status in the folder last. An empty text leaves each answer to the fake. The
+// config of the session must be there at each such call.
+func (tm *team) loginAnswer(last, text string, code int) func(line string, p *program) (int, bool) {
+	return func(line string, p *program) (int, bool) {
+		if line != callAuth {
+			return 0, false
+		}
+		if !tm.exists(tm.configFile()) {
+			tm.t.Error("start looks at the login before the config is there")
+		}
+		if p.dir != last || text == "" {
+			return 0, false
+		}
+		sayf(p.stdout, "%s", text)
+		return code, true
+	}
+}
+
+// TestStartChecksLogin checks that start asks Claude Code in each working folder
+// which login wins, after the config of the session is there, and that it starts
+// no core when it is not the token.
+func TestStartChecksLogin(t *testing.T) {
+	t.Parallel()
+	const loggedIn, method, provider = "loggedIn", "authMethod", "apiProvider"
+	cases := map[string]struct {
+		answer string // answer replaces the one in the last folder; "" is the one of the fake.
+		code   int
+		want   []string // want is in the error; nil is a start.
+	}{
+		"token": {},
+		"no login": {
+			with(authFile, loggedIn, "false", method, `"none"`), 1,
+			[]string{"authMethod none", "apiProvider firstParty"},
+		},
+		"API key": {with(authFile, method, `"api_key"`), 0, []string{"authMethod api_key,"}},
+		"key helper": {
+			with(authFile, method, `"api_key_helper"`), 0, []string{"authMethod api_key_helper", "(apiKeyHelper, env)"},
+		},
+		"provider": {
+			with(authFile, method, `"third_party"`, provider, `"bedrock"`), 0,
+			[]string{"authMethod third_party", "apiProvider bedrock"},
+		},
+		"not logged in": {with(authFile, loggedIn, "false"), 0, []string{"authMethod oauth_token"}},
+		"no JSON":       {"Login method: token\n", 0, []string{"Login method: token", "claude 2.1.358"}},
+		"no output":     {"\n", 0, []string{"claude 2.1.358"}},
+		"one folder":    {},
+	}
+	compared := testutil.CountCases(t, 9)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			second := filepath.Join(t.TempDir(), "second")
+			tm := newTeam(t, "", memberSpec{name: dev}, memberSpec{name: lead, dir: second}, memberSpec{name: "x"})
+			tm.check(os.MkdirAll(second, 0o750))
+			folders := []string{tm.root, second}
+			if name == "one folder" {
+				tm = twoMembers(t)
+				folders = []string{tm.root}
+			}
+			slices.Sort(folders)
+			last := folders[len(folders)-1]
+			tm.fake.answer = tm.loginAnswer(last, c.answer, c.code)
+			err := tm.start(StartOptions{})
+			calls := slices.DeleteFunc(slices.Clone(tm.fake.calls), func(f fakeCall) bool { return f.line != callAuth })
+			if !slices.EqualFunc(calls, folders, func(f fakeCall, dir string) bool { return f.dir == dir }) {
+				t.Errorf("asked %+v, want a call in each of %q", calls, folders)
+			}
+			if c.want == nil {
+				tm.check(err)
+				return
+			}
+			tm.failed(err, append(c.want, last)...)
+			if tm.left() != "lock config" {
+				t.Errorf("left %q after the calls %q, want only the lock and the config", tm.left(), tm.fake.lines())
+			}
+		})
+	}
+}
+
+// TestStartSaysTokenNotChecked checks that a start that succeeds says what it
+// does not know.
+func TestStartSaysTokenNotChecked(t *testing.T) {
+	t.Parallel()
+	tm := twoMembers(t)
+	tm.check(tm.start(StartOptions{}))
+	hasParts(t, "stdout", tm.out.String(),
+		"the token was not checked: a wrong or expired one shows at the first turn\n")
+}
+
 func TestStartRefusesLoginSettings(t *testing.T) {
 	t.Parallel()
-	helper := `{"apiKeyHelper":"` + marked + `"}`
-	inEnv := `{"env":{"ANTHROPIC_API_KEY":"` + marked + `"}}`
+	in := func(name string) string { return `{"env":{"` + name + `":"` + marked + `"}}` }
 	cases := map[string]struct{ file, content, want string }{
-		"helper in the project":    {projFile, helper, keyHelper},
-		"helper in the local file": {localFile, helper, keyHelper},
-		"env in the project":       {projFile, inEnv, apiKey},
-		"env in the local file":    {localFile, inEnv, apiKey},
-		"the second member":        {"second/" + projFile, helper, keyHelper},
-		"empty value":              {projFile, `{"env":{"ANTHROPIC_API_KEY":""}}`, ""},
-		"no file":                  {},
-		"no JSON":                  {projFile, "{" + keyHelper, ""},
+		"token in the project":    {projFile, in(authToken), authToken},
+		"token in the local file": {localFile, in(authToken), authToken},
+		"URL in the project":      {projFile, in(baseURL), baseURL},
+		"URL in the local file":   {localFile, in(baseURL), baseURL},
+		"the second member":       {"second/" + projFile, in(authToken), authToken},
+		"empty value":             {projFile, `{"env":{"ANTHROPIC_AUTH_TOKEN":""}}`, ""},
+		"no file":                 {},
+		"no JSON":                 {projFile, "{" + authToken, ""},
 	}
 	compared := testutil.CountCases(t, 8)
 	for name, c := range cases {
@@ -884,7 +975,7 @@ func (tm *team) oneRun() {
 		case strings.HasPrefix(line, "hc run"):
 			runs++
 		case strings.HasPrefix(line, "hc get"), strings.HasPrefix(line, "hc read"):
-		case line == callStart, line == callVersion:
+		case line == callStart, line == callVersion, line == callAuth:
 		default:
 			tm.t.Errorf("call %q", line)
 		}
@@ -1291,7 +1382,7 @@ func TestStartTwice(t *testing.T) {
 	reached, release, first := make(chan struct{}), make(chan struct{}), make(chan error)
 	held := tm.host
 	held.run = func(ctx context.Context, p *program) (int, error) {
-		if filepath.Base(p.path) == progClaude {
+		if filepath.Base(p.path) == progClaude && p.args[0] == "--version" {
 			close(reached)
 			<-release
 		}

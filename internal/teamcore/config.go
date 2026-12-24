@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/graphyard/agent-team/internal/project"
@@ -20,8 +21,10 @@ import (
 
 // Errors of the login and of the Claude config.
 var (
-	errNoToken      = errors.New("has no value: make a token with claude setup-token, and export it")
-	errLoginSetting = errors.New("the settings have a login that Claude Code takes before the token of the members")
+	errNoToken = errors.New("has no value: make a token with claude setup-token, and export it, " +
+		"also when you are logged in: the members do not use your login")
+	errLoginSetting = errors.New("the settings have a login before the token of the members, or a server that gets it")
+	errOtherLogin   = errors.New("the members would not log in with the token")
 	errRelative     = errors.New("is relative, and it must be an absolute path")
 	errNoHome       = errors.New("HOME has no value, so the Claude config folder of the user is not known")
 	errTrustPath    = errors.New("the build has a working folder that start cannot trust")
@@ -31,60 +34,78 @@ var (
 	errVersion      = errors.New("claude --version did not give a version")
 )
 
-// otherLogins returns the names of the variables whose login Claude Code takes
-// before varToken.
-func otherLogins() []string {
-	return []string{
-		"ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX",
-		"CLAUDE_CODE_USE_FOUNDRY", "CLAUDE_CODE_USE_ANTHROPIC_AWS", "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
-		"CLAUDE_CODE_USE_MANTLE",
-	}
-}
-
-// checkLogin returns an error unless the token is the login that the members
-// of s use. The errors name variables and files, and never a value.
-func checkLogin(env []string, s *session.Session) error {
+// checkToken returns an error when the token is missing, or when the settings of
+// a working folder of s have a variable that takes its place or sends it to
+// another server, and that claude auth status does not show. The errors name
+// variables and files, and never a value.
+func checkToken(env []string, s *session.Session) error {
 	if value(env, varToken) == "" {
 		return fmt.Errorf("%s %w", varToken, errNoToken)
 	}
 	for _, dir := range s.TrustPaths {
 		for _, name := range []string{"settings.json", "settings.local.json"} {
 			file := filepath.Join(dir, ".claude", name)
-			if login := settingsLogin(file); login != "" {
-				return fmt.Errorf("%w: %s has %s", errLoginSetting, file, login)
+			if hidden := hiddenLogin(file); hidden != "" {
+				return fmt.Errorf("%w: %s has %s", errLoginSetting, file, hidden)
 			}
 		}
 	}
 	return nil
 }
 
-// settingsLogin returns the name of a login in the settings file, or "". A file
-// that is missing or no JSON has none: Claude Code reads it, and says what is
-// wrong with it.
-func settingsLogin(file string) string {
-	const helper = "apiKeyHelper"
+// hiddenLogin returns the name of such a variable in the env of the settings
+// file, or "". A file that is missing or no JSON has none: Claude Code reads it,
+// and says what is wrong with it.
+func hiddenLogin(file string) string {
 	data, err := os.ReadFile(file) //nolint:gosec // G304: a settings file of a working folder.
 	if err != nil {
 		return ""
 	}
-	var settings map[string]any
+	var settings struct {
+		Env map[string]any `json:"env"`
+	}
 	err = json.Unmarshal(data, &settings)
 	if err != nil {
 		return ""
 	}
-	if _, there := settings[helper]; there {
-		return helper
-	}
-	env, ok := settings["env"].(map[string]any)
-	if !ok {
-		return ""
-	}
-	for _, name := range otherLogins() {
-		if v, there := env[name]; there && v != "" {
+	for _, name := range []string{"ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL"} {
+		if v, there := settings.Env[name]; there && v != "" {
 			return name
 		}
 	}
 	return ""
+}
+
+// checkLogin asks claude auth status in each folder of folders which login wins
+// there, and returns an error unless it is the token. It runs with the finished
+// config of the session, because Claude Code can leave out the settings of a
+// folder that it does not trust. The answer does not tell whether the token is
+// valid.
+func (r *run) checkLogin(ctx context.Context, claude string, folders []string) error {
+	for _, dir := range folders {
+		a := r.askIn(ctx, dir, claude, r.withToken(), "auth", "status")
+		var login struct {
+			LoggedIn bool   `json:"loggedIn"`    //nolint:tagliatelle // Claude's key.
+			Method   string `json:"authMethod"`  //nolint:tagliatelle // Claude's key.
+			Provider string `json:"apiProvider"` //nolint:tagliatelle // Claude's key.
+		}
+		err := json.Unmarshal([]byte(a.stdout), &login)
+		if err != nil {
+			return fmt.Errorf("%w in %s: the answer of claude auth status is no JSON, from claude %s: %s",
+				errOtherLogin, dir, r.claudeVersion, a.text())
+		}
+		if !login.LoggedIn || login.Method != "oauth_token" {
+			return fmt.Errorf("%w in %s: authMethod %s, apiProvider %s. Look at .claude/settings.json and "+
+				".claude/settings.local.json there (apiKeyHelper, env)",
+				errOtherLogin, dir, login.Method, login.Provider)
+		}
+	}
+	return nil
+}
+
+// withToken returns the environment of the members with the token.
+func (r *run) withToken() []string {
+	return append(slices.Clone(r.env), entry(varToken, value(r.Environ, varToken)))
 }
 
 // userConfig returns the Claude config folder of the user. In a shell of a core
@@ -140,11 +161,11 @@ type projectConfig struct {
 	Trusted bool `json:"hasTrustDialogAccepted"` //nolint:tagliatelle // Claude's key.
 }
 
-// writeConfig makes the Claude config folder dir, which trusts the folders of
-// trust and no other. It leaves the text of a config that is there as it is,
-// because Claude Code wrote it since. The program claude runs with env, whose
-// varConfigDir is dir, to give its version.
-func (h *Host) writeConfig(ctx context.Context, dir string, trust []string, claude string, env []string) error {
+// writeConfig makes the Claude config of the session, which trusts the folders
+// of trust and no other. It leaves the text of a config that is there as it is,
+// because Claude Code wrote it since. It reads the version of the program claude.
+func (r *run) writeConfig(ctx context.Context, trust []string, claude string) error {
+	dir := claudeConfigDir(r.s)
 	for _, d := range []string{filepath.Dir(dir), dir} {
 		info, err := os.Lstat(d)
 		if err == nil && info.Mode()&fs.ModeSymlink != 0 {
@@ -159,16 +180,16 @@ func (h *Host) writeConfig(ctx context.Context, dir string, trust []string, clau
 	if err != nil {
 		return fmt.Errorf("make the Claude config: %w", err)
 	}
+	a := r.ask(ctx, claude, r.env, "--version")
+	r.claudeVersion, _, _ = strings.Cut(strings.TrimSpace(a.stdout), " ")
+	if a.code != 0 || !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(r.claudeVersion) {
+		return fmt.Errorf("%w: exit code %d, output: %s", errVersion, a.code, a.text())
+	}
 	info, err := os.Lstat(file)
 	if err == nil {
 		return checkConfig(file, info.Mode(), trust)
 	}
-	a := h.ask(ctx, claude, env, "--version")
-	version, _, _ := strings.Cut(strings.TrimSpace(a.stdout), " ")
-	if a.code != 0 || !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(version) {
-		return fmt.Errorf("%w: exit code %d, output: %s", errVersion, a.code, a.text())
-	}
-	config := claudeConfig{Onboarded: true, Version: version, Projects: map[string]projectConfig{}}
+	config := claudeConfig{Onboarded: true, Version: r.claudeVersion, Projects: map[string]projectConfig{}}
 	for _, p := range trust {
 		config.Projects[p] = projectConfig{Trusted: true}
 	}

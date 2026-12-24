@@ -150,9 +150,11 @@ or your herdr config. Run these steps in bash, from the root of the project.
    ```
 
    Keep the token like a password, and in no file of a repository. Each new
-   shell needs it. `start` does not check it: a wrong or expired token shows
-   at the first turn of a member. `start` refuses when the project settings
-   have another login, such as an API key, and names it.
+   shell needs it. The members need it also when you are logged in: each
+   session has a Claude config of its own, and that has no login. `start` does
+   not check the token: a wrong or expired one shows at the first turn of a
+   member. `start` refuses when the project settings have another login, such
+   as an API key, and names it.
 
    The command returns when each member is ready. The members get only listed
    variables, such as `PATH` and `HOME`, and `start` prints their names. When

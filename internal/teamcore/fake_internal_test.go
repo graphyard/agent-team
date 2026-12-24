@@ -63,6 +63,7 @@ const (
 	keyName  = "name"
 	// The lines of calls that the tests compare.
 	callVersion = "claude --version"
+	callAuth    = "claude auth status"
 	callStart   = "hc server start"
 	callStop    = "hc server stop"
 	// faultUnsent and faultFooter are faults of a member.
@@ -128,6 +129,7 @@ type fakeLink struct {
 type fakeCall struct {
 	line string // line is the name of the program and its arguments.
 	env  []string
+	dir  string // dir is the working folder.
 }
 
 // fake is a fake hc and a fake claude.
@@ -195,7 +197,7 @@ func (f *fake) run(ctx context.Context, p *program) (int, error) {
 		return 1, fmt.Errorf("the fake: %w", ctx.Err())
 	}
 	line := strings.Join(append([]string{filepath.Base(p.path)}, p.args...), " ")
-	f.calls = append(f.calls, fakeCall{line, slices.Clone(p.env)})
+	f.calls = append(f.calls, fakeCall{line, slices.Clone(p.env), p.dir})
 	if p.stdout == nil {
 		p.stdout = io.Discard
 	}
@@ -208,11 +210,34 @@ func (f *fake) run(ctx context.Context, p *program) (int, error) {
 			return code, nil
 		}
 	}
-	if strings.HasPrefix(line, progClaude+" ") {
+	switch {
+	case line == callAuth:
+		return authStatus(p), nil
+	case strings.HasPrefix(line, progClaude+" "):
 		sayf(p.stdout, "2.1.358 (Claude Code)\n")
 		return 0, nil
+	default:
+		return f.hc(p), nil
 	}
-	return f.hc(p), nil
+}
+
+// authStatus is claude auth status: with no token (Q1), with the token (Q2),
+// and with a key helper in the settings of the working folder (Q5).
+func authStatus(p *program) int {
+	settings, err := os.ReadFile(filepath.Join(p.dir, ".claude", "settings.json"))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		panic(err)
+	}
+	code, set := 0, []string(nil)
+	switch {
+	case strings.Contains(string(settings), "apiKeyHelper"):
+		set = []string{"authMethod", `"api_key_helper"`}
+	case value(p.env, varToken) == "":
+		code, set = 1, []string{"loggedIn", "false", "authMethod", `"none"`}
+	default:
+	}
+	sayf(p.stdout, "%s", with("auth-status.json", set...))
+	return code
 }
 
 // hc answers one call of hc. Each command but server stop starts a stopped
