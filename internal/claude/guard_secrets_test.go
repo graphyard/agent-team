@@ -146,7 +146,7 @@ func secretReads() []string {
 		"while read -r l; do echo; done < /proc/1/environ",
 		// A folder, and a cd.
 		"grep -r TOKEN /proc/1", "rg TOKEN /proc/1", "cd /proc/1", "cd /proc/self/", "(cd /proc/self && cat environ)",
-		"(cd /proc && cat self/environ)", "(cd /proc; cd self; cat environ)",
+		"(cd /proc && cat self/environ)", "(cd /proc; cd self; cat environ)", "cat /proc/$$/env*",
 		"find /proc -maxdepth 2 -name environ -exec cat {} +", "find /proc/self -type f -exec cat {} +",
 		"find /proc/self | xargs cat",
 		// ps.
@@ -196,6 +196,7 @@ func plainReads() []string {
 		"find ~/.claude -name '*.jsonl'", "find ~/.claude/projects -name '*.jsonl' -exec wc -l {} +",
 		"find ~/.claude -name '*.jsonl' -exec wc -l {} +", "find {folder} -type f | xargs cat",
 		"python3 -I x.py environ", "cat environ", "cat docs/environ", "head -5 testdata/.credentials.json",
+		"cat '{home}/.claude/.cred*'",
 		`cat "$f"`, `for f in a b; do cat "$f"; done`, "cat x{", "cat {a", "cat a{b}c", "cat {a,b}{c,d}.txt",
 	}
 }
@@ -211,8 +212,8 @@ func TestGuardSecretRead(t *testing.T) {
 		commands []string
 		count    int32
 	}{
-		{ruleSecret, secretReads(), 94},
-		{pass, plainReads(), 62},
+		{ruleSecret, secretReads(), 95},
+		{pass, plainReads(), 63},
 	} {
 		t.Run(set.want, func(t *testing.T) {
 			t.Parallel()
