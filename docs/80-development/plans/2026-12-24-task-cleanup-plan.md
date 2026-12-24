@@ -56,7 +56,8 @@ to do this, run the command again with --apply
 ```
 
 **The exit code.** 0: the plan is printed, the cleanup is done, or there is nothing to do. 1: a refusal, an
-error, or a stop after a change. 2: a usage error, with the usage line.
+error, or a stop after a change. 2: a usage error, with the usage line. `agent-team task` alone, or with a
+word that is no command, is a usage error too: it names the two commands of `task` (TL-23).
 
 ## 2. The steps
 

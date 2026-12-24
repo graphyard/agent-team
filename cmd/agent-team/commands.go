@@ -22,6 +22,7 @@ import (
 	"github.com/graphyard/agent-team/internal/resolve"
 	"github.com/graphyard/agent-team/internal/session"
 	"github.com/graphyard/agent-team/internal/sources"
+	"github.com/graphyard/agent-team/internal/taskclean"
 	"github.com/graphyard/agent-team/internal/taskfile"
 )
 
@@ -34,15 +35,18 @@ const (
 	nameBuild    = "build"
 	nameExplain  = "explain"
 	nameVersion  = "version"
-	// nameTask is the first word of the command "task check".
-	nameTask      = "task"
-	nameTaskCheck = nameTask + " check"
+	// nameTask is the first word of the commands of two words.
+	nameTask        = "task"
+	nameTaskCheck   = nameTask + " check"
+	nameTaskCleanup = nameTask + " cleanup"
 
 	flagTeam        = "team"
 	flagSessionFile = "session-file"
 	flagID          = "id"
 	flagMember      = "member"
 	flagLanding     = "landing"
+	flagApply       = "apply"
+	flagKeepBranch  = "keep-branch"
 )
 
 // Errors that the commands return.
@@ -71,7 +75,7 @@ type call struct {
 
 	team, sessionFile, id, member string
 	rest                          []string
-	landing                       bool
+	landing, apply, keepBranch    bool
 }
 
 // spec describes one command.
@@ -101,6 +105,10 @@ func specs() map[string]spec {
 			synopsis: nameTaskCheck + " [--landing] <task folder> [<file>...]",
 			flags:    []string{flagLanding}, positional: true, run: cmdTaskCheck,
 		},
+		nameTaskCleanup: {
+			synopsis: nameTaskCleanup + " [--apply] [--keep-branch] <task folder>",
+			flags:    []string{flagApply, flagKeepBranch}, positional: true, run: cmdTaskCleanup,
+		},
 	}
 }
 
@@ -112,7 +120,7 @@ func (s spec) parse(args []string) (*call, error) {
 	targets := map[string]*string{
 		flagTeam: &c.team, flagSessionFile: &c.sessionFile, flagID: &c.id, flagMember: &c.member,
 	}
-	switches := map[string]*bool{flagLanding: &c.landing}
+	switches := map[string]*bool{flagLanding: &c.landing, flagApply: &c.apply, flagKeepBranch: &c.keepBranch}
 	for _, n := range s.flags {
 		if target, isSwitch := switches[n]; isSwitch {
 			fs.BoolVar(target, n, false, "")
@@ -131,16 +139,24 @@ func (s spec) parse(args []string) (*call, error) {
 	return c, nil
 }
 
+// startDir returns the folder where the search for the project starts.
+func (e environment) startDir() (string, error) {
+	if e.dir != "" {
+		return e.dir, nil
+	}
+	dir, err := os.Getwd()
+	if err != nil {
+		return "", fmt.Errorf("working folder: %w", err)
+	}
+	return dir, nil
+}
+
 // findProject finds the project and returns it with the options of
 // locking: the core library and the cache folder.
 func (e environment) findProject() (*project.Project, locking.Options, error) {
-	dir := e.dir
-	if dir == "" {
-		wd, err := os.Getwd()
-		if err != nil {
-			return nil, locking.Options{}, fmt.Errorf("working folder: %w", err)
-		}
-		dir = wd
+	dir, err := e.startDir()
+	if err != nil {
+		return nil, locking.Options{}, err
 	}
 	p, err := project.Find(dir)
 	if err != nil {
@@ -307,9 +323,9 @@ func cmdTaskCheck(c *call) error {
 		return &usageError{errLandingFile}
 	}
 	for _, name := range names {
-		// The flag package stops at the folder, so it does not see a later flag.
-		if strings.HasPrefix(name, "-") {
-			return &usageError{fmt.Errorf("%w: %q", errFlagAfter, name)}
+		err := checkNoFlag(name)
+		if err != nil {
+			return err
 		}
 		if strings.ContainsRune(name, '/') {
 			return &usageError{fmt.Errorf("%w: %q", errFileHasSlash, name)}
@@ -343,6 +359,44 @@ func cmdTaskCheck(c *call) error {
 		return err
 	}
 	return c.printCheck(res)
+}
+
+// checkNoFlag refuses a flag among the arguments after the task folder. The flag
+// package stops at the folder, so it does not see a later flag.
+func checkNoFlag(arg string) error {
+	if strings.HasPrefix(arg, "-") {
+		return &usageError{fmt.Errorf("%w: %q", errFlagAfter, arg)}
+	}
+	return nil
+}
+
+// cmdTaskCleanup prints what the cleanup of a finished task does, and does it
+// with --apply (section 10.2 of the design). It needs no lock file.
+func cmdTaskCleanup(c *call) error {
+	if len(c.rest) == 0 || c.rest[0] == "" {
+		return &usageError{errFolderNeeded}
+	}
+	if len(c.rest) > 1 {
+		err := checkNoFlag(c.rest[1])
+		if err != nil {
+			return err
+		}
+		return &usageError{fmt.Errorf("%w %q", errUnexpectedArg, c.rest[1])}
+	}
+	from, err := c.env.startDir()
+	if err != nil {
+		return err
+	}
+	data := c.env.dataDir
+	if data == "" {
+		data, err = library.DataDir()
+		if err != nil {
+			return err
+		}
+	}
+	return taskclean.Run(c.ctx, c.stdout, taskclean.Options{
+		Dir: c.rest[0], From: from, DataDir: data, Apply: c.apply, KeepBranch: c.keepBranch,
+	})
 }
 
 // printCheck writes the notes and the problems of res to stderr, then the
