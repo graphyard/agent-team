@@ -2378,9 +2378,11 @@ limits of the guard:
 - What a probe command that runs `claude` for a member does, when one exists
   ([backlog](80-development/40-backlog.md)).
 
-A call of the guard took a median of 60 ms for a short command and 65 ms for a
-command of 1400 characters (100 runs each, Linux, Python 3.14, in the form of
-the settings command). Python starts and compiles the script at each call.
+A call of the guard used 55 ms of CPU time for a short command, 56 ms for a
+command of 1400 characters and 57 ms for one with braces and globs (100 runs
+each, Linux, Python 3.14, in the form of the settings command). On a busy
+machine (load 86 on 24 CPUs) the median of the short one was 78 ms from start to
+end. Python starts and compiles the script at each call.
 
 ### 9.2 `launch`
 

@@ -380,7 +380,7 @@ class Parser:
 
     def word(self, scope, arrays=False):
         """Read one word. With arrays, name=( starts an array."""
-        value, bare, kinds = [], [], []
+        value, kinds = [], []
         expanded = quoted = False
         start = self.pos
         while self.pos < len(self.text):
@@ -389,7 +389,7 @@ class Parser:
             if char in "<>" and self.text.startswith("(", self.pos + 1):
                 self.pos += 2
                 self.substitution((")",), scope)
-            elif char == "(" and arrays and ASSIGNMENT_WORD.fullmatch("".join(bare)):
+            elif char == "(" and arrays and ASSIGNMENT_WORD.fullmatch("".join(kinds)):
                 self.pos += 1
                 self.array(scope)
             elif char in WORD_END:
@@ -399,7 +399,6 @@ class Parser:
                 self.pos += 2
                 if escaped != "\n":
                     value.append(escaped)
-                    bare.append("\0")
                     kinds.append("\0")
                     quoted = True
                 continue
@@ -409,7 +408,6 @@ class Parser:
                 if text is None:
                     expanded, text = True, self.text[here:self.pos]
                 value.append(text)
-                bare.append("\0")
                 quoted = True
                 continue
             elif char == "`":
@@ -418,18 +416,16 @@ class Parser:
                 pass
             else:
                 value.append(char)
-                bare.append(char)
                 kinds.append(char)
                 self.pos += 1
                 continue
             # An expansion: the word keeps it as written.
             expanded = True
             value.append(self.text[here:self.pos])
-            bare.append("\0")
             kinds.append(UNKNOWN)
         if self.pos == start:
             raise unreadable("a word is missing")
-        return Word("".join(value), "".join(bare), expanded, quoted, list(zip(value, kinds)), self.texts)
+        return Word("".join(value), "".join(kinds).replace(UNKNOWN, "\0"), expanded, quoted, list(zip(value, kinds)), self.texts)
 
     def quoted(self, scope):
         """Read '...', $'...', "..." or $"...". Return its text, or None when
@@ -691,7 +687,7 @@ def protected(path):
     path = real(path)
     if within(path, real(SESSION_DIR)):
         return True
-    for variable in ("CLAUDE_CONFIG_DIR", "AGENT_TEAM_USER_CLAUDE_DIR"):
+    for variable in CONFIGS:
         config = os.environ.get(variable)
         if config and within(path, real(os.path.join(START, config))):
             return True
@@ -778,10 +774,12 @@ def refuse_protected():
 
 # The variables whose value the guard reads from its own environment. A text
 # that it cannot know is UNKNOWN in a pattern.
-KNOWN = ("HOME", "CLAUDE_CONFIG_DIR", "AGENT_TEAM_USER_CLAUDE_DIR")
+CONFIGS = ("CLAUDE_CONFIG_DIR", "AGENT_TEAM_USER_CLAUDE_DIR")
+KNOWN = ("HOME",) + CONFIGS
 UNKNOWN = "\1"
 EXPANSION = re.compile(r"\$\{(\w+)\}|\$(\w+)|\$\{[^}]*\}|\$\([^)]*\)|`[^`]*`|\$[@*#?$!-]|[<>]\(.*\)", re.S)
 GLOB = re.compile(r"[*?\[]")
+QUOTED_GLOB = re.compile(r"\[([*?\[])\]")
 MAX_WORDS = 1000
 
 
@@ -791,10 +789,11 @@ def literal(text):
 
 
 def files(pattern):
-    """Return the files that the glob pattern names, or the pattern itself when
-    it has no glob character."""
-    if not GLOB.search(pattern):
-        return [pattern]
+    """Return the files that the glob pattern names. A pattern with no glob
+    character, or only quoted ones, names itself: a look at the folder for each
+    word of a long quoted text can take longer than the time limit."""
+    if not GLOB.search(QUOTED_GLOB.sub("", pattern)):
+        return [QUOTED_GLOB.sub(r"\1", pattern)]
     import glob  # Only a pattern needs it.
 
     return glob.glob(pattern)
@@ -929,12 +928,13 @@ def holds_secret(path):
     if UNKNOWN in path:
         name = os.path.basename(path.rstrip("/."))
         return name.startswith(".") and fnmatch.fnmatchcase(".claude", name) or path.startswith("/proc/")
-    configs = [os.path.join(home(), ".claude")] + [os.path.join(START, os.environ.get(v) or "") for v in KNOWN[1:]]
+    configs = [os.path.join(home(), ".claude")] + [os.path.join(START, os.environ.get(v) or "") for v in CONFIGS]
+    logins = [real(os.path.join(f, LOGIN)) for f in configs]
     for path in files(path):
         path = real(path)
-        logins = [real(os.path.join(f, LOGIN)) for f in configs + [path]]
         if (within("/proc", path) or re.fullmatch(r"/proc/(\d+|self|thread-self)(/task(/\d+)?)?", path)
-                or any(within(login, path) and os.path.exists(login) for login in logins)):
+                or any(within(login, path) and os.path.exists(login)
+                       for login in logins + [real(os.path.join(path, LOGIN))])):
             return True
     return False
 
