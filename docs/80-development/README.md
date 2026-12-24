@@ -29,3 +29,4 @@ Implementation plans are in [plans/](plans/):
 - [The merge gate in the core library](plans/2026-12-23-backport-g4a-plan.md)
 - [The lead rules and the task file checks in the core library](plans/2026-12-23-backport-g4b-plan.md)
 - [A recorded reason for each design choice](plans/2026-12-23-design-reasons-plan.md)
+- [Archive and clean up a finished task with one command](plans/2026-12-24-task-cleanup-plan.md)
