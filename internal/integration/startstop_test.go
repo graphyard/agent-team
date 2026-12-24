@@ -26,7 +26,7 @@ const (
 	hubName    = "lead"
 	probeFile  = "probe.md"
 	secondName = "developer"
-	corePrefix = testPrefix + "start-"
+	corePrefix = livePrefix + "start-"
 )
 
 // liveTeam is a project in a scratch folder with a team of two members, and the
@@ -187,7 +187,7 @@ func TestLiveStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"ready " + hubName + "\n", "ready " + secondName + "\n", "attach " + hubName + "\n"} {
+	for _, want := range []string{"ready " + hubName + "\n", "ready " + secondName + "\n", " -- attach t"} {
 		if !strings.Contains(first.out.String(), want) {
 			t.Errorf("stdout has no %q", want)
 		}
@@ -212,6 +212,99 @@ func TestLiveStart(t *testing.T) {
 	}
 }
 
+// outside moves the second member of the session dir into a folder that is not in
+// trust_paths, so that it stops at the trust prompt.
+func (l *liveTeam) outside(dir string) {
+	l.t.Helper()
+	folder := filepath.Join(filepath.Dir(l.root), "outside")
+	writeFile(l.t, filepath.Join(folder, "README.md"), "# Outside\n")
+	specs := make([]herdr.RunSpec, 0, 2)
+	for _, name := range []string{secondName, hubName} {
+		args := runSpec(l.t, dir, name)
+		if i := slices.Index(args, "--cwd"); name == secondName {
+			args[i+1] = folder
+		}
+		specs = append(specs, herdr.RunSpec{Name: name, Args: args})
+	}
+	data, err := json.Marshal(map[string]any{"members": specs})
+	if err != nil {
+		l.t.Fatal(err)
+	}
+	writeFile(l.t, filepath.Join(dir, "herdr", "members.json"), string(data))
+}
+
+// teamLook is the output of a status: the lines for the hub and the second
+// member, and the whole text.
+type teamLook struct{ hub, second, text string }
+
+// status looks at the one team of the project that runs.
+func (l *liveTeam) status() teamLook {
+	l.t.Helper()
+	c := l.caller()
+	dir, err := c.RunningTeam(l.root)
+	if err == nil {
+		err = c.Status(l.t.Context(), dir)
+	}
+	l.t.Logf("status: %v\n%s", err, &c.out)
+	if err != nil {
+		l.t.Fatal(err)
+	}
+	look := teamLook{text: c.out.String()}
+	for line := range strings.Lines(look.text) {
+		if strings.HasPrefix(line, hubName+" ") {
+			look.hub = line
+		}
+		if strings.HasPrefix(line, secondName+" ") {
+			look.second = line
+		}
+	}
+	return look
+}
+
+// TestLiveStatus looks at a team with one member that is ready and one that
+// stands at the trust prompt: each has its word, and only the second its screen.
+// The times stay when nothing changes. As the control, no team is found after
+// the stop.
+func TestLiveStatus(t *testing.T) {
+	t.Parallel()
+	l := newLiveTeam(t)
+	dir := l.build()
+	l.outside(dir)
+	_, err := l.start(dir, "")
+	if err == nil {
+		t.Fatal("start = nil, want an error: a member stands at the trust prompt")
+	}
+	look := l.status()
+	if f := strings.Fields(look.hub); len(f) < 2 || f[1] != "idle" {
+		t.Errorf("the hub has the line %q, want idle", look.hub)
+	}
+	if f := strings.Fields(look.second); len(f) < 2 || f[1] != "blocked" {
+		t.Errorf("the second member has the line %q, want blocked", look.second)
+	}
+	if !strings.Contains(look.text, "\n== "+secondName+"\n") || !screenHas(look.text, "No, exit") ||
+		strings.Contains(look.text, "== "+hubName) {
+		t.Error("want the screen of the second member and no other")
+	}
+	time.Sleep(5 * time.Second)
+	later := l.status()
+	if later.hub != look.hub || later.second != look.second {
+		t.Errorf("5 seconds later the lines are %q and %q, want the same", later.hub, later.second)
+	}
+	_, err = l.stop(t.Context(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := l.caller()
+	_, err = c.RunningTeam(l.root)
+	if err == nil {
+		t.Error("RunningTeam after the stop: no error")
+	}
+	err = c.Status(t.Context(), dir)
+	if err == nil {
+		t.Error("Status after the stop: no error")
+	}
+}
+
 // TestLiveStartTrustPrompt is the control of TestLiveStart: a member in a folder
 // outside trust_paths stops at the trust prompt. Start fails with its name and
 // the prompt, and answers nothing.
@@ -219,22 +312,7 @@ func TestLiveStartTrustPrompt(t *testing.T) {
 	t.Parallel()
 	l := newLiveTeam(t)
 	dir := l.build()
-	outside := filepath.Join(filepath.Dir(l.root), "outside")
-	writeFile(t, filepath.Join(outside, "README.md"), "# Outside\n")
-	file := filepath.Join(dir, "herdr", "members.json")
-	specs := make([]herdr.RunSpec, 0, 2)
-	for _, name := range []string{secondName, hubName} {
-		args := runSpec(t, dir, name)
-		if i := slices.Index(args, "--cwd"); name == secondName {
-			args[i+1] = outside
-		}
-		specs = append(specs, herdr.RunSpec{Name: name, Args: args})
-	}
-	data, err := json.Marshal(map[string]any{"members": specs})
-	if err != nil {
-		t.Fatal(err)
-	}
-	writeFile(t, file, string(data))
+	l.outside(dir)
 	c, err := l.start(dir, "")
 	if c == nil {
 		t.Fatal("no caller")
@@ -287,7 +365,7 @@ func TestLiveStop(t *testing.T) {
 	base := slices.DeleteFunc(slices.Clone(l.env), func(kv string) bool { return strings.HasPrefix(kv, tokenVar) })
 	name := corePrefix + filepath.Base(dir)
 	base = append(base, other...)
-	view := hcRunner{t: t, env: append(slices.Clone(base), hcSession+"="+testPrefix+"view-"+randomHex(t, 4))}
+	view := hcRunner{t: t, env: append(slices.Clone(base), hcSession+"="+livePrefix+"view-"+randomHex(t, 4))}
 	linked := hcRunner{t: t, env: append(slices.Clone(base), hcSession+"="+name)}
 	t.Cleanup(func() {
 		view.try("machine", "rm", "plain")
