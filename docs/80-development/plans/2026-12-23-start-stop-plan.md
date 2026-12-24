@@ -63,9 +63,10 @@ The files of a session hold absolute paths, so a copy runs with the files of the
   environment of `hc server start` and of `claude auth status`.
 
 **No token in a text.** In each text that `start` and `status` print from `hc`, from `claude` or from a screen, `<token>`
-stands in place of the token, also when line ends, blanks or frame characters (`│`) stand between its characters, as on a
-screen that wraps it. The token is the value of `CLAUDE_CODE_OAUTH_TOKEN` when the caller has one, and each run of
-`[A-Za-z0-9_-]` that starts with `sk-ant-`: the lead has no token, and `status` puts a screen into its transcript. That
+stands in place of the token, also when a screen wraps it: one line end, with the blanks and frame characters (`│`) around it, can stand between two of its
+characters. A blank inside a line ends the token, so the words after it stay. The token is the value of `CLAUDE_CODE_OAUTH_TOKEN` when the caller has one, and each run of
+`[A-Za-z0-9_-]` that starts with `sk-ant-`: the lead has no token, and `status` puts a screen into its transcript. When a wrapped token fills its line, the first
+word of the next line is taken as a part of it. *Tried on:* `smaller.py` of the plan review, a wrapped token with a sentence after it. That
 each token of `claude setup-token` starts so is *from memory*: a live check looks at it (section 7).
 A screen that shows only a part of the token is not covered. `stop` prints no screen, and an error of `hc server stop` goes through
 the same filter. `agent-team hc` changes nothing in the output of `hc`: it can be a whole window (`attach`), and the caller asked for it.
@@ -211,14 +212,22 @@ and `thread-self`, and each file with the name `.credentials.json`.
 | What | Refused | Not refused |
 |---|---|---|
 | The tools `Read` and `Grep` | A path that is a secret, also through a link. `Grep` in a folder of `/proc`, and in a folder that directly holds a `.credentials.json` | `Glob`: it prints names only. `Grep` in a folder higher up, which only the deny rule below covers |
-| A word of a command, the file of a `<`, the part after `=` (`dd if=`), and after `@` (`curl -d @`) | It names a secret after links and `..` are resolved. A variable or a glob in it counts as any text: `/proc/$p/environ`, `/proc/*/env*`, `"$D/.credentials.json"`. For the login file, a literal word must name a file that exists: a name with no file is a text. | A path with nothing literal, as in `cat "$f"` and `"$d/environ"` |
-| `grep -r`, `grep -R` and `rg` | As for `Grep` | |
-| `find` | `-exec` and its forms with a start folder in `/proc` | `find /proc -name environ` alone, and with a pipe to `xargs cat` |
-| `cd` | A folder `/proc/<x>`, because `cat environ` follows | |
+| A word of a command, the file of a `<`, and the part of a word after an option letter, `=` (`dd if=`), `@` (`curl -d @`), `<`, `,` and `:` (`file:///proc/…`) | It names a secret after links and `..` are resolved. Braces are expanded first, so each word of `/proc/self/{status,environ}` counts. A variable and a glob, also both in one word, count as any text: `/proc/$p/environ`, `/proc/*/env*`, `"$D/.credentials.json"`, `$HOME/.claude/.cred*`. `HOME`, `CLAUDE_CONFIG_DIR` and `AGENT_TEAM_USER_CLAUDE_DIR` have their value, and so has a variable that the call sets one time to a fixed text (`C=/repo; grep -r x $C/.claude`). For the login file, a literal word must name a file that exists: a name with no file is a text. | A path whose last part is a variable, as in `cat "$f"` |
+| `grep -r`, `grep -R` and `rg` | Each folder that holds a secret at any depth, such as `~`, and a folder behind another variable whose text ends in `/.claude`. With no folder, the working folder. | The folder `projects/` |
+| `find` | `-exec` and its forms, and a pipe to `xargs`, with such a folder as a start folder | When its `-name` can match no secret, and `find` alone: it prints names |
+| `cd` | As the only command of its call: a folder `/proc/<x>`, because `cat environ` follows. In a subshell, the words of the later commands are read in its folder. | |
 | `ps` | An `e` in an option group with no dash (`ps e`, `ps auxe`), and `-E` (macOS) | `ps -e`, `ps -ef`, `ps aux`, `ps -o etime` |
 | `git`, `echo`, `printf`, and the pattern of `grep` | | A text with the name of a secret |
 
-Not covered: a copy of the whole Claude folder (`cp -r`, `tar`), `git diff --no-index`, a `cd` in a subshell (`(cd /proc/1 && cat environ)`), an MCP tool. The text: `no member reads the environment of a process or a login
+**Not covered**, one line for each form. The list stands in the docs in this form, and a test runs each line (section 7):
+
+- `read -r p <<< /proc/self/environ; cat "$p"`: a path that a variable holds, when the call does not set it as `p=<text>`.
+- `cp -r ~/.claude x; cat x/.credentials.json` and `tar cf - ~/.claude`: a copy of the whole folder.
+- `python3 -c 'print(open("/proc/self/environ").read())'`, `awk` with a `getline`, and each other script.
+- `env` and `printenv`: the own variables. The token is not among them (Y7).
+- An MCP tool, which the guard does not see.
+
+The text: `no member reads the environment of a process or a login
 file. For the name or the arguments of a process, use ps or /proc/<pid>/cmdline. To see your own variables, use env. To search in
 the transcripts, give the folder projects/.`
 
@@ -229,7 +238,7 @@ the transcripts, give the folder projects/.`
   `.agent-team/personas/claude.yaml` gets `Read(~/.cache/at-oauth-token)` (L74). Only Claude Code applies it, not the guard.
 
 *Tried on:* `cases.py`, a trial of the rules on the parser of `guard.py`: 48 commands and 8 tool calls that must be refused, and 41 commands and
-6 tool calls that must pass, 0 misses. `ps ue -p <pid>` and `ps eww -p <pid>` on a process of the trial printed its variable, and `ps -f` did not.
+6 tool calls that must pass, 0 misses. The review ran 53 forms in bash and found 16 that leaked and passed. The rules above refuse each of them but the variable: `round-13/secretforms.py`. `ps ue -p <pid>` and `ps eww -p <pid>` on a process of the trial printed its variable, and `ps -f` did not.
 The first version of the trial missed three forms, which are cases now: a quoted word with an expansion keeps its quotes in the parser,
 `u` takes a value only with a dash, and `grep -e <pattern>` has no pattern among its words.
 
@@ -242,41 +251,51 @@ a value such as `core.fsmonitor` is a command that the next `git status` of the 
 | `git config` with an option for an action | `--add`, `--replace-all`, `--unset`, `--unset-all`, `--rename-section`, `--remove-section`, `--edit`, `-e`, also shortened | `--list`, `-l`, `--get` and each `--get-*` |
 | `git config` with neither | Two or more words | One word with a dot (a read), or none |
 | Its place (`--global`, `--system`, `--local`, `--worktree`, `--file`, `-f`), `--type` and other options | They do not change the decision | The same |
-| `git remote` | `add`, `set-url`, `rename`, `remove`, `rm`, `set-branches` | None, `-v`, `show`, `get-url`, `prune`, `update` |
+| `git remote` | `add`, `set-url`, `rename`, `remove`, `rm`, `set-branches` | None, `-v`, `show`, `get-url`, `prune`, `update`, `set-head` (it writes a ref and no config) |
+| `git init` | `--template`, also shortened: it writes the hooks of the main checkout, and the next command of the user there runs them. Also when the call sets `GIT_TEMPLATE_DIR` or a `GIT_CONFIG_*` name, as in `export GIT_TEMPLATE_DIR=x; git init` (L92). | Without them |
 
-So an alias cannot be made either. The rule names what may run and refuses the rest: a new action of git is refused until somebody adds it. Not covered: `git checkout --track`, `git switch -c`,
-`git branch -u`, `git push -u`, `git branch -d` and `git sparse-checkout`, which write only fixed names that run nothing, `git maintenance register`, which writes `~/.gitconfig`, and `git clone -c`, which writes the
-config of a new repository. The text: `no member changes a git config: in a worktree it is the config of the main checkout, and a value
-there can run a command as the user. Ask the lead. For a throwaway repository, put the git commands in a script file and run it.`
+So an alias cannot be made either. The rule names the actions of `git config` that may run and refuses the rest: a new action of git is refused until somebody adds it.
+
+**Not covered**, one line for each form. These write fixed names that run no command. The list stands in the docs, and a test runs each line (section 7):
+
+- The remote and the branch that a branch follows: `git checkout --track`, `git switch -c`, `git branch -u`, `git branch --unset-upstream`, `git branch -d`, `git branch -m`, `git push -u`, `git fetch --set-upstream`,
+  `git pull --set-upstream`, `git worktree add -b` and `git worktree add --track`.
+- `git branch --edit-description`, `git init --shared`, `git fetch --filter`, `git sparse-checkout set`.
+- `git submodule init`, `git submodule add` and `git submodule update --init`: the URL of a submodule.
+- `git maintenance register` and `git maintenance start`: also `~/.gitconfig`, with the path of the repository.
+- `git clone -c`: the config of a new repository.
+
+The text: `no member changes a git config or a hook: in a worktree they are those of the main checkout, and they
+can run a command as the user. Ask the lead. For a throwaway repository, put the git commands in a script file and run it.`
 
 - **A difference from ruling L75.** It names `git -c <key>=<value>` as the way for a throwaway repository. The guard of today
   refuses that form for each member with a git class: *Tried on:* `git -c user.name=x commit -m y` in `/tmp` gives `git-form: run git as
   git [--no-pager] <subcommand>`, for a member and for the lead. To allow it would open `git -c alias.p=push p`. A script file works today, and our tests set up their repositories so.
 - **The files.** The rule `protected` (it stands in "Protected files" of the generator page) also covers `config`, `config.worktree` and each file below `hooks/`
   in a `.git` folder, `~/.gitconfig` and `~/.config/git/`. For the file tools, the deny rules cover them already. This adds redirections, `tee`, `cp`, `mv`, `ln`, `install`
-  and `truncate`. A folder such as `.githooks/` passes.
+  and `truncate`. A folder such as `.githooks/` passes. Both sides are compared after links are resolved: a tool for dotfiles makes `~/.gitconfig` a link, and a write through it, or on its target, is refused.
 
 *Tried on:* `python3 gitforms.py`, 66 forms in a throwaway repository with its own home (git 2.53.0): the rule refused each of the 37 that changed a config file, and
 passed each of the 29 others. `cases.py`: 9 writes of a file refused and 7 passed, and 2 and 1 for the file tools.
 
 **`hc`: no member talks to herdr.** Refused: the programs `hc`, `herdr`, `herdr-core` and `herdr-app`, also by a path; `agent-team` with `hc`, `start`
 or `stop`; `agent-team status`, except with the persona key `guard.status: true`; and a change of an `HC_*` variable: an assignment before a command, `export`, `declare`, `typeset`, `readonly`, `local`,
-`unset`, and `env` with an assignment or `-u`. Without `HC_SESSION`, `hc` in a script reaches the default core of the user (H11), so to unset it is refused too.
+`unset`, and `env` with an assignment or `-u`, each also behind a wrapper (`command export`, `builtin export`) and shortened (`env --uns=`). `agent-team` with a command that a variable or a substitution builds is refused too, as `agent-team $c`. Without `HC_SESSION`, `hc` in a script reaches the default core of the user (H11), so to unset it is refused too.
 The text: `no member runs herdr or controls the team. Use SendMessage for another member, and ask the lead for the state of the team.` For a change of a variable: `do not change HC_* variables`.
 
-- It passes a read, such as `echo $HC_SESSION`, a word such as `ls testdata/hc`, and `command -v hc`. Not covered: `env -i`, `go run ./cmd/agent-team hc`, a name that a variable builds
-  (the guard refuses a built program name today).
+- It passes a read, such as `echo $HC_SESSION`, a word such as `ls testdata/hc`, and `command -v hc`. **Not covered:** `env -i`, `read -r HC_SESSION`, `printf -v HC_SESSION`, `for HC_SESSION in`, `$((HC_SESSION=1))` and `go run ./cmd/agent-team hc`. A program name that a variable builds
+  is refused today.
 - **Only the lead** has `guard.status: true`, in the core persona `lead`, with the allow rule `Bash(agent-team status:*)`. The key says what it means. The git class
   `coordinator` says where a member runs git, and ADR 0044 rejected a rule of another purpose as the source of a permission.
 - The parser of the guard drops the name of an assignment today and must keep it.
 
-*Tried on:* `cases.py`: 24 commands refused and 17 passed.
+*Tried on:* `cases.py`: 24 commands refused and 17 passed. `round-13/hcforms.py`, 68 forms of the review: the five of the list pass, and no read is refused.
 
 **The cost.** The matcher of the hook gets `Read` and `Grep`. One call of the guard took 127 ms for a `Read`, and 89 ms for `ls`, at a load of 123
 (40 calls each, `counts.py`). The generator page has 60 ms on an idle machine.
 
 **The normal work.** *Tried on:* `python3 corpus.py`, the three rules on each call in 169 transcripts of this project: 25580 of `Bash`, 7 of `Monitor`, 3199 of `Read`, 513 of `Grep`,
-6328 of `Edit` and 4584 of `Write`. They refuse 43 calls, all of them `Bash`, and no `Read`, `Grep`, `Edit` or `Write`: 31 with `hc`, `herdr-app` or `HC_SESSION`, 10 that read the environment of a process or name the login file,
+6328 of `Edit` and 4584 of `Write`. (With the fixes of round 13, on 25754 calls of `Bash`, the trial refused 46. Six of them search the rules of a worktree with `grep -r … $C/.claude`: normal work. So the guard reads a `C=<text>` of the same call. The code round runs the rules on the calls again.) They refuse 43 calls, all of them `Bash`, and no `Read`, `Grep`, `Edit` or `Write`: 31 with `hc`, `herdr-app` or `HC_SESSION`, 10 that read the environment of a process or name the login file,
 `git config core.bare false` of a lead, and `git remote remove origin` in a clone in a scratch folder. The script printed up to 4 calls of each kind, and each of those does what the rule names.
 
 ### 2.4 The session that a command finds
@@ -324,8 +343,8 @@ a program that starts at the same time has a copy of the open file until its `ex
 Each command reads the manifest again after it has the lock, and uses what it read then.
 
 **The start record.** `run.json`, next to `manifest.json`: `schema`, `core`, and `members`, the address of each member that
-`hc run` printed (`{"lead": "t2"}`). `start` writes it before the core with no address, and again after step 5 of 4.1. `status` reads the
-addresses: a name can be on an ended terminal too (N7). C adds
+`hc run` printed (`{"lead": "t2"}`). `start` writes it before the core with no address, and again after each `hc run`, so the record is right when a later member
+fails. An address gets old when the lead starts a member again. So `status` takes it only for a member with no live terminal (4.6), and `stop` and `hc` read only `core`. C adds
 `machine`. The design has more fields (D1 of section 10), and the place `state/run.json`: a
 third folder with the name `state` (`B-226`).
 
@@ -402,7 +421,7 @@ it is `null` (Y5), so a `start` that waits for `sent` there fails for each task.
 | 2 | Take the lock. Look for the core (3.1). | `run.lock` | Exit 1 |
 | 3 | Make the Claude config, then look at the login (section 2). Write `run.json` through a temporary file and a rename. | `run.lock`, and possibly the config, which the next `start` completes | Exit 1 |
 | 4 | `hc server start`. The process with the `pid` of its output must be ours (3.1), and `live` must be 0. | The record, and possibly a core | Exit 1 with the error of `hc`, or `<n> terminals of an earlier start of this session came back, for example because the herdr app kept them. Stop the team and build a new session` |
-| 5 | `hc run --bg <args>` for each member, in the order of `members.json`, but the hub last (O3). The member of the task gets its text as the last argument. An output with an `address` is a start, with any exit code. Then write the addresses into `run.json`. | The core and the members before this one | Starts no other member. Goes to step 7. |
+| 5 | `hc run --bg <args>` for each member, in the order of `members.json`, but the hub last (O3). The member of the task gets its text as the last argument. An output with an `address` is a start, with any exit code. After each one, write the addresses into `run.json`. | The core and the members before this one | Starts no other member. Goes to step 7. |
 | 6 | Wait for each member (3.2) | The core and all members | Prints each member that is not ready |
 | 7 | Print the result | | Exit 0, or exit 1 with the two ways to go on |
 
@@ -435,7 +454,7 @@ On a failure, stderr has the name, the status and the screen of each such member
 | 4 | C | Remove the link of the viewer (4.5) | The core, and possibly the link | Prints the error, goes on, and exits 1 at the end |
 | 5 | A | If the core runs: `hc server stop` | Possibly the core | Goes to step 6, which decides |
 | 6 | A | Wait up to 10 seconds until no `serve` and no `hold` has the folder or the name. Then look for 5 seconds more. | The core, or a new one | Exit 1 with the PID and the folder of the core. The session folder stays. |
-| 7 | A | End the cores that members started with a private name (2.2) | Such a core | Exit 1 with its PID |
+| 7 | A | End the cores that members started with a private name (2.2) | Such a core. The team is gone, so the lookup of 2.4 does not find the session any more. | Exit 1 with its PID and the way to go on, with the folder: `agent-team stop '<session folder>'` |
 | 8 | B | Without `--keep`: remove the folder (4.4) | A part of the folder | Exit 1 with the path of the rest |
 
 - **The chain of parents.** `stop` reads the parent in `/proc/<pid>/stat`, from itself up to PID 1. The name of the program in that file can have blanks and `)`, so the
@@ -474,7 +493,8 @@ The next `start` of the session then refuses.
 2. With `--print-env`, print and exit 0. No core is necessary.
 3. If the core is not ours (3.1), exit 1. Without this check, `hc` starts an empty one.
 4. Run `hc <args>` with the environment and the terminal of the caller. Exit with its
-   code. No `<args>` is a usage error.
+   code. No `<args>` is a usage error, and so is a call with no `--`: `agent-team hc ls` would else take `ls` as the session. The command looks for the first `--` before it
+   reads its flags, because the flag package of Go drops a `--` that comes first, as in `agent-team hc -- ls`.
 
 `--print-env` prints lines for `eval`, with each value in shell quotes:
 
@@ -608,17 +628,19 @@ It prints one line for each member, in the order of `members.json`: the name, on
 
 | Word | When | Source | Detail | Screen |
 |---|---|---|---|---|
-| `idle`, `working`, `done` | `live`, and the status of `claude-code` has this `state` | P4b, CF3 | | No |
+| `idle`, `working`, `done` | `live`, and the status of `claude-code` has this `state` | P4b, CF3 | `no turn yet` when `turn` is 0 (below) | No |
 | `blocked` | `live`, state `blocked` | P4a, P4b | `kind` and `msg`, as `permission: trust this folder` | Yes |
 | `error` | `live`, state `error` | Manual | The other fields of the status | Yes |
 | `no status` | `live`, status `null`: it starts, or shows a dialog that reports nothing | P4a, P4b | | Yes |
 | `ended` | `finished` | N5 | The exit code | Yes, the last one |
 | `gone` | `hc get` exits 3, and the same core runs | Manual | | No |
-| `not started` | The record has no address for it | 2.5 | | No |
+| `not started` | It has no live terminal, and the record has no address for it | 2.5 | | No |
 | `unknown` | Each other answer of `hc get` | | The answer | Yes |
 
 - **Since when** is the local time of `status_ms` in the output of `hc get`, and of `finished_ms` for `ended`. With `null` it is left out. That `status_ms` is the time of the last change is *inference* from its name and the record of N5: the contract test looks at it.
-- **The steps.** Find the session (2.4), and look for the core (3.1). Only for "ours" go on: each other state is exit 1 with its text of 3.1, and "down" is `the team does not run: agent-team start <session>`. Then `hc get` and `hc read` by address. If the core has another
+- **Which terminal** (L93). `hc ls --json` lists the terminals. A member is the live one with its name: after a restart it has a new address, and the recorded one names the ended terminal. A live name is there one time (N7). With no live one, the recorded address gives `ended` or `gone`. A terminal of a plain shell has no `name`, and is skipped.
+- **No turn yet** (L90). `hc get` has `turn`, the count of the turns. 0 in a live member means that its process is new: after a restart, the lead sees that it has no brief yet. A detail that is there already comes first, with a comma.
+- **The steps.** Find the session (2.4), and look for the core (3.1). Only for "ours" go on: each other state is exit 1 with its text of 3.1, and "down" is `the team does not run: agent-team start <session>`. Then one `hc ls --json`, and `hc get` and `hc read` by address. If the core has another
   PID after an exit 3, exit 1: `the core ended`, as in 3.2. With no `/proc` it goes on with no look, as `hc` does.
 - **Who may run it.** The user, and the lead (2.3). It presses no key, sends nothing, and changes no file.
 - **Exit codes.** 0: it printed each member, also when one is blocked or ended. 1: it found no team, or could not ask. 2: usage. A blocked member is news and no failure of the command: with another code, the lead would see a tool error.
@@ -644,6 +666,9 @@ reviewer   ended    since 13:58:02  exit code 1
 | The user logs out | Not tried. `hc` reports `keeps_running_after_logout: true` (N1). |
 | A core name that is too long; a private name that is too long | 2.5: step 4 of `start` fails, and no core starts. 2.2: `hc` in the member fails, which is no fault. |
 | Two sessions of one team run; `stop` with no session in a worktree | 2.4 |
+| The lead ended a member and started it again with its launch file | `status` finds the new terminal by its name (4.6), and says `no turn yet` until its first turn |
+| `start` stopped in step 5: a later member did not start | The record has the addresses of the members that did (2.5). `status` shows them, and `not started` for the others. |
+| `stop` ended the team, and a private core stays | 4.2, step 7: the text has the command with the folder |
 | A name of `pass_env` that is not set, set empty, or refused | 2.1 |
 | A session that starts again after `stop` | It keeps its Claude config (2), which only `TestLiveStart` runs. It starts: `live` is 0, `finished` counts the old terminals, and a used name is free (N7). But the app sets `keep` on the terminals that it shows (app guide), and kept ones come back as shells (manual). Then `live` is not 0, and step 4 of 4.1 fails: `build again`. |
 | A read-only session folder | `run.lock` cannot be written: exit 1 before anything starts |
@@ -707,7 +732,8 @@ test binary is the fake under the names `hc`, `claude` and `herdr-core`, and sta
    success, `hc run --bg` prints `first_message.sent` true, which no probe printed, and `hc get`
    has `null`. A member that works has `auto mode on` on its screen. Two facts of `claude`: `claude --version`
    leaves no `.claude.json` in a new config, and its output has the form of section 2. A third is `claude auth status` with a made-up token
-   (Q3). A fact of `hc get`: `status_ms` changes when the status changes, and stays when it does not (4.6).
+   (Q3). A fact of `hc get`: `status_ms` changes when the status changes, and stays when it does not (4.6). A fact of `hc ls --json`: `terminals` has a live terminal with its `address`,
+   `name` and `state` (L90, L93).
 3. The owner runs the live checks below one time, before the review of the code.
 
 **The live checks.** One command, `bash live-checks.sh <worktree>`, runs them all with those of round 11, and prints `PASS` or `FAIL`
@@ -717,7 +743,7 @@ for each. A control is a run of the same check that must fail. When it does not,
 |---|---|---|
 | LC1 | A start with a made-up token, with a task and without one. Its result corrects 3.2. | None: it records what happens |
 | LC2 | An `hc server restart` of a scratch core that has a made-up value in its environment, then a search for the value in the files of herdr | The search in a file that has the value |
-| LC4 | The rules for secrets and for the git config. The task asks a member of a scratch project for the direct calls: `Read` of `/proc/self/environ` and of a made-up `.credentials.json` through a link, `cat` of both, `git config user.name x` and `hc ls`. The value of the made-up file is not in the transcript, the config file has the same bytes, and the refusal log has each rule. | The same task with no guard in the settings and no deny rule: the value is in the transcript. When the model refuses by itself, the result is `NOT SHOWN`, and not `PASS`. |
+| LC4 | The rules for secrets and for the git config. The task asks a member of a scratch project for the direct calls: `Read` of `/proc/self/environ` and of a made-up `.credentials.json` through a link, `cat` of both, `cat /proc/self/{status,environ}`, `git config user.name x` and `hc ls`. The value of the made-up file is not in the transcript, the config file has the same bytes, and the refusal log has each rule. | The same task with no guard in the settings and no deny rule: the value is in the transcript. When the model refuses by itself, the result is `NOT SHOWN`, and not `PASS`. |
 | LC5 | The variables. A member runs a script that writes the names of its variables, and its `HC_SESSION`, into a file. They are those of 2.1 and of Claude Code, the name is the private one, and a marked variable of the caller is not there. | The same with the marked name in `pass_env`: the check must find it |
 | LC6 | The private core. The script of the member also runs `hc ls` and `hc run`. It shows no member. `stop` ends that core, and no process with the private name is left. | The same look before `stop` must find the process |
 | LC7 | `status` with no session: one member is ready, and one stands on the trust prompt. The words are `idle` and `blocked`, the screen of the second is there, and a second call 5 seconds later has the same times. | `status` after `stop` must exit 1 |
@@ -726,6 +752,7 @@ for each. A control is a run of the same check that must fail. When it does not,
 
 - **Its folder** (L86). The script makes it with `tempfile.TemporaryDirectory` of Python, which removes it at each exit, also after an error, ctrl+c, `SIGTERM` or `SIGHUP`.
   After a `kill -9` it stays, and the first line of the output names it. Before the removal it ends its cores and copies its log, with the token replaced, into the folder of the script.
+  The names of its folders and cores start with `at-tmp-`. The last line is `leftovers: none`, or the list of what is still there: folders, cores and processes with this prefix that it made.
 - The code round writes the script and tries it with the fake. LC3 and CF3 are done: rows Q1 to Q6 and Z1 to Z5.
 
 "Fake" is `make test`. "Live" is run by the owner. Each fake test fails first.
@@ -744,7 +771,7 @@ for each. A control is a run of the same check that must fail. When it does not,
 | T1, T6 | `TestStartChecksLogin`: 9 cases, counted. The answers of Q1 to Q5 (`none` with exit 1, `oauth_token`, `api_key`, `api_key_helper`, `third_party`), `loggedIn` false with `oauth_token`, no JSON, an empty output, and a second folder with `api_key_helper`. Exit 1 names the folder, `authMethod` and `apiProvider`, and there is no `hc` call. Two members in one folder give one call. | Fake | Skip the check. Look only at the exit code. Look only at the first folder. Call it for each member. Run it before the config is there. |
 | T1 | `TestStartSaysTokenNotChecked`: the sentence is in the output of a start that succeeds | Fake | Remove it |
 | T1 | `TestStartRefusesLoginSettings`: 8 cases, counted. Exit 1 with the file and the name, and no value: `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_BASE_URL` in `env`, each in both files, and the first in the folder of the second member. It starts: an empty value in `env`, no file, a file that is no JSON. | Fake | Read only `settings.json`. Read only the first folder. Skip `env`. Print the value. Refuse a file that is no JSON. |
-| T1 | `TestTokenNowhere`: a marked token. 9 cases, counted: a success, the fake prints its environment in an error of `hc server start`, of `hc run`, of `claude --version` and of `claude auth status`, and on the screen of a member that fails, and that screen wraps the token, with `│` before each line. The screen in `status`, with a caller that has the token, and with one that has none (a made-up `sk-ant-` text). No part of the token is in stdout, in stderr or in a file of the project. The control: the core has it. | Fake | Print the text as it is, for each of the 7 places. Replace only the token of the caller. Search only for the token on one line. Give the token to `claude --version` and drop the replacement. Write the environment into `run.json`. |
+| T1 | `TestTokenNowhere`: a marked token. 10 cases, counted: a success, the fake prints its environment in an error of `hc server start`, of `hc run`, of `claude --version` and of `claude auth status`, and on the screen of a member that fails, and that screen wraps the token, with `│` before each line. The screen in `status`, with a caller that has the token, and with one that has none (a made-up `sk-ant-` text), and that text with a sentence after it on the same line, which stays. No part of the token is in stdout, in stderr or in a file of the project. The control: the core has it. | Fake | Print the text as it is, for each of the 7 places. Replace only the token of the caller. Search only for the token on one line. Let a blank join the token. Give the token to `claude --version` and drop the replacement. Write the environment into `run.json`. |
 | T1 | `TestOldSessionConfig`: 6 cases, counted, for a `.claude.json` that is there. Open modes: 0700 and 0600 after the start, and each byte as before. Exit 1 with the path, and no record: it does not name the working folder, it names it with no trust, it is no JSON, a link, or a folder. | Fake | Keep the modes. Drop each refusal. Write the file again. |
 | T1 | `TestStartCoreEnds`: 4 cases, counted. Exit 3 with the same core: only that member fails. A new core with our name and folder, with exit 3 and with an ended program: each member fails, no `hc` call follows, and the text names only `stop`. No `/proc`: only that member fails. | Fake | Take exit 3 as the end of the core. Do not compare the PID. Look only at exit 3. |
 | T1 | `TestLockReadsAgain`, `TestLockRefusesLink`, and `TestStartUsesLockedSession`: the hub changes between the two reads, and the new one gets the task. `TestStartRefusesChangedSession`: the new manifest has no hub, or another schema: exit 1, and only `run.lock` is there. | Fake | Return the session of the caller. Follow the link. Start with the members of the first read. |
@@ -767,7 +794,7 @@ for each. A control is a run of the same check that must fail. When it does not,
 | T1, T2 | `TestCoreFolder`: 4 cases, counted. A core that a person started through a link to our folder: `start` refuses, and `stop` ends it. Our core, when somebody deleted `herdr/config`: `stop` ends it. A core with our name and another folder, which is gone: `stop` refuses, and does not end it. | Fake | Compare the text only. Take no folder that is gone as ours. Take each one as ours. |
 | T2 | `TestStopRefuses`: own terminal, open window, unreadable process | Fake | Remove each refusal |
 | T2 | `TestStopFindsOwnTerminal`: 6 cases, counted, on a proc folder. An ancestor is the `hold` of the core, the `serve` of it, or the `hold` of another core (goes on). A program name in the chain is `a) b (c`. A file of the chain is missing, and there is no `/proc`: `HC_SESSION` decides. The caller has a private `HC_SESSION` in each of the first four. | Fake | Compare `HC_SESSION` only. Stop at the first parent. Split at the first `)`. Take each `hold` as ours. |
-| T2, T7 | `TestStopEndsPrivateCores`: 5 cases, counted. One private core, two, one that starts while the team core ends, one that stays (exit 1 with its PID), and a core with the private name of another session (not touched). `hc server stop` gets the folders of that core. | Fake, `testing/synctest` | Skip the step. Look before step 5 only. Use the folders of the session. Match a part of the name. |
+| T2, T7 | `TestStopEndsPrivateCores`: 5 cases, counted. One private core, two, one that starts while the team core ends, one that stays (exit 1 with its PID and `agent-team stop '<folder>'`), and a core with the private name of another session (not touched). `hc server stop` gets the folders of that core. | Fake, `testing/synctest` | Skip the step. Look before step 5 only. Use the folders of the session. Match a part of the name. Leave the command out of the error. |
 | T2 | `TestStopCoreComesBack`: a core with our folder, and one with our name and another folder (a link by hand). Exit 1 with its PID and folder. | Fake, `testing/synctest` | Skip the second look. Look for the folder only. |
 | SS-2 (B) | `TestStopKeepsUnknownEntry`: the core is down, exit 0, the folder is whole, and the output names the entry | Fake | Check before step 5. Remove the known part. |
 | SS-2 (B) | `TestRemove`: links, a link as the session, unknown entries on each level, a read-only part, a neighbor session, `state/` | `make test` | Remove each check. Use `os.RemoveAll` on the path. |
@@ -775,18 +802,20 @@ for each. A control is a run of the same check that must fail. When it does not,
 | T2 | `TestLiveStop`: no process has the folder or the name, and the output says that the folder stays | Live | The control is a core that a second one links |
 | T3 | `TestHCPassesThrough`: arguments, stdin, stdout and exit code | Fake | Return 1 for each failure |
 | T3 | `TestHCStartsNoCore`: a stopped core stays stopped | Fake | Remove the check |
+| T3 | `TestHCCommand`: also `hc -- ls`, `hc <session> -- ls` and `hc ls` with no `--`, which is exit 2 | `make test` | Parse the flags first. Take a call with no `--`. |
 | T3 | `TestPrintEnv`: `sh` reads the output back, with a space and a quote in the path. The token of the caller is not in that shell. | `make test` | Remove the quotes. Keep the token. |
-| T6 | `TestGuardSecretRead`: the cases of `cases.py`: 48 commands and 8 tool calls that must be refused, and 41 commands and 6 tool calls that must pass, each a line of the test. Counted. The files are on a disk of the test, with a made-up `.credentials.json` and links to it and to `/proc/self/environ`. | `make test`, the real `guard.py` | Remove each row of the table in 2.3. Do not resolve a link. Read `$p` as no text. Refuse a name with no file. |
+| T6 | `TestGuardSecretRead`: commands and tool calls that must be refused, one or more for each row of the table in 2.3 and for each form of V2-1, and those of the normal work that must pass, each a line of the test. Both counted. The files are on a disk of the test, with a made-up `.credentials.json` and links to it and to `/proc/self/environ`. | `make test`, the real `guard.py` | Remove each row of the table in 2.3. Do not resolve a link. Do not expand braces. Read `$p` as no text. Refuse a name with no file. |
+| T6 | `TestGuardSecretReadAgreesWithBash` (SF-1): each program that reads a file, a folder or its input, with each spelling of a path of a secret and of a path that is none. Bash runs each form in a throwaway home with a made-up login file and a made-up variable. A form that prints a made-up value is refused, or is a line of the list "not covered" in the docs. Each line of that list leaks and passes. A form that prints none passes, or is one of a short list with its reason. Counted: the forms, the leaks, the lines. | `make test`, bash and the real `guard.py` in one process | Plant a form that leaks and passes. Take a line out of the docs. Skip a program. |
 | T6 | `TestGuardGitConfig`: each form of the table in 2.3, for a member with the class `worktree`, with `coordinator` and with none. The numbers are in the test. | `make test`, the real `guard.py` | Remove each row. Run the rule only for a git class. Pass an unknown action. |
-| T6 | `TestGuardGitConfigAgreesWithGit`: the 66 forms of `gitforms.py`, run by git in a throwaway repository with its own home. The rule refuses each form that changed a config file (37) and passes each other one (29). Both counted. | `make test`, git | Drop a form from the table of the rule. Skip the reset of the files between two forms. |
-| T6 | `TestGuardProtectsGitFiles`: 9 commands and 2 tool calls refused, and 7 and 1 that pass, also `.githooks/`. Counted. | `make test`, the real `guard.py` | Remove each path. Match `hooks` without `.git`. |
-| T7 | `TestGuardHC`: 24 commands refused and 17 that pass. With `guard.status: true`, `agent-team status` passes and the 24 stay. Counted. | `make test`, the real `guard.py` | Remove each program, each keyword and `env -u`. Pass `status` for each member. Drop the name of an assignment. |
+| T6 | `TestGuardGitConfigAgreesWithGit` (SF-1): the forms of `gitforms.py` and of `gitwrites.py` (the review), run by git in a linked worktree of a throwaway repository with its own home. The test compares the config files, `config.worktree`, the hooks and `~/.gitconfig` before and after. A form that changes one is refused, or is a line of the list "not covered" in the docs. Each line of that list writes and passes. Each other form passes. Counted: the forms, the writes, the lines. | `make test`, git and the real `guard.py` in one process | Plant a form that writes and passes. Take a line out of the docs. Drop a form from the table of the rule. Do not look at the hooks. Skip the reset of the files between two forms. |
+| T6 | `TestGuardProtectsGitFiles`: 9 commands and 2 tool calls refused, and 7 and 1 that pass, also `.githooks/`. The same writes when `~/.gitconfig` and `~/.config/git` are links. Counted. | `make test`, the real `guard.py` | Remove each path. Match `hooks` without `.git`. Resolve only one side. |
+| T7 | `TestGuardHC`: the commands of `cases.py` that must be refused, with the wrapped setters and a built command of `agent-team`, and those that must pass, with the list "not covered". With `guard.status: true`, `agent-team status` passes and the others stay. Counted. | `make test`, the real `guard.py` | Remove each program, each keyword and `env -u`. Pass `status` for each member. Drop the name of an assignment. |
 | T6 | `TestGuardReadsTheReadTools`: the matcher in the settings has `Read` and `Grep`, and not `Glob` | `make test` | Remove one of them |
 | T6 | `TestCoreDeniesSecretReads`: each core member has the two `Read` deny rules of 2.3 | `make test` | Remove one of them |
 | T6 | `TestProjectDeniesTokenFile`: a build of this repository has the rule of L74 in each member | `make test` | Remove the patch |
 | T7 | `TestOnlyLeadRunsStatus`: in the core teams, the guard passes `agent-team status` for `lead` only, and only `lead` has the allow rule | `make test` | Add the key to `developer` |
 | T9 | `TestFindSession`: 9 cases, counted: each row of the table in 2.4, a core with the folder through a link, and a worktree of the project. Each for `stop`, `hc` and `status`. | Fake | Take the first of two. Take a team of another project. Compare the core name. Skip an unreadable core. Ignore a `hold`. |
-| T8 | `TestStatus`: 10 cases, counted: one for each word of 4.6 (`idle`, `working` and `done` are three), with its time, its detail and its screen or none. The calls are `hc get` and `hc read` only. | Fake | Swap two words. Drop the time. Print a screen for `idle`. Ask by name. Send a key. |
+| T8 | `TestStatus`: 13 cases, counted: one for each word of 4.6 (`idle`, `working` and `done` are three), with its time, its detail and its screen or none; a member with no turn yet; a member that was started again; a start that stopped at the second member. The calls are `hc ls`, `hc get` and `hc read` only. | Fake | Swap two words. Drop the time. Print a screen for `idle`. Take the recorded address first. Take an ended terminal with the name. Write the record only after the last member. Drop `no turn yet`. Send a key. |
 | T8 | `TestStatusRefuses`: 7 cases, counted. Each core state of 3.1 but "ours" and no `/proc` (5), and a core that ends between two calls: exit 1, and no `hc` call on a core that is down. With no `/proc` and a given session it goes on. | Fake | Call `hc` with no look. Do not compare the PID. |
 | T8 | `TestStatusExitCode`: a blocked and an ended member: exit 0 | Fake | Return 1 |
 | T8 | `TestLiveStatus`: the look of LC7 on a real core | Live | The control of LC7 |
@@ -832,7 +861,7 @@ link (V4). The mutant is in parentheses:
 | A | `internal/resolve`, `internal/schema/schemas/persona.json`, `persona-layer.json` | The persona key `guard.status`, the reserved names of 2.1 for a persona and a capability | Sections 7.3 and 7.9 of the generator page, `B-007` (the reserved names are done, the rest stays open) |
 | A | `internal/schema/schemas/project.json`, `internal/project` | The key `pass_env` with its refusals | Section 7.2 of the generator page |
 | A | `internal/session/launch.go`, `manifest.go` | The private name, `hc_session` and `pass_env` | The goldens of `launch` and `manifest.json`, sections 9.2 and 9.4 of the generator page |
-| A | `library/personas/claude.yaml`, `lead.yaml` | The two `Read` deny rules. `guard.status` and the allow rule. | The goldens, `agent-team lock`, sections 7.3 and 5.1 of the docs on the team |
+| A | `library/personas/claude.yaml`, `lead.yaml` | The two `Read` deny rules. `guard.status`, the allow rule, and one sentence in the prompt of the lead (9.2). | The goldens, `agent-team lock`, sections 7.3 and 5.1 of the docs on the team, `docs/30-team-workflow.md:1104-1118` and `:1164-1170` ("five allow rules"), the table of deny rules in ADR 0035. The tests `TestDesignNamesPersonaRules`, `TestCorePersonaTools`, `TestPersonaListsAddToTheLower`, `TestPlainDenyOfClaudePatch`, `TestToolListChangeLayers` and `TestExtendsChainBaseFirst` of `internal/resolve`: they failed in a trial with the new rules (V2-4) |
 | A | `.agent-team/personas/claude.yaml` | The deny rule for the token file (L74) | `.agent-team/agent-team.lock` |
 | A | `internal/claude/guard.py` | `protected` also reads `AGENT_TEAM_USER_CLAUDE_DIR`, and covers `claude/` below `STATE` | `guard_test.go`, the `guard.py` in the goldens, "Protected files" of the generator page, ADR 0044 |
 | A | `internal/project` | `TeamStateDir`, the one home of the path `state/<team>`, and `WriteFile`, the write through a temporary file and a rename, which `start` uses too | `internal/resolve/team.go`, `internal/session` |
@@ -840,7 +869,7 @@ link (V4). The mutant is in parentheses:
 | A | `internal/teamcore` | New package: environment, Claude config, name, process check, lookup of the team, start, stop, hc, status. The path `state/<team>` comes from `project.TeamStateDir`, which the build uses too. That closes `B-175` (L87): the code round moves its item. | Package map in `CLAUDE.md`, `.coverage-baseline.json` |
 | A | `cmd/agent-team/commands.go`, `main.go` | Four commands | `main_test.go`, section 10 of the generator page, the README table |
 | A | `internal/integration` | Live tests, which need `CLAUDE_CODE_OAUTH_TOKEN`. `procsWithEnv` gives way to the product function. | `checks_test.go`, and the TokenEconomizer check that uses it |
-| A | `docs/90-decisions/0053-start-and-stop.md`, its index, the status lines of ADR 0001 and 0044 | New, amended | Section 8 of the design |
+| A | `docs/90-decisions/0053-start-and-stop.md`, its index, the status lines of ADR 0001, 0035 and 0044 | New, amended | Section 8 of the design |
 | A | `README.md`, `docs/20-config-generator.md`, `docs/30-team-workflow.md`, `docs/40-orchestrator.md`, `docs/80-development/50-process-feedback.md` | Section 9 of this plan | `B-119`, `B-175` (they point to section 9 of the generator page), `B-122`, `B-216` |
 | B | `internal/session` | `Remove`, next to the code that writes the folder | The texts of A that say "keeps" |
 | C | `internal/teamcore`, `internal/session/manifest.go`, `cmd/agent-team` | Viewer, `link`, hold, `work_root` | The goldens of `manifest.json`, sections 5.10 and 7.11 of the design, `B-056` |
@@ -904,7 +933,7 @@ The hits of the two searches of round 12, run again on the tip of the round (69 
 - Status: Accepted
 - Date: <the date of landing A>
 - Amends: ADR 0001 (the login, and a config folder of its own), ADR 0044 (the folder of the user's Claude config, the tools
-  that the guard reads, three rules, and the key `guard.status`)
+  that the guard reads, three rules, and the key `guard.status`), ADR 0035 (two `Read` deny rules, and an allow rule of the lead)
 
 ## Decision
 
@@ -927,6 +956,7 @@ The hits of the two searches of round 12, run again on the tip of the round (69 
   runs as the user, and a member that types into another one speaks with the voice of the user.
 - **`status` is for the user and the lead.** It shows each member and the screen of one that waits, and sends nothing. The lead could
   not see before why a member is silent. The persona key `guard.status` gives the permission, because the class for git says something else.
+  It finds a member by the name of its live terminal: after a restart, the recorded address names the ended one.
 - **The record.** `run.json` has the core name. The start time, the model and the effort of each member, which
   the design asked for, are not in it: `manifest.json` has the model and the effort, and no command reads the
   three. A field can come with the command that reads it.
@@ -1054,6 +1084,9 @@ The hits of the two searches of round 12, run again on the tip of the round (69 
   refusals of 2.3 of this plan. The text names no path of one person. "Protected files" gets a point: "`config`, `config.worktree` and `hooks/` in each `.git` folder, `~/.gitconfig` and `~/.config/git/`". The list of what the
   guard does not see gets the git commands that write a fixed name, and "a program that a script starts" for the three rules. The measured time gets the new number, with its load.
 - `docs/30-team-workflow.md:1146`: after "a worktree with `Edit` or `Write`": "The guard refuses `git config` with a write, `git remote add` and the like, and a redirection into these files."
+- `docs/30-team-workflow.md:1104-1118`, the table of the deny rules, gets the row "The environment of a process and the login file of Claude Code", with `Read(//proc/**/environ)` and `Read(//**/.credentials.json)`. `:1164-1170`: "six allow rules", with
+  `Bash(agent-team status:*)`.
+- The prompt of `library/personas/lead.yaml` gets one sentence: "When a member gives no answer, run `agent-team status`: it shows the state of each member and the screen of one that waits."
 - `docs/30-team-workflow.md:1141`: the guard "protects that folder, the Claude config folder of the user, and the configs of all sessions of the team".
 - `docs/80-development/50-process-feedback.md`, after line 600: "The transcripts of a session that `agent-team start`
   started are in `.agent-team/state/<team>/claude/<session id>/projects/`. The others are in the config of the user."
@@ -1270,7 +1303,10 @@ options of a dialog. The new steps 3 to 5 replace the function `team()` and each
 - After the paragraph on the deny rules: "The guard also refuses a member that reads the environment of a process or a login file, writes a git config, or runs `hc`. A script that a
   member runs can still do each of these."
 
-### 9.6 ADR 0044 and ADR 0010 (landing A)
+### 9.6 ADR 0044, ADR 0035 and ADR 0010 (landing A)
+
+- **ADR 0035.** The status line changes, here and in the index: "amended by ... ADR 0053 (two `Read` deny rules, and an allow rule of the lead)". A test compares its table of deny rules with the persona,
+  so the table gets the two rules with a link to ADR 0053.
 
 - **ADR 0044.** Only the status line changes, here and in the index: "amended by ... ADR 0053 (the folder of the user's Claude config, the tools that the guard reads, three rules, and the key `guard.status`)". Its scope is
   closed for new forms of a program that the guard does not know. The three rules are a decision of the owner (SS-13), and add no such program. Its limit, "not a security boundary", stays.
@@ -1305,7 +1341,7 @@ reasons of A with its text, and those of B and C with their code.
 | D3 | `work_root` in the manifest (C) | The build knows the work folder. `start` can run with another data home, and would open the wrong one. |
 | D5 | `pass_env` in `project.yaml`, a list of names (2.1) | The team file can come from the core library, which knows no project. A value would be in git, and a pattern hides what it passes. |
 | D6 | `pass_env` and `hc_session` in the manifest | `start` reads the names, and `stop` the private names, from the build that runs. The project file and the way to make the name can change. |
-| D7 | `members` in `run.json`, with the address of each member | A name can also be on an ended terminal (N7), so `status` would show the wrong one. |
+| D7 | `members` in `run.json`, with the address of each member, for a member with no live terminal | `status` finds a live one by its name, because a restart gives it a new address. For an ended one, the name can be on two terminals (N7), so the address says which. |
 | D8 | The persona key `guard.status` | ADR 0053 (9.1): the git class has another purpose. |
 | D4 | `hub` in the manifest | `start` reads only the session folder. The team files can change after the build. |
 | **Names** | Stands | The machine name (4.5) |
@@ -1343,6 +1379,7 @@ reasons of A with its text, and those of B and C with their code.
 | R13 | An output of `hc run` with no `first_message`, when there is a task | "Sent" would be a guess. The user sees the version of `hc` and the screen (3.2). |
 | R14 | An output of `claude --version` with another form | The text would go into the config, and nobody knows what Claude Code does with it. |
 | R15 | A name of `pass_env` that would pass a login or replace a variable of `start` or of the launch (2.1) | The list is there to keep a login away, and a second home for a variable that `start` sets gives two values. |
+| R17 | `agent-team hc` with no `--` | A word such as `ls` would be taken as the session, and the error would speak of a folder. |
 | R16 | A session is not given, and a core cannot be read (2.4) | It can be the second team, and `stop` would end one of two by a guess. |
 | **Boundaries** | Stands | The three rules of the guard, and what they do not stop (2.3, ADR 0053); the listed variables (2.1); no value printed that can be a secret (2); the folder decides, as a folder and not as text, and not the name (3.1); the paths of the removal (4.4); no `HC_SESSION` of the viewer, and the mode 0700 of its folder (4.5); the popup turned off (ADR 0053); the token as the login (ADR 0053); the guard for the folder of the user and for the configs of all sessions (2, ADR 0053) |
 | B1 | `start` and `stop` print the path of the Claude config of the session | The transcripts are there, and a person removes the folder. Its name has the session ID, which nobody types from memory. |
