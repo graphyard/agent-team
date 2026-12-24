@@ -1054,19 +1054,17 @@ owner decision S2a1-W, and the note, a dated record, still says S2b.
 
 ## 8. ADRs that the steps need
 
-0021 is the next free number. The numbers follow the order of the steps.
-
 | ADR | Decision | Step | Changes |
 |---|---|---|---|
-| 0021 | The commands `start`, `stop` and `hc`; the environment rule; a core for each build; the start record; the trust answer for `trust_paths`; the team space and its `work` tab. | S2a1 | — |
+| [0053](90-decisions/0053-start-and-stop.md) | The commands `start`, `stop` and `hc`; the environment rule; a core for each build; the start record; the Claude config of a session; one window through a viewer core. | S2a1 | amends [ADR 0001](90-decisions/0001-claude-isolation-for-team-members.md) and [ADR 0044](90-decisions/0044-guard-hook-and-member-boundary.md) |
 | [0052](90-decisions/0052-task-cleanup-command.md) | The command `task cleanup`. `land` gets its own ADR. | S2a2 | amends [ADR 0010](90-decisions/0010-team-workflow.md), [ADR 0013](90-decisions/0013-lead-runs-plain-git.md), [ADR 0018](90-decisions/0018-review-rules-in-core.md), [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md), [ADR 0047](90-decisions/0047-subfolders-of-a-task-folder.md) and [ADR 0049](90-decisions/0049-merge-gate-in-core.md) |
-| 0023 | The commands `watch`, `restart`, `status` and `read`, `stop` of one member, `start --check`; a fresh context is a new process; the worktree start. | S2b | amends ADR 0010 (where a member starts), if the worktree start ships |
-| 0024 | Rename `lead` to `development-lead`; `AskUserQuestion` is a known tool. | S2c1 | amends ADR 0010 and ADR 0013 (the name) |
-| 0025 | The orchestrator member: the user channel, `AskUserQuestion` for it alone, the members as its children, the writers of `status.md` and `log.md`, `task check`. | S2c2 | amends ADR 0010 |
-| 0026 | The commit of the hand-off by the orchestrator, and the project commit in `manifest.json`. | S2d | — |
-| 0027 | Members without the team core; the refusals of `start`. | S2f | — |
+| later | The commands `watch`, `restart`, `status` and `read`, `stop` of one member, `start --check`; a fresh context is a new process; the worktree start. | S2b | amends ADR 0010 (where a member starts), if the worktree start ships |
+| later | Rename `lead` to `development-lead`; `AskUserQuestion` is a known tool. | S2c1 | amends ADR 0010 and ADR 0013 (the name) |
+| later | The orchestrator member: the user channel, `AskUserQuestion` for it alone, the members as its children, the writers of `status.md` and `log.md`, `task check`. | S2c2 | amends ADR 0010 |
+| later | The commit of the hand-off by the orchestrator, and the project commit in `manifest.json`. | S2d | — |
+| later | Members without the team core; the refusals of `start`. | S2f | — |
 | 0044 | A guard hook and a member boundary: hooks that fail closed, the refusal log, the guards. | S2g | amends [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md) |
-| 0030 | The task spaces in the herdr app. | S2h | — |
+| later | The task spaces in the herdr app. | S2h | — |
 
 S2c3 changes prompt text within R1, R2 and R6 to R8, and needs no ADR. The
 improve phase gets its ADR at its backport (section 7.9).
