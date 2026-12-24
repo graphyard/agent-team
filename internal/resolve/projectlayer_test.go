@@ -395,7 +395,9 @@ func leadRule8Marks() []string {
 // leadMarks returns the marks of the lead.
 func leadMarks() []string {
 	return slices.Concat(leadRule8Marks(), leadRule21Marks(), leadTaskRuleMarks(), []string{
-		"23. Dependents of a brief", "`agent-team explain --member <member>`",
+		"23. Dependents of a brief",
+		"(a persona, a fragment, a protocol, a template or the generated text)",
+		"`agent-team explain --member <member>`",
 		"passes the \"General core\" check",
 		// Rules 25 and 26.
 		"25. Cost and timing of a brief (trial `L-20261221-5b1b61`). A brief that adds a generated test, " +
@@ -547,7 +549,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 208)
+	comparedMarks := testutil.CountCases(t, 209)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {
