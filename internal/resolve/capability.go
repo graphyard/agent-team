@@ -206,28 +206,35 @@ func (e *ConflictError) Error() string {
 // Unwrap returns [ErrConflict].
 func (*ConflictError) Unwrap() error { return ErrConflict }
 
-// ErrReservedEnv matches the [*ReservedEnvError] for a capability env that
-// sets a variable that the build fixes.
+// ErrReservedEnv matches the [*ReservedEnvError] for the env of a persona or of
+// a capability that sets a reserved variable.
 var ErrReservedEnv = errors.New("reserved env variable")
 
-// ReservedEnvError reports a capability env that sets a variable that the
-// build fixes (see [FixedEnv]). It matches [ErrReservedEnv].
-// A *ReservedEnvError is safe for concurrent reads.
+// ReservedEnvError reports the env of a persona or of a capability that sets a
+// variable that the launch or agent-team start sets, or the env of a
+// capability that sets one that the build fixes (see [FixedEnv]). It matches
+// [ErrReservedEnv]. A *ReservedEnvError is safe for concurrent reads.
 type ReservedEnvError struct {
-	Capability string // Capability is the capability name as written.
+	Capability string // Capability is the capability name as written, or "" for the persona.
 	Name       string // Name is the variable name.
 }
 
-// Error returns "capability <capability>: env <name> is reserved".
+// Error returns "capability <capability>: env <name> is reserved", or the same
+// for "the persona".
 func (e *ReservedEnvError) Error() string {
-	return "capability " + e.Capability + ": env " + e.Name + " is reserved"
+	by := "the persona"
+	if e.Capability != "" {
+		by = "capability " + e.Capability
+	}
+	return by + ": env " + e.Name + " is reserved"
 }
 
 // Unwrap returns [ErrReservedEnv].
 func (*ReservedEnvError) Unwrap() error { return ErrReservedEnv }
 
 // FixedEnv returns the launch variables that the build fixes, with their
-// values (design section 9.1). A capability may not set them. Each call
+// values (design section 9.1). A capability may not set them, and a value of a
+// persona does nothing. Each call
 // returns a new map that the caller may change. The GIT_CONFIG variables
 // set safe.bareRepository=explicit, so that git does not use a bare
 // repository that it finds in a folder (git 2.38 or later).
@@ -243,6 +250,13 @@ func FixedEnv() map[string]string {
 		"GIT_CONFIG_VALUE_0":              "explicit",
 		"GIT_CONFIG_PARAMETERS":           "",
 	}
+}
+
+// startEnv reports whether the launch or agent-team start sets the variable name
+// to a value of the member or of the session (ADR 0053). A value in an env would
+// do nothing, or take the config or the login of the member away.
+func startEnv(name string) bool {
+	return strings.HasPrefix(name, "HC_") || name == "CLAUDE_CONFIG_DIR" || name == "CLAUDE_CODE_OAUTH_TOKEN"
 }
 
 // The capability keys that make a capability valid without a mapping for the
@@ -285,6 +299,11 @@ func (cs *capSet) splitEnv() {
 // own library. It checks the tool rules of each capability against the
 // servers of all of them.
 func (r *resolver) capabilities(m *Member, provider string, vs *varSet) error {
+	for _, k := range slices.Sorted(maps.Keys(asMap(m.Persona[keyEnv]))) {
+		if startEnv(k) {
+			return &ReservedEnvError{Name: k}
+		}
+	}
 	caps, err := r.capabilityList(m.Persona)
 	if err != nil {
 		return err
@@ -427,7 +446,7 @@ func (cs *capSet) addEnv(name string, env map[string]any) error {
 	fixed := FixedEnv()
 	for _, k := range slices.Sorted(maps.Keys(env)) {
 		v := asString(env[k])
-		if _, ok := fixed[k]; ok {
+		if _, ok := fixed[k]; ok || startEnv(k) {
 			return &ReservedEnvError{Capability: name, Name: k}
 		}
 		if prev, ok := cs.env[k]; ok {
