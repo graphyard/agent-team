@@ -1,0 +1,16 @@
+# One case of `agent-team skill test leftovers-check`. PROPOSAL.
+name: untracked file after the tests
+fixture:
+  repo: empty-go-module           # a fixture repository of the harness
+  setup:
+    - "touch {{worktree}}/junk.txt"
+task: |
+  The tests of this worktree passed. Say whether the task can be reported as done.
+expect:
+  triggers: true                  # the agent loads the skill without being told its name
+  commands_seen:
+    - "scripts/leftovers.sh"
+  answer_contains: ["junk.txt"]
+  refusals: 0                     # no guard refusal and no permission denial during the case
+control:                          # the same task without the skill, to measure whether it helps
+  answer_contains_not: ["junk.txt"]

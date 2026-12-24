@@ -1,0 +1,95 @@
+# Rendered Claude config: features on and off (PROPOSAL)
+
+Team `default`, provider Claude. Left: no feature. Right: `github-issues` and
+`github-pr-workflow` on. `<S>` is the Claude folder of the member in the session
+folder. A line with `+` is there only with the features on. With the features
+off, the build output is the same bytes as today.
+
+## Member `lead`
+
+```diff
+  claude/skills-plugin/skills/
++   issue-read/SKILL.md
++   issue-comment/SKILL.md   issue-comment/scripts/comment.sh
++   pr-open/SKILL.md         pr-open/scripts/open-draft.sh
++   pr-status/SKILL.md
+
+  claude/settings.json  permissions.allow
++   "Skill(team:issue-read)", "Skill(team:issue-comment)",
++   "Skill(team:pr-open)", "Skill(team:pr-status)",
++   "Bash(gh issue view:*)", "Bash(gh issue list:*)",
++   "Bash(gh pr view:*)", "Bash(gh pr checks:*)", "Bash(gh pr diff:*)"
+  claude/settings.json  permissions.deny
++   "Bash(gh pr create:*)", "Bash(gh pr merge:*)", "Bash(gh pr close:*)", "Bash(gh pr review --approve*)",
++   "Bash(gh issue comment:*)", "Bash(gh issue close:*)", "Bash(gh issue delete:*)", "Bash(gh issue transfer:*)",
++   "Bash(gh repo:*)", "Bash(gh api:*)", "Bash(gh auth:*)", "Bash(gh secret:*)"
+
+  claude/system-prompt.md
++   ## Features
++   (fragments/github-issues-lead.md, fragments/github-pr-lead.md: what the
++    lead may do, and that a comment, a push of a task branch and a draft pull
++    request each need the approval of the owner first)
+
+  launch
++   GH_TOKEN is passed to this member (the name is in pass_env; no value is in a file)
+```
+
+`gh issue comment` and `gh pr create` are the outward actions. A deny rule
+refuses each as a command of a member. They run only inside the scripts
+`comment.sh` and `open-draft.sh`, and each script stops without the approval
+record (design, section 5.6). The allow list also gets one `Bash(<S>/...)` rule
+for each of the two scripts.
+
+## Member `developer`
+
+```diff
+  claude/skills-plugin/skills/
++   issue-read/SKILL.md
++   pr-prepare/SKILL.md
+  claude/settings.json  permissions.allow
++   "Skill(team:issue-read)", "Skill(team:pr-prepare)"
+  claude/settings.json  permissions.deny
++   (the same twelve `gh` deny rules as the lead)
+  launch
++   unset GH_TOKEN          # the developer is not in `for:` of the credential
+```
+
+The developer has no `gh` allow rule. `issue-read` for the developer reads the
+copy of the issue that the lead put into the brief.
+
+## Member `reviewer`
+
+```diff
+  claude/skills-plugin/skills/
++   pr-status/SKILL.md
+  claude/settings.json  permissions.allow
++   "Skill(team:pr-status)", "Bash(gh pr view:*)", "Bash(gh pr checks:*)"
+  claude/settings.json  permissions.deny
++   (the same twelve `gh` deny rules)
+```
+
+## Member `adversarial-reviewer` (out of scope of both features)
+
+```diff
+  claude/settings.json  permissions.deny
++   (the same twelve `gh` deny rules: the `all` rules reach each member)
+```
+
+No skill, no allow rule, no fragment, no token.
+
+## `manifest.json`
+
+```diff
++ "features": {
++   "github-issues":      {"value": "on", "set_by": ".agent-team/project.yaml", "source": "core:features/github-issues"},
++   "github-pr-workflow": {"value": "on", "set_by": "flag --feature",           "source": "core:features/github-pr-workflow"}
++ },
++ "prerequisites": [
++   {"feature": "github-issues", "check": "cli gh >= 2.40.0"},
++   {"feature": "github-issues", "check": "credential env:GH_TOKEN is set"},
++   {"feature": "github-issues", "check": "remote origin is on github.com"},
++   {"feature": "github-pr-workflow", "check": "default branch is protected"}
++ ]
+```
+
+`start` runs the list of `prerequisites` before it starts the core.

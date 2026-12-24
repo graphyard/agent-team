@@ -1,0 +1,34 @@
+---
+id: <id>
+summary: <what happened, in one line>
+status: open
+owner: <role of the person who leads the review>
+severity: <sev1 | sev2 | sev3 | sev4>
+started: <yyyy-mm-ddThh:mmZ>
+resolved: <yyyy-mm-ddThh:mmZ>
+---
+# <id>: <title>
+
+## Summary
+
+<Three lines: what happened, for how long, how it ended.>
+
+## Impact
+
+<Who and what was affected. Numbers where they exist.>
+
+## Timeline
+
+- <hh:mm UTC> <event>
+
+## Causes
+
+<What made it possible. Conditions, not persons.>
+
+## What went well
+
+<What limited the harm.>
+
+## Actions
+
+<One line for each action, with its backlog item or risk by ID.>

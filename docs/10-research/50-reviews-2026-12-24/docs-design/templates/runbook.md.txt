@@ -1,0 +1,29 @@
+---
+summary: <the symptom or the task, in one line>
+status: draft
+owner: operations
+last-reviewed: <date>
+applies-to: [<service, component or code path>]
+---
+# <title>
+
+## When to use
+
+<The alert, the symptom or the task that brings a reader here.>
+
+## Before you start
+
+<Access, tools and facts that the reader needs. What must not be done.>
+
+## Steps
+
+1. <One action for each step, with the exact command.>
+2. <What the reader sees when the step worked.>
+
+## Check
+
+<How to know that the problem is solved.>
+
+## If it fails
+
+<Whom to call, and what to record. A link to the incident procedure.>

@@ -1,0 +1,35 @@
+---
+summary: <one line, at most 120 characters; the index shows it>
+status: draft
+owner: <role>
+applies-to: [<code path or glob>]
+impl: designed
+slices: []
+built: []
+not-yet: []
+---
+# <title>
+
+<One paragraph: what this page describes and what it does not.>
+
+## 1. Intent
+
+<The problem, and why this design answers it.>
+
+## 2. Design
+
+<The behavior, in the present tense. No slice names and no progress here;
+those are in `impl`, `slices`, `built` and `not-yet`.>
+
+## 3. Interfaces and data
+
+<Commands, files, formats, with one example of each.>
+
+## 4. Failure cases
+
+<What can go wrong and what the reader sees.>
+
+## 5. Decisions
+
+<One line for each decision, with a link to its ADR. Do not repeat the
+rejected options.>

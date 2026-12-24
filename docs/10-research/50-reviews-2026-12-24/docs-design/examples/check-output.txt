@@ -1,0 +1,21 @@
+$ agent-team docs check        # agent-team at 4e78abfc, with the first overlay of design.md section 11.3, nothing else changed
+docs/05-overview.md: N6 error: a numbered entry at the top level is a folder; found the page 05-overview.md
+docs/20-config-generator.md: N6 error: a numbered entry at the top level is a folder; found the page 20-config-generator.md
+docs/25-tool-sources.md: N6 error: a numbered entry at the top level is a folder; found the page 25-tool-sources.md
+docs/30-team-workflow.md: N6 error: a numbered entry at the top level is a folder; found the page 30-team-workflow.md
+docs/35-member-messages.md: N6 error: a numbered entry at the top level is a folder; found the page 35-member-messages.md
+docs/40-orchestrator.md: N6 error: a numbered entry at the top level is a folder; found the page 40-orchestrator.md
+docs/45-parallel-developers.md: N6 error: a numbered entry at the top level is a folder; found the page 45-parallel-developers.md
+docs/95-roadmap.md: N6 error: a numbered entry at the top level is a folder; found the page 95-roadmap.md
+docs/AGENTS.md: A1 error: docs/AGENTS.md is missing; run "agent-team docs index"
+docs/README.md: I1 error: the folder docs has no README.md; run "agent-team docs index" to create it
+docs/10-research/README.md: I1 error: the folder docs/10-research has no README.md; run "agent-team docs index" to create it
+docs/80-development/README.md: I1 error: README.md has no index markers; run "agent-team docs index" to add them
+docs/90-decisions/README.md: I1 error: README.md has no index markers; run "agent-team docs index" to add them
+docs: N7 error: the profile standard requires the area 55 (security); it is missing
+docs: N7 error: the profile standard requires the area 70 (delivery); it is missing
+docs: N7 error: the profile standard requires a folder in 20 to 49 (architecture, design or interfaces); none exists
+docs: F0 info: 15 pages have no front matter and are read by the legacy rules (front-matter: optional)
+checked 78 files, 16 errors, 0 warnings
+$ echo $?
+1

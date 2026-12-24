@@ -1,0 +1,47 @@
+# Library file: features/github-pr-workflow.yaml. PROPOSAL.
+description: A task ends as a draft pull request. The developer prepares its text, the coordinator opens it after the owner approves. Nobody on the team merges.
+default: off
+depends: []                       # does not need github-issues
+conflicts: [direct-landing]       # the fast-forward push to the default branch is the other way to land
+providers: [claude]
+
+needs:
+  cli:
+    gh: {min: "2.40.0"}
+  credentials:
+    - ref: env:GH_TOKEN
+      for: [lead]
+      note: Pull requests read and write, Contents write for the task branch. Branch protection on the default branch is required.
+  repo:
+    remote: {name: origin, host: github.com}
+    protected_branch: default     # start refuses when the default branch has no protection rule
+
+members:
+  developer:
+    skills: [pr-prepare]          # writes outputs/pr-<member>.md. No network.
+  lead:
+    skills: [pr-open, pr-status]
+    fragments: [fragments/github-pr-lead.md]
+  reviewer:
+    skills: [pr-status]           # read only: checks and review comments
+  out_of_scope: [adversarial-reviewer]
+
+rules:
+  claude:
+    lead:
+      allow: ["Bash(gh pr view:*)", "Bash(gh pr checks:*)", "Bash(gh pr diff:*)",
+              "Skill(team:pr-open)", "Skill(team:pr-status)"]
+    developer:
+      allow: ["Skill(team:pr-prepare)"]
+    reviewer:
+      allow: ["Bash(gh pr view:*)", "Bash(gh pr checks:*)", "Skill(team:pr-status)"]
+    all:
+      deny: ["Bash(gh pr create:*)",       # the outward action runs only in the script of pr-open
+             "Bash(gh pr merge:*)", "Bash(gh pr close:*)", "Bash(gh pr review --approve*)",
+             "Bash(gh repo:*)", "Bash(gh api:*)", "Bash(gh auth:*)", "Bash(gh secret:*)"]
+
+outward:
+  - action: pr-open               # pushes the task branch, then `gh pr create --draft`
+    script: skills/pr-open/scripts/open-draft.sh
+    by: [lead]
+    approval: owner               # design, section 5.6

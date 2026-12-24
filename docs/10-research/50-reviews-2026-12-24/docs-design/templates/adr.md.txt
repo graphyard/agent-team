@@ -1,0 +1,33 @@
+---
+summary: <the decision in one line, at most 120 characters>
+status: proposed
+date: <date>
+supersedes: []
+amends: []
+---
+# ADR <number>: <title>
+
+## Context
+
+<The problem and the forces. What makes a decision necessary now.>
+
+## Decision
+
+<The decision, in the present tense. This text does not change after the
+status is `accepted`.>
+
+## Rejected alternatives
+
+<Each option that was considered, and why it lost.>
+
+## Consequences
+
+<What becomes easier, what becomes harder, what must follow.>
+
+## Related
+
+<Links to the pages that this decision changes, and to plans and items by ID.>
+
+## Notes
+
+<Optional. Dated one-line notes after acceptance: `- <date>: <what and why>`.>

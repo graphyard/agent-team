@@ -1,0 +1,40 @@
+# Library file: features/github-issues.yaml. PROPOSAL.
+description: Members read the GitHub issues of the project. The coordinator may comment, after the owner approves.
+default: off
+depends: []
+conflicts: []
+providers: [claude]               # tested on. Another provider builds with a warning until its test passes.
+
+needs:
+  cli:
+    gh: {min: "2.40.0"}           # start checks `gh --version`
+  credentials:
+    - ref: env:GH_TOKEN           # a reference. The value is never in a file of agent-team.
+      for: [lead]                 # only these members get the variable
+      note: A fine-grained token with Issues read and write on this repository only.
+  repo:
+    remote: {name: origin, host: github.com}
+
+members:                          # by persona, also through `extends`. A member that matches no key gets nothing.
+  lead:
+    skills: [issue-read, issue-comment]
+    fragments: [fragments/github-issues-lead.md]
+  developer:
+    skills: [issue-read]
+  out_of_scope: [reviewer, adversarial-reviewer]   # no check, no skill, no rule for these
+
+rules:                            # provider-native rules (ADR 0008), added only while the feature is on
+  claude:
+    lead:
+      allow: ["Bash(gh issue view:*)", "Bash(gh issue list:*)", "Skill(team:issue-read)", "Skill(team:issue-comment)"]
+    developer:
+      allow: ["Skill(team:issue-read)"]
+    all:                          # each member of the team, also one that is out of scope
+      deny: ["Bash(gh issue comment:*)",   # the outward action runs only in the script of issue-comment
+             "Bash(gh issue close:*)", "Bash(gh issue delete:*)", "Bash(gh issue transfer:*)", "Bash(gh api:*)"]
+
+outward:                          # each action that changes something outside the machine
+  - action: issue-comment
+    script: skills/issue-comment/scripts/comment.sh   # the one place that runs `gh issue comment`
+    by: [lead]
+    approval: owner               # design, section 5.6
