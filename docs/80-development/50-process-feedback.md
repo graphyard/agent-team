@@ -600,7 +600,9 @@ for each question: the words "Owner question", the time, the stage of the task
 
 The item `B-159` is the home of the token measure: where the transcripts are,
 how to match one to a member, and what is open for a session with more than one
-task (part (4) of the item).
+task (part (4) of the item). The transcripts of a session that `agent-team start`
+started are in `.agent-team/state/<team>/claude/<session id>/projects/`. The others are
+in the config of the user.
 
 The table of task files is the one home of the kinds of files in a task
 folder, of their rounds and of their process notes. Lead rules 8 and 17

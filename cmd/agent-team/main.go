@@ -17,6 +17,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/graphyard/agent-team/internal/teamcore"
 	"github.com/graphyard/agent-team/internal/version"
 )
 
@@ -29,6 +30,9 @@ const usage = `usage: agent-team <command>
   validate [--team T]                                   merge and check the schema without writing a session
   build [--team T] [--session-file F] [--id ID]         fetch, write the session folder and print its path
   explain [--team T] --member M                         print the merged persona and the files that contributed to it
+  start [--task F] [--hc-prefix P] <session>            start the team of a session folder and wait until it is ready
+  stop <session>                                        end the team of a session folder and its herdr core
+  hc [--print-env] <session> [-- <args>]                run hc on the core of a session, or print its environment
   task check [--landing] <task folder> [<file>...]      check the task files of a task folder against the templates
   task cleanup [--apply] [--keep-branch] <task folder>  print what the cleanup of a task does; do it with --apply
   version                                               print the version
@@ -36,7 +40,7 @@ const usage = `usage: agent-team <command>
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr, environment{})
+	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr, systemEnvironment())
 	stop()
 	os.Exit(code)
 }
@@ -47,8 +51,11 @@ const (
 	exitUsage   = 2
 )
 
-// errReported marks a failure that the command has already written to stderr.
-var errReported = errors.New("reported")
+// exitError ends a command with its code and no message: the command, or a
+// program that it ran for the caller, has written its output already.
+type exitError struct{ code int }
+
+func (e *exitError) Error() string { return fmt.Sprintf("exit code %d", e.code) }
 
 // environment holds the place a command works in. The zero value uses the
 // working folder, and the cache folder and the data folder of the user.
@@ -62,6 +69,13 @@ type environment struct {
 	// core holds the files of the core library; nil is the embedded core
 	// library. Tests set a fixture core here.
 	core fs.FS
+	// host is the system on which the commands for a running team work.
+	host *teamcore.Host
+}
+
+// systemEnvironment returns the environment of this process.
+func systemEnvironment() environment {
+	return environment{host: &teamcore.Host{Environ: os.Environ(), Stdin: os.Stdin}}
 }
 
 // run executes the command in args and returns the exit code. A failed write
@@ -91,13 +105,14 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, e environ
 		err = s.run(c)
 	}
 	var ue *usageError
+	var exit *exitError
 	switch {
 	case err == nil:
 		return 0
 	case errors.As(err, &ue):
 		return emit(stderr, exitUsage, fmt.Sprintf("agent-team %s: %v\nusage: agent-team %s\n", name, err, s.synopsis))
-	case errors.Is(err, errReported):
-		return exitFailure
+	case errors.As(err, &exit):
+		return exit.code
 	default:
 		return emit(stderr, exitFailure, fmt.Sprintf("agent-team: %v\n", err))
 	}

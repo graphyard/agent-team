@@ -1,0 +1,200 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package teamcore
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/graphyard/agent-team/internal/herdr"
+	"github.com/graphyard/agent-team/internal/session"
+)
+
+const (
+	// endLimit is the time that a core gets to end. A core with two terminals
+	// needed 0.2 seconds on an idle machine.
+	endLimit = 10 * time.Second
+	// backLimit is the time in which stop looks for a core that comes back. A
+	// link of another core starts it again within seconds.
+	backLimit = 5 * time.Second
+	// endPoll is the time between two looks at the processes.
+	endPoll = 100 * time.Millisecond
+)
+
+// Errors of stop.
+var (
+	errOwnTerminal = errors.New("this is a terminal of the team: run stop from a terminal outside the team")
+	errWindow      = errors.New("a window of the herdr app is open on the core")
+	errStillRuns   = errors.New("the core still runs")
+	errRunsAgain   = errors.New("the core started again")
+	errNotSure     = errors.New("this system has no /proc, so stop cannot confirm the end of the core")
+)
+
+// Stop ends the core of the session folder dir and each member in it, and
+// checks that the processes of the core are gone. The session folder and the
+// Claude config of the session stay, and Stop prints their paths. A core that
+// does not run is no error.
+//
+// Stop returns an error that matches [session.ErrFolder] for a dir that is no
+// session. It ends nothing and returns an error when the name of the core
+// belongs to a core with other folders, when the caller is a terminal of the
+// core, or when a window of the herdr app is open on it. It also returns an
+// error when the core still runs after 10 seconds, or when it comes back. An
+// end of ctx ends the wait. A nil ctx never ends.
+func (h *Host) Stop(ctx context.Context, dir string) error {
+	ctx, h = orBackground(ctx), h.withDefaults()
+	s, err := session.Open(dir)
+	if err != nil {
+		return err
+	}
+	unlock, err := lock(s)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	name, err := readRecord(s)
+	if err != nil && !errors.Is(err, errNotStarted) {
+		return err
+	}
+	state, c, err := findCore(h.Proc, name, s.ConfigHome)
+	if errors.Is(err, errNoProc) {
+		return h.stopBlind(ctx, s, name)
+	}
+	if err != nil {
+		return err
+	}
+	line := "stopped " + c.name
+	switch state {
+	case coreDown:
+		line = name + " was not running"
+		if name == "" {
+			line = "the core of " + s.ID + " was not running"
+		}
+	case coreOurs, coreOtherName, coreHolderOnly:
+		err = h.end(ctx, s, c)
+	case coreNameTaken, coreUnreadable:
+		err = c.refusal(state)
+	default:
+	}
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(h.Stdout, "%s\nkept %s\nkept %s\n", line, s.Dir, claudeConfigDir(s))
+	if err != nil {
+		return fmt.Errorf("print the result: %w", err)
+	}
+	return nil
+}
+
+// end ends the core c of s. After hc server stop it calls hc no more, because
+// each other call starts the core again.
+func (h *Host) end(ctx context.Context, s *session.Session, c core) error {
+	if value(h.Environ, varSession) == c.name {
+		return errOwnTerminal
+	}
+	before, err := h.window(c.name)
+	if err != nil {
+		return err
+	}
+	if c.serve {
+		a, err := h.serverStop(ctx, s, c.name)
+		if err != nil {
+			return err
+		}
+		if a.code != 0 {
+			sayf(h.Stderr, "hc server stop: exit code %d: %s\n", a.code, a.text())
+		}
+	}
+	return h.waitEnd(ctx, s, c.name, before)
+}
+
+// serverStop runs hc server stop on the core name of s.
+func (h *Host) serverStop(ctx context.Context, s *session.Session, name string) (answer, error) {
+	hc, err := h.find(progHC)
+	if err != nil {
+		return answer{}, err
+	}
+	return h.ask(ctx, hc, coreEnv(h.Environ, s, name), cmdServer, "stop"), nil
+}
+
+// window returns the PIDs of herdr that are there before the stop. It returns an error
+// when one of them is a window of the herdr app on the core name: an open window
+// starts the core again.
+func (h *Host) window(name string) (map[int]bool, error) {
+	all, err := herdrProcesses(h.Proc)
+	if err != nil {
+		return nil, err
+	}
+	pids := make(map[int]bool, len(all))
+	for _, p := range all {
+		pids[p.PID] = true
+		if p.program() == "herdr-app" && value(p.Env, varSession) == name {
+			return nil, fmt.Errorf("%w (PID %d): close the window first", errWindow, p.PID)
+		}
+	}
+	return pids, nil
+}
+
+// waitEnd waits until no process of a core has the folder of s or the name, and
+// then looks for a core that comes back. The PIDs of before are those of the
+// core that ends.
+func (h *Host) waitEnd(ctx context.Context, s *session.Session, name string, before map[int]bool) error {
+	tick := time.NewTicker(endPoll)
+	defer tick.Stop()
+	limit, gone := time.Now().Add(endLimit), false
+	for {
+		state, c, err := findCore(h.Proc, name, s.ConfigHome)
+		if err != nil {
+			return err
+		}
+		late := !time.Now().Before(limit)
+		switch {
+		case state == coreDown:
+			if gone && late {
+				return nil
+			}
+			if !gone {
+				gone, limit = true, time.Now().Add(backLimit)
+			}
+		case state == coreUnreadable:
+			return c.refusal(state)
+		case gone || !before[c.pid]:
+			return c.runsAgain()
+		case late:
+			return fmt.Errorf("%w: %s still runs (%v)", errStillRuns, c.name, c)
+		default:
+		}
+		select {
+		case <-tick.C:
+		case <-ctx.Done():
+			return fmt.Errorf("wait for the end of %s: %w", name, errInterrupted)
+		}
+	}
+}
+
+// runsAgain returns the error for a core that came back, with the way to end it.
+func (c core) runsAgain() error {
+	return fmt.Errorf(`%w: %s runs again (%v).
+Another herdr core has a link to it, or an app window is open on it.
+Remove the link there (hc machine rm <its name>), then end this core:
+  %s %s %s hc server stop`, errRunsAgain, c.name, c, entry(varSession, herdr.ShellQuote(c.name)),
+		entry(varConfigHome, herdr.ShellQuote(c.config)), entry(varStateHome, herdr.ShellQuote(c.state)))
+}
+
+// stopBlind ends the core name on a system that does not show its processes.
+func (h *Host) stopBlind(ctx context.Context, s *session.Session, name string) error {
+	if name == "" {
+		return errNotStarted
+	}
+	if value(h.Environ, varSession) == name {
+		return errOwnTerminal
+	}
+	a, err := h.serverStop(ctx, s, name)
+	if err != nil {
+		return err
+	}
+	return fmt.Errorf("%w %s: hc server stop had exit code %d: %s\nkept %s", errNotSure, name, a.code, a.text(), s.Dir)
+}

@@ -100,7 +100,7 @@ func WriteGitignore(p *Project) error {
 	for _, name := range missing {
 		data = fmt.Appendf(data, "/%s/\n", name)
 	}
-	return writeFile(file, data, mode)
+	return WriteFile(file, data, mode)
 }
 
 // checkWritable returns an error when the process cannot open file for

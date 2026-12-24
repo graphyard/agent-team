@@ -80,8 +80,8 @@ Goals:
 
 Non-goals (for this project):
 
-- Starting agents, running the herdr core, answering trust prompts, or
-  routing messages. The orchestrator does these.
+- Starting agents, running the herdr core, making a Claude config, or
+  routing messages. [Orchestrator and team runs](40-orchestrator.md) describes these.
 - Enforcing communication rules at run time. The generator writes the hook
   and the deny rules that Claude Code enforces
   ([Messages between members](35-member-messages.md)), and the broker
@@ -218,15 +218,17 @@ The library name is how other files refer to it: `core:personas/reviewer`.
   personas/ teams/ fragments/ protocols/ capabilities/ task-templates/ plugins/   # project layer, same layout as a library
   .gitignore              # generated: ignores sessions/ and state/
   sessions/               # generated output (git-ignored)
-  state/<team name>/      # state that core tools keep across sessions (git-ignored)
+  state/<team name>/      # state that outlives a session, and the Claude configs of the sessions (git-ignored)
 ```
 
 The work root of a team (`{{team.work_dir}}`) is not in the project. It is
 in the user data folder, so no repo needs to ignore it.
 
 The build does not create or write `state/`. A core tool writes there when
-it runs (section 7.7), and a generated hook writes its refusal log there
-([the guard and the member boundary](#the-guard-and-the-member-boundary)).
+it runs (section 7.7), a generated hook writes its refusal log there
+([the guard and the member boundary](#the-guard-and-the-member-boundary)), and
+`agent-team start` writes the Claude config of each session there. Section 9 says why
+`sessions/` and `state/` are two folders.
 
 `lock`, `update` and `build` write `.agent-team/.gitignore`, so that git
 ignores `sessions/` and `state/`
@@ -1549,6 +1551,21 @@ renames it at the end, so a failed build leaves nothing. A session ID is
 1 to 63 lowercase letters, digits and hyphens, not starting with a hyphen;
 the default is `<team name>-<YYYYMMDD-HHMMSS>-<4 hex>` in UTC.
 
+**Two folders.** The generated files and the state are in different folders:
+
+- `.agent-team/sessions/<id>/` belongs to one build. The build writes it, and a new build makes a new
+  folder. Its `herdr/state/` is empty at the build, and the core writes in it while the team runs.
+  `agent-team start` adds `run.json` and `run.lock`. When the core is gone, the folder can be removed as a whole.
+- `.agent-team/state/<team>/` belongs to the team, with one part that belongs to a session:
+  `claude/<session id>/`, the Claude config that `agent-team start` writes. The build never creates or writes the
+  folder: the members and their hooks write the rest. It holds the state of TokenEconomizer and
+  `refusals-<member>.log`, which must outlive a session, and `cd-<member>.json`, which is only of use to the run that
+  wrote it. With this state in the session folder, each build would start with empty state.
+- So the removal of a session folder never touches `state/`. The Claude config of the session stays too,
+  because its transcripts must outlive the session folder. [ADR 0002](90-decisions/0002-core-tools.md) has the
+  decision on the state of the core tools.
+- `herdr/state/` of a session and `.agent-team/state/` are two different things with one word in their names.
+
 The build copies each template in effect (section 8) to `task-templates/<name>.md`
 with the mode `0644`, without change. The members of a machine share this one
 copy. A member reads a template and writes its own file, never the copy.
@@ -1671,8 +1688,10 @@ load when the `user` source is excluded, and the user accepts this (section
 3). User plugins and user skills stay out. The built-in plugins and auto
 memory load unless the settings above turn them off. `--bare` is not a
 fallback: it reads no OAuth login, only `ANTHROPIC_API_KEY` or an
-`apiKeyHelper`. A separate Claude config folder also drops the login. The
-decision is [ADR 0001](90-decisions/0001-claude-isolation-for-team-members.md),
+`apiKeyHelper`. `agent-team start` gives each session a Claude config folder of
+its own, and the members log in with a token
+([ADR 0053](90-decisions/0053-start-and-stop.md)). The
+decision on the settings is [ADR 0001](90-decisions/0001-claude-isolation-for-team-members.md),
 amended by [ADR 0002](90-decisions/0002-core-tools.md) for the MCP servers of
 capabilities and by [ADR 0038](90-decisions/0038-built-in-plugins.md) and
 [ADR 0041](90-decisions/0041-built-in-plugins-that-stay-on.md) for the
@@ -2252,8 +2271,8 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 
 - Session ID, team, build time, agent-team version.
 - `session_dir`: the absolute path of the session folder. The files of a session hold absolute paths, so a copy of the
-  folder runs with the files of the original.
-- `hub`: the hub of the team, or empty when the team has no `messages`.
+  folder runs with the files of the original. `start`, `stop` and `hc` refuse a folder that was moved or copied.
+- `hub`: the hub of the team, or empty when the team has no `messages`. `start --task` gives the task to this member.
 - Each library: name, git URL, ref, resolved commit.
 - Each member: the merged persona as JSON (its `prompt` is the rendered
   text, with the includes expanded and without a trailing newline), the
@@ -2302,8 +2321,8 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
   `asset_sha256`: the SHA-256 of the archive of the platform of the build.
   The list is empty when no member uses a source.
 - `trust_paths`: the working folders each member needs trusted, sorted,
-  without repeats. The orchestrator uses this to answer Claude's trust
-  prompt. Claude Code saves the answer for the project folder. The work
+  without repeats. `agent-team start` trusts them in the Claude config of the
+  session, so no prompt comes. The work
   root of the team is not in the list: the members get it in
   `additionalDirectories`, which asks no trust
   ([ADR 0016](90-decisions/0016-extra-folders-in-settings.md)).
@@ -2318,6 +2337,9 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 | `agent-team validate [--team T]` | Merges and checks the schema without writing a session |
 | `agent-team build [--team T] [--session-file F] [--id ID]` | `fetch`, then writes the session folder and prints its path |
 | `agent-team explain [--team T] --member M` | Prints the merged persona, then its effective configuration (section 9.4), then the files that contributed to it |
+| `agent-team start [--task F] [--hc-prefix P] <session>` | Starts the herdr core and the members of a session, and returns when each member is ready. The hub gets the text of the file `F` ([design](40-orchestrator.md#52-commands)) |
+| `agent-team stop <session>` | Ends the team and its core. The session folder stays |
+| `agent-team hc [--print-env] <session> [-- <args>]` | Runs `hc` against the core of a session, or prints its environment |
 | `agent-team task check [--landing] <task folder> [<file>...]` | Checks the task files of a task folder against the templates in effect, or, with `--landing`, if its findings let the task land (section 10.1). Writes nothing |
 | `agent-team task cleanup [--apply] [--keep-branch] <task folder>` | Prints what the cleanup of a finished task removes, and why it may go. With `--apply`, it copies the task files to the archive, and removes the task folder, its worktrees and its branch (section 10.2) |
 | `agent-team version` | Prints the agent-team version |
@@ -2800,6 +2822,5 @@ than before and is still under the target passes.
   settings, or OS or container isolation. (Orchestrator project.)
 - Broker deployment: one HTTP container for each team (preferred) or a
   stdio container for each persona. (Orchestrator project.)
-- Who answers Claude's trust prompt, using `trust_paths`. (Orchestrator project.)
 - Whether the desktop app can show a team core (for example as a hidden
   `hc machine`). Untested; it would change the user's default core.

@@ -24,6 +24,7 @@ import (
 	"github.com/graphyard/agent-team/internal/sources"
 	"github.com/graphyard/agent-team/internal/taskclean"
 	"github.com/graphyard/agent-team/internal/taskfile"
+	"github.com/graphyard/agent-team/internal/teamcore"
 )
 
 // Command and flag names.
@@ -35,6 +36,9 @@ const (
 	nameBuild    = "build"
 	nameExplain  = "explain"
 	nameVersion  = "version"
+	nameStart    = "start"
+	nameStop     = "stop"
+	nameHC       = "hc"
 	// nameTask is the first word of the commands of two words.
 	nameTask        = "task"
 	nameTaskCheck   = nameTask + " check"
@@ -47,6 +51,9 @@ const (
 	flagLanding     = "landing"
 	flagApply       = "apply"
 	flagKeepBranch  = "keep-branch"
+	flagTask        = "task"
+	flagHCPrefix    = "hc-prefix"
+	flagPrintEnv    = "print-env"
 )
 
 // Errors that the commands return.
@@ -58,6 +65,9 @@ var (
 	errFileHasSlash  = errors.New("a <file> is the name of a task file, with no /: the command finds its folder")
 	errFlagAfter     = errors.New("a flag goes before the task folder")
 	errLandingFile   = errors.New("--landing takes no <file>")
+	errOneSession    = errors.New("give one session folder, after the flags")
+	errHCArgs        = errors.New("give the arguments of hc after the session folder and --")
+	errEnvArgs       = errors.New("--print-env takes one session folder and no arguments of hc")
 )
 
 // usageError is an error in the command line. run prints the usage line of
@@ -74,8 +84,10 @@ type call struct {
 	env            environment
 
 	team, sessionFile, id, member string
+	task, hcPrefix                string
 	rest                          []string
 	landing, apply, keepBranch    bool
+	printEnv                      bool
 }
 
 // spec describes one command.
@@ -101,6 +113,15 @@ func specs() map[string]spec {
 			synopsis: "explain [--team T] --member M",
 			flags:    []string{flagTeam, flagMember}, run: cmdExplain,
 		},
+		nameStart: {
+			synopsis: "start [--task F] [--hc-prefix P] <session>",
+			flags:    []string{flagTask, flagHCPrefix}, positional: true, run: cmdStart,
+		},
+		nameStop: {synopsis: "stop <session>", positional: true, run: cmdStop},
+		nameHC: {
+			synopsis: "hc [--print-env] <session> [-- <args>]",
+			flags:    []string{flagPrintEnv}, positional: true, run: cmdHC,
+		},
 		nameTaskCheck: {
 			synopsis: nameTaskCheck + " [--landing] <task folder> [<file>...]",
 			flags:    []string{flagLanding}, positional: true, run: cmdTaskCheck,
@@ -119,8 +140,11 @@ func (s spec) parse(args []string) (*call, error) {
 	fs.SetOutput(io.Discard)
 	targets := map[string]*string{
 		flagTeam: &c.team, flagSessionFile: &c.sessionFile, flagID: &c.id, flagMember: &c.member,
+		flagTask: &c.task, flagHCPrefix: &c.hcPrefix,
 	}
-	switches := map[string]*bool{flagLanding: &c.landing, flagApply: &c.apply, flagKeepBranch: &c.keepBranch}
+	switches := map[string]*bool{
+		flagLanding: &c.landing, flagApply: &c.apply, flagKeepBranch: &c.keepBranch, flagPrintEnv: &c.printEnv,
+	}
 	for _, n := range s.flags {
 		if target, isSwitch := switches[n]; isSwitch {
 			fs.BoolVar(target, n, false, "")
@@ -278,7 +302,7 @@ func cmdUpdate(c *call) error {
 	}
 	if failed {
 		emit(c.stderr, 0, "agent-team: lock file not changed\n")
-		return errReported
+		return &exitError{exitFailure}
 	}
 	return c.writeLock(p, res)
 }
@@ -331,9 +355,7 @@ func cmdTaskCheck(c *call) error {
 			return &usageError{fmt.Errorf("%w: %q", errFileHasSlash, name)}
 		}
 	}
-	if !filepath.IsAbs(folder) {
-		folder = filepath.Join(c.env.dir, folder)
-	}
+	folder = c.path(folder)
 	env, err := c.env.open(c.ctx, resolve.OpenNoFetch)
 	if err != nil {
 		return err
@@ -421,7 +443,7 @@ func (c *call) printCheck(res *taskfile.Result) error {
 	if err != nil {
 		return err
 	}
-	return errReported
+	return &exitError{exitFailure}
 }
 
 func cmdBuild(c *call) error {
@@ -429,15 +451,78 @@ func cmdBuild(c *call) error {
 	if err != nil {
 		return err
 	}
-	file := c.sessionFile
-	if file != "" && !filepath.IsAbs(file) {
-		file = filepath.Join(c.env.dir, file)
-	}
-	dir, err := session.Build(c.ctx, env, session.Options{Team: c.team, SessionFile: file, ID: c.id})
+	dir, err := session.Build(c.ctx, env, session.Options{Team: c.team, SessionFile: c.path(c.sessionFile), ID: c.id})
 	if err != nil {
 		return err
 	}
 	return put(c.stdout, dir+"\n")
+}
+
+// path returns the path name of the command line, below the folder in which the
+// command works. An empty name stays empty.
+func (c *call) path(name string) string {
+	if name == "" || filepath.IsAbs(name) {
+		return name
+	}
+	return filepath.Join(c.env.dir, name)
+}
+
+// host returns the system of the call with its streams.
+func (c *call) host() *teamcore.Host {
+	var h teamcore.Host
+	if c.env.host != nil {
+		h = *c.env.host
+	}
+	h.Stdout, h.Stderr = c.stdout, c.stderr
+	return &h
+}
+
+// session returns the one session folder of the command line.
+func (c *call) session() (string, error) {
+	if len(c.rest) != 1 {
+		return "", &usageError{errOneSession}
+	}
+	return c.path(c.rest[0]), nil
+}
+
+func cmdStart(c *call) error {
+	dir, err := c.session()
+	if err != nil {
+		return err
+	}
+	return c.host().Start(c.ctx, dir, teamcore.StartOptions{Prefix: c.hcPrefix, TaskFile: c.path(c.task)})
+}
+
+func cmdStop(c *call) error {
+	dir, err := c.session()
+	if err != nil {
+		return err
+	}
+	return c.host().Stop(c.ctx, dir)
+}
+
+// cmdHC runs hc on the core of a session and ends with its exit code, or prints
+// the environment for it.
+func cmdHC(c *call) error {
+	if c.printEnv {
+		dir, err := c.session()
+		if err != nil {
+			return &usageError{errEnvArgs}
+		}
+		return c.host().PrintEnv(dir)
+	}
+	const before = 2 // the session folder and --
+	if len(c.rest) <= before || c.rest[1] != "--" {
+		return &usageError{errHCArgs}
+	}
+	code, err := c.host().HC(c.ctx, c.path(c.rest[0]), c.rest[before:])
+	if err != nil {
+		return err
+	}
+	if code != 0 {
+		return &exitError{code}
+	}
+	return nil
 }
 
 func cmdExplain(c *call) error {

@@ -89,6 +89,14 @@ func TestFindWalksUp(t *testing.T) {
 	}
 }
 
+func TestTeamStateDir(t *testing.T) {
+	t.Parallel()
+	got := project.TeamStateDir(filepath.Join("p", project.DirName), "default")
+	if want := filepath.Join("p", ".agent-team", "state", "default"); got != want {
+		t.Errorf("TeamStateDir = %q, want %q", got, want)
+	}
+}
+
 func TestFindMissing(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

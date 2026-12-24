@@ -28,6 +28,11 @@ const (
 	errFmt      = "%s: %w"
 )
 
+// TeamStateDir returns the folder of the tool state of the team name, in the
+// .agent-team folder dir of its project: "<dir>/state/<name>". The state
+// outlives each session. Safe for concurrent use.
+func TeamStateDir(dir, name string) string { return filepath.Join(dir, StateDir, name) }
+
 // ErrNoProject matches the error that [Find] returns when no project file
 // exists.
 var ErrNoProject = errors.New("no .agent-team/project.yaml found")

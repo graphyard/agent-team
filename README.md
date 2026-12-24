@@ -21,7 +21,7 @@ The design is in [docs/20-config-generator.md](docs/20-config-generator.md).
 - `codegraph`, on `PATH`. The `codegraph` commands of members use it. They
   are checked with the version that agent-team was tested with, `v1.6.7`
   ([Core tools](docs/20-config-generator.md#77-core-tools)).
-- `jq`. The steps that start and stop a team use it.
+- `jq`. The steps that make a codegraph index and that use the herdr app need it.
 - `python3`. The core tools need it.
 - bash. The steps run in bash 3.2 or later.
 
@@ -62,6 +62,9 @@ Run the commands from inside the project, or from a folder below it.
 | `agent-team validate [--team T]` | Merges and checks the schema without writing a session |
 | `agent-team build [--team T] [--session-file F] [--id ID]` | Fetches, writes the session folder and prints its path |
 | `agent-team explain [--team T] --member M` | Prints the merged persona, then the files that contributed to it |
+| `agent-team start [--task F] [--hc-prefix P] <session>` | Starts the herdr core and the members of a session, and returns when each member is ready. The hub gets the text of the file `F` |
+| `agent-team stop <session>` | Ends the team and its core. The session folder stays |
+| `agent-team hc [--print-env] <session> [-- <args>]` | Runs `hc` against the core of a session, or prints its environment |
 | `agent-team task check [--landing] <task folder> [<file>...]` | Checks the task files of a task folder (`task-brief.md`, `findings.md`, `status.md`, `log.md`, and each brief, report, review and verdict) against the task file templates and the rules for the files of the lead, and prints each problem. With `--landing`, it checks only `findings.md` and `status.md`, and refuses a finding that is not ready for a landing. Exit 1 if there is a problem |
 | `agent-team task cleanup [--apply] [--keep-branch] <task folder>` | Prints what the cleanup of a finished task removes, and why it may go. With `--apply`, it copies the task files to `archive/` of the work folder, and removes the task folder, its worktrees and its branch. It removes nothing that has no copy in the archive, at the remote or by a rebuild. `--keep-branch` keeps a branch that did not land. Exit 1 if it refuses |
 | `agent-team version` | Prints the version |
@@ -79,10 +82,8 @@ or `build` on a computer downloads codegraph, so it needs network access.
 
 ## Run a team under herdr
 
-agent-team does not start the team. Start it with `hc`, the herdr v2
-command. Each team runs in its own herdr core, so it does not touch your
-default core or your herdr config. Run these steps in bash, from the root of
-the project.
+Each team runs in its own herdr core, so it does not touch your default core
+or your herdr config. Run these steps in bash, from the root of the project.
 
 1. Set up the project. It needs a `.agent-team/project.yaml`. The smallest
    file is one line, and the core library needs no entry in it:
@@ -139,66 +140,36 @@ the project.
    folder as untracked without it, and a worktree with a copy of the index is
    then not clean.
 
-3. Define a shell function that runs `hc` against a private core and the
-   herdr config of the session. Use a new `HC_SESSION` value for each team
-   that runs at the same time:
+3. Make a token for the members, one time, with your Claude subscription. Then start the team:
 
    ```bash
-   team() {
-     HC_SESSION=agent-team-default \
-     XDG_CONFIG_HOME="$dir/herdr/config" \
-     XDG_STATE_HOME="$dir/herdr/state" \
-     hc "$@"
-   }
+   claude setup-token                 # prints a token that lives for one year
+   read -rs CLAUDE_CODE_OAUTH_TOKEN   # paste the token: it does not show
+   export CLAUDE_CODE_OAUTH_TOKEN
+   agent-team start "$dir"
    ```
 
-   Do not export these variables in your shell: `git` and `gh` then read the
-   wrong config. Plain `hc` keeps using your default core.
+   Keep the token like a password, and in no file of a repository. Each new
+   shell needs it. `start` does not check it: a wrong or expired token shows
+   at the first turn of a member. `start` refuses when your environment or the
+   project settings have another login, such as an API key, and names it.
 
-4. Start the core, then start each member with its arguments from
-   `herdr/members.json`:
+   The command returns when each member is ready. The members get your
+   environment. With `--task <file>`, the hub of the team (`messages.hub`,
+   here `lead`) gets the text of the file as its first message.
 
-   ```bash
-   team server start
-   while read -r args; do
-     a=()
-     while IFS= read -r arg; do
-       a+=("$arg")
-     done < <(jq -r '.[]' <<<"$args")
-     team run --bg "${a[@]}"
-   done < <(jq -c '.members[].args' "$dir/herdr/members.json")
-   ```
+   The members do not use your Claude config. Each session has one of its own,
+   which trusts the working folders of the build, so no trust prompt comes for
+   them. `start` answers no dialog: it prints the member and its screen, and
+   fails. The core still runs. Attach to the member and answer, or stop the
+   team.
 
-5. The first time, each member asks whether you trust the project folder,
-   and waits until you answer. `team get <member>` then shows the status
-   `blocked` with the message `trust this folder`. The prompt selects
-   `No, exit` first, and that answer ends the member. Accept the prompt
-   before you `send` to the member. A `send` to a member on a prompt fails
-   with `blocked` (exit 9) and changes nothing. Of the `team` commands, only
-   `team keys` answers the prompt as you choose. `team send --force` answers
-   it too, but with the selected answer `No, exit`: the member ends. Attach
-   to the member and select `Yes, I trust this folder`, or send the keys.
-   Read the screen first, because the keys answer the dialog that is open:
+4. Attach to a member (ctrl+\ detaches), or send it a message:
 
    ```bash
-   team read lead
-   team keys lead down     # move to "Yes, I trust this folder"
-   team keys lead enter    # confirm
-   ```
-
-   Claude Code saves your answer for the project folder, once for each path,
-   in your Claude config. So use a project path that stays. A scratch clone,
-   or a clone in `/tmp`, asks again for each new path and leaves an entry in
-   your trust list. The team work folder asks nothing: the build gives it in
-   the member's settings
-   ([ADR 0016](docs/90-decisions/0016-extra-folders-in-settings.md)).
-
-   Then watch or talk to a member:
-
-   ```bash
-   team ls
-   team attach lead      # ctrl+\ detaches
-   team send lead "Review the open changes."
+   agent-team hc "$dir" -- ls
+   agent-team hc "$dir" -- attach lead
+   agent-team hc "$dir" -- send lead "Review the open changes."
    ```
 
    In a team with `messages`, such as the core team `default`, the members
@@ -209,8 +180,8 @@ the project.
 
    Do not press ctrl+c twice in a member: it ends Claude. If your terminal
    takes ctrl+\, close the terminal tab or window to detach; the member
-   keeps running in the core. `team read lead` shows the screen of a
-   member without an attach.
+   keeps running in the core. `agent-team hc "$dir" -- read lead` shows the
+   screen of a member without an attach.
 
    Each member runs in the `auto` permission mode. In this mode Claude Code
    enforces the deny rules of each persona and does not enforce its allow
@@ -243,7 +214,7 @@ the project.
    question; an edit of another file, also in the main checkout, asks.
 
    A member that asks waits until you answer. Answer in its pane, after
-   `team attach <member>`, or in the [herdr app](#watch-the-team-in-the-herdr-app).
+   `agent-team hc "$dir" -- attach <member>`, or in the [herdr app](#watch-the-team-in-the-herdr-app).
    For example, in the `manual` mode, for a shell command that reaches a
    folder outside the project, the dialog has these options:
 
@@ -260,50 +231,32 @@ the project.
    Members do not load your user `CLAUDE.md`. Put rules that the team must
    follow in the project `CLAUDE.md`.
 
-6. Stop the team. If a herdr app window of the team is open, close it
-   first. An open window starts the core again after `server stop`, with the
-   config that it opened with, and a later `server start` attaches to that
-   stale core. Run `team server stop` last, because `team get` and
-   `team server status` start a stopped core again.
+5. Stop the team. Close the window of the herdr app first: an open window
+   starts the core again, and then `stop` fails and says so.
 
    ```bash
-   for name in $(jq -r '.members[].name' "$dir/herdr/members.json"); do
-     team kill "$name"
-   done
-   team server stop
+   agent-team stop "$dir"
    ```
 
-   To check that the core is down, look for its process, and do not use
-   `hc`. On Linux, the core is a process `herdr-core serve`, and its
-   environment holds its `HC_SESSION`. This command prints a line for each
-   core of the team that still runs, and prints nothing when the core is
-   down:
-
-   ```bash
-   for pid in $(pgrep -f 'herdr-core serve'); do
-     grep -qzx 'HC_SESSION=agent-team-default' "/proc/$pid/environ" &&
-       echo "still up: $pid"
-   done
-   ```
+   To change a persona, stop the team, build again and start the new session.
+   The transcripts stay in `.agent-team/state/<team>/claude/<session id>/`.
+   Remove that folder when you do not need them.
 
 ### Watch the team in the herdr app
 
-The herdr app shows the team when it runs with the `HC_SESSION` and the XDG
-folders of the team. It also needs its own folder, `HERDR_APP_HOME`. The app
+The herdr app shows the team when it runs with the environment of the team
+core. It also needs its own folder, `HERDR_APP_HOME`. The app
 opens a Unix socket in that folder, and the path of the socket must be shorter
 than about 108 bytes, so a folder in the session folder is too long. `mktemp`
-makes a short folder that only you can read. Define a second function, and
+makes a short folder that only you can read. Define a function, and
 start the app:
 
 ```bash
 apphome=$(mktemp -d /tmp/herdr-app.XXXXXX)
-app() {
-  HC_SESSION=agent-team-default \
-  XDG_CONFIG_HOME="$dir/herdr/config" \
-  XDG_STATE_HOME="$dir/herdr/state" \
-  HERDR_APP_HOME="$apphome" \
-  herdr-app "$@"
-}
+app() (
+  eval "$(agent-team hc --print-env "$dir")"
+  HERDR_APP_HOME="$apphome" herdr-app "$@"
+)
 app &
 ```
 
@@ -322,12 +275,11 @@ member:
 ```bash
 space=$(app do space.new --name agent-team --folder "$PWD" | jq -r .space)
 while read -r name; do
-  team label "$name" "herdr.space=$space"
+  agent-team hc "$dir" -- label "$name" "herdr.space=$space"
 done < <(jq -r '.members[].name' "$dir/herdr/members.json")
 ```
 
-To label a member at its start, add `--label "herdr.space=$space"` to
-`team run`. `team get <member>` shows the label, and `team ls` does not. The
+`agent-team hc "$dir" -- get <member>` shows the label, and `ls` does not. The
 new space also opens a shell terminal.
 
 `app do space.close --id "$space" --confirmed true` closes the space and ends

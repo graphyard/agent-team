@@ -43,6 +43,17 @@ const (
 	// of the machine reads it.
 	templatePerm = 0o644
 
+	// herdrDir is the folder of the herdr files in the session folder, and
+	// membersFile the file in it with the arguments of hc run.
+	herdrDir    = "herdr"
+	membersFile = "members.json"
+	// configDir and stateDir are the folders in herdrDir that the core gets as
+	// XDG_CONFIG_HOME and XDG_STATE_HOME.
+	configDir = "config"
+	stateDir  = "state"
+	// manifestFile is the name of the manifest in the session folder.
+	manifestFile = "manifest.json"
+
 	// sep separates the parts of a new ID.
 	sep = "-"
 
@@ -166,7 +177,7 @@ func Build(ctx context.Context, e *resolve.Env, o Options) (string, error) {
 	}
 	w := &writer{
 		tmp: tmp, final: final, id: id, root: e.Project.Root,
-		state:   filepath.Join(e.Project.Dir, project.StateDir),
+		project: e.Project.Dir,
 		plugins: map[string]string{}, pluginHashes: map[string]string{}, templates: templates,
 	}
 	err = w.session(ctx, e, team, built)
@@ -249,7 +260,7 @@ type writer struct {
 	final   string            // session folder after the rename
 	id      string            // session ID
 	root    string            // project root
-	state   string            // folder of the tool state of the project
+	project string            // .agent-team folder of the project
 	plugins map[string]string // source folder of each plugin copy, by path relative to tmp
 
 	// pluginHashes holds the hash of the listing of each plugin copy, by
@@ -261,7 +272,7 @@ type writer struct {
 
 // session writes each file of team.
 func (w *writer) session(ctx context.Context, e *resolve.Env, team *resolve.Team, built time.Time) error {
-	core := filepath.Join("herdr", "config", "herdr-core")
+	core := filepath.Join(herdrDir, configDir, "herdr-core")
 	cfg, err := herdr.ConfigTOML(team.Herdr)
 	if err != nil {
 		return err
@@ -272,10 +283,10 @@ func (w *writer) session(ctx context.Context, e *resolve.Env, team *resolve.Team
 	}
 	_, err = w.file(filepath.Join(core, "config.toml"), cfg, filePerm)
 	if err == nil {
-		_, err = w.file(filepath.Join("herdr", "members.json"), members, filePerm)
+		_, err = w.file(filepath.Join(herdrDir, membersFile), members, filePerm)
 	}
 	if err == nil {
-		err = os.MkdirAll(filepath.Join(w.tmp, "herdr", "state"), dirPerm)
+		err = os.MkdirAll(filepath.Join(w.tmp, herdrDir, stateDir), dirPerm)
 	}
 	if err != nil {
 		return fmt.Errorf("herdr: %w", err)
@@ -298,7 +309,7 @@ func (w *writer) session(ctx context.Context, e *resolve.Env, team *resolve.Team
 	if err != nil {
 		return err
 	}
-	_, err = w.file("manifest.json", data, filePerm)
+	_, err = w.file(manifestFile, data, filePerm)
 	return err
 }
 
@@ -333,7 +344,7 @@ func (w *writer) member(team *resolve.Team, m *resolve.Member, core string) (mem
 	dir := filepath.Join(w.final, rel)
 	out, err := claude.Map(m, claude.Paths{
 		SessionDir: w.final, MemberDir: dir, Root: w.root, WorkRoot: team.WorkRoot,
-		StateDir: filepath.Join(w.state, team.Name),
+		StateDir: project.TeamStateDir(w.project, team.Name),
 	})
 	if err != nil {
 		return memberOutput{}, err

@@ -114,7 +114,9 @@ the prefix or the socket folder, and a new build takes one command.
 
 **The lock.** `start` and `stop` hold an exclusive `flock` on `run.lock` in the session
 folder. The second caller does not wait, and exits 1. The system frees the lock when the
-process ends. Each command reads the manifest again after it has the lock.
+process ends. A command that ends in a living process frees the lock with `LOCK_UN` and does not only close the file:
+a program that starts at the same time has a copy of the open file until its `exec`, and the copy would keep the lock.
+Each command reads the manifest again after it has the lock.
 
 **The start record.** `run.json`, next to `manifest.json`: `schema` and `core`. C adds
 `machine`. The design has more fields (D1 of section 10), and the place `state/run.json`: a
@@ -429,10 +431,13 @@ default core: each function fails when the core name is empty. The script is in 
 
 ## 7. Tests
 
-**The fake `hc`** is the test binary under the name `hc`, first on the `PATH`. It behaves as
+**The fake `hc`** behaves as
 the records say: each command but `server stop` starts a stopped core (U2). It writes a
-proc folder for its `serve` and `hold`. The code takes the proc folder as a parameter, as
-`procsWithEnv` does now.
+proc folder for its `serve` and `hold`. The code takes the proc folder as a parameter.
+It has two forms with the same code. In most tests it runs in the test process, in place of the function that
+runs a program: a case that waits to the limit of `start` has about 480 calls, and it needs the clock of
+`testing/synctest`, which a second process does not see. For the contract test and for the dry run of the live tests, the
+test binary is the fake under the names `hc`, `claude` and `herdr-core`, and starts real processes.
 
 **How it stays true.**
 
@@ -487,6 +492,15 @@ proc folder for its `serve` and `hold`. The code takes the proc folder as a para
 | T3 | `TestPrintEnv`: `sh` reads the output back, with a space and a quote in the path | `make test` | Remove the quotes |
 | T5 | `TestCommandsInDocs`: each synopsis is in the README and in the design. It extends the test of `task check`. | `make test` | Remove one line of the README |
 
+More tests of landing A than the table has: `TestOpen` and `TestOpenRefuses` (the checks of section 2, 12 cases),
+`TestStartInClaudeSession` (`AI_AGENT` and `CLAUDE*`), `TestStartPrefix`, `TestStartChecksTask`, `TestStartExitCodeOfRun`,
+`TestStartInterrupted`, `TestStartCoreEnds` (a member that was ready is not ready when the core ends),
+`TestStartOnNoProc` and `TestStopOnNoProc` (macOS), `TestStopNeverStarted`, `TestStopHolderOnly`,
+`TestLockEndsWithACopy`, `TestCommandsCheckTheSession`, `TestProcesses`, `TestZeroHost`, `TestContract`,
+and in `cmd/agent-team` `TestTeamCommandUsage`, `TestStartCommand`, `TestStopCommand`, `TestHCCommand` and
+`TestSystemEnvironment`. The control of `TestLiveStart` is a test of its own, `TestLiveStartTrustPrompt`.
+`TestHCPassesThrough` runs a small shell program under the name `hc`.
+
 Landing C, with a fake `herdr-app` and a fake viewer that starts a stopped core through its
 link (V4). The mutant is in parentheses:
 
@@ -512,6 +526,8 @@ link (V4). The mutant is in parentheses:
 | A | `internal/claude/claude.go` | `skillOverrides` in the settings | `claude_test.go` (`isolationSettings`), and each `settings.json` in the goldens of `internal/session/testdata` |
 | A | `internal/session/manifest.go`, `session.go` | `session_dir`, `hub` (from `resolve.Team.Hub`), and `Open`, which does the checks of section 2 | The goldens of `manifest.json`, section 9.4 of the generator page |
 | A | `internal/claude/guard.py` | `protected` also reads `AGENT_TEAM_USER_CLAUDE_DIR`, and covers `claude/` below `STATE` | `guard_test.go`, the `guard.py` in the goldens, "Protected files" of the generator page, ADR 0044 |
+| A | `internal/project` | `TeamStateDir`, the one home of the path `state/<team>`, and `WriteFile`, the write through a temporary file and a rename, which `start` uses too | `internal/resolve/team.go`, `internal/session` |
+| A | `internal/tools/readme_test.go` | Goes away: it checks the loop with `team kill` in the README, which `agent-team stop` replaces | None |
 | A | `internal/teamcore` | New package: environment, Claude config, name, process check, start, stop, hc. The path `state/<team>` comes from the function that the build uses (`B-175`). | Package map in `CLAUDE.md`, `.coverage-baseline.json` |
 | A | `cmd/agent-team/commands.go`, `main.go` | Three commands | `main_test.go`, section 10 of the generator page, the README table |
 | A | `internal/integration` | Live tests, which need `CLAUDE_CODE_OAUTH_TOKEN`. `procsWithEnv` gives way to the product function. | `checks_test.go`, and the TokenEconomizer check that uses it |
