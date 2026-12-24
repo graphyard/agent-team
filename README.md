@@ -152,7 +152,9 @@ or your herdr config. Run these steps in bash, from the root of the project.
 
    Keep the token like a password, and in no file of a repository. Each new
    shell needs it. The members need it also when you are logged in: each
-   session has a Claude config of its own, and that has no login. `start` does
+   session has a Claude config of its own, and that has no login. `start`,
+   `stop` and `status` print `<token>` in its place. `agent-team hc` prints
+   what `hc` prints, also a token that a screen shows. `start` does
    not check the token: a wrong or expired one shows at the first turn of a
    member. `start` refuses when the project settings have another login, such
    as an API key, and names it.
