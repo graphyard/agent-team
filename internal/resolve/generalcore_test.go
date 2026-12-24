@@ -416,7 +416,7 @@ func TestCoreLibraryIsGeneral(t *testing.T) {
 	}
 	// library.yaml, 6 personas, 1 team and 4 capabilities; 14 fragments, 5
 	// protocols and 10 task file templates; the patch of TokenEconomizer.
-	checkScanned(t, scan, deny, map[string]int{".yaml": 12, extMarkdown: 29, ".patch": 1})
+	checkScanned(t, scan, deny, map[string]int{".yaml": 12, extMarkdown: 30, ".patch": 1})
 }
 
 // checkScanned fails t for each problem of scan. It checks that scan read the

@@ -127,7 +127,8 @@ prompt: |
      `docs/80-development/50-process-feedback.md`), and section 9 for the
      changes that need the approval of the owner. The report also shows the
      count of lessons for each status and the oldest `proposed` lesson, both
-     quoted from the lesson index.
+     quoted from the lesson index. In the field `DESIGN CHOICES`, the place of
+     the reason of a lesson decision is the lesson file.
   7. When a round file of your brief brings the decisions of the user,
      act only on the approved items, in a second commit. Write the
      decision in the `Decided` line of each lesson:
@@ -193,6 +194,8 @@ prompt: |
   path.
 
   {{include "fragments/task-file-kinds.md"}}
+
+  {{include "core:fragments/recorded-reasons.md"}}
 
   {{include "fragments/process-notes.md"}}
 

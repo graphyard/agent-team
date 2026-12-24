@@ -513,6 +513,7 @@ func stewardMarks() []string {
 		"Read the output files in `outputs/` that have process notes " +
 			"(in an archive from before the two folders, at its top)",
 		"Write `outputs/report-process-steward.md` of the task folder",
+		"In the field `DESIGN CHOICES`, the place of the reason of a lesson decision is the lesson file.",
 		"and `git mv` the file to `lessons/retired/`. The file stays;",
 		"- `done`: `git mv` the file to `lessons/done/`, set the lesson to `done`, " +
 			"and write `done, was <former status>` in `Decided`;",
@@ -549,7 +550,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 209)
+	comparedMarks := testutil.CountCases(t, 210)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {

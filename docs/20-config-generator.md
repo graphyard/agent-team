@@ -451,7 +451,8 @@ that wants another mode sets `permission_mode` in a patch of `claude`.
 include the review rubric (`fragments/review-rubric.md`), each as the one
 home of its text ([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
 The coding workflow and the rubric both include the red run rule
-(`fragments/red-run.md`). The definition of done and `adversarial-reviewer`
+(`fragments/red-run.md`). The standard includes the rule for the reason of a
+design choice (`fragments/recorded-reasons.md`). The definition of done and `adversarial-reviewer`
 include the rule of a mutant (`fragments/mutants.md`), and `reviewer` and
 `adversarial-reviewer` include the rule that they change no file of a worktree
 and run no cleanup step there in a probe (`fragments/no-worktree-change.md`). Both also take the rule that they write

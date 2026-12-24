@@ -37,3 +37,5 @@ Slop:
   commented-out code, leftover debug output, and text that says nothing.
 - **Clean as you go.** When you touch a file and find slop of this kind that
   was there before, report it. Fix it only when your brief allows it.
+
+{{include "fragments/recorded-reasons.md"}}

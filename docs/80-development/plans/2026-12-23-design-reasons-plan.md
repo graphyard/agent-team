@@ -122,7 +122,7 @@ List first each design choice of the diff with the place of its reason, as the r
   does not extend a core persona with that rule, include the rule too:
   `{{include "core:fragments/recorded-reasons.md"}}`. For a reviewer, include
   `core:fragments/design-quality.md`, which holds that rule, and
-  `core:fragments/review-rubric.md`, which ranks a missing reason.
+  `core:fragments/review-rubric.md`, which ranks a finding.
   ```
 
 ### 2.6 Section 5.1 of the team workflow
@@ -379,8 +379,9 @@ Each test runs before its code and fails, except where the table says so.
 The tests that exist and change with the template: `TestOutputTemplatesHeader`,
 `TestCheckHeader` (7 fields become 8) and `TestCheckQuotedOutputHints` (4 missing fields
 become 5). The helper `output` gives the field the value `none: a bug fix only`. The
-counts of `TestFragmentsAreIncluded` and `TestPromptTemplateNamesExist` go up by one, for
-the new fragment. `TestPagesListTaskFiles` gets the new sentence of section 10.1.
+counts of `TestFragmentsAreIncluded`, `TestPromptTemplateNamesExist`, `TestSharedPhrases`
+and `TestCoreLibraryIsGeneral` go up for the new fragment, and the count of
+`TestProjectPatchesBuild` for the new mark of the steward. `TestPagesListTaskFiles` gets the new sentence of section 10.1.
 
 The move of the word for none into a function of its own is a refactoring.
 `TestCheckDependents` covers it, before and after.
