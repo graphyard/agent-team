@@ -32,15 +32,11 @@ const (
 	varToken      = "CLAUDE_CODE_OAUTH_TOKEN" //nolint:gosec // G101: the name of a variable, not a value.
 	varConfigDir  = "CLAUDE_CONFIG_DIR"
 	varUserConfig = "AGENT_TEAM_USER_CLAUDE_DIR"
-	varInClaude   = "CLAUDECODE"
-	varAgent      = "AI_AGENT"
 	varHome       = "HOME"
 	varPath       = "PATH"
 
-	// prefixHC starts the name of each variable of herdr, and prefixClaude the
-	// name of each variable of Claude Code.
-	prefixHC     = "HC_"
-	prefixClaude = "CLAUDE"
+	// prefixHC starts the name of each variable of herdr.
+	prefixHC = "HC_"
 )
 
 const (

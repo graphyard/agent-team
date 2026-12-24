@@ -14,8 +14,10 @@
 - **A core for each build.** The core name is a prefix and the session ID. The commands know a core by the
   session folder in the environment of its process, not by its name alone, and never ask `hc`, which starts a
   stopped core.
-- **The environment.** `start` gives the core the environment of the caller without the `HC_*` variables, and
-  prints no value that can be a secret. There is no setting for the `PATH`: the one of the caller has the `bin/`
+- **The environment.** The members get only [listed variables](../20-config-generator.md#72-project-files): a member needs few, and a shell of a user has keys and
+  sockets that each program of a member could use. More names come from `pass_env` in `project.yaml`, for all members: a person
+  sees them in a review. It holds names and no values, because the file is in git. `start` prints the names that it passed, that are not set,
+  and that members often need and did not get. It prints no value. There is no setting for the `PATH`: the one of the caller has the `bin/`
   folder of the environment already, and no rule of a single project goes into the command.
 - **Three rules of the guard**, for the direct calls of a member: it does not read the environment of a process or a login file, it does not
   write a git config or a hook, and it does not run herdr or control the team. The token of the members lives for one year, a git config can hold a command that
@@ -32,7 +34,7 @@
   first task into it, and the answer would go into the config of the user.
 - **The members log in with a token** of `claude setup-token`, in `CLAUDE_CODE_OAUTH_TOKEN`, because a new
   config has no login. agent-team writes it into no file and prints it nowhere. `start` refuses when it is
-  missing: the members would stop at a dialog. It also refuses when the environment or the project settings of a
+  missing: the members would stop at a dialog. It also refuses when the project settings of a
   working folder have a login that Claude Code takes first, because the members would use another account. The
   list is in [section 5.2 of the design](../40-orchestrator.md#52-commands). `start` does not check the token: a wrong or expired one shows at the first turn.
 - **ADR 0001 is amended.** It rejected a config folder of its own, because that drops the login and each team
@@ -85,6 +87,7 @@ the name of the login file in any folder.
 - **What these rules do not stop.** They are no boundary. They stop the direct call of a member that makes a mistake or follows a bad
   text. A script, `make`, a test or an interpreter that a member runs can still read each file and each process of the user, write each git config, and call `hc`
   with the name of the team. Only a sandbox of the operating system stops that, and it is open work.
+- A project with a key in the shell of the user has to name it in `pass_env`, or a member does not have it.
 - Each process of the same user can read the token from the environment of the core or of a member, as it can read
   the login file today. The token lives for one year. A Bash command of a member did not have it. A plain shell of the
   core has it (*inference*). It allows no Remote Control and no claude.ai connectors (the docs of Claude Code).
@@ -101,6 +104,9 @@ the name of the login file in any folder.
 ## Rejected alternatives
 
 - **`hc server status` as the check.** It starts the core that it looks for.
+- **All variables of the caller but some.** The next key of a user is in no list. A shell of a user had 96 variables, and the members need 9 of them.
+- **A pattern in `pass_env`, such as `AWS_*`.** Nobody sees which names it passes.
+- **A refusal of each login in the environment of the caller.** The list keeps it away already.
 - **A broker for `hc`.** herdr checks no client, so it adds a process and no limit.
 - **The git class of the lead as the permission for `status`.** It would tie the permission to a rule of another purpose.
 - **The core name as the only check.** `stop` could end the core of another folder.

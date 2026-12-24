@@ -49,6 +49,10 @@ const (
 	members     = "members"
 	keyHub      = "hub"
 	keySchema   = "schema"
+	keyPassEnv  = "pass_env"
+	sshSocket   = "SSH_AUTH_SOCK"
+	proxy       = "HTTPS_PROXY"
+	notSet      = "not set"
 )
 
 // memberSpec is one member of a test team. An empty mode is auto, and an empty
@@ -97,7 +101,7 @@ func newTeam(t *testing.T, hub string, specs ...memberSpec) *team {
 	slices.Sort(trust)
 	tm.writeJSON(filepath.Join(tm.dir, "manifest.json"), map[string]any{
 		keySchema: 1, "session_id": sessionID, "session_dir": tm.dir, "team_name": "t", keyHub: hub,
-		members: personas, "trust_paths": slices.Compact(trust),
+		members: personas, "trust_paths": slices.Compact(trust), keyPassEnv: []string{},
 	})
 	tm.writeJSON(filepath.Join(tm.dir, "herdr", "members.json"), map[string]any{members: args})
 	tm.fake = newFake(proc)
@@ -244,8 +248,7 @@ func (tm *team) core() *fakeCore {
 func (tm *team) configHome() string { return filepath.Join(tm.dir, "herdr", "config") }
 
 // checkEnv checks the environment of a call of hc: no other variable of herdr,
-// the folders of the session, each other variable, and the token only for the
-// core.
+// the folders of the session, and the token only for the core.
 func (tm *team) checkEnv(c fakeCall) {
 	tm.t.Helper()
 	var names []string
@@ -256,8 +259,7 @@ func (tm *team) checkEnv(c fakeCall) {
 	}
 	if !slices.Equal(names, []string{varSession + "=" + coreName}) ||
 		value(c.env, varConfigHome) != tm.configHome() ||
-		value(c.env, varStateHome) != filepath.Join(tm.dir, "herdr", "state") ||
-		value(c.env, "OTHER") != marked || value(c.env, varAgent) != "kept" {
+		value(c.env, varStateHome) != filepath.Join(tm.dir, "herdr", "state") {
 		tm.t.Errorf("%s: environment %q", c.line, c.env)
 	}
 	if gets := value(c.env, varToken) == token; gets != (c.line == callStart) {
@@ -268,7 +270,7 @@ func (tm *team) checkEnv(c fakeCall) {
 func TestStartStartsEachMember(t *testing.T) {
 	t.Parallel()
 	tm := twoMembers(t)
-	tm.set("HC_SOCKET=/s", "HC_TERMINAL_ID=t9", "HC_SESSION=old", "XDG_CONFIG_HOME=/old", "AI_AGENT=kept")
+	tm.set("HC_SOCKET=/s", "HC_TERMINAL_ID=t9", "HC_SESSION=old", "XDG_CONFIG_HOME=/old")
 	tm.check(tm.start(StartOptions{}))
 	args := func(name string) string {
 		return "hc run --bg --name " + name + " --cwd " + tm.root + " --label role=" + name + " " + name
@@ -302,21 +304,117 @@ func TestStartStartsEachMember(t *testing.T) {
 	}
 }
 
-// TestStartInClaudeSession checks that the variables of a Claude session of the
-// caller do not reach the team, and that the output names them.
-func TestStartInClaudeSession(t *testing.T) {
+// TestStartPassesListedVariables checks that each program gets the listed
+// variables of the caller with their values, the ones that start sets, and no
+// other name. A login of the caller does not reach the team, and is no reason to
+// refuse.
+func TestStartPassesListedVariables(t *testing.T) {
 	t.Parallel()
-	tm := twoMembers(t)
-	tm.set("CLAUDECODE=1", "CLAUDE_CODE_ENTRYPOINT="+marked, "AI_AGENT="+marked)
-	tm.check(tm.start(StartOptions{}))
-	for _, kv := range tm.core().Env {
-		name, _, _ := strings.Cut(kv, "=")
-		known := name == varConfigDir || name == varToken
-		if name == varAgent || (strings.HasPrefix(name, "CLAUDE") && !known) {
-			t.Errorf("the core has %s", kv)
-		}
+	listed := []string{
+		varPath, varHome, "USER", "LOGNAME", "SHELL", "LANG", "LANGUAGE", "LC_ALL", "LC_TIME", "TZ", "TERM",
+		"COLORTERM", "TMPDIR", "XDG_RUNTIME_DIR", "XDG_DATA_HOME", "XDG_CACHE_HOME",
 	}
-	hasParts(t, "stdout", tm.out.String(), "AI_AGENT, CLAUDECODE, CLAUDE_CODE_ENTRYPOINT\n")
+	others := []string{
+		"ANTHROPIC_AUTH_TOKEN", apiKey, "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY",
+		"CLAUDE_CODE_USE_ANTHROPIC_AWS", "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD", "CLAUDE_CODE_USE_MANTLE",
+		"CLAUDECODE", "AI_AGENT", "CLAUDE_CODE_SESSION_ID", "HC_SOCKET", sshSocket, "MARKED",
+	}
+	tm := twoMembers(t)
+	for _, name := range slices.Concat(listed[2:], others) { // The team has a PATH and a HOME.
+		tm.set(name + "=" + marked + "-" + name)
+	}
+	tm.check(tm.start(StartOptions{}))
+	want := append(slices.Clone(listed), varSession, varConfigHome, varStateHome, varConfigDir, varUserConfig)
+	calls, values := map[string]int{}, 0
+	for _, c := range tm.fake.calls {
+		names := make([]string, 0, len(c.env))
+		for _, kv := range c.env {
+			name, _, _ := strings.Cut(kv, "=")
+			names = append(names, name)
+		}
+		slices.Sort(names)
+		gets := slices.Clone(want)
+		if c.line == callStart {
+			gets = append(gets, varToken)
+		}
+		slices.Sort(gets)
+		if !slices.Equal(names, gets) {
+			t.Errorf("%s gets %q, want %q", c.line, names, gets)
+		}
+		for _, name := range listed {
+			values++
+			if got := value(c.env, name); got == "" || got != value(tm.host.Environ, name) {
+				t.Errorf("%s gets %s=%q", c.line, name, got)
+			}
+		}
+		calls[strings.Join(strings.Fields(c.line)[:2], " ")]++
+	}
+	// hc get and hc read run one time for each member, which is ready at once.
+	kinds := map[string]int{callVersion: 1, "hc server": 1, "hc run": 2, "hc get": 2, "hc read": 2}
+	if !maps.Equal(calls, kinds) || values != 8*16 {
+		t.Errorf("compared the calls %v with %d values, want %v with 128", calls, values, kinds)
+	}
+}
+
+// TestStartPassEnv checks what the members get from pass_env of the manifest, and
+// what start prints about the variables: names, and no value.
+func TestStartPassEnv(t *testing.T) {
+	t.Parallel()
+	const base = "variables of the members: HOME PATH\n"
+	const others = " other variables of this shell. When a member needs one, add its name to pass_env in " +
+		".agent-team/project.yaml, and build again.\n"
+	cases := map[string]struct {
+		passEnv, vars []string
+		want          string // want is what start prints about the variables.
+		core          string // core is the entry that the core gets, or "".
+	}{
+		"set": {
+			[]string{sshSocket},
+			[]string{sshSocket + "=" + marked},
+			base + "from pass_env: SSH_AUTH_SOCK\nnot passed: 1" + others, sshSocket + "=" + marked,
+		},
+		"set empty": {
+			[]string{sshSocket},
+			[]string{sshSocket + "="},
+			base + "from pass_env: SSH_AUTH_SOCK\nnot passed: 1" + others, sshSocket + "=",
+		},
+		notSet: {
+			[]string{proxy}, nil, base + "in pass_env but not set: HTTPS_PROXY\nnot passed: 1" + others, "",
+		},
+		"in the list too": {
+			[]string{"TMPDIR"},
+			[]string{"TMPDIR=" + marked},
+			"variables of the members: HOME PATH TMPDIR\nnot passed: 1" + others, "TMPDIR=" + marked,
+		},
+		"no key": {
+			nil,
+			[]string{sshSocket + "=" + marked, "no_proxy=" + marked},
+			base + "not passed, and often needed: SSH_AUTH_SOCK no_proxy\nnot passed: 1" + others, "",
+		},
+	}
+	compared := testutil.CountCases(t, 5)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			tm := twoMembers(t)
+			if c.passEnv != nil {
+				tm.manifest(keyPassEnv, c.passEnv)
+			}
+			tm.set(c.vars...)
+			tm.check(tm.start(StartOptions{}))
+			hasParts(t, "stdout", tm.out.String(), tm.configDir()+"\n"+c.want+"ready ")
+			if strings.Contains(tm.out.String()+tm.err.String(), marked) {
+				t.Errorf("a value is in the output:\n%s%s", &tm.out, &tm.err)
+			}
+			passed := slices.DeleteFunc(slices.Clone(c.vars), func(kv string) bool {
+				return !slices.Contains(tm.core().Env, kv)
+			})
+			if got := strings.Join(passed, " "); got != c.core {
+				t.Errorf("the core gets %q, want %q", got, c.core)
+			}
+		})
+	}
 }
 
 func TestStartPrefix(t *testing.T) {
@@ -568,7 +666,7 @@ func TestStartNeedsToken(t *testing.T) {
 	t.Parallel()
 	compared := testutil.CountCases(t, 2)
 	for name, change := range map[string]func(tm *team){
-		"not set": func(tm *team) {
+		notSet: func(tm *team) {
 			tm.host.Environ = without(tm.host.Environ, func(n string) bool { return n == varToken })
 		},
 		"empty": func(tm *team) { tm.set(varToken + "=") },
@@ -581,47 +679,6 @@ func TestStartNeedsToken(t *testing.T) {
 			tm.refused(tm.start(StartOptions{}), varToken, "claude setup-token")
 		})
 	}
-}
-
-func TestStartRefusesOtherLogins(t *testing.T) {
-	t.Parallel()
-	all := []string{
-		"ANTHROPIC_AUTH_TOKEN", apiKey, "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX",
-		"CLAUDE_CODE_USE_FOUNDRY", "CLAUDE_CODE_USE_ANTHROPIC_AWS", "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
-		"CLAUDE_CODE_USE_MANTLE",
-	}
-	cases := map[string][]string{"all": all}
-	for _, name := range all {
-		cases[name] = []string{name}
-	}
-	compared := testutil.CountCases(t, 10)
-	for name, names := range cases {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			defer compared()
-			tm := twoMembers(t)
-			for _, n := range names {
-				tm.set(n + "=" + marked)
-			}
-			err := tm.start(StartOptions{})
-			tm.refused(err, "run env -u "+strings.Join(names, " -u ")+" agent-team start '"+tm.dir+"'")
-			if strings.Contains(err.Error()+tm.out.String()+tm.err.String(), marked) {
-				t.Errorf("the value is in the output: %v", err)
-			}
-		})
-	}
-	t.Run("empty", func(t *testing.T) {
-		t.Parallel()
-		defer compared()
-		tm := twoMembers(t)
-		for _, n := range all {
-			tm.set(n + "=")
-		}
-		tm.check(tm.start(StartOptions{}))
-		if len(tm.fake.lines()) == 0 {
-			t.Error("no member started")
-		}
-	})
 }
 
 func TestStartRefusesLoginSettings(t *testing.T) {
@@ -759,7 +816,7 @@ func TestStartNamesUserConfig(t *testing.T) {
 		bad  string // bad is in the refusal.
 	}{
 		"set":                 {[]string{varConfigDir + "=<there>"}, "<there>", ""},
-		"not set":             {nil, home + "/.claude", ""},
+		notSet:                {nil, home + "/.claude", ""},
 		"empty":               {[]string{varConfigDir + "="}, home + "/.claude", ""},
 		"missing on the disk": {[]string{varConfigDir + "=/none/claude"}, "/none/claude", ""},
 		"relative":            {[]string{varConfigDir + "=claude"}, "", varConfigDir + `="claude" is relative`},

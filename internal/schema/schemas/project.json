@@ -33,6 +33,11 @@
     "rebuilt_files": {
       "type": "array",
       "items": {"type": "string", "pattern": "^[^#\\r\\n][^\\r\\n]*$"}
+    },
+    "pass_env": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"}
     }
   }
 }

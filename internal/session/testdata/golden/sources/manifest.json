@@ -131,5 +131,6 @@
   "task_templates": [],
   "trust_paths": [
     "$ROOT"
-  ]
+  ],
+  "pass_env": []
 }

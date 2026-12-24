@@ -151,12 +151,16 @@ or your herdr config. Run these steps in bash, from the root of the project.
 
    Keep the token like a password, and in no file of a repository. Each new
    shell needs it. `start` does not check it: a wrong or expired token shows
-   at the first turn of a member. `start` refuses when your environment or the
-   project settings have another login, such as an API key, and names it.
+   at the first turn of a member. `start` refuses when the project settings
+   have another login, such as an API key, and names it.
 
-   The command returns when each member is ready. The members get your
-   environment. With `--task <file>`, the hub of the team (`messages.hub`,
-   here `lead`) gets the text of the file as its first message.
+   The command returns when each member is ready. The members get only listed
+   variables, such as `PATH` and `HOME`, and `start` prints their names. When
+   they need another one, such as `SSH_AUTH_SOCK` for a push, add its name to
+   [`pass_env`](docs/20-config-generator.md#72-project-files) in
+   `.agent-team/project.yaml` and build again. With `--task <file>`, the hub of
+   the team (`messages.hub`, here `lead`) gets the text of the file as its first
+   message.
 
    The members do not use your Claude config. Each session has one of its own,
    which trusts the working folders of the build, so no trust prompt comes for

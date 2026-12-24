@@ -291,7 +291,38 @@ default_team: core:teams/default
 sources:                       # optional pins of tool sources (schema 2)
   codegraph: { ref: v1.6.7 }   # tag or full commit, never a branch
 rebuilt_files: ["bin/"]        # optional: ignored files that a rebuild makes again
+pass_env: [SSH_AUTH_SOCK]      # names of variables that each member gets too
 ```
+
+**The variables of the members.** `agent-team start` passes only these variables of the caller to the members. A name
+that the caller does not have is left out. The reasons for a list are in
+[ADR 0053](90-decisions/0053-start-and-stop.md).
+
+| Variable | Why a member needs it |
+|---|---|
+| `PATH` | The programs of the user |
+| `HOME`, `USER`, `LOGNAME`, `SHELL` | git, ssh, compilers and the shell of Claude Code look there for the user and the folders |
+| `LANG`, `LANGUAGE`, `LC_*`, `TZ` | The language, the characters and the time in the output of programs |
+| `TERM`, `COLORTERM` | The colors of the screen |
+| `TMPDIR` | The folder for temporary files, which the guard trusts too |
+| `XDG_RUNTIME_DIR` | The socket of the core is there |
+| `XDG_DATA_HOME`, `XDG_CACHE_HOME` | `agent-team` in a member finds the work folder and the caches with them |
+| The names of `pass_env` | The project asks for them |
+
+`start` itself sets `HC_SESSION`, `XDG_CONFIG_HOME` and `XDG_STATE_HOME` to the core and the session,
+`CLAUDE_CONFIG_DIR` to the Claude config of the session, `AGENT_TEAM_USER_CLAUDE_DIR` to the Claude config folder of the
+user, for the guard, and `CLAUDE_CODE_OAUTH_TOKEN`, the login of the members.
+
+`pass_env` is a list of different names of variables, for all members. It has no pattern such as `AWS_*`, because a
+person must see each name, and no value, because the file is in git. A command that reads `project.yaml` refuses a name
+that agent-team sets for each member (`XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `GIT_CONFIG_*`,
+`AGENT_TEAM_USER_CLAUDE_DIR` and `DISABLE_AUTOUPDATER`), and one that is a login or a setting of the Claude session or
+the core of the caller (`HC_*`, `CLAUDE*`, `ANTHROPIC_*` and `AI_AGENT`). The build writes the names into the manifest,
+and `start` reads them there.
+
+`start` prints the names of the variables that it passed, the names of `pass_env` that are not set, the names that a
+member often needs and did not get, such as `GH_TOKEN` and `HTTPS_PROXY`, and the number of the others. It prints no
+value.
 
 A pin keeps a tool source of the core library at one version. A pin of a
 name that the core does not declare, a branch pin and a pin below the
@@ -2394,6 +2425,8 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 - `session_dir`: the absolute path of the session folder. The files of a session hold absolute paths, so a copy of the
   folder runs with the files of the original. `start`, `stop` and `hc` refuse a folder that was moved or copied.
 - `hub`: the hub of the team, or empty when the team has no `messages`. `start --task` gives the task to this member.
+- `pass_env`: the sorted names of `pass_env` of the project, or an empty list
+  ([the variables of the members](#72-project-files)).
 - Each library: name, git URL, ref, resolved commit.
 - Each member: the merged persona as JSON (its `prompt` is the rendered
   text, with the includes expanded and without a trailing newline), the
