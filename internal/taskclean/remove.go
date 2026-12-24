@@ -5,6 +5,7 @@ package taskclean
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 )
 
@@ -34,10 +35,30 @@ func (c *cleanup) removeEntry(dir *folder, e *entry, unchanged compare) error {
 		return err
 	}
 	err = removeName(dir.dir, e.name)
-	if err != nil {
-		return fmt.Errorf("remove %s: %w", quote(path), cause(err))
+	if err == nil {
+		return nil
 	}
-	return nil
+	late := namesIn(dir, e)
+	if len(late) > 0 {
+		return &StoppedError{Path: path, Reason: "it has new entries: " + late.String()}
+	}
+	return fmt.Errorf("remove %s: %w", quote(path), cause(err))
+}
+
+// namesIn returns the names in the folder e of dir. It returns none for a file,
+// and for a folder that it cannot read.
+func namesIn(dir *folder, e *entry) some {
+	child, err := dir.open(e.name, e.info)
+	if err != nil {
+		return nil
+	}
+	defer child.close()
+	list, _ := fs.ReadDir(child.dir.FS(), ".") //nolint:errcheck // see the doc comment
+	names := make(some, 0, len(list))
+	for _, item := range list {
+		names = append(names, item.Name())
+	}
+	return names
 }
 
 // inFolder calls act with the open folder e of dir. Nothing can change a part of

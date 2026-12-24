@@ -140,8 +140,7 @@ func (c *cleanup) repositories(p *plan) ([]*repository, error) {
 // hasGit reports whether dir or a folder above it has an entry .git.
 func hasGit(dir string) bool {
 	for {
-		_, err := os.Lstat(filepath.Join(dir, dotGit))
-		if err == nil {
+		if !lacksGit(dir) {
 			return true
 		}
 		parent := filepath.Dir(dir)
@@ -159,12 +158,17 @@ func (c *cleanup) commonOf(p *plan, dir string) (string, error) {
 	if err == nil {
 		return resolved(line(out)), nil
 	}
-	_, statErr := os.Lstat(filepath.Join(dir, dotGit))
-	if filepath.Dir(dir) == c.worktreesPath() && statErr != nil && !errors.Is(err, exec.ErrNotFound) {
+	if filepath.Dir(dir) == c.worktreesPath() && lacksGit(dir) && !errors.Is(err, exec.ErrNotFound) {
 		return "", nil // checkUnknown refuses the folder
 	}
 	p.broken = append(p.broken, dir)
 	return "", err
+}
+
+// lacksGit reports whether dir has no entry .git.
+func lacksGit(dir string) bool {
+	_, err := os.Lstat(filepath.Join(dir, dotGit))
+	return err != nil
 }
 
 // repositoryOf returns the repository with the git folder common.
@@ -238,9 +242,14 @@ func (c *cleanup) placeTrees(p *plan, repo *repository) {
 func (c *cleanup) checkUnknown(p *plan, repos []*repository) {
 	for _, e := range p.notTrees() {
 		path := c.task.abs(e.path)
-		if e.holdsFile() && !slices.Contains(p.broken, path) {
-			p.refusef(ruleNoWorktree, "%s is no worktree that git knows", path)
+		if !e.holdsFile() || slices.Contains(p.broken, path) {
+			continue
 		}
+		text := "%s is no worktree that git knows"
+		if e.isDir() && lacksGit(path) {
+			text = noDotGit
+		}
+		p.refusef(ruleNoWorktree, text, path)
 	}
 	var outside []string
 	for _, r := range repos {
@@ -311,7 +320,7 @@ func (c *cleanup) findBranch(p *plan, repo *repository) (*branch, error) {
 		return nil, err
 	}
 	if target != "" {
-		p.refusef(ruleSymbolic, "%s is only a name for %s", c.branchName(), target)
+		p.refusef(ruleSymbolic, "%s in %s is only a name for %s", c.branchName(), repo.dir, target)
 		return nil, nil //nolint:nilnil // the refusal says it
 	}
 	out, err := c.git(repo.dir, "rev-parse", "--verify", "-q", branchPrefix+c.branchName())
@@ -356,29 +365,29 @@ func (c *cleanup) askRemote(repo *repository) error {
 	}
 	out, err = c.git(repo.dir, "ls-remote", "--symref", remote, "HEAD")
 	if err != nil {
-		return noFetch(remote, err)
+		return noFetch(repo, remote, err)
 	}
 	named, found := strings.CutPrefix(out, "ref: "+branchPrefix)
 	if !found {
-		return refusalf(ruleNoDefault, "%s names no default branch", remote)
+		return refusalf(ruleNoDefault, "the remote %s of %s names no default branch", remote, repo.dir)
 	}
 	ref, _, _ := strings.Cut(named, "\t")
 	repo.remote, repo.main = remote, ref
 	_, err = c.git(repo.dir, "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance",
 		"--no-recurse-submodules", remote, "+"+branchPrefix+ref+":"+repo.tracking())
 	if err != nil {
-		return noFetch(remote, err)
+		return noFetch(repo, remote, err)
 	}
 	return nil
 }
 
-// noFetch returns the refusal of a remote that did not answer with err.
-func noFetch(remote string, err error) error {
+// noFetch returns the refusal of a remote of repo that did not answer with err.
+func noFetch(repo *repository, remote string, err error) error {
 	failed, ok := errors.AsType[*gitError](err)
 	if !ok || failed == nil {
 		return err
 	}
-	return refusalf(ruleNoFetch, "cannot fetch from %s: %v", remote, plain(failed.cause()))
+	return refusalf(ruleNoFetch, "cannot fetch from the remote %s of %s: %v", remote, repo.dir, plain(failed.cause()))
 }
 
 // landed reports whether the commit is in the default branch of the remote.
@@ -446,8 +455,8 @@ func (c *cleanup) refuseCommits(p *plan, b *branch) error {
 		return err
 	}
 	commits := parts(out)
-	p.refusef(ruleNotLanded, "%s has %d commits that are not in %s: %v",
-		c.branchName(), len(commits), b.repo.landing(), some(commits))
+	p.refusef(ruleNotLanded, "%s in %s has %d commits that are not in %s: %v",
+		c.branchName(), b.repo.dir, len(commits), b.repo.landing(), some(commits))
 	return nil
 }
 

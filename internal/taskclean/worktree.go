@@ -75,6 +75,10 @@ func (c *cleanup) checkTree(p *plan, t *tree) error {
 		}
 		p.refusef(ruleLocked, "%s is locked%v", t.path, plain(reason))
 	}
+	if t.full && lacksGit(t.path) {
+		p.refusef(ruleNoWorktree, noDotGit, t.path)
+		return nil
+	}
 	err = c.checkOpenWork(p, t)
 	if err != nil {
 		return err

@@ -124,7 +124,15 @@ func removeFailures() []failure {
 			h.Before = onStep(taskclean.StepRemove, 0, func(path string) error {
 				return os.WriteFile(filepath.Join(path, "added"), nil, 0o600)
 			}).Before
-		}, syscall.ENOTEMPTY, "worktrees/x"},
+		}, taskclean.ErrStopped, "worktrees/x" + isNew + "added"},
+		{"a folder is read-only later", func(tb testing.TB, w *world, _ *taskclean.Options, h *taskclean.Hooks) {
+			tb.Helper()
+			dir := filepath.Join(w.task, "briefs")
+			h.Before = onStep(taskclean.StepRemove, 0, func(string) error {
+				return os.Chmod(dir, 0o500) //nolint:gosec // a folder needs x
+			}).Before
+			tb.Cleanup(func() { check(tb, os.Chmod(dir, 0o700)) }) //nolint:gosec // a folder needs x
+		}, fs.ErrPermission, "remove "},
 		{"a record that cannot be written", at(taskclean.StepResult, func(_ *world, path string) error {
 			return os.Chmod(path, 0o400)
 		}), fs.ErrPermission, "write "},
@@ -135,7 +143,7 @@ func removeFailures() []failure {
 // says what happened, and each file is still somewhere.
 func TestFailures(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 9+6+4)
+	compared := testutil.CountCases(t, 9+6+5)
 	for _, group := range [][]failure{startFailures(), saveFailures(), removeFailures()} {
 		for _, tt := range group {
 			t.Run(tt.name, func(t *testing.T) {

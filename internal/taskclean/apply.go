@@ -208,7 +208,8 @@ func (c *cleanup) removeBranch(b *branch) error {
 		return err
 	}
 	if target != "" {
-		return &StoppedError{Path: c.branchName(), Reason: "it is only a name for " + quote(target)}
+		reason := "it is only a name for " + quote(target) + " in " + quote(b.repo.dir)
+		return &StoppedError{Path: c.branchName(), Reason: reason}
 	}
 	// git removes the ref only when it has this commit.
 	_, err = c.run(&gitRun{
