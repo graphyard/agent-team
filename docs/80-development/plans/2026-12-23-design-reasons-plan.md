@@ -472,6 +472,9 @@ ADR 0051 takes this table. The report names each choice, with the ADR as its pla
 | For the process steward of this repository, the place is the lesson file | Its choices are lesson decisions, and a lesson file has the reason | The whole design quality standard in its prompt, with no such sentence: about 2000 characters on code that it does not write |
 | A folder that does not list counts as "no file" | The message names the place, and one worktree that cannot be read does not stop the check | An error, as ADR 0043 has it for a library: the command stops at the first such folder |
 | Only a whole word for none, or the text of the form, is no choice | A true choice can start with such a word, for example "none, the rule is new" | Each choice that starts with a word for none is refused: a good report fails |
+| The lookup follows a link, also out of the worktree | A page can be a link in the repository, and it is then a right place for its reader. The lookup asks only if the file exists, so it shows nothing of a target outside. | A link is refused: a report that names such a page fails, although a reader can open it |
+| One worktree that has the file is enough, and the item does not name its repository | Almost each task has one repository, so the name would be one more part in each item that says nothing. | Each item names its repository: the form gets longer for each report. The cost of this choice: with two repositories, a file that exists only in the wrong one passes |
+| The field is the last one, after `DONE WHEN` | A new field at the end moves no field that the members know, and a project that replaces the template adds one line at the end. | A place between two other fields: the fields after it move, and the project has to find the place of the line. Such a position would work too |
 
 ## 10. The steps
 
