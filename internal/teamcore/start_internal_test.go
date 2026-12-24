@@ -876,7 +876,7 @@ func (tm *team) statusHidesToken(vars []string) {
 	tm.t.Helper()
 	tm.host.Environ = append(without(tm.host.Environ, func(n string) bool { return n == varToken }), vars...)
 	*tm.term(dev) = fakeTerm{
-		Address: "t2", Name: dev, State: stLive,
+		Address: "t2", Name: dev, State: stateLive,
 		Status: `{"app":"claude-code","state":"error","msg":"` + token + `"}`,
 		Screen: "│ " + token[:9] + " │\n│ " + token[9:] + " is not valid, and look at it\n",
 	}
@@ -1008,7 +1008,7 @@ func TestStartNamesUserConfig(t *testing.T) {
 func TestStartPrintsNoOtherValue(t *testing.T) {
 	t.Parallel()
 	tm := twoMembers(t)
-	tm.fake.ready = func(term *fakeTerm, _ string) { term.State, term.Exit = stEnded, 1 }
+	tm.fake.ready = func(term *fakeTerm, _ string) { term.State, term.Exit = stateFinished, 1 }
 	err := tm.start(StartOptions{})
 	tm.failed(err, "2 of 2 members")
 	if strings.Contains(tm.out.String()+tm.err.String()+fmt.Sprint(err), marked) {
@@ -1152,7 +1152,7 @@ func (c *memberState) show(tm *team) {
 		}
 	}
 	if c.get != 0 {
-		tm.fake.answer = answers("hc get", "", `{stateError:{"kind":"not_found"}}`, c.get)
+		tm.fake.answer = answers("hc get", "", `{"error":{"kind":"not_found"}}`, c.get)
 	}
 	if c.later == nil {
 		return
@@ -1241,9 +1241,11 @@ func TestMemberStates(t *testing.T) {
 		"dialog":                {status: statusTrust, screen: screen, want: dialog},
 		"dialog with no status": {mode: manual, status: statusNull, screen: screen, want: notInTime},
 		stateError:              {status: statusError, screen: screen + footer, want: reported},
-		"ended":                 {state: stEnded, exit: 3, status: statusNull, screen: screen, want: "exit code 3"},
-		wordGone:                {get: 3, status: statusIdle, want: "its terminal is gone"},
-		"auto, no footer":       {status: statusIdle, later: banner, want: noWords, after: 10 * time.Second},
+		"ended": {
+			state: stateFinished, exit: 3, status: statusNull, screen: screen, want: "exit code 3",
+		},
+		wordGone:          {get: 3, status: statusIdle, want: "its terminal is gone"},
+		"auto, no footer": {status: statusIdle, later: banner, want: noWords, after: 10 * time.Second},
 		"auto, only": {
 			status: statusIdle, screen: screen + "auto mode only", want: noWords, after: 10 * time.Second,
 		},
@@ -1416,7 +1418,7 @@ func TestStartFailsAtEachStep(t *testing.T) {
 		"6, a member": {func(tm *team) {
 			tm.fake.ready = func(term *fakeTerm, _ string) {
 				if term.Name == lead {
-					term.State = stEnded
+					term.State = stateFinished
 				}
 			}
 		}, "1 of 2 members", hasRecord + " core 2"},

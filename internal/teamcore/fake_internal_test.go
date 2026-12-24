@@ -67,12 +67,11 @@ const (
 	callAuth    = "claude auth status"
 	callStart   = "hc server start"
 	callStop    = "hc server stop"
+	callList    = "hc ls --json"
 	// These are faults of a member.
 	faultUnsent  = "unsent"
 	faultFooter  = "footer"
 	faultTrusted = "trusted"
-	stLive       = "live"
-	stEnded      = "finished"
 	byeScreen    = "bye\n"
 )
 
@@ -300,7 +299,7 @@ func (f *fake) hc(p *program) int {
 func (c *fakeCore) live() int {
 	n := 0
 	for i := range c.Terms {
-		if c.Terms[i].State == stLive {
+		if c.Terms[i].State == stateLive {
 			n++
 		}
 	}
@@ -331,7 +330,7 @@ func (f *fake) stop(name string) {
 	}
 	core.Serve, core.Hold = 0, 0
 	for i := range core.Terms {
-		core.Terms[i].State = stEnded
+		core.Terms[i].State = stateFinished
 	}
 }
 
@@ -387,7 +386,7 @@ func writeProcess(proc string, pid int, args, env []string) {
 // runTerm is hc run --bg. It answers before the program can report a status, but
 // for a first message (X1, Y4).
 func (f *fake) runTerm(core *fakeCore, p *program) int {
-	term := fakeTerm{State: stLive, Status: statusNull, Since: time.Now().UnixMilli()}
+	term := fakeTerm{State: stateLive, Status: statusNull, Since: time.Now().UnixMilli()}
 	cwd, rest := "", p.args[1:]
 	for len(rest) > 0 && strings.HasPrefix(rest[0], "-") && rest[0] != "--" {
 		switch rest[0] {
@@ -437,7 +436,7 @@ func (t *fakeTerm) program(argv []string) {
 		if err != nil {
 			panic(err)
 		}
-		t.State, t.Exit, t.Screen = stEnded, code, byeScreen
+		t.State, t.Exit, t.Screen = stateFinished, code, byeScreen
 	}
 }
 
@@ -508,7 +507,7 @@ func (c *fakeCore) list(p *program) int {
 	all := list.Terminals // a plain shell
 	for i := range c.Terms {
 		t := &c.Terms[i]
-		if t.State != stLive {
+		if t.State != stateLive {
 			continue
 		}
 		entry := maps.Clone(list.Terminals[0])
@@ -544,7 +543,7 @@ func (f *fake) show(c *fakeCore, p *program) int {
 			t.Status, t.Since, t.Turn = statusDone, time.Now().UnixMilli(), t.Turn+1
 		}
 		exit, since, finished := statusNull, statusNull, statusNull
-		if t.State == stEnded {
+		if t.State == stateFinished {
 			exit, finished = strconv.Itoa(t.Exit), strconv.FormatInt(t.Since, 10)
 		} else if t.Status != statusNull {
 			since = strconv.FormatInt(t.Since, 10)

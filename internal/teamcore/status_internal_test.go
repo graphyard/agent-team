@@ -6,6 +6,7 @@ package teamcore
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"path/filepath"
 	"regexp"
@@ -38,8 +39,6 @@ type statusCase struct {
 	prepare func(tm *team, term *fakeTerm)
 	line    string // line is the text after the name, with one blank between two fields.
 	screen  string // screen is the printed screen, or "".
-	// record replaces the addresses of run.json; nil keeps them.
-	record map[string]string
 }
 
 // statusCases returns the cases of TestStatus by their names. The time of the
@@ -48,6 +47,9 @@ func statusCases(at string) map[string]statusCase {
 	const shown = "the screen\n"
 	shows := func(status string) func(*team, *fakeTerm) {
 		return func(_ *team, term *fakeTerm) { term.Status, term.Screen, term.Turn = status, shown, 2 }
+	}
+	gone := func(tm *team, _ *fakeTerm) {
+		tm.core().Terms = slices.DeleteFunc(tm.core().Terms, func(t fakeTerm) bool { return t.Name == dev })
 	}
 	return map[string]statusCase{
 		stateIdle:    {prepare: shows(statusIdle), line: "idle since " + at},
@@ -62,14 +64,10 @@ func statusCases(at string) map[string]statusCase {
 		},
 		"no status": {prepare: shows(statusNull), line: "no status", screen: shown},
 		"ended": {
-			prepare: func(_ *team, term *fakeTerm) { term.State, term.Exit, term.Screen = stEnded, 7, byeScreen },
+			prepare: func(_ *team, term *fakeTerm) { term.State, term.Exit, term.Screen = stateFinished, 7, byeScreen },
 			line:    "ended since " + at + " exit code 7", screen: byeScreen,
 		},
-		wordGone: {
-			prepare: func(tm *team, _ *fakeTerm) {
-				tm.core().Terms = slices.DeleteFunc(tm.core().Terms, func(t fakeTerm) bool { return t.Name == dev })
-			}, line: wordGone,
-		},
+		wordGone: {prepare: gone, line: wordGone},
 		"unknown": {
 			prepare: shows(`{"app":"another","state":"idle"}`),
 			line:    `unknown since ` + at + ` {"app":"another","state":"idle"}`, screen: shown,
@@ -85,16 +83,22 @@ func statusCases(at string) map[string]statusCase {
 		},
 		"started again": {
 			prepare: func(tm *team, term *fakeTerm) {
-				term.State = stEnded
+				term.State = stateFinished
 				tm.core().Terms = append(tm.core().Terms, fakeTerm{
-					Address: "t9", Name: dev, State: stLive, Status: statusWorking, Since: term.Since,
+					Address: "t9", Name: dev, State: stateLive, Status: statusWorking, Since: term.Since,
 				})
+				// hc hides an ended terminal by default. A list that has one gives no wrong word.
+				tm.fake.answer = answers(callList, fmt.Sprintf(`{"terminals":[
+					{"address":"t9","name":%q,"state":"live"},{"address":%q,"name":%q,"state":"finished"}]}`,
+					dev, term.Address, dev), "", 0)
 			}, line: "working since " + at + " no turn yet",
 		},
 		"a start that stopped before it": {
 			prepare: func(tm *team, _ *fakeTerm) {
-				tm.core().Terms = slices.DeleteFunc(tm.core().Terms, func(t fakeTerm) bool { return t.Name == dev })
-			}, line: "not started", record: map[string]string{lead: "t1"},
+				gone(tm, nil)
+				tm.writeJSON(filepath.Join(tm.dir, recordFile),
+					map[string]any{keySchema: 1, "core": coreName, members: map[string]string{lead: "t1"}})
+			}, line: "not started",
 		},
 		"an earlier day": {
 			prepare: func(_ *team, term *fakeTerm) {
@@ -117,7 +121,7 @@ func (c *statusCase) check(tm *team, at string) {
 		tm.t.Errorf("stdout:\n%s\nwant:\n%s", got, want)
 	}
 	for _, call := range tm.fake.calls {
-		if call.line != "hc ls --json" && !strings.HasPrefix(call.line, "hc get --json t") &&
+		if call.line != callList && !strings.HasPrefix(call.line, "hc get --json t") &&
 			!strings.HasPrefix(call.line, "hc read --lines 0 t") {
 			tm.t.Errorf("call %q", call.line)
 		}
@@ -140,10 +144,6 @@ func TestStatus(t *testing.T) {
 				c := statusCases(at)[name]
 				tm := running(t)
 				c.prepare(tm, tm.term(dev))
-				if c.record != nil {
-					tm.writeJSON(filepath.Join(tm.dir, recordFile),
-						map[string]any{keySchema: 1, "core": coreName, members: c.record})
-				}
 				c.check(tm, at)
 			})
 		})
@@ -160,10 +160,10 @@ func TestStatusExitCode(t *testing.T) {
 		tm.check(tm.start(StartOptions{}))
 		tm.out.Reset()
 		at := time.Now().Format(time.TimeOnly)
-		tm.term(dev).State, tm.term(dev).Exit = stEnded, 1
+		tm.term(dev).State, tm.term(dev).Exit = stateFinished, 1
 		for _, name := range []string{lead, "y"} {
 			*tm.term(name) = fakeTerm{
-				Address: tm.term(name).Address, Name: name, State: stLive, Status: statusTrust,
+				Address: tm.term(name).Address, Name: name, State: stateLive, Status: statusTrust,
 				Since: tm.term(name).Since, Screen: "Is this a project you trust?\n", Turn: 1,
 			}
 		}
@@ -215,7 +215,7 @@ func TestStatusRefuses(t *testing.T) {
 				}
 				return 0, false
 			}
-		}, []string{"the core ended"}, []string{"hc ls --json", "hc get --json t2"}},
+		}, []string{"the core ended"}, []string{callList, "hc get --json t2"}},
 		noProc: {func(tm *team) { tm.host.Proc = filepath.Join(tm.t.TempDir(), "none") }, nil, nil},
 	} {
 		t.Run(name, func(t *testing.T) {

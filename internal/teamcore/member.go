@@ -283,11 +283,12 @@ func (r *run) judge(ctx context.Context, m *member, report json.RawMessage) {
 		m.reason = "it reports an error"
 	case s.App == appClaude && (s.State == stateIdle ||
 		(m.task != "" && (s.State == stateWorking || s.State == stateDone))):
-		screen := ""
-		if m.Mode == modeAuto {
-			screen = r.read(ctx, m)
+		if m.Mode != modeAuto {
+			m.ready = true
+			return
 		}
-		m.ready = m.Mode != modeAuto || showsAuto(screen)
+		screen := r.read(ctx, m)
+		m.ready = showsAuto(screen)
 		if !m.ready && s.State == stateIdle {
 			r.noWords(m, screen)
 		}

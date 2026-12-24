@@ -201,8 +201,7 @@ func without(env []string, drop func(name string) bool) []string {
 // variable of herdr, which can choose another core or terminal, and without the
 // token of the members, which only hc server start gets.
 func coreEnv(env []string, s *session.Session, name string) []string {
-	return append(withoutCore(env), entry(varSession, name), entry(varConfigHome, s.ConfigHome),
-		entry(varStateHome, s.StateHome))
+	return core{name: name, config: s.ConfigHome, state: s.StateHome}.ownEnv(env)
 }
 
 // withoutCore returns env without the variables that choose a core, and without

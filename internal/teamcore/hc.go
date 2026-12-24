@@ -22,21 +22,31 @@ import (
 // hc. A nil ctx never ends.
 func (h *Host) HC(ctx context.Context, dir string, args []string) (int, error) {
 	h = h.withDefaults()
-	s, last, err := started(dir)
-	if err != nil {
-		return 1, err
-	}
-	_, err = h.runningCore(s, last.Core)
-	if err != nil {
-		return 1, err
-	}
-	hc, err := h.find(progHC)
+	c, _, err := h.connect(dir)
 	if err != nil {
 		return 1, err
 	}
 	return h.run(orBackground(ctx), &program{
-		path: hc, args: args, env: coreEnv(h.Environ, s, last.Core), stdin: h.Stdin, stdout: h.Stdout, stderr: h.Stderr,
+		path: c.hc, args: args, env: c.env, stdin: h.Stdin, stdout: h.Stdout, stderr: h.Stderr,
 	})
+}
+
+// connect returns the connection to the core of the session folder dir, and the
+// record of its start. It returns an error unless that core runs.
+func (h *Host) connect(dir string) (*connection, record, error) {
+	s, last, err := started(dir)
+	if err != nil {
+		return nil, record{}, err
+	}
+	pid, err := h.runningCore(s, last.Core)
+	if err != nil {
+		return nil, record{}, err
+	}
+	hc, err := h.find(progHC)
+	if err != nil {
+		return nil, record{}, err
+	}
+	return &connection{h, s, last.Core, hc, coreEnv(h.Environ, s, last.Core), pid}, last, nil
 }
 
 // runningCore returns the PID of the core name of s. It returns an error unless
