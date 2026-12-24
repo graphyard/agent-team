@@ -4,20 +4,17 @@ Date: 2026-12-23. Step S2a1 of the
 [orchestrator design](../../40-orchestrator.md#72-s2a1-start-and-stop). Branch:
 `task/2026-12-23-start-stop`.
 
-This plan holds no product code. "Tried on" lines come from read-only commands
-and from throwaway programs. Facts with a P or U number are in the
-research pages [30](../../10-research/30-orchestrator-probes.md),
+This plan holds no product code. "Tried on" lines come from read-only commands and from
+throwaway programs. Facts with a P or U number are in the research pages
+[30](../../10-research/30-orchestrator-probes.md),
 [40](../../10-research/40-readme-probes.md) and
-[50](../../10-research/50-start-stop-probes.md). V1 to V9 are the findings on the
-viewer in page 50. "Manual" is the text in the binary of hc 0.1.23, and "app guide"
-is the guide of herdr-app 0.1.21: both were read, not run. PR and PC numbers are the
-probes of section 6.
+[50](../../10-research/50-start-stop-probes.md), which also has V1 to V9 (the viewer) and N1
+to N9 (the start and the end of a core). "Manual" is the text in the binary of hc 0.1.23, and
+"app guide" is the guide of herdr-app 0.1.21: both were read, not run. PR and PC numbers are
+the probes of section 6.
 
-**Owner decisions of 2026-12-23.** SS-1: the three landings of section 1. SS-2:
-`stop` always ends the team, and keeps a folder with an unknown entry. SS-3: the app
-opens only with `--app`. SS-4: members get the `PATH` of the caller. SS-5: one window
-of the app shows every team, through a viewer core. SS-6: `start --app` makes the team
-space again for each new build.
+**Owner decisions of 2026-12-23.** SS-1: the landings (section 1). SS-2: `stop` always ends
+the team (4.2, 4.4). SS-3: `--app`. SS-4: `PATH` (section 2). SS-5 to SS-10: the viewer (4.5).
 
 ## 1. The landings
 
@@ -27,12 +24,11 @@ space again for each new build.
 | B. Removal | `stop` removes the session folder. `--keep`. | `B-119` | SS-2 | `prune`, which gets an item of its own |
 | C. App and hold | `start --app`: the viewer, the window, the team space, the `work` tab. The hold that keeps the machine awake. | `B-195`, `B-144` | SS-5, and part 3 of S2a1-W | Task spaces (S2h) |
 
-- **A lands with this task.** B and C are tasks of their own. They need A, and not each
-  other.
-- **Why the removal is not in A.** It deletes files, and it trusts the check that the
-  core is gone. That check must run in real use first.
+- **A lands with this task**, with the whole ADR 0053. B and C are tasks of their own, which
+  need A and not each other. The docs go in the same commit as their code.
+- **Why the removal is not in A.** It trusts the check that the core is gone, which must run
+  in real use first.
 - **Why the app is not in A.** Its probes (PC1 to PC5) do not block a team with no window.
-- The docs go in the same commit as their code. ADR 0053 lands whole with A.
 
 ## 2. Rules for each command
 
@@ -57,13 +53,21 @@ The files of a session hold absolute paths, so a copy runs with the files of the
 | Each other `HC_*` | Removed | `HC_SOCKET` wins over `HC_SESSION` (P15). A kept `HC_TERMINAL_ID` can name a wrong terminal (P1). |
 | `CLAUDE_CONFIG_DIR` | Passed. `start` prints its value, or `not set`. | S2a1-W, part 1 |
 | `AI_AGENT`, and each `CLAUDE*` but `CLAUDE_CONFIG_DIR` | Removed only when `CLAUDECODE` is set. `start` prints the names. | The caller is a Claude session, and these variables tie a child to it. In a plain shell they are choices of the user, such as a provider. |
-| Each other one, also `PATH` | Passed | An explicit `hc server start` gives the core the environment of the caller (manual, PR1). |
+| Each other one, also `PATH` | Passed | An explicit `hc server start` gives the core the environment of the caller, with the same `PATH` (N2). |
 
 `start` prints no other value, because it can be a secret. A `CLAUDE_CONFIG_DIR` that is
 relative or names no folder is exit 1, before anything starts. Not set is valid.
 
-**The core name.** `<prefix><session id>`, as in the design. `hc` decides about its length,
-and `start` prints the error of `hc` (PR1).
+**The core name.** `<prefix><session id>`, as in the design. `hc` refuses a name that is too
+long, and starts no core (N3). It counts the socket path of the holder, the longest one (N9).
+With the folder `/run/user/1000/herdr-core/` and the limit of 107 bytes, a core name has at
+most 60 characters (for the path of the core alone: 76). The prefix `agent-team-` and the end
+of an ID from `build` take 32, so a **team name has at most 28** (for the core alone: 44).
+The schema allows 32, so 29 to 32 fail. With `--hc-prefix at-test-` it is 31.
+
+`start` finds this in step 4 of 4.1, prints the error of `hc`, and adds `use a shorter
+--hc-prefix, or build with a shorter --id`. `start` alone is enough: `build` does not know
+the prefix or the socket folder, and a new build takes one command.
 
 **Exit codes.** 0: done. 1: failed or refused. 2: usage. `hc` returns the code of `hc`.
 
@@ -71,9 +75,9 @@ and `start` prints the error of `hc` (PR1).
 folder. The second caller does not wait, and exits 1. The system frees the lock when the
 process ends. Each command reads the manifest again after it has the lock.
 
-**The start record.** `run.json`, next to `manifest.json`: `schema`, `core`,
-`started`, and the `model` and `effort` of each member. C adds
-`machine`. The design has `state/run.json`: a third folder with the name `state` (`B-226`).
+**The start record.** `run.json`, next to `manifest.json`: `schema`, `core`, `started`, and
+the `model` and `effort` of each member. C adds `machine`. The design has `state/run.json`:
+a third folder with the name `state` (`B-226`).
 
 ## 3. States and their sources
 
@@ -83,17 +87,16 @@ On Linux, the commands find a core in `/proc`: a process `herdr-core serve` or
 `herdr-core hold`, with its `HC_SESSION` and `XDG_CONFIG_HOME`. They never ask `hc`, which
 starts a stopped core (U2).
 
-*Tried on:* a read-only script, `python3 cores.py`, 2026-12-23: 16 processes of
-`herdr-core`, `hc` and `herdr-app`, 0 unreadable. Each team had one `serve` and one `hold`
-with the `HC_SESSION` and the `XDG_CONFIG_HOME` of its session.
+*Tried on:* a read-only script, `python3 cores.py`: 16 processes of `herdr-core`, `hc` and
+`herdr-app`, 0 unreadable. Each team had one `serve` and one `hold` with its own values.
 
 | State | How it looks | Source | `start` | `stop` |
 |---|---|---|---|---|
 | Down | No process has the name or the folder | U2, P11 | Goes on | Ends no core. Goes to the folder. |
-| Ours | `serve` with our name and our folder | P11, the script | Refuses: `the team runs already` | Ends it |
+| Ours | `serve` with our name and our folder. It has no `hold` before its first terminal (N1). | P11, the script | Refuses: `the team runs already` | Ends it |
 | Name taken | Our name with another folder | P11 (both values are readable) | Refuses, and prints the folder | Refuses, and prints the folder |
 | Other name | Our folder with another name, such as a team that a person started with `hc` | The script | Refuses, and prints the name | Ends the core with that name |
-| Holder only | `hold` and no `serve` | Not known if it occurs: PR2 | Refuses, and prints the PID | Waits, then fails |
+| Holder only | `hold` and no `serve` | Not seen after a stop (N6). Not known after a crash. | Refuses, and prints the PID | Waits, then fails |
 | Unreadable | A `herdr-core` process of this user, with no readable environment | Not seen | Refuses, and prints the PID | Refuses, and prints the PID |
 | No `/proc` | macOS | P11 | Section 5, macOS | Section 5, macOS |
 
@@ -116,7 +119,7 @@ turns of a member.
 | Another dialog | `blocked` with other values | U6 | Fails with the name and the screen |
 | A dialog with no status | `null` until the limit, for example an MCP dialog | P4a | Fails with the name and the screen |
 | Error | Status `error` | Manual | Fails with the name and the screen |
-| Ended | `finished` | U11, PR2 | Fails with the exit code and the last screen |
+| Ended | `finished`, with `exit_code`. `hc run --bg` can still say `live` (N5). | U11, N5 | Fails with the exit code and the last screen |
 | Gone | `hc get` exits 3 | Manual, U2 | Fails: `the core ended during the start` |
 
 One run names each member that is not ready. If a new version of Claude Code changes the
@@ -142,8 +145,9 @@ blocked, and the prompt stays open.
    again, now with the cursor on `Yes, I trust this folder`.
 7. It presses `enter`, and prints `<member>: accepted the trust prompt for <path>`.
 
-A path that is cut or wrapped fails check 4, so the prompt stays open (PR4). The
-accept writes the path to the Claude config of the user, so the README says it.
+A path that is cut or wrapped fails check 4, so the prompt stays open (PR4). A terminal of
+`hc run --bg` had 200 columns (N5). The accept writes the path to the Claude config of the
+user, so the README says it.
 
 ## 4. The commands
 
@@ -156,26 +160,24 @@ accept writes the path to the Claude config of the user, so the README says it.
 | 1 | Check the arguments: the session, the prefix (`[a-z0-9-]`), `CLAUDE_CONFIG_DIR`, and the task file (not empty, at most 100 KiB). Find `hc` on the `PATH`. | Nothing | Exit 1. A bad flag is exit 2. |
 | 2 | Take the lock. Look for the core (3.1). | `run.lock` | Exit 1 |
 | 3 | Write `run.json` through a temporary file and a rename | `run.lock` | Exit 1 |
-| 4 | `hc server start`. Its output must have the core name and `live: 0`. | The record, and possibly a core | Exit 1 with the error of `hc` |
+| 4 | `hc server start`. The process with the `pid` of its output must be ours (3.1), and `live` must be 0. | The record, and possibly a core | Exit 1 with the error of `hc`, or `a core ran already` |
 | 5 | `hc run --bg <args>` for each member, in the order of `members.json`. The first one gets the text of `--task` as its last argument. | The core and the members before this one | Starts no other member. Goes to step 7. |
 | 6 | Wait for each member (3.2), and answer trust prompts (3.3) | The core and all members | Prints each member that is not ready |
 | 7 | Print the result | | Exit 0, or exit 1 with the two ways to go on |
 
 - **`start` never ends what it started**, so a person can answer the dialog and go on.
-- **The record comes before the core**, so after a crash at any step, `stop` and `hc` know
-  the core name. The design writes it last.
-- **All members start before the wait**, so one run shows each problem.
-- **Ctrl+c** ends the running `hc` command and goes to step 7, with exit 1.
+- **The record comes before the core**, so after a crash, `stop` and `hc` know its name.
+- **The output of `hc server start` does not name the core.** Its `core.name` is the host
+  name. It exits 0 also when the core ran before (N1), so only `live` and the process count.
+- **`start` keeps the `address` that `hc run` prints** (for example `t4`) and uses it in
+  each later call. A finished terminal of an earlier start can have the same name (N7).
+- **Ctrl+c** ends the running `hc` command and goes to step 7, with exit 1. The core has a
+  session of its own (N4), so ctrl+c does not reach it.
 
 Output: the core and the version of `hc`, `CLAUDE_CONFIG_DIR`, one line for each accepted
 prompt and each ready member, and the commands to attach to the first member and to stop.
-On a failure, stderr has one part for each member that is not ready:
-
-```text
-agent-team: reviewer is not ready: blocked (permission: <message>)
-    <the visible screen, indented>
-The core still runs. Answer the dialog with the attach command, or run the stop command.
-```
+On a failure, stderr has the name, the status and the screen of each member that is not
+ready. Then it says that the core still runs.
 
 ### 4.2 `agent-team stop [--keep] <session>`
 
@@ -189,14 +191,13 @@ The core still runs. Answer the dialog with the attach command, or run the stop 
 | 6 | A | Wait up to 10 seconds until no `serve` and no `hold` has the folder or the name. Then look for 5 seconds more. | The core, or a new one | Exit 1 with the PID and the folder of the core. The session folder stays. |
 | 7 | B | Without `--keep`: remove the folder (4.4) | A part of the folder | Exit 1 with the path of the rest |
 
-- **No `hc kill` for each member**: `server stop` ends each terminal (manual).
 - **After step 5, `stop` never calls `hc` on the team core.** It would start it.
-- **Step 4 is before step 5**, because a link starts a stopped core again (V4).
-- The two times are choices. PR2 and PC2 measure them.
+- The two times are choices. In N6, on an idle machine with two terminals, both processes
+  were gone at the first look, about 0.2 seconds after the stop, and none came back in 3.4
+  seconds. A real team was not measured. PC3 measures a link.
 - A program that a member detached can survive (manual). `stop` does not look for it.
 
-Output: `stopped <core>` or `<core> was not running`. Then `kept <folder>`, or
-`removed <folder>` (B).
+Output: `stopped <core>` or `<core> was not running`. Then `kept <folder>` or `removed <folder>`.
 
 **A link that a person made by hand, in landing A.** Another core can have a link to
 the team core (`hc machine add`). `stop` does not see it. After step 5, the link starts
@@ -226,7 +227,7 @@ The next `start` of the session then refuses.
 `--print-env` prints lines for `eval`, with each value in shell quotes:
 
 ```text
-unset HC_SCOPE HC_SOCKET HC_TERMINAL_ID HC_TERMINAL_SOCKET
+unset HC_SCOPE HC_SOCKET
 export HC_SESSION='agent-team-default-20261224-021043-ffac'
 export XDG_CONFIG_HOME='<session>/herdr/config'
 export XDG_STATE_HOME='<session>/herdr/state'
@@ -237,9 +238,8 @@ subshell, because `git` and `gh` read `XDG_CONFIG_HOME`.
 
 ### 4.4 The removal of a session folder (landing B)
 
-This part has the highest cost if it is wrong. It removes one thing: the folder
-`<project>/.agent-team/sessions/<session id>`. It never touches
-`.agent-team/state/`, the work folder, the folder of the viewer, or another session.
+It removes one thing: the folder `<project>/.agent-team/sessions/<session id>`. It never
+touches `.agent-team/state/`, the work folder, the viewer, or another session.
 
 | Check, after the core is down | If it fails, the whole folder stays |
 |---|---|
@@ -264,9 +264,8 @@ How it removes, with each path relative to an `os.OpenRoot` of `sessions/`, so t
 3. `RemoveAll`, which removes a link and not its target. If it fails, print the path that
    is left and exit 1.
 
-*Tried on:* a throwaway program with these steps, `go run ./rm`, go1.27.5. It kept the
-targets of two links, and refused a session that is a link and an ID with dots. A
-read-only part failed, and the renamed folder stayed.
+*Tried on:* a throwaway program, `go run ./rm`. It kept the targets of two links, and refused
+a session that is a link and an ID with dots. After a read-only part, the renamed folder stayed.
 
 *Tried on:* the known entries, with `ls -A` on the 14 session folders of this project. 11
 pass. 3 have `herdr/config/Code`, of 23 to 25 MB, with a session database. VS Code wrote
@@ -277,16 +276,16 @@ removed. Python writes `__pycache__` there, so a check of each file would keep r
 
 ### 4.5 The viewer and the hold (landing C)
 
-**The viewer** is one herdr core for each user. The window of the app is open on it.
-Each team that starts with `--app` is a machine of the viewer (V1 to V3).
+**The viewer** is one herdr core for each user. Its window shows only the
+teams that started with `--app`, each one as a machine (V1 to V3). `start --app` on a running
+team adds it. The app opens a shell in an empty viewer (P10). That shell is no agent.
 
 | Part | Value |
 |---|---|
 | Core name | `agent-team-viewer`. `start` refuses a team core with this name, which `--id viewer` gives. |
 | Folders | `<data home>/agent-team/viewer/`: `config/`, `state/`, `app/` (the `HERDR_APP_HOME`), `links/`, `viewer.lock`. Mode 0700. Next to `work/`, so no project owns them, and no removal reaches them. |
-| Who starts it | `start --app`, when it does not run |
-| Who ends it | No command (question Q2). An open window would start it again (U3). |
-| Machine name | `<project folder>-<team>-<4 hex of the hash of the session path>` (question Q1) |
+| Start and end | `start --app` starts it when it does not run. The user ends it, with the command in the README (SS-8). It stays when the last team stops: its window can be open, its shell can hold work, and an open window starts it again (U3). |
+| Machine name | `<project folder>-<team>-<4 hex of the hash of the session path>` (SS-7): each team can have the name `default`, and `stop` must remove only its own link |
 | Link record | `links/<machine name>` holds the path of the session. One file for each team. |
 
 **The link** is `hc machine add --via "'<agent-team>' link '<session>'" --name <machine> --session <core>`
@@ -319,27 +318,25 @@ After a failure, `start` prints the step and `the team runs`, and exits 1. The s
 space and of the tab starts with `env -u XDG_CONFIG_HOME -u XDG_STATE_HOME <shell>`, so that
 a program in it does not write into the session folder.
 
-**A new build gets a new space** (SS-6), because the app keeps a space by the machine and
-its core. For the same core it comes back (V6, V9), and for a new one it does not (V8).
-Steps 6 to 8 look first, so a repeated `start --app` makes no second space.
+**A new build gets a new space** (SS-6): a space comes back for the same core (V6, V9), and
+not for a new one (V8). Steps 6 to 8 look first, so a second run makes no second space.
 
-- **One tab for each member**, so that a person finds each one by its name. The probe had
-  the tabs `work` and `lead`, and does not say what the label alone does (PC4, Q6).
+- **One tab for each member, with its name** (SS-10): a member that is blocked is one click
+  away. What the label alone does is not known (PC4).
 - `view.json` of the app can keep entries of old builds, which show nothing after
   `machine rm` (V7). agent-team never writes that file: its format belongs to the app.
 
-**`stop`, step 4.** It takes `viewer.lock`.
+**`stop`, step 4.** With no link record it does nothing. Else it takes `viewer.lock`.
 
 | State | What `stop` does |
 |---|---|
-| No link record | Nothing |
 | The viewer runs | `hc machine rm <machine>` in the viewer, then deletes the record. The space leaves the window (V7). |
 | The viewer is down | Calls no `hc`, which would start it. No link can act now. The record stays, and step 3 of the next `start --app` removes the link. |
 | `machine rm` fails | Goes on. The guard does not start the core again. Step 6 of 4.2 looks. |
 
 **The limit.** The viewer reaches every team. A member gets the `HC_SESSION` of its own
 core, and `start` removes the one of the caller, so no member inherits the name of the
-viewer. A member that sets it on purpose reaches the viewer (H2; question Q3).
+viewer, and a test pins it (SS-9). A member that sets it on purpose reaches the viewer (H2).
 
 **The hold** lasts while the core runs. `start` adds one terminal to the team core,
 `keep-awake`, with
@@ -348,41 +345,34 @@ or `caffeinate -i` on macOS. It ends with the core. If the program is missing, o
 member has that name, `start` prints a line and does not fail.
 
 *Tried on:* `systemd-inhibit --what=idle:sleep --who=plan-probe --why=probe --mode=block systemd-inhibit --list --no-legend`
-on Linux: the list had 1 line of `plan-probe`. In an hc terminal: PR5.
+on Linux: the list had 1 line of `plan-probe`. In a terminal of a core, the hold was there,
+and was gone 1 second after `hc server stop` (N8).
 
 ## 5. Edge cases
 
 | Case | Answer |
 |---|---|
-| A core with this name runs | 3.1: `start` refuses. It never joins a core. |
-| `start` two times at once | The lock: the second one exits 1. |
-| Ctrl+c in the middle | 4.1: the core stays, and `start` prints the stop command. |
-| A member ends at once, never gets ready, or is `null` for long | 3.2: fail with the screen, after 120 seconds at most |
-| A trust prompt for a path outside `trust_paths` | 3.3, check 4: no key. Fail with the screen. |
-| A window that starts the core again after `stop` | 4.2, step 3 refuses first. Step 6 sees a new core. |
-| A session that starts again after `stop` | The app sets `keep` on the terminals that it shows (app guide), and kept ones come back as shells (manual). Then `live` is not 0, and step 4 of 4.1 fails: `build again`. |
+| Answered in the section of the step | A core with this name runs: 3.1. Two starts at once: section 2, the lock. Ctrl+c: 4.1. A member that ends at once or never gets ready: 3.2. A path outside `trust_paths`: 3.3, check 4. A window that starts the core again: 4.2, steps 3 and 6. `stop` from a terminal of its own core: 4.2, step 2 (step S2c decides about the orchestrator, P14). A file of a user in the session folder: 4.4. |
+| The user logs out | Not tried. `hc` reports `keeps_running_after_logout: true` (N1). |
+| A core name that is too long | Section 2: step 4 of `start` fails, and no core starts. |
+| A session that starts again after `stop` | It starts: `live` is 0, `finished` counts the old terminals, and a used name is free (N7). But the app sets `keep` on the terminals that it shows (app guide), and kept ones come back as shells (manual). Then `live` is not 0, and step 4 of 4.1 fails: `build again`. |
 | A read-only session folder | `run.lock` cannot be written: exit 1 before anything starts |
 | A path with a space | Arguments go to `hc` as a list, with no shell. Printed commands use `herdr.ShellQuote`. |
 | `hc` is missing | `start`, `hc`: exit 1 in step 1. `stop`: only when a core runs. |
 | Another version of `hc` | `start` prints the version and goes on. If a field that it needs is missing, it exits 1 and names the field and the version. |
 | A session folder that is moved, copied, a link, or from an older build; `CLAUDE_CONFIG_DIR` not set, relative, or missing | Section 2 |
 | `stop` on a core that is gone, or that never started | 4.2: calls no `hc` on it, handles the folder, exit 0 |
-| `stop` from a terminal of its own core | 4.2, step 2. Step S2c decides about the orchestrator (P14). |
-| A file of a user in the session folder | 4.4: the team ends, and the folder stays |
 | macOS | `start` relies on the output of `hc server start`: with `live` above 0 it refuses. `hc` runs without the check of 4.3, step 3. `stop` runs `hc server stop`, keeps the folder, says that it cannot confirm the end of the core, and exits 1. |
 
 For landing C:
 
 | Case | Answer |
 |---|---|
+| Answered in 4.5 | The viewer is down at `stop`, or `machine rm` fails: the `stop` table. The last team stops: "Start and end". A second `start --app` while the window is open: step 5 uses the window. The shell of the space has the folders of the session: `env -u`, and PC4 shows if the form works. |
 | Two projects whose teams have the same name; two sessions of one team | The machine name has the hash of the session path. The space name is `<project folder> <team>`. |
-| The viewer is down at `stop`; `machine rm` fails | 4.5, `stop` |
 | `stop` ended in the middle, or a deleted session folder | The guard starts no core. The next `start --app` removes the link (step 3). |
-| The last team stops | The viewer stays (Q2). |
 | The window is closed, and the viewer runs | The teams go on. `start --app` on a running team does only the app steps: it opens the window, and the spaces come back (V6). A plain `start` still refuses. |
-| A second `start --app` while the window is open | Step 5 uses the window. The new team gets its space. |
 | `herdr.space` on a member with the ID of a space of the viewer | The app guide has two texts: the label works without the prefix, and terminals of another machine stay out unless the app started them. PC4 decides. |
-| The shell of the space has the folders of the session | `env -u` (4.5). PC4 shows if the form works. |
 | The socket path is too long; no display; the app is not installed | Step 0. A start without `--app` needs none of them. |
 | macOS | A link, a window and a display were never probed there. `stop` calls `machine rm` with no look at the viewer. |
 
@@ -391,7 +381,7 @@ For landing C:
 On Linux, in one bash shell outside the team. No probe changes your personal settings. No
 command can reach your default core: each function fails when the core name is empty.
 
-### 6.1 Before landing A: PR1 to PR5
+### 6.1 Before landing A: PR3 and PR4
 
 > **WARNING.** PR3 and PR4 start Claude Code with a throwaway config folder that
 > has a copy of your credentials file. If Claude Code renews the login during the
@@ -403,25 +393,6 @@ command can reach your default core: each function fails when the core name is e
 base=$(mktemp -d /tmp/at-probe.XXXXXX); mkdir "$base/c" "$base/s"; echo "$base"
 core() { env -u HC_SOCKET -u HC_SCOPE -u HC_TERMINAL_ID -u HC_TERMINAL_SOCKET \
   HC_SESSION="${name:?}" XDG_CONFIG_HOME="$base/c" XDG_STATE_HOME="$base/s" "$@"; }
-procs() { for p in $(pgrep -x herdr-core; pgrep -x herdr-app); do
-  grep -qzx "HC_SESSION=${name:?}" "/proc/$p/environ" 2>/dev/null && ps -o pid=,pgid=,sid=,args= -p "$p"; done; date +%T.%N; }
-
-# PR1: the output of server start, two times, and the environment of a terminal
-name=at-test-pr1
-AT_PROBE=yes AT_PATH="$PATH" core hc server start; echo "exit $?"
-core hc run --bg --name m1 -- sleep 600
-core hc server start; echo "exit $?"
-core hc run --bg --name e1 -- sh -c 'echo "probe=$AT_PROBE"; [ "$PATH" = "$AT_PATH" ] && echo "path: same" || echo "path: other"; sleep 60'
-sleep 1; core hc read --lines 0 e1
-name=at-test-pr$(printf 'x%.0s' $(seq 90)); core hc server start; echo "exit $?"; procs; core hc server stop; echo "exit $?"
-
-# PR2: the end of the core, a member that ends at once, a name that is used again
-name=at-test-pr1
-core hc run --bg --name m2 -- sh -c 'echo bye; exit 3'; sleep 1
-core hc get --json m2; core hc read --lines 0 m2; echo "exit $?"
-procs; core hc server stop; for i in 1 2 3 4 5 6; do procs; sleep 0.5; done
-core hc server start; core hc run --bg --name m1 -- sleep 5; echo "exit $?"
-core hc server stop; sleep 3; procs
 
 # PR3: a first message to a member on the trust prompt
 name=at-test-pr3; mkdir "$base/claude" "$base/home" "$base/w1"
@@ -443,21 +414,12 @@ cc run --bg --name m4 --cwd "$long" -- claude --strict-mcp-config
 cc run --bg --name m5 --cwd "$base/link" -- claude --strict-mcp-config; sleep 5
 cc read --lines 0 m4; cc read --lines 0 m5; cc server stop
 rm -f "$base/claude/.credentials.json"; ls -A "$base/claude"
-
-# PR5: the hold in a terminal of the core
-name=at-test-pr5; core hc server start
-core hc run --bg --name keep-awake -- systemd-inhibit --what=idle:sleep --who=at-probe --why=probe --mode=block sleep infinity
-sleep 1; systemd-inhibit --list | grep at-probe; echo "grep exit $?"
-core hc server stop; sleep 1; systemd-inhibit --list | grep at-probe; echo "grep exit $?"
 ```
 
 | Probe | If the result differs from the plan |
 |---|---|
-| PR1 | If the core does not get the environment of the caller, part 1 of S2a1-W needs a new design. If the second `start` fails or has other fields, step 4 of 4.1 changes. |
-| PR2 | If a `hold` stays, 4.2 waits only for `serve`, and the removal needs a new rule. If the end takes more than 5 seconds, the limit increases. If a used name is refused, `start` runs `hc rm` first. |
 | PR3 | If `run --bg` waits for the delivery, `start` runs it next to the loop of 3.2. If the message is lost after the accept, a first start with `--task` needs a trusted folder, and the README says so. |
 | PR4 | If a long path is on more than one line, the prompt stays open for it, and the README says so. If the screen shows the link and not its target, check 4 of 3.3 loses a part. |
-| PR5 | If the hold stays after `server stop`, it cannot be a terminal of the core. |
 
 ### 6.2 Before the task of landing C: PC1 to PC5
 
@@ -539,14 +501,14 @@ proc folder for its `serve` and `hold`. The code takes the proc folder as a para
 **How it stays true.**
 
 1. Its answers are files in `testdata/hc/`, copied from the outputs of the probes, with
-   the version. No answer is typed from memory.
+   the version. No answer is typed from memory. The outputs hold the host name, the user
+   name and paths of the owner: the files have other values there.
 2. One contract test has the calls and the facts that the plan uses, with a fixed count.
    `make test` runs it on the fake, and `go test -tags live` on the real `hc`. The owner
    runs it before each landing, and when `hc` gets a new version.
 3. `start` fails when a field that it needs is missing.
 
-"Fake" is `make test`. "Live" is run by the owner. Each fake test fails first,
-because the command does not exist or the text is not there.
+"Fake" is `make test`. "Live" is run by the owner. Each fake test fails first.
 
 | Criterion | Test | Where | Mutant that it must catch |
 |---|---|---|---|
@@ -558,6 +520,7 @@ because the command does not exist or the text is not there.
 | T1 | `TestMemberStates`: one case for each row of 3.2, with a fixed count | Fake, `testing/synctest` | Count `null` as ready. Skip the screen check. |
 | T1 | `TestStartRefuses`: one case for each core state of 3.1 | Fake | Match the name only. Match `serve` only. |
 | T1 | `TestStartFailsAtEachStep`: a failure in each step of 4.1. Compare what is left. | Fake | Write the record last. End the core after a failure. |
+| T1 | `TestStartReadsServerStart`: `live` above 0 with exit 0, a `pid` of another core, a name that is too long | Fake | Trust the exit code. Compare `core.name`. |
 | T1 | `TestStartTwice`: the second one gets the lock error. Channels force the order. | Fake | Remove the lock |
 | T1 | `TestLiveStart`: each member is idle, and a second build gets a second core | Live | Not a mutant: the control is a member with an untrusted folder |
 | T2 | `TestStopCallsNoHCAfterServerStop`: the fake core is down at the end | Fake | Add an `hc get` after the stop |
@@ -583,8 +546,11 @@ link (V4). The mutant is in parentheses:
   the `stop` table of 4.5 (call `hc` on a viewer that is down).
 - `TestLink`: a core that runs, one that is down, a deleted folder, and the environment of
   the line (remove the look; keep the folders of the viewer).
-- `TestTeamConfigHasNoMachines` (add the machine in the team core),
-  `TestStartRefusesViewerName` (remove the check), and `TestHold` (fail with no program).
+- `TestMemberDoesNotInheritViewer` (SS-9): `start --app` from a shell of the viewer. No
+  process of the team has its `HC_SESSION` (keep the value of the caller).
+- `TestMachineName`: two projects with the same folder name and team (leave out the hash).
+- `TestTeamConfigHasNoMachines` (add the machine in the team core), `TestHold` (fail with no
+  program), and `TestStartRefusesViewerName` (remove the check).
 
 ## 8. Changed files and their dependents
 
@@ -645,16 +611,19 @@ Added searches: `git grep -n 'autoMemoryEnabled' -- internal docs`,
   the session folder. `--keep` keeps it. `stop` always ends the team. When the folder has
   an entry that neither the build nor the core wrote, it keeps the whole folder and names
   the entry, so no data is lost without the word of the user.
-- **One window.** The herdr app opens only with `start --app`. One window shows every team
-  of the user, in all projects, and each team keeps its own core. The window is open on a
-  viewer core with its own folders and no agents, and each team is a machine of it. The
-  machine entries are only in the config of the viewer.
-- **The link.** `start --app` adds the team to the viewer. `stop` removes it before it ends
-  the core, because the link starts a stopped core again. The link runs `agent-team link`,
-  which refuses when the core is down.
-- **A space for each build.** `start --app` makes the team space, its tabs and the labels
-  again for each new build, because the app keeps a space by the machine and its core. The
-  conversations do not come back: the hand-off carries the work.
+- **One window.** The herdr app opens only with `start --app`. One window shows each team
+  that started so, in all projects, and each team keeps its own core. The window is open on
+  a viewer core with its own folders and no agents. Each team is a machine of it, and the
+  machine entries are only in its config. The viewer stays when the last team stops, because
+  its window can be open and its shell can hold work of the user.
+- **The link.** `stop` removes the team from the viewer before it ends the core, because the
+  link starts a stopped core again. The link runs `agent-team link`, which refuses when the
+  core is down. The machine name has the project folder, the team and a hash of the session
+  path, so `stop` removes only its own link.
+- **A space for each build.** `start --app` makes the team space again for each new build,
+  because the app keeps a space by the machine and its core. Each member has a tab with its
+  name, so a member that is blocked is one click away. The conversations do not come back:
+  the hand-off carries the work.
 - **The popup of the auto mode.** The settings of each member turn the skill
   `auto-mode-setup` off, so that its popup does not take the input of a member.
 
@@ -663,8 +632,8 @@ Added searches: `git grep -n 'autoMemoryEnabled' -- internal docs`,
 - A change of a persona reaches a member only with a new build and a new start.
 - With no `/proc`, `stop` cannot confirm the end of the core, so it removes nothing.
 - The accepted folder is in the trust list of the user.
-- The viewer reaches every team. herdr has no access control, so a member that sets the
-  name of the viewer on purpose reaches them too.
+- The viewer reaches every team. No member inherits its `HC_SESSION`. herdr has no access
+  control, so a member that sets that name on purpose reaches every team.
 - That the setting turns off the popup rests on the docs of Claude Code. A probe showed it
   only for the command.
 
@@ -691,8 +660,8 @@ Added searches: `git grep -n 'autoMemoryEnabled' -- internal docs`,
   (ADR 0002, `90-decisions/0002-core-tools.md`)."
 - Section 9.1, isolation row: add ", `skillOverrides` with
   `auto-mode-setup` off (ADR 0053, `90-decisions/0053-start-and-stop.md`)".
-- Section 9.4: "- `session_dir`: the absolute path of the session
-  folder. `start`, `stop` and `hc` refuse a folder that was moved or copied."
+- Section 9.4: "- `session_dir`: the absolute path of the session folder. `start`, `stop` and
+  `hc` refuse a folder that was moved or copied."
 - The open point at line 2576: remove it. `start` answers the prompt.
 - Section 10 (the text of landing B is in brackets):
 
@@ -721,8 +690,9 @@ ask `hc`, which starts a stopped core
 
 1. Refuse when a core runs with the name or the folder of this session.
 2. (as today)
-3. Write the start record. Run `hc server start` with the environment of the
-   caller, without its `HC_*` variables. Print `CLAUDE_CONFIG_DIR`.
+3. Write the start record. Run `hc server start` with the environment of the caller,
+   without its `HC_*` variables. Refuse when its output has live terminals, or a process
+   that is not the core of this session. Print `CLAUDE_CONFIG_DIR`.
 4. (as today)
 5. Wait until each member is ready: its status is `idle`, and in the `auto` mode its
    screen has "auto mode on". With a task, `first_message.sent` is true. Accept the trust
@@ -749,19 +719,19 @@ would start an empty one." The status line says that the removal and the app are
 `agent-team prune` stays a proposal. Section 5.10:
 
 ```markdown
-One window of the herdr app shows every team of the user, and each team keeps its own
-core. The window is open on a viewer core, `agent-team-viewer`, with folders of its own
-in `<data home>/agent-team/viewer/`. The viewer has no agents and belongs to no project.
-Each team is a machine of the viewer. The machine entries are only in the config of the
-viewer, never in the config of a team core, and no member inherits its `HC_SESSION`.
+One window of the herdr app shows the teams of the user, and each team keeps its own core.
+The window is open on a viewer core, `agent-team-viewer`, with its own folders in
+`<data home>/agent-team/viewer/`. The viewer has no agents, belongs to no project, and
+stays when the last team stops. Each team that starts with `--app` is a machine of it, with
+the name `<project folder>-<team>-<4 hex of the hash of the session path>`. The machine
+entries are only in the config of the viewer, and no member inherits its `HC_SESSION`.
 
-`start --app` adds the team to the viewer, opens the window when none is open, and makes
-the team space on the main checkout: the tab `work` on the work folder, and one tab for
-each member with its label `herdr.space=<id>`, the orchestrator first (H12). It does so
-again for each new build, because the app keeps a space by the machine and its core. For
-the same core the space comes back, and `start --app` makes no second one. `stop` removes
-the team from the viewer before it ends the core, because the link starts a stopped core
-again. Each task gets one space on its worktree, on the machine of its team (S2h), ...
+`start --app` adds the team to the viewer, opens the window when none is open, and makes the
+team space on the main checkout: the tab `work` on the work folder, and one tab for each
+member, with its name and its label `herdr.space=<id>`, the orchestrator first (H12). A new
+build gets a new space, and the same core gets its old one. `stop` removes the team from the
+viewer before it ends the core, because the link starts a stopped core again. The reasons
+are in ADR 0053. Each task gets one space on its worktree, on the machine of its team (S2h), ...
 ```
 
 - Section 5.2: the hold of 4.5, and in step 6 of `start` no app text.
@@ -808,10 +778,10 @@ options of a dialog. The new steps 3 to 5 replace the function `team()` and each
    dialog: it prints the member and its screen, and fails. The core then still runs.
    Attach to the member and answer, or stop the team.
 
-4. Watch or talk to a member:
+4. Attach to a member (ctrl+\ detaches), or send it a message:
 
    ```bash
-   agent-team hc "$dir" -- attach lead   # ctrl+\ detaches
+   agent-team hc "$dir" -- attach lead
    agent-team hc "$dir" -- send lead "Review the open changes."
    ```
 
@@ -829,8 +799,9 @@ options of a dialog. The new steps 3 to 5 replace the function `team()` and each
 - "Watch the team in the herdr app": the function `app()` becomes
   `(eval "$(agent-team hc --print-env "$dir")"; HERDR_APP_HOME="$apphome" herdr-app)`.
   With landing C, the section becomes: "`agent-team start --app "$dir"` opens one window
-  for all your teams. Run it again to open a closed window." It also has the command that
-  ends the viewer.
+  for all your teams. Run it again to open a closed window, or to add a team that runs."
+  It also has the command that ends the viewer, after the window is closed:
+  `(v=<data home>/agent-team/viewer; HC_SESSION=agent-team-viewer XDG_CONFIG_HOME="$v/config" XDG_STATE_HOME="$v/state" hc server stop)`.
 - The introduction loses "agent-team does not start the team". The command table gets the
   three rows of 9.2.
 
@@ -838,34 +809,22 @@ options of a dialog. The new steps 3 to 5 replace the function `team()` and each
 
 ADR 0053 has the choices that users see. The others, with the rejected way:
 
-- One new package, `internal/teamcore`, and not code in `cmd/agent-team`: S2b uses it too.
-  The removal is in `internal/session`, which writes the folder and knows its entries.
-- `--task` text as an argument of `hc run`, and not `hc send` later: decided (R20).
+- A new package `internal/teamcore`, and not code in `cmd/agent-team`: S2b uses it too. The
+  removal is in `internal/session`, which knows the entries of the folder.
 - One limit of 120 seconds, and no flag: a trusted member was idle in 2 seconds (P4a).
-- `agent-team link` as the guard, and not a script in the session folder: one home for the
-  look at the process, and a deleted folder still gives an error.
+- `agent-team link`, and not a script in the session folder: one home for the process check.
 
 ## Self-check
 
 | Item (section 13.2) | Result |
 |---|---|
 | Each rule has one home | The behavior: sections 5.2 and 5.10 of the design. The reasons: ADR 0053. The two folders: section 9 of the generator page. The steps of a user: the README. |
-| Each task has a criterion and a test that fails first | Section 7. The docs of `B-226` and section 9.4 are docs only. The live tests have a control in place of a mutant. |
+| Each task has a criterion and a test that fails first. Each changed file and its dependents are listed. | Sections 7 and 8. The docs of `B-226` and section 9.4 are docs only. The live tests have a control in place of a mutant. |
 | Each count is computed | The hits: a script runs the six searches and looks for each hit in section 8. 14 folders and 3 with `Code`: `ls -A` and `uniq -c`. |
-| Each changed file and its dependents are listed | Section 8 |
 
-Not done: no run of `hc`, `herdr-app` or `claude`, and nothing on macOS. What rests on the
+Not done: PR3, PR4, PC1 to PC5, and nothing on macOS. What rests on the
 manual, the app guide or an inference has a probe or fails with the screen.
 
 ## Questions for the owner
 
-All are for landing C. Landing A has no open question.
-
-| ID | Question | Recommendation |
-|---|---|---|
-| Q1 | SS-5 names the machine `<team>`. Each of your teams is `default`. Is `<project folder>-<team>-<4 hex>` right? | Yes. `stop` then removes only its own link. The space has the short name `<project folder> <team>`. |
-| Q2 | Does the viewer end when the last team stops? | No. Its window can be open, and its shell can have work of yours. The README gives the command that ends it. |
-| Q3 | "No `HC_SESSION` of a member may name the viewer": is this about the inherited value? herdr cannot stop a member that sets the name on purpose (H2), and the viewer reaches every team. | Yes, the inherited value. This is the limit that you accepted for the team core on 2026-12-15. |
-| Q4 | "One window shows every team": does it show a team that started without `--app`? | No. `start --app` on the running team adds it. |
-| Q5 | "No agents in it": the app opens a shell in an empty viewer (P10). Is that shell acceptable? | Yes. agent-team starts nothing else there. |
-| Q6 | SS-6: "one for each member as needed". Does each member get a tab, or only the lead? | Each member. A member that is blocked is then one click away. |
+none
