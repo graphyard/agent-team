@@ -176,3 +176,7 @@ and the test prevent this.
   7.2, 7.6, 7.7, 8, 9, 9.1, 9.2, 9.4, 10, 11 and 12
 - [ADR 0001](0001-claude-isolation-for-team-members.md): Claude isolation for
   team members
+
+## Notes
+
+- 2026-12-23: the test of the 200 ms target measures without `-race` since this change (the time of the rejected alternative "One plugin copy for each member" was not measured again), by `B-230`.

@@ -12,9 +12,9 @@ import (
 
 // TestMacJobRunsTimingTestAlone checks that the macOS job of the Platforms
 // workflow names the timing test as the Makefile does, and that the Makefile
-// has a -race run of ./... that skips that test and a -race run of it alone.
-// TestWorkflows pins the steps of the job. The pattern matches one test of
-// internal/session: go test -run passes when no test matches.
+// has a -race run of ./... that skips that test and a run of it alone without
+// -race. TestWorkflows pins the steps of the job. The pattern matches one test
+// of internal/session: go test -run passes when no test matches.
 func TestMacJobRunsTimingTestAlone(t *testing.T) {
 	t.Parallel()
 
@@ -35,7 +35,7 @@ func TestMacJobRunsTimingTestAlone(t *testing.T) {
 
 	for _, line := range []string{
 		"\n\tgo test -race -shuffle=on -count=1 -coverprofile=coverage.out -skip '$(TIMING_TEST)' ./...\n",
-		"\n\tgo test -race -count=1 -run '$(TIMING_TEST)' ./internal/session/\n",
+		"\n\tgo test -count=1 -run '$(TIMING_TEST)' ./internal/session/\n",
 	} {
 		compared()
 

@@ -87,7 +87,7 @@ Each rule below is a recorded decision. Do not change a rule unless a new ADR in
 ## Tests
 
 - Write table-driven tests.
-- Run all tests with `-race`.
+- Run all tests with `-race`, except the timing test `TestBuildUnder200ms`.
 - Make each test run in parallel:
   - Call `t.Parallel()` as the first statement of each test and each subtest.
   - If a test runs many independent cases in a loop (table rows, fixtures),

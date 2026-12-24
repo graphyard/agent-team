@@ -28,11 +28,11 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
       - run: go test -race -shuffle=on -skip "$TIMING_TEST" ./...
-      # The timing test runs alone, as in make test: tests that run at the same
-      # time distort it. It also runs after a failed test, so that the time of
-      # the build is always in the log.
+      # The timing test runs alone and without -race, as in make test: tests that
+      # run at the same time and the race detector distort it. It also runs after
+      # a failed test, so that the time of the build is always in the log.
       - if: success() || failure()
-        run: go test -race -count=1 -v -run "$TIMING_TEST" ./internal/session/
+        run: go test -count=1 -v -run "$TIMING_TEST" ./internal/session/
       # A failed test does not hide the result of the sources on macOS.
       - if: success() || failure()
         run: make sources-check
