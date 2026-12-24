@@ -113,7 +113,7 @@ func TestArchiveHasEachFile(t *testing.T) {
 	w := newWorld(t, taskFiles())
 	script := filepath.Join(w.task, "outputs", "run.sh")
 	put(t, script, "#!/bin/sh\n")
-	check(t, os.Chmod(script, 0o700)) //nolint:gosec // the test needs the x bit
+	check(t, os.Chmod(script, 0o500)) //nolint:gosec // the test needs the x bit
 	before := w.outside(t)
 	want := files(snapshot(t, w.task))
 	w.mustClean(t, done)
@@ -123,8 +123,8 @@ func TestArchiveHasEachFile(t *testing.T) {
 		t.Error("the task folder is still there")
 	}
 	info, err := os.Stat(w.archived("outputs/run.sh"))
-	if err != nil || info.Mode()&0o100 == 0 {
-		t.Errorf("err = %v, info %v: want a copy of the script with the x bit", err, info)
+	if err != nil || info.Mode()&0o700 != 0o700 {
+		t.Errorf("err = %v, info %v: want a copy of the script with the x bit and the write bit", err, info)
 	}
 	record := strings.Split(text(t, w.archived(record1)), "\n")
 	// 1 line run, 7 lines file, 1 line result, and the end of the last line.

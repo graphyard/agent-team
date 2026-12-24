@@ -201,6 +201,30 @@ func TestCanceledInGit(t *testing.T) {
 	}
 }
 
+// TestGitOutOfTheProcessGroup looks at the commands of git that change
+// something. The terminal sends ctrl+c to each process of its group.
+func TestGitOutOfTheProcessGroup(t *testing.T) {
+	t.Parallel()
+	w := newGitWorld(t, nil)
+	changing := map[string]*exec.Cmd{}
+	_, err := w.clean(t, taskclean.Hooks{Git: func(ctx context.Context, dir string, args ...string) *exec.Cmd {
+		cmd := gitCommand(ctx, dir, args...)
+		if args[0] == "update-ref" || args[0] == "worktree" && args[1] == "remove" {
+			changing[args[0]] = cmd
+		}
+		return cmd
+	}})
+	check(t, err)
+	if len(changing) != 2 {
+		t.Fatalf("%d commands, want 2", len(changing))
+	}
+	for name, cmd := range changing {
+		if cmd.SysProcAttr == nil || !cmd.SysProcAttr.Setpgid {
+			t.Errorf("git %s runs in the process group of the test", name)
+		}
+	}
+}
+
 // gitTree says how one generated world with git looks, and what happens in the
 // middle of its cleanup.
 type gitTree struct {
