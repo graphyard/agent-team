@@ -51,17 +51,23 @@ func (f *folder) open(name string, want fs.FileInfo) (*folder, error) {
 	}
 	child := &folder{dir: dir, path: path}
 	opened, err := dir.Stat(".")
-	if err == nil && !sameInfo(opened, want) {
-		err = &StoppedError{Path: path, Reason: "it is another folder"}
-	}
 	if err == nil {
-		err = f.lookAgain(name, want)
+		err = f.isStill(name, opened, want)
 	}
 	if err != nil {
 		child.close()
 		return nil, err
 	}
 	return child, nil
+}
+
+// isStill returns an error when the file or folder that was opened by name, or
+// the entry name now, is not the one of want.
+func (f *folder) isStill(name string, opened, want fs.FileInfo) error {
+	if !sameInfo(opened, want) {
+		return &StoppedError{Path: f.abs(name), Reason: "another file or folder was in its place"}
+	}
+	return f.lookAgain(name, want)
 }
 
 // lookAgain returns an error when the entry name is not the one of want.
@@ -92,8 +98,8 @@ func (f *folder) hash(name string, want fs.FileInfo) (string, error) {
 	}
 	defer file.Close() //nolint:errcheck // the file is only read
 	opened, err := file.Stat()
-	if err == nil && !sameInfo(opened, info) {
-		err = &StoppedError{Path: f.abs(name), Reason: "it is another file"}
+	if err == nil {
+		err = f.isStill(name, opened, info)
 	}
 	if err != nil {
 		return "", err
