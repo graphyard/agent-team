@@ -286,12 +286,19 @@ libraries:
 default_team: core:teams/default
 sources:                       # optional pins of tool sources (schema 2)
   codegraph: { ref: v1.6.7 }   # tag or full commit, never a branch
+rebuilt_files: ["bin/"]        # optional: ignored files that a rebuild makes again
 ```
 
 A pin keeps a tool source of the core library at one version. A pin of a
 name that the core does not declare, a branch pin and a pin below the
 `min` of the source fail `lock`. The format is in
 [tool sources](25-tool-sources.md#63-pins-in-the-project).
+
+`rebuilt_files` is a list of patterns in the syntax of `.gitignore`. They name the
+files that git ignores and that a rebuild makes again, so that nobody needs a
+copy of them. The schema refuses an empty pattern, a line end, and a leading `#`,
+which git reads as a comment. The schema version stays 2: an older `agent-team`
+refuses the unknown key.
 
 **The core library** is always available and is not listed. It is embedded
 in the `agent-team` binary (`go:embed`) and written to the cache under

@@ -85,6 +85,10 @@ type Project struct {
 	// Pins maps a source name to the tag or commit that project.yaml pins it
 	// to; nil when there are no pins.
 	Pins map[string]string
+	// RebuiltFiles holds the patterns of the files that git ignores and that a
+	// rebuild makes again, in the syntax of .gitignore and in file order; nil
+	// when there are none.
+	RebuiltFiles []string
 }
 
 type libDoc struct {
@@ -99,6 +103,7 @@ type projectDoc struct {
 	Sources     map[string]struct {
 		Ref string `yaml:"ref"`
 	} `yaml:"sources"`
+	RebuiltFiles []string `yaml:"rebuilt_files"`
 }
 
 // decode checks the schema version and the schema of the YAML in data, then
@@ -167,7 +172,9 @@ func parse(root, file string, data []byte) (*Project, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := &Project{Root: root, Dir: filepath.Join(root, DirName), DefaultTeam: doc.DefaultTeam}
+	p := &Project{
+		Root: root, Dir: filepath.Join(root, DirName), DefaultTeam: doc.DefaultTeam, RebuiltFiles: doc.RebuiltFiles,
+	}
 	for name, pin := range doc.Sources {
 		if p.Pins == nil {
 			p.Pins = map[string]string{}
