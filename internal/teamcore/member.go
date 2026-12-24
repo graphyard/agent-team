@@ -111,6 +111,11 @@ func (r *run) runMember(ctx context.Context, m *member) bool {
 		return false
 	}
 	m.address = out.Address
+	err = r.record()
+	if err != nil {
+		m.reason = err.Error()
+		return false
+	}
 	// hc get has only a message that was not sent, so this output is the one
 	// place that tells it. The text can be in the prompt of the member, so start
 	// never sends it again.

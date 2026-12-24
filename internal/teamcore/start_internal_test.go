@@ -13,6 +13,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -298,16 +299,27 @@ func TestStartStartsEachMember(t *testing.T) {
 			tm.checkEnv(c)
 		}
 	}
-	record, err := os.ReadFile(filepath.Join(tm.dir, recordFile))
-	var fields map[string]any
-	if err != nil || json.Unmarshal(record, &fields) != nil ||
-		!maps.Equal(fields, map[string]any{keySchema: 1.0, "core": coreName}) {
-		t.Errorf("record %s, %v; want only schema 1 and core %s", record, err, coreName)
-	}
+	tm.hasRecord(map[string]string{lead: "t1", dev: "t2"})
 	hasParts(t, "stdout", tm.out.String(), coreName, "0.1.23", tm.configDir(), "ready "+lead+"\n", "ready "+dev+"\n",
-		"agent-team hc '"+tm.dir+"' -- attach "+dev+"\n", "agent-team stop '"+tm.dir+"'\n")
+		"agent-team hc '"+tm.dir+"' -- attach t2\n", "agent-team stop '"+tm.dir+"'\n")
 	if tm.err.Len() > 0 {
 		t.Errorf("stderr:\n%s", &tm.err)
+	}
+}
+
+// hasRecord checks that run.json has the core and the addresses of members, and
+// no other field.
+func (tm *team) hasRecord(addresses map[string]string) {
+	tm.t.Helper()
+	data, err := os.ReadFile(filepath.Join(tm.dir, recordFile))
+	tm.check(err)
+	want, err := json.MarshalIndent(map[string]any{keySchema: 1, "core": coreName, members: addresses}, "", "  ")
+	tm.check(err)
+	var got, wanted map[string]any
+	tm.check(json.Unmarshal(data, &got))
+	tm.check(json.Unmarshal(want, &wanted))
+	if !reflect.DeepEqual(got, wanted) {
+		tm.t.Errorf("record %s, want %s", data, want)
 	}
 }
 
@@ -1582,12 +1594,20 @@ func TestStartInterrupted(t *testing.T) {
 func TestStartStopsAtMember(t *testing.T) {
 	t.Parallel()
 	tm := newTeam(t, "", memberSpec{name: dev}, memberSpec{name: lead}, memberSpec{name: reviewer})
-	tm.fake.answer = answers("hc run --bg --name "+lead, "", "no room", 1)
+	noRoom := answers("hc run --bg --name "+lead, "", "no room", 1)
+	tm.fake.answer = func(line string, p *program) (int, bool) {
+		if line == callStart { // The record is there before the core.
+			tm.hasRecord(map[string]string{})
+		}
+		return noRoom(line, p)
+	}
 	tm.failed(tm.start(StartOptions{}), "3 of 3 members")
 	hasParts(t, "stderr", tm.err.String(),
 		dev+" is not ready: start did not look at it, because "+lead+" did not start",
 		lead+" is not ready: hc run gave no address, with exit code 1: no room",
-		reviewer+" is not ready: it did not start, because "+lead+" did not start")
+		reviewer+" is not ready: it did not start, because "+lead+" did not start",
+		"-- attach t1\n")
+	tm.hasRecord(map[string]string{dev: "t1"})
 	for _, line := range tm.fake.lines() {
 		if strings.HasPrefix(line, "hc get") || strings.Contains(line, "--name "+reviewer) {
 			t.Errorf("call %q", line)

@@ -5,6 +5,7 @@ package teamcore
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -57,10 +58,13 @@ type StartOptions struct {
 	TaskFile string
 }
 
-// record is run.json: what stop and hc need to know of a start.
+// record is run.json: what the other commands need to know of a start.
 type record struct {
 	Schema int    `json:"schema"`
 	Core   string `json:"core"`
+	// Members holds the address of the terminal of each member that hc run
+	// started. It is old for a member that somebody started again.
+	Members map[string]string `json:"members"`
 }
 
 // run is one start of a session.
@@ -75,9 +79,9 @@ type run struct {
 	// claudeVersion is the version of claude.
 	claudeVersion string
 	members       []*member
-	attach        string // attach is the member to attach to: the hub, or the first one.
-	pid           int    // pid is the PID of the core.
-	ended         bool   // ended tells that the core with this PID ended during the start.
+	attach        *member // attach is the member to attach to: the hub, or the first one.
+	pid           int     // pid is the PID of the core.
+	ended         bool    // ended tells that the core with this PID ended during the start.
 }
 
 // plan is what the checks of a start give.
@@ -151,7 +155,7 @@ func (h *Host) startTeam(ctx context.Context, dir string, o StartOptions) error 
 	}
 	// The record comes before the core, so that stop and hc know the name of
 	// the core also after a crash.
-	err = writeJSON(filepath.Join(s.Dir, recordFile), record{recordSchema, r.core})
+	err = r.record()
 	if err != nil {
 		return err
 	}
@@ -238,9 +242,9 @@ func (r *run) order(task string) error {
 	}
 	if hub != nil {
 		r.members = append(r.members, hub)
-		r.attach = hub.Name
+		r.attach = hub
 	} else {
-		r.attach = r.members[0].Name
+		r.attach = r.members[0]
 	}
 	if task == "" {
 		return nil
@@ -367,29 +371,41 @@ func (r *run) report(ctx context.Context) error {
 	return fmt.Errorf("%d of %d %w", failed, len(r.members), errNotReady)
 }
 
-// next returns the commands to attach to the team and to stop it.
+// next returns the commands to attach to the team and to stop it. The address
+// names one terminal, and an old terminal can have the name of the member too.
 func (r *run) next() string {
 	return fmt.Sprintf("attach (ctrl+\\ detaches): agent-team hc %s -- attach %s\n%s",
-		herdr.ShellQuote(r.s.Dir), r.attach, r.stopLine())
+		herdr.ShellQuote(r.s.Dir), cmp.Or(r.attach.address, r.attach.Name), r.stopLine())
 }
 
 // stopLine returns the command to stop the team.
 func (r *run) stopLine() string { return "stop: agent-team stop " + herdr.ShellQuote(r.s.Dir) }
 
-// readRecord returns the name of the core that the last start of s wrote.
-func readRecord(s *session.Session) (string, error) {
+// record writes run.json with the members that have an address.
+func (r *run) record() error {
+	addresses := map[string]string{}
+	for _, m := range r.members {
+		if m.address != "" {
+			addresses[m.Name] = m.address
+		}
+	}
+	return writeJSON(filepath.Join(r.s.Dir, recordFile), record{recordSchema, r.core, addresses})
+}
+
+// readRecord returns the record of the last start of s.
+func readRecord(s *session.Session) (record, error) {
 	file := filepath.Join(s.Dir, recordFile)
 	data, err := os.ReadFile(file) //nolint:gosec // G304: a file of the session folder.
 	if errors.Is(err, os.ErrNotExist) {
-		return "", errNotStarted
+		return record{}, errNotStarted
 	}
 	if err != nil {
-		return "", fmt.Errorf("%w: %w", errRecord, err)
+		return record{}, fmt.Errorf("%w: %w", errRecord, err)
 	}
 	var r record
 	err = json.Unmarshal(data, &r)
 	if err != nil || r.Schema != recordSchema || r.Core == "" {
-		return "", fmt.Errorf("%w: %s has no schema %d with a core", errRecord, file, recordSchema)
+		return record{}, fmt.Errorf("%w: %s has no schema %d with a core", errRecord, file, recordSchema)
 	}
-	return r.Core, nil
+	return r, nil
 }

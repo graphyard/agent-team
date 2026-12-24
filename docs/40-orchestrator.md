@@ -254,7 +254,8 @@ example `at-test-` for the dogfood environment (G3). Each build gets its
 own core, so a stale core of an older build is never used (H4).
 
 **The start record.** `start` writes `run.json` in the session folder before it starts the
-core: the core name. `manifest.json` has the model and the effort of each member.
+core: the core name. After each `hc run`, it adds the address of the terminal of that member, so the record is right when a later member fails.
+An address is old when somebody starts the member again. `manifest.json` has the model and the effort of each member.
 The build writes into `manifest.json` the commit of the project
 checkout and whether it had changes, because R33 asks for "the build
 commit that the team ran on", and the hand-off of 2026-12-14 found a build
@@ -299,7 +300,7 @@ ask `hc`, which starts a stopped core
 6. If a member is not ready, print its name and its screen, and fail. Members with the same screen and the same reason share one text. The core stays, so
    that a person can answer. When the process of the core is gone, say so, name only `stop`, and call `hc` no more: its next
    call starts an empty core with the same name. Else print the command that attaches to the hub,
-   or with no hub to the first member.
+   or with no hub to the first member. It has the address of the terminal, because an old one can have the name too.
 
 A change of a persona or a fragment reaches a member only with a new build and a
 new `start`.
