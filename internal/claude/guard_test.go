@@ -37,6 +37,7 @@ const (
 	memberRev    = "reviewer"
 	memberSolo   = "solo"
 	configEnv    = "CLAUDE_CONFIG_DIR"
+	userEnv      = "AGENT_TEAM_USER_CLAUDE_DIR"
 	refusalInput = 100
 
 	classWorktree   = "worktree"
@@ -269,10 +270,12 @@ func (f *guardFixture) fresh(t *testing.T) *guardFixture {
 	return &c
 }
 
-// env returns the environment of a hook run with no CLAUDE_CONFIG_DIR but the
-// one in extra.
+// env returns the environment of a hook run with no CLAUDE_CONFIG_DIR and no
+// AGENT_TEAM_USER_CLAUDE_DIR but the ones in extra.
 func env(extra ...string) []string {
-	kept := slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, configEnv+"=") })
+	kept := slices.DeleteFunc(os.Environ(), func(kv string) bool {
+		return strings.HasPrefix(kv, configEnv+"=") || strings.HasPrefix(kv, userEnv+"=")
+	})
 	return append(kept, extra...)
 }
 
@@ -567,6 +570,100 @@ func protectedCases(f *guardFixture, config, link string) []protectedCase {
 			guardBash, commandInput("echo x > ~/guard-test-config/settings.json"), ruleProtected,
 		},
 	}
+}
+
+// writesInto returns a call of each kind that writes the file x of the folder
+// dir: Write, a redirection and cp.
+func writesInto(dir string) []protectedCase {
+	path := filepath.Join(dir, "x")
+	return []protectedCase{
+		{name: guardWrite, tool: guardWrite, input: map[string]string{keyFilePath: path}},
+		{name: "redirection", tool: guardBash, input: commandInput("echo x > '" + path + "'")},
+		{name: "cp", tool: guardBash, input: commandInput("cp /etc/hostname '" + path + "'")},
+	}
+}
+
+// TestGuardProtectsUserConfig checks that the guard refuses a write into the
+// Claude config folder of the user, which AGENT_TEAM_USER_CLAUDE_DIR names,
+// and into that of the session, which CLAUDE_CONFIG_DIR names. Without the
+// first variable, a write into the folder of the user passes.
+func TestGuardProtectsUserConfig(t *testing.T) {
+	t.Parallel()
+	f := newGuardFixture(t)
+	g := newGuardHook(t, f, memberDev)
+	user, own := filepath.Join(t.TempDir(), ".claude-work"), filepath.Join(t.TempDir(), "session-config")
+	both := []string{configEnv + "=" + own, userEnv + "=" + user}
+	for _, set := range []struct {
+		name, folder string
+		env          []string
+		want         string
+		count        int32
+	}{
+		{"the folder of the user", user, both, ruleProtected, 3},
+		{"the folder of the session", own, both, ruleProtected, 3},
+		{"no variable for the user", user, both[:1], pass, 3},
+	} {
+		t.Run(set.name, func(t *testing.T) {
+			t.Parallel()
+			compared := testutil.CountCases(t, set.count)
+			for _, c := range writesInto(set.folder) {
+				t.Run(c.name, func(t *testing.T) {
+					t.Parallel()
+					defer compared()
+					if got := runGuard(t, g, hookInput(t, c.tool, f.worktree, c.input), set.env...); got != set.want {
+						t.Errorf("decision = %q, want %q", got, set.want)
+					}
+				})
+			}
+		})
+	}
+}
+
+// TestGuardProtectsSessionConfigs checks that the guard refuses a write into
+// the Claude config of another session of the team, and on the folder of these
+// configs, also when it is a link. A member can read them.
+func TestGuardProtectsSessionConfigs(t *testing.T) {
+	t.Parallel()
+	f := newGuardFixture(t)
+	g := newGuardHook(t, f, memberDev)
+	configs := filepath.Join(f.state, "claude")
+	other := filepath.Join(configs, "other-session")
+	mkdirs(t, other)
+	linked := f.fresh(t)
+	mkdirs(t, linked.state)
+	link := filepath.Join(linked.state, "claude")
+	err := os.Symlink(t.TempDir(), link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gl := newGuardHook(t, linked, memberDev)
+	compared := testutil.CountCases(t, 6)
+	check := func(g guardHook, c protectedCase) {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			if got := runGuard(t, g, hookInput(t, c.tool, f.worktree, c.input)); got != c.want {
+				t.Errorf("decision = %q, want %q", got, c.want)
+			}
+		})
+	}
+	for _, c := range writesInto(other) {
+		c.want = ruleProtected
+		check(g, c)
+	}
+	empty := f.fresh(t)
+	check(newGuardHook(t, empty, memberDev), protectedCase{
+		name: "a link in the place of the folder", tool: guardBash,
+		input: commandInput("ln -s /usr '" + empty.state + "/claude'"), want: ruleProtected,
+	})
+	check(gl, protectedCase{
+		name: "the folder is a link", tool: guardBash,
+		input: commandInput("ln -sfn /usr '" + link + "'"), want: ruleProtected,
+	})
+	check(g, protectedCase{
+		name: "a copy of a transcript", tool: guardBash,
+		input: commandInput("cp '" + other + "/x' '" + f.scratch + "/x'"), want: pass,
+	})
 }
 
 // noLogNote is what the reason of a refusal ends with when the guard could not

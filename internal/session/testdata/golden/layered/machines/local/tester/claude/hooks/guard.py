@@ -682,8 +682,12 @@ def protected(path):
     path = real(path)
     if within(path, real(SESSION_DIR)):
         return True
-    config = os.environ.get("CLAUDE_CONFIG_DIR")
-    if config and within(path, real(os.path.join(START, config))):
+    for variable in ("CLAUDE_CONFIG_DIR", "AGENT_TEAM_USER_CLAUDE_DIR"):
+        config = os.environ.get(variable)
+        if config and within(path, real(os.path.join(START, config))):
+            return True
+    # The Claude configs of all sessions of the team.
+    if STATE and within(path, real(os.path.join(STATE, "claude"))):
         return True
     folder, name = os.path.split(path)
     if os.path.basename(folder) == ".claude" and name in ("settings.json", "settings.local.json"):

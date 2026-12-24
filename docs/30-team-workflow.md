@@ -1109,7 +1109,8 @@ is missing, the lead tells the user and removes nothing by hand
   ([ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md), owner
   decision G2b-27). The
   [guard](20-config-generator.md#the-guard-and-the-member-boundary) protects
-  that folder.
+  that folder, the Claude config folder of the user, and the configs of all
+  sessions of the team.
   The `.git` rules do not close the whole git config path. Git also uses a
   folder with `HEAD`, `config`, `objects/` and `refs/` as a repository, and
   these names match the worktree rule of `developer`. Two guards close this.
