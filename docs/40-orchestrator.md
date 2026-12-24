@@ -2,7 +2,7 @@
 
 > **Status:** Partly implemented (S2g).
 > Built: the [guard and the member boundary](20-config-generator.md#the-guard-and-the-member-boundary)
-> of section 7.11.
+> of section 7.11, and the command `agent-team task cleanup` of section 5.2.
 > Not yet: the other delivery steps, and the live test of each deny rule that
 > S2g names.
 
@@ -123,7 +123,7 @@ Anti-goals:
 | Answer the multi-tab question dialogs of the lead by keyboard. A stray text became the answer of one tab. | Run 2026-12-12 D6; run commit-check-script P-9 | one user channel (section 5.5) |
 | Route each hand-off and each dialog. | Run 2026-12-12, analysis "Manual orchestration" | the orchestrator (section 5.1) |
 | Restart the whole team after a persona change. | Run 2026-12-12 D8 | changes land in an improve step, after every two or three landed tasks, and the restart is between two tasks (R34, [ADR 0042](90-decisions/0042-short-improve-steps.md)) |
-| Archive and clean up a task with typed steps. The probe files were lost in two runs in a row. | Run 2026-12-12 D12, D26; run additive-list-merge, top of the record | `task archive`, `task clean` (section 5.2) |
+| Archive and clean up a task with typed steps. The probe files were lost in two runs in a row. | Run 2026-12-12 D12, D26; run additive-list-merge, top of the record | `task cleanup` (section 5.2) |
 | `cd` into the task worktree for the landing push. | Run developer-report-name (`.agent-team/feedback/runs/2026-12-12-developer-report-name.md` at commit `838757d`), lead notes; lessons `I-61`, `I-96` | `land` (section 5.2) |
 | Write the hand-off file. | Hand-off 2026-12-14 and hand-off 2026-12-15 (`.agent-team/feedback/handoffs/2026-12-14.md` and `2026-12-15.md` at commit `838757d`) | the orchestrator (section 5.4) |
 | Run the improve step and update the lessons. | Run additive-list-merge, top of the record | the improve phase (section 5.4) |
@@ -217,7 +217,7 @@ table and the sections that follow from it still show the split of 2026-12-13.
 
 | Member | Owns | Talks to |
 |---|---|---|
-| `orchestrator` | The run: it starts and stops members, gives fresh contexts and stops the team. The user channel. Routing (R1, R2), gates with evidence (R3, R5), the limits on rounds and verdicts (R4), GOAL and DONE WHEN (R6 to R8), `status.md` and `log.md` (R9). The run end after the landing: `task archive`, `task clean`, the hand-off (R33), and the improve phase (R34). | The user, with `AskUserQuestion`. The development lead, with `SendMessage`. |
+| `orchestrator` | The run: it starts and stops members, gives fresh contexts and stops the team. The user channel. Routing (R1, R2), gates with evidence (R3, R5), the limits on rounds and verdicts (R4), GOAL and DONE WHEN (R6 to R8), `status.md` and `log.md` (R9). The run end after the landing: `task cleanup`, the hand-off (R33), and the improve phase (R34). | The user, with `AskUserQuestion`. The development lead, with `SendMessage`. |
 | `development-lead` | The "how" of the task: briefs and fix briefs, `findings.md`, the review rounds, the verdict briefs, and the landing with `land` (C5). It writes its rulings in `report-development-lead.md` (R9). | Each member, as the hub. The user only through the orchestrator. |
 | Each other member | Its brief. | Its hub. Its questions for the user go to the hub, which sends them to the orchestrator. |
 
@@ -233,7 +233,7 @@ b), so the development lead stays a member that does not write code.
 
 ### 5.2 Commands
 
-Each command takes the session folder that `agent-team build` printed.
+Each command but `task cleanup` takes the session folder that `agent-team build` printed.
 
 **The environment of `hc`.** The commands run `hc` with `HC_SESSION` of the
 team core, `XDG_CONFIG_HOME` and `XDG_STATE_HOME` of the session, and no
@@ -339,19 +339,11 @@ starts a member that does not run.
   run full checks at a landing, so the second sentence of R23 has its own
   mechanism (section 5.9).
 
-`agent-team task archive <session> <task id>`: copy the whole task folder,
-except `worktrees/`, into `archive/<task id>/` of the work root. Compare
-each file with its copy. Print the number of files and folders. Probe
-folders are part of the copy (lessons `I-83`, `I-64`).
-
-`agent-team task clean <session> <task id>`: refuse when the archive is
-missing or differs, when a worktree of the task has changes, or when the
-task branch did not land, unless `--abandon` says that it never lands.
-Then run `git worktree remove` on each worktree of the task, and delete the
-task folder, each by its absolute path. The command is a process, so no
-shell folder of a member is in the way (K6), and no step uses a relative
-path (lesson `I-69`). It closes the app space of the task first
-(section 5.10).
+`agent-team task cleanup [--apply] [--keep-branch] <task folder>`: archive a
+finished task, and remove its folder, its worktrees and its branch
+([configuration generator design, section 10.2](20-config-generator.md#102-agent-team-task-cleanup)).
+It is built. The step S2h adds the close of the app space of the task before
+the removal (section 5.10).
 
 `agent-team land <session> <worktree> <commit>`: refuse when the head of
 the worktree is not `<commit>`, or when the worktree has changes. Push
@@ -436,8 +428,8 @@ changes a prompt, the team starts again from the new build, also between two
 tasks.
 
 1. After the landing, the orchestrator writes its last entries in
-   `status.md` and `log.md`. Then it runs `task archive` and `task clean`.
-   The archive is the last step that reads the task folder.
+   `status.md` and `log.md`. Then it runs `task cleanup`.
+   The cleanup is the last step that reads the task folder.
 2. The orchestrator adds a detached worktree of main at
    `improve/<date>/main` of the work root, by its absolute path. It writes
    [`handoff.md`](80-development/50-process-feedback.md#10-the-hand-off)
@@ -574,7 +566,7 @@ space on the main checkout, labels each member `herdr.space=<id>`, the
 orchestrator first (H12), and opens the tab `work` on the work folder (S2a1,
 section 7.2, part 3). Each task gets one space on its worktree (S2h), with no
 member in it, so that its Changes panel shows the work of the task.
-`task clean` closes the task space before it removes the worktree, because
+`task cleanup` closes the task space before it removes the worktree, because
 the close of a space ends its terminals (run 2026-12-12 D3).
 
 ## 6. Answers to the questions of the design review
@@ -592,7 +584,7 @@ the allow form with native rules. So each such guard keeps its prompt rule.
 | ID | Mistake | Evidence | Mechanism | Step |
 |---|---|---|---|---|
 | M1 | A `cd` in the same batch as its check; a shell reset after a `cd` outside the working folders. | Three members in run additive-list-merge (analysis item 4); the lead three times in run developer-report-name; K7 | For the members that write or review: they start in the task worktree (`restart --cwd`), if P8 shows no trust prompt; a reset then lands in the right folder. The [guard](20-config-generator.md#the-guard-and-the-member-boundary) refuses git in a folder that the member may not use, with one allowed git form (R17). For the coordinators: `land` pushes by absolute path, and the orchestrator commits with `git -C <worktree>` in the run-end worktree (section 5.4, step 2), so it needs no `cd`. The `cd` rules of the core git workflow hold until then. | S2b; S2a2; S2g for the hook |
-| M2 | Cleanup with relative paths; a `rmdir` of the shell folder; probe files lost in the archive. | Run 2026-12-12 D12, D26; run additive-list-merge, top | `task archive` copies the whole folder and compares it; `task clean` deletes by absolute path. The [guard](20-config-generator.md#the-guard-and-the-member-boundary) refuses the destructive commands of rule 1 on a built path for each member, with the prompt rule kept. | S2a2; S2g |
+| M2 | Cleanup with relative paths; a `rmdir` of the shell folder; probe files lost in the archive. | Run 2026-12-12 D12, D26; run additive-list-merge, top | `task cleanup` copies the whole folder, compares it, and then removes it. The [guard](20-config-generator.md#the-guard-and-the-member-boundary) refuses the destructive commands of rule 1 on a built path for each member, with the prompt rule kept. | S2a2; S2g |
 | M2b | A probe emptied `node_modules` of a task worktree through a link from its copy. | Run commit-check-script P-12; lesson `I-49` | No mechanism: `npm ci` is not a destructive command. The rule stays text (`I-89`, with `I-49` merged into it). | — |
 | M3 | No stop on a wrong check output: light checks passed a failing `make test`; an improve commit reached the dogfood origin with a failing test (`e94ab9d`). | Run developer-report-name, lead notes; `improve-candidates.md` item 6 of the dogfood environment | Each check is a script that exits non-zero: the copy of `scripts/check-commit.sh` of the remote main, the pre-push hook that `land` runs, and the tested note that the dogfood origin requires. The orchestrator runs the improve check, not the author. | S2a2; S2e |
 | M4 | A fix removes an owner decision. | Run developer-report-name V5-1; lesson `I-62` | `task check`: the byte check of R6 and the list of removed lines that hold a decision, which the review gate must account for. | S2c2 for the removed lines; S2c3 for R6 |
@@ -616,7 +608,7 @@ The process work shrinks in six ways:
 3. No member acts on a process note outside an improve step. Notes go into the
    reports, and the next improve step reads them.
 4. Lead rules retire when their mechanism lands: rule 5 (`restart`),
-   rule 8 (`task archive`, `task clean`), rule 13 and rule 19 (the improve
+   rule 8 (`task cleanup` is built, and the check of the process notes is left), rule 13 and rule 19 (the improve
    check of the orchestrator), rule 14 (`status.md`), the build commit of
    rule 16 (the start record and the manifest), and rule 20 (`land`). Four
    trials of the steward task have no path under R34, and retire in the
@@ -667,8 +659,8 @@ them, with their rules and measures.
 design](80-development/50-process-feedback.md#10-the-hand-off) says what the
 hand-off holds. Open work:
 
-- The orchestrator writes it, after the landing and after `task archive` and
-  `task clean` (section 5.4). Until the orchestrator exists, the lead gives
+- The orchestrator writes it, after the landing and after `task cleanup`
+  (section 5.4). Until the orchestrator exists, the lead gives
   its text.
 - The task file of `start` names it and the one queue item (section 5.7).
 - Queue items are IDs. The hand-offs up to the first one that the
@@ -835,24 +827,19 @@ repository.
 
 ### 7.3 S2a2: task commands
 
-The owner decided on 2026-12-15 that `task archive` and `task clean` ship
-as a step of their own, next to S2a1. `land` joins them, because it also
+The owner decided on 2026-12-15 that the commands for the archive and the
+cleanup ship as a step of their own, next to S2a1. The owner made one command
+of the two on 2026-12-23. `land` joins it, because it also
 needs no `hc` and no probe, and it removes the `cd` of both coordinators
 (M1).
 
-- Goal: no member types an archive, a cleanup or a landing step.
-- Ships: `task archive`, `task clean`, `land`. The cleanup steps of the
-  [team workflow](30-team-workflow.md) (section 6.2) become the commands.
-  Until the orchestrator exists, the lead runs them; lead rules 8 and 20
-  then retire.
-- Removes: the lost probe files (`I-83`, two runs), the cleanup prompts and
-  slips (D26, `I-69`), and the `cd` of the landing push (`I-61`, `I-96`).
-- Checks: tests on a fixture task folder with nested probe folders, links
-  and binary files: each file is copied and compared; `task clean` refuses
-  with a missing archive, a worktree with changes, or a branch that did not
-  land; `land` refuses a head that is not the named commit and a worktree
-  with changes, and pushes only as a fast-forward. The next dogfood run
-  archives its probe files.
+- Goal: no member types a landing step.
+- Ships: `land`. Until the orchestrator exists, the lead runs it; lead rule 20
+  then retires. The cleanup part of this step is built
+  ([ADR 0052](90-decisions/0052-task-cleanup-command.md)).
+- Removes: the `cd` of the landing push (`I-61`, `I-96`).
+- Checks: `land` refuses a head that is not the named commit and a worktree
+  with changes, and pushes only as a fast-forward.
 - R-IDs: C5. Items: `B-197`.
 - Probes: none. It can be planned before S2a1.
 - Leaves: the closing of an app space (S2h).
@@ -961,8 +948,7 @@ needs no `hc` and no probe, and it removes the `cd` of both coordinators
 - Goal: the run ends with a hand-off on main, written by the orchestrator.
 - Ships: the commit of `handoff.md` ([process
   feedback](80-development/50-process-feedback.md#10-the-hand-off)) by the
-  orchestrator with `land`; the orchestrator runs `task archive` and
-  `task clean` after its
+  orchestrator with `land`; the orchestrator runs `task cleanup` after its
   last write (section 5.4); the project commit in `manifest.json`. The stable
   backlog IDs `B-<number>` exist, so this step adds none.
 - Removes: the hand-off by the outside session.
@@ -1039,7 +1025,7 @@ guard rows have the target `shellwarden`. The worktree start moved to S2b.
 - Ships: the task spaces of section 5.10.
 - Removes: the task spaces by hand (D3).
 - Checks: a live test with the app: each task has a space on its worktree,
-  with no member in it; `task clean` closes the task space before the
+  with no member in it; `task cleanup` closes the task space before the
   worktree goes.
 - R-IDs: `B-056` (the task spaces).
 - Probes: P10 (run before S2a1).
@@ -1073,7 +1059,7 @@ owner decision S2a1-W, and the note, a dated record, still says S2b.
 | ADR | Decision | Step | Changes |
 |---|---|---|---|
 | 0021 | The commands `start`, `stop` and `hc`; the environment rule; a core for each build; the start record; the trust answer for `trust_paths`; the team space and its `work` tab. | S2a1 | — |
-| 0022 | The commands `task archive`, `task clean` and `land`. | S2a2 | amends [ADR 0010](90-decisions/0010-team-workflow.md) (cleanup) and [ADR 0013](90-decisions/0013-lead-runs-plain-git.md) (the landing push) |
+| [0052](90-decisions/0052-task-cleanup-command.md) | The command `task cleanup`. `land` gets its own ADR. | S2a2 | amends [ADR 0010](90-decisions/0010-team-workflow.md), [ADR 0013](90-decisions/0013-lead-runs-plain-git.md), [ADR 0018](90-decisions/0018-review-rules-in-core.md), [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md), [ADR 0047](90-decisions/0047-subfolders-of-a-task-folder.md) and [ADR 0049](90-decisions/0049-merge-gate-in-core.md) |
 | 0023 | The commands `watch`, `restart`, `status` and `read`, `stop` of one member, `start --check`; a fresh context is a new process; the worktree start. | S2b | amends ADR 0010 (where a member starts), if the worktree start ships |
 | 0024 | Rename `lead` to `development-lead`; `AskUserQuestion` is a known tool. | S2c1 | amends ADR 0010 and ADR 0013 (the name) |
 | 0025 | The orchestrator member: the user channel, `AskUserQuestion` for it alone, the members as its children, the writers of `status.md` and `log.md`, `task check`. | S2c2 | amends ADR 0010 |

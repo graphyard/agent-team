@@ -1,7 +1,7 @@
 # Plan: archive and clean up a finished task with one command
 
-Date: 2026-12-24. Items: [B-197](../backlog/B-197.md) and [B-224](../backlog/B-224.md). Branch:
-`task/2026-12-24-task-cleanup`, start tip `4e78abfc`.
+Date: 2026-12-24. Items: [B-197](../backlog/done/B-197.md) and [B-224](../backlog/done/B-224.md).
+Branch: `task/2026-12-24-task-cleanup`, start tip `4e78abfc`.
 
 This plan holds no product code. A line "Tried on" names a probe: P1 to P15 are the titles in `gitprobe.sh`,
 Q1 to Q10 those in `gitprobe2.sh`, G1 to G7 the runs of `proto/main.go`, and F1 to F8 the parts of
@@ -672,8 +672,8 @@ names for the steward, so the table does not repeat it.
   copies each file of the task folder to the archive, then removes the folder, its worktrees and its branch.
   Refuses when something has no copy (section 10.2) |`.
 - Section 10.2, new, `agent-team task cleanup`: the text of sections 1 to 4 of this plan, without the lines
-  "Tried on", the columns "Test" and "Mutant" and the names of probes. It links to ADR 0052 for the reasons
-  and to this plan for the probes.
+  "Tried on", the columns "Test" and "Mutant", the names of probes and the messages of the refusals, which
+  the code has. It links to ADR 0052 for the reasons and to this plan for the probes.
 - The status line names the command, section 10.2 and ADR 0052.
 
 ### 9.3 `docs/30-team-workflow.md`
