@@ -225,6 +225,7 @@ None.
 | [B-224](backlog/B-224.md) | Give the cleanup steps of the git workflow to the lead only | process | open | owner | Task 2026-12-23-backport-g4a, report of the developer (choice P8 of the plan), lead ruling G4-R19, 2026-12-23 |
 | [B-228](backlog/B-228.md) | Decide about the parts of two lessons that no text has | decision | decision | owner | Process steward report, task 2026-12-23-backport-g4b, questions Q3 and Q4 (`report-process-steward.md`) |
 | [B-229](backlog/B-229.md) | Small findings of the checks of agent-team task check | bug | open | product | report-developer.md of the task 2026-12-23-backport-g4b, section "Fix round 4" |
+| [B-230](backlog/B-230.md) | Make the timing test of the build fail only for a slow build | bug | open | tests | report-developer.md of the task 2026-12-23-backport-g4b, section "Fix round 9"; the log of the lead of the same task, entry of 2026-12-23 17:48 |
 
 ## Done
 
