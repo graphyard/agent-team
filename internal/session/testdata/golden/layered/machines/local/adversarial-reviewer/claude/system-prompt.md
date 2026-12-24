@@ -479,7 +479,11 @@ choice from before the change with no recorded reason is P2. A choice is P2 too
 when its record says that the user was asked for the reason and gave none. A
 recorded reason is P2 when the page that describes the thing neither holds it nor
 links to it. A choice with a recorded reason that the report leaves out is P2. An
-item that names no choice, such as "all", leaves out each of its choices.
+item that names no choice, such as "all", leaves out each of its choices. A
+finding about a missing reason proposes the reason and gives its basis, for
+example a record, the code or a probe, or says that it found no basis. The
+proposal is no reason yet: the one who made the choice confirms or corrects it,
+and only then does it go into the record.
 
 Red run: the rule below gives each part of a change one case, and each case says
 what the report holds. A change is P1 when its report lacks a run that its case
@@ -600,9 +604,9 @@ Slop:
 change that adds, changes, moves or removes one of these is a design choice: a
 folder or a file that the program or a member reads or writes; a setting, a
 flag, a field, a format, a default or a limit; a dependency; a permission or a
-boundary; a rule for members. A change of a file means its name, its place or its
-form, not each edit of its content. So is each case where another reasonable way
-was rejected. These are no design choice: private code names, tests, and the use
+boundary; a rule for members. So is each case where another reasonable way was
+rejected. A change of a file means its name, its place or its form, not each edit
+of its content. These are no design choice: private code names, tests, and the use
 of a pattern whose reason is recorded. A bug fix is no design choice only when it
 adds, changes, moves or removes none of the things of that list.
 
