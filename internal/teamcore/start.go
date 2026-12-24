@@ -37,7 +37,7 @@ var (
 	errPrefix      = errors.New("the prefix of the core name has only a-z, 0-9 and -")
 	errTask        = errors.New("cannot use the task file")
 	errNoHub       = errors.New("--task needs a hub: set messages.hub in the team, and build again")
-	errLocked      = errors.New("another agent-team command works on this session")
+	errLocked      = errors.New("another agent-team command has the session: wait for its end, or end it with ctrl+c")
 	errServer      = errors.New("hc server start failed")
 	errRanAlready  = errors.New("a core ran already with terminals of this session: build again")
 	errOutput      = errors.New("the output of hc server start does not fit")
@@ -75,6 +75,8 @@ type run struct {
 	version string   // version is the version of hc.
 	members []*member
 	attach  string // attach is the member to attach to: the hub, or the first one.
+	pid     int    // pid is the PID of the core.
+	ended   bool   // ended tells that the core with this PID ended during the start.
 }
 
 // plan is what the checks of a start give.
@@ -117,14 +119,18 @@ func (h *Host) startTeam(ctx context.Context, dir string, o StartOptions) error 
 	if err != nil {
 		return err
 	}
-	unlock, err := lock(s)
+	s, unlock, err := lock(s)
 	if err != nil {
 		return err
 	}
 	defer unlock()
+	r.s = s
 	state, c, err := findCore(h.Proc, r.core, s.ConfigHome)
 	if err == nil {
 		err = c.refusal(state)
+	}
+	if errors.Is(err, errRuns) {
+		return fmt.Errorf("%w\n%s", err, r.next())
 	}
 	if err != nil && !errors.Is(err, errNoProc) {
 		return err
@@ -247,15 +253,15 @@ func (r *run) order(task string) error {
 	return nil
 }
 
-// lock takes the lock of the session s and returns the function that frees it.
-// It does not wait. Then it checks the folder again, because the command that
-// had the lock can have changed it. The function frees the lock itself and does
+// lock takes the lock of the session s, and returns the session as it is then and
+// the function that frees the lock. It does not wait. It reads the folder again,
+// because the command that had the lock can have changed it. The function frees the lock itself and does
 // not only close the file: a program that starts at the same time has a copy of
 // the open file until its exec, and the copy would keep the lock.
-func lock(s *session.Session) (func(), error) {
-	f, err := os.OpenFile(filepath.Join(s.Dir, lockFile), os.O_CREATE|os.O_RDWR, filePerm)
+func lock(s *session.Session) (*session.Session, func(), error) {
+	f, err := os.OpenFile(filepath.Join(s.Dir, lockFile), os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, filePerm)
 	if err != nil {
-		return nil, fmt.Errorf("lock the session: %w", err)
+		return nil, nil, fmt.Errorf("lock the session: %w", err)
 	}
 	fd := int(f.Fd())
 	unlock := func() {
@@ -266,14 +272,16 @@ func lock(s *session.Session) (func(), error) {
 	if errors.Is(err, syscall.EWOULDBLOCK) {
 		err = fmt.Errorf("%w: %s", errLocked, s.Dir)
 	}
-	if err == nil {
-		_, err = session.Open(s.Dir)
-	}
 	if err != nil {
 		unlock()
-		return nil, err
+		return nil, nil, err
 	}
-	return unlock, nil
+	now, err := session.Open(s.Dir)
+	if err != nil {
+		unlock()
+		return nil, nil, err
+	}
+	return now, unlock, nil
 }
 
 // serve starts the core, which gets the token. The exit code does not tell
@@ -298,7 +306,7 @@ func (r *run) serve(ctx context.Context) error {
 	if err != nil || doc.PID == nil || doc.Live == nil {
 		return fmt.Errorf("%w: no pid or no live, from hc %s: %s", errOutput, doc.Version, a.text())
 	}
-	r.version = doc.Version
+	r.version, r.pid = doc.Version, *doc.PID
 	state, c, err := findCore(r.Proc, r.core, r.s.ConfigHome)
 	if err != nil && !errors.Is(err, errNoProc) {
 		return err
@@ -324,20 +332,31 @@ func (r *run) report(ctx context.Context) error {
 		failed++
 		sayf(r.Stderr, "%s is not ready: %s\n%s", m.Name, m.reason, r.screen(ctx, m))
 	}
-	dir := herdr.ShellQuote(r.s.Dir)
-	next := fmt.Sprintf("attach (ctrl+\\ detaches): agent-team hc %s -- attach %s\nstop: agent-team stop %s\n",
-		dir, r.attach, dir)
 	if failed == 0 {
-		_, err := fmt.Fprint(r.Stdout, ready+next)
+		_, err := fmt.Fprint(r.Stdout, ready+r.next()+"\n")
 		if err != nil {
 			return fmt.Errorf("print the result: %w", err)
 		}
 		return nil
 	}
 	sayf(r.Stdout, "%s", ready)
-	sayf(r.Stderr, "the core %s runs. Look at the member and answer it, or stop the team:\n%s", r.core, next)
+	if r.ended {
+		sayf(r.Stderr, "the core %s ended during the start, and hc can have started an empty one. End it:\n%s\n",
+			r.core, r.stopLine())
+	} else {
+		sayf(r.Stderr, "the core %s runs. Look at the member and answer it, or stop the team:\n%s\n", r.core, r.next())
+	}
 	return fmt.Errorf("%d of %d %w", failed, len(r.members), errNotReady)
 }
+
+// next returns the commands to attach to the team and to stop it.
+func (r *run) next() string {
+	return fmt.Sprintf("attach (ctrl+\\ detaches): agent-team hc %s -- attach %s\n%s",
+		herdr.ShellQuote(r.s.Dir), r.attach, r.stopLine())
+}
+
+// stopLine returns the command to stop the team.
+func (r *run) stopLine() string { return "stop: agent-team stop " + herdr.ShellQuote(r.s.Dir) }
 
 // readRecord returns the name of the core that the last start of s wrote.
 func readRecord(s *session.Session) (string, error) {

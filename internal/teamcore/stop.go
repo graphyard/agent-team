@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"os"
 	"time"
 
 	"github.com/graphyard/agent-team/internal/herdr"
@@ -50,7 +52,7 @@ func (h *Host) Stop(ctx context.Context, dir string) error {
 	if err != nil {
 		return err
 	}
-	unlock, err := lock(s)
+	s, unlock, err := lock(s)
 	if err != nil {
 		return err
 	}
@@ -82,7 +84,12 @@ func (h *Host) Stop(ctx context.Context, dir string) error {
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(h.Stdout, "%s\nkept %s\nkept %s\n", line, s.Dir, claudeConfigDir(s))
+	line += "\nkept " + s.Dir + "\n"
+	_, err = os.Lstat(claudeConfigDir(s))
+	if err == nil {
+		line += "kept " + claudeConfigDir(s) + "\n"
+	}
+	_, err = io.WriteString(h.Stdout, line)
 	if err != nil {
 		return fmt.Errorf("print the result: %w", err)
 	}

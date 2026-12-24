@@ -83,7 +83,9 @@ func TestStopNeverStarted(t *testing.T) {
 	t.Parallel()
 	tm := twoMembers(t)
 	tm.check(tm.stop())
-	hasParts(t, "stdout", tm.out.String(), "was not running\nkept "+tm.dir+"\n")
+	if want := "the core of " + sessionID + " was not running\nkept " + tm.dir + "\n"; tm.out.String() != want {
+		t.Errorf("stdout %q, want %q", &tm.out, want)
+	}
 	if len(tm.fake.lines()) > 0 {
 		t.Errorf("calls %q", tm.fake.lines())
 	}
@@ -361,6 +363,47 @@ func TestNoHC(t *testing.T) {
 	}
 	tm.host.Proc = filepath.Join(t.TempDir(), "none")
 	tm.failed(tm.stop(), want)
+}
+
+// TestBadProcFolder checks that no command goes on when it cannot read the
+// process folder: it is there, so it is no system without one.
+func TestBadProcFolder(t *testing.T) {
+	t.Parallel()
+	tm := running(t)
+	tm.host.Proc = filepath.Join(tm.dir, "manifest.json")
+	const want = "read the processes"
+	tm.failed(tm.stop(), want)
+	tm.failed(tm.start(StartOptions{}), want)
+	_, err := tm.host.HC(t.Context(), tm.dir, []string{"ls"})
+	tm.failed(err, want)
+	if len(tm.fake.lines()) > 0 {
+		t.Errorf("calls %q, want none", tm.fake.lines())
+	}
+}
+
+// TestRelativePath checks that a relative folder of the PATH finds no program:
+// it would name another one in each working folder.
+func TestRelativePath(t *testing.T) {
+	t.Parallel()
+	tm := twoMembers(t)
+	wd, err := os.Getwd()
+	tm.check(err)
+	bin, err := filepath.Rel(wd, value(tm.host.Environ, varPath))
+	tm.check(err)
+	tm.host.Environ = without(tm.host.Environ, func(n string) bool { return n == varPath })
+	tm.set(varPath + "=" + bin)
+	tm.refused(tm.start(StartOptions{}), "hc is not on the PATH")
+}
+
+// TestConfigFolderFails checks a file in the place of the folder claude.
+func TestConfigFolderFails(t *testing.T) {
+	t.Parallel()
+	tm := twoMembers(t)
+	tm.write(filepath.Dir(tm.configDir()), "")
+	tm.failed(tm.start(StartOptions{}), "make the Claude config")
+	if tm.exists(filepath.Join(tm.dir, "run.json")) || len(tm.fake.lines()) > 0 {
+		t.Errorf("calls %q, want no record and no call", tm.fake.lines())
+	}
 }
 
 // TestStopBadRecord checks a record that stop cannot read: it ends nothing.

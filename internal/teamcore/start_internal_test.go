@@ -327,15 +327,44 @@ func TestStartPrefix(t *testing.T) {
 	bad.refused(bad.start(StartOptions{Prefix: "a_b"}), `"a_b"`)
 }
 
+// configCase is a start with a Claude config folder that prepare changed.
+type configCase struct {
+	prepare func(tm *team)
+	trust   string // trust replaces trust_paths, with its order.
+	want    string // want is in the error; "" is a start.
+	check   func(tm *team)
+}
+
+func (c *configCase) run(t *testing.T) {
+	t.Helper()
+	tm := newTeam(t, "", memberSpec{name: dev})
+	if c.trust != "" {
+		tm.retrust(c.trust)
+	}
+	if c.prepare != nil {
+		c.prepare(tm)
+	}
+	err := tm.start(StartOptions{})
+	if c.want == "" {
+		tm.check(err)
+		c.check(tm)
+		return
+	}
+	tm.failed(err, c.want)
+	if c.check != nil {
+		c.check(tm)
+	} else if tm.exists(tm.configFile()) {
+		t.Error("there is a .claude.json")
+	}
+	if tm.left() == hasRecord || tm.exists(filepath.Join(tm.dir, "run.json")) {
+		t.Error("there is a record")
+	}
+}
+
 // TestSessionConfig checks the Claude config that start makes for the session.
 func TestSessionConfig(t *testing.T) {
 	t.Parallel()
-	cases := map[string]struct {
-		prepare func(tm *team)
-		trust   string // trust replaces trust_paths, with its order.
-		want    string // want is in the error; "" is a start.
-		check   func(tm *team)
-	}{
+	cases := map[string]configCase{
 		"new": {
 			prepare: func(tm *team) {
 				tm.check(os.MkdirAll(filepath.Join(tm.root, "real"), 0o750))
@@ -344,12 +373,7 @@ func TestSessionConfig(t *testing.T) {
 		},
 		"there": {
 			prepare: func(tm *team) { tm.write(tm.configFile(), writtenConfig(tm.root)) },
-			check: func(tm *team) {
-				data, err := os.ReadFile(tm.configFile())
-				if err != nil || string(data) != writtenConfig(tm.root) {
-					tm.t.Errorf("config %s, %v; want each byte as before", data, err)
-				}
-			},
+			check:   func(tm *team) { tm.keeps(writtenConfig(tm.root)) },
 		},
 		"the folder is a link": {
 			prepare: func(tm *team) {
@@ -379,23 +403,60 @@ func TestSessionConfig(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			tm := newTeam(t, "", memberSpec{name: dev})
-			if c.trust != "" {
-				tm.retrust(c.trust)
-			}
-			if c.prepare != nil {
-				c.prepare(tm)
-			}
-			err := tm.start(StartOptions{})
-			if c.want == "" {
-				tm.check(err)
-				c.check(tm)
-				return
-			}
-			tm.failed(err, c.want)
-			if tm.exists(tm.configFile()) {
-				t.Error("there is a .claude.json")
-			}
+			c.run(t)
+		})
+	}
+}
+
+// TestOldSessionConfig checks a config that is there, as after an earlier start.
+func TestOldSessionConfig(t *testing.T) {
+	t.Parallel()
+	cases := map[string]configCase{
+		"there, with open modes": {
+			prepare: func(tm *team) {
+				tm.write(tm.configFile(), writtenConfig(tm.root))
+				tm.check(os.Chmod(tm.configDir(), 0o755))  //nolint:gosec // G302: the wrong mode of the case
+				tm.check(os.Chmod(tm.configFile(), 0o644)) //nolint:gosec // G302: the wrong mode of the case
+			},
+			check: func(tm *team) { tm.modes(); tm.keeps(writtenConfig(tm.root)) },
+		},
+		"there, without the working folder": {
+			prepare: func(tm *team) { tm.write(tm.configFile(), writtenConfig("/other")) },
+			want:    ".claude.json does not trust the working folder ",
+			check:   func(tm *team) { tm.keeps(writtenConfig("/other")) },
+		},
+		"there, with no trust": {
+			prepare: func(tm *team) { tm.write(tm.configFile(), noTrust(tm.root)) },
+			want:    ".claude.json does not trust the working folder ",
+			check:   func(tm *team) { tm.keeps(noTrust(tm.root)) },
+		},
+		"there, no JSON": {
+			prepare: func(tm *team) { tm.write(tm.configFile(), "{") },
+			want:    ".claude.json: ",
+			check:   func(tm *team) { tm.keeps("{") },
+		},
+		"the file is a link": {
+			prepare: func(tm *team) {
+				target := filepath.Join(tm.t.TempDir(), "c.json")
+				tm.write(target, writtenConfig(tm.root))
+				tm.check(os.MkdirAll(tm.configDir(), 0o750))
+				tm.check(os.Symlink(target, tm.configFile()))
+			},
+			want:  ".claude.json is a link",
+			check: func(tm *team) { tm.keeps(writtenConfig(tm.root)) },
+		},
+		"the file is a folder": {
+			prepare: func(tm *team) { tm.check(os.MkdirAll(tm.configFile(), 0o750)) },
+			want:    ".claude.json is no regular file",
+			check:   func(*team) {},
+		},
+	}
+	compared := testutil.CountCases(t, 6)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			c.run(t)
 		})
 	}
 }
@@ -429,6 +490,34 @@ func (tm *team) manifest(key string, v any) {
 func writtenConfig(root string) string {
 	return `{"numStartups": 3, "hasCompletedOnboarding":true,"lastOnboardingVersion":"2.1.300","projects":{` +
 		strconv.Quote(root) + `:{"hasTrustDialogAccepted":true,"x":1}}}`
+}
+
+// noTrust is a config that has the folder root and does not trust it.
+func noTrust(root string) string {
+	return strings.Replace(writtenConfig(root), "true,\"x\"", "false,\"x\"", 1)
+}
+
+// keeps checks that the config has each byte of want.
+func (tm *team) keeps(want string) {
+	tm.t.Helper()
+	data, err := os.ReadFile(tm.configFile())
+	if err != nil || string(data) != want {
+		tm.t.Errorf("config %s, %v; want each byte as before", data, err)
+	}
+}
+
+// modes checks the modes of the config and of its folder.
+func (tm *team) modes() {
+	tm.t.Helper()
+	for file, mode := range map[string]fs.FileMode{tm.configDir(): 0o700, tm.configFile(): 0o600} {
+		info, err := os.Lstat(file)
+		if err != nil {
+			tm.t.Fatal(err)
+		}
+		if info.Mode().Perm() != mode {
+			tm.t.Errorf("%s has mode %v, want %v", file, info.Mode(), mode)
+		}
+	}
 }
 
 // checkNewConfig checks the modes and the keys of a new config for a working
@@ -519,7 +608,7 @@ func TestStartRefusesOtherLogins(t *testing.T) {
 				tm.set(n + "=" + marked)
 			}
 			err := tm.start(StartOptions{})
-			tm.refused(err, "run env -u "+strings.Join(names, " -u ")+" agent-team start")
+			tm.refused(err, "run env -u "+strings.Join(names, " -u ")+" agent-team start '"+tm.dir+"'")
 			if strings.Contains(err.Error()+tm.out.String()+tm.err.String(), marked) {
 				t.Errorf("the value is in the output: %v", err)
 			}
@@ -671,16 +760,23 @@ func TestStartNamesUserConfig(t *testing.T) {
 	cases := map[string]struct {
 		vars []string
 		want string // want is the folder that the core gets; "" is a refusal.
+		bad  string // bad is in the refusal.
 	}{
-		"set":                        {[]string{varConfigDir + "=<there>"}, "<there>"},
-		"not set":                    {nil, home + "/.claude"},
-		"empty":                      {[]string{varConfigDir + "="}, home + "/.claude"},
-		"missing on the disk":        {[]string{varConfigDir + "=/none/claude"}, "/none/claude"},
-		"relative":                   {[]string{varConfigDir + "=claude"}, ""},
-		"an earlier start":           {[]string{varConfigDir + "=/old/session", varUserConfig + "=/first"}, "/first"},
-		"an earlier start, relative": {[]string{varConfigDir + "=/old/session", varUserConfig + "=first"}, ""},
+		"set":                 {[]string{varConfigDir + "=<there>"}, "<there>", ""},
+		"not set":             {nil, home + "/.claude", ""},
+		"empty":               {[]string{varConfigDir + "="}, home + "/.claude", ""},
+		"missing on the disk": {[]string{varConfigDir + "=/none/claude"}, "/none/claude", ""},
+		"relative":            {[]string{varConfigDir + "=claude"}, "", varConfigDir + `="claude" is relative`},
+		"relative home":       {[]string{varHome + "=me"}, "", varHome + `="me" is relative`},
+		"no home":             {[]string{varHome + "="}, "", varHome + " has no value"},
+		"an earlier start":    {[]string{varConfigDir + "=/old/session", varUserConfig + "=/first"}, "/first", ""},
+		"an earlier start, relative": {
+			[]string{varConfigDir + "=/old/session", varUserConfig + "=first"},
+			"",
+			varUserConfig + `="first" is relative`,
+		},
 	}
-	compared := testutil.CountCases(t, 7)
+	compared := testutil.CountCases(t, 9)
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -694,7 +790,7 @@ func TestStartNamesUserConfig(t *testing.T) {
 			}
 			err := tm.start(StartOptions{})
 			if c.want == "" {
-				tm.refused(err, varUserConfig, "relative")
+				tm.refused(err, c.bad)
 				return
 			}
 			tm.check(err)
@@ -894,7 +990,7 @@ func TestMemberStates(t *testing.T) {
 		"dialog with no status":  {mode: manual, status: statusNull, screen: screen, want: notInTime},
 		"error":                  {status: statusError, screen: screen + footer, want: `"error"`},
 		"ended":                  {state: stEnded, exit: 3, status: statusNull, screen: screen, want: "exit code 3"},
-		"gone":                   {get: 3, status: statusIdle, want: "the core ended during the start"},
+		"gone":                   {get: 3, status: statusIdle, want: "its terminal is gone"},
 		"auto, no footer":        {status: statusIdle, screen: screen, want: notInTime},
 		"auto, only":             {status: statusIdle, screen: screen + "auto mode only", want: notInTime},
 		"manual, without footer": {mode: manual, status: statusIdle, screen: screen},
@@ -921,7 +1017,10 @@ func TestStartRefuses(t *testing.T) {
 	}{
 		"ours": {func(tm *team) {
 			tm.addCore(pid, roleServe, coreName, tm.configHome())
-		}, []string{"the team runs already", "77"}},
+		}, []string{
+			"the team runs already", "77", "attach (ctrl+\\ detaches): agent-team hc '", " -- attach " + dev,
+			"stop: agent-team stop '",
+		}},
 		"name taken": {func(tm *team) {
 			tm.addCore(pid, roleServe, coreName, otherConfig)
 		}, []string{coreName, "77", "/other/config"}},
@@ -1150,8 +1249,8 @@ func TestStartTwice(t *testing.T) {
 		t.Errorf("the second start: %v, want the error of the lock", err)
 	}
 	err = second.Stop(t.Context(), tm.dir)
-	if err == nil || !strings.Contains(err.Error(), "another agent-team command") {
-		t.Errorf("a stop during the start: %v, want the error of the lock", err)
+	if err == nil || !strings.Contains(err.Error(), "wait for its end, or end it with ctrl+c") {
+		t.Errorf("a stop during the start: %v, want the error of the lock with the way to go on", err)
 	}
 	close(release)
 	tm.check(<-first)
@@ -1164,14 +1263,59 @@ func TestStartTwice(t *testing.T) {
 // is ready then, and start looks at no other one, which would start a new core.
 func TestStartCoreEnds(t *testing.T) {
 	t.Parallel()
-	tm := newTeam(t, "", memberSpec{name: dev}, memberSpec{name: lead}, memberSpec{name: "reviewer"})
-	tm.fake.answer = answers("hc get --json t2", "", `{"error":{"kind":"not_found"}}`, exitNotFound)
-	tm.failed(tm.start(StartOptions{}), "3 of 3 members")
-	if strings.Contains(tm.out.String(), "ready") {
-		t.Errorf("stdout:\n%s", &tm.out)
+	const second = "hc get --json t2"
+	compared := testutil.CountCases(t, 4)
+	for name, c := range map[string]struct {
+		dies   bool // dies ends the core at the look at the second member.
+		answer int  // answer is the exit code of that look; 0 leaves it to the fake.
+		noProc bool
+	}{
+		"only the terminal is gone":            {false, exitNotFound, false},
+		"the core is new, and has no terminal": {true, exitNotFound, false},
+		"the core is new, and has an old one":  {true, 0, false},
+		"no process folder":                    {false, exitNotFound, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			tm := newTeam(t, "", memberSpec{name: dev}, memberSpec{name: lead}, memberSpec{name: "reviewer"})
+			if c.noProc {
+				tm.host.Proc = filepath.Join(t.TempDir(), "none")
+			}
+			tm.fake.answer = func(line string, p *program) (int, bool) {
+				if line != second {
+					return 0, false
+				}
+				if c.dies { // Each call of hc starts a core that is down (U2).
+					tm.fake.stop(coreName)
+					tm.fake.start(coreName, p.env)
+				}
+				return c.answer, c.answer != 0
+			}
+			err := tm.start(StartOptions{})
+			if c.dies {
+				tm.coreEnded(err, second)
+				return
+			}
+			tm.failed(err, "1 of 3 members")
+			hasParts(t, "stdout", tm.out.String(), "ready "+dev, "ready reviewer")
+			hasParts(t, "stderr", tm.err.String(), lead+" is not ready: its terminal is gone", coreName+" runs")
+		})
 	}
-	if lines := tm.fake.lines(); lines[len(lines)-1] != "hc get --json t2" {
-		t.Errorf("calls %q, want none after the one that found no terminal", lines)
+}
+
+// coreEnded checks the report of a start whose core ended at the call last.
+func (tm *team) coreEnded(err error, last string) {
+	tm.t.Helper()
+	tm.failed(err, "3 of 3 members")
+	hasParts(tm.t, "stderr", tm.err.String(), "the core "+coreName+" ended during the start",
+		"agent-team stop '"+tm.dir)
+	if text := tm.out.String() + tm.err.String(); strings.Contains(text, "ready "+dev) ||
+		strings.Contains(text, coreName+" runs") || strings.Contains(text, "attach") {
+		tm.t.Errorf("the report says that the team runs:\n%s", text)
+	}
+	if lines := tm.fake.lines(); lines[len(lines)-1] != last {
+		tm.t.Errorf("calls %q, want none after %s", lines, last)
 	}
 }
 
