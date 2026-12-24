@@ -57,6 +57,10 @@ func choiceRanks() []string {
 		"A recorded reason is P2 when the page that describes the thing neither holds it nor links to it.",
 		"A choice with a recorded reason that the report leaves out is P2.",
 		"An item that names no choice, such as \"all\", leaves out each of its choices.",
+		"A finding about a missing reason proposes the reason and gives its basis, for example a record, the code " +
+			"or a probe, or says that it found no basis.",
+		"The proposal is no reason yet: the one who made the choice confirms or corrects it, " +
+			"and only then does it go into the record.",
 	}
 }
 

@@ -28,6 +28,8 @@ Out of scope: a repair of old choices (`B-232`), `B-218`, `B-197` and `B-212`.
 | OQ2: the user was asked and gave no reason: recorded with the date, and P2 | Sections 2.1 and 2.3 |
 | V1-3: the check looks only for the file | Sections 2.6 and 3 |
 | A change of a file means its name, its place or its form, not each edit of its content | Section 2.1 |
+| A finding about a missing reason proposes the reason with its basis (2026-12-24) | Sections 2.3 and 9 |
+| Why there is no trial (2026-12-24) | Section 9 |
 
 ## 2. The texts, word for word
 
@@ -48,9 +50,9 @@ The new fragment `library/fragments/recorded-reasons.md`:
 change that adds, changes, moves or removes one of these is a design choice: a
 folder or a file that the program or a member reads or writes; a setting, a
 flag, a field, a format, a default or a limit; a dependency; a permission or a
-boundary; a rule for members. A change of a file means its name, its place or its
-form, not each edit of its content. So is each case where another reasonable way
-was rejected. These are no design choice: private code names, tests, and the use
+boundary; a rule for members. So is each case where another reasonable way was
+rejected. A change of a file means its name, its place or its form, not each edit
+of its content. These are no design choice: private code names, tests, and the use
 of a pattern whose reason is recorded. A bug fix is no design choice only when it
 adds, changes, moves or removes none of the things of that list.
 
@@ -93,7 +95,11 @@ choice from before the change with no recorded reason is P2. A choice is P2 too
 when its record says that the user was asked for the reason and gave none. A
 recorded reason is P2 when the page that describes the thing neither holds it nor
 links to it. A choice with a recorded reason that the report leaves out is P2. An
-item that names no choice, such as "all", leaves out each of its choices.
+item that names no choice, such as "all", leaves out each of its choices. A
+finding about a missing reason proposes the reason and gives its basis, for
+example a record, the code or a probe, or says that it found no basis. The
+proposal is no reason yet: the one who made the choice confirms or corrects it,
+and only then does it go into the record.
 ```
 
 ### 2.4 The review and the verdict
@@ -169,9 +175,9 @@ These sentences change too, because the change makes them false:
 | Place | New text |
 |---|---|
 | `docs/30-team-workflow.md`, `DEPENDENTS` | "Each other field of a brief needs only text that is not empty and is not the placeholder", in place of "Another field needs only text ..." |
-| `docs/20-config-generator.md`, section 10.1 | "It checks the files of no other folder. For a path in `DESIGN CHOICES` it looks in `worktrees/`, and it follows a link there", in place of "It reads no other folder" |
+| `docs/20-config-generator.md`, section 10.1 | "It checks the files of no other folder. For a path in `DESIGN CHOICES` it looks in `worktrees/`: it follows a link in the path of the file, and a link in place of a worktree is no worktree", in place of "It reads no other folder" |
 | The comment of `scan` in `internal/taskfile/check.go` | "It lists no other folder, and it follows no link" |
-| Section 7 of the generator design | A path in the field `DESIGN CHOICES` is a name that the exact rule covers, and its root is the worktree |
+| Section 7 of the generator design | A path in the field `DESIGN CHOICES` is a name that the exact rule covers, and its root is the worktree. A folder of it that does not list counts as a missing one |
 | Section 7.3 of the generator design, and section 7 of the team workflow | The standard includes the fragment `recorded-reasons`. The rubric "also ranks a design choice with no recorded reason" |
 
 ### 2.7 ADR 0051
@@ -262,7 +268,7 @@ the reviewers have to read it.
 | place `https://`, or an address with a blank | `bad-value` | `: the place "..." is no address: PLACE` |
 | place `open` or `OPEN`, and `VERDICT` is `blocked`, `needs-decision` or `failed` | passes | |
 | place `open`, and `VERDICT: done` | `bad-value` | `: the place "open" does not go with VERDICT done: write the place of the reason, or report needs-decision and ask for it in OPEN` |
-| a path, and no worktree | passes with a note | `worktrees/ has no folder to look in, so no path in DESIGN CHOICES was looked up` |
+| a path, and no worktree | passes with a note | `worktrees/ has no worktree that can be read, so no path in DESIGN CHOICES was looked up` |
 
 A form problem is found with no worktree too.
 
@@ -325,6 +331,7 @@ reviewers.
 | A plan round | "In a round that writes only a plan, it stands in the plan" | "the path of a file": the plan | "or from the plan in a review of a plan" | no rule |
 | The reason is not known | "ask for it in your report, with the place `open` until you have it" | "or open when you ask for the reason in OPEN" | "A choice of the change with no recorded reason is P1" | no rule |
 | The user was asked and gave none | "the record says so, with the date" | the path of that record | "A choice is P2 too when its record says that the user was asked for the reason and gave none" | no rule |
+| A reviewer finds no reason | "Do not invent one", for the member | no rule | "A finding about a missing reason proposes the reason and gives its basis"; "The proposal is no reason yet" | no rule |
 | The link is missing | "the page that describes the thing links to it" | no rule | "A recorded reason is P2 when the page that describes the thing neither holds it nor links to it" | no rule |
 | A review or a verdict | no rule | no rule | "list the design choices of the work under review yourself" | "List first each design choice of the diff with the place of its reason, as the review rubric says." |
 | A member with no standard | its prompt includes the fragment (section 2.5) | the same as for a new change | the prompt of a reviewer includes the rubric (section 2.5) | "as the review rubric says" |
@@ -454,7 +461,15 @@ ADR 0051 takes this table. The report names each choice, with the ADR as its pla
 | A place with no reason is P1 | The check cannot see it: 9 of 25 in the trial | Only a missing place is P1: a writer can name any file |
 | A choice for which the user gave no reason is P2 | The next change sees that nobody knows a reason, and no work of a member can add one | P1: the change can never land. No record: the next member asks again |
 | A missing link, and a choice that only the report leaves out, are P2 | The reason is there, so the next change is not misled | P1: a new round for one line. No rank: the links and the lists get worse |
-| "Do not invent one" | A member that does not know why the user chose a thing writes a likely story, and it then looks like a fact | No sentence: the field pushes a member to fill it |
+| "Do not invent one", for the member that made the change | A member that does not know why the user chose a thing writes a likely story, and it then looks like a fact. The proposal of a reviewer has its basis and the mark of a proposal, and it goes into no record before the one who made the choice confirms it | No sentence: the field pushes a member to fill it |
+| A finding about a missing reason proposes the reason with its basis | The user answers with one word, and does not have to write a reason from nothing | The finding names only the gap: the user has to write each reason from nothing |
+| No trial before the core | Every project needs the rule: choices that nobody can explain later exist in each project that uses agent-team, and do not depend on how this repository works | A trial here first: it only delays the rule |
+| In a project with neither a design record nor a design page, the reason stands in the text that describes the thing | The core library serves each project, also one with no design records and no `docs/` folder | Only a design record or a design page: a member of such a project has no place to name |
+| In a round that writes only a plan, the reason stands in the plan | The choice is in the plan, and not yet in a page or in the code. When the code comes, the newest round names the design record | Only a design record: it does not exist yet in that round |
+| A blank after `#` is refused, although the text there is not read | It is most often the start of prose or of a second place, and nobody looks up a second place | It passes: in `docs/a.md#x, docs/gone.md`, the missing file is not seen |
+| For the process steward of this repository, the place is the lesson file | Its choices are lesson decisions, and a lesson file has the reason | The whole design quality standard in its prompt, with no such sentence: about 2000 characters on code that it does not write |
+| A folder that does not list counts as "no file" | The message names the place, and one folder that cannot be read does not stop the check of the other reports | An error, as ADR 0043 has it for a library: the command stops at the first such folder |
+| Only a whole word for none, or the text of the form, is no choice | A true choice can start with such a word, for example "none, the rule is new" | Each choice that starts with a word for none is refused: a good report fails |
 
 ## 10. The steps
 
