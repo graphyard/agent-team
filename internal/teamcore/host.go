@@ -195,9 +195,16 @@ func without(env []string, drop func(name string) bool) []string {
 // variable of herdr, which can choose another core or terminal, and without the
 // token of the members, which only hc server start gets.
 func coreEnv(env []string, s *session.Session, name string) []string {
-	return append(without(env, func(n string) bool {
+	return append(withoutCore(env), entry(varSession, name), entry(varConfigHome, s.ConfigHome),
+		entry(varStateHome, s.StateHome))
+}
+
+// withoutCore returns env without the variables that choose a core, and without
+// the token.
+func withoutCore(env []string) []string {
+	return without(env, func(n string) bool {
 		return strings.HasPrefix(n, prefixHC) || n == varConfigHome || n == varStateHome || n == varToken
-	}), entry(varSession, name), entry(varConfigHome, s.ConfigHome), entry(varStateHome, s.StateHome))
+	})
 }
 
 // mask replaces the token in text, also when a screen wrapped it: with blanks,

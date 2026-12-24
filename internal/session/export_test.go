@@ -7,6 +7,6 @@ import "github.com/graphyard/agent-team/internal/claude"
 
 // WriteLaunch calls launchScript for the tests, so that they can give it
 // env keys that the schemas reject first.
-func WriteLaunch(id, member, workRoot string, out *claude.Output) ([]byte, error) {
-	return launchScript(id, member, workRoot, out)
+func WriteLaunch(id, member, private, workRoot string, out *claude.Output) ([]byte, error) {
+	return launchScript(id, member, private, workRoot, out)
 }

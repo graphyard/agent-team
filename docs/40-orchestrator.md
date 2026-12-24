@@ -165,9 +165,9 @@ Anti-goals:
 
 ### 4.3 How the second path closes
 
-- **The launch of each member except the orchestrator points `HC_SESSION`
+- **The launch of each member points `HC_SESSION`
   to a private empty core, and removes the other `HC_*` variables (chosen,
-  owner decision of 2026-12-15).** The inherited path of run 2026-12-12 D1
+  owner decision of 2026-12-15; built in S2a1).** The inherited path of run 2026-12-12 D1
   closes. `hc` does not fall back to the default core of the user (H11).
 - A broker process that holds the core and gives the members a filtered API
   through `hc connect`. herdr checks no client (H2), so each process of the
@@ -319,8 +319,8 @@ with `hc server stop`. Then confirm that its processes are gone, and remove the 
 folder, except with `--keep`. Never follow a link out of the folder. When it has an entry
 that neither the build nor the core wrote, keep the whole folder and name the entry: one
 command always ends the team, and no data is lost without the word of the user. The Claude config of the
-session stays: it holds the transcripts, which the improve step counts. The command also
-stops the private empty cores of section 5.8.
+session stays: it holds the transcripts, which the improve step counts. The command also ends the cores that members started with a
+private name (section 5.8), after the core of the team is gone.
 
 `agent-team hc <session> -- <hc arguments>`: run `hc` against the team core
 with the environment above. It refuses when the core does not run, because `hc`
@@ -555,15 +555,12 @@ tasks.
 The owner decided on 2026-12-15 to cut the inherited path, to add the
 refusals of `start`, and to run no broker process.
 
-- The launch of each member except the orchestrator sets `HC_SESSION` to a
-  private name of its own and removes `HC_TERMINAL_SOCKET`,
-  `HC_TERMINAL_ID`, `HC_SCOPE` and `HC_SOCKET` (H14, P5, P15). `hc` in such a
-  member reaches an empty core or none, never the team core and never the
-  default core of the user (H11).
-- A persona setting names the members that keep the team core. The core
-  persona `orchestrator` sets it. A persona `env` cannot set `HC_*` back
-  (`B-007`).
-- A member that sets `HC_SESSION` to the name of the team core on purpose
+- The launch of each member sets `HC_SESSION` to a private name of its own and removes `HC_TERMINAL_SOCKET`,
+  `HC_TERMINAL_ID`, `HC_SCOPE` and `HC_SOCKET` (H14, P5, P15). `hc` in such a member reaches an empty core or none, never the team
+  core and never the default core of the user (H11). The guard refuses a direct call of `hc` and of the commands that control the team, and a
+  change of an `HC_*` variable ([the guard](20-config-generator.md#the-guard-and-the-member-boundary)). Built in S2a1.
+- With the orchestrator, a persona setting names the member that keeps the team core. The build refuses `HC_*` in a persona `env`.
+- A script of a member that sets `HC_SESSION` to the name of the team core on purpose
   still reaches it (H2). This design closes the inherited path, not a
   deliberate one.
 - `start` refuses a project that turns the hook off and a second running

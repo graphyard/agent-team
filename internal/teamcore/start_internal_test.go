@@ -92,7 +92,9 @@ func newTeam(t *testing.T, hub string, specs ...memberSpec) *team {
 		if dir == "" {
 			dir = tm.root
 		}
-		personas[m.name] = map[string]any{"persona": map[string]any{"permission_mode": mode}}
+		personas[m.name] = map[string]any{
+			"persona": map[string]any{"permission_mode": mode}, "hc_session": private(m.name),
+		}
 		trust = append(trust, dir)
 		args = append(args, map[string]any{
 			keyName: m.name, "args": []string{argName, m.name, argCWD, dir, "--label", "role=" + m.name, m.name},
@@ -114,6 +116,9 @@ func newTeam(t *testing.T, hub string, specs ...memberSpec) *team {
 	}
 	return tm
 }
+
+// private is the private herdr name of the member name.
+func private(name string) string { return "t-" + name + "-ab12" }
 
 // twoMembers is a team with a hub that is not the last name.
 func twoMembers(t *testing.T) *team {

@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/graphyard/agent-team/internal/herdr"
@@ -36,7 +38,8 @@ var (
 )
 
 // Stop ends the core of the session folder dir and each member in it, and
-// checks that the processes of the core are gone. The session folder and the
+// checks that the processes of the core are gone. Then it ends each core that a
+// member started with its private name. The session folder and the
 // Claude config of the session stay, and Stop prints their paths. A core that
 // does not run is no error.
 //
@@ -68,23 +71,15 @@ func (h *Host) Stop(ctx context.Context, dir string) error {
 	if err != nil {
 		return err
 	}
-	line := "stopped " + c.name
-	switch state {
-	case coreDown:
-		line = name + " was not running"
-		if name == "" {
-			line = "the core of " + s.ID + " was not running"
-		}
-	case coreOurs, coreOtherName, coreHolderOnly:
-		err = h.end(ctx, s, c)
-	case coreNameTaken, coreUnreadable:
-		err = c.refusal(state)
-	default:
-	}
+	line, err := h.endTeam(ctx, s, name, state, c)
 	if err != nil {
 		return err
 	}
-	line += "\nkept " + s.Dir + "\n"
+	private, err := h.endPrivate(ctx, s)
+	if err != nil {
+		return err
+	}
+	line += private + "kept " + s.Dir + "\n"
 	_, err = os.Lstat(claudeConfigDir(s))
 	if err == nil {
 		line += "kept " + claudeConfigDir(s) + "\n"
@@ -94,6 +89,21 @@ func (h *Host) Stop(ctx context.Context, dir string) error {
 		return fmt.Errorf("print the result: %w", err)
 	}
 	return nil
+}
+
+// endTeam ends the core c, which findCore gave with state for the core name of
+// s, unless it is of another team. It returns the line about it.
+func (h *Host) endTeam(ctx context.Context, s *session.Session, name string, state coreState, c core) (string, error) {
+	switch {
+	case state == coreDown && name == "":
+		return "the core of " + s.ID + " was not running\n", nil
+	case state == coreDown:
+		return name + " was not running\n", nil
+	case state == coreNameTaken, state == coreUnreadable:
+		return "", c.refusal(state)
+	default:
+		return "stopped " + c.name + "\n", h.end(ctx, s, c)
+	}
 }
 
 // end ends the core c of s. After hc server stop it calls hc no more, because
@@ -107,24 +117,87 @@ func (h *Host) end(ctx context.Context, s *session.Session, c core) error {
 		return err
 	}
 	if c.serve {
-		a, err := h.serverStop(ctx, s, c.name)
+		_, err := h.serverStop(ctx, coreEnv(h.Environ, s, c.name))
 		if err != nil {
 			return err
-		}
-		if a.code != 0 {
-			sayf(h.Stderr, "hc server stop: exit code %d: %s\n", a.code, a.text())
 		}
 	}
 	return h.waitEnd(ctx, s, c.name, before)
 }
 
-// serverStop runs hc server stop on the core name of s.
-func (h *Host) serverStop(ctx context.Context, s *session.Session, name string) (answer, error) {
+// serverStop runs hc server stop with env. It prints the answer of a stop that
+// failed, which does not decide: only the processes tell whether a core ended.
+func (h *Host) serverStop(ctx context.Context, env []string) (answer, error) {
 	hc, err := h.find(progHC)
 	if err != nil {
 		return answer{}, err
 	}
-	return h.ask(ctx, hc, coreEnv(h.Environ, s, name), cmdServer, "stop"), nil
+	a := h.ask(ctx, hc, env, cmdServer, "stop")
+	if a.code != 0 {
+		sayf(h.Stderr, "hc server stop: exit code %d: %s\n", a.code, a.text())
+	}
+	return a, nil
+}
+
+// endPrivate ends the cores that members of s started with their private names,
+// when the core of the team is gone and no member can start one any more. It
+// returns one line for each core that ended.
+func (h *Host) endPrivate(ctx context.Context, s *session.Session) (string, error) {
+	tick := time.NewTicker(endPoll)
+	defer tick.Stop()
+	limit, asked := time.Now().Add(endLimit), map[int]bool{}
+	var lines strings.Builder
+	for {
+		cores, err := h.privateCores(s)
+		if err != nil || len(cores) == 0 {
+			return lines.String(), err
+		}
+		for _, c := range cores {
+			if !c.serve || asked[c.pid] {
+				continue
+			}
+			asked[c.pid] = true
+			_, err = h.serverStop(ctx, c.ownEnv(h.Environ))
+			if err != nil {
+				return "", err
+			}
+			sayf(&lines, "stopped %s (a core that a member started)\n", c.name)
+		}
+		if !time.Now().Before(limit) {
+			return "", fmt.Errorf("%w: %s, which a member started, still runs (PID %d). The team is gone. "+
+				"Try again: agent-team stop %s", errStillRuns, cores[0].name, cores[0].pid, herdr.ShellQuote(s.Dir))
+		}
+		select {
+		case <-tick.C:
+		case <-ctx.Done():
+			return "", fmt.Errorf("wait for the end of %s: %w", cores[0].name, errInterrupted)
+		}
+	}
+}
+
+// privateCores returns the running cores with the private name of a member of s.
+func (h *Host) privateCores(s *session.Session) ([]core, error) {
+	all, err := cores(h.Proc)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(all, func(c core) bool {
+		return !slices.ContainsFunc(s.Members, func(m session.Member) bool { return m.HCSession == c.name })
+	}), nil
+}
+
+// ownEnv returns env for hc on the core c, with the XDG folders of its process.
+// A folder that the process does not have stays out: an empty value names no
+// folder.
+func (c core) ownEnv(env []string) []string {
+	env = append(withoutCore(env), entry(varSession, c.name))
+	if c.config != "" {
+		env = append(env, entry(varConfigHome, c.config))
+	}
+	if c.state != "" {
+		env = append(env, entry(varStateHome, c.state))
+	}
+	return env
 }
 
 // window returns the PIDs of herdr that are there before the stop. It returns an error
@@ -199,9 +272,10 @@ func (h *Host) stopBlind(ctx context.Context, s *session.Session, name string) e
 	if value(h.Environ, varSession) == name {
 		return errOwnTerminal
 	}
-	a, err := h.serverStop(ctx, s, name)
+	a, err := h.serverStop(ctx, coreEnv(h.Environ, s, name))
 	if err != nil {
 		return err
 	}
-	return fmt.Errorf("%w %s: hc server stop had exit code %d: %s\nkept %s", errNotSure, name, a.code, a.text(), s.Dir)
+	return fmt.Errorf("%w %s: hc server stop had exit code %d: %s\nit cannot see a core that a member started\nkept %s",
+		errNotSure, name, a.code, a.text(), s.Dir)
 }

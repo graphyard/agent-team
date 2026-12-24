@@ -74,6 +74,7 @@ type manifestLibrary struct {
 // manifestMember records one member.
 type manifestMember struct {
 	PersonaRef string            `json:"persona_ref"`
+	HCSession  string            `json:"hc_session"`
 	Persona    map[string]any    `json:"persona"`
 	Effective  claude.Effective  `json:"effective"`
 	Sources    []manifestSource  `json:"sources"`
@@ -115,8 +116,8 @@ func manifestJSON(
 			})
 		}
 		members[m.Name] = manifestMember{
-			PersonaRef: m.PersonaRef, Persona: m.Persona, Effective: outputs[m.Name].effective,
-			Sources: files, Outputs: outputs[m.Name].hashes,
+			PersonaRef: m.PersonaRef, HCSession: m.SessionName, Persona: m.Persona,
+			Effective: outputs[m.Name].effective, Sources: files, Outputs: outputs[m.Name].hashes,
 		}
 		trust = append(trust, m.Workdir)
 	}
