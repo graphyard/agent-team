@@ -209,6 +209,16 @@ findings: they do not go in `findings.md`, and they do not block a merge.
 A fragment, `fragments/process-notes.md`, gives these rules to each member.
 Each persona patch names what its member notes about.
 
+**A guard deficiency goes to the owner at once** (owner decision, 2026-12-23). A
+guard deficiency is a call that the guard passes and should refuse, a call that it
+refuses and should pass, or a gap in its rules. A member that finds one, in its own
+work or in a log, sends it to the lead in a message of its own, and does not wait
+for its report. The message has the shape of the command with no secret, the rule,
+the result, and the place in the log. It also names the backlog item, the lesson or
+the page that has the case already. The lead passes each one to the owner in a short
+message of its own, and the owner passes it to the project `shellwarden`. The
+fragment only points to this paragraph.
+
 ## 6. The process steward
 
 `process-steward` is a project persona. It runs on opus with high effort,

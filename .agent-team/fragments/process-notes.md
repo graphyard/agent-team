@@ -24,5 +24,9 @@ names the file and what to note. Give each note these five parts:
 Also note each permission prompt, refused tool and open dialog that
 stopped you.
 
+A guard deficiency goes to the owner at once, through the lead, also when
+your brief allows no other message: follow section 5 of
+`docs/80-development/50-process-feedback.md`.
+
 If you have no notes, write "None." Process notes are not findings. Do not
 put them in `findings.md`, and they do not stop a merge.
