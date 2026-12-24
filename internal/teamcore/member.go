@@ -130,6 +130,7 @@ func (r *run) wait(ctx context.Context) {
 		for _, m := range r.pending() {
 			if !r.look(limited, m) {
 				// Each other call of hc would start an empty core.
+				r.ended = true
 				for _, all := range r.members {
 					all.address, all.ready, all.reason = "", false, "the core ended during the start"
 				}
@@ -160,11 +161,12 @@ func (r *run) pending() []*member {
 }
 
 // look reads the state of m once, and sets ready or reason when it decides. It
-// returns false when the core has no such terminal.
+// returns false when the core ended.
 func (r *run) look(ctx context.Context, m *member) bool {
 	a := r.ask(ctx, r.hc, r.env, "get", "--json", m.address)
 	if a.code == exitNotFound {
-		return false
+		m.address, m.reason = "", "its terminal is gone"
+		return !r.coreEnded()
 	}
 	var t terminal
 	err := json.Unmarshal([]byte(a.stdout), &t)
@@ -177,6 +179,9 @@ func (r *run) look(ctx context.Context, m *member) bool {
 	}
 	m.status = string(t.Status)
 	if t.State != "live" {
+		if r.coreEnded() {
+			return false
+		}
 		m.reason = "its program ended by a signal"
 		if t.ExitCode != nil {
 			m.reason = fmt.Sprintf("its program ended with exit code %d", *t.ExitCode)
@@ -185,6 +190,14 @@ func (r *run) look(ctx context.Context, m *member) bool {
 	}
 	r.judge(ctx, m, t.Status)
 	return true
+}
+
+// coreEnded reports whether the core that serve started is gone. Each call of hc
+// starts a core that is down, with the same name and folder, so only the PID
+// tells it. Without a process folder nobody knows, and the answer is false.
+func (r *run) coreEnded() bool {
+	state, c, err := findCore(r.Proc, r.core, r.s.ConfigHome)
+	return err == nil && state != coreUnreadable && (state != coreOurs || c.pid != r.pid)
 }
 
 // judge sets ready or reason of m from the status of a program that runs. A

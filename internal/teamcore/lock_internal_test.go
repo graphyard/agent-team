@@ -13,6 +13,39 @@ import (
 	"github.com/graphyard/agent-team/internal/session"
 )
 
+// TestLockReadsAgain checks that lock returns the session as it is after the
+// lock.
+func TestLockReadsAgain(t *testing.T) {
+	t.Parallel()
+	tm := twoMembers(t)
+	old, err := session.Open(tm.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tm.manifest("hub", lead)
+	s, unlock, err := lock(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	if old.Hub != dev || s.Hub != lead {
+		t.Errorf("hub %q before the lock and %q after it, want %q and %q", old.Hub, s.Hub, dev, lead)
+	}
+}
+
+// TestLockRefusesLink checks that lock makes and opens no file through a link.
+func TestLockRefusesLink(t *testing.T) {
+	t.Parallel()
+	tm := twoMembers(t)
+	target := filepath.Join(t.TempDir(), "target")
+	tm.check(os.Symlink(target, filepath.Join(tm.dir, lockFile)))
+	tm.failed(tm.start(StartOptions{}), lockFile)
+	tm.failed(tm.stop(), lockFile)
+	if tm.exists(target) {
+		t.Error("the lock made a file through the link")
+	}
+}
+
 // TestLockEndsWithACopy checks that the end of a command frees the lock also
 // when a copy of the open file is left. A program that another goroutine starts
 // has such a copy until its exec.
@@ -22,7 +55,7 @@ func TestLockEndsWithACopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	unlock, err := lock(s)
+	_, unlock, err := lock(s)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +81,7 @@ func TestLockEndsWithACopy(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = syscall.Close(dup) }) //nolint:errcheck // Nothing was written.
 	unlock()
-	again, err := lock(s)
+	_, again, err := lock(s)
 	if err != nil {
 		t.Fatalf("the lock is not free: %v", err)
 	}

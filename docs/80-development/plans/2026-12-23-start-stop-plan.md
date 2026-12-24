@@ -68,7 +68,7 @@ the core, so `stop` and `hc` need no token. Before it writes or starts anything,
 | `CLAUDE_CODE_OAUTH_TOKEN` has no value | The name, and `claude setup-token` | Without it, each member stops at the login |
 | One of these 8 names has a value: `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, and `CLAUDE_CODE_USE_` with `BEDROCK`, `VERTEX`, `FOUNDRY`, `ANTHROPIC_AWS`, `ANTHROPIC_GOOGLE_CLOUD` or `MANTLE` | Each name, never a value, and `env -u <name> agent-team start ...` | Claude Code takes each one before the token (W1, W8), so the members would use another account. For the API key, a new config also asks a question (W2). |
 | `.claude/settings.json` or `.claude/settings.local.json` of a working folder has `apiKeyHelper`, or one of the 8 names with a value in `env` | The file and the name, never a value | The members load both files, and Claude Code takes these logins first too (W1, W8) |
-| The folder that `AGENT_TEAM_USER_CLAUDE_DIR` gets by this rule is relative | The variable and the value | It names another folder in each working folder, so the guard would protect a wrong one |
+| The folder that `AGENT_TEAM_USER_CLAUDE_DIR` gets by this rule is relative, or `HOME` has no value and it is needed | The variable that gave the value, and the value | It names another folder in each working folder, so the guard would protect a wrong one |
 | A path in `trust_paths` is relative or not there | The path | It has no real path to trust (`B-010`) |
 
 A settings file that is missing or is no valid JSON is no reason to refuse: Claude Code reads it, and a dialog makes
@@ -77,7 +77,9 @@ A settings file that is missing or is no valid JSON is no reason to refuse: Clau
 **The Claude config of the session** (SS-12) is the folder
 `<project>/.agent-team/state/<team>/claude/<session id>/`. `start` makes it in step 3 of 4.1:
 
-1. If this folder, or `claude/` above it, is a link, exit 1. If it has a `.claude.json`, leave it as it is: Claude Code wrote it since.
+1. If this folder, or `claude/` above it, is a link, exit 1. If it has a `.claude.json`, leave its text as it is: Claude Code wrote it since.
+   Set the modes of step 2 and 3 again. Exit 1 with the path when it is a link or no regular file, is no JSON, or does not trust each folder of
+   `trust_paths`: else each later `start` stops at the trust prompt, and nothing says why.
 2. Make the folder with mode 0700. Run `claude --version` with this folder as its config, and without the token.
    The version is the first word of the output: three numbers with dots between them. Else exit 1, with the output.
 3. Write `.claude.json` with mode 0600, through a temporary file and a rename. It has three keys (Y2):
@@ -113,10 +115,10 @@ the prefix or the socket folder, and a new build takes one command.
 **Exit codes.** 0: done. 1: failed or refused. 2: usage. `hc` returns the code of `hc`.
 
 **The lock.** `start` and `stop` hold an exclusive `flock` on `run.lock` in the session
-folder. The second caller does not wait, and exits 1. The system frees the lock when the
+folder, and do not follow a link with this name. The second caller does not wait, and exits 1 with the way to go on. The system frees the lock when the
 process ends. A command that ends in a living process frees the lock with `LOCK_UN` and does not only close the file:
 a program that starts at the same time has a copy of the open file until its `exec`, and the copy would keep the lock.
-Each command reads the manifest again after it has the lock.
+Each command reads the manifest again after it has the lock, and uses what it read then.
 
 **The start record.** `run.json`, next to `manifest.json`: `schema` and `core`. C adds
 `machine`. The design has more fields (D1 of section 10), and the place `state/run.json`: a
@@ -136,7 +138,7 @@ starts a stopped core (U2).
 | State | How it looks | Source | `start` | `stop` |
 |---|---|---|---|---|
 | Down | No process has the name or the folder | U2, P11 | Goes on | Ends no core. Goes to the folder. |
-| Ours | `serve` with our name and our folder. It has no `hold` before its first terminal (N1). | P11, the script | Refuses: `the team runs already` | Ends it |
+| Ours | `serve` with our name and our folder. It has no `hold` before its first terminal (N1). | P11, the script | Refuses: `the team runs already`, with the commands to attach and to stop | Ends it |
 | Name taken | Our name with another folder | P11 (both values are readable) | Refuses, and prints the folder | Refuses, and prints the folder |
 | Other name | Our folder with another name, such as a team that a person started with `hc` | The script | Refuses, and prints the name | Ends the core with that name |
 | Holder only | `hold` and no `serve` | Not seen after a stop (N6). Not known after a crash. | Refuses, and prints the PID | Waits, then fails |
@@ -162,7 +164,8 @@ most 120 seconds. The rule against polling (R22) is about the turns of a member.
 | A dialog with no status | `null` until the limit, for example an MCP dialog | P4a | Fails with the name and the screen |
 | Error | Status `error` | Manual | Fails with the name and the screen |
 | Ended | `finished`, with `exit_code`. `hc run --bg` can still say `live` (N5). | U11, N5 | Fails with the exit code and the last screen |
-| Gone | `hc get` exits 3 | Manual, U2 | Fails: `the core ended during the start` |
+| Gone | `hc get` exits 3, and the core has the PID that `hc server start` printed | Manual | Only this member fails: `its terminal is gone`. The others go on. |
+| The core ended | `hc get` exits 3 or shows an ended program, and no core of ours has that PID. The name and the folder do not tell it: the `hc get` starts a new, empty core with both (U2). | U2 | Each member fails: `the core ended during the start`. `start` calls `hc` no more, and names only `agent-team stop`. With no `/proc` it cannot know this, and takes the member as gone. |
 
 One run names each member that is not ready. *Tried on:* a member with the status `working` in `hc get developer --json`.
 `hc read developer | grep -n -i 'auto mode'` gave `33:  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt`.
@@ -228,7 +231,7 @@ On a failure, stderr has the name, the status and the screen of each such member
 - A program that a member detached can survive (manual). `stop` does not look for it.
 
 Output: `stopped <core>` or `<core> was not running`. Then `kept <folder>` or `removed <folder>`,
-and `kept <path>` for the Claude config of the session. No landing removes that one: it holds the
+and `kept <path>` for the Claude config of the session, if there is one. No landing removes that one: it holds the
 transcripts, which the improve step counts.
 
 **A link that a person made by hand, in landing A.** Another core can have a link to
@@ -465,14 +468,17 @@ test binary is the fake under the names `hc`, `claude` and `herdr-core`, and sta
 | T1 | `TestStartRefusesOtherLogins`: each of the 8 names of section 2, all 8 at once, and all 8 empty, which starts (10 cases, counted). Each name is in the error, and no value. | Fake | Remove each name, one at a time. Print the value. Refuse an empty one. |
 | T1 | `TestStartRefusesLoginSettings`: 8 cases, counted. Exit 1 with the file and the name, and no value: `apiKeyHelper` and a name in `env`, each in both files, and `apiKeyHelper` in the folder of the second member. It starts: an empty value in `env`, no file, a file that is no JSON. | Fake | Read only `settings.json`. Read only the first folder. Skip `env`. Print the value. Refuse a file that is no JSON. |
 | T1 | `TestTokenNowhere`: a marked token. 6 cases, counted: a success, the fake prints its environment in an error of `hc server start`, of `hc run` and of `claude`, and on the screen of a member that fails, and that screen wraps the token, with `│` before each line. No part of the token is in stdout, in stderr or in a file of the project. The control: the core has it. | Fake | Print the text as it is, for each of the 5 places. Search only for the token on one line. Give the token to `claude --version` and drop the replacement. Write the environment into `run.json`. |
-| T1 | `TestStartNamesUserConfig`: 7 cases, counted. The `CLAUDE_CONFIG_DIR` of the caller is set, not set, empty, missing on the disk, and relative (exit 1). The caller is a shell of an earlier `start`: the old `AGENT_TEAM_USER_CLAUDE_DIR` stays, and it is relative (exit 1). The core gets the right folder, and the config of the session as `CLAUDE_CONFIG_DIR`. | Fake | Pass the config of the session in both. Drop the default. Refuse the missing one. Pass a relative one. Ignore the value that is there. |
+| T1 | `TestOldSessionConfig`: 6 cases, counted, for a `.claude.json` that is there. Open modes: 0700 and 0600 after the start, and each byte as before. Exit 1 with the path, and no record: it does not name the working folder, it names it with no trust, it is no JSON, a link, or a folder. | Fake | Keep the modes. Drop each refusal. Write the file again. |
+| T1 | `TestStartCoreEnds`: 4 cases, counted. Exit 3 with the same core: only that member fails. A new core with our name and folder, with exit 3 and with an ended program: each member fails, no `hc` call follows, and the text names only `stop`. No `/proc`: only that member fails. | Fake | Take exit 3 as the end of the core. Do not compare the PID. Look only at exit 3. |
+| T1 | `TestLockReadsAgain`, `TestLockRefusesLink` | Fake | Return the session of the caller. Follow the link. |
+| T1 | `TestStartNamesUserConfig`: 9 cases, counted. The `CLAUDE_CONFIG_DIR` of the caller is set, not set, empty, missing on the disk, and relative (exit 1). `HOME` is relative, or has no value (exit 1). Each error names the variable that gave the value. The caller is a shell of an earlier `start`: the old `AGENT_TEAM_USER_CLAUDE_DIR` stays, and it is relative (exit 1). The core gets the right folder, and the config of the session as `CLAUDE_CONFIG_DIR`. | Fake | Pass the config of the session in both. Drop the default. Refuse the missing one. Pass a relative one. Ignore the value that is there. |
 | T1 | `TestGuardProtectsUserConfig`: a member writes with `Write`, a redirection and `cp`. Refused in the folder of the user and in that of the session (6 cases). Without the new variable, the folder of the user passes, as today (3 cases). Both counted. | `make test`, the real `guard.py` | Remove the new condition. Read the new variable in place of `CLAUDE_CONFIG_DIR`. Refuse without the variable. |
 | T1 | `TestGuardProtectsSessionConfigs`: 6 cases, counted. Refused: `Write`, a redirection and `cp` into the config of another session, `ln -s` in the place of `state/<team>/claude`, and a write on that path when it is a link. A `cp` from there passes. | `make test`, the real `guard.py` | Remove the condition on `STATE`. Look only at the resolved path. Refuse a source. |
 | T1 | `TestStartPrintsNoOtherValue`: a marked value is not in the output | Fake | Print the environment |
 | T1 | `TestStartReadsFirstMessage`: the fake answers as in Y5, with `null` from `hc get` after a success. 7 cases, counted: `sent` true with `idle`, `working` and `done`, and the footer, is ready. `sent` true and `done` with no footer, and with `auto mode only`, `sent` false, and no `first_message` with exit 0, are exit 1 with the screen, and no `send`. | Fake, `testing/synctest` | Read `first_message.sent` from `hc get`. Take a missing field as sent. Send the task again. Skip the screen for a task. |
 | T1 | `TestStartGivesTaskToHub`: 3 cases, counted. The hub is not the first name: it starts last, also without a task, and only it gets the text. One member and no hub: it gets the text. More members and no hub: exit 1, `messages.hub` in the error, no `hc` call and no `run.json`. | Fake | Give the task to the first name. Start the hub in the order of the names. Drop the refusal. |
 | T1 | `TestManifestHub`: a build writes the hub, and an empty `hub` for a team with no `messages` | `make test` | Leave the field out. Write the first name. |
-| T1 | `TestMemberStates`: 12 cases, counted: one for each of the 9 rows of 3.2, `idle` in the mode `auto` with no footer and with `auto mode only` (both exit 1), and `idle` in the mode `manual` with no footer (ready). On the trust prompt: exit 1 with the name and the screen, and no `keys` call. | Fake, `testing/synctest` | Count `null` as ready. Skip the screen check. Drop the word end. Ask for the footer in each mode. Press `enter`. |
+| T1 | `TestMemberStates`: 12 cases, counted: one for each of the 9 rows of 3.2 before `The core ended`, `idle` in the mode `auto` with no footer and with `auto mode only` (both exit 1), and `idle` in the mode `manual` with no footer (ready). On the trust prompt: exit 1 with the name and the screen, and no `keys` call. | Fake, `testing/synctest` | Count `null` as ready. Skip the screen check. Drop the word end. Ask for the footer in each mode. Press `enter`. |
 | T1 | `TestStartRefuses`: one case for each core state of 3.1 | Fake | Match the name only. Match `serve` only. |
 | T1 | `TestStartFailsAtEachStep`: a failure in each step of 4.1. Compare what is left. | Fake | Write the record last. End the core after a failure. |
 | T1 | `TestStartReadsServerStart`: `live` above 0 with exit 0, a `pid` of another core, a name that is too long | Fake | Trust the exit code. Compare `core.name`. |
@@ -494,10 +500,10 @@ test binary is the fake under the names `hc`, `claude` and `herdr-core`, and sta
 
 More tests of landing A than the table has: `TestOpen` and `TestOpenRefuses` (the checks of section 2, 12 cases),
 `TestStartInClaudeSession` (`AI_AGENT` and `CLAUDE*`), `TestStartPrefix`, `TestStartChecksTask`, `TestStartExitCodeOfRun`,
-`TestStartInterrupted`, `TestStartCoreEnds` (a member that was ready is not ready when the core ends),
+`TestStartInterrupted`, `TestStartLooksAgain`, `TestStopInterrupted`, `TestStopBadRecord`, `TestOutputFails`, `TestNoHC`, `TestBadProcFolder`, `TestRelativePath`, `TestConfigFolderFails`, `TestInterruptProgram`,
 `TestStartOnNoProc` and `TestStopOnNoProc` (macOS), `TestStopNeverStarted`, `TestStopHolderOnly`,
-`TestLockEndsWithACopy`, `TestCommandsCheckTheSession`, `TestProcesses`, `TestZeroHost`, `TestContract`,
-and in `cmd/agent-team` `TestTeamCommandUsage`, `TestStartCommand`, `TestStopCommand`, `TestHCCommand` and
+`TestLockEndsWithACopy`, `TestCommandsCheckTheSession`, `TestProcesses`, `TestProcessesOfOthers`, `TestZeroHost`, `TestContract`,
+and in `cmd/agent-team` `TestTeamCommandUsage`, `TestStartCommand`, `TestStopCommand`, `TestHCCommand`, `TestExitError` and
 `TestSystemEnvironment`. The control of `TestLiveStart` is a test of its own, `TestLiveStartTrustPrompt`.
 `TestHCPassesThrough` runs a small shell program under the name `hc`.
 

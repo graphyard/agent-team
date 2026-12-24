@@ -53,6 +53,7 @@ const (
 	killDelay = 5 * time.Second
 
 	filePerm = 0o600
+	dirPerm  = 0o700
 )
 
 var errNotOnPath = errors.New("not on the PATH")

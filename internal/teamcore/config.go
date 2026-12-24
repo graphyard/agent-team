@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/graphyard/agent-team/internal/herdr"
 	"github.com/graphyard/agent-team/internal/project"
 	"github.com/graphyard/agent-team/internal/session"
 )
@@ -25,8 +26,11 @@ var (
 	errOtherLogin   = errors.New("another login is set, and Claude Code takes it before the token of the members")
 	errLoginSetting = errors.New("the settings have a login that Claude Code takes before the token of the members")
 	errRelative     = errors.New("is relative, and it must be an absolute path")
+	errNoHome       = errors.New("HOME has no value, so the Claude config folder of the user is not known")
 	errTrustPath    = errors.New("the build has a working folder that start cannot trust")
 	errLink         = errors.New("is a link, and start does not follow it")
+	errNoFile       = errors.New("is no regular file")
+	errOldConfig    = errors.New("cannot use the Claude config of an earlier start: build again")
 	errVersion      = errors.New("claude --version did not give a version")
 )
 
@@ -48,7 +52,8 @@ func checkLogin(env []string, s *session.Session) error {
 	}
 	names := slices.DeleteFunc(otherLogins(), func(name string) bool { return value(env, name) == "" })
 	if len(names) > 0 {
-		return fmt.Errorf("%w: run env -u %s agent-team start <session>", errOtherLogin, strings.Join(names, " -u "))
+		return fmt.Errorf("%w: run env -u %s agent-team start %s", errOtherLogin, strings.Join(names, " -u "),
+			herdr.ShellQuote(s.Dir))
 	}
 	for _, dir := range s.TrustPaths {
 		for _, name := range []string{"settings.json", "settings.local.json"} {
@@ -94,17 +99,21 @@ func settingsLogin(file string) string {
 // that start made, varConfigDir names the config of that session, and only
 // varUserConfig still names the folder of the user.
 func userConfig(env []string) (string, error) {
-	dir := value(env, varUserConfig)
-	if dir == "" {
-		dir = value(env, varConfigDir)
+	name, below := varHome, ".claude"
+	for _, n := range []string{varUserConfig, varConfigDir} {
+		if value(env, n) != "" {
+			name, below = n, ""
+			break
+		}
 	}
+	dir := value(env, name)
 	if dir == "" {
-		dir = filepath.Join(value(env, varHome), ".claude")
+		return "", errNoHome
 	}
 	if !filepath.IsAbs(dir) {
-		return "", fmt.Errorf("the value %q for %s %w", dir, varUserConfig, errRelative)
+		return "", fmt.Errorf("%s=%q %w", name, dir, errRelative)
 	}
-	return dir, nil
+	return filepath.Join(dir, below), nil
 }
 
 // realPaths returns the target of each folder of paths.
@@ -140,8 +149,8 @@ type projectConfig struct {
 }
 
 // writeConfig makes the Claude config folder dir, which trusts the folders of
-// trust and no other. It leaves a config that is there as it is, because Claude
-// Code wrote it since. The program claude runs with env, whose varConfigDir is
+// trust and no other. It leaves the text of a config that is there as it is,
+// because Claude Code wrote it since. The program claude runs with env, whose varConfigDir is
 // dir, to give its version.
 func (h *Host) writeConfig(ctx context.Context, dir string, trust []string, claude string, env []string) error {
 	for _, d := range []string{filepath.Dir(dir), dir} {
@@ -151,11 +160,10 @@ func (h *Host) writeConfig(ctx context.Context, dir string, trust []string, clau
 		}
 	}
 	file := filepath.Join(dir, ".claude.json")
-	_, err := os.Lstat(file)
+	info, err := os.Lstat(file)
 	if err == nil {
-		return nil
+		return checkConfig(file, info.Mode(), trust)
 	}
-	const dirPerm = 0o700
 	err = os.MkdirAll(dir, dirPerm)
 	if err == nil {
 		err = os.Chmod(dir, dirPerm)
@@ -173,6 +181,40 @@ func (h *Host) writeConfig(ctx context.Context, dir string, trust []string, clau
 		config.Projects[p] = projectConfig{Trusted: true}
 	}
 	return writeJSON(file, config)
+}
+
+// checkConfig checks the config file, with the mode mode, of an earlier start:
+// it must trust each folder of trust, or a member stops at the trust prompt. It
+// sets the modes of the file and of its folder.
+func checkConfig(file string, mode fs.FileMode, trust []string) error {
+	if !mode.IsRegular() {
+		err := errNoFile
+		if mode&fs.ModeSymlink != 0 {
+			err = errLink
+		}
+		return fmt.Errorf("%s %w", file, err)
+	}
+	data, err := os.ReadFile(file) //nolint:gosec // G304: the config of the session.
+	if err == nil {
+		err = os.Chmod(filepath.Dir(file), dirPerm)
+	}
+	if err == nil {
+		err = os.Chmod(file, filePerm)
+	}
+	if err != nil {
+		return fmt.Errorf("%w: %w", errOldConfig, err)
+	}
+	var config claudeConfig
+	err = json.Unmarshal(data, &config)
+	if err != nil {
+		return fmt.Errorf("%w: %s: %w", errOldConfig, file, err)
+	}
+	for _, p := range trust {
+		if !config.Projects[p].Trusted {
+			return fmt.Errorf("%w: %s does not trust the working folder %s", errOldConfig, file, p)
+		}
+	}
+	return nil
 }
 
 // writeJSON replaces file with the JSON of v.
