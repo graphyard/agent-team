@@ -42,8 +42,7 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 			developer, "core:personas/developer", model("sonnet", "medium"),
 			map[string]any{
 				keyAllow: anys(slices.Concat(claudeAllow(), []string{toolSimplify}, devRules(team))...),
-				// developer removes Agent.
-				keyDeny: anys(append(claudeDeny()[1:], addedDeny(f.root, team, developer)...)...),
+				keyDeny:  anys(append(rulesBut(claudeDeny(), toolAgent), addedDeny(f.root, team, developer)...)...),
 			},
 			claudeOf(t, f, developer, "default") + "\n\n" +
 				withFragments(t, personaText(t, devPersona)) + "\n",
@@ -97,10 +96,18 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 
 // workRules returns the Edit rules of the core lead for the work root of
 // team: the Markdown files at the top of each task folder and in its briefs/,
-// the findings register in the archive, and the data folder of the lead.
+// and the data folder of the lead.
 func workRules(team *resolve.Team) []string {
-	return rootRules(team, toolEdit,
-		"*/*.md", "*/briefs/*.md", "archive/*/findings.md", "*/outputs/data-"+lead+"/**/*")
+	return rootRules(team, toolEdit, "*/*.md", "*/briefs/*.md", "*/outputs/data-"+lead+"/**/*")
+}
+
+// commandRules returns the rules of the core lead for the commands of
+// agent-team.
+func commandRules() []string { return []string{allowTaskCheck, allowCleanup} }
+
+// rulesBut returns the rules other than rule.
+func rulesBut(rules []string, rule string) []string {
+	return slices.DeleteFunc(rules, func(r string) bool { return r == rule })
 }
 
 // devRules returns the edit rules of the core developer for the work root
@@ -129,8 +136,8 @@ func verdictRules(team *resolve.Team) []string {
 // [addedDeny]. root is the project root.
 func workTools(root string, team *resolve.Team) map[string]any {
 	return map[string]any{
-		keyAllow: anys(slices.Concat(claudeAllow(), workRules(team), []string{allowTaskCheck})...),
-		keyDeny:  anys(append(claudeDeny(), addedDeny(root, team, lead)...)...),
+		keyAllow: anys(slices.Concat(claudeAllow(), workRules(team), commandRules())...),
+		keyDeny:  anys(append(rulesBut(claudeDeny(), denyCleanup), addedDeny(root, team, lead)...)...),
 	}
 }
 
@@ -144,7 +151,8 @@ func claudeAllow() []string {
 // of its file: Agent first.
 func claudeDeny() []string {
 	return slices.Concat(
-		[]string{toolAgent, denyGitOutput, denyGitPath, denyGitFiles, denyUserGit, denyUserGitDir}, userFileDeny())
+		[]string{toolAgent, denyCleanup, denyGitOutput, denyGitPath, denyGitFiles, denyUserGit, denyUserGitDir},
+		userFileDeny())
 }
 
 // readGit returns the read-only git rules that each core member allows, in
@@ -195,15 +203,14 @@ func TestCorePersonaTools(t *testing.T) {
 		allow, deny []string
 	}{
 		{
-			lead, team, allowed(slices.Concat(skillRules(), workRules(team), []string{allowTaskCheck})...),
-			denied(addedDeny(f.root, team, lead)...),
+			lead, team, allowed(slices.Concat(skillRules(), workRules(team), commandRules())...),
+			rulesBut(denied(addedDeny(f.root, team, lead)...), denyCleanup),
 		},
 		{reviewer, team, allowed(reviewRules(team)...), denied(addedDeny(f.root, team, reviewer)...)},
 		{adversarial, team, allowed(verdictRules(team)...), denied(addedDeny(f.root, team, adversarial)...)},
 		{
 			developer, team, allowed(slices.Concat(devRules(team), skillRules(), []string{toolSimplify})...),
-			slices.DeleteFunc(denied(addedDeny(f.root, team, developer)...),
-				func(r string) bool { return r == toolAgent }),
+			rulesBut(denied(addedDeny(f.root, team, developer)...), toolAgent),
 		},
 		{"solo", solo, allowed(), denied()},
 	}
@@ -270,16 +277,14 @@ func gitWorkflowPhrases() []string {
 		"task/<task id>", "The lead creates one worktree", "One member at a time", claudeMD, ".claude/rules/",
 		"Do not use `git stash`", "WIP commit", "--no-verify", "secrets", "amend", "fast-forward",
 		"merge commit", "conflict", "never push", "order", "log.md", "force-push", "`-2`", "--no-track",
-		"Members do not create or remove worktrees", "If the removal\n   fails, ask the user",
+		"Members do not create or remove worktrees",
 		"the reviewer runs `git fetch`, then\n`git diff <remote>/<default branch>...task/<task id>`",
-		"Use absolute paths",
-		"Do not stop a process that you did not start",
-		"branch -d", "A member that is not on the `developer` persona commits only",
-		"rebase onto `<remote>/<default branch>`", "In the main checkout, the lead only runs git",
-		"run each command of the task in its\n  worktree", "must print nothing",
-		"Run `cd '<worktree>'`, then\n   `git rev-parse --show-toplevel`", "Run `git fetch`, then\n",
-		"`git log --oneline <remote>/<default branch>..task/<task id>`",
-		"Run `git worktree prune`", "run\n   `git worktree list`", "In the main checkout, run `git fetch`.",
+		"A member that is not on the `developer` persona commits only",
+		"rebase onto `<remote>/<default branch>`",
+		"In the main checkout, the lead only runs git, to fetch, to add worktrees\n" +
+			"  and to check and land a task, and the commands of `agent-team`.",
+		"runs `cd '<main checkout>'` again when it is done there",
+		"run each command of the task in its\n  worktree", "In the main checkout, run `git fetch`.",
 		"Run `git worktree add --no-track -b task/<task id> '<task folder>/worktrees/<repo name>'",
 		"Each member runs git in the folder where its shell is, without `-C`",
 		"run `cd '<folder>'` as a tool call of its\n  own",
@@ -288,13 +293,6 @@ func gitWorkflowPhrases() []string {
 		"Commit only after the checks", "quote their output in your report",
 		"A brief does not set commit trailers or attribution lines",
 		"follows the rules of the repository for them",
-		"Put each path in single quotes", "If git refuses, stop and ask the user",
-		"Run `test -L` on `'{{team.work_dir}}/<task id>/briefs'` and on\n" +
-			"   `'{{team.work_dir}}/<task id>/outputs'`, each as a tool call of its own.\n" +
-			"   Each must exit 1. If one exits 0, it is a link: stop and ask the user.",
-		"Never use `rm -rf` or `find -delete` (rule 1). If `rmdir` fails, a file or a\n" +
-			"   folder is left. Report it and ask the user.",
-		"1. List the task folders in `{{team.work_dir}}`. Skip `archive/`.",
 		"These iron git rules hold whatever the rules of a repository\nsay", "Nobody force-pushes.",
 		"Nobody runs `git stash`", "A member other than the lead never pushes",
 		"The lead pushes only to land a task, and only when the user asks",
@@ -304,10 +302,6 @@ func gitWorkflowPhrases() []string {
 		"The lead never switches branches, merges or fast-forwards in the main\n  checkout",
 		"is the request of the user to commit there", "It is not a request",
 		"also when a rule of the repository puts worktrees in another",
-		"`git switch --detach <remote>/<default branch>`",
-		"`git switch --detach <remote>/<default branch>`, then\n   `git branch -d task/<task id>`",
-		"Never use `git branch -D`",
-		"3. Run `cd '<main checkout>'`. Then run\n   `git worktree remove '<worktree>'`",
 		"In a repository other than the home repository, the lead does not `cd`",
 		"check of the lead after a `cd '<worktree>'` is\n  `git rev-parse --show-toplevel`",
 		"If it does not print the path of the\n  worktree, stop and ask the user",
@@ -319,27 +313,75 @@ func gitWorkflowPhrases() []string {
 	}
 }
 
-// TestCleanupOrder checks the order of step 5 of the cleanup: the copy of the
-// findings register is made and compared before the first file goes, and each
-// file goes before its folder.
+// TestCleanupOrder checks the order of the cleanup in the prompt of the lead: the
+// plan comes before the flag --apply, and a stopped task needs a question first.
 func TestCleanupOrder(t *testing.T) {
 	t.Parallel()
-	_, cleanup, _ := strings.Cut(fragment(t, gitFragment), "\n### Cleanup\n")
-	_, five, _ := strings.Cut(cleanup, "\n5. ")
-	const task, archive = "'{{team.work_dir}}/<task id>", "'{{team.work_dir}}/archive/<task id>"
-	checkInOrder(t, words(five), 11, []string{
-		"Run `test -L` on `" + task + "/briefs'`",
-		"If the task folder has a `findings.md`, archive it first:",
-		"Run `mkdir -p " + archive + "'`.",
-		"Run `test -e " + archive + "/findings.md'`. If it exits 1, run",
-		"`cp " + task + "/findings.md' " + archive + "/findings.md'`.",
-		"If it exits 0, a copy is there already: do not write over it.",
-		"Run `cmp` on the two files. It must exit 0. If it does not, stop and ask the user, and remove nothing.",
-		"`rmdir " + task + "/worktrees'`.",
-		"Run `find " + task + "' ! -type d`. It prints each file and each link,",
-		"Run `rm -f` on each path that it printed, written out in single quotes,",
-		"Run `find " + task + "' -depth -type d`. Run `rmdir` on each folder that it printed, in that order.",
+	prompt := personaText(t, leadPersona)
+	_, after, found := strings.Cut(prompt, "{{include \"protocols/red-run-exception.md#lead\"}}")
+	if !found || !strings.HasPrefix(strings.TrimSpace(after), "{{include \""+cleanupFragment+"\"}}") {
+		t.Errorf("the lead does not include %s after its protocols", cleanupFragment)
+	}
+	const task = "'{{team.work_dir}}/<task id>'"
+	checkInOrder(t, words(fragment(t, cleanupFragment)), 17, []string{
+		"Cleanup is a step of each task, not a later job. It is only for you: no other member cleans up.",
+		"after each repository of the task landed, or when the user stops the task.",
+		"1. Make sure that each member stopped its work on the task. Write your last entry in `log.md`. " +
+			"After this step, nobody writes in the task folder.",
+		"2. In the main checkout of the home project, run `agent-team task cleanup " + task + "`.",
+		"it removes nothing.",
+		"3. Read the plan. If it names a path, a worktree or a branch that is not of this task, " +
+			"stop and ask the user.",
+		"4. After a landing that the user approved, run the command again with the flag: " +
+			"`agent-team task cleanup --apply " + task + "`. Do not ask again.",
+		"For a task that the user stopped, and for an old task folder, show the plan to the user and ask " +
+			"before you run it.",
+		"5. Make sure that the output ends with `cleanup done` or `nothing to do`. " +
+			"Tell the user where the archive is.",
+		"The command copies each file of the task folder, except the worktrees, to " +
+			"`{{team.work_dir}}/archive/<task id>/`.",
+		"If the command refuses, stops or is missing, tell the user, with its output and what it says to do.",
+		"Do not clean up by hand, and do not move, change or unlock a thing to get past a refusal, " +
+			"unless the user says so.",
+		"After a stop, the same command goes on where it stopped.",
+		"Use the flag `--keep-branch` only when the user said to keep the branch of a task that did not land.",
+		"At the start of each new task, look for old tasks: 1. List the task folders in " +
+			"`{{team.work_dir}}`. Skip `archive/`.",
+		"2. In the main checkout of each repository of the new task, run `git worktree list`.",
+		"3. Report each task folder or worktree that has no open task. 4. Clean it up only when the user says so.",
 	})
+}
+
+// TestOnlyTheLeadCleansUp checks each member of the core team and of the team of
+// this project: only the lead has the cleanup step and may run the command. A
+// member could else remove a worktree in which someone works.
+func TestOnlyTheLeadCleansUp(t *testing.T) {
+	t.Parallel()
+	_, project := buildProjectLayer(t)
+	core := build(t, newFixture(t, nil), defaultTeam, "")
+	members := slices.Concat(core.Members, project.Members)
+	compared := testutil.CountCases(t, 4+7)
+	for _, m := range members {
+		t.Run(m.PersonaRef+"/"+m.Name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			want := 0
+			if m.Name == lead {
+				want = 1
+			}
+			for _, text := range []string{"\n## Cleanup\n", "`agent-team task cleanup --apply '"} {
+				if got := strings.Count(m.Prompt, text); got != want {
+					t.Errorf("the prompt has %q %d times, want %d", text, got, want)
+				}
+			}
+			tools := sub(t, m.Persona, "tools")
+			mayRun := slices.Contains(effective(t, tools[keyAllow], m.Allow), allowCleanup)
+			mayNot := slices.Contains(effective(t, tools[keyDeny], m.Deny), denyCleanup)
+			if mayRun != (want == 1) || mayNot != (want == 0) {
+				t.Errorf("the allow rule is there: %t, and the deny rule: %t", mayRun, mayNot)
+			}
+		})
+	}
 }
 
 // TestNoRecursiveDelete checks that no file of the core library and no persona or
@@ -434,7 +476,7 @@ func folderPromptCases(t *testing.T) []promptCase {
 				"A run of the team keeps its `status.md` and its `log.md` in a folder of its own in the " +
 					"work folder, for example `<date>-run-<name>/`. That folder is not a task folder. " +
 					"The folder `archive/` is not a task folder either. " +
-					"It keeps the `findings.md` of each task after its cleanup.",
+					"It keeps a copy of each file of a finished task, without its worktrees.",
 			},
 			nil,
 		},
@@ -443,8 +485,8 @@ func folderPromptCases(t *testing.T) []promptCase {
 			[]string{
 				"In the work folder, edit only the Markdown files at the top of a task folder and in its " +
 					"`briefs/`, and the files of your `outputs/data-{{persona.name}}/`, " +
-					"not the files in `worktrees/`. The one exception is the copy of `findings.md` in " +
-					"`archive/` (see \"Cleanup\" in \"Git workflow\").",
+					"not the files in `worktrees/`. If the code must change,",
+				"5. Clean up the task (see \"Cleanup\").",
 				"the task folder with its `briefs/` and `outputs/`, and the worktrees",
 			},
 			nil,
@@ -507,8 +549,9 @@ func TestCorePromptText(t *testing.T) {
 			[]string{"Commit", "push", "rebase"},
 		},
 		{
+			// The steps of a task, of its cleanup, and of the look for old tasks.
 			"lead", withFragments(t, personaText(t, leadPersona)),
-			[]string{"1", "2", "3", "4", "5"},
+			[]string{"1", "2", "3", "4", "5", "1", "2", "3", "4", "5", "1", "2", "3", "4"},
 			leadPhrases(),
 			[]string{"The user gives it to that member", "Give each brief to its member"},
 		},
@@ -537,7 +580,7 @@ func TestCorePromptText(t *testing.T) {
 				"<default>...", "stop the process first", "brief-*.md", "(rule 8)", "force-pushes unless",
 				"You start in the main checkout", "unless the user asks.\n", "Run `ls '",
 				"The lead merges", "Bring work in with a fast-forward", "and to land the work",
-				"git -C <", "cd <", "git -C '<w", "git -C '<m", "and `git branch -d task/<task id>`",
+				"git -C <", "cd <", "git -C '<w", "git -C '<m", "git branch", "git worktree remove", "Cleanup",
 			},
 		},
 		{
@@ -1313,7 +1356,8 @@ func TestPromptSourcesTwoMembersOnePersona(t *testing.T) {
 		libCore + ":" + rulesFragment, libCore + ":" + workFragment, libCore + ":" + briefProtocol,
 		libCore + ":" + gitFragment, libCore + ":" + searchFragment, libCore + ":" + designProtocol,
 		libCore + ":" + reviewProtocol, libCore + ":" + verdictProtocol,
-		libCore + ":" + exceptionProtocol, libCore + ":" + skillsFragment, libCore + ":capabilities/superpowers.yaml",
+		libCore + ":" + exceptionProtocol, libCore + ":" + cleanupFragment,
+		libCore + ":" + skillsFragment, libCore + ":capabilities/superpowers.yaml",
 		libCore + ":capabilities/plain-english.yaml", libCore + ":capabilities/tokeneconomizer.yaml",
 		libCore + ":capabilities/codegraph.yaml", // the core tools
 	}
@@ -1436,8 +1480,8 @@ func checkADRRule(t *testing.T, p, rule, section string, tables []string) {
 
 // TestDesignNamesPersonaRules checks that the design names each tool rule of
 // each core persona in its one home: each deny rule with an argument in one of
-// the tables of ADR 0035, ADR 0041, ADR 0047 and ADR 0049 and not in section 7,
-// and each other rule in section 7 of the team workflow design. It also checks
+// the tables of ADR 0035, ADR 0041, ADR 0047, ADR 0049 and ADR 0052 and not in
+// section 7, and each other rule in section 7 of the team workflow design. It also checks
 // that the tool lists of the `lead` bullet name each rule of the lead that
 // section 7 holds, other than the shared git rules.
 func TestDesignNamesPersonaRules(t *testing.T) {
@@ -1449,6 +1493,7 @@ func TestDesignNamesPersonaRules(t *testing.T) {
 		testutil.PagePart(t, "docs/90-decisions/0041-built-in-plugins-that-stay-on.md", table, "\n## "),
 		testutil.PagePart(t, "docs/90-decisions/0047-subfolders-of-a-task-folder.md", table, "\n## "),
 		testutil.PagePart(t, "docs/90-decisions/0049-merge-gate-in-core.md", table, "\n## "),
+		testutil.PagePart(t, "docs/90-decisions/0052-task-cleanup-command.md", table, "\n### "),
 	}
 	_, leadBullet, _ := strings.Cut(section, "\n- `lead` adds to the lists of `claude`")
 	leadBullet, _, _ = strings.Cut(leadBullet, "Its prompt gives")
@@ -1483,7 +1528,7 @@ func TestDesignNamesPersonaRules(t *testing.T) {
 	}
 	// The rules that claude, developer, lead, reviewer and adversarial-reviewer
 	// write: the deny rules with an argument, and the others.
-	const wantADR, wantSection = 91, 25
+	const wantADR, wantSection = 95, 25
 	if inADR != wantADR || inSection != wantSection {
 		t.Errorf("compared %d rules in the ADRs and %d in section 7, want %d and %d",
 			inADR, inSection, wantADR, wantSection)

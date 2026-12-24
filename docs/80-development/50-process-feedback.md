@@ -243,10 +243,11 @@ step.
 
 The order of the work:
 
-1. At cleanup, before the lead deletes the task folder, the lead copies
-   each file of the task folder, except those below `worktrees/`, to the same
-   path below `{{team.work_dir}}/archive/<task id>/`, and checks the copy (lead
-   rule 8 of `.agent-team/personas/lead-trial.yaml`). The notes and the tags
+1. At cleanup, `agent-team task cleanup` copies each file of the task folder,
+   except those below `worktrees/`, to the same path below
+   `{{team.work_dir}}/archive/<task id>/`. Before it, the lead makes sure that the
+   process notes are there (lead rule 8 of
+   `.agent-team/personas/lead-trial.yaml`). The notes and the tags
    of a stopped task go into the archive of that task, not into the log of
    another one.
 2. When a step is due, the lead creates its task: a task folder, and a worktree

@@ -90,14 +90,14 @@ func TestTrialRulesNameCoreSections(t *testing.T) {
 	named := namedStepRules(t, member(t, team, lead).Prompt)
 
 	// A step number that no phrase of named holds is one that nothing checks.
-	const wantNamed = 4
+	const wantNamed = 3
 	if got := regexp.MustCompile(`(?i)\bsteps? \d`).FindAllString(trial, -1); len(got) != wantNamed {
 		t.Errorf("the trial rules of the lead name steps %d times (%q), want %d", len(got), got, wantNamed)
 	}
 
 	// The phrase "steps 3 and 4" names two steps.
 	comparedSteps := testutil.CountCases(t, wantNamed+1)
-	comparedPhrases := testutil.CountCases(t, 4)
+	comparedPhrases := testutil.CountCases(t, 3)
 
 	for _, r := range named {
 		t.Run(r.phrase+"/times", func(t *testing.T) {
@@ -147,10 +147,6 @@ func namedStepRules(t *testing.T, prompt string) []namedStepRule {
 		{
 			"win over steps 3 and 4 above", 1, after("Do these steps for each task:"),
 			map[int]string{3: "Check the output files of the members", 4: "Land the work only when the user asks."},
-		},
-		{
-			"cleanup step 5", 1, after("\n### Cleanup\n"),
-			map[int]string{5: "Run `rm -f` on each path that it printed"},
 		},
 		{
 			`step 2 of "Push and merge"`, 1, after("\n### Push and merge\n"),
@@ -369,33 +365,13 @@ func leadTaskRuleMarks() []string {
 	}
 }
 
-// leadRule8Marks returns the marks of rule 8 of the lead: the archive of each
-// file of a task folder. The core has the removal of the files.
-func leadRule8Marks() []string {
-	return []string{
-		"8. Before cleanup, copy each regular file of the task folder, of any type, " +
-			"except the files below `worktrees/`, to the same path below",
-		"`find '<task folder>' -path '<task folder>/worktrees' -prune -o -type f -print`, with no `-L`",
-		"`find '<task folder>' -path '<task folder>/worktrees' -prune -o ! -type f ! -type d -print`. " +
-			"This is the second list. Report each entry of it to the user: it is not copied.",
-		"Last copy (trial `I-13`): as the last step before the first `rm -f` of cleanup step 5, " +
-			"copy `log.md` to the archive again.",
-		"Then run `cmp` on each file of the first list and its copy.",
-		"This is the first list. When it has more than 50 files, write it to `",
-		"/archive/<task id>/find-output.txt` and its count in `log.md` (trial `I-10`). " +
-			"Copy each file of the list, not only the Markdown files, to the same path below the archive folder.",
-		"Then check the archive (trial `I-13`): run `ls -A` on the task folder and on its `briefs/` and " +
-			"`outputs/`, then on the same three folders of the archive, and write the outputs in `log.md`. " +
-			"Make sure that each file of the first list is in the archive, and that each output file for " +
-			"process notes has its process notes section, as the table of task files names them " +
-			"(section 7.1 of `docs/80-development/50-process-feedback.md`).",
-		"These archive writes are an exception to the core limit on edits to the files of a task folder.",
-	}
-}
-
 // leadMarks returns the marks of the lead.
 func leadMarks() []string {
-	return slices.Concat(leadRule8Marks(), leadRule21Marks(), leadTaskRuleMarks(), []string{
+	return slices.Concat(leadRule21Marks(), leadTaskRuleMarks(), []string{
+		"8. Before \"Cleanup\", make sure that each output file for process notes has its process notes " +
+			"section, as the table of task files names them (section 7.1 of " +
+			"`docs/80-development/50-process-feedback.md`). If a section is missing, ask the member for it, " +
+			"and do not start the cleanup.",
 		"23. Dependents of a brief",
 		"(a persona, a fragment, a protocol, a template or the generated text)",
 		"`agent-team explain --member <member>`",
@@ -429,7 +405,6 @@ func leadMarks() []string {
 			"request how the outside session starts one: `hc kill` on the member, then `hc run` with the brief " +
 			"(trial `I-76`).",
 		"The light check replaces the verdict that \"Landing check\" requires, so no verdict needs to name the tip.",
-		"Then run `cmp` on each listed file and its copy, and write the result in `log.md`.",
 		"10. Trial `I-100`: a fix round file gives the exact search command for the cases of the same kind, " +
 			"in the form of developer check 6.",
 		"rank later findings about tests or docs only as P2",
@@ -551,7 +526,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 226)
+	comparedMarks := testutil.CountCases(t, 217)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {

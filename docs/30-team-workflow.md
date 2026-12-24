@@ -15,7 +15,8 @@
 > review of a plan (sections 5.1 and 7,
 > [ADR 0050](90-decisions/0050-lead-files-and-task-design.md)), and the recorded
 > reason for each design choice (sections 5.1 and 7,
-> [ADR 0051](90-decisions/0051-recorded-design-reasons.md)).
+> [ADR 0051](90-decisions/0051-recorded-design-reasons.md)), and the cleanup
+> command (section 6.2, [ADR 0052](90-decisions/0052-task-cleanup-command.md)).
 
 This page describes how the members of a core team work together on a task:
 the lead delegates, the members share a work folder, and each task has its
@@ -131,10 +132,9 @@ The owner decided these questions later on 2026-12-11:
 - **The worktree location wins.** The worktrees of a task are in
   `<task folder>/worktrees/<repo name>/`, also when a rule of the repo puts
   worktrees in another place. This is an iron git rule.
-- **Cleanup deletes the branch without `-D`.** Before the lead removes a
-  worktree, it detaches the worktree at `<remote>/<default branch>` and
-  runs `git branch -d` there, so `-d` checks the merge against the remote
-  branch and not against the local default branch (section 6.2).
+- **Cleanup checks the remote.** A branch goes only when its commits are in
+  `<remote>/<default branch>`, and not in the local default branch
+  (section 6.2).
 - **Land only the reviewed commit.** The verdict or the review that the gate
   of the team asks for names the full commit id of the tip that the lead lands.
 
@@ -194,7 +194,7 @@ The work root of a team is:
   which gets the work root, was not checked
   ([live check](35-member-messages.md#4-facts-from-claude-code),
   [backlog](80-development/40-backlog.md)), so `,` stays banned. `'`
-  breaks the quoted paths of the cleanup commands (section 6.2). The
+  breaks the quoted paths of the cleanup command (section 6.2). The
   build fails with an error that names the data folder and the character,
   for example `data folder /x/a*b/agent-team has the character "*", which
   a tool rule cannot hold`.
@@ -275,8 +275,8 @@ Each task has a folder in the work root:
   ([ADR 0012](90-decisions/0012-review-files-by-member.md)). The
   adversarial reviewer writes its probes in `outputs/probes-<member>/` of the
   task folder, never in a worktree.
-- The folder `archive/` of the work root is not a task folder. It keeps the
-  `findings.md` of each task after its cleanup (section 6.2).
+- The folder `archive/` of the work root is not a task folder. It keeps a copy
+  of each file of a finished task, without its worktrees (section 6.2).
 
 ### 5.1 The task file templates
 
@@ -865,7 +865,7 @@ provider-neutral.
   branches, so `git rev-parse task/<task id>` and `git log` of a task
   branch work in the main checkout. The lead runs `cd '<worktree>'` only
   for a command that must run in the worktree, such as `git status`, and
-  runs `cd '<main checkout>'` again before it removes the worktree. After
+  runs `cd '<main checkout>'` again when it is done there. After
   each `cd '<worktree>'`, it checks with `git rev-parse --show-toplevel`
   that the shell is in the worktree, and else stops and asks the user,
   because a failed `cd` leaves the shell in the main checkout. In another
@@ -915,8 +915,7 @@ provider-neutral.
   round, is the role `reviewer` of the core protocol `review-round`
   ([configuration generator design, section
   7.9](20-config-generator.md#79-protocols)).
-- **Cleanup.** Cleanup is a step of each task, not a later job. See
-  section 6.2.
+- **Cleanup.** It is not in this fragment: only the lead has it (section 6.2).
 - **Repo rules first.** The rules of a repo win over this fragment, for
   example a repo that uses pull requests or merge commits, with these
   exceptions, the iron git rules (section 3): a member other than the lead
@@ -1006,55 +1005,19 @@ worktrees.
 ### 6.2 Cleanup
 
 Cleanup is a step of the workflow of the lead (section 7). It runs when a
-task ends: after the work is landed, or when the user stops the task.
+task ends: after the work is landed, or when the user stops the task. The
+lead runs `agent-team task cleanup`
+([generator design, section 10.2](20-config-generator.md#102-agent-team-task-cleanup)).
+The fragment `fragments/task-cleanup.md` is the one home of its steps, and
+only `lead` includes it. A deny rule in `claude` keeps the command from each
+other member, because a member could remove a worktree in which someone
+works.
 
-A shell whose folder is removed fails the next command (checked with git
-on 2026-12-11), so the lead runs `cd '<main checkout>'` before it removes
-a worktree (section 6).
-
-1. In each repo of the task, the lead checks the worktree: after
-   `cd '<worktree>'`, `git rev-parse --show-toplevel` prints the path of
-   the worktree, `git status --porcelain` prints nothing, and after
-   `git fetch`,
-   `git log --oneline <remote>/<default branch>..task/<task id>`
-   prints nothing. If it prints commits, the lead stops and asks the user,
-   unless the user said to drop them.
-2. It deletes the branch from inside the worktree:
-   `git switch --detach <remote>/<default branch>`, then
-   `git branch -d task/<task id>`. The branch has no
-   upstream (`--no-track`), so `-d` checks the merge against `HEAD`, which
-   is now `<remote>/<default branch>`. The local default branch, which the
-   lead does not update when it lands, does not matter. `-d` refuses a
-   branch that is not merged; then the lead stops and asks the user. If the
-   user said to drop the commits, the lead asks the user to delete the
-   branch. It never uses `-D`.
-3. It runs `cd '<main checkout>'`, then removes the worktree with
-   `git worktree remove '<worktree>'`. The
-   index in `.codegraph/` does not stop the removal when the repo ignores
-   `.codegraph/` (section 6.1). The lead does not stop a process that it
-   did not start (the code search fragment). If the removal fails, the lead asks the user.
-4. It runs `git worktree prune`.
-5. It runs `test -L` on `briefs/` and on `outputs/` of the task folder: if
-   one is a link, it stops and asks the user. It copies `findings.md`, if there is
-   one, to `archive/<task id>/` of the work root, and compares the two files with
-   `cmp`. It never writes over a copy that is there already. When the files
-   differ, it asks the user and removes nothing. Then it lists each file and each
-   link of the task folder with `find`, also in a data or probe folder, removes
-   each one by its name with `rm -f` (operating rule 1 allows `rm -f` on literal
-   file names, not a glob), and removes the empty folders with `rmdir`, the
-   deepest one first. It removes `worktrees/` before the list, so a worktree
-   that is left stops the cleanup. Each path is absolute and starts with
-   `{{team.work_dir}}/<task id>`, because the folder where the lead
-   starts can have files with the same names. Each path is in
-   single quotes, because the work root can have spaces. Never
-   `rm -rf` or `find -delete` (rule 1). If `rmdir` fails, a file or a folder is
-   left: the lead reports it and asks the user.
-
-At the start of each new task, the lead lists the task folders in the work
-root, without `archive/`, and the `task/*` worktrees of each repo it uses
-(`git worktree list` in the main checkout of each repo).
-It reports each one that has no open task, and cleans it up only when the
-user says so.
+The lead applies the plan with no new question only after a landing that the
+user approved: the work is then in the remote. A stopped task or an old
+folder can hold work that the user still wants. When the command refuses or
+is missing, the lead tells the user and removes nothing by hand
+([ADR 0052](90-decisions/0052-task-cleanup-command.md)).
 
 ## 7. Personas
 
@@ -1100,7 +1063,10 @@ user says so.
   ([live check](35-member-messages.md#4-facts-from-claude-code), which also
   names commands that the rule refuses by mistake).
   `claude` lists these git rules, the allow rules `Read`, `Grep` and
-  `Glob`, and the deny rule `Agent`. It also has `Edit` deny rules for the
+  `Glob`, and the deny rule `Agent`. It also has a deny rule for the cleanup
+  command, which `lead` removes
+  ([ADR 0052](90-decisions/0052-task-cleanup-command.md#boundaries-and-rules)),
+  and `Edit` deny rules for the
   git config files and each `.git` path, and for the files of the user that
   change what each later session of the user runs: the default Claude config
   folder and the shell start files. The rules are in the table of
@@ -1163,9 +1129,9 @@ user says so.
 - `lead` adds to the lists of `claude` five allow rules,
   `Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
   each task folder, `Edit(/{{team.work_dir}}/*/briefs/*.md)`, for its
-  briefs, `Edit(/{{team.work_dir}}/archive/*/findings.md)`, for the copy of the
-  findings register, `Edit(/{{team.work_dir}}/*/outputs/data-{{persona.name}}/**/*)`,
-  for its data folder, and `Bash(agent-team task check:*)` (section 5.1), and
+  briefs, `Edit(/{{team.work_dir}}/*/outputs/data-{{persona.name}}/**/*)`,
+  for its data folder, `Bash(agent-team task check:*)` (section 5.1) and
+  `Bash(agent-team task cleanup:*)` (section 6.2), and
   fifteen deny rules. They keep it from writing a `CLAUDE.md`,
   `CLAUDE.local.md` or `AGENTS.md` in the folders above a worktree (the work
   folder, each task folder and each `worktrees/` folder), in `briefs/` and

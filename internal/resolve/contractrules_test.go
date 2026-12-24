@@ -274,7 +274,8 @@ func besideRules() []contractRule {
 		{28, "Name the script in your output file (report, review, verdict or log).", all},
 		{29, "Do not commit.", a},
 		{29, "Do not change the files in a worktree.", ra},
-		{29, "In a probe, run no step of \"Cleanup\" (see \"Git workflow\") in a worktree of the task.", ra},
+		{29, "In a probe, do not run `agent-team task cleanup` on a task folder of the team, and do not remove a " +
+			"worktree, a branch or a file of the task with another command.", ra},
 		{29, "In a copy of a worktree, make no link from the copy into a worktree.", ra},
 		{31, "A contract between members has one home, its protocol.", []string{developer, reviewer, adversarial}},
 	}

@@ -75,6 +75,7 @@
       "ArtifactCheck",
       "ArtifactComments",
       "ArtifactData",
+      "Bash(agent-team task cleanup*)",
       "Bash(git * --output*)",
       "CronCreate",
       "CronDelete",

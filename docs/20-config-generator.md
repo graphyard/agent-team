@@ -1367,11 +1367,12 @@ Rules:
     where `<list>` is `tools.allow` or `tools.deny`.
   - So a plain list in a lower layer can drop an entry that a higher layer
     removes, and the build then fails, also when the higher layer is a
-    library file. The core `developer` removes `Agent`
+    library file. The core `developer` removes `Agent`, and the core `lead`
+    removes `Bash(agent-team task cleanup*)`
     ([team workflow](30-team-workflow.md#7-personas)). Thus a plain
     `tools.deny` list in a patch of `core:personas/claude` must keep
-    `Agent`, or the patch must use the map form. If neither is true, the
-    build of the core default team stops with
+    both, or the patch must use the map form. If neither is true, the
+    build of the core default team stops, for example with
     `member developer: core:personas/developer.yaml: tools.deny: cannot remove Agent: the lower layers do not have it`.
   - The same entry in `add` and `remove` of one layer is a build error:
     `<file>: <list>: <entry> is in add and in remove`.

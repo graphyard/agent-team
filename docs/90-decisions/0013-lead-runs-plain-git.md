@@ -1,6 +1,6 @@
 # ADR 0013: The lead runs plain git
 
-- Status: Accepted; amended by [ADR 0035](0035-auto-mode-and-named-deny-rules.md) (the question that a git command with `-C` asks is a fact of the `manual` mode)
+- Status: Accepted; amended by [ADR 0035](0035-auto-mode-and-named-deny-rules.md) (the question that a git command with `-C` asks is a fact of the `manual` mode), [ADR 0052](0052-task-cleanup-command.md) (the git commands of the lead at the cleanup)
 - Date: 2026-12-13
 - Amends: [ADR 0010](0010-team-workflow.md) (the git form of the lead)
 

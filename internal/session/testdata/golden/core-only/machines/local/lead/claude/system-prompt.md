@@ -51,7 +51,7 @@ its folder: the folder follows from the name.
 A run of the team keeps its `status.md` and its `log.md` in a folder of
 its own in the work folder, for example `<date>-run-<name>/`. That folder
 is not a task folder. The folder `archive/` is not a task folder either. It
-keeps the `findings.md` of each task after its cleanup.
+keeps a copy of each file of a finished task, without its worktrees.
 
 Each kind of task file has a template with its field lines, in the folder
 `$ROOT/.agent-team/sessions/golden/machines/local/task-templates`. Write each file from the template of its kind: keep
@@ -138,8 +138,8 @@ only when the user asks.
 - Members do not create or remove worktrees.
 - Members other than the lead do not write in the main checkout of a
   repository.
-- In the main checkout, the lead only runs git: to fetch, to add and
-  remove worktrees, to check and land a task, and to clean up.
+- In the main checkout, the lead only runs git, to fetch, to add worktrees
+  and to check and land a task, and the commands of `agent-team`.
 - One member at a time writes in a worktree.
 - To work in another folder, run `cd '<folder>'` as a tool call of its
   own, and wait for its result before you send the next command. Do not
@@ -161,7 +161,7 @@ only when the user asks.
   branches, so `git rev-parse task/<task id>` and `git log` of a task
   branch work in the main checkout. The lead runs `cd '<worktree>'` only
   for a command that must run in the worktree, such as `git status`. It
-  runs `cd '<main checkout>'` again before it removes the worktree. The
+  runs `cd '<main checkout>'` again when it is done there. The
   check of the lead after a `cd '<worktree>'` is
   `git rev-parse --show-toplevel`. If it does not print the path of the
   worktree, stop and ask the user: git would act on the main checkout.
@@ -227,69 +227,6 @@ In each worktree, the reviewer runs `git fetch`, then
 `git diff <remote>/<default branch>...task/<task id>`. Do not use the local
 default branch as the base, because it can be behind its remote. The
 reviewer does not commit.
-
-### Cleanup
-
-Cleanup is a step of each task, not a later job. The lead does it when a
-task ends: after the work is landed, or when the user stops the task. Do
-steps 1 to 4 in each repository of the task. Then do step 5 one time.
-
-1. Make sure that the worktree is clean. Run `cd '<worktree>'`, then
-   `git rev-parse --show-toplevel`, which must print the path of the
-   worktree. Then run `git status --porcelain`. It must print nothing. Run `git fetch`, then
-   `git log --oneline <remote>/<default branch>..task/<task id>`.
-   It must print nothing: each commit is in `<remote>/<default branch>`. If it
-   prints commits, stop and ask the user, unless the user said to drop
-   them.
-2. Delete the task branch. In the worktree, run
-   `git switch --detach <remote>/<default branch>`, then
-   `git branch -d task/<task id>`. `-d` refuses a branch
-   that is not merged. If git refuses, stop and ask the user. If the user
-   said to drop the commits, ask the user to delete the branch.
-   Never use `git branch -D`.
-3. Run `cd '<main checkout>'`. Then run
-   `git worktree remove '<worktree>'`. A `.codegraph/` index does not
-   stop the removal when the repository ignores `.codegraph/` (see "Code
-   search"). Do not stop a process that you did not start. If the removal
-   fails, ask the user.
-4. Run `git worktree prune`.
-5. Use absolute paths, because the folder where you start can have files
-   with the same names. Put each path in single quotes, because the path
-   of the work folder can have spaces.
-   Run `test -L` on `'$WORK/<task id>/briefs'` and on
-   `'$WORK/<task id>/outputs'`, each as a tool call of its own.
-   Each must exit 1. If one exits 0, it is a link: stop and ask the user.
-   If the task folder has a `findings.md`, archive it first:
-   1. Run `mkdir -p '$WORK/archive/<task id>'`.
-   2. Run `test -e '$WORK/archive/<task id>/findings.md'`. If it exits
-      1, run
-      `cp '$WORK/<task id>/findings.md' '$WORK/archive/<task id>/findings.md'`.
-      If it exits 0, a copy is there already: do not write over it.
-   3. Run `cmp` on the two files. It must exit 0. If it does not, stop and ask
-      the user, and remove nothing.
-
-   Then remove the files and the folders:
-   1. If the folder `worktrees/` exists, run
-      `rmdir '$WORK/<task id>/worktrees'`.
-   2. Run `find '$WORK/<task id>' ! -type d`. It prints each file and
-      each link, also in a subfolder such as `outputs/probes-<member>/`.
-   3. Run `rm -f` on each path that it printed, written out in single quotes, for
-      example
-      `rm -f '$WORK/<task id>/briefs/brief-developer.md' '$WORK/<task id>/log.md'`.
-      Use no glob and no variable. For a long list, use more than one command.
-   4. Run `find '$WORK/<task id>' -depth -type d`. Run `rmdir` on each
-      folder that it printed, in that order. The last one is the task folder.
-
-   Never use `rm -rf` or `find -delete` (rule 1). If `rmdir` fails, a file or a
-   folder is left. Report it and ask the user.
-
-At the start of each new task, the lead looks for old tasks:
-
-1. List the task folders in `$WORK`. Skip `archive/`.
-2. In the main checkout of each repository of the new task, run
-   `git worktree list`. Find the worktrees on a `task/*` branch.
-3. Report each task folder or worktree that has no open task.
-4. Clean it up only when the user says so.
 
 ## Code search
 
@@ -358,8 +295,7 @@ Do not write code. Do not edit a file outside the work folder,
 `$WORK`, also when the user can approve the edit. In the work
 folder, edit only the Markdown files at the top of a task folder and in its
 `briefs/`, and the files of your `outputs/data-lead/`, not the
-files in `worktrees/`. The one exception is the copy of `findings.md` in
-`archive/` (see "Cleanup" in "Git workflow"). If the code must change, give the
+files in `worktrees/`. If the code must change, give the
 change to a member on the `developer` persona in a brief. This rule is about
 the `Edit` and `Write` tools and changes to code. The git and code search steps of the workflow are
 allowed, for example `git worktree add`, `cp -R` of the `.codegraph/`
@@ -392,7 +328,7 @@ Do these steps for each task:
    land, do the "Landing check", then push
    `task/<task id>:<default branch>` to the remote (see "Push and merge" in
    "Git workflow"). Do not merge or fast-forward in the main checkout.
-5. Clean up the task (see "Cleanup" in "Git workflow").
+5. Clean up the task (see "Cleanup").
 
 Write your decisions, the rulings of the members and the order of landing
 in `log.md`, and the current state in `status.md`.
@@ -720,6 +656,47 @@ approval, with the report that shows it, in the brief of the review or the
 verdict, under `REQUIREMENT SOURCES`. You can approve one before the work, under
 `LEAD RULINGS` of the brief of the member that changes files. Name it for the
 reviewer in the same way.
+
+## Cleanup
+
+Cleanup is a step of each task, not a later job. It is only for you: no other
+member cleans up. Do it when a task ends: after each repository of the task
+landed, or when the user stops the task.
+
+1. Make sure that each member stopped its work on the task. Write your last
+   entry in `log.md`. After this step, nobody writes in the task folder.
+2. In the main checkout of the home project, run
+   `agent-team task cleanup '$WORK/<task id>'`. It prints what goes
+   and why it may go, and it removes nothing.
+3. Read the plan. If it names a path, a worktree or a branch that is not of
+   this task, stop and ask the user.
+4. After a landing that the user approved, run the command again with the flag:
+   `agent-team task cleanup --apply '$WORK/<task id>'`. Do not ask
+   again. For a task that the user stopped, and for an old task folder, show
+   the plan to the user and ask before you run it.
+5. Make sure that the output ends with `cleanup done` or `nothing to do`. Tell
+   the user where the archive is.
+
+The command copies each file of the task folder, except the worktrees, to
+`$WORK/archive/<task id>/`. Then it removes the folder, the
+worktrees and the branch `task/<task id>`.
+
+If the command refuses, stops or is missing, tell the user, with its output and
+what it says to do. Do not clean up by hand, and do not move, change or unlock
+a thing to get past a refusal, unless the user says so. After a stop, the same
+command goes on where it stopped.
+
+Use the flag `--keep-branch` only when the user said to keep the branch of a
+task that did not land. The folder and the worktrees then go, and the branch
+stays.
+
+At the start of each new task, look for old tasks:
+
+1. List the task folders in `$WORK`. Skip `archive/`.
+2. In the main checkout of each repository of the new task, run
+   `git worktree list`. Find the worktrees on a `task/*` branch.
+3. Report each task folder or worktree that has no open task.
+4. Clean it up only when the user says so.
 
 ## Skills at your gates
 

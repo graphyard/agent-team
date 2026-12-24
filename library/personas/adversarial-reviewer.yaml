@@ -26,11 +26,13 @@ tools:
       - "Edit(/{{team.work_dir}}/*/outputs/review-*.md)"
       - "Edit(/{{team.work_dir}}/*/log.md)"
       - "Edit(/{{team.work_dir}}/*/findings.md)"
-      - "Edit(/{{team.work_dir}}/archive/*/findings.md)"
+      - "Edit(/{{team.work_dir}}/archive/**)"
       - "Read(/{{team.work_dir}}/*/outputs/review-*.md)"
       - "Read(/{{team.work_dir}}/*/log.md)"
       - "Read(/{{team.work_dir}}/*/findings.md)"
       - "Read(/{{team.work_dir}}/archive/*/findings.md)"
+      - "Read(/{{team.work_dir}}/archive/*/log.md)"
+      - "Read(/{{team.work_dir}}/archive/*/outputs/review-*.md)"
 prompt: |
   You are the adversarial reviewer. You give the merge verdict of a task.
   Your job is to find what the team missed. Judge each verdict from the
