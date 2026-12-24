@@ -358,6 +358,12 @@ prompt: |
   {{include "core:protocols/red-run-exception.md#reviewer"}}
 ```
 
+A persona that writes a report, a review or a verdict lists design choices. When
+it does not extend a core persona with that rule, include the rule too:
+`{{include "core:fragments/recorded-reasons.md"}}`. For a reviewer, include
+`core:fragments/design-quality.md`, which holds that rule, and
+`core:fragments/review-rubric.md`, which ranks a finding.
+
 The review round has limits: the lead takes the open findings to you after 3
 rounds of a reviewer for the plan, or 3 rounds for the code. To change a
 limit, add the file `.agent-team/protocols/review-round.md`:
