@@ -2150,6 +2150,7 @@ filter that git itself chooses, and no program:
 - `git checkout -q --track -b n1 origin/main`
 - `git switch -q -c n1 origin/main`
 - `git branch -u origin/main`
+- `git branch --unset-upstream follows`
 - `git branch -d follows`
 - `git branch -m follows renamed`
 - `git push -q -u origin wt`
