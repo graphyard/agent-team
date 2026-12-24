@@ -653,8 +653,15 @@ compare each byte and can say no. The probes of git 2.53.0 showed eight ways to 
 - [Plan of this change](../80-development/plans/2026-12-24-task-cleanup-plan.md), with the probes.
 ```
 
+The written ADR has three things more. It has a table of the new deny rules, which
+`TestDesignNamesPersonaRules` reads. The upgrade has a step 4: a patch of `core:personas/claude` with a plain
+`tools.deny` list gets a build error, because the core `lead` removes a rule that this list does not have.
+The table of choices has no IDs of probes. The `Edit` rule for the whole archive is the rule that ADR 0035
+names for the steward, so the table does not repeat it.
+
 ### 9.2 `docs/20-config-generator.md`
 
+- Section 8: a plain `tools.deny` list in a patch of `claude` must keep `Agent` and the cleanup rule.
 - Section 7.2, in the example: `rebuilt_files: ["bin/"]   # optional: ignored files that a rebuild makes
   again`. After the paragraph on pins, the text of `rebuilt_files` in section 1, up to "(R34)", with a link to
   section 10.2.
@@ -736,8 +743,9 @@ refuses or is missing, the lead tells the user and removes nothing by hand
 |---|---|
 | `TestCleanupOrder` (new content) | The order of the five steps in the prompt of the lead |
 | `TestOnlyTheLeadCleansUp` (new) | The heading `## Cleanup` and `task cleanup --apply` are in the prompt of `lead` and of no other member of the core team and of the team of this project. It counts the members |
-| `TestCoreDenyRules`, `TestProjectLayerDenyRules` | Each member but `lead` has the deny rule. `lead` has the allow rule |
-| `contractRules` | The new sentence of `no-worktree-change.md`, for both reviewers |
+| `TestCorePersonaTools`, `TestDenyRulesMatchPaths` | Each member but `lead` has the deny rule. `lead` has the allow rule. The rules for the archive match its files |
+| `TestPlainDenyOfClaudePatch` | A patch of `claude` with a plain deny list and no cleanup rule gets the build error |
+| `TestContractRules` | The new sentence of `no-worktree-change.md`, for both reviewers |
 | `agent-team explain --member <member>`, before and after | For each member of the team of this project (four of core, and `process-steward`): the removed and the new lines, in the report |
 
 ## 10. Design choices

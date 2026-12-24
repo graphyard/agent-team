@@ -56,6 +56,7 @@
     ],
     "allow": [
       "Bash(agent-team task check:*)",
+      "Bash(agent-team task cleanup:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",
       "Bash(git rev-parse:*)",
@@ -65,7 +66,6 @@
       "Edit(/$WORK/*/*.md)",
       "Edit(/$WORK/*/briefs/*.md)",
       "Edit(/$WORK/*/outputs/data-lead/**/*)",
-      "Edit(/$WORK/archive/*/findings.md)",
       "Glob",
       "Grep",
       "Read",

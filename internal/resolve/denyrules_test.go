@@ -54,24 +54,26 @@ func addedDeny(root string, team *resolve.Team, name string) []string {
 	// The lead writes the files of briefs/, so it denies only the instruction
 	// files there. Each other member denies the whole folder.
 	briefs := edit("*/briefs/**")
-	// The findings register of the lead, also in the archive.
-	register := []string{"*/findings.md", "archive/*/findings.md"}
+	// The findings register of the lead, and the archive, which only the cleanup
+	// writes.
+	kept := edit("*/findings.md", "archive/**")
 	switch name {
 	case lead:
 		return slices.Concat(above,
 			edit("*/briefs/**/CLAUDE.md", "*/briefs/**/CLAUDE.local.md", "*/briefs/**/AGENTS.md"), outputs)
 	case developer:
 		return slices.Concat(repo, above, outputs, briefs, edit(
-			"*/outputs/review-*.md", "*/outputs/verdict-*.md", "*/log.md"), edit(register...),
+			"*/outputs/review-*.md", "*/outputs/verdict-*.md", "*/log.md"), kept,
 			edit("*/outputs/probes-*/**"))
 	case reviewer:
 		return slices.Concat(repo, above, outputs, briefs, edit(
-			"*/outputs/report-*.md", "*/outputs/verdict-*.md", "*/log.md"), edit(register...),
+			"*/outputs/report-*.md", "*/outputs/verdict-*.md", "*/log.md"), kept,
 			edit("*/outputs/probes-*/**"))
 	case adversarial:
 		return slices.Concat(repo, above, outputs, briefs, edit(
-			"*/outputs/report-*.md", "*/outputs/review-*.md", "*/log.md"), edit(register...),
-			rootRules(team, toolRead, "*/outputs/review-*.md", "*/log.md"), rootRules(team, toolRead, register...))
+			"*/outputs/report-*.md", "*/outputs/review-*.md", "*/log.md"), kept,
+			rootRules(team, toolRead, "*/outputs/review-*.md", "*/log.md", "*/findings.md",
+				"archive/*/findings.md", "archive/*/log.md", "archive/*/outputs/review-*.md"))
 	}
 	return nil
 }
@@ -217,10 +219,10 @@ func pathCases(repo, work string) []pathCase {
 	userFiles, brief, review := userPaths(repo), briefs+"brief-developer.md", out+"review-reviewer.md"
 	verdict, report := out+"verdict-1-adversarial-reviewer.md", out+"report-developer.md"
 	outInstructions := edit(out+"CLAUDE.md", out+"CLAUDE.local.md", out+"AGENTS.md")
-	probe := out + "probes-adversarial-reviewer/"
+	probe, archive := out+"probes-adversarial-reviewer/", work+"archive/t1/"
 	// The findings register with its copy in the archive, and a file of the repository.
-	register, repoFindings := []string{task + "findings.md", work + "archive/t1/findings.md"}, tree+"findings.md"
-	notLead := slices.Concat(outInstructions, edit(register...))
+	register, repoFindings := []string{task + "findings.md", archive + "findings.md"}, tree+"findings.md"
+	notLead := slices.Concat(outInstructions, edit(register...), edit(archive+"outputs/data-developer/a.sh"))
 	data := func(name string) string { return out + "data-" + name + "/a.sh" }
 	copied := func(name string) string { return out + "data-" + name + "/copy/CLAUDE.md" }
 	return []pathCase{
@@ -254,7 +256,7 @@ func pathCases(repo, work string) []pathCase {
 				read(review, tree+"main.go")),
 			gap: edit(out+"report-lead.md", out+"report-reviewer.md", task+"sub/CLAUDE.md",
 				task+"sub/AGENTS.md", data(reviewer)),
-			count: 50,
+			count: 51,
 		},
 		{
 			member: reviewer,
@@ -266,15 +268,15 @@ func pathCases(repo, work string) []pathCase {
 				tree+"AGENTS.md", repoFindings), read(task+"log.md", report, tree+"main.go"), read(register...)),
 			gap: edit(out+"review-"+otherReviewer+".md", task+"sub/CLAUDE.local.md", task+"sub/AGENTS.md",
 				data(developer)),
-			count: 44,
+			count: 45,
 		},
 		{
 			member: adversarial,
 			denied: slices.Concat(userFiles, edit(
 				repo+"internal/x.go", task+"CLAUDE.md", task+"worktrees/CLAUDE.local.md",
 				briefs+"brief-adversarial-reviewer.md", report, review,
-				task+"log.md", work+"AGENTS.md", task+"AGENTS.md", task+"worktrees/AGENTS.md"),
-				notLead, read(review, task+"log.md"), read(register...)),
+				task+"log.md", work+"AGENTS.md", task+"AGENTS.md", task+"worktrees/AGENTS.md"), notLead,
+				read(review, task+"log.md", archive+"log.md", archive+"outputs/review-reviewer.md"), read(register...)),
 			allowed: slices.Concat(edit(
 				verdict, probe+"a/b.sh", probe+"copy/CLAUDE.md", tree+"main.go", tree+"CLAUDE.md", tree+"AGENTS.md",
 				repoFindings),
@@ -285,7 +287,7 @@ func pathCases(repo, work string) []pathCase {
 			gap: slices.Concat(edit(out+"verdict-1-"+otherReviewer+".md", out+"probes-"+otherReviewer+"/a.sh",
 				task+"sub/AGENTS.md", data(developer)),
 				read(out+"verdict-0-"+otherReviewer+".md", data(reviewer))),
-			count: 49,
+			count: 52,
 		},
 	}
 }

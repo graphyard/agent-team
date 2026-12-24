@@ -1,1 +1,4 @@
 default_team: core:teams/default
+# The ignored files that a build makes again: the binaries of `make tools`, the
+# output of the coverage runs and the packages of `npm ci`.
+rebuilt_files: ["bin/", "coverage*", "node_modules/"]

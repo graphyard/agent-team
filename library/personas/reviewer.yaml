@@ -26,7 +26,7 @@ tools:
       - "Edit(/{{team.work_dir}}/*/outputs/verdict-*.md)"
       - "Edit(/{{team.work_dir}}/*/log.md)"
       - "Edit(/{{team.work_dir}}/*/findings.md)"
-      - "Edit(/{{team.work_dir}}/archive/*/findings.md)"
+      - "Edit(/{{team.work_dir}}/archive/**)"
       - "Edit(/{{team.work_dir}}/*/outputs/probes-*/**)"
 prompt: |
   You review the work of the other members. Report each defect with a reason and a fix.

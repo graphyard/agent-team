@@ -404,19 +404,32 @@ func TestToolListChangeLayerError(t *testing.T) {
 
 // TestPlainDenyOfClaudePatch checks the case that section 8 of the generator
 // design names: a plain deny list in a project patch of the core claude
-// persona must keep Agent, which the core developer removes.
+// persona must keep Agent, which the core developer removes, and the rule for
+// the cleanup command, which the core lead removes.
 func TestPlainDenyOfClaudePatch(t *testing.T) {
 	t.Parallel()
 	const rm = "Bash(rm:*)"
 	tests := []struct {
 		name, deny string
 		below      []string // the deny list of the developer below its own rules; nil for the error
+		want       string   // the start of the error
 	}{
-		{"plain list without Agent", `["Bash(rm:*)"]`, nil},
-		{"plain list with Agent", `[Agent, "Bash(rm:*)"]`, []string{rm}},
-		{"map form", `{add: ["Bash(rm:*)"]}`, append(claudeDeny()[1:], rm)},
+		{
+			"plain list without Agent", `["Bash(agent-team task cleanup*)", "Bash(rm:*)"]`, nil,
+			"member developer: core:personas/developer.yaml: tools.deny: cannot remove Agent",
+		},
+		{
+			"plain list without the cleanup rule", `[Agent, "Bash(rm:*)"]`, nil,
+			"member lead: core:personas/lead.yaml: tools.deny: cannot remove " + denyCleanup,
+		},
+		{
+			"plain list with both", `[Agent, "Bash(agent-team task cleanup*)", "Bash(rm:*)"]`,
+			[]string{denyCleanup, rm},
+			"",
+		},
+		{"map form", `{add: ["Bash(rm:*)"]}`, append(claudeDeny()[1:], rm), ""},
 	}
-	compared := testutil.CountCases(t, 3)
+	compared := testutil.CountCases(t, 4)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -426,8 +439,7 @@ func TestPlainDenyOfClaudePatch(t *testing.T) {
 			team, err := f.env.Team(defaultTeam, "", vars())
 			switch {
 			case tt.below == nil:
-				const want = "member developer: core:personas/developer.yaml: " +
-					"tools.deny: cannot remove Agent: the lower layers do not have it"
+				want := tt.want + ": the lower layers do not have it"
 				if err == nil || err.Error() != want || !errors.Is(err, resolve.ErrListChange) {
 					t.Errorf("err = %v, want %q", err, want)
 				}
@@ -628,7 +640,7 @@ func TestPersonaListsAddToTheLower(t *testing.T) {
 		t.Error("checked no persona file of the project layer")
 	}
 	// developer, lead, reviewer and adversarial-reviewer of core.
-	const wantPersonas, wantRules = 4, 91
+	const wantPersonas, wantRules = 4, 93
 	if checked != wantPersonas || rules != wantRules {
 		t.Errorf("checked %d personas and %d rules, want %d and %d", checked, rules, wantPersonas, wantRules)
 	}

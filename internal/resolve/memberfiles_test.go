@@ -44,19 +44,14 @@ const genericBrief = "brief-<member>.md"
 // suffixed is a member whose name starts with the name of another member, "a".
 const suffixed = "a-2"
 
-// cleanupExample is the generic example of the cleanup step of the git
-// workflow. It names the brief of a developer in each prompt.
-const cleanupExample = "/<task id>/briefs/brief-developer.md'"
-
 // templateFile matches the path of a task file template, and the name
 // task-brief.md, which belongs to the task and to no member.
 var templateFile = regexp.MustCompile(`[^\s'"` + "`" + `]*task-templates/[a-z-]+\.md|\btask-brief\.md`)
 
-// taskFiles returns each task file name in text, without the cleanup example,
-// the paths of the templates and task-brief.md.
+// taskFiles returns each task file name in text, without the paths of the
+// templates and task-brief.md.
 func taskFiles(text string) []string {
-	text = templateFile.ReplaceAllString(strings.ReplaceAll(text, cleanupExample, ""), "")
-	return taskFile.FindAllString(text, -1)
+	return taskFile.FindAllString(templateFile.ReplaceAllString(text, ""), -1)
 }
 
 // namesOf returns the task file names of the member called member, by kind.
@@ -112,7 +107,7 @@ func memberFiles(text, member string) named {
 func TestTaskFiles(t *testing.T) {
 	t.Parallel()
 	text := "`review.md`, `verdict-<n>.md`, verdict-*.md, `brief-developer.md`,\n" +
-		"`probes-{x}/`, probes-a-2/**, rm '/w/<task id>/briefs/brief-developer.md' and code-review/merge, " +
+		"`probes-{x}/`, probes-a-2/** and code-review/merge, " +
 		"`brief-a-fix-<n>.md`, brief-a-2-fix-*.md, `brief-<member>-fix-<n>.md`, " +
 		"`outputs/data-a-2/**`, data-<member>/, data-<name>/, a data-driven word and a/data/b"
 	want := []string{
@@ -122,22 +117,6 @@ func TestTaskFiles(t *testing.T) {
 	}
 	if got := taskFiles(text); !slices.Equal(got, want) {
 		t.Errorf("taskFiles = %q, want %q", got, want)
-	}
-	// The cleanup example excuses only its own text.
-	texts := []string{
-		"write `brief-developer.md`", "'/w/<task id>/brief-developer.md'", "/<task id>/report-developer.md'",
-		"'/w/<task id>/brief-developer-fix-<n>.md'",
-	}
-	compared := 0
-	for _, s := range texts {
-		compared++
-		if len(taskFiles(s)) != 1 {
-			t.Errorf("taskFiles(%q) = %q, want 1 name", s, taskFiles(s))
-		}
-	}
-	const wantTexts = 4
-	if compared != wantTexts {
-		t.Errorf("compared %d texts, want %d", compared, wantTexts)
 	}
 	// The templates excuse only their own paths and task-brief.md.
 	if got := taskFiles("`/s/m/task-templates/report.md`, task-brief.md, `report.md`, review-brief.md"); len(got) != 2 {

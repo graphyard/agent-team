@@ -16,6 +16,7 @@ tools:
     - "Bash(git worktree list:*)"
   deny:
     - Agent
+    - "Bash(agent-team task cleanup*)"
     - "Bash(git * --output*)"
     - "Edit(**/.git)"
     - "Edit(**/.git/**)"

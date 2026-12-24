@@ -33,7 +33,7 @@ its folder: the folder follows from the name.
 A run of the team keeps its `status.md` and its `log.md` in a folder of
 its own in the work folder, for example `<date>-run-<name>/`. That folder
 is not a task folder. The folder `archive/` is not a task folder either. It
-keeps the `findings.md` of each task after its cleanup.
+keeps a copy of each file of a finished task, without its worktrees.
 
 {{include "protocols/brief-report.md#member"}}
 

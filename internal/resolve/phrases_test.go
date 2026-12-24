@@ -37,10 +37,6 @@ type allowedPhrase struct {
 func allowedPhrases() []allowedPhrase {
 	return []allowedPhrase{
 		{
-			sharedPhrase{"stop a process that you did not start", searchFragment, gitFragment},
-			"two steps, the copy of an index and the removal of a worktree, each need the rule where it is read",
-		},
-		{
 			sharedPhrase{
 				"a second way to do what the package already does",
 				qualityFragment, "fragments/review-rubric.md",
@@ -221,7 +217,7 @@ func TestSharedPhrases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const wantTexts, wantPairs = 34, 561
+	const wantTexts, wantPairs = 35, 595
 	if len(texts) != wantTexts || pairs != wantPairs {
 		t.Errorf("compared %d pairs of %d texts, want %d of %d", pairs, len(texts), wantPairs, wantTexts)
 	}

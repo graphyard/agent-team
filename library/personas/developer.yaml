@@ -29,7 +29,7 @@ tools:
       - "Edit(/{{team.work_dir}}/*/outputs/verdict-*.md)"
       - "Edit(/{{team.work_dir}}/*/log.md)"
       - "Edit(/{{team.work_dir}}/*/findings.md)"
-      - "Edit(/{{team.work_dir}}/archive/*/findings.md)"
+      - "Edit(/{{team.work_dir}}/archive/**)"
       - "Edit(/{{team.work_dir}}/*/outputs/probes-*/**)"
 prompt: |
   {{include "protocols/brief-report.md#developer"}}

@@ -107,10 +107,11 @@ the project.
    folder for each task, with the briefs, reports, reviews, log and git
    worktrees of the task
    ([Team workflow](docs/30-team-workflow.md#5-the-work-folder)). The lead
-   removes a task folder when the task ends, and keeps a copy of its register of
-   findings in `archive/` of the work folder. A project layer can also keep an
-   archive of each file of a finished task there, as the project
-   layer of this repository does.
+   runs `agent-team task cleanup` when the task ends. The command keeps a copy of
+   each file in `archive/` of the work folder, and removes the task folder, its
+   worktrees and its branch. It refuses when something has no copy. In
+   `project.yaml`, the list `rebuilt_files` names the files that git ignores and
+   that a rebuild makes again, for example `bin/`.
 
 2. Build the session and keep its path:
 

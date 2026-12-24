@@ -339,6 +339,7 @@ func TestSourcesListed(t *testing.T) {
 		{libCore, reviewProtocol, version.Version},
 		{libCore, verdictProtocol, version.Version},
 		{libCore, exceptionProtocol, version.Version},
+		{libCore, cleanupFragment, version.Version},
 		{libCore, skillsFragment, version.Version},
 		{"", "focus.md", ""},
 		{libExt, "capabilities/review.yaml", extCommit},
