@@ -8,19 +8,21 @@ This plan holds no product code. "Tried on" lines come from read-only commands a
 throwaway programs. Facts with a P or U number are in the research pages
 [30](../../10-research/30-orchestrator-probes.md),
 [40](../../10-research/40-readme-probes.md) and
-[50](../../10-research/50-start-stop-probes.md), which also has V1 to V9 (the viewer), N1 to
-N9 (the start and the end of a core) and X1 to X7 (the first message and the trust prompt).
+[50](../../10-research/50-start-stop-probes.md), which also has V1 to V9 (the viewer), N1 to N9 (the start and the
+end of a core), X1 to X7 (the first message and the trust prompt), Y1 to Y12 (a Claude config of its own) and
+W1 to W7 (what the docs of Claude Code, "the docs" below, and `hc schema` say: read, not run).
 "Manual" is the text in the binary of hc 0.1.23, and "app guide" is the guide of herdr-app
 0.1.21: both were read, not run. PC numbers are the probes of section 6.
 
 **Owner decisions of 2026-12-23.** SS-1: the landings (section 1). SS-2: `stop` always ends
 the team (4.2, 4.4). SS-3: `--app`. SS-4: `PATH` (section 2). SS-5 to SS-10: the viewer (4.5).
+**Of 2026-12-24.** SS-12: a Claude config for each session, and a login with a token (section 2).
 
 ## 1. The landings
 
 | Landing | Ships | Items that it closes | Criteria | Leaves out |
 |---|---|---|---|---|
-| A. Start, stop, hc | The setting that turns `/auto-mode-setup` off. The texts on `sessions/` and `state/`, and on two lanes. `start` with `--task` and `--hc-prefix`, `stop`, `hc` with `--print-env`. `stop` says that the folder stays. | `B-148`, `B-226`, `B-041`, `B-055` | T1 to T5 | The removal, the app, the hold |
+| A. Start, stop, hc | The setting that turns `/auto-mode-setup` off. The Claude config of a session, and the guard for the one of the user. The texts on `sessions/` and `state/`, and on two lanes. `start` with `--task` and `--hc-prefix`, `stop`, `hc` with `--print-env`. `stop` says that the folder stays. | `B-148`, `B-226`, `B-041`, `B-055` | T1 to T5 | The removal, the app, the hold |
 | B. Removal | `stop` removes the session folder. `--keep`. | `B-119` | SS-2 | `prune`, which gets an item of its own |
 | C. App and hold | `start --app`: the viewer, the window, the team space, the `work` tab. The hold that keeps the machine awake. | `B-195`, `B-144` | SS-5, and part 3 of S2a1-W | Task spaces (S2h) |
 
@@ -52,12 +54,43 @@ The files of a session hold absolute paths, so a copy runs with the files of the
 |---|---|---|
 | `HC_SESSION`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME` | Set to the core and the session | P1 |
 | Each other `HC_*` | Removed | `HC_SOCKET` wins over `HC_SESSION` (P15). A kept `HC_TERMINAL_ID` can name a wrong terminal (P1). |
-| `CLAUDE_CONFIG_DIR` | Passed. `start` prints its value, or `not set`. | S2a1-W, part 1 |
-| `AI_AGENT`, and each `CLAUDE*` but `CLAUDE_CONFIG_DIR` | Removed only when `CLAUDECODE` is set. `start` prints the names. | The caller is a Claude session, and these variables tie a child to it. In a plain shell they are choices of the user, such as a provider. |
+| `CLAUDE_CONFIG_DIR` | `start` sets it to the Claude config of the session, and prints that path | SS-12 |
+| `AGENT_TEAM_USER_CLAUDE_DIR` | `start` sets it to the `CLAUDE_CONFIG_DIR` of the caller, or to `~/.claude` when that has no value | The guard protects this folder too (below) |
+| `CLAUDE_CODE_OAUTH_TOKEN` | Passed only to `hc server start`, also when `CLAUDECODE` is set. In each text that `start` prints from `hc`, from `claude` or from a screen, `<token>` stands in place of its value. | The login of the members (Y3) |
+| `AI_AGENT`, and each other `CLAUDE*` | `start` removes them only when `CLAUDECODE` is set, and prints the names | The caller is a Claude session, and these variables tie a child to it. In a plain shell they are choices of the user. |
 | Each other one, also `PATH` | Passed | An explicit `hc server start` gives the core the environment of the caller, with the same `PATH` (N2). |
 
-`start` prints no other value, because it can be a secret. A `CLAUDE_CONFIG_DIR` that is
-relative or names no folder is exit 1, before anything starts. Not set is valid.
+`start` prints no other value, because it can be a secret. The terminals get the environment of
+the core, so `stop` and `hc` need no token. Before it writes or starts anything, `start` exits 1 when:
+
+| Case | What it prints | Why |
+|---|---|---|
+| `CLAUDE_CODE_OAUTH_TOKEN` has no value | The name, and `claude setup-token` | Without it, each member stops at the login |
+| `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` or `CLAUDE_CODE_USE_FOUNDRY` has a value | Each name, never a value, and `env -u <name> agent-team start ...` | Claude Code takes each one before the token (W1), so the members would use another account. For the API key, a new config also asks a question (W2). |
+| The `CLAUDE_CONFIG_DIR` of the caller is relative | The value | It names another folder in each working folder, so the guard would protect a wrong one |
+| A path in `trust_paths` is relative or not there | The path | It has no real path to trust (`B-010`) |
+
+**The Claude config of the session** (SS-12) is the folder
+`<project>/.agent-team/state/<team>/claude/<session id>/`. `start` makes it in step 3 of 4.1:
+
+1. If the folder is a link, exit 1. If it has a `.claude.json`, leave it as it is: Claude Code wrote it since.
+2. Make the folder with mode 0700. Run `claude --version` with this folder as its config, and without the token.
+3. Write `.claude.json` with mode 0600, through a temporary file and a rename. It has three keys (Y2):
+   `hasCompletedOnboarding`, `lastOnboardingVersion` (that version), and in `projects`
+   `hasTrustDialogAccepted` for the real path of each folder of `trust_paths`, and for no other.
+
+With it, a built member had no dialog (Y3). With an empty config, it stopped at the first-run screen (Y1).
+The docs do not name the three keys. If they change, a dialog comes, and `start` fails with the screen.
+
+**The guard** protects the folder that `CLAUDE_CONFIG_DIR` names, which is now the config of the
+session. So it protects the folder of `AGENT_TEAM_USER_CLAUDE_DIR` in the same way. Without this
+variable, as in a team that a person starts with `hc`, it works as today. That a hook gets the
+variable is an *inference* from `CLAUDE_CONFIG_DIR` (Y7): `TestLiveStart` shows it.
+
+- `start` passes on a folder that does not exist, as on a new machine with only a token: the guard compares
+  paths as text, no member reads the folder, and Claude Code can make it later.
+- `~/.claude.json` is not in `~/.claude`. As today, only the rule `Edit(~/.claude.json)` covers it, and
+  a redirection to it passes. `B-180` stays open for that, and for a team that `hc` starts.
 
 **The core name.** `<prefix><session id>`, as in the design. `hc` refuses a name that is too
 long, and starts no core (N3). It counts the socket path of the holder, the longest one (N9).
@@ -113,10 +146,9 @@ most 120 seconds. The rule against polling (R22) is about the turns of a member.
 |---|---|---|---|
 | Starting | `live`, status `null` | P4b, P4a | Waits |
 | Ready | `live`, status `idle` of `claude-code`. For the mode `auto`, the screen also has `auto mode on`. | P4b | Counts it as ready |
-| Ready with a task | `first_message.sent` is true, and the status is `idle`, `working` or `done` | Manual | Counts it as ready |
-| Task not sent | `first_message.sent` is false | X1, manual | After a trust prompt that `start` accepted: section 3.4. Else fails, and prints the reason and the screen. |
-| Trust prompt | `blocked`, `permission`, `trust this folder` | P4a, P4b, U1 | Section 3.3 |
-| Another dialog | `blocked` with other values | U6 | Fails with the name and the screen |
+| Ready with a task | The output of `hc run --bg` had `first_message.sent` true, and the status is `idle`, `working` or `done` | Y4, Y5, W6 | Counts it as ready |
+| Task not sent | In that output, `first_message.sent` is false, or there is no `first_message`, with any exit code | X1, manual | Fails with the reason, or with the missing field and the version of `hc`, and the screen. It never sends the task again: the text can be there already (manual). |
+| A dialog | `blocked`, also on the trust prompt for a path that is not in the config | P4a, U6 | Fails with the name and the screen. It presses no key, so the prompt stays open. |
 | A dialog with no status | `null` until the limit, for example an MCP dialog | P4a | Fails with the name and the screen |
 | Error | Status `error` | Manual | Fails with the name and the screen |
 | Ended | `finished`, with `exit_code`. `hc run --bg` can still say `live` (N5). | U11, N5 | Fails with the exit code and the last screen |
@@ -124,60 +156,29 @@ most 120 seconds. The rule against polling (R22) is about the turns of a member.
 
 One run names each member that is not ready. If a new version of Claude Code changes the
 words `auto mode on`, `start` fails and shows the screen.
+**Why not `hc get`.** Its `first_message` is only a message that was not sent (W6). After a success
+it is `null` (Y5), so a `start` that waits for `sent` there fails for each task.
 
-**What the check misses.** A popup that leaves the status `idle` and the footer on the
-screen. Landing A turns that of `B-148` off. A popup after "ready" is for the check before
-each `send` (`B-040`).
+**What the check misses:**
 
-### 3.3 The answer to the trust prompt
-
-`start` presses a key only when each check passes. Else the member counts as
-blocked, and the prompt stays open.
-
-1. The status is `app: claude-code`, `kind: permission`, `msg: trust this folder`.
-2. `start` did not accept a prompt for this member before.
-3. It reads the visible screen (`hc read --lines 0`). Exactly one line starts with `/`,
-   without its spaces.
-4. That line is the real path of the working folder of this member, because the prompt shows
-   the target of a link (X6). The working folder is in `trust_paths`.
-5. Exactly one line starts with `❯`: `❯ No, exit` or `❯ Yes, I trust this folder`.
-6. On `No, exit`, it presses `down` and reads the screen again. Checks 3 to 5 must pass
-   again, now with the cursor on `Yes, I trust this folder`.
-7. It presses `enter`, and prints `<member>: accepted the trust prompt for <path>`.
-
-A path that the prompt wraps has `│` before each line (X5), so it fails check 3 and stays for
-a person. In X5, 266 characters did not fit in the 200 columns of the terminal. The accept
-writes the path to the Claude config of the user. The README says both. For the home folder,
-the answer lasts for one session only (X7), so `start` answers there at each start.
-
-### 3.4 The task after a trust prompt
-
-herdr does not type the task into the trust prompt, and does not send it later (X1, X4). So
-when `start` accepted this prompt, and the member is ready (3.2), `start` does this one time:
-
-1. It runs `hc send <address> <task>`, without `--force`. On the trust prompt, this refuses
-   with exit 9 and types nothing (U7).
-2. The task counts as sent when the exit code is 0 and `started` is true: the member went
-   `working` within a few seconds (manual). Exit 0 alone is not enough (U11).
-3. Else `start` prints the answer of `hc` and the screen, and fails. It does not send again,
-   because the text can be there already (manual).
-
-No probe ran this send. `TestLiveStart` runs it on the real `hc` before landing A (section 7).
+- A popup that leaves the status `idle` and the footer on the screen. Landing A turns that of
+  `B-148` off. A popup after "ready" is for the check before each `send` (`B-040`).
+- A token that is expired or wrong. No probe ran it. *Inference:* the member is `idle` as with a good one, so
+  without a task `start` exits 0, and the first turn fails. With a task, `sent` is true. Then `start` fails
+  if it sees the status `error`, and exits 0 if it sees `working` or `done`.
 
 ## 4. The commands
 
 ### 4.1 `agent-team start [--task <file>] [--hc-prefix <prefix>] [--app] <session>`
 
-`--app` comes with landing C (4.5).
-
 | Step | Action | When it fails, what is there | What `start` does |
 |---|---|---|---|
-| 1 | Check the arguments: the session, the prefix (`[a-z0-9-]`), `CLAUDE_CONFIG_DIR`, and the task file (not empty, at most 100 KiB). With `--task`, find the member that gets it (below). Find `hc` on the `PATH`. | Nothing | Exit 1. A bad flag is exit 2. |
+| 1 | Check the arguments: the session, the prefix (`[a-z0-9-]`), the variables and `trust_paths` (section 2), and the task file (not empty, at most 100 KiB). With `--task`, find the member that gets it (below). Find `hc` and `claude` on the `PATH`. `--app` comes with landing C (4.5). | Nothing | Exit 1. A bad flag is exit 2. |
 | 2 | Take the lock. Look for the core (3.1). | `run.lock` | Exit 1 |
-| 3 | Write `run.json` through a temporary file and a rename | `run.lock` | Exit 1 |
+| 3 | Make the Claude config (section 2). Write `run.json` through a temporary file and a rename. | `run.lock`, and possibly the config, which the next `start` completes | Exit 1 |
 | 4 | `hc server start`. The process with the `pid` of its output must be ours (3.1), and `live` must be 0. | The record, and possibly a core | Exit 1 with the error of `hc`, or `a core ran already` |
 | 5 | `hc run --bg <args>` for each member, in the order of `members.json`, but the hub last. The member of the task gets its text as the last argument. An output with an `address` is a start, with any exit code. | The core and the members before this one | Starts no other member. Goes to step 7. |
-| 6 | Wait for each member (3.2), and answer trust prompts (3.3) | The core and all members | Prints each member that is not ready |
+| 6 | Wait for each member (3.2) | The core and all members | Prints each member that is not ready |
 | 7 | Print the result | | Exit 0, or exit 1 with the two ways to go on |
 
 - **The task goes to the hub** of the team (`messages.hub`), which is the field `hub` of the
@@ -192,15 +193,13 @@ No probe ran this send. `TestLiveStart` runs it on the real `hc` before landing 
 - **`start` keeps the `address` that `hc run` prints** (for example `t4`) and uses it in
   each later call. A finished terminal of an earlier start can have the same name (N7).
 - **The exit code of `hc run` does not decide**, because no probe recorded it for a task that
-  was not sent (X1). With a member on the trust prompt, `hc run` came back after 1.1 seconds.
+  was not sent (X1). `start` keeps `first_message` of the output for step 6.
 - **Ctrl+c** ends the running `hc` command and goes to step 7, with exit 1. The core has a
   session of its own (N4), so ctrl+c does not reach it.
 
-Output: the core and the version of `hc`, `CLAUDE_CONFIG_DIR`, one line for each accepted
-prompt and each ready member, and the commands to attach to the hub (with no hub: to the first
-member) and to stop.
-On a failure, stderr has the name, the status and the screen of each member that is not
-ready. Then it says that the core still runs.
+Output: the core and the version of `hc`, the path of the Claude config of the session, one line for each
+ready member, and the commands to attach to the hub (with no hub: to the first member) and to stop.
+On a failure, stderr has the name, the status and the screen of each such member, and says that the core runs.
 
 ### 4.2 `agent-team stop [--keep] <session>`
 
@@ -220,7 +219,9 @@ ready. Then it says that the core still runs.
   are for a link, which starts the core again "within seconds" (V4). PC3 measures it.
 - A program that a member detached can survive (manual). `stop` does not look for it.
 
-Output: `stopped <core>` or `<core> was not running`. Then `kept <folder>` or `removed <folder>`.
+Output: `stopped <core>` or `<core> was not running`. Then `kept <folder>` or `removed <folder>`,
+and `kept <path>` for the Claude config of the session. No landing removes that one: it holds the
+transcripts, which the improve step counts.
 
 **A link that a person made by hand, in landing A.** Another core can have a link to
 the team core (`hc machine add`). `stop` does not see it. After step 5, the link starts
@@ -262,7 +263,7 @@ subshell, because `git` and `gh` read `XDG_CONFIG_HOME`.
 ### 4.4 The removal of a session folder (landing B)
 
 It removes one thing: the folder `<project>/.agent-team/sessions/<session id>`. It never
-touches `.agent-team/state/`, the work folder, the viewer, or another session.
+touches `.agent-team/state/`, with the Claude configs, the work folder, the viewer, or another session.
 
 | Check, after the core is down | If it fails, the whole folder stays |
 |---|---|
@@ -307,7 +308,7 @@ team adds it. The app opens a shell in an empty viewer (P10). That shell is no a
 |---|---|
 | Core name | `agent-team-viewer`. `start` refuses a team core with this name, which `--id viewer` gives. |
 | Folders | `<data home>/agent-team/viewer/`: `config/`, `state/`, `app/` (the `HERDR_APP_HOME`), `links/`, `viewer.lock`. Mode 0700, because its config reaches the core of each team. Next to `work/`, so no project owns them, and no removal reaches them. |
-| Start and end | `start --app` starts it when it does not run. The user ends it, with the command in the README (SS-8). It stays when the last team stops: its window can be open, its shell can hold work, and an open window starts it again (U3). |
+| Start and end | `start --app` starts it when it does not run. It gets no token and no config of a team, because it has no agent. The user ends it, with the command in the README (SS-8). It stays when the last team stops: its window can be open, its shell can hold work, and an open window starts it again (U3). |
 | Machine name | `<project folder>-<team>-<4 hex of the hash of the session path>` (SS-7): each team can have the name `default`, and `stop` must remove only its own link |
 | Link record | `links/<machine name>` holds the path of the session. One file for each team, so two teams never write one file. |
 
@@ -338,8 +339,8 @@ stops the team. On a team that runs, it does only these steps, and skips what is
 | 8 | Label each member in the team core, in the order of `members.json`: `herdr.space=<id>`, without the prefix `<machine>/`. Name its tab after it with `tab.rename`. | A space with some members |
 
 After a failure, `start` prints the step and `the team runs`, and exits 1. The shell of the
-space and of the tab starts with `env -u XDG_CONFIG_HOME -u XDG_STATE_HOME <shell>`, so that
-a program in it does not write into the session folder.
+space and of the tab starts with `env -u XDG_CONFIG_HOME -u XDG_STATE_HOME -u CLAUDE_CODE_OAUTH_TOKEN
+<shell>`, so that a program in it does not write into the session folder and does not get the token.
 
 **A new build gets a new space** (SS-6): a space comes back for the same core (V6, V9), and
 not for a new one (V8). Steps 6 to 8 look first, so a second run makes no second space.
@@ -375,15 +376,18 @@ and was gone 1 second after `hc server stop` (N8).
 
 | Case | Answer |
 |---|---|
-| Answered in the section of the step | A core with this name runs: 3.1. Two starts at once: section 2, the lock. Ctrl+c: 4.1. A member that ends at once or never gets ready: 3.2. A path outside `trust_paths`: 3.3, check 4. A window that starts the core again: 4.2, steps 3 and 6. `stop` from a terminal of its own core: 4.2, step 2 (step S2c decides about the orchestrator, P14). A file of a user in the session folder: 4.4. |
+| Answered in the section of the step | A core with this name runs: 3.1. Two starts at once: section 2, the lock. Ctrl+c: 4.1. A member that ends at once or never gets ready: 3.2. A trust prompt: 3.2. A window that starts the core again: 4.2, steps 3 and 6. `stop` from a terminal of its own core: 4.2, step 2 (step S2c decides about the orchestrator, P14). A file of a user in the session folder: 4.4. |
 | The user logs out | Not tried. `hc` reports `keeps_running_after_logout: true` (N1). |
 | A core name that is too long | Section 2: step 4 of `start` fails, and no core starts. |
-| A session that starts again after `stop` | It starts: `live` is 0, `finished` counts the old terminals, and a used name is free (N7). But the app sets `keep` on the terminals that it shows (app guide), and kept ones come back as shells (manual). Then `live` is not 0, and step 4 of 4.1 fails: `build again`. |
+| A session that starts again after `stop` | It keeps its Claude config (2), which only `TestLiveStart` runs. It starts: `live` is 0, `finished` counts the old terminals, and a used name is free (N7). But the app sets `keep` on the terminals that it shows (app guide), and kept ones come back as shells (manual). Then `live` is not 0, and step 4 of 4.1 fails: `build again`. |
 | A read-only session folder | `run.lock` cannot be written: exit 1 before anything starts |
 | A path with a space | Arguments go to `hc` as a list, with no shell. Printed commands use `herdr.ShellQuote`. |
-| `hc` is missing | `start`, `hc`: exit 1 in step 1. `stop`: only when a core runs. |
+| `hc` or `claude` is missing | `start`: exit 1 in step 1. For `hc` also `agent-team hc`, and `stop` only when a core runs. |
+| A persona `env` sets `CLAUDE_CONFIG_DIR` | That member reads another config. If a dialog comes, `start` fails with the screen. `B-007` is to refuse such a persona. |
+| The working folder is the home folder | Claude Code keeps a trust answer there for one session only (X7). Whether the entry in the config works there is not known. If not, `start` fails with the screen. |
+| `start` from a member of a team | Its shell has no token (Y7), so `start` refuses. Today a person starts the team. |
 | Another version of `hc` | `start` prints the version and goes on. If a field that it needs is missing, it exits 1 and names the field and the version. |
-| A session folder that is moved, copied, a link, or from an older build; `CLAUDE_CONFIG_DIR` not set, relative, or missing | Section 2 |
+| A session folder that is moved, copied, a link, or from an older build; the `CLAUDE_CONFIG_DIR` of the caller not set, relative, or missing; no token; another login | Section 2 |
 | `stop` on a core that is gone, or that never started | 4.2: calls no `hc` on it, handles the folder, exit 0 |
 | macOS | `start` relies on the output of `hc server start`: with `live` above 0 it refuses. `hc` runs without the check of 4.3, step 3. `stop` runs `hc server stop`, keeps the folder, says that it cannot confirm the end of the core, and exits 1. |
 
@@ -403,65 +407,8 @@ For landing C:
 
 Landing A waits for no probe. PC1 to PC5 run on Linux, in one bash shell outside the team, with
 no Claude Code and no change of personal settings. PC4 opens a window. No command can reach your
-default core: each function fails when the core name is empty.
-
-```bash
-base=$(mktemp -d /tmp/at-probe.XXXXXX); mkdir -p "$base"/{v,t}/{c,s} "$base/app" "$base/w"; echo "$base"
-on() { local n=${1:?} d=${2:?}; shift 2; env -u HC_SOCKET -u HC_SCOPE -u HC_TERMINAL_ID -u HC_TERMINAL_SOCKET \
-  HC_SESSION="$n" XDG_CONFIG_HOME="$d/c" XDG_STATE_HOME="$d/s" "$@"; }
-view() { on at-test-pc-view "$base/v" "$@"; }; team() { on at-test-pc-team "$base/t" "$@"; }
-app() { view env "HERDR_APP_HOME=$base/app" herdr-app "$@"; }
-cores() { for p in $(pgrep -x herdr-core); do grep -qzE '^HC_SESSION=at-test-pc-' "/proc/$p/environ" 2>/dev/null &&
-  { ps -o pid=,args= -p "$p"; tr '\0' '\n' <"/proc/$p/environ" | grep -E '^(HC_SESSION|XDG_CONFIG_HOME)='; }; done; date +%T; }
-watch30() { for i in $(seq 10); do cores; sleep 3; done; }
-cat > "$base/link" <<EOF
-#!/bin/sh
-echo "\$(date +%T) \$1" >> '$base/link.log'
-for p in \$(pgrep -x herdr-core); do
-  grep -qzx serve "/proc/\$p/cmdline" && grep -qzx HC_SESSION=at-test-pc-team "/proc/\$p/environ" &&
-    exec env HC_SESSION=at-test-pc-team XDG_CONFIG_HOME='$base/t/c' XDG_STATE_HOME='$base/t/s' sh -c "\$1"
-done
-exit 1
-EOF
-chmod +x "$base/link"; long=agent-team-dogfood-project-default-ab12
-
-# PC1: a link with a guard, and a machine name of more than 32 characters
-view hc server start; team hc server start; team hc run --bg --name m1 -- sleep 3600
-view hc machine add --via "$base/link" --name "$long" --session at-test-pc-team; echo "exit $?"
-sleep 3; view hc machine ls --json; cat "$base/link.log"
-
-# PC2: the team core stops with the guarded link in place, then starts again
-team hc server stop; watch30; view hc machine ls --json; cat "$base/link.log"
-team hc server start; team hc run --bg --name m1 -- sleep 3600; sleep 30; view hc machine ls --json
-
-# PC3: the same with a plain link, as a person makes it: how soon, and with which folders
-view hc machine rm "$long"; echo "exit $?"; view hc machine rm "$long"; echo "exit $?"
-view hc machine add --via 'sh -c' --name plain --session at-test-pc-team; sleep 3
-team hc server stop; watch30
-view hc machine rm plain; team hc server stop; sleep 5; cores
-
-# PC4: the window, the space, the labels and the shell without the folders of the session
-team hc server start; team hc run --bg --name m1 -- sleep 3600; team hc run --bg --name m2 -- sleep 3600
-view hc machine add --via "$base/link" --name "$long" --session at-test-pc-team
-app status; echo "exit $?"; (app >/dev/null 2>&1 &); sleep 10; app status; echo "exit $?"
-sh='["env","-u","XDG_CONFIG_HOME","-u","XDG_STATE_HOME","bash"]'
-app do space.new "{\"name\":\"probe\",\"machine\":\"$long\",\"folder\":\"$base/w\",\"argv\":$sh}"; echo "exit $?"
-read -rp 'space ID without the part before "/": ' id
-team hc label m1 "herdr.space=${id:?}"; team hc label m2 "herdr.space=$id"; sleep 2; app ls
-read -rp 'tab ID of m1, as ls shows it: ' tab; app do tab.rename "{\"id\":\"${tab:?}\",\"name\":\"m1\"}"; echo "exit $?"
-app do tab.new "{\"name\":\"work\",\"space\":\"$long/$id\",\"folder\":\"$base/w\",\"argv\":$sh,\"focus\":false}"; echo "exit $?"
-app ls; team hc ls --json; view hc ls --json
-# In the new shell in the window, type: env | grep -E '^(HC_SESSION|XDG_)'
-# Close the window, then open it again: one space, with the same tabs?
-(app >/dev/null 2>&1 &); sleep 10; app ls
-
-# PC5: the order of stop with the window open, and what comes back in the same session
-view hc machine rm "$long"; team hc server stop; watch30; app ls
-team hc server start; team hc ls --json; team hc run --bg --name m1 -- sleep 5; echo "exit $?"
-team hc server stop
-# Close the window, then:
-view hc server stop; sleep 5; cores
-```
+default core: each function fails when the core name is empty. The script is in the research page,
+[Probes to run before landing C](../../10-research/50-start-stop-probes.md#probes-to-run-before-landing-c).
 
 | Probe | If the result differs from the plan |
 |---|---|
@@ -485,8 +432,9 @@ proc folder for its `serve` and `hold`. The code takes the proc folder as a para
    name and paths of the owner: the files have other values there.
 2. One contract test has the calls and the facts that the plan uses, with a fixed count.
    `make test` runs it on the fake, and `go test -tags live` on the real `hc`. The owner
-   runs it before each landing, and when `hc` gets a new version.
-3. `start` fails when a field that it needs is missing.
+   runs it before each landing, and when `hc` gets a new version. Two of the facts: after a
+   success, `hc run --bg` prints `first_message.sent` true, which no probe printed, and `hc get`
+   has `null`. One fact of `claude`: `claude --version` leaves no `.claude.json` in a new config.
 
 "Fake" is `make test`. "Live" is run by the owner. Each fake test fails first.
 
@@ -494,18 +442,22 @@ proc folder for its `serve` and `hold`. The code takes the proc folder as a para
 |---|---|---|---|
 | T4 | `TestSettingsTurnOffAutoModeSetup`: each member has the override | `make test` | Remove the key |
 | T1 | `TestStartStartsEachMember`: the calls, in order, with the environment. The record has `schema` and `core`, and no other field. | Fake | Skip the last member. Keep `HC_SOCKET`. Add `started` to the record. |
-| T1 | `TestStartPassesClaudeConfigDir`: set, not set, relative, missing | Fake | Drop the variable. Skip each check. |
+| T1 | `TestSessionConfig`: 6 cases, counted. A new config: its path, the modes 0700 and 0600, exactly the three keys, and the target of a linked trust path. A `.claude.json` that is there keeps each byte. The folder is a link, `claude --version` fails, a trust path is relative, a trust path is missing: exit 1, and no file. | Fake | Use mode 0755. Use mode 0644. Put it in the session folder. Trust the link. Trust the parent too. Write over the file. Follow the link. Drop each refusal. |
+| T1 | `TestStartNeedsToken`: not set and empty (2 cases, counted). Exit 1 with the name and `claude setup-token`, no file written, no call of `hc` or `claude`. | Fake | Remove the check. Check after the lock. |
+| T1 | `TestStartRefusesOtherLogins`: each of the 5 variables of section 2, all 5 at once, and all 5 empty, which starts (7 cases, counted). Each name is in the error, and no value. | Fake | Remove each name, one at a time. Print the value. Refuse an empty one. |
+| T1 | `TestTokenNowhere`: a marked token. 5 cases, counted: a success, and the fake prints its environment in an error of `hc server start`, of `hc run` and of `claude`, and on the screen of a member that fails. The mark is not in stdout, in stderr or in a file of the project. The control: the core has it. | Fake | Print the text as it is, for each of the 4 places. Give the token to `claude --version` and drop the replacement. Write the environment into `run.json`. |
+| T1 | `TestStartNamesUserConfig`: the `CLAUDE_CONFIG_DIR` of the caller is set, not set, empty, missing on the disk, and relative, which is exit 1 (5 cases, counted). The core gets the right `AGENT_TEAM_USER_CLAUDE_DIR`, and the config of the session as `CLAUDE_CONFIG_DIR`. | Fake | Pass the config of the session in both. Drop the default. Refuse the missing one. Pass the relative one. |
+| T1 | `TestGuardProtectsUserConfig`: a member writes with `Write`, a redirection and `cp`. Refused in the folder of the user and in that of the session (6 cases). Without the new variable, the folder of the user passes, as today (3 cases). Both counted. | `make test`, the real `guard.py` | Remove the new condition. Read the new variable in place of `CLAUDE_CONFIG_DIR`. Refuse without the variable. |
 | T1 | `TestStartPrintsNoOtherValue`: a marked value is not in the output | Fake | Print the environment |
-| T1 | `TestTrustAnswer`: one case for each check of 3.3, also a link and a path on two lines, with a fixed count. When a check fails: no `keys` call, and exit 1 with the screen. | Fake | Remove each check, one at a time. Accept each path. Compare the link and not its target. |
+| T1 | `TestStartReadsFirstMessage`: the fake answers as in Y5, with `null` from `hc get` after a success. 5 cases, counted: `sent` true with `idle`, `working` and `done` is ready. `sent` false, and no `first_message` with exit 0, are exit 1 with the screen, and no `send`. | Fake, `testing/synctest` | Read `first_message.sent` from `hc get`. Take a missing field as sent. Send the task again. |
 | T1 | `TestStartGivesTaskToHub`: 3 cases, counted. The hub is not the first name: it starts last, also without a task, and only it gets the text. One member and no hub: it gets the text. More members and no hub: exit 1, `messages.hub` in the error, no `hc` call and no `run.json`. | Fake | Give the task to the first name. Start the hub in the order of the names. Drop the refusal. |
 | T1 | `TestManifestHub`: a build writes the hub, and an empty `hub` for a team with no `messages` | `make test` | Leave the field out. Write the first name. |
-| T1 | `TestStartSendsTaskAfterTrust`: the fake answers as in X1. One `send` when the member is ready. One case each, with a fixed count: another reason with no prompt (no `send`), exit 9, and `started` false and null (exit 1 with the screen, no second `send`). | Fake, `testing/synctest` | Send before "ready". Send for each reason. Trust exit 0. Use `--force`. Send two times. |
-| T1 | `TestMemberStates`: one case for each row of 3.2, with a fixed count | Fake, `testing/synctest` | Count `null` as ready. Skip the screen check. |
+| T1 | `TestMemberStates`: one case for each row of 3.2, with a fixed count. On the trust prompt: exit 1 with the name and the screen, and no `keys` call. | Fake, `testing/synctest` | Count `null` as ready. Skip the screen check. Press `enter`. |
 | T1 | `TestStartRefuses`: one case for each core state of 3.1 | Fake | Match the name only. Match `serve` only. |
 | T1 | `TestStartFailsAtEachStep`: a failure in each step of 4.1. Compare what is left. | Fake | Write the record last. End the core after a failure. |
 | T1 | `TestStartReadsServerStart`: `live` above 0 with exit 0, a `pid` of another core, a name that is too long | Fake | Trust the exit code. Compare `core.name`. |
 | T1 | `TestStartTwice`: the second one gets the lock error. Channels force the order. | Fake | Remove the lock |
-| T1 | `TestLiveStart`: each member is idle, and a second build gets a second core. One start has `--task` and at least two members in one folder that Claude Code does not trust yet, as in a new project: `start` answers the prompt of each member that shows it, each member gets ready, and `started` is true. | Live | Not a mutant: the control is a member with an untrusted folder |
+| T1 | `TestLiveStart`: the caller has the token, and a scratch folder as its own config. Two members in one folder that Claude Code never saw get ready with no prompt. The hub gets a task: a write into the scratch folder, which the guard refuses, as its log shows. A second start of the session gets ready too, and a second build gets a second core. | Live | Not a mutant: the control is a member in a folder outside `trust_paths`. `start` fails with its name and the trust prompt, which stays open. |
 | T2 | `TestStopCallsNoHCAfterServerStop`: the fake core is down at the end | Fake | Add an `hc get` after the stop |
 | T2 | `TestStopOtherCore`: the same name with another folder is not ended | Fake | Match the name only |
 | T2 | `TestStopRefuses`: own terminal, open window, unreadable process | Fake | Remove each refusal |
@@ -541,15 +493,16 @@ link (V4). The mutant is in parentheses:
 |---|---|---|---|
 | A | `internal/claude/claude.go` | `skillOverrides` in the settings | `claude_test.go` (`isolationSettings`), and each `settings.json` in the goldens of `internal/session/testdata` |
 | A | `internal/session/manifest.go`, `session.go` | `session_dir`, `hub` (from `resolve.Team.Hub`), and `Open`, which does the checks of section 2 | The goldens of `manifest.json`, section 9.4 of the generator page |
-| A | `internal/teamcore` | New package: environment, name, process check, start, stop, hc | Package map in `CLAUDE.md`, `.coverage-baseline.json` |
+| A | `internal/claude/guard.py` | `protected` also reads `AGENT_TEAM_USER_CLAUDE_DIR` | `guard_test.go`, the `guard.py` in the goldens, "Protected files" of the generator page, ADR 0044 |
+| A | `internal/teamcore` | New package: environment, Claude config, name, process check, start, stop, hc. The path `state/<team>` comes from the function that the build uses (`B-175`). | Package map in `CLAUDE.md`, `.coverage-baseline.json` |
 | A | `cmd/agent-team/commands.go`, `main.go` | Three commands | `main_test.go`, section 10 of the generator page, the README table |
-| A | `internal/integration` | Live tests. `procsWithEnv` gives way to the product function. | `checks_test.go`, and the TokenEconomizer check that uses it |
-| A | `docs/90-decisions/0053-start-and-stop.md`, its index | New | Section 8 of the design |
-| A | `README.md`, `docs/20-config-generator.md`, `docs/40-orchestrator.md` | Section 9 of this plan | `B-119`, `B-175` (they point to section 9 of the generator page), `B-122`, `B-216` |
+| A | `internal/integration` | Live tests, which need `CLAUDE_CODE_OAUTH_TOKEN`. `procsWithEnv` gives way to the product function. | `checks_test.go`, and the TokenEconomizer check that uses it |
+| A | `docs/90-decisions/0053-start-and-stop.md`, its index, the status lines of ADR 0001 and 0044 | New, amended | Section 8 of the design |
+| A | `README.md`, `docs/20-config-generator.md`, `docs/30-team-workflow.md`, `docs/40-orchestrator.md`, `docs/80-development/50-process-feedback.md` | Section 9 of this plan | `B-119`, `B-175` (they point to section 9 of the generator page), `B-122`, `B-216` |
 | B | `internal/session` | `Remove`, next to the code that writes the folder | The texts of A that say "keeps" |
 | C | `internal/teamcore`, `internal/session/manifest.go`, `cmd/agent-team` | Viewer, `link`, hold, `work_root` | The goldens of `manifest.json`, sections 5.10 and 7.11 of the design, `B-056` |
 
-The hits of the six searches (20, 5, 4, 8, 24 and 8):
+The hits of the first six searches (20, 5, 4, 8, 24 and 8):
 
 | Place | Do |
 |---|---|
@@ -564,8 +517,25 @@ The hits of the six searches (20, 5, 4, 8, 24 and 8):
 
 Added searches: `git grep -n -i 'start record' -- docs` (`docs/40-orchestrator.md:251`, `:621` and
 `:1425`: change, A; the others: keep), `git grep -n 'autoMemoryEnabled' -- internal docs`,
-`git grep -n 'trust_paths'` (the generator page `:2584`: change, A), and
 `git grep -n 'queue item\|One task\|one task' -- docs/40-orchestrator.md` (9.4).
+
+The hits of the three searches for SS-12 (47, 69 and 17), and of `first_message` in the design (3). Added:
+`trust\s+answer` (`docs/40-orchestrator.md:866`), and `state/` in the generator page (`:219`, `:225`): change, A.
+
+| Place (SS-12) | Do |
+|---|---|
+| `README.md:172`, `:178`, `:183`, `:190`, `:221` | Change, A (9.5) |
+| `docs/20-config-generator.md:1660`, `:2025`, `:2028`, `:2284`, `:2285`, `:2584`, `:81` | Change, A (9.2) |
+| `docs/30-team-workflow.md:1141`, `docs/80-development/50-process-feedback.md:588`, `:600` | Change, A (9.2) |
+| `docs/40-orchestrator.md:120`, `:276`, `:278`, `:279`, `:280`, `:801`, `:803`, `:804`, `:807`, `:821`, `:823`, `:824`, `:825`, `:827`, `:874`, `:1075` | Change, A (9.3) |
+| `0001-claude-isolation-for-team-members.md:8`, `:29`, `0044-guard-hook-and-member-boundary.md:6`, `:54`, `:72`, `:163`, `:70` | The status line changes. Keep the body: it is the record of its date. |
+| `internal/claude/guard.py:618`, `internal/claude/guard_test.go:39`, `:272`, `:463` | Change, A |
+| `B-159.md:14`, `B-195.md:14`, `:18` | Change, by the lead: the place of the transcripts, and parts 1 and 2 |
+| `docs/20-config-generator.md:96`, `:1427`, `:1571`, `:1636`, `:2039`, `:2040`, `:2537` | Keep: still true. The build writes no trust entry, and `$CLAUDE_CONFIG_DIR` in a redirection still passes. |
+| `docs/30-team-workflow.md:121`, `:1064`, `:1400`, `:1401`, `:1406`, `docs/40-orchestrator.md:327`, `:332`, `:594`, `:1305`, `:1307` | Keep: the work folder and a worktree, which are not in `trust_paths` |
+| `docs/40-orchestrator.md:796`, `:1101`, `:1232`, `:1233`, `docs/35-member-messages.md:119`, `:135`, `:139`, `docs/80-development/50-process-feedback.md:364`, `docs/80-development/40-backlog.md:65`, `handoff.md:86`, `lessons-index.md:271`, `L-20261219-204da3.md:10`, `L-20261220-e2030b.md:1`, `:4`, `:10` | Keep: still true, a file that a tool writes, or a record of its date |
+| `B-004.md:14`, `B-007.md:14`, `B-010.md:14`, `B-029.md:14`, `B-040.md:14`, `B-149.md:14`, `B-180.md:1`, `:14`, `B-181.md:14`, `B-196.md:14`, `0010-team-workflow.md:3`, `:155`, `:207`, `0016-extra-folders-in-settings.md:10`, `:23`, `:32`, `:35`, `:57`, `:65`, `:92`, `0035-auto-mode-and-named-deny-rules.md:3`, `:122`, `:159`, `:290`, `:406`, `0041-built-in-plugins-that-stay-on.md:75`, `:117`, `:119` | Keep: open work and decisions that SS-12 does not change |
+| `claude.go:273`, `manifest.go:35`, `session_test.go:1319`, `:1322`, `:1358`, `checks_test.go:68`, `:77`, `:254`, `:255`, `:471`, `:474`, `:879`, `integration_test.go:256`, `:640`, `:643` | Keep: the build, and live tests that run `hc` or `claude` without `start` |
 
 ## 9. New texts
 
@@ -576,57 +546,70 @@ Added searches: `git grep -n -i 'start record' -- docs` (`docs/40-orchestrator.m
 
 - Status: Accepted
 - Date: <the date of landing A>
+- Amends: ADR 0001 (the login, and a config folder of its own), ADR 0044 (the folder of the user's Claude config)
 
 ## Decision
 
-- **Three commands.** `agent-team start`, `stop` and `hc` take a session folder.
-  They replace the shell functions that each user wrote.
-- **A core for each build.** The core name is a prefix and the session ID. The commands
-  know a core by the session folder in the environment of its process, not by its name
-  alone, and never ask `hc`, which starts a stopped core.
-- **The environment.** `start` gives the core the environment of the caller without the
-  `HC_*` variables. It prints `CLAUDE_CONFIG_DIR` and no other value. There is no setting for
-  the `PATH`: the one of the caller has the `bin/` folder of the environment already, and no
-  rule of a single project goes into the command.
-- **The record.** `run.json` has the core name. The start time, the model and the effort of
-  each member, which the design asked for, are not in it: `manifest.json` has the model and the
-  effort, and no command reads the three. A field can come with the command that reads it.
-- **One answer.** `start` accepts the trust prompt of Claude Code, only for the working
-  folder of the member and only when it is in `trust_paths`. It answers no other dialog.
-- **The first task.** It goes into the launch, because herdr can drop a message to an agent
-  that starts. herdr does not type it into the trust prompt. So after `start` accepted that
-  prompt, it sends the task one time to the ready member, and never with `--force`.
-- **The hub gets the task**, because it hands out the work. The manifest names it. With no hub,
-  only a team of one member takes a task. The hub starts last: with a task it works at once,
-  and it hands work to members that must exist by then.
-- **Ready.** `start` returns 0 only when each member is ready. After a failure, the core
-  stays, so that a person can answer the dialog.
-- **The end.** `stop` ends the core, confirms by its process that it is gone, and removes
-  the session folder. Each build makes a new folder, and if the removal needed a flag, they would
-  pile up. `--keep` is for looking at a session that failed. `stop` always ends the team. When
-  the folder has an entry that neither the build nor the core wrote, it keeps the whole folder
-  and names the entry, so no data is lost without the word of the user.
-- **One window.** The herdr app opens only with `start --app`. One window shows each team
-  that started so, in all projects, and each team keeps its own core. The window is open on
-  a viewer core with its own folders and no agents. Each team is a machine of it, and the
-  machine entries are only in its config. The viewer stays when the last team stops, because
-  its window can be open and its shell can hold work of the user.
-- **The link.** `stop` removes the team from the viewer before it ends the core, because the
-  link starts a stopped core again. The link runs `agent-team link`, which refuses when the
-  core is down. The machine name has the project folder, the team and a hash of the session
-  path, so `stop` removes only its own link.
-- **A space for each build.** `start --app` makes the team space again for each new build,
-  because the app keeps a space by the machine and its core. Each member has a tab with its
-  name, so a member that is blocked is one click away. The conversations do not come back:
-  the hand-off carries the work.
-- **The popup of the auto mode.** The settings of each member turn the skill
-  `auto-mode-setup` off, so that its popup does not take the input of a member.
+- **Three commands.** `agent-team start`, `stop` and `hc` take a session folder. They replace the shell
+  functions that each user wrote.
+- **A core for each build.** The core name is a prefix and the session ID. The commands know a core by the
+  session folder in the environment of its process, not by its name alone, and never ask `hc`, which starts a
+  stopped core.
+- **The environment.** `start` gives the core the environment of the caller without the `HC_*` variables, and
+  prints no value that can be a secret. There is no setting for the `PATH`: the one of the caller has the `bin/`
+  folder of the environment already, and no rule of a single project goes into the command.
+- **The record.** `run.json` has the core name. The start time, the model and the effort of each member, which
+  the design asked for, are not in it: `manifest.json` has the model and the effort, and no command reads the
+  three. A field can come with the command that reads it.
+- **A Claude config for each session**, in `.agent-team/state/<team>/claude/<session id>/`. It says that the
+  onboarding is done, and it trusts the `trust_paths` of the build and nothing else. So no trust prompt comes
+  for them, and `start` presses no key: the words of the prompt change between versions, herdr does not type a
+  first task into it, and the answer would go into the config of the user.
+- **The members log in with a token** of `claude setup-token`, in `CLAUDE_CODE_OAUTH_TOKEN`, because a new
+  config has no login. agent-team writes it into no file and prints it nowhere. `start` refuses when it is
+  missing, or when a login is set that Claude Code takes first: the members would stop at a dialog, or use
+  another account.
+- **ADR 0001 is amended.** It rejected a config folder of its own, because that drops the login and each team
+  would need one. One token is the login of each team.
+- **ADR 0044 is amended.** `CLAUDE_CONFIG_DIR` now names the config of the session, so the guard would lose a
+  folder of the user such as `~/.claude-work`. `start` names it in `AGENT_TEAM_USER_CLAUDE_DIR`, and the guard
+  protects both.
+- **The first task.** It goes into the launch, because herdr can drop a message to an agent that starts. The
+  output of `hc run` says if it went in. `start` never sends it again.
+- **The hub gets the task**, because it hands out the work. The manifest names it. With no hub, only a team of
+  one member takes a task. The hub starts last: with a task it works at once, and it hands work to members that
+  must exist by then.
+- **Ready.** `start` returns 0 only when each member is ready. After a failure, the core stays, so that a person
+  can answer the dialog.
+- **The end.** `stop` ends the core, confirms by its process that it is gone, and removes the session folder.
+  Each build makes a new folder, and if the removal needed a flag, they would pile up. `--keep` is for looking
+  at a session that failed. `stop` always ends the team. When the folder has an entry that neither the build nor
+  the core wrote, it keeps the whole folder and names the entry, so no data is lost without the word of the
+  user.
+- **One window.** The herdr app opens only with `start --app`. One window shows each team that started so, in
+  all projects, and each team keeps its own core. The window is open on a viewer core with its own folders and
+  no agents. Each team is a machine of it, and the machine entries are only in its config. The viewer stays when
+  the last team stops, because its window can be open and its shell can hold work of the user.
+- **The link.** `stop` removes the team from the viewer before it ends the core, because the link starts a
+  stopped core again. The link runs `agent-team link`, which refuses when the core is down. The machine name has
+  the project folder, the team and a hash of the session path, so `stop` removes only its own link.
+- **A space for each build.** `start --app` makes the team space again for each new build, because the app keeps
+  a space by the machine and its core. Each member has a tab with its name, so a member that is blocked is one
+  click away. The conversations do not come back: the hand-off carries the work.
+- **The popup of the auto mode.** The settings of each member turn the skill `auto-mode-setup` off, so that its
+  popup does not take the input of a member.
 
 ## Consequences
 
 - A change of a persona reaches a member only with a new build and a new start.
 - With no `/proc`, `stop` cannot confirm the end of the core, so it removes nothing.
-- The accepted folder is in the trust list of the user.
+- The three keys of the config are not in the docs of Claude Code. When they change, `start` fails with the screen.
+- Each process of the same user can read the token from the environment of the core or of a member, as it can read
+  the login file today. The token lives for one year. A Bash command of a member did not have it. A plain shell of the
+  core has it (*inference*). It allows no Remote Control and no claude.ai connectors (the docs of Claude Code).
+- `start` works only for a subscription. An API key or a cloud provider is a later task.
+- The transcripts of a session are in its config. `stop` keeps them, so the configs grow until a person removes them.
+- Sessions outside the team have another config, so they do not find the members by name (*inference*).
 - The viewer reaches every team. No member inherits its `HC_SESSION`. herdr has no access
   control, so a member that sets that name on purpose reaches every team.
 - That the setting turns off the popup rests on the docs of Claude Code. A probe showed it
@@ -637,31 +620,43 @@ Added searches: `git grep -n -i 'start record' -- docs` (`docs/40-orchestrator.m
 - **`hc server status` as the check.** It starts the core that it looks for.
 - **The core name as the only check.** `stop` could end the core of another folder.
 - **End the core when a member is not ready.** The next start meets the dialog again.
-- **Write the trust entries into the Claude config.** It is the home of the user.
-- **No task for a folder that is not trusted yet.** The first start in each new project fails.
-- **The first member gets the task.** It is only the first name of the alphabet, also in a
-  team with no hub. There, a silent choice gives the work to a wrong member.
+- **Write the trust entries into the Claude config of the user.** It is the home of the user.
+- **A copy of the login file.** *Inference:* its first refresh logs the other one out, because a refresh token works once (the docs).
+- **A login of its own.** The user logs in by hand for each config, and it ends at a date that use does not extend.
+- **One config for each team.** `start` and a member that runs could write `.claude.json` at the same time.
+- **A config in the session folder.** The removal would delete the transcripts, which the improve step counts.
+- **`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`, to hide the token.** The guard would lose `CLAUDE_CONFIG_DIR` too (the docs).
+- **The first member gets the task.** It is only the first name of the alphabet: a silent choice gives the work to a wrong member.
 - **`hc kill` for each member.** Each `hc` call can start a core again.
 - **One window for each team core.** Each build then needs a new window.
 - **One shared core with labels.** The orchestrators of the teams have no isolation.
 - **`HC_SCOPE` as the boundary between teams.** It is none.
 - **Take over the last core, to keep its space.** Its members and its config are old.
 - **Remove each entry of the session folder.** Other programs can write there.
-- **"Don't show again" in the popup.** It writes to the config that all members share.
+- **"Don't show again" in the popup.** Each session has a new config, so the popup would come again.
 ```
 
 ### 9.2 `docs/20-config-generator.md` (landing A)
 
 - Section 9, after the paragraph on the session ID: a paragraph "**Two folders.**" with the
   four points of `B-226` ("The text says") word for word. After them: "With this state in
-  the session folder, each build would start with empty state."
-  At its end, a link to `90-decisions/0002-core-tools.md`.
+  the session folder, each build would start with empty state. `state/<team>/claude/<session id>/` is the Claude
+  config of one session, which `start` writes. It is here because its transcripts must outlive the session folder." Then a link to `90-decisions/0002-core-tools.md`.
 - Section 9.1, isolation row: add ", `skillOverrides` with `auto-mode-setup` off", with a link
   to `90-decisions/0053-start-and-stop.md`.
 - Section 9.4: "- `session_dir`: the absolute path of the session folder. `start`, `stop` and
   `hc` refuse a folder that was moved or copied." And: "- `hub`: the hub of the team, or empty
   when the team has no `messages`. `start --task` gives the task to this member."
-- The open point at line 2584: remove it. `start` answers the prompt.
+- The open point at line 2584 goes away. Line 81: "answering trust prompts" becomes "making a Claude config".
+  Section 7.2, lines 219 and 225: `state/` also has the Claude configs, which `start` writes.
+- Line 1660: "`agent-team start` gives each session a Claude config folder of its own, and the members log in with
+  a token (ADR 0053)." The ADR gets a link. It replaces "A separate ... drops the login."
+- "Protected files", line 2025: "the folders that `CLAUDE_CONFIG_DIR` (the config of the session, from `start`) and
+  `AGENT_TEAM_USER_CLAUDE_DIR` (the config of the user) name, and each file below them". Line 2028: "reads both".
+- `trust_paths`, line 2284: "`agent-team start` trusts them in the Claude config of the session, so no prompt comes."
+- `docs/30-team-workflow.md:1141`: the guard "protects that folder, and the Claude config folder of the user".
+- `docs/80-development/50-process-feedback.md`, after line 600: "The transcripts of a session that `agent-team start`
+  started are in `.agent-team/state/<team>/claude/<session id>/projects/`. The others are in the config of the user."
 - Section 10 (the text of landing B is in brackets):
 
 ```markdown
@@ -690,21 +685,20 @@ ask `hc`, which starts a stopped core
 1. Refuse when a core runs with the name or the folder of this session. Refuse `--task` for
    a team with no hub (`messages.hub`), except a team of one member.
 2. (as today)
-3. Write the start record. Run `hc server start` with the environment of the caller,
-   without its `HC_*` variables. Refuse when its output has live terminals, or a process
-   that is not the core of this session. Print `CLAUDE_CONFIG_DIR`.
+3. Make the Claude config of the session, which trusts the `trust_paths` of the build, and write the start
+   record. Run `hc server start` with the environment of the caller, without its `HC_*` variables, and with
+   `CLAUDE_CONFIG_DIR` set to that config. The members log in with `CLAUDE_CODE_OAUTH_TOKEN`: refuse without it,
+   and with another login in the environment (ADR 0053). Refuse when the output has live terminals, or a process
+   that is not the core of this session.
 4. Start the members. In a team with an orchestrator, start only the orchestrator: it starts
    the others as its children (section 5.3), and it gets the task of `--task`. In a team with
    no orchestrator, start each member in the order of `members.json`, but the hub last, because
    it hands work to the others. The task goes to the hub, or to the only member. It goes into
    the `hc run` command of that member (R20, H5).
 5. Wait until each member is ready: its status is `idle`, and in the `auto` mode its
-   screen has "auto mode on". With a task, `first_message.sent` is true. Accept the trust
-   prompt of Claude Code when its path is the working folder of the member, with links
-   resolved, and the folder is in `trust_paths`. Read the screen before each key. Never
-   accept another path (owner decision of 2026-12-15), and never answer another dialog
-   (R21). herdr does not type a task into this prompt: after the accept, send the task one
-   time to the ready member, without `--force`, and check that it started.
+   screen has "auto mode on". With a task, `first_message.sent` is true in the output of `hc run`. `hc get`
+   shows this field only for a message that was not sent. Never answer a dialog (R21). A trust prompt
+   comes only for a path that is not in `trust_paths` (owner decision of 2026-12-15).
 6. If a member is not ready, print its name and its screen, and fail. The core stays, so
    that a person can answer. Else print the command that attaches to the hub,
    or with no hub to the first member.
@@ -718,7 +712,8 @@ again (U3). Remove the link of the viewer (section 5.10). End the core of this s
 with `hc server stop`. Then confirm that its processes are gone, and remove the session
 folder, except with `--keep`. Never follow a link out of the folder. When it has an entry
 that neither the build nor the core wrote, keep the whole folder and name the entry: one
-command always ends the team, and no data is lost without the word of the user.
+command always ends the team, and no data is lost without the word of the user. The Claude config of the
+session stays: it holds the transcripts, which the improve step counts.
 ```
 
 For `hc`, put the flags first, and add "It refuses when the core does not run, because `hc`
@@ -745,9 +740,11 @@ are in ADR 0053. Each task gets one space on its worktree, on the machine of its
   commit in `manifest.json` stays after the text on the start record.
 - Section 6.2, item 4: "(the start record and the manifest)" becomes "(the manifest)". Section
   12: "The format of the start record and of the improve state file" loses the start record.
-- Section 7.2: "Ships" names the three landings. In "Checks", "with `--task`,
-  `first_message.sent` is true" gets "or, after an accepted trust prompt, the `started` of the
-  send". There and in part 3 of the widening, the team space is in the window of the viewer, and
+- Section 7.2: "Ships" names the three landings. In "Checks", "with `--task`, `first_message.sent` is true"
+  gets "in the output of `hc run`" (in section 7.4 too, line 874), "is accepted" becomes "does not come", and the core
+  "has the Claude config of the session". Parts 1 and 2 of the widening get "Replaced on 2026-12-24 (SS-12): see
+  ADR 0053". Lines 120, 866 and 1075: "the trust answer" becomes "the Claude config of a session".
+  In "Checks" and in part 3 of the widening, the team space is in the window of the viewer, and
   "the `bin/` folder of the environment" becomes "the `PATH` of the caller" (SS-4).
 - Section 7.11, S2h: "Ships: the task spaces of section 5.10, on the machine of the team
   in the viewer." "Checks: a live test with the viewer: ..."
@@ -775,21 +772,23 @@ Steps 1 and 2 stay, and so do the paragraphs of step 5 on the modes, the deny ru
 options of a dialog. The new steps 3 to 5 replace the function `team()` and each loop:
 
 ````markdown
-3. Start the team:
+3. Make a token for the members, one time, with your Claude subscription. Then start the team:
 
    ```bash
+   claude setup-token                 # prints a token that lives for one year
+   read -rs CLAUDE_CODE_OAUTH_TOKEN   # paste the token: it does not show
+   export CLAUDE_CODE_OAUTH_TOKEN
    agent-team start "$dir"
    ```
 
-   The team runs in its own herdr core, so it does not touch your default core. The
-   command returns when each member is ready. The members get your environment. With
-   `--task <file>`, the hub of the team (`messages.hub`, here `lead`) gets the text of the
-   file as its first message.
+   Keep the token like a password, and in no file of a repository. Each new shell needs it. The team
+   runs in its own herdr core, so it does not touch your default core. The command returns when each
+   member is ready. The members get your environment. With `--task <file>`, the hub of the team
+   (`messages.hub`, here `lead`) gets the text of the file as its first message.
 
-   `start` accepts the trust prompt of Claude Code for the working folders of the build,
-   and Claude Code saves the answer in your Claude config. `start` answers no other
-   dialog, and no trust prompt that shows its path on two lines: it prints the member and its
-   screen, and fails. The core still runs. Attach to the member and answer, or stop the team.
+   The members do not use your Claude config. Each session has one of its own, which trusts the working
+   folders of the build, so no trust prompt comes for them. `start` answers no dialog: it prints the
+   member and its screen, and fails. The core still runs. Attach to the member and answer, or stop the team.
 
 4. Attach to a member (ctrl+\ detaches), or send it a message:
 
@@ -804,7 +803,8 @@ options of a dialog. The new steps 3 to 5 replace the function `team()` and each
    agent-team stop "$dir"
    ```
 
-   To change a persona, stop the team, build again and start the new session.
+   To change a persona, stop the team, build again and start the new session. The transcripts stay in
+   `.agent-team/state/<team>/claude/<session id>/`. Remove that folder when you do not need them.
 ````
 
 - Landing B adds to step 5: "`stop` removes the session folder. Use `--keep` to
@@ -815,8 +815,8 @@ options of a dialog. The new steps 3 to 5 replace the function `team()` and each
   for all your teams. Run it again to open a closed window, or to add a team that runs."
   It also has the command that ends the viewer, after the window is closed:
   `(v=<data home>/agent-team/viewer; HC_SESSION=agent-team-viewer XDG_CONFIG_HOME="$v/config" XDG_STATE_HOME="$v/state" hc server stop)`.
-- The introduction loses "agent-team does not start the team". The command table gets the
-  three rows of 9.2.
+- The paragraph on the `auto` mode, line 221: the guard refuses "the edit of your Claude config folder and of that of the session".
+- The introduction loses "agent-team does not start the team". The command table gets the three rows of 9.2.
 
 ## 10. Design choices
 
@@ -825,7 +825,7 @@ reasons of A with its text, and those of B and C with their code.
 
 | ID | Choice | Why, or what fails with the other way |
 |---|---|---|
-| **Files** | Stands | `run.json` next to the manifest (2); the place of the viewer folder (4.5); one link record for each team (4.5); the name and place of a folder in removal (4.4) |
+| **Files** | Stands | `run.json` next to the manifest (2); the place of the viewer folder (4.5); one link record for each team (4.5); the name and place of a folder in removal (4.4); a Claude config for each session, and its place (ADR 0053) |
 | F1 | `run.lock` is in the session folder. The second caller does not wait. | Two teams can start at the same time: a lock for the project would stop the second one. After a wait, a second `start` could only say that the team runs. |
 | F2 | `viewer.lock` | Two teams that start with `--app` at one time would both start the viewer and the window. |
 | F3 | The app has its own `HERDR_APP_HOME`, in the data home | In the session folder its socket path is too long (U9), and the app of the user would share its windows with the teams. |
@@ -834,13 +834,13 @@ reasons of A with its text, and those of B and C with their code.
 | **Flags** | Stands | `--app` only on request: a plain `start` needs no display (SS-3, section 5); `agent-team link` as a guard (4.5); no eval in the main shell (4.3) |
 | A1 | `<session>` is a folder that the user gives, and not "the newest" | After a new build, "the newest" is another session than the one that runs, so `stop` would miss the team. |
 | A2 | `--task` takes a file | A brief has many lines, and a text in a shell line needs quotes. |
-| A3 | The task goes into `hc run`, not into a later `send` | herdr can drop a send to an agent that starts (R20, H5). In the one exception (3.4), the member is ready. |
+| A3 | The task goes into `hc run`, not into a later `send` | herdr can drop a send to an agent that starts (R20, H5). |
 | A4 | `--hc-prefix`, with the default `agent-team-` | A test environment needs its own names, such as `at-test-` (G3). With a fixed prefix it has none. The default says in a list of cores that agent-team made this one. |
 | A5 | `--` before the arguments of `hc`, and its exit code unchanged | A flag or a code of `hc` must not be read as one of agent-team. The other codes are those of each command. |
 | A6 | `--print-env` | A program that is not `hc`, such as `herdr-app`, needs the environment too. The user would copy the names by hand. |
 | A7 | `stop` removes the folder by default, and `--keep` keeps it (`B-119`) | Each build makes a new folder. If the removal needed a flag, the folders would pile up as they do today (14 folders, 53 MB on 2026-12-16). `--keep` is for looking at a session that failed. |
 | A8 | The hub gets the task. With no hub, only a team of one member takes one. | The hub hands out the work. "The first member" is only the first name of the alphabet: in the core team, `adversarial-reviewer`. |
-| **Fields** | Stands | `session_dir`: a copy runs with the files of the original (2); `core`: the prefix is not in the manifest, so `stop` and `hc` cannot compute the name (4.1) |
+| **Fields** | Stands | `session_dir`: a copy runs with the files of the original (2); `core`: the prefix is not in the manifest, so `stop` and `hc` cannot compute the name (4.1); the three keys of `.claude.json` (2) |
 | D1 | `run.json` has no start time, model or effort, which section 5.2 of the design asks for | `manifest.json` has the model and the effort of each member, and no command reads the three. A field can come with the command that reads it. |
 | D2 | `machine` in `run.json` (C) | `stop` removes the link that `start` made, also when a later version makes the name in another way. |
 | D3 | `work_root` in the manifest (C) | The build knows the work folder. `start` can run with another data home, and would open the wrong one. |
@@ -850,8 +850,9 @@ reasons of A with its text, and those of B and C with their code.
 | N2 | `agent-team-viewer` | It says what the core is in a list of cores. No project and no team is in it, because it serves all of them. |
 | N3 | Space `<project folder> <team>` | A person reads it in the sidebar, and the machine name with its hash is long. |
 | N4 | The tab `work` | The file browser of the app follows the pane, and each member starts in the main checkout. So no pane shows the briefs and reports (`B-057`). |
+| N5 | `AGENT_TEAM_USER_CLAUDE_DIR` | It names whose folder it is. With a name in `CLAUDE*` or `HC_*`, the rules of section 2 for these would need an exception. |
 | **Limits** | Stands | 28 characters of a team name, refused by `start` only (2); 10 and 5 seconds of `stop` (4.2) |
-| L1 | 120 seconds for the whole team, and no flag | 60 times the 2 seconds in which a trusted member was idle (P4a), for a slow machine. All start at one time, so a limit for each one adds nothing. No known case needs a flag. |
+| L1 | 120 seconds for the whole team, and no flag | 60 times the 2 seconds in which a trusted member was idle (P4a, Y3), for a slow machine. All start at one time, so a limit for each one adds nothing. No known case needs a flag. |
 | L2 | A look every 250 ms. 30 seconds for `viewer.lock`, for the link and for the window. | A person sees no delay, the calls are few, and a window can open slowly. No time is measured: PC1 and PC4 show the times. |
 | L3 | A task of at most 100 KiB | Linux passes one argument of at most 131071 bytes. *Tried on:* `arglimit.py`: 131071 passes, and 131072 gives `Argument list too long`. |
 | L4 | A socket path of at most 100 bytes | The system allows about 108. Over it, the app starts, and a later step fails with `no Herdr window` (U9). |
@@ -861,25 +862,26 @@ reasons of A with its text, and those of B and C with their code.
 | O3 | The order of `members.json`, but the hub last | With a task, the hub works at once, and it hands work to members that must exist by then. The others need no order, so they keep the one of the file. |
 | O4 | `stop`: the link first, then the core, then the folder | A link starts the core again (V4). A core that runs still writes into the folder. |
 | O5 | The link record before the link, and deleted after it | After a crash, `stop` finds each link. In the other order, a link has no record. |
-| **Refusals** | Stands | A core that runs, with our name or folder (3.1); a moved session or an old build: a new build is one command (2); `hc` on a core that is down (4.3); a window on the core (ADR 0053, 9.3); a guard with no core (4.5); an unknown entry (4.4, SS-2); macOS, exit 1 for an end that nobody confirmed (5) |
+| O6 | The config after the look for the core, and before the core. One that is there stays. | Members that run write this file. A second write would drop what Claude Code keeps there. |
+| **Refusals** | Stands | No token, another login, a relative config of the caller, a trust path that is not there (2); a core that runs, with our name or folder (3.1); a moved session or an old build: a new build is one command (2); `hc` on a core that is down (4.3); a window on the core (ADR 0053, 9.3); a guard with no core (4.5); an unknown entry (4.4, SS-2); macOS, exit 1 for an end that nobody confirmed (5) |
 | R1 | The session is a link | The removal would act on the link, and the session would stay. |
 | R2 | An unknown `schema`, or an ID that is not the name of the folder | The core name comes from the ID, so a wrong one can name the core of another team. |
-| R3 | A relative or missing `CLAUDE_CONFIG_DIR` | Each member would read another folder than the caller, and stop at a dialog, as on 2026-12-21. |
 | R4 | An empty task file | The hub would start with no task, and the user believes that it works. |
 | R5 | A process with an environment that nobody can read | It can be the core of this session. `start` would make a second one, and `stop` would report an end that it did not see. |
 | R6 | `stop` from a terminal of the team | The stop ends this terminal and `stop` with it, before the look at the processes and the removal. |
 | R7 | The core name of the viewer for a team | `stop` of that team would end the window of all teams. |
-| R8 | A task that herdr did not send is sent later in one case only: after a trust prompt that `start` accepted (3.4) | Without this case, the first `start --task` in each new project fails. For another cause, the text can be there already or go into a dialog that `start` does not know. The manual says to read the screen first (H5). |
 | R9 | "Ready" needs `auto mode on`, not only `idle` | A member in another mode stops at each permission prompt, and `idle` does not show the mode. |
 | R10 | `--task` in a team of more members with no hub, before anything starts | A silent choice gives the work to a wrong member. The user can set `messages.hub`. |
-| **Boundaries** | Stands | The `HC_*` and Claude variables (2); no value printed but `CLAUDE_CONFIG_DIR` (2); the folder decides, not the name (3.1); the paths of the removal (4.4); no `HC_SESSION` of the viewer, and the mode 0700 of its folder (4.5); the popup turned off (ADR 0053) |
-| B1 | `start` prints `CLAUDE_CONFIG_DIR` | On 2026-12-21 it was missing, and each member stopped at a dialog (`B-195`). The line shows this at once. |
+| R12 | A link in the place of the config | `start` would write into a folder that another program chose. |
+| R13 | An output of `hc run` with no `first_message`, when there is a task | "Sent" would be a guess. The user sees the version of `hc` and the screen (3.2). |
+| **Boundaries** | Stands | The `HC_*` and Claude variables (2); no value printed that can be a secret (2); the folder decides, not the name (3.1); the paths of the removal (4.4); no `HC_SESSION` of the viewer, and the mode 0700 of its folder (4.5); the popup turned off (ADR 0053); the token as the login (ADR 0053); the guard for the folder of the user (2, ADR 0053) |
+| B1 | `start` and `stop` print the path of the Claude config of the session | The transcripts are there, and a person removes the folder. Its name has the session ID, which nobody types from memory. |
 | B2 | Members get the `PATH` of the caller, with no setting (SS-4) | The `PATH` of the caller already has the `bin/` folder of the environment, so no setting is needed, and no rule of a single project goes into the command. |
-| B3 | The trust prompt only for `trust_paths` | The build named these folders. An answer for another one is a decision of the user, and it stays in the Claude config (C1). |
-| B4 | The prompt is found by its status, and the screen is read before each key | The text changed between two versions, and the status did not. A key on another dialog can accept it. |
 | B5 | One hold for each team, of `idle` and `sleep`, while the core runs | An idle machine goes to sleep, and the team stops. The user can still shut down. One hold is enough (`B-144`). "While a member works" needs `watch`, which comes with S2b. With no program for it, `start` goes on: the team works without it. |
-| B6 | A trust path on two lines stays for a person | A check that joins lines accepts more screens, in the one place that must not answer a wrong dialog. Only a path of about 200 characters needs it. |
-| **Rejected** | Stands | The 13 ways of ADR 0053 (9.1). The others are in the rows of their kind. |
+| B7 | The token is replaced in each text that `start` prints | An error of `hc` or a screen can hold it, and the output of `start` goes into logs. |
+| B8 | Mode 0700 for the config, and 0600 for its file | It holds the transcripts, and Claude Code trusts what its config says. |
+| B9 | The viewer and the tab `work` get no token | No agent runs there, and each program of a shell could read it. |
+| **Rejected** | Stands | The 17 ways of ADR 0053 (9.1). The others are in the rows of their kind. |
 
 ## Self-check
 
@@ -887,11 +889,11 @@ reasons of A with its text, and those of B and C with their code.
 |---|---|
 | Each rule has one home | The behavior: sections 5.2 and 5.10 of the design. The reasons: ADR 0053. The two folders: section 9 of the generator page. The steps of a user: the README. |
 | Each task has a criterion and a test that fails first. Each changed file and its dependents are listed. | Sections 7 and 8. The docs of `B-226` and section 9.4 are docs only. The live tests have a control in place of a mutant. |
-| Each count is computed | The choices: `choices.py`. The hits: a script runs the six searches and looks for each hit in section 8. 14 folders and 3 with `Code`: `ls -A` and `uniq -c`. |
+| Each count is computed | The choices: `choices.py`. The hits: two scripts run the searches of section 8 and look for each hit there. 14 folders and 3 with `Code`: `ls -A` and `uniq -c`. |
 
-Not done: PC1 to PC5, and nothing on macOS. On the real `hc`, no probe ran the send of 3.4 or
-trust prompts of several members for one folder: `TestLiveStart` does. What rests on the
-manual, the app guide or an inference has a probe or a live test, or fails with the screen.
+Not done: PC1 to PC5, and nothing on macOS. No probe ran a second start with one config, a hook that reads the
+new variable, or a look at the output of `hc run` after a success: `TestLiveStart` and the contract test do.
+A wrong token and the other logins rest on an inference and on the docs: no test runs them on the real `claude`.
 
 ## Questions for the owner
 
