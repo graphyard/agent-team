@@ -91,7 +91,7 @@ func (c *contract) stops() (answer, bool) {
 
 // runContract checks on the programs of the environment environ what the code
 // reads from hc and claude. It starts a core with the name prefix
-// "at-test-contract-" and folders of its own, and one member with a first message.
+// "at-tmp-contract-" and folders of its own, and one member with a first message.
 func runContract(t *testing.T, environ []string) {
 	t.Helper()
 	_, err := os.Stat("/proc/self/environ")
@@ -200,7 +200,7 @@ func newContract(t *testing.T, base string, environ []string) *contract {
 			`'{"skillOverrides":{"auto-mode-setup":"off"}}'`+"\nready: status\n---\n"), filePerm)
 	}
 	h := (&Host{Environ: environ}).withDefaults()
-	r := &run{Host: h, s: s, core: "at-test-contract-" + hex.EncodeToString(id)}
+	r := &run{Host: h, s: s, core: "at-tmp-contract-" + hex.EncodeToString(id)}
 	if err == nil {
 		r.hc, err = h.find(progHC)
 	}

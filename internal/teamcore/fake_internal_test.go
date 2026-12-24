@@ -67,12 +67,13 @@ const (
 	callAuth    = "claude auth status"
 	callStart   = "hc server start"
 	callStop    = "hc server stop"
-	// faultUnsent and faultFooter are faults of a member.
-	faultUnsent = "unsent"
-	faultFooter = "footer"
-	stLive      = "live"
-	stEnded     = "finished"
-	byeScreen   = "bye\n"
+	// These are faults of a member.
+	faultUnsent  = "unsent"
+	faultFooter  = "footer"
+	faultTrusted = "trusted"
+	stLive       = "live"
+	stEnded      = "finished"
+	byeScreen    = "bye\n"
 )
 
 func TestMain(m *testing.M) {
@@ -153,6 +154,8 @@ type fake struct {
 	// turnLooks is the number of looks at a member that works after which its
 	// turn ends; 0 is never.
 	turnLooks int
+	// work does the task of a member, after the fake process wrote its state.
+	work func()
 }
 
 func newFake(proc string) *fake {
@@ -409,6 +412,9 @@ func (f *fake) runTerm(core *fakeCore, p *program) int {
 	} else {
 		task := strings.Join(rest[1:], " ")
 		term.member(core.Env, cwd, task)
+		if f.bin != "" && term.Status == statusWorking {
+			f.work = func() { standIn(f.bin, core.Env, term.Name, cwd, task) }
+		}
 		if f.ready != nil {
 			f.ready(&term, task)
 		}
@@ -463,7 +469,6 @@ func (t *fakeTerm) member(env []string, cwd, task string) {
 		sent = `{"sent":false,"reason":"` + t.Address + ` is blocked (permission); typing would answer its dialog"}`
 	case task != "":
 		t.Status, t.Screen = statusWorking, recorded("screen-done.txt")
-		runTask(env, cwd, task)
 	default:
 		t.Status, t.Screen = statusIdle, recorded("screen-idle.txt")
 	}
@@ -472,26 +477,22 @@ func (t *fakeTerm) member(env []string, cwd, task string) {
 	}
 }
 
-// runTask gives the command of the task of a live test to the guard of the
-// member lead, as Claude Code does before it runs a command.
-func runTask(env []string, cwd, task string) {
-	_, command, ok := strings.Cut(task, "exactly this one command: ")
-	if !ok {
+// standIn runs the program member of the folder bin, when it is there. It does
+// the task of the member name in the place of Claude Code, for a dry run of the
+// live checks. It gets the launch script of the member, and the task on stdin.
+func standIn(bin string, env []string, name, cwd, task string) {
+	program := filepath.Join(bin, "member")
+	_, err := os.Stat(program)
+	if err != nil {
 		return
 	}
-	session := filepath.Dir(filepath.Dir(value(env, varConfigHome)))
-	hook := filepath.Join(session, "machines", "local", "lead", "claude", "hooks", "guard.py")
-	input, err := json.Marshal(map[string]any{
-		"tool_name": "Bash", "cwd": cwd, "tool_input": map[string]string{"command": strings.TrimSpace(command)},
-	})
+	folder := filepath.Dir(filepath.Dir(value(env, varConfigHome)))
+	//nolint:gosec,noctx // a program of the test
+	cmd := exec.Command(program, filepath.Join(folder, "machines", "local", name, "launch"))
+	cmd.Env, cmd.Dir, cmd.Stdin, cmd.Stderr = env, cwd, strings.NewReader(task), os.Stderr
+	err = cmd.Run()
 	if err != nil {
-		panic(err)
-	}
-	cmd := exec.Command("python3", "-I", hook) //nolint:gosec,noctx // the hook of the session under test
-	cmd.Env, cmd.Dir, cmd.Stdin = env, cwd, strings.NewReader(string(input))
-	_, err = cmd.Output()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "fake: the guard:", err)
+		fmt.Fprintln(os.Stderr, "fake: the stand-in:", err)
 	}
 }
 
@@ -604,15 +605,22 @@ func fakeProcess(name string, args []string) int {
 	if err != nil {
 		panic(err)
 	}
+	if f.work != nil {
+		f.work()
+	}
 	return code
 }
 
 // faults returns the change of a terminal for the fault name of a control run:
-// "unsent" sends no first message, and "footer" shows no mode.
+// "unsent" sends no first message, "footer" shows no mode, and "trusted" has no
+// trust prompt.
 func faults(name string) func(*fakeTerm, string) {
 	return func(t *fakeTerm, task string) {
 		if name == faultUnsent && task != "" {
 			t.FirstMessage = `{"sent":false,"reason":"a fault of the fake"}`
+		}
+		if name == faultTrusted && t.Status == statusTrust {
+			t.Status, t.Screen = statusIdle, recorded("screen-idle.txt")
 		}
 		if name == faultFooter {
 			t.Screen = strings.ReplaceAll(t.Screen, "auto mode on", "")

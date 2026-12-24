@@ -25,6 +25,8 @@ import (
 const (
 	hcSession  = "HC_SESSION"
 	testPrefix = "at-test-"
+	// livePrefix starts the names of the cores of the tests of start and stop.
+	livePrefix = "at-tmp-"
 	modeManual = "manual"
 	modeAlias  = "default"
 	mcpPrefix  = "mcp__"
@@ -82,7 +84,7 @@ func childEnv(base []string, extra ...string) []string {
 }
 
 // checkHCEnv returns an error that matches errUnsafeHCEnv unless env sets
-// HC_SESSION to a name that starts with "at-test-" and sets no other HC_*
+// HC_SESSION to a name that starts with "at-test-" or "at-tmp-" and sets no other HC_*
 // variable, such as HC_SOCKET or HC_TERMINAL_SOCKET, that can choose a core.
 // The last HC_SESSION value counts, as in exec.Cmd.
 func checkHCEnv(env []string) error {
@@ -95,10 +97,12 @@ func checkHCEnv(env []string) error {
 			return fmt.Errorf("%w: %s is set", errUnsafeHCEnv, k)
 		}
 	}
-	if !strings.HasPrefix(name, testPrefix) || name == testPrefix {
-		return fmt.Errorf("%w: %s=%q", errUnsafeHCEnv, hcSession, name)
+	for _, prefix := range []string{testPrefix, livePrefix} {
+		if strings.HasPrefix(name, prefix) && name != prefix {
+			return nil
+		}
 	}
-	return nil
+	return fmt.Errorf("%w: %s=%q", errUnsafeHCEnv, hcSession, name)
 }
 
 // checkMode returns an error that matches errMode unless reported is the
@@ -424,6 +428,8 @@ func TestCheckHCEnv(t *testing.T) {
 		{"terminal socket", []string{"HC_TERMINAL_SOCKET=/tmp/t.sock", testCore}, false},
 		{"terminal id", []string{testCore, "HC_TERMINAL_ID=t3"}, false},
 		{"test core", []string{envPath, testCore}, true},
+		{"live prefix only", []string{hcSession + "=" + livePrefix}, false},
+		{"live core", []string{hcSession + "=" + livePrefix + "start-x"}, true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
