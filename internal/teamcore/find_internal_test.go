@@ -34,7 +34,7 @@ func TestRunningTeam(t *testing.T) {
 		"another project": {func(tm *team) {
 			tm.fake.stop(coreName)
 			tm.addCore(900, roleServe, "c-other", config("/other", "two"))
-			tm.addCore(901, roleServe, "c-hand", otherConfig)
+			tm.addCore(899, roleServe, "c-hand", "/by-hand/herdr/config") // It is no session.
 		}, []string{"no team of ", "other projects:\n/other/.agent-team/sessions/two (core c-other)"}},
 		"unreadable": {func(tm *team) { tm.unreadable(900) }, []string{"PID 900", "its team is not known"}},
 		"no system":  {func(tm *team) { tm.host.Proc = "/none" }, []string{"name the session"}},

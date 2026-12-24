@@ -39,28 +39,19 @@ func (h *Host) Status(ctx context.Context, dir string) error {
 
 // teamStatus is Status with streams that mask the token.
 func (h *Host) teamStatus(ctx context.Context, dir string) error {
-	s, last, err := started(dir)
+	c, last, err := h.connect(dir)
 	if err != nil {
 		return err
 	}
-	pid, err := h.runningCore(s, last.Core)
+	live, err := c.liveAddresses(ctx)
 	if err != nil {
 		return err
 	}
-	hc, err := h.find(progHC)
-	if err != nil {
-		return err
-	}
-	c := &connection{Host: h, s: s, core: last.Core, hc: hc, env: coreEnv(h.Environ, s, last.Core), pid: pid}
-	live, err := c.live(ctx)
-	if err != nil {
-		return err
-	}
-	reports := make([]memberReport, 0, len(s.Members))
-	for _, m := range s.Members {
+	reports := make([]memberReport, 0, len(c.s.Members))
+	for _, m := range c.s.Members {
 		// The address of the record is old after somebody started the member again.
 		var r memberReport
-		r, err = c.report(ctx, cmp.Or(live[m.Name], last.Members[m.Name]))
+		r, err = c.reportOf(ctx, cmp.Or(live[m.Name], last.Members[m.Name]))
 		if err != nil {
 			return err
 		}
@@ -74,9 +65,9 @@ func (h *Host) teamStatus(ctx context.Context, dir string) error {
 	return nil
 }
 
-// look runs hc on the core, and returns an error when the core that ran before
+// askCore runs hc on the core, and returns an error when the core that ran before
 // is gone: the answer is then the one of a new, empty core.
-func (c *connection) look(ctx context.Context, args ...string) (answer, error) {
+func (c *connection) askCore(ctx context.Context, args ...string) (answer, error) {
 	a := c.ask(ctx, c.hc, c.env, args...)
 	if ctx.Err() != nil {
 		return a, errInterrupted
@@ -87,10 +78,10 @@ func (c *connection) look(ctx context.Context, args ...string) (answer, error) {
 	return a, nil
 }
 
-// live returns the addresses of the live terminals by their names. A name is
+// liveAddresses returns the addresses of the live terminals by their names. A name is
 // there one time.
-func (c *connection) live(ctx context.Context) (map[string]string, error) {
-	a, err := c.look(ctx, "ls", "--json")
+func (c *connection) liveAddresses(ctx context.Context) (map[string]string, error) {
+	a, err := c.askCore(ctx, "ls", "--json")
 	if err != nil {
 		return nil, err
 	}
@@ -108,12 +99,12 @@ func (c *connection) live(ctx context.Context) (map[string]string, error) {
 	return found, nil
 }
 
-// report looks at the terminal with the address, "" for a member that has none.
-func (c *connection) report(ctx context.Context, address string) (memberReport, error) {
+// reportOf looks at the terminal with the address, "" for a member that has none.
+func (c *connection) reportOf(ctx context.Context, address string) (memberReport, error) {
 	if address == "" {
 		return memberReport{word: "not started"}, nil
 	}
-	a, err := c.look(ctx, "get", "--json", address)
+	a, err := c.askCore(ctx, "get", "--json", address)
 	if err != nil {
 		return memberReport{}, err
 	}
@@ -126,15 +117,20 @@ func (c *connection) report(ctx context.Context, address string) (memberReport, 
 	if a.code == 0 && err == nil {
 		r = t.report()
 	}
-	if slices.Contains([]string{stateIdle, stateWorking, stateDone}, r.word) {
+	if goesOn(r.word) {
 		return r, nil
 	}
-	screen, err := c.look(ctx, "read", "--lines", "0", address)
+	screen, err := c.askCore(ctx, "read", "--lines", "0", address)
 	if err != nil {
 		return memberReport{}, err
 	}
 	r.screen = trimScreen(screen.stdout)
 	return r, nil
+}
+
+// goesOn reports whether a member in the state needs nobody.
+func goesOn(state string) bool {
+	return state == stateIdle || state == stateWorking || state == stateDone
 }
 
 const (
@@ -182,7 +178,7 @@ func (t *terminal) live() memberReport {
 			}
 		}
 		return memberReport{word: s.State, detail: oneLine(strings.Join(details, ", "))}
-	case s.App == appClaude && slices.Contains([]string{stateIdle, stateWorking, stateDone}, s.State):
+	case s.App == appClaude && goesOn(s.State):
 		return memberReport{word: s.State}
 	default:
 	}

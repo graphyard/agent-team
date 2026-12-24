@@ -157,21 +157,22 @@ func (c *contract) terminals() {
 	c.fact("hc run --bg prints address and state live", strings.Contains(first.stdout, `"address":"t`) &&
 		strings.Contains(first.stdout, `"state":"live"`), first.text())
 	c.fact("a holder with our folder runs", c.holder(), "")
-	a, ok := c.poll("plain", func(state, status string) bool { return state == stLive && status == "" })
+	a, ok := c.poll("plain", func(state, status string) bool { return state == stateLive && status == "" })
 	c.fact("a program that reports nothing has the status null", ok, a.text())
 	a = c.hc("ls", "--json")
 	var list terminals
 	err := json.Unmarshal([]byte(a.stdout), &list)
 	c.fact("hc ls --json has a live terminal with its address, name and state", err == nil &&
 		slices.ContainsFunc(list.Terminals, func(l listedTerminal) bool {
-			return l.Name == "plain" && l.State == stLive && strings.Contains(first.stdout, `"address":"`+l.Address+`"`)
+			return l.Name == "plain" && l.State == stateLive &&
+				strings.Contains(first.stdout, `"address":"`+l.Address+`"`)
 		}), a.text())
 	a = c.hc("server", "start")
 	c.fact("a second hc server start exits 0, with the same pid and live 1", a.code == 0 &&
 		strings.Contains(a.stdout, `"pid":`+strconv.Itoa(running.pid)+",") &&
 		strings.Contains(a.stdout, `"live":1,`), a.text())
 	c.hc("run", "--bg", "--name", "ended", "--", "sh", "-c", "echo bye; exit 3")
-	a, ok = c.poll("ended", func(state, _ string) bool { return state == stEnded })
+	a, ok = c.poll("ended", func(state, _ string) bool { return state == stateFinished })
 	c.fact("a program that ended is finished, with its exit code",
 		ok && strings.Contains(a.stdout, `"exit_code":3`), a.text())
 	a = c.hc("read", "--lines", "0", "ended")
