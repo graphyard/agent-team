@@ -416,14 +416,10 @@ func (f *folder) checkBrief(s *sink, tf taskFile, data []byte) {
 	}
 }
 
-// checkDependents checks a DEPENDENTS value. A value "none: <reason>" has no
-// search to check.
+// checkDependents checks a DEPENDENTS value.
 func checkDependents(s *sink, value string) {
 	if msg := dependentsProblem(value); msg != "" {
 		s.addf(EmptyField, "%s %s", fieldDependents, msg)
-	}
-	if word, _, _ := strings.Cut(value, ":"); isNoneWord(word) {
-		return
 	}
 	if msg := searchProblem(value); msg != "" {
 		s.addf(NoControl, "%s %s", fieldDependents, msg)

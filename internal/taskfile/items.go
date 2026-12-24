@@ -298,6 +298,9 @@ func searchProblem(value string) string {
 	found := false
 	var bad []string // the numbers of the items
 	for _, search := range labeled(value, searchForm) {
+		if word, _, ok := strings.Cut(search.text, ":"); ok && isNoneWord(word) {
+			continue // "none: <reason>" is no search, and it can name a command
+		}
 		place := named(mustFind, search.text)["place"]
 		if place != "" && !namesNothing(place) {
 			continue

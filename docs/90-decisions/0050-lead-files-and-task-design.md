@@ -117,9 +117,11 @@ is the one home of the rules of the checks.
   counts as round 1. A row with IDs from two rounds counts for the round of the first ID
   only.
 - `no-control`: a search with another command that is not in an item `Search:`. A place
-  that the search does not find. One search for two lists, and two searches in one item. A hit with no "change" and no
-  "keep". The check can also refuse an item that is no search, when a dependent itself
-  calls such a command. The lead then names the place and leaves out the command.
+  that the search does not find. One search for two lists, and two searches in one item.
+  A search in the text of an item `none: <reason>`, for example a line `Search: ...` with
+  no list mark right below it. A hit with no "change" and no "keep". The check can also
+  refuse an item that is no search, when a dependent itself calls such a command. The
+  lead then names the place and leaves out the command.
 - `stale-status`: a value that does not start with `none` and lacks an open finding, a
   wrong rank or owner of a named finding, and the other fields. It refuses a value that
   starts with `none` and names a finding in a range or without its member name.

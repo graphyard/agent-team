@@ -409,7 +409,9 @@ After the header, each brief template has the fields of its kind:
   backticks or in bold. A search
   that finds nothing needs such a place too, because it can be a wrong search. A list
   in another file is text, and passes. When a dependent itself calls such a command,
-  name its place and leave out the command: else the item reads as a search. For a
+  name its place and leave out the command: else the item reads as a search. An
+  item `<word>: <reason>`, for example `none: <reason>`, is no search, so its text can
+  name a command. Each other item of the value is still checked. For a
   change of generated output (for example
   files that a test compares with golden files), it names the output before and
   after the change. A project adds its own guidance for the field to the prompt
