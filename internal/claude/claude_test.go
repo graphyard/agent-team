@@ -561,6 +561,7 @@ func TestBadValues(t *testing.T) {
 		{"guard type", keyGuard, "x"},
 		{"guard git type", keyGuardGit, map[string]any{keyGit: 1}},
 		{"guard git class", keyGuardGit, map[string]any{keyGit: "lead"}},
+		{"guard status type", keyGuard + "." + keyStatus, map[string]any{keyStatus: "yes"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

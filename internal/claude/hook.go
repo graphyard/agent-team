@@ -86,12 +86,18 @@ func hookScript(member, log string, recipients []string) []byte {
 		pyConstant{"REPLY_BY_NAME", resolve.ReplyByName})
 }
 
-// guardScript returns the guard of member m with the git class class, the
-// folders p and the refusal log log.
-func guardScript(m *resolve.Member, p *Paths, class, log string) []byte {
+// guardScript returns the guard of member m with the persona values v, the
+// folders p and the refusal log log. No member may run the commands that
+// control the team, and only a member with guard.status may run status.
+func guardScript(m *resolve.Member, p *Paths, v *persona, log string) []byte {
+	refused := []string{"start", "stop", "hc"}
+	if !v.runsStatus {
+		refused = append(refused, "status")
+	}
 	return pyScript(guardBody,
 		pyConstant{"MEMBER", m.Name}, pyConstant{"SESSION", m.SessionName}, pyConstant{"LOG", log},
-		pyConstant{"STATE", p.StateDir}, pyConstant{"GIT_CLASS", class}, pyConstant{"ROOT", p.Root},
+		pyConstant{"STATE", p.StateDir}, pyConstant{"GIT_CLASS", v.gitClass}, pyConstant{"TEAM_COMMANDS", refused},
+		pyConstant{"ROOT", p.Root},
 		pyConstant{"WORK", p.WorkRoot}, pyConstant{"SESSION_DIR", p.SessionDir}, pyConstant{"START", m.Workdir})
 }
 

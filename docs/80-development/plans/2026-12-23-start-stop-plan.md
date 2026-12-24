@@ -1087,7 +1087,7 @@ The hits of the two searches of round 12, run again on the tip of the round (69 
   refusals of 2.3 of this plan. The text names no path of one person. "Protected files" gets a point: "`config`, `config.worktree` and `hooks/` in each `.git` folder, `~/.gitconfig` and `~/.config/git/`". The list of what the
   guard does not see gets the git commands that write a fixed name, and "a program that a script starts" for the three rules. The measured time gets the new number, with its load.
 - `docs/30-team-workflow.md:1146`: after "a worktree with `Edit` or `Write`": "The guard refuses `git config` with a write, `git remote add` and the like, and a redirection into these files."
-- `docs/30-team-workflow.md:1104-1118`, the table of the deny rules, gets the row "The environment of a process and the login file of Claude Code", with `Read(//proc/**/environ)` and `Read(//**/.credentials.json)`. `:1164-1170`: "six allow rules", with
+- The two `Read` deny rules stand in a table "Boundaries and rules" of ADR 0053, as each ADR that adds deny rules has one (0041, 0047, 0049): ADR 0035 keeps its text, and `TestDesignNamesPersonaRules` refuses a deny rule in the team page. The team page links to the table. `:1164-1170`: "six allow rules", with
   `Bash(agent-team status:*)`.
 - The prompt of `library/personas/lead.yaml` gets one sentence: "When a member gives no answer, run `agent-team status`: it shows the state of each member and the screen of one that waits."
 - `docs/30-team-workflow.md:1141`: the guard "protects that folder, the Claude config folder of the user, and the configs of all sessions of the team".

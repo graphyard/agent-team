@@ -4,7 +4,8 @@
 - Date: 2026-12-24
 - Amends: [ADR 0001](0001-claude-isolation-for-team-members.md) (the login, and a config folder of its own),
   [ADR 0044](0044-guard-hook-and-member-boundary.md) (the folder of the user's Claude config, the tools that the
-  guard reads, and three rules)
+  guard reads, three rules, and the key `guard.status`),
+  [ADR 0035](0035-auto-mode-and-named-deny-rules.md) (two `Read` deny rules)
 
 ## Decision
 
@@ -21,6 +22,7 @@
   runs as the user, and a member that types into another one speaks with the voice of the user. For the first two rules, a test runs many
   forms of a command and compares what they do with the decision of the guard: a form that leaks or writes is refused, or the docs list it as not covered.
   [The guard](../20-config-generator.md#the-guard-and-the-member-boundary) has the forms.
+- **The key `guard.status`** lets a member run `agent-team status`. It is no part of the git class, which says where a member uses git.
 - **The record.** `run.json` has the core name. The start time, the model and the effort of each member, which
   the design asked for, are not in it: `manifest.json` has the model and the effort, and no command reads the
   three. A field can come with the command that reads it.
@@ -64,6 +66,17 @@
 - **The popup of the auto mode.** The settings of each member turn the skill `auto-mode-setup` off, so that its
   popup does not take the input of a member.
 
+### Boundaries and rules
+
+The table holds the deny rules that this record adds. They hold for the tools
+`Read` and `Grep` also when a member runs with no guard, and for a file with
+the name of the login file in any folder.
+
+| Persona | Boundary | Rule |
+|---|---|---|
+| each core persona | reading the environment of a process, which can hold the token | `Read(//proc/**/environ)` (`claude`) |
+| each core persona | reading a login file of Claude Code | `Read(//**/.credentials.json)` (`claude`) |
+
 ### Consequences
 
 - A change of a persona reaches a member only with a new build and a new start.
@@ -89,6 +102,7 @@
 
 - **`hc server status` as the check.** It starts the core that it looks for.
 - **A broker for `hc`.** herdr checks no client, so it adds a process and no limit.
+- **The git class of the lead as the permission for `status`.** It would tie the permission to a rule of another purpose.
 - **The core name as the only check.** `stop` could end the core of another folder.
 - **End the core when a member is not ready.** The next start meets the dialog again.
 - **Write the trust entries into the Claude config of the user.** It is the home of the user.

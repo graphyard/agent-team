@@ -1071,7 +1071,10 @@ is missing, the lead tells the user and removes nothing by hand
   change what each later session of the user runs: the default Claude config
   folder and the shell start files. The rules are in the table of
   [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md#boundaries-and-rules),
-  and in `library/personas/claude.yaml`.
+  and in `library/personas/claude.yaml`. Two `Read` deny rules, for the
+  environment of a process and for the login file of Claude Code, are in
+  the table of
+  [ADR 0053](90-decisions/0053-start-and-stop.md#boundaries-and-rules).
   `lead`, `developer`, `reviewer` and `adversarial-reviewer` add to these
   lists and remove from them
   ([generator design, section 8](20-config-generator.md#8-merge-rules)),

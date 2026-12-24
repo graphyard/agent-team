@@ -54,6 +54,7 @@ const (
 	keyGuard    = "guard"
 	keyGit      = "git"
 	keyGuardGit = keyGuard + "." + keyGit
+	keyStatus   = "status"
 	keyFilePath = "file_path"
 )
 
@@ -184,12 +185,13 @@ func (f *guardFixture) expand(command string) string {
 }
 
 // guardMember returns the member name of the team t, with the folder class of
-// guardClass in its persona.
+// guardClass in its persona. Only the lead may run agent-team status, as in the
+// core team.
 func guardMember(f *guardFixture, name string) *resolve.Member {
 	m := hookMember()
 	m.Name, m.SessionName, m.Workdir = name, "t-"+name+"-RUN", cmp.Or(f.start, f.root)
 	if class := guardClass(name); class != "" {
-		m.Persona[keyGuard] = map[string]any{keyGit: class}
+		m.Persona[keyGuard] = map[string]any{keyGit: class, keyStatus: name == memberLead}
 	}
 	switch name {
 	case memberLead:

@@ -1,5 +1,5 @@
 # The project patch of core:personas/claude: the rules of this repository for
-# each member (owner decision O1 of 2026-12-15): two deny rules and the rules
+# each member (owner decision O1 of 2026-12-15): three deny rules and the rules
 # for commit messages. The auto permission mode (owner decision of
 # 2026-12-13) is the default of the core persona now (ADR 0035), so this
 # patch does not set it.
@@ -9,10 +9,13 @@ patches: core:personas/claude
 # Lesson `I-82` (owner, 2026-12-15): no member runs `go clean`.
 # Two probes check it: a plain `go clean -cache` is refused, and
 # `scripts/check-commit.sh`, which runs `go clean` itself, still runs.
+# The user keeps the login token of the members in this file (owner,
+# 2026-12-24), and no member needs it: `agent-team start` gives it to them.
 tools:
   deny:
     add:
       - "Skill(simplify)"
       - "Bash(go clean*)"
+      - "Read(~/.cache/at-oauth-token)"
 prompt: |
   {{include "fragments/commit-messages.md"}}
