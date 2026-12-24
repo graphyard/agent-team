@@ -335,7 +335,7 @@ private name (section 5.8), after the core of the team is gone.
 with the environment above. It refuses when the core does not run, because `hc`
 would start an empty one. The `--` is required: without it, `agent-team hc ls` would name a session. `agent-team hc --print-env [<session>]` prints
 the variables, so that a shell function or the start of the herdr app can
-use them.
+use them. It also unsets the token of the members, which a shell of the app does not need.
 
 `agent-team status [<session>]`: print one line for each member with a fixed word, the time since when, and a detail, and the
 screen of each member that waits, failed or ended. The words are `idle`, `working`, `done`, `blocked`, `error`, `no status`, `ended`, `gone`,

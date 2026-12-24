@@ -59,7 +59,8 @@ func (h *Host) runningCore(s *session.Session, name string) (int, error) {
 }
 
 // PrintEnv prints shell lines that make hc and herdr-app use the core of the
-// session folder dir. The core need not run. PrintEnv returns an error when the
+// session folder dir. They also take the token of the caller away: no shell of
+// the app needs it. The core need not run. PrintEnv returns an error when the
 // session never started, and one that matches [session.ErrFolder] for a dir that
 // is no session.
 func (h *Host) PrintEnv(dir string) error {
@@ -73,7 +74,7 @@ func (h *Host) PrintEnv(dir string) error {
 	var unset []string
 	for _, kv := range h.Environ {
 		n, _, _ := strings.Cut(kv, "=")
-		if valid.MatchString(n) && n != varSession {
+		if n == varToken || (valid.MatchString(n) && n != varSession) {
 			unset = append(unset, n)
 		}
 	}
