@@ -215,7 +215,7 @@ func entryRefusals() []refusal {
 		{
 			"a plain folder in worktrees/",
 			[]int{17},
-			"/worktrees/x is no worktree that git knows",
+			"/worktrees/x" + noDotGit,
 			placed(taskID+"/worktrees/x/y", holding("x")),
 		},
 	}

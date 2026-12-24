@@ -5,8 +5,10 @@ package taskclean_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/taskclean"
@@ -41,9 +43,18 @@ func isFolder(path string) bool {
 	return info.IsDir()
 }
 
+// folderOf returns path when it is a folder, and else the folder of path.
+func folderOf(path string) string {
+	if isFolder(path) {
+		return path
+	}
+	return filepath.Dir(path)
+}
+
 // mustStop runs the cleanup of w with a hook that changes the n-th step. The
-// run must stop with an error that matches target; nil is any error.
-func mustStop(t *testing.T, w *world, step string, n int, act func(path string) error, target error) {
+// run must stop with an error that matches target; nil is any error. It returns
+// the text of the error.
+func mustStop(t *testing.T, w *world, step string, n int, act func(path string) error, target error) string {
 	t.Helper()
 	ran := false
 	_, err := w.clean(t, onStep(step, n, func(path string) error {
@@ -53,6 +64,7 @@ func mustStop(t *testing.T, w *world, step string, n int, act func(path string) 
 	if !ran || err == nil || target != nil && !errors.Is(err, target) {
 		t.Fatalf("ran = %t, err = %v, want a run that stops with %v", ran, err, target)
 	}
+	return fmt.Sprint(err)
 }
 
 func TestAddedEntryStays(t *testing.T) {
@@ -76,19 +88,42 @@ func TestAddedEntryStays(t *testing.T) {
 				w := newWorld(t, taskFiles())
 				before := w.outside(t)
 				var added string
-				mustStop(t, w, taskclean.StepRemove, n, func(path string) error {
-					if !isFolder(path) {
-						path = filepath.Dir(path)
-					}
-					added = filepath.Join(path, "added")
+				message := mustStop(t, w, taskclean.StepRemove, n, func(path string) error {
+					added = filepath.Join(folderOf(path), "late-one")
 					return kind.add(added)
-				}, nil)
+				}, taskclean.ErrStopped)
 				if !exists(added) {
 					t.Errorf("removal %d: %s is lost", n, added)
+				}
+				if want := filepath.Dir(added) + isNew + "late-one"; message != want {
+					t.Errorf("removal %d: the message is %q, want %q", n, message, want)
 				}
 				same(t, "outside", w.outside(t), before)
 			})
 		}
+	}
+}
+
+// isNew is the text between a folder and its entries that came after the check.
+const isNew = " changed since the check: it has new entries: "
+
+// TestManyAddedEntries adds one entry more than a message names.
+func TestManyAddedEntries(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, taskFiles())
+	names := make([]string, 21)
+	for n := range names {
+		names[n] = fmt.Sprintf("late-%02d", n)
+	}
+	message := mustStop(t, w, taskclean.StepRemove, 0, func(path string) error {
+		for _, name := range names {
+			put(t, filepath.Join(filepath.Dir(path), name), otherText)
+		}
+		return nil
+	}, taskclean.ErrStopped)
+	want := filepath.Join(w.task, "briefs") + isNew + strings.Join(names[:20], ", ") + ", and 1 more"
+	if message != want {
+		t.Errorf("the message is %q, want %q", message, want)
 	}
 }
 

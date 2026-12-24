@@ -410,6 +410,35 @@ func TestLateChangeInAWorktree(t *testing.T) {
 	}
 }
 
+// TestLateFileInAWorktree adds a file to the folder of a worktree right before
+// the folder goes. The .git file is gone then, so the next run must say what to
+// do with the file.
+func TestLateFileInAWorktree(t *testing.T) {
+	t.Parallel()
+	w := newGitWorld(t, nil)
+	before, refsBefore := w.outside(t), refs(t, w.project)
+	late := w.tree("late.txt")
+	_, err := w.clean(t, taskclean.Hooks{Before: func(step, path string) error {
+		if step == taskclean.StepRemove && path == w.tree("") {
+			put(t, late, otherText)
+		}
+		return nil
+	}})
+	if want := w.tree("") + isNew + "late.txt"; !errors.Is(err, taskclean.ErrStopped) || fmt.Sprint(err) != want {
+		t.Fatalf("err = %v, want %q", err, want)
+	}
+	if exists(w.tree(".git")) || !exists(late) {
+		t.Fatalf("the .git file is there: %t, and the new file: %t", exists(w.tree(".git")), exists(late))
+	}
+	checkRefused(t, w, &refusal{rules: []int{17}, texts: w.tree("") + noDotGit}, w.options(), taskclean.Hooks{})
+	check(t, os.Remove(late))
+	w.mustClean(t, done)
+	w.mustEnd(t, before, refsBefore, branchRef)
+}
+
+// noDotGit is the end of the refusal of a folder in worktrees/ with no .git.
+const noDotGit = " has no .git, so it is no worktree: move its files out of the task folder"
+
 // TestWorktreeOfAStoppedRun stops a run in the files of a worktree, changes the
 // rest and runs again.
 func TestWorktreeOfAStoppedRun(t *testing.T) {

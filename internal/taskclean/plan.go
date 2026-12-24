@@ -60,6 +60,7 @@ const (
 	differs         = "its content is different"
 	noArchiveFolder = "%s in the archive is no folder"
 	noArchiveFile   = "%s in the archive is no regular file"
+	noDotGit        = "%s has no .git, so it is no worktree: move its files out of the task folder"
 )
 
 // plan is the result of one check: what a cleanup does, or why it does not

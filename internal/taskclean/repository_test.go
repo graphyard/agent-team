@@ -54,7 +54,7 @@ func worktreeRefusals() []treeCase {
 		{name: "a worktree with no .git file", make: func(tb testing.TB, w *world) {
 			tb.Helper()
 			check(tb, os.Remove(w.tree(".git")))
-		}, rules: []int{16}, texts: "git rev-parse in BASETREE: "},
+		}, rules: []int{17}, texts: "BASETREE" + noDotGit},
 		{name: "a broken repository of the project", make: func(tb testing.TB, w *world) {
 			tb.Helper()
 			w.moveAway(tb, w.tree(""))
@@ -66,8 +66,8 @@ func worktreeRefusals() []treeCase {
 			put(tb, filepath.Join(dir, "a"), "a\n")
 			git(tb, dir, "clone", "-q", w.project+".git", "b")
 			put(tb, filepath.Join(dir, "c", "sub", "x"), "x\n")
-		}, rules: []int{17, 17, 17}, texts: "/worktrees/a is no worktree that git knows|/worktrees/b |/worktrees/c "},
-
+		}, rules: []int{17, 17, 17}, texts: "/worktrees/a is no worktree that git knows|" +
+			"/worktrees/b is no worktree that git knows|/worktrees/c" + noDotGit},
 		{name: "a worktree in outputs/", make: func(tb testing.TB, w *world) {
 			tb.Helper()
 			git(tb, w.project, "worktree", "add", "-q", "--detach", filepath.Join(w.task, "outputs", "x"))
@@ -133,14 +133,14 @@ func commitRefusals() []treeCase {
 			git(tb, w.base, "commit", "-q", "--allow-empty", "-m", "x")
 			git(tb, w.base, "branch", branch)
 			put(tb, filepath.Join(w.task, "worktrees", "x", "a"), "a\n")
-		}, rules: []int{17}, texts: "/worktrees/x is no worktree that git knows"},
+		}, rules: []int{17}, texts: "/worktrees/x" + noDotGit},
 		{name: "the branch is in use in the main checkout", make: func(tb testing.TB, w *world) {
 			tb.Helper()
 			git(tb, w.tree(""), "checkout", "-q", "--detach")
 			git(tb, w.project, "checkout", "-q", branch)
 		}, rules: []int{19}, texts: branch + " is in use in BASEPROJECT"},
 		{name: "a branch that did not land", make: notLanded, rules: []int{25}, texts: branch +
-			" has 1 commits that are not in origin/main: |a commit that did not land"},
+			" in BASEPROJECT has 1 commits that are not in origin/main: |a commit that did not land"},
 		{name: "a commit on no ref", make: detach, rules: []int{26}, texts: "BASETREE is at |, which no branch holds"},
 		{name: "a gone folder with a commit that no branch holds", make: func(tb testing.TB, w *world) {
 			tb.Helper()
@@ -156,17 +156,17 @@ func commitRefusals() []treeCase {
 		{name: "a remote with no default branch", make: func(tb testing.TB, w *world) {
 			tb.Helper()
 			git(tb, w.project+".git", "symbolic-ref", "HEAD", "refs/heads/none")
-		}, rules: []int{29}, texts: "origin names no default branch"},
+		}, rules: []int{29}, texts: "the remote origin of BASEPROJECT names no default branch"},
 		{name: "a remote that is away", make: func(tb testing.TB, w *world) {
 			tb.Helper()
 			w.moveAway(tb, w.project+".git")
-		}, rules: []int{30}, texts: "cannot fetch from origin: "},
+		}, rules: []int{30}, texts: "cannot fetch from the remote origin of BASEPROJECT: "},
 		{name: "a branch that is a symbolic ref", make: func(tb testing.TB, w *world) {
 			tb.Helper()
 			git(tb, w.tree(""), "checkout", "-q", "--detach")
 			git(tb, w.project, "branch", "-m", branch, "keep")
 			git(tb, w.project, "symbolic-ref", branchRef, "refs/heads/keep")
-		}, rules: []int{33}, texts: branch + " is only a name for refs/heads/keep"},
+		}, rules: []int{33}, texts: branch + " in BASEPROJECT is only a name for refs/heads/keep"},
 	}
 }
 
@@ -178,6 +178,32 @@ func TestGitRefusals(t *testing.T) {
 			t.Parallel()
 			defer compared()
 			runTree(t, &tc, nil)
+		})
+	}
+}
+
+// TestSecondRepositoryIsNamed has two repositories with a branch of the task. A
+// refusal about the second one must name it.
+func TestSecondRepositoryIsNamed(t *testing.T) {
+	t.Parallel()
+	compared := testutil.CountCases(t, 4)
+	for _, tc := range commitRefusals() {
+		if !slices.Contains([]int{25, 29, 30, 33}, tc.rules[0]) {
+			continue
+		}
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			w := newGitWorld(t, nil)
+			newRepository(t, w.other(), projectFiles())
+			w.addTree(t, w.other())
+			second := *w
+			second.project = w.other()
+			tc.make(t, &second)
+			texts := strings.ReplaceAll(tc.texts, "BASEPROJECT", w.other())
+			o := w.options()
+			o.Apply = false
+			checkRefused(t, w, &refusal{rules: tc.rules, texts: texts}, o, taskclean.Hooks{})
 		})
 	}
 }
@@ -369,7 +395,7 @@ func TestKeepBranch(t *testing.T) {
 		{treeCase{name: "a remote that is away", make: unlanded(func(tb testing.TB, w *world) {
 			tb.Helper()
 			w.moveAway(tb, w.project+".git")
-		}), rules: []int{30}, texts: "cannot fetch from origin: "}, nil},
+		}), rules: []int{30}, texts: "cannot fetch from the remote origin of BASEPROJECT: "}, nil},
 	}
 	compared := testutil.CountCases(t, 8)
 	for _, tc := range tests {
@@ -463,6 +489,7 @@ type lateChange struct {
 	make   func(tb testing.TB, w *world) taskclean.Hooks
 	target error
 	stays  []string // refs that must be there at the end
+	text   string   // a part of the message
 }
 
 func lateChanges() []lateChange {
@@ -472,7 +499,7 @@ func lateChanges() []lateChange {
 			return beforeUpdate(func() {
 				git(tb, w.project, "update-ref", branchRef, commitOn(tb, w.project, branchRef))
 			})
-		}, nil, []string{branchRef}},
+		}, nil, []string{branchRef}, "git update-ref in BASEPROJECT: "},
 		{"a commit in a worktree on no branch", func(tb testing.TB, w *world) taskclean.Hooks {
 			tb.Helper()
 			git(tb, w.tree(""), "checkout", "-q", "--detach")
@@ -480,29 +507,33 @@ func lateChanges() []lateChange {
 				git(tb, w.tree(""), "commit", "-q", "--allow-empty", "-m", "late")
 				return nil
 			})
-		}, taskclean.ErrStopped, []string{branchRef}},
-		{"the branch becomes a symbolic ref", func(tb testing.TB, w *world) taskclean.Hooks {
-			tb.Helper()
-			git(tb, w.project, "branch", "keep", branch)
-			return onStep(taskclean.StepBranch, 0, func(string) error {
-				git(tb, w.project, "symbolic-ref", branchRef, "refs/heads/keep")
-				return nil
-			})
-		}, taskclean.ErrStopped, []string{branchRef, "refs/heads/keep"}},
+		}, taskclean.ErrStopped, []string{branchRef}, "BASETREE changed since the check: it is at commit "},
+		{
+			"the branch becomes a symbolic ref", func(tb testing.TB, w *world) taskclean.Hooks {
+				tb.Helper()
+				git(tb, w.project, "branch", "keep", branch)
+				return onStep(taskclean.StepBranch, 0, func(string) error {
+					git(tb, w.project, "symbolic-ref", branchRef, "refs/heads/keep")
+					return nil
+				})
+			}, taskclean.ErrStopped,
+			[]string{branchRef, "refs/heads/keep"},
+			branch + " changed since the check: it is only a name for refs/heads/keep in BASEPROJECT",
+		},
 		{"a symbolic ref right before the removal", func(tb testing.TB, w *world) taskclean.Hooks {
 			tb.Helper()
 			git(tb, w.project, "branch", "keep", branch)
 			return beforeUpdate(func() {
 				git(tb, w.project, "symbolic-ref", branchRef, "refs/heads/keep")
 			})
-		}, errAny, []string{"refs/heads/keep"}},
+		}, errAny, []string{"refs/heads/keep"}, ""},
 		{"another worktree takes the branch", func(tb testing.TB, w *world) taskclean.Hooks {
 			tb.Helper()
 			return onStep(taskclean.StepBranch, 0, func(string) error {
 				git(tb, w.project, "worktree", "add", "-q", filepath.Join(w.base, "home", "late"), branch)
 				return nil
 			})
-		}, taskclean.ErrStopped, []string{branchRef}},
+		}, taskclean.ErrStopped, []string{branchRef}, branch + " changed since the check: it is in use in "},
 	}
 }
 
@@ -519,6 +550,10 @@ func TestCommitAfterTheCheck(t *testing.T) {
 			_, err := w.clean(t, tc.make(t, w))
 			if !errors.Is(tc.target, errAny) && (err == nil || tc.target != nil && !errors.Is(err, tc.target)) {
 				t.Errorf("err = %v, want %v", err, tc.target)
+			}
+			want := strings.NewReplacer("BASETREE", w.tree(""), "BASEPROJECT", w.project).Replace(tc.text)
+			if want != "" && !strings.Contains(err.Error(), want) {
+				t.Errorf("err = %v, want the text %q", err, want)
 			}
 			for _, ref := range tc.stays {
 				// It fails the test when the ref is gone.

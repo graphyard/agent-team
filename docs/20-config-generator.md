@@ -2468,9 +2468,10 @@ that it adds.
 
 `agent-team task cleanup [--apply] [--keep-branch] <task folder>` archives a finished
 task and removes its folder, its worktrees and its branch. The flags come before the
-folder. Without `--apply`, the command checks and prints the plan. It then writes no
-file outside git, and in git only what a fetch writes: new objects and
-`refs/remotes/<remote>/<default branch>`.
+folder. Without `--apply`, the command checks and prints the plan. In git, it then
+writes only what a fetch writes: new objects and
+`refs/remotes/<remote>/<default branch>`. It changes no file of the project, the task or
+the archive.
 [ADR 0052](90-decisions/0052-task-cleanup-command.md) has the reason for each choice.
 The [plan](80-development/plans/2026-12-24-task-cleanup-plan.md) has the probes behind
 the statements about git and the system.
@@ -2493,11 +2494,17 @@ topmost rebuilt path:
 ```text
 copy      briefs/brief-developer.md   to the archive, then remove
 worktree  worktrees/proj              812 files are in commit 1a2b3c4d, which is in origin/main
-rebuilt   worktrees/proj/.codegraph/  agent-team rebuilds it
+rebuilt   worktrees/proj/.codegraph/  a rebuild makes it again
 branch    task/2026-12-11-login       1a2b3c4d is in origin/main
 folder    /data/.../2026-12-11-login  and 6 folders below it
 to do this, run the command again with --apply
 ```
+
+**The temporary folder.** For a worktree with files, each run writes the list of the
+rebuilt files to a new folder `agent-team-<random>` in the folder for temporary files,
+also without `--apply`. git reads the list from there. The run removes the folder at its
+end, also after a refusal. A killed run leaves it. It holds only the patterns, so you can
+remove it.
 
 **The exit code.** 0: the command printed the plan, did the cleanup, or found nothing
 to do. 1: a refusal, an error, or a stop after a change. 2: a usage error, with the
@@ -2574,7 +2581,7 @@ come: R26 then proves the commit of each worktree.
 | R14 | The archive has the file with another content | The SHA-256 | Renames the old copy in the archive |
 | R15 | No `git` | Not on `PATH`, and the project is in a repository or `worktrees/` has an entry | Installs git |
 | R16 | git fails on a repository | A `.git` exists, and git exits with an error | Repairs the repository |
-| R17 | An entry of `worktrees/` that git does not know as a worktree | `git rev-parse` in it, and `git worktree list` | Looks at it, and moves it out |
+| R17 | An entry of `worktrees/` that git does not know as a worktree. Also a folder with files and no `.git`: a run that stopped can leave one, with the files that came after the check | `git rev-parse` in it, and `git worktree list`; the entry `.git` | Looks at it, and moves it out. Of a folder with no `.git`, moves the files out |
 | R18 | A worktree in another place of the task folder | A `.git` file outside `worktrees/<name>/`, or a path of `git worktree list` | Runs `git worktree remove` on it |
 | R19 | A branch that goes is in use in a worktree outside the task folder, or in the main checkout | `git worktree list` | Switches that worktree to another branch |
 | R20 | A changed, staged, missing or untracked file, at most 20 of them and the count. An untracked file counts also when `rebuilt_files` names it | `git status`, and `git ls-files` for an untracked file | Commits it, or moves it out |
@@ -2582,7 +2589,7 @@ come: R26 then proves the commit of each worktree.
 | R22 | A locked worktree | `git worktree list` | Runs `git worktree unlock` |
 | R23 | An open merge, rebase, am, cherry-pick, revert, bisect or merge of notes, a list of cherry-picks or reverts with a rest, changes that a merge put aside (`--autostash`), or a ref of this worktree only | The files of its git folder, and its own refs. [ADR 0052](90-decisions/0052-task-cleanup-command.md#the-open-states-of-git) has the list | Ends it |
 | R24 | A submodule | The commit, or a folder `modules` in its git folder | Removes the worktree by hand |
-| R25 | A branch with commits that did not land, at most 20 of them and the count | "Landed" of this section | Lands them, or uses `--keep-branch` |
+| R25 | A branch with commits that did not land, at most 20 of them and the count. The message names the repository, as those of R28 to R30 and R33 do | "Landed" of this section | Lands them, or uses `--keep-branch` |
 | R26 | A worktree on no branch, with a commit that no branch, tag or remote ref holds | `git for-each-ref --contains` | Makes a branch for it |
 | R27 | A worktree whose folder is gone, with a staged change | `git diff-index --cached HEAD` in its git folder | Decides about the change |
 | R28 | No remote, or some and none is `origin`, and there is a commit to prove | `git remote` | Names the remote `origin` |
@@ -2598,8 +2605,9 @@ come: R26 then proves the commit of each worktree.
 **The walk.** One function of `internal/taskclean` removes a file or a folder, by one name
 in the handle of its folder. The walk goes down one folder at a time, and compares the
 identity of each folder that it opens with the manifest. So a link that takes the place of
-a folder is not followed. An entry that is not in the manifest stays, and the command stops
-and names it.
+a folder is not followed. An entry that is not in the manifest stays. The command stops at
+its folder, and names the folder and each new entry in it, at most 20 of them and the
+count.
 
 **The mounts.** The handle of a folder does not stop at a mount, so the command reads the
 list of mounts of the system. A mount that comes after the check changes the identity of

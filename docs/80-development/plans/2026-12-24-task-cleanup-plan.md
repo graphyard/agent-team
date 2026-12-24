@@ -13,8 +13,11 @@ point 7 are the points of `B-197`.
 ## 1. The command
 
 `agent-team task cleanup [--apply] [--keep-branch] <task folder>`, with the flags before the folder, as in
-`task check`. Without `--apply` it checks and prints the plan. It then writes no file outside git, and in git
-only what a fetch writes: new objects and `refs/remotes/<remote>/<default branch>`. `--no-tags`,
+`task check`. Without `--apply` it checks and prints the plan. In git, it then writes only what a fetch
+writes: new objects and `refs/remotes/<remote>/<default branch>`. It changes no file of the project, the
+task or the archive. For a worktree with files, each run writes the list of the rebuilt files to a new
+folder in the folder for temporary files, also without `--apply`. It removes the folder at its end, and a
+killed run leaves it. `--no-tags`,
 `--no-write-fetch-head` (Q9) and `--no-auto-maintenance` keep tags, `FETCH_HEAD` and the maintenance of git
 out of it.
 
@@ -51,7 +54,7 @@ folder, the count of files that are in the commit, and each topmost rebuilt path
 ```text
 copy      briefs/brief-developer.md   to the archive, then remove
 worktree  worktrees/proj              812 files are in commit 1a2b3c4d, which is in origin/main
-rebuilt   worktrees/proj/.codegraph/  agent-team rebuilds it
+rebuilt   worktrees/proj/.codegraph/  a rebuild makes it again
 branch    task/2026-12-11-login       1a2b3c4d is in origin/main
 folder    /data/.../2026-12-11-login  and 6 folders below it
 to do this, run the command again with --apply
@@ -142,7 +145,7 @@ No flag skips one: `--keep-branch` keeps the branch, so R25 has no loss to refus
 | R14 | The archive has the file with another content (TL-5) | The SHA-256 | `the archive has another <path>` | Renames the old copy in the archive |
 | R15 | No `git` | Not on `PATH`, and the project is in a repository or `worktrees/` has an entry | `git is not on PATH` | Installs git |
 | R16 | git fails on a repository | A `.git` exists, and git exits with an error, for example for an owner that it does not trust | `git <command> in <folder>: <text of git>` | Repairs the repository |
-| R17 | An entry of `worktrees/` that git does not know as a worktree: a file, a clone, a plain folder with files | `git rev-parse` in it (with `GIT_CEILING_DIRECTORIES`), and `git worktree list` | `<path> is no worktree that git knows` | Looks at it, and moves it out |
+| R17 | An entry of `worktrees/` that git does not know as a worktree: a file, a clone, a plain folder with files. Also what is left of a worktree with no `.git` | `git rev-parse` in it (with `GIT_CEILING_DIRECTORIES`), and `git worktree list`; the entry `.git` | `<path> is no worktree that git knows`, or `<path> has no .git, so it is no worktree: move its files out of the task folder` | Looks at it, and moves it out |
 | R18 | A worktree in another place of the task folder | A `.git` file outside `worktrees/<name>/`, or a path of `git worktree list` | `<path> is a worktree outside worktrees/` | `git worktree remove <path>` |
 | R19 | A branch that goes is in use in a worktree outside the task folder, or in the main checkout. Not asked for a branch that stays | `git worktree list --porcelain -z` | `task/<id> is in use in <path>` | Switches that worktree to another branch |
 | R20 | A changed, staged, missing or untracked file | `git status` for the first three, and step 4 of section 4 for the last one. It is "untracked" when `git ls-files --others --exclude-standard` names it now | `<path> has changes: <file>`, up to 20 files and the count | Commits it, or moves it out |
@@ -150,15 +153,15 @@ No flag skips one: `--keep-branch` keeps the branch, so R25 has no loss to refus
 | R22 | A locked worktree | `locked` in `git worktree list` | `<path> is locked: <reason>` | `git worktree unlock` |
 | R23 | An open state of git: the first table of [ADR 0052](../../90-decisions/0052-task-cleanup-command.md#the-open-states-of-git), or a ref of this worktree only | `MERGE_HEAD`, `rebase-merge`, `rebase-apply`, `sequencer`, `BISECT_LOG` in its git folder; `git rev-parse --verify -q` for `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `MERGE_AUTOSTASH`, `NOTES_MERGE_PARTIAL`; and `git for-each-ref refs/worktree refs/bisect refs/rewritten` | `<path> has an open <name>` | Ends it |
 | R24 | A submodule | A `160000` entry in `git ls-files -s`, or a folder `modules` in its git folder | `<path> has the submodule <name>` | Removes the worktree by hand |
-| R25 | A branch with commits that did not land | "Landed" of section 1 | `task/<id> has <n> commits that are not in <remote>/<branch>`, with up to 20 of them | Lands them, or says to keep the branch |
+| R25 | A branch with commits that did not land | "Landed" of section 1 | `task/<id> in <repository> has <n> commits that are not in <remote>/<branch>`, with up to 20 of them | Lands them, or says to keep the branch |
 | R26 | A worktree on no branch, with a commit that no branch, tag or remote ref holds. Also with `--keep-branch` (TL-4) | `git for-each-ref --contains <commit> refs/heads refs/tags refs/remotes`, for a commit that did not land | `<path> is at <commit>, which no branch holds` | Makes a branch for it |
 | R27 | A worktree whose folder is gone, with a staged change | `git --git-dir=<its git folder> diff-index --cached HEAD` | `the folder <path> is gone, and its index has changes: <file>` | Decides about the change |
 | R28 | No remote, or some and none is `origin`, and there is a commit to prove. Not with `--keep-branch` (TL-21): the branch stays, and R26 proves the commit of each worktree | `git remote` | `<repository> has no remote origin` | Names the remote `origin` |
-| R29 | No default branch at the remote, and there is a commit to prove. Not with `--keep-branch`, as R28 | No `ref:` line | `<remote> names no default branch` | Sets it at the remote |
-| R30 | No network, or another failure of the fetch (TL-3), and there is a commit to prove | `ls-remote` or `fetch` fails | `cannot fetch from <remote>: <text of git>` | Tries again |
+| R29 | No default branch at the remote, and there is a commit to prove. Not with `--keep-branch`, as R28 | No `ref:` line | `the remote <remote> of <repository> names no default branch` | Sets it at the remote |
+| R30 | No network, or another failure of the fetch (TL-3), and there is a commit to prove | `ls-remote` or `fetch` fails | `cannot fetch from the remote <remote> of <repository>: <text of git>` | Tries again |
 | R31 | A second run at the same time | `flock` fails in step 5 | `another cleanup of <id> runs` | Waits |
 | R32 | A tracked file that git cannot make again, or a filter that fails | The bytes (step 3 of section 4) | `git cannot make <file> again: its filter changes it, or git does not see a change`, or `the filter of <file> fails: <text of git>` | Copies the file out, or repairs the filter |
-| R33 | The branch `task/<id>` is a symbolic ref | `git symbolic-ref -q` exits 0 | `task/<id> is only a name for <ref>` | `git symbolic-ref --delete` |
+| R33 | The branch `task/<id>` is a symbolic ref | `git symbolic-ref -q` exits 0 | `task/<id> in <repository> is only a name for <ref>` | `git symbolic-ref --delete` |
 | R34 | `rebuilt_files` names each file | The made-up file of section 1 | `rebuilt_files of <path of project.yaml> names each file` | Corrects the list |
 
 Tried on:
@@ -168,13 +171,13 @@ Tried on:
   `task-brief.md` would refuse each old flat folder. The other two would be refused.
 - R5: `git ls-remote --symref` on a bare repository whose HEAD names no branch printed nothing and exited 0.
   So R29 looks for the line, not for the exit code.
-- R10, G4: `access` gave `permission denied` for a folder with mode 0555, and a removal in it failed.
-- R17, P12: in a plain folder below a repository, `git rev-parse --show-toplevel` printed the repository above
-  it. With `GIT_CEILING_DIRECTORIES`, it failed with `not a git repository`.
 - R23, `openstates.py` of the task, 14 states with each ref format, git 2.53.0: a list of picks after a
   `git commit` in its middle leaves `sequencer/` and no `CHERRY_PICK_HEAD`. With the format `reftable`,
   `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `MERGE_AUTOSTASH` and `NOTES_MERGE_PARTIAL` are no files, and
   `git rev-parse --verify -q` finds each one. A list that ended leaves nothing.
+- R10, G4: `access` gave `permission denied` for a folder with mode 0555, and a removal in it failed.
+- R17, P12: in a plain folder below a repository, `git rev-parse --show-toplevel` printed the repository above
+  it. With `GIT_CEILING_DIRECTORIES`, it failed with `not a git repository`.
 - R31, G2: a second `flock` on the same folder gave `resource temporarily unavailable`.
 - R28 to R30, F5: a worktree or a task branch in a repository with no remote asks for the remote. The same
   repository with neither does no fetch, and has no refusal.
@@ -290,7 +293,7 @@ worktree. In the main checkout, which is behind the remote, it refuses a branch 
 
 | ID | Claim | Code | Test | Mutant |
 |---|---|---|---|---|
-| C1 | What is not in the manifest stays | `remove.go`, the walk | `TestAddedEntryStays`: a file, a folder and a link, added before each removal | `RemoveAll` in place of the walk: the added file is lost |
+| C1 | What is not in the manifest stays | `remove.go`, the walk | `TestAddedEntryStays`: a file, a folder and a link, added before each removal. The message names the entry | `RemoveAll` in place of the walk: the added file is lost |
 | C2 | A folder that is another one now, or a link, is not entered | `remove.go`, the kind and the identity | `TestSwappedFolderStops`: a link to a folder next to it, a link out of the task, another real folder; each one for a folder in the task, and for the task folder itself before it is opened | No comparison of the identity; no `Lstat` of the task folder |
 | C3 | A file goes only when it and its copy have the content of the manifest | `remove.go`, the two hashes | `TestChangedFileStays`: the file changes; the copy changes; the file becomes a link | Three: no hash of the file, no hash of the copy, no look at the kind |
 | C4 | The archive never loses a content | `archive.go`, link and `O_EXCL` | `TestArchiveIsNeverOverwritten`: a file comes between the check and the copy; a `cleanup.part` that is linked is left from a stop; a record of an earlier run | `Rename` in place of `Link`; `O_TRUNC` in place of a new file; a record with a number that exists |
