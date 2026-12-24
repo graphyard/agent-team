@@ -32,10 +32,15 @@ The owner decided these points on 2026-12-23, or on the date that a point names:
   change is P2.
 - **No reason to give.** When the user was asked for a reason and gave none, the record
   says so, with the date, and the rank is P2. When nobody asked, the rank stays P1.
-- **A finding proposes the reason** (2026-12-24). A finding about a missing reason proposes
-  the reason and gives its basis. The one who made the choice only confirms or corrects
-  it. The user then answers with one word, and does not have to write a reason from
-  nothing.
+- **A question about a reason has a proposal** (2026-12-24). A finding about a missing
+  reason proposes the reason with its basis, and the one who made the choice only confirms
+  or corrects it. The user then answers with one word, and does not have to write a reason
+  from nothing.
+- **Authors propose too** (2026-12-24). An author that does not know a reason does the
+  same, or says that it found no basis. An author often knows more than a reviewer.
+- **The exceptions** (the reason is of 2026-12-24). Private code names, tests and the use
+  of a recorded pattern are no design choice. "The choices" has the reason that the owner
+  confirmed.
 - **No trial** (the reason is of 2026-12-24). The rule goes into the core library at once,
   because every project needs it. Choices that nobody can explain later exist in each
   project that uses agent-team, and do not depend on how this repository works. A trial
@@ -69,14 +74,15 @@ The owner decided these points on 2026-12-23, or on the date that a point names:
 | A place with no reason is P1 | The check cannot see it: 9 of 25 in the trial | Only a missing place is P1: a writer can name any file |
 | A choice for which the user gave no reason is P2 | The next change sees that nobody knows a reason, and no work of a member can add one | P1: the change can never land. No record: the next member asks again |
 | A missing link, and a choice that only the report leaves out, are P2 | The reason is there, so the next change is not misled | P1: a new round for one line. No rank: the links and the lists get worse |
-| "Do not invent one", for the member that made the change | A member that does not know why the user chose a thing writes a likely story, and it then looks like a fact. The proposal of a reviewer has its basis and the mark of a proposal, and it goes into no record before the one who made the choice confirms it | No sentence: the field pushes a member to fill it |
-| A finding about a missing reason proposes the reason with its basis | The user answers with one word, and does not have to write a reason from nothing | The finding names only the gap: the user has to write each reason from nothing |
+| "Do not write a proposal as a fact" | A member that does not know why the user chose a thing can write a likely story, and it then looks like a fact. A proposal says what it is and has its basis, and it goes into no record before the one who made the choice confirms it | No sentence: the field pushes a member to fill it. "Do not invent one" alone: a member then proposes nothing |
+| A reviewer that finds no reason, and an author that does not know one, propose it with its basis | The user answers with one word, and does not have to write a reason from nothing. An author often knows more than a reviewer | Only the gap is named: the user has to write each reason from nothing. Only reviewers propose: what the author knows is lost |
+| Private code names, tests and the use of a recorded pattern are no design choice | A later change can see without a record if it may change them: nothing outside the code depends on a private name, a test shows what it checks, and the reason of a pattern is recorded already. The lists also stay short enough to read | Each of them is listed: the new check of this change and its tests alone add about 30 names, and the choices that matter are hard to find between them. A second reason for a pattern gives one fact two homes |
 | No trial before the core | Every project needs the rule: choices that nobody can explain later exist in each project that uses agent-team, and do not depend on how this repository works | A trial here first: it only delays the rule |
 | In a project with neither a design record nor a design page, the reason stands in the text that describes the thing | The core library serves each project, also one with no design records and no `docs/` folder | Only a design record or a design page: a member of such a project has no place to name |
 | In a round that writes only a plan, the reason stands in the plan | The choice is in the plan, and not yet in a page or in the code. When the code comes, the newest round names the design record | Only a design record: it does not exist yet in that round |
 | A blank after `#` is refused, although the text there is not read | It is most often the start of prose or of a second place, and nobody looks up a second place | It passes: in `docs/a.md#x, docs/gone.md`, the missing file is not seen |
 | For the process steward of this repository, the place is the lesson file | Its choices are lesson decisions, and a lesson file has the reason | The whole design quality standard in its prompt, with no such sentence: about 2000 characters on code that it does not write |
-| A folder that does not list counts as "no file" | The message names the place, and one folder that cannot be read does not stop the check of the other reports | An error, as ADR 0043 has it for a library: the command stops at the first such folder |
+| A folder that does not list counts as "no file" | The message names the place, and one worktree that cannot be read does not stop the check | An error, as ADR 0043 has it for a library: the command stops at the first such folder |
 | Only a whole word for none, or the text of the form, is no choice | A true choice can start with such a word, for example "none, the rule is new" | Each choice that starts with a word for none is refused: a good report fails |
 
 ### What the check misses
