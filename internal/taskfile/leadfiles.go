@@ -12,15 +12,24 @@ import (
 // if the entry has one.
 var entryDate = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?`)
 
-// checkStatus checks OPEN FINDINGS of status.md: a value that starts with none
-// names each finding that is open or fix claimed in the register. The other fields
-// are not checked.
+// checkStatus checks each field OPEN FINDINGS of status.md. The other fields are not
+// checked.
 func (f *folder) checkStatus(s *sink, data []byte) {
-	open, ok := firstValue(data, fieldOpenFindings)
-	if !ok {
-		s.addf(MissingField, "lacks the field %s", fieldOpenFindings)
-		return
+	found := false
+	for _, field := range ParseFields(data) {
+		if field.Name == fieldOpenFindings {
+			found = true
+			f.checkOpenFindings(s, field.Value)
+		}
 	}
+	if !found {
+		s.addf(MissingField, "lacks the field %s", fieldOpenFindings)
+	}
+}
+
+// checkOpenFindings checks the OPEN FINDINGS value open of status.md: when it starts
+// with none, it names each finding that is open or fix claimed in the register.
+func (f *folder) checkOpenFindings(s *sink, open string) {
 	if !saysNone.MatchString(open) {
 		return
 	}
@@ -39,12 +48,13 @@ func (f *folder) checkStatus(s *sink, data []byte) {
 
 // checkLog checks that no entry of log.md is older than the one before it. An
 // entry is a heading line of level 2 that starts with a date. Two entries of one
-// day are compared only when both have a time.
+// day are compared only when both have a time, also when an entry with no time is
+// between them.
 func checkLog(s *sink, data []byte) {
 	before, line := "", 0
 	for _, h := range Headings(data) {
 		date := entryDate.FindString(h.Text)
-		if h.Level != roundLevel || date == "" {
+		if h.Level != roundLevel || date == "" || strings.HasPrefix(before, date) {
 			continue
 		}
 		if n := min(len(date), len(before)); date[:n] < before[:n] {

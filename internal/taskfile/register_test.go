@@ -285,7 +285,17 @@ func TestCheckRegister(t *testing.T) {
 		{"a column Status next to the State", "| State | ID | Rank | Kind | Finding | Evidence | Status |\n" +
 			"|---|---|---|---|---|---|---|\n| open | R1-1 | P1 | k | f | x | closed |\n", nil},
 		{"no column for the rank", "| ID | Kind | Finding | State | Evidence |\n|---|---|---|---|---|\n" +
-			"| R1-1 | k | f | open | x |\n", formProblem("lacks the column rank")},
+			"| R1-1 | k | f | open | x |\n", formProblem("a table lacks the column rank")},
+		{
+			"a second table with no column for the rank", registerHead + good +
+				"\n| ID | Kind | Finding | State | Evidence |\n|---|---|---|---|---|\n| R1-2 | k | f | open | x |\n",
+			formProblem("a table lacks the column rank"),
+		},
+		{
+			"a second table with no column for the kind", registerHead + good +
+				"\n| ID | Rank | Finding | State | Evidence |\n|---|---|---|---|---|\n",
+			formProblem("a table lacks the column kind"),
+		},
 		{"a header with no line below it", headerRow + good, append(formProblem(noTable), formProblem(loose(2))...)},
 		{"a pipe in a cell", registerHead + row("R1-1", "a | b", stateOpen, "x"), formProblem(badCells(5))},
 		{"a row that a line break cuts", registerHead + "| R1-1 | P1 | k |\n", formProblem(badCells(5))},
@@ -300,7 +310,7 @@ func TestCheckRegister(t *testing.T) {
 			formProblem("line 6: an earlier row has its ID P1"),
 		},
 	}
-	compared := testutil.CountCases(t, 69)
+	compared := testutil.CountCases(t, 71)
 	for _, c := range slices.Concat(cases, separatorCases(), cellCases(), looseCases()) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -449,8 +459,8 @@ func TestFindingsTemplateColumns(t *testing.T) {
 		t.Errorf("notes %v, want none", r.Notes)
 	}
 	cases := map[string]string{
-		"ID": noTable, "State": noTable, "Rank": "lacks the column rank", "Finding": "lacks the column finding",
-		"Evidence": "lacks the column evidence", "Kind": "",
+		"ID": noTable, "State": noTable, "Rank": "a table lacks the column rank",
+		"Finding": "a table lacks the column finding", "Evidence": "a table lacks the column evidence", "Kind": "",
 	}
 	compared := testutil.CountCases(t, 6)
 	for column, message := range cases {
@@ -771,8 +781,10 @@ func TestCheckStatus(t *testing.T) {
 		{"longer IDs", "none; R1-10, reviewer-2:R1-2, N12, V1-1", stale("R1-1")},
 		{"an ID without its member name", "none; R1-1, R1-2, N1", stale("reviewer-2:R1-2")},
 		{"a value that does not say none", "R1-1 (P1, developer)", nil},
+		{"a second field that says none", "R1-1 (P1, developer)\nOPEN FINDINGS: none", allStale},
+		{"a second field in a later section", "R1-1 (P1, developer)\n\n## Later\n\nOPEN FINDINGS: none", allStale},
 	}
-	compared := testutil.CountCases(t, 19)
+	compared := testutil.CountCases(t, 21)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -835,8 +847,12 @@ func TestCheckLog(t *testing.T) {
 				"at line 5: add each entry at the end"},
 		},
 		{"an earlier time", first + "## 2030-01-02 09:59 lead\n", after("2030-01-02 09:59", "2030-01-02 10:00", "5")},
+		{
+			"an earlier time after an entry with no time", first + "## 2030-01-02 lead\n\n## 2030-01-02 09:59 lead\n",
+			after("2030-01-02 09:59", "2030-01-02 10:00", "7"),
+		},
 	}
-	compared := testutil.CountCases(t, 14)
+	compared := testutil.CountCases(t, 15)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

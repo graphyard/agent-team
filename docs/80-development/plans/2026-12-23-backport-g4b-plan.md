@@ -858,7 +858,7 @@ The home of the rules is [team workflow, section 5.1](../../30-team-workflow.md#
 | Kind | Message | Must pass |
 |---|---|---|
 | `register-form` | `has no table with the columns of the template findings` | a table with no row |
-| `register-form` | `lacks the column <column>` | the columns in another order; a further column |
+| `register-form` | `a table lacks the column <column>` | the columns in another order; a further column |
 | `register-form` | `line <l>: the row has another number of cells than the header: write \| for a pipe in a cell` | a pipe written as `\|`; CRLF line ends |
 | `register-form` | `line <l>: the column <column> is empty` (`id` and `kind`) | an empty evidence cell |
 | `register-form` | `line <l>: an earlier row has its ID <ID>` | a row with two IDs; an ID with a member name before it |
