@@ -24,8 +24,9 @@ the team (4.2, 4.4). SS-3: `--app`. SS-4: `PATH` (section 2). SS-5 to SS-10: the
 | B. Removal | `stop` removes the session folder. `--keep`. | `B-119` | SS-2 | `prune`, which gets an item of its own |
 | C. App and hold | `start --app`: the viewer, the window, the team space, the `work` tab. The hold that keeps the machine awake. | `B-195`, `B-144` | SS-5, and part 3 of S2a1-W | Task spaces (S2h) |
 
-- **A lands with this task**, with the whole ADR 0053. B and C are tasks of their own, which
-  need A and not each other. The docs go in the same commit as their code.
+- **A lands with this task**, with ADR 0053, the popup and the texts: they are small, and a
+  landing of their own costs a review and a verdict (SS-1). B and C are tasks of their own,
+  which need A and not each other. The docs go in the same commit as their code.
 - **Why the removal is not in A.** It trusts the check that the core is gone, which must run
   in real use first.
 - **Why the app is not in A.** Its probes (PC1 to PC5) do not block a team with no window.
@@ -105,9 +106,8 @@ when both have the same name.
 
 ### 3.2 A member
 
-`start` reads `hc get --json <member>` every 250 ms, for all members in one loop.
-The limit is 120 seconds for the whole team. The rule against polling (R22) is about the
-turns of a member.
+`start` reads `hc get --json <member>` every 250 ms, for all members in one loop, and for at
+most 120 seconds. The rule against polling (R22) is about the turns of a member.
 
 | State | How it looks | Source | `start` |
 |---|---|---|---|
@@ -192,9 +192,9 @@ ready. Then it says that the core still runs.
 | 7 | B | Without `--keep`: remove the folder (4.4) | A part of the folder | Exit 1 with the path of the rest |
 
 - **After step 5, `stop` never calls `hc` on the team core.** It would start it.
-- The two times are choices. In N6, on an idle machine with two terminals, both processes
-  were gone at the first look, about 0.2 seconds after the stop, and none came back in 3.4
-  seconds. A real team was not measured. PC3 measures a link.
+- **The two times.** 10 seconds are for a loaded machine or a real team, which nobody
+  measured: with two terminals on an idle one, the end took about 0.2 seconds (N6). 5 seconds
+  are for a link, which starts the core again "within seconds" (V4). PC3 measures it.
 - A program that a member detached can survive (manual). `stop` does not look for it.
 
 Output: `stopped <core>` or `<core> was not running`. Then `kept <folder>` or `removed <folder>`.
@@ -283,10 +283,10 @@ team adds it. The app opens a shell in an empty viewer (P10). That shell is no a
 | Part | Value |
 |---|---|
 | Core name | `agent-team-viewer`. `start` refuses a team core with this name, which `--id viewer` gives. |
-| Folders | `<data home>/agent-team/viewer/`: `config/`, `state/`, `app/` (the `HERDR_APP_HOME`), `links/`, `viewer.lock`. Mode 0700. Next to `work/`, so no project owns them, and no removal reaches them. |
+| Folders | `<data home>/agent-team/viewer/`: `config/`, `state/`, `app/` (the `HERDR_APP_HOME`), `links/`, `viewer.lock`. Mode 0700, because its config reaches the core of each team. Next to `work/`, so no project owns them, and no removal reaches them. |
 | Start and end | `start --app` starts it when it does not run. The user ends it, with the command in the README (SS-8). It stays when the last team stops: its window can be open, its shell can hold work, and an open window starts it again (U3). |
 | Machine name | `<project folder>-<team>-<4 hex of the hash of the session path>` (SS-7): each team can have the name `default`, and `stop` must remove only its own link |
-| Link record | `links/<machine name>` holds the path of the session. One file for each team. |
+| Link record | `links/<machine name>` holds the path of the session. One file for each team, so two teams never write one file. |
 
 **The link** is `hc machine add --via "'<agent-team>' link '<session>'" --name <machine> --session <core>`
 in the viewer. `hc` gives the `--via` command one shell line as its last argument
@@ -566,8 +566,7 @@ link (V4). The mutant is in parentheses:
 | B | `internal/session` | `Remove`, next to the code that writes the folder | The texts of A that say "keeps" |
 | C | `internal/teamcore`, `internal/session/manifest.go`, `cmd/agent-team` | Viewer, `link`, hold, `work_root` | The goldens of `manifest.json`, sections 5.10 and 7.11 of the design, `B-056` |
 
-The hits of the four searches of the first brief (20, 5, 4 and 8), and of the two on the
-app (24 and 8):
+The hits of the six searches (20, 5, 4, 8, 24 and 8):
 
 | Place | Do |
 |---|---|
@@ -656,10 +655,10 @@ Added searches: `git grep -n 'autoMemoryEnabled' -- internal docs`,
 
 - Section 9, after the paragraph on the session ID: a paragraph "**Two folders.**" with the
   four points of `B-226` ("The text says") word for word. After them: "With this state in
-  the session folder, each build would start with empty state
-  (ADR 0002, `90-decisions/0002-core-tools.md`)."
-- Section 9.1, isolation row: add ", `skillOverrides` with
-  `auto-mode-setup` off (ADR 0053, `90-decisions/0053-start-and-stop.md`)".
+  the session folder, each build would start with empty state."
+  At its end, a link to `90-decisions/0002-core-tools.md`.
+- Section 9.1, isolation row: add ", `skillOverrides` with `auto-mode-setup` off", with a link
+  to `90-decisions/0053-start-and-stop.md`.
 - Section 9.4: "- `session_dir`: the absolute path of the session folder. `start`, `stop` and
   `hc` refuse a folder that was moved or copied."
 - The open point at line 2576: remove it. `start` answers the prompt.
@@ -807,12 +806,63 @@ options of a dialog. The new steps 3 to 5 replace the function `team()` and each
 
 ## 10. Design choices
 
-ADR 0053 has the choices that users see. The others, with the rejected way:
+Each choice has its reason here, or in the place that a row "Stands" names. ADR 0053 gets the
+reasons of A with its text, and those of B and C with their code. `open`: the reason is not
+confirmed, and the row has only a proposal (P) with its basis. Choices with one reason share a row.
 
-- A new package `internal/teamcore`, and not code in `cmd/agent-team`: S2b uses it too. The
-  removal is in `internal/session`, which knows the entries of the folder.
-- One limit of 120 seconds, and no flag: a trusted member was idle in 2 seconds (P4a).
-- `agent-team link`, and not a script in the session folder: one home for the process check.
+| ID | Choice | Why, or what fails with the other way |
+|---|---|---|
+| **Files** | Stands | `run.json` next to the manifest (2); the place of the viewer folder (4.5); one link record for each team (4.5); the name and place of a folder in removal (4.4) |
+| F1 | `run.lock` is in the session folder. The second caller does not wait. | Two teams can start at the same time: a lock for the project would stop the second one. After a wait, a second `start` could only say that the team runs. |
+| F2 | `viewer.lock` | Two teams that start with `--app` at one time would both start the viewer and the window. |
+| F3 | The app has its own `HERDR_APP_HOME`, in the data home | In the session folder its socket path is too long (U9), and the app of the user would share its windows with the teams. |
+| F4 | The guard is a command, and not a script in the session folder | A script has the process check a second time, and is gone with the folder. |
+| F5 | The process check, `start`, `stop` and `hc` are in one new package. The removal is in `internal/session`. | S2b uses the same functions. The package that writes the session folder knows its entries. |
+| **Flags** | Stands | `--app` only on request: a plain `start` needs no display (SS-3, section 5); `agent-team link` as a guard (4.5); no eval in the main shell (4.3) |
+| A1 | `<session>` is a folder that the user gives, and not "the newest" | After a new build, "the newest" is another session than the one that runs, so `stop` would miss the team. |
+| A2 | `--task` takes a file | A brief has many lines, and a text in a shell line needs quotes. |
+| A3 | The task goes into `hc run`, not into a later `send` | herdr can drop a send to an agent that starts (R20, H5). |
+| A4 | `--hc-prefix`, with the default `agent-team-` | A test environment needs its own names, such as `at-test-` (G3). With a fixed prefix it has none. The default says in a list of cores that agent-team made this one. |
+| A5 | `--` before the arguments of `hc`, and its exit code unchanged | A flag or a code of `hc` must not be read as one of agent-team. The other codes are those of each command. |
+| A6 | `--print-env` | A program that is not `hc`, such as `herdr-app`, needs the environment too. The user would copy the names by hand. |
+| A7 | `stop` removes the folder by default, and `--keep` keeps it (`B-119`) | open. P: each build makes a folder, and with a flag for the removal they pile up as today (14 folders, 53 MB on 2026-12-16). `--keep` is for a look at a session that failed. |
+| **Fields** | Stands | `session_dir`: a copy runs with the files of the original (2); `core`: the prefix is not in the manifest, so `stop` and `hc` cannot compute the name (4.1) |
+| D1 | `started`, and `model` and `effort` of each member | open. No basis found: no command of this plan reads them, and the manifest has the model and the effort. The design asks for them (section 5.2). |
+| D2 | `machine` in `run.json` (C) | `stop` removes the link that `start` made, also when a later version makes the name in another way. |
+| D3 | `work_root` in the manifest (C) | The build knows the work folder. `start` can run with another data home, and would open the wrong one. |
+| **Names** | Stands | The machine name (4.5) |
+| N1 | Core name: prefix and session ID | An old core of another build is never used (H4). |
+| N2 | `agent-team-viewer` | It says what the core is in a list of cores. No project and no team is in it, because it serves all of them. |
+| N3 | Space `<project folder> <team>` | A person reads it in the sidebar, and the machine name with its hash is long. |
+| N4 | The tab `work` | The file browser of the app follows the pane, and each member starts in the main checkout. So no pane shows the briefs and reports (`B-057`). |
+| **Limits** | Stands | 28 characters of a team name, refused by `start` only (2); 10 and 5 seconds of `stop` (4.2) |
+| L1 | 120 seconds for the whole team, and no flag | 60 times the 2 seconds in which a trusted member was idle (P4a), for a slow machine. All start at one time, so a limit for each one adds nothing. No known case needs a flag. |
+| L2 | A look every 250 ms. 30 seconds for `viewer.lock`, for the link and for the window. | open. P: a person sees no delay, and the calls are few. 30 seconds are enough for a window that opens slowly. No measurement: PC1 and PC4 show the times. |
+| L3 | A task of at most 100 KiB | Linux passes one argument of at most 131071 bytes. *Tried on:* `arglimit.py`: 131071 passes, and 131072 gives `Argument list too long`. |
+| L4 | A socket path of at most 100 bytes | The system allows about 108. Over it, the app starts, and a later step fails with `no Herdr window` (U9). |
+| **Order** | Stands | The record before the core (4.1); the look for 5 seconds after the end (4.2); the app after the team is ready, and its failure ends no team (4.5); the look at the spaces before a new one (4.5) |
+| O1 | The manifest is read again after the lock | A `stop` of another caller can remove the folder in between. |
+| O2 | All members start before the wait | One run shows each problem. One after the other, each dialog needs a new run. |
+| O3 | The order of `members.json` | The first member gets the task, so the order must be the same each time. |
+| O4 | `stop`: the link first, then the core, then the folder | A link starts the core again (V4). A core that runs still writes into the folder. |
+| O5 | The link record before the link, and deleted after it | After a crash, `stop` finds each link. In the other order, a link has no record. |
+| **Refusals** | Stands | A core that runs, with our name or folder (3.1); a moved session or an old build: a new build is one command (2); `hc` on a core that is down (4.3); a window on the core (ADR 0053, 9.3); a guard with no core (4.5); an unknown entry (4.4, SS-2); macOS, exit 1 for an end that nobody confirmed (5) |
+| R1 | The session is a link | The removal would act on the link, and the session would stay. |
+| R2 | An unknown `schema`, or an ID that is not the name of the folder | The core name comes from the ID, so a wrong one can name the core of another team. |
+| R3 | A relative or missing `CLAUDE_CONFIG_DIR` | Each member would read another folder than the caller, and stop at a dialog, as on 2026-12-21. |
+| R4 | An empty task file | The first member would start with no task, and the user believes that it works. |
+| R5 | A process with an environment that nobody can read | It can be the core of this session. `start` would make a second one, and `stop` would report an end that it did not see. |
+| R6 | `stop` from a terminal of the team | The stop ends this terminal and `stop` with it, before the look at the processes and the removal. |
+| R7 | The core name of the viewer for a team | `stop` of that team would end the window of all teams. |
+| R8 | A task that herdr did not send is not sent again | The cause can be a dialog, and then the text goes into it. H5 says to read the screen first. |
+| R9 | "Ready" needs `auto mode on`, not only `idle` | A member in another mode stops at each permission prompt, and `idle` does not show the mode. |
+| **Boundaries** | Stands | The `HC_*` and Claude variables (2); no value printed but `CLAUDE_CONFIG_DIR` (2); the folder decides, not the name (3.1); the paths of the removal (4.4); no `HC_SESSION` of the viewer, and the mode 0700 of its folder (4.5); the popup turned off (ADR 0053) |
+| B1 | `start` prints `CLAUDE_CONFIG_DIR` | On 2026-12-21 it was missing, and each member stopped at a dialog (`B-195`). The line shows this at once. |
+| B2 | Members get the `PATH` of the caller, with no setting (SS-4) | open. P: the caller has the `bin/` folder already, and no rule of a project goes into the command. |
+| B3 | The trust prompt only for `trust_paths` | The build named these folders. An answer for another one is a decision of the user, and it stays in the Claude config (C1). |
+| B4 | The prompt is found by its status, and the screen is read before each key | The text changed between two versions, and the status did not. A key on another dialog can accept it. |
+| B5 | One hold for each team, of `idle` and `sleep`, while the core runs | An idle machine goes to sleep, and the team stops. The user can still shut down. One hold is enough (`B-144`). "While a member works" needs `watch`, which comes with S2b. With no program for it, `start` goes on: the team works without it. |
+| **Rejected** | Stands | The 11 ways of ADR 0053 (9.1). The others are in the rows of their kind. |
 
 ## Self-check
 
@@ -820,7 +870,7 @@ ADR 0053 has the choices that users see. The others, with the rejected way:
 |---|---|
 | Each rule has one home | The behavior: sections 5.2 and 5.10 of the design. The reasons: ADR 0053. The two folders: section 9 of the generator page. The steps of a user: the README. |
 | Each task has a criterion and a test that fails first. Each changed file and its dependents are listed. | Sections 7 and 8. The docs of `B-226` and section 9.4 are docs only. The live tests have a control in place of a mutant. |
-| Each count is computed | The hits: a script runs the six searches and looks for each hit in section 8. 14 folders and 3 with `Code`: `ls -A` and `uniq -c`. |
+| Each count is computed | The choices: `choices.py`. The hits: a script runs the six searches and looks for each hit in section 8. 14 folders and 3 with `Code`: `ls -A` and `uniq -c`. |
 
 Not done: PR3, PR4, PC1 to PC5, and nothing on macOS. What rests on the
 manual, the app guide or an inference has a probe or fails with the screen.
