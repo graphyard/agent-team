@@ -36,8 +36,10 @@ pattern, a line end and a leading `#`, which git reads as a comment. A list that
 still print this file as one that the list does not name. The key holds for each worktree of the task, also of
 another repository. The schema version stays 2, as for the change of [ADR
 0004](../../90-decisions/0004-inline-prompts.md). An older `agent-team` refuses the unknown key. In this
-repository, the value is `["bin/", "coverage*", "node_modules/"]`.
-Tried on: F6. Refused: `*`, `[!/]*`, `[a-z]*`, `[a-z]*/`, `**/*`, `/*`, `?*/`. Passed: the three patterns,
+repository, the value is `["bin/", "/coverage.out", "/coverage-funcs.out", "/coverage-funcs.txt",
+"node_modules/"]`. A pattern takes only files that git ignores (section 4). The first value had `coverage*`,
+which also matches a new file such as `internal/coverage_extra.go`.
+Tried on: F6, with the first value. Refused: `*`, `[!/]*`, `[a-z]*`, `[a-z]*/`, `**/*`, `/*`, `?*/`. Passed: the three patterns,
 alone and as one list, `*.key`, and `[A-Z]*`, because the made-up name has small letters. In this worktree,
 `git ls-files -z --others --exclude-from=<list>` printed nothing with the three patterns and `.codegraph/`.
 With `.codegraph/` alone (and `--directory`), it printed `bin/` and `internal/tools/mdlint/node_modules/`.
@@ -184,7 +186,7 @@ Tried on:
 | The data folder or the work root is behind a link | The command works on the resolved path, and prints it |
 | A repository with no remote, no worktree of the task and no task branch | No fetch and no git step |
 | `--keep-branch`, and the branch is in use in the main checkout | The branch stays, so R19 does not ask |
-| A repository that does not ignore `.codegraph/` | git calls `.codegraph/.gitignore` untracked. The list names it, so it goes |
+| A repository that does not ignore `.codegraph/` | git calls `.codegraph/.gitignore` untracked. This folder needs no line in `.gitignore`, so it goes |
 | A second worktree of the task with another name, or two repositories | Each entry of `worktrees/` is checked and removed in the order of the names |
 | A worktree whose folder is gone | Its registration goes |
 | A task with no worktree, a project in no repository | No git step. No network is needed when no repository is found |
@@ -249,9 +251,11 @@ first change.
 3. **Bytes decide, not git.** Each file of step 1 has the bytes of its blob (`git cat-file --batch`), or those
    of `git --attr-source=HEAD cat-file --filters HEAD:<path>`. A link has the target that is in its blob. Else
    it is R32. The attributes come from the commit, because the walk also removes `.gitattributes`.
-4. **The list alone decides about a file that is not in HEAD.** Each such file of the walk must be in the output
-   of `git ls-files -z --others --ignored --exclude-from=<list>`. It reads no `.gitignore`, so it says the same
-   after the walk removed that file. A path that ends in `/` is a nested repository, and holds for each file
+4. **The list and git decide about a file that is not in HEAD.** Each such file of the walk must be in the output
+   of `git ls-files -z --others --ignored --exclude-from=<list>`, and not in that of `git ls-files -z --others
+   --exclude-standard`, which prints each new file that git does not ignore. Else it is R20 or R21. Only a file
+   in `.codegraph/` needs no line in `.gitignore`. The walk removes `.gitignore` as the last file in and below
+   its folder, so a second run gets the same answers. A path that ends in `/` is a nested repository, and holds for each file
    below it. git lists no pipe, socket or device, so each one in a worktree is R6.
 5. The commit is in the default branch of the remote, or a ref holds it.
 6. Right before the removal, the walk hashes each file of step 1 again and compares it. Right before `.git`
@@ -263,7 +267,7 @@ first change.
 | Bytes (F1) | No filter and a link; `eol=crlf`; `ident`; `working-tree-encoding`; the filter `sed /LOCAL/d` on a file with no such line | The same filter on a file with the line; a filter that fails, with and without `required` |
 | Bytes in place of a new index (F2) | A sparse checkout | `assume-unchanged` and `skip-worktree` with a change (P3); a change that the saved time and size hide, for which `git status` printed nothing |
 | `git status` (F2) | The file after `git reset` | A staged text that the file no longer has, also with `assume-unchanged`; a staged new file that is gone; a missing file with no record |
-| The list, and a second run (F3) | A stop after `.gitignore` went, with `bin/` still there; a stop after two `.gitattributes` went; a `.codegraph/` that the repository does not ignore; a file of the commit in `bin/` | The same with a new file; the same with a changed file; an untracked file; an ignored file on no list, one folder deep; a changed file of the commit in `bin/` |
+| The list, and a second run (F3) | A stop after each file, also after `.gitignore`; a list that is wider than `.gitignore`; a folder that only its own `.gitignore` ignores; a stop after two `.gitattributes` went; a `.codegraph/` that the repository does not ignore; a file of the commit in `bin/` | The same with a new file, also one that the list names; the same with a changed file; an untracked file, also one that the list names; an ignored file on no list, one folder deep; a changed file of the commit in `bin/` |
 | HEAD before `.git` goes (F4) | No new commit | An empty commit after the check |
 
 The bytes cover what a `git status` with a new index was for (F2). With the attributes of the folder, the stop
@@ -287,7 +291,7 @@ worktree. In the main checkout, which is behind the remote, it refuses a branch 
 | C3 | A file goes only when it and its copy have the content of the manifest | `remove.go`, the two hashes | `TestChangedFileStays`: the file changes; the copy changes; the file becomes a link | Three: no hash of the file, no hash of the copy, no look at the kind |
 | C4 | The archive never loses a content | `archive.go`, link and `O_EXCL` | `TestArchiveIsNeverOverwritten`: a file comes between the check and the copy; a `cleanup.part` that is linked is left from a stop; a record of an earlier run | `Rename` in place of `Link`; `O_TRUNC` in place of a new file; a record with a number that exists |
 | C5 | A refusal changes nothing | `check.go`, before step 5 | `TestRefusals`: one case for each of R1 to R34, with and without `--apply`, and a snapshot of everything | One for each condition: the case then finds no refusal |
-| C6 | git or a rebuild can make each file of a worktree again | `treefiles.go`, `worktree.go`, `list.go`, steps 1 to 6 | `TestWorktreeFiles`: each case of the table above, and P1, P2, P4, P9 and P10, with real git. It counts both columns | No look at the bytes (the old rule: the filter passes); no `--filters`; the attributes of the folder; no `git status`; `status` with `--untracked-files=all`; no `ls-files`; each name of R23 |
+| C6 | git or a rebuild can make each file of a worktree again | `treefiles.go`, `worktree.go`, `list.go`, steps 1 to 6 | `TestWorktreeFiles`: each case of the table above, and P1, P2, P4, P9 and P10, with real git. It counts both columns | No look at the bytes (the old rule: the filter passes); no `--filters`; the attributes of the folder; no `git status`; `status` with `--untracked-files=all`; no `ls-files`; the list alone; `.gitignore` alone; `.gitignore` in its place in the alphabet; each name of R23 |
 | C7 | No commit is lost | `repository.go`, R25, R26, R33; `apply.go`, the old value and HEAD | `TestCommitAfterTheCheck`: a commit on the branch before step 9; an empty commit in a worktree on no branch before its `.git` goes; the branch becomes a symbolic ref | `update-ref -d` with no old value; no second look at HEAD; no `--no-deref`; no second look for a symbolic ref |
 | C8 | One place removes, and nothing writes over a file | the whole package | `TestOneRemoval`: reads the syntax tree of each file, and counts the calls of `Remove`, `RemoveAll`, `Rename`, `Truncate`, `Unlink`, `Rmdir` and `rm`, and of `os.WriteFile`, `os.Create` and `O_TRUNC`; want 1 `Remove`, 3 callers and 0 of the others, and at least the known number of files | A second `Remove`, a fourth caller, and one of each other name, in a text that the test gets |
 | C9 | The copies are on the disk before the first removal | `archive.go`, the sync | `TestSyncBeforeRemoval`: the order of the events | The sync after the walk |
@@ -307,7 +311,11 @@ TARGET`, but for one name that findmnt prints with its own escape (`\x5c`).
 - A program that writes into a file, or puts another file in its place, between the last comparison and the
   removal. The name goes, with the new content. All members have stopped at that point (step 1 of the prompt).
 - A file in a rebuilt path. Nobody compares it: the project says that a rebuild makes it again.
-- A wrong pattern in `rebuilt_files`, for example `*.md` or `[A-Z]*`. The plan shows each path.
+- A wrong pattern in `rebuilt_files` that matches an ignored file with no other copy, for example `*.log`. The
+  plan shows each path. The ignore rules of the user count too.
+- A new file in `.codegraph/`, also when git does not ignore it.
+- After a power loss, the disk can lack `.gitignore` and still have a rebuilt file: that is R20, and nothing is
+  lost.
 - A filter that takes the text from another place than the commit. F1: a smudge filter that printed the file
   of the worktree itself passed, and the dropped line would be lost.
 - A commit in a worktree on no branch between the last look at HEAD and the removal of `.git`.
@@ -611,7 +619,8 @@ the column "Keep" and the plans. Its control run is the 76 hits of today.
 - **Bytes decide.** A file of a worktree goes only when git makes the same bytes again from the commit. `git
   status` calls a file clean when its filter drops a line of it.
 - **`rebuilt_files`.** The project names the ignored files that a rebuild makes again. The core knows only
-  `.codegraph/`. The reason of the owner: a folder such as `bin/` holds real scripts in many projects.
+  `.codegraph/`. The reason of the owner: a folder such as `bin/` holds real scripts in many projects. A file
+  goes only when git ignores it too.
 - **No way by hand.** When the command is missing or refuses, the lead tells the user.
 
 ### The choices
@@ -760,7 +769,9 @@ refuses or is missing, the lead tells the user and removes nothing by hand
 | `cleanup.part`, then a link | A stop leaves no half copy under a real name | `O_EXCL` on the real name: the next run refuses. `Rename`: it writes over a file |
 | The bytes of each file, compared with the blob or with `cat-file --filters` | It proves that git makes the file again, with no bit, time or filter in between | `git status`, also with a new index: it calls a file clean whose filter drops a line |
 | The attributes of the commit (`--attr-source=HEAD`) | They are there after a stop, too | Those of the folder: a second run refuses good files. An order in which `.gitattributes` goes last: one more rule for the walk |
-| The list decides about files that are not in HEAD | It says the same after `.gitignore` went | `git status`: a second run, and each repository that does not ignore `.codegraph/`, is refused |
+| A file that is not in HEAD goes when the list names it and git ignores it (TL-28) | A person wrote a pattern for the files that exist then. A new file that matches it later has no copy | The list alone: `coverage*` also takes the new file `internal/coverage_extra.go`. `.gitignore` alone: it also names settings and notes |
+| `.gitignore` goes after each other file in and below its folder | git says the same about each file that is left after a stop | The alphabet: a second run refuses `bin/`. The word of a record: it names folders, so a new file in them is lost |
+| `.codegraph/` needs no line in `.gitignore` | agent-team makes this folder in each worktree | A refusal: a repository that does not ignore it has no cleanup |
 | The work root with its links resolved | The system and git name real paths | The path as typed: a mount is missed, and a worktree of the task looks like a foreign one |
 | A made-up file tests `rebuilt_files` | git says what a pattern means | A rule for the characters: `[a-z]*` passes it |
 | git reads the patterns | Users know the syntax, and one program decides | A matcher of our own: it differs from `.gitignore` in some case |

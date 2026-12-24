@@ -301,8 +301,10 @@ files that git ignores and that a rebuild makes again, so that nobody needs a
 copy of them. The schema refuses an empty pattern, a line end, and a leading `#`,
 which git reads as a comment. The schema version stays 2: an older `agent-team`
 refuses the unknown key. git reads the patterns, and the list counts for each
-worktree of a task. A list that names each file is a refusal of
-`agent-team task cleanup` ([section 10.2](#102-agent-team-task-cleanup), R34).
+worktree of a task. A pattern takes only files that git ignores: a new file that
+it also matches stops `agent-team task cleanup`
+([section 10.2](#102-agent-team-task-cleanup), R20). A list that names each file is
+a refusal too (R34).
 
 **The core library** is always available and is not listed. It is embedded
 in the `agent-team` binary (`go:embed`) and written to the cache under
@@ -2482,7 +2484,7 @@ the statements about git and the system.
 | The remote | `origin`, or the only remote. The command needs it only when the repository has a commit to prove: a worktree in the task folder, or the branch `task/<task id>` |
 | The default branch | The answer of `git ls-remote --symref <remote> HEAD`, and not the local record of it |
 | "Landed" | After a fetch, the commit is in `refs/remotes/<remote>/<default branch>` |
-| The rebuilt paths | `.codegraph/`, and `rebuilt_files` of the `project.yaml` of the home project (section 7.2), for each worktree |
+| The rebuilt paths | `.codegraph/`, and each file that git ignores and that `rebuilt_files` of the `project.yaml` of the home project names (section 7.2), for each worktree |
 
 **The output.** The plan has one line for each path that goes, with the reason. For a
 worktree, it has the folder, the number of files that are in the commit, and each
@@ -2513,7 +2515,7 @@ error too, and names the two commands of `task`.
 | 5 | Locks the task folder with `flock`, or the archive when the folder is gone. Does steps 2 to 4 again. Stops when the plan is not the one that this run printed | Nothing changed | Starts again |
 | 6 | Copies each file that the archive lacks, and syncs it to the disk | A part of the archive, and maybe `cleanup.part` | Sees the good copies, removes `cleanup.part`, copies the rest |
 | 7 | Writes the record of this run, `cleanup-<n>.txt`, into the archive, and syncs it | A full archive, and maybe `cleanup.part` | Writes a record of its own with the next number |
-| 8 | For each worktree: removes its files, then `.git`, then its folders, then its registration with `git worktree remove` | A worktree with fewer files, or only a registration | Goes on: a record names the worktree, so a missing file is no change |
+| 8 | For each worktree: removes its files, `.gitignore` as the last file of its folder, then `.git`, then its folders, then its registration with `git worktree remove` | A worktree with fewer files, or only a registration | Goes on: a record names the worktree, so a missing file is no change |
 | 9 | For each branch that landed: `git update-ref --no-deref -d refs/heads/task/<task id> <commit>` | No worktree | Finds the repository in a record, and removes the branch |
 | 10 | Hashes each file of the task folder and its copy, compares both with the manifest, and removes the file by its name | Fewer files. Each missing one is in the archive | Goes on |
 | 11 | Removes the folders, the deepest first, and the task folder last | Fewer folders | Goes on |
@@ -2575,7 +2577,7 @@ come: R26 then proves the commit of each worktree.
 | R17 | An entry of `worktrees/` that git does not know as a worktree | `git rev-parse` in it, and `git worktree list` | Looks at it, and moves it out |
 | R18 | A worktree in another place of the task folder | A `.git` file outside `worktrees/<name>/`, or a path of `git worktree list` | Runs `git worktree remove` on it |
 | R19 | A branch that goes is in use in a worktree outside the task folder, or in the main checkout | `git worktree list` | Switches that worktree to another branch |
-| R20 | A changed, staged, missing or untracked file, at most 20 of them and the count | `git status`, and for an untracked file the list of rebuilt paths | Commits it, or moves it out |
+| R20 | A changed, staged, missing or untracked file, at most 20 of them and the count. An untracked file counts also when `rebuilt_files` names it | `git status`, and `git ls-files` for an untracked file | Commits it, or moves it out |
 | R21 | An ignored file that no rebuild makes again. One line for each file, or for a folder that holds only such files | The list of rebuilt paths | Moves it out, adds the pattern to `rebuilt_files`, or updates the main checkout |
 | R22 | A locked worktree | `git worktree list` | Runs `git worktree unlock` |
 | R23 | An open merge, rebase, cherry-pick, revert or bisect, or a ref of this worktree only | The files of its git folder, and its own refs | Ends it |
@@ -2615,8 +2617,11 @@ The command knows that git or a rebuild can make each file again:
 3. **Bytes decide, not git.** Each file of the commit has the bytes of its blob, or those
    that `git cat-file --filters` makes with the attributes of the commit. A link has the
    target that is in its blob.
-4. **The list decides about each other file.** It must be a rebuilt path. The command does
-   not read `.gitignore` for this, so it says the same after the walk removed that file.
+4. **Each other file needs two answers of git.** The list names it, and git ignores it. So
+   a new file that a wide pattern also matches is not lost. Only a file in `.codegraph/`
+   needs no line in `.gitignore`, because agent-team makes that folder. The walk removes
+   `.gitignore` after each other file in and below its folder, so git says the same after a
+   stop.
 5. The commit is in the default branch of the remote, or a ref holds it.
 6. Right before the removal, the walk hashes each file of the commit again. Right before
    `.git` goes, it reads HEAD again, and stops when HEAD is another commit.
@@ -2630,7 +2635,14 @@ if the branch is a symbolic ref (R33).
 - A program that writes into a file, or puts another one in its place, between the last
   comparison and the removal. All members have stopped at that point.
 - A file in a rebuilt path. Nobody compares it: the project says that a rebuild makes it.
-- A wrong pattern in `rebuilt_files`, for example `*.md`. The plan shows each path.
+- A wrong pattern in `rebuilt_files` that matches an ignored file with no other copy, for
+  example `*.log`. The plan shows each path. The ignore rules of the user count too
+  (`core.excludesFile` and `.git/info/exclude`).
+- A new file in `.codegraph/`. It goes, also when git does not ignore it.
+- A run after a stop is as strict as the first one. It still takes a new file only when git
+  ignores it and the list names it, or when it is in `.codegraph/`. After a power loss, the
+  disk can lack `.gitignore` and still have a rebuilt file. Then the run refuses that file
+  (R20), and nothing is lost.
 - A filter that takes its text from another place than the commit.
 - A commit in a worktree on no branch between the last look at HEAD and the removal of
   `.git`.

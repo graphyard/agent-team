@@ -16,6 +16,10 @@ import (
 // indexFolder is the folder of the code search, which agent-team makes again.
 const indexFolder = ".codegraph/"
 
+// inIndexFolder reports whether the path rel of a worktree is below an index of
+// the code search. Such a file needs no line in .gitignore.
+func inIndexFolder(rel string) bool { return strings.Contains("/"+rel, "/"+indexFolder) }
+
 // makeList writes the list of the rebuilt files to a temporary file, and
 // refuses a list that names each file: git must not name the list itself.
 func (c *cleanup) makeList(p *plan) error {
