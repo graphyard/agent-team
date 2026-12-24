@@ -31,6 +31,7 @@ import (
 	"github.com/graphyard/agent-team/internal/resolve"
 	"github.com/graphyard/agent-team/internal/session"
 	"github.com/graphyard/agent-team/internal/sources"
+	"github.com/graphyard/agent-team/internal/teamcore"
 )
 
 const (
@@ -61,9 +62,8 @@ type built struct {
 	member *resolve.Member
 }
 
-// requireTools skips t unless each program in names is on PATH and
-// AGENT_TEAM_IT_WORKDIR is set. It returns the work folder.
-func requireTools(t *testing.T, names ...string) string {
+// requirePrograms skips t unless each program in names is on PATH.
+func requirePrograms(t *testing.T, names ...string) {
 	t.Helper()
 	for _, n := range names {
 		_, err := exec.LookPath(n)
@@ -71,6 +71,13 @@ func requireTools(t *testing.T, names ...string) string {
 			t.Skipf("%s is not on PATH", n)
 		}
 	}
+}
+
+// requireTools skips t unless each program in names is on PATH and
+// AGENT_TEAM_IT_WORKDIR is set. It returns the work folder.
+func requireTools(t *testing.T, names ...string) string {
+	t.Helper()
+	requirePrograms(t, names...)
 	wd := os.Getenv(workdirVar)
 	if wd == "" {
 		t.Skipf("%s is not set", workdirVar)
@@ -523,6 +530,18 @@ func runClaude(workdir string, o *claude.Output, args []string, prompt string) (
 	return out, nil
 }
 
+// pidsOf returns the PIDs of the processes that match.
+func pidsOf(match func(teamcore.Process) bool) ([]int, error) {
+	all, err := teamcore.Processes("/proc")
+	var pids []int
+	for _, p := range all {
+		if match(p) {
+			pids = append(pids, p.PID)
+		}
+	}
+	return pids, err
+}
+
 // waitTokenEconomizer waits up to teWait until no process has teHome as
 // its TOKENECONOMIZER_HOME. It logs the processes that remain.
 func waitTokenEconomizer(t *testing.T, teHome string) bool {
@@ -530,7 +549,7 @@ func waitTokenEconomizer(t *testing.T, teHome string) bool {
 	var pids []int
 	var err error
 	for deadline := time.Now().Add(teWait); time.Now().Before(deadline); time.Sleep(pollEvery) {
-		pids, err = procsWithEnv("/proc", teHomeVar+"="+teHome)
+		pids, err = pidsOf(func(p teamcore.Process) bool { return slices.Contains(p.Env, teHomeVar+"="+teHome) })
 		if err != nil || len(pids) == 0 {
 			break
 		}

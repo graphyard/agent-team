@@ -1,0 +1,127 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package session
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"github.com/graphyard/agent-team/internal/herdr"
+	"github.com/graphyard/agent-team/internal/project"
+)
+
+// ErrFolder matches each error that [Open] returns: the folder is not a session
+// as the build wrote it, in its place.
+var ErrFolder = errors.New("not a usable session folder")
+
+// folderError is the reason of an [ErrFolder], without the text of ErrFolder.
+type folderError string
+
+func (e folderError) Error() string { return string(e) }
+
+func (folderError) Unwrap() error { return ErrFolder }
+
+// Session is a built session folder, as [Open] reads it. The zero value names
+// no folder. A Session is safe for concurrent reads.
+type Session struct {
+	// ID is the session ID, which is the name of the folder.
+	ID string
+	// Dir is the folder as the build wrote it: the files of the session hold
+	// this path.
+	Dir string
+	// ConfigHome and StateHome are the XDG_CONFIG_HOME and the XDG_STATE_HOME
+	// of the core of the session.
+	ConfigHome, StateHome string
+	// StateDir is the state folder of the team, which outlives the session.
+	StateDir string
+	// Hub is the member that each other member can send messages to, or "" for
+	// a team with no hub.
+	Hub string
+	// TrustPaths holds the working folders of the members.
+	TrustPaths []string
+	// Members holds the members in the order of members.json.
+	Members []Member
+}
+
+// Member is one member of a [Session]. The zero value names no member. A
+// Member is safe for concurrent reads.
+type Member struct {
+	Name string   // Name is the name of the member.
+	Mode string   // Mode is the permission mode of its persona.
+	Args []string // Args holds the arguments of hc run, without --bg.
+}
+
+// Open reads the session folder dir. It returns an error that matches
+// [ErrFolder] unless dir is a folder that [Build] wrote, in its place: not a
+// link, not a copy and not moved, because the files of a session hold absolute
+// paths. An empty dir is the working folder. Safe for concurrent use.
+func Open(dir string) (*Session, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, folderError(err.Error())
+	}
+	refuse := func(format string, a ...any) (*Session, error) {
+		return nil, folderError(fmt.Sprintf(format, a...))
+	}
+	info, err := os.Lstat(abs)
+	if err != nil || !info.IsDir() {
+		return refuse("%s is not a session folder", abs)
+	}
+	var m manifest
+	err = readJSON(filepath.Join(abs, manifestFile), &m)
+	if err != nil {
+		return refuse("%v", err)
+	}
+	if m.Schema != manifestSchema {
+		return refuse("%s: schema %d, want %d", filepath.Join(abs, manifestFile), m.Schema, manifestSchema)
+	}
+	if m.SessionDir == "" {
+		return refuse("%s: built by an older agent-team: build again", abs)
+	}
+	built, err := os.Stat(m.SessionDir)
+	if err != nil || !os.SameFile(info, built) {
+		return refuse("%s: the folder was moved or copied from %s: build again", abs, m.SessionDir)
+	}
+	if name := filepath.Base(abs); m.SessionID != name || !ValidID(name) {
+		return refuse("%s: session_id %q is not the name of the folder, %q, or is not valid", abs, m.SessionID, name)
+	}
+	var doc struct {
+		Members []herdr.RunSpec `json:"members"`
+	}
+	file := filepath.Join(abs, herdrDir, membersFile)
+	err = readJSON(file, &doc)
+	if err != nil {
+		return refuse("%v", err)
+	}
+	if len(doc.Members) == 0 {
+		return refuse("%s has no member", file)
+	}
+	s := &Session{
+		ID: m.SessionID, Dir: m.SessionDir, Hub: m.Hub, TrustPaths: m.TrustPaths,
+		ConfigHome: filepath.Join(m.SessionDir, herdrDir, configDir),
+		StateHome:  filepath.Join(m.SessionDir, herdrDir, stateDir),
+		StateDir:   project.TeamStateDir(filepath.Dir(filepath.Dir(m.SessionDir)), m.TeamName),
+	}
+	for _, r := range doc.Members {
+		mode, _ := m.Members[r.Name].Persona["permission_mode"].(string) //nolint:errcheck,revive // "" is no mode.
+		s.Members = append(s.Members, Member{Name: r.Name, Mode: mode, Args: r.Args})
+	}
+	return s, nil
+}
+
+// readJSON reads the JSON file into v. The error names the file.
+func readJSON(file string, v any) error {
+	data, err := os.ReadFile(file) //nolint:gosec // G304: a file of the session folder.
+	if err != nil {
+		return fmt.Errorf("read session: %w", err)
+	}
+	err = json.Unmarshal(data, v)
+	if err != nil {
+		return fmt.Errorf("%s: %w", file, err)
+	}
+	return nil
+}

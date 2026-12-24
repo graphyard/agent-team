@@ -1,0 +1,1256 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package teamcore
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"testing/synctest"
+
+	"github.com/graphyard/agent-team/internal/session"
+	"github.com/graphyard/agent-team/internal/testutil"
+)
+
+const (
+	dev    = "developer"
+	lead   = "lead"
+	auto   = "auto"
+	manual = "manual"
+	// token is a marked token with the form of a real one.
+	token = "sk-ant-marked-ABCDEFGHIJ-0123456789_xyz" //nolint:gosec // G101: a made-up token.
+	// marked is a value that no output has.
+	marked = "marked-secret-value"
+
+	sessionID = "t-20261224-120000-ab12"
+	coreName  = "agent-team-" + sessionID
+	apiKey    = "ANTHROPIC_API_KEY" //nolint:gosec // G101: the name of a variable.
+	keyHelper = "apiKeyHelper"
+	projFile  = ".claude/settings.json"
+	localFile = ".claude/settings.local.json"
+	hasLock   = "lock"
+	hasRecord = "lock config record"
+	notInTime = "not ready after 2m0s"
+	noRead    = "unreadable"
+	// otherConfig is the config folder of a core that is not ours.
+	otherConfig = "/other/config"
+	members     = "members"
+)
+
+// memberSpec is one member of a test team. An empty mode is auto, and an empty
+// dir is the root of the project.
+type memberSpec struct{ name, mode, dir string }
+
+// team is a session folder with a fake hc.
+type team struct {
+	t         *testing.T
+	root, dir string
+	user      string // user is the Claude config folder of the user.
+	fake      *fake
+	host      Host
+	out, err  bytes.Buffer
+}
+
+// newTeam makes a session with the members of specs and the hub, "" for none.
+func newTeam(t *testing.T, hub string, specs ...memberSpec) *team {
+	t.Helper()
+	base := t.TempDir()
+	tm := &team{t: t, root: filepath.Join(base, "project"), user: filepath.Join(base, "user-claude")}
+	tm.dir = filepath.Join(tm.root, ".agent-team", "sessions", sessionID)
+	bin, proc := filepath.Join(base, "bin"), filepath.Join(base, "proc")
+	for _, d := range []string{bin, proc, tm.configHome(), filepath.Join(tm.dir, "herdr", "state")} {
+		tm.check(os.MkdirAll(d, 0o750))
+	}
+	for _, name := range []string{progHC, progClaude} {
+		tm.check(os.WriteFile(filepath.Join(bin, name), nil, 0o700)) //nolint:gosec // G306: a program
+	}
+	personas, trust := map[string]any{}, make([]string, 0, len(specs))
+	args := make([]map[string]any, 0, len(specs))
+	for _, m := range specs {
+		mode, dir := m.mode, m.dir
+		if mode == "" {
+			mode = auto
+		}
+		if dir == "" {
+			dir = tm.root
+		}
+		personas[m.name] = map[string]any{"persona": map[string]any{"permission_mode": mode}}
+		trust = append(trust, dir)
+		args = append(args, map[string]any{
+			keyName: m.name, "args": []string{argName, m.name, argCWD, dir, "--label", "role=" + m.name, m.name},
+		})
+	}
+	slices.Sort(trust)
+	tm.writeJSON(filepath.Join(tm.dir, "manifest.json"), map[string]any{
+		"schema": 1, "session_id": sessionID, "session_dir": tm.dir, "team_name": "t", "hub": hub,
+		members: personas, "trust_paths": slices.Compact(trust),
+	})
+	tm.writeJSON(filepath.Join(tm.dir, "herdr", "members.json"), map[string]any{members: args})
+	tm.fake = newFake(proc)
+	tm.host = Host{
+		Environ: []string{
+			varPath + "=" + bin, varHome + "=" + filepath.Join(base, "home"), varConfigDir + "=" + tm.user,
+			varToken + "=" + token, "OTHER=" + marked,
+		},
+		Proc: proc, Stdout: &tm.out, Stderr: &tm.err, run: tm.fake.run,
+	}
+	return tm
+}
+
+// twoMembers is a team with a hub that is not the last name.
+func twoMembers(t *testing.T) *team {
+	t.Helper()
+	return newTeam(t, dev, memberSpec{name: dev}, memberSpec{name: lead})
+}
+
+func (tm *team) check(err error) {
+	tm.t.Helper()
+	if err != nil {
+		tm.t.Fatal(err)
+	}
+}
+
+func (tm *team) writeJSON(file string, v any) {
+	tm.t.Helper()
+	data, err := json.Marshal(v)
+	tm.check(err)
+	tm.write(file, string(data))
+}
+
+func (tm *team) write(file, content string) {
+	tm.t.Helper()
+	tm.check(os.MkdirAll(filepath.Dir(file), 0o750))
+	tm.check(os.WriteFile(file, []byte(content), filePerm))
+}
+
+func (tm *team) set(vars ...string) { tm.host.Environ = append(tm.host.Environ, vars...) }
+
+func (tm *team) start(o StartOptions) error { return tm.host.Start(tm.t.Context(), tm.dir, o) }
+
+// startTask starts the team with the task text.
+func (tm *team) startTask(text string) error {
+	tm.t.Helper()
+	file := filepath.Join(tm.t.TempDir(), "task.md")
+	tm.write(file, text)
+	return tm.start(StartOptions{TaskFile: file})
+}
+
+// configFile is the .claude.json of the session.
+func (tm *team) configFile() string { return filepath.Join(tm.configDir(), ".claude.json") }
+
+func (tm *team) configDir() string {
+	return filepath.Join(tm.root, ".agent-team", "state", "t", "claude", sessionID)
+}
+
+func (tm *team) exists(file string) bool {
+	tm.t.Helper()
+	_, err := os.Lstat(file)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		tm.t.Fatal(err)
+	}
+	return err == nil
+}
+
+// left returns what a start left: the lock, the config, the record and the
+// number of terminals of a running core ("core 2").
+func (tm *team) left() string {
+	tm.t.Helper()
+	var parts []string
+	for _, f := range []struct{ name, path string }{
+		{hasLock, filepath.Join(tm.dir, "run.lock")},
+		{"config", tm.configFile()},
+		{"record", filepath.Join(tm.dir, "run.json")},
+	} {
+		if tm.exists(f.path) {
+			parts = append(parts, f.name)
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(tm.fake.state.Cores)) {
+		if c := tm.fake.state.Cores[name]; c != nil && c.Serve != 0 {
+			parts = append(parts, fmt.Sprintf("core %d", len(c.Terms)))
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
+// refused checks that err has each text of want, and that the start wrote
+// nothing and ran no program.
+func (tm *team) refused(err error, want ...string) {
+	tm.t.Helper()
+	tm.failed(err, want...)
+	if tm.left() != "" || len(tm.fake.lines()) > 0 || tm.exists(filepath.Dir(tm.configDir())) {
+		tm.t.Errorf("left %q after the calls %q, want nothing", tm.left(), tm.fake.lines())
+	}
+}
+
+// failed checks that err has each text of want.
+func (tm *team) failed(err error, want ...string) {
+	tm.t.Helper()
+	if err == nil {
+		tm.t.Fatalf("no error, want one with %q; stdout:\n%s", want, &tm.out)
+	}
+	for _, w := range want {
+		if !strings.Contains(err.Error(), w) {
+			tm.t.Errorf("error %q, want one with %q", err, w)
+		}
+	}
+}
+
+// hasParts checks that text has each part of want.
+func hasParts(t *testing.T, name, text string, want ...string) {
+	t.Helper()
+	for _, w := range want {
+		if !strings.Contains(text, w) {
+			t.Errorf("%s has no %q:\n%s", name, w, text)
+		}
+	}
+}
+
+// addCore adds a process of a core that the fake did not start.
+func (tm *team) addCore(pid int, role, name, config string) {
+	tm.process(pid, progCore, role, varSession+"="+name, varConfigHome+"="+config)
+}
+
+// process adds a process that the fake did not start.
+func (tm *team) process(pid int, prog, role string, env ...string) {
+	writeProcess(tm.host.Proc, pid, []string{"/usr/bin/" + prog, role}, env)
+}
+
+// core returns the core of the team in the fake.
+func (tm *team) core() *fakeCore {
+	tm.t.Helper()
+	c := tm.fake.state.Cores[coreName]
+	if c == nil {
+		tm.t.Fatal("no core started")
+		return &fakeCore{}
+	}
+	return c
+}
+
+func (tm *team) configHome() string { return filepath.Join(tm.dir, "herdr", "config") }
+
+// checkEnv checks the environment of a call of hc: no other variable of herdr,
+// the folders of the session, each other variable, and the token only for the
+// core.
+func (tm *team) checkEnv(c fakeCall) {
+	tm.t.Helper()
+	var names []string
+	for _, kv := range c.env {
+		if strings.HasPrefix(kv, "HC_") {
+			names = append(names, kv)
+		}
+	}
+	if !slices.Equal(names, []string{varSession + "=" + coreName}) ||
+		value(c.env, varConfigHome) != tm.configHome() ||
+		value(c.env, varStateHome) != filepath.Join(tm.dir, "herdr", "state") ||
+		value(c.env, "OTHER") != marked || value(c.env, varAgent) != "kept" {
+		tm.t.Errorf("%s: environment %q", c.line, c.env)
+	}
+	if gets := value(c.env, varToken) == token; gets != (c.line == callStart) {
+		tm.t.Errorf("%s: has the token: %v", c.line, gets)
+	}
+}
+
+func TestStartStartsEachMember(t *testing.T) {
+	t.Parallel()
+	tm := twoMembers(t)
+	tm.set("HC_SOCKET=/s", "HC_TERMINAL_ID=t9", "HC_SESSION=old", "XDG_CONFIG_HOME=/old", "AI_AGENT=kept")
+	tm.check(tm.start(StartOptions{}))
+	args := func(name string) string {
+		return "hc run --bg --name " + name + " --cwd " + tm.root + " --label role=" + name + " " + name
+	}
+	got := tm.fake.lines()
+	want := []string{callVersion, callStart, args(lead), args(dev)}
+	if len(got) < len(want) || !slices.Equal(got[:len(want)], want) {
+		t.Errorf("calls %q, want first %q", got, want)
+	}
+	looks := func(line string) bool {
+		return strings.HasPrefix(line, "hc get --json t") || strings.HasPrefix(line, "hc read --lines 0 t")
+	}
+	if rest := slices.DeleteFunc(got, looks); len(rest) != len(want) {
+		t.Errorf("calls %q, want only hc get and hc read on an address after the first %d", rest, len(want))
+	}
+	for _, c := range tm.fake.calls {
+		if strings.HasPrefix(c.line, progHC) {
+			tm.checkEnv(c)
+		}
+	}
+	record, err := os.ReadFile(filepath.Join(tm.dir, "run.json"))
+	var fields map[string]any
+	if err != nil || json.Unmarshal(record, &fields) != nil ||
+		!maps.Equal(fields, map[string]any{"schema": 1.0, "core": coreName}) {
+		t.Errorf("record %s, %v; want only schema 1 and core %s", record, err, coreName)
+	}
+	hasParts(t, "stdout", tm.out.String(), coreName, "0.1.23", tm.configDir(), "ready "+lead+"\n", "ready "+dev+"\n",
+		"agent-team hc '"+tm.dir+"' -- attach "+dev+"\n", "agent-team stop '"+tm.dir+"'\n")
+	if tm.err.Len() > 0 {
+		t.Errorf("stderr:\n%s", &tm.err)
+	}
+}
+
+// TestStartInClaudeSession checks that the variables of a Claude session of the
+// caller do not reach the team, and that the output names them.
+func TestStartInClaudeSession(t *testing.T) {
+	t.Parallel()
+	tm := twoMembers(t)
+	tm.set("CLAUDECODE=1", "CLAUDE_CODE_ENTRYPOINT="+marked, "AI_AGENT="+marked)
+	tm.check(tm.start(StartOptions{}))
+	for _, kv := range tm.core().Env {
+		name, _, _ := strings.Cut(kv, "=")
+		known := name == varConfigDir || name == varToken
+		if name == varAgent || (strings.HasPrefix(name, "CLAUDE") && !known) {
+			t.Errorf("the core has %s", kv)
+		}
+	}
+	hasParts(t, "stdout", tm.out.String(), "AI_AGENT, CLAUDECODE, CLAUDE_CODE_ENTRYPOINT\n")
+}
+
+func TestStartPrefix(t *testing.T) {
+	t.Parallel()
+	tm := twoMembers(t)
+	tm.check(tm.start(StartOptions{Prefix: "at-test-"}))
+	if tm.fake.state.Cores["at-test-"+sessionID] == nil {
+		t.Errorf("cores %v, want at-test-%s", tm.fake.state.Cores, sessionID)
+	}
+	bad := twoMembers(t)
+	bad.refused(bad.start(StartOptions{Prefix: "a_b"}), `"a_b"`)
+}
+
+// TestSessionConfig checks the Claude config that start makes for the session.
+func TestSessionConfig(t *testing.T) {
+	t.Parallel()
+	cases := map[string]struct {
+		prepare func(tm *team)
+		trust   string // trust replaces trust_paths, with its order.
+		want    string // want is in the error; "" is a start.
+		check   func(tm *team)
+	}{
+		"new": {
+			prepare: func(tm *team) {
+				tm.check(os.MkdirAll(filepath.Join(tm.root, "real"), 0o750))
+				tm.check(os.Symlink(filepath.Join(tm.root, "real"), filepath.Join(tm.root, "link")))
+			}, trust: "link", check: checkNewConfig,
+		},
+		"there": {
+			prepare: func(tm *team) { tm.write(tm.configFile(), writtenConfig(tm.root)) },
+			check: func(tm *team) {
+				data, err := os.ReadFile(tm.configFile())
+				if err != nil || string(data) != writtenConfig(tm.root) {
+					tm.t.Errorf("config %s, %v; want each byte as before", data, err)
+				}
+			},
+		},
+		"the folder is a link": {
+			prepare: func(tm *team) {
+				tm.check(os.MkdirAll(filepath.Dir(tm.configDir()), 0o750))
+				tm.check(os.Symlink(tm.t.TempDir(), tm.configDir()))
+			}, want: "is a link",
+		},
+		"the folder above is a link": {
+			prepare: func(tm *team) {
+				tm.check(os.MkdirAll(filepath.Dir(filepath.Dir(tm.configDir())), 0o750))
+				tm.check(os.Symlink(tm.t.TempDir(), filepath.Dir(tm.configDir())))
+			}, want: "is a link",
+		},
+		"claude fails": {
+			prepare: func(tm *team) { tm.fake.answer = answers(callVersion, "2.1.0 (Claude Code)\n", "broken\n", 7) },
+			want:    "broken",
+		},
+		"no version": {
+			prepare: func(tm *team) { tm.fake.answer = answers(callVersion, "v2 beta\n", "", 0) },
+			want:    "v2 beta",
+		},
+		"relative trust path": {trust: ".", want: `trust_paths has "."`},
+		"missing trust path":  {trust: "none", want: "none"},
+	}
+	compared := testutil.CountCases(t, 8)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			tm := newTeam(t, "", memberSpec{name: dev})
+			if c.trust != "" {
+				tm.retrust(c.trust)
+			}
+			if c.prepare != nil {
+				c.prepare(tm)
+			}
+			err := tm.start(StartOptions{})
+			if c.want == "" {
+				tm.check(err)
+				c.check(tm)
+				return
+			}
+			tm.failed(err, c.want)
+			if tm.exists(tm.configFile()) {
+				t.Error("there is a .claude.json")
+			}
+		})
+	}
+}
+
+// retrust makes dir, below the root unless it is ".", the working folder of
+// each member.
+func (tm *team) retrust(dir string) {
+	tm.t.Helper()
+	if dir != "." {
+		dir = filepath.Join(tm.root, dir)
+	}
+	tm.manifest("trust_paths", []string{dir})
+	tm.writeJSON(filepath.Join(tm.dir, "herdr", "members.json"), map[string]any{members: []map[string]any{
+		{keyName: dev, "args": []string{argName, dev, argCWD, dir, dev}},
+	}})
+}
+
+// manifest changes one field of the manifest.
+func (tm *team) manifest(key string, v any) {
+	tm.t.Helper()
+	file := filepath.Join(tm.dir, "manifest.json")
+	data, err := os.ReadFile(file) //nolint:gosec // a file of the test
+	tm.check(err)
+	m := map[string]any{}
+	tm.check(json.Unmarshal(data, &m))
+	m[key] = v
+	tm.writeJSON(file, m)
+}
+
+// writtenConfig is a config that Claude Code wrote since the first start.
+func writtenConfig(root string) string {
+	return `{"numStartups": 3, "hasCompletedOnboarding":true,"lastOnboardingVersion":"2.1.300","projects":{` +
+		strconv.Quote(root) + `:{"hasTrustDialogAccepted":true,"x":1}}}`
+}
+
+// checkNewConfig checks the modes and the keys of a new config for a working
+// folder that is a link.
+func checkNewConfig(tm *team) {
+	tm.t.Helper()
+	for file, mode := range map[string]fs.FileMode{tm.configDir(): 0o700, tm.configFile(): 0o600} {
+		info, err := os.Lstat(file)
+		if err != nil {
+			tm.t.Fatal(err)
+		}
+		if info.Mode().Perm() != mode {
+			tm.t.Errorf("%s has the mode %o, want %o", file, info.Mode().Perm(), mode)
+		}
+	}
+	data, err := os.ReadFile(tm.configFile())
+	tm.check(err)
+	var got, want map[string]any
+	tm.check(json.Unmarshal(data, &got))
+	target, err := filepath.EvalSymlinks(filepath.Join(tm.root, "real"))
+	tm.check(err)
+	tm.check(json.Unmarshal([]byte(`{"hasCompletedOnboarding":true,"lastOnboardingVersion":"2.1.358","projects":{`+
+		strconv.Quote(target)+`:{"hasTrustDialogAccepted":true}}}`), &want))
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		tm.t.Errorf("config %v, want %v", got, want)
+	}
+	entries, err := os.ReadDir(tm.configDir())
+	if err != nil || len(entries) != 1 {
+		tm.t.Errorf("entries of the config: %v, %v; want only .claude.json", entries, err)
+	}
+	call := tm.fake.calls[0]
+	if value(call.env, varConfigDir) != tm.configDir() || value(call.env, varToken) != "" {
+		tm.t.Errorf("%s has the environment %q, want the new config and no token", call.line, call.env)
+	}
+}
+
+// answers returns an answer of a fake for each call that starts with prefix.
+// "<env>" in a text is the environment of the call.
+func answers(prefix, out, errOut string, code int) func(string, *program) (int, bool) {
+	return func(line string, p *program) (int, bool) {
+		if !strings.HasPrefix(line, prefix) {
+			return 0, false
+		}
+		env := strings.Join(p.env, "\n")
+		sayf(p.stdout, "%s", strings.ReplaceAll(out, "<env>", env))
+		sayf(p.stderr, "%s", strings.ReplaceAll(errOut, "<env>", env))
+		return code, true
+	}
+}
+
+func TestStartNeedsToken(t *testing.T) {
+	t.Parallel()
+	compared := testutil.CountCases(t, 2)
+	for name, change := range map[string]func(tm *team){
+		"not set": func(tm *team) {
+			tm.host.Environ = without(tm.host.Environ, func(n string) bool { return n == varToken })
+		},
+		"empty": func(tm *team) { tm.set(varToken + "=") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			tm := twoMembers(t)
+			change(tm)
+			tm.refused(tm.start(StartOptions{}), varToken, "claude setup-token")
+		})
+	}
+}
+
+func TestStartRefusesOtherLogins(t *testing.T) {
+	t.Parallel()
+	all := []string{
+		"ANTHROPIC_AUTH_TOKEN", apiKey, "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX",
+		"CLAUDE_CODE_USE_FOUNDRY", "CLAUDE_CODE_USE_ANTHROPIC_AWS", "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
+		"CLAUDE_CODE_USE_MANTLE",
+	}
+	cases := map[string][]string{"all": all}
+	for _, name := range all {
+		cases[name] = []string{name}
+	}
+	compared := testutil.CountCases(t, 10)
+	for name, names := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			tm := twoMembers(t)
+			for _, n := range names {
+				tm.set(n + "=" + marked)
+			}
+			err := tm.start(StartOptions{})
+			tm.refused(err, "run env -u "+strings.Join(names, " -u ")+" agent-team start")
+			if strings.Contains(err.Error()+tm.out.String()+tm.err.String(), marked) {
+				t.Errorf("the value is in the output: %v", err)
+			}
+		})
+	}
+	t.Run("empty", func(t *testing.T) {
+		t.Parallel()
+		defer compared()
+		tm := twoMembers(t)
+		for _, n := range all {
+			tm.set(n + "=")
+		}
+		tm.check(tm.start(StartOptions{}))
+		if len(tm.fake.lines()) == 0 {
+			t.Error("no member started")
+		}
+	})
+}
+
+func TestStartRefusesLoginSettings(t *testing.T) {
+	t.Parallel()
+	helper := `{"apiKeyHelper":"` + marked + `"}`
+	inEnv := `{"env":{"ANTHROPIC_API_KEY":"` + marked + `"}}`
+	cases := map[string]struct{ file, content, want string }{
+		"helper in the project":    {projFile, helper, keyHelper},
+		"helper in the local file": {localFile, helper, keyHelper},
+		"env in the project":       {projFile, inEnv, apiKey},
+		"env in the local file":    {localFile, inEnv, apiKey},
+		"the second member":        {"second/" + projFile, helper, keyHelper},
+		"empty value":              {projFile, `{"env":{"ANTHROPIC_API_KEY":""}}`, ""},
+		"no file":                  {},
+		"no JSON":                  {projFile, "{" + keyHelper, ""},
+	}
+	compared := testutil.CountCases(t, 8)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			second := filepath.Join(t.TempDir(), "second")
+			tm := newTeam(t, "", memberSpec{name: dev}, memberSpec{name: lead, dir: second})
+			tm.check(os.MkdirAll(second, 0o750))
+			file := filepath.Join(tm.root, c.file)
+			if strings.HasPrefix(c.file, "second/") {
+				file = filepath.Join(filepath.Dir(second), c.file)
+			}
+			if c.file != "" {
+				tm.write(file, c.content)
+			}
+			err := tm.start(StartOptions{})
+			if c.want == "" {
+				tm.check(err)
+				if len(tm.fake.lines()) == 0 {
+					t.Error("no member started")
+				}
+				return
+			}
+			tm.refused(err, file, c.want)
+			if strings.Contains(err.Error(), marked) {
+				t.Errorf("the value is in the error: %v", err)
+			}
+		})
+	}
+}
+
+// addFiles adds each file of the project to texts, by its path.
+func (tm *team) addFiles(texts map[string]string) {
+	tm.t.Helper()
+	tm.check(filepath.WalkDir(tm.root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || !d.Type().IsRegular() {
+			return err
+		}
+		data, err := os.ReadFile(path) //nolint:gosec // a file of the test
+		if err != nil {
+			return fmt.Errorf("read a file of the project: %w", err)
+		}
+		texts[path] = string(data)
+		return nil
+	}))
+}
+
+// noToken checks that no text has a part of the token.
+func noToken(t *testing.T, texts map[string]string) {
+	t.Helper()
+	const size = 5
+	for where, text := range texts {
+		for part := range slices.Chunk([]byte(token), size) {
+			if len(part) == size && strings.Contains(text, string(part)) {
+				t.Errorf("%s has %q of the token:\n%s", where, part, text)
+			}
+		}
+	}
+}
+
+// TestTokenNowhere checks that no part of the token is in an output or in a file
+// of the project, wherever a program prints it.
+func TestTokenNowhere(t *testing.T) {
+	t.Parallel()
+	leak := "<env>\n" + varToken + "=" + token + "\n"
+	screen := func(text string) func(tm *team) {
+		return func(tm *team) {
+			tm.fake.ready = func(term *fakeTerm, _ string) {
+				term.Status, term.Screen = `{"app":"claude-code","state":"error","msg":"`+token+`"}`, text
+			}
+		}
+	}
+	cases := map[string]struct {
+		prepare func(tm *team)
+		fails   bool
+	}{
+		"success":      {func(*team) {}, false},
+		"server start": {func(tm *team) { tm.fake.answer = answers(callStart, "", leak, 1) }, true},
+		"run":          {func(tm *team) { tm.fake.answer = answers("hc run", leak, leak, 1) }, true},
+		"claude":       {func(tm *team) { tm.fake.answer = answers("claude", leak, leak, 0) }, true},
+		"screen":       {screen(leak), true},
+		"wrapped": {
+			screen("│ token " + token[:5] + " │\n│ " + token[5:20] + "\n\n  │ " + token[20:] + "\n"), true,
+		},
+	}
+	compared := testutil.CountCases(t, 6)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			tm := twoMembers(t)
+			c.prepare(tm)
+			err := tm.start(StartOptions{})
+			if (err != nil) != c.fails {
+				t.Fatalf("start = %v, want an error: %v", err, c.fails)
+			}
+			texts := map[string]string{"stdout": tm.out.String(), "stderr": tm.err.String(), "error": fmt.Sprint(err)}
+			if c.fails && !strings.Contains(texts["stderr"]+texts["error"], tokenMark) {
+				t.Errorf("no %s in %q", tokenMark, texts)
+			}
+			tm.addFiles(texts)
+			if len(texts) < 6 {
+				t.Errorf("compared only %d texts", len(texts))
+			}
+			noToken(t, texts)
+			if core := tm.fake.state.Cores[coreName]; core != nil && value(core.Env, varToken) != token {
+				t.Error("the core has no token")
+			}
+		})
+	}
+}
+
+func TestStartNamesUserConfig(t *testing.T) {
+	t.Parallel()
+	const home = "/home/u"
+	cases := map[string]struct {
+		vars []string
+		want string // want is the folder that the core gets; "" is a refusal.
+	}{
+		"set":                        {[]string{varConfigDir + "=<there>"}, "<there>"},
+		"not set":                    {nil, home + "/.claude"},
+		"empty":                      {[]string{varConfigDir + "="}, home + "/.claude"},
+		"missing on the disk":        {[]string{varConfigDir + "=/none/claude"}, "/none/claude"},
+		"relative":                   {[]string{varConfigDir + "=claude"}, ""},
+		"an earlier start":           {[]string{varConfigDir + "=/old/session", varUserConfig + "=/first"}, "/first"},
+		"an earlier start, relative": {[]string{varConfigDir + "=/old/session", varUserConfig + "=first"}, ""},
+	}
+	compared := testutil.CountCases(t, 7)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			tm := twoMembers(t)
+			there := t.TempDir()
+			tm.host.Environ = without(tm.host.Environ, func(n string) bool { return n == varConfigDir })
+			tm.set(varHome + "=" + home)
+			for _, kv := range c.vars {
+				tm.set(strings.ReplaceAll(kv, "<there>", there))
+			}
+			err := tm.start(StartOptions{})
+			if c.want == "" {
+				tm.refused(err, varUserConfig, "relative")
+				return
+			}
+			tm.check(err)
+			env := tm.core().Env
+			if got, want := value(env, varUserConfig), strings.ReplaceAll(c.want, "<there>", there); got != want {
+				t.Errorf("%s = %q, want %q", varUserConfig, got, want)
+			}
+			if got := value(env, varConfigDir); got != tm.configDir() {
+				t.Errorf("%s = %q, want %q", varConfigDir, got, tm.configDir())
+			}
+		})
+	}
+}
+
+func TestStartPrintsNoOtherValue(t *testing.T) {
+	t.Parallel()
+	tm := twoMembers(t)
+	tm.fake.ready = func(term *fakeTerm, _ string) { term.State, term.Exit = stEnded, 1 }
+	err := tm.start(StartOptions{})
+	tm.failed(err, "2 of 2 members")
+	if strings.Contains(tm.out.String()+tm.err.String()+fmt.Sprint(err), marked) {
+		t.Errorf("a value of the environment is in the output:\n%s%s%v", &tm.out, &tm.err, err)
+	}
+}
+
+// oneRun checks that start called hc run one time, and nothing that writes into
+// a terminal.
+func (tm *team) oneRun() {
+	tm.t.Helper()
+	runs := 0
+	for _, line := range tm.fake.lines() {
+		switch {
+		case strings.HasPrefix(line, "hc run"):
+			runs++
+		case strings.HasPrefix(line, "hc get"), strings.HasPrefix(line, "hc read"):
+		case line == callStart, line == callVersion:
+		default:
+			tm.t.Errorf("call %q", line)
+		}
+	}
+	if runs != 1 {
+		tm.t.Errorf("%d runs, want 1", runs)
+	}
+}
+
+func TestStartReadsFirstMessage(t *testing.T) {
+	t.Parallel()
+	const sent, idle, done = `{"sent":true}`, "screen-idle.txt", "screen-done.txt"
+	cases := map[string]struct {
+		first, status, screen string
+		want                  string // want is in stderr; "" is ready.
+	}{
+		"idle":           {sent, statusIdle, recorded(idle), ""},
+		"working":        {sent, statusWorking, recorded(done), ""},
+		"done":           {sent, statusDone, recorded(done), ""},
+		"no footer":      {sent, statusDone, "the screen\n", notInTime},
+		"auto mode only": {sent, statusDone, "the screen\nauto mode only\n", notInTime},
+		"not sent": {
+			`{"sent":false,"reason":"a dialog"}`, statusIdle, "the screen\n" + footer,
+			"the task was not sent: a dialog",
+		},
+		"no field": {"", statusIdle, "the screen\n" + footer, "first_message.sent"},
+	}
+	compared := testutil.CountCases(t, 7)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			synctest.Test(t, func(t *testing.T) {
+				tm := newTeam(t, "", memberSpec{name: dev})
+				tm.fake.ready = func(term *fakeTerm, _ string) {
+					term.FirstMessage, term.Status, term.Screen = c.first, c.status, c.screen
+				}
+				err := tm.startTask("the task")
+				tm.oneRun()
+				if c.want == "" {
+					tm.check(err)
+					hasParts(t, "stdout", tm.out.String(), "ready "+dev)
+					return
+				}
+				tm.failed(err, "1 of 1 members")
+				hasParts(t, "stderr", tm.err.String(), dev, c.want, "the screen")
+				if name == "no field" {
+					hasParts(t, "stderr", tm.err.String(), "0.1.23")
+				}
+			})
+		})
+	}
+}
+
+func TestStartGivesTaskToHub(t *testing.T) {
+	t.Parallel()
+	const text = "- Read the plan.\nThen begin.\n"
+	runs := func(tm *team) []string {
+		return slices.DeleteFunc(tm.fake.lines(), func(l string) bool { return !strings.HasPrefix(l, "hc run") })
+	}
+	compared := testutil.CountCases(t, 3)
+	t.Run("hub", func(t *testing.T) {
+		t.Parallel()
+		defer compared()
+		for _, task := range []string{"", text} {
+			tm := newTeam(t, lead, memberSpec{name: dev}, memberSpec{name: lead}, memberSpec{name: "reviewer"})
+			if task == "" {
+				tm.check(tm.start(StartOptions{}))
+			} else {
+				tm.check(tm.startTask(task))
+			}
+			got := runs(tm)
+			if len(got) != 3 {
+				t.Fatalf("runs %q, want 3", got)
+			}
+			end := " " + lead
+			if task != "" {
+				end += " " + task
+			}
+			if !strings.HasSuffix(got[0], " "+dev) || !strings.HasSuffix(got[1], " reviewer") ||
+				!strings.HasSuffix(got[2], end) {
+				t.Errorf("runs %q, want %s, reviewer and then %s, only it with the text %q", got, dev, lead, task)
+			}
+		}
+	})
+	t.Run("one member", func(t *testing.T) {
+		t.Parallel()
+		defer compared()
+		tm := newTeam(t, "", memberSpec{name: dev})
+		tm.check(tm.startTask(text))
+		if got := runs(tm); len(got) != 1 || !strings.HasSuffix(got[0], " "+dev+" "+text) {
+			t.Errorf("runs %q, want the text", got)
+		}
+	})
+	t.Run("no hub", func(t *testing.T) {
+		t.Parallel()
+		defer compared()
+		tm := newTeam(t, "", memberSpec{name: dev}, memberSpec{name: lead})
+		tm.refused(tm.startTask(text), "messages.hub")
+	})
+}
+
+// memberState is what hc shows of a member, and what start says to it.
+type memberState struct {
+	mode, state, status, screen string
+	task, unsent                bool   // task gives it a task, and unsent one that does not arrive.
+	exit, get                   int    // get is an exit code of hc get, or 0.
+	want                        string // want is in stderr; "" is ready.
+}
+
+// show puts the state into the answers of the fake.
+func (c *memberState) show(tm *team) {
+	tm.fake.ready = func(term *fakeTerm, _ string) {
+		term.Status, term.Screen, term.Exit = c.status, c.screen, c.exit
+		if c.state != "" {
+			term.State = c.state
+		}
+		if c.unsent {
+			term.FirstMessage = `{"sent":false,"reason":"busy"}`
+		}
+	}
+	if c.get != 0 {
+		tm.fake.answer = answers("hc get", "", `{"error":{"kind":"not_found"}}`, c.get)
+	}
+}
+
+// check starts a member in the state c.
+func (c *memberState) check(t *testing.T) {
+	t.Helper()
+	tm := newTeam(t, "", memberSpec{name: dev, mode: c.mode})
+	c.show(tm)
+	var err error
+	if c.task || c.unsent {
+		err = tm.startTask("x")
+	} else {
+		err = tm.start(StartOptions{})
+	}
+	tm.oneRun()
+	if c.want == "" {
+		tm.check(err)
+		hasParts(t, "stdout", tm.out.String(), "ready "+dev)
+		return
+	}
+	tm.failed(err, "1 of 1 members")
+	hasParts(t, "stderr", tm.err.String(), dev, c.want, c.screen, coreName+" runs", "agent-team stop")
+	if strings.Contains(tm.out.String(), "ready "+dev) {
+		t.Errorf("stdout says ready:\n%s", &tm.out)
+	}
+}
+
+// TestMemberStates checks each state of a member, and that start presses no key.
+func TestMemberStates(t *testing.T) {
+	t.Parallel()
+	const screen = "the screen\n"
+	cases := map[string]memberState{
+		"starting":               {status: statusNull, screen: screen, want: notInTime},
+		"ready":                  {status: statusIdle, screen: screen + footer},
+		"ready with a task":      {task: true, status: statusWorking, screen: screen + footer},
+		"task not sent":          {unsent: true, status: statusIdle, screen: screen + footer, want: "not sent"},
+		"dialog":                 {status: statusTrust, screen: screen, want: "trust this folder"},
+		"dialog with no status":  {mode: manual, status: statusNull, screen: screen, want: notInTime},
+		"error":                  {status: statusError, screen: screen + footer, want: `"error"`},
+		"ended":                  {state: stEnded, exit: 3, status: statusNull, screen: screen, want: "exit code 3"},
+		"gone":                   {get: 3, status: statusIdle, want: "the core ended during the start"},
+		"auto, no footer":        {status: statusIdle, screen: screen, want: notInTime},
+		"auto, only":             {status: statusIdle, screen: screen + "auto mode only", want: notInTime},
+		"manual, without footer": {mode: manual, status: statusIdle, screen: screen},
+	}
+	compared := testutil.CountCases(t, 12)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			synctest.Test(t, func(t *testing.T) {
+				c.check(t)
+			})
+		})
+	}
+}
+
+// TestStartRefuses checks each state of the core in which start does not go on.
+func TestStartRefuses(t *testing.T) {
+	t.Parallel()
+	const pid = 77
+	cases := map[string]struct {
+		prepare func(tm *team)
+		want    []string
+	}{
+		"ours": {func(tm *team) {
+			tm.addCore(pid, roleServe, coreName, tm.configHome())
+		}, []string{"the team runs already", "77"}},
+		"name taken": {func(tm *team) {
+			tm.addCore(pid, roleServe, coreName, otherConfig)
+		}, []string{coreName, "77", "/other/config"}},
+		"name taken by a holder": {func(tm *team) {
+			tm.addCore(pid, roleHold, coreName, otherConfig)
+		}, []string{coreName, "77", "/other/config"}},
+		"other name": {func(tm *team) {
+			tm.addCore(pid, roleServe, "by-hand", tm.configHome())
+		}, []string{"by-hand", "77"}},
+		"holder only": {func(tm *team) {
+			tm.addCore(pid, roleHold, coreName, tm.configHome())
+		}, []string{"holder", "77"}},
+		noRead: {func(tm *team) { tm.unreadable(pid) }, []string{"cannot read", "77"}},
+	}
+	compared := testutil.CountCases(t, 7)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			tm := twoMembers(t)
+			c.prepare(tm)
+			tm.failed(tm.start(StartOptions{}), c.want...)
+			if tm.left() != hasLock || len(tm.fake.lines()) > 0 {
+				t.Errorf("left %q after the calls %q, want only the lock", tm.left(), tm.fake.lines())
+			}
+		})
+	}
+	t.Run("the cores of others", func(t *testing.T) {
+		t.Parallel()
+		defer compared()
+		tm := twoMembers(t)
+		tm.process(70, progCore, roleServe, "PATH=/bin")
+		tm.addCore(71, roleServe, "other", otherConfig)
+		tm.process(72, "vim", roleServe, "HC_SESSION="+coreName, "XDG_CONFIG_HOME="+tm.configHome())
+		tm.process(73, progCore, "connect", "HC_SESSION="+coreName, "XDG_CONFIG_HOME="+tm.configHome())
+		tm.check(tm.start(StartOptions{}))
+		if len(tm.fake.lines()) == 0 {
+			t.Error("no member started")
+		}
+	})
+}
+
+// unreadable adds a herdr-core process of this user whose environment cannot
+// be read: the file is a folder, so that also root cannot read it.
+func (tm *team) unreadable(pid int) {
+	tm.t.Helper()
+	dir := filepath.Join(tm.host.Proc, strconv.Itoa(pid))
+	tm.write(filepath.Join(dir, "cmdline"), "/usr/bin/"+progCore+"\x00"+roleServe+"\x00")
+	tm.write(filepath.Join(dir, "status"), fmt.Sprintf("Name:\therdr-core\nUid:\t%d\t0\t0\t0\n", os.Getuid()))
+	tm.check(os.MkdirAll(filepath.Join(dir, "environ"), 0o750))
+}
+
+// TestStartChecksTask checks the task file, before anything starts.
+func TestStartChecksTask(t *testing.T) {
+	t.Parallel()
+	compared := testutil.CountCases(t, 4)
+	for name, c := range map[string]struct {
+		size int
+		text string
+		want string
+	}{
+		"blank":     {1, " \n", "is empty"},
+		"too large": {100<<10 + 1, "x", "larger than 100 KiB"},
+		"missing":   {0, "", "no such file"},
+		"largest":   {100 << 10, "x", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			tm := twoMembers(t)
+			var err error
+			if c.size == 0 {
+				err = tm.start(StartOptions{TaskFile: filepath.Join(t.TempDir(), "none")})
+			} else {
+				err = tm.startTask(strings.Repeat(c.text, c.size))
+			}
+			if c.want == "" {
+				tm.check(err)
+				return
+			}
+			tm.refused(err, c.want)
+		})
+	}
+}
+
+// TestStartFailsAtEachStep compares what is there after a failure in each step.
+func TestStartFailsAtEachStep(t *testing.T) {
+	t.Parallel()
+	cases := map[string]struct {
+		prepare func(tm *team)
+		want    string // want is in the error.
+		left    string
+	}{
+		"1, hc is missing": {
+			func(tm *team) { tm.check(os.Remove(filepath.Join(value(tm.host.Environ, varPath), progHC))) },
+			"hc is not on the PATH", "",
+		},
+		"1, claude is missing": {
+			func(tm *team) { tm.check(os.Remove(filepath.Join(value(tm.host.Environ, varPath), progClaude))) },
+			"claude is not on the PATH", "",
+		},
+		"2, the core runs": {func(tm *team) {
+			tm.addCore(7, roleServe, coreName, tm.configHome())
+		}, "runs already", hasLock},
+		"3, the config": {func(tm *team) { tm.fake.answer = answers("claude", "", "x", 1) }, callVersion, hasLock},
+		"3, the record": {
+			func(tm *team) { tm.check(os.MkdirAll(filepath.Join(tm.dir, "run.json", "x"), 0o750)) },
+			"run.json", hasRecord,
+		},
+		"4, the core": {
+			func(tm *team) { tm.fake.answer = answers(callStart, "", "no core\n", 1) }, "no core", hasRecord,
+		},
+		"5, the first member": {
+			func(tm *team) { tm.fake.answer = answers("hc run", "", "no member\n", 1) },
+			"2 of 2 members", hasRecord + " core 0",
+		},
+		"5, the second member": {
+			func(tm *team) { tm.fake.answer = answers("hc run --bg --name "+dev, "", "no member\n", 1) },
+			"2 of 2 members", hasRecord + " core 1",
+		},
+		"6, a member": {func(tm *team) {
+			tm.fake.ready = func(term *fakeTerm, _ string) {
+				if term.Name == lead {
+					term.State = stEnded
+				}
+			}
+		}, "1 of 2 members", hasRecord + " core 2"},
+	}
+	compared := testutil.CountCases(t, 9)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			tm := twoMembers(t)
+			c.prepare(tm)
+			tm.failed(tm.start(StartOptions{}), c.want)
+			if got := tm.left(); got != c.left {
+				t.Errorf("left %q, want %q", got, c.left)
+			}
+			if core := strings.Contains(c.left, "core"); core != strings.Contains(tm.err.String(), "agent-team stop") {
+				t.Errorf("a core runs: %v, but stderr is\n%s", core, &tm.err)
+			}
+		})
+	}
+}
+
+// TestStartExitCodeOfRun checks that an output with an address is a start with
+// any exit code.
+func TestStartExitCodeOfRun(t *testing.T) {
+	t.Parallel()
+	tm := newTeam(t, "", memberSpec{name: dev})
+	fakeRun := tm.fake.run
+	tm.host.run = func(ctx context.Context, p *program) (int, error) {
+		code, err := fakeRun(ctx, p)
+		if len(p.args) > 0 && p.args[0] == cmdRun {
+			code = 9
+		}
+		return code, err
+	}
+	tm.check(tm.start(StartOptions{}))
+	hasParts(t, "stdout", tm.out.String(), "ready "+dev)
+}
+
+func TestStartReadsServerStart(t *testing.T) {
+	t.Parallel()
+	const long = "a-prefix-that-makes-the-name-of-the-core-longer-than-a-socket-path-"
+	compared := testutil.CountCases(t, 4)
+	for name, c := range map[string]struct {
+		prefix, output string
+		want           []string
+	}{
+		"live terminals": {
+			"", with("server-start-again.json", "pid", "1001"), []string{"a core ran already", "build again"},
+		},
+		"another core": {"", with("server-start.json", "pid", "555"), []string{"555"}},
+		"no pid":       {"", `{"live":0,"version":"0.9"}`, []string{"pid", "0.9"}},
+		"long name":    {long, "", []string{"is too long here", "--hc-prefix", "--id"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			tm := twoMembers(t)
+			tm.addCore(555, roleServe, "other", otherConfig)
+			if c.output != "" {
+				tm.fake.answer = func(line string, p *program) (int, bool) {
+					if line != callStart {
+						return 0, false
+					}
+					tm.fake.start(coreName, p.env)
+					sayf(p.stdout, "%s", c.output)
+					return 0, true
+				}
+			}
+			tm.failed(tm.start(StartOptions{Prefix: c.prefix}), c.want...)
+			for _, line := range tm.fake.lines() {
+				if strings.HasPrefix(line, "hc run") {
+					t.Errorf("call %q", line)
+				}
+			}
+		})
+	}
+}
+
+// TestStartTwice holds the first start in its first call of a program.
+func TestStartTwice(t *testing.T) {
+	t.Parallel()
+	tm := twoMembers(t)
+	reached, release, first := make(chan struct{}), make(chan struct{}), make(chan error)
+	held := tm.host
+	held.run = func(ctx context.Context, p *program) (int, error) {
+		if filepath.Base(p.path) == progClaude {
+			close(reached)
+			<-release
+		}
+		return tm.fake.run(ctx, p)
+	}
+	go func() { first <- held.Start(t.Context(), tm.dir, StartOptions{}) }()
+	select {
+	case <-reached:
+	case err := <-first:
+		t.Fatalf("the first start ended before it ran claude: %v", err)
+	}
+	second := Host{Environ: tm.host.Environ, Proc: tm.host.Proc, run: tm.fake.run}
+	err := second.Start(t.Context(), tm.dir, StartOptions{})
+	if err == nil || !strings.Contains(err.Error(), "another agent-team command") {
+		t.Errorf("the second start: %v, want the error of the lock", err)
+	}
+	err = second.Stop(t.Context(), tm.dir)
+	if err == nil || !strings.Contains(err.Error(), "another agent-team command") {
+		t.Errorf("a stop during the start: %v, want the error of the lock", err)
+	}
+	close(release)
+	tm.check(<-first)
+	if n := len(slices.DeleteFunc(tm.fake.lines(), func(l string) bool { return l != callStart })); n != 1 {
+		t.Errorf("%d cores started, want 1", n)
+	}
+}
+
+// TestStartCoreEnds checks a core that ends after one member was ready: no member
+// is ready then, and start looks at no other one, which would start a new core.
+func TestStartCoreEnds(t *testing.T) {
+	t.Parallel()
+	tm := newTeam(t, "", memberSpec{name: dev}, memberSpec{name: lead}, memberSpec{name: "reviewer"})
+	tm.fake.answer = answers("hc get --json t2", "", `{"error":{"kind":"not_found"}}`, exitNotFound)
+	tm.failed(tm.start(StartOptions{}), "3 of 3 members")
+	if strings.Contains(tm.out.String(), "ready") {
+		t.Errorf("stdout:\n%s", &tm.out)
+	}
+	if lines := tm.fake.lines(); lines[len(lines)-1] != "hc get --json t2" {
+		t.Errorf("calls %q, want none after the one that found no terminal", lines)
+	}
+}
+
+// TestStartInterrupted checks ctrl+c while start waits: it calls hc no more, and
+// says how to go on.
+func TestStartInterrupted(t *testing.T) {
+	t.Parallel()
+	tm := newTeam(t, "", memberSpec{name: dev})
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	tm.fake.answer = func(line string, _ *program) (int, bool) {
+		if strings.HasPrefix(line, "hc get") {
+			cancel()
+		}
+		return 0, false
+	}
+	tm.fake.ready = func(term *fakeTerm, _ string) { term.Status = statusNull }
+	tm.failed(tm.host.Start(ctx, tm.dir, StartOptions{}), "1 of 1 members")
+	hasParts(t, "stderr", tm.err.String(), "interrupted", coreName+" runs", "agent-team stop")
+}
+
+// TestStartLooksAgain checks an answer of hc get that is no JSON: the next look
+// decides. The context is nil, which never ends.
+func TestStartLooksAgain(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		tm := newTeam(t, "", memberSpec{name: dev})
+		looks := 0
+		tm.fake.answer = func(line string, p *program) (int, bool) {
+			if !strings.HasPrefix(line, "hc get") {
+				return 0, false
+			}
+			looks++
+			if looks < 3 {
+				sayf(p.stdout, "busy\n")
+			}
+			return 1, looks < 3
+		}
+		var never context.Context
+		tm.check(tm.host.Start(never, tm.dir, StartOptions{}))
+		if looks != 3 {
+			t.Errorf("%d looks, want 3", looks)
+		}
+	})
+}
+
+// TestStartOnNoProc checks a system with no process folder: only the output of
+// hc server start decides.
+func TestStartOnNoProc(t *testing.T) {
+	t.Parallel()
+	tm := twoMembers(t)
+	tm.host.Proc = filepath.Join(t.TempDir(), "none")
+	tm.check(tm.start(StartOptions{}))
+	again := tm.start(StartOptions{})
+	tm.failed(again, "a core ran already")
+}
+
+// TestCommandsCheckTheSession checks that each command refuses a folder that is
+// no session, and runs nothing.
+func TestCommandsCheckTheSession(t *testing.T) {
+	t.Parallel()
+	compared := testutil.CountCases(t, 4)
+	for name, command := range map[string]func(*Host, string) error{
+		"start": func(h *Host, dir string) error { return h.Start(context.Background(), dir, StartOptions{}) },
+		"stop":  func(h *Host, dir string) error { return h.Stop(context.Background(), dir) },
+		"hc": func(h *Host, dir string) error {
+			_, err := h.HC(context.Background(), dir, []string{"ls"})
+			return err
+		},
+		"print": func(h *Host, dir string) error { return h.PrintEnv(dir) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			tm := twoMembers(t)
+			err := command(&tm.host, tm.root)
+			if !errors.Is(err, session.ErrFolder) || len(tm.fake.lines()) > 0 {
+				t.Errorf("%v after the calls %q, want session.ErrFolder and no call", err, tm.fake.lines())
+			}
+		})
+	}
+}

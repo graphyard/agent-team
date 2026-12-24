@@ -16,7 +16,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -371,32 +370,6 @@ func userPlugins(configDir string) ([]string, error) {
 	return slices.Compact(names), nil
 }
 
-// procsWithEnv returns the IDs of the processes below the proc folder
-// procRoot whose environment holds the entry kv ("NAME=value"), sorted. A
-// process that it cannot read, such as one that ended, does not count.
-func procsWithEnv(procRoot, kv string) ([]int, error) {
-	entries, err := os.ReadDir(procRoot)
-	if err != nil {
-		return nil, fmt.Errorf("processes: %w", err)
-	}
-	var pids []int
-	for _, e := range entries {
-		pid, err := strconv.Atoi(e.Name())
-		if err != nil {
-			continue
-		}
-		data, err := os.ReadFile(filepath.Join(procRoot, e.Name(), "environ")) //nolint:gosec // G304: a proc file
-		if err != nil {
-			continue
-		}
-		if slices.Contains(strings.Split(string(data), "\x00"), kv) {
-			pids = append(pids, pid)
-		}
-	}
-	slices.Sort(pids)
-	return pids, nil
-}
-
 // checkTokenEconomizer returns an error that matches errTE unless teHome
 // holds the state of a repository and no errors.log. A hook that cannot
 // import its package also exits 0 and prints {}, so only the state files
@@ -724,38 +697,6 @@ func TestCheckTokenEconomizer(t *testing.T) {
 				t.Errorf("checkTokenEconomizer = %v, want ok %v", err, c.ok)
 			}
 		})
-	}
-}
-
-func TestProcsWithEnv(t *testing.T) {
-	t.Parallel()
-	root := t.TempDir()
-	const kv = "TOKENECONOMIZER_HOME=/tmp/te"
-	for pid, environ := range map[string]string{
-		"12":   "PATH=/bin\x00" + kv + "\x00",
-		"7":    kv,
-		"30":   "PATH=/bin\x00" + kv + "x\x00",
-		"self": kv,
-	} {
-		err := os.MkdirAll(filepath.Join(root, pid), 0o750)
-		if err == nil {
-			err = os.WriteFile(filepath.Join(root, pid, "environ"), []byte(environ), 0o600)
-		}
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	err := os.MkdirAll(filepath.Join(root, "40"), 0o750)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := procsWithEnv(root, kv)
-	if err != nil || !slices.Equal(got, []int{7, 12}) {
-		t.Errorf("procsWithEnv = %v, %v; want [7 12]", got, err)
-	}
-	_, err = procsWithEnv(filepath.Join(root, "none"), kv)
-	if err == nil {
-		t.Error("missing proc folder: no error")
 	}
 }
 

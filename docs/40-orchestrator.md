@@ -2,9 +2,13 @@
 
 > **Status:** Partly implemented (S2g).
 > Built: the [guard and the member boundary](20-config-generator.md#the-guard-and-the-member-boundary)
-> of section 7.11, and the command `agent-team task cleanup` of section 5.2.
-> Not yet: the other delivery steps, and the live test of each deny rule that
-> S2g names.
+> of section 7.11, and the commands `agent-team task cleanup`, and `agent-team
+> start`, `stop` and `hc` of section 5.2
+> ([ADR 0053](90-decisions/0053-start-and-stop.md)).
+> Not yet: of section 5.2, the removal of the session folder with `stop --keep`,
+> `start --app`, `start --check`, step 2 of `start`, `stop` of one member and the
+> hold; the viewer and the spaces of section 5.10; the other delivery steps, and
+> the live test of each deny rule that S2g names.
 
 This page describes how a team run starts and stops, how the state of each
 member reaches a person or the orchestrator, who talks to the user, how a run
@@ -64,7 +68,8 @@ Goals:
 - A member gets a fresh context from a new process, not from `/clear`.
 - Only the orchestrator talks to the user. The other members cannot open a
   question dialog.
-- A run is one task. It ends with a hand-off file on main (R33). A short
+- A run has at most two lanes with one task each. It ends when the lanes meet,
+  with a hand-off file on main (R33). A short
   improve step runs after every two or three landed tasks (R34,
   [ADR 0042](90-decisions/0042-short-improve-steps.md)).
 - Each repeated mistake of the lessons gets a mechanism: a command, a
@@ -85,8 +90,8 @@ Goals:
 
 Non-goals:
 
-- [Parallel developers](45-parallel-developers.md) (`B-059`, R29). One task runs at a time, and its
-  members work in order.
+- [Parallel developers](45-parallel-developers.md) on one task (`B-059`, R29). The members of a
+  task work in order.
 - Two teams in one project at the same time. The start refuses it.
 - A hard security boundary between the members. herdr has no access
   control ([baseline](10-research/10-herdr-baseline.md), section 4). The
@@ -117,7 +122,7 @@ Anti-goals:
 |---|---|---|
 | Edit the wrappers `team.sh` and `gui.sh` with the path of each new session, and start each member with the loop of the README. | Research note, section 4 ("Wrappers"); README, "Run a team under herdr" | `start`, `hc`, `hc --print-env` (section 5.2) |
 | Find a stale core after a rebuild while the app is open. | G6 | a core name for each build (section 5.2) |
-| Answer the trust prompts by a click, for each member. | Run 2026-12-12 D5; G4 | the trust answer of `start` (section 5.2) |
+| Answer the trust prompts by a click, for each member. | Run 2026-12-12 D5; G4 | the Claude config of a session, from `start` (section 5.2) |
 | Watch each member for turn ends and dialogs. Two owner questions waited until the owner saw them in a pane. | Run additive-list-merge (`.agent-team/feedback/runs/2026-12-14-additive-list-merge.md` at commit `838757d`), owner stops (c) and (e) | `watch` (section 5.2), and the notes of `hc` to the orchestrator (section 5.3) |
 | Give a member a fresh context with `/clear`, or stop for the owner before a verdict. | Run 2026-12-12 (`.agent-team/feedback/runs/2026-12-12-agent-team-gitignore.md` at commit `838757d`) D15; run commit-check-script (`.agent-team/feedback/runs/2026-12-14-commit-check-script.md` at commit `838757d`) P-8; run additive-list-merge, analysis item 2 | `restart` (section 5.2) |
 | Answer the multi-tab question dialogs of the lead by keyboard. A stray text became the answer of one tab. | Run 2026-12-12 D6; run commit-check-script P-9 | one user channel (section 5.5) |
@@ -248,42 +253,52 @@ that it starts is its child (H7, P3).
 example `at-test-` for the dogfood environment (G3). Each build gets its
 own core, so a stale core of an older build is never used (H4).
 
-**The start record.** `start` writes `state/run.json` in the session
-folder: the core name, the start time, and the model and effort of each
-member. The build writes into `manifest.json` the commit of the project
+**The start record.** `start` writes `run.json` in the session folder before it starts the
+core: the core name. `manifest.json` has the model and the effort of each member.
+The build writes into `manifest.json` the commit of the project
 checkout and whether it had changes, because R33 asks for "the build
 commit that the team ran on", and the hand-off of 2026-12-14 found a build
 with two untracked patches.
 
-`agent-team start <session> [--task <file>] [--hc-prefix <prefix>] [--check]`:
+**Is the core running?** The commands look for a process `herdr-core serve` or
+`herdr-core hold` with the config folder of the session in its environment, also through a link. They do not
+ask `hc`, which starts a stopped core
+([U2](10-research/40-readme-probes.md#u2-commands-that-start-a-stopped-core)). With no
+`/proc`, `stop` cannot confirm the end of the core.
 
-1. Refuse when the core name is running (`hc server status`).
+`agent-team start [--task <file>] [--hc-prefix <prefix>] [--app] [--check] <session>`:
+
+1. Refuse when a core runs with the name or the folder of this session. Refuse `--task` for
+   a team with no hub (`messages.hub`), except a team of one member.
 2. Except with `--check`: refuse when the start record of another session
    of the same project names a core that is running. Refuse when a setting
    can turn the send-message hook off: `disableAllHooks` in
    `.claude/settings.json` or `.claude/settings.local.json` of the
    project, or managed settings with `allowManagedHooksOnly` or
    `disableAllHooks` (P9).
-3. Run `hc server start`, with the agent environment of the caller passed on
-   explicitly (S2a1, section 7.2, part 1).
-4. Start the members. In a team with an orchestrator, start only the
-   orchestrator: it starts the others as its children (section 5.3). In a
-   team with no orchestrator, start each member in the order of
-   `members.json`. The task of `--task` goes into the `hc run` command of
-   the first member that starts (R20, H5).
-5. Wait until each member that started shows that it is ready (auto mode on),
-   and check it with `hc get` (P4a, S2a1, section 7.2, part 4):
-   `first_message.sent` is true when it got a task, and the status is not
-   `blocked`. For a blocked member, read its screen (`hc read --lines 0`).
-   When the screen is the trust prompt of Claude Code for a path in
-   `trust_paths` of the build, accept it (owner decision D5 of the backlog
-   item on the trust prompt; keys from P4b) and check again. A trust prompt
-   for a path that exists only during a run, such as a task worktree, is
-   never accepted (owner decision of 2026-12-15). Else stop, and print the
-   member name and the screen. Never answer another dialog (R21).
-6. Write the start record. When the herdr app runs for the team core, make
-   the team space (section 5.10). Print the command that attaches to the first
-   member.
+3. Make the Claude config of the session, which trusts the `trust_paths` of the build, and write the start
+   record. Run `hc server start` with the environment of the caller, without its `HC_*` variables, and with
+   `CLAUDE_CONFIG_DIR` set to that config. The members log in with `CLAUDE_CODE_OAUTH_TOKEN`: refuse without it.
+   Refuse with a login that Claude Code takes first: a value of `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, or
+   `CLAUDE_CODE_USE_` with `BEDROCK`, `VERTEX`, `FOUNDRY`, `ANTHROPIC_AWS`, `ANTHROPIC_GOOGLE_CLOUD` or `MANTLE`, in the
+   environment or in `env` of the project or local settings of a working folder, or `apiKeyHelper` there (ADR 0053). Refuse when the output has live terminals, or a process
+   that is not the core of this session.
+4. Start the members. In a team with an orchestrator, start only the orchestrator: it starts
+   the others as its children (section 5.3), and it gets the task of `--task`. In a team with
+   no orchestrator, start each member in the order of `members.json`, but the hub last, because
+   it hands work to the others. The task goes to the hub, or to the only member. It goes into
+   the `hc run` command of that member (R20, H5).
+5. Wait until each member is ready: its status is `idle`, and in the `auto` mode its screen has "auto mode on", with a
+   word end after it. With a task, the same rule holds for the screen, the status can also be `working` or `done`, and
+   `first_message.sent` is true in the output of `hc run`. `hc get`
+   shows this field only for a message that was not sent. Never answer a dialog (R21). A trust prompt
+   comes only for a path that is not in `trust_paths` (owner decision of 2026-12-15).
+6. If a member is not ready, print its name and its screen, and fail. The core stays, so
+   that a person can answer. Else print the command that attaches to the hub,
+   or with no hub to the first member.
+
+A change of a persona or a fragment reaches a member only with a new build and a
+new `start`.
 
 With `--check`, `start` starts each member with no task in a core of its
 own, runs step 5 for each one, and stops that core. It shows that each
@@ -292,20 +307,24 @@ dialog, and that each member reaches idle. It runs no turn, so it does not
 show that a prompt says what it should, or that a hook script path works:
 R19 asks `agent-team smoke` for that, with one cheap turn.
 
-`agent-team stop <session> [<member>]`: with a member, end that member only
-(`hc kill`, `hc rm`). Without one, end each member, then the core of this
-session only with `hc server stop` (H10). Then check that the core process
-is gone, and not with `hc server status`, which starts a stopped core again
-([U2](10-research/40-readme-probes.md#u2-commands-that-start-a-stopped-core)).
-If the core answers again, say that an open
-herdr app window is the likely cause (H4, P11). Also stop the private empty
-cores of section 5.8.
+With a member, `agent-team stop <session> <member>` ends that member only (`hc kill`,
+`hc rm`).
+
+`agent-team stop [--keep] <session>`: refuse from a terminal of the core, and
+while a window of the herdr app is open on it, because the window starts the core
+again (U3). Remove the link of the viewer (section 5.10). End the core of this session
+with `hc server stop`. Then confirm that its processes are gone, and remove the session
+folder, except with `--keep`. Never follow a link out of the folder. When it has an entry
+that neither the build nor the core wrote, keep the whole folder and name the entry: one
+command always ends the team, and no data is lost without the word of the user. The Claude config of the
+session stays: it holds the transcripts, which the improve step counts. The command also
+stops the private empty cores of section 5.8.
 
 `agent-team hc <session> -- <hc arguments>`: run `hc` against the team core
-with the environment above. `agent-team hc <session> --print-env` prints
+with the environment above. It refuses when the core does not run, because `hc`
+would start an empty one. `agent-team hc --print-env <session>` prints
 the variables, so that a shell function or the start of the herdr app can
-use them. It replaces `team.sh`, `gui.sh` and the shell function of the
-README.
+use them.
 
 `agent-team status <session>` prints each member and its status.
 `agent-team read <session> <member>` prints the visible screen of a member.
@@ -379,7 +398,7 @@ updates this section. The three checks of the gate are:
 
 1. The owner runs `agent-team build`, then `agent-team start` with a task
    file. The task file names the hand-off (`handoff.md`) and the queue item
-   for this run, or holds a new request with GOAL and DONE WHEN (R6).
+   of each lane, or holds a new request with GOAL and DONE WHEN (R6).
 2. The orchestrator reads the task file and the hand-off only. It asks
    the user for each missing part (R6 to R8), writes the task brief and
    `status.md` (R9), and passes the requirements gate (R3).
@@ -518,7 +537,7 @@ tasks.
   build commit from `manifest.json`, the open queue from the last
   hand-off, and the decisions that wait from `status.md`.
 - The next team reads the task file of `start`, which names the hand-off
-  and the one queue item that the user picked. The orchestrator reads
+  and the queue item of each lane, which the user picked. The orchestrator reads
   them and the docs that they name, not the archive of the old run, so the
   context is new (R33). With no item picked, it asks the user, with the
   queue as the options.
@@ -561,10 +580,19 @@ coordinators.
 
 ### 5.10 Spaces in the herdr app
 
-When the herdr app runs for the team core (P10), `start` makes one team
-space on the main checkout, labels each member `herdr.space=<id>`, the
-orchestrator first (H12), and opens the tab `work` on the work folder (S2a1,
-section 7.2, part 3). Each task gets one space on its worktree (S2h), with no
+One window of the herdr app shows the teams of the user, and each team keeps its own core.
+The window is open on a viewer core, `agent-team-viewer`, with its own folders in
+`<data home>/agent-team/viewer/`. The viewer has no agents, belongs to no project, and
+stays when the last team stops. Each team that starts with `--app` is a machine of it, with
+the name `<project folder>-<team>-<4 hex of the hash of the session path>`. The machine
+entries are only in the config of the viewer, and no member inherits its `HC_SESSION`.
+
+`start --app` adds the team to the viewer, opens the window when none is open, and makes the
+team space on the main checkout: the tab `work` on the work folder, and one tab for each
+member, with its name and its label `herdr.space=<id>`, the orchestrator first (H12). A new
+build gets a new space, and the same core gets its old one. `stop` removes the team from the
+viewer before it ends the core, because the link starts a stopped core again. The reasons
+are in ADR 0053. Each task gets one space on its worktree, on the machine of its team (S2h), with no
 member in it, so that its Changes panel shows the work of the task.
 `task cleanup` closes the task space before it removes the worktree, because
 the close of a space ends its terminals (run 2026-12-12 D3).
@@ -594,7 +622,7 @@ the allow form with native rules. So each such guard keeps its prompt rule.
 | M8 | A fresh verdict by `/clear`, or a stop for the owner. | Run 2026-12-12 D15; run commit-check-script P-8; run additive-list-merge, analysis item 2 | `restart`. | S2b |
 | M9 | A missed relay; a member that stops with no message. | Run additive-list-merge, owner stops (c) and (e) | `watch` for each member that ends a turn, and the notes of herdr to the orchestrator. | S2b; S2c2 |
 | M10 | A stale core; a rebuild that does not reach the members. | G6; run 2026-12-12 D8 | A core for each build; `stop` checks that the core is down. | S2a1 |
-| M11 | The context of the lead fills up; one session runs for days. | Run commit-check-script P-10; R33 "Why" | One task for each run (R33); resume from `status.md` (R9). | S2c2; S2d |
+| M11 | The context of the lead fills up; one session runs for days. | Run commit-check-script P-10; R33 "Why" | At most one task in each of two lanes (R33); resume from `status.md` (R9). | S2c2; S2d |
 | M12 | A member types into another member through `hc`. | Run 2026-12-12 D1 | The launch cuts the inherited `hc` path. | S2f |
 
 ### 6.2 A leaner process workflow
@@ -610,7 +638,7 @@ The process work shrinks in six ways:
 4. Lead rules retire when their mechanism lands: rule 5 (`restart`),
    rule 8 (`task cleanup` is built, and the check of the process notes is left), rule 13 and rule 19 (the improve
    check of the orchestrator), rule 14 (`status.md`), the build commit of
-   rule 16 (the start record and the manifest), and rule 20 (`land`). Four
+   rule 16 (the manifest), and rule 20 (`land`). Four
    trials of the steward task have no path under R34, and retire in the
    first batch: `I-17`, `I-22`, `I-24` and `I-28`. `I-14` continues,
    because the steward makes the one improve commit. The parts of `I-7` and
@@ -662,7 +690,7 @@ hand-off holds. Open work:
 - The orchestrator writes it, after the landing and after `task cleanup`
   (section 5.4). Until the orchestrator exists, the lead gives
   its text.
-- The task file of `start` names it and the one queue item (section 5.7).
+- The task file of `start` names it and the queue item of each lane (section 5.7).
 - Queue items are IDs. The hand-offs up to the first one that the
   orchestrator writes may name a step of the roadmap, such as `S2a1`. The
   backlog IDs exist (`B-<number>`, from the governance task of lessons and
@@ -782,25 +810,27 @@ repository.
   step 2 and `--check`), `stop` of the whole team, `hc`
   with `--print-env`; the environment rule without the exception for a
   caller inside the team core; the core name; the start record. The README
-  section "Run a team under herdr" shrinks to build, start and attach.
+  section "Run a team under herdr" shrinks to build, start and attach. The step has three
+  landings: the three commands, then the removal of the session folder, then the
+  viewer of section 5.10 and the hold.
 - Removes: the edits of `team.sh` and `gui.sh` for each session, the member
   loop of the README, the stale core (G6), the team space and the labels
-  by hand (D2, G7), and the clicks on trust prompts (D5). A member that is blocked at the start is named with its screen,
+  by hand (D2, G7), and the trust prompts (D5). A member that is blocked at the start is named with its screen,
   not found by a look at each pane (G4).
 - Checks: unit tests of the environment (the `HC_*` variables of the caller
   are dropped, and `HC_SESSION` and the XDG folders are set) and of the
   core name. Live tests: each member of a fixture session is idle after
-  `start`; with `--task`, `first_message.sent` is true; after `stop`, the
+  `start`; with `--task`, `first_message.sent` is true in the output of `hc run`; after `stop`, the
   core is down; a second build starts a second core and does not touch the
-  first; a trust prompt for a path in `trust_paths` is accepted; a member
+  first; a trust prompt for a path in `trust_paths` does not come; a member
   that waits on a trust prompt for a path outside `trust_paths` makes
   `start` fail with its name and screen, with the prompt still open
   (P4a). Live tests of the other three parts of the widening below: the
-  core that `start` makes has the `CLAUDE_CONFIG_DIR` of the caller, and
-  `start` prints the agent environment (part 1); with the herdr app, the
+  core that `start` makes has the Claude config of the session, and
+  `start` prints its path (part 1); in the window of the viewer, the
   team space has each member with the label `herdr.space` and the tab
-  `work` on the work folder, and the `PATH` of a member has the `bin/`
-  folder of the environment (part 3); `start` returns only when each member
+  `work` on the work folder, and a member has the `PATH`
+  of the caller (part 3); `start` returns only when each member
   is ready (auto mode on), and a member that stops at a dialog makes it
   fail with its name and screen (part 4). The next dogfood run starts with
   `agent-team start --hc-prefix at-test-`.
@@ -813,13 +843,15 @@ repository.
      explicitly, at least `CLAUDE_CONFIG_DIR`, and later the variables of
      other providers, and prints it. On 2026-12-21 the core started without
      `CLAUDE_CONFIG_DIR`, so each member read `~/.claude.json` and stopped at
-     "Trust this folder?".
+     "Trust this folder?". Replaced on 2026-12-24 (SS-12): see
+     [ADR 0053](90-decisions/0053-start-and-stop.md).
   2. It answers the trust prompt for the `trust_paths` of the build (section
      5.2, step 5 of `start`). This moves into S2a1 from S2b, because a team of
-     a new project meets the trust prompt at each new clone.
-  3. It makes the GUI space, gives each member the label `herdr.space`, opens
-     the `work` tab on the work folder (section 5.10), and puts the `bin/`
-     folder of the environment on the `PATH` of the members.
+     a new project meets the trust prompt at each new clone. Replaced on
+     2026-12-24 (SS-12): see [ADR 0053](90-decisions/0053-start-and-stop.md).
+  3. It makes the GUI space in the window of the viewer, gives each member the
+     label `herdr.space`, opens the `work` tab on the work folder (section 5.10),
+     and gives the members the `PATH` of the caller (SS-4).
   4. It waits until each member shows that it is ready (auto mode on), and
      names each member that stops at a dialog, with its screen.
 - Leaves: the member commands, the refusals, the
@@ -850,15 +882,15 @@ needs no `hc` and no probe, and it removes the `cd` of both coordinators
   and a member gets a fresh context, or starts in its task worktree, with
   one command.
 - Ships: `watch`, `restart` (with `--cwd` if P8 allows it, and the R23
-  count), `stop` of one member, `status`, `read`, and `start --check`. The trust
-  answer of `start` step 5 is in S2a1 (section 7.2). The
+  count), `stop` of one member, `status`, `read`, and `start --check`. The Claude
+  config of a session is in S2a1 (section 7.2). The
   owner decided on 2026-12-15 that the worktree start moves here from
   S2g.
 - Removes: the watch loop of the outside session (`improve-candidates.md`
   item 5), `/clear` and the owner stop before a verdict (`I-76`, `I-92`),
   and the `cd` mistakes of the members that start in the worktree (M1).
 - Checks: live tests: after `restart`, the member is a new process with
-  `first_message.sent` true; `watch` returns the blocked member and its
+  `first_message.sent` true in the output of `hc run`; `watch` returns the blocked member and its
   screen, returns a member that went idle after work, and returns a
   timeout when nothing happens; `watch` presses no key; `restart --cwd`
   refuses a folder that is not a worktree below the work root. In the next dogfood run, the
@@ -1022,9 +1054,9 @@ guard rows have the target `shellwarden`. The worktree start moved to S2b.
 
 - Goal: the work of each task shows in the app with no setup by hand. The
   team space is part 3 of the widening of S2a1 (section 7.2).
-- Ships: the task spaces of section 5.10.
+- Ships: the task spaces of section 5.10, on the machine of the team in the viewer.
 - Removes: the task spaces by hand (D3).
-- Checks: a live test with the app: each task has a space on its worktree,
+- Checks: a live test with the viewer: each task has a space on its worktree,
   with no member in it; `task cleanup` closes the task space before the
   worktree goes.
 - R-IDs: `B-056` (the task spaces).
@@ -1406,7 +1438,7 @@ approved their fixes on 2026-12-15.
 - How a command that a member runs finds its session folder: from
   `HC_SESSION` and the start records, or from a variable of the launch.
 - The name of the persona setting for the team core (section 5.8).
-- The format of the start record and of the improve state file.
+- The format of the improve state file.
 - The remote, the branch and the time limit of `land`, and whether it reads
   the commit from the verdict file (the `COMMIT` field of the `verdict`
   template, see the

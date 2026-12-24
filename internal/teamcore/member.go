@@ -1,0 +1,227 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package teamcore
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/graphyard/agent-team/internal/session"
+)
+
+const (
+	// readyLimit is the longest wait for all members.
+	readyLimit = 2 * time.Minute
+	// readyPoll is the time between two looks at the members.
+	readyPoll = 250 * time.Millisecond
+
+	// exitNotFound is the exit code of hc for a terminal that is not there.
+	exitNotFound = 3
+	// appClaude is the name with which Claude Code reports its status.
+	appClaude = "claude-code"
+	modeAuto  = "auto"
+
+	cmdServer = "server"
+	cmdRun    = "run"
+)
+
+// member is one member of a start.
+type member struct {
+	session.Member
+
+	task    string // task is the first message, or "".
+	address string // address names the terminal in each call after hc run.
+	ready   bool
+	reason  string // reason tells why the member is not ready; "" while start waits.
+	status  string // status is the last status that hc gave, as JSON.
+}
+
+// terminal holds the fields of hc get --json that start reads.
+type terminal struct {
+	State    string          `json:"state"`
+	ExitCode *int            `json:"exit_code"`
+	Status   json.RawMessage `json:"status"`
+}
+
+// status is the report of the program in a terminal.
+type status struct {
+	App   string `json:"app"`
+	State string `json:"state"`
+}
+
+// runOutput holds the fields of the output of hc run that start reads.
+type runOutput struct {
+	Address      string        `json:"address"`
+	FirstMessage *firstMessage `json:"first_message"`
+}
+
+// firstMessage tells what became of the task.
+type firstMessage struct {
+	Sent   *bool  `json:"sent"`
+	Reason string `json:"reason"`
+}
+
+// runMembers starts each member. It stops at the first one that does not start,
+// and returns false then.
+func (r *run) runMembers(ctx context.Context) bool {
+	for i, m := range r.members {
+		if r.runMember(ctx, m) {
+			continue
+		}
+		for _, earlier := range r.members[:i] {
+			if earlier.reason == "" {
+				earlier.reason = "start did not look at it, because " + m.Name + " did not start"
+			}
+		}
+		for _, later := range r.members[i+1:] {
+			later.reason = "it did not start, because " + m.Name + " did not start"
+		}
+		return false
+	}
+	return true
+}
+
+// runMember starts m and reads what became of its task. It returns false when m
+// did not start. The exit code of hc run does not decide: an output with an
+// address is a start.
+func (r *run) runMember(ctx context.Context, m *member) bool {
+	args := append([]string{cmdRun, "--bg"}, m.Args...)
+	if m.task != "" {
+		args = append(args, m.task)
+	}
+	a := r.ask(ctx, r.hc, r.env, args...)
+	var out runOutput
+	err := json.Unmarshal([]byte(a.stdout), &out)
+	if err != nil || out.Address == "" {
+		m.reason = fmt.Sprintf("hc run gave no address, with exit code %d: %s", a.code, a.text())
+		return false
+	}
+	m.address = out.Address
+	// hc get has only a message that was not sent, so this output is the one
+	// place that tells it. The text can be in the prompt of the member, so start
+	// never sends it again.
+	first := out.FirstMessage
+	switch {
+	case m.task == "":
+	case first == nil || first.Sent == nil:
+		m.reason = "the output of hc " + r.version + " has no first_message.sent, so start does not know " +
+			"whether the member got the task"
+	case !*first.Sent:
+		m.reason = "the task was not sent: " + first.Reason
+	default:
+	}
+	return true
+}
+
+// wait looks at the members until each one is ready or has a reason why not,
+// or until the limit.
+func (r *run) wait(ctx context.Context) {
+	limited, cancel := context.WithTimeout(ctx, readyLimit)
+	defer cancel()
+	tick := time.NewTicker(readyPoll)
+	defer tick.Stop()
+	for {
+		for _, m := range r.pending() {
+			if !r.look(limited, m) {
+				// Each other call of hc would start an empty core.
+				for _, all := range r.members {
+					all.address, all.ready, all.reason = "", false, "the core ended during the start"
+				}
+				return
+			}
+		}
+		if len(r.pending()) == 0 {
+			return
+		}
+		select {
+		case <-tick.C:
+		case <-limited.Done():
+			reason := fmt.Sprintf("not ready after %v", readyLimit)
+			if ctx.Err() != nil {
+				reason = errInterrupted.Error()
+			}
+			for _, m := range r.pending() {
+				m.reason = reason
+			}
+			return
+		}
+	}
+}
+
+// pending returns the members that are not ready and have no reason why not.
+func (r *run) pending() []*member {
+	return slices.DeleteFunc(slices.Clone(r.members), func(m *member) bool { return m.ready || m.reason != "" })
+}
+
+// look reads the state of m once, and sets ready or reason when it decides. It
+// returns false when the core has no such terminal.
+func (r *run) look(ctx context.Context, m *member) bool {
+	a := r.ask(ctx, r.hc, r.env, "get", "--json", m.address)
+	if a.code == exitNotFound {
+		return false
+	}
+	var t terminal
+	err := json.Unmarshal([]byte(a.stdout), &t)
+	if ctx.Err() != nil {
+		return true
+	}
+	if a.code != 0 || err != nil {
+		m.status = a.text() // The next look can work.
+		return true
+	}
+	m.status = string(t.Status)
+	if t.State != "live" {
+		m.reason = "its program ended by a signal"
+		if t.ExitCode != nil {
+			m.reason = fmt.Sprintf("its program ended with exit code %d", *t.ExitCode)
+		}
+		return true
+	}
+	r.judge(ctx, m, t.Status)
+	return true
+}
+
+// judge sets ready or reason of m from the status of a program that runs. A
+// program that reported no status gets neither.
+func (r *run) judge(ctx context.Context, m *member, report json.RawMessage) {
+	var s status
+	err := json.Unmarshal(report, &s)
+	switch {
+	case err != nil:
+	case s.State == "blocked":
+		m.reason = "it shows a dialog"
+	case s.State == "error":
+		m.reason = "it reports an error"
+	case s.App == appClaude && (s.State == "idle" || (m.task != "" && (s.State == "working" || s.State == "done"))):
+		m.ready = m.Mode != modeAuto || showsAuto(r.read(ctx, m))
+	default:
+	}
+}
+
+// read returns the screen of m.
+func (r *run) read(ctx context.Context, m *member) string {
+	return r.ask(ctx, r.hc, r.env, "read", "--lines", "0", m.address).stdout
+}
+
+// showsAuto reports whether the screen of a member says that the mode auto is
+// on.
+func showsAuto(screen string) bool { return regexp.MustCompile(`auto mode on\b`).MatchString(screen) }
+
+// screen returns the last status and the screen of m for the report, or "" when
+// there is no terminal to read.
+func (r *run) screen(ctx context.Context, m *member) string {
+	if m.address == "" {
+		return ""
+	}
+	text := "status: " + m.status + "\n"
+	if ctx.Err() == nil {
+		text += strings.TrimRight(r.read(ctx, m), " \n") + "\n"
+	}
+	return text
+}
