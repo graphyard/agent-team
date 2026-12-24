@@ -1,9 +1,10 @@
 # Probes for starting and stopping a team
 
 Probe date: 2026-12-23. hc 0.1.23, herdr-app 0.1.21, Claude Code 2.1.357,
-Linux. These probes settle P4b and P10 of the
+Linux. The probes settle P4b and P10 of the
 [facts note](20-orchestrator-facts.md) and the question of `B-148`, for step
-S2a1 of the [orchestrator design](../40-orchestrator.md).
+S2a1 of the [orchestrator design](../40-orchestrator.md). The last probe tried one
+window of the app for several cores.
 
 The user ran these probes outside the team. Each probe had its own core with an
 `at-test-*` name and scratch XDG folders. The cores are stopped. The running
@@ -80,6 +81,31 @@ Not shown: that the override also keeps the popup "Teach auto mode about your
 environment?" away. This is a statement of the
 [docs of Claude Code](https://code.claude.com/docs/en/auto-mode-config), not a
 result of the probe.
+
+## One window for several team cores
+
+hc 0.1.23, herdr-app 0.1.21, with an own `HERDR_APP_HOME`. V1 to V5 ran with the core
+`at-test-pm-a` as the viewer and `at-test-pm-b` as a team. Both used the same scratch XDG
+folders. V6 to V9 ran with the viewer `at-test-pr-view`, which had its own XDG config, and
+the team cores `at-test-pr-t1` and `at-test-pr-t2` for two builds.
+
+| ID | Action | Result |
+|---|---|---|
+| V1 | `hc machine add --via 'sh -c' --name team-b --session at-test-pm-b` in the viewer | `hc machine ls` shows `team-b`, `connected`, `via: true`. A second local core is a machine of the viewer. |
+| V2 | `hc ls` and `hc read team-b/bm` in the viewer | They list and read the terminals of the team, for example `team-b/t1`. |
+| V3 | `herdr-app do space.new '{"name":"team-b","machine":"team-b"}'`, then `do terminal.show '{"terminal":"team-b/t1"}'` | A space on `team-b`, with a new shell `t2` in the team core. The window shows the terminal that was there. The sidebar has a group for each machine. |
+| V4 | `hc server stop` of the team, with the link in place | The link started the team core again within seconds. Only `hc machine rm team-b` in the viewer, then `hc server stop`, left it stopped. |
+| V5 | A look at the machine list | It is in the XDG config of the core that adds the machine. |
+| V6 | The app quits and opens again, on the same team core | The space with its tabs `work` and `lead` and its terminals came back. |
+| V7 | `hc machine rm team`, then the team core stops | The space left the window. `herdr-app ls` was empty, with no errors. |
+| V8 | A new core under the same machine name | No space came back. |
+| V9 | The same core removed and added again | The space came back. `view.json` of the app has it as `team/sp...`. |
+
+Result: one window can show several cores. A link starts a stopped core again. A space
+belongs to the machine and its core, so a new core needs a new space.
+
+Not shown: the label `herdr.space` on a terminal of another machine, because the probe
+used `terminal.show`.
 
 ## What stays open
 
