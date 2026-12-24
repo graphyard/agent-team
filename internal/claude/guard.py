@@ -986,7 +986,6 @@ def check_git_config(args, names):
 # herdr.
 
 HERDR = ("hc", "herdr", "herdr-core", "herdr-app")
-TEAM_COMMANDS = ("start", "stop", "hc", "status")
 SETTERS = ("export", "declare", "typeset", "readonly", "local", "unset")
 
 

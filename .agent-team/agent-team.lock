@@ -1,7 +1,7 @@
 schema: 2
 core:
     version: 0.1.0
-    content_hash: sha256:f6aa466a680e0493c18051ebed47f6712801f9815a6844c5e96e0607d1bd67fc
+    content_hash: sha256:b4f8f3e100a34e90eb267ee0b0cd303cc2208adfef0fedd1c18d8e5a330ce658
 libraries: []
 sources:
     - name: codegraph

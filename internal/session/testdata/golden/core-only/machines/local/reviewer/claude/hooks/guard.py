@@ -4,6 +4,7 @@ SESSION = "default-reviewer-dd56de"
 LOG = "$ROOT/.agent-team/state/default/refusals-reviewer.log"
 STATE = "$ROOT/.agent-team/state/default"
 GIT_CLASS = "worktree"
+TEAM_COMMANDS = ["start","stop","hc","status"]
 ROOT = "$ROOT"
 WORK = "$WORK"
 SESSION_DIR = "$ROOT/.agent-team/sessions/golden"
@@ -1053,7 +1054,6 @@ def check_git_config(args, names):
 # herdr.
 
 HERDR = ("hc", "herdr", "herdr-core", "herdr-app")
-TEAM_COMMANDS = ("start", "stop", "hc", "status")
 SETTERS = ("export", "declare", "typeset", "readonly", "local", "unset")
 
 

@@ -121,6 +121,8 @@
       "Edit(~/.zshrc)",
       "ListAgents",
       "PushNotification",
+      "Read(//**/.credentials.json)",
+      "Read(//proc/**/environ)",
       "RemoteTrigger",
       "SavePlugin",
       "SendToProject",

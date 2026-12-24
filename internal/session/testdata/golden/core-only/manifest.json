@@ -66,6 +66,8 @@
             "Edit(~/.zshenv)",
             "Edit(~/.zprofile)",
             "Edit(~/.zshrc)",
+            "Read(//proc/**/environ)",
+            "Read(//**/.credentials.json)",
             "Edit(/$ROOT/**)",
             "Edit(/$WORK/CLAUDE.md)",
             "Edit(/$WORK/CLAUDE.local.md)",
@@ -168,6 +170,8 @@
             "Edit(~/.zshrc)",
             "ListAgents",
             "PushNotification",
+            "Read(//**/.credentials.json)",
+            "Read(//proc/**/environ)",
             "Read(/$WORK/*/findings.md)",
             "Read(/$WORK/*/log.md)",
             "Read(/$WORK/*/outputs/review-*.md)",
@@ -225,7 +229,7 @@
           "library": "core",
           "path": "personas/claude.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:1518049834e4d9d4023643e38ae8b4db48b58262716e60f8a9209f862c954675"
+          "content_hash": "sha256:6d786257eef06829e86333a759f6efb471d1caea1dc12279a388495d853fd001"
         },
         {
           "library": "core",
@@ -418,6 +422,8 @@
             "Edit(~/.zshenv)",
             "Edit(~/.zprofile)",
             "Edit(~/.zshrc)",
+            "Read(//proc/**/environ)",
+            "Read(//**/.credentials.json)",
             "Edit(/$ROOT/**)",
             "Edit(/$WORK/CLAUDE.md)",
             "Edit(/$WORK/CLAUDE.local.md)",
@@ -520,6 +526,8 @@
             "Edit(~/.zshrc)",
             "ListAgents",
             "PushNotification",
+            "Read(//**/.credentials.json)",
+            "Read(//proc/**/environ)",
             "RemoteTrigger",
             "SavePlugin",
             "SendToProject",
@@ -569,7 +577,7 @@
           "library": "core",
           "path": "personas/claude.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:1518049834e4d9d4023643e38ae8b4db48b58262716e60f8a9209f862c954675"
+          "content_hash": "sha256:6d786257eef06829e86333a759f6efb471d1caea1dc12279a388495d853fd001"
         },
         {
           "library": "core",
@@ -751,6 +759,8 @@
             "Edit(~/.zshenv)",
             "Edit(~/.zprofile)",
             "Edit(~/.zshrc)",
+            "Read(//proc/**/environ)",
+            "Read(//**/.credentials.json)",
             "Edit(/$WORK/CLAUDE.md)",
             "Edit(/$WORK/CLAUDE.local.md)",
             "Edit(/$WORK/*/CLAUDE.md)",
@@ -844,6 +854,8 @@
             "Edit(~/.zshrc)",
             "ListAgents",
             "PushNotification",
+            "Read(//**/.credentials.json)",
+            "Read(//proc/**/environ)",
             "RemoteTrigger",
             "SavePlugin",
             "SendToProject",
@@ -896,7 +908,7 @@
           "library": "core",
           "path": "personas/claude.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:1518049834e4d9d4023643e38ae8b4db48b58262716e60f8a9209f862c954675"
+          "content_hash": "sha256:6d786257eef06829e86333a759f6efb471d1caea1dc12279a388495d853fd001"
         },
         {
           "library": "core",
@@ -1062,6 +1074,8 @@
             "Edit(~/.zshenv)",
             "Edit(~/.zprofile)",
             "Edit(~/.zshrc)",
+            "Read(//proc/**/environ)",
+            "Read(//**/.credentials.json)",
             "Edit(/$ROOT/**)",
             "Edit(/$WORK/CLAUDE.md)",
             "Edit(/$WORK/CLAUDE.local.md)",
@@ -1159,6 +1173,8 @@
             "Edit(~/.zshrc)",
             "ListAgents",
             "PushNotification",
+            "Read(//**/.credentials.json)",
+            "Read(//proc/**/environ)",
             "RemoteTrigger",
             "SavePlugin",
             "SendToProject",
@@ -1209,7 +1225,7 @@
           "library": "core",
           "path": "personas/claude.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:1518049834e4d9d4023643e38ae8b4db48b58262716e60f8a9209f862c954675"
+          "content_hash": "sha256:6d786257eef06829e86333a759f6efb471d1caea1dc12279a388495d853fd001"
         },
         {
           "library": "core",

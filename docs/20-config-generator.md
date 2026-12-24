@@ -415,6 +415,7 @@ workdir: "{{repo.path}}"
 add_dirs: []
 budget_usd: 5                   # optional
 env: { }                        # extra variables for the agent process
+guard: {git: worktree, status: false}  # what the guard lets the member do (section 9.1)
 herdr:                          # per-terminal settings only (section 9)
   ready: status
   outlive_parent: false
@@ -1797,6 +1798,8 @@ and `lead` sets `coordinator`. A persona without the key, such as `claude`,
 has no class: it works in the project, and the guard applies no git rule to
 it. A project persona sets the key for its own role, such as a process
 steward that works in a worktree. The other rules hold for each member.
+The key `guard.status` is no part of the class: `true` lets the member run
+`agent-team status`. The default is `false`.
 
 The plain form of a git command is `git [--no-pager] <subcommand> ...`, where
 `git` (or a path to it) is the first word of its command, with no variable

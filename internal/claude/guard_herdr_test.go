@@ -27,7 +27,15 @@ func herdrCalls() []string {
 		"find . -exec env HC_X=1 sh script.sh ;",
 		"agent-team hc x -- ls", "agent-team start x", "agent-team stop", "/x/bin/agent-team stop x",
 		"agent-team st$x",
-		"c=stop; agent-team $c", "agent-team $(echo stop)", "agent-team status",
+		"c=stop; agent-team $c", "agent-team $(echo stop)",
+	}
+}
+
+// statusCalls are the calls of agent-team status, which only a member with the
+// persona key guard.status may run.
+func statusCalls() []string {
+	return []string{
+		"agent-team status", "agent-team status x", "/x/bin/agent-team status", "timeout 60 agent-team status",
 	}
 }
 
@@ -47,21 +55,24 @@ func plainHerdrWords() []string {
 }
 
 // TestGuardHC checks that the guard refuses each direct call of herdr, each
-// command that controls the team, and each change of a variable of herdr. The
-// forms that the docs list as not covered pass.
+// command that controls the team, and each change of a variable of herdr. Only
+// agent-team status passes, for a member with guard.status. The forms that the
+// docs list as not covered pass.
 func TestGuardHC(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
-	g := newGuardHook(t, f, memberDev)
 	for _, set := range []struct {
-		name, want string
-		commands   []string
-		count      int32
+		name, member, want string
+		commands           []string
+		count              int32
 	}{
-		{"refused", ruleHC, herdrCalls(), 44},
-		{"plain", pass, plainHerdrWords(), 24},
-		{"not covered", pass, notCovered(t, ruleHC), 6},
+		{"refused", memberDev, ruleHC, append(herdrCalls(), statusCalls()...), 47},
+		{"refused for the lead", memberLead, ruleHC, herdrCalls(), 43},
+		{"status of the lead", memberLead, pass, statusCalls(), 4},
+		{"plain", memberDev, pass, plainHerdrWords(), 24},
+		{"not covered", memberDev, pass, notCovered(t, ruleHC), 6},
 	} {
+		g := newGuardHook(t, f, set.member)
 		t.Run(set.name, func(t *testing.T) {
 			t.Parallel()
 			compared := testutil.CountCases(t, set.count)

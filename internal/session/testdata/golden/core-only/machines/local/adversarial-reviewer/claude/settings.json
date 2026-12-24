@@ -120,6 +120,8 @@
       "Edit(~/.zshrc)",
       "ListAgents",
       "PushNotification",
+      "Read(//**/.credentials.json)",
+      "Read(//proc/**/environ)",
       "Read(/$WORK/*/findings.md)",
       "Read(/$WORK/*/log.md)",
       "Read(/$WORK/*/outputs/review-*.md)",

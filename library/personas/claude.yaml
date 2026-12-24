@@ -30,6 +30,8 @@ tools:
     - "Edit(~/.zshenv)"
     - "Edit(~/.zprofile)"
     - "Edit(~/.zshrc)"
+    - "Read(//proc/**/environ)"
+    - "Read(//**/.credentials.json)"
 prompt: |
   Use the `plain-english:simple-english` skill while you draft durable text.
 

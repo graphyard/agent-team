@@ -34,7 +34,7 @@
     "guard": {
       "type": "object",
       "additionalProperties": false,
-      "properties": {"git": {"enum": ["worktree", "coordinator"]}}
+      "properties": {"git": {"enum": ["worktree", "coordinator"]}, "status": {"type": "boolean"}}
     },
     "env": {
       "type": "object",

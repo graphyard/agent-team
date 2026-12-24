@@ -152,7 +152,7 @@ func claudeAllow() []string {
 func claudeDeny() []string {
 	return slices.Concat(
 		[]string{toolAgent, denyCleanup, denyGitOutput, denyGitPath, denyGitFiles, denyUserGit, denyUserGitDir},
-		userFileDeny())
+		userFileDeny(), []string{denyEnviron, denyLogin})
 }
 
 // readGit returns the read-only git rules that each core member allows, in
@@ -1480,7 +1480,7 @@ func checkADRRule(t *testing.T, p, rule, section string, tables []string) {
 
 // TestDesignNamesPersonaRules checks that the design names each tool rule of
 // each core persona in its one home: each deny rule with an argument in one of
-// the tables of ADR 0035, ADR 0041, ADR 0047, ADR 0049 and ADR 0052 and not in
+// the tables of ADR 0035, ADR 0041, ADR 0047, ADR 0049, ADR 0052 and ADR 0053 and not in
 // section 7, and each other rule in section 7 of the team workflow design. It also checks
 // that the tool lists of the `lead` bullet name each rule of the lead that
 // section 7 holds, other than the shared git rules.
@@ -1494,6 +1494,7 @@ func TestDesignNamesPersonaRules(t *testing.T) {
 		testutil.PagePart(t, "docs/90-decisions/0047-subfolders-of-a-task-folder.md", table, "\n## "),
 		testutil.PagePart(t, "docs/90-decisions/0049-merge-gate-in-core.md", table, "\n## "),
 		testutil.PagePart(t, "docs/90-decisions/0052-task-cleanup-command.md", table, "\n### "),
+		testutil.PagePart(t, "docs/90-decisions/0053-start-and-stop.md", table, "\n### "),
 	}
 	_, leadBullet, _ := strings.Cut(section, "\n- `lead` adds to the lists of `claude`")
 	leadBullet, _, _ = strings.Cut(leadBullet, "Its prompt gives")
@@ -1528,7 +1529,7 @@ func TestDesignNamesPersonaRules(t *testing.T) {
 	}
 	// The rules that claude, developer, lead, reviewer and adversarial-reviewer
 	// write: the deny rules with an argument, and the others.
-	const wantADR, wantSection = 96, 25
+	const wantADR, wantSection = 98, 25
 	if inADR != wantADR || inSection != wantSection {
 		t.Errorf("compared %d rules in the ADRs and %d in section 7, want %d and %d",
 			inADR, inSection, wantADR, wantSection)

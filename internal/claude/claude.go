@@ -163,7 +163,7 @@ func Map(m *resolve.Member, p Paths) (*Output, error) { //nolint:gocritic // hug
 		deny = append(deny, toolSendMessage)
 	}
 	deny = sortedUnion(deny, outsideTools())
-	hooks := memberHooks(m, &p, pv.gitClass)
+	hooks := memberHooks(m, &p, pv)
 	modelName, effort, fallback := pv.modelName, pv.effort, pv.fallback
 	addDirs, budget, hasBudget, env := pv.addDirs, pv.budget, pv.hasBudget, pv.env
 
@@ -244,9 +244,9 @@ type hookSet struct {
 	guard, send []byte
 }
 
-// memberHooks returns the hooks of member m with the folders p and the git
-// class class: the guard, and the SendMessage hook when m has recipients.
-func memberHooks(m *resolve.Member, p *Paths, class string) hookSet {
+// memberHooks returns the hooks of member m with the folders p and the persona
+// values v: the guard, and the SendMessage hook when m has recipients.
+func memberHooks(m *resolve.Member, p *Paths, v *persona) hookSet {
 	cdir := filepath.Join(p.MemberDir, "claude")
 	log := ""
 	if p.StateDir != "" {
@@ -256,7 +256,7 @@ func memberHooks(m *resolve.Member, p *Paths, class string) hookSet {
 		script := filepath.Join(cdir, filepath.FromSlash(file))
 		return preToolUse{matcher, hookCommand(m.SessionName, hook, script, log)}
 	}
-	set := hookSet{entries: []preToolUse{entry(guardMatcher, "guard", GuardFile)}, guard: guardScript(m, p, class, log)}
+	set := hookSet{entries: []preToolUse{entry(guardMatcher, "guard", GuardFile)}, guard: guardScript(m, p, v, log)}
 	if m.HasRecipients() {
 		set.entries = append(set.entries, entry(toolSendMessage, "send-message hook", HookFile))
 		set.send = hookScript(m.SessionName, log, m.Recipients)
@@ -449,6 +449,7 @@ type persona struct {
 	hasBudget                   bool
 	env                         map[string]string
 	gitClass                    string
+	runsStatus                  bool
 }
 
 // readPersona reads and type-checks the persona values of m.
@@ -485,7 +486,9 @@ func readPersona(m *resolve.Member) (*persona, error) {
 		}
 		v.env[k] = s
 	}
-	v.gitClass = r.str(r.obj(p, "guard"), "guard.", "git")
+	guard := r.obj(p, "guard")
+	v.runsStatus = r.truth(guard, "guard.", "status")
+	v.gitClass = r.str(guard, "guard.", "git")
 	switch v.gitClass {
 	case "", gitWorktree, gitCoordinator:
 	default:
@@ -533,6 +536,19 @@ func (r *reader) str(parent map[string]any, path, key string) string {
 		r.fail(path+key, "a string")
 	}
 	return s
+}
+
+// truth returns the boolean at key in parent; false when absent.
+func (r *reader) truth(parent map[string]any, path, key string) bool {
+	v := parent[key]
+	if v == nil {
+		return false
+	}
+	b, ok := v.(bool)
+	if !ok {
+		r.fail(path+key, "true or false")
+	}
+	return b
 }
 
 // list returns the list of strings at key in parent; nil when absent.

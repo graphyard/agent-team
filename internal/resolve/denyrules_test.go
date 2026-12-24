@@ -27,6 +27,56 @@ func userFileDeny() []string {
 	}
 }
 
+// The deny rules of the core claude persona for the secrets that a member can
+// read as its user (ADR 0053).
+const (
+	denyEnviron = "Read(//proc/**/environ)"
+	denyLogin   = "Read(//**/.credentials.json)"
+)
+
+// TestCoreDeniesSecretReads checks that a deny rule of each core member names
+// the environment of each process and each login file, and no other file next to
+// them.
+func TestCoreDeniesSecretReads(t *testing.T) {
+	t.Parallel()
+	team := build(t, newFixture(t, nil), defaultTeam, "")
+	compared := testutil.CountCases(t, 4*7)
+	for _, m := range team.Members {
+		t.Run(m.Name, func(t *testing.T) {
+			t.Parallel()
+			deny := ruleStrings(t, sub(t, m.Persona, "tools")[keyDeny])
+			for path, want := range map[string]int{
+				"/proc/self/environ": 1, "/proc/12/environ": 1, "/proc/12/task/13/environ": 1,
+				"/home/u/.claude/.credentials.json": 1, "/p/.agent-team/state/t/claude/s/.credentials.json": 1,
+				"/proc/self/status": 0, "/home/u/.claude/projects/p/s.jsonl": 0,
+			} {
+				compared()
+				if got := matchingRules(deny, toolRead, path); len(got) != want {
+					t.Errorf("%s: %d rules name it: %v, want %d", path, len(got), got, want)
+				}
+			}
+		})
+	}
+}
+
+// TestProjectDeniesTokenFile checks that no member of the team of this
+// repository can read the file with the login token of the members.
+func TestProjectDeniesTokenFile(t *testing.T) {
+	t.Parallel()
+	_, team := buildProjectLayer(t)
+	compared := testutil.CountCases(t, 7)
+	for _, m := range team.Members {
+		compared()
+		if !slices.Contains(ruleStrings(t, sub(t, m.Persona, "tools")[keyDeny]), denyTokenFile) {
+			t.Errorf("%s has no rule %s", m.Name, denyTokenFile)
+		}
+	}
+}
+
+// denyTokenFile is the deny rule of the project layer of this repository for
+// the file with the login token of the members.
+const denyTokenFile = "Read(~/.cache/at-oauth-token)" //nolint:gosec // G101: the name of a file, not a value.
+
 // rootRules returns a rule of tool for each path below the work root of team.
 func rootRules(team *resolve.Team, tool string, rels ...string) []string {
 	out := make([]string, 0, len(rels))
@@ -431,7 +481,7 @@ func TestProjectLayerDenyRules(t *testing.T) {
 	other := map[string][]string{
 		"personas/process-steward.yaml": wantSteward,
 		adversarialTrial:                nil,
-		"personas/claude.yaml":          {"Skill(simplify)", "Bash(go clean*)"},
+		"personas/claude.yaml":          {"Skill(simplify)", "Bash(go clean*)", denyTokenFile},
 	}
 	for file, want := range other {
 		if got := deny(file); !slices.Equal(got, want) {
