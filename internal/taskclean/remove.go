@@ -15,7 +15,7 @@ func removeName(dir *os.Root, name string) error {
 }
 
 // compare returns an error when the file e of the folder dir is not what the
-// check saw, or has no copy.
+// check saw, or has no copy. A nil compare looks only at the identity.
 type compare func(dir *folder, e *entry) error
 
 // removeEntry removes the file, the link or the empty folder e of the folder
@@ -27,7 +27,7 @@ func (c *cleanup) removeEntry(dir *folder, e *entry, unchanged compare) error {
 		return err
 	}
 	err = dir.lookAgain(e.name, e.info)
-	if err == nil && !e.isDir() {
+	if err == nil && !e.isDir() && unchanged != nil {
 		err = unchanged(dir, e)
 	}
 	if err != nil {
@@ -96,11 +96,11 @@ func (c *cleanup) removeFolders(dir *folder, e *entry) error {
 // hasCopy returns an error when the file e, or its copy in the archive, has
 // not the content that the check saw.
 func (c *cleanup) hasCopy(dir *folder, e *entry) error {
-	sum, err := dir.hash(e.name, e.info)
-	if err != nil || sum != e.sum {
-		return &StoppedError{Path: dir.abs(e.name), Reason: "its content is different"}
+	err := sameContent(dir, e)
+	if err != nil {
+		return err
 	}
-	sum, err = c.archive.hash(e.path, nil)
+	sum, err := c.archive.hash(e.path, nil)
 	if err != nil || sum != e.sum {
 		return &StoppedError{Path: c.archive.abs(e.path), Reason: "it is no copy of the file of the task"}
 	}

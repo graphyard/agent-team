@@ -49,8 +49,8 @@ func newCaller(t *testing.T) caller {
 		}
 	}
 
-	git(t, c.root, "config", "core.hooksPath", c.hooks)
-	git(t, c.root, "worktree", "add", "-q", "-b", "linked", c.linked)
+	Git(t, c.root, "config", "core.hooksPath", c.hooks)
+	Git(t, c.root, "worktree", "add", "-q", "-b", "linked", c.linked)
 
 	return c
 }

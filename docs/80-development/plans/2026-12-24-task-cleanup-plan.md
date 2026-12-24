@@ -24,7 +24,7 @@ out of it.
 | The work root | The parent of the task folder. It must be `resolve.WorkRoot(<data folder>, <project root>, <name of the parent>)` (TL-1). The command resolves the links of both one time and compares the results. From then on it uses only the resolved path, also for R1, R7 and R17 to R19 |
 | The task ID | The name of the folder: a date, `-`, then lowercase letters, digits and `-`. The name must be in the listing of the work root (ADR 0043). The folder is opened through the handle of the work root, with the look of section 4 |
 | The repositories | The repository of the project, that of each folder in `worktrees/`, and each one that a record of this task names (section 2) |
-| The remote | `origin`, or the only remote. The command asks for it, for the default branch and for a fetch only when the repository has a commit to prove: a worktree in the task folder, the branch `task/<id>`, or a commit in a record |
+| The remote | `origin`, or the only remote. The command asks for it, for the default branch and for a fetch only when the repository has a commit to prove: a worktree in the task folder, or the branch `task/<id>`. A commit that only a record names is of an earlier run, which proved it: so "nothing to do" needs no network |
 | The default branch | The `ref:` line of `git ls-remote --symref <remote> HEAD`, so a stale local record is not used |
 | "Landed" | `git merge-base --is-ancestor <commit> refs/remotes/<remote>/<default branch>`, after a fetch of that branch |
 | The rebuilt paths | `.codegraph/`, and the key `rebuilt_files` of the `project.yaml` of the home project (TC-2) |
@@ -66,7 +66,7 @@ error, or a stop after a change. 2: a usage error, with the usage line.
 | 2 | Walk the task folder and each worktree. Write the manifest in memory: path, kind, identity, size, SHA-256 | everything | starts again |
 | 3 | Fetch, and check each repository, worktree and branch (section 3) | everything, and new remote refs | starts again |
 | 4 | Compare the manifest with the archive. Print all refusals, or the plan. **The run without `--apply` ends here** | everything | starts again |
-| 5 | Lock the task folder (`flock` on the folder itself). Do steps 2 to 4 again. Stop when the plan is not the one that this run printed | everything. The system frees the lock when the process ends | starts again |
+| 5 | Lock the task folder (`flock` on the folder itself, or on the archive when the folder is gone). Do steps 2 to 4 again. Stop when the plan is not the one that this run printed | everything. The command ends the lock itself, because a child process can hold a copy of the handle until its `exec`, and the system does it when the process ends | starts again |
 | 6 | Copy each file that the archive lacks, and sync it to the disk | everything, and a part of the archive. `cleanup.part` can be left | sees the good copies as "the same", removes `cleanup.part`, copies the rest |
 | 7 | Write the record of this run, `cleanup-<n>.txt`, into the archive, in the way of step 6, and sync it and the folders. `<n>` is the first free number from 1 | everything, a full archive. `cleanup.part` can be left, or the full record | removes `cleanup.part`, and writes a record of its own with the next number |
 | 8 | For each worktree: remove its files, then `.git` (after a new look at HEAD), then its folders, then its registration with `git worktree remove` | a worktree with fewer files, or empty folders, or only a registration | goes on: a record names the worktree, so a missing file is no change |
@@ -123,7 +123,7 @@ No flag skips one: `--keep-branch` keeps the branch, so R25 has no loss to refus
 
 | ID | Case | How the command sees it | Message | What the user does |
 |---|---|---|---|---|
-| R1 | The shell of the caller is in the task folder or a worktree | The working folder, with its links resolved, is at or below the task folder | `the working folder <dir> goes away: run cd '<main checkout>' first` | Runs the `cd` |
+| R1 | The shell of the caller is in the task folder or a worktree | The working folder, with its links resolved, is at or below the task folder | `the working folder <dir> goes away: run cd to the main checkout of the project first` | Runs the `cd` |
 | R2 | The folder is not a child of the work root | The rule of section 1 | `<path> is not in a work root of this project: want <data folder>/work/<home id>/<team>/<task id>` | Gives the right path, or changes to the main checkout of the right project |
 | R3 | `archive/`, or another name that is no task ID | The form of the ID | `<name> is not a task ID` | Nothing: the folder is no task |
 | R4 | A run folder | No `task-brief.md`, no `brief-*.md` at the top or in `briefs/`, and no record in the archive | `<name> has no task-brief.md and no brief: it is no task folder` | Removes it by hand, if it is old |
@@ -143,15 +143,15 @@ No flag skips one: `--keep-branch` keeps the branch, so R25 has no loss to refus
 | R18 | A worktree in another place of the task folder | A `.git` file outside `worktrees/<name>/`, or a path of `git worktree list` | `<path> is a worktree outside worktrees/` | `git worktree remove <path>` |
 | R19 | A branch that goes is in use in a worktree outside the task folder, or in the main checkout. Not asked for a branch that stays | `git worktree list --porcelain -z` | `task/<id> is in use in <path>` | Switches that worktree to another branch |
 | R20 | A changed, staged, missing or untracked file | `git status` for the first three, and step 4 of section 4 for the last one. It is "untracked" when `git ls-files --others --exclude-standard` names it now | `<path> has changes: <file>`, up to 20 files and the count | Commits it, or moves it out |
-| R21 | An ignored file that no rebuild makes again | Step 4 of section 4, for each other file | `<file> is ignored by git, and rebuilt_files of <path of project.yaml> does not name it. An old checkout can be the cause` | Moves it out, adds the pattern, or updates the main checkout |
+| R21 | An ignored file that no rebuild makes again. One line for each file, or for a folder that holds only such files | Step 4 of section 4, for each other file | `<file> is ignored by git, and rebuilt_files of <path of project.yaml> does not name it. An old checkout can be the cause` | Moves it out, adds the pattern, or updates the main checkout |
 | R22 | A locked worktree | `locked` in `git worktree list` | `<path> is locked: <reason>` | `git worktree unlock` |
 | R23 | An open merge, rebase, cherry-pick, revert or bisect, or a ref of this worktree only | `MERGE_HEAD`, `rebase-merge`, `rebase-apply`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `BISECT_LOG` in its git folder, and `git for-each-ref refs/worktree refs/bisect refs/rewritten` | `<path> has an open <name>` | Ends it |
 | R24 | A submodule | A `160000` entry in `git ls-files -s`, or a folder `modules` in its git folder | `<path> has the submodule <name>` | Removes the worktree by hand |
 | R25 | A branch with commits that did not land | "Landed" of section 1 | `task/<id> has <n> commits that are not in <remote>/<branch>`, with up to 20 of them | Lands them, or says to keep the branch |
 | R26 | A worktree on no branch, with a commit that no branch, tag or remote ref holds. Also with `--keep-branch` (TL-4) | `git for-each-ref --contains <commit> refs/heads refs/tags refs/remotes`, for a commit that did not land | `<path> is at <commit>, which no branch holds` | Makes a branch for it |
 | R27 | A worktree whose folder is gone, with a staged change | `git --git-dir=<its git folder> diff-index --cached HEAD` | `the folder <path> is gone, and its index has changes: <file>` | Decides about the change |
-| R28 | No remote, or some and none is `origin`, and there is a commit to prove | `git remote` | `<repository> has no remote origin` | Names the remote `origin` |
-| R29 | No default branch at the remote, and there is a commit to prove | No `ref:` line | `<remote> names no default branch` | Sets it at the remote |
+| R28 | No remote, or some and none is `origin`, and there is a commit to prove. Not with `--keep-branch` (TL-21): the branch stays, and R26 proves the commit of each worktree | `git remote` | `<repository> has no remote origin` | Names the remote `origin` |
+| R29 | No default branch at the remote, and there is a commit to prove. Not with `--keep-branch`, as R28 | No `ref:` line | `<remote> names no default branch` | Sets it at the remote |
 | R30 | No network, or another failure of the fetch (TL-3), and there is a commit to prove | `ls-remote` or `fetch` fails | `cannot fetch from <remote>: <text of git>` | Tries again |
 | R31 | A second run at the same time | `flock` fails in step 5 | `another cleanup of <id> runs` | Waits |
 | R32 | A tracked file that git cannot make again, or a filter that fails | The bytes (step 3 of section 4) | `git cannot make <file> again: its filter changes it, or git does not see a change`, or `the filter of <file> fails: <text of git>` | Copies the file out, or repairs the filter |
@@ -248,10 +248,10 @@ first change.
 3. **Bytes decide, not git.** Each file of step 1 has the bytes of its blob (`git cat-file --batch`), or those
    of `git --attr-source=HEAD cat-file --filters HEAD:<path>`. A link has the target that is in its blob. Else
    it is R32. The attributes come from the commit, because the walk also removes `.gitattributes`.
-4. **The list alone decides about a file that is not in HEAD.** `git ls-files -z --others
-   --exclude-from=<list>` prints nothing. It reads no `.gitignore`, so it says the same after the walk removed
-   that file. An entry of the walk that git calls rebuilt (`--ignored`) and that ends in `/` is a nested
-   repository, and holds for each file below it.
+4. **The list alone decides about a file that is not in HEAD.** Each such file of the walk must be in the output
+   of `git ls-files -z --others --ignored --exclude-from=<list>`. It reads no `.gitignore`, so it says the same
+   after the walk removed that file. A path that ends in `/` is a nested repository, and holds for each file
+   below it. git lists no pipe, socket or device, so each one in a worktree is R6.
 5. The commit is in the default branch of the remote, or a ref holds it.
 6. Right before the removal, the walk hashes each file of step 1 again and compares it. Right before `.git`
    goes, it reads HEAD again. When it is not the commit of the check, the walk stops, and `.git` holds the
@@ -286,8 +286,8 @@ worktree. In the main checkout, which is behind the remote, it refuses a branch 
 | C3 | A file goes only when it and its copy have the content of the manifest | `remove.go`, the two hashes | `TestChangedFileStays`: the file changes; the copy changes; the file becomes a link | Three: no hash of the file, no hash of the copy, no look at the kind |
 | C4 | The archive never loses a content | `archive.go`, link and `O_EXCL` | `TestArchiveIsNeverOverwritten`: a file comes between the check and the copy; a `cleanup.part` that is linked is left from a stop; a record of an earlier run | `Rename` in place of `Link`; `O_TRUNC` in place of a new file; a record with a number that exists |
 | C5 | A refusal changes nothing | `check.go`, before step 5 | `TestRefusals`: one case for each of R1 to R34, with and without `--apply`, and a snapshot of everything | One for each condition: the case then finds no refusal |
-| C6 | git or a rebuild can make each file of a worktree again | `repository.go`, steps 1 to 6 | `TestWorktreeFiles`: each case of the table above, and P1, P2, P4, P9 and P10, with real git. It counts both columns | No look at the bytes (the old rule: the filter passes); no `--filters`; the attributes of the folder; no `git status`; `status` with `--untracked-files=all`; no `ls-files`; each name of R23 |
-| C7 | No commit is lost | `repository.go`, R25, R26, R33, the old value and HEAD | `TestCommitAfterTheCheck`: a commit on the branch before step 9; an empty commit in a worktree on no branch before its `.git` goes; the branch becomes a symbolic ref | `update-ref -d` with no old value; no second look at HEAD; no `--no-deref`; no second look for a symbolic ref |
+| C6 | git or a rebuild can make each file of a worktree again | `treefiles.go`, `worktree.go`, `list.go`, steps 1 to 6 | `TestWorktreeFiles`: each case of the table above, and P1, P2, P4, P9 and P10, with real git. It counts both columns | No look at the bytes (the old rule: the filter passes); no `--filters`; the attributes of the folder; no `git status`; `status` with `--untracked-files=all`; no `ls-files`; each name of R23 |
+| C7 | No commit is lost | `repository.go`, R25, R26, R33; `apply.go`, the old value and HEAD | `TestCommitAfterTheCheck`: a commit on the branch before step 9; an empty commit in a worktree on no branch before its `.git` goes; the branch becomes a symbolic ref | `update-ref -d` with no old value; no second look at HEAD; no `--no-deref`; no second look for a symbolic ref |
 | C8 | One place removes, and nothing writes over a file | the whole package | `TestOneRemoval`: reads the syntax tree of each file, and counts the calls of `Remove`, `RemoveAll`, `Rename`, `Truncate`, `Unlink`, `Rmdir` and `rm`, and of `os.WriteFile`, `os.Create` and `O_TRUNC`; want 1 `Remove`, 3 callers and 0 of the others, and at least the known number of files | A second `Remove`, a fourth caller, and one of each other name, in a text that the test gets |
 | C9 | The copies are on the disk before the first removal | `archive.go`, the sync | `TestSyncBeforeRemoval`: the order of the events | The sync after the walk |
 | C10 | A mount is seen | `mounts_linux.go`, `mounts_darwin.go` | `TestMounts`: a list with each escape, the real list against `findmnt --json`, and a work root behind a link | No decoding; only the folder itself, not what is below it; the path as typed |
@@ -330,7 +330,9 @@ TARGET`, but for one name that findmnt prints with its own escape (`\x5c`).
 - **24 trees with real git**, with one or two repositories. Each has a `.gitignore`, ignored files at the root
   and below it, and a `.codegraph/` with its own `.gitignore`, which some repositories do not ignore. Some
   have a filter, and some a link in the path above the work root. The test counts each of these kinds.
-  `TestStopAndGoOn` runs on two of the trees, one with a filter and one with a link in the path.
+  `TestStopAndGoOnWithGit` stops before each step from the record on, on one world with a filter and a link in the
+  path. Two worlds with all stops took 103 s of CPU, one world takes 32 s, and before the record nothing of git
+  changed. `TestGitFails` makes each of the 38 git commands of a run fail one time.
 - **Fuzz.** `FuzzCleanup` reads a tree and one change from the input: at most 40 entries and 4 KB for each
   file, no git and no sync. `make test` runs only its seeds. CI runs each fuzz target for 30 seconds on a push
   to `main`, as today.

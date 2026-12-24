@@ -41,7 +41,7 @@ func GitSource(tb testing.TB, files map[string]string, tags ...string) string {
 	tb.Helper()
 
 	dir := tb.TempDir()
-	git(tb, dir, "init", quietFlag, "-b", "main")
+	Git(tb, dir, "init", quietFlag, "-b", "main")
 
 	for name, content := range files {
 		if name == headKey {
@@ -54,19 +54,19 @@ func GitSource(tb testing.TB, files map[string]string, tags ...string) string {
 		}
 	}
 
-	git(tb, dir, "add", "-A")
-	git(tb, dir, "commit", quietFlag, "--allow-empty", "-m", "initial")
+	Git(tb, dir, "add", "-A")
+	Git(tb, dir, "commit", quietFlag, "--allow-empty", "-m", "initial")
 
 	for i, tag := range tags {
 		if i > 0 {
-			git(tb, dir, "commit", quietFlag, "--allow-empty", "-m", tag)
+			Git(tb, dir, "commit", quietFlag, "--allow-empty", "-m", tag)
 		}
 
-		git(tb, dir, "tag", tag)
+		Git(tb, dir, "tag", tag)
 	}
 
 	if _, ok := files[headKey]; ok {
-		git(tb, dir, "commit", quietFlag, "--allow-empty", "-m", "head")
+		Git(tb, dir, "commit", quietFlag, "--allow-empty", "-m", "head")
 	}
 
 	return dir

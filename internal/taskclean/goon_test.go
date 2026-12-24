@@ -45,7 +45,7 @@ func (c *cutWriter) Write(p []byte) (int, error) {
 // the end with the end of a run that did not stop.
 func goesOn(t *testing.T, w *world, what string, h taskclean.Hooks, want map[string]string) {
 	t.Helper()
-	before := w.outside(t)
+	before := notGit(w.outside(t))
 	_, err := w.clean(t, h)
 	if !errors.Is(err, errStop) {
 		t.Fatalf("%s: err = %v, want the stop", what, err)
@@ -61,7 +61,7 @@ func goesOn(t *testing.T, w *world, what string, h taskclean.Hooks, want map[str
 		t.Errorf("%s: the task folder is there", what)
 	}
 	same(t, what+": the archive", files(snapshot(t, w.archived(""))), want)
-	same(t, what+": outside", w.outside(t), before)
+	same(t, what+": outside", notGit(w.outside(t)), before)
 	w.mustClean(t, nothing)
 }
 
@@ -69,10 +69,7 @@ func TestStopAndGoOn(t *testing.T) {
 	t.Parallel()
 	build := func() *world { return newWorld(t, taskFiles()) }
 	list := events(t, build)
-	want := taskFiles()
-	for name, content := range want {
-		want[name] = "file " + content
-	}
+	want := wantArchive()
 	// The task folder is opened one time, archive/ in each of the two checks
 	// and before the first copy, and then archive/<id>/: 5. The part file of an
 	// earlier run: 1. For each of 6 files copy, link and part: 18. The record,

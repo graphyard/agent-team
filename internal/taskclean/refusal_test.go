@@ -306,6 +306,10 @@ func archiveRefusals() []refusal {
 		{"a record is a folder", file, record1 + noRegular, placed(own(record1), emptyFolder)},
 		{"the part file is a folder", file, partFile + noRegular, placed(own(partFile), emptyFolder)},
 		{"a bad record", file, record1 + `:2: cannot read "file abc"`, placed(own(record1), holding(badRecord))},
+		{
+			"a record with a bad escape", file, record1 + ":1: cannot read ",
+			placed(own(record1), holding(`worktree "\q" commit `+strings.Repeat("0", 40)+" repository \"/x\"\n")),
+		},
 		{"another content", []int{14}, "the archive has another log.md", placed(own(logFile), holding("LOG\n"))},
 		{
 			"a copy with no read right",
@@ -333,7 +337,7 @@ func archiveRefusals() []refusal {
 func TestRefusals(t *testing.T) {
 	t.Parallel()
 	cases := slices.Concat(placeRefusals(), entryRefusals(), systemRefusals(), archiveRefusals())
-	compared := testutil.CountCases(t, 41*2)
+	compared := testutil.CountCases(t, 42*2)
 	for i := range cases {
 		for _, apply := range []bool{false, true} {
 			t.Run(cases[i].name+", apply "+strconv.FormatBool(apply), func(t *testing.T) {
@@ -358,6 +362,9 @@ func TestSecondRun(t *testing.T) {
 	check(t, syscall.Flock(int(folder.Fd()), syscall.LOCK_EX|syscall.LOCK_NB))
 	tc := refusal{rules: []int{31}, texts: "another cleanup of " + taskID + " runs"}
 	checkRefused(t, w, &tc, w.options(), taskclean.Hooks{})
+	// A child process of a parallel test can hold a copy of the handle until its
+	// exec, so the close alone does not end the lock.
+	check(t, syscall.Flock(int(folder.Fd()), syscall.LOCK_UN))
 	check(t, folder.Close())
 	w.mustClean(t, done)
 }

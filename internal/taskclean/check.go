@@ -44,7 +44,7 @@ func (c *cleanup) open() error {
 		// The project is looked up from the working folder, so no other check
 		// makes sense from here.
 		const text = "the working folder %s goes away: run cd to the main checkout of the project first"
-		return refusal(ruleShell, text, from)
+		return refusalf(ruleShell, text, from)
 	}
 	c.project, err = project.Find(c.opts.From)
 	if err != nil {
@@ -163,6 +163,9 @@ func (c *cleanup) check() (*plan, error) {
 	} else if p.records == 0 && len(p.refusals) == 0 {
 		err = c.noFolder()
 	}
+	if err == nil {
+		err = p.collect(c.checkGit(p))
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -175,11 +178,9 @@ func (c *cleanup) check() (*plan, error) {
 func (c *cleanup) noFolder() error {
 	const text = "there is no folder %s, and no record of its cleanup"
 	if c.archive == nil {
-		return refusal(ruleNoFolder, text, c.path)
+		return refusalf(ruleNoFolder, text, c.path)
 	}
-	var p plan
-	p.refusef(ruleNoFolder, text+": %s is there, so somebody may have cleaned up by hand", c.path, c.archive.path)
-	return p.refused()
+	return refusalf(ruleNoFolder, text+": %s is there, so somebody may have cleaned up by hand", c.path, c.archive.path)
 }
 
 // checkTask makes the manifest of the task folder.
@@ -201,7 +202,6 @@ func (c *cleanup) checkTask(p *plan) error {
 		p.refusef(ruleReadOnly, readOnly, c.work.path)
 	}
 	p.root.walk(func(e *entry) { c.checkEntry(p, e) })
-	c.checkWorktrees(p)
 	if c.archive != nil {
 		c.checkArchive(p, p.root)
 	}
@@ -263,14 +263,5 @@ func (c *cleanup) checkWritable(p *plan, e *entry) {
 	path := c.task.abs(e.path)
 	if len(e.children) > 0 && syscall.Access(path, changeFolder) != nil {
 		p.refusef(ruleReadOnly, readOnly, path)
-	}
-}
-
-// checkWorktrees refuses each entry of worktrees/ that holds a file.
-func (c *cleanup) checkWorktrees(p *plan) {
-	for _, e := range p.worktrees {
-		if e.holdsFile() {
-			p.refusef(ruleNoWorktree, "%s is no worktree that git knows", c.task.abs(e.path))
-		}
 	}
 }

@@ -11,8 +11,11 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"strings"
+	"syscall"
 
+	"github.com/graphyard/agent-team/internal/gitcache"
 	"github.com/graphyard/agent-team/internal/project"
 )
 
@@ -96,6 +99,8 @@ type Options struct {
 	DataDir string
 	// Apply makes Run do the cleanup; false only prints the plan.
 	Apply bool
+	// KeepBranch keeps a branch with commits that did not land.
+	KeepBranch bool
 }
 
 // The steps that call hooks.Before.
@@ -107,6 +112,9 @@ const (
 	stepRecord = "record" // the record, before it is written
 	stepEnter  = "enter"  // a folder, before the walk opens it
 	stepRemove = "remove" // a file or a folder, before the last look at it
+	stepHead   = "head"   // the .git file of a worktree, before the last look at its commit
+	stepForget = "forget" // a worktree whose folder is gone, before git forgets it
+	stepBranch = "branch" // a branch, before the last look at it
 	stepResult = "result" // the record, before the line result
 	stepDone   = "done"   // the record, after the line result
 )
@@ -124,6 +132,10 @@ type hooks struct {
 	Mounts func() ([]string, error)
 	// ReadDir lists the work root.
 	ReadDir func(dir string) ([]fs.DirEntry, error)
+	// Git makes a git command that runs in dir.
+	Git func(ctx context.Context, dir string, args ...string) *exec.Cmd
+	// TempDir is the folder for a temporary folder; "" is the one of the system.
+	TempDir string
 }
 
 // Run checks the task folder of opts and writes the plan of its cleanup to out.
@@ -158,6 +170,10 @@ type cleanup struct {
 	// info is what the first look at the task folder saw.
 	info fs.FileInfo
 	lock *os.File
+	// listDir is the temporary folder of the list of the rebuilt files, or nil,
+	// and listName the path of the list in it.
+	listDir  *folder
+	listName string
 }
 
 func runWithHooks(ctx context.Context, out io.Writer, opts Options, h hooks) error {
@@ -173,7 +189,7 @@ func runWithHooks(ctx context.Context, out io.Writer, opts Options, h hooks) err
 	if err != nil {
 		return err
 	}
-	p, err := c.check()
+	p, err := c.check() //nolint:contextcheck // c has ctx
 	if err != nil {
 		return err
 	}
@@ -188,7 +204,7 @@ func runWithHooks(ctx context.Context, out io.Writer, opts Options, h hooks) err
 	if err != nil {
 		return err
 	}
-	return c.apply(text)
+	return c.apply(text) //nolint:contextcheck // c has ctx
 }
 
 // withDefaults returns h with the real thing in each nil field.
@@ -207,6 +223,9 @@ func (h hooks) withDefaults() hooks {
 	}
 	if h.ReadDir == nil {
 		h.ReadDir = os.ReadDir
+	}
+	if h.Git == nil {
+		h.Git = gitcache.Command
 	}
 	return h
 }
@@ -228,12 +247,16 @@ func (c *cleanup) print(text string) error {
 	return nil
 }
 
-// close closes each handle.
+// close closes each handle and removes the temporary file.
 func (c *cleanup) close() {
+	c.dropList()
 	c.task.close()
 	c.archive.close()
 	c.work.close()
 	if c.lock != nil {
-		_ = c.lock.Close() //nolint:errcheck // the file is only a lock
+		// A child process of another goroutine can hold a copy of the handle until
+		// its exec, so the close alone does not end the lock.
+		_ = syscall.Flock(int(c.lock.Fd()), syscall.LOCK_UN) //nolint:errcheck // the end of the process ends it too
+		_ = c.lock.Close()                                   //nolint:errcheck // the file is only a lock
 	}
 }

@@ -72,8 +72,8 @@ func TestOneRemoval(t *testing.T) {
 	if read < 7 {
 		t.Errorf("read %d files, want at least 7", read)
 	}
-	// The walk, and cleanup.part.
-	if want := map[string]int{theRemoval: 1, theCaller: 2}; !maps.Equal(calls, want) {
+	// The walk, cleanup.part, and the temporary list of the rebuilt files.
+	if want := map[string]int{theRemoval: 1, theCaller: 3}; !maps.Equal(calls, want) {
 		t.Errorf("the package calls %v, want %v: one function removes, and nothing writes over a file", calls, want)
 	}
 }

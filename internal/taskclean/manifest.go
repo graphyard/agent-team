@@ -17,15 +17,29 @@ type entry struct {
 	info fs.FileInfo
 	// sum is the SHA-256 of a file, and "" for a file that nobody compares.
 	sum string
-	// archived tells that the archive has a copy.
-	archived bool
+	// archived tells that the archive has a copy. rebuilt tells that a rebuild
+	// makes the file of a worktree again, and unnamed that git ignores it and no
+	// list names it.
+	archived, rebuilt, unnamed bool
+
 	children []*entry
 }
 
 func (e *entry) isDir() bool { return e.info.IsDir() }
 
-// walk calls visit for e and for each entry below it.
+// slash returns the end of the text of the path: "/" for a folder.
+func (e *entry) slash() string {
+	if e.isDir() {
+		return "/"
+	}
+	return ""
+}
+
+// walk calls visit for e and for each entry below it. A nil entry has none.
 func (e *entry) walk(visit func(*entry)) {
+	if e == nil {
+		return
+	}
 	visit(e)
 	for _, child := range e.children {
 		child.walk(visit)

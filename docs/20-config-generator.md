@@ -2459,10 +2459,11 @@ that it adds.
 
 ### 10.2 `agent-team task cleanup`
 
-The command is not built yet. The package `internal/taskclean` has its part
-with no git: it checks a task folder, copies each file to `archive/<task id>/`
-of the work root, writes a record of the run there, and removes the folder. It
-refuses a task folder with a worktree. The design is in the
+The command is not built yet. The package `internal/taskclean` does its work: it
+checks a task folder with its worktrees and branches, copies each file but those
+of the worktrees to `archive/<task id>/` of the work root, writes a record of
+the run there, and removes the worktrees, the branches that landed and the
+folder. The design is in the
 [plan](80-development/plans/2026-12-24-task-cleanup-plan.md).
 
 ## 11. Performance

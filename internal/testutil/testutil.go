@@ -50,9 +50,10 @@ func GitEnv() []string {
 	)
 }
 
-// git runs git with args in dir and returns its trimmed standard output. It
-// fails t if git fails.
-func git(tb testing.TB, dir string, args ...string) string {
+// Git runs git with args in dir and returns its trimmed output. The git
+// configuration and the repository variables of the user do not apply. Git
+// fails tb if git fails.
+func Git(tb testing.TB, dir string, args ...string) string {
 	tb.Helper()
 
 	full := append([]string{
@@ -93,25 +94,25 @@ func GitRepo(t *testing.T, src string) (url, commit string) { //nolint:nonamedre
 
 	dir := t.TempDir()
 	CopyTree(t, src, dir)
-	git(t, dir, "init", "-q", "-b", "main")
-	git(t, dir, "add", "-A")
-	git(t, dir, "commit", "-q", "--allow-empty", "-m", "initial")
+	Git(t, dir, "init", "-q", "-b", "main")
+	Git(t, dir, "add", "-A")
+	Git(t, dir, "commit", "-q", "--allow-empty", "-m", "initial")
 
-	return filePrefix + dir, git(t, dir, "rev-parse", "HEAD")
+	return filePrefix + dir, Git(t, dir, "rev-parse", "HEAD")
 }
 
 // Tag creates the annotated tag name on the current commit of the repository
 // at url. It fails t on an error.
 func Tag(t *testing.T, url, name string) {
 	t.Helper()
-	git(t, repoDir(t, url), "tag", "-a", "-m", name, name)
+	Git(t, repoDir(t, url), "tag", "-a", "-m", name, name)
 }
 
 // Branch creates the branch name on the current commit of the repository at
 // url. It fails t on an error.
 func Branch(t *testing.T, url, name string) {
 	t.Helper()
-	git(t, repoDir(t, url), "branch", name)
+	Git(t, repoDir(t, url), "branch", name)
 }
 
 // Commit writes files (relative path to content) into the repository at url,
@@ -129,10 +130,10 @@ func Commit(t *testing.T, url string, files map[string]string) string {
 		}
 	}
 
-	git(t, dir, "add", "-A")
-	git(t, dir, "commit", "-q", "--allow-empty", "-m", "update")
+	Git(t, dir, "add", "-A")
+	Git(t, dir, "commit", "-q", "--allow-empty", "-m", "update")
 
-	return git(t, dir, "rev-parse", "HEAD")
+	return Git(t, dir, "rev-parse", "HEAD")
 }
 
 // CopyTree copies the files of the folder src into the folder dst. It creates

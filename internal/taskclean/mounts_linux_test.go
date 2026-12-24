@@ -6,11 +6,24 @@ package taskclean_test
 import (
 	"encoding/json"
 	"os/exec"
+	"path/filepath"
 	"slices"
+	"syscall"
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/taskclean"
 )
+
+// TestDeviceIsRefused makes the one device that Linux lets each user make.
+func TestDeviceIsRefused(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, taskFiles())
+	err := syscall.Mknod(filepath.Join(w.task, "outputs", "x"), syscall.S_IFCHR|0o600, 0)
+	if err != nil {
+		t.Skipf("this system makes no device: %v", err)
+	}
+	checkRefused(t, w, &refusal{rules: []int{6}, texts: "/outputs/x is a device"}, w.options(), taskclean.Hooks{})
+}
 
 // findmnt is the part of the output of findmnt --json that the test reads.
 type findmnt struct {
