@@ -2036,16 +2036,19 @@ a redirection or `tee`, and the destination of `cp`, `mv`, `ln`, `install` or
 - `.claude/settings.json` and `.claude/settings.local.json` of the project
   root and of each worktree of the work root;
 - the refusal logs and the records of a `cd`;
-- the folder that `CLAUDE_CONFIG_DIR` names, and each file below it.
+- the folders that `CLAUDE_CONFIG_DIR` (the config of the session, from `agent-team start`) and
+  `AGENT_TEAM_USER_CLAUDE_DIR` (the config of the user) name, and `claude/` in the state folder of the team, which
+  holds the configs of all its sessions, each with its files
+  ([ADR 0053](90-decisions/0053-start-and-stop.md)). A member can read them.
 
 The session folder of another team of the project is not protected. The guard
-reads `CLAUDE_CONFIG_DIR` from its own environment at each call, so the build
+reads both variables from its own environment at each call, so the build
 output does not depend on the environment of the user (section 2). An empty or
 unset value adds nothing: the deny rules of the core persona `claude` name the
 default folder `~/.claude`. A relative value is resolved against the start
 folder of the member. The guard compares resolved paths as text, so a link
 does not get around it, and a glob character has no effect. A persona `env`
-that sets the variable changes what the member gets, and so what the guard
+that sets a variable changes what the member gets, and so what the guard
 protects.
 
 The guard checks the path of a redirection or `tee` only when it knows the

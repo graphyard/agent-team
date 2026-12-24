@@ -220,8 +220,8 @@ the project.
    review, and no member can edit your `~/.claude/` folder or your shell
    start files. The lead has no main checkout rule for now. A
    member that tries one of these edits with a file tool is refused. A hook,
-   the guard, also refuses the edit of a folder that `CLAUDE_CONFIG_DIR`
-   names, git in a folder that the member may not use, and some commands that
+   the guard, also refuses the edit of your Claude config folder
+   and of those of the sessions, git in a folder that the member may not use, and some commands that
    destroy work
    ([the guard and the member boundary](docs/20-config-generator.md#the-guard-and-the-member-boundary)). These deny rules are a
    guard, not a security boundary: a shell command can still write a file
