@@ -19,18 +19,6 @@ import (
 	"github.com/graphyard/agent-team/internal/testutil"
 )
 
-// openWork makes a file or a folder of an open git operation.
-func openWork(name string) func(testing.TB, *world) {
-	return func(tb testing.TB, w *world) {
-		tb.Helper()
-		if strings.HasPrefix(name, "rebase") {
-			check(tb, os.Mkdir(filepath.Join(w.adminDir(), name), 0o750))
-			return
-		}
-		put(tb, filepath.Join(w.adminDir(), name), git(tb, w.project, "rev-parse", "HEAD")+"\n")
-	}
-}
-
 // detach puts the worktree on no branch, with a commit that no ref holds.
 func detach(tb testing.TB, w *world) {
 	tb.Helper()
@@ -66,7 +54,7 @@ func worktreeRefusals() []treeCase {
 		{name: "a worktree with no .git file", make: func(tb testing.TB, w *world) {
 			tb.Helper()
 			check(tb, os.Remove(w.tree(".git")))
-		}, rules: []int{16}, texts: "git for-each-ref in BASETREE: "},
+		}, rules: []int{16}, texts: "git rev-parse in BASETREE: "},
 		{name: "a broken repository of the project", make: func(tb testing.TB, w *world) {
 			tb.Helper()
 			w.moveAway(tb, w.tree(""))
@@ -96,12 +84,6 @@ func worktreeRefusals() []treeCase {
 			tb.Helper()
 			git(tb, w.project, "worktree", "lock", "--reason", "a disk that is away", w.tree(""))
 		}, rules: []int{22}, texts: "BASETREE is locked: \"a disk that is away\""},
-		{name: "a merge", make: openWork("MERGE_HEAD"), rules: []int{23}, texts: "BASETREE has an open merge"},
-		{name: "a rebase", make: openWork("rebase-merge"), rules: []int{23}, texts: "has an open rebase"},
-		{name: "a rebase with patches", make: openWork("rebase-apply"), rules: []int{23}, texts: "has an open rebase"},
-		{name: "a cherry-pick", make: openWork("CHERRY_PICK_HEAD"), rules: []int{23}, texts: "has an open cherry-pick"},
-		{name: "a revert", make: openWork("REVERT_HEAD"), rules: []int{23}, texts: "has an open revert"},
-		{name: "a bisect", make: openWork("BISECT_LOG"), rules: []int{23}, texts: "has an open bisect"},
 		{name: "each kind of ref of a worktree", make: func(tb testing.TB, w *world) {
 			tb.Helper()
 			for _, kind := range []string{"bisect", "rewritten", "worktree"} {
@@ -130,6 +112,11 @@ func worktreeRefusals() []treeCase {
 			git(tb, w.project, "worktree", "lock", w.tree(""))
 			treeGone(tb, w)
 		}, rules: []int{22}, texts: "BASETREE is locked"},
+		{name: "a gone folder with an open cherry-pick", make: func(tb testing.TB, w *world) {
+			tb.Helper()
+			stopped("cherry-pick", "side1")(tb, w)
+			treeGone(tb, w)
+		}, rules: []int{23}, texts: "BASETREE has an open cherry-pick"},
 		{name: "a list that names each file", make: func(tb testing.TB, w *world) {
 			tb.Helper()
 			put(tb, filepath.Join(w.project, ".agent-team", "project.yaml"), "rebuilt_files: [\"bin/\", \"[a-z]*\"]\n")
@@ -185,7 +172,7 @@ func commitRefusals() []treeCase {
 
 func TestGitRefusals(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 20+10)
+	compared := testutil.CountCases(t, 15+10)
 	for _, tc := range slices.Concat(worktreeRefusals(), commitRefusals()) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

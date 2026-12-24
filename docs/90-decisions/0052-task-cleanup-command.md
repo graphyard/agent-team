@@ -86,6 +86,42 @@ form, for example with `go run`, does not match it.
 | A package of its own, `internal/taskclean` | `internal/taskfile` only reads. "One place removes" is a test over one package | In `taskfile`: the package that checks files can remove them |
 | At most 20 lines for commits and for files in one refusal | The message stays readable for a branch with much work | All of them: a plan of hundreds of lines |
 
+### The open states of git
+
+git ends each of these states with a command of the user, and `git status --porcelain`
+can be empty in each one. The cleanup refuses a worktree that has one (R23). The names come
+from the manual pages of git 2.53.0: gitrevisions(7) lists the names that end in `_HEAD`,
+and gitglossary(7), "ref", has the full list of the others. The tests let git make each
+state, with the ref formats `files` and `reftable`.
+
+| State | What shows it | Manual page |
+|---|---|---|
+| Merge | `MERGE_HEAD` | gitrevisions(7) |
+| Changes that a merge put aside | `MERGE_AUTOSTASH` | git-merge(1), `--autostash` |
+| Rebase, and am | `rebase-merge/`, `rebase-apply/` | None: a probe shows them |
+| Cherry-pick, revert | `CHERRY_PICK_HEAD`, `REVERT_HEAD` | gitrevisions(7) |
+| The rest of a list of cherry-picks or reverts | `sequencer/` | git-cherry-pick(1) and git-revert(1), "Sequencer subcommands" |
+| Bisect | `BISECT_LOG` | None: a probe shows it |
+| Merge of notes | `NOTES_MERGE_PARTIAL` | git-notes(1), "Notes merge strategies" |
+| A ref of this worktree only | `refs/bisect/`, `refs/worktree/`, `refs/rewritten/` | git-worktree(1), "Refs" |
+
+- `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `MERGE_AUTOSTASH` and `NOTES_MERGE_PARTIAL` are refs.
+  With the ref format `reftable` they are no files, so the command asks `git rev-parse` for
+  them. A look for the files finds none, and the work is lost with no word.
+- `git for-each-ref --include-root-refs` would name all of them in one call. A git before
+  2.45 fails on this option, and then no worktree could be cleaned up.
+
+These other names in the git folder of a worktree are no refusal:
+
+| Name | Why its loss is allowed |
+|---|---|
+| `FETCH_HEAD` | The next fetch writes it again |
+| `ORIG_HEAD` | It is a place in the past of HEAD, like an entry of the log. An open state that needs it has a row in the first table |
+| `REBASE_HEAD`, `AUTO_MERGE`, `BISECT_HEAD`, `BISECT_EXPECTED_REV`, `NOTES_MERGE_REF` | git writes them as a part of a state of the first table, which is a refusal |
+| `MERGE_MSG`, `SQUASH_MSG`, `COMMIT_EDITMSG` | The text of a message that no commit has. The changes themselves are in the index, which R20 checks |
+| `config.worktree`, `info/sparse-checkout` | Settings of a worktree that goes |
+| `logs/` | Old places of HEAD |
+
 ### Upgrade of a project
 
 1. Install the new `agent-team` on each machine first. An older one refuses each command

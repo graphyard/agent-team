@@ -64,9 +64,9 @@ func TestStopAndGoOnWithGit(t *testing.T) {
 }
 
 // gitCalls is the count of the git commands in the cleanup of a new git world:
-// 17 in each of the two checks, 1 for the list of the rebuilt files, and 5 in
+// 21 in each of the two checks, 1 for the list of the rebuilt files, and 5 in
 // the removal.
-const gitCalls = 40
+const gitCalls = 48
 
 // failGit returns a hook in which act decides about the n-th git command,
 // counted from 0. act returns other arguments for it.
@@ -293,11 +293,12 @@ func buildGitTree(t *testing.T, g *gitTree) *world {
 	if g.ignoresIndex {
 		extra[gitIgnore] = projectFiles()[gitIgnore] + ".codegraph/\n"
 	}
-	build := newGitWorld
+	var w *world
 	if g.filter {
-		build = newFilteredWorld
+		w = newFilteredWorld(t, extra)
+	} else {
+		w = newGitWorld(t, extra)
 	}
-	w := build(t, extra)
 	if g.two {
 		newRepository(t, w.other(), projectFiles())
 		w.addTree(t, w.other())
