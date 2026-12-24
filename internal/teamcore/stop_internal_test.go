@@ -714,7 +714,8 @@ func TestHCStartsNoCore(t *testing.T) {
 	}
 }
 
-// TestPrintEnv evaluates the output in sh.
+// TestPrintEnv evaluates the output in sh. A shell that uses it, such as one of
+// the herdr app, does not get the token of the caller.
 func TestPrintEnv(t *testing.T) {
 	t.Parallel()
 	tm := twoMembers(t)
@@ -726,18 +727,20 @@ func TestPrintEnv(t *testing.T) {
 	tm.failed(tm.host.PrintEnv(tm.dir), "the team did not start")
 	tm.write(filepath.Join(tm.dir, recordFile), `{"schema":1,"core":"`+coreName+`"}`)
 	tm.out.Reset()
-	caller := []string{"HC_SOCKET=/s", "HC_SCOPE=x", "HC_BAD;touch /tmp/x=1", "HC_SESSION=old", "KEPT=1"}
+	caller := []string{
+		"HC_SOCKET=/s", "HC_SCOPE=x", "HC_BAD;touch /tmp/x=1", "HC_SESSION=old", varToken + "=" + token, "KEPT=1",
+	}
 	tm.set(caller...)
 	tm.check(tm.host.PrintEnv(tm.dir))
-	if !strings.HasPrefix(tm.out.String(), "unset HC_SCOPE HC_SOCKET\nexport HC_SESSION=") {
+	if !strings.HasPrefix(tm.out.String(), "unset CLAUDE_CODE_OAUTH_TOKEN HC_SCOPE HC_SOCKET\nexport HC_SESSION=") {
 		t.Errorf("output:\n%s", &tm.out)
 	}
 	script := tm.out.String() + `printf '%s\n' "$HC_SESSION" "$XDG_CONFIG_HOME" "$XDG_STATE_HOME" ` +
-		`"${HC_SOCKET-none}${HC_SCOPE-none}$KEPT"`
+		`"${HC_SOCKET-none}${HC_SCOPE-none}${CLAUDE_CODE_OAUTH_TOKEN-none}$KEPT"`
 	cmd := exec.CommandContext(t.Context(), "sh", "-c", script) //nolint:gosec // G204: the output under test
 	cmd.Env = caller
 	got, err := cmd.Output()
-	want := coreName + "\n" + tm.configHome() + "\n" + filepath.Join(tm.dir, "herdr", "state") + "\nnonenone1\n"
+	want := coreName + "\n" + tm.configHome() + "\n" + filepath.Join(tm.dir, "herdr", "state") + "\nnonenonenone1\n"
 	if err != nil || string(got) != want {
 		t.Errorf("sh read %q, %v; want %q", got, err, want)
 	}
@@ -745,10 +748,11 @@ func TestPrintEnv(t *testing.T) {
 		t.Errorf("calls %q", tm.fake.lines())
 	}
 	plain := twoMembers(t)
+	plain.host.Environ = without(plain.host.Environ, func(n string) bool { return n == varToken })
 	plain.write(filepath.Join(plain.dir, "run.json"), `{"schema":1,"core":"c"}`)
 	plain.check(plain.host.PrintEnv(plain.dir))
 	if strings.Contains(plain.out.String(), "unset") {
-		t.Errorf("no variable of herdr, but the output is\n%s", &plain.out)
+		t.Errorf("no variable of herdr and no token, but the output is\n%s", &plain.out)
 	}
 }
 
