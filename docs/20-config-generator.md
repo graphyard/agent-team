@@ -2446,9 +2446,8 @@ that it adds.
 Target: `build` under 200 ms for a five-member team when the cache is warm.
 Cold fetches run in parallel. Measure both in tests. A cold cache also
 downloads the codegraph release (about 300 MB unpacked, once for each
-version). The build copies each
-plugin folder once for each machine, not once for each member, to keep this
-target with the core plugins.
+version). The build copies each plugin folder once for each machine, not once
+for each member, so that each build has less to copy.
 
 The test measures the best of three builds, and does not run in parallel with
 the other tests of its package. `make test` and the macOS job of the Platforms
