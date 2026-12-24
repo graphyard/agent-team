@@ -17,6 +17,10 @@ The owner decided these points on 2026-12-23:
   what its reason says and where the reason stands.
 - **A change of a value counts**, and a bug fix that adds, changes, moves or removes a
   listed thing needs a reason too.
+- **A file.** "A change of a file means its name, its place or its form, not each edit of
+  its content." Without this sentence, each edit of a docs page or a prompt needs a
+  reason, and then nobody reads the lists. Edits of rules, settings, defaults and limits
+  still count, because the list names them.
 - **The field.** A report lists each choice with the place of its reason, or `none` with
   the cause. `agent-team task check` refuses a report with no such field, and a place
   whose file does not exist. It looks only for the file, and not for a heading.
@@ -36,6 +40,7 @@ The owner decided these points on 2026-12-23:
 |---|---|---|
 | The rule is a fragment of its own, and the design quality standard includes it | The three core personas get it through the standard with no new include, and the steward or a persona of a project can take the rule alone | A point only in the standard: a member that writes a report and no code gets the field with no definition, or about 2000 characters on code |
 | The word "changes" in the trigger | A limit that goes from 2 to 3 needs a reason as much as a new one | "adds, moves or removes": a new value of a default lands with no reason |
+| An edit of the content of a file is no change of that file | The lists stay short enough to read. An edit of a rule, a setting, a default or a limit still counts, because the list names them | Each edit of a docs page or a prompt needs a reason: nobody reads the lists |
 | A bug fix counts when it touches a listed thing | A limit that a fix adds is as hard to understand later as another one | Each bug fix is left out: a time limit lands with no reason |
 | A field, and not a section of the report | `task check` finds a missing field, and reads its value | A section: the command does not check the body of a file |
 | A field in the core template, although it stops a project that replaces `report` | No report can leave the choices out. The build error names the field and the file, and the repair is one line. ADR 0050 rejected a field `RISKS` for this cost, because the brief had a field for risks already. No field of a report holds choices | A section that the template only suggests: a forgotten list looks like "no choice" |

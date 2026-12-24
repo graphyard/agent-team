@@ -27,6 +27,7 @@ Out of scope: a repair of old choices (`B-232`), `B-218`, `B-197` and `B-212`.
 | OQ1: a change of a value counts | Section 2.1, "adds, changes, moves or removes" |
 | OQ2: the user was asked and gave no reason: recorded with the date, and P2 | Sections 2.1 and 2.3 |
 | V1-3: the check looks only for the file | Sections 2.6 and 3 |
+| A change of a file means its name, its place or its form, not each edit of its content | Section 2.1 |
 
 ## 2. The texts, word for word
 
@@ -47,9 +48,10 @@ The new fragment `library/fragments/recorded-reasons.md`:
 change that adds, changes, moves or removes one of these is a design choice: a
 folder or a file that the program or a member reads or writes; a setting, a
 flag, a field, a format, a default or a limit; a dependency; a permission or a
-boundary; a rule for members. So is each case where another reasonable way was
-rejected. These are no design choice: private code names, tests, and the use of
-a pattern whose reason is recorded. A bug fix is no design choice only when it
+boundary; a rule for members. A change of a file means its name, its place or its
+form, not each edit of its content. So is each case where another reasonable way
+was rejected. These are no design choice: private code names, tests, and the use
+of a pattern whose reason is recorded. A bug fix is no design choice only when it
 adds, changes, moves or removes none of the things of that list.
 
 The reason says what problem the choice solves, or what fails with the obvious
@@ -430,6 +432,7 @@ ADR 0051 takes this table. The report names each choice, with the ADR as its pla
 |---|---|---|
 | The rule is a fragment of its own, and the design quality standard includes it | The three core personas get it through the standard with no new include, and the steward or a persona of a project can take the rule alone | A point only in the standard: a member that writes a report and no code gets the field with no definition, or about 2000 characters on code |
 | The word "changes" in the trigger | A limit that goes from 2 to 3 needs a reason as much as a new one | "adds, moves or removes": a new value of a default lands with no reason |
+| An edit of the content of a file is no change of that file | The lists stay short enough to read. An edit of a rule, a setting, a default or a limit still counts, because the list names them | Each edit of a docs page or a prompt needs a reason: nobody reads the lists |
 | A bug fix counts when it touches a listed thing | A limit that a fix adds is as hard to understand later as another one | Each bug fix is left out: a time limit lands with no reason |
 | A field, and not a section of the report | `task check` finds a missing field, and reads its value | A section: the command does not check the body of a file |
 | A field in the core template, although it stops a project that replaces `report` | No report can leave the choices out. The build error names the field and the file, and the repair is one line. ADR 0050 rejected a field `RISKS` for this cost, because the brief had a field for risks already. No field of a report holds choices | A section that the template only suggests: a forgotten list looks like "no choice" |

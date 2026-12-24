@@ -19,6 +19,7 @@ func reasonSentences() []string {
 	return []string{
 		"**Recorded reasons.** Each design choice of a change has a recorded reason.",
 		choiceList,
+		"A change of a file means its name, its place or its form, not each edit of its content.",
 		"So is each case where another reasonable way was rejected.",
 		"These are no design choice: private code names, tests, and the use of a pattern whose reason is recorded.",
 		"A bug fix is no design choice only when it adds, changes, moves or removes none of the things of that list.",
