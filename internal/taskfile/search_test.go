@@ -29,6 +29,11 @@ func searchFormCases() []lineCase {
 			"an item none and a reason, then a search", "- none: the file is new\n- Search: `git grep -n x`; hits: 0",
 			noPlace(" in item 2"),
 		},
+		{
+			"an item none and a command, then a search",
+			"- none: `git grep x` has no hit\n- Search: `git grep -n x`; hits: 0",
+			noPlace(" in item 2"),
+		},
 		{"a word that starts like the label", "- `docs/a.md`: change\n- search.go: change", nil},
 		{"a command with no backtick", "- the hits of git grep in the old page: change", nil},
 		{"a command that is one word", "- `gitgrep x`: change", nil},
@@ -119,7 +124,7 @@ func TestCheckDependentsSearch(t *testing.T) {
 		{"the place none on the next line", "- Search: `sh find.sh x`; must find:\n  none", firstItem},
 		{"an empty place", "- Search: `sh find.sh x`; must find: ; hits: 0", firstItem},
 	}
-	compared := testutil.CountCases(t, 47)
+	compared := testutil.CountCases(t, 48)
 	for _, c := range slices.Concat(cases, searchFormCases()) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

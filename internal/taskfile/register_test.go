@@ -781,10 +781,11 @@ func TestCheckStatus(t *testing.T) {
 		{"longer IDs", "none; R1-10, reviewer-2:R1-2, N12, V1-1", stale("R1-1")},
 		{"an ID without its member name", "none; R1-1, R1-2, N1", stale("reviewer-2:R1-2")},
 		{"a value that does not say none", "R1-1 (P1, developer)", nil},
+		{"another field that says none", "R1-1 (P1, developer)\nOWNER DECISIONS: none", nil},
 		{"a second field that says none", "R1-1 (P1, developer)\nOPEN FINDINGS: none", allStale},
 		{"a second field in a later section", "R1-1 (P1, developer)\n\n## Later\n\nOPEN FINDINGS: none", allStale},
 	}
-	compared := testutil.CountCases(t, 21)
+	compared := testutil.CountCases(t, 22)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
