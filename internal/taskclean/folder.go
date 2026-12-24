@@ -98,8 +98,13 @@ func (f *folder) hash(name string, want fs.FileInfo) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return sumOf(file)
+}
+
+// sumOf returns the SHA-256 of what is left of r.
+func sumOf(r io.Reader) (string, error) {
 	hash := sha256.New()
-	_, err = io.Copy(hash, file)
+	_, err := io.Copy(hash, r)
 	return hex.EncodeToString(hash.Sum(nil)), err
 }
 

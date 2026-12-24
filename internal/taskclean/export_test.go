@@ -20,6 +20,9 @@ const (
 	StepRecord = stepRecord
 	StepEnter  = stepEnter
 	StepRemove = stepRemove
+	StepHead   = stepHead
+	StepForget = stepForget
+	StepBranch = stepBranch
 	StepResult = stepResult
 	StepDone   = stepDone
 )

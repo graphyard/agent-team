@@ -47,7 +47,7 @@ func (c *cleanup) archiveFolder(dir *folder, name string) (*folder, error) {
 		return nil, fmt.Errorf("read %s: %w", quote(dir.abs(name)), cause(err))
 	}
 	if !info.IsDir() {
-		return nil, refusal(ruleArchiveFolder, noArchiveFolder, dir.abs(name))
+		return nil, refusalf(ruleArchiveFolder, noArchiveFolder, dir.abs(name))
 	}
 	err = c.before(stepOpen, dir.abs(name))
 	if err != nil {
@@ -172,8 +172,12 @@ func (c *cleanup) linkPart(path string) error {
 	return c.dropPart()
 }
 
-// copyFiles copies each file below e that has no copy to the archive.
+// copyFiles copies each file below e that has no copy to the archive. A nil e has
+// no file.
 func (c *cleanup) copyFiles(e *entry) error {
+	if e == nil {
+		return nil
+	}
 	for _, child := range e.children {
 		var err error
 		if child.isDir() {
@@ -215,7 +219,7 @@ func (c *cleanup) copyFile(e *entry) error {
 	}
 	sum, err := c.archive.hash(partName, nil)
 	if err != nil || sum != e.sum {
-		return &StoppedError{Path: c.task.abs(e.path), Reason: "its content is different"}
+		return &StoppedError{Path: c.task.abs(e.path), Reason: differs}
 	}
 	return c.linkPart(e.path)
 }
@@ -224,6 +228,9 @@ func (c *cleanup) copyFile(e *entry) error {
 // root, of archive/, and of each folder of the manifest root.
 func (c *cleanup) syncFolders(root *entry) error {
 	err := errors.Join(c.syncFolder(c.work, "."), c.syncFolder(c.work, archiveName))
+	if root == nil {
+		return errors.Join(err, c.syncFolder(c.archive, "."))
+	}
 
 	root.walk(func(e *entry) {
 		if err == nil && e.isDir() {

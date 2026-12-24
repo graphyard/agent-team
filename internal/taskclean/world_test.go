@@ -44,6 +44,18 @@ var errStop = errors.New("stop of the test")
 // folders, and files that no cleanup touches.
 type world struct {
 	base, project, data, root, task string
+	// typed is the data folder that the options have.
+	typed string
+}
+
+// wantArchive returns the files of the archive after a cleanup of a new world,
+// as a snapshot has them.
+func wantArchive() map[string]string {
+	want := taskFiles()
+	for name, content := range want {
+		want[name] = "file " + content
+	}
+	return want
 }
 
 // taskFiles returns the files of the task of a new world.
@@ -64,10 +76,12 @@ func newWorld(tb testing.TB, files map[string]string) *world {
 	base, err := filepath.EvalSymlinks(tb.TempDir())
 	check(tb, err)
 	w := &world{base: base, project: filepath.Join(base, "proj"), data: filepath.Join(base, "data")}
+	w.typed = w.data
 	w.root = resolve.WorkRoot(w.data, w.project, "default")
 	w.task = filepath.Join(w.root, taskID)
 	put(tb, filepath.Join(w.project, ".agent-team", "project.yaml"), "{}\n")
 	put(tb, filepath.Join(base, "home", "keep.txt"), "keep\n")
+	check(tb, os.Mkdir(filepath.Join(base, "tmp"), 0o750))
 	put(tb, filepath.Join(w.root, archive, oldID, "findings.md"), "old\n")
 	for name, text := range files {
 		put(tb, filepath.Join(w.task, name), text)
@@ -78,7 +92,15 @@ func newWorld(tb testing.TB, files map[string]string) *world {
 
 // options returns the options of a cleanup of the task of w.
 func (w *world) options() taskclean.Options {
-	return taskclean.Options{Dir: w.task, From: w.project, DataDir: w.data, Apply: true}
+	dir := w.typed + strings.TrimPrefix(w.task, w.data)
+	return taskclean.Options{Dir: dir, From: w.project, DataDir: w.typed, Apply: true}
+}
+
+// useLink makes the options name the data folder through a link.
+func (w *world) useLink(tb testing.TB) {
+	tb.Helper()
+	w.typed = filepath.Join(w.base, "link")
+	check(tb, os.Symlink("data", w.typed))
 }
 
 // clean runs the cleanup with the hooks h and returns its output.
@@ -88,11 +110,15 @@ func (w *world) clean(tb testing.TB, h taskclean.Hooks) (string, error) {
 }
 
 // cleanWith is clean with other options.
-func (*world) cleanWith(tb testing.TB, opts taskclean.Options, h taskclean.Hooks) (string, error) {
+func (w *world) cleanWith(tb testing.TB, opts taskclean.Options, h taskclean.Hooks) (string, error) {
 	tb.Helper()
 	if h.Sync == nil {
 		h.Sync = func(*os.File) error { return nil }
 	}
+	if h.Git == nil {
+		h.Git = gitCommand
+	}
+	h.TempDir = filepath.Join(w.base, "tmp")
 	var out strings.Builder
 	err := taskclean.RunWith(tb.Context(), &out, opts, h)
 	return out.String(), err

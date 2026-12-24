@@ -172,15 +172,25 @@ func noneLost(tb testing.TB, w *world) {
 		allowed = 1
 	}
 	var missing []string
-	for name := range taskFiles() {
-		if !exists(filepath.Join(w.task, name)) && !exists(w.archived(name)) &&
-			!exists(filepath.Join(w.base, "home", "moved-"+taskID, name)) {
+	for name, content := range taskFiles() {
+		if exists(filepath.Join(w.task, name)) || exists(filepath.Join(w.base, "home", "moved-"+taskID, name)) {
+			continue
+		}
+		if !exists(w.archived(name)) || isFile(w.archived(name)) && text(tb, w.archived(name)) != content {
 			missing = append(missing, name)
 		}
 	}
 	if len(missing) > allowed {
 		tb.Errorf("%q are lost, want at most %d", missing, allowed)
 	}
+}
+
+func isFile(path string) bool {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return false
+	}
+	return info.Mode().IsRegular()
 }
 
 // swapWriter is an output that swaps the task folder when the plan arrives.
