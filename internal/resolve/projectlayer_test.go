@@ -217,8 +217,9 @@ func projectMarks() map[string][]string {
 				probeRules, rulesInWorktree, adversarialPlanReview, adversarialScratch, adversarialClone,
 			},
 			shared),
-		lead:        slices.Concat(leadMarks(), shared),
-		stewardName: slices.Concat(stewardMarks(), []string{waitsOnColumn, noteLessonID, noteSearchIndex}),
+		lead: slices.Concat(leadMarks(), shared),
+		stewardName: slices.Concat(stewardMarks(), reasonSentences(),
+			[]string{waitsOnColumn, noteLessonID, noteSearchIndex}),
 	}
 }
 
@@ -550,7 +551,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 210)
+	comparedMarks := testutil.CountCases(t, 223)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {

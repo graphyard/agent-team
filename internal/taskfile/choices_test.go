@@ -4,8 +4,6 @@
 package taskfile_test
 
 import (
-	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -53,12 +51,11 @@ func withTree(in files) files {
 		with(appTree+"docs/empty.md", "").with(appTree+"main.go", "package main\n")
 }
 
-// wantChecked fails t unless the lines of the problems and of the notes of r are want.
+// wantChecked fails t unless the lines of the problems of r are want, with no note.
 func wantChecked(t *testing.T, r *taskfile.Result, want ...string) {
 	t.Helper()
-	problems := slices.DeleteFunc(slices.Clone(want), func(line string) bool { return line == noteLine })
-	wantLines(t, r, problems)
-	wantNotes(t, r, slices.Repeat([]string{noteLine}, len(want)-len(problems))...)
+	wantLines(t, r, want)
+	wantNotes(t, r)
 }
 
 // TestDesignChoicesField checks that a report with no DESIGN CHOICES, with an
@@ -259,55 +256,44 @@ func TestDesignChoicesWorktrees(t *testing.T) {
 	gone := choicesFolder(t, doneValue, goneChoice)
 	const inApp, inLib = appTree + "docs/gone.md", "worktrees/lib/docs/gone.md"
 	cases := []struct {
-		name string
-		in   files
-		want []string
+		name  string
+		in    files
+		notes []string
+		want  []string
 	}{
-		{"no worktree", choicesFolder(t, doneValue, both), []string{noteLine}},
-		{"worktrees is a file", gone.with("worktrees", "x"), []string{noteLine}},
-		{"worktrees has only a file", gone.with("worktrees/notes.txt", "x"), []string{noteLine}},
-		{"no worktree and no path", choicesFolder(t, doneValue, "- a; reason: https://example.com"), nil},
-		{"no worktree and no choice", choicesFolder(t, doneValue, noChoice), nil},
+		{"no worktree", choicesFolder(t, doneValue, both), []string{noteLine}, nil},
+		{"worktrees is a file", gone.with("worktrees", "x"), []string{noteLine}, nil},
+		{"worktrees has only a file", gone.with("worktrees/notes.txt", "x"), []string{noteLine}, nil},
+		{"no worktree and no path", choicesFolder(t, doneValue, "- a; reason: https://example.com"), nil, nil},
+		{"no worktree and no choice", choicesFolder(t, doneValue, noChoice), nil, nil},
 		{
-			"no worktree and a wrong form", choicesFolder(t, doneValue, "- the flag; reason: /etc/hosts"),
+			"no worktree and a wrong form", choicesFolder(t, doneValue, "- the flag; reason: /etc/hosts"), nil,
 			[]string{fileReportDev + `: bad-value: DESIGN CHOICES: item 1: the place "/etc/hosts" ` +
 				"is no path from the root of a repository" + placeForm},
 		},
-		{"two worktrees, the first has it", gone.with(inApp, "x").with("worktrees/lib/x", ""), nil},
-		{"two worktrees, the second has it", withTree(gone).with(inLib, "x"), nil},
-		{"two worktrees, none has it", withTree(gone).with("worktrees/lib/x", ""), []string{goneLine}},
+		{"two worktrees, the first has it", gone.with(inApp, "x").with("worktrees/lib/x", ""), nil, nil},
+		{"two worktrees, the second has it", withTree(gone).with(inLib, "x"), nil, nil},
+		{"two worktrees, none has it", withTree(gone).with("worktrees/lib/x", ""), nil, []string{goneLine}},
 	}
 	compared := testutil.CountCases(t, 9)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			wantChecked(t, run(t, c.in), c.want...)
+			r := run(t, c.in)
+			wantLines(t, r, c.want)
+			wantNotes(t, r, c.notes...)
 		})
 	}
 }
 
 // TestDesignChoicesExactName checks that a name of another case is no file, on a
-// disk that finds it: the disk finds a.md, and the listing of its folder does not
-// have that name.
+// disk that ignores case.
 func TestDesignChoicesExactName(t *testing.T) {
 	t.Parallel()
-	dir := writeFolder(t, withTree(choicesFolder(t, doneValue, goodChoice)))
-	listing := func(folder string) ([]fs.DirEntry, error) {
-		entries, err := os.ReadDir(folder)
-		if err != nil {
-			return nil, fmt.Errorf("list: %w", err)
-		}
-		if filepath.Base(folder) == "docs" {
-			entries = slices.DeleteFunc(entries, func(e fs.DirEntry) bool { return e.Name() == "a.md" })
-		}
-		return entries, nil
-	}
-	r, err := taskfile.CheckWith(listing, dir, nil, coreTemplates(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	wantChecked(t, r, strings.Replace(goneLine, "docs/gone.md", docA, 1))
+	const other = "docs/A.md"
+	r := checkIgnoringCase(t, withTree(choicesFolder(t, doneValue, item+other)), []string{appTree + other})
+	wantChecked(t, r, strings.Replace(goneLine, "docs/gone.md", other, 1))
 }
 
 // TestDesignChoicesOpen checks the place open with each VERDICT of a report: a

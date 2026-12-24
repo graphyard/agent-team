@@ -6,8 +6,6 @@ package resolve_test
 import (
 	"strings"
 	"testing"
-
-	"github.com/graphyard/agent-team/internal/testutil"
 )
 
 // choiceList is the sentence of the rule that says what a design choice is.
@@ -69,20 +67,5 @@ func TestRubricDesignChoices(t *testing.T) {
 	inCorePrompts(t, map[string]int{lead: 0, developer: 0, reviewer: 1, adversarial: 1}, choiceRanks()...)
 	if strings.Contains(words(fragment(t, "fragments/review-rubric.md")), choiceList) {
 		t.Errorf("the rubric states %q", choiceList)
-	}
-}
-
-// TestStewardRecordedReasons checks that the process steward of this repository,
-// which writes a report and has no design quality standard, has the rule once.
-func TestStewardRecordedReasons(t *testing.T) {
-	t.Parallel()
-	_, team := buildProjectLayer(t)
-	prompt := words(personaPrompt(t, member(t, team, stewardName)))
-	compared := testutil.CountCases(t, 13)
-	for _, s := range reasonSentences() {
-		compared()
-		if got := strings.Count(prompt, s); got != 1 {
-			t.Errorf("the prompt of the process steward has %q %d times, want 1", s, got)
-		}
 	}
 }
