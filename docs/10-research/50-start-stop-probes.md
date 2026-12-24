@@ -3,8 +3,9 @@
 Probe date: 2026-12-23. hc 0.1.23, herdr-app 0.1.21, Claude Code 2.1.357,
 Linux. The probes settle P4b and P10 of the
 [facts note](20-orchestrator-facts.md) and the question of `B-148`, for step
-S2a1 of the [orchestrator design](../40-orchestrator.md). Two later probes tried
-one window of the app for several cores, and the start and the end of a core.
+S2a1 of the [orchestrator design](../40-orchestrator.md). Later probes tried one window of
+the app for several cores, the start and the end of a core, and, on 2026-12-24, a first
+message to a member on the trust prompt.
 
 The user ran these probes outside the team. Each probe had its own core with an
 `at-test-*` name and scratch XDG folders. The cores are stopped. The running
@@ -127,9 +128,29 @@ hc 0.1.23, Linux. No Claude Code ran. N1 to N7 ran in the core `at-test-pr1`, an
 N6 ran on an idle machine with two small terminals. It does not say how long a core with
 a real team takes.
 
+## The first message and the path on the trust prompt
+
+hc 0.1.23, Claude Code 2.1.358, Linux, 2026-12-24. The core was `at-test-pr3`, with a throwaway
+`CLAUDE_CONFIG_DIR` and a throwaway `HOME`. Claude Code trusted none of the folders. The
+template `m` had the command `claude --strict-mcp-config` and no text.
+
+| ID | Action | Result |
+|---|---|---|
+| X1 | `hc run --bg --name m3 --cwd <folder> m "<message>"` | It came back after 1.1 seconds with `state: live` and `first_message: {"sent":false,"reason":"t1 is blocked (permission); typing would answer its dialog; read its screen first (hc read t1), or --force"}`. The probe did not record the exit code. |
+| X2 | `hc get` and `hc read`, 5 seconds later | The status of P4b, with `kind: permission` and `msg: trust this folder`. `first_message` is the same as in X1. The screen is the prompt of P4b, with the cursor on `No, exit`. |
+| X3 | `hc keys m3 down`, then `enter` | `down` moved the cursor to `Yes, I trust this folder`. The status was `idle` about 0.09 seconds after `enter`. |
+| X4 | `hc get` and `hc read`, 15 seconds after `enter` | Still `idle`, with `turn: 0`. `first_message.sent` is still false, and the prompt of the member is empty: herdr did not send the message later. The footer has "auto mode on". No second dialog came. |
+| X5 | The trust prompt for a path of 266 characters, in 200 columns | The path is on two lines, with 196 and 70 characters. Each line starts with `│` and a space, which a path on one line does not have. |
+| X6 | `--cwd` with a link to a folder | The prompt shows the target of the link. |
+| X7 | The target of X6 was the `HOME` of the member | The prompt has one more line: "This is your home folder, so Yes lasts for this session only." |
+
+Result: herdr does not type a first message into the trust prompt, and does not send it after
+the prompt is answered. The path on the prompt has its links resolved, and can be on two lines.
+
 ## What stays open
 
 - macOS: no probe ran there. macOS has no `/proc`.
 - The end of a core on a loaded machine, or with a real team.
 - A `herdr-core hold` with no `herdr-core serve`, for example after a crash.
-- The delivery of a first message to a member that waits on the trust prompt.
+- An `hc send` to a member after its trust prompt was accepted, and the exit code of X1.
+- The longest path that the trust prompt shows on one line.
