@@ -67,7 +67,7 @@ func full() *resolve.Member {
 			},
 			keyDirs:      []any{"/a", "/b"},
 			"budget_usd": 2.5,
-			"env":        map[string]any{"FOO": "bar"},
+			envProgram:   map[string]any{"FOO": "bar"},
 		},
 		Plugins: []resolve.Plugin{
 			{Library: "lib", Path: "plugins/zeta", Abs: "/lib/zeta"},
@@ -235,7 +235,7 @@ const guardHooks = `  "hooks": {
             "type": "command"
           }
         ],
-        "matcher": "Bash|Monitor|Edit|Write|NotebookEdit"
+        "matcher": "Bash|Monitor|Read|Grep|Edit|Write|NotebookEdit"
       }
     ]
   },

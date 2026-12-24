@@ -66,8 +66,8 @@ type batchResult struct {
 }
 
 // runBatch runs the guard script with each of inputs in one process and returns
-// one result for each of them.
-func runBatch(t *testing.T, script string, inputs []string) []batchResult {
+// one result for each of them. extraEnv is as in env.
+func runBatch(t *testing.T, script string, inputs []string, extraEnv ...string) []batchResult {
 	t.Helper()
 	data, err := json.Marshal(inputs)
 	if err != nil {
@@ -76,7 +76,7 @@ func runBatch(t *testing.T, script string, inputs []string) []batchResult {
 	//nolint:gosec // G204: python3 on the test hook
 	cmd := exec.CommandContext(t.Context(), python(t), "-I", "-c", batchProgram, script)
 	var stderr bytes.Buffer
-	cmd.Env, cmd.Stdin, cmd.Stderr = env(), bytes.NewReader(data), &stderr
+	cmd.Env, cmd.Stdin, cmd.Stderr = env(extraEnv...), bytes.NewReader(data), &stderr
 	out, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("batch run of %s: %v\n%s", script, err, stderr.String())

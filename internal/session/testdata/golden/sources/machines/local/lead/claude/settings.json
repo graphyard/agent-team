@@ -35,7 +35,7 @@
             "type": "command"
           }
         ],
-        "matcher": "Bash|Monitor|Edit|Write|NotebookEdit"
+        "matcher": "Bash|Monitor|Read|Grep|Edit|Write|NotebookEdit"
       }
     ]
   },

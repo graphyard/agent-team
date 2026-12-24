@@ -215,16 +215,17 @@ and `thread-self`, and each file with the name `.credentials.json`.
 | A word of a command, the file of a `<`, and the part of a word after an option letter, `=` (`dd if=`), `@` (`curl -d @`), `<`, `,` and `:` (`file:///proc/…`) | It names a secret after links and `..` are resolved. Braces are expanded first, so each word of `/proc/self/{status,environ}` counts. A variable and a glob, also both in one word, count as any text: `/proc/$p/environ`, `/proc/*/env*`, `"$D/.credentials.json"`, `$HOME/.claude/.cred*`. `HOME`, `CLAUDE_CONFIG_DIR` and `AGENT_TEAM_USER_CLAUDE_DIR` have their value, and so has a variable that the call sets one time to a fixed text (`C=/repo; grep -r x $C/.claude`). For the login file, a literal word must name a file that exists: a name with no file is a text. | A path whose last part is a variable, as in `cat "$f"` |
 | `grep -r`, `grep -R` and `rg` | Each folder that holds a secret at any depth, such as `~`, and a folder behind another variable whose text ends in `/.claude`. With no folder, the working folder. | The folder `projects/` |
 | `find` | `-exec` and its forms, and a pipe to `xargs`, with such a folder as a start folder | When its `-name` can match no secret, and `find` alone: it prints names |
-| `cd` | As the only command of its call: a folder `/proc/<x>`, because `cat environ` follows. In a subshell, the words of the later commands are read in its folder. | |
+| `cd` | As the only command of its call: a folder `/proc/<x>`, because `cat environ` follows. In a subshell, the words of the later commands are read in its folder, also when a glob or a variable names it. | |
 | `ps` | An `e` in an option group with no dash (`ps e`, `ps auxe`), and `-E` (macOS) | `ps -e`, `ps -ef`, `ps aux`, `ps -o etime` |
 | `git`, `echo`, `printf`, and the pattern of `grep` | | A text with the name of a secret |
 
-**Not covered**, one line for each form. The list stands in the docs in this form, and a test runs each line (section 7):
+**Not covered**, one line for each form. The list stands in the docs, and a test runs each line (section 7):
 
-- `read -r p <<< /proc/self/environ; cat "$p"`: a path that a variable holds, when the call does not set it as `p=<text>`.
+- `read -r p <<< ~/.claude/.credentials.json; cat "$p"`: a path that a variable holds, when the call does not set it as `p=<text>`.
+- `echo ~/.claude/.credentials.json | xargs cat` and `cat $(echo /proc/self/environ)`: a name that another program prints.
 - `cp -r ~/.claude x; cat x/.credentials.json` and `tar cf - ~/.claude`: a copy of the whole folder.
-- `python3 -c 'print(open("/proc/self/environ").read())'`, `awk` with a `getline`, and each other script.
-- `env` and `printenv`: the own variables. The token is not among them (Y7).
+- `python3 -c 'print(open("/proc/self/environ").read())'` and each other script.
+- `env`: the own variables. The token is not among them (Y7).
 - An MCP tool, which the guard does not see.
 
 The text: `no member reads the environment of a process or a login
@@ -252,18 +253,20 @@ a value such as `core.fsmonitor` is a command that the next `git status` of the 
 | `git config` with neither | Two or more words | One word with a dot (a read), or none |
 | Its place (`--global`, `--system`, `--local`, `--worktree`, `--file`, `-f`), `--type` and other options | They do not change the decision | The same |
 | `git remote` | `add`, `set-url`, `rename`, `remove`, `rm`, `set-branches` | None, `-v`, `show`, `get-url`, `prune`, `update`, `set-head` (it writes a ref and no config) |
-| `git init` | `--template`, also shortened: it writes the hooks of the main checkout, and the next command of the user there runs them. Also when the call sets `GIT_TEMPLATE_DIR` or a `GIT_CONFIG_*` name, as in `export GIT_TEMPLATE_DIR=x; git init` (L92). | Without them |
+| `git init` | `--template`, also shortened: it writes the hooks of the main checkout, and the next command of the user there runs them. Also when the call sets `GIT_TEMPLATE_DIR` or a setting with `GIT_CONFIG_COUNT`, as in `export GIT_TEMPLATE_DIR=x; git init` (L92). | Without them, and with `GIT_CONFIG_GLOBAL`: two of the past calls keep the config of the user out of a throwaway repository with it. It is in the list below. |
 
 So an alias cannot be made either. The rule names the actions of `git config` that may run and refuses the rest: a new action of git is refused until somebody adds it.
 
-**Not covered**, one line for each form. These write fixed names that run no command. The list stands in the docs, and a test runs each line (section 7):
+**Not covered**, one line for each form. All but the last write fixed names that run no command. The list stands in the docs with a form that a test runs (section 7):
 
 - The remote and the branch that a branch follows: `git checkout --track`, `git switch -c`, `git branch -u`, `git branch --unset-upstream`, `git branch -d`, `git branch -m`, `git push -u`, `git fetch --set-upstream`,
   `git pull --set-upstream`, `git worktree add -b` and `git worktree add --track`.
 - `git branch --edit-description`, `git init --shared`, `git fetch --filter`, `git sparse-checkout set`.
 - `git submodule init`, `git submodule add` and `git submodule update --init`: the URL of a submodule.
 - `git maintenance register` and `git maintenance start`: also `~/.gitconfig`, with the path of the repository.
-- `git clone -c`: the config of a new repository.
+- `export GIT_CONFIG_GLOBAL=<file>; git init` with a file that the member wrote: it can name a template with hooks.
+
+`git clone -c` and `git init <folder>` write the config of a new repository, which is not one of the user.
 
 The text: `no member changes a git config or a hook: in a worktree they are those of the main checkout, and they
 can run a command as the user. Ask the lead. For a throwaway repository, put the git commands in a script file and run it.`
@@ -295,7 +298,7 @@ The text: `no member runs herdr or controls the team. Use SendMessage for anothe
 (40 calls each, `counts.py`). The generator page has 60 ms on an idle machine.
 
 **The normal work.** *Tried on:* `python3 corpus.py`, the three rules on each call in 169 transcripts of this project: 25580 of `Bash`, 7 of `Monitor`, 3199 of `Read`, 513 of `Grep`,
-6328 of `Edit` and 4584 of `Write`. (With the fixes of round 13, on 25754 calls of `Bash`, the trial refused 46. Six of them search the rules of a worktree with `grep -r … $C/.claude`: normal work. So the guard reads a `C=<text>` of the same call. The code round runs the rules on the calls again.) They refuse 43 calls, all of them `Bash`, and no `Read`, `Grep`, `Edit` or `Write`: 31 with `hc`, `herdr-app` or `HC_SESSION`, 10 that read the environment of a process or name the login file,
+6328 of `Edit` and 4584 of `Write`. (With the fixes of round 13, on 25754 calls of `Bash`, the trial refused 46. Six of them search the rules of a worktree with `grep -r … $C/.claude`: normal work. So the guard reads a `C=<text>` of the same call. The real guard then refused 40 of 40568 calls, all of them `Bash`: 28 `hc`, 9 `secret-read`, all with `/proc/<x>/environ`, and 3 `git-config`. Two of these 3 are the `git init` above, which passes now.) They refuse 43 calls, all of them `Bash`, and no `Read`, `Grep`, `Edit` or `Write`: 31 with `hc`, `herdr-app` or `HC_SESSION`, 10 that read the environment of a process or name the login file,
 `git config core.bare false` of a lead, and `git remote remove origin` in a clone in a scratch folder. The script printed up to 4 calls of each kind, and each of those does what the rule names.
 
 ### 2.4 The session that a command finds
@@ -805,7 +808,7 @@ for each. A control is a run of the same check that must fail. When it does not,
 | T3 | `TestHCCommand`: also `hc -- ls`, `hc <session> -- ls` and `hc ls` with no `--`, which is exit 2 | `make test` | Parse the flags first. Take a call with no `--`. |
 | T3 | `TestPrintEnv`: `sh` reads the output back, with a space and a quote in the path. The token of the caller is not in that shell. | `make test` | Remove the quotes. Keep the token. |
 | T6 | `TestGuardSecretRead`: commands and tool calls that must be refused, one or more for each row of the table in 2.3 and for each form of V2-1, and those of the normal work that must pass, each a line of the test. Both counted. The files are on a disk of the test, with a made-up `.credentials.json` and links to it and to `/proc/self/environ`. | `make test`, the real `guard.py` | Remove each row of the table in 2.3. Do not resolve a link. Do not expand braces. Read `$p` as no text. Refuse a name with no file. |
-| T6 | `TestGuardSecretReadAgreesWithBash` (SF-1): each program that reads a file, a folder or its input, with each spelling of a path of a secret and of a path that is none. Bash runs each form in a throwaway home with a made-up login file and a made-up variable. A form that prints a made-up value is refused, or is a line of the list "not covered" in the docs. Each line of that list leaks and passes. A form that prints none passes, or is one of a short list with its reason. Counted: the forms, the leaks, the lines. | `make test`, bash and the real `guard.py` in one process | Plant a form that leaks and passes. Take a line out of the docs. Skip a program. |
+| T6 | `TestGuardSecretReadAgreesWithBash` (SF-1): each program that reads a file, a folder or its input, with each spelling of a path of a secret and of a path that is none. Bash runs each form in a throwaway home with a made-up login file and a made-up variable. A form that prints a made-up value is refused, or is a line of the list "not covered" in the docs. Each line of that list leaks and passes. A form that names no secret passes. One that names a secret can be refused also when it prints none: `cat < /proc/self/environ` prints nothing, because the shell opens its own environment and is then replaced. Counted: the forms, the leaks, the lines, the plain forms. | `make test`, bash and the real `guard.py` in one process | Plant a form that leaks and passes. Take a line out of the docs. Skip a program. |
 | T6 | `TestGuardGitConfig`: each form of the table in 2.3, for a member with the class `worktree`, with `coordinator` and with none. The numbers are in the test. | `make test`, the real `guard.py` | Remove each row. Run the rule only for a git class. Pass an unknown action. |
 | T6 | `TestGuardGitConfigAgreesWithGit` (SF-1): the forms of `gitforms.py` and of `gitwrites.py` (the review), run by git in a linked worktree of a throwaway repository with its own home. The test compares the config files, `config.worktree`, the hooks and `~/.gitconfig` before and after. A form that changes one is refused, or is a line of the list "not covered" in the docs. Each line of that list writes and passes. Each other form passes. Counted: the forms, the writes, the lines. | `make test`, git and the real `guard.py` in one process | Plant a form that writes and passes. Take a line out of the docs. Drop a form from the table of the rule. Do not look at the hooks. Skip the reset of the files between two forms. |
 | T6 | `TestGuardProtectsGitFiles`: 9 commands and 2 tool calls refused, and 7 and 1 that pass, also `.githooks/`. The same writes when `~/.gitconfig` and `~/.config/git` are links. Counted. | `make test`, the real `guard.py` | Remove each path. Match `hooks` without `.git`. Resolve only one side. |

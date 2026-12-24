@@ -30,7 +30,7 @@ const (
 
 const (
 	// guardMatcher names the tools of the calls that the guard reads.
-	guardMatcher = "Bash|Monitor|Edit|Write|NotebookEdit"
+	guardMatcher = "Bash|Monitor|Read|Grep|Edit|Write|NotebookEdit"
 	// hookTimeout is the timeout of a hook in seconds. Each script stops
 	// itself before it, because a hook that runs past its timeout does not
 	// block the call.

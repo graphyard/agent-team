@@ -67,8 +67,8 @@ def refuse(tool, rule, reason, text):
     }}))
 
 
-# The guard of one member: a PreToolUse hook for Bash, Monitor, Edit, Write
-# and NotebookEdit. It prints a deny decision or nothing, and never allows a
+# The guard of one member: a PreToolUse hook for Bash, Monitor, Read, Grep,
+# Edit, Write and NotebookEdit. It prints a deny decision or nothing, and never allows a
 # call. The constants MEMBER, STATE, GIT_CLASS, ROOT, WORK, SESSION_DIR and
 # START come before the shared part.
 import fnmatch
@@ -76,6 +76,7 @@ import itertools
 import math
 
 FILE_TOOLS = {"Edit": "file_path", "Write": "file_path", "NotebookEdit": "notebook_path"}
+READ_TOOLS = {"Read": "file_path", "Grep": "path"}
 SHELL_TOOLS = ("Bash", "Monitor")
 
 COORDINATOR = "coordinator"
@@ -130,11 +131,14 @@ class Word:
     value is the text after quote removal, with each expansion as written.
     bare holds the unquoted characters, and a zero byte for a quoted one.
     built is true when a variable, a substitution, a glob or a brace
-    expansion builds the word.
+    expansion builds the word. parts holds the pieces of value, each with its
+    character of bare, or with UNKNOWN for an expansion. texts holds the
+    variables whose value the call shows (see set_texts).
     """
 
-    def __init__(self, value, bare, expanded, quoted):
+    def __init__(self, value, bare, expanded, quoted, parts, texts):
         self.value, self.bare, self.quoted = value, bare, quoted
+        self.parts, self.texts = parts, texts
         glob = "*" in bare or "?" in bare or "]" in bare[bare.find("[") + 1:] and "[" in bare
         self.built = expanded or glob or bool(re.search(r"\{[^{}]*(,|\.\.)[^{}]*\}", bare))
 
@@ -148,18 +152,17 @@ class Command:
     scope names the subshells and substitutions that hold it. fed is true when
     a pipe, or a redirection of a compound command around it, gives it input.
     hidden is true when it is part of a pipe or a substitution, or its output
-    goes into a file.
+    goes into a file. assigned holds the assignments before its first word.
     """
 
     def __init__(self, scope):
-        self.scope, self.fed, self.background, self.assigned = scope, False, False, False
-        self.hidden = False
-        self.words, self.redirects = [], []
+        self.scope, self.fed, self.background, self.hidden = scope, False, False, False
+        self.words, self.redirects, self.assigned = [], [], []
 
 
 class Parser:
-    def __init__(self, text, commands, scopes):
-        self.text, self.pos, self.commands, self.scopes = text, 0, commands, scopes
+    def __init__(self, text, commands, scopes, texts):
+        self.text, self.pos, self.commands, self.scopes, self.texts = text, 0, commands, scopes, texts
 
     def inner(self, scope):
         return scope + (next(self.scopes),)
@@ -370,13 +373,13 @@ class Parser:
 
     def add(self, command, word):
         if not command.words and ASSIGNMENT_WORD.match(word.bare):
-            command.assigned = True
+            command.assigned.append(word)
         else:
             command.words.append(word)
 
     def word(self, scope, arrays=False):
         """Read one word. With arrays, name=( starts an array."""
-        value, bare = [], []
+        value, bare, kinds = [], [], []
         expanded = quoted = False
         start = self.pos
         while self.pos < len(self.text):
@@ -396,10 +399,12 @@ class Parser:
                 if escaped != "\n":
                     value.append(escaped)
                     bare.append("\0")
+                    kinds.append("\0")
                     quoted = True
                 continue
             elif char in "'\"" or self.at("$'") or self.at('$"'):
                 text = self.quoted(scope)
+                kinds.append(UNKNOWN if text is None else "\0")
                 if text is None:
                     expanded, text = True, self.text[here:self.pos]
                 value.append(text)
@@ -413,15 +418,17 @@ class Parser:
             else:
                 value.append(char)
                 bare.append(char)
+                kinds.append(char)
                 self.pos += 1
                 continue
             # An expansion: the word keeps it as written.
             expanded = True
             value.append(self.text[here:self.pos])
             bare.append("\0")
+            kinds.append(UNKNOWN)
         if self.pos == start:
             raise unreadable("a word is missing")
-        return Word("".join(value), "".join(bare), expanded, quoted)
+        return Word("".join(value), "".join(bare), expanded, quoted, list(zip(value, kinds)), self.texts)
 
     def quoted(self, scope):
         """Read '...', $'...', "..." or $"...". Return its text, or None when
@@ -526,7 +533,7 @@ class Parser:
             raise unreadable("a backquote is open")
         self.pos = match.end()
         text = re.sub(r"\\([`\\$])", r"\1", match.group(1))
-        self.substitution((None,), scope, Parser(text, self.commands, self.scopes))
+        self.substitution((None,), scope, Parser(text, self.commands, self.scopes, self.texts))
 
     def array(self, scope):
         while True:
@@ -592,7 +599,8 @@ class Parser:
 def parse(text):
     """Return the commands of a shell command text."""
     commands = []
-    Parser(text, commands, itertools.count(1)).read_list((None,), ())
+    Parser(text, commands, itertools.count(1), {}).read_list((None,), ())
+    set_texts(commands, text)
     return commands
 
 
@@ -689,6 +697,12 @@ def protected(path):
     # The Claude configs of all sessions of the team.
     if STATE and within(path, real(os.path.join(STATE, "claude"))):
         return True
+    # The git config of the user, and the config and the hooks of each repository.
+    if any(within(path, real(os.path.join(home(), name))) for name in (".gitconfig", ".config/git")):
+        return True
+    _, git, below = path.partition("/.git/")
+    if git and (os.path.basename(below) in ("config", "config.worktree") or "hooks" in below.split("/")):
+        return True
     folder, name = os.path.split(path)
     if os.path.basename(folder) == ".claude" and name in ("settings.json", "settings.local.json"):
         project = os.path.dirname(folder)
@@ -757,6 +771,318 @@ def check_file_writer(name, args, cwd):
 def refuse_protected():
     raise Refusal("protected", "this file holds a limit of the team, and no member changes it. "
                   "Ask the lead for the change that you need")
+
+
+# The texts of a word.
+
+# The variables whose value the guard reads from its own environment. A text
+# that it cannot know is UNKNOWN in a pattern.
+KNOWN = ("HOME", "CLAUDE_CONFIG_DIR", "AGENT_TEAM_USER_CLAUDE_DIR")
+UNKNOWN = "\1"
+EXPANSION = re.compile(r"\$\{(\w+)\}|\$(\w+)|\$\{[^}]*\}|\$\([^)]*\)|`[^`]*`|\$[@*#?$!-]|[<>]\(.*\)", re.S)
+GLOB = re.compile(r"[*?\[]")
+MAX_WORDS = 1000
+
+
+def literal(text):
+    """Return the glob pattern that names only text."""
+    return GLOB.sub(r"[\g<0>]", text)
+
+
+def files(pattern):
+    """Return the files that the glob pattern names, or the pattern itself when
+    it has no glob character."""
+    if not GLOB.search(pattern):
+        return [pattern]
+    import glob  # Only a pattern needs it.
+
+    return glob.glob(pattern)
+
+
+def expanded(text, texts):
+    """Return the text of an expansion as written, with the value of each
+    variable of KNOWN and of texts, and with UNKNOWN for each other part."""
+    if text.endswith('"'):
+        text = text.lstrip("$")[1:-1]
+    known = {**texts, **{name: os.environ.get(name) or UNKNOWN for name in KNOWN}}
+    return EXPANSION.sub(lambda match: known.get(match[1] or match[2], UNKNOWN), text)
+
+
+def brace_words(chars):
+    """Return the words that the braces of chars give. chars holds pairs of a
+    character and whether it is unquoted."""
+    depth, start, commas = 0, 0, []
+    for at, (char, plain) in enumerate(chars):
+        if not plain or char not in "{,}":
+            continue
+        if char == "{":
+            if depth == 0:
+                start, commas = at, []
+            depth += 1
+        elif char == "," and depth == 1:
+            commas.append(at)
+        elif char == "}" and depth > 0:
+            depth -= 1
+            if depth:
+                continue
+            if commas:
+                ends = [start] + commas + [at]
+                middles = [w for a, b in zip(ends, ends[1:]) for w in brace_words(chars[a + 1:b])]
+            elif ".." in "".join(c for c, p in chars[start + 1:at] if p):
+                middles = [[(UNKNOWN, False)]]
+            else:
+                continue
+            tails = brace_words(chars[at + 1:])
+            if len(middles) * len(tails) > MAX_WORDS:
+                raise unreadable("its braces give too many words")
+            return [chars[:start] + middle + tail for middle in middles for tail in tails]
+    return [chars]
+
+
+def patterns(word):
+    """Return the texts that word gives, each as a glob pattern with the
+    quoted glob characters in brackets."""
+    chars = []
+    for text, kind in word.parts:
+        if kind == UNKNOWN:
+            text = expanded(text, word.texts)
+        chars += [(char, kind not in ("\0", UNKNOWN)) for char in text]
+    found = []
+    for tokens in brace_words(chars):
+        text = "".join(char if plain else literal(char) for char, plain in tokens)
+        found.append(os.path.expanduser(text) if tokens[:1] == [("~", True)] else text)
+    return found
+
+
+def set_texts(commands, text):
+    """Fill the texts of the words of commands: the value of each variable that
+    the call sets as name=value to a known text, and names no other time."""
+    for word in [w for command in commands for w in command.assigned]:
+        name, equals, _ = word.value.partition("=")
+        found = patterns(option_word(word, len(name) + 1))
+        mentions = re.findall(r"(?<![\w${])%s(?!\w)" % re.escape(name), text)
+        if len(mentions) == 1 and len(found) == 1 and not GLOB.search(found[0]):
+            word.texts[name] = found[0]
+
+
+def named_paths(word):
+    """Return the patterns of the paths that word can give a program: the whole
+    word, and the part after an option letter or after one of = @ < , and :,
+    also in a file: address."""
+    found = set()
+    for text in patterns(word):
+        found.add(text)
+        if text.startswith("-"):
+            found.add(text[2:])
+        for match in re.finditer("[=@<,:]", text):
+            rest = text[match.end():]
+            found.add(re.sub(r"^//[^/]*(?=/)", "", rest) if match[0] == ":" else os.path.expanduser(rest))
+    return found - {""}
+
+
+# Reads of secrets.
+
+LOGIN = ".credentials.json"
+# The programs that read no file that a word of their command names.
+NO_READERS = ("echo", "printf", "ls", "stat", "test", "[")
+SEARCHES = ("grep", "egrep", "fgrep", "rg")
+# The options of ps that take a value: the letters with a dash and without one,
+# and the long options.
+PS_VALUES = {True: "oOpCgGstuUqk", False: "oOpqtUk"}
+PS_NAMES = ("--format", "--pid", "--ppid", "--sort", "--user", "--User", "--group", "--Group", "--tty", "--sid",
+            "--cols", "--columns", "--width", "--rows", "--lines")
+
+
+def secret_refusal():
+    return Refusal("secret-read", "no member reads the environment of a process or a login file. For the name or the "
+                   "arguments of a process, use ps or /proc/<pid>/cmdline. To see your own variables, use env. To "
+                   "search in the transcripts, give the folder projects/")
+
+
+def is_environ(path):
+    """Report whether the absolute pattern path can name the environment of a
+    process or of a thread."""
+    parts = os.path.normpath(path).lstrip("/").split("/")
+    return (path.startswith("/") and len(parts) in (3, 5) and parts[0] == "proc"
+            and fnmatch.fnmatchcase("environ", parts[-1]) and (len(parts) == 3 or fnmatch.fnmatchcase("task", parts[2])))
+
+
+def is_secret(path):
+    """Report whether the absolute path names a secret, also through a link."""
+    target = real(path)
+    return is_environ(path) or is_environ(target) or os.path.basename(target) == LOGIN and os.path.exists(target)
+
+
+def can_be_secret(path):
+    """Report whether the pattern path can name a secret."""
+    if UNKNOWN in path:
+        path = path.replace(UNKNOWN, "*")
+        name = os.path.basename(path)
+        return is_environ(path) or name == "environ" or name.startswith(".") and fnmatch.fnmatchcase(LOGIN, name)
+    return is_environ(path) or any(is_secret(file) for file in files(path))
+
+
+def holds_secret(path):
+    """Report whether a folder that the pattern path names holds a secret, at
+    any depth."""
+    if UNKNOWN in path:
+        name = os.path.basename(path.rstrip("/."))
+        return name.startswith(".") and fnmatch.fnmatchcase(".claude", name) or path.startswith("/proc/")
+    configs = [os.path.join(home(), ".claude")] + [os.path.join(START, os.environ.get(v) or "") for v in KNOWN[1:]]
+    for path in files(path):
+        path = real(path)
+        logins = [real(os.path.join(f, LOGIN)) for f in configs + [path]]
+        if (within("/proc", path) or re.fullmatch(r"/proc/(\d+|self|thread-self)(/task(/\d+)?)?", path)
+                or any(within(login, path) and os.path.exists(login) for login in logins)):
+            return True
+    return False
+
+
+def ps_prints_environ(args):
+    """Report whether ps gets an e in a group of options with no dash, or the
+    option -E of macOS."""
+    values, at = [w.value for w in args], 0
+    while at < len(values):
+        value, at = values[at], at + 1
+        if value.startswith("--"):
+            at += value in PS_NAMES
+            continue
+        dash = value.startswith("-")
+        letters = re.match("[A-Za-z]*", value.lstrip("-"))[0]
+        for place, letter in enumerate(letters, 1):
+            if letter == ("E" if dash else "e"):
+                return True
+            if letter in PS_VALUES[dash]:
+                at += place == len(letters)
+                break
+    return False
+
+
+def search_words(name, args):
+    """Return the files that a grep or rg reads for its patterns, the files and
+    folders that it searches, and whether it reads each file below a folder."""
+    short, long, other, values = read_options(
+        args, "efmABCdD", ("regexp", "file", "include", "exclude", "exclude-dir"), {})[0]
+    if not has(short, long, "e", "regexp", "file") and "f" not in short:
+        other = other[1:]
+    files = [w for option, w in values if option == "f" or option.startswith("--") and long_option(option, "file")]
+    return files, other, name == "rg" or "R" in short or has(short, long, "r", "recursive", "dereference-recursive")
+
+
+def check_secret_read(name, args, folders):
+    """Refuse a program that reads a secret, for a shell in one of folders."""
+    if name == "ps" and ps_prints_environ(args):
+        raise secret_refusal()
+    if name in NO_READERS or name == "git" and not any(w.value == "--no-index" for w in args):
+        return
+    if name in SEARCHES:
+        files, searched, recursive = search_words(name, args)
+        args = files + searched
+        if recursive:
+            check_secret_folders(searched, folders)
+    check_secret_words(args, folders)
+
+
+def check_secret_words(words, folders):
+    if any(can_be_secret(os.path.join(folder, text)) for word in words for text in named_paths(word) for folder in folders):
+        raise secret_refusal()
+
+
+def check_secret_folders(words, folders):
+    """Refuse a read of each file below the folders that words name. No word is
+    the folder of the shell."""
+    if any(holds_secret(os.path.join(folder, text)) for text in [t for w in words for t in patterns(w)] or ["."]
+           for folder in folders):
+        raise secret_refusal()
+
+
+def finds_secret(tests):
+    """Report whether the tests of a find can match the name of a secret. A
+    test with an operator other than and can match each name."""
+    values = [w.value for w in tests]
+    names = [w for before, w in zip(values, tests[1:]) if before in ("-name", "-iname")]
+    return (not names or bool({"-o", "-or", ",", "!", "-not"} & set(values))
+            or any(w.built or fnmatch.fnmatch(secret, w.value.lower()) for w in names for secret in ("environ", LOGIN)))
+
+
+# Writes of the git config, and of the hooks.
+
+CONFIG_READS = ("get", "get-all", "get-regexp", "get-urlmatch", "get-color", "get-colorbool", "list")
+CONFIG_WRITES = ("add", "replace-all", "unset", "unset-all", "rename-section", "remove-section", "edit")
+# The options of git config that take a value, and those that take none.
+CONFIG_VALUES = ("file", "blob", "type", "default", "comment", "value", "url")
+CONFIG_FLAGS = ("lez", CONFIG_READS + CONFIG_WRITES + (
+    "global", "system", "local", "worktree", "show-origin", "show-scope", "show-names", "name-only", "null",
+    "includes", "no-includes", "all", "regexp", "fixed-value", "no-type", "bool", "int", "path", "expiry-date",
+    "bool-or-int", "bool-or-str"))
+REMOTE_WRITES = ("add", "set-url", "rename", "remove", "rm", "set-branches")
+
+
+def config_reads(short, long, words):
+    """Report whether a reading of the arguments of git config only reads."""
+    if "e" in short or any(long_option(v, *CONFIG_WRITES) and not long_option(v, *CONFIG_READS) for v in long):
+        return False
+    if "l" in short or any(long_option(v, *CONFIG_READS) for v in long) or words[:1] in (["get"], ["list"]):
+        return True
+    return not words or len(words) == 1 and "." in words[0]
+
+
+def writes_config(options, name, args, names):
+    """Report whether git writes a config or a hook. names holds the variables
+    that the call sets."""
+    if name == "config":
+        return not all(config_reads(short, long, [w.value for w in other])
+                       for short, long, other, _ in option_readings(args, "f", CONFIG_VALUES, CONFIG_FLAGS))
+    if name == "remote":
+        words = [w for w in args if not w.value.startswith("-")]
+        return bool(words) and (words[0].built or words[0].value in REMOTE_WRITES)
+    return name == "init" and (
+        any(long_option(w.value, "template") for w in args)
+        or any(w.value == "-c" or w.value.startswith("--config-env") for w in options)
+        or any(re.match("GIT_(TEMPLATE_DIR|CONFIG_(COUNT|KEY|VALUE|PARAMETERS))", n) for n in names))
+
+
+def check_git_config(args, names):
+    for options, subcommand, rest in git_parts(args):
+        if subcommand and writes_config(options, subcommand.value, rest, names):
+            raise Refusal("git-config", "no member changes a git config or a hook: in a worktree they are those of the "
+                          "main checkout, and they can run a command as the user. Ask the lead. For a throwaway "
+                          "repository, put the git commands in a script file and run it")
+
+
+# herdr.
+
+HERDR = ("hc", "herdr", "herdr-core", "herdr-app")
+TEAM_COMMANDS = ("start", "stop", "hc", "status")
+SETTERS = ("export", "declare", "typeset", "readonly", "local", "unset")
+
+
+def changed_names(before, words):
+    """Return the names of the variables that a command sets or removes. words
+    is the command behind its wrappers, and before holds the words in front of
+    it: its assignments, and the words of a wrapper such as env -u."""
+    texts = []
+    for word in before:
+        name, equals, value = word.value.partition("=")
+        if equals and long_option(name, "unset"):
+            texts.append(value)
+        else:
+            texts.append(re.sub("^-[^-u]*u", "", word.value))
+    if words and name_of(words[0]) in SETTERS:
+        texts += [w.value for w in words[1:]]
+    return {match.group() for match in map(PARAMETER.match, texts) if match}
+
+
+def check_hc(words, names):
+    """Refuse a change of a variable of herdr, herdr, and a command that
+    controls the team."""
+    if any(name.startswith("HC_") for name in names):
+        raise Refusal("hc", "do not change HC_* variables")
+    name = name_of(words[0]) if words else ""
+    control = name == "agent-team" and len(words) > 1 and (words[1].built or words[1].value in TEAM_COMMANDS)
+    if name in HERDR or control:
+        raise Refusal("hc", "no member runs herdr or controls the team. Use SendMessage for another member, and ask "
+                      "the lead for the state of the team")
 
 
 # The record of the last lone cd of the member.
@@ -1026,7 +1352,11 @@ def read_ways(reads):
 
 def option_word(word, at):
     """Return the part of word from the place at on, as a word."""
-    return Word(word.value[at:], word.bare[at:], word.built, word.quoted)
+    parts, left = [], at
+    for text, kind in word.parts:
+        parts.append((text[left:], kind))
+        left = max(0, left - len(text))
+    return Word(word.value[at:], word.bare[at:], word.built, word.quoted, parts, word.texts)
 
 
 def read_options(words, letters, names, taking, flags=("", ())):
@@ -1401,20 +1731,42 @@ class Call:
         # The place of the first cd of the call that is not in a subshell. A
         # command of a subshell that follows it runs in the folder of the cd.
         self.cd_top = next((i for i, c in enumerate(commands) if not c.scope and self.cd_words(c)), len(commands))
+        # The variables that the call sets.
+        self.names = set().union(*(changed_names(c.assigned + c.words[:len(c.words) - len(words)], words)
+                                   for c in commands for words, _ in self.readings[id(c)]))
+        self.xargs = any("xargs" in wrappers for c in commands for _, wrappers in self.readings[id(c)])
 
     def cd_words(self, command):
         return next((words for words, _ in self.readings[id(command)] if words and words[0].value in CD), None)
+
+    def folders(self, command):
+        """Return the patterns of the folders where command can run: the folder of
+        the shell, and each one that a cd before it in the same subshell names."""
+        found = [literal(self.cwd)]
+        for other in self.commands[:self.commands.index(command)]:
+            words = self.cd_words(other)
+            if words and other.scope and command.scope[:len(other.scope)] == other.scope:
+                found += [os.path.join(found[-1], text) for word in words[1:] for text in patterns(word)
+                          if not text.startswith("-")]
+        return found
 
     def check(self):
         for command in self.commands:
             if not command.scope and len(self.top) > 1 and self.cd_words(command):
                 raise Refusal("cd", "run `cd` as the only command of its call, or run one command in "
                               "another folder with a subshell: `(cd '<folder>' && <command>)`")
+            if not command.scope and any(is_environ(os.path.join(self.cwd, text, "environ"))
+                                         for word in self.cd_words(command) or [] for text in patterns(word)):
+                raise secret_refusal()
             for words, wrappers in self.readings[id(command)]:
+                before = command.assigned + command.words[:len(command.words) - len(words)]
+                check_hc(words, changed_names(before, words))
                 self.program(command, words, wrappers)
             for op, target in command.redirects:
                 if writes_file(op, target):
                     check_write(target, self.cwd)
+                if op in ("<", "<>"):
+                    check_secret_words([target], self.folders(command))
 
     def program(self, command, words, wrappers, in_find=False):
         """Apply the rules to one program. in_find is true for a program behind
@@ -1425,6 +1777,7 @@ class Call:
         if words[0].built:
             raise shell_refusal()
         name, args = name_of(words[0]), words[1:]
+        check_secret_read(name, args, self.folders(command))
         if name in SHELLS:
             check_shell(args, self.cwd)
         elif name in ("source", "."):
@@ -1432,6 +1785,7 @@ class Call:
         elif name == "eval":
             raise shell_refusal()
         elif name == "git":
+            check_git_config(args, self.names)
             self.git(command, args, wrappers or command.assigned or in_find)
         elif name == "find":
             self.find(command, args)
@@ -1463,9 +1817,12 @@ class Call:
         rest = args[i:]
         values = [w.value for w in rest]
         safe = bool(starts) and not follows and "-follow" not in values and not any(broad(w) for w in starts)
+        executes = {"-exec", "-execdir", "-ok", "-okdir"}
+        if (self.xargs or executes & set(values)) and finds_secret(rest):
+            check_secret_folders(starts, self.folders(command))
         at = 0
         while at < len(values):
-            if values[at] in ("-exec", "-execdir", "-ok", "-okdir"):
+            if values[at] in executes:
                 end = at + 1
                 while end < len(values) and values[end] != ";" and values[end - 1:end + 1] != ["{}", "+"]:
                     end += 1
@@ -1474,6 +1831,7 @@ class Call:
                                          or any(True for _ in destructive_paths(name_of(words[0]), words[1:])))
                     if removes and not safe:
                         raise destructive_refusal("find")
+                    check_hc(words, changed_names(rest[at + 1:end - len(words)], words))
                     self.program(command, words, wrappers, in_find=True)
                 at = end
             at += 1
@@ -1567,12 +1925,20 @@ def main():
     except Exception:
         refuse("", "parse", "parse: the guard cannot read the hook input", "")
         return
-    if tool not in SHELL_TOOLS and tool not in FILE_TOOLS:
+    if tool not in SHELL_TOOLS and tool not in FILE_TOOLS and tool not in READ_TOOLS:
         return
     text = ""
     try:
         if not isinstance(tool_input, dict):
             raise unreadable("the call has no input")
+        if tool in READ_TOOLS:
+            text = tool_input.get(READ_TOOLS[tool], "" if tool == "Grep" else None)
+            if not isinstance(text, str):
+                raise unreadable("the call has no path")
+            path = os.path.join(str(data.get("cwd") or ""), os.path.expanduser(text))
+            if is_secret(path) or tool == "Grep" and holds_secret(literal(path)):
+                raise secret_refusal()
+            return
         if tool in FILE_TOOLS:
             text = tool_input.get(FILE_TOOLS[tool])
             if not isinstance(text, str):
