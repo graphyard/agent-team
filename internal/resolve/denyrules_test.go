@@ -73,7 +73,7 @@ func addedDeny(root string, team *resolve.Team, name string) []string {
 		return slices.Concat(repo, above, outputs, briefs, edit(
 			"*/outputs/report-*.md", "*/outputs/review-*.md", "*/log.md"), kept,
 			rootRules(team, toolRead, "*/outputs/review-*.md", "*/log.md", "*/findings.md",
-				"archive/*/findings.md", "archive/*/log.md", "archive/*/outputs/review-*.md"))
+				"archive/*/findings.md", "archive/*/log.md", "archive/*/outputs/review-*.md", "archive/*/review-*.md"))
 	}
 	return nil
 }
@@ -273,21 +273,21 @@ func pathCases(repo, work string) []pathCase {
 		{
 			member: adversarial,
 			denied: slices.Concat(userFiles, edit(
-				repo+"internal/x.go", task+"CLAUDE.md", task+"worktrees/CLAUDE.local.md",
-				briefs+"brief-adversarial-reviewer.md", report, review,
-				task+"log.md", work+"AGENTS.md", task+"AGENTS.md", task+"worktrees/AGENTS.md"), notLead,
-				read(review, task+"log.md", archive+"log.md", archive+"outputs/review-reviewer.md"), read(register...)),
+				repo+"internal/x.go", task+"CLAUDE.md", task+"worktrees/CLAUDE.local.md", report, review, task+"log.md",
+				briefs+"brief-adversarial-reviewer.md", work+"AGENTS.md", task+"AGENTS.md",
+				task+"worktrees/AGENTS.md"), notLead,
+				read(review, task+"log.md", archive+"log.md", archive+"outputs/review-reviewer.md",
+					archive+"review-reviewer.md"), read(register...)),
 			allowed: slices.Concat(edit(
 				verdict, probe+"a/b.sh", probe+"copy/CLAUDE.md", tree+"main.go", tree+"CLAUDE.md", tree+"AGENTS.md",
-				repoFindings),
-				read(repoFindings, briefs+"brief-adversarial-reviewer.md", report, verdict, tree+"main.go",
-					repo+"internal/x.go")),
+				repoFindings), read(repoFindings, briefs+"brief-adversarial-reviewer.md", report, verdict,
+				tree+"main.go", repo+"internal/x.go")),
 			// The adversarial reviewer can read a data folder of a reviewer: no
 			// rule names it, and its brief says that it may not (plan 2.5).
 			gap: slices.Concat(edit(out+"verdict-1-"+otherReviewer+".md", out+"probes-"+otherReviewer+"/a.sh",
 				task+"sub/AGENTS.md", data(developer)),
 				read(out+"verdict-0-"+otherReviewer+".md", data(reviewer))),
-			count: 52,
+			count: 53,
 		},
 	}
 }

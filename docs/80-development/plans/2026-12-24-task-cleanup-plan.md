@@ -516,7 +516,7 @@ At the start of each new task, look for old tasks:
 | `lead.yaml`, tools | allow `Edit(/{{team.work_dir}}/archive/*/findings.md)` | allow `Bash(agent-team task cleanup:*)`; deny, remove: `Bash(agent-team task cleanup*)` |
 | `claude.yaml`, tools | none | deny `Bash(agent-team task cleanup*)` |
 | `developer.yaml`, `reviewer.yaml`, `adversarial-reviewer.yaml` | deny `Edit(/{{team.work_dir}}/archive/*/findings.md)` | deny `Edit(/{{team.work_dir}}/archive/**)` |
-| `adversarial-reviewer.yaml` | deny `Read(/{{team.work_dir}}/archive/*/findings.md)` | that rule, and `Read(/{{team.work_dir}}/archive/*/log.md)`, `Read(/{{team.work_dir}}/archive/*/outputs/review-*.md)` |
+| `adversarial-reviewer.yaml` | deny `Read(/{{team.work_dir}}/archive/*/findings.md)` | that rule, and `Read(/{{team.work_dir}}/archive/*/log.md)`, `Read(/{{team.work_dir}}/archive/*/outputs/review-*.md)`, `Read(/{{team.work_dir}}/archive/*/review-*.md)` |
 
 **General core.** The new text names no project, no lesson and no `.agent-team/` path. `agent-team` is the
 framework itself, and `{{team.work_dir}}` is a variable. `rebuilt_files` is not in a prompt.
@@ -791,7 +791,7 @@ refuses or is missing, the lead tells the user and removes nothing by hand
 | All refusals at once | The user repairs all of them in one go | The first one only: one run for each |
 | Exit 1 for a missing folder with no record | A typing mistake in the ID must not look like a finished cleanup | Exit 0: the lead reports a cleanup that did not happen |
 | The deny rule is in `claude`, and `lead` removes it | A new persona has it with no more work | A rule in each persona: a forgotten one can run the command |
-| `Edit(archive/**)` for the other members; two more `Read` rules for the adversarial reviewer | The archive has all files now, also reviews and logs, which the live rules protect | Only `findings.md`: an old review can be changed or read |
+| `Edit(archive/**)` for the other members; three more `Read` rules for the adversarial reviewer | The archive has all files now, also reviews and logs, which the live rules protect | Only `findings.md`: an old review can be changed or read |
 | A fragment, and not text in `lead.yaml` | A project with its own lead persona can include it | Text in `lead.yaml`: such a project copies it |
 | A new package `internal/taskclean` | `internal/taskfile` only reads. "One place removes" is a test over one package | In `taskfile`: the package that checks files can remove them |
 | 20 lines for commits and files | The message stays readable for a branch with much work | All of them: a plan of hundreds of lines |

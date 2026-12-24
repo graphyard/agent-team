@@ -94,7 +94,8 @@
             "Read(/$WORK/*/findings.md)",
             "Read(/$WORK/archive/*/findings.md)",
             "Read(/$WORK/archive/*/log.md)",
-            "Read(/$WORK/archive/*/outputs/review-*.md)"
+            "Read(/$WORK/archive/*/outputs/review-*.md)",
+            "Read(/$WORK/archive/*/review-*.md)"
           ]
         },
         "workdir": "$ROOT"
@@ -177,6 +178,7 @@
             "Read(/$WORK/archive/*/findings.md)",
             "Read(/$WORK/archive/*/log.md)",
             "Read(/$WORK/archive/*/outputs/review-*.md)",
+            "Read(/$WORK/archive/*/review-*.md)",
             "RemoteTrigger",
             "SavePlugin",
             "SendToProject",
@@ -233,7 +235,7 @@
           "library": "core",
           "path": "personas/adversarial-reviewer.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:bd4dfffd130893c89a9c9ded43c038a786a0d41b6b810cded7a2408e31fb6f6d"
+          "content_hash": "sha256:4c06fd0afc14cb14a3130639f2ee503e3dad34e7e6e590e55dbaefaf20981a3f"
         },
         {
           "library": "core",

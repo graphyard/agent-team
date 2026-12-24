@@ -51,7 +51,7 @@ for the copy of `findings.md`.
 | Persona | Boundary | Rule |
 |---|---|---|
 | `claude`, and so each member but `lead` | the cleanup of a task | `Bash(agent-team task cleanup*)` |
-| `adversarial-reviewer` | reading an old review or an old `log.md` in the archive | `Read(/{{team.work_dir}}/archive/*/log.md)`, `Read(/{{team.work_dir}}/archive/*/outputs/review-*.md)` |
+| `adversarial-reviewer` | reading an old review or an old `log.md` in the archive | `Read(/{{team.work_dir}}/archive/*/log.md)`, `Read(/{{team.work_dir}}/archive/*/outputs/review-*.md)`, `Read(/{{team.work_dir}}/archive/*/review-*.md)` |
 
 The first rule is a guard and not a boundary: a member that runs the command in another
 form, for example with `go run`, does not match it.
@@ -81,7 +81,7 @@ form, for example with `go run`, does not match it.
 | All refusals at once | The user repairs all of them in one go | The first one only: one run for each |
 | Exit 1 for a missing folder with no record | A typing mistake in the ID must not look like a finished cleanup | Exit 0: the lead reports a cleanup that did not happen |
 | The deny rule is in `claude`, and `lead` removes it | A new persona has it with no more work | A rule in each persona: a forgotten one can run the command |
-| Two more `Read` rules for the adversarial reviewer | The archive has all files now, also reviews and logs, which the live rules protect | Only `findings.md`: an old review can be read before the own findings |
+| Three more `Read` rules for the adversarial reviewer | The archive has all files now, also reviews and logs, which the live rules protect. A task from before the folder `outputs/` has its reviews at the top | Only `findings.md`: an old review can be read before the own findings. Only `outputs/`: 26 of the 30 old reviews of this project are at the top |
 | The steps are a fragment, and not text in `lead.yaml` | A project with its own lead persona can include it | Text in `lead.yaml`: such a project copies it |
 | A package of its own, `internal/taskclean` | `internal/taskfile` only reads. "One place removes" is a test over one package | In `taskfile`: the package that checks files can remove them |
 | At most 20 lines for commits and for files in one refusal | The message stays readable for a branch with much work | All of them: a plan of hundreds of lines |
