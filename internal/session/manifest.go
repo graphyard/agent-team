@@ -23,8 +23,10 @@ const manifestSchema = 1
 type manifest struct {
 	Schema           int                       `json:"schema"`
 	SessionID        string                    `json:"session_id"`
+	SessionDir       string                    `json:"session_dir"`
 	Team             string                    `json:"team"`
 	TeamName         string                    `json:"team_name"`
+	Hub              string                    `json:"hub"`
 	BuildTime        string                    `json:"build_time"`
 	AgentTeamVersion string                    `json:"agent_team_version"`
 	Libraries        []manifestLibrary         `json:"libraries"`
@@ -85,12 +87,12 @@ type manifestSource struct {
 	ContentHash string `json:"content_hash"`
 }
 
-// manifestJSON returns manifest.json of session id. outputs holds the
+// manifestJSON returns manifest.json of session id in the folder dir. outputs holds the
 // output hashes and the effective configuration of each member by name;
 // plugins holds the listing hash of each plugin copy by slash path; templates
 // holds the entry of each task file template in effect.
 func manifestJSON(
-	id string, e *resolve.Env, team *resolve.Team, built time.Time, outputs map[string]memberOutput,
+	id, dir string, e *resolve.Env, team *resolve.Team, built time.Time, outputs map[string]memberOutput,
 	plugins map[string]string, templates []manifestTemplate,
 ) ([]byte, error) {
 	libs := make([]manifestLibrary, 0, 1+len(e.Project.Libraries))
@@ -125,8 +127,10 @@ func manifestJSON(
 	err := enc.Encode(manifest{
 		Schema:           manifestSchema,
 		SessionID:        id,
+		SessionDir:       dir,
 		Team:             team.Ref,
 		TeamName:         team.Name,
+		Hub:              team.Hub,
 		BuildTime:        built.UTC().Format(time.RFC3339),
 		AgentTeamVersion: version.Version,
 		Libraries:        libs,

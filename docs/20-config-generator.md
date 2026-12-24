@@ -2248,6 +2248,9 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 ### 9.4 `manifest.json`
 
 - Session ID, team, build time, agent-team version.
+- `session_dir`: the absolute path of the session folder. The files of a session hold absolute paths, so a copy of the
+  folder runs with the files of the original.
+- `hub`: the hub of the team, or empty when the team has no `messages`.
 - Each library: name, git URL, ref, resolved commit.
 - Each member: the merged persona as JSON (its `prompt` is the rendered
   text, with the includes expanded and without a trailing newline), the

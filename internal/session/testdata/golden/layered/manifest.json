@@ -1,8 +1,10 @@
 {
   "schema": 1,
   "session_id": "golden",
+  "session_dir": "$ROOT/.agent-team/sessions/golden",
   "team": "core:teams/default",
   "team_name": "default",
+  "hub": "lead",
   "build_time": "2026-12-09T14:30:00Z",
   "agent_team_version": "0.1.0",
   "libraries": [
