@@ -277,7 +277,8 @@ ask `hc`, which starts a stopped core
    project, or managed settings with `allowManagedHooksOnly` or
    `disableAllHooks` (P9).
 3. Make the Claude config of the session, which trusts the `trust_paths` of the build, and write the start
-   record. Run `hc server start` with the environment of the caller, without its `HC_*` variables, and with
+   record. The text of a config that is there stays, and `start` refuses one that is no regular file or does not trust
+   each of these paths. Run `hc server start` with the environment of the caller, without its `HC_*` variables, and with
    `CLAUDE_CONFIG_DIR` set to that config. The members log in with `CLAUDE_CODE_OAUTH_TOKEN`: refuse without it.
    Refuse with a login that Claude Code takes first: a value of `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, or
    `CLAUDE_CODE_USE_` with `BEDROCK`, `VERTEX`, `FOUNDRY`, `ANTHROPIC_AWS`, `ANTHROPIC_GOOGLE_CLOUD` or `MANTLE`, in the
@@ -294,7 +295,8 @@ ask `hc`, which starts a stopped core
    shows this field only for a message that was not sent. Never answer a dialog (R21). A trust prompt
    comes only for a path that is not in `trust_paths` (owner decision of 2026-12-15).
 6. If a member is not ready, print its name and its screen, and fail. The core stays, so
-   that a person can answer. Else print the command that attaches to the hub,
+   that a person can answer. When the process of the core is gone, say so, name only `stop`, and call `hc` no more: its next
+   call starts an empty core with the same name. Else print the command that attaches to the hub,
    or with no hub to the first member.
 
 A change of a persona or a fragment reaches a member only with a new build and a
