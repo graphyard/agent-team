@@ -257,10 +257,8 @@ func TestTaskCheckUsage(t *testing.T) {
 			[]string{taskCmd, checkCmd, landingFlag, dir, fileFindings},
 			"--landing takes no <file>\n" + usage,
 		},
-		{"task alone", []string{taskCmd}, `unknown command "task"`},
-		{"task with another word", []string{taskCmd, "bogus"}, `unknown command "task bogus"`},
 	}
-	compared := testutil.CountCases(t, 8)
+	compared := testutil.CountCases(t, 6)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

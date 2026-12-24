@@ -6,10 +6,11 @@
 > and the `task-templates/` folder of a library (section 7.1), the
 > variable `{{team.task_templates_dir}}` (section 8), the `task-templates` of
 > the session folder and the `task_templates` of the manifest (sections 9 and
-> 9.4) and the command `agent-team task check` (section 10.1)
+> 9.4), the command `agent-team task check` (section 10.1)
 > ([ADR 0037](90-decisions/0037-task-file-templates.md),
 > [ADR 0050](90-decisions/0050-lead-files-and-task-design.md),
-> [ADR 0051](90-decisions/0051-recorded-design-reasons.md)).
+> [ADR 0051](90-decisions/0051-recorded-design-reasons.md)) and the command
+> `agent-team task cleanup` (section 10.2).
 > Of the protocols between members (section 7.9,
 > [ADR 0039](90-decisions/0039-protocols-between-members.md)), built: the
 > protocol file, the include of a role, the merge of the files of a protocol,
@@ -21,8 +22,7 @@
 > ([ADR 0040](90-decisions/0040-superpowers-skills-and-test-first.md),
 > [ADR 0049](90-decisions/0049-merge-gate-in-core.md),
 > [ADR 0050](90-decisions/0050-lead-files-and-task-design.md)).
-> Not yet: the command `agent-team task cleanup` (section 10.2), and the time
-> measurements of section 11. The test times the session
+> Not yet: the time measurements of section 11. The test times the session
 > writing with the libraries already open. No test times a cold fetch of a
 > library or a source.
 
@@ -2307,6 +2307,7 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 | `agent-team build [--team T] [--session-file F] [--id ID]` | `fetch`, then writes the session folder and prints its path |
 | `agent-team explain [--team T] --member M` | Prints the merged persona, then its effective configuration (section 9.4), then the files that contributed to it |
 | `agent-team task check [--landing] <task folder> [<file>...]` | Checks the task files of a task folder against the templates in effect, or, with `--landing`, if its findings let the task land (section 10.1). Writes nothing |
+| `agent-team task cleanup [--apply] [--keep-branch] <task folder>` | Prints what the cleanup of a finished task removes, and why it may go. With `--apply`, it copies the task files to the archive, and removes the task folder, its worktrees and its branch (section 10.2) |
 | `agent-team version` | Prints the agent-team version |
 
 `lock`, `update` and `build` also write `.agent-team/.gitignore`
@@ -2459,11 +2460,11 @@ that it adds.
 
 ### 10.2 `agent-team task cleanup`
 
-The command is not built yet. The package `internal/taskclean` does its work: it
-checks a task folder with its worktrees and branches, copies each file but those
-of the worktrees to `archive/<task id>/` of the work root, writes a record of
-the run there, and removes the worktrees, the branches that landed and the
-folder. The design is in the
+`agent-team task cleanup [--apply] [--keep-branch] <task folder>` checks a task
+folder with its worktrees and branches, and prints the plan. With `--apply` it
+copies each file but those of the worktrees to `archive/<task id>/` of the work
+root, writes a record of the run there, and removes the worktrees, the branches
+that landed and the folder. The design is in the
 [plan](80-development/plans/2026-12-24-task-cleanup-plan.md).
 
 ## 11. Performance

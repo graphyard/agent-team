@@ -12,6 +12,9 @@ import (
 	"io/fs"
 	"os"
 	"os/signal"
+	"slices"
+	"strconv"
+	"strings"
 	"syscall"
 
 	"github.com/graphyard/agent-team/internal/version"
@@ -20,14 +23,15 @@ import (
 // usage lists the commands and their flags, one line each.
 const usage = `usage: agent-team <command>
 
-  lock                                              resolve library refs and tool sources and write agent-team.lock
-  update [name...]                                  move libraries and sources, validate each team, then write the lock
-  fetch                                             make sure each locked commit and source is in the cache
-  validate [--team T]                               merge and check the schema without writing a session
-  build [--team T] [--session-file F] [--id ID]     fetch, write the session folder and print its path
-  explain [--team T] --member M                     print the merged persona and the files that contributed to it
-  task check [--landing] <task folder> [<file>...]  check the task files of a task folder against the templates
-  version                                           print the version
+  lock                                                  resolve library refs and tool sources and write agent-team.lock
+  update [name...]                                      move libraries and sources, validate each team, write the lock
+  fetch                                                 make sure each locked commit and source is in the cache
+  validate [--team T]                                   merge and check the schema without writing a session
+  build [--team T] [--session-file F] [--id ID]         fetch, write the session folder and print its path
+  explain [--team T] --member M                         print the merged persona and the files that contributed to it
+  task check [--landing] <task folder> [<file>...]      check the task files of a task folder against the templates
+  task cleanup [--apply] [--keep-branch] <task folder>  print what the cleanup of a task does; do it with --apply
+  version                                               print the version
 `
 
 func main() {
@@ -53,6 +57,9 @@ type environment struct {
 	dir string
 	// cacheDir is the library cache folder.
 	cacheDir string
+	// dataDir is the data folder of agent-team, which holds the work roots; "" is
+	// the one of the user.
+	dataDir string
 	// core holds the files of the core library; nil is the embedded core
 	// library. Tests set a fixture core here.
 	core fs.FS
@@ -66,7 +73,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, e environ
 	}
 	name, rest := args[0], args[1:]
 	if name == nameTask && len(rest) > 0 {
-		// "task check" is one command of two words.
+		// "task check" is one command of two words, as is each command of task.
 		name, rest = name+" "+rest[0], rest[1:]
 	}
 	if name == nameVersion {
@@ -77,7 +84,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, e environ
 	}
 	s, ok := specs()[name]
 	if !ok {
-		return emit(stderr, exitUsage, fmt.Sprintf("agent-team: unknown command %q\n%s", name, usage))
+		return emit(stderr, exitUsage, "agent-team: "+unknown(name)+"\n"+usage)
 	}
 	c, err := s.parse(rest)
 	if err == nil {
@@ -95,6 +102,23 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, e environ
 	default:
 		return emit(stderr, exitFailure, fmt.Sprintf("agent-team: %v\n", err))
 	}
+}
+
+// unknown says that name is no command. For the first word task, it names the
+// commands of task.
+func unknown(name string) string {
+	first, _, _ := strings.Cut(name, " ")
+	if first != nameTask {
+		return fmt.Sprintf("unknown command %q", name)
+	}
+	var commands []string
+	for command := range specs() {
+		if strings.HasPrefix(command, nameTask+" ") {
+			commands = append(commands, strconv.Quote(command))
+		}
+	}
+	slices.Sort(commands)
+	return fmt.Sprintf("%q is no command: the commands of task are %s", name, strings.Join(commands, " and "))
 }
 
 // emit writes text to w and returns code, or exitFailure when the write fails.
