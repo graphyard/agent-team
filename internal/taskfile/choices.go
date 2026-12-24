@@ -66,7 +66,7 @@ func (f *folder) checkChoices(s *sink, values map[string]string) {
 		}
 	}
 	if skipped {
-		s.notef("%s/ has no folder to look in, so no path in %s was looked up", worktreesDir, fieldChoices)
+		s.notef("%s/ has no worktree that can be read, so no path in %s was looked up", worktreesDir, fieldChoices)
 	}
 }
 

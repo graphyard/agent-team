@@ -172,7 +172,9 @@ name. So a library builds the same on each disk
 - The target of a symbolic link is not compared. The disk reads it.
 - A folder of a path that the process can open but not list is an error that
   names the folder and the cause. A file that the disk does not find is still
-  "not found".
+  "not found". For a path in `DESIGN CHOICES`, such a folder counts as a missing one, so
+  a file in it is "no file". When `worktrees/` itself does not list, `task check` looks
+  up no path and prints its note.
 
 ### 7.1 Library layout
 
@@ -2346,8 +2348,9 @@ built.
   regular file at the top, in `briefs/` and in `outputs/` whose name is
   `task-brief.md`, `findings.md`, `status.md` or `log.md`, or starts with `brief`,
   `report`, `review` or `verdict` and ends in `.md`. It checks the files of no
-  other folder. For a path in `DESIGN CHOICES` it looks in `worktrees/`, and it
-  follows a link there.
+  other folder. For a path in `DESIGN CHOICES` it looks in `worktrees/`: it
+  follows a link in the path of the file, and a link in place of a worktree is no
+  worktree.
   When a brief with the field `TEMPLATE`
   is checked, the command also checks `task-brief.md`, and `<n>` counts it (the
   rule is in section 5.1 of the team workflow). A missing folder argument, an
@@ -2376,7 +2379,7 @@ built.
      another such name only when it is a named `<file>`. An entry `briefs` or
      `outputs` that is not a folder, and a folder whose name differs from these
      only in case, is a `file-name` problem too. The command does not follow a
-     link to a folder.
+     link in place of `briefs/` or `outputs/`.
   2. The kinds of the other problems. The rule of each kind is in the
      [team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates),
      the one home of the shapes of the files. This list names the kinds and the
