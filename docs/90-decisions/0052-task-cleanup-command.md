@@ -86,7 +86,9 @@ form, for example with `go run`, does not match it.
 
 ### Upgrade of a project
 
-1. Run `agent-team lock`, and restart the team.
+1. Install the new `agent-team` on each machine first. An older one refuses each command
+   in a project whose `project.yaml` has the new key. Then run `agent-team lock`, and
+   restart the team.
 2. Add `rebuilt_files` to `project.yaml`. Without it, each ignored file outside
    `.codegraph/` is a refusal.
 3. A project with its own lead persona on `core:personas/claude` includes
