@@ -96,7 +96,7 @@ or expired one shows at the first turn`. *Tried on:* LC3, 15 cases with a JSON a
 **The Claude config of the session** (SS-12) is the folder
 `<project>/.agent-team/state/<team>/claude/<session id>/`. `start` makes it in step 3 of 4.1:
 
-1. If this folder, or `claude/` above it, is a link, exit 1. If it has a `.claude.json`, leave its text as it is: Claude Code wrote it since.
+1. If this folder, or `claude/` above it, is a link, exit 1. Get the version of `claude` (2), also for a config that is there: two errors name it. If it has a `.claude.json`, leave its text as it is: Claude Code wrote it since.
    Set the modes of step 2 and 3 again. Exit 1 with the path when it is a link or no regular file, is no JSON, or does not trust each folder of
    `trust_paths`, and say `build a new session`: else each later `start` stops at the trust prompt, and nothing says why (L82).
 2. Make the folder with mode 0700. Run `claude --version` with this folder as its config, and without the token.

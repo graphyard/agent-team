@@ -22,7 +22,7 @@ import (
 )
 
 // facts is the number of facts that runContract checks.
-const facts = 18
+const facts = 19
 
 // contract is one run of the facts on the programs hc and claude of a PATH.
 type contract struct {
@@ -113,11 +113,13 @@ func runContract(t *testing.T, environ []string) {
 	a := c.h.ask(ctx, claude, append(slices.Clone(c.r.env), varConfigDir+"="+empty), "--version")
 	_, err = os.Lstat(filepath.Join(empty, ".claude.json"))
 	c.fact("claude --version makes no .claude.json", a.code == 0 && os.IsNotExist(err), a.text())
-	err = c.h.writeConfig(ctx, claudeConfigDir(c.r.s), []string{base}, claude, c.r.env)
+	err = c.r.writeConfig(ctx, []string{base}, claude)
 	c.fact("claude --version starts with three numbers", err == nil, a.text())
 	if err != nil {
 		t.FailNow()
 	}
+	err = c.r.checkLogin(ctx, claude, []string{base})
+	c.fact("claude auth status says that the token is the login", err == nil, errText(err))
 
 	// The cleanup calls hc server stop only, which starts no core.
 	// The context of the test has ended then.

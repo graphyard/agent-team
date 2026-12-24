@@ -280,9 +280,9 @@ ask `hc`, which starts a stopped core
    record. The text of a config that is there stays, and `start` refuses one that is no regular file or does not trust
    each of these paths. Run `hc server start` with the listed variables and the token, and with
    `CLAUDE_CONFIG_DIR` set to that config. The members log in with `CLAUDE_CODE_OAUTH_TOKEN`: refuse without it.
-   Refuse with a login in the settings that Claude Code takes first: a value of `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, or
-   `CLAUDE_CODE_USE_` with `BEDROCK`, `VERTEX`, `FOUNDRY`, `ANTHROPIC_AWS`, `ANTHROPIC_GOOGLE_CLOUD` or `MANTLE`, in
-   `env` of the project or local settings of a working folder, or `apiKeyHelper` there (ADR 0053). Refuse when the output has live terminals, or a process
+   Before the record, run `claude auth status` one time in each working folder, with
+   the environment of the members and the token, and refuse each login but `oauth_token`. Refuse also a value of `ANTHROPIC_AUTH_TOKEN` or
+   `ANTHROPIC_BASE_URL` in `env` of the project or local settings of a working folder, which that command does not show (ADR 0053). Refuse when the output has live terminals, or a process
    that is not the core of this session.
 4. Start the members. In a team with an orchestrator, start only the orchestrator: it starts
    the others as its children (section 5.3), and it gets the task of `--task`. In a team with
