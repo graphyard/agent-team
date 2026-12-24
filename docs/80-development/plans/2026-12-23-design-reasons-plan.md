@@ -162,8 +162,8 @@ A place is one of these:
 - `open`, for a reason that the member asks for in the field `OPEN`. It does not go with
   `VERDICT: done`.
 
-When the task folder has no worktree that can be read, as in an archive, `task check`
-looks for no file and prints a note. A problem is `empty-field` for a word for none with no cause, and
+When the task folder has no worktree, as in an archive, or its `worktrees/` does not
+list, `task check` looks for no file and prints a note. A problem is `empty-field` for a word for none with no cause, and
 `bad-value` for each other one. The newest round has the choices of all rounds of the
 member, because `task check` reads no other round. The command cannot see if a place
 gives a reason: the reviewers open it (`fragments/review-rubric.md`).
@@ -385,7 +385,7 @@ Each test runs before its code and fails, except where the table says so.
 | C11 | T2 | A project template with no such field gives `TaskTemplateFieldsMissing` with the field and the core file | a new case of `TestTaskTemplateFieldsError` | `dropLine` stops: the core template has no such line | remove the field line from the core template |
 | C12 | T1 | The texts hold in each project | `TestCoreLibraryIsGeneral` and `TestCorePromptsForbidOnly`, no new case | they pass before and after | none: no test changes |
 | C13 | T1 | The steward prompt has the rule once and the sentence of section 2.5 | new marks of the steward in `TestProjectPatchesBuild` | the prompt lacks both | remove the sentence; remove the include |
-| C14 | T4 | ADR 0051, its row in the index, and the notes in ADR 0018, 0037 and 0043 | docs only. The docs checks of `internal/tools` pass | docs only | none |
+| C14 | T4 | ADR 0051, its row in the index, and the notes in ADR 0018, 0037, 0043 and 0047 | docs only. The docs checks of `internal/tools` pass | docs only | none |
 
 The tests that exist and change with the template: `TestOutputTemplatesHeader`,
 `TestCheckHeader` (7 fields become 8) and `TestCheckQuotedOutputHints` (4 missing fields
@@ -410,7 +410,7 @@ The move of the word for none into a function of its own is a refactoring.
 | `.agent-team/personas/process-steward.yaml`, `.agent-team/agent-team.lock` | Section 2.5; `agent-team lock` |
 | `README.md` | Section 2.5 |
 | `docs/30-team-workflow.md`, `docs/20-config-generator.md` | Section 2.6, the status lines, and `DESIGN CHOICES` in the rows of the kinds in section 10.1 |
-| `docs/90-decisions/` | ADR 0051, the index, and the status lines of ADR 0018, 0037 and 0043 |
+| `docs/90-decisions/` | ADR 0051, the index, and the status lines of ADR 0018, 0037, 0043 and 0047 |
 | `docs/80-development/backlog/`, `docs/80-development/40-backlog.md` | `B-227` moves to `done/` |
 
 The code reuses `textItems`, `isNoneWord` and `noneProblem` of the package,
@@ -475,6 +475,8 @@ ADR 0051 takes this table. The report names each choice, with the ADR as its pla
 | The lookup follows a link, also out of the worktree | A page can be a link in the repository, and it is then a right place for its reader. The lookup asks only if the file exists, so it shows nothing of a target outside. | A link is refused: a report that names such a page fails, although a reader can open it |
 | One worktree that has the file is enough, and the item does not name its repository | Almost each task has one repository, so the name would be one more part in each item that says nothing. | Each item names its repository: the form gets longer for each report. The cost of this choice: with two repositories, a file that exists only in the wrong one passes |
 | The field is the last one, after `DONE WHEN` | A new field at the end moves no field that the members know, and a project that replaces the template adds one line at the end. | A place between two other fields: the fields after it move, and the project has to find the place of the line. Such a position would work too |
+| A link in place of a worktree is no worktree | The lead makes each worktree of a task with `git worktree add`, which makes a real folder. So a link there is not a worktree of the task | A link is followed: a file in another folder, for example an old checkout, passes as a place |
+| `open` is a fixed word: it counts in any case, and a file with this name at the root is no place | The words for none in this field count in any case too, and the word has one meaning | Only `open`: `Open` is looked up as a file, and the message names a missing file. A file with this name is a place: the command cannot tell the two apart |
 
 ## 10. The steps
 

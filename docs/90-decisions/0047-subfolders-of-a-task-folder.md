@@ -1,6 +1,6 @@
 # ADR 0047: The subfolders of a task folder
 
-- Status: Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md) (step 5 of the cleanup)
+- Status: Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md) (step 5 of the cleanup), [ADR 0051](0051-recorded-design-reasons.md) (`task check` follows a link in the path of a place in `DESIGN CHOICES`)
 - Date: 2026-12-22
 - Amends: [ADR 0010](0010-team-workflow.md) (the allow rule of a report, and
   the files of a task folder), [ADR 0012](0012-review-files-by-member.md) (the
