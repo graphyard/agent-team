@@ -551,7 +551,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 223)
+	comparedMarks := testutil.CountCases(t, 224)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {

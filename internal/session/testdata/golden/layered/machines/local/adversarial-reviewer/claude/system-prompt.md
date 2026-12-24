@@ -600,9 +600,10 @@ Slop:
 change that adds, changes, moves or removes one of these is a design choice: a
 folder or a file that the program or a member reads or writes; a setting, a
 flag, a field, a format, a default or a limit; a dependency; a permission or a
-boundary; a rule for members. So is each case where another reasonable way was
-rejected. These are no design choice: private code names, tests, and the use of
-a pattern whose reason is recorded. A bug fix is no design choice only when it
+boundary; a rule for members. A change of a file means its name, its place or its
+form, not each edit of its content. So is each case where another reasonable way
+was rejected. These are no design choice: private code names, tests, and the use
+of a pattern whose reason is recorded. A bug fix is no design choice only when it
 adds, changes, moves or removes none of the things of that list.
 
 The reason says what problem the choice solves, or what fails with the obvious
