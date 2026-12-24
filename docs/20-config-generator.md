@@ -2580,7 +2580,7 @@ come: R26 then proves the commit of each worktree.
 | R20 | A changed, staged, missing or untracked file, at most 20 of them and the count. An untracked file counts also when `rebuilt_files` names it | `git status`, and `git ls-files` for an untracked file | Commits it, or moves it out |
 | R21 | An ignored file that no rebuild makes again. One line for each file, or for a folder that holds only such files | The list of rebuilt paths | Moves it out, adds the pattern to `rebuilt_files`, or updates the main checkout |
 | R22 | A locked worktree | `git worktree list` | Runs `git worktree unlock` |
-| R23 | An open merge, rebase, cherry-pick, revert or bisect, or a ref of this worktree only | The files of its git folder, and its own refs | Ends it |
+| R23 | An open merge, rebase, am, cherry-pick, revert, bisect or merge of notes, a list of cherry-picks or reverts with a rest, changes that a merge put aside (`--autostash`), or a ref of this worktree only | The files of its git folder, and its own refs. [ADR 0052](90-decisions/0052-task-cleanup-command.md#the-open-states-of-git) has the list | Ends it |
 | R24 | A submodule | The commit, or a folder `modules` in its git folder | Removes the worktree by hand |
 | R25 | A branch with commits that did not land, at most 20 of them and the count | "Landed" of this section | Lands them, or uses `--keep-branch` |
 | R26 | A worktree on no branch, with a commit that no branch, tag or remote ref holds | `git for-each-ref --contains` | Makes a branch for it |
@@ -2645,9 +2645,9 @@ if the branch is a symbolic ref (R33).
   (R20), and nothing is lost.
 - A filter that takes its text from another place than the commit.
 - A commit in a worktree on no branch between the last look at HEAD and the removal of
-  `.git`.
+  `.git`, and a merge or another open state of git that starts after the check.
 - Commits that only the log of a worktree or of a removed branch names, for example from
-  before an amend.
+  before an amend, or that only a name such as `ORIG_HEAD` of the worktree has.
 - `config.worktree`, the text of a commit message that was not used, and modes, owners,
   times and extended attributes. The archive keeps the content and the `x` bit.
 - A folder that is moved while the walk has it open. Its files go, and each one has its

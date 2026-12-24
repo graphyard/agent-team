@@ -56,13 +56,13 @@ func projectFiles() map[string]string {
 }
 
 // newRepository makes a repository with a bare remote, and pushes its first
-// commit.
-func newRepository(tb testing.TB, dir string, content map[string]string) {
+// commit. The options go to git init.
+func newRepository(tb testing.TB, dir string, content map[string]string, options ...string) {
 	tb.Helper()
 	remote := dir + ".git"
 	check(tb, os.MkdirAll(dir, 0o750))
 	git(tb, filepath.Dir(dir), "init", "-q", "--template=", "--bare", "-b", mainBranch, remote)
-	git(tb, dir, "init", "-q", "--template=", "-b", mainBranch)
+	git(tb, dir, append([]string{"init", "-q", "--template=", "-b", mainBranch}, options...)...)
 	git(tb, dir, "remote", "add", "origin", remote)
 	for name, text := range content {
 		put(tb, filepath.Join(dir, name), text)
@@ -101,13 +101,13 @@ func (w *world) addTree(tb testing.TB, dir string) {
 }
 
 // newGitWorld makes a world whose project is a repository with a worktree of the
-// task. The first commit has extra too.
-func newGitWorld(tb testing.TB, extra map[string]string) *world {
+// task. The first commit has extra too. The options go to git init.
+func newGitWorld(tb testing.TB, extra map[string]string, options ...string) *world {
 	tb.Helper()
 	w := newWorld(tb, taskFiles())
 	content := projectFiles()
 	maps.Copy(content, extra)
-	newRepository(tb, w.project, content)
+	newRepository(tb, w.project, content, options...)
 	w.addTree(tb, w.project)
 	return w
 }

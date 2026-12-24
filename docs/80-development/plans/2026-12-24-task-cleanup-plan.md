@@ -148,7 +148,7 @@ No flag skips one: `--keep-branch` keeps the branch, so R25 has no loss to refus
 | R20 | A changed, staged, missing or untracked file | `git status` for the first three, and step 4 of section 4 for the last one. It is "untracked" when `git ls-files --others --exclude-standard` names it now | `<path> has changes: <file>`, up to 20 files and the count | Commits it, or moves it out |
 | R21 | An ignored file that no rebuild makes again. One line for each file, or for a folder that holds only such files | Step 4 of section 4, for each other file | `<file> is ignored by git, and rebuilt_files of <path of project.yaml> does not name it. An old checkout can be the cause` | Moves it out, adds the pattern, or updates the main checkout |
 | R22 | A locked worktree | `locked` in `git worktree list` | `<path> is locked: <reason>` | `git worktree unlock` |
-| R23 | An open merge, rebase, cherry-pick, revert or bisect, or a ref of this worktree only | `MERGE_HEAD`, `rebase-merge`, `rebase-apply`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `BISECT_LOG` in its git folder, and `git for-each-ref refs/worktree refs/bisect refs/rewritten` | `<path> has an open <name>` | Ends it |
+| R23 | An open state of git: the first table of [ADR 0052](../../90-decisions/0052-task-cleanup-command.md#the-open-states-of-git), or a ref of this worktree only | `MERGE_HEAD`, `rebase-merge`, `rebase-apply`, `sequencer`, `BISECT_LOG` in its git folder; `git rev-parse --verify -q` for `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `MERGE_AUTOSTASH`, `NOTES_MERGE_PARTIAL`; and `git for-each-ref refs/worktree refs/bisect refs/rewritten` | `<path> has an open <name>` | Ends it |
 | R24 | A submodule | A `160000` entry in `git ls-files -s`, or a folder `modules` in its git folder | `<path> has the submodule <name>` | Removes the worktree by hand |
 | R25 | A branch with commits that did not land | "Landed" of section 1 | `task/<id> has <n> commits that are not in <remote>/<branch>`, with up to 20 of them | Lands them, or says to keep the branch |
 | R26 | A worktree on no branch, with a commit that no branch, tag or remote ref holds. Also with `--keep-branch` (TL-4) | `git for-each-ref --contains <commit> refs/heads refs/tags refs/remotes`, for a commit that did not land | `<path> is at <commit>, which no branch holds` | Makes a branch for it |
@@ -171,6 +171,10 @@ Tried on:
 - R10, G4: `access` gave `permission denied` for a folder with mode 0555, and a removal in it failed.
 - R17, P12: in a plain folder below a repository, `git rev-parse --show-toplevel` printed the repository above
   it. With `GIT_CEILING_DIRECTORIES`, it failed with `not a git repository`.
+- R23, `openstates.py` of the task, 14 states with each ref format, git 2.53.0: a list of picks after a
+  `git commit` in its middle leaves `sequencer/` and no `CHERRY_PICK_HEAD`. With the format `reftable`,
+  `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `MERGE_AUTOSTASH` and `NOTES_MERGE_PARTIAL` are no files, and
+  `git rev-parse --verify -q` finds each one. A list that ended leaves nothing.
 - R31, G2: a second `flock` on the same folder gave `resource temporarily unavailable`.
 - R28 to R30, F5: a worktree or a task branch in a repository with no remote asks for the remote. The same
   repository with neither does no fetch, and has no refusal.
@@ -319,7 +323,9 @@ TARGET`, but for one name that findmnt prints with its own escape (`\x5c`).
 - A filter that takes the text from another place than the commit. F1: a smudge filter that printed the file
   of the worktree itself passed, and the dropped line would be lost.
 - A commit in a worktree on no branch between the last look at HEAD and the removal of `.git`.
-- Commits that only the log of a worktree or of a removed branch names, for example from before an amend.
+- A merge or another open state of git that starts after the check.
+- Commits that only the log of a worktree or of a removed branch names, for example from before an amend, or
+  that only a name such as `ORIG_HEAD` of the worktree has.
 - `config.worktree`, the text of a commit message that was not used, and modes, owners, times and extended
   attributes. The archive keeps the content and the `x` bit.
 - A folder that is moved while the walk has it open: its files go, and each one has its copy.

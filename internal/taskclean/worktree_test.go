@@ -25,6 +25,7 @@ import (
 type treeCase struct {
 	name  string
 	extra map[string]string // files of the first commit
+	init  []string          // options of git init
 	make  func(tb testing.TB, w *world)
 	rules []int
 	texts string
@@ -286,7 +287,7 @@ func unnamedFiles() []treeCase {
 // runTree runs the cleanup of one case and checks its end.
 func runTree(t *testing.T, tc *treeCase, opts func(*taskclean.Options), gone ...string) {
 	t.Helper()
-	w := newGitWorld(t, tc.extra)
+	w := newGitWorld(t, tc.extra, tc.init...)
 	if tc.make != nil {
 		tc.make(t, w)
 	}

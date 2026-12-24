@@ -122,17 +122,35 @@ var errNoAdmin = errors.New("the repository has no folder for this worktree")
 // checkOpenWork refuses an open merge, rebase or the like, and a ref that only
 // this worktree has.
 func (c *cleanup) checkOpenWork(p *plan, t *tree) error {
-	for _, work := range []struct{ file, name string }{
+	const text = "%s has an open %v"
+	type state struct {
+		entry string
+		name  plain
+	}
+	for _, work := range []state{
 		{"MERGE_HEAD", "merge"},
 		{"rebase-merge", "rebase"},
-		{"rebase-apply", "rebase"},
-		{"CHERRY_PICK_HEAD", "cherry-pick"},
-		{"REVERT_HEAD", "revert"},
+		{"rebase-apply", "rebase or am"},
+		{"sequencer", "list of cherry-picks or reverts"},
 		{"BISECT_LOG", "bisect"},
 	} {
-		_, err := os.Lstat(filepath.Join(t.admin, work.file))
+		_, err := os.Lstat(filepath.Join(t.admin, work.entry))
 		if err == nil {
-			p.refusef(ruleOpenWork, "%s has an open %s", t.path, work.name)
+			p.refusef(ruleOpenWork, text, t.path, work.name)
+		}
+	}
+	// Only the ref format "files" has a file for each of these.
+	for _, work := range []state{
+		{"CHERRY_PICK_HEAD", "cherry-pick"},
+		{"REVERT_HEAD", "revert"},
+		{"MERGE_AUTOSTASH", "autostash of a merge"},
+		{"NOTES_MERGE_PARTIAL", "merge of notes"},
+	} {
+		_, err := c.gitOf(t, "rev-parse", "--verify", "-q", work.entry)
+		if err == nil {
+			p.refusef(ruleOpenWork, text, t.path, work.name)
+		} else if !saysNo(err) {
+			return err
 		}
 	}
 	out, err := c.gitOf(t, "for-each-ref", "--format=%(refname)", "refs/worktree/", "refs/bisect/", "refs/rewritten/")
