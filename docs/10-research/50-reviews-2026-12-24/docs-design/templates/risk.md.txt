@@ -1,0 +1,25 @@
+---
+id: <id>
+summary: <what can go wrong, in one line>
+status: open
+owner: <role>
+likelihood: <low | medium | high>
+impact: <low | medium | high>
+treatment: <mitigate | accept | transfer | avoid>
+approved-by: <required when status is accepted>
+expires: <required when status is accepted>
+applies-to: [<code path or component>]
+---
+# <id>: <title>
+
+## Risk
+
+<The event, its cause and its effect. Who or what is harmed.>
+
+## Treatment
+
+<What is done, by whom, by when. Items and controls by ID.>
+
+## Reason
+
+<For an accepted risk: why it is accepted, and what would change that.>

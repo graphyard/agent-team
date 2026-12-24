@@ -1,0 +1,25 @@
+---
+id: <id>
+summary: <the requirement in one line>
+status: draft
+owner: <role>
+type: <functional | quality | constraint | interface>
+priority: <must | should | may>
+verification: <test | analysis | inspection | demonstration>
+source: <who or what asks for it>
+---
+# <id>: <title>
+
+## Requirement
+
+<One sentence with "shall". EARS form when it fits: "When <trigger>, the
+<system> shall <response>.">
+
+## Reason
+
+<Why. What fails without it.>
+
+## Fit criterion
+
+<The measurable test that says the requirement is met. Name the test or the
+control by ID when it exists.>

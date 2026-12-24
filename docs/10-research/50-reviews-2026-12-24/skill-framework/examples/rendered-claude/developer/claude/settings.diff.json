@@ -1,0 +1,16 @@
+{
+  "_comment": "PROPOSAL. Only the keys that the skill adds to claude/settings.json of the member developer. <S> is the absolute path .agent-team/sessions/<session-id>/machines/local/developer/claude.",
+  "permissions": {
+    "allow": [
+      "Skill(team:leftovers-check)",
+      "Bash(<S>/skills-plugin/skills/leftovers-check/scripts/leftovers.sh:*)"
+    ],
+    "deny": [
+      "Edit(<S>/skills-plugin/**)"
+    ]
+  },
+  "disableSkillShellExecution": true,
+  "skillOverrides": {
+    "auto-mode-setup": "off"
+  }
+}

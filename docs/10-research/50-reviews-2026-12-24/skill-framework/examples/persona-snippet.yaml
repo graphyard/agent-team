@@ -1,0 +1,26 @@
+# Project layer: .agent-team/personas/developer.yaml. PROPOSAL.
+# A project patch (merge rules, section 8 of the generator design): the
+# developer of this project gets the skill. The reviewer does not.
+patches: core:personas/developer
+skills:
+  add:
+    - core:skills/leftovers-check          # a skill of the core library
+    # - skills/release-notes               # a skill of the project layer, .agent-team/skills/release-notes/
+    # - {skill: vendor:skills/sql-review, mode: native}   # fail the build if it would be instructions only
+prompt: |               # a prompt of a higher layer is added after the lower one
+  Before you write your report, run the `leftovers-check` skill on your worktree.
+  If you do not have the skill, list the untracked files with `git status` and say so in the report.
+---
+# Team layer: .agent-team/teams/default.yaml. One member only, without a new persona.
+members:
+  developer:
+    with:
+      skills: {add: [core:skills/leftovers-check]}
+---
+# What the build refuses. The reviewer of the core denies nothing that the
+# skill needs, but a persona with a bare `Bash` deny does:
+#
+#   agent-team: member auditor: skill core:skills/leftovers-check needs the
+#   tool class shell (Bash), which the deny rule "Bash" of
+#   personas/auditor.yaml refuses. Remove the skill from the member, or
+#   remove the rule. Nothing was built.

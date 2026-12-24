@@ -1,0 +1,40 @@
+# skill.yaml: the agent-team manifest of a skill. PROPOSAL, not a built format.
+# SKILL.md next to this file is a plain Agent Skill and works without this file.
+# This file says what the skill needs, so that `build` can check the member.
+schema: 1
+version: 0.1.0
+owner: core                       # the library that maintains the skill
+trigger: model                    # model: the agent may start it. manual: only when a prompt or a person names it.
+when: {}                          # no condition. A feature skill has: when: {feature: github-pr-workflow}
+
+needs:
+  tools: [shell]                  # neutral classes: shell, read, write, search, web, subagent, mcp:<server>
+  commands:                       # each command line that SKILL.md tells the agent to run
+    - "scripts/leftovers.sh *"         # a path of the skill folder; the adapter writes the absolute path into the rule
+  network: false
+  writes: none                    # none | scratch | task-outputs | worktree
+  credentials: []                 # names only, for example env:GH_TOKEN. Never a value.
+
+scripts:
+  scripts/leftovers.sh:
+    interpreter: sh
+    runs: [git, find, pgrep, grep, id]   # each program that the script starts; `skill check` compares
+    git: read-only                       # the script runs only `git status`
+
+inputs:
+  - name: worktree
+    description: Absolute path of the worktree that the tests ran in.
+    required: true
+  - name: baseline
+    description: A file with the process lines from before the test run.
+    required: false
+
+providers:                        # overlays. A key that a provider does not know is a check error.
+  claude:
+    frontmatter:
+      argument-hint: "<worktree> [<baseline file>]"
+  # codex: {}                     # no overlay: the neutral SKILL.md is used as it is
+  # gemini: {}
+
+tests:
+  - tests/untracked-file.yaml

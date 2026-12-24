@@ -1,0 +1,20 @@
+# 1. Project: .agent-team/project.yaml. On for each team of the project.
+features:
+  github-issues: on
+  github-pr-workflow: on
+---
+# 2. Team: .agent-team/teams/default.yaml (a patch). Wins over project.yaml.
+patches: core:teams/default
+features:
+  github-pr-workflow: off         # this team lands by fast-forward
+---
+# 3. Session file: agent-team build --session-file today.yaml. Wins over the team.
+features:
+  github-issues: off
+---
+# 4. Flag, wins over each file:
+#      agent-team build --feature github-pr-workflow=on --feature github-issues=off
+#
+# `agent-team explain --features` prints the value of each feature and the layer that set it:
+#      github-issues        off   session file today.yaml
+#      github-pr-workflow   on    flag --feature

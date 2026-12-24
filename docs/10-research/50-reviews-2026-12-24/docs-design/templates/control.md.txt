@@ -1,0 +1,30 @@
+---
+id: <id>
+summary: <what the project does, in one line>
+status: draft
+owner: <role>
+last-reviewed: <date>
+applies-to: [<code path, workflow file or policy file>]
+maps-to:
+  <framework key of frameworks.yaml>: [<control ID>]
+checks:
+  - ci: <job name>
+evidence:
+  - kind: ci-run
+requirements: []
+risks: []
+---
+# <id>: <title>
+
+## Statement
+
+<What the project does, in its own words. No text of a framework.>
+
+## Implementation
+
+<How. Links to the design page and the ADR.>
+
+## Verification
+
+<What each check proves, and what it does not prove. For `checks: [manual]`:
+who reviews, what they look at, and how often.>

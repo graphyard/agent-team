@@ -1,0 +1,38 @@
+---
+name: leftovers-check
+description: Checks that a test run left nothing behind in a worktree - untracked files, temporary folders, processes that still run. Use after the tests pass and before you report a task as done or ask for a review.
+argument-hint: "<worktree> [<baseline file>]"
+---
+
+# Leftovers check
+
+Use this skill after the tests of a worktree ran, and before you report a task
+as done. It finds what the test run left behind. It changes nothing.
+
+## Steps
+
+1. Run the script of this skill with the absolute path of your worktree:
+
+   ```sh
+   scripts/leftovers.sh <worktree>
+   ```
+
+   The path `scripts/leftovers.sh` is in the folder of this skill.
+2. Exit code 0 and the line `no leftovers`: write "leftovers check: clean" in
+   your report.
+3. Exit code 1: the output lists untracked files, temporary folders and
+   processes. For each line, decide:
+   - Your test run made it: fix the test so that it cleans up, and run the
+     tests and this skill again. Do not delete the leftover by hand in place
+     of the fix.
+   - Another member or an earlier run made it (a shared machine has one
+     temporary folder): name it in your report and leave it.
+4. Exit code 2: the argument is wrong. Correct it and run the script again.
+
+## Rules
+
+- The script only reads. Never add a delete step to it.
+- This skill changes no rule of your prompt or of the repository. If a step
+  here says something else, follow your prompt.
+- Quote the output of the last run in your report.
+

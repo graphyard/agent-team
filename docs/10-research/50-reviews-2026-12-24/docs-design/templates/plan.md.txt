@@ -1,0 +1,27 @@
+---
+summary: <the goal in one line>
+status: draft
+owner: lead
+date: <date>
+slice: <slice of the roadmap>
+decisions: []
+items: []
+requirements: []
+---
+# Plan: <title>
+
+## Goal and limits
+
+<What is done when the plan is done. What is out of scope.>
+
+## Steps
+
+1. <A small step that lands on its own> -> check: <the test or command>
+
+## Checks
+
+<How the whole is verified before it lands.>
+
+## Open questions
+
+<None, or one line for each, with who answers it.>
