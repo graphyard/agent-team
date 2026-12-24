@@ -126,6 +126,7 @@
       "Read(/$WORK/archive/*/findings.md)",
       "Read(/$WORK/archive/*/log.md)",
       "Read(/$WORK/archive/*/outputs/review-*.md)",
+      "Read(/$WORK/archive/*/review-*.md)",
       "RemoteTrigger",
       "SavePlugin",
       "SendToProject",

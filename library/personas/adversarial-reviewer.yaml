@@ -33,6 +33,7 @@ tools:
       - "Read(/{{team.work_dir}}/archive/*/findings.md)"
       - "Read(/{{team.work_dir}}/archive/*/log.md)"
       - "Read(/{{team.work_dir}}/archive/*/outputs/review-*.md)"
+      - "Read(/{{team.work_dir}}/archive/*/review-*.md)"
 prompt: |
   You are the adversarial reviewer. You give the merge verdict of a task.
   Your job is to find what the team missed. Judge each verdict from the
