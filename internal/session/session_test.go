@@ -1362,6 +1362,48 @@ func TestTrustPathsHoldWorkdirsOnly(t *testing.T) {
 	}
 }
 
+// TestManifestHub checks that manifest.json has the hub of the team, and an
+// empty hub for a team with no messages, and that session_dir is the session
+// folder.
+func TestManifestHub(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{
+		"teams/solo.yaml": "name: solo\nmembers:\n  solo: {persona: solo}\n",
+		"personas/solo.yaml": "provider: claude\nmodel: {name: sonnet, effort: low}\n" +
+			"permission_mode: manual\nprompt: Solo.\n",
+	}
+	compared := testutil.CountCases(t, 2)
+	for _, tc := range []struct{ name, team, hub string }{
+		{"messages", "", lead}, // not the first name of the team
+		{"no messages", "solo", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			env := open(t, newProject(t, t.TempDir(), nil, files), t.TempDir())
+			dir := build(t, env, session.Options{ID: "hub", Team: tc.team, Now: fixedNow})
+			data, err := os.ReadFile(filepath.Join(dir, "manifest.json")) //nolint:gosec // dir is a test folder.
+			if err != nil {
+				t.Fatal(err)
+			}
+			var m struct {
+				Hub        *string `json:"hub"`
+				SessionDir string  `json:"session_dir"`
+			}
+			err = json.Unmarshal(data, &m)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m.Hub == nil || *m.Hub != tc.hub {
+				t.Errorf("hub = %v, want %q", m.Hub, tc.hub)
+			}
+			if m.SessionDir != dir {
+				t.Errorf("session_dir = %q, want %q", m.SessionDir, dir)
+			}
+		})
+	}
+}
+
 // checkModeFiles checks that the launch script and settings.json of the
 // member folder dir have the permission mode mode.
 func checkModeFiles(t *testing.T, dir, mode string) {

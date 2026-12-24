@@ -294,7 +294,7 @@ func (w *writer) session(ctx context.Context, e *resolve.Env, team *resolve.Team
 	if err != nil {
 		return err
 	}
-	data, err := manifestJSON(w.id, e, team, built, outputs, w.pluginHashes, templates)
+	data, err := manifestJSON(w.id, w.final, e, team, built, outputs, w.pluginHashes, templates)
 	if err != nil {
 		return err
 	}
