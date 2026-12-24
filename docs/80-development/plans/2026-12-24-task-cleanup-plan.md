@@ -117,21 +117,22 @@ result done 2026-12-24T11:02:09Z
 
 ## 3. The refusals
 
-The command collects all refusals of steps 1 to 4 and prints each one. When there is one, it changes nothing.
+The command collects all refusals of steps 1 to 4 and prints each one, but for two: R1 comes alone, because the
+project is looked up from that folder, and R2 and R3 end step 1. When there is a refusal, it changes nothing.
 No flag skips one: `--keep-branch` keeps the branch, so R25 has no loss to refuse (TC-1, TL-4).
 
 | ID | Case | How the command sees it | Message | What the user does |
 |---|---|---|---|---|
 | R1 | The shell of the caller is in the task folder or a worktree | The working folder, with its links resolved, is at or below the task folder | `the working folder <dir> goes away: run cd '<main checkout>' first` | Runs the `cd` |
-| R2 | The folder is not a child of the work root | The rule of section 1 | `<path> is not in a work root of this project: want <root>/<task id>` | Gives the right path, or changes to the main checkout of the right project |
+| R2 | The folder is not a child of the work root | The rule of section 1 | `<path> is not in a work root of this project: want <data folder>/work/<home id>/<team>/<task id>` | Gives the right path, or changes to the main checkout of the right project |
 | R3 | `archive/`, or another name that is no task ID | The form of the ID | `<name> is not a task ID` | Nothing: the folder is no task |
 | R4 | A run folder | No `task-brief.md`, no `brief-*.md` at the top or in `briefs/`, and no record in the archive | `<name> has no task-brief.md and no brief: it is no task folder` | Removes it by hand, if it is old |
-| R5 | No folder and no record | See section 2 | `there is no folder <path>, and no record of its cleanup` | Looks at the ID |
+| R5 | No folder and no record | See section 2 | `there is no folder <path>, and no record of its cleanup`. When `archive/<id>/` exists: `: <archive> is there, so somebody may have cleaned up by hand` (TL-20) | Looks at the ID |
 | R6 | A link, a pipe, a socket or a device, also in place of the task folder itself | The kind of the task folder and of each entry, with `Lstat` through the handle of the folder above it. In a worktree, a link that is in the commit or in a rebuilt path is fine | `<path> is a link to <target>` or `<path> is a <kind>` | Removes the link, or puts a real file there |
 | R7 | A mount at or below the folder | The list of mounts (section 4), compared with the resolved path | `<path> is a mount` | Unmounts it |
 | R8 | The list of mounts cannot be read | An error of the read | `cannot read the list of mounts: <error>` | Repairs the cause, for example a system with no `/proc` |
 | R9 | A file with no read right | The hash fails | `cannot read <path>: <error>` | `chmod` on that file |
-| R10 | A read-only folder | `access(2)` with `W_OK` and `X_OK` on each folder that is not empty | `cannot remove files in <path>: it is read-only` | `chmod` on that folder |
+| R10 | A read-only folder | `access(2)` with `W_OK` and `X_OK` on the work root, the task folder and each folder in it that is not empty | `cannot remove files in <path>: it is read-only` | `chmod` on that folder |
 | R11 | A task file named `cleanup.part` or `cleanup-<number>.txt` at the top | The name | `<path> has a name that the archive uses: rename it` | Renames it |
 | R12 | `archive/`, `archive/<id>/` or a folder in it is a link or a file | `Lstat` of each part, through the handle of the folder above it | `<path> in the archive is no folder` | Repairs the archive |
 | R13 | An archive entry of the name is no regular file, or a record has a full line of no known form | `Lstat`; the reader of the records, which knows the six forms of section 2 | `<path> in the archive is no regular file`, or `cleanup-<n>.txt:<line>: cannot read <line>` | Repairs the archive |
@@ -152,7 +153,7 @@ No flag skips one: `--keep-branch` keeps the branch, so R25 has no loss to refus
 | R28 | No remote, or some and none is `origin`, and there is a commit to prove | `git remote` | `<repository> has no remote origin` | Names the remote `origin` |
 | R29 | No default branch at the remote, and there is a commit to prove | No `ref:` line | `<remote> names no default branch` | Sets it at the remote |
 | R30 | No network, or another failure of the fetch (TL-3), and there is a commit to prove | `ls-remote` or `fetch` fails | `cannot fetch from <remote>: <text of git>` | Tries again |
-| R31 | A second run at the same time | `flock` fails in step 5 | `another cleanup of this task runs` | Waits |
+| R31 | A second run at the same time | `flock` fails in step 5 | `another cleanup of <id> runs` | Waits |
 | R32 | A tracked file that git cannot make again, or a filter that fails | The bytes (step 3 of section 4) | `git cannot make <file> again: its filter changes it, or git does not see a change`, or `the filter of <file> fails: <text of git>` | Copies the file out, or repairs the filter |
 | R33 | The branch `task/<id>` is a symbolic ref | `git symbolic-ref -q` exits 0 | `task/<id> is only a name for <ref>` | `git symbolic-ref --delete` |
 | R34 | `rebuilt_files` names each file | The made-up file of section 1 | `rebuilt_files of <path of project.yaml> names each file` | Corrects the list |
@@ -560,6 +561,7 @@ The hits of the five searches of the brief on `4e78abfc`: 76, 79, 40, 8 and 12. 
 | `library/personas/` | `lead.yaml` 10, 39, 72, `developer.yaml` 32, `reviewer.yaml` 29, `adversarial-reviewer.yaml` 29, 33 | none |
 | `cmd/agent-team/` | `commands.go` 39, 100, 101, `main.go` 29, `main_test.go` 123: a row next to it | `taskcheck_test.go` 36: the synopsis of the other command |
 | `internal/project/project.go`, `internal/schema/schemas/project.json` | 98; 32: the key comes next to it | none |
+| `internal/taskfile/`, `internal/library/library.go` | The names `worktrees`, `briefs` and `task-brief.md`, and the rule "a path is below another one", are exported, so that they have one home | none |
 | `internal/resolve/` code | none | `team.go` 23, 142: `default_team` only. `workroot.go` 71: the prompt still quotes a path of the work root |
 | `internal/resolve/` tests | `contractrules_test.go` 277, `memberfiles_test.go` 47, 55, 126, `persona_test.go` 103, 297, 322, 327, 328, 329, 436, 437, 447, `projectlayer_test.go` 152, 376, 381, 385, `denyrules_test.go` 58, 222 | `lessonindex_test.go` 143, `protocolteam_test.go` 291: `t.Cleanup`. `denyrules_test.go` 417, 461: the rule of the steward stays. `backlogitem_test.go` 97: the target stays |
 | `internal/claude/testdata/guard-cases.json` | none | 12 to 17, 19: they test the guard, which still lets these commands pass |

@@ -258,7 +258,7 @@ func (s *Set) File(r Ref, ext string) (string, *Library, error) {
 		p += ext
 	}
 	abs := filepath.Join(lib.Root, p)
-	if !within(lib.Root, abs) {
+	if !Within(lib.Root, abs) {
 		return "", nil, &OutsideError{Spec: r.String(), Library: lib.Name}
 	}
 	found, err := s.find(lib.Root, abs)
@@ -282,7 +282,7 @@ func (s *Set) Attribute(abs string) (*Library, string, bool) {
 		return nil, "", false
 	}
 	for _, l := range s.libs {
-		if within(l.Root, abs) {
+		if Within(l.Root, abs) {
 			rel, err := filepath.Rel(l.Root, abs)
 			if err != nil {
 				continue
@@ -304,10 +304,13 @@ func resolvedWithin(root, p string) bool {
 	if err != nil {
 		return false
 	}
-	return within(r, q)
+	return Within(r, q)
 }
 
-func within(root, p string) bool {
+// Within reports whether the path p is root or below it. It compares the texts,
+// and resolves no link. A relative path is below no absolute one. Safe for
+// concurrent use.
+func Within(root, p string) bool {
 	rel, err := filepath.Rel(root, p)
 	if err != nil {
 		return false
@@ -374,7 +377,7 @@ func IncludeFile(spec, fileDir string, lib *Library, s *Set) (string, *Library, 
 		}
 		abs = filepath.Join(root, filepath.FromSlash(spec))
 	}
-	if target != nil && !within(target.Root, abs) {
+	if target != nil && !Within(target.Root, abs) {
 		return "", nil, &OutsideError{Spec: spec, Library: target.Name}
 	}
 	root := fileDir

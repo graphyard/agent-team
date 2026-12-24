@@ -41,7 +41,8 @@ const (
 )
 
 const (
-	taskBriefName = "task-brief.md"
+	// TaskBriefName is the name of the file with the ask of the user.
+	TaskBriefName = "task-brief.md"
 	findingsName  = "findings.md"
 	statusName    = "status.md"
 	logName       = "log.md"
@@ -100,7 +101,7 @@ func HasRoundSuffix(name string) bool {
 // The lead writes them.
 func leadFiles() map[string]fileKind {
 	return map[string]fileKind{
-		taskBriefName: kindTaskBrief, findingsName: kindFindings, statusName: kindStatus, logName: kindLog,
+		TaskBriefName: kindTaskBrief, findingsName: kindFindings, statusName: kindStatus, logName: kindLog,
 	}
 }
 
