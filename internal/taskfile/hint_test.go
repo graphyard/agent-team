@@ -35,7 +35,7 @@ func TestCheckQuotedOutputHints(t *testing.T) {
 			"a heading line in quoted output", g.with(fileReportDev, evidence("ran it\n# comment\nok")),
 			[]string{`"comment", is read as a heading line`, cut, fence},
 			nil,
-			slices.Repeat(one(fileReportDev, kMissing), 4),
+			slices.Repeat(one(fileReportDev, kMissing), 5),
 		},
 		{
 			"a capital word and a colon in quoted output", g.with(fileReportDev, evidence("ran it\nFAIL: x")),

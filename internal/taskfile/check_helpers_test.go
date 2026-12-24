@@ -192,7 +192,7 @@ func output(t *testing.T, tmpl string) fields {
 	t.Helper()
 	over := map[string]string{
 		"VERDICT": doneValue, "FILE": noneValue, "OPEN": noneValue, fDoneWhen: metItems,
-		fCommit: someCommit, "FINDINGS": zeroCounts,
+		fCommit: someCommit, "FINDINGS": zeroCounts, fChoices: "none: a bug fix only",
 	}
 	switch tmpl {
 	case tReview:

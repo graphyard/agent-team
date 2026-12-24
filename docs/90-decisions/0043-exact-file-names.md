@@ -1,6 +1,6 @@
 # ADR 0043: A name finds a file only by its exact name
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0051](0051-recorded-design-reasons.md) (`task check` calls `Set.Exact` for a path in the field `DESIGN CHOICES`)
 - Date: 2026-12-20
 
 ## Decision

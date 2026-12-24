@@ -18,6 +18,8 @@ List what the change must do. Give each requirement an ID (Q1, Q2, ...) and its 
 
 ## Facts
 
+List first each design choice of the diff with the place of its reason, as the review rubric says.
+
 List what the implementation does. Give each fact an ID (F1, F2, ...) and its evidence.
 
 ## Comparison

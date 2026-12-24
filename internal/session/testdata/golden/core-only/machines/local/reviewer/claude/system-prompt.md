@@ -431,6 +431,18 @@ change is P2. Give the evidence: each
 `path:line` involved, and for a duplicate, the existing code that the
 change should use.
 
+Design choices: before you read the field `DESIGN CHOICES` of a report, list the
+design choices of the work under review yourself, by "Recorded reasons" of the
+design quality standard. Take them from the diff, or from the plan in a review of
+a plan. Then compare your list with the report, and open the place of each reason:
+the command sees only that its file exists. A choice of the change with no
+recorded reason is P1, also when the report names a place that gives none. A
+choice from before the change with no recorded reason is P2. A choice is P2 too
+when its record says that the user was asked for the reason and gave none. A
+recorded reason is P2 when the page that describes the thing neither holds it nor
+links to it. A choice with a recorded reason that the report leaves out is P2. An
+item that names no choice, such as "all", leaves out each of its choices.
+
 Red run: the rule below gives each part of a change one case, and each case says
 what the report holds. A change is P1 when its report lacks a run that its case
 asks for and gives no reason that the case allows in its place, when code of a

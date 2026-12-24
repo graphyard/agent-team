@@ -217,17 +217,16 @@ func isNoneWord(s string) bool {
 	}
 }
 
-// dependentsProblem returns what is wrong with a DEPENDENTS value, or "". A word
-// for none is allowed only in the form "<word>: <reason>", and the reason is
-// not such a word itself.
-func dependentsProblem(value string) string {
-	const hint = `: write what depends on each thing that the change touches, or "none: <reason>"`
+// noneProblem returns what is wrong with the word for none of a value, or "". Such
+// a word is allowed only in the form "<word>: <reason>", and the reason is not such
+// a word itself.
+func noneProblem(value string) string {
 	if isNoneWord(value) {
-		return "is only a word for none" + hint
+		return "is only a word for none"
 	}
 	word, reason, ok := strings.Cut(value, ":")
 	if ok && isNoneWord(word) && (strings.TrimSpace(reason) == "" || isNoneWord(reason)) {
-		return "gives no reason after the word for none" + hint
+		return "gives no reason after the word for none"
 	}
 	return ""
 }
