@@ -416,6 +416,10 @@ func TestNoRefusal(t *testing.T) {
 			w.moveAway(tb, w.task)
 			put(tb, filepath.Join(w.task, "brief-developer.md"), "x\n")
 		}},
+		{"a brief in briefs/ only", func(tb testing.TB, w *world, _ *taskclean.Options, _ *taskclean.Hooks) {
+			tb.Helper()
+			check(tb, os.Remove(filepath.Join(w.task, taskBrief)))
+		}},
 		{"no brief, and a record", func(tb testing.TB, w *world, _ *taskclean.Options, _ *taskclean.Hooks) {
 			tb.Helper()
 			w.moveAway(tb, filepath.Join(w.task, "briefs"))
@@ -451,7 +455,7 @@ func TestNoRefusal(t *testing.T) {
 		{"empty folders in worktrees/", placed(taskID+"/worktrees/x/y", emptyFolder)},
 		{"a mount next to the folder", withMounts(taskID+"-x", "")},
 	}
-	compared := testutil.CountCases(t, 9)
+	compared := testutil.CountCases(t, 10)
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

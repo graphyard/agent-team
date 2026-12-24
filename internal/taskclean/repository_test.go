@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/graphyard/agent-team/internal/taskclean"
 	"github.com/graphyard/agent-team/internal/testutil"
@@ -78,6 +79,7 @@ func worktreeRefusals() []treeCase {
 			git(tb, dir, "clone", "-q", w.project+".git", "b")
 			put(tb, filepath.Join(dir, "c", "sub", "x"), "x\n")
 		}, rules: []int{17, 17, 17}, texts: "/worktrees/a is no worktree that git knows|/worktrees/b |/worktrees/c "},
+
 		{name: "a worktree in outputs/", make: func(tb testing.TB, w *world) {
 			tb.Helper()
 			git(tb, w.project, "worktree", "add", "-q", "--detach", filepath.Join(w.task, "outputs", "x"))
@@ -100,10 +102,12 @@ func worktreeRefusals() []treeCase {
 		{name: "a cherry-pick", make: openWork("CHERRY_PICK_HEAD"), rules: []int{23}, texts: "has an open cherry-pick"},
 		{name: "a revert", make: openWork("REVERT_HEAD"), rules: []int{23}, texts: "has an open revert"},
 		{name: "a bisect", make: openWork("BISECT_LOG"), rules: []int{23}, texts: "has an open bisect"},
-		{name: "a ref of the worktree", make: func(tb testing.TB, w *world) {
+		{name: "each kind of ref of a worktree", make: func(tb testing.TB, w *world) {
 			tb.Helper()
-			git(tb, w.tree(""), "update-ref", "refs/worktree/own", "HEAD")
-		}, rules: []int{23}, texts: "has an open refs/worktree/own"},
+			for _, kind := range []string{"bisect", "rewritten", "worktree"} {
+				git(tb, w.tree(""), "update-ref", "refs/"+kind+"/own", "HEAD")
+			}
+		}, rules: []int{23, 23, 23}, texts: "has an open refs/bisect/own|refs/rewritten/own|refs/worktree/own"},
 		{name: "a submodule", make: func(tb testing.TB, w *world) {
 			tb.Helper()
 			head := git(tb, w.tree(""), "rev-parse", "HEAD")
@@ -136,6 +140,13 @@ func worktreeRefusals() []treeCase {
 // commitRefusals are the refusals for commits, branches and remotes.
 func commitRefusals() []treeCase {
 	return []treeCase{
+		{name: "the branch of a repository above the work root", make: func(tb testing.TB, w *world) {
+			tb.Helper()
+			git(tb, w.base, "init", "-q", "--template=")
+			git(tb, w.base, "commit", "-q", "--allow-empty", "-m", "x")
+			git(tb, w.base, "branch", branch)
+			put(tb, filepath.Join(w.task, "worktrees", "x", "a"), "a\n")
+		}, rules: []int{17}, texts: "/worktrees/x is no worktree that git knows"},
 		{name: "the branch is in use in the main checkout", make: func(tb testing.TB, w *world) {
 			tb.Helper()
 			git(tb, w.tree(""), "checkout", "-q", "--detach")
@@ -174,7 +185,7 @@ func commitRefusals() []treeCase {
 
 func TestGitRefusals(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 20+9)
+	compared := testutil.CountCases(t, 20+10)
 	for _, tc := range slices.Concat(worktreeRefusals(), commitRefusals()) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -217,6 +228,50 @@ func TestNoGit(t *testing.T) {
 	}
 }
 
+// TestPlanChangesNoRepository makes the plan of a repository in which git would
+// fetch a tag and a branch of a submodule, pack the objects and write the index
+// again.
+func TestPlanChangesNoRepository(t *testing.T) {
+	t.Parallel()
+	w := newGitWorld(t, nil)
+	for range 2 {
+		git(t, w.project, "commit", "-q", "--allow-empty", "-m", "x")
+		git(t, w.project, "repack", "-q", "-d")
+	}
+	git(t, w.project, "config", "gc.autoPackLimit", "1")
+	git(t, w.project, "config", "gc.autoDetach", "false")
+	git(t, w.project, "config", "maintenance.autoDetach", "false")
+	git(t, w.project, "config", "protocol.file.allow", "always")
+	git(t, w.project, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", w.project+".git", "sub")
+	git(t, w.project, "config", "fetch.recurseSubmodules", "true")
+	git(t, w.project+".git", "branch", "late", mainBranch)
+	git(t, w.project+".git", "tag", "late", mainBranch)
+	old := time.Unix(1_700_000_000, 0)
+	check(t, os.Chtimes(w.tree(deepFile), old, old))
+	before := snapshot(t, w.base)
+	o := w.options()
+	o.Apply = false
+	out, err := w.cleanWith(t, o, taskclean.Hooks{})
+	if err != nil || !strings.Contains(out, "--apply") {
+		t.Errorf("err = %v, output %q", err, out)
+	}
+	same(t, "everything", snapshot(t, w.base), before)
+}
+
+// TestNothingToProve removes the remote of a repository in which the task has no
+// worktree and no branch.
+func TestNothingToProve(t *testing.T) {
+	t.Parallel()
+	w := newGitWorld(t, nil)
+	treeGone(t, w)
+	git(t, w.project, "worktree", "prune")
+	git(t, w.project, "update-ref", "-d", branchRef)
+	noRemote(t, w)
+	before, refsBefore := w.outside(t), refs(t, w.project)
+	w.mustClean(t, done)
+	w.mustEnd(t, before, refsBefore)
+}
+
 // goodRepositories are the states of repositories that a cleanup can end.
 func goodRepositories() []treeCase {
 	return []treeCase{
@@ -238,6 +293,10 @@ func goodRepositories() []treeCase {
 			tb.Helper()
 			git(tb, w.project, "remote", "rename", "origin", "up")
 		}, texts: ", which is in up/main"},
+		{name: "a remote next to origin", make: func(tb testing.TB, w *world) {
+			tb.Helper()
+			git(tb, w.project, "remote", "add", "a", w.project+"-none.git")
+		}, texts: ", which is in origin/main"},
 		{name: "relative paths of git", make: func(tb testing.TB, w *world) {
 			tb.Helper()
 			link := filepath.Join(w.adminDir(), "gitdir")
@@ -260,12 +319,17 @@ func goodRepositories() []treeCase {
 			detach(tb, w)
 			git(tb, w.tree(""), "tag", "keep")
 		}, texts: ", which is in keep"},
+		{name: "a commit in another branch of the remote", make: func(tb testing.TB, w *world) {
+			tb.Helper()
+			detach(tb, w)
+			git(tb, w.tree(""), "push", "-q", "origin", "HEAD:refs/heads/side")
+		}, texts: ", which is in origin/side"},
 	}
 }
 
 func TestGoodRepositories(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 9)
+	compared := testutil.CountCases(t, 11)
 	for _, tc := range goodRepositories() {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

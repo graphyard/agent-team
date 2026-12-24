@@ -147,6 +147,11 @@ func badFiles() []treeCase {
 			rules: []int{32}, texts: deepFile + " again: its filter changes it, or git does not see a change",
 		},
 		{name: "skip-worktree", make: hidden("--skip-worktree"), rules: []int{32}, texts: deepFile + " again"},
+		{name: "a link to the text of the file", make: func(tb testing.TB, w *world) {
+			tb.Helper()
+			hidden("--assume-unchanged")(tb, w)
+			check(tb, errors.Join(os.Remove(w.tree(deepFile)), os.Symlink("deep\n", w.tree(deepFile))))
+		}, rules: []int{32}, texts: deepFile + " again"},
 		{name: "a change that the time and the size hide", make: func(tb testing.TB, w *world) {
 			tb.Helper()
 			git(tb, w.project, "config", "core.trustctime", "false")
@@ -182,6 +187,10 @@ func badFiles() []treeCase {
 			git(tb, w.tree(""), "add", "new.txt")
 			check(tb, os.Remove(w.tree("new.txt")))
 		}, rules: []int{20}, texts: "BASETREE has changes: new.txt"},
+		{name: "a staged file with a new name", make: func(tb testing.TB, w *world) {
+			tb.Helper()
+			git(tb, w.tree(""), "mv", deepFile, "src/moved.txt")
+		}, rules: []int{20}, texts: "BASETREE has changes: src/moved.txt, " + deepFile},
 		{name: "a missing file with no record", make: func(tb testing.TB, w *world) {
 			tb.Helper()
 			check(tb, os.Remove(w.tree(deepFile)))
@@ -289,7 +298,7 @@ func runTree(t *testing.T, tc *treeCase, opts func(*taskclean.Options), gone ...
 func TestWorktreeFiles(t *testing.T) {
 	t.Parallel()
 	good, bad := goodFiles(), slices.Concat(badFiles(), unnamedFiles())
-	compared := testutil.CountCases(t, 11+20)
+	compared := testutil.CountCases(t, 11+22)
 	for _, tc := range slices.Concat(good, bad) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -297,8 +306,25 @@ func TestWorktreeFiles(t *testing.T) {
 			runTree(t, &tc, nil, branchRef)
 		})
 	}
-	if len(good) != 11 || len(bad) != 20 {
-		t.Errorf("%d good and %d bad worktrees, want 11 and 20", len(good), len(bad))
+	if len(good) != 11 || len(bad) != 22 {
+		t.Errorf("%d good and %d bad worktrees, want 11 and 22", len(good), len(bad))
+	}
+}
+
+// TestLateChangeInAWorktree changes a file of the commit right before its
+// removal.
+func TestLateChangeInAWorktree(t *testing.T) {
+	t.Parallel()
+	w := newGitWorld(t, nil)
+	file := w.tree(deepFile)
+	_, err := w.clean(t, taskclean.Hooks{Before: func(step, path string) error {
+		if step == taskclean.StepRemove && path == file {
+			put(t, file, otherText)
+		}
+		return nil
+	}})
+	if !errors.Is(err, taskclean.ErrStopped) || !exists(file) || text(t, file) != otherText {
+		t.Errorf("err = %v, and the changed file is there: %t; want a stop before its removal", err, exists(file))
 	}
 }
 

@@ -32,7 +32,7 @@ func (c *cleanup) checkFiles(p *plan, t *tree) error {
 		return err
 	}
 	tracked, others := c.sortFiles(p, t, rebuilt)
-	untracked, err := c.sortOthers(t, others)
+	untracked, err := c.sortOthers(t, others, changed)
 	if err != nil {
 		return err
 	}
@@ -75,8 +75,8 @@ func (c *cleanup) sortFiles(p *plan, t *tree, rebuilt names) (tracked, others []
 }
 
 // sortOthers returns the paths of the untracked files of others, and marks each
-// one that git ignores.
-func (c *cleanup) sortOthers(t *tree, others []*entry) ([]string, error) {
+// one that git ignores. A new file that is staged is in changed.
+func (c *cleanup) sortOthers(t *tree, others []*entry, changed []string) ([]string, error) {
 	if len(others) == 0 {
 		return nil, nil
 	}
@@ -86,9 +86,11 @@ func (c *cleanup) sortOthers(t *tree, others []*entry) ([]string, error) {
 	}
 	var untracked []string
 	for _, e := range others {
-		e.unnamed = !list.has(t.rel(e))
-		if !e.unnamed {
-			untracked = append(untracked, t.rel(e))
+		rel := t.rel(e)
+		isUntracked := list.has(rel)
+		e.unnamed = !isUntracked && !slices.Contains(changed, rel)
+		if isUntracked {
+			untracked = append(untracked, rel)
 		}
 	}
 	return untracked, nil
