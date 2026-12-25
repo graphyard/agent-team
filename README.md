@@ -6,7 +6,8 @@ agent-team sets up and runs a team of coding agents on
 ## Quick start
 
 You need the programs of [Prerequisites](#prerequisites) and a Claude subscription. [Install](#install)
-agent-team, and go to the root of your git repository. Then set up the project and build the default team:
+agent-team, and go to the root of your git repository. A task needs a remote with a commit on its default
+branch: the work starts from that commit, and lands with a push. Then set up the project and build the default team:
 
 ```bash
 agent-team init

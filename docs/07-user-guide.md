@@ -19,6 +19,10 @@ cannot look for the team that runs.
 
 ### Set up the project
 
+A task needs a remote with a commit on its default branch. The worktree of the
+task starts from that commit, and the lead lands the task with a push to that
+branch. The team also starts without them, and then the lead asks you what to do.
+
 ```bash
 agent-team init
 ```

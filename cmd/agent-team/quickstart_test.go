@@ -202,6 +202,24 @@ func TestBlockProblems(t *testing.T) {
 	}
 }
 
+// TestTaskNeedsARemote checks that a reader learns what a task needs before the first
+// start of the team.
+func TestTaskNeedsARemote(t *testing.T) {
+	t.Parallel()
+	const need = "A task needs a remote with a commit on its default branch"
+	compared := testutil.CountCases(t, 2)
+	for page, part := range map[string]string{readmePage: "\n## Quick start\n", guidePage: "\n## Run a team\n"} {
+		t.Run(page, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			before := testutil.PagePart(t, page, part, "\nagent-team start ")
+			if !strings.Contains(strings.Join(strings.Fields(before), " "), need) {
+				t.Errorf("%s does not say %q before the first start", page, need)
+			}
+		})
+	}
+}
+
 // TestGlossaryIsLinked checks the pages that send a reader to the glossary.
 func TestGlossaryIsLinked(t *testing.T) {
 	t.Parallel()
