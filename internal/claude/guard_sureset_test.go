@@ -362,7 +362,12 @@ func TestGuardBuiltinsAgreeWithBash(t *testing.T) {
 // has as a text in its code.
 func guardWords(t *testing.T) []string {
 	t.Helper()
-	const script = "compgen -bk; grep -oE '\"[][A-Za-z0-9_.!{}-]+\"' guard.py | tr -d '\"'"
+	const script = `compgen -bk; python3 -I -c '
+import ast, re
+for node in ast.walk(ast.parse(open("guard.py", encoding="utf-8").read())):
+    word = getattr(node, "value", None)
+    if isinstance(word, str) and re.fullmatch(r"[][\w.!{}-]+", word, re.A):
+        print(word)'`
 	words := bashWords(t, script)
 	slices.Sort(words)
 	return slices.Compact(words)
