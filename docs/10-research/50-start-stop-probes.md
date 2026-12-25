@@ -265,6 +265,7 @@ Result: a member starts again under its name with its arguments from `members.js
 not always mean that `send` works (`B-265`).
 
 Not tried: in both runs, `send` gave the task, so no person typed in the terminal of the lead right after `attach`.
+Nobody tried a second restart of the same member, or `attach` by name after a second `start` of the same session.
 Nothing ran on macOS or in bash 3.2.
 
 ## What the docs and the schema say

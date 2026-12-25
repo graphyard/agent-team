@@ -269,6 +269,9 @@ eval "args=($(jq -r '.members[] | select(.name == "adversarial-reviewer") | .arg
 agent-team hc "$dir" -- run --bg "${args[@]}"
 ```
 
+When `jq` prints an error, the member does not run. Correct the error and paste
+the block again.
+
 The new process of this member has no memory of its earlier work. The other
 members go on. Then tell the lead in its terminal that the member runs again.
 

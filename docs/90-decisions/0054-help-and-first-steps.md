@@ -21,6 +21,8 @@
   an empty name stays an error. `stop` with no `/proc`: 0 with a warning, not 1, when the user names the
   session and `hc` accepted the stop. A flag after the arguments: no usage error any more.
 - **A text for a user says "built-in library"** for the core library. The prefix `core:` stays.
+- **The quick start gives the first task in the terminal of the lead**, which `attach` opens after `start`. The
+  lead asks its questions there in any case.
 
 ## Rejected alternatives
 
@@ -46,6 +48,8 @@
 | `explain` with no `--member` stays an error | No command listed the members, so a user had to know a name before the first call |
 | `explain --member ""` lists the members too | A script with an empty variable gets another output and no error |
 | "Core library" in the texts for a user | "Core" is also the herdr core of a team, which the same user starts and stops |
+| The first task with `agent-team hc "$dir" -- send lead` | `send` can fail right after `start` (`B-265`) |
+| The first task with `agent-team start --task <file>` | A new user has no task file yet |
 | `stop` with no `/proc` exits 1 | On macOS each stop is a failure for a caller, also a good one |
 | The rename of `core:` | Each project file and lock file has it |
 
