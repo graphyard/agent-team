@@ -1312,11 +1312,13 @@ def changed_names(before, words):
 
 def check_hc(words, names):
     """Refuse a change of a variable of herdr, herdr, and a command that
-    controls the team."""
+    controls the team. With -h or --help as its first word, such a command
+    only prints its usage."""
     if any(name.startswith("HC_") for name in names):
         raise Refusal("hc", "do not change HC_* variables")
     name = name_of(words[0]) if words else ""
-    control = name == "agent-team" and len(words) > 1 and (words[1].built or words[1].value in TEAM_COMMANDS)
+    control = (name == "agent-team" and len(words) > 1 and (words[1].built or words[1].value in TEAM_COMMANDS
+               and not (len(words) > 2 and words[2].value in ("-h", "--help"))))
     if name in HERDR or control:
         raise Refusal("hc", "no member runs herdr or controls the team. Use SendMessage for another member, and ask "
                       "the lead for the state of the team")

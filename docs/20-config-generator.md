@@ -2181,7 +2181,10 @@ Two rules say which text of a call names a path:
   program counts as a `cd` for the words of its command: `tar -C <folder>`,
   `env --chdir=<folder>`. The rule `parse` refuses a command whose options name
   more than 64 folders, because the guard looks at each word in each folder, and
-  a call with 200 options `-C` ran past its time limit. A text of more than 4096 characters is no path, because
+  a call with 200 options `-C` ran past its time limit. Each option counts for
+  each folder that it can start in: the folder of the shell, each `cd` before it,
+  and the option before it. So 32 options `-C` pass and 33 are refused in a call
+  with no `cd`. A text of more than 4096 characters is no path, because
   the system opens none.
 - **S2, any text.** A glob, an escape or an expansion that the guard does not
   read as bash does counts as any text. The guard expands braces, reads the
@@ -2332,7 +2335,8 @@ another member. The rule `hc` refuses:
 
 - the programs `hc`, `herdr`, `herdr-core` and `herdr-app`, also by a path;
 - `agent-team` with `start`, `stop`, `hc` or `status`, or with a command that a
-  variable or a substitution builds;
+  variable or a substitution builds. With `-h` or `--help` as the first word
+  after the command it passes, because it only prints the usage;
 - a change of an `HC_*` variable: an assignment, `export`, `declare`, `typeset`,
   `readonly`, `local` and `unset`, and `env` with an assignment or `-u`. Without
   `HC_SESSION`, a script of the member would reach the default core of the user.

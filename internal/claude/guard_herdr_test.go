@@ -28,6 +28,19 @@ func herdrCalls() []string {
 		"agent-team hc x -- ls", "agent-team start x", "agent-team stop", "/x/bin/agent-team stop x",
 		"agent-team st$x",
 		"c=stop; agent-team $c", "agent-team $(echo stop)",
+		// Only the first word after the command is its help.
+		"agent-team start x --help", "agent-team stop x -h", "agent-team hc -- --help", "agent-team start --help=x",
+		"h=--help; agent-team start $h", "agent-team $c --help",
+	}
+}
+
+// teamHelpCalls are the calls that only print the usage of the commands that
+// control the team.
+func teamHelpCalls() []string {
+	return []string{
+		"agent-team start --help", "agent-team start -h", "agent-team stop --help", "agent-team stop -h",
+		"agent-team hc --help", "agent-team hc -h", "agent-team status --help", "agent-team status -h",
+		"timeout 5 /x/bin/agent-team start --help | head", "agent-team help start", "agent-team help stop",
 	}
 }
 
@@ -55,9 +68,9 @@ func plainHerdrWords() []string {
 }
 
 // TestGuardHC checks that the guard refuses each direct call of herdr, each
-// command that controls the team, and each change of a variable of herdr. Only
-// agent-team status passes, for a member with guard.status. The forms that the
-// docs list as not covered pass.
+// command that controls the team, and each change of a variable of herdr. The
+// help of these commands passes, and agent-team status for a member with
+// guard.status. The forms that the docs list as not covered pass.
 func TestGuardHC(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
@@ -66,10 +79,11 @@ func TestGuardHC(t *testing.T) {
 		commands           []string
 		count              int32
 	}{
-		{"refused", memberDev, ruleHC, append(herdrCalls(), statusCalls()...), 47},
-		{"refused for the lead", memberLead, ruleHC, herdrCalls(), 43},
+		{"refused", memberDev, ruleHC, append(herdrCalls(), statusCalls()...), 53},
+		{"refused for the lead", memberLead, ruleHC, herdrCalls(), 49},
 		{"status of the lead", memberLead, pass, statusCalls(), 4},
 		{"plain", memberDev, pass, plainHerdrWords(), 24},
+		{"help", memberDev, pass, teamHelpCalls(), 11},
 		{"not covered", memberDev, pass, notCovered(t, ruleHC), 6},
 	} {
 		g := newGuardHook(t, f, set.member)

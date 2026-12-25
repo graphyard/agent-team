@@ -210,7 +210,8 @@ func plainReads() []string {
 		"cat '{home}/.claude/.cred*'",
 		`cat "$D/$f"`, `cat "$D/$f.json"`, `cat "$D/"*.json`,
 		`jq ".$key" package.json`, `jq -r ".${field}" package.json`, `yq ".$key" a.yaml`,
-		`cat "$f"`, `for f in a b; do cat "$f"; done`, "cat x{", "cat {a", "cat a{b}c", "cat {a,b}{c,d}.txt",
+		`cat "$f"`, `(cd {links} && ls login && cat "$f")`,
+		`for f in a b; do cat "$f"; done`, "cat x{", "cat {a", "cat a{b}c", "cat {a,b}{c,d}.txt",
 	}
 }
 
@@ -226,7 +227,7 @@ func TestGuardSecretRead(t *testing.T) {
 		count    int32
 	}{
 		{ruleSecret, secretReads(), 95},
-		{pass, plainReads(), 69},
+		{pass, plainReads(), 70},
 	} {
 		t.Run(set.want, func(t *testing.T) {
 			t.Parallel()
@@ -238,6 +239,18 @@ func TestGuardSecretRead(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestGuardOptionFolders checks both sides of the limit of the folders that the
+// options of one command name. Each option counts for the folder of the shell
+// and for the folder of the option before it.
+func TestGuardOptionFolders(t *testing.T) {
+	t.Parallel()
+	f := newSecretFixture(t)
+	got := f.decisions(t, []string{"make" + strings.Repeat(" -C docs", 32), "make" + strings.Repeat(" -C docs", 33)})
+	if want := []string{pass, ruleParse}; !slices.Equal(got, want) {
+		t.Errorf("32 and 33 options -C: decisions = %q, want %q", got, want)
 	}
 }
 
