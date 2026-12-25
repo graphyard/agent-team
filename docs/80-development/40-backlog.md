@@ -133,7 +133,7 @@ None.
 | [B-233](backlog/B-233.md) | Let the timing test build again before it fails on a very busy machine | bug | open | tests | V1-1 of verdict-1-adversarial-reviewer.md, task 2026-12-23-timing-test (deferred by the lead, approved with the landing) |
 | [B-234](backlog/B-234.md) | Make the Done and Closed sections of the backlog index easier to read | docs | planned | owner | Owner question of 2026-12-23 on the difference between done and closed; owner decision O8 of 2026-12-24, task 2026-12-24-improve-step-7 (the place in the order) |
 | [B-254](backlog/B-254.md) | Small findings of the review of start and stop | bug | open | product | Task 2026-12-23-start-stop, `review-reviewer-2.md`, R1-12, R1-13, R1-15, R1-16, R2-1 and R2-2 |
-| [B-255](backlog/B-255.md) | Small findings of the cleanup command | bug | open | product | Task 2026-12-24-task-cleanup, `review-reviewer.md`, R2-1 of "Review round 2" |
+| [B-255](backlog/B-255.md) | Small findings of the cleanup command | bug | open | product | Task 2026-12-24-task-cleanup, `review-reviewer.md`, R2-1 of "Review round 2", and `verdict-2-adversarial-reviewer.md`, V2-1 to V2-3 |
 
 ## Done
 
