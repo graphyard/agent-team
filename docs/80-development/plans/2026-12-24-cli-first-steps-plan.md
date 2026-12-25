@@ -1,6 +1,6 @@
 # Plan: help, a first step, and errors that say what to do next
 
-Date: 2026-12-24. Item: [B-246](../backlog/B-246.md). Branch: `task/2026-12-24-cli-first-steps`, start tip
+Date: 2026-12-24. Item: [B-246](../backlog/done/B-246.md). Branch: `task/2026-12-24-cli-first-steps`, start tip
 `3859010e`. The code starts after `start` and `stop` are on `main`. This plan reads them on their branch at
 `37d29ac3`, which is not finished: the help of `start`, `status`, `hc` and `stop`, message rows 6 and 23, and
 the steps after the build in the quick start come from there, and are compared again after the rebase.
@@ -105,7 +105,8 @@ you are logged in: claude setup-token makes one.
   --hc-prefix P  the start of the core name. Without it: agent-team-
   <session>      the path that build printed
 usage: agent-team status [<session>]
-Prints one line for each member, and the screen of each one that waits for you.
+Prints one line for each member, and the screen of each one that waits for you,
+failed or ended.
   <session>  the path that build printed. Default: the team that runs.
              On macOS, name the session
 usage: agent-team hc [--print-env] [<session>] [-- <args>]
@@ -361,7 +362,7 @@ real one (`shells.out`). The old text fails there.
 # ADR 0054: Help, a first step and the next step on the command line
 
 - Status: Accepted
-- Date: 2026-12-24
+- Date: 2026-12-25
 - Amends: [ADR 0037](0037-task-file-templates.md) (a flag after the task folder), [ADR
   0053](0053-start-and-stop.md) (the exit code of `stop` with no `/proc`)
 

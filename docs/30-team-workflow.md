@@ -1316,7 +1316,7 @@ is missing, the lead tells the user and removes nothing by hand
   the complexity that the requirements need, aligned and cohesive docs, no
   orphans and no filler. It includes the fragment
   [`recorded-reasons.md`](../library/fragments/recorded-reasons.md): what a design
-  choice is, and where its reason stands. The [README](../README.md#protocols) says
+  choice is, and where its reason stands. The [user guide](07-user-guide.md#change-the-team) says
   when a persona of a project includes that fragment itself.
 - `developer` removes `Agent` from the deny list of `claude`, adds
   `Skill(simplify)`, and adds three `Edit` rules:

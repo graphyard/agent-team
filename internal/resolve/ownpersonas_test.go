@@ -15,9 +15,9 @@ import (
 )
 
 const (
-	readmePage = "README.md"
-	// ownLeadStart is the start of the part of README.md for a project with its own
-	// lead persona. It ends at the next section.
+	guidePage = "docs/07-user-guide.md"
+	// ownLeadStart is the start of the part of the user guide for a project with its
+	// own lead persona. It ends at the next section.
 	ownLeadStart = "\nIf your project has its own lead persona"
 	ownLeadEnd   = "\n## Project layout"
 )
@@ -61,9 +61,9 @@ func TestPagesNameRoleSections(t *testing.T) {
 		holds                           func(role string, needs []string) bool
 		want                            int
 	}{
-		{"the lead of the README", readmePage, ownLeadStart, ownLeadEnd, mLead, asksForLead, 4},
+		{"the lead of the guide", guidePage, ownLeadStart, ownLeadEnd, mLead, asksForLead, 4},
 		{
-			"the reviewer of the README", readmePage, "\nThe core personas include their roles.",
+			"the reviewer of the guide", guidePage, "\nThe built-in personas include their roles.",
 			"\nThe review round has limits", mReview, hasRole(mReview), 3,
 		},
 		{"the reviewer of the design", design, designStart, designEnd, mReview, hasRole(mReview), 3},
@@ -91,12 +91,12 @@ func TestPagesNameRoleSections(t *testing.T) {
 	}
 }
 
-// TestReadmeOwnLeadBuilds checks that the default team builds with a lead persona
-// that has the includes of README.md, and that it needs each one.
-func TestReadmeOwnLeadBuilds(t *testing.T) {
+// TestGuideOwnLeadBuilds checks that the default team builds with a lead persona
+// that has the includes of the user guide, and that it needs each one.
+func TestGuideOwnLeadBuilds(t *testing.T) {
 	t.Parallel()
-	part := testutil.PagePart(t, readmePage, ownLeadStart, ownLeadEnd)
-	matches, err := resolve.IncludeMatches(part, readmePage)
+	part := testutil.PagePart(t, guidePage, ownLeadStart, ownLeadEnd)
+	matches, err := resolve.IncludeMatches(part, guidePage)
 	if err != nil {
 		t.Fatal(err)
 	}

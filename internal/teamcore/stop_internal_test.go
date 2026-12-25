@@ -628,6 +628,22 @@ func (w cancelWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// TestStartAfterStop checks that the folder of a stopped session starts again, with
+// each member.
+func TestStartAfterStop(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		tm := running(t)
+		tm.check(tm.stop())
+		tm.out.Reset()
+		tm.check(tm.start(StartOptions{}))
+		hasParts(t, "stdout", tm.out.String(), "core "+coreName, "ready lead\n", "ready developer\n")
+		if tm.core().Serve == 0 {
+			t.Error("no core runs")
+		}
+	})
+}
+
 // TestStopOnNoProc checks a system with no process folder: an hc that accepts the
 // stop, one that does not, and the refusals.
 func TestStopOnNoProc(t *testing.T) {
