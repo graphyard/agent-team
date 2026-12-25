@@ -286,7 +286,7 @@ func (r *run) look(ctx context.Context, m *member) {
 		m.reason = "its program ended: " + t.end()
 		return
 	}
-	r.judge(ctx, m, t.Status)
+	r.judge(ctx, m, t.live().word)
 }
 
 // end tells how the program of t ended.
@@ -305,32 +305,28 @@ func (c *connection) coreEnded() bool {
 	return err == nil && state != coreUnreadable && (state != coreOurs || now.pid != c.pid)
 }
 
-// judge sets ready or reason of m from the status of a program that runs. A
+// judge sets ready or reason of m from the state of a program that runs. A
 // program that reported no status gets neither. A member with no task can work
 // too: the hub can send it a message while start waits. A member with a task has
 // its message already, so it does not have to settle.
-func (r *run) judge(ctx context.Context, m *member, report json.RawMessage) {
-	var s status
-	if json.Unmarshal(report, &s) != nil {
-		s = status{} // A status of another form is as none.
-	}
+func (r *run) judge(ctx context.Context, m *member, state string) {
 	switch {
-	case s.State == stateBlocked:
+	case state == stateBlocked:
 		m.reason = "it shows a dialog"
-	case s.State == stateError:
+	case state == stateError:
 		m.reason = "it reports an error"
-	case s.App == appClaude && goesOn(s.State):
+	case goesOn(state):
 		screen := r.read(ctx, m)
 		// Before the words of the mode count, so that a screen without them is a
 		// change too.
 		settled := m.task != "" || m.settled(screen)
-		if m.Mode == modeAuto && !showsAuto(screen) {
-			if s.State == stateIdle {
-				r.noWords(m, screen)
-			}
-			return
+		missing := m.Mode == modeAuto && !showsAuto(screen)
+		if missing && state == stateIdle {
+			r.noWords(m, screen)
+		} else {
+			m.line = steady{}
 		}
-		m.ready = settled
+		m.ready = settled && !missing
 	default:
 		m.unseen()
 	}

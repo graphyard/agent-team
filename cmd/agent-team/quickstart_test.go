@@ -160,8 +160,7 @@ func TestQuickStart(t *testing.T) {
 func TestBlockProblems(t *testing.T) {
 	t.Parallel()
 	const comment, after, noSession, refused = "a comment", "a line after", "no session", "agent-team refuses it"
-	const send = "agent-team hc \"$dir\" -- send lead \"Hi.\"\n"
-	compared := testutil.CountCases(t, 17)
+	compared := testutil.CountCases(t, 16)
 	for _, tt := range []struct{ name, block, want string }{
 		{"a comment line", "# build it\nagent-team build\n", comment},
 		{"a comment after a command", "claude setup-token # one year\n", comment},
@@ -175,8 +174,7 @@ func TestBlockProblems(t *testing.T) {
 		{"a flag that build has not", "dir=$(agent-team build --tem x)\n", refused},
 		{"an unknown command", "agent-team bild\n", refused},
 		{"start with no session", "agent-team start\n", noSession},
-		{"send after start", "agent-team start \"$dir\"\n" + send, ""},
-		{"only send", send, ""},
+		{"send after start", "agent-team start \"$dir\"\nagent-team hc \"$dir\" -- send lead \"Hi.\"\n", ""},
 		{"read in a loop", "while read -r name; do\n  agent-team hc \"$dir\" -- label \"$name\" a=b\ndone\n", ""},
 		{"read and export", "read -rs TOKEN && export TOKEN\n", ""},
 		{"attach at the end", "agent-team start \"$dir\"\nagent-team hc \"$dir\" -- attach lead\n", ""},

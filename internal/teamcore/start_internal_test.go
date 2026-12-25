@@ -1071,13 +1071,13 @@ func TestStartReadsFirstMessage(t *testing.T) {
 		stateIdle:        {sent, statusIdle, recorded(idle), ""},
 		stateWorking:     {sent, statusWorking, recorded(done), ""},
 		stateDone:        {sent, statusDone, recorded(done), ""},
-		"no footer":      {sent, statusDone, "the screen\n", notInTime},
-		"auto mode only": {sent, statusDone, "the screen\nauto mode only\n", notInTime},
+		"no footer":      {sent, statusDone, noMode, notInTime},
+		"auto mode only": {sent, statusDone, noMode + "auto mode only\n", notInTime},
 		"not sent": {
-			`{"sent":false,"reason":"a dialog"}`, statusIdle, "the screen\n" + footer,
+			`{"sent":false,"reason":"a dialog"}`, statusIdle, settledScreen,
 			"the task was not sent: a dialog",
 		},
-		"no field": {"", statusIdle, "the screen\n" + footer, "first_message.sent"},
+		"no field": {"", statusIdle, settledScreen, "first_message.sent"},
 	}
 	compared := testutil.CountCases(t, 7)
 	for name, c := range cases {
@@ -1260,46 +1260,45 @@ func TestStartPrintsEqualScreensOnce(t *testing.T) {
 // TestMemberStates checks each state of a member, and that start presses no key.
 func TestMemberStates(t *testing.T) {
 	t.Parallel()
-	const screen = "the screen\n"
 	const dialog = "it shows a dialog\nstatus: " + statusTrust
 	const reported = "it reports an error\nstatus: " + statusError
 	const noWords = `it is idle, and its screen does not say "auto mode on". ` +
 		"Is this a new version of Claude Code (2.1.358)?\nstatus: " + statusIdle
 	// The banner of Claude Code moves, and the words stand in the last line.
-	banner := func(d time.Duration) string { return fmt.Sprintf("banner %d\n%s", d.Milliseconds(), screen) }
+	banner := func(d time.Duration) string { return fmt.Sprintf("banner %d\n%s", d.Milliseconds(), noMode) }
 	cases := map[string]*memberState{
-		"starting":              {status: statusNull, screen: screen, want: notInTime},
-		"ready":                 {status: statusIdle, screen: screen + footer, after: 1500 * time.Millisecond},
-		"ready with a task":     {task: true, status: statusWorking, screen: screen + footer},
-		"task not sent":         {unsent: true, status: statusIdle, screen: screen + footer, want: "not sent"},
-		"dialog":                {status: statusTrust, screen: screen, want: dialog},
-		"dialog with no status": {mode: manual, status: statusNull, screen: screen, want: notInTime},
-		stateError:              {status: statusError, screen: screen + footer, want: reported},
+		"starting":              {status: statusNull, screen: noMode, want: notInTime},
+		"ready":                 {status: statusIdle, screen: settledScreen, after: 1500 * time.Millisecond},
+		"ready with a task":     {task: true, status: statusWorking, screen: settledScreen},
+		"task not sent":         {unsent: true, status: statusIdle, screen: settledScreen, want: "not sent"},
+		"dialog":                {status: statusTrust, screen: noMode, want: dialog},
+		"dialog with no status": {mode: manual, status: statusNull, screen: noMode, want: notInTime},
+		stateError:              {status: statusError, screen: settledScreen, want: reported},
 		"ended": {
-			state: stateFinished, exit: 3, status: statusNull, screen: screen, want: "exit code 3",
+			state: stateFinished, exit: 3, status: statusNull, screen: noMode, want: "exit code 3",
 		},
 		wordGone:          {get: 3, status: statusIdle, want: "its terminal is gone"},
 		"auto, no footer": {status: statusIdle, later: banner, want: noWords, after: 10 * time.Second},
 		"auto, only": {
-			status: statusIdle, screen: screen + "auto mode only", want: noWords, after: 10 * time.Second,
+			status: statusIdle, screen: noMode + "auto mode only", want: noWords, after: 10 * time.Second,
 		},
 		"auto, an empty screen": {status: statusIdle, want: noWords, after: 10 * time.Second},
 		"auto, a last line that changes": {
 			status: statusIdle, want: notInTime, after: readyLimit,
 			later: func(d time.Duration) string {
-				return fmt.Sprintf("%s\nworks for %d s\n\n", screen, int(d.Seconds()))
+				return fmt.Sprintf("%s\nworks for %d s\n\n", noMode, int(d.Seconds()))
 			},
 		},
 		"auto, late footer": {
 			status: statusIdle, after: 9 * time.Second,
 			later: func(d time.Duration) string {
 				if d < 9*time.Second {
-					return screen
+					return noMode
 				}
-				return screen + footer
+				return settledScreen
 			},
 		},
-		"manual, without footer": {mode: manual, status: statusIdle, screen: screen, after: stillTime},
+		"manual, without footer": {mode: manual, status: statusIdle, screen: noMode, after: stillTime},
 	}
 	compared := testutil.CountCases(t, 15)
 	runStates(t, compared, cases)
@@ -1315,11 +1314,19 @@ func movingScreen(d time.Duration) string {
 	return fmt.Sprintf("snow %d\n%s", d.Milliseconds(), settledScreen)
 }
 
-// turnAt gives a member the status from the time at on.
-func turnAt(at time.Duration, status string) func(*fakeTerm, time.Duration) int {
+// turn is a new status of a member from the time at on.
+type turn struct {
+	at     time.Duration
+	status string
+}
+
+// turns gives a member the status of each of steps that is due, in their order.
+func turns(steps ...turn) func(*fakeTerm, time.Duration) int {
 	return func(t *fakeTerm, since time.Duration) int {
-		if since >= at {
-			t.Status = status
+		for _, s := range steps {
+			if since >= s.at {
+				t.Status = s.status
+			}
 		}
 		return 0
 	}
@@ -1366,13 +1373,13 @@ func TestMemberSettles(t *testing.T) {
 			mode: manual, status: idle, later: func(time.Duration) string { return noMode }, read: 1, after: settledAge,
 		},
 		"idle after 7 s": {
-			status: statusNull, later: movingScreen, change: turnAt(7*time.Second, idle), after: 7 * time.Second,
+			status: statusNull, later: movingScreen, change: turns(turn{7 * time.Second, idle}), after: 7 * time.Second,
 		},
 		"the age begins when hc run came back": {
 			run: 3 * time.Second, status: idle, later: movingScreen, after: 3*time.Second + settledAge,
 		},
 		"a dialog in the wait": {
-			status: idle, later: movingScreen, screen: noMode, change: turnAt(time.Second, statusTrust),
+			status: idle, later: movingScreen, screen: noMode, change: turns(turn{time.Second, statusTrust}),
 			after: time.Second, want: "it shows a dialog",
 		},
 		"an end in the wait": {
@@ -1386,9 +1393,7 @@ func TestMemberSettles(t *testing.T) {
 		},
 		"no words, and no status for 4 s": {
 			status: idle, screen: noMode, after: 18 * time.Second, want: "does not say",
-			change: func(t *fakeTerm, since time.Duration) int {
-				return turnAt(4*time.Second, statusNull)(t, since) + turnAt(8*time.Second, idle)(t, since)
-			},
+			change: turns(turn{4 * time.Second, statusNull}, turn{8 * time.Second, idle}),
 		},
 	}
 	compared := testutil.CountCases(t, 13)
@@ -1403,19 +1408,21 @@ func TestMemberWorks(t *testing.T) {
 	const idle = statusIdle
 	cases := map[string]*memberState{
 		"a message in the wait": {
-			status: idle, later: movingScreen, change: turnAt(time.Second, statusWorking), after: settledAge,
+			status: idle, later: movingScreen, change: turns(turn{time.Second, statusWorking}), after: settledAge,
 		},
 		"a message in the wait, and its turn ends": {
 			status: idle, later: movingScreen, after: settledAge,
-			change: func(t *fakeTerm, since time.Duration) int {
-				return turnAt(time.Second, statusWorking)(t, since) + turnAt(4*time.Second, statusDone)(t, since)
-			},
+			change: turns(turn{time.Second, statusWorking}, turn{4 * time.Second, statusDone}),
+		},
+		"no words, and work for 4 s": {
+			status: idle, screen: noMode, after: 18 * time.Second, want: "does not say",
+			change: turns(turn{4 * time.Second, statusWorking}, turn{8 * time.Second, idle}),
 		},
 		"a task, never still":         {task: true, status: statusWorking, later: movingScreen},
 		"a task that is done, snow":   {task: true, status: statusDone, later: movingScreen},
 		"a task, manual, never still": {task: true, mode: manual, status: idle, later: movingScreen},
 	}
-	compared := testutil.CountCases(t, 5)
+	compared := testutil.CountCases(t, 6)
 	runStates(t, compared, cases)
 }
 
