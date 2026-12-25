@@ -1,7 +1,8 @@
 version: 2
 updates:
   # When an update bumps golangci-lint in /internal/tools, bump version: in
-  # .custom-gcl.yml in the same change. make modcheck fails until they match.
+  # .custom-gcl.yml in the same change. make modcheck fails until they match, and
+  # so does the pull request of the whole group.
   - package-ecosystem: gomod
     directories:
       - /
@@ -12,6 +13,11 @@ updates:
     # Wait 7 days after a release, so that a compromised release can be pulled first.
     cooldown:
       default-days: 7
+    # One pull request for all modules in all directories, so that updates do not
+    # conflict. No group-by: "group-by: dependency-name" makes one for each module.
+    groups:
+      go:
+        patterns: ["*"]
   - package-ecosystem: npm
     directory: /internal/tools/mdlint
     schedule:
