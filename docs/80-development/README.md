@@ -31,3 +31,4 @@ Implementation plans are in [plans/](plans/):
 - [A recorded reason for each design choice](plans/2026-12-23-design-reasons-plan.md)
 - [Start and stop a team](plans/2026-12-23-start-stop-plan.md)
 - [Archive and clean up a finished task with one command](plans/2026-12-24-task-cleanup-plan.md)
+- [Help, a first step, and errors that say what to do next](plans/2026-12-24-cli-first-steps-plan.md)
