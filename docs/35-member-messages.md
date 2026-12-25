@@ -32,9 +32,11 @@ Goals:
 
 Non-goals:
 
-- The second path between members: `hc send`, `hc keys` and `hc kill`
-  through the `HC_*` variables of the team core. The hook does not close
-  it. The broker of the team closes it ([backlog](80-development/40-backlog.md)).
+- The second path between members: `hc send`, `hc keys` and `hc kill` to the
+  team core. This hook does not check it. The rule `hc` of
+  [the guard](20-config-generator.md#the-guard-and-the-member-boundary) refuses
+  the direct call, and each member has a private `HC_SESSION`. The broker of the
+  team closes what the guard does not cover ([backlog](80-development/40-backlog.md)).
 - Messages between members of two teams.
 - Two runs of the same team at the same time (ADR 0010). They have the same
   member names (section 5).
