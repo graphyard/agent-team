@@ -2902,7 +2902,7 @@ come: R26 then proves the commit of each worktree.
 | R27 | A worktree whose folder is gone, with a staged change | `git diff-index --cached HEAD` in its git folder | Decides about the change |
 | R28 | No remote, or some and none is `origin`, and there is a commit to prove | `git remote` | Names the remote `origin` |
 | R29 | The remote names no default branch, and there is a commit to prove | The answer has no `ref:` line | Sets it at the remote |
-| R30 | No network, or another failure of the fetch, and there is a commit to prove | `git ls-remote` or `git fetch` fails | Tries again |
+| R30 | No network, or another failure of the fetch, and there is a commit to prove | `git ls-remote` or `git fetch` fails | Tries again. In a member, a remote over SSH needs `SSH_AUTH_SOCK` in `pass_env` (section 7.2) |
 | R31 | A second run at the same time | `flock` fails in step 5 | Waits |
 | R32 | A tracked file that git cannot make again, or a filter that fails | The bytes (step 3 of the next section) | Copies the file out, or repairs the filter |
 | R33 | The branch `task/<task id>` is a symbolic ref | `git symbolic-ref -q` | Runs `git symbolic-ref --delete` |
