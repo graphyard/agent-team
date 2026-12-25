@@ -374,6 +374,27 @@ func TestInitNoGit(t *testing.T) {
 	wantAbsent(t, filepath.Join(f.root, project.DirName))
 }
 
+// TestInitGitText checks that an error of git with more lines is one sentence. The
+// program git here prints what git 2.53 says when the search stops at another file
+// system, which a test cannot make.
+func TestInitGitText(t *testing.T) {
+	// Not parallel: t.Setenv changes the environment.
+	f := fixture{root: t.TempDir()}
+	bin := t.TempDir()
+	const text = "fatal: not a git repository (or any parent up to mount point /mnt)\n" +
+		"Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set)."
+	program := filepath.Join(bin, "git")
+	write(t, program, "#!/bin/sh\nprintf '%s\\n' '"+text+"' >&2\nexit 128\n")
+	err := os.Chmod(program, 0o700) //nolint:gosec // G302: a program of the test
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	said := strings.TrimSuffix(strings.ReplaceAll(text, "\n", " "), ".")
+	checkInit(t, f.exec(nameInit), "init needs the root of a git repository, and git says: "+said+
+		". Go to your repository, or run git init first\n", f.root)
+}
+
 // TestInitTwoAtOnce checks that two runs at one time both end well and leave one
 // good project, with no temporary file.
 func TestInitTwoAtOnce(t *testing.T) {

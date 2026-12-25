@@ -4,6 +4,7 @@
 package session
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -44,6 +45,18 @@ func TestWriteFailures(t *testing.T) {
 		err := rename(filepath.Join(dir, "none"), filepath.Join(dir, "final"), "s1")
 		if err == nil || !strings.HasPrefix(err.Error(), "session s1: ") {
 			t.Errorf("err = %v, want the rename error of session s1", err)
+		}
+
+		// Another build made the folder after the check of the ID.
+		final := filepath.Join(dir, "taken")
+		err = errors.Join(os.MkdirAll(filepath.Join(final, "x"), 0o750), os.Mkdir(filepath.Join(dir, "tmp"), 0o750))
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = rename(filepath.Join(dir, "tmp"), final, "s1")
+		ee, ok := errors.AsType[*ExistsError](err)
+		if !ok || ee.Dir != final {
+			t.Errorf("err = %v, want an *ExistsError with the folder %s", err, final)
 		}
 	})
 }

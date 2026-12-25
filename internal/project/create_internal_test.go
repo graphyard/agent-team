@@ -107,11 +107,12 @@ func TestCreateAfterAnotherRun(t *testing.T) {
 	}
 }
 
-// TestCreate checks that Create makes a project file that Find reads, and that a
-// second call keeps it.
+// TestCreate checks that Create makes a project file that Find reads, also in a
+// project folder that is there, and that a second call keeps it.
 func TestCreate(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
+	setUp(t, root, []string{"folder " + DirName})
 	for range 2 {
 		err := Create(root)
 		if err != nil {
@@ -208,6 +209,40 @@ func TestCreateRefuses(t *testing.T) {
 			info, err := os.Stat(filepath.Join(root, DirName, projectFile))
 			if err == nil && info.Mode().IsRegular() {
 				t.Error("Create made a project file")
+			}
+		})
+	}
+}
+
+// TestCreateNoAccess checks that the error of Create names the step that the folder r
+// or its project folder does not allow.
+func TestCreateNoAccess(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("root writes in each folder")
+	}
+	compared := testutil.CountCases(t, 2)
+	for _, tt := range []struct {
+		name, closed string
+		mode         fs.FileMode
+		step, path   string
+	}{
+		{"no write in the root", "r", 0o500, "mkdir ", "r/.agent-team"},
+		{"no look into the folder", "r/.agent-team", 0, "lstat ", "r/.agent-team/agent-team.lock"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			top := t.TempDir()
+			setUp(t, top, []string{"folder " + tt.closed})
+			err := os.Chmod(filepath.Join(top, tt.closed), tt.mode)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = Create(filepath.Join(top, "r"))
+			want := tt.step + filepath.Join(top, tt.path) + ": permission denied"
+			if !errors.Is(err, fs.ErrPermission) || !strings.HasSuffix(err.Error(), want) {
+				t.Errorf("err = %v, want one with the end %q", err, want)
 			}
 		})
 	}

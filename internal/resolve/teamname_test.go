@@ -6,6 +6,8 @@ package resolve_test
 import (
 	"errors"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -83,6 +85,7 @@ core:nope = no team "core:nope". Teams: ALL
 none:default = no team "none:default". Teams: ALL
 Dev = no team "Dev". Teams: ALL
 personas/lead = no team "personas/lead". Teams: ALL
+eams/default = no team "eams/default". Teams: ALL
 a:b:c = no team "a:b:c". Teams: ALL
 ../x = reference: invalid library reference: "../x" has a .. element
 :x = reference: invalid library reference: ":x" has no library
@@ -117,7 +120,7 @@ func TestTeamByName(t *testing.T) {
 	fill := strings.NewReplacer(
 		"ALL", "core:teams/default, ext:teams/default, ext:teams/only, project:teams/dev",
 		"MANY", "core:teams/default, ext:teams/default. Give the full name")
-	compared := testutil.CountCases(t, 32)
+	compared := testutil.CountCases(t, 33)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -143,6 +146,29 @@ func fmtTeam(team *resolve.Team, err error) string {
 		return err.Error()
 	}
 	return team.Ref
+}
+
+// TestTeamByNameOutside checks that a team file that is a link out of the project is an
+// error of its own: the name does not fall back to another library.
+func TestTeamByNameOutside(t *testing.T) {
+	t.Parallel()
+	env := namedTeams(t, map[string]string{devFile: soloTeamBody}, extTeams(t))
+	lib, err := env.Libs.Get("project")
+	if err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(t.TempDir(), "only.yaml")
+	err = os.WriteFile(outside, []byte(soloTeamBody), 0o600)
+	if err == nil {
+		err = os.Symlink(outside, filepath.Join(lib.Root, "teams", "only.yaml"))
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = env.Team("only", "", vars())
+	if _, ok := errors.AsType[*library.OutsideError](err); !ok {
+		t.Errorf("err = %v, want an *OutsideError", err)
+	}
 }
 
 // TestTeamByNameInProject checks that default_team follows the rule of --team, that
