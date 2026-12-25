@@ -22,7 +22,7 @@ second list exists: the constant `usage`, the field `synopsis` and the special c
 | `help task`, `task --help` | the help of the two commands of `task` | stdout | 0 (today 2) |
 | `agent-team` | the top help | stderr | 2 |
 | `help <wrong name>`, `<wrong name>`, `task`, `task <wrong name>` | message row 1 or 2 | stderr | 2 |
-| `hc -- --help` | what `hc` prints: the word is after `--` | of `hc` | of `hc` |
+| `hc <session> -- --help` | what `hc` prints: the word is after `--` | of `hc` | of `hc` |
 
 A command reads its words from the left. So `build --bogus --help` is an error about `--bogus`, and in
 `build --id -h` the word `-h` is the value of `--id`, as in each program with the package `flag`. A failed
@@ -66,8 +66,9 @@ The flags of a command: agent-team help <command>. A flag can stand before or
 after the arguments. After --, each word is an argument.
 usage: agent-team init
 Run it once, in the root of your git repository. It writes
-.agent-team/project.yaml, and then does what lock does. It never writes over a
-file. If the lock fails, run init again: it goes on where it stopped.
+.agent-team/project.yaml, and then does what lock does. It never writes over
+project.yaml or agent-team.lock. lock adds its lines to .agent-team/.gitignore.
+If the lock fails, run init again: it goes on where it stopped.
 usage: agent-team lock
 Writes .agent-team/agent-team.lock. Entries that did not change keep their
 version. Run it after a change of project.yaml, and when a command tells you to.
@@ -105,18 +106,22 @@ you are logged in: claude setup-token makes one.
   <session>      the path that build printed
 usage: agent-team status [<session>]
 Prints one line for each member, and the screen of each one that waits for you.
-  <session>  the path that build printed. Default: the team that runs
+  <session>  the path that build printed. Default: the team that runs.
+             On macOS, name the session
 usage: agent-team hc [--print-env] [<session>] [-- <args>]
 Runs hc on the core of the team, and ends with its exit code. Each word after --
-goes to hc with no change. Examples:
-  agent-team hc -- attach lead                 open the lead (ctrl+\ detaches)
-  agent-team hc -- send lead "Fix the typo."   send a message to the lead
+goes to hc with no change. Examples, to open the lead (ctrl+\ detaches) and to
+send it a message:
+  agent-team hc <session> -- attach lead
+  agent-team hc <session> -- send lead "Fix the typo."
   --print-env  print the environment of the core, for use in a subshell
-  <session>    the path that build printed. Default: the team that runs
+  <session>    the path that build printed. Default: the team that runs.
+               On macOS, name the session
 usage: agent-team stop [<session>]
 Ends each member and the herdr core. The session folder stays. Run it in a
 terminal outside the team, and close the window of the herdr app first.
-  <session>  the path that build printed. Default: the team that runs
+  <session>  the path that build printed. Default: the team that runs.
+             On macOS, name the session
 usage: agent-team task check [--landing] <task folder> [<file>...]
 Checks each task file, and prints each problem. Exits 1 if there is one. The
 templates are those of the project where you run it, not of the task folder.
@@ -142,7 +147,8 @@ then calls `FlagSet.Parse` again after each argument. The command word itself st
 `agent-team --apply task cleanup` is an unknown command, so the guard and the rule
 `Bash(agent-team task cleanup*)`, which read the first words, see what they see today.
 
-Tried on: `cliproto/main.go forms`, 67 command lines (`forms.out`). The cases that the brief names:
+Tried on: `cliproto/main.go forms`, 71 command lines (`forms.out`). It is a model of `parse` only: no command
+runs. The cases that the brief names:
 
 | Command line | Result |
 |---|---|
@@ -159,15 +165,25 @@ Two forms change their meaning: a value that is exactly `--` now needs the form 
 
 ## 3. `agent-team init`
 
-`init` takes no argument and works in the current folder. It asks git with one call,
-`git rev-parse --show-toplevel --show-prefix`: the folder is the root when the prefix is empty. It never
-follows a link, and it makes the file with `O_CREATE|O_EXCL`, so it cannot write over one. It calls the
-function of `lock` only when there is no lock file. The file has a comment that says to commit it with the
-lock file, and the line `schema: 2`. A user adds keys below that line. The content `{}` is no good start:
-tried on `{}` and then `default_team: nope`, `validate` exits 0 with the built-in team (`team.out`).
+`init` takes no argument and works in the current folder. It asks git with one call of `gitcache.Command`,
+`git rev-parse --show-toplevel --show-prefix`: the folder is the root when the prefix is empty. That helper
+drops `GIT_DIR`, with which plain git takes a subfolder for the root (`initgo.out`).
 
-Tried on: `initmodel.py` with a lock that works or fails, 17 folders, two runs each (`initmodel.out`);
-`gitroot.py`, 9 folders. No file that was there changed. "Next" is the line `Next: agent-team build`.
+It makes `project.yaml` with its text in one step: it writes a temporary file in `.agent-team/`, gives it the
+name with `os.Link`, and removes the temporary name. The link fails when the name is there. Then `init` reads
+that file and goes on. If the file system refuses links, `init` makes the file with `O_CREATE|O_EXCL`. It
+calls the function of `lock` only when there is no lock file. Before it writes, `init` looks at `.agent-team`,
+`project.yaml` and `agent-team.lock`, and refuses a link. This look gives no protection against a change at
+the same time.
+
+The file has a comment that says to commit it with the lock file, and the line `schema: 2`, below which a user
+adds keys. After `{}`, keys are lost: tried on `{}` and `default_team: nope`, `validate` exits 0 (`team.out`).
+
+Tried on: `initmodel.py`, 18 folders with two runs each, and a kill and a second run at 7 points
+(`initmodel.out`). Its git is real, and its lock is a stub that writes only the lock file. In it, no file that
+was there changed. `initgo.out` has the real `lock` with the fixture core: 20 times two runs at one time. It
+adds its lines to a `.gitignore` of the user. `gitroot.py` has 9 folders. "Next" is the line
+`Next: agent-team build`.
 
 | What is there | What it does and writes | A second run |
 |---|---|---|
@@ -178,15 +194,14 @@ Tried on: `initmodel.py` with a lock that works or fails, 17 folders, two runs e
 | A lock file with no `project.yaml` | Writes `project.yaml`, keeps the lock. Exit 0, Next | The same |
 | The lock fails, for example with no network | `project.yaml` stays. Exit 1, message row 22 | Goes on with the lock |
 | `project.yaml` is empty, has only comments or `null`, or is not valid | Exit 1 with the error that each command gives (row 9) | The same |
-| `.agent-team` or `project.yaml` is a link, or is not a folder or a file | Exit 1, row 20. Nothing written | The same |
+| `.agent-team`, `project.yaml` or `agent-team.lock` is a link, or is not a folder or a file | Exit 1, row 20. Nothing written | The same |
 | A subfolder of a repository | Exit 1, row 18, names the root. Nothing written | The same |
 | No repository, a bare one, or a folder in `.git/` | Exit 1, row 19 with the text of git. Nothing written | The same |
 | Below another project, with no own `project.yaml` | Exit 1, row 21, names the project. Nothing written | The same |
 | A read-only folder | Exit 1 with the path and the error of the system. Nothing written | The same |
-| The write of `project.yaml` fails, or a kill comes before its text | Removes the file that it made, exit 1. After a kill, an empty file stays | Goes on. After a kill, row 9 says what to write |
-
-"Below another project" is a refusal, because each command there uses the project above today. A file made by
-hand keeps the way open: `init` then goes on.
+| The write of `project.yaml` fails | Removes the temporary file, exit 1. The folder stays | Goes on |
+| A kill at any point | At most a temporary file stays in `.agent-team/`. With no links in the file system, `project.yaml` can stay empty | Goes on. For an empty file, row 9 says what to write |
+| Two runs at one time | Each one uses the `project.yaml` that is there first, and both write the same lock file. Both exit 0, Next. With no links in the file system, one can end with row 9 | Changes nothing |
 
 ## 4. The team that a name means
 
@@ -228,7 +243,7 @@ reads one of these texts.
 | 4 | `a flag goes before the task folder: "--x"`, `cmd/commands.go:59`, `:368` | Goes: the flag is accepted, or it is row 3 | `cmd/taskcheck_test.go:248`, `:249`; `cmd/taskcleanup_test.go:179`, `:181` |
 | 5 | `takes no arguments` for `version`, `cmd/main.go:80` | `unexpected argument "x"`, as for each command. Exit 2 | none has the text |
 | 6 | `give one session folder, after the flags`, `S:cmd/commands.go:66` | `give one session folder`. Exit 2 | none has the text |
-| 7 | `--member is required`, exit 2, `cmd/commands.go:55` | Goes: `explain` prints the name of each member on stdout, one on a line. Exit 0 | `cmd/main_test.go:134` |
+| 7 | `--member is required`, exit 2, `cmd/commands.go:55` | With no `--member`, it goes: `explain` prints the name of each member on stdout, one on a line. Exit 0. With an empty value: `the flag --member needs a value`, exit 2 | `cmd/main_test.go:134` |
 | 8 | `no .agent-team/project.yaml found from <folder>`, `proj/project.go:33`, `:163` | `no .agent-team/project.yaml found from <folder>: go to your project, or run agent-team init in the root of your git repository` | `cmd/main_test.go:227`, `cmd/taskcheck_test.go:300`, `proj/project_test.go:96` |
 | 9 | `<file>: /: got null, want object` for `project.yaml`, `proj/project.go:156` | `<file> has no settings: write the line schema: 2 in it` | none for this file |
 | 10 | `core changed (0.1.0 → 0.1.0); run agent-team lock to accept`, `proj/lock.go:57` | `the built-in library changed: the lock file has 0.1.0 (bd4dfffd), this agent-team has 0.1.0 (4c06fd0a). Run agent-team lock to accept it`. The 8 characters are the start of the content hash | `proj/project_test.go:377`, `cmd/main_test.go:779`, `README.md:99`, design section 7.2 |
@@ -244,7 +259,7 @@ reads one of these texts.
 | 20 | (new) | `<path> is a link: init changes nothing here`, or `is no folder`, `is no file` | none |
 | 21 | (new) | `this folder is below the project <folder>, and its commands use that one. For a project of its own, write .agent-team/project.yaml here with the line schema: 2, then run agent-team init` | none |
 | 22 | (new) | `<error of the lock>`, then the line `project.yaml is there and the lock file is not: run agent-team init again` | none |
-| 23 | `this system has no /proc, so stop cannot confirm the end of the core <core>: ...`, exit 1, `S:internal/teamcore/stop.go:298` | When `hc server stop` had the exit code 0: `stopped <core>` and the `kept` lines on stdout, `warning: this system has no /proc, so stop cannot confirm the end of the core, and it cannot see a core that a member started` on stderr, exit 0. Else as today | `S:internal/teamcore/stop_internal_test.go:641`, `S:docs/40-orchestrator.md:267`, `S:docs/90-decisions/0053-start-and-stop.md:104` |
+| 23 | `this system has no /proc, so stop cannot confirm the end of the core <core>: ...`, exit 1, `S:internal/teamcore/stop.go:298` | When the user names the session and `hc server stop` had the exit code 0: `stopped <core>` and the `kept` lines on stdout, `warning: this system has no /proc, so stop cannot confirm the end of the core, and it cannot see a core that a member started` on stderr, exit 0. Else as today | `S:internal/teamcore/stop_internal_test.go:641`, `S:docs/40-orchestrator.md:267`, `S:docs/90-decisions/0053-start-and-stop.md:104` |
 | 24 | `data folder <path> has the character "*", which a tool rule cannot hold`, `res/workroot.go:83` | The same text, then `: set XDG_DATA_HOME to a folder with none of * ? [ ] \ , '` | `res/team_test.go:553`, `docs/30-team-workflow.md:199` (stays true) |
 | 25 | `project root <path> has the character "*", which a tool rule cannot hold`, `res/workroot.go:205` | The same text, then `: rename or move the project, so that its path has none of * ? [ ] \` | `res/team_test.go:765`, `:805` |
 | 26 | (no line) after `lock` and `init` | `Next: agent-team build` on stderr, exit 0 | `cmd/main_test.go`, `mustOK`: it wants an empty stderr |
@@ -270,40 +285,54 @@ agent-team init
 dir=$(agent-team build)
 ```
 
-Make a token for the team, one time, and start the team. It needs the token also when you are logged in:
+Make a token for the team, one time. The team needs it also when you are logged in:
 
 ```bash
 claude setup-token
-read -rs CLAUDE_CODE_OAUTH_TOKEN && export CLAUDE_CODE_OAUTH_TOKEN   # paste the token: it does not show
-agent-team start "$dir"
 ```
 
-Give the lead a task. It asks you its questions, and hands the work to the other members:
+Then run this line, paste the token and press Enter. The token does not show:
 
 ```bash
-agent-team hc -- send lead "Add a --version flag to the command line."
-agent-team hc -- attach lead   # ctrl+\ detaches
-agent-team stop                # when the work is done
+read -rs CLAUDE_CODE_OAUTH_TOKEN && export CLAUDE_CODE_OAUTH_TOKEN
+```
+
+Start the team, give the lead a task, and open its terminal, where it asks you its questions. ctrl+\ detaches:
+
+```bash
+agent-team start "$dir"
+agent-team hc "$dir" -- send lead "Add a --version flag to the command line."
+agent-team hc "$dir" -- attach lead
+```
+
+Stop the team when the work is done:
+
+```bash
+agent-team stop "$dir"
 ```
 
 The [user guide](docs/07-user-guide.md) has each step in detail and [a small
 task](docs/07-user-guide.md#a-small-task). The [glossary](docs/08-glossary.md) explains the words.
 ````
 
-**How a test runs it.** `TestQuickStart` reads the `bash` blocks from `README.md`. It puts the test program on
-the `PATH` as `agent-team`: a `TestMain` then runs `run` with the fixture core, so no network is used. The
-first block runs as written, in bash, in an empty git repository, and must give a session folder. A test
-cannot run the other two: `claude setup-token` opens a browser, and `start`, `hc` and `stop` need herdr and a
-real token. There it checks that each `agent-team` command line is accepted. The owner runs all blocks one
-time before the landing. Tried on: `quickstart.py`, the blocks of this plan in bash, with stub programs that
-record their calls (`quickstart.out`).
+**How a test runs it.** `TestQuickStart` puts the test program on the `PATH` as `agent-team`: a `TestMain`
+then runs `run` with the fixture core, so no network is used. The first block runs as written, in bash, in an
+empty git repository, and must give a session folder. A test cannot run the other four: `claude setup-token`
+opens a browser, and the rest needs herdr, a terminal or a real token. There it checks that each `agent-team`
+line is accepted. The test also goes over each `bash` block of the README and of the guide, and compares their
+number with a fixed one. It refuses a comment, because zsh gives its words to the command. It refuses a line
+after one that reads the terminal (`claude setup-token`, `read`, `hc ... attach`), because that program gets
+the line. And it refuses an `hc`, `status` or `stop` with no session, which fails on macOS. The owner runs all
+blocks one time before the landing. Tried on: `shells.py` types each block of this plan into an interactive
+bash and zsh on Linux. `agent-team` and `claude` are stubs that record their arguments, and the token is no
+real one (`shells.out`). The old text fails there.
 
 **What leaves the README**, with no change of its meaning, and "built-in library" for "core library":
 
 | Part of the README | Goes to |
 |---|---|
 | The table of the commands, and the text on the caches | Nowhere: `agent-team help` and section 10 of the design have both. One line names them |
-| "Run a team under herdr": project, build, code index, token, messages, permission modes, stop | `docs/07-user-guide.md`, "Run a team" |
+| "Run a team under herdr": project, build, code index, token, messages, permission modes, stop | `docs/07-user-guide.md`, "Run a team". It says: "On macOS, name the session in `status`, `hc` and `stop`: there, agent-team cannot look for the team that runs" |
 | "Watch the team in the herdr app" | The guide, the same title |
 | "Protocols" | The guide, "Change the team" |
 | "Project layout" | The guide, the same title |
@@ -340,15 +369,16 @@ record their calls (`quickstart.out`).
 - **`agent-team help [<command>]`**, `--help` and `-h` print the help on stdout and exit 0. The help, the
   usage line and the flags of a command come from one table in the code.
 - **`agent-team init`** writes `.agent-team/project.yaml` in the root of a git repository, and runs `lock`
-  when there is no lock file. It writes over no file and follows no link. It refuses in a subfolder, outside a
-  repository and below another project. A second run goes on where the first one stopped.
+  when there is no lock file. It never writes over `project.yaml` or `agent-team.lock`, and refuses when one
+  of them or `.agent-team` is a link. `lock` adds its lines to `.agent-team/.gitignore`. It refuses in a
+  subfolder, outside a repository and below another project. A second run goes on where the first one stopped.
 - **A flag stands before or after the arguments**, in each command. The first `--` ends the flags.
 - **A team name with no library** means the team of the project, else the one library that has it. With more
   than one, it is an error.
 - **`lock`, `init` and `build` name the next command**, on stderr. stdout of `build` has only the path.
-- **Exit codes.** Each form of the help: 0, not 2. `explain` with no `--member` lists the members: 0, not 2.
-  `stop` with no `/proc`: 0 with a warning, not 1, when `hc` accepted the stop. A flag after the arguments: no
-  usage error any more.
+- **Exit codes.** Each form of the help: 0, not 2. `explain` with no `--member` lists the members: 0, not 2;
+  an empty name stays an error. `stop` with no `/proc`: 0 with a warning, not 1, when the user names the
+  session and `hc` accepted the stop. A flag after the arguments: no usage error any more.
 - **A text for a user says "built-in library"** for the core library. The prefix `core:` stays.
 
 ## Rejected alternatives
@@ -358,6 +388,7 @@ record their calls (`quickstart.out`).
 | A framework for the command line | A new dependency for one table and one loop |
 | Help texts next to the flags, in a second list | The two differ after the first change that forgets one |
 | `init` in a subfolder writes to the root, or makes a project there | A write to a place that the user did not name |
+| `init` in a folder outside a git repository | The members work in git worktrees, and a task lands with a push. So a team outside a repository can do no task |
 | `init` below another project prints only a note | Each command there would use another project from then on |
 | `init` also renews an old lock file | A new built-in library is accepted only by `lock`, as a step that the user chooses |
 | `{}` as the first content of `project.yaml` | A key that a user adds below it is lost with no message |
@@ -386,18 +417,18 @@ help of W1 does not name `init`, a team by its name or a next command: those lin
 
 | # | Commit | Files | Tests that fail first | Serves |
 |---|---|---|---|---|
-| W1 | Help for each command, and a flag in each place | `cmd/agent-team/`: `help.go` (new), `main.go`, `commands.go`, the tests; design sections 10, 10.1, 10.2; ADR 0054, its index, the status lines of ADR 0037 and 0053 | `TestHelpForms`: each form of section 1, with exit code, stream and first line. `TestHelpHasEachFlag`: each of the 10 flags on each of the 15 commands, 150 cases: a command takes a flag if and only if its printed help has a row for it. `TestHelpWidth`: 80. `TestFlagsAnywhere`: the 67 forms, and the two of the self-check. `TestCommandsInDocs`: each usage line is in design section 10. `TestExplainListsMembers`: row 7 | T1, T5, T6 |
+| W1 | Help for each command, and a flag in each place | `cmd/agent-team/`: `help.go` (new), `main.go`, `commands.go`, the tests; design sections 10, 10.1, 10.2; ADR 0054, its index, the status lines of ADR 0037 and 0053 | `TestHelpForms`: each form of section 1, with exit code, stream and first line. `TestHelpHasEachFlag`: each of the 10 flags on each of the 15 commands, 150 cases: a command takes a flag if and only if its printed help has a row for it. `TestHelpWidth`: 80. `TestFlagsAnywhere`: the 71 forms. `TestCommandsInDocs`: each usage line is in design section 10. `TestExplainListsMembers`: row 7 with no flag, with `--member ""` and with `--member=` | T1, T5, T6 |
 | W2 | Errors that name the next step and the names that exist | `internal/project`, `locking`, `session`, `resolve`, `sources`, `library`, their tests; `commands.go`; design sections 7.2, 7.4, `docs/25-tool-sources.md` | `TestErrorsNameTheNextStep`: the full text of rows 3 (3 texts), 8, 9 (5 contents), 10 (equal and other versions), 12, 13, 14, 24 and 25, 16 cases. `TestNamesInErrors`: row 15 with an empty list, one name and more | T3, T5 |
 | W3 | A team by its name | `internal/resolve/team.go`, its test; design section 10 | `TestTeamByName`: the 24 forms of section 4, rows 16 and 17 | T5 |
-| W4 | `init`, and the next command | `cmd/agent-team/init.go` (new), `commands.go`, `internal/project/project.go` (writes the file), the tests; design sections 7.2 and 10 | `TestInit`: each row of section 3 but the kill, two runs, with the real git, and each file before and after. `TestFirstSteps`: from an empty repository, `init`, then only what `Next:` says, up to a built session whose last line names `start` with its folder. `TestNextStep`: both streams of `lock` and `build` | T2, T5 |
+| W4 | `init`, and the next command | `cmd/agent-team/init.go` (new), `commands.go`, `internal/project/project.go` (writes the file), the tests; design sections 7.2 and 10 | `TestInit`: each row of section 3 but the kill, with the real git, and each file before and after; also a subfolder with `GIT_DIR` set, two runs at one time, a lock file that is a link, and a `.gitignore` of the user, which keeps its lines. `TestFirstSteps`: from an empty repository, `init`, then only what `Next:` says, up to a built session whose last line names `start` with its folder. `TestNextStep`: both streams of `lock` and `build` | T2, T5 |
 | W5 | `stop` ends with 0 when `hc` accepted the stop | `internal/teamcore/stop.go`, its test; `docs/40-orchestrator.md`, section 5.2 | `TestStopOnNoProc`: an `hc` that accepts the stop, and one that does not | T6 |
-| W6 | A quick start, a guide and a glossary | `README.md`, `docs/05-overview.md`, `docs/07-user-guide.md`, `docs/08-glossary.md` (new), the readers of section 9, `B-246.md` to `done/`, the index | `TestQuickStart`, `TestGlossaryIsLinked` | T4 |
+| W6 | A quick start, a guide and a glossary | `README.md`, `docs/05-overview.md`, `docs/07-user-guide.md`, `docs/08-glossary.md` (new), the readers of section 9, `B-246.md` to `done/`, the index | `TestQuickStart`: section 6, with one bad block for each thing that it refuses. `TestGlossaryIsLinked` | T4 |
 
 ## 9. The dependents
 
 The five searches of the brief ran on the start tip: 1 the usage line and the rule for flags (9 hits), 2 the
-messages (48), 3 "core library" (51), 4 `agent-team build` (17), 5 the item and `init` (7). A number after a
-file is its count of hits.
+messages (48), 3 "core library" (51), 4 `agent-team build` (17), 5 the item and `init` (8, one of them from
+`e4a691f6`). A number after a file is its count of hits.
 
 | Search | Files | Decision |
 |---|---|---|
@@ -415,7 +446,7 @@ file is its count of hits.
 | 4 | `docs/20-config-generator.md` 3 | change: the row of the table. Keep the other two: `build` prints its path as before |
 | 4 | `.claude/rules/docs.md` 1, `docs/35-member-messages.md` 1, `docs/40-orchestrator.md` 2, `docs/80-development/backlog/B-119.md` 1, `docs/80-development/backlog/B-122.md` 1, `docs/80-development/backlog/B-246.md` 1, `docs/90-decisions/0014-member-messages.md` 1, `docs/95-roadmap.md` 1, `internal/integration/integration_test.go` 1 | keep: they say what `build` writes, which does not change |
 | 5 | `docs/80-development/40-backlog.md` 2, `docs/80-development/backlog/B-246.md` 3 | change: W6 closes the item and writes the index |
-| 5 | `docs/80-development/backlog/B-247.md` 2 | keep: they say what is not in that item |
+| 5 | `docs/80-development/backlog/B-247.md` 3 | keep: they say what is not in that item, and where the lost keys were found |
 
 | Other dependents | Decision |
 |---|---|
@@ -432,7 +463,7 @@ file is its count of hits.
 
 - `agent-team start` with no folder, to build and start the default team. Until then, a user keeps `$dir`.
 - `task check` with the templates of the project of the task folder. Until then, only its help says it.
-- An error for text after `{}` in `project.yaml`, which is lost today (section 3): a defect for its own item.
+- An error for text after `{}` in `project.yaml`, which is lost today (section 3): point 8 of `B-247`.
 
 ## Self-check
 
@@ -440,10 +471,10 @@ file is its count of hits.
 |---|---|
 | Each rule has one home | Flags, usage and help: the table of section 1. The behavior: design section 10. `init`: design section 7.2. The reasons: ADR 0054. The words: the glossary |
 | Each task has a criterion and a test that fails first | The table of section 8. W5 changes a test that is there. The blocks of the quick start that a test cannot run are in section 6 |
-| Each count is computed, not typed | `plancheck.py` compares the help with the output of the model, runs the five searches and compares the count of each file with section 9, and checks the 17, 24 and 67 cases, the length of the plan and of its lines (`plancheck.out`) |
+| Each count is computed, not typed | `plancheck.py` compares the help with the output of the model, runs the five searches and compares the count of each file with section 9, and checks the 18, 24 and 71 cases, the length of the plan and of its lines (`plancheck.out`) |
 | Each changed file and its dependents are listed | Sections 5, 8 and 9. No file below `library/` changes, so the lock file of this project stays |
 
 The attack list, question a (a bad input with no message): `parse` ends its look at the first `--`. A flag
-after it is an argument. So `task cleanup D -- --apply` and `task check D -- --landing` must end with an error
-for that word (an inference: `TestFlagsAnywhere` gets both). Nothing ran on macOS, and no `hc` and no `claude`
-ran. There is no open question for the owner.
+after it is an argument, so `task cleanup D -- --apply` gives `unexpected argument "--apply"` in the model. In
+the program of today, `task check` with a name that is no task file ends with an error for that name. Nothing
+ran on macOS, and no `hc` and no `claude` ran.
