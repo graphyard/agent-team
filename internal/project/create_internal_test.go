@@ -125,6 +125,20 @@ func TestCreate(t *testing.T) {
 	}
 }
 
+// TestCreateBelowProject checks that Create accepts a folder below another project
+// when it has a project file of its own.
+func TestCreateBelowProject(t *testing.T) {
+	t.Parallel()
+	top := t.TempDir()
+	setUp(t, top, []string{
+		"file .agent-team/project.yaml " + firstSetting(), "file r/.agent-team/project.yaml " + firstSetting(),
+	})
+	err := Create(filepath.Join(top, "r"))
+	if err != nil {
+		t.Errorf("err = %v, want nil", err)
+	}
+}
+
 // setUp makes the paths of steps below top. A step is a kind, a path and, for a
 // link its target, for a file its text.
 func setUp(t *testing.T, top string, steps []string) {
