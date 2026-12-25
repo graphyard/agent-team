@@ -6,7 +6,6 @@ package claude_test
 import (
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -54,16 +53,6 @@ func otherDumpForms() []string {
 	}
 }
 
-// needlessDumps are the forms that the guard refuses although they print no
-// variable: env refuses an option that it does not know, or that has no value.
-func needlessDumps() []string {
-	var forms []string
-	for letter := range strings.SplitSeq("AbBcCdDeEFgGhHIjJkKlLmMnNoOpPqQrRtTUuVwWxXyYzZafs", "") {
-		forms = append(forms, "env -"+letter+" >f")
-	}
-	return forms
-}
-
 // waysIntoFile are the ways of the output of {d} into a file.
 func waysIntoFile() []string {
 	return []string{
@@ -80,6 +69,9 @@ func waysIntoFile() []string {
 		`{ echo "$({d})"; } >f`,
 		"{ {d} >f; } >/dev/null", "{d} >1",
 		"exec >f; {d}", "(exec >f; {d})", "exec 3>f; {d} >&3", "true && {d} >f",
+		// Descriptor 0 or 2 is the file.
+		"{d} 2>f >&2", "{ {d} >&2; } 2>f", "(exec 2>f; {d} >&2)", "{ {d} >/dev/stderr; } 2>f",
+		"({d} >&2) 2>>f", "{d} 0>f >&0", "{d} <>f >&0", "{d} 1<>f",
 	}
 }
 
@@ -94,6 +86,29 @@ func waysToTheScreen() []string {
 		"{d} | column", "{d} | fold", "{d} | rev", "{d} | cksum", "{d} | fmt", "{d} | expand",
 		"{d} | sort -to -k 1", "{d} | env", "{d} <<<x",
 	}
+}
+
+// joinedWays joins each two of waysToTheScreen, and each of them with each
+// redirection of a descriptor into a file: around it, of the dump in it, and by
+// an exec before it. Each part has a file of its own: two programs of a pipe that
+// open one file would make the result depend on their order.
+func joinedWays() []string {
+	redirections := []string{
+		">g", ">>g", "1<>g", "&>g", "2>g", "2>>g", "2<>g", "2>|g", "0>g", "0<>g", "<>g", "3>g",
+	}
+	screen := waysToTheScreen()
+	forms := make([]string, 0, len(screen)*(len(screen)+4*len(redirections)))
+	for _, way := range screen {
+		for _, inner := range screen {
+			outer := strings.ReplaceAll(way, ">f", ">h")
+			forms = append(forms, strings.ReplaceAll(outer, "{d}", "{ "+inner+"; }"))
+		}
+		for _, redirection := range redirections {
+			forms = append(forms, "{ "+way+"; } "+redirection, "exec "+redirection+"; "+way,
+				strings.ReplaceAll(way, "{d}", "{d} "+redirection), strings.ReplaceAll(way, "{d}", redirection+" {d}"))
+		}
+	}
+	return forms
 }
 
 // dumpForms puts each of dumps into each of ways.
@@ -140,12 +155,13 @@ func dumpsIntoFile(t *testing.T, forms []string) []bool {
 }
 
 // dumpSet is a set of forms, those of them that the docs list as not covered,
-// what the test compares, and the number of the forms that the guard refuses.
+// what the test compares, and the number of the forms that the guard refuses
+// although they write no dump.
 type dumpSet struct {
 	name          string
 	forms, listed []string
 	want          agreement
-	refused       int
+	needless      int
 }
 
 // dumpSets returns the sets of TestGuardEnvironmentFormsAgreeWithBash.
@@ -159,20 +175,22 @@ func dumpSets(t *testing.T) []dumpSet {
 	}
 	options = dumpForms([]string{"{d} >f"}, append(options, otherDumpForms()...))
 	dumps := []string{
-		"env", "printenv", "set", "export -p", "declare -x", "typeset -p", "env -u HOME", "env A=1",
+		envProgram, "printenv", "set", "export -p", "declare -x", "typeset -p", "env -u HOME", "env A=1",
 		"timeout 5 printenv",
 	}
 	listed := notCovered(t, ruleEnvironment)
 	return []dumpSet{
-		{"options", options, nil, agreement{forms: 3394, effects: 47}, 47 + len(needlessDumps())},
-		{"ways", dumpForms(waysIntoFile(), dumps), nil, agreement{forms: 396, effects: 396}, 396},
+		// env refuses an option that it does not know, or that has no value.
+		{"options", options, nil, agreement{forms: 3394, effects: 47}, 49},
+		{"ways", dumpForms(waysIntoFile(), dumps), nil, agreement{forms: 468, effects: 468}, 0},
 		{"shown", dumpForms(waysToTheScreen(), dumps), nil, agreement{forms: 261, effects: 0}, 0},
+		// The guard does not follow the order of the redirections.
+		{"joined", dumpForms(joinedWays(), []string{envProgram}), nil, agreement{forms: 2233, effects: 428}, 84},
 		{"not covered", listed, listed, agreement{forms: 8, effects: 8, listed: 8}, 0},
 	}
 }
 
-// check compares the forms of s with what they do in bash. It fails for a form
-// that writes no dump and is refused, but for the forms of needlessDumps.
+// check compares the forms of s with what they do in bash.
 func (s *dumpSet) check(t *testing.T, g guardHook, folder string) {
 	t.Helper()
 	decisions := commandDecisions(t, g, folder, strings.TrimSpace, s.forms)
@@ -180,26 +198,14 @@ func (s *dumpSet) check(t *testing.T, g guardHook, folder string) {
 	for _, line := range compareEffects(s.want, ruleEnvironment, s.forms, effects, decisions, s.listed) {
 		t.Error(line)
 	}
-	refused := 0
-	for i, form := range s.forms {
-		if decisions[i] != ruleEnvironment {
-			continue
-		}
-		refused++
-		if !effects[i] && !slices.Contains(needlessDumps(), form) {
-			t.Errorf("%s: it writes no dump, and the guard refuses it", form)
-		}
-	}
-	if refused != s.refused {
-		t.Errorf("the guard refused %d forms, want %d", refused, s.refused)
-	}
+	checkNeedless(t, s.needless, ruleEnvironment, s.forms, effects, decisions)
 }
 
 // TestGuardEnvironmentFormsAgreeWithBash runs in bash each builtin and each
 // option letter of it, each other form of a dump, and each way of a dump into a
 // file. The guard refuses a form exactly when a file has each variable of the
-// session, but for the forms of needlessDumps. The forms that the docs list as
-// not covered write the file and pass.
+// session, but for the needless refusals that dumpSets counts. The forms that the
+// docs list as not covered write the file and pass.
 func TestGuardEnvironmentFormsAgreeWithBash(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)

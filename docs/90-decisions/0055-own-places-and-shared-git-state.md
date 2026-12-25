@@ -87,6 +87,9 @@ is the one home of their behavior and limits.
   that is possible. The rule for a recursive `rm` must count only one that is sure.
 - **A rule for writes over a file.** It needs the own places for each program that
   writes. This is a task of its own.
+- **Follow the order of the redirections for descriptors 0 and 2.** `env 2>f >&2` writes a
+  file and `env >&2 2>f` does not. Two programs of a pipe and an `exec` before the dump add
+  more orders. A refusal of both costs little: no past call sent a dump to one of them.
 - **A list of the filters that make a dump harmless.** The list has no end, and no
   past call used such a filter.
 

@@ -1983,8 +1983,9 @@ rule reads it. The places are `git rebase --exec`, `git submodule foreach`,
 `git bisect run`, `git grep -O<command>`, `git difftool --extcmd`, the filters of
 `git filter-branch`, and `--upload-pack`, `--receive-pack` and `--exec` of a command
 for a remote. A `cd` in such a text is fine, because it runs in a shell of its own.
-`TestGuardGitTextAgreesWithGit` runs a harmless text and three harmful ones in 39
-forms.
+When the output of the git command goes into a file, so does the output of the text.
+`TestGuardGitTextAgreesWithGit` runs a harmless text and three harmful ones in each
+place, and `TestGuardGitDumpAgreesWithGit` a text that prints the environment.
 
 **Not covered by `git-shared`** (`TestGuardGitNotCovered` runs each line that
 starts with a command):
@@ -2443,8 +2444,11 @@ when the output reaches a file. It can do so in these ways:
 - an `exec >f` before it, or a descriptor such as `>&3`;
 - a pipe or a substitution to a command that is not known to write no file.
 
-`/dev/null`, the terminal and the first three descriptors are no files, and each
-other path below `/dev/` is one: `/dev/shm` holds files. `env -u X` and `env X=1`
+`/dev/null`, the terminal and the descriptors 0 to 2 are no files, and each
+other path below `/dev/` is one: `/dev/shm` holds files. Descriptors 0 and 2 count as
+a file when any redirection of the call sends one of them into a file, as in
+`{ env >&2; } 2>f`. The guard does not follow the order of the redirections, so it also
+refuses some calls that only show the dump, such as `env 2>f >&0`. `env -u X` and `env X=1`
 print the rest, so they count. Named variables, `env -i` and a dump that is only
 shown pass. A filter after a dump counts as a dump, also when it drops each value
 (`env | cut -d= -f1 >f`): a list of the filters that do has no end. For the names
@@ -2453,9 +2457,11 @@ alone, use `compgen -e`.
 **Not covered by `environment`** (`TestGuardEnvironmentFormsAgreeWithBash` runs
 each line):
 
-- `X=$(env); echo "$X" >f`: a variable that holds the dump.
+- `X=$(env); echo "$X" >f`: a variable that holds the dump. The same holds for `read` and
+  for the descriptors of a `coproc`.
 - `f() { env; }; f >f`: a shell function.
-- `python3 -c 'import os; print(dict(os.environ))' >f`: an interpreter or a script.
+- `python3 -c 'import os; print(dict(os.environ))' >f`: an interpreter, a script, and a
+  program that runs another one, such as `busybox env` and `script -c env`.
 - `env | sed 'w f'`: a filter that writes a file from its own script.
 - `jq -n env >f`: a program that prints it in its own way.
 - `jq -n '$ENV' >f`: the same.

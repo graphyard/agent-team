@@ -169,16 +169,18 @@ class Command:
     a pipe, or a redirection of a compound command around it, gives it input.
     hidden is true when it is part of a pipe or a substitution, or its output
     goes into a file. filed is true when a redirection sends its output into a
-    file or an open descriptor. readers holds the commands of the same call that
-    get its output, each of them later in the call. assigned holds the
-    assignments before its first word. lists names the lists of commands that
-    hold it. sure is false when bash can skip it, or runs it in another shell,
-    although it runs its list.
+    file or an open descriptor. lent is true when a redirection sends its output
+    to descriptor 0 or 2, and strays when one sends descriptor 0 or 2 into a file.
+    readers holds the commands of the same call that get its output, each of them
+    later in the call. assigned holds the assignments before its first word. lists
+    names the lists of commands that hold it. sure is false when bash can skip it,
+    or runs it in another shell, although it runs its list.
     """
 
     def __init__(self, scope):
         self.scope, self.fed, self.background, self.hidden, self.filed = scope, False, False, False, False
         self.words, self.redirects, self.assigned, self.readers = [], [], [], []
+        self.lent = self.strays = False
         self.lists, self.sure = (), True
 
 
@@ -363,6 +365,7 @@ class Parser:
                 self.hide(first)
             for held in self.commands[first:]:
                 held.filed = held.filed or command.filed
+                held.lent = held.lent or command.lent
             self.commands.append(command)
         return None
 
@@ -384,10 +387,17 @@ class Parser:
         self.skip()
         target = self.word(command.scope)
         command.redirects.append((op, target))
-        if op in WRITES and op != "<>" and (not fd or fd.group(1) == "1"):
-            command.hidden = command.hidden or writes_file(op, target)
-            # A descriptor over 2 is one that the call or the command opened, for example on a file.
-            command.filed = not (DEVICE.fullmatch(target.value) or op == ">&" and re.fullmatch("[012]?-?", target.value))
+        number = fd.group(1) if fd else "0" if op == "<>" else "1"
+        # A descriptor over 2 is one that the call or the command opened, for example on a file.
+        device = bool(DEVICE.fullmatch(target.value) or op == ">&" and re.fullmatch("[012]?-?", target.value))
+        if op in WRITES:
+            if number == "1":
+                command.hidden = command.hidden or op != "<>" and writes_file(op, target)
+                command.filed = not device
+                command.lent = bool(re.fullmatch(r"[02]-?|/dev/(stderr|fd/[02])", target.value))
+            # &> and >& send descriptor 2 too.
+            if not device and (number in ("0", "2") or "&" in op):
+                command.strays = True
         return True
 
     def parentheses(self):
@@ -1459,13 +1469,15 @@ def writes_input(command):
 
 def filed_commands(commands):
     """Return the IDs of the commands whose output can reach a file: with a
-    redirection, after an exec that sends the output of its shell into one, or
-    through a command that reads it."""
+    redirection, after an exec that sends the output of its shell into one,
+    through a command that reads it, or through descriptor 0 or 2 when a command
+    of the call sends one of the two into a file."""
     found, shells = set(), set()
+    strays = any(command.strays for command in commands)
     for command in commands:
         if [w.value for w in command.words] == ["exec"] and command.filed:
             shells.add(command.scope)
-        if command.filed or any(command.scope[:n] in shells for n in range(len(command.scope) + 1)):
+        if command.filed or command.lent and strays or any(command.scope[:n] in shells for n in range(len(command.scope) + 1)):
             found.add(id(command))
     for command in reversed(commands):
         if any(id(reader) in found or writes_input(reader) for reader in command.readers):
@@ -2539,7 +2551,7 @@ class Call:
             raise shell_refusal()
         elif name == "git":
             self.git(command, args, wrappers or command.assigned or in_find)
-            check_git_texts(args, self.cwd)
+            check_git_texts(self, command, args)
         elif name == "gh":
             check_gh(args, wrappers)
         elif name.startswith("git-") and GIT_CLASS:
@@ -2913,10 +2925,11 @@ def git_texts(name, args):
             yield from values_of(given, letter, *names)
 
 
-def check_git_texts(args, cwd):
-    """Judge each command that git runs from its arguments args as a call of its own,
-    in a shell in the top folder of the worktree. Many readings of the options can
-    give one text, and a text can hold another one, so each text counts one time."""
+def check_git_texts(call, git, args):
+    """Judge each command that the command git of call runs from its arguments args as
+    a call of its own, in a shell in the top folder of the worktree. Many readings of
+    the options can give one text, and a text can hold another one, so each text
+    counts one time. The outputs of git are those of the text."""
     found = {}
     for _, subcommand, rest in git_parts(args):
         name = subcommand.value if subcommand else ""
@@ -2932,7 +2945,9 @@ def check_git_texts(args, cwd):
         for command in commands:
             # git gives a filter its input.
             command.fed = command.fed or name == "filter-branch"
-        Call(commands, repository_top(cwd) or cwd, None).check()
+            command.filed = command.filed or id(git) in call.filed
+            command.strays = command.strays or any(c.strays for c in call.commands)
+        Call(commands, repository_top(call.cwd) or call.cwd, None).check()
 
 
 def check_git(name, args, folder):

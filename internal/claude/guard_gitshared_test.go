@@ -881,11 +881,9 @@ func runText(t *testing.T, g gitTop, top, form string) []string {
 	return gone
 }
 
-// TestGuardGitTextAgreesWithGit runs each text in each place, and checks that git
-// runs the text and that the guard judges it as a call of its own, for a member
-// with no git class, so that no other rule of git reads the form.
-func TestGuardGitTextAgreesWithGit(t *testing.T) {
-	t.Parallel()
+// newTextTop returns a layout in which each place of gitTextPlaces runs its text.
+func newTextTop(t *testing.T) gitTop {
+	t.Helper()
 	g := newGitTop(t)
 	// git refuses a rebase, a filter and a bisect with a changed file.
 	writeFile(t, filepath.Join(g.own(), "f.txt"), "2\n")
@@ -895,6 +893,73 @@ func TestGuardGitTextAgreesWithGit(t *testing.T) {
 	testutil.Git(t, g.own(),
 		"-c", "protocol.file.allow=always", "submodule", "--quiet", "add", g.top+"/origin.git", "sub")
 	testutil.Git(t, g.own(), "commit", "-q", "-m", "sub")
+	return g
+}
+
+// gitDumps are texts that print the environment, each with a way of the output of
+// {git} into the file {f}. Behind `; :`, the words that git adds do no harm.
+const gitDumps = `
+env        | {git} >{f}
+env        | exec >{f}; {git}
+env >&2    | {git} 2>{f}
+env        | {git}
+env; :     | {git} >{f}
+env; :     | {git} / tee {f}
+env; :     | { {git}; } 2>&1 1>/dev/null / tee {f}
+env >&2; : | {git} 2>{f}
+env >&2; : | {git} >{f} 2>&1
+env >&2; : | { {git}; } 2>&1 / tee {f}
+env >&2; : | {git} >/dev/null
+env >{top}/dump; : | {git}
+{ env >&2; } 2>{top}/dump; : | {git}
+`
+
+// TestGuardGitDumpAgreesWithGit runs each dump in each place, and checks whether
+// the output of git takes it into a file. The guard refuses each form that does.
+//
+//nolint:tparallel // The group of the forms ends when each form ran, and the test then compares them.
+func TestGuardGitDumpAgreesWithGit(t *testing.T) {
+	t.Parallel()
+	g := newTextTop(t)
+	guard := layoutGuard(t, g.top, memberSolo)
+	places, dumps := tableRows(t, gitTextPlaces, 1), tableRows(t, gitDumps, 2)
+	forms := make([]string, 0, len(places)*len(dumps))
+	for _, place := range places {
+		for _, dump := range dumps {
+			git := strings.ReplaceAll(place[0], "{w}", dump[0])
+			way := strings.ReplaceAll(strings.ReplaceAll(dump[1], " / ", " | "), "{f}", "{top}/dump")
+			forms = append(forms, strings.ReplaceAll(way, "{git}", git))
+		}
+	}
+	decisions := commandDecisions(t, guard, g.own(), g.expand, forms)
+	effects := make([]bool, len(forms))
+	t.Run("git", func(t *testing.T) {
+		for i, form := range forms {
+			t.Run(strconv.Itoa(i), func(t *testing.T) {
+				t.Parallel()
+				made := g.clone(t, filepath.Join(t.TempDir(), "top"))
+				runBash(t, made.own(), append(gitTopEnv(made.top), "PROBE_ONE="+madeUp+"ONE"), made.expand(form))
+				data, err := os.ReadFile(filepath.Join(made.top, "dump"))
+				if err != nil && !os.IsNotExist(err) {
+					t.Fatal(err)
+				}
+				effects[i] = strings.Contains(string(data), madeUp+"ONE")
+			})
+		}
+	})
+	want := agreement{forms: 572, effects: 305}
+	for _, line := range compareEffects(want, ruleEnvironment, forms, effects, decisions, nil) {
+		t.Error(line)
+	}
+	checkNeedless(t, 167, ruleEnvironment, forms, effects, decisions)
+}
+
+// TestGuardGitTextAgreesWithGit runs each text in each place, and checks that git
+// runs the text and that the guard judges it as a call of its own, for a member
+// with no git class, so that no other rule of git reads the form.
+func TestGuardGitTextAgreesWithGit(t *testing.T) {
+	t.Parallel()
+	g := newTextTop(t)
 	guard := layoutGuard(t, g.top, memberSolo)
 	compared := testutil.CountCases(t, 176)
 	for i, place := range tableRows(t, gitTextPlaces, 1) {

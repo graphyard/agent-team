@@ -627,6 +627,21 @@ func compareEffects(
 	return wrong
 }
 
+// checkNeedless fails unless rule refuses want of the forms that have no effect.
+func checkNeedless(t *testing.T, want int, rule string, forms []string, effects []bool, decisions []string) {
+	t.Helper()
+	var needless []string
+	for i, form := range forms {
+		if !effects[i] && decisions[i] == rule {
+			needless = append(needless, form)
+		}
+	}
+	if len(needless) != want {
+		t.Errorf("%s refuses %d forms with no effect, want %d:\n%s",
+			rule, len(needless), want, strings.Join(needless, "\n"))
+	}
+}
+
 // TestGuardSecretReadAgreesWithBash runs many forms of a command in bash, with
 // a made-up secret, and compares what they print with the decision of the
 // guard. A form that prints the secret is refused, or the docs list it as not
