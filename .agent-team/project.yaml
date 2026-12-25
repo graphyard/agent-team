@@ -1,4 +1,6 @@
 default_team: core:teams/default
+# The members sign commits through an SSH agent that holds only the signing key.
+pass_env: [SSH_AUTH_SOCK]
 # The ignored files that a build makes again: the binaries of `make tools`, the
 # output of the coverage runs and the packages of `npm ci`.
 rebuilt_files: ["bin/", "/coverage.out", "/coverage-funcs.out", "/coverage-funcs.txt", "node_modules/"]
