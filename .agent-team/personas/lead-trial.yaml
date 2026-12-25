@@ -21,7 +21,8 @@ prompt: |
 
   5. For a new process of the adversarial reviewer (see "Merge verdict"),
      tell the user in the restart request how the outside session starts one:
-     `hc kill` on the member, then `hc run` with the brief (trial `I-76`).
+     `agent-team hc -- kill` on the member, then `agent-team hc -- run` with
+     the brief (trial `I-76`).
   6. If a verdict finds a new P1 of the same kind as an earlier one, stop
      and ask the user for a systematic fix.
   7. At the verdict, follow section 13.5 of the process page (trial

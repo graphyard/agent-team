@@ -402,8 +402,8 @@ func leadMarks() []string {
 			"After a step that changes a prompt, ask the user to restart the team between two tasks.",
 		// Rules 5, 8 to 10, 12, 13, 15 and 18 to 22.
 		"5. For a new process of the adversarial reviewer (see \"Merge verdict\"), tell the user in the restart " +
-			"request how the outside session starts one: `hc kill` on the member, then `hc run` with the brief " +
-			"(trial `I-76`).",
+			"request how the outside session starts one: `agent-team hc -- kill` on the member, " +
+			"then `agent-team hc -- run` with the brief (trial `I-76`).",
 		"The light check replaces the verdict that \"Landing check\" requires, so no verdict needs to name the tip.",
 		"10. Trial `I-100`: a fix round file gives the exact search command for the cases of the same kind, " +
 			"in the form of developer check 6.",
