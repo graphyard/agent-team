@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/testutil"
@@ -490,10 +491,47 @@ func readForms(files, folders, others []string) []string {
 	return append(forms, others...)
 }
 
-// isExit reports whether err is the exit code of a program that ran.
+// isExit reports whether err is the exit code of a program that ran to its end. A
+// program that crashed did not do its work, so the test must not read its effect.
+// bash gives 128 and the number of the signal: 132 to 139 are the crashes. A closed
+// pipe is no crash: git can write to a program that already ended.
 func isExit(err error) bool {
-	_, ok := errors.AsType[*exec.ExitError](err)
-	return ok
+	exit, ok := errors.AsType[*exec.ExitError](err)
+	if !ok {
+		return false
+	}
+	status, ok := exit.Sys().(syscall.WaitStatus)
+	if ok && status.Signaled() {
+		return status.Signal() == syscall.SIGPIPE
+	}
+	return exit.ExitCode() < 132 || exit.ExitCode() > 139
+}
+
+// TestIsExitRefusesCrash checks a crash of the program itself and of one in bash.
+func TestIsExitRefusesCrash(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		script string
+		want   bool
+	}{
+		{"exit 1", true},
+		{"exit 128", true},
+		{"exit 129", true},
+		{"exit 141", true},
+		{"kill -PIPE $$", true},
+		{"kill -SEGV $$", false},
+		{"kill -ABRT $$", false},
+		{"bash -c 'kill -SEGV $$'; exit $?", false},
+	} {
+		t.Run(tc.script, func(t *testing.T) {
+			t.Parallel()
+			//nolint:gosec // G204: the scripts of the test
+			err := exec.CommandContext(t.Context(), "bash", "-c", "ulimit -c 0; "+tc.script).Run()
+			if got := isExit(err); got != tc.want {
+				t.Errorf("isExit(%v) = %t, want %t", err, got, tc.want)
+			}
+		})
+	}
 }
 
 // formsDriver runs each file of the folder $1 that ends in $2 in a subshell of

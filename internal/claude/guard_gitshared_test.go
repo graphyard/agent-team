@@ -392,6 +392,10 @@ func gitEffect(t *testing.T, g gitTop, top, form string) effectOfGit {
 		writeFile(t, filepath.Join(made.own(), "f.txt"), "2\n")
 		delete(files, "f.txt")
 	}
+	if strings.HasPrefix(form, "git multi-pack-index") {
+		// git 2.53 crashes when the folder of --object-dir=other does not exist.
+		mkdirs(t, filepath.Join(made.own(), "other"))
+	}
 	out, err := gitRun(t, top, made.own(), strings.Fields(made.expand(form))[1:]...)
 	if err != nil && !isExit(err) {
 		t.Fatalf("%s: %v\n%s", form, err, out)
