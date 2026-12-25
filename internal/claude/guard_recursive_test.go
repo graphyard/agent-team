@@ -249,39 +249,121 @@ func TestGuardRecursiveRemovalAgreesWithBash(t *testing.T) {
 	t.Parallel()
 	needGNU(t)
 	forms := recursiveForms()
-	top := filepath.Join(t.TempDir(), "top")
-	makeRecursiveLayout(t, top)
-	commands := make([]string, len(forms))
+	commands, decisions := recursiveDecisions(t, forms)
+	lost := recursiveEffects(t, forms, takesOutside)[0]
 	for i, form := range forms {
-		commands[i] = form.fill("rm", top)
-	}
-	decisions := commandDecisions(t, layoutGuard(t, top, memberDev), filepath.Join(top, "work", treeOwn),
-		strings.TrimSpace, commands, "HOME="+top+"/home")
-	lost := recursiveEffects(t, forms)
-	var got removalCount
-	for i, form := range forms {
-		got.runs++
 		refused := decisions[i] != pass
-		if lost[i] {
-			got.lost++
-		}
-		if refused {
-			got.refused++
-		}
 		if must := lost[i] || !form.sure; must && !refused || !must && form.target.own && refused {
 			t.Errorf("%s: something outside the own places is gone: %t, decision %q",
 				commands[i], lost[i], decisions[i])
 		}
 	}
+	got := removalCount{len(forms), countOf(lost, true), len(forms) - countOf(decisions, pass)}
 	if want := (removalCount{runs: 2584, lost: 1674, refused: 2274}); got != want {
 		t.Errorf("compared %+v, want %+v", got, want)
 	}
 }
 
+// TestGuardPlainRemovalAgreesWithBash does the same for rm -f with no -r, for the
+// forms with one way to call rm. rm takes away no folder then. The rule for rm -f
+// takes a variable that the call sets one time as set, also when bash skips the
+// assignment. The count holds the forms that take away something for this reason.
+func TestGuardPlainRemovalAgreesWithBash(t *testing.T) {
+	t.Parallel()
+	needGNU(t)
+	var forms []recursiveForm
+	for _, form := range recursiveForms() {
+		if form.call == recursiveCalls()[0] {
+			form.call = "{rm} -f"
+			forms = append(forms, form)
+		}
+	}
+	commands, decisions := recursiveDecisions(t, forms)
+	effects := recursiveEffects(t, forms, takesOutside, takesFileOutside)
+	outside, lost := effects[0], effects[1]
+	skipped := 0
+	for i, form := range forms {
+		if lost[i] && decisions[i] == pass {
+			skipped++
+			if form.sure || strings.Contains(form.build, ":?") {
+				t.Errorf("%s: a file outside the own places is gone, and it passes", commands[i])
+			}
+		}
+		if form.sure && form.target.own && !outside[i] && decisions[i] != pass {
+			t.Errorf("%s: it removes only own files, decision %q", commands[i], decisions[i])
+		}
+	}
+	got := removalCount{len(forms), countOf(lost, true), len(forms) - countOf(decisions, pass)}
+	if want := (removalCount{runs: 1900, lost: 715, refused: 1326}); got != want || skipped != 154 {
+		t.Errorf("compared %+v, %d with an assignment that bash skips, want %+v and 154", got, skipped, want)
+	}
+}
+
+// TestGuardOptionLetterIsNoVariable checks each variable name of one letter next to
+// each option of one letter.
+func TestGuardOptionLetterIsNoVariable(t *testing.T) {
+	t.Parallel()
+	const letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	f := newGuardFixture(t)
+	compared := testutil.CountCases(t, 5408)
+	commands := make([]string, 0, 5408)
+	for _, name := range letters {
+		for _, option := range letters {
+			start := string(name) + "=$(mktemp -d); ls -" + string(option) + " 0; "
+			commands = append(commands, start+`rmdir "$`+string(name)+`"`, start+`rm -r -- "${`+string(name)+`:?}"`)
+		}
+	}
+	decisions := commandDecisions(t, newGuardHook(t, f, memberDev), f.worktree, strings.TrimSpace, commands)
+	for i, got := range decisions {
+		compared()
+		if got != pass {
+			t.Errorf("%s: decision %q", commands[i], got)
+		}
+	}
+}
+
+// takesFileOutside is takesOutside for rm with no -r, which removes no folder. A path
+// outside top counts, because this machine decides what is there.
+func takesFileOutside(top, cwd, arg string) bool {
+	if !takesOutside(top, cwd, arg) {
+		return false
+	}
+	if !filepath.IsAbs(arg) {
+		arg = cwd + "/" + arg
+	}
+	if !strings.HasPrefix(arg, top+"/") {
+		return true
+	}
+	info, err := os.Lstat(arg) //nolint:gosec // G703: a path of the test
+	if err != nil {
+		return false
+	}
+	return !info.IsDir()
+}
+
+// recursiveDecisions returns the command of each of forms, and the decision of the
+// guard of the developer for it.
+//
+//nolint:nonamedreturns // Both results have the same type.
+func recursiveDecisions(t *testing.T, forms []recursiveForm) (commands, decisions []string) {
+	t.Helper()
+	top := filepath.Join(t.TempDir(), "top")
+	makeRecursiveLayout(t, top)
+	commands = make([]string, len(forms))
+	for i, form := range forms {
+		commands[i] = form.fill("rm", top)
+	}
+	decisions = commandDecisions(t, layoutGuard(t, top, memberDev), filepath.Join(top, "work", treeOwn),
+		strings.TrimSpace, commands, "HOME="+top+"/home")
+	return commands, decisions
+}
+
 // recursiveEffects runs each of forms in bash, with a program that writes down its
-// arguments in place of rm, so nothing is removed. It reports whether rm would
-// take away something outside the own places of the developer.
-func recursiveEffects(t *testing.T, forms []recursiveForm) []bool {
+// arguments in place of rm, so nothing is removed. For each of takes, it reports
+// whether takes is true for an argument of rm, with the folder of the shell.
+func recursiveEffects(
+	t *testing.T, forms []recursiveForm, takes ...func(top, cwd, arg string) bool,
+) [][]bool {
 	t.Helper()
 	dir := t.TempDir()
 	top := filepath.Join(dir, "top")
@@ -298,7 +380,10 @@ func recursiveEffects(t *testing.T, forms []recursiveForm) []bool {
 			form.fill(recorder, top)+"\n")
 	}
 	runShells(t, layoutDriver, dir, dir, "HOME="+top+"/home")
-	lost := make([]bool, len(forms))
+	found := make([][]bool, len(takes))
+	for each := range takes {
+		found[each] = make([]bool, len(forms))
+	}
 	for i, form := range forms {
 		args, err := os.ReadFile(filepath.Join(dir, formFolder(i), "args")) //nolint:gosec // G304: a file of the test
 		if err != nil {
@@ -310,10 +395,12 @@ func recursiveEffects(t *testing.T, forms []recursiveForm) []bool {
 			t.Errorf("%s: it does not run rm", form.build)
 		}
 		for at := 0; at+1 < len(words); at += 2 {
-			lost[i] = lost[i] || takesOutside(top, words[at], words[at+1])
+			for each, take := range takes {
+				found[each][i] = found[each][i] || take(top, words[at], words[at+1])
+			}
 		}
 	}
-	return lost
+	return found
 }
 
 // takesOutside reports whether a recursive rm in the folder cwd takes away an

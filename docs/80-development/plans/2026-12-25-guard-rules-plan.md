@@ -47,7 +47,7 @@ itself, because `rm` removes a link and not its target. For a program that goes 
 | each other place | no |
 
 - The work folder and the project come first, because a test or a probe can put them below `/tmp`.
-- A `TMPDIR` that holds the home folder is no temporary folder for this rule.
+- A `TMPDIR` that holds the home folder is no temporary folder for this rule (section 9).
 - The brief is the sign for the worktree (L1), read at each call. I found no better one. The folder of the shell
   is the slip that the rule must stop. The record of the start names no task.
 - The lead has no brief, so it has no own worktree. The one past call that this refuses is `git restore` in the worktree
@@ -101,7 +101,7 @@ short form of a long option counts, as `--rem` for `--remove-files` (V1-4):
 | `mv` | always | the sources (L10) |
 | `find` | `-delete`; `-exec` and its forms with a program of this table | the start folders |
 | `rsync` | `--del`, `--delete*`, `--force`; `--remove-source-files` | the destination; the sources |
-| `tar` | `--remove-files`, `--recursive-unlink` | each word with no dash, in the folder of `-C`. With `-T`, a path that the guard cannot know |
+| `tar` | `--remove-files`, `--recursive-unlink` | each word with no dash, in the folder of `-C`. With `-T`, `--add-file`, more than one `-C` or `TAR_OPTIONS` in the call, a path that the guard cannot know |
 | `zip` | `-m`, `--move` | the operands. With `-@`, a path that the guard cannot know |
 | `gzip`, `bzip2`, `xz`, `zstd --rm` | with no `-k`, `-c`, `-t`, `-l` | not in the rule: the content is in a new file next to the old name |
 
@@ -242,7 +242,7 @@ Each text says what to do instead, and none names a command that operating rule 
 | Rule | Text |
 |---|---|
 | `environment` | do not write the whole environment of the session into a file: it can hold a secret. Name the variables, as in `` `printenv HOME PATH > <file>` ``. For the names alone, use `` `compgen -e > <file>` `` |
-| `removal` | `'<path>'` is not a place where this member removes files (or: the guard cannot know the path `'<word>'`). A member removes files only in its own worktree, in its own data or probe folder in outputs/, and below a temporary folder. Give the path as text, or set its variable one time to a fixed text in the same call. For another place, ask the lead |
+| `removal` | `'<path>'` is not a place where this member removes files (or: the guard cannot know the path `'<word>'`). A member removes files only in its own worktree, in its own data or probe folder in outputs/, and below a temporary folder. Give the path as text, or set its variable one time with `` `NAME=<text>` `` in the same call. For another place, ask the lead |
 | `removal`, the `coordinator` | `'<path>'` is not a place where the lead removes files (or: the guard cannot know the path). The lead removes files in its data folder, in a task folder outside `worktrees/`, and below a temporary folder. Remove a worktree with `` `git worktree remove` `` first. For another place, ask the user |
 | `git-force`, a push that removes a ref | this push can remove a branch or a tag of the remote. Name the branch to push, as in `` `git push origin <branch>` ``. Ask the user to remove a remote branch |
 | `git-shared` | this form of `` `git <name>` `` can change refs or files that all worktrees of the repository share. Work on the branch of your task, and ask the lead for a change of another ref or worktree |
@@ -276,7 +276,7 @@ against a fixed number. "Red" is the run that must fail before the code. Each re
 | C19 | T3, OD-2 | A push that removes a ref of the remote is refused, and each other push of the table of 1.6 passes | `TestGuardPushRemovesNoRef`: each option of `git push -h`, with each refspec of the table and one that the guard cannot know. git runs each one against a throwaway remote, and the test compares its refs. The test itself runs `git push -h`: the guard refuses this call of a member | `git push origin :other` passes |
 | C12 | T4 | Only the list of 1.5 passes | `TestGuardGH`: each command and subcommand of the recorded help of `gh`, with no word, with an operand, with `--help`, and with `--help` as the value of each option, for three classes. The list of the reads is in the test, too. It does not run `gh` | `gh repo delete` passes |
 | C13 | T5 | `-h` and `--help` pass as the first word after `start`, `stop`, `hc` and `status`, and in no other place. `agent-team help start` and `help stop` pass | `TestGuardHC`. The task `B-246` has the test of the help itself (L13) | `agent-team start --help` is refused |
-| C14 | T6 | 32 options `-C` pass and 33 are refused | `TestGuardOptionFolders`. Tests only: the text was wrong and not the code. Mutants: `MAX_FOLDERS` 62 and 65. 32 options give 63 folders and 33 give 65, so 63 decides as 64 does | control run of the mutants |
+| C14 | T6 | 32 options `-C` pass and 33 are refused | `TestGuardOptionFolders`. Tests only: the text was wrong and not the code. Mutants: `MAX_FOLDERS` 62, 63 and 65. 32 options give 63 folders and 33 give 65. Three `cd` and 13 options give 64, which only the limit 63 refuses | control run of the mutants |
 | C15 | T6 | `cat "$f"` passes in a folder with a visible link to the login file | a call of `TestGuardSecretRead`. Tests only. Mutant: no `not ANY_NAME.search(name)` | control run of the mutant |
 | C20 | L32 | A secret as one part of a value with a blank and no quotes is refused, in each order and after an option. With quotes it passes. Each rule sees the words that bash makes of a value (L38) | a call of `TestGuardSecretReadAgreesWithBash`, and `TestGuardSplitsValuesAsBash` | `F="a.txt <login file>"; cat $F` passes |
 | C16 | A3 | Each text of section 2 names its way out, and none has `-delete`, `rm -rf` or `git clean` | `TestGuardReasons` | the text of `rm` names `find ... -delete` |
@@ -714,7 +714,13 @@ config", the line on an alias says that it holds for a member with no git class.
 | `gh` as a list of forms (L4) | The owner decided it. An extension or a new command is refused | A list of writes: the next version of `gh` adds one |
 | No rule for `gh` for a member with no class (L3) | It works in the project with the user, as with git | A rule for each member: another project loses `gh` for its one member |
 | A recursive `rm` of a known path passes (OD-4) | A member and the lead clean up their own folders. `find <folder> -delete` passed already and takes as much | Refuse all: the member finds another way. Pass each own place, also with an unknown part as in E1: with an empty value, all of the start goes |
-| `"${D:?}"` only for a recursive `rm` | OD-4 and OD-7 change this rule only. `rm -f "${D:?}/x"` stays refused as an unknown path | Read it in each rule: calls pass that another rule refuses today |
+| `"${D:?}"` for each `rm`, also with no `-r` (L66) | Rule 1 asks for this form. `rm -f "$D/x"` passes, so the safer form must pass too. The other limits of `removal` hold | Only for a recursive `rm`: a member learns to leave `:?` out. In each rule: a call passes that another rule refuses today |
+| A `TMPDIR` that holds the home folder is no temporary folder | Each folder of the user would be an own place, and `removal` would stop nothing there | Trust it as it is: one setting turns the rule off |
+| Descriptors 0 and 2 count as a file when a redirection of the call sends one there, in any order (L53) | A dump that joins two redirections went into a file. No past call sends a dump to them | Follow the order: the pipes, groups and `exec` before the dump are a second model of bash |
+| `tar --remove-files` with at most one folder option, and no `tar` with `TAR_OPTIONS` in the call (L52) | The names before and after a second folder belong to different folders, and the variable can add the option | Read each name with its folder: more code for a form that no past call uses |
+| Only `$(mktemp)` with `-d`, `-q` and one fixed template counts (L54) | The guard must know the folder of the new path | More options: `-p`, `--tmpdir` and `--suffix` each change the place or the name. Each one has an easy other way |
+| The output of a text that git runs is the output of the git command | `git rebase -x env >f` writes the dump | Judge the text alone: it only shows its output there |
+| The letter of an option is no use of a variable (L65) | `stat -c` made the variable `c` an unknown path | Read each command to find its names: a second parser for `read`, `printf -v` and more |
 | Its own look at a variable, next to S2 | S2 must see each possible value, and this rule only a sure one | One look for both: `false && D=/tmp/x; rm -r "$D"/*` takes `/*`, or a secret behind a variable is missed |
 | Point 5 of `B-254` changes the text | The count keeps the number of looks low, and no past call met the limit | The count: the limit of the folders to look at doubles for no need |
 | Recorded help in `testdata/help/` | The counts are fixed, and a machine with another git gives the same forms | The help of the machine: the count changes with each version |

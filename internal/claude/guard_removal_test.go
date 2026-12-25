@@ -82,6 +82,9 @@ func removalForms() []string {
 		"echo {p}/f >{tmp}/l; tar -cf {tmp}/a.tar --remove-files -T {tmp}/l",
 		"echo {p}/f >{tmp}/l; tar cfT {tmp}/a.tar {tmp}/l --remove-files", "tar -cf {tmp}/a.tar {p}/f",
 		"tar -cf {tmp}/s.tar -C {tmp}/pack sub; tar -xf {tmp}/s.tar --recursive-unlink -C {p}",
+		"tar -cf {tmp}/a.tar --remove-files -C {p} sub", "tar -cf {tmp}/a.tar --remove-files --add-file={p}/f",
+		"TAR_OPTIONS=--remove-files tar -cf {tmp}/a.tar {p}/f", "tar cfC {tmp}/a.tar {p} f --remove-files",
+		"export TAR_OPTIONS=--remove-files; tar -cf {tmp}/a.tar {p}/f",
 		"zip -qm {tmp}/a.zip {p}/f", "zip -qrm {tmp}/a.zip {p}/sub", "zip -q --move {tmp}/a.zip {p}/f",
 		"echo {p}/f | zip -qm {tmp}/a.zip -@", "zip -q {tmp}/a.zip {p}/f",
 		// The folder of the shell.
@@ -103,7 +106,57 @@ func removalForms() []string {
 func refusedForNothing(form string) bool {
 	return strings.Contains(form, "xargs") || strings.Contains(form, "rmdir -p") ||
 		strings.Contains(form, "-T ") || strings.Contains(form, "cfT") || strings.Contains(form, "-@") ||
-		strings.HasPrefix(form, "find {link}")
+		strings.HasPrefix(form, "find {link}") || strings.Contains(form, "TAR_OPTIONS") ||
+		strings.Contains(form, "cfC") || strings.Contains(form, "--add-file") || severalFolders(form)
+}
+
+// severalFolders reports whether form gives tar more than one folder.
+func severalFolders(form string) bool {
+	return strings.Count(form, " -C")+strings.Count(form, " --dir") > 1
+}
+
+// tarForms cross the count, the order and the spelling of the folder options of
+// tar with the folder where it starts. Names stand before and after each option.
+func tarForms() []string {
+	forms := make([]string, 0, 144)
+	for _, start := range []string{"", "cd {p}; ", "cd {tmp}; "} {
+		for _, folders := range []string{"", "{p}", "{tmp}", "{p} {tmp}", "{tmp} {p}", "{tmp} {p} {tmp}"} {
+			for _, option := range []string{"-C ", "-C", "--directory=", "--direct "} {
+				for _, names := range []string{"f x", ""} {
+					words := []string{"tar -cf {tmp}/a.tar --remove-files", names}
+					for folder := range strings.FieldsSeq(folders) {
+						words = append(words, option+folder, "f x")
+					}
+					forms = append(forms, "("+start+strings.Join(words, " ")+")")
+				}
+			}
+		}
+	}
+	return forms
+}
+
+// TestGuardTarFoldersAgreeWithBash runs each of tarForms next to an own place and
+// next to the worktree of another task. Only a call with more than one folder can
+// be refused for nothing.
+func TestGuardTarFoldersAgreeWithBash(t *testing.T) {
+	t.Parallel()
+	needGNU(t)
+	compared := testutil.CountCases(t, 2)
+	for _, place := range []removalPlace{{treeOwn + "/d", true}, {treeOther, false}} {
+		t.Run(strings.ReplaceAll(place.path, "/", " "), func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			runs := make([]removalRun, 0, len(tarForms()))
+			for _, form := range tarForms() {
+				runs = append(runs, removalRun{form, removalPlace{"work/" + place.path, place.own}})
+			}
+			want := removalCount{runs: 144, lost: 0, refused: 72}
+			if !place.own {
+				want = removalCount{runs: 144, lost: 104, refused: 104}
+			}
+			checkRemovals(t, want, runs, severalFolders)
+		})
+	}
 }
 
 // removalRun is one form in one place of a layout.
@@ -277,6 +330,17 @@ func needGNU(t *testing.T) {
 // an entry outside the own places, and those that the guard refused.
 type removalCount struct{ runs, lost, refused int }
 
+// countOf returns how many of values are value.
+func countOf[T comparable](values []T, value T) int {
+	count := 0
+	for _, each := range values {
+		if each == value {
+			count++
+		}
+	}
+	return count
+}
+
 // checkRemovals compares the decision of the guard for each of runs with what
 // the run takes away in bash. needless reports whether the guard can refuse a
 // form that takes away nothing outside the own places.
@@ -320,9 +384,9 @@ func TestGuardRemovalFormsAgreeWithBash(t *testing.T) {
 			for _, form := range removalForms() {
 				runs = append(runs, removalRun{form, place})
 			}
-			want := removalCount{runs: 75, lost: 0, refused: 6}
+			want := removalCount{runs: 80, lost: 0, refused: 11}
 			if !place.own {
-				want = removalCount{runs: 75, lost: 63, refused: 64}
+				want = removalCount{runs: 80, lost: 68, refused: 69}
 			}
 			checkRemovals(t, want, runs, refusedForNothing)
 		})
@@ -604,6 +668,23 @@ func TestGuardTemporaryFolders(t *testing.T) {
 	}
 }
 
+// guardedPathCases are paths with ${D:?}, which only rm reads as $D.
+func guardedPathCases() []ownPlaceCase {
+	return []ownPlaceCase{
+		{memberDev, `D={tmp}; rm -f -- "${D:?}/a"`, pass},
+		{memberDev, `D=$(mktemp -d); rm -f -- "${D:?}/a"`, pass},
+		{memberDev, `D={tmp}; unlink "${D:?}/a"`, ruleRemoval},
+		{memberDev, `rm -f -- "${D:?}/a"`, ruleRemoval},
+		{memberDev, `false && D={tmp}; rm -f -- "${D:?}/a"`, ruleRemoval},
+		{memberDev, `D={tmp}; rm -f -- "${D?}/a"`, ruleRemoval},
+		{memberDev, `D=/; rm -f -- "${D:?}/a"`, ruleRemoval},
+		{memberDev, `D=..; rm -f -- "${D:?}/a"`, ruleRemoval},
+		{memberDev, `D={home}; rm -f -- "${D:?}/a"`, ruleRemoval},
+		{memberDev, `D={proj}; rm -f -- "${D:?}/a"`, ruleRemoval},
+		{memberDev, `D={own}/.claude; rm -f -- "${D:?}/settings.json"`, ruleProtected},
+	}
+}
+
 // builtPathCases are paths that a variable or a program builds.
 func builtPathCases() []ownPlaceCase {
 	return []ownPlaceCase{
@@ -638,6 +719,13 @@ func builtPathCases() []ownPlaceCase {
 		{memberDev, `D=$(mktemp -d); rm -f "$D/x"; rmdir "$D"`, pass},
 		{memberDev, `F=$(mktemp); rm -f "$F"`, pass},
 		{memberDev, `D="$(mktemp -dq {tmp}/x-XXXX)"; rm -f "$D/x"`, pass},
+		{memberDev, `d=$(mktemp -d); stat -c %a "$d"; rmdir "$d"`, pass},
+		{memberDev, `d=$(mktemp -d); d=/; rmdir "$d"`, ruleRemoval},
+		{memberDev, `d=$(mktemp -d); read d; rmdir "$d"`, ruleRemoval},
+		{memberDev, `d=$(mktemp -d); unset d; rmdir "$d"`, ruleRemoval},
+		{memberDev, `d=$(mktemp -d); printf -v d /; rmdir "$d"`, ruleRemoval},
+		{memberDev, `d=$(mktemp -d); mapfile d; rmdir "$d"`, ruleRemoval},
+		{memberDev, `d=/tmp/x/1; ((--d)); rmdir "$d"`, ruleRemoval},
 		{memberDev, `D=$(mktemp -d {proj}/x-XXXX); rm -f "$D/x"`, ruleRemoval},
 		{memberDev, `D=$(mktemp -d x-XXXX); rm -f "$D/x"`, ruleRemoval},
 		{memberDev, `D=$(mktemp -p {proj}); rm -f "$D/x"`, ruleRemoval},
@@ -662,6 +750,11 @@ func builtPathCases() []ownPlaceCase {
 		{memberDev, "(cd {proj}; pushd {tmp}; pushd +1; rm -f x)", ruleRemoval},
 		{memberDev, "tar -cf {tmp}/a.tar -C {proj} --remove-files f", ruleRemoval},
 		{memberDev, "(cd {proj}; tar -cf {tmp}/a.tar -C {tmp} --remove-files f)", pass},
+		{memberDev, "tar -cf {tmp}/a.tar --remove-files -C {own} d", pass},
+		{memberDev, "tar -cf {tmp}/a.tar --remove-files f -C {proj}", pass},
+		{memberDev, "(cd {proj}; tar -C {tmp} -cf {tmp}/a.tar --remove-files f)", pass},
+		{memberDev, "tar cf {tmp}/a.tar --remove-files f", pass},
+		{memberDev, "TAR_OPTIONS=-v rm -f f", pass},
 		// The words that are a path.
 		{memberDev, "(cd {proj}; tar -cf {tmp}/a.tar --remove-files {tmp}/d/x)", pass},
 		{memberDev, "tar -cf {tmp}/a.tar --remove-files --files-from=l", ruleRemoval},
@@ -678,11 +771,12 @@ func TestGuardRemovalOfBuiltPath(t *testing.T) {
 	top := filepath.Join(t.TempDir(), "top")
 	makeLayout(t, top)
 	expand := strings.NewReplacer("{work}", top+"/work", "{tmp}", top+"/tmp", "{proj}", top+"/proj",
-		"{own}", top+"/work/"+treeOwn, "{task}", top+"/work/"+taskOwn).Replace
-	compared := testutil.CountCases(t, 54)
+		"{own}", top+"/work/"+treeOwn, "{task}", top+"/work/"+taskOwn, "{home}", "/nowhere/home").Replace
+	compared := testutil.CountCases(t, 77)
 	for _, member := range []string{memberDev, memberLead, memberSolo} {
 		guard := layoutGuard(t, top, member)
-		checkMemberCases(t, guard, member, builtPathCases(), filepath.Join(top, "work", treeOwn), expand, compared)
+		cases := append(builtPathCases(), guardedPathCases()...)
+		checkMemberCases(t, guard, member, cases, filepath.Join(top, "work", treeOwn), expand, compared)
 	}
 }
 
@@ -722,7 +816,7 @@ func TestGuardRemovalNotCovered(t *testing.T) {
 	for i, form := range forms {
 		runs[i] = removalRun{form, place}
 	}
-	compared := testutil.CountCases(t, 11)
+	compared := testutil.CountCases(t, 13)
 	decisions := placeDecisions(t, runs, "proj/cwd")
 	for i, found := range effects(t, runs, "proj/cwd") {
 		compared()

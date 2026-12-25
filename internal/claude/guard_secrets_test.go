@@ -249,9 +249,13 @@ func TestGuardSecretRead(t *testing.T) {
 func TestGuardOptionFolders(t *testing.T) {
 	t.Parallel()
 	f := newSecretFixture(t)
-	got := f.decisions(t, []string{"make" + strings.Repeat(" -C docs", 32), "make" + strings.Repeat(" -C docs", 33)})
-	if want := []string{pass, ruleParse}; !slices.Equal(got, want) {
-		t.Errorf("32 and 33 options -C: decisions = %q, want %q", got, want)
+	got := f.decisions(t, []string{
+		"make" + strings.Repeat(" -C docs", 32), "make" + strings.Repeat(" -C docs", 33),
+		// 64 folders, the limit itself.
+		"(cd docs; cd docs; cd docs; make" + strings.Repeat(" -C docs", 13) + ")",
+	})
+	if want := []string{pass, ruleParse, pass}; !slices.Equal(got, want) {
+		t.Errorf("32, 33 and 13 options -C, the last behind 3 cd: decisions = %q, want %q", got, want)
 	}
 }
 
@@ -663,7 +667,7 @@ func TestGuardSecretReadAgreesWithBash(t *testing.T) {
 	decisions, plainDecisions := f.decisions(t, append(forms, listed...)), f.decisions(t, plain)
 	plainLeaks, effects := f.leaks(t, plain), f.leaks(t, forms)
 	effects = append(effects, f.leaks(t, listed)...)
-	want := agreement{forms: 1388, effects: 1277, listed: 16}
+	want := agreement{forms: 1389, effects: 1278, listed: 17}
 	wrong := compareEffects(want, ruleSecret, append(forms, listed...), effects, decisions, listed)
 	compared := testutil.CountCases(t, 269)
 	for i, leaked := range plainLeaks {

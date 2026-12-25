@@ -2007,7 +2007,8 @@ starts with a command, in the worktree of another task):
 - `o=--hard; git reset -q $o`: an option in a variable.
 - `git diff | git apply -R`: a patch.
 - `git mv -f .gitignore f.txt`: a name that takes the place of a file.
-- `git archive -o f.txt HEAD`: a write over a file.
+- `git archive -o f.txt HEAD`: a write over a file. The same holds for `--output` of
+  `git diff` and `git log`, for `git bundle create` and for `git checkout-index --prefix`.
 - `git interpret-trailers --in-place f.txt`: a write over a file.
 - `git interpret-trailers --in-place --trailer 'A: b' f.txt`: the same.
 - A reviewer in the worktree that it reviews: its brief makes it an own one.
@@ -2277,7 +2278,7 @@ own place of the member, and none can hold more than the member made there
   value is a text that is not empty. No variable is surely set in a call that names
   `IFS` or runs `source` or `.`, and a variable that bash sets by itself never is
   (`TestGuardShellVariables`).
-- No other result of a program is in the path. The result of `mktemp`, from an
+- No other result of a program is in the path. The result of `mktemp` (see **Removals**), from an
   assignment that bash surely runs, passes only as `"${D:?}"`, in quotes:
   `D=$(mktemp -d); rm -r -- "${D:?}"`. bash stops this command when the value is empty.
   `:?` takes away only this one reason, so a value from outside the call stays refused.
@@ -2317,7 +2318,7 @@ The first row that fits decides:
 | a task folder `<task>/` of the work root | only a `coordinator`: also the folder itself, but no worktree and no folder that holds one. The name is a task ID with no `run-` after the date |
 | another part of the work root, such as `archive/` | no |
 | the project | only a member with no git class, and not `.git` or the project itself |
-| a temporary folder: `/tmp`, `/private/tmp` or `TMPDIR` | yes, but not the temporary folder itself. A `TMPDIR` that holds the home folder does not count |
+| a temporary folder: `/tmp`, `/private/tmp` or `TMPDIR` | yes, but not the temporary folder itself. A `TMPDIR` that holds the home folder does not count: each folder of the user would be an own place |
 | each other place | no |
 
 A protected file, or a folder that holds one, is refused as `protected`.
@@ -2325,13 +2326,26 @@ A protected file, or a folder that holds one, is refused as `protected`.
 The guard knows the value of a variable by rule S2 (below), also when the value
 has a blank. A path that it cannot know is refused, also the arguments of `xargs`,
 a path after `cd "$D"`, and a list of names from a file or the input (`tar -T`,
-`zip -@`). Two forms pass: `rm -f "/tmp/x/$f"`, where only the part after a start
-in an own place is unknown and no `..` follows, and
-`D=$(mktemp -d); rm -f "$D/x"; rmdir "$D"`. When `$f` is empty,
-`mv "<worktree>/$f" x` moves the worktree. So for `mv` and `zip`, the start itself
+`zip -@`). Three forms pass:
+
+- `rm -f "/tmp/x/$f"`: only the part after a start in an own place is unknown, and no
+  `..` follows.
+- `D=$(mktemp -d); rm -f "$D/x"; rmdir "$D"`: only `$(mktemp)` with no argument but `-d`,
+  `-q` and one fixed template with an absolute path counts.
+- `D=/tmp/x; rm -f -- "${D:?}/a"`: `rm` reads `"${D:?}"` as `"$D"`, also with no `-r`, when
+  bash surely sets the variable (see **A recursive `rm`**).
+
+A variable gets its text from `D=<text>` and not from `export D=<text>`. When `$f` is
+empty, `mv "<worktree>/$f" x` moves the worktree. So for `mv` and `zip`, the start itself
 must be in an own place too. For `find`, `rsync` and `tar` no such path passes,
 because the unknown part can also be a link (`TestGuardEmptyValueNamesTheFolder`
 runs each program with an empty value).
+
+For `tar --remove-files`, the folder of one `-C` is the folder of the names after it, and
+is no path that goes (`TestGuardTarFoldersAgreeWithBash`). The guard does not know the
+paths with more than one such folder, with a `C` in a first word with no dash, or with
+`--add-file`. It refuses each `tar` in a call that sets `TAR_OPTIONS`, because this
+variable can add `--remove-files` (`TestGuardRemovalFormsAgreeWithBash`).
 
 **Not covered by `removal`** (`TestGuardRemovalNotCovered` runs each line that
 starts with a command, next to a repository `../repo`):
@@ -2350,10 +2364,17 @@ starts with a command, next to a repository `../repo`):
 - `(f() { cd "$OLDPWD/../repo"; }; cd /tmp/x/; f; rm -f f)`: the same for a `cd` in a function.
 - `IFS=:; F=/tmp/x/a:../repo/f; rm -f $F`: a value that is split at another character
   than a blank.
+- `D=/tmp/x/; printf -vD ../repo/; rm -f "${D}f"`: a variable whose name is part of an
+  option.
+- `mkdir -p /tmp/x/e; rsync -aM--delete /tmp/x/e/ ../repo/`: an option for the other side
+  of `rsync`.
+- A `tar` when the environment already holds a `TAR_OPTIONS` with `--remove-files`.
 - `echo y >../repo/f`: a write over a file.
 - `gzip ../repo/f`: a compressor. The content is in a new file.
 
-Two slips have no line: a `mktemp` that fails leaves its variable empty, so
+Three slips have no line. A variable that the call sets counts as set, also when bash
+skips the assignment: `false && D=/tmp/x; rm -f "$D"/*` names `/*`. An `rm` with `-r`
+or `"${D:?}"` is stricter. A `mktemp` that fails leaves its variable empty, so
 `rm -f "$D/x"` names `/x`, and a `coordinator` can remove a file of an open task.
 
 **Reads of secrets.** The rule `secret-read` holds for each member, also one
@@ -2416,6 +2437,7 @@ line that starts with a command, and many forms more, with a made-up secret):
 - `echo ~/.claude/.credentials.json | xargs cat`: a name that another program
   prints.
 - `cat $(echo /proc/self/environ)`: the same in a substitution.
+- `G="$HOME/.claude/.cred*"; cat $G`: a glob in the value of a variable.
 - `trap 'cat /proc/self/environ' EXIT`: a command in a quoted text, which a
   program such as `trap`, `script -c` or `flock -c` runs. Such a text can also be
   a commit message or a report that only names the file.

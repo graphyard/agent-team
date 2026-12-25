@@ -1048,7 +1048,8 @@ def set_texts(commands, text):
         value = option_word(word, len(name) + 1)
         made = MKTEMP.fullmatch(value.value)
         found = [os.path.join(os.path.dirname(made[2] or "/tmp/"), "mktemp-new")] if made else patterns(value)
-        mentions = re.findall(r"(?<![\w${])%s(?!\w)" % re.escape(name), text)
+        # The letter of an option, as in stat -c, is no use of the variable c.
+        mentions = re.findall(r"(?<![\w${])(?<!\s-)%s(?!\w)" % re.escape(name), text)
         if len(mentions) == 1 and len(found) == 1 and not GLOB.search(found[0]):
             word.texts[name] = found[0]
             found_at[name] = number, value, bool(made)
@@ -1155,22 +1156,28 @@ def path_below(folder, text):
     return text if text.startswith(UNKNOWN) else os.path.join(folder, text)
 
 
-def option_folders(words, folders):
-    """Return the folders that the options -C, --chdir and --directory of words
-    name, in their order. Each one starts at each of folders and at the one
-    before it. More than MAX_FOLDERS are refused: each rule looks at each word in
-    each folder."""
-    found = []
+def folder_options(words):
+    """Yield the place of each option -C, --chdir and --directory in words, and a list
+    with its value: a part of the word, the next word, or nothing."""
     for at, word in enumerate(words):
         name, equals, _ = word.value.partition("=")
         if long_option(name, "chdir", "directory"):
             given = len(name) + 1 if equals else 0
         elif re.match("-[A-Za-z]*C", name):
             given = name.index("C") + 1
-            given = given if word.value[given:] else 0
         else:
             continue
-        for value in [option_word(word, given)] if given else words[at + 1:at + 2]:
+        yield at, [option_word(word, given)] if given and word.value[given:] else words[at + 1:at + 2]
+
+
+def option_folders(words, folders):
+    """Return the folders that the options -C, --chdir and --directory of words
+    name, in their order. Each one starts at each of folders and at the one
+    before it. More than MAX_FOLDERS are refused: each rule looks at each word in
+    each folder."""
+    found = []
+    for _, values in folder_options(words):
+        for value in values:
             found += [path_below(folder, text) for folder in folders + found[-1:] for text in patterns(value)]
         if len(found) > MAX_FOLDERS:
             raise unreadable("its options name too many folders")
@@ -1419,9 +1426,8 @@ def filed_commands(commands):
 
 def is_repository(path):
     """Report whether the pattern path names a repository that exists: a folder
-    with a .git, a bare repository, or a .git. A path that a variable builds
-    names none."""
-    return UNKNOWN not in path and any(map(repository_at, files(path)))
+    with a .git, a bare repository, or a .git."""
+    return any(map(repository_at, files(path)))
 
 
 def repository_at(file):
@@ -2178,9 +2184,15 @@ def removed_words(name, args):
                 yield other[:-1]
     elif name == "tar" and any(long_option(w.value, "remove-files", "recursive-unlink") for w in args):
         # The first word can be a cluster with no dash.
-        listed = "T" in args[0].value.partition("=")[0] or any(
-            long_option(w.value, "files-from") or re.match("-[A-Za-z]*T", w.value) for w in args)
-        yield [w for w in args if not w.value.startswith("-")] + [LISTED] * listed
+        cluster = args[0].value.partition("=")[0]
+        listed = "T" in cluster or not cluster.startswith("-") and "C" in cluster or any(
+            long_option(w.value, "files-from", "add-file") or re.match("-[A-Za-z]*T", w.value) for w in args)
+        folders = [value for _, values in folder_options(args) for value in values]
+        kept = [w for w in args if not w.value.startswith("-")]
+        # With --recursive-unlink, tar takes away what is in the folder of an option.
+        if not any(long_option(w.value, "recursive-unlink") for w in args):
+            kept = [w for w in kept if w not in folders]
+        yield kept + [LISTED] * (listed or len(folders) > 1)
     elif name == "zip":
         short, long, other = options_of(args, "")
         if has(short, long, "m", "move"):
@@ -2194,7 +2206,7 @@ def removal_refusal(why):
                   "folder. Remove a worktree with `git worktree remove` first. For another place, ask the user")
     else:
         places = ("A member removes files only in %s, in its own data or probe folder in outputs/, and below a temporary "
-                  "folder. Give the path as text, or set its variable one time to a fixed text in the same call. For "
+                  "folder. Give the path as text, or set its variable one time with `NAME=<text>` in the same call. For "
                   "another place, ask the lead" % ("its own worktree" if GIT_CLASS else "the project"))
     return Refusal("removal", "%s. %s" % (why, places))
 
@@ -2208,28 +2220,33 @@ def path_refusal(word, why):
     return Refusal("destructive", "'%s' %s" % (shown(word), why))
 
 
+def unguarded(word):
+    """Return word with each ${x:?} as ${x} when bash surely sets each variable of it:
+    a value from outside the call can name each place."""
+    if not word.known:
+        return word
+    word = copy.copy(word)
+    word.parts = [(re.sub(r"(?s):\?.*", "}", text) if kind == UNKNOWN else text, kind) for text, kind in word.parts]
+    return word
+
+
 def check_recursive(words, behind):
     """Refuse a recursive rm of words when the call does not say which paths go, or
     when one of them can hold more than the member made. behind is true when
-    another program starts rm. Return the words, each ${x:?} as ${x}."""
+    another program starts rm."""
     if behind:
         raise Refusal("destructive", "do not run a recursive rm behind another program: the paths come when it runs. "
                       "Write each path in full")
-    found = []
     for word in words:
-        plain = copy.copy(word)
-        plain.parts = [(re.sub(r"(?s):\?.*", "}", text) if kind == UNKNOWN else text, kind) for text, kind in word.parts]
-        found.append(plain)
-        paths = split_patterns(plain)
+        paths = split_patterns(word)
         if not word.known or any(UNKNOWN in path for path in paths):
             raise Refusal("destructive", "the guard cannot know the path '%s': its value can be empty. Write the path out, or "
-                          "set the variable before, one time, to a fixed text, as a command of its own. For a folder of "
+                          "set the variable before, one time, with `NAME=<text>` as a command of its own. For a folder of "
                           "`mktemp -d`, write `\"${D:?}\"`" % shown(word))
         if word.bare.startswith("~") or not all(path.startswith("/") for path in paths):
             raise path_refusal(word, "is no absolute path. Write each path in full")
         for path in paths:
             check_wide(word, path)
-    return found
 
 
 def check_wide(word, path):
@@ -2505,14 +2522,22 @@ class Call:
             if paths == ALWAYS or "xargs" in wrappers or any(broad(p) for p in paths if not (in_find and p.value == "{}")):
                 raise destructive_refusal(name)
         for removed in removed_words(name, args):
-            if name == "rm" and recursive(args):
-                removed = check_recursive(removed, in_find or "xargs" in wrappers)
+            if name == "rm":
+                removed = [unguarded(w) for w in removed]
+                if recursive(args):
+                    check_recursive(removed, in_find or "xargs" in wrappers)
             if "xargs" in wrappers:
                 raise removal_refusal("xargs gives the paths when it runs")
             folder = self.removal_folder(command, words[0])
+            removed = [w for w in removed if not (in_find and w.value == "{}")]
             if name == "tar":
-                folder = last_folder(args, folder)
-            check_removal(name, [w for w in removed if not (in_find and w.value == "{}")], folder)
+                # An option for the folder counts for the names after it.
+                before = args[:next((at for at, _ in folder_options(args)), len(args))]
+                check_removal(name, [w for w in removed if w in before], folder)
+                removed, folder = [w for w in removed if w not in before], last_folder(args, folder)
+            check_removal(name, removed, folder)
+        if name == "tar" and any(w.value.startswith("TAR_OPTIONS=") for c in self.commands for w in c.assigned + c.words):
+            raise removal_refusal("TAR_OPTIONS can give tar an option that removes files")
 
     def removal_folder(self, command, program):
         """Return the folder where the word program of command starts: the one of

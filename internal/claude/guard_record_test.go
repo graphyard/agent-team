@@ -346,6 +346,8 @@ const reasonCases = `
 developer | rm -r x | 'x' is no absolute path. Write each path in full
 developer | rm -r ~x~ | the guard cannot know the path
 developer | rm -r "$D"/* | the path '$D/*': its value can be empty. Write the path out, or
+developer | rm -r "$D" | set the variable before, one time, with ~NAME=<text>~ as a command of its own
+developer | TAR_OPTIONS=-v tar -tf /tmp/a.tar | TAR_OPTIONS can give tar an option that removes files
 developer | D=$(mktemp -d); rm -r "$D" | For a folder of ~mktemp -d~, write ~"${D:?}"~
 developer | rm -r /tmp/a* | '/tmp/a*' can name the files of other sessions. Write the names out
 developer | rm -r /tmp | '/tmp' holds more than your own files
@@ -361,7 +363,7 @@ developer | rm -f {repo}/f | '{repo}/f' is not a place where this member removes
 developer | rm -f {repo}/f | only in its own worktree, in its own data or probe folder in outputs/, and below
 developer | rm -f {repo}/f | For another place, ask the lead
 developer | rm -f "$D/f" | the guard cannot know the path
-developer | rm -f "$D/f" | set its variable one time to a fixed text in the same call
+developer | rm -f "$D/f" | set its variable one time with ~NAME=<text>~ in the same call
 developer | xargs rm -f <l | xargs gives the paths when it runs. A member removes files only
 lead | git push origin "$r" | the guard cannot know the ref '$r'
 lead | rm -f {repo}/f | '{repo}/f' is not a place where the lead removes files
@@ -385,7 +387,7 @@ func TestGuardReasons(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
 	fill := strings.NewReplacer("{repo}", f.root, "~", "`").Replace
-	compared := testutil.CountCases(t, 33)
+	compared := testutil.CountCases(t, 35)
 	for _, row := range tableRows(t, reasonCases, 3) {
 		command, want := fill(row[1]), fill(row[2])
 		input := hookInput(t, guardBash, f.worktree, commandInput(command))

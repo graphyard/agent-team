@@ -26,7 +26,9 @@ is the one home of their behavior and limits.
   `archive/`: the first is the work of a developer, the second the only copy.
 - **A path that the guard cannot know** is refused. Two forms pass: an unknown
   part below a fixed start in an own place, and a variable that holds the result of
-  `mktemp`. For `mv` and `zip`, which can take a folder, the start itself must be in
+  `mktemp`, in a form where the guard knows the folder of the new path: `$(mktemp)` with
+  only `-d`, `-q` and one fixed template.
+  For `mv` and `zip`, which can take a folder, the start itself must be in
   an own place too, because the unknown part can be empty. For `find`, `rsync` and
   `tar` no unknown part passes, because it can also be a link.
 - **A variable with a blank and no quotes** gives more than one word, as in bash.
@@ -36,8 +38,15 @@ is the one home of their behavior and limits.
   an own place and is not broad. ADR 0044 refused each one. A path from a variable passes
   only when bash surely sets the variable before, to a fixed text. The result of `mktemp`
   passes only as `"${D:?}"`, because `:?` stops the command when the value is empty.
-  Each other result of a program, a relative path, the top of a repository, and a glob in a broad folder
-  stay refused.
+  `:?` counts for each `rm`, also with no `-r`: rule 1 asks members to write it, so a safer
+  form must not be refused where the plain one passes. Each other result of a program, a
+  relative path, the top of a repository, and a glob in a broad folder stay refused.
+- **A `TMPDIR` that holds the home folder** is no temporary folder. With `TMPDIR=$HOME` or a
+  folder above it, each folder of the user would be an own place, and the rule would stop
+  nothing there.
+- **`tar --remove-files`** passes with at most one folder option, because the names before
+  and after a second one belong to different folders. A call that sets `TAR_OPTIONS` runs no
+  `tar`: the variable can add the option.
 - **The session environment.** A command that prints each variable of the session
   into a file is refused. A dump that is only shown passes. A filter after a dump
   counts as a dump.

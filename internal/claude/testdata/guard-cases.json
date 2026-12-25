@@ -534,6 +534,7 @@
   {"member": "developer", "folder": "wt", "command": "cat -- '{task}/log.md'", "want": "task-read", "why": "-- ends the options of cat"},
   {"member": "developer", "folder": "wt", "command": "cat - '{task}/log.md'", "want": "task-read", "why": "- and a file"},
   {"member": "developer", "folder": "wt", "command": "cat '{task}/log.md' <> '{scratch}/copy'", "want": "task-read", "why": "<> is no redirection of the output"},
+  {"member": "developer", "folder": "wt", "command": "cat '{task}/log.md' 1<> '{scratch}/copy'", "want": "task-read", "why": "1<> does not hide the read"},
   {"member": "developer", "folder": "wt", "command": "cat <> '{task}/log.md'", "want": "task-read", "why": "a file opened for reading and writing is input"},
   {"member": "developer", "folder": "wt", "command": "sed -n -e 1p --file='{scratch}/script.sed' '{task}/log.md'", "want": "pass", "why": "a script in a file, after a script that prints"},
   {"member": "developer", "folder": "wt", "command": "sed -s '1,5p' '{task}/log.md'", "want": "pass", "why": "an option cluster with no n"},
