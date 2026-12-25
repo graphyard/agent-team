@@ -71,3 +71,8 @@ says what was not checked, and a caller that must know it reads stderr.
 - [User guide](../07-user-guide.md), [Glossary](../08-glossary.md)
 - [Commands](../20-config-generator.md#10-commands), [Project files](../20-config-generator.md#72-project-files)
 - [Plan of this change](../80-development/plans/2026-12-24-cli-first-steps-plan.md)
+
+## Notes
+
+- 2026-12-25: The steps to restart one member with their amendment of ADR 0049, and the rejected rows on the limit of a list and on a table of the commands, came after the landing: they were decided with this change and not recorded, by commit `11c68d64`.
+- 2026-12-25: The reason against a first task with `send` is gone: `start` now waits until a member accepts a message, by [ADR 0056](0056-ready-accepts-a-message.md). The quick start stays as it is, for the other reason in "Decision": the lead asks its questions in its terminal.
