@@ -1123,7 +1123,7 @@ def changing_words(commands):
         # The callback of mapfile runs, and declare -i and -n make a later assignment calculate or set
         # another variable.
         lasts = "-\\w*C" if name in ("mapfile", "readarray") else "-\\w*[in]" if name in SETTERS else "(?!)"
-        if any(w.built or re.search(r"[$`\[]", w.value) or re.match(lasts, w.value) for w in args):
+        if any(w.built or "[" in w.value or re.match(lasts, w.value) for w in args):
             return None
         found += [w.value for w in args]
     return found

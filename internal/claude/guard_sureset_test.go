@@ -251,7 +251,9 @@ func otherChanges() []string {
 		"O=-v; test $O x[{w}=0]", "O=-v; printf $O {w} 0", "set -- {w}; unset $1", "f() { read $1 <<<0; }; f {w}",
 		"shopt -s lastpipe; echo 0 | read {w}", ": ${{w}::=0}", "P={w}; : ${!P:=0}", "eval {w}=0",
 		"source /dev/stdin <<<{w}=0", "unset {w} EXIT",
-		"readarray -c1 -C 'unset {w}; :' y <<<x",
+		"readarray -c1 -C 'unset {w}; :' y <<<x", `P='$(( {w}=0 ))'; : "${P@P}"`,
+		"[ -v 'x[{w}=0]' ]", "read 'x[{w}=0]' <<<a", "unset 'x[{w}=0]'", "printf -v 'x[{w}=0]' a",
+		"[[ {w}=0 -ne 1 ]]", "[[ {w}=0 -lt 1 ]]", "[[ {w}=0 -le 1 ]]", "[[ {w}=0 -gt 1 ]]", "[[ {w}=0 -ge 1 ]]",
 	}
 }
 
@@ -264,7 +266,7 @@ func nameSpellings() []string {
 		`{n}`, `"{n}"`, `'{n}'`, `\{n}`, `{f}"{r}"`, `$'\x44{r}'`, `{{n},Q}`, `{Q,{n}}`, `{{n},}`,
 		`{f}{{r},Q}`, `{C..E}{r}`,
 		`$N`, `"$N"`, `${N}`, `${M#a}`, `"${M#a}"`, `"${M:1}"`, `$(echo {n})`, `"$(echo {n})"`,
-		"`echo {n}`", `[C-E]{r}`,
+		"`echo {n}`", `[C-E]{r}`, "{f}\\\n{r}",
 	}
 }
 
@@ -356,7 +358,7 @@ func TestGuardBuiltinsAgreeWithBash(t *testing.T) {
 			}
 		}
 	}
-	checkSet(t, setCount{calls: 23515, lost: 21581, passes: 84, needless: 978}, commands, forms)
+	checkSet(t, setCount{calls: 24605, lost: 22487, passes: 86, needless: 1105}, commands, forms)
 }
 
 // TestGuardKeepsSureVariable puts calls that change no variable of the delete
@@ -366,7 +368,8 @@ func TestGuardKeepsSureVariable(t *testing.T) {
 	t.Parallel()
 	calls := []string{
 		`[ -d "$X" ]`, `[ "$X" = a ]`, `test -n "$X"`, `[[ -n a ]]`, `[[ $X == a* ]]`, "ls .", "echo let",
-		`printf '%s\n' "$X"`, "printf a", "trap 'echo \"$X\"' EXIT", "trap - 0", `read -r -p "" Y </dev/null`,
+		`printf '%s\n' "$X"`, "printf a", `printf -v Y %s "$X"`,
+		"trap 'echo \"$X\"' EXIT", "trap - 0", `read -r -p "" Y </dev/null`,
 		"export Y=a", "declare -r Y=a", "unset Y", "mapfile -t Y </dev/null", "readarray -t Y </dev/null", "wait",
 		"Y[1]=a", "Y=(a b)", `echo "${X:-a}" "${X:0:2}" "${X: 1}" "${Y[@]}" "${Y[1]}" "${#X}" "${!Y[@]}" "${!Y*}"`,
 		`echo "${X%/*}" "${X//a/b}"`, "echo a >/dev/null", "echo {a,b}", "for i in 1 2; do echo $i; done",
@@ -376,7 +379,7 @@ func TestGuardKeepsSureVariable(t *testing.T) {
 		commands = append(commands, "TREE=/tmp/x/d; "+call+`; rm -r "$TREE/a"`)
 		forms = append(forms, "TREE="+keptValue+"; "+call+`; rec "$TREE"`)
 	}
-	checkSet(t, setCount{calls: 25, passes: 25}, commands, forms)
+	checkSet(t, setCount{calls: 26, passes: 26}, commands, forms)
 }
 
 // guardWords are the builtins and the keywords of bash, and each word that the guard
