@@ -4,7 +4,6 @@
 package main
 
 import (
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -259,8 +258,8 @@ func isHelp(arg string) bool { return arg == "-h" || arg == "-help" || arg == "-
 
 // read finds the command of args and reads its flags and arguments. No args are
 // the command help. It returns a *nameError for an unknown command, a
-// *usageError for a wrong command line, and flag.ErrHelp when the command line
-// asks for the help of the command.
+// *usageError for a wrong command line, which matches flag.ErrHelp when the command
+// line asks for the help of the command.
 func read(args []string) (*command, *call, error) {
 	name, rest := nameHelp, args
 	if len(args) > 0 {
@@ -306,9 +305,6 @@ func (d *command) parse(args []string) (*call, error) {
 	// Parse stops at each argument, so it goes on behind it.
 	for {
 		err := fs.Parse(args)
-		if errors.Is(err, flag.ErrHelp) {
-			return nil, flag.ErrHelp
-		}
 		if err != nil {
 			return nil, &usageError{flagError(err)}
 		}
