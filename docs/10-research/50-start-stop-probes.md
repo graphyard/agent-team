@@ -7,7 +7,7 @@ S2a1 of the [orchestrator design](../40-orchestrator.md). Later probes tried one
 the app for several cores, the start and the end of a core, and, on 2026-12-24, a first
 message to a member on the trust prompt, members with a Claude config of their own, members with a private herdr name
 and listed variables, and `claude auth status`. The last ones ran `agent-team start` and `stop` with real members. On
-2026-12-25 the quick start of the README ran three times, and a probe asked when `hc send` accepts a message.
+2026-12-25 the quick start of the README ran three times, and two probes asked when `hc send` accepts a message.
 
 The user ran these probes outside the team. Each probe had its own core with an
 `at-test-*` name and scratch XDG folders. The cores are stopped. The running
@@ -306,14 +306,25 @@ snows: small dots move through the banner, for as long as the probe looked. This
 /snow to turn off
 ```
 
-*Inference* from these numbers: `hc send` types when the output was quiet for about 1 second, or when the terminal is
-about 10 seconds old. It waits 5 seconds for one of the two, and then refuses. The snow never pauses for a second, so
-only the age ends the wait. The manual text in the `hc` program names a "startup age limit" of `send`, with no number.
-The members that started again got the message before any snow began.
+**A second probe** on the same day, with the same versions, started the team 9 times in three ways. "Age" waits after
+`start` until each member is idle, says "auto mode on", and has a terminal that is 6 seconds old. "Reduced motion" has
+[`"prefersReducedMotion": true`](https://code.claude.com/docs/en/accessibility#accessibility-settings) in the settings
+file of each member.
 
-Not known: whether a member that started again snows later when it gets no message, whether
-[`prefersReducedMotion`](https://code.claude.com/docs/en/accessibility#accessibility-settings) stops the snow, and what a
-`send` does that begins at an age of 3.2 to 6.7 seconds. None of the probe began there.
+| Way | Starts | A `send` right after it | Seconds from the start to ready | Seconds of an accepted `send` |
+|---|---|---|---|---|
+| As `start` was | 2 | Refused, 4 of 4, at an age of 1.6 to 4.7 seconds | 2.2 and 6.8 | None |
+| Age | 5 | Accepted, 20 of 20, at an age of 6.1 to 6.3 seconds | 6.6 to 7.0 | 3.9 to 4.2 |
+| Reduced motion | 2 | Accepted, 4 of 4, at an age of 1.6 to 2.2 seconds | 2.1 and 2.6 | 0.2 to 0.9 |
+
+With reduced motion, the screen of the four members with no message did not change in 5 seconds, and no snow line came.
+Four members that started again snowed, from 0.8 to 1.3 seconds after their first `idle`.
+
+*Inference* from both probes: `hc send` types when the output was quiet for about 1 second, or when the terminal is
+about 10 seconds old. It waits 5 seconds for one of the two, and then refuses. The snow keeps the output moving, so only
+the age ends the wait. A `send` that begins at an age of 6 seconds reaches it in time. The manual text in the `hc`
+program names a "startup age limit" of `send`, with no number. The members that started again in the first probe got the
+message at their first `idle`, and so before the snow.
 
 ## What the docs and the schema say
 
