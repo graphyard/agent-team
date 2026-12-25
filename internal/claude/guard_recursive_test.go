@@ -437,8 +437,12 @@ func TestGuardShellVariables(t *testing.T) {
 	names = slices.Compact(names)
 	top := filepath.Join(t.TempDir(), "top")
 	makeRecursiveLayout(t, top)
-	// The control is a name that bash does not know.
-	commands := []string{"D=" + top + `/tmp/d; rm -r "$D/x"`}
+	// The controls are names that bash does not know.
+	commands := []string{
+		"D=" + top + `/tmp/d; rm -r "$D/x"`, "OPTS=" + top + `/tmp/d; rm -r "$OPTS/x"`,
+		"ID=" + top + `/tmp/d; rm -r "$ID/x"`,
+	}
+	controls := len(commands)
 	for _, name := range names {
 		run := name + `=/tmp/x; cd /; read -r </dev/null; mapfile </dev/null; getopts a: o -a b; [[ a =~ a ]]
 			true | true; echo "$` + name + `"`
@@ -450,11 +454,11 @@ func TestGuardShellVariables(t *testing.T) {
 		commands = append(commands, name+"="+top+`/tmp/d; rm -r "$`+name+`/x"`)
 	}
 	for i, got := range commandDecisions(t, layoutGuard(t, top, memberDev), top, strings.TrimSpace, commands) {
-		if want := ruleDestructive; i > 0 && got != want || i == 0 && got != pass {
+		if want := ruleDestructive; i >= controls && got != want || i < controls && got != pass {
 			t.Errorf("%s: decision %q", commands[i], got)
 		}
 	}
-	if len(commands) < 20 {
-		t.Errorf("%d variables change, want at least 20", len(commands)-1)
+	if len(commands)-controls < 20 {
+		t.Errorf("%d variables change, want at least 20", len(commands)-controls)
 	}
 }

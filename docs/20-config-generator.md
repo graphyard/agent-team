@@ -2704,8 +2704,9 @@ guard never chases them. A form of them that passes is not a defect:
 - Another interpreter, such as `python -c`, `perl -e` and `node -e`.
 - `eval`, and a command or a path that a variable or an expansion builds. The
   guard refuses `eval`, a program name that a variable builds, and a
-  destructive command on a built path today. Each refusal stays; a form of the
-  item that passes is not a defect.
+  destructive command on a built path, but for a recursive `rm` whose path it
+  surely knows. Each refusal stays; a form of the item that passes is not a
+  defect.
 - An alias, and a function.
 - A script that the member wrote and then runs.
 - A change of the environment, such as `export GIT_DIR`.

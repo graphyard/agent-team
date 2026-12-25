@@ -72,6 +72,7 @@ def refuse(tool, rule, reason, text):
 # Edit, Write and NotebookEdit. It prints a deny decision or nothing, and never allows a
 # call. The constants MEMBER, STATE, GIT_CLASS, ROOT, WORK, SESSION_DIR and
 # START come before the shared part.
+import copy
 import fnmatch
 import functools
 import itertools
@@ -672,6 +673,7 @@ def home():
     return os.path.expanduser("~")
 
 
+@functools.lru_cache(maxsize=None)
 def worktree_roots():
     """Return the folder of each worktree of each task in the work root."""
     work = real(WORK)
@@ -948,12 +950,22 @@ def literal(text):
     return GLOB.sub(r"[\g<0>]", text)
 
 
+def unquoted(pattern):
+    """Return the text that pattern names when each glob character is quoted."""
+    return QUOTED_GLOB.sub(r"\1", pattern)
+
+
+def has_glob(pattern):
+    """Report whether pattern has a glob character that is not quoted."""
+    return bool(GLOB.search(QUOTED_GLOB.sub("", pattern)))
+
+
 def files(pattern):
     """Return the files that the glob pattern names. A pattern with no glob
     character, or only quoted ones, names itself: a look at the folder for each
     word of a long quoted text can take longer than the time limit."""
-    if not GLOB.search(QUOTED_GLOB.sub("", pattern)):
-        return [QUOTED_GLOB.sub(r"\1", pattern)]
+    if not has_glob(pattern):
+        return [unquoted(pattern)]
     import glob  # Only a pattern needs it.
 
     return glob.glob(pattern)
@@ -1107,7 +1119,7 @@ def set_texts(commands, text):
 # empty value stops the command.
 WHOLE_VALUE = re.compile(r"\$(?:(\w+)|\{(\w+)(:\?.*)?\})", re.S)
 # The variables that bash sets by itself (TestGuardShellVariables).
-SHELL_VARIABLES = re.compile("BASH.*|COMP_.*|EPOCH.*|OPT.*|S?RANDOM|(OLD)?PWD|[EP]?P?U?ID|_|COPROC|DIRSTACK|FUNCNAME|GROUPS|"
+SHELL_VARIABLES = re.compile("BASH.*|COMP_.*|EPOCH.*|OPT(ARG|ERR|IND)|S?RANDOM|(OLD)?PWD|E?UID|PPID|_|COPROC|DIRSTACK|FUNCNAME|GROUPS|"
                              "HISTCMD|LINENO|MAPFILE|PIPESTATUS|REPLY|SECONDS|SHELLOPTS|SHLVL")
 
 
@@ -1121,7 +1133,9 @@ def mark_known(commands, found_at, text):
     known = {}
 
     def is_known(word, number):
-        for at, part in [(at, part) for at, (part, kind) in enumerate(word.parts) if kind == UNKNOWN]:
+        for at, (part, kind) in enumerate(word.parts):
+            if kind != UNKNOWN:
+                continue
             match = WHOLE_VALUE.fullmatch(part)
             if not match or (match[1] or match[2]) not in known:
                 return False
@@ -1136,13 +1150,15 @@ def mark_known(commands, found_at, text):
 
     for name, (number, value, made) in found_at.items():
         command = commands[number]
-        fixed = value.value and not value.bare.startswith("~") and is_known(value, number)
-        if not free and name not in KNOWN and not SHELL_VARIABLES.fullmatch(name) and command.sure and not (
-                command.words or command.redirects) and (made or fixed):
+        if free or name in KNOWN or SHELL_VARIABLES.fullmatch(name):
+            continue
+        if not command.sure or command.words or command.redirects:
+            continue
+        if made or value.value and not value.bare.startswith("~") and is_known(value, number):
             known[name] = number, made
     for number, command in enumerate(commands):
         for word in command.words:
-            word.known = not word.built or is_known(word, number)
+            word.known = is_known(word, number)
 
 
 def split_words(word):
@@ -1461,9 +1477,12 @@ def is_repository(path):
     """Report whether the pattern path names a repository that exists: a folder
     with a .git, a bare repository, or a .git. A path that a variable builds
     names none."""
-    return UNKNOWN not in path and any(
-        os.path.lexists(os.path.join(file, ".git")) or os.path.isfile(os.path.join(file, "HEAD"))
-        or os.path.basename(file) == ".git" and os.path.lexists(file) for file in files(path))
+    return UNKNOWN not in path and any(map(repository_at, files(path)))
+
+
+def repository_at(file):
+    return (os.path.lexists(os.path.join(file, ".git")) or os.path.isfile(os.path.join(file, "HEAD"))
+            or os.path.basename(file) == ".git" and os.path.lexists(file))
 
 
 def init_paths(options, args, folder):
@@ -2241,14 +2260,21 @@ def recursive(args):
     return "r" in short or has(short, long, "R", "recursive")
 
 
-def check_recursive(words):
+def path_refusal(word, why):
+    return Refusal("destructive", "'%s' %s" % (shown(word), why))
+
+
+def check_recursive(words, behind):
     """Refuse a recursive rm of words when the call does not say which paths go, or
-    when one of them can hold more than the member made. Return the words, each
-    ${x:?} as ${x}."""
+    when one of them can hold more than the member made. behind is true when
+    another program starts rm. Return the words, each ${x:?} as ${x}."""
+    if behind:
+        raise Refusal("destructive", "do not run a recursive rm behind another program: the paths come when it runs. "
+                      "Write each path in full")
     found = []
     for word in words:
-        parts = [(re.sub(r"(?s):\?.*", "}", text) if kind == UNKNOWN else text, kind) for text, kind in word.parts]
-        plain = Word(word.value, word.bare, True, word.quoted, parts, word.texts, word.splits)
+        plain = copy.copy(word)
+        plain.parts = [(re.sub(r"(?s):\?.*", "}", text) if kind == UNKNOWN else text, kind) for text, kind in word.parts]
         found.append(plain)
         paths = split_patterns(plain)
         if not word.known or any(UNKNOWN in path for path in paths):
@@ -2256,7 +2282,7 @@ def check_recursive(words):
                           "set the variable before, one time, to a fixed text, as a command of its own. For a folder of "
                           "`mktemp -d`, write `\"${D:?}\"`" % shown(word))
         if word.bare.startswith("~") or not all(path.startswith("/") for path in paths):
-            raise Refusal("destructive", "'%s' is no absolute path. Write each path in full" % shown(word))
+            raise path_refusal(word, "is no absolute path. Write each path in full")
         for path in paths:
             check_wide(word, path)
     return found
@@ -2266,15 +2292,17 @@ def check_wide(word, path):
     """Refuse a recursive rm of the glob pattern path, which word gives, when it can
     take more than the member made."""
     parts = path.split("/")
-    globs = [at for at, part in enumerate(parts) if GLOB.search(QUOTED_GLOB.sub("", part))]
-    start = QUOTED_GLOB.sub(r"\1", "/".join(parts[:globs[0]])) or "/" if globs else ""
-    if globs and holds_much(real(start)) or any(parts[at].startswith(".") and fnmatch.fnmatchcase("..", parts[at]) for at in globs):
-        raise Refusal("destructive", "'%s' can name the files of other sessions. Write the names out" % shown(word))
+    globs = [at for at, part in enumerate(parts) if has_glob(part)]
+    if globs:
+        start = unquoted("/".join(parts[:globs[0]])) or "/"
+        dots = any(parts[at].startswith(".") and fnmatch.fnmatchcase("..", parts[at]) for at in globs)
+        if dots or holds_much(real(start)):
+            raise path_refusal(word, "can name the files of other sessions. Write the names out")
     for target in map(entry, files(path)):
         if holds_much(target):
-            raise Refusal("destructive", "'%s' holds more than your own files. Remove what is in it by name" % shown(word))
-        if is_repository(literal(target)):
-            raise Refusal("destructive", "'%s' is the top of a repository or a .git. Remove what is in it by name" % shown(word))
+            raise path_refusal(word, "holds more than your own files. Remove what is in it by name")
+        if repository_at(target):
+            raise path_refusal(word, "is the top of a repository or a .git. Remove what is in it by name")
 
 
 def entry(path):
@@ -2306,8 +2334,8 @@ def check_removal(name, words, folder):
                 raise removal_refusal("the guard cannot know the path '%s'" % shown(word))
             continue
         # A glob can also name a file that is not there yet.
-        fixed = QUOTED_GLOB.sub(r"\1", os.path.join(os.path.dirname(path), "x"))
-        for file in files(path) + ([fixed] if GLOB.search(QUOTED_GLOB.sub("", path)) else []):
+        fixed = unquoted(os.path.join(os.path.dirname(path), "x"))
+        for file in files(path) + ([fixed] if has_glob(path) else []):
             for target in {entry(file)} | ({real(file)} if name in FOLLOWERS or file.endswith("/") else set()):
                 if holds_protected(target):
                     refuse_protected()
@@ -2520,9 +2548,9 @@ class Call:
             self.find(command, words[0], args)
         elif name in ("sed", "gsed"):
             check_sed(args)
-            shown = printed_files(args)
-            if shown is not None:
-                check_task_read(command, shown, self.cwd)
+            printed = printed_files(args)
+            if printed is not None:
+                check_task_read(command, printed, self.cwd)
         elif name == "cat" and not in_find:
             check_task_read(command, check_cat(command, args), self.cwd)
         elif name == "tee":
@@ -2532,12 +2560,9 @@ class Call:
         for paths in destructive_paths(name, args):
             if paths == ALWAYS or "xargs" in wrappers or any(broad(p) for p in paths if not (in_find and p.value == "{}")):
                 raise destructive_refusal(name)
-        deep = name == "rm" and recursive(args)
-        if deep and (in_find or "xargs" in wrappers):
-            raise Refusal("destructive", "do not run a recursive rm behind another program: the paths come when it runs. "
-                          "Write each path in full")
         for removed in removed_words(name, args):
-            removed = check_recursive(removed) if deep else removed
+            if name == "rm" and recursive(args):
+                removed = check_recursive(removed, in_find or "xargs" in wrappers)
             if "xargs" in wrappers:
                 raise removal_refusal("xargs gives the paths when it runs")
             folder = self.removal_folder(command, words[0])
