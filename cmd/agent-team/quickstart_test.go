@@ -89,7 +89,6 @@ func blockProblems(block string, calls [][]string) []string {
 	if regexp.MustCompile(`(?m)^ *(claude setup-token|read |agent-team hc .* attach ).*\n\s*\S`).MatchString(block) {
 		problems = append(problems, "a line after a program that reads the terminal")
 	}
-	started := false
 	for _, args := range calls {
 		cmd, c, err := read(args)
 		if err != nil {
@@ -99,10 +98,6 @@ func blockProblems(block string, calls [][]string) []string {
 		needs := slices.Contains([]string{nameStart, nameHC, nameStatus, nameStop}, cmd.name)
 		if needs && len(c.rest) == 0 {
 			problems = append(problems, "no session: start needs one, and macOS cannot find the team")
-		}
-		started = started || cmd.name == nameStart
-		if started && len(c.passed) > 0 && c.passed[0] == "send" {
-			problems = append(problems, "a send after a start: hc refuses it while the member settles")
 		}
 	}
 	return problems
@@ -165,8 +160,8 @@ func TestQuickStart(t *testing.T) {
 func TestBlockProblems(t *testing.T) {
 	t.Parallel()
 	const comment, after, noSession, refused = "a comment", "a line after", "no session", "agent-team refuses it"
-	const early, send = "a send after a start", "agent-team hc \"$dir\" -- send lead \"Hi.\"\n"
-	compared := testutil.CountCases(t, 19)
+	const send = "agent-team hc \"$dir\" -- send lead \"Hi.\"\n"
+	compared := testutil.CountCases(t, 17)
 	for _, tt := range []struct{ name, block, want string }{
 		{"a comment line", "# build it\nagent-team build\n", comment},
 		{"a comment after a command", "claude setup-token # one year\n", comment},
@@ -180,10 +175,8 @@ func TestBlockProblems(t *testing.T) {
 		{"a flag that build has not", "dir=$(agent-team build --tem x)\n", refused},
 		{"an unknown command", "agent-team bild\n", refused},
 		{"start with no session", "agent-team start\n", noSession},
-		{"send after start", "agent-team start \"$dir\"\n" + send, early},
-		{"send some lines after start", "agent-team start \"$dir\"\nagent-team status \"$dir\"\n" + send, early},
+		{"send after start", "agent-team start \"$dir\"\n" + send, ""},
 		{"only send", send, ""},
-		{"send before start", send + "agent-team start \"$dir\"\n", ""},
 		{"read in a loop", "while read -r name; do\n  agent-team hc \"$dir\" -- label \"$name\" a=b\ndone\n", ""},
 		{"read and export", "read -rs TOKEN && export TOKEN\n", ""},
 		{"attach at the end", "agent-team start \"$dir\"\nagent-team hc \"$dir\" -- attach lead\n", ""},

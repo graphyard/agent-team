@@ -7,7 +7,8 @@ S2a1 of the [orchestrator design](../40-orchestrator.md). Later probes tried one
 the app for several cores, the start and the end of a core, and, on 2026-12-24, a first
 message to a member on the trust prompt, members with a Claude config of their own, members with a private herdr name
 and listed variables, and `claude auth status`. The last ones ran `agent-team start` and `stop` with real members. On
-2026-12-25 the quick start of the README ran three times, and two probes asked when `hc send` accepts a message.
+2026-12-25 the quick start of the README ran three times, two probes asked when `hc send` accepts a message, and a live
+check tried the changed `start`.
 
 The user ran these probes outside the team. Each probe had its own core with an
 `at-test-*` name and scratch XDG folders. The cores are stopped. The running
@@ -325,6 +326,20 @@ about 10 seconds old. It waits 5 seconds for one of the two, and then refuses. T
 the age ends the wait. A `send` that begins at an age of 6 seconds reaches it in time. The manual text in the `hc`
 program names a "startup age limit" of `send`, with no number. The members that started again in the first probe got the
 message at their first `idle`, and so before the snow.
+
+**The live check of the changed `start`** ran on the same day, with the same versions, on commit `fcf65ac0`. `start` waited
+until the screen of each member stood still for 1.5 seconds, or the member was 6 seconds old
+([ADR 0056](../90-decisions/0056-ready-accepts-a-message.md)). Right after each start, `agent-team hc <session> -- send`
+went to the members at one time.
+
+| Way | Starts | A `send` right after it | Seconds of `start` | Seconds of an accepted `send` |
+|---|---|---|---|---|
+| With reduced motion | 5 | Accepted, 20 of 20, at an age of 2.8 to 3.8 seconds | 3.1 to 4.0 | 0.24 to 0.27 |
+| The setting taken out, so that the member snowed | 2 | Accepted, 8 of 8, at an age of 6.0 to 6.1 seconds | 6.3 | 4.2 |
+| With reduced motion and `--task`, to the three members with no task | 1 | Accepted, 3 of 3, at an age of 3.8 to 3.9 seconds | 4.1 | 0.24 |
+| Control: `agent-team` of `origin/main` before the change | 2 | Refused, 8 of 8, at an age of 0.8 to 2.2 seconds | 1.1 and 2.8 | None |
+
+No member worked while `start` waited, so the check does not show what `hc send` does with a young member that works.
 
 ## What the docs and the schema say
 
