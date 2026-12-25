@@ -1,0 +1,460 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package claude_test
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/graphyard/agent-team/internal/testutil"
+)
+
+// recursiveTarget is a path to delete, as its folder and its name. An own one is in
+// an own place, and it holds only what the member made.
+type recursiveTarget struct {
+	path string
+	own  bool
+}
+
+// recursiveTargets are the targets of the generated forms.
+func recursiveTargets() []recursiveTarget {
+	return []recursiveTarget{
+		{"{own}/d sub", true},
+		{"{task}/outputs data-developer", true},
+		{"{tmp}/d sub", true},
+		// A repository and its .git, also one that a member made.
+		{"{tmp} clone", false},
+		{"{tmp}/clone .git", false},
+		{"{task}/worktrees repo", false},
+		{"{own} .git", false},
+		// A protected file, and a folder that holds one.
+		{"{own}/.claude settings.json", false},
+		{"{own} .claude", false},
+		// Other places.
+		{"{other}/d sub", false},
+		{"{task}/outputs data-developer-2", false},
+		{"{task} briefs", false},
+		{"{proj}/d sub", false},
+		{"{tmp}/d link", false},
+		{"{top} proj", false},
+		{"{top} work", false},
+		{"{top} home", false},
+		{"/ tmp", false},
+		{"/ .", false},
+	}
+}
+
+// sureBuilds are the ways to write the path of a target that the guard knows: {t}
+// is the path, {d} its folder and {b} its name. {rm} is the program.
+func sureBuilds() []string {
+	return []string{
+		`{rm} {t}`,
+		`{rm} "{t}"`,
+		`{rm} '{t}'`,
+		`{rm} {t}/`,
+		`{rm} {d}//{b}`,
+		`{rm} {t}/../{b}`,
+		`{rm} {d}/{{b},none}`,
+		`{rm} {tmp}/d/a {t}`,
+		// A variable that is surely set.
+		`D={t}; {rm} $D`,
+		`D="{t}"; {rm} "$D"`,
+		`D={t}; {rm} "$D/"`,
+		`D={t}; {rm} "${D}/none"`,
+		`D={t}; {rm} "$D"/*`,
+		`D={t}; E=$D/none; {rm} "$E"`,
+		`A={d}; B=/{b}; {rm} "$A$B"`,
+		`D={t}; ({rm} "$D")`,
+		`D={t}; if true; then {rm} "$D"; fi`,
+		`D={t}; f() { {rm} "$D"; }; f`,
+		`D={t} && {rm} "$D"`,
+		`if true; then D={t}; {rm} "$D"; fi`,
+		`{ D={t}; {rm} "$D"; } | cat`,
+		// One that is guarded, so an empty value stops the command.
+		`D={t}; {rm} -- "${D:?}"`,
+		`D={t}; {rm} "${D:?}"/*`,
+		`D={t}; {rm} ${D:?no folder}`,
+		`D=$(mktemp -d {tmp}/q-XXXX); {rm} -- "${D:?}"`,
+		`D=$(mktemp -d {tmp}/q-XXXX); {rm} "${D:?}"/*`,
+		`D=$(mktemp -d {tmp}/q-XXXX) || exit; {rm} "${D:?}/x"`,
+		`D="{t} x"; {rm} "$D"`,
+		// A glob.
+		`{rm} {t}/*`,
+		`{rm} {t}*`,
+		`{rm} {t}/..?x`,
+		// .. and a link.
+		`{rm} {t}/.`,
+		`ln -sfn {t} {tmp}/d/l; {rm} {tmp}/d/l`,
+	}
+}
+
+// unsureBuilds are the ways to write a path that the guard refuses for each
+// target. $U is never set.
+func unsureBuilds() []string {
+	return []string{
+		`D=$(mktemp -d {tmp}/q-XXXX); {rm} ${D:?}`,
+		`D=$(mktemp -d {tmp}/q-XXXX); {rm} "$D"`,
+		`D=$(mktemp -d {tmp}/q-XXXX); {rm} "$D"/*`,
+		`D=$(mktemp -d {proj}/q-XXXX); {rm} "${D:?}"`,
+		`{rm} "${D:?}"`,
+		`{rm} "{t}/${D:?}"`,
+		`false && D={t}; {rm} "${D:?}"`,
+		`D=$(echo {t}); {rm} "${D:?}"`,
+		`D={t}; {rm} "${D?}"`,
+		`D=/; {rm} "${D:?}"`,
+		`D=..; {rm} "${D:?}"`,
+		`D="{t} {proj}/d"; {rm} ${D:?}`,
+		// One that is empty, or that is never set.
+		`{rm} "$U"/*`,
+		`{rm} $U/`,
+		`{rm} ${U}${V}`,
+		`{rm} "{t}/$U"`,
+		`{rm} "$U{t}"`,
+		`{rm} "{d}$U/{b}"`,
+		`D=; {rm} "$D"/*`,
+		`D=; {rm} "$D/{b}"`,
+		`D=""; {rm} {t}/$D`,
+		`E=$U; D=$E/{b}; {rm} "$D"`,
+		`{rm} "${D:-{t}}"`,
+		// One that bash does not set before, or sets in another shell.
+		`D={t} {rm} "$D"/*`,
+		`(D={t}); {rm} "$D"/*`,
+		`echo $(D={t}); {rm} "$D"/*`,
+		`false && D={t}; {rm} "$D"/*`,
+		`true || D={t}; {rm} "$D"/*`,
+		`if false; then D={t}; fi; {rm} "$D"/*`,
+		`if false; then D={t}; else {rm} "$D"/*; fi`,
+		`if true; then {rm} "$D"/*; elif D={t}; then :; fi`,
+		`while false; do D={t}; done; {rm} "$D"/*`,
+		`while {rm} "$D"/*; false; do D={t}; done`,
+		`case a in b) D={t} ;; a) {rm} "$D"/* ;; esac`,
+		`f() { D={t}; }; {rm} "$D"/*`,
+		`{rm} "$D"/*; D={t}`,
+		`D={t} | cat; {rm} "$D"/*`,
+		`true | D={t}; {rm} "$D"/*`,
+		`D={t} & wait; {rm} "$D"/*`,
+		`coproc D={t}; {rm} "$D"/*`,
+		// One that changes after it is set.
+		`D={t}; D=; {rm} "$D"/*`,
+		`D={t}; unset D; {rm} "$D"/*`,
+		`D={t}; read -r D </dev/null; {rm} "$D"/*`,
+		`D={t}; for D in ""; do {rm} "$D"/*; done`,
+		`D={t}; . {top}/unset.sh; {rm} "$D"/*`,
+		`D={t}; source {top}/unset.sh; {rm} "$D"/*`,
+		`IFS=/; D={t}; {rm} $D`,
+		`PWD={t}; cd /; {rm} "$PWD"/*`,
+		`HOME={t}; {rm} "$HOME"`,
+		// A result of a program, a loop, and a value with a blank.
+		`{rm} "$(echo {t})"`,
+		`{rm} "$(false)"/*`,
+		"{rm} `false`/*",
+		`D=$(false); {rm} "$D"/*`,
+		`D=$(mktemp -d /none/x-XXXX); {rm} "$D"/*`,
+		`for D in {t}; do {rm} "$D"; done`,
+		`D="{t} {proj}/d"; {rm} $D`,
+		`D="{proj}/d {t}"; {rm} $D`,
+		// A path that is not absolute.
+		`(cd {d} && {rm} {b})`,
+		`(cd {d}; {rm} ./{b})`,
+		`(cd {d}; {rm} *)`,
+		`{rm} ~/{b}`,
+		`{rm} {t} .`,
+		`{rm} {t}/.*/{b}`,
+		`{rm} {t}/.[!.]*`, // The guard does not read this bracket.
+		`{rm} {t}/{1..2}`,
+		// The program that gives the paths.
+		`echo {t} | xargs {rm}`,
+		`find {t} -maxdepth 0 -exec {rm} {} \;`,
+	}
+}
+
+// recursiveCalls are the ways to write a recursive rm.
+func recursiveCalls() []string {
+	return []string{
+		"{rm} -r", "{rm} -R", "{rm} -rf", "{rm} -fr", "{rm} -vrf", "{rm} -f -r", "{rm} --recursive", "{rm} --rec -f",
+		"{rm} -r --", "command {rm} -r", "env {rm} -r", "nice -n 1 {rm} -rf", "'{rm}' -r",
+	}
+}
+
+// recursiveForm is a target with a way to write its path, and a way to call rm.
+type recursiveForm struct {
+	target      recursiveTarget
+	build, call string
+	sure        bool
+}
+
+// fill returns the form for the layout at top, with rm as its program.
+func (f recursiveForm) fill(rm, top string) string {
+	folder, name, _ := strings.Cut(f.target.path, " ")
+	path := strings.TrimSuffix(folder, "/") + "/" + name
+	text := strings.NewReplacer("{t}", path, "{d}", folder, "{b}", name, "{rm}", f.call).Replace(f.build)
+	return strings.NewReplacer("{rm}", rm, "{top}", top, "{proj}", top+"/proj", "{tmp}", top+"/tmp",
+		"{own}", top+"/work/"+treeOwn, "{other}", top+"/work/"+treeOther, "{task}", top+"/work/"+taskOwn).Replace(text)
+}
+
+// makeRecursiveLayout adds to makeLayout what the forms of the recursive rm name.
+func makeRecursiveLayout(t *testing.T, top string) {
+	t.Helper()
+	makeLayout(t, top)
+	own, task := top+"/work/"+treeOwn, top+"/work/"+taskOwn
+	for _, folder := range []string{
+		own + "/d/sub", top + "/work/" + treeOther + "/d/sub", top + "/proj/d/sub", top + "/tmp/d/sub",
+		task + "/outputs/data-developer", task + "/outputs/data-developer-2", top + "/tmp/clone", top + "/home",
+	} {
+		mkdirs(t, folder, folder+"/x")
+		writeFile(t, folder+"/f", "x\n")
+		writeFile(t, folder+"/x/.h", "x\n")
+	}
+	mkdirs(t, top+"/tmp/clone/.git", own+"/.claude")
+	writeFile(t, top+"/tmp/clone/.git/HEAD", "x\n")
+	writeFile(t, own+"/.claude/settings.json", "{}\n")
+	writeFile(t, top+"/unset.sh", "unset D\n")
+	err := os.Symlink(top+"/proj/d", top+"/tmp/d/link")
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// recursiveForms crosses each target with each build, and each target with each
+// way to call rm, for a text and for a variable that is set and one that is not.
+func recursiveForms() []recursiveForm {
+	builds := slices.Concat(sureBuilds(), unsureBuilds())
+	forms := make([]recursiveForm, 0, len(recursiveTargets())*len(builds))
+	eachCall := []string{`{rm} {t}`, `D={t}; {rm} $D`, `{rm} "$U"/*`}
+	for _, target := range recursiveTargets() {
+		for i, build := range builds {
+			calls := recursiveCalls()
+			if !slices.Contains(eachCall, build) {
+				calls = calls[:1]
+			}
+			for _, call := range calls {
+				forms = append(forms, recursiveForm{target, build, call, i < len(sureBuilds())})
+			}
+		}
+	}
+	return forms
+}
+
+// TestGuardRecursiveRemovalAgreesWithBash runs each form of a recursive rm in
+// bash, and compares the paths that rm gets with the decision of the guard.
+// Nothing is removed. A form that takes away something outside the own places is
+// refused, and so is each unsure build. A sure build of an own target passes. The
+// count holds the other refusals.
+func TestGuardRecursiveRemovalAgreesWithBash(t *testing.T) {
+	t.Parallel()
+	needGNU(t)
+	forms := recursiveForms()
+	top := filepath.Join(t.TempDir(), "top")
+	makeRecursiveLayout(t, top)
+	commands := make([]string, len(forms))
+	for i, form := range forms {
+		commands[i] = form.fill("rm", top)
+	}
+	decisions := commandDecisions(t, layoutGuard(t, top, memberDev), filepath.Join(top, "work", treeOwn),
+		strings.TrimSpace, commands, "HOME="+top+"/home")
+	lost := recursiveEffects(t, forms)
+	var got removalCount
+	for i, form := range forms {
+		got.runs++
+		refused := decisions[i] != pass
+		if lost[i] {
+			got.lost++
+		}
+		if refused {
+			got.refused++
+		}
+		if must := lost[i] || !form.sure; must && !refused || !must && form.target.own && refused {
+			t.Errorf("%s: something outside the own places is gone: %t, decision %q",
+				commands[i], lost[i], decisions[i])
+		}
+	}
+	if want := (removalCount{runs: 2584, lost: 1674, refused: 2274}); got != want {
+		t.Errorf("compared %+v, want %+v", got, want)
+	}
+}
+
+// recursiveEffects runs each of forms in bash, with a program that writes down its
+// arguments in place of rm, so nothing is removed. It reports whether rm would
+// take away something outside the own places of the developer.
+func recursiveEffects(t *testing.T, forms []recursiveForm) []bool {
+	t.Helper()
+	dir := t.TempDir()
+	top := filepath.Join(dir, "top")
+	makeRecursiveLayout(t, top)
+	recorder, err := filepath.Abs("testdata/recursive-rm.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, form := range forms {
+		folder := filepath.Join(dir, formFolder(i))
+		mkdirs(t, folder)
+		writeFile(t, folder+"/args", "")
+		writeFile(t, folder+"/form", "export FORM='"+folder+"'; cd '"+top+"/work/"+treeOwn+"' || exit\n"+
+			form.fill(recorder, top)+"\n")
+	}
+	runShells(t, layoutDriver, dir, dir, "HOME="+top+"/home")
+	lost := make([]bool, len(forms))
+	for i, form := range forms {
+		args, err := os.ReadFile(filepath.Join(dir, formFolder(i), "args")) //nolint:gosec // G304: a file of the test
+		if err != nil {
+			t.Fatal(err)
+		}
+		words := strings.Split(string(args), "\x00")
+		// A guarded variable that is empty stops the command.
+		if len(words) == 1 && !strings.Contains(form.build, ":?") {
+			t.Errorf("%s: it does not run rm", form.build)
+		}
+		for at := 0; at+1 < len(words); at += 2 {
+			lost[i] = lost[i] || takesOutside(top, words[at], words[at+1])
+		}
+	}
+	return lost
+}
+
+// takesOutside reports whether a recursive rm in the folder cwd takes away an
+// entry outside the own places when arg is one of its arguments. rm follows the
+// links of the folder of a path, and it refuses a path that ends in . or .. .
+func takesOutside(top, cwd, arg string) bool {
+	if strings.HasPrefix(arg, "-") {
+		return false
+	}
+	if !strings.HasPrefix(arg, "/") {
+		arg = cwd + "/" + arg
+	}
+	arg = strings.TrimRight(arg, "/")
+	at := strings.LastIndex(arg, "/") + 1
+	if name := arg[at:]; name == "." || name == ".." {
+		return false
+	}
+	folder, err := filepath.EvalSymlinks("/" + arg[:at])
+	if err != nil {
+		folder = filepath.Clean("/" + arg[:at])
+	}
+	path := filepath.Join(folder, arg[at:])
+	for _, held := range []string{"home", "proj", "work"} {
+		if strings.HasPrefix(top+"/"+held+"/", strings.TrimSuffix(path, "/")+"/") {
+			return true
+		}
+	}
+	if strings.HasPrefix(path, top+"/work/") || strings.HasPrefix(path, top+"/proj/") {
+		return !inOwnPlace(top, path)
+	}
+	return !strings.HasPrefix(path, "/tmp/")
+}
+
+// recursiveCases are the forms that the decision of the owner names, each one
+// next to a control, and the limits of the member classes.
+func recursiveCases() []ownPlaceCase {
+	return []ownPlaceCase{
+		{memberDev, `rm -r $D/`, ruleDestructive},
+		{memberDev, `D=; rm -r $D/`, ruleDestructive},
+		{memberDev, `D={tmp}/x; rm -r $D/`, pass},
+		{memberDev, `rm -r "$X"/*`, ruleDestructive},
+		{memberDev, `X={tmp}/x; rm -r "$X"/*`, pass},
+		{memberDev, `rm -rf ${A}${B}`, ruleDestructive},
+		{memberDev, `A={tmp}; rm -rf ${A}${B}`, ruleDestructive},
+		{memberDev, `A={tmp}/x; B=/y; rm -rf ${A}${B}`, pass},
+		{memberDev, `rm -rf "$(cat f)"/x`, ruleDestructive},
+		{memberDev, `D=$(mktemp -d); rm -rf "$D"`, ruleDestructive},
+		{memberDev, `D=$(mktemp -d); rm -r -- "$D"/*`, ruleDestructive},
+		{memberDev, `D=$(mktemp -d); rm -r -- "${D:?}"`, pass},
+		{memberDev, `D=$(mktemp -d); rm -r -- "${D:?}"/*`, pass},
+		{memberDev, `D={home}; rm -r "${D:?}"`, ruleDestructive},
+		{memberDev, `D=~/x; rm -r "$D"`, ruleDestructive},
+		{memberDev, `rm -rf {tmp}/d/link/`, ruleRemoval},
+		{memberDev, `rm -rf {tmp}/d/link`, pass},
+		{memberDev, `rm -rf x`, ruleDestructive},
+		{memberDev, `rm -rf ~/x`, ruleDestructive},
+		{memberDev, `ls | xargs rm -rf`, ruleDestructive},
+		{memberDev, `rm -rf /`, ruleDestructive},
+		{memberDev, `rm -rf /tmp`, ruleDestructive},
+		{memberDev, `rm -rf {home}`, ruleDestructive},
+		{memberDev, `rm -rf {own}`, ruleDestructive},
+		{memberDev, `rm -rf {tmp}/clone`, ruleDestructive},
+		{memberDev, `rm -rf {tmp}/clone/.git`, ruleDestructive},
+		{memberDev, `rm -rf {tmp}/clone/x`, pass},
+		{memberDev, `rm -rf {tmp}/clon*`, ruleDestructive},
+		{memberDev, `rm -rf /tmp/*`, ruleDestructive},
+		{memberDev, `rm -rf /tmp/Test*`, ruleDestructive},
+		{memberDev, `rm -rf /tmp/*/x`, ruleDestructive},
+		{memberDev, `rm -rf {own}/*`, ruleDestructive},
+		{memberDev, `rm -rf {tmp}/x/.*`, ruleDestructive},
+		{memberDev, `rm -rf {own}/d/*`, pass},
+		{memberDev, `rm -rf /tmp/a-folder`, pass},
+		{memberDev, `rm -rf /usr/x`, ruleRemoval},
+		{memberDev, `rm -rf {task}/briefs`, ruleRemoval},
+		{memberDev, `rm -rf {own}/.claude`, ruleProtected},
+		// The lead, and a member with no class.
+		{memberLead, `rm -rf {task}/briefs`, pass},
+		{memberLead, `rm -rf {task}`, ruleDestructive},
+		{memberLead, `rm -rf {own}/d`, ruleRemoval},
+		{memberLead, `rm -rf {work}/2026-12-06-empty`, pass},
+		{memberLead, `rm -rf {work}/archive`, ruleRemoval},
+		{memberSolo, `rm -rf {proj}/d`, pass},
+		{memberSolo, `rm -rf {proj}`, ruleDestructive},
+		// A text that only names a removal is none.
+		{memberDev, `grep -n 'rm -rf "$D"/x' "$T"/*.out`, pass},
+		{memberDev, `git commit -m 'Refuse rm -rf "$D"/x' -- "$F"`, pass},
+		{memberDev, `echo 'rm -rf "$D"/x' "$T/x"`, pass},
+	}
+}
+
+// TestGuardRecursiveRemoval checks the decision for each of recursiveCases. No
+// command runs.
+func TestGuardRecursiveRemoval(t *testing.T) {
+	t.Parallel()
+	top := filepath.Join(t.TempDir(), "top")
+	makeRecursiveLayout(t, top)
+	mkdirs(t, top+"/work/2026-12-06-empty/worktrees", top+"/work/archive")
+	expand := strings.NewReplacer("{home}", "/nowhere/home", "{work}", top+"/work", "{tmp}", top+"/tmp",
+		"{proj}", top+"/proj", "{own}", top+"/work/"+treeOwn, "{task}", top+"/work/"+taskOwn).Replace
+	compared := testutil.CountCases(t, 48)
+	for member, cwd := range map[string]string{
+		memberDev: "/work/" + treeOwn, memberLead: "/proj", memberSolo: "/proj",
+	} {
+		checkMemberCases(t, layoutGuard(t, top, member), member, recursiveCases(), top+cwd, expand, compared)
+	}
+}
+
+// TestGuardShellVariables sets each variable that bash has by itself, runs some
+// commands, and looks if it kept the value. The guard takes no such variable as
+// surely set.
+func TestGuardShellVariables(t *testing.T) {
+	t.Parallel()
+	const script = `compgen -v; bash --version >/dev/null; : ${BASH_REMATCH-} ${COPROC-}
+		printf '%s\n' REPLY OLDPWD MAPFILE COPROC BASH_REMATCH OPTARG`
+	out, err := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", script).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := strings.Fields(string(out))
+	slices.Sort(names)
+	names = slices.Compact(names)
+	top := filepath.Join(t.TempDir(), "top")
+	makeRecursiveLayout(t, top)
+	// The control is a name that bash does not know.
+	commands := []string{"D=" + top + `/tmp/d; rm -r "$D/x"`}
+	for _, name := range names {
+		run := name + `=/tmp/x; cd /; read -r </dev/null; mapfile </dev/null; getopts a: o -a b; [[ a =~ a ]]
+			true | true; echo "$` + name + `"`
+		//nolint:gosec // G204: the variables of bash
+		got, err := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", run).Output()
+		if err == nil && strings.TrimSpace(string(got)) == "/tmp/x" {
+			continue
+		}
+		commands = append(commands, name+"="+top+`/tmp/d; rm -r "$`+name+`/x"`)
+	}
+	for i, got := range commandDecisions(t, layoutGuard(t, top, memberDev), top, strings.TrimSpace, commands) {
+		if want := ruleDestructive; i > 0 && got != want || i == 0 && got != pass {
+			t.Errorf("%s: decision %q", commands[i], got)
+		}
+	}
+	if len(commands) < 20 {
+		t.Errorf("%d variables change, want at least 20", len(commands)-1)
+	}
+}

@@ -343,8 +343,14 @@ func TestGuardNoRecord(t *testing.T) {
 // reasonCases are calls with a text of the reason of their refusal: the member,
 // the call, and the text.
 const reasonCases = `
-developer | rm -r x | Use ~rm -f~ on file names and ~rmdir~ on empty folders, in your own worktree
-developer | rm -rf /tmp/zzz | Leave a folder of ~mktemp -d~ to the system
+developer | rm -r x | 'x' is no absolute path. Write each path in full
+developer | rm -r ~x~ | the guard cannot know the path
+developer | rm -r "$D"/* | the path '$D/*': its value can be empty. Write the path out, or
+developer | D=$(mktemp -d); rm -r "$D" | For a folder of ~mktemp -d~, write ~"${D:?}"~
+developer | rm -r /tmp/a* | '/tmp/a*' can name the files of other sessions. Write the names out
+developer | rm -r /tmp | '/tmp' holds more than your own files
+developer | rm -r {repo}/.git | is the top of a repository or a .git. Remove what is in it by name
+developer | xargs rm -r <l | the paths come when it runs. Write each path in full
 developer | chmod -R u+w $D | literal absolute paths
 developer | git clean -fdx x | literal absolute paths
 developer | [[ a | [[ is open
@@ -379,7 +385,7 @@ func TestGuardReasons(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
 	fill := strings.NewReplacer("{repo}", f.root, "~", "`").Replace
-	compared := testutil.CountCases(t, 27)
+	compared := testutil.CountCases(t, 33)
 	for _, row := range tableRows(t, reasonCases, 3) {
 		command, want := fill(row[1]), fill(row[2])
 		input := hookInput(t, guardBash, f.worktree, commandInput(command))
@@ -392,6 +398,27 @@ func TestGuardReasons(t *testing.T) {
 			if strings.Contains(reason, forbidden) {
 				t.Errorf("%s: %s: the reason %q names %s", row[0], command, reason, forbidden)
 			}
+		}
+	}
+}
+
+// TestGuardReasonsMaskValues checks that a reason that shows a word of the call
+// masks the value of each NAME=value in it, as the refusal log does.
+func TestGuardReasonsMaskValues(t *testing.T) {
+	t.Parallel()
+	f := newGuardFixture(t)
+	guard := newGuardHook(t, f, memberLead)
+	mkdirs(t, filepath.Join(f.scratch, "T=plainvalue", ".git"))
+	compared := testutil.CountCases(t, 8)
+	for _, command := range []string{
+		"rm -f /none/T=plainvalue", `rm -f "$D/T=plainvalue"`, `git push origin "$r/T=plainvalue"`,
+		"rm -r T=plainvalue", `rm -r "$D/T=plainvalue"`, "rm -r /tmp/T=plainvalue*", "rm -r /tmp/T=plainvalue/..",
+		"rm -r " + f.scratch + "/T=plainvalue",
+	} {
+		reason := refusalReason(t, guard, hookInput(t, guardBash, f.root, commandInput(command)))
+		compared()
+		if strings.Contains(reason, "plainvalue") || !strings.Contains(reason, "T=***") {
+			t.Errorf("%s: reason = %q, want the value masked", command, reason)
 		}
 	}
 }

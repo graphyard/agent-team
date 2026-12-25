@@ -1800,7 +1800,7 @@ built-in plugins.
 Each member of each team gets a `PreToolUse` hook, the guard, and a list of
 denied tools ([ADR 0044](90-decisions/0044-guard-hook-and-member-boundary.md)).
 The guard refuses the slips that the runs of the team showed: a git command
-in a wrong folder, a destructive command on a built path, a file written with
+in a wrong folder, a destructive command on a path that can be wrong, a file written with
 a heredoc or `sed -i`, and an edit of a file that holds a limit. It also
 refuses the git commands that change shared history or the shared stash. It lets
 a member remove files only in its own places. It
@@ -1865,7 +1865,7 @@ The reason of a refusal starts with the name of its rule, for example
 | `git-shared` | for a member with a git class: a git command that can change what other worktrees share, or that the guard does not know (below) |
 | `git-discard` | for a member with a git class: a git command that can throw away a change that no commit has, outside an own worktree (below) |
 | `gh` | for a member with a git class: a form of `gh` that is not on the list of the class (below) |
-| `destructive` | a command of operating rule 1 on a built path (below) |
+| `destructive` | a command of the table "Destructive commands" on a path that can be wrong (below) |
 | `removal` | for each member: a command that takes away a path that was there, when the path is in no own place of the member, or the guard cannot know it (below) |
 | `sed` | `sed` with `-i` or `--in-place` |
 | `no-input` | `cat` with no file, no `<` and no pipe into it: it waits for input that never comes |
@@ -2252,7 +2252,7 @@ not.
 
 | Command | It is refused |
 |---|---|
-| `rm` with `-r`, `-R` or `--recursive` | always |
+| `rm` with `-r`, `-R` or `--recursive` | unless the guard knows each path that goes (**A recursive `rm`**, below) |
 | `find` with `-delete`, or `-exec`, `-execdir`, `-ok` or `-okdir` with a command of this table or `rm` | unless each start folder is given, literal and not broad, and with no `-L`, `-H` or `-follow` |
 | `chmod`, `chown` or `chgrp` with `-R` | unless each target is literal and not broad |
 | `git clean` with `-f` and without `-n` | unless it names paths, each literal and not broad |
@@ -2262,7 +2262,40 @@ not.
 | `docker system prune` | always |
 | one of these behind `xargs` | always: the arguments are built when it runs |
 
-A path that this table allows must also be in an own place of the member (next).
+A path that this table allows must also be in an own place of the member (**Removals**).
+
+**A recursive `rm`** passes when the call itself says which paths go, each one is in an
+own place of the member, and none can hold more than the member made there
+([ADR 0055](90-decisions/0055-own-places-and-shared-git-state.md)):
+
+- The path starts with `/`. A `cd` that fails changes what a relative path names.
+- It is fixed text, or its variables are surely set. A variable is surely set when the
+  call names it one time without `$`, in an assignment that is a command of its own and
+  that bash runs before the `rm` in the same shell: not behind `&&` or `||`, not in a
+  pipe or in the background, and not in another subshell, branch, loop or function. Its
+  value is a text that is not empty. No variable is surely set in a call that names
+  `IFS` or runs `source` or `.`, and a variable that bash sets by itself never is
+  (`TestGuardShellVariables`).
+- No other result of a program is in the path. The result of `mktemp`, from an
+  assignment that bash surely runs, passes only as `"${D:?}"`, in quotes:
+  `D=$(mktemp -d); rm -r -- "${D:?}"`. bash stops this command when the value is empty.
+  `:?` takes away only this one reason, so a value from outside the call stays refused.
+- It is no broad path, no top of a repository and no `.git`, also below a temporary folder.
+- A glob starts in a folder that is not broad, because other sessions have files in
+  `/tmp`, and it cannot name `..`.
+
+A recursive `rm` behind `xargs` or `-exec` is refused, because the paths come when it
+runs. `TestGuardRecursiveRemovalAgreesWithBash` gives each way to build a path and each
+target to bash, with a program that writes down the paths in place of `rm`. Claude Code
+has its own check for an `rm` with a variable that can be empty, so a delete that the
+guard passes can still open a dialog.
+
+**What rule 1 holds for and the guard does not check.** Operating rule 1 of the core also
+names commands that write over a file. The guard does not look at the path of `cp`, of a
+redirection such as `>`, and of `tee`, `truncate`, `install`, `ln -f`, `tar -x` and `rsync`
+with no delete option, but for a protected file. A `cd "$D"` before a delete makes the
+path unknown, so the delete is refused and not the `cd`. The text of rule 1 holds for each
+of these all the same.
 
 **Removals.** The rule `removal` holds for each member. A removal is a command
 after which a path that was there is gone: `rm`, `rmdir`, `unlink`, `shred -u`,

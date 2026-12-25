@@ -209,7 +209,7 @@ none of them holds more than the work that the member made there. Each limit fol
 | Limit | What fails without it |
 |---|---|
 | Each character of the path is fixed text, or comes from a variable that is surely set (below) | With an empty value, `rm -r "$D"/*` takes `/*`, and `rm -r "/tmp/x/$f"` takes all of `/tmp/x` |
-| No result of a program, also not of `mktemp`, in no place of the path | The program can fail, and its result is empty then |
+| No result of a program in any place of the path. Only the result of `mktemp` passes, as `"${D:?}"` in quotes (L59) | The program can fail, and its result is empty then. `:?` stops the command for an empty value. It accepts `/` or a value from outside, so each other limit holds |
 | The path starts with `/` | A `cd` that fails changes what a relative path names. An unquoted `~` is refused too: with an empty `HOME` it is `/` |
 | Each path is in an own place, after links and `..` are resolved | The path names the work of another person |
 | It is not `/`, the home, a temporary folder, the project, the work root or a worktree, and no folder above one of them | One call takes the work of many tasks |
@@ -250,7 +250,7 @@ Each text says what to do instead, and none names a command that operating rule 
 | `git-discard` | this form of `` `git <name>` `` can throw away changes that no commit has, and `'<folder>'` is not a worktree of a task with a brief for you. Ask the lead |
 | `gh`, a `worktree` member | only the lead uses gh, because it has the login of the user. Ask the lead for what you need from GitHub |
 | `gh`, the `coordinator` | the lead uses gh only to read runs, workflows, issues, pull requests, releases and repositories, and for `` `gh pr create` `` when the user asks. Ask the user to run another command |
-| `destructive`, `rm` (L8) | do not run a recursive rm. Use `` `rm -f` `` on file names and `` `rmdir` `` on empty folders, in your own worktree, in your data or probe folder, or below a temporary folder. Leave a folder of `` `mktemp -d` `` to the system |
+| `destructive`, a recursive `rm` | One text for each limit of 1.7: the path is unknown, not absolute, in a broad glob, broad, or a repository. Each one says to write the path or the names out. The first one also names `` `"${D:?}"` `` for a folder of `` `mktemp -d` `` |
 
 For a member with no git class, the text of `removal` says "in the project" in place of the worktree.
 The lead is a `coordinator` too: its texts of `git-shared` and `git-discard` end with "Ask the user".
@@ -714,6 +714,7 @@ config", the line on an alias says that it holds for a member with no git class.
 | `gh` as a list of forms (L4) | The owner decided it. An extension or a new command is refused | A list of writes: the next version of `gh` adds one |
 | No rule for `gh` for a member with no class (L3) | It works in the project with the user, as with git | A rule for each member: another project loses `gh` for its one member |
 | A recursive `rm` of a known path passes (OD-4) | A member and the lead clean up their own folders. `find <folder> -delete` passed already and takes as much | Refuse all: the member finds another way. Pass each own place, also with an unknown part as in E1: with an empty value, all of the start goes |
+| `"${D:?}"` only for a recursive `rm` | OD-4 and OD-7 change this rule only. `rm -f "${D:?}/x"` stays refused as an unknown path | Read it in each rule: calls pass that another rule refuses today |
 | Its own look at a variable, next to S2 | S2 must see each possible value, and this rule only a sure one | One look for both: `false && D=/tmp/x; rm -r "$D"/*` takes `/*`, or a secret behind a variable is missed |
 | Point 5 of `B-254` changes the text | The count keeps the number of looks low, and no past call met the limit | The count: the limit of the folders to look at doubles for no need |
 | Recorded help in `testdata/help/` | The counts are fixed, and a machine with another git gives the same forms | The help of the machine: the count changes with each version |

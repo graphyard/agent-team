@@ -852,7 +852,7 @@ git filter-branch -f --commit-filter '{w}; git commit-tree "$@"' HEAD
 // the place.
 const gitTexts = `
 rm -f {second}/f.txt | removal | {second}/f.txt
-rm -rf {second}/d | destructive | {second}/d/x
+rm -rf {second}/d | removal | {second}/d/x
 sh -c "rm -f {second}/f.txt" | shell | {second}/f.txt
 rm -f {top}/mine | pass | {top}/mine
 `

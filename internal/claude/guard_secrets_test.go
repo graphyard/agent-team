@@ -503,6 +503,9 @@ const formsDriver = `for form in "$1"/*"$2"; do ( . "$form" ) >"$form.out" 2>/de
 // formShells is the number of shells that run the forms of a test together.
 const formShells = 8
 
+// formFolder is the name of form i of a test, with the shell that runs it.
+func formFolder(i int) string { return fmt.Sprintf("%05d.form%d", i, i%formShells) }
+
 // runShells runs formShells shells together, in the folder cwd, and waits for
 // them. Each one runs the program driver with the folder dir and the end of the
 // names that belong to it.
@@ -533,7 +536,7 @@ func runShells(t *testing.T, driver, dir, cwd string, extraEnv ...string) {
 func (f *secretFixture) leaks(t *testing.T, forms []string) []bool {
 	t.Helper()
 	dir := t.TempDir()
-	path := func(i int) string { return filepath.Join(dir, fmt.Sprintf("%05d.form%d", i, i%formShells)) }
+	path := func(i int) string { return filepath.Join(dir, formFolder(i)) }
 	for i, form := range forms {
 		writeFile(t, path(i), f.expand(form)+"\n")
 	}

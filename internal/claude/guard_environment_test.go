@@ -4,7 +4,6 @@
 package claude_test
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -116,7 +115,7 @@ const dumpDriver = `for folder in "$1"/*"$2"; do ( cd "$folder/run" && . ../form
 func dumpsIntoFile(t *testing.T, forms []string) []bool {
 	t.Helper()
 	top := t.TempDir()
-	folder := func(i int) string { return filepath.Join(top, fmt.Sprintf("%05d.form%d", i, i%formShells)) }
+	folder := func(i int) string { return filepath.Join(top, formFolder(i)) }
 	for i, form := range forms {
 		mkdirs(t, filepath.Join(folder(i), "run"))
 		writeFile(t, filepath.Join(folder(i), "form"), form+"\n")

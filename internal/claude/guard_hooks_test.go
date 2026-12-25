@@ -74,7 +74,7 @@ func newRefusingHook(t *testing.T, f *guardFixture, name string) refusingHook {
 		t.Fatal(err)
 	}
 	if name == keyGuard {
-		stdin := hookInput(t, guardBash, f.worktree, commandInput("rm -rf /x"))
+		stdin := hookInput(t, guardBash, f.worktree, commandInput("rm -rf x"))
 		return refusingHook{writeGuardHook(t, out.Settings, guardBash, out.Guard), stdin, ruleDestructive}
 	}
 	stdin := sendInput(`"t-other-RUN"`, `"t-other-RUN"`)
@@ -270,7 +270,7 @@ func TestGuardLogInputs(t *testing.T) {
 	if got := runHook(t, number, sendInput("3", `"t-other-RUN"`)); got["permissionDecision"] != deny {
 		t.Fatalf("decision = %v, want deny", got)
 	}
-	command := `A='plain value' B="plainvalue" rm -rf /x 1C=plainvalue`
+	command := `A='plain value' B="plainvalue" rm -rf x 1C=plainvalue`
 	secret := hookInput(t, guardBash, f.worktree, commandInput(command))
 	reason := refusalReason(t, g.guardHook, secret)
 	show := "cat '" + filepath.Join(f.task, "log.md") + "'"
@@ -287,7 +287,7 @@ func TestGuardLogInputs(t *testing.T) {
 		"Write protected " + protected[:min(len(protected), refusalInput)],
 		"SendMessage recipient t-other-RUN",
 		"SendMessage recipient ",
-		"Bash destructive A=*** B=*** rm -rf /x 1C=***",
+		"Bash destructive A=*** B=*** rm -rf x 1C=***",
 		"Bash " + ruleTaskRead + " " + show[:min(len(show), refusalInput)],
 	}
 	if !slices.Equal(got, want) {

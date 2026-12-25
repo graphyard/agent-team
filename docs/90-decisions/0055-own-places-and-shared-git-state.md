@@ -34,8 +34,9 @@ is the one home of their behavior and limits.
   own, 19 of 29 forms passed that the rules refuse when they are written out.
 - **A recursive `rm`** passes when the call itself says which paths go, and each one is in
   an own place and is not broad. ADR 0044 refused each one. A path from a variable passes
-  only when bash surely sets the variable before, to a fixed text. A result of a program,
-  also of `mktemp`, a relative path, the top of a repository, and a glob in a broad folder
+  only when bash surely sets the variable before, to a fixed text. The result of `mktemp`
+  passes only as `"${D:?}"`, because `:?` stops the command when the value is empty.
+  Each other result of a program, a relative path, the top of a repository, and a glob in a broad folder
   stay refused.
 - **The session environment.** A command that prints each variable of the session
   into a file is refused. A dump that is only shown passes. A filter after a dump
@@ -100,7 +101,8 @@ The owner decided the rule for a recursive `rm` on 2026-12-25: "Our concern with
 recursive deletes is a malformed path wrecking the filesystem or deleting something
 unintended. Measured recursive deletes in a known path are fine." The ban did not stop
 `find <folder> -delete`, which takes as much. The harm comes from a path that the writer
-did not see: a variable that is empty, or a `cd` that failed. The guard reads the command
+did not see: a variable that is empty, or a `cd` that failed. Rule 1 of the core library
+says so for each team, also for the commands that the guard does not check. The guard reads the command
 before bash expands it, so it can see each of these.
 
 A session environment went into a probe file on 2026-12-20, and the user had to

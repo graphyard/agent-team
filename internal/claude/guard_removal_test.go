@@ -226,7 +226,7 @@ func effects(t *testing.T, runs []removalRun, cwd string) []effect {
 	t.Helper()
 	dir := t.TempDir()
 	before := make([]map[string]string, len(runs))
-	top := func(i int) string { return filepath.Join(dir, fmt.Sprintf("%05d.form%d", i, i%formShells), "top") }
+	top := func(i int) string { return filepath.Join(dir, formFolder(i), "top") }
 	for i, run := range runs {
 		makeLayout(t, top(i), run.place)
 		before[i] = tree(t, top(i))

@@ -141,17 +141,24 @@ class Word:
     character of bare, or with UNKNOWN for an expansion. texts holds the
     variables whose value the call shows (see set_texts). splits holds
     the places in parts of each expansion outside quotes: bash splits its value at
-    a blank (see split_words).
+    a blank (see split_words). known is true when the call surely gives each
+    expansion its value (see mark_known).
     """
 
     def __init__(self, value, bare, expanded, quoted, parts, texts, splits=()):
         self.value, self.bare, self.quoted, self.splits = value, bare, quoted, splits
         self.parts, self.texts = parts, texts
         glob = "*" in bare or "?" in bare or "]" in bare[bare.find("[") + 1:] and "[" in bare
+        self.known = not expanded
         self.built = expanded or glob or bool(re.search(r"\{[^{}]*(,|\.\.)[^{}]*\}", bare))
 
     def keyword(self):
         return self.value if not self.quoted else None
+
+
+def shown(word):
+    """Return the text of word for a reason, with each value masked."""
+    return mask(word.value)
 
 
 class Command:
@@ -163,17 +170,21 @@ class Command:
     goes into a file. filed is true when a redirection sends its output into a
     file or an open descriptor. readers holds the commands of the same call that
     get its output, each of them later in the call. assigned holds the
-    assignments before its first word.
+    assignments before its first word. lists names the lists of commands that
+    hold it. sure is false when bash can skip it, or runs it in another shell,
+    although it runs its list.
     """
 
     def __init__(self, scope):
         self.scope, self.fed, self.background, self.hidden, self.filed = scope, False, False, False, False
         self.words, self.redirects, self.assigned, self.readers = [], [], [], []
+        self.lists, self.sure = (), True
 
 
 class Parser:
     def __init__(self, text, commands, scopes, texts):
         self.text, self.pos, self.commands, self.scopes, self.texts = text, 0, commands, scopes, texts
+        self.lists = ()
 
     def inner(self, scope):
         return scope + (next(self.scopes),)
@@ -221,9 +232,17 @@ class Parser:
         self.hide(first)
 
     def read_list(self, ends, scope):
-        """Read commands up to one of ends, and return it. None is the end of
-        the text."""
-        pipe, start = False, 0
+        """Read the commands of a list up to one of ends, and return it. None is
+        the end of the text."""
+        outer = self.lists
+        self.lists = self.inner(outer)
+        try:
+            return self.read_commands(ends, scope)
+        finally:
+            self.lists = outer
+
+    def read_commands(self, ends, scope):
+        pipe, chained, start = False, False, 0
         while True:
             self.skip()
             if self.pos >= len(self.text):
@@ -238,8 +257,9 @@ class Parser:
                 self.pos += 1
                 pipe = False
                 continue
-            before, start = start, len(self.commands)
+            before, start, depth = start, len(self.commands), len(self.lists)
             closer = self.command(ends, scope)
+            self.lists = self.lists[:depth]
             if pipe:
                 for command in self.commands[before:start]:
                     command.readers += self.commands[start:]
@@ -251,8 +271,11 @@ class Parser:
             op = self.operator()
             if pipe or op in ("|", "|&"):
                 self.hide(start)
-            pipe = op in ("|", "|&")
-            if pipe or op in ("&&", "||"):
+            for command in self.commands[start:]:
+                if command.lists == self.lists and (pipe or chained or op in ("|", "|&", "&")):
+                    command.sure = False
+            pipe, chained = op in ("|", "|&"), op in ("&&", "||")
+            if pipe or chained:
                 self.pos += len(op)
                 self.skip(newlines=True)
             elif op == "&":
@@ -302,7 +325,11 @@ class Parser:
                 self.condition(scope)
                 return self.redirections(len(self.commands), scope)
             if keyword in SKIPPED:
-                if keyword == "time":
+                if keyword in ("then", "elif", "else", "do"):
+                    self.lists = self.inner(self.lists[:-1])
+                elif keyword == "coproc":
+                    self.lists = self.inner(self.lists)
+                elif keyword == "time":
                     self.skip()
                     if self.at("-p"):
                         self.pos += 2
@@ -314,6 +341,7 @@ class Parser:
                 continue
             if not self.simple(scope, first):
                 return None
+            self.lists = self.inner(self.lists)  # The body of a function.
 
     def group(self, closer, scope, outer):
         """Read the list of a compound command and its redirections."""
@@ -374,6 +402,7 @@ class Parser:
         read it. Return True when it was the name of a function definition,
         whose body comes next."""
         command, start = Command(scope), len(self.commands)
+        command.lists = self.lists
         if first:
             self.add(command, first)
         while True:
@@ -656,9 +685,12 @@ def worktree_roots():
 def broad(word):
     """Report whether a destructive command must not have word as its path:
     a built path, a relative one, or one that holds much."""
-    if word.built or not word.value.startswith("/"):
-        return True
-    path = real(word.value)
+    return word.built or not word.value.startswith("/") or holds_much(real(word.value))
+
+
+def holds_much(path):
+    """Report whether the real path is a folder with the work of many tasks, or
+    one above such a folder."""
     held = ["/", real(home()), real(ROOT), real(WORK)] + temporary_folders() + worktree_roots()
     return any(within(folder, path) for folder in held)
 
@@ -1056,7 +1088,8 @@ def set_texts(commands, text):
     """Fill the texts of the words of commands: the value of each variable that
     the call sets as name=value to a known text, and names no other time. The
     result of mktemp is a made-up new path in the folder where it makes one."""
-    for word in [w for command in commands for w in command.assigned]:
+    found_at = {}
+    for number, word in [(n, w) for n, command in enumerate(commands) for w in command.assigned]:
         name, equals, _ = word.value.partition("=")
         value = option_word(word, len(name) + 1)
         made = MKTEMP.fullmatch(value.value)
@@ -1064,8 +1097,52 @@ def set_texts(commands, text):
         mentions = re.findall(r"(?<![\w${])%s(?!\w)" % re.escape(name), text)
         if len(mentions) == 1 and len(found) == 1 and not GLOB.search(found[0]):
             word.texts[name] = found[0]
+            found_at[name] = number, value, bool(made)
+    mark_known(commands, found_at, text)
     for command in commands:
         command.words = command.words[:1] + [part for word in command.words[1:] for part in split_words(word)]
+
+
+# An expansion of the whole value of a variable. The third group is there when an
+# empty value stops the command.
+WHOLE_VALUE = re.compile(r"\$(?:(\w+)|\{(\w+)(:\?.*)?\})", re.S)
+# The variables that bash sets by itself (TestGuardShellVariables).
+SHELL_VARIABLES = re.compile("BASH.*|COMP_.*|EPOCH.*|OPT.*|S?RANDOM|(OLD)?PWD|[EP]?P?U?ID|_|COPROC|DIRSTACK|FUNCNAME|GROUPS|"
+                             "HISTCMD|LINENO|MAPFILE|PIPESTATUS|REPLY|SECONDS|SHELLOPTS|SHLVL")
+
+
+def mark_known(commands, found_at, text):
+    """Set known for each word of commands. found_at has the place and the value of
+    each assignment of a variable with one, and whether it is the result of mktemp.
+    A name counts when its command does only that and bash surely runs it, and its
+    value is a known text that is not empty."""
+    free = re.search(r"(?<!\w)IFS(?!\w)", text) or any(
+        word.value in ("source", ".") for command in commands for word in command.words)
+    known = {}
+
+    def is_known(word, number):
+        for at, part in [(at, part) for at, (part, kind) in enumerate(word.parts) if kind == UNKNOWN]:
+            match = WHOLE_VALUE.fullmatch(part)
+            if not match or (match[1] or match[2]) not in known:
+                return False
+            set_by, made = known[match[1] or match[2]]
+            around = commands[set_by].lists
+            if set_by >= number or commands[number].lists[:len(around)] != around:
+                return False
+            # mktemp can fail, and its folder can have a blank.
+            if made and (not match[3] or at in word.splits):
+                return False
+        return True
+
+    for name, (number, value, made) in found_at.items():
+        command = commands[number]
+        fixed = value.value and not value.bare.startswith("~") and is_known(value, number)
+        if not free and name not in KNOWN and not SHELL_VARIABLES.fullmatch(name) and command.sure and not (
+                command.words or command.redirects) and (made or fixed):
+            known[name] = number, made
+    for number, command in enumerate(commands):
+        for word in command.words:
+            word.known = not word.built or is_known(word, number)
 
 
 def split_words(word):
@@ -1084,8 +1161,11 @@ def split_words(word):
             if number:
                 found.append([])
             found[-1] += [(char, char if char == UNKNOWN else "\0") for char in piece]
-    return [Word("".join(text for text, _ in parts), "".join(kind for _, kind in parts).replace(UNKNOWN, "\0"), True,
-                 word.quoted, parts, word.texts) for parts in found if parts]
+    words = [Word("".join(text for text, _ in parts), "".join(kind for _, kind in parts).replace(UNKNOWN, "\0"), True,
+                  word.quoted, parts, word.texts) for parts in found if parts]
+    for part in words:
+        part.known = word.known
+    return words
 
 
 def named_paths(word):
@@ -2016,7 +2096,7 @@ def removing_push(args):
             if re.match(r"\+?:.", text):
                 return removes
             if text.lstrip("+").startswith((UNKNOWN, "-")):
-                return "the guard cannot know the ref '%s', so %s" % (word.value, removes)
+                return "the guard cannot know the ref '%s', so %s" % (shown(word), removes)
     return None
 
 
@@ -2062,11 +2142,7 @@ def destructive_paths(name, args):
     rule 1 names, ALWAYS for one that is never allowed, else the paths that
     must be literal and not broad. A command that no reading names yields
     nothing."""
-    if name == "rm":
-        short, long, _ = options_of(args, "")
-        if "r" in short or has(short, long, "R", "recursive"):
-            yield ALWAYS
-    elif name in ("chmod", "chown", "chgrp"):
+    if name in ("chmod", "chown", "chgrp"):
         # A mode such as -w looks like options.
         mode_option = any(re.fullmatch(r"-[rwxXstugo,+=0-7]+", w.value) for w in args)
         for short, long, other, _ in option_readings(args, *READERS[name]):
@@ -2099,10 +2175,6 @@ def destructive_paths(name, args):
 
 
 def destructive_refusal(name):
-    if name == "rm":
-        return Refusal("destructive", "do not run a recursive rm. Use `rm -f` on file names and `rmdir` on empty "
-                       "folders, in your own worktree, in your data or probe folder, or below a temporary folder. Leave "
-                       "a folder of `mktemp -d` to the system")
     return Refusal("destructive", "%s can remove or change many files, so give it only literal absolute paths "
                    "below the project, the work folder or a temporary folder" % name)
 
@@ -2164,6 +2236,47 @@ def removal_refusal(why):
     return Refusal("removal", "%s. %s" % (why, places))
 
 
+def recursive(args):
+    short, long, _ = options_of(args, "")
+    return "r" in short or has(short, long, "R", "recursive")
+
+
+def check_recursive(words):
+    """Refuse a recursive rm of words when the call does not say which paths go, or
+    when one of them can hold more than the member made. Return the words, each
+    ${x:?} as ${x}."""
+    found = []
+    for word in words:
+        parts = [(re.sub(r"(?s):\?.*", "}", text) if kind == UNKNOWN else text, kind) for text, kind in word.parts]
+        plain = Word(word.value, word.bare, True, word.quoted, parts, word.texts, word.splits)
+        found.append(plain)
+        paths = split_patterns(plain)
+        if not word.known or any(UNKNOWN in path for path in paths):
+            raise Refusal("destructive", "the guard cannot know the path '%s': its value can be empty. Write the path out, or "
+                          "set the variable before, one time, to a fixed text, as a command of its own. For a folder of "
+                          "`mktemp -d`, write `\"${D:?}\"`" % shown(word))
+        if word.bare.startswith("~") or not all(path.startswith("/") for path in paths):
+            raise Refusal("destructive", "'%s' is no absolute path. Write each path in full" % shown(word))
+        for path in paths:
+            check_wide(word, path)
+    return found
+
+
+def check_wide(word, path):
+    """Refuse a recursive rm of the glob pattern path, which word gives, when it can
+    take more than the member made."""
+    parts = path.split("/")
+    globs = [at for at, part in enumerate(parts) if GLOB.search(QUOTED_GLOB.sub("", part))]
+    start = QUOTED_GLOB.sub(r"\1", "/".join(parts[:globs[0]])) or "/" if globs else ""
+    if globs and holds_much(real(start)) or any(parts[at].startswith(".") and fnmatch.fnmatchcase("..", parts[at]) for at in globs):
+        raise Refusal("destructive", "'%s' can name the files of other sessions. Write the names out" % shown(word))
+    for target in map(entry, files(path)):
+        if holds_much(target):
+            raise Refusal("destructive", "'%s' holds more than your own files. Remove what is in it by name" % shown(word))
+        if is_repository(literal(target)):
+            raise Refusal("destructive", "'%s' is the top of a repository or a .git. Remove what is in it by name" % shown(word))
+
+
 def entry(path):
     """Return the real path of the entry that path names: the links of its folder
     are followed, and the entry is not."""
@@ -2190,17 +2303,17 @@ def check_removal(name, words, folder):
         path = path_below(folder, text)
         if UNKNOWN in path:
             if not unknown_part_allowed(path, name):
-                raise removal_refusal("the guard cannot know the path '%s'" % word.value)
+                raise removal_refusal("the guard cannot know the path '%s'" % shown(word))
             continue
         # A glob can also name a file that is not there yet.
         fixed = QUOTED_GLOB.sub(r"\1", os.path.join(os.path.dirname(path), "x"))
         for file in files(path) + ([fixed] if GLOB.search(QUOTED_GLOB.sub("", path)) else []):
-            for target in {entry(file)} | ({real(file)} if name in FOLLOWERS else set()):
+            for target in {entry(file)} | ({real(file)} if name in FOLLOWERS or file.endswith("/") else set()):
                 if holds_protected(target):
                     refuse_protected()
                 if not own_place(target):
                     raise removal_refusal("'%s' is not a place where %s removes files" % (
-                        word.value, "the lead" if GIT_CLASS == COORDINATOR else "this member"))
+                        shown(word), "the lead" if GIT_CLASS == COORDINATOR else "this member"))
 
 
 def check_sed(args):
@@ -2419,7 +2532,12 @@ class Call:
         for paths in destructive_paths(name, args):
             if paths == ALWAYS or "xargs" in wrappers or any(broad(p) for p in paths if not (in_find and p.value == "{}")):
                 raise destructive_refusal(name)
+        deep = name == "rm" and recursive(args)
+        if deep and (in_find or "xargs" in wrappers):
+            raise Refusal("destructive", "do not run a recursive rm behind another program: the paths come when it runs. "
+                          "Write each path in full")
         for removed in removed_words(name, args):
+            removed = check_recursive(removed) if deep else removed
             if "xargs" in wrappers:
                 raise removal_refusal("xargs gives the paths when it runs")
             folder = self.removal_folder(command, words[0])

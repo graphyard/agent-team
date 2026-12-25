@@ -690,7 +690,7 @@ func TestGuardLog(t *testing.T) {
 	f := newGuardFixture(t)
 	g := newGuardHook(t, f, memberDev)
 	log := filepath.Join(f.state, "refusals-developer.log")
-	long := "SETTING=plainvalue rm -rf /x/" + strings.Repeat("y", 2*refusalInput)
+	long := "SETTING=plainvalue rm -rf x/" + strings.Repeat("y", 2*refusalInput)
 	input := func(c string) string { return hookInput(t, guardBash, f.worktree, commandInput(c)) }
 	if got := runGuard(t, g, input("ls")); got != pass {
 		t.Fatalf("decision = %q, want pass", got)
