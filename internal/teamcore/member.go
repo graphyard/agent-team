@@ -24,12 +24,13 @@ const (
 	// mode while the last line of its screen stays the same. A member showed
 	// them after 2.1 seconds.
 	wordsLimit = 10 * time.Second
-	// stillTime is the time that the screen of an idle member stands still
+	// stillTime is the time that the screen of a member with no task stands still
 	// before the member is ready. Members stood still for up to 1.1 seconds
 	// before an animation began (ADR 0056).
 	stillTime = 1500 * time.Millisecond
-	// settledAge is the age at which an idle member is ready also when its
-	// screen moves: hc accepted each message that began at this age (ADR 0056).
+	// settledAge is the age at which a member with no task is ready also when its
+	// screen moves: hc accepted each message to an idle member that began at this
+	// age. For a member that works, nobody measured it (ADR 0056).
 	settledAge = 6 * time.Second
 
 	// exitNotFound is the exit code of hc for a terminal that is not there.
@@ -76,9 +77,9 @@ func (s *steady) held(text string) time.Duration {
 // unseen begins the times of the texts again, after a look that saw no screen.
 func (m *member) unseen() { m.shown, m.line = steady{}, steady{} }
 
-// settled reports whether hc accepts a message to the member m with this
-// screen: the screen stands still, or the terminal is old enough. An empty
-// screen says nothing.
+// settled reports whether the screen of m stands still, with screen in this
+// look, or the terminal is old enough. An empty screen says nothing. ADR 0056
+// tells for which members hc then accepted a message.
 func (m *member) settled(screen string) bool {
 	still := m.shown.held(screen) >= stillTime && strings.TrimSpace(screen) != ""
 	return still || time.Since(m.started) >= settledAge

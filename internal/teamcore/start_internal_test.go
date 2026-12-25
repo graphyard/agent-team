@@ -1333,7 +1333,7 @@ func turns(steps ...turn) func(*fakeTerm, time.Duration) int {
 }
 
 // TestMemberSettles checks when an idle member is ready: its screen stands
-// still, or its terminal is old enough. hc refuses a message before that.
+// still, or its terminal is old enough. hc can refuse a message before that.
 func TestMemberSettles(t *testing.T) {
 	t.Parallel()
 	// until stands still from the time from up to the time to, and moves else.
