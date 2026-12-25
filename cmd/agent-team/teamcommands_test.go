@@ -78,7 +78,7 @@ func TestTeamCommandUsage(t *testing.T) {
 	cases := [][]string{
 		{nameStart},
 		{nameStart, "s", extra},
-		{nameStart, "s", taskFlag, "f"},
+		{nameStart, "s", taskFlag},
 		{nameStart, "--app", "s"},
 		{nameStop, "s", extra},
 		{nameStop, "--keep", "s"},
@@ -101,8 +101,10 @@ func TestTeamCommandUsage(t *testing.T) {
 			defer compared()
 			var out, errb bytes.Buffer
 			code := run(context.Background(), args, &out, &errb, environment{})
-			want := "\nusage: agent-team " + specs()[args[0]].synopsis + "\n"
-			if code != 2 || out.Len() > 0 || !strings.HasSuffix(errb.String(), want) {
+			help := bare(t, nameHelp, args[0]).stdout
+			line, _, _ := strings.Cut(help, "\n")
+			want := "\n" + line + "\n"
+			if code != 2 || out.Len() > 0 || line == "" || !strings.HasSuffix(errb.String(), want) {
 				t.Errorf("code %d, stdout %q, stderr %q; want 2 and the usage line", code, &out, &errb)
 			}
 		})
@@ -179,7 +181,7 @@ func TestStartCommand(t *testing.T) {
 			[]string{nameStart, "none"}, filepath.Join(filepath.Dir(dir), "none") + " is not a session folder\n",
 		},
 		"prefix": {[]string{nameStart, prefixFlag, "A", mySession}, `"A"`},
-		"task":   {[]string{nameStart, taskFlag, "no-task", mySession}, filepath.Join(filepath.Dir(dir), "no-task")},
+		flagTask: {[]string{nameStart, taskFlag, "no-task", mySession}, filepath.Join(filepath.Dir(dir), "no-task")},
 		"no hc":  {[]string{nameStart, mySession}, "hc is not on the PATH\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -398,43 +400,6 @@ func TestExitError(t *testing.T) {
 	t.Parallel()
 	if got := (&exitError{9}).Error(); got != "exit code 9" {
 		t.Errorf("Error() = %q, want exit code 9", got)
-	}
-}
-
-// TestCommandsInDocs checks that the usage text, the README and the design have
-// the usage line of each command.
-func TestCommandsInDocs(t *testing.T) {
-	t.Parallel()
-	names := make([]string, 0, len(specs()))
-	for name := range specs() {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	pages := map[string]string{"usage": usage}
-	for _, page := range []string{"README.md", "docs/20-config-generator.md"} {
-		data, err := os.ReadFile(filepath.Join("..", "..", page)) //nolint:gosec // G304: a page of the repository.
-		if err != nil {
-			t.Fatal(err)
-		}
-		pages[page] = string(data)
-	}
-	compared := 0
-	for _, name := range names {
-		line := specs()[name].synopsis
-		for page, text := range pages {
-			compared++
-			// The usage text pads the line. The pages have it as code in a table.
-			form := "| `agent-team " + line + "` |"
-			if page == "usage" {
-				form = "\n  " + line + "  "
-			}
-			if !strings.Contains(text, form) {
-				t.Errorf("%s has no %q", page, form)
-			}
-		}
-	}
-	if compared != 36 {
-		t.Errorf("compared %d lines, want 36: 12 commands in 3 texts", compared)
 	}
 }
 

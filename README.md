@@ -57,17 +57,18 @@ Run the commands from inside the project, or from a folder below it.
 | Command | What it does |
 |---|---|
 | `agent-team lock` | Resolves new or changed library refs (and a changed core) to commits, checks `requires:`, and writes `agent-team.lock`. It also pins each new or changed tool source to its version in `project.yaml`, or else to the version that agent-team was tested with. Locked entries that did not change are kept. Prints a line when a tool source goes back to an older version, for example `codegraph v1.6.9 → v1.6.8 (tested version)`. |
-| `agent-team update [name...]` | Moves the named libraries and tool sources (all if none) to their newest versions, validates every team, then writes the lock file. If a team fails, the lock file does not change. Prints one line for each tool source that moved, for example `codegraph v1.6.7 → v1.6.8`. |
+| `agent-team update [<name>...]` | Moves the named libraries and tool sources (all if none) to their newest versions, validates every team, then writes the lock file. If a team fails, the lock file does not change. Prints one line for each tool source that moved, for example `codegraph v1.6.7 → v1.6.8`. |
 | `agent-team fetch` | Checks that the lock file is current, puts each locked commit in the cache, and prepares each locked tool source |
 | `agent-team validate [--team T]` | Merges and checks the schema without writing a session |
 | `agent-team build [--team T] [--session-file F] [--id ID]` | Fetches, writes the session folder and prints its path |
-| `agent-team explain [--team T] --member M` | Prints the merged persona, then the files that contributed to it |
+| `agent-team explain [--team T] [--member M]` | Without `--member`, prints the name of each member of the team. With it, prints the merged persona, then the files that contributed to it |
 | `agent-team start [--task F] [--hc-prefix P] <session>` | Starts the herdr core and the members of a session, and returns when each member is ready. The hub gets the text of the file `F` |
 | `agent-team stop [<session>]` | Ends the team and its core. The session folder stays |
 | `agent-team status [<session>]` | Prints the state of each member, and the screen of each one that waits |
 | `agent-team hc [--print-env] [<session>] [-- <args>]` | Runs `hc` against the core of a session, or prints its environment |
 | `agent-team task check [--landing] <task folder> [<file>...]` | Checks the task files of a task folder (`task-brief.md`, `findings.md`, `status.md`, `log.md`, and each brief, report, review and verdict) against the task file templates and the rules for the files of the lead, and prints each problem. With `--landing`, it checks only `findings.md` and `status.md`, and refuses a finding that is not ready for a landing. Exit 1 if there is a problem |
 | `agent-team task cleanup [--apply] [--keep-branch] <task folder>` | Prints what the cleanup of a finished task removes, and why it may go. With `--apply`, it copies the task files to `archive/` of the work folder, and removes the task folder, its worktrees and its branch. It removes nothing that has no copy in the archive, at the remote or by a rebuild. `--keep-branch` keeps a branch that did not land. Exit 1 if it refuses |
+| `agent-team help [<command>]` | Prints the list of the commands, or the help of one command |
 | `agent-team version` | Prints the version |
 
 Libraries are cached in `<user cache>/agent-team/libs/`. `<user cache>` is

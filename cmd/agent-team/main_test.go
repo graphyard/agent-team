@@ -36,6 +36,7 @@ const (
 	bogusFlag  = "--" + bogus
 	extra      = "extra"
 	noLock     = "no agent-team.lock; run agent-team lock"
+	devTeam    = "project:teams/dev"
 )
 
 const (
@@ -117,20 +118,12 @@ func TestUsage(t *testing.T) {
 		args []string
 		want []string
 	}{
-		{"no arguments", nil, []string{
-			usageHead, nameLock, "update [name...]", nameFetch, "validate [--team T]",
-			"build [--team T] [--session-file F] [--id ID]", "explain [--team T] --member M",
-			"task check [--landing] <task folder> [<file>...]",
-			"task cleanup [--apply] [--keep-branch] <task folder>", nameVersion,
-		}},
-		{"unknown command", []string{bogus}, []string{`unknown command "bogus"`, usageHead, nameBuild}},
-		{"version with argument", []string{nameVersion, extra}, []string{nameVersion, usageHead}},
+		{"version with argument", []string{nameVersion, extra}, []string{`unexpected argument "extra"`, usageHead}},
 		{"lock with argument", []string{nameLock, extra}, []string{nameLock}},
 		{"fetch with argument", []string{nameFetch, extra}, []string{nameFetch}},
 		{"validate with argument", []string{nameValidate, extra}, []string{nameValidate}},
 		{"build with argument", []string{nameBuild, extra}, []string{nameBuild}},
 		{"unknown flag", []string{nameBuild, bogusFlag}, []string{bogus, "build [--team T]"}},
-		{"explain without member", []string{nameExplain}, []string{memberFlag}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -146,15 +139,6 @@ func TestUsage(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestUnknownCommandNamedBeforeUsage(t *testing.T) {
-	t.Parallel()
-	var out, errb bytes.Buffer
-	run(context.Background(), []string{bogus}, &out, &errb, environment{})
-	if !strings.HasPrefix(errb.String(), "agent-team: unknown command \"bogus\"\n") {
-		t.Fatalf("stderr %q", errb.String())
 	}
 }
 
@@ -200,7 +184,7 @@ func TestCLILockedErrors(t *testing.T) {
 		want string
 	}{
 		{"unknown team", []string{nameValidate, teamFlag, "project:teams/nope"}, "nope"},
-		{"unknown member", []string{nameExplain, teamFlag, "project:teams/dev", memberFlag, "ghost"}, "ghost"},
+		{"unknown member", []string{nameExplain, teamFlag, devTeam, memberFlag, "ghost"}, "ghost"},
 		{"unknown library", []string{nameUpdate, "nolib"}, "nolib"},
 	}
 	for _, tt := range tests {
@@ -240,7 +224,7 @@ func TestCLILockThenBuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := f.mustOK(t, nameBuild, teamFlag, "project:teams/dev")
+	out := f.mustOK(t, nameBuild, teamFlag, devTeam)
 	dir := strings.TrimSpace(out)
 	_, err = os.Stat(filepath.Join(dir, "manifest.json"))
 	if err != nil {
@@ -294,7 +278,7 @@ func TestCLIValidate(t *testing.T) {
 		want string
 	}{
 		{"default team", []string{nameValidate}, "ok core:teams/default\n"},
-		{"project team", []string{nameValidate, teamFlag, "project:teams/dev"}, "ok project:teams/dev\n"},
+		{"project team", []string{nameValidate, teamFlag, devTeam}, "ok project:teams/dev\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -375,11 +359,10 @@ func TestRoleNeedFailsCommands(t *testing.T) {
 		{"file name", needsQA, "Y.md", "project:protocols/Y.md: a protocol is a file <name>.md"},
 	}
 	compared := testutil.CountCases(t, 12)
-	const dev = "project:teams/dev"
 	commands := [][]string{
-		{nameValidate, teamFlag, dev},
-		{nameBuild, teamFlag, dev},
-		{nameExplain, teamFlag, dev, memberFlag, testerName},
+		{nameValidate, teamFlag, devTeam},
+		{nameBuild, teamFlag, devTeam},
+		{nameExplain, teamFlag, devTeam, memberFlag, testerName},
 		{nameUpdate},
 	}
 	for _, tt := range tests {
@@ -417,14 +400,14 @@ func TestValidateTaskTemplatesDirPlaceholder(t *testing.T) {
 	f := newFixture(t, "v1")
 	write(t, filepath.Join(f.root, project.DirName, "teams", "dev.yaml"), templatesDirTeam)
 	f.mustOK(t, nameLock)
-	if out := f.mustOK(t, nameValidate, teamFlag, "project:teams/dev"); out != "ok project:teams/dev\n" {
+	if out := f.mustOK(t, nameValidate, teamFlag, devTeam); out != "ok project:teams/dev\n" {
 		t.Errorf("validate printed %q", out)
 	}
-	out := f.mustOK(t, nameExplain, teamFlag, "project:teams/dev", memberFlag, "tester")
+	out := f.mustOK(t, nameExplain, teamFlag, devTeam, memberFlag, "tester")
 	if want := "Templates: {{session.dir}}/machines/local/task-templates"; !strings.Contains(out, want) {
 		t.Errorf("explain output lacks %q:\n%s", want, out)
 	}
-	dir := strings.TrimSpace(f.mustOK(t, nameBuild, teamFlag, "project:teams/dev", idFlag, "tt"))
+	dir := strings.TrimSpace(f.mustOK(t, nameBuild, teamFlag, devTeam, idFlag, "tt"))
 	data, err := os.ReadFile(filepath.Join(dir, "manifest.json")) //nolint:gosec // a path in the test project
 	if err != nil {
 		t.Fatal(err)
@@ -439,7 +422,7 @@ func TestCLIExplain(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, "v1")
 	f.mustOK(t, nameLock)
-	out := f.mustOK(t, nameExplain, teamFlag, "project:teams/dev", memberFlag, "tester")
+	out := f.mustOK(t, nameExplain, teamFlag, devTeam, memberFlag, "tester")
 	persona, sources, ok := strings.Cut(out, "\n\nsources:\n")
 	if !ok || !strings.Contains(persona, "permission_mode:") {
 		t.Fatalf("stdout %q", out)
@@ -460,7 +443,7 @@ func TestCLIExplainEffective(t *testing.T) {
 			"env: {GRAPH: \"1\"}\ntools: {allow: [mcp__graph__explore]}\n")
 	write(t, filepath.Join(dir, "personas", "tester.yaml"), "patches: ext:personas/tester\ncapabilities: [graph]\n")
 	f.mustOK(t, nameLock)
-	out := f.mustOK(t, nameExplain, teamFlag, "project:teams/dev", memberFlag, "tester")
+	out := f.mustOK(t, nameExplain, teamFlag, devTeam, memberFlag, "tester")
 	_, rest, ok := strings.Cut(out, "\neffective:\n")
 	if !ok {
 		t.Fatalf("stdout %q has no effective section", out)
@@ -494,7 +477,7 @@ type rolesOnly struct {
 func TestExplainProtocolRoles(t *testing.T) {
 	t.Parallel()
 	const (
-		dev  = "project:teams/dev"
+		dev  = devTeam
 		team = "name: dev\nmembers:\n  tester: {persona: ext:personas/tester, " +
 			"with: {prompt: \"{{include \\\"project:protocols/x.md#tester\\\"}}\"}}\n" +
 			"  other: {persona: ext:personas/tester, with: {prompt_mode: replace, prompt: bare}}\n"
@@ -547,7 +530,7 @@ func TestCLIExplainPlaceholders(t *testing.T) {
 	write(t, filepath.Join(dir, "personas", "tester.yaml"),
 		"patches: ext:personas/tester\ncapabilities: [facts]\nenv: {SESSION: \"{{session.id}}\"}\n")
 	f.mustOK(t, nameLock)
-	out := f.mustOK(t, nameExplain, teamFlag, "project:teams/dev", memberFlag, "tester")
+	out := f.mustOK(t, nameExplain, teamFlag, devTeam, memberFlag, "tester")
 	for _, w := range []string{
 		"FACTS_HOME: '{{session.dir}}/facts'\n", "SESSION: '{{session.id}}'\n",
 		"FACTS_STATE: " + filepath.Join(dir, "state", "dev", "facts") + "\n",
@@ -557,7 +540,7 @@ func TestCLIExplainPlaceholders(t *testing.T) {
 			t.Errorf("explain output lacks %q:\n%s", w, out)
 		}
 	}
-	f.mustOK(t, nameValidate, teamFlag, "project:teams/dev")
+	f.mustOK(t, nameValidate, teamFlag, devTeam)
 }
 
 // TestCLIExplainMessageRules makes sure that explain shows the Edit rules
@@ -595,13 +578,13 @@ func TestCLIExplainOwnAddDirs(t *testing.T) {
 		return list
 	}
 	workRoot := string(filepath.Separator) + filepath.Join("agent-team", "work") + string(filepath.Separator)
-	out := f.mustOK(t, nameExplain, teamFlag, "project:teams/dev", memberFlag, "tester")
+	out := f.mustOK(t, nameExplain, teamFlag, devTeam, memberFlag, "tester")
 	if got := addDirs(out); !strings.Contains(got, workRoot) {
 		t.Fatalf("add_dirs of base = %q, want the work root", got)
 	}
 	write(t, filepath.Join(f.root, project.DirName, "personas", "tester.yaml"),
 		"patches: ext:personas/tester\nadd_dirs: [/x/extra]\n")
-	out = f.mustOK(t, nameExplain, teamFlag, "project:teams/dev", memberFlag, "tester")
+	out = f.mustOK(t, nameExplain, teamFlag, devTeam, memberFlag, "tester")
 	if got := addDirs(out); got != "    - /x/extra" {
 		t.Errorf("add_dirs = %q, want only /x/extra", got)
 	}
@@ -617,7 +600,7 @@ func TestCLIExplainMappingError(t *testing.T) {
 	}
 	write(t, filepath.Join(dir, "personas", "tester.yaml"), "patches: ext:personas/tester\ncapabilities: [one, two]\n")
 	f.mustOK(t, nameLock)
-	r := f.exec(nameExplain, teamFlag, "project:teams/dev", memberFlag, "tester")
+	r := f.exec(nameExplain, teamFlag, devTeam, memberFlag, "tester")
 	if r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, "both named p") {
 		t.Fatalf("%+v", r)
 	}
@@ -757,16 +740,15 @@ func TestWriteFailureExitsOne(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, "v1")
 	f.mustOK(t, nameLock)
-	// version has no stderr message: a failed write of its one line exits 1.
 	tests := []struct {
 		name string
 		args []string
-		msg  string
 	}{
-		{"version", []string{nameVersion}, ""},
-		{"validate", []string{nameValidate}, errWrite.Error()},
-		{"build", []string{nameBuild, idFlag, "w"}, errWrite.Error()},
-		{"explain", []string{nameExplain, memberFlag, leadMember}, errWrite.Error()},
+		{"version", []string{nameVersion}},
+		{"validate", []string{nameValidate}},
+		{"build", []string{nameBuild, idFlag, "w"}},
+		{nameExplain, []string{nameExplain, memberFlag, leadMember}},
+		{"the members", []string{nameExplain}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -775,7 +757,7 @@ func TestWriteFailureExitsOne(t *testing.T) {
 			e := environment{dir: f.root, cacheDir: f.cache, core: f.core}
 			code := run(context.Background(), tt.args, failWriter{}, &errb, e)
 			// The exit must come from the failed write, not from a stale lock.
-			if code != 1 || !strings.Contains(errb.String(), tt.msg) ||
+			if code != 1 || !strings.Contains(errb.String(), errWrite.Error()) ||
 				strings.Contains(errb.String(), "core changed") {
 				t.Fatalf("code=%d stderr=%q; want 1 and the write failure", code, errb.String())
 			}
@@ -785,7 +767,7 @@ func TestWriteFailureExitsOne(t *testing.T) {
 
 func TestUsageErrorMatches(t *testing.T) {
 	t.Parallel()
-	_, err := specs()[nameFetch].parse([]string{extra})
+	_, _, err := read([]string{nameFetch, extra})
 	var ue *usageError
 	if !errors.Is(err, errUnexpectedArg) || !errors.As(err, &ue) {
 		t.Fatalf("err=%v", err)
@@ -1033,7 +1015,7 @@ func TestCLILockSchema1AddsSources(t *testing.T) {
 	if r.code != 0 || r.stderr != teWarning {
 		t.Fatalf("lock: %+v", r)
 	}
-	r = f.exec(nameBuild, teamFlag, "project:teams/dev")
+	r = f.exec(nameBuild, teamFlag, devTeam)
 	if r.code != 0 || r.stderr != "" {
 		t.Fatalf("build: %+v", r)
 	}

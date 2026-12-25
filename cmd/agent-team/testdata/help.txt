@@ -1,0 +1,139 @@
+== help 
+agent-team runs a team of coding agents in a git repository.
+
+usage: agent-team <command> [flags] [arguments]
+
+Set up a project:
+  lock          pin each library and tool to one version
+  update        move libraries and tools to their newest versions
+  fetch         download what the lock file names
+
+Look at a team:
+  validate      check a team and the templates of the task files
+  explain       print what one member gets, or list the members
+
+Run a team:
+  build         write the session folder of a team and print its path
+  start         start the team of a session folder
+  status        print the state of each member of a running team
+  hc            run one hc command on a running team
+  stop          end a running team
+
+Task folders (the lead of a team runs these):
+  task check    check the files of a task folder
+  task cleanup  archive a finished task and remove its folder
+
+Other:
+  help          print this text, or the help of a command
+  version       print the version
+
+The flags of a command: agent-team help <command>. A flag can stand before or
+after the arguments. After --, each word is an argument.
+== help lock
+usage: agent-team lock
+
+Writes .agent-team/agent-team.lock. Entries that did not change keep their
+version. Run it after a change of project.yaml, and when a command tells you to.
+The first run downloads the tools.
+== help update
+usage: agent-team update [<name>...]
+
+Moves the named libraries and tools, or all of them, and checks each team with
+the new versions. If a team fails, the lock file does not change. A tool that
+project.yaml pins does not move.
+
+  <name>  a library of project.yaml, or a tool source
+== help fetch
+usage: agent-team fetch
+
+Puts each locked library and tool in the cache. build does this too. Use fetch
+before you work with no network.
+== help validate
+usage: agent-team validate [--team T]
+
+Merges the files of the team and checks them, and checks the task file templates
+of the project. It writes no session. Prints "ok <team>".
+
+  --team T  the team. Default: the one of project.yaml, or core:default
+== help explain
+usage: agent-team explain [--team T] [--member M]
+
+Prints the merged persona of a member, its effective configuration and the files
+that they come from. Without --member, it lists the members of the team.
+
+  --team T    the team. Default: the one of project.yaml, or core:default
+  --member M  the name of the member
+== help build
+usage: agent-team build [--team T] [--session-file F] [--id ID]
+
+Fetches what the lock file names, and writes a new folder in
+.agent-team/sessions/ with the configuration of each member. stdout has only the
+path of the folder.
+
+  --team T          the team. Default: the one of project.yaml, or core:default
+  --session-file F  a YAML file with changes for this session only
+  --id ID           the folder name: lowercase letters, digits and hyphens
+== help start
+usage: agent-team start [--task F] [--hc-prefix P] <session>
+
+Starts a herdr core for the session and each member in it, and returns when each
+member is ready. The members need a token in CLAUDE_CODE_OAUTH_TOKEN, also when
+you are logged in: claude setup-token makes one.
+
+  --task F       a file: the lead gets its text as the first message
+  --hc-prefix P  the start of the core name. Without it: agent-team-
+  <session>      the path that build printed
+== help status
+usage: agent-team status [<session>]
+
+Prints one line for each member, and the screen of each one that waits for you,
+failed or ended.
+
+  <session>  the path that build printed. Default: the team that runs.
+             On macOS, name the session
+== help hc
+usage: agent-team hc [--print-env] [<session>] [-- <args>]
+
+Runs hc on the core of the team, and ends with its exit code. Each word after --
+goes to hc with no change. Examples, to open the lead (ctrl+\ detaches) and to
+send it a message:
+
+  agent-team hc <session> -- attach lead
+  agent-team hc <session> -- send lead "Fix the typo."
+
+  --print-env  print the environment of the core, for use in a subshell
+  <session>    the path that build printed. Default: the team that runs.
+               On macOS, name the session
+== help stop
+usage: agent-team stop [<session>]
+
+Ends each member and the herdr core. The session folder stays. Run it in a
+terminal outside the team, and close the window of the herdr app first.
+
+  <session>  the path that build printed. Default: the team that runs.
+             On macOS, name the session
+== help task check
+usage: agent-team task check [--landing] <task folder> [<file>...]
+
+Checks each task file, and prints each problem. Exits 1 if there is one. The
+templates are those of the project where you run it, not of the task folder.
+
+  --landing  check only if the findings and the status let the task land
+  <file>     the name of a task file, with no folder. Without it: each file
+== help task cleanup
+usage: agent-team task cleanup [--apply] [--keep-branch] <task folder>
+
+Prints what goes, and why it may go. With --apply, it copies the task files to
+the archive, and removes the task folder, its worktrees and its branch. It
+refuses when something has no copy.
+
+  --apply        do it, and do not only print it
+  --keep-branch  keep a branch that did not land
+== help help
+usage: agent-team help [<command>]
+
+agent-team <command> --help prints the same text.
+== help version
+usage: agent-team version
+
+Prints the version of agent-team, which is also that of its built-in library.

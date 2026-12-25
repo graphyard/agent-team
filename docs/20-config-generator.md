@@ -394,7 +394,7 @@ and names the missing library. *(Builder-check call.)*
 3. **Locking like Go modules.** `lock` resolves only entries that are new
    or changed in `project.yaml` (a different `ref` or `git`) and the core
    library; locked entries that did not change keep their commit. To move
-   locked libraries, run `agent-team update [name...]`: it re-resolves the
+   locked libraries, run `agent-team update [<name>...]`: it re-resolves the
    named libraries (all of them if none are named), runs `validate` for
    every team the project can build against the new lock, and writes the
    lock file only when every team passes. So a broken update shows at once
@@ -2608,18 +2608,34 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 | Command | What it does |
 |---|---|
 | `agent-team lock` | Resolves new or changed library refs (and a changed core) to commits, checks `requires:`, resolves and prepares new or changed tool sources, and writes `agent-team.lock`. Locked entries that did not change are kept. Prints a line for each unpinned source that goes back to an older version. |
-| `agent-team update [name...]` | A name is a library or a tool source. Re-resolves the named libraries and moves the named sources that are not pinned to their newest version (all if none), prepares each moved source, validates every team, then writes the lock file and prints one line for each moved source. If a step fails, including the check of a team, it writes no lock file. |
+| `agent-team update [<name>...]` | A name is a library or a tool source. Re-resolves the named libraries and moves the named sources that are not pinned to their newest version (all if none), prepares each moved source, validates every team, then writes the lock file and prints one line for each moved source. If a step fails, including the check of a team, it writes no lock file. |
 | `agent-team fetch` | Checks that the lock file is current, as `build` does, then makes sure each locked commit is in the cache, and prepares each locked tool source. Fetches in parallel. A stale lock file fails, and nothing is fetched. |
 | `agent-team validate [--team T]` | Merges and checks the schema without writing a session |
 | `agent-team build [--team T] [--session-file F] [--id ID]` | `fetch`, then writes the session folder and prints its path |
-| `agent-team explain [--team T] --member M` | Prints the merged persona, then its effective configuration (section 9.4), then the files that contributed to it |
+| `agent-team explain [--team T] [--member M]` | Without `--member`, prints the name of each member of the team. With it, prints the merged persona, then its effective configuration (section 9.4), then the files that contributed to it |
 | `agent-team start [--task F] [--hc-prefix P] <session>` | Starts the herdr core and the members of a session, and returns when each member is ready. The hub gets the text of the file `F` ([design](40-orchestrator.md#52-commands)) |
 | `agent-team stop [<session>]` | Ends the team and its core. The session folder stays |
 | `agent-team status [<session>]` | Prints the state of each member, and the screen of each one that waits |
 | `agent-team hc [--print-env] [<session>] [-- <args>]` | Runs `hc` against the core of a session, or prints its environment |
 | `agent-team task check [--landing] <task folder> [<file>...]` | Checks the task files of a task folder against the templates in effect, or, with `--landing`, if its findings let the task land (section 10.1). Writes nothing |
 | `agent-team task cleanup [--apply] [--keep-branch] <task folder>` | Prints what the cleanup of a finished task removes, and why it may go. With `--apply`, it copies the task files to the archive, and removes the task folder, its worktrees and its branch (section 10.2) |
+| `agent-team help [<command>]` | Prints the list of the commands, or the help of one command |
 | `agent-team version` | Prints the agent-team version |
+
+**The help.** `agent-team help`, `--help` and `-h` print the list of the commands.
+`agent-team help <command>`, and `--help` or `-h` after a command, print the usage
+line, a short text, and a line for each flag. `agent-team help task` has the help of
+each command of `task`. All of them print on stdout and exit 0. `agent-team` alone
+prints the list on stderr and exits 2. An unknown command exits 2, and the error names
+the help. One table in the code has the flags, the usage line and the help of each
+command, so they cannot differ
+([ADR 0054](90-decisions/0054-help-and-first-steps.md)).
+
+**The flags.** A flag stands before or after the arguments. The first `--` ends the
+flags: each word after it is an argument, and for `hc` it goes to `hc` with no change.
+So a file name that starts with a dash stands after `--`, and a value that is `--`
+needs the form `--flag=--`. The command itself is always the first word. A command
+reads its words from the left, so `build --bogus --help` is an error about `--bogus`.
 
 `lock`, `update` and `build` also write `.agent-team/.gitignore`
 (section 7.2).
@@ -2736,8 +2752,8 @@ built.
      round of an output file is checked are in section 5.1 (the
      [edge cases](30-team-workflow.md#51-the-task-file-templates), T-24, T-25, T-26
      and T-34).
-- **The landing.** `--landing` comes before `<task folder>` and takes no `<file>`. The
-  command then checks only `findings.md` and `status.md`
+- **The landing.** `--landing` takes no `<file>`. The command then checks only
+  `findings.md` and `status.md`
   ([team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates), "The
   three files of the lead"). The lead runs it in the landing check of the core protocol
   `review-round`.
@@ -2775,11 +2791,10 @@ that it adds.
 ### 10.2 `agent-team task cleanup`
 
 `agent-team task cleanup [--apply] [--keep-branch] <task folder>` archives a finished
-task and removes its folder, its worktrees and its branch. The flags come before the
-folder. Without `--apply`, the command checks and prints the plan. In git, it then
-writes only what a fetch writes: new objects and
-`refs/remotes/<remote>/<default branch>`. It changes no file of the project, the task or
-the archive.
+task and removes its folder, its worktrees and its branch. Without `--apply`, the
+command checks and prints the plan. In git, it then writes only what a fetch writes: new
+objects and `refs/remotes/<remote>/<default branch>`. It changes no file of the project,
+the task or the archive.
 [ADR 0052](90-decisions/0052-task-cleanup-command.md) has the reason for each choice.
 The [plan](80-development/plans/2026-12-24-task-cleanup-plan.md) has the probes behind
 the statements about git and the system.

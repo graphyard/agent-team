@@ -245,7 +245,7 @@ func TestTaskCheckUsage(t *testing.T) {
 	}{
 		{"no folder", []string{taskCmd, checkCmd}, usage},
 		{"an unknown flag", []string{taskCmd, checkCmd, bogusFlag, dir}, usage},
-		{"a flag after the folder", []string{taskCmd, checkCmd, dir, bogusFlag}, usage},
+		{"an unknown flag after the folder", []string{taskCmd, checkCmd, dir, bogusFlag}, usage},
 		{"a short flag after the folder", []string{taskCmd, checkCmd, dir, "-x"}, usage},
 		{
 			"a file with a slash",

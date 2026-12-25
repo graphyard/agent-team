@@ -1,0 +1,84 @@
+# Command lines and what the program reads: the command with its flags, its
+# arguments and the arguments for hc. A line without lists asks for the help of a
+# command, or has a usage error, or names no command. '' is an empty word.
+
+# A flag with a value, --flag=value and a switch.
+build --id x => build ["id=x"] [] []
+build --id=x => build ["id=x"] [] []
+build -id x => build ["id=x"] [] []
+start S --task F => start ["task=F"] ["S"] []
+start --task F S => start ["task=F"] ["S"] []
+start S --task=F => start ["task=F"] ["S"] []
+start S --task => usage start
+task cleanup D --apply => task cleanup ["apply"] ["D"] []
+task cleanup --apply D --keep-branch => task cleanup ["apply" "keep-branch"] ["D"] []
+explain => explain [] [] []
+explain --member '' => explain [] [] []
+explain --member= => explain [] [] []
+task cleanup D -- --apply => task cleanup [] ["D" "--apply"] []
+task cleanup D --apply=false => task cleanup [] ["D"] []
+task cleanup D --apply=x => usage task cleanup
+task check D a.md --landing b.md => task check ["landing"] ["D" "a.md" "b.md"] []
+build --id x --id y => build ["id=y"] [] []
+
+# "--", and a name that starts with a dash.
+task check -- -D -a.md => task check [] ["-D" "-a.md"] []
+task check ./-D => task check [] ["./-D"] []
+task check D -a.md => usage task check
+task check D -- -a.md => task check [] ["D" "-a.md"] []
+build --session-file -F => build ["session-file=-F"] [] []
+build --id -- => usage build
+build --id=-- => build ["id=--"] [] []
+update - => update [] ["-"] []
+build -- => build [] [] []
+build x => usage build
+
+# hc
+hc -- ls --all => hc [] [] ["ls" "--all"]
+hc S -- send lead -- --print-env => hc [] ["S"] ["send" "lead" "--" "--print-env"]
+hc S --print-env => hc ["print-env"] ["S"] []
+hc --print-env S => hc ["print-env"] ["S"] []
+hc S ls --all => usage hc
+hc -- --help => hc [] [] ["--help"]
+hc S --help => help hc
+hc --print-env -- ls => hc ["print-env"] [] ["ls"]
+
+# The help in each place.
+ => help [] [] []
+help => help [] [] []
+--help => help [] [] []
+-h => help [] [] []
+-help => help [] [] []
+help build => help [] ["build"] []
+--help build => help [] ["build"] []
+build -h => help build
+build --help => help build
+build --id x --help => help build
+build --id -h => build ["id=-h"] [] []
+build x --help => help build
+build --bogus --help => usage build
+build --help --bogus => help build
+task check D --help => help task check
+task check -- --help => task check [] ["--help"] []
+task --help => help [] ["task"] []
+help task => help [] ["task"] []
+help task check => help [] ["task" "check"] []
+help task bogus => help [] ["task" "bogus"] []
+help help => help [] ["help"] []
+help --help => help help
+help bogus => help [] ["bogus"] []
+help build x => help [] ["build" "x"] []
+version --help => help version
+version x => usage version
+task => no command
+task bogus => no command
+bogus => no command
+bogus --help => no command
+--apply task cleanup D => no command
+
+# An unknown flag.
+build -bogus => usage build
+build --bogus => usage build
+build --bogus=x => usage build
+build ---x => usage build
+build x --bogus => usage build
