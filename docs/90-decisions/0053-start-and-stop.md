@@ -1,6 +1,7 @@
 # ADR 0053: Start and stop a team with agent-team
 
 - Status: Accepted; amended by [ADR 0054](0054-help-and-first-steps.md) (the exit code of `stop` with no `/proc`),
+  [ADR 0055](0055-own-places-and-shared-git-state.md) (the help of the commands that control the team),
   [ADR 0056](0056-ready-accepts-a-message.md) (the rule for "ready", and the settings of a member),
   [ADR 0057](0057-start-lists-the-sessions.md) (`start` with no session folder)
 - Date: 2026-12-24

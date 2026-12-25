@@ -489,22 +489,18 @@ const formsDriver = `for form in "$1"/*"$2"; do ( . "$form" ) >"$form.out" 2>/de
 // formShells is the number of shells that run the forms of a test together.
 const formShells = 8
 
-// leaks runs each form in bash, in the folder of f, and returns whether it
-// printed a made-up secret.
-func (f *secretFixture) leaks(t *testing.T, forms []string) []bool {
+// runShells runs formShells shells together, in the folder cwd, and waits for
+// them. Each one runs the program driver with the folder dir and the end of the
+// names that belong to it.
+func runShells(t *testing.T, driver, dir, cwd string, extraEnv ...string) {
 	t.Helper()
-	dir := t.TempDir()
-	path := func(i int) string { return filepath.Join(dir, fmt.Sprintf("%05d.form%d", i, i%formShells)) }
-	for i, form := range forms {
-		writeFile(t, path(i), f.expand(form)+"\n")
-	}
-	shells := make([]*exec.Cmd, min(formShells, len(forms)))
+	shells := make([]*exec.Cmd, formShells)
 	for i := range shells {
 		//nolint:gosec // G204: the forms of the test
-		shells[i] = exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", formsDriver, "bash", dir,
+		shells[i] = exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", driver, "bash", dir,
 			fmt.Sprintf(".form%d", i))
-		shells[i].Dir = f.folder
-		shells[i].Env = append([]string{"PATH=" + os.Getenv("PATH"), "LANG=C.UTF-8"}, f.env...)
+		shells[i].Dir = cwd
+		shells[i].Env = append([]string{"PATH=" + os.Getenv("PATH"), "LANG=C.UTF-8"}, extraEnv...)
 		err := shells[i].Start()
 		if err != nil {
 			t.Fatal(err)
@@ -516,6 +512,18 @@ func (f *secretFixture) leaks(t *testing.T, forms []string) []bool {
 			t.Fatalf("bash: %v", err)
 		}
 	}
+}
+
+// leaks runs each form in bash, in the folder of f, and returns whether it
+// printed a made-up secret.
+func (f *secretFixture) leaks(t *testing.T, forms []string) []bool {
+	t.Helper()
+	dir := t.TempDir()
+	path := func(i int) string { return filepath.Join(dir, fmt.Sprintf("%05d.form%d", i, i%formShells)) }
+	for i, form := range forms {
+		writeFile(t, path(i), f.expand(form)+"\n")
+	}
+	runShells(t, formsDriver, dir, f.folder, f.env...)
 	found := make([]bool, len(forms))
 	for i := range forms {
 		printed, err := os.ReadFile(path(i) + ".out")

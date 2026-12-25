@@ -158,12 +158,15 @@ class Command:
     scope names the subshells and substitutions that hold it. fed is true when
     a pipe, or a redirection of a compound command around it, gives it input.
     hidden is true when it is part of a pipe or a substitution, or its output
-    goes into a file. assigned holds the assignments before its first word.
+    goes into a file. filed is true when a redirection sends its output into a
+    file or an open descriptor. readers holds the commands of the same call that
+    get its output, each of them later in the call. assigned holds the
+    assignments before its first word.
     """
 
     def __init__(self, scope):
-        self.scope, self.fed, self.background, self.hidden = scope, False, False, False
-        self.words, self.redirects, self.assigned = [], [], []
+        self.scope, self.fed, self.background, self.hidden, self.filed = scope, False, False, False, False
+        self.words, self.redirects, self.assigned, self.readers = [], [], [], []
 
 
 class Parser:
@@ -218,7 +221,7 @@ class Parser:
     def read_list(self, ends, scope):
         """Read commands up to one of ends, and return it. None is the end of
         the text."""
-        pipe = False
+        pipe, start = False, 0
         while True:
             self.skip()
             if self.pos >= len(self.text):
@@ -233,8 +236,11 @@ class Parser:
                 self.pos += 1
                 pipe = False
                 continue
-            start = len(self.commands)
+            before, start = start, len(self.commands)
             closer = self.command(ends, scope)
+            if pipe:
+                for command in self.commands[before:start]:
+                    command.readers += self.commands[start:]
             if closer:
                 return closer
             if pipe:
@@ -324,6 +330,8 @@ class Parser:
                 self.feed(first)
             if command.hidden:
                 self.hide(first)
+            for held in self.commands[first:]:
+                held.filed = held.filed or command.filed
             self.commands.append(command)
         return None
 
@@ -345,8 +353,10 @@ class Parser:
         self.skip()
         target = self.word(command.scope)
         command.redirects.append((op, target))
-        if writes_file(op, target) and op != "<>" and (not fd or fd.group(1) == "1"):
-            command.hidden = True
+        if op in WRITES and op != "<>" and (not fd or fd.group(1) == "1"):
+            command.hidden = command.hidden or writes_file(op, target)
+            # A descriptor over 2 is one that the call or the command opened, for example on a file.
+            command.filed = not (DEVICE.fullmatch(target.value) or op == ">&" and re.fullmatch("[012]?-?", target.value))
         return True
 
     def parentheses(self):
@@ -361,7 +371,7 @@ class Parser:
         """Read a simple command, whose first word is first when the caller
         read it. Return True when it was the name of a function definition,
         whose body comes next."""
-        command = Command(scope)
+        command, start = Command(scope), len(self.commands)
         if first:
             self.add(command, first)
         while True:
@@ -374,6 +384,8 @@ class Parser:
                 break
             self.add(command, self.word(scope, arrays=True))
         if command.words or command.redirects or command.assigned:
+            for inner in self.commands[start:]:
+                inner.readers.append(command)
             self.commands.append(command)
         return False
 
@@ -1158,6 +1170,64 @@ def writes_config(name, args):
         words = [w for w in args if not w.value.startswith("-")]
         return bool(words) and (words[0].built or words[0].value in REMOTE_WRITES)
     return False
+
+
+# The session environment.
+
+# The devices that keep nothing. Each other path is a file: /dev/shm holds files.
+DEVICE = re.compile(r"/dev/(null|zero|full|tty|stdout|stderr|fd/[012])")
+# The arguments with which a command prints each variable of the session. The
+# test runs each builtin of bash with each option.
+DUMPS = {
+    "set": re.compile("(?!)"),
+    "printenv": re.compile("-0+|--n(u(ll?)?)?"),
+    "export": re.compile("-[np]+"),
+    "declare": re.compile(r"[-+][gGIpx]+"),
+    "typeset": re.compile(r"[-+][gGIpx]+"),
+}
+# The programs that get a dump in a pipe and write no file, next to ONLY_READ.
+PIPE_READS = ("sort", "column", "fold", "rev", "cksum", "fmt", "expand")
+
+
+def dumps_environment(command, words, wrappers):
+    """Report whether command prints each variable of the session, with words as
+    its program behind wrappers. An option of env that the guard does not know
+    counts as one that keeps the variables."""
+    if not words:
+        ignores = any(w.value == "-" or re.match("-[0v]*i", w.value) or long_option(w.value, "ignore-environment")
+                      for w in command.words)
+        return "env" in wrappers and not ignores
+    prints = DUMPS.get(name_of(words[0]))
+    return bool(prints) and all(prints.fullmatch(w.value) for w in words[1:])
+
+
+def writes_input(command):
+    """Report whether a command that gets a dump can write it into a file."""
+    for words, _ in unwrap(command.words):
+        name = name_of(words[0]) if words else ""
+        if name == "sort":
+            short, long, _ = options_of(words[1:], "kStT", ("key", "buffer-size", "field-separator", "temporary-directory"))
+            if has(short, long, "o", "output"):
+                return True
+        elif words and name not in ONLY_READ + PIPE_READS:
+            return True
+    return False
+
+
+def filed_commands(commands):
+    """Return the IDs of the commands whose output can reach a file: with a
+    redirection, after an exec that sends the output of its shell into one, or
+    through a command that reads it."""
+    found, shells = set(), set()
+    for command in commands:
+        if [w.value for w in command.words] == ["exec"] and command.filed:
+            shells.add(command.scope)
+        if command.filed or any(command.scope[:n] in shells for n in range(len(command.scope) + 1) if shells):
+            found.add(id(command))
+    for command in reversed(commands):
+        if any(id(reader) in found or writes_input(reader) for reader in command.readers):
+            found.add(id(command))
+    return found
 
 
 def is_repository(path):
@@ -1981,6 +2051,10 @@ class Call:
         self.places = {}
         self.xargs = any("xargs" in wrappers for c in commands for _, wrappers in self.readings[id(c)])
 
+    @functools.cached_property
+    def filed(self):
+        return filed_commands(self.commands)
+
     def cd_words(self, command):
         return next((words for words, _ in self.readings[id(command)] if words and words[0].value in CD), None)
 
@@ -2035,6 +2109,10 @@ class Call:
         """Apply the rules to one program. in_find is true for a program behind
         -exec of find, whose start folders are literal and not broad when the
         program removes files."""
+        if dumps_environment(command, words, wrappers) and id(command) in self.filed:
+            raise Refusal("environment", "do not write the whole environment of the session into a file: it can hold a "
+                          "secret. Name the variables, as in `printenv HOME PATH > <file>`. For the names alone, use "
+                          "`compgen -e > <file>`")
         if not words:
             return
         if words[0].built:

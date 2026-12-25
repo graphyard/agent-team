@@ -1866,6 +1866,7 @@ The reason of a refusal starts with the name of its rule, for example
 | `no-input` | `cat` with no file, no `<` and no pipe into it: it waits for input that never comes |
 | `protected` | an edit of a protected file (below) by a file tool, a redirection, `tee`, or the destination of `cp`, `mv`, `ln`, `install` or `truncate`; a program that does not only read and names a git config or a hook (below) |
 | `secret-read` | for each member: a read of the environment of a process or of a login file of Claude Code (below) |
+| `environment` | for each member: a command that prints each variable of the session, when its output reaches a file (below) |
 | `git-config` | for each member: a git command that writes a git config or a hook (below) |
 | `hc` | for each member: herdr, the commands that control the team, and a change of an `HC_*` variable (below) |
 | `task-read` | for each member: `cat`, or `sed -n` with a script that only prints lines, on a file of the work folder (below) |
@@ -2225,6 +2226,35 @@ line that starts with a command, and many forms more, with a made-up secret):
   file.
 - `env`: the variables of the member itself. The token is not among them.
 - An MCP tool.
+
+**The session environment.** The rule `environment` holds for each member. The
+environment of a session can hold a login, and a file of it can go into an
+archive or a commit. The rule refuses `env` with no command, `printenv` with no
+name, `set` with no argument, and `export`, `declare` and `typeset` with no name,
+when the output reaches a file. It can do so in these ways:
+
+- a redirection of the command, or of a group or a loop around it;
+- an `exec >f` before it, or a descriptor such as `>&3`;
+- a pipe or a substitution to a command that is not known to write no file.
+
+`/dev/null`, the terminal and the first three descriptors are no files, and each
+other path below `/dev/` is one: `/dev/shm` holds files. `env -u X` and `env X=1`
+print the rest, so they count. Named variables, `env -i` and a dump that is only
+shown pass. A filter after a dump counts as a dump, also when it drops each value
+(`env | cut -d= -f1 >f`): a list of the filters that do has no end. For the names
+alone, use `compgen -e`.
+
+**Not covered by `environment`** (`TestGuardEnvironmentFormsAgreeWithBash` runs
+each line):
+
+- `X=$(env); echo "$X" >f`: a variable that holds the dump.
+- `f() { env; }; f >f`: a shell function.
+- `python3 -c 'import os; print(dict(os.environ))' >f`: an interpreter or a script.
+- `env | sed 'w f'`: a filter that writes a file from its own script.
+- `jq -n env >f`: a program that prints it in its own way.
+- `jq -n '$ENV' >f`: the same.
+- `awk 'BEGIN { for (k in ENVIRON) print ENVIRON[k] }' >f`: the same.
+- `make -pn -f /dev/null >f`: the same.
 
 **Writes of the git config.** In a linked worktree, `git config` writes the
 config of the main checkout, and a value there can name a program that the
