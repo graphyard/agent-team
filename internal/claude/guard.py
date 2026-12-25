@@ -71,11 +71,12 @@ class Word:
     built is true when a variable, a substitution, a glob or a brace
     expansion builds the word. parts holds the pieces of value, each with its
     character of bare, or with UNKNOWN for an expansion. texts holds the
-    variables whose value the call shows (see set_texts).
+    variables whose value the call shows (see set_texts). splits is true when an
+    expansion is outside quotes, so bash splits its value at a blank.
     """
 
-    def __init__(self, value, bare, expanded, quoted, parts, texts):
-        self.value, self.bare, self.quoted = value, bare, quoted
+    def __init__(self, value, bare, expanded, quoted, parts, texts, splits=False):
+        self.value, self.bare, self.quoted, self.splits = value, bare, quoted, splits
         self.parts, self.texts = parts, texts
         glob = "*" in bare or "?" in bare or "]" in bare[bare.find("[") + 1:] and "[" in bare
         self.built = expanded or glob or bool(re.search(r"\{[^{}]*(,|\.\.)[^{}]*\}", bare))
@@ -330,7 +331,7 @@ class Parser:
     def word(self, scope, arrays=False):
         """Read one word. With arrays, name=( starts an array."""
         value, kinds = [], []
-        expanded = quoted = False
+        expanded = quoted = splits = False
         start = self.pos
         while self.pos < len(self.text):
             here = self.pos
@@ -368,12 +369,13 @@ class Parser:
                 self.pos += 1
                 continue
             # An expansion: the word keeps it as written.
-            expanded = True
+            expanded = splits = True
             value.append(self.text[here:self.pos])
             kinds.append(UNKNOWN)
         if self.pos == start:
             raise unreadable("a word is missing")
-        return Word("".join(value), "".join(kinds).replace(UNKNOWN, "\0"), expanded, quoted, list(zip(value, kinds)), self.texts)
+        return Word("".join(value), "".join(kinds).replace(UNKNOWN, "\0"), expanded, quoted, list(zip(value, kinds)),
+                    self.texts, splits)
 
     def quoted(self, scope):
         """Read '...', $'...', "..." or $"...". Return its pieces, as the parts
@@ -598,6 +600,51 @@ def work_parts(path):
     return os.path.relpath(path, real(WORK)).split(os.sep)
 
 
+@functools.lru_cache(maxsize=None)
+def has_brief(task):
+    """Report whether the folder task of the work root has a brief for this
+    member, or a round file of one."""
+    import glob  # Only a removal in a worktree needs it.
+
+    brief = os.path.join(glob.escape(os.path.join(real(WORK), task, "briefs")), "brief-" + glob.escape(MEMBER))
+    return bool(glob.glob(brief + ".md") or glob.glob(brief + "-fix-*.md"))
+
+
+# The ID of a task, as internal/taskclean reads it. The folder of a run of the
+# team has run- after its date.
+TASK_ID = re.compile(r"\d{4}-\d{2}-\d{2}-(?!run-)[a-z0-9-]+")
+
+
+def coordinator_place(parts):
+    """Report whether a coordinator can remove the entry at parts, the names
+    below the work root: a task folder and what is in it, but no worktree and no
+    folder that holds one."""
+    if not TASK_ID.fullmatch(parts[0]):
+        return False
+    if len(parts) > 1 and parts[1] != "worktrees":
+        return True
+    task = os.path.join(real(WORK), parts[0])
+    return len(parts) < 3 and not any(within(root, task) for root in worktree_roots())
+
+
+def own_place(path):
+    """Report whether this member can remove the entry at the real path. The work
+    root and the project decide first, because they can be below a temporary
+    folder."""
+    parts = work_parts(path)
+    if parts:
+        if len(parts) > 3 and parts[1] == "worktrees":
+            return parts[3] != ".git" and has_brief(parts[0])
+        return (parts[1:2] == ["outputs"] and parts[2:3] in (["probes-" + MEMBER], ["data-" + MEMBER])
+                or GIT_CLASS == COORDINATOR and coordinator_place(parts))
+    if within(path, real(ROOT)):
+        below = os.path.relpath(path, real(ROOT)).split(os.sep)[0]
+        return not GIT_CLASS and below not in (".", ".git")
+    *fixed, chosen = temporary_folders()
+    # A TMPDIR that holds the home folder is no temporary folder.
+    return any(path != folder and within(path, folder) for folder in fixed + [chosen] * (not within(real(home()), chosen)))
+
+
 def folder_allows(cwd):
     """Report whether a member with a git class can use git in cwd."""
     path = real(cwd)
@@ -666,6 +713,18 @@ def protected(path):
         return project == real(ROOT) or len(parts) == 3 and parts[1] == "worktrees"
     logs = fnmatch.fnmatchcase(name, "refusals-*.log") or fnmatch.fnmatchcase(name, "cd-*.json")
     return folder == real(STATE) and logs
+
+
+def holds_protected(path):
+    """Report whether the entry at the real path is a protected file, or a folder
+    that holds one."""
+    if protected(path):
+        return True
+    folder = path if os.path.basename(path) == ".claude" else os.path.join(path, ".claude")
+    settings = [os.path.join(folder, name) for name in ("settings.json", "settings.local.json")]
+    known = [os.path.join(START, os.environ[v]) for v in CONFIGS if os.environ.get(v)]
+    known += [SESSION_DIR, STATE] + user_git_files() + [f for f in settings if os.path.lexists(f) and protected(f)]
+    return any(folder and within(real(folder), path) for folder in known)
 
 
 def absolute(word, cwd):
@@ -871,12 +930,26 @@ def patterns(word):
     return found
 
 
+def split_patterns(word):
+    """Return the patterns of word, and each part of one with a blank when bash
+    splits it."""
+    texts = patterns(word)
+    return texts + [part for text in texts if word.splits and re.search(r"\s", text) for part in text.split()]
+
+
+# mktemp with no argument but -d, -q and one fixed template with an absolute path.
+MKTEMP = re.compile(r"\"?\$\(mktemp(?: -[dq]+)*(?: (['\"]?)(/[^'\"\s$`*?\[{~()]+)\1)?\)\"?")
+
+
 def set_texts(commands, text):
     """Fill the texts of the words of commands: the value of each variable that
-    the call sets as name=value to a known text, and names no other time."""
+    the call sets as name=value to a known text, and names no other time. The
+    result of mktemp is a made-up new path in the folder where it makes one."""
     for word in [w for command in commands for w in command.assigned]:
         name, equals, _ = word.value.partition("=")
-        found = patterns(option_word(word, len(name) + 1))
+        value = option_word(word, len(name) + 1)
+        made = MKTEMP.fullmatch(value.value)
+        found = [os.path.join(os.path.dirname(made[2] or "/tmp/"), "mktemp-new")] if made else patterns(value)
         mentions = re.findall(r"(?<![\w${])%s(?!\w)" % re.escape(name), text)
         if len(mentions) == 1 and len(found) == 1 and not GLOB.search(found[0]):
             word.texts[name] = found[0]
@@ -888,7 +961,7 @@ def named_paths(word):
     also in a file: address. A text of more than MAX_PATH characters is no path:
     each part of a long text would take time that grows with its square."""
     found = set()
-    for text in patterns(word):
+    for text in split_patterns(word):
         found.add(text)
         if text.startswith("-"):
             found |= {os.path.expanduser(text[2:]), text[text.find("/"):]}
@@ -903,6 +976,12 @@ ANY_NAME = re.compile("(?:^|/)%s+(?=/|$)" % UNKNOWN)
 
 # The most folders that the options of a command can name.
 MAX_FOLDERS = 64
+
+
+def path_below(folder, text):
+    """Return the pattern text in folder. A text with an unknown start can be an
+    absolute path, so the folder does not count for it."""
+    return text if text.startswith(UNKNOWN) else os.path.join(folder, text)
 
 
 def option_folders(words, folders):
@@ -921,7 +1000,7 @@ def option_folders(words, folders):
         else:
             continue
         for value in [option_word(word, given)] if given else words[at + 1:at + 2]:
-            found += [os.path.join(folder, text) for folder in folders + found[-1:] for text in patterns(value)]
+            found += [path_below(folder, text) for folder in folders + found[-1:] for text in patterns(value)]
         if len(found) > MAX_FOLDERS:
             raise unreadable("its options name too many folders")
     return found
@@ -1603,7 +1682,7 @@ def option_word(word, at):
     for text, kind in word.parts:
         parts.append((text[left:], kind))
         left = max(0, left - len(text))
-    return Word(word.value[at:], word.bare[at:], word.built, word.quoted, parts, word.texts)
+    return Word(word.value[at:], word.bare[at:], word.built, word.quoted, parts, word.texts, word.splits)
 
 
 def read_options(words, letters, names, taking, flags=("", ())):
@@ -1869,10 +1948,104 @@ def destructive_paths(name, args):
 
 def destructive_refusal(name):
     if name == "rm":
-        return Refusal("destructive", "do not run a recursive rm. Use `rm -f` on file names, or "
-                       "`find '<folder>' -mindepth 1 -depth -delete` on a literal folder")
+        return Refusal("destructive", "do not run a recursive rm. Use `rm -f` on file names and `rmdir` on empty "
+                       "folders, in your own places. Leave a folder of `mktemp -d` to the system")
     return Refusal("destructive", "%s can remove or change many files, so give it only literal absolute paths "
                    "below the project, the work folder or a temporary folder" % name)
+
+
+# Removals.
+
+# The programs that take away only a file, or a folder with no entry. For each
+# other one, an empty value in "<folder>/$f" is the whole folder.
+FILE_REMOVERS = ("rm", "rmdir", "unlink", "shred")
+# The programs that go into a folder that a link names.
+FOLLOWERS = ("find", "rsync", "tar")
+# A word for the names that a program reads from a file or from its input.
+LISTED = Word("a list of names", "", True, False, [("", UNKNOWN)], {})
+
+
+def removed_words(name, args):
+    """Yield, for each reading of the options of args, the words of the paths that
+    the program name takes away. The table comes from the runs of each option of
+    29 programs (TestGuardRemoversComeFromHelp)."""
+    if name in ("rm", "unlink", "rmdir"):
+        short, long, other = options_of(args, "")
+        if name == "rmdir" and has(short, long, "p", "parents"):
+            other = [plain_word(re.match("/*[^/]*", w.value)[0]) for w in other]
+        yield other
+    elif name == "shred":
+        for short, long, other, _ in option_readings(args, *READERS[name]):
+            if has(short, long, "u", "remove"):
+                yield other
+    elif name == "mv":
+        for _, _, _, sources in copies(name, args):
+            yield sources
+    elif name == "rsync":
+        for _, long, other, _ in option_readings(args, *READERS[name]):
+            if any(v in ("--del", "--force") or v.startswith("--delete") for v in long):
+                yield other[-1:]
+            if any(v in ("--remove-source-files", "--remove-sent-files") for v in long):
+                yield other[:-1]
+    elif name == "tar" and any(long_option(w.value, "remove-files", "recursive-unlink") for w in args):
+        # The first word can be a cluster with no dash.
+        listed = "T" in args[0].value.partition("=")[0] or any(
+            long_option(w.value, "files-from") or re.match("-[A-Za-z]*T", w.value) for w in args)
+        yield [w for w in args if not w.value.startswith("-")] + [LISTED] * listed
+    elif name == "zip":
+        short, long, other = options_of(args, "")
+        if has(short, long, "m", "move"):
+            # The first word is the archive, or the value of an option.
+            yield other[1:] + [LISTED] * has(short, long, "@", "names-stdin")
+
+
+def removal_refusal(why):
+    if GIT_CLASS == COORDINATOR:
+        places = ("The lead removes files in its data folder, in a task folder outside worktrees/, and below a temporary "
+                  "folder. Remove a worktree with `git worktree remove` first. For another place, ask the user")
+    else:
+        places = ("A member removes files only in %s, in its own data or probe folder in outputs/, and below a temporary "
+                  "folder. Give the path as text, or set its variable one time to a fixed text in the same call. For "
+                  "another place, ask the lead" % ("its own worktree" if GIT_CLASS else "the project"))
+    return Refusal("removal", "%s. %s" % (why, places))
+
+
+def entry(path):
+    """Return the real path of the entry that path names: the links of its folder
+    are followed, and the entry is not."""
+    folder, name = os.path.split(path.rstrip("/"))
+    return real(path) if name in ("", ".", "..") else os.path.join(real(folder), name)
+
+
+def unknown_part_allowed(path, name):
+    """Report whether the program name can remove path, a pattern with UNKNOWN: it
+    has a start in an own place, and no .. after it. The unknown part can name
+    each entry below the start, also a worktree when the start is a task folder.
+    It can be a link, and it can be empty."""
+    at = path.index(UNKNOWN)
+    start = real(os.path.dirname(path[:at]))
+    return (path.startswith("/") and ".." not in path[at:].split("/") and name not in FOLLOWERS
+            and all(own_place(os.path.join(start, below)) for below in ("x", "worktrees/x/x"))
+            and (name in FILE_REMOVERS or own_place(entry(path.replace(UNKNOWN, "")))))
+
+
+def check_removal(name, words, folder):
+    """Refuse the program name, in folder, when it takes away a path of words that
+    is a protected file or in no own place."""
+    for word, text in [(w, t) for w in words for t in split_patterns(w)]:
+        path = path_below(folder, text)
+        if UNKNOWN in path:
+            if not unknown_part_allowed(path, name):
+                raise removal_refusal("the guard cannot know the path '%s'" % word.value)
+            continue
+        # A glob can also name a file that is not there yet.
+        fixed = QUOTED_GLOB.sub(r"\1", os.path.join(os.path.dirname(path), "x"))
+        for file in files(path) + ([fixed] if GLOB.search(QUOTED_GLOB.sub("", path)) else []):
+            for target in {entry(file)} | ({real(file)} if name in FOLLOWERS else set()):
+                if holds_protected(target):
+                    refuse_protected()
+                if not own_place(target):
+                    raise removal_refusal("'%s' is not a place where this member removes files" % word.value)
 
 
 def check_sed(args):
@@ -2076,6 +2249,25 @@ class Call:
         for paths in destructive_paths(name, args):
             if paths == ALWAYS or "xargs" in wrappers or any(broad(p) for p in paths if not (in_find and p.value == "{}")):
                 raise destructive_refusal(name)
+        for removed in removed_words(name, args):
+            if "xargs" in wrappers:
+                raise removal_refusal("xargs gives the paths when it runs")
+            folder = self.removal_folder(command, words[0])
+            if name == "tar":
+                folder = last_folder(args, folder)
+            check_removal(name, [w for w in removed if not (in_find and w.value == "{}")], folder)
+
+    def removal_folder(self, command, program):
+        """Return the folder where the word program of command starts: the one of
+        the last cd before it in its subshell, or UNKNOWN."""
+        folder = literal(self.cwd)
+        for other in self.commands[:self.commands.index(command)]:
+            cd = self.cd_words(other)
+            if cd and other.scope and command.scope[:len(other.scope)] == other.scope:
+                found = [t for w in cd[1:] if w.value == "-" or not w.value.startswith("-") for t in patterns(w)]
+                known = cd[0].value == "cd" and len(found) == 1 and found[0] != "-"
+                folder = path_below(folder, found[0]) if known else UNKNOWN
+        return last_folder(list(itertools.takewhile(lambda w: w is not program, command.words)), folder)
 
     def git_settings(self, command, words):
         """Refuse a program that writes a git config or a hook: a git command that
@@ -2122,6 +2314,7 @@ class Call:
         if (self.xargs or executes & set(values)) and finds_secret(rest):
             check_secret_folders(starts, self.folders(command))
         writes = any(v == "-delete" or v.startswith(("-fprint", "-fls")) for v in values)
+        takes = "-delete" in values
         at = 0
         while at < len(values):
             if values[at] in executes:
@@ -2133,6 +2326,7 @@ class Call:
                                          or any(True for _ in destructive_paths(name_of(words[0]), words[1:])))
                     if removes and not safe:
                         raise destructive_refusal("find")
+                    takes = takes or bool(words) and any(True for _ in removed_words(name_of(words[0]), words[1:]))
                     check_hc(words, changed_names(rest[at + 1:end - len(words)], words))
                     writes = writes or bool(words) and name_of(words[0]) not in ONLY_READ
                     self.program(command, words, wrappers, in_find=True)
@@ -2140,6 +2334,9 @@ class Call:
             at += 1
         if "-delete" in values and not safe:
             raise destructive_refusal("find")
+        if takes:
+            find = next(w for w in command.words if name_of(w) == "find")
+            check_removal("find", starts or [plain_word(".")], self.removal_folder(command, find))
         if writes:
             check_git_words(args, self.folders(command))
 

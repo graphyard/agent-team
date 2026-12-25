@@ -103,7 +103,7 @@ func newGuardFixture(t *testing.T) *guardFixture {
 		scratch: t.TempDir(),
 		other:   testutil.GitSource(t, map[string]string{"README.md": "y\n"}),
 	}
-	f.task = filepath.Join(f.work, "t1")
+	f.task = filepath.Join(f.work, "2026-12-01-t1")
 	f.worktree = filepath.Join(f.task, "worktrees", "proj")
 	f.probes = filepath.Join(f.task, "outputs", "probes-"+memberAdv)
 	f.session = filepath.Join(f.root, ".agent-team", "sessions", "s1")

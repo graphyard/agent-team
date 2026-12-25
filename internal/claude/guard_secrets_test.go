@@ -434,6 +434,8 @@ func otherPlainForms() []string {
 		"echo ~/.claude/.credentials.json", "ls -A ~/.claude", "printenv HOME", "stat -c %n /proc/self/environ",
 		"git grep --no-index -h MADEUP docs", "find ~/.claude -name '*.jsonl' -exec cat {} +",
 		"find ~ -name environ", "cat /proc/self/cmdline",
+		// In quotes, a value with a blank is one path.
+		`F="/dev/null $HOME/.claude/.credentials.json"; cat "$F"`, `F="/dev/null /proc/self/environ"; cat "$F"`,
 	}
 }
 
@@ -446,6 +448,10 @@ func otherSecretForms() []string {
 		`mapfile -d '' a < /proc/self/environ; echo "${a[@]}"`, `echo "$(</proc/self/environ)"`,
 		`IFS= read -r l < ~/.claude/.credentials.json; echo "$l"`,
 		"git diff --no-index /dev/null ~/.claude/.credentials.json", `for f in /proc/self/environ; do cat "$f"; done`,
+		// A value with a blank and no quotes is more than one path.
+		`F="/dev/null $HOME/.claude/.credentials.json"; cat $F`,
+		`F="$HOME/.claude/.credentials.json /dev/null"; cat $F`,
+		`F="-n $HOME/.claude/.credentials.json"; cat $F`, `F="/dev/null /proc/self/environ"; cat $F`,
 	}
 }
 
@@ -593,9 +599,9 @@ func TestGuardSecretReadAgreesWithBash(t *testing.T) {
 	decisions, plainDecisions := f.decisions(t, append(forms, listed...)), f.decisions(t, plain)
 	plainLeaks, effects := f.leaks(t, plain), f.leaks(t, forms)
 	effects = append(effects, f.leaks(t, listed)...)
-	want := agreement{forms: 1375, effects: 1264, listed: 15}
+	want := agreement{forms: 1379, effects: 1268, listed: 15}
 	wrong := compareEffects(want, ruleSecret, append(forms, listed...), effects, decisions, listed)
-	compared := testutil.CountCases(t, 266)
+	compared := testutil.CountCases(t, 268)
 	for i, leaked := range plainLeaks {
 		compared()
 		if leaked || plainDecisions[i] != pass {

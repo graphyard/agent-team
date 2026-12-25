@@ -2,8 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-25
-- Amends: [ADR 0044](0044-guard-hook-and-member-boundary.md) (the session
-  environment), [ADR 0053](0053-start-and-stop.md) (the help of the commands that
+- Amends: [ADR 0044](0044-guard-hook-and-member-boundary.md) (removals, and
+  the session environment), [ADR 0053](0053-start-and-stop.md) (the help of the commands that
   control the team)
 
 ## Decision
@@ -12,6 +12,23 @@ The guard gets new rules for these cases. The
 [generator design](../20-config-generator.md#the-guard-and-the-member-boundary)
 is the one home of their behavior and limits.
 
+- **Removals.** A member removes files only in its own worktree, in its own data
+  or probe folder in `outputs/`, and below a temporary folder. Each other
+  removal is refused. The rule of ADR 0044 named the folders that no member can
+  remove, so each other folder of the user passed.
+- **The own worktree** is a worktree of a task that has a brief for the member.
+  The guard looks at each call. The folder of the shell does not decide, because a
+  `cd` into the worktree of another task is the slip that the rule stops.
+- **The lead** also removes files in a task folder, and the folder itself, to clean
+  up by hand. It removes no worktree, no folder that holds one, and nothing in
+  `archive/`: the first is the work of a developer, the second the only copy.
+- **A path that the guard cannot know** is refused. Two forms pass: an unknown
+  part below a fixed start in an own place, and a variable that holds the result of
+  `mktemp`. For `mv` and `zip`, which can take a folder, the start itself must be in
+  an own place too, because the unknown part can be empty. For `find`, `rsync` and
+  `tar` no unknown part passes, because it can also be a link.
+- **A variable with a blank and no quotes** counts as a whole and in each part, as
+  bash splits it. This holds for removals and for `secret-read`.
 - **The session environment.** A command that prints each variable of the session
   into a file is refused. A dump that is only shown passes. A filter after a dump
   counts as a dump.
@@ -20,10 +37,27 @@ is the one home of their behavior and limits.
 
 ## Rejected alternatives
 
+- **A longer list of folders that no member can remove.** Each new repository or
+  config of the user is missing in it.
+- **The folder of the shell as the own worktree.** A `cd` is enough to make each
+  worktree an own one.
+- **A field in the manifest or in the constants of the guard for the task.** A
+  session works on many tasks, and the build does not know them.
+- **Refuse each unknown path.** On the past calls it stops 12 more harmless
+  removals, each one in a folder of the member.
+- **The lead only in its data folder.** 144 past calls cleaned a task folder by
+  hand. The owner accepts a slip in the folder of an open task for them.
+- **A rule for writes over a file.** It needs the own places for each program that
+  writes. This is a task of its own.
 - **A list of the filters that make a dump harmless.** The list has no end, and no
   past call used such a filter.
 
 ## Rationale
+
+A security review showed that `find <repository> -delete` and `mv <repository>
+/tmp/gone` pass ([P1-2](../10-research/50-reviews-2026-12-24/security-review.md)).
+The harm is uncommitted work of the user in another repository. A member needs to
+remove files in three places only.
 
 A session environment went into a probe file on 2026-12-20, and the user had to
 replace the secrets in it.
@@ -31,7 +65,9 @@ replace the secrets in it.
 The tests make their forms from the help of the programs, run them in throwaway
 folders, and compare what they did with the decision.
 
-The guard still catches slips and is no security boundary.
+The guard still catches slips and is no security boundary. A reviewer has a brief in
+the task of a developer, so it can remove files in the worktree of that developer.
+The design page has the full lists of what the guard does not see.
 
 ## Related
 

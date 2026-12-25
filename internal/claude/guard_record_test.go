@@ -349,7 +349,7 @@ func TestGuardReasons(t *testing.T) {
 	cases := map[string]string{
 		"rm -r x":                   "`rm -f`",
 		"chmod -R u+w $D":           "literal absolute paths",
-		"rm -rf /tmp/zzz":           "-mindepth 1 -depth -delete",
+		"rm -rf /tmp/zzz":           "`rmdir` on empty folders",
 		"git clean -fdx x":          "literal absolute paths",
 		"[[ a":                      "[[ is open",
 		"case x in a b) ls;; esac":  "a case pattern has no )",

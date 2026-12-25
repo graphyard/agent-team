@@ -1802,7 +1802,8 @@ denied tools ([ADR 0044](90-decisions/0044-guard-hook-and-member-boundary.md)).
 The guard refuses the slips that the runs of the team showed: a git command
 in a wrong folder, a destructive command on a built path, a file written with
 a heredoc or `sed -i`, and an edit of a file that holds a limit. It also
-refuses the git commands that change shared history or the shared stash. It
+refuses the git commands that change shared history or the shared stash. It lets
+a member remove files only in its own places. It
 catches honest slips. It is a guard and not a security boundary (K10): a
 member that wants to get around it can. The review of the `auto` mode is the
 backstop, because the guard never prints `allow`, so that review still reads
@@ -1862,9 +1863,10 @@ The reason of a refusal starts with the name of its rule, for example
 | `git-folder` | for a member with a git class: git in a folder that the member may not use (below) |
 | `git-stash`, `git-push`, `git-force` | for a member with a git class: a git command on the shared history or the shared stash (below) |
 | `destructive` | a command of operating rule 1 on a built path (below) |
+| `removal` | for each member: a command that takes away a path that was there, when the path is in no own place of the member, or the guard cannot know it (below) |
 | `sed` | `sed` with `-i` or `--in-place` |
 | `no-input` | `cat` with no file, no `<` and no pipe into it: it waits for input that never comes |
-| `protected` | an edit of a protected file (below) by a file tool, a redirection, `tee`, or the destination of `cp`, `mv`, `ln`, `install` or `truncate`; a program that does not only read and names a git config or a hook (below) |
+| `protected` | an edit of a protected file (below) by a file tool, a redirection, `tee`, or the destination of `cp`, `mv`, `ln`, `install` or `truncate`; a removal of a protected file, or of a folder that holds one; a program that does not only read and names a git config or a hook (below) |
 | `secret-read` | for each member: a read of the environment of a process or of a login file of Claude Code (below) |
 | `environment` | for each member: a command that prints each variable of the session, when its output reaches a file (below) |
 | `git-config` | for each member: a git command that writes a git config or a hook (below) |
@@ -2154,8 +2156,64 @@ not.
 | `docker system prune` | always |
 | one of these behind `xargs` | always: the arguments are built when it runs |
 
-`find '<literal folder>' -mindepth 1 -depth -delete` and `rm -f '<file>'` run.
-`rm -f` with no `-r` is not checked, also on a built path.
+A path that this table allows must also be in an own place of the member (next).
+
+**Removals.** The rule `removal` holds for each member. A removal is a command
+after which a path that was there is gone: `rm`, `rmdir`, `unlink`, `shred -u`,
+the sources of `mv`, `find` with `-delete` or with one of these programs behind
+`-exec`, `rsync` with `--del`, `--delete*`, `--force` or `--remove-source-files`,
+`tar` with `--remove-files` or `--recursive-unlink`, and `zip -m`. Each short form
+of a long option counts. `TestGuardRemoversComeFromHelp` runs each option of the
+help of 29 programs. A write over a file is no removal. The guard follows the
+links of the folder of the path, and not the entry itself, because `rm` removes a
+link and not its target. For `find`, `rsync` and `tar` it checks the target too.
+The first row that fits decides:
+
+| The path is in | The member can remove it |
+|---|---|
+| `<task>/worktrees/<repo>/` of the work root | when the task has a brief for the member: `briefs/brief-<member>.md`, or a round file of it. So a reviewer with a brief can remove files in the worktree that it reviews. Not the worktree itself, and not its `.git` |
+| `<task>/outputs/data-<member>/` or `probes-<member>/` | yes, also the folder itself |
+| a task folder `<task>/` of the work root | only a `coordinator`: also the folder itself, but no worktree and no folder that holds one. The name is a task ID with no `run-` after the date |
+| another part of the work root, such as `archive/` | no |
+| the project | only a member with no git class, and not `.git` or the project itself |
+| a temporary folder: `/tmp`, `/private/tmp` or `TMPDIR` | yes, but not the temporary folder itself. A `TMPDIR` that holds the home folder does not count |
+| each other place | no |
+
+A protected file, or a folder that holds one, is refused as `protected`.
+
+The guard knows the value of a variable by rule S2 (below), also when the value
+has a blank. A path that it cannot know is refused, also the arguments of `xargs`,
+a path after `cd "$D"`, and a list of names from a file or the input (`tar -T`,
+`zip -@`). Two forms pass: `rm -f "/tmp/x/$f"`, where only the part after a start
+in an own place is unknown and no `..` follows, and
+`D=$(mktemp -d); rm -f "$D/x"; rmdir "$D"`. When `$f` is empty,
+`mv "<worktree>/$f" x` moves the worktree. So for `mv` and `zip`, the start itself
+must be in an own place too. For `find`, `rsync` and `tar` no such path passes,
+because the unknown part can also be a link (`TestGuardEmptyValueNamesTheFolder`
+runs each program with an empty value).
+
+**Not covered by `removal`** (`TestGuardRemovalNotCovered` runs each line that
+starts with a command, next to a repository `../repo`):
+
+- `printf 'rm -f ../repo/f\n' >s.sh; sh s.sh`: a script or `make`.
+- `python3 -c 'import os; os.remove("../repo/f")'`: an interpreter, and each other
+  program that the list above does not have, such as `busybox rm`.
+- `flock l rm -f ../repo/f`: a wrapper that is not on the closed list.
+- `ln -s "$PWD/../repo" /tmp/x/l; rm -f /tmp/x/l/f`: a link in an own place that the
+  same call makes.
+- `f=../../proj/repo/f; read -r f <<<"$f"; rm -f "/tmp/x/$f"`: a value with `..`, or one
+  that names `.git` or a protected file.
+- `(cd ../repo && true || cd /tmp/x/; rm -f f)`: the guard takes the last `cd` before
+  the removal as its folder, also when that `cd` does not run or fails.
+- `(cd ../repo; cd /tmp/x/ | true; rm -f f)`: the same for a `cd` in a pipe.
+- `(f() { cd "$OLDPWD/../repo"; }; cd /tmp/x/; f; rm -f f)`: the same for a `cd` in a function.
+- `IFS=:; F=/tmp/x/a:../repo/f; rm -f $F`: a value that is split at another character
+  than a blank.
+- `echo y >../repo/f`: a write over a file.
+- `gzip ../repo/f`: a compressor. The content is in a new file.
+
+Two slips have no line: a `mktemp` that fails leaves its variable empty, so
+`rm -f "$D/x"` names `/x`, and a `coordinator` can remove a file of an open task.
 
 **Reads of secrets.** The rule `secret-read` holds for each member, also one
 with no git class, and so do the next two rules. A secret is
@@ -2191,8 +2249,9 @@ Two rules say which text of a call names a path:
   read as bash does counts as any text. The guard expands braces, reads the
   escapes of `$'...'`, and knows the value of `HOME`, `CLAUDE_CONFIG_DIR` and
   `AGENT_TEAM_USER_CLAUDE_DIR`, and of a variable that the call sets one time to
-  a fixed text (`C=/repo; grep -r x $C/.claude`). For `${x:-<text>}` and the like,
-  it reads the text too. So `/proc/$p/environ`, `"$D/.credentials.json"` and
+  a fixed text (`C=/repo; grep -r x $C/.claude`). When the value has a blank and
+  the variable is outside quotes, it reads the whole value and each part of it, as
+  bash splits it. For `${x:-<text>}` and the like, it reads the text too. So `/proc/$p/environ`, `"$D/.credentials.json"` and
   `~/.claude/.[^x]redentials.json` are refused. In a folder that the guard
   knows, it looks which files the pattern can name: `jq ".$key" package.json`
   passes in a folder with no login file.
@@ -2383,8 +2442,8 @@ A read such as `echo $HC_SESSION` and `command -v hc` passes.
 - `go run ./cmd/agent-team hc x -- ls`
 
 **Protected files.** The guard refuses a `Write`, `Edit` or `NotebookEdit`,
-a redirection or `tee`, and the destination of `cp`, `mv`, `ln`, `install` or
-`truncate` (below), on:
+a redirection or `tee`, the destination of `cp`, `mv`, `ln`, `install` or
+`truncate` (below), and a removal (**Removals**), on:
 
 - the session folder of the team;
 - `.claude/settings.json` and `.claude/settings.local.json` of the project
@@ -2546,9 +2605,8 @@ limits of the guard:
   `(cd none; cd .claude && echo x > settings.json)`. It holds for the folder of a
   wrapper too: `env -C .claude tee settings.json`.
 - A program other than these that writes a protected file itself, such as
-  `dd of=`, `rsync`, `tar`, `patch` or an interpreter. The guard checks the
-  destination of `mv`, not its sources, and not `rm -f`, so `mv` or `rm -f` of
-  a protected file passes.
+  `dd of=`, `rsync`, `tar`, `patch` or an interpreter. A removal of a protected
+  file is refused (**Removals**).
 - A hard link to a protected file: `ln <file> <name>` without `-s`, `cp -l` and
   `cp --link` pass, because the guard reads a source as only read. A write
   through the new name changes the protected file, and `real()` cannot find
