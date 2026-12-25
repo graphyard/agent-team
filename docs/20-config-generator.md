@@ -2288,7 +2288,8 @@ A recursive `rm` behind `xargs` or `-exec` is refused, because the paths come wh
 runs. `TestGuardRecursiveRemovalAgreesWithBash` gives each way to build a path and each
 target to bash, with a program that writes down the paths in place of `rm`. Claude Code
 has its own check for an `rm` with a variable that can be empty, so a delete that the
-guard passes can still open a dialog.
+guard passes can still open a dialog. Rule 1 also asks for `--` before the path. The guard
+does not: a path that it knows starts with `/`, so `rm` cannot read it as an option.
 
 **What rule 1 holds for and the guard does not check.** Operating rule 1 of the core also
 names commands that write over a file. The guard does not look at the path of `cp`, of a
