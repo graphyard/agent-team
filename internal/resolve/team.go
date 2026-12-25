@@ -18,6 +18,7 @@ import (
 	"github.com/graphyard/agent-team/internal/merge"
 	"github.com/graphyard/agent-team/internal/project"
 	"github.com/graphyard/agent-team/internal/schema"
+	"github.com/graphyard/agent-team/internal/sources"
 )
 
 // defaultTeam is the team of a project without default_team.
@@ -31,6 +32,14 @@ const keyMembers = "members"
 const (
 	keyMessages = "messages"
 	keyHub      = "hub"
+)
+
+var (
+	// ErrNoTeam is the error for a reference to a team that no library has.
+	ErrNoTeam = errors.New("no team")
+	// ErrManyTeams is the error for a team name with no library that the project does
+	// not have and more than one other library has.
+	ErrManyTeams = errors.New("more than one library has the team")
 )
 
 // defaultMachine is the machine of a team that names none.
@@ -140,9 +149,11 @@ type memberState struct {
 // Team resolves the team ref with the optional session file sessionFile
 // ("" for none) and the session variables v. An empty ref means the
 // default_team of the project, or "core:teams/default". An unqualified ref
-// is in the project library, and a ref without a slash names a file in
-// teams/. A nil environment, project or library set returns an error that
-// matches [ErrNilArgument]. A DataDir with a character that a tool rule
+// is the team of the project, or else of the one other library that has it, and
+// a ref without a slash names a file in teams/. A team that is not there returns
+// an error that matches [ErrNoTeam], and an unqualified ref that more than one
+// other library has an error that matches [ErrManyTeams]. A nil environment,
+// project or library set returns an error that matches [ErrNilArgument]. A DataDir with a character that a tool rule
 // cannot hold returns a [*WorkRootCharError] that matches
 // [ErrWorkRootChar]. A member name that ends in "-fix-" and digits returns a
 // [*MemberNameError] that matches [ErrMemberName]. A messages key without a
@@ -191,7 +202,7 @@ func (e *Env) Team(ref, sessionFile string, v Vars) (*Team, error) {
 // teamLayers returns the team file, its project patches and the session
 // file.
 func (r *resolver) teamLayers(ref, sessionFile string) ([]*layerFile, library.Ref, error) {
-	tref, err := parseRef(ref, projectLib, "teams")
+	tref, err := r.findTeam(ref)
 	if err != nil {
 		return nil, tref, err
 	}
@@ -212,6 +223,32 @@ func (r *resolver) teamLayers(ref, sessionFile string) ([]*layerFile, library.Re
 		layers = append(layers, s)
 	}
 	return layers, tref, nil
+}
+
+// findTeam returns the team that ref means. A name with no library means the
+// team of the project, or else the one of the one other library that has it.
+func (r *resolver) findTeam(ref string) (library.Ref, error) {
+	tref, err := parseRef(ref, projectLib, "teams")
+	if err != nil {
+		return tref, err
+	}
+	_, _, err = r.file(tref)
+	if err == nil || !errors.Is(err, library.ErrNotFound) {
+		return tref, err
+	}
+	teams := r.env.Teams()
+	if !strings.Contains(ref, ":") {
+		found := slices.DeleteFunc(slices.Clone(teams), func(team string) bool {
+			return !strings.HasSuffix(team, ":"+tref.Path)
+		})
+		if len(found) == 1 {
+			return r.findTeam(found[0])
+		}
+		if len(found) > 1 {
+			return tref, fmt.Errorf("%w %s: %s. Give the full name", ErrManyTeams, ref, sources.NameList(found))
+		}
+	}
+	return tref, fmt.Errorf("%w %q. Teams: %s", ErrNoTeam, ref, sources.NameList(teams))
 }
 
 // members resolves each member of states into t, in name order, and then

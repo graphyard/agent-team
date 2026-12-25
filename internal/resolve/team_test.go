@@ -122,7 +122,7 @@ func TestTeamErrors(t *testing.T) {
 		file      string // session file path, instead of session
 		want      string
 	}{
-		{name: "missing team", ref: "core:teams/none", want: "core:teams/none not found"},
+		{name: "missing team", ref: "core:teams/none", want: `no team "core:teams/none". Teams: ` + defaultTeam},
 		{
 			name: "missing persona", session: "members:\n  x: {persona: \"core:personas/none\"}\n",
 			want: "member x: core:personas/none not found",
@@ -156,7 +156,7 @@ func TestTeamErrors(t *testing.T) {
 		{
 			name: "patch file is not a team", ref: "project:teams/p",
 			files: map[string]string{teamPatchFile: "patches: " + defaultTeam + "\n"},
-			want:  "project:teams/p not found",
+			want:  `no team "project:teams/p". Teams: ` + defaultTeam,
 		},
 		{name: "bad include", session: with("{prompt: \"{{include \\\"./none.md\\\"}}\"}"), want: "./none.md"},
 		{name: "bad yaml", files: map[string]string{patchFile: "patches: [\n"}, want: patchRef},
