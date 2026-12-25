@@ -29,8 +29,7 @@ import (
 // the standard output are new, and the time limit starts again. The signal of
 // the limit raises an error here, so that one call that does not end fails its
 // case and not the others. Any error of main, also SystemExit, is the error of
-// the case, as a nonzero exit of the process is for a hook. Each call runs in the
-// folder of its input when it exists, as the process of a hook does. The alarm that the
+// the case, as a nonzero exit of the process is for a hook. The alarm that the
 // script sets when it loads is set again by each call. The constants of
 // the script (MEMBER, SESSION, STATE) and the environment do not change between
 // calls, as they do not between two processes of one fixture.
@@ -64,9 +63,6 @@ signal.signal(signal.SIGALRM, too_slow)
 results = []
 for text in inputs:
     guard.drop(guard.record_path())
-    folder = json.loads(text).get("cwd")
-    if folder and os.path.isdir(folder):
-        os.chdir(folder)
     listed.clear()
     built.clear()
     sys.stdin, out, error = io.StringIO(text), io.StringIO(), ""

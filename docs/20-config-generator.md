@@ -1968,7 +1968,10 @@ stays refused, because such a command can reach another repository. A program
 `git-<name>` is refused as `git-form`.
 
 `TestGuardGitSharedAgreesWithGit` runs each option of the `-h` of 27 commands, and
-compares the refs, the reflogs, the worktrees and the files with the decision.
+compares the refs, the reflogs, the worktrees and the files with the decision. git
+also reads a short form of a long option, for example `--u` for `--update-refs` of
+`git rebase`. `TestGuardGitReadsShortOptions` gives the guard each short form of an
+option that makes it refuse, and runs in git each one that passes.
 
 **The text that git runs.** For each member, a command that git runs from its own
 arguments counts as a call of its own, in the top folder of the worktree. So each

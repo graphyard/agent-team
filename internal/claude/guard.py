@@ -754,7 +754,7 @@ def holds_protected(path):
     folder = path if os.path.basename(path) == ".claude" else os.path.join(path, ".claude")
     settings = [os.path.join(folder, name) for name in ("settings.json", "settings.local.json")]
     known = [STATE] + user_git_files() + [f for f in settings if os.path.lexists(f) and protected(f)]
-    return any(within(folder, path) for folder in limit_folders() + [real(f) for f in known if f])
+    return any(within(folder, path) for folder in limit_folders() + [real(f) for f in known])
 
 
 def absolute(word, cwd):
@@ -2108,7 +2108,7 @@ def unknown_part_allowed(path, name):
     It can be a link, and it can be empty."""
     at = path.index(UNKNOWN)
     start = real(os.path.dirname(path[:at]))
-    return (path.startswith("/") and ".." not in path[at:].split("/") and name not in FOLLOWERS
+    return (".." not in path[at:].split("/") and name not in FOLLOWERS
             and all(own_place(os.path.join(start, below)) for below in ("x", "worktrees/x/x"))
             and (name in FILE_REMOVERS or own_place(entry(path.replace(UNKNOWN, "")))))
 
@@ -2607,7 +2607,7 @@ def shares_by_options(name, args, folder):
         elif name == "rebase":
             # The branch of the task is the one of this worktree, also while none is checked out.
             branches = other[0 if any(long_option(v, "root") for v in long) else 1:]
-            shares = (any(long_option(v, "update-refs") and len(v) > len("--u") for v in long)
+            shares = (any(long_option(v, "update-refs") for v in long)
                       or any(not own_worktree(folder) or w.value != "task/" + work_parts(real(folder))[0]
                              for w in branches))
         elif name == "worktree":

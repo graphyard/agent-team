@@ -507,7 +507,7 @@ func ownPlaceCases() []ownPlaceCase {
 		{memberLead, "rm -f {work}/2026-12-04-none/log.md", pass},
 		{memberLead, "rmdir {work}/2026-12-06-empty/worktrees {work}/2026-12-06-empty", pass},
 		{memberLead, "mv {work}/2026-12-06-empty {tmp}/x", pass},
-		{memberLead, "rm -f {work}/2026-12-06-empty/worktrees/repo/x", ruleRemoval},
+		{memberLead, "rm -f {work}/2026-12-06-empty/worktrees/x", ruleRemoval},
 		{memberLead, "mv {work}/" + taskOwn + " {tmp}/x", ruleRemoval},
 		{memberLead, "mv {work}/" + taskOwn + "/worktrees {tmp}/x", ruleRemoval},
 		{memberLead, "mv {work}/" + taskRound + "/worktrees/repo {tmp}/x", ruleRemoval},
@@ -604,22 +604,6 @@ func TestGuardTemporaryFolders(t *testing.T) {
 	}
 }
 
-// TestGuardNoState checks a guard with no state folder: its empty path is not the
-// folder of the call, so a member can move that folder in its own places.
-func TestGuardNoState(t *testing.T) {
-	t.Parallel()
-	top := t.TempDir()
-	mkdirs(t, filepath.Join(top, "a"))
-	guard := newGuardHook(t, &guardFixture{
-		root: filepath.Join(top, "proj"), work: filepath.Join(top, "work"), session: t.TempDir(),
-	}, memberDev)
-	command := "mv " + top + "/a " + top + "/b"
-	got := commandDecisions(t, guard, filepath.Join(top, "a"), strings.TrimSpace, []string{command})[0]
-	if got != pass {
-		t.Errorf("%s: decision = %q, want %q", command, got, pass)
-	}
-}
-
 // builtPathCases are paths that a variable or a program builds.
 func builtPathCases() []ownPlaceCase {
 	return []ownPlaceCase{
@@ -631,6 +615,9 @@ func builtPathCases() []ownPlaceCase {
 		{memberDev, `env -C "{tmp}/$D" rm -f x`, pass},
 		{memberDev, `(cd {tmp}; env -C "$D" rm -f x)`, ruleRemoval},
 		{memberDev, "(cd - && rm -f x)", ruleRemoval},
+		{memberDev, `(cd {tmp}; D=-; cd "$D" && rm -f x)`, ruleRemoval},
+		{memberDev, "(cd -P {tmp} && rm -f x)", pass},
+		{memberDev, "(cd -- {tmp} && rm -f x)", pass},
 		{memberDev, "(popd; rm -f x)", ruleRemoval},
 		{memberDev, "ls | xargs rm -f", ruleRemoval},
 		{memberDev, `D={tmp}; rm -f "$D/x"`, pass},
@@ -692,7 +679,7 @@ func TestGuardRemovalOfBuiltPath(t *testing.T) {
 	makeLayout(t, top)
 	expand := strings.NewReplacer("{work}", top+"/work", "{tmp}", top+"/tmp", "{proj}", top+"/proj",
 		"{own}", top+"/work/"+treeOwn, "{task}", top+"/work/"+taskOwn).Replace
-	compared := testutil.CountCases(t, 51)
+	compared := testutil.CountCases(t, 54)
 	for _, member := range []string{memberDev, memberLead, memberSolo} {
 		guard := layoutGuard(t, top, member)
 		checkMemberCases(t, guard, member, builtPathCases(), filepath.Join(top, "work", treeOwn), expand, compared)

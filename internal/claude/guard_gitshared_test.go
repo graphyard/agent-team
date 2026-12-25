@@ -65,7 +65,8 @@ func gitRun(t *testing.T, top, dir string, args ...string) (string, error) {
 }
 
 // newGitTop makes a gitTop. The branch other is behind, so that a move to HEAD~1
-// changes it. Both worktrees have a changed file, a new one and an ignored one.
+// changes it. The branch stacked is on the last commit, so that a rebase that writes
+// this commit again can move it. Both worktrees have a changed file, a new one and an ignored one.
 func newGitTop(t *testing.T) gitTop {
 	t.Helper()
 	top, err := filepath.EvalSymlinks(t.TempDir())
@@ -89,6 +90,7 @@ func newGitTop(t *testing.T) gitTop {
 	testutil.Git(t, proj, "config", "maintenance.autoDetach", "false")
 	testutil.Git(t, proj, "push", "-q", "origin", "main")
 	testutil.Git(t, proj, "branch", "other", "HEAD~2")
+	testutil.Git(t, proj, "branch", "stacked")
 	testutil.Git(t, proj, "tag", "t1")
 	testutil.Git(t, proj, "notes", "add", "-m", "note", "HEAD")
 	commit := testutil.Git(t, proj, "commit-tree", "-m", "lost", "HEAD^{tree}")
@@ -248,7 +250,7 @@ checkout         | 212 | shares discards | 4/126   | - | -, HEAD~1, f.txt, .
 switch           | 114 | shares discards | 15/24   | - | -, other, HEAD~1
 fetch | 576 | shares | 312/312 | - | -, origin, origin main:other, . HEAD:refs/heads/other, --tags origin, -f origin
 pull             | 303 | shares          | 196/196 | - | -, origin main:other, . HEAD:refs/heads/other
-rebase           | 273 | shares          | 96/96   | - | HEAD~1, HEAD~1 other, other
+rebase           | 364 | shares          | 100/100 | - | HEAD~1, HEAD~1 other, --signoff HEAD~1, other
 reset            | 105 | discards        | 0/12    | - | -, HEAD~1, f.txt
 restore          | 132 | discards        | 0/123   | - | -, f.txt, .
 rm               | 63  | discards        | 0/48    | - | -, f.txt, .
@@ -304,28 +306,41 @@ func listCell(cell string) []string {
 	return entries
 }
 
+// spellingsOf returns the whole option and, for a long one, its short forms
+// without up to cut letters, each one with a value when the option takes one.
+func spellingsOf(option string, cut int) []string {
+	whole, value := strings.CutSuffix(option, "=")
+	if !strings.HasPrefix(whole, "--") {
+		if value {
+			whole += " other"
+		}
+		return []string{whole}
+	}
+	found := make([]string, 0, len(whole))
+	for end := len(whole); end >= max(len("--x"), len(whole)-cut); end-- {
+		spelling := whole[:end]
+		if value {
+			spelling += "=other"
+		}
+		found = append(found, spelling)
+	}
+	return found
+}
+
 // gitFormsOf returns the forms of the git command name: each of options, each
 // long one also without its last letter, behind each of verbs and with each list
 // of operands.
 func gitFormsOf(name string, options, verbs, operandLists []string) []string {
-	forms := []string{""}
+	forms := make([]string, 1, 1+2*len(options))
 	for _, option := range options {
-		whole, value := strings.CutSuffix(option, "=")
-		spellings := []string{whole}
-		if strings.HasPrefix(whole, "--") {
-			spellings = append(spellings, whole[:len(whole)-1])
-		}
-		for _, spelling := range spellings {
-			switch {
-			case value && strings.HasPrefix(spelling, "--"):
-				spelling += "=other"
-			case value:
-				spelling += " other"
-			default:
-			}
-			forms = append(forms, spelling)
-		}
+		forms = append(forms, spellingsOf(option, 1)...)
 	}
+	return gitForms(name, forms, verbs, operandLists)
+}
+
+// gitForms returns the git command name with each of the option texts behind each
+// of verbs and with each list of operands.
+func gitForms(name string, forms, verbs, operandLists []string) []string {
 	found := make([]string, 0, len(verbs)*len(forms)*len(operandLists))
 	for _, verb := range verbs {
 		for _, option := range forms {
@@ -449,6 +464,99 @@ func TestGuardGitSharedAgreesWithGit(t *testing.T) {
 				t.Errorf("git %s: refused %s, want %s", name, got.refused, refusals)
 			}
 		})
+	}
+}
+
+// optionForm is a git command with no option, with a long option, and with each
+// short form of this option.
+type optionForm struct {
+	plain, whole string
+	short        []string
+}
+
+// optionForms returns an optionForm for each long option of options, in each command
+// that the line row of gitCommands makes with it.
+func optionForms(row, options []string) []optionForm {
+	forms := func(option string) []string {
+		return gitForms(row[0], []string{option}, listCell(row[4]), listCell(row[5]))
+	}
+	plain := forms("")
+	found := make([]optionForm, 0, len(options)*len(plain))
+	for _, option := range options {
+		spellings := spellingsOf(option, len(option))
+		first := len(found)
+		for i, whole := range forms(spellings[0]) {
+			found = append(found, optionForm{plain: plain[i], whole: whole})
+		}
+		for _, spelling := range spellings[1:] {
+			for i, short := range forms(spelling) {
+				found[first+i].short = append(found[first+i].short, short)
+			}
+		}
+	}
+	return found
+}
+
+// shortDecisions are the short forms that the guard passes, and the count of the
+// short forms whose whole option makes the guard refuse.
+type shortDecisions struct {
+	passing  []string
+	compared int
+}
+
+// decideShortForms gives forms to the guard in the folder cwd. A short form counts
+// when the guard refuses the whole option and passes the command without it.
+func decideShortForms(t *testing.T, g gitTop, cwd string, forms []optionForm) shortDecisions {
+	t.Helper()
+	guard := layoutGuard(t, g.top, memberDev)
+	plain, whole := make([]string, len(forms)), make([]string, len(forms))
+	for i, form := range forms {
+		plain[i], whole[i] = form.plain, form.whole
+	}
+	withNone := commandDecisions(t, guard, cwd, g.expand, plain)
+	withWhole := commandDecisions(t, guard, cwd, g.expand, whole)
+	short := make([]string, 0, len(forms))
+	for i, form := range forms {
+		if withNone[i] == pass && withWhole[i] != pass {
+			short = append(short, form.short...)
+		}
+	}
+	found := shortDecisions{compared: len(short)}
+	for i, decision := range commandDecisions(t, guard, cwd, g.expand, short) {
+		if decision == pass {
+			found.passing = append(found.passing, short[i])
+		}
+	}
+	return found
+}
+
+// TestGuardGitReadsShortOptions gives the guard each short form of each long option
+// that makes it refuse a git command. The guard refuses the short form too, or git
+// shows that the short form does no harm, for example because it is another option.
+func TestGuardGitReadsShortOptions(t *testing.T) {
+	t.Parallel()
+	options := recordedOptions(t, "git.json")
+	g := newGitTop(t)
+	rows := tableRows(t, gitCommands, 6)
+	forms := make([]optionForm, 0, len(rows))
+	for _, row := range rows {
+		forms = append(forms, optionForms(row, options[row[0]])...)
+	}
+	top := filepath.Join(t.TempDir(), "top")
+	own, other := decideShortForms(t, g, g.own(), forms), decideShortForms(t, g, g.other(), forms)
+	for _, form := range own.passing {
+		if gitEffect(t, g, top, form).shares {
+			t.Errorf("%s: it changes something shared, and passes", form)
+		}
+	}
+	for _, form := range other.passing {
+		if found := gitEffect(t, g, top, form); found != (effectOfGit{}) {
+			t.Errorf("%s: %+v, and it passes in the worktree of another task", form, found)
+		}
+	}
+	compared, ran := own.compared+other.compared, len(own.passing)+len(other.passing)
+	if compared != 676 || ran != 30 {
+		t.Errorf("compared %d short forms and ran %d of them, want 676 and 30", compared, ran)
 	}
 }
 

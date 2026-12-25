@@ -356,6 +356,8 @@ developer | rm -f {repo}/f | only in its own worktree, in its own data or probe 
 developer | rm -f {repo}/f | For another place, ask the lead
 developer | rm -f "$D/f" | the guard cannot know the path
 developer | rm -f "$D/f" | set its variable one time to a fixed text in the same call
+developer | xargs rm -f <l | xargs gives the paths when it runs. A member removes files only
+lead | git push origin "$r" | the guard cannot know the ref '$r'
 lead | rm -f {repo}/f | '{repo}/f' is not a place where the lead removes files
 lead | rm -f {repo}/f | in a task folder outside worktrees/
 lead | rm -f {repo}/f | For another place, ask the user
@@ -377,7 +379,7 @@ func TestGuardReasons(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
 	fill := strings.NewReplacer("{repo}", f.root, "~", "`").Replace
-	compared := testutil.CountCases(t, 25)
+	compared := testutil.CountCases(t, 27)
 	for _, row := range tableRows(t, reasonCases, 3) {
 		command, want := fill(row[1]), fill(row[2])
 		input := hookInput(t, guardBash, f.worktree, commandInput(command))
