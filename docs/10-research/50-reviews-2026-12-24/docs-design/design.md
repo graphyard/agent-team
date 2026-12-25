@@ -901,61 +901,9 @@ This rule change needs an ADR of its own in agent-team; the task writes it.
 | `TestFragmentsAreIncluded` | Refuses a core fragment that no persona includes | The fragment of section 13.2 is included by a persona in the same commit that adds it |
 | `.claude/rules/docs.md` | Describes the layout, the status line and the ADR rules | Points to `docs/AGENTS.md` from D4; rewritten in the conversion step (section 10.1) |
 
-## 12. How shellwarden and agent-memory adopt it
+## 12. How other projects adopt it
 
-Both are agent-team projects (`.agent-team/project.yaml`, default team
-`core:teams/default`), so they get the layout, the templates and the command
-through the core library with no file of their own. Each move below is one
-`agent-team docs mv --adopt`, which also rewrites the references.
-
-### 12.1 shellwarden: 5 moves, 7 new files
-
-| Old path | New path | References outside `docs/` that `docs mv` rewrites |
-|---|---|---|
-| `docs/adr/` (0001, 0002, 0003, 0008) | `docs/90-decisions/` (file names unchanged; the hole 0004–0007 stays) | 8: `.golangci.yml` (2), `internal/policy/policy.go` (2), `policy_test.go`, `cmd/shellwarden/messages_test.go`, `process_test.go`, `README.md` |
-| `docs/threat-model.md` | `docs/55-security/10-threat-model.md` | 2: `internal/textguard/textguard.go`, `README.md` |
-| `docs/interface.md` | `docs/40-interfaces/10-interface.md` | 3: `internal/adapter/claude/claude.go`, `cmd/shellwarden/latency_test.go`, `README.md` |
-| `docs/examples/` | `docs/40-interfaces/10-interface/` (support folder of the page) | 1: `cmd/shellwarden/hook_test.go` |
-| `docs/spikes/windows-confinement.md` and its folder | `docs/10-research/10-windows-confinement.md` and `10-windows-confinement/` | 18 in `.github/workflows/spike-windows-confinement.yml` |
-
-The count is 5, as before the folder rule; only the target of `interface.md`
-and of `examples/` changed (a folder `40-interfaces/` in place of a top-level
-page). 32 references outside `docs/` change.
-
-New files: `docs/README.md`, `docs/AGENTS.md`, `docs/05-overview/README.md`
-(the overview text, from the first part of the repository `README.md`), and a
-`README.md` in `10-research/`, `40-interfaces/`, `55-security/` and
-`90-decisions/`. Profile: `tiny` on the day of the move (it then passes N7),
-and `standard` when `70-delivery/` and `80-development/` exist. The 4 ADRs
-(header `Status: accepted.`) and the pages get front matter in the same task,
-as a second commit, by the rules of section 11.4.
-
-The moves touch Go files and a CI workflow, so they are a task of the
-shellwarden team with its own review.
-
-### 12.2 agent-memory: 3 moves, 6 new files
-
-| Old path | New path |
-|---|---|
-| `docs/superpowers/specs/2026-12-23-agent-memory-design.md` | `docs/30-design/10-concept-design.md` (a living design page, state `draft`) |
-| `docs/superpowers/specs/2026-12-23-first-slice-design.md` | `docs/80-development/specs/2026-12-23-first-slice-design.md` |
-| `docs/superpowers/plans/2026-12-23-graph-and-scale-test.md` | `docs/80-development/plans/2026-12-23-graph-and-scale-test.md` |
-
-The count is 3, as before; the concept design now goes into the folder
-`30-design/`. New files: `docs/README.md`, `docs/AGENTS.md`, and a `README.md`
-in `05-overview/` (short: what it is, for whom), `30-design/`,
-`80-development/` and `90-decisions/`. Profile `tiny` now. It will need `hosted: true` and
-`personal-data: true` when it becomes a service that stores people's
-memories. `CLAUDE.md` names the three old paths under "Read these first";
-`docs mv` rewrites them.
-
-The concept design goes to `30-design/` and not to `05-overview/`, because it
-is a design that will change with the code, and 05 stays a short overview.
-The lead of that project may decide otherwise; the tool accepts both.
-
-The superpowers skills write to `docs/superpowers/specs` and `…/plans` by
-default. `docs/AGENTS.md` names the two paths of this layout, so a member
-writes a spec or a plan there.
+Left out of this copy: each project plans its own adoption.
 
 ## 13. The tool: `agent-team docs`
 
@@ -1379,7 +1327,6 @@ dogfood team.
 | `docs mv` turned a page into a folder; `--renumber` for the change of band form | Both removed. `--adopt` allows the one-time moves of a project that takes up the layout | The flat form is gone |
 | The start page listed top-level pages (`## Pages`) | It lists areas only | No page is at the top level |
 | agent-team: 0 moves | 8 moves, 619 references in 186 files, in the conversion step after S2 (section 11) | Decisions 5 and 6 |
-| shellwarden `interface.md` → `40-interface.md`; agent-memory concept design → `20-concept-design.md` | → `40-interfaces/10-interface.md`; → `30-design/10-concept-design.md`. Counts stay 5 and 3 | Decision 5 |
 | ADRs, plans and research notes kept their header lines (`header: legacy` for good) | All converted to front matter; "amended by" is derived from `amends` | Decision 7 |
 | Tool work could start after landing A of S2; 9 slices D1 to D9 | Starts after S2; the slices are reordered: move (D3) and front matter (D4) before one conversion step (D5) | Decision 6 |
 | A prompt fragment of about 10 lines carried the rules | `docs/AGENTS.md`, generated, carries the rules; check A1; the fragment is two lines | Decision 9 |
@@ -1400,6 +1347,5 @@ dogfood team.
 | Generated "Referenced by" lists, owner-decision log | Out of the slice plan | Not needed for the goal; can be an item later |
 | 20 checks | each check with texts and a level in the layout | The task asked for every check to be named |
 | Compliance: one fixed design | Options E, O, F, M, G with recommendations | Owner decision 4 |
-| shellwarden spike "names unchanged" | `10-windows-confinement.md` | A research note is numbered or dated (N1) |
 | OSCAL "1.1.x", mapping model "in development" | v1.2.3; Control Mapping is released since v1.2.0 | Checked on 2026-12-24 |
 
