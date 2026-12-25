@@ -307,8 +307,8 @@ func (c *connection) coreEnded() bool {
 
 // judge sets ready or reason of m from the state of a program that runs. A
 // program that reported no status gets neither. A member with no task can work
-// too: the hub can send it a message while start waits. A member with a task has
-// its message already, so it does not have to settle.
+// too, and start must not fail for it, whoever wrote to it. A member with a task
+// has its message already, so it does not have to settle.
 func (r *run) judge(ctx context.Context, m *member, state string) {
 	switch {
 	case state == stateBlocked:

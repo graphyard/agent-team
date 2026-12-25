@@ -12,8 +12,9 @@
   the mode `auto`), and one of these is true:
   - its screen did not change for 1.5 seconds, or
   - 6 seconds passed since `hc run` came back for it.
-- **A member that works** counts too, also one with no task. The hub can hand out work while `start` waits, and a person can
-  type a message. With `idle` alone, `start` would fail after 2 minutes for a team that works.
+- **A member that works** counts too, also one with no task. `start` must not fail for a member that works, whoever wrote to
+  it, and with `idle` alone it would fail after 2 minutes. No live check showed this case: the hub got its task at most 1.8
+  seconds before `start` came back, and no other member got a message from it in that time.
 - **The screen** is the whole screen without the blanks at the line ends and the empty lines at its end, because the
   animation is in the banner at the top. An empty screen, or one that `hc read` did not give, does not stand still. After a
   look at which the member had no such status, or `hc get` failed, the 1.5 seconds begin again.
@@ -53,7 +54,7 @@
 ## Rationale
 
 `start` said "ready" for a member that refused the first message: `hc send` failed for 22 of 22 members right after such a
-start. The numbers come from two probes and a live check of the new rule
+start. The numbers come from two probes and two live checks of the new rule
 ([When a member accepts a message](../10-research/50-start-stop-probes.md#when-a-member-accepts-a-message)).
 One Linux computer gave them on one day, with hc 0.1.23 and Claude Code 2.1.358.
 
@@ -63,10 +64,14 @@ One Linux computer gave them on one day, with hc 0.1.23 and Claude Code 2.1.358.
 - Claude Code draws snow on its start screen. A member stood still for up to 1.1 seconds before the snow began. So a time
   of 1 second is too short, and 1.5 seconds leaves a margin.
 - With reduced motion, no snow came, and 4 of 4 messages were accepted right after `idle`.
-- 28 of 28 messages that began when the terminal was 6 seconds old were accepted. Each member was `idle` then. For a member
-  that works at this age, nothing is measured.
-- With the new rule, `start` took 3.1 to 4.1 seconds with the setting and 6.3 seconds without it, and 31 of 31 messages
-  right after 8 starts were accepted.
+- 28 of 28 messages that began when the terminal was 6 seconds old were accepted. Each member was `idle` then.
+- The hub accepted 6 of 6 messages while it worked on its task: 2 with the setting, at an age of 3.1 and 3.6 seconds, and 4
+  without it, at an age of 10.3 to 10.4 seconds.
+- With the new rule, `start` took 3.1 to 4.1 seconds with the setting. Without it, `start` took 6.3 seconds, and 10.5 to 10.7
+  seconds with a task. 55 of 55 messages right after 14 starts were accepted.
+
+**Not measured:** a message to a member with no task that works, and a message to any member that works at an age between
+3.6 and 10.3 seconds.
 
 ***Inference:***
 

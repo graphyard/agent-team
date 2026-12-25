@@ -7,8 +7,8 @@ S2a1 of the [orchestrator design](../40-orchestrator.md). Later probes tried one
 the app for several cores, the start and the end of a core, and, on 2026-12-24, a first
 message to a member on the trust prompt, members with a Claude config of their own, members with a private herdr name
 and listed variables, and `claude auth status`. The last ones ran `agent-team start` and `stop` with real members. On
-2026-12-25 the quick start of the README ran three times, two probes asked when `hc send` accepts a message, and a live
-check tried the changed `start`.
+2026-12-25 the quick start of the README ran three times, two probes asked when `hc send` accepts a message, and two
+live checks tried the changed `start`.
 
 The user ran these probes outside the team. Each probe had its own core with an
 `at-test-*` name and scratch XDG folders. The cores are stopped. The running
@@ -262,8 +262,8 @@ The restart ran the block of [A small task](../07-user-guide.md#a-small-task) wh
 | `agent-team status "$dir"` | The new process is `idle` with no turn. The lead is `done`, and the other two are `idle` as before |
 | A message to the new process | It answered, so its login works. It wrote: "I also have no memory of other sessions" |
 
-Result: a member starts again under its name with its arguments from `members.json`, and the team goes on. `ready` does
-not always mean that `send` works (`B-265`).
+Result: a member starts again under its name with its arguments from `members.json`, and the team goes on. On that day,
+`ready` did not always mean that `send` works (`B-265`).
 
 **The first task in the terminal of the lead.** Run 3 on 2026-12-25, of the commit `95c4bb68` with hc 0.1.23. The log
 has `start` and then `attach`, and no `send`. It has no line of `init` or `build`, and no version of Claude Code.
@@ -339,7 +339,30 @@ went to the members at one time.
 | With reduced motion and `--task`, to the three members with no task | 1 | Accepted, 3 of 3, at an age of 3.8 to 3.9 seconds | 4.1 | 0.24 |
 | Control: `agent-team` of `origin/main` before the change | 2 | Refused, 8 of 8, at an age of 0.8 to 2.2 seconds | 1.1 and 2.8 | None |
 
-No member worked while `start` waited, so the check does not show what `hc send` does with a young member that works.
+No member worked while `start` waited in this check.
+
+**The second live check** ran on the same day, with the same versions, on commit `8cb1277d`. It asked what happens when a
+member with no task works while `start` waits. Each of the 6 starts had a task that told the hub to send one message to
+`developer` at once. Right after each start, a `send` went to all four members at one time.
+
+| Way | Starts | A `send` to the three members with no task | A `send` to the hub, which worked | Seconds of `start` |
+|---|---|---|---|---|
+| With reduced motion | 2 | Accepted, 6 of 6, at an age of 3.1 to 3.6 seconds | Accepted, 2 of 2, at an age of 3.1 and 3.6 seconds | 3.4 and 3.8 |
+| The setting taken out | 4 | Accepted, 12 of 12, at an age of 10.3 to 10.5 seconds | Accepted, 4 of 4, at an age of 10.3 to 10.4 seconds | 10.5 to 10.7 |
+
+The check did not show its case: its verdict was `NOT SHOWN`. No member with no task worked while `start` waited, in any of
+the 6 starts. The hub begins its task late in the start, and `developer` was still `idle` when `start` came back.
+
+Why `start` took 10.5 to 10.7 seconds with no reduced motion and a task:
+
+- *Measured:* `hc get` says that the hub was `working` since an age of 10.2 to 10.3 seconds, and `start` came back 0.02 to 0.08
+  seconds after that. With reduced motion, the hub was `working` since an age of 1.5 and 1.8 seconds, and `start` came back 1.5
+  and 1.8 seconds after that.
+- *Measured:* the four terminals of a team began within 0.06 seconds. So each one was older than 6 seconds when the hub took
+  its task.
+- *Inference:* `hc run` with a first message waits for a quiet output, as `hc send` does, and comes back when the message is in.
+  With the snow, this is at an age of about 10 seconds. `start` looks at the members only after that, and then the age makes
+  each one ready at once. The log has no line for the calls that `start` makes.
 
 ## What the docs and the schema say
 

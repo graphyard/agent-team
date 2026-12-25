@@ -1401,8 +1401,8 @@ func TestMemberSettles(t *testing.T) {
 }
 
 // TestMemberWorks checks a member that works. One with a task has its message
-// and is ready at once. Another one can get a message of the hub while start
-// waits, and still has to settle.
+// and is ready at once. Another one can get a message while start waits, and
+// still has to settle.
 func TestMemberWorks(t *testing.T) {
 	t.Parallel()
 	const idle = statusIdle
