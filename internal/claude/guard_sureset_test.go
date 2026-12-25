@@ -32,9 +32,8 @@ func shapeCommands(count int) [][]string {
 		var longer [][]string
 		for _, order := range orders {
 			for _, part := range []string{shapeSet, shapeRm, shapeTrue, shapeFail} {
-				text := strings.Join(order, " ")
-				if part == shapeSet && strings.Contains(text, shapeSet) ||
-					part == shapeRm && (strings.Contains(text, shapeRm) || !strings.Contains(text, shapeSet)) {
+				if part == shapeSet && slices.Contains(order, shapeSet) ||
+					part == shapeRm && (slices.Contains(order, shapeRm) || !slices.Contains(order, shapeSet)) {
 					continue
 				}
 				longer = append(longer, append(slices.Clip(order), part))
@@ -42,17 +41,10 @@ func shapeCommands(count int) [][]string {
 		}
 		orders = longer
 	}
-	var whole [][]string
-	for _, order := range orders {
-		if strings.Contains(strings.Join(order, " "), shapeRm) {
-			whole = append(whole, order)
-		}
-	}
-	return whole
+	return slices.DeleteFunc(orders, func(order []string) bool { return !slices.Contains(order, shapeRm) })
 }
 
-// joinShape returns commands, joined by each choice of the operators, plain and
-// with a subshell or a group around each part.
+// joinShape returns commands, joined by each choice of the operators.
 func joinShape(commands []string) []string {
 	texts := []string{commands[0]}
 	for _, command := range commands[1:] {
@@ -67,7 +59,8 @@ func joinShape(commands []string) []string {
 	return texts
 }
 
-// shapes returns each shape of a call with count commands.
+// shapes returns each shape of a call with count commands, plain and with a
+// subshell or a group around each run of them.
 func shapes(count int) []string {
 	var found []string
 	for _, commands := range shapeCommands(count) {
@@ -282,16 +275,23 @@ func callsAround() []string {
 	}
 }
 
+// bashWords returns the words that script prints in bash.
+func bashWords(t *testing.T, script string) []string {
+	t.Helper()
+	//nolint:gosec // G204: a script of the test
+	out, err := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", script).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Fields(string(out))
+}
+
 // builtinChanges returns each of changeForms with a builtin and an option of it
 // that changes the variable D in bash.
 func builtinChanges(t *testing.T) []string {
 	t.Helper()
-	out, err := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", "compgen -b").Output()
-	if err != nil {
-		t.Fatal(err)
-	}
 	ways, forms := []string{}, []string{}
-	for builtin := range strings.FieldsSeq(string(out)) {
+	for _, builtin := range bashWords(t, "compgen -b") {
 		if builtin == "suspend" { // It stops the shell that runs it.
 			continue
 		}
@@ -363,11 +363,7 @@ func TestGuardBuiltinsAgreeWithBash(t *testing.T) {
 func guardWords(t *testing.T) []string {
 	t.Helper()
 	const script = "compgen -bk; grep -oE '\"[][A-Za-z0-9_.!{}-]+\"' guard.py | tr -d '\"'"
-	out, err := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", script).Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	words := strings.Fields(string(out))
+	words := bashWords(t, script)
 	slices.Sort(words)
 	return slices.Compact(words)
 }

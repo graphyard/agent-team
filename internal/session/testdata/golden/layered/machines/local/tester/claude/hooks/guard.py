@@ -188,7 +188,7 @@ class Command:
 # calculates.
 INDEX = re.compile(r"\w*\[(?![@*]\]|\d+\])[^\]]*\]?.*=", re.S)
 PLACE = re.compile(r"[!#]?\w+(?:\[(?![@*]\]|\d+\])|:(?![-=?+]|\s*\d+(?::\d+)?\}))|!\w+(?!\w|\[|[*@]\})|.*@P\}", re.S)
-CALCULATES = re.compile("-(eq|ne|lt|le|gt|ge|v)")
+CALCULATES = ("-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-v")
 
 
 class Parser:
@@ -446,11 +446,13 @@ class Parser:
     def add(self, command, word):
         if not command.words and ASSIGNMENT_WORD.match(word.bare):
             command.assigned.append(word)
-            self.unsure = self.unsure or bool(INDEX.match(word.value))
+            if INDEX.match(word.value):
+                self.unsure = True
         else:
             command.words.append(word)
             # {x[...]} before a redirection has an index too.
-            self.unsure = self.unsure or word.value.startswith("{") and "[" in word.value
+            if word.value.startswith("{") and "[" in word.value:
+                self.unsure = True
 
     def word(self, scope, arrays=False):
         """Read one word. With arrays, name=( starts an array."""
@@ -551,7 +553,8 @@ class Parser:
             self.pos += 2
             self.braces(scope)
             return True
-        self.unsure = self.unsure or self.at("$[")
+        if self.at("$["):
+            self.unsure = True
         name = PARAMETER.match(self.text, self.pos + 1)
         if not name:
             return False
@@ -595,7 +598,8 @@ class Parser:
         return False
 
     def braces(self, scope):
-        self.unsure = self.unsure or bool(PLACE.match(self.text, self.pos))
+        if PLACE.match(self.text, self.pos):
+            self.unsure = True
         while self.next() != "}":
             if not self.next():
                 raise unreadable("${ is open")
@@ -617,7 +621,8 @@ class Parser:
             if self.next() == ")":
                 self.pos += 1
                 return
-            self.unsure = bool(INDEX.match(self.word(scope).value)) or self.unsure
+            if INDEX.match(self.word(scope).value):
+                self.unsure = True
 
     def loop_head(self, scope):
         """Read the variable of a for or select loop. The list after in is read
@@ -639,7 +644,8 @@ class Parser:
             word = self.word(scope)
             if word.keyword() == "]]":
                 return
-            self.unsure = self.unsure or bool(CALCULATES.fullmatch(word.value))
+            if word.value in CALCULATES:
+                self.unsure = True
 
     def case(self, scope):
         self.skip()
@@ -1176,15 +1182,15 @@ def changing_words(commands):
             continue  # It runs when each other command is done.
         if name in RUNNERS:
             return None
-        if name == "printf" and args and not args[0].built and not args[0].value.startswith("-v"):
-            continue
+        if name == "printf":
+            if args and not args[0].built and not args[0].value.startswith("-v"):
+                continue
+            args = args[:2]
         if name not in NAMERS or name in ("test", "[") and not tests_name(args):
             continue
-        if name == "printf":
-            args = args[:2]
         # The callback of mapfile runs, and declare -i and -n make a later assignment calculate or set
         # another variable.
-        lasts = "-\\w*C" if name in ("mapfile", "readarray") else "-\\w*[in]" if name in SETTERS else "$^"
+        lasts = "-\\w*C" if name in ("mapfile", "readarray") else "-\\w*[in]" if name in SETTERS else "(?!)"
         if any(w.built or re.search(r"[$`\[]", w.value) or re.match(lasts, w.value) for w in args):
             return None
         found += [w.value for w in args]
@@ -1202,8 +1208,9 @@ def mark_known(commands, found_at):
     each assignment of a variable with one, and whether it is the result of mktemp.
     A name counts when its command does only that and bash surely runs it, its
     value is a known text that is not empty, and nothing can change it."""
-    changing = changing_words(commands) if found_at else []
-    known = {}
+    if not found_at:
+        return
+    changing, known = changing_words(commands), {}
 
     def changes(name):
         # A word such as -aD has the name behind the letter of an option.
@@ -1211,7 +1218,7 @@ def mark_known(commands, found_at):
         return any(re.search(named, value) for value in changing)
 
     if changing is None or changes("IFS"):
-        found_at = {}
+        return
 
     def is_known(word, number):
         for at, (part, kind) in enumerate(word.parts):
