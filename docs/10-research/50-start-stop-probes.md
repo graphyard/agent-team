@@ -7,7 +7,7 @@ S2a1 of the [orchestrator design](../40-orchestrator.md). Later probes tried one
 the app for several cores, the start and the end of a core, and, on 2026-12-24, a first
 message to a member on the trust prompt, members with a Claude config of their own, members with a private herdr name
 and listed variables, and `claude auth status`. The last ones ran `agent-team start` and `stop` with real members. On
-2026-12-25 the quick start of the README ran two times.
+2026-12-25 the quick start of the README ran three times.
 
 The user ran these probes outside the team. Each probe had its own core with an
 `at-test-*` name and scratch XDG folders. The cores are stopped. The running
@@ -245,7 +245,7 @@ run 1 does not have the version of Claude Code.
 
 | Step | Run 1 | Run 2 |
 |---|---|---|
-| `agent-team init`, then `dir=$(agent-team build)` | Exit 0. `$dir` has the path of the session | The same output. The log has no exit code of the two |
+| `agent-team init`, then `dir=$(agent-team build)` | Exit 0. `$dir` has the path of the session | The same output, and exit 0 of `build`. The log has no exit code of `init` |
 | `agent-team start "$dir"` | Exit 0, and `ready` for each of the four members | The same |
 | `agent-team hc "$dir" -- send lead "<task>"` right after it | Exit 5: `t4 is still starting: its output has not settled`, with the hint `nothing was typed`. About 10 seconds later: accepted, exit 0 | Accepted at the first try. The lead asked which program the task means |
 | The restart of `adversarial-reviewer` | Not run | The table below |
@@ -264,8 +264,20 @@ The restart ran the block of [A small task](../07-user-guide.md#a-small-task) wh
 Result: a member starts again under its name with its arguments from `members.json`, and the team goes on. `ready` does
 not always mean that `send` works (`B-265`).
 
-Not tried: in both runs, `send` gave the task, so no person typed in the terminal of the lead right after `attach`.
-Nobody tried a second restart of the same member, or `attach` by name after a second `start` of the same session.
+**The first task in the terminal of the lead.** Run 3 on 2026-12-25, of the commit `95c4bb68` with hc 0.1.23. The log
+has `start` and then `attach`, and no `send`. It has no line of `init` or `build`, and no version of Claude Code.
+
+| What | Result | Source |
+|---|---|---|
+| `agent-team start "$dir"` | `ready` for each of the four members. The log has no exit code | The log |
+| `agent-team hc "$dir" -- attach lead` | Exit 0 | The log |
+| The screen of the lead after it | The lead asks which command line gets the `--version` flag, so it has the task. It says that `git remote -v` prints nothing, and that each task needs a commit on the default branch of a remote. It ends with a question, and the log shows no work on a task | The log |
+| The task was typed right after `attach`, and arrived | Yes | Only a message about the run. The log does not show the typing or its time |
+
+The prompt line at the end of the log has the text `create a small new CLI here, work without a remote`. The log does not
+show if a person typed it.
+
+Not tried: a second restart of the same member, and `attach` by name after a second `start` of the same session.
 Nothing ran on macOS or in bash 3.2.
 
 ## What the docs and the schema say

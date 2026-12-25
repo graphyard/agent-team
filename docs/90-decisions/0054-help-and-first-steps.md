@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-25
 - Amends: [ADR 0037](0037-task-file-templates.md) (a flag after the task folder),
+  [ADR 0049](0049-merge-gate-in-core.md) (the restart of a member),
   [ADR 0053](0053-start-and-stop.md) (the exit code of `stop` with no `/proc`)
 
 ## Decision
@@ -23,6 +24,10 @@
 - **A text for a user says "built-in library"** for the core library. The prefix `core:` stays.
 - **The quick start gives the first task in the terminal of the lead**, which `attach` opens after `start`. The
   lead asks its questions there in any case.
+- **The user restarts one member** with the steps in [A small task](../07-user-guide.md#a-small-task). They run
+  the member with its arguments from `members.json`, because `agent-team start` uses the same ones. `jq` quotes
+  the arguments and the shell reads them into an array, so an argument with a blank stays one argument, in bash
+  and in zsh. The lead still cannot restart a member.
 
 ## Rejected alternatives
 
@@ -50,6 +55,8 @@
 | "Core library" in the texts for a user | "Core" is also the herdr core of a team, which the same user starts and stops |
 | The first task with `agent-team hc "$dir" -- send lead` | `send` can fail right after `start` (`B-265`) |
 | The first task with `agent-team start --task <file>` | A new user has no task file yet |
+| An error cuts its list of names at a limit | A cut list can hide the wanted name |
+| A table of the commands in the README | `agent-team help` and [Commands](../20-config-generator.md#10-commands) have both the commands and their meaning. One line names the two |
 | `stop` with no `/proc` exits 1 | On macOS each stop is a failure for a caller, also a good one |
 | The rename of `core:` | Each project file and lock file has it |
 
