@@ -1,21 +1,22 @@
 {
   "floor": 80,
   "tolerance": 0.1,
-  "total": 97.4,
+  "total": 97.6,
   "packages": {
-    "cmd/agent-team": 96.9,
-    "internal/claude": 96.9,
+    "cmd/agent-team": 97,
+    "internal/claude": 97.1,
     "internal/gitcache": 96.1,
     "internal/herdr": 94.1,
     "internal/library": 94.1,
     "internal/locking": 98.8,
     "internal/merge": 100,
-    "internal/project": 96.2,
+    "internal/project": 96.4,
     "internal/resolve": 97.5,
     "internal/schema": 85.4,
-    "internal/session": 95.6,
+    "internal/session": 96.2,
     "internal/sources": 96.5,
     "internal/taskclean": 98.3,
-    "internal/taskfile": 99.6
+    "internal/taskfile": 99.6,
+    "internal/teamcore": 98.5
   }
 }
