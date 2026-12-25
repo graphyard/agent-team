@@ -331,7 +331,7 @@ func TestGuardRemovalFormsAgreeWithBash(t *testing.T) {
 
 // recordedOptions returns the options of each program or command of the file
 // name of testdata/help. They were read from the help that it prints. An option
-// that takes a value ends in "=".
+// that takes a value ends in "=". gh.json has only such options, with no "=".
 func recordedOptions(t *testing.T, name string) map[string][]string {
 	t.Helper()
 	data, err := os.ReadFile(testutil.Testdata(t, "help", name))

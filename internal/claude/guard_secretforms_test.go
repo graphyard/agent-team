@@ -240,28 +240,28 @@ func TestGuardReadsLongText(t *testing.T) {
 	t.Parallel()
 	const length, most = 25_000, 100
 	f := newSecretFixture(t)
+	guards := map[string]guardHook{
+		"gh pr create --title t --body": newGuardHook(t, newGuardFixture(t), memberLead), "./post": f.guard,
+	}
 	compared := testutil.CountCases(t, 6)
-	inputs, names := make([]string, 0, 6), make([]string, 0, 6)
 	for name, part := range map[string]string{"markdown": longMarkdown, "json": longJSON, "code": longCode} {
-		for _, program := range []string{"gh pr create --title t --body", "./post"} {
+		for program, guard := range guards {
 			text := strings.Repeat(part, length/len(part)+1)[:length]
 			if program == "./post" {
 				// The guard reads this text for a git command, and code can name one.
 				text = strings.ReplaceAll(text, "git config", "git status")
 			}
-			inputs = append(inputs, hookInput(t, guardBash, f.folder, commandInput(program+" '"+text+"'")))
-			names = append(names, program+" "+name)
-		}
-	}
-	for i, result := range runBatch(t, f.guard.script, inputs, f.env...) {
-		compared()
-		got, err := result.decision()
-		if err != nil || got != pass {
-			t.Errorf("%s: decision = %q, %v, want %q", names[i], got, err, pass)
-		}
-		if built := result.Built / length; built < 1 || built > most {
-			t.Errorf("%s: the guard built paths of %d characters for each character of the text, want 1 to %d",
-				names[i], built, most)
+			input := hookInput(t, guardBash, f.folder, commandInput(program+" '"+text+"'"))
+			result := runBatch(t, guard.script, []string{input}, f.env...)[0]
+			compared()
+			got, err := result.decision()
+			if err != nil || got != pass {
+				t.Errorf("%s %s: decision = %q, %v, want %q", program, name, got, err, pass)
+			}
+			if built := result.Built / length; built < 1 || built > most {
+				t.Errorf("%s %s: the guard built paths of %d characters for each character of the text, want 1 to %d",
+					program, name, built, most)
+			}
 		}
 	}
 }

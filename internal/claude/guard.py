@@ -2273,6 +2273,8 @@ class Call:
             for _, subcommand, rest in git_parts(args):
                 if subcommand:
                     check_git_texts(subcommand.value, rest, self.cwd)
+        if name == "gh":
+            check_gh(args, wrappers)
         elif name.startswith("git-") and GIT_CLASS:
             raise Refusal("git-form", "run git as `git <subcommand>`, not as `%s`" % name)
         elif name == "find":
@@ -2690,6 +2692,73 @@ def check_git(name, args, folder):
     if discards(name, args, folder) and not own_worktree(folder):
         raise Refusal("git-discard", "this form of `git %s` can throw away changes that no commit has, and '%s' is not a "
                       "worktree of a task with a brief for you. Ask %s" % (name, folder, ask[len("ask "):]))
+
+
+# gh.
+
+# The commands of gh that only read, and pr create, by their group.
+GH_READS = {
+    "auth": ("status",),
+    "issue": ("list", "ls", "view", "status"),
+    "pr": ("list", "ls", "view", "status", "diff", "checks", "create", "new"),
+    "release": ("list", "ls", "view"),
+    "repo": ("list", "ls", "view"),
+    "run": ("list", "ls", "view", "watch"),
+    "workflow": ("list", "ls", "view"),
+}
+# The options of gh api (gh help reference of gh 2.95.0), as option_readings reads them.
+GH_API = ("XHfFqtp", ("method", "header", "raw-field", "field", "jq", "template", "preview", "input", "hostname", "cache"),
+          ("i", ("include", "paginate", "slurp", "silent", "verbose")))
+
+
+def gh_help(values):
+    """Report whether gh with the words values only prints a help text or its
+    version. After an option, --help can be the value of the option."""
+    return (values in (["--version"], ["version"]) or values[:1] == ["help"]
+            or values[-1:] == ["--help"] and all(re.fullmatch("[a-z][a-z-]*", v) for v in values[:-1]))
+
+
+def api_reads(args):
+    """Report whether gh api with args sends a GET with no field."""
+    for short, long, other, given in option_readings(args, *GH_API):
+        headers = values_of(given, "H", "header")
+        if (any(w.value.lstrip("=").upper() != "GET" for w in values_of(given, "X", "method"))
+                or has(short, long, "f", "field", "raw-field", "input") or "F" in short
+                or any(w.built or "method-override" in w.value.lower() for w in headers)
+                or any(w.built or "graphql" in w.value for w in other)):
+            return False
+    return not any(w.splits for w in args)
+
+
+def gh_reads(args):
+    """Report whether gh with args is on the list of the coordinator."""
+    values = [w.value for w in args]
+    if not values or values[0] == "search":
+        return True
+    if any(w.built for w in args[:2]):
+        return False
+    if values[0] == "api":
+        return api_reads(args[1:])
+    rest = args[1:]
+    while rest and rest[0].value in ("-R", "--repo") or rest and rest[0].value.startswith("--repo="):
+        rest = rest[1 if "=" in rest[0].value else 2:]
+    if not rest or rest[0].value not in GH_READS.get(values[0], ()):
+        return False
+    return values[0] != "auth" or not any(w.built or long_option(w.value, "show-token") or re.match("-[a-z]*t", w.value)
+                                          for w in rest)
+
+
+def check_gh(args, wrappers):
+    """Refuse gh for a worktree member, and each form for a coordinator that is
+    not on the list. gh acts with the login of the user."""
+    if not GIT_CLASS or gh_help([w.value for w in args]):
+        return
+    if GIT_CLASS != COORDINATOR:
+        raise Refusal("gh", "only the lead uses gh, because it has the login of the user. Ask the lead for what you "
+                      "need from GitHub")
+    if "xargs" in wrappers or not gh_reads(args):
+        raise Refusal("gh", "the lead uses gh only to read runs, workflows, issues, pull requests, releases and "
+                      "repositories, and for `gh pr create` when the user asks. Ask the user to run another command")
 
 
 def check_call(tool, data, command):

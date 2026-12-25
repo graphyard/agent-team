@@ -1864,6 +1864,7 @@ The reason of a refusal starts with the name of its rule, for example
 | `git-stash`, `git-push`, `git-force` | for a member with a git class: a git command on the shared history or the shared stash (below) |
 | `git-shared` | for a member with a git class: a git command that can change what other worktrees share, or that the guard does not know (below) |
 | `git-discard` | for a member with a git class: a git command that can throw away a change that no commit has, outside an own worktree (below) |
+| `gh` | for a member with a git class: a form of `gh` that is not on the list of the class (below) |
 | `destructive` | a command of operating rule 1 on a built path (below) |
 | `removal` | for each member: a command that takes away a path that was there, when the path is in no own place of the member, or the guard cannot know it (below) |
 | `sed` | `sed` with `-i` or `--in-place` |
@@ -1990,6 +1991,27 @@ forms.
 - A reviewer in the worktree that it reviews: its brief makes it an own one.
 - A push that removes a ref because of the config, such as `remote.<name>.mirror`.
 - What a hook, a config or a script runs.
+
+**gh.** `gh` has the login of the user. A `worktree` member runs only
+`gh --version` and the help: `gh help`, or `--help` after words that are no
+option. A `coordinator` can also read:
+
+- `list` and `view` of `run`, `workflow`, `issue`, `pr`, `repo` and `release`;
+- `run watch`, `issue status`, `pr status`, `pr diff`, `pr checks` and `search`;
+- `auth status`, with no option that shows the token;
+- `gh api` with the method GET and no field.
+
+It can run `gh pr create`, which its prompt allows only when the user asks. Each
+other form is refused: also an alias, an extension, `gh` behind `xargs`, and a
+command that a variable names. A member with no git class has no rule for `gh`.
+`TestGuardGH` checks each command and each option with a value in the help of gh
+2.95.0. It does not run `gh`.
+
+**Not covered by `gh`:**
+
+- `--help` after an alias or an extension, which can run it.
+- `curl` and other programs that talk to GitHub.
+- `gh` in a script.
 
 **Folders.** The guard reads the folder of the shell from `cwd` of the hook
 input, which is the folder before the call

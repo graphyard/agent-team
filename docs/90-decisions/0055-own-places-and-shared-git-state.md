@@ -4,8 +4,8 @@
 - Date: 2026-12-25
 - Amends: [ADR 0044](0044-guard-hook-and-member-boundary.md) (removals, the
   session environment, git in the worktree of another task, git commands on shared
-  refs, a push that removes a ref, and
-  the text that git runs), [ADR 0053](0053-start-and-stop.md) (the help of the commands that
+  refs, a push that removes a ref, the text that git runs, and
+  `gh`), [ADR 0053](0053-start-and-stop.md) (the help of the commands that
   control the team)
 
 ## Decision
@@ -44,6 +44,8 @@ is the one home of their behavior and limits.
   remote branch, because no local copy can bring back the commits of others.
 - **The text that git runs** from its arguments counts as a call of its own, for
   each member.
+- **gh.** Only a `coordinator` uses it, with a list of forms that read, and
+  `gh pr create`.
 - `agent-team start --help` passes, and so does the help of `stop`, `hc` and
   `status`.
 
@@ -63,6 +65,11 @@ is the one home of their behavior and limits.
   alias and `git send-pack` pushed from there.
 - **Refuse each text that git runs.** `git rebase --exec 'make test'` is normal
   work.
+- **`gh` for each member, with the reads only.** The login of the user can do each
+  write, and one form that the list misses is enough. The lead can ask for the
+  others.
+- **A list of the writes of `gh`.** The next version of `gh` can add one, and an
+  alias or an extension has any name.
 - **Refuse each unknown path.** On the past calls it stops 12 more harmless
   removals, each one in a folder of the member.
 - **The lead only in its data folder.** 144 past calls cleaned a task folder by
