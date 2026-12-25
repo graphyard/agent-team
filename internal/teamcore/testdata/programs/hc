@@ -1,0 +1,5 @@
+#!/bin/sh
+for a in "$@"; do echo "arg <$a>"; done
+/bin/cat
+echo "$HC_SESSION $XDG_CONFIG_HOME" >&2
+exit 7

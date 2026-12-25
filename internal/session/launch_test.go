@@ -74,7 +74,8 @@ func TestLaunchPrivateName(t *testing.T) {
 			continue
 		}
 		launch := filepath.Join(dir, "machines", "local", m.Name, "launch")
-		cmd := exec.CommandContext(t.Context(), launch) //nolint:gosec // generated test script
+		// sh reads the script. A run of a file that the test wrote can fail (see testutil.Testdata).
+		cmd := exec.CommandContext(t.Context(), "sh", launch) //nolint:gosec // generated test script
 		cmd.Env = []string{
 			"PATH=" + stubPath(t, "stub-env"), "HC_SESSION=team", "HC_SOCKET=/s", "HC_SCOPE=x", "HC_TERMINAL_ID=t1",
 			"HC_TERMINAL_SOCKET=/t",
@@ -117,17 +118,10 @@ func launchEnv(t *testing.T, shell string, script []byte, env []string) []string
 
 // stubPath returns the PATH of a test with the program claude of the folder name
 // of testdata. The one of stub prints each argument on its own line, then the
-// values of XDG_CONFIG_HOME, XDG_STATE_HOME, DISABLE_AUTOUPDATER and GREETING. It
-// is a committed file, not one that the test writes: a test that writes an
-// executable and runs it races with the forks of parallel tests, which can hold
-// the file open for writing, and the run then fails with ETXTBSY.
+// values of XDG_CONFIG_HOME, XDG_STATE_HOME, DISABLE_AUTOUPDATER and GREETING.
 func stubPath(t *testing.T, name string) string {
 	t.Helper()
-	bin, err := filepath.Abs(filepath.Join("testdata", name))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return bin + ":/usr/bin:/bin"
+	return testutil.Testdata(t, name) + ":/usr/bin:/bin"
 }
 
 // TestMemberEnv compares the text that a launch script evaluates.

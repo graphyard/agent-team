@@ -73,27 +73,17 @@ func configForms() []string {
 
 // gitTemplate is a repository with a linked worktree, a submodule, a remote and
 // a home folder, all below dir. It also has another repository, an empty folder,
-// a folder with a git config that names a template, and programs that run a
-// command or write a file. Each form runs in a copy of it.
+// and a folder with a git config that names a template. Each form runs in a copy
+// of it.
 type gitTemplate struct{ dir string }
 
-// gitPrograms are the files of the template that are programs: the name and the
-// text of each.
-func gitPrograms() map[string]string {
-	return map[string]string{
-		"bin/crontab": "exit 0", "template/hooks/post-checkout": "exit 0",
-		"bin/run-words":  `if [ "$1" = -x ]; then shift 2; fi; exec "$@"`,
-		"bin/run-text":   `exec sh -c "${1#--do=}"`,
-		"bin/write-file": `for p; do :; done; p=${p#--out=}; p=${p#-o}; echo x >"${p#a:}"`,
-	}
-}
-
-// gitFormEnv returns the environment of git in the copy at dir. The crontab
-// of its bin folder does nothing, so that git maintenance does not reach the
-// scheduler of the user.
-func gitFormEnv(dir string) []string {
+// gitFormEnv returns the environment of git in the copy at dir, with the
+// programs of testdata/programs, which run a command or write a file. Its crontab
+// does nothing, so that git maintenance does not reach the scheduler of the user.
+func gitFormEnv(t *testing.T, dir string) []string {
+	t.Helper()
 	return append(testutil.WithoutGitVars(os.Environ()),
-		"PATH="+filepath.Join(dir, "bin")+":"+os.Getenv("PATH"), "HOME="+filepath.Join(dir, "home"), "S="+dir,
+		"PATH="+testutil.Testdata(t, "programs")+":"+os.Getenv("PATH"), "HOME="+filepath.Join(dir, "home"), "S="+dir,
 		"XDG_CONFIG_HOME=", "GIT_CONFIG_NOSYSTEM=1", "GIT_EDITOR=echo text >", "GIT_TERMINAL_PROMPT=0",
 		"GIT_ALLOW_PROTOCOL=file", "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.invalid",
 		"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.invalid")
@@ -102,27 +92,21 @@ func gitFormEnv(dir string) []string {
 func newGitTemplate(t *testing.T) gitTemplate {
 	t.Helper()
 	dir := t.TempDir()
-	mkdirs(t, filepath.Join(dir, "home"), filepath.Join(dir, "bin"), filepath.Join(dir, "template", "hooks"),
+	mkdirs(t, filepath.Join(dir, "home"), filepath.Join(dir, "template", "hooks"),
 		filepath.Join(dir, "repo", "docs"), filepath.Join(dir, "sub"), filepath.Join(dir, "fresh"),
 		filepath.Join(dir, "over", "git"), filepath.Join(dir, "other", "docs"))
-	for path, text := range gitPrograms() {
-		//nolint:gosec // G306: a program of the test
-		err := os.WriteFile(filepath.Join(dir, path), []byte("#!/bin/sh\n"+text+"\n"), 0o700)
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
 	for path, text := range map[string]string{
 		"repo/f.cfg": "[a]\n\tb = v\n", "repo/docs/x": "x\n", "other/docs/x": "x\n",
-		"repo/write.py":   "import os, sys\nopen(os.path.expanduser(sys.argv[1]), 'w').write('x')\n",
-		"over/.gitconfig": "[init]\n\ttemplateDir = " + filepath.Join(dir, "template") + "\n",
-		"over/git/config": "[init]\n\ttemplateDir = " + filepath.Join(dir, "template") + "\n",
+		"template/hooks/post-checkout": "exit 0\n",
+		"repo/write.py":                "import os, sys\nopen(os.path.expanduser(sys.argv[1]), 'w').write('x')\n",
+		"over/.gitconfig":              "[init]\n\ttemplateDir = " + filepath.Join(dir, "template") + "\n",
+		"over/git/config":              "[init]\n\ttemplateDir = " + filepath.Join(dir, "template") + "\n",
 	} {
 		writeFile(t, filepath.Join(dir, path), text)
 	}
 	git := func(folder string, args ...string) {
 		cmd := exec.CommandContext(t.Context(), "git", args...) //nolint:gosec // G204: git on folders of the test
-		cmd.Dir, cmd.Env = filepath.Join(dir, folder), append(gitFormEnv(dir), "GIT_TEMPLATE_DIR=")
+		cmd.Dir, cmd.Env = filepath.Join(dir, folder), append(gitFormEnv(t, dir), "GIT_TEMPLATE_DIR=")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("git %q: %v\n%s", args, err, out)
@@ -212,7 +196,7 @@ func expandGitForm(form, dir string) string {
 // run runs form in bash, in the linked worktree of the copy at dir.
 func (gitTemplate) run(t *testing.T, dir, form string) {
 	t.Helper()
-	runBash(t, filepath.Join(dir, "tree"), gitFormEnv(dir), expandGitForm(form, dir))
+	runBash(t, filepath.Join(dir, "tree"), gitFormEnv(t, dir), expandGitForm(form, dir))
 }
 
 // runBash runs command in bash, in the folder dir with the environment env. The

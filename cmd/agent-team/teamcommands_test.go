@@ -218,13 +218,7 @@ func TestStopCommand(t *testing.T) {
 // the exit code of a program with the name hc.
 func TestHCCommand(t *testing.T) {
 	t.Parallel()
-	bin := t.TempDir()
-	const script = "#!/bin/sh\necho \"$*\"\n/bin/cat\necho no >&2\nexit 9\n"
-	err := os.WriteFile(filepath.Join(bin, nameHC), []byte(script), 0o700) //nolint:gosec // G306: a program
-	if err != nil {
-		t.Fatal(err)
-	}
-	b := builtSession(t, "PATH="+bin, "HC_SCOPE=x")
+	b := builtSession(t, "PATH="+testutil.Testdata(t, "hc-echo"), "HC_SCOPE=x")
 	dir, command := b.dir, b.exec
 	r := command(nameHC, mySession, dashes, "ls", "--all")
 	if r.code != 1 || !strings.Contains(r.stderr, "run agent-team start") {
@@ -255,19 +249,7 @@ func TestHCCommand(t *testing.T) {
 // that a member that ended is no failure of the command.
 func TestStatusCommand(t *testing.T) {
 	t.Parallel()
-	bin := t.TempDir()
-	const script = `#!/bin/sh
-case $1 in
-ls) echo '{"terminals":[],"hidden_finished":1}' ;;
-get) echo '{"state":"finished","exit_code":4,"finished_ms":null,"status":null}' ;;
-*) echo bye ;;
-esac
-`
-	err := os.WriteFile(filepath.Join(bin, nameHC), []byte(script), 0o700) //nolint:gosec // G306: a program
-	if err != nil {
-		t.Fatal(err)
-	}
-	b := builtSession(t, "PATH="+bin)
+	b := builtSession(t, "PATH="+testutil.Testdata(t, "hc-ended"))
 	write(t, filepath.Join(b.dir, "run.json"), runRecord)
 	r := b.exec(nameStatus)
 	if r.code != 0 || r.stderr != "" || !strings.HasPrefix(r.stdout, "session: "+b.dir+"\n") {
