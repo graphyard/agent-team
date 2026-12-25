@@ -305,7 +305,7 @@ lines, and exits 0. When `hc` does not accept the stop, `stop` exits 1
    version of `claude`: its words can be new, and nobody should wait two minutes for that.
    A member with no task must also accept a message, and `hc send` refuses one while the output of a new terminal moves.
    So its screen did not change for 1.5 seconds, or 6 seconds passed since `hc run` came back for it. A member stood
-   still for up to 1.1 seconds before an animation began, and `hc send` works from an age of 6 seconds also while the screen moves. So a member that never settles is ready then
+   still for up to 1.1 seconds before an animation began, and `hc send` to an idle member works from an age of 6 seconds, also while the screen moves. So a member that never settles is ready then
    ([ADR 0056](90-decisions/0056-ready-accepts-a-message.md)).
    The limit for all members is 2 minutes: 60 times the 2 seconds after which a member was `idle` in a probe, for a slow computer.
 6. If a member is not ready, print its name and its screen, and fail. Members with the same screen and the same reason share one text. The core stays, so
