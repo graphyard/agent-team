@@ -208,6 +208,11 @@ wrappers and in `-exec` of `find`, with an option that no table lists read both 
 calls. A script or an interpreter that a member runs is not read: `python3 -c`, `make`, or `sh x.sh` can still read `/proc`, write the git config and call `hc`. Only a sandbox
 of the operating system stops that, and it is a backlog item.
 
+**The general rules (PD-4, 2026-12-24).** `secret-read` and `git-config` follow the rules S1, S2, A, B and C of the page
+[the guard](../../20-config-generator.md#the-guard-and-the-member-boundary), which replace longer lists of forms: they read each word of each program, and
+a text that the guard cannot read as bash does is any text. The tables and the lists here have the first version. Where they differ, the page holds.
+A new form is a finding only when it breaks a written rule.
+
 **`secret-read`: no member reads a secret.** A secret is `/proc/<x>/environ` and `/proc/<x>/task/<y>/environ`, for each `<x>`, also `self`
 and `thread-self`, and each file with the name `.credentials.json`.
 
@@ -255,22 +260,18 @@ a value such as `core.fsmonitor` is a command that the next `git status` of the 
 | `git config` with neither | Two or more words | One word with a dot (a read), or none |
 | Its place (`--global`, `--system`, `--local`, `--worktree`, `--file`, `-f`), `--type` and other options | They do not change the decision | The same |
 | `git remote` | `add`, `set-url`, `rename`, `remove`, `rm`, `set-branches` | None, `-v`, `show`, `get-url`, `prune`, `update`, `set-head` (it writes a ref and no config) |
-| `git init` | `--template`, also shortened: it writes the hooks of the main checkout, and the next command of the user there runs them. Also when the call sets `GIT_TEMPLATE_DIR` or a setting with `GIT_CONFIG_COUNT`, as in `export GIT_TEMPLATE_DIR=x; git init` (L92). | Without them, and with `GIT_CONFIG_GLOBAL`: two of the past calls keep the config of the user out of a throwaway repository with it. It is in the list below. |
+| `git init` | In a repository that exists, or in a worktree of one, whatever its options and variables are: a template writes the hooks of the main checkout, and the next command of the user there runs them (rule C, which replaces L92). | In a new folder |
 
 So an alias cannot be made either. The rule names the actions of `git config` that may run and refuses the rest: a new action of git is refused until somebody adds it.
 
-**Not covered**, one line for each form. All but the last write fixed names that run no command. The list stands in the docs with a form that a test runs (section 7):
+**Not covered:** the commands of git that write fixed names, which run no command. The list stands in the docs with a form that a test runs (section 7).
 
-- The remote and the branch that a branch follows: `git checkout --track`, `git switch -c`, `git branch -u`, `git branch --unset-upstream`, `git branch -d`, `git branch -m`, `git push -u`, `git fetch --set-upstream`,
-  `git pull --set-upstream`, `git worktree add -b` and `git worktree add --track`.
-- `git branch --edit-description`, `git init --shared`, `git fetch --filter`, `git sparse-checkout set`.
-- `git submodule init`, `git submodule add` and `git submodule update --init`: the URL of a submodule.
-- `git maintenance register` and `git maintenance start`: also `~/.gitconfig`, with the path of the repository.
-- `export GIT_CONFIG_GLOBAL=<file>; git init` with a file that the member wrote: it can name a template with hooks.
+[The list](../../20-config-generator.md#the-guard-and-the-member-boundary) has the remote and the branch that a branch follows, a description, a filter, a sparse checkout,
+the URL of a submodule and the path of the repository for `git maintenance`.
 
 `git clone -c` and `git init <folder>` write the config of a new repository, which is not one of the user.
 
-The text: `no member changes a git config or a hook: in a worktree they are those of the main checkout, and they
+The text: `no member changes a git config or a hook, and runs git init in a repository that exists: in a worktree they are those of the main checkout, and they
 can run a command as the user. Ask the lead. For a throwaway repository, put the git commands in a script file and run it.`
 
 - **A difference from ruling L75.** It names `git -c <key>=<value>` as the way for a throwaway repository. The guard of today
@@ -816,6 +817,11 @@ for each. A control is a run of the same check that must fail. When it does not,
 | T3 | `TestPrintEnv`: `sh` reads the output back, with a space and a quote in the path. The token of the caller is not in that shell. | `make test` | Remove the quotes. Keep the token. |
 | T6 | `TestGuardSecretRead`: commands and tool calls that must be refused, one or more for each row of the table in 2.3 and for each form of V2-1, and those of the normal work that must pass, each a line of the test. Both counted. The files are on a disk of the test, with a made-up `.credentials.json` and links to it and to `/proc/self/environ`. | `make test`, the real `guard.py` | Remove each row of the table in 2.3. Do not resolve a link. Do not expand braces. Read `$p` as no text. Refuse a name with no file. |
 | T6 | `TestGuardSecretReadAgreesWithBash` (SF-1): each program that reads a file, a folder or its input, with each spelling of a path of a secret and of a path that is none. Bash runs each form in a throwaway home with a made-up login file and a made-up variable. A form that prints a made-up value is refused, or is a line of the list "not covered" in the docs. Each line of that list leaks and passes. A form that names no secret passes. One that names a secret can be refused also when it prints none: `cat < /proc/self/environ` prints nothing, because the shell opens its own environment and is then replaced. Counted: the forms, the leaks, the lines, the plain forms. | `make test`, bash and the real `guard.py` in one process | Plant a form that leaks and passes. Take a line out of the docs. Skip a program. |
+| T6 | `TestGuardSecretFormsAgreeWithBash` (PD-4): the forms that rules S1 and S2 make. Each option for a file or a folder of each wrapper of the guard, each program with an option for a folder, and each kind of glob, escape and expansion of the bash manual, each with each secret and with plain files. Bash runs them. The test fails when the guard has a wrapper that the test does not have. | `make test`, bash and the real `guard.py` | Read `[^x]` as Python does. Skip the words of a wrapper. Do not read `-C`. |
+| T6 | `TestGuardReadsLongText`: Markdown, JSON and code of 25,000 characters in a quoted word. It counts the characters of the paths that the guard builds, and no time. | `make test`, the real `guard.py` | Take each rest of the text as a path. |
+| T6 | `TestGuardReadsManyWords`: a text with many times the same command or an open bracket, and a long list of options `-C`. Each ends in the time limit of the guard, and the last one is refused. | `make test`, the real `guard.py` | Read the rest of the text again for each word. Drop the limit of folders. |
+| T6 | `TestGuardGitFormsAgreeWithGit` (PD-4): the forms that rules A, B and C make. Programs that run another one, some of them on no list, with each kind of git command that writes; programs that write a file, with the config and a hook; `git init` with each option and each variable that names a config, in a new folder and in each kind of repository. | `make test`, git and the real `guard.py` | Skip the quoted texts. Skip the last `cd`. Pass a program on no list. |
+| T6 | `TestGuardGitConfigListNamesNoProgram`: each git line of the list "not covered" writes no key that can name a program. | `make test`, git | Add a line that sets an alias. |
 | T6 | `TestGuardListsNoFolderForQuotedGlob`: 11 cases, counted. The guard lists a folder for a real glob, in each of the three places that look for the files of a word, and for no quoted glob character. A look for each word of a long quoted text took up to 7 s of CPU time. | `make test`, the real `guard.py` | Look for a quoted glob, in each of the three places. Count no look. |
 | T6 | `TestGuardGitConfig`: each form of the table in 2.3, for a member with the class `worktree`, with `coordinator` and with none. The numbers are in the test. | `make test`, the real `guard.py` | Remove each row. Run the rule only for a git class. Pass an unknown action. |
 | T6 | `TestGuardGitConfigAgreesWithGit` (SF-1): the forms of `gitforms.py` and of `gitwrites.py` (the review), run by git in a linked worktree of a throwaway repository with its own home. The test compares the config files, `config.worktree`, the hooks and `~/.gitconfig` before and after. A form that changes one is refused, or is a line of the list "not covered" in the docs. Each line of that list writes and passes. Each other form passes. Counted: the forms, the writes, the lines. | `make test`, git and the real `guard.py` in one process | Plant a form that writes and passes. Take a line out of the docs. Drop a form from the table of the rule. Do not look at the hooks. Skip the reset of the files between two forms. |

@@ -28,6 +28,8 @@ const (
 	madeUp = "MADEUP"
 	// designPage has the lists of the forms that the rules of the guard do not cover.
 	designPage = "docs/20-config-generator.md"
+	loginFile  = ".credentials.json"
+	userConfig = "~/.claude"
 )
 
 // secretFixture is the folders of the tests of secrets, below the folder of
@@ -51,7 +53,7 @@ func newSecretFixture(t *testing.T) *secretFixture {
 	config, old := filepath.Join(f.home, ".claude"), filepath.Join(f.links, "old")
 	mkdirs(t, old, filepath.Join(config, "projects"), filepath.Join(f.folder, "docs"))
 	for _, folder := range []string{config, old} {
-		writeFile(t, filepath.Join(folder, ".credentials.json"), `{"token": "`+madeUp+`LOGIN"}`+"\n")
+		writeFile(t, filepath.Join(folder, loginFile), `{"token": "`+madeUp+`LOGIN"}`+"\n")
 	}
 	for _, path := range []string{
 		filepath.Join(config, "settings.json"), filepath.Join(config, "projects", "x.jsonl"),
@@ -60,7 +62,7 @@ func newSecretFixture(t *testing.T) *secretFixture {
 		writeFile(t, path, "plain\n")
 	}
 	for name, target := range map[string]string{
-		envProgram: "/proc/self/environ", "login": filepath.Join(config, ".credentials.json"), "config": config,
+		envProgram: "/proc/self/environ", "login": filepath.Join(config, loginFile), "config": config,
 	} {
 		err := os.Symlink(target, filepath.Join(f.links, name))
 		if err != nil {
@@ -197,6 +199,8 @@ func plainReads() []string {
 		"find ~/.claude -name '*.jsonl' -exec wc -l {} +", "find {folder} -type f | xargs cat",
 		"python3 -I x.py environ", "cat environ", "cat docs/environ", "head -5 testdata/.credentials.json",
 		"cat '{home}/.claude/.cred*'",
+		`cat "$D/$f"`, `cat "$D/$f.json"`, `cat "$D/"*.json`,
+		`jq ".$key" package.json`, `jq -r ".${field}" package.json`, `yq ".$key" a.yaml`,
 		`cat "$f"`, `for f in a b; do cat "$f"; done`, "cat x{", "cat {a", "cat a{b}c", "cat {a,b}{c,d}.txt",
 	}
 }
@@ -213,7 +217,7 @@ func TestGuardSecretRead(t *testing.T) {
 		count    int32
 	}{
 		{ruleSecret, secretReads(), 95},
-		{pass, plainReads(), 63},
+		{pass, plainReads(), 69},
 	} {
 		t.Run(set.want, func(t *testing.T) {
 			t.Parallel()
@@ -307,7 +311,7 @@ func TestGuardSecretReadTools(t *testing.T) {
 		{guardRead, read("{folder}/environ"), pass},
 		{guardGrep, map[string]string{pattern: "/proc/1/environ"}, pass},
 		{guardGrep, grep(""), pass},
-		{guardGrep, map[string]string{pattern: ".credentials.json", folder: "{folder}"}, pass},
+		{guardGrep, map[string]string{pattern: loginFile, folder: "{folder}"}, pass},
 		{guardGrep, grep("{home}/.claude/projects"), pass},
 		{guardGrep, grep("docs"), pass},
 		{guardRead, map[string]string{}, ruleParse},
@@ -372,7 +376,7 @@ func fileReaders() []string {
 // secretFolders returns the ways to write a folder that holds the login file.
 func secretFolders() []string {
 	return []string{
-		"~", "~/", "~/.claude", "~/.claude/", "~/.claude/.", "$HOME", "$HOME/.claude", `"$HOME/.claude"`,
+		"~", "~/", userConfig, "~/.claude/", "~/.claude/.", "$HOME", "$HOME/.claude", `"$HOME/.claude"`,
 		"$HOME/.claude/",
 		"{home}/.claude", "$CLAUDE_CONFIG_DIR", "~/.claude/projects/..", "{links}/config/", "~/.cl*",
 		"~/.{claude,none}",
@@ -390,6 +394,8 @@ func plainFolders() []string {
 // folderReaders returns the commands that print the files below the folder {p}.
 func folderReaders() []string {
 	return []string{
+		"grep -d recurse . {p}", "grep -drecurse . {p}", "grep --directories=recurse . {p}",
+		"grep --directories recurse . {p}",
 		"grep -r . {p}", "grep -R . {p}", "grep -rh . {p}", "grep --recursive . {p}", "grep -r -e . {p}",
 		"find {p} -type f -exec cat {} +", `find {p} -type f -exec cat {} \;`,
 		"find {p} -name '.cred*' -exec cat {} +",
@@ -557,9 +563,9 @@ func TestGuardSecretReadAgreesWithBash(t *testing.T) {
 	decisions, plainDecisions := f.decisions(t, append(forms, listed...)), f.decisions(t, plain)
 	plainLeaks, effects := f.leaks(t, plain), f.leaks(t, forms)
 	effects = append(effects, f.leaks(t, listed)...)
-	want := agreement{forms: 1299, effects: 1188, listed: 7}
+	want := agreement{forms: 1375, effects: 1264, listed: 15}
 	wrong := compareEffects(want, ruleSecret, append(forms, listed...), effects, decisions, listed)
-	compared := testutil.CountCases(t, 250)
+	compared := testutil.CountCases(t, 266)
 	for i, leaked := range plainLeaks {
 		compared()
 		if leaked || plainDecisions[i] != pass {

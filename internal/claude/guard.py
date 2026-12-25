@@ -15,6 +15,7 @@ SHELL_TOOLS = ("Bash", "Monitor")
 COORDINATOR = "coordinator"
 CD = ("cd", "pushd", "popd")
 SHELLS = ("sh", "bash", "zsh", "dash", "ksh")
+SETTERS = ("export", "declare", "typeset", "readonly", "local", "unset")
 
 
 class Refusal(Exception):
@@ -44,17 +45,20 @@ SKIPPED = ("then", "elif", "else", "do", "!", "time", "coproc")
 ASSIGNMENT_WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\[[^\]]*\])?\+?=")
 FD = re.compile(r"(\d+|\{[A-Za-z_][A-Za-z0-9_]*\})(?=[<>])")
 PARAMETER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[0-9@*#?$!-]")
-ESCAPE = re.compile(r"\\(x[0-9A-Fa-f]{1,2}|[0-7]{1,3}|.)", re.S)
+ESCAPE = re.compile(r"\\(x[0-9A-Fa-f]{1,2}|u[0-9A-Fa-f]{1,4}|U[0-9A-Fa-f]{1,8}|c.|[0-7]{1,3}|.)", re.S)
 ESCAPES = {"a": "\a", "b": "\b", "e": "\x1b", "E": "\x1b", "f": "\f", "n": "\n", "r": "\r", "t": "\t",
            "v": "\v", "\\": "\\", "'": "'", '"': '"', "?": "?"}
 
 
 def unescape(match):
     code = match.group(1)
-    if code[0] == "x" and len(code) > 1:
-        return chr(int(code[1:], 16))
+    if code[0] == "c" and len(code) > 1:
+        return chr(ord(code[1]) & 0x1F)
+    if code[0] in "xuU" and len(code) > 1:
+        number = int(code[1:], 16)
+        return chr(number) if number < 0xD800 or 0xDFFF < number < 0x110000 else "\ufffd"
     if code[0] in "01234567":
-        return chr(int(code, 8))
+        return chr(int(code, 8) & 0xFF)
     return ESCAPES.get(code, "\\" + code)
 
 
@@ -335,11 +339,10 @@ class Parser:
                     quoted = True
                 continue
             elif char in "'\"" or self.at("$'") or self.at('$"'):
-                text = self.quoted(scope)
-                kinds.append(UNKNOWN if text is None else "\0")
-                if text is None:
-                    expanded, text = True, self.text[here:self.pos]
-                value.append(text)
+                for text, kind in self.quoted(scope):
+                    value.append(text)
+                    kinds.append(kind)
+                    expanded = expanded or kind == UNKNOWN
                 quoted = True
                 continue
             elif char == "`":
@@ -360,40 +363,41 @@ class Parser:
         return Word("".join(value), "".join(kinds).replace(UNKNOWN, "\0"), expanded, quoted, list(zip(value, kinds)), self.texts)
 
     def quoted(self, scope):
-        """Read '...', $'...', "..." or $"...". Return its text, or None when
-        an expansion builds it."""
+        """Read '...', $'...', "..." or $"...". Return its pieces, as the parts
+        of a Word."""
         if self.at("$'"):
             match = re.compile(r"\$'((?:\\.|[^\\'])*)'", re.S).match(self.text, self.pos)
             if not match:
                 raise unreadable("a quote is open")
             self.pos = match.end()
-            return ESCAPE.sub(unescape, match.group(1))
+            return [(ESCAPE.sub(unescape, match.group(1)), "\0")]
         if self.next() == "'":
             end = self.text.find("'", self.pos + 1)
             if end < 0:
                 raise unreadable("a quote is open")
             text = self.text[self.pos + 1:end]
             self.pos = end + 1
-            return text
+            return [(text, "\0")]
         self.pos += 2 if self.next() == "$" else 1
-        value, expanded = [], False
+        pieces, value = [], []
         while self.next() != '"':
-            char = self.next()
+            here, char = self.pos, self.next()
             if not char:
                 raise unreadable("a quote is open")
             if char == "\\" and self.text[self.pos + 1:self.pos + 2] in ("$", "`", '"', "\\", "\n"):
                 value.append(self.text[self.pos + 1].replace("\n", ""))
                 self.pos += 2
-            elif char == "`":
+                continue
+            if char == "`":
                 self.backquote(scope)
-                expanded = True
-            elif char == "$" and self.dollar(scope):
-                expanded = True
-            else:
+            elif char != "$" or not self.dollar(scope):
                 value.append(char)
                 self.pos += 1
+                continue
+            pieces += [("".join(value), "\0"), (self.text[here:self.pos], UNKNOWN)]
+            value = []
         self.pos += 1
-        return None if expanded else "".join(value)
+        return pieces + [("".join(value), "\0")]
 
     def dollar(self, scope):
         """Read the expansion that starts with $. Return False for a plain $."""
@@ -614,6 +618,18 @@ def common_dir(folder):
     return None
 
 
+def user_git_files():
+    return [real(os.path.join(home(), name)) for name in (".gitconfig", ".config/git")]
+
+
+def is_git_setting(path, users):
+    """Report whether path is the git config of the user, which users names, or
+    the config or a hook of a repository."""
+    _, git, below = path.partition("/.git/")
+    return (any(within(path, user) for user in users)
+            or bool(git) and (os.path.basename(below) in ("config", "config.worktree") or "hooks" in below.split("/")))
+
+
 def protected(path):
     """Report whether no member can change the file at the absolute path."""
     path = real(path)
@@ -626,11 +642,7 @@ def protected(path):
     # The Claude configs of all sessions of the team.
     if STATE and within(path, real(os.path.join(STATE, "claude"))):
         return True
-    # The git config of the user, and the config and the hooks of each repository.
-    if any(within(path, real(os.path.join(home(), name))) for name in (".gitconfig", ".config/git")):
-        return True
-    _, git, below = path.partition("/.git/")
-    if git and (os.path.basename(below) in ("config", "config.worktree") or "hooks" in below.split("/")):
+    if is_git_setting(path, user_git_files()):
         return True
     folder, name = os.path.split(path)
     if os.path.basename(folder) == ".claude" and name in ("settings.json", "settings.local.json"):
@@ -672,26 +684,32 @@ FILE_WRITERS = {
 }
 
 
+def copies(name, args):
+    """Yield, for each reading of the options of a program of FILE_WRITERS or of
+    rsync, whether an option names its folder, whether its destination is no
+    folder to copy into, the words of its destinations, and the words of its
+    sources. An option that no table lists is read both ways (see sweep)."""
+    for short, long, operands, values in option_readings(args, *(FILE_WRITERS.get(name) or READERS[name])):
+        target = values_of(values, "t", "target-directory")[:1]
+        exact = name != "rsync" and has(short, long, "T", "no-target-directory")
+        if name == "truncate":
+            yield False, exact, operands, []
+        elif target and name != "rsync":
+            yield True, exact, target, operands
+        else:
+            yield False, exact, operands[-1:], operands[:-1]
+
+
 def check_file_writer(name, args, cwd):
     """Refuse a cp, mv, ln, install or truncate that writes a protected file:
     its destination, a file that it makes in a destination folder, or a file
-    of truncate. A path that a variable builds is not checked. An option that
-    no table lists is read both ways (see sweep)."""
-    letters, names = FILE_WRITERS[name]
-    for _, _, operands, values in option_readings(args, letters, names):
-        target = next((w for o, w in values if o == "t" or o.startswith("--") and long_option(o, "target-directory")),
-                      None)
-        if name == "truncate":
-            destinations, sources = operands, []
-        elif target:
-            destinations, sources = [target], operands
-        else:
-            destinations, sources = operands[-1:], operands[:-1]
+    of truncate. A path that a variable builds is not checked."""
+    for into, _, destinations, sources in copies(name, args):
         for word in destinations:
             if word.built:
                 continue
             path = absolute(word, cwd)
-            folder = target or word.value.endswith("/") or os.path.isdir(path)
+            folder = into or word.value.endswith("/") or os.path.isdir(path)
             made = [os.path.join(path, os.path.basename(s.value.rstrip("/"))) for s in sources if folder and not s.built]
             if any(protected(p) for p in [path] + made):
                 refuse_protected()
@@ -709,10 +727,17 @@ def refuse_protected():
 CONFIGS = ("CLAUDE_CONFIG_DIR", "AGENT_TEAM_USER_CLAUDE_DIR")
 KNOWN = ("HOME",) + CONFIGS
 UNKNOWN = "\1"
-EXPANSION = re.compile(r"\$\{(\w+)\}|\$(\w+)|\$\{[^}]*\}|\$\([^)]*\)|`[^`]*`|\$[@*#?$!-]|[<>]\(.*\)", re.S)
+VARIABLE = re.compile(r"\$(\{)?(\w+)(?(1)\})")
+# An expansion with a text that it can give, such as ${x:-text}.
+DEFAULT = re.compile(r"\$\{\w+(?:\[[^\]]*\])?:?[-=+](.+)\}", re.S)
 GLOB = re.compile(r"[*?\[]")
 QUOTED_GLOB = re.compile(r"\[([*?\[])\]")
+# A bracket expression of a glob, and one that Python reads as bash does.
+BRACKET = re.compile(r"\[[!^]?\]?(?:\[([:.=])[^/]*?\1\]|[^\]/])*\]")
+SIMPLE_BRACKET = re.compile(r"\[!?\w(?:[\w.]|-(?=\w))*\]", re.A)
 MAX_WORDS = 1000
+# The most characters of a path that the system opens (PATH_MAX of Linux).
+MAX_PATH = 4096
 
 
 def literal(text):
@@ -732,12 +757,35 @@ def files(pattern):
 
 
 def expanded(text, texts):
-    """Return the text of an expansion as written, with the value of each
-    variable of KNOWN and of texts, and with UNKNOWN for each other part."""
-    if text.endswith('"'):
-        text = text.lstrip("$")[1:-1]
-    known = {**texts, **{name: os.environ.get(name) or UNKNOWN for name in KNOWN}}
-    return EXPANSION.sub(lambda match: known.get(match[1] or match[2], UNKNOWN), text)
+    """Return the text that the expansion text gives: the value of a variable of
+    KNOWN or of texts, and UNKNOWN for each other expansion."""
+    match = VARIABLE.fullmatch(text)
+    name = match and match[2]
+    return (os.environ.get(name) if name in KNOWN else texts.get(name)) or UNKNOWN
+
+
+def default_parts(text, texts):
+    """Return the parts of the text that an expansion such as ${x:-text} gives, or
+    None when it gives none that the guard can read."""
+    match = DEFAULT.fullmatch(text)
+    try:
+        return Parser(match[1], [], itertools.count(1), texts).word(()).parts if match else None
+    except Refusal:
+        return None
+
+
+def characters(parts, texts, defaults):
+    """Return the characters of the parts of a word, each with whether it is
+    unquoted. With defaults, an expansion gives its default_parts."""
+    chars = []
+    for text, kind in parts:
+        default = default_parts(text, texts) if defaults and kind == UNKNOWN else None
+        if default is not None:
+            chars += characters(default, texts, True)
+            continue
+        text = expanded(text, texts) if kind == UNKNOWN else text
+        chars += [(char, kind not in ("\0", UNKNOWN)) for char in text]
+    return chars
 
 
 def brace_words(chars):
@@ -771,18 +819,42 @@ def brace_words(chars):
     return [chars]
 
 
+def glob_pattern(tokens):
+    """Return the glob pattern of tokens, pairs as in brace_words: a quoted glob
+    character is in brackets, and so is a [ that starts no bracket expression. A
+    bracket expression that Python does not read as bash does is UNKNOWN."""
+    plain = "".join(char if unquoted else "\0" for char, unquoted in tokens)
+    found, at = [], 0
+    while at < len(tokens):
+        # A bracket expression ends in its part of the path. The look for its end keeps a long text fast.
+        ends = plain[at] == "[" and "]" in plain[at:at + MAX_PATH].partition("/")[0]
+        bracket = BRACKET.match(plain, at) if ends else None
+        if bracket:
+            found.append(bracket[0] if SIMPLE_BRACKET.fullmatch(bracket[0]) else UNKNOWN)
+            at = bracket.end()
+            continue
+        char, unquoted = tokens[at]
+        found.append(char if unquoted and char != "[" else literal(char))
+        at += 1
+    return "".join(found)
+
+
+def home_path(text):
+    """Return text with the folder that its first ~ names, or UNKNOWN when only
+    bash knows it, such as ~+."""
+    path = os.path.expanduser(text)
+    return UNKNOWN + text[len(text.split("/")[0]):] if path.startswith("~") else path
+
+
 def patterns(word):
-    """Return the texts that word gives, each as a glob pattern with the
-    quoted glob characters in brackets."""
-    chars = []
-    for text, kind in word.parts:
-        if kind == UNKNOWN:
-            text = expanded(text, word.texts)
-        chars += [(char, kind not in ("\0", UNKNOWN)) for char in text]
+    """Return the texts that word gives, each as a glob pattern (see
+    glob_pattern)."""
+    has_default = any(kind == UNKNOWN and DEFAULT.fullmatch(text) for text, kind in word.parts)
     found = []
-    for tokens in brace_words(chars):
-        text = "".join(char if plain else literal(char) for char, plain in tokens)
-        found.append(os.path.expanduser(text) if tokens[:1] == [("~", True)] else text)
+    for defaults in (False, True) if has_default else (False,):
+        for tokens in brace_words(characters(word.parts, word.texts, defaults)):
+            text = glob_pattern(tokens)
+            found.append(home_path(text) if tokens[:1] == [("~", True)] else text)
     return found
 
 
@@ -800,16 +872,56 @@ def set_texts(commands, text):
 def named_paths(word):
     """Return the patterns of the paths that word can give a program: the whole
     word, and the part after an option letter or after one of = @ < , and :,
-    also in a file: address."""
+    also in a file: address. A text of more than MAX_PATH characters is no path:
+    each part of a long text would take time that grows with its square."""
     found = set()
     for text in patterns(word):
         found.add(text)
         if text.startswith("-"):
-            found.add(text[2:])
+            found |= {os.path.expanduser(text[2:]), text[text.find("/"):]}
         for match in re.finditer("[=@<,:]", text):
-            rest = text[match.end():]
-            found.add(re.sub(r"^//[^/]*(?=/)", "", rest) if match[0] == ":" else os.path.expanduser(rest))
-    return found - {""}
+            found.add(os.path.expanduser(re.sub(r"^//[^/]*(?=/)", "", text[match.end():])))
+    return {text for text in found if 0 < len(text) <= MAX_PATH}
+
+
+# A part of a path that is only UNKNOWN: a folder or a file with any name.
+ANY_NAME = re.compile("(?:^|/)%s+(?=/|$)" % UNKNOWN)
+
+
+# The most folders that the options of a command can name.
+MAX_FOLDERS = 64
+
+
+def option_folders(words, folders):
+    """Return the folders that the options -C, --chdir and --directory of words
+    name, in their order. Each one starts at each of folders and at the one
+    before it. More than MAX_FOLDERS are refused: each rule looks at each word in
+    each folder."""
+    found = []
+    for at, word in enumerate(words):
+        name, equals, _ = word.value.partition("=")
+        if long_option(name, "chdir", "directory"):
+            given = len(name) + 1 if equals else 0
+        elif re.match("-[A-Za-z]*C", name):
+            given = name.index("C") + 1
+            given = given if word.value[given:] else 0
+        else:
+            continue
+        for value in [option_word(word, given)] if given else words[at + 1:at + 2]:
+            found += [os.path.join(folder, text) for folder in folders + found[-1:] for text in patterns(value)]
+        if len(found) > MAX_FOLDERS:
+            raise unreadable("its options name too many folders")
+    return found
+
+
+def paths_in(folder, words):
+    """Return the patterns of the paths that words name in folder."""
+    return [os.path.join(folder, text) for word in words for text in patterns(word)]
+
+
+def last_folder(words, folder):
+    """Return the folder where a program runs behind words, in folder."""
+    return ([folder] + option_folders(words, [folder]))[-1]
 
 
 # Reads of secrets.
@@ -846,23 +958,28 @@ def is_secret(path):
 
 
 def can_be_secret(path):
-    """Report whether the pattern path can name a secret."""
-    if UNKNOWN in path:
-        path = path.replace(UNKNOWN, "*")
-        name = os.path.basename(path)
-        return is_environ(path) or name == "environ" or name.startswith(".") and fnmatch.fnmatchcase(LOGIN, name)
-    return is_environ(path) or any(is_secret(file) for file in files(path))
+    """Report whether the pattern path can name a secret. In a folder that the
+    guard does not know, the name decides, when it does not start with a text
+    that the guard does not know."""
+    folder, name = os.path.split(path)
+    path = path.replace(UNKNOWN, "*")
+    if is_environ(path):
+        return True
+    if ANY_NAME.search(folder):
+        name = name.replace(UNKNOWN, "*")
+        return name[:1] not in ("*", "?") and any(fnmatch.fnmatchcase(secret, name) for secret in ("environ", LOGIN))
+    return not ANY_NAME.search(name) and any(is_secret(file) for file in files(path))
 
 
 def holds_secret(path):
     """Report whether a folder that the pattern path names holds a secret, at
     any depth."""
-    if UNKNOWN in path:
-        name = os.path.basename(path.rstrip("/."))
+    if ANY_NAME.search(path):
+        name = os.path.basename(path.rstrip("/.")).replace(UNKNOWN, "*")
         return name.startswith(".") and fnmatch.fnmatchcase(".claude", name) or path.startswith("/proc/")
     configs = [os.path.join(home(), ".claude")] + [os.path.join(START, os.environ.get(v) or "") for v in CONFIGS]
     logins = [real(os.path.join(f, LOGIN)) for f in configs]
-    for path in files(path):
+    for path in files(path.replace(UNKNOWN, "*")):
         path = real(path)
         if (within("/proc", path) or re.fullmatch(r"/proc/(\d+|self|thread-self)(/task(/\d+)?)?", path)
                 or any(within(login, path) and os.path.exists(login)
@@ -895,11 +1012,13 @@ def search_words(name, args):
     """Return the files that a grep or rg reads for its patterns, the files and
     folders that it searches, and whether it reads each file below a folder."""
     short, long, other, values = read_options(
-        args, "efmABCdD", ("regexp", "file", "include", "exclude", "exclude-dir"), {})[0]
+        args, "efmABCdD", ("regexp", "file", "include", "exclude", "exclude-dir", "directories"), {})[0]
     if not has(short, long, "e", "regexp", "file") and "f" not in short:
         other = other[1:]
-    files = [w for option, w in values if option == "f" or option.startswith("--") and long_option(option, "file")]
-    return files, other, name == "rg" or "R" in short or has(short, long, "r", "recursive", "dereference-recursive")
+    files = values_of(values, "f", "file")
+    recursive = any(w.built or "recurse".startswith(w.value) for w in values_of(values, "d", "directories"))
+    return files, other, (recursive or name == "rg" or "R" in short
+                          or has(short, long, "r", "recursive", "dereference-recursive"))
 
 
 def check_secret_read(name, args, folders):
@@ -917,7 +1036,8 @@ def check_secret_read(name, args, folders):
 
 
 def check_secret_words(words, folders):
-    if any(can_be_secret(os.path.join(folder, text)) for word in words for text in named_paths(word) for folder in folders):
+    texts = {text for word in words for text in named_paths(word)}
+    if any(can_be_secret(os.path.join(folder, text)) for text in texts for folder in folders):
         raise secret_refusal()
 
 
@@ -960,33 +1080,149 @@ def config_reads(short, long, words):
     return not words or len(words) == 1 and "." in words[0]
 
 
-def writes_config(options, name, args, names):
-    """Report whether git writes a config or a hook. names holds the variables
-    that the call sets."""
+def writes_config(name, args):
+    """Report whether git config or git remote writes a config."""
     if name == "config":
         return not all(config_reads(short, long, [w.value for w in other])
                        for short, long, other, _ in option_readings(args, "f", CONFIG_VALUES, CONFIG_FLAGS))
     if name == "remote":
         words = [w for w in args if not w.value.startswith("-")]
         return bool(words) and (words[0].built or words[0].value in REMOTE_WRITES)
-    return name == "init" and (
-        any(long_option(w.value, "template") for w in args)
-        or any(w.value == "-c" or w.value.startswith("--config-env") for w in options)
-        or any(re.match("GIT_(TEMPLATE_DIR|CONFIG_(COUNT|KEY|VALUE|PARAMETERS))", n) for n in names))
+    return False
 
 
-def check_git_config(args, names):
+def is_repository(path):
+    """Report whether the pattern path names a repository that exists: a folder
+    with a .git, a bare repository, or a .git. A path that a variable builds
+    names none."""
+    return UNKNOWN not in path and any(
+        os.path.lexists(os.path.join(file, ".git")) or os.path.isfile(os.path.join(file, "HEAD"))
+        or os.path.basename(file) == ".git" and os.path.lexists(file) for file in files(path))
+
+
+def init_paths(options, args, folder):
+    """Return the patterns of the folder of a git init that starts in folder, and
+    of the git folders that its options name."""
+    values = read_options(options, "Cc", ("git-dir", "work-tree", "namespace", "config-env"), {})[0][3]
+    words, found = values_of(values, "", "git-dir"), []
+    for _, _, other, values in option_readings(
+            args, "b", ("initial-branch", "template", "separate-git-dir", "object-format", "ref-format"),
+            ("q", ("quiet", "bare", "shared"))):
+        words += other[:1] + values_of(values, "", "separate-git-dir")
+        found += [folder] * (not other)
+    return found + paths_in(folder, words)
+
+
+# The programs that only read or print what their words name. The rules for the
+# git config read the words of each other program.
+ONLY_READ = NO_READERS + SEARCHES + SETTERS + CD + (
+    "[[", ":", "awk", "base64", "basename", "cat", "cmp", "comm", "cut", "diff", "dirname", "du", "false", "file",
+    "find", "gsed", "hash", "head", "in", "jq", "man", "md5sum", "nl", "od", "paste", "pgrep", "ps", "read",
+    "readlink", "realpath", "sed", "sha256sum", "strings", "tac", "tail", "tr", "true", "type", "wc", "which")
+# The programs whose quoted text is no command: a script of their own language, or a text for a person.
+OTHER_TEXTS = re.compile(r"(python|perl|ruby|node|php|lua)[\d.]*|yq|gawk|awk|gh|codegraph")
+# The subcommands of git whose words are texts, files and commits, and no command.
+GIT_TEXTS = ("commit", "diff", "grep", "log", "merge", "notes", "rev-list", "shortlog", "show", "tag")
+
+
+def plain_word(text):
+    return Word(text, text, False, False, [(char, char) for char in text], {})
+
+
+def text_commands(word):
+    """Return the commands in the text of a quoted word, as lists of words. The
+    split is coarse: each operator and each blank separates, also in quotes, and
+    an empty word is a dash."""
+    if not re.search(r"\s", word.value):
+        return []
+    text = VARIABLE.sub(lambda m: expanded(m[0], {}) if m[2] in KNOWN else m[0], word.value)
+    text = re.sub(r"['\"]", "", re.sub(r"(?<!\S)(''|\"\")(?!\S)", "-", text))
+    parts = [re.findall(r"[^\s<>]+", part) for part in re.split(r"[;&|()`{}\n]+", text)]
+    return [[plain_word(w) for w in part] for part in parts if part]
+
+
+def check_git_words(words, folders):
+    """Refuse a program that does not only read, when words name the git config
+    or a hook."""
+    users = user_git_files()
+    for text in {text for word in words for text in named_paths(word)}:
+        for path in [os.path.join(folder, text) for folder in folders]:
+            found = [os.path.normpath(path)] if UNKNOWN in path else [p for f in files(path) for p in (f, real(f))]
+            if any(is_git_setting(p, users) for p in found):
+                refuse_protected()
+
+
+def git_dirs(words):
+    """Return the git folders that words give the variable GIT_DIR."""
+    return [option_word(w, len("GIT_DIR=")) for w in words if w.value.startswith("GIT_DIR=")]
+
+
+def git_words(args):
+    """Return the words of a git command that it can run as a command, and those
+    that can name a file that it writes. The words of git config have their own
+    rule (see writes_config)."""
+    runs, named = [], []
     for options, subcommand, rest in git_parts(args):
-        if subcommand and writes_config(options, subcommand.value, rest, names):
-            raise Refusal("git-config", "no member changes a git config or a hook: in a worktree they are those of the "
-                          "main checkout, and they can run a command as the user. Ask the lead. For a throwaway "
-                          "repository, put the git commands in a script file and run it")
+        kind = subcommand.value if subcommand else ""
+        runs += options
+        if kind not in GIT_TEXTS:
+            runs += rest
+        if kind not in GIT_TEXTS + ("config",) or any(long_option(w.value, "output") for w in rest):
+            named += rest
+    return runs, named
+
+
+def check_git_commands(words, args, folder, dirs, behind_git=False):
+    """Refuse each git command in words that writes a config or a hook, and the
+    first copy over a repository. args are more words of a command that starts in
+    words. folder is the folder of the first word, and dirs holds the values of
+    GIT_DIR. git gives a git init that it runs its own repository, so behind_git
+    refuses each one. A git command in words ends at the next word git, because a
+    text can hold many."""
+    done, copied = 0, False
+    for at, word in enumerate(words):
+        name = os.path.basename(re.split("[=!]", word.value)[-1])
+        if name not in ("git", "cp", "rsync"):
+            continue
+        folder, done = last_folder(words[done:at], folder), at
+        if name != "git":
+            if not copied:
+                check_folder_copy(name, words[at + 1:] + args, folder)
+            copied = True
+            continue
+        end = next((i + 1 for i in range(at + 1, len(words)) if words[i].value == "git"), len(words))
+        for options, subcommand, rest in git_parts(words[at + 1:end] + args):
+            if subcommand and subcommand.value in ("init", "init-db"):
+                paths = init_paths(options, rest, last_folder(options, folder)) + paths_in(folder, dirs)
+                writes = behind_git or any(map(is_repository, paths))
+            else:
+                writes = subcommand and writes_config(subcommand.value, rest)
+            if writes:
+                raise Refusal("git-config", "no member changes a git config or a hook, and runs git init in a repository "
+                              "that exists: in a worktree they are those of the main checkout, and they can run a "
+                              "command as the user. Ask the lead. For a throwaway repository, put the git commands in "
+                              "a script file and run it")
+
+
+def check_folder_copy(name, args, folder):
+    """Refuse a cp or rsync of a folder with a .git, or of a .git, over or into a
+    repository that exists. A path that a variable builds is not checked."""
+    def known(words):
+        return {f for path in paths_in(folder, words) if UNKNOWN not in path for f in files(path)}
+
+    for into, exact, destinations, sources in copies(name, args):
+        for target, source in itertools.product(known(destinations), known(sources)):
+            contents = exact or name == "rsync" and source.endswith("/")
+            if into or not contents and os.path.isdir(target):
+                target = os.path.join(target, os.path.basename(source.rstrip("/")))
+            if any(os.path.exists(os.path.join(source, mark)) and os.path.exists(os.path.join(target, mark))
+                   for mark in (".git", "HEAD")):
+                refuse_protected()
 
 
 # herdr.
 
 HERDR = ("hc", "herdr", "herdr-core", "herdr-app")
-SETTERS = ("export", "declare", "typeset", "readonly", "local", "unset")
 
 
 def changed_names(before, words):
@@ -1258,6 +1494,12 @@ def has(short, long, letter, *names):
     """Report whether the options hold the short option letter, or one of the
     long options names."""
     return letter in short or any(long_option(v, *names) for v in long)
+
+
+def values_of(values, letter, *names):
+    """Return the values of the short option letter and of the long options names,
+    from the values of read_options."""
+    return [w for option, w in values if option == letter or long_option(option, *names)]
 
 
 def cluster_reads(option, letters, known=""):
@@ -1663,15 +1905,23 @@ class Call:
         # The place of the first cd of the call that is not in a subshell. A
         # command of a subshell that follows it runs in the folder of the cd.
         self.cd_top = next((i for i, c in enumerate(commands) if not c.scope and self.cd_words(c)), len(commands))
-        # The variables that the call sets.
-        self.names = set().union(*(changed_names(c.assigned + c.words[:len(c.words) - len(words)], words)
-                                   for c in commands for words, _ in self.readings[id(c)]))
+        self.git_dirs = git_dirs(w for c in commands for w in c.assigned + c.words)
+        # The folders of each command (see folders).
+        self.places = {}
         self.xargs = any("xargs" in wrappers for c in commands for _, wrappers in self.readings[id(c)])
 
     def cd_words(self, command):
         return next((words for words, _ in self.readings[id(command)] if words and words[0].value in CD), None)
 
     def folders(self, command):
+        """Return the patterns of the folders where the words of command can start:
+        those of cd_folders, and those of its options (see option_folders)."""
+        if id(command) not in self.places:
+            found = self.cd_folders(command)
+            self.places[id(command)] = found + option_folders(command.words, found)
+        return self.places[id(command)]
+
+    def cd_folders(self, command):
         """Return the patterns of the folders where command can run: the folder of
         the shell, and each one that a cd before it in the same subshell names."""
         found = [literal(self.cwd)]
@@ -1691,12 +1941,17 @@ class Call:
                                          for word in self.cd_words(command) or [] for text in patterns(word)):
                 raise secret_refusal()
             for words, wrappers in self.readings[id(command)]:
-                before = command.assigned + command.words[:len(command.words) - len(words)]
-                check_hc(words, changed_names(before, words))
+                wrapper = command.words[:len(command.words) - len(words)]
+                check_hc(words, changed_names(command.assigned + wrapper, words))
+                if wrapper:
+                    # The word after an option can be its value, also when a reading takes it as the program.
+                    check_secret_words(wrapper + words[:1], self.folders(command))
+                    check_git_words(wrapper + words[:1], self.folders(command))
                 self.program(command, words, wrappers)
             for op, target in command.redirects:
                 if writes_file(op, target):
                     check_write(target, self.cwd)
+                    check_git_words([target], self.folders(command))
                 if op in ("<", "<>"):
                     check_secret_words([target], self.folders(command))
 
@@ -1710,6 +1965,7 @@ class Call:
             raise shell_refusal()
         name, args = name_of(words[0]), words[1:]
         check_secret_read(name, args, self.folders(command))
+        self.git_settings(command, words)
         if name in SHELLS:
             check_shell(args, self.cwd)
         elif name in ("source", "."):
@@ -1717,7 +1973,6 @@ class Call:
         elif name == "eval":
             raise shell_refusal()
         elif name == "git":
-            check_git_config(args, self.names)
             self.git(command, args, wrappers or command.assigned or in_find)
         elif name == "find":
             self.find(command, args)
@@ -1737,6 +1992,35 @@ class Call:
             if paths == ALWAYS or "xargs" in wrappers or any(broad(p) for p in paths if not (in_find and p.value == "{}")):
                 raise destructive_refusal(name)
 
+    def git_settings(self, command, words):
+        """Refuse a program that writes a git config or a hook: a git command that
+        writes one, also in the words or the quoted text of a program that does not
+        only read, and such a program that names one."""
+        name, args, folders = name_of(words[0]), words[1:], self.folders(command)
+        before = list(itertools.takewhile(lambda w: w is not words[0], command.words))
+        start = last_folder(before, self.cd_folders(command)[-1])
+        check_git_commands(words[:1], args, start, self.git_dirs)
+        # awk writes a file only with a library such as inplace.
+        if name in ONLY_READ and not (name == "awk" and any(w.value.startswith(("-i", "--i")) for w in args)):
+            return
+        if name in FILE_WRITERS:
+            for _, _, destinations, sources in copies(name, args):
+                check_git_words(destinations + sources * (name == "mv"), folders)
+            return
+        runs, named = git_words(args) if name == "git" else (args, args)
+        check_git_words(named, folders)
+        check_git_commands(runs, [], start, self.git_dirs, name == "git")
+        texts = [] if OTHER_TEXTS.fullmatch(name) else [part for word in runs for part in text_commands(word)]
+        dirs = self.git_dirs + git_dirs(word for part in texts for word in part)
+        places = {}
+        for part in texts:
+            if part[0].value in CD and len(part) > 1:
+                start = paths_in(start, part[-1:])[-1]
+            places.setdefault(start, []).extend(part)
+            check_git_commands(part, [], start, dirs, name == "git")
+        for folder, part in places.items():
+            check_git_words(part, folders + [folder])
+
     def find(self, command, args):
         i, follows = 0, False
         while i < len(args) and re.fullmatch(r"-[HLP]|-D|-O\d*", args[i].value):
@@ -1752,6 +2036,7 @@ class Call:
         executes = {"-exec", "-execdir", "-ok", "-okdir"}
         if (self.xargs or executes & set(values)) and finds_secret(rest):
             check_secret_folders(starts, self.folders(command))
+        writes = any(v == "-delete" or v.startswith(("-fprint", "-fls")) for v in values)
         at = 0
         while at < len(values):
             if values[at] in executes:
@@ -1764,11 +2049,14 @@ class Call:
                     if removes and not safe:
                         raise destructive_refusal("find")
                     check_hc(words, changed_names(rest[at + 1:end - len(words)], words))
+                    writes = writes or bool(words) and name_of(words[0]) not in ONLY_READ
                     self.program(command, words, wrappers, in_find=True)
                 at = end
             at += 1
         if "-delete" in values and not safe:
             raise destructive_refusal("find")
+        if writes:
+            check_git_words(args, self.folders(command))
 
     def git(self, command, args, wrapped):
         """Apply the git rules of a member with a git class."""

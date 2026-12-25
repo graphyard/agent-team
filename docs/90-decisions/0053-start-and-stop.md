@@ -35,9 +35,15 @@
   So `hc` in a script of a member reaches an empty core, and not the team and not the core of the user. `stop` ends such cores too.
 - **Three rules of the guard**, for the direct calls of a member: it does not read the environment of a process or a login file, it does not
   write a git config or a hook, and it does not run herdr or control the team. The token of the members lives for one year, a git config can hold a command that
-  runs as the user, and a member that types into another one speaks with the voice of the user. For the first two rules, a test runs many
-  forms of a command and compares what they do with the decision of the guard: a form that leaks or writes is refused, or the docs list it as not covered.
-  [The guard](../20-config-generator.md#the-guard-and-the-member-boundary) has the forms.
+  runs as the user, and a member that types into another one speaks with the voice of the user.
+  [The guard](../20-config-generator.md#the-guard-and-the-member-boundary) has the text of the rules.
+  - The first two are general rules and no lists of forms (decision PD-4 of the owner, 2026-12-24). With lists, each review found new
+    forms of the same kind: a wrapper, an option or a glob that no list had. So the guard refuses a program that it does not know, and counts a
+    text that it cannot read as any text. The closed list of wrappers ([ADR 0044](0044-guard-hook-and-member-boundary.md)) stays for the other rules of the guard.
+  - The tests make their forms from the rules, run each form in bash or git, and compare what it does with the decision of the guard.
+    The docs name each kind that a rule does not cover, with a form that a test runs. A new form is a finding only when it breaks a written rule.
+  - A rule that refuses normal work gets a narrower text, because the guard stops a mistake and is no boundary. On 29830 past Bash
+    calls of this project, the general rules refuse no call that the lists passed.
 - **`status` is for the user and the lead.** It shows each member and the screen of one that waits, and sends nothing. The lead could not see
   before why a member is silent. The persona key `guard.status` gives the permission. It is no part of the git class, which says where a member uses
   git. A blocked member gives the exit code 0: it is news, and with another code the lead would see a command that failed. `status` takes the
@@ -105,7 +111,8 @@ the name of the login file in any folder.
 - The three keys of the config are not in the docs of Claude Code. When they change, `start` fails with the screen.
 - **What these rules do not stop.** They are no boundary. They stop the direct call of a member that makes a mistake or follows a bad
   text. A script, `make`, a test or an interpreter that a member runs can still read each file and each process of the user, write each git config, and call `hc`
-  with the name of the team. Only a sandbox of the operating system stops that, and it is open work.
+  with the name of the team. The two lists "Not covered by" of [the guard](../20-config-generator.md#the-guard-and-the-member-boundary) name the kinds,
+  also a copy of a whole folder and a path that a program builds. Only a sandbox of the operating system stops that, and it is open work.
 - A project with a key in the shell of the user has to name it in `pass_env`, or a member does not have it.
 - Each process of the same user can read the token from the environment of the core or of a member, as it can read
   the login file today. The token lives for one year. A Bash command of a member did not have it. A plain shell of the
