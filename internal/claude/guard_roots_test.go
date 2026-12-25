@@ -47,7 +47,7 @@ func TestGuardWorkRoot(t *testing.T) {
 			g := newGuardHook(t, own, memberDev)
 			cmd := hookProcess(t, g.script)
 			cmd.Dir = c.dir
-			stdin := hookInput(t, guardBash, f.worktree, commandInput("git clean -fdx '"+c.path+"'"))
+			stdin := hookInput(t, guardBash, f.worktree, commandInput("rsync -a --delete /tmp/x/ '"+c.path+"'"))
 			if got := decide(t, cmd, stdin); got != c.want {
 				t.Errorf("decision = %q, want %q", got, c.want)
 			}

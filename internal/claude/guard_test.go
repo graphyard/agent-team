@@ -132,7 +132,7 @@ func writeShownFiles(t *testing.T, f *guardFixture) {
 	mkdirs(t, archive, other, f.folder("data"), f.folder("oldprobes"), filepath.Join(f.task, "briefs", "data-old"))
 	for _, path := range []string{
 		filepath.Join(f.folder("data"), "out.txt"), filepath.Join(f.folder("oldprobes"), "out.txt"),
-		filepath.Join(f.task, "briefs", "brief-developer.md"), filepath.Join(f.task, "briefs", "data-old", "out.txt"),
+		filepath.Join(f.task, "briefs", briefDev), filepath.Join(f.task, "briefs", "data-old", "out.txt"),
 		filepath.Join(f.task, "outputs", "report-developer.md"),
 		filepath.Join(f.task, "outputs", "data-notes.md"),
 		filepath.Join(archive, "log.md"), filepath.Join(f.probes, "out.txt"), filepath.Join(other, "out.txt"),
@@ -142,7 +142,7 @@ func writeShownFiles(t *testing.T, f *guardFixture) {
 		writeFile(t, path, "1p\n")
 	}
 	for _, name := range []string{
-		"brief-developer.md", "report-developer.md", "review-reviewer.md", "verdict-1-" + memberAdv + ".md",
+		briefDev, "report-developer.md", "review-reviewer.md", "verdict-1-" + memberAdv + ".md",
 		"findings.md", "log.md", "status.md", "5", "1p", "-n", "probes-note.md",
 	} {
 		writeFile(t, filepath.Join(f.task, name), "1p\n")
@@ -352,7 +352,7 @@ func runGuard(t *testing.T, g guardHook, stdin string, extraEnv ...string) strin
 }
 
 // guardCaseCount is the number of rows of testdata/guard-cases.json.
-const guardCaseCount = 865
+const guardCaseCount = 893
 
 // TestGuardCommands runs the guard over each command that a member is told to
 // run, and over each form that the guard refuses.

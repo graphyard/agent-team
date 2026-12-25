@@ -5,6 +5,7 @@ package claude_test
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -347,6 +348,16 @@ func TestGuardGitConfigAgreesWithGit(t *testing.T) {
 	}
 }
 
+// otherGitRules are the forms of configReads that another rule refuses for a
+// member with a git class.
+func otherGitRules() map[string]map[string]string {
+	const note = "git notes add -m x"
+	return map[string]map[string]string{
+		memberDev:  {"git worktree add -q ../wt2": ruleGitShared, note: ruleGitShared},
+		memberLead: {"git submodule deinit -f sub": ruleGitDiscard, note: ruleGitShared},
+	}
+}
+
 // TestGuardGitConfig checks the rule for a member with each git class and with
 // none.
 func TestGuardGitConfig(t *testing.T) {
@@ -368,8 +379,9 @@ func TestGuardGitConfig(t *testing.T) {
 				}
 				for i, got := range batchDecisions(t, g, inputs) {
 					compared()
-					if got != want {
-						t.Errorf("%s: decision = %q, want %q", forms[i], got, want)
+					expected := cmp.Or(otherGitRules()[member.name][forms[i]], want)
+					if got != expected {
+						t.Errorf("%s: decision = %q, want %q", forms[i], got, expected)
 					}
 				}
 			}

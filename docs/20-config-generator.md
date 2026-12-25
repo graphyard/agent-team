@@ -1862,6 +1862,8 @@ The reason of a refusal starts with the name of its rule, for example
 | `git-form` | for a member with a git class: a git command that is not the plain form (below) |
 | `git-folder` | for a member with a git class: git in a folder that the member may not use (below) |
 | `git-stash`, `git-push`, `git-force` | for a member with a git class: a git command on the shared history or the shared stash (below) |
+| `git-shared` | for a member with a git class: a git command that can change what other worktrees share, or that the guard does not know (below) |
+| `git-discard` | for a member with a git class: a git command that can throw away a change that no commit has, outside an own worktree (below) |
 | `destructive` | a command of operating rule 1 on a built path (below) |
 | `removal` | for each member: a command that takes away a path that was there, when the path is in no own place of the member, or the guard cannot know it (below) |
 | `sed` | `sed` with `-i` or `--in-place` |
@@ -1922,11 +1924,63 @@ each folder, also in a scratch repository, the guard refuses:
 |---|---|
 | `git-stash` | `git stash`, with each subcommand |
 | `git-push` | `git push` by a `worktree` member |
-| `git-force` | a `git push` of a `coordinator` with `-f`, `--force`, `--force-with-lease`, `--mirror` or a refspec that starts with `+`; `git branch -D`, or `git branch` with both `-d` and `--force` or `-f` |
+| `git-force` | a `git push` of a `coordinator` with `-f`, `--force`, `--force-with-lease`, `--mirror` or a refspec that starts with `+`, or that can remove a ref of the remote (below); `git branch -D`, or `git branch` with both `-d` and `--force` or `-f` |
 
 The guard reads the options as git does: in one word, such as `-fu`, and in a
 short form of a long option, such as `--forc`. A member with no git class
 keeps all of these commands.
+
+**A push that removes a ref.** `git-force` refuses a push that can remove a ref of
+the remote: a refspec with an empty source and a target (`:<branch>`), `--delete`,
+`--prune`, `--mirror`, and a ref whose start the guard cannot know. `git push origin :`
+passes, because it pushes the branches that both sides have. The user removes a
+remote branch, because no local copy can bring back the commits of others.
+`TestGuardPushRemovesNoRef` runs each option of `git push -h` with 13 refspecs.
+
+**What worktrees share.** For a member with a git class, `git-shared` refuses each
+git command that can change a ref, an object or a worktree that other worktrees of
+the repository share. It also refuses a command that the guard does not know, such
+as an alias. `git-discard` refuses a command that can throw away a change that no
+commit has. "Own" is a worktree of a task with a brief for the member (see
+**Removals**), or a throwaway repository.
+
+| Form | `worktree` | `coordinator` |
+|---|---|---|
+| `update-ref`, `pack-refs`, `fast-import`, `replay`, `filter-branch`; `symbolic-ref` with a second operand, `-d` or `-m`; `replace` but its list; `refs` but `exists`, `list` and `verify` | no | no |
+| `branch -f`, `-m`, `-M`, `-C`; `checkout -B`; `switch -C`; `tag -d`, `tag -f`; `rebase --update-refs` | no | no |
+| `fetch` and `pull` with `<source>:<target>`, `--refmap`, `--force`, `--prune-tags` or `--stdin` | no | no |
+| `rebase` with a branch after the upstream, or with `--root` and a branch | only `task/<task>` of the own worktree | no |
+| `notes` but `list`, `show` and `get-ref`; `reflog` with `expire`, `delete`, `drop` or `write` | no | no |
+| `gc`, `prune`, `prune-packed`, `repack`, `maintenance`; `multi-pack-index` but `verify`; `receive-pack`, `fetch-pack` | no | no |
+| `worktree list` | yes | yes |
+| `worktree add`, `remove`, `prune` | no | yes, with no `--force` and no `-B` |
+| `worktree` with another word | no | no |
+| `reset --hard`, `--merge`; `restore`, but with only `--staged`; `checkout -f`, `-p`, `--ours`, `--theirs` or with a path; `switch -f`, `--discard-changes` | own | own |
+| `clean` with no `-n`; `rm` with no `--cached` and no `-n`; `read-tree -u`, `--reset`; `checkout-index -f` with no `--prefix`; `sparse-checkout` but `list`; `submodule deinit`, `update --force` | own | own |
+| `send-pack`, `http-push`, an alias, and each command that the guard does not know | no, also in a throwaway repository | the same |
+
+A throwaway repository has its folder and its shared git folder below a temporary
+folder, and not in the project or the work root. So a linked worktree of the project
+below `/tmp` is none, and neither is a folder with a link to the `.git` of the
+project. Both rules let a command pass that acts on that repository. The last row
+stays refused, because such a command can reach another repository. A program
+`git-<name>` is refused as `git-form`.
+
+`TestGuardGitSharedAgreesWithGit` runs each option of the `-h` of 27 commands, and
+compares the refs, the reflogs, the worktrees and the files with the decision.
+
+**Not covered by these rules:**
+
+- A change of the branch that is checked out, also after a `git switch` to another
+  branch.
+- `git branch -d`: git allows it only for a merged branch.
+- `git checkout -m`, `git switch -m` and `--autostash`: a changed file gets a merge
+  with the other commit.
+- `git merge --abort`, `git diff | git apply -R` and `git mv -f`.
+- `git archive -o` and `git interpret-trailers --in-place`, which write over a file.
+- A reviewer in the worktree that it reviews: its brief makes it an own one.
+- A push that removes a ref because of the config, such as `remote.<name>.mirror`.
+- What a hook, a config or a script runs.
 
 **Folders.** The guard reads the folder of the shell from `cwd` of the hook
 input, which is the folder before the call

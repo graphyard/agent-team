@@ -2,8 +2,9 @@
 
 - Status: Accepted
 - Date: 2026-12-25
-- Amends: [ADR 0044](0044-guard-hook-and-member-boundary.md) (removals, and
-  the session environment), [ADR 0053](0053-start-and-stop.md) (the help of the commands that
+- Amends: [ADR 0044](0044-guard-hook-and-member-boundary.md) (removals, the
+  session environment, git in the worktree of another task, git commands on shared
+  refs, and a push that removes a ref), [ADR 0053](0053-start-and-stop.md) (the help of the commands that
   control the team)
 
 ## Decision
@@ -32,6 +33,14 @@ is the one home of their behavior and limits.
 - **The session environment.** A command that prints each variable of the session
   into a file is refused. A dump that is only shown passes. A filter after a dump
   counts as a dump.
+- **git.** For a member with a git class, a command that can change what other
+  worktrees share is refused, and so is a git command that the guard does not
+  know. A command that can throw away a change with no commit runs only in an own
+  worktree. A throwaway repository below a temporary folder is free of both, for a
+  command that acts on that repository. A command that can push under another
+  name, such as `git send-pack` or an alias, stays refused there.
+- **A push that can remove a ref of the remote** is refused. The user removes a
+  remote branch, because no local copy can bring back the commits of others.
 - `agent-team start --help` passes, and so does the help of `stop`, `hc` and
   `status`.
 
@@ -43,6 +52,12 @@ is the one home of their behavior and limits.
   worktree an own one.
 - **A field in the manifest or in the constants of the guard for the task.** A
   session works on many tasks, and the build does not know them.
+- **A list of bad git commands.** An alias, a program `git-<name>` and a new
+  command of git get around it.
+- **No look at the shared git folder of a repository below `/tmp`.** It can be a
+  linked worktree of the project, which shares its refs.
+- **A throwaway repository free of each git rule.** Its remote is a real one. An
+  alias and `git send-pack` pushed from there.
 - **Refuse each unknown path.** On the past calls it stops 12 more harmless
   removals, each one in a folder of the member.
 - **The lead only in its data folder.** 144 past calls cleaned a task folder by
@@ -63,7 +78,8 @@ A session environment went into a probe file on 2026-12-20, and the user had to
 replace the secrets in it.
 
 The tests make their forms from the help of the programs, run them in throwaway
-folders, and compare what they did with the decision.
+folders, and compare what they did with the decision. A probe of this kind found a
+hole that the table by hand had (`git fetch --recurse-submodules`).
 
 The guard still catches slips and is no security boundary. A reviewer has a brief in
 the task of a developer, so it can remove files in the worktree of that developer.

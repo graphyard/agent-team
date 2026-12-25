@@ -627,6 +627,30 @@ def coordinator_place(parts):
     return len(parts) < 3 and not any(within(root, task) for root in worktree_roots())
 
 
+def in_temporary(path):
+    """Report whether the real path is below a temporary folder. A TMPDIR that
+    holds the home folder is none."""
+    *fixed, chosen = temporary_folders()
+    folders = fixed + [chosen] * (not within(real(home()), chosen))
+    return any(path != folder and within(path, folder) for folder in folders)
+
+
+def own_worktree(folder):
+    """Report whether folder is in a worktree of a task with a brief for this
+    member."""
+    parts = work_parts(real(folder))
+    return len(parts) > 2 and parts[1] == "worktrees" and has_brief(parts[0])
+
+
+def throwaway(folder):
+    """Report whether the repository of folder shares nothing with the project:
+    the folder and its shared git folder are below a temporary folder, and not in
+    the work root or the project."""
+    shared = common_dir(folder)
+    return bool(shared) and all(in_temporary(path) and not within(path, real(WORK)) and not within(path, real(ROOT))
+                                for path in (real(folder), shared))
+
+
 def own_place(path):
     """Report whether this member can remove the entry at the real path. The work
     root and the project decide first, because they can be below a temporary
@@ -640,9 +664,7 @@ def own_place(path):
     if within(path, real(ROOT)):
         below = os.path.relpath(path, real(ROOT)).split(os.sep)[0]
         return not GIT_CLASS and below not in (".", ".git")
-    *fixed, chosen = temporary_folders()
-    # A TMPDIR that holds the home folder is no temporary folder.
-    return any(path != folder and within(path, folder) for folder in fixed + [chosen] * (not within(real(home()), chosen)))
+    return in_temporary(path)
 
 
 def folder_allows(cwd):
@@ -665,7 +687,7 @@ def common_dir(folder):
     while path:
         dot = os.path.join(path, ".git")
         if os.path.isdir(dot):
-            return dot
+            return real(dot)
         if os.path.isfile(dot):
             with open(dot, encoding="utf-8") as file:
                 git_dir = os.path.join(path, file.read().partition("gitdir:")[2].strip())
@@ -1868,6 +1890,21 @@ def forced_push(args):
                for short, long, other, _ in option_readings(args, *READERS["git push"]))
 
 
+def removing_push(args):
+    """Return why git push with args can remove a ref of the remote, or None: it
+    sends nothing to a named ref, or makes the remote like the local side."""
+    removes = "this push can remove a branch or a tag of the remote"
+    for short, long, other, _ in option_readings(args, *READERS["git push"]):
+        if has(short, long, "d", "delete", "prune", "mirror"):
+            return removes
+        for word, text in [(w, t) for w in other for t in patterns(w)]:
+            if re.match(r"\+?:.", text):
+                return removes
+            if text.lstrip("+").startswith(UNKNOWN):
+                return "the guard cannot know the ref '%s', so %s" % (word.value, removes)
+    return None
+
+
 def forced_delete(args):
     return any("D" in short or has(short, long, "d", "delete") and has(short, long, "f", "force")
                for short, long, _, _ in option_readings(args, *READERS["git branch"]))
@@ -2233,6 +2270,8 @@ class Call:
             raise shell_refusal()
         elif name == "git":
             self.git(command, args, wrappers or command.assigned or in_find)
+        elif name.startswith("git-") and GIT_CLASS:
+            raise Refusal("git-form", "run git as `git <subcommand>`, not as `%s`" % name)
         elif name == "find":
             self.find(command, args)
         elif name in ("sed", "gsed"):
@@ -2357,6 +2396,8 @@ class Call:
                           "command. To use another folder, run `cd '<folder>'` alone first")
         name = subcommand.value if subcommand else ""
         history(name, rest)
+        if other:
+            check_git(name, rest, options[1].value)
         if other or name == "rev-parse" and [w.value for w in rest] == ["--show-toplevel"]:
             return
         if not folder_allows(self.cwd):
@@ -2368,6 +2409,7 @@ class Call:
             raise Refusal("cd", "the shell is in '%s', %s, the target of your last cd. Run `cd '%s'` alone to "
                           "work here, or run the cd that you want with a literal folder, alone"
                           % (self.cwd, want, self.cwd))
+        check_git(name, rest, self.cwd)
 
     def other_repository(self, options):
         """Report whether options are the -C form of a coordinator for another
@@ -2389,9 +2431,194 @@ def history(subcommand, args):
             raise Refusal("git-push", "only the lead pushes. Commit, and tell the lead")
         if forced_push(args):
             raise Refusal("git-force", "do not force a push. Fetch, rebase and push again")
+        why = removing_push(args)
+        if why:
+            raise Refusal("git-force", why + ". Name the branch to push, as in `git push origin <branch>`. Ask the user "
+                          "to remove a remote branch")
     if subcommand == "branch" and forced_delete(args):
         raise Refusal("git-force", "do not force the delete of a branch. Use `git branch -d`, and ask the user "
                       "when git refuses")
+
+
+# What worktrees share, and the changes that no commit has.
+
+# The git commands that change neither a ref that other worktrees share nor a
+# file that no commit has, in each form.
+GIT_FREE = """add am annotate apply archive backfill bisect blame bugreport bundle cat-file check-attr check-ignore
+check-mailmap check-ref-format cherry cherry-pick clone column commit commit-graph commit-tree config count-objects
+describe diagnose diff diff-files diff-index diff-pairs diff-tree fast-export fmt-merge-msg for-each-ref format-patch
+fsck get-tar-commit-id grep hash-object help index-pack init init-db interpret-trailers last-modified log ls-files
+ls-remote ls-tree merge merge-base merge-file merge-tree mktag mktree mv name-rev pack-objects pack-redundant patch-id
+push range-diff remote repo request-pull rerere rev-list rev-parse revert shortlog show show-branch show-index show-ref
+stash status stripspace unpack-file unpack-objects update-index var verify-commit verify-pack verify-tag version
+whatchanged write-tree --version --help -v -h""".split()
+# The commands that can change what worktrees share in each form, and that reach
+# no other repository.
+GIT_SHARING = """update-ref gc prune prune-packed repack maintenance pack-refs filter-branch fast-import replay
+update-server-info fetch-pack receive-pack mailinfo mailsplit""".split()
+# The first words of a command that change nothing shared.
+GIT_READS = {
+    "multi-pack-index": ("verify",),
+    "notes": ("", "get-ref", "list", "show"),
+    "refs": ("exists", "list", "verify"),
+}
+# The commands that some options turn into one that shares or discards: the
+# short and the long options that take a value, and the options that take none.
+GIT_OPTIONS = {
+    "branch": READERS["git branch"][:2] + ((
+        "adlrvqfDmMcCi", ("all", "list", "remotes", "verbose", "quiet", "show-current", "contains", "no-contains", "merged",
+                          "no-merged", "delete", "force", "move", "copy", "no-track", "track", "ignore-case", "column",
+                          "no-column", "abbrev", "no-abbrev", "color", "no-color")),),
+    "checkout": ("bB", ("orphan", "conflict", "pathspec-from-file"), (
+        "fqlmtdp23", ("quiet", "force", "detach", "ours", "theirs", "merge", "patch", "track", "no-track", "progress",
+                      "no-progress", "guess", "no-guess", "overwrite-ignore", "no-overwrite-ignore", "recurse-submodules",
+                      "ignore-other-worktrees", "overlay", "no-overlay"))),
+    "checkout-index": ("", ("prefix", "stage"), NO_FLAGS),
+    "clean": READERS["git clean"],
+    "fetch": ("jo", ("depth", "deepen", "shallow-since", "shallow-exclude", "refmap", "server-option", "upload-pack",
+                     "jobs", "negotiation-tip", "filter"), (
+        "aftnpPqkuv46", ("all", "append", "atomic", "force", "tags", "no-tags", "prune", "prune-tags", "quiet", "keep",
+                         "verbose", "dry-run", "multiple", "progress", "update-head-ok", "unshallow", "porcelain",
+                         "stdin", "set-upstream"))),
+    "read-tree": ("", ("prefix", "index-output", "exclude-per-directory"), NO_FLAGS),
+    "rebase": ("xsXC", ("exec", "onto", "strategy", "strategy-option", "whitespace", "empty"), (
+        "fqvnimrSk", ("continue", "skip", "abort", "quit", "edit-todo", "show-current-patch", "interactive", "autosquash",
+                      "no-autosquash", "autostash", "no-autostash", "quiet", "verbose", "merge", "keep-base", "root",
+                      "force-rebase", "no-ff", "signoff", "update-refs", "rebase-merges", "stat", "no-stat",
+                      "committer-date-is-author-date", "reset-author-date", "ignore-date", "gpg-sign", "fork-point",
+                      "no-fork-point"))),
+    "reset": ("U", ("pathspec-from-file", "unified", "inter-hunk-context"), (
+        "qpN", ("quiet", "no-quiet", "soft", "mixed", "hard", "merge", "keep", "patch", "no-refresh", "refresh",
+                "intent-to-add"))),
+    "restore": ("sU", ("source", "conflict", "pathspec-from-file", "unified", "inter-hunk-context"), (
+        "SWqpm23", ("staged", "worktree", "quiet", "patch", "merge", "ours", "theirs", "progress", "no-progress",
+                    "overlay", "no-overlay", "ignore-unmerged"))),
+    "rm": ("", ("pathspec-from-file",), ("fnrq", ("force", "dry-run", "cached", "ignore-unmatch", "quiet", "sparse"))),
+    "switch": ("cC", ("create", "force-create", "orphan", "conflict"), (
+        "dfmqt", ("detach", "force", "discard-changes", "merge", "quiet", "track", "no-track", "guess", "no-guess",
+                  "progress", "no-progress", "ignore-other-worktrees", "recurse-submodules"))),
+    "tag": ("mFu", ("message", "file", "local-user", "sort", "format", "cleanup", "points-at", "trailer"), (
+        "adflsvni", ("annotate", "sign", "no-sign", "delete", "force", "list", "verify", "contains", "no-contains",
+                     "merged", "no-merged", "column", "no-column", "ignore-case", "create-reflog", "color", "omit-empty",
+                     "edit"))),
+    "worktree": ("bB", ("reason", "expire"), (
+        "dfqvz", ("detach", "force", "quiet", "verbose", "porcelain", "no-track", "track", "lock", "checkout",
+                  "no-checkout", "orphan", "dry-run", "guess-remote", "relative-paths"))),
+}
+GIT_OPTIONS["pull"] = ("josX", GIT_OPTIONS["fetch"][1] + ("strategy", "strategy-option"), (
+    GIT_OPTIONS["fetch"][2][0] + "rnS", GIT_OPTIONS["fetch"][2][1] + (
+        "rebase", "no-rebase", "ff-only", "ff", "no-ff", "commit", "no-commit", "squash", "autostash")))
+# These commands share nothing, and some forms throw changes away.
+GIT_FILES = ("", "checkout-index", "clean", "read-tree", "reset", "restore", "rm", "sparse-checkout", "submodule")
+
+
+def shares_by_words(name, args):
+    """Report whether the git command name, whose words decide, changes what
+    worktrees share, or None for each other command."""
+    values = [w.value for w in args]
+    words = [v for v in values if not v.startswith("-")]
+    if name in GIT_READS:
+        return (words + [""])[0] not in GIT_READS[name]
+    if name == "reflog":
+        return words[:1] in (["delete"], ["drop"], ["expire"], ["write"])
+    if name == "symbolic-ref":
+        return len(words) != 1 or any(long_option(v, "delete") or re.match("-[a-z]*[dm]", v) for v in values)
+    if name == "replace":
+        return bool(words) and values[0] not in ("-l", "--list") or any(
+            re.match("-[a-z]*[deg]|--[cdeg]", v) for v in values)
+    return None
+
+
+def shares_by_options(name, args, folder):
+    """Report whether a reading of the options of the git command name changes what
+    worktrees share, other than the branch of the worktree at folder."""
+    for short, long, other, given in option_readings(args, *GIT_OPTIONS[name]):
+        if name == "branch":
+            shares = {"m", "M", "C"} & short or has(short, long, "f", "force", "move")
+        elif name == "tag":
+            shares = has(short, long, "d", "delete", "force") or "f" in short
+        elif name == "checkout":
+            shares = "B" in short
+        elif name == "switch":
+            shares = has(short, long, "C", "force-create")
+        elif name in ("fetch", "pull"):
+            shares = (any(w.built or re.search(":.", w.value) for w in other[1:]) or values_of(given, "", "refmap")
+                      or "P" in short or has(short, long, "f", "force", "stdin")
+                      # --prune is the start of --prune-tags, and an option of its own.
+                      or any(long_option(v, "prune-tags") and len(v) > len("--prune") for v in long))
+        elif name == "rebase":
+            # The branch of the task is the one of this worktree, also while none is checked out.
+            branches = other[0 if any(long_option(v, "root") for v in long) else 1:]
+            shares = (any(long_option(v, "update-refs") and len(v) > len("--u") for v in long)
+                      or any(w.built or not own_worktree(folder) or w.value != "task/" + work_parts(real(folder))[0]
+                             for w in branches))
+        elif name == "worktree":
+            kind = other[0].value if other else ""
+            shares = kind != "list" and (GIT_CLASS != COORDINATOR or kind not in ("add", "prune", "remove")
+                                         or "B" in short or has(short, long, "f", "force"))
+        else:
+            shares = False
+        if shares:
+            return True
+    return False
+
+
+def discards(name, args, cwd):
+    """Report whether the git command name can throw away a file, or a change of a
+    file, that no commit has."""
+    values = [w.value for w in args]
+    if name == "sparse-checkout":
+        return values[:1] != ["list"]
+    if name == "submodule":
+        words = [v for v in values if not v.startswith("-")]
+        return words[:1] == ["deinit"] or words[:1] == ["update"] and any(
+            v == "-f" or long_option(v, "force", "checkout") for v in values)
+    for short, long, other, given in option_readings(args, *GIT_OPTIONS[name]) if name in GIT_OPTIONS else []:
+        if name == "reset":
+            loses = any(long_option(v, "hard", "merge") for v in long)
+        elif name == "restore":
+            loses = has(short, long, "W", "worktree") or not has(short, long, "S", "staged")
+        elif name == "clean":
+            loses = not has(short, long, "n", "dry-run")
+        elif name == "rm":
+            loses = not has(short, long, "n", "dry-run", "cached")
+        elif name == "read-tree":
+            loses = "u" in short or any(long_option(v, "reset") for v in long)
+        elif name == "checkout-index":
+            loses = has(short, long, "f", "force") and not values_of(given, "", "prefix")
+        elif name == "switch":
+            loses = has(short, long, "f", "force", "discard-changes")
+        elif name == "checkout":
+            makes = {"b", "B"} & short or any(long_option(v, "orphan") for v in long)
+            paths = len(other) > 1 or any(w.built or GLOB.search(w.value) or w.value.startswith(":")
+                                          or os.path.lexists(os.path.join(cwd, w.value)) for w in other)
+            loses = ("--" in values or paths and not makes or "p" in short or has(short, long, "f", "force")
+                     or any(long_option(v, "ours", "theirs", "patch", "pathspec-from-file") for v in long))
+        else:
+            loses = False
+        if loses:
+            return True
+    return False
+
+
+def check_git(name, args, folder):
+    """Refuse a git command in folder that changes what other worktrees share, or
+    that throws away changes outside an own worktree. A throwaway repository is
+    free of both, for a command that acts on that repository."""
+    ask = "ask the user" if GIT_CLASS == COORDINATOR else "ask the lead"
+    known = name in GIT_FREE or name in GIT_FILES or name in GIT_OPTIONS
+    shares = shares_by_words(name, args)
+    if shares is None and not known and name not in GIT_SHARING:
+        raise Refusal("git-shared", "the guard does not know `git %s`, so it can change what all worktrees share. Write an "
+                      "alias out in full, and %s for another command" % (name, ask))
+    if throwaway(folder):
+        return
+    if shares or name in GIT_SHARING or name in GIT_OPTIONS and shares_by_options(name, args, folder):
+        raise Refusal("git-shared", "this form of `git %s` can change refs or files that all worktrees of the repository "
+                      "share. Work on the branch of your task, and %s for a change of another ref or worktree" % (name, ask))
+    if discards(name, args, folder) and not own_worktree(folder):
+        raise Refusal("git-discard", "this form of `git %s` can throw away changes that no commit has, and '%s' is not a "
+                      "worktree of a task with a brief for you. Ask %s" % (name, folder, ask[len("ask "):]))
 
 
 def check_call(tool, data, command):

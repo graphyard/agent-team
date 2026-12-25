@@ -26,6 +26,7 @@ const (
 	taskOwn   = "2026-12-01-own"
 	taskOther = "2026-12-02-other"
 	taskRound = "2026-12-03-round"
+	briefDev  = "brief-developer.md"
 	// treeOwn and treeOther are worktrees of these tasks, below the work root.
 	treeOwn   = taskOwn + "/worktrees/repo"
 	treeOther = taskOther + "/worktrees/repo"
@@ -141,7 +142,7 @@ func makeLayout(t *testing.T, top string, places ...removalPlace) {
 		writeFile(t, path, "x\n")
 	}
 	for path, brief := range map[string]string{
-		treeOwn: "brief-developer.md", treeOther: "brief-developer-2.md",
+		treeOwn: briefDev, treeOther: "brief-developer-2.md",
 		taskRound + "/worktrees/repo": "brief-developer-fix-1.md",
 	} {
 		task, _, _ := strings.Cut(path, "/")
@@ -328,12 +329,12 @@ func TestGuardRemovalFormsAgreeWithBash(t *testing.T) {
 	}
 }
 
-// removerOptions returns the options of each program of testdata/help/programs.json,
-// which were read from the --help of the GNU programs, rsync, zip and others. An option that takes a
-// value ends in "=".
-func removerOptions(t *testing.T) map[string][]string {
+// recordedOptions returns the options of each program or command of the file
+// name of testdata/help. They were read from the help that it prints. An option
+// that takes a value ends in "=".
+func recordedOptions(t *testing.T, name string) map[string][]string {
 	t.Helper()
-	data, err := os.ReadFile(testutil.Testdata(t, "help", "programs.json"))
+	data, err := os.ReadFile(testutil.Testdata(t, "help", name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -345,7 +346,7 @@ func removerOptions(t *testing.T) map[string][]string {
 	return options
 }
 
-// remover is a program of removerOptions with the operands that the test gives
+// remover is a program of programs.json with the operands that the test gives
 // it, in a folder of makePlace.
 type remover struct {
 	call string
@@ -455,7 +456,7 @@ func checkRemover(t *testing.T, r remover, options []string) {
 func TestGuardRemoversComeFromHelp(t *testing.T) {
 	t.Parallel()
 	needGNU(t)
-	options := removerOptions(t)
+	options := recordedOptions(t, "programs.json")
 	if len(options) != 29 || len(removers()) != 29 {
 		t.Fatalf("%d programs with options, and %d with operands, want 29", len(options), len(removers()))
 	}
