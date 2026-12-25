@@ -77,6 +77,13 @@ func find(name string) *command {
 func setUpCommands() []command {
 	return []command{
 		{
+			name: nameInit, line: "write .agent-team/project.yaml and run lock", run: cmdInit,
+			about: `Run it once, in the root of your git repository. It writes
+.agent-team/project.yaml, and then does what lock does. It never writes over
+project.yaml or agent-team.lock. lock adds its lines to .agent-team/.gitignore.
+If the lock fails, run init again: it goes on where it stopped.`,
+		},
+		{
 			name: nameLock, line: "pin each library and tool to one version", run: cmdLock,
 			about: `Writes .agent-team/agent-team.lock. Entries that did not change keep their
 version. Run it after a change of project.yaml, and when a command tells you to.
@@ -412,6 +419,7 @@ func topHelp() string {
 
 usage: agent-team <command> [flags] [arguments]
 ` + text.String() + `
+First steps: agent-team init, then agent-team build. Each one names the next.
 The flags of a command: agent-team help <command>. A flag can stand before or
 after the arguments. After --, each word is an argument.
 `

@@ -22,6 +22,7 @@ import (
 const (
 	lockFile = "agent-team.lock"
 	lockMode = 0o644
+	dirMode  = 0o755
 )
 
 // ErrNoLock matches the error that [ReadLock] returns when the lock file
@@ -244,26 +245,44 @@ func WriteLock(p *Project, l *Lock) error {
 // returns an error when it cannot write or rename.
 // Safe for concurrent use.
 func WriteFile(file string, data []byte, mode fs.FileMode) error {
-	tmp, err := os.CreateTemp(filepath.Dir(file), filepath.Base(file)+".tmp-*")
+	name, err := writeTemp(file, data, mode)
 	if err != nil {
-		return fmt.Errorf(errFmt, file, err)
+		return err
 	}
-	name := tmp.Name()
-	_, err = tmp.Write(data)
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Chmod(name, mode)
-	}
-	if err == nil {
-		err = os.Rename(name, file)
-	}
+	err = os.Rename(name, file)
 	if err != nil {
 		err = errors.Join(err, os.Remove(name))
 		return fmt.Errorf(errFmt, file, err)
 	}
 	return nil
+}
+
+// writeTemp writes data to a new temporary file next to file and returns its name.
+func writeTemp(file string, data []byte, mode fs.FileMode) (string, error) {
+	tmp, err := os.CreateTemp(filepath.Dir(file), filepath.Base(file)+".tmp-*")
+	if err == nil {
+		err = fill(tmp, data, mode)
+	}
+	if err != nil {
+		return "", fmt.Errorf(errFmt, file, err)
+	}
+	return tmp.Name(), nil
+}
+
+// fill writes data to the new file f, closes it and sets its mode. When it fails, it
+// removes the file.
+func fill(f *os.File, data []byte, mode fs.FileMode) error {
+	_, err := f.Write(data)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Chmod(f.Name(), mode)
+	}
+	if err != nil {
+		err = errors.Join(err, os.Remove(f.Name()))
+	}
+	return err
 }
 
 // Entry returns the locked library with the given name. The second result is

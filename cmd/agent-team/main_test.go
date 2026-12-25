@@ -101,11 +101,12 @@ func (f fixture) execCtx(ctx context.Context, args ...string) result {
 	return result{code, out.String(), errb.String()}
 }
 
-// mustOK runs args and fails t unless the command succeeds without stderr output.
+// mustOK runs args and fails t unless the command succeeds and stderr has only the
+// next command, if it has one.
 func (f fixture) mustOK(t *testing.T, args ...string) string {
 	t.Helper()
 	r := f.exec(args...)
-	if r.code != 0 || r.stderr != "" {
+	if r.code != 0 || r.stderr != nextLine(r.stdout, args...) {
 		t.Fatalf("%v: code=%d stderr=%q", args, r.code, r.stderr)
 	}
 	return r.stdout
@@ -907,7 +908,7 @@ func TestCLIUpdateSources(t *testing.T) {
 	t.Parallel()
 	f := newSourceFixture(t)
 	r := f.exec(nameLock)
-	if r.code != 0 || r.stdout != "" || r.stderr != teNote {
+	if r.code != 0 || r.stdout != "" || r.stderr != teNote+nextBuild {
 		t.Fatalf("lock: %+v", r)
 	}
 	r = f.exec(nameUpdate)
@@ -1002,7 +1003,7 @@ func TestCLILockPrintsMoveBack(t *testing.T) {
 	}
 	core["tool.patch"] = &fstest.MapFile{Data: []byte(strings.Replace(toolPatch, "+b", "+c", 1))}
 	r = f.exec(nameLock)
-	if r.code != 0 || r.stdout != "tool v1.1.0 → v1.0.0 (tested version)\n" || r.stderr != teNote {
+	if r.code != 0 || r.stdout != "tool v1.1.0 → v1.0.0 (tested version)\n" || r.stderr != teNote+nextBuild {
 		t.Fatalf("lock: %+v", r)
 	}
 }
@@ -1013,13 +1014,10 @@ func TestCLILockSchema1AddsSources(t *testing.T) {
 	write(t, filepath.Join(f.root, project.DirName, "agent-team.lock"),
 		"schema: 1\ncore: {version: 0.1.0, content_hash: old}\nlibraries: []\n")
 	r := f.exec(nameLock)
-	if r.code != 0 || r.stderr != teNote {
+	if r.code != 0 || r.stderr != teNote+nextBuild {
 		t.Fatalf("lock: %+v", r)
 	}
-	r = f.exec(nameBuild, teamFlag, devTeam)
-	if r.code != 0 || r.stderr != "" {
-		t.Fatalf("build: %+v", r)
-	}
+	f.mustOK(t, nameBuild, teamFlag, devTeam)
 	p, err := project.Find(f.root)
 	if err != nil {
 		t.Fatal(err)

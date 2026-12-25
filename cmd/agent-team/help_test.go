@@ -30,7 +30,7 @@ const (
 
 // commandNames returns the name of each command, in the order of the top help.
 func commandNames() []string {
-	return strings.Split("lock,update,fetch,validate,explain,build,start,status,hc,stop,"+
+	return strings.Split("init,lock,update,fetch,validate,explain,build,start,status,hc,stop,"+
 		"task check,task cleanup,help,version", ",")
 }
 
@@ -171,8 +171,8 @@ func TestHelpHasEachFlag(t *testing.T) {
 			}
 		}
 	}
-	if compared != 140 || taken != 12 {
-		t.Errorf("compared %d pairs and %d flags were taken, want 140 and 12", compared, taken)
+	if compared != 150 || taken != 12 {
+		t.Errorf("compared %d pairs and %d flags were taken, want 150 and 12", compared, taken)
 	}
 }
 
@@ -299,7 +299,7 @@ func TestCommandsInDocs(t *testing.T) {
 			}
 		}
 	}
-	if compared != 28 {
-		t.Errorf("compared %d lines, want 28: 14 commands in 2 pages", compared)
+	if compared != 30 {
+		t.Errorf("compared %d lines, want 30: 15 commands in 2 pages", compared)
 	}
 }
