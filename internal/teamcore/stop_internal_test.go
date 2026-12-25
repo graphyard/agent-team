@@ -628,13 +628,32 @@ func (w cancelWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// TestStopOnNoProc checks a system with no process folder.
+// TestStopOnNoProc checks a system with no process folder: an hc that accepts the
+// stop, one that does not, and the refusals.
 func TestStopOnNoProc(t *testing.T) {
 	t.Parallel()
 	tm := running(t)
 	tm.host.Proc = filepath.Join(t.TempDir(), "none")
-	tm.failed(tm.stop(), "cannot confirm", coreName, tm.dir)
-	if !slices.Equal(tm.fake.lines(), []string{callStop}) {
+	tm.check(tm.stop())
+	if want := "stopped " + coreName + "\nkept " + tm.dir + "\nkept " + tm.configDir() + "\n"; tm.out.String() != want {
+		t.Errorf("stdout %q, want %q", &tm.out, want)
+	}
+	const warning = "warning: this system has no /proc, so stop cannot confirm the end of the core, " +
+		"and it cannot see a core that a member started\n"
+	if tm.err.String() != warning {
+		t.Errorf("stderr %q, want %q", &tm.err, warning)
+	}
+	tm.out.Reset()
+	tm.err.Reset()
+	accepts := tm.fake.answer
+	tm.fake.answer = answers(callStop, "", "no answer\n", 1)
+	tm.failed(tm.stop(), "this system has no /proc, so stop cannot confirm the end of the core "+coreName+
+		": hc server stop had exit code 1: no answer", "kept "+tm.dir)
+	if want := "hc server stop: exit code 1: no answer\n"; tm.out.Len() > 0 || tm.err.String() != want {
+		t.Errorf("stdout %q, stderr %q, want only %q", &tm.out, &tm.err, want)
+	}
+	tm.fake.answer = accepts
+	if !slices.Equal(tm.fake.lines(), []string{callStop, callStop}) {
 		t.Errorf("calls %q, want hc server stop", tm.fake.lines())
 	}
 	_, err := tm.host.HC(t.Context(), tm.dir, []string{"version"})
