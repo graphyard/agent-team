@@ -1036,6 +1036,31 @@ func TestGuardGitNotCovered(t *testing.T) {
 	}
 }
 
+// TestGuardGitMessageDump runs the form that the docs list as not covered by
+// environment for a member with no git class. The dump goes into the message of
+// a commit and into no file, and the form passes. git-shared refuses it for a
+// member with a git class.
+func TestGuardGitMessageDump(t *testing.T) {
+	t.Parallel()
+	form := testutil.PagePart(t, designPage, "\n- For a member with no git class, `", "`")
+	g := newGitTop(t)
+	// git refuses a filter with a changed file.
+	writeFile(t, filepath.Join(g.own(), "f.txt"), "2\n")
+	compared := testutil.CountCases(t, 2)
+	for member, want := range map[string]string{memberSolo: pass, memberDev: ruleGitShared} {
+		got := commandDecisions(t, layoutGuard(t, g.top, member), g.own(), g.expand, []string{form})[0]
+		compared()
+		if got != want {
+			t.Errorf("%s for %s: decision = %q, want %q", form, member, got, want)
+		}
+	}
+	runBash(t, g.own(), append(gitTopEnv(g.top), "PROBE_ONE="+madeUp+"ONE"), form)
+	message, err := gitRun(t, g.top, g.own(), "log", "-1", "--format=%B")
+	if err != nil || !strings.Contains(message, madeUp+"ONE") {
+		t.Errorf("%s: the message of the commit has no dump: %v", form, err)
+	}
+}
+
 // TestGuardReadsNestedText checks a text of git in a text of git, with options
 // that the guard does not know. Each such option gives two readings, and the guard
 // must judge the text one time. Else 5 levels take longer than its time limit,

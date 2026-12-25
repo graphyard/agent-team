@@ -2477,7 +2477,7 @@ shown pass. A filter after a dump counts as a dump, also when it drops each valu
 alone, use `compgen -e`.
 
 **Not covered by `environment`** (`TestGuardEnvironmentFormsAgreeWithBash` runs
-each line):
+each line that starts with a command, and `TestGuardGitMessageDump` the last one):
 
 - `X=$(env); echo "$X" >f`: a variable that holds the dump. The same holds for `read` and
   for the descriptors of a `coproc`.
@@ -2489,6 +2489,9 @@ each line):
 - `jq -n '$ENV' >f`: the same.
 - `awk 'BEGIN { for (k in ENVIRON) print ENVIRON[k] }' >f`: the same.
 - `make -pn -f /dev/null >f`: the same.
+- For a member with no git class, `git filter-branch --msg-filter 'env'`: the dump goes
+  into the message of a commit, and into no file. For each other member, `git-shared`
+  refuses it.
 
 **Writes of the git config.** In a linked worktree, `git config` writes the
 config of the main checkout, and a value there can name a program that the
