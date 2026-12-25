@@ -453,6 +453,25 @@ type promptCase struct {
 	absent     []string
 }
 
+// destructivePromptCase returns the case of rule 1 of the operating rules.
+func destructivePromptCase(t *testing.T) promptCase {
+	t.Helper()
+	return promptCase{
+		"destructive commands", words(fragment(t, rulesFragment)), nil,
+		[]string{
+			"1. **No destructive command on a path that can be wrong.** A variable or a `$(...)` " +
+				"that can be empty or unset never decides what `rm`, `find -delete`, `mv`, `cp`,",
+			"Write the path out.",
+			"set it in the same command, quote it and guard it: `rm -r -- \"${D:?}\"/*`, " +
+				"and `cd \"${D:?}\"` before a delete.",
+			"So the path must also be in a place that you know:",
+			"Never delete a root, a home, a temporary folder itself or the top of a repository.",
+			"Anything else: ask.",
+		},
+		[]string{rmRF},
+	}
+}
+
 // folderPromptCases returns the cases of the texts that name the folders of a
 // task folder.
 func folderPromptCases(t *testing.T) []promptCase {
@@ -593,8 +612,8 @@ func TestCorePromptText(t *testing.T) {
 			[]string{"stop here", "sync <"},
 		},
 	}
-	compared := testutil.CountCases(t, 14)
-	for _, tt := range append(tests, folderPromptCases(t)...) {
+	compared := testutil.CountCases(t, 15)
+	for _, tt := range append(append(tests, destructivePromptCase(t)), folderPromptCases(t)...) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			compared()
