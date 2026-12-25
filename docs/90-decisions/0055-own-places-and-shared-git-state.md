@@ -32,6 +32,11 @@ is the one home of their behavior and limits.
 - **A variable with a blank and no quotes** gives more than one word, as in bash.
   The guard splits it one time, before the rules. When each rule split it on its
   own, 19 of 29 forms passed that the rules refuse when they are written out.
+- **A recursive `rm`** passes when the call itself says which paths go, and each one is in
+  an own place and is not broad. ADR 0044 refused each one. A path from a variable passes
+  only when bash surely sets the variable before, to a fixed text. A result of a program,
+  also of `mktemp`, a relative path, the top of a repository, and a glob in a broad folder
+  stay refused.
 - **The session environment.** A command that prints each variable of the session
   into a file is refused. A dump that is only shown passes. A filter after a dump
   counts as a dump.
@@ -75,6 +80,10 @@ is the one home of their behavior and limits.
   removals, each one in a folder of the member.
 - **The lead only in its data folder.** 144 past calls cleaned a task folder by
   hand. The owner accepts a slip in the folder of an open task for them.
+- **A recursive `rm` with an unknown part below a fixed start**, as for `rm -f`. When the
+  value is empty, the whole start goes.
+- **One look at a variable for each rule.** The rule for secrets must count each value
+  that is possible. The rule for a recursive `rm` must count only one that is sure.
 - **A rule for writes over a file.** It needs the own places for each program that
   writes. This is a task of its own.
 - **A list of the filters that make a dump harmless.** The list has no end, and no
@@ -86,6 +95,13 @@ A security review showed that `find <repository> -delete` and `mv <repository>
 /tmp/gone` pass ([P1-2](../10-research/50-reviews-2026-12-24/security-review.md)).
 The harm is uncommitted work of the user in another repository. A member needs to
 remove files in three places only.
+
+The owner decided the rule for a recursive `rm` on 2026-12-25: "Our concern with
+recursive deletes is a malformed path wrecking the filesystem or deleting something
+unintended. Measured recursive deletes in a known path are fine." The ban did not stop
+`find <folder> -delete`, which takes as much. The harm comes from a path that the writer
+did not see: a variable that is empty, or a `cd` that failed. The guard reads the command
+before bash expands it, so it can see each of these.
 
 A session environment went into a probe file on 2026-12-20, and the user had to
 replace the secrets in it.

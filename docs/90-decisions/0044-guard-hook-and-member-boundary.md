@@ -1,6 +1,6 @@
 # ADR 0044: A guard hook and a member boundary
 
-- Status: Accepted; amended by [ADR 0047](0047-subfolders-of-a-task-folder.md) (the folders where git runs, and the files that `task-read` leaves out), [ADR 0053](0053-start-and-stop.md) (the folder of the user's Claude config, the tools that the guard reads, three rules, and the key `guard.status`), [ADR 0055](0055-own-places-and-shared-git-state.md) (removals, the session environment, git in the worktree of another task, git commands on shared refs, a push that removes a ref, the text that git runs, and `gh`)
+- Status: Accepted; amended by [ADR 0047](0047-subfolders-of-a-task-folder.md) (the folders where git runs, and the files that `task-read` leaves out), [ADR 0053](0053-start-and-stop.md) (the folder of the user's Claude config, the tools that the guard reads, three rules, and the key `guard.status`), [ADR 0055](0055-own-places-and-shared-git-state.md) (removals, a recursive `rm` of a known path, the session environment, git in the worktree of another task, git commands on shared refs, a push that removes a ref, the text that git runs, and `gh`)
 - Date: 2026-12-20
 - Amends: [ADR 0035](0035-auto-mode-and-named-deny-rules.md) (the Claude
   config folder that `CLAUDE_CONFIG_DIR` names, which its boundary table

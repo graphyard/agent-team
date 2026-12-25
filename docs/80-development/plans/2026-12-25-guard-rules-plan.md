@@ -4,7 +4,7 @@ Date: 2026-12-25. Items: `B-098`, `B-240`,
 `B-241`, and points 5 and 6 of `B-254`.
 Branch: `task/2026-12-24-guard-rules`, start tip `f9843a96`.
 
-This plan holds no product code. T1 to T8 are the criteria of the task, L1 to L34 the rulings of the lead, and OD-1 and OD-2 the decisions of the owner of 2026-12-25.
+This plan holds no product code. T1 to T9 are the criteria of the task, L1 to L51 the rulings of the lead, and OD-1, OD-2 and OD-4 the decisions of the owner of 2026-12-25.
 The trial is a copy of the guard with a first form of the rules. Its scripts and outputs are in
 `outputs/data-developer-2/` of the task folder, later in its archive. They ran on Linux 7.0 with git 2.53.0,
 bash and Python 3.14.4. The folder `review/` there has copies of the probes of the plan review, which ran on the trial too. The trial code is no draft of the change: the change starts with its failing tests.
@@ -59,14 +59,14 @@ itself, because `rm` removes a link and not its target. For a program that goes 
   `worktrees/` has an entry. L12 does not name this case: the move takes the work of a developer with it.
 - A task folder has a task ID as its name, in the form that `agent-team task cleanup` reads (`internal/taskclean/check.go:26`), with no `run-`
   after the date. So `archive/`, the folder of a run of the team, and a file next to the task folders are not in it.
-- A protected file stays `protected`, and a recursive `rm` stays `destructive`. `find <task> -delete` is `destructive` today while
+- A protected file stays `protected`. A recursive `rm` has the limits of 1.7 too. `find <task> -delete` is `destructive` today while
   the folder holds a worktree. The new limit uses the same function, `worktree_roots`.
 
 ### 1.2 A path that a variable builds
 
 The guard knows the value of a variable by rule S2 of `secret-read`. A path that it does not know is refused.
 The arguments of `xargs`, the folder after `cd "$D"`, and a list of names that a program reads from a file or from its
-input (`tar -T`, `zip -@`) are such paths. A recursive removal on a built path stays refused in each case (L2).
+input (`tar -T`, `zip -@`) are such paths. A recursive removal takes a variable only when it is surely set (1.7).
 
 **A value with a blank.** bash splits the value of a variable outside quotes. So the guard makes the same words before any
 rule reads the command (V1-2, L38): `F="/tmp/x/a <repo>/a.txt"; rm -f $F` is refused. In quotes, the value is one path. The rule `secret-read` had the
@@ -198,6 +198,43 @@ local side had no `gone`:
 
 **Cost.** The trial judged 47 past calls with a push. It refuses none, and none has a ref that the guard cannot know.
 
+### 1.7 A recursive delete of a known path
+
+The owner decided OD-4 on 2026-12-25: a recursive delete in a known path is fine, and an empty variable or a malformed path must not
+delete something else. Before, the rule `destructive` refused each `rm` with a recursive option.
+
+**Rule.** A recursive `rm` passes when the call itself says which paths go, each one is in an own place of the member (1.1), and
+none of them holds more than the work that the member made there. Each limit follows from one of these three parts:
+
+| Limit | What fails without it |
+|---|---|
+| Each character of the path is fixed text, or comes from a variable that is surely set (below) | With an empty value, `rm -r "$D"/*` takes `/*`, and `rm -r "/tmp/x/$f"` takes all of `/tmp/x` |
+| No result of a program, also not of `mktemp`, in no place of the path | The program can fail, and its result is empty then |
+| The path starts with `/` | A `cd` that fails changes what a relative path names. An unquoted `~` is refused too: with an empty `HOME` it is `/` |
+| Each path is in an own place, after links and `..` are resolved | The path names the work of another person |
+| It is not `/`, the home, a temporary folder, the project, the work root or a worktree, and no folder above one of them | One call takes the work of many tasks |
+| It is not the top of a repository or its `.git`, also not below a temporary folder | It can hold commits that no other place has |
+| The folder where a glob starts is not such a broad folder, and no part of the glob can name `..` | Other sessions have files next to those of the member: `/tmp/Test*` |
+
+**A variable that is surely set.** bash must run the assignment before the delete, in the same shell. So the assignment is:
+
+- the only one of this name, and the only place that names the variable without `$`;
+- a command of its own, so not `D=/tmp/x rm -r "$D"`, where bash expands `$D` before it sets it;
+- before the delete, in the list of commands that holds the delete or in one around it, so not in another subshell, branch, loop or function;
+- not behind `&&` or `||`, not in a pipe and not in the background, because then bash can skip it or lose it;
+- of a value that is not empty and is fixed text itself, or has only variables that are surely set.
+
+A name that bash sets by itself, such as `PWD` or `REPLY`, is never surely set. When the call names `IFS`, or runs `source` or `.`, no variable is:
+`IFS` changes how a value is split, and a script can change each variable.
+
+Rule S2 of `secret-read` stays as it is. It asks if a value can name a secret, so there a value that is only possible must count. Here, a value that is only possible must not.
+
+**What stays refused** (L46, L50): a recursive `rm` behind `xargs` or `find -exec`, because the paths come when it runs. `find -delete`, `chmod -R` and
+the other rows of the table do not change: they take only literal absolute paths that are not broad, so no variable and no glob gets through.
+
+**The dialog of Claude Code.** Claude Code has its own check for an `rm` with a variable that can be empty. It is not a part of the guard, so a
+recursive delete that the guard passes can still open a dialog.
+
 ## 2. The reasons that a member reads
 
 Each text says what to do instead, and none names a command that operating rule 1 forbids (A3).
@@ -243,6 +280,9 @@ against a fixed number. "Red" is the run that must fail before the code. Each re
 | C15 | T6 | `cat "$f"` passes in a folder with a visible link to the login file | a call of `TestGuardSecretRead`. Tests only. Mutant: no `not ANY_NAME.search(name)` | control run of the mutant |
 | C20 | L32 | A secret as one part of a value with a blank and no quotes is refused, in each order and after an option. With quotes it passes. Each rule sees the words that bash makes of a value (L38) | a call of `TestGuardSecretReadAgreesWithBash`, and `TestGuardSplitsValuesAsBash` | `F="a.txt <login file>"; cat $F` passes |
 | C16 | A3 | Each text of section 2 names its way out, and none has `-delete`, `rm -rf` or `git clean` | `TestGuardReasons` | the text of `rm` names `find ... -delete` |
+| C21 | T9 | A recursive `rm` passes only when what it takes is in an own place, and each form of 1.7 is refused also when nothing is lost | `TestGuardRecursiveRemovalAgreesWithBash`: each target with each way to build the path and each way to write `rm -r`. bash runs each form with a program `rm` of the test, which sends each path outside the throwaway folder to a made-up root | `rm -r <own place>` is refused |
+| C22 | T9 | Each form that OD-4 names is refused with a reason that says what to do. The same form with a variable that is surely set passes | `TestGuardRecursiveRemoval` | the control is refused |
+| C23 | T9 | No name that bash sets by itself is surely set | `TestGuardShellVariables`: bash prints its variables, and the test looks which ones keep a value | the names do not exist |
 | C17 | T8 | Each line of the two new lists "Not covered by" passes and does what it says | the helper `notCovered`, used by C1, C2, C7 and C8 | the lists do not exist |
 | C18 | T7 | No past call is refused but those that the owner accepts | the trial of section 4, again on the last tip, with the guard of the branch | not a test of the suite: the calls hold data of the user |
 
@@ -673,6 +713,8 @@ config", the line on an alias says that it holds for a member with no git class.
 | The text that git runs is a call | `git rebase --exec 'make test'` stays, and `'rm -rf ~'` is refused with the reason that fits | Refuse all: a test run for each commit of a rebase is normal work |
 | `gh` as a list of forms (L4) | The owner decided it. An extension or a new command is refused | A list of writes: the next version of `gh` adds one |
 | No rule for `gh` for a member with no class (L3) | It works in the project with the user, as with git | A rule for each member: another project loses `gh` for its one member |
+| A recursive `rm` of a known path passes (OD-4) | A member and the lead clean up their own folders. `find <folder> -delete` passed already and takes as much | Refuse all: the member finds another way. Pass each own place, also with an unknown part as in E1: with an empty value, all of the start goes |
+| Its own look at a variable, next to S2 | S2 must see each possible value, and this rule only a sure one | One look for both: `false && D=/tmp/x; rm -r "$D"/*` takes `/*`, or a secret behind a variable is missed |
 | Point 5 of `B-254` changes the text | The count keeps the number of looks low, and no past call met the limit | The count: the limit of the folders to look at doubles for no need |
 | Recorded help in `testdata/help/` | The counts are fixed, and a machine with another git gives the same forms | The help of the machine: the count changes with each version |
 | One script `guard.py` | The build embeds one text, and the rules share the parser | A second file: a second place to look, with the same helpers |
@@ -682,7 +724,7 @@ config", the line on an alias says that it holds for a member with no git class.
 | Item (section 13.2) | Result |
 |---|---|
 | Each rule has one home | The behavior and the limits: the guard section of `docs/20-config-generator.md`. The reasons: ADR 0055 and section 9. The texts: the guard. The README links to the page |
-| Each task has a criterion and a test that fails first | Section 3: C1 to C20 cover T1 to T8 and L32. C14 and C15 are tests only, with mutants. C18 is a run |
+| Each task has a criterion and a test that fails first | Section 3: C1 to C23 cover T1 to T9 and L32. C14 and C15 are tests only, with mutants. C18 is a run |
 | Each count is computed, not typed | Section 4: `trial-proposed.out`, `trial-strict.out` and `refused.md`. Section 1.3: `removers.out` and `removal-probe.out`. Section 6: `git-probe-1.out` to `git-probe-3.out`. Section 5: `uncovered.out`. Section 1.5: `gh-forms.out`. Section 1.6: `push-delete.out`. Section 7: `existing-tests.out`, and the seven searches ran on `99025690`: the one for the three items has 2 hits more than in the brief. The 2000 to 3000 forms of C7 are an estimate |
 | Each changed file and its dependents are listed | Section 7. The 16 cases come from a run and not from a search |
 | Each sentence that calls a form safe names its run | An empty value and a value with a blank: `second.out`, `removals.out` and `blank-value.out` of `outputs/data-developer-2/`. The forms that pass in a throwaway repository: `second.out`. `git push origin :`: `push-delete.out`. The forms that `gh` lets through: `gh-forms.out`, from its help and not from a run |
