@@ -2289,7 +2289,9 @@ own place of the member, and none can hold more than the member made there
     `ls .`, does not count (`TestGuardWordCountsOnlyAsCommand`),
   - a builtin that sets or unsets a variable, such as `read`, `export`, `unset` or
     `printf -v`, when one of its words has a variable, a substitution, a brace, a glob or an
-    index.
+    index,
+  - `test` or `[` with `-v`, or with a variable that has no quotes, as in `[ $n -gt 0 ]`,
+    because its value can be `-v` and an index. `[ "$n" -gt 0 ]` does not count.
 - No other result of a program is in the path. The result of `mktemp` (see **Removals**), from an
   assignment that bash surely runs, passes only as `"${D:?}"`, in quotes:
   `D=$(mktemp -d); rm -r -- "${D:?}"`. bash stops this command when the value is empty. No

@@ -251,6 +251,7 @@ func otherChanges() []string {
 		"O=-v; test $O x[{w}=0]", "O=-v; printf $O {w} 0", "set -- {w}; unset $1", "f() { read $1 <<<0; }; f {w}",
 		"shopt -s lastpipe; echo 0 | read {w}", ": ${{w}::=0}", "P={w}; : ${!P:=0}", "eval {w}=0",
 		"source /dev/stdin <<<{w}=0", "unset {w} EXIT",
+		`O="-v x[{w}=0]"; [ $O ]`, `O="a -o -v x[{w}=0]"; [ -d $O ]`, `O="-v x[{w}=0]"; test $O -a a`,
 		"readarray -c1 -C 'unset {w}; :' y <<<x", `P='$(( {w}=0 ))'; : "${P@P}"`,
 		"[ -v 'x[{w}=0]' ]", "read 'x[{w}=0]' <<<a", "unset 'x[{w}=0]'", "printf -v 'x[{w}=0]' a",
 		"[[ {w}=0 -ne 1 ]]", "[[ {w}=0 -lt 1 ]]", "[[ {w}=0 -le 1 ]]", "[[ {w}=0 -gt 1 ]]", "[[ {w}=0 -ge 1 ]]",
@@ -358,7 +359,7 @@ func TestGuardBuiltinsAgreeWithBash(t *testing.T) {
 			}
 		}
 	}
-	checkSet(t, setCount{calls: 24605, lost: 22487, passes: 86, needless: 1105}, commands, forms)
+	checkSet(t, setCount{calls: 24737, lost: 22565, passes: 86, needless: 1105}, commands, forms)
 }
 
 // TestGuardKeepsSureVariable puts calls that change no variable of the delete

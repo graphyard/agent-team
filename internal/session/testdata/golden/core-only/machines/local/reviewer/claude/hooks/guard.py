@@ -1198,8 +1198,9 @@ def changing_words(commands):
 
 
 def tests_name(args):
-    """Report whether args of test can have the operator -v, also from a variable."""
-    return any(w.value == "-v" for w in args) or any(
+    """Report whether args of test can have the operator -v, also from a variable.
+    One with no quotes can give more than one word."""
+    return any(w.value == "-v" or w.splits for w in args) or any(
         word.built and not re.match(r"[-=!<>\])]", after.value) for word, after in zip(args, args[1:]))
 
 
