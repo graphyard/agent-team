@@ -58,6 +58,9 @@ func commandLines(t *testing.T, block string) [][]string {
 	t.Helper()
 	const start = "agent-team() { printf '%s\\0' \"$@\"; echo; }\ndir=/session name=lead space=1\n"
 	calls := regexp.MustCompile(`(?m)\$\((agent-team .*)\)|^ *(agent-team .*)$`).FindAllStringSubmatch(block, -1)
+	if len(calls) == 0 {
+		return nil
+	}
 	script := make([]string, len(calls))
 	for i, c := range calls {
 		script[i] = c[1] + c[2]
@@ -108,7 +111,7 @@ func TestQuickStart(t *testing.T) {
 	if len(quick) != 5 {
 		t.Fatalf("%d blocks in the quick start, want 5", len(quick))
 	}
-	f := emptyRepo(t)
+	f := emptyRepo(t, testutil.FixtureCore(t))
 	bin, core := t.TempDir(), t.TempDir()
 	program, err := os.Executable()
 	if err != nil {

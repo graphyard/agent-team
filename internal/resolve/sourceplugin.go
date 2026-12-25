@@ -6,7 +6,6 @@ package resolve
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 
 	"github.com/graphyard/agent-team/internal/sources"
@@ -45,9 +44,7 @@ func (r *resolver) sourcePlugin(m *Member, f *layerFile, src string, used map[st
 	dir, locked := r.env.Sources[src]
 	spec, own := f.lib.Sources[src]
 	if !own || !locked {
-		return fmt.Errorf(errWrap, f.display, &sources.UnknownSourceError{
-			Name: src, Known: slices.Collect(maps.Keys(f.lib.Sources)),
-		})
+		return fmt.Errorf(errWrap, f.display, f.lib.UnknownSource(src))
 	}
 	if spec.Kind == sources.KindRelease {
 		return &ReleasePluginError{File: f.display, Source: src}

@@ -503,8 +503,7 @@ func cmdHC(c *call) error {
 // cmdExplain prints what the member of --member gets. With no --member, it prints
 // the name of each member of the team.
 func cmdExplain(c *call) error {
-	list := !slices.Contains(c.given, flagMember)
-	if c.member == "" && !list {
+	if c.member == "" && slices.Contains(c.given, flagMember) {
 		return &usageError{needsValue(flagMember)}
 	}
 	env, err := c.env.open(c.ctx, resolve.OpenNoFetch)
@@ -520,7 +519,7 @@ func cmdExplain(c *call) error {
 	for _, m := range t.Members {
 		names = append(names, m.Name)
 	}
-	if list {
+	if c.member == "" {
 		return put(c.stdout, fmt.Sprintln(strings.Join(names, "\n")))
 	}
 	for _, m := range t.Members {

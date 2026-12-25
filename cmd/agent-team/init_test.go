@@ -42,11 +42,10 @@ func nextLine(stdout string, args ...string) string {
 	}
 }
 
-// emptyRepo returns an empty git repository with the built-in library of the
-// tests.
-func emptyRepo(t *testing.T) fixture {
+// emptyRepo returns an empty git repository with the built-in library core.
+func emptyRepo(t *testing.T, core fs.FS) fixture {
 	t.Helper()
-	f := fixture{root: t.TempDir(), cache: t.TempDir(), core: testutil.FixtureCore(t)}
+	f := fixture{root: t.TempDir(), cache: t.TempDir(), core: core}
 	testutil.Git(t, f.root, "init", "-q")
 	return f
 }
@@ -158,7 +157,7 @@ func goodCases() []initCase {
 		},
 		{"a project and a lock file of another library", func(t *testing.T, f *fixture) string {
 			t.Helper()
-			write(t, projectFileOf(f.root), schemaLine)
+			write(t, f.inProject("project.yaml"), schemaLine)
 			f.mustOK(t, nameLock)
 			lock := readFile(t, f.inProject("agent-team.lock"))
 			write(t, f.inProject("agent-team.lock"), strings.Replace(lock, "sha256:", "sha256:00", 1))
@@ -166,9 +165,9 @@ func goodCases() []initCase {
 		}, "", nil},
 		{"a lock file with no project.yaml", func(t *testing.T, f *fixture) string {
 			t.Helper()
-			write(t, projectFileOf(f.root), schemaLine)
+			write(t, f.inProject("project.yaml"), schemaLine)
 			f.mustOK(t, nameLock)
-			remove(t, projectFileOf(f.root))
+			remove(t, f.inProject("project.yaml"))
 			return ""
 		}, "", []string{ownFile}},
 	}
@@ -221,7 +220,7 @@ func refusedCases() []initCase {
 		}, noGit, nil},
 		{"below a project", func(t *testing.T, f *fixture) string {
 			t.Helper()
-			write(t, projectFileOf(f.root), schemaLine)
+			write(t, f.inProject("project.yaml"), schemaLine)
 			testutil.Git(t, f.root, "init", "-q", "nested")
 			return "nested"
 		}, "this folder is below the project ROOT, and its commands use that one. For a project of its own, " +
@@ -269,12 +268,13 @@ func withAdded(t *testing.T, before, after map[string]string, from string, added
 // after each run. The second run says the same and changes nothing.
 func TestInit(t *testing.T) {
 	t.Parallel()
+	core := testutil.FixtureCore(t)
 	compared := testutil.CountCases(t, 23)
 	for _, c := range append(goodCases(), refusedCases()...) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			f := emptyRepo(t)
+			f := emptyRepo(t, core)
 			from := c.prepare(t, &f)
 			top := f.root
 			f.root = filepath.Join(top, from)
@@ -318,7 +318,7 @@ func checkInit(t *testing.T, r result, want, top string) {
 // TestInitKeepsIgnoreLines checks that the lines of a user stay in .gitignore.
 func TestInitKeepsIgnoreLines(t *testing.T) {
 	t.Parallel()
-	f := emptyRepo(t)
+	f := emptyRepo(t, testutil.FixtureCore(t))
 	write(t, f.inProject(".gitignore"), "/mine/\n")
 	f.mustOK(t, nameInit)
 	if got := readFile(t, f.inProject(".gitignore")); got != "/mine/\n"+newIgnore {
@@ -330,7 +330,7 @@ func TestInitKeepsIgnoreLines(t *testing.T) {
 // that the next run goes on.
 func TestInitAfterFailedLock(t *testing.T) {
 	t.Parallel()
-	f := emptyRepo(t)
+	f := emptyRepo(t, testutil.FixtureCore(t))
 	good := f.core
 	broken := testutil.FixtureCore(t)
 	testutil.AddSources(t, broken, "gone:\n  git: "+filepath.Join(t.TempDir(), "gone")+"\n  tested: v1.0.0\n")
@@ -342,7 +342,7 @@ func TestInitAfterFailedLock(t *testing.T) {
 			!strings.HasSuffix(r.stderr, end) {
 			t.Errorf("%+v, want the error of the lock and %q", r, end)
 		}
-		if got := readFile(t, projectFileOf(f.root)); got != projectText {
+		if got := readFile(t, f.inProject("project.yaml")); got != projectText {
 			t.Errorf("project.yaml is %q", got)
 		}
 		wantAbsent(t, f.inProject("agent-team.lock"))
@@ -356,7 +356,7 @@ func TestInitAfterFailedLock(t *testing.T) {
 // when GIT_DIR names one, as in a git hook.
 func TestInitIgnoresGitDir(t *testing.T) {
 	// Not parallel: t.Setenv changes the environment.
-	f := emptyRepo(t)
+	f := emptyRepo(t, testutil.FixtureCore(t))
 	top := f.root
 	folder("sub", "")(t, &f)
 	t.Setenv("GIT_DIR", filepath.Join(top, ".git"))
@@ -368,7 +368,7 @@ func TestInitIgnoresGitDir(t *testing.T) {
 // TestInitNoGit checks the error when git is not on the PATH.
 func TestInitNoGit(t *testing.T) {
 	// Not parallel: t.Setenv changes the environment.
-	f := emptyRepo(t)
+	f := emptyRepo(t, testutil.FixtureCore(t))
 	t.Setenv("PATH", t.TempDir())
 	checkInit(t, f.exec(nameInit), "init needs the root of a git repository, and git says: exec: ", f.root)
 	wantAbsent(t, filepath.Join(f.root, project.DirName))
@@ -379,9 +379,9 @@ func TestInitNoGit(t *testing.T) {
 func TestInitTwoAtOnce(t *testing.T) {
 	t.Parallel()
 	const rounds = 5
-	good := 0
+	core, good := testutil.FixtureCore(t), 0
 	for range rounds {
-		f := emptyRepo(t)
+		f := emptyRepo(t, core)
 		var runs [2]result
 		var wg sync.WaitGroup
 		for i := range runs {
@@ -390,7 +390,7 @@ func TestInitTwoAtOnce(t *testing.T) {
 		wg.Wait()
 		want := result{0, "", nextBuild}
 		if runs[0] == want && runs[1] == want && len(tree(t, f.root)) == 5 &&
-			readFile(t, projectFileOf(f.root)) == projectText && f.mustOK(t, nameValidate) != "" {
+			readFile(t, f.inProject("project.yaml")) == projectText && f.mustOK(t, nameValidate) != "" {
 			good++
 		} else {
 			t.Errorf("%+v, %v", runs, tree(t, f.root))
@@ -405,7 +405,7 @@ func TestInitTwoAtOnce(t *testing.T) {
 // written then.
 func TestInitNoArgument(t *testing.T) {
 	t.Parallel()
-	f := emptyRepo(t)
+	f := emptyRepo(t, testutil.FixtureCore(t))
 	want := result{2, "", "agent-team init: unexpected argument \"x\"\nusage: agent-team init\n"}
 	if r := f.exec(nameInit, "x"); r != want {
 		t.Errorf("%+v, want %+v", r, want)
@@ -417,7 +417,7 @@ func TestInitNoArgument(t *testing.T) {
 // commands that the output names.
 func TestFirstSteps(t *testing.T) {
 	t.Parallel()
-	f := emptyRepo(t)
+	f := emptyRepo(t, testutil.FixtureCore(t))
 	line, steps := nameInit, []string{}
 	for !strings.HasPrefix(line, nameStart) {
 		steps = append(steps, line)
@@ -442,11 +442,11 @@ func TestFirstSteps(t *testing.T) {
 // a failed write of the next command changes no exit code.
 func TestNextStep(t *testing.T) {
 	t.Parallel()
-	f := emptyRepo(t)
+	f := emptyRepo(t, testutil.FixtureCore(t))
 	root := filepath.Join(f.root, "it's")
 	testutil.Git(t, f.root, "init", "-q", root)
 	f.root = root
-	write(t, projectFileOf(f.root), schemaLine)
+	write(t, f.inProject("project.yaml"), schemaLine)
 	if r := f.exec(nameLock); r != (result{0, "", nextBuild}) {
 		t.Errorf("lock: %+v", r)
 	}

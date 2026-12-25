@@ -253,6 +253,20 @@ func TestReadmeNamesTestedCodegraph(t *testing.T) {
 	}
 }
 
+// TestUnknownSource checks the error for a source that a library does not declare.
+func TestUnknownSource(t *testing.T) {
+	t.Parallel()
+	declares := &library.Library{Sources: map[string]sources.Spec{"b": {}, "a": {}}}
+	compared := testutil.CountCases(t, 2)
+	for want, l := range map[string]*library.Library{"a, b": declares, "none": nil} {
+		compared()
+		err := l.UnknownSource("x")
+		if !errors.Is(err, sources.ErrUnknownSource) || err.Error() != "unknown source x. Sources: "+want {
+			t.Errorf("%v, want the sources %s", err, want)
+		}
+	}
+}
+
 func TestRecipesPatchError(t *testing.T) {
 	t.Parallel()
 	l := &library.Library{Root: t.TempDir(), Sources: map[string]sources.Spec{

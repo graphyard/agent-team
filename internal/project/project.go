@@ -27,9 +27,7 @@ const (
 	StateDir = "state"
 
 	projectFile = "project.yaml"
-	// firstSetting is the line that each project file can start with.
-	firstSetting = "schema: 2"
-	errFmt       = "%s: %w"
+	errFmt      = "%s: %w"
 )
 
 // TeamStateDir returns the folder of the tool state of the team name, in the
@@ -41,7 +39,7 @@ func TeamStateDir(dir, name string) string { return filepath.Join(dir, StateDir,
 // exists.
 var ErrNoProject = errors.New("no .agent-team/project.yaml found")
 
-var errNoSettings = errors.New("has no settings: write the line " + firstSetting + " in it")
+var errNoSettings = errors.New("has no settings")
 
 // ErrNilArgument matches the error that an exported function of this package
 // returns for a nil project or lock.
@@ -201,15 +199,17 @@ func notPassed(name string) string {
 	}
 }
 
+// firstSetting returns the line that each project file can start with.
+func firstSetting() string { return fmt.Sprintf("schema: %d", schema.Current) }
+
 func parse(root, file string, data []byte) (*Project, error) {
-	var settings any
-	err := yaml.Unmarshal(data, &settings)
-	if err == nil && settings == nil {
-		return nil, fmt.Errorf("%s %w", file, errNoSettings)
-	}
 	var doc projectDoc
-	err = decode(schema.Project, file, data, &doc)
+	err := decode(schema.Project, file, data, &doc)
 	if err != nil {
+		var settings any
+		if yaml.Unmarshal(data, &settings) == nil && settings == nil {
+			return nil, fmt.Errorf("%s %w: write the line %s in it", file, errNoSettings, firstSetting())
+		}
 		return nil, err
 	}
 	p := &Project{

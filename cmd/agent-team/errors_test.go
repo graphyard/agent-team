@@ -11,8 +11,8 @@ import (
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/locking"
-	"github.com/graphyard/agent-team/internal/project"
 	"github.com/graphyard/agent-team/internal/sources"
+	"github.com/graphyard/agent-team/internal/testutil"
 	"github.com/graphyard/agent-team/internal/version"
 )
 
@@ -26,18 +26,13 @@ type nextStepCase struct {
 // failure is the outcome of a command that ends with the error text.
 func failure(text string) result { return result{1, "", "agent-team: " + text + "\n"} }
 
-// projectFileOf returns the path of project.yaml in root.
-func projectFileOf(root string) string { return filepath.Join(root, project.DirName, "project.yaml") }
-
 // flagCases are the errors about a flag. The usage line stands below each one.
 func flagCases() []nextStepCase {
 	wrong := func(text string, args ...string) nextStepCase {
 		return nextStepCase{text, func(t *testing.T) (result, result) {
 			t.Helper()
-			help := bare(t, append(args[:len(args)-1:len(args)-1], helpFlag)...).stdout
-			line, _, _ := strings.Cut(help, "\n")
 			name := strings.TrimSuffix(strings.Join(args[:len(args)-1], " "), " d")
-			return bare(t, args...), result{2, "", "agent-team " + name + ": " + text + "\n" + line + "\n"}
+			return bare(t, args...), result{2, "", "agent-team " + name + ": " + text + "\n" + usageOf(t, name)}
 		}}
 	}
 	return []nextStepCase{
@@ -61,8 +56,9 @@ func projectCases() []nextStepCase {
 		cases = append(cases, nextStepCase{"project.yaml has " + text, func(t *testing.T) (result, result) {
 			t.Helper()
 			f := fixture{root: t.TempDir(), cache: t.TempDir()}
-			write(t, projectFileOf(f.root), text)
-			return f.exec(nameLock), failure(projectFileOf(f.root) + " has no settings: write the line schema: 2 in it")
+			write(t, f.inProject("project.yaml"), text)
+			file := f.inProject("project.yaml")
+			return f.exec(nameLock), failure(file + " has no settings: write the line schema: 2 in it")
 		}})
 	}
 	return cases
@@ -75,7 +71,7 @@ func lockCases() []nextStepCase {
 		return nextStepCase{name, func(t *testing.T) (result, result) {
 			t.Helper()
 			f := lockedFixture(t)
-			file := filepath.Join(f.root, project.DirName, "agent-team.lock")
+			file := f.inProject("agent-team.lock")
 			lock := readFile(t, file)
 			m := regexp.MustCompile(`version: (\S+)\n\s+content_hash: sha256:(\w{8})\w+`).FindStringSubmatch(lock)
 			if m == nil {
@@ -144,7 +140,7 @@ func buildCases() []nextStepCase {
 //
 //nolint:paralleltest // One case calls t.Setenv, which changes the environment.
 func TestErrorsNameTheNextStep(t *testing.T) {
-	compared := 0
+	compared := testutil.CountCases(t, 16)
 	for _, cases := range [][]nextStepCase{flagCases(), projectCases(), lockCases(), buildCases()} {
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
@@ -152,12 +148,9 @@ func TestErrorsNameTheNextStep(t *testing.T) {
 				if got != want {
 					t.Errorf("got  %+v\nwant %+v", got, want)
 				}
-				compared++
+				compared()
 			})
 		}
-	}
-	if compared != 16 {
-		t.Errorf("compared %d cases, want 16", compared)
 	}
 }
 
@@ -177,23 +170,20 @@ func TestNamesInErrors(t *testing.T) {
 		`no such member: "bogus" in team project:teams/dev. Members: tester`)
 	check(f.exec(nameUpdate, bogus), "unknown library or source bogus. "+
 		"Names: codegraph, ext, plain-english, superpowers, te, tokeneconomizer, tool")
-	write(t, projectFileOf(f.root), "schema: 2\nsources:\n  bogus: {ref: v1}\n")
+	write(t, f.inProject("project.yaml"), "schema: 2\nsources:\n  bogus: {ref: v1}\n")
 	check(f.exec(nameLock), "unknown source bogus. "+
 		"Sources: codegraph, plain-english, superpowers, te, tokeneconomizer, tool")
-	compared := 0
+	compared := testutil.CountCases(t, 6)
 	for _, known := range [][]string{nil, {"a"}, {"b", "a"}} {
 		want := strings.Split("none;a;a, b", ";")[len(known)]
 		for text, err := range map[string]error{
 			"unknown library or source x. Names: ": &locking.UnknownLibraryError{Name: "x", Known: known},
 			"unknown source x. Sources: ":          &sources.UnknownSourceError{Name: "x", Known: known},
 		} {
-			compared++
+			compared()
 			if err.Error() != text+want {
 				t.Errorf("%q, want %q", err, text+want)
 			}
 		}
-	}
-	if compared != 6 {
-		t.Errorf("compared %d errors, want 6", compared)
 	}
 }

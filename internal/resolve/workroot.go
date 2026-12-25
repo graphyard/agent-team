@@ -21,6 +21,9 @@ const homeIDHexChars = 8
 // in --disallowed-tools and in settings.json (Claude Code 2.1.346).
 const ruleBadChars = "*?[]\\"
 
+// spaced returns the characters of chars with a space between them.
+func spaced(chars string) string { return strings.Join(strings.Split(chars, ""), " ") }
+
 // workRootBadChars are the characters that a data folder cannot have:
 // ruleBadChars, the comma and the single quote. [WorkRootCharError] gives
 // the reasons.
@@ -81,7 +84,7 @@ type WorkRootCharError struct {
 // rule cannot hold", and what to do.
 func (e *WorkRootCharError) Error() string {
 	return fmt.Sprintf("data folder %s has the character %q, which a tool rule cannot hold: "+
-		`set XDG_DATA_HOME to a folder with none of * ? [ ] \ , '`, e.Dir, string(e.Char))
+		"set XDG_DATA_HOME to a folder with none of %s", e.Dir, string(e.Char), spaced(workRootBadChars))
 }
 
 // Unwrap returns [ErrWorkRootChar].
@@ -204,7 +207,7 @@ func (e *RootCharError) Error() string {
 		return ErrRootChar.Error()
 	}
 	return fmt.Sprintf("project root %s has the character %q, which a tool rule cannot hold: "+
-		`rename or move the project, so that its path has none of * ? [ ] \`, e.Root, string(e.Char))
+		"rename or move the project, so that its path has none of %s", e.Root, string(e.Char), spaced(ruleBadChars))
 }
 
 // Unwrap returns [ErrRootChar].
