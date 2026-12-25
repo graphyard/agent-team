@@ -115,7 +115,7 @@ func waitNone(limit time.Duration, look func() ([]int, error)) ([]int, error) {
 // take a repository of the caller. CLAUDE_CONFIG_DIR stays: it names the
 // personal setup that the isolation test must keep out.
 // The cost: the probe does not see Claude or git variables that the user sets
-// on purpose, while a real launch inherits the environment of the core.
+// on purpose, while a real launch gets those that agent-team start hands over.
 func childEnv(base []string, extra ...string) []string {
 	var env []string
 	for _, kv := range testutil.WithoutGitVars(base) {

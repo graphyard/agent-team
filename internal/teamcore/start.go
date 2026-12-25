@@ -106,7 +106,8 @@ type plan struct {
 // session. It also returns an error, before it starts the core, when the members
 // would use another login, or when the core runs. It does not know whether the
 // token is valid. The members get only listed
-// variables of the caller and those of pass_env, and Start prints their names. When a
+// variables of the caller and those of pass_env, also when their terminals have
+// more, and Start prints their names. When a
 // member is not ready after two minutes, or shows a dialog, Start prints its
 // screen and returns an error. It never ends what it started, and it presses no
 // key in a member. No text that it prints has the token. An end of ctx ends the
@@ -297,11 +298,14 @@ func lock(s *session.Session) (*session.Session, func(), error) {
 	return now, unlock, nil
 }
 
-// serve starts the core, which gets the token. The exit code does not tell
+// serve starts the core, which gets the token and what the launch scripts of the
+// members need. The exit code does not tell
 // whether the core ran before, and the output names the host and not the core.
 // So the process with the PID of the output must be ours, with no terminal.
 func (r *run) serve(ctx context.Context) error {
-	a := r.ask(ctx, r.hc, r.withToken(), cmdServer, "start")
+	env := r.withToken()
+	env = append(env, session.MemberEnv(env, r.s.PassEnv))
+	a := r.ask(ctx, r.hc, env, cmdServer, "start")
 	if a.code != 0 {
 		err := fmt.Errorf("%w with exit code %d: %s", errServer, a.code, a.text())
 		if strings.Contains(a.stderr, "too long") {

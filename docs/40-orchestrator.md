@@ -243,8 +243,8 @@ Each command but `task cleanup` takes the session folder that `agent-team build`
 **The environment of `hc`.** The commands run `hc` with `HC_SESSION` of the
 team core, `XDG_CONFIG_HOME` and `XDG_STATE_HOME` of the session, no
 other `HC_*` variable of the caller (H10, P1), and no token. The live tests use the same
-rule (`internal/integration/checks_test.go`). `start` passes only listed variables
-([the variables of the members](20-config-generator.md#72-project-files)). One exception comes with the
+rule (`internal/integration/checks_test.go`). `start` passes only listed variables, and the launch of a member removes each other
+one that its terminal has ([the variables of the members](20-config-generator.md#72-project-files)). One exception comes with the
 orchestrator: the commands keep the `HC_TERMINAL_ID` of a member that keeps the team core, so that each member
 that it starts is its child (H7, P3).
 
@@ -279,8 +279,8 @@ ask `hc`, which starts a stopped core
    `disableAllHooks` (P9).
 3. Make the Claude config of the session, which trusts the `trust_paths` of the build, and write the start
    record. The text of a config that is there stays, and `start` refuses one that is no regular file or does not trust
-   each of these paths. Run `hc server start` with the listed variables and the token, and with
-   `CLAUDE_CONFIG_DIR` set to that config. The members log in with `CLAUDE_CODE_OAUTH_TOKEN`: refuse without it.
+   each of these paths. Run `hc server start` with the listed variables and the token, with
+   `CLAUDE_CONFIG_DIR` set to that config, and with all of these in `AGENT_TEAM_MEMBER_ENV` for the launch scripts. The members log in with `CLAUDE_CODE_OAUTH_TOKEN`: refuse without it.
    Before the record, run `claude auth status` one time in each working folder, with
    the environment of the members and the token, and refuse each login but `oauth_token`. Refuse also a value of `ANTHROPIC_AUTH_TOKEN` or
    `ANTHROPIC_BASE_URL` in `env` of the project or local settings of a working folder, which that command does not show (ADR 0053). Refuse when the output has live terminals, or a process
@@ -569,8 +569,8 @@ tasks.
 The owner decided on 2026-12-15 to cut the inherited path, to add the
 refusals of `start`, and to run no broker process.
 
-- The launch of each member sets `HC_SESSION` to a private name of its own and removes `HC_TERMINAL_SOCKET`,
-  `HC_TERMINAL_ID`, `HC_SCOPE` and `HC_SOCKET` (H14, P5, P15). `hc` in such a member reaches an empty core or none, never the team
+- The launch of each member sets `HC_SESSION` to a private name of its own and removes each other variable of herdr, such as
+  `HC_TERMINAL_SOCKET`, `HC_TERMINAL_ID`, `HC_SCOPE` and `HC_SOCKET` (H14, P5, P15). `hc` in such a member reaches an empty core or none, never the team
   core and never the default core of the user (H11). The guard refuses a direct call of `hc` and of the commands that control the team, and a
   change of an `HC_*` variable ([the guard](20-config-generator.md#the-guard-and-the-member-boundary)). Built in S2a1.
 - With the orchestrator, a persona setting names the member that keeps the team core. The build refuses `HC_*` in a persona `env`.
@@ -832,7 +832,7 @@ repository.
   loop of the README, the stale core (G6), the team space and the labels
   by hand (D2, G7), and the trust prompts (D5). A member that is blocked at the start is named with its screen,
   not found by a look at each pane (G4).
-- Checks: unit tests of the environment (the core gets only the listed variables,
+- Checks: unit tests of the environment (the core and `claude` get only the listed variables,
   and `HC_SESSION` and the XDG folders are set) and of the
   core name. Live tests: each member of a fixture session is idle after
   `start`; with `--task`, `first_message.sent` is true in the output of `hc run`; after `stop`, the

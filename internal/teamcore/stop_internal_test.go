@@ -18,6 +18,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/graphyard/agent-team/internal/session"
 	"github.com/graphyard/agent-team/internal/testutil"
 )
 
@@ -49,6 +50,7 @@ func TestStopCallsNoHCAfterServerStop(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		tm := running(t)
+		tm.set(handedToken)
 		tm.check(tm.stop())
 		if got := tm.fake.lines(); !slices.Equal(got, []string{callStop}) {
 			t.Errorf("calls %q, want only hc server stop", got)
@@ -58,7 +60,7 @@ func TestStopCallsNoHCAfterServerStop(t *testing.T) {
 		}
 		env := tm.fake.calls[0].env
 		if value(env, varSession) != coreName || value(env, varConfigHome) != tm.configHome() ||
-			value(env, varToken) != "" {
+			strings.Contains(strings.Join(env, "\n"), token) {
 			t.Errorf("environment of the stop: %q", env)
 		}
 		want := "stopped " + coreName + "\nkept " + tm.dir + "\nkept " + tm.configDir() + "\n"
@@ -714,6 +716,10 @@ func TestHCStartsNoCore(t *testing.T) {
 	}
 }
 
+// handedToken is a variable of a shell in the core of a team that start made: it
+// has the token of the members too.
+const handedToken = session.MemberEnvVar + "=export X='" + token + "'"
+
 // TestPrintEnv evaluates the output in sh. A shell that uses it, such as one of
 // the herdr app, does not get the token of the caller.
 func TestPrintEnv(t *testing.T) {
@@ -728,19 +734,21 @@ func TestPrintEnv(t *testing.T) {
 	tm.write(filepath.Join(tm.dir, recordFile), `{"schema":1,"core":"`+coreName+`"}`)
 	tm.out.Reset()
 	caller := []string{
-		"HC_SOCKET=/s", "HC_SCOPE=x", "HC_BAD;touch /tmp/x=1", "HC_SESSION=old", varToken + "=" + token, "KEPT=1",
+		"HC_SOCKET=/s", "HC_SCOPE=x", "HC_BAD;touch /tmp/x=1", "HC_SESSION=old", varToken + "=" + token, handedToken,
+		"KEPT=1",
 	}
 	tm.set(caller...)
 	tm.check(tm.host.PrintEnv(tm.dir))
-	if !strings.HasPrefix(tm.out.String(), "unset CLAUDE_CODE_OAUTH_TOKEN HC_SCOPE HC_SOCKET\nexport HC_SESSION=") {
+	const unset = "unset AGENT_TEAM_MEMBER_ENV CLAUDE_CODE_OAUTH_TOKEN HC_SCOPE HC_SOCKET\n"
+	if !strings.HasPrefix(tm.out.String(), unset+"export HC_SESSION=") {
 		t.Errorf("output:\n%s", &tm.out)
 	}
 	script := tm.out.String() + `printf '%s\n' "$HC_SESSION" "$XDG_CONFIG_HOME" "$XDG_STATE_HOME" ` +
-		`"${HC_SOCKET-none}${HC_SCOPE-none}${CLAUDE_CODE_OAUTH_TOKEN-none}$KEPT"`
+		`"${HC_SOCKET-none}${HC_SCOPE-none}${CLAUDE_CODE_OAUTH_TOKEN-none}${AGENT_TEAM_MEMBER_ENV-none}$KEPT"`
 	cmd := exec.CommandContext(t.Context(), "sh", "-c", script) //nolint:gosec // G204: the output under test
 	cmd.Env = caller
 	got, err := cmd.Output()
-	want := coreName + "\n" + tm.configHome() + "\n" + filepath.Join(tm.dir, "herdr", "state") + "\nnonenonenone1\n"
+	want := coreName + "\n" + tm.configHome() + "\n" + filepath.Join(tm.dir, "herdr", "state") + "\nnonenonenonenone1\n"
 	if err != nil || string(got) != want {
 		t.Errorf("sh read %q, %v; want %q", got, err, want)
 	}

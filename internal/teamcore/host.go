@@ -204,11 +204,14 @@ func coreEnv(env []string, s *session.Session, name string) []string {
 	return core{name: name, config: s.ConfigHome, state: s.StateHome}.ownEnv(env)
 }
 
+// hasToken reports whether the variable name holds the token of the members.
+func hasToken(name string) bool { return name == varToken || name == session.MemberEnvVar }
+
 // withoutCore returns env without the variables that choose a core, and without
 // the token.
 func withoutCore(env []string) []string {
 	return without(env, func(n string) bool {
-		return strings.HasPrefix(n, prefixHC) || n == varConfigHome || n == varStateHome || n == varToken
+		return strings.HasPrefix(n, prefixHC) || n == varConfigHome || n == varStateHome || hasToken(n)
 	})
 }
 

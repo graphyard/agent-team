@@ -230,7 +230,7 @@ func TestCodegraphTelemetryOff(t *testing.T) {
 			t.Fatal(rerr)
 		}
 		exports := slices.DeleteFunc(strings.Split(string(script), "\n"), func(line string) bool {
-			return !strings.Contains(line, "CODEGRAPH_TELEMETRY")
+			return !strings.HasPrefix(line, "export CODEGRAPH_TELEMETRY=")
 		})
 		value, set := member.Effective.Env["CODEGRAPH_TELEMETRY"]
 		got[name] = fmt.Sprintf("manifest %t %q, launch %q", set, value, exports)
@@ -698,21 +698,6 @@ func sessionFiles(t *testing.T, dir string) []string {
 	return files
 }
 
-// stub returns the folder of the claude stub testdata/stub/claude. The stub
-// prints each argument on its own line, then the values of XDG_CONFIG_HOME,
-// XDG_STATE_HOME, DISABLE_AUTOUPDATER and GREETING. It is a committed file,
-// not one that the test writes: a test that writes an executable and runs it
-// races with the forks of parallel tests, which can hold the file open for
-// writing, and the run then fails with ETXTBSY.
-func stub(t *testing.T) string {
-	t.Helper()
-	bin, err := filepath.Abs(filepath.Join("testdata", "stub"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return bin
-}
-
 // runLaunch checks the launch script of member lead of the session in dir
 // with sh -n, runs it with the claude stub and the XDG and git config
 // variables set, and
@@ -743,11 +728,12 @@ func runLaunch(t *testing.T, env *resolve.Env, dir, sessionID, greeting string) 
 	}
 	cmd := exec.CommandContext(t.Context(), launch) //nolint:gosec // generated test script
 	cmd.Env = []string{
-		"PATH=" + stub(t) + ":/usr/bin:/bin",
+		"PATH=" + stubPath(t, "stub"),
 		"XDG_CONFIG_HOME=/tmp/config", "XDG_STATE_HOME=/tmp/state",
 		"GIT_CONFIG_PARAMETERS='safe.bareRepository'='all'",
 		"GIT_CONFIG_COUNT=2", "GIT_CONFIG_KEY_0=safe.bareRepository", "GIT_CONFIG_VALUE_0=all",
 	}
+	cmd.Env = append(cmd.Env, session.MemberEnv(cmd.Env[:1], nil))
 	got, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("launch: %v", err)

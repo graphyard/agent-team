@@ -412,7 +412,7 @@ func (f *fake) runTerm(core *fakeCore, p *program) int {
 		task := strings.Join(rest[1:], " ")
 		term.member(core.Env, cwd, task)
 		if f.bin != "" && term.Status == statusWorking {
-			f.work = func() { standIn(f.bin, core.Env, term.Name, cwd, task) }
+			f.work = func() { standIn(f.bin, terminalEnv(core.Env), term.Name, cwd, task) }
 		}
 		if f.ready != nil {
 			f.ready(&term, task)
@@ -474,6 +474,14 @@ func (t *fakeTerm) member(env []string, cwd, task string) {
 	if task != "" {
 		t.FirstMessage = sent
 	}
+}
+
+// terminalEnv returns the environment of a terminal in a core with the
+// environment env: herdr starts a core through the service manager of the user
+// (LC5), so the terminal also has variables that nobody passed.
+func terminalEnv(env []string) []string {
+	return append(slices.Clone(env), sshSocket+"=/added/socket", "DISPLAY=:0", "AT_TMP_ADDED=x", "LANG=added",
+		"TERM_PROGRAM=herdr")
 }
 
 // standIn runs the program member of the folder bin, when it is there. It does
