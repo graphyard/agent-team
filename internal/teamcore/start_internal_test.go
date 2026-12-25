@@ -273,7 +273,7 @@ func (tm *team) checkEnv(c fakeCall) {
 		value(c.env, varStateHome) != filepath.Join(tm.dir, "herdr", "state") {
 		tm.t.Errorf("%s: environment %q", c.line, c.env)
 	}
-	if gets := value(c.env, varToken) == token; gets != (c.line == callStart) {
+	if gets := strings.Contains(strings.Join(c.env, "\n"), token); gets != (c.line == callStart) {
 		tm.t.Errorf("%s: has the token: %v", c.line, gets)
 	}
 }
@@ -281,7 +281,7 @@ func (tm *team) checkEnv(c fakeCall) {
 func TestStartStartsEachMember(t *testing.T) {
 	t.Parallel()
 	tm := twoMembers(t)
-	tm.set("HC_SOCKET=/s", "HC_TERMINAL_ID=t9", "HC_SESSION=old", "XDG_CONFIG_HOME=/old")
+	tm.set("HC_SOCKET=/s", "HC_TERMINAL_ID=t9", "HC_SESSION=old", "XDG_CONFIG_HOME=/old", handedToken)
 	tm.check(tm.start(StartOptions{}))
 	args := func(name string) string {
 		return "hc run --bg --name " + name + " --cwd " + tm.root + " --label role=" + name + " " + name
@@ -329,7 +329,8 @@ func (tm *team) hasRecord(addresses map[string]string) {
 // TestStartPassesListedVariables checks that each program gets the listed
 // variables of the caller with their values, the ones that start sets, and no
 // other name. A login of the caller does not reach the team, and is no reason to
-// refuse.
+// refuse. The core also gets the variables that the launch script of a member
+// sets: the same ones, without those of the core and of a terminal.
 func TestStartPassesListedVariables(t *testing.T) {
 	t.Parallel()
 	listed := []string{
@@ -347,21 +348,13 @@ func TestStartPassesListedVariables(t *testing.T) {
 	}
 	tm.check(tm.start(StartOptions{}))
 	want := append(slices.Clone(listed), varSession, varConfigHome, varStateHome, varConfigDir, varUserConfig)
+	more := map[string][]string{callAuth: {varToken}, callStart: {varToken, session.MemberEnvVar}}
 	calls, values := map[string]int{}, 0
 	for _, c := range tm.fake.calls {
-		names := make([]string, 0, len(c.env))
-		for _, kv := range c.env {
-			name, _, _ := strings.Cut(kv, "=")
-			names = append(names, name)
-		}
-		slices.Sort(names)
-		gets := slices.Clone(want)
-		if c.line == callStart || c.line == callAuth {
-			gets = append(gets, varToken)
-		}
+		gets := slices.Concat(want, more[c.line])
 		slices.Sort(gets)
-		if !slices.Equal(names, gets) {
-			t.Errorf("%s gets %q, want %q", c.line, names, gets)
+		if got := names(c.env); !slices.Equal(got, gets) {
+			t.Errorf("%s gets %q, want %q", c.line, got, gets)
 		}
 		for _, name := range listed {
 			values++
@@ -375,6 +368,12 @@ func TestStartPassesListedVariables(t *testing.T) {
 	kinds := map[string]int{callVersion: 1, "claude auth": 1, "hc server": 1, "hc run": 2, "hc get": 2, "hc read": 2}
 	if !maps.Equal(calls, kinds) || values != 9*16 {
 		t.Errorf("compared the calls %v with %d values, want %v with 144", calls, values, kinds)
+	}
+	handed := without(tm.host.Environ, func(n string) bool { return !slices.Contains(listed, n) })
+	handed = append(handed, varConfigDir+"="+tm.configDir(), varUserConfig+"="+tm.user, varToken+"="+token)
+	got := entry(session.MemberEnvVar, value(tm.core().Env, session.MemberEnvVar))
+	if want := session.MemberEnv(handed, nil); len(handed) != 19 || got != want {
+		t.Errorf("the launch scripts get\n%s\nwant %d variables:\n%s", got, len(handed), want)
 	}
 }
 
@@ -408,13 +407,18 @@ func TestStartPassEnv(t *testing.T) {
 			[]string{"TMPDIR=" + marked},
 			"variables of the members: HOME PATH TMPDIR\nnot passed: 1" + others, "TMPDIR=" + marked,
 		},
+		"one of a terminal": {
+			[]string{"TERM"},
+			[]string{"TERM=" + marked},
+			"variables of the members: HOME PATH TERM\nnot passed: 1" + others, "TERM=" + marked,
+		},
 		"no key": {
 			nil,
 			[]string{sshSocket + "=" + marked, "no_proxy=" + marked},
 			base + "not passed, and often needed: SSH_AUTH_SOCK no_proxy\nnot passed: 1" + others, "",
 		},
 	}
-	compared := testutil.CountCases(t, 5)
+	compared := testutil.CountCases(t, 6)
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -434,6 +438,14 @@ func TestStartPassEnv(t *testing.T) {
 			})
 			if got := strings.Join(passed, " "); got != c.core {
 				t.Errorf("the core gets %q, want %q", got, c.core)
+			}
+			for _, kv := range c.vars {
+				name, val, _ := strings.Cut(kv, "=")
+				line := "export " + name + "='" + val + "'\n"
+				got := strings.Contains(value(tm.core().Env, session.MemberEnvVar), line)
+				if got != (kv == c.core) {
+					t.Errorf("the launch scripts get %q: %v", line, got)
+				}
 			}
 		})
 	}

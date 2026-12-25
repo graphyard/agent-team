@@ -129,7 +129,7 @@ variable is an *inference* from `CLAUDE_CONFIG_DIR` (Y7): `TestLiveStart` shows 
 | `PATH` | The programs of the user (SS-4). The core has the same one (N2). |
 | `HOME`, `USER`, `LOGNAME`, `SHELL` | git, ssh, `go` and the shell of Claude Code look there for the user and the folders |
 | `LANG`, `LANGUAGE`, `LC_*`, `TZ` | The language, the characters and the time in the output of programs |
-| `TERM`, `COLORTERM` | The colors of the screen |
+| `TERM`, `COLORTERM` | The colors of the screen. A member has the values of its own terminal, unless `pass_env` names them. |
 | `TMPDIR` | The folder for temporary files, which the guard trusts too |
 | `XDG_RUNTIME_DIR` | The socket of the core is there |
 | `XDG_DATA_HOME`, `XDG_CACHE_HOME` | `agent-team` in a member finds the work folder and the caches with them (L79) |
@@ -139,7 +139,9 @@ variable is an *inference* from `CLAUDE_CONFIG_DIR` (Y7): `TestLiveStart` shows 
 | `CLAUDE_CODE_OAUTH_TOKEN` | The login of the members (Y3) |
 | The names of `pass_env` | The project asks for them (below) |
 
-The launch of a member adds its own variables, as today. *Tried on:* CF3 (Z1): two members started with 9 of these names
+The launch of a member adds its own variables, as today. It gets the others from `start` in one variable, `AGENT_TEAM_MEMBER_ENV`, and
+starts `claude` with no more than these and five variables of the terminal, because LC5 found 34 variables of the service manager of the user
+in a member (ADR 0053). Without `AGENT_TEAM_MEMBER_ENV` it fails. *Tried on:* CF3 (Z1): two members started with 9 of these names
 and the 5 that `start` sets. And `bash envtry.sh`, names only: of 96 variables of a caller, 9 passed. With them
 alone, `go build`, `go vet`, `go test`, the linter, `python3`, `node`, `npm`, `make -n lint`, `git log`,
 `git ls-remote` (a remote that is a folder), `gh auth status`, `codegraph --version` and `agent-team validate` gave exit 0.
@@ -153,7 +155,7 @@ pass_env: [SSH_AUTH_SOCK, HTTPS_PROXY]
 - Its schema: a list of different texts, each with the form `^[A-Za-z_][A-Za-z0-9_]*$`. No pattern such as `AWS_*`: a
   person must see each name. No value: a value in this file would be in git.
 - `lock`, `validate` and `build` refuse a name that breaks a rule of this section: `HC_*`, `CLAUDE*`, `ANTHROPIC_*`,
-  `AI_AGENT`, `GIT_CONFIG_*`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `AGENT_TEAM_USER_CLAUDE_DIR` and `DISABLE_AUTOUPDATER`. The
+  `AI_AGENT`, `GIT_CONFIG_*`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `AGENT_TEAM_USER_CLAUDE_DIR`, `AGENT_TEAM_MEMBER_ENV` and `DISABLE_AUTOUPDATER`. The
   text names the file, the name and the reason: the first four would pass a login or a setting of the Claude session or the core of the caller,
   and the others are set by `start` or by the launch.
 - The manifest has the sorted list as `pass_env`, which is empty and not missing without the key. `start` reads it
@@ -188,12 +190,12 @@ The two others would take the config or the login of the member away. The error 
   hold the name of the team core.
 - **Length.** The longest one has 32 + 1 + 32 + 1 + 6 = 72 characters, and `hc` refuses a name of more than about 60 (below).
   That is no fault and no check: a member needs no core with this name, and `hc` starts none then (N3).
-- **The launch** removes `HC_SOCKET`, `HC_SCOPE`, `HC_TERMINAL_ID` and `HC_TERMINAL_SOCKET`, and sets `HC_SESSION` to the
-  private name. Both lines stand after the `env` of the capabilities and the persona. *Tried on:* CF3: the member
+- **The launch** sets `HC_SESSION` to the private name, after the `env` of the capabilities and the persona. It removes `HC_SOCKET`,
+  `HC_SCOPE`, `HC_TERMINAL_ID` and `HC_TERMINAL_SOCKET` with each other variable that is not of 2.1. *Tried on:* CF3: the member
   was ready and reported its status (Z1), two members exchanged messages (Z2), and `hc ls` with the private name showed no
   terminal of the team (Z4).
 - **What a member reaches.** A script with `hc` in a member starts an empty core with the private name (U2). It has the
-  herdr config of the user, because the launch unsets `XDG_CONFIG_HOME` (*inference*), and it is not a core of the session (3.1: another name and another folder).
+  herdr config of the user, because the launch removes `XDG_CONFIG_HOME` (*inference*), and it is not a core of the session (3.1: another name and another folder).
 - **`stop`** ends these cores too, after the team core is gone, because its members can start them until then. For each
   `herdr-core` with a name of `hc_session` in the manifest, it runs `hc server stop` with the `HC_SESSION` and the two `XDG_*` folders of that
   process, and waits for its end as in step 6 of 4.2. It prints `stopped <name> (a core that a member started)`. When one stays, exit 1 with its PID.
@@ -767,12 +769,15 @@ for each. A control is a run of the same check that must fail. When it does not,
 | T1 | `TestSessionConfig`: 8 cases, counted. A new config: its path, the modes 0700 and 0600, exactly the three keys, and the target of a linked trust path. A `.claude.json` that is there keeps each byte. The folder is a link, `claude/` above it is a link, `claude --version` fails, it exits 0 with a line that is no version, a trust path is relative, a trust path is missing: exit 1, and no file. | Fake | Use mode 0755. Use mode 0644. Put it in the session folder. Trust the link. Trust the parent too. Write over the file. Follow the link. Look for a link only at the last folder. Take each output as a version. Drop each other refusal. |
 | T1 | `TestStartNeedsToken`: not set and empty (2 cases, counted). Exit 1 with the name and `claude setup-token`, no file written, no call of `hc` or `claude`. | Fake | Remove the check. Check after the lock. |
 | T7 | `TestStartPassesListedVariables`: a caller with each name of 2.1, two of `LC_*`, and 14 others: the 8 login names of W1 and W8, `CLAUDECODE`, `AI_AGENT`, `CLAUDE_CODE_SESSION_ID`, `HC_SOCKET`, `SSH_AUTH_SOCK` and a marked one. The names that `hc server start`, `hc run` and `claude` get are compared with a list that the test writes out, and counted. A login of the caller is no refusal. | Fake | Pass each variable. Drop `TMPDIR`. Drop `LC_*`. Add one login. Give the token to `hc run`. |
-| T7 | `TestStartPassEnv`: 5 cases, counted. A name that is set, set empty, not set, in the key and in the list of 2.1, and no key. The output has the names in the lines of 2.1, and no value. | Fake | Drop an empty one. Refuse one that is not set. Print a value. Read `project.yaml` in place of the manifest. Leave the last line out. Count a passed name as one that is left out. |
+| T7 | `TestStartPassEnv`: 6 cases, counted. A name that is set, set empty, not set, in the key and in the list of 2.1, `TERM` in the key, and no key. The output has the names in the lines of 2.1, and no value. | Fake | Drop an empty one. Refuse one that is not set. Print a value. Read `project.yaml` in place of the manifest. Leave the last line out. Count a passed name as one that is left out. |
 | T7 | `TestPassEnvRefusals`: each refused name and prefix of 2.1, a name with `=`, one that is there two times, and 2 names that pass. Counted. `validate`, `lock` and `build` give the same error. | `make test` | Remove each name, one at a time. Check only in `build`. |
 | T7 | `TestReservedEnv`: `HC_X`, `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_OAUTH_TOKEN` in the `env` of a persona and of a capability (6 cases), and `HCX`, which passes. Counted. | `make test` | Remove each name. Check only the capability. Match `HC` with no `_`. |
 | T7 | `TestLaunchPrivateName`: `sh` runs the launch of two members of a build, with a fake `claude` that prints its variables, in an environment with the 4 names of herdr. None of the 4 is there. `HC_SESSION` is the name in the manifest, and the two differ. | `make test` | Keep each of the 4 names. Set the name before the `env` of the persona. Give both members one name. |
+| T7 | `TestLaunchPassesOnlyMemberEnv`: `sh` runs the launch in a terminal with more variables and other values than `start` gave, with a stand-in for `claude`. `claude` has the variables of `start` with their values, also one with a line end, a quote and a blank, those of the launch, and those of the terminal. | `make test` | Drop nothing. Take the value of the terminal. Drop each variable of the terminal that stays. |
+| T7 | `TestLaunchNeedsMemberEnv`: with no `AGENT_TEAM_MEMBER_ENV`, the launch fails and `claude` does not run | `make test` | Go on without it. |
 | T2 | `TestLiveNames`: each name that a live test gives to a core has the form that `hc machine add` takes. 3 names, counted. | `make test` | Use a longer prefix. |
 | T1 | `TestWaitNone`: the wait for the processes of TokenEconomizer finds one that does not end. 4 cases, counted. | `make test` | Return at the first look. Never end. |
+| T7 | `TestMemberEnv`: the text of `AGENT_TEAM_MEMBER_ENV`, with no variable that chooses the core. A variable of the terminal is there only when `pass_env` has it. 3 cases, counted. | `make test` | Keep each of the names. Ignore `pass_env`. |
 | T1, T6 | `TestStartChecksLogin`: 9 cases, counted. The answers of Q1 to Q5 (`none` with exit 1, `oauth_token`, `api_key`, `api_key_helper`, `third_party`), `loggedIn` false with `oauth_token`, no JSON, an empty output, and a second folder with `api_key_helper`. Exit 1 names the folder, `authMethod` and `apiProvider`, and there is no `hc` call. Two members in one folder give one call. | Fake | Skip the check. Look only at the exit code. Look only at the first folder. Call it for each member. Run it before the config is there. |
 | T1 | `TestStartSaysTokenNotChecked`: the sentence is in the output of a start that succeeds | Fake | Remove it |
 | T1 | `TestStartRefusesLoginSettings`: 8 cases, counted. Exit 1 with the file and the name, and no value: `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_BASE_URL` in `env`, each in both files, and the first in the folder of the second member. It starts: an empty value in `env`, no file, a file that is no JSON. | Fake | Read only `settings.json`. Read only the first folder. Skip `env`. Print the value. Refuse a file that is no JSON. |
@@ -957,6 +962,9 @@ The hits of the two searches of round 12, run again on the tip of the round (69 
   sees them in a review. It holds names and no values, because the file is in git. `start` prints the names that it passed, that are not set,
   and that members often need and did not get. It prints no value. There is no setting for the `PATH`: the one of the caller has the `bin/`
   folder of the environment already, and no rule of a single project goes into the command.
+- **The launch script makes the environment of a member.** The terminal of a member can have variables of the service manager of the user (LC5).
+  So `start` hands the variables over in `AGENT_TEAM_MEMBER_ENV`, and the launch script starts Claude Code with these, with its own and with
+  five of the terminal. It fails without `AGENT_TEAM_MEMBER_ENV`. The reasons are in the ADR.
 - **A private herdr name for each member.** Its launch sets `HC_SESSION` to its own name and removes the other variables of herdr.
   So `hc` in a script of a member reaches an empty core, and not the team and not the core of the user. `stop` ends such cores too.
 - **Three rules of the guard**, for the direct calls of a member: it does not read the environment of a process or a login file, it does not
@@ -1034,6 +1042,8 @@ The hits of the two searches of round 12, run again on the tip of the round (69 
 
 - **`hc server status` as the check.** It starts the core that it looks for.
 - **All variables of the caller but some.** The next key of a user is in no list. A shell of a user had 96 variables, and the members need 9 of them.
+- **A list of the names that the launch script removes.** The service manager of another user has other names.
+- **`env -i` with the variables as arguments.** Each user of the machine could read the token.
 - **A pattern in `pass_env`, such as `AWS_*`.** Nobody sees which names it passes.
 - **A refusal of each login in the environment of the caller.** The list keeps it away already.
 - **A broker for `hc`.** herdr checks no client, so it adds a process and no limit.
@@ -1085,8 +1095,8 @@ The hits of the two searches of round 12, run again on the tip of the round (69 
   the refused names (2.1 of this plan). The list of the other variables is there too: it is their home, and the README and the design link to it.
 - Section 7.3: the key `guard.status`: "`true` lets the member run `agent-team status`. In the core team, only `lead` has it." The `env` of a persona: "The build refuses `HC_*`,
   `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_OAUTH_TOKEN`, which the launch or `agent-team start` sets." Section 7.6 says the same for a capability by a link.
-- Section 9.2: point 2 ends with: "Then it unsets `HC_SOCKET`, `HC_SCOPE`, `HC_TERMINAL_ID` and `HC_TERMINAL_SOCKET`, and exports
-  `HC_SESSION`, the private herdr name of the member, which is the name of its Claude session. So `hc` in a script of a member never reaches the core of the team." Then a link to `90-decisions/0053-start-and-stop.md`.
+- Section 9.2: point 1 reads `AGENT_TEAM_MEMBER_ENV`, point 2 ends with the private `HC_SESSION`, and point 3 starts the program with no other variable
+  than those of 2.1 and of the launch. So `hc` in a script of a member never reaches the core of the team. Then a link to `90-decisions/0053-start-and-stop.md`.
 - The guard section, line 1723: the matcher `Bash|Monitor|Read|Grep|Edit|Write|NotebookEdit`. "The three file tools are there for the protected files only. `Read` and `Grep` are there for `secret-read` only."
 - The guard section, after "Protected files": the three parts **Reads of secrets**, **Writes of the git config** and **herdr**, with the tables, the forms that are not covered and the
   refusals of 2.3 of this plan. The text names no path of one person. "Protected files" gets a point: "`config`, `config.worktree` and `hooks/` in each `.git` folder, `~/.gitconfig` and `~/.config/git/`". The list of what the
@@ -1388,6 +1398,7 @@ reasons of A with its text, and those of B and C with their code.
 | R14 | An output of `claude --version` with another form | The text would go into the config, and nobody knows what Claude Code does with it. |
 | R15 | A name of `pass_env` that would pass a login or replace a variable of `start` or of the launch (2.1) | The list is there to keep a login away, and a second home for a variable that `start` sets gives two values. |
 | R17 | `agent-team hc` with no `--` | A word such as `ls` would be taken as the session, and the error would speak of a folder. |
+| R18 | A launch with no `AGENT_TEAM_MEMBER_ENV` (2.1) | The member would have variables that nobody chose, and nobody would see it. |
 | R16 | A session is not given, and a core cannot be read (2.4) | It can be the second team, and `stop` would end one of two by a guess. |
 | **Boundaries** | Stands | The three rules of the guard, and what they do not stop (2.3, ADR 0053); the listed variables (2.1); no value printed that can be a secret (2); the folder decides, as a folder and not as text, and not the name (3.1); the paths of the removal (4.4); no `HC_SESSION` of the viewer, and the mode 0700 of its folder (4.5); the popup turned off (ADR 0053); the token as the login (ADR 0053); the guard for the folder of the user and for the configs of all sessions (2, ADR 0053) |
 | B1 | `start` and `stop` print the path of the Claude config of the session | The transcripts are there, and a person removes the folder. Its name has the session ID, which nobody types from memory. |
@@ -1398,7 +1409,7 @@ reasons of A with its text, and those of B and C with their code.
 | B7 | The token is replaced in each text that `start` and `status` print | An error of `hc` or a screen can hold it, and the output of `start` goes into logs. |
 | B8 | Mode 0700 for the config, and 0600 for its file | It holds the transcripts, and Claude Code trusts what its config says. |
 | B9 | The viewer and the shells of a space get no token, and the shells get the config of the user back | No agent of the team runs there, and each program of a shell could read the token. A `claude` of the user would else write into the config of the session. |
-| **Rejected** | Stands | The 23 ways of ADR 0053 (9.1). The others are in the rows of their kind. |
+| **Rejected** | Stands | The 25 ways of ADR 0053 (9.1). The others are in the rows of their kind. |
 
 ## Self-check
 

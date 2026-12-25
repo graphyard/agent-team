@@ -84,7 +84,7 @@ func (h *Host) PrintEnv(dir string) error {
 	var unset []string
 	for _, kv := range h.Environ {
 		n, _, _ := strings.Cut(kv, "=")
-		if n == varToken || (valid.MatchString(n) && n != varSession) {
+		if hasToken(n) || (valid.MatchString(n) && n != varSession) {
 			unset = append(unset, n)
 		}
 	}

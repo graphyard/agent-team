@@ -266,11 +266,11 @@ func TestTeamCoreStartsMember(t *testing.T) {
 			t.Error("TokenEconomizer processes did not end before the temporary folders go")
 		}
 	})
-	h := hcRunner{t: t, env: childEnv(os.Environ(),
+	h := hcRunner{t: t, env: launchEnv(childEnv(os.Environ(),
 		hcSession+"="+testPrefix+randomHex(t, 4),
 		"XDG_CONFIG_HOME="+filepath.Join(s.dir, "herdr", "config"),
 		"XDG_STATE_HOME="+filepath.Join(s.dir, "herdr", "state"),
-	)}
+	))}
 
 	// Stop is the last hc call: status and get start a stopped core again.
 	// The cleanup comes before the start, so that a start that fails after
@@ -348,11 +348,11 @@ func TestMembersSendMessages(t *testing.T) {
 		t.Fatalf("session names = %v, want t-lead-<run> and t-developer-<run>", names)
 	}
 
-	h := hcRunner{t: t, env: childEnv(os.Environ(),
+	h := hcRunner{t: t, env: launchEnv(childEnv(os.Environ(),
 		hcSession+"="+testPrefix+randomHex(t, 4),
 		"XDG_CONFIG_HOME="+filepath.Join(dir, "herdr", "config"),
 		"XDG_STATE_HOME="+filepath.Join(dir, "herdr", "state"),
-	)}
+	))}
 	t.Cleanup(func() {
 		h.try("kill", "lead")
 		h.try("kill", "developer")
@@ -515,6 +515,10 @@ func runClaude(workdir string, o *claude.Output, args []string, prompt string) (
 	}
 	return out, nil
 }
+
+// launchEnv returns env for a core that hc starts with no agent-team start, with
+// what the launch scripts need: the variables of env.
+func launchEnv(env []string) []string { return append(env, session.MemberEnv(env, nil)) }
 
 // pidsOf returns the PIDs of the processes that match.
 func pidsOf(match func(teamcore.Process) bool) ([]int, error) {

@@ -20,6 +20,17 @@
   sees them in a review. It holds names and no values, because the file is in git. `start` prints the names that it passed, that are not set,
   and that members often need and did not get. It prints no value. There is no setting for the `PATH`: the one of the caller has the `bin/`
   folder of the environment already, and no rule of a single project goes into the command.
+- **The launch script makes the environment of a member.** The terminal of a member had 34 variables of the service manager
+  of the user, also `SSH_AUTH_SOCK`, which `start` did not pass
+  ([LC5](../10-research/50-start-stop-probes.md#live-checks-of-start-and-stop)). agent-team does not control how herdr starts a
+  core. So `start` hands the variables over in one variable, `AGENT_TEAM_MEMBER_ENV`, and the launch script starts Claude Code
+  with these, with its own and with no others.
+  - One variable, and not a file or the arguments: it has the token. A file would keep it, and each user of the machine can read arguments.
+    The commands keep this variable from `hc` and from the shells of the app, as they do with the token itself.
+  - A launch with no such variable fails. Else a member would get the variables that nobody chose, and nobody would see it.
+    So a core that `hc` starts with no `agent-team start` runs no member.
+  - The five variables that herdr sets for a terminal ([list](../20-config-generator.md#72-project-files)) stay. They describe the terminal
+    of herdr, and the `TERM` of the caller describes another one. A name in `pass_env` has the value of the caller here too.
 - **A private herdr name for each member.** Its launch sets `HC_SESSION` to its own name and removes the other variables of herdr.
   So `hc` in a script of a member reaches an empty core, and not the team and not the core of the user. `stop` ends such cores too.
 - **Three rules of the guard**, for the direct calls of a member: it does not read the environment of a process or a login file, it does not
@@ -113,6 +124,8 @@ the name of the login file in any folder.
 
 - **`hc server status` as the check.** It starts the core that it looks for.
 - **All variables of the caller but some.** The next key of a user is in no list. A shell of a user had 96 variables, and the members need 9 of them.
+- **A list of the names that the launch script removes.** The service manager of another user has other names.
+- **`env -i` with the variables as arguments.** Each user of the machine could read the token.
 - **A pattern in `pass_env`, such as `AWS_*`.** Nobody sees which names it passes.
 - **A refusal of each login in the environment of the caller.** The list keeps it away already.
 - **A broker for `hc`.** herdr checks no client, so it adds a process and no limit.

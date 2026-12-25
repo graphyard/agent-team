@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Not sh: some shells drop a variable with a name that is no shell name, and the
+# test would not see it. bash sets these three for each program.
+exec env -u PWD -u SHLVL -u _ -0

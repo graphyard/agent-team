@@ -111,7 +111,7 @@ decision, 2026-12-09, [ADR 0001](90-decisions/0001-claude-isolation-for-team-mem
   `HC_SESSION` gives it its own socket. State goes to `$XDG_STATE_HOME`.
   (Verified.)
 - Terminals inherit `XDG_CONFIG_HOME`, `XDG_STATE_HOME` and `HC_SESSION`
-  from the core. The persona launch wrapper must unset the two `XDG_*`
+  from the core. The persona launch wrapper must remove the two `XDG_*`
   variables, or tools such as `gh` and `git` read the wrong config. (Verified.)
 - Claude Code reports its status to herdr itself (OSC 7501). Startup to
   ready is 0.5 to 0.8 s. Three personas in parallel take about 0.55 s. (Measured.)
@@ -294,8 +294,8 @@ rebuilt_files: ["bin/"]        # optional: ignored files that a rebuild makes ag
 pass_env: [SSH_AUTH_SOCK]      # names of variables that each member gets too
 ```
 
-**The variables of the members.** `agent-team start` passes only these variables of the caller to the members. A name
-that the caller does not have is left out. The reasons for a list are in
+**The variables of the members.** `agent-team start` passes only these variables of the caller to the members, with the
+values of the caller. A name that the caller does not have is left out. The reasons for a list are in
 [ADR 0053](90-decisions/0053-start-and-stop.md).
 
 | Variable | Why a member needs it |
@@ -303,7 +303,7 @@ that the caller does not have is left out. The reasons for a list are in
 | `PATH` | The programs of the user |
 | `HOME`, `USER`, `LOGNAME`, `SHELL` | git, ssh, compilers and the shell of Claude Code look there for the user and the folders |
 | `LANG`, `LANGUAGE`, `LC_*`, `TZ` | The language, the characters and the time in the output of programs |
-| `TERM`, `COLORTERM` | The colors of the screen |
+| `TERM`, `COLORTERM` | The colors of the screen. A member has the values of its own terminal, which herdr sets, unless `pass_env` names them. |
 | `TMPDIR` | The folder for temporary files, which the guard trusts too |
 | `XDG_RUNTIME_DIR` | The socket of the core is there |
 | `XDG_DATA_HOME`, `XDG_CACHE_HOME` | `agent-team` in a member finds the work folder and the caches with them |
@@ -313,10 +313,16 @@ that the caller does not have is left out. The reasons for a list are in
 `CLAUDE_CONFIG_DIR` to the Claude config of the session, `AGENT_TEAM_USER_CLAUDE_DIR` to the Claude config folder of the
 user, for the guard, and `CLAUDE_CODE_OAUTH_TOKEN`, the login of the members.
 
+The terminal of a member can have more variables than `start` gave to `hc server start`, such as those of the service
+manager of the user. So `start` also puts the variables of the members into one variable, `AGENT_TEAM_MEMBER_ENV`, and
+the [launch script](#92-launch) starts Claude Code with these, with its own, and with no others. It keeps five
+variables of the terminal: `TERM`, `COLORTERM`, `TERM_PROGRAM`, `TERM_PROGRAM_VERSION` and `OSC7577_TOKEN`. herdr sets
+them, and the screen and the status of a member can need them.
+
 `pass_env` is a list of different names of variables, for all members. It has no pattern such as `AWS_*`, because a
 person must see each name, and no value, because the file is in git. A command that reads `project.yaml` refuses a name
 that agent-team sets for each member (`XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `GIT_CONFIG_*`,
-`AGENT_TEAM_USER_CLAUDE_DIR` and `DISABLE_AUTOUPDATER`), and one that is a login or a setting of the Claude session or
+`AGENT_TEAM_USER_CLAUDE_DIR`, `AGENT_TEAM_MEMBER_ENV` and `DISABLE_AUTOUPDATER`), and one that is a login or a setting of the Claude session or
 the core of the caller (`HC_*`, `CLAUDE*`, `ANTHROPIC_*` and `AI_AGENT`). The build writes the names into the manifest,
 and `start` reads them there.
 
@@ -2388,7 +2394,9 @@ end. Python starts and compiles the script at each call.
 
 A POSIX shell script that:
 
-1. Unsets `XDG_CONFIG_HOME` and `XDG_STATE_HOME`.
+1. Sets the variables that `agent-team start` hands over in
+   `AGENT_TEAM_MEMBER_ENV` ([section 7.2](#72-project-files)), and fails when
+   that variable is not set or empty.
    Then, when the team has a work folder (`Team.WorkRoot`, not empty), runs
    `mkdir -p -- <work root> || exit 1` with the path shell-quoted, so that
    the folder exists before Claude starts, and the script stops when
@@ -2400,15 +2408,17 @@ A POSIX shell script that:
    persona value is used, except for a variable of a core tool (section
    7.7). Each `env` key must be a shell variable name (a
    letter or `_`, then letters, digits or `_`), or the build fails.
-   Then it unsets `HC_SOCKET`, `HC_SCOPE`, `HC_TERMINAL_ID` and
-   `HC_TERMINAL_SOCKET`, and exports `HC_SESSION`, the private herdr name of
-   the member, which is the name of its Claude session. So `hc` in a script of
+   Then it exports `HC_SESSION`, the private herdr name of
+   the member, which is the name of its Claude session.
+3. `exec`s the provider command with every argument from 9.1, through
+   `env -u <name>` for each other variable of its environment. It keeps only
+   the variables of steps 1 and 2 and the five of the terminal (section 7.2).
+   So the member has no other variable of herdr, and `hc` in a script of
    a member never reaches the core of the team
-   ([ADR 0053](90-decisions/0053-start-and-stop.md)).
-3. `exec`s the provider command with every argument from 9.1, using
-   absolute paths.
+   ([ADR 0053](90-decisions/0053-start-and-stop.md)). The arguments of `env`
+   have names and no values, because each user of the machine can read them.
 
-It takes no input and has the same effect every time it runs.
+Its only input is its environment. It has the same effect every time it runs.
 
 ### 9.3 herdr outputs
 

@@ -6,7 +6,7 @@ Linux. The probes settle P4b and P10 of the
 S2a1 of the [orchestrator design](../40-orchestrator.md). Later probes tried one window of
 the app for several cores, the start and the end of a core, and, on 2026-12-24, a first
 message to a member on the trust prompt, members with a Claude config of their own, members with a private herdr name
-and listed variables, and `claude auth status`.
+and listed variables, and `claude auth status`. The last ones ran `agent-team start` and `stop` with real members.
 
 The user ran these probes outside the team. Each probe had its own core with an
 `at-test-*` name and scratch XDG folders. The cores are stopped. The running
@@ -190,7 +190,8 @@ hc 0.1.23, Claude Code 2.1.358, Linux, 2026-12-24. The setup was that of Y3 to Y
 | Z4 | `hc ls --json` with the private name | Exit 0, and no terminal. With the name of the team core, the same command showed both members. The probe found no process of a core with the private name after the call. `hc server stop` with that name then gave exit 0 and `"stopped":true`. |
 | Z5 | The screen of a member that is `idle` | A part of the banner is an animation. The last line is the footer. |
 
-Result: a member needs none of the variables of herdr and none of the other variables of the user. Whether the
+Result: a member needs none of the four removed variables of herdr and none of the other variables of the user. That the core
+got 14 variables does not say what a member has: [LC5](#live-checks-of-start-and-stop) found more. Whether the
 call of Z4 left a core for a time is not settled.
 
 ## What `claude auth status` says
@@ -207,6 +208,35 @@ Claude Code 2.1.358, Linux, 2026-12-24. Each of the 15 cases had a throwaway con
 | Q6 | The time of a call, and a search for the token in the files of the throwaway folder | | 0.1 to 0.2 seconds. It is in no file. |
 
 Result: the command shows which login wins, except `ANTHROPIC_AUTH_TOKEN`. It does not say if a token is valid.
+
+## Live checks of start and stop
+
+hc 0.1.23, Claude Code 2.1.358, Linux, 2026-12-24, at a load of about 124. The checks ran `agent-team start`, `status` and
+`stop` in scratch projects.
+
+**LC5: the variables of a member.** A member ran a script that writes the names of its variables, and no value. It had 84.
+The caller of `start` had not passed 34 of them, and `start` had said so for `SSH_AUTH_SOCK`.
+
+| From where | How many | Which |
+|---|---|---|
+| The list, from the caller | 12 | `PATH`, `HOME`, `TERM` and others |
+| The launch script | 13 | The four `GIT_CONFIG_*`, `HC_SESSION` and others |
+| `start` | 2 | `CLAUDE_CONFIG_DIR`, `AGENT_TEAM_USER_CLAUDE_DIR` |
+| Claude Code, by the prefix `CLAUDE` | 13 | `CLAUDE_CODE_SESSION_ID`, `CLAUDE_PID` and others |
+| A shell | 3 | `PWD`, `SHLVL`, `_` |
+| The service manager of the user | 34 | `SSH_AUTH_SOCK`, `DBUS_SESSION_BUS_ADDRESS`, `DISPLAY`, `DOCKER_HOST`, `XAUTHORITY` and others |
+| Claude Code, for its commands (*inference*) | 4 | `AI_AGENT`, `COREPACK_ENABLE_AUTO_PIN`, `GIT_EDITOR`, `NoDefaultCurrentDirectoryInExePath` |
+| herdr, for a terminal (*inference*) | 3 | `OSC7577_TOKEN`, `TERM_PROGRAM`, `TERM_PROGRAM_VERSION` |
+
+How it was found: each of the 34 names is in the output of `systemctl --user show-environment`. Two marked variables
+that only the caller had did not reach the member. That herdr starts its core through this manager is an *inference*.
+
+Result: the environment of `hc server start` does not limit what a member has. The launch script must do it
+([ADR 0053](../90-decisions/0053-start-and-stop.md)).
+
+**LC1: a token that is not valid.** `start --task` with a made-up token gave exit 0 after 2.3 seconds and said `ready`. The
+status right after it was `working`. 15 seconds later, `status` showed `blocked` with
+`auth: Not logged in · Please run /login`. Result: `start` does not see a wrong token, and `status` does after the first turn.
 
 ## What the docs and the schema say
 
@@ -294,7 +324,7 @@ view hc server stop; sleep 5; cores
 - The end of a core on a loaded machine, or with a real team.
 - A `herdr-core hold` with no `herdr-core serve`, for example after a crash.
 - An `hc send` to a member after its trust prompt was accepted, and the exit code of X1.
-- What a member with an expired or wrong token does. `claude auth status` does not show it (Q3).
+- What a member with an expired token does. A wrong one: LC1.
 - Whether `status_ms` of `hc get` is the time of the last change of the status.
 - Whether a `Read` deny rule of Claude Code covers `/proc/<pid>/environ` and a login file through a link.
 - A second start with the config that the first one left, and a refresh of the login of Y12.
