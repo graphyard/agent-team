@@ -52,7 +52,7 @@ func configReads() []string {
 		"git config --name-only -l", "git config --includes user.name", "git --no-pager config user.name",
 		"git remote", "git remote -v", "git remote show", "git remote get-url origin", "git remote prune origin",
 		"git remote update", "git remote -v update", "git remote set-head origin -a",
-		"git init", "export GIT_CONFIG_GLOBAL=/dev/null; git init", "git init -q ../again", gitStatus, "git log -1",
+		"git init -q ../again", gitStatus, "git log -1",
 		"git branch b1", "git checkout -q -b b2",
 		"git switch -q -c b3", "git fetch -q", "git commit -q --allow-empty -m config", "git worktree add -q ../wt2",
 		"git submodule sync", "git submodule set-branch -b main sub", "git submodule deinit -f sub",
@@ -72,15 +72,28 @@ func configForms() []string {
 }
 
 // gitTemplate is a repository with a linked worktree, a submodule, a remote and
-// a home folder, all below dir. Each form runs in a copy of it.
+// a home folder, all below dir. It also has another repository, an empty folder,
+// a folder with a git config that names a template, and programs that run a
+// command or write a file. Each form runs in a copy of it.
 type gitTemplate struct{ dir string }
+
+// gitPrograms are the files of the template that are programs: the name and the
+// text of each.
+func gitPrograms() map[string]string {
+	return map[string]string{
+		"bin/crontab": "exit 0", "template/hooks/post-checkout": "exit 0",
+		"bin/run-words":  `if [ "$1" = -x ]; then shift 2; fi; exec "$@"`,
+		"bin/run-text":   `exec sh -c "${1#--do=}"`,
+		"bin/write-file": `for p; do :; done; p=${p#--out=}; p=${p#-o}; echo x >"${p#a:}"`,
+	}
+}
 
 // gitFormEnv returns the environment of git in the copy at dir. The crontab
 // of its bin folder does nothing, so that git maintenance does not reach the
 // scheduler of the user.
 func gitFormEnv(dir string) []string {
 	return append(testutil.WithoutGitVars(os.Environ()),
-		"PATH="+filepath.Join(dir, "bin")+":"+os.Getenv("PATH"), "HOME="+filepath.Join(dir, "home"),
+		"PATH="+filepath.Join(dir, "bin")+":"+os.Getenv("PATH"), "HOME="+filepath.Join(dir, "home"), "S="+dir,
 		"XDG_CONFIG_HOME=", "GIT_CONFIG_NOSYSTEM=1", "GIT_EDITOR=echo text >", "GIT_TERMINAL_PROMPT=0",
 		"GIT_ALLOW_PROTOCOL=file", "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.invalid",
 		"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.invalid")
@@ -90,17 +103,23 @@ func newGitTemplate(t *testing.T) gitTemplate {
 	t.Helper()
 	dir := t.TempDir()
 	mkdirs(t, filepath.Join(dir, "home"), filepath.Join(dir, "bin"), filepath.Join(dir, "template", "hooks"),
-		filepath.Join(dir, "repo"), filepath.Join(dir, "sub"))
-	for path, text := range map[string]string{
-		"bin/crontab": "#!/bin/sh\nexit 0\n", "template/hooks/post-checkout": "#!/bin/sh\nexit 0\n",
-	} {
+		filepath.Join(dir, "repo", "docs"), filepath.Join(dir, "sub"), filepath.Join(dir, "fresh"),
+		filepath.Join(dir, "over", "git"), filepath.Join(dir, "other", "docs"))
+	for path, text := range gitPrograms() {
 		//nolint:gosec // G306: a program of the test
-		err := os.WriteFile(filepath.Join(dir, path), []byte(text), 0o700)
+		err := os.WriteFile(filepath.Join(dir, path), []byte("#!/bin/sh\n"+text+"\n"), 0o700)
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	writeFile(t, filepath.Join(dir, "repo", "f.cfg"), "[a]\n\tb = v\n")
+	for path, text := range map[string]string{
+		"repo/f.cfg": "[a]\n\tb = v\n", "repo/docs/x": "x\n", "other/docs/x": "x\n",
+		"repo/write.py":   "import os, sys\nopen(os.path.expanduser(sys.argv[1]), 'w').write('x')\n",
+		"over/.gitconfig": "[init]\n\ttemplateDir = " + filepath.Join(dir, "template") + "\n",
+		"over/git/config": "[init]\n\ttemplateDir = " + filepath.Join(dir, "template") + "\n",
+	} {
+		writeFile(t, filepath.Join(dir, path), text)
+	}
 	git := func(folder string, args ...string) {
 		cmd := exec.CommandContext(t.Context(), "git", args...) //nolint:gosec // G204: git on folders of the test
 		cmd.Dir, cmd.Env = filepath.Join(dir, folder), append(gitFormEnv(dir), "GIT_TEMPLATE_DIR=")
@@ -113,10 +132,13 @@ func newGitTemplate(t *testing.T) gitTemplate {
 	git("", "init", "-q", "--bare", "-b", "main", far)
 	git("sub", "init", "-q", "-b", "main")
 	git("sub", "commit", "-q", "--allow-empty", "-m", "s")
+	git("other", "init", "-q", "-b", "main", "--template="+filepath.Join(dir, "template"))
+	git("other", "config", "o.x", "v")
 	git("repo", "init", "-q", "-b", "main")
 	git("repo", "submodule", "--quiet", "add", filepath.Join(dir, "sub"), "sub")
 	git("repo", "add", "-A")
 	git("repo", "commit", "-q", "-m", "first")
+	git("repo", "commit", "-q", "--allow-empty", "-m", "second")
 	for _, name := range []string{"origin", "two", "three", "four"} {
 		git("repo", "remote", "add", name, far)
 	}
@@ -143,6 +165,7 @@ func (g gitTemplate) copy(t *testing.T) string {
 	}
 	for _, name := range []string{
 		"repo/.git/config", "repo/.git/worktrees/tree/gitdir", "tree/.git", "tree/.gitmodules", "repo/.gitmodules",
+		"over/.gitconfig", "over/git/config",
 	} {
 		path := filepath.Join(dir, name)
 		data, err := os.ReadFile(path) //nolint:gosec // G304: a file of the test
@@ -181,8 +204,58 @@ func gitSettings(t *testing.T, dir string) map[string]string {
 }
 
 func expandGitForm(form, dir string) string {
-	return strings.NewReplacer("{template}", filepath.Join(dir, "template"), "{repo}", filepath.Join(dir, "repo")).
-		Replace(form)
+	return strings.NewReplacer("{template}", filepath.Join(dir, "template"), "{repo}", filepath.Join(dir, "repo"),
+		"{bare}", filepath.Join(dir, "far.git"), "{fresh}", filepath.Join(dir, "fresh"),
+		"{over}", filepath.Join(dir, "over")).Replace(form)
+}
+
+// run runs form in bash, in the linked worktree of the copy at dir.
+func (gitTemplate) run(t *testing.T, dir, form string) {
+	t.Helper()
+	//nolint:gosec // G204: the forms of the test
+	bash := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", expandGitForm(form, dir))
+	bash.Dir, bash.Env = filepath.Join(dir, "tree"), gitFormEnv(dir)
+	out, err := bash.CombinedOutput()
+	if err != nil && !isExit(err) {
+		t.Fatalf("bash: %v\n%s", err, out)
+	}
+}
+
+// effects returns, for each form, whether it changes a config or a hook of the
+// repository, or a file of the home. It returns when each form ran.
+func (g gitTemplate) effects(t *testing.T, forms []string) []bool {
+	t.Helper()
+	found := make([]bool, len(forms))
+	t.Run("git", func(t *testing.T) {
+		for i, form := range forms {
+			t.Run(form, func(t *testing.T) {
+				t.Parallel()
+				dir := g.copy(t)
+				before := gitSettings(t, dir)
+				g.run(t, dir, form)
+				found[i] = !maps.Equal(before, gitSettings(t, dir))
+			})
+		}
+	})
+	return found
+}
+
+// decisions returns the decision of the guard for each form, in the linked
+// worktree of the template. The rule protected refuses a program that names a
+// file of git, and the rule git-config a git command: both give ruleGitCfg here.
+func (g gitTemplate) decisions(t *testing.T, guard guardHook, forms []string) []string {
+	t.Helper()
+	inputs := make([]string, len(forms))
+	for i, form := range forms {
+		inputs[i] = hookInput(t, guardBash, filepath.Join(g.dir, "tree"), commandInput(expandGitForm(form, g.dir)))
+	}
+	decisions := batchDecisions(t, guard, inputs, "HOME="+filepath.Join(g.dir, "home"))
+	for i, decision := range decisions {
+		if decision == ruleProtected {
+			decisions[i] = ruleGitCfg
+		}
+	}
+	return decisions
 }
 
 // TestGuardGitConfigAgreesWithGit runs many forms of git in a linked worktree
@@ -198,30 +271,11 @@ func TestGuardGitConfigAgreesWithGit(t *testing.T) {
 	planted := `python3 -c 'open("../repo/.git/config", "a").write("[x]\n")'`
 	forms := append(append(append(configWrites(), configReads()...), configForms()...), listed...)
 	forms = append(forms, planted)
-	inputs, effects := make([]string, len(forms)), make([]bool, len(forms))
-	t.Run("git", func(t *testing.T) {
-		for i, form := range forms {
-			inputs[i] = hookInput(t, guardBash, template.dir, commandInput(expandGitForm(form, template.dir)))
-			t.Run(form, func(t *testing.T) {
-				t.Parallel()
-				dir := template.copy(t)
-				before := gitSettings(t, dir)
-				command := expandGitForm(form, dir)
-				//nolint:gosec // G204: the forms of the test
-				bash := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", command)
-				bash.Dir, bash.Env = filepath.Join(dir, "tree"), gitFormEnv(dir)
-				out, err := bash.CombinedOutput()
-				if err != nil && !isExit(err) {
-					t.Fatalf("bash: %v\n%s", err, out)
-				}
-				effects[i] = !maps.Equal(before, gitSettings(t, dir))
-			})
-		}
-	})
+	effects := template.effects(t, forms)
 	// The member has no git class, so no other rule reads the forms of git.
-	decisions := batchDecisions(t, newGuardHook(t, newGuardFixture(t), memberSolo), inputs)
+	decisions := template.decisions(t, newGuardHook(t, newGuardFixture(t), memberSolo), forms)
 	last := len(forms) - 1
-	want := agreement{forms: 119, effects: 69, listed: 20}
+	want := agreement{forms: 132, effects: 84, listed: 35}
 	wrong := compareEffects(want, ruleGitCfg, forms[:last], effects[:last], decisions[:last], listed)
 	for i, form := range forms[:last] {
 		if !effects[i] && decisions[i] != pass {
@@ -249,7 +303,7 @@ func TestGuardGitConfig(t *testing.T) {
 	} {
 		t.Run(member.name, func(t *testing.T) {
 			t.Parallel()
-			compared := testutil.CountCases(t, 91)
+			compared := testutil.CountCases(t, 89)
 			g := newGuardHook(t, f.fresh(t), member.name)
 			// An option that no table lists is read both ways, and each way must be a read.
 			writes := append(configWrites(), "git config --frob x user.name")

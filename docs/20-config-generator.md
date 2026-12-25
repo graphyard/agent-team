@@ -1769,7 +1769,12 @@ way that applies to it, is the contract. A form on the list that passes is a P1
 defect. A passing form outside the list is not a finding, at most a note "out
 of scope" (the list in **What the guard does not see**). The list grows only on
 evidence: a real slip in the refusal log or in the archive, taken up at an
-improve step, not a new idea of a review. The guard also reads the keywords
+improve step, not a new idea of a review. The list does not limit two rules:
+`secret-read`, and `git-config` with its part of `protected` (rule B), read the
+words of each program, because one write of a git config, or one read of a
+login, is enough for harm. For these two, a form that passes is a finding only
+when it breaks a written rule (S1 and S2, and A to C, below). Each other form is
+of a kind that their lists "Not covered by" name. The guard also reads the keywords
 `time` and `coproc`, and `-exec`, `-execdir`, `-ok` and `-okdir` of `find`
 (below). They are not on the list, so a form of them that passes is not a
 defect.
@@ -1803,7 +1808,7 @@ The reason of a refusal starts with the name of its rule, for example
 | `destructive` | a command of operating rule 1 on a built path (below) |
 | `sed` | `sed` with `-i` or `--in-place` |
 | `no-input` | `cat` with no file, no `<` and no pipe into it: it waits for input that never comes |
-| `protected` | an edit of a protected file (below) by a file tool, a redirection, `tee`, or the destination of `cp`, `mv`, `ln`, `install` or `truncate` |
+| `protected` | an edit of a protected file (below) by a file tool, a redirection, `tee`, or the destination of `cp`, `mv`, `ln`, `install` or `truncate`; a program that does not only read and names a git config or a hook (below) |
 | `secret-read` | for each member: a read of the environment of a process or of a login file of Claude Code (below) |
 | `git-config` | for each member: a git command that writes a git config or a hook (below) |
 | `hc` | for each member: herdr, the commands that control the team, and a change of an `HC_*` variable (below) |
@@ -2105,29 +2110,60 @@ the token of the members.
 | What | Refused | Not refused |
 |---|---|---|
 | `Read` and `Grep` | a path that is a secret, also through a link; `Grep` in a folder that holds a secret at any depth, such as `/proc` or the home folder | `Glob`, which prints names only |
-| A word of a command, the file of a `<`, and the part of a word after an option letter, `=`, `@`, `<`, `,` and `:` | it names a secret after links and `..` are resolved. The guard expands braces first. A glob, and a variable that it does not know, count as any text: `/proc/$p/environ`, `"$D/.credentials.json"`. For the login file, a literal word must name a file that exists | a path whose last part is a variable the guard does not know |
-| `grep -r`, `grep -R` and `rg` | a folder that holds a secret at any depth, a folder behind an unknown variable whose text ends in `/.claude`, and no folder when the working folder holds one | another folder, such as `projects/` with the transcripts |
+| A word of a call, the file of a `<`, and the part of a word after an option letter, `=`, `@`, `<`, `,` and `:` | it names a secret after links and `..` are resolved (rules S1 and S2). For the login file, a literal word must name a file that exists | a path whose last part starts with a text that the guard does not know (`cat "$f"`, `cat "$D/$f.json"`), but for the environment of a process |
+| `grep` with `-r`, `-R`, `-d recurse` or `--directories=recurse`, and `rg` | a folder that holds a secret at any depth, a folder behind an unknown variable whose text ends in `/.claude`, and no folder when the working folder holds one | another folder, such as `projects/` with the transcripts |
 | `find` | `-exec` and its forms, and a call with `xargs`, below such a folder | a `-name` that matches no secret; `find` alone, which prints names |
 | `cd` | as the only command of its call, a folder `/proc/<x>`. In a subshell, the guard reads the words after the `cd` in its folder | each other folder |
 | `ps` | an `e` in an option group with no dash (`ps e`, `ps auxe`), and `-E` of macOS | `ps -e`, `ps -ef`, `ps aux`, `ps -o etime` |
 | `echo`, `printf`, `ls`, `stat`, `test`, `git` without `--no-index`, and the pattern of `grep` | nothing | a text with the name of a secret |
 
-The guard knows the value of `HOME`, `CLAUDE_CONFIG_DIR` and
-`AGENT_TEAM_USER_CLAUDE_DIR`, and of a variable that the call sets one time to
-a fixed text (`C=/repo; grep -r x $C/.claude`).
+Two rules say which text of a call names a path:
+
+- **S1, each word.** The rule looks at each word of a call, also at the words
+  of a wrapper (`xargs -a <file>`), and not at the words of `echo` and the other
+  programs of the last row. An option `-C`, `--chdir` or `--directory` of a
+  program counts as a `cd` for the words of its command: `tar -C <folder>`,
+  `env --chdir=<folder>`. The rule `parse` refuses a command whose options name
+  more than 64 folders, because the guard looks at each word in each folder, and
+  a call with 200 options `-C` ran past its time limit. A text of more than 4096 characters is no path, because
+  the system opens none.
+- **S2, any text.** A glob, an escape or an expansion that the guard does not
+  read as bash does counts as any text. The guard expands braces, reads the
+  escapes of `$'...'`, and knows the value of `HOME`, `CLAUDE_CONFIG_DIR` and
+  `AGENT_TEAM_USER_CLAUDE_DIR`, and of a variable that the call sets one time to
+  a fixed text (`C=/repo; grep -r x $C/.claude`). For `${x:-<text>}` and the like,
+  it reads the text too. So `/proc/$p/environ`, `"$D/.credentials.json"` and
+  `~/.claude/.[^x]redentials.json` are refused. In a folder that the guard
+  knows, it looks which files the pattern can name: `jq ".$key" package.json`
+  passes in a folder with no login file.
+
+`TestGuardSecretFormsAgreeWithBash` makes its forms from these two rules.
 
 **Not covered by `secret-read`** (`TestGuardSecretReadAgreesWithBash` runs each
 line that starts with a command, and many forms more, with a made-up secret):
 
 - `read -r p <<< ~/.claude/.credentials.json; cat "$p"` and each other way to
-  set a variable than `p=<text>`.
+  set or change a variable than `p=<text>`.
+- `a=(~/.claude/.credentials.json); cat "${a[0]}"`: the same with an array.
+- `p=/proc/self/environX; cat "${p%X}"`: the same with a changed value.
 - `echo ~/.claude/.credentials.json | xargs cat`: a name that another program
   prints.
 - `cat $(echo /proc/self/environ)`: the same in a substitution.
+- `trap 'cat /proc/self/environ' EXIT`: a command in a quoted text, which a
+  program such as `trap`, `script -c` or `flock -c` runs. Such a text can also be
+  a commit message or a report that only names the file.
 - `tar cf - ~/.claude`: a copy of the whole folder.
 - `cp -r ~/.claude x; cat x/.credentials.json`: the same with `cp`.
+- `ln -s ~/.claude y; cat y/.credentials.json`: a link to the whole folder.
+- `diff -rN ~/.claude docs`: a program other than a search that reads a whole
+  folder.
 - `python3 -c 'print(open("/proc/self/environ").read())'`: each program that
   reads a file which its script names.
+- `echo x | sed 'r /proc/self/environ'`: the same with `sed`.
+- `awk 'BEGIN { while ((getline l < "/proc/self/environ") > 0) print l }'`: the
+  same with `awk`.
+- `git diff --no-index docs ~/.claude`: a `git` command that prints a
+  file.
 - `env`: the variables of the member itself. The token is not among them.
 - An MCP tool.
 
@@ -2142,16 +2178,53 @@ next git command of the user runs. A hook runs in the same way. So the rule
 | `git config` with an option for an action | `--add`, `--replace-all`, `--unset`, `--unset-all`, `--rename-section`, `--remove-section`, `--edit`, `-e`, also shortened | `--list`, `-l`, `--get` and each `--get-*` |
 | `git config` with neither | two or more words | one word with a dot, which is a read, or none |
 | `git remote` | `add`, `set-url`, `rename`, `remove`, `rm`, `set-branches` | none, `-v`, `show`, `get-url`, `prune`, `update`, `set-head` |
-| `git init` | `--template`, also shortened, and a call that sets `GIT_TEMPLATE_DIR`, or a setting with `GIT_CONFIG_COUNT` and its keys: it writes hooks | without them |
+| `git init` | in a repository that exists (rule C) | in a new folder |
 
 The place of the config (`--global`, `--file` and so on) does not change the
 decision. An action of `git config` that the guard does not know is refused.
 To set up a throwaway repository, a member puts the git commands into a script
 file and runs it.
 
+Three rules say where the guard looks:
+
+- **A, each place of a call.** A git command of the table is refused at each
+  place of a call: as a command, as the words of a program that does not only
+  read (`flock <file> git config a.b c`), and in the text of a quoted word that
+  such a program can run (`git rebase --exec 'git config a.b c'`). The programs
+  that only read or print their words are the list `ONLY_READ` of the guard
+  script, for example `echo` and `grep`. The words of `git commit`,
+  `git log` and the other commands of `GIT_TEXTS` are texts too, and so is the
+  quoted text of the programs of `OTHER_TEXTS`, such as `gh`. A program on no list
+  counts as one that runs its words, so no list of wrappers decides. Behind such
+  a program, the guard does not ask what the next program does with its words:
+  `flock <file> cat .git/config` is refused too (rule B). `awk` with the option
+  `-i` does not only read, because a library such as `inplace` writes the file.
+- **B, a program that names the file.** A program that is not known to only read
+  may not name the config of a repository or of the user, or a hook, also as the value of
+  an option and in a quoted text: `sort -o .git/config x`. For `cp`, `ln`,
+  `install` and `truncate`, only the destination counts, and for `mv` each path.
+  For `git config` and the commands of `GIT_TEXTS`, only a call with `--output`
+  counts. A path that a variable builds counts when its text still names the file:
+  `"$D/.git/config"`, and not `.git/$f`.
+  `cp` or `rsync` of a folder with a `.git`, or of a `.git`, over or into a
+  repository that exists is refused. The refusal has the name `protected`.
+- **C, `git init`.** It is refused when its folder is a repository already, or a
+  worktree of one, whatever its options and variables are: a template, which a
+  config, a variable or an option can name, writes hooks. The folder with a
+  `.git`, a bare repository and a `.git` are repositories, also as the value of
+  `--separate-git-dir`, `--git-dir` and `GIT_DIR`. A `git init` that git itself
+  runs, as in `git bisect run`, is always refused, because git gives it its own
+  repository. The guard uses the folder of the last `cd` of the subshell or of
+  the quoted text.
+
+`TestGuardGitFormsAgreeWithGit` makes its forms from these three rules, with
+programs that no list has.
+
 **Not covered by `git-config`** (`TestGuardGitConfigAgreesWithGit` runs each
-line and compares the files). These write the remote, the branch or the
-filter that git itself chooses, and no program:
+line and compares the files). The first kind is a git command that writes keys of
+git itself: one that records the upstream of a branch, a remote, a filter or a
+submodule, or turns on a sparse checkout. `TestGuardGitConfigListNamesNoProgram`
+checks that none of these lines writes a key that can name a program:
 
 - `git checkout -q --track -b n1 origin/main`
 - `git switch -q -c n1 origin/main`
@@ -2159,14 +2232,20 @@ filter that git itself chooses, and no program:
 - `git branch --unset-upstream follows`
 - `git branch -d follows`
 - `git branch -m follows renamed`
+- `git branch -M follows forced`
+- `git branch -c follows copied`
+- `git branch n2 origin/main`
+- `git branch --track n3 origin/main`
+- `git checkout -q -b n4 origin/main`
 - `git push -q -u origin wt`
 - `git fetch --set-upstream origin main`
 - `git pull -q --set-upstream origin main`
 - `git worktree add -q -b n1 ../n1 origin/main`
 - `git branch --edit-description`
-- `git init --shared`
 - `git fetch -q --filter=blob:none origin`
 - `git sparse-checkout set docs`
+- `git sparse-checkout init`
+- `git sparse-checkout disable`
 - `git submodule init`
 - `git submodule add ../sub new`
 - `git submodule update --init`
@@ -2174,11 +2253,23 @@ filter that git itself chooses, and no program:
   repository.
 - `git maintenance start --scheduler=crontab`: the same.
 
-One form can write a hook:
+The other kinds can write each key and each hook:
 
-- `printf '[init]\n\ttemplateDir = ../template\n' >g; export GIT_CONFIG_GLOBAL="$PWD/g"; git init`:
-  a config file that the member wrote. `GIT_CONFIG_GLOBAL` also keeps the config
-  of the user out of a throwaway repository, so the guard does not refuse it.
+- `printf 'git config a.b c\n' >s.sh; sh s.sh`: a script that a member runs.
+- `python3 -c 'open("../repo/.git/config", "a").write("[x]\n")'`: a program
+  of `OTHER_TEXTS` whose script names the file or runs git.
+- `sed -n 'w ../repo/.git/config' f.cfg`: the same with `sed`.
+- `awk 'BEGIN { print "x" >"../repo/.git/config" }'`: the same with `awk`.
+- `read -r f <<< config; echo x >../repo/.git/$f`: a path that a variable or a
+  program builds. So is the folder of a `git init` that a variable names.
+- `echo a.b c | xargs git config`: words that another program prints.
+- `tar cf - -C ../other .git | tar xf - -C ../repo`: a copy of a whole folder
+  with another program than `cp` and `rsync`.
+- `ln -s ../repo/.git g; cp f.cfg g/config`: a link to a whole folder that the
+  same call makes.
+- `GIT_EDITOR='git config a.b c; true' git commit -q --allow-empty`: a command in
+  the value of a variable.
+- `git -c alias.w='config a.b c' w`: an alias.
 
 **herdr.** herdr checks no client, so a member that runs it can type into
 another member. The rule `hc` refuses:
@@ -2228,7 +2319,7 @@ protects.
 
 The guard checks the path of a redirection or `tee` only when it knows the
 path. A path that a variable, a substitution or a brace expansion builds is not
-checked, for each protected file above: with `CLAUDE_CONFIG_DIR` set,
+checked, for each protected file above but the config and the hooks of git, where rule B says which path counts: with `CLAUDE_CONFIG_DIR` set,
 `echo x > "$CLAUDE_CONFIG_DIR/settings.json"` passes. The file tools check each
 path, because their input has the path as text.
 

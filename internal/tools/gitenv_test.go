@@ -205,8 +205,8 @@ func TestTestsStartGitWithoutCallerVariables(t *testing.T) {
 	}
 
 	// The functions that start git by name. Change the number with them.
-	if total != 9 {
-		t.Errorf("checked %d functions that start git, want 9", total)
+	if total != 10 {
+		t.Errorf("checked %d functions that start git, want 10", total)
 	}
 }
 

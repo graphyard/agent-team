@@ -19,9 +19,10 @@ import (
 
 // batchProgram gives each hook input of its standard input to main of the guard
 // script at its first argument, in one python3 process, and prints a JSON list
-// with the output and the error of each call, and the number of times that the
-// call listed a folder. It is a driver of the tests: the guard script does not
-// know it, and the hook runs one call in one process.
+// with the output and the error of each call, the number of times that the call
+// listed a folder, and the number of characters of the paths that it built with
+// os.path.join. It is a driver of the tests: the guard script does not know it,
+// and the hook runs one call in one process.
 //
 // A call must not see another one, so each call starts with the state that a
 // new process has: the record of a lone cd is dropped, the standard input and
@@ -32,7 +33,7 @@ import (
 // script sets when it loads is set again by each call. The constants of
 // the script (MEMBER, SESSION, STATE) and the environment do not change between
 // calls, as they do not between two processes of one fixture.
-const batchProgram = `import contextlib, importlib.util, io, json, signal, sys
+const batchProgram = `import contextlib, importlib.util, io, json, os, signal, sys
 spec = importlib.util.spec_from_file_location("guard", sys.argv[1])
 guard = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(guard)
@@ -48,13 +49,22 @@ def note_list(event, args):
         listed.append(event)
 
 
-listed = []
+def note_join(*parts):
+    path = join(*parts)
+    built.append(len(path))
+    return path
+
+
+join = os.path.join
+listed, built = [], []
+os.path.join = note_join
 sys.addaudithook(note_list)
 signal.signal(signal.SIGALRM, too_slow)
 results = []
 for text in inputs:
     guard.drop(guard.record_path())
     listed.clear()
+    built.clear()
     sys.stdin, out, error = io.StringIO(text), io.StringIO(), ""
     signal.alarm(guard.TIME_LIMIT)
     try:
@@ -62,17 +72,19 @@ for text in inputs:
             guard.main()
     except BaseException as exc:
         error = repr(exc)
-    results.append({"stdout": out.getvalue(), "error": error, "lists": len(listed)})
+    results.append({"stdout": out.getvalue(), "error": error, "lists": len(listed), "built": sum(built)})
 sys.stdin = sys.__stdin__
 print(json.dumps(results))
 `
 
 // batchResult is what batchProgram returns for one call: what main printed, the
-// error that it raised, and how many times it listed a folder.
+// error that it raised, how many times it listed a folder, and how many
+// characters the paths have that it built.
 type batchResult struct {
 	Stdout string `json:"stdout"`
 	Error  string `json:"error"`
 	Lists  int    `json:"lists"`
+	Built  int    `json:"built"`
 }
 
 // runBatch runs the guard script with each of inputs in one process and returns
