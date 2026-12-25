@@ -53,7 +53,7 @@ type member struct {
 	status  string // status is the last status that hc gave, as JSON.
 	// started is the time at which hc run came back. The terminal is older.
 	started time.Time
-	shown   steady // shown is the screen while the member is idle.
+	shown   steady // shown is the screen while the member goes on.
 	// line is the last line of the screen of an idle member without the words of
 	// its mode.
 	line steady
@@ -73,7 +73,10 @@ func (s *steady) held(text string) time.Duration {
 	return time.Since(s.since)
 }
 
-// settled reports whether hc accepts a message to the idle member m with this
+// unseen begins the times of the texts again, after a look that saw no screen.
+func (m *member) unseen() { m.shown, m.line = steady{}, steady{} }
+
+// settled reports whether hc accepts a message to the member m with this
 // screen: the screen stands still, or the terminal is old enough. An empty
 // screen says nothing.
 func (m *member) settled(screen string) bool {
@@ -275,6 +278,7 @@ func (r *run) look(ctx context.Context, m *member) {
 	}
 	if a.code != 0 || err != nil {
 		m.status = a.text() // The next look can work.
+		m.unseen()
 		return
 	}
 	m.status = string(t.Status)
@@ -302,19 +306,20 @@ func (c *connection) coreEnded() bool {
 }
 
 // judge sets ready or reason of m from the status of a program that runs. A
-// program that reported no status gets neither. A member with a task has its
-// message already, so it does not have to settle.
+// program that reported no status gets neither. A member with no task can work
+// too: the hub can send it a message while start waits. A member with a task has
+// its message already, so it does not have to settle.
 func (r *run) judge(ctx context.Context, m *member, report json.RawMessage) {
 	var s status
-	err := json.Unmarshal(report, &s)
+	if json.Unmarshal(report, &s) != nil {
+		s = status{} // A status of another form is as none.
+	}
 	switch {
-	case err != nil:
 	case s.State == stateBlocked:
 		m.reason = "it shows a dialog"
 	case s.State == stateError:
 		m.reason = "it reports an error"
-	case s.App == appClaude && (s.State == stateIdle ||
-		(m.task != "" && (s.State == stateWorking || s.State == stateDone))):
+	case s.App == appClaude && goesOn(s.State):
 		screen := r.read(ctx, m)
 		// Before the words of the mode count, so that a screen without them is a
 		// change too.
@@ -327,6 +332,7 @@ func (r *run) judge(ctx context.Context, m *member, report json.RawMessage) {
 		}
 		m.ready = settled
 	default:
+		m.unseen()
 	}
 }
 

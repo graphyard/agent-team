@@ -1162,11 +1162,12 @@ type memberState struct {
 	want                        string // want is in stderr; "" is ready.
 	// later returns the screen for the time since the start; nil is screen.
 	later func(time.Duration) string
-	read  int               // read is the exit code of hc read with later.
-	run   time.Duration     // run is the time that hc run takes.
-	turns time.Duration     // turns is the time of next since the start.
-	next  func(t *fakeTerm) // next changes the terminal; nil changes nothing.
-	after time.Duration     // after is the time of the end; 0 is at once.
+	read  int           // read is the exit code of hc read with later.
+	run   time.Duration // run is the time that hc run takes.
+	// change changes the terminal at each hc get, by the time since the start,
+	// and returns the exit code of a hc get that fails, or 0. nil changes nothing.
+	change func(t *fakeTerm, since time.Duration) int
+	after  time.Duration // after is the time of the end; 0 is at once.
 }
 
 // show puts the state into the answers of the fake.
@@ -1188,8 +1189,9 @@ func (c *memberState) show(tm *team) {
 	start := time.Now()
 	tm.fake.answer = func(line string, p *program) (int, bool) {
 		since := time.Since(start)
-		if c.next != nil && since >= c.turns && strings.HasPrefix(line, "hc get") {
-			c.next(tm.term(dev))
+		if c.change != nil && strings.HasPrefix(line, "hc get") {
+			code := c.change(tm.term(dev), since)
+			return code, code != 0
 		}
 		if c.later == nil || !strings.HasPrefix(line, "hc read") {
 			return 0, false
@@ -1303,27 +1305,43 @@ func TestMemberStates(t *testing.T) {
 	runStates(t, compared, cases)
 }
 
+const (
+	noMode        = "the screen\n" // noMode is a screen with no words of the mode.
+	settledScreen = noMode + footer
+)
+
+// movingScreen is a screen that moves at each look above the words of the mode.
+func movingScreen(d time.Duration) string {
+	return fmt.Sprintf("snow %d\n%s", d.Milliseconds(), settledScreen)
+}
+
+// turnAt gives a member the status from the time at on.
+func turnAt(at time.Duration, status string) func(*fakeTerm, time.Duration) int {
+	return func(t *fakeTerm, since time.Duration) int {
+		if since >= at {
+			t.Status = status
+		}
+		return 0
+	}
+}
+
 // TestMemberSettles checks when an idle member is ready: its screen stands
 // still, or its terminal is old enough. hc refuses a message before that.
 func TestMemberSettles(t *testing.T) {
 	t.Parallel()
-	const screen = "the screen\n"
-	// snow moves at each look above the words of the mode.
-	snow := func(d time.Duration) string { return fmt.Sprintf("snow %d\n%s%s", d.Milliseconds(), screen, footer) }
-	// until stands still from the time from up to the time to, and snows else.
+	// until stands still from the time from up to the time to, and moves else.
 	until := func(from, to time.Duration) func(time.Duration) string {
 		return func(d time.Duration) string {
 			if d >= from && d < to {
-				return screen + footer
+				return settledScreen
 			}
-			return snow(d)
+			return movingScreen(d)
 		}
 	}
-	turn := func(status string) func(*fakeTerm) { return func(t *fakeTerm) { t.Status = status } }
 	const idle = statusIdle
 	cases := map[string]*memberState{
-		"never still":                {status: idle, later: snow, after: 6 * time.Second},
-		"manual, never still":        {mode: manual, status: idle, later: snow, after: settledAge},
+		"never still":                {status: idle, later: movingScreen, after: 6 * time.Second},
+		"manual, never still":        {mode: manual, status: idle, later: movingScreen, after: settledAge},
 		"still for 1.1 s, then snow": {status: idle, later: until(0, 1100*time.Millisecond), after: settledAge},
 		"snow for 2 s, then still": {
 			status: idle, later: until(2*time.Second, time.Hour), after: 2*time.Second + stillTime,
@@ -1332,40 +1350,122 @@ func TestMemberSettles(t *testing.T) {
 			status: idle, after: 2*time.Second + stillTime,
 			later: func(d time.Duration) string {
 				if d >= time.Second && d < 2*time.Second {
-					return screen
+					return noMode
 				}
-				return screen + footer
+				return settledScreen
 			},
 		},
 		"only blanks at the ends change": {
 			status: idle, after: stillTime,
 			later: func(d time.Duration) string {
-				return screen + footer + strings.Repeat(" ", int(d/readyPoll)%2) + "\n"
+				return settledScreen + strings.Repeat(" ", int(d/readyPoll)%2) + "\n"
 			},
 		},
 		"manual, an empty screen": {mode: manual, status: idle, screen: " \n\n", after: settledAge},
 		"manual, a screen that hc did not give": {
-			mode: manual, status: idle, later: func(time.Duration) string { return screen }, read: 1, after: settledAge,
+			mode: manual, status: idle, later: func(time.Duration) string { return noMode }, read: 1, after: settledAge,
 		},
 		"idle after 7 s": {
-			status: statusNull, later: snow, turns: 7 * time.Second, next: turn(idle), after: 7 * time.Second,
+			status: statusNull, later: movingScreen, change: turnAt(7*time.Second, idle), after: 7 * time.Second,
 		},
 		"the age begins when hc run came back": {
-			run: 3 * time.Second, status: idle, later: snow, after: 3*time.Second + settledAge,
+			run: 3 * time.Second, status: idle, later: movingScreen, after: 3*time.Second + settledAge,
 		},
 		"a dialog in the wait": {
-			status: idle, later: snow, screen: screen, turns: time.Second, next: turn(statusTrust), after: time.Second,
-			want: "it shows a dialog",
+			status: idle, later: movingScreen, screen: noMode, change: turnAt(time.Second, statusTrust),
+			after: time.Second, want: "it shows a dialog",
 		},
 		"an end in the wait": {
-			status: idle, later: snow, screen: screen, turns: time.Second, after: time.Second, want: "exit code 3",
-			next: func(t *fakeTerm) { t.State, t.Exit = stateFinished, 3 },
+			status: idle, later: movingScreen, screen: noMode, after: time.Second, want: "exit code 3",
+			change: func(t *fakeTerm, since time.Duration) int {
+				if since >= time.Second {
+					t.State, t.Exit = stateFinished, 3
+				}
+				return 0
+			},
 		},
-		"a task, never still":         {task: true, status: statusWorking, later: snow},
-		"a task that is done, snow":   {task: true, status: statusDone, later: snow},
-		"a task, manual, never still": {task: true, mode: manual, status: idle, later: snow},
+		"no words, and no status for 4 s": {
+			status: idle, screen: noMode, after: 18 * time.Second, want: "does not say",
+			change: func(t *fakeTerm, since time.Duration) int {
+				return turnAt(4*time.Second, statusNull)(t, since) + turnAt(8*time.Second, idle)(t, since)
+			},
+		},
 	}
-	compared := testutil.CountCases(t, 15)
+	compared := testutil.CountCases(t, 13)
+	runStates(t, compared, cases)
+}
+
+// TestMemberWorks checks a member that works. One with a task has its message
+// and is ready at once. Another one can get a message of the hub while start
+// waits, and still has to settle.
+func TestMemberWorks(t *testing.T) {
+	t.Parallel()
+	const idle = statusIdle
+	cases := map[string]*memberState{
+		"a message in the wait": {
+			status: idle, later: movingScreen, change: turnAt(time.Second, statusWorking), after: settledAge,
+		},
+		"a message in the wait, and its turn ends": {
+			status: idle, later: movingScreen, after: settledAge,
+			change: func(t *fakeTerm, since time.Duration) int {
+				return turnAt(time.Second, statusWorking)(t, since) + turnAt(4*time.Second, statusDone)(t, since)
+			},
+		},
+		"a task, never still":         {task: true, status: statusWorking, later: movingScreen},
+		"a task that is done, snow":   {task: true, status: statusDone, later: movingScreen},
+		"a task, manual, never still": {task: true, mode: manual, status: idle, later: movingScreen},
+	}
+	compared := testutil.CountCases(t, 5)
+	runStates(t, compared, cases)
+}
+
+// TestMemberTurns crosses each state of a member with no task with each next one
+// in the wait. The first state lasts 1 second and the next one 2 seconds. Then the
+// member is idle. Time counts for the still screen only while the member is idle,
+// works or is done.
+func TestMemberTurns(t *testing.T) {
+	t.Parallel()
+	states := []struct {
+		name, status string
+		counts       bool
+	}{
+		{stateIdle, statusIdle, true},
+		{stateWorking, statusWorking, true},
+		{stateDone, statusDone, true},
+		{"not known", statusNull, false},
+		{"another program", `{"app":"other","state":"idle"}`, false},
+		{"a status of another form", `"idle"`, false},
+		{"hc get fails", "", false},
+	}
+	cases := map[string]*memberState{}
+	for _, first := range states {
+		for _, next := range states {
+			after := 4500 * time.Millisecond // idle since 3 seconds
+			switch {
+			case first.counts && next.counts:
+				after = 1500 * time.Millisecond
+			case next.counts:
+				after = 2500 * time.Millisecond
+			default:
+			}
+			change := func(term *fakeTerm, since time.Duration) int {
+				term.Status = statusIdle
+				if since < time.Second {
+					term.Status = first.status
+				} else if since < 3*time.Second {
+					term.Status = next.status
+				}
+				if term.Status == "" {
+					return 1
+				}
+				return 0
+			}
+			name := first.name + ", then " + next.name
+			cases[name+", still"] = &memberState{screen: settledScreen, change: change, after: after}
+			cases[name+", moves"] = &memberState{later: movingScreen, change: change, after: 6 * time.Second}
+		}
+	}
+	compared := testutil.CountCases(t, 98)
 	runStates(t, compared, cases)
 }
 
