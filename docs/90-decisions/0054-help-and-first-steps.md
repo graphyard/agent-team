@@ -1,0 +1,51 @@
+# ADR 0054: Help, a first step and the next step on the command line
+
+- Status: Accepted
+- Date: 2026-12-25
+- Amends: [ADR 0037](0037-task-file-templates.md) (a flag after the task folder),
+  [ADR 0053](0053-start-and-stop.md) (the exit code of `stop` with no `/proc`)
+
+## Decision
+
+- **`agent-team help [<command>]`**, `--help` and `-h` print the help on stdout and exit 0. The help, the
+  usage line and the flags of a command come from one table in the code.
+- **`agent-team init`** writes `.agent-team/project.yaml` in the root of a git repository, and runs `lock`
+  when there is no lock file. It never writes over `project.yaml` or `agent-team.lock`, and refuses when one
+  of them or `.agent-team` is a link. `lock` adds its lines to `.agent-team/.gitignore`. It refuses in a
+  subfolder, outside a repository and below another project. A second run goes on where the first one stopped.
+- **A flag stands before or after the arguments**, in each command. The first `--` ends the flags.
+- **A team name with no library** means the team of the project, else the one library that has it. With more
+  than one, it is an error.
+- **`lock`, `init` and `build` name the next command**, on stderr. stdout of `build` has only the path.
+- **Exit codes.** Each form of the help: 0, not 2. `explain` with no `--member` lists the members: 0, not 2;
+  an empty name stays an error. `stop` with no `/proc`: 0 with a warning, not 1, when the user names the
+  session and `hc` accepted the stop. A flag after the arguments: no usage error any more.
+- **A text for a user says "built-in library"** for the core library. The prefix `core:` stays.
+
+## Rejected alternatives
+
+| Rejected | Reason |
+|---|---|
+| A framework for the command line | A new dependency for one table and one loop |
+| Help texts next to the flags, in a second list | The two differ after the first change that forgets one |
+| `init` in a subfolder writes to the root, or makes a project there | A write to a place that the user did not name |
+| `init` in a folder outside a git repository | The members work in git worktrees, and a task lands with a push. So a team outside a repository can do no task |
+| `init` below another project prints only a note | Each command there would use another project from then on |
+| `init` also renews an old lock file | A new built-in library is accepted only by `lock`, as a step that the user chooses |
+| `{}` as the first content of `project.yaml` | A key that a user adds below it is lost with no message |
+| `--team default` always means the built-in team | A project with a team of this name gets another team than today |
+| The built-in library wins over an extension library | The user sees no sign that the other team was meant |
+| The next command on stdout | `dir=$(agent-team build)` gets two lines |
+| `stop` with no `/proc` exits 1 | On macOS each stop is a failure for a caller, also a good one |
+| The rename of `core:` | Each project file and lock file has it |
+
+## Rationale
+
+A new user had no way to the first session but the README: the help was an error, and no command made the
+project file. A person reads the end of an error first, so the next step stands there. The warning of `stop`
+says what was not checked, and a caller that must know it reads stderr.
+
+## Related
+
+- [Commands](../20-config-generator.md#10-commands), [Project files](../20-config-generator.md#72-project-files)
+- [Plan of this change](../80-development/plans/2026-12-24-cli-first-steps-plan.md)

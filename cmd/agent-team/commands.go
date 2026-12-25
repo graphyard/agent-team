@@ -6,7 +6,6 @@ package main
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -36,6 +35,7 @@ const (
 	nameValidate = "validate"
 	nameBuild    = "build"
 	nameExplain  = "explain"
+	nameHelp     = "help"
 	nameVersion  = "version"
 	nameStart    = "start"
 	nameStop     = "stop"
@@ -61,13 +61,12 @@ const (
 // Errors that the commands return.
 var (
 	errUnexpectedArg = errors.New("unexpected argument")
-	errMemberNeeded  = errors.New("--member is required")
+	errMemberNeeded  = errors.New("the flag --member needs a value")
 	errNoMember      = errors.New("no such member")
 	errFolderNeeded  = errors.New("a task folder is required")
 	errFileHasSlash  = errors.New("a <file> is the name of a task file, with no /: the command finds its folder")
-	errFlagAfter     = errors.New("a flag goes before the task folder")
 	errLandingFile   = errors.New("--landing takes no <file>")
-	errOneSession    = errors.New("give one session folder, after the flags")
+	errOneSession    = errors.New("give one session folder")
 	errHCArgs        = errors.New("give the arguments of hc after --")
 	errEnvArgs       = errors.New("--print-env takes no arguments of hc")
 )
@@ -90,89 +89,10 @@ type call struct {
 	rest                          []string
 	landing, apply, keepBranch    bool
 	printEnv                      bool
-	// passed holds the arguments after the first "--" of a spec with passes.
+	// given holds the names of the flags of the command line.
+	given []string
+	// passed holds the arguments after the first "--" of a command with passes.
 	passed []string
-}
-
-// spec describes one command.
-type spec struct {
-	synopsis   string
-	flags      []string
-	positional bool
-	// passes tells that the arguments after the first "--" go to another
-	// program.
-	passes bool
-	run    func(c *call) error
-}
-
-// specs returns the commands other than version, by name.
-func specs() map[string]spec {
-	return map[string]spec{
-		nameLock:     {synopsis: nameLock, run: cmdLock},
-		nameUpdate:   {synopsis: "update [name...]", positional: true, run: cmdUpdate},
-		nameFetch:    {synopsis: nameFetch, run: cmdFetch},
-		nameValidate: {synopsis: "validate [--team T]", flags: []string{flagTeam}, run: cmdValidate},
-		nameBuild: {
-			synopsis: "build [--team T] [--session-file F] [--id ID]",
-			flags:    []string{flagTeam, flagSessionFile, flagID}, run: cmdBuild,
-		},
-		nameExplain: {
-			synopsis: "explain [--team T] --member M",
-			flags:    []string{flagTeam, flagMember}, run: cmdExplain,
-		},
-		nameStart: {
-			synopsis: "start [--task F] [--hc-prefix P] <session>",
-			flags:    []string{flagTask, flagHCPrefix}, positional: true, run: cmdStart,
-		},
-		nameStop:   {synopsis: "stop [<session>]", positional: true, run: cmdStop},
-		nameStatus: {synopsis: "status [<session>]", positional: true, run: cmdStatus},
-		nameHC: {
-			synopsis: "hc [--print-env] [<session>] [-- <args>]",
-			flags:    []string{flagPrintEnv}, positional: true, passes: true, run: cmdHC,
-		},
-		nameTaskCheck: {
-			synopsis: nameTaskCheck + " [--landing] <task folder> [<file>...]",
-			flags:    []string{flagLanding}, positional: true, run: cmdTaskCheck,
-		},
-		nameTaskCleanup: {
-			synopsis: nameTaskCleanup + " [--apply] [--keep-branch] <task folder>",
-			flags:    []string{flagApply, flagKeepBranch}, positional: true, run: cmdTaskCleanup,
-		},
-	}
-}
-
-// parse reads the flags and arguments of the command.
-func (s spec) parse(args []string) (*call, error) {
-	c := &call{}
-	fs := flag.NewFlagSet("agent-team", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	targets := map[string]*string{
-		flagTeam: &c.team, flagSessionFile: &c.sessionFile, flagID: &c.id, flagMember: &c.member,
-		flagTask: &c.task, flagHCPrefix: &c.hcPrefix,
-	}
-	switches := map[string]*bool{
-		flagLanding: &c.landing, flagApply: &c.apply, flagKeepBranch: &c.keepBranch, flagPrintEnv: &c.printEnv,
-	}
-	for _, n := range s.flags {
-		if target, isSwitch := switches[n]; isSwitch {
-			fs.BoolVar(target, n, false, "")
-		} else {
-			fs.StringVar(targets[n], n, "", "")
-		}
-	}
-	// The flag package drops a "--" that comes first, so the cut is before it.
-	if i := slices.Index(args, "--"); s.passes && i >= 0 {
-		args, c.passed = args[:i], args[i+1:]
-	}
-	err := fs.Parse(args)
-	if err != nil {
-		return nil, &usageError{err}
-	}
-	c.rest = fs.Args()
-	if len(c.rest) > 0 && !s.positional {
-		return nil, &usageError{fmt.Errorf("%w %q", errUnexpectedArg, c.rest[0])}
-	}
-	return c, nil
 }
 
 // startDir returns the folder where the search for the project starts.
@@ -364,10 +284,6 @@ func cmdTaskCheck(c *call) error {
 		return &usageError{errLandingFile}
 	}
 	for _, name := range names {
-		err := checkNoFlag(name)
-		if err != nil {
-			return err
-		}
 		if strings.ContainsRune(name, '/') {
 			return &usageError{fmt.Errorf("%w: %q", errFileHasSlash, name)}
 		}
@@ -400,15 +316,6 @@ func cmdTaskCheck(c *call) error {
 	return c.printCheck(res)
 }
 
-// checkNoFlag refuses a flag among the arguments after the task folder. The flag
-// package stops at the folder, so it does not see a later flag.
-func checkNoFlag(arg string) error {
-	if strings.HasPrefix(arg, "-") {
-		return &usageError{fmt.Errorf("%w: %q", errFlagAfter, arg)}
-	}
-	return nil
-}
-
 // cmdTaskCleanup prints what the cleanup of a finished task does, and does it
 // with --apply (section 10.2 of the design). It needs no lock file.
 func cmdTaskCleanup(c *call) error {
@@ -416,10 +323,6 @@ func cmdTaskCleanup(c *call) error {
 		return &usageError{errFolderNeeded}
 	}
 	if len(c.rest) > 1 {
-		err := checkNoFlag(c.rest[1])
-		if err != nil {
-			return err
-		}
 		return &usageError{fmt.Errorf("%w %q", errUnexpectedArg, c.rest[1])}
 	}
 	from, err := c.env.startDir()
@@ -572,8 +475,11 @@ func cmdHC(c *call) error {
 	return nil
 }
 
+// cmdExplain prints what the member of --member gets. With no --member, it prints
+// the name of each member of the team.
 func cmdExplain(c *call) error {
-	if c.member == "" {
+	list := !slices.Contains(c.given, flagMember)
+	if c.member == "" && !list {
 		return &usageError{errMemberNeeded}
 	}
 	env, err := c.env.open(c.ctx, resolve.OpenNoFetch)
@@ -584,6 +490,13 @@ func cmdExplain(c *call) error {
 	t, err := env.Team(c.team, "", vars)
 	if err != nil {
 		return err
+	}
+	if list {
+		names := make([]string, 0, len(t.Members))
+		for _, m := range t.Members {
+			names = append(names, fmt.Sprintln(m.Name))
+		}
+		return put(c.stdout, strings.Join(names, ""))
 	}
 	for _, m := range t.Members {
 		if m.Name != c.member {

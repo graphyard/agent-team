@@ -3,7 +3,7 @@
   "tolerance": 0.1,
   "total": 97.6,
   "packages": {
-    "cmd/agent-team": 97,
+    "cmd/agent-team": 97.7,
     "internal/claude": 97.1,
     "internal/gitcache": 96.1,
     "internal/herdr": 94.1,

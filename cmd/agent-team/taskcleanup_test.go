@@ -157,7 +157,7 @@ func TestTaskCleanupKeepBranch(t *testing.T) {
 	if r.code != 1 || !strings.Contains(r.stderr, "has no remote origin") {
 		t.Errorf("without the flag: %+v", r)
 	}
-	r = w.exec(t.Context(), "--keep-branch", w.task)
+	r = w.exec(t.Context(), w.task, "--keep-branch")
 	if r.code != 0 || r.stderr != "" || !strings.Contains(r.stdout, "it stays") {
 		t.Errorf("with the flag: %+v", r)
 	}
@@ -176,9 +176,9 @@ func TestTaskCleanupUsage(t *testing.T) {
 		{"an empty folder", []string{""}, "a task folder is required\n" + usageLine},
 		{"two folders", []string{w.task, w.task}, `unexpected argument "` + w.task + "\"\n" + usageLine},
 		{
-			"a flag after the folder",
-			[]string{w.task, applyFlag},
-			"a flag goes before the task folder: \"--apply\"\n" + usageLine,
+			"a flag after two dashes",
+			[]string{w.task, dashes, applyFlag},
+			"unexpected argument \"--apply\"\n" + usageLine,
 		},
 		{"an unknown flag", []string{bogusFlag, w.task}, usageLine},
 	}
@@ -190,27 +190,6 @@ func TestTaskCleanupUsage(t *testing.T) {
 			r := w.exec(t.Context(), c.args...)
 			if r.code != 2 || r.stdout != "" || !strings.Contains(r.stderr, c.want) || !isThere(w.task) {
 				t.Errorf("%+v, want code 2 and %q", r, c.want)
-			}
-		})
-	}
-}
-
-// TestTaskNeedsACommand gives the first word alone and with a wrong second one.
-// The answer names the commands of task.
-func TestTaskNeedsACommand(t *testing.T) {
-	t.Parallel()
-	cases := [][]string{{taskCmd}, {taskCmd, bogus}}
-	compared := testutil.CountCases(t, 2)
-	for _, args := range cases {
-		t.Run(strings.Join(args, " "), func(t *testing.T) {
-			t.Parallel()
-			defer compared()
-			var out, errb bytes.Buffer
-			code := run(t.Context(), args, &out, &errb, environment{})
-			want := "agent-team: \"" + strings.Join(args, " ") + "\" is no command: the commands of task are " +
-				"\"task check\" and \"task cleanup\"\n" + usage
-			if code != 2 || out.Len() != 0 || errb.String() != want {
-				t.Errorf("code %d, stdout %q, stderr %q; want 2, none, %q", code, out.String(), errb.String(), want)
 			}
 		})
 	}
