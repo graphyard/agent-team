@@ -9,8 +9,6 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -39,7 +37,6 @@ const (
 	workdirVar  = "AGENT_TEAM_IT_WORKDIR"
 	member      = "reviewer"
 	idleWait    = 20 * time.Second
-	pollEvery   = 250 * time.Millisecond
 	claudeLimit = time.Minute
 	// messageWait bounds the wait for the messages of
 	// TestMembersSendMessages: a tool search and two calls on haiku.
@@ -83,17 +80,6 @@ func requireTools(t *testing.T, names ...string) string {
 		t.Skipf("%s is not set", workdirVar)
 	}
 	return wd
-}
-
-// randomHex returns n random bytes as hex.
-func randomHex(t *testing.T, n int) string {
-	t.Helper()
-	b := make([]byte, n)
-	_, err := rand.Read(b)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return hex.EncodeToString(b)
 }
 
 func writeFile(t *testing.T, name, content string) {
@@ -174,7 +160,7 @@ func buildSession(t *testing.T, root, cache, sessionYAML string) (string, *resol
 	// A temporary data folder, so that the launch script writes no work
 	// root into the data folder of the user.
 	env.DataDir = filepath.Join(t.TempDir(), "agent-team")
-	id := session.NewID("it", time.Now())
+	id := session.NewID(liveTeamID, time.Now())
 	dir, err := session.Build(ctx, env, session.Options{SessionFile: sessionFile, ID: id})
 	if err != nil {
 		t.Fatal(err)
@@ -546,14 +532,9 @@ func pidsOf(match func(teamcore.Process) bool) ([]int, error) {
 // its TOKENECONOMIZER_HOME. It logs the processes that remain.
 func waitTokenEconomizer(t *testing.T, teHome string) bool {
 	t.Helper()
-	var pids []int
-	var err error
-	for deadline := time.Now().Add(teWait); time.Now().Before(deadline); time.Sleep(pollEvery) {
-		pids, err = pidsOf(func(p teamcore.Process) bool { return slices.Contains(p.Env, teHomeVar+"="+teHome) })
-		if err != nil || len(pids) == 0 {
-			break
-		}
-	}
+	pids, err := waitNone(teWait, func() ([]int, error) {
+		return pidsOf(func(p teamcore.Process) bool { return slices.Contains(p.Env, teHomeVar+"="+teHome) })
+	})
 	if err != nil || len(pids) > 0 {
 		t.Logf("TokenEconomizer processes of %s: %v, %v", teHome, pids, err)
 		return false
