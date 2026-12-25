@@ -29,13 +29,23 @@
 | A framework for the command line | A new dependency for one table and one loop |
 | Help texts next to the flags, in a second list | The two differ after the first change that forgets one |
 | `init` in a subfolder writes to the root, or makes a project there | A write to a place that the user did not name |
+| `init <folder>` | `init` works in the current folder, as the other commands do. One way to name the place is enough |
+| `init` follows a link | A write to a place that the user did not name. A lock file that is a link would become a file. A user with such a layout makes the files by hand, one time |
+| `init` replaces a folder or a file of another kind that has the name of one of its paths | It can hold work of the user |
+| `init` removes `project.yaml` when `lock` fails | The file is good, and most often only the network is missing. The next run needs only the lock |
 | `init` in a folder outside a git repository | The members work in git worktrees, and a task lands with a push. So a team outside a repository can do no task |
-| `init` below another project prints only a note | Each command there would use another project from then on |
+| `init` below another project prints only a note | Each command there would use another project from then on. This also holds when the project file above is not valid |
 | `init` also renews an old lock file | A new built-in library is accepted only by `lock`, as a step that the user chooses |
 | `{}` as the first content of `project.yaml` | A key that a user adds below it is lost with no message |
 | `--team default` always means the built-in team | A project with a team of this name gets another team than today |
 | The built-in library wins over an extension library | The user sees no sign that the other team was meant |
 | The next command on stdout | `dir=$(agent-team build)` gets two lines |
+| The program ignores the signal of a pipe that nobody reads | `lock` ended this way before. After `build`, the session is complete and its path is on stdout, so little is won |
+| A flag only before the arguments | A user who adds a flag at the end gets an error for a command whose meaning is clear |
+| A flag also after `--` | `hc` has flags of its own, and a file name can start with a dash |
+| `explain` with no `--member` stays an error | No command listed the members, so a user had to know a name before the first call |
+| `explain --member ""` lists the members too | A script with an empty variable gets another output and no error |
+| "Core library" in the texts for a user | "Core" is also the herdr core of a team, which the same user starts and stops |
 | `stop` with no `/proc` exits 1 | On macOS each stop is a failure for a caller, also a good one |
 | The rename of `core:` | Each project file and lock file has it |
 

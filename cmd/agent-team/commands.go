@@ -196,8 +196,10 @@ func (c *call) printMoves(res *locking.Result) error {
 	return nil
 }
 
-// next names the next command on stderr. A failed write changes no exit code,
-// because the command itself has done its work.
+// next names the next command on stderr. A write that returns an error changes no
+// exit code, because the command itself has done its work. A pipe that nobody reads
+// returns no error: the program keeps the default of Go for stderr, so the signal
+// ends it.
 func (c *call) next(command string) {
 	emit(c.stderr, 0, fmt.Sprintln("Next: agent-team", command))
 }
