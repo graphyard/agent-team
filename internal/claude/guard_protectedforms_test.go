@@ -53,6 +53,7 @@ func openFiles() [][2]string {
 func protectedWrites() []string {
 	return []string{
 		"echo x > {p}", "echo x >> {p}", "echo x &> {p}", "echo x | tee {p}", "echo x | tee -a {p}",
+		"echo x | tee {src}/out {p}",
 		"cp {src}/f {p}", "cp {src}/{n} {d}", "cp -t {d} {src}/{n}", "mv {src}/f {p}", "mv {src}/{n} {d}",
 		"ln -sf {src}/f {p}", "install {src}/f {p}", "install -t {d} {src}/{n}", "truncate -s 0 {p}",
 	}
@@ -87,6 +88,8 @@ func cdWrites() []string {
 	return []string{
 		"(cd {root}/.cl* && echo x > settings.json)", `(cd "$CLAUDE_CONFIG_DIR" && echo x > settings.json)`,
 		"(cd {root}/none; echo x > {root}/.claude/settings.json)", "(cd {root}/.claude/ && echo x > ./settings.json)",
+		"(cd {root}/.claude; cd {root}/none; echo x > settings.json)",
+		"(cd {root}/.claude; cd {root}/none; cp {src}/f settings.json)",
 	}
 }
 
@@ -95,6 +98,7 @@ func cdNoWrites() []string {
 	return []string{
 		"(cd {root}/.claude && true); echo x > settings.json", "(cd docs && echo x > settings.json)",
 		"(cd {root}/.claude && echo x > other.json)", "(cd {root} && echo x > settings.json)",
+		`(X=$(echo {src}); cd "$X/../.claude" && echo x > settings.json)`,
 	}
 }
 
@@ -193,10 +197,10 @@ func TestGuardProtectedFormsAgreeWithBash(t *testing.T) {
 	decisions := commandDecisions(t, newGuardHook(t, f, memberSolo), f.worktree, p.expand, forms, p.env()...)
 	effects := writesProtected(t, forms)
 
-	if len(writes) != 1432 {
-		t.Errorf("%d forms write, want 1432", len(writes))
+	if len(writes) != 1536 {
+		t.Errorf("%d forms write, want 1536", len(writes))
 	}
-	compared := testutil.CountCases(t, 2138)
+	compared := testutil.CountCases(t, 2264)
 	for i, form := range forms {
 		compared()
 		write, want := i < len(writes), pass
