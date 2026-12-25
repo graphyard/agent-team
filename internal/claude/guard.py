@@ -5,6 +5,7 @@
 # call. The constants MEMBER, STATE, GIT_CLASS, ROOT, WORK, SESSION_DIR and
 # START come before the shared part.
 import fnmatch
+import functools
 import itertools
 import math
 
@@ -539,6 +540,8 @@ def parse(text):
 
 # Folders.
 
+# One call names the same folders many times, and nothing moves while the guard judges it.
+@functools.lru_cache(maxsize=None)
 def real(path):
     return os.path.realpath(path) if path else ""
 
@@ -667,9 +670,9 @@ def writes_file(op, target):
     return op in WRITES and not (op == ">&" and re.fullmatch(r"\d*-?", target.value))
 
 
-def check_write(word, cwd):
-    """Refuse a redirection or tee that writes a protected file."""
-    if not word.built and protected(absolute(word, cwd)):
+def check_write(words, folders):
+    """Refuse a redirection or tee into words that writes a protected file from one of folders."""
+    if any(protected(absolute(word, folder)) for word in words if not word.built for folder in folders):
         refuse_protected()
 
 
@@ -700,14 +703,12 @@ def copies(name, args):
             yield False, exact, operands[-1:], operands[:-1]
 
 
-def check_file_writer(name, args, cwd):
-    """Refuse a cp, mv, ln, install or truncate that writes a protected file:
-    its destination, a file that it makes in a destination folder, or a file
-    of truncate. A path that a variable builds is not checked."""
+def check_file_writer(name, args, folders):
+    """Refuse a cp, mv, ln, install or truncate that writes a protected file from
+    one of folders: its destination, a file that it makes in a destination folder,
+    or a file of truncate. A path that a variable builds is not checked."""
     for into, _, destinations, sources in copies(name, args):
-        for word in destinations:
-            if word.built:
-                continue
+        for word, cwd in itertools.product([w for w in destinations if not w.built], folders):
             path = absolute(word, cwd)
             folder = into or word.value.endswith("/") or os.path.isdir(path)
             made = [os.path.join(path, os.path.basename(s.value.rstrip("/"))) for s in sources if folder and not s.built]
@@ -1932,6 +1933,11 @@ class Call:
                           if not text.startswith("-")]
         return found
 
+    def write_folders(self, command):
+        """Return the folders of cd_folders that a text or the files of the system
+        name, for the rule protected."""
+        return [path for text in self.cd_folders(command) if UNKNOWN not in text for path in files(text)]
+
     def check(self):
         for command in self.commands:
             if not command.scope and len(self.top) > 1 and self.cd_words(command):
@@ -1950,7 +1956,7 @@ class Call:
                 self.program(command, words, wrappers)
             for op, target in command.redirects:
                 if writes_file(op, target):
-                    check_write(target, self.cwd)
+                    check_write([target], self.write_folders(command))
                     check_git_words([target], self.folders(command))
                 if op in ("<", "<>"):
                     check_secret_words([target], self.folders(command))
@@ -1984,10 +1990,9 @@ class Call:
         elif name == "cat" and not in_find:
             check_task_read(command, check_cat(command, args), self.cwd)
         elif name == "tee":
-            for word in options_of(args, "")[2]:
-                check_write(word, self.cwd)
+            check_write(options_of(args, "")[2], self.write_folders(command))
         elif name in FILE_WRITERS:
-            check_file_writer(name, args, self.cwd)
+            check_file_writer(name, args, self.write_folders(command))
         for paths in destructive_paths(name, args):
             if paths == ALWAYS or "xargs" in wrappers or any(broad(p) for p in paths if not (in_find and p.value == "{}")):
                 raise destructive_refusal(name)

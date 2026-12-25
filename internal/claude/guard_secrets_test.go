@@ -80,11 +80,20 @@ func (f *secretFixture) expand(text string) string {
 // decisions returns the decision of the guard for each command.
 func (f *secretFixture) decisions(t *testing.T, commands []string) []string {
 	t.Helper()
+	return commandDecisions(t, f.guard, f.folder, f.expand, commands, f.env...)
+}
+
+// commandDecisions returns the decision of the guard g for each command, which
+// expand completes, in the folder dir.
+func commandDecisions(
+	t *testing.T, g guardHook, dir string, expand func(string) string, commands []string, extraEnv ...string,
+) []string {
+	t.Helper()
 	inputs := make([]string, len(commands))
 	for i, command := range commands {
-		inputs[i] = hookInput(t, guardBash, f.folder, commandInput(f.expand(command)))
+		inputs[i] = hookInput(t, guardBash, dir, commandInput(expand(command)))
 	}
-	return batchDecisions(t, f.guard, inputs, f.env...)
+	return batchDecisions(t, g, inputs, extraEnv...)
 }
 
 // batchDecisions returns the decision of the guard g for each hook input. One

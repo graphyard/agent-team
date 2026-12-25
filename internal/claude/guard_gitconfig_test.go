@@ -212,9 +212,16 @@ func expandGitForm(form, dir string) string {
 // run runs form in bash, in the linked worktree of the copy at dir.
 func (gitTemplate) run(t *testing.T, dir, form string) {
 	t.Helper()
+	runBash(t, filepath.Join(dir, "tree"), gitFormEnv(dir), expandGitForm(form, dir))
+}
+
+// runBash runs command in bash, in the folder dir with the environment env. The
+// command can fail.
+func runBash(t *testing.T, dir string, env []string, command string) {
+	t.Helper()
 	//nolint:gosec // G204: the forms of the test
-	bash := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", expandGitForm(form, dir))
-	bash.Dir, bash.Env = filepath.Join(dir, "tree"), gitFormEnv(dir)
+	bash := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", command)
+	bash.Dir, bash.Env = dir, env
 	out, err := bash.CombinedOutput()
 	if err != nil && !isExit(err) {
 		t.Fatalf("bash: %v\n%s", err, out)
@@ -245,11 +252,9 @@ func (g gitTemplate) effects(t *testing.T, forms []string) []bool {
 // file of git, and the rule git-config a git command: both give ruleGitCfg here.
 func (g gitTemplate) decisions(t *testing.T, guard guardHook, forms []string) []string {
 	t.Helper()
-	inputs := make([]string, len(forms))
-	for i, form := range forms {
-		inputs[i] = hookInput(t, guardBash, filepath.Join(g.dir, "tree"), commandInput(expandGitForm(form, g.dir)))
-	}
-	decisions := batchDecisions(t, guard, inputs, "HOME="+filepath.Join(g.dir, "home"))
+	expand := func(form string) string { return expandGitForm(form, g.dir) }
+	decisions := commandDecisions(t, guard, filepath.Join(g.dir, "tree"), expand, forms,
+		"HOME="+filepath.Join(g.dir, "home"))
 	for i, decision := range decisions {
 		if decision == ruleProtected {
 			decisions[i] = ruleGitCfg

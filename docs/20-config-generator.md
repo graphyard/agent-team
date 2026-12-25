@@ -2323,6 +2323,15 @@ checked, for each protected file above but the config and the hooks of git, wher
 `echo x > "$CLAUDE_CONFIG_DIR/settings.json"` passes. The file tools check each
 path, because their input has the path as text.
 
+The guard checks a relative path in the folder of the shell, and in the folder of
+each `cd` before it in the same subshell or substitution, because a `cd` can fail.
+It reads the folder of a `cd` from the folder of the `cd` before it. So
+`(cd .claude && echo x > settings.json)` is refused in the project root. It reads
+the words of the `cd` as rule S2 of "Reads of secrets" says, and skips a folder
+that it does not know.
+`TestGuardProtectedFormsAgreeWithBash` compares each kind of file and each way of
+a write with what bash writes.
+
 For `cp`, `mv`, `ln`, `install` and `truncate` the guard reads the options that
 take a value (`-t` and `--target-directory`, or a short form of it, `-S`, `-s`
 and `-r`, for example) and checks the same paths as for a redirection:
@@ -2441,7 +2450,11 @@ limits of the guard:
   `GIT_DIR='<folder>/.git' git status` is refused as a variable before git.
 - A redirection, `tee`, or destination of `cp`, `mv`, `ln`, `install` or
   `truncate` whose path a variable builds, for each protected file
-  (**Protected files**).
+  (**Protected files**). The same holds for a relative path after a
+  `cd` into a folder that the guard does not know, after a `cd` with no folder, and
+  after a second `cd` when the first one fails:
+  `(cd none; cd .claude && echo x > settings.json)`. It holds for the folder of a
+  wrapper too: `env -C .claude tee settings.json`.
 - A program other than these that writes a protected file itself, such as
   `dd of=`, `rsync`, `tar`, `patch` or an interpreter. The guard checks the
   destination of `mv`, not its sources, and not `rm -f`, so `mv` or `rm -f` of
