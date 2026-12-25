@@ -9,27 +9,40 @@
 package integration_test
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
+	"github.com/graphyard/agent-team/internal/session"
 	"github.com/graphyard/agent-team/internal/testutil"
 )
 
 const (
+	pollEvery  = 250 * time.Millisecond
 	hcSession  = "HC_SESSION"
 	testPrefix = "at-test-"
 	// livePrefix starts the names of the cores of the tests of start and stop.
 	livePrefix = "at-tmp-"
-	modeManual = "manual"
-	modeAlias  = "default"
-	mcpPrefix  = "mcp__"
+	// corePrefix is the prefix of the core names of these tests. hc machine add
+	// takes a session name of at most 32 characters, and the ID of a session of
+	// liveTeamID has 23.
+	corePrefix  = livePrefix + "s-"
+	liveTeamID  = "it"
+	machineName = "plain"
+	modeManual  = "manual"
+	modeAlias   = "default"
+	mcpPrefix   = "mcp__"
 	// probeMode is the mode of the probe persona; Claude reports it as is.
 	probeMode = "plan"
 	// probePlugin is the plugin of the probe persona's capability.
@@ -61,6 +74,39 @@ var (
 	errMemberEnded = errors.New("member ended before it started")
 	errDialog      = errors.New("member shows a dialog")
 )
+
+// randomHex returns n random bytes as hex.
+func randomHex(t *testing.T, n int) string {
+	t.Helper()
+	b := make([]byte, n)
+	_, err := rand.Read(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return hex.EncodeToString(b)
+}
+
+// coreName returns the name of the core that a live test gives the session dir.
+func coreName(dir string) string { return corePrefix + filepath.Base(dir) }
+
+// viewName returns a new name for the core that has a link to another one.
+func viewName(t *testing.T) string {
+	t.Helper()
+	return livePrefix + "view-" + randomHex(t, 4)
+}
+
+// waitNone calls look until it returns no process or an error, for limit at most.
+// It returns the last answer of look.
+func waitNone(limit time.Duration, look func() ([]int, error)) ([]int, error) {
+	deadline := time.Now().Add(limit)
+	for {
+		pids, err := look()
+		if err != nil || len(pids) == 0 || !time.Now().Before(deadline) {
+			return pids, err
+		}
+		time.Sleep(pollEvery)
+	}
+}
 
 // childEnv returns base without the variables that tie a child to a herdr
 // core, to the XDG folders, to the calling Claude session or to a git
@@ -429,7 +475,7 @@ func TestCheckHCEnv(t *testing.T) {
 		{"terminal id", []string{testCore, "HC_TERMINAL_ID=t3"}, false},
 		{"test core", []string{envPath, testCore}, true},
 		{"live prefix only", []string{hcSession + "=" + livePrefix}, false},
-		{"live core", []string{hcSession + "=" + livePrefix + "start-x"}, true},
+		{"live core", []string{hcSession + "=" + corePrefix + "x"}, true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -438,6 +484,54 @@ func TestCheckHCEnv(t *testing.T) {
 			if c.ok != (err == nil) || (err != nil && !errors.Is(err, errUnsafeHCEnv)) {
 				t.Errorf("checkHCEnv(%q) = %v, want ok %v", c.env, err, c.ok)
 			}
+		})
+	}
+}
+
+// TestLiveNames checks each name that a live test gives to hc machine add, or to
+// a core of such a test, against the form that hc takes.
+func TestLiveNames(t *testing.T) {
+	t.Parallel()
+	compared := testutil.CountCases(t, 3)
+	form := regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{0,31}$`)
+	for _, name := range []string{coreName(session.NewID(liveTeamID, time.Now())), viewName(t), machineName} {
+		compared()
+		if !form.MatchString(name) {
+			t.Errorf("hc refuses the name %q: it has %d characters", name, len(name))
+		}
+	}
+}
+
+func TestWaitNone(t *testing.T) {
+	t.Parallel()
+	const limit = time.Minute
+	compared := testutil.CountCases(t, 4)
+	for name, c := range map[string]struct {
+		ends time.Duration // ends is the time when the process ends.
+		err  error
+		want []int
+		took time.Duration
+	}{
+		"none":              {0, nil, nil, 0},
+		"ends":              {30 * time.Second, nil, nil, 30 * time.Second},
+		"never ends":        {time.Hour, nil, []int{7}, limit},
+		"a look that fails": {time.Hour, fs.ErrPermission, []int{7}, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			synctest.Test(t, func(t *testing.T) {
+				begin := time.Now()
+				got, err := waitNone(limit, func() ([]int, error) {
+					if time.Since(begin) >= c.ends {
+						return nil, c.err
+					}
+					return []int{7}, c.err
+				})
+				if took := time.Since(begin); !slices.Equal(got, c.want) || !errors.Is(err, c.err) || took != c.took {
+					t.Errorf("waitNone = %v, %v after %v, want %v, %v after %v", got, err, took, c.want, c.err, c.took)
+				}
+			})
 		})
 	}
 }

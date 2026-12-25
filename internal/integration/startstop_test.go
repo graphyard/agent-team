@@ -26,7 +26,6 @@ const (
 	hubName    = "lead"
 	probeFile  = "probe.md"
 	secondName = "developer"
-	corePrefix = livePrefix + "start-"
 )
 
 // liveTeam is a project in a scratch folder with a team of two members, and the
@@ -61,11 +60,18 @@ func newLiveTeam(t *testing.T) *liveTeam {
 		return strings.HasPrefix(kv, "ANTHROPIC_")
 	})
 	l.env = append(l.env, "HOME="+filepath.Join(base, "home"), "CLAUDE_CONFIG_DIR="+l.user, tokenVar+"="+token)
+	// All builds of the test share the state of TokenEconomizer. This cleanup
+	// runs after the ones of build, so each team is down when it waits.
+	t.Cleanup(func() {
+		if !waitTokenEconomizer(t, l.state("tokeneconomizer")) {
+			t.Error("TokenEconomizer processes did not end before the temporary folders go")
+		}
+	})
 	return l
 }
 
 // build builds a session of the team and returns its folder. Its cleanup stops
-// the team and waits for the processes of TokenEconomizer.
+// the team.
 func (l *liveTeam) build() string {
 	l.t.Helper()
 	dir, team := buildSession(l.t, l.root, l.cache, "name: t\nmessages: {hub: lead}\n"+
@@ -77,10 +83,6 @@ func (l *liveTeam) build() string {
 		_, err := l.stop(context.Background(), dir)
 		if err != nil {
 			l.t.Errorf("cleanup: stop %s: %v", dir, err)
-		}
-		state := l.state("tokeneconomizer")
-		if !waitTokenEconomizer(l.t, state) {
-			l.t.Error("TokenEconomizer processes did not end before the temporary folders go")
 		}
 	})
 	return dir
@@ -136,7 +138,7 @@ func coresOf(t *testing.T, dir string) []int {
 	pids, err := pidsOf(func(p teamcore.Process) bool {
 		isCore := len(p.Args) > 0 && filepath.Base(p.Args[0]) == "herdr-core"
 		return isCore && (slices.Contains(p.Env, "XDG_CONFIG_HOME="+filepath.Join(dir, "herdr", "config")) ||
-			slices.Contains(p.Env, hcSession+"="+corePrefix+filepath.Base(dir)))
+			slices.Contains(p.Env, hcSession+"="+coreName(dir)))
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -363,17 +365,17 @@ func TestLiveStop(t *testing.T) {
 	folder := t.TempDir()
 	other := []string{"XDG_CONFIG_HOME=" + filepath.Join(folder, "c"), "XDG_STATE_HOME=" + filepath.Join(folder, "s")}
 	base := slices.DeleteFunc(slices.Clone(l.env), func(kv string) bool { return strings.HasPrefix(kv, tokenVar) })
-	name := corePrefix + filepath.Base(dir)
+	name := coreName(dir)
 	base = append(base, other...)
-	view := hcRunner{t: t, env: append(slices.Clone(base), hcSession+"="+livePrefix+"view-"+randomHex(t, 4))}
+	view := hcRunner{t: t, env: append(slices.Clone(base), hcSession+"="+viewName(t))}
 	linked := hcRunner{t: t, env: append(slices.Clone(base), hcSession+"="+name)}
 	t.Cleanup(func() {
-		view.try("machine", "rm", "plain")
+		view.try("machine", "rm", machineName)
 		linked.try("server", "stop")
 		view.try("server", "stop")
 	})
 	view.run("server", "start")
-	view.run("machine", "add", "--via", "sh -c", "--name", "plain", "--session", name)
+	view.run("machine", "add", "--via", "sh -c", "--name", machineName, "--session", name)
 	time.Sleep(3 * time.Second) // the link connects
 	_, err = l.stop(t.Context(), dir)
 	want := name + " runs again"
