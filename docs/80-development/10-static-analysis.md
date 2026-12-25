@@ -408,8 +408,11 @@ CI does not run it again for a commit that the hook tested.
 
 - `govulncheck ./...` runs on each push and every week.
 - `gosec` runs as a golangci-lint linter.
-- Dependabot opens update requests for the root module, the tools module and
-  GitHub Actions, once a week.
+- Dependabot opens update requests for the Go modules, `markdownlint-cli2` and
+  GitHub Actions, once a week. The version updates of all Go modules come in one
+  pull request, because separate ones change the same `go.mod` and `go.sum` and
+  conflict. A security update still gets a pull request of its own: the group
+  does not set `applies-to`, so it is only for version updates.
 - Each GitHub Action is pinned to a full commit SHA, with the version in a comment.
 - Workflows request the minimum permissions: `contents: read`.
 - `actionlint` and `zizmor` check the workflow files. `zizmor` runs only in CI.
