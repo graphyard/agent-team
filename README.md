@@ -25,13 +25,16 @@ Then run this line, paste the token and press Enter. The token does not show:
 read -rs CLAUDE_CODE_OAUTH_TOKEN && export CLAUDE_CODE_OAUTH_TOKEN
 ```
 
-Start the team, give the lead a task, and open its terminal, where it asks you its questions. ctrl+\ detaches:
+Start the team, and open the terminal of the lead:
 
 ```bash
 agent-team start "$dir"
-agent-team hc "$dir" -- send lead "Add a --version flag to the command line."
 agent-team hc "$dir" -- attach lead
 ```
+
+Type your first task there and press Enter, for example `Add a --version flag to the command line.` The lead asks
+you its questions in the same terminal. Press ctrl+\ to detach. The team goes on, and the `attach` line opens the
+terminal again.
 
 Stop the team when the work is done:
 

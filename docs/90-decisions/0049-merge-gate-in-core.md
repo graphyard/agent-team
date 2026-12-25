@@ -50,8 +50,8 @@ The texts are in the core library. The
 
 ### Restart of a member
 
-The lead cannot restart a member. A user who does not know how to restart one
-member can restart the whole team, until `B-225` gives a step for it.
+The lead cannot restart a member. The user does it, with the steps in
+[A small task](../07-user-guide.md#a-small-task) of the user guide.
 
 ### Upgrade of a project
 
