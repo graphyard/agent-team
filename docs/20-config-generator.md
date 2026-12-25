@@ -1520,8 +1520,9 @@ Rules:
   [ADR 0004](90-decisions/0004-inline-prompts.md) and
   [ADR 0005](90-decisions/0005-inline-prompt-follow-ups.md).
 - A reference without a library (`persona:`, `extends:`) is in the library
-  of the file that has it. In a session file, and for a team named on the
-  command line or in `default_team`, it is in the project library. A
+  of the file that has it. In a session file, it is in the project library.
+  A team named on the command line or in `default_team` has a rule of its own
+  ([Commands](#10-commands)). A
   reference whose path has no `/` names a file in `personas/`, `teams/` or
   `capabilities/`, as the field expects, so `extends: base` in the core
   library is `core:personas/base`.
@@ -2647,6 +2648,18 @@ reads its words from the left, so `build --bogus --help` is an error about `--bo
 
 Without `--team`, a command uses `default_team` from `project.yaml`, or
 else `core:teams/default`.
+
+**The name of a team.** In `--team` and in `default_team`, a name with a library, such as
+`core:default`, means the team of that library. A name with none, such as `default`, means the first of
+these that is there:
+
+1. The team of the project. A project file with `patches:` is no team of its own.
+2. The team of the one other library that has it, with the patches of the project. When more than one has it,
+   the command fails with `more than one library has the team default: core:teams/default,
+   ext:teams/default. Give the full name`.
+
+If no library has the team, the command fails with `no team "<name>". Teams: <each team>`. The reasons are in
+[ADR 0054](90-decisions/0054-help-and-first-steps.md).
 
 Without `<session>`, a command uses the one running team of the project
 ([design](40-orchestrator.md#52-commands)).
