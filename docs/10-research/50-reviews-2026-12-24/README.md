@@ -4,11 +4,12 @@ The owner had these reviews and designs written outside the team, on 2026-12-24.
 
 Each file is input, not a decision: the decisions of the owner are in the backlog items, the ADRs and the design pages. The files do not change when the code or the decisions change.
 
-The files are copies with the original text. Three things differ, so that the checks of `docs/` pass:
+The files are copies with the original text. Four things differ, the first three so that the checks of `docs/` pass:
 
 - The sample pages end with `.md.txt`: the templates, the examples and the proposed README. They are no pages of `docs/`, and their links work only at their real place.
 - The links to these samples have the new ending, and the links to an ADR start at the new place.
 - Six files start with a line that turns markdownlint off.
+- `docs-design/design.md` has no plan for the adoption by other projects: section 12 and two rows of section 19 are left out. Each project plans its own adoption.
 
 ## Reviews
 
