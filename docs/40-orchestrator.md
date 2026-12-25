@@ -296,8 +296,9 @@ lines, and exits 0. When `hc` does not accept the stop, `stop` exits 1
    it hands work to the others. The task goes to the hub, or to the only member. It goes into
    the `hc run` command of that member (R20, H5).
 5. Wait until each member is ready: its status is `idle`, `working` or `done`, and in the `auto` mode its
-   screen has "auto mode on", with a word end after it. A member with no task can work too, because the hub
-   can hand out work while `start` waits. With a task, `first_message.sent` is true in the output of `hc run`. `hc get`
+   screen has "auto mode on", with a word end after it. A member with no task can be `working` or `done` too, because
+   `start` must not fail for a member that works, whoever wrote to it. With a task, `first_message.sent` is true in the
+   output of `hc run`. `hc get`
    shows this field only for a message that was not sent. Never answer a dialog (R21). A trust prompt
    comes only for a path that is not in `trust_paths` (owner decision of 2026-12-15).
    When the status is `idle` and the words are missing for 10 seconds while the last line of the screen stays the same, fail and name the
