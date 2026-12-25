@@ -21,16 +21,17 @@
 - **The age.** `start` counts it itself, from the return of `hc run`. The terminal is at least that old, so the count is
   never too early. `start` depends on no other clock and on no field of `hc` that can be missing.
 - **With `--task`**, the hub is ready by the rule of ADR 0053. It has its message already, and it works, so its screen moves.
-- **A member that never settles** is ready at 6 seconds, because `hc send` works then. The limit of 2 minutes stays for a
-  member that never gets such a status or whose mode does not show, and a dialog, an error or an end still fails at once.
+- **A member that never settles** is ready at 6 seconds, because `hc send` to an idle member works then. The limit of 2
+  minutes stays for a member that never gets such a status or whose mode does not show, and a dialog, an error or an end
+  still fails at once.
 
 `start` types nothing into a member.
 
 ### Consequences
 
 - The members show fewer animations, or none. The Claude sessions of the user outside the team do not change.
-- `start` waits 1.5 seconds after `idle`, or until the member is 6 seconds old. A script can send a message as soon as
-  `start` came back.
+- `start` waits 1.5 seconds after `idle`, or until the member is 6 seconds old. A script can send a message to
+  an idle member as soon as `start` came back.
 - A session folder that an older agent-team built has no such setting. The age decides there.
 - `start` sees the screen, and `hc` sees the output. A program that prints with no change on the screen looks still, and
   `hc` can refuse a message to it. No member did this in the probes.

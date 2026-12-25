@@ -339,7 +339,7 @@ went to the members at one time.
 | With reduced motion and `--task`, to the three members with no task | 1 | Accepted, 3 of 3, at an age of 3.8 to 3.9 seconds | 4.1 | 0.24 |
 | Control: `agent-team` of `origin/main` before the change | 2 | Refused, 8 of 8, at an age of 0.8 to 2.2 seconds | 1.1 and 2.8 | None |
 
-No member worked while `start` waited in this check.
+No member with no task worked while `start` waited in this check.
 
 **The second live check** ran on the same day, with the same versions, on commit `8cb1277d`. It asked what happens when a
 member with no task works while `start` waits. Each of the 6 starts had a task that told the hub to send one message to
