@@ -161,7 +161,8 @@ or your herdr config. Run these steps in bash, from the root of the project.
 
    The command returns when each member is ready. The members get only listed
    variables, such as `PATH` and `HOME`, and `start` prints their names. When
-   they need another one, such as `SSH_AUTH_SOCK` for a push, add its name to
+   they need another one, such as `SSH_AUTH_SOCK` for a fetch, a push or a task
+   cleanup with a remote over SSH, add its name to
    [`pass_env`](docs/20-config-generator.md#72-project-files) in
    `.agent-team/project.yaml` and build again. With `--task <file>`, the hub of
    the team (`messages.hub`, here `lead`) gets the text of the file as its first
