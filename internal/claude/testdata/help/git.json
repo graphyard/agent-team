@@ -5,7 +5,7 @@
   "checkout-index": ["-a", "--all", "--ignore-skip-worktree-bits", "-f", "--force", "-q", "--quiet", "-n", "--no-create", "--create", "-u", "--index", "-z", "--stdin", "--temp", "--prefix=", "--stage="],
   "clean": ["-d", "-f", "-i", "-n", "-q", "-e=", "-x", "-X", "--quiet", "--dry-run", "--force", "--interactive", "--exclude="],
   "fetch": ["--multiple=", "--all=", "-v", "--verbose", "-q", "--quiet", "--set-upstream", "-a", "--append", "--atomic", "--upload-pack=", "-f", "--force", "-m", "-t", "--tags", "-n", "--no-tags", "-j", "--jobs=", "--prefetch", "-p", "--prune", "-P", "--prune-tags", "--recurse-submodules", "--dry-run", "--porcelain", "--write-fetch-head", "-k", "--keep", "-u", "--update-head-ok", "--progress", "--depth=", "--shallow-since=", "--shallow-exclude=", "--deepen=", "--unshallow", "--refetch", "--update-shallow", "--refmap=", "-o", "--server-option=", "--ipv", "--negotiation-tip=", "--negotiate-only", "--filter=", "--auto-maintenance", "--auto", "--auto-gc", "--show-forced-updates", "--write-commit-graph", "--stdin"],
-  "gc": ["-q", "--quiet", "--prune", "--cruft", "--max-cruft-size=", "--aggressive", "--auto", "--detach", "--force", "--keep-largest-pack", "--expire-to="],
+  "gc": ["-q", "--quiet", "--prune", "--cruft", "--max-cruft-size=", "--aggressive", "--auto", "--force", "--keep-largest-pack", "--expire-to="],
   "multi-pack-index": ["--preferred-pack=", "--refs-snapshot=", "--batch-size=", "--object-dir="],
   "notes": ["--ref=", "-f", "--allow-empty", "--separator", "--stripspace", "-m=", "-F=", "-c", "-C", "-e", "-v", "-q", "-s=", "--commit=", "--abort=", "-n"],
   "prune": ["-n", "-v", "--progress", "--expire=", "--dry-run", "--verbose", "--exclude-promisor-objects"],

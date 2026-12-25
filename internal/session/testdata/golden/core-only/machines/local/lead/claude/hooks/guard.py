@@ -2338,6 +2338,9 @@ class Call:
             raise shell_refusal()
         elif name == "git":
             self.git(command, args, wrappers or command.assigned or in_find)
+            for _, subcommand, rest in git_parts(args):
+                if subcommand:
+                    check_git_texts(subcommand.value, rest, self.cwd)
         elif name.startswith("git-") and GIT_CLASS:
             raise Refusal("git-form", "run git as `git <subcommand>`, not as `%s`" % name)
         elif name == "find":
@@ -2667,6 +2670,74 @@ def discards(name, args, cwd):
         if loses:
             return True
     return False
+
+
+# The options of git filter-branch that take a filter.
+GIT_FILTERS = ("setup", "subdirectory-filter", "env-filter", "tree-filter", "index-filter", "parent-filter", "msg-filter",
+               "commit-filter", "tag-name-filter")
+# The options whose value git runs: a short one and the long ones.
+GIT_RUN_OPTIONS = {
+    "archive": ("", ("exec",)),
+    "clone": ("u", ("upload-pack",)),
+    "difftool": ("x", ("extcmd",)),
+    "fetch": ("", ("upload-pack",)),
+    "fetch-pack": ("", ("upload-pack", "exec")),
+    "filter-branch": ("", GIT_FILTERS),
+    "ls-remote": ("", ("upload-pack", "exec")),
+    "pull": ("", ("upload-pack",)),
+    "push": ("", ("receive-pack", "exec")),
+    "rebase": ("x", ("exec",)),
+    "send-pack": ("", ("receive-pack", "exec")),
+}
+# The commands that run the words after a first word of them.
+GIT_RUNNERS = {"bisect": "run", "submodule": "foreach"}
+
+
+def git_texts(name, args):
+    """Yield each command that the git command name runs from its own arguments: a
+    word with the text of a shell command, or a list of words."""
+    if name in GIT_RUNNERS:
+        words = list(itertools.dropwhile(lambda w: w.value.startswith("-"), args))
+        if words and words[0].value == GIT_RUNNERS[name]:
+            # The options of git submodule foreach.
+            words = list(itertools.dropwhile(lambda w: w.value in ("--recursive", "--quiet", "-q", "--"), words[1:]))
+            yield from words if len(words) == 1 else [words]
+    elif name == "grep":
+        for word in args:
+            match = re.match("-[a-zA-Z0-9]*?O(?=.)|--op[a-z-]*=", word.value)
+            if match:
+                yield option_word(word, match.end())
+    elif name in GIT_RUN_OPTIONS:
+        letter, names = GIT_RUN_OPTIONS[name]
+        for _, _, _, given in option_readings(args, *GIT_OPTIONS.get(name, (letter, names, NO_FLAGS))):
+            yield from values_of(given, letter, *names)
+
+
+def worktree_top(cwd):
+    """Return the top folder of the worktree that holds cwd, or cwd."""
+    path = real(cwd)
+    while path != os.path.dirname(path):
+        if os.path.lexists(os.path.join(path, ".git")):
+            return path
+        path = os.path.dirname(path)
+    return cwd
+
+
+def check_git_texts(name, args, cwd):
+    """Judge each command that git runs from its arguments as a call of its own, in
+    a shell in the top folder of the worktree."""
+    for text in git_texts(name, args):
+        commands = []
+        if isinstance(text, list):
+            command = Command((0,))
+            command.words = text
+            commands = [command]
+        else:
+            Parser(text.value, commands, itertools.count(1), dict(text.texts)).read_list((None,), (0,))
+        for command in commands:
+            # git gives a filter its input.
+            command.fed = command.fed or name == "filter-branch"
+        Call(commands, worktree_top(cwd), None).check()
 
 
 def check_git(name, args, folder):

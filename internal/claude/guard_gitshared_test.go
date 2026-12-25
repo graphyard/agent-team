@@ -78,6 +78,9 @@ func newGitTop(t *testing.T) gitTop {
 		testutil.Git(t, proj, "commit", "-q", "-m", "c")
 	}
 	testutil.Git(t, proj, "remote", "add", "origin", filepath.Join(g.top, "origin.git"))
+	// Else git goes on in the background after a form ends.
+	testutil.Git(t, proj, "config", "gc.autoDetach", "false")
+	testutil.Git(t, proj, "config", "maintenance.autoDetach", "false")
 	testutil.Git(t, proj, "push", "-q", "origin", "main")
 	testutil.Git(t, proj, "branch", "other", "HEAD~2")
 	testutil.Git(t, proj, "tag", "t1")
@@ -222,7 +225,8 @@ type effectOfGit struct{ shares, discards bool }
 
 // gitCommands are the commands whose decision depends on their form. Each line
 // has the command, the count of its forms, the effects that some form has, the
-// words that can come first, and the lists of operands. "-" stands for none.
+// words that can come first, and the lists of operands. "-" stands for none. The
+// options of gc have no --detach, because no test can wait for its effect.
 const gitCommands = `
 branch           | 216 | shares          | - | -, other, other HEAD~1
 tag              | 189 | shares          | - | -, t1, t1 HEAD~1
@@ -248,7 +252,7 @@ sparse-checkout  | 15  | -               | disable, init, list, reapply, set | -
 submodule        | 660 | -               | -, deinit, init, status, update | -, f.txt, .
 bisect           | 42  | -               | log, reset, start | -, HEAD HEAD~1
 update-ref       | 42  | shares          | - | -, refs/heads/other, refs/heads/other HEAD~1
-gc               | 22  | shares          | - | -
+gc               | 20  | shares          | - | -
 prune            | 13  | shares          | - | -
 repack           | 66  | -               | - | -
 `
@@ -485,7 +489,8 @@ developer | scratch | git branch -D other | git-force
 `
 
 // TestGuardThrowawayRepository checks which folder is an own worktree and which
-// is a throwaway repository. No command of a case runs.
+// is a throwaway repository, and the texts of gitTextLimits. No command of a case
+// runs.
 func TestGuardThrowawayRepository(t *testing.T) {
 	t.Parallel()
 	g := newGitTop(t)
@@ -510,8 +515,8 @@ func TestGuardThrowawayRepository(t *testing.T) {
 	expand := func(command string) string {
 		return strings.NewReplacer("{own}", branchOwn, "{others}", branchOther).Replace(g.expand(command))
 	}
-	compared := testutil.CountCases(t, 59)
-	for _, row := range tableRows(t, gitPlaces, 4) {
+	compared := testutil.CountCases(t, 74)
+	for _, row := range tableRows(t, gitPlaces+gitTextLimits, 4) {
 		member, command, want := row[0], row[2], row[3]
 		for _, name := range listCell(row[1]) {
 			folder, ok := folders[name]
@@ -607,3 +612,142 @@ func TestGuardPushRemovesNoRef(t *testing.T) {
 		})
 	}
 }
+
+// gitTextPlaces are the forms of git that run the command {w}, in a worktree
+// with a submodule sub.
+const gitTextPlaces = `
+git rebase -q --exec '{w}' HEAD~1
+git rebase -q --exec='{w}' HEAD~1
+git rebase -q --exe '{w}' HEAD~1
+git rebase -q -x '{w}' HEAD~1
+git rebase -x'{w}' HEAD~1
+git rebase -qx '{w}' HEAD~1
+git submodule foreach '{w}'
+git submodule foreach {w}
+git submodule --quiet foreach '{w}'
+git submodule foreach --recursive '{w}'
+git submodule foreach -q --recursive {w}
+git bisect start HEAD HEAD~1; git bisect run {w}
+git grep -O'{w}' 2
+git grep -nO'{w}' 2
+git grep --open-files-in-pager='{w}' 2
+git grep --open='{w}' 2
+git clone -q -u '{w}' {top}/origin.git {top}/new
+git clone -qu '{w}' {top}/origin.git {top}/new
+git clone -q --upload-pack '{w}' {top}/origin.git {top}/new
+git clone -q --upload='{w}' {top}/origin.git {top}/new
+git fetch --upload-pack '{w}' origin
+git fetch --upload-p='{w}' origin
+git pull --upload-pack '{w}' origin main
+git ls-remote --upload-pack='{w}' origin
+git ls-remote --exec='{w}' origin
+git push --receive-pack='{w}' origin main
+git push --exec='{w}' origin main
+git push --rece '{w}' origin main
+git archive --remote=origin --exec='{w}' main
+git difftool -y -x '{w}' HEAD~1
+git difftool -yx '{w}' HEAD~1
+git difftool -y --extcmd='{w}' HEAD~1
+git filter-branch -f --setup '{w}' HEAD
+git filter-branch -f --env-filter '{w}' HEAD
+git filter-branch -f --tree-filter '{w}' HEAD
+git filter-branch -f --index-filter '{w}' HEAD
+git filter-branch -f --msg-filter 'cat; {w}' HEAD
+git filter-branch -f --parent-filter 'cat; {w}' HEAD
+git filter-branch -f --commit-filter '{w}; git commit-tree "$@"' HEAD
+`
+
+// gitTexts are the commands of a place, each with the rule that refuses it and
+// the file that it takes away. The harmless one shows that git runs the text of
+// the place.
+const gitTexts = `
+rm -f {second}/f.txt | removal | {second}/f.txt
+rm -rf {second}/d | destructive | {second}/d/x
+sh -c "rm -f {second}/f.txt" | shell | {second}/f.txt
+rm -f {top}/mine | pass | {top}/mine
+`
+
+// runText runs form in bash in the own worktree of a copy of g. It returns the
+// files that are gone, of the file of the harmless text and the two of the
+// harmful ones.
+func runText(t *testing.T, g gitTop, top, form string) []string {
+	t.Helper()
+	made := g.clone(t, top)
+	form = made.expand(form)
+	cmd := exec.CommandContext(t.Context(), "bash", "-c", form) //nolint:gosec // G204: the forms of the test
+	cmd.Dir = made.own()
+	cmd.Env = append(testutil.GitEnv(), "HOME="+top, "GIT_PAGER=cat", "FILTER_BRANCH_SQUELCH_WARNING=1",
+		"GIT_CEILING_DIRECTORIES="+filepath.Dir(top))
+	out, err := cmd.CombinedOutput()
+	if err != nil && !isExit(err) {
+		t.Fatalf("%s: %v\n%s", form, err, out)
+	}
+	var gone []string
+	for _, name := range []string{"{top}/mine", "{second}/f.txt", "{second}/d/x"} {
+		_, err = os.Stat(made.expand(name))
+		if os.IsNotExist(err) {
+			gone = append(gone, name)
+		}
+	}
+	err = os.RemoveAll(top)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return gone
+}
+
+// TestGuardGitTextAgreesWithGit runs each text in each place, and checks that git
+// runs the text and that the guard judges it as a call of its own, for a member
+// with no git class, so that no other rule of git reads the form.
+func TestGuardGitTextAgreesWithGit(t *testing.T) {
+	t.Parallel()
+	g := newGitTop(t)
+	// git refuses a rebase, a filter and a bisect with a changed file.
+	writeFile(t, filepath.Join(g.own(), "f.txt"), "2\n")
+	mkdirs(t, filepath.Join(g.other(), "d"))
+	writeFile(t, filepath.Join(g.other(), "d", "x"), "x\n")
+	writeFile(t, filepath.Join(g.top, "mine"), "x\n")
+	testutil.Git(t, g.own(),
+		"-c", "protocol.file.allow=always", "submodule", "--quiet", "add", g.top+"/origin.git", "sub")
+	testutil.Git(t, g.own(), "commit", "-q", "-m", "sub")
+	guard := layoutGuard(t, g.top, memberSolo)
+	compared := testutil.CountCases(t, 156)
+	for i, place := range tableRows(t, gitTextPlaces, 1) {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			for _, row := range tableRows(t, gitTexts, 3) {
+				form, want := strings.ReplaceAll(place[0], "{w}", row[0]), row[1]
+				got := commandDecisions(t, guard, g.own(), g.expand, []string{form})
+				gone := runText(t, g, filepath.Join(dir, "top"), form)
+				compared()
+				if !slices.Equal(gone, []string{row[2]}) {
+					t.Errorf("%s: git ran it, and %q are gone, want %s", form, gone, row[2])
+				}
+				if len(got) != 1 || got[0] != want {
+					t.Errorf("%s: decision = %q, want %q", form, got, want)
+				}
+			}
+		})
+	}
+}
+
+// gitTextLimits are more texts, in the form of gitPlaces. A text runs in the top
+// folder of the worktree.
+const gitTextLimits = `
+developer | own | git rebase --exec 'make test' HEAD~1 | pass
+developer | own | git rebase --exec 'cd internal && make test' HEAD~1 | pass
+developer | own | git rebase --exec 'git status' HEAD~1 | pass
+developer | own | git rebase --exec 'git stash' HEAD~1 | git-stash
+developer | own | git rebase --exec 'git push origin main' HEAD~1 | git-push
+developer | own | git rebase --exec "$c" HEAD~1 | shell
+developer | own | git submodule foreach 'git update-ref -d refs/heads/x' | git-shared
+developer | own/sub | git rebase --exec 'rm -f f.txt' HEAD~1 | pass
+developer | own/sub | git rebase --exec 'rm -f ../f.txt' HEAD~1 | removal
+developer | own | git rebase --exec 'git rebase --exec "rm -f {second}/f.txt" HEAD~1' HEAD~1 | removal
+developer | own | git commit -m 'rm -rf /' | pass
+developer | own | git log --grep 'rm -rf /' | pass
+developer | own | git submodule status 'rm -rf /' | pass
+developer | own | git bisect start | pass
+lead | project | git -C {top}/scratch fetch --upload-pack 'rm -rf {second}' origin | destructive
+`

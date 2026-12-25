@@ -1969,6 +1969,15 @@ stays refused, because such a command can reach another repository. A program
 `TestGuardGitSharedAgreesWithGit` runs each option of the `-h` of 27 commands, and
 compares the refs, the reflogs, the worktrees and the files with the decision.
 
+**The text that git runs.** For each member, a command that git runs from its own
+arguments counts as a call of its own, in the top folder of the worktree. So each
+rule reads it. The places are `git rebase --exec`, `git submodule foreach`,
+`git bisect run`, `git grep -O<command>`, `git difftool --extcmd`, the filters of
+`git filter-branch`, and `--upload-pack`, `--receive-pack` and `--exec` of a command
+for a remote. A `cd` in such a text is fine, because it runs in a shell of its own.
+`TestGuardGitTextAgreesWithGit` runs a harmless text and three harmful ones in 39
+forms.
+
 **Not covered by these rules:**
 
 - A change of the branch that is checked out, also after a `git switch` to another
