@@ -4,7 +4,8 @@
 > Built: the [guard and the member boundary](20-config-generator.md#the-guard-and-the-member-boundary)
 > of section 7.11, and the commands `agent-team task cleanup`, and `agent-team
 > start`, `stop`, `hc` and `status` of section 5.2
-> ([ADR 0053](90-decisions/0053-start-and-stop.md)).
+> ([ADR 0053](90-decisions/0053-start-and-stop.md),
+> [ADR 0054](90-decisions/0054-help-and-first-steps.md)).
 > Not yet: of section 5.2, the removal of the session folder with `stop --keep`,
 > `start --app`, `start --check`, step 2 of `start`, `stop` of one member and the
 > hold; the viewer and the spaces of section 5.10; the other delivery steps, and
@@ -265,7 +266,10 @@ with two untracked patches.
 `herdr-core hold` with the config folder of the session in its environment, also through a link. They do not
 ask `hc`, which starts a stopped core
 ([U2](10-research/40-readme-probes.md#u2-commands-that-start-a-stopped-core)). With no
-`/proc`, `stop` cannot confirm the end of the core.
+`/proc`, as on macOS, `stop` cannot confirm the end of the core. When the user names the session and
+`hc server stop` exits 0, `stop` prints a warning on stderr that says so, prints `stopped <core>` and the `kept`
+lines, and exits 0. When `hc` does not accept the stop, `stop` exits 1
+([ADR 0054](90-decisions/0054-help-and-first-steps.md)).
 
 `agent-team start [--task <file>] [--hc-prefix <prefix>] [--app] [--check] <session>`:
 

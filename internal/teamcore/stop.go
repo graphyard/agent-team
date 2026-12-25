@@ -47,8 +47,10 @@ var (
 // session. It ends nothing and returns an error when the name of the core
 // belongs to a core with other folders, when the caller is a terminal of the
 // core, or when a window of the herdr app is open on it. It also returns an
-// error when the core still runs after 10 seconds, or when it comes back. An
-// end of ctx ends the wait. A nil ctx never ends.
+// error when the core still runs after 10 seconds, or when it comes back. On a
+// system with no process folder, Stop cannot look: it returns an error when hc does
+// not accept the stop, and else prints a warning. An end of ctx ends the wait. A nil
+// ctx never ends.
 func (h *Host) Stop(ctx context.Context, dir string) error {
 	return h.masked(func(h *Host) error { return h.stopTeam(orBackground(ctx), dir) })
 }
@@ -83,12 +85,17 @@ func (h *Host) stopTeam(ctx context.Context, dir string) error {
 	if err != nil {
 		return err
 	}
-	line += private + "kept " + s.Dir + "\n"
-	_, err = os.Lstat(claudeConfigDir(s))
+	return h.printStop(s, line+private)
+}
+
+// printStop prints lines, which say what ended, and then what stays of s.
+func (h *Host) printStop(s *session.Session, lines string) error {
+	lines += "kept " + s.Dir + "\n"
+	_, err := os.Lstat(claudeConfigDir(s))
 	if err == nil {
-		line += "kept " + claudeConfigDir(s) + "\n"
+		lines += "kept " + claudeConfigDir(s) + "\n"
 	}
-	_, err = io.WriteString(h.Stdout, line)
+	_, err = io.WriteString(h.Stdout, lines)
 	if err != nil {
 		return fmt.Errorf("print the result: %w", err)
 	}
@@ -283,7 +290,9 @@ Remove the link there (hc machine rm <its name>), then end this core:
 		entry(varConfigHome, herdr.ShellQuote(c.config)), entry(varStateHome, herdr.ShellQuote(c.state)))
 }
 
-// stopBlind ends the core name on a system that does not show its processes.
+// stopBlind ends the core name on a system that does not show its processes. Only
+// hc can say there that the core took the stop. When it does, stopBlind warns that
+// nothing looked at the end, and returns no error.
 func (h *Host) stopBlind(ctx context.Context, s *session.Session, name string) error {
 	if name == "" {
 		return errNotStarted
@@ -294,6 +303,10 @@ func (h *Host) stopBlind(ctx context.Context, s *session.Session, name string) e
 	a, err := h.serverStop(ctx, coreEnv(h.Environ, s, name))
 	if err != nil {
 		return err
+	}
+	if a.code == 0 {
+		sayf(h.Stderr, "warning: %v, and it cannot see a core that a member started\n", errNotSure)
+		return h.printStop(s, fmt.Sprintln("stopped", name))
 	}
 	return fmt.Errorf("%w %s: hc server stop had exit code %d: %s\nit cannot see a core that a member started\nkept %s",
 		errNotSure, name, a.code, a.text(), s.Dir)
