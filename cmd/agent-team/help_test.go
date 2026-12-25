@@ -280,26 +280,20 @@ func TestExplainListsMembers(t *testing.T) {
 	}
 }
 
-// TestCommandsInDocs checks that the README and the design have the usage line of
-// each command.
+// TestCommandsInDocs checks that the design has the usage line of each command.
 func TestCommandsInDocs(t *testing.T) {
 	t.Parallel()
-	compared := 0
-	for _, page := range []string{"README.md", "docs/20-config-generator.md"} {
-		data, err := os.ReadFile(filepath.Join("..", "..", page)) //nolint:gosec // G304: a page of the repository.
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, name := range commandNames() {
-			compared++
-			help := bare(t, append([]string{nameHelp}, strings.Fields(name)...)...).stdout
-			line, _, _ := strings.Cut(strings.TrimPrefix(help, "usage: "), "\n")
-			if form := "| `" + line + "` |"; line == "" || !strings.Contains(string(data), form) {
-				t.Errorf("%s has no %q", page, form)
-			}
+	const page = "docs/20-config-generator.md"
+	text, compared := testutil.PagePart(t, page, "\n## 10. Commands\n", "\n### 10.1"), 0
+	for _, name := range commandNames() {
+		compared++
+		help := bare(t, append([]string{nameHelp}, strings.Fields(name)...)...).stdout
+		line, _, _ := strings.Cut(strings.TrimPrefix(help, "usage: "), "\n")
+		if form := "| `" + line + "` |"; line == "" || !strings.Contains(text, form) {
+			t.Errorf("%s has no %q", page, form)
 		}
 	}
-	if compared != 30 {
-		t.Errorf("compared %d lines, want 30: 15 commands in 2 pages", compared)
+	if compared != 15 {
+		t.Errorf("compared %d lines, want one for each of the 15 commands", compared)
 	}
 }

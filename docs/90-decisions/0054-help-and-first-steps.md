@@ -47,5 +47,6 @@ says what was not checked, and a caller that must know it reads stderr.
 
 ## Related
 
+- [User guide](../07-user-guide.md), [Glossary](../08-glossary.md)
 - [Commands](../20-config-generator.md#10-commands), [Project files](../20-config-generator.md#72-project-files)
 - [Plan of this change](../80-development/plans/2026-12-24-cli-first-steps-plan.md)

@@ -204,7 +204,7 @@ func TestTaskCheckCommandNoFiles(t *testing.T) {
 }
 
 // TestPagesGiveTaskCheck checks each page that gives the arguments of the command:
-// README.md and the design pages have the usage line, or the form for the landing.
+// the design pages have the usage line, or the form for the landing.
 func TestPagesGiveTaskCheck(t *testing.T) {
 	t.Parallel()
 	root := os.DirFS(filepath.Join("..", ".."))
@@ -214,7 +214,7 @@ func TestPagesGiveTaskCheck(t *testing.T) {
 	}
 	form := regexp.MustCompile("`(agent-team task check [^`]*<task folder>[^`]*)`")
 	got := map[[2]string]int{} // by the page and the form
-	for _, page := range append(pages, "README.md") {
+	for _, page := range pages {
 		data, err := fs.ReadFile(root, page)
 		if err != nil {
 			t.Fatal(err)
@@ -225,7 +225,7 @@ func TestPagesGiveTaskCheck(t *testing.T) {
 	}
 	const workflow = "docs/30-team-workflow.md"
 	want := map[[2]string]int{
-		{"README.md", synopsis}: 1, {"docs/20-config-generator.md", synopsis}: 2, {workflow, synopsis}: 1,
+		{"docs/20-config-generator.md", synopsis}: 2, {workflow, synopsis}: 1,
 		{workflow, "agent-team task check --landing <task folder>"}: 1,
 	}
 	if !maps.Equal(got, want) {

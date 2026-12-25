@@ -18,7 +18,6 @@ import (
 func TestPagesListTaskFiles(t *testing.T) {
 	t.Parallel()
 	pages := []struct{ page, start, end string }{
-		{"README.md", "\n| `agent-team task check ", ". With "},
 		{"docs/30-team-workflow.md", "\n**The command.** ", "in `outputs/`"},
 		{"docs/20-config-generator.md", " Without a `<file>`, the command checks each", " It checks the files of no"},
 	}
@@ -27,7 +26,7 @@ func TestPagesListTaskFiles(t *testing.T) {
 		t.Fatalf("the command reads %q and the names that start with %q, want 4 and 4", names, words)
 	}
 	fileName := regexp.MustCompile("`([a-z-]+\\.md)`")
-	compared := testutil.CountCases(t, 3)
+	compared := testutil.CountCases(t, 2)
 	for _, p := range pages {
 		t.Run(p.page, func(t *testing.T) {
 			t.Parallel()

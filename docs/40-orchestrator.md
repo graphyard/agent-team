@@ -828,8 +828,8 @@ repository.
   with `--print-env`, `status`; the listed variables, without the exception for a
   caller inside the team core; the core name; the start record; the private herdr name of each
   member (section 5.8); the three rules of the
-  [guard](20-config-generator.md#the-guard-and-the-member-boundary) on secrets, the git config and herdr. The README
-  section "Run a team under herdr" shrinks to build, start and attach. The step has three
+  [guard](20-config-generator.md#the-guard-and-the-member-boundary) on secrets, the git config and herdr. The user guide
+  has these commands in [Run a team](07-user-guide.md#run-a-team). The step has three
   landings: the four commands, then the removal of the session folder, then the
   viewer of section 5.10 and the hold.
 - Removes: the edits of `team.sh` and `gui.sh` for each session, the member
