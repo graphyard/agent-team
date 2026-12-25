@@ -19,11 +19,12 @@ import (
 
 const (
 	nextBuild   = "Next: agent-team build\n"
-	projectText = "# The agent-team project of this repository. Commit this file and agent-team.lock.\nschema: 2\n"
-	ownFile     = project.DirName + "/project.yaml"
-	ownLock     = project.DirName + "/agent-team.lock"
-	ownIgnore   = project.DirName + "/.gitignore"
-	schemaLine  = "schema: 2\n"
+	projectText = "# The agent-team project of this repository. " +
+		"Commit this file, agent-team.lock and .gitignore.\nschema: 2\n"
+	ownFile    = project.DirName + "/project.yaml"
+	ownLock    = project.DirName + "/agent-team.lock"
+	ownIgnore  = project.DirName + "/.gitignore"
+	schemaLine = "schema: 2\n"
 )
 
 // nextLine returns what the command line args writes to stderr when it ends well and
