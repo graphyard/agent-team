@@ -2274,7 +2274,8 @@ own place of the member, and none can hold more than the member made there
 - It is fixed text, or its variables are surely set. A variable is surely set when the
   call names it one time without `$`, in an assignment that is a command of its own and
   that bash runs before the `rm` in the same shell: not behind `&&` or `||`, not in a
-  pipe or in the background, and not in another subshell, branch, loop or function. Its
+  pipe, not in a list that `&` ends, and not in another subshell, branch, loop or
+  function (`TestGuardShapesAgreeWithBash`). Its
   value is a text that is not empty. No variable is surely set in a call that names
   `IFS` or runs `source` or `.`, and a variable that bash sets by itself never is
   (`TestGuardShellVariables`).

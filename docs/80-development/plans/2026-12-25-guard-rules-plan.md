@@ -221,7 +221,7 @@ none of them holds more than the work that the member made there. Each limit fol
 - the only one of this name, and the only place that names the variable without `$`;
 - a command of its own, so not `D=/tmp/x rm -r "$D"`, where bash expands `$D` before it sets it;
 - before the delete, in the list of commands that holds the delete or in one around it, so not in another subshell, branch, loop or function;
-- not behind `&&` or `||`, not in a pipe and not in the background, because then bash can skip it or lose it;
+- not behind `&&` or `||`, not in a pipe and not in a list that `&` ends, because then bash can skip it or lose it (L76);
 - of a value that is not empty and is fixed text itself, or has only variables that are surely set.
 
 A name that bash sets by itself, such as `PWD` or `REPLY`, is never surely set. When the call names `IFS`, or runs `source` or `.`, no variable is:
@@ -283,6 +283,7 @@ against a fixed number. "Red" is the run that must fail before the code. Each re
 | C21 | T9 | A recursive `rm` passes only when what it takes is in an own place, and each form of 1.7 is refused also when nothing is lost | `TestGuardRecursiveRemovalAgreesWithBash`: each target with each way to build the path and each way to write `rm -r`. bash runs each form with a program `rm` of the test, which sends each path outside the throwaway folder to a made-up root | `rm -r <own place>` is refused |
 | C22 | T9 | Each form that OD-4 names is refused with a reason that says what to do. The same form with a variable that is surely set passes | `TestGuardRecursiveRemoval` | the control is refused |
 | C23 | T9 | No name that bash sets by itself is surely set | `TestGuardShellVariables`: bash prints its variables, and the test looks which ones keep a value | the names do not exist |
+| C24 | R2-1 | A variable is surely set only when bash gives it its value in each order of commands | `TestGuardShapesAgreeWithBash`: each shape of 2 to 4 commands with 6 operators and one group, judged by bash | 1,786 shapes where bash runs `rm` with no value pass |
 | C17 | T8 | Each line of the two new lists "Not covered by" passes and does what it says | the helper `notCovered`, used by C1, C2, C7 and C8 | the lists do not exist |
 | C18 | T7 | No past call is refused but those that the owner accepts | the trial of section 4, again on the last tip, with the guard of the branch | not a test of the suite: the calls hold data of the user |
 

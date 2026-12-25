@@ -177,7 +177,7 @@ class Parser:
             self.lists = outer
 
     def read_commands(self, ends, scope):
-        pipe, chained, start = False, False, 0
+        pipe, chained, start, chain = False, False, 0, 0
         while True:
             self.skip()
             if self.pos >= len(self.text):
@@ -193,6 +193,7 @@ class Parser:
                 pipe = False
                 continue
             before, start, depth = start, len(self.commands), len(self.lists)
+            chain = chain if pipe or chained else start
             closer = self.command(ends, scope)
             self.lists = self.lists[:depth]
             if pipe:
@@ -206,7 +207,8 @@ class Parser:
             op = self.operator()
             if pipe or op in ("|", "|&"):
                 self.hide(start)
-            for command in self.commands[start:]:
+            # bash runs the whole list of && and || that & ends in a shell of its own.
+            for command in self.commands[chain if op == "&" else start:]:
                 if command.lists == self.lists and (pipe or chained or op in ("|", "|&", "&")):
                     command.sure = False
             pipe, chained = op in ("|", "|&"), op in ("&&", "||")
