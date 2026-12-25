@@ -51,7 +51,10 @@ The texts are in the core library. The
 ### Restart of a member
 
 The lead cannot restart a member. The user does it, with the steps in
-[A small task](../07-user-guide.md#a-small-task) of the user guide.
+[A small task](../07-user-guide.md#a-small-task) of the user guide. They run the
+member with its arguments from `members.json`, because `agent-team start` uses the
+same ones. `jq` quotes the arguments and the shell reads them into an array, so an
+argument with a blank stays one argument, in bash and in zsh.
 
 ### Upgrade of a project
 
