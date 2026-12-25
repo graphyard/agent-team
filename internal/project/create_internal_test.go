@@ -182,13 +182,13 @@ func TestCreateRefuses(t *testing.T) {
 		},
 		{
 			"below a project",
-			[]string{"folder r", "file .agent-team/project.yaml " + firstSetting},
+			[]string{"folder r", "file .agent-team/project.yaml " + firstSetting()},
 			ErrBelowProject, "then run agent-team init",
 		},
 		{
 			"below a project file that is not valid",
 			[]string{"folder r", "file .agent-team/project.yaml"},
-			errNoSettings, errNoSettings.Error(),
+			errNoSettings, "has no settings: write the line schema: 2 in it",
 		},
 		{"the root is not there", nil, fs.ErrNotExist, "no such file or directory"},
 		{"the root is a file", []string{"file r x"}, syscall.ENOTDIR, "not a directory"},

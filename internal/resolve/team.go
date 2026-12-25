@@ -242,7 +242,8 @@ func (r *resolver) findTeam(ref string) (library.Ref, error) {
 			return !strings.HasSuffix(team, ":"+tref.Path)
 		})
 		if len(found) == 1 {
-			return r.findTeam(found[0])
+			tref.Lib = strings.TrimSuffix(found[0], ":"+tref.Path)
+			return tref, nil
 		}
 		if len(found) > 1 {
 			return tref, fmt.Errorf("%w %s: %s. Give the full name", ErrManyTeams, ref, sources.NameList(found))

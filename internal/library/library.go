@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -170,6 +172,16 @@ func Load(root string) (*Library, error) {
 	return &Library{
 		Name: lf.Name, Root: abs, Version: lf.Version, Requires: req, CoreTools: lf.CoreTools, Sources: specs,
 	}, nil
+}
+
+// UnknownSource returns the error for the source name, which l does not declare. It
+// names the sources that l has: a nil l has none. Safe for concurrent use.
+func (l *Library) UnknownSource(name string) error {
+	e := &sources.UnknownSourceError{Name: name}
+	if l != nil {
+		e.Known = slices.Collect(maps.Keys(l.Sources))
+	}
+	return e
 }
 
 // Recipes maps the name of each source of l to its recipe, the

@@ -37,9 +37,17 @@ func commandNames() []string {
 // bare runs args in the zero environment.
 func bare(t *testing.T, args ...string) result {
 	t.Helper()
-	var out, errb bytes.Buffer
-	code := run(t.Context(), args, &out, &errb, environment{})
-	return result{code, out.String(), errb.String()}
+	return fixture{}.execCtx(t.Context(), args...)
+}
+
+// usageOf returns the usage line of the command name.
+func usageOf(t *testing.T, name string) string {
+	t.Helper()
+	cmd := find(name)
+	if cmd == nil {
+		t.Fatalf("no command %q", name)
+	}
+	return cmd.usage()
 }
 
 // TestHelpForms checks the exit code, the stream and the first line of each form
@@ -239,13 +247,13 @@ func TestFlagsAnywhere(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	compared := 0
+	compared := testutil.CountCases(t, 71)
 	for form := range strings.Lines(string(forms)) {
 		line, want, ok := strings.Cut(strings.TrimSuffix(form, "\n"), " => ")
 		if !ok {
 			continue
 		}
-		compared++
+		compared()
 		args := strings.Fields(line)
 		for i := range args {
 			args[i] = strings.Trim(args[i], "'")
@@ -253,9 +261,6 @@ func TestFlagsAnywhere(t *testing.T) {
 		if got := parsed(args); got != want {
 			t.Errorf("agent-team %s: read %s, want %s", line, got, want)
 		}
-	}
-	if compared != 71 {
-		t.Errorf("compared %d command lines, want 71", compared)
 	}
 }
 
@@ -284,16 +289,13 @@ func TestExplainListsMembers(t *testing.T) {
 func TestCommandsInDocs(t *testing.T) {
 	t.Parallel()
 	const page = "docs/20-config-generator.md"
-	text, compared := testutil.PagePart(t, page, "\n## 10. Commands\n", "\n### 10.1"), 0
+	text := testutil.PagePart(t, page, "\n## 10. Commands\n", "\n### 10.1")
+	compared := testutil.CountCases(t, 15)
 	for _, name := range commandNames() {
-		compared++
-		help := bare(t, append([]string{nameHelp}, strings.Fields(name)...)...).stdout
-		line, _, _ := strings.Cut(strings.TrimPrefix(help, "usage: "), "\n")
-		if form := "| `" + line + "` |"; line == "" || !strings.Contains(text, form) {
+		compared()
+		line := strings.TrimSpace(strings.TrimPrefix(usageOf(t, name), "usage: "))
+		if form := "| `" + line + "` |"; !strings.Contains(text, form) {
 			t.Errorf("%s has no %q", page, form)
 		}
-	}
-	if compared != 15 {
-		t.Errorf("compared %d lines, want one for each of the 15 commands", compared)
 	}
 }

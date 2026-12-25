@@ -85,7 +85,6 @@ var ErrExists = errors.New("session already exists")
 // ExistsError reports a session folder that exists already. It matches
 // [ErrExists]. An *ExistsError is safe for concurrent reads.
 type ExistsError struct {
-	ID  string // ID is the session ID.
 	Dir string // Dir is the absolute path of the session folder.
 }
 
@@ -215,7 +214,7 @@ func sessionID(e *resolve.Env, o Options, built time.Time) (string, error) {
 	dir := filepath.Join(e.Project.Dir, project.SessionsDir, id)
 	_, err := os.Lstat(dir)
 	if err == nil {
-		return "", &ExistsError{ID: id, Dir: dir}
+		return "", &ExistsError{Dir: dir}
 	}
 	if !errors.Is(err, fs.ErrNotExist) {
 		return "", fmt.Errorf("session %s: %w", id, err)
@@ -227,7 +226,7 @@ func sessionID(e *resolve.Env, o Options, built time.Time) (string, error) {
 func rename(tmp, final, id string) error {
 	err := os.Rename(tmp, final)
 	if errors.Is(err, fs.ErrExist) {
-		return &ExistsError{ID: id, Dir: final}
+		return &ExistsError{Dir: final}
 	}
 	if err != nil {
 		return fmt.Errorf("session %s: %w", id, err)

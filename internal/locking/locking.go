@@ -138,7 +138,7 @@ func run(
 	// An unknown pin fails before any network access.
 	for _, name := range slices.Sorted(maps.Keys(p.Pins)) {
 		if _, ok := core.Sources[name]; !ok {
-			return nil, &sources.UnknownSourceError{Name: name, Known: slices.Collect(maps.Keys(core.Sources))}
+			return nil, core.UnknownSource(name)
 		}
 	}
 	lock := &project.Lock{Core: project.CoreLock{Version: version.Version, ContentHash: core.ContentHash}}

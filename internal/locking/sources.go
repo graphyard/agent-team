@@ -257,7 +257,7 @@ func lockedJobs(l *project.Lock, core *library.Library) ([]job, error) {
 		s := &l.Sources[i]
 		spec, ok := core.Sources[s.Name]
 		if !ok {
-			return nil, &sources.UnknownSourceError{Name: s.Name, Known: slices.Collect(maps.Keys(core.Sources))}
+			return nil, core.UnknownSource(s.Name)
 		}
 		r := sources.Resolved{Version: s.Version, Commit: s.Commit, Assets: s.Assets}
 		jobs = append(jobs, job{spec: spec, r: r})

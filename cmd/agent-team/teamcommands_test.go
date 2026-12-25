@@ -101,10 +101,8 @@ func TestTeamCommandUsage(t *testing.T) {
 			defer compared()
 			var out, errb bytes.Buffer
 			code := run(context.Background(), args, &out, &errb, environment{})
-			help := bare(t, nameHelp, args[0]).stdout
-			line, _, _ := strings.Cut(help, "\n")
-			want := "\n" + line + "\n"
-			if code != 2 || out.Len() > 0 || line == "" || !strings.HasSuffix(errb.String(), want) {
+			want := "\n" + usageOf(t, args[0])
+			if code != 2 || out.Len() > 0 || !strings.HasSuffix(errb.String(), want) {
 				t.Errorf("code %d, stdout %q, stderr %q; want 2 and the usage line", code, &out, &errb)
 			}
 		})

@@ -11,8 +11,7 @@ import (
 	"path/filepath"
 )
 
-const newProject = "# The agent-team project of this repository. Commit this file and agent-team.lock.\n" +
-	firstSetting + "\n"
+const newProjectNote = "# The agent-team project of this repository. Commit this file and agent-team.lock.\n"
 
 // ErrNotCreated matches the error that [Create] returns for a path that is a link,
 // or that is no folder or no file where the project needs one.
@@ -53,7 +52,7 @@ func Create(root string) error {
 	if err != nil && !errors.Is(err, fs.ErrExist) {
 		return fmt.Errorf("%w", err)
 	}
-	return newFile(file, []byte(newProject), os.Link)
+	return newFile(file, []byte(newProjectNote+firstSetting()+"\n"), os.Link)
 }
 
 // checkAbove returns an error when root is below another project. It starts above
@@ -63,7 +62,7 @@ func checkAbove(root string) error {
 	if err == nil {
 		return fmt.Errorf("%w %s, and its commands use that one. For a project of its own, "+
 			"write .agent-team/project.yaml here with the line %s, then run agent-team init",
-			ErrBelowProject, above.Root, firstSetting)
+			ErrBelowProject, above.Root, firstSetting())
 	}
 	if !errors.Is(err, ErrNoProject) {
 		return err
