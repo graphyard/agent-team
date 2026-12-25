@@ -31,8 +31,9 @@ const (
 	reviewer = "reviewer"
 	auto     = "auto"
 	manual   = "manual"
-	// token is a marked token with the form of a real one.
-	token = "sk-ant-marked-ABCDEFGHIJ-0123456789_xyz" //nolint:gosec // G101: a made-up token.
+	// token is a marked token with the form of a real one. It has no digit and
+	// no word, so that no folder of a test has a part of it.
+	token = "sk-ant-marked-QWERTZUIOP-YXCVBNMLKJ_hgf" //nolint:gosec // G101: a made-up token.
 	// marked is a value that no output has.
 	marked = "marked-secret-value"
 
@@ -910,7 +911,7 @@ func TestTokenNowhere(t *testing.T) {
 			}
 		}
 	}
-	const other = "sk-ant-another-0123456789_xyz-ABCDEFGHIJ" // a made-up token
+	const other = "sk-ant-another-YXCVBNMLKJ_hgf-QWERTZUIOP" // a made-up token
 	cases := map[string]struct {
 		prepare func(tm *team)
 		fails   bool

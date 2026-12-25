@@ -166,7 +166,8 @@ func TestPassEnvRefusals(t *testing.T) {
 // from the check of the flag, and the folder is relative to the working folder.
 func TestStartCommand(t *testing.T) {
 	t.Parallel()
-	const login = "CLAUDE_CODE_OAUTH_TOKEN=x"
+	// A long value: the command masks it in each message, also in a path.
+	const login = "CLAUDE_CODE_OAUTH_TOKEN=QWERTZUIOPYXCVBNMLKJ"
 	b := builtSession(t, login, "HOME=/none")
 	dir := b.dir
 	compared := testutil.CountCases(t, 4)
