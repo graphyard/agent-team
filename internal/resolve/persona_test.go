@@ -462,9 +462,9 @@ func destructivePromptCase(t *testing.T) promptCase {
 			"1. **No destructive command on a path that can be wrong.** A variable or a `$(...)` " +
 				"that can be empty or unset never decides what `rm`, `find -delete`, `mv`, `cp`,",
 			"Write the path out.",
-			"set it in the same command, quote it and guard it: `rm -r -- \"${D:?}\"/*`, " +
+			"set it in the same command, quote it and add `:?`: `rm -r -- \"${D:?}\"/*`, " +
 				"and `cd \"${D:?}\"` before a delete.",
-			"So the path must also be in a place that you know:",
+			"The path must also be in a place that you know:",
 			"Never delete a root, a home, a temporary folder itself or the top of a repository.",
 			"Anything else: ask.",
 		},
