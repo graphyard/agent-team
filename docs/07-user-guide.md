@@ -25,9 +25,16 @@ agent-team init
 
 This writes `.agent-team/project.yaml` in the root of your git repository, and
 `.agent-team/agent-team.lock`, which holds the version of each library and
-tool. It needs network access the first time. Commit both files. The built-in
+tool. It needs network access the first time. Commit these two files and
+`.agent-team/.gitignore`, which keeps the sessions out of git. The built-in
 library needs no entry in `project.yaml`
 ([Project files](20-config-generator.md#72-project-files)).
+
+`init` works only in the root of the repository. `lock`, `update`, `fetch`,
+`validate`, `explain`, `build`, `task check` and `task cleanup` work in the
+folder of the project and in each folder below it. So do `status`, `hc` and
+`stop` when you name no session. With a session folder, these three and `start`
+work in each folder, and `help` and `version` always do.
 
 Run `agent-team lock` in these cases:
 

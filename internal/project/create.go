@@ -11,7 +11,8 @@ import (
 	"path/filepath"
 )
 
-const newProjectNote = "# The agent-team project of this repository. Commit this file and agent-team.lock.\n"
+const newProjectNote = "# The agent-team project of this repository. " +
+	"Commit this file, agent-team.lock and .gitignore.\n"
 
 // ErrNotCreated matches the error that [Create] returns for a path that is a link,
 // or that is no folder or no file where the project needs one.
