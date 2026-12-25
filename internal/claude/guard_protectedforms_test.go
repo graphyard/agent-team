@@ -198,8 +198,8 @@ func TestGuardProtectedFormsAgreeWithBash(t *testing.T) {
 	decisions := commandDecisions(t, newGuardHook(t, f, memberSolo), f.worktree, p.expand, forms, p.env()...)
 	effects := writesProtected(t, forms)
 
-	if len(writes) != 1537 {
-		t.Errorf("%d forms write, want 1536", len(writes))
+	if want := 1537; len(writes) != want {
+		t.Errorf("%d forms write, want %d", len(writes), want)
 	}
 	compared := testutil.CountCases(t, 2265)
 	for i, form := range forms {

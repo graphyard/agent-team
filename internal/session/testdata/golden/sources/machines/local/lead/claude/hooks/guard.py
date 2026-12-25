@@ -614,10 +614,11 @@ class Parser:
             self.word(scope)
 
 
-def parse(text):
-    """Return the commands of a shell command text."""
+def parse(text, texts=None, scope=()):
+    """Return the commands of a shell command text in the subshell scope. texts holds
+    the variables whose value is known before it."""
     commands = []
-    Parser(text, commands, itertools.count(1), {}).read_list((None,), ())
+    Parser(text, commands, itertools.count(1), dict(texts or {})).read_list((None,), scope)
     set_texts(commands, text)
     return commands
 
@@ -1080,8 +1081,9 @@ def split_words(word):
             found[-1].append(part)
             continue
         for number, piece in enumerate(re.split(r"\s+", values[at])):
-            found += [[]] * bool(number)
-            found[-1] = found[-1] + [(char, char if char == UNKNOWN else "\0") for char in piece]
+            if number:
+                found.append([])
+            found[-1] += [(char, char if char == UNKNOWN else "\0") for char in piece]
     return [Word("".join(text for text, _ in parts), "".join(kind for _, kind in parts).replace(UNKNOWN, "\0"), True,
                  word.quoted, parts, word.texts) for parts in found if parts]
 
@@ -2778,14 +2780,12 @@ def check_git_texts(args, cwd):
         for text in git_texts(name, rest):
             found[tuple(w.value for w in text) if isinstance(text, list) else text.value] = name, text
     for name, text in found.values():
-        commands = []
         if isinstance(text, list):
             command = Command((0,))
             command.words = text
             commands = [command]
         else:
-            Parser(text.value, commands, itertools.count(1), dict(text.texts)).read_list((None,), (0,))
-            set_texts(commands, text.value)
+            commands = parse(text.value, text.texts, (0,))
         for command in commands:
             # git gives a filter its input.
             command.fed = command.fed or name == "filter-branch"

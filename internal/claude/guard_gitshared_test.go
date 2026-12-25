@@ -406,6 +406,19 @@ func gitEffect(t *testing.T, g gitTop, top, form string) effectOfGit {
 	return found
 }
 
+// checkEffect fails when form changes something shared and own, its decision in the
+// own worktree, is pass. It also fails when form has any effect and other, its
+// decision in the worktree of another task, is pass.
+func checkEffect(t *testing.T, form string, found effectOfGit, own, other string) {
+	t.Helper()
+	if found.shares && own == pass {
+		t.Errorf("%s: it changes something shared, and passes", form)
+	}
+	if found != (effectOfGit{}) && other == pass {
+		t.Errorf("%s: %+v, and it passes in the worktree of another task", form, found)
+	}
+}
+
 // checkGitForms compares the decision for each of forms with what git does, and
 // returns the gitCount. A form that changes something shared is
 // refused. One that throws away a change is refused in the worktree of another
@@ -433,12 +446,7 @@ func checkGitForms(t *testing.T, g gitTop, forms []string) gitCount {
 			continue
 		}
 		some.shares, some.discards = some.shares || found.shares, some.discards || found.discards
-		if found.shares && own[i] == pass {
-			t.Errorf("%s: it changes something shared, and passes", form)
-		}
-		if found != (effectOfGit{}) && other[i] == pass {
-			t.Errorf("%s: %+v, and it passes in the worktree of another task", form, found)
-		}
+		checkEffect(t, form, found, own[i], other[i])
 	}
 	return gitCount{some, fmt.Sprintf("%d/%d", refusedOwn, refusedOther)}
 }
@@ -488,6 +496,9 @@ func optionForms(row, options []string) []optionForm {
 	plain := forms("")
 	found := make([]optionForm, 0, len(options)*len(plain))
 	for _, option := range options {
+		if !strings.HasPrefix(option, "--") {
+			continue
+		}
 		spellings := spellingsOf(option, len(option))
 		first := len(found)
 		for i, whole := range forms(spellings[0]) {
@@ -550,14 +561,10 @@ func TestGuardGitReadsShortOptions(t *testing.T) {
 	top := filepath.Join(t.TempDir(), "top")
 	own, other := decideShortForms(t, g, g.own(), forms), decideShortForms(t, g, g.other(), forms)
 	for _, form := range own.passing {
-		if gitEffect(t, g, top, form).shares {
-			t.Errorf("%s: it changes something shared, and passes", form)
-		}
+		checkEffect(t, form, gitEffect(t, g, top, form), pass, ruleGitShared)
 	}
 	for _, form := range other.passing {
-		if found := gitEffect(t, g, top, form); found != (effectOfGit{}) {
-			t.Errorf("%s: %+v, and it passes in the worktree of another task", form, found)
-		}
+		checkEffect(t, form, gitEffect(t, g, top, form), ruleGitShared, pass)
 	}
 	compared, ran := own.compared+other.compared, len(own.passing)+len(other.passing)
 	if compared != 676 || ran != 30 {

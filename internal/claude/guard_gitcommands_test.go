@@ -56,15 +56,10 @@ func checkPassingGitForms(t *testing.T, g gitTop, name string, forms []string) i
 		}
 		ran++
 		found := gitEffect(t, g, filepath.Join(dir, "top"), form)
-		if passesByDecision(form) {
+		if passesByDecision(form) && own[i] == pass {
 			continue
 		}
-		if found.shares && own[i] == pass {
-			t.Errorf("%s: it changes something shared, and passes", form)
-		}
-		if found != (effectOfGit{}) && other[i] == pass {
-			t.Errorf("%s: %+v, and it passes in the worktree of another task", form, found)
-		}
+		checkEffect(t, form, found, own[i], other[i])
 	}
 	return ran
 }

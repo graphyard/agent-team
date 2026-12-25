@@ -13,23 +13,21 @@ import (
 	"testing"
 )
 
-// gitVerbs returns the first words of the commands that have some.
-func gitVerbs() map[string]string {
-	return map[string]string{
-		"worktree":         "remove, prune, move, add, lock, unlock, repair, list",
-		"reflog":           "expire, delete, drop, show, list, exists",
-		"notes":            "add, remove, list, show, prune, append, copy, merge",
-		"submodule":        "deinit, update, status, init",
-		"bisect":           "start, reset, log",
-		"refs":             "migrate, verify, list, exists, optimize",
-		"remote":           "prune, update, show",
-		"sparse-checkout":  "set, init, disable, list, reapply",
-		"bundle":           "create, unbundle, verify",
-		"maintenance":      "run",
-		"multi-pack-index": "write, expire, repack, verify",
-		"commit-graph":     "write, verify",
-		"rerere":           "clear, forget, diff, remaining, status, gc",
+// gitVerbs returns the first words of the commands that have some: those of
+// gitCommands, and of the commands whose options do not decide.
+func gitVerbs(t *testing.T) map[string]string {
+	t.Helper()
+	verbs := map[string]string{
+		"remote":       "prune, update, show",
+		"bundle":       "create, unbundle, verify",
+		"maintenance":  "run",
+		"commit-graph": "write, verify",
+		"rerere":       "clear, forget, diff, remaining, status, gc",
 	}
+	for _, row := range tableRows(t, gitCommands, 6) {
+		verbs[row[0]] = row[4]
+	}
+	return verbs
 }
 
 // installedGitCommands returns the commands of "git help -a" of the installed git.
@@ -98,7 +96,7 @@ func TestLiveGuardGitCommands(t *testing.T) {
 func TestLiveGuardGitForms(t *testing.T) {
 	t.Parallel()
 	g := newGitTop(t)
-	verbs := gitVerbs()
+	verbs := gitVerbs(t)
 	var ran atomic.Int64
 	t.Cleanup(func() {
 		t.Logf("git ran %d forms that pass", ran.Load())
@@ -113,6 +111,7 @@ func TestLiveGuardGitForms(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			first := append([]string{""}, listCell(verbs[name])...)
+			slices.Sort(first)
 			forms := gitFormsOf(name, installedOptions(t, g, name), slices.Compact(first), listCell(gitOperands))
 			ran.Add(int64(checkPassingGitForms(t, g, name, forms)))
 		})
