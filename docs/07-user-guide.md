@@ -316,6 +316,9 @@ done < <(jq -r '.members[].name' "$dir/herdr/members.json")
 `agent-team hc "$dir" -- get <member>` shows the label, and `ls` does not. The
 new space also opens a shell terminal.
 
+A member that you [restart](#a-small-task) starts without this label. Give it
+the label again: `agent-team hc "$dir" -- label <member> "herdr.space=$space"`.
+
 `app do space.close --id "$space" --confirmed true` closes the space and ends
 its terminals. Do not close a space that has members in it.
 
