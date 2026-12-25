@@ -1986,7 +1986,8 @@ def destructive_paths(name, args):
 def destructive_refusal(name):
     if name == "rm":
         return Refusal("destructive", "do not run a recursive rm. Use `rm -f` on file names and `rmdir` on empty "
-                       "folders, in your own places. Leave a folder of `mktemp -d` to the system")
+                       "folders, in your own worktree, in your data or probe folder, or below a temporary folder. Leave "
+                       "a folder of `mktemp -d` to the system")
     return Refusal("destructive", "%s can remove or change many files, so give it only literal absolute paths "
                    "below the project, the work folder or a temporary folder" % name)
 
@@ -2082,7 +2083,8 @@ def check_removal(name, words, folder):
                 if holds_protected(target):
                     refuse_protected()
                 if not own_place(target):
-                    raise removal_refusal("'%s' is not a place where this member removes files" % word.value)
+                    raise removal_refusal("'%s' is not a place where %s removes files" % (
+                        word.value, "the lead" if GIT_CLASS == COORDINATOR else "this member"))
 
 
 def check_sed(args):

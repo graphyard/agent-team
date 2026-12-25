@@ -1979,18 +1979,27 @@ for a remote. A `cd` in such a text is fine, because it runs in a shell of its o
 `TestGuardGitTextAgreesWithGit` runs a harmless text and three harmful ones in 39
 forms.
 
-**Not covered by these rules:**
+**Not covered by `git-shared`** (`TestGuardGitNotCovered` runs each line that
+starts with a command):
 
-- A change of the branch that is checked out, also after a `git switch` to another
-  branch.
-- `git branch -d`: git allows it only for a merged branch.
-- `git checkout -m`, `git switch -m` and `--autostash`: a changed file gets a merge
-  with the other commit.
-- `git merge --abort`, `git diff | git apply -R` and `git mv -f`.
-- `git archive -o` and `git interpret-trailers --in-place`, which write over a file.
+- `git switch -q other && git reset -q --soft main`: a change of the branch that is
+  checked out, also after a switch to another branch.
+- `git branch -d other`: git allows it only for a merged branch.
+- `printf 'git update-ref -d refs/heads/other' >s.sh; sh s.sh`: what a script, a hook
+  or a config runs. So a push can remove a ref with no word for it, for example with
+  `remote.<name>.mirror` in the config.
+
+**Not covered by `git-discard`** (`TestGuardGitNotCovered` runs each line that
+starts with a command, in the worktree of another task):
+
+- `git checkout -q -m HEAD~1`: a changed file gets a merge with the other commit. The
+  same holds for `git switch -m` and `--autostash`.
+- `git diff | git apply -R`: a patch.
+- `git mv -f .gitignore f.txt`: a name that takes the place of a file.
+- `git archive -o f.txt HEAD`: a write over a file.
+- `git interpret-trailers --in-place --trailer 'A: b' f.txt`: the same.
 - A reviewer in the worktree that it reviews: its brief makes it an own one.
-- A push that removes a ref because of the config, such as `remote.<name>.mirror`.
-- What a hook, a config or a script runs.
+- A change of a file after a merge began, with `git merge --abort`.
 
 **gh.** `gh` has the login of the user. A `worktree` member runs only
 `gh --version` and the help: `gh help`, or `--help` after words that are no
@@ -2007,7 +2016,7 @@ command that a variable names. A member with no git class has no rule for `gh`.
 `TestGuardGH` checks each command and each option with a value in the help of gh
 2.95.0. It does not run `gh`.
 
-**Not covered by `gh`:**
+**Not covered by `gh`** (`TestGuardGHLimits` has the first two):
 
 - `--help` after an alias or an extension, which can run it.
 - `curl` and other programs that talk to GitHub.
@@ -2033,7 +2042,8 @@ checks the folders in this order:
 `git rev-parse --show-toplevel`, with no other argument, runs in each folder:
 it is the check after a `cd`
 ([git workflow](30-team-workflow.md)). The `-C` form of a `coordinator` names
-its folder, so the folder of the shell does not count for it.
+its folder, so the folder of the shell does not count for it. A git command that can
+throw changes away also needs an own worktree (**What worktrees share**).
 
 **The record of a `cd`.** A `cd` in a parallel batch does not move the other
 calls of that batch. They run in the folder that their hook gets, and the
@@ -2502,7 +2512,8 @@ The other kinds can write each key and each hook:
   same call makes.
 - `GIT_EDITOR='git config a.b c; true' git commit -q --allow-empty`: a command in
   the value of a variable.
-- `git -c alias.w='config a.b c' w`: an alias.
+- `git -c alias.w='config a.b c' w`: an alias, for a member with no git class. For each
+  other member, `git-shared` refuses it.
 
 **herdr.** herdr checks no client, so a member that runs it can type into
 another member. The rule `hc` refuses:
@@ -2696,11 +2707,10 @@ limits of the guard:
   `cp --link` pass, because the guard reads a source as only read. A write
   through the new name changes the protected file, and `real()` cannot find
   the file from the new name.
-- An alias of git, and an alias or a function that the shell of the member gets
-  from the profile of the user.
-- For the rules `secret-read`, `git-config` and `hc`: what a script, `make`, a
-  test or an interpreter does that a member starts, and the forms that the lists
-  of **Reads of secrets**, **Writes of the git config** and **herdr** name.
+- An alias or a function that the shell of the member gets from the profile of the
+  user, and an alias of git for a member with no git class.
+- For each rule with a list "Not covered by": what a script, `make`, a test or an
+  interpreter does that a member starts, and the forms that the list names.
 - An option or a setting of git that does the work of a refused command, such
   as `--autostash`, `rebase.autoStash` or a `push` refspec in the config of
   the repository.

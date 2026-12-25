@@ -128,6 +128,8 @@ gh | gh | true && GH_REPO=o/r gh pr merge 5
 gh | pass | GH_REPO=o/r gh pr list
 pass | pass | grep -n 'gh pr merge' README.md
 pass | pass | echo gh pr merge
+pass | pass | gh myalias --help
+pass | pass | curl -X DELETE https://api.example.invalid/repos/o/r
 gh | pass | gh
 `
 
@@ -140,7 +142,7 @@ func TestGuardGHLimits(t *testing.T) {
 	for i, row := range rows {
 		cases[i] = ghCase{row[0], row[1], strings.ReplaceAll(row[2], "@", "|")}
 	}
-	checkGH(t, cases, 71)
+	checkGH(t, cases, 73)
 }
 
 // checkGH checks the decisions of the count cases. A member with no git class has

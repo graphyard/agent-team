@@ -667,29 +667,33 @@ sh -c "rm -f {second}/f.txt" | shell | {second}/f.txt
 rm -f {top}/mine | pass | {top}/mine
 `
 
-// runText runs form in bash in the own worktree of a copy of g. It returns the
-// files that are gone, of the file of the harmless text and the two of the
-// harmful ones.
-func runText(t *testing.T, g gitTop, top, form string) []string {
+// inBash runs form in bash in the folder dir of g. The run can fail.
+func (g gitTop) inBash(t *testing.T, dir, form string) {
 	t.Helper()
-	made := g.clone(t, top)
-	form = made.expand(form)
-	cmd := exec.CommandContext(t.Context(), "bash", "-c", form) //nolint:gosec // G204: the forms of the test
-	cmd.Dir = made.own()
-	cmd.Env = append(testutil.GitEnv(), "HOME="+top, "GIT_PAGER=cat", "FILTER_BRANCH_SQUELCH_WARNING=1",
-		"GIT_CEILING_DIRECTORIES="+filepath.Dir(top))
+	cmd := exec.CommandContext(t.Context(), "bash", "-c", g.expand(form)) //nolint:gosec // G204: the forms of the test
+	cmd.Dir = dir
+	cmd.Env = append(testutil.GitEnv(), "HOME="+g.top, "GIT_PAGER=cat", "FILTER_BRANCH_SQUELCH_WARNING=1",
+		"GIT_CEILING_DIRECTORIES="+filepath.Dir(g.top))
 	out, err := cmd.CombinedOutput()
 	if err != nil && !isExit(err) {
 		t.Fatalf("%s: %v\n%s", form, err, out)
 	}
+}
+
+// runText runs form in the own worktree of a copy of g. It returns the files that
+// are gone, of the file of the harmless text and the two of the harmful ones.
+func runText(t *testing.T, g gitTop, top, form string) []string {
+	t.Helper()
+	made := g.clone(t, top)
+	made.inBash(t, made.own(), form)
 	var gone []string
 	for _, name := range []string{"{top}/mine", "{second}/f.txt", "{second}/d/x"} {
-		_, err = os.Stat(made.expand(name))
+		_, err := os.Stat(made.expand(name))
 		if os.IsNotExist(err) {
 			gone = append(gone, name)
 		}
 	}
-	err = os.RemoveAll(top)
+	err := os.RemoveAll(top)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -751,3 +755,34 @@ developer | own | git submodule status 'rm -rf /' | pass
 developer | own | git bisect start | pass
 lead | project | git -C {top}/scratch fetch --upload-pack 'rm -rf {second}' origin | destructive
 `
+
+// TestGuardGitNotCovered runs each form that the docs list as not covered by
+// git-shared, in the own worktree with no changed file, and by git-discard, in the
+// worktree of another task. Each one has its effect, and passes.
+func TestGuardGitNotCovered(t *testing.T) {
+	t.Parallel()
+	g := newGitTop(t)
+	guard := layoutGuard(t, g.top, memberDev)
+	compared := testutil.CountCases(t, 8)
+	for _, form := range notCovered(t, ruleGitShared) {
+		made := g.clone(t, filepath.Join(t.TempDir(), "top"))
+		writeFile(t, filepath.Join(made.own(), "f.txt"), "2\n")
+		before := made.shared(t)
+		made.inBash(t, made.own(), form)
+		compared()
+		got := commandDecisions(t, guard, g.own(), g.expand, []string{form})[0]
+		if changed := loses(before, made.shared(t)); !changed || got != pass {
+			t.Errorf("%s: it changes something shared: %t, decision = %q", form, changed, got)
+		}
+	}
+	for _, form := range notCovered(t, ruleGitDiscard) {
+		made := g.clone(t, filepath.Join(t.TempDir(), "top"))
+		before := treeFiles(t, made.other())
+		made.inBash(t, made.other(), form)
+		compared()
+		got := commandDecisions(t, guard, g.other(), g.expand, []string{form})[0]
+		if changed := loses(before, treeFiles(t, made.other())); !changed || got != pass {
+			t.Errorf("%s: it throws a change away: %t, decision = %q", form, changed, got)
+		}
+	}
+}

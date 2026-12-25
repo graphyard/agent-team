@@ -340,28 +340,57 @@ func TestGuardNoRecord(t *testing.T) {
 	}
 }
 
+// reasonCases are calls with a text of the reason of their refusal: the member,
+// the call, and the text.
+const reasonCases = `
+developer | rm -r x | Use ~rm -f~ on file names and ~rmdir~ on empty folders, in your own worktree
+developer | rm -rf /tmp/zzz | Leave a folder of ~mktemp -d~ to the system
+developer | chmod -R u+w $D | literal absolute paths
+developer | git clean -fdx x | literal absolute paths
+developer | [[ a | [[ is open
+developer | case x in a b) ls;; esac | a case pattern has no )
+developer | for x in a; do echo $(ls; | it ends too early
+developer | env >f | Name the variables, as in ~printenv HOME PATH > <file>~
+developer | rm -f {repo}/f | '{repo}/f' is not a place where this member removes files
+developer | rm -f {repo}/f | only in its own worktree, in its own data or probe folder in outputs/, and below
+developer | rm -f {repo}/f | For another place, ask the lead
+developer | rm -f "$D/f" | the guard cannot know the path
+developer | rm -f "$D/f" | set its variable one time to a fixed text in the same call
+lead | rm -f {repo}/f | '{repo}/f' is not a place where the lead removes files
+lead | rm -f {repo}/f | in a task folder outside worktrees/
+lead | rm -f {repo}/f | For another place, ask the user
+solo | rm -f /opt/none/f | only in the project
+lead | git push origin :b | Ask the user to remove a remote branch
+developer | git update-ref -d refs/heads/b | ask the lead for a change of another ref or worktree
+lead | git update-ref -d refs/heads/b | ask the user for a change of another ref or worktree
+developer | git myalias | Write an alias out in full, and ask the lead for another command
+lead | git myalias | Write an alias out in full, and ask the user for another command
+lead | git reset --hard | is not a worktree of a task with a brief for you. Ask the user
+developer | gh pr list | Ask the lead for what you need from GitHub
+lead | gh pr merge 5 | Ask the user to run another command
+`
+
 // TestGuardReasons checks that the reason of a refusal says what to do
-// instead, or what the guard could not read.
+// instead, or what the guard could not read, and that it names no command that
+// operating rule 1 forbids.
 func TestGuardReasons(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
-	g := newGuardHook(t, f, memberDev)
-	cases := map[string]string{
-		"rm -r x":                   "`rm -f`",
-		"chmod -R u+w $D":           "literal absolute paths",
-		"rm -rf /tmp/zzz":           "`rmdir` on empty folders",
-		"git clean -fdx x":          "literal absolute paths",
-		"[[ a":                      "[[ is open",
-		"case x in a b) ls;; esac":  "a case pattern has no )",
-		"for x in a; do echo $(ls;": "it ends too early",
-	}
-	compared := testutil.CountCases(t, 7)
-	for command, want := range cases {
-		reason := refusalReason(t, g, cdInput(t, f, new(run(wt, command, ruleDestructive))))
-		if !strings.Contains(reason, want) {
-			t.Errorf("%s: reason = %q, want %q", command, reason, want)
-		}
+	fill := strings.NewReplacer("{repo}", f.root, "~", "`").Replace
+	compared := testutil.CountCases(t, 25)
+	for _, row := range tableRows(t, reasonCases, 3) {
+		command, want := fill(row[1]), fill(row[2])
+		input := hookInput(t, guardBash, f.worktree, commandInput(command))
+		reason := refusalReason(t, newGuardHook(t, f, row[0]), input)
 		compared()
+		if !strings.Contains(reason, want) {
+			t.Errorf("%s: %s: reason = %q, want %q", row[0], command, reason, want)
+		}
+		for _, forbidden := range []string{"-delete", "rm -rf", "git clean"} {
+			if strings.Contains(reason, forbidden) {
+				t.Errorf("%s: %s: the reason %q names %s", row[0], command, reason, forbidden)
+			}
+		}
 	}
 }
 
