@@ -70,6 +70,12 @@ gh | gh | gh pr merge 5 --delete-branch --help
 gh | gh | gh myalias
 gh | gh | gh pr
 gh | pass | gh pr ls
+gh | pass | gh issue ls
+gh | pass | gh release ls
+gh | pass | gh repo ls
+gh | pass | gh run ls
+gh | pass | gh workflow ls
+gh | gh | xargs gh pr view <<<5
 gh | pass | gh pr new --fill
 gh | pass | gh pr -R o/r list
 gh | pass | gh pr --repo o/r view 5
@@ -114,6 +120,7 @@ gh | gh | gh api repos/o/r --input x.json
 gh | gh | gh api graphql
 gh | gh | gh api /graphql
 gh | gh | gh api "$path"
+gh | gh | gh api -X GET "$path"
 gh | gh | gh api -H "$h" repos/o/r
 gh | gh | gh api --jq $q repos/o/r
 gh | pass | gh api --jq "$q" repos/o/r
@@ -144,7 +151,7 @@ func TestGuardGHLimits(t *testing.T) {
 	for i, row := range rows {
 		cases[i] = ghCase{row[0], row[1], strings.ReplaceAll(row[2], "@", "|")}
 	}
-	checkGH(t, cases, 75)
+	checkGH(t, cases, 82)
 }
 
 // checkGH checks the decisions of the count cases. A member with no git class has

@@ -976,7 +976,7 @@ def split_patterns(word):
     splits it. split_words does not split the default text of an expansion, because
     the variable can have a value."""
     texts = patterns(word)
-    return texts + [part for text in texts if word.splits and re.search(r"\s", text) for part in text.split()]
+    return texts + [part for text in texts if word.splits for part in text.split()]
 
 
 # mktemp with no argument but -d, -q and one fixed template with an absolute path.
@@ -1259,8 +1259,9 @@ DUMPS = {
     "declare": re.compile(r"[-+][gGIpx]+"),
     "typeset": re.compile(r"[-+][gGIpx]+"),
 }
-# The programs that get a dump in a pipe and write no file, next to ONLY_READ.
-PIPE_READS = ("sort", "column", "fold", "rev", "cksum", "fmt", "expand")
+# The programs that get a dump in a pipe and write no file, next to ONLY_READ and
+# sort with no -o.
+PIPE_READS = ("column", "fold", "rev", "cksum", "fmt", "expand")
 
 
 def dumps_environment(command, words, wrappers):
@@ -1282,7 +1283,7 @@ def writes_input(command):
     for words, _ in unwrap(command.words):
         name = name_of(words[0]) if words else ""
         if name == "sort":
-            short, long, _ = options_of(words[1:], "kStT", ("key", "buffer-size", "field-separator", "temporary-directory"))
+            short, long, _ = options_of(words[1:], "kStT")
             if has(short, long, "o", "output"):
                 return True
         elif words and name not in ONLY_READ + PIPE_READS:
@@ -1298,7 +1299,7 @@ def filed_commands(commands):
     for command in commands:
         if [w.value for w in command.words] == ["exec"] and command.filed:
             shells.add(command.scope)
-        if command.filed or any(command.scope[:n] in shells for n in range(len(command.scope) + 1) if shells):
+        if command.filed or any(command.scope[:n] in shells for n in range(len(command.scope) + 1)):
             found.add(id(command))
     for command in reversed(commands):
         if any(id(reader) in found or writes_input(reader) for reader in command.readers):
@@ -1944,7 +1945,7 @@ def removing_push(args):
         for word, text in [(w, t) for w in other for t in split_patterns(w)]:
             if re.match(r"\+?:.", text):
                 return removes
-            if text.lstrip("+").startswith(UNKNOWN) or word.built and text.startswith("-"):
+            if text.lstrip("+").startswith((UNKNOWN, "-")):
                 return "the guard cannot know the ref '%s', so %s" % (word.value, removes)
     return None
 
@@ -2039,8 +2040,9 @@ def destructive_refusal(name):
 # Removals.
 
 # The programs that take away only a file, or a folder with no entry. For each
-# other one, an empty value in "<folder>/$f" is the whole folder.
-FILE_REMOVERS = ("rm", "rmdir", "unlink", "shred")
+# other one, an empty value in "<folder>/$f" is the whole folder. The rule
+# destructive refuses shred on each path that a variable builds.
+FILE_REMOVERS = ("rm", "rmdir", "unlink")
 # The programs that go into a folder that a link names.
 FOLLOWERS = ("find", "rsync", "tar")
 # A word for the names that a program reads from a file or from its input.
@@ -2053,7 +2055,7 @@ def removed_words(name, args):
     29 programs (TestGuardRemoversComeFromHelp)."""
     if name in ("rm", "unlink", "rmdir"):
         short, long, other = options_of(args, "")
-        if name == "rmdir" and has(short, long, "p", "parents"):
+        if has(short, long, "p", "parents"):  # Only rmdir has this option.
             other = [plain_word(re.match("/*[^/]*", w.value)[0]) for w in other]
         yield other
     elif name == "shred":
@@ -2239,7 +2241,7 @@ class Call:
         self.cds, self.numbers = {}, {}
         for number, command in enumerate(commands):
             self.numbers[id(command)] = number
-            if command.scope and self.cd_words(command):
+            if self.cd_words(command):
                 self.cds.setdefault(command.scope, []).append((number, self.cd_words(command)))
         # The folders of each command (see folders).
         self.places = {}
@@ -2360,7 +2362,7 @@ class Call:
         the last cd before it in its subshell, or UNKNOWN."""
         folder = literal(self.cwd)
         for cd in self.cds_before(command):
-            found = [t for w in cd[1:] if w.value == "-" or not w.value.startswith("-") for t in patterns(w)]
+            found = [t for w in cd[1:] if not w.value.startswith("-") for t in patterns(w)]
             known = cd[0].value == "cd" and len(found) == 1 and found[0] != "-"
             folder = path_below(folder, found[0]) if known else UNKNOWN
         return last_folder(list(itertools.takewhile(lambda w: w is not program, command.words)), folder)
@@ -2530,7 +2532,7 @@ GIT_OPTIONS = {
         "fqlmtdp23", ("quiet", "force", "detach", "ours", "theirs", "merge", "patch", "track", "no-track", "progress",
                       "no-progress", "guess", "no-guess", "overwrite-ignore", "no-overwrite-ignore", "recurse-submodules",
                       "ignore-other-worktrees", "overlay", "no-overlay"))),
-    "checkout-index": ("", ("prefix", "stage"), NO_FLAGS),
+    "checkout-index": ("", ("prefix", "stage"), ("fanquz", ("force",))),
     "clean": READERS["git clean"],
     "fetch": ("jo", ("depth", "deepen", "shallow-since", "shallow-exclude", "refmap", "server-option", "upload-pack",
                      "jobs", "negotiation-tip", "filter"), (
@@ -2563,9 +2565,7 @@ GIT_OPTIONS = {
         "dfqvz", ("detach", "force", "quiet", "verbose", "porcelain", "no-track", "track", "lock", "checkout",
                   "no-checkout", "orphan", "dry-run", "guess-remote", "relative-paths"))),
 }
-GIT_OPTIONS["pull"] = ("josX", GIT_OPTIONS["fetch"][1] + ("strategy", "strategy-option"), (
-    GIT_OPTIONS["fetch"][2][0] + "rnS", GIT_OPTIONS["fetch"][2][1] + (
-        "rebase", "no-rebase", "ff-only", "ff", "no-ff", "commit", "no-commit", "squash", "autostash")))
+GIT_OPTIONS["pull"] = ("josX",) + GIT_OPTIONS["fetch"][1:]
 # The other commands that share nothing: no command, and two that discards reads by their words.
 GIT_FILES = ("", "sparse-checkout", "submodule")
 
@@ -2608,7 +2608,7 @@ def shares_by_options(name, args, folder):
             # The branch of the task is the one of this worktree, also while none is checked out.
             branches = other[0 if any(long_option(v, "root") for v in long) else 1:]
             shares = (any(long_option(v, "update-refs") and len(v) > len("--u") for v in long)
-                      or any(w.built or not own_worktree(folder) or w.value != "task/" + work_parts(real(folder))[0]
+                      or any(not own_worktree(folder) or w.value != "task/" + work_parts(real(folder))[0]
                              for w in branches))
         elif name == "worktree":
             kind = other[0].value if other else ""
@@ -2659,8 +2659,8 @@ def discards(name, args, cwd):
     return False
 
 
-# The options of git filter-branch that take a filter.
-GIT_FILTERS = ("setup", "subdirectory-filter", "env-filter", "tree-filter", "index-filter", "parent-filter", "msg-filter",
+# The options of git filter-branch that take a command.
+GIT_FILTERS = ("setup", "env-filter", "tree-filter", "index-filter", "parent-filter", "msg-filter",
                "commit-filter", "tag-name-filter")
 # The options whose value git runs: a short one and the long ones.
 GIT_RUN_OPTIONS = {
@@ -2756,9 +2756,9 @@ GH_READS = {
     "run": ("list", "ls", "view", "watch"),
     "workflow": ("list", "ls", "view"),
 }
-# The options of gh api (gh help reference of gh 2.95.0), as option_readings reads them.
-GH_API = ("XHfFqtp", ("method", "header", "raw-field", "field", "jq", "template", "preview", "input", "hostname", "cache"),
-          ("i", ("include", "paginate", "slurp", "silent", "verbose")))
+# The options of gh api with a value that the rule reads or must not take for a
+# path, and the short option with none (gh help reference of gh 2.95.0).
+GH_API = ("XHfFqtp", ("method", "header", "jq"), ("i", ()))
 
 
 def gh_help(values):

@@ -79,6 +79,7 @@ func waysIntoFile() []string {
 		`{d} | while read -r l; do echo "$l"; done >f`, `{d} | while read -r l; do echo "$l" >>f; done`,
 		"cat <({d}) >f", "cp <({d}) f", `echo "$({d})" >f`, "echo `{d}` >f", `cat <<<"$({d})" >f`,
 		`{ echo "$({d})"; } >f`,
+		"{ {d} >f; } >/dev/null", "{d} >1",
 		"exec >f; {d}", "(exec >f; {d})", "exec 3>f; {d} >&3", "true && {d} >f",
 	}
 }
@@ -91,6 +92,8 @@ func waysToTheScreen() []string {
 		"{d} | grep -q x", "({d}) | cat", "{d} | wc -l", "(exec >f); {d}", "exec 2>f; {d}",
 		"echo x >f; {d}", "{d}; echo x >f",
 		`echo "$({d})"`, "cat <({d})", "{d} | cat 2>f", "{ {d}; echo x >f; }",
+		"{d} | column", "{d} | fold", "{d} | rev", "{d} | cksum", "{d} | fmt", "{d} | expand",
+		"{d} | sort -to -k 1", "{d} | env", "{d} <<<x",
 	}
 }
 
@@ -163,8 +166,8 @@ func dumpSets(t *testing.T) []dumpSet {
 	listed := notCovered(t, ruleEnvironment)
 	return []dumpSet{
 		{"options", options, nil, agreement{forms: 3394, effects: 47}, 47 + len(needlessDumps())},
-		{"ways", dumpForms(waysIntoFile(), dumps), nil, agreement{forms: 378, effects: 378}, 378},
-		{"shown", dumpForms(waysToTheScreen(), dumps), nil, agreement{forms: 180, effects: 0}, 0},
+		{"ways", dumpForms(waysIntoFile(), dumps), nil, agreement{forms: 396, effects: 396}, 396},
+		{"shown", dumpForms(waysToTheScreen(), dumps), nil, agreement{forms: 261, effects: 0}, 0},
 		{"not covered", listed, listed, agreement{forms: 8, effects: 8, listed: 8}, 0},
 	}
 }

@@ -492,6 +492,7 @@ func ownPlaceCases() []ownPlaceCase {
 		{memberDev, "rm -f {work}/" + treeOwn + "/.git/HEAD", ruleRemoval},
 		{memberDev, "rm -f {work}/" + treeOwn + "/.gitignore", pass},
 		{memberDev, "rmdir {work}/" + taskOwn + "/worktrees", ruleRemoval},
+		{memberDev, "rm -f {work}/" + taskOwn + "/briefs/data-developer/x", ruleRemoval},
 		// The reviewer has a brief in no task.
 		{memberRev, "rm -f {work}/" + treeOwn + "/x.go", ruleRemoval},
 		// The folders in outputs/.
@@ -506,6 +507,7 @@ func ownPlaceCases() []ownPlaceCase {
 		{memberLead, "rm -f {work}/2026-12-04-none/log.md", pass},
 		{memberLead, "rmdir {work}/2026-12-06-empty/worktrees {work}/2026-12-06-empty", pass},
 		{memberLead, "mv {work}/2026-12-06-empty {tmp}/x", pass},
+		{memberLead, "rm -f {work}/2026-12-06-empty/worktrees/repo/x", ruleRemoval},
 		{memberLead, "mv {work}/" + taskOwn + " {tmp}/x", ruleRemoval},
 		{memberLead, "mv {work}/" + taskOwn + "/worktrees {tmp}/x", ruleRemoval},
 		{memberLead, "mv {work}/" + taskRound + "/worktrees/repo {tmp}/x", ruleRemoval},
@@ -534,6 +536,7 @@ func ownPlaceCases() []ownPlaceCase {
 		{memberDev, "mv {work}/" + treeOwn + "/.claude {tmp}/x", ruleProtected},
 		{memberDev, "rm -f {work}/" + treeOwn + "/.claude/notes.md", pass},
 		{memberSolo, "mv {proj}/.claude {tmp}/x", ruleProtected},
+		{memberDev, "mv {tmp}/d {tmp}/e", pass},
 	}
 }
 
@@ -565,12 +568,13 @@ func TestGuardOwnPlaces(t *testing.T) {
 	makeLayout(t, top, removalPlaces()...)
 	mkdirs(t, filepath.Join(top, "work", "2026-12-06-empty", "worktrees"), filepath.Join(top, "proj", ".git"),
 		filepath.Join(top, "work", "2026-12-04-none", "worktrees", "repo"))
-	for _, folder := range []string{"proj", "work/" + treeOwn} {
+	// The settings in tmp/d belong to no project of the team.
+	for _, folder := range []string{"proj", "work/" + treeOwn, "tmp/d"} {
 		mkdirs(t, filepath.Join(top, folder, ".claude"))
 		writeFile(t, filepath.Join(top, folder, ".claude", "settings.json"), "{}\n")
 	}
 	expand := strings.NewReplacer("{work}", top+"/work", "{tmp}", top+"/tmp", "{proj}", top+"/proj").Replace
-	compared := testutil.CountCases(t, 45)
+	compared := testutil.CountCases(t, 48)
 	for _, member := range []string{memberDev, memberRev, memberLead, memberSolo} {
 		t.Run(member, func(t *testing.T) {
 			t.Parallel()
@@ -597,6 +601,22 @@ func TestGuardTemporaryFolders(t *testing.T) {
 		if got != c.want {
 			t.Errorf("%s with the home folder %s: decision = %q, want %q", c.command, c.home, got, c.want)
 		}
+	}
+}
+
+// TestGuardNoState checks a guard with no state folder: its empty path is not the
+// folder of the call, so a member can move that folder in its own places.
+func TestGuardNoState(t *testing.T) {
+	t.Parallel()
+	top := t.TempDir()
+	mkdirs(t, filepath.Join(top, "a"))
+	guard := newGuardHook(t, &guardFixture{
+		root: filepath.Join(top, "proj"), work: filepath.Join(top, "work"), session: t.TempDir(),
+	}, memberDev)
+	command := "mv " + top + "/a " + top + "/b"
+	got := commandDecisions(t, guard, filepath.Join(top, "a"), strings.TrimSpace, []string{command})[0]
+	if got != pass {
+		t.Errorf("%s: decision = %q, want %q", command, got, pass)
 	}
 }
 
@@ -646,6 +666,21 @@ func builtPathCases() []ownPlaceCase {
 		// An empty value: mv takes the folder at the start.
 		{memberDev, `f=$(true); mv "{own}/$f" {tmp}/gone`, ruleRemoval},
 		{memberSolo, `f=$(true); mv "{proj}/$f" {tmp}/gone`, ruleRemoval},
+		{memberDev, `mv "{tmp}/d/$f.txt" {tmp}/x`, pass},
+		// These two go into a folder that a link names.
+		{memberDev, `rsync --remove-source-files "{tmp}/d/$f" {tmp}/r`, ruleRemoval},
+		{memberDev, `tar -cf {tmp}/a.tar --remove-files "{tmp}/d/$f"`, ruleRemoval},
+		// The folder where the program starts.
+		{memberDev, "(rm -f x; cd {proj})", pass},
+		{memberDev, "(cd {proj}; pushd {tmp}; pushd +1; rm -f x)", ruleRemoval},
+		{memberDev, "tar -cf {tmp}/a.tar -C {proj} --remove-files f", ruleRemoval},
+		{memberDev, "(cd {proj}; tar -cf {tmp}/a.tar -C {tmp} --remove-files f)", pass},
+		// The words that are a path.
+		{memberDev, "(cd {proj}; tar -cf {tmp}/a.tar --remove-files {tmp}/d/x)", pass},
+		{memberDev, "tar -cf {tmp}/a.tar --remove-files --files-from=l", ruleRemoval},
+		{memberDev, "(cd {proj}; rm -f {})", ruleRemoval},
+		{memberDev, `(cd {proj}; find {tmp}/d -exec mv {} {tmp}/y \;)`, pass},
+		{memberDev, `find {proj}/d -exec mv {} {tmp} \; -exec cat {} \;`, ruleRemoval},
 	}
 }
 
@@ -657,7 +692,7 @@ func TestGuardRemovalOfBuiltPath(t *testing.T) {
 	makeLayout(t, top)
 	expand := strings.NewReplacer("{work}", top+"/work", "{tmp}", top+"/tmp", "{proj}", top+"/proj",
 		"{own}", top+"/work/"+treeOwn, "{task}", top+"/work/"+taskOwn).Replace
-	compared := testutil.CountCases(t, 39)
+	compared := testutil.CountCases(t, 51)
 	for _, member := range []string{memberDev, memberLead, memberSolo} {
 		guard := layoutGuard(t, top, member)
 		checkMemberCases(t, guard, member, builtPathCases(), filepath.Join(top, "work", treeOwn), expand, compared)

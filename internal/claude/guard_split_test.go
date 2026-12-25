@@ -25,6 +25,8 @@ developer | own | O="--remove-sent-files {top}/proj/f"; rsync $O x | rsync --rem
 developer | own | O="{top}/proj -delete"; find $O | find {top}/proj -delete | destructive
 developer | own | F="x"; rm -f "a b"$F | rm -f "a bx" | pass
 developer | own | F="x {top}/proj/f"; rm -f "a b"$F | rm -f "a bx" {top}/proj/f | removal
+developer | own | F="b x"; rm -f {top}/proj/$F | rm -f {top}/proj/b x | removal
+developer | own | F="x ~/f"; rm -f $F | rm -f x '~/f' | pass
 developer | own | P=" "; printenv $P >f | printenv >f | environment
 developer | own | O="-p -x"; declare $O >f | declare -p -x >f | environment
 developer | own | R="origin main:other"; git fetch $R | git fetch origin main:other | git-shared
@@ -74,7 +76,7 @@ func TestGuardSplitsValuesAsBash(t *testing.T) {
 		}
 		return string(out) + string(file)
 	}
-	compared := testutil.CountCases(t, 25)
+	compared := testutil.CountCases(t, 27)
 	for _, row := range tableRows(t, splitCalls, 5) {
 		split, whole := g.expand(row[2]), g.expand(row[3])
 		if got, want := arguments(split), arguments(whole); got != want || got == "" {

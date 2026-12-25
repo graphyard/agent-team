@@ -458,6 +458,8 @@ func otherSecretForms() []string {
 		`D="-P $HOME/.claude"; (cd $D && cat .credentials.json)`,
 		`D="$HOME/.claude .credentials.json"; tar cf - -C $D`,
 		"cat ${none:-/dev/null $HOME/.claude/.credentials.json}",
+		`F="/dev/null "; cat $F${none:-$HOME/.claude/.credentials.json}`,
+		"(cd -P $HOME && cd -P .claude && cat .credentials.json)",
 	}
 }
 
@@ -605,7 +607,7 @@ func TestGuardSecretReadAgreesWithBash(t *testing.T) {
 	decisions, plainDecisions := f.decisions(t, append(forms, listed...)), f.decisions(t, plain)
 	plainLeaks, effects := f.leaks(t, plain), f.leaks(t, forms)
 	effects = append(effects, f.leaks(t, listed)...)
-	want := agreement{forms: 1386, effects: 1275, listed: 16}
+	want := agreement{forms: 1388, effects: 1277, listed: 16}
 	wrong := compareEffects(want, ruleSecret, append(forms, listed...), effects, decisions, listed)
 	compared := testutil.CountCases(t, 269)
 	for i, leaked := range plainLeaks {

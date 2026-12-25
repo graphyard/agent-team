@@ -424,6 +424,7 @@
   {"member": "developer", "folder": "wt", "command": "ls; cat '{task}/log.md'", "want": "task-read", "why": "one command of a list"},
   {"member": "developer", "folder": "wt", "command": "cat '{task}'/report-*.md", "want": "task-read", "why": "a glob that names task files"},
   {"member": "developer", "folder": "wt", "command": "cat '{task}/log.md' 2>/dev/null", "want": "task-read", "why": "a redirection of the errors only"},
+  {"member": "developer", "folder": "wt", "command": "cat '{task}/log.md' >x >/dev/stdout", "want": "pass", "why": "one of two redirects writes a file"},
   {"member": "developer", "folder": "wt", "command": "cat '{task}/log.md' >&2", "want": "task-read", "why": "the text still goes to the output of the call"},
   {"member": "developer", "folder": "wt", "command": "if true; then cat '{task}/log.md'; fi", "want": "task-read", "why": "in a compound command"},
   {"member": "developer", "folder": "wt", "command": "sed -n '1,40p' '{task}/findings.md'", "want": "task-read", "why": "sed that prints lines"},

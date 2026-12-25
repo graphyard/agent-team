@@ -4,6 +4,7 @@
 package claude_test
 
 import (
+	"fmt"
 	"io/fs"
 	"maps"
 	"os"
@@ -228,38 +229,46 @@ func loses(before, after map[string]string) bool {
 // throws away a change of its worktree.
 type effectOfGit struct{ shares, discards bool }
 
+// gitCount is what checkGitForms finds: the effects that some form has, and the
+// counts of the refused forms in the own worktree and in the one of another task.
+type gitCount struct {
+	some    effectOfGit
+	refused string
+}
+
 // gitCommands are the commands whose decision depends on their form. Each line
 // has the command, the count of its forms, the effects that some form has, the
-// words that can come first, and the lists of operands. "-" stands for none. The
+// counts of the forms that the guard refuses in the own worktree and in the one of
+// another task, the words that can come first, and the lists of operands. "-" stands for none. The
 // options of gc have no --detach, because no test can wait for its effect.
 const gitCommands = `
-branch           | 216 | shares          | - | -, other, other HEAD~1
-tag              | 189 | shares          | - | -, t1, t1 HEAD~1
-checkout         | 212 | shares discards | - | -, HEAD~1, f.txt, .
-switch           | 114 | shares discards | - | -, other, HEAD~1
-fetch            | 576 | shares | - | -, origin, origin main:other, . HEAD:refs/heads/other, --tags origin, -f origin
-pull             | 303 | shares          | - | -, origin main:other, . HEAD:refs/heads/other
-rebase           | 273 | shares          | - | HEAD~1, HEAD~1 other, other
-reset            | 105 | discards        | - | -, HEAD~1, f.txt
-restore          | 132 | discards        | - | -, f.txt, .
-rm               | 63  | discards        | - | -, f.txt, .
-clean            | 57  | discards        | - | -, f.txt, .
-checkout-index   | 87  | discards        | - | -, f.txt, .
-read-tree        | 105 | discards        | - | -, HEAD~1, -u --reset HEAD~1
-worktree         | 504 | shares | add, list, lock, move, prune, remove, repair, unlock | -, {second}, x1 other
-symbolic-ref     | 42  | shares          | - | -, HEAD, refs/heads/other refs/heads/main
-replace          | 66  | -               | - | -, HEAD, HEAD HEAD~1
-reflog           | 420 | shares          | -, delete, drop, exists, expire, list, show | -, main, main@{0}
-refs             | 510 | -               | exists, list, migrate, optimize, verify | -, refs/heads/other
-notes            | 368 | shares          | -, add, append, copy, list, prune, remove, show | -, HEAD
-multi-pack-index | 36  | -               | expire, repack, verify, write | -
-sparse-checkout  | 15  | -               | disable, init, list, reapply, set | -, f.txt, .
-submodule        | 660 | -               | -, deinit, init, status, update | -, f.txt, .
-bisect           | 42  | -               | log, reset, start | -, HEAD HEAD~1
-update-ref       | 42  | shares          | - | -, refs/heads/other, refs/heads/other HEAD~1
-gc               | 20  | shares          | - | -
-prune            | 13  | shares          | - | -
-repack           | 66  | -               | - | -
+branch           | 216 | shares          | 27/27   | - | -, other, other HEAD~1
+tag              | 189 | shares          | 18/18   | - | -, t1, t1 HEAD~1
+checkout         | 212 | shares discards | 4/126   | - | -, HEAD~1, f.txt, .
+switch           | 114 | shares discards | 15/24   | - | -, other, HEAD~1
+fetch | 576 | shares | 312/312 | - | -, origin, origin main:other, . HEAD:refs/heads/other, --tags origin, -f origin
+pull             | 303 | shares          | 196/196 | - | -, origin main:other, . HEAD:refs/heads/other
+rebase           | 273 | shares          | 96/96   | - | HEAD~1, HEAD~1 other, other
+reset            | 105 | discards        | 0/12    | - | -, HEAD~1, f.txt
+restore          | 132 | discards        | 0/123   | - | -, f.txt, .
+rm               | 63  | discards        | 0/48    | - | -, f.txt, .
+clean            | 57  | discards        | 9/48    | - | -, f.txt, .
+checkout-index   | 87  | discards        | 0/9     | - | -, f.txt, .
+read-tree        | 105 | discards        | 0/41    | - | -, HEAD~1, -u --reset HEAD~1
+worktree         | 504 | shares | 441/441 | add, list, lock, move, prune, remove, repair, unlock | -, {second}, x1 other
+symbolic-ref     | 42  | shares          | 32/32   | - | -, HEAD, refs/heads/other refs/heads/main
+replace          | 66  | -               | 51/51   | - | -, HEAD, HEAD HEAD~1
+reflog           | 420 | shares          | 180/180 | -, delete, drop, exists, expire, list, show | -, main, main@{0}
+refs             | 510 | -               | 204/204 | exists, list, migrate, optimize, verify | -, refs/heads/other
+notes            | 368 | shares          | 256/256 | -, add, append, copy, list, prune, remove, show | -, HEAD
+multi-pack-index | 36  | -               | 27/27   | expire, repack, verify, write | -
+sparse-checkout  | 15  | -               | 0/12    | disable, init, list, reapply, set | -, f.txt, .
+submodule        | 660 | -               | 0/147   | -, deinit, init, status, update | -, f.txt, .
+bisect           | 42  | -               | 0/0 | log, reset, start | -, HEAD HEAD~1
+update-ref       | 42  | shares          | 42/42   | - | -, refs/heads/other, refs/heads/other HEAD~1
+gc               | 20  | shares          | 20/20   | - | -
+prune            | 13  | shares          | 13/13   | - | -
+repack           | 66  | -               | 66/66   | - | -
 `
 
 // tableRows returns the cells of each line of table that has some, and fails
@@ -378,17 +387,24 @@ func gitEffect(t *testing.T, g gitTop, top, form string) effectOfGit {
 }
 
 // checkGitForms compares the decision for each of forms with what git does, and
-// returns the effects that some form has. A form that changes something shared is
+// returns the gitCount. A form that changes something shared is
 // refused. One that throws away a change is refused in the worktree of another
 // task, and git-discard never refuses it in the own one.
-func checkGitForms(t *testing.T, g gitTop, forms []string) effectOfGit {
+func checkGitForms(t *testing.T, g gitTop, forms []string) gitCount {
 	t.Helper()
 	guard := layoutGuard(t, g.top, memberDev)
 	own := commandDecisions(t, guard, g.own(), g.expand, forms)
 	other := commandDecisions(t, guard, g.other(), g.expand, forms)
 	dir := t.TempDir()
 	var some effectOfGit
+	refusedOwn, refusedOther := 0, 0
 	for i, form := range forms {
+		if own[i] != pass {
+			refusedOwn++
+		}
+		if other[i] != pass {
+			refusedOther++
+		}
 		found := gitEffect(t, g, filepath.Join(dir, "top"), form)
 		if own[i] == ruleGitDiscard {
 			t.Errorf("%s: the rule %s refuses it in the own worktree", form, own[i])
@@ -404,7 +420,7 @@ func checkGitForms(t *testing.T, g gitTop, forms []string) effectOfGit {
 			t.Errorf("%s: %+v, and it passes in the worktree of another task", form, found)
 		}
 	}
-	return some
+	return gitCount{some, fmt.Sprintf("%d/%d", refusedOwn, refusedOther)}
 }
 
 // TestGuardGitSharedAgreesWithGit runs each git command whose decision depends on
@@ -415,19 +431,22 @@ func TestGuardGitSharedAgreesWithGit(t *testing.T) {
 	options := recordedOptions(t, "git.json")
 	g := newGitTop(t)
 	compared := testutil.CountCases(t, 27)
-	for _, row := range tableRows(t, gitCommands, 5) {
-		name, runs, effects := row[0], row[1], row[2]
+	for _, row := range tableRows(t, gitCommands, 6) {
+		name, runs, effects, refusals := row[0], row[1], row[2], row[3]
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
 			if _, ok := options[name]; !ok {
 				t.Fatalf("no options of git %s are recorded", name)
 			}
-			forms := gitFormsOf(name, options[name], listCell(row[3]), listCell(row[4]))
+			forms := gitFormsOf(name, options[name], listCell(row[4]), listCell(row[5]))
 			got := checkGitForms(t, g, forms)
 			want := effectOfGit{strings.Contains(effects, "shares"), strings.Contains(effects, "discards")}
-			if strconv.Itoa(len(forms)) != runs || got != want {
-				t.Errorf("%d runs with %+v, want %s with %+v", len(forms), got, runs, want)
+			if strconv.Itoa(len(forms)) != runs || got.some != want {
+				t.Errorf("%d runs with %+v, want %s with %+v", len(forms), got.some, runs, want)
+			}
+			if got.refused != refusals {
+				t.Errorf("git %s: refused %s, want %s", name, got.refused, refusals)
 			}
 		})
 	}
@@ -449,11 +468,22 @@ developer | own | git no-such-command | git-shared
 developer | own | git send-pack {top}/origin.git +HEAD:refs/heads/main | git-shared
 developer | own | git-send-pack {top}/origin.git +HEAD:refs/heads/main | git-form
 developer | other | git reset --hard | git-discard
+developer | other | git restore -S -W f.txt | git-discard
+developer | other | git checkout-index -f --prefix={top}/x/ f.txt | pass
+developer | other | git checkout HEAD~1 gone.txt | git-discard
+developer | other | git checkout -- gone.txt | git-discard
+developer | other | git checkout "$f" | git-discard
+developer | other | git checkout '*.txt' | git-discard
+developer | other | git checkout :/ | git-discard
+developer | other | git checkout -b x1 "$start" | pass
+developer | other | git submodule --quiet deinit -f . | git-discard
+developer | own | git fetch origin "$r" | git-shared
 developer | other | git status | pass
 developer | other | git fetch | pass
 reviewer | own | git reset --hard | git-discard
 lead | own, project | git reset --hard | git-discard
 solo | project | git reset --hard | pass
+solo | project | git-upload-pack . | pass
 solo | project | git update-ref refs/heads/other HEAD~1 | pass
 
 developer | own | git rebase HEAD~1 | pass
@@ -482,6 +512,11 @@ developer | scratch | git tag -d t1 | pass
 developer | scratch | git worktree add x1 | pass
 developer | scratch | git reflog expire --all | pass
 developer | scratch | git reset --hard | pass
+developer | clone, away | git reset --hard | git-folder
+lead | project | git -C {clone} update-ref refs/heads/other HEAD | git-shared
+lead | project | git -C {away} update-ref refs/heads/other HEAD | git-shared
+lead | project | git -C {clone} reset --hard | git-discard
+lead | project | git -C {away} reset --hard | git-discard
 developer | linked, link | git update-ref refs/heads/other HEAD | git-shared
 developer | linked, link | git gc | git-shared
 developer | linked, link | git branch -f other HEAD | git-shared
@@ -512,22 +547,40 @@ func TestGuardThrowawayRepository(t *testing.T) {
 	testutil.Git(t, scratch, "config", "alias.pushit", "push --force origin")
 	testutil.Git(t, g.project(), "worktree", "add", "-q", "--detach", linked)
 	mkdirs(t, link, filepath.Join(g.own(), "sub"))
-	err := os.Symlink(filepath.Join(g.project(), ".git"), filepath.Join(link, ".git"))
+	// A clone in the work root, and one that is in no folder of the rules.
+	clone := filepath.Join(filepath.Dir(filepath.Dir(g.own())), "outputs", "data-developer", "clone")
+	//nolint:usetesting // t.TempDir is in a temporary folder of the guard, and this clone must not be.
+	away, err := os.MkdirTemp("/var/tmp", "guard-test-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		failed := os.RemoveAll(away)
+		if failed != nil {
+			t.Error(failed)
+		}
+	})
+	for _, path := range []string{clone, away} {
+		testutil.Git(t, g.top, "clone", "-q", "origin.git", path)
+	}
+	err = os.Symlink(filepath.Join(g.project(), ".git"), filepath.Join(link, ".git"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	folders := map[string]string{
 		"own": g.own(), "own/sub": filepath.Join(g.own(), "sub"), "other": g.other(), "project": g.project(),
 		"scratch": scratch, "linked": linked, "link": link,
+		"clone": clone, "away": away,
 	}
 	guards := map[string]guardHook{}
 	for _, member := range []string{memberDev, memberRev, memberLead, memberSolo} {
 		guards[member] = layoutGuard(t, g.top, member)
 	}
 	expand := func(command string) string {
-		return strings.NewReplacer("{own}", branchOwn, "{others}", branchOther).Replace(g.expand(command))
+		return strings.NewReplacer("{own}", branchOwn, "{others}", branchOther, "{clone}", clone, "{away}", away).
+			Replace(g.expand(command))
 	}
-	compared := testutil.CountCases(t, 81)
+	compared := testutil.CountCases(t, 100)
 	for _, row := range tableRows(t, gitPlaces+gitTextLimits, 4) {
 		member, command, want := row[0], row[2], row[3]
 		for _, name := range listCell(row[1]) {
@@ -666,6 +719,11 @@ git filter-branch -f --tree-filter '{w}' HEAD
 git filter-branch -f --index-filter '{w}' HEAD
 git filter-branch -f --msg-filter 'cat; {w}' HEAD
 git filter-branch -f --parent-filter 'cat; {w}' HEAD
+git filter-branch -f --tag-name-filter 'cat; {w}' -- --all
+git send-pack --receive-pack='{w}' {top}/origin.git main
+git send-pack --exec='{w}' {top}/origin.git main
+git fetch-pack --upload-pack='{w}' {top}/origin.git main
+git fetch-pack --exec='{w}' {top}/origin.git main
 git filter-branch -f --commit-filter '{w}; git commit-tree "$@"' HEAD
 `
 
@@ -714,7 +772,7 @@ func TestGuardGitTextAgreesWithGit(t *testing.T) {
 		"-c", "protocol.file.allow=always", "submodule", "--quiet", "add", g.top+"/origin.git", "sub")
 	testutil.Git(t, g.own(), "commit", "-q", "-m", "sub")
 	guard := layoutGuard(t, g.top, memberSolo)
-	compared := testutil.CountCases(t, 156)
+	compared := testutil.CountCases(t, 176)
 	for i, place := range tableRows(t, gitTextPlaces, 1) {
 		t.Run(strconv.Itoa(i), func(t *testing.T) {
 			t.Parallel()
@@ -741,6 +799,8 @@ const gitTextLimits = `
 developer | own | git rebase --exec 'make test' HEAD~1 | pass
 developer | own | git rebase --exec 'cd internal && make test' HEAD~1 | pass
 developer | own | git rebase --exec 'git status' HEAD~1 | pass
+developer | own | git rebase --exec 'F=x; rm -f $F' HEAD~1 | pass
+developer | own | git rebase --exec '{ cat; } <f.txt' HEAD~1 | pass
 developer | own | git rebase --exec 'git stash' HEAD~1 | git-stash
 developer | own | git rebase --exec 'git push origin main' HEAD~1 | git-push
 developer | own | git rebase --exec "$c" HEAD~1 | shell
