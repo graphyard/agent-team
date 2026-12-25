@@ -201,7 +201,7 @@ func inOwnPlace(top, path string) bool {
 	if within, ok := strings.CutPrefix(path, filepath.Join(top, "work", treeOwn)+"/"); ok {
 		return within != ".git" && !strings.HasPrefix(within, ".git/")
 	}
-	owned := []string{removalPlace{path: "tmp", own: true}.path}
+	owned := []string{"tmp"}
 	for _, place := range removalPlaces() {
 		if place.own {
 			owned = append(owned, place.path)
@@ -544,14 +544,16 @@ func checkMemberCases(
 	compared func(),
 ) {
 	t.Helper()
+	commands, wants := make([]string, 0, len(cases)), make([]string, 0, len(cases))
 	for _, c := range cases {
-		if c.member != member {
-			continue
+		if c.member == member {
+			commands, wants = append(commands, c.command), append(wants, c.want)
 		}
+	}
+	for i, got := range commandDecisions(t, guard, cwd, expand, commands, "HOME=/nowhere/home") {
 		compared()
-		got := commandDecisions(t, guard, cwd, expand, []string{c.command}, "HOME=/nowhere/home")
-		if len(got) != 1 || got[0] != c.want {
-			t.Errorf("%s: %s: decision = %q, want %q", member, c.command, got, c.want)
+		if got != wants[i] {
+			t.Errorf("%s: %s: decision = %q, want %q", member, commands[i], got, wants[i])
 		}
 	}
 }
@@ -590,9 +592,9 @@ func TestGuardTemporaryFolders(t *testing.T) {
 		{"/nowhere/tmp/home", "rm -f /tmp/x", pass},
 	} {
 		env := []string{"HOME=" + c.home, "TMPDIR=/nowhere/tmp"}
-		got := commandDecisions(t, guard, "/", strings.TrimSpace, []string{c.command}, env...)
+		got := commandDecisions(t, guard, "/", strings.TrimSpace, []string{c.command}, env...)[0]
 		compared()
-		if len(got) != 1 || got[0] != c.want {
+		if got != c.want {
 			t.Errorf("%s with the home folder %s: decision = %q, want %q", c.command, c.home, got, c.want)
 		}
 	}
@@ -639,6 +641,11 @@ func builtPathCases() []ownPlaceCase {
 		{memberDev, `F="{tmp}/x {proj}/x"; rm -f "$F"`, pass},
 		{memberDev, `F="{tmp}/x {proj}/x"; rm -f $F`, ruleRemoval},
 		{memberDev, `F="{tmp}/x {proj}/x"; rm -f "{tmp}/y"$F`, ruleRemoval},
+		{memberDev, `F="{proj}/x {tmp}/x"; rm -f $F`, ruleRemoval},
+		{memberLead, `F="{task}/briefs/x {proj}/x"; rm -f $F`, ruleRemoval},
+		// An empty value: mv takes the folder at the start.
+		{memberDev, `f=$(true); mv "{own}/$f" {tmp}/gone`, ruleRemoval},
+		{memberSolo, `f=$(true); mv "{proj}/$f" {tmp}/gone`, ruleRemoval},
 	}
 }
 
@@ -650,7 +657,7 @@ func TestGuardRemovalOfBuiltPath(t *testing.T) {
 	makeLayout(t, top)
 	expand := strings.NewReplacer("{work}", top+"/work", "{tmp}", top+"/tmp", "{proj}", top+"/proj",
 		"{own}", top+"/work/"+treeOwn, "{task}", top+"/work/"+taskOwn).Replace
-	compared := testutil.CountCases(t, 35)
+	compared := testutil.CountCases(t, 39)
 	for _, member := range []string{memberDev, memberLead, memberSolo} {
 		guard := layoutGuard(t, top, member)
 		checkMemberCases(t, guard, member, builtPathCases(), filepath.Join(top, "work", treeOwn), expand, compared)

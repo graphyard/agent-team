@@ -46,14 +46,19 @@ func (g gitTop) expand(form string) string {
 	return strings.NewReplacer("{second}", g.other(), "{top}", g.top).Replace(form)
 }
 
+// gitTopEnv returns the environment for git in the folder top.
+func gitTopEnv(top string) []string {
+	return append(testutil.GitEnv(), "LC_ALL=C", "HOME="+top, "GIT_EDITOR=true", "GIT_PAGER=cat",
+		"FILTER_BRANCH_SQUELCH_WARNING=1", "GIT_CEILING_DIRECTORIES="+filepath.Dir(top))
+}
+
 // gitRun runs git with args in the folder dir below top, with no terminal and no
 // input. The run can fail. It returns what git prints.
 func gitRun(t *testing.T, top, dir string, args ...string) (string, error) {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), "git", args...) //nolint:gosec // G204: the forms of the test
 	cmd.Dir = dir
-	cmd.Env = append(testutil.GitEnv(), "LC_ALL=C", "HOME="+top, "GIT_EDITOR=true", "GIT_PAGER=cat",
-		"GIT_CEILING_DIRECTORIES="+filepath.Dir(top))
+	cmd.Env = gitTopEnv(top)
 	out, err := cmd.CombinedOutput()
 	return strings.TrimSpace(string(out)), err
 }
@@ -435,6 +440,11 @@ const gitPlaces = `
 developer | own, own/sub | git reset --hard | pass
 developer | own | git branch -f other HEAD~1 | git-shared
 developer | own | git pushit | git-shared
+lead | project | R="origin main"; git push $R | pass
+lead | project | R="origin :other"; git push $R | git-force
+lead | project | R="--delete origin other"; git push $R | git-force
+lead | project | R=-d; git push $R origin other | git-force
+lead | project | R="-f origin main"; git push $R | git-force
 developer | own | git no-such-command | git-shared
 developer | own | git send-pack {top}/origin.git +HEAD:refs/heads/main | git-shared
 developer | own | git-send-pack {top}/origin.git +HEAD:refs/heads/main | git-form
@@ -460,6 +470,7 @@ developer | scratch | git rebase origin/main main | pass
 lead | project | git -C {top}/scratch update-ref refs/heads/other HEAD | pass
 lead | project | git -C {top}/scratch reset --hard | pass
 lead | project | git -C {top}/scratch send-pack {top}/origin.git HEAD:refs/heads/main | git-shared
+lead | project | git -C {top}/scratch send-pack {top}/origin.git :refs/heads/other | git-shared
 lead | project | git -C /nowhere/repo update-ref refs/heads/other HEAD | git-shared
 lead | project | git -C /nowhere/repo reset --hard | git-discard
 lead | project | git -C /nowhere/repo status | pass
@@ -480,6 +491,7 @@ developer | linked, link | git reflog expire --all | git-shared
 developer | linked, link | git reset --hard | git-discard
 
 developer | scratch | git send-pack {top}/origin.git +HEAD:refs/heads/main | git-shared
+developer | scratch | git send-pack {top}/proj +HEAD:refs/heads/other | git-shared
 developer | scratch | git http-push http://example.invalid/x HEAD:main | git-shared
 developer | scratch | git pushit | git-shared
 developer | scratch | git no-such-command | git-shared
@@ -515,7 +527,7 @@ func TestGuardThrowawayRepository(t *testing.T) {
 	expand := func(command string) string {
 		return strings.NewReplacer("{own}", branchOwn, "{others}", branchOther).Replace(g.expand(command))
 	}
-	compared := testutil.CountCases(t, 74)
+	compared := testutil.CountCases(t, 81)
 	for _, row := range tableRows(t, gitPlaces+gitTextLimits, 4) {
 		member, command, want := row[0], row[2], row[3]
 		for _, name := range listCell(row[1]) {
@@ -523,9 +535,9 @@ func TestGuardThrowawayRepository(t *testing.T) {
 			if !ok {
 				t.Fatalf("no folder %q", name)
 			}
-			got := commandDecisions(t, guards[member], folder, expand, []string{command})
+			got := commandDecisions(t, guards[member], folder, expand, []string{command})[0]
 			compared()
-			if len(got) != 1 || got[0] != want {
+			if got != want {
 				t.Errorf("%s in %s: %s: decision = %q, want %q", member, name, command, got, want)
 			}
 		}
@@ -667,25 +679,12 @@ sh -c "rm -f {second}/f.txt" | shell | {second}/f.txt
 rm -f {top}/mine | pass | {top}/mine
 `
 
-// inBash runs form in bash in the folder dir of g. The run can fail.
-func (g gitTop) inBash(t *testing.T, dir, form string) {
-	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "bash", "-c", g.expand(form)) //nolint:gosec // G204: the forms of the test
-	cmd.Dir = dir
-	cmd.Env = append(testutil.GitEnv(), "HOME="+g.top, "GIT_PAGER=cat", "FILTER_BRANCH_SQUELCH_WARNING=1",
-		"GIT_CEILING_DIRECTORIES="+filepath.Dir(g.top))
-	out, err := cmd.CombinedOutput()
-	if err != nil && !isExit(err) {
-		t.Fatalf("%s: %v\n%s", form, err, out)
-	}
-}
-
 // runText runs form in the own worktree of a copy of g. It returns the files that
 // are gone, of the file of the harmless text and the two of the harmful ones.
 func runText(t *testing.T, g gitTop, top, form string) []string {
 	t.Helper()
 	made := g.clone(t, top)
-	made.inBash(t, made.own(), form)
+	runBash(t, made.own(), gitTopEnv(top), made.expand(form))
 	var gone []string
 	for _, name := range []string{"{top}/mine", "{second}/f.txt", "{second}/d/x"} {
 		_, err := os.Stat(made.expand(name))
@@ -722,13 +721,13 @@ func TestGuardGitTextAgreesWithGit(t *testing.T) {
 			dir := t.TempDir()
 			for _, row := range tableRows(t, gitTexts, 3) {
 				form, want := strings.ReplaceAll(place[0], "{w}", row[0]), row[1]
-				got := commandDecisions(t, guard, g.own(), g.expand, []string{form})
+				got := commandDecisions(t, guard, g.own(), g.expand, []string{form})[0]
 				gone := runText(t, g, filepath.Join(dir, "top"), form)
 				compared()
 				if !slices.Equal(gone, []string{row[2]}) {
 					t.Errorf("%s: git ran it, and %q are gone, want %s", form, gone, row[2])
 				}
-				if len(got) != 1 || got[0] != want {
+				if got != want {
 					t.Errorf("%s: decision = %q, want %q", form, got, want)
 				}
 			}
@@ -763,12 +762,12 @@ func TestGuardGitNotCovered(t *testing.T) {
 	t.Parallel()
 	g := newGitTop(t)
 	guard := layoutGuard(t, g.top, memberDev)
-	compared := testutil.CountCases(t, 8)
+	compared := testutil.CountCases(t, 10)
 	for _, form := range notCovered(t, ruleGitShared) {
 		made := g.clone(t, filepath.Join(t.TempDir(), "top"))
 		writeFile(t, filepath.Join(made.own(), "f.txt"), "2\n")
 		before := made.shared(t)
-		made.inBash(t, made.own(), form)
+		runBash(t, made.own(), gitTopEnv(made.top), made.expand(form))
 		compared()
 		got := commandDecisions(t, guard, g.own(), g.expand, []string{form})[0]
 		if changed := loses(before, made.shared(t)); !changed || got != pass {
@@ -778,11 +777,32 @@ func TestGuardGitNotCovered(t *testing.T) {
 	for _, form := range notCovered(t, ruleGitDiscard) {
 		made := g.clone(t, filepath.Join(t.TempDir(), "top"))
 		before := treeFiles(t, made.other())
-		made.inBash(t, made.other(), form)
+		runBash(t, made.other(), gitTopEnv(made.top), made.expand(form))
 		compared()
 		got := commandDecisions(t, guard, g.other(), g.expand, []string{form})[0]
 		if changed := loses(before, treeFiles(t, made.other())); !changed || got != pass {
 			t.Errorf("%s: it throws a change away: %t, decision = %q", form, changed, got)
+		}
+	}
+}
+
+// TestGuardReadsNestedText checks a text of git in a text of git, with options
+// that the guard does not know. Each such option gives two readings, and the guard
+// must judge the text one time. Else 5 levels take longer than its time limit,
+// which fails the call.
+func TestGuardReadsNestedText(t *testing.T) {
+	t.Parallel()
+	guard := layoutGuard(t, t.TempDir(), memberSolo)
+	compared := testutil.CountCases(t, 2)
+	for text, want := range map[string]string{"true": pass, "rm -rf /": ruleDestructive} {
+		for range 5 {
+			text = strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(text)
+			text = `git rebase --q0 w --q1 w --q2 w --q3 w --q4 w --q5 w --exec "` + text + `" HEAD~1`
+		}
+		got := commandDecisions(t, guard, "/tmp", strings.TrimSpace, []string{text})
+		compared()
+		if got[0] != want {
+			t.Errorf("%.60s: decision = %q, want %q", text, got[0], want)
 		}
 	}
 }

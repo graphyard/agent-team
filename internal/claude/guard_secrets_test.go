@@ -436,6 +436,7 @@ func otherPlainForms() []string {
 		"find ~ -name environ", "cat /proc/self/cmdline",
 		// In quotes, a value with a blank is one path.
 		`F="/dev/null $HOME/.claude/.credentials.json"; cat "$F"`, `F="/dev/null /proc/self/environ"; cat "$F"`,
+		`D="docs $HOME/.claude"; grep -r . "$D"`,
 	}
 }
 
@@ -452,6 +453,8 @@ func otherSecretForms() []string {
 		`F="/dev/null $HOME/.claude/.credentials.json"; cat $F`,
 		`F="$HOME/.claude/.credentials.json /dev/null"; cat $F`,
 		`F="-n $HOME/.claude/.credentials.json"; cat $F`, `F="/dev/null /proc/self/environ"; cat $F`,
+		`D="docs $HOME/.claude"; grep -r . $D`, `D="$HOME/.claude docs"; grep -r . $D`,
+		`D="docs $HOME/.claude"; find $D -type f -exec cat {} +`,
 	}
 }
 
@@ -599,9 +602,9 @@ func TestGuardSecretReadAgreesWithBash(t *testing.T) {
 	decisions, plainDecisions := f.decisions(t, append(forms, listed...)), f.decisions(t, plain)
 	plainLeaks, effects := f.leaks(t, plain), f.leaks(t, forms)
 	effects = append(effects, f.leaks(t, listed)...)
-	want := agreement{forms: 1379, effects: 1268, listed: 15}
+	want := agreement{forms: 1382, effects: 1271, listed: 15}
 	wrong := compareEffects(want, ruleSecret, append(forms, listed...), effects, decisions, listed)
-	compared := testutil.CountCases(t, 268)
+	compared := testutil.CountCases(t, 269)
 	for i, leaked := range plainLeaks {
 		compared()
 		if leaked || plainDecisions[i] != pass {

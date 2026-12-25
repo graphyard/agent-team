@@ -1985,6 +1985,7 @@ starts with a command):
 - `git switch -q other && git reset -q --soft main`: a change of the branch that is
   checked out, also after a switch to another branch.
 - `git branch -d other`: git allows it only for a merged branch.
+- `o=-f; git branch $o other HEAD~1`: an option in a variable. Only `git push` reads it.
 - `printf 'git update-ref -d refs/heads/other' >s.sh; sh s.sh`: what a script, a hook
   or a config runs. So a push can remove a ref with no word for it, for example with
   `remote.<name>.mirror` in the config.
@@ -1994,6 +1995,7 @@ starts with a command, in the worktree of another task):
 
 - `git checkout -q -m HEAD~1`: a changed file gets a merge with the other commit. The
   same holds for `git switch -m` and `--autostash`.
+- `o=--hard; git reset -q $o`: an option in a variable.
 - `git diff | git apply -R`: a patch.
 - `git mv -f .gitignore f.txt`: a name that takes the place of a file.
 - `git archive -o f.txt HEAD`: a write over a file.

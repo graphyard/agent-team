@@ -748,26 +748,33 @@ def folder_allows(cwd):
     return any(within(path, folder) for folder in temporary_folders())
 
 
-def common_dir(folder):
-    """Return the git folder that the repository of folder shares with its
-    worktrees, or None when folder is in no repository."""
+def repository_top(folder):
+    """Return the top folder of the repository or the worktree that holds folder,
+    or None when folder is in no repository."""
     path = real(folder)
-    while path:
-        dot = os.path.join(path, ".git")
-        if os.path.isdir(dot):
-            return real(dot)
-        if os.path.isfile(dot):
-            with open(dot, encoding="utf-8") as file:
-                git_dir = os.path.join(path, file.read().partition("gitdir:")[2].strip())
-            try:
-                with open(os.path.join(git_dir, "commondir"), encoding="utf-8") as file:
-                    return real(os.path.join(git_dir, file.read().strip()))
-            except OSError:
-                return real(git_dir)
+    while not os.path.exists(os.path.join(path, ".git")):
         if path == os.path.dirname(path):
             return None
         path = os.path.dirname(path)
-    return None
+    return path
+
+
+def common_dir(folder):
+    """Return the git folder that the repository of folder shares with its
+    worktrees, or None when folder is in no repository."""
+    top = repository_top(folder)
+    if top is None:
+        return None
+    dot = os.path.join(top, ".git")
+    if os.path.isdir(dot):
+        return real(dot)
+    with open(dot, encoding="utf-8") as file:
+        git_dir = os.path.join(top, file.read().partition("gitdir:")[2].strip())
+    try:
+        with open(os.path.join(git_dir, "commondir"), encoding="utf-8") as file:
+            return real(os.path.join(git_dir, file.read().strip()))
+    except OSError:
+        return real(git_dir)
 
 
 def user_git_files():
@@ -782,17 +789,17 @@ def is_git_setting(path, users):
             or bool(git) and (os.path.basename(below) in ("config", "config.worktree") or "hooks" in below.split("/")))
 
 
+def limit_folders():
+    """Return the folders where no member changes a file: the session folder, the
+    Claude configs of this process, and those of all sessions of the team."""
+    folders = [SESSION_DIR] + [os.path.join(START, os.environ[v]) for v in CONFIGS if os.environ.get(v)]
+    return [real(folder) for folder in folders + [os.path.join(STATE, "claude")] * bool(STATE)]
+
+
 def protected(path):
     """Report whether no member can change the file at the absolute path."""
     path = real(path)
-    if within(path, real(SESSION_DIR)):
-        return True
-    for variable in CONFIGS:
-        config = os.environ.get(variable)
-        if config and within(path, real(os.path.join(START, config))):
-            return True
-    # The Claude configs of all sessions of the team.
-    if STATE and within(path, real(os.path.join(STATE, "claude"))):
+    if any(within(path, folder) for folder in limit_folders()):
         return True
     if is_git_setting(path, user_git_files()):
         return True
@@ -812,9 +819,8 @@ def holds_protected(path):
         return True
     folder = path if os.path.basename(path) == ".claude" else os.path.join(path, ".claude")
     settings = [os.path.join(folder, name) for name in ("settings.json", "settings.local.json")]
-    known = [os.path.join(START, os.environ[v]) for v in CONFIGS if os.environ.get(v)]
-    known += [SESSION_DIR, STATE] + user_git_files() + [f for f in settings if os.path.lexists(f) and protected(f)]
-    return any(folder and within(real(folder), path) for folder in known)
+    known = [STATE] + user_git_files() + [f for f in settings if os.path.lexists(f) and protected(f)]
+    return any(within(folder, path) for folder in limit_folders() + [real(f) for f in known if f])
 
 
 def absolute(word, cwd):
@@ -1226,7 +1232,7 @@ def check_secret_words(words, folders):
 def check_secret_folders(words, folders):
     """Refuse a read of each file below the folders that words name. No word is
     the folder of the shell."""
-    if any(holds_secret(os.path.join(folder, text)) for text in [t for w in words for t in patterns(w)] or ["."]
+    if any(holds_secret(os.path.join(folder, text)) for text in [t for w in words for t in split_patterns(w)] or ["."]
            for folder in folders):
         raise secret_refusal()
 
@@ -1302,6 +1308,8 @@ def dumps_environment(command, words, wrappers):
     return bool(prints) and all(prints.fullmatch(w.value) for w in words[1:])
 
 
+# A command can read a pipe with many commands on its other side.
+@functools.lru_cache(maxsize=None)
 def writes_input(command):
     """Report whether a command that gets a dump can write it into a file."""
     for words, _ in unwrap(command.words):
@@ -1732,10 +1740,10 @@ def long_option(value, *names):
     return len(option) > 2 and any(("--" + name).startswith(option) for name in names)
 
 
-def has(short, long, letter, *names):
-    """Report whether the options hold the short option letter, or one of the
-    long options names."""
-    return letter in short or any(long_option(v, *names) for v in long)
+def has(short, long, letters, *names):
+    """Report whether the options hold one of the short option letters, or one of
+    the long options names."""
+    return any(letter in short for letter in letters) or any(long_option(v, *names) for v in long)
 
 
 def values_of(values, letter, *names):
@@ -1960,15 +1968,16 @@ def forced_push(args):
 
 def removing_push(args):
     """Return why git push with args can remove a ref of the remote, or None: it
-    sends nothing to a named ref, or makes the remote like the local side."""
+    sends nothing to a named ref, or --prune makes the remote like the local side.
+    forced_push refuses --mirror. A variable can hold an option."""
     removes = "this push can remove a branch or a tag of the remote"
     for short, long, other, _ in option_readings(args, *READERS["git push"]):
-        if has(short, long, "d", "delete", "prune", "mirror"):
+        if has(short, long, "d", "delete", "prune"):
             return removes
-        for word, text in [(w, t) for w in other for t in patterns(w)]:
+        for word, text in [(w, t) for w in other for t in split_patterns(w)]:
             if re.match(r"\+?:.", text):
                 return removes
-            if text.lstrip("+").startswith(UNKNOWN):
+            if text.lstrip("+").startswith(UNKNOWN) or word.built and text.startswith("-"):
                 return "the guard cannot know the ref '%s', so %s" % (word.value, removes)
     return None
 
@@ -2259,6 +2268,12 @@ class Call:
         # command of a subshell that follows it runs in the folder of the cd.
         self.cd_top = next((i for i, c in enumerate(commands) if not c.scope and self.cd_words(c)), len(commands))
         self.git_dirs = git_dirs(w for c in commands for w in c.assigned + c.words)
+        # The cd commands of each subshell with their places, and the place of each command (see cds_before).
+        self.cds, self.numbers = {}, {}
+        for number, command in enumerate(commands):
+            self.numbers[id(command)] = number
+            if command.scope and self.cd_words(command):
+                self.cds.setdefault(command.scope, []).append((number, self.cd_words(command)))
         # The folders of each command (see folders).
         self.places = {}
         self.xargs = any("xargs" in wrappers for c in commands for _, wrappers in self.readings[id(c)])
@@ -2269,6 +2284,12 @@ class Call:
 
     def cd_words(self, command):
         return next((words for words, _ in self.readings[id(command)] if words and words[0].value in CD), None)
+
+    def cds_before(self, command):
+        """Return the words of each cd before command in its subshell, or in one that
+        holds it, in the order of the call."""
+        held = [cd for end in range(1, len(command.scope) + 1) for cd in self.cds.get(command.scope[:end], ())]
+        return [words for number, words in sorted(held, key=lambda cd: cd[0]) if number < self.numbers[id(command)]]
 
     def folders(self, command):
         """Return the patterns of the folders where the words of command can start:
@@ -2282,11 +2303,9 @@ class Call:
         """Return the patterns of the folders where command can run: the folder of
         the shell, and each one that a cd before it in the same subshell names."""
         found = [literal(self.cwd)]
-        for other in self.commands[:self.commands.index(command)]:
-            words = self.cd_words(other)
-            if words and other.scope and command.scope[:len(other.scope)] == other.scope:
-                found += [os.path.join(found[-1], text) for word in words[1:] for text in patterns(word)
-                          if not text.startswith("-")]
+        for words in self.cds_before(command):
+            found += [os.path.join(found[-1], text) for word in words[1:] for text in patterns(word)
+                      if not text.startswith("-")]
         return found
 
     def write_folders(self, command):
@@ -2340,15 +2359,13 @@ class Call:
             raise shell_refusal()
         elif name == "git":
             self.git(command, args, wrappers or command.assigned or in_find)
-            for _, subcommand, rest in git_parts(args):
-                if subcommand:
-                    check_git_texts(subcommand.value, rest, self.cwd)
-        if name == "gh":
+            check_git_texts(args, self.cwd)
+        elif name == "gh":
             check_gh(args, wrappers)
         elif name.startswith("git-") and GIT_CLASS:
             raise Refusal("git-form", "run git as `git <subcommand>`, not as `%s`" % name)
         elif name == "find":
-            self.find(command, args)
+            self.find(command, words[0], args)
         elif name in ("sed", "gsed"):
             check_sed(args)
             shown = printed_files(args)
@@ -2375,12 +2392,10 @@ class Call:
         """Return the folder where the word program of command starts: the one of
         the last cd before it in its subshell, or UNKNOWN."""
         folder = literal(self.cwd)
-        for other in self.commands[:self.commands.index(command)]:
-            cd = self.cd_words(other)
-            if cd and other.scope and command.scope[:len(other.scope)] == other.scope:
-                found = [t for w in cd[1:] if w.value == "-" or not w.value.startswith("-") for t in patterns(w)]
-                known = cd[0].value == "cd" and len(found) == 1 and found[0] != "-"
-                folder = path_below(folder, found[0]) if known else UNKNOWN
+        for cd in self.cds_before(command):
+            found = [t for w in cd[1:] if w.value == "-" or not w.value.startswith("-") for t in patterns(w)]
+            known = cd[0].value == "cd" and len(found) == 1 and found[0] != "-"
+            folder = path_below(folder, found[0]) if known else UNKNOWN
         return last_folder(list(itertools.takewhile(lambda w: w is not program, command.words)), folder)
 
     def git_settings(self, command, words):
@@ -2412,7 +2427,8 @@ class Call:
         for folder, part in places.items():
             check_git_words(part, folders + [folder])
 
-    def find(self, command, args):
+    def find(self, command, program, args):
+        """Apply the rules to the find of command whose word is program."""
         i, follows = 0, False
         while i < len(args) and re.fullmatch(r"-[HLP]|-D|-O\d*", args[i].value):
             follows = follows or args[i].value in ("-H", "-L")
@@ -2449,8 +2465,7 @@ class Call:
         if "-delete" in values and not safe:
             raise destructive_refusal("find")
         if takes:
-            find = next(w for w in command.words if name_of(w) == "find")
-            check_removal("find", starts or [plain_word(".")], self.removal_folder(command, find))
+            check_removal("find", starts or [plain_word(".")], self.removal_folder(command, program))
         if writes:
             check_git_words(args, self.folders(command))
 
@@ -2555,6 +2570,7 @@ GIT_OPTIONS = {
         "aftnpPqkuv46", ("all", "append", "atomic", "force", "tags", "no-tags", "prune", "prune-tags", "quiet", "keep",
                          "verbose", "dry-run", "multiple", "progress", "update-head-ok", "unshallow", "porcelain",
                          "stdin", "set-upstream"))),
+    "push": READERS["git push"],
     "read-tree": ("", ("prefix", "index-output", "exclude-per-directory"), NO_FLAGS),
     "rebase": ("xsXC", ("exec", "onto", "strategy", "strategy-option", "whitespace", "empty"), (
         "fqvnimrSk", ("continue", "skip", "abort", "quit", "edit-todo", "show-current-patch", "interactive", "autosquash",
@@ -2583,8 +2599,8 @@ GIT_OPTIONS = {
 GIT_OPTIONS["pull"] = ("josX", GIT_OPTIONS["fetch"][1] + ("strategy", "strategy-option"), (
     GIT_OPTIONS["fetch"][2][0] + "rnS", GIT_OPTIONS["fetch"][2][1] + (
         "rebase", "no-rebase", "ff-only", "ff", "no-ff", "commit", "no-commit", "squash", "autostash")))
-# These commands share nothing, and some forms throw changes away.
-GIT_FILES = ("", "checkout-index", "clean", "read-tree", "reset", "restore", "rm", "sparse-checkout", "submodule")
+# The other commands that share nothing: no command, and two that discards reads by their words.
+GIT_FILES = ("", "sparse-checkout", "submodule")
 
 
 def shares_by_words(name, args):
@@ -2609,16 +2625,16 @@ def shares_by_options(name, args, folder):
     worktrees share, other than the branch of the worktree at folder."""
     for short, long, other, given in option_readings(args, *GIT_OPTIONS[name]):
         if name == "branch":
-            shares = {"m", "M", "C"} & short or has(short, long, "f", "force", "move")
+            shares = has(short, long, "mMCf", "force", "move")
         elif name == "tag":
-            shares = has(short, long, "d", "delete", "force") or "f" in short
+            shares = has(short, long, "df", "delete", "force")
         elif name == "checkout":
             shares = "B" in short
         elif name == "switch":
             shares = has(short, long, "C", "force-create")
         elif name in ("fetch", "pull"):
             shares = (any(w.built or re.search(":.", w.value) for w in other[1:]) or values_of(given, "", "refmap")
-                      or "P" in short or has(short, long, "f", "force", "stdin")
+                      or has(short, long, "Pf", "force", "stdin")
                       # --prune is the start of --prune-tags, and an option of its own.
                       or any(long_option(v, "prune-tags") and len(v) > len("--prune") for v in long))
         elif name == "rebase":
@@ -2630,7 +2646,7 @@ def shares_by_options(name, args, folder):
         elif name == "worktree":
             kind = other[0].value if other else ""
             shares = kind != "list" and (GIT_CLASS != COORDINATOR or kind not in ("add", "prune", "remove")
-                                         or "B" in short or has(short, long, "f", "force"))
+                                         or has(short, long, "Bf", "force"))
         else:
             shares = False
         if shares:
@@ -2650,7 +2666,7 @@ def discards(name, args, cwd):
             v == "-f" or long_option(v, "force", "checkout") for v in values)
     for short, long, other, given in option_readings(args, *GIT_OPTIONS[name]) if name in GIT_OPTIONS else []:
         if name == "reset":
-            loses = any(long_option(v, "hard", "merge") for v in long)
+            loses = has(short, long, "", "hard", "merge")
         elif name == "restore":
             loses = has(short, long, "W", "worktree") or not has(short, long, "S", "staged")
         elif name == "clean":
@@ -2658,17 +2674,17 @@ def discards(name, args, cwd):
         elif name == "rm":
             loses = not has(short, long, "n", "dry-run", "cached")
         elif name == "read-tree":
-            loses = "u" in short or any(long_option(v, "reset") for v in long)
+            loses = has(short, long, "u", "reset")
         elif name == "checkout-index":
             loses = has(short, long, "f", "force") and not values_of(given, "", "prefix")
         elif name == "switch":
             loses = has(short, long, "f", "force", "discard-changes")
         elif name == "checkout":
-            makes = {"b", "B"} & short or any(long_option(v, "orphan") for v in long)
+            makes = has(short, long, "bB", "orphan")
             paths = len(other) > 1 or any(w.built or GLOB.search(w.value) or w.value.startswith(":")
                                           or os.path.lexists(os.path.join(cwd, w.value)) for w in other)
-            loses = ("--" in values or paths and not makes or "p" in short or has(short, long, "f", "force")
-                     or any(long_option(v, "ours", "theirs", "patch", "pathspec-from-file") for v in long))
+            loses = ("--" in values or paths and not makes
+                     or has(short, long, "pf", "force", "ours", "theirs", "patch", "pathspec-from-file"))
         else:
             loses = False
         if loses:
@@ -2717,20 +2733,16 @@ def git_texts(name, args):
             yield from values_of(given, letter, *names)
 
 
-def worktree_top(cwd):
-    """Return the top folder of the worktree that holds cwd, or cwd."""
-    path = real(cwd)
-    while path != os.path.dirname(path):
-        if os.path.lexists(os.path.join(path, ".git")):
-            return path
-        path = os.path.dirname(path)
-    return cwd
-
-
-def check_git_texts(name, args, cwd):
-    """Judge each command that git runs from its arguments as a call of its own, in
-    a shell in the top folder of the worktree."""
-    for text in git_texts(name, args):
+def check_git_texts(args, cwd):
+    """Judge each command that git runs from its arguments args as a call of its own,
+    in a shell in the top folder of the worktree. Many readings of the options can
+    give one text, and a text can hold another one, so each text counts one time."""
+    found = {}
+    for _, subcommand, rest in git_parts(args):
+        name = subcommand.value if subcommand else ""
+        for text in git_texts(name, rest):
+            found[tuple(w.value for w in text) if isinstance(text, list) else text.value] = name, text
+    for name, text in found.values():
         commands = []
         if isinstance(text, list):
             command = Command((0,))
@@ -2741,27 +2753,27 @@ def check_git_texts(name, args, cwd):
         for command in commands:
             # git gives a filter its input.
             command.fed = command.fed or name == "filter-branch"
-        Call(commands, worktree_top(cwd), None).check()
+        Call(commands, repository_top(cwd) or cwd, None).check()
 
 
 def check_git(name, args, folder):
     """Refuse a git command in folder that changes what other worktrees share, or
     that throws away changes outside an own worktree. A throwaway repository is
     free of both, for a command that acts on that repository."""
-    ask = "ask the user" if GIT_CLASS == COORDINATOR else "ask the lead"
+    who = "the user" if GIT_CLASS == COORDINATOR else "the lead"
     known = name in GIT_FREE or name in GIT_FILES or name in GIT_OPTIONS
     shares = shares_by_words(name, args)
     if shares is None and not known and name not in GIT_SHARING:
         raise Refusal("git-shared", "the guard does not know `git %s`, so it can change what all worktrees share. Write an "
-                      "alias out in full, and %s for another command" % (name, ask))
+                      "alias out in full, and ask %s for another command" % (name, who))
     if throwaway(folder):
         return
     if shares or name in GIT_SHARING or name in GIT_OPTIONS and shares_by_options(name, args, folder):
         raise Refusal("git-shared", "this form of `git %s` can change refs or files that all worktrees of the repository "
-                      "share. Work on the branch of your task, and %s for a change of another ref or worktree" % (name, ask))
+                      "share. Work on the branch of your task, and ask %s for a change of another ref or worktree" % (name, who))
     if discards(name, args, folder) and not own_worktree(folder):
         raise Refusal("git-discard", "this form of `git %s` can throw away changes that no commit has, and '%s' is not a "
-                      "worktree of a task with a brief for you. Ask %s" % (name, folder, ask[len("ask "):]))
+                      "worktree of a task with a brief for you. Ask %s" % (name, folder, who))
 
 
 # gh.
@@ -2793,7 +2805,7 @@ def api_reads(args):
     for short, long, other, given in option_readings(args, *GH_API):
         headers = values_of(given, "H", "header")
         if (any(w.value.lstrip("=").upper() != "GET" for w in values_of(given, "X", "method"))
-                or has(short, long, "f", "field", "raw-field", "input") or "F" in short
+                or has(short, long, "fF", "field", "raw-field", "input")
                 or any(w.built or "method-override" in w.value.lower() for w in headers)
                 or any(w.built or "graphql" in w.value for w in other)):
             return False

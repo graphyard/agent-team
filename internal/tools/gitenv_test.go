@@ -21,7 +21,7 @@ const dotGit = ".git"
 // The check trusts them by their names.
 func envSource(name string) bool {
 	switch name {
-	case "GitEnv", "WithoutGitVars", "childEnv", "gitFormEnv", "scriptEnv":
+	case "GitEnv", "WithoutGitVars", "childEnv", "gitFormEnv", "gitTopEnv", "scriptEnv":
 		return true
 	default:
 		return false
