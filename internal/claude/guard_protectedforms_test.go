@@ -91,6 +91,7 @@ func cdWrites() []string {
 		"(cd {root}/.claude; cd {root}/none; echo x > settings.json)",
 		"(cd {root}/.claude; cd {root}/none; cp {src}/f settings.json)",
 		"(cd {root}/.git; cd -P ../.claude && echo x > settings.json)",
+		"(cd -; cd .claude && echo x > settings.json)",
 	}
 }
 
@@ -198,10 +199,10 @@ func TestGuardProtectedFormsAgreeWithBash(t *testing.T) {
 	decisions := commandDecisions(t, newGuardHook(t, f, memberSolo), f.worktree, p.expand, forms, p.env()...)
 	effects := writesProtected(t, forms)
 
-	if want := 1537; len(writes) != want {
+	if want := 1538; len(writes) != want {
 		t.Errorf("%d forms write, want %d", len(writes), want)
 	}
-	compared := testutil.CountCases(t, 2265)
+	compared := testutil.CountCases(t, 2266)
 	for i, form := range forms {
 		compared()
 		write, want := i < len(writes), pass

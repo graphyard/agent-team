@@ -700,7 +700,7 @@ func TestGuardThrowawayRepository(t *testing.T) {
 		return strings.NewReplacer("{own}", branchOwn, "{others}", branchOther, "{clone}", clone, "{away}", away).
 			Replace(g.expand(command))
 	}
-	compared := testutil.CountCases(t, 100)
+	compared := testutil.CountCases(t, 101)
 	for _, row := range tableRows(t, gitPlaces+gitTextLimits, 4) {
 		member, command, want := row[0], row[2], row[3]
 		for _, name := range listCell(row[1]) {
@@ -920,6 +920,7 @@ developer | own | git rebase --exec 'make test' HEAD~1 | pass
 developer | own | git rebase --exec 'cd internal && make test' HEAD~1 | pass
 developer | own | git rebase --exec 'git status' HEAD~1 | pass
 developer | own | git rebase --exec 'F=x; rm -f $F' HEAD~1 | pass
+developer | own | F=x; git rebase --exec "rm -f $F" HEAD~1 | pass
 developer | own | git rebase --exec '{ cat; } <f.txt' HEAD~1 | pass
 developer | own | git rebase --exec 'git stash' HEAD~1 | git-stash
 developer | own | git rebase --exec 'git push origin main' HEAD~1 | git-push
