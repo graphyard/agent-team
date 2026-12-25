@@ -135,7 +135,7 @@ func TestArgsMinimalPersona(t *testing.T) {
 	}
 	wantSettings := "{\n" + isolationSettings + guardHooks +
 		"  \"permissions\": {\n    \"allow\": [],\n    \"defaultMode\": \"manual\",\n" +
-		"    " + denyJSON(outside(toolSend)) + "\n  },\n" + pluginOptions + "}\n"
+		"    " + denyJSON(outside(toolSend)) + "\n  },\n" + lastSettings + "}\n"
 	if string(out.Settings) != wantSettings {
 		t.Errorf("settings = %q", out.Settings)
 	}
@@ -246,15 +246,16 @@ func denyJSON(rules []string) string {
 	return "\"deny\": [\n      \"" + strings.Join(rules, "\",\n      \"") + "\"\n    ]"
 }
 
-// pluginOptions is the last two keys of each settings.json: the option of a
-// built-in plugin, and the skill that is off.
-const pluginOptions = `  "pluginConfigs": {
+// lastSettings is the last three keys of each settings.json: the option of a
+// built-in plugin, the animations that are off, and the skill that is off.
+const lastSettings = `  "pluginConfigs": {
     "cc-plugin-agents-md@builtin": {
       "options": {
         "instructionFiles": "claude-md-or-agents-md"
       }
     }
   },
+  "prefersReducedMotion": true,
   "skillOverrides": {
     "auto-mode-setup": "off"
   }
@@ -278,7 +279,7 @@ func TestSettingsJSON(t *testing.T) {
     "defaultMode": "acceptEdits",
     ` + denyJSON(outside(toolSend, toolFetch)) + `
   },
-` + pluginOptions + `}
+` + lastSettings + `}
 `
 	if string(out.Settings) != want {
 		t.Errorf("settings = %q", out.Settings)

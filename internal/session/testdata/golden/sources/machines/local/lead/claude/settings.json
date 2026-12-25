@@ -68,6 +68,7 @@
       }
     }
   },
+  "prefersReducedMotion": true,
   "skillOverrides": {
     "auto-mode-setup": "off"
   }

@@ -155,10 +155,6 @@ agent-team status "$dir"
 agent-team hc "$dir" -- send lead "Review the open changes."
 ```
 
-For a short time after `start`, `send` can fail with a message that says
-`still starting`. Nothing was typed then. Run the `send` line again after some
-seconds.
-
 On Linux, `status`, `hc` and `stop` find the team that runs, in a folder of
 the project. When more than one runs, name the session folder, as here.
 
