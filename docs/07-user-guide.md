@@ -132,18 +132,28 @@ team.
 
 ### Talk to the team
 
-See the team and send a message to the lead:
+Open the terminal of the lead:
+
+```bash
+agent-team hc "$dir" -- attach lead
+```
+
+Type your first task there and press Enter, for example `Add a --version flag
+to the command line.` The lead asks you its questions in the same terminal.
+Press ctrl+\ to detach: the team goes on. With another name in place of
+`lead`, you open the terminal of that member.
+
+You can also look at a team that runs, and send a message to the lead, with no
+attach:
 
 ```bash
 agent-team status "$dir"
 agent-team hc "$dir" -- send lead "Review the open changes."
 ```
 
-Attach to a member (ctrl+\ detaches):
-
-```bash
-agent-team hc "$dir" -- attach lead
-```
+For a short time after `start`, `send` can fail with a message that says
+`still starting`. Nothing was typed then. Run the `send` line again after some
+seconds.
 
 On Linux, `status`, `hc` and `stop` find the team that runs, in a folder of
 the project. When more than one runs, name the session folder, as here.
@@ -250,15 +260,21 @@ You write one request and answer two questions, in about an hour. The lead asks
 when a decision is yours, and nothing lands before you say yes.
 
 Each verdict needs an adversarial reviewer that saw none of the work. So from the
-second verdict of a session on, the lead can ask you to restart that member. No
-command restarts one member. Stop the whole team and start it again. The lead
-then reads the state of the task in its `status.md` and continues:
+second verdict of a session on, the lead can ask you to restart that member. End
+it, and run it again with its arguments from the session folder. This needs `jq`:
 
 ```bash
-agent-team stop "$dir"
-agent-team start "$dir"
-agent-team hc "$dir" -- send lead "Continue the open task."
+agent-team hc "$dir" -- kill adversarial-reviewer
+eval "args=($(jq -r '.members[] | select(.name == "adversarial-reviewer") | .args | @sh' "$dir/herdr/members.json"))"
+agent-team hc "$dir" -- run --bg "${args[@]}"
 ```
+
+The new process of this member has no memory of its earlier work. The other
+members go on. Then tell the lead in its terminal that the member runs again.
+
+You can also stop the whole team, and start the same session again with
+`agent-team start "$dir"`. Then tell the lead to continue the open task: it
+reads the state in its `status.md`.
 
 ## Watch the team in the herdr app
 
