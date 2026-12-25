@@ -1125,6 +1125,7 @@ def split_patterns(word):
 
 
 # mktemp with no argument but -d, -q and one fixed template with an absolute path.
+MADE = "mktemp-new"
 MKTEMP = re.compile(r"\"?\$\(mktemp(?: -[dq]+)*(?: (['\"]?)(/[^'\"\s$`*?\[{~()]+)\1)?\)\"?")
 
 
@@ -1138,7 +1139,7 @@ def set_texts(commands, text, unsure):
         name, equals, _ = word.value.partition("=")
         value = option_word(word, len(name) + 1)
         made = MKTEMP.fullmatch(value.value)
-        found = [os.path.join(os.path.dirname(made[2] or "/tmp/"), "mktemp-new")] if made else patterns(value)
+        found = [os.path.join(os.path.dirname(made[2] or "/tmp/"), MADE)] if made else patterns(value)
         # The letter of an option, as in stat -c, is no use of the variable c.
         mentions = re.findall(r"(?<![\w${])(?<!\s-)%s(?!\w)|(?<!\$)\{%s\}(?=[<>])" % (re.escape(name), re.escape(name)), text)
         if len(mentions) == 1 and len(found) == 1 and not GLOB.search(found[0]):
@@ -1153,6 +1154,7 @@ def set_texts(commands, text, unsure):
 # An expansion of the whole value of a variable. The third group is there when an
 # empty value stops the command.
 WHOLE_VALUE = re.compile(r"\$(?:(\w+)|\{(\w+)(:\?.*)?\})", re.S)
+USED = re.compile(r"\$\{?(\w+)")
 # The variables that bash sets by itself (TestGuardShellVariables).
 SHELL_VARIABLES = re.compile("BASH.*|COMP_.*|EPOCH.*|OPT(ARG|ERR|IND)|S?RANDOM|(OLD)?PWD|E?UID|PPID|_|COPROC|DIRSTACK|FUNCNAME|GROUPS|"
                              "HISTCMD|LINENO|MAPFILE|PIPESTATUS|REPLY|SECONDS|SHELLOPTS|SHLVL")
@@ -1218,12 +1220,12 @@ def mark_known(commands, found_at):
             match = WHOLE_VALUE.fullmatch(part)
             if not match or (match[1] or match[2]) not in known:
                 return False
-            set_by, made = known[match[1] or match[2]]
+            set_by, made, blank = known[match[1] or match[2]]
             around = commands[set_by].lists
             if set_by >= number or commands[number].lists[:len(around)] != around:
                 return False
             # mktemp can fail, and its folder can have a blank.
-            if made and (not match[3] or at in word.splits):
+            if made and not match[3] or blank and at in word.splits:
                 return False
         return True
 
@@ -1234,9 +1236,12 @@ def mark_known(commands, found_at):
         if not command.sure or command.words or command.redirects:
             continue
         if made:
-            known[name] = number, True
+            known[name] = number, True, True
         elif value.value and not value.bare.startswith("~") and is_known(value, number):
-            known[name] = number, False
+            value.known = True
+            known[name] = number, False, any(known[used][2] for used in USED.findall(value.value) if used in known)
+            # The value as set_texts read it has no text for ${x:?}.
+            value.texts[name] = patterns(unguarded(value))[0]
     for number, command in enumerate(commands):
         for word in command.words:
             word.known = is_known(word, number)
@@ -2381,6 +2386,8 @@ def check_recursive(words, behind):
             raise Refusal("destructive", "the guard cannot know the path '%s': its value can be empty. Write the path out, or "
                           "set the variable before, one time, with `NAME=<text>` as a command of its own. For a folder of "
                           "`mktemp -d`, write `\"${D:?}\"`" % shown(word))
+        if any(MADE in path and ".." in path.split("/") for path in paths):
+            raise path_refusal(word, "has .. behind the result of `mktemp`. Write the path out")
         if word.bare.startswith("~") or not all(path.startswith("/") for path in paths):
             raise path_refusal(word, "is no absolute path. Write each path in full")
         for path in paths:

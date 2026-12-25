@@ -2276,7 +2276,8 @@ own place of the member, and none can hold more than the member made there
   that bash runs before the `rm` in the same shell: not behind `&&` or `||`, not in a
   pipe, not in a list that `&` ends, and not in another subshell, branch, loop or
   function (`TestGuardShapesAgreeWithBash`). Its
-  value is a text that is not empty. A variable that bash sets by itself never is
+  value is a text that is not empty, also with `$A` or `"${A:?}"` for another variable that
+  is surely set. A variable that bash sets by itself never is
   (`TestGuardShellVariables`).
 - Nothing in the call can change the variable without its name in plain sight. So no
   variable is surely set in a call with one of these (`TestGuardBuiltinsAgreeWithBash`):
@@ -2291,7 +2292,8 @@ own place of the member, and none can hold more than the member made there
     index.
 - No other result of a program is in the path. The result of `mktemp` (see **Removals**), from an
   assignment that bash surely runs, passes only as `"${D:?}"`, in quotes:
-  `D=$(mktemp -d); rm -r -- "${D:?}"`. bash stops this command when the value is empty.
+  `D=$(mktemp -d); rm -r -- "${D:?}"`. bash stops this command when the value is empty. No
+  `..` is behind it, because `TMPDIR` can name another folder than `/tmp`.
   `:?` takes away only this one reason, so a value from outside the call stays refused.
 - It is no broad path, no top of a repository and no `.git`, also below a temporary folder.
 - A glob starts in a folder that is not broad, because other sessions have files in
@@ -2303,6 +2305,17 @@ target to bash, with a program that writes down the paths in place of `rm`. Clau
 has its own check for an `rm` with a variable that can be empty, so a delete that the
 guard passes can still open a dialog. Rule 1 also asks for `--` before the path. The guard
 does not: a path that it knows starts with `/`, so `rm` cannot read it as an option.
+
+**Not covered by `destructive`** for a recursive `rm` (`TestGuardRecursiveNotCovered` runs
+each line in a worktree. `/tmp/x/clone` is the top of a repository):
+
+- `O=-rf; rm $O /tmp/x/clone`: an option in a variable. The guard judges it as an `rm` with
+  no `-r`.
+- `rm {-r,-f} /tmp/x/clone`: the same for an option in a brace, and for `rm -f$O`.
+- `ln -s "$PWD/../../briefs" /tmp/x/l; rm -r /tmp/x/l/a`: a link in an own place that the
+  same call makes.
+- `mktemp() { echo "$PWD/../../briefs"; }; D=$(mktemp -d); rm -r -- "${D:?}"`: a function or
+  a program that takes the name `mktemp`.
 
 **What rule 1 holds for and the guard does not check.** Operating rule 1 of the core also
 names commands that write over a file. The guard does not look at the path of `cp`, of a

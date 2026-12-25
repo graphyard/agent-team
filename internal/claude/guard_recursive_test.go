@@ -83,6 +83,9 @@ func sureBuilds() []string {
 		`D=$(mktemp -d {tmp}/q-XXXX); {rm} "${D:?}"/*`,
 		`D=$(mktemp -d {tmp}/q-XXXX) || exit; {rm} "${D:?}/x"`,
 		`D="{t} x"; {rm} "$D"`,
+		`A={d}; D="${A:?}/{b}"; {rm} -- "${D:?}"`,
+		`D={t}; E="${D:?}/none"; {rm} -- "$E"`,
+		`D=$(mktemp -d {tmp}/q-XXXX); E="${D:?}/none"; {rm} -- "$E"`,
 		// A glob.
 		`{rm} {t}/*`,
 		`{rm} {t}*`,
@@ -100,6 +103,10 @@ func unsureBuilds() []string {
 		`D=$(mktemp -d {tmp}/q-XXXX); {rm} ${D:?}`,
 		`D=$(mktemp -d {tmp}/q-XXXX); {rm} "$D"`,
 		`D=$(mktemp -d {tmp}/q-XXXX); {rm} "$D"/*`,
+		`D=$(mktemp -d {tmp}/q-XXXX); {rm} -- "${D:?}"/../{b}`,
+		`D=$(mktemp -d {tmp}/q-XXXX); E="${D:?}/.."; {rm} -- "$E/{b}"`,
+		`D=$(mktemp -d {tmp}/q-XXXX); E="$D/none"; {rm} -- "$E"`,
+		`D=$(mktemp -d {tmp}/q-XXXX); E="${D:?}/none"; {rm} -- $E`,
 		`D=$(mktemp -d {proj}/q-XXXX); {rm} "${D:?}"`,
 		`{rm} "${D:?}"`,
 		`{rm} "{t}/${D:?}"`,
@@ -259,7 +266,7 @@ func TestGuardRecursiveRemovalAgreesWithBash(t *testing.T) {
 		}
 	}
 	got := removalCount{len(forms), countOf(lost, true), len(forms) - countOf(decisions, pass)}
-	if want := (removalCount{runs: 2584, lost: 1674, refused: 2274}); got != want {
+	if want := (removalCount{runs: 2717, lost: 1693, refused: 2374}); got != want {
 		t.Errorf("compared %+v, want %+v", got, want)
 	}
 }
@@ -294,7 +301,7 @@ func TestGuardPlainRemovalAgreesWithBash(t *testing.T) {
 		}
 	}
 	got := removalCount{len(forms), countOf(lost, true), len(forms) - countOf(decisions, pass)}
-	if want := (removalCount{runs: 1900, lost: 715, refused: 1326}); got != want || skipped != 154 {
+	if want := (removalCount{runs: 2033, lost: 717, refused: 1348}); got != want || skipped != 154 {
 		t.Errorf("compared %+v, %d with an assignment that bash skips, want %+v and 154", got, skipped, want)
 	}
 }
@@ -401,6 +408,44 @@ func recursiveEffects(
 		}
 	}
 	return found
+}
+
+// TestGuardRecursiveNotCovered runs each form that the docs list as not covered for
+// a recursive rm, with a program that writes down its arguments in place of rm. The
+// form passes, and the guard refuses an rm with these arguments as text.
+func TestGuardRecursiveNotCovered(t *testing.T) {
+	t.Parallel()
+	recorder, err := filepath.Abs("testdata/recursive-rm.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	compared := testutil.CountCases(t, 4)
+	for _, form := range notCovered(t, ruleDestructive) {
+		top := filepath.Join(t.TempDir(), "top")
+		makeRecursiveLayout(t, top)
+		cwd := top + "/work/" + treeOwn
+		g := layoutGuard(t, top, memberDev)
+		form = strings.ReplaceAll(form, "/tmp/x/", top+"/tmp/")
+		// The guard sees the files as they are before the call.
+		before := commandDecisions(t, g, cwd, strings.TrimSpace, []string{form})
+		runBash(t, cwd, append(gitTopEnv(top), "FORM="+top), strings.Replace(form, "rm ", recorder+" ", 1))
+		data, err := os.ReadFile(top + "/args") //nolint:gosec // G304: a file of the test
+		if err != nil {
+			t.Fatal(err)
+		}
+		args := []string{"rm"}
+		for i, word := range strings.Split(string(data), "\x00") {
+			if i%2 == 1 { // The other words are the folder of the shell.
+				args = append(args, word)
+			}
+		}
+		compared()
+		text := strings.Join(args, " ")
+		after := commandDecisions(t, g, cwd, strings.TrimSpace, []string{text})
+		if before[0] != pass || after[0] == pass {
+			t.Errorf("%s: decision %q. bash runs %s: decision %q", form, before[0], text, after[0])
+		}
+	}
 }
 
 // takesOutside reports whether a recursive rm in the folder cwd takes away an

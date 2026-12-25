@@ -227,7 +227,7 @@ func TestGuardShapesAgreeWithBash(t *testing.T) {
 	for _, shape := range shapes(4) {
 		add(shape, shapeValues()[:1])
 	}
-	checkSet(t, setCount{calls: 125964, lost: 55274, passes: 45492, needless: 10918}, commands, forms)
+	checkSet(t, setCount{calls: 125964, lost: 55274, passes: 47586, needless: 9293}, commands, forms)
 }
 
 // changeForms are the ways to give a builtin the word {w}, which can name D, after
