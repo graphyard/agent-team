@@ -1391,19 +1391,22 @@ func TestManifestHub(t *testing.T) {
 }
 
 // checkModeFiles checks that the launch script and settings.json of the
-// member folder dir have the permission mode mode.
+// member folder dir have the permission mode mode, and that the settings turn
+// the animations off, which keep hc from a message to a new member (ADR 0056).
 func checkModeFiles(t *testing.T, dir, mode string) {
 	t.Helper()
-	for file, want := range map[string]string{
-		"launch":               "'--permission-mode' '" + mode + "'",
-		"claude/settings.json": `"defaultMode": "` + mode + `"`,
+	const settings = "claude/settings.json"
+	for _, c := range []struct{ file, want string }{
+		{"launch", "'--permission-mode' '" + mode + "'"},
+		{settings, `"defaultMode": "` + mode + `"`},
+		{settings, `"prefersReducedMotion": true`},
 	} {
-		got, err := os.ReadFile(filepath.Join(dir, file)) //nolint:gosec // dir is a test folder.
+		got, err := os.ReadFile(filepath.Join(dir, c.file)) //nolint:gosec // dir is a test folder.
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(got), want) {
-			t.Errorf("%s has no %s", filepath.Join(dir, file), want)
+		if !strings.Contains(string(got), c.want) {
+			t.Errorf("%s has no %s", filepath.Join(dir, c.file), c.want)
 		}
 	}
 }

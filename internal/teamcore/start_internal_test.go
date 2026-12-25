@@ -155,7 +155,19 @@ func (tm *team) write(file, content string) {
 
 func (tm *team) set(vars ...string) { tm.host.Environ = append(tm.host.Environ, vars...) }
 
-func (tm *team) start(o StartOptions) error { return tm.host.Start(tm.t.Context(), tm.dir, o) }
+func (tm *team) start(o StartOptions) error { return startHost(tm.t, &tm.host, tm.dir, o) }
+
+// startHost runs the start of h in a bubble of testing/synctest, so that no test
+// waits in real time until a member settles. A test in a bubble uses its own.
+func startHost(t *testing.T, h *Host, dir string, o StartOptions) error {
+	t.Helper()
+	if time.Now().UTC().Year() == 2000 { // The clock of a bubble begins in this year.
+		return h.Start(t.Context(), dir, o)
+	}
+	var err error
+	synctest.Test(t, func(t *testing.T) { err = h.Start(t.Context(), dir, o) })
+	return err
+}
 
 // startTask starts the team with the task text.
 func (tm *team) startTask(text string) error {
@@ -365,10 +377,10 @@ func TestStartPassesListedVariables(t *testing.T) {
 		}
 		calls[strings.Join(strings.Fields(c.line)[:2], " ")]++
 	}
-	// hc get and hc read run one time for each member, which is ready at once.
-	kinds := map[string]int{callVersion: 1, "claude auth": 1, "hc server": 1, "hc run": 2, "hc get": 2, "hc read": 2}
-	if !maps.Equal(calls, kinds) || values != 9*16 {
-		t.Errorf("compared the calls %v with %d values, want %v with 144", calls, values, kinds)
+	// hc get and hc read run 7 times for each member, whose screen stands still.
+	kinds := map[string]int{callVersion: 1, "claude auth": 1, "hc server": 1, "hc run": 2, "hc get": 14, "hc read": 14}
+	if !maps.Equal(calls, kinds) || values != 33*16 {
+		t.Errorf("compared the calls %v with %d values, want %v with 528", calls, values, kinds)
 	}
 	handed := without(tm.host.Environ, func(n string) bool { return !slices.Contains(listed, n) })
 	handed = append(handed, varConfigDir+"="+tm.configDir(), varUserConfig+"="+tm.user, varToken+"="+token)
@@ -1150,12 +1162,17 @@ type memberState struct {
 	want                        string // want is in stderr; "" is ready.
 	// later returns the screen for the time since the start; nil is screen.
 	later func(time.Duration) string
-	after time.Duration // after is the time of the end; 0 is at once.
+	read  int               // read is the exit code of hc read with later.
+	run   time.Duration     // run is the time that hc run takes.
+	turns time.Duration     // turns is the time of next since the start.
+	next  func(t *fakeTerm) // next changes the terminal; nil changes nothing.
+	after time.Duration     // after is the time of the end; 0 is at once.
 }
 
 // show puts the state into the answers of the fake.
 func (c *memberState) show(tm *team) {
 	tm.fake.ready = func(term *fakeTerm, _ string) {
+		time.Sleep(c.run)
 		term.Status, term.Screen, term.Exit = c.status, c.screen, c.exit
 		if c.state != "" {
 			term.State = c.state
@@ -1166,17 +1183,19 @@ func (c *memberState) show(tm *team) {
 	}
 	if c.get != 0 {
 		tm.fake.answer = answers("hc get", "", `{"error":{"kind":"not_found"}}`, c.get)
-	}
-	if c.later == nil {
 		return
 	}
 	start := time.Now()
 	tm.fake.answer = func(line string, p *program) (int, bool) {
-		if !strings.HasPrefix(line, "hc read") {
+		since := time.Since(start)
+		if c.next != nil && since >= c.turns && strings.HasPrefix(line, "hc get") {
+			c.next(tm.term(dev))
+		}
+		if c.later == nil || !strings.HasPrefix(line, "hc read") {
 			return 0, false
 		}
-		sayf(p.stdout, "%s", c.later(time.Since(start)))
-		return 0, true
+		sayf(p.stdout, "%s", c.later(since))
+		return c.read, true
 	}
 }
 
@@ -1246,9 +1265,9 @@ func TestMemberStates(t *testing.T) {
 		"Is this a new version of Claude Code (2.1.358)?\nstatus: " + statusIdle
 	// The banner of Claude Code moves, and the words stand in the last line.
 	banner := func(d time.Duration) string { return fmt.Sprintf("banner %d\n%s", d.Milliseconds(), screen) }
-	cases := map[string]memberState{
+	cases := map[string]*memberState{
 		"starting":              {status: statusNull, screen: screen, want: notInTime},
-		"ready":                 {status: statusIdle, screen: screen + footer},
+		"ready":                 {status: statusIdle, screen: screen + footer, after: 1500 * time.Millisecond},
 		"ready with a task":     {task: true, status: statusWorking, screen: screen + footer},
 		"task not sent":         {unsent: true, status: statusIdle, screen: screen + footer, want: "not sent"},
 		"dialog":                {status: statusTrust, screen: screen, want: dialog},
@@ -1262,6 +1281,7 @@ func TestMemberStates(t *testing.T) {
 		"auto, only": {
 			status: statusIdle, screen: screen + "auto mode only", want: noWords, after: 10 * time.Second,
 		},
+		"auto, an empty screen": {status: statusIdle, want: noWords, after: 10 * time.Second},
 		"auto, a last line that changes": {
 			status: statusIdle, want: notInTime, after: readyLimit,
 			later: func(d time.Duration) string {
@@ -1277,9 +1297,81 @@ func TestMemberStates(t *testing.T) {
 				return screen + footer
 			},
 		},
-		"manual, without footer": {mode: manual, status: statusIdle, screen: screen},
+		"manual, without footer": {mode: manual, status: statusIdle, screen: screen, after: stillTime},
 	}
-	compared := testutil.CountCases(t, 14)
+	compared := testutil.CountCases(t, 15)
+	runStates(t, compared, cases)
+}
+
+// TestMemberSettles checks when an idle member is ready: its screen stands
+// still, or its terminal is old enough. hc refuses a message before that.
+func TestMemberSettles(t *testing.T) {
+	t.Parallel()
+	const screen = "the screen\n"
+	// snow moves at each look above the words of the mode.
+	snow := func(d time.Duration) string { return fmt.Sprintf("snow %d\n%s%s", d.Milliseconds(), screen, footer) }
+	// until stands still from the time from up to the time to, and snows else.
+	until := func(from, to time.Duration) func(time.Duration) string {
+		return func(d time.Duration) string {
+			if d >= from && d < to {
+				return screen + footer
+			}
+			return snow(d)
+		}
+	}
+	turn := func(status string) func(*fakeTerm) { return func(t *fakeTerm) { t.Status = status } }
+	const idle = statusIdle
+	cases := map[string]*memberState{
+		"never still":                {status: idle, later: snow, after: 6 * time.Second},
+		"manual, never still":        {mode: manual, status: idle, later: snow, after: settledAge},
+		"still for 1.1 s, then snow": {status: idle, later: until(0, 1100*time.Millisecond), after: settledAge},
+		"snow for 2 s, then still": {
+			status: idle, later: until(2*time.Second, time.Hour), after: 2*time.Second + stillTime,
+		},
+		"the words go away for 1 s": {
+			status: idle, after: 2*time.Second + stillTime,
+			later: func(d time.Duration) string {
+				if d >= time.Second && d < 2*time.Second {
+					return screen
+				}
+				return screen + footer
+			},
+		},
+		"only blanks at the ends change": {
+			status: idle, after: stillTime,
+			later: func(d time.Duration) string {
+				return screen + footer + strings.Repeat(" ", int(d/readyPoll)%2) + "\n"
+			},
+		},
+		"manual, an empty screen": {mode: manual, status: idle, screen: " \n\n", after: settledAge},
+		"manual, a screen that hc did not give": {
+			mode: manual, status: idle, later: func(time.Duration) string { return screen }, read: 1, after: settledAge,
+		},
+		"idle after 7 s": {
+			status: statusNull, later: snow, turns: 7 * time.Second, next: turn(idle), after: 7 * time.Second,
+		},
+		"the age begins when hc run came back": {
+			run: 3 * time.Second, status: idle, later: snow, after: 3*time.Second + settledAge,
+		},
+		"a dialog in the wait": {
+			status: idle, later: snow, screen: screen, turns: time.Second, next: turn(statusTrust), after: time.Second,
+			want: "it shows a dialog",
+		},
+		"an end in the wait": {
+			status: idle, later: snow, screen: screen, turns: time.Second, after: time.Second, want: "exit code 3",
+			next: func(t *fakeTerm) { t.State, t.Exit = stateFinished, 3 },
+		},
+		"a task, never still":         {task: true, status: statusWorking, later: snow},
+		"a task that is done, snow":   {task: true, status: statusDone, later: snow},
+		"a task, manual, never still": {task: true, mode: manual, status: idle, later: snow},
+	}
+	compared := testutil.CountCases(t, 15)
+	runStates(t, compared, cases)
+}
+
+// runStates checks each state of cases in a bubble of its own.
+func runStates(t *testing.T, compared func(), cases map[string]*memberState) {
+	t.Helper()
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -1527,7 +1619,7 @@ func TestStartTwice(t *testing.T) {
 		}
 		return tm.fake.run(ctx, p)
 	}
-	go func() { first <- held.Start(t.Context(), tm.dir, StartOptions{}) }()
+	go func() { first <- startHost(t, &held, tm.dir, StartOptions{}) }()
 	select {
 	case <-reached:
 	case err := <-first:
@@ -1675,8 +1767,8 @@ func TestStartLooksAgain(t *testing.T) {
 		}
 		var never context.Context
 		tm.check(tm.host.Start(never, tm.dir, StartOptions{}))
-		if looks != 3 {
-			t.Errorf("%d looks, want 3", looks)
+		if looks != 9 { // Two looks fail, and 7 see a screen that stands still.
+			t.Errorf("%d looks, want 9", looks)
 		}
 	})
 }

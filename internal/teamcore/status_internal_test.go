@@ -102,7 +102,7 @@ func statusCases(at string) map[string]statusCase {
 		},
 		"an earlier day": {
 			prepare: func(_ *team, term *fakeTerm) {
-				term.Turn, term.Since = 2, time.Now().Add(-48*time.Hour).UnixMilli()
+				term.Turn, term.Since = 2, term.Since-(48*time.Hour).Milliseconds()
 			}, line: "idle since " + time.Now().Add(-48*time.Hour).Format(time.DateTime),
 		},
 	}
@@ -157,9 +157,9 @@ func TestStatusExitCode(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		tm := newTeam(t, "", memberSpec{name: dev}, memberSpec{name: lead}, memberSpec{name: "x"},
 			memberSpec{name: "y"})
+		at := time.Now().Format(time.TimeOnly)
 		tm.check(tm.start(StartOptions{}))
 		tm.out.Reset()
-		at := time.Now().Format(time.TimeOnly)
 		tm.term(dev).State, tm.term(dev).Exit = stateFinished, 1
 		for _, name := range []string{lead, "y"} {
 			*tm.term(name) = fakeTerm{

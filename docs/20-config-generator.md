@@ -1658,7 +1658,7 @@ no format change. In the first version it is always `local`.
 | `add_dirs` | `permissions.additionalDirectories` in `settings.json`, in the order of the persona; no key when the list is empty ([ADR 0016](90-decisions/0016-extra-folders-in-settings.md)) |
 | `budget_usd` | `--max-budget-usd` |
 | `guard.git`, and each member | `claude/hooks/guard.py`, its `PreToolUse` hook in `settings.json` and the deny rules of [the guard and the member boundary](#the-guard-and-the-member-boundary) |
-| isolation | `--setting-sources project,local`, `--settings claude/settings.json` with `autoMemoryEnabled: false`, the built-in plugins of Claude Code, but the two guards of organizations, set in `enabledPlugins`, one option of one of them in `pluginConfigs`, and `skillOverrides` with `auto-mode-setup` off ([ADR 0053](90-decisions/0053-start-and-stop.md)) |
+| isolation | `--setting-sources project,local`, `--settings claude/settings.json` with `autoMemoryEnabled: false`, the built-in plugins of Claude Code, but the two guards of organizations, set in `enabledPlugins`, one option of one of them in `pluginConfigs`, `skillOverrides` with `auto-mode-setup` off ([ADR 0053](90-decisions/0053-start-and-stop.md)), and `prefersReducedMotion: true` ([ADR 0056](90-decisions/0056-ready-accepts-a-message.md)) |
 | instance name | `--name <team>-<member>-<run>`, the session name of the member ([Messages between members](35-member-messages.md#5-names)) |
 | team `messages` ([Messages between members](35-member-messages.md#7-generated-output)) | for each member with recipients: `claude/hooks/send-message.py`, `crossSessionInbound: "accept"` and a `SendMessage` hook in `settings.json`, and a deny list without `SendMessage` and with `ListAgents` and the `Edit` rules of the session folder and the settings files; for each member without recipients: `SendMessage` and `ListAgents` in the deny list. The rules are in the linked section |
 
@@ -1666,7 +1666,7 @@ no format change. In the first version it is always `local`.
 model and effort, permission mode, allowed and denied tools, MCP servers
 (`--strict-mcp-config`), setting sources, plugin folders, system prompt,
 built-in plugins (but not the two guards that an organization controls),
-auto memory, and `DISABLE_AUTOUPDATER=1` and
+auto memory, reduced motion, and `DISABLE_AUTOUPDATER=1` and
 `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in the launch environment. An extra
 folder of `add_dirs` gives file access only: Claude Code 2.1.346 loads
 no `CLAUDE.md`, settings, skills, commands or agents from a folder in

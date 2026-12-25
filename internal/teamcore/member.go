@@ -24,6 +24,13 @@ const (
 	// mode while the last line of its screen stays the same. A member showed
 	// them after 2.1 seconds.
 	wordsLimit = 10 * time.Second
+	// stillTime is the time that the screen of an idle member stands still
+	// before the member is ready. Members stood still for up to 1.1 seconds
+	// before an animation began (ADR 0056).
+	stillTime = 1500 * time.Millisecond
+	// settledAge is the age at which an idle member is ready also when its
+	// screen moves: hc accepted each message that began at this age (ADR 0056).
+	settledAge = 6 * time.Second
 
 	// exitNotFound is the exit code of hc for a terminal that is not there.
 	exitNotFound = 3
@@ -44,10 +51,34 @@ type member struct {
 	ready   bool
 	reason  string // reason tells why the member is not ready; "" while start waits.
 	status  string // status is the last status that hc gave, as JSON.
+	// started is the time at which hc run came back. The terminal is older.
+	started time.Time
+	shown   steady // shown is the screen while the member is idle.
 	// line is the last line of the screen of an idle member without the words of
-	// its mode, since the time since.
-	line  string
+	// its mode.
+	line steady
+}
+
+// steady is a text that was the same in each look since the time since.
+type steady struct {
+	text  string
 	since time.Time
+}
+
+// held returns for how long the text is the same, with text in this look.
+func (s *steady) held(text string) time.Duration {
+	if s.since.IsZero() || text != s.text {
+		s.text, s.since = text, time.Now()
+	}
+	return time.Since(s.since)
+}
+
+// settled reports whether hc accepts a message to the idle member m with this
+// screen: the screen stands still, or the terminal is old enough. An empty
+// screen says nothing.
+func (m *member) settled(screen string) bool {
+	still := m.shown.held(screen) >= stillTime && strings.TrimSpace(screen) != ""
+	return still || time.Since(m.started) >= settledAge
 }
 
 // terminal holds the fields of hc get --json that start reads.
@@ -161,7 +192,7 @@ func (r *run) runMember(ctx context.Context, m *member) bool {
 		m.reason = fmt.Sprintf("hc run gave no address, with exit code %d: %s", a.code, a.text())
 		return false
 	}
-	m.address = out.Address
+	m.address, m.started = out.Address, time.Now()
 	err = r.record()
 	if err != nil {
 		m.reason = err.Error()
@@ -271,7 +302,8 @@ func (c *connection) coreEnded() bool {
 }
 
 // judge sets ready or reason of m from the status of a program that runs. A
-// program that reported no status gets neither.
+// program that reported no status gets neither. A member with a task has its
+// message already, so it does not have to settle.
 func (r *run) judge(ctx context.Context, m *member, report json.RawMessage) {
 	var s status
 	err := json.Unmarshal(report, &s)
@@ -283,15 +315,17 @@ func (r *run) judge(ctx context.Context, m *member, report json.RawMessage) {
 		m.reason = "it reports an error"
 	case s.App == appClaude && (s.State == stateIdle ||
 		(m.task != "" && (s.State == stateWorking || s.State == stateDone))):
-		if m.Mode != modeAuto {
-			m.ready = true
+		screen := r.read(ctx, m)
+		// Before the words of the mode count, so that a screen without them is a
+		// change too.
+		settled := m.task != "" || m.settled(screen)
+		if m.Mode == modeAuto && !showsAuto(screen) {
+			if s.State == stateIdle {
+				r.noWords(m, screen)
+			}
 			return
 		}
-		screen := r.read(ctx, m)
-		m.ready = showsAuto(screen)
-		if !m.ready && s.State == stateIdle {
-			r.noWords(m, screen)
-		}
+		m.ready = settled
 	default:
 	}
 }
@@ -301,19 +335,20 @@ func (r *run) judge(ctx context.Context, m *member, report json.RawMessage) {
 // line counts, where the words stand, because a banner above it can move.
 func (r *run) noWords(m *member, screen string) {
 	line := strings.TrimSpace(screen)
-	line = line[strings.LastIndexByte(line, '\n')+1:]
-	if m.since.IsZero() || line != m.line {
-		m.line, m.since = line, time.Now()
-	}
-	if time.Since(m.since) >= wordsLimit {
+	if m.line.held(line[strings.LastIndexByte(line, '\n')+1:]) >= wordsLimit {
 		m.reason = "it is idle, and its screen does not say \"auto mode on\". Is this a new version of Claude Code (" +
 			r.claudeVersion + ")?"
 	}
 }
 
-// read returns the screen of m.
+// read returns the screen of m as trimScreen gives it, or "" when hc did not
+// give it.
 func (r *run) read(ctx context.Context, m *member) string {
-	return r.ask(ctx, r.hc, r.env, "read", "--lines", "0", m.address).stdout
+	a := r.ask(ctx, r.hc, r.env, "read", "--lines", "0", m.address)
+	if a.code != 0 {
+		return ""
+	}
+	return trimScreen(a.stdout)
 }
 
 // showsAuto reports whether the screen of a member says that the mode auto is
@@ -328,7 +363,7 @@ func (r *run) screen(ctx context.Context, m *member) string {
 	}
 	text := "status: " + m.status + "\n"
 	if ctx.Err() == nil {
-		text += trimScreen(r.read(ctx, m))
+		text += r.read(ctx, m)
 	}
 	return text
 }
