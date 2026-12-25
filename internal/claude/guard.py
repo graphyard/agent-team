@@ -116,10 +116,20 @@ class Command:
         self.lists, self.sure = (), True
 
 
+# An index in an assignment, an index, a place or a name from a variable in ${ }, and an operator of [[ ]], where bash
+# calculates.
+INDEX = re.compile(r"\w*\[(?![@*]\]|\d+\])[^\]]*\]?.*=", re.S)
+PLACE = re.compile(r"[!#]?\w+(?:\[(?![@*]\]|\d+\])|:(?![-=?+]|\s*\d+(?::\d+)?\}))|!\w+(?!\w|\[|[*@]\})|.*@P\}", re.S)
+CALCULATES = re.compile("-(eq|ne|lt|le|gt|ge|v)")
+
+
 class Parser:
+    """unsure is true when the text has a coprocess, or arithmetic outside a
+    substitution in backquotes: each can set a variable that the text does not name."""
+
     def __init__(self, text, commands, scopes, texts):
         self.text, self.pos, self.commands, self.scopes, self.texts = text, 0, commands, scopes, texts
-        self.lists = ()
+        self.lists, self.unsure = (), False
 
     def inner(self, scope):
         return scope + (next(self.scopes),)
@@ -265,7 +275,7 @@ class Parser:
                 if keyword in ("elif", "else"):
                     self.lists = self.inner(self.lists[:-1])
                 elif keyword == "coproc":
-                    self.lists = self.inner(self.lists)
+                    self.lists, self.unsure = self.inner(self.lists), True
                 elif keyword == "time":
                     self.skip()
                     if self.at("-p"):
@@ -368,8 +378,11 @@ class Parser:
     def add(self, command, word):
         if not command.words and ASSIGNMENT_WORD.match(word.bare):
             command.assigned.append(word)
+            self.unsure = self.unsure or bool(INDEX.match(word.value))
         else:
             command.words.append(word)
+            # {x[...]} before a redirection has an index too.
+            self.unsure = self.unsure or word.value.startswith("{") and "[" in word.value
 
     def word(self, scope, arrays=False):
         """Read one word. With arrays, name=( starts an array."""
@@ -470,6 +483,7 @@ class Parser:
             self.pos += 2
             self.braces(scope)
             return True
+        self.unsure = self.unsure or self.at("$[")
         name = PARAMETER.match(self.text, self.pos + 1)
         if not name:
             return False
@@ -503,6 +517,7 @@ class Parser:
                 if depth == 0:
                     if self.at("))"):
                         self.pos += 2
+                        self.unsure = True
                         return True
                     break
                 depth -= 1
@@ -512,6 +527,7 @@ class Parser:
         return False
 
     def braces(self, scope):
+        self.unsure = self.unsure or bool(PLACE.match(self.text, self.pos))
         while self.next() != "}":
             if not self.next():
                 raise unreadable("${ is open")
@@ -533,7 +549,7 @@ class Parser:
             if self.next() == ")":
                 self.pos += 1
                 return
-            self.word(scope)
+            self.unsure = bool(INDEX.match(self.word(scope).value)) or self.unsure
 
     def loop_head(self, scope):
         """Read the variable of a for or select loop. The list after in is read
@@ -551,8 +567,11 @@ class Parser:
                 raise unreadable("[[ is open")
             if self.operator():
                 self.pos += len(self.operator())
-            elif self.word(scope).keyword() == "]]":
+                continue
+            word = self.word(scope)
+            if word.keyword() == "]]":
                 return
+            self.unsure = self.unsure or bool(CALCULATES.fullmatch(word.value))
 
     def case(self, scope):
         self.skip()
@@ -592,8 +611,9 @@ def parse(text, texts=None, scope=()):
     """Return the commands of a shell command text in the subshell scope. texts holds
     the variables whose value is known before it."""
     commands = []
-    Parser(text, commands, itertools.count(1), dict(texts or {})).read_list((None,), scope)
-    set_texts(commands, text)
+    parser = Parser(text, commands, itertools.count(1), dict(texts or {}))
+    parser.read_list((None,), scope)
+    set_texts(commands, text, parser.unsure)
     return commands
 
 
@@ -1040,22 +1060,24 @@ def split_patterns(word):
 MKTEMP = re.compile(r"\"?\$\(mktemp(?: -[dq]+)*(?: (['\"]?)(/[^'\"\s$`*?\[{~()]+)\1)?\)\"?")
 
 
-def set_texts(commands, text):
+def set_texts(commands, text, unsure):
     """Fill the texts of the words of commands: the value of each variable that
     the call sets as name=value to a known text, and names no other time. The
-    result of mktemp is a made-up new path in the folder where it makes one."""
-    found_at = {}
+    result of mktemp is a made-up new path in the folder where it makes one.
+    With unsure, text can change a variable that it does not name."""
+    found_at, text = {}, text.replace("\\\n", "")
     for number, word in [(n, w) for n, command in enumerate(commands) for w in command.assigned]:
         name, equals, _ = word.value.partition("=")
         value = option_word(word, len(name) + 1)
         made = MKTEMP.fullmatch(value.value)
         found = [os.path.join(os.path.dirname(made[2] or "/tmp/"), "mktemp-new")] if made else patterns(value)
         # The letter of an option, as in stat -c, is no use of the variable c.
-        mentions = re.findall(r"(?<![\w${])(?<!\s-)%s(?!\w)" % re.escape(name), text)
+        mentions = re.findall(r"(?<![\w${])(?<!\s-)%s(?!\w)|(?<!\$)\{%s\}(?=[<>])" % (re.escape(name), re.escape(name)), text)
         if len(mentions) == 1 and len(found) == 1 and not GLOB.search(found[0]):
             word.texts[name] = found[0]
             found_at[name] = number, value, bool(made)
-    mark_known(commands, found_at, text)
+    if not unsure and not re.search(r"(?<!\w)IFS(?!\w)", text):
+        mark_known(commands, found_at)
     for command in commands:
         command.words = command.words[:1] + [part for word in command.words[1:] for part in split_words(word)]
 
@@ -1068,14 +1090,58 @@ SHELL_VARIABLES = re.compile("BASH.*|COMP_.*|EPOCH.*|OPT(ARG|ERR|IND)|S?RANDOM|(
                              "HISTCMD|LINENO|MAPFILE|PIPESTATUS|REPLY|SECONDS|SHELLOPTS|SHLVL")
 
 
-def mark_known(commands, found_at, text):
+# The builtins of bash that can change a variable that their words name, and the ones that run a text or a file, that
+# calculate, or that load a builtin (TestGuardBuiltinsAgreeWithBash).
+NAMERS = SETTERS + ("[", "getopts", "mapfile", "printf", "read", "readarray", "test", "wait")
+RUNNERS = (".", "source", "alias", "bind", "compgen", "enable", "eval", "fc", "let", "trap")
+
+
+def changing_words(commands):
+    """Return the text of each word that can name a variable that a builtin changes,
+    or None when a builtin can change a variable that the call does not show."""
+    found = []
+    for words in [words for command in commands for words, _ in unwrap(command.words) if words]:
+        name, args = name_of(words[0]), words[1:]
+        if name == "trap" and len(args) > 1 and all(w.value in ("EXIT", "0") for w in args[1:]):
+            continue  # It runs when each other command is done.
+        if name in RUNNERS:
+            return None
+        if name == "printf" and args and not args[0].built and not args[0].value.startswith("-v"):
+            continue
+        if name not in NAMERS or name in ("test", "[") and not tests_name(args):
+            continue
+        if name == "printf":
+            args = args[:2]
+        # The callback of mapfile runs, and declare -i and -n make a later assignment calculate or set
+        # another variable.
+        lasts = "-\\w*C" if name in ("mapfile", "readarray") else "-\\w*[in]" if name in SETTERS else "$^"
+        if any(w.built or re.search(r"[$`\[]", w.value) or re.match(lasts, w.value) for w in args):
+            return None
+        found += [w.value for w in args]
+    return found
+
+
+def tests_name(args):
+    """Report whether args of test can have the operator -v, also from a variable."""
+    return any(w.value == "-v" for w in args) or any(
+        word.built and not re.match(r"[-=!<>\])]", after.value) for word, after in zip(args, args[1:]))
+
+
+def mark_known(commands, found_at):
     """Set known for each word of commands. found_at has the place and the value of
     each assignment of a variable with one, and whether it is the result of mktemp.
-    A name counts when its command does only that and bash surely runs it, and its
-    value is a known text that is not empty."""
-    free = re.search(r"(?<!\w)IFS(?!\w)", text) or any(
-        word.value in ("source", ".") for command in commands for word in command.words)
+    A name counts when its command does only that and bash surely runs it, its
+    value is a known text that is not empty, and nothing can change it."""
+    changing = changing_words(commands) if found_at else []
     known = {}
+
+    def changes(name):
+        # A word such as -aD has the name behind the letter of an option.
+        named = r"(?<![\w-])%s(?!\w)|^-\w*[apvV]%s$" % (name, name)
+        return any(re.search(named, value) for value in changing)
+
+    if changing is None or changes("IFS"):
+        found_at = {}
 
     def is_known(word, number):
         for at, (part, kind) in enumerate(word.parts):
@@ -1095,12 +1161,14 @@ def mark_known(commands, found_at, text):
 
     for name, (number, value, made) in found_at.items():
         command = commands[number]
-        if free or name in KNOWN or SHELL_VARIABLES.fullmatch(name):
+        if name in KNOWN or SHELL_VARIABLES.fullmatch(name) or changes(name):
             continue
         if not command.sure or command.words or command.redirects:
             continue
-        if made or value.value and not value.bare.startswith("~") and is_known(value, number):
-            known[name] = number, made
+        if made:
+            known[name] = number, True
+        elif value.value and not value.bare.startswith("~") and is_known(value, number):
+            known[name] = number, False
     for number, command in enumerate(commands):
         for word in command.words:
             word.known = is_known(word, number)

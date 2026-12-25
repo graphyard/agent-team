@@ -36,7 +36,9 @@ is the one home of their behavior and limits.
   own, 19 of 29 forms passed that the rules refuse when they are written out.
 - **A recursive `rm`** passes when the call itself says which paths go, and each one is in
   an own place and is not broad. ADR 0044 refused each one. A path from a variable passes
-  only when bash surely sets the variable before, to a fixed text. The result of `mktemp`
+  only when bash surely sets the variable before, to a fixed text, and nothing in the call
+  can change it out of sight of the guard. When the guard cannot tell, it refuses. The
+  result of `mktemp`
   passes only as `"${D:?}"`, because `:?` stops the command when the value is empty.
   `:?` counts for each `rm`, also with no `-r`: rule 1 asks members to write it, so a safer
   form must not be refused where the plain one passes. Each other result of a program, a

@@ -224,8 +224,11 @@ none of them holds more than the work that the member made there. Each limit fol
 - not behind `&&` or `||`, not in a pipe and not in a list that `&` ends, because then bash can skip it or lose it (L76);
 - of a value that is not empty and is fixed text itself, or has only variables that are surely set.
 
-A name that bash sets by itself, such as `PWD` or `REPLY`, is never surely set. When the call names `IFS`, or runs `source` or `.`, no variable is:
-`IFS` changes how a value is split, and a script can change each variable.
+A name that bash sets by itself, such as `PWD` or `REPLY`, is never surely set. When the call names `IFS`, no variable is, because `IFS`
+changes how a value is split. The same holds when something in the call can change a variable that the text does not name in plain
+sight (L77): a script (`source`), a text that a builtin runs (`eval`, `trap`), arithmetic, a reference (`declare -n`, `${!N}`), or a builtin such as
+`unset` or `read` with a word that the guard cannot read as plain text. The design page has the list. bash gives the builtins and
+judges each form.
 
 Rule S2 of `secret-read` stays as it is. It asks if a value can name a secret, so there a value that is only possible must count. Here, a value that is only possible must not.
 
@@ -284,6 +287,8 @@ against a fixed number. "Red" is the run that must fail before the code. Each re
 | C22 | T9 | Each form that OD-4 names is refused with a reason that says what to do. The same form with a variable that is surely set passes | `TestGuardRecursiveRemoval` | the control is refused |
 | C23 | T9 | No name that bash sets by itself is surely set | `TestGuardShellVariables`: bash prints its variables, and the test looks which ones keep a value | the names do not exist |
 | C24 | R2-1 | A variable is surely set only when bash gives it its value in each order of commands | `TestGuardShapesAgreeWithBash`: each shape of 2 to 4 commands with 6 operators and one group, judged by bash | 1,786 shapes where bash runs `rm` with no value pass |
+| C25 | R2-2 | A call where something can change the variable is refused | `TestGuardBuiltinsAgreeWithBash`: each builtin of `compgen -b` with each option letter, then each way that changes the variable with each spelling of the name | `unset "${N#a}"` and `exec {D}>f` pass |
+| C26 | R2-3 | A word that makes the guard refuse a call counts only as a command | `TestGuardWordCountsOnlyAsCommand`: the words of `compgen -bk` and each text in the code of the guard | `ls .` before the `rm` is refused |
 | C17 | T8 | Each line of the two new lists "Not covered by" passes and does what it says | the helper `notCovered`, used by C1, C2, C7 and C8 | the lists do not exist |
 | C18 | T7 | No past call is refused but those that the owner accepts | the trial of section 4, again on the last tip, with the guard of the branch | not a test of the suite: the calls hold data of the user |
 
@@ -723,6 +728,8 @@ config", the line on an alias says that it holds for a member with no git class.
 | The output of a text that git runs is the output of the git command | `git rebase -x env >f` writes the dump | Judge the text alone: it only shows its output there |
 | The letter of an option is no use of a variable (L65) | `stat -c` made the variable `c` an unknown path | Read each command to find its names: a second parser for `read`, `printf -v` and more |
 | Its own look at a variable, next to S2 | S2 must see each possible value, and this rule only a sure one | One look for both: `false && D=/tmp/x; rm -r "$D"/*` takes `/*`, or a secret behind a variable is missed |
+| No variable is surely set when a builtin that can change one has a word with an expansion (L77) | The guard cannot know which name the word gives. No past call is refused for it. With a recursive `rm` added to each of 25,224 past calls that pass, 5 are refused for such a word and 123 for arithmetic | Read the name out of each word: a second model of the expansions of bash, and each form that it misses passes |
+| The parser marks arithmetic, and no search in the text does | A search refused 159 of these calls and not 123, for example for `((` in the pattern of a `grep` | A search: a harmless word as an argument refuses the call, as with `ls .` |
 | Point 5 of `B-254` changes the text | The count keeps the number of looks low, and no past call met the limit | The count: the limit of the folders to look at doubles for no need |
 | Recorded help in `testdata/help/` | The counts are fixed, and a machine with another git gives the same forms | The help of the machine: the count changes with each version |
 | One script `guard.py` | The build embeds one text, and the rules share the parser | A second file: a second place to look, with the same helpers |

@@ -4,7 +4,9 @@
 package claude_test
 
 import (
+	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -226,4 +228,177 @@ func TestGuardShapesAgreeWithBash(t *testing.T) {
 		add(shape, shapeValues()[:1])
 	}
 	checkSet(t, setCount{calls: 125964, lost: 55274, passes: 45492, needless: 10918}, commands, forms)
+}
+
+// changeForms are the ways to give a builtin the word {w}, which can name D, after
+// its option {o}.
+func changeForms() []string {
+	return []string{
+		"{b} {o} {w}", "{b} {o}{w}", "{b} {o} x {w}", "{b} {o} a {w} -a", "{b} {o} {w}=0", "{b} {o} {w} -b",
+		"{b} {o} x[{w}=0]", "{b} {o} x[{w}=0] ]", `{b} {o} unset\ {w} DEBUG`,
+	}
+}
+
+// otherChanges are the ways to change a variable with no builtin.
+func otherChanges() []string {
+	return []string{
+		"(( {w}=0 ))", ": $(( {w}=0 ))", ": $[ {w}=0 ]", "[[ {w}=0 -eq 1 ]]", "[[ -v x[{w}=0] ]]",
+		": ${x[{w}=0]}", ": ${N:{w}=0}", "x[{w}=0]=1", "x=([{w}=0]=1)", "exec {{w}}>/dev/null", ": {{w}}>/dev/null",
+		"for {w} in a; do :; done", "coproc {w} { :; }", "{w}=0", "{w}+=0", "for (( {w}=0; 0; )); do :; done",
+		"select {w} in a; do :; done <<<x", "{w}[0]=0",
+		// Arithmetic in another place.
+		"cat <<E\n$(( {w}=0 ))\nE", ": ${x:-$(( {w}=0 ))}", "case $(( {w}=0 )) in 0) ;; esac", ": <<<$(( {w}=0 ))",
+		": {x[{w}=0]}>/dev/null", `P="x[{w}=0]"; : ${!P}`, `P="x[{w}=0]"; [ -v "$P" ]`, "declare -i y; y={w}=0",
+		`P="{w}=0"; : $(( P ))`, `P="{w}=0"; declare -i y=$P`, `P="{w}=0"; [[ $P -eq 0 ]]`,
+		// A reference, a text that a builtin runs, and a builtin or an option in a variable.
+		"declare -n y={w}; y=0", "declare -n y; y={w}; y=0", "local -n y={w}; y=0",
+		"f() { local -n y=$1; y=0; }; f {w}",
+		"mapfile -c1 -C 'unset {w}; :' y <<<x", "compgen -W '$(( {w}=0 ))'", "f() { unset {w}; }; compgen -F f",
+		"trap 'unset {w}' DEBUG", "trap 'unset {w}' ERR; false", "U=unset; $U {w}", "O=-v; [ $O 'x[{w}=0]' ]",
+		"O=-v; test $O x[{w}=0]", "O=-v; printf $O {w} 0", "set -- {w}; unset $1", "f() { read $1 <<<0; }; f {w}",
+		"shopt -s lastpipe; echo 0 | read {w}", ": ${{w}::=0}", "P={w}; : ${!P:=0}", "eval {w}=0",
+		"source /dev/stdin <<<{w}=0",
+	}
+}
+
+// nameSpellings are the ways to write the name of the variable {n}, whose first
+// letter is {f} and whose other letters are {r}. $N holds the name, and $M holds
+// it behind an a. Only a spelling with $N or $M has that variable in its call: the
+// guard takes the text N=D as a use of D.
+func nameSpellings() []string {
+	return []string{
+		`{n}`, `"{n}"`, `'{n}'`, `\{n}`, `{f}"{r}"`, `$'\x44{r}'`, `{{n},Q}`, `{Q,{n}}`, `{{n},}`,
+		`{f}{{r},Q}`, `{C..E}{r}`,
+		`$N`, `"$N"`, `${N}`, `${M#a}`, `"${M#a}"`, `"${M:1}"`, `$(echo {n})`, `"$(echo {n})"`,
+		"`echo {n}`", `[C-E]{r}`,
+	}
+}
+
+// callsAround are the ways to run the command {c} in the shell of the call.
+func callsAround() []string {
+	return []string{
+		"{c}", "command {c}", "builtin {c}", "command -p builtin {c}", "E=1 {c}", "{ {c}; }", "if {c}; then :; fi",
+		"! {c}", "f() { {c}; }; f", "true && {c}", "{c} >/dev/null", ">/dev/null {c}",
+	}
+}
+
+// builtinChanges returns each of changeForms with a builtin and an option of it
+// that changes the variable D in bash.
+func builtinChanges(t *testing.T) []string {
+	t.Helper()
+	out, err := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", "compgen -b").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ways, forms := []string{}, []string{}
+	for builtin := range strings.FieldsSeq(string(out)) {
+		if builtin == "suspend" { // It stops the shell that runs it.
+			continue
+		}
+		for _, option := range dumpOptions() {
+			for _, way := range changeForms() {
+				way = strings.NewReplacer("{b}", builtin, "{o}", option).Replace(way)
+				ways = append(ways, way)
+				forms = append(forms, "D="+keptValue+"; "+strings.ReplaceAll(way, "{w}", "D")+`; rec "$D"`)
+			}
+		}
+	}
+	var found []string
+	for i, args := range recorded(t, forms) {
+		if slices.ContainsFunc(args, isLost) {
+			found = append(found, ways[i])
+		}
+	}
+	return found
+}
+
+// TestGuardBuiltinsAgreeWithBash gives each builtin of bash the name of a variable
+// in many ways, with each letter as an option. Each way that changes the variable
+// then gets each spelling of the name, between an assignment and a recursive rm.
+// The guard refuses each call where the rm gets another value.
+func TestGuardBuiltinsAgreeWithBash(t *testing.T) {
+	t.Parallel()
+	changes := builtinChanges(t)
+	names := map[string]bool{}
+	for _, change := range changes {
+		names[strings.Fields(change)[0]] = true
+	}
+	want := strings.Fields(`[ compgen declare eval export getopts let mapfile printf read readarray readonly test trap
+		typeset unset wait`)
+	if got := slices.Sorted(maps.Keys(names)); !slices.Equal(got, want) {
+		t.Errorf("%q change a variable, want %q", got, want)
+	}
+	var commands, forms []string
+	add := func(name, change, spelling string) {
+		word := strings.NewReplacer("{n}", name, "{f}", name[:1], "{r}", name[1:]).Replace(spelling)
+		change = strings.ReplaceAll(change, "{w}", word) + "; "
+		if strings.Contains(spelling, "N") {
+			change = "N=" + name + "; " + change
+		}
+		if strings.Contains(spelling, "M") {
+			change = "M=a" + name + "; " + change
+		}
+		commands = append(commands, name+"=/tmp/x/d; "+change+`rm -r "$`+name+`/a"`)
+		forms = append(forms, name+"="+keptValue+"; "+change+`rec "$`+name+`"`)
+	}
+	for _, change := range slices.Concat(changes, otherChanges()) {
+		for _, spelling := range nameSpellings() {
+			add("D", change, spelling)
+			add("DIR", change, spelling)
+		}
+	}
+	add("D_PID", "coproc D { :; }", "{n}")
+	for _, around := range callsAround() {
+		for _, change := range changes {
+			for _, spelling := range []string{"{n}", "{{n},Q}", `"${M#a}"`} {
+				add("D", strings.ReplaceAll(around, "{c}", change), spelling)
+			}
+		}
+	}
+	checkSet(t, setCount{calls: 23431, lost: 21501, passes: 84, needless: 974}, commands, forms)
+}
+
+// guardWords are the builtins and the keywords of bash, and each word that the guard
+// has as a text in its code.
+func guardWords(t *testing.T) []string {
+	t.Helper()
+	const script = "compgen -bk; grep -oE '\"[][A-Za-z0-9_.!{}-]+\"' guard.py | tr -d '\"'"
+	out, err := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", script).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	words := strings.Fields(string(out))
+	slices.Sort(words)
+	return slices.Compact(words)
+}
+
+// TestGuardWordCountsOnlyAsCommand gives the guard each of guardWords as a command
+// and as an argument, between an assignment and a recursive rm. A word that makes
+// it refuse the call as a command makes no difference as an argument. Only IFS does:
+// the guard refuses each call that names it.
+func TestGuardWordCountsOnlyAsCommand(t *testing.T) {
+	t.Parallel()
+	words := guardWords(t)
+	uses := []string{"%s", "command %s x", "builtin %s x", "X=1 %s x", "echo %s", "ls %s", "echo x %s y", "echo x >%s"}
+	commands := make([]string, 0, len(uses)*len(words))
+	for _, word := range words {
+		for _, use := range uses {
+			commands = append(commands, "TREE=/tmp/x/d; "+strings.ReplaceAll(use, "%s", word)+`; rm -r "$TREE/a"`)
+		}
+	}
+	decisions, refusing := manyDecisions(t, commands), 0
+	for i := 0; i < len(commands); i += len(uses) {
+		if !slices.ContainsFunc(decisions[i:i+4], func(got string) bool { return got != pass }) {
+			continue
+		}
+		refusing++
+		for j := i + 4; j < i+len(uses); j++ {
+			if (decisions[j] != pass) != strings.Contains(commands[j], "IFS") {
+				t.Errorf("%s: decision %q", commands[j], decisions[j])
+			}
+		}
+	}
+	if refusing != 53 {
+		t.Errorf("%d of %d words make the guard refuse as a command, want 53", refusing, len(words))
+	}
 }

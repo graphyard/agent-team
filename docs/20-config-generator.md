@@ -2276,9 +2276,19 @@ own place of the member, and none can hold more than the member made there
   that bash runs before the `rm` in the same shell: not behind `&&` or `||`, not in a
   pipe, not in a list that `&` ends, and not in another subshell, branch, loop or
   function (`TestGuardShapesAgreeWithBash`). Its
-  value is a text that is not empty. No variable is surely set in a call that names
-  `IFS` or runs `source` or `.`, and a variable that bash sets by itself never is
+  value is a text that is not empty. A variable that bash sets by itself never is
   (`TestGuardShellVariables`).
+- Nothing in the call can change the variable without its name in plain sight. So no
+  variable is surely set in a call with one of these (`TestGuardBuiltinsAgreeWithBash`):
+  - the name `IFS`, or `coproc`,
+  - arithmetic, such as `$(( ))`, `-eq` in `[[ ]]`, or an index that is no number,
+  - a name from a variable, as in `${!N}`, `declare -n` or `declare -i`,
+  - the command `source`, `.`, `eval`, `alias`, `bind`, `compgen`, `enable`, `fc` or `let`, a
+    `trap` for another signal than `EXIT`, or `mapfile -C`. Such a word as an argument, as in
+    `ls .`, does not count (`TestGuardWordCountsOnlyAsCommand`),
+  - a builtin that sets or unsets a variable, such as `read`, `export`, `unset` or
+    `printf -v`, when one of its words has a variable, a substitution, a brace, a glob or an
+    index.
 - No other result of a program is in the path. The result of `mktemp` (see **Removals**), from an
   assignment that bash surely runs, passes only as `"${D:?}"`, in quotes:
   `D=$(mktemp -d); rm -r -- "${D:?}"`. bash stops this command when the value is empty.
