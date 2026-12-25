@@ -96,7 +96,7 @@ on your `PATH`.
 ## Third-party code
 
 The `agent-team` binary holds no third-party code. The core tools come from
-tool sources, which the core library declares in `library/library.yaml`.
+tool sources, which the built-in library declares in `library/library.yaml`.
 `agent-team lock` records the version of each source in `agent-team.lock`,
 and `agent-team fetch` and `agent-team build` put it in the cache. The
 design is in [docs/25-tool-sources.md](docs/25-tool-sources.md).
