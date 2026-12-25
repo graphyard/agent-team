@@ -1972,6 +1972,10 @@ compares the refs, the reflogs, the worktrees and the files with the decision. g
 also reads a short form of a long option, for example `--u` for `--update-refs` of
 `git rebase`. `TestGuardGitReadsShortOptions` gives the guard each short form of an
 option that makes it refuse, and runs in git each one that passes.
+`TestGuardGitCommandsAgreeWithGit` does the same for each other command of
+`git help -a`, with no option. With `-tags live`, `TestLiveGuardGitForms` runs each
+option of each command of the installed git, and `TestLiveGuardGitCommands` names each
+command that a new version of git adds.
 
 **The text that git runs.** For each member, a command that git runs from its own
 arguments counts as a call of its own, in the top folder of the worktree. So each
@@ -2003,6 +2007,7 @@ starts with a command, in the worktree of another task):
 - `git diff | git apply -R`: a patch.
 - `git mv -f .gitignore f.txt`: a name that takes the place of a file.
 - `git archive -o f.txt HEAD`: a write over a file.
+- `git interpret-trailers --in-place f.txt`: a write over a file.
 - `git interpret-trailers --in-place --trailer 'A: b' f.txt`: the same.
 - A reviewer in the worktree that it reviews: its brief makes it an own one.
 - A change of a file after a merge began, with `git merge --abort`.

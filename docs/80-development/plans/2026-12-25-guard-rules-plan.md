@@ -232,7 +232,7 @@ against a fixed number. "Red" is the run that must fail before the code. Each re
 | C5 | T2 | The unknown paths of 1.2, and E1 and E2, each with a near form that is refused. `mv`, `find`, `rsync`, `tar` and `zip` with an empty value, for a developer, the lead and a member with no class (V1-3) | `TestGuardRemovalOfBuiltPath` | `rm -f "$D/x"` passes |
 | C6 | T2 | A protected file as the target, and a folder that holds one, is refused as `protected` | rows of `guard-cases.json` | `rm -f <refusal log>` passes |
 | C7 | T3 | A git form that changes something shared is refused | `TestGuardGitSharedAgreesWithGit`, below, and `TestGuardGitReadsShortOptions` for the short forms of an option | `git update-ref` passes |
-| C8 | T3 | A git form that throws a change away is refused in a worktree of another task, and passes in an own one | `TestGuardGitDiscardAgreesWithGit`, below | `git reset --hard` passes there |
+| C8 | T3 | A git form that throws a change away is refused in a worktree of another task, and passes in an own one | `TestGuardGitSharedAgreesWithGit`, below, which checks both rules | `git reset --hard` passes there |
 | C9 | T3 | The rules look at the repository: a throwaway repository, a linked worktree of the project below `/tmp`, a link to its `.git`, `-C` of a `coordinator`. The four forms of V1-1 in a scratch clone are refused, and `update-ref`, `gc`, `reset --hard` and `branch -f` pass | `TestGuardThrowawayRepository` | `git branch -f` passes in the linked worktree |
 | C10 | T3 | The text that git runs is a call of its own | `TestGuardGitTextAgreesWithGit`: each place of section 6 in each spelling (`-u`, `-yx`, a short form of a long option), with a removal, `rm -rf`, a shell with `-c` and a harmless command. git runs each one in a throwaway repository | `git rebase --exec 'rm -rf <folder>'` passes |
 | C11 | T3 | `git worktree`: `add`, `remove` and `prune` for the `coordinator`, `--force` in each short form for nobody, `list` for each | rows of `guard-cases.json` | `git worktree remove --forc` passes |
@@ -251,12 +251,12 @@ against a fixed number. "Red" is the run that must fail before the code. Each re
 worktree, a second worktree, a branch and a tag that nothing has checked out, notes, and a commit that no ref names.
 
 - In `make test`: each command with no option and each list of operands, and each option of the commands
-  "by form" with the lists that showed an effect in the probe. Each option of `fetch`, `pull` and `rebase` also runs in a pair with `--force`, `--prune` and `--tags`,
-  and with refspecs on its input. The two worktrees are clean for `rebase`. The estimate is 2000 to 3000 forms and 30 seconds
-  on 6 threads, from 97 forms a second in the probe.
-- The full set (38,892 forms, 6 minutes 41 seconds) runs with `-tags live`.
+  "by form" with the lists that showed an effect in the probe (`TestGuardGitCommandsAgreeWithGit` and `TestGuardGitSharedAgreesWithGit`).
+  Each option of `fetch` also runs with `--tags` and with `-f`. The own worktree is clean for `rebase`.
+- The full set runs with `-tags live` (`TestLiveGuardGitForms`): each option of each command of the installed git with 16 lists of operands.
+  git runs the forms that the guard passes, 66,589 with git 2.53.0. This took 6 minutes at a load of 40.
 - A form that the installed git does not know changes nothing, so it does not fail. A second test compares
-  the recorded list with the installed `git help -a` with `-tags live`, and names each new command.
+  the recorded list with the installed `git help -a` with `-tags live` (`TestLiveGuardGitCommands`), and names each new command.
 
 **The time** (V1-8, L28). Each test that runs programs takes at most 30 seconds with `-race`, or it is split into parallel subtests, or its long part has
 `-tags live`. Its step measures the wall time, the CPU time and the load. The probe of C2 took 40.1 seconds alone, so C2 makes one layout for each

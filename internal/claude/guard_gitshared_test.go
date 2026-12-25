@@ -354,7 +354,8 @@ func gitForms(name string, forms, verbs, operandLists []string) []string {
 }
 
 // passesByDecision reports whether the docs list form as one that passes, also
-// when it removes a merged branch or puts a changed file into a merge.
+// when it removes a merged branch, puts a changed file into a merge, or writes its
+// output over a file.
 func passesByDecision(form string) bool {
 	words := strings.Fields(form)
 	for _, word := range words[min(2, len(words)):] {
@@ -365,6 +366,10 @@ func passesByDecision(form string) bool {
 			}
 		case "checkout", "switch":
 			if word == "-m" || strings.HasPrefix(word, "--merg") {
+				return true
+			}
+		case "archive", "interpret-trailers":
+			if word == "-o" || strings.HasPrefix(word, "--in-plac") {
 				return true
 			}
 		default:
@@ -930,7 +935,7 @@ func TestGuardGitNotCovered(t *testing.T) {
 	t.Parallel()
 	g := newGitTop(t)
 	guard := layoutGuard(t, g.top, memberDev)
-	compared := testutil.CountCases(t, 11)
+	compared := testutil.CountCases(t, 12)
 	for _, form := range notCovered(t, ruleGitShared) {
 		made := g.clone(t, filepath.Join(t.TempDir(), "top"))
 		writeFile(t, filepath.Join(made.own(), "f.txt"), "2\n")
