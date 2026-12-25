@@ -2667,12 +2667,17 @@ So a file name that starts with a dash stands after `--`, and a value that is `-
 needs the form `--flag=--`. The command itself is always the first word. A command
 reads its words from the left, so `build --bogus --help` is an error about `--bogus`.
 
-`lock`, `update` and `build` also write `.agent-team/.gitignore`
-(section 7.2).
+[The ignored folders](#the-ignored-folders) says which commands write
+`.agent-team/.gitignore`.
 
 **The next command.** `lock` and `init` end with the line `Next: agent-team build` on stderr, and `build` with
-`Next: agent-team start '<path>'`. stdout of `build` has only the path. A failed write of this line changes no
-exit code.
+`Next: agent-team start '<path>'`. stdout of `build` has only the path. A write of this line that
+returns an error changes no exit code.
+
+When stderr is a pipe that nobody reads, the first line on it ends the program with the signal `SIGPIPE`, and a
+shell shows the exit code 141. After `build`, the session is complete then, and its path is on stdout. `lock` and
+`init` can print a `note:` or `warning:` line before they write the lock file. So the lock file can be the old one or
+be missing, and a second run with a reader writes it ([ADR 0054](90-decisions/0054-help-and-first-steps.md)).
 
 Without `--team`, a command uses `default_team` from `project.yaml`, or
 else `core:teams/default`.
