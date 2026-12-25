@@ -67,7 +67,8 @@ Code is the only provider today. The design is in
 - `codegraph`, on `PATH`. The `codegraph` commands of members use it. They
   are checked with the version that agent-team was tested with, `v1.6.7`
   ([Core tools](docs/20-config-generator.md#77-core-tools)).
-- `jq`. The steps that make a codegraph index and that use the herdr app need it.
+- `jq`. The steps that make a codegraph index, that restart one member and that
+  use the herdr app need it.
 - `python3`. The core tools need it.
 - bash. The steps run in bash 3.2 or later.
 

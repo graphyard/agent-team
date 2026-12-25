@@ -6,7 +6,8 @@ Linux. The probes settle P4b and P10 of the
 S2a1 of the [orchestrator design](../40-orchestrator.md). Later probes tried one window of
 the app for several cores, the start and the end of a core, and, on 2026-12-24, a first
 message to a member on the trust prompt, members with a Claude config of their own, members with a private herdr name
-and listed variables, and `claude auth status`. The last ones ran `agent-team start` and `stop` with real members.
+and listed variables, and `claude auth status`. The last ones ran `agent-team start` and `stop` with real members. On
+2026-12-25 the quick start of the README ran two times.
 
 The user ran these probes outside the team. Each probe had its own core with an
 `at-test-*` name and scratch XDG folders. The cores are stopped. The running
@@ -237,6 +238,34 @@ Result: the environment of `hc server start` does not limit what a member has. T
 **LC1: a token that is not valid.** `start --task` with a made-up token gave exit 0 after 2.3 seconds and said `ready`. The
 status right after it was `working`. 15 seconds later, `status` showed `blocked` with
 `auth: Not logged in · Please run /login`. Result: `start` does not see a wrong token, and `status` does after the first turn.
+
+**The quick start and the restart of one member.** Two runs on 2026-12-25 with hc 0.1.23, in a scratch project with the
+team `default`. Run 1 used the commit `ba092c68`, and run 2 the commit `f258e5e3`, with Claude Code 2.1.358. The log of
+run 1 does not have the version of Claude Code.
+
+| Step | Run 1 | Run 2 |
+|---|---|---|
+| `agent-team init`, then `dir=$(agent-team build)` | Exit 0. `$dir` has the path of the session | The same output. The log has no exit code of the two |
+| `agent-team start "$dir"` | Exit 0, and `ready` for each of the four members | The same |
+| `agent-team hc "$dir" -- send lead "<task>"` right after it | Exit 5: `t4 is still starting: its output has not settled`, with the hint `nothing was typed`. About 10 seconds later: accepted, exit 0 | Accepted at the first try. The lead asked which program the task means |
+| The restart of `adversarial-reviewer` | Not run | The table below |
+| `agent-team stop "$dir"` | Exit 0. It kept the session folder and the Claude config | The same |
+| `start` and `stop` of the same session again | Exit 0, and `ready` for each member | Not run |
+
+The restart ran the block of [A small task](../07-user-guide.md#a-small-task) while the team ran:
+
+| Command | Result |
+|---|---|
+| `agent-team hc "$dir" -- kill adversarial-reviewer` | Exit 0. JSON with `state: finished` and `reason: killed`, for the address `t1` |
+| `agent-team hc "$dir" -- run --bg "${args[@]}"`, with the same name | Exit 0 at the first try. JSON with `state: live` and the new address `t5` |
+| `agent-team status "$dir"` | The new process is `idle` with no turn. The lead is `done`, and the other two are `idle` as before |
+| A message to the new process | It answered, so its login works. It wrote: "I also have no memory of other sessions" |
+
+Result: a member starts again under its name with its arguments from `members.json`, and the team goes on. `ready` does
+not always mean that `send` works (`B-265`).
+
+Not tried: in both runs, `send` gave the task, so no person typed in the terminal of the lead right after `attach`.
+Nothing ran on macOS or in bash 3.2.
 
 ## What the docs and the schema say
 
