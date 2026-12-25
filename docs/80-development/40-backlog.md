@@ -234,6 +234,7 @@ None.
 | [B-222](backlog/B-222.md) | Test the archive allow rules of the lead patch | tooling | open | tests | Task 2026-12-22-subfolders, verdict 2 (V2-3), deferred with the approval of the owner, 2026-12-22 |
 | [B-229](backlog/B-229.md) | Small findings of the checks of agent-team task check | bug | open | product | report-developer.md of the task 2026-12-23-backport-g4b, section "Fix round 4"; finding V4-2 of the same task |
 | [B-234](backlog/B-234.md) | Make the Done and Closed sections of the backlog index easier to read | docs | planned | owner | Owner question of 2026-12-23 on the difference between done and closed; owner decision O8 of 2026-12-24, task 2026-12-24-improve-step-7 (the place in the order) |
+| [B-255](backlog/B-255.md) | Small findings of the cleanup command | bug | open | product | Task 2026-12-24-task-cleanup, `review-reviewer.md`, R2-1 of "Review round 2" |
 
 ## Done
 
