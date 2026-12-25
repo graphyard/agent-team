@@ -364,6 +364,17 @@ func recursiveCases() []ownPlaceCase {
 		{memberDev, `D=$(mktemp -d); rm -r -- "$D"/*`, ruleDestructive},
 		{memberDev, `D=$(mktemp -d); rm -r -- "${D:?}"`, pass},
 		{memberDev, `D=$(mktemp -d); rm -r -- "${D:?}"/*`, pass},
+		// An assignment that bash does not surely run, or that sets nothing after it.
+		{memberDev, `if D={tmp}/d; then rm -r "$D/x"; fi`, pass},
+		{memberDev, `while D={tmp}/d; do rm -r "$D/x"; break; done`, pass},
+		{memberDev, `if false; then D={tmp}/d; elif rm -r "$D/x"; then :; fi`, ruleDestructive},
+		{memberDev, `D={tmp}/d true; rm -r "$D/x"`, ruleDestructive},
+		{memberDev, `D={tmp}/d >/none/f; rm -r "$D/x"`, ruleDestructive},
+		{memberDev, `false && E={tmp}; D=$E/d; rm -r "$D/x"`, ruleDestructive},
+		{memberDev, `D=; rm -r "{tmp}/d/$D"`, ruleDestructive},
+		{memberDev, `HOME={tmp}/d; rm -r "$HOME/x"`, ruleDestructive},
+		{memberDev, `rm -r /no-such*`, ruleDestructive},
+		{memberDev, `zip -rm {tmp}/x.zip d`, pass},
 		// Each variable part needs a value that the guard knows.
 		{memberDev, `D=$(mktemp -d); E=x; rm -r -- "${D:?}/${E:?}"`, pass},
 		{memberDev, `D=$(mktemp -d); rm -r -- "${D:?}/$E"`, ruleDestructive},
@@ -419,7 +430,7 @@ func TestGuardRecursiveRemoval(t *testing.T) {
 	mkdirs(t, top+"/work/2026-12-06-empty/worktrees", top+"/work/archive")
 	expand := strings.NewReplacer("{home}", "/nowhere/home", "{work}", top+"/work", "{tmp}", top+"/tmp",
 		"{proj}", top+"/proj", "{own}", top+"/work/"+treeOwn, "{task}", top+"/work/"+taskOwn).Replace
-	compared := testutil.CountCases(t, 53)
+	compared := testutil.CountCases(t, 63)
 	for member, cwd := range map[string]string{
 		memberDev: "/work/" + treeOwn, memberLead: "/proj", memberSolo: "/proj",
 	} {

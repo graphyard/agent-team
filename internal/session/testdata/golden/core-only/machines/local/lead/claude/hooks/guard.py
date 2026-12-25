@@ -326,7 +326,7 @@ class Parser:
                 self.condition(scope)
                 return self.redirections(len(self.commands), scope)
             if keyword in SKIPPED:
-                if keyword in ("then", "elif", "else", "do"):
+                if keyword in ("elif", "else"):
                     self.lists = self.inner(self.lists[:-1])
                 elif keyword == "coproc":
                     self.lists = self.inner(self.lists)
