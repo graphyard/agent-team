@@ -645,11 +645,9 @@ func installFake(t *testing.T) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := filepath.Abs(filepath.Join("testdata", progHC))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, target := range map[string]string{progHC: self, progClaude: self, progCore: self, "testdata": data} {
+	for name, target := range map[string]string{
+		progHC: self, progClaude: self, progCore: self, "testdata": testutil.Testdata(t, progHC),
+	} {
 		err = os.Symlink(target, filepath.Join(dir, name))
 		if err != nil {
 			t.Fatal(err)
