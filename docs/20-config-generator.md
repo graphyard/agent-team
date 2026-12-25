@@ -2604,7 +2604,9 @@ another member. The rule `hc` refuses:
 - the programs `hc`, `herdr`, `herdr-core` and `herdr-app`, also by a path;
 - `agent-team` with `start`, `stop`, `hc` or `status`, or with a command that a
   variable or a substitution builds. With `-h` or `--help` as the first word
-  after the command it passes, because it only prints the usage;
+  after the command it passes, because it only prints the usage, and so does
+  `agent-team help <command>`. The other forms of [the help](#10-commands) are
+  refused: `-help`, and a flag after an argument, as in `agent-team stop x --help`;
 - a change of an `HC_*` variable: an assignment, `export`, `declare`, `typeset`,
   `readonly`, `local` and `unset`, and `env` with an assignment or `-u`. Without
   `HC_SESSION`, a script of the member would reach the default core of the user.

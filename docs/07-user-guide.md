@@ -184,17 +184,18 @@ start files. The lead has no main checkout rule for now. A
 member that tries one of these edits with a file tool is refused. A hook,
 the guard, also refuses the edit of your Claude config folder
 and of those of the sessions, git in a folder that the member may not use, and
-some commands that destroy work
+some commands that destroy work or change what the tasks share in git
 ([the guard and the member boundary](20-config-generator.md#the-guard-and-the-member-boundary)).
 These deny rules are a guard, not a security boundary: a shell command can
 still write a file that the file tools cannot
 ([ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md)).
 The guard also refuses a member that reads the environment of a process or
 a login file, writes the environment of the session into a file, writes a git
-config, or runs `hc`. It lets a member remove files only in its own worktree,
-its own data folder and the temporary folders. The lead can also remove files
-in a task folder, but no worktree. Only the lead uses `gh`, to read and to open
-a pull request. A script that a member runs can still do each of these.
+config, or runs `hc`. It lets a member remove files only in the worktrees of its
+tasks, in its own folder in `outputs/` and in the temporary folders. The lead can
+also remove files in a task folder, but no worktree. Only the lead uses `gh`, to
+read and to open a pull request. A script that a member runs can still do each of
+these.
 Each member runs git without `-C`, and the lead too.
 
 To run each member in the `manual` mode, add a project patch, for

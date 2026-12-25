@@ -63,7 +63,9 @@ is the one home of their behavior and limits.
 - **gh.** Only a `coordinator` uses it, with a list of forms that read, and
   `gh pr create`.
 - `agent-team start --help` passes, and so does the help of `stop`, `hc` and
-  `status`.
+  `status`. Only the first word after the command counts, because in
+  `agent-team hc -- --help` the later word goes to `hc`. So the guard refuses some
+  forms of the help that [ADR 0054](0054-help-and-first-steps.md) allows.
 
 ## Rejected alternatives
 
