@@ -29,8 +29,9 @@ is the one home of their behavior and limits.
   `mktemp`. For `mv` and `zip`, which can take a folder, the start itself must be in
   an own place too, because the unknown part can be empty. For `find`, `rsync` and
   `tar` no unknown part passes, because it can also be a link.
-- **A variable with a blank and no quotes** counts as a whole and in each part, as
-  bash splits it. This holds for removals and for `secret-read`.
+- **A variable with a blank and no quotes** gives more than one word, as in bash.
+  The guard splits it one time, before the rules. When each rule split it on its
+  own, 19 of 29 forms passed that the rules refuse when they are written out.
 - **The session environment.** A command that prints each variable of the session
   into a file is refused. A dump that is only shown passes. A filter after a dump
   counts as a dump.

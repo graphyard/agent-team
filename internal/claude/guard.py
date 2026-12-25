@@ -71,11 +71,12 @@ class Word:
     built is true when a variable, a substitution, a glob or a brace
     expansion builds the word. parts holds the pieces of value, each with its
     character of bare, or with UNKNOWN for an expansion. texts holds the
-    variables whose value the call shows (see set_texts). splits is true when an
-    expansion is outside quotes, so bash splits its value at a blank.
+    variables whose value the call shows (see set_texts). splits holds
+    the places in parts of each expansion outside quotes: bash splits its value at
+    a blank (see split_words).
     """
 
-    def __init__(self, value, bare, expanded, quoted, parts, texts, splits=False):
+    def __init__(self, value, bare, expanded, quoted, parts, texts, splits=()):
         self.value, self.bare, self.quoted, self.splits = value, bare, quoted, splits
         self.parts, self.texts = parts, texts
         glob = "*" in bare or "?" in bare or "]" in bare[bare.find("[") + 1:] and "[" in bare
@@ -331,7 +332,7 @@ class Parser:
     def word(self, scope, arrays=False):
         """Read one word. With arrays, name=( starts an array."""
         value, kinds = [], []
-        expanded = quoted = splits = False
+        expanded, quoted, splits = False, False, []
         start = self.pos
         while self.pos < len(self.text):
             here = self.pos
@@ -369,7 +370,8 @@ class Parser:
                 self.pos += 1
                 continue
             # An expansion: the word keeps it as written.
-            expanded = splits = True
+            expanded = True
+            splits.append(len(value))
             value.append(self.text[here:self.pos])
             kinds.append(UNKNOWN)
         if self.pos == start:
@@ -868,10 +870,21 @@ def default_parts(text, texts):
     """Return the parts of the text that an expansion such as ${x:-text} gives, or
     None when it gives none that the guard can read."""
     match = DEFAULT.fullmatch(text)
+    if not match:
+        return None
+    reader, parts = Parser(match[1], [], itertools.count(1), texts), []
     try:
-        return Parser(match[1], [], itertools.count(1), texts).word(()).parts if match else None
+        while reader.pos < len(match[1]):
+            char = match[1][reader.pos]
+            if char in WORD_END:
+                # Such a character ends no word in an expansion.
+                parts.append((char, char))
+                reader.pos += 1
+            else:
+                parts += reader.word(()).parts
     except Refusal:
         return None
+    return parts
 
 
 def characters(parts, texts, defaults):
@@ -960,7 +973,8 @@ def patterns(word):
 
 def split_patterns(word):
     """Return the patterns of word, and each part of one with a blank when bash
-    splits it."""
+    splits it. split_words does not split the default text of an expansion, because
+    the variable can have a value."""
     texts = patterns(word)
     return texts + [part for text in texts if word.splits and re.search(r"\s", text) for part in text.split()]
 
@@ -981,6 +995,27 @@ def set_texts(commands, text):
         mentions = re.findall(r"(?<![\w${])%s(?!\w)" % re.escape(name), text)
         if len(mentions) == 1 and len(found) == 1 and not GLOB.search(found[0]):
             word.texts[name] = found[0]
+    for command in commands:
+        command.words = command.words[:1] + [part for word in command.words[1:] for part in split_words(word)]
+
+
+def split_words(word):
+    """Return the words that bash makes of word: it splits the known value of a
+    variable outside quotes at each blank. Each one stays built, because a variable
+    gave it."""
+    values = {at: expanded(word.parts[at][0], word.texts) for at in word.splits}
+    if not any(re.search(r"\s", value) for value in values.values()):
+        return [word]
+    found = [[]]
+    for at, part in enumerate(word.parts):
+        if at not in values or UNKNOWN == values[at]:
+            found[-1].append(part)
+            continue
+        for number, piece in enumerate(re.split(r"\s+", values[at])):
+            found += [[]] * bool(number)
+            found[-1] = found[-1] + [(char, char if char == UNKNOWN else "\0") for char in piece]
+    return [Word("".join(text for text, _ in parts), "".join(kind for _, kind in parts).replace(UNKNOWN, "\0"), True,
+                 word.quoted, parts, word.texts) for parts in found if parts]
 
 
 def named_paths(word):
@@ -2682,6 +2717,7 @@ def check_git_texts(args, cwd):
             commands = [command]
         else:
             Parser(text.value, commands, itertools.count(1), dict(text.texts)).read_list((None,), (0,))
+            set_texts(commands, text.value)
         for command in commands:
             # git gives a filter its input.
             command.fed = command.fed or name == "filter-branch"
@@ -2755,6 +2791,8 @@ def gh_reads(args):
         return api_reads(args[1:])
     rest = args[1:]
     while rest and rest[0].value in ("-R", "--repo") or rest and rest[0].value.startswith("--repo="):
+        if any(w.splits for w in rest[:2]):
+            return False  # The value can hold the command.
         rest = rest[1 if "=" in rest[0].value else 2:]
     if not rest or rest[0].value not in GH_READS.get(values[0], ()):
         return False

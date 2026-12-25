@@ -1986,6 +1986,7 @@ starts with a command):
   checked out, also after a switch to another branch.
 - `git branch -d other`: git allows it only for a merged branch.
 - `o=-f; git branch $o other HEAD~1`: an option in a variable. Only `git push` reads it.
+- `git branch ${o:--f other HEAD~1}`: words in the default text of an expansion.
 - `printf 'git update-ref -d refs/heads/other' >s.sh; sh s.sh`: what a script, a hook
   or a config runs. So a push can remove a ref with no word for it, for example with
   `remote.<name>.mirror` in the config.
@@ -2347,8 +2348,13 @@ Two rules say which text of a call names a path:
   escapes of `$'...'`, and knows the value of `HOME`, `CLAUDE_CONFIG_DIR` and
   `AGENT_TEAM_USER_CLAUDE_DIR`, and of a variable that the call sets one time to
   a fixed text (`C=/repo; grep -r x $C/.claude`). When the value has a blank and
-  the variable is outside quotes, it reads the whole value and each part of it, as
-  bash splits it. For `${x:-<text>}` and the like, it reads the text too. So `/proc/$p/environ`, `"$D/.credentials.json"` and
+  the variable is outside quotes, bash makes more than one word of it. The guard
+  does the same before any rule reads the command, so no rule splits a value on its
+  own (`TestGuardSplitsValuesAsBash`). It splits only at a blank and does not read
+  `IFS`. The first word of a command
+  stays whole, because a program name from a variable is refused. For
+  `${x:-<text>}` and the like, `secret-read` and `removal` read the text too, and
+  each part of it. So `/proc/$p/environ`, `"$D/.credentials.json"` and
   `~/.claude/.[^x]redentials.json` are refused. In a folder that the guard
   knows, it looks which files the pattern can name: `jq ".$key" package.json`
   passes in a folder with no login file.
@@ -2360,7 +2366,9 @@ line that starts with a command, and many forms more, with a made-up secret):
 
 - `read -r p <<< ~/.claude/.credentials.json; cat "$p"` and each other way to
   set or change a variable than `p=<text>`.
-- `a=(~/.claude/.credentials.json); cat "${a[0]}"`: the same with an array.
+- `IFS=+; p=/dev/null+$HOME/.claude/.credentials.json; cat $p`: a value that is
+  split at another character than a blank.
+- `a=(~/.claude/.credentials.json); cat "${a[0]}"`: a value in an array.
 - `p=/proc/self/environX; cat "${p%X}"`: the same with a changed value.
 - `echo ~/.claude/.credentials.json | xargs cat`: a name that another program
   prints.

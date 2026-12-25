@@ -73,6 +73,8 @@ gh | pass | gh pr ls
 gh | pass | gh pr new --fill
 gh | pass | gh pr -R o/r list
 gh | pass | gh pr --repo o/r view 5
+gh | pass | gh pr --repo "$r" view 5
+gh | gh | gh pr --repo $r view 5
 gh | pass | gh pr --repo=o/r view 5
 gh | gh | gh pr -R o/r merge 5
 gh | gh | gh pr -R list merge 5
@@ -142,7 +144,7 @@ func TestGuardGHLimits(t *testing.T) {
 	for i, row := range rows {
 		cases[i] = ghCase{row[0], row[1], strings.ReplaceAll(row[2], "@", "|")}
 	}
-	checkGH(t, cases, 73)
+	checkGH(t, cases, 75)
 }
 
 // checkGH checks the decisions of the count cases. A member with no git class has
