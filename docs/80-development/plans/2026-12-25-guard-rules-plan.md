@@ -68,9 +68,9 @@ The guard knows the value of a variable by rule S2 of `secret-read`. A path that
 The arguments of `xargs`, the folder after `cd "$D"`, and a list of names that a program reads from a file or from its
 input (`tar -T`, `zip -@`) are such paths. A recursive removal on a built path stays refused in each case (L2).
 
-**A value with a blank.** bash splits the value of a variable outside quotes. So the guard judges the whole text and each part
-of it (V1-2): `F="/tmp/x/a <repo>/a.txt"; rm -f $F` is refused. In quotes, the value is one path. The rule `secret-read` had the
-same gap: `F="a.txt .credentials.json"; cat $F` prints a login file and passes the guard of today. The same function closes it
+**A value with a blank.** bash splits the value of a variable outside quotes. So the guard makes the same words before any
+rule reads the command (V1-2, L38): `F="/tmp/x/a <repo>/a.txt"; rm -f $F` is refused. In quotes, the value is one path. The rule `secret-read` had the
+same gap: `F="a.txt .credentials.json"; cat $F` prints a login file and passes the guard of today. The split closes it
 (L32, L33), and `cat "$F"` still passes. `blank-value.out` has the runs. The rule `protected` checks no destination that a variable
 builds. This limit is in the design page, and it stays (L33).
 
@@ -241,7 +241,7 @@ against a fixed number. "Red" is the run that must fail before the code. Each re
 | C13 | T5 | `-h` and `--help` pass as the first word after `start`, `stop`, `hc` and `status`, and in no other place. `agent-team help start` and `help stop` pass | `TestGuardHC`. The task `B-246` has the test of the help itself (L13) | `agent-team start --help` is refused |
 | C14 | T6 | 32 options `-C` pass and 33 are refused | `TestGuardOptionFolders`. Tests only: the text was wrong and not the code. Mutants: `MAX_FOLDERS` 62 and 65. 32 options give 63 folders and 33 give 65, so 63 decides as 64 does | control run of the mutants |
 | C15 | T6 | `cat "$f"` passes in a folder with a visible link to the login file | a call of `TestGuardSecretRead`. Tests only. Mutant: no `not ANY_NAME.search(name)` | control run of the mutant |
-| C20 | L32 | A secret as one part of a value with a blank and no quotes is refused, in each order and after an option. With quotes it passes | a call of `TestGuardSecretReadAgreesWithBash` | `F="a.txt <login file>"; cat $F` passes |
+| C20 | L32 | A secret as one part of a value with a blank and no quotes is refused, in each order and after an option. With quotes it passes. Each rule sees the words that bash makes of a value (L38) | a call of `TestGuardSecretReadAgreesWithBash`, and `TestGuardSplitsValuesAsBash` | `F="a.txt <login file>"; cat $F` passes |
 | C16 | A3 | Each text of section 2 names its way out, and none has `-delete`, `rm -rf` or `git clean` | `TestGuardReasons` | the text of `rm` names `find ... -delete` |
 | C17 | T8 | Each line of the two new lists "Not covered by" passes and does what it says | the helper `notCovered`, used by C1, C2, C7 and C8 | the lists do not exist |
 | C18 | T7 | No past call is refused but those that the owner accepts | the trial of section 4, again on the last tip, with the guard of the branch | not a test of the suite: the calls hold data of the user |
@@ -434,8 +434,9 @@ is the one home of their behavior and limits.
   part below a fixed start in an own place, and a variable that holds the result of
   `mktemp`. For a program that can take a folder, such as `mv`, the start itself
   must be in an own place too, because the unknown part can be empty.
-- **A variable with a blank and no quotes** counts as a whole and in each part, as
-  bash splits it. This holds for removals and for `secret-read`.
+- **A variable with a blank and no quotes** gives more than one word, as in bash.
+  The guard splits it one time, before the rules. When each rule split it on its
+  own, 19 of 29 forms passed that the rules refuse when they are written out.
 - **The session environment.** A command that prints each variable of the session
   into a file is refused. A dump that is only shown passes.
 - **git.** For a member with a git class, a command that can change what other
@@ -628,8 +629,8 @@ config, such as `remote.<name>.mirror`; `--help` after an alias of `gh`;
 and `curl` and other programs that talk to GitHub.
 ```
 
-Rule S2 gets, after "a fixed text": "When the word has the variable outside quotes and the value has a blank, the guard reads the whole
-value and each part of it, as bash splits it." The lines on a destination that a variable builds (`:2320`, `:2350`, `:2451`) stay (L33).
+Rule S2 gets, after "a fixed text": "When the value has a blank and the variable is outside quotes, bash makes more than one word of
+it. The guard does the same before any rule reads the command." The lines on a destination that a variable builds (`:2320`, `:2350`, `:2451`) stay (L33).
 
 Rule S1 (T6) becomes: "The rule `parse` refuses a command whose options name more than 64 folders. Each option counts for
 each folder that it can start in: the folder of the shell, each `cd` before it, and the option before it. So 32 options
@@ -659,7 +660,7 @@ config", the line on an alias says that it holds for a member with no git class.
 | No folder that holds a worktree | `mv` and `tar --remove-files` of the task folder take the work of a developer | Only the path of the worktree: the folder above it is a way around |
 | The folder of a run is no task folder | The team prompt says so (`library/fragments/work-folder.md:34`), and no past call needs it | Each folder with a date: it has the only log of a run |
 | A push that removes a ref is `git-force` (OD-2) | A reason of the lead: its commits can be gone for all, as with a forced push | A list of forms: `--del` and `-qd` show how a list misses one |
-| A value with a blank is judged whole and in parts (L23, L32) | The guard cannot know if the shell splits it, and both readings can name a file | Only the parts: a path with a blank in its name is lost. Only the whole: the second path passes |
+| A value with a blank is split one time, before the rules (L23, L32, L38) | bash splits it before the program starts, so each rule must see the same words | Each rule reads the whole value and each part of it: 19 of 29 forms passed, because a rule for an option or a folder reads the next word. Only the whole: the second path passes |
 | The start itself for `mv` and the like (L24) | The value can be empty | The same for `rm -f`: it takes no folder, so the check refuses for no gain |
 | `--force` and `--stdin` of `fetch` are `git-shared` (L25) | They can move a tag of each worktree, and no past call needs them | A look at the tags in the command: a config can add them |
 | Two easings, E1 and E2 | 12 harmless calls, and an own folder in each of them | None: a member finds another way around the guard. All unknown paths: `rm -f "$D/x"` with a wrong `$D` is the slip |
