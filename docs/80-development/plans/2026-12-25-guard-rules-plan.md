@@ -1,7 +1,7 @@
 # Plan: three small rules of the guard
 
-Date: 2026-12-25. Items: [B-098](../backlog/B-098.md), [B-240](../backlog/B-240.md),
-[B-241](../backlog/B-241.md), and points 5 and 6 of [B-254](../backlog/B-254.md).
+Date: 2026-12-25. Items: `B-098`, `B-240`,
+`B-241`, and points 5 and 6 of `B-254`.
 Branch: `task/2026-12-24-guard-rules`, start tip `f9843a96`.
 
 This plan holds no product code. T1 to T8 are the criteria of the task, L1 to L34 the rulings of the lead, and OD-1 and OD-2 the decisions of the owner of 2026-12-25.
