@@ -375,6 +375,7 @@ func recursiveCases() []ownPlaceCase {
 		{memberDev, `HOME={tmp}/d; rm -r "$HOME/x"`, ruleDestructive},
 		{memberDev, `rm -r /no-such*`, ruleDestructive},
 		{memberDev, `zip -rm {tmp}/x.zip d`, pass},
+		{memberDev, `find {tmp}/d -exec rm -r {tmp}/d/x \;`, ruleDestructive},
 		// Each variable part needs a value that the guard knows.
 		{memberDev, `D=$(mktemp -d); E=x; rm -r -- "${D:?}/${E:?}"`, pass},
 		{memberDev, `D=$(mktemp -d); rm -r -- "${D:?}/$E"`, ruleDestructive},
@@ -430,7 +431,7 @@ func TestGuardRecursiveRemoval(t *testing.T) {
 	mkdirs(t, top+"/work/2026-12-06-empty/worktrees", top+"/work/archive")
 	expand := strings.NewReplacer("{home}", "/nowhere/home", "{work}", top+"/work", "{tmp}", top+"/tmp",
 		"{proj}", top+"/proj", "{own}", top+"/work/"+treeOwn, "{task}", top+"/work/"+taskOwn).Replace
-	compared := testutil.CountCases(t, 63)
+	compared := testutil.CountCases(t, 64)
 	for member, cwd := range map[string]string{
 		memberDev: "/work/" + treeOwn, memberLead: "/proj", memberSolo: "/proj",
 	} {
