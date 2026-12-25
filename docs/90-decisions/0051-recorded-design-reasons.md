@@ -122,8 +122,7 @@ The reviewers find the first four: they make the list from the diff and open eac
    and the core file. Copy the field line of the core template, after `DONE WHEN`.
 3. A persona of the project that writes a report, a review or a verdict and extends no
    core persona with the rule includes the fragment
-   ([user guide, "Change the team"](../07-user-guide.md#change-the-team); the text stood in the
-   README until 2026-12-25).
+   ([user guide, "Change the team"](../07-user-guide.md#change-the-team)).
 4. A report that is open at the upgrade gets `missing-field`, with the form of the field.
    Its member adds the field to its newest round.
 
@@ -143,3 +142,8 @@ the reviewers have to read it.
 - [Team workflow](../30-team-workflow.md): sections 5.1 and 7.
 - [Configuration generator design](../20-config-generator.md): sections 7, 7.3 and 10.1.
 - [Plan of this change](../80-development/plans/2026-12-23-design-reasons-plan.md).
+
+## Notes
+
+- 2026-12-25: Step 3 of "Upgrade of a project" linked to "Protocols" in the README. That text moved to
+  the user guide, so the link goes there, by commit `95cda73c`.
