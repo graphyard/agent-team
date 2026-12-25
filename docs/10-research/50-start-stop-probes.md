@@ -7,7 +7,7 @@ S2a1 of the [orchestrator design](../40-orchestrator.md). Later probes tried one
 the app for several cores, the start and the end of a core, and, on 2026-12-24, a first
 message to a member on the trust prompt, members with a Claude config of their own, members with a private herdr name
 and listed variables, and `claude auth status`. The last ones ran `agent-team start` and `stop` with real members. On
-2026-12-25 the quick start of the README ran three times.
+2026-12-25 the quick start of the README ran three times, and a probe asked when `hc send` accepts a message.
 
 The user ran these probes outside the team. Each probe had its own core with an
 `at-test-*` name and scratch XDG folders. The cores are stopped. The running
@@ -279,6 +279,41 @@ show if a person typed it.
 
 Not tried: a second restart of the same member, and `attach` by name after a second `start` of the same session.
 Nothing ran on macOS or in bash 3.2.
+
+## When a member accepts a message
+
+Probe of 2026-12-25 for `B-265`, with hc 0.1.23 and Claude Code 2.1.358 on Linux. It started a team of four members 5
+times, looked at each member from its first `idle`, and sent a real message with `hc send` again and again. The `start`
+of that day says `ready` at `idle` with "auto mode on" on the screen.
+
+| What | Result |
+|---|---|
+| `start` came back | 0.1 to 2.1 seconds after the first `idle` of a member |
+| The first `send` after it, to two members of each start | Refused for 10 of 10: exit 5, "is still starting: its output has not settled", and nothing was typed |
+| How long a refused `send` took | 5.00 to 5.06 seconds, 11 of 11 |
+| The `send` right after a refusal | Accepted, 11 of 11, after 1.9 to 3.6 seconds. It ended when the terminal was 10.24 to 10.41 seconds old (`created_ms` of `hc get`) |
+| From the first `idle` to the end of that `send` | 7.6 to 9.8 seconds |
+| Two members of each start, ended and started again, with a `send` at the first `idle` | Accepted at the first try for 9 of 10, after 0.99 to 1.17 seconds |
+| The screen of the two members with no message | It never stood still for longer than 0.3 seconds, in about 10 seconds |
+| `hc wait` | It comes back at `idle`, so it tells nothing |
+| `hc send --if <status>` | Takes only `idle` and `working`. Another word is a usage error |
+| The fields of `hc get --json` | None changes between a refused and an accepted `send` |
+
+**What moves on the screen.** Claude Code draws its logo in the first second after `idle`. From about 1.2 seconds on it
+snows: small dots move through the banner, for as long as the probe looked. This line stands on the screen meanwhile:
+
+```text
+/snow to turn off
+```
+
+*Inference* from these numbers: `hc send` types when the output was quiet for about 1 second, or when the terminal is
+about 10 seconds old. It waits 5 seconds for one of the two, and then refuses. The snow never pauses for a second, so
+only the age ends the wait. The manual text in the `hc` program names a "startup age limit" of `send`, with no number.
+The members that started again got the message before any snow began.
+
+Not known: whether a member that started again snows later when it gets no message, whether
+[`prefersReducedMotion`](https://code.claude.com/docs/en/accessibility#accessibility-settings) stops the snow, and what a
+`send` does that begins at an age of 3.2 to 6.7 seconds. None of the probe began there.
 
 ## What the docs and the schema say
 
