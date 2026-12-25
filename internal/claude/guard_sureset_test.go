@@ -250,7 +250,8 @@ func otherChanges() []string {
 		"trap 'unset {w}' DEBUG", "trap 'unset {w}' ERR; false", "U=unset; $U {w}", "O=-v; [ $O 'x[{w}=0]' ]",
 		"O=-v; test $O x[{w}=0]", "O=-v; printf $O {w} 0", "set -- {w}; unset $1", "f() { read $1 <<<0; }; f {w}",
 		"shopt -s lastpipe; echo 0 | read {w}", ": ${{w}::=0}", "P={w}; : ${!P:=0}", "eval {w}=0",
-		"source /dev/stdin <<<{w}=0",
+		"source /dev/stdin <<<{w}=0", "unset {w} EXIT",
+		"readarray -c1 -C 'unset {w}; :' y <<<x",
 	}
 }
 
@@ -355,7 +356,27 @@ func TestGuardBuiltinsAgreeWithBash(t *testing.T) {
 			}
 		}
 	}
-	checkSet(t, setCount{calls: 23431, lost: 21501, passes: 84, needless: 974}, commands, forms)
+	checkSet(t, setCount{calls: 23515, lost: 21581, passes: 84, needless: 978}, commands, forms)
+}
+
+// TestGuardKeepsSureVariable puts calls that change no variable of the delete
+// between the assignment and a recursive rm. bash says that the value stays, and
+// the guard passes each one.
+func TestGuardKeepsSureVariable(t *testing.T) {
+	t.Parallel()
+	calls := []string{
+		`[ -d "$X" ]`, `[ "$X" = a ]`, `test -n "$X"`, `[[ -n a ]]`, `[[ $X == a* ]]`, "ls .", "echo let",
+		`printf '%s\n' "$X"`, "printf a", "trap 'echo \"$X\"' EXIT", "trap - 0", `read -r -p "" Y </dev/null`,
+		"export Y=a", "declare -r Y=a", "unset Y", "mapfile -t Y </dev/null", "readarray -t Y </dev/null", "wait",
+		"Y[1]=a", "Y=(a b)", `echo "${X:-a}" "${X:0:2}" "${X: 1}" "${Y[@]}" "${Y[1]}" "${#X}" "${!Y[@]}" "${!Y*}"`,
+		`echo "${X%/*}" "${X//a/b}"`, "echo a >/dev/null", "echo {a,b}", "for i in 1 2; do echo $i; done",
+	}
+	commands, forms := make([]string, 0, len(calls)), make([]string, 0, len(calls))
+	for _, call := range calls {
+		commands = append(commands, "TREE=/tmp/x/d; "+call+`; rm -r "$TREE/a"`)
+		forms = append(forms, "TREE="+keptValue+"; "+call+`; rec "$TREE"`)
+	}
+	checkSet(t, setCount{calls: 25, passes: 25}, commands, forms)
 }
 
 // guardWords are the builtins and the keywords of bash, and each word that the guard
