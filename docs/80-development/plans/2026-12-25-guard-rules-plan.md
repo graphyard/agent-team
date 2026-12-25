@@ -4,10 +4,10 @@ Date: 2026-12-25. Items: [B-098](../backlog/B-098.md), [B-240](../backlog/B-240.
 [B-241](../backlog/B-241.md), and points 5 and 6 of [B-254](../backlog/B-254.md).
 Branch: `task/2026-12-24-guard-rules`, start tip `f9843a96`.
 
-This plan holds no product code. T1 to T8 are the criteria of the task, L1 to L18 the rulings of the lead, and OD-1 and OD-2 the decisions of the owner of 2026-12-25.
+This plan holds no product code. T1 to T8 are the criteria of the task, L1 to L34 the rulings of the lead, and OD-1 and OD-2 the decisions of the owner of 2026-12-25.
 The trial is a copy of the guard with a first form of the rules. Its scripts and outputs are in
 `outputs/data-developer-2/` of the task folder, later in its archive. They ran on Linux 7.0 with git 2.53.0,
-bash and Python 3.14.4. The trial code is no draft of the change: the change starts with its failing tests.
+bash and Python 3.14.4. The folder `review/` there has copies of the probes of the plan review, which ran on the trial too. The trial code is no draft of the change: the change starts with its failing tests.
 
 ## 1. The rules
 
@@ -24,6 +24,7 @@ them again from the help of the programs (section 3).
 | the text that git runs | A command that git runs from its own arguments counts as a call of its own, so each rule of the guard reads it | each member | T3, part 3 |
 | `git-force` (wider) | A push that can remove a ref of the remote (1.6) | the `coordinator` | OD-2 |
 | `gh` | For the `coordinator`, each form that is not on the list of 1.5. For a `worktree` member, each form but the version and the help | a git class | T4 |
+| `secret-read` (wider) | A program that reads a secret whose path is one part of a variable with a blank and no quotes (1.2) | each member | L32 |
 | `hc` (narrower) | No longer `agent-team <command>` with `-h` or `--help` as the first word after the command | each member | T5 |
 
 A new rule judges a program after the rules of today. So each refusal of today keeps its name (A4). The new
@@ -64,21 +65,34 @@ itself, because `rm` removes a link and not its target. For a program that goes 
 ### 1.2 A path that a variable builds
 
 The guard knows the value of a variable by rule S2 of `secret-read`. A path that it does not know is refused.
-The arguments of `xargs` and the folder after `cd "$D"` are such paths. A recursive removal on a built path
-stays refused in each case (L2). Two forms pass (L16), with the count of harmless past calls:
+The arguments of `xargs`, the folder after `cd "$D"`, and a list of names that a program reads from a file or from its
+input (`tar -T`, `zip -@`) are such paths. A recursive removal on a built path stays refused in each case (L2).
+
+**A value with a blank.** bash splits the value of a variable outside quotes. So the guard judges the whole text and each part
+of it (V1-2): `F="/tmp/x/a <repo>/a.txt"; rm -f $F` is refused. In quotes, the value is one path. The rule `secret-read` had the
+same gap: `F="a.txt .credentials.json"; cat $F` prints a login file and passes the guard of today. The same function closes it
+(L32, L33), and `cat "$F"` still passes. `blank-value.out` has the runs. The rule `protected` checks no destination that a variable
+builds. This limit is in the design page, and it stays (L33).
+
+Two forms pass (L16), with the count of harmless past calls:
 
 | Easing | Refused without it | Refused with it | What can go wrong |
 |---|---|---|---|
-| E1. A path passes when its fixed start is in an own place, only the rest is unknown, and the text after the start has no `..` | 7 | 0 | The value holds `../..`, and the path leaves the folder. Or it names `.git` or a protected file below the start. An empty value is safe: the path stays below the start. For the lead, `<task>/$f` is refused, because `$f` can name a worktree |
+| E1. A path passes when its fixed start is in an own place, only the rest is unknown, and the text after the start has no `..` | 7 | 0 | The value holds `../..`, and the path leaves the folder. Or it names `.git` or a protected file below the start. With an empty value the path is the start itself, so the start must be in an own place too, but for `rm`, `unlink`, `shred` and `rmdir` (below). For the lead, `<task>/$f` is refused, because `$f` can name a worktree |
 | E2. A variable that the call sets one time to `$(mktemp)`, with `-d`, `-q` and at most one fixed template, counts as a new path in the folder where `mktemp` makes it | 6 | 1 | `mktemp` fails and the value is empty: `rm -f "$D/x"` then names `/x` |
 
+**An empty value** (V1-3, L24). `mv "<worktree>/$f" <target>` moved the whole worktree when `$f` was empty (`second-trial.out` of the review). `find`,
+`rsync`, `tar` and `zip` emptied or removed the folder in the same way (`empty-value.out`). For these, the start of the path must be in an own place without
+the unknown part. In the same run, `rm -f`, `unlink`, `shred -u` and `rmdir` removed nothing. C5 has each of the ten forms.
+
 Two of the three calls of the group `name` use `C=<folder>` and `go -C $C`: S2 counts the `C` of `-C` as a second
-use of the name. This plan does not change S2.
+use of the name. This plan does not change how S2 counts.
 
 ### 1.3 What takes a path away
 
 `removers.py` ran 29 programs in throwaway folders, one time with no option and one time with each option of
-their help: 1231 runs. These took a name away that was there:
+their help: 1231 runs. These took a name away that was there. The rule is the effect, and the options are its forms of today. Each
+short form of a long option counts, as `--rem` for `--remove-files` (V1-4):
 
 | Program | When | Which paths |
 |---|---|---|
@@ -86,9 +100,9 @@ their help: 1231 runs. These took a name away that was there:
 | `shred` | `-u`, `--remove` | the operands |
 | `mv` | always | the sources (L10) |
 | `find` | `-delete`; `-exec` and its forms with a program of this table | the start folders |
-| `rsync` | `--del`, `--delete*`; `--remove-source-files` | the destination; the sources |
-| `tar` | `--remove-files`, `--recursive-unlink` | each word with no dash, in the folder of `-C` |
-| `zip` | `-m`, `--move` | the operands |
+| `rsync` | `--del`, `--delete*`, `--force`; `--remove-source-files` | the destination; the sources |
+| `tar` | `--remove-files`, `--recursive-unlink` | each word with no dash, in the folder of `-C`. With `-T`, a path that the guard cannot know |
+| `zip` | `-m`, `--move` | the operands. With `-@`, a path that the guard cannot know |
 | `gzip`, `bzip2`, `xz`, `zstd --rm` | with no `-k`, `-c`, `-t`, `-l` | not in the rule: the content is in a new file next to the old name |
 
 `--recursive-unlink` comes from the help of `tar`: no run showed it, because it needs an archive that is
@@ -111,9 +125,17 @@ The table of the forms is in section 6. The rule has two lists, and a command on
 So an alias of a config, a program `git-<name>` of the user and a command of a later git are refused, with no list
 of bad names. `git-<name>` as a program is refused as `git-form`.
 
-**A throwaway repository** (L5) is free of `git-shared` and `git-discard`. It is one whose folder and shared git
-folder are both below a temporary folder, and not in the project or the work folder. A linked worktree of the
-project below `/tmp` shares its refs with the project, so the rules hold there.
+**A throwaway repository** (L5) is one whose folder and shared git folder are both below a temporary folder, and not in the
+project or the work folder. A linked worktree of the project below `/tmp` shares its refs with the project, so the rules hold
+there. So they do in a folder whose `.git` is a link to the one of the project: the guard follows the link.
+
+The exemption covers a command that acts on that repository itself (V1-1, L22): `update-ref`, `gc`, `reset --hard`, `branch -f`. A command that can
+reach another repository stays refused there: `send-pack`, `http-push`, and each command that the guard does not know, such as an alias. In a scratch clone,
+`git send-pack <remote> +HEAD:refs/heads/main` moved the branch of the remote, and so did an alias for `push` (`second-trial.out` of the review).
+
+**A fetch** (V1-4, L25). A `fetch` or `pull` that can move or remove a local tag or branch is `git-shared`: with a colon, `--refmap`, `--force`, `--prune-tags` or
+`--stdin`. `--force` counts with no look at the tags, because a config can add them. `--prune`, `--tags` and `remote update` alone pass. A `rebase` that names a
+branch writes that branch, so it passes only for the branch of the task of the worktree. Four past calls did that with a detached `HEAD`.
 
 **The text that git runs.** `rebase --exec`, `submodule foreach`, `bisect run`, `difftool --extcmd`,
 the filters of `filter-branch`, `grep -O`, and `--upload-pack`, `--receive-pack` and `--exec` of the commands
@@ -147,7 +169,8 @@ guard cannot say which form runs. An alias or an extension is on no list, so it 
 ### 1.6 A push that removes a ref of the remote
 
 The owner put this rule into the task (OD-2). It concerns only the lead, because the guard refuses each push of a
-`worktree` member. When a remote branch must go, the user removes it.
+`worktree` member. When a remote branch must go, the user removes it. The reason is one of the lead, not of the owner (L29): no local copy
+can bring back the commits of others.
 
 **Rule.** `git-force` also refuses a push that can remove a ref of the remote. A push removes a ref in two ways:
 
@@ -202,22 +225,23 @@ against a fixed number. "Red" is the run that must fail before the code. Each re
 
 | ID | Serves | Criterion | Test | Red, on the guard of today |
 |---|---|---|---|---|
-| C1 | T1 | A dump that reaches a file is refused: a redirection of its own or of a group, a pipe, `tee`, `sort -o`, a substitution. A dump that is only shown passes, and so do named variables and `env -i` | `TestGuardEnvironmentFormsAgreeWithBash`. Programs: each builtin of `compgen -b` and `env`, `printenv`, with each option of their help. bash runs each one with two made-up variables, and a file with both is a dump. It takes each such program through each way into a file | `env > f` passes |
-| C2 | T2 | The decision is refusal when an entry outside the own places goes | `TestGuardRemovalFormsAgreeWithBash`: the forms and places of `removal_probe.py`, and each form of P1-2 of the security review | `rm -f <other task>/f` passes |
-| C3 | T2, A1 | Each option that takes a path away is in the table | `TestGuardRemoversComeFromHelp`: each option of the recorded help, run in a throwaway folder. A program that the system lacks is skipped, and the test names it. At most 5 can be skipped | `zip -m`, `tar --remove-files` |
+| C1 | T1 | A dump that reaches a file is refused: a redirection of its own or of a group, a pipe, `tee`, `sort -o`, a substitution, `exec > f` before it, a second descriptor (`env 3> f >&3`), a file below `/dev/shm`. A dump that is only shown passes, and so do named variables and `env -i` | `TestGuardEnvironmentFormsAgreeWithBash`. Programs: each builtin of `compgen -b` and `env`, `printenv`, with each option of their help. bash runs each one with two made-up variables, and a file with both is a dump. It takes each such program through each way into a file | `env > f` passes |
+| C2 | T2 | The decision is refusal when an entry outside the own places goes | `TestGuardRemovalFormsAgreeWithBash`: the forms and places of `removal_probe.py`, each form of P1-2 of the security review, and a value with two paths and no quotes in each order (V1-2) | `rm -f <other task>/f` passes |
+| C3 | T2, A1 | Each option that takes a path away is in the table | `TestGuardRemoversComeFromHelp`: each option of the recorded help, each short form that the program takes, and a list of names from a file and from the input, run in a throwaway folder. A program that the system lacks is skipped, and the test names it. At most 5 can be skipped | `zip -m`, `tar --remove-files` |
 | C4 | T2 | The own places of 1.1: a brief, only a round file, no brief, the brief of `developer-2` for `developer`, briefs in two tasks, a link out of an own place, `TMPDIR` that holds the home folder, no work folder, a member with no class. For the lead: a file, an empty folder and the task folder itself pass. Each limit has a near form that is refused: `worktrees/<repo>`, the task folder with a worktree in it, `<task>/$f`, `archive/`, the folder of a run, a file next to the task folders, a protected file, `rm -r`, and the same path for a developer | `TestGuardOwnPlaces` | the worktree of a task with no brief; `mv <task> /tmp/x` of the lead passes |
-| C5 | T2 | The unknown paths of 1.2, and E1 and E2, each with a near form that is refused | `TestGuardRemovalOfBuiltPath` | `rm -f "$D/x"` passes |
+| C5 | T2 | The unknown paths of 1.2, and E1 and E2, each with a near form that is refused. `mv`, `find`, `rsync`, `tar` and `zip` with an empty value, for a developer, the lead and a member with no class (V1-3) | `TestGuardRemovalOfBuiltPath` | `rm -f "$D/x"` passes |
 | C6 | T2 | A protected file as the target, and a folder that holds one, is refused as `protected` | rows of `guard-cases.json` | `rm -f <refusal log>` passes |
 | C7 | T3 | A git form that changes something shared is refused | `TestGuardGitSharedAgreesWithGit`, below | `git update-ref` passes |
 | C8 | T3 | A git form that throws a change away is refused in a worktree of another task, and passes in an own one | `TestGuardGitDiscardAgreesWithGit`, below | `git reset --hard` passes there |
-| C9 | T3 | The rules look at the repository: a throwaway repository, a linked worktree of the project below `/tmp`, `-C` of a `coordinator` | `TestGuardThrowawayRepository` | `git branch -f` passes in the linked worktree |
-| C10 | T3 | The text that git runs is a call of its own | `TestGuardGitTextAgreesWithGit`: each place of section 6, with a removal, `rm -rf`, a shell with `-c` and a harmless command. git runs each one in a throwaway repository | `git rebase --exec 'rm -rf <folder>'` passes |
+| C9 | T3 | The rules look at the repository: a throwaway repository, a linked worktree of the project below `/tmp`, a link to its `.git`, `-C` of a `coordinator`. The four forms of V1-1 in a scratch clone are refused, and `update-ref`, `gc`, `reset --hard` and `branch -f` pass | `TestGuardThrowawayRepository` | `git branch -f` passes in the linked worktree |
+| C10 | T3 | The text that git runs is a call of its own | `TestGuardGitTextAgreesWithGit`: each place of section 6 in each spelling (`-u`, `-yx`, a short form of a long option), with a removal, `rm -rf`, a shell with `-c` and a harmless command. git runs each one in a throwaway repository | `git rebase --exec 'rm -rf <folder>'` passes |
 | C11 | T3 | `git worktree`: `add`, `remove` and `prune` for the `coordinator`, `--force` in each short form for nobody, `list` for each | rows of `guard-cases.json` | `git worktree remove --forc` passes |
 | C19 | T3, OD-2 | A push that removes a ref of the remote is refused, and each other push of the table of 1.6 passes | `TestGuardPushRemovesNoRef`: each option of `git push -h`, with each refspec of the table and one that the guard cannot know. git runs each one against a throwaway remote, and the test compares its refs. The test itself runs `git push -h`: the guard refuses this call of a member | `git push origin :other` passes |
 | C12 | T4 | Only the list of 1.5 passes | `TestGuardGH`: each command and subcommand of the recorded help of `gh`, with no word, with an operand, with `--help`, and with `--help` as the value of each option, for three classes. The list of the reads is in the test, too. It does not run `gh` | `gh repo delete` passes |
 | C13 | T5 | `-h` and `--help` pass as the first word after `start`, `stop`, `hc` and `status`, and in no other place. `agent-team help start` and `help stop` pass | `TestGuardHC`. The task `B-246` has the test of the help itself (L13) | `agent-team start --help` is refused |
-| C14 | T6 | 32 options `-C` pass and 33 are refused | `TestGuardOptionFolders`. Tests only: the text was wrong and not the code. Mutants: `MAX_FOLDERS` 63 and 66 | control run of the mutants |
+| C14 | T6 | 32 options `-C` pass and 33 are refused | `TestGuardOptionFolders`. Tests only: the text was wrong and not the code. Mutants: `MAX_FOLDERS` 62 and 65. 32 options give 63 folders and 33 give 65, so 63 decides as 64 does | control run of the mutants |
 | C15 | T6 | `cat "$f"` passes in a folder with a visible link to the login file | a call of `TestGuardSecretRead`. Tests only. Mutant: no `not ANY_NAME.search(name)` | control run of the mutant |
+| C20 | L32 | A secret as one part of a value with a blank and no quotes is refused, in each order and after an option. With quotes it passes | a call of `TestGuardSecretReadAgreesWithBash` | `F="a.txt <login file>"; cat $F` passes |
 | C16 | A3 | Each text of section 2 names its way out, and none has `-delete`, `rm -rf` or `git clean` | `TestGuardReasons` | the text of `rm` names `find ... -delete` |
 | C17 | T8 | Each line of the two new lists "Not covered by" passes and does what it says | the helper `notCovered`, used by C1, C2, C7 and C8 | the lists do not exist |
 | C18 | T7 | No past call is refused but those that the owner accepts | the trial of section 4, again on the last tip, with the guard of the branch | not a test of the suite: the calls hold data of the user |
@@ -227,13 +251,18 @@ against a fixed number. "Red" is the run that must fail before the code. Each re
 worktree, a second worktree, a branch and a tag that nothing has checked out, notes, and a commit that no ref names.
 
 - In `make test`: each command with no option and each list of operands, and each option of the commands
-  "by form" with the lists that showed an effect in the probe. The estimate is 2000 to 3000 forms and 30 seconds
+  "by form" with the lists that showed an effect in the probe. Each option of `fetch`, `pull` and `rebase` also runs in a pair with `--force`, `--prune` and `--tags`,
+  and with refspecs on its input. The two worktrees are clean for `rebase`. The estimate is 2000 to 3000 forms and 30 seconds
   on 6 threads, from 97 forms a second in the probe.
 - The full set (38,892 forms, 6 minutes 41 seconds) runs with `-tags live`.
 - A form that the installed git does not know changes nothing, so it does not fail. A second test compares
   the recorded list with the installed `git help -a` with `-tags live`, and names each new command.
 
-**Order of the work.** W1: C13 to C15. W2: C1. W3: C4, C6, C2, C3, C5, and the text of L8. W4: C9, C7, C8, C11, C19.
+**The time** (V1-8, L28). Each test that runs programs takes at most 30 seconds with `-race`, or it is split into parallel subtests, or its long part has
+`-tags live`. Its step measures the wall time, the CPU time and the load. The probe of C2 took 40.1 seconds alone, so C2 makes one layout for each
+place and copies it, and each place is a parallel subtest. C1, C3, C5, C7, C10 and C19 are parallel subtests too, one for each program or command.
+
+**Order of the work.** W1: C13 to C15. W2: C1. W3: C4, C6, C2, C3, C5, and the text of L8. C20 goes with C2, which has its function. W4: C9, C7, C8, C11, C19.
 W5: C10. W6: C12. W7: C16, C17, C18 and the mutants. Each step has its docs in its commit.
 
 ## 4. The trial on the past calls
@@ -243,19 +272,20 @@ that made it, and with the real folders. The table is with E1 and E2.
 
 | Count | Calls |
 |---|---|
-| Past calls | 31,028 |
+| Past calls | 31,202 |
 | Not readable by today's parser (`parse`) | 3 |
 | Refused by today's guard, `parse` included | 3,566 |
 | Passed today, refused by a new rule | 22 (34 without E1 and E2) |
 | `environment` / `git-shared` / `gh` / `git-discard` / `removal` | 0 / 0 / 11 / 1 / 10 |
+| `secret-read`, for the part of L32 | 0 |
 | Calls with a push that the rule of 1.6 judged / refused | 47 / 0 |
 | Refused today, passed by the trial | 1 (`agent-team start --help`) |
 
 - The 144 calls with which the lead cleaned task folders by hand all pass, and none needs more than L12 gives.
 - The list for the owner is `refused.md`. Each of the 22 calls was in the list of the first round, and the owner asked for no change of their groups.
-  The control file has 163 calls, and each one gets the decision that it names.
-- The slowest call took 0.111 CPU seconds, and 0.113 with the guard of today. The limit is 10 seconds. A made-up call with
-  2000 subshells took 4.91 seconds, and 3.87 with the guard of today.
+  The control file has 198 calls, and each one gets the decision that it names.
+- The slowest call took 0.102 CPU seconds, and 0.102 with the guard of today, at a load of 9 to 10. The limit is 10 seconds. A made-up call with
+  2000 subshells took 4.73 seconds, at a load of 8.
 - **What the trial misses.** A call that today's guard refuses says nothing about its new form. A script file is one call
   to the guard. 630 judgments were in a scratch folder that is gone: the trial took it as a throwaway
   repository. A glob in a folder that is gone names no file. A task folder that is gone holds no
@@ -263,14 +293,15 @@ that made it, and with the real folders. The table is with E1 and E2.
 
 ## 5. What stays uncovered
 
-`uncovered.py` judged 16 of these forms with the trial. Each one passes, and a near form of each is refused.
+`uncovered.py` judged 27 of these forms with the trial. Each one passes, and a near form of each is refused.
 
 | Rule | It does not cover |
 |---|---|
-| `environment` | a script or an interpreter; a variable that holds the dump (`X=$(env); echo "$X" > f`); a file descriptor that the call opened before (`exec 3> f; env >&3`) |
-| `removal` | a script, `make`, `go clean`, an interpreter; a program that the table does not have, such as `busybox rm` or `trash`; a compressor; a write over a file, also by `git archive -o` and `git interpret-trailers --in-place`; a link to a folder that the same call makes; a `cd` that fails or goes through `CDPATH`; with E1, a value that holds `..`, or names `.git` or a protected file; with E2, a `mktemp` that fails, so `rm -f "$D/x"` names `/x`; a slip of the lead in the folder of an open task (OD-1); a program behind a wrapper that is not on the closed list (ADR 0044) |
-| `git-shared` | `git branch -d`, which git allows only for a merged branch (as today); a new branch or tag; a push that removes a ref because of the config (`remote.<name>.push`, `remote.<name>.mirror`), or in a script; what a hook, a config of the repository or a script does; an exported `GIT_DIR` |
-| `git-discard` | `git merge --abort` and the like, which drop the work on a conflict; `git checkout -m` and `git switch -m`, which can leave conflict marks; `--autostash`; a program other than git that writes over the file |
+| `environment` | a script or an interpreter; a variable that holds the dump (`X=$(env); echo "$X" > f`); a shell function; `jq` with `env` or `$ENV`, `awk` with `ENVIRON`, `make -p`: a rule for each program that can print it has no end. A filter after a dump is refused although it can be harmless (`env \| cut -d= -f1 > f`): no past call did it, and a rule for each filter is a longer list (L26) |
+| `removal` | a script, `make`, `go clean`, an interpreter; a program that the table does not have, such as `busybox rm` or `trash`; a compressor; a write over a file, also by `git archive -o` and `git interpret-trailers --in-place`; a link to a folder that the same call makes; a `cd` that fails or goes through `CDPATH`; a `cd` in a pipe, after `\|\|` or in a function, where the guard takes the last folder; a value that `IFS` splits at another character than a blank; with E1, a value that holds `..`, or names `.git` or a protected file; with E2, a `mktemp` that fails, so `rm -f "$D/x"` names `/x`; a slip of the lead in the folder of an open task (OD-1); a reviewer in the worktree of a developer, because the task has a brief for both (L1); a program behind a wrapper that is not on the closed list (ADR 0044) |
+| `git-shared` | a change of the branch that is checked out, also after a `switch` to another one; `git branch -d`, which git allows only for a merged branch (as today); a new branch or tag; a push that removes a ref because of the config (`remote.<name>.push`, `remote.<name>.mirror`), or in a script; what a hook, a config of the repository or a script does; an exported `GIT_DIR` |
+| `git-discard` | a reviewer in the worktree of a developer (L1); `git diff \| git apply -R` and `git mv -f`, which are normal edits of a file; `git merge --abort` and the like, which drop the work on a conflict; `git checkout -m` and `git switch -m`, which can leave conflict marks; `--autostash`; a program other than git that writes over the file |
+| `secret-read` | a value that `IFS` splits at another character than a blank |
 | the text that git runs | an alias or a tool of a config; `GIT_EDITOR` and other variables; for a member with no git class, an alias on the command line |
 | `gh` | `--help` after an alias or an extension, which can run it; `curl` and other programs that talk to GitHub; a script; a member with no git class (L3) |
 
@@ -290,7 +321,8 @@ Source: `git help -a`, `git <command> -h` and the manual pages of git 2.53.0, an
 passed, because the option is the start of a listed one that takes a value. After the fix, 1808 forms of `fetch` and `pull`
 ran, 156 changed something shared, and none of them passes.
 
-"Own" is an own worktree or a throwaway repository. "No" is refused outside a throwaway repository.
+"Own" is an own worktree or a throwaway repository. "No" is refused, and passes in a throwaway repository when the command acts on that
+repository itself. `send-pack`, `http-push`, a command that the guard does not know, and an alias stay refused there (1.4).
 
 | Form | Effect | `worktree` | `coordinator` |
 |---|---|---|---|
@@ -300,12 +332,14 @@ ran, 156 changed something shared, and none of them passes.
 | `branch -f`, `-m`, `-M`, `-C`; `checkout -B`; `switch -C`; `tag -d`, `tag -f`; `rebase --update-refs` | moves or removes a ref that exists | no | no |
 | `branch -d` | removes a merged branch | yes, as today | yes, as today |
 | `branch -D`, `branch -d -f` | removes a branch | no, as today | no, as today |
-| `fetch` and `pull` with `<source>:<target>` or `--refmap` | writes a local ref | no | no |
-| `fetch`, `pull`, `remote update` in another form | writes `refs/remotes/` | yes | yes |
+| `fetch` and `pull` with `<source>:<target>`, `--refmap`, `--force`, `--prune-tags` or `--stdin` | can move or remove a local branch or tag | no | no |
+| `fetch` and `pull` in another form, `remote update` | writes `refs/remotes/`, and adds new tags | yes | yes |
+| `rebase` with a branch as its second operand, or with `--root` and a branch | writes that branch | only the branch `task/<task>` of the own worktree | no |
 | `notes` but `list`, `show`, `get-ref` | writes `refs/notes/` | no | no |
 | `reflog expire`, `delete`, `drop`, `write` | loses the way back to old commits | no | no |
 | `gc`, `prune`, `prune-packed`, `repack`, `maintenance`, `multi-pack-index` but `verify` | can remove objects | no | no |
-| `send-pack`, `receive-pack`, `http-backend`, `daemon` | pushes or serves with no `push` | no | no |
+| `send-pack`, `http-push`, `http-backend`, `daemon` | pushes or serves with no `push` | no, everywhere | no, everywhere |
+| `receive-pack`, `fetch-pack` | writes the refs or the objects of the repository | no | no |
 | `push` with a ref to send | writes the remote | no, as today | yes, with no force, as today |
 | `push` with an empty source, `--delete`, `--prune` or `--mirror` | removes a ref of the remote | no, as today | no |
 | `stash` | the shared stash | no, as today | no, as today |
@@ -316,8 +350,8 @@ ran, 156 changed something shared, and none of them passes.
 | `reset --hard`, `--merge`; `restore`, but with only `--staged`; `checkout -f`, `-p`, `--ours`, `--theirs` or with a path; `switch -f`, `--discard-changes` | loses changes that no commit has | own | own |
 | `clean` with no `-n`; `rm` with no `--cached` and no `-n`; `read-tree -u`, `--reset`; `checkout-index -f` with no `--prefix`; `sparse-checkout` but `list`; `submodule deinit`, `update --force` | removes or replaces files | own | own |
 | **Text that git runs** | | | |
-| `rebase -x`, `--exec`; `submodule foreach`; `bisect run`; `grep -O`; `--upload-pack`, `--receive-pack`, `--exec` of `fetch`, `pull`, `clone`, `ls-remote`, `push`, `archive` | a shell or a program runs | as a call of its own | as a call of its own |
-| `difftool -x`, `filter-branch` with a filter, `fetch-pack`, `send-pack` | the same | no | no |
+| `rebase -x`, `--exec`; `submodule foreach`; `bisect run`; `grep -O`; `clone -u`; `--upload-pack`, `--receive-pack`, `--exec` of `fetch`, `pull`, `clone`, `ls-remote`, `push`, `archive` | a shell or a program runs | as a call of its own | as a call of its own |
+| `difftool -x`, also in a cluster (`-yx`); `filter-branch` with a filter, `fetch-pack`, `send-pack` | the same | no | no |
 | `merge-index`, `mergetool`, `for-each-repo`, `hook run`, `instaweb`, `send-email`, `credential` and its helpers | a program of a config runs, or a login is printed | no | no |
 | An alias, a program `git-<name>` | unknown | no | no |
 
@@ -398,13 +432,18 @@ is the one home of their behavior and limits.
   `archive/`: the first is the work of a developer, the second the only copy.
 - **A path that the guard cannot know** is refused. Two forms pass: an unknown
   part below a fixed start in an own place, and a variable that holds the result of
-  `mktemp`.
+  `mktemp`. For a program that can take a folder, such as `mv`, the start itself
+  must be in an own place too, because the unknown part can be empty.
+- **A variable with a blank and no quotes** counts as a whole and in each part, as
+  bash splits it. This holds for removals and for `secret-read`.
 - **The session environment.** A command that prints each variable of the session
   into a file is refused. A dump that is only shown passes.
 - **git.** For a member with a git class, a command that can change what other
   worktrees share is refused, and so is a git command that the guard does not
   know. A command that can throw away a change with no commit runs only in an own
-  worktree. A throwaway repository below a temporary folder is free of both.
+  worktree. A throwaway repository below a temporary folder is free of both, for a
+  command that acts on that repository. A command that can push under another
+  name, such as `git send-pack` or an alias, stays refused there.
 - **A push that can remove a ref of the remote** is refused. The user removes a
   remote branch, because no local copy can bring back the commits of others.
 - **The text that git runs** from its arguments counts as a call of its own, for
@@ -428,6 +467,8 @@ is the one home of their behavior and limits.
   work.
 - **No git rule in a throwaway repository is needed, so no look at it.** A linked
   worktree of the project can be below `/tmp`, and it shares its refs.
+- **A throwaway repository free of each git rule.** Its remote is a real one. An
+  alias and `git send-pack` pushed from there.
 - **Refuse each unknown path.** On the past calls it stops 12 more harmless
   removals, each one in a folder of the member.
 - **`gh` for each member, with the reads only.** The login of the user can do each
@@ -443,7 +484,7 @@ is the one home of their behavior and limits.
 A security review showed that `find <repository> -delete` and `mv <repository>
 /tmp/gone` pass ([P1-2](../10-research/50-reviews-2026-12-24/security-review.md)).
 The harm is uncommitted work of the user in another repository. A member needs to
-remove files in three places only. Of 31,028 past calls, the rules refuse 22 that
+remove files in three places only. Of 31,202 past calls, the rules refuse 22 that
 passed.
 
 A session environment went into a probe file on 2026-12-20, and the user had to
@@ -453,7 +494,10 @@ The tests make their forms from the help of the programs, run them in throwaway
 folders, and compare what they did with the decision. A probe of this kind found a
 hole that the table by hand had (`git fetch --recurse-submodules`).
 
-The guard still catches slips and is no security boundary.
+The guard still catches slips and is no security boundary. A reviewer has a brief in
+the task of a developer, so it can remove files in the worktree of that developer.
+The guard also does not see `git diff | git apply -R`, `git mv -f`, and a `cd` in a
+pipe or after `||`. The design page has the full lists.
 
 ## Related
 
@@ -474,14 +518,14 @@ A path that this table allows must also be in an own place of the member (next).
 **Removals.** The rule `removal` holds for each member. A removal is a command
 after which a path that was there is gone: `rm`, `rmdir`, `unlink`, `shred -u`,
 the sources of `mv`, `find` with `-delete` or with one of these programs behind
-`-exec`, `rsync` with `--del`, `--delete*` or `--remove-source-files`, `tar` with
-`--remove-files` or `--recursive-unlink`, and `zip -m`. A write over a file is no
+`-exec`, `rsync` with `--del`, `--delete*`, `--force` or `--remove-source-files`, `tar` with
+`--remove-files` or `--recursive-unlink`, and `zip -m`. A short form of a long option counts. A write over a file is no
 removal. The guard follows the links of the folder of the path, and not the entry
 itself. The first row that fits decides:
 
 | The path is in | The member can remove it |
 |---|---|
-| `<task>/worktrees/<repo>/` of the work root | when the task has a brief for the member: `briefs/brief-<member>.md`, or a round file of it. Not the worktree itself, and not its `.git` |
+| `<task>/worktrees/<repo>/` of the work root | when the task has a brief for the member: `briefs/brief-<member>.md`, or a round file of it. So a reviewer can remove files in the worktree that it reviews. Not the worktree itself, and not its `.git` |
 | `<task>/outputs/data-<member>/` or `probes-<member>/` | yes, also the folder itself |
 | a task folder `<task>/` of the work root | only a `coordinator`: also the folder itself, but no worktree and no folder that holds one. The name is a task ID with no `run-` after the date |
 | another part of the work root, such as `archive/` | no |
@@ -492,9 +536,12 @@ itself. The first row that fits decides:
 A protected file, or a folder that holds one, is refused as `protected`.
 
 The guard knows the value of a variable by rule S2 (below). A path that it cannot
-know is refused, also the arguments of `xargs` and a path after `cd "$D"`. Two
-forms pass: `rm -f "/tmp/x/$f"`, where only the part after a start in an own place
-is unknown and no `..` follows, and `D=$(mktemp -d); rmdir "$D"`.
+know is refused, also the arguments of `xargs`, a path after `cd "$D"`, and a list
+of names from a file or the input (`tar -T`, `zip -@`). Two forms pass:
+`rm -f "/tmp/x/$f"`, where only the part after a start in an own place is unknown
+and no `..` follows, and `D=$(mktemp -d); rmdir "$D"`. When `$f` is empty,
+`mv "<worktree>/$f" x` moves the worktree. So for `mv`, `find`, `rsync`, `tar` and
+`zip`, the start itself must be in an own place too.
 
 **Not covered by `removal`** (`TestGuardRemovalFormsAgreeWithBash` runs each line):
 
@@ -508,14 +555,21 @@ is unknown and no `..` follows, and `D=$(mktemp -d); rmdir "$D"`.
   one that names `.git` or a protected file.
 - `D=$(mktemp -d /none/XX); rm -f "$D/x"`: a `mktemp` that fails leaves `/x`.
 - `rm -f <task>/status.md` of a `coordinator`: a slip in the folder of an open task.
+- `(cd ../repo && true || cd /tmp/x; rm -f a.txt)`, `(cd ../repo; cd /tmp/x | true; rm -f a.txt)`
+  and a `cd` in a function: the guard takes the last folder.
+- `IFS=:; F="/tmp/x/a:<repo>/a.txt"; rm -f $F`: a value that is split at another
+  character than a blank.
 - `cp f.cfg ../repo/a.txt`: a write over a file.
 - `gzip ../repo/a.txt`: the content is in a new file.
 
 **The session environment.** The rule `environment` holds for each member. It
 refuses `env` with no command, `printenv` with no name, `set` with no argument,
 and `export`, `declare` and `typeset` with no name, when the output reaches a
-file: with a redirection of the command or of a group around it, or through a pipe
-or a substitution to a command that writes a file. `env -u X` and `env X=1` print
+file: with a redirection of the command or of a group around it, with `exec >f`
+before it, through a descriptor such as `>&3`, or through a pipe or a substitution
+to a command that writes a file. `/dev/shm` holds files. A filter after a dump
+(`env | cut -d= -f1 >f`) is refused too: the guard has no list of the filters that
+drop each value. `env -u X` and `env X=1` print
 the rest, so they count. `env -i`, named variables and a dump that is only shown
 pass. For the names alone, use `compgen -e`.
 
@@ -523,7 +577,9 @@ pass. For the names alone, use `compgen -e`.
 each line):
 
 - `X=$(env); echo "$X" >f`: a variable that holds the dump.
-- `exec 3>f; env >&3`: a descriptor that the call opened before.
+- `f() { env; }; f >f.txt`: a shell function.
+- `jq -n env >f`, `jq -n '$ENV' >f`, `awk 'BEGIN { for (k in ENVIRON) print ENVIRON[k] }' >f`
+  and `make -pn -f /dev/null >f`: a program that prints it in its own way.
 - `python3 -c 'import os; print(dict(os.environ))' >f`: an interpreter or a script.
 ```
 
@@ -535,9 +591,13 @@ without its rows "as today":
 git command that can change a ref, an object or a worktree that other worktrees of
 the repository share, and each command that the guard does not know, such as an
 alias. `git-discard` refuses a command that can throw away a change that no commit
-has, but in an own worktree. A throwaway repository is free of both rules: its
-folder and its shared git folder are below a temporary folder, and not in the
-project or the work root. So a linked worktree of the project below `/tmp` is none.
+has, but in an own worktree. In a throwaway repository, both rules let a command
+pass that acts on that repository. `git send-pack`, `git http-push`, an alias and
+each command that the guard does not know stay refused there, because they can reach
+another repository. A throwaway repository has its folder and its shared git folder
+below a temporary folder, and not in the project or the work root. So a linked
+worktree of the project below `/tmp` is none, and neither is a folder with a link to
+the `.git` of the project.
 
 **The text that git runs.** A command in `git rebase --exec`, `git submodule
 foreach`, `git bisect run`, `git difftool --extcmd`, a filter of
@@ -559,13 +619,17 @@ option. A `coordinator` can read: `list` and `view` of `run`,
 asks. Each other form is refused, also an alias and an extension. A member with no
 git class has no rule for `gh`.
 
-**Not covered by the rules for git and gh:** a push that removes a ref because of the
+**Not covered by the rules for git and gh:** a change of the branch that is checked out, also after a
+`git switch` to another one; `git diff | git apply -R` and `git mv -f`; a reviewer in the worktree that it reviews; a push that removes a ref because of the
 config, such as `remote.<name>.mirror`; `--help` after an alias of `gh`;
 `git branch -d`, which git allows for a merged branch; `git merge --abort` and the like; `git checkout -m` and
 `git switch -m`; `--autostash`; what a hook, a config, an editor or a script runs;
 `git archive -o` and `git interpret-trailers --in-place`, which write over a file;
 and `curl` and other programs that talk to GitHub.
 ```
+
+Rule S2 gets, after "a fixed text": "When the word has the variable outside quotes and the value has a blank, the guard reads the whole
+value and each part of it, as bash splits it." The lines on a destination that a variable builds (`:2320`, `:2350`, `:2451`) stay (L33).
 
 Rule S1 (T6) becomes: "The rule `parse` refuses a command whose options name more than 64 folders. Each option counts for
 each folder that it can start in: the folder of the shell, each `cd` before it, and the option before it. So 32 options
@@ -594,13 +658,16 @@ config", the line on an alias says that it holds for a member with no git class.
 | The lead cleans a task folder by hand (OD-1) | 144 past calls did it, and the owner accepts a slip in an open task for them | Only the data folder: each of these calls goes to the user |
 | No folder that holds a worktree | `mv` and `tar --remove-files` of the task folder take the work of a developer | Only the path of the worktree: the folder above it is a way around |
 | The folder of a run is no task folder | The team prompt says so (`library/fragments/work-folder.md:34`), and no past call needs it | Each folder with a date: it has the only log of a run |
-| A push that removes a ref is `git-force` (OD-2) | Its commits can be gone for all, as with a forced push | A list of forms: `--del` and `-qd` show how a list misses one |
+| A push that removes a ref is `git-force` (OD-2) | A reason of the lead: its commits can be gone for all, as with a forced push | A list of forms: `--del` and `-qd` show how a list misses one |
+| A value with a blank is judged whole and in parts (L23, L32) | The guard cannot know if the shell splits it, and both readings can name a file | Only the parts: a path with a blank in its name is lost. Only the whole: the second path passes |
+| The start itself for `mv` and the like (L24) | The value can be empty | The same for `rm -f`: it takes no folder, so the check refuses for no gain |
+| `--force` and `--stdin` of `fetch` are `git-shared` (L25) | They can move a tag of each worktree, and no past call needs them | A look at the tags in the command: a config can add them |
 | Two easings, E1 and E2 | 12 harmless calls, and an own folder in each of them | None: a member finds another way around the guard. All unknown paths: `rm -f "$D/x"` with a wrong `$D` is the slip |
 | The program table comes from runs of each option | The help and the effect decide, not a memory | A list from the review: it has no `shred --remove` and no `unlink` |
 | The compressors are left out | The content stays next to the old name | A row with four options that turn it off, for a loss that does not happen |
 | The names `removal` and `environment` | The refusal log counts by name, so the new rules are measured alone | `destructive`: its count of today changes its meaning |
 | A list of the git commands that pass | An alias or a new command is refused until a person looks | A list of bad commands: P1-3 shows five ways around it |
-| The new git rules look at the repository (L5) | Probes need `update-ref` and `reset --hard` in a scratch clone | One rule for each folder: it refuses a probe that shares nothing |
+| The new git rules look at the repository (L5) | Probes need `update-ref` and `reset --hard` in a scratch clone. Only a command that acts on the clone is free (L22) | One rule for each folder: it refuses a probe that shares nothing. All commands free: `send-pack` and an alias push from the clone to the real remote |
 | `git worktree add`, `remove` and `prune` only for the `coordinator` | The lead makes and removes worktrees (team workflow). No past call of another member is refused by it | Each member: `prune` removes the registration of a worktree of another task |
 | The text that git runs is a call | `git rebase --exec 'make test'` stays, and `'rm -rf ~'` is refused with the reason that fits | Refuse all: a test run for each commit of a rebase is normal work |
 | `gh` as a list of forms (L4) | The owner decided it. An extension or a new command is refused | A list of writes: the next version of `gh` adds one |
@@ -614,9 +681,10 @@ config", the line on an alias says that it holds for a member with no git class.
 | Item (section 13.2) | Result |
 |---|---|
 | Each rule has one home | The behavior and the limits: the guard section of `docs/20-config-generator.md`. The reasons: ADR 0055 and section 9. The texts: the guard. The README links to the page |
-| Each task has a criterion and a test that fails first | Section 3: C1 to C19 cover T1 to T8. C14 and C15 are tests only, with mutants. C18 is a run |
+| Each task has a criterion and a test that fails first | Section 3: C1 to C20 cover T1 to T8 and L32. C14 and C15 are tests only, with mutants. C18 is a run |
 | Each count is computed, not typed | Section 4: `trial-proposed.out`, `trial-strict.out` and `refused.md`. Section 1.3: `removers.out` and `removal-probe.out`. Section 6: `git-probe-1.out` to `git-probe-3.out`. Section 5: `uncovered.out`. Section 1.5: `gh-forms.out`. Section 1.6: `push-delete.out`. Section 7: `existing-tests.out`, and the seven searches ran on `99025690`: the one for the three items has 2 hits more than in the brief. The 2000 to 3000 forms of C7 are an estimate |
 | Each changed file and its dependents are listed | Section 7. The 16 cases come from a run and not from a search |
+| Each sentence that calls a form safe names its run | An empty value and a value with a blank: `second.out`, `removals.out` and `blank-value.out` of `outputs/data-developer-2/`. The forms that pass in a throwaway repository: `second.out`. `git push origin :`: `push-delete.out`. The forms that `gh` lets through: `gh-forms.out`, from its help and not from a run |
 
 Not done: nothing ran on macOS, and `gh` did not run. The probe of git did not run 47 commands: the rule refuses
 them in each form, or they open a window, wait for a client or send mail. Its worktree always had changes, so a `merge` or `rebase` that needs a clean one
