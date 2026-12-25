@@ -27,7 +27,9 @@ const (
 	StateDir = "state"
 
 	projectFile = "project.yaml"
-	errFmt      = "%s: %w"
+	// firstSetting is the line that each project file can start with.
+	firstSetting = "schema: 2"
+	errFmt       = "%s: %w"
 )
 
 // TeamStateDir returns the folder of the tool state of the team name, in the
@@ -39,7 +41,7 @@ func TeamStateDir(dir, name string) string { return filepath.Join(dir, StateDir,
 // exists.
 var ErrNoProject = errors.New("no .agent-team/project.yaml found")
 
-var errNoSettings = errors.New("has no settings: write the line schema: 2 in it")
+var errNoSettings = errors.New("has no settings: write the line " + firstSetting + " in it")
 
 // ErrNilArgument matches the error that an exported function of this package
 // returns for a nil project or lock.

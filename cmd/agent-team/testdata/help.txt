@@ -4,6 +4,7 @@ agent-team runs a team of coding agents in a git repository.
 usage: agent-team <command> [flags] [arguments]
 
 Set up a project:
+  init          write .agent-team/project.yaml and run lock
   lock          pin each library and tool to one version
   update        move libraries and tools to their newest versions
   fetch         download what the lock file names
@@ -27,8 +28,16 @@ Other:
   help          print this text, or the help of a command
   version       print the version
 
+First steps: agent-team init, then agent-team build. Each one names the next.
 The flags of a command: agent-team help <command>. A flag can stand before or
 after the arguments. After --, each word is an argument.
+== help init
+usage: agent-team init
+
+Run it once, in the root of your git repository. It writes
+.agent-team/project.yaml, and then does what lock does. It never writes over
+project.yaml or agent-team.lock. lock adds its lines to .agent-team/.gitignore.
+If the lock fails, run init again: it goes on where it stopped.
 == help lock
 usage: agent-team lock
 

@@ -93,7 +93,7 @@ func lockCases() []nextStepCase {
 		{"a source with no releases", func(t *testing.T) (result, result) {
 			t.Helper()
 			return newSourceFixture(t).exec(nameLock), result{0, "", "note: te has no releases: it stays at the " +
-				"locked commit until you run agent-team update\n"}
+				"locked commit until you run agent-team update\n" + nextBuild}
 		}},
 	}
 }

@@ -56,6 +56,7 @@ Run the commands from inside the project, or from a folder below it.
 
 | Command | What it does |
 |---|---|
+| `agent-team init` | Writes `.agent-team/project.yaml` in the root of a git repository, and does what `lock` does |
 | `agent-team lock` | Resolves new or changed library refs (and a changed core) to commits, checks `requires:`, and writes `agent-team.lock`. It also pins each new or changed tool source to its version in `project.yaml`, or else to the version that agent-team was tested with. Locked entries that did not change are kept. Prints a line when a tool source goes back to an older version, for example `codegraph v1.6.9 → v1.6.8 (tested version)`. |
 | `agent-team update [<name>...]` | Moves the named libraries and tool sources (all if none) to their newest versions, validates every team, then writes the lock file. If a team fails, the lock file does not change. Prints one line for each tool source that moved, for example `codegraph v1.6.7 → v1.6.8`. |
 | `agent-team fetch` | Checks that the lock file is current, puts each locked commit in the cache, and prepares each locked tool source |

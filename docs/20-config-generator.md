@@ -230,7 +230,30 @@ it runs (section 7.7), a generated hook writes its refusal log there
 `agent-team start` writes the Claude config of each session there. Section 9 says why
 `sessions/` and `state/` are two folders.
 
-`lock`, `update` and `build` write `.agent-team/.gitignore`, so that git
+#### The first project file
+
+`agent-team init` takes no argument and works in the current folder, which must be the root of a git
+repository. It writes `project.yaml` with a comment and the line `schema: 2`, below which a user adds keys,
+and then does what `lock` does. It asks git with no `GIT_DIR` of the caller, which can make git take a
+subfolder for the root.
+
+- It never writes over `project.yaml` or `agent-team.lock`. `lock` adds its lines to `.gitignore`.
+- `project.yaml` appears in one step with all its text: `init` writes a temporary file in `.agent-team/` and
+  links it to the name. So two runs at one time use the same file, and a run that ends early leaves at most a
+  temporary file. In a file system with no links, `init` writes the file itself. Such a file can stay empty,
+  and the error for an empty file says what to write.
+- A second run goes on where the first one stopped. With both files there, it changes nothing: only `lock`
+  accepts a new built-in library.
+- It refuses, and writes nothing, in a subfolder of a repository, outside a repository, and below another
+  project with no `project.yaml` of its own. It also refuses when `.agent-team`, `project.yaml` or
+  `agent-team.lock` is a link, or is not a folder or a file as it must be. This look gives no protection
+  against a change at the same time.
+
+The reasons are in [ADR 0054](90-decisions/0054-help-and-first-steps.md).
+
+#### The ignored folders
+
+`init`, `lock`, `update` and `build` write `.agent-team/.gitignore`, so that git
 ignores `sessions/` and `state/`
 ([ADR 0011](90-decisions/0011-generated-gitignore.md)). `validate`,
 `explain`, `fetch` and `version` do not write it. A new file holds these
@@ -2613,6 +2636,7 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 
 | Command | What it does |
 |---|---|
+| `agent-team init` | Writes the first project file and runs `lock` ([The first project file](#the-first-project-file)) |
 | `agent-team lock` | Resolves new or changed library refs (and a changed core) to commits, checks `requires:`, resolves and prepares new or changed tool sources, and writes `agent-team.lock`. Locked entries that did not change are kept. Prints a line for each unpinned source that goes back to an older version. |
 | `agent-team update [<name>...]` | A name is a library or a tool source. Re-resolves the named libraries and moves the named sources that are not pinned to their newest version (all if none), prepares each moved source, validates every team, then writes the lock file and prints one line for each moved source. If a step fails, including the check of a team, it writes no lock file. |
 | `agent-team fetch` | Checks that the lock file is current, as `build` does, then makes sure each locked commit is in the cache, and prepares each locked tool source. Fetches in parallel. A stale lock file fails, and nothing is fetched. |
@@ -2645,6 +2669,10 @@ reads its words from the left, so `build --bogus --help` is an error about `--bo
 
 `lock`, `update` and `build` also write `.agent-team/.gitignore`
 (section 7.2).
+
+**The next command.** `lock` and `init` end with the line `Next: agent-team build` on stderr, and `build` with
+`Next: agent-team start '<path>'`. stdout of `build` has only the path. A failed write of this line changes no
+exit code.
 
 Without `--team`, a command uses `default_team` from `project.yaml`, or
 else `core:teams/default`.

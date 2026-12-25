@@ -16,6 +16,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/graphyard/agent-team/internal/claude"
+	"github.com/graphyard/agent-team/internal/herdr"
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/locking"
 	"github.com/graphyard/agent-team/internal/project"
@@ -29,6 +30,7 @@ import (
 
 // Command and flag names.
 const (
+	nameInit     = "init"
 	nameLock     = "lock"
 	nameUpdate   = "update"
 	nameFetch    = "fetch"
@@ -194,7 +196,23 @@ func (c *call) printMoves(res *locking.Result) error {
 	return nil
 }
 
+// next names the next command on stderr. A failed write changes no exit code,
+// because the command itself has done its work.
+func (c *call) next(command string) {
+	emit(c.stderr, 0, fmt.Sprintln("Next: agent-team", command))
+}
+
 func cmdLock(c *call) error {
+	err := c.lock()
+	if err != nil {
+		return err
+	}
+	c.next(nameBuild)
+	return nil
+}
+
+// lock resolves what is new or changed in the project and writes the lock file.
+func (c *call) lock() error {
 	p, o, err := c.env.findProject()
 	if err != nil {
 		return err
@@ -377,7 +395,12 @@ func cmdBuild(c *call) error {
 	if err != nil {
 		return err
 	}
-	return put(c.stdout, dir+"\n")
+	err = put(c.stdout, dir+"\n")
+	if err != nil {
+		return err
+	}
+	c.next(nameStart + " " + herdr.ShellQuote(dir))
+	return nil
 }
 
 // path returns the path name of the command line, below the folder in which the
