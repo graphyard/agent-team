@@ -550,7 +550,8 @@ func TestTeamWorkRootBadChar(t *testing.T) {
 			if !errors.As(err, &we) || we.Dir != f.env.DataDir || we.Char != rune(c[0]) {
 				t.Fatalf("err = %#v, want a WorkRootCharError for %q", err, c)
 			}
-			want := fmt.Sprintf("data folder %s has the character %q, which a tool rule cannot hold", f.env.DataDir, c)
+			want := fmt.Sprintf("data folder %s has the character %q, which a tool rule cannot hold: "+
+				`set XDG_DATA_HOME to a folder with none of * ? [ ] \ , '`, f.env.DataDir, c)
 			if err.Error() != want {
 				t.Errorf("err = %q, want %q", err, want)
 			}
@@ -762,7 +763,8 @@ func checkRootCharError(t *testing.T, err error, root string, c rune) {
 	if !errors.As(err, &re) || re.Root != root || re.Char != c {
 		t.Fatalf("err = %#v, want a RootCharError for %q", err, c)
 	}
-	want := fmt.Sprintf("project root %s has the character %q, which a tool rule cannot hold", root, string(c))
+	want := fmt.Sprintf("project root %s has the character %q, which a tool rule cannot hold: "+
+		`rename or move the project, so that its path has none of * ? [ ] \`, root, string(c))
 	if err.Error() != want {
 		t.Errorf("err = %q, want %q", err, want)
 	}
@@ -802,7 +804,11 @@ func TestRootCharErrorNil(t *testing.T) {
 		want string
 	}{
 		{caseNil, nil, "bad character in project root"},
-		{caseZero, &resolve.RootCharError{}, `project root  has the character "\x00", which a tool rule cannot hold`},
+		{
+			caseZero, &resolve.RootCharError{},
+			`project root  has the character "\x00", which a tool rule cannot hold: ` +
+				`rename or move the project, so that its path has none of * ? [ ] \`,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

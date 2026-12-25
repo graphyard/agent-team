@@ -99,8 +99,8 @@ or your herdr config. Run these steps in bash, from the root of the project.
    Run it again in these cases:
 
    - you changed the libraries or the `sources` pins in `project.yaml`;
-   - a command fails and says to run it, for example with `core changed`
-     after an upgrade of agent-team.
+   - a command fails and says to run it, for example with `the
+     built-in library changed` after an upgrade of agent-team.
 
    The members of a team share a work folder outside the repository,
    `<data home>/agent-team/work/<home id>/<team name>/`. `<data home>` is

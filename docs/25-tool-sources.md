@@ -266,7 +266,7 @@ sources:
 - `ref` is a tag or a full commit for a git source, and a tag for a release
   source. A branch name is not allowed: a pin does not move.
 - A pin of a name that no library declares fails `lock` with
-  `unknown source <name>`.
+  `unknown source <name>. Sources: <the names that exist>`.
 - A pin below `min` fails `lock`. The pin is a choice of the user, and
   `min` is what the core needs, so the pin does not win.
 
@@ -323,9 +323,10 @@ prints a warning. *(Builder call.)* The warnings are:
   history of the branch no longer has the locked commit, for example after
   a force-push. `<locked>` is the first 7 hex digits of the commit.
 
-`lock` and `update` print a warning for each source with `track: branch`,
-as they do for a branch ref of a library: the source moves to unreleased
-work on each `update`.
+`lock` and `update` print a note for each source with `track: branch` that is
+not pinned: `note: <name> has no releases: it stays at the locked commit until
+you run agent-team update`. It is no warning, because the built-in library chose
+the branch and not the user. A branch ref of a library stays a warning.
 
 ## 8. Fetching and preparing
 

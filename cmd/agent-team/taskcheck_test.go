@@ -297,7 +297,8 @@ func TestTaskCheckNoProject(t *testing.T) {
 		start := t.TempDir()
 		code := run(context.Background(), []string{taskCmd, checkCmd, dir}, &out, &errb,
 			environment{dir: start, cacheDir: t.TempDir()})
-		want := "agent-team: no .agent-team/project.yaml found from " + start + "\n"
+		want := "agent-team: no .agent-team/project.yaml found from " + start +
+			": go to your project, or run agent-team init in the root of your git repository\n"
 		if code != 1 || out.Len() != 0 || errb.String() != want {
 			t.Errorf("code=%d stdout=%q stderr=%q; want 1 and stderr %q", code, out.String(), errb.String(), want)
 		}

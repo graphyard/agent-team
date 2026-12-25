@@ -208,7 +208,8 @@ func TestCLIOutsideProject(t *testing.T) {
 			var out, errb bytes.Buffer
 			dir := t.TempDir()
 			code := run(context.Background(), []string{c}, &out, &errb, environment{dir: dir, cacheDir: t.TempDir()})
-			want := "agent-team: no .agent-team/project.yaml found from " + dir + "\n"
+			want := "agent-team: no .agent-team/project.yaml found from " + dir +
+				": go to your project, or run agent-team init in the root of your git repository\n"
 			if code != 1 || out.Len() != 0 || errb.String() != want {
 				t.Fatalf("code=%d stdout=%q stderr=%q", code, out.String(), errb.String())
 			}
@@ -758,7 +759,7 @@ func TestWriteFailureExitsOne(t *testing.T) {
 			code := run(context.Background(), tt.args, failWriter{}, &errb, e)
 			// The exit must come from the failed write, not from a stale lock.
 			if code != 1 || !strings.Contains(errb.String(), errWrite.Error()) ||
-				strings.Contains(errb.String(), "core changed") {
+				strings.Contains(errb.String(), "library changed") {
 				t.Fatalf("code=%d stderr=%q; want 1 and the write failure", code, errb.String())
 			}
 		})
@@ -900,18 +901,18 @@ func resolveRef(t *testing.T, url, ref string) string {
 	return c
 }
 
-const teWarning = "warning: te: track branch; agent-team update will move it\n"
+const teNote = "note: te has no releases: it stays at the locked commit until you run agent-team update\n"
 
 func TestCLIUpdateSources(t *testing.T) {
 	t.Parallel()
 	f := newSourceFixture(t)
 	r := f.exec(nameLock)
-	if r.code != 0 || r.stdout != "" || r.stderr != teWarning {
+	if r.code != 0 || r.stdout != "" || r.stderr != teNote {
 		t.Fatalf("lock: %+v", r)
 	}
 	r = f.exec(nameUpdate)
 	want := "te " + f.teFirst[:7] + " → " + f.teHead[:7] + " (branch)\ntool v1.0.0 → v1.1.0\n"
-	if r.code != 0 || r.stdout != want || r.stderr != teWarning {
+	if r.code != 0 || r.stdout != want || r.stderr != teNote {
 		t.Fatalf("update: %+v, want stdout %q", r, want)
 	}
 	p, err := project.Find(f.root)
@@ -1001,7 +1002,7 @@ func TestCLILockPrintsMoveBack(t *testing.T) {
 	}
 	core["tool.patch"] = &fstest.MapFile{Data: []byte(strings.Replace(toolPatch, "+b", "+c", 1))}
 	r = f.exec(nameLock)
-	if r.code != 0 || r.stdout != "tool v1.1.0 → v1.0.0 (tested version)\n" || r.stderr != teWarning {
+	if r.code != 0 || r.stdout != "tool v1.1.0 → v1.0.0 (tested version)\n" || r.stderr != teNote {
 		t.Fatalf("lock: %+v", r)
 	}
 }
@@ -1012,7 +1013,7 @@ func TestCLILockSchema1AddsSources(t *testing.T) {
 	write(t, filepath.Join(f.root, project.DirName, "agent-team.lock"),
 		"schema: 1\ncore: {version: 0.1.0, content_hash: old}\nlibraries: []\n")
 	r := f.exec(nameLock)
-	if r.code != 0 || r.stderr != teWarning {
+	if r.code != 0 || r.stderr != teNote {
 		t.Fatalf("lock: %+v", r)
 	}
 	r = f.exec(nameBuild, teamFlag, devTeam)
@@ -1138,7 +1139,7 @@ func TestCLIBuildStaleSourceLock(t *testing.T) {
 	testutil.MoveSource(t, core, "tool", testutil.GitSource(t, map[string]string{"x": "x\n"}, "v1.0.0"))
 	f.cache = t.TempDir()
 	r := f.exec(nameBuild)
-	if r.code != 1 || !strings.Contains(r.stderr, "run agent-team lock") {
+	if r.code != 1 || !strings.Contains(r.stderr, "Run agent-team lock") {
 		t.Fatalf("%+v", r)
 	}
 	testutil.CheckNoSources(t, f.cache)

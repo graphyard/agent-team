@@ -61,7 +61,9 @@ const (
 // Errors that the commands return.
 var (
 	errUnexpectedArg = errors.New("unexpected argument")
-	errMemberNeeded  = errors.New("the flag --member needs a value")
+	errUnknownFlag   = errors.New("unknown flag")
+	errValueNeeded   = errors.New("needs a value")
+	errNoValue       = errors.New("takes no value")
 	errNoMember      = errors.New("no such member")
 	errFolderNeeded  = errors.New("a task folder is required")
 	errFileHasSlash  = errors.New("a <file> is the name of a task file, with no /: the command finds its folder")
@@ -269,7 +271,7 @@ func cmdValidate(c *call) error {
 	if err != nil {
 		return err
 	}
-	return put(c.stdout, "ok "+t.Ref+"\n")
+	return put(c.stdout, fmt.Sprintln("ok", t.Ref))
 }
 
 // cmdTaskCheck checks the task files of a task folder against the templates in
@@ -480,7 +482,7 @@ func cmdHC(c *call) error {
 func cmdExplain(c *call) error {
 	list := !slices.Contains(c.given, flagMember)
 	if c.member == "" && !list {
-		return &usageError{errMemberNeeded}
+		return &usageError{needsValue(flagMember)}
 	}
 	env, err := c.env.open(c.ctx, resolve.OpenNoFetch)
 	if err != nil {
@@ -491,12 +493,12 @@ func cmdExplain(c *call) error {
 	if err != nil {
 		return err
 	}
+	names := make([]string, 0, len(t.Members))
+	for _, m := range t.Members {
+		names = append(names, m.Name)
+	}
 	if list {
-		names := make([]string, 0, len(t.Members))
-		for _, m := range t.Members {
-			names = append(names, fmt.Sprintln(m.Name))
-		}
-		return put(c.stdout, strings.Join(names, ""))
+		return put(c.stdout, fmt.Sprintln(strings.Join(names, "\n")))
 	}
 	for _, m := range t.Members {
 		if m.Name != c.member {
@@ -526,5 +528,5 @@ func cmdExplain(c *call) error {
 		}
 		return put(c.stdout, strings.Join(lines, ""))
 	}
-	return fmt.Errorf("%w: %q in team %s", errNoMember, c.member, t.Ref)
+	return fmt.Errorf("%w: %q in team %s. Members: %s", errNoMember, c.member, t.Ref, sources.NameList(names))
 }

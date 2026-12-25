@@ -303,7 +303,7 @@ func (d *command) parse(args []string) (*call, error) {
 			return nil, flag.ErrHelp
 		}
 		if err != nil {
-			return nil, &usageError{err}
+			return nil, &usageError{flagError(err)}
 		}
 		if fs.NArg() == 0 {
 			break
@@ -321,6 +321,27 @@ func (d *command) parse(args []string) (*call, error) {
 	}
 	return c, nil
 }
+
+// flagError gives the errors of the package flag the two dashes of the help.
+// That package has no error types, so the text decides.
+func flagError(err error) error {
+	text := err.Error()
+	if name, ok := strings.CutPrefix(text, "flag provided but not defined: -"); ok {
+		return fmt.Errorf("%w --%s", errUnknownFlag, name)
+	}
+	if name, ok := strings.CutPrefix(text, "flag needs an argument: -"); ok {
+		return needsValue(name)
+	}
+	if strings.HasPrefix(text, "invalid boolean value ") {
+		_, name, _ := strings.Cut(text, " for -")
+		name, _, _ = strings.Cut(name, ":")
+		return fmt.Errorf("the flag --%s %w", name, errNoValue)
+	}
+	return err
+}
+
+// needsValue is the error for the flag name with no value.
+func needsValue(name string) error { return fmt.Errorf("the flag --%s %w", name, errValueNeeded) }
 
 // show returns the flag as the help has it, for example "--team T".
 func (o *option) show() string {

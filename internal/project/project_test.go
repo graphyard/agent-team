@@ -101,7 +101,8 @@ func TestFindMissing(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	_, err := project.Find(dir)
-	want := "no .agent-team/project.yaml found from " + dir
+	want := "no .agent-team/project.yaml found from " + dir +
+		": go to your project, or run agent-team init in the root of your git repository"
 	if err == nil || err.Error() != want {
 		t.Errorf("err = %v, want %q", err, want)
 	}
@@ -122,6 +123,7 @@ func TestFindInvalid(t *testing.T) {
 		{"unknown field", "extra: 1\n", schema.ErrInvalid, "project.yaml"},
 		{"newer schema", "schema: 99\n", schema.ErrUnsupportedSchema, "schema 99"},
 		{"not yaml", "a: [\n", nil, "project.yaml"},
+		{"no settings", "# only a comment\n", nil, "project.yaml has no settings: write the line schema: 2 in it"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -381,8 +383,9 @@ func TestCheckCurrentCoreChanged(t *testing.T) {
 	t.Parallel()
 	p := mkProject(t, sampleProject)
 	l := &project.Lock{Core: project.CoreLock{Version: v030, ContentHash: "old"}}
-	err := l.CheckCurrent(p, "0.4.0", "new", nil)
-	want := "core changed (0.3.0 → 0.4.0); run agent-team lock to accept"
+	err := l.CheckCurrent(p, "0.4.0", "sha256:0123456789", nil)
+	want := "the built-in library changed: the lock file has 0.3.0 (old), this agent-team has 0.4.0 (01234567). " +
+		"Run agent-team lock to accept it"
 	if err == nil || err.Error() != want {
 		t.Errorf("err = %v, want %q", err, want)
 	}
@@ -611,7 +614,7 @@ func TestCheckCurrentSources(t *testing.T) {
 	const pin = "schema: 2\nsources:\n  tool: {ref: v1.0.0}\n"
 	const (
 		changed   = "project.yaml changed since agent-team.lock was written (tool); run agent-team lock"
-		declared  = "tool: the core declaration changed; run agent-team lock"
+		declared  = "tool: its declaration in the built-in library changed; run agent-team lock"
 		notLocked = "tool: not in the lock file; run agent-team lock"
 	)
 	tests := []struct {
