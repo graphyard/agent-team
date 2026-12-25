@@ -611,14 +611,9 @@ func TestStopBadRecord(t *testing.T) {
 // so that hc can end by itself.
 func TestInterruptProgram(t *testing.T) {
 	t.Parallel()
-	file := filepath.Join(t.TempDir(), "hc")
-	const script = "#!/bin/sh\ntrap 'exit 5' INT\necho up\nwhile :; do /bin/sleep 0.01; done\n"
-	err := os.WriteFile(file, []byte(script), 0o700) //nolint:gosec // G306: a program
-	if err != nil {
-		t.Fatal(err)
-	}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
+	file := testutil.Testdata(t, "programs", "wait-for-interrupt")
 	code, err := runProgram(ctx, &program{path: file, stdout: cancelWriter(cancel)})
 	if code != 5 || err != nil {
 		t.Errorf("runProgram = %d, %v; want the exit code 5 of the trap", code, err)
@@ -658,12 +653,7 @@ func TestStopOnNoProc(t *testing.T) {
 func TestHCPassesThrough(t *testing.T) {
 	t.Parallel()
 	tm := running(t)
-	bin := t.TempDir()
-	//nolint:gosec // G306: a program
-	tm.check(os.WriteFile(filepath.Join(bin, progHC), []byte("#!/bin/sh\n"+
-		"for a in \"$@\"; do echo \"arg <$a>\"; done\n/bin/cat\n"+
-		"echo \"$HC_SESSION $XDG_CONFIG_HOME\" >&2\nexit 7\n"), 0o700))
-	tm.set(varPath+"="+bin, "HC_SOCKET=/s")
+	tm.set(varPath+"="+testutil.Testdata(t, "programs"), "HC_SOCKET=/s")
 	tm.host.run = nil
 	tm.host.Stdin = strings.NewReader("the input\n")
 	code, err := tm.host.HC(t.Context(), tm.dir, []string{"send", lead, "two words", "--force"})
@@ -833,13 +823,8 @@ func TestZeroHost(t *testing.T) {
 			t.Errorf("%s of a zero Host: no error", name)
 		}
 	}
-	dir := t.TempDir()
-	file := filepath.Join(dir, "sh")
-	err = os.WriteFile(file, []byte("#!/bin/sh\nkill -9 $$\n"), 0o700) //nolint:gosec // G306: a program
-	if err != nil {
-		t.Fatal(err)
-	}
 	var out bytes.Buffer
+	file := testutil.Testdata(t, "programs", "kill-itself")
 	code, err := runProgram(context.Background(), &program{path: file, stdout: &out})
 	if code == 0 || err == nil {
 		t.Errorf("a program that a signal ended: %d, %v; want an error", code, err)

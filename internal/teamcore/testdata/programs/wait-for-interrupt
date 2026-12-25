@@ -1,0 +1,4 @@
+#!/bin/sh
+trap 'exit 5' INT
+echo up
+while :; do /bin/sleep 0.01; done

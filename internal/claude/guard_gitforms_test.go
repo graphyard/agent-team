@@ -312,7 +312,7 @@ func TestGuardGitConfigListNamesNoProgram(t *testing.T) {
 func configLines(t *testing.T, dir string) []string {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), "git", "config", "--list")
-	cmd.Dir, cmd.Env = filepath.Join(dir, "tree"), gitFormEnv(dir)
+	cmd.Dir, cmd.Env = filepath.Join(dir, "tree"), gitFormEnv(t, dir)
 	out, err := cmd.Output()
 	if err != nil {
 		t.Fatal(err)

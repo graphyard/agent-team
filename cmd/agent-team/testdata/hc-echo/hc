@@ -1,0 +1,5 @@
+#!/bin/sh
+echo "$*"
+/bin/cat
+echo no >&2
+exit 9

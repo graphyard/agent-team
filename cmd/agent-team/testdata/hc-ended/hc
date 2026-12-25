@@ -1,0 +1,6 @@
+#!/bin/sh
+case $1 in
+ls) echo '{"terminals":[],"hidden_finished":1}' ;;
+get) echo '{"state":"finished","exit_code":4,"finished_ms":null,"status":null}' ;;
+*) echo bye ;;
+esac

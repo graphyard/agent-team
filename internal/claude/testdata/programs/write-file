@@ -1,0 +1,5 @@
+#!/bin/sh
+for p; do :; done
+p=${p#--out=}
+p=${p#-o}
+echo x >"${p#a:}"
