@@ -267,7 +267,8 @@ reads one of these texts.
 | 28 | `core: ...`, `hash core library`, `create core cache`, `write core library`, `install core library`, `only the core library can declare sources`: `lib/core.go:85`, `:92`, `:148`, `:152`, `:179`, `:185`, `lib/library.go:34`, `loc/locking.go:127`, `loc/sources.go:336`, `:340`, `res/env.go:147`, `:151` | `built-in library` in place of `core` and `core library` (CQ-3) | `lib/sources_test.go:62` |
 
 A list has all names, sorted, on one line, or `none`. It has no limit: a cut list can hide the wanted name.
-One function, `library.NameList`, writes it. A failed write of a `Next:` line changes no exit code, so that
+One function, `sources.NameList`, writes it: `internal/library` imports `internal/sources`, whose errors
+need the list too. A failed write of a `Next:` line changes no exit code, so that
 `build 2>&-` works as today. `unknown core tool <name>` stays: it is about the key `core_tools`.
 
 ## 6. README, guide and glossary

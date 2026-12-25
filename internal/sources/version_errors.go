@@ -6,6 +6,8 @@ package sources
 import (
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 )
 
 // ErrBelowMin matches a [*BelowMinError].
@@ -67,20 +69,32 @@ var ErrUnknownSource = errors.New("unknown source")
 // matches [ErrUnknownSource]. A *UnknownSourceError is safe for concurrent
 // reads.
 type UnknownSourceError struct {
-	Name string // Name is the unknown source name.
+	Name  string   // Name is the unknown source name.
+	Known []string // Known holds the names that the library declares; nil is none.
 }
 
-// Error returns "unknown source <name>".
+// Error returns "unknown source <name>. Sources: <the known names>".
 func (e *UnknownSourceError) Error() string {
 	if e == nil {
 		return ErrUnknownSource.Error()
 	}
 
-	return "unknown source " + e.Name
+	return fmt.Sprintf("%v %s. Sources: %s", ErrUnknownSource, e.Name, NameList(e.Known))
 }
 
 // Unwrap returns [ErrUnknownSource].
 func (*UnknownSourceError) Unwrap() error { return ErrUnknownSource }
+
+// NameList returns the names for an error about an unknown name: sorted, with
+// ", " between them, or "none" when there is no name. It has no limit, because a
+// cut list can hide the wanted name. It does not change names. Safe for
+// concurrent use.
+func NameList(names []string) string {
+	if len(names) == 0 {
+		return "none"
+	}
+	return strings.Join(slices.Sorted(slices.Values(names)), ", ")
+}
 
 // ErrNoVersion matches a [*NoVersionError].
 var ErrNoVersion = errors.New("no release tag")

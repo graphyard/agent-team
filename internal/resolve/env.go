@@ -144,11 +144,11 @@ func openLibs(
 	cacheDir := o.Fetcher.CacheDir
 	core, err := library.CoreFrom(o.Core, cacheDir)
 	if err != nil {
-		return nil, nil, fmt.Errorf("core: %w", err)
+		return nil, nil, fmt.Errorf("built-in library: %w", err)
 	}
 	recipes, err := core.Recipes()
 	if err != nil {
-		return nil, nil, fmt.Errorf("core: %w", err)
+		return nil, nil, fmt.Errorf("built-in library: %w", err)
 	}
 	err = l.CheckCurrent(p, version.Version, core.ContentHash, recipes)
 	if err != nil {

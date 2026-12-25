@@ -87,7 +87,8 @@ func (sl *sourceLocker) run(ctx context.Context) error {
 func (sl *sourceLocker) one(ctx context.Context, e *entry) error {
 	if e.spec.Track == sources.TrackBranch && !e.pinned {
 		sl.warnings = append(sl.warnings,
-			fmt.Sprintf("warning: %s: track branch; agent-team update will move it", e.spec.Name))
+			fmt.Sprintf("note: %s has no releases: it stays at the locked commit until you run agent-team update",
+				e.spec.Name))
 	}
 	r, moved, err := sl.target(ctx, e)
 	if err != nil {
@@ -256,7 +257,7 @@ func lockedJobs(l *project.Lock, core *library.Library) ([]job, error) {
 		s := &l.Sources[i]
 		spec, ok := core.Sources[s.Name]
 		if !ok {
-			return nil, &sources.UnknownSourceError{Name: s.Name}
+			return nil, &sources.UnknownSourceError{Name: s.Name, Known: slices.Collect(maps.Keys(core.Sources))}
 		}
 		r := sources.Resolved{Version: s.Version, Commit: s.Commit, Assets: s.Assets}
 		jobs = append(jobs, job{spec: spec, r: r})
@@ -333,11 +334,11 @@ func Fetch(ctx context.Context, p *project.Project, l *project.Lock, o Options) 
 	}
 	core, err := library.CoreFrom(o.Core, o.Fetcher.CacheDir)
 	if err != nil {
-		return fmt.Errorf("core: %w", err)
+		return fmt.Errorf("built-in library: %w", err)
 	}
 	recipes, err := core.Recipes()
 	if err != nil {
-		return fmt.Errorf("core: %w", err)
+		return fmt.Errorf("built-in library: %w", err)
 	}
 	err = l.CheckCurrent(p, version.Version, core.ContentHash, recipes)
 	if err != nil {

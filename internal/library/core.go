@@ -82,14 +82,14 @@ func HashOf(fsys fs.FS) (string, error) {
 		return err
 	})
 	if err != nil {
-		return "", fmt.Errorf("hash core library: %w", err)
+		return "", fmt.Errorf("hash built-in library: %w", err)
 	}
 	slices.Sort(paths)
 	h := sha256.New()
 	for _, p := range paths {
 		b, err := fs.ReadFile(fsys, p)
 		if err != nil {
-			return "", fmt.Errorf("hash core library: %w", err)
+			return "", fmt.Errorf("hash built-in library: %w", err)
 		}
 		_, _ = h.Write([]byte(p + "\x00"))
 		_, _ = h.Write(b)
@@ -145,11 +145,11 @@ func CoreFrom(fsys fs.FS, cacheDir string) (*Library, error) {
 func materialize(fsys fs.FS, parent, dir string) error {
 	err := os.MkdirAll(parent, dirPerm)
 	if err != nil {
-		return fmt.Errorf("create core cache: %w", err)
+		return fmt.Errorf("create built-in library cache: %w", err)
 	}
 	tmp, err := os.MkdirTemp(parent, ".tmp-")
 	if err != nil {
-		return fmt.Errorf("create core cache: %w", err)
+		return fmt.Errorf("create built-in library cache: %w", err)
 	}
 	defer os.RemoveAll(tmp) //nolint:errcheck // best-effort cleanup of a temp folder
 	err = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
@@ -176,13 +176,13 @@ func materialize(fsys fs.FS, parent, dir string) error {
 		return err //nolint:wrapcheck // wrapped below
 	})
 	if err != nil {
-		return fmt.Errorf("write core library: %w", err)
+		return fmt.Errorf("write built-in library: %w", err)
 	}
 	err = os.Rename(tmp, dir)
 	if err != nil {
 		_, serr := os.Stat(dir)
 		if serr != nil {
-			return errors.Join(fmt.Errorf("install core library: %w", err), serr)
+			return errors.Join(fmt.Errorf("install built-in library: %w", err), serr)
 		}
 	}
 	return nil

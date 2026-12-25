@@ -47,7 +47,7 @@ const (
 	libFile   = "library.yaml"
 	moveRel   = "rel v1.0.0 → v1.1.0"
 	moveTool  = "tool v1.0.0 → v1.2.0"
-	warnTE    = "warning: te: track branch; agent-team update will move it"
+	warnTE    = "note: te has no releases: it stays at the locked commit until you run agent-team update"
 )
 
 // addPatch is a patch that adds the file NEW with the given line. It applies
@@ -280,7 +280,7 @@ func TestLockUsesPin(t *testing.T) {
 		msg  string
 	}{
 		{"branch", pins(srcTool, mainRef), sources.ErrPin, "tool: pin main is a branch; pin a tag or a commit"},
-		{"unknown", pins("nope", v100), sources.ErrUnknownSource, "unknown source nope"},
+		{"unknown", pins("nope", v100), sources.ErrUnknownSource, "unknown source nope. Sources: rel, te, tool"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -659,7 +659,7 @@ func TestUpdateNamesSource(t *testing.T) {
 	_, err := locking.Update(t.Context(), pins(), old, f.o, []string{"zzz"})
 	var ue *locking.UnknownLibraryError
 	if !errors.Is(err, locking.ErrUnknownLibrary) || !errors.As(err, &ue) ||
-		err.Error() != "unknown library or source zzz" {
+		err.Error() != "unknown library or source zzz. Names: rel, te, tool" {
 		t.Fatalf("got %v", err)
 	}
 }
@@ -912,7 +912,7 @@ func TestUnknownPinBeforeFetch(t *testing.T) {
 	p := pins("nope", v100)
 	p.Libraries = []project.LibSpec{{Name: "a", Git: filepath.Join(t.TempDir(), "none"), Ref: v100}}
 	_, err := locking.Lock(t.Context(), p, nil, f.o)
-	if !errors.Is(err, sources.ErrUnknownSource) || err.Error() != "unknown source nope" {
+	if !errors.Is(err, sources.ErrUnknownSource) || err.Error() != "unknown source nope. Sources: rel, te, tool" {
 		t.Fatalf("got %v", err)
 	}
 	_, err = locking.Update(t.Context(), p, nil, f.o, nil)

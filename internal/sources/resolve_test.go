@@ -451,6 +451,7 @@ func TestSourceErrors(t *testing.T) {
 		pe *sources.PinError
 		ma *sources.MissingAssetError
 		us *sources.UnknownSourceError
+		ns *sources.UnknownSourceError
 	)
 
 	cases := []struct {
@@ -472,7 +473,14 @@ func TestSourceErrors(t *testing.T) {
 			"missing asset", &sources.MissingAssetError{Source: "a", Version: "v1", OS: "linux", Arch: "arm64"},
 			sources.ErrMissingAsset, &ma, "a: v1 has no archive for linux/arm64",
 		},
-		{"unknown source", &sources.UnknownSourceError{Name: "a"}, sources.ErrUnknownSource, &us, "unknown source a"},
+		{
+			"unknown source", &sources.UnknownSourceError{Name: "a", Known: []string{"c", "b"}},
+			sources.ErrUnknownSource, &us, "unknown source a. Sources: b, c",
+		},
+		{
+			"no source", &sources.UnknownSourceError{Name: "a"},
+			sources.ErrUnknownSource, &ns, "unknown source a. Sources: none",
+		},
 	}
 
 	for _, c := range cases {

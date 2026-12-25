@@ -280,9 +280,10 @@ lines:
   write fails, both stay as they were. A check that fails after this write can
   leave `.gitignore` and `sessions/`.
 
-`project.yaml`:
+`project.yaml`. A file with no settings is an error that says which line to write:
 
 ```yaml
+schema: 2
 libraries:
   - name: security
     git: git@github.com:graphyard/personas-security.git
@@ -387,9 +388,11 @@ and names the missing library. *(Builder-check call.)*
 
 2. **Core checked against the lock file.** If the core library embedded
    in the binary has a different content hash from the one in
-   `agent-team.lock`, `build` fails with, for example, `core changed
-   (0.3.0 → 0.4.0); run agent-team lock to accept`. A binary upgrade is a
-   deliberate step, like moving any other library.
+   `agent-team.lock`, `build` fails with, for example, `the built-in library
+   changed: the lock file has 0.3.0 (bd4dfffd), this agent-team has 0.4.0
+   (4c06fd0a). Run agent-team lock to accept it`. The 8 characters are the
+   start of the content hash: two builds of one version can have another core.
+   A binary upgrade is a deliberate step, like moving any other library.
 
 3. **Locking like Go modules.** `lock` resolves only entries that are new
    or changed in `project.yaml` (a different `ref` or `git`) and the core
@@ -425,8 +428,9 @@ and names the missing library. *(Builder-check call.)*
 
 5. **Tags preferred, branches allowed.** A branch ref is locked to a commit
    like any other ref. `lock` and `update` print a warning for each branch
-   ref, because `update` will move it. They also print a warning for each
-   tool source with `track: branch` that is not pinned.
+   ref, because `update` will move it. They also print a note for each tool
+   source with `track: branch` that is not pinned
+   ([tool sources](25-tool-sources.md#7-commands)).
 
 Version ranges resolved by the tool, and transitive dependencies, are out
 of scope for the first version.
@@ -651,7 +655,8 @@ tool rules:
 - `claude.plugins` lists plugin folders in the library of the capability.
   `source:<name>` names the prepared copy of a git source of the library of
   the capability. An unknown name fails the build with
-  `unknown source <name>` and names the capability file. A release source
+  `unknown source <name>`, the names that the library declares and the
+  capability file. A release source
   is not a plugin: `source:<name>` of a release source fails the build with
   `<capability file>: source <name> is a release; use {{source.<name>}}`.
   The build copies the prepared copy

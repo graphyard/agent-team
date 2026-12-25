@@ -31,7 +31,7 @@ var ErrDuplicateName = errors.New("duplicate library name")
 var ErrNilLibrary = errors.New("nil library")
 
 // ErrSourcesNotCore matches the [*SourcesNotCoreError] that [Load] returns.
-var ErrSourcesNotCore = errors.New("only the core library can declare sources")
+var ErrSourcesNotCore = errors.New("only the built-in library can declare sources")
 
 const errFmt = "%s: %w"
 
@@ -60,7 +60,8 @@ type SourcesNotCoreError struct {
 	Library string // Library is the library name.
 }
 
-// Error returns "library <name>: only the core library can declare sources".
+// Error returns "library <name>: only the built-in library can declare
+// sources".
 func (e *SourcesNotCoreError) Error() string {
 	if e == nil {
 		return ErrSourcesNotCore.Error()

@@ -216,7 +216,9 @@ func TestUpdateUnknownName(t *testing.T) {
 	f := twoBranches(t)
 	p, old, cache := f.p, f.old, f.cache
 	_, err := locking.Update(context.Background(), p, old, opts(t, cache), []string{"zzz"})
-	if !errors.Is(err, locking.ErrUnknownLibrary) || err.Error() != "unknown library or source zzz" {
+	const want = "unknown library or source zzz. " +
+		"Names: a, b, codegraph, plain-english, superpowers, tokeneconomizer"
+	if !errors.Is(err, locking.ErrUnknownLibrary) || err.Error() != want {
 		t.Fatalf("err = %v", err)
 	}
 }

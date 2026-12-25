@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -29,7 +30,7 @@ var ErrNoLock = errors.New("no agent-team.lock; run agent-team lock")
 
 // ErrCoreChanged matches the [*CoreChangedError] that [Lock.CheckCurrent]
 // returns.
-var ErrCoreChanged = errors.New("core changed")
+var ErrCoreChanged = errors.New("the built-in library changed")
 
 // ErrStaleLock matches the [*StaleLockError] that
 // [Lock.CheckCurrent] returns.
@@ -44,17 +45,28 @@ func (noLockError) Unwrap() []error { return []error{ErrNoLock, fs.ErrNotExist} 
 // It matches [ErrCoreChanged]. A *CoreChangedError is safe for concurrent
 // reads.
 type CoreChangedError struct {
-	Locked  string // Locked is the locked core version.
-	Current string // Current is the version of the core in this binary.
+	Locked      string // Locked is the locked core version.
+	LockedHash  string // LockedHash is the locked content hash.
+	Current     string // Current is the version of the core in this binary.
+	CurrentHash string // CurrentHash is the content hash of the core in this binary.
 }
 
-// Error returns "core changed (<locked> → <current>); run agent-team lock to
-// accept".
+// Error returns the two versions, each with the first 8 characters of its hash,
+// because two builds of one version can have another core, and the command that
+// accepts the new one.
 func (e *CoreChangedError) Error() string {
 	if e == nil {
 		return ErrCoreChanged.Error()
 	}
-	return fmt.Sprintf("core changed (%s → %s); run agent-team lock to accept", e.Locked, e.Current)
+	return fmt.Sprintf("%v: the lock file has %s (%s), this agent-team has %s (%s). Run agent-team lock to accept it",
+		ErrCoreChanged, e.Locked, shortHash(e.LockedHash), e.Current, shortHash(e.CurrentHash))
+}
+
+// shortHash returns the first characters of a content hash.
+func shortHash(hash string) string {
+	const chars = 8
+	hash = strings.TrimPrefix(hash, "sha256:")
+	return hash[:min(chars, len(hash))]
 }
 
 // Unwrap returns [ErrCoreChanged].
@@ -87,8 +99,8 @@ type StaleLockError struct {
 
 // Error returns "project.yaml changed since agent-team.lock was written
 // (<library or source>); run agent-team lock" for [StaleProject],
-// "<source>: the core declaration changed; run agent-team lock" for
-// [StaleRecipe] and "<source>: not in the lock file; run agent-team lock"
+// "<source>: its declaration in the built-in library changed; run agent-team
+// lock" for [StaleRecipe] and "<source>: not in the lock file; run agent-team lock"
 // for [StaleNotLocked]. Another Kind gives the text of [ErrStaleLock].
 func (e *StaleLockError) Error() string {
 	if e == nil {
@@ -96,7 +108,7 @@ func (e *StaleLockError) Error() string {
 	}
 	switch e.Kind {
 	case StaleRecipe:
-		return e.Source + ": the core declaration changed; run agent-team lock"
+		return e.Source + ": its declaration in the built-in library changed; run agent-team lock"
 	case StaleNotLocked:
 		return e.Source + ": not in the lock file; run agent-team lock"
 	case StaleProject:
@@ -284,7 +296,9 @@ func (l *Lock) CheckCurrent(p *Project, coreVersion, coreHash string, recipes ma
 		return fmt.Errorf("check lock: nil lock or project: %w", ErrNilArgument)
 	}
 	if l.Core.ContentHash != coreHash {
-		return &CoreChangedError{Locked: l.Core.Version, Current: coreVersion}
+		return &CoreChangedError{
+			Locked: l.Core.Version, LockedHash: l.Core.ContentHash, Current: coreVersion, CurrentHash: coreHash,
+		}
 	}
 	for _, spec := range p.Libraries {
 		e, ok := l.Entry(spec.Name)

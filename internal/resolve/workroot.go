@@ -78,9 +78,10 @@ type WorkRootCharError struct {
 }
 
 // Error returns "data folder <dir> has the character <char>, which a tool
-// rule cannot hold".
+// rule cannot hold", and what to do.
 func (e *WorkRootCharError) Error() string {
-	return fmt.Sprintf("data folder %s has the character %q, which a tool rule cannot hold", e.Dir, string(e.Char))
+	return fmt.Sprintf("data folder %s has the character %q, which a tool rule cannot hold: "+
+		`set XDG_DATA_HOME to a folder with none of * ? [ ] \ , '`, e.Dir, string(e.Char))
 }
 
 // Unwrap returns [ErrWorkRootChar].
@@ -197,12 +198,13 @@ type RootCharError struct {
 }
 
 // Error returns "project root <root> has the character <char>, which a tool
-// rule cannot hold". A nil e returns the text of [ErrRootChar].
+// rule cannot hold", and what to do. A nil e returns the text of [ErrRootChar].
 func (e *RootCharError) Error() string {
 	if e == nil {
 		return ErrRootChar.Error()
 	}
-	return fmt.Sprintf("project root %s has the character %q, which a tool rule cannot hold", e.Root, string(e.Char))
+	return fmt.Sprintf("project root %s has the character %q, which a tool rule cannot hold: "+
+		`rename or move the project, so that its path has none of * ? [ ] \`, e.Root, string(e.Char))
 }
 
 // Unwrap returns [ErrRootChar].

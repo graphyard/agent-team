@@ -70,8 +70,11 @@ type InvalidIDError struct {
 	ID string // ID is the session ID as given.
 }
 
-// Error returns "invalid session id <id>".
-func (e *InvalidIDError) Error() string { return "invalid session id " + e.ID }
+// Error returns the ID and the rule of [ValidID].
+func (e *InvalidIDError) Error() string {
+	return fmt.Sprintf("%v %q: use 1 to %d lowercase letters, digits and hyphens, and no hyphen first",
+		ErrInvalidID, e.ID, maxIDLen)
+}
 
 // Unwrap returns [ErrInvalidID].
 func (*InvalidIDError) Unwrap() error { return ErrInvalidID }
@@ -82,11 +85,14 @@ var ErrExists = errors.New("session already exists")
 // ExistsError reports a session folder that exists already. It matches
 // [ErrExists]. An *ExistsError is safe for concurrent reads.
 type ExistsError struct {
-	ID string // ID is the session ID.
+	ID  string // ID is the session ID.
+	Dir string // Dir is the absolute path of the session folder.
 }
 
-// Error returns "session <id> already exists".
-func (e *ExistsError) Error() string { return "session " + e.ID + " already exists" }
+// Error returns "the session folder <dir> already exists: use another --id".
+func (e *ExistsError) Error() string {
+	return "the session folder " + e.Dir + " already exists: use another --id"
+}
 
 // Unwrap returns [ErrExists].
 func (*ExistsError) Unwrap() error { return ErrExists }
@@ -206,9 +212,10 @@ func sessionID(e *resolve.Env, o Options, built time.Time) (string, error) {
 	if !ValidID(id) {
 		return "", &InvalidIDError{ID: id}
 	}
-	_, err := os.Lstat(filepath.Join(e.Project.Dir, project.SessionsDir, id))
+	dir := filepath.Join(e.Project.Dir, project.SessionsDir, id)
+	_, err := os.Lstat(dir)
 	if err == nil {
-		return "", &ExistsError{ID: id}
+		return "", &ExistsError{ID: id, Dir: dir}
 	}
 	if !errors.Is(err, fs.ErrNotExist) {
 		return "", fmt.Errorf("session %s: %w", id, err)
@@ -220,7 +227,7 @@ func sessionID(e *resolve.Env, o Options, built time.Time) (string, error) {
 func rename(tmp, final, id string) error {
 	err := os.Rename(tmp, final)
 	if errors.Is(err, fs.ErrExist) {
-		return &ExistsError{ID: id}
+		return &ExistsError{ID: id, Dir: final}
 	}
 	if err != nil {
 		return fmt.Errorf("session %s: %w", id, err)

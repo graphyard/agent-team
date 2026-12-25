@@ -39,6 +39,8 @@ func TeamStateDir(dir, name string) string { return filepath.Join(dir, StateDir,
 // exists.
 var ErrNoProject = errors.New("no .agent-team/project.yaml found")
 
+var errNoSettings = errors.New("has no settings: write the line schema: 2 in it")
+
 // ErrNilArgument matches the error that an exported function of this package
 // returns for a nil project or lock.
 var ErrNilArgument = errors.New("nil argument")
@@ -155,9 +157,10 @@ func decode(kind schema.Kind, file string, data []byte, out any) error {
 // "core", "project" or "source" and must be unique, and pass_env must not have a
 // name that agent-team sets for the members or keeps from them, which gives an
 // error that matches [ErrInvalidProject]. A missing file gives the error
-// "no .agent-team/project.yaml found from <start>"; a schema problem gives a
-// [*schema.ValidationError] or [*schema.VersionError]; a bad name gives a
-// [*LibraryNameError]. Safe for concurrent use.
+// "no .agent-team/project.yaml found from <start>" with the next step. A file
+// that is empty or null gives an error that says what to write; a schema
+// problem gives a [*schema.ValidationError] or [*schema.VersionError]; a bad
+// name gives a [*LibraryNameError]. Safe for concurrent use.
 func Find(start string) (*Project, error) {
 	abs, err := filepath.Abs(start)
 	if err != nil {
@@ -174,7 +177,8 @@ func Find(start string) (*Project, error) {
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return nil, fmt.Errorf("%w from %s", ErrNoProject, start)
+			return nil, fmt.Errorf("%w from %s: go to your project, "+
+				"or run agent-team init in the root of your git repository", ErrNoProject, start)
 		}
 		dir = parent
 	}
@@ -196,8 +200,13 @@ func notPassed(name string) string {
 }
 
 func parse(root, file string, data []byte) (*Project, error) {
+	var settings any
+	err := yaml.Unmarshal(data, &settings)
+	if err == nil && settings == nil {
+		return nil, fmt.Errorf("%s %w", file, errNoSettings)
+	}
 	var doc projectDoc
-	err := decode(schema.Project, file, data, &doc)
+	err = decode(schema.Project, file, data, &doc)
 	if err != nil {
 		return nil, err
 	}

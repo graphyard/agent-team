@@ -6,6 +6,8 @@ package locking
 import (
 	"errors"
 	"fmt"
+
+	"github.com/graphyard/agent-team/internal/sources"
 )
 
 // ErrNilProject is the error that [Lock] and [Update] return for a nil project.
@@ -25,15 +27,16 @@ var ErrRequires = errors.New("library requirement not met")
 // project.yaml nor a source of the core library. It matches
 // [ErrUnknownLibrary]. A *UnknownLibraryError is safe for concurrent reads.
 type UnknownLibraryError struct {
-	Name string // Name is the unknown name.
+	Name  string   // Name is the unknown name.
+	Known []string // Known holds the names that exist; nil is none.
 }
 
-// Error returns "unknown library or source <name>".
+// Error returns "unknown library or source <name>. Names: <the known names>".
 func (e *UnknownLibraryError) Error() string {
 	if e == nil {
 		return ErrUnknownLibrary.Error()
 	}
-	return "unknown library or source " + e.Name
+	return fmt.Sprintf("%v %s. Names: %s", ErrUnknownLibrary, e.Name, sources.NameList(e.Known))
 }
 
 // Unwrap returns [ErrUnknownLibrary].

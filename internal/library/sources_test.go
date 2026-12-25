@@ -59,7 +59,7 @@ func TestSourcesOnlyInCore(t *testing.T) {
 		if nilErr.Error() != library.ErrSourcesNotCore.Error() {
 			t.Errorf("nil receiver: %q", nilErr.Error())
 		}
-		if want := "library ext: only the core library can declare sources"; err.Error() != want {
+		if want := "library ext: only the built-in library can declare sources"; err.Error() != want {
 			t.Errorf("message %q, want %q", err, want)
 		}
 	})

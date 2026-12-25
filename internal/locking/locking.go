@@ -124,7 +124,7 @@ func Update(
 func openCore(o *Options) (*library.Library, error) {
 	core, err := library.CoreFrom(o.Core, o.Fetcher.CacheDir)
 	if err != nil {
-		return nil, fmt.Errorf("core: %w", err)
+		return nil, fmt.Errorf("built-in library: %w", err)
 	}
 	return core, nil
 }
@@ -138,7 +138,7 @@ func run(
 	// An unknown pin fails before any network access.
 	for _, name := range slices.Sorted(maps.Keys(p.Pins)) {
 		if _, ok := core.Sources[name]; !ok {
-			return nil, &sources.UnknownSourceError{Name: name}
+			return nil, &sources.UnknownSourceError{Name: name, Known: slices.Collect(maps.Keys(core.Sources))}
 		}
 	}
 	lock := &project.Lock{Core: project.CoreLock{Version: version.Version, ContentHash: core.ContentHash}}
@@ -184,7 +184,11 @@ func refreshed(p *project.Project, core *library.Library, names []string) (map[s
 	}
 	for _, n := range names {
 		if _, ok := core.Sources[n]; !ok && !isLib(n) {
-			return nil, &UnknownLibraryError{Name: n}
+			known := slices.Collect(maps.Keys(core.Sources))
+			for _, s := range p.Libraries {
+				known = append(known, s.Name)
+			}
+			return nil, &UnknownLibraryError{Name: n, Known: known}
 		}
 		out[n] = true
 	}

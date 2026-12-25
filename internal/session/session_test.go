@@ -862,9 +862,9 @@ func TestExistingSessionRejected(t *testing.T) {
 	}
 	_, err = session.Build(context.Background(), env, session.Options{ID: "s1"})
 	var ee *session.ExistsError
-	if !errors.Is(err, session.ErrExists) || !errors.As(err, &ee) || ee.ID != "s1" ||
-		err.Error() != "session s1 already exists" {
-		t.Fatalf("err = %v, want session s1 already exists", err)
+	if !errors.Is(err, session.ErrExists) || !errors.As(err, &ee) || ee.Dir != dir ||
+		err.Error() != "the session folder "+dir+" already exists: use another --id" {
+		t.Fatalf("err = %v, want an error with the folder %s", err, dir)
 	}
 	after, err := os.ReadFile(filepath.Clean(filepath.Join(dir, "manifest.json")))
 	if err != nil || !bytes.Equal(after, before) {
@@ -900,8 +900,8 @@ func TestInvalidID(t *testing.T) {
 			_, err := session.Build(context.Background(), env, session.Options{ID: id})
 			var ie *session.InvalidIDError
 			if !errors.Is(err, session.ErrInvalidID) || !errors.As(err, &ie) || ie.ID != id ||
-				err.Error() != "invalid session id "+id {
-				t.Fatalf("err = %v, want invalid session id %s", err, id)
+				!strings.HasPrefix(err.Error(), `invalid session id "`+id+`": use 1 to 63 lowercase letters`) {
+				t.Fatalf("err = %v, want invalid session id %q", err, id)
 			}
 		})
 	}
