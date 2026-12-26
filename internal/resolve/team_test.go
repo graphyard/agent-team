@@ -883,7 +883,7 @@ func TestOpenDataDirError(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", "")
 	t.Setenv("HOME", "")
 	type openFunc func(context.Context, *project.Project, *project.Lock, locking.Options) (*resolve.Env, error)
-	for name, open := range map[string]openFunc{"Open": resolve.Open, "OpenNoFetch": resolve.OpenNoFetch} {
+	for name, open := range map[string]openFunc{"Open": resolve.Open, "OpenNoPrepare": resolve.OpenNoPrepare} {
 		env, err := open(t.Context(), p, lock, o)
 		if err == nil || !strings.Contains(err.Error(), "find data folder") || env != nil {
 			t.Errorf("%s = %v, %v; want a data folder error and no env", name, env, err)

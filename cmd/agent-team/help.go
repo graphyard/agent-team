@@ -103,18 +103,24 @@ before you work with no network.`,
 	}
 }
 
+// writesNothing is the end of the help of each command that only looks at a project.
+const writesNothing = `It writes nothing in the project. It downloads a locked library that is not in
+the cache.`
+
 func lookCommands() []command {
 	return []command{
 		{
 			name: nameValidate, line: "check a team and the templates of the task files", run: cmdValidate,
 			about: `Merges the files of the team and checks them, and checks the task file templates
-of the project. It writes no session. Prints "ok <team>".`,
+of the project. Prints "ok <team>".
+` + writesNothing,
 			flags: []option{teamOption()},
 		},
 		{
 			name: nameExplain, line: "print what one member gets, or list the members", run: cmdExplain,
 			about: `Prints the merged persona of a member, its effective configuration and the files
-that they come from. Without --member, it lists the members of the team.`,
+that they come from. Without --member, it lists the members of the team.
+` + writesNothing,
 			flags: []option{teamOption(), {
 				name: flagMember, value: "M", help: "the name of the member",
 				text: func(c *call) *string { return &c.member },
@@ -190,7 +196,8 @@ func taskCommands() []command {
 		{
 			name: nameTaskCheck, line: "check the files of a task folder", run: cmdTaskCheck,
 			about: `Checks each task file, and prints each problem. Exits 1 if there is one. The
-templates are those of the project where you run it, not of the task folder.`,
+templates are those of the project where you run it, not of the task folder.
+` + writesNothing,
 			flags: []option{{
 				name: flagLanding, help: "check only if the findings and the status let the task land",
 				on: func(c *call) *bool { return &c.landing },

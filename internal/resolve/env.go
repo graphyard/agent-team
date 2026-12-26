@@ -77,7 +77,7 @@ type Env struct {
 	// Platform is the "<os>/<arch>" that the release folders of Sources are
 	// for; empty means the platform of the running program.
 	Platform string
-	// DataDir is the agent-team data folder. [Open] and [OpenNoFetch] set it
+	// DataDir is the agent-team data folder. [Open] and [OpenNoPrepare] set it
 	// from [library.DataDir]. Empty means that a persona that uses
 	// {{team.work_dir}} fails with an unknown variable error.
 	DataDir string
@@ -114,12 +114,14 @@ func Open(ctx context.Context, p *project.Project, l *project.Lock, o locking.Op
 	return env, nil
 }
 
-// OpenNoFetch works as [Open], but it does not prepare the sources: Sources
+// OpenNoPrepare works as [Open], but it does not prepare the sources: Sources
 // holds the folder of each locked source as [locking.SourceDirs] gives it,
 // also when the folder does not exist. It never writes a source to the cache.
-// It returns the errors of Open, with those of [locking.SourceDirs] in place
-// of those of [locking.EnsureSources]. Safe for concurrent use.
-func OpenNoFetch(ctx context.Context, p *project.Project, l *project.Lock, o locking.Options) (*Env, error) {
+// As Open does, it puts the core library and each locked library that is not there
+// into the cache, and this can need the network. It returns the errors of Open, with
+// those of [locking.SourceDirs] in place of those of [locking.EnsureSources]. Safe for
+// concurrent use.
+func OpenNoPrepare(ctx context.Context, p *project.Project, l *project.Lock, o locking.Options) (*Env, error) {
 	env, core, err := openLibs(ctx, p, l, &o)
 	if err != nil {
 		return nil, err

@@ -449,7 +449,7 @@ The known write paths of the commands of the steward are:
   - the cache of agent-team, from `agent-team validate` and
     `agent-team explain`, when the core library or a locked library is
     missing from it (`library.CoreFrom` and `gitcache.Fetch`, through
-    `resolve.OpenNoFetch`). No argument adds to this: both commands
+    `resolve.OpenNoPrepare`). No argument adds to this: both commands
     refuse each argument other than `--team` and `--member`;
 - any file that one of the ways around the deny rules above writes.
 

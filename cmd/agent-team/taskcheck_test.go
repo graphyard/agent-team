@@ -272,18 +272,37 @@ func TestTaskCheckUsage(t *testing.T) {
 	}
 }
 
-// TestTaskCheckNoFetch checks that the command opens the project as validate
-// does: with an empty cache it fetches and prepares no source.
-func TestTaskCheckNoFetch(t *testing.T) {
+// TestLookingCommandsGetLibraries checks the commands that only look at a project: with
+// an empty cache they get the locked library and prepare no source, and they write
+// nothing into the project. With the library in the cache they need no repository.
+func TestLookingCommandsGetLibraries(t *testing.T) {
 	t.Parallel()
-	f := newCoreFixture(t, testutil.FixtureCore(t)) // the core with its templates and local sources
-	f.mustOK(t, nameLock)
-	f.cache = t.TempDir()
-	dir := newTaskFolder(t, map[string]string{fileTaskBrief: goodTaskBrief})
-	if out := f.mustOK(t, taskCmd, checkCmd, dir); out != summaryClean {
-		t.Errorf("stdout %q, want %q", out, summaryClean)
+	compared := testutil.CountCases(t, 3)
+	for _, args := range [][]string{{nameValidate}, {nameExplain}, {taskCmd, checkCmd, taskFolder}} {
+		t.Run(args[0], func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			f := lockedFixture(t)
+			write(t, filepath.Join(f.root, taskFolder, fileTaskBrief), goodTaskBrief)
+			f.cache = t.TempDir()
+			before := tree(t, f.root)
+			f.mustOK(t, args...)
+			if after := tree(t, f.root); !maps.Equal(after, before) {
+				t.Errorf("the project has %v, want %v", after, before)
+			}
+			testutil.CheckNoSources(t, f.cache)
+			err := os.Rename(strings.TrimPrefix(f.url, "file://"), filepath.Join(t.TempDir(), "gone"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.mustOK(t, args...)
+			f.cache = t.TempDir()
+			const want = "agent-team: fetch libraries: ext: git clone "
+			if r := f.exec(args...); r.code != 1 || !strings.HasPrefix(r.stderr, want) {
+				t.Errorf("%+v, want exit 1 and %q", r, want)
+			}
+		})
 	}
-	testutil.CheckNoSources(t, f.cache)
 }
 
 // TestTaskCheckNoProject checks that the command needs a project with a lock

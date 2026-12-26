@@ -147,7 +147,7 @@ func readLock(p *project.Project) (*project.Lock, error) {
 }
 
 // opener opens the environment of a project: [resolve.Open] or
-// [resolve.OpenNoFetch].
+// [resolve.OpenNoPrepare].
 type opener func(context.Context, *project.Project, *project.Lock, locking.Options) (*resolve.Env, error)
 
 // open finds the project, reads its required lock and opens the environment
@@ -247,7 +247,7 @@ func cmdUpdate(c *call) error {
 	c.warn(res)
 	// Each team is checked against the new lock before it is written, so a
 	// team that fails keeps the old lock file.
-	env, err := resolve.OpenNoFetch(c.ctx, p, res.Lock, o)
+	env, err := resolve.OpenNoPrepare(c.ctx, p, res.Lock, o)
 	if err != nil {
 		return err
 	}
@@ -279,7 +279,7 @@ func cmdFetch(c *call) error {
 }
 
 func cmdValidate(c *call) error {
-	env, err := c.env.open(c.ctx, resolve.OpenNoFetch)
+	env, err := c.env.open(c.ctx, resolve.OpenNoPrepare)
 	if err != nil {
 		return err
 	}
@@ -296,7 +296,7 @@ func cmdValidate(c *call) error {
 
 // cmdTaskCheck checks the task files of a task folder against the templates in
 // effect for the project, or with --landing its findings before a landing (section
-// 10.1 of the design). It writes nothing.
+// 10.1 of the design). It writes nothing in the project and in the task folder.
 func cmdTaskCheck(c *call) error {
 	if len(c.rest) == 0 {
 		return &usageError{errFolderNeeded}
@@ -311,7 +311,7 @@ func cmdTaskCheck(c *call) error {
 		}
 	}
 	folder = c.path(folder)
-	env, err := c.env.open(c.ctx, resolve.OpenNoFetch)
+	env, err := c.env.open(c.ctx, resolve.OpenNoPrepare)
 	if err != nil {
 		return err
 	}
@@ -527,7 +527,7 @@ func cmdExplain(c *call) error {
 	if c.member == "" && slices.Contains(c.given, flagMember) {
 		return &usageError{needsValue(flagMember)}
 	}
-	env, err := c.env.open(c.ctx, resolve.OpenNoFetch)
+	env, err := c.env.open(c.ctx, resolve.OpenNoPrepare)
 	if err != nil {
 		return err
 	}

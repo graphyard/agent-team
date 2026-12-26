@@ -250,11 +250,11 @@ func TestUnknownSourceVariable(t *testing.T) {
 	}
 }
 
-func TestOpenNoFetch(t *testing.T) {
+func TestOpenNoPrepare(t *testing.T) {
 	t.Parallel()
 	sp := newSrcProject(t, nil, nil)
 	cache := t.TempDir()
-	env, err := resolve.OpenNoFetch(t.Context(), sp.p, sp.lock, srcOpts(sp.core, cache))
+	env, err := resolve.OpenNoPrepare(t.Context(), sp.p, sp.lock, srcOpts(sp.core, cache))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,9 +279,9 @@ func TestOpenStaleSourceLock(t *testing.T) {
 		want     error
 	}{
 		{"core changed/Open", resolve.Open, false, project.ErrCoreChanged},
-		{"core changed/OpenNoFetch", resolve.OpenNoFetch, false, project.ErrCoreChanged},
+		{"core changed/OpenNoPrepare", resolve.OpenNoPrepare, false, project.ErrCoreChanged},
 		{"recipe changed/Open", resolve.Open, true, project.ErrStaleLock},
-		{"recipe changed/OpenNoFetch", resolve.OpenNoFetch, true, project.ErrStaleLock},
+		{"recipe changed/OpenNoPrepare", resolve.OpenNoPrepare, true, project.ErrStaleLock},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -308,9 +308,9 @@ func TestOpenStaleSourceLock(t *testing.T) {
 	}
 }
 
-func TestOpenNoFetchNil(t *testing.T) {
+func TestOpenNoPrepareNil(t *testing.T) {
 	t.Parallel()
-	_, err := resolve.OpenNoFetch(t.Context(), nil, nil, locking.Options{})
+	_, err := resolve.OpenNoPrepare(t.Context(), nil, nil, locking.Options{})
 	if !errors.Is(err, resolve.ErrNilArgument) {
 		t.Errorf("err = %v, want ErrNilArgument", err)
 	}

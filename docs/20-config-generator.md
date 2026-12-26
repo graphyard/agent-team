@@ -2648,14 +2648,14 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 | `agent-team lock` | Resolves new or changed library refs (and a changed core) to commits, checks `requires:`, resolves and prepares new or changed tool sources, and writes `agent-team.lock`. Locked entries that did not change are kept. Prints a line for each unpinned source that goes back to an older version. |
 | `agent-team update [<name>...]` | A name is a library or a tool source. Re-resolves the named libraries and moves the named sources that are not pinned to their newest version (all if none), prepares each moved source, validates every team, then writes the lock file and prints one line for each moved source. If a step fails, including the check of a team, it writes no lock file. |
 | `agent-team fetch` | Checks that the lock file is current, as `build` does, then makes sure each locked commit is in the cache, and prepares each locked tool source. Fetches in parallel. A stale lock file fails, and nothing is fetched. |
-| `agent-team validate [--team T]` | Merges and checks the schema without writing a session |
+| `agent-team validate [--team T]` | Merges the files of a team and checks them, and checks the task file templates in effect (section 8). Writes nothing in the project |
 | `agent-team build [--team T] [--session-file F] [--id ID]` | `fetch`, then writes the session folder and prints its path |
-| `agent-team explain [--team T] [--member M]` | Without `--member`, prints the name of each member of the team. With it, prints the merged persona, then its effective configuration (section 9.4), then the files that contributed to it |
+| `agent-team explain [--team T] [--member M]` | Without `--member`, prints the name of each member of the team. With it, prints the merged persona, then its effective configuration (section 9.4), then the files that contributed to it. Writes nothing in the project |
 | `agent-team start [--task F] [--hc-prefix P] <session>` | Starts the herdr core and the members of a session, and returns when each member is ready. The hub gets the text of the file `F` ([design](40-orchestrator.md#52-commands)). With no `<session>`, lists the sessions of the project, starts nothing and exits 2 |
 | `agent-team stop [<session>]` | Ends the team and its core. The session folder stays |
 | `agent-team status [<session>]` | Prints the state of each member, and the screen of each one that waits, failed or ended |
 | `agent-team hc [--print-env] [<session>] [-- <args>]` | Runs `hc` against the core of a session, or prints its environment |
-| `agent-team task check [--landing] <task folder> [<file>...]` | Checks the task files of a task folder against the templates in effect, or, with `--landing`, if its findings let the task land (section 10.1). Writes nothing |
+| `agent-team task check [--landing] <task folder> [<file>...]` | Checks the task files of a task folder against the templates in effect, or, with `--landing`, if its findings let the task land (section 10.1). Writes nothing in the project and in the task folder |
 | `agent-team task cleanup [--apply] [--keep-branch] <task folder>` | Prints what the cleanup of a finished task removes, and why it may go. With `--apply`, it copies the task files to the archive, and removes the task folder, its worktrees and its branch (section 10.2) |
 | `agent-team help [<command>]` | Prints the list of the commands, or the help of one command |
 | `agent-team version` | Prints the agent-team version |
@@ -2677,6 +2677,11 @@ reads its words from the left, so `build --bogus --help` is an error about `--bo
 
 [The ignored folders](#the-ignored-folders) says which commands write
 `.agent-team/.gitignore`.
+
+**The commands that only look.** `validate`, `explain` and `task check` write nothing
+into the project. They can write into the cache: the built-in library, and each locked library that is not there, which
+needs the network one time. They do not download or prepare a tool source
+([ADR 0058](90-decisions/0058-stricter-project-files.md)).
 
 **The next command.** `lock` and `init` end with the line `Next: agent-team build` on stderr, and `build` with
 `Next: agent-team start '<path>'`. stdout of `build` has only the path. A write of this line that
@@ -2727,7 +2732,7 @@ The `bin/agent-team` Bash launcher (herdr v1) was removed.
 `agent-team task check [--landing] <task folder> [<file>...]` checks the task files of one
 task folder against the templates in effect for the project
 ([team workflow, section 5.1](30-team-workflow.md#51-the-task-file-templates)
-gives the shapes). It writes nothing. The lead runs it before each hand-off and
+gives the shapes). It writes nothing in the project and in the task folder. The lead runs it before each hand-off and
 before it accepts a report.
 
 `task check` is one command with two groups of checks (owner decision T-10). The
@@ -2754,7 +2759,7 @@ built.
   rule is in section 5.1 of the team workflow). A missing folder argument, an
   unknown flag or a `<file>` with a `/` is a usage error.
 - **The project.** The command finds the project from the working folder and
-  opens it as `validate` does, without a fetch. It reads the templates in effect
+  opens it as `validate` does ([section 10](#10-commands), "The commands that only look"). It reads the templates in effect
   (section 8) from the core library, the locked extension libraries and the
   project. It fails with the error of `validate` when the project, the lock file
   or a library is not usable, and with the error of section 8 when a template

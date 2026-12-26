@@ -61,7 +61,9 @@ before you work with no network.
 usage: agent-team validate [--team T]
 
 Merges the files of the team and checks them, and checks the task file templates
-of the project. It writes no session. Prints "ok <team>".
+of the project. Prints "ok <team>".
+It writes nothing in the project. It downloads a locked library that is not in
+the cache.
 
   --team T  the team. Default: the one of project.yaml, or core:default
 == help explain
@@ -69,6 +71,8 @@ usage: agent-team explain [--team T] [--member M]
 
 Prints the merged persona of a member, its effective configuration and the files
 that they come from. Without --member, it lists the members of the team.
+It writes nothing in the project. It downloads a locked library that is not in
+the cache.
 
   --team T    the team. Default: the one of project.yaml, or core:default
   --member M  the name of the member
@@ -127,6 +131,8 @@ usage: agent-team task check [--landing] <task folder> [<file>...]
 
 Checks each task file, and prints each problem. Exits 1 if there is one. The
 templates are those of the project where you run it, not of the task folder.
+It writes nothing in the project. It downloads a locked library that is not in
+the cache.
 
   --landing  check only if the findings and the status let the task land
   <file>     the name of a task file, with no folder. Without it: each file
