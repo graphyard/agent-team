@@ -2643,7 +2643,7 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 | `agent-team validate [--team T]` | Merges and checks the schema without writing a session |
 | `agent-team build [--team T] [--session-file F] [--id ID]` | `fetch`, then writes the session folder and prints its path |
 | `agent-team explain [--team T] [--member M]` | Without `--member`, prints the name of each member of the team. With it, prints the merged persona, then its effective configuration (section 9.4), then the files that contributed to it |
-| `agent-team start [--task F] [--hc-prefix P] <session>` | Starts the herdr core and the members of a session, and returns when each member is ready. The hub gets the text of the file `F` ([design](40-orchestrator.md#52-commands)) |
+| `agent-team start [--task F] [--hc-prefix P] <session>` | Starts the herdr core and the members of a session, and returns when each member is ready. The hub gets the text of the file `F` ([design](40-orchestrator.md#52-commands)). With no `<session>`, lists the sessions of the project, starts nothing and exits 2 |
 | `agent-team stop [<session>]` | Ends the team and its core. The session folder stays |
 | `agent-team status [<session>]` | Prints the state of each member, and the screen of each one that waits, failed or ended |
 | `agent-team hc [--print-env] [<session>] [-- <args>]` | Runs `hc` against the core of a session, or prints its environment |
@@ -2694,7 +2694,7 @@ these that is there:
 If no library has the team, the command fails with `no team "<name>". Teams: <each team>`. The reasons are in
 [ADR 0054](90-decisions/0054-help-and-first-steps.md).
 
-Without `<session>`, a command uses the one running team of the project
+Without `<session>`, `stop`, `status` and `hc` use the one running team of the project
 ([design](40-orchestrator.md#52-commands)).
 
 Cache: `<user cache>/agent-team/libs/<host>/<owner>/<repo>/<commit>/`.

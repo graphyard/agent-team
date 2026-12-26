@@ -57,6 +57,9 @@ const (
 	// sep separates the parts of a new ID.
 	sep = "-"
 
+	// tmpPrefix starts the name of the folder of a build that has not finished.
+	tmpPrefix = ".tmp-"
+
 	// hashPrefix starts each content hash that the manifest records.
 	hashPrefix = "sha256:"
 )
@@ -176,7 +179,7 @@ func Build(ctx context.Context, e *resolve.Env, o Options) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("sessions folder: %w", err)
 	}
-	tmp, err := os.MkdirTemp(sessions, ".tmp-"+id+sep)
+	tmp, err := os.MkdirTemp(sessions, tmpPrefix+id+sep)
 	if err != nil {
 		return "", fmt.Errorf("session folder: %w", err)
 	}

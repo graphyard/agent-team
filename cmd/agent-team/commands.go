@@ -450,7 +450,25 @@ func (c *call) sessionOrRunning(say io.Writer) (string, error) {
 	return dir, put(say, fmt.Sprintln("session:", dir))
 }
 
+// listSessions returns the error of a start with no session folder. It has the
+// list of the sessions of the project, and it is a usage error, because nothing
+// started.
+func (c *call) listSessions() error {
+	p, err := c.env.project()
+	if err != nil {
+		return err
+	}
+	list, err := c.host().Sessions(p.Root)
+	if err != nil {
+		return err
+	}
+	return &usageError{fmt.Errorf("%w\n%s", errOneSession, list)}
+}
+
 func cmdStart(c *call) error {
+	if len(c.rest) == 0 {
+		return c.listSessions()
+	}
 	dir, err := c.session()
 	if err != nil {
 		return err

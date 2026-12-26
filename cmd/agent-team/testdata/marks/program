@@ -1,0 +1,4 @@
+#!/bin/sh
+# Leaves a mark next to the link that a test runs it by.
+: > "$0.ran"
+exit 1
