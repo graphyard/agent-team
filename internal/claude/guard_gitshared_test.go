@@ -637,6 +637,9 @@ developer | scratch | git worktree add x1 | pass
 developer | scratch | git reflog expire --all | pass
 developer | scratch | git reset --hard | pass
 developer | clone, away | git reset --hard | git-folder
+developer | probes | git status | pass
+developer | probes | git reset --hard | git-discard
+developer | probes | git rebase main {own} | git-shared
 lead | project | git -C {clone} update-ref refs/heads/other HEAD | git-shared
 lead | project | git -C {away} update-ref refs/heads/other HEAD | git-shared
 lead | project | git -C {clone} reset --hard | git-discard
@@ -671,8 +674,11 @@ func TestGuardThrowawayRepository(t *testing.T) {
 	testutil.Git(t, scratch, "config", "alias.pushit", "push --force origin")
 	testutil.Git(t, g.project(), "worktree", "add", "-q", "--detach", linked)
 	mkdirs(t, link, filepath.Join(g.own(), "sub"))
-	// A clone in the work root, and one that is in no folder of the rules.
-	clone := filepath.Join(filepath.Dir(filepath.Dir(g.own())), "outputs", "data-developer", "clone")
+	// Two clones in the work root, and one that is in no folder of the rules. Git runs
+	// in the probe folder, but a clone there is no worktree of the task.
+	outputs := filepath.Join(filepath.Dir(filepath.Dir(g.own())), "outputs")
+	clone := filepath.Join(outputs, "data-developer", "clone")
+	probes := filepath.Join(outputs, "probes-developer", "clone")
 	//nolint:usetesting // t.TempDir is in a temporary folder of the guard, and this clone must not be.
 	away, err := os.MkdirTemp("/var/tmp", "guard-test-")
 	if err != nil {
@@ -684,7 +690,7 @@ func TestGuardThrowawayRepository(t *testing.T) {
 			t.Error(failed)
 		}
 	})
-	for _, path := range []string{clone, away} {
+	for _, path := range []string{clone, probes, away} {
 		testutil.Git(t, g.top, "clone", "-q", "origin.git", path)
 	}
 	err = os.Symlink(filepath.Join(g.project(), ".git"), filepath.Join(link, ".git"))
@@ -694,7 +700,7 @@ func TestGuardThrowawayRepository(t *testing.T) {
 	folders := map[string]string{
 		"own": g.own(), "own/sub": filepath.Join(g.own(), "sub"), "other": g.other(), "project": g.project(),
 		"scratch": scratch, "linked": linked, "link": link,
-		"clone": clone, "away": away,
+		"clone": clone, "probes": probes, "away": away,
 	}
 	guards := map[string]guardHook{}
 	for _, member := range []string{memberDev, memberRev, memberLead, memberSolo} {
@@ -704,7 +710,7 @@ func TestGuardThrowawayRepository(t *testing.T) {
 		return strings.NewReplacer("{own}", branchOwn, "{others}", branchOther, "{clone}", clone, "{away}", away).
 			Replace(g.expand(command))
 	}
-	compared := testutil.CountCases(t, 101)
+	compared := testutil.CountCases(t, 104)
 	for _, row := range tableRows(t, gitPlaces+gitTextLimits, 4) {
 		member, command, want := row[0], row[2], row[3]
 		for _, name := range listCell(row[1]) {
