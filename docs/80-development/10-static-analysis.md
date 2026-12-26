@@ -189,8 +189,9 @@ CI does not run it again for a commit that the hook tested.
     the module. `make tools` builds it to `bin/deadcode`
     ([section 13](#13-orphan-checks)).
   - `github.com/rhysd/actionlint/cmd/actionlint`, in its own module
-    `internal/tools/actionlint`. actionlint and golangci-lint need
-    different versions of a YAML library, so they cannot share one module.
+    `internal/tools/actionlint`. actionlint builds only with some versions of
+    the YAML library `go.yaml.in/yaml/v4`. In one module, an update of
+    golangci-lint can choose another version of it.
 - The `go.mod` files of the two modules hold the versions. This page names
   none, so that an update by Dependabot does not make it wrong.
 - The core module never imports the tools module.
