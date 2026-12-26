@@ -74,5 +74,5 @@ says what was not checked, and a caller that must know it reads stderr.
 
 ## Notes
 
-- 2026-12-25: The steps to restart one member with their amendment of ADR 0049, and the rejected rows on the limit of a list and on a table of the commands, came after the landing: they were decided with this change and not recorded, by commit `11c68d64`.
+- 2026-12-25: The steps to restart one member with their amendment of ADR 0049, and the rejected rows on the limit of a list and on a table of the commands, came after the landing: they were decided with this change and not recorded, by commit `11c68d64` ("Give the ADRs and the start probes their missing records").
 - 2026-12-25: The reason against a first task with `send` is gone: `start` now waits until a member accepts a message, by [ADR 0056](0056-ready-accepts-a-message.md). The quick start stays as it is, for the other reason in "Decision": the lead asks its questions in its terminal.
