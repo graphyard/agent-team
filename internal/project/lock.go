@@ -244,8 +244,9 @@ func WriteLock(p *Project, l *Lock) error {
 }
 
 // WriteFile replaces file with data and mode. It writes a temporary file in
-// the same folder and renames it, so that no reader sees a part of the data. It
-// returns an error when it cannot write or rename.
+// the same folder and renames it, so that no reader sees a part of the data. The data
+// is on the disk before the rename: else a power loss can leave an empty file. It
+// returns an error when it cannot write, sync or rename.
 // Safe for concurrent use.
 func WriteFile(file string, data []byte, mode fs.FileMode) error {
 	name, err := writeTemp(file, data, mode)
@@ -272,10 +273,13 @@ func writeTemp(file string, data []byte, mode fs.FileMode) (string, error) {
 	return tmp.Name(), nil
 }
 
-// fill writes data to the new file f, closes it and sets its mode. When it fails, it
-// removes the file.
+// fill writes data to the new file f and to the disk, closes it and sets its mode.
+// When it fails, it removes the file.
 func fill(f *os.File, data []byte, mode fs.FileMode) error {
 	_, err := f.Write(data)
+	if err == nil {
+		err = f.Sync()
+	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}

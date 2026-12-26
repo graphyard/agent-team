@@ -262,6 +262,29 @@ func TestCreateNoAccess(t *testing.T) {
 	}
 }
 
+// TestFillSyncs checks that fill puts the data on the disk before it ends, and that an
+// error of this leaves no file. A named pipe takes a write and refuses a sync.
+func TestFillSyncs(t *testing.T) {
+	t.Parallel()
+	name := filepath.Join(t.TempDir(), "pipe")
+	err := syscall.Mkfifo(name, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(name, os.O_RDWR, 0) //nolint:gosec // a pipe of the test
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = fill(f, []byte("x"), 0o600)
+	if err == nil || !strings.HasPrefix(err.Error(), "sync "+name+": ") {
+		t.Errorf("err = %v, want the error of the sync", err)
+	}
+	_, err = os.Lstat(name)
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the file stays: %v", err)
+	}
+}
+
 // TestWriteFileFails checks that a WriteFile that cannot rename leaves no temporary
 // file.
 func TestWriteFileFails(t *testing.T) {
