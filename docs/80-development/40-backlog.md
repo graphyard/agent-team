@@ -86,6 +86,8 @@ None.
 | [B-259](backlog/B-259.md) | Give the reviewers one command with the results of all checks | tooling | open | tooling | Owner decision PD-1 of 2026-12-24, rule 6, task 2026-12-23-start-stop; owner decision O1 of 2026-12-25, task 2026-12-24-improve-step-8 |
 | [B-260](backlog/B-260.md) | Start a developer or a reviewer only when a task needs it | feature | planned | S2b | Owner decision WD-4 of 2026-12-24 (a fresh adversarial reviewer for each verdict); owner decisions O7 and O12 of 2026-12-25, task 2026-12-24-improve-step-8 |
 | [B-261](backlog/B-261.md) | Say at the start of a team that its members cannot sign a commit | feature | open | product | Process note of the process steward and entry of 00:55 in `log.md`, task 2026-12-24-improve-step-8 |
+| [B-267](backlog/B-267.md) | Take the update of the Go tools, and say what a macOS run costs now | tooling | planned | tooling | Owner decisions OA-1, OA-5 and OA-25 of 2026-12-25 and 2026-12-26 (the public repository, pull request 8, and the place in the order) |
+| [B-268](backlog/B-268.md) | List the sessions when agent-team start gets no folder | feature | planned | product | Owner decision OA-11 of 2026-12-25: "`agent-team start` with no session folder lists the sessions and stops" |
 
 ### P3
 
@@ -133,6 +135,7 @@ None.
 | [B-254](backlog/B-254.md) | Small findings of the review of start and stop | bug | open | product | Task 2026-12-23-start-stop, `review-reviewer-2.md`, R1-12, R1-13, R1-15, R1-16, R2-1 and R2-2 |
 | [B-255](backlog/B-255.md) | Small findings of the cleanup command | bug | open | product | Task 2026-12-24-task-cleanup, `review-reviewer.md`, R2-1 of "Review round 2", and `verdict-2-adversarial-reviewer.md`, V2-1 to V2-3 |
 | [B-269](backlog/B-269.md) | Small findings of the scripts | bug | open | tooling | report-developer.md of the task 2026-12-25-start-ready, section "Fix round 2", "Follow-ups of this round"; finding N1 of the task |
+| [B-270](backlog/B-270.md) | Bring the numbers on the ready rule up to date | docs | open | docs | Findings V2-1 and V2-2 of the verdict on the task 2026-12-25-start-ready (`B-265`) |
 
 ## Done
 
