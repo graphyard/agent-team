@@ -17,7 +17,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/graphyard/agent-team/internal/gitcache"
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/locking"
 	"github.com/graphyard/agent-team/internal/project"
@@ -154,25 +153,15 @@ func openLibs(
 	if err != nil {
 		return nil, nil, err
 	}
-	items := make([]gitcache.Item, len(p.Libraries))
 	entries := make([]project.LockedLib, len(p.Libraries))
 	for i, s := range p.Libraries {
-		e, _ := l.Entry(s.Name) // CheckCurrent made sure that it exists
-		entries[i] = e
-		items[i] = gitcache.Item{Name: e.Name, Git: e.Git, Commit: e.Commit}
+		entries[i], _ = l.Entry(s.Name) // CheckCurrent made sure that it exists
 	}
-	err = gitcache.Fetch(ctx, cacheDir, items)
+	libs, err := locking.FetchLibraries(ctx, p, entries, cacheDir)
 	if err != nil {
-		return nil, nil, fmt.Errorf("fetch libraries: %w", err)
+		return nil, nil, err
 	}
-	libs := []*library.Library{core}
-	for i := range entries {
-		lib, lerr := loadLocked(cacheDir, &entries[i])
-		if lerr != nil {
-			return nil, nil, lerr
-		}
-		libs = append(libs, lib)
-	}
+	libs = append([]*library.Library{core}, libs...)
 	err = locking.CheckRequires(libs)
 	if err != nil {
 		return nil, nil, err
@@ -188,22 +177,6 @@ func openLibs(
 		return nil, nil, err
 	}
 	return env, core, nil
-}
-
-func loadLocked(cacheDir string, e *project.LockedLib) (*library.Library, error) {
-	dir, err := gitcache.Path(cacheDir, e.Git, e.Commit)
-	if err != nil {
-		return nil, fmt.Errorf(errWrap, e.Name, err)
-	}
-	lib, err := library.Load(dir)
-	if err != nil {
-		return nil, fmt.Errorf(errWrap, e.Name, err)
-	}
-	if lib.Name != e.Name {
-		return nil, &locking.NameMismatchError{Git: e.Git, Library: lib.Name, Project: e.Name}
-	}
-	lib.Commit, lib.Git, lib.RefName = e.Commit, e.Git, e.Ref
-	return lib, nil
 }
 
 // Source is one file that contributed to a team or a member. Library and

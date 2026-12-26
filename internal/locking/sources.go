@@ -326,7 +326,7 @@ func SourceDirs(l *project.Lock, core *library.Library, f *sources.Fetcher) (map
 // [project.Lock.CheckCurrent] and fetches nothing; a nil p returns an error
 // that matches [project.ErrNilArgument]. A locked source that the core
 // library of o does not declare returns a [*sources.UnknownSourceError]. It
-// returns the errors of [gitcache.Fetch] and [sources.Fetcher.Ensure]. It is
+// returns the errors of [gitcache.Locate], [gitcache.Fetch] and [sources.Fetcher.Ensure]. It is
 // safe for concurrent use.
 func Fetch(ctx context.Context, p *project.Project, l *project.Lock, o Options) error {
 	if l == nil {
@@ -344,9 +344,9 @@ func Fetch(ctx context.Context, p *project.Project, l *project.Lock, o Options) 
 	if err != nil {
 		return err
 	}
-	items := make([]gitcache.Item, len(l.Libraries))
-	for i, e := range l.Libraries {
-		items[i] = gitcache.Item{Name: e.Name, Git: e.Git, Commit: e.Commit}
+	_, items, err := libraryItems(p, l.Libraries)
+	if err != nil {
+		return err
 	}
 	err = gitcache.Fetch(ctx, o.Fetcher.CacheDir, items)
 	if err != nil {

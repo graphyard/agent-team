@@ -22,7 +22,10 @@ import (
 	"github.com/graphyard/agent-team/internal/version"
 )
 
-const coreName = "core"
+const (
+	coreName = "core"
+	errWrap  = "%s: %w" // errWrap puts the name of a library before its error.
+)
 
 // Options holds what [Lock], [Update] and [Fetch] work with. The zero value
 // uses the embedded core library, the running platform, the default HTTP
@@ -146,9 +149,13 @@ func run(
 	for _, s := range p.Libraries {
 		e, ok := old.Entry(s.Name)
 		if !ok || e.Git != s.Git || e.Ref != s.Ref || refresh[s.Name] {
-			commit, kind, rerr := gitcache.Resolve(ctx, s.Git, s.Ref)
+			repo, label, rerr := locate(p, s.Name, s.Git)
 			if rerr != nil {
-				return nil, fmt.Errorf("%s: %w", s.Name, rerr)
+				return nil, rerr
+			}
+			commit, kind, rerr := gitcache.Resolve(ctx, repo.URL, s.Ref)
+			if rerr != nil {
+				return nil, fmt.Errorf(errWrap, label, rerr)
 			}
 			e = project.LockedLib{Name: s.Name, Git: s.Git, Ref: s.Ref, Kind: kind, Commit: commit}
 		}
@@ -158,10 +165,11 @@ func run(
 				fmt.Sprintf("warning: %s: ref %s is a branch; agent-team update will move it", e.Name, e.Ref))
 		}
 	}
-	libs, err := fetchAll(ctx, o.Fetcher.CacheDir, core, lock)
+	libs, err := FetchLibraries(ctx, p, lock.Libraries, o.Fetcher.CacheDir)
 	if err != nil {
 		return nil, err
 	}
+	libs = append([]*library.Library{core}, libs...)
 	err = CheckRequires(libs)
 	if err != nil {
 		return nil, err
@@ -203,35 +211,79 @@ func refreshed(p *project.Project, core *library.Library, names []string) (map[s
 	return out, nil
 }
 
-// fetchAll fetches the locked libraries and loads them, core first.
-func fetchAll(
-	ctx context.Context, cacheDir string, core *library.Library, lock *project.Lock,
-) ([]*library.Library, error) {
-	items := make([]gitcache.Item, len(lock.Libraries))
-	for i, e := range lock.Libraries {
-		items[i] = gitcache.Item{Name: e.Name, Git: e.Git, Commit: e.Commit}
+// locate returns the repository of the library name of p, and the start of an error about
+// it: the name, and for a relative path also the path as written and its folder.
+func locate(p *project.Project, name, gitURL string) (gitcache.Repo, string, error) {
+	repo, err := gitcache.Locate(p.Root, gitURL)
+	if err != nil {
+		return repo, name, fmt.Errorf(errWrap, name, err)
 	}
-	err := gitcache.Fetch(ctx, cacheDir, items)
+	if repo.URL != repo.Git {
+		name += ": " + repo.String()
+	}
+	return repo, name, nil
+}
+
+// libraryItems returns the repository of each locked library of p, and what
+// [gitcache.Fetch] needs for it.
+func libraryItems(p *project.Project, locked []project.LockedLib) ([]gitcache.Repo, []gitcache.Item, error) {
+	repos, items := make([]gitcache.Repo, len(locked)), make([]gitcache.Item, len(locked))
+	for i, e := range locked {
+		repo, label, err := locate(p, e.Name, e.Git)
+		if err != nil {
+			return nil, nil, err
+		}
+		repos[i], items[i] = repo, gitcache.Item{Name: label, Git: repo.URL, Commit: e.Commit}
+	}
+	return repos, items, nil
+}
+
+// FetchLibraries fetches each library of locked that is not in the cache folder cacheDir,
+// and loads them all, in the order of locked. A relative path in git: counts from the
+// folder of p ([gitcache.Locate]). It returns the errors of Locate, [gitcache.Fetch] and
+// [library.Load], and a [*NameMismatchError] when a library has another name than its
+// entry. A nil p returns an error that matches [project.ErrNilArgument]. It is safe for
+// concurrent use.
+func FetchLibraries(
+	ctx context.Context, p *project.Project, locked []project.LockedLib, cacheDir string,
+) ([]*library.Library, error) {
+	if p == nil {
+		return nil, fmt.Errorf("fetch libraries: %w", project.ErrNilArgument)
+	}
+	repos, items, err := libraryItems(p, locked)
+	if err != nil {
+		return nil, err
+	}
+	err = gitcache.Fetch(ctx, cacheDir, items)
 	if err != nil {
 		return nil, fmt.Errorf("fetch libraries: %w", err)
 	}
-	libs := []*library.Library{core}
-	for _, e := range lock.Libraries {
-		dir, err := gitcache.Path(cacheDir, e.Git, e.Commit)
+	libs := make([]*library.Library, len(locked))
+	for i, e := range locked {
+		lib, err := loadLibrary(&items[i], cacheDir)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", e.Name, err)
-		}
-		lib, err := library.Load(dir)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", e.Name, err)
+			return nil, err
 		}
 		if lib.Name != e.Name {
-			return nil, &NameMismatchError{Git: e.Git, Library: lib.Name, Project: e.Name}
+			return nil, &NameMismatchError{Git: repos[i].String(), Library: lib.Name, Project: e.Name}
 		}
 		lib.Commit, lib.Git, lib.RefName = e.Commit, e.Git, e.Ref
-		libs = append(libs, lib)
+		libs[i] = lib
 	}
 	return libs, nil
+}
+
+// loadLibrary loads the library item from the cache.
+func loadLibrary(item *gitcache.Item, cacheDir string) (*library.Library, error) {
+	dir, err := gitcache.Path(cacheDir, item.Git, item.Commit)
+	if err != nil {
+		return nil, fmt.Errorf(errWrap, item.Name, err)
+	}
+	lib, err := library.Load(dir)
+	if err != nil {
+		return nil, fmt.Errorf(errWrap, item.Name, err)
+	}
+	return lib, nil
 }
 
 // CheckRequires checks each entry of the requires map of each library in libs.

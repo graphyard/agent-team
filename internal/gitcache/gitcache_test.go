@@ -5,6 +5,7 @@ package gitcache_test
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -163,6 +164,104 @@ func TestKey(t *testing.T) {
 	a, b, c := mustKey(t, "file:///tmp/a"), mustKey(t, "/tmp/a"), mustKey(t, "/tmp/b")
 	if a != b || a == c {
 		t.Fatalf("file and path of one folder must match, others differ: %q %q %q", a, b, c)
+	}
+}
+
+// TestLocate asks git which repository a name means in the folder of the project, and
+// checks that the result of Locate means the same one from another folder. The folder of
+// the project is behind a link, and its parent is not the parent of the link.
+func TestLocate(t *testing.T) {
+	t.Parallel()
+	top, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	work, link := filepath.Join(top, "project"), filepath.Join(top, "far", "link")
+	for _, name := range []string{"project/x", "lib", "project/lib", "project/my lib", "project/a:b", "far/lib"} {
+		makeRepo(t, filepath.Join(top, name), name)
+	}
+	err = os.Symlink(work, link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		git, url string
+		ssh      bool
+	}{
+		{"./x", work + "/x", false},
+		{"../lib", top + "/lib", false},
+		{"lib", work + "/lib", false},
+		{"lib/", work + "/lib", false},
+		{"my lib", work + "/my lib", false},
+		{"./a:b", work + "/a:b", false},
+		{work + "/x", work + "/x", false},
+		{"file://" + work + "/x", "file://" + work + "/x", false},
+		{"git@localhost:o/r", "git@localhost:o/r", true},
+		{"localhost:o/r", "localhost:o/r", true},
+		{"a@b@localhost:o", "a@b@localhost:o", true},
+		{"ssh://git@localhost/o/r", "ssh://git@localhost/o/r", true},
+	}
+	compared := testutil.CountCases(t, 12*2)
+	for _, tt := range tests {
+		for _, root := range []string{work, link} {
+			got, err := gitcache.Locate(root, tt.git)
+			if want := (gitcache.Repo{Git: tt.git, URL: tt.url}); err != nil || got != want {
+				t.Errorf("Locate(%s, %s) = %+v, %v, want %+v", root, tt.git, got, err, want)
+			}
+			text := map[bool]string{true: tt.git, false: tt.git + " (" + tt.url + ")"}[tt.url == tt.git]
+			if got.String() != text {
+				t.Errorf("String() = %q, want %q", got, text)
+			}
+			there, here := lsRemote(t, root, tt.git), lsRemote(t, top, got.URL)
+			if there != here {
+				t.Errorf("git finds %q for %s in %s, and %q for %s", there, tt.git, root, here, got.URL)
+			}
+			want := map[bool]string{true: "it uses ssh", false: "refs/heads/"}[tt.ssh]
+			if !strings.Contains(there, want) {
+				t.Errorf("git finds %q for %s, want %q", there, tt.git, want)
+			}
+			compared()
+		}
+	}
+}
+
+// lsRemote returns what git in the folder dir says about the branches of the repository
+// name. It uses no network: in place of ssh, it says that it would use it.
+func lsRemote(t *testing.T, dir, name string) string {
+	t.Helper()
+	cmd := gitcache.Command(t.Context(), dir, "ls-remote", "--", name, "refs/heads/*")
+	cmd.Env = append(cmd.Env, "GIT_SSH_COMMAND=echo it uses ssh >&2; false")
+	out, err := cmd.CombinedOutput()
+	if (err == nil) != strings.Contains(string(out), "refs/heads/") {
+		t.Errorf("git ls-remote %s: %v and %q", name, err, out)
+	}
+	return string(out)
+}
+
+// makeRepo makes a git repository in dir with one commit, whose hash comes from name.
+func makeRepo(t *testing.T, dir, name string) {
+	t.Helper()
+	err := os.MkdirAll(dir, 0o750)
+	if err != nil {
+		t.Fatal(err)
+	}
+	testutil.Git(t, dir, "init", "-q", "-b", "main")
+	testutil.Git(t, dir, "commit", "-q", "--allow-empty", "-m", name)
+}
+
+// TestLocateErrors checks the names that Locate refuses, and a project folder that is
+// not there.
+func TestLocateErrors(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"", "-x"} {
+		_, err := gitcache.Locate(t.TempDir(), name)
+		if !errors.Is(err, gitcache.ErrInvalid) {
+			t.Errorf("Locate(%q) = %v, want ErrInvalid", name, err)
+		}
+	}
+	_, err := gitcache.Locate(filepath.Join(t.TempDir(), "none"), "../lib")
+	if !errors.Is(err, fs.ErrNotExist) || !strings.HasPrefix(err.Error(), "../lib: ") {
+		t.Errorf("err = %v, want fs.ErrNotExist and the name", err)
 	}
 }
 

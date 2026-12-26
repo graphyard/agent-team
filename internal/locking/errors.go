@@ -46,7 +46,7 @@ func (*UnknownLibraryError) Unwrap() error { return ErrUnknownLibrary }
 // the name in project.yaml. It matches [ErrNameMismatch]. A
 // *NameMismatchError is safe for concurrent reads.
 type NameMismatchError struct {
-	Git     string // Git is the git URL of the library.
+	Git     string // Git is the repository of the library, as [gitcache.Repo] prints it.
 	Library string // Library is the name in library.yaml.
 	Project string // Project is the name in project.yaml.
 }

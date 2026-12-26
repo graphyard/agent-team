@@ -74,7 +74,8 @@ func (*LibraryNameError) Unwrap() error { return ErrInvalidProject }
 type LibSpec struct {
 	// Name is the library name.
 	Name string
-	// Git is the git URL of the library.
+	// Git is the git URL of the library, or a path. A relative path counts from Root of
+	// the project.
 	Git string
 	// Ref is a tag, branch or commit.
 	Ref string

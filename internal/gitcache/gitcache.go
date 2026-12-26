@@ -92,6 +92,43 @@ var (
 	scpRE    = regexp.MustCompile(`^(?:[^@/:]+@)?([^@/:]+):(.+)$`)
 )
 
+// Repo is the repository of a library of a project. The zero value names none. It is safe
+// for concurrent reads.
+type Repo struct {
+	Git string // Git is the value of git: as the user wrote it.
+	URL string // URL is what git gets: Git, or the absolute path that Git stands for.
+}
+
+// String returns Git, and behind it URL in parentheses when it is another text.
+func (r Repo) String() string {
+	if r.URL == r.Git {
+		return r.Git
+	}
+	return r.Git + " (" + r.URL + ")"
+}
+
+// Locate returns the repository that gitURL names in a project with the folder root. A
+// relative path counts from root with its links resolved, as git reads it in that folder.
+// As in git, a name is a path when it has no colon, or a slash before the first one.
+// Each other name stays as it is. An empty name, or one that starts with "-", returns an
+// [*InvalidError]. A root that is not there returns an error that matches
+// [os.ErrNotExist]. It is safe for concurrent use.
+func Locate(root, gitURL string) (Repo, error) {
+	err := checkURL(gitURL)
+	if err != nil {
+		return Repo{}, err
+	}
+	first, _, colon := strings.Cut(gitURL, ":")
+	if filepath.IsAbs(gitURL) || colon && !strings.Contains(first, sep) {
+		return Repo{Git: gitURL, URL: gitURL}, nil
+	}
+	dir, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return Repo{}, fmt.Errorf("%s: folder of the project: %w", gitURL, err)
+	}
+	return Repo{Git: gitURL, URL: filepath.Join(dir, gitURL)}, nil
+}
+
 // Item is a library to put in the cache. Name is only for error messages. Git
 // is the URL of the repository and Commit is the full 40-character hash. The
 // zero value is not valid. It is safe for concurrent reads.

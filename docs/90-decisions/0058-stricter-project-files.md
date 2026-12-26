@@ -13,10 +13,12 @@ rules close them.
 - **One document.** A YAML file that a user writes, and the lock file, has one document. A second one is an error, also an
   empty one, and so is an error in the text behind the first. Before, agent-team read only the first document. The keys of the
   others were lost with no message, and a lost key can be one for safety, such as a rule in `deny`.
+- **The project folder.** A relative path in `git:` of a library counts from the folder that holds `.agent-team/`, with its links
+  resolved. The owner decided this on 2026-12-26. Before, it counted from the folder where the command ran. The same project
+  then gave an error in a subfolder, or locked another repository. The lock file keeps the value as the user wrote it.
 - **The check before the lock file.** `lock`, `update` and `init` check every team, the `default_team` and the task file
-  templates with the new lock, before the first write. When one fails, they name each failure, exit with 1, and leave the lock file
-  and `.gitignore` as they were.
-  The owner decided this on 2026-12-26. Before, `lock` checked no team and `update` no template. Both could write a lock file
+  templates with the new lock, before the first write. When one fails, they name each failure, exit with 1, and leave the lock
+  file and `.gitignore` as they were. The owner decided this on 2026-12-26. Before, `lock` checked no team and `update` no template. Both could write a lock file
   that `validate` and `build` then refused, over one that worked. Every team counts, because `--team` can name each one, and
   `update` had this rule already. A team shows its first fault, and a library its first template with a wrong file name.
 - **The commands that only look.** `validate`, `explain` and `task check` still download a locked library that is not in the
@@ -31,6 +33,9 @@ rules close them.
 | Read the first document and print a warning | The command goes on with less than the user wrote, and a script does not see the warning |
 | Merge the documents | No rule says which one wins, and nobody asked for it |
 | Accept a second document that is empty | One rule is simpler: one `---` line at the top. The headers of the protocols have this rule already |
+| Refuse a relative path | A library next to the project, or in it, then needs the absolute path of one user in a file that all share |
+| Count from `.agent-team/`, the folder of `project.yaml` | A lock file that an older version wrote in the root of the project would name other repositories |
+| Write the absolute path into the lock file | It differs on each computer, so the shared file would change with each user |
 | `lock` writes the file and prints a warning | The project then has a lock file that no command accepts, and the good one is gone |
 | `lock` checks only the default team | `build --team` can then fail just after `lock` |
 | `init` writes the lock file of a broken team | The next command that it names, `build`, fails |

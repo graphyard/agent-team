@@ -324,6 +324,15 @@ rebuilt_files: ["bin/"]        # optional: ignored files that a rebuild makes ag
 pass_env: [SSH_AUTH_SOCK]      # names of variables that each member gets too
 ```
 
+**The repository of a library.** `git:` is a git URL or a path. A relative path, such as `../mylib`, `./libs/x` or `mylib`,
+counts from the project folder, which holds `.agent-team/`, as `git` reads it there. When the project folder is a link, it
+counts from the folder behind the link. So a library means one repository in each folder where a command runs. As in git, a
+name is a path when it has no `:`, or a `/` before the first `:`. So `host:lib` is a repository on a host, and
+`./host:lib` is a folder. A name with `~` is not expanded: write the whole path. The lock file and the manifest keep the
+value as it is in `project.yaml`, because the absolute path is another one on each computer. An error names both:
+`mine: ../mylib (/home/me/mylib): ref v9 not found in /home/me/mylib`
+([ADR 0058](90-decisions/0058-stricter-project-files.md)).
+
 **The variables of the members.** `agent-team start` passes only these variables of the caller to the members, with the
 values of the caller. A name that the caller does not have is left out. The reasons for a list are in
 [ADR 0053](90-decisions/0053-start-and-stop.md).

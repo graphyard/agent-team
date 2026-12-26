@@ -137,7 +137,7 @@ type CoreLock struct {
 type LockedLib struct {
 	// Name is the library name.
 	Name string
-	// Git is the git URL from project.yaml.
+	// Git is the value of git: from project.yaml, as the user wrote it.
 	Git string
 	// Ref is the ref from project.yaml.
 	Ref string

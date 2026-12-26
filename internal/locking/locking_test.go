@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -338,6 +339,48 @@ func TestBranchWarning(t *testing.T) {
 	want := "warning: b: ref main is a branch; agent-team update will move it"
 	if len(res.Warnings) != 1 || res.Warnings[0] != want {
 		t.Fatalf("warnings = %v", res.Warnings)
+	}
+}
+
+// TestLibraryFolderErrors checks a project that is nil, and one whose folder is not there,
+// with a library that has a relative path.
+func TestLibraryFolderErrors(t *testing.T) {
+	t.Parallel()
+	const git = "../lib"
+	locked := []project.LockedLib{{Name: "x", Git: git, Ref: "v1", Kind: "tag", Commit: strings.Repeat("a", 40)}}
+	_, err := locking.FetchLibraries(t.Context(), nil, locked, t.TempDir())
+	if !errors.Is(err, project.ErrNilArgument) {
+		t.Errorf("a nil project: %v, want ErrNilArgument", err)
+	}
+	p := proj(project.LibSpec{Name: "x", Git: git, Ref: "v1"})
+	p.Root = filepath.Join(t.TempDir(), "gone")
+	_, lockErr := locking.Lock(t.Context(), p, nil, opts(t, t.TempDir()))
+	_, libsErr := locking.FetchLibraries(t.Context(), p, locked, t.TempDir())
+	for name, err := range map[string]error{"Lock": lockErr, "FetchLibraries": libsErr} {
+		if !errors.Is(err, fs.ErrNotExist) || !strings.HasPrefix(err.Error(), "x: ../lib: folder of the project: ") {
+			t.Errorf("%s: %v, want fs.ErrNotExist with the library and its path", name, err)
+		}
+	}
+}
+
+// TestFetchRelative checks that Fetch reads a relative path from the folder of the
+// project: it gets the library there, and an error names the path and its folder.
+func TestFetchRelative(t *testing.T) {
+	t.Parallel()
+	url := testutil.GitSource(t, map[string]string{"library.yaml": "name: x\n"}, "v1")
+	p := proj(project.LibSpec{Name: "x", Git: "./" + filepath.Base(url), Ref: "v1"})
+	p.Root = filepath.Dir(url)
+	o := opts(t, t.TempDir())
+	l := mustLockWith(t, p, nil, o).Lock
+	o.Fetcher.CacheDir = t.TempDir()
+	err := locking.Fetch(t.Context(), p, l, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Root = filepath.Join(t.TempDir(), "gone")
+	err = locking.Fetch(t.Context(), p, l, o)
+	if err == nil || !errors.Is(err, fs.ErrNotExist) || !strings.HasPrefix(err.Error(), "x: "+p.Libraries[0].Git+": ") {
+		t.Errorf("Fetch: %v, want fs.ErrNotExist with the library and its path", err)
 	}
 }
 
