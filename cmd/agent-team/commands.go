@@ -466,7 +466,8 @@ func (c *call) listSessions() error {
 }
 
 func cmdStart(c *call) error {
-	if len(c.rest) == 0 {
+	// "$dir" is an empty name in a shell that does not have the path of the session.
+	if len(c.rest) == 0 || len(c.rest) == 1 && c.rest[0] == "" {
 		return c.listSessions()
 	}
 	dir, err := c.session()

@@ -77,7 +77,8 @@ func sessionsOf(root string) string {
 // Sessions returns a text for a person with the sessions of the project with the
 // root folder root: one line for each, the newest build last, with its folder as a
 // shell word, and a mark when its core or the holder of its terminals runs. The folders that
-// [session.Open] refuses stand before them. With no session, the text names the
+// [session.Open] refuses stand before them: one line with the count of the ones of
+// an older agent-team, and one line for each other folder. With no session, the text names the
 // command that makes one. It returns an error when it cannot read the folder of
 // the sessions. A core that cannot be read, or a system with no processes to read,
 // only takes the mark away: the text starts and ends nothing.
@@ -88,10 +89,18 @@ func (h *Host) Sessions(root string) (string, error) {
 		return "", err
 	}
 	var b strings.Builder
-	if len(refused) > 0 {
+	others := slices.DeleteFunc(slices.Clone(refused), func(r error) bool { return errors.Is(r, session.ErrOlder) })
+	switch older := len(refused) - len(others); older {
+	case 0:
+	case 1:
+		sayf(&b, "1 session of an older agent-team needs a new build\n")
+	default:
+		sayf(&b, "%d sessions of an older agent-team need a new build\n", older)
+	}
+	if len(others) > 0 {
 		sayf(&b, "start refuses these folders:\n")
 	}
-	for _, r := range refused {
+	for _, r := range others {
 		sayf(&b, "%v\n", r)
 	}
 	if len(all) == 0 {
