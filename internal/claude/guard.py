@@ -138,13 +138,11 @@ class Parser:
     holds the place of each one that is gone, and clean the end of the text that has
     none. others holds the texts with a continued line that bash reads one more time,
     without it: a substitution in backquotes, and a text in single quotes, which can be
-    the script of a trap.
-    misread is true when a comment ends in a backslash: a person can take the next
-    line for a part of it, so the guard takes no value from such a text."""
+    the script of a trap."""
 
     def __init__(self, text, commands, scopes, texts):
         self.text, self.pos, self.commands, self.scopes, self.texts = text, 0, commands, scopes, texts
-        self.lists, self.unsure, self.misread = (), False, False
+        self.lists, self.unsure = (), False
         self.joined, self.clean, self.others = [], 0, []
 
     def inner(self, scope):
@@ -198,7 +196,9 @@ class Parser:
                 self.pos += 1
             elif self.next() == "#":
                 end = self.text.find("\n", self.pos)
-                self.misread = self.misread or end > 0 and self.text[end - 1] == "\\"
+                if end > 0 and self.text[end - 1] == "\\":
+                    raise Refusal("parse", "a comment ends in a backslash, so the next line looks like a part of it, and in "
+                                  "some places bash takes it so. Write the comment with no backslash at its end")
                 self.pos = len(self.text) if end < 0 else end
             else:
                 return
@@ -603,7 +603,6 @@ class Parser:
         parser = Parser(text, self.commands, self.scopes, self.texts)
         self.substitution((None,), scope, parser)
         self.others += [parser.text] * (CONTINUED in match.group(1)) + parser.others
-        self.misread = self.misread or parser.misread
 
     def array(self, scope):
         while True:
@@ -695,8 +694,7 @@ def parse(text, texts=None, scope=()):
     commands = []
     parser = Parser(text, commands, itertools.count(1), dict(texts or {}))
     parser.read_list((None,), scope)
-    # A name that the text does not have gets no value from set_texts.
-    set_texts(commands, "" if parser.misread else "\n".join([parser.text] + parser.others), parser.unsure)
+    set_texts(commands, "\n".join([parser.text] + parser.others), parser.unsure)
     return commands
 
 

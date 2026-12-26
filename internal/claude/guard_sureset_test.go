@@ -393,6 +393,9 @@ func TestGuardKeepsSureVariable(t *testing.T) {
 // before it reads a token, but not in a comment or in single quotes.
 const continued = "\\\n"
 
+// noBackslash is what the refusal of a comment that ends in a backslash asks for.
+const noBackslash = "Write the comment with no backslash at its end"
+
 // splitName returns name on one line, and split over two and three lines.
 func splitName(name string) []string {
 	return []string{
@@ -500,17 +503,14 @@ func TestGuardRefusesHardContinuedLines(t *testing.T) {
 	for _, call := range splitOperators() {
 		add(ruleParse, "{set}; "+call+"; {rm}")
 	}
-	add(ruleDestructive,
-		"{set}; true ${Y:"+continued+"-a}; {rm}", "{set}; true ${"+continued+"Y:-a}; {rm}",
-		"{set}; true ${Y:-a"+continued+"}; {rm}", "{set}; true # c"+continued+"true; {rm}",
-		"{set}; true `true # c\\"+continued+"`; {rm}")
-	// bash joins a comment in two subshells that start as arithmetic does, so this rm does not run.
-	add(ruleRemoval, "((: # c"+continued+"rm -r /usr\n) )")
+	add(ruleParse, "{set}; true # c"+continued+"true; {rm}", "{set}; true `true # c\\"+continued+"`; {rm}")
+	add(ruleDestructive, "{set}; true ${Y:"+continued+"-a}; {rm}", "{set}; true ${"+continued+"Y:-a}; {rm}",
+		"{set}; true ${Y:-a"+continued+"}; {rm}")
 	// No operator and no expansion is split.
 	add(pass, "{set}; true &&"+continued+"{rm}", "{set}; true a"+continued+">/dev/null; {rm}",
 		"{set}; true $(true a"+continued+" b); {rm}", continued+"2>/dev/null true; {set}; {rm}")
-	if len(want) != 33 {
-		t.Fatalf("%d calls, want 33", len(want))
+	if len(want) != 32 {
+		t.Fatalf("%d calls, want 32", len(want))
 	}
 	for i, decision := range manyDecisions(t, commands) {
 		if decision != want[commands[i]] {
@@ -522,6 +522,51 @@ func TestGuardRefusesHardContinuedLines(t *testing.T) {
 	for i, decision := range manyDecisions(t, joined) {
 		if decision == ruleParse {
 			t.Errorf("%q: decision %q", joined[i], decision)
+		}
+	}
+}
+
+// TestGuardRefusesCommentWithBackslash puts a cd behind a comment that ends in a
+// backslash, before a plain rm of a relative path. bash says in which folder the rm
+// runs: it joins the comment with the next line in some places only. The guard
+// refuses the comment, and its reason says what to write.
+func TestGuardRefusesCommentWithBackslash(t *testing.T) {
+	t.Parallel()
+	const folder = "/tmp"
+	cases := []struct {
+		call   string
+		moves  bool
+		reason string
+	}{
+		{"((: # c" + continued + "cd /tmp\n{rm}) )", false, noBackslash},
+		{"( (: # c" + continued + "cd /tmp\n{rm}) )", true, noBackslash},
+		{": `: # c\\" + continued + "cd /tmp\n{rm}`", true, noBackslash},
+		// bash and the guard join each line in backquotes, so no cd is there.
+		{": `: # c" + continued + "cd /tmp\n{rm}`", false, ruleRemoval + ":"},
+		{"{rm}", false, ruleRemoval + ":"},
+		// These pass: no line is behind the backslash, or it is not in a comment.
+		{"(cd /tmp; {rm}); : # c\\\\", true, ""},
+		{"(cd /tmp; : '# c" + continued + "'; {rm})", true, ""},
+	}
+	forms := make([]string, 0, len(cases))
+	for _, c := range cases {
+		forms = append(forms, strings.Replace(c.call, shapeRm, `rec "$PWD"`, 1))
+	}
+	folders := recorded(t, forms)
+	f := newGuardFixture(t)
+	g := newGuardHook(t, f, memberDev)
+	compared := testutil.CountCases(t, 7)
+	for i, c := range cases {
+		compared()
+		if len(folders[i]) != 1 || (folders[i][0] == folder) != c.moves {
+			t.Errorf("%q: bash runs the rm in %q, want %s: %t", c.call, folders[i], folder, c.moves)
+		}
+		call, reason := strings.Replace(c.call, shapeRm, "rm -f notes", 1), ""
+		if commandDecisions(t, g, f.root, strings.TrimSpace, []string{call})[0] != pass {
+			reason = refusalReason(t, g, hookInput(t, guardBash, f.root, commandInput(call)))
+		}
+		if (reason == "") != (c.reason == "") || !strings.Contains(reason, c.reason) {
+			t.Errorf("%q: reason %q, want %q in it", c.call, reason, c.reason)
 		}
 	}
 }
@@ -556,9 +601,6 @@ func TestGuardFindsRemovalBehindContinuedLine(t *testing.T) {
 func TestGuardPlainRemovalAfterContinuedLine(t *testing.T) {
 	t.Parallel()
 	calls := []string{
-		"TREE={v}; # c" + continued + "TREE+=/../../usr\n",
-		"TREE={v}; # c" + continued + "TR" + continued + "EE+=/../../usr\n",
-		"TREE=/usr; false && # c" + continued + "TREE={v}\n",
 		"TREE={v}; trap '# c" + continued + "TREE=/usr' DEBUG; ",
 		"TREE={v}; trap $'# c" + continued + "TREE=/usr' DEBUG; ",
 		"TREE={v}; trap 'TR" + continued + "EE=/usr' DEBUG; ",
@@ -589,8 +631,8 @@ func TestGuardPlainRemovalAfterContinuedLine(t *testing.T) {
 				commands[i], args[i], decision, ruleRemoval)
 		}
 	}
-	if compared != 15 {
-		t.Errorf("compared %d calls, want 15", compared)
+	if compared != 12 {
+		t.Errorf("compared %d calls, want 12", compared)
 	}
 }
 
