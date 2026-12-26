@@ -26,6 +26,9 @@ rules close them.
   template. Both could write a lock file that `validate` and `build` then refused, over one that worked. Every team counts,
   because `--team` can name each one, and `update` had this rule already. A team shows its first fault, and a library
   its first template with a wrong file name.
+  So a team that the project does not use can stop `lock` too. For a broken team of a library, use a `ref` of the library that
+  works, or repair the team with a patch in the project. `core:teams/default` fails when the path of the project has one of
+  `*`, `?`, `[`, `]` or `\`: rename or move the project. A lock file that is already there still works.
 - **The commands that only look.** `validate`, `explain` and `task check` still download a locked library that is not in the
   cache. They write nothing into the project. The owner decided this on 2026-12-26. The design said that they write nothing,
   and the page is now right. The lock file names the commit, so the download cannot change what the command says, and a user

@@ -443,9 +443,11 @@ and names the missing library. *(Builder-check call.)*
    locked libraries, run `agent-team update [<name>...]`: it re-resolves the
    named libraries (all of them if none are named).
 
-   `lock`, `update` and `init` check with the new lock what `validate` and
-   `build` check: every team the project can build, the `default_team`, and
-   the task file templates in effect (section 8). They print each failure,
+   `lock`, `update` and `init` check with the new lock every team the
+   project can build, the `default_team`, and the task file templates in
+   effect (section 8). `validate` and `build` check only one team, but `build`
+   checks more of it, for example that no two of its plugins have one name.
+   `lock`, `update` and `init` print each failure,
    then `agent-team: lock file not changed`, and exit with 1. The lock file and
    `.gitignore` stay as they were. So a broken library or team shows at once
    ([ADR 0006](90-decisions/0006-tool-source-follow-ups.md),

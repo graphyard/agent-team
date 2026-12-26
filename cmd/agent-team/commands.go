@@ -172,9 +172,8 @@ func (c *call) warn(res *locking.Result) {
 	}
 }
 
-// checkLock checks with the lock l what validate and build check: each team, the
-// default team of the project and the task file templates. It prints each failure, and
-// then returns errNotChanged.
+// checkLock checks with the lock l each team, the default team of the project and the
+// task file templates. It prints each failure, and then returns errNotChanged.
 func (c *call) checkLock(p *project.Project, l *project.Lock, o locking.Options) error {
 	env, err := resolve.OpenNoPrepare(c.ctx, p, l, o)
 	if err != nil {
