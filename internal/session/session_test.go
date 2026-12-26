@@ -1222,6 +1222,24 @@ func TestBuildDefaultID(t *testing.T) {
 	}
 }
 
+// TestBuildNameFromSessionFile checks a session with no --id whose session file names
+// the team: the new ID has that name, and a member can use the folder of the session.
+func TestBuildNameFromSessionFile(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	p := newProject(t, root, nil, nil)
+	file := filepath.Join(root, "session.yaml")
+	writeFile(t, file, "name: other\nmembers:\n  lead: {with: {env: {PLACE: \"{{session.dir}}\"}}}\n")
+	dir := build(t, open(t, p, t.TempDir()), session.Options{SessionFile: file, Now: fixedNow})
+	if !strings.HasPrefix(filepath.Base(dir), "other-") {
+		t.Errorf("the session is %s, want the name of the session file at the start", filepath.Base(dir))
+	}
+	data, err := os.ReadFile(filepath.Clean(filepath.Join(dir, "manifest.json")))
+	if want := `"PLACE": "` + dir + `"`; err != nil || !strings.Contains(string(data), want) {
+		t.Errorf("the manifest lacks %s, %v", want, err)
+	}
+}
+
 // TestBuildResolvesOnce checks that Build resolves the team with the variables of the
 // session only. The model of a member is the session ID here, so a resolution with
 // empty variables gives a persona that the schema refuses.

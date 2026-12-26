@@ -138,6 +138,9 @@ func TestLibraryPath(t *testing.T) {
 				f.from(dir).mustOK(t, nameFetch)
 				first.same(t, "the cache", cachedLibraries(t, f))
 			}
+			if built := first["the libraries of the build"]; !strings.Contains(built, `"git": "`+f.url+`"`) {
+				t.Errorf("the manifest lacks the value as written, %s:\n%s", f.url, built)
+			}
 		})
 	}
 }

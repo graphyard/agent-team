@@ -384,6 +384,23 @@ func TestTaskTemplateNameError(t *testing.T) {
 	}
 }
 
+// TestTaskTemplateNamesOfEachLibrary checks that the error names the first wrong
+// file of each library, and no template that lacks a field.
+func TestTaskTemplateNamesOfEachLibrary(t *testing.T) {
+	t.Parallel()
+	env := templateEnv(t, libFiles{tmplFolder + tmplRelease + ".md": "no fields"},
+		libFiles{tmplFolder + "a.txt": "x", tmplFolder + "b.txt": "x"},
+		libFiles{tmplFolder + "c.txt": "x"})
+	_, err := resolve.TaskTemplates(env)
+	want := errors.Join(
+		&resolve.TaskTemplateNameError{File: libOne + ":" + tmplFolder + "a.txt"},
+		&resolve.TaskTemplateNameError{File: libTwo + ":" + tmplFolder + "c.txt"},
+	).Error()
+	if err == nil || err.Error() != want {
+		t.Errorf("err = %v, want\n%s", err, want)
+	}
+}
+
 // briefHeaderOf returns the text of change-brief up to and including the line
 // of HOW TO REPORT, that is, the header fields of a member brief.
 func briefHeaderOf(t *testing.T) string {
