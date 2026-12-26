@@ -2398,10 +2398,16 @@ starts with a command, next to a repository `../repo`):
 - `echo y >../repo/f`: a write over a file.
 - `gzip ../repo/f`: a compressor. The content is in a new file.
 
-Three slips have no line. A variable that the call sets counts as set, also when bash
-skips the assignment: `false && D=/tmp/x; rm -f "$D"/*` names `/*`. An `rm` with `-r`
-or `"${D:?}"` is stricter. A `mktemp` that fails leaves its variable empty, so
-`rm -f "$D/x"` names `/x`, and a `coordinator` can remove a file of an open task.
+Three slips have no line. A variable that the call sets counts as set for a plain `rm`
+with no `"${D:?}"`, also when it has no value then (`B-266`). Each form here names `/*`
+(`TestGuardPlainRemovalOfLostVariable`). bash skips the assignment in
+`false && D=/tmp/x; rm -f "$D"/*`. It runs a list that `&` ends in another shell, as in
+`D=/tmp/x && true & wait; rm -f "$D"/*` and
+`D=$(mktemp -d) && true & wait; rm -f "$D"/*`. A builtin of the call takes the value away
+in `D=/tmp/x; unset {D,Q}; rm -f "$D"/*`. An `rm` with `-r` or `"${D:?}"` is stricter,
+and refuses each of them. The second slip: a `mktemp` that fails leaves its variable
+empty, so `rm -f "$D/x"` names `/x`. The third: a `coordinator` can remove a file of an
+open task.
 
 **Reads of secrets.** The rule `secret-read` holds for each member, also one
 with no git class, and so do the next two rules. A secret is

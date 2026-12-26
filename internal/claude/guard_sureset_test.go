@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/graphyard/agent-team/internal/testutil"
 )
 
 // The parts of a shape: the assignment of D, the recursive rm of D, and two
@@ -382,6 +384,42 @@ func TestGuardKeepsSureVariable(t *testing.T) {
 		forms = append(forms, "TREE="+keptValue+"; "+call+`; rec "$TREE"`)
 	}
 	checkSet(t, setCount{calls: 26, passes: 26}, commands, forms)
+}
+
+// TestGuardPlainRemovalOfLostVariable reads the forms that the docs name for a
+// plain rm of a variable that the call sets and bash loses. bash says, with rec in
+// place of rm, that the variable is empty. Each form passes, and the same form with
+// rm -r, or with ${D:?}, is refused.
+//
+// The forms are no list in the docs: TestGuardRemovalNotCovered runs each line of
+// the list before them with the real rm, and these name /*.
+func TestGuardPlainRemovalOfLostVariable(t *testing.T) {
+	t.Parallel()
+	const removal = `rm -f "$D"/*`
+	slips := testutil.PagePart(t, designPage, " slips have no line. ", "\n\n")
+	commands, forms := []string{}, []string{}
+	for i, form := range strings.Split(slips, "`") {
+		if i%2 == 0 || !strings.HasSuffix(form, removal) {
+			continue // The text between two forms, or another code.
+		}
+		set := strings.TrimSuffix(form, removal)
+		commands = append(commands, form, set+`rm -r "$D"/*`, set+`rm -f "${D:?}"/*`)
+		forms = append(forms, strings.ReplaceAll(set, "$(mktemp -d)", keptValue)+`rec "$D"`)
+	}
+	if len(forms) != 4 {
+		t.Fatalf("the docs name %d forms, want 4", len(forms))
+	}
+	want := []string{pass, ruleDestructive, ruleRemoval}
+	for i, got := range manyDecisions(t, commands) {
+		if got != want[i%len(want)] {
+			t.Errorf("%s: decision %q, want %q", commands[i], got, want[i%len(want)])
+		}
+	}
+	for i, args := range recorded(t, forms) {
+		if !slices.Equal(args, []string{""}) {
+			t.Errorf("%s: bash gives %q, want one empty value", forms[i], args)
+		}
+	}
 }
 
 // guardWords are the builtins and the keywords of bash, and each word that the guard
