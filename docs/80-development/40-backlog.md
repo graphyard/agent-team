@@ -135,6 +135,7 @@ None.
 | [B-255](backlog/B-255.md) | Small findings of the cleanup command | bug | open | product | Task 2026-12-24-task-cleanup, `review-reviewer.md`, R2-1 of "Review round 2", and `verdict-2-adversarial-reviewer.md`, V2-1 to V2-3 |
 | [B-269](backlog/B-269.md) | Small findings of the scripts | bug | open | tooling | report-developer.md of the task 2026-12-25-start-ready, section "Fix round 2", "Follow-ups of this round"; finding N1 of the task |
 | [B-270](backlog/B-270.md) | Bring the numbers on the ready rule up to date | docs | open | docs | Findings V2-1 and V2-2 of the verdict on the task 2026-12-25-start-ready (`B-265`) |
+| [B-271](backlog/B-271.md) | Count a session with an older manifest schema as an old session | bug | blocked | product | report-developer.md of the task 2026-12-26-start-lists-sessions, section "Follow-ups of round 1" |
 
 ## Done
 
