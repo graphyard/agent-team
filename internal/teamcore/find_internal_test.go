@@ -4,6 +4,7 @@
 package teamcore
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -60,45 +61,57 @@ func TestRunningTeam(t *testing.T) {
 	}
 }
 
+// The ends of the line of the session of a team, when its core does not run and when
+// it runs.
+const (
+	endStopped = "built 2026-01-02 10:00:00 UTC"
+	endRuns    = endStopped + ", runs"
+)
+
+// listed returns the text of Sessions for the session of tm, whose line has the end
+// end.
+func (tm *team) listed(end string) string {
+	return "sessions of " + tm.root + ", the newest last:\n'" + tm.dir + "' (team t, " + end + ")"
+}
+
+// unlisted returns the text of Sessions for a project with no session.
+func (tm *team) unlisted() string {
+	return "no session of " + tm.root + " to start. Make one: agent-team build"
+}
+
 // TestSessions checks the text of Sessions for a project with the one session of
 // the fake, which runs, and that no program runs for it. The order of several
 // sessions, and each kind of entry, are in TestStartLists of cmd/agent-team.
 func TestSessions(t *testing.T) {
 	t.Parallel()
-	line := func(tm *team, end string) string {
-		return "sessions of " + tm.root + ", the newest last:\n'" + tm.dir + "' (team t, " + end + ")"
-	}
-	const stopped = "built 2026-01-02 10:00:00 UTC"
-	const runs = stopped + ", runs"
-	none := func(tm *team) string { return "no session of " + tm.root + " to start. Make one: agent-team build" }
 	manifest := func(tm *team) string { return filepath.Join(tm.dir, "manifest.json") }
 	compared := testutil.CountCases(t, 8)
 	for name, prepare := range map[string]func(tm *team) string{
-		"a core": func(tm *team) string { return line(tm, runs) },
+		"a core": func(tm *team) string { return tm.listed(endRuns) },
 		"only its holder": func(tm *team) string {
 			tm.fake.end(tm.core().Serve)
-			return line(tm, runs)
+			return tm.listed(endRuns)
 		},
 		"no core": func(tm *team) string {
 			tm.fake.stop(coreName)
 			tm.addCore(900, roleServe, coreName, tm.configHome()+"-2") // Its name plays no part.
-			return line(tm, stopped)
+			return tm.listed(endStopped)
 		},
 		"another core that cannot be read": func(tm *team) string {
 			tm.unreadable(900)
-			return line(tm, runs)
+			return tm.listed(endRuns)
 		},
 		"no process folder": func(tm *team) string {
 			tm.host.Proc = "/none"
-			return line(tm, stopped)
+			return tm.listed(endStopped)
 		},
 		"refused": func(tm *team) string {
 			tm.write(manifest(tm), "")
-			return "start refuses these folders:\n" + manifest(tm) + ": unexpected end of JSON input\n" + none(tm)
+			return "start refuses these folders:\n" + manifest(tm) + ": unexpected end of JSON input\n" + tm.unlisted()
 		},
 		"no session": func(tm *team) string {
 			tm.check(os.Rename(filepath.Dir(tm.dir), filepath.Join(tm.root, "away")))
-			return none(tm)
+			return tm.unlisted()
 		},
 		"no folder": func(tm *team) string {
 			tm.check(os.Rename(filepath.Dir(tm.dir), filepath.Join(tm.root, "away")))
@@ -122,6 +135,58 @@ func TestSessions(t *testing.T) {
 			}
 			if calls := tm.fake.lines(); len(calls) > 0 {
 				t.Errorf("calls %q, want none", calls)
+			}
+		})
+	}
+}
+
+// olderProject is a project with the count older of sessions of an older
+// agent-team, with a broken folder, and with a session that start accepts.
+type olderProject struct {
+	older          int
+	broken, usable bool
+}
+
+// prepare makes the project from tm and returns the text of Sessions for it.
+func (p olderProject) prepare(tm *team) string {
+	tm.t.Helper()
+	sessions := filepath.Dir(tm.dir)
+	want := []string{
+		"",
+		"1 session of an older agent-team needs a new build\n",
+		"2 sessions of an older agent-team need a new build\n",
+	}[p.older]
+	for i := range p.older {
+		tm.write(filepath.Join(sessions, fmt.Sprintf("old-%d", i), "manifest.json"), `{"schema": 1}`)
+	}
+	if p.broken {
+		file := filepath.Join(sessions, "broken", "manifest.json")
+		tm.write(file, "")
+		want += "start refuses these folders:\n" + file + ": unexpected end of JSON input\n"
+	}
+	if p.usable {
+		return want + tm.listed(endRuns)
+	}
+	tm.check(os.Rename(tm.dir, filepath.Join(tm.root, "away")))
+	return want + tm.unlisted()
+}
+
+// TestSessionsOfOlder checks that the sessions of an older agent-team share one line
+// with their count, before the folders that have another reason and before the
+// sessions. Each wanted text names the command agent-team build one time at most.
+func TestSessionsOfOlder(t *testing.T) {
+	t.Parallel()
+	compared := testutil.CountCases(t, 3*2*2)
+	for i := range 3 * 2 * 2 {
+		p := olderProject{older: i / 4, broken: i/2%2 == 1, usable: i%2 == 1}
+		t.Run(fmt.Sprintf("%+v", p), func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			tm := running(t)
+			want := p.prepare(tm)
+			got, err := tm.host.Sessions(tm.root)
+			if err != nil || got != want {
+				t.Errorf("Sessions = %q, %v\nwant %q", got, err, want)
 			}
 		})
 	}

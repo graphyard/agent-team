@@ -20,8 +20,9 @@ import (
 // as the build wrote it, in its place.
 var ErrFolder = errors.New("not a usable session folder")
 
-// errOlder is the reason for a session that has not each field of its manifest.
-const errOlder = "%s: built by an older agent-team: build again"
+// ErrOlder matches the error of [Open] for a session of an older agent-team, whose
+// manifest has not each field. Such an error matches [ErrFolder] too.
+var ErrOlder = fmt.Errorf("%w: built by an older agent-team", ErrFolder)
 
 // folderError is the reason of an [ErrFolder], without the text of ErrFolder.
 type folderError string
@@ -29,6 +30,13 @@ type folderError string
 func (e folderError) Error() string { return string(e) }
 
 func (folderError) Unwrap() error { return ErrFolder }
+
+// olderError is the folder of an [ErrOlder].
+type olderError string
+
+func (e olderError) Error() string { return string(e) + ": built by an older agent-team: build again" }
+
+func (olderError) Unwrap() error { return ErrOlder }
 
 // Session is a built session folder, as [Open] reads it. The zero value names
 // no folder. A Session is safe for concurrent reads.
@@ -95,7 +103,7 @@ func Open(dir string) (*Session, error) {
 		return refuse("%s: schema %d, want %d", filepath.Join(abs, manifestFile), m.Schema, manifestSchema)
 	}
 	if m.SessionDir == "" || m.PassEnv == nil {
-		return refuse(errOlder, abs)
+		return nil, olderError(abs)
 	}
 	built, err := os.Stat(m.SessionDir)
 	if err != nil || !os.SameFile(info, built) {
@@ -106,7 +114,7 @@ func Open(dir string) (*Session, error) {
 	}
 	members, err := readMembers(abs, &m)
 	if err != nil {
-		return refuse("%v", err)
+		return nil, err
 	}
 	// The time is only for a list of sessions, so a bad one refuses no session.
 	at, _ := time.Parse(time.RFC3339, m.BuildTime) //nolint:errcheck // The zero time says it.
@@ -131,7 +139,7 @@ func DirOf(config string) string {
 }
 
 // readMembers returns the members of the session folder dir with the manifest m,
-// in the order of members.json.
+// in the order of members.json. Its error matches [ErrFolder].
 func readMembers(dir string, m *manifest) ([]Member, error) {
 	var doc struct {
 		Members []herdr.RunSpec `json:"members"`
@@ -139,7 +147,7 @@ func readMembers(dir string, m *manifest) ([]Member, error) {
 	file := filepath.Join(dir, herdrDir, membersFile)
 	err := readJSON(file, &doc)
 	if err != nil {
-		return nil, err
+		return nil, folderError(err.Error())
 	}
 	if len(doc.Members) == 0 {
 		return nil, folderError(file + " has no member")
@@ -148,7 +156,7 @@ func readMembers(dir string, m *manifest) ([]Member, error) {
 	for _, r := range doc.Members {
 		private := m.Members[r.Name].HCSession
 		if private == "" {
-			return nil, folderError(fmt.Sprintf(errOlder, dir))
+			return nil, olderError(dir)
 		}
 		mode, _ := m.Members[r.Name].Persona["permission_mode"].(string) //nolint:errcheck,revive // "" is no mode.
 		members = append(members, Member{Name: r.Name, Mode: mode, Args: r.Args, HCSession: private})

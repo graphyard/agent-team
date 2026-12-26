@@ -138,8 +138,8 @@ func TestStartLists(t *testing.T) {
 // sessions, next to the session "mine".
 func TestStartListsEntry(t *testing.T) {
 	t.Parallel()
-	// Each case makes the entry file, and returns the reason of a refusal, or "" for
-	// an entry that the list leaves out.
+	// Each case makes the entry file, and returns its lines, or "" for an entry that
+	// the list leaves out.
 	compared := testutil.CountCases(t, 8)
 	for name, prepare := range map[string]func(t *testing.T, b *builtTeam, file string) string{
 		"notes.txt": func(t *testing.T, _ *builtTeam, file string) string {
@@ -158,28 +158,28 @@ func TestStartListsEntry(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			return file + " is not a session folder"
+			return refusedTitle + file + " is not a session folder\n"
 		},
 		"no-manifest": func(t *testing.T, _ *builtTeam, file string) string {
 			t.Helper()
 			write(t, filepath.Join(file, "x"), "")
-			return "read session: open " + file + "/manifest.json: no such file or directory"
+			return refusedTitle + "read session: open " + file + "/manifest.json: no such file or directory\n"
 		},
 		"broken": func(t *testing.T, _ *builtTeam, file string) string {
 			t.Helper()
 			write(t, filepath.Join(file, manifestName), "")
-			return file + "/manifest.json: unexpected end of JSON input"
+			return refusedTitle + file + "/manifest.json: unexpected end of JSON input\n"
 		},
 		"older": func(t *testing.T, b *builtTeam, file string) string {
 			t.Helper()
 			b.add(t, "older", nil)
 			b.change(t, file, map[string]any{"pass_env": nil})
-			return file + ": built by an older agent-team: build again"
+			return "1 session of an older agent-team needs a new build\n"
 		},
 		"copied": func(t *testing.T, b *builtTeam, file string) string {
 			t.Helper()
 			testutil.CopyTree(t, b.dir, file)
-			return file + ": the folder was moved or copied from " + b.dir + ": build again"
+			return refusedTitle + file + ": the folder was moved or copied from " + b.dir + ": build again\n"
 		},
 		"moved": func(t *testing.T, b *builtTeam, file string) string {
 			t.Helper()
@@ -189,17 +189,14 @@ func TestStartListsEntry(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			return file + ": the folder was moved or copied from " + from + ": build again"
+			return refusedTitle + file + ": the folder was moved or copied from " + from + ": build again\n"
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
 			b := listedTeam(t)
-			lines := ""
-			if reason := prepare(t, b, filepath.Join(b.sessions(), name)); reason != "" {
-				lines = refusedTitle + reason + "\n"
-			}
+			lines := prepare(t, b, filepath.Join(b.sessions(), name))
 			want := listing(t, lines+listTitle(b.root)+"'"+b.sessions()+mineLine)
 			if r := b.exec(nameStart); r != want {
 				t.Errorf("%+v\nwant %+v", r, want)
@@ -295,26 +292,50 @@ func TestStartListNeedsProject(t *testing.T) {
 	}
 }
 
-// TestStartArguments checks the arguments that are no request for the list: an
-// empty name is the working folder of the process, and two folders are an error.
+// TestStartArguments checks the arguments that ask for the list: an empty name
+// too, as "$dir" gives it in a new shell, and with each flag. Two folders are an
+// error with no list.
 func TestStartArguments(t *testing.T) {
 	t.Parallel()
 	b := listedTeam(t)
-	here, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
+	task := filepath.Join(b.root, "task.md")
+	write(t, task, "Do it.")
+	list := listing(t, listTitle(b.root)+"'"+b.sessions()+mineLine)
+	compared := testutil.CountCases(t, 7)
 	for _, c := range []struct {
 		args []string
 		want result
 	}{
-		{[]string{""}, failure("read session: open " + here + "/manifest.json: no such file or directory")},
+		{nil, list},
+		{[]string{""}, list},
+		{[]string{dashes, ""}, list},
+		{[]string{taskFlag, task}, list},
+		{[]string{taskFlag, task, ""}, list},
+		{[]string{"", ""}, listing(t, "")},
 		{[]string{"a", "b"}, listing(t, "")},
 	} {
-		r := b.exec(append([]string{nameStart}, c.args...)...)
-		t.Logf("start %q: %+v", c.args, r)
-		if r != c.want {
+		if r := b.exec(append([]string{nameStart}, c.args...)...); r != c.want {
 			t.Errorf("start %q: %+v\nwant %+v", c.args, r, c.want)
 		}
+		compared()
 	}
+}
+
+// TestStartEmptyNameInSession checks that an empty name does not start the session
+// of the working folder.
+// It is not parallel, because it changes the working folder of the process.
+func TestStartEmptyNameInSession(t *testing.T) {
+	programs := marks(t)
+	b := listedTeam(t, "PATH="+programs, "HOME=/none", "CLAUDE_CODE_OAUTH_TOKEN=QWERTZUIOPYXCVBNMLKJ")
+	remove(t, filepath.Join(b.proc, "5", "cmdline"))
+	t.Chdir(b.dir)
+	exec := b.from("")
+	want := listing(t, listTitle(b.root)+"'"+b.sessions()+strings.Replace(mineLine, ", runs", "", 1))
+	if r := exec(nameStart, ""); r != want {
+		t.Errorf("%+v\nwant %+v", r, want)
+	}
+	wantAbsent(t, filepath.Join(programs, "claude.ran"))
+	// The control: the session of this folder can start.
+	exec(nameStart, b.dir)
+	readFile(t, filepath.Join(programs, "claude.ran"))
 }

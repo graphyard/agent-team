@@ -105,9 +105,11 @@ func noPrivateName(t *testing.T, o *opened) string {
 	return o.dir
 }
 
+// older is the end of the reason for a session of an older agent-team.
+const older = "/refused: built by an older agent-team: build again"
+
 // openRefusals returns the cases of TestOpenRefuses by their names.
 func openRefusals() map[string]openRefusal {
-	const older = "built by an older agent-team: build again"
 	move := func(t *testing.T, o *opened) string {
 		t.Helper()
 		to := filepath.Join(filepath.Dir(o.dir), "moved")
@@ -211,6 +213,9 @@ func TestOpenRefuses(t *testing.T) {
 			_, err = session.Open(c.change(t, o))
 			if !errors.Is(err, session.ErrFolder) || !strings.Contains(err.Error(), c.want) {
 				t.Errorf("Open = %v, want ErrFolder with %q", err, c.want)
+			}
+			if old := c.want == older; errors.Is(err, session.ErrOlder) != old {
+				t.Errorf("Open = %v matches ErrOlder: %v, want %v", err, !old, old)
 			}
 		})
 	}

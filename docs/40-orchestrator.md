@@ -334,10 +334,10 @@ project. Its name plays no part. `stop` and `status` print `session: <folder>` f
 program. With no such team, with more than one, or with a core whose environment cannot be read, the command does nothing and lists the
 teams that it found: a guess could end the wrong team.
 
-`start` always needs the folder, because no core tells which build to start. With none, it starts nothing. It lists the sessions of
-the project on stderr, and exits 2. Each line has the path as a shell word, the team, the time of the build and the mark `runs`
-for a team that runs. The newest build stands last, and the usage line follows. The folders that `start` refuses stand before the sessions, with the
-reason. With no session, the text names `agent-team build`
+`start` always needs the folder, because no core tells which build to start. With none, or with an empty name, it starts nothing.
+It lists the sessions of the project on stderr, and exits 2. Each line has the path as a shell word, the team, the time of the build and the mark `runs`
+for a team that runs. The newest build stands last, and the usage line follows. The folders that `start` refuses stand before the sessions: one line
+with the count of the sessions of an older agent-team, and a line with the reason for each other folder. With no session, the text names `agent-team build`
 ([ADR 0057](90-decisions/0057-start-lists-the-sessions.md)).
 
 `agent-team stop [--keep] [<session>]`: refuse from a terminal of the core, which the chain of parents of the command shows, and
