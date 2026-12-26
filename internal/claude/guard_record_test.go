@@ -358,6 +358,7 @@ developer | xargs rm -r <l | the paths come when it runs. Write each path in ful
 developer | chmod -R u+w $D | literal absolute paths
 developer | git clean -fdx x | literal absolute paths
 developer | [[ a | [[ is open
+developer | echo ${ | ${ is open
 developer | case x in a b) ls;; esac | a case pattern has no )
 developer | for x in a; do echo $(ls; | it ends too early
 developer | env >f | Name the variables, as in ~printenv HOME PATH > <file>~
@@ -389,7 +390,7 @@ func TestGuardReasons(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
 	fill := strings.NewReplacer("{repo}", f.root, "~", "`").Replace
-	compared := testutil.CountCases(t, 37)
+	compared := testutil.CountCases(t, 38)
 	for _, row := range tableRows(t, reasonCases, 3) {
 		command, want := fill(row[1]), fill(row[2])
 		input := hookInput(t, guardBash, f.worktree, commandInput(command))

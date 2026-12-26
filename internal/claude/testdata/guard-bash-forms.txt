@@ -15,6 +15,11 @@ echo `rm -f "{task2}/new.txt"`
 if [[ a =~ (a|#) ]]; then rm -f {task2}/new.txt; fi%Nif [[ a == a ]]; then :; fi
 for i in a; do [[ $i =~ (a|#) ]] || continue; rm -f {task2}/new.txt%N[[ -n $i ]]; done
 while read -r l; do [[ $l =~ ^(#|$) ]] && continue; rm -f {task2}/new.txt%N[[ -n $l ]]; done <<<a
+# An operator ends the pattern behind ==, and parentheses in a pattern can be in others.
+[[ b == a||(a == a) ]] && rm -f {task2}/new.txt
+[[ a == a&&(a == a) ]] && rm -f {task2}/new.txt
+[[ b == a||( a == a # (%N) ]] && rm -f {task2}/new.txt
+[[ a != @(b|c(a)) ]] && rm -f {task2}/new.txt
 # A \" in backquotes in double quotes is a quote.
 echo "`rm -f \"{task2}/new.txt\"`"
 F={task2}; echo "`rm -f \"$F/new.txt\"`"
@@ -72,16 +77,22 @@ echo "`rm -f \"{tmp}/x/a\"`"
 time make test
 time -p make test
 time -- rm -f {tmp}/x/a
+time --rm -f {task2}/new.txt
 rm -f $'{tmp}/x/a\0zz'
 echo 'a\%N${x\'
 D={tmp}/x; printf 'a%s' "$D"; rm -r "$D/a"
 D={tmp}/x; printf '100%% done' {D,E}; rm -r "$D/a"
 D={tmp}/x; printf -- '%s' 'a%n' {D,E}; rm -r "$D/a"
 D={tmp}/x; F=a%n; printf -v y '%s' "$F" {D,E}; rm -r "$D/a"
+D={tmp}/x; printf -vy '%s' 'a%n' {D,E}; rm -r "$D/a"
 # The guard refuses these, and bash does nothing that it refuses in plain words.
 == destructive, harmless
 # %% now has the form of %n with a blank flag.
 D={tmp}/x; printf '100%% now' {D,E}; rm -r "$D/a"
+== parse, harmless
+# bash cannot read a ( behind == in these.
+[[ a == a(a) ]] && echo a
+[[ a == @""(a) ]] && echo a
 # The guard refuses these on each system, and only bash 5.3 or later runs them.
 == parse
 echo ${ rm -f {task2}/new.txt; }
