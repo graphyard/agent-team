@@ -16,6 +16,8 @@ rules close them.
 - **The project folder.** A relative path in `git:` of a library counts from the folder that holds `.agent-team/`, with its links
   resolved. The owner decided this on 2026-12-26. Before, it counted from the folder where the command ran. The same project
   then gave an error in a subfolder, or locked another repository. The lock file keeps the value as the user wrote it.
+  A `..` behind a link is the parent of the folder that the link names, as in git. So agent-team looks at the folders of such a
+  path, and one that is not there is an error, also when the library is in the cache.
   A lock file that an older version wrote from a subfolder can name a commit of that other repository. The commands then stop
   with an error of git, and `lock` does too, because it keeps a locked commit. `agent-team update <library>` repairs the file.
 - **The check before the lock file.** `lock`, `update` and `init` check every team, the `default_team` and the task file
@@ -38,6 +40,7 @@ rules close them.
 | Accept a second document that is empty | One rule is simpler: one `---` line at the top. The headers of the protocols have this rule already |
 | Refuse a relative path | A library next to the project, or in it, then needs the absolute path of one user in a file that all share |
 | Count from `.agent-team/`, the folder of `project.yaml` | A lock file that an older version wrote in the root of the project would name other repositories |
+| Remove each `..` from the text of the path | Behind a link, the path then names another folder than git uses, and `lock` takes another repository with no message |
 | Write the absolute path into the lock file | It differs on each computer, so the shared file would change with each user |
 | `lock` writes the file and prints a warning | The project then has a lock file that no command accepts, and the good one is gone |
 | `lock` checks only the default team | `build --team` can then fail just after `lock` |

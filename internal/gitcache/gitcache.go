@@ -111,8 +111,8 @@ func (r Repo) String() string {
 // relative path counts from root with its links resolved, as git reads it in that folder.
 // As in git, a name is a path when it has no colon, or a slash before the first one.
 // Each other name stays as it is. An empty name, or one that starts with "-", returns an
-// [*InvalidError]. A root that is not there returns an error that matches
-// [os.ErrNotExist]. It is safe for concurrent use.
+// [*InvalidError]. A root that is not there, or a folder before a ".." that is not there,
+// returns an error that matches [os.ErrNotExist]. It is safe for concurrent use.
 func Locate(root, gitURL string) (Repo, error) {
 	err := checkURL(gitURL)
 	if err != nil {
@@ -126,7 +126,19 @@ func Locate(root, gitURL string) (Repo, error) {
 	if err != nil {
 		return Repo{}, fmt.Errorf("%s: folder of the project: %w", gitURL, err)
 	}
-	return Repo{Git: gitURL, URL: filepath.Join(dir, gitURL)}, nil
+	repo := Repo{Git: gitURL, URL: dir + sep + gitURL}
+	// The parent of a link is the parent of its target, and Clean does not know the links.
+	up := strings.LastIndex(repo.URL+sep, "/../")
+	if up >= 0 {
+		up += len("/..")
+		dir, err = filepath.EvalSymlinks(repo.URL[:up])
+		if err != nil {
+			return Repo{}, fmt.Errorf("%s: %w", repo, err)
+		}
+		repo.URL = dir + repo.URL[up:]
+	}
+	repo.URL = filepath.Clean(repo.URL)
+	return repo, nil
 }
 
 // Item is a library to put in the cache. Name is only for error messages. Git

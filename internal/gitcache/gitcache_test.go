@@ -180,14 +180,14 @@ func TestLocate(t *testing.T) {
 	for _, name := range []string{"project/x", "lib", "project/lib", "project/my lib", "project/a:b", "far/lib"} {
 		makeRepo(t, filepath.Join(top, name), name)
 	}
-	err = os.Symlink(work, link)
-	if err != nil {
-		t.Fatal(err)
-	}
+	makeLinks(t, map[string]string{link: work, work + "/out": top + "/far/lib", work + "/twice": "out"})
 	tests := []struct {
 		git, url string
 		ssh      bool
 	}{
+		{"out/../lib", top + "/far/lib", false},
+		{"twice/../lib", top + "/far/lib", false},
+		{"./x//../out/.././lib", top + "/far/lib", false},
 		{"./x", work + "/x", false},
 		{"../lib", top + "/lib", false},
 		{"lib", work + "/lib", false},
@@ -201,7 +201,7 @@ func TestLocate(t *testing.T) {
 		{"a@b@localhost:o", "a@b@localhost:o", true},
 		{"ssh://git@localhost/o/r", "ssh://git@localhost/o/r", true},
 	}
-	compared := testutil.CountCases(t, 12*2)
+	compared := testutil.CountCases(t, 15*2)
 	for _, tt := range tests {
 		for _, root := range []string{work, link} {
 			got, err := gitcache.Locate(root, tt.git)
@@ -221,6 +221,87 @@ func TestLocate(t *testing.T) {
 				t.Errorf("git finds %q for %s, want %q", there, tt.git, want)
 			}
 			compared()
+		}
+	}
+}
+
+// TestLocatePaths asks the operating system which folder each relative path of up to 4
+// parts names in the folder of the project, and checks that the result of Locate names
+// the same one. For a path that is not there, Locate must name no folder.
+func TestLocatePaths(t *testing.T) {
+	t.Parallel()
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Each path of 4 parts stays below base, so no folder of the machine counts.
+	top := filepath.Join(base, "a", "b", "c")
+	work, link := filepath.Join(top, "project"), filepath.Join(top, "far", "project")
+	for _, dir := range []string{"here", "project/here", "project/dir/here", "far/here", "far/folder/here"} {
+		err = errors.Join(err, os.MkdirAll(filepath.Join(top, dir), dirPerm))
+	}
+	err = errors.Join(err, os.WriteFile(filepath.Join(work, "file"), nil, filePerm))
+	if err != nil {
+		t.Fatal(err)
+	}
+	makeLinks(t, map[string]string{link: work, work + "/away": "../far/folder", work + "/twice": "away"})
+	compared := testutil.CountCases(t, 8*(1+9+81+729)*2)
+	there := testutil.CountCases(t, 1192)
+	for _, root := range []string{work, link} {
+		for _, name := range relativePaths() {
+			if checkLocate(t, root, name) {
+				there()
+			}
+			compared()
+		}
+	}
+}
+
+// relativePaths returns each relative path of up to 4 parts. The first part is not
+// empty, because such a path is absolute.
+func relativePaths() []string {
+	parts := []string{"here", "dir", "away", "twice", "file", "none", "..", ".", ""}
+	longest := parts[:8]
+	paths := slices.Clone(longest)
+	for range 3 {
+		longer := make([]string, 0, len(longest)*len(parts))
+		for _, path := range longest {
+			for _, part := range parts {
+				longer = append(longer, path+"/"+part)
+			}
+		}
+		longest = longer
+		paths = append(paths, longer...)
+	}
+	return paths
+}
+
+// checkLocate compares the result of Locate for the path name with what the operating
+// system finds, and tells whether the path is there.
+func checkLocate(t *testing.T, root, name string) bool {
+	t.Helper()
+	want, wantErr := os.Stat(root + "/" + name)
+	repo, err := gitcache.Locate(root, name)
+	var got fs.FileInfo
+	if err == nil {
+		got, err = os.Stat(repo.URL)
+	}
+	if wantErr == nil && !os.SameFile(got, want) {
+		t.Errorf("Locate(%s, %s) = %+v, %v, want the folder of the path", root, name, repo, err)
+	}
+	if wantErr != nil && got != nil && got.IsDir() {
+		t.Errorf("Locate(%s, %s) = %+v, want no folder: %v", root, name, repo, wantErr)
+	}
+	return wantErr == nil
+}
+
+// makeLinks makes each link of links, which maps the path of a link to its target.
+func makeLinks(t *testing.T, links map[string]string) {
+	t.Helper()
+	for link, target := range links {
+		err := os.Symlink(target, link)
+		if err != nil {
+			t.Fatal(err)
 		}
 	}
 }
@@ -262,6 +343,20 @@ func TestLocateErrors(t *testing.T) {
 	_, err := gitcache.Locate(filepath.Join(t.TempDir(), "none"), "../lib")
 	if !errors.Is(err, fs.ErrNotExist) || !strings.HasPrefix(err.Error(), "../lib: ") {
 		t.Errorf("err = %v, want fs.ErrNotExist and the name", err)
+	}
+	// The library is there, but git does not go through a folder that is not.
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	makeRepo(t, filepath.Join(root, "repo"), "repo")
+	const name = "none/../repo"
+	if out := lsRemote(t, root, name); strings.Contains(out, "refs/heads/") {
+		t.Errorf("git finds %q for %s", out, name)
+	}
+	_, err = gitcache.Locate(root, name)
+	if !errors.Is(err, fs.ErrNotExist) || !strings.HasPrefix(err.Error(), name+" ("+root+"/"+name+"): ") {
+		t.Errorf("err = %v, want fs.ErrNotExist, the name and its folder", err)
 	}
 }
 
