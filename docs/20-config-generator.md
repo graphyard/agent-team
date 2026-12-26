@@ -2557,7 +2557,8 @@ Three rules say where the guard looks:
 - **A, each place of a call.** A git command of the table is refused at each
   place of a call: as a command, as the words of a program that does not only
   read (`flock <file> git config a.b c`), and in the text of a quoted word that
-  such a program can run (`git rebase --exec 'git config a.b c'`). The programs
+  such a program can run (`git rebase --exec 'git config a.b c'`). A continued line in
+  such a text counts as bash reads it (`TestGuardQuotedLinesAgreeWithBash`). The programs
   that only read or print their words are the list `ONLY_READ` of the guard
   script, for example `echo` and `grep`. The words of `git commit`,
   `git log` and the other commands of `GIT_TEXTS` are texts too, and so is the

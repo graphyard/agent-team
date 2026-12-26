@@ -5,6 +5,7 @@ package claude_test
 
 import (
 	"fmt"
+	"maps"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -258,6 +259,68 @@ func TestGuardGitFormsAgreeWithGit(t *testing.T) {
 	check(pass, harmless, template.decisions(t, g, harmless))
 	for _, line := range wrong {
 		t.Error(line)
+	}
+}
+
+// quotedLines returns texts that hold a git command or a copy over the git config,
+// each as a quoted word, with the rule that refuses the command. The command is
+// whole, and split at each place with a continued line, also behind a comment and
+// behind a text that the parser cannot read.
+func quotedLines() map[string]string {
+	found := map[string]string{
+		// A quoted text in backquotes in a quoted text.
+		"$'`run-text \\'git con\\\\\\\\\\nfig x.y z\\'`'": ruleGitCfg,
+	}
+	quotes := [][2]string{{"'", "'"}, {`"`, `"`}, {"$'", "'"}, {`$'run-text \'`, `\''`}}
+	add := func(text, rule string) {
+		for _, quote := range quotes {
+			for _, before := range []string{
+				"", "# c" + continued, "true # c" + continued, "true a#b; ",
+				"# c" + continued + "true; # d" + continued, "cat <<E\nE\n", "cat <<E\nE\n# c" + continued,
+			} {
+				found[quote[0]+before+text+quote[1]] = rule
+			}
+		}
+	}
+	for _, command := range [][2]string{
+		{"git config x.y z", ruleGitCfg},
+		{"cp x .git/config", ruleProtected},
+		// It only reads: the split of the text as written can refuse it.
+		{"git config user.mail", pass},
+	} {
+		add(command[0], command[1])
+		for at := range len(command[0]) + 1 {
+			add(command[0][:at]+continued+command[0][at:], command[1])
+		}
+	}
+	return found
+}
+
+// TestGuardQuotedLinesAgreeWithBash gives each of quotedLines to a program that can
+// run it. bash decides which command runs, with functions in place of git and cp.
+// The guard refuses each text that runs one.
+func TestGuardQuotedLinesAgreeWithBash(t *testing.T) {
+	t.Parallel()
+	const stand = `run-text() { eval "$1"; }; git() { [ "$*" != "config x.y z" ] || rec ran; }; ` +
+		`cp() { [ "$2" != .git/config ] || rec ran; }; eval `
+	rules := quotedLines()
+	texts := slices.Sorted(maps.Keys(rules))
+	ran := recorded(t, expandAll([]string{stand + "{w}"}, "{w}", texts...))
+	decisions := manyDecisions(t, expandAll([]string{"run-text {w}"}, "{w}", texts...))
+	runs, needless := 0, 0
+	for i, text := range texts {
+		if len(ran[i]) > 0 {
+			runs++
+			if decisions[i] != rules[text] {
+				t.Errorf("%q: bash runs the command, decision %q, want %q", text, decisions[i], rules[text])
+			}
+		} else if decisions[i] != pass {
+			needless++
+		}
+	}
+	if len(texts) != 1625 || runs != 865 || needless != 177 {
+		t.Errorf("%d texts, bash runs the command of %d, and %d others are refused, want 1625, 865 and 177",
+			len(texts), runs, needless)
 	}
 }
 

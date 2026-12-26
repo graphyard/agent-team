@@ -1694,10 +1694,12 @@ def plain_word(text):
 def text_commands(word):
     """Return the commands in the text of a quoted word, as lists of words. The
     split is coarse: each operator and each blank separates, also in quotes, and
-    an empty word is a dash."""
+    an empty word is a dash. A text with a continued line is read joined, and then
+    also as it is written."""
     if not re.search(r"\s", word.value):
         return []
-    text = VARIABLE.sub(lambda m: expanded(m[0], {}) if m[2] in KNOWN else m[0], word.value)
+    text = joined_lines(word.value) + ("\n" + word.value) * (CONTINUED in word.value)
+    text = VARIABLE.sub(lambda m: expanded(m[0], {}) if m[2] in KNOWN else m[0], text)
     text = re.sub(r"['\"]", "", re.sub(r"(?<!\S)(''|\"\")(?!\S)", "-", text))
     parts = [re.findall(r"[^\s<>]+", part) for part in re.split(r"[;&|()`{}\n]+", text)]
     return [[plain_word(w) for w in part] for part in parts if part]
