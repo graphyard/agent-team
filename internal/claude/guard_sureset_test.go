@@ -362,7 +362,7 @@ func TestGuardBuiltinsAgreeWithBash(t *testing.T) {
 			}
 		}
 	}
-	checkSet(t, setCount{calls: 24781, lost: 22591, passes: 86, needless: 1105}, commands, forms)
+	checkSet(t, setCount{calls: 24781, lost: 22591, passes: 84, needless: 1105}, commands, forms)
 }
 
 // TestGuardKeepsSureVariable puts calls that change no variable of the delete
@@ -377,13 +377,221 @@ func TestGuardKeepsSureVariable(t *testing.T) {
 		"export Y=a", "declare -r Y=a", "unset Y", "mapfile -t Y </dev/null", "readarray -t Y </dev/null", "wait",
 		"Y[1]=a", "Y=(a b)", `echo "${X:-a}" "${X:0:2}" "${X: 1}" "${Y[@]}" "${Y[1]}" "${#X}" "${!Y[@]}" "${!Y*}"`,
 		`echo "${X%/*}" "${X//a/b}"`, "echo a >/dev/null", "echo {a,b}", "for i in 1 2; do echo $i; done",
+		// A character that is only text, a name that a program gets, and a name behind another letter.
+		`read -r -p '$5 ' Y </dev/null`, "read -r -p '`a`' Y </dev/null", "echo source",
+		"echo a" + continued + "TREE", "echo a" + continued + "IFS",
 	}
 	commands, forms := make([]string, 0, len(calls)), make([]string, 0, len(calls))
 	for _, call := range calls {
 		commands = append(commands, "TREE=/tmp/x/d; "+call+`; rm -r "$TREE/a"`)
 		forms = append(forms, "TREE="+keptValue+"; "+call+`; rec "$TREE"`)
 	}
-	checkSet(t, setCount{calls: 26, passes: 26}, commands, forms)
+	checkSet(t, setCount{calls: 31, passes: 31}, commands, forms)
+}
+
+// continued is the end of a line that goes on in the next one. bash takes it out
+// before it reads a token, but not in a comment or in single quotes.
+const continued = "\\\n"
+
+// splitName returns name on one line, and split over two and three lines.
+func splitName(name string) []string {
+	return []string{
+		name, name[:1] + continued + name[1:], name[:1] + continued + name[1:2] + continued + name[2:],
+	}
+}
+
+// commentedCalls returns each call of an assignment, a change of the variable
+// TREE and removal, with each choice of the operators, and a comment that ends in
+// a backslash before one or more of the three commands.
+func commentedCalls(value, removal, unquoted string) []string {
+	var calls []string
+	add := func(change, remove string) {
+		for places := 1; places < 1<<3; places++ {
+			commands := []string{"TREE=" + value, change, remove}
+			for i := range commands {
+				if places>>i&1 == 1 {
+					commands[i] = "# c" + continued + commands[i]
+				}
+			}
+			calls = append(calls, joinShape(commands)...)
+		}
+	}
+	for _, name := range splitName("TREE") {
+		for _, change := range []string{"=/usr", "+=/../../usr", "[0]=/usr"} {
+			add(name+change, removal)
+		}
+	}
+	for _, name := range splitName("IFS") {
+		add(name+"=/", unquoted)
+	}
+	return calls
+}
+
+// TestGuardCommentsAgreeWithBash puts a comment that ends in a backslash before
+// the commands of a call. bash does not join such a line with the next one, so the
+// next line can change the variable, also when it splits the name.
+func TestGuardCommentsAgreeWithBash(t *testing.T) {
+	t.Parallel()
+	commands := commentedCalls("/tmp/x/d", `rm -r "$TREE/a"`, "rm -r $TREE/a")
+	forms := commentedCalls(keptValue, `rec "$TREE"`, "rec $TREE")
+	checkSet(t, setCount{calls: 3024, lost: 1764, needless: 672}, commands, forms)
+}
+
+// TestGuardContinuedLinesAgreeWithBash splits each way to change a variable, and
+// each way to name one in the rm, at each place with a continued line. The guard
+// refuses each call where bash gives the rm another value.
+func TestGuardContinuedLinesAgreeWithBash(t *testing.T) {
+	t.Parallel()
+	var commands, forms []string
+	split := func(before, text, after, form, formAfter string) {
+		for at := range len(text) + 1 {
+			whole := text[:at] + continued + text[at:]
+			commands = append(commands, before+whole+after)
+			forms = append(forms, form+whole+formAfter)
+		}
+	}
+	for _, change := range otherChanges() {
+		for _, name := range []string{"D", "${M#a}"} {
+			split("M=aD; D=/tmp/x/d; ", strings.ReplaceAll(change, "{w}", name), `; rm -r "$D/a"`,
+				"M=aD; D="+keptValue+"; ", `; rec "$D"`)
+		}
+	}
+	const kept, lost = "/tmp/x/d", "/usr"
+	for _, values := range [][4]string{
+		{kept, lost, keptValue, "/other"}, {lost, kept, "/other", keptValue},
+	} {
+		for _, use := range []string{"$TREE", `"$TREE"`, "${TREE}", `"${TREE}"`, `"${TREE:?}"`} {
+			split("T="+values[0]+"; TREE="+values[1]+"; rm -r -- ", use, "/a",
+				"T="+values[2]+"; TREE="+values[3]+"; rec ", "")
+		}
+	}
+	checkSet(t, setCount{calls: 2995, lost: 2539, passes: 88, needless: 256}, commands, forms)
+}
+
+// splitOperators returns calls with one continued line inside an operator or the
+// start of an expansion, for each one that the guard knows.
+func splitOperators() []string {
+	calls := []string{
+		"true &^& true", "true &^>/dev/null", "false |^| true", "true |^& true", "case a in a) true;^; esac",
+		"case a in a) true;^& b) true;; esac", "true <^<<x", "true <^&0", "true <^>/dev/null", "true <^(true)",
+		"true >^>/dev/null", "true >^&1", "true >^|/dev/null", "true >^(true)", "(^(true))", "true $^(true)",
+		"true $^{Y}", "true $^[1]", "true $^'a'", `true $^"a"`, "true 2^>/dev/null", "true 10^>/dev/null",
+		"true 0^</dev/null",
+	}
+	for i, call := range calls {
+		calls[i] = strings.Replace(call, "^", continued, 1)
+	}
+	return calls
+}
+
+// TestGuardRefusesHardContinuedLines names the calls that the guard refuses
+// although the variable keeps its value: a continued line inside an operator or an
+// expansion, and a comment that ends in a backslash.
+func TestGuardRefusesHardContinuedLines(t *testing.T) {
+	t.Parallel()
+	fill := strings.NewReplacer(shapeSet, "D=/tmp/x/d", shapeRm, `rm -r "$D/a"`)
+	commands, want := []string{}, map[string]string{}
+	add := func(rule string, calls ...string) {
+		for _, call := range calls {
+			commands = append(commands, fill.Replace(call))
+			want[fill.Replace(call)] = rule
+		}
+	}
+	for _, call := range splitOperators() {
+		add(ruleParse, "{set}; "+call+"; {rm}")
+	}
+	add(ruleDestructive,
+		"{set}; true ${Y:"+continued+"-a}; {rm}", "{set}; true ${"+continued+"Y:-a}; {rm}",
+		"{set}; true ${Y:-a"+continued+"}; {rm}", "{set}; true # c"+continued+"true; {rm}",
+		"{set}; true `true # c\\"+continued+"`; {rm}")
+	// bash joins a comment in two subshells that start as arithmetic does, so this rm does not run.
+	add(ruleRemoval, "((: # c"+continued+"rm -r /usr\n) )")
+	// No operator and no expansion is split.
+	add(pass, "{set}; true &&"+continued+"{rm}", "{set}; true a"+continued+">/dev/null; {rm}",
+		"{set}; true $(true a"+continued+" b); {rm}", continued+"2>/dev/null true; {set}; {rm}")
+	if len(want) != 33 {
+		t.Fatalf("%d calls, want 33", len(want))
+	}
+	for i, decision := range manyDecisions(t, commands) {
+		if decision != want[commands[i]] {
+			t.Errorf("%q: decision %q, want %q", commands[i], decision, want[commands[i]])
+		}
+	}
+	// The same operators in one piece can be read.
+	joined := strings.Split(strings.ReplaceAll(strings.Join(splitOperators(), "\x00"), continued, ""), "\x00")
+	for i, decision := range manyDecisions(t, joined) {
+		if decision == ruleParse {
+			t.Errorf("%q: decision %q", joined[i], decision)
+		}
+	}
+}
+
+// TestGuardFindsRemovalBehindContinuedLine hides the rm, or its path, from a guard
+// that reads two subshells as arithmetic, or backquotes as other text. bash decides
+// that the rm gets the folder /usr.
+func TestGuardFindsRemovalBehindContinuedLine(t *testing.T) {
+	t.Parallel()
+	calls := []string{
+		"((:; {rm} /us" + continued + "r) )", "((: 'a'; {split} /usr) )",
+		"`{rm} '/tmp/x/." + continued + "./../usr'`",
+	}
+	commands := expandAll(expandAll(calls, "{split}", "r"+continued+"m -r"), shapeRm, "rm -r")
+	forms := expandAll(expandAll(calls, "{split}", "r"+continued+"ec"), shapeRm, "rec")
+	args, compared := recorded(t, forms), 0
+	for i, decision := range manyDecisions(t, commands) {
+		compared++
+		runs := len(args[i]) == 1 && filepath.Clean(args[i][0]) == "/usr"
+		if !runs || decision != ruleDestructive && decision != ruleRemoval {
+			t.Errorf("%q: bash gives %q, decision %q", commands[i], args[i], decision)
+		}
+	}
+	if compared != 3 {
+		t.Errorf("compared %d calls, want 3", compared)
+	}
+}
+
+// TestGuardPlainRemovalAfterContinuedLine hides a second assignment behind a
+// continued line, before a plain rm. bash decides that the variable has not its
+// value, and the rule for removals refuses each call.
+func TestGuardPlainRemovalAfterContinuedLine(t *testing.T) {
+	t.Parallel()
+	calls := []string{
+		"TREE={v}; # c" + continued + "TREE+=/../../usr\n",
+		"TREE={v}; # c" + continued + "TR" + continued + "EE+=/../../usr\n",
+		"TREE=/usr; false && # c" + continued + "TREE={v}\n",
+		"TREE={v}; trap '# c" + continued + "TREE=/usr' DEBUG; ",
+		"TREE={v}; trap $'# c" + continued + "TREE=/usr' DEBUG; ",
+		"TREE={v}; trap 'TR" + continued + "EE=/usr' DEBUG; ",
+		"TREE={v}; trap $'TR" + continued + "EE=/usr' DEBUG; ",
+		"TREE={v}; trap '# c" + continued + "TR" + continued + "EE=/usr' DEBUG; ",
+		"TREE={v}; trap $'# c" + continued + "TR" + continued + "EE=/usr' DEBUG; ",
+		// The parser reads no here-document, and goes on behind it.
+		"TREE={v}; trap 'cat <<E\nE\n# c" + continued + "TR" + continued + "EE=/usr' DEBUG; ",
+		"TREE={v}; trap 'cat <<E; T" + continued + "REE=/usr\nE' DEBUG; ",
+		"TREE={v}; trap 'cat <<E; : \\a; T" + continued + "REE=/usr\nE' DEBUG; ",
+		"`: 'a'; TREE={v}; T" + continued + "REE+=/x; {rm}`",
+		"`TREE={v}; trap '# c\\" + continued + "TR\\" + continued + "EE=/usr' DEBUG; {rm}`",
+		"T={v}; TREE=/usr; T" + continued + "=$TREE; TREE=$T; ",
+	}
+	commands, forms := make([]string, 0, len(calls)), make([]string, 0, len(calls))
+	for _, call := range calls {
+		if !strings.Contains(call, shapeRm) {
+			call += shapeRm
+		}
+		commands = append(commands, strings.NewReplacer("{v}", "/tmp/x/d", shapeRm, `rm -f "$TREE/a"`).Replace(call))
+		forms = append(forms, strings.NewReplacer("{v}", keptValue, shapeRm, `rec "$TREE"`).Replace(call))
+	}
+	args, compared := recorded(t, forms), 0
+	for i, decision := range manyDecisions(t, commands) {
+		compared++
+		if !slices.ContainsFunc(args[i], isLost) || decision != ruleRemoval {
+			t.Errorf("%q: bash gives %q, decision %q, want another value and %q",
+				commands[i], args[i], decision, ruleRemoval)
+		}
+	}
+	if compared != 15 {
+		t.Errorf("compared %d calls, want 15", compared)
+	}
 }
 
 // TestGuardPlainRemovalOfLostVariable reads the forms that the docs name for a

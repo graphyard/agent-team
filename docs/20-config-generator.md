@@ -2098,6 +2098,13 @@ substitutions `$( )`, backquotes, `<( )` and `>( )`; arithmetic `$(( ))` and
 assignments and shell keywords and finds the program. It reads each
 substitution as a command too, also inside double quotes.
 
+A backslash at the end of a line continues the line before the guard reads a word,
+so a split name such as `$TR\` and `EE` is one name. It continues no line in a
+comment and in `'...'`, as in bash (`TestGuardContinuedLinesAgreeWithBash`,
+`TestGuardCommentsAgreeWithBash`). In backquotes it continues
+each line. A call with a continued line inside an operator, such as `&&` or `$(`, is
+refused, because it is hard to read and nothing needs it.
+
 The guard reads the program of a command behind these programs only:
 
 - the wrappers `builtin`, `command`, `doas`, `env`, `exec`, `nice`, `nohup`,
@@ -2282,6 +2289,8 @@ own place of the member, and none can hold more than the member made there
 - Nothing in the call can change the variable without its name in plain sight. So no
   variable is surely set in a call with one of these (`TestGuardBuiltinsAgreeWithBash`):
   - the name `IFS`, or `coproc`,
+  - a comment that ends in a backslash, because a person can take the next line for a part of
+    the comment, or a continued line inside `${ }` (`TestGuardRefusesHardContinuedLines`),
   - arithmetic, such as `$(( ))`, `-eq` in `[[ ]]`, or an index that is no number,
   - a name from a variable, as in `${!N}`, `declare -n` or `declare -i`,
   - the command `source`, `.`, `eval`, `alias`, `bind`, `compgen`, `enable`, `fc` or `let`, a

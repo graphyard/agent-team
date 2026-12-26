@@ -121,34 +121,84 @@ class Command:
 INDEX = re.compile(r"\w*\[(?![@*]\]|\d+\])[^\]]*\]?.*=", re.S)
 PLACE = re.compile(r"[!#]?\w+(?:\[(?![@*]\]|\d+\])|:(?![-=?+]|\s*\d+(?::\d+)?\}))|!\w+(?!\w|\[|[*@]\})|.*@P\}", re.S)
 CALCULATES = ("-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-v")
+CONTINUED = "\\\n"
+# A text in which each continued line is one for bash: it has no start of a comment or of single quotes, and no other
+# escape.
+JOINABLE = re.compile(r"(?:[^'#\\]+|\\\n)*")
+# An operator, or the start of an expansion, from its first character on.
+OPERATOR_PAIR = re.compile(r"&[&>]|\|[|&]|;[;&]|<[<&>(]|>[>&|(]|\(\(|\$[({\['\"]|\d[<>]")
 
 
 class Parser:
     """unsure is true when the text has a coprocess, or arithmetic outside a
-    substitution in backquotes: each can set a variable that the text does not name."""
+    substitution in backquotes: each can set a variable that the text does not name.
+
+    text loses each continued line before the parser reads the token there, as in
+    bash. So it keeps those of a comment and of single quotes, and only those. joined
+    holds the place of each one that is gone, and clean the end of the text that has
+    none. others holds the texts with a continued line that bash reads one more time,
+    without it: a substitution in backquotes, and a text in single quotes, which can be
+    the script of a trap.
+    misread is true when a comment ends in a backslash: a person can take the next
+    line for a part of it, so the guard takes no value from such a text."""
 
     def __init__(self, text, commands, scopes, texts):
         self.text, self.pos, self.commands, self.scopes, self.texts = text, 0, commands, scopes, texts
-        self.lists, self.unsure = (), False
+        self.lists, self.unsure, self.misread = (), False, False
+        self.joined, self.clean, self.others = [], 0, []
 
     def inner(self, scope):
         return scope + (next(self.scopes),)
 
+    def join(self, start):
+        """Take the continued lines out of the text from start on, up to the next
+        character that can start a comment, single quotes or an escape. Refuse one
+        inside an operator: such a call is hard to read."""
+        if start < self.clean:
+            return
+        end = JOINABLE.match(self.text, start).end()
+        pieces = self.text[start:end].split(CONTINUED)
+        self.clean = start
+        for piece in pieces[:-1]:
+            self.clean += len(piece)
+            self.joined.append(self.clean)
+        self.clean += len(pieces[-1])
+        if len(pieces) > 1:
+            self.text = self.text[:start] + "".join(pieces) + self.text[end:]
+            if any(OPERATOR_PAIR.match(self.text, p - 1) for p in self.splits(start, self.clean + 1) if p > 0):
+                raise unreadable("a line ends inside an operator")
+
     def at(self, prefix):
+        self.join(self.pos)
         return self.text.startswith(prefix, self.pos)
 
     def next(self):
+        self.join(self.pos)
         return self.text[self.pos:self.pos + 1]
 
+    def splits(self, start, end):
+        """Return the places of the continued lines that are gone from start to end."""
+        return [p for p in self.joined if start <= p < end]
+
+    def read_again(self, text):
+        """Keep a text in single quotes with its lines joined."""
+        if CONTINUED in text:
+            self.others.append(joined_lines(text))
+
+    def written(self, start):
+        """Return the text from start to here as the call has it, with its continued
+        lines. So the guard takes no value for an expansion that has one."""
+        places = [start] + self.splits(start + 1, self.pos) + [self.pos]
+        return CONTINUED.join(self.text[a:b] for a, b in zip(places, places[1:]))
+
     def skip(self, newlines=False):
-        """Skip blanks, continued lines and comments between two tokens."""
+        """Skip blanks and comments between two tokens."""
         while self.pos < len(self.text):
             if self.next() in (" ", "\t") or newlines and self.next() == "\n":
                 self.pos += 1
-            elif self.at("\\\n"):
-                self.pos += 2
             elif self.next() == "#":
                 end = self.text.find("\n", self.pos)
+                self.misread = self.misread or end > 0 and self.text[end - 1] == "\\"
                 self.pos = len(self.text) if end < 0 else end
             else:
                 return
@@ -403,12 +453,10 @@ class Parser:
             elif char in WORD_END:
                 break
             elif char == "\\":
-                escaped = self.text[self.pos + 1:self.pos + 2]
+                value.append(self.text[self.pos + 1:self.pos + 2])
+                kinds.append("\0")
+                quoted = True
                 self.pos += 2
-                if escaped != "\n":
-                    value.append(escaped)
-                    kinds.append("\0")
-                    quoted = True
                 continue
             elif char in "'\"" or self.at("$'") or self.at('$"'):
                 for text, kind in self.quoted(scope):
@@ -429,7 +477,7 @@ class Parser:
             # An expansion: the word keeps it as written.
             expanded = True
             splits.append(len(value))
-            value.append(self.text[here:self.pos])
+            value.append(self.written(here))
             kinds.append(UNKNOWN)
         if self.pos == start:
             raise unreadable("a word is missing")
@@ -444,13 +492,16 @@ class Parser:
             if not match:
                 raise unreadable("a quote is open")
             self.pos = match.end()
-            return [(ESCAPE.sub(unescape, match.group(1)), "\0")]
+            text = ESCAPE.sub(unescape, match.group(1))
+            self.read_again(text)
+            return [(text, "\0")]
         if self.next() == "'":
             end = self.text.find("'", self.pos + 1)
             if end < 0:
                 raise unreadable("a quote is open")
             text = self.text[self.pos + 1:end]
             self.pos = end + 1
+            self.read_again(text)
             return [(text, "\0")]
         self.pos += 2 if self.next() == "$" else 1
         pieces, value = [], []
@@ -458,8 +509,8 @@ class Parser:
             here, char = self.pos, self.next()
             if not char:
                 raise unreadable("a quote is open")
-            if char == "\\" and self.text[self.pos + 1:self.pos + 2] in ("$", "`", '"', "\\", "\n"):
-                value.append(self.text[self.pos + 1].replace("\n", ""))
+            if char == "\\" and self.text[self.pos + 1:self.pos + 2] in ("$", "`", '"', "\\"):
+                value.append(self.text[self.pos + 1])
                 self.pos += 2
                 continue
             if char == "`":
@@ -468,7 +519,7 @@ class Parser:
                 value.append(char)
                 self.pos += 1
                 continue
-            pieces += [("".join(value), "\0"), (self.text[here:self.pos], UNKNOWN)]
+            pieces += [("".join(value), "\0"), (self.written(here), UNKNOWN)]
             value = []
         self.pos += 1
         return pieces + [("".join(value), "\0")]
@@ -509,7 +560,7 @@ class Parser:
     def arithmetic(self, start, scope):
         """Read arithmetic up to its )). Return False, and read nothing, when
         the text is two subshells and not arithmetic."""
-        before, commands = self.pos, len(self.commands)
+        before, commands = (self.text, self.pos, self.joined[:], self.clean), len(self.commands)
         self.pos, depth = start, 0
         while self.pos < len(self.text):
             if self.nested(scope):
@@ -525,18 +576,21 @@ class Parser:
                     break
                 depth -= 1
             self.pos += 1
-        self.pos = before
+        self.text, self.pos, self.joined, self.clean = before
         del self.commands[commands:]
         return False
 
     def braces(self, scope):
-        if PLACE.match(self.text, self.pos):
+        start = self.pos
+        if PLACE.match(self.text, start):
             self.unsure = True
         while self.next() != "}":
             if not self.next():
                 raise unreadable("${ is open")
             if not self.nested(scope):
                 self.pos += 1
+        if self.splits(start, self.pos + 1):
+            self.unsure = True
         self.pos += 1
 
     def backquote(self, scope):
@@ -544,8 +598,12 @@ class Parser:
         if not match:
             raise unreadable("a backquote is open")
         self.pos = match.end()
-        text = re.sub(r"\\([`\\$])", r"\1", match.group(1))
-        self.substitution((None,), scope, Parser(text, self.commands, self.scopes, self.texts))
+        # bash takes each continued line out of backquotes, also in a comment and in quotes.
+        text = re.sub(r"\\([`\\$\n])", lambda m: m[1].strip("\n"), match.group(1))
+        parser = Parser(text, self.commands, self.scopes, self.texts)
+        self.substitution((None,), scope, parser)
+        self.others += [parser.text] * (CONTINUED in match.group(1)) + parser.others
+        self.misread = self.misread or parser.misread
 
     def array(self, scope):
         while True:
@@ -613,13 +671,32 @@ class Parser:
             self.word(scope)
 
 
+def joined_lines(text):
+    """Return text with its continued lines joined as the parser joins them. Behind a
+    place that the parser cannot read, it starts again in the next line, and a second
+    copy of the text has each line joined."""
+    found = []
+    while CONTINUED in text:
+        reader = Parser(text, [], itertools.count(1), {})
+        try:
+            reader.read_list((None,), ())
+            end = len(reader.text)
+        except Refusal:
+            found.append(text.replace(CONTINUED, ""))
+            end = (reader.text + "\n").index("\n", reader.pos)
+        found += reader.others + [reader.text[:end]]
+        text = reader.text[end + 1:]
+    return "\n".join(found + [text])
+
+
 def parse(text, texts=None, scope=()):
     """Return the commands of a shell command text in the subshell scope. texts holds
     the variables whose value is known before it."""
     commands = []
     parser = Parser(text, commands, itertools.count(1), dict(texts or {}))
     parser.read_list((None,), scope)
-    set_texts(commands, text, parser.unsure)
+    # A name that the text does not have gets no value from set_texts.
+    set_texts(commands, "" if parser.misread else "\n".join([parser.text] + parser.others), parser.unsure)
     return commands
 
 
@@ -957,8 +1034,7 @@ def default_parts(text, texts):
         return None
     reader, parts = Parser(match[1], [], itertools.count(1), texts), []
     try:
-        while reader.pos < len(match[1]):
-            char = match[1][reader.pos]
+        while char := reader.next():
             if char in WORD_END:
                 # Such a character ends no word in an expansion.
                 parts.append((char, char))
@@ -1072,7 +1148,7 @@ def set_texts(commands, text, unsure):
     the call sets as name=value to a known text, and names no other time. The
     result of mktemp is a made-up new path in the folder where it makes one.
     With unsure, text can change a variable that it does not name."""
-    found_at, text = {}, text.replace("\\\n", "")
+    found_at = {}
     for number, word in [(n, w) for n, command in enumerate(commands) for w in command.assigned]:
         name, equals, _ = word.value.partition("=")
         value = option_word(word, len(name) + 1)
