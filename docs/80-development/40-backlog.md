@@ -90,6 +90,7 @@ None.
 | [B-273](backlog/B-273.md) | Find out how hc reads the header of a template, and write each value so | bug | planned | product | Points 2 and 7 of `B-247` (findings P2-3 and D2 of `docs/10-research/50-reviews-2026-12-24/go-code-review.md`), split off by the lead, 2026-12-26 |
 | [B-274](backlog/B-274.md) | Give the model calls of TokenEconomizer a login in a member | bug | decision | product | Report of the switchgraph team, passed on by the owner, 2026-12-26; confirmed in the state folder of this team. Scope: the owner wants a fix that turns no function off, 2026-12-26 |
 | [B-277](backlog/B-277.md) | Give a library with two @ in its git value one cache folder | bug | open | product | Task 2026-12-26-code-review-defects, finding N1, from the report of the developer, deferred by the lead, 2026-12-26 |
+| [B-278](backlog/B-278.md) | Give the tests of internal/teamcore the same coverage in each run | tooling | open | tests | Task 2026-12-26-code-review-defects, finding N3, from the report of the developer, deferred by the lead, 2026-12-26 |
 
 ### P3
 
