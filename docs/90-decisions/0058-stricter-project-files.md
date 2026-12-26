@@ -16,11 +16,14 @@ rules close them.
 - **The project folder.** A relative path in `git:` of a library counts from the folder that holds `.agent-team/`, with its links
   resolved. The owner decided this on 2026-12-26. Before, it counted from the folder where the command ran. The same project
   then gave an error in a subfolder, or locked another repository. The lock file keeps the value as the user wrote it.
+  A lock file that an older version wrote from a subfolder can name a commit of that other repository. The commands then stop
+  with an error of git, and `lock` does too, because it keeps a locked commit. `agent-team update <library>` repairs the file.
 - **The check before the lock file.** `lock`, `update` and `init` check every team, the `default_team` and the task file
   templates with the new lock, before the first write. When one fails, they name each failure, exit with 1, and leave the lock
   file and `.gitignore` as they were. The owner decided this on 2026-12-26. Before, `lock` checked no team and `update` no
   template. Both could write a lock file that `validate` and `build` then refused, over one that worked. Every team counts,
-  because `--team` can name each one, and `update` had this rule already. A team shows its first fault, and a library its first template with a wrong file name.
+  because `--team` can name each one, and `update` had this rule already. A team shows its first fault, and a library
+  its first template with a wrong file name.
 - **The commands that only look.** `validate`, `explain` and `task check` still download a locked library that is not in the
   cache. They write nothing into the project. The owner decided this on 2026-12-26. The design said that they write nothing,
   and the page is now right. The lock file names the commit, so the download cannot change what the command says, and a user

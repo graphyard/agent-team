@@ -88,7 +88,7 @@ type Library struct {
 	Commit string
 	// ContentHash is the "sha256:" hash of the library content, if known.
 	ContentHash string
-	// Git is the git URL the library was fetched from, if any.
+	// Git is the value of git: in project.yaml, if any: a git URL or a path.
 	Git string
 	// RefName is the git ref the library was fetched at, if any.
 	RefName string
