@@ -351,7 +351,7 @@ developer | TAR_OPTIONS=-v tar -tf /tmp/a.tar | TAR_OPTIONS can give tar an opti
 developer | D=$(mktemp -d); rm -r "$D" | For a folder of ~mktemp -d~, write ~"${D:?}"~
 developer | D=$(mktemp -d); n=$((n+1)); rm -r -- "${D:?}" | Another command of the call can also change the variable
 developer | D=$(mktemp -d); [ $? -eq 0 ]; rm -r -- "${D:?}" | Quote the variable there, or put the ~rm~ in a call of
-developer | rm -r /tmp/a* | '/tmp/a*' can name the files of other sessions. Write the names out
+developer | rm -r {above}/a* | '{above}/a*' can name the files of other sessions. Write the names out
 developer | rm -r /tmp | '/tmp' holds more than your own files
 developer | rm -r {repo}/.git | is the top of a repository or a .git. Remove what is in it by name
 developer | xargs rm -r <l | the paths come when it runs. Write each path in full
@@ -389,7 +389,7 @@ lead | gh pr merge 5 | Ask the user to run another command
 func TestGuardReasons(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
-	fill := strings.NewReplacer("{repo}", f.root, "~", "`").Replace
+	fill := strings.NewReplacer("{repo}", f.root, "{above}", filepath.Dir(f.work), "~", "`").Replace
 	compared := testutil.CountCases(t, 38)
 	for _, row := range tableRows(t, reasonCases, 3) {
 		command, want := fill(row[1]), fill(row[2])
@@ -417,7 +417,8 @@ func TestGuardReasonsMaskValues(t *testing.T) {
 	compared := testutil.CountCases(t, 8)
 	for _, command := range []string{
 		"rm -f /none/T=plainvalue", `rm -f "$D/T=plainvalue"`, `git push origin "$r/T=plainvalue"`,
-		"rm -r T=plainvalue", `rm -r "$D/T=plainvalue"`, "rm -r /tmp/T=plainvalue*", "rm -r /tmp/T=plainvalue/..",
+		"rm -r T=plainvalue", `rm -r "$D/T=plainvalue"`, "rm -r " + filepath.Dir(f.work) + "/T=plainvalue*",
+		"rm -r /tmp/T=plainvalue/..",
 		"rm -r " + f.scratch + "/T=plainvalue",
 	} {
 		reason := refusalReason(t, guard, hookInput(t, guardBash, f.root, commandInput(command)))

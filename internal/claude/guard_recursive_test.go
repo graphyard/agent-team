@@ -44,7 +44,7 @@ func recursiveTargets() []recursiveTarget {
 		{"{top} proj", false},
 		{"{top} work", false},
 		{"{top} home", false},
-		{"/ tmp", false},
+		{"{above} tmpdir", false},
 		{"/ .", false},
 	}
 }
@@ -200,7 +200,8 @@ func (f recursiveForm) fill(rm, top string) string {
 	folder, name, _ := strings.Cut(f.target.path, " ")
 	path := strings.TrimSuffix(folder, "/") + "/" + name
 	text := strings.NewReplacer("{t}", path, "{d}", folder, "{b}", name, "{rm}", f.call).Replace(f.build)
-	return strings.NewReplacer("{rm}", rm, "{top}", top, "{proj}", top+"/proj", "{tmp}", top+"/tmp",
+	return strings.NewReplacer("{rm}", rm, "{above}", filepath.Dir(filepath.Dir(top)), "{top}", top,
+		"{proj}", top+"/proj", "{tmp}", top+"/tmp",
 		"{own}", top+"/work/"+treeOwn, "{other}", top+"/work/"+treeOther, "{task}", top+"/work/"+taskOwn).Replace(text)
 }
 
@@ -225,6 +226,17 @@ func makeRecursiveLayout(t *testing.T, top string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+// makeSharedLayout makes the layout of makeRecursiveLayout in the folder tmpdir of dir,
+// and returns the folder of the layout. tmpdir stands for /tmp: it is a temporary place,
+// and it holds the work of others. The real /tmp can have so many entries that a look at
+// each one reaches the time limit of the guard.
+func makeSharedLayout(t *testing.T, dir string) string {
+	t.Helper()
+	top := filepath.Join(dir, "tmpdir", "top")
+	makeRecursiveLayout(t, top)
+	return top
 }
 
 // recursiveForms crosses each target with each build, and each target with each
@@ -266,7 +278,7 @@ func TestGuardRecursiveRemovalAgreesWithBash(t *testing.T) {
 		}
 	}
 	got := removalCount{len(forms), countOf(lost, true), len(forms) - countOf(decisions, pass)}
-	if want := (removalCount{runs: 2717, lost: 1693, refused: 2374}); got != want {
+	if want := (removalCount{runs: 2717, lost: 1692, refused: 2373}); got != want {
 		t.Errorf("compared %+v, want %+v", got, want)
 	}
 }
@@ -301,8 +313,8 @@ func TestGuardPlainRemovalAgreesWithBash(t *testing.T) {
 		}
 	}
 	got := removalCount{len(forms), countOf(lost, true), len(forms) - countOf(decisions, pass)}
-	if want := (removalCount{runs: 2033, lost: 717, refused: 1348}); got != want || skipped != 154 {
-		t.Errorf("compared %+v, %d with an assignment that bash skips, want %+v and 154", got, skipped, want)
+	if want := (removalCount{runs: 2033, lost: 716, refused: 1346}); got != want || skipped != 155 {
+		t.Errorf("compared %+v, %d with an assignment that bash skips, want %+v and 155", got, skipped, want)
 	}
 }
 
@@ -354,8 +366,7 @@ func takesFileOutside(top, cwd, arg string) bool {
 //nolint:nonamedreturns // Both results have the same type.
 func recursiveDecisions(t *testing.T, forms []recursiveForm) (commands, decisions []string) {
 	t.Helper()
-	top := filepath.Join(t.TempDir(), "top")
-	makeRecursiveLayout(t, top)
+	top := makeSharedLayout(t, t.TempDir())
 	commands = make([]string, len(forms))
 	for i, form := range forms {
 		commands[i] = form.fill("rm", top)
@@ -373,8 +384,7 @@ func recursiveEffects(
 ) [][]bool {
 	t.Helper()
 	dir := t.TempDir()
-	top := filepath.Join(dir, "top")
-	makeRecursiveLayout(t, top)
+	top := makeSharedLayout(t, dir)
 	recorder, err := filepath.Abs("testdata/recursive-rm.sh")
 	if err != nil {
 		t.Fatal(err)
@@ -524,15 +534,17 @@ func recursiveCases() []ownPlaceCase {
 		{memberDev, `ls | xargs rm -rf`, ruleDestructive},
 		{memberDev, `rm -rf /`, ruleDestructive},
 		{memberDev, `rm -rf /tmp`, ruleDestructive},
+		{memberDev, `D="/tmp x"; rm -r "$D"`, ruleRemoval},
+		{memberDev, `rm -f "/$U/tmp"`, ruleRemoval},
 		{memberDev, `rm -rf {home}`, ruleDestructive},
 		{memberDev, `rm -rf {own}`, ruleDestructive},
 		{memberDev, `rm -rf {tmp}/clone`, ruleDestructive},
 		{memberDev, `rm -rf {tmp}/clone/.git`, ruleDestructive},
 		{memberDev, `rm -rf {tmp}/clone/x`, pass},
 		{memberDev, `rm -rf {tmp}/clon*`, ruleDestructive},
-		{memberDev, `rm -rf /tmp/*`, ruleDestructive},
-		{memberDev, `rm -rf /tmp/Test*`, ruleDestructive},
-		{memberDev, `rm -rf /tmp/*/x`, ruleDestructive},
+		{memberDev, `rm -rf {tmpdir}/*`, ruleDestructive},
+		{memberDev, `rm -rf {tmpdir}/t*`, ruleDestructive},
+		{memberDev, `rm -rf {tmpdir}/*/x`, ruleDestructive},
 		{memberDev, `rm -rf {own}/*`, ruleDestructive},
 		{memberDev, `rm -rf {tmp}/x/.*`, ruleDestructive},
 		{memberDev, `rm -rf {own}/d/*`, pass},
@@ -559,12 +571,12 @@ func recursiveCases() []ownPlaceCase {
 // command runs.
 func TestGuardRecursiveRemoval(t *testing.T) {
 	t.Parallel()
-	top := filepath.Join(t.TempDir(), "top")
-	makeRecursiveLayout(t, top)
+	top := makeSharedLayout(t, t.TempDir())
 	mkdirs(t, top+"/work/2026-12-06-empty/worktrees", top+"/work/archive")
 	expand := strings.NewReplacer("{home}", "/nowhere/home", "{work}", top+"/work", "{tmp}", top+"/tmp",
-		"{proj}", top+"/proj", "{own}", top+"/work/"+treeOwn, "{task}", top+"/work/"+taskOwn).Replace
-	compared := testutil.CountCases(t, 65)
+		"{tmpdir}", filepath.Dir(top), "{proj}", top+"/proj", "{own}", top+"/work/"+treeOwn,
+		"{task}", top+"/work/"+taskOwn).Replace
+	compared := testutil.CountCases(t, 67)
 	for member, cwd := range map[string]string{
 		memberDev: "/work/" + treeOwn, memberLead: "/proj", memberSolo: "/proj",
 	} {
