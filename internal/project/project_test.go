@@ -293,9 +293,11 @@ func TestReadLockInvalid(t *testing.T) {
 		name string
 		yaml string
 		is   error
+		msg  string
 	}{
-		{"bad commit", badCommit, schema.ErrInvalid},
-		{"newer schema", "schema: 3\n", schema.ErrUnsupportedSchema},
+		{"bad commit", badCommit, schema.ErrInvalid, "/libraries/0/commit"},
+		{"newer schema", "schema: 3\n", schema.ErrUnsupportedSchema, "schema 3"},
+		{"no settings", "# only a comment\n", nil, " has no settings: remove it, then run agent-team lock"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -303,8 +305,8 @@ func TestReadLockInvalid(t *testing.T) {
 			p := mkProject(t, sampleProject)
 			writeFile(t, filepath.Join(p.Dir, "agent-team.lock"), tc.yaml)
 			_, err := project.ReadLock(p)
-			if !errors.Is(err, tc.is) {
-				t.Errorf("err = %v, want Is %v", err, tc.is)
+			if err == nil || !strings.Contains(err.Error(), tc.msg) || (tc.is != nil && !errors.Is(err, tc.is)) {
+				t.Errorf("err = %v, want Is %v and %q", err, tc.is, tc.msg)
 			}
 		})
 	}

@@ -183,9 +183,9 @@ func lockPath(p *Project) string { return filepath.Join(p.Dir, lockFile) }
 
 // ReadLock reads and validates agent-team.lock in the project folder. A
 // missing file gives an error that matches [ErrNoLock] and [fs.ErrNotExist].
-// A nil p gives an error that matches [ErrNilArgument]. Schema
-// problems give a [*schema.ValidationError] or [*schema.VersionError]. Safe
-// for concurrent use.
+// A nil p gives an error that matches [ErrNilArgument]. A file that is empty or
+// null gives an error that says what to do. Schema problems give a
+// [*schema.ValidationError] or [*schema.VersionError]. Safe for concurrent use.
 func ReadLock(p *Project) (*Lock, error) {
 	if p == nil {
 		return nil, fmt.Errorf("read lock: nil project: %w", ErrNilArgument)
@@ -200,6 +200,9 @@ func ReadLock(p *Project) (*Lock, error) {
 	}
 	var doc lockDoc
 	err = decode(schema.Lock, file, data, &doc)
+	if errors.Is(err, errNoSettings) {
+		return nil, fmt.Errorf("%s %w: remove it, then run agent-team lock", file, err)
+	}
 	if err != nil {
 		return nil, err
 	}

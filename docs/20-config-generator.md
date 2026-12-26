@@ -421,6 +421,10 @@ and names the missing library. *(Builder-check call.)*
    start of the content hash: two builds of one version can have another core.
    A binary upgrade is a deliberate step, like moving any other library.
 
+   A lock file that is empty or has only comments is an error of each command that reads it: `<file> has no settings:
+   remove it, then run agent-team lock`. No command writes over it, because the versions of the libraries can still be in
+   git.
+
 3. **Locking like Go modules.** `lock` resolves only entries that are new
    or changed in `project.yaml` (a different `ref` or `git`) and the core
    library; locked entries that did not change keep their commit. To move

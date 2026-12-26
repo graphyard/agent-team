@@ -4,6 +4,7 @@
 package main
 
 import (
+	"maps"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -98,6 +99,48 @@ func TestOneYAMLDocument(t *testing.T) {
 					!strings.Contains(r.stderr, form.err) {
 					t.Errorf("%+v, want exit 1 and an error of %s with %q", r, file.name, form.err)
 				}
+			})
+		}
+	}
+}
+
+// TestEmptyLockFile checks each command that reads a lock file with nothing in it: the
+// error says what to do, and the command works after that.
+func TestEmptyLockFile(t *testing.T) {
+	t.Parallel()
+	commands := [][]string{
+		{nameInit},
+		{nameLock},
+		{nameUpdate},
+		{nameFetch},
+		{nameValidate},
+		{nameBuild},
+		{nameExplain},
+		{taskCmd, checkCmd, taskFolder},
+	}
+	core := testutil.FixtureCore(t)
+	compared := testutil.CountCases(t, 8*3)
+	for _, args := range commands {
+		for name, text := range map[string]string{"empty": "", "comment": "# no lock\n", "null": "null\n"} {
+			t.Run(strings.Join(args, " ")+"/"+name, func(t *testing.T) {
+				t.Parallel()
+				defer compared()
+				f := emptyRepo(t, core)
+				f.mustOK(t, nameInit)
+				write(t, filepath.Join(f.root, taskFolder, fileTaskBrief), goodTaskBrief)
+				lock := f.inProject("agent-team.lock")
+				write(t, lock, text)
+				before := tree(t, f.root)
+				want := failure(lock + " has no settings: remove it, then run agent-team lock")
+				if r := f.exec(args...); r != want {
+					t.Errorf("%+v, want %+v", r, want)
+				}
+				if after := tree(t, f.root); !maps.Equal(after, before) {
+					t.Errorf("the files are %v, want %v", after, before)
+				}
+				remove(t, lock)
+				f.mustOK(t, nameLock)
+				f.mustOK(t, args...)
 			})
 		}
 	}

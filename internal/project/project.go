@@ -37,6 +37,7 @@ func TeamStateDir(dir, name string) string { return filepath.Join(dir, StateDir,
 // exists.
 var ErrNoProject = errors.New("no .agent-team/project.yaml found")
 
+// errNoSettings is the error of decode for a file that is empty or null.
 var errNoSettings = errors.New("has no settings")
 
 // ErrNilArgument matches the error that an exported function of this package
@@ -119,12 +120,16 @@ type projectDoc struct {
 }
 
 // decode checks the schema version and the schema of the YAML in data, then
-// decodes it into out. The file name is used in errors.
+// decodes it into out. The file name is used in errors. A file with nothing in it
+// gives errNoSettings: the caller knows what the user has to do.
 func decode(kind schema.Kind, file string, data []byte, out any) error {
 	var raw any
 	err := schema.DecodeYAML(file, data, &raw)
 	if err != nil {
 		return err
+	}
+	if raw == nil {
+		return errNoSettings
 	}
 	var head struct {
 		Schema int `yaml:"schema"`
@@ -199,11 +204,10 @@ func firstSetting() string { return fmt.Sprintf("schema: %d", schema.Current) }
 func parse(root, file string, data []byte) (*Project, error) {
 	var doc projectDoc
 	err := decode(schema.Project, file, data, &doc)
+	if errors.Is(err, errNoSettings) {
+		return nil, fmt.Errorf("%s %w: write the line %s in it", file, err, firstSetting())
+	}
 	if err != nil {
-		var settings any
-		if schema.DecodeYAML(file, data, &settings) == nil && settings == nil {
-			return nil, fmt.Errorf("%s %w: write the line %s in it", file, errNoSettings, firstSetting())
-		}
 		return nil, err
 	}
 	p := &Project{
