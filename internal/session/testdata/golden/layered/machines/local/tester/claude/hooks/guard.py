@@ -1281,11 +1281,13 @@ def changing_words(commands):
         if name in RUNNERS:
             return None
         if name == "printf":
-            if args and re.search(r"%[^%a-zA-Z]*[hlLjzt]*n", args[0].value):
+            at = 0
+            while at < len(args) and args[at].value.startswith("-v"):
+                at += 1 if len(args[at].value) > 2 else 2
+            at += [w.value for w in args[at:at + 1]] == ["--"]
+            if any(w.built or re.search(r"%[^%a-zA-Z]*[hlLjzt]*n", w.value) for w in args[at:at + 1]):
                 return None
-            if args and not args[0].built and not args[0].value.startswith("-v"):
-                continue
-            args = args[:2]
+            args = args[:at]
         if name not in NAMERS or name in ("test", "[") and not tests_name(args):
             continue
         # The callback of mapfile runs, and declare -i and -n make a later assignment calculate or set

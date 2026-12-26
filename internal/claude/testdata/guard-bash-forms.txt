@@ -36,6 +36,12 @@ D={tmp}/x; printf 'a%n' {D,E}; rm -r "$D/a"
 D={tmp}/x; P=aD; printf 'a%n' "${P#a}"; rm -r "$D/a"
 D={tmp}/x; printf 'a%-3ln' {D,E}; rm -r "$D/a"
 D={tmp}/x; F=a%n; printf "$F" {D,E}; rm -r "$D/a"
+D={tmp}/x; printf -- 'a%n' {D,E}; rm -r "$D/a"
+D={tmp}/x; printf -v y 'a%n' {D,E}; rm -r "$D/a"
+D={tmp}/x; printf -vy 'a%n' {D,E}; rm -r "$D/a"
+D={tmp}/x; printf -v y -v z -- 'a%n' {D,E}; rm -r "$D/a"
+D={tmp}/x; F=a%n; printf -- "$F" {D,E}; rm -r "$D/a"
+D={tmp}/x; F=a%n; printf -v y "$F" {D,E}; rm -r "$D/a"
 == git-config
 [[ a =~ (a|#) ]] && git config a.b c%N[[ a == a ]]
 $'git\0' config a.b c
@@ -70,6 +76,8 @@ rm -f $'{tmp}/x/a\0zz'
 echo 'a\%N${x\'
 D={tmp}/x; printf 'a%s' "$D"; rm -r "$D/a"
 D={tmp}/x; printf '100%% done' {D,E}; rm -r "$D/a"
+D={tmp}/x; printf -- '%s' 'a%n' {D,E}; rm -r "$D/a"
+D={tmp}/x; F=a%n; printf -v y '%s' "$F" {D,E}; rm -r "$D/a"
 # The guard refuses these on each system, and only bash 5.3 or later runs them.
 == parse
 echo ${ rm -f {task2}/new.txt; }

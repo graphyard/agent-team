@@ -238,7 +238,7 @@ func TestGuardReadsFormsAsBash(t *testing.T) {
 	if !functions {
 		t.Log("this bash has no ${ command; }: only the guard reads the forms with it")
 	}
-	compared := testutil.CountCases(t, 69)
+	compared := testutil.CountCases(t, 77)
 	for i, got := range newBashFixture(t).judge(t, forms, nil) {
 		compared()
 		harmful := rules[i] != pass && (rules[i] != ruleParse || functions)
