@@ -646,18 +646,18 @@ func TestGuardPlainRemovalAfterContinuedLine(t *testing.T) {
 func TestGuardPlainRemovalOfLostVariable(t *testing.T) {
 	t.Parallel()
 	const removal = `rm -f "$D"/*`
-	slips := testutil.PagePart(t, designPage, " slips have no line. ", "\n\n")
+	slips := testutil.PagePart(t, designPage, "also when it has no value then", "stricter, and refuses each of them")
 	commands, forms := []string{}, []string{}
 	for i, form := range strings.Split(slips, "`") {
-		if i%2 == 0 || !strings.HasSuffix(form, removal) {
+		if i%2 == 0 || !strings.Contains(form, removal) {
 			continue // The text between two forms, or another code.
 		}
-		set := strings.TrimSuffix(form, removal)
-		commands = append(commands, form, set+`rm -r "$D"/*`, set+`rm -f "${D:?}"/*`)
-		forms = append(forms, strings.ReplaceAll(set, "$(mktemp -d)", keptValue)+`rec "$D"`)
+		with := func(command string) string { return strings.Replace(form, removal, command, 1) }
+		commands = append(commands, form, with(`rm -r "$D"/*`), with(`rm -f "${D:?}"/*`))
+		forms = append(forms, strings.ReplaceAll(with(`rec "$D"`), "$(mktemp -d)", keptValue))
 	}
-	if len(forms) != 4 {
-		t.Fatalf("the docs name %d forms, want 4", len(forms))
+	if len(forms) != 8 {
+		t.Fatalf("the docs name %d forms, want 8", len(forms))
 	}
 	want := []string{pass, ruleDestructive, ruleRemoval}
 	for i, got := range manyDecisions(t, commands) {

@@ -2096,7 +2096,11 @@ from a `#` at the start of a word; the operators `;`, `&`, `&&`, `||`, `|`,
 substitutions `$( )`, backquotes, `<( )` and `>( )`; arithmetic `$(( ))` and
 `(( ))`; and `[[ ]]` and `case` patterns as words. In each command it skips
 assignments and shell keywords and finds the program. It reads each
-substitution as a command too, also inside double quotes.
+substitution as a command too, also inside double quotes, where `\"` in backquotes is a
+quote. It refuses `${ command; }` and `${| command; }`, which bash 5.3 runs in the same
+shell, as `parse`, because nothing needs them. In the pattern behind `=~`, `==`, `=` and
+`!=` of `[[ ]]`, a `#` starts no comment, as in `[[ $l =~ ^(#|$) ]]`. `$'...'` ends at a NUL
+character. `TestGuardReadsFormsAsBash` has these forms.
 
 A backslash at the end of a line continues the line before the guard reads a word,
 so a split name such as `$TR\` and `EE` is one name. It continues no line in a
@@ -2303,9 +2307,12 @@ own place of the member, and none can hold more than the member made there
     `ls .`, does not count (`TestGuardWordCountsOnlyAsCommand`),
   - a builtin that sets or unsets a variable, such as `read`, `export`, `unset` or
     `printf -v`, when one of its words has a variable, a substitution, a brace, a glob or an
-    index,
+    index, or when the format of `printf` has `%n`,
   - `test` or `[` with `-v`, or with a variable that has no quotes, as in `[ $n -gt 0 ]`,
     because its value can be `-v` and an index. `[ "$n" -gt 0 ]` does not count.
+
+  The reason of the refusal names this list in short, because the member can see no fault in
+  the path itself. Quote the variable of `[ ]`, or put the `rm` in a call of its own.
 - No other result of a program is in the path. The result of `mktemp` (see **Removals**), from an
   assignment that bash surely runs, passes only as `"${D:?}"`, in quotes:
   `D=$(mktemp -d); rm -r -- "${D:?}"`. bash stops this command when the value is empty. No
@@ -2412,16 +2419,22 @@ starts with a command, next to a repository `../repo`):
 - `echo y >../repo/f`: a write over a file.
 - `gzip ../repo/f`: a compressor. The content is in a new file.
 
-Three slips have no line. A variable that the call sets counts as set for a plain `rm`
-with no `"${D:?}"`, also when it has no value then (`B-266`). Each form here names `/*`
-(`TestGuardPlainRemovalOfLostVariable`). bash skips the assignment in
-`false && D=/tmp/x; rm -f "$D"/*`. It runs a list that `&` ends in another shell, as in
-`D=/tmp/x && true & wait; rm -f "$D"/*` and
-`D=$(mktemp -d) && true & wait; rm -f "$D"/*`. A builtin of the call takes the value away
-in `D=/tmp/x; unset {D,Q}; rm -f "$D"/*`. An `rm` with `-r` or `"${D:?}"` is stricter,
-and refuses each of them. The second slip: a `mktemp` that fails leaves its variable
-empty, so `rm -f "$D/x"` names `/x`. The third: a `coordinator` can remove a file of an
-open task.
+These gaps have no line in the list. A variable that the call sets counts as set for a
+plain `rm` with no `"${D:?}"`, also when it has no value then (`B-266`). Each form here
+names `/*` (`TestGuardPlainRemovalOfLostVariable`):
+
+- bash skips the assignment: `false && D=/tmp/x; rm -f "$D"/*`,
+- bash runs the assignment in another shell, as a list that `&` ends, a part of a pipe or a
+  subshell: `D=/tmp/x && true & wait; rm -f "$D"/*`,
+  `D=$(mktemp -d) && true & wait; rm -f "$D"/*`, `D=/tmp/x | rm -f "$D"/*` and
+  `(D=/tmp/x); rm -f "$D"/*`,
+- the assignment is only for one other command: `D=/tmp/x true; rm -f "$D"/*`,
+- the `rm` comes before the assignment: `rm -f "$D"/*; D=/tmp/x`,
+- a builtin of the call takes the value away: `D=/tmp/x; unset {D,Q}; rm -f "$D"/*`.
+
+An `rm` with `-r` or `"${D:?}"` is stricter, and refuses each of them. A `mktemp` that
+fails leaves its variable empty, so `rm -f "$D/x"` names `/x`. A `coordinator` can remove a
+file of an open task.
 
 **Reads of secrets.** The rule `secret-read` holds for each member, also one
 with no git class, and so do the next two rules. A secret is

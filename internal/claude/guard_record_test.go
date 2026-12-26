@@ -349,6 +349,8 @@ developer | rm -r "$D"/* | the path '$D/*': its value can be empty. Write the pa
 developer | rm -r "$D" | set the variable before, one time, with ~NAME=<text>~ as a command of its own
 developer | TAR_OPTIONS=-v tar -tf /tmp/a.tar | TAR_OPTIONS can give tar an option that removes files
 developer | D=$(mktemp -d); rm -r "$D" | For a folder of ~mktemp -d~, write ~"${D:?}"~
+developer | D=$(mktemp -d); n=$((n+1)); rm -r -- "${D:?}" | Another command of the call can also change the variable
+developer | D=$(mktemp -d); [ $? -eq 0 ]; rm -r -- "${D:?}" | Quote the variable there, or put the ~rm~ in a call of
 developer | rm -r /tmp/a* | '/tmp/a*' can name the files of other sessions. Write the names out
 developer | rm -r /tmp | '/tmp' holds more than your own files
 developer | rm -r {repo}/.git | is the top of a repository or a .git. Remove what is in it by name
@@ -387,7 +389,7 @@ func TestGuardReasons(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
 	fill := strings.NewReplacer("{repo}", f.root, "~", "`").Replace
-	compared := testutil.CountCases(t, 35)
+	compared := testutil.CountCases(t, 37)
 	for _, row := range tableRows(t, reasonCases, 3) {
 		command, want := fill(row[1]), fill(row[2])
 		input := hookInput(t, guardBash, f.worktree, commandInput(command))

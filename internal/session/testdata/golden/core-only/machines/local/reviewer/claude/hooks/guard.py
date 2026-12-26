@@ -398,6 +398,9 @@ class Parser:
                     self.skip()
                     if self.at("-p"):
                         self.pos += 2
+                        self.skip()
+                    if re.match(r"--\s", self.text[self.pos:self.pos + 3]):
+                        self.pos += 2
                 continue
             if keyword == "function":
                 self.skip()
@@ -560,7 +563,7 @@ class Parser:
             if not match:
                 raise unreadable("a quote is open")
             self.pos = match.end()
-            text = ESCAPE.sub(unescape, match.group(1))
+            text = ESCAPE.sub(unescape, match.group(1)).split("\0")[0]
             self.read_again(text)
             return [(text, "\0")]
         if self.next() == "'":
@@ -582,7 +585,7 @@ class Parser:
                 self.pos += 2
                 continue
             if char == "`":
-                self.backquote(scope)
+                self.backquote(scope, r"\\([`\\$\n\"])")
             elif char != "$" or not self.dollar(scope):
                 value.append(char)
                 self.pos += 1
@@ -602,6 +605,8 @@ class Parser:
             return True
         if self.at("${"):
             self.pos += 2
+            if self.next() and self.next() in " \t\n|":
+                raise unreadable("${ has a command")
             self.braces(scope)
             return True
         if self.at("$["):
@@ -661,13 +666,13 @@ class Parser:
             self.unsure = True
         self.pos += 1
 
-    def backquote(self, scope):
+    def backquote(self, scope, escaped=r"\\([`\\$\n])"):
         match = re.compile(r"`((?:\\.|[^\\`])*)`", re.S).match(self.text, self.pos)
         if not match:
             raise unreadable("a backquote is open")
         self.pos = match.end()
         # bash takes each continued line out of backquotes, also in a comment and in quotes.
-        text = re.sub(r"\\([`\\$\n])", lambda m: m[1].strip("\n"), match.group(1))
+        text = re.sub(escaped, lambda m: m[1].strip("\n"), match.group(1))
         parser = Parser(text, self.commands, self.scopes, self.texts)
         self.substitution((None,), scope, parser)
         self.others += [parser.text] * (CONTINUED in match.group(1)) + parser.others
@@ -689,12 +694,30 @@ class Parser:
         if not self.at("(("):
             self.word(scope)
 
+    def pattern(self, scope, regex):
+        """Read the word behind =~ or == in [[ ]]. Text in its parentheses is text, also a # or a blank."""
+        depth, last = 0, ""
+        while self.next() and (depth or self.next() not in " \t\n;&<>)" and (regex or self.next() != "|")):
+            if self.nested(scope):
+                last = ""
+                continue
+            last, char = self.next(), last
+            if last == "(" and not depth and not regex and char not in ("?", "*", "+", "@", "!"):
+                raise unreadable("( is not expected")
+            depth += (last == "(") - (last == ")" and depth > 0)
+            self.pos += 1
+
     def condition(self, scope):
         """Read [[ ]], whose operators are not commands or redirections."""
+        before = ""
         while True:
             self.skip(newlines=True)
             if not self.next():
                 raise unreadable("[[ is open")
+            if before in ("=~", "==", "=", "!="):
+                self.pattern(scope, before == "=~")
+                before = ""
+                continue
             if self.operator():
                 self.pos += len(self.operator())
                 continue
@@ -703,6 +726,7 @@ class Parser:
                 return
             if word.value in CALCULATES:
                 self.unsure = True
+            before = word.value
 
     def case(self, scope):
         self.skip()
@@ -750,7 +774,7 @@ def joined_lines(text):
             end = len(reader.text)
         except Refusal:
             found.append(text.replace(CONTINUED, ""))
-            end = (reader.text + "\n").index("\n", reader.pos)
+            end = (reader.text + "\n").index("\n", min(reader.pos, len(reader.text)))
         found += reader.others + [reader.text[:end]]
         text = reader.text[end + 1:]
     return "\n".join(found + [text])
@@ -1257,6 +1281,8 @@ def changing_words(commands):
         if name in RUNNERS:
             return None
         if name == "printf":
+            if args and re.search(r"%[^%a-zA-Z]*[hlLjzt]*n", args[0].value):
+                return None
             if args and not args[0].built and not args[0].value.startswith("-v"):
                 continue
             args = args[:2]
@@ -2469,7 +2495,10 @@ def check_recursive(words, behind):
         if not word.known or any(UNKNOWN in path for path in paths):
             raise Refusal("destructive", "the guard cannot know the path '%s': its value can be empty. Write the path out, or "
                           "set the variable before, one time, with `NAME=<text>` as a command of its own. For a folder of "
-                          "`mktemp -d`, write `\"${D:?}\"`" % shown(word))
+                          "`mktemp -d`, write `\"${D:?}\"`. Another command of the call can also change the variable: "
+                          "arithmetic, `IFS`, `coproc`, `[ ]` with a variable that has no quotes, a command such as `source`, "
+                          "`eval` or `trap`, or a builtin such as `export` with a variable. Quote the variable there, or put "
+                          "the `rm` in a call of its own" % shown(word))
         if any(MADE in path and ".." in path.split("/") for path in paths):
             raise path_refusal(word, "has .. behind the result of `mktemp`. Write the path out")
         if word.bare.startswith("~") or not all(path.startswith("/") for path in paths):
