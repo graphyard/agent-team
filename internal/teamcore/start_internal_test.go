@@ -60,6 +60,9 @@ const (
 	outName     = "stdout"
 	errName     = "stderr"
 	noProc      = "no process folder"
+	getFirst    = "hc get --json t1"
+	getSecond   = "hc get --json t2"
+	saysDialog  = "it shows a dialog"
 )
 
 // memberSpec is one member of a test team. An empty mode is auto, and an empty
@@ -1380,7 +1383,7 @@ func TestMemberSettles(t *testing.T) {
 		},
 		"a dialog in the wait": {
 			status: idle, later: movingScreen, screen: noMode, change: turns(turn{time.Second, statusTrust}),
-			after: time.Second, want: "it shows a dialog",
+			after: time.Second, want: saysDialog,
 		},
 		"an end in the wait": {
 			status: idle, later: movingScreen, screen: noMode, after: time.Second, want: "exit code 3",
@@ -1490,6 +1493,365 @@ func runStates(t *testing.T, compared func(), cases map[string]*memberState) {
 				c.check(t)
 			})
 		})
+	}
+}
+
+// TestMembersSettleTogether checks that a member whose screen moves again while
+// start waits for another member is not ready by its earlier still screen.
+func TestMembersSettleTogether(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		tm := newTeam(t, "", memberSpec{name: dev}, memberSpec{name: lead})
+		tm.fake.ready = func(term *fakeTerm, _ string) { term.Status, term.Screen = statusNull, settledScreen }
+		began := time.Now()
+		tm.fake.answer = func(line string, p *program) (int, bool) {
+			since := time.Since(began)
+			if !strings.HasPrefix(line, "hc get") && !strings.HasPrefix(line, "hc read") {
+				return 0, false
+			}
+			tm.term(dev).Status = statusIdle
+			if since >= 2500*time.Millisecond {
+				tm.term(lead).Status = statusIdle
+			}
+			if since < 2*time.Second || line != "hc read --lines 0 "+tm.term(dev).Address {
+				return 0, false
+			}
+			sayf(p.stdout, "%s", movingScreen(since))
+			return 0, true
+		}
+		tm.check(tm.start(StartOptions{}))
+		if took := time.Since(began); took < settledAge || took > settledAge+readyPoll {
+			t.Errorf("start took %v, want %v", took, settledAge)
+		}
+		if !strings.Contains(tm.out.String(), "ready "+dev+"\nready "+lead) {
+			t.Errorf("stdout:\n%s", &tm.out)
+		}
+	})
+}
+
+// TestReadyMemberFails checks a member that was ready and can get no message any
+// more while start waits for another one: start fails with its reason.
+func TestReadyMemberFails(t *testing.T) {
+	t.Parallel()
+	compared := testutil.CountCases(t, 2)
+	for reason, change := range map[string]func(tm *team) int{
+		saysDialog:             func(tm *team) int { tm.term(dev).Status = statusTrust; return 0 },
+		"its terminal is gone": func(*team) int { return exitNotFound },
+	} {
+		t.Run(reason, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			synctest.Test(t, func(t *testing.T) { failLater(t, reason, change) })
+		})
+	}
+}
+
+// failLater changes the developer after 3 seconds, when it is ready and the lead
+// is not. change returns the exit code of hc get, or 0 for the answer of the fake.
+func failLater(t *testing.T, reason string, change func(tm *team) int) {
+	t.Helper()
+	tm := newTeam(t, "", memberSpec{name: dev}, memberSpec{name: lead})
+	began := time.Now()
+	tm.fake.answer = func(line string, _ *program) (int, bool) {
+		since := time.Since(began)
+		if line == getSecond {
+			turns(turn{0, statusNull}, turn{5 * time.Second, statusIdle})(tm.term(lead), since)
+		}
+		if line != getFirst || since < 3*time.Second {
+			return 0, false
+		}
+		code := change(tm)
+		return code, code != 0
+	}
+	tm.failed(tm.start(StartOptions{}), "1 of 2 members")
+	hasParts(t, errName, tm.err.String(), dev+" is not ready: "+reason+"\n")
+	hasParts(t, outName, tm.out.String(), "ready "+lead+"\n")
+	if strings.Contains(tm.out.String(), "ready "+dev) {
+		t.Errorf("stdout:\n%s", &tm.out)
+	}
+}
+
+// TestReadyMemberAtTheEnd checks the end of the wait in each call of hc of a
+// round: a member that was ready stays ready, and only the other one gets the
+// reason.
+func TestReadyMemberAtTheEnd(t *testing.T) {
+	t.Parallel()
+	compared := testutil.CountCases(t, 6)
+	for _, call := range []string{getFirst, "hc read --lines 0 t1", getSecond} {
+		for _, reason := range []string{notInTime, "interrupted"} {
+			t.Run(call+", "+reason, func(t *testing.T) {
+				t.Parallel()
+				defer compared()
+				synctest.Test(t, func(t *testing.T) { cutWait(t, call, reason) })
+			})
+		}
+	}
+}
+
+// cutWait ends the wait in the first call after 3 seconds, by the limit or by
+// ctrl+c. The developer is ready then, and the lead is not.
+func cutWait(t *testing.T, call, reason string) {
+	t.Helper()
+	tm := newTeam(t, "", memberSpec{name: dev}, memberSpec{name: lead})
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	tm.fake.ready = func(term *fakeTerm, _ string) {
+		if term.Name == lead {
+			term.Status = statusNull
+		}
+	}
+	began, ended := time.Now(), false
+	tm.fake.answer = func(line string, _ *program) (int, bool) {
+		if line != call || time.Since(began) < 3*time.Second {
+			return 0, false
+		}
+		ended = true
+		if reason == notInTime {
+			time.Sleep(readyLimit) // The call lasts until the limit ends it.
+		} else {
+			cancel()
+		}
+		return 1, true
+	}
+	tm.failed(tm.host.Start(ctx, tm.dir, StartOptions{}), "1 of 2 members")
+	hasParts(t, outName, tm.out.String(), "ready "+dev+"\n")
+	hasParts(t, errName, tm.err.String(), lead+" is not ready: "+reason)
+	if !ended {
+		t.Error("the wait did not end in the call")
+	}
+}
+
+// TestHubEndsItsTurn checks a hub with a task whose turn ends while start waits
+// for another member.
+func TestHubEndsItsTurn(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		tm := twoMembers(t)
+		began := time.Now()
+		looks := map[string]int{}
+		tm.fake.answer = func(line string, _ *program) (int, bool) {
+			if strings.HasPrefix(line, "hc get") {
+				turns(turn{0, statusWorking}, turn{2 * time.Second, statusDone})(tm.term(dev), time.Since(began))
+				turns(turn{0, statusNull}, turn{4 * time.Second, statusIdle})(tm.term(lead), time.Since(began))
+				looks[tm.term(dev).Status]++
+			}
+			return 0, false
+		}
+		tm.check(tm.startTask("x"))
+		hasParts(t, outName, tm.out.String(), "ready "+lead+"\n", "ready "+dev+"\n")
+		if took := time.Since(began); took != 4*time.Second+stillTime {
+			t.Errorf("start took %v", took)
+		}
+		if looks[statusWorking] == 0 || looks[statusDone] == 0 {
+			t.Errorf("looks %v, want some at each status of the hub", looks)
+		}
+	})
+}
+
+// act is one thing that a member does in the wait, from one time after its first
+// idle to another one.
+type act struct {
+	kind     actKind
+	from, to time.Duration
+}
+
+func (a act) String() string { return fmt.Sprintf("%s %v to %v", a.kind, a.from, a.to) }
+
+type actKind string
+
+const (
+	actNothing actKind = "nothing"
+	actMoves   actKind = "an animation"
+	actWorks   actKind = "a message"
+	actGap     actKind = "no status"
+	actFails   actKind = "hc get fails"
+	actWords   actKind = "no words of the mode"
+	actDialog  actKind = "a dialog"
+	actEnds    actKind = "an end"
+)
+
+// acts returns each thing that a member does in TestMembersMeet.
+func acts() []act {
+	const forever = time.Hour
+	all := []act{{kind: actNothing}}
+	for from := 500 * time.Millisecond; from <= 4*time.Second; from += 500 * time.Millisecond {
+		all = append(all, act{actMoves, from, forever})
+	}
+	for _, from := range []time.Duration{500 * time.Millisecond, 2 * time.Second} {
+		for _, kind := range []actKind{actMoves, actWorks, actGap, actFails, actWords} {
+			all = append(all, act{kind, from, from + 2*time.Second})
+		}
+		for _, kind := range []actKind{actDialog, actEnds} {
+			all = append(all, act{kind, from, forever})
+		}
+	}
+	return all
+}
+
+// actor is a member that gets idle at the age idle and then does act.
+type actor struct {
+	act
+
+	name string
+	idle time.Duration
+}
+
+// doing returns what the member does at this age.
+func (a *actor) doing(age time.Duration) actKind {
+	if age >= a.idle+a.from && age < a.idle+a.to {
+		return a.kind
+	}
+	return actNothing
+}
+
+// reason tells why the member can get no message at this age, or "".
+func (a *actor) reason(age time.Duration) string {
+	kind := a.doing(age)
+	if kind == actDialog {
+		return saysDialog
+	}
+	if kind == actEnds {
+		return "its program ended: exit code 3"
+	}
+	return ""
+}
+
+// changed returns the age at which the output changed last, up to age.
+func (a *actor) changed(age time.Duration) time.Duration {
+	begin, end := a.idle+a.from, a.idle+a.to
+	switch {
+	case age < a.idle:
+		return age
+	case age < begin || a.kind == actGap || a.kind == actFails:
+		return a.idle
+	case age >= end:
+		return end
+	case a.kind == actMoves || a.kind == actWorks:
+		return age
+	default:
+		return begin
+	}
+}
+
+// accepts is a model of an hc send that begins at this age. It types when the
+// output was quiet for 1 second or the terminal is 10 seconds old, and refuses
+// after 5 seconds. This is the inference of the record in
+// docs/10-research/50-start-stop-probes.md, and no fact about hc. The numbers are
+// no constants of start, so that the rule of start does not judge itself.
+func (a *actor) accepts(age time.Duration) bool {
+	for end := age + 5*time.Second; age <= end; age += 50 * time.Millisecond {
+		if a.reason(age) != "" {
+			return false
+		}
+		if age-a.changed(age) >= time.Second || age >= 10*time.Second {
+			return true
+		}
+	}
+	return false
+}
+
+// get puts the state at this age into t, and returns the exit code of a hc get
+// that fails, or 0.
+func (a *actor) get(t *fakeTerm, age time.Duration) int {
+	t.Status = statusNull
+	switch kind := a.doing(age); {
+	case kind == actFails:
+		return 1
+	case kind == actEnds:
+		t.State, t.Exit = stateFinished, 3
+	case age < a.idle, kind == actGap:
+	case kind == actDialog:
+		t.Status = statusTrust
+	case kind == actWorks:
+		t.Status = statusWorking
+	case a.kind == actWorks && age >= a.idle+a.to:
+		t.Status = statusDone
+	default:
+		t.Status = statusIdle
+	}
+	return 0
+}
+
+// screen returns the screen at this age. Each change of the output shows.
+func (a *actor) screen(age time.Duration) string {
+	text := fmt.Sprintf("%s, changed at %v\n", a.name, a.changed(age))
+	if a.doing(age) != actWords {
+		text += footer
+	}
+	return text
+}
+
+// TestMembersMeet crosses what two members do in the wait of one start, and when
+// each one gets idle. Each member that start calls ready accepts a message by the
+// model of accepts, and start names each other one with its reason. The calls of
+// hc take no time here, so nothing happens between the last look and the message.
+func TestMembersMeet(t *testing.T) {
+	t.Parallel()
+	const early, soon, late = time.Second, 2100 * time.Millisecond, 3500 * time.Millisecond
+	idles := [][2]time.Duration{{early, early}, {early, soon}, {soon, early}, {early, late}, {late, early}}
+	compared := testutil.CountCases(t, 2645)
+	accepted := testutil.CountCases(t, 4510)
+	named := testutil.CountCases(t, 780)
+	for _, first := range acts() {
+		for _, second := range acts() {
+			for _, idle := range idles {
+				pair := []*actor{{first, dev, idle[0]}, {second, lead, idle[1]}}
+				t.Run(fmt.Sprintf("idle %v, %v; idle %v, %v", idle[0], first, idle[1], second), func(t *testing.T) {
+					t.Parallel()
+					defer compared()
+					synctest.Test(t, func(t *testing.T) { meet(t, pair, accepted, named) })
+				})
+			}
+		}
+	}
+}
+
+// meet starts a team of pair. It calls accepted for each member that accepts a
+// message after the start, and named for each one that start names with the
+// right reason.
+func meet(t *testing.T, pair []*actor, accepted, named func()) {
+	t.Helper()
+	tm := newTeam(t, "", memberSpec{name: pair[0].name}, memberSpec{name: pair[1].name})
+	began := time.Now()
+	tm.fake.answer = func(line string, _ *program) (int, bool) {
+		for i, a := range pair {
+			switch line {
+			case fmt.Sprintf("hc get --json t%d", i+1):
+				code := a.get(tm.term(a.name), time.Since(began))
+				return code, code != 0
+			case fmt.Sprintf("hc read --lines 0 t%d", i+1):
+				tm.term(a.name).Screen = a.screen(time.Since(began))
+			default:
+			}
+		}
+		return 0, false
+	}
+	err := tm.start(StartOptions{})
+	took := time.Since(began)
+	// The last act ends at an age of 7.5 seconds, and each member is old enough then.
+	if took > 7750*time.Millisecond {
+		t.Errorf("start took %v", took)
+	}
+	fails := false
+	for _, a := range pair {
+		ready := strings.Contains(tm.out.String(), "ready "+a.name+"\n")
+		reason := a.reason(took)
+		fails = fails || reason != ""
+		switch {
+		case ready != (reason == ""):
+			t.Errorf("%s is ready after %v: %v, want the reason %q", a.name, took, ready, reason)
+		case ready && a.accepts(took):
+			accepted()
+		case ready:
+			t.Errorf("%s is ready after %v, and refuses a message", a.name, took)
+		case strings.Contains(tm.err.String(), a.name+" is not ready: "+reason+"\n"):
+			named()
+		default:
+			t.Errorf("stderr does not say of %s %q:\n%s", a.name, reason, &tm.err)
+		}
+	}
+	if (err != nil) != fails {
+		t.Errorf("start = %v, want an error: %v", err, fails)
 	}
 }
 
@@ -1752,7 +2114,6 @@ func TestStartTwice(t *testing.T) {
 // is ready then, and start looks at no other one, which would start a new core.
 func TestStartCoreEnds(t *testing.T) {
 	t.Parallel()
-	const second = "hc get --json t2"
 	compared := testutil.CountCases(t, 4)
 	for name, c := range map[string]struct {
 		dies   bool // dies ends the core at the look at the second member.
@@ -1772,7 +2133,7 @@ func TestStartCoreEnds(t *testing.T) {
 				tm.host.Proc = filepath.Join(t.TempDir(), "none")
 			}
 			tm.fake.answer = func(line string, p *program) (int, bool) {
-				if line != second {
+				if line != getSecond {
 					return 0, false
 				}
 				if c.dies { // Each call of hc starts a core that is down (U2).
@@ -1783,7 +2144,7 @@ func TestStartCoreEnds(t *testing.T) {
 			}
 			err := tm.start(StartOptions{})
 			if c.dies {
-				tm.coreEnded(err, second)
+				tm.coreEnded(err, getSecond)
 				return
 			}
 			tm.failed(err, "1 of 3 members")

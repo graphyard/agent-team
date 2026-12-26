@@ -12,6 +12,10 @@
   the mode `auto`), and one of these is true:
   - its screen did not change for 1.5 seconds, or
   - 6 seconds passed since `hc run` came back for it.
+- **All members in one round.** `start` looks at each member again in each round, every 250 ms, and ends the wait when all of
+  them are ready in one round. A member that stood still can move again, or show a dialog, while `start` waits for another
+  one, and then it would refuse the message. A look that ctrl+c or the limit cuts says nothing, so a member that was ready
+  stays ready then.
 - **A member that works** counts too, also one with no task. `start` must not fail for a member that works, whoever wrote to
   it, and with `idle` alone it would fail after 2 minutes. No live check showed this case: the hub got its task at most 1.8
   seconds before `start` came back, and no other member got a message from it in that time.
@@ -30,13 +34,13 @@
 ### Consequences
 
 - The members show fewer animations, or none. The Claude sessions of the user outside the team do not change.
-- `start` waits 1.5 seconds after `idle`, or until the member is 6 seconds old. A script can send a message to
-  an idle member as soon as `start` came back.
+- `start` waits 1.5 seconds after the last `idle` of a team that stands still, and else until the members that move are 6
+  seconds old. A script can send a message to an idle member as soon as `start` came back.
 - A session folder that an older agent-team built has no such setting. The age decides there.
 - `start` sees the screen, and `hc` sees the output. A program that prints with no change on the screen looks still, and
   `hc` can refuse a message to it. No member did this in the probes.
-- The rule breaks when two things happen at one time: Claude Code shows something else that moves, and a new `hc` waits
-  longer for a quiet output than the version of the probes.
+- The rule breaks in two cases. An animation can begin between the last look of `start` and the `send`. And a new `hc` can
+  wait longer for a quiet output than the version of the probes.
 
 ## Rejected alternatives
 
@@ -50,6 +54,7 @@
 | `hc send --if <status>` as a question | It takes only `idle` and `working`, so the question could type a text |
 | `/snow` typed into each member | `start` types nothing into a member |
 | `agent-team hc` sends again after a refusal | It hides the defect, and it changes a command that passes its arguments on as they are |
+| One decision for each member, with no later look | A model of `hc send` refused 74 of 8400 messages: an animation began after the member was ready, and `start` still waited for another one |
 | An error for a member that never settles | It would fail a team that accepts messages |
 
 ## Rationale

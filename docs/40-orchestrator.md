@@ -307,6 +307,7 @@ lines, and exits 0. When `hc` does not accept the stop, `stop` exits 1
    So its screen did not change for 1.5 seconds, or 6 seconds passed since `hc run` came back for it. A member stood
    still for up to 1.1 seconds before an animation began, and `hc send` to an idle member works from an age of 6 seconds, also while the screen moves. So a member that never settles is ready then
    ([ADR 0056](90-decisions/0056-ready-accepts-a-message.md)).
+   All members must be ready in one round of looks: one that stood still can move again, or show a dialog, while `start` waits for another one.
    The limit for all members is 2 minutes: 60 times the 2 seconds after which a member was `idle` in a probe, for a slow computer.
 6. If a member is not ready, print its name and its screen, and fail. Members with the same screen and the same reason share one text. The core stays, so
    that a person can answer. When the process of the core is gone, say so, name only `stop`, and call `hc` no more: its next

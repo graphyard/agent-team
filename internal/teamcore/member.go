@@ -218,24 +218,14 @@ func (r *run) runMember(ctx context.Context, m *member) bool {
 	return true
 }
 
-// wait looks at the members until each one is ready or has a reason why not,
-// or until the limit.
+// wait looks at the members until each one is ready or has a reason why not in
+// one round, or until the limit.
 func (r *run) wait(ctx context.Context) {
 	limited, cancel := context.WithTimeout(ctx, readyLimit)
 	defer cancel()
 	tick := time.NewTicker(readyPoll)
 	defer tick.Stop()
-	for {
-		for _, m := range r.pending() {
-			r.look(limited, m)
-			if m.reason != "" && r.coreEnded() {
-				r.end()
-				return
-			}
-		}
-		if len(r.pending()) == 0 {
-			return
-		}
+	for !r.round(limited) {
 		select {
 		case <-tick.C:
 		case <-limited.Done():
@@ -244,11 +234,29 @@ func (r *run) wait(ctx context.Context) {
 				reason = errInterrupted.Error()
 			}
 			for _, m := range r.pending() {
-				m.reason = reason
+				if !m.ready {
+					m.reason = reason
+				}
 			}
 			return
 		}
 	}
+}
+
+// round looks at each member that has no reason, also at one that was ready: a
+// screen that stood still can move again while start waits for another member.
+// It reports whether the wait is over.
+func (r *run) round(ctx context.Context) bool {
+	over := true
+	for _, m := range r.pending() {
+		r.look(ctx, m)
+		over = over && (m.ready || m.reason != "")
+		if m.reason != "" && r.coreEnded() {
+			r.end()
+			return true
+		}
+	}
+	return over
 }
 
 // end marks each member of a core that ended. Without an address, no later call
@@ -260,16 +268,17 @@ func (r *run) end() {
 	}
 }
 
-// pending returns the members that are not ready and have no reason why not.
+// pending returns the members that have no reason why they are not ready.
 func (r *run) pending() []*member {
-	return slices.DeleteFunc(slices.Clone(r.members), func(m *member) bool { return m.ready || m.reason != "" })
+	return slices.DeleteFunc(slices.Clone(r.members), func(m *member) bool { return m.reason != "" })
 }
 
-// look reads the state of m once, and sets ready or reason when it decides.
+// look reads the state of m once, and sets ready or reason when it decides. A
+// look that the end of ctx cuts says nothing, so ready stays as it was.
 func (r *run) look(ctx context.Context, m *member) {
 	a := r.ask(ctx, r.hc, r.env, "get", "--json", m.address)
 	if a.code == exitNotFound {
-		m.address, m.reason = "", "its terminal is gone"
+		m.address, m.ready, m.reason = "", false, "its terminal is gone"
 		return
 	}
 	var t terminal
@@ -277,6 +286,8 @@ func (r *run) look(ctx context.Context, m *member) {
 	if ctx.Err() != nil {
 		return
 	}
+	ready := m.ready
+	m.ready = false
 	if a.code != 0 || err != nil {
 		m.status = a.text() // The next look can work.
 		m.unseen()
@@ -288,6 +299,9 @@ func (r *run) look(ctx context.Context, m *member) {
 		return
 	}
 	r.judge(ctx, m, t.live().word)
+	if ctx.Err() != nil {
+		m.ready = ready
+	}
 }
 
 // end tells how the program of t ended.

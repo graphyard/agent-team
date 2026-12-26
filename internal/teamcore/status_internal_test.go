@@ -215,7 +215,7 @@ func TestStatusRefuses(t *testing.T) {
 				}
 				return 0, false
 			}
-		}, []string{"the core ended"}, []string{callList, "hc get --json t2"}},
+		}, []string{"the core ended"}, []string{callList, getSecond}},
 		noProc: {func(tm *team) { tm.host.Proc = filepath.Join(tm.t.TempDir(), "none") }, nil, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
