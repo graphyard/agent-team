@@ -95,12 +95,15 @@ func TestTeamCommandUsage(t *testing.T) {
 		{nameHC, envFlag, "s", dashes, "ls"},
 	}
 	compared := testutil.CountCases(t, 17)
+	// start with no folder reads the project of the working folder.
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, project.DirName, "project.yaml"), "default_team: project:teams/dev\n")
 	for _, args := range cases {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			t.Parallel()
 			defer compared()
 			var out, errb bytes.Buffer
-			code := run(context.Background(), args, &out, &errb, environment{})
+			code := run(context.Background(), args, &out, &errb, environment{dir: dir})
 			want := "\n" + usageOf(t, args[0])
 			if code != 2 || out.Len() > 0 || !strings.HasSuffix(errb.String(), want) {
 				t.Errorf("code %d, stdout %q, stderr %q; want 2 and the usage line", code, &out, &errb)

@@ -51,6 +51,7 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0050 | The files of the lead and the design of a task | [ADR 0050](0050-lead-files-and-task-design.md) | Accepted |
 | 0051 | A recorded reason for each design choice | [ADR 0051](0051-recorded-design-reasons.md) | Accepted |
 | 0052 | One command archives and removes a finished task | [ADR 0052](0052-task-cleanup-command.md) | Accepted |
-| 0053 | Start and stop a team with agent-team | [ADR 0053](0053-start-and-stop.md) | Accepted; amended by [ADR 0054](0054-help-and-first-steps.md), [ADR 0056](0056-ready-accepts-a-message.md) |
+| 0053 | Start and stop a team with agent-team | [ADR 0053](0053-start-and-stop.md) | Accepted; amended by [ADR 0054](0054-help-and-first-steps.md), [ADR 0056](0056-ready-accepts-a-message.md), [ADR 0057](0057-start-lists-the-sessions.md) |
 | 0054 | Help, a first step and the next step on the command line | [ADR 0054](0054-help-and-first-steps.md) | Accepted |
 | 0056 | A member is ready when it accepts a message | [ADR 0056](0056-ready-accepts-a-message.md) | Accepted |
+| 0057 | `start` with no session folder lists the sessions | [ADR 0057](0057-start-lists-the-sessions.md) | Accepted |

@@ -9,7 +9,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
+	"github.com/graphyard/agent-team/internal/herdr"
 	"github.com/graphyard/agent-team/internal/project"
 	"github.com/graphyard/agent-team/internal/session"
 )
@@ -37,7 +39,7 @@ func (h *Host) RunningTeam(root string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	sessions := filepath.Join(root, project.DirName, project.SessionsDir)
+	sessions := sessionsOf(root)
 	var here, others runningTeams
 	for _, c := range all {
 		if c.unreadable {
@@ -64,6 +66,51 @@ func (h *Host) RunningTeam(root string) (string, error) {
 	default:
 		return "", fmt.Errorf("%w of %s runs", errNoTeam, root)
 	}
+}
+
+// sessionsOf returns the folder of the sessions of the project with the root folder
+// root.
+func sessionsOf(root string) string {
+	return filepath.Join(root, project.DirName, project.SessionsDir)
+}
+
+// Sessions returns a text for a person with the sessions of the project with the
+// root folder root: one line for each, the newest build last, with its folder as a
+// shell word, and a mark when its core or the holder of its terminals runs. The folders that
+// [session.Open] refuses stand before them. With no session, the text names the
+// command that makes one. It returns an error when it cannot read the folder of
+// the sessions. A core that cannot be read, or a system with no processes to read,
+// only takes the mark away: the text starts and ends nothing.
+func (h *Host) Sessions(root string) (string, error) {
+	h = h.withDefaults()
+	all, refused, err := session.List(sessionsOf(root))
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	if len(refused) > 0 {
+		sayf(&b, "start refuses these folders:\n")
+	}
+	for _, r := range refused {
+		sayf(&b, "%v\n", r)
+	}
+	if len(all) == 0 {
+		sayf(&b, "no session of %s to start. Make one: agent-team build", root)
+		return b.String(), nil
+	}
+	running, _ := cores(h.Proc) //nolint:errcheck // The doc comment has the reason.
+	sayf(&b, "sessions of %s, the newest last:", root)
+	for _, s := range all {
+		built, runs := "build time not known", ""
+		if !s.Built.IsZero() {
+			built = "built " + s.Built.Format(time.DateTime+" MST")
+		}
+		if slices.ContainsFunc(running, func(c core) bool { return sameFolder(c.config, s.ConfigHome) }) {
+			runs = ", runs"
+		}
+		sayf(&b, "\n%s (team %s, %s%s)", herdr.ShellQuote(filepath.Join(sessionsOf(root), s.ID)), s.Team, built, runs)
+	}
+	return b.String(), nil
 }
 
 // runningTeam is the session folder of a core that runs, and the core name.

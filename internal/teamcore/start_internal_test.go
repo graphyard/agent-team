@@ -113,7 +113,8 @@ func newTeam(t *testing.T, hub string, specs ...memberSpec) *team {
 	slices.Sort(trust)
 	tm.writeJSON(filepath.Join(tm.dir, "manifest.json"), map[string]any{
 		keySchema: 1, "session_id": sessionID, "session_dir": tm.dir, "team_name": "t", keyHub: hub,
-		members: personas, "trust_paths": slices.Compact(trust), keyPassEnv: []string{},
+		"build_time": "2026-01-02T10:00:00Z",
+		members:      personas, "trust_paths": slices.Compact(trust), keyPassEnv: []string{},
 	})
 	tm.writeJSON(filepath.Join(tm.dir, "herdr", "members.json"), map[string]any{members: args})
 	tm.fake = newFake(proc)

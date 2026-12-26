@@ -6,7 +6,8 @@
 > start`, `stop`, `hc` and `status` of section 5.2
 > ([ADR 0053](90-decisions/0053-start-and-stop.md),
 > [ADR 0054](90-decisions/0054-help-and-first-steps.md),
-> [ADR 0056](90-decisions/0056-ready-accepts-a-message.md)).
+> [ADR 0056](90-decisions/0056-ready-accepts-a-message.md),
+> [ADR 0057](90-decisions/0057-start-lists-the-sessions.md)).
 > Not yet: of section 5.2, the removal of the session folder with `stop --keep`,
 > `start --app`, `start --check`, step 2 of `start`, `stop` of one member and the
 > hold; the viewer and the spaces of section 5.10; the other delivery steps, and
@@ -272,7 +273,7 @@ ask `hc`, which starts a stopped core
 lines, and exits 0. When `hc` does not accept the stop, `stop` exits 1
 ([ADR 0054](90-decisions/0054-help-and-first-steps.md)).
 
-`agent-team start [--task <file>] [--hc-prefix <prefix>] [--app] [--check] <session>`:
+`agent-team start [--task <file>] [--hc-prefix <prefix>] [--app] [--check] <session>`, with a session folder:
 
 1. Refuse when a core runs with the name or the folder of this session. Refuse `--task` for
    a team with no hub (`messages.hub`), except a team of one member.
@@ -331,7 +332,13 @@ With a member, `agent-team stop <session> <member>` ends that member only (`hc k
 the working folder. A running team is a core, or a holder of terminals, whose `XDG_CONFIG_HOME` is `herdr/config` in a session folder of the
 project. Its name plays no part. `stop` and `status` print `session: <folder>` first, and `hc` does not, because its output can go into a
 program. With no such team, with more than one, or with a core whose environment cannot be read, the command does nothing and lists the
-teams that it found: a guess could end the wrong team. `start` always needs the folder: no core tells which build to start.
+teams that it found: a guess could end the wrong team.
+
+`start` always needs the folder, because no core tells which build to start. With none, it starts nothing. It lists the sessions of
+the project on stderr, and exits 2. Each line has the path as a shell word, the team, the time of the build and the mark `runs`
+for a team that runs. The newest build stands last, and the usage line follows. The folders that `start` refuses stand before the sessions, with the
+reason. With no session, the text names `agent-team build`
+([ADR 0057](90-decisions/0057-start-lists-the-sessions.md)).
 
 `agent-team stop [--keep] [<session>]`: refuse from a terminal of the core, which the chain of parents of the command shows, and
 while a window of the herdr app is open on it, because the window starts the core
@@ -1113,6 +1120,7 @@ owner decision S2a1-W, and the note, a dated record, still says S2b.
 
 | ADR | Decision | Step | Changes |
 |---|---|---|---|
+| [0057](90-decisions/0057-start-lists-the-sessions.md) | `start` with no session folder lists the sessions. | S2a1 | amends [ADR 0053](90-decisions/0053-start-and-stop.md) |
 | [0056](90-decisions/0056-ready-accepts-a-message.md) | A member is ready when it accepts a message; reduced motion in the settings of each member. | S2a1 | amends [ADR 0053](90-decisions/0053-start-and-stop.md) |
 | [0053](90-decisions/0053-start-and-stop.md) | The commands `start`, `stop`, `hc` and `status`; the listed variables; the private herdr name of each member; three rules of the guard; a core for each build; the start record; the Claude config of a session; one window through a viewer core. | S2a1 | amends [ADR 0001](90-decisions/0001-claude-isolation-for-team-members.md) and [ADR 0044](90-decisions/0044-guard-hook-and-member-boundary.md) |
 | [0052](90-decisions/0052-task-cleanup-command.md) | The command `task cleanup`. `land` gets its own ADR. | S2a2 | amends [ADR 0010](90-decisions/0010-team-workflow.md), [ADR 0013](90-decisions/0013-lead-runs-plain-git.md), [ADR 0018](90-decisions/0018-review-rules-in-core.md), [ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md), [ADR 0047](90-decisions/0047-subfolders-of-a-task-folder.md) and [ADR 0049](90-decisions/0049-merge-gate-in-core.md) |

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/graphyard/agent-team/internal/herdr"
 	"github.com/graphyard/agent-team/internal/project"
@@ -39,6 +40,9 @@ type Session struct {
 	Dir string
 	// Team is the name of the team.
 	Team string
+	// Built is the time of the build in UTC, or the zero time when the manifest has
+	// no time that can be read.
+	Built time.Time
 	// ConfigHome and StateHome are the XDG_CONFIG_HOME and the XDG_STATE_HOME
 	// of the core of the session.
 	ConfigHome, StateHome string
@@ -104,8 +108,11 @@ func Open(dir string) (*Session, error) {
 	if err != nil {
 		return refuse("%v", err)
 	}
+	// The time is only for a list of sessions, so a bad one refuses no session.
+	at, _ := time.Parse(time.RFC3339, m.BuildTime) //nolint:errcheck // The zero time says it.
 	return &Session{
-		ID: m.SessionID, Dir: m.SessionDir, Team: m.TeamName, Hub: m.Hub, TrustPaths: m.TrustPaths, PassEnv: m.PassEnv,
+		ID: m.SessionID, Dir: m.SessionDir, Team: m.TeamName, Built: at.UTC(), Hub: m.Hub,
+		TrustPaths: m.TrustPaths, PassEnv: m.PassEnv,
 		ConfigHome: filepath.Join(m.SessionDir, herdrDir, configDir),
 		StateHome:  filepath.Join(m.SessionDir, herdrDir, stateDir),
 		StateDir:   project.TeamStateDir(filepath.Dir(filepath.Dir(m.SessionDir)), m.TeamName),

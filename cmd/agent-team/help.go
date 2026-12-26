@@ -153,7 +153,8 @@ you are logged in: claude setup-token makes one.`,
 				name: flagHCPrefix, value: "P", help: "the start of the core name. Without it: agent-team-",
 				text: func(c *call) *string { return &c.hcPrefix },
 			}},
-			args: arg, argRows: []row{{arg, "the path that build printed"}},
+			args: arg, argRows: []row{{arg, `the path that build printed. With none, start lists the
+sessions of the project and starts nothing`}},
 		},
 		{
 			name: nameStatus, line: "print the state of each member of a running team", run: cmdStatus,

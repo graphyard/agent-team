@@ -87,7 +87,6 @@ None.
 | [B-260](backlog/B-260.md) | Start a developer or a reviewer only when a task needs it | feature | planned | S2b | Owner decision WD-4 of 2026-12-24 (a fresh adversarial reviewer for each verdict); owner decisions O7 and O12 of 2026-12-25, task 2026-12-24-improve-step-8 |
 | [B-261](backlog/B-261.md) | Say at the start of a team that its members cannot sign a commit | feature | open | product | Process note of the process steward and entry of 00:55 in `log.md`, task 2026-12-24-improve-step-8 |
 | [B-267](backlog/B-267.md) | Take the update of the Go tools, and say what a macOS run costs now | tooling | planned | tooling | Owner decisions OA-1, OA-5 and OA-25 of 2026-12-25 and 2026-12-26 (the public repository, pull request 8, and the place in the order) |
-| [B-268](backlog/B-268.md) | List the sessions when agent-team start gets no folder | feature | planned | product | Owner decision OA-11 of 2026-12-25: "`agent-team start` with no session folder lists the sessions and stops" |
 
 ### P3
 
@@ -172,6 +171,7 @@ None.
 | [B-230](backlog/done/B-230.md) | Make the timing test of the build fail only for a slow build | done | 2026-12-23 2026-12-23-timing-test: the timing test runs without the race detector, and the limit of 200 ms stays (owner decision of 2026-12-23). The best of three builds stays too (ruling of the lead). On a very busy machine the test can still fail: `B-233` |
 | [B-246](backlog/done/B-246.md) | Give the command line help, a first step and errors that say what to do next | done | 2026-12-25 2026-12-24-cli-first-steps: the help, `agent-team init`, the next step, the names and the errors are in ADR 0054, and the README starts with a quick start. A flag may stand after the arguments, `stop` on macOS exits 0 with a warning, and the texts for a user say "built-in library" (owner decisions CQ-1 to CQ-3) |
 | [B-265](backlog/done/B-265.md) | Say that a member is ready only when it accepts a message | done | 2026-12-25 2026-12-25-start-ready: `start` waits until each member accepts a message (ADR 0056). In two live checks, `hc` accepted 55 of 55 messages right after 14 starts. The version before the change had 8 of 8 refused |
+| [B-268](backlog/done/B-268.md) | List the sessions when agent-team start gets no folder | done | 2026-12-26 2026-12-26-start-lists-sessions: `start` with no session folder lists the sessions of the project, the newest last, and starts nothing (ADR 0057) |
 
 ## Closed
 

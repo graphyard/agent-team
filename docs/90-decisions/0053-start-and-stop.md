@@ -1,7 +1,8 @@
 # ADR 0053: Start and stop a team with agent-team
 
 - Status: Accepted; amended by [ADR 0054](0054-help-and-first-steps.md) (the exit code of `stop` with no `/proc`),
-  [ADR 0056](0056-ready-accepts-a-message.md) (the rule for "ready", and the settings of a member)
+  [ADR 0056](0056-ready-accepts-a-message.md) (the rule for "ready", and the settings of a member),
+  [ADR 0057](0057-start-lists-the-sessions.md) (`start` with no session folder)
 - Date: 2026-12-24
 - Amends: [ADR 0001](0001-claude-isolation-for-team-members.md) (the login, and a config folder of its own),
   [ADR 0044](0044-guard-hook-and-member-boundary.md) (the folder of the user's Claude config, the tools that the

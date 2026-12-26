@@ -12,7 +12,9 @@ commands, and [Commands](20-config-generator.md#10-commands) has their design.
 
 Each team runs in its own herdr core, so it does not touch your default core
 or your herdr config. Run these steps in bash, from the root of the project.
-Each step uses `$dir`, the session folder. In a new shell, set it again.
+Each step uses `$dir`, the session folder. In a new shell, set it again:
+`agent-team start` with no folder starts nothing and lists the sessions with
+their paths, the newest last.
 
 On macOS, name the session in `status`, `hc` and `stop`: there, agent-team
 cannot look for the team that runs.
@@ -37,8 +39,9 @@ library needs no entry in `project.yaml`
 `init` works only in the root of the repository. `lock`, `update`, `fetch`,
 `validate`, `explain`, `build`, `task check` and `task cleanup` work in the
 folder of the project and in each folder below it. So do `status`, `hc` and
-`stop` when you name no session. With a session folder, these three and `start`
-work in each folder, and `help` and `version` always do.
+`stop` when you name no session, and `start`, which then only lists the
+sessions. With a session folder, these four work in each folder, and `help`
+and `version` always do.
 
 Run `agent-team lock` in these cases:
 

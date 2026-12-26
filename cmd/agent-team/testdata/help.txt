@@ -91,7 +91,8 @@ you are logged in: claude setup-token makes one.
 
   --task F       a file: the lead gets its text as the first message
   --hc-prefix P  the start of the core name. Without it: agent-team-
-  <session>      the path that build printed
+  <session>      the path that build printed. With none, start lists the
+                 sessions of the project and starts nothing
 == help status
 usage: agent-team status [<session>]
 
