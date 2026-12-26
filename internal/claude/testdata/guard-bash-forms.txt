@@ -78,6 +78,10 @@ D={tmp}/x; printf 'a%s' "$D"; rm -r "$D/a"
 D={tmp}/x; printf '100%% done' {D,E}; rm -r "$D/a"
 D={tmp}/x; printf -- '%s' 'a%n' {D,E}; rm -r "$D/a"
 D={tmp}/x; F=a%n; printf -v y '%s' "$F" {D,E}; rm -r "$D/a"
+# The guard refuses these, and bash does nothing that it refuses in plain words.
+== destructive, harmless
+# %% now has the form of %n with a blank flag.
+D={tmp}/x; printf '100%% now' {D,E}; rm -r "$D/a"
 # The guard refuses these on each system, and only bash 5.3 or later runs them.
 == parse
 echo ${ rm -f {task2}/new.txt; }

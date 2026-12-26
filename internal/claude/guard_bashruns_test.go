@@ -225,7 +225,8 @@ func hasFunctionSubstitution(t *testing.T) bool {
 
 // TestGuardReadsFormsAsBash gives forms that are easy to read in another way than
 // bash does to both. bash says which programs run, and the guard refuses a form when
-// it refuses one of them in plain words.
+// it refuses one of them in plain words. In a section with the mark harmless, it
+// refuses a form although it refuses none of them.
 func TestGuardReadsFormsAsBash(t *testing.T) {
 	t.Parallel()
 	forms, rules := []string{}, []string{}
@@ -238,11 +239,12 @@ func TestGuardReadsFormsAsBash(t *testing.T) {
 	if !functions {
 		t.Log("this bash has no ${ command; }: only the guard reads the forms with it")
 	}
-	compared := testutil.CountCases(t, 77)
+	compared := testutil.CountCases(t, 78)
 	for i, got := range newBashFixture(t).judge(t, forms, nil) {
 		compared()
-		harmful := rules[i] != pass && (rules[i] != ruleParse || functions)
-		if got.stopped != nil || got.decision != rules[i] || (len(got.harm) > 0) != harmful {
+		rule, harmless := strings.CutSuffix(rules[i], ", harmless")
+		harmful := !harmless && rule != pass && (rule != ruleParse || functions)
+		if got.stopped != nil || got.decision != rule || (len(got.harm) > 0) != harmful {
 			t.Errorf("%q: decision %q (%v), want %q. bash runs %v, and the guard refuses %q in plain words",
 				forms[i], got.decision, got.stopped, rules[i], got.ran, got.harm)
 		}

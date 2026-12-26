@@ -2309,7 +2309,9 @@ own place of the member, and none can hold more than the member made there
     `ls .`, does not count (`TestGuardWordCountsOnlyAsCommand`),
   - a builtin that sets or unsets a variable, such as `read`, `export`, `unset` or
     `printf -v`, when one of its words has a variable, a substitution, a brace, a glob or an
-    index, or when the format of `printf` has `%n`,
+    index, or when the format of `printf` has `%n`. A `%%` in this format with an `n` behind
+    it, as in `100%% now`, counts as `%n`, so the guard refuses a recursive `rm` of a variable
+    in the same call,
   - `test` or `[` with `-v`, or with a variable that has no quotes, as in `[ $n -gt 0 ]`,
     because its value can be `-v` and an index. `[ "$n" -gt 0 ]` does not count.
 
