@@ -327,8 +327,9 @@ the age ends the wait. A `send` that begins at an age of 6 seconds reaches it in
 program names a "startup age limit" of `send`, with no number. The members that started again in the first probe got the
 message at their first `idle`, and so before the snow.
 
-**The live check of the changed `start`** ran on the same day, with the same versions, on commit `fcf65ac0`. `start` waited
-until the screen of each member stood still for 1.5 seconds, or the member was 6 seconds old
+**The live check of the changed `start`** ran on the same day, with the same versions, on commit `fcf65ac0` ("Say that
+a member is ready only when it accepts a message"). `start` waited until the screen of each member stood still for 1.5
+seconds, or the member was 6 seconds old
 ([ADR 0056](../90-decisions/0056-ready-accepts-a-message.md)). Right after each start, `agent-team hc <session> -- send`
 went to the members at one time.
 
@@ -341,7 +342,8 @@ went to the members at one time.
 
 No member with no task worked while `start` waited in this check.
 
-**The second live check** ran on the same day, with the same versions, on commit `8cb1277d`. It asked what happens when a
+**The second live check** ran on the same day, with the same versions, on commit `8cb1277d` ("Read the
+state of a member in one place, for start and for status"). It asked what happens when a
 member with no task works while `start` waits. Each of the 6 starts had a task that told the hub to send one message to
 `developer` at once. Right after each start, a `send` went to all four members at one time.
 
