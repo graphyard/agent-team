@@ -87,6 +87,8 @@ None.
 | [B-260](backlog/B-260.md) | Start a developer or a reviewer only when a task needs it | feature | planned | S2b | Owner decision WD-4 of 2026-12-24 (a fresh adversarial reviewer for each verdict); owner decisions O7 and O12 of 2026-12-25, task 2026-12-24-improve-step-8 |
 | [B-261](backlog/B-261.md) | Say at the start of a team that its members cannot sign a commit | feature | open | product | Process note of the process steward and entry of 00:55 in `log.md`, task 2026-12-24-improve-step-8 |
 | [B-267](backlog/B-267.md) | Take the update of the Go tools, and say what a macOS run costs now | tooling | planned | tooling | Owner decisions OA-1, OA-5, OA-25 and OA-30 of 2026-12-25 and 2026-12-26 (the public repository, pull request 8, and the place in the order) |
+| [B-272](backlog/B-272.md) | Say that the list of start checks only the session folder | docs | open | product | Verdict 1 of the task 2026-12-26-start-lists-sessions, finding V1-1, deferred by the lead, 2026-12-26 |
+| [B-273](backlog/B-273.md) | Find out how hc reads the header of a template, and write each value so | bug | planned | product | Points 2 and 7 of `B-247` (findings P2-3 and D2 of `docs/10-research/50-reviews-2026-12-24/go-code-review.md`), split off by the lead, 2026-12-26 |
 | [B-274](backlog/B-274.md) | Give the model calls of TokenEconomizer a login in a member | bug | decision | product | Report of the switchgraph team, passed on by the owner, 2026-12-26; confirmed in the state folder of this team. Scope: the owner wants a fix that turns no function off, 2026-12-26 |
 
 ### P3
