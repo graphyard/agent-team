@@ -183,21 +183,23 @@ CI does not run it again for a commit that the hook tested.
 - The path is `internal/tools/go.mod`, with the module path
   `github.com/graphyard/agent-team/internal/tools`.
 - The module declares these tools with `tool` directives:
-  - `github.com/golangci/golangci-lint/v2/cmd/golangci-lint` at v2.15.0
-  - `golang.org/x/vuln/cmd/govulncheck` at v1.10.0
+  - `github.com/golangci/golangci-lint/v2/cmd/golangci-lint`
+  - `golang.org/x/vuln/cmd/govulncheck`
   - `golang.org/x/tools/cmd/deadcode` at the `golang.org/x/tools` version of
-    the module (v0.53.0). `make tools` builds it to `bin/deadcode`
+    the module. `make tools` builds it to `bin/deadcode`
     ([section 13](#13-orphan-checks)).
-  - `github.com/rhysd/actionlint/cmd/actionlint` at v1.7.12, in its own module
-    `internal/tools/actionlint`. actionlint and golangci-lint v2.15.0 need
+  - `github.com/rhysd/actionlint/cmd/actionlint`, in its own module
+    `internal/tools/actionlint`. actionlint and golangci-lint need
     different versions of a YAML library, so they cannot share one module.
+- The `go.mod` files of the two modules hold the versions. This page names
+  none, so that an update by Dependabot does not make it wrong.
 - The core module never imports the tools module.
 
 ### 2. Custom golangci-lint binary with NilAway
 
-- `.custom-gcl.yml` at the repository root declares golangci-lint v2.15.0 and the
-  plugin module `go.uber.org/nilaway/cmd/gclplugin`. NilAway has no tagged
-  releases, so the plugin is pinned to a commit.
+- `.custom-gcl.yml` at the repository root declares the golangci-lint version of
+  the tools module and the plugin module `go.uber.org/nilaway/cmd/gclplugin`.
+  NilAway has no tagged releases, so the plugin is pinned to a commit.
 - `golangci-lint custom` builds the binary to `bin/agent-team-lint`. The `bin/`
   folder is in `.gitignore`.
 - The Makefile rebuilds the binary only when `.custom-gcl.yml` or
