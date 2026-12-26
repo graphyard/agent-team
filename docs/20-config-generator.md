@@ -2100,7 +2100,9 @@ substitution as a command too, also inside double quotes, where `\"` in backquot
 quote. It refuses `${ command; }` and `${| command; }`, which bash 5.3 runs in the same
 shell, as `parse`, because nothing needs them. In the pattern behind `=~`, `==`, `=` and
 `!=` of `[[ ]]`, a `#` starts no comment, as in `[[ $l =~ ^(#|$) ]]`. `$'...'` ends at a NUL
-character. `TestGuardReadsFormsAsBash` has these forms.
+character. `TestGuardReadsFormsAsBash` has these forms, and
+`TestGuardRandomCallsAgreeWithBash` crosses random parts of calls: bash says which
+programs each call runs, and the guard refuses a call when it refuses one of them alone.
 
 A backslash at the end of a line continues the line before the guard reads a word,
 so a split name such as `$TR\` and `EE` is one name. It continues no line in a
