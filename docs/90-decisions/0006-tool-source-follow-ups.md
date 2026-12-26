@@ -1,7 +1,8 @@
 # ADR 0006: Tool source follow-ups
 
 - Status: Accepted; amended by [ADR 0048](0048-macos-runs-only-by-hand.md)
-  (when the scheduled CI runs, and on which systems)
+  (when the scheduled CI runs, and on which systems), [ADR 0058](0058-stricter-project-files.md)
+  (what `update` checks before it writes the lock file, and that `lock` checks it too)
 - Date: 2026-12-11
 - Amends: [ADR 0003](0003-tool-sources.md) (when `update` writes the lock
   file, the output of `lock`)

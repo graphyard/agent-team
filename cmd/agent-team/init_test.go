@@ -336,7 +336,8 @@ func TestInitAfterFailedLock(t *testing.T) {
 	broken := testutil.FixtureCore(t)
 	testutil.AddSources(t, broken, "gone:\n  git: "+filepath.Join(t.TempDir(), "gone")+"\n  tested: v1.0.0\n")
 	f.core = broken
-	const end = "\nproject.yaml is there and the lock file is not: run agent-team init again\n"
+	const end = "\nproject.yaml is there and the lock file is not: " +
+		"correct the error, then run agent-team init again\n"
 	for range 2 {
 		r := f.exec(nameInit)
 		if r.code != 1 || r.stdout != "" || !strings.HasPrefix(r.stderr, "agent-team: gone: ") ||

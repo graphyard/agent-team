@@ -80,19 +80,21 @@ func setUpCommands() []command {
 			about: `Run it once, in the root of your git repository. It writes
 .agent-team/project.yaml, and then does what lock does. It never writes over
 project.yaml or agent-team.lock. lock adds its lines to .agent-team/.gitignore.
-If the lock fails, run init again: it goes on where it stopped.`,
+If the lock fails, correct the error and run init again: it goes on where it
+stopped.`,
 		},
 		{
 			name: nameLock, line: "pin each library and tool to one version", run: cmdLock,
 			about: `Writes .agent-team/agent-team.lock. Entries that did not change keep their
 version. Run it after a change of project.yaml, and when a command tells you to.
-The first run downloads the tools.`,
+The first run downloads the tools. It checks each team and the templates of the
+task files. If one fails, the lock file does not change.`,
 		},
 		{
 			name: nameUpdate, line: "move libraries and tools to their newest versions", run: cmdUpdate,
-			about: `Moves the named libraries and tools, or all of them, and checks each team with
-the new versions. If a team fails, the lock file does not change. A tool that
-project.yaml pins does not move.`,
+			about: `Moves the named libraries and tools, or all of them. It checks each team and the
+templates of the task files with the new versions. If one fails, the lock file
+does not change. A tool that project.yaml pins does not move.`,
 			args: "[<name>...]", argRows: []row{{"<name>", "a library of project.yaml, or a tool source"}},
 		},
 		{

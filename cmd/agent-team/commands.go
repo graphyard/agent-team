@@ -73,6 +73,7 @@ var (
 	errOneSession    = errors.New("give one session folder")
 	errHCArgs        = errors.New("give the arguments of hc after --")
 	errEnvArgs       = errors.New("--print-env takes no arguments of hc")
+	errNotChanged    = errors.New("lock file not changed")
 )
 
 // usageError is an error in the command line. run prints the usage line of
@@ -171,10 +172,50 @@ func (c *call) warn(res *locking.Result) {
 	}
 }
 
-// writeLock writes .gitignore in the project folder and the lock of res, and
-// then prints the moves of res to stdout.
-func (c *call) writeLock(p *project.Project, res *locking.Result) error {
-	err := project.WriteGitignore(p)
+// checkLock checks with the lock l what validate and build check: each team, the
+// default team of the project and the task file templates. It prints each failure, and
+// then returns errNotChanged.
+func (c *call) checkLock(p *project.Project, l *project.Lock, o locking.Options) error {
+	env, err := resolve.OpenNoPrepare(c.ctx, p, l, o)
+	if err != nil {
+		return err
+	}
+	failed := map[string]bool{}
+	fail := func(what string, err error) {
+		failed[err.Error()] = true
+		emit(c.stderr, 0, fmt.Sprintf("%s%v\n", what, err))
+	}
+	for _, ref := range env.Teams() {
+		_, err = env.Team(ref, "", resolve.PlaceholderVars())
+		if err != nil {
+			fail(ref+": ", err)
+		}
+	}
+	// A default team that is there is one of these teams, and has its line.
+	_, err = env.Team("", "", resolve.PlaceholderVars())
+	if err != nil && !failed[err.Error()] {
+		fail("default_team: ", err)
+	}
+	_, err = resolve.TaskTemplates(env)
+	if err != nil {
+		fail("", err)
+	}
+	if len(failed) > 0 {
+		return errNotChanged
+	}
+	return nil
+}
+
+// writeLock checks the lock of res, writes .gitignore in the project folder and the
+// lock, and then prints the moves of res to stdout. When the check fails, it writes no
+// file.
+func (c *call) writeLock(p *project.Project, res *locking.Result, o locking.Options) error {
+	c.warn(res)
+	err := c.checkLock(p, res.Lock, o)
+	if err != nil {
+		return err
+	}
+	err = project.WriteGitignore(p)
 	if err != nil {
 		return err
 	}
@@ -227,8 +268,7 @@ func (c *call) lock() error {
 	if err != nil {
 		return err
 	}
-	c.warn(res)
-	return c.writeLock(p, res)
+	return c.writeLock(p, res, o)
 }
 
 func cmdUpdate(c *call) error {
@@ -244,26 +284,7 @@ func cmdUpdate(c *call) error {
 	if err != nil {
 		return err
 	}
-	c.warn(res)
-	// Each team is checked against the new lock before it is written, so a
-	// team that fails keeps the old lock file.
-	env, err := resolve.OpenNoPrepare(c.ctx, p, res.Lock, o)
-	if err != nil {
-		return err
-	}
-	failed := false
-	for _, ref := range env.Teams() {
-		_, err = env.Team(ref, "", resolve.PlaceholderVars())
-		if err != nil {
-			failed = true
-			emit(c.stderr, 0, fmt.Sprintf("%s: %v\n", ref, err))
-		}
-	}
-	if failed {
-		emit(c.stderr, 0, "agent-team: lock file not changed\n")
-		return &exitError{exitFailure}
-	}
-	return c.writeLock(p, res)
+	return c.writeLock(p, res, o)
 }
 
 func cmdFetch(c *call) error {

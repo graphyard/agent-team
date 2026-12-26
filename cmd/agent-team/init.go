@@ -17,7 +17,8 @@ import (
 var (
 	errSubfolder = errors.New("this is a subfolder of the repository")
 	errNoRepo    = errors.New("init needs the root of a git repository, and git says")
-	errNoLockYet = errors.New("project.yaml is there and the lock file is not: run agent-team init again")
+	errNoLockYet = errors.New("project.yaml is there and the lock file is not: " +
+		"correct the error, then run agent-team init again")
 )
 
 // cmdInit makes the project file in the root of a git repository, and the lock file

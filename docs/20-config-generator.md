@@ -246,6 +246,7 @@ subfolder for the root.
   links it to the name. So two runs at one time use the same file, and a run that ends early leaves at most a
   temporary file. In a file system with no links, `init` writes the file itself. Such a file can stay empty,
   and the error for an empty file says what to write.
+- When `lock` fails, `init` says `correct the error, then run agent-team init again`.
 - A second run goes on where the first one stopped. With both files there, it changes nothing: only `lock`
   accepts a new built-in library.
 - It refuses, and writes nothing, in a subfolder of a repository, outside a repository, and below another
@@ -302,7 +303,8 @@ lines:
 - If the path is not a regular file, for example a symbolic link or a folder,
   or if the write fails, the command fails with an error that names the file.
 - The command writes this file after the checks that run before its first
-  write. For `build`, these checks include the session ID and the team. The
+  write. For `build`, these checks include the session ID and the team, and for
+  `lock`, `update` and `init` each team and the task file templates. The
   command writes this file before the lock file and `sessions/`. So if this
   write fails, both stay as they were. A check that fails after this write can
   leave `.gitignore` and `sessions/`.
@@ -429,13 +431,17 @@ and names the missing library. *(Builder-check call.)*
    or changed in `project.yaml` (a different `ref` or `git`) and the core
    library; locked entries that did not change keep their commit. To move
    locked libraries, run `agent-team update [<name>...]`: it re-resolves the
-   named libraries (all of them if none are named), runs `validate` for
-   every team the project can build against the new lock, and writes the
-   lock file only when every team passes. So a broken update shows at once
-   and does not change the lock file
-   ([ADR 0006](90-decisions/0006-tool-source-follow-ups.md)).
+   named libraries (all of them if none are named).
 
-   Tool sources follow the same rule. The lock file has a `sources` list
+   `lock`, `update` and `init` check with the new lock what `validate` and
+   `build` check: every team the project can build, the `default_team`, and
+   the task file templates in effect (section 8). They print each failure,
+   then `agent-team: lock file not changed`, and exit with 1. The lock file and
+   `.gitignore` stay as they were. So a broken library or team shows at once
+   ([ADR 0006](90-decisions/0006-tool-source-follow-ups.md),
+   [ADR 0058](90-decisions/0058-stricter-project-files.md)).
+
+   Tool sources are locked in the same way. The lock file has a `sources` list
    with the exact version of each source of the core library. `lock`
    resolves a source only when it is new, its pin changed, or its
    declaration in the core changed (its `recipe` differs). Such a source
@@ -443,7 +449,7 @@ and names the missing library. *(Builder-check call.)*
    `update` moves each source that is not pinned to the newest version of
    its track, and never moves a source back. `lock` and `update` prepare
    each source that they resolve. If a step fails (resolve, fetch, prepare,
-   or the check of a team by `update`), the lock file does not change.
+   or the check of the teams and the templates), the lock file does not change.
    When a changed declaration or a removed pin takes an unpinned source to a
    version that is not newer than the locked one, `lock` and `update` print
    a line for it.
@@ -2645,8 +2651,8 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 | Command | What it does |
 |---|---|
 | `agent-team init` | Writes the first project file and runs `lock` ([The first project file](#the-first-project-file)) |
-| `agent-team lock` | Resolves new or changed library refs (and a changed core) to commits, checks `requires:`, resolves and prepares new or changed tool sources, and writes `agent-team.lock`. Locked entries that did not change are kept. Prints a line for each unpinned source that goes back to an older version. |
-| `agent-team update [<name>...]` | A name is a library or a tool source. Re-resolves the named libraries and moves the named sources that are not pinned to their newest version (all if none), prepares each moved source, validates every team, then writes the lock file and prints one line for each moved source. If a step fails, including the check of a team, it writes no lock file. |
+| `agent-team lock` | Resolves new or changed library refs (and a changed core) to commits, checks `requires:`, resolves and prepares new or changed tool sources, checks every team and the task file templates, and writes `agent-team.lock`. If a check fails, it writes no file. Locked entries that did not change are kept. Prints a line for each unpinned source that goes back to an older version. |
+| `agent-team update [<name>...]` | A name is a library or a tool source. Re-resolves the named libraries and moves the named sources that are not pinned to their newest version (all if none), prepares each moved source, checks every team and the task file templates, then writes the lock file and prints one line for each moved source. If a step fails, it writes no file. |
 | `agent-team fetch` | Checks that the lock file is current, as `build` does, then makes sure each locked commit is in the cache, and prepares each locked tool source. Fetches in parallel. A stale lock file fails, and nothing is fetched. |
 | `agent-team validate [--team T]` | Merges the files of a team and checks them, and checks the task file templates in effect (section 8). Writes nothing in the project |
 | `agent-team build [--team T] [--session-file F] [--id ID]` | `fetch`, then writes the session folder and prints its path |

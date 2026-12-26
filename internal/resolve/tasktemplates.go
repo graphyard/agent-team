@@ -135,23 +135,24 @@ type TaskTemplate struct {
 // line of the core template, in the same relative order, and a new template
 // whose name ends in "-brief" must start with the header fields of the core
 // change-brief up to "HOW TO REPORT"; otherwise the error is a
-// [*TaskTemplateFieldsError]. A nil env, env.Libs or env.Project returns
-// [ErrNilArgument]. The result holds its own copy of each content.
+// [*TaskTemplateFieldsError]. The error has a line for each library with a wrong
+// entry, and when there is none, a line for each template that lacks a field. A nil
+// env, env.Libs or env.Project returns [ErrNilArgument]. The result holds its own copy
+// of each content.
 func TaskTemplates(env *Env) ([]TaskTemplate, error) {
 	if env == nil || env.Libs == nil || env.Project == nil {
 		return nil, fmt.Errorf("task templates: %w", ErrNilArgument)
 	}
 	won := map[string]TaskTemplate{}
 	core := map[string]TaskTemplate{}
+	var errs []error
 	for _, name := range lookupOrder(env.Project) {
 		lib, err := env.Libs.Get(name)
 		if err != nil {
 			continue
 		}
 		list, err := libraryTaskTemplates(env.Libs, lib)
-		if err != nil {
-			return nil, err
-		}
+		errs = append(errs, err)
 		for _, tt := range list {
 			if _, ok := won[tt.Name]; !ok {
 				won[tt.Name] = tt
@@ -161,14 +162,19 @@ func TaskTemplates(env *Env) ([]TaskTemplate, error) {
 			}
 		}
 	}
+	err := errors.Join(errs...)
+	if err != nil {
+		return nil, err
+	}
 	names := slices.Sorted(maps.Keys(won))
 	out := make([]TaskTemplate, len(names))
 	for i, name := range names {
 		out[i] = won[name]
-		err := checkTaskTemplate(&out[i], core)
-		if err != nil {
-			return nil, err
-		}
+		errs = append(errs, checkTaskTemplate(&out[i], core))
+	}
+	err = errors.Join(errs...)
+	if err != nil {
+		return nil, err
 	}
 	return out, nil
 }

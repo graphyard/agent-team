@@ -2,6 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-26
+- Amends: [ADR 0006](0006-tool-source-follow-ups.md) (what `update` checks before it writes the lock file, and that `lock`
+  checks it too)
 
 ## Decision
 
@@ -11,6 +13,12 @@ rules close them.
 - **One document.** A YAML file that a user writes, and the lock file, has one document. A second one is an error, also an
   empty one, and so is an error in the text behind the first. Before, agent-team read only the first document. The keys of the
   others were lost with no message, and a lost key can be one for safety, such as a rule in `deny`.
+- **The check before the lock file.** `lock`, `update` and `init` check every team, the `default_team` and the task file
+  templates with the new lock, before the first write. When one fails, they name each failure, exit with 1, and leave the lock file
+  and `.gitignore` as they were.
+  The owner decided this on 2026-12-26. Before, `lock` checked no team and `update` no template. Both could write a lock file
+  that `validate` and `build` then refused, over one that worked. Every team counts, because `--team` can name each one, and
+  `update` had this rule already. A team shows its first fault, and a library its first template with a wrong file name.
 - **The commands that only look.** `validate`, `explain` and `task check` still download a locked library that is not in the
   cache. They write nothing into the project. The owner decided this on 2026-12-26. The design said that they write nothing,
   and the page is now right. The lock file names the commit, so the download cannot change what the command says, and a user
@@ -23,6 +31,9 @@ rules close them.
 | Read the first document and print a warning | The command goes on with less than the user wrote, and a script does not see the warning |
 | Merge the documents | No rule says which one wins, and nobody asked for it |
 | Accept a second document that is empty | One rule is simpler: one `---` line at the top. The headers of the protocols have this rule already |
+| `lock` writes the file and prints a warning | The project then has a lock file that no command accepts, and the good one is gone |
+| `lock` checks only the default team | `build --team` can then fail just after `lock` |
+| `init` writes the lock file of a broken team | The next command that it names, `build`, fails |
 | `validate`, `explain` and `task check` stop when a library is not in the cache | A user has to run `agent-team fetch` first, and then gets the same answer |
 
 ## Rationale

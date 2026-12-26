@@ -120,14 +120,13 @@ func buildCases() []nextStepCase {
 		}},
 		{"the project folder", func(t *testing.T) (result, result) {
 			t.Helper()
-			f := newFixture(t, "v1")
+			f := lockedFixture(t)
 			root := filepath.Join(t.TempDir(), "a*b")
 			err := os.Rename(f.root, root)
 			if err != nil {
 				t.Fatal(err)
 			}
 			f.root = root
-			f.exec(nameLock)
 			return f.exec(nameBuild), failure("project root " + root +
 				` has the character "*", which a tool rule cannot hold: ` +
 				`rename or move the project, so that its path has none of * ? [ ] \`)
