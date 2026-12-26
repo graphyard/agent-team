@@ -148,6 +148,10 @@ func TestLibraryPathErrors(t *testing.T) {
 	t.Parallel()
 	core := testutil.FixtureCore(t)
 	const both = besideLib + " (REPO)"
+	hidden := func(t *testing.T, _ fixture, repo string) {
+		t.Helper()
+		hide(t, repo)
+	}
 	tests := map[string]struct {
 		spoil func(t *testing.T, f fixture, repo string)
 		args  []string
@@ -157,18 +161,21 @@ func TestLibraryPathErrors(t *testing.T) {
 			t.Helper()
 			write(t, f.inProject("project.yaml"), projectWith(f, "nope", ""))
 		}, []string{nameLock}, "ext: " + both + ": ref nope not found in REPO"},
-		"no such folder": {func(t *testing.T, _ fixture, repo string) {
-			t.Helper()
-			hide(t, repo)
-		}, []string{nameUpdate}, "ext: " + both + ": git ls-remote -- REPO "},
-		"no such folder and an empty cache": {func(t *testing.T, _ fixture, repo string) {
-			t.Helper()
-			hide(t, repo)
-		}, []string{nameBuild}, "fetch libraries: ext: " + both + ": git clone "},
-		"a fetch with an empty cache": {func(t *testing.T, _ fixture, repo string) {
-			t.Helper()
-			hide(t, repo)
-		}, []string{nameFetch}, "ext: " + both + ": git clone "},
+		"no such folder": {
+			hidden,
+			[]string{nameUpdate},
+			"ext: " + both + ": git ls-remote -- REPO ",
+		},
+		"no such folder and an empty cache": {
+			hidden,
+			[]string{nameBuild},
+			"fetch libraries: ext: " + both + ": git clone ",
+		},
+		"a fetch with an empty cache": {
+			hidden,
+			[]string{nameFetch},
+			"ext: " + both + ": git clone ",
+		},
 		"another name": {func(t *testing.T, f fixture, _ string) {
 			t.Helper()
 			text := strings.Replace(projectWith(f, "v1", ""), "name: ext", "name: other", 1)

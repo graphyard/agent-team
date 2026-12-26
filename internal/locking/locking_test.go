@@ -348,14 +348,14 @@ func TestLibraryFolderErrors(t *testing.T) {
 	t.Parallel()
 	const git = "../lib"
 	locked := []project.LockedLib{{Name: "x", Git: git, Ref: "v1", Kind: "tag", Commit: strings.Repeat("a", 40)}}
-	_, err := locking.FetchLibraries(t.Context(), nil, locked, t.TempDir())
+	_, err := locking.FetchLibraries(t.Context(), nil, nil, locked, t.TempDir())
 	if !errors.Is(err, project.ErrNilArgument) {
 		t.Errorf("a nil project: %v, want ErrNilArgument", err)
 	}
 	p := proj(project.LibSpec{Name: "x", Git: git, Ref: "v1"})
 	p.Root = filepath.Join(t.TempDir(), "gone")
 	_, lockErr := locking.Lock(t.Context(), p, nil, opts(t, t.TempDir()))
-	_, libsErr := locking.FetchLibraries(t.Context(), p, locked, t.TempDir())
+	_, libsErr := locking.FetchLibraries(t.Context(), p, nil, locked, t.TempDir())
 	for name, err := range map[string]error{"Lock": lockErr, "FetchLibraries": libsErr} {
 		if !errors.Is(err, fs.ErrNotExist) || !strings.HasPrefix(err.Error(), "x: ../lib: folder of the project: ") {
 			t.Errorf("%s: %v, want fs.ErrNotExist with the library and its path", name, err)

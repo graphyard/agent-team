@@ -4,7 +4,6 @@
 package main
 
 import (
-	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -40,29 +39,25 @@ type lockFault struct {
 // lockFaults returns the faults, in the project and in a library.
 func lockFaults(t *testing.T) []lockFault {
 	t.Helper()
-	brief, err := fs.ReadFile(testutil.FixtureCore(t), "task-templates/change-brief.md")
-	if err != nil {
-		t.Fatal(err)
-	}
+	brief := readFile(t, "../../library/task-templates/change-brief.md")
 	const team, template = "teams/bad.yaml", "task-templates/release-brief.md"
-	content := func(name, suffix string, broken bool) map[string]string {
-		name = strings.Replace(name, ".", suffix+".", 1)
+	content := func(name string, broken bool) string {
 		switch {
-		case strings.HasPrefix(name, "teams/") && broken:
-			return map[string]string{name: "name: bad\nmembers: {x: {persona: gone}}\n"}
 		case strings.HasPrefix(name, "teams/"):
-			return map[string]string{name: "name: bad\nmembers: {x: {persona: ext:personas/tester}}\n"}
+			persona := map[bool]string{true: "gone", false: "ext:personas/tester"}[broken]
+			name = strings.TrimSuffix(filepath.Base(name), ".yaml")
+			return "name: " + name + "\nmembers: {x: {persona: " + persona + "}}\n"
 		case broken:
-			return map[string]string{name: "# Release\n\nRELEASE: x\n"}
+			return "# Release\n\nRELEASE: x\n"
 		default:
-			return map[string]string{name: string(brief)}
+			return brief
 		}
 	}
-	project := func(name, suffix string) func(t *testing.T, f fixture, broken bool) {
+	project := func(names ...string) func(t *testing.T, f fixture, broken bool) {
 		return func(t *testing.T, f fixture, broken bool) {
 			t.Helper()
-			for path, text := range content(name, suffix, broken) {
-				write(t, f.inProject(path), text)
+			for _, name := range names {
+				write(t, f.inProject(name), content(name, broken))
 			}
 		}
 	}
@@ -71,7 +66,7 @@ func lockFaults(t *testing.T) []lockFault {
 			t.Helper()
 			all := map[string]string{}
 			for _, name := range names {
-				maps.Copy(all, content(name, "", broken))
+				all[name] = content(name, broken)
 			}
 			inLibrary(t, f, map[bool]string{true: "broken", false: "repaired"}[broken], all)
 		}
@@ -83,9 +78,9 @@ func lockFaults(t *testing.T) []lockFault {
 		return "template " + name + ": " + where + ":task-templates/" + name + ".md lacks the field TEMPLATE of "
 	}
 	return []lockFault{
-		{"a team of the project", project(team, ""), []string{teamIn("project", "bad")}},
+		{"a team of the project", project(team), []string{teamIn("project", "bad")}},
 		{"a team of a library", lib(team), []string{teamIn("ext", "bad")}},
-		{"a template of the project", project(template, ""), []string{templateIn("project", "release-brief")}},
+		{"a template of the project", project(template), []string{templateIn("project", "release-brief")}},
 		{"a template of a library", lib(template), []string{templateIn("ext", "release-brief")}},
 		{"the default team", func(t *testing.T, f fixture, broken bool) {
 			t.Helper()
@@ -94,15 +89,13 @@ func lockFaults(t *testing.T) []lockFault {
 		}, []string{`default_team: no team "gone". Teams: `}},
 		{"a broken default team", func(t *testing.T, f fixture, broken bool) {
 			t.Helper()
-			project(team, "")(t, f, broken)
+			project(team)(t, f, broken)
 			write(t, f.inProject("project.yaml"), projectWith(f, "v1", "default_team: bad\n"))
 		}, []string{teamIn("project", "bad")}},
 		{"all of them", func(t *testing.T, f fixture, broken bool) {
 			t.Helper()
 			lib(team, template)(t, f, broken)
-			project(team, "2")(t, f, broken)
-			project(template, "")(t, f, broken)
-			project("task-templates/first-brief.md", "")(t, f, broken)
+			project("teams/bad2.yaml", template, "task-templates/first-brief.md")(t, f, broken)
 		}, []string{
 			teamIn("ext", "bad"), teamIn("project", "bad2"),
 			templateIn("project", "first-brief"), templateIn("project", "release-brief"),

@@ -157,11 +157,10 @@ func openLibs(
 	for i, s := range p.Libraries {
 		entries[i], _ = l.Entry(s.Name) // CheckCurrent made sure that it exists
 	}
-	libs, err := locking.FetchLibraries(ctx, p, entries, cacheDir)
+	libs, err := locking.FetchLibraries(ctx, p, core, entries, cacheDir)
 	if err != nil {
 		return nil, nil, err
 	}
-	libs = append([]*library.Library{core}, libs...)
 	err = locking.CheckRequires(libs)
 	if err != nil {
 		return nil, nil, err

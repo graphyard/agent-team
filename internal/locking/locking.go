@@ -165,11 +165,10 @@ func run(
 				fmt.Sprintf("warning: %s: ref %s is a branch; agent-team update will move it", e.Name, e.Ref))
 		}
 	}
-	libs, err := FetchLibraries(ctx, p, lock.Libraries, o.Fetcher.CacheDir)
+	libs, err := FetchLibraries(ctx, p, core, lock.Libraries, o.Fetcher.CacheDir)
 	if err != nil {
 		return nil, err
 	}
-	libs = append([]*library.Library{core}, libs...)
 	err = CheckRequires(libs)
 	if err != nil {
 		return nil, err
@@ -239,13 +238,14 @@ func libraryItems(p *project.Project, locked []project.LockedLib) ([]gitcache.Re
 }
 
 // FetchLibraries fetches each library of locked that is not in the cache folder cacheDir,
-// and loads them all, in the order of locked. A relative path in git: counts from the
-// folder of p ([gitcache.Locate]). It returns the errors of Locate, [gitcache.Fetch] and
-// [library.Load], and a [*NameMismatchError] when a library has another name than its
-// entry. A nil p returns an error that matches [project.ErrNilArgument]. It is safe for
-// concurrent use.
+// and loads them all. It returns core, and then the libraries in the order of locked. A
+// relative path in git: counts from the folder of p ([gitcache.Locate]). It returns the
+// errors of Locate, [gitcache.Fetch] and [library.Load], and a [*NameMismatchError] when a
+// library has another name than its entry. A nil p returns an error that matches
+// [project.ErrNilArgument]. A nil core stays the first entry. It is safe for concurrent
+// use.
 func FetchLibraries(
-	ctx context.Context, p *project.Project, locked []project.LockedLib, cacheDir string,
+	ctx context.Context, p *project.Project, core *library.Library, locked []project.LockedLib, cacheDir string,
 ) ([]*library.Library, error) {
 	if p == nil {
 		return nil, fmt.Errorf("fetch libraries: %w", project.ErrNilArgument)
@@ -258,7 +258,7 @@ func FetchLibraries(
 	if err != nil {
 		return nil, fmt.Errorf("fetch libraries: %w", err)
 	}
-	libs := make([]*library.Library, len(locked))
+	libs := []*library.Library{core}
 	for i, e := range locked {
 		lib, err := loadLibrary(&items[i], cacheDir)
 		if err != nil {
@@ -268,7 +268,7 @@ func FetchLibraries(
 			return nil, &NameMismatchError{Git: repos[i].String(), Library: lib.Name, Project: e.Name}
 		}
 		lib.Commit, lib.Git, lib.RefName = e.Commit, e.Git, e.Ref
-		libs[i] = lib
+		libs = append(libs, lib)
 	}
 	return libs, nil
 }

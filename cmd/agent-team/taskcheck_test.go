@@ -291,10 +291,7 @@ func TestLookingCommandsGetLibraries(t *testing.T) {
 				t.Errorf("the project has %v, want %v", after, before)
 			}
 			testutil.CheckNoSources(t, f.cache)
-			err := os.Rename(strings.TrimPrefix(f.url, "file://"), filepath.Join(t.TempDir(), "gone"))
-			if err != nil {
-				t.Fatal(err)
-			}
+			hide(t, strings.TrimPrefix(f.url, "file://"))
 			f.mustOK(t, args...)
 			f.cache = t.TempDir()
 			const want = "agent-team: fetch libraries: ext: git clone "
