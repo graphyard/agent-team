@@ -146,13 +146,13 @@ func setUp(t *testing.T, top string, steps []string) {
 	for _, step := range steps {
 		words := append(strings.SplitN(step, " ", 3), "")
 		path := filepath.Join(top, words[1])
-		err := os.MkdirAll(filepath.Dir(path), dirMode)
+		err := os.MkdirAll(filepath.Dir(path), 0o750)
 		if err != nil {
 			t.Fatal(err)
 		}
 		switch words[0] {
 		case "folder":
-			err = os.Mkdir(path, dirMode)
+			err = os.Mkdir(path, 0o750)
 		case "link":
 			err = os.Symlink(words[2], path)
 		default:
@@ -268,7 +268,7 @@ func TestWriteFileFails(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	file := filepath.Join(dir, "f")
-	err := os.Mkdir(file, dirMode)
+	err := os.Mkdir(file, 0o750)
 	if err != nil {
 		t.Fatal(err)
 	}

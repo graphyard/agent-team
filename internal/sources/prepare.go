@@ -318,7 +318,7 @@ func applyCommand(ctx context.Context, dir, ceiling, file string) *exec.Cmd {
 func build(target string, fill func(tmp string) error) error {
 	parent := filepath.Dir(target)
 
-	err := os.MkdirAll(parent, dirPerm)
+	err := os.MkdirAll(parent, dirPerm) //nolint:gosec // G301: a folder of the cache, with the mode of its copies
 	if err != nil {
 		return fmt.Errorf("create cache folder: %w", err)
 	}
@@ -395,7 +395,7 @@ func place(tmp, target string) error {
 // writeFile writes the content of r to the new file path with the mode of
 // fileMode(mode).
 func writeFile(p string, r io.Reader, mode fs.FileMode) error {
-	err := os.MkdirAll(filepath.Dir(p), dirPerm)
+	err := os.MkdirAll(filepath.Dir(p), dirPerm) //nolint:gosec // G301: the mode of git (docs/25-tool-sources.md)
 	if err != nil {
 		return fmt.Errorf("create folder: %w", err)
 	}

@@ -136,7 +136,7 @@ func writeEntry(path, content string) error {
 		return err
 	}
 
-	return os.Chmod(path, scriptPerm) //nolint:wrapcheck // a test fixture
+	return os.Chmod(path, scriptPerm) //nolint:gosec,wrapcheck // G302: a script runs; a test fixture
 }
 
 func serveBytes(data []byte) http.HandlerFunc {

@@ -307,7 +307,7 @@ func TestGoldenLayered(t *testing.T) {
 	}
 	// The modes of a git checkout follow the umask; fix them, since the
 	// plugin listing in the golden tree records them.
-	err = os.Chmod(filepath.Join(libDir, filepath.FromSlash(pluginRun)), execPerm)
+	err = os.Chmod(filepath.Join(libDir, filepath.FromSlash(pluginRun)), execPerm) //nolint:gosec // G302: a script runs
 	if err == nil {
 		err = os.Chmod(filepath.Join(libDir, "plugins", "review", "plugin.json"), filePerm)
 	}
@@ -629,7 +629,7 @@ func TestPluginListingChanges(t *testing.T) {
 	if err != nil || byte1 == first {
 		t.Fatalf("listing did not change with one byte of a file: %v\n%s", err, byte1)
 	}
-	err = os.Chmod(filepath.Join(dir, "scripts", "run.sh"), execPerm)
+	err = os.Chmod(filepath.Join(dir, "scripts", "run.sh"), execPerm) //nolint:gosec // G302: a script runs
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1167,7 +1167,7 @@ func chmod(t *testing.T, dir string, perm fs.FileMode) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		cerr := os.Chmod(dir, dirPerm)
+		cerr := os.Chmod(dir, dirPerm) //nolint:gosec // G302: a folder needs the x bit
 		if cerr != nil {
 			t.Error(cerr)
 		}

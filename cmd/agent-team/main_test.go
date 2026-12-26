@@ -1060,7 +1060,7 @@ func TestCLIUpdateWriteFailures(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() {
-			err := os.Chmod(dir, dirPerm)
+			err := os.Chmod(dir, dirPerm) //nolint:gosec // G302: a folder needs the x bit
 			if err != nil {
 				t.Error(err)
 			}
